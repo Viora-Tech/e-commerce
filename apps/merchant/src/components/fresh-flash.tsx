@@ -7,22 +7,21 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated'
+import { useTheme } from '@/hooks/use-theme'
 import { EASE_OUT } from '@/lib/motion'
-import { colors } from '@/lib/theme'
 
 type FreshFlashProps = {
-  /** Corner radius of the row it sits in, in dp (rounded-tile is 1rem = 16). */
+  /** Corner radius of the row it sits in, in dp (rounded-field is 1.25rem = 20). */
   radius?: number
 }
 
-const STYLE = { backgroundColor: colors.fresh }
-
 /**
- * A soft green glow behind a row that just arrived (a new order at the top of the list): it fades
+ * A soft accent glow behind a row that just arrived (a new order at the top of the list): it fades
  * in, holds a moment and fades away once. A fade only, so it also plays with reduced motion.
  */
-export default function FreshFlash({ radius = 16 }: FreshFlashProps) {
+export default function FreshFlash({ radius = 20 }: FreshFlashProps) {
   // Hooks
+  const { colors } = useTheme()
   const glow = useSharedValue(0)
   const animated = useAnimatedStyle(() => ({ opacity: glow.get() }))
 
@@ -38,7 +37,11 @@ export default function FreshFlash({ radius = 16 }: FreshFlashProps) {
   return (
     <Animated.View
       pointerEvents="none"
-      style={[StyleSheet.absoluteFill, STYLE, { borderRadius: radius }, animated]}
+      style={[
+        StyleSheet.absoluteFill,
+        { backgroundColor: colors.fresh, borderRadius: radius },
+        animated,
+      ]}
     />
   )
 }

@@ -1,38 +1,36 @@
+import { IndianRupee } from 'lucide-react-native'
 import { Text, View } from 'react-native'
 import Animated, { FadeIn } from 'react-native-reanimated'
 import { homeHi } from '@/data/hi/home'
 import { homeCopy } from '@/data/home'
-import { useTodayNumbers } from '@/hooks/use-home'
+import { useLastWeekSales, useTodayNumbers } from '@/hooks/use-home'
 import { errorMessage } from '@/lib/auth-api'
-import { useCopy } from '@/lib/copy'
-import { count, money } from '@/lib/format'
+import { fill, useCopy } from '@/lib/copy'
+import { count, istHour, istWeekday, money } from '@/lib/format'
 import { EASE_OUT } from '@/lib/motion'
+import { changeByHour } from '@/lib/sales-change'
 import AnimatedNumber from './animated-number'
 import ErrorCard from './error-card'
+import IconTile from './icon-tile'
 import SkeletonBlock from './skeleton-block'
 import Sparkline from './sparkline'
+import StatusChip from './status-chip'
 import TrayCard from './tray-card'
 
 /** Skeleton to content: the numbers fade in where the grey shapes were. */
 const REVEAL = FadeIn.duration(240).easing(EASE_OUT)
-
-/** "+18%" against yesterday; null when yesterday had nothing to compare with. */
-function change(value: number, previous: number | null): string | null {
-  if (!previous) return null
-  const pct = Math.round(((value - previous) / previous) * 100)
-  return `${pct >= 0 ? '+' : ''}${pct}%`
-}
 
 /** Conversion as the API gives it, e.g. "2.4%" (the count-up steps are whole numbers). */
 function percent(value: number): string {
   return `${value}%`
 }
 
-/** Home's big card (Figma P1): today's sales, the change, the hourly line and three numbers. */
+/** Home's hero card (Figma V2): today's sales, the change, the graph and three numbers. */
 export default function HomeTodayCard() {
   // Hooks
   const copy = useCopy(homeCopy, homeHi)
   const today = useTodayNumbers()
+  const lastWeek = useLastWeekSales()
 
   // Early returns
   if (today.isError) {
@@ -47,39 +45,53 @@ export default function HomeTodayCard() {
 
   // Render logic
   const m = today.data?.metrics
-  const sales = m?.sales.value ?? 0
-  const delta = m ? change(m.sales.value, m.sales.previous) : null
-  const up = delta ? !delta.startsWith('-') : true
-  const stats = m
-    ? [
-        { label: copy.orders, value: m.orders.value, format: count },
-        { label: copy.visitors, value: m.visitors.value, format: count },
-        { label: copy.conversion, value: m.conversion.value, format: percent },
-      ]
-    : [
-        { label: copy.orders, value: null, format: count },
-        { label: copy.visitors, value: null, format: count },
-        { label: copy.conversion, value: null, format: percent },
-      ]
+  const hour = istHour()
+  const delta =
+    m && lastWeek.data
+      ? changeByHour(m.sales.series, lastWeek.data.metrics.sales.series, hour)
+      : null
+  const stats = [
+    { key: 'orders', label: copy.orders, value: m?.orders.value, format: count },
+    { key: 'visitors', label: copy.visitors, value: m?.visitors.value, format: count },
+    { key: 'conversion', label: copy.conversion, value: m?.conversion.value, format: percent },
+  ]
+  const strip = (
+    <View className="flex-1 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      {stats.map((s) => (
+        <View key={s.key} className="flex-row items-baseline gap-1.5">
+          {s.value === undefined ? (
+            <SkeletonBlock className="h-3.5 w-20 rounded-full" />
+          ) : (
+            <>
+              <AnimatedNumber
+                value={s.value}
+                format={s.format}
+                className="font-body-semibold text-row text-ink"
+              />
+              <Text className="font-body text-small text-muted">{s.label}</Text>
+            </>
+          )}
+        </View>
+      ))}
+    </View>
+  )
 
   return (
-    <TrayCard inset="hero" gapClass="gap-1.5">
-      <View className="flex-row items-center">
-        <View className="rounded-full bg-chip px-[0.5625rem] py-1">
-          <Text className="font-body-medium text-micro tracking-eyebrow text-muted">
-            {copy.today}
-          </Text>
-        </View>
-        <View className="flex-1" />
-        <View className="flex-row items-center gap-1.5">
-          <View className="size-1.5 rounded-full bg-dot-ok" />
-          <Text className="font-body-medium text-small text-muted">{copy.live}</Text>
+    <TrayCard inset="hero" gapClass="gap-2" strip={strip}>
+      <View className="flex-row items-center gap-3">
+        <IconTile icon={IndianRupee} tone="raised" />
+        <Text className="min-w-0 flex-1 font-body-medium text-body text-muted">
+          {copy.salesToday}
+        </Text>
+        <View className="flex-row items-center gap-1.5 rounded-full bg-tile px-2.5 py-1">
+          <View className="size-1.5 rounded-full bg-night-accent" />
+          <Text className="font-body-medium text-mini text-on-tile">{copy.live}</Text>
         </View>
       </View>
       {m ? (
         <Animated.View entering={REVEAL}>
           <AnimatedNumber
-            value={sales}
+            value={m.sales.value}
             format={money}
             numberOfLines={1}
             adjustsFontSizeToFit
@@ -87,45 +99,25 @@ export default function HomeTodayCard() {
           />
         </Animated.View>
       ) : (
-        <View className="h-[3.4375rem] justify-center">
-          <SkeletonBlock className="h-9 w-3/5 rounded-tile" />
+        <View className="h-[3.9375rem] justify-center">
+          <SkeletonBlock className="h-10 w-3/5 rounded-tile" />
         </View>
       )}
       {delta ? (
-        <View className="flex-row items-center gap-1.5">
-          <Text className={`font-body-medium text-note ${up ? 'text-ok' : 'text-bad'}`}>
-            {delta}
+        <View className="flex-row flex-wrap items-center gap-2">
+          <StatusChip tone={delta.startsWith('-') ? 'bad' : 'ok'} label={delta} dot={false} />
+          <Text className="font-body text-small text-muted">
+            {fill(copy.vsLastWeek, { day: copy.weekdays[istWeekday()] })}
           </Text>
-          <Text className="font-body text-note text-muted">{copy.vsYesterday}</Text>
         </View>
       ) : null}
       {m ? (
         <Animated.View entering={REVEAL}>
-          <Sparkline values={m.sales.series} />
+          <Sparkline values={m.sales.series.slice(0, hour + 1)} />
         </Animated.View>
       ) : (
-        <SkeletonBlock className="h-[2.875rem] rounded-tile" />
+        <SkeletonBlock className="h-[3.875rem] rounded-tile" />
       )}
-      <View className="flex-row pt-1.5">
-        {stats.map((s) => (
-          <View key={s.label} className="flex-1 gap-[0.1875rem]">
-            <Text className="font-body text-tiny text-muted">{s.label}</Text>
-            {s.value === null ? (
-              <View className="h-[1.6875rem] justify-center">
-                <SkeletonBlock className="h-3.5 w-12 rounded-full" />
-              </View>
-            ) : (
-              <Animated.View entering={REVEAL}>
-                <AnimatedNumber
-                  value={s.value}
-                  format={s.format}
-                  className="font-body-semibold text-stat text-ink"
-                />
-              </Animated.View>
-            )}
-          </View>
-        ))}
-      </View>
     </TrayCard>
   )
 }

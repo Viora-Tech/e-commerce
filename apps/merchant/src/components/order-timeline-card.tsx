@@ -46,7 +46,7 @@ export default function OrderTimelineCard({ order }: OrderTimelineCardProps) {
     <TrayCard gapClass="gap-3">
       <Eyebrow>{copy.timeline}</Eyebrow>
       {order.customerNote ? (
-        <View className="gap-1 rounded-tile bg-canvas p-3">
+        <View className="gap-1 rounded-tile bg-chip p-3">
           <Eyebrow>{copy.customerNote}</Eyebrow>
           <Text className="font-body text-body text-ink">{order.customerNote}</Text>
         </View>
@@ -55,7 +55,7 @@ export default function OrderTimelineCard({ order }: OrderTimelineCardProps) {
         <View key={e.key} className="flex-row gap-3">
           <View className="items-center pt-1.5">
             <View
-              className={`size-2 rounded-full ${i === entries.length - 1 ? 'bg-ink' : 'bg-faint'}`}
+              className={`size-2 rounded-full ${i === entries.length - 1 ? 'bg-graph' : 'bg-faint'}`}
             />
           </View>
           <View className="min-w-0 flex-1 gap-0.5">
@@ -66,7 +66,7 @@ export default function OrderTimelineCard({ order }: OrderTimelineCardProps) {
               >
                 {e.title}
               </Text>
-              <Text className="font-body text-tiny text-faint">{when(e.at)}</Text>
+              <Text className="font-body text-small text-muted">{when(e.at)}</Text>
             </View>
             {e.body ? <Text className="font-body text-note text-muted">{e.body}</Text> : null}
           </View>

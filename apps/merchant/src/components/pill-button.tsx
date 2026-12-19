@@ -1,14 +1,17 @@
 import { ArrowUpRight } from 'lucide-react-native'
 import { ActivityIndicator, Text, View } from 'react-native'
-import { cardShadow, colors, ICON_STROKE } from '@/lib/theme'
+import { useTheme } from '@/hooks/use-theme'
+import type { Palette } from '@/lib/palette'
+import { ICON_STROKE, pillShadow } from '@/lib/theme'
 import PressScale from './press-scale'
 
 type PillButtonProps = {
   label: string
   onPress?: () => void
-  /** `dark` is the main action; `light` the white second choice. */
-  tone?: 'dark' | 'light'
-  /** The arrow in a circle at the end (Figma P3 "Create shipment"). */
+  /** `accent` is the main action; `strong` the dark one; `light` the quiet second choice. */
+  tone?: 'accent' | 'strong' | 'light'
+  size?: 'large' | 'small'
+  /** The arrow in a circle at the end (Figma V2 "Create shipment"). */
   arrow?: boolean
   busy?: boolean
   disabled?: boolean
@@ -16,19 +19,45 @@ type PillButtonProps = {
   haptic?: boolean
 }
 
-/** The full-width pill button of the premium set. */
+type Tone = NonNullable<PillButtonProps['tone']>
+
+const BOX: Record<Tone, string> = { accent: 'bg-accent', strong: 'bg-strong', light: 'bg-surface' }
+const WORD: Record<Tone, string> = {
+  accent: 'text-on-accent',
+  strong: 'text-on-strong',
+  light: 'text-ink',
+}
+const CIRCLE: Record<Tone, string> = {
+  accent: 'bg-on-accent',
+  strong: 'bg-on-strong',
+  light: 'bg-ink',
+}
+/** The button's text colour and its own colour, for the spinner and the arrow. */
+const INK: Record<Tone, keyof Palette> = { accent: 'on-accent', strong: 'on-strong', light: 'ink' }
+const FILL: Record<Tone, keyof Palette> = { accent: 'accent', strong: 'strong', light: 'surface' }
+
+/** The pill button of the V2 set: full width when large, as wide as its words when small. */
 export default function PillButton({
   label,
   onPress,
-  tone = 'dark',
+  tone = 'accent',
+  size = 'large',
   arrow = false,
   busy = false,
   disabled = false,
   haptic = false,
 }: PillButtonProps) {
+  // Hooks
+  const { colors } = useTheme()
+
   // Render logic
-  const dark = tone === 'dark'
   const off = disabled || busy
+  const small = size === 'small'
+  const shape = small
+    ? 'min-h-11 justify-center px-4 py-2.5'
+    : arrow
+      ? 'min-h-[3.375rem] justify-between py-[0.4375rem] pl-[1.375rem] pr-[0.4375rem]'
+      : 'min-h-[3.375rem] justify-center px-[1.375rem] py-3.5'
 
   return (
     <PressScale
@@ -37,20 +66,20 @@ export default function PillButton({
       accessibilityState={{ disabled: off, busy }}
       disabled={off}
       onPress={onPress}
-      style={dark ? undefined : cardShadow}
-      className={`min-h-[3.125rem] flex-row items-center rounded-full active:opacity-80 ${dark ? 'bg-night' : 'bg-white'} ${arrow ? 'justify-between py-1.5 pl-[1.375rem] pr-1.5' : 'justify-center px-[1.375rem] py-3.5'} ${off ? 'opacity-60' : ''}`}
+      style={tone === 'light' ? pillShadow(colors) : undefined}
+      className={`flex-row items-center rounded-full active:opacity-80 ${BOX[tone]} ${shape} ${off ? 'opacity-60' : ''}`}
     >
       <Text
         numberOfLines={1}
-        className={`font-body-medium text-row ${dark ? 'text-white' : 'text-ink'}`}
+        className={`flex-shrink font-body-semibold ${small ? 'text-note' : 'text-row'} ${WORD[tone]}`}
       >
         {label}
       </Text>
       {busy ? (
-        <ActivityIndicator color={dark ? colors.white : colors.ink} className="ml-2" />
+        <ActivityIndicator color={colors[INK[tone]]} className="ml-2" />
       ) : arrow ? (
-        <View className="size-[2.375rem] items-center justify-center rounded-full bg-white/10">
-          <ArrowUpRight size={16} color={colors.white} strokeWidth={ICON_STROKE} />
+        <View className={`size-10 items-center justify-center rounded-full ${CIRCLE[tone]}`}>
+          <ArrowUpRight size={18} color={colors[FILL[tone]]} strokeWidth={ICON_STROKE} />
         </View>
       ) : null}
     </PressScale>

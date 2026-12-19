@@ -11,9 +11,12 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { commonCopy } from '@/data/common'
 import { commonHi } from '@/data/hi/common'
+import { useToShipCount } from '@/hooks/use-orders'
+import { useTheme } from '@/hooks/use-theme'
 import { useCopy } from '@/lib/copy'
 import { LEAD_SPRING, TRAIL_SPRING } from '@/lib/motion'
-import { barShadow, colors } from '@/lib/theme'
+import { barShadow } from '@/lib/theme'
+import BottomFade from './bottom-fade'
 import TabBarItem from './tab-bar-item'
 
 /** The part of the navigator's tab bar props this bar reads. */
@@ -34,11 +37,11 @@ const TABS: Record<string, { tab: TabName; icon: LucideIcon; href: Href }> = {
 /** Figma bar sits 1.75rem above the screen edge; on phones with a home bar, just above it. */
 const BOTTOM_GAP = 28
 
-const PILL = { position: 'absolute', left: 0, top: 0, backgroundColor: colors.white } as const
+const PILL = { position: 'absolute', left: 0, top: 0 } as const
 
 /**
- * The floating dark pill tab bar (Figma P1–P6): the open tab is a white pill with its name. The
- * pill glides to the tapped tab, front edge first and back edge after (docs/conventions.md, "Tab
+ * The floating dark pill tab bar (Figma V2): the open tab is a white pill with its name, and
+ * a small dot on Orders says some wait to ship. The pill glides to the tapped tab, front edge first and back edge after (docs/conventions.md, "Tab
  * pill"); with reduced motion it jumps.
  */
 export default function TabBar({ state }: TabBarProps) {
@@ -46,6 +49,8 @@ export default function TabBar({ state }: TabBarProps) {
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const copy = useCopy(commonCopy, commonHi)
+  const { colors } = useTheme()
+  const toShip = useToShipCount()
   const reduced = useReducedMotion()
   const [boxes, setBoxes] = useState<Record<string, LayoutRectangle>>({})
   const [placed, setPlaced] = useState(false)
@@ -92,30 +97,40 @@ export default function TabBar({ state }: TabBarProps) {
 
   // Render logic
   const bottom = Math.max(insets.bottom, BOTTOM_GAP)
+  const waiting = (toShip.data ?? 0) > 0
 
   return (
-    <View pointerEvents="box-none" className="absolute inset-x-0 items-center" style={{ bottom }}>
-      <View
-        accessibilityRole="tablist"
-        style={barShadow}
-        className="flex-row gap-1 rounded-full bg-night-bar p-1.5"
-      >
-        {placed ? <Animated.View pointerEvents="none" style={[PILL, pill]} /> : null}
-        {state.routes.map((route, i) => {
-          const meta = TABS[route.name]
-          if (!meta) return null
-          return (
-            <TabBarItem
-              key={route.key}
-              label={copy.tabs[meta.tab]}
-              icon={meta.icon}
-              on={i === state.index}
-              solid={!placed}
-              onPress={() => router.navigate(meta.href)}
-              onLayout={handleLayout(route.key)}
+    <View pointerEvents="box-none" className="absolute inset-x-0 bottom-0">
+      <BottomFade />
+      <View pointerEvents="box-none" className="items-center" style={{ paddingBottom: bottom }}>
+        <View
+          accessibilityRole="tablist"
+          style={barShadow(colors)}
+          className="flex-row gap-1 rounded-full bg-bar p-1.5"
+        >
+          {placed ? (
+            <Animated.View
+              pointerEvents="none"
+              style={[PILL, { backgroundColor: colors['bar-pill'] }, pill]}
             />
-          )
-        })}
+          ) : null}
+          {state.routes.map((route, i) => {
+            const meta = TABS[route.name]
+            if (!meta) return null
+            return (
+              <TabBarItem
+                key={route.key}
+                label={copy.tabs[meta.tab]}
+                icon={meta.icon}
+                dotLabel={meta.tab === 'orders' && waiting ? copy.ordersWaiting : undefined}
+                on={i === state.index}
+                solid={!placed}
+                onPress={() => router.navigate(meta.href)}
+                onLayout={handleLayout(route.key)}
+              />
+            )
+          })}
+        </View>
       </View>
     </View>
   )

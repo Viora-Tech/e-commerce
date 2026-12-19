@@ -1,3 +1,4 @@
+import { Mail } from 'lucide-react-native'
 import { Text } from 'react-native'
 import { authCopy } from '@/data/auth'
 import { authHi } from '@/data/hi/auth'
@@ -12,7 +13,7 @@ type SignInEmailStepProps = {
   busy: boolean
 }
 
-/** Step 1 of sign-in (Figma P19): the email field and "Send me a login code". */
+/** Step 1 of sign-in (Figma V2): the email field and "Send me a login code". */
 export default function SignInEmailStep({
   email,
   onEmailChange,
@@ -25,6 +26,8 @@ export default function SignInEmailStep({
   return (
     <>
       <TextField
+        label={copy.emailLabel}
+        icon={Mail}
         value={email}
         onChangeText={onEmailChange}
         placeholder={copy.emailPlaceholder}
@@ -35,6 +38,7 @@ export default function SignInEmailStep({
         onSubmitEditing={onSubmit}
       />
       <PillButton
+        arrow
         label={busy ? copy.sending : copy.sendCode}
         onPress={onSubmit}
         busy={busy}

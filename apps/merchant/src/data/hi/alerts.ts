@@ -2,7 +2,17 @@ import type { Overlay } from '@/lib/copy'
 import type { alertsCopy } from '../alerts'
 
 export const alertsHi: Overlay<typeof alertsCopy> = {
-  eyebrow: 'ऑर्डर अलर्ट',
+  pageEyebrow: 'स्टोर · यह फ़ोन',
+  off: 'बंद',
+  onWithSound: 'चालू · आवाज़',
+  onSilent: 'चालू · बिना आवाज़',
+  preview: 'नमूना',
+  previewSound: 'ऐप खुला हो या बंद, Koomerce धुन बजती है।',
+  previewSilent: 'बिना आवाज़ के दिखता है।',
+  now: 'अभी',
+  anyAmount: 'कोई भी',
+  clearAmount: 'रकम हटाएँ',
+  testTitle: 'नया ऑर्डर #2481',
   orderAlerts: 'ऑर्डर अलर्ट',
   orderAlertsBody: 'हर नए ऑर्डर पर नोटिफ़िकेशन, ऐप बंद हो तब भी।',
   sound: 'आवाज़',

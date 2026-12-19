@@ -1,30 +1,30 @@
-import { useEffect, useState } from 'react'
-import { type LayoutChangeEvent, type LayoutRectangle, Text, View } from 'react-native'
+import { type ComponentRef, useEffect, useRef, useState } from 'react'
+import { type LayoutChangeEvent, type LayoutRectangle, ScrollView, View } from 'react-native'
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated'
+import { useTheme } from '@/hooks/use-theme'
 import { LEAD_SPRING, TRAIL_SPRING } from '@/lib/motion'
-import { cardShadow, colors } from '@/lib/theme'
-import PressScale from './press-scale'
+import { pillShadow } from '@/lib/theme'
+import SegmentedTab from './segmented-tab'
 
 type SegmentedTabsProps<T extends string> = {
-  options: { value: T; label: string }[]
+  options: { value: T; label: string; count?: string }[]
   value: T
   onChange: (value: T) => void
 }
 
-/** Each tab takes an equal share of the row. */
-const SHARE = { flex: 1 }
-
-const PILL = { position: 'absolute', left: 0, top: 0, backgroundColor: colors.white } as const
+const PILL = { position: 'absolute', left: 0, top: 0 } as const
+/** Room kept left of the open tab when the row scrolls it into view, in dp. */
+const PEEK = 48
 
 /**
- * The pill switch above a list (Figma P2: To ship · COD · Unpaid · All). The white pill glides to
+ * The filter pills above a list (Figma V2: All · To ship · COD · Unpaid). The dark pill glides to
  * the tapped tab, front edge first and back edge after (docs/conventions.md, "Tab pill"), the same
- * way as the tab bar; with reduced motion it jumps.
+ * way as the tab bar; with reduced motion it jumps. On a narrow phone the row scrolls sideways.
  */
 export default function SegmentedTabs<T extends string>({
   options,
@@ -32,7 +32,9 @@ export default function SegmentedTabs<T extends string>({
   onChange,
 }: SegmentedTabsProps<T>) {
   // Hooks
+  const { colors } = useTheme()
   const reduced = useReducedMotion()
+  const strip = useRef<ComponentRef<typeof ScrollView>>(null)
   const [boxes, setBoxes] = useState<Partial<Record<T, LayoutRectangle>>>({})
   const [placed, setPlaced] = useState(false)
   const left = useSharedValue(0)
@@ -53,6 +55,7 @@ export default function SegmentedTabs<T extends string>({
     const nextRight = box.x + box.width
     top.set(box.y)
     height.set(box.height)
+    strip.current?.scrollTo({ x: Math.max(0, nextLeft - PEEK), animated: placed && !reduced })
     if (!placed || reduced) {
       left.set(nextLeft)
       right.set(nextRight)
@@ -75,30 +78,56 @@ export default function SegmentedTabs<T extends string>({
     })
   }
 
+  // Render logic
+  const backs = options.flatMap((o) => {
+    const b = boxes[o.value]
+    return b ? [{ key: o.value, x: b.x, y: b.y, width: b.width, height: b.height }] : []
+  })
+
   return (
-    <View accessibilityRole="tablist" className="flex-row gap-0.5 rounded-full bg-chip p-1">
-      {placed ? <Animated.View pointerEvents="none" style={[PILL, cardShadow, pill]} /> : null}
-      {options.map((o) => {
-        const on = o.value === value
-        return (
-          <View key={o.value} style={SHARE} onLayout={handleLayout(o.value)}>
-            <PressScale
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
+    // The negative margins let the pills' shadows and the scroll reach the screen edges.
+    <View className="-mx-4 -my-2">
+      <ScrollView
+        ref={strip}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerClassName="px-4 py-2"
+      >
+        <View accessibilityRole="tablist" className="flex-row gap-1.5">
+          {placed
+            ? backs.map(({ key, x, y, width, height: tall }) => (
+                <View
+                  key={`back-${key}`}
+                  pointerEvents="none"
+                  style={[
+                    PILL,
+                    { left: x, top: y, width, height: tall, borderRadius: tall / 2 },
+                    { backgroundColor: colors.surface },
+                    pillShadow(colors),
+                  ]}
+                />
+              ))
+            : null}
+          {placed ? (
+            <Animated.View
+              pointerEvents="none"
+              style={[PILL, { backgroundColor: colors.strong }, pill]}
+            />
+          ) : null}
+          {options.map((o) => (
+            <SegmentedTab
+              key={o.value}
+              label={o.label}
+              count={o.count}
+              on={o.value === value}
+              solid={!placed}
               onPress={() => onChange(o.value)}
-              style={on && !placed ? cardShadow : undefined}
-              className={`items-center rounded-full py-2 ${on && !placed ? 'bg-white' : ''}`}
-            >
-              <Text
-                numberOfLines={1}
-                className={`text-note ${on ? 'font-body-medium text-ink' : 'font-body text-muted'}`}
-              >
-                {o.label}
-              </Text>
-            </PressScale>
-          </View>
-        )
-      })}
+              onLayout={handleLayout(o.value)}
+            />
+          ))}
+        </View>
+      </ScrollView>
     </View>
   )
 }

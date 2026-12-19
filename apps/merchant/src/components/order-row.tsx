@@ -2,15 +2,15 @@ import { useRouter } from 'expo-router'
 import { Text, View } from 'react-native'
 import { ordersHi } from '@/data/hi/orders'
 import { ordersCopy } from '@/data/orders'
-import { useCopy } from '@/lib/copy'
+import { fill, useCopy } from '@/lib/copy'
 import { clock, money, shortDate } from '@/lib/format'
 import { CARD_PRESS_SCALE } from '@/lib/motion'
-import { rowChip } from '@/lib/order-status'
+import { rowChips } from '@/lib/order-status'
 import type { OrderListItem } from '@/lib/types'
+import AvatarInitial from './avatar-initial'
 import FreshFlash from './fresh-flash'
-import OrderThumb from './order-thumb'
 import PressScale from './press-scale'
-import StatusDot from './status-dot'
+import StatusChip from './status-chip'
 
 type OrderRowProps = {
   order: OrderListItem
@@ -20,7 +20,7 @@ type OrderRowProps = {
   fresh?: boolean
 }
 
-/** One order in the list (Figma P2): picture, customer, number, status word, total and time. */
+/** One order in the list (Figma V2): customer, total, number, time, items and its status chips. */
 export default function OrderRow({ order, showTime, fresh = false }: OrderRowProps) {
   // Hooks
   const copy = useCopy(ordersCopy, ordersHi)
@@ -30,34 +30,39 @@ export default function OrderRow({ order, showTime, fresh = false }: OrderRowPro
   const handlePress = () => router.push({ pathname: '/order/[id]', params: { id: order.id } })
 
   // Render logic
-  const chip = rowChip(order)
   const name = order.customerName ?? order.email ?? copy.guest
   const when = showTime ? clock(order.placedAt) : shortDate(order.placedAt)
+  const items = order.itemCount === 1 ? copy.itemOne : fill(copy.items, { n: order.itemCount })
 
   return (
     <PressScale
       scale={CARD_PRESS_SCALE}
       accessibilityRole="button"
       onPress={handlePress}
-      className="flex-row items-center gap-3.5 rounded-tile p-3 active:bg-chip"
+      className="flex-row gap-3 rounded-field p-3 active:bg-chip"
     >
       {fresh ? <FreshFlash /> : null}
-      <OrderThumb uri={order.firstLineImage} />
+      <AvatarInitial name={name} />
       <View className="min-w-0 flex-1 gap-1">
-        <Text numberOfLines={1} className="font-body-medium text-row text-ink">
-          {name}
-        </Text>
-        <View className="flex-row items-center gap-2">
-          <Text className="font-body text-small text-muted">#{order.number}</Text>
-          <StatusDot tone={chip.tone} label={copy.status[chip.key]} />
-          {order.isTest ? (
-            <Text className="font-body-medium text-small text-faint">{copy.status.test}</Text>
-          ) : null}
+        <View className="flex-row items-baseline gap-3">
+          <Text
+            numberOfLines={1}
+            className="min-w-0 flex-1 font-body-semibold text-row tracking-name text-ink"
+          >
+            {name}
+          </Text>
+          <Text className="font-body-semibold text-row tracking-name text-ink">
+            {money(order.totalPaise)}
+          </Text>
         </View>
-      </View>
-      <View className="items-end gap-1">
-        <Text className="font-body-semibold text-row text-ink">{money(order.totalPaise)}</Text>
-        <Text className="font-body text-tiny text-faint">{when}</Text>
+        <Text numberOfLines={1} className="font-body text-small text-muted">
+          {[`#${order.number}`, when, items].join(' · ')}
+        </Text>
+        <View className="flex-row flex-wrap gap-1.5 pt-1">
+          {rowChips(order).map((chip) => (
+            <StatusChip key={chip.key} tone={chip.tone} label={copy.status[chip.key]} />
+          ))}
+        </View>
       </View>
     </PressScale>
   )

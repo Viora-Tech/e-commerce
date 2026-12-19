@@ -1,14 +1,24 @@
-import { dayKey } from '@commerce/dates'
+import { dayKey, startOfDay } from '@commerce/dates'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 
-/** Today's figures for Home's big card: sales, orders, visitors and conversion vs yesterday. */
+/** Today's figures for Home's big card: sales by hour, orders, visitors and conversion. */
 export function useTodayNumbers() {
   const today = dayKey(new Date())
   return useQuery({
     queryKey: ['dashboard', 'analytics', today],
-    queryFn: () => api.dashboard.analytics({ from: today, to: today, compare: 'previous' }),
+    queryFn: () => api.dashboard.analytics({ from: today, to: today, compare: 'none' }),
     refetchInterval: 60_000,
+  })
+}
+
+/** The same weekday last week by hour, for "vs last Friday, same time". It no longer changes. */
+export function useLastWeekSales() {
+  const day = dayKey(startOfDay(new Date(), undefined, -7))
+  return useQuery({
+    queryKey: ['dashboard', 'lastWeek', day],
+    queryFn: () => api.dashboard.analytics({ from: day, to: day, compare: 'none' }),
+    staleTime: 60 * 60_000,
   })
 }
 

@@ -1,12 +1,7 @@
 import type { ReactNode } from 'react'
 import { RefreshControl, ScrollView, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { colors } from '@/lib/theme'
-
-/* Styled by hand: NativeWind maps className only on React Native's own views. */
-const SAFE_AREA = { flex: 1, backgroundColor: colors.canvas }
-/** Android's pull-to-refresh spinner in our ink on a white disc (iOS uses tintColor). */
-const ANDROID_SPINNER = [colors.ink]
+import { useTheme } from '@/hooks/use-theme'
 
 type ScreenProps = {
   /** The page header, kept still above the scrolling body. */
@@ -21,7 +16,7 @@ type ScreenProps = {
   footer?: ReactNode
 }
 
-/** A page on the warm canvas (Figma P1–P20): header, scrolling body of cards, optional footer. */
+/** A page on the canvas (Figma V2): header, scrolling body of cards, optional footer. */
 export default function Screen({
   header,
   children,
@@ -30,29 +25,33 @@ export default function Screen({
   withTabBar = true,
   footer,
 }: ScreenProps) {
+  // Hooks
+  const { colors } = useTheme()
+
   // Render logic
   const refresh = onRefresh ? (
     <RefreshControl
       refreshing={refreshing}
       onRefresh={onRefresh}
       tintColor={colors.muted}
-      colors={ANDROID_SPINNER}
-      progressBackgroundColor={colors.white}
+      colors={[colors.ink]}
+      progressBackgroundColor={colors.surface}
     />
   ) : undefined
 
   return (
-    <SafeAreaView edges={['top']} style={SAFE_AREA}>
+    // Styled by hand: NativeWind maps className only on React Native's own views.
+    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.canvas }}>
       {header}
       <ScrollView
         className="flex-1"
-        contentContainerClassName={`gap-3.5 px-3.5 pt-2.5 ${withTabBar ? 'pb-28' : 'pb-8'}`}
+        contentContainerClassName={`gap-4 px-4 pt-3 ${withTabBar ? 'pb-32' : 'pb-8'}`}
         refreshControl={refresh}
         keyboardShouldPersistTaps="handled"
       >
         {children}
       </ScrollView>
-      {footer ? <View className="px-3.5 pb-8">{footer}</View> : null}
+      {footer ? <View className="px-4 pb-8">{footer}</View> : null}
     </SafeAreaView>
   )
 }

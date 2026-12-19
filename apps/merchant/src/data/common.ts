@@ -7,6 +7,7 @@ export const commonCopy = {
     search: 'Search',
     store: 'Store',
   },
+  ordersWaiting: 'some orders wait to ship',
   customers: 'Customers',
   customersBody: 'Customer lists and profiles come to the app next.',
   products: 'Products',

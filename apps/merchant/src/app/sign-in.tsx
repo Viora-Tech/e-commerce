@@ -1,26 +1,28 @@
 import { useEffect, useState } from 'react'
 import { KeyboardAvoidingView, Platform, Text, View } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import SignInCodeStep from '@/components/sign-in-code-step'
 import SignInEmailStep from '@/components/sign-in-email-step'
+import SignInHero from '@/components/sign-in-hero'
 import { authCopy } from '@/data/auth'
 import { authHi } from '@/data/hi/auth'
 import { useAuth } from '@/hooks/use-auth'
 import { authApi, errorMessage } from '@/lib/auth-api'
+import { BRAND } from '@/lib/brand-mark'
 import { useCopy } from '@/lib/copy'
-import { colors } from '@/lib/theme'
 import { lastEmail, rememberEmail } from '@/lib/token-store'
 
-/* Styled by hand: NativeWind maps className only on React Native's own views. */
-const SAFE_AREA = { flex: 1, backgroundColor: colors.canvas }
+/** Space under the form when the phone has no home bar, in dp. */
+const MIN_BOTTOM = 24
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-/** Sign in (Figma P19): email, then the 6-digit code from it. */
+/** Sign in (Figma V2): email, then the 6-digit code from it. */
 export default function SignInScreen() {
   // Hooks
   const copy = useCopy(authCopy, authHi)
   const { signIn } = useAuth()
+  const insets = useSafeAreaInsets()
   const [step, setStep] = useState<'email' | 'code'>('email')
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
@@ -101,21 +103,16 @@ export default function SignInScreen() {
   const title = step === 'email' ? copy.headline : copy.codeTitle
 
   return (
-    <SafeAreaView style={SAFE_AREA}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        className="flex-1 gap-4 px-6 pb-12 pt-24"
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      className="flex-1"
+      style={{ paddingTop: insets.top, backgroundColor: BRAND.stage }}
+    >
+      <SignInHero title={title} body={step === 'email' ? copy.subline : undefined} />
+      <View
+        className="gap-4 rounded-t-[2.125rem] bg-canvas px-5 pt-7"
+        style={{ paddingBottom: Math.max(insets.bottom, MIN_BOTTOM) }}
       >
-        <View className="size-16 items-center justify-center rounded-[1.25rem] bg-night">
-          <Text className="font-body-bold text-[1.75rem] text-white">K</Text>
-        </View>
-        <Text className="font-body-bold text-[2.125rem] leading-[2.5rem] tracking-title text-ink">
-          {title}
-        </Text>
-        {step === 'email' ? (
-          <Text className="font-body text-row text-muted">{copy.subline}</Text>
-        ) : null}
-        <View className="flex-1" />
         {error ? (
           <Text accessibilityRole="alert" className="text-center font-body text-note text-bad">
             {error}
@@ -140,7 +137,7 @@ export default function SignInScreen() {
             busy={busy}
           />
         )}
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+      </View>
+    </KeyboardAvoidingView>
   )
 }

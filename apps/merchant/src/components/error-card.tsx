@@ -1,9 +1,11 @@
 import { WifiOff } from 'lucide-react-native'
-import { Pressable, Text, View } from 'react-native'
+import { Text, View } from 'react-native'
 import { commonCopy } from '@/data/common'
 import { commonHi } from '@/data/hi/common'
+import { useTheme } from '@/hooks/use-theme'
 import { useCopy } from '@/lib/copy'
-import { colors, ICON_STROKE } from '@/lib/theme'
+import { ICON_STROKE } from '@/lib/theme'
+import PillButton from './pill-button'
 import TrayCard from './tray-card'
 
 type ErrorCardProps = {
@@ -16,6 +18,7 @@ type ErrorCardProps = {
 export default function ErrorCard({ message, onRetry }: ErrorCardProps) {
   // Hooks
   const copy = useCopy(commonCopy, commonHi)
+  const { colors } = useTheme()
 
   return (
     <TrayCard>
@@ -25,13 +28,7 @@ export default function ErrorCard({ message, onRetry }: ErrorCardProps) {
           {message ?? copy.loadFailed}
         </Text>
         {onRetry ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={onRetry}
-            className="rounded-full bg-chip px-3.5 py-2 active:opacity-70"
-          >
-            <Text className="font-body-medium text-note text-ink">{copy.retry}</Text>
-          </Pressable>
+          <PillButton label={copy.retry} tone="light" size="small" onPress={onRetry} />
         ) : null}
       </View>
     </TrayCard>

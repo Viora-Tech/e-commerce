@@ -1,7 +1,7 @@
 import type { ordersCopy } from '@/data/orders'
 
-/** The dot colour next to a status word (Figma P2/P3): green done, amber waiting, grey quiet. */
-export type Tone = 'ok' | 'warn' | 'idle' | 'bad'
+/** A status chip's colour (Figma V2): green done, amber waiting, blue on its way, grey quiet. */
+export type Tone = 'ok' | 'warn' | 'idle' | 'bad' | 'info'
 
 export type StatusKey = keyof typeof ordersCopy.status
 
@@ -12,6 +12,8 @@ type OrderLike = {
   paymentStatus: string
   fulfillmentStatus: string
   paymentMethod?: string | null
+  onHold?: boolean | null
+  isTest?: boolean | null
 }
 
 const PAYMENT: Record<string, StatusChip> = {
@@ -26,8 +28,8 @@ const PAYMENT: Record<string, StatusChip> = {
 const FULFILMENT: Record<string, StatusChip> = {
   unfulfilled: { key: 'notShipped', tone: 'warn' },
   partially_fulfilled: { key: 'partlyShipped', tone: 'warn' },
-  fulfilled: { key: 'shipped', tone: 'idle' },
-  shipped: { key: 'shipped', tone: 'idle' },
+  fulfilled: { key: 'shipped', tone: 'info' },
+  shipped: { key: 'shipped', tone: 'info' },
   partially_delivered: { key: 'delivered', tone: 'idle' },
   delivered: { key: 'delivered', tone: 'ok' },
   returned: { key: 'returned', tone: 'idle' },
@@ -50,11 +52,36 @@ export function fulfilmentChip(o: OrderLike): StatusChip {
   return FULFILMENT[o.fulfillmentStatus] ?? { key: 'notShipped', tone: 'warn' }
 }
 
-/** The one word a list row shows: the parcel once it moved, else the money. */
-export function rowChip(o: OrderLike): StatusChip {
-  if (o.status === 'cancelled') return { key: 'cancelled', tone: 'idle' }
-  const parcel = fulfilmentChip(o)
-  return o.fulfillmentStatus === 'unfulfilled' || o.fulfillmentStatus === 'partially_fulfilled'
-    ? paymentChip(o)
-    : parcel
+/** The chips of a list row: the money, then the parcel; a cancelled order says only that. */
+export function rowChips(o: OrderLike): StatusChip[] {
+  const main: StatusChip[] =
+    o.status === 'cancelled' ? [paymentChip(o)] : [paymentChip(o), fulfilmentChip(o)]
+  if (o.onHold && o.status !== 'cancelled') main.push({ key: 'onHold', tone: 'warn' })
+  if (o.isTest) main.push({ key: 'test', tone: 'idle' })
+  return main
+}
+
+/** The words on the order page's hero card: ready to ship, or what stands in the way. */
+export function heroStatus(o: OrderLike): StatusKey | 'readyToShip' {
+  if (o.status === 'cancelled') return 'cancelled'
+  if (o.fulfillmentStatus !== 'unfulfilled') return fulfilmentChip(o).key
+  if (o.onHold) return 'onHold'
+  const settled = o.paymentStatus === 'paid' || o.paymentStatus === 'authorized' || isCod(o)
+  return settled ? 'readyToShip' : paymentChip(o).key
+}
+
+const METHODS = ['upi', 'card', 'netbanking', 'wallet'] as const
+
+export type PayMethod = (typeof METHODS)[number]
+
+type PaymentLike = { status: string; methodDetail: unknown }
+
+/** How the money came in when the gateway said so ("Paid · UPI"); null when it did not. */
+export function paidWith(payments: PaymentLike[]): PayMethod | null {
+  for (const p of payments) {
+    const kind = (p.methodDetail as { kind?: unknown } | null)?.kind
+    const known = METHODS.find((m) => m === kind)
+    if (p.status === 'captured' && known) return known
+  }
+  return null
 }

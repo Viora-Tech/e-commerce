@@ -9,6 +9,7 @@ export const commonHi: Overlay<typeof commonCopy> = {
     search: 'खोजें',
     store: 'स्टोर',
   },
+  ordersWaiting: 'कुछ ऑर्डर भेजने बाकी हैं',
   customers: 'ग्राहक',
   customersBody: 'ग्राहकों की सूची और प्रोफ़ाइल अगली बार ऐप में आएंगी।',
   products: 'प्रोडक्ट',

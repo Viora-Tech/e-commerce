@@ -1,4 +1,4 @@
-import { formatInZone, startOfDay } from '@commerce/dates'
+import { formatInZone, startOfDay, wallClock } from '@commerce/dates'
 import { formatMoney, formatNumber } from '@commerce/money'
 
 /** Paise as rupees, e.g. 449900 -> "₹4,499". */
@@ -8,6 +8,12 @@ export function money(paise: number): string {
 
 export function count(n: number): string {
   return formatNumber(n, { locale: 'en-IN' })
+}
+
+/** A filter pill's count: nothing while unknown or zero, "999+" past three digits. */
+export function tabCount(n: number | undefined): string | undefined {
+  if (!n) return undefined
+  return n > 999 ? '999+' : String(n)
 }
 
 /** "2:14 pm", in the store's zone (IST). */
@@ -40,6 +46,30 @@ export function initials(name: string | null | undefined): string {
     .slice(0, 2)
     .map((p) => p[0]?.toUpperCase() ?? '')
     .join('')
+}
+
+const WEEKDAYS = [
+  'sunday',
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+] as const
+
+export type Weekday = (typeof WEEKDAYS)[number]
+
+/** Today's weekday in the store's zone, as a key into the copy's weekday names. */
+export function istWeekday(at: Date = new Date()): Weekday {
+  return WEEKDAYS[wallClock(at).getUTCDay()] ?? 'sunday'
+}
+
+/** "1st", "2nd", "3rd", "4th", "11th". */
+export function ordinal(n: number): string {
+  const teen = n % 100 >= 11 && n % 100 <= 13
+  const end = teen ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')
+  return `${n}${end}`
 }
 
 /** The hour now in the store's zone, 0-23, for "Good morning". */

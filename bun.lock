@@ -190,6 +190,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@commerce/api": "workspace:*",
+        "@commerce/core": "workspace:*",
         "@commerce/dates": "workspace:*",
         "@commerce/money": "workspace:*",
         "@expo-google-fonts/geist": "^0.4.2",

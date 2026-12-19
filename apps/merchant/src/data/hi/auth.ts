@@ -4,7 +4,7 @@ import type { authCopy } from '../auth'
 export const authHi: Overlay<typeof authCopy> = {
   headline: 'अपना स्टोर\nफ़ोन से चलाएं',
   subline: 'ऑर्डर, शिपिंग, स्टॉक और चैट, कहीं से भी।',
-  emailPlaceholder: 'काम वाला ईमेल',
+  emailLabel: 'काम वाला ईमेल',
   sendCode: 'लॉगिन कोड भेजें',
   sending: 'भेज रहे हैं…',
   newHere: 'Koomerce पर नए हैं? वेब पर अपना स्टोर बनाएं।',
@@ -18,5 +18,5 @@ export const authHi: Overlay<typeof authCopy> = {
   changeEmail: 'दूसरा ईमेल इस्तेमाल करें',
   badCode: 'ईमेल में आए 6 अंक डालें।',
   offline: 'Koomerce से जुड़ नहीं सके। इंटरनेट देखकर फिर कोशिश करें।',
-  codePlaceholder: '6 अंकों का कोड',
+  codeLabel: '6 अंकों का कोड',
 }

@@ -1,4 +1,4 @@
-/** Orders list and order page copy (Figma P2 · Orders, P3 · Order, P20 · Empty and loading). */
+/** Orders list and order page copy (Figma V2 · Orders, Order, Empty and loading). */
 export const ordersCopy = {
   title: 'Orders',
   toShipEyebrow: '{n} TO SHIP',
@@ -10,7 +10,12 @@ export const ordersCopy = {
   emptyTitle: 'All caught up',
   emptyToShip: 'Every paid order is shipped. New ones show up here.',
   emptyOther: 'No orders here yet.',
-  loading: 'LOADING',
+  zeroToShip: '0 to ship',
+  seeAll: 'See all orders',
+  items: '{n} items',
+  itemOne: '1 item',
+  orders: '{n} orders',
+  orderOne: '1 order',
   more: 'Show more',
   guest: 'Guest',
   status: {
@@ -42,9 +47,12 @@ export const ordersCopy = {
     free: 'Free',
     total: 'Total',
     balanceDue: 'Balance due',
-    customer: 'CUSTOMER',
-    ordersCount: '{n} orders',
-    ordersOne: '1 order',
+    readyToShip: 'Ready to ship',
+    totalPaid: 'Total paid',
+    firstOrder: 'First order',
+    /** `{nth}` is "4th"; `{n}` is the plain number, for Hindi. */
+    nthOrder: '{nth} order',
+    methods: { upi: 'UPI', card: 'Card', netbanking: 'Netbanking', wallet: 'Wallet' },
     call: 'Call',
     whatsapp: 'WhatsApp',
     shipTo: 'SHIP TO',
@@ -63,7 +71,7 @@ export const ordersCopy = {
     received: 'Received',
     codMethod: 'Cash on delivery',
     onlineMethod: 'Paid online',
-    todayAt: 'Today, {time}',
+    todayAt: 'Today · {time}',
     note: 'Note',
     customerNote: 'CUSTOMER NOTE',
     createShipment: 'Create shipment',

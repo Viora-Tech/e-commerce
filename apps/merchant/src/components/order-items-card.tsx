@@ -12,7 +12,7 @@ import TrayCard from './tray-card'
 
 type OrderItemsCardProps = { order: OrderDetail }
 
-/** The lines and the money (Figma P3 first card): items, subtotal, shipping, total. */
+/** The lines and the money (Figma V2): items, subtotal, shipping, total. */
 export default function OrderItemsCard({ order }: OrderItemsCardProps) {
   // Hooks
   const { detail: copy } = useCopy(ordersCopy, ordersHi)
@@ -28,18 +28,18 @@ export default function OrderItemsCard({ order }: OrderItemsCardProps) {
         <Fragment key={line.id}>
           {i > 0 ? <Divider /> : null}
           <View className="flex-row items-center gap-3.5">
-            <OrderThumb uri={line.imageUrl} size={64} />
+            <OrderThumb uri={line.imageUrl} />
             <View className="min-w-0 flex-1 gap-1">
-              <Text numberOfLines={2} className="font-body-medium text-lead text-ink">
+              <Text numberOfLines={2} className="font-body-medium text-body text-ink">
                 {line.title}
               </Text>
-              <Text numberOfLines={1} className="font-body text-note text-muted">
+              <Text numberOfLines={1} className="font-body text-small text-muted">
                 {[line.variantTitle, fill(copy.qty, { n: line.quantity })]
                   .filter(Boolean)
                   .join('  ·  ')}
               </Text>
             </View>
-            <Text className="font-body-semibold text-lead text-ink">
+            <Text className="font-body-semibold text-body text-ink">
               {money(line.unitPricePaise * line.quantity)}
             </Text>
           </View>

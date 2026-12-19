@@ -1,10 +1,13 @@
-/** Store tab and store switcher copy (Figma P6 · Store). */
+/** Store tab and store switcher copy (Figma V2 · Store). */
 export const storeCopy = {
   title: 'Store',
   online: 'Online',
   switchTitle: 'Your stores',
   switchEyebrow: 'SWITCH STORE',
   current: 'Current',
+  switchStore: 'Switch store',
+  storeCount: '{n} stores',
+  storeOne: '1 store',
   owner: 'Owner',
   admin: 'Admin',
   member: 'Staff',
@@ -19,6 +22,17 @@ export const storeCopy = {
     onlineStore: 'Online store',
     apps: 'Apps',
     settings: 'Settings',
+  },
+  /** Same words as Settings › Appearance in the admin (apps/admin/src/data/appearance.ts). */
+  appearance: {
+    eyebrow: 'Appearance',
+    heading: 'Theme',
+    body: 'Saved on this device.',
+    label: 'Colour mode',
+    light: 'Light',
+    dark: 'Dark',
+    system: 'System',
+    accentNote: 'The accent colour comes from Settings > Appearance in the admin.',
   },
   language: 'Language',
   languageValue: 'English',

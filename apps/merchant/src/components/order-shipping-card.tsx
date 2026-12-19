@@ -1,12 +1,14 @@
 import { ExternalLink } from 'lucide-react-native'
-import { Linking, Pressable, Text, View } from 'react-native'
+import { Linking, Text, View } from 'react-native'
 import { ordersHi } from '@/data/hi/orders'
 import { ordersCopy } from '@/data/orders'
+import { useTheme } from '@/hooks/use-theme'
 import { fill, useCopy } from '@/lib/copy'
-import { colors, ICON_STROKE } from '@/lib/theme'
+import { ICON_STROKE } from '@/lib/theme'
 import type { OrderDetail } from '@/lib/types'
 import Divider from './divider'
 import Eyebrow from './eyebrow'
+import PressScale from './press-scale'
 import TrayCard from './tray-card'
 
 type OrderShippingCardProps = { order: OrderDetail }
@@ -15,6 +17,7 @@ type OrderShippingCardProps = { order: OrderDetail }
 export default function OrderShippingCard({ order }: OrderShippingCardProps) {
   // Hooks
   const { detail: copy } = useCopy(ordersCopy, ordersHi)
+  const { colors } = useTheme()
 
   // Event handlers
   const handleTrack = () => {
@@ -57,14 +60,14 @@ export default function OrderShippingCard({ order }: OrderShippingCardProps) {
             ) : null}
           </View>
           {trackingUrl ? (
-            <Pressable
+            <PressScale
               accessibilityRole="link"
               onPress={handleTrack}
-              className="flex-row items-center gap-1.5 rounded-full bg-canvas px-3.5 py-2 active:opacity-70"
+              className="flex-row items-center gap-1.5 min-h-11 rounded-full bg-chip px-4 active:opacity-70"
             >
               <Text className="font-body-medium text-note text-ink">{copy.track}</Text>
               <ExternalLink size={14} color={colors.ink} strokeWidth={ICON_STROKE} />
-            </Pressable>
+            </PressScale>
           ) : null}
         </View>
       ) : (

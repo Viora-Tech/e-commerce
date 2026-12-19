@@ -1,27 +1,25 @@
 import { Image } from 'expo-image'
+import { Package } from 'lucide-react-native'
 import { View } from 'react-native'
+import { useTheme } from '@/hooks/use-theme'
+import { ICON_STROKE } from '@/lib/theme'
 
-type OrderThumbProps = {
-  uri: string | null | undefined
-  /** Side in dp: 46 in lists, 64 on the order page. */
-  size?: 46 | 64
-}
+type OrderThumbProps = { uri: string | null | undefined }
 
-/** The product picture of a row; a dark tile when the product has none (Figma P2/P3). */
-export default function OrderThumb({ uri, size = 46 }: OrderThumbProps) {
-  // Render logic
-  const box = size === 64 ? 'size-16' : 'size-[2.875rem]'
+const FILL = { width: '100%', height: '100%' } as const
+
+/** The product picture of an order line (Figma V2); a parcel icon when the product has none. */
+export default function OrderThumb({ uri }: OrderThumbProps) {
+  // Hooks
+  const { colors } = useTheme()
 
   return (
-    <View className={`${box} overflow-hidden rounded-tile bg-[#3f3f46]`}>
+    <View className="size-[3.25rem] items-center justify-center overflow-hidden rounded-photo bg-chip">
       {uri ? (
-        <Image
-          source={{ uri }}
-          contentFit="cover"
-          transition={150}
-          style={{ width: '100%', height: '100%' }}
-        />
-      ) : null}
+        <Image source={{ uri }} contentFit="cover" transition={150} style={FILL} />
+      ) : (
+        <Package size={20} color={colors.muted} strokeWidth={ICON_STROKE} />
+      )}
     </View>
   )
 }

@@ -7,7 +7,7 @@ import { isCod, paymentChip } from '@/lib/order-status'
 import type { OrderDetail } from '@/lib/types'
 import Eyebrow from './eyebrow'
 import MoneyLine from './money-line'
-import StatusDot from './status-dot'
+import StatusChip from './status-chip'
 import TrayCard from './tray-card'
 
 type OrderPaymentCardProps = { order: OrderDetail }
@@ -25,8 +25,8 @@ export default function OrderPaymentCard({ order }: OrderPaymentCardProps) {
     <TrayCard gapClass="gap-2.5">
       <Eyebrow>{copy.detail.payment}</Eyebrow>
       <View className="flex-row items-center justify-between gap-3">
-        <Text className="font-body-medium text-row text-ink">{method}</Text>
-        <StatusDot tone={chip.tone} label={copy.status[chip.key]} />
+        <Text className="min-w-0 flex-1 font-body-medium text-row text-ink">{method}</Text>
+        <StatusChip tone={chip.tone} label={copy.status[chip.key]} />
       </View>
       <MoneyLine label={copy.detail.received} value={money(order.balance.capturedPaise)} />
     </TrayCard>

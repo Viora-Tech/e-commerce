@@ -1,6 +1,16 @@
-/** Store tab › Order alerts card and the new-order notification channels. */
+/** Store tab › Order alerts page and the new-order notification channels. */
 export const alertsCopy = {
-  eyebrow: 'ORDER ALERTS',
+  pageEyebrow: 'Store · this phone',
+  off: 'Off',
+  onWithSound: 'On · sound',
+  onSilent: 'On · silent',
+  preview: 'Preview',
+  previewSound: 'Plays the Koomerce tune, app open or closed.',
+  previewSilent: 'Shows up without a sound.',
+  appName: 'Koomerce',
+  now: 'now',
+  anyAmount: 'Any',
+  clearAmount: 'Clear the amount',
   orderAlerts: 'Order alerts',
   orderAlertsBody: 'A notification for every new order, even when the app is closed.',
   sound: 'Sound',

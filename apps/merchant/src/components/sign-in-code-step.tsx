@@ -35,6 +35,7 @@ export default function SignInCodeStep({
     <>
       <Text className="font-body text-row text-muted">{fill(copy.codeBody, { email })}</Text>
       <TextField
+        label={copy.codeLabel}
         value={code}
         onChangeText={handleChange}
         placeholder={copy.codePlaceholder}
@@ -48,12 +49,13 @@ export default function SignInCodeStep({
         onSubmitEditing={onSubmit}
       />
       <PillButton
+        arrow
         label={busy ? copy.verifying : copy.verify}
         onPress={onSubmit}
         busy={busy}
         haptic
       />
-      <View className="flex-row justify-center gap-6">
+      <View className="flex-row flex-wrap justify-center gap-x-6 gap-y-2">
         <Pressable accessibilityRole="button" hitSlop={8} onPress={onResend}>
           <Text className="font-body-medium text-small text-ink">{copy.resend}</Text>
         </Pressable>

@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { api } from '@/lib/api'
+import { clearAccents } from '@/lib/appearance-store'
 import { AuthContext, type AuthStatus } from '@/lib/auth-context'
 import { queryClient } from '@/lib/query-client'
 import {
@@ -23,10 +24,11 @@ export default function AuthProvider({ children }: AuthProviderProps) {
     loadTokens().then((tokens) => {
       if (alive) setStatus(tokens ? 'signedIn' : 'signedOut')
     })
-    // A failed refresh clears the tokens: back to sign-in, with nothing cached from the store.
+    // A failed refresh clears the tokens: back to sign-in, with nothing kept from the store.
     const stop = onTokensChange((tokens) => {
       if (tokens) return
       queryClient.clear()
+      clearAccents().catch(() => undefined)
       setStatus('signedOut')
     })
     return () => {
