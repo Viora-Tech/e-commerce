@@ -49,6 +49,9 @@ export default function RootNavigator() {
           <Stack.Screen name="add-stock" />
           <Stack.Screen name="stores" options={reduced ? SWAP : SHEET} />
           <Stack.Screen name="customers" />
+          <Stack.Screen name="customer/[id]" />
+          <Stack.Screen name="inbox" />
+          <Stack.Screen name="chat/[id]" />
           <Stack.Screen name="order-alerts" />
         </Stack.Protected>
         <Stack.Protected guard={status === 'signedOut'}>

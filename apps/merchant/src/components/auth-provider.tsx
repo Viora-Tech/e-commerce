@@ -2,7 +2,9 @@ import { type ReactNode, useEffect, useState } from 'react'
 import { api } from '@/lib/api'
 import { clearAccents } from '@/lib/appearance-store'
 import { AuthContext, type AuthStatus } from '@/lib/auth-context'
+import { clearOutbox } from '@/lib/outbox'
 import { queryClient } from '@/lib/query-client'
+import { clearRecentSearches } from '@/lib/recent-searches'
 import {
   clearTokens,
   currentTokens,
@@ -29,6 +31,8 @@ export default function AuthProvider({ children }: AuthProviderProps) {
       if (tokens) return
       queryClient.clear()
       clearAccents().catch(() => undefined)
+      clearRecentSearches().catch(() => undefined)
+      clearOutbox()
       setStatus('signedOut')
     })
     return () => {

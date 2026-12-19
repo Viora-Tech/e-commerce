@@ -3,6 +3,7 @@ import { Linking, Text, View } from 'react-native'
 import { ordersHi } from '@/data/hi/orders'
 import { ordersCopy } from '@/data/orders'
 import { useTheme } from '@/hooks/use-theme'
+import { whatsappNumber } from '@/lib/contact'
 import { fill, useCopy } from '@/lib/copy'
 import { money, ordinal } from '@/lib/format'
 import { fulfilmentChip, heroStatus, paidWith, paymentChip } from '@/lib/order-status'
@@ -19,12 +20,6 @@ type OrderHeroCardProps = {
   order: OrderDetail
   /** Left out when there is nothing to ship. */
   onShip?: () => void
-}
-
-/** wa.me wants the number with its country code and digits only; Indian 10-digit gets 91. */
-function whatsappNumber(phone: string): string {
-  const digits = phone.replace(/\D/g, '')
-  return digits.length === 10 ? `91${digits}` : digits
 }
 
 /** The order page's hero (Figma V2): who ordered, what they paid, its status and what to do. */

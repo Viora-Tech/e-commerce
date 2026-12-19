@@ -1,8 +1,10 @@
-import { Check, Inbox } from 'lucide-react-native'
+import { useRouter } from 'expo-router'
+import { Check, Inbox, Search } from 'lucide-react-native'
 import { Fragment, useState } from 'react'
 import Divider from '@/components/divider'
 import EmptyCard from '@/components/empty-card'
 import ErrorCard from '@/components/error-card'
+import IconButton from '@/components/icon-button'
 import OrderGroupLabel from '@/components/order-group-label'
 import OrderRow from '@/components/order-row'
 import PageHeader from '@/components/page-header'
@@ -28,6 +30,7 @@ const TAB_ORDER: OrdersTab[] = ['all', 'toShip', 'cod', 'unpaid']
 export default function OrdersScreen() {
   // Hooks
   const copy = useCopy(ordersCopy, ordersHi)
+  const router = useRouter()
   const [tab, setTab] = useState<OrdersTab>('toShip')
   const orders = useOrders(tab)
   const toShip = useToShipCount()
@@ -62,7 +65,19 @@ export default function OrdersScreen() {
 
   return (
     <Screen
-      header={<PageHeader eyebrow={eyebrow} title={copy.title} />}
+      header={
+        <PageHeader
+          eyebrow={eyebrow}
+          title={copy.title}
+          action={
+            <IconButton
+              icon={Search}
+              label={copy.search}
+              onPress={() => router.navigate('/search')}
+            />
+          }
+        />
+      }
       refreshing={refreshing}
       onRefresh={handleRefresh}
     >

@@ -1,0 +1,22 @@
+import { Alert, Linking } from 'react-native'
+
+/** wa.me wants the number with its country code and digits only; Indian 10-digit gets 91. */
+export function whatsappNumber(phone: string): string {
+  const digits = phone.replace(/\D/g, '')
+  return digits.length === 10 ? `91${digits}` : digits
+}
+
+async function open(url: string, noApp: string): Promise<void> {
+  try {
+    await Linking.openURL(url)
+  } catch {
+    Alert.alert(noApp)
+  }
+}
+
+/** Each opens the phone's own app; `noApp` is said when the phone has none. Nothing is sent. */
+export const openCall = (phone: string, noApp: string) => open(`tel:${phone}`, noApp)
+export const openWhatsapp = (phone: string, noApp: string) =>
+  open(`https://wa.me/${whatsappNumber(phone)}`, noApp)
+export const openEmail = (email: string, noApp: string) =>
+  open(`mailto:${encodeURIComponent(email).replace('%40', '@')}`, noApp)

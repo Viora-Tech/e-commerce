@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router'
-import { BellRing, Languages, LogOut, Truck, Users } from 'lucide-react-native'
+import { BellRing, Languages, LogOut, MessageCircle, Truck, Users } from 'lucide-react-native'
 import { Alert } from 'react-native'
 import AppearanceCard from '@/components/appearance-card'
 import Divider from '@/components/divider'
@@ -12,10 +12,13 @@ import { alertsCopy } from '@/data/alerts'
 import { commonCopy } from '@/data/common'
 import { alertsHi } from '@/data/hi/alerts'
 import { commonHi } from '@/data/hi/common'
+import { inboxHi } from '@/data/hi/inbox'
 import { storeHi } from '@/data/hi/store'
+import { inboxCopy } from '@/data/inbox'
 import { storeCopy } from '@/data/store'
 import { useAuth } from '@/hooks/use-auth'
 import { useCustomerCount } from '@/hooks/use-customer-count'
+import { useInboxCounts } from '@/hooks/use-inbox'
 import { useCan } from '@/hooks/use-member'
 import { usePushSettings } from '@/hooks/use-push-settings'
 import { useStores } from '@/hooks/use-stores'
@@ -35,6 +38,9 @@ export default function StoreScreen() {
   const stores = useStores()
   const customers = useCustomerCount()
   const can = useCan()
+  const chats = useCopy(inboxCopy, inboxHi)
+  // Refused when the Inbox app is not installed: the row stays away then.
+  const inbox = useInboxCounts(can('inbox.read'))
   const push = usePushSettings()
 
   // Event handlers
@@ -79,6 +85,21 @@ export default function StoreScreen() {
         />
       ) : null}
       <TrayCard inset="list">
+        {inbox.data ? (
+          <>
+            <MenuRow
+              icon={MessageCircle}
+              label={copy.rows.inbox}
+              meta={
+                inbox.data.unread > 0
+                  ? fill(chats.unreadMeta, { n: count(inbox.data.unread) })
+                  : undefined
+              }
+              onPress={() => router.push('/inbox')}
+            />
+            <Divider inset />
+          </>
+        ) : null}
         <MenuRow
           icon={Users}
           label={copy.rows.customers}

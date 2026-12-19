@@ -86,7 +86,6 @@
     "./inbox": "./src/inbox/client.ts",
     "./inbox-app": "./src/inbox/app.ts",
     "./inbox/server": "./src/inbox/server.ts",
-    "./inbox/whatsapp-window": "./src/inbox/whatsapp-window.ts",
     "./automations/server": "./src/automations/server.ts",
     "./automations-app": "./src/automations/app.ts",
     "./pixels": "./src/pixels/client.ts",

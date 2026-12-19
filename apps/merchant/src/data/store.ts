@@ -15,6 +15,7 @@ export const storeCopy = {
   notSetUp: 'Not set up yet',
   switching: 'Switching…',
   rows: {
+    inbox: 'Inbox',
     customers: 'Customers',
     shipments: 'Shipments',
     analytics: 'Analytics',

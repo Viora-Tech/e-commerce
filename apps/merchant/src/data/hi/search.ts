@@ -1,0 +1,41 @@
+import type { Overlay } from '@/lib/copy'
+import type { searchCopy } from '../search'
+
+export const searchHi: Overlay<typeof searchCopy> = {
+  title: 'खोजें',
+  placeholder: 'ऑर्डर, ग्राहक, प्रोडक्ट',
+  clear: 'खोज मिटाएं',
+  results: '{n} नतीजे',
+  resultOne: '1 नतीजा',
+  filters: {
+    all: 'सभी',
+    orders: 'ऑर्डर',
+    customers: 'ग्राहक',
+    products: 'प्रोडक्ट',
+    returns: 'रिटर्न',
+  },
+  bestMatch: 'सबसे सही',
+  seeAll: 'सभी {n} देखें',
+  more: 'और दिखाएं',
+  recent: 'हाल की खोजें',
+  clearRecent: 'मिटाएं',
+  startTitle: 'अपने स्टोर में कुछ भी खोजें',
+  startBody: 'ऑर्डर नंबर, नाम, ईमेल, पूरा फ़ोन नंबर या प्रोडक्ट लिखें।',
+  none: '"{q}" के लिए कुछ नहीं मिला',
+  noneBody: 'स्पेलिंग देखें, या ऑर्डर नंबर या पूरा फ़ोन नंबर लिखें।',
+  noneHere: '"{q}" के लिए यहां कुछ नहीं',
+  noAccess: 'आपकी भूमिका में इस स्टोर में खोजने की अनुमति नहीं है। स्टोर के मालिक से कहें।',
+  returnOf: 'ऑर्डर #{n}',
+  call: 'कॉल',
+  whatsapp: 'WhatsApp',
+  noApp: 'इस फ़ोन का कोई ऐप इसे नहीं खोल सकता।',
+  returnStatus: {
+    requested: 'मांगा गया',
+    approved: 'मंज़ूर',
+    rejected: 'नामंज़ूर',
+    in_transit: 'वापस आ रहा है',
+    received: 'मिल गया',
+    resolved: 'पूरा',
+    cancelled: 'रद्द',
+  },
+}

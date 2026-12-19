@@ -17,6 +17,7 @@ export const storeHi: Overlay<typeof storeCopy> = {
   notSetUp: 'अभी सेट नहीं हुआ',
   switching: 'बदल रहे हैं…',
   rows: {
+    inbox: 'इनबॉक्स',
     customers: 'ग्राहक',
     shipments: 'शिपमेंट',
     analytics: 'एनालिटिक्स',
