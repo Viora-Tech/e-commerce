@@ -141,6 +141,7 @@ export async function listRiskOrders(
         status: order.status,
         fulfillmentStatus: order.fulfillmentStatus,
         email: order.email,
+        customerId: order.customerId,
         customerName: customer.name,
         risk: order.rtoRisk,
         verification: order.codVerification,

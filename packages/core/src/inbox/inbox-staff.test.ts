@@ -117,6 +117,12 @@ describe('staff', () => {
       listConversations(ctx, { view: 'all' }, { userId: 'u2', secret: SECRET }),
     )
     expect(all.rows.map((r) => r.id).sort()).toEqual([a.conversation.id, b.conversation.id].sort())
+    const byChannel = (channel: 'web' | 'whatsapp') =>
+      inStore(s, (ctx) =>
+        listConversations(ctx, { view: 'all', channel }, { userId: 'u2', secret: SECRET }),
+      )
+    expect((await byChannel('web')).rows.map((r) => r.channel)).toEqual(['web', 'web'])
+    expect((await byChannel('whatsapp')).rows).toEqual([])
   })
 
   it('a reply marks first response, clears unread, and reopens a closed thread', async () => {
