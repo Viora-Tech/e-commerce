@@ -4,13 +4,14 @@ import {
   COURIERS,
   type CourierId,
   courierById,
+  resolveTracking,
   trackingUrlFor,
 } from '@commerce/core/tracking-numbers'
 import { PackageCheck } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Checkbox } from '@commerce/ui/shadcn/checkbox'
 import { Dialog, DialogDescription, DialogTitle } from '@commerce/ui/shadcn/dialog'
-import { Field, FieldDescription, FieldLabel } from '@commerce/ui/shadcn/field'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
 import { Label } from '@commerce/ui/shadcn/label'
 import {
@@ -80,6 +81,10 @@ export default function BulkFulfilDialog({ ids, items, onClose, onDone }: BulkFu
     setNotify(true)
   }, [ids])
 
+  // Helpers
+  /** A link typed as this order's number with no number in it. */
+  const badLink = (id: string) => resolveTracking({ trackingNumber: tracking[id] }).unreadableLink
+
   // Event handlers
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -90,8 +95,10 @@ export default function BulkFulfilDialog({ ids, items, onClose, onDone }: BulkFu
     let queued = 0
     try {
       const { failed } = await runBatched(plan.due, async (orderId) => {
-        const trackingNumber = tracking[orderId]?.trim()
-        const trackingUrl = trackingNumber ? trackingUrlFor(courierId, trackingNumber) : null
+        const typed = resolveTracking({ trackingNumber: tracking[orderId] })
+        const trackingNumber = typed.waybill
+        const trackingUrl =
+          typed.trackingUrl ?? (trackingNumber ? trackingUrlFor(courierId, trackingNumber) : null)
         try {
           await api.orders.fulfilAll({
             orderId,
@@ -185,13 +192,17 @@ export default function BulkFulfilDialog({ ids, items, onClose, onDone }: BulkFu
                     <span className="w-16 shrink-0 text-body tabular-nums">
                       #{byId.get(id)?.number}
                     </span>
-                    <Input
-                      aria-label={`${copy.fulfilTrackingPlaceholder} #${byId.get(id)?.number}`}
-                      maxLength={60}
-                      value={tracking[id] ?? ''}
-                      onChange={(e) => setTracking((t) => ({ ...t, [id]: e.target.value }))}
-                      placeholder={copy.fulfilTrackingPlaceholder}
-                    />
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <Input
+                        aria-label={`${copy.fulfilTrackingPlaceholder} #${byId.get(id)?.number}`}
+                        aria-invalid={badLink(id) || undefined}
+                        maxLength={500}
+                        value={tracking[id] ?? ''}
+                        onChange={(e) => setTracking((t) => ({ ...t, [id]: e.target.value }))}
+                        placeholder={copy.fulfilTrackingPlaceholder}
+                      />
+                      {badLink(id) ? <FieldError>{copy.fulfilLinkNoNumber}</FieldError> : null}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -215,7 +226,7 @@ export default function BulkFulfilDialog({ ids, items, onClose, onDone }: BulkFu
             <Button
               loading={busy}
               type="submit"
-              disabled={busy || !courier || plan.due.length === 0}
+              disabled={busy || !courier || plan.due.length === 0 || shown.some(badLink)}
             >
               <PackageCheck aria-hidden="true" />
               {copy.fulfilConfirm}

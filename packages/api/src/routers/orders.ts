@@ -1,6 +1,5 @@
 import { settingsSecret } from '@commerce/config'
 import {
-  awbFromTrackingUrl,
   CommerceError,
   CourierChargeInputSchema,
   courierOrdersForOrder,
@@ -16,6 +15,7 @@ import {
   payOrderWithStoreCredit,
   permissions,
   REFUND_METHODS,
+  resolveTracking,
   setCourierCharge,
 } from '@commerce/core'
 import { ORPCError } from '@orpc/server'
@@ -73,6 +73,7 @@ import { listFilters } from './order-list-filters'
 import { orderMessageRoutes } from './order-messages'
 import { orderReplacementRoutes } from './order-replacement'
 import { orderUndoRoutes } from './order-undo'
+import { trackingNumberInput } from './tracking-input'
 
 /** A page of the Orders list: its filters, the page and the order status. */
 const listPageInput = listFilters.extend({
@@ -197,7 +198,7 @@ export const ordersRouter = {
         courier: z.string().trim().max(60).optional(),
         /** A connected courier app the AWB was booked in from its own panel. */
         providerId: z.string().trim().max(60).optional(),
-        trackingNumber: z.string().trim().max(60).optional(),
+        trackingNumber: trackingNumberInput.optional(),
         // Shown as a link to the shopper and in emails: web links only, never javascript: or data:.
         trackingUrl: z
           .url({ protocol: /^https?$/ })
@@ -222,11 +223,11 @@ export const ordersRouter = {
           input.providerId,
         )
       }
-      const providerId = // a courier named by hand that is a connected app: that app (#2462)
+      const { waybill, courier } = resolveTracking(input)
+      const providerId = // a courier named by hand, or by its link, that is a connected app (#2462)
         input.providerId ??
-        ((input.trackingNumber || (input.trackingUrl && awbFromTrackingUrl(input.trackingUrl))) &&
-        !input.sameBoxAs
-          ? await connectedCourierApp(tx, scope.storeId, shipping, settingsSecret(), input.courier)
+        (waybill && courier && !input.sameBoxAs
+          ? await connectedCourierApp(tx, scope.storeId, shipping, settingsSecret(), courier)
           : undefined)
       // order.fulfilled is written by the recompute inside, on the last unit packed.
       return fulfilOrder(tx, scope.storeId, { ...input, providerId })

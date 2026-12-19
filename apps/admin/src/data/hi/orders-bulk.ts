@@ -63,6 +63,7 @@ export default [
     fulfilCourierNamePlaceholder: 'हाथ से डिलीवरी, लोकल कूरियर…',
     fulfilTracking: 'ट्रैकिंग नंबर (ज़रूरी नहीं)',
     fulfilTrackingPlaceholder: 'ट्रैकिंग नंबर',
+    fulfilLinkNoNumber: 'इस लिंक में ट्रैकिंग नंबर नहीं है। ट्रैकिंग नंबर डालें।',
     fulfilNotListed: (n) => `${n} और ऑर्डर इस पेज पर नहीं हैं; बिना ट्रैकिंग नंबर के पैक होंगे।`,
     fulfilNotify: 'ग्राहकों को बताएँ',
     fulfilConfirm: 'भेज दिया मार्क करें',

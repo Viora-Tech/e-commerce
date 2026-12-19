@@ -3,7 +3,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { BalanceDue, CommerceError } from '../errors'
 import { assertSameBox, joinSameBox } from '../shipping/shared-parcel'
-import { awbFromTrackingUrl } from '../shipping/tracking-numbers'
+import { LINK_WITHOUT_NUMBER, resolveTracking } from '../shipping/tracking-numbers'
 import { assertNotHeld } from './fulfillment-hold'
 import {
   ensureFulfillmentOrders,
@@ -63,6 +63,12 @@ export class OrderNotFulfillable extends CommerceError {
     super('ORDER_NOT_FULFILLABLE', `Order ${orderId} is ${status} and cannot be packed`, {
       storeId,
     })
+  }
+}
+
+export class TrackingLinkUnreadable extends CommerceError {
+  constructor(storeId?: string) {
+    super('TRACKING_LINK_UNREADABLE', LINK_WITHOUT_NUMBER, { storeId })
   }
 }
 
@@ -213,12 +219,11 @@ export async function fulfilOrderLines(
   await assertNotHeld(ctx, input.orderId)
   const byId = new Map(lines.map((l) => [l.id, l]))
   const box = input.sameBoxAs ? await assertSameBox(ctx, input.orderId, input.sameBoxAs) : null
-  // Only a tracking link pasted: its AWB, so the link is not dropped (#2488, 8 Dec 2026).
-  const waybill = box
-    ? undefined
-    : input.trackingNumber?.trim() ||
-      (input.trackingUrl ? (awbFromTrackingUrl(input.trackingUrl) ?? undefined) : undefined)
-  const provider = input.providerId?.trim() || input.courier?.trim() || MANUAL_PROVIDER
+  // A link pasted in either box: its AWB, with the link kept (#2488, #2614).
+  const tracking = resolveTracking(input)
+  if (!box && tracking.unreadableLink) throw new TrackingLinkUnreadable(ctx.storeId)
+  const waybill = box ? undefined : tracking.waybill
+  const provider = input.providerId?.trim() || tracking.courier || MANUAL_PROVIDER
   // Another order's AWB is refused, never taken over (#2462/#2464, 15 Nov 2026).
   if (waybill) await assertWaybillFree(ctx, { provider, waybill, orderId: input.orderId })
 
@@ -272,7 +277,7 @@ export async function fulfilOrderLines(
         provider,
         waybill,
         status: 'created',
-        trackingUrl: input.trackingUrl?.trim() || null,
+        trackingUrl: tracking.trackingUrl,
         ...packing,
       })
       .onConflictDoUpdate({

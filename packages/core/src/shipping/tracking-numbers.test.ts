@@ -6,6 +6,7 @@ import {
   courierByName,
   detectCourier,
   normaliseTrackingNumber,
+  resolveTracking,
   s10CheckDigitValid,
   searchCouriers,
   trackingUrlFor,
@@ -200,5 +201,72 @@ describe('awbFromTrackingUrl', () => {
     expect(awbFromTrackingUrl('not a link')).toBeNull()
     expect(awbFromTrackingUrl('')).toBeNull()
     expect(awbFromTrackingUrl('javascript:alert(123456789)')).toBeNull()
+  })
+})
+
+describe('resolveTracking (order 2614: a link pasted as the tracking number)', () => {
+  const link = 'https://app.rapidshyp.com/t/90775825781'
+
+  it('takes the AWB from a link typed as the number and keeps the link', () => {
+    expect(resolveTracking({ trackingNumber: ` ${link} ` })).toEqual({
+      waybill: '90775825781',
+      trackingUrl: link,
+      courier: 'RapidShyp',
+      unreadableLink: false,
+    })
+    expect(resolveTracking({ trackingNumber: link.replace('https', 'HTTPS') }).waybill).toBe(
+      '90775825781',
+    )
+  })
+
+  it('keeps another link that was given, and the courier that was picked', () => {
+    expect(
+      resolveTracking({
+        trackingNumber: link,
+        trackingUrl: 'https://track.example.com/mine',
+        courier: ' Blue Dart ',
+      }),
+    ).toMatchObject({
+      waybill: '90775825781',
+      trackingUrl: 'https://track.example.com/mine',
+      courier: 'Blue Dart',
+    })
+  })
+
+  it('flags a link with no AWB in it instead of using it as the number', () => {
+    for (const trackingNumber of [
+      'https://app.rapidshyp.com/t/tracking',
+      'http://',
+      'https://x.in',
+    ])
+      expect(resolveTracking({ trackingNumber })).toMatchObject({
+        waybill: '',
+        unreadableLink: true,
+      })
+  })
+
+  it('leaves ordinary numbers as typed', () => {
+    for (const trackingNumber of ['AWB123', 'fmpc-0123 456', 'HTTP123456', 'www.x.in/1'])
+      expect(resolveTracking({ trackingNumber })).toEqual({
+        waybill: trackingNumber,
+        trackingUrl: null,
+        courier: null,
+        unreadableLink: false,
+      })
+    expect(resolveTracking({})).toMatchObject({ waybill: '', unreadableLink: false })
+  })
+
+  it('reads the number from the link box when the number is empty (#2488)', () => {
+    expect(resolveTracking({ trackingNumber: '', trackingUrl: link })).toMatchObject({
+      waybill: '90775825781',
+      trackingUrl: link,
+      courier: 'RapidShyp',
+    })
+  })
+
+  it('names RapidShyp only for its own site', () => {
+    expect(
+      resolveTracking({ trackingNumber: 'https://notrapidshyp.com/t/90775825781' }).courier,
+    ).toBeNull()
   })
 })

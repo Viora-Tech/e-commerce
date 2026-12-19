@@ -38,6 +38,7 @@ import { courierChargeProcedures } from './shipments-charges'
 import { courierAppProcedures, pickupTime } from './shipments-courier'
 import { lostParcelProcedures } from './shipments-lost'
 import { printProcedures } from './shipments-print'
+import { trackingNumberInput } from './tracking-input'
 
 const ndrAction = z.enum(['reattempt', 'change_address', 'rto'])
 
@@ -428,7 +429,7 @@ export const shipmentsRouter = {
       z.object({
         shipmentId: z.uuid(),
         // May be empty when the tracking link carries the AWB; core reads it from the link.
-        waybill: z.string().trim().max(60),
+        waybill: trackingNumberInput,
         courier: z.string().trim().max(80).optional(),
         trackingUrl: z.union([z.url().max(500), z.literal('')]).optional(),
       }),

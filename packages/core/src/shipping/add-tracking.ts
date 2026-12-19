@@ -26,7 +26,7 @@ import { packingSnapshot } from '../order/profit-parcels'
 import { recomputeOrderStatuses } from '../order/recompute'
 import { assertWaybillFree, TrackingNumberTaken } from '../order/waybill-owner'
 import { insertOutboxEvent } from '../outbox/write'
-import { awbFromTrackingUrl } from './tracking-numbers'
+import { LINK_WITHOUT_NUMBER, resolveTracking } from './tracking-numbers'
 
 export type AddTrackingInput = {
   orderId: string
@@ -123,10 +123,9 @@ export async function addTrackingToParcel(
   input: AddTrackingInput,
   author: string | null = null,
 ): Promise<{ shipmentId: string }> {
-  // Only a tracking link pasted: its AWB, so the link is not dropped (#2488, 8 Dec 2026).
-  const waybill =
-    input.trackingNumber.trim() ||
-    (input.trackingUrl ? (awbFromTrackingUrl(input.trackingUrl) ?? '') : '')
+  // A link pasted in either box: its AWB, with the link kept (#2488, #2614).
+  const { waybill, trackingUrl, courier, unreadableLink } = resolveTracking(input)
+  if (unreadableLink) throw new AddTrackingRefused(LINK_WITHOUT_NUMBER, ctx.storeId)
   if (!waybill) throw new AddTrackingRefused('Enter a tracking number.', ctx.storeId)
   // One add at a time per order: a second click waits and then finds the parcel tracked.
   await ctx.tx.select({ id: order.id }).from(order).where(eq(order.id, input.orderId)).for('update')
@@ -140,7 +139,6 @@ export async function addTrackingToParcel(
       ctx.storeId,
     )
   }
-  const courier = input.courier?.trim() || null
   const provider = input.providerId?.trim() || courier || MANUAL_PROVIDER
   // Another order's AWB is refused, never taken over (#2462/#2464); "Same box as #A" is for that.
   await assertWaybillFree(ctx, { provider, waybill, orderId: input.orderId })
@@ -167,7 +165,7 @@ export async function addTrackingToParcel(
       waybill,
       carrier: courier,
       status: 'created',
-      trackingUrl: input.trackingUrl?.trim() || null,
+      trackingUrl,
       ...packing,
     })
     .onConflictDoUpdate({
@@ -176,7 +174,7 @@ export async function addTrackingToParcel(
         fulfillmentOrderId: parcel.id,
         status: 'created',
         carrier: courier,
-        trackingUrl: input.trackingUrl?.trim() || null,
+        trackingUrl,
         updatedAt: new Date(),
       },
       // Only this order's own cancelled row comes back (a label it once closed).

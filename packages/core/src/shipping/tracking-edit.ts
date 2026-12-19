@@ -5,7 +5,7 @@ import type { StoreContext } from '../context'
 import { CommerceError } from '../errors'
 import { insertOutboxEvent } from '../outbox/write'
 import type { ShipmentRow } from './shipments'
-import { awbFromTrackingUrl } from './tracking-numbers'
+import { isTrackingLink, LINK_WITHOUT_NUMBER, resolveTracking } from './tracking-numbers'
 
 export type ShipmentTrackingEdit = {
   waybill: string
@@ -79,13 +79,26 @@ export async function updateShipmentTracking(
       ctx.storeId,
     )
   }
-  // Number cleared and only a tracking link given: its AWB (#2488, 8 Dec 2026).
-  const waybill =
-    input.waybill.trim() || (input.trackingUrl ? (awbFromTrackingUrl(input.trackingUrl) ?? '') : '')
+  /* A link pasted in either box: its AWB (#2488, #2614). Pasted as the number it replaces the
+     saved link sent back unchanged, which is the old number's; another link given stays. */
+  const pasted = isTrackingLink(input.waybill)
+  const sentUrl = input.trackingUrl?.trim()
+  const newUrl = !!sentUrl && sentUrl !== before.trackingUrl
+  const link = resolveTracking({
+    trackingNumber: input.waybill,
+    trackingUrl: pasted && !newUrl ? undefined : sentUrl,
+  })
+  if (link.unreadableLink) throw new TrackingEditRefused(LINK_WITHOUT_NUMBER, ctx.storeId)
+  const waybill = link.waybill
   if (!waybill) throw new TrackingEditRefused('Enter a tracking number.', ctx.storeId)
-  const carrier = input.courier === undefined ? before.carrier : input.courier.trim() || null
-  const typedUrl =
-    input.trackingUrl === undefined ? before.trackingUrl : input.trackingUrl.trim() || null
+  const chosen = input.courier === undefined ? before.carrier : input.courier.trim() || null
+  // Only a new link names the courier, so clearing the courier on an old one sticks.
+  const carrier = chosen ?? (pasted || newUrl ? link.courier : null)
+  const typedUrl = pasted
+    ? link.trackingUrl
+    : sentUrl === undefined
+      ? before.trackingUrl
+      : sentUrl || null
   // A courier's tracking link left as it was names the old AWB: it follows the new one.
   const trackingUrl =
     courierBooked && waybill !== before.waybill && typedUrl && typedUrl === before.trackingUrl

@@ -339,3 +339,59 @@ export function awbFromTrackingUrl(raw: string): string | null {
   const found = candidates.find((c): c is string => !!c && looksLikeAwb(c))
   return found ? found.toUpperCase() : null
 }
+
+/** Shown when a link was given as the tracking number and no number can be read from it. */
+export const LINK_WITHOUT_NUMBER =
+  'This link has no tracking number in it. Enter the tracking number.'
+
+/** Whether what was typed as a tracking number is a web link (`http://`, `https://`). */
+export function isTrackingLink(raw: string): boolean {
+  return /^https?:\/\//i.test(raw.trim())
+}
+
+/**
+ * The courier app a tracking link belongs to, by its site. RapidShyp only: its parcels travel
+ * with other couriers, so it is not in `COURIERS`, but its app is what tracks them.
+ */
+function courierOfLink(raw: string | undefined): string | null {
+  if (!raw || !isTrackingLink(raw)) return null
+  try {
+    const host = new URL(raw.trim()).hostname.toLowerCase()
+    return host === 'rapidshyp.com' || host.endsWith('.rapidshyp.com') ? 'RapidShyp' : null
+  } catch {
+    return null
+  }
+}
+
+export type ResolvedTracking = {
+  /** The tracking number; empty when none was given or the link has none. */
+  waybill: string
+  trackingUrl: string | null
+  /** The courier typed or picked, else the one the link names. */
+  courier: string | null
+  /** A link was given as the number and no number can be read from it: refuse, never save it. */
+  unreadableLink: boolean
+}
+
+/**
+ * What the tracking fields mean. A link typed as the number gives its AWB and is kept as the
+ * tracking link, unless another link was given (order 2614 was saved with the whole link as its
+ * AWB). An empty number is read from the tracking link (#2488). Any other number is used as typed.
+ */
+export function resolveTracking(input: {
+  trackingNumber?: string | undefined
+  trackingUrl?: string | undefined
+  courier?: string | undefined
+}): ResolvedTracking {
+  const typed = input.trackingNumber?.trim() ?? ''
+  const url = input.trackingUrl?.trim() ?? ''
+  const pasted = isTrackingLink(typed)
+  const awb = pasted ? awbFromTrackingUrl(typed) : typed || awbFromTrackingUrl(url)
+  return {
+    waybill: awb ?? '',
+    trackingUrl: url || (pasted && awb ? typed : null),
+    courier:
+      input.courier?.trim() || (pasted ? courierOfLink(typed) : null) || courierOfLink(url) || null,
+    unreadableLink: pasted && !awb,
+  }
+}

@@ -169,6 +169,26 @@ describe('addTrackingToParcel', () => {
     await expect(add(storeId, orderId, 'AWB2')).rejects.toBeInstanceOf(AddTrackingRefused)
   })
 
+  it('reads the AWB from a link pasted as the number (order 2614)', async () => {
+    const { storeId, variantId } = await seedStore()
+    const { orderId, lineId } = await seedOrder(storeId, variantId, 1)
+    await packAll(storeId, orderId, lineId)
+    const link = 'https://app.rapidshyp.com/t/90775825781'
+    const save = (trackingNumber: string) =>
+      withStore(app, storeId, (tx) =>
+        addTrackingToParcel({ tx, storeId }, { orderId, trackingNumber }),
+      )
+    await expect(save('https://app.rapidshyp.com/t/')).rejects.toThrow('Enter the tracking number')
+    await save(link)
+    const [row] = await owner.select().from(shipment).where(eq(shipment.orderId, orderId))
+    expect(row).toMatchObject({
+      waybill: '90775825781',
+      trackingUrl: link,
+      carrier: 'RapidShyp',
+      provider: 'RapidShyp',
+    })
+  })
+
   it('refuses an order with nothing packed', async () => {
     const { storeId, variantId } = await seedStore()
     const { orderId } = await seedOrder(storeId, variantId, 1)

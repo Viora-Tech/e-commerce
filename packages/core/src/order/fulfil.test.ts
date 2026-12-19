@@ -156,6 +156,35 @@ describe('fulfilOrderLines', () => {
     expect(sh?.trackingUrl).toBe(trackingUrl)
   })
 
+  it('reads the AWB from a link pasted as the number, under RapidShyp (order 2614)', async () => {
+    const { storeId, orderId, lines } = await seed()
+    const picks = lines.map((l) => ({ lineId: l.id, quantity: l.quantity }))
+    const trackingNumber = 'https://app.rapidshyp.com/t/90775825781'
+    await withStore(app, storeId, (tx) =>
+      fulfilOrderLines({ tx, storeId }, { orderId, lines: picks, trackingNumber }),
+    )
+    const [sh] = await owner.select().from(shipment).where(eq(shipment.orderId, orderId))
+    expect(sh).toMatchObject({
+      waybill: '90775825781',
+      trackingUrl: trackingNumber,
+      provider: 'RapidShyp',
+    })
+  })
+
+  it('refuses a link with no AWB in it, packing nothing', async () => {
+    const { storeId, orderId, lines } = await seed()
+    const picks = lines.map((l) => ({ lineId: l.id, quantity: l.quantity }))
+    await expect(
+      withStore(app, storeId, (tx) =>
+        fulfilOrderLines(
+          { tx, storeId },
+          { orderId, lines: picks, trackingNumber: 'https://app.rapidshyp.com/track' },
+        ),
+      ),
+    ).rejects.toThrow('Enter the tracking number')
+    expect(await owner.select().from(shipment).where(eq(shipment.orderId, orderId))).toEqual([])
+  })
+
   it('packs an unpaid (cash on delivery) order without touching its payment status', async () => {
     const { storeId, orderId, lines } = await seed('unpaid')
     const picks = lines.map((l) => ({ lineId: l.id, quantity: l.quantity }))
@@ -360,6 +389,43 @@ describe('a tracking number already on another order (#2462/#2464, 15 Nov 2026)'
         ),
       ),
     ).rejects.toThrow('Tracking number AWB-A is already on order #1.')
+  })
+
+  it('Edit tracking reads the AWB from a link pasted as the number (order 2614)', async () => {
+    const { storeId, orderId, lines } = await seed()
+    const { shipmentId } = await withStore(app, storeId, (tx) =>
+      fulfilOrderLines(
+        { tx, storeId },
+        {
+          orderId,
+          lines: lines.map((l) => ({ lineId: l.id, quantity: l.quantity })),
+          trackingNumber: 'OLD-1',
+          trackingUrl: 'https://track.example.com/OLD-1',
+        },
+      ),
+    )
+    const edit = (input: { waybill: string; courier?: string; trackingUrl?: string }) =>
+      withStore(app, storeId, (tx) =>
+        updateShipmentTracking({ tx, storeId }, shipmentId as string, input, 'owner@example.com'),
+      )
+    const link = 'https://app.rapidshyp.com/t/90775825781'
+    await expect(edit({ waybill: 'https://app.rapidshyp.com/' })).rejects.toThrow(
+      'Enter the tracking number',
+    )
+    // The saved link sent back as it was is the old parcel's, so the pasted one replaces it.
+    const saved = await edit({
+      waybill: link,
+      courier: '',
+      trackingUrl: 'https://track.example.com/OLD-1',
+    })
+    expect(saved.shipment).toMatchObject({
+      waybill: '90775825781',
+      trackingUrl: link,
+      carrier: 'RapidShyp',
+    })
+    // Clearing the courier later sticks: only a new link names it.
+    const cleared = await edit({ waybill: '90775825781', courier: '', trackingUrl: link })
+    expect(cleared.shipment.carrier).toBeNull()
   })
 })
 
