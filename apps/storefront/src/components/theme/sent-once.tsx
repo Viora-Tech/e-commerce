@@ -1,6 +1,13 @@
 'use client'
 
-import { cloneElement, createElement, type ReactNode, useEffect, useState } from 'react'
+import {
+  cloneElement,
+  createElement,
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useState,
+} from 'react'
 import { readOnceSlot } from '@/lib/once-slots'
 import { rerenderThemed } from '@/lib/themed-rerender'
 
@@ -61,7 +68,8 @@ export default function SentOnce({ tag, digest, attrs, children }: SentOnceProps
   if (digest !== shown.digest) setShown(shownFrom({ digest, attrs, children }))
   if (typeof document === 'undefined' && children === undefined) {
     const element = readOnceSlot(digest)
-    return element ? cloneElement(element, { [MARK]: digest }) : null
+    if (!element) return null
+    return cloneElement(element as ReactElement<Record<string, unknown>>, { [MARK]: digest })
   }
 
   // Render logic
