@@ -524,6 +524,21 @@ export * from './seo/indexnow-service'
 export * from './seo/keywords'
 export * from './seo/search-queries'
 export * from './seo/service'
+export { addSerials, importSerials } from './serials/add'
+export { checkClaimSerial } from './serials/claim-check'
+export { correctSerial, writeOffSerials } from './serials/edit'
+export {
+  exportSerials,
+  listSerials,
+  serialTotals,
+  trackedVariants,
+} from './serials/list'
+export { findSerial, serialUnitDetail } from './serials/lookup'
+export { type PackSerials, serialsForParcel } from './serials/pack'
+export { checkPackScan, packingSerials } from './serials/pack-check'
+export { unitsForReturn } from './serials/returned'
+export { cleanSerial, parseSerialList, SERIAL_TABS } from './serials/rules'
+export { SerialError } from './serials/units'
 export * from './settings/general'
 export * from './settings/secrets'
 export * from './settings/setup-tasks'

@@ -22,6 +22,7 @@ import { separateShippedUnits } from '../order/parcel-split'
 import { recomputeOrderStatuses } from '../order/recompute'
 import { assertWaybillFree } from '../order/waybill-owner'
 import { insertOutboxEvent } from '../outbox/write'
+import { assertPackSerials, type PackSerials, recordPackedSerials } from '../serials/pack'
 import { noteAwbChanged } from './awb-change'
 import {
   bookedCourier,
@@ -115,6 +116,8 @@ export type CreateShipmentOptions = {
   boxPresetId?: string | undefined
   /** The picked courier's price before insurance, kept as its charge when it books that one. */
   quotedChargePaise?: number | undefined
+  /** Serial numbers scanned for the lines; a bad one is refused before the courier is called. */
+  serials?: PackSerials | undefined
 }
 
 /** A line's customs fields, only those it has (domestic couriers never read them). */
@@ -243,13 +246,22 @@ export async function createShipmentForOrder(
       s.status !== 'rto' &&
       (!parcelOnly || s.fulfillmentOrderId === parcelOnly),
   )
-  if (existing) return existing
+  if (existing) {
+    await recordPackedSerials(
+      ctx,
+      orderId,
+      options.serials,
+      existing.fulfillmentOrderId ?? undefined,
+    )
+    return existing
+  }
   // A cancelled label booked again: the shopper may hold its old AWB (`shipping_update`).
   const replacesCancelled = earlier.some(
     (s) => s.status === 'cancelled' && (!parcelOnly || s.fulfillmentOrderId === parcelOnly),
   )
   // A held parcel (or, booking the whole order, any held parcel) is not booked until released.
   await assertNotHeld(ctx, o.id, parcelOnly ?? null)
+  await assertPackSerials(ctx, o.id, options.serials, { fulfillmentOrderId: parcelOnly })
 
   const [to] = await ctx.tx.select().from(address).where(eq(address.id, o.shippingAddressId))
   if (!to) throw new Error('shipping address not found')
@@ -533,8 +545,8 @@ export async function createShipmentForOrder(
   }
   // The label exists, so the parcel ships: its lines (every line, for the whole order) are
   // packed and leave stock, and the recompute (inside) derives the fulfilment status.
-  if (named) await fulfilParcelLines(ctx, o.id, named.id)
-  else await fulfilRemainingLines(ctx, o.id)
+  if (named) await fulfilParcelLines(ctx, o.id, named.id, options.serials)
+  else await fulfilRemainingLines(ctx, o.id, { serials: options.serials })
   await recomputeOrderStatuses(ctx, o.id)
   if (replacesCancelled) {
     await insertOutboxEvent(ctx.tx, ctx.storeId, 'shipment.tracking_updated', {

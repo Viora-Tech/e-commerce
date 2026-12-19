@@ -5,6 +5,7 @@ import type { StoreContext } from '../context'
 import { OutOfStock } from '../errors'
 import { convertDraft, createDraft } from '../order/drafts'
 import { markReplacement, ReplacementNotAllowed } from '../order/replacement'
+import { noteReplacedByReturn } from '../serials/returned'
 import { releaseExchangeHold } from './exchange-hold'
 import { feeDue, returnLabel } from './policy'
 import {
@@ -165,6 +166,7 @@ export async function sendNewItem(ctx: StoreContext, id: string, by: string) {
   })
   if (!placed) throw new ReturnNotAllowed('The new order could not be made.', ctx.storeId)
   await linkOrders(ctx, r, draft.id, by)
+  await noteReplacedByReturn(ctx, r, draft.id, by)
   if (r.receivedAt) {
     await updateReturnRow(ctx, id, {
       status: 'resolved',

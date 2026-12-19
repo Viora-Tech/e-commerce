@@ -25,6 +25,8 @@ export function productRow(fields: ProductFields) {
     // Writers that never show the product-level tax fields (imports, bulk tools) keep them.
     ...(fields.hsCode === undefined ? {} : { hsCode: fields.hsCode || null }),
     ...(fields.gstRatePercent === undefined ? {} : { gstRatePercent: fields.gstRatePercent }),
+    // Off until staff turn it on; writers that never show the switch keep the merchant's choice.
+    ...(fields.trackSerials === undefined ? {} : { trackSerials: fields.trackSerials }),
     featured: fields.featured ?? false,
     saleStartsAt: fields.saleStartsAt ?? null,
     saleEndsAt: fields.saleEndsAt ?? null,

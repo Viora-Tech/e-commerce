@@ -16,6 +16,7 @@ import {
 } from '@commerce/db'
 import { eq } from 'drizzle-orm'
 import { fillMissingSaleCost } from '../order/sale-cost-backfill'
+import { assertReceiptSerials, type RefusedSerial, serialsForReceipt } from '../serials/add'
 import { lockCostingGroup, onHandEverywhere, recost } from './costing'
 import { weightedAverageCost } from './landed-cost'
 import { adjustIncoming, adjustStock, InventoryError } from './levels'
@@ -42,6 +43,8 @@ export type ReceiptResult = {
   /** Null when the call received nothing (every count was zero or already in). */
   receiptId: string | null
   lines: ReceivedLine[]
+  /** Serial numbers put on record, and the ones left out with why (the units still count). */
+  serials: { added: number; refused: (RefusedSerial & { lineId: string })[] }
 }
 
 /** Book `accepted` units into the variant's average cost; returns the cost before and after. */
@@ -74,6 +77,8 @@ export async function receivePurchaseOrder(
   storeId: string,
   receipt: Receipt,
   receivedBy: string | null = null,
+  /** Who scanned the serials, for the life of each unit. */
+  scannedBy: string | null = null,
 ): Promise<ReceiptResult> {
   const group = await lockCostingGroup(tx, storeId, { purchaseOrderId: receipt.id })
   const { po, lines } = await loadPurchaseOrder(tx, storeId, receipt.id)
@@ -86,6 +91,11 @@ export async function receivePurchaseOrder(
   const landed = new Map(costs.lines.map((l) => [l.lineId, l.landedUnitPaise]))
   const byId = new Map(lines.map((l) => [l.id, l]))
   const done: ReceivedLine[] = []
+  const scans = receipt.receipts.flatMap((r) => {
+    const line = byId.get(r.lineId)
+    return line && r.serials ? [{ ...r, serials: r.serials, variantId: line.variantId }] : []
+  })
+  await assertReceiptSerials({ tx, storeId }, scans)
 
   for (const r of receipt.receipts) {
     const line = byId.get(r.lineId)
@@ -130,7 +140,14 @@ export async function receivePurchaseOrder(
     })
   }
 
-  if (done.length === 0) return { units: 0, rejected: 0, receiptId: null, lines: [] }
+  if (done.length === 0)
+    return {
+      units: 0,
+      rejected: 0,
+      receiptId: null,
+      lines: [],
+      serials: { added: 0, refused: [] },
+    }
 
   const receiptId = newId()
   await tx.insert(purchaseOrderReceipt).values({
@@ -154,6 +171,19 @@ export async function receivePurchaseOrder(
       costAfterPaise: d.costAfterPaise,
     })),
   )
+  const serials = await serialsForReceipt(
+    { tx, storeId },
+    {
+      purchaseOrderId: po.id,
+      receiptId,
+      locationId: po.locationId,
+      author: scannedBy,
+      lines: scans.map((s) => ({
+        ...s,
+        accepted: done.find((d) => d.lineId === s.lineId)?.accepted ?? 0,
+      })),
+    },
+  )
   const status = purchaseOrderStatus([...byId.values()], po.status)
   await tx
     .update(purchaseOrder)
@@ -166,5 +196,6 @@ export async function receivePurchaseOrder(
     rejected: done.reduce((n, d) => n + d.rejected, 0),
     receiptId,
     lines: done,
+    serials,
   }
 }

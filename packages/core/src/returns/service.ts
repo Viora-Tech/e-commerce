@@ -20,6 +20,7 @@ import { lineLocation } from '../order/fulfillment-orders'
 import { recomputeOrderStatuses } from '../order/recompute'
 import { markOldItemBack } from '../order/replacement-links'
 import { insertOutboxEvent } from '../outbox/write'
+import { noteRestockedUnits, noteReturnedUnits } from '../serials/returned'
 import { resolveParcelWeightGrams } from '../shipping/parcel'
 import { defaultBoxPreset, parseShippingSettings } from '../shipping/settings'
 import { shipFromFor } from '../shipping/ship-from'
@@ -519,7 +520,15 @@ export async function returnLocation(
  * Put a return's items back in stock, logged as "returned". Only the units not
  * restocked yet move, so a second click is harmless.
  */
-export async function restockReturn(ctx: StoreContext, id: string) {
+export async function restockReturn(
+  ctx: StoreContext,
+  id: string,
+  opts: {
+    /** Serial numbers scanned off the items that came back; worked out when there is no doubt. */
+    serials?: string[] | undefined
+    by?: string | null | undefined
+  } = {},
+) {
   const r = await lockReturn(ctx, id)
   expect(ctx, r, ['received', 'resolved'], 'restocked before it arrives')
   if (r.resolution === 'reship') {
@@ -557,6 +566,9 @@ export async function restockReturn(ctx: StoreContext, id: string) {
       .where(eq(returnRequestLine.id, l.id))
     moved += remaining
   }
+  if (moved > 0) {
+    await noteRestockedUnits(ctx, r, { serials: opts.serials, author: opts.by ?? null })
+  }
   const row = await setReturn(ctx, id, { restock: true, restockedAt: r.restockedAt ?? new Date() })
   return { row, moved }
 }
@@ -566,6 +578,9 @@ export type ReceiveReturnInput = {
   note?: string | null | undefined
   /** Override the store's "restock automatically" rule for this parcel. */
   restock?: boolean | undefined
+  /** Serial numbers scanned off the items that came back; worked out when there is no doubt. */
+  serials?: string[] | undefined
+  by?: string | null | undefined
 }
 
 /**
@@ -585,7 +600,8 @@ export async function receiveReturn(ctx: StoreContext, id: string, input: Receiv
     conditionNote: input.note?.trim() || null,
     restock,
   })
-  if (restock) await restockReturn(ctx, id)
+  await noteReturnedUnits(ctx, r, { serials: input.serials, author: input.by ?? null })
+  if (restock) await restockReturn(ctx, id, { by: input.by })
   // The new item went out before this one came back (the shop's choice): nothing is left to do.
   const [sent] =
     r.kind === 'exchange' && r.exchangeOrderId

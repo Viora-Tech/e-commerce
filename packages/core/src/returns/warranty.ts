@@ -4,6 +4,7 @@ import { and, eq, inArray, ne, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { CommerceError } from '../errors'
 import { insertOutboxEvent } from '../outbox/write'
+import { noteUnitsSentAgain } from '../serials/returned'
 import { firstOrderOf, type RequestAddress, saveRequestAddress } from './exchange'
 import {
   alreadyReturning,
@@ -58,6 +59,25 @@ export type WarrantyState = {
   lines: WarrantyLine[]
 }
 
+export type CoverStart = Pick<WarrantyState, 'startsAt' | 'startFrom' | 'inherited'>
+
+/** When an order's cover starts (see `warrantyState`): claims and Serial numbers both ask here. */
+export async function coverStart(
+  ctx: StoreContext,
+  o: Pick<typeof order.$inferSelect, 'id' | 'deliveredAt' | 'placedAt'>,
+): Promise<CoverStart> {
+  const firstId = await firstOrderOf(ctx, o.id)
+  const [first] =
+    firstId === o.id ? [o] : await ctx.tx.select().from(order).where(eq(order.id, firstId))
+  const start = first ?? o
+  const deliveredAt = await deliveredAtFor(ctx, start)
+  return {
+    startsAt: deliveredAt ?? start.placedAt,
+    startFrom: deliveredAt ? 'delivered' : 'ordered',
+    inherited: firstId !== o.id,
+  }
+}
+
 /**
  * Each item's cover. It counts from the day the order was delivered; with no delivery day on
  * record (an order brought over from another platform) from the day it was placed, and the
@@ -71,17 +91,13 @@ export async function warrantyState(
 ): Promise<WarrantyState | null> {
   const [o] = await ctx.tx.select().from(order).where(eq(order.id, orderId))
   if (!o) return null
-  const firstId = await firstOrderOf(ctx, orderId)
-  const [first] =
-    firstId === orderId ? [o] : await ctx.tx.select().from(order).where(eq(order.id, firstId))
-  const start = first ?? o
-  const [policy, rules, lines, returning, deliveredAt, reached, [s]] = await Promise.all([
+  const { startsAt, startFrom, inherited } = await coverStart(ctx, o)
+  const [policy, rules, lines, returning, reached, [s]] = await Promise.all([
     loadReturnPolicy(ctx),
     warrantyRuleRows(ctx),
     orderLinesWithImages(ctx, orderId),
     alreadyReturning(ctx, orderId),
-    deliveredAtFor(ctx, start),
-    firstId === orderId ? null : deliveredAtFor(ctx, o),
+    inherited ? deliveredAtFor(ctx, o) : null,
     ctx.tx.select({ timezone: store.timezone }).from(store).where(eq(store.id, ctx.storeId)),
   ])
   const productIds = [...new Set(lines.map((l) => l.productId))]
@@ -91,7 +107,6 @@ export async function warrantyState(
         .from(product)
         .where(inArray(product.id, productIds))
     : []
-  const startsAt = deliveredAt ?? start.placedAt
   const imported = o.importedFrom !== null
   const views = lines
     .filter((l) => !l.giftCard)
@@ -116,11 +131,11 @@ export async function warrantyState(
       }
     })
   const live = o.status !== 'cancelled' && o.status !== 'draft'
-  const arrived = firstId === orderId ? deliveredAt !== null : reached !== null
+  const arrived = inherited ? reached !== null : startFrom === 'delivered'
   return {
     startsAt,
-    startFrom: deliveredAt ? 'delivered' : 'ordered',
-    inherited: firstId !== orderId,
+    startFrom,
+    inherited,
     open:
       policy.warranty.enabled &&
       live &&
@@ -266,6 +281,7 @@ export async function sendItemBack(
   ctx: StoreContext,
   id: string,
   input: { courier?: string | null | undefined; waybill?: string | null | undefined },
+  by: string | null = null,
 ) {
   const r = await lockClaim(ctx, id)
   const declined = r.status === 'rejected' && r.receivedAt !== null
@@ -276,6 +292,7 @@ export async function sendItemBack(
   if (r.resolution === 'repair' && feeDue(r)) {
     throw new ReturnNotAllowed('The customer has not paid for the repair yet.', ctx.storeId)
   }
+  await noteUnitsSentAgain(ctx, r, by)
   const now = new Date()
   return updateReturnRow(ctx, id, {
     sentBackAt: now,

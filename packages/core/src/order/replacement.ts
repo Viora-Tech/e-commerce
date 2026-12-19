@@ -13,6 +13,7 @@ import { z } from 'zod'
 import type { StoreContext } from '../context'
 import { CommerceError } from '../errors'
 import { isIsoDay } from '../payments/manual-collection'
+import { markUnitsReplaced, undoReplacedUnits } from '../serials/replaced'
 import { profitCosts, profitFacts } from './profit-service'
 import {
   type ReplacementLink,
@@ -140,6 +141,10 @@ export async function markReplacement(
     ...detailColumns(input),
   })
   await refreshCarriedOver(ctx, made.id)
+  // An exchange made from a return names its own units (returns/replacement-order.ts).
+  if (!before) {
+    await markUnitsReplaced(ctx, { oldOrderId: old.id, newOrderId: made.id, author: by })
+  }
   await note(ctx, made.id, `Marked as a replacement for order #${old.number}`, by)
   await note(ctx, old.id, `Replaced by order #${made.number}`, by)
   return { number: made.number, replacesNumber: old.number }
@@ -186,6 +191,7 @@ export async function removeReplacement(
   // Only this pair: in a chain, the links before and after it stay.
   await ctx.tx.delete(orderReplacement).where(eq(orderReplacement.orderId, orderId))
   await ctx.tx.update(order).set({ carriedOverPaise: null }).where(eq(order.id, orderId))
+  await undoReplacedUnits(ctx, { oldOrderId: old.id, newOrderId: made.id, author: by })
   await note(ctx, made.id, `Replacement link to order #${old.number} removed`, by)
   await note(ctx, old.id, `Replacement link to order #${made.number} removed`, by)
   return { number: made.number, replacesNumber: old.number }

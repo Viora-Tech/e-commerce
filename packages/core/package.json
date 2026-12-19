@@ -47,6 +47,7 @@
     "./collections": "./src/collections/client.ts",
     "./navigation": "./src/navigation/client.ts",
     "./inventory": "./src/inventory/client.ts",
+    "./serials": "./src/serials/rules.ts",
     "./navigation-tree": "./src/navigation/tree.ts",
     "./theme": "./src/theme/client.ts",
     "./theme-preview": "./src/theme/preview-messages.ts",

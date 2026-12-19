@@ -8,6 +8,7 @@ import { adjustStock } from '../inventory/levels'
 import { createDraft } from '../order/drafts'
 import { type RefundInput, type RefundMethod, refundedPaise, refundPayment } from '../order/refund'
 import { insertOutboxEvent } from '../outbox/write'
+import { noteUnitsSentAgain } from '../serials/returned'
 import { createShipmentForOrder } from '../shipping/shipments'
 import { type ReturnKind, returnLabel } from './policy'
 import { exchangeLinesFor } from './preferences'
@@ -378,6 +379,7 @@ export async function reshipReturn(ctx: StoreContext, id: string, provider: Ship
     })
   }
   const next = await createShipmentForOrder(ctx, provider, r.orderId)
+  await noteUnitsSentAgain(ctx, r, null)
   return updateReturnRow(ctx, id, {
     status: 'resolved',
     resolution: 'reship',
