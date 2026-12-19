@@ -22,6 +22,9 @@ export const WEIGHT_UNITS = ['g', 'kg', 'lb', 'oz'] as const
 const WeightUnitSchema = z.enum(WEIGHT_UNITS)
 export type WeightUnit = z.infer<typeof WeightUnitSchema>
 
+/** Most photos and videos one product's gallery holds. */
+export const PRODUCT_MEDIA_MAX = 50
+
 export const VariantInputSchema = z.object({
   id: z.uuid().optional(),
   optionValues: z.array(z.string().trim().min(1).max(100)).max(3),
@@ -166,6 +169,6 @@ export const ProductWriteSchema = ProductFieldsSchema.extend({
   /** Logged against every on-hand change in this write. */
   inventoryReason: InventoryReasonSchema.optional(),
   /** Gallery in display order, cover first. Omitted = leave the gallery alone. */
-  mediaIds: z.array(z.uuid()).max(50).optional(),
+  mediaIds: z.array(z.uuid()).max(PRODUCT_MEDIA_MAX).optional(),
 })
 export type ProductWrite = z.infer<typeof ProductWriteSchema>

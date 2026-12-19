@@ -55,9 +55,7 @@ function jobFor(productId: string, photo: PickedPhoto, contentType: string): Pho
     send: (upload, onProgress) => sendFile(upload, photo.file, onProgress),
     confirm: (id) => api.media.confirm({ id, ...dims }),
     isConfirmed,
-    readProduct: () => api.products.get({ id: productId }),
-    setVariantImages: (variantId, mediaIds) =>
-      api.products.setVariantImages({ variantId, mediaIds }),
+    addToProduct: (id) => api.products.addImages({ id: productId, mediaIds: [id] }),
   })
 }
 
@@ -120,7 +118,7 @@ export function useAddPhoto(productId: string) {
     } catch (err) {
       const stopped = err instanceof PhotoStopped
       setBlocked(stopped)
-      setError(stopped ? copy.problems[err.reason] : (errorMessage(err) ?? copy.problems.failed))
+      setError(stopped ? copy.problems.webOnly : (errorMessage(err) ?? copy.problems.failed))
     } finally {
       working.current = false
       setBusy(false)

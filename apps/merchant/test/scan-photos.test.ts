@@ -1,12 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import {
-  carrierVariant,
-  type GalleryProduct,
-  needsWebSignIn,
-  PHOTO_MAX_BYTES,
-  photoProblem,
-  photoType,
-} from '../src/lib/photo-rules'
+import { needsWebSignIn, PHOTO_MAX_BYTES, photoProblem, photoType } from '../src/lib/photo-rules'
 import { type PhotoCalls, PhotoStopped, photoJob } from '../src/lib/photo-upload'
 import { cleanCode, codeSpellings, nextScan, OPEN_GATE, seeCode } from '../src/lib/scan-code'
 
@@ -71,24 +64,11 @@ describe('the picked photo', () => {
     expect(photoProblem('image/jpeg', 0)).toBe('type')
     expect(photoProblem(null, 10)).toBe('type')
   })
-
-  it('goes through a variant that keeps its main photo', () => {
-    const v = (id: string, ...mediaIds: string[]) => ({ id, mediaIds })
-    const product = { images: [], variants: [v('a'), v('b', 'x')] }
-    expect(carrierVariant(product, 'new')?.id).toBe('b')
-    expect(carrierVariant({ images: [], variants: [v('a', 'new'), v('b', 'x')] }, 'new')?.id).toBe(
-      'a',
-    )
-    expect(carrierVariant({ images: [], variants: [] }, 'new')).toBeUndefined()
-  })
 })
 
 /** A small server: what is on the product, and calls that can lose their answer. */
 function server(uploadUrl = 'https://bucket.example/stores/s/media/m?sig=1') {
-  const product: GalleryProduct = {
-    images: [{ id: 'p1' }, { id: 'p2' }],
-    variants: [{ id: 'v1', mediaIds: ['p2'] }],
-  }
+  const gallery = ['p1', 'p2']
   let files = 0
   const stored = new Set<string>()
   const calls = {
@@ -99,19 +79,15 @@ function server(uploadUrl = 'https://bucket.example/stores/s/media/m?sig=1') {
     send: vi.fn(async (_: unknown, onProgress: (part: number) => void) => onProgress(0.5)),
     confirm: vi.fn(async (id: string) => void stored.add(id)),
     isConfirmed: vi.fn(async (id: string) => stored.has(id)),
-    readProduct: vi.fn(async () => structuredClone(product)),
-    setVariantImages: vi.fn(async (_: string, ids: string[]) => {
-      for (const id of ids) {
-        if (!product.images.some((i) => i.id === id)) product.images.push({ id })
-      }
-      product.variants = [{ id: 'v1', mediaIds: ids }]
+    addToProduct: vi.fn(async (id: string) => {
+      if (!gallery.includes(id)) gallery.push(id)
     }),
   } satisfies PhotoCalls
-  return { product, calls, gallery: () => product.images.map((i) => i.id) }
+  return { calls, gallery: () => gallery }
 }
 
 /** The server does it, but the phone never hears. */
-function loseAnswer(fn: ReturnType<typeof server>['calls']['setVariantImages' | 'confirm']) {
+function loseAnswer(fn: ReturnType<typeof server>['calls']['addToProduct' | 'confirm']) {
   const real = fn.getMockImplementation() as (...args: unknown[]) => Promise<void>
   fn.mockImplementationOnce(async (...args: unknown[]) => {
     await real(...args)
@@ -122,12 +98,12 @@ function loseAnswer(fn: ReturnType<typeof server>['calls']['setVariantImages' | 
 describe('adding a photo', () => {
   const none = () => undefined
 
-  it('puts it last and leaves the variant its own photos', async () => {
+  it('puts it last, with one call', async () => {
     const s = server()
     const seen: number[] = []
     await photoJob(s.calls).run((part) => seen.push(part))
     expect(s.gallery()).toEqual(['p1', 'p2', 'new1'])
-    expect(s.product.variants[0]?.mediaIds).toEqual(['p2'])
+    expect(s.calls.addToProduct.mock.calls).toEqual([['new1']])
     expect(seen).toEqual([0.5, 1])
   })
 
@@ -163,15 +139,25 @@ describe('adding a photo', () => {
     expect(s.gallery()).toEqual(['p1', 'p2', 'new2'])
   })
 
-  it('adds it once and still tidies the variant when the last answer was lost', async () => {
+  it('asks again for the same photo when the last answer was lost, and it is there once', async () => {
     const s = server()
-    loseAnswer(s.calls.setVariantImages)
+    loseAnswer(s.calls.addToProduct)
     const job = photoJob(s.calls)
-    await expect(job.run(none)).rejects.toThrow()
-    expect(s.product.variants[0]?.mediaIds).toEqual(['p2', 'new1'])
-    await job.run(none)
+    await expect(job.run(none)).rejects.toThrow('Network request failed')
     expect(s.gallery()).toEqual(['p1', 'p2', 'new1'])
-    expect(s.product.variants[0]?.mediaIds).toEqual(['p2'])
+    await job.run(none)
+    expect(s.calls.addToProduct.mock.calls).toEqual([['new1'], ['new1']])
+    expect(s.calls.send).toHaveBeenCalledTimes(1)
+    expect(s.gallery()).toEqual(['p1', 'p2', 'new1'])
+  })
+
+  it('shows the refusal of the last step as it came, with no other way tried', async () => {
+    const s = server()
+    const refused = Object.assign(new Error('Not Found'), { code: 'NOT_FOUND', status: 404 })
+    s.calls.addToProduct.mockRejectedValueOnce(refused)
+    await expect(photoJob(s.calls).run(none)).rejects.toBe(refused)
+    expect(s.calls.addToProduct).toHaveBeenCalledTimes(1)
+    expect(s.gallery()).toEqual(['p1', 'p2'])
   })
 
   it('stops before sending when the store keeps files on the server itself', async () => {

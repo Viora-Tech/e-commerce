@@ -1,13 +1,10 @@
 /**
  * The server's own limits for a product photo, checked before anything is sent. The server checks
  * them again: IMAGE_MAX_UPLOAD_BYTES and ALLOWED_CONTENT_TYPES in packages/storage/src/keys.ts,
- * and 50 files in a product's gallery (`mediaIds` in packages/core/src/catalog/schemas.ts).
+ * and 50 files in a product's gallery (PRODUCT_MEDIA_MAX in packages/core/src/catalog/schemas.ts).
  */
 export const PHOTO_MAX_BYTES = 10 * 1024 * 1024
 export const GALLERY_MAX = 50
-
-/** Most images one variant holds (VARIANT_MEDIA_MAX in core). */
-const VARIANT_PHOTOS_MAX = 50
 
 const startsWith = (bytes: Uint8Array, text: string, at = 0) =>
   [...text].every((ch, i) => bytes[at + i] === ch.charCodeAt(0))
@@ -40,23 +37,4 @@ export function photoProblem(type: string | null, size: number): PhotoProblem | 
  */
 export function needsWebSignIn(uploadUrl: string): boolean {
   return /^https?:\/\/[^/]+\/api\/uploads(\?|$)/.test(uploadUrl)
-}
-
-export type GalleryProduct = {
-  images: { id: string }[]
-  variants: { id: string; mediaIds: string[] }[]
-}
-
-/**
- * The variant a new photo is put on the product through (see photo-upload.ts). One that already
- * shows the new photo comes first (an earlier try stopped half way), then one with photos of its
- * own, so its main photo never changes in between.
- */
-export function carrierVariant(product: GalleryProduct, mediaId: string) {
-  const open = product.variants.filter((v) => v.mediaIds.length < VARIANT_PHOTOS_MAX)
-  return (
-    product.variants.find((v) => v.mediaIds.includes(mediaId)) ??
-    open.find((v) => v.mediaIds.length > 0) ??
-    open[0]
-  )
 }

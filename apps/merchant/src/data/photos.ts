@@ -21,7 +21,6 @@ export const photosCopy = {
     failed: 'Not finished. Check your connection and try again: the photo is never added twice.',
     webOnly:
       'This store keeps its files on the server itself, and only the web admin can add to them. Add the photo on your computer.',
-    noPlace: 'This photo cannot be added from the app. Add it on your computer.',
   },
   camera: {
     title: 'The camera is turned off',

@@ -964,6 +964,8 @@ export const ACTION_DOCS: Record<string, string> = {
     'These products\' variants with their own pre-order limits, for the "Per product" card.',
   'preorders.overview':
     'Last 30 days, every pre-order product with its limit, every campaign with its sales.',
+  'products.addImages':
+    "Add uploaded photos to the end of a product's gallery; no other photo moves and no variant's images change.",
   'products.adjustments': "Stock movements for the product form's inventory history.",
   'products.bulk': 'One action over many products: status, tags or delete.',
   'products.bulkEdit':
