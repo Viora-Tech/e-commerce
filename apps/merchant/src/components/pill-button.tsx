@@ -8,8 +8,8 @@ import PressScale from './press-scale'
 type PillButtonProps = {
   label: string
   onPress?: () => void
-  /** `accent` is the main action; `strong` the dark one; `light` the quiet second choice. */
-  tone?: 'accent' | 'strong' | 'light'
+  /** `accent` is the main action; `strong` the dark one; `light` the quiet second choice; `danger` cannot be undone. */
+  tone?: 'accent' | 'strong' | 'light' | 'danger'
   size?: 'large' | 'small'
   /** The arrow in a circle at the end (Figma V2 "Create shipment"). */
   arrow?: boolean
@@ -21,20 +21,37 @@ type PillButtonProps = {
 
 type Tone = NonNullable<PillButtonProps['tone']>
 
-const BOX: Record<Tone, string> = { accent: 'bg-accent', strong: 'bg-strong', light: 'bg-surface' }
+const BOX: Record<Tone, string> = {
+  accent: 'bg-accent',
+  strong: 'bg-strong',
+  light: 'bg-surface',
+  danger: 'bg-bad-soft',
+}
 const WORD: Record<Tone, string> = {
   accent: 'text-on-accent',
   strong: 'text-on-strong',
   light: 'text-ink',
+  danger: 'text-bad-ink',
 }
 const CIRCLE: Record<Tone, string> = {
   accent: 'bg-on-accent',
   strong: 'bg-on-strong',
   light: 'bg-ink',
+  danger: 'bg-bad-ink',
 }
 /** The button's text colour and its own colour, for the spinner and the arrow. */
-const INK: Record<Tone, keyof Palette> = { accent: 'on-accent', strong: 'on-strong', light: 'ink' }
-const FILL: Record<Tone, keyof Palette> = { accent: 'accent', strong: 'strong', light: 'surface' }
+const INK: Record<Tone, keyof Palette> = {
+  accent: 'on-accent',
+  strong: 'on-strong',
+  light: 'ink',
+  danger: 'bad-ink',
+}
+const FILL: Record<Tone, keyof Palette> = {
+  accent: 'accent',
+  strong: 'strong',
+  light: 'surface',
+  danger: 'surface',
+}
 
 /** The pill button of the V2 set: full width when large, as wide as its words when small. */
 export default function PillButton({

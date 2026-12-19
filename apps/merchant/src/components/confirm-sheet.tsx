@@ -14,6 +14,10 @@ type ConfirmSheetProps = {
   body?: string
   children?: ReactNode
   confirmLabel: string
+  /** The way out; "Cancel" unless that word is the action itself (Keep shipment). */
+  cancelLabel?: string
+  /** It cannot be undone: the confirm button is red. */
+  danger?: boolean
   /** The server has not answered yet: both buttons wait and the sheet cannot be closed. */
   busy?: boolean
   /** Why the last try failed, shown above the buttons. */
@@ -35,6 +39,8 @@ export default function ConfirmSheet({
   body,
   children,
   confirmLabel,
+  cancelLabel,
+  danger = false,
   busy = false,
   error,
   onConfirm,
@@ -85,8 +91,19 @@ export default function ConfirmSheet({
               </Text>
             ) : null}
             <View className="gap-2">
-              <PillButton label={confirmLabel} busy={busy} haptic onPress={onConfirm} />
-              <PillButton label={copy.cancel} tone="light" disabled={busy} onPress={handleClose} />
+              <PillButton
+                label={confirmLabel}
+                tone={danger ? 'danger' : 'accent'}
+                busy={busy}
+                haptic
+                onPress={onConfirm}
+              />
+              <PillButton
+                label={cancelLabel ?? copy.cancel}
+                tone="light"
+                disabled={busy}
+                onPress={handleClose}
+              />
             </View>
           </View>
         </Animated.View>
