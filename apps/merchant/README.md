@@ -60,6 +60,8 @@ notification icon and splash pictures are in `assets/images`, all made from the 
 ## Code layout
 
 - `src/app`: screens (expo-router). `(tabs)` holds Home, Orders, Products, Search, Store.
+  Serial numbers: `serials`, `serial-find`, `serial/`, `serial-add/`, `purchase-orders`,
+  `purchase-order/`, `receive/` and `pack/`; every scanner shares `components/serial-scan-view.tsx`.
 - `src/components`: one component per file, same rules as the web (`docs/conventions.md`).
 - `src/data`: copy, with Hindi in `src/data/hi` (Store tab › Language switches it).
 - `src/lib`: API client with token refresh (`api.ts`, `auth-api.ts`, `token-store.ts`),
