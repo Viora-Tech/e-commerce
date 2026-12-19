@@ -91,14 +91,14 @@ export default function SocialSettings({ theme, onChange }: SocialSettingsProps)
               />
             </div>
             {invalid ? (
-              <p className="text-xs leading-4 text-destructive">
+              <p className="text-period leading-4 text-destructive">
                 {platform === 'whatsapp' ? copy.invalidPhone : copy.invalid}
               </p>
             ) : null}
           </div>
         )
       })}
-      <p className="text-xs leading-4 text-muted-foreground">{copy.help}</p>
+      <p className="text-period leading-4 text-muted-foreground">{copy.help}</p>
     </>
   )
 }

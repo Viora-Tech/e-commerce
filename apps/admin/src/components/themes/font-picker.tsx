@@ -31,7 +31,7 @@ type FontPickerProps = {
 /** The admin loads every curated face from Google Fonts (see ThemeCustomizer) so samples are real. */
 const family = (id: ThemeFontId) => ({ fontFamily: `"${THEME_FONTS[id].label}"` })
 
-const ITEM = 'h-8 rounded-md px-2 text-sm data-[checked=true]:bg-muted'
+const ITEM = 'h-8 rounded-md px-2 text-body data-[checked=true]:bg-muted'
 
 /**
  * A font button that opens a 17rem popover (frame 33): a search, then "In this theme" (the fonts
@@ -81,7 +81,7 @@ export default function FontPicker({
           aria-label={label}
           className={cn(
             'flex w-full items-center gap-2 rounded-[0.5rem] border border-input bg-input-surface px-2.5 text-left text-foreground shadow-input outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
-            compact ? 'h-8 text-caption' : 'h-9 text-sm',
+            compact ? 'h-8 text-caption' : 'h-9 text-body',
           )}
           style={family(value)}
         >

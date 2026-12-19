@@ -79,7 +79,7 @@ export default function CardSample({ theme }: CardSampleProps) {
             {copy.brand}
           </span>
         ) : null}
-        <span className="truncate text-xs font-semibold">{copy.title}</span>
+        <span className="truncate text-period font-semibold">{copy.title}</span>
         <span className="flex items-center gap-1 text-micro tabular-nums">
           {cards.showRating ? (
             <>

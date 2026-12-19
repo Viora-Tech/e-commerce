@@ -91,7 +91,7 @@ export default function MediaSlot({
           </Button>
         ) : null}
         {note ? (
-          <span className="min-w-0 truncate text-xs text-muted-foreground" title={noteTitle}>
+          <span className="min-w-0 truncate text-period text-muted-foreground" title={noteTitle}>
             {note}
           </span>
         ) : null}

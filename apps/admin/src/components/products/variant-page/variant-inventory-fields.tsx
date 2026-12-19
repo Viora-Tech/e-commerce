@@ -101,7 +101,7 @@ export default function VariantInventoryFields({
         weight="normal"
       />
       {madeFrom && draft.trackInventory ? (
-        <p className="text-sm">
+        <p className="text-body">
           {madeCopy.madeFrom(madeFrom)} {madeCopy.canSell(fmt.number(Number(draft.quantity) || 0))}
         </p>
       ) : (

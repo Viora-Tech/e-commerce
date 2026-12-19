@@ -98,7 +98,9 @@ export default function ThemePresets({ theme, onChange }: ThemePresetsProps) {
                   }}
                 />
               </span>
-              <span className={cn('text-xs leading-4 text-foreground', active && 'font-semibold')}>
+              <span
+                className={cn('text-period leading-4 text-foreground', active && 'font-semibold')}
+              >
                 {labels.items[id].label}
               </span>
             </button>
@@ -109,7 +111,7 @@ export default function ThemePresets({ theme, onChange }: ThemePresetsProps) {
         type="button"
         onClick={() => handleAsk(theme.preset)}
         disabled={!changed}
-        className="w-fit rounded-sm text-xs leading-4 font-medium text-foreground underline underline-offset-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:text-muted-foreground disabled:no-underline"
+        className="w-fit rounded-sm text-period leading-4 font-medium text-foreground underline underline-offset-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:text-muted-foreground disabled:no-underline"
       >
         {copy.resetTo(labels.items[theme.preset].label)}
       </button>

@@ -70,7 +70,7 @@ export default function DeleteOrderDialog({
       stopPropagation={stopPropagation}
       onConfirm={handleConfirm}
     >
-      <div className="flex flex-col gap-3 text-sm">
+      <div className="flex flex-col gap-3 text-body">
         <div className="flex flex-col gap-1">
           <p className="font-medium">{copy.goesHeading}</p>
           <ul className="text-muted-foreground list-disc space-y-0.5 pl-5">

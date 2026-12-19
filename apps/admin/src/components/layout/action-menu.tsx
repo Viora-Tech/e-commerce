@@ -215,7 +215,7 @@ export default function ActionMenu({
                 <div
                   className={cn(
                     'truncate font-medium text-muted-foreground',
-                    compact ? 'px-2.5 pt-1.5 pb-0.5 text-xs' : 'px-1.5 py-1 text-caption',
+                    compact ? 'px-2.5 pt-1.5 pb-0.5 text-period' : 'px-1.5 py-1 text-caption',
                   )}
                 >
                   {item.heading}

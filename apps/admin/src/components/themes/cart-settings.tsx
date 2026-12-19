@@ -68,7 +68,7 @@ export default function CartSettings({ theme, onChange }: CartSettingsProps) {
         options={TYPES.map((value) => ({ value, label: copy.types[value] }))}
         onChange={(next) => setCart({ type: next })}
       />
-      <p className="text-xs leading-4 text-muted-foreground">{copy.does[type]}</p>
+      <p className="text-period leading-4 text-muted-foreground">{copy.does[type]}</p>
       <SwitchRow
         label={copy.freeShippingBar}
         description={

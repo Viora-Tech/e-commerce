@@ -41,12 +41,12 @@ export default function AbandonedCustomerCard({ checkout }: AbandonedCustomerCar
           {checkout.ordersCount > 0 && search ? (
             <Link
               href={`${routes.orders.list()}?query=${encodeURIComponent(search)}`}
-              className="w-fit text-xs text-muted-foreground hover:text-foreground hover:underline"
+              className="w-fit text-period text-muted-foreground hover:text-foreground hover:underline"
             >
               {copy.orders(checkout.ordersCount)}
             </Link>
           ) : (
-            <span className="text-xs text-muted-foreground">{copy.noOrders}</span>
+            <span className="text-period text-muted-foreground">{copy.noOrders}</span>
           )}
         </div>
       </div>
