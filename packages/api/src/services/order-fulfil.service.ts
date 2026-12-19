@@ -9,6 +9,7 @@ import {
   OrderNotFound,
   recomputeOrderStatuses,
   recordBalancePaid,
+  SerialError,
   shippingProviderById,
   TrackingNumberOnAnotherOrder,
   withManualCollection,
@@ -18,6 +19,7 @@ import { order, payment, refund } from '@commerce/db'
 import type { ShippingRegistry } from '@commerce/shipping'
 import { ORPCError } from '@orpc/server'
 import { and, asc, count, desc, eq, gt, inArray, lt, ne, notInArray, sql, sum } from 'drizzle-orm'
+import { serialRefusal } from './serials.service'
 import { loadShippingSettings } from './shipping.service'
 
 /** The orders either side of this one by number, for the header's arrows. */
@@ -120,6 +122,7 @@ export function fulfilRpcError(err: unknown): never {
       },
     })
   }
+  if (err instanceof SerialError) serialRefusal(err)
   if (err instanceof CommerceError) throw new ORPCError('BAD_REQUEST', { message: err.message })
   throw err
 }

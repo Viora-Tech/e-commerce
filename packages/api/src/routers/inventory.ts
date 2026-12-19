@@ -27,6 +27,7 @@ import {
   receivePurchaseOrder,
   receiveTransfer,
   reopenPurchaseOrder,
+  SerialError,
   STOCK_FILTERS,
   StockEditSchema,
   savePurchaseOrder,
@@ -69,7 +70,7 @@ export async function friendly<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn()
   } catch (err) {
-    if (err instanceof InventoryError) {
+    if (err instanceof InventoryError || err instanceof SerialError) {
       throw new ORPCError('BAD_REQUEST', { message: err.message, data: { code: err.code } })
     }
     throw err
@@ -268,7 +269,13 @@ export const purchaseOrdersRouter = {
     .input(ReceiptSchema)
     .handler(({ context, input }) =>
       friendly(() =>
-        receivePurchaseOrder(context.tx, context.scope.storeId, input, context.scope.userId),
+        receivePurchaseOrder(
+          context.tx,
+          context.scope.storeId,
+          input,
+          context.scope.userId,
+          context.session.user.email,
+        ),
       ),
     ),
 

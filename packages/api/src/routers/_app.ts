@@ -74,6 +74,7 @@ import { salesChannelsRouter } from './sales-channels'
 import { searchRouter } from './search'
 import { searchConsoleRouter } from './search-console'
 import { seoRouter } from './seo'
+import { serialsRouter } from './serials'
 import { shipmentsRouter } from './shipments'
 import { shippingRouter } from './shipping'
 import { shopifyImportRouter } from './shopify-import'
@@ -120,6 +121,7 @@ export const appRouter = {
   orders: ordersRouter,
   returns: returnsRouter,
   aftercare: aftercareRouter,
+  serials: serialsRouter,
   shipments: shipmentsRouter,
   shipping: shippingRouter,
   payments: paymentsRouter,

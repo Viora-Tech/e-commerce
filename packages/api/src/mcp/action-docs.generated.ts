@@ -1131,6 +1131,23 @@ export const ACTION_DOCS: Record<string, string> = {
     '"Fix with AI": drafts a search title, description and intro or FAQ per item.',
   'seo.health':
     'Settings → Store health › SEO: counts of the search-listing gaps, with the first few items.',
+  'serials.add': 'Put units already on the shelf on record.',
+  'serials.checkClaim': "A claim's serial against the unit we sent.",
+  'serials.checkPackScan': 'What one scan is while packing an order.',
+  'serials.correct': "Fix a serial typed wrong; the old one stays on the unit's life.",
+  'serials.exportRows': 'Every unit of the filters, for a file.',
+  'serials.find':
+    'Units with exactly this serial: none, one, or more when two brands use the same one.',
+  'serials.get': 'One unit: customer, parcel, supplier, warranty and its whole life.',
+  'serials.getForOrder': 'Which items of an order take a serial and how many are still to scan.',
+  'serials.getForReturn':
+    'The units a return could be about, and whether staff have to scan which one came back.',
+  'serials.importRows': '"Import serials": rows of SKU and serial.',
+  'serials.list': 'A page of units, with a count on each tab for the same search and filters.',
+  'serials.listProducts':
+    'Products that track serials with units on hand, scanned and missing; missing ones first.',
+  'serials.totals': 'The four cards: in stock, with customers, replaced, missing serials.',
+  'serials.writeOff': 'Remove units that are lost or damaged.',
   'shipments.counts':
     "Rows per Shipments tab plus the summary line; provider: one courier's (its app's page).",
   'shipments.courierOverview':

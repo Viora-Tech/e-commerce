@@ -340,6 +340,8 @@ export const productsRouter = {
         vendor: z.string().max(100).nullable().optional(),
         productType: z.string().max(100).nullable().optional(),
         status: ProductStatusSchema.optional(),
+        /** Each unit of the product carries its own serial number. */
+        trackSerials: z.boolean().optional(),
       }),
     )
     .handler(({ context, input: { id, ...patch } }) =>

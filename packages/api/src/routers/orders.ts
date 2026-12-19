@@ -73,6 +73,7 @@ import { listFilters } from './order-list-filters'
 import { orderMessageRoutes } from './order-messages'
 import { orderReplacementRoutes } from './order-replacement'
 import { orderUndoRoutes } from './order-undo'
+import { lineSerialsInput, packSerials } from './serial-input'
 import { trackingNumberInput } from './tracking-input'
 
 /** A page of the Orders list: its filters, the page and the order status. */
@@ -208,6 +209,8 @@ export const ordersRouter = {
         notifyCustomer: z.boolean().optional(),
         /** "Same box as #A": the live shipment of the customer's other order these went in. */
         sameBoxAs: z.uuid().optional(),
+        /** Serial numbers scanned for the lines being packed. */
+        serials: lineSerialsInput.optional(),
       }),
     )
     .handler(async ({ context, input }) => {
@@ -230,7 +233,11 @@ export const ordersRouter = {
           ? await connectedCourierApp(tx, scope.storeId, shipping, settingsSecret(), courier)
           : undefined)
       // order.fulfilled is written by the recompute inside, on the last unit packed.
-      return fulfilOrder(tx, scope.storeId, { ...input, providerId })
+      return fulfilOrder(tx, scope.storeId, {
+        ...input,
+        providerId,
+        serials: packSerials(context, input.serials),
+      })
     }),
 
   /** Record money collected outside a gateway; the order becomes paid. */
@@ -319,6 +326,8 @@ export const ordersRouter = {
         insured: z.boolean().optional(),
         /** The picked row's price before insurance: the shipment's courier charge if it books. */
         quotedChargePaise: z.number().int().min(0).optional(),
+        /** Serial numbers scanned for the lines; a bad one is refused before the label is made. */
+        serials: lineSerialsInput.optional(),
       }),
     )
     .handler(async ({ context, input }) => {
@@ -326,7 +335,10 @@ export const ordersRouter = {
       // Booking packs what is left; the recompute writes order.fulfilled only
       // if this is what completed the packing.
       const { orderId, ...choice } = input
-      return bookShipment(...(await courierArgs(context)), orderId, choice)
+      return bookShipment(...(await courierArgs(context)), orderId, {
+        ...choice,
+        serials: packSerials(context, choice.serials),
+      })
     }),
 
   /** Fetch the latest tracking events for a shipment from its courier. */

@@ -171,6 +171,7 @@ const READ_PATHS = new Set([
   'payments.testMode',
   // Markets › Catalogs: Export reads the prices; Import's match reads a file and saves nothing.
   'catalogs.exportPrices',
+  'serials.exportRows',
   'catalogs.matchPriceCsv',
   // "Test connection" buttons: try the typed or saved keys against the service, save nothing.
   'payments.testConnection',

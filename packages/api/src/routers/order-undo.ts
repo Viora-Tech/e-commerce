@@ -16,6 +16,7 @@ import { can } from '../procedures'
 import { storeRegistries } from '../services/apps.service'
 import { connectedCourierApp, fulfilRpcError } from '../services/order-fulfil.service'
 import { assertNotImported } from './imported-order'
+import { lineSerialsInput, packSerials } from './serial-input'
 import { trackingNumberInput } from './tracking-input'
 
 /**
@@ -45,14 +46,20 @@ export const orderUndoRoutes = {
           .max(500)
           .optional(),
         notifyCustomer: z.boolean().optional(),
+        /** Serial numbers scanned for the order's lines. */
+        serials: lineSerialsInput.optional(),
       }),
     )
     .handler(async ({ context, input }) => {
       await assertNotImported(context.tx, { orderId: input.orderId })
-      const { trackingNumber, ...rest } = input
+      const { trackingNumber, serials, ...rest } = input
       return fulfilAllLines(
         { tx: context.tx, storeId: context.scope.storeId },
-        { ...rest, ...(trackingNumber ? { trackingNumber } : {}) },
+        {
+          ...rest,
+          ...(trackingNumber ? { trackingNumber } : {}),
+          serials: packSerials(context, serials),
+        },
       ).catch(fulfilRpcError)
     }),
 

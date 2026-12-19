@@ -347,6 +347,7 @@ const NAMESPACE_TABLE: Record<string, string> = {
   companies: 'company',
   cartUpsell: 'cart_drawer',
   quantityBreaks: 'quantity_break_deal',
+  serials: 'serial_unit',
 }
 
 /** Procedure-name hints that beat the namespace (`blog.updateBlog` edits a blog, not an article). */

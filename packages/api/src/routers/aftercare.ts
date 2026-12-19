@@ -109,7 +109,7 @@ export const aftercareRouter = {
   sendItemBack: can(permissions.ORDERS_WRITE)
     .input(byId.extend({ courier: text(80).nullish(), waybill: text(80).nullish() }))
     .handler(({ context, input: { id, ...parcel } }) =>
-      refuseKindly(() => sendItemBack(storeOf(context), id, parcel)),
+      refuseKindly(() => sendItemBack(storeOf(context), id, parcel, context.session.user.email)),
     ),
 
   /** An order's items with their warranty end dates, for the "Create claim" page. */

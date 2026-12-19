@@ -5,8 +5,10 @@ import {
   chooseCourier,
   compareCourierRates,
   createShipmentForOrder,
+  type PackSerials,
   resolveShippingProviders,
   type ShippingRegistry,
+  serialsForParcel,
   shipmentLabelUrl,
 } from '@commerce/core'
 import { daysWithoutScan } from '@commerce/core/shipment-lost-state'
@@ -257,7 +259,12 @@ type BulkBookInput = {
   /** orderId -> the parcel (fulfilment order) Create shipment quoted for it. */
   parcelIds?: Record<string, string> | undefined
   /** orderId -> that order's own weight, box, payment mode and insurance (bulk Edit popup). */
-  perOrder?: Record<string, OrderBookingOverride & BulkSplit> | undefined
+  perOrder?:
+    | Record<
+        string,
+        OrderBookingOverride & BulkSplit & { serials?: PackSerials['lines'] | undefined }
+      >
+    | undefined
   /** Who books: an imported order still open is taken over in their name first. */
   author?: string | undefined
 }
@@ -362,14 +369,23 @@ async function bookOrders(
       continue
     }
     // A split cart books parcel by parcel, each on the courier checkout quoted for it.
-    for (const parcelId of await parcelsToBook(tx, o.orderId, pinned)) {
+    const lines = perOrder[o.orderId]?.serials
+    const scanned = lines?.length ? { lines, by: input.author ?? null } : undefined
+    const parcels = await parcelsToBook(tx, o.orderId, pinned)
+    for (const parcelId of parcels) {
       const at = parcelId ? { fulfillmentOrderId: parcelId } : {}
+      // Several labels for one order: each takes the serials of its own parcel.
+      const serials =
+        parcelId && parcels.length > 1
+          ? await serialsForParcel({ storeId, tx }, o.orderId, scanned, parcelId)
+          : scanned
       const app = overrideId ? null : await bookingContext(tx, storeId, o.orderId, parcelId)
       const own = bookingFor(input, perOrder[o.orderId])
       if (app?.delivery?.route) {
         const booked = await bookSavedRoute(tx, storeId, providers, o.orderId, app, {
           ...at,
           ...own,
+          serials,
         })
         results.push({ ...booked, ...at })
         continue
@@ -410,6 +426,7 @@ async function bookOrders(
             ? { serviceLabel: input.serviceLabels[o.orderId] }
             : {}),
           ...pick,
+          serials,
         })
         await noteShipmentBooked(tx, storeId, row.provider, o.orderId)
         results.push({

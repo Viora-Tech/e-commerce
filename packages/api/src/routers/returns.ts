@@ -36,6 +36,7 @@ import {
   storeRtoSummary,
   updateStoreReturnPolicy,
 } from '../services/returns.service'
+import { serialListInput } from './serial-input'
 
 const pickup = z.discriminatedUnion('method', [
   z.object({ method: z.literal('courier'), providerId: z.string().min(1).max(60) }),
@@ -146,16 +147,24 @@ export const returnsRouter = {
         condition: z.enum(['good', 'damaged', 'used']),
         note: z.string().trim().max(1000).optional(),
         restock: z.boolean().optional(),
+        /** Serial numbers scanned off the items; left out, worked out when there is no doubt. */
+        serials: serialListInput.optional(),
       }),
     )
     .handler(({ context, input }) =>
-      receiveStoreReturn(context.tx, context.scope.storeId, input.id, input),
+      receiveStoreReturn(context.tx, context.scope.storeId, input.id, {
+        ...input,
+        by: context.session.user.email,
+      }),
     ),
 
   restock: can(permissions.ORDERS_WRITE)
-    .input(z.object({ id: z.uuid() }))
+    .input(z.object({ id: z.uuid(), serials: serialListInput.optional() }))
     .handler(({ context, input }) =>
-      restockStoreReturn(context.tx, context.scope.storeId, input.id),
+      restockStoreReturn(context.tx, context.scope.storeId, input.id, {
+        serials: input.serials,
+        by: context.session.user.email,
+      }),
     ),
 
   close: can(permissions.ORDERS_WRITE)

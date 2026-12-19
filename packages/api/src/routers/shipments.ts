@@ -31,6 +31,7 @@ import {
   shipmentDetails,
   shipmentLabelFile,
 } from '../services/shipping.service'
+import { lineSerialsInput } from './serial-input'
 import { courierChargeProcedures } from './shipments-charges'
 import { courierAppProcedures, pickupTime } from './shipments-courier'
 import { lostParcelProcedures } from './shipments-lost'
@@ -187,6 +188,8 @@ export const shipmentsRouter = {
                 .max(500)
                 .optional(),
               splitReason: z.enum(PARCEL_SPLIT_REASONS).optional(),
+              /** Serial numbers scanned for this order's lines. */
+              serials: lineSerialsInput.optional(),
               /** "Tell the customer it ships in parts": queues the `order_split` message. */
               notifyCustomer: z.boolean().optional(),
             }),

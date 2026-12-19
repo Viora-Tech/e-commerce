@@ -21,6 +21,7 @@ import {
   recordProviderActivity,
   returnShipmentToBooked,
   returnShipmentToSender,
+  SerialError,
   ShipmentActionRefused,
   ShipmentNotCancellable,
   ShipmentNotOnPickup,
@@ -42,6 +43,7 @@ import { ORPCError } from '@orpc/server'
 import { and, eq } from 'drizzle-orm'
 import { pickupByCourier, pickupHeldByCourier } from './courier-pickup'
 import { fetchPublicLabel } from './label-link'
+import { serialRefusal } from './serials.service'
 
 export async function updateStoreShipping(tx: StoreTx, storeId: string, shipping: unknown) {
   const [s] = await tx.update(store).set({ shipping }).where(eq(store.id, storeId)).returning()
@@ -250,6 +252,7 @@ export async function testShippingConnection(
 
 /** Courier failures become BAD_REQUEST with the app's wording; the courier's never reaches the UI raw. */
 const courierToRpc = (err: unknown): never => {
+  if (err instanceof SerialError) serialRefusal(err)
   if (err instanceof ShipmentActionRefused) {
     throw new ORPCError('PRECONDITION_FAILED', { message: err.message })
   }

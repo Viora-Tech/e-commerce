@@ -25,6 +25,7 @@ import {
   restockReturn,
   returnCounts,
   rtoSummary,
+  SerialError,
   saveReturnPolicy,
   setReturnCourierCost,
   storeCreditReturn,
@@ -41,6 +42,7 @@ import {
 import { ORPCError } from '@orpc/server'
 import { eq } from 'drizzle-orm'
 import { providerForPayment } from './order.service'
+import { serialRefusal } from './serials.service'
 
 /** Business-rule refusals become BAD_REQUEST with our own words; courier failures too. */
 async function run<T>(fn: () => Promise<T>): Promise<T> {
@@ -51,6 +53,7 @@ async function run<T>(fn: () => Promise<T>): Promise<T> {
       const detail = describeCourierFailureForStaff(err)
       throw new ORPCError('BAD_REQUEST', { message: detail })
     }
+    if (err instanceof SerialError) serialRefusal(err)
     if (err instanceof CommerceError) throw new ORPCError('BAD_REQUEST', { message: err.message })
     throw err
   }
@@ -218,8 +221,12 @@ export const receiveStoreReturn = (
   input: ReceiveReturnInput,
 ) => run(() => receiveReturn({ storeId, tx }, id, input))
 
-export const restockStoreReturn = (tx: StoreTx, storeId: string, id: string) =>
-  run(() => restockReturn({ storeId, tx }, id))
+export const restockStoreReturn = (
+  tx: StoreTx,
+  storeId: string,
+  id: string,
+  scan: { serials?: string[] | undefined; by: string },
+) => run(() => restockReturn({ storeId, tx }, id, scan))
 
 export const closeStoreReturn = (tx: StoreTx, storeId: string, id: string) =>
   run(() => closeReturn({ storeId, tx }, id))

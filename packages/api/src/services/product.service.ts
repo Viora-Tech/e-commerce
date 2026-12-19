@@ -334,6 +334,7 @@ type ProductPatch = {
   vendor?: string | null | undefined
   productType?: string | null | undefined
   status?: ProductStatus | undefined
+  trackSerials?: boolean | undefined
 }
 
 /** A quick edit from the list. A new handle leaves a redirect behind (`onHandleChange`). */

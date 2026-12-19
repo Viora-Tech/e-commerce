@@ -27,6 +27,7 @@ export const NAMESPACE_AREA: Record<string, ApiArea> = {
   inboundShipments: 'inventory',
   purchaseCharges: 'inventory',
   purchaseDocuments: 'inventory',
+  serials: 'inventory',
   discounts: 'discounts',
   giftCards: 'discounts',
   metaobjects: 'content',
