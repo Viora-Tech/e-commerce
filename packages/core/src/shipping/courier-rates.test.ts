@@ -80,7 +80,9 @@ describe("the merchant's own account inside an aggregator", () => {
     charges: [],
     chargeableWeightGrams: 500,
   })
-  const shipway = (ownAccounts: ShippingProvider['ownAccounts']): ShippingProvider => ({
+  const shipway = (
+    ownAccounts: NonNullable<ShippingProvider['ownAccounts']>,
+  ): ShippingProvider => ({
     ...fakeProvider('shipway', 'Shipway'),
     quoteOptions: async () => [{ ...option('1', 'Shadowfax', 9000), carrier: 'Shadowfax' }],
     ownAccounts,
