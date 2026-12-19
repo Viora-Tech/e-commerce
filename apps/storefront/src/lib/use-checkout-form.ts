@@ -8,6 +8,7 @@ import {
 import { useRouter } from 'next/navigation'
 import { useEffect, useState, useTransition } from 'react'
 import { checkoutContent as content } from '@/data/checkout'
+import { lenderBlockContent } from '@/data/checkout-lender'
 import { noteAddressField, notePinFilled } from '@/lib/address-step-beacon'
 import { captureContactAction, checkoutAction } from '@/lib/cart-actions'
 import { readCartNote } from '@/lib/cart-note'
@@ -274,6 +275,12 @@ export function useCheckoutForm(input: CheckoutFormInput) {
       if (gates.shipping === 'blocked') setError(content.errors.pickShipping)
       pick('shipping')
       requestAnimationFrame(() => bringIntoView(sectionDomId('shipping')))
+      return false
+    }
+    // The only way to pay left is a lender that cannot take this order.
+    const block = offered.find((m) => m.id === paymentId)?.blocked
+    if (block) {
+      setError(lenderBlockContent[block])
       return false
     }
     setError(null)

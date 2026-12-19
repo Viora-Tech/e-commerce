@@ -395,7 +395,8 @@ export interface PaymentProvider {
 
   /**
    * Optional: whether this shopper may be offered this way to pay at all (Snapmint's
-   * visibility check). Must not create anything and should answer true when unsure.
+   * visibility check). Must not create anything. Throws when the lender gives no answer; the
+   * caller then offers it.
    */
   checkAvailability?(input: AvailabilityInput): Promise<boolean>
 

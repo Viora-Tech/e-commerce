@@ -3,6 +3,7 @@ import { isAbroad } from '@commerce/core/checkout-address'
 import { useEffect, useRef, useState } from 'react'
 import type { CheckoutFormState } from './checkout-form-state'
 import { fullNameOf } from './checkout-form-state'
+import { lenderBlockFor, withLenderBlock } from './lender-block'
 import { lenderVisibleAction } from './lender-visibility-actions'
 import type { CheckoutMethod } from './payments'
 
@@ -13,11 +14,12 @@ const LENDERS = ['snapmint'] as const
 const ASK_AFTER_MS = 700
 
 /**
- * The checkout's ways to pay without a lender (Snapmint) that cannot serve this shopper:
- * none without a 10-digit Indian mobile on an Indian address (rupees only), and none when the
- * lender's visibility check says no. While the check runs, or when it fails, the option shows
- * (fail open); the lender still decides on its own page. Each answer is remembered per shopper
- * details, so moving between steps asks nothing again.
+ * The checkout's ways to pay, with a lender (Snapmint) that cannot take this order marked
+ * `blocked`: its visibility check says no to the shopper, or the amount is outside its limits. It
+ * stays on the list and says why (owner, 19 Dec 2026). It is left out only without a 10-digit
+ * Indian mobile on an Indian address. While the check runs, or when it fails, it can be picked;
+ * the lender still decides on its own page. Each answer is remembered per shopper details, so
+ * moving between steps asks nothing again.
  */
 export function useLenderVisibility(
   methods: CheckoutMethod[],
@@ -78,6 +80,7 @@ export function useLenderVisibility(
   }, [key, eligible])
 
   if (!lender) return methods
-  const hidden = !eligible || answers.current.get(key) === false
-  return hidden ? methods.filter((m) => m.id !== lender.id) : methods
+  if (!eligible) return methods.filter((m) => m.id !== lender.id)
+  const block = lenderBlockFor(orderValuePaise, answers.current.get(key))
+  return withLenderBlock(methods, lender.id, block)
 }

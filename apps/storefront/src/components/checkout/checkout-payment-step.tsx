@@ -70,7 +70,9 @@ export default function CheckoutPaymentStep({ ck, emi = null }: CheckoutPaymentS
   // Markets: a way to pay that charges the market's currency ($44.55) needs no rupee note.
   const chargedInMarket = totals.offered.some((m) => m.id === totals.payment && m.abroad)
   const emiOffer =
-    !pricing && !totals.coveredByCards && totals.offered.some((m) => EMI_METHODS.has(m.id))
+    !pricing &&
+    !totals.coveredByCards &&
+    totals.offered.some((m) => EMI_METHODS.has(m.id) && !m.blocked)
       ? emiOfferFor(emi, totals.payNowPaise)
       : null
 

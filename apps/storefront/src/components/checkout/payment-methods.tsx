@@ -5,6 +5,7 @@ import CheckoutIcon from '@/components/checkout/checkout-icon'
 import PaymentMark, { type PaymentMarkName } from '@/components/checkout/payment-mark'
 import RadioDot from '@/components/checkout/radio-dot'
 import { checkoutContent as content } from '@/data/checkout'
+import { lenderBlockContent } from '@/data/checkout-lender'
 import { methodView, takesUpi } from '@/lib/checkout-preview'
 import { PAYMENT_LOGOS, type PaymentLogoName } from '@/lib/payment-logos'
 import type { CheckoutMethod } from '@/lib/payments'
@@ -76,7 +77,9 @@ export default function PaymentMethods({
           const recommended = m.id === recommendedId
           const view = methodView(m)
           const checked = selected === m.id
-          const blocked = m.id === 'cod' && codBlocked
+          const blocked = !!m.blocked || (m.id === 'cod' && codBlocked)
+          // Why a way to pay is off for this order, on its own row.
+          const note = m.blocked ? lenderBlockContent[m.blocked] : m.id === 'cod' ? codNote : null
           const adjustment =
             m.adjustment && m.adjustment.value !== 0 ? formatPaymentAdjustment(m.adjustment) : null
           const saving = (m.adjustment?.value ?? 0) < 0
@@ -126,7 +129,7 @@ export default function PaymentMethods({
                         {panel.recommended}
                       </span>
                     ) : null}
-                    {m.id === 'snapmint' ? (
+                    {m.id === 'snapmint' && !blocked ? (
                       <span className="flex h-6 items-center rounded-[0.375rem] bg-ck-accent-lift px-2 text-[0.75rem] font-semibold text-ck-accent-ink">
                         {content.methods.snapmintBadge}
                       </span>
@@ -164,11 +167,11 @@ export default function PaymentMethods({
                       {panel.saving(adjustment)}
                     </span>
                   ) : null}
-                  {m.id === 'cod' && codNote ? (
+                  {note ? (
                     <span
                       className={`text-[0.75rem] leading-snug ${blocked ? 'text-ck-danger' : 'text-ck-muted'}`}
                     >
-                      {codNote}
+                      {note}
                     </span>
                   ) : null}
                 </span>

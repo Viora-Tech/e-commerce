@@ -31,6 +31,9 @@ import { logger } from '@commerce/observability/logging'
 import type { PaymentProvider } from '@commerce/payments'
 import { eq } from 'drizzle-orm'
 
+/** Why a lender cannot take this order: Snapmint turned the shopper away, or the amount does. */
+export type LenderBlock = 'shopper' | 'amount'
+
 export type CheckoutMethod = {
   id: string
   label: string
@@ -47,6 +50,8 @@ export type CheckoutMethod = {
    * and PayPal, or a bank transfer to the shop's account in that currency).
    */
   abroad?: { currency: string; paypal?: boolean | undefined } | undefined
+  /** A lender that cannot take this order: shown with the reason, never picked. */
+  blocked?: LenderBlock | undefined
 }
 
 /** The online methods each gateway can take, from its app's factory. */

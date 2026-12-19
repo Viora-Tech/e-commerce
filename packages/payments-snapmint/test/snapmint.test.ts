@@ -369,16 +369,22 @@ describe('visibility', () => {
     expect(headers['x-forwarded-for']).toBeUndefined()
   })
 
-  it('fails open on an error, a 403 before IP allow-listing, or an unknown answer', async () => {
+  it('throws on an error, a 403 before IP allow-listing, or an unknown answer', async () => {
     const down = mockFetch(new Error('network down'))
-    expect(await new SnapmintProvider(config, down.fetch).checkAvailability(shopper)).toBe(true)
+    await expect(
+      new SnapmintProvider(config, down.fetch).checkAvailability(shopper),
+    ).rejects.toThrow()
     const refused = mockFetch(json(403, { message: 'Forbidden' }))
-    expect(await new SnapmintProvider(config, refused.fetch).checkAvailability(shopper)).toBe(true)
+    await expect(
+      new SnapmintProvider(config, refused.fetch).checkAvailability(shopper),
+    ).rejects.toThrow()
     const odd = mockFetch(json(200, { something: 'else' }))
-    expect(await new SnapmintProvider(config, odd.fetch).checkAvailability(shopper)).toBe(true)
+    await expect(
+      new SnapmintProvider(config, odd.fetch).checkAvailability(shopper),
+    ).rejects.toThrow(/unknown shape/)
   })
 
-  it('gives up after 1.5 s and shows Snapmint', async () => {
+  it('gives up after 1.5 s', async () => {
     vi.useFakeTimers()
     const slow = vi.fn(
       (_url: string, init?: RequestInit) =>
@@ -387,8 +393,9 @@ describe('visibility', () => {
         }),
     ) as unknown as typeof fetch
     const answer = new SnapmintProvider(config, slow).checkAvailability(shopper)
+    const refused = expect(answer).rejects.toThrow()
     await vi.advanceTimersByTimeAsync(1_600)
-    expect(await answer).toBe(true)
+    await refused
     vi.useRealTimers()
   })
 

@@ -256,27 +256,25 @@ export class SnapmintProvider implements PaymentProvider {
 
   /**
    * Visibility V2: whether Snapmint would offer this shopper EMI at all (order value capped at
-   * ₹10,000 as before). Any error, a slow answer or a shape we do not know shows Snapmint (fail
-   * open): the lender still decides on its own page, and until Snapmint allow-lists our server
-   * IPs this call is refused.
+   * ₹10,000 as before). Throws when there is no answer: an error, 1.5 s without one, a shape we
+   * do not know, or a server IP Snapmint has not allow-listed. The caller logs it and lets the
+   * shopper try (fail open): the lender still decides on its own page.
    */
   async checkAvailability(input: AvailabilityInput): Promise<boolean> {
     const req = buildSnapmintVisibility(input)
     if (!req) return false
-    try {
-      const r = await this.call<unknown>({
-        host: 'ext',
-        method: 'POST',
-        path: '/ext/v1/visibility',
-        body: req.body,
-        auth: 'basic',
-        headers: req.ip ? { 'x-forwarded-for': req.ip } : undefined,
-        timeoutMs: SNAPMINT_VISIBILITY_TIMEOUT_MS,
-      })
-      return readSnapmintVisibility(r) !== false
-    } catch {
-      return true
-    }
+    const r = await this.call<unknown>({
+      host: 'ext',
+      method: 'POST',
+      path: '/ext/v1/visibility',
+      body: req.body,
+      auth: 'basic',
+      headers: req.ip ? { 'x-forwarded-for': req.ip } : undefined,
+      timeoutMs: SNAPMINT_VISIBILITY_TIMEOUT_MS,
+    })
+    const visible = readSnapmintVisibility(r)
+    if (visible === null) throw new Error('Snapmint visibility answered in an unknown shape')
+    return visible
   }
 
   /** Read-only: an order id that cannot exist answers 404 on a good token, 401 on a bad one. */
