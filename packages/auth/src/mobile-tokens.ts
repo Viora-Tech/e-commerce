@@ -12,8 +12,8 @@
  * - Platform-level like Better Auth's own tables (no store_id, no RLS): these take the plain Db.
  * - Never log a token. Errors and results carry reasons, not tokens.
  */
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
-import { authSchema, type Db, organizationMembership } from '@commerce/db'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
+import { authSchema, type Db, newId, organizationMembership } from '@commerce/db'
 import { and, eq, gt, isNull, lt, ne, sql } from 'drizzle-orm'
 
 export const MOBILE_ACCESS_PREFIX = 'kmm_at_'
@@ -75,7 +75,7 @@ export async function issueMobileSession(
   input: { userId: string; deviceName?: string | null; activeOrganizationId?: string | null },
   now: Date = new Date(),
 ): Promise<MobileTokens> {
-  const id = randomUUID()
+  const id = newId()
   const accessToken = newToken(MOBILE_ACCESS_PREFIX)
   const refreshToken = newToken(MOBILE_REFRESH_PREFIX)
   const accessTokenExpiresAt = new Date(now.getTime() + MOBILE_ACCESS_TTL_MS)

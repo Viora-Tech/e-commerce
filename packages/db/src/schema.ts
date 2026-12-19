@@ -23,6 +23,14 @@ import type { PixelTracking } from './pixel-schema'
 
 export const newId = (): string => uuidv7()
 
+/**
+ * `newId()` for rows SQL makes itself (`insert … select`): the time in milliseconds over a random
+ * uuid, with the version set to 7. Postgres 17 has no `uuidv7()`; from 18 on this can call it.
+ */
+export const newIdSql = sql`encode(set_bit(set_bit(overlay(uuid_send(gen_random_uuid())
+  placing substring(int8send(floor(extract(epoch from clock_timestamp()) * 1000)::bigint) from 3)
+  from 1 for 6), 52, 1), 53, 1), 'hex')::uuid`
+
 const id = () => uuid('id').primaryKey().$defaultFn(newId)
 const storeId = () =>
   uuid('store_id')

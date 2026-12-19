@@ -2,6 +2,7 @@ import {
   address,
   fulfillmentOrder,
   fulfillmentOrderLine,
+  newId,
   type OrderDeliveryRoute,
   order,
   orderLine,
@@ -457,7 +458,7 @@ export async function createShipmentForOrder(
   if (truth.swapped) await noteCourierSwapped(ctx, o.id, provider, truth.swapped)
 
   // The consignment carries its parcel: the named one, or the order's only one.
-  const shipmentId = crypto.randomUUID()
+  const shipmentId = newId()
   const [row] = await ctx.tx
     .insert(shipment)
     .values({

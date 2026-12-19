@@ -19,8 +19,8 @@
  *     not do. We read the credentials the plugin registered: `publicKey` is standard base64,
  *     `transports` a CSV string (`step-up-passkey:`).
  */
-import { createHash, randomInt, randomUUID } from 'node:crypto'
-import { authSchema, type Db } from '@commerce/db'
+import { createHash, randomInt } from 'node:crypto'
+import { authSchema, type Db, newId } from '@commerce/db'
 import {
   type AuthenticationResponseJSON,
   type AuthenticatorTransportFuture,
@@ -102,7 +102,7 @@ export async function createStepUpOtp(
   const identifier = otpKey(userId)
   await db.delete(authSchema.verification).where(eq(authSchema.verification.identifier, identifier))
   await db.insert(authSchema.verification).values({
-    id: randomUUID(),
+    id: newId(),
     identifier,
     value: JSON.stringify({ hash: sha256Hex(code), attempts: 0 }),
     expiresAt: new Date(now.getTime() + OTP_TTL_MS),
@@ -177,7 +177,7 @@ async function storeChallenge(
   // At most one live challenge per session: drop any earlier one before keeping the new one.
   await db.delete(authSchema.verification).where(eq(authSchema.verification.identifier, identifier))
   await db.insert(authSchema.verification).values({
-    id: randomUUID(),
+    id: newId(),
     identifier,
     value: JSON.stringify({ challenge, rpId }),
     expiresAt: new Date(now.getTime() + CHALLENGE_TTL_MS),

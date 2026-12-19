@@ -12,6 +12,7 @@ import {
   catalogCollection,
   catalogProduct,
   collectionProduct,
+  newIdSql,
   product,
 } from '@commerce/db'
 import { and, eq, inArray, sql } from 'drizzle-orm'
@@ -66,7 +67,7 @@ export async function setCatalogProducts(
     await tx.delete(catalogCollection).where(eq(catalogCollection.catalogId, input.id))
     await tx.execute(sql`
       insert into ${catalogProduct} (id, store_id, catalog_id, product_id)
-      select gen_random_uuid(), ${storeId}::uuid, ${input.id}::uuid, p.id
+      select ${newIdSql}, ${storeId}::uuid, ${input.id}::uuid, p.id
         from ${product} p
        where p.is_system_test = false and p.id not in (${sql.join(
          ids.map((id) => sql`${id}::uuid`),

@@ -1,6 +1,5 @@
 /** SOURCE OF TRUTH: member sign-in log — WHAT: one row per merchant sign-in (method, device, masked IP, Cloudflare city when trusted), kept 90 days, for Account → Sign-in & security / WHY: Better Auth's sessions disappear on sign-out, so the history needs its own small table; the IP is masked before it is stored */
-import { randomUUID } from 'node:crypto'
-import { authSchema, type Db } from '@commerce/db'
+import { authSchema, type Db, newId } from '@commerce/db'
 import { and, eq, lt } from 'drizzle-orm'
 
 export type SignInMethod = 'email_otp' | 'passkey' | 'google' | 'other'
@@ -54,7 +53,7 @@ export type SignInRecord = {
 /** Writes one sign-in and drops this member's rows older than `KEEP_DAYS`. */
 export async function recordMemberSignIn(db: Db, input: SignInRecord): Promise<void> {
   await db.insert(authSchema.memberSignIn).values({
-    id: randomUUID(),
+    id: newId(),
     userId: input.userId,
     sessionId: input.sessionId,
     method: signInMethod(input.path),
