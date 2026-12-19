@@ -8,6 +8,7 @@
  * WHERE: `printManifestSheet` (packages/api manifest-sheet.service.ts); grouping and totals in
  *        manifest-sheet.ts. Sizes here are PDF points (1/72 in), not CSS.
  */
+import { formatNumber } from '@commerce/money'
 import { type ManifestLine, type ManifestSection, manifestTotals } from './manifest-sheet'
 
 /** A4 portrait. */
@@ -42,7 +43,7 @@ export function manifestDate(day: string | null): string {
 export function manifestMoney(paise: number): string {
   const rupees = paise / 100
   const digits = Number.isInteger(rupees) ? 0 : 2
-  const text = rupees.toLocaleString('en-IN', {
+  const text = formatNumber(rupees, {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   })
@@ -50,7 +51,7 @@ export function manifestMoney(paise: number): string {
 }
 
 /** Grams as `0.50 kg`; `-` when unknown. */
-export function manifestWeight(grams: number | null): string {
+function manifestWeight(grams: number | null): string {
   return grams && grams > 0 ? `${(grams / 1000).toFixed(2)} kg` : '-'
 }
 

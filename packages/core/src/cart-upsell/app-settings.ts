@@ -26,7 +26,7 @@ export const SuggestionSettingsSchema = z.object({
 export type SuggestionSettings = z.infer<typeof SuggestionSettingsSchema>
 
 /** Written field by field (not `.partial()`, which fills defaults in zod 4). */
-export const CartUpsellSettingsSchema = z.object({
+const CartUpsellSettingsSchema = z.object({
   combinesWith: CombinesSchema.default(CombinesSchema.parse({})),
   sticky: StickySchema.default(StickySchema.parse({})),
   /** The drawer's own colours (Settings page); absent means the theme's. A bad value reads as absent. */

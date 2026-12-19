@@ -33,7 +33,7 @@ import { imageField } from './framed'
  * WHERE: `./blocks-theme.tsx` merges these into `blocksThemeSections`.
  */
 
-export const IMAGE_DEFAULTS = {
+const IMAGE_DEFAULTS = {
   image: { url: '', alt: '' },
   phoneImage: { url: '', alt: '' },
   ratio: 'auto',

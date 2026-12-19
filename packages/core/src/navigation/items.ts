@@ -22,7 +22,7 @@ export const NAVIGATION_ITEM_TYPES = [
 ] as const satisfies readonly NavigationItemType[]
 
 /** Destinations that need no value: the home page, search and the all-collections page. */
-export const VALUELESS_ITEM_TYPES: readonly NavigationItemType[] = ['home', 'search', 'collections']
+const VALUELESS_ITEM_TYPES: readonly NavigationItemType[] = ['home', 'search', 'collections']
 
 /** `blog-handle/article-handle`: an article's menu value. */
 const ARTICLE_VALUE = /^[^/\s]+\/[^/\s]+$/

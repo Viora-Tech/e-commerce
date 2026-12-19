@@ -26,7 +26,7 @@ export type SessionContext = ApiContext & { session: Session }
  * The mobile app's access token, when the request carries one (`Authorization: Bearer kmm_at_…`).
  * Any other Authorization value is ignored here, so the cookie path is exactly as before.
  */
-export function mobileAccessToken(headers: Headers): string | null {
+function mobileAccessToken(headers: Headers): string | null {
   const value = headers.get('authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1]
   return value?.startsWith(MOBILE_ACCESS_PREFIX) ? value : null
 }

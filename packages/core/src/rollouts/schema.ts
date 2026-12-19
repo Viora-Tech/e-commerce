@@ -17,7 +17,7 @@ import { CommerceError } from '../errors'
 const MAX_ROLLOUT_DISCOUNTS = 250
 
 /** Most catalogs one rollout changes. */
-export const MAX_ROLLOUT_CATALOGS = 50
+const MAX_ROLLOUT_CATALOGS = 50
 
 export class RolloutError extends CommerceError {
   constructor(

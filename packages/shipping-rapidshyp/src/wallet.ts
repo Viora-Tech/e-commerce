@@ -14,8 +14,7 @@
  */
 
 /** A remark that names the wallet: "Insufficient wallet balance", "Low balance", "Please recharge". */
-export const WALLET_REMARK =
-  /(insufficient|low|not\s*enough)\s*(wallet\s*)?balance|recharge|wallet/i
+const WALLET_REMARK = /(insufficient|low|not\s*enough)\s*(wallet\s*)?balance|recharge|wallet/i
 
 /** "AWB allocation failed for all shipments": what RapidShyp said for an empty wallet (#2580). */
 export const ALLOCATION_FAILED = /awb\s*allocation\s*failed/i

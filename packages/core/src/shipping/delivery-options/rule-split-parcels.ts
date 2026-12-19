@@ -16,9 +16,6 @@ import type { ProviderAnswer } from './routes'
 import { lineKey, ruleGroups } from './rule-split'
 import { cartParcelFor } from './service'
 
-/** A parcel key made by a rule split (`loc:open:2`) rather than by where it leaves from. */
-export const isRuleSplitKey = (key: string): boolean => key.split(':').length > 2
-
 /**
  * The `splitByRule` step for `quoteParcelDeliveries` on this cart. Unit prices come from the
  * cart's lines, to share each parcel's value out between its groups.

@@ -37,7 +37,7 @@ export class DraftNoMarket extends CommerceError {
 }
 
 /** A line the draft's market does not sell (its catalog leaves it out). Shown as is. */
-export class DraftNotSoldInMarket extends CommerceError {
+class DraftNotSoldInMarket extends CommerceError {
   readonly variantIds: string[]
   constructor(marketName: string, variantIds: string[], storeId?: string) {
     super(

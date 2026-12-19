@@ -566,7 +566,7 @@ export async function editShipmentTracking(
  * "for AWB 9076..." keeps the AWB beside the number ("for #2576 (AWB 9076...)"), so the
  * message never calls the order number an AWB (order 2576, 12 Dec 2026).
  */
-export function staffLabelMessage(message: string, waybill: string, orderNumber: number | string) {
+function staffLabelMessage(message: string, waybill: string, orderNumber: number | string) {
   const awb = `AWB ${waybill}`
   return message.includes(awb)
     ? message.replaceAll(awb, `#${orderNumber} (${awb})`)

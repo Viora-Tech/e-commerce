@@ -55,10 +55,6 @@ export const PRIMARY_BUTTON =
 export const SMALL_BUTTON =
   'inline-flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-(--cu-btn-radius)! border-0! bg-(--cu-accent)! px-3.5! text-[0.8125rem]! font-semibold! normal-case! tracking-normal! text-(--cu-accent-ink)! shadow-none! transition-[opacity] duration-150 hover:opacity-90 disabled:opacity-60'
 
-/** A text button (the code link, remove). */
-export const TEXT_BUTTON =
-  'inline-flex cursor-pointer items-center gap-1 border-0! bg-transparent! p-0! text-[0.8125rem]! font-medium! normal-case! tracking-normal! text-(--cu-ink)! underline! underline-offset-4 shadow-none!'
-
 /** A round icon button (close, arrows, stepper). */
 export const ICON_BUTTON =
   'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full! border-0! bg-transparent! p-0! text-(--cu-ink)! shadow-none! hover:bg-(--cu-line)! disabled:cursor-default disabled:opacity-40'

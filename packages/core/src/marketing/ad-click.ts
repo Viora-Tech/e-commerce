@@ -114,7 +114,7 @@ export function googleAdClickOf(href: string | null | undefined, at: Date): AdCl
 }
 
 /** The Meta or Google ad a landing URL came from, or null. */
-export const adClickOf = (href: string | null | undefined, at: Date): AdClickTouch | null =>
+const adClickOf = (href: string | null | undefined, at: Date): AdClickTouch | null =>
   metaAdClickOf(href, at) ?? googleAdClickOf(href, at)
 
 /** A stored click read back (a cookie, jsonb); null for anything else. */

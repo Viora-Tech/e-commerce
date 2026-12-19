@@ -19,18 +19,18 @@ import type { MobilePushJob } from './mobile-queue'
 
 export const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send'
 /** Expo takes at most 100 messages per request. */
-export const EXPO_BATCH = 100
+const EXPO_BATCH = 100
 
 /**
  * Must match the app: `assets/sounds/order_coin.wav`, listed in app.config.ts's expo-notifications
  * `sounds`, and the Android channels the app makes (`src/lib/order-alerts.ts`).
  */
-export const ORDER_SOUND = 'order_coin.wav'
-export const ORDER_CHANNEL = 'orders'
-export const ORDER_CHANNEL_SILENT = 'orders-silent'
+const ORDER_SOUND = 'order_coin.wav'
+const ORDER_CHANNEL = 'orders'
+const ORDER_CHANNEL_SILENT = 'orders-silent'
 
 /** The push's wording (English: the server does not know the phone's language). */
-export const MOBILE_ORDER_PUSH_COPY = {
+const MOBILE_ORDER_PUSH_COPY = {
   title: 'New order #{number}',
   body: '{total} · {name}',
 } as const
@@ -78,13 +78,13 @@ const fill = (template: string, vars: Record<string, string | number>) =>
   template.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''))
 
 /** "Asha" from "Asha Rao"; null when there is no usable name. */
-export function orderFirstName(name: string | null | undefined): string | null {
+function orderFirstName(name: string | null | undefined): string | null {
   const first = name?.trim().split(/\s+/)[0]
   return first ? first : null
 }
 
 /** Title and body of the alert for one order. */
-export function mobileOrderText(o: { number: number; totalPaise: number; name: string | null }) {
+function mobileOrderText(o: { number: number; totalPaise: number; name: string | null }) {
   const total = formatMoney(o.totalPaise)
   return {
     title: fill(MOBILE_ORDER_PUSH_COPY.title, { number: o.number }),
@@ -156,7 +156,7 @@ async function planFor(db: Db, job: MobilePushJob): Promise<Plan | null> {
 }
 
 /** One Expo message per phone; the same phone twice (two rows, one token) gets one. */
-export function expoMessages(
+function expoMessages(
   devices: MobilePushDevice[],
   text: { title: string; body: string },
   data: Omit<ExpoMessage['data'], 'sound'>,

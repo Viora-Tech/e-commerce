@@ -9,7 +9,7 @@ import type { MediaProcessJob, MediaProcessQueue } from './queue'
 export const COMPACT_VIDEO_JOB = 'video'
 
 /** A copy that saves less than this share of the original is not kept: the original plays. */
-export const MIN_SAVING = 0.2
+const MIN_SAVING = 0.2
 
 /** Below this size a video is already small: no copy is made (saves a download and an encode). */
 export const SMALL_VIDEO_BYTES = 4 * 1024 * 1024
@@ -18,16 +18,16 @@ export const SMALL_VIDEO_BYTES = 4 * 1024 * 1024
  * A video at or under this bitrate (whole file, bits per second) and no wider than the copy's
  * 1920 is already lean: the copy (CRF 26, capped near 3.5 Mbps) would rarely save `MIN_SAVING`.
  */
-export const LOW_BITRATE_BPS = 2_500_000
+const LOW_BITRATE_BPS = 2_500_000
 
 /** The copy is at most this wide (`scale='min(1920,iw)'` in the worker's ffmpeg arguments). */
-export const COMPACT_MAX_WIDTH = 1920
+const COMPACT_MAX_WIDTH = 1920
 
 /**
  * `compact_size` of a video that was looked at and keeps playing its original: already small,
  * the copy was not smaller, or the copy failed every attempt. The backfill skips it.
  */
-export const NO_COPY_SIZE = 0
+const NO_COPY_SIZE = 0
 
 /** Backfill jobs wait behind every merchant upload on the video queue (BullMQ: higher runs later). */
 export const BACKFILL_PRIORITY = 10

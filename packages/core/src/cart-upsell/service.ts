@@ -128,10 +128,7 @@ export async function cartDrawerState(
  * Discount ids are the server's: a saved draft keeps the ids the stored config already had for
  * the same tier, upsell, bundle and quantity break tier (by id), whatever the browser sent.
  */
-export function keepServerIds(
-  next: CartDrawerConfig,
-  prev: CartDrawerConfig | null,
-): CartDrawerConfig {
+function keepServerIds(next: CartDrawerConfig, prev: CartDrawerConfig | null): CartDrawerConfig {
   const tierIds = new Map((prev?.rewards.tiers ?? []).map((t) => [t.id, t.discountId]))
   const bundleIds = new Map((prev?.productOffers.bundles ?? []).map((b) => [b.id, b.discountId]))
   const breakIds = new Map(

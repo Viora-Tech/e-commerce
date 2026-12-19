@@ -26,7 +26,7 @@ export class TooManyPaymentTries extends CommerceError {
 }
 
 /** Failed gateway attempts to pay this order (not a pre-order balance) inside the window. */
-export async function recentFailedTries(
+async function recentFailedTries(
   ctx: StoreContext,
   orderId: string,
   now: Date = new Date(),

@@ -37,7 +37,7 @@ export const emailsStopped = (f: EmailsStoppedFacts): boolean =>
   f.orders >= MIN_ORDERS && f.attempts === 0 && !f.alertedRecently
 
 /** What the watch reads for one store, inside its RLS transaction. */
-export async function emailsStoppedFacts(tx: StoreTx, now: Date): Promise<EmailsStoppedFacts> {
+async function emailsStoppedFacts(tx: StoreTx, now: Date): Promise<EmailsStoppedFacts> {
   const since = new Date(now.getTime() - EMAILS_STOPPED_WINDOW_MS)
   const repeatSince = new Date(now.getTime() - EMAILS_STOPPED_REPEAT_MS)
   const [[orders], [attempts], [alerted]] = await Promise.all([

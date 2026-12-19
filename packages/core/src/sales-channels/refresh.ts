@@ -11,7 +11,7 @@
 export const REFRESH_AFTER_MS = 20 * 24 * 60 * 60_000
 
 /** At most this many unchanged items are re-sent per sync (4 syncs a day → 1,000 a day). */
-export const REFRESH_MAX_PER_SYNC = 250
+const REFRESH_MAX_PER_SYNC = 250
 
 export type ListedItem = { itemId: string; syncedAt: Date }
 

@@ -9,14 +9,14 @@ export type InboxTrainingCategory = (typeof INBOX_TRAINING_CATEGORIES)[number]
 /** Most picked replies a store keeps; the oldest goes first. */
 export const INBOX_TRAINING_MAX = 60
 /** Longest question and reply kept for one example. */
-export const INBOX_TRAINING_QUESTION_MAX = 400
+const INBOX_TRAINING_QUESTION_MAX = 400
 export const INBOX_TRAINING_ANSWER_MAX = 1000
 /** Picks that fill one level of the "shaping your agent's voice" bar. */
 export const INBOX_TRAINING_PER_LEVEL = 10
 /** Most picked replies the agent reads for one question. */
 const EXAMPLES_PER_ANSWER = 4
 
-export const InboxTrainingExampleSchema = z.object({
+const InboxTrainingExampleSchema = z.object({
   category: z.enum(INBOX_TRAINING_CATEGORIES),
   question: z.string().trim().min(1).max(INBOX_TRAINING_QUESTION_MAX),
   answer: z.string().trim().min(1).max(INBOX_TRAINING_ANSWER_MAX),

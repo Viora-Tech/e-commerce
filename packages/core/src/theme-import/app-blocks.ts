@@ -13,10 +13,10 @@ import type { LiquidPageContext } from './page-context'
  * Where an app block's own type (`shopify://apps/…`) rides on the `block` object, since its
  * `type` reads `@app` the way Shopify's Liquid shows it.
  */
-export const APP_BLOCK_TYPE_KEY = 'commerce_app_type'
+const APP_BLOCK_TYPE_KEY = 'commerce_app_type'
 
 /** Shopify's `block.type` for an app block, which themes branch on (`{% when '@app' %}`). */
-export const APP_BLOCK_LIQUID_TYPE = '@app'
+const APP_BLOCK_LIQUID_TYPE = '@app'
 
 /** The block's real type: the app's own for an app block, else its type. */
 function sourceType(block: { type?: unknown; [APP_BLOCK_TYPE_KEY]?: unknown }): string {

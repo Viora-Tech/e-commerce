@@ -182,33 +182,6 @@ export async function listSignups(tx: StoreTx, storeId: string, filter: SignupLi
     .orderBy(backInStockSignup.createdAt)
 }
 
-/** Waiting-list demand signal: confirmed-or-pending signups per variant, most-waited first. */
-export async function topVariantsByWaiting(tx: StoreTx, storeId: string, limit = 10) {
-  const rows = await tx
-    .select()
-    .from(backInStockSignup)
-    .where(
-      and(
-        eq(backInStockSignup.storeId, storeId),
-        or(
-          eq(backInStockSignup.status, 'confirmed'),
-          eq(backInStockSignup.status, 'pending_confirmation'),
-        ),
-      ),
-    )
-  const counts = new Map<string, { variantId: string; productId: string; waiting: number }>()
-  for (const r of rows) {
-    const entry = counts.get(r.variantId) ?? {
-      variantId: r.variantId,
-      productId: r.productId,
-      waiting: 0,
-    }
-    entry.waiting += 1
-    counts.set(r.variantId, entry)
-  }
-  return [...counts.values()].sort((a, b) => b.waiting - a.waiting).slice(0, limit)
-}
-
 /**
  * How many shoppers are waiting (confirmed or pending confirmation) and on how many variants,
  * in one statement over the store/variant/status index. The app bar's "N shoppers waiting on

@@ -10,7 +10,7 @@ import { insertOutboxEvent } from '../outbox/write'
 import { messageOn } from './deliver'
 
 /** Shortest gap between two resends for one order. */
-export const RESEND_CONFIRMATION_MINUTES = 5
+const RESEND_CONFIRMATION_MINUTES = 5
 /** Most orders one bulk resend takes. */
 export const RESEND_CONFIRMATION_BULK_MAX = 50
 
@@ -18,7 +18,7 @@ const MINUTE_MS = 60_000
 const NOTE_PREFIX = 'Order confirmation resent'
 
 /** The order timeline line for a resend; also how the 5-minute limit finds the last one. */
-export const RESEND_CONFIRMATION_NOTE = (staff: string) => `${NOTE_PREFIX} by ${staff}`
+const RESEND_CONFIRMATION_NOTE = (staff: string) => `${NOTE_PREFIX} by ${staff}`
 
 /** Why a resend was refused; `code` lets a bulk run count skips apart from real failures. */
 export class ConfirmationNotResendable extends CommerceError {

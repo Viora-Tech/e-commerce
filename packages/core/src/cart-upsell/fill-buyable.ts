@@ -3,7 +3,7 @@
 /** Candidates gathered before a check, so the usual cart needs one. */
 const GATHER = 12
 /** Products checked in one round of queries. */
-export const CHECK_BATCH = 24
+const CHECK_BATCH = 24
 /** Most products checked for one cart: four rounds. */
 export const MAX_CHECKED = 96
 

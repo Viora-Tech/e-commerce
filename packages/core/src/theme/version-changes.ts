@@ -9,8 +9,6 @@ import type { TemplateData, TemplateSection } from './templates-data'
 /** Section types a version added, removed and edited, each type once, in page order. */
 export type VersionChanges = { added: string[]; removed: string[]; edited: string[] }
 
-export const NO_CHANGES: VersionChanges = { added: [], removed: [], edited: [] }
-
 /** Every section of a template: its own, then any in nested zones (blocks are part of them). */
 function sectionsOf(data: TemplateData | null): TemplateSection[] {
   if (!data) return []

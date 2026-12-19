@@ -3,16 +3,16 @@ import { EMPTY_STATS, type SearchStats } from '../../search-console/insights'
 import type { SeoIssueKind, SeoResource } from '../checks'
 
 /** Positions where a better title and description move a page most: page one, not the top. */
-export const OPPORTUNITY_BAND = { minPosition: 4, maxPosition: 15 } as const
+const OPPORTUNITY_BAND = { minPosition: 4, maxPosition: 15 } as const
 
 /** Fewer impressions than this and a page is not worth ranking yet. */
-export const OPPORTUNITY_MIN_IMPRESSIONS = 10
+const OPPORTUNITY_MIN_IMPRESSIONS = 10
 
 /** Most rows the assistant page lists. */
 export const SEO_ASSISTANT_MAX_ROWS = 200
 
 /** Top searches shown per row and handed to the AI writer. */
-export const SEO_ASSISTANT_TOP_QUERIES = 5
+const SEO_ASSISTANT_TOP_QUERIES = 5
 
 /** Gaps that make the opportunity bigger: Google is showing a title or description that is weak. */
 const SNIPPET_GAPS: ReadonlySet<SeoIssueKind> = new Set([

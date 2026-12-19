@@ -137,7 +137,7 @@ const CREATE_ORDER = '/rapidshyp/apis/v1/create_order'
 const WRAPPER = '/rapidshyp/apis/v1/wrapper'
 
 /** How many order ids to try when RapidShyp says one is taken: `2471`, then `2471-1` to `2471-9`. */
-export const MAX_ORDER_REF_TRIES = 10
+const MAX_ORDER_REF_TRIES = 10
 
 /** What create_order answered, short, for a staff message: its remark and the fields it had. */
 const createAnswer = (r: CreateOrderOnlyResponse) =>

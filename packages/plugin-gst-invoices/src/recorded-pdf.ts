@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: recordedPdfCheck, makeRecordedPdf, pdfMadeHere — WHAT "Make PDF" on an
+/** SOURCE OF TRUTH: recordedPdfCheck, makeRecordedPdf — WHAT "Make PDF" on an
  * invoice recorded with "Already invoiced" (issued outside Koomerce, before the move from
  * Shopify): draw its PDF with the store's template under the recorded number and date / WHY
  * owner, 5 Dec 2026: such invoices still need a printable copy (Claw Gears #1031,
@@ -22,11 +22,6 @@ import { noteOnOrder } from './record-external'
 import { documentIssuer } from './registration'
 import { pdfKeyFor, type RenderDeps, renderSnapshot } from './render'
 import { invoice } from './schema'
-
-type PdfRow = Pick<InvoiceRow, 'source' | 'pdfStatus'>
-
-/** A recorded invoice whose PDF was made here with "Make PDF" (or is being drawn again). */
-export const pdfMadeHere = (row: PdfRow) => row.source === 'external' && row.pdfStatus !== 'none'
 
 /** Taxable value and GST (CGST + SGST + IGST), in paise. */
 export type RecordedFigures = { taxablePaise: number; taxPaise: number; totalPaise: number }
@@ -57,7 +52,7 @@ const figuresOf = (t: {
 })
 
 /** Why "Make PDF" is refused on this row, or null when it may run. */
-export function recordedPdfProblem(
+function recordedPdfProblem(
   row: Pick<InvoiceRow, 'kind' | 'status' | 'source' | 'number' | 'invoiceDate' | 'pdfStatus'>,
 ): string | null {
   const name = row.number ?? 'This invoice'

@@ -13,7 +13,7 @@ import {
 import { newId, order, store } from './schema'
 
 /** Is the faulty item back: not yet, yes (with a date), or it is not coming back. */
-export const REPLACEMENT_ITEM_STATES = ['waiting', 'received', 'not_returning'] as const
+const REPLACEMENT_ITEM_STATES = ['waiting', 'received', 'not_returning'] as const
 
 /**
  * "Mark as replacement" (0300): `orderId` replaces `replacesOrderId`, so the two read as one sale.

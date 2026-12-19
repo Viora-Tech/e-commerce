@@ -31,7 +31,7 @@ export type CardRatio = 'square' | 'portrait' | 'landscape' | 'tall'
 export type CardRadius = 'theme' | 'none' | 'round'
 export type CardLayout = 'below' | 'over'
 
-export const CARD_SCOPE_DEFAULT: CardScope = {
+const CARD_SCOPE_DEFAULT: CardScope = {
   product: null,
   inCard: false,
   editing: false,

@@ -33,7 +33,7 @@ export type SesConfig = {
 }
 
 /** The tag every store send carries, so a bounce event names its store. */
-export const STORE_TAG = 'store-id'
+const STORE_TAG = 'store-id'
 
 /** Lets the platform's own sender reuse this channel under its own id and label. */
 export type SesChannelOptions = { id?: string | undefined; label?: string | undefined }

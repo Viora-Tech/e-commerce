@@ -24,7 +24,7 @@ export const MobilePushSettingsSchema = z.object({
 
 export type MobilePushSettings = z.infer<typeof MobilePushSettingsSchema>
 
-export const DEFAULT_MOBILE_PUSH_SETTINGS: MobilePushSettings = {
+const DEFAULT_MOBILE_PUSH_SETTINGS: MobilePushSettings = {
   alertsOn: true,
   soundOn: true,
   minTotalPaise: null,

@@ -53,9 +53,9 @@ export type CourierQuoter = (tx: StoreTx, query: CourierQuoteQuery) => Promise<R
 export type CourierQuoting = { storeId: string; quoter: CourierQuoter }
 
 /** Checkout waits this long for the courier; slower is "shipping isn't available". */
-export const COURIER_QUOTE_TIMEOUT_MS = 6_000
+const COURIER_QUOTE_TIMEOUT_MS = 6_000
 /** A price is reused this long, so placing the order charges what checkout showed. */
-export const COURIER_QUOTE_TTL_MS = 15 * 60_000
+const COURIER_QUOTE_TTL_MS = 15 * 60_000
 /** A courier that failed is not asked again for this long (one slow courier, many shoppers). */
 export const COURIER_FAILURE_TTL_MS = 30_000
 const CACHE_MAX = 2_000
@@ -65,9 +65,6 @@ const SERVICE_JOIN = '~'
 
 export const courierRateId = (rateId: string, serviceId: string): string =>
   `${rateId}${SERVICE_JOIN}${encodeURIComponent(serviceId)}`
-
-/** The rate row behind an option id: a calculated rate's service id dropped. */
-export const courierRateRow = (rateId: string): string => rateId.split(SERVICE_JOIN)[0] ?? rateId
 
 type Cached = { at: number; options: RateOption[] | null }
 const cache = new Map<string, Cached>()

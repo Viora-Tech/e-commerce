@@ -66,7 +66,7 @@ export function documentSeriesKey(
  * The tax invoice series of ours that prints exactly `number` in the financial year `fy` for
  * this GSTIN (`{GST}` printing `token`), with its running number; null when none does.
  */
-export function ownSeriesNumber(
+function ownSeriesNumber(
   series: readonly Series[],
   number: string,
   fy: FinancialYear,
@@ -157,9 +157,7 @@ export async function recordExternalInvoice(
   }
 
   // The same lock issuing takes: a batch being numbered cannot race past the counter move.
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtext(${`gst-invoices:issue:${storeId}`}))`,
-  )
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`gst-invoices:issue:${storeId}`}))`)
   const [row] = await tx.select().from(invoice).where(eq(invoice.id, invoiceId))
   if (row?.kind !== 'tax_invoice' || row.status !== 'draft') {
     throw new InvoiceError('invalid', 'Only an order waiting in the queue can be marked invoiced')

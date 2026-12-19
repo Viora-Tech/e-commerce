@@ -80,7 +80,7 @@ export const DraftBillingSchema = AddressParts.extend({
 export type DraftAddress = z.infer<typeof DraftAddressSchema>
 
 /** The draft address's country (`IN` when it names none). */
-export const draftCountry = (a: { countryCode?: string | null | undefined } | null | undefined) =>
+const draftCountry = (a: { countryCode?: string | null | undefined } | null | undefined) =>
   checkoutCountry(a?.countryCode)
 
 /** A GSTIN on a draft's billing address that fails `validateGstin`. The message is shown as is. */

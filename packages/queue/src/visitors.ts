@@ -9,7 +9,7 @@ import type IORedis from 'ioredis'
  */
 export const LIVE_MINUTES = 30
 /** The trailing minutes "live now" counts. */
-export const NOW_MINUTES = 5
+const NOW_MINUTES = 5
 const KEY_TTL_SECONDS = 2 * 3600
 /** Daily uniques feed the analytics section, so they outlive the live window. */
 const DAY_TTL_SECONDS = 90 * 86_400

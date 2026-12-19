@@ -47,7 +47,7 @@ const ok = (status: boolean | string | undefined) =>
   status === true || String(status).toUpperCase() === 'SUCCESS'
 
 /** "Already de-allocated", "AWB not assigned", "no AWB": nothing to free, so go on to cancel. */
-export const ALREADY_FREE =
+const ALREADY_FREE =
   /already\s*(de-?\s*allocated|unassigned|cancel)|not\s*(assigned|allocated)|no\s*awb|awb\s*not\s*(found|assigned)/i
 
 /** RapidShyp or the courier could not track the AWB: cancelled already, or tracking is down. */

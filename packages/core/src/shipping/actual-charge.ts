@@ -18,11 +18,11 @@ import { and, eq, gt, inArray, isNull, lte, ne } from 'drizzle-orm'
 const HOUR_MS = 3_600_000
 
 /** First ask this long after booking (the courier prices the AWB some time after). */
-export const ACTUAL_CHARGE_FIRST_ASK_MS = 3 * HOUR_MS
+const ACTUAL_CHARGE_FIRST_ASK_MS = 3 * HOUR_MS
 /** Then once a day. */
-export const ACTUAL_CHARGE_EVERY_MS = 24 * HOUR_MS
+const ACTUAL_CHARGE_EVERY_MS = 24 * HOUR_MS
 /** Stop asking this long after booking: the charge stays empty for the merchant to type. */
-export const ACTUAL_CHARGE_GIVE_UP_MS = 7 * 24 * HOUR_MS
+const ACTUAL_CHARGE_GIVE_UP_MS = 7 * 24 * HOUR_MS
 
 /**
  * True when a shipment booked at `bookedAt` is due an ask in the sweep run at `now`, for a sweep

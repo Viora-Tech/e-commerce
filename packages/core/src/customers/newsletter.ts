@@ -12,7 +12,7 @@ const Email = z.string().trim().toLowerCase().email().max(254)
 export const NEWSLETTER_TAG = 'newsletter'
 
 /** Prefix of the customer tag each ticked interest becomes (`interest:restock-mice`). */
-export const INTEREST_TAG_PREFIX = 'interest:'
+const INTEREST_TAG_PREFIX = 'interest:'
 
 /** At most this many interests are kept from one signup (the section shows up to 4). */
 const MAX_INTERESTS = 8

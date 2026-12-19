@@ -132,7 +132,7 @@ export function isPartOfParcel(parcelTotalPaise: number | null, askedPaise: numb
  * has shipped yet (the whole order goes, worth the order's total). Gift cards and lines that
  * need no shipping never travel.
  */
-export async function unshippedValuePaise(tx: StoreTx, orderId: string): Promise<number | null> {
+async function unshippedValuePaise(tx: StoreTx, orderId: string): Promise<number | null> {
   const lines = await tx
     .select({
       quantity: orderLine.quantity,

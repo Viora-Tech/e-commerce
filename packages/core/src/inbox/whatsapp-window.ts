@@ -18,7 +18,7 @@ export const WHATSAPP_TEXT_ONLY = 'Only text replies can be sent on WhatsApp for
  * queued (`sending`), accepted by Meta (`sent`, its wamid saved as `external_id`), then Meta's
  * own reports (`delivered`, `read`), or `failed` with the reason on `payload.whatsappError`.
  */
-export const INBOX_DELIVERY_STATUSES = ['sending', 'sent', 'delivered', 'read', 'failed'] as const
+const INBOX_DELIVERY_STATUSES = ['sending', 'sent', 'delivered', 'read', 'failed'] as const
 export type InboxDeliveryStatus = (typeof INBOX_DELIVERY_STATUSES)[number]
 
 export const isDeliveryStatus = (v: unknown): v is InboxDeliveryStatus =>

@@ -60,7 +60,7 @@ export async function renderSnapshot(
 }
 
 /** The snapshot to print: an issued document always carries its row's number (#1784). */
-export function printableSnapshot(row: Pick<InvoiceRow, 'number' | 'snapshot'>): DocumentSnapshot {
+function printableSnapshot(row: Pick<InvoiceRow, 'number' | 'snapshot'>): DocumentSnapshot {
   const doc = DocumentSnapshotSchema.parse(row.snapshot)
   return row.number && !doc.number ? { ...doc, number: row.number } : doc
 }

@@ -13,7 +13,7 @@ const DAY_MS = 86_400_000
 export const holdUntil = (days: number, now = new Date()) => new Date(now.getTime() + days * DAY_MS)
 
 /** The state the new item ships to: the address the customer picked, else the order's. */
-export async function shipToState(
+async function shipToState(
   ctx: StoreContext,
   r: { orderId: string; addressId: string | null },
 ): Promise<string | null> {
@@ -88,7 +88,7 @@ export async function holdExchangeStock(
  * Units of a variant other customers asked to swap to and staff have not decided on yet: asked
  * for, but not held. The next request counts them, so the last one is promised once.
  */
-export async function askedForUnits(ctx: StoreContext, variantId: string): Promise<number> {
+async function askedForUnits(ctx: StoreContext, variantId: string): Promise<number> {
   const [row] = await ctx.tx
     .select({ units: sql<number>`coalesce(sum(${returnRequestLine.quantity}), 0)::int` })
     .from(returnRequestLine)

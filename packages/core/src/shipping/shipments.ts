@@ -546,7 +546,7 @@ export async function createShipmentForOrder(
 }
 
 /** How long a lost parcel is still asked about: the courier may find it (owner, 18 Nov 2026). */
-export const LOST_TRACK_DAYS = 30
+const LOST_TRACK_DAYS = 30
 
 /**
  * Shipments still moving, for the tracking job, and lost parcels for `LOST_TRACK_DAYS` after
