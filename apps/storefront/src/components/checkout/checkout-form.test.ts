@@ -285,12 +285,20 @@ describe('CheckoutForm', () => {
     expect(page).not.toContain('id="checkout-section-shipping"')
   })
 
+  it('lets Enter, or Go on a phone keyboard, press Continue: waiting Pay is no submit button', () => {
+    // The browser presses the form's first submit button and does nothing when it is disabled.
+    const submits = html.match(/<button[^>]*type="submit"[^>]*>/g) ?? []
+    expect(submits.length).toBeGreaterThan(0)
+    expect(submits[0]).not.toContain('disabled=""')
+  })
+
   it('pays the exact amount, UPI first, from the summary and the phone bar', () => {
     const pay = render('', { customer, addresses: [address] })
     expect(pay.match(/Pay ₹7,499/g)?.length).toBeGreaterThanOrEqual(2)
-    expect(
-      pay.match(/type="submit"[^>]*form="checkout-form"|form="checkout-form"[^>]*type="submit"/g),
-    ).toHaveLength(3)
+    // Still at Delivery: both Continue buttons submit the form, the waiting Pay does not.
+    const submits = pay.match(/<button[^>]*type="submit"[^>]*>.*?<\/button>/g) ?? []
+    expect(submits).toHaveLength(2)
+    for (const button of submits) expect(button).toContain('Continue to payment')
     expect(pay.indexOf('value="decentro"')).toBeLessThan(pay.indexOf('value="cod"'))
   })
 

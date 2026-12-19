@@ -18,7 +18,7 @@ type CheckoutPayButtonProps = {
 
 /**
  * Pay (design: "🔒 Pay ₹X"): submits the one checkout form, so Enter in a field does the
- * same. Pressed it settles to 0.97 in 140ms ease-out (`CK_BUTTON_PRIMARY`).
+ * same once the earlier steps are done. Pressed it settles to 0.97 in 140ms ease-out (`CK_BUTTON_PRIMARY`).
  */
 export default function CheckoutPayButton({
   form,
@@ -30,7 +30,9 @@ export default function CheckoutPayButton({
 }: CheckoutPayButtonProps) {
   return (
     <button
-      type="submit"
+      // Enter (Go on a phone keyboard) presses the form's first submit button, even a disabled one:
+      // while earlier steps are open that must be Continue, not this one.
+      type={locked ? 'button' : 'submit'}
       form={form}
       disabled={disabled || pending || updating}
       aria-busy={pending || updating}
