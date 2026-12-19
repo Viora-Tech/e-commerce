@@ -11,7 +11,10 @@ const config: ExpoConfig = {
   scheme: 'koomerce',
   version: '0.1.0',
   orientation: 'portrait',
-  userInterfaceStyle: 'light',
+  // Follows the phone, or the member's choice on the Store tab (src/components/theme-provider.tsx).
+  userInterfaceStyle: 'automatic',
+  // The Koomerce mark of packages/ui/src/brand, white on #151515 like the admin's app icon.
+  icon: './assets/images/icon.png',
   newArchEnabled: true,
   backgroundColor: '#f2f2ef',
   ios: {
@@ -25,17 +28,32 @@ const config: ExpoConfig = {
   android: {
     package: 'app.koomerce.merchant',
     edgeToEdgeEnabled: true,
+    adaptiveIcon: {
+      foregroundImage: './assets/images/adaptive-foreground.png',
+      monochromeImage: './assets/images/adaptive-monochrome.png',
+      backgroundColor: '#151515',
+    },
   },
   plugins: [
     'expo-router',
     'expo-secure-store',
     'expo-font',
-    ['expo-splash-screen', { backgroundColor: '#f2f2ef' }],
+    // Canvas colours of src/lib/palette.ts, so the app opens on the same background.
+    [
+      'expo-splash-screen',
+      {
+        image: './assets/images/splash-mark-light.png',
+        imageWidth: 120,
+        backgroundColor: '#f2f2ef',
+        dark: { image: './assets/images/splash-mark-dark.png', backgroundColor: '#0a0a0a' },
+      },
+    ],
     // New-order push (src/lib/order-alerts.ts): the coin sound is bundled for iOS and Android;
     // the server names it `order_coin.wav` and the Android channel `orders`.
     [
       'expo-notifications',
       {
+        icon: './assets/images/notification-icon.png',
         sounds: ['./assets/sounds/order_coin.wav'],
         color: '#111111',
         defaultChannel: 'orders',
