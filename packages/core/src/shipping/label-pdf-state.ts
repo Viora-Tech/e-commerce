@@ -4,6 +4,7 @@
  * WHY:   kept apart from the operator loop so each file stays small.
  * WHERE: label-pdf-interpreter.ts.
  */
+
 import {
   decodePDFRawStream,
   type PDFArray,
@@ -11,6 +12,7 @@ import {
   PDFNumber,
   PDFRawStream,
 } from 'pdf-lib'
+import { CommerceError } from '../errors'
 import type { Font } from './label-pdf-fonts'
 import { intersect, type Matrix, type Rect } from './label-pdf-geometry'
 import type { Operand } from './label-pdf-lexer'
@@ -43,7 +45,11 @@ export const isWhite = (vals: number[]): boolean => {
 export const MAX_TOKENS = 2_000_000
 export const MAX_DEPTH = 8
 
-export class TooComplex extends Error {}
+export class TooComplex extends CommerceError {
+  constructor() {
+    super('LABEL_PDF_TOO_COMPLEX', 'This label PDF has too many drawing steps to read')
+  }
+}
 
 export type Ctx = { visible: Rect; bounds: Rect | null; tokens: number; seen: Set<unknown> }
 

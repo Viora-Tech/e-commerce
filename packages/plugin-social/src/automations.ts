@@ -1,4 +1,5 @@
 /** SOURCE OF TRUTH: Social posting automations, saved — WHAT: list, save (one new-product and one weekly routine per store in the MVP) and delete the merchant's automations, with their accounts checked / WHY: the API (and the UI later) go through one checked path; a saved routine is planned again on the next sweep */
+import { CommerceError } from '@commerce/core/errors'
 import type { StoreTx } from '@commerce/db'
 import { and, eq, inArray, ne } from 'drizzle-orm'
 import { type AutomationInput, AutomationInputSchema, postsPerDayFor } from './automation-rules'
@@ -6,10 +7,9 @@ import { parseCaptionStyle } from './caption-template'
 import type { SocialMessageCode } from './copy'
 import { type SocialAutomationRow, socialAccount, socialAutomation } from './schema'
 
-export class SocialAutomationError extends Error {
-  constructor(readonly code: SocialMessageCode) {
-    super(code)
-    this.name = 'SocialAutomationError'
+export class SocialAutomationError extends CommerceError {
+  constructor(override readonly code: SocialMessageCode) {
+    super(code, code)
   }
 }
 
