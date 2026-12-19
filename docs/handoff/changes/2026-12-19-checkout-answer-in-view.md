@@ -9,3 +9,5 @@ in main (13dbf0562).
 - `lib/use-answer-in-view.ts`: runs it for each new answer. The "Order again?" box is now an alert,
   so screen readers hear it.
 - No migration. Tried on localhost at 390 wide with Buy it now: question shown, order placed.
+- `data/checkout-repeat.ts`: the question now says "about 4 hours ago" (or days) from one hour on,
+  not "227 minutes ago".
