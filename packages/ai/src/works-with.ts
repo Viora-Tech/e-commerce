@@ -113,7 +113,7 @@ function names(title: string[], form: string[]): boolean {
   return false
 }
 
-type Named = { id: string; title: string; sold?: number; inStock?: boolean }
+type Named = { id: string; title: string; sold?: number; preorder?: boolean }
 
 /**
  * The products the page's works-with lines name, never one its does-not-work lines name, in stock
@@ -138,7 +138,7 @@ export function namedOnPage<T extends Named>(
     )
     .sort(
       (a, b) =>
-        Number(b.c.inStock !== false) - Number(a.c.inStock !== false) ||
+        Number(a.c.preorder ?? false) - Number(b.c.preorder ?? false) ||
         (b.c.sold ?? 0) - (a.c.sold ?? 0) ||
         a.i - b.i,
     )

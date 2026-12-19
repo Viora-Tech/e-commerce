@@ -42,8 +42,8 @@ export type CartCandidate = {
   pricePaise: number | null
   /** Real orders holding it in the last year; orders the products its page names. */
   sold?: number
-  /** False when no variant can be bought now; the products its page names list these last. */
-  inStock?: boolean
+  /** Only sold ahead now: marked in the list, and last among the products its page names. */
+  preorder?: boolean
 }
 
 export type CartSuggestionInput = {
@@ -82,9 +82,10 @@ export function cartSuggestionsInstructions(input: { leaveOutInBox: boolean }): 
     'Rules:',
     '- Order: parts and add-ons made to fit this exact product first (its skates, grips, dongle, cable, switches), then things used together with it (a mousepad, mouse skates or an arm sleeve for a mouse; a mouse, skates or an arm sleeve for a mousepad), then small accessories.',
     '- When the product is itself a part or add-on, the other way round works too: a product it is made for (a grip tape cut for one mouse goes with that mouse; a dongle with the mice its page says it works with), and other add-ons used alongside it (skates or an arm sleeve next to grip tape).',
-    '- When the message lists "Products its page says it works with", check each against the page and pick from them first, in the order given: several of them when the page names several (they are the models it fits, so two of them are not two things doing the same job). Out of stock ones only when nothing else fits.',
+    '- When the message lists "Products its page says it works with", check each against the page and pick from them first, in the order given: several of them when the page names several (they are the models it fits, so two of them are not two things doing the same job).',
     '- An add-on alongside a part must go on the same thing the part goes on (skates next to grip tape: both go on the mouse). A dongle, cable or charger has no such add-ons: an arm sleeve, grip tape or mousepad is a loose fit for it, so fill the picks with more of the products it works with first.',
     '- A different kind of thing is never a replacement: a mouse for a mousepad, a mousepad for a mouse, skates for a grip tape. Never pick a product that replaces it: another colour, edition, size or brand of the same kind of thing.',
+    '- Everything in the list can be bought now. One marked (pre-order) ships later: pick it when it fits, but after one in stock that fits as well.',
     '- Pick different kinds of things. Never two that do the same job.',
     '- Brand does not matter. A mousepad, an arm sleeve or universal skates or grips from any brand go with any mouse. "Same brand" alone is not a reason to pick.',
     '- A part made for named models fits only those models. When the page lists what it works with and what it does not, follow that list exactly.',
@@ -108,12 +109,15 @@ const rupees = (paise: number | null) => (paise === null ? '-' : `₹${Math.roun
 /** Untrusted text on one line, without the separator the list uses. */
 const cell = (text: string, max: number) => guardData(text.replace(/\|/g, '/'), max).text
 
+/** A title on one line, marked when it only sells as a pre-order. */
+const listed = (c: CartCandidate) => `${cell(c.title, 90)}${c.preorder ? ' (pre-order)' : ''}`
+
 /** One line per product: `p12 | title | kinds | price`. */
 function candidateList(candidates: readonly CartCandidate[]): string {
   return candidates
     .map(
       (c, i) =>
-        `${refOf(i)} | ${cell(c.title, 90)} | ${cell(c.kinds.slice(0, 2).join(', '), 50) || '-'} | ${rupees(c.pricePaise)}`,
+        `${refOf(i)} | ${listed(c)} | ${cell(c.kinds.slice(0, 2).join(', '), 50) || '-'} | ${rupees(c.pricePaise)}`,
     )
     .join('\n')
 }
@@ -146,7 +150,7 @@ function namedLine(input: CartSuggestionInput, refs: Map<string, string>): strin
   const named = namedOnPage(input.product, input.candidates).flatMap((c) => {
     const ref = refs.get(c.id)
     if (!ref) return []
-    return [`${ref} ${cell(c.title, 90)}${c.inStock === false ? ' (out of stock)' : ''}`]
+    return [`${ref} ${listed(c)}`]
   })
   return named.length
     ? `Products its page says it works with, in stock and best sellers first: ${named.join('; ')}`

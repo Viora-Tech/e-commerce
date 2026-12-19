@@ -27,8 +27,9 @@ type PreviewProduct = Awaited<ReturnType<typeof cartPreviewProducts>>[number]
 export function sampleCartOf(products: PreviewProduct[]): CartView | null {
   const lines = products
     .flatMap((p) => {
-      const v = p.variants.find((x) => x.available) ?? p.variants[0]
-      return v ? [{ p, v, rank: (v.available ? 2 : 0) + (p.imageUrl ? 1 : 0) }] : []
+      const stocked = p.variants.find((x) => x.available && !x.preorder)
+      const v = stocked ?? p.variants[0]
+      return v ? [{ p, v, rank: (stocked ? 2 : 0) + (p.imageUrl ? 1 : 0) }] : []
     })
     .sort((a, b) => b.rank - a.rank)
     .slice(0, SAMPLE_LINES)

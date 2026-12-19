@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: what AI is told when it picks cart suggestions — WHAT: the store's own products it may choose from (active, priced, not on the Never suggest list), a product's page, and the pairs past orders hold / WHY: the run and the credit estimate read the same facts, and the rules about discontinued products live in one place. Server only, no AI SDK */
+/** SOURCE OF TRUTH: what AI is told when it picks cart suggestions — WHAT: the store's own products it may choose from (active, priced, buyable now, not on the Never suggest list), a product's page, and the pairs past orders hold / WHY: the run and the credit estimate read the same facts, and the rules about discontinued products live in one place. Server only, no AI SDK */
 import { descriptionText } from '@commerce/ai/client'
 import {
   collection,
@@ -9,7 +9,6 @@ import {
   type StoreTx,
   sellableStock,
   variant,
-  variantComponent,
 } from '@commerce/db'
 import {
   and,
@@ -22,10 +21,10 @@ import {
   min,
   ne,
   notInArray,
-  or,
   sql,
 } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
+import { buyableColumns, buyStates } from '../cart/buyable'
 import { neverSuggestIds } from './suggestion-never'
 
 /** Products a run picks for: on sale, and not a gift card or the checkout test's fixture. */
@@ -52,8 +51,10 @@ export type SuggestionCandidate = {
   pricePaise: number | null
   /** Real orders holding it in the last year. */
   sold: number
-  /** Some variant can be bought now: stock left, stock not tracked, or made from other items. */
-  inStock: boolean
+  /** A shopper can buy some variant now, from stock or as a pre-order. */
+  buyable: boolean
+  /** It only sells as a pre-order now. */
+  preorder: boolean
 }
 
 /**
@@ -135,31 +136,37 @@ async function soldCounts(tx: StoreTx, now: Date): Promise<Map<string, number>> 
 }
 
 /**
- * Products with a variant that can be bought now. One made from other items counts as in stock:
- * its own count says nothing, and this only orders a list, it never hides a product.
+ * How each product on sale can be bought now, by the cart's own rule (`cart/buyable.ts`, in the
+ * primary market): `stock` when any variant is in stock, `preorder` when one only sells ahead.
+ * A product that cannot be bought is not in the map.
  */
-async function inStockIds(tx: StoreTx): Promise<Set<string>> {
+async function buyableProducts(tx: StoreTx): Promise<Map<string, 'stock' | 'preorder'>> {
   const rows = await tx
-    .selectDistinct({ id: variant.productId })
+    .select({
+      ...buyableColumns,
+      productId: variant.productId,
+      onHand: sellableStock.onHand,
+      reserved: sellableStock.reserved,
+    })
     .from(variant)
+    .innerJoin(product, eq(product.id, variant.productId))
     .leftJoin(sellableStock, eq(sellableStock.variantId, variant.id))
-    .where(
-      and(
-        eq(variant.hiddenOnStore, false),
-        isNull(variant.archivedAt),
-        or(
-          eq(variant.trackInventory, false),
-          sql`coalesce(${sellableStock.onHand}, 0) - coalesce(${sellableStock.reserved}, 0) > 0`,
-          sql`exists (select 1 from ${variantComponent} where ${variantComponent.variantId} = ${variant.id})`,
-        ),
-      ),
-    )
-  return new Set(rows.map((r) => r.id))
+    .where(and(suggestible, eq(variant.hiddenOnStore, false), isNull(variant.archivedAt)))
+  const states = await buyStates(tx, rows, null)
+  const out = new Map<string, 'stock' | 'preorder'>()
+  for (const r of rows) {
+    const kind = states.get(r.variantId)?.kind
+    if (kind && out.get(r.productId) !== 'stock') out.set(r.productId, kind)
+  }
+  return out
 }
 
-/** The store's products as the AI sees them, newest first. */
+/**
+ * The store's products as the AI sees them, newest first. Candidates are only what a shopper can
+ * buy now; a sold out product stays in `products`, so its own cart still gets picks.
+ */
 export async function suggestionShop(tx: StoreTx, now: Date = new Date()): Promise<SuggestionShop> {
-  const [rows, never, sold, inStock] = await Promise.all([
+  const [rows, never, sold, buyable] = await Promise.all([
     tx
       .select({
         id: product.id,
@@ -174,7 +181,7 @@ export async function suggestionShop(tx: StoreTx, now: Date = new Date()): Promi
       .orderBy(desc(product.createdAt), desc(product.id)),
     neverSuggestIds(tx),
     soldCounts(tx, now),
-    inStockIds(tx),
+    buyableProducts(tx),
   ])
   const kinds = await productKinds(tx, rows)
   const all = rows.map((r) => ({
@@ -183,12 +190,13 @@ export async function suggestionShop(tx: StoreTx, now: Date = new Date()): Promi
     kinds: kinds.get(r.id) ?? [],
     pricePaise: r.pricePaise,
     sold: sold.get(r.id) ?? 0,
-    inStock: inStock.has(r.id),
+    buyable: buyable.has(r.id),
+    preorder: buyable.get(r.id) === 'preorder',
   }))
   return {
     products: new Map(all.map((c) => [c.id, c])),
     candidates: spread(
-      all.filter((c) => c.pricePaise !== null && !never.has(c.id)),
+      all.filter((c) => c.pricePaise !== null && c.buyable && !never.has(c.id)),
       MAX_SUGGESTION_CANDIDATES,
     ),
   }

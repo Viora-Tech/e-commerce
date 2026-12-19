@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: Cart drawer suggestion rules — WHAT: which rules fire for a cart's collections (`ruleTargetCollections`), the rule candidates in rule order without cart products (`orderRuleCandidates`), and the one-click starter rules matched to a store's collection titles (`starterRules`) / WHY: pure and browser-safe, so the storefront drawer and the admin editor share one reading and the order is unit-tested without a database */
+/** SOURCE OF TRUTH: Cart drawer suggestion rules — WHAT: which rules fire for a cart's collections (`ruleTargetCollections`), and the one-click starter rules matched to a store's collection titles (`starterRules`) / WHY: pure and browser-safe, so the storefront drawer and the admin editor share one reading and the order is unit-tested without a database */
 import { newTierId } from './presets'
 import { MAX_RULE_TARGETS, MAX_SUGGESTION_RULES, type SuggestionRule } from './schemas'
 
@@ -19,28 +19,6 @@ export function ruleTargetCollections(
   for (const r of rules) {
     if (!r.triggerCollectionId || !inCart.has(r.triggerCollectionId)) continue
     for (const id of r.targetCollectionIds) if (!out.includes(id)) out.push(id)
-  }
-  return out
-}
-
-/**
- * Product ids from the target collections, collection by collection in `targets` order (each
- * collection's own product order kept), skipping `exclude` (the cart's products and ids already
- * picked) and repeats, at most `max`.
- */
-export function orderRuleCandidates(
-  targets: readonly string[],
-  productsByCollection: ReadonlyMap<string, readonly string[]>,
-  exclude: ReadonlySet<string>,
-  max: number,
-): string[] {
-  const out: string[] = []
-  for (const cid of targets) {
-    for (const pid of productsByCollection.get(cid) ?? []) {
-      if (out.length >= max) return out
-      if (exclude.has(pid) || out.includes(pid)) continue
-      out.push(pid)
-    }
   }
   return out
 }

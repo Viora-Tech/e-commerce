@@ -30,6 +30,9 @@ export const cartUpsellDrawerContent = {
   addonAdd: (title: string, price: string) => `Add ${title} for ${price}`,
   rating: (value: number, count: number) => `Rated ${value} out of 5 from ${count} reviews`,
   timeUp: 'Time is up',
+  preorder: 'Pre-order',
+  preorderOption: (title: string) => `${title} (pre-order)`,
+  shipsOn: (date: string) => `Expected to ship ${date}`,
   offers: {
     addAll: (n: number) => (n === 2 ? 'Add both to cart' : `Add all ${n} to cart`),
     addSelected: 'Add selected to cart',

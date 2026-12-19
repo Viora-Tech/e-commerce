@@ -1,7 +1,7 @@
 /** SOURCE OF TRUTH: Cart drawer suggestion rules tests. WHAT rules fire only for the cart's collections and keep rule order, candidates skip cart products and repeats and stop at the cap, starter rules match collection titles and skip what a store lacks, no rules parse as before. WHY the drawer must suggest in the merchant's order and never offer what is already in the cart. No database. */
 import { describe, expect, it } from 'vitest'
 import { parseCartDrawerConfig, type SuggestionRule } from './schemas'
-import { orderRuleCandidates, ruleTargetCollections, starterRules } from './suggestion-rules'
+import { ruleTargetCollections, starterRules } from './suggestion-rules'
 
 const C = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const MICE = C(1)
@@ -31,36 +31,6 @@ describe('ruleTargetCollections', () => {
   it('ignores rules still being set up', () => {
     const rules = [rule('aaaa', null, [GRIPS]), rule('bbbb', MICE, [])]
     expect(ruleTargetCollections(rules, [MICE])).toEqual([])
-  })
-})
-
-describe('orderRuleCandidates', () => {
-  const products = new Map([
-    [SKATES, ['s1', 's2', 'cart1']],
-    [GRIPS, ['g1', 's2', 'g2']],
-  ])
-
-  it('goes collection by collection, skipping cart products and repeats', () => {
-    expect(orderRuleCandidates([SKATES, GRIPS], products, new Set(['cart1']), 12)).toEqual([
-      's1',
-      's2',
-      'g1',
-      'g2',
-    ])
-    expect(orderRuleCandidates([GRIPS, SKATES], products, new Set(['cart1']), 12)).toEqual([
-      'g1',
-      's2',
-      'g2',
-      's1',
-    ])
-  })
-
-  it('stops at the cap and skips ids already picked', () => {
-    expect(orderRuleCandidates([SKATES, GRIPS], products, new Set(['s1']), 2)).toEqual([
-      's2',
-      'cart1',
-    ])
-    expect(orderRuleCandidates([SKATES], products, new Set(), 0)).toEqual([])
   })
 })
 

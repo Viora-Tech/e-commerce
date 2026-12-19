@@ -12,7 +12,7 @@ import type { DrawerArm } from './ab'
 import { recordCartUpsellEvents } from './events'
 import type { CartPostPurchase } from './offer-schemas'
 import { offerUnitPrice, type PostPurchaseRefusal, postPurchaseRefusal } from './offers'
-import { productCards } from './view'
+import { productCards } from './product-cards'
 
 /** Who the order timeline says made the change. */
 const POST_PURCHASE_AUTHOR = 'Customer (post-purchase offer)'
@@ -50,7 +50,10 @@ async function offeredProductIds(
   return [...new Set(ids)].filter((id) => !inOrder.has(id)).slice(0, 3)
 }
 
-/** The offer's items, priced on the server at the offer price (buyable variants only). */
+/**
+ * The offer's items, priced on the server at the offer price. In stock only, never a pre-order:
+ * the one-tap add goes through the order edit, which holds real stock and knows no pre-orders.
+ */
 async function offerItems(
   ctx: StoreContext,
   pp: CartPostPurchase,
