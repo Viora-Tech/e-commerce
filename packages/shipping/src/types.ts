@@ -311,6 +311,19 @@ export type RateOption = {
   chargeableWeightGrams: number | null
 }
 
+/**
+ * The merchant's own courier account connected inside an aggregator (their Delhivery account in
+ * Shipway). Bookable by `serviceId`, but the aggregator quotes no price for it: the courier bills
+ * the merchant directly.
+ */
+export type OwnCourierAccount = {
+  serviceId: string
+  /** The name the merchant gave it ("Waimers Delhivery Surface"). */
+  title: string
+  /** The courier as the aggregator names it ("Delhivery"). */
+  courierName: string
+}
+
 /** The stored shipment a cancel is for (`ShippingProvider.cancel`). */
 export type CancelRef = { waybill: string; providerRef?: string | null | undefined }
 
@@ -518,6 +531,11 @@ export type ShippingProvider = {
    * to `quoteRate` (one row) otherwise.
    */
   quoteOptions?(query: RateQuery): Promise<RateOption[]>
+  /**
+   * Optional: the merchant's own courier accounts connected inside this aggregator. Create
+   * shipment lists them without ever picking one on its own; checkout does not ask.
+   */
+  ownAccounts?(): Promise<OwnCourierAccount[]>
   /**
    * Optional: open the connections a checkout quote will use (`openCourierConnections`), called
    * when a shopper reaches checkout. Sends no credentials and never throws.

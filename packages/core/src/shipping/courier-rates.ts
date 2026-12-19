@@ -2,6 +2,7 @@ import {
   computeDeliveryEstimate,
   type DispatchPolicy,
   describeCourierFailure,
+  type OwnCourierAccount,
   type RateCharge,
   type RateOption,
   type RateQuery,
@@ -70,6 +71,11 @@ export type CourierRateRow = {
   /** The service and the carrier behind it, as the courier named them (aggregators). */
   serviceLabel?: string | null | undefined
   carrier?: string | null | undefined
+  /**
+   * The merchant's own courier account inside this aggregator (their Delhivery in Shipway). Its
+   * price is the direct courier app's. Never badged or picked by a rule, and not shown as insured.
+   */
+  ownAccount?: boolean | undefined
   /** Delivery options app: the exact route the shopper's price was quoted on. */
   chosenAtCheckout?: boolean | undefined
   /**
@@ -118,8 +124,70 @@ export async function compareCourierRates(
   providers: ShippingProvider[],
   query: RateQuery,
 ): Promise<CourierRateRow[]> {
-  const rows = await Promise.all(providers.map((provider) => quoteOneCourier(provider, query)))
-  return assignBadges(rows.flat())
+  const [rows, own] = await Promise.all([
+    Promise.all(providers.map((provider) => quoteOneCourier(provider, query))),
+    Promise.all(providers.map((provider) => ownAccountsOf(provider, query))),
+  ])
+  const quoted = rows.flat()
+  const extra = providers.flatMap((provider, i) =>
+    (own[i] ?? []).map((account) => ownAccountRow(provider, account, quoted)),
+  )
+  return assignBadges([...quoted, ...extra])
+}
+
+/** An aggregator's list of the merchant's own accounts; none when it has none or did not answer. */
+async function ownAccountsOf(
+  provider: ShippingProvider,
+  query: RateQuery,
+): Promise<OwnCourierAccount[]> {
+  if (!provider.ownAccounts || !servesDestination(provider, query.destinationCountry)) return []
+  return provider.ownAccounts().catch(() => [])
+}
+
+/** "Waimers Delhivery Express" is the Express service; null when the name does not say. */
+const serviceOf = (title: string): 'surface' | 'express' | null => {
+  const said = [/surface/i.test(title), /express|\bair\b/i.test(title)]
+  if (said[0] === said[1]) return null
+  return said[0] ? 'surface' : 'express'
+}
+
+/**
+ * The merchant's own account as a row. The aggregator gives no price for it, so price, days and
+ * any refusal come from the same courier's own app for the same service ("Surface"), when that app
+ * is connected; otherwise the price stays null ("rate on booking").
+ */
+function ownAccountRow(
+  provider: ShippingProvider,
+  account: OwnCourierAccount,
+  quoted: readonly CourierRateRow[],
+): CourierRateRow {
+  const courierId = account.courierName.toLowerCase().replace(/[^a-z0-9]/g, '')
+  const direct = quoted.filter((r) => r.providerId === courierId && courierId !== provider.id)
+  const service = serviceOf(account.title)
+  const same = service && direct.find((r) => r.serviceLabel?.toLowerCase().includes(service))
+  const refused = direct.find((r) => r.problem !== null && r.serviceId === null)
+  const source = same || refused || null
+  return {
+    ...emptyRow(provider),
+    optionKey: `${provider.id}:${account.serviceId}`,
+    providerLabel: `${account.title} (${provider.label})`,
+    serviceId: account.serviceId,
+    serviceLabel: account.title,
+    carrier: account.courierName,
+    ownAccount: true,
+    ...(source
+      ? {
+          charges: source.charges,
+          chargeableWeightGrams: source.chargeableWeightGrams,
+          pricePaise: source.pricePaise,
+          minTransitDays: source.minTransitDays,
+          maxTransitDays: source.maxTransitDays,
+          codAvailable: source.codAvailable,
+          problem: source.problem,
+          problemDetail: source.problemDetail,
+        }
+      : {}),
+  }
 }
 
 /**

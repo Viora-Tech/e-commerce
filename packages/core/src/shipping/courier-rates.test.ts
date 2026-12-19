@@ -68,6 +68,64 @@ function fakeProvider(
   }
 }
 
+describe("the merchant's own account inside an aggregator", () => {
+  const option = (serviceId: string, serviceLabel: string, pricePaise: number): RateOption => ({
+    serviceId,
+    serviceLabel,
+    carrier: null,
+    pricePaise,
+    minTransitDays: 3,
+    maxTransitDays: 4,
+    codAvailable: true,
+    charges: [],
+    chargeableWeightGrams: 500,
+  })
+  const shipway = (ownAccounts: ShippingProvider['ownAccounts']): ShippingProvider => ({
+    ...fakeProvider('shipway', 'Shipway'),
+    quoteOptions: async () => [{ ...option('1', 'Shadowfax', 9000), carrier: 'Shadowfax' }],
+    ownAccounts,
+  })
+  const own = async () => [
+    { serviceId: '321568', title: 'Waimers Delhivery Surface', courierName: 'Delhivery' },
+    { serviceId: '321569', title: 'Waimers Delhivery Express', courierName: 'Delhivery' },
+  ]
+  const delhivery: ShippingProvider = {
+    ...fakeProvider('delhivery', 'Delhivery'),
+    quoteOptions: async () => [option('S', 'Surface', 5900), option('E', 'Express', 7900)],
+  }
+
+  it('is priced from the direct courier app, and never badged over it', async () => {
+    const rows = await compareCourierRates([shipway(own), delhivery], query)
+    const mine = rows.filter((r) => r.ownAccount)
+    expect(mine.map((r) => [r.optionKey, r.providerLabel, r.pricePaise, r.badges])).toEqual([
+      ['shipway:321568', 'Waimers Delhivery Surface (Shipway)', 5900, []],
+      ['shipway:321569', 'Waimers Delhivery Express (Shipway)', 7900, []],
+    ])
+    expect(rows.find((r) => r.badges.includes('cheapest'))?.optionKey).toBe('delhivery:S')
+  })
+
+  it('has no price without the direct app, and takes its refusal of the PIN code', async () => {
+    const alone = await compareCourierRates([shipway(own)], query)
+    expect(alone.filter((r) => r.ownAccount).map((r) => r.pricePaise)).toEqual([null, null])
+    const refuses = fakeProvider('delhivery', 'Delhivery', {
+      serviceability: { serviceable: false, reason: 'No service' },
+    })
+    const rows = await compareCourierRates([shipway(own), refuses], query)
+    expect(rows.filter((r) => r.ownAccount).map((r) => r.problem)).toEqual([
+      'not_serviceable',
+      'not_serviceable',
+    ])
+  })
+
+  it('is left out when the aggregator does not answer', async () => {
+    const down = async () => {
+      throw new Error('timeout')
+    }
+    const rows = await compareCourierRates([shipway(down), delhivery], query)
+    expect(rows.map((r) => r.providerId)).toEqual(['shipway', 'delhivery', 'delhivery'])
+  })
+})
+
 describe('compareCourierRates', () => {
   it('ranks a quoting courier by price and a serviceability-only courier by transit time', async () => {
     const shiprocket = fakeProvider('shiprocket', 'Shiprocket', {

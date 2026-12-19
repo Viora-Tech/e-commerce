@@ -8,6 +8,7 @@
  * guesses are in `mapping.ts`:
  *
  *   GET  /getshipwaycarrierrates     price per carrier for a route (no delivery days)
+ *   GET  /getcarrier                 every carrier; the merchant's own accounts have no price
  *   GET  /pincodeserviceable         carriers serving a PIN, per payment type
  *   POST /v2orders                   with warehouse_id: order + AWB + label link, one call
  *   POST /Createmanifest/            manifest booked orders (by our order ids)
@@ -37,6 +38,7 @@ import {
   courierJson,
   courierLookupFetch,
   courierOrderRef,
+  type OwnCourierAccount,
   openCourierConnections,
   type RateOption,
   type RateQuery,
@@ -53,6 +55,7 @@ import {
 } from '@commerce/shipping'
 import {
   type CancelResponse,
+  type CarriersResponse,
   courierName,
   isYes,
   type OrderResponse,
@@ -61,6 +64,7 @@ import {
   type RateCardRow,
   type RatesResponse,
   type ReturnResponse,
+  readOwnAccounts,
   readTracking,
   returnBody,
   type ServiceableResponse,
@@ -126,6 +130,8 @@ export class ShipwayProvider implements ShippingProvider {
   private readonly lookupFetch: typeof fetch
   /** Rate asks in flight by query string: checkout asks the same route several times at once. */
   private readonly inflight = new Map<string, Promise<RateAsk>>()
+  /** One `getcarrier` answer for this provider's life (a bulk batch asks once per parcel). */
+  private ownAccountsAsk: Promise<OwnCourierAccount[]> | null = null
 
   constructor(private readonly config: ShipwayConfig) {
     this.baseUrl = (config.baseUrl || SHIPWAY_BASE_URL).replace(/\/+$/, '')
@@ -240,13 +246,15 @@ export class ShipwayProvider implements ShippingProvider {
   }
 
   /** Every carrier on Shipway's rate card for the route, bookable by its `carrier_id`. Shipway
-   *  gives no delivery days, so those stay null (the merchant's transit days fill in). */
+   *  gives no delivery days, so those stay null (the merchant's transit days fill in). On a COD
+   *  ask the fee for collecting the cash comes apart from the delivery charge: both are the price. */
   async quoteOptions(query: RateQuery): Promise<RateOption[]> {
     const rows = await this.rateCard(query)
     return rows.flatMap((r) => {
-      const price = paiseOf(r.delivery_charge)
+      const freight = paiseOf(r.delivery_charge)
       const id = r.carrier_id === undefined ? '' : String(r.carrier_id)
-      if (!id || price === null || price <= 0) return []
+      if (!id || freight === null || freight <= 0) return []
+      const codFee = query.paymentMode === 'cod' ? Math.max(paiseOf(r.cod_charges) ?? 0, 0) : 0
       const name = courierName(r.courier_name)
       const weight = Number(r.charged_weight)
       return [
@@ -254,16 +262,30 @@ export class ShipwayProvider implements ShippingProvider {
           serviceId: id,
           serviceLabel: name,
           carrier: name,
-          pricePaise: price,
+          pricePaise: freight + codFee,
           minTransitDays: null,
           maxTransitDays: null,
           // A COD ask lists only carriers that collect cash; a prepaid one does not say.
           codAvailable: query.paymentMode === 'cod' ? true : null,
-          charges: [{ kind: 'freight' as const, pricePaise: price }],
+          charges: [
+            { kind: 'freight' as const, pricePaise: freight },
+            ...(codFee > 0 ? [{ kind: 'cod' as const, pricePaise: codFee }] : []),
+          ],
           chargeableWeightGrams: Number.isFinite(weight) && weight > 0 ? weight * 1000 : null,
         },
       ]
     })
+  }
+
+  /** The merchant's own courier accounts ("Manage Own Courier"), which the rate card leaves out. */
+  ownAccounts(): Promise<OwnCourierAccount[]> {
+    this.ownAccountsAsk ??= this.get<CarriersResponse>('/getcarrier', this.lookupFetch)
+      .then(readOwnAccounts)
+      .catch((error) => {
+        this.ownAccountsAsk = null
+        throw error
+      })
+    return this.ownAccountsAsk
   }
 
   /** The cheapest carrier's price, for a single-number rate slot. */

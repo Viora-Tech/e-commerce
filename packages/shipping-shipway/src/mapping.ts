@@ -9,6 +9,7 @@ import {
   type CreateShipmentInput,
   courierTimeToIso,
   indiaLocalTime,
+  type OwnCourierAccount,
   type ReturnPickupInput,
   type ShipmentAddress,
   type ShipmentStatus,
@@ -24,10 +25,35 @@ export type RateCardRow = {
   courier_name?: string
   delivery_charge?: number | string
   rto_charge?: number | string
+  /** Only on a COD ask, on top of `delivery_charge` (seen live, 19 Dec 2026). */
+  cod_charges?: number | string
   charged_weight?: number | string
   zone?: number | string
 }
 export type RatesResponse = { success?: string | boolean; rate_card?: RateCardRow[] }
+
+/** `getcarrier`: every carrier on the account. The merchant's own have `aggregator_carrier: false`. */
+export type CarriersResponse = {
+  message?:
+    | Array<{
+        id?: string | number
+        name?: string
+        carrier_title?: string
+        aggregator_carrier?: boolean
+      }>
+    | string
+}
+
+/** The merchant's own courier accounts among `getcarrier`'s rows. */
+export function readOwnAccounts(data: CarriersResponse): OwnCourierAccount[] {
+  const rows = Array.isArray(data.message) ? data.message : []
+  return rows.flatMap((r) => {
+    const serviceId = r.id === undefined ? '' : String(r.id)
+    if (!serviceId || r.aggregator_carrier !== false) return []
+    const courierName = r.name?.trim() || 'Courier'
+    return [{ serviceId, title: r.carrier_title?.trim() || courierName, courierName }]
+  })
+}
 
 /** `pincodeserviceable`: a list per carrier and payment type, or a sentence when none serves. */
 export type ServiceableResponse = {

@@ -400,6 +400,8 @@ export function bookingPlan(
   const allowed = candidates.filter(
     ({ row, route }) =>
       row.problem === null &&
+      // The merchant's own account inside an aggregator: theirs to pick, never a rule's fallback.
+      !row.ownAccount &&
       poolAllows(pool, route) &&
       (!opts.insured || route.insures) &&
       (speed !== 'express' || route.speed === 'express' || isForced(route)),

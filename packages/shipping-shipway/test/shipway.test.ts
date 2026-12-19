@@ -110,6 +110,53 @@ describe('Shipway rates', () => {
     expect(calls[0]?.url.searchParams.get('cummulativePrice')).toBe('3499')
   })
 
+  it('adds the cash on delivery fee, which Shipway sends apart from the delivery charge', async () => {
+    const row = {
+      carrier_id: 79681,
+      courier_name: 'Shadowfax',
+      delivery_charge: 40,
+      cod_charges: 39,
+    }
+    const { p } = make({ '/api/getshipwaycarrierrates': () => json({ rate_card: [row] }) })
+    const [cod] = await p.quoteOptions({ ...rateQuery, paymentMode: 'cod' })
+    expect(cod?.pricePaise).toBe(7900)
+    expect(cod?.charges).toEqual([
+      { kind: 'freight', pricePaise: 4000 },
+      { kind: 'cod', pricePaise: 3900 },
+    ])
+    const [prepaid] = await p.quoteOptions(rateQuery)
+    expect(prepaid?.pricePaise).toBe(4000)
+  })
+
+  it("lists the merchant's own courier accounts once, and asks again after a failure", async () => {
+    let fail = true
+    const { p, calls } = make({
+      '/api/getcarrier': () =>
+        fail
+          ? json({ message: 'down' }, 500)
+          : json({
+              message: [
+                { id: '19339', name: 'Amazon Surface (0.5kg)', aggregator_carrier: true },
+                {
+                  id: '321568',
+                  name: 'Delhivery',
+                  carrier_title: 'Waimers Delhivery Surface',
+                  aggregator_carrier: false,
+                },
+              ],
+            }),
+    })
+    await expect(p.ownAccounts()).rejects.toThrow()
+    fail = false
+    const before = calls.length
+    const [a, b] = await Promise.all([p.ownAccounts(), p.ownAccounts()])
+    expect(a).toEqual([
+      { serviceId: '321568', title: 'Waimers Delhivery Surface', courierName: 'Delhivery' },
+    ])
+    expect(b).toEqual(a)
+    expect(calls.length - before).toBe(1)
+  })
+
   it('shares one call between identical asks and gives the cheapest for quoteRate', async () => {
     const { p, calls } = make({
       '/api/getshipwaycarrierrates': () =>
