@@ -6,13 +6,7 @@ import { paymentFinished } from '../order/test-orders'
 import { notTestCartContact } from './test-contact'
 
 /** The steps, in order; each counts carts that reached it. */
-export const CHECKOUT_FUNNEL_STEPS = [
-  'opened',
-  'contact',
-  'shipping',
-  'paymentStarted',
-  'paid',
-] as const
+const CHECKOUT_FUNNEL_STEPS = ['opened', 'contact', 'shipping', 'paymentStarted', 'paid'] as const
 export type CheckoutFunnelStep = (typeof CHECKOUT_FUNNEL_STEPS)[number]
 export type CheckoutFunnel = Record<CheckoutFunnelStep, number>
 
@@ -39,7 +33,7 @@ export async function markShippingQuoted(ctx: StoreContext, cartId: string, at =
  * The address step's fields, in form order, whose name `markAddressField` keeps when the shopper
  * leaves one (the phone sits in Contact but is asked with the address on mobile checkouts).
  */
-export const ADDRESS_STEP_FIELDS = [
+const ADDRESS_STEP_FIELDS = [
   'pincode',
   'name',
   'lastName',

@@ -17,7 +17,7 @@
 const WALLET_REMARK = /(insufficient|low|not\s*enough)\s*(wallet\s*)?balance|recharge|wallet/i
 
 /** "AWB allocation failed for all shipments": what RapidShyp said for an empty wallet (#2580). */
-export const ALLOCATION_FAILED = /awb\s*allocation\s*failed/i
+const ALLOCATION_FAILED = /awb\s*allocation\s*failed/i
 
 /** ₹50.41, ₹500 (no ".00"). */
 export const rupees = (paise: number) => {

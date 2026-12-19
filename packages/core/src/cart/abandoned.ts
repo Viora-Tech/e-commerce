@@ -105,10 +105,10 @@ export type AbandonedListFilters = {
  * The checkout became an order that got its money. Pressing Pay converts the cart before the
  * gateway opens, so a closed payment window is still an abandoned checkout, not a sale.
  */
-export const convertedToSale = sql<boolean>`(${cart.status} = 'converted' and not exists (select 1 from ${order} where ${order.cartId} = "cart"."id" and ${paymentNotFinished}))`
+const convertedToSale = sql<boolean>`(${cart.status} = 'converted' and not exists (select 1 from ${order} where ${order.cartId} = "cart"."id" and ${paymentNotFinished}))`
 
 /** How long after a cart went quiet an order from the same shopper still settles it. */
-export const ORDERED_ELSEWHERE_DAYS = 7
+const ORDERED_ELSEWHERE_DAYS = 7
 
 /**
  * A real order by the same shopper (customer, email or phone) in this store, placed from another

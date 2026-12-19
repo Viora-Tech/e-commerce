@@ -69,7 +69,7 @@ export class OrderNotFulfillable extends CommerceError {
   }
 }
 
-export class TrackingLinkUnreadable extends CommerceError {
+class TrackingLinkUnreadable extends CommerceError {
   constructor(storeId?: string) {
     super('TRACKING_LINK_UNREADABLE', LINK_WITHOUT_NUMBER, { storeId })
   }

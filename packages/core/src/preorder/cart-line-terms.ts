@@ -42,7 +42,7 @@ export type CartLineTerms = {
  * discount prices only lines that sell as pre-orders under the campaign now. `campaign` is the
  * one that applies here; `campaignFree` its own locations' free stock when it names some.
  */
-export function cartLineTerms(
+function cartLineTerms(
   r: CartLineNow,
   campaign: PreorderCampaignTerms | null,
   campaignFree?: number | undefined,
