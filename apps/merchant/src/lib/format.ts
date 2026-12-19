@@ -36,6 +36,11 @@ export function shortDate(at: Date | string): string {
   return formatInZone(serverDate(at), { day: 'numeric', month: 'short' })
 }
 
+/** "14 Dec 2027", where the year matters (a warranty's end). */
+export function longDate(at: Date | string): string {
+  return formatInZone(serverDate(at), { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
 /** 0 today, 1 yesterday, 2+ older (IST days). */
 export function daysAgo(at: Date | string, now: Date = new Date()): number {
   const when = serverDate(at).getTime()

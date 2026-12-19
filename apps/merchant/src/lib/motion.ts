@@ -38,3 +38,9 @@ export const COUNT_MS = 650
 export function tapHaptic(): void {
   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined)
 }
+
+/** Felt without looking at the screen: a box is on the list, or this one is not right. */
+export function answerHaptic(good: boolean): void {
+  const { Success, Warning } = Haptics.NotificationFeedbackType
+  Haptics.notificationAsync(good ? Success : Warning).catch(() => undefined)
+}
