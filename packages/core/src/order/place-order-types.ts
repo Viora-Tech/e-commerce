@@ -9,6 +9,7 @@ import type {
   ParcelDeliveryEstimate,
   PixelTracking,
 } from '@commerce/db'
+import type { MarketPricing } from '@commerce/money'
 import type { CheckoutSession, PaymentProvider } from '@commerce/payments'
 import type { CheckoutContact } from '../checkout/settings'
 import type { CheckoutRisk } from '../cod-rto/risk'
@@ -24,6 +25,7 @@ import type { OrderDeliveryInput } from '../shipping/delivery-options/order'
 import type { ShippingRateOption } from '../shipping/rates'
 import type { RoutedParcel } from './routing'
 import type { ReservedUnits } from './routing-service'
+import type { ShownTotal } from './shown-total'
 
 export type CheckoutDetails = {
   /** Blank is allowed only when Settings → Checkout makes email optional. */
@@ -121,6 +123,11 @@ export type PlaceOrderInput = {
   orderAgain?: boolean | undefined
   /** This browser said no on the cookie banner: the order keeps no ad click, its own or matched. */
   adClickDeclined?: boolean | undefined
+  /**
+   * The total the checkout page showed. Only compared (`./shown-total.ts`): a higher charge stops
+   * the order with `TotalWentUp`. Left out, nothing is compared.
+   */
+  shownTotal?: ShownTotal | null | undefined
 }
 export type PlaceOrderResult = {
   orderId: string
@@ -213,6 +220,8 @@ export type State = {
   orderNumber: number | null
   /** Order total: subtotal less discount, plus the payment-method fee or discount and shipping. */
   totalPaise: number
+  /** The market pricing the order is shown in, as `createOrder` used it; null for rupees. */
+  pricing: MarketPricing | null
   /** Part of the total paid from gift cards; the provider is asked for the rest. */
   giftCardPaise: number
   redemptions: GiftCardRedemption[]

@@ -56,6 +56,7 @@ import { redeemCards, spendStoreCredit } from './place-order-tenders'
 import type { DraftPlan, PlaceOrderInput, PlaceOrderResult, State } from './place-order-types'
 import { recomputeOrderStatuses } from './recompute'
 import { releaseReserved, routeAndReserve } from './routing-service'
+import { checkShownTotal } from './shown-total'
 
 export { checkGiftCardRules } from './place-order-rules'
 // Re-exported from their sibling modules so callers keep this import path (#973).
@@ -390,6 +391,7 @@ export async function placeOrder(
       orderId: null,
       orderNumber: null,
       totalPaise: 0,
+      pricing: null,
       giftCardPaise: 0,
       redemptions: [],
       storeCreditPaise: 0,
@@ -414,6 +416,7 @@ export async function placeOrder(
       createOrder,
       redeemCards,
       spendStoreCredit,
+      checkShownTotal,
       recordPaymentAttempt,
       markCartConverted,
     ],

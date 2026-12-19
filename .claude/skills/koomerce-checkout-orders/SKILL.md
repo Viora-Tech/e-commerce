@@ -19,7 +19,7 @@ plus `apps/docs/content/developer-docs/core-concepts/data-model.mdx`. Code map:
 
 `loadCart` → `enforceMarket` → `enforceLaunch` → `resolveDiscount` → `resolveShipping` → `enforceCheckoutRules`
 → `assessRisk` → `prepareDraft` → `reserveStock` → `createOrder` → `redeemCards` (gift cards)
-→ `spendStoreCredit` → `recordPaymentAttempt` → `markCartConverted`
+→ `spendStoreCredit` → `checkShownTotal` → `recordPaymentAttempt` → `markCartConverted`
 
 | Step | File |
 | --- | --- |
@@ -28,6 +28,7 @@ plus `apps/docs/content/developer-docs/core-concepts/data-model.mdx`. Code map:
 | Checkout draft decision | `order/place-order-draft.ts` |
 | Order row, totals, payment fee, per-parcel GST, lines, parcels | `order/place-order-create.ts` |
 | Gift cards, store credit | `order/place-order-tenders.ts` |
+| Stops a charge higher than the page showed (`TotalWentUp`) | `order/shown-total.ts` |
 | Small rules: `paymentAdjustmentFor`, `checkCheckoutPincode`, `chargeNowPaise`, `splitTenderPaise` | `order/place-order-rules.ts` |
 | Input, result, shared state types | `order/place-order-types.ts` |
 

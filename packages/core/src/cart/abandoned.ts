@@ -339,6 +339,15 @@ export async function captureCartContact(
   return row ?? null
 }
 
+/** The contact checkout saved on the cart; nulls before any was typed. */
+export async function cartContact(ctx: StoreContext, cartId: string) {
+  const [row] = await ctx.tx
+    .select({ email: cart.email, phone: cart.phone })
+    .from(cart)
+    .where(eq(cart.id, cartId))
+  return row ?? null
+}
+
 export async function markRecoverySent(ctx: StoreContext, cartId: string, at = new Date()) {
   await ctx.tx.update(cart).set({ recoverySentAt: at }).where(eq(cart.id, cartId))
 }

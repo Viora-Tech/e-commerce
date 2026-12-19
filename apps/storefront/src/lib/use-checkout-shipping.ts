@@ -152,6 +152,11 @@ export function useCheckoutShipping(cart: CartView, onNoCod: () => void) {
     if (asked) ask(asked, insured, true)
   }
 
+  /** The cart's value changed on this address: price the same choices again, the pick kept. */
+  const requote = () => {
+    if (asked) ask(asked, insure, true)
+  }
+
   const pickRate = (id: string | null) => {
     setRateId(id)
     setShopperPicked(id !== null)
@@ -243,5 +248,6 @@ export function useCheckoutShipping(cart: CartView, onNoCod: () => void) {
     unserviceable,
     gate,
     checkPincode,
+    requote,
   }
 }

@@ -2,7 +2,7 @@ import { type Dispatch, type SetStateAction, useState } from 'react'
 import type { CheckoutFormState } from '@/lib/checkout-form-state'
 import { offCod } from '@/lib/checkout-opening'
 import { storeCreditOffered } from '@/lib/checkout-preview'
-import type { AppliedGiftCard } from '@/lib/gift-card-actions'
+import { type AppliedGiftCard, checkGiftCardAction } from '@/lib/gift-card-actions'
 import type { CheckoutMethod } from '@/lib/payments'
 
 /**
@@ -29,6 +29,18 @@ export function useCheckoutTender(
   }
   const handleGiftCardRemove = (code: string) =>
     setGiftCards((prev) => prev.filter((c) => c.code !== code))
+  /** Read the applied cards' balances again: another checkout may have spent some since. */
+  const recheckGiftCards = async () => {
+    const checks = await Promise.all(giftCards.map((c) => checkGiftCardAction(c.code)))
+    const now = new Map(giftCards.map((c, i) => [c.code, checks[i]]))
+    setGiftCards((prev) =>
+      prev.flatMap((c) => {
+        const check = now.get(c.code)
+        if (!check || (!check.ok && check.reason === 'rate_limited')) return c
+        return check.ok ? check.card : []
+      }),
+    )
+  }
   /* Cash on delivery cannot collect what store credit leaves: `checkoutTotals` moves off it. */
   const handleStoreCredit = (on: boolean) => setCreditOn(on)
 
@@ -39,6 +51,7 @@ export function useCheckoutTender(
     spendablePaise: creditOn ? balancePaise : 0,
     handleGiftCardApply,
     handleGiftCardRemove,
+    recheckGiftCards,
     handleStoreCredit,
   }
 }

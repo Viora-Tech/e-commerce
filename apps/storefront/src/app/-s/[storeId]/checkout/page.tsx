@@ -1,6 +1,7 @@
 import { loadEnv } from '@commerce/config'
 import {
   cartAwaitsAnotherMethod,
+  cartContact,
   checkoutOriginFor,
   checkoutTextFor,
   getCart,
@@ -108,7 +109,9 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
   ] = await Promise.all([
     storeSignIn(storeId),
     inStore(storeId, (tx) => storeCheckoutMethods(tx, storeId, { currency: chargeCurrency })),
-    cartDiscountView(cart),
+    inStore(storeId, (tx) => cartContact({ storeId, tx }, cart.id)).then((contact) =>
+      cartDiscountView(cart, contact),
+    ),
     currentCustomer(storeId),
     inStore(storeId, (tx) => cartDepositTerms(tx, storeId, cart.id)),
     inStore(storeId, (tx) => storeCheckoutSettings({ tx, storeId })),

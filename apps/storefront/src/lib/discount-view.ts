@@ -1,7 +1,13 @@
 import 'server-only'
 
 import type { CartLineBreak, CartNudge } from '@commerce/blocks/quantity-breaks'
-import { type CartView, type CodeRejection, resolveCartDiscount, tieredParts } from '@commerce/core'
+import {
+  type CartView,
+  type CodeRejection,
+  type DiscountShopper,
+  resolveCartDiscount,
+  tieredParts,
+} from '@commerce/core'
 import { cartLineBreaks, cartNudge } from './cart-breaks'
 import { currentCustomer } from './customer-session'
 import { breaksSettings } from './quantity-breaks'
@@ -28,17 +34,27 @@ export type CartDiscountView = {
   nudge?: CartNudge | null | undefined
 }
 
-/** Server-side read used by the cart and checkout pages to render the summary. */
+/**
+ * Server-side read used by the cart and checkout pages to render the summary. `contact`: checkout's,
+ * once typed, so an offer this shopper cannot have (first order only) is off the total before Pay.
+ */
 export async function cartDiscountView(
   cart: Pick<CartView, 'id' | 'discountCode' | 'lines'>,
+  contact: { email: string | null; phone: string | null } | null = null,
 ): Promise<CartDiscountView | null> {
   const storeId = await requestStoreId()
   // A signed-in shopper is known before checkout, so discounts limited to customers or
   // segments show (or drop) for them on the cart already; guests are checked at checkout.
   const me = await currentCustomer(storeId)
-  const { outcome, codeRejected, nudges } = await inStore(storeId, (tx) =>
-    resolveCartDiscount({ storeId, tx }, cart.id, cart.discountCode, { email: me?.email }),
-  )
+  const { outcome, codeRejected, nudges } = await inStore(storeId, async (tx) => {
+    const resolve = (shopper: DiscountShopper) =>
+      resolveCartDiscount({ storeId, tx }, cart.id, cart.discountCode, shopper)
+    const known = contact
+      ? await resolve({ email: me?.email ?? contact.email, phone: contact.phone })
+      : null
+    // A code refused only for this contact stays in the summary: Pay names it and says why.
+    return known && !known.codeRejected ? known : resolve({ email: me?.email })
+  })
   const tiers = tieredParts(outcome)
   const show = tiers.length > 0 || nudges?.length ? await breaksSettings(storeId) : null
   const nudge = show?.cartNudge ? cartNudge(cart.lines, nudges ?? []) : null

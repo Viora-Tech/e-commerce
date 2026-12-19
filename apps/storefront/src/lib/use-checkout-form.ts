@@ -1,4 +1,4 @@
-import { useFormatCart } from '@commerce/blocks'
+import { useFormatCart, useMarketPricing } from '@commerce/blocks'
 import { isAbroad } from '@commerce/core/checkout-address'
 import {
   applyCheckoutText,
@@ -47,6 +47,7 @@ import {
   sectionDomId,
   sectionsFor,
 } from '@/lib/checkout-sections'
+import { shownOnPay } from '@/lib/checkout-shown-total'
 import { fieldsOnStep, stepMove } from '@/lib/checkout-step-move'
 import {
   type CheckoutFieldKey,
@@ -97,6 +98,7 @@ export function useCheckoutForm(input: CheckoutFormInput) {
   const copy = applyCheckoutText(content, input.text ?? {})
   const router = useRouter()
   const cartMoney = useFormatCart()
+  const pricing = useMarketPricing()
 
   const { methods, drop: dropUnavailable } = useUnavailableMethods(input.methods, cart)
   const [pending, start] = useTransition()
@@ -263,6 +265,12 @@ export function useCheckoutForm(input: CheckoutFormInput) {
     // Forward is a new history entry, so the phone's Back comes back here (`useCheckoutStep`).
     if (move.to) go(move.to)
   }
+  /** Pay was stopped on a higher total: read prices, shipping and gift cards again. */
+  const refreshTotal = () => {
+    router.refresh()
+    ship.requote()
+    void tender.recheckGiftCards()
+  }
   /** Place the order with this way to pay, or point at the first field that needs fixing. */
   const submit = (paymentId: string, orderAgain = false): boolean => {
     if (gates.address !== 'ok') {
@@ -283,12 +291,18 @@ export function useCheckoutForm(input: CheckoutFormInput) {
       setError(lenderBlockContent[block])
       return false
     }
+    // The totals on screen are for `payment`; another way to pay at once (Express) has none shown.
+    const shownTotal =
+      paymentId === payment
+        ? shownOnPay({ cart, totals, pricing, payment, problem: error })
+        : undefined
     setError(null)
     start(async () => {
       const r = await checkoutAction({
         ...orderDetails(form, { splitName, abroad }),
         payment: paymentId,
         orderAgain,
+        ...(shownTotal ? { shownTotal } : {}),
         giftCards: giftCards.map((c) => c.code),
         useStoreCredit: tender.spendablePaise > 0 && !digitalOnly,
         // Only a tick the shopper could see counts (a tab's old draft may still carry one).
@@ -299,6 +313,7 @@ export function useCheckoutForm(input: CheckoutFormInput) {
       if (next) setForm((prev) => ({ ...prev, payment: next }))
       if (next) pick('payment')
       if (r) setError(r)
+      if (r && 'newTotal' in r && r.newTotal) refreshTotal()
     })
     return true
   }
@@ -526,7 +541,7 @@ export function useCheckoutForm(input: CheckoutFormInput) {
     handleLabel,
     handleRate: setRateId,
     handleSubmit,
-    handleOrderAgain: () => submit(form.payment, true),
+    handleOrderAgain: () => submit(payment, true),
     handleStep: go,
     handleStayOnStep: hold,
     handleExpress,
