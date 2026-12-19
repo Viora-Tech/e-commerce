@@ -41,6 +41,7 @@ import { soldOutLines } from '@/lib/checkout-sold-out'
 import { cleanPincode } from '@/lib/checkout-validation'
 import { displayPhone } from '@/lib/display-phone'
 import { useCheckoutMatch } from '@/lib/pixels/use-checkout-match'
+import { useAnswerInView } from '@/lib/use-answer-in-view'
 import { useCheckoutForm } from '@/lib/use-checkout-form'
 import { useCheckoutGst } from '@/lib/use-checkout-gst'
 
@@ -64,6 +65,7 @@ const FORM_ID = 'checkout-form'
 export default function CheckoutForm(props: CheckoutFormProps) {
   // Hooks
   const ck = useCheckoutForm(props)
+  useAnswerInView(ck.error)
   // In a market's currency on /us ($12.30), as the order summary shows it; rupees in India.
   const money = useFormatPaise()
   useCheckoutMatch(ck.form, props.customer?.id)

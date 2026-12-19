@@ -15,6 +15,19 @@ export function bringIntoView(id: string): void {
   el.focus({ preventScroll: true })
 }
 
+/** What the shop can answer Pay with, in the order the shopper should see it. */
+export const ANSWER_IDS = ['checkout-sold-out', 'checkout-error', 'checkout-repeat'] as const
+
+/** In the top four fifths of the screen: a phone's bottom bar covers the rest. */
+const onScreen = (box: DOMRect): boolean => box.top >= 0 && box.bottom <= window.innerHeight * 0.8
+
+/** Scroll to the shop's answer when it is off screen. Focus stays put: the answer announces itself. */
+export function showAnswer(): void {
+  const el = ANSWER_IDS.map((id) => document.getElementById(id)).find((found) => found !== null)
+  if (!el || onScreen(el.getBoundingClientRect())) return
+  el.scrollIntoView({ block: 'center', behavior: scrollBehaviour() })
+}
+
 /** Press the code button: on a phone the bottom bar stands in for it. False when it is not there. */
 export function pressSendCode(id: string): boolean {
   const button = document.getElementById(id)
