@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router'
 import { ChevronLeft } from 'lucide-react-native'
+import type { ReactNode } from 'react'
 import { Text, View } from 'react-native'
 import { commonCopy } from '@/data/common'
 import { commonHi } from '@/data/hi/common'
@@ -12,10 +13,12 @@ type PageHeaderProps = {
   title: string
   /** A pushed page: a back button and a smaller title (order, order alerts, customers). */
   back?: boolean
+  /** Round buttons at the end of the header. */
+  action?: ReactNode
 }
 
 /** The page title with its eyebrow (Figma V2 headers). */
-export default function PageHeader({ eyebrow, title, back = false }: PageHeaderProps) {
+export default function PageHeader({ eyebrow, title, back = false, action }: PageHeaderProps) {
   // Hooks
   const copy = useCopy(commonCopy, commonHi)
   const router = useRouter()
@@ -42,6 +45,7 @@ export default function PageHeader({ eyebrow, title, back = false }: PageHeaderP
           {title}
         </Text>
       </View>
+      {action}
     </View>
   )
 }

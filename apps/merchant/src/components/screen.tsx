@@ -48,6 +48,8 @@ export default function Screen({
         contentContainerClassName={`gap-4 px-4 pt-3 ${withTabBar ? 'pb-32' : 'pb-8'}`}
         refreshControl={refresh}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
       >
         {children}
       </ScrollView>

@@ -41,6 +41,7 @@ const COLORS = [
   'shadow',
   'shadow-near',
   'rim',
+  'scrim',
   'accent',
   'on-accent',
   'accent-soft',

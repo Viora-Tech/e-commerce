@@ -50,6 +50,7 @@ const LIGHT = {
   shadow: 'rgba(18,18,13,0.10)',
   'shadow-near': 'rgba(18,18,13,0.05)',
   rim: 'rgba(255,255,255,0)',
+  scrim: 'rgba(0,0,0,0.45)',
 }
 
 /* Dark: the admin's `.dark` values (packages/ui/src/styles.css). Black cards become raised grey
@@ -93,6 +94,7 @@ const DARK: typeof LIGHT = {
   shadow: 'rgba(0,0,0,0.70)',
   'shadow-near': 'rgba(0,0,0,0.40)',
   rim: 'rgba(255,255,255,0.08)',
+  scrim: 'rgba(0,0,0,0.65)',
 }
 
 const BASE = { light: LIGHT, dark: DARK }
