@@ -194,6 +194,8 @@ export async function lineDetails(
       sku: string | null
       imageUrl: string | null
       weightGrams: number | null
+      /** Each unit takes a serial number; never a bundle, whose items carry their own. */
+      trackSerials: boolean
     }
   >
 > {
@@ -206,6 +208,7 @@ export async function lineDetails(
       sku: string | null
       imageUrl: string | null
       weightGrams: number | null
+      trackSerials: boolean
     }
   >()
   if (variantIds.length === 0) return out
@@ -217,6 +220,7 @@ export async function lineDetails(
       variantTitle: variant.title,
       sku: variant.sku,
       weightGrams: variant.weightGrams,
+      trackSerials: sql<boolean>`${product.trackSerials} and not exists (select 1 from variant_component c where c.variant_id = ${variant.id})`,
     })
     .from(variant)
     .innerJoin(product, eq(product.id, variant.productId))
@@ -240,6 +244,7 @@ export async function lineDetails(
       sku: r.sku,
       imageUrl: cover.get(r.productId) ?? null,
       weightGrams: r.weightGrams,
+      trackSerials: r.trackSerials,
     })
   }
   return out
@@ -286,6 +291,7 @@ export async function getPurchaseOrder(tx: StoreTx, id: string) {
       sku: details.get(l.variantId)?.sku ?? null,
       imageUrl: details.get(l.variantId)?.imageUrl ?? null,
       weightGrams: details.get(l.variantId)?.weightGrams ?? null,
+      trackSerials: details.get(l.variantId)?.trackSerials ?? false,
     })),
     totals: purchaseOrderTotals(
       lines.map((l) => ({ ...l, goodsPaise: goodsOf(po, l) })),

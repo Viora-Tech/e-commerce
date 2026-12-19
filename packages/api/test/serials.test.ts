@@ -132,6 +132,13 @@ describe('serials router', () => {
     await call(appRouter.serials.writeOff, { ids: [id], reason: 'Damaged' }, context)
     const list = await call(appRouter.serials.list, { tab: 'in_stock' }, context)
     expect(list.total).toBe(2)
+    for (const [sort, first] of [
+      ['serial', 'HL-1'],
+      ['serial_desc', 'HL-9'],
+    ] as const) {
+      const sorted = await call(appRouter.serials.list, { sort }, context)
+      expect(must(sorted.rows[0]).serial).toBe(first)
+    }
     expect(await call(appRouter.serials.totals, undefined, context)).toMatchObject({
       inStock: 2,
       writtenOff: 1,
@@ -221,6 +228,9 @@ describe('serials on the calls that move stock', () => {
         unitCostPaise: 100,
       })
       .returning()
+    // The receive screen asks for serials only on lines that track them.
+    const opened = await call(appRouter.purchaseOrders.get, { id }, { context: boss })
+    expect(must(opened.lines[0]).trackSerials).toBe(true)
     const receive = (accepted: number, serials?: string[]) =>
       call(
         appRouter.purchaseOrders.receive,
