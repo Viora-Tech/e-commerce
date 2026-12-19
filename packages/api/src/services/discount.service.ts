@@ -75,6 +75,8 @@ type DiscountListItem = {
   startsAt: Date | null
   endsAt: Date | null
   status: 'active' | 'disabled'
+  /** The app that keeps it (the cart drawer); it can only be changed there. */
+  managedBy: string | null
   lifecycle: DiscountLifecycle
   createdAt: Date
   usage: DiscountUsageSummary
@@ -220,6 +222,7 @@ export async function listDiscounts(
       startsAt: r.startsAt,
       endsAt: r.endsAt,
       status: r.status,
+      managedBy: r.managedBy,
       lifecycle: lifecycleOf(r, now),
       createdAt: r.createdAt,
       usage: usage.get(r.id) ?? EMPTY_USAGE,
