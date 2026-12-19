@@ -1,4 +1,5 @@
 import type { CheckoutFormState } from '@/lib/checkout-form-state'
+import { type PhoneDraft, parsePhoneDraft } from '@/lib/checkout-phone-state'
 
 /*
  * What a reload keeps of the checkout: the typed details and the picks, for this
@@ -17,6 +18,8 @@ export type CheckoutDraft = {
   rateId: string | null
   /** The shopper chose to check out as a guest rather than sign in with a code. */
   guest: boolean
+  /** The phone code step, on stores that have it on. The address a code brought is never here. */
+  phone?: PhoneDraft | undefined
 }
 
 const KEY = 'checkout-draft'
@@ -64,8 +67,10 @@ export function parseDraft(raw: string | null, cartId: string): CheckoutDraft | 
   if (isField(f.lastName)) form.lastName = f.lastName
   // The Country picker; drafts from before it are Indian addresses.
   form.countryCode = isCountry(f.countryCode) ? f.countryCode : 'IN'
+  const phone = parsePhoneDraft(d.phone)
   return {
     form,
+    ...(phone ? { phone } : {}),
     savedId: d.savedId,
     business: d.business,
     rateId: d.rateId,

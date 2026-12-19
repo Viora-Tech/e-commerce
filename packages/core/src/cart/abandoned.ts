@@ -264,7 +264,9 @@ export async function getAbandonedCart(ctx: StoreContext, cartId: string) {
     })
     .from(cartLine)
     .where(eq(cartLine.cartId, cartId))
-  return { ...c, lines }
+  // The checked-number mark is the checkout's own business, not staff's.
+  const { phoneVerifiedIndex: _index, phoneVerifiedAt: _at, ...row } = c
+  return { ...row, lines }
 }
 
 /**

@@ -151,7 +151,8 @@ deletion request and ends every session.
 - Admin → Settings → Notifications → Advanced → **Developer log** now switches on both `log`
   (email) and `log-sms` (SMS). Codes are printed in the storefront console.
 - With `DEV_LOGIN_OTP=1`, `/api/dev/otp?email=<mobile>` returns the last phone code, and
-  `?email=delete:<customerId>` the last deletion code.
+  `?email=delete:<customerId>` the last deletion code. `?email=checkout:<mobile>` returns the code
+  that fills in an address at checkout (no message is sent for it in development).
 - Tests: `packages/core/src/privacy/*.test.ts`, `packages/core/src/accounts/otp.test.ts`,
   `packages/api/test/customer-privacy.test.ts` (need Postgres), and
   `apps/storefront/src/components/privacy/consent-manager.test.ts` (no database).

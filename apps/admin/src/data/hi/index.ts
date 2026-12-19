@@ -47,6 +47,7 @@ import cartUpsellSuggestions from './cart-upsell-suggestions'
 import catalogs from './catalogs'
 import chatwoot from './chatwoot'
 import checkoutDraftEdit from './checkout-draft-edit'
+import checkoutPhoneCode from './checkout-phone-code'
 import checkoutRules from './checkout-rules'
 import checkoutSettings from './checkout-settings'
 import codRto from './cod-rto'
@@ -320,6 +321,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...cartUpsellSettings,
   ...cartUpsellSticky,
   ...cartUpsellSuggestions,
+  ...checkoutPhoneCode,
   ...checkoutRules,
   ...checkoutSettings,
   ...codRto,

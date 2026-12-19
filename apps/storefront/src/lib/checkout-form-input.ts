@@ -9,6 +9,7 @@ import type { PaymentMethodRule } from '@commerce/core/payment-method-rules'
 import type { PolicyLink } from '@commerce/core/policies'
 import type { EmiOffersConfig } from '@commerce/plugin-emi/offer'
 import type { CheckoutPay } from '@/lib/checkout-pay'
+import type { CheckoutPhoneSetup } from '@/lib/checkout-phone-result'
 import type { CheckoutFieldKey } from '@/lib/checkout-validation'
 import type { CartDiscountView } from '@/lib/discount-view'
 import type { CheckoutMethod } from '@/lib/payments'
@@ -54,6 +55,8 @@ export type CheckoutFormInput = {
   emiOffers?: EmiOffersConfig | null | undefined
   /** How shoppers sign in here, and whether a guest may check out. */
   signIn?: CheckoutSignIn
+  /** Settings → Checkout: the number first, then a code; null keeps the ordinary contact step. */
+  phoneCode?: CheckoutPhoneSetup | null
   /** Settings → Checkout → Checkout content (#158): the store's wording in this language. */
   text?: CheckoutTextOverrides
   /** Settings → Payments → Payment rules (#150): ways to pay hidden for some orders. */

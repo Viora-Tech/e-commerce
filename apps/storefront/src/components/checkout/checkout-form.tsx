@@ -1,6 +1,7 @@
 'use client'
 
 import { useFormatPaise } from '@commerce/blocks'
+import { normaliseMobile } from '@commerce/core/accounts'
 import type { EmiOffersConfig } from '@commerce/plugin-emi/offer-for'
 import CheckoutAddressBook from '@/components/checkout/checkout-address-book'
 import CheckoutAgreement from '@/components/checkout/checkout-agreement'
@@ -11,6 +12,7 @@ import CheckoutPageShell from '@/components/checkout/checkout-page-shell'
 import CheckoutPayButton from '@/components/checkout/checkout-pay-button'
 import CheckoutPayNote from '@/components/checkout/checkout-pay-note'
 import CheckoutPaymentStep from '@/components/checkout/checkout-payment-step'
+import CheckoutPhoneActions from '@/components/checkout/checkout-phone-actions'
 import CheckoutRepeatNotice from '@/components/checkout/checkout-repeat-notice'
 import CheckoutReview from '@/components/checkout/checkout-review'
 import CheckoutSoldOut from '@/components/checkout/checkout-sold-out'
@@ -26,6 +28,7 @@ import { CK_BUTTON_PRIMARY, CK_LINK } from '@/lib/checkout-classes'
 import { countryName } from '@/lib/checkout-countries'
 import { reviewRows } from '@/lib/checkout-filled-rows'
 import type { CheckoutFormInput } from '@/lib/checkout-form-input'
+import { codeTitle, phoneCopy } from '@/lib/checkout-phone-copy'
 import { processorNames, shippingRow } from '@/lib/checkout-preview'
 import { problemText } from '@/lib/checkout-result'
 import {
@@ -36,6 +39,7 @@ import {
 } from '@/lib/checkout-sections'
 import { soldOutLines } from '@/lib/checkout-sold-out'
 import { cleanPincode } from '@/lib/checkout-validation'
+import { displayPhone } from '@/lib/display-phone'
 import { useCheckoutMatch } from '@/lib/pixels/use-checkout-match'
 import { useCheckoutForm } from '@/lib/use-checkout-form'
 import { useCheckoutGst } from '@/lib/use-checkout-gst'
@@ -138,7 +142,11 @@ export default function CheckoutForm(props: CheckoutFormProps) {
     </p>
   ) : null
   const previous = sections[sections.indexOf(step) - 1]
-  const signingIn = ck.customer === null && (!ck.guest || ck.accountRequired)
+  // The phone code step: the number alone in Contact, then the code (Settings → Checkout).
+  const numberFirst = ck.phone.active
+  const phoneWords = phoneCopy(ck.phone.setup?.locale)
+  const atCode = numberFirst && ck.phone.stage === 'code'
+  const signingIn = ck.customer === null && !numberFirst && (!ck.guest || ck.accountRequired)
   const phoneCode = ck.signIn.methods.some((m) => m !== 'email')
   const emailCode = ck.signIn.methods.includes('email')
   const signInBody =
@@ -170,19 +178,57 @@ export default function CheckoutForm(props: CheckoutFormProps) {
       locked={step !== 'payment' || soldOut.length > 0}
     />
   )
-  const continueButton = next ? (
+  const contactTitle = atCode
+    ? codeTitle(phoneWords, ck.phone.asked, ck.phone.problem)
+    : numberFirst
+      ? phoneWords.number.title
+      : signingIn
+        ? content.stepIntro.signIn.title
+        : content.stepIntro.contact.title
+  const contactBody = atCode ? (
+    <span className="flex flex-wrap items-center gap-x-2">
+      {phoneWords.code.to(displayPhone(`+91${normaliseMobile(ck.form.phone) ?? ''}`))}
+      <button
+        type="button"
+        onClick={ck.phone.back}
+        aria-label={phoneWords.code.changeLabel}
+        className={`${CK_LINK} min-h-11`}
+      >
+        {phoneWords.code.change}
+      </button>
+    </span>
+  ) : numberFirst ? (
+    phoneWords.number.body
+  ) : signingIn ? (
+    signInBody
+  ) : (
+    content.stepIntro.contact.body
+  )
+  const addressTitle = ck.lastAddressCard ? phoneWords.saved.title : content.stepIntro.address.title
+  const addressBody = ck.lastAddressCard
+    ? phoneWords.saved.body
+    : numberFirst
+      ? phoneWords.address.body
+      : content.stepIntro.address.body
+  const continueButton = !next ? null : numberFirst && step === 'contact' ? (
+    <CheckoutPhoneActions ck={ck} form={FORM_ID} />
+  ) : (
     <button
       type="submit"
       form={FORM_ID}
       disabled={ck.pending}
       className={`${CK_BUTTON_PRIMARY} ${step === 'contact' ? 'lg:w-auto' : ''}`}
     >
-      {step === 'contact' ? content.continueLabel : content.continueTo(stepLabel(next))}
+      {step === 'contact'
+        ? content.continueLabel
+        : step === 'address' && ck.lastAddressCard
+          ? phoneWords.saved.deliver
+          : content.continueTo(stepLabel(next))}
       {step === 'contact' ? null : <CheckoutIcon name="chevron" className="size-4 -rotate-90" />}
     </button>
-  ) : null
+  )
   const signInLink =
-    ck.customer === null && ck.guest && !ck.accountRequired ? (
+    ck.customer === null && !numberFirst && ck.guest && !ck.accountRequired ? (
       <button
         type="button"
         onClick={() => ck.handleGuest(false)}
@@ -317,8 +363,8 @@ export default function CheckoutForm(props: CheckoutFormProps) {
         <CheckoutCard
           id={sectionDomId('contact')}
           headingId={sectionHeadingId('contact')}
-          title={signingIn ? content.stepIntro.signIn.title : content.stepIntro.contact.title}
-          body={signingIn ? signInBody : content.stepIntro.contact.body}
+          title={contactTitle}
+          body={contactBody}
           active={step === 'contact'}
           aside={signInLink}
         >
@@ -327,8 +373,8 @@ export default function CheckoutForm(props: CheckoutFormProps) {
         <CheckoutCard
           id={sectionDomId('address')}
           headingId={sectionHeadingId('address')}
-          title={digitalOnly ? copy.detailsLabel : content.stepIntro.address.title}
-          body={digitalOnly ? undefined : content.stepIntro.address.body}
+          title={digitalOnly ? copy.detailsLabel : addressTitle}
+          body={digitalOnly ? undefined : addressBody}
           active={step === 'address'}
         >
           <CheckoutAddressBook ck={ck} />

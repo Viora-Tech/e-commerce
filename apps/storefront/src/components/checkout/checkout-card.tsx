@@ -6,7 +6,7 @@ type CheckoutCardProps = {
   id: string
   headingId: string
   title: string
-  body?: string | undefined
+  body?: ReactNode
   /** The step on screen. The others stay mounted, so their fields still go with the order. */
   active: boolean
   /** Right of the heading: "Sign in", "To 122001", "Encrypted and secure". */

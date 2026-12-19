@@ -310,6 +310,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'catalogs.setProducts': 'Include products in a catalog or exclude them, from its product table.',
   'catalogs.update': 'Change a catalog; only the parts sent are replaced.',
   'chatwoot.settings.test': 'Reads the profile and inboxes with the saved token; creates nothing.',
+  'checkoutSettings.phoneCode':
+    "Whether this store can send the checkout's phone code now, and why not.",
   'codRto.forOrder': "The order page's card.",
   'codRto.markConfirmed': '"Confirmed by phone": the merchant called the shopper.',
   'codRto.scoreOpen':

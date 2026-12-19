@@ -34,6 +34,7 @@ describe('checkout settings', () => {
   it('defaults to email required, PIN code first, no GSTIN, notes, minimum or COD limits', () => {
     expect(defaultCheckoutSettings).toEqual({
       email: 'required',
+      phoneCode: false,
       pincodeFirst: true,
       gstin: false,
       orderNotes: false,

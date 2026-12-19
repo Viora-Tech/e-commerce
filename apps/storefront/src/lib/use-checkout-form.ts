@@ -30,6 +30,7 @@ import {
   orderDetails,
 } from '@/lib/checkout-opening'
 import { preselectedPayment, rememberEmiFirst } from '@/lib/checkout-pay'
+import { contactKeysWith, orderWith } from '@/lib/checkout-phone-state'
 import {
   checkoutTotals,
   deliveryBy,
@@ -57,6 +58,7 @@ import {
   fieldId,
   fieldOrder,
 } from '@/lib/checkout-validation'
+import { useCheckoutPhone } from '@/lib/use-checkout-phone'
 import { isQuotable, useCheckoutShipping } from '@/lib/use-checkout-shipping'
 import { useCheckoutStep } from '@/lib/use-checkout-step'
 import { useCheckoutTender } from '@/lib/use-checkout-tender'
@@ -131,6 +133,16 @@ export function useCheckoutForm(input: CheckoutFormInput) {
   const ship = useCheckoutShipping(cart, () => setForm((prev) => offCod(prev, methods)))
   const { checking, shipping, rates, rate, rateId, setRateId, unserviceable, checkPincode } = ship
 
+  /** The number first, then a code that fills in the last address; does nothing when off. */
+  const phone = useCheckoutPhone({
+    setup: customer ? null : (input.phoneCode ?? null),
+    nameFormat: settings.fields.name,
+    form,
+    setForm,
+    quote: checkPincode,
+    onEmail: () => setGuest(true),
+  })
+
   // Read back this tab's draft, then quote the address the page opened with.
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, on mount.
   useEffect(() => {
@@ -159,6 +171,11 @@ export function useCheckoutForm(input: CheckoutFormInput) {
         setForm(opened)
       }
     }
+    const reopened = phone.open(opened, draft)
+    if (reopened !== opened) {
+      opened = reopened
+      setForm(opened)
+    }
     // The Cart drawer's Additional notes: what the shopper typed there starts the order note.
     const cartNote = readCartNote()
     if (cartNote && !opened.note.trim()) {
@@ -174,9 +191,11 @@ export function useCheckoutForm(input: CheckoutFormInput) {
   }, [])
   useEffect(() => {
     if (!settled) return
-    writeDraft(cart.id, { form, savedId, business, rateId, guest })
-    if (!customer) writeRemembered(form)
-  }, [settled, cart.id, form, savedId, business, rateId, guest, customer])
+    // An address that came with a phone code stays on the server, never in this browser.
+    const kept = phone.kept()
+    writeDraft(cart.id, { form: kept.form, savedId, business, rateId, guest, phone: kept.draft })
+    if (!customer && !kept.leftOut) writeRemembered(kept.form)
+  }, [settled, cart.id, savedId, business, rateId, guest, customer, phone.kept])
   // A code applied in the summary can move the cart across a band or make shipping free.
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-quote only when the discount changes.
   useEffect(() => {
@@ -196,10 +215,13 @@ export function useCheckoutForm(input: CheckoutFormInput) {
         Object.entries(fieldErrors).filter(([k]) => touched[k as CheckoutFieldKey]),
       )
   const abroad = isAbroad(form.countryCode)
-  const wrongFields = fieldOrder(!abroad).filter((k) => fieldErrors[k])
+  // With the number first, the email belongs to the address step.
+  const contactKeys = contactKeysWith(phone.active, CONTACT_KEYS)
+  const wrongFields = orderWith(phone.active, fieldOrder(!abroad)).filter((k) => fieldErrors[k])
   const accountRequired = signIn.checkout === 'account_required'
-  /** Contact is settled: signed in, or a guest where the store allows one. */
-  const contactReady = customer !== null || (!accountRequired && guest)
+  /** Contact is settled: signed in, past the number, or a guest where the store allows one. */
+  const contactReady =
+    customer !== null || (phone.active ? phone.passed : !accountRequired && guest)
   const shown = useLenderVisibility(methods, form, cart.subtotalPaise, discount?.amountPaise)
   const totals = checkoutTotals({
     cart,
@@ -217,8 +239,8 @@ export function useCheckoutForm(input: CheckoutFormInput) {
     storeCreditPaise: tender.spendablePaise,
   })
   const { digitalOnly, offered, payment, coveredByCards, payNowPaise } = totals
-  const contactFieldsOk = !wrongFields.some((k) => CONTACT_KEYS.includes(k))
-  const addressFieldsOk = !wrongFields.some((k) => !CONTACT_KEYS.includes(k) && k !== 'gstin')
+  const contactFieldsOk = !wrongFields.some((k) => contactKeys.includes(k))
+  const addressFieldsOk = !wrongFields.some((k) => !contactKeys.includes(k) && k !== 'gstin')
   const gates: SectionGates = {
     contact: contactReady && contactFieldsOk ? 'ok' : 'blocked',
     address: contactReady && wrongFields.length === 0 && editingId === null ? 'ok' : 'blocked',
@@ -252,11 +274,36 @@ export function useCheckoutForm(input: CheckoutFormInput) {
         : editingId
           ? SAVE_ADDRESS_ID
           : null
-    const home = signInFirst || (first && CONTACT_KEYS.includes(first)) ? 'contact' : 'address'
+    const home = signInFirst || (first && contactKeys.includes(first)) ? 'contact' : 'address'
     pick(home)
     if (target) requestAnimationFrame(() => bringIntoView(target))
   }
+  const saveContact = () =>
+    void captureContactAction({ email: form.email, phone: form.phone, name: fullNameOf(form) })
+  /** Past the mobile number, with or without its address: the next step, with the focus on it. */
+  const afterPhone = () => {
+    setAttempted(false)
+    setError(null)
+    go('address')
+    requestAnimationFrame(() =>
+      document.getElementById(sectionDomId('address'))?.focus({ preventScroll: true }),
+    )
+  }
   const handleContinue = () => {
+    if (step === 'contact' && phone.active) {
+      if (phone.stage === 'code') {
+        phone.confirm(afterPhone)
+        return
+      }
+      if (fieldErrors.phone) {
+        showFirstWrong()
+        return
+      }
+      // Saved before the code goes out, so a basket left here can be recovered.
+      saveContact()
+      phone.next(afterPhone)
+      return
+    }
     const move = stepMove({ step, sections, done, shipping: gates.shipping })
     if (move.kind === 'pick-shipping') setError(content.errors.pickShipping)
     if (move.kind === 'fix' && (contactReady || !pressSendCode(SEND_CODE_ID))) showFirstWrong()
@@ -359,6 +406,11 @@ export function useCheckoutForm(input: CheckoutFormInput) {
       Object.fromEntries(Object.entries(prev).filter(([k]) => !PLACE_KEYS.includes(k))),
     )
     checkPincode(next.pincode, next.stateCode, next.countryCode)
+    // Abroad there is no code: the ordinary contact fields take the number with its country code.
+    if (phone.active && isAbroad(next.countryCode)) {
+      phone.chooseEmail(true)
+      pick('contact')
+    }
   }
   /** PIN code first: the directory's city and state, still editable; shipping re-quotes for the state. */
   const handlePlace = (place: { city: string; stateCode: string }, pincode: string) => {
@@ -385,7 +437,7 @@ export function useCheckoutForm(input: CheckoutFormInput) {
     if (key !== 'email' && key !== 'gstin') noteAddressField(key)
     if (key !== 'email' && key !== 'phone') return
     if (!form.email.includes('@') && form.phone.replace(/\D/g, '').length < 10) return
-    void captureContactAction({ email: form.email, phone: form.phone, name: fullNameOf(form) })
+    saveContact()
   }
   const handleBusiness = (on: boolean) => {
     setBusiness(on)
@@ -424,7 +476,6 @@ export function useCheckoutForm(input: CheckoutFormInput) {
     })
   const handleLabel = (label: string) => setForm((prev) => ({ ...prev, label }))
   const handlePayment = (id: string) => setForm((prev) => ({ ...prev, payment: id }))
-  const handlePhone = (phone: string) => setForm((prev) => ({ ...prev, phone }))
   /* Enter in a field moves on or pays, like the button. One form for the whole checkout. */
   // A code typed but never applied is applied first; the shopper checks the new total (pending-code.ts).
   const applyTypedCode = () =>
@@ -499,9 +550,9 @@ export function useCheckoutForm(input: CheckoutFormInput) {
     giftCards,
     storeCredit: tender.storeCredit,
     shownErrors,
-    toFix: attempted && contactReady ? fieldsOnStep(wrongFields, CONTACT_KEYS, step) : 0,
+    toFix: attempted && contactReady ? fieldsOnStep(wrongFields, contactKeys, step) : 0,
     /** Pay was pressed before the contact was settled (signed in, or a guest). */
-    needsContact: attempted && !contactReady,
+    needsContact: attempted && !contactReady && !phone.active,
     totals,
     payNow,
     payLabel,
@@ -533,7 +584,12 @@ export function useCheckoutForm(input: CheckoutFormInput) {
     handleMarketing,
     handleShareOrder,
     handlePayment,
-    handlePhone,
+    handlePhone: phone.changeNumber,
+    phone,
+    afterPhone,
+    /** The last order's address as a card, while it passes the form's own checks. */
+    lastAddressCard:
+      phone.active && phone.card && !wrongFields.some((k) => k !== 'phone' && k !== 'email'),
     handleGuest,
     handleEdit,
     handleCancelAddress,

@@ -21,6 +21,7 @@ import { PAYMENTS_PAGE_HREF } from '@/data/payments-setup'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'
 import CheckoutInfoRows from './checkout-info-rows'
+import CheckoutPhoneCodeRow from './checkout-phone-code-row'
 import { useDrillNav } from './settings-drill'
 import SettingsLinkRow from './settings-link-row'
 
@@ -129,6 +130,7 @@ export default function CheckoutHome({
                 ]}
               />
             </Field>
+            <CheckoutPhoneCodeRow on={s.phoneCode} onChange={(phoneCode) => patch({ phoneCode })} />
           </div>
         }
       />

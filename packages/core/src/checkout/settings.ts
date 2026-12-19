@@ -60,6 +60,12 @@ export type CodRules = z.infer<typeof CodRulesSchema>
 export const CheckoutSettingsSchema = z.object({
   /** Mobile number is always required (couriers call it); email can be optional. */
   email: z.enum(['required', 'optional']).default('required'),
+  /**
+   * Guests type their mobile number first and get a code; the right code fills in the address
+   * of their last order (`checkout/phone-code.ts`). Each code costs the store a message, so it
+   * is off until turned on, and only works while the store can send codes.
+   */
+  phoneCode: z.boolean().default(false),
   /** Ask for the PIN code first and fill in city and state from it. */
   pincodeFirst: z.boolean().default(true),
   /** Show an optional GSTIN field so business buyers get a GST invoice with their number. */

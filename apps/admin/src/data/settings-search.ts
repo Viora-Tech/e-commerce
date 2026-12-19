@@ -453,7 +453,7 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     title: 'Checkout',
     where: 'Selling',
     href: routes.settings.checkout(),
-    keywords: ['checkout', 'phone', 'mobile', 'email', 'pin code', 'pincode', 'order notes'],
+    keywords: ['checkout', 'phone code', 'mobile', 'email', 'pin code', 'pincode', 'order notes'],
   },
   {
     title: 'Minimum order value',

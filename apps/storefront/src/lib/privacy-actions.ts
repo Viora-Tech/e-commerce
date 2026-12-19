@@ -15,7 +15,6 @@ import {
   encodeAttribution,
   encodeConsent,
   loadCustomerPrivacySettings,
-  otpLimiterId,
   recordCookieConsent,
   requestAccountDeletionCode,
   requestPhoneLoginCode,
@@ -44,6 +43,7 @@ import {
   writeCustomerToken,
 } from './customer-session'
 import { devOtpEnabled, rememberDevOtp } from './dev-otp'
+import { mayCheckPhoneCode, maySendPhoneCode } from './phone-code-limits'
 import { clientIp, rateLimited } from './rate-limit'
 import { lifetimeFor } from './shopper-login'
 import { codeChannelDeps, deliverableMethods, devChannels, storeSignIn } from './sign-in-methods'
@@ -62,10 +62,6 @@ async function storeId(): Promise<string> {
 }
 
 const TEN_MINUTES = 10 * 60 * 1000
-const PHONE_SEND_RULE = { limit: 5, windowMs: TEN_MINUTES }
-const PHONE_VERIFY_RULE = { limit: 10, windowMs: TEN_MINUTES }
-const IP_SEND_RULE = { limit: 20, windowMs: TEN_MINUTES }
-const IP_VERIFY_RULE = { limit: 40, windowMs: TEN_MINUTES }
 const CONSENT_IP_RULE = { limit: 60, windowMs: TEN_MINUTES }
 const DELETE_RULE = { limit: 5, windowMs: TEN_MINUTES }
 
@@ -157,11 +153,9 @@ export async function requestPhoneCodeAction(
   if (!isPhoneMethod(method)) return { ok: false, error: copy.invalidPhone }
   const { methods } = await storeSignIn(sid)
   if (!methods.includes(method)) return { ok: false, error: copy.noPhone }
-  const [byPhone, byIp] = await Promise.all([
-    rateLimited('phone-code-send:phone', otpLimiterId(sid, 'phone', phone), PHONE_SEND_RULE),
-    rateLimited('phone-code-send:ip', clientIp(await headers()), IP_SEND_RULE),
-  ])
-  if (!byPhone.ok || !byIp.ok) return { ok: false, error: copy.rateLimited }
+  if (!(await maySendPhoneCode(sid, phone, await headers()))) {
+    return { ok: false, error: copy.rateLimited }
+  }
   const r = await inStore(sid, (tx) => requestPhoneLoginCode({ tx, storeId: sid }, phone, method))
   if (!r.ok) {
     return { ok: false, error: r.reason === 'too_soon' ? copy.tooSoon : copy.invalidPhone }
@@ -196,11 +190,9 @@ export async function verifyPhoneCodeAction(
   remember = true,
 ): Promise<{ error: string } | undefined> {
   const sid = await storeId()
-  const [byPhone, byIp] = await Promise.all([
-    rateLimited('phone-code-verify:phone', otpLimiterId(sid, 'phone', mobile), PHONE_VERIFY_RULE),
-    rateLimited('phone-code-verify:ip', clientIp(await headers()), IP_VERIFY_RULE),
-  ])
-  if (!byPhone.ok || !byIp.ok) return { error: accountContent.login.errors.rateLimited }
+  if (!(await mayCheckPhoneCode('phone-code-verify', sid, mobile, await headers()))) {
+    return { error: accountContent.login.errors.rateLimited }
+  }
   const secret = settingsSecret()
   const life = await lifetimeFor(sid, remember)
   const r = await inStore(sid, (tx) =>

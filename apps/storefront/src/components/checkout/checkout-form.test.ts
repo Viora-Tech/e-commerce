@@ -29,6 +29,11 @@ vi.mock('@/lib/privacy-actions', () => ({
   verifyPhoneCodeAction: vi.fn(),
 }))
 vi.mock('@/lib/login-actions', () => ({}))
+vi.mock('@/lib/checkout-phone-actions', () => ({
+  requestCheckoutCodeAction: vi.fn(),
+  verifyCheckoutCodeAction: vi.fn(),
+  forgetCheckoutPhoneAction: vi.fn(),
+}))
 const { default: CheckoutForm } = await import('./checkout-form')
 const { default: CheckoutPayNote } = await import('./checkout-pay-note')
 
@@ -149,6 +154,39 @@ describe('CheckoutForm', () => {
     // The PIN code comes first in Delivery, City and State after it.
     expect(html.indexOf('for="checkout-pincode"')).toBeLessThan(html.indexOf('for="checkout-name"'))
     expect(html.indexOf('for="checkout-name"')).toBeLessThan(html.indexOf('for="checkout-city"'))
+  })
+
+  describe('with the phone code step on', () => {
+    const phoneCode = {
+      methods: ['whatsapp'],
+      waitSeconds: 20,
+      locale: 'en',
+      verified: null,
+    } as const
+    const page = render('', { phoneCode })
+    const part = (id: string, until: string) =>
+      page.slice(
+        page.indexOf(`id="checkout-section-${id}"`),
+        page.indexOf(`id="checkout-section-${until}"`),
+      )
+
+    it('asks for the mobile number alone, with the email under the address', () => {
+      expect(part('contact', 'address')).toContain('Your mobile number')
+      expect(part('contact', 'address')).toContain('for="checkout-phone"')
+      expect(part('contact', 'address')).not.toContain('for="checkout-email"')
+      expect(part('contact', 'address')).toContain('Use email instead')
+      expect(part('address', 'shipping')).toContain('for="checkout-email"')
+      expect(page.match(/<form/g)).toHaveLength(1)
+      expect(page.match(/for="checkout-email"/g)).toHaveLength(1)
+    })
+    it('reads Hindi on a Hindi page', () => {
+      expect(render('', { phoneCode: { ...phoneCode, locale: 'hi' } })).toContain('आपका मोबाइल नंबर')
+    })
+    it('changes nothing when off, or for a signed-in shopper', () => {
+      expect(render('', { phoneCode: null })).toBe(html)
+      const me = { customer, addresses: [address], signIn }
+      expect(render('', { ...me, phoneCode })).toBe(render('', me))
+    })
   })
 
   it('asks for the code first when the store needs an account, with its methods', () => {

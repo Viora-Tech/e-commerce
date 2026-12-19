@@ -1402,6 +1402,13 @@ export const cart = pgTable(
      */
     checkoutAddressField: text('checkout_address_field'),
     checkoutPinFilled: boolean('checkout_pin_filled'),
+    /**
+     * Checkout phone code (0312): the keyed hash of the mobile number that gave the right code on
+     * this cart, and when. Counts only while `phone` is still that number
+     * (`@commerce/core` `verifiedCheckoutPhone`). Null: no number was checked.
+     */
+    phoneVerifiedIndex: text('phone_verified_index'),
+    phoneVerifiedAt: timestamp('phone_verified_at', { withTimezone: true }),
   },
   (t) => [
     /* Abandoned-checkout job and the cart prune read carts by status and age. */
