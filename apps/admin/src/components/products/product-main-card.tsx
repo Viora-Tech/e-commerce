@@ -104,6 +104,8 @@ export default function ProductMainCard({
         onVariant={onVariant}
         onReason={onReason}
         onKeepSelling={(preorderEnabled) => onPatch({ preorderEnabled })}
+        trackSerials={form.trackSerials}
+        onTrackSerials={(trackSerials) => onPatch({ trackSerials })}
       />
     </DataCard>
   )

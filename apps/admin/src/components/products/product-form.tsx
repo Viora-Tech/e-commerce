@@ -11,7 +11,6 @@ import type { ProductSectionProps } from '@/apps/product-sections'
 import SaveErrorAlert from '@/components/approvals/save-error-alert'
 import { useRunAutomation } from '@/components/automations/records/use-run-automation'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
-import DataCard from '@/components/layout/data-card'
 import LeaveGuard from '@/components/layout/leave-guard'
 import ProoflyDetailPage from '@/components/layout/proofly-detail-page'
 import SaveBar from '@/components/layout/save-bar'
@@ -44,7 +43,6 @@ import { productChecklist } from './product-checklist'
 import ProductHeader from './product-header'
 import ProductImageCard from './product-image-card'
 import ProductMainCard from './product-main-card'
-import ProductPreorderSection from './product-preorder-section'
 import ProductSeoPanel from './product-seo-panel'
 import ProductSide from './product-side'
 import { type ProductTabId, tabFromParam, tabsFor, tabsWithErrors } from './product-tab-list'
@@ -56,6 +54,7 @@ import StockHistoryCard from './stock-history-card'
 import { useProductAppActions } from './use-product-app-actions'
 import { matrixOptions, reconcileVariants, withVariant } from './variant-reconcile'
 import VariantsCard from './variants-card'
+import VariantsStockCards from './variants-stock-cards'
 
 type ProductFormProps = {
   product: LoadedProduct | null
@@ -326,13 +325,12 @@ export default function ProductForm({
         }
         onAddMedia={addMedia}
       />
-      <DataCard title={copy.preorder.heading}>
-        <ProductPreorderSection
-          form={form}
-          depositError={showErrors ? errors.preorderDeposit : undefined}
-          onPatch={patch}
-        />
-      </DataCard>
+      <VariantsStockCards
+        form={form}
+        giftCard={product?.isGiftCard === true}
+        depositError={showErrors ? errors.preorderDeposit : undefined}
+        onPatch={patch}
+      />
       {product ? <StockHistoryCard productId={product.id} /> : null}
     </>
   )

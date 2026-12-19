@@ -86,6 +86,8 @@ export type ProductFormState = {
   /** `yyyy-mm-dd` bounds for the compare-at price; empty means no bound. */
   saleStartsAt: string
   saleEndsAt: string
+  /** Every unit takes a serial number (Stock, Serial numbers). */
+  trackSerials: boolean
   preorderEnabled: boolean
   /** `yyyy-mm-dd`; blank means "ships in N days" (or nothing) drives the ship date instead. */
   preorderShipDate: string
@@ -172,6 +174,7 @@ export function emptyForm(): ProductFormState {
     tax: { hsCode: '', gstRate: '', perVariant: false },
     saleStartsAt: '',
     saleEndsAt: '',
+    trackSerials: false,
     preorderEnabled: false,
     preorderShipDate: '',
     preorderShipsInDays: '',
@@ -212,6 +215,7 @@ export function fromProduct(p: LoadedProduct): ProductFormState {
     tax: liftTax(p, variants),
     saleStartsAt: toDateField(p.saleStartsAt),
     saleEndsAt: toDateField(p.saleEndsAt),
+    trackSerials: p.trackSerials,
     preorderEnabled: p.preorderEnabled,
     preorderShipDate: toDateField(p.preorderShipDate),
     preorderShipsInDays: p.preorderShipsInDays == null ? '' : String(p.preorderShipsInDays),
@@ -345,6 +349,7 @@ export function toWrite(form: ProductFormState): ProductWrite {
     featured: form.featured,
     saleStartsAt: fromDateField(form.saleStartsAt),
     saleEndsAt: fromDateField(form.saleEndsAt),
+    trackSerials: form.trackSerials,
     preorderEnabled: form.preorderEnabled,
     preorderShipDate: fromDateField(form.preorderShipDate),
     preorderShipsInDays: intOrNull(form.preorderShipsInDays),
