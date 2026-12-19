@@ -1,6 +1,7 @@
 import { loadEnv } from '@commerce/config'
 import {
   payPath as buildPayPath,
+  canPayAnotherWay,
   canViewOrder,
   GIFT_CARD_PROVIDER,
   installedApps,
@@ -28,6 +29,7 @@ import ExperimentBeacon from '@/components/analytics/experiment-beacon'
 import GooglePurchase from '@/components/analytics/google-purchase'
 import PixelTrack from '@/components/analytics/pixel-track'
 import CheckoutBalance from '@/components/checkout/checkout-balance'
+import ChooseAnotherPayment from '@/components/checkout/choose-another-payment'
 import PostPurchaseHost from '@/components/checkout/post-purchase-host'
 import ThankYouTemplate from '@/components/checkout/thank-you'
 import { requestCartDrawer } from '@/lib/cart-upsell-request'
@@ -38,6 +40,7 @@ import { discoveryVisitor, recordDiscoveryOrder } from '@/lib/discovery-events'
 import { experimentsEnabled, requestExperiments } from '@/lib/experiments'
 import { orderPageToken } from '@/lib/order-view-cookie'
 import { shopperParcels } from '@/lib/parcels'
+import { payAnotherWayAction } from '@/lib/payment-actions'
 import { payOnlineGateway } from '@/lib/payments'
 import { balanceView, storePreorderPolicy } from '@/lib/preorder'
 import { abPurchaseMeasured } from '@/lib/rollout-ab'
@@ -142,8 +145,12 @@ export default async function ThankYouPage({ params, searchParams }: Params) {
       o.fulfillmentStatus === 'unfulfilled'
     const canPayOnline =
       transferOpen || codAsked ? !!(await payOnlineGateway(tx, storeId, o.isTest)) : false
+    // Snapmint did not take it: the same order can go to the store's other gateway.
+    const canPayAnother =
+      canPayAnotherWay(o, pay) && !!(await payOnlineGateway(tx, storeId, o.isTest, pay?.provider))
     return {
       canPayOnline,
+      canPayAnother,
       codPayOnline: codAsked && canPayOnline,
       // A replacement, all store credit or a staff order: Meta hears of no Purchase from here
       // either (the server job skips it for the same reason).
@@ -252,6 +259,13 @@ export default async function ThankYouPage({ params, searchParams }: Params) {
         payPath={buildPayPath(data.order.number, payToken)}
         canPayOnline={data.canPayOnline}
         codPayOnline={data.codPayOnline}
+        another={
+          data.canPayAnother ? (
+            <ChooseAnotherPayment
+              action={payAnotherWayAction.bind(null, data.order.number, payToken)}
+            />
+          ) : null
+        }
         checkedOutAgain={isDraft && query.again === '1'}
         extra={
           postPurchase ? (

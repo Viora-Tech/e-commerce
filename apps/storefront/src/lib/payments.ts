@@ -277,15 +277,19 @@ const OFFLINE_METHODS: ReadonlySet<string> = new Set(['manual', 'cod', 'gift_car
 /**
  * The gateway a transfer order can pay through instead (issue 1010): the first online option in
  * the store's checkout order. A gateway on its test keys is offered only for a test order, so a
- * real order never "pays" with test money. Null when the store takes no online payments.
+ * real order never "pays" with test money. `except` leaves out the way to pay that just failed.
+ * Null when the store takes no (other) online payments.
  */
 export async function payOnlineGateway(
   tx: StoreTx,
   storeId: string,
   isTestOrder: boolean,
+  except?: string | undefined,
 ): Promise<{ method: CheckoutMethod; provider: PaymentProvider } | null> {
   const methods = await storeCheckoutMethods(tx, storeId)
-  const method = methods.find((m) => !OFFLINE_METHODS.has(m.id) && (isTestOrder || !m.test))
+  const method = methods.find(
+    (m) => !OFFLINE_METHODS.has(m.id) && m.id !== except && (isTestOrder || !m.test),
+  )
   if (!method) return null
   const provider = (await storePaymentProviders(tx, storeId)).find((p) => p.id === method.id)
   return provider ? { method, provider } : null

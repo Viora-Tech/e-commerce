@@ -7,6 +7,7 @@ import {
   confirmClientPayment,
   orderViewToken,
   PaymentNotRetryable,
+  payAnotherWay,
   payOnlineInstead,
   recordShopperPaid,
   retryAndStartPayment,
@@ -35,6 +36,8 @@ import { requestStoreId } from './request-store'
 import { inStore } from './store-context'
 
 const PAYMENT_RETRY_IP_RULE = { limit: 20, windowMs: 60_000 }
+/** The lender a shopper may leave for the store's other gateway. */
+const LENDER = 'snapmint'
 /** The QR page checks every 15 s; a tap on "I've paid" adds a few more. */
 const QR_CHECK_ORDER_RULE = { limit: 8, windowMs: 60_000 }
 
@@ -118,6 +121,41 @@ export async function payOnlineAction(orderNumber: number, viewToken: string | n
   })
   if (!gateway) return backToThankYou()
   const started = await payOnlineInstead(db(), storeId, oid, gateway.provider).catch(
+    (err: unknown) => {
+      if (err instanceof PaymentNotRetryable) return null
+      throw err
+    },
+  )
+  if (started?.becameCaptured) await nudgeOutbox(storeId)
+  await redirectAfterCheckout({ session: started?.session ?? null, orderNumber, orderId: oid })
+}
+
+/**
+ * "Choose another payment method" after Snapmint did not take the payment: the same order goes to
+ * the store's other gateway (`payAnotherWay`, which asks Snapmint first). Same access rule and
+ * rate limit as "Retry payment"; anything in the way lands back on the order page.
+ */
+export async function payAnotherWayAction(orderNumber: number, viewToken: string | null) {
+  const storeId = await requestStoreId()
+  const orderId = await accessibleOrderId(storeId, orderNumber, viewToken)
+  if (!orderId) redirect(`/checkout/thank-you/${orderNumber}`)
+  const oid: string = orderId
+  const backToThankYou = (): Promise<never> =>
+    redirectToOrderPage(thankYouPath(orderNumber, orderViewToken(oid, settingsSecret())))
+  const ip = clientIp(await headers())
+  const [byIp, byOrder] = await Promise.all([
+    rateLimited('payment-retry:ip', ip, PAYMENT_RETRY_IP_RULE),
+    rateLimited('payment-retry:order', `${storeId}:${orderNumber}`, PAYMENT_RETRY_IP_RULE),
+  ])
+  if (!byIp.ok || !byOrder.ok) await backToThankYou()
+  const pair = await inStore(storeId, async (tx) => {
+    const [o] = await tx.select({ isTest: order.isTest }).from(order).where(eq(order.id, oid))
+    const lender = (await storeStartedPaymentProviders(tx, storeId)).find((p) => p.id === LENDER)
+    const gateway = await payOnlineGateway(tx, storeId, o?.isTest ?? false, LENDER)
+    return lender && gateway ? { lender, gateway: gateway.provider } : null
+  })
+  if (!pair) return backToThankYou()
+  const started = await payAnotherWay(db(), storeId, oid, pair.lender, pair.gateway, ip).catch(
     (err: unknown) => {
       if (err instanceof PaymentNotRetryable) return null
       throw err
