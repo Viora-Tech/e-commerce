@@ -4,13 +4,24 @@ import { api } from '@/lib/api'
 import { isQueued, isUnsure } from '@/lib/api-error'
 import { errorMessage } from '@/lib/auth-api'
 import type { StockReason } from '@/lib/product-edit'
+import { codeSpellings } from '@/lib/scan-code'
+import type { CodeMatch } from '@/lib/types'
 import { refreshProducts } from './use-products'
 
-/** The variants whose barcode or SKU is exactly this code, typed now and scanned later. */
+/** The variants under the first way of writing this code that the store knows. */
+async function findCode(code: string): Promise<CodeMatch[]> {
+  for (const spelling of codeSpellings(code)) {
+    const matches = await api.inventory.findByCode({ code: spelling })
+    if (matches.length > 0) return matches
+  }
+  return []
+}
+
+/** The variants whose barcode or SKU is exactly this code, typed or scanned. */
 export function useCodeLookup(code: string) {
   return useQuery({
     queryKey: ['inventory', 'code', code],
-    queryFn: () => api.inventory.findByCode({ code }),
+    queryFn: () => findCode(code),
     enabled: code.length > 0,
     staleTime: 0,
   })

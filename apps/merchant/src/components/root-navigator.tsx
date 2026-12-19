@@ -47,6 +47,7 @@ export default function RootNavigator() {
           <Stack.Screen name="shipments" />
           <Stack.Screen name="product/[id]" />
           <Stack.Screen name="add-stock" />
+          <Stack.Screen name="scan" options={reduced ? SWAP : SHEET} />
           <Stack.Screen name="stores" options={reduced ? SWAP : SHEET} />
           <Stack.Screen name="customers" />
           <Stack.Screen name="customer/[id]" />

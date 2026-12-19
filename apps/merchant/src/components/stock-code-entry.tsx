@@ -1,8 +1,11 @@
+import { useRouter } from 'expo-router'
 import { Barcode } from 'lucide-react-native'
 import { useState } from 'react'
-import { View } from 'react-native'
+import { Keyboard, View } from 'react-native'
 import { productsHi } from '@/data/hi/products'
+import { scanHi } from '@/data/hi/scan'
 import { productsCopy } from '@/data/products'
+import { scanCopy } from '@/data/scan'
 import { useCopy } from '@/lib/copy'
 import PillButton from './pill-button'
 import TextField from './text-field'
@@ -10,7 +13,7 @@ import TextField from './text-field'
 type StockCodeEntryProps = {
   /** Looking the last code up. */
   busy: boolean
-  /** One barcode or SKU, trimmed. A camera reader only has to call this with what it read. */
+  /** One barcode or SKU, trimmed. */
   onCode: (code: string) => void
 }
 
@@ -18,12 +21,19 @@ type StockCodeEntryProps = {
 export default function StockCodeEntry({ busy, onCode }: StockCodeEntryProps) {
   // Hooks
   const { addPage: copy } = useCopy(productsCopy, productsHi)
+  const scan = useCopy(scanCopy, scanHi)
+  const router = useRouter()
   const [text, setText] = useState('')
 
   // Event handlers
   const handleFind = () => {
     const code = text.trim()
     if (code) onCode(code)
+  }
+
+  const handleScan = () => {
+    Keyboard.dismiss()
+    router.push('/scan')
   }
 
   return (
@@ -46,6 +56,7 @@ export default function StockCodeEntry({ busy, onCode }: StockCodeEntryProps) {
         disabled={text.trim() === ''}
         onPress={handleFind}
       />
+      <PillButton label={scan.open} tone="light" onPress={handleScan} />
     </View>
   )
 }

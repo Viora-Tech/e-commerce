@@ -1,9 +1,10 @@
 import { useLocalSearchParams } from 'expo-router'
 import { SearchX } from 'lucide-react-native'
-import { Text } from 'react-native'
+import { Text, View } from 'react-native'
 import EmptyCard from '@/components/empty-card'
 import ErrorCard from '@/components/error-card'
 import PageHeader from '@/components/page-header'
+import PhotoAdd from '@/components/photo-add'
 import ProductPhotos from '@/components/product-photos'
 import ProductPriceCard from '@/components/product-price-card'
 import ProductSaveBar from '@/components/product-save-bar'
@@ -17,6 +18,7 @@ import SwitchRow from '@/components/switch-row'
 import TrayCard from '@/components/tray-card'
 import { productsHi } from '@/data/hi/products'
 import { productsCopy } from '@/data/products'
+import { useCanAddPhotos } from '@/hooks/use-add-photo'
 import { useCan } from '@/hooks/use-member'
 import { useProductEditor } from '@/hooks/use-product-editor'
 import {
@@ -43,6 +45,7 @@ export default function ProductScreen() {
   const sales = useProductSales(id, can('orders.read'))
   const stats = useProductStats()
   const stockRights = useCanEditStock()
+  const canAddPhotos = useCanAddPhotos()
   const location = useStockLocation(stockRights)
   const edit = useProductEditor(product.data, location.data?.id ?? null)
 
@@ -90,7 +93,17 @@ export default function ProductScreen() {
             </TrayCard>
           ) : null}
           <StaggerItem index={0}>
-            <ProductPhotos images={p.images} />
+            <View className="gap-2.5">
+              <ProductPhotos images={p.images} />
+              {canAddPhotos ? (
+                <PhotoAdd
+                  productId={p.id}
+                  name={p.title}
+                  live={p.status === 'active'}
+                  held={p.images.length}
+                />
+              ) : null}
+            </View>
           </StaggerItem>
           <StaggerItem index={1}>
             <ProductPriceCard

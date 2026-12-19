@@ -1,5 +1,9 @@
 import type { ExpoConfig } from 'expo/config'
 
+/** Said by iOS when the app first asks for the camera; Android shows its own words. */
+const CAMERA_REASON =
+  'Koomerce uses the camera to scan product barcodes and to take product photos.'
+
 /**
  * The Koomerce merchant app. `extra.apiUrl` is the admin origin whose `/api/rpc` the app calls;
  * leave EXPO_PUBLIC_API_URL unset in development and the app uses the computer running
@@ -57,6 +61,20 @@ const config: ExpoConfig = {
         sounds: ['./assets/sounds/order_coin.wav'],
         color: '#111111',
         defaultChannel: 'orders',
+      },
+    ],
+    // The barcode scanner (src/app/scan.tsx) and photos on the product page. Neither records
+    // sound, so the microphone permission is kept out on both phones.
+    [
+      'expo-camera',
+      { cameraPermission: CAMERA_REASON, microphonePermission: false, recordAudioAndroid: false },
+    ],
+    [
+      'expo-image-picker',
+      {
+        cameraPermission: CAMERA_REASON,
+        photosPermission: 'Koomerce opens your photos so you can choose a picture for a product.',
+        microphonePermission: false,
       },
     ],
   ],

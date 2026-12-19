@@ -16,7 +16,7 @@ type ProductPhotosProps = { images: ProductDetail['images'] }
 
 const FILL = { width: '100%', height: '100%' } as const
 
-/** The product's photos (Figma V2): one large, the rest as small ones to tap. Looking only. */
+/** The product's photos (Figma V2): one large, the rest as small ones to tap. */
 export default function ProductPhotos({ images }: ProductPhotosProps) {
   // Hooks
   const copy = useCopy(productsCopy, productsHi)
