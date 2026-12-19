@@ -2,8 +2,7 @@
 
 The store owner's phone app for iPhone and Android: Home, Orders (list and read-only order page),
 store switcher, Store tab. Products, Search and Customers show "Coming soon" for now. Design:
-Figma admin file, page "Mobile app · Merchant", frames P1 Home, P2 Orders, P3 Order, P6 Store,
-P19 Log in, P20 Empty and loading.
+Figma admin file, page "Mobile app · Merchant", the V2 set.
 
 Stack: Expo + expo-router (routes in `src/app`), NativeWind (Tailwind classes), TanStack Query,
 and the same admin API as the web (`@commerce/api/client`, oRPC over fetch) signed in with a
@@ -53,8 +52,9 @@ bunx eas-cli submit --platform android  # to Play Console (first upload is by ha
 
 Profiles (`eas.json`): `development` (a dev build with your own native code, run with
 `bun run start:dev-client`), `preview` and `production` (both call the live admin).
-Bundle id / package: `app.koomerce.merchant`. Icons and splash pictures are still Expo's
-defaults; add `icon` and `splash.image` in `app.config.ts` before the first store build.
+Bundle id / package: `app.koomerce.merchant`. The app icon, Android adaptive icon,
+notification icon and splash pictures are in `assets/images`, all made from the Koomerce mark in
+`packages/ui/src/brand`. Expo Go shows its own icon and splash; a build shows ours.
 
 ## Code layout
 
@@ -64,3 +64,16 @@ defaults; add `icon` and `splash.image` in `app.config.ts` before the first stor
 - `src/lib`: API client with token refresh (`api.ts`, `auth-api.ts`, `token-store.ts`),
   formatting, order status words, theme shadows.
 - `src/hooks`: TanStack Query reads.
+
+## Colours
+
+`src/components/theme-provider.tsx` decides the look in one place: light or dark (Store tab ›
+Appearance, default the phone's own) and the accent, which is the member's colour on Settings ›
+Appearance in the admin (`appearance.get`). `src/lib/palette.ts` turns both into named colours.
+
+- Classes: `bg-surface`, `text-ink`, `bg-accent` with `text-on-accent`. On a black card use
+  `night-accent` with `on-night-accent`. Never write a colour in a component.
+- Icons, SVG, shadows and Reanimated styles: `useTheme().colors`.
+- A new colour goes in `palette.ts` (light and dark) and in the list in `tailwind.config.js`.
+
+Tests for this: `bun run test` in `apps/merchant` (pure functions only, no phone needed).
