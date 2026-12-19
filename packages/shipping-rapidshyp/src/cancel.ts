@@ -19,6 +19,10 @@
  *  - deallocated, or RapidShyp says it is already free / has no AWB: `cancel_order`;
  *  - deallocate (or the lookup) failed otherwise: `cancel_order` is still tried once; if that
  *    fails too, one message names both remarks and tells staff to deallocate in the panel;
+ *  - RapidShyp answers that it cannot track the AWB (`UNTRACKED`): most often the shipment was
+ *    already cancelled in its panel (AWB 90775800570, 19 Dec 2026), so staff are pointed to
+ *    "Already cancelled on the courier's app". It stays a refusal, because a live parcel during a
+ *    tracking outage gets the same answer;
  *  - no AWB, or no RapidShyp order id (booking's own clean-up, a pushed order, an old shipment
  *    stored without `providerRef`): `cancel_order` only, as before.
  */
@@ -45,6 +49,12 @@ const ok = (status: boolean | string | undefined) =>
 /** "Already de-allocated", "AWB not assigned", "no AWB": nothing to free, so go on to cancel. */
 export const ALREADY_FREE =
   /already\s*(de-?\s*allocated|unassigned|cancel)|not\s*(assigned|allocated)|no\s*awb|awb\s*not\s*(found|assigned)/i
+
+/** RapidShyp or the courier could not track the AWB: cancelled already, or tracking is down. */
+const UNTRACKED = /tracking data not found|found no shipment for awb|tracking service/i
+
+/** The choice in the admin's cancel box (`apps/admin/src/data/shipments.ts` › `marked`). */
+const ALREADY_CANCELLED_CHOICE = 'Already cancelled on the courier’s app'
 
 /** Cancel Order by RapidShyp's order id; throws `rejected` with its remark when refused. */
 async function cancelOrder(calls: CancelCalls, orderId: string): Promise<void> {
@@ -112,10 +122,14 @@ export async function cancelRapidshypShipment(
     await cancelOrder(calls, orderId)
   } catch (error) {
     const cancelSaid = remarkOf(error)
+    const advice =
+      UNTRACKED.test(notFreed) || UNTRACKED.test(cancelSaid)
+        ? `If you already cancelled it in RapidShyp, choose "${ALREADY_CANCELLED_CHOICE}" in the cancel box. If not, deallocate it in the RapidShyp panel, then cancel again.`
+        : 'Deallocate it in the RapidShyp panel, then cancel again.'
     throw new CourierError(
       'rejected',
       calls.provider,
-      `RapidShyp could not free AWB ${awb} (${notFreed}). Deallocate it in the RapidShyp panel, then cancel again. RapidShyp's cancel said: ${cancelSaid}`,
+      `RapidShyp could not free AWB ${awb} (${notFreed}). ${advice} RapidShyp's cancel said: ${cancelSaid}`,
       { reason: `de_allocate_shipment: ${notFreed}; cancel_order: ${cancelSaid}`, cause: error },
     )
   }

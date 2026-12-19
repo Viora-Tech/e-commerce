@@ -72,8 +72,11 @@ export async function updatePushedPackage(
   )
 }
 
-/** RapidShyp's remark when Update Order did not take the package (else null), and its shipment id. */
-async function packageRefusal(
+/**
+ * Ask Update Order once to set the package: RapidShyp's remark when it did not take it (else
+ * null), and the shipment id it answered with. Never throws; `./weight` uses it on a new order.
+ */
+export async function packageRefusal(
   post: <T>(path: string, body: unknown) => Promise<T>,
   storeName: string,
   orderRef: string,

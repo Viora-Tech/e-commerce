@@ -33,6 +33,7 @@ import { updatePushedPackage } from './package'
 import { approveForShipmentId } from './shipment-id'
 import type { FoundShipment } from './track'
 import { mentionsWallet, walletAdvice } from './wallet'
+import { bookedWeightNote, checkWeight } from './weight'
 
 /**
  * The order id is RapidShyp's already but holds no live booking (cancelled there, or not found):
@@ -162,7 +163,12 @@ function settledThere(
   return null
 }
 
-/** `assign_awb` with the picked courier; a refusal sends staff to RapidShyp, nothing cancelled. */
+/**
+ * `assign_awb` with the picked courier; a refusal sends staff to RapidShyp, nothing cancelled.
+ * The weight is checked first (`./weight`): the package was set a moment ago, so it is not set
+ * again, and an order still too heavy is left for staff to cancel (the next booking then goes
+ * under the next order id).
+ */
 async function assignThere(
   calls: BookingCalls,
   input: CreateShipmentInput,
@@ -171,6 +177,10 @@ async function assignThere(
   courierCode: string,
   why: string,
 ): Promise<CreateShipmentResult | RefTaken> {
+  const weighed = await checkWeight(calls, input, ref, shipmentId, {
+    packageSet: true,
+    leave: async () => cancelItThere(ref),
+  })
   let assigned: AssignedAwb
   try {
     assigned = await calls.assignAwb(shipmentId, courierCode)
@@ -182,8 +192,13 @@ async function assignThere(
     if (CANCELLED_REMARK.test(refusal)) return taken(ref, true, `${why}; assign_awb: ${refusal}`)
     throw await alreadyThere(calls, input, ref, `${why}; assign_awb: ${refusal}`, error, refusal)
   }
-  return finishBooking(calls, shipmentId, assigned, { orderRef: ref })
+  const note = bookedWeightNote(assigned.appliedWeight, input, ref, weighed.note)
+  return finishBooking(calls, shipmentId, assigned, { orderRef: ref, note })
 }
+
+/** An order that was on RapidShyp before this booking: staff cancel it, the booking never does. */
+export const cancelItThere = (ref: string) =>
+  `Cancel order ${ref} in RapidShyp: it was there before this booking, so we left it.`
 
 /**
  * The order an earlier booking left on RapidShyp already has an AWB: that is the booking, nothing
