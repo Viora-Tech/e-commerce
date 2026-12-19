@@ -44,7 +44,8 @@ export const serialUnit = pgTable(
       () => purchaseOrderReceipt.id,
       { onDelete: 'set null' },
     ),
-    /** The order it was packed into; null while in stock. */
+    /** The order it was packed into. Cleared when unpacked; a unit returned and restocked keeps its
+     * last order here until it is sold again, so `status` decides, never this. */
     orderId: uuid('order_id').references(() => order.id, { onDelete: 'set null' }),
     orderLineId: uuid('order_line_id').references(() => orderLine.id, { onDelete: 'set null' }),
     /** The parcel it was packed in, so cancelling one parcel frees exactly its own units. */

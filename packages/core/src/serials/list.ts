@@ -215,7 +215,7 @@ export async function trackedVariants(
 }
 
 /** Rows one export holds; a store past this exports a product at a time. */
-export const SERIAL_EXPORT_MAX = 10_000
+const SERIAL_EXPORT_MAX = 10_000
 
 /** Every unit of the tab, search and filters for "Export", without the warranty. */
 export async function exportSerials(ctx: StoreContext, f: SerialListFilter, viewer: SerialViewer) {

@@ -275,7 +275,7 @@ describe('booking a courier', () => {
       ])
       return [must(fo).id, must(restId)]
     })
-    const rows = []
+    const rows: { id: string }[] = []
     for (const fulfillmentOrderId of parcels) {
       rows.push(
         await shop.run(async (ctx) =>

@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: tests for how a serial is cleaned, matched and split out of a pasted list */
 import { describe, expect, it } from 'vitest'
 import { cleanSerial, parseSerialList, serialKey, warrantyDaysLeft } from './rules'
 

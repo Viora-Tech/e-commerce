@@ -1807,6 +1807,11 @@ const ALLOWLIST: AllowEntry[] = [
     names: ['T0', 'settingsWith', 'addCustomer', 'signIn', 'deliveredOrder'],
     reason: 'test-only fixtures shared by the loyalty v2 suites',
   },
+  {
+    file: 'packages/core/src/serials/serials.fixture.ts',
+    names: ['must', 'seedSerialShop'],
+    reason: 'test-only shop shared by the serial number suites in core and api',
+  },
 ]
 
 function allowlistedNames(file: string): Set<string> {
