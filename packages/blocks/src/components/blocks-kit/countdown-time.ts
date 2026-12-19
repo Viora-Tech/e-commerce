@@ -2,8 +2,9 @@
  * The Countdown block's arithmetic (pure, so the server and tests share it): the moment a
  * countdown runs to (a fixed deadline, or today's cut-off hour in the store's time zone, as
  * Zero Drift's ships-today strip does) and the time left split into days, hours, minutes and
- * seconds.
+ * seconds. The platform keeps every store on India time today, so that is the default zone.
  */
+import { DEFAULT_TIME_ZONE, zoneOffsetMs } from '@commerce/dates'
 
 export type CountdownMode = 'deadline' | 'daily'
 
@@ -19,40 +20,12 @@ export function deadlineAt(deadline: string): number | null {
   return Number.isFinite(at) ? at : null
 }
 
-/** The store's time zone. The platform keeps every store on India time today (analytics too);
- * when stores get their own zone setting, the Countdown reads it from here. */
-export const STORE_TIME_ZONE = 'Asia/Kolkata'
-
-/** How far `timeZone` is ahead of UTC at `now`, in ms (from the wall clock Intl reports). */
-function zoneOffset(now: number, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: 'numeric',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: 'numeric',
-    second: 'numeric',
-  }).formatToParts(now)
-  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0)
-  const wall = Date.UTC(
-    get('year'),
-    get('month') - 1,
-    get('day'),
-    get('hour'),
-    get('minute'),
-    get('second'),
-  )
-  return wall - Math.floor(now / 1000) * 1000
-}
-
 /**
  * Today's cut-off (`hour` o'clock in `timeZone`) as a time, or null once it has passed today:
  * after the cut-off the block shows its "after" text, like the theme.
  */
-export function cutoffAt(now: number, hour: number, timeZone = STORE_TIME_ZONE): number | null {
-  const offset = zoneOffset(now, timeZone)
+export function cutoffAt(now: number, hour: number, timeZone = DEFAULT_TIME_ZONE): number | null {
+  const offset = zoneOffsetMs(new Date(now), timeZone)
   const local = now + offset
   const midnight = Math.floor(local / DAY) * DAY
   const cutoff = midnight + Math.min(23, Math.max(0, Math.round(hour))) * HOUR - offset

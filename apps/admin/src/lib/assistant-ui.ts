@@ -5,24 +5,26 @@
  * the model's words.
  */
 
+import { routes } from './routes'
+
 /** One line of the "Checked N things" trace. */
 export type ThinkingStep = { id: string; label: string; status: 'running' | 'done' | 'failed' }
 
 /** The admin page that shows what a read tool looked at, for its source chip. */
 const TOOL_PAGES: Record<string, { page: string; href: string }> = {
-  salesSummary: { page: 'analytics', href: '/analytics' },
-  orderRates: { page: 'analytics', href: '/analytics' },
-  topProducts: { page: 'reports', href: '/analytics/reports' },
-  analyticsQuery: { page: 'reports', href: '/analytics/reports' },
-  pendingOrders: { page: 'orders', href: '/orders' },
-  orderDetails: { page: 'orders', href: '/orders' },
-  abandonedCheckouts: { page: 'abandoned', href: '/orders/abandoned-checkouts' },
-  lowStock: { page: 'stock', href: '/stock/inventory' },
-  stockSummary: { page: 'stock', href: '/stock/inventory' },
-  slowMovers: { page: 'stock', href: '/stock/inventory' },
-  findProducts: { page: 'products', href: '/products' },
-  productDetails: { page: 'products', href: '/products' },
-  listCollections: { page: 'collections', href: '/products/collections' },
+  salesSummary: { page: 'analytics', href: routes.analytics.home() },
+  orderRates: { page: 'analytics', href: routes.analytics.home() },
+  topProducts: { page: 'reports', href: routes.analytics.reports() },
+  analyticsQuery: { page: 'reports', href: routes.analytics.reports() },
+  pendingOrders: { page: 'orders', href: routes.orders.list() },
+  orderDetails: { page: 'orders', href: routes.orders.list() },
+  abandonedCheckouts: { page: 'abandoned', href: routes.orders.abandonedCheckouts() },
+  lowStock: { page: 'stock', href: routes.stock.inventory() },
+  stockSummary: { page: 'stock', href: routes.stock.inventory() },
+  slowMovers: { page: 'stock', href: routes.stock.inventory() },
+  findProducts: { page: 'products', href: routes.products.list() },
+  productDetails: { page: 'products', href: routes.products.list() },
+  listCollections: { page: 'collections', href: routes.products.collections() },
 }
 
 /** A step's plain words ("Read sales numbers"); an unknown tool gets the fallback. */

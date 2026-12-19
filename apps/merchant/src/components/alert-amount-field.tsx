@@ -1,3 +1,4 @@
+import { parseRupees } from '@commerce/money'
 import { X } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
 import { Text, TextInput, View } from 'react-native'
@@ -20,9 +21,8 @@ type AlertAmountFieldProps = {
 const QUICK = [50_000, 99_900, 200_000, null]
 
 /** "1,500" or "1500" typed -> 150000 paise; empty -> null (every order). */
-function toPaise(text: string): number | null {
-  const rupees = Number.parseInt(text.replace(/[^\d]/g, ''), 10)
-  return Number.isFinite(rupees) && rupees > 0 ? rupees * 100 : null
+function amountOf(text: string): number | null {
+  return parseRupees(text.replace(/[^\d]/g, '')) || null
 }
 
 const toRupeesText = (paise: number | null) => (paise ? String(Math.round(paise / 100)) : '')
@@ -45,7 +45,7 @@ export default function AlertAmountField({ value, disabled, onSave }: AlertAmoun
   }
 
   // Event handlers
-  const handleDone = () => save(toPaise(amount))
+  const handleDone = () => save(amountOf(amount))
 
   return (
     <View className={`gap-3 ${disabled ? 'opacity-50' : ''}`}>

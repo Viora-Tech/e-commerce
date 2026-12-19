@@ -3,6 +3,7 @@
  * paged (owner 23 Nov 2026). Pure: a draft's status is worked out in code (`queueStatus`), so the
  * whole filtered queue is read, then arranged here; the counts are over every view.
  */
+import { IST_OFFSET_MS } from '@commerce/dates'
 import type { QueueStatus } from './queue-status'
 
 /** The Queue's sortable columns: date due, order number, taxable value and GST. */
@@ -29,7 +30,6 @@ export type QueueSortable = {
 }
 
 const DAY_MS = 86_400_000
-const IST_OFFSET_MS = 330 * 60_000
 
 const isReadyStatus = (status: QueueStatus) => status.startsWith('ready')
 

@@ -1,5 +1,6 @@
 /** SOURCE OF TRUTH: refund webhooks — WHAT: refund.processed / refund.failed from a gateway: settle our own refund row, or record a refund made on the gateway's dashboard as a row of its own (deduped by the gateway refund id) with a timeline note / WHY: order payment status and amounts are derived from refund rows, so a dashboard refund without a row left the order reading paid (#1790) */
 import { order, orderNote, payment, refund } from '@commerce/db'
+import { formatMoney } from '@commerce/money'
 import type { WebhookEvent } from '@commerce/payments'
 import { eq } from 'drizzle-orm'
 import type { StoreContext } from '../context'
@@ -11,8 +12,7 @@ import { settleRefunds, syncRefundedStatus } from './refund-settle'
 /** Shown on the refund row, so staff can tell it was not made from Koomerce. */
 const GATEWAY_REFUND_REASON = 'Refunded on the payment gateway'
 
-const rupees = (paise: number) =>
-  `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+const rupees = (paise: number) => formatMoney(paise, 'INR', { showZeroDecimals: true })
 
 /**
  * Record what the gateway finally did with a refund we asked for. A failed one stops counting

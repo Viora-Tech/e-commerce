@@ -59,8 +59,6 @@ export type TargetSuggestion = {
   base: number
 }
 
-const todayIst = () => istIsoDate(new Date())
-
 const dayBefore = (iso: string) => istIsoDate(new Date(istDayStart(iso).getTime() - DAY_MS))
 
 /**
@@ -114,7 +112,7 @@ export async function listTargets(
   tx: StoreTx,
   opts: TargetReadOptions,
 ): Promise<AnalyticsTargetView[]> {
-  const today = opts.today ?? todayIst()
+  const today = opts.today ?? istIsoDate(new Date())
   const rows = await tx
     .select()
     .from(analyticsTarget)
@@ -217,7 +215,7 @@ export async function suggestTargets(
   tx: StoreTx,
   opts: TargetReadOptions,
 ): Promise<TargetSuggestion[]> {
-  const today = opts.today ?? todayIst()
+  const today = opts.today ?? istIsoDate(new Date())
   const period = monthPeriod(today)
   const lastMonth = monthPeriod(dayBefore(period.start))
   const threeBack = monthPeriod(dayBefore(monthPeriod(dayBefore(lastMonth.start)).start))

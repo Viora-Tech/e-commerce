@@ -12,6 +12,7 @@ import { useLoad } from '@/hooks/use-load'
 import { api } from '@/lib/api-client'
 import type { HomeRange } from '@/lib/home-range'
 import { rangeInstants } from '@/lib/loyalty-insights'
+import { routes } from '@/lib/routes'
 
 type HomeEarningsProps = {
   range: HomeRange
@@ -49,7 +50,7 @@ export default function HomeEarnings({ range }: HomeEarningsProps) {
       title={copy.earnings}
       action={
         <Link
-          href="/apps/cart-upsell/analytics"
+          href={routes.apps.page('cart-upsell', 'analytics')}
           className="text-body text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
         >
           {copy.viewAnalytics}
