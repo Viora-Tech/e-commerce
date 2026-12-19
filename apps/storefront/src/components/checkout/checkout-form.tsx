@@ -34,6 +34,7 @@ import {
   sectionDomId,
   sectionHeadingId,
 } from '@/lib/checkout-sections'
+import { soldOutLines } from '@/lib/checkout-sold-out'
 import { cleanPincode } from '@/lib/checkout-validation'
 import { useCheckoutMatch } from '@/lib/pixels/use-checkout-match'
 import { useCheckoutForm } from '@/lib/use-checkout-form'
@@ -84,7 +85,7 @@ export default function CheckoutForm(props: CheckoutFormProps) {
   const pincode = cleanPincode(ck.form.pincode)
   // Abroad there is no PIN code line: Shipping names the country instead.
   const fullPincode = !ck.abroad && /^[1-9]\d{5}$/.test(pincode)
-  const soldOut = ck.cart.lines.filter((l) => !l.preorder && !l.giftCard && l.available < 1)
+  const soldOut = soldOutLines(ck.cart.lines, ck.error)
   const shippingPlace = ck.abroad
     ? countryName(ck.form.countryCode)
     : fullPincode

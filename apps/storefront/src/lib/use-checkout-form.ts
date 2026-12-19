@@ -48,6 +48,7 @@ import {
   sectionsFor,
 } from '@/lib/checkout-sections'
 import { shownOnPay } from '@/lib/checkout-shown-total'
+import { openProblem } from '@/lib/checkout-sold-out'
 import { fieldsOnStep, stepMove } from '@/lib/checkout-step-move'
 import {
   type CheckoutFieldKey,
@@ -265,7 +266,7 @@ export function useCheckoutForm(input: CheckoutFormInput) {
     // Forward is a new history entry, so the phone's Back comes back here (`useCheckoutStep`).
     if (move.to) go(move.to)
   }
-  /** Pay was stopped on a higher total: read prices, shipping and gift cards again. */
+  /** Pay was stopped on a higher total or a sold-out item: read prices, shipping and gift cards again. */
   const refreshTotal = () => {
     router.refresh()
     ship.requote()
@@ -313,7 +314,7 @@ export function useCheckoutForm(input: CheckoutFormInput) {
       if (next) setForm((prev) => ({ ...prev, payment: next }))
       if (next) pick('payment')
       if (r) setError(r)
-      if (r && 'newTotal' in r && r.newTotal) refreshTotal()
+      if (r && 'error' in r && (r.newTotal || r.soldOut)) refreshTotal()
     })
     return true
   }
@@ -486,7 +487,7 @@ export function useCheckoutForm(input: CheckoutFormInput) {
     checking,
     pending,
     updating,
-    error,
+    error: openProblem(error, cart.lines),
     expressNote,
     signIn,
     accountRequired,

@@ -9,6 +9,7 @@ import {
   dropCartAdClick,
   findRedeemableGiftCard,
   getCart,
+  OutOfStock,
   type PlacedAndPaid,
   PreorderMixedCart,
   placeOrderAndPay,
@@ -43,6 +44,7 @@ import type { CheckoutForm } from './checkout-order'
 import { redirectAfterCheckout } from './checkout-redirect'
 import { repeatCheckoutResult, tooManyFromIp } from './checkout-repeat'
 import type { CheckoutResult } from './checkout-result'
+import { soldOutResult } from './checkout-sold-out-result'
 import { totalChangedResult } from './checkout-total-changed'
 import { checkoutDeviceId, tooManyUnpaidFromIp } from './checkout-unpaid-cap'
 import { requestConsent } from './consent-cookie'
@@ -418,14 +420,19 @@ export async function checkoutAction(submitted: CheckoutForm): Promise<CheckoutR
         },
       })
     })
-    .catch((err: unknown): NonNullable<CheckoutResult> => {
+    .catch(async (err: unknown): Promise<NonNullable<CheckoutResult>> => {
       const repeat = repeatCheckoutResult(err, me?.id ?? null, locale)
       if (repeat) return repeat
       const changed = totalChangedResult(err, form.payment, locale)
       if (changed) return changed
       const refused = checkoutErrorMessage(err, form.pincode)
-      if (refused === null) throw err
-      return { error: refused }
+      if (refused !== null) return { error: refused }
+      // Sold out between opening the page and Pay: name the item, as the cart has it now.
+      if (err instanceof OutOfStock) {
+        const now = await inStore(storeId, (tx) => getCart({ storeId, tx }, cartId))
+        return soldOutResult(err.variantId, now?.lines ?? [], locale)
+      }
+      throw err
     })
   if ('error' in placed || 'confirmAgain' in placed) return placed
   const result = placed

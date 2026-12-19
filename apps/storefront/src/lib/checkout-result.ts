@@ -19,6 +19,8 @@ export type CheckoutResult =
        * names, for this way to pay. The form reads the page's prices again.
        */
       newTotal?: (ShownTotal & { payment: string }) | undefined
+      /** The variant that ran out, when Pay was stopped on it. The form reads the cart again. */
+      soldOut?: string | undefined
     }
   | {
       /** The same items were placed a little while ago: "Order again?" before a second order. */
