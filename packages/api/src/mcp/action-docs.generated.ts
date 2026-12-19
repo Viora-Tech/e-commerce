@@ -1145,6 +1145,8 @@ export const ACTION_DOCS: Record<string, string> = {
     "A shipment's label PDF for the admin's /api/shipments/<id>/label route: the copy kept in the store's private storage (Blue Dart, DTDC, DHL Express, FedEx), else the courier's own, fetched server-side…",
   'shipments.labelSheet':
     "A batch's labels as one PDF in the merchant's paper (Figma 909:9249, the bulk result's Print card; also Shipments › Booked's selection): 4 × 6 in thermal one per page, A4 four per sheet, or each cour…",
+  'shipments.listNdrQueue':
+    "Failed deliveries waiting on a decision, with the shopper's phone and what the courier takes (merchant app).",
   'shipments.listPickupOptions':
     'The Create pickup drawer: per courier and place, the parcels still without a pickup and the pickups already booked there (Figma 905:8280, 906:8464).',
   'shipments.manifestSheet':

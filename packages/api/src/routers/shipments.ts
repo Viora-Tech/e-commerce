@@ -7,6 +7,7 @@ import { BULK_MAX, can, heavy, PAGE_SIZE_MAX, SEARCH_MAX } from '../procedures'
 import { storeRegistries } from '../services/apps.service'
 import { prepareShipments, quoteShipments } from '../services/create-shipment.service'
 import { indiaPostLabel, recordShipmentStatus } from '../services/india-post.service'
+import { listNdrQueue } from '../services/ndr-queue.service'
 import { listReadyToShip } from '../services/ready-to-ship.service'
 import {
   actOnNdr,
@@ -355,6 +356,19 @@ export const shipmentsRouter = {
   listNdr: can(permissions.ORDERS_READ).handler(({ context }) =>
     listNdrForStore(context.tx, context.scope.storeId),
   ),
+
+  /** Failed deliveries waiting on a decision, with the shopper's phone and what the courier takes (merchant app). */
+  listNdrQueue: can(permissions.ORDERS_READ)
+    .input(
+      z.object({
+        page: z.number().int().min(1).default(1),
+        perPage: z.number().int().min(1).max(PAGE_SIZE_MAX).default(25),
+      }),
+    )
+    .handler(async ({ context, input }) => {
+      const { shipping } = await storeRegistries(context.tx, context.scope.storeId)
+      return listNdrQueue(context.tx, context.scope.storeId, shipping, settingsSecret(), input)
+    }),
 
   ndrAction: can(permissions.ORDERS_FULFIL)
     .input(

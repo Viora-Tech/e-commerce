@@ -146,6 +146,7 @@ export async function listShipments(
       pincode: address.pincode,
       weightGrams: shipment.weightGrams,
       provider: shipment.provider,
+      serviceLabel: shipment.serviceLabel,
       waybill: shipment.waybill,
       status: shipment.status,
       pickupId: shipment.pickupId,
@@ -188,6 +189,8 @@ export async function listShipments(
     ...r,
     daysWithoutScan: daysWithoutScan({ ...r, tracking }, now),
     labelUrl: shipmentLabelUrl(r),
+    /* The courier's name as staff read it; a hand-typed courier is its own name. */
+    providerLabel: registry?.get(r.provider)?.label ?? r.provider,
     courierCancels: registry?.get(r.provider)?.capabilities.includes('cancel') ?? true,
     /* After pickup the row's Cancel… offers only Return to sender (RTO), so it shows only for a
        courier that takes one over its API (owner, 12 Dec 2026). */
