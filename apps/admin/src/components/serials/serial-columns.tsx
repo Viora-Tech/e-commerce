@@ -30,6 +30,10 @@ function TwoLines({ top, under, mono = false }: TwoLinesProps) {
 export const unitName = (p: { title: string; variantTitle: string | null }) =>
   p.variantTitle ? `${p.title} · ${p.variantTitle}` : p.title
 
+/** "Black · HL-N-BLK": on its own line, so a long product name never hides which one it is. */
+const variantLine = (p: { variantTitle: string | null; sku: string | null }) =>
+  [p.variantTitle, p.sku].filter(Boolean).join(' · ') || null
+
 /** Columns of Stock › Serial numbers. */
 export const serialColumns = (
   copy: typeof serialsContent,
@@ -43,7 +47,7 @@ export const serialColumns = (
     render: (r) => (
       <span className="flex min-w-0 items-center gap-3">
         <ProductThumb url={r.product.imageUrl} />
-        <TwoLines top={unitName(r.product)} under={r.product.sku} />
+        <TwoLines top={r.product.title} under={variantLine(r.product)} />
       </span>
     ),
   },
