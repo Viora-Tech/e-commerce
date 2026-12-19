@@ -45,7 +45,7 @@ export default function ChallanDialog({ orderId, onClose, onMade }: ChallanDialo
         if (gone) return
         setPlan(p)
         setReason(p.reason)
-        setValue(p.suggestedValuePaise > 0 ? String(p.suggestedValuePaise / 100) : '')
+        setValue(p.suggestedValuePaise > 0 ? (p.suggestedValuePaise / 100).toFixed(2) : '')
       },
       (err: unknown) => !gone && setProblem(errorText(err, copy.dialog.failed)),
     )
