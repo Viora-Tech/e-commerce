@@ -17,6 +17,709 @@ import { exportedValues, listFiles, loadSourceFile, parseImports, ROOT, toRel } 
 type AllowEntry = { file: string; names: string[]; reason: string }
 
 const ALLOWLIST: AllowEntry[] = [
+  // Used only by a test beside their own module (owner's yes, 19 Dec 2026). List each name; the
+  // row must say which test. An export nothing uses at all does not belong here.
+  {
+    file: 'packages/ai/src/works-with.ts',
+    names: ['fitLists'],
+    reason:
+      'the works-with and does-not-work-with word lists behind the cart suggestion check; used in the module, exported for cart-suggestions.test.ts',
+  },
+  {
+    file: 'packages/api/src/services/ai/assistant/variant-facts.ts',
+    names: ['priceBeforeGst'],
+    reason:
+      "one unit's price without GST, rounded to the paisa; used in the module, exported for ai-variant-facts.test.ts",
+  },
+  {
+    file: 'packages/api/src/services/ai/model-failure.ts',
+    names: ['modelFailureFields'],
+    reason:
+      'the fields logged for a failed AI call; used in the module, exported for ai-model-failure.test.ts',
+  },
+  {
+    file: 'packages/api/src/services/ai/periods.ts',
+    names: ['spanText'],
+    reason:
+      'the words for a date span ("28 Nov – 5 Dec") in AI answers; used in the module, exported for ai-periods.test.ts',
+  },
+  {
+    file: 'packages/api/src/services/home-facts.service.ts',
+    names: ['paymentMixMethod'],
+    reason:
+      'which payment method an order counts under on the home card; used in the module, exported for home-facts.test.ts',
+  },
+  {
+    file: 'packages/api/src/services/ndr-queue.service.ts',
+    names: ['sendBackWay'],
+    reason:
+      'which call sends a failed parcel back, per courier; used in the module, exported for ndr-queue.test.ts',
+  },
+  {
+    file: 'packages/api/src/services/order-list-page.service.ts',
+    names: ['rowCourierReturns', 'rowLabelHref'],
+    reason:
+      "an order row's Return to sender flag and Print label link; used in the module, exported for order-list-label-href.test.ts",
+  },
+  {
+    file: 'packages/api/src/services/reports/payback-calc.ts',
+    names: ['variantPutIn', 'paybackStatus'],
+    reason:
+      'the money put in and the status rule of the Product payback report; used in the module, exported for product-payback.test.ts',
+  },
+  {
+    file: 'packages/blocks/src/app-blocks/emi-deals-view.ts',
+    names: ['discountSavingPaise'],
+    reason:
+      'what a discount takes off one item on the EMI deals card; used in the module, exported for emi-deals-view.test.ts',
+  },
+  {
+    file: 'packages/blocks/src/app-blocks/emi-offers-view.ts',
+    names: ['wholeRupeesPaise'],
+    reason:
+      'the whole-rupee rounding of EMI totals; used in the module, exported for emi-offers-view.test.ts',
+  },
+  {
+    file: 'packages/blocks/src/app-blocks/emi-offers-view.ts',
+    names: ['cheapestPlan', 'planInterestPaise'],
+    reason:
+      "the cheapest EMI plan and a plan's interest: no shipped code uses it, only emi-offers-view.test.ts (delete it, or wire it up)",
+  },
+  {
+    file: 'packages/blocks/src/app-blocks/emi-sheet-view.ts',
+    names: ['compareBanks', 'defaultMonths'],
+    reason:
+      "the EMI sheet's bank order and the tenure picked first; used in the module, exported for emi-offers-view.test.ts",
+  },
+  {
+    file: 'packages/blocks/src/components/blocks-kit/kit-form-field.tsx',
+    names: ['fieldName'],
+    reason:
+      'the post name of a form field (contact[email] and so on); used in the module, exported for blocks-kit-frames.test.tsx',
+  },
+  {
+    file: 'packages/blocks/src/components/blocks-kit/marquee-follow.ts',
+    names: ['wantedRate'],
+    reason:
+      "the marquee speed a frame's scrolling asks for; used in the module, exported for blocks-kit-brand.test.tsx",
+  },
+  {
+    file: 'packages/blocks/src/components/blocks-kit/scheme.ts',
+    names: ['SCHEME_BRIDGE'],
+    reason:
+      'the Blocks colour to scheme variable map; used in the module, exported for blocks-kit-scheme.test.ts',
+  },
+  {
+    file: 'packages/blocks/src/components/blocks-kit/unbox-play.ts',
+    names: ['BOX_PARTS'],
+    reason:
+      'how each part of the unboxing box moves at a frame; used in the module, exported for blocks-kit-unbox.test.tsx',
+  },
+  {
+    file: 'packages/blocks/src/components/blocks-theme/blocks-theme-styles.ts',
+    names: ['paddingStyle', 'FOOTER_INNER'],
+    reason:
+      "a block's padding in rem and the footer's page-width box; used in the module, exported for blocks-theme.test.tsx",
+  },
+  {
+    file: 'packages/blocks/src/components/loyalty/loyalty-format.ts',
+    names: ['rewardGlyph'],
+    reason:
+      'the icon picked for a reward type: no shipped code uses it, only loyalty-widget.test.ts (delete it, or wire it up)',
+  },
+  {
+    file: 'packages/blocks/src/sections/blocks-kit-orbit.tsx',
+    names: ['orbitProduct'],
+    reason:
+      'which in-stock product an orbit place shows today; used in the module, exported for blocks-kit-orbit.test.tsx',
+  },
+  {
+    file: 'packages/blocks/src/sections/blocks-kit-store.tsx',
+    names: ['stockCounter'],
+    reason:
+      'how the store section counts products in stock; used in the module, exported for blocks-kit-store.test.tsx',
+  },
+  {
+    file: 'packages/blocks/src/write-up.ts',
+    names: ['labelRow'],
+    reason:
+      'a "Label: value" line of a product write-up as a spec row; used in the module, exported for waimers-product-page.test.tsx',
+  },
+  {
+    file: 'packages/core/src/billing/founding-offer.ts',
+    names: ['canTakeFoundingPlace'],
+    reason:
+      'whether a sign-up still gets a founding offer place; used in the module, exported for founding-offer.test.ts',
+  },
+  {
+    file: 'packages/core/src/cart-upsell/app-settings.ts',
+    names: ['parseCartUpsellSettings'],
+    reason:
+      'the Cart drawer settings with defaults for missing or bad values; used in the module, exported for drawer-colours.test.ts',
+  },
+  {
+    file: 'packages/core/src/cart/buyable.ts',
+    names: ['buyState'],
+    reason:
+      'how one unit of a variant sells now, or null when it cannot; used in the module, exported for buyable.test.ts',
+  },
+  {
+    file: 'packages/core/src/customers/newsletter.ts',
+    names: ['cleanNewsletterInterests'],
+    reason:
+      'the cleaning of interest values a signup form sent; used in the module, exported for newsletter.test.ts',
+  },
+  {
+    file: 'packages/core/src/discounts/usage.ts',
+    names: ['OVER_LIMIT_NOTE'],
+    reason:
+      'the timeline note for a discount used past its limit; used in the module, exported for checkout-draft-coupon.test.ts and place-order.test.ts',
+  },
+  {
+    file: 'packages/core/src/domains/one-hop-apex.ts',
+    names: ['oneHopApexConfig'],
+    reason:
+      'the Traefik config rewrite that gives a root domain one redirect; used in the module, exported for one-hop-apex.test.ts',
+  },
+  {
+    file: 'packages/core/src/home-metrics/targets.ts',
+    names: ['isRateMetric'],
+    reason:
+      'which target metrics are rates and not totals; used in the module, exported for targets.test.ts',
+  },
+  {
+    file: 'packages/core/src/inbox/conversations-send.ts',
+    names: ['assertWhatsappSendable'],
+    reason:
+      'the WhatsApp 24-hour window check before a reply; used in the module, exported for whatsapp-send.test.ts',
+  },
+  {
+    file: 'packages/core/src/inbox/training.ts',
+    names: ['INBOX_TRAINING_MAX', 'INBOX_TRAINING_QUESTIONS'],
+    reason:
+      'the cap on picked replies and the simulated shopper questions; used in the module, exported for training.test.ts',
+  },
+  {
+    file: 'packages/core/src/inbox/whatsapp-send.ts',
+    names: [
+      'INBOX_WHATSAPP_ATTEMPTS',
+      'whatsappTextChannel',
+      'WHATSAPP_NOT_CONNECTED',
+      'whatsappSendOutcome',
+    ],
+    reason:
+      'the tries, channel pick, not-connected words and saved outcome of an Inbox WhatsApp reply; used in the module, exported for whatsapp-send.test.ts',
+  },
+  {
+    file: 'packages/core/src/inbox/whatsapp-template-fill.ts',
+    names: ['templatePlaceholders'],
+    reason:
+      'the placeholder numbers found in a WhatsApp template body; used in the module, exported for whatsapp-template-fill.test.ts',
+  },
+  {
+    file: 'packages/core/src/inbox/whatsapp-template-fill.ts',
+    names: ['EMPTY_TEMPLATE_FACTS'],
+    reason:
+      'the template facts with nothing known: no shipped code uses it, only whatsapp-template-fill.test.ts (delete it, or wire it up)',
+  },
+  {
+    file: 'packages/core/src/inventory/shared-stock-rules.ts',
+    names: ['unitsFrom'],
+    reason:
+      "whole bundle units one component's free stock makes; used in the module, exported for shared-stock-rules.test.ts",
+  },
+  {
+    file: 'packages/core/src/inventory/shared-stock.ts',
+    names: ['BundleError'],
+    reason:
+      'error class: callers read its code, the test asserts the class; used in the module, exported for shared-stock.test.ts',
+  },
+  {
+    file: 'packages/core/src/loyalty/install.ts',
+    names: ['STARTER_REWARDS'],
+    reason:
+      'the rewards a new loyalty program starts with; used in the module, exported for install.test.ts',
+  },
+  {
+    file: 'packages/core/src/marketing/ad-click.ts',
+    names: ['metaAdClickOf', 'googleAdClickOf'],
+    reason:
+      'the Meta and Google ad a landing URL came from; used in the module, exported for visit-source.test.ts',
+  },
+  {
+    file: 'packages/core/src/markets/courier-zone.ts',
+    names: ['planCourierZone'],
+    reason:
+      "the pure plan of which countries a market's courier zone gains; used in the module, exported for courier-zone.test.ts",
+  },
+  {
+    file: 'packages/core/src/markets/shipping-coverage.ts',
+    names: ['marketShippingCoverage'],
+    reason:
+      "which of a market's countries its shipping zones cover; used in the module, exported for shipping-coverage.test.ts",
+  },
+  {
+    file: 'packages/core/src/media/compact-video.ts',
+    names: [
+      'SMALL_VIDEO_BYTES',
+      'BACKFILL_PRIORITY',
+      'isVideoUrl',
+      'POSTER_WIDTH',
+      'POSTER_PORTRAIT_WIDTH',
+    ],
+    reason:
+      'the size limits, queue priority and video address check of the small video copies; used in the module, exported for compact-video.test.ts',
+  },
+  {
+    file: 'packages/core/src/member-account/report-compose.ts',
+    names: ['pointChange'],
+    reason:
+      "a rate's change in percentage points in the store report email; used in the module, exported for report-compose.test.ts",
+  },
+  {
+    file: 'packages/core/src/member-account/report-periods.ts',
+    names: ['isoWeek', 'weeklyPeriod', 'monthlyPeriod'],
+    reason:
+      'the week number and the weekly and monthly ranges of the store report email; used in the module, exported for report-periods.test.ts and report-compose.test.ts',
+  },
+  {
+    file: 'packages/core/src/notifications/emails-stopped.ts',
+    names: ['emailsStopped'],
+    reason:
+      'the rule for when an "emails stopped" alert is due; used in the module, exported for emails-stopped.test.ts',
+  },
+  {
+    file: 'packages/core/src/notifications/resend-confirmation.ts',
+    names: ['ConfirmationNotResendable'],
+    reason:
+      'error class: callers read its code, the test asserts the class; used in the module, exported for resend-confirmation.test.ts',
+  },
+  {
+    file: 'packages/core/src/order/checkout-draft-take-over.ts',
+    names: ['TAKE_OVER_NOTE', 'foldPaymentAdjustment'],
+    reason:
+      'the timeline line and the payment adjustment fold of a checkout taken over by staff; used in the module, exported for checkout-draft-take-over.test.ts',
+  },
+  {
+    file: 'packages/core/src/order/draft-market.ts',
+    names: ['DraftNoMarket', 'DraftCodAbroad'],
+    reason:
+      'error classes shown to staff as is, the test asserts each class; used in the module, exported for draft-abroad.test.ts',
+  },
+  {
+    file: 'packages/core/src/order/place-order-market.ts',
+    names: ['marketRefusal'],
+    reason:
+      'why an order may not ship to a country from its market; used in the module, exported for place-order-market-refusal.test.ts',
+  },
+  {
+    file: 'packages/core/src/order/profit-estimates.ts',
+    names: ['isAbroadCountry', 'estimateDeliveryAbroad', 'insuranceBeforeGst'],
+    reason:
+      'the abroad check, abroad delivery estimate and insurance cost of order profit; used in the module, exported for profit-estimates.test.ts',
+  },
+  {
+    file: 'packages/core/src/order/profit-fee-averages.ts',
+    names: ['feeAverageKey'],
+    reason:
+      "the fee card row a payment's fee is averaged under; used in the module, exported for profit-service.test.ts",
+  },
+  {
+    file: 'packages/core/src/order/profit-gst.ts',
+    names: ['gstInsideTotal'],
+    reason:
+      "the GST inside a tax-inclusive total, from each line's rate; used in the module, exported for profit.test.ts",
+  },
+  {
+    file: 'packages/core/src/order/replacement-sql.ts',
+    names: ['newMoneyPaise'],
+    reason:
+      'the newMoney rule for figures already read into code: no shipped code uses it, only replacement.test.ts (delete it, or wire it up)',
+  },
+  {
+    file: 'packages/core/src/order/store-scope.ts',
+    names: ['OrderStoreMismatch', 'orderPaymentElsewhere'],
+    reason:
+      "the cross-store guard's error class and its other-store payment check; used in the module, exported for cross-store-webhook.test.ts and cross-store-cancel.test.ts",
+  },
+  {
+    file: 'packages/core/src/payments/attempt-cap.ts',
+    names: ['FAILED_TRIES_PER_HOUR', 'FAILED_TRIES_WINDOW_MS'],
+    reason:
+      'the cap on failed payment tries and its window; used in the module, exported for attempt-cap.test.ts',
+  },
+  {
+    file: 'packages/core/src/payments/confirm.ts',
+    names: ['TAKEN_OVER_PAYMENT_NOTE'],
+    reason:
+      'the timeline line for a payment on an old, taken-over link; used in the module, exported for checkout-draft-take-over.test.ts',
+  },
+  {
+    file: 'packages/core/src/payments/draft-recovery.ts',
+    names: ['draftCheckDue'],
+    reason:
+      'which minute ticks ask the gateway about an unpaid draft; used in the module, exported for draft-recovery.test.ts',
+  },
+  {
+    file: 'packages/core/src/platform-apps/whatsapp-app-sync.ts',
+    names: ['WHATSAPP_APP_SYNC_MAX_ATTEMPTS', 'appSyncNeeds', 'appSyncDue', 'runWhatsappAppSync'],
+    reason:
+      'the tries, owed asks, due check and one round of the WhatsApp Business app sync; used in the module, exported for whatsapp-coexistence.test.ts',
+  },
+  {
+    file: 'packages/core/src/platform-apps/whatsapp-inbound.ts',
+    names: ['incomingWhatsappContent'],
+    reason:
+      'the words the Inbox shows for one incoming WhatsApp message; used in the module, exported for whatsapp-inbound.test.ts',
+  },
+  {
+    file: 'packages/core/src/platform-apps/whatsapp-reports.ts',
+    names: ['isOptOutReply'],
+    reason:
+      'whether a reply is only an opt-out word; used in the module, exported for whatsapp-reports.test.ts',
+  },
+  {
+    file: 'packages/core/src/push/mobile-deliver.ts',
+    names: ['EXPO_PUSH_URL'],
+    reason:
+      "the Expo push address, which the test's fake fetch checks; used in the module, exported for mobile-deliver.test.ts",
+  },
+  {
+    file: 'packages/core/src/redirects/broken-links.ts',
+    names: ['handleSimilarity'],
+    reason:
+      'the word overlap score behind broken link suggestions; used in the module, exported for broken-links.test.ts',
+  },
+  {
+    file: 'packages/core/src/returns/aftercare.fixture.ts',
+    names: ['seedSwapShop', 'placeOrder', 'storeRunner'],
+    reason: 'test-only shop, order and runner shared by the exchange and warranty suites',
+  },
+  {
+    file: 'packages/core/src/returns/preferences.ts',
+    names: ['exchangeOptions'],
+    reason:
+      'the in-stock variants a shopper can swap an order line to; used in the module, exported for preferences.test.ts',
+  },
+  {
+    file: 'packages/core/src/sales-channels/reconcile.ts',
+    names: ['staleCatalogIds', 'metaCatalogEntries'],
+    reason:
+      'which Meta catalog items to delete and the paged catalog read; used in the module, exported for reconcile.test.ts',
+  },
+  {
+    file: 'packages/core/src/sales-channels/refresh.ts',
+    names: ['REFRESH_AFTER_MS'],
+    reason:
+      "how old a catalog item's last send may be; used in the module, exported for refresh.test.ts",
+  },
+  {
+    file: 'packages/core/src/seo/assistant/apply.ts',
+    names: ['fitChars', 'wordsIn', 'fitWords'],
+    reason:
+      'the length rules for AI-written search titles and snippets; used in the module, exported for apply.test.ts',
+  },
+  {
+    file: 'packages/core/src/seo/assistant/opportunity.ts',
+    names: ['positionWeight', 'inOpportunityBand', 'opportunityScore'],
+    reason:
+      'the position weight, band and score of an SEO opportunity; used in the module, exported for opportunity.test.ts',
+  },
+  {
+    file: 'packages/core/src/shipping/actual-charge.ts',
+    names: ['dueForChargeAsk'],
+    reason:
+      "when a sweep asks the courier for a parcel's billed charge; used in the module, exported for actual-charge.test.ts",
+  },
+  {
+    file: 'packages/core/src/shipping/add-tracking.ts',
+    names: ['AddTrackingRefused'],
+    reason:
+      'error class shown to staff as is, the test asserts the class; used in the module, exported for add-tracking.test.ts',
+  },
+  {
+    file: 'packages/core/src/shipping/apply-tracking.ts',
+    names: ['storableTracking'],
+    reason:
+      'the tracking with every date made safe to store; used in the module, exported for storable-tracking.test.ts',
+  },
+  {
+    file: 'packages/core/src/shipping/awb-change.ts',
+    names: ['awbChangedNoteBody'],
+    reason:
+      'the order note for a changed tracking number; used in the module, exported for awb-change.test.ts',
+  },
+  {
+    file: 'packages/core/src/shipping/booking-truth.ts',
+    names: ['COURIER_SLOT'],
+    reason:
+      'the marker for a pickup the courier scheduled itself; used in the module, exported for booking-truth.test.ts',
+  },
+  {
+    file: 'packages/core/src/shipping/courier-calculated.ts',
+    names: [
+      'courierParcelFor',
+      'COURIER_FAILURE_TTL_MS',
+      'courierRateId',
+      'courierQuote',
+      'expandCourierRate',
+    ],
+    reason:
+      'the parcel, failure pause, rate id, cached quote and rate expansion of courier-calculated rates; used in the module, exported for courier-calculated.test.ts',
+  },
+  {
+    file: 'packages/core/src/shipping/courier-calculated.ts',
+    names: ['clearCourierQuoteCache'],
+    reason: 'test hook that empties the per-process quote cache between tests',
+  },
+  {
+    file: 'packages/core/src/shipping/delivery-options/booking.ts',
+    names: ['savedRouteRow'],
+    reason:
+      'the rate row of the route saved at checkout; used in the module, exported for booking.test.ts',
+  },
+  {
+    file: 'packages/core/src/shipping/delivery-options/insurance.ts',
+    names: ['isPartOfParcel'],
+    reason:
+      'whether Ship now is asked for only part of the parcel; used in the module, exported for insurance.test.ts',
+  },
+  {
+    file: 'packages/core/src/shipping/delivery-options/labels.ts',
+    names: ['speedWord'],
+    reason:
+      "Air or the speed word in a courier route's label; used in the module, exported for resolve-checkout.test.ts",
+  },
+  {
+    file: 'packages/core/src/shipping/manifest-pdf.ts',
+    names: ['manifestDate', 'manifestMoney', 'manifestCells'],
+    reason:
+      'the date, money and table cells of a courier manifest; used in the module, exported for manifest-sheet.test.ts',
+  },
+  {
+    file: 'packages/core/src/shipping/shipment-cancel.ts',
+    names: ['PickupScheduledByCourier', 'CourierTakesNoRto'],
+    reason:
+      'error classes: callers read the code, the test asserts each class; used in the module, exported for pickup-leave.test.ts',
+  },
+  {
+    file: 'packages/core/src/shipping/untracked-flag.ts',
+    names: ['UNTRACKED_GRACE_MS', 'untrackedNoteBody'],
+    reason:
+      'the wait before, and the words of, the courier has no record note; used in the module, exported for untracked-flag.test.ts',
+  },
+  {
+    file: 'packages/core/src/shopper-login/staff-sign-in.ts',
+    names: ['STAFF_SIGN_IN_TTL_MS', 'STAFF_SESSION_TTL_MS', 'staffSignInNote'],
+    reason:
+      'the lifetimes and the timeline line of staff signing in as a customer; used in the module, exported for staff-sign-in.test.ts',
+  },
+  {
+    file: 'packages/core/src/testing/delivery-options-fixtures.ts',
+    names: ['NOW', 'POLICY', 'svc', 'STANDARD', 'EXPRESS', 'traceOf'],
+    reason: 'test-only clock, policy and courier services shared by the Delivery options suites',
+  },
+  {
+    file: 'packages/core/src/theme-import/product-fields.ts',
+    names: ['breadcrumbCollection'],
+    reason:
+      "which collection an imported theme's breadcrumb names; used in the module, exported for product-fields.test.ts",
+  },
+  {
+    file: 'packages/core/src/theme/block-tree.ts',
+    names: [
+      'walkTree',
+      'treeIds',
+      'findInTree',
+      'treeHeight',
+      'treeDepth',
+      'removeFromTree',
+      'insertInTree',
+      'moveInTree',
+      'withUniqueIds',
+    ],
+    reason:
+      'the block tree edits (find, insert, move, remove, unique ids): no shipped code uses it, only blocks-theme-defaults.test.ts, blocks-theme-pages.test.ts and blocks-theme.test.ts (delete it, or wire it up)',
+  },
+  {
+    file: 'packages/core/src/theme/blocks-theme-defaults.ts',
+    names: ['BLOCKS_THEME_TYPES', 'BLOCKS_DEFAULTS', 'blocksFooterSection'],
+    reason:
+      "the Blocks theme's types, default settings and starter footer, compared with the sections' own defaults; used in the module, exported for blocks-theme-defaults.test.ts, blocks-theme.test.ts and blocks-footer-styles.test.tsx",
+  },
+  {
+    file: 'packages/core/src/theme/blocks-theme-pages.ts',
+    names: ['BLOCKS_PAGE_TEMPLATES'],
+    reason:
+      'the list of page templates the Blocks theme draws: no shipped code uses it, only blocks-theme-defaults.test.ts (delete it, or wire it up)',
+  },
+  {
+    file: 'packages/core/src/theme/blocks-tokens.ts',
+    names: ['readableOn'],
+    reason:
+      'black or white text, whichever reads better on a colour; used in the module, exported for blocks-theme.test.ts',
+  },
+  {
+    file: 'packages/core/src/theme/template-cover.ts',
+    names: ['templateCover'],
+    reason:
+      'the first of templateCovers: no shipped code uses it, only template-cover.test.ts (delete it, or wire it up)',
+  },
+  {
+    file: 'packages/core/src/theme/waimers-blocks.ts',
+    names: ['WAIMERS_BLOCKS_TOKENS'],
+    reason:
+      'the Blocks tokens inside waimersLook; used in the module, exported for waimers-blocks.test.ts',
+  },
+  {
+    file: 'packages/core/src/theme/waimers-blocks.ts',
+    names: ['WAIMERS_SCHEMES'],
+    reason:
+      'the Waimers colour schemes as an id and name list: no shipped code uses it, only waimers-blocks.test.ts (delete it, or wire it up)',
+  },
+  {
+    file: 'packages/db/src/purchasing-schema.ts',
+    names: ['PURCHASE_LINE_KIND_VALUES'],
+    reason:
+      "the purchase order line kinds, used as the column's enum; used in the module, exported for landed-cost.test.ts",
+  },
+  {
+    file: 'packages/db/src/storefront-cache.ts',
+    names: ['STOREFRONT_LISTENER_NAME'],
+    reason:
+      'the database session name of a stock-aware storefront listener; used in the module, exported for storefront-cache.test.ts',
+  },
+  {
+    file: 'packages/invoices/src/templates/polish-totals.tsx',
+    names: ['rupeeRows'],
+    reason:
+      "the rows of the invoice's totals box; used in the module, exported for polish-template.test.ts",
+  },
+  {
+    file: 'packages/notifications-whatsapp/src/template-specs.ts',
+    names: ['MIN_FIXED_WORDS_PER_PARAM', 'fixedWordCount'],
+    reason:
+      'the fixed-words rule Meta applies to template bodies; used in the module, exported for whatsapp-templates.test.ts',
+  },
+  {
+    file: 'packages/notifications/src/samples-order.ts',
+    names: ['figmaInvoiceLink'],
+    reason:
+      'the sample invoice link: no shipped code uses it, only contact-blocks.test.ts (delete it, or wire it up)',
+  },
+  {
+    file: 'packages/payments-cashfree/src/charges.ts',
+    names: ['settledBaseOf'],
+    reason:
+      'the rupees Cashfree settled a foreign payment at; used in the module, exported for charges.test.ts',
+  },
+  {
+    file: 'packages/payments-razorpay/src/razorpay.ts',
+    names: ['buildAbroadDisplayConfig'],
+    reason:
+      "the Razorpay window's methods for an order in a foreign currency; used in the module, exported for presentment.test.ts",
+  },
+  {
+    file: 'packages/plugin-affiliates/src/portal-activity.ts',
+    names: ['unitFor', 'periodsBetween', 'fillActivity'],
+    reason:
+      'the bar size, periods and sums of the affiliate activity chart; used in the module, exported for portal-activity.test.ts',
+  },
+  {
+    file: 'packages/plugin-back-in-stock/src/analytics.ts',
+    names: ['previousPeriod'],
+    reason:
+      'the equal-length period before the one shown; used in the module, exported for analytics.test.ts',
+  },
+  {
+    file: 'packages/plugin-gst-invoices/src/email-documents.ts',
+    names: ['testCopyLabel'],
+    reason:
+      'the subject words of a test copy of a document; used in the module, exported for order-states.test.ts',
+  },
+  {
+    file: 'packages/plugin-gst-invoices/src/record-without-details.ts',
+    names: ['recordWithoutDetails'],
+    reason:
+      'turns a queued draft into an invoice issued elsewhere without number or date; used in the module, exported for record-without-details.test.ts',
+  },
+  {
+    file: 'packages/plugin-gst-invoices/src/void-unshipped.ts',
+    names: ['voidable', 'docLabel'],
+    reason:
+      'which documents a cancel may touch and how each is named; used in the module, exported for void-unshipped.test.ts',
+  },
+  {
+    file: 'packages/plugin-social/src/automation-rules.ts',
+    names: ['postedRecently'],
+    reason:
+      'the no-repeat rule of social automations; used in the module, exported for automations.test.ts',
+  },
+  {
+    file: 'packages/plugin-social/src/caption-template.ts',
+    names: ['templateCaption'],
+    reason:
+      'the fixed caption used without AI; used in the module, exported for automations.test.ts',
+  },
+  {
+    file: 'packages/plugin-social/src/graph.ts',
+    names: ['appSecretProof', 'usageFromHeaders'],
+    reason:
+      "the app secret proof and the usage percentage read from Meta's headers; used in the module, exported for meta.test.ts",
+  },
+  {
+    file: 'packages/plugin-social/src/limits.ts',
+    names: ['IG_DAILY_LIMIT', 'INSTAGRAM_LINK_LINE'],
+    reason:
+      "Instagram's daily post limit and its link in bio line; used in the module, exported for scheduler.test.ts and automations.test.ts",
+  },
+  {
+    file: 'packages/plugin-social/src/stock-rules.ts',
+    names: ['isSoldOut'],
+    reason:
+      'the sold-out rule that skips a social post; used in the module, exported for scheduler.test.ts',
+  },
+  {
+    file: 'packages/shipping-delhivery/src/label-pickup.ts',
+    names: ['packingSlipRefusal'],
+    reason:
+      "Delhivery's own words on a packing slip with no PDF; used in the module, exported for label-errors-ist.test.ts",
+  },
+  {
+    file: 'packages/shipping-rapidshyp/src/order-info.ts',
+    names: ['readOrderInfo'],
+    reason:
+      "the shipment line read from RapidShyp's order answer; used in the module, exported for rapidshyp.test.ts",
+  },
+  {
+    file: 'packages/shipping-rapidshyp/src/rapidshyp.ts',
+    names: ['LABEL_RETRY_WAITS_MS'],
+    reason: 'the pauses between label asks; used in the module, exported for wallet-label.test.ts',
+  },
+  {
+    file: 'packages/shipping-rapidshyp/src/wallet.ts',
+    names: ['walletBalanceIn'],
+    reason:
+      'the wallet balance quoted in a RapidShyp remark; used in the module, exported for wallet-label.test.ts',
+  },
+  {
+    file: 'packages/shipping-rapidshyp/src/weight.ts',
+    names: ['expectedGrams', 'readWeight'],
+    reason:
+      'the weight RapidShyp should bill and the reading of what it applied; used in the module, exported for applied-weight.test.ts',
+  },
+  {
+    file: 'packages/shipping-shiprocket/src/billed.ts',
+    names: ['billedChargeOf'],
+    reason:
+      "the bill read from Shiprocket's order answer; used in the module, exported for billed.test.ts",
+  },
+  {
+    file: 'packages/shipping-shiprocket/src/booked.ts',
+    names: ['chargeOf'],
+    reason:
+      "the booked parcel's charge read from Shiprocket's answer; used in the module, exported for booked-cod.test.ts",
+  },
   {
     file: 'packages/core/src/store-search/questions.ts',
     names: ['STORE_SEARCH_QUESTIONS'],
