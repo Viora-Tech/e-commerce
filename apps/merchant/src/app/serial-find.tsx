@@ -23,10 +23,13 @@ export default function SerialFindScreen() {
   const all = useCopy(serialsCopy, serialsHi)
   const can = useCan()
   const flow = useSerialFind()
-  const scanner = useScanner((code) => {
-    if (code) flow.find(code)
-    else flow.refuse(all.scan.said.notSerial)
-  })
+  const scanner = useScanner(
+    (code) => {
+      if (code) flow.find(code)
+      else flow.refuse(all.scan.said.notSerial)
+    },
+    { serials: true },
+  )
 
   // Event handlers
   const handleNext = () => {

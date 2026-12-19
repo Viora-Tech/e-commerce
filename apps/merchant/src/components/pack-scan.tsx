@@ -28,11 +28,14 @@ export default function PackScan({ order, items, parcelId }: PackScanProps) {
   const router = useRouter()
   const canAdd = useCanAddSerials()
   const flow = usePackScan(order.id, parcelId, items, all.queued)
-  const scanner = useScanner((code) => {
-    // A card opened by typing stays until it is answered, also with a label in view.
-    const open = flow.busy || flow.answer !== null
-    if (open || !flow.read(code)) scanner.next()
-  })
+  const scanner = useScanner(
+    (code) => {
+      // A card opened by typing stays until it is answered, also with a label in view.
+      const open = flow.busy || flow.answer !== null
+      if (open || !flow.read(code)) scanner.next()
+    },
+    { serials: true },
+  )
 
   // Event handlers
   const handleBack = () => {

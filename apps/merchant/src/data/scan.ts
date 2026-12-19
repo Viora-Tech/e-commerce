@@ -4,6 +4,7 @@ export const scanCopy = {
   title: 'Scan a barcode',
   close: 'Close the scanner',
   torch: 'Torch',
+  zoom: 'Zoom in on a small code',
   hint: 'Hold steady · it reads on its own',
   open: 'Scan with the camera',
   type: 'Type the code',

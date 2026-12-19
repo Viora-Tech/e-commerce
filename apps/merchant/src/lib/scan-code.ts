@@ -26,6 +26,12 @@ export function codeSpellings(code: string): string[] {
 }
 
 /**
+ * EAN and UPC, the shop barcode of a product: every box of it carries the same one, so it is never
+ * a unit's serial. By the kind the camera reports (iPhones may say `org.gs1.EAN-13`).
+ */
+export const isShopBarcode = (kind: string): boolean => /ean|upc/i.test(kind)
+
+/**
  * Lets one code through once. The camera reports the same label many times a second, so a code is
  * read again only after it has been out of view; while a result is open (`held`) nothing is read.
  */

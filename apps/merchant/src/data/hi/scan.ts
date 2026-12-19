@@ -6,6 +6,7 @@ export const scanHi: Overlay<typeof scanCopy> = {
   title: 'बारकोड स्कैन करें',
   close: 'स्कैनर बंद करें',
   torch: 'टॉर्च',
+  zoom: 'छोटे कोड के लिए ज़ूम करें',
   hint: 'फ़ोन स्थिर रखें · कोड अपने आप पढ़ा जाएगा',
   open: 'कैमरे से स्कैन करें',
   type: 'कोड लिखें',

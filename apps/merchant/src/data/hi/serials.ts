@@ -60,6 +60,7 @@ export const serialsHi: Overlay<typeof serialsCopy> = {
       notSerial: 'यह सीरियल नंबर नहीं है। दूसरा लेबल स्कैन करें।',
     },
     hint: 'सीरियल नंबर को फ़्रेम में रखें',
+    shopBarcode: 'यह बारकोड हर डिब्बे पर एक जैसा होता है। सीरियल नंबर वाला लेबल स्कैन करें।',
     keepGoing: '{total} में से {n} स्कैन हुए · करते रहें',
     complete: 'सभी {n} स्कैन हो गए',
     edge: 'स्कैन हुए',

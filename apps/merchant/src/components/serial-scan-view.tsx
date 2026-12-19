@@ -26,8 +26,22 @@ type SerialScanViewProps = {
   children: ReactNode
 }
 
-/** Never the retail barcodes (EAN, UPC): every box of a product carries the same one. */
-const SERIAL_CODES: BarcodeType[] = ['code128', 'code39', 'code93', 'codabar', 'qr', 'datamatrix']
+/**
+ * The shop barcodes (EAN, UPC) are read only to say that they are not a serial: every box of a
+ * product carries the same one (`serials` in hooks/use-scanner.ts).
+ */
+const SERIAL_CODES: BarcodeType[] = [
+  'code128',
+  'code39',
+  'code93',
+  'codabar',
+  'qr',
+  'datamatrix',
+  'ean13',
+  'ean8',
+  'upc_a',
+  'upc_e',
+]
 
 /**
  * Scanning serials (Figma "Serial numbers · app" 1376:9385): the camera on top, the card in a
@@ -75,7 +89,7 @@ export default function SerialScanView({
       codes={SERIAL_CODES}
       eyebrow={eyebrow}
       title={title}
-      hint={hint}
+      hint={scanner.shopBarcode ? copy.shopBarcode : hint}
       high
       onClose={handleClose}
     >

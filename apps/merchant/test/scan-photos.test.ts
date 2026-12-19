@@ -1,7 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 import { needsWebSignIn, PHOTO_MAX_BYTES, photoProblem, photoType } from '../src/lib/photo-rules'
 import { type PhotoCalls, PhotoStopped, photoJob } from '../src/lib/photo-upload'
-import { cleanCode, codeSpellings, nextScan, OPEN_GATE, seeCode } from '../src/lib/scan-code'
+import {
+  cleanCode,
+  codeSpellings,
+  isShopBarcode,
+  nextScan,
+  OPEN_GATE,
+  seeCode,
+} from '../src/lib/scan-code'
 
 describe('a scanned code', () => {
   it('loses control characters and spaces around it, and nothing else', () => {
@@ -17,6 +24,17 @@ describe('a scanned code', () => {
     expect(codeSpellings('012345678905')).toEqual(['012345678905', '0012345678905'])
     expect(codeSpellings('8901234567890')).toEqual(['8901234567890'])
     expect(codeSpellings('CLW-AQ-01')).toEqual(['CLW-AQ-01'])
+  })
+})
+
+describe('a shop barcode', () => {
+  it('is told from a label that can hold a serial, on both phones', () => {
+    for (const kind of ['ean13', 'ean8', 'upc_a', 'upc_e', 'org.gs1.EAN-13']) {
+      expect(isShopBarcode(kind)).toBe(true)
+    }
+    for (const kind of ['code128', 'code39', 'qr', 'datamatrix', 'org.iso.Code128']) {
+      expect(isShopBarcode(kind)).toBe(false)
+    }
   })
 })
 

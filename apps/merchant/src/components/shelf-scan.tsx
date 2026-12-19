@@ -22,7 +22,7 @@ export default function ShelfScan({ item }: ShelfScanProps) {
   const all = useCopy(serialsCopy, serialsHi)
   const shelf = useShelfSave(item.variantId)
   const batch = useSerialBatch(shelfScans(item.variantId), { own: [item.sku] })
-  const scanner = useScanner(batch.scan, { every: true })
+  const scanner = useScanner(batch.scan, { every: true, serials: true })
 
   // Event handlers
   const handleSave = () => {

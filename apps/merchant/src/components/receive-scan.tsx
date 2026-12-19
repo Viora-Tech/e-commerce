@@ -38,7 +38,7 @@ export default function ReceiveScan({ po, line, location }: ReceiveScanProps) {
     own: [line.sku],
     paused: asking || receiving.received !== null,
   })
-  const scanner = useScanner(batch.scan, { every: true })
+  const scanner = useScanner(batch.scan, { every: true, serials: true })
 
   // Event handlers
   const handleBack = () => {

@@ -1,6 +1,6 @@
 import { type BarcodeType, CameraView } from 'expo-camera'
 import { StatusBar } from 'expo-status-bar'
-import { X, Zap } from 'lucide-react-native'
+import { X, Zap, ZoomIn } from 'lucide-react-native'
 import type { ReactNode } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -52,6 +52,7 @@ export default function ScanStage({
           style={StyleSheet.absoluteFill}
           facing="back"
           enableTorch={scanner.torch}
+          zoom={scanner.zoom}
           barcodeScannerSettings={{ barcodeTypes: codes }}
           onBarcodeScanned={scanner.handleScanned}
           onMountError={scanner.handleBroken}
@@ -95,6 +96,12 @@ export default function ScanStage({
               {title}
             </Text>
           </View>
+          <ScanButton
+            icon={ZoomIn}
+            label={copy.zoom}
+            on={scanner.zoom > 0}
+            onPress={scanner.cycleZoom}
+          />
           <ScanButton
             icon={Zap}
             label={copy.torch}

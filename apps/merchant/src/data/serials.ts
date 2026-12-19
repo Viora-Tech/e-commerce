@@ -62,6 +62,7 @@ export const serialsCopy = {
       notSerial: 'That is not a serial number. Scan the other label.',
     },
     hint: 'Hold the serial number in the frame',
+    shopBarcode: 'This barcode is the same on every box. Scan the serial number label.',
     keepGoing: '{n} of {total} scanned · keep going',
     complete: 'All {n} scanned',
     edge: 'Scanned',
