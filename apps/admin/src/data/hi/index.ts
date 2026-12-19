@@ -211,6 +211,7 @@ import seoAssistant from './seo-assistant'
 import seoHealth from './seo-health'
 import seoKeywords from './seo-keywords'
 import seoReport from './seo-report'
+import serials from './serials'
 import sesSetup from './ses-setup'
 import settings from './settings'
 import settingsRows from './settings-rows'
@@ -497,6 +498,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...searchFilters,
   ...searchConsole,
   ...seoReport,
+  ...serials,
   ...seoAssistant,
   ...seoKeywords,
   ...umami,

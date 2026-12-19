@@ -4,6 +4,7 @@ import type {
   OrderLifecycleStatus,
   OrderPaymentStatus,
 } from '@commerce/core/order-status'
+import type { SerialStatus } from '@commerce/core/serials'
 import {
   CancelCircle,
   CircleCheck,
@@ -37,6 +38,7 @@ import { productsListContent } from '@/data/products'
 import { type InboundShipmentStatus, inboundShipmentsContent } from '@/data/purchasing'
 import { returnsContent } from '@/data/returns'
 import { reviewsContent } from '@/data/reviews'
+import { serialsContent } from '@/data/serials'
 import { shipmentPanelContent } from '@/data/shipping'
 import { shopifyImportContent } from '@/data/shopify-import'
 import { staffContent } from '@/data/staff'
@@ -196,6 +198,14 @@ const STATUS = {
     in_transit: entry(transfersContent.status.in_transit, 'accent'),
     received: entry(transfersContent.status.received, 'success'),
   } satisfies Record<TransferStatus, StatusEntry>,
+  /** Stock › Serial numbers: where one unit is. */
+  serial: {
+    in_stock: entry(serialsContent.status.in_stock, 'info'),
+    sold: entry(serialsContent.status.sold, 'success'),
+    replaced: entry(serialsContent.status.replaced, 'error'),
+    returned: entry(serialsContent.status.returned, 'pending'),
+    written_off: entry(serialsContent.status.written_off, 'neutral'),
+  } satisfies Record<SerialStatus, StatusEntry>,
   stock: {
     inStock: entry(homeContent.bestSelling.inStock, 'success'),
     outOfStock: entry(homeContent.bestSelling.outOfStock, 'error'),

@@ -3,6 +3,7 @@ import { orderDetailContent } from '@/data/order-detail'
 import { ordersContent } from '@/data/orders'
 import { productsListContent } from '@/data/products'
 import { reviewsContent } from '@/data/reviews'
+import { serialsContent } from '@/data/serials'
 import { shipmentPanelContent } from '@/data/shipping'
 import { shopifyImportContent } from '@/data/shopify-import'
 import { localize } from '@/lib/copy'
@@ -22,6 +23,7 @@ const SOURCES: readonly unknown[] = [
   reviewsContent,
   homeContent,
   shopifyImportContent,
+  serialsContent,
 ]
 
 function collect(en: unknown, local: unknown, into: Map<string, string>) {

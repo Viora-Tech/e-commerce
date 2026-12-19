@@ -47,7 +47,7 @@ const filters = z.object({
   productId: z.uuid().optional(),
   locationId: z.uuid().optional(),
   purchaseOrderId: z.uuid().optional(),
-  sort: z.enum(['newest', 'oldest', 'serial']).optional(),
+  sort: z.enum(['newest', 'oldest', 'serial', 'serial_desc']).optional(),
 })
 
 const packing = z.object({

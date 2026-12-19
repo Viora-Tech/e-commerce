@@ -32,6 +32,7 @@ export const hindiPageNames: Record<string, { title: string; body?: string }> = 
   '/products/collections': { title: 'कलेक्शन' },
   '/stock': { title: 'स्टॉक' },
   '/stock/inventory': { title: 'इन्वेंटरी' },
+  '/stock/serial-numbers': { title: 'सीरियल नंबर' },
   '/stock/purchase-orders': { title: 'परचेज़ ऑर्डर' },
   '/stock/transfers': { title: 'ट्रांसफ़र' },
   '/stock/inbound-shipments': { title: 'आने वाली खेप' },

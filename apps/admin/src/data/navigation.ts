@@ -137,6 +137,7 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: Boxes,
         permission: permissions.INVENTORY_READ,
         children: [
+          { href: routes.stock.serialNumbers(), label: 'Serial numbers' },
           { href: routes.stock.purchaseOrders(), label: 'Purchase orders' },
           { href: routes.stock.inboundShipments(), label: 'Inbound shipments' },
           { href: routes.stock.suppliers(), label: 'Suppliers' },

@@ -18,12 +18,17 @@ import ClaimCustomerCard from './claim-customer-card'
 import ClaimForm from './claim-form'
 import ClaimOrderCard from './claim-order-card'
 
+type CreateClaimPageProps = {
+  /** Opened from a unit's page: its order, product and serial are filled in. */
+  start?: { orderId: string; variantId: string | null; serial: string } | null
+}
+
 /** Orders → Returns → Create claim: staff open a warranty claim for a customer who asked. */
-export default function CreateClaimPage() {
+export default function CreateClaimPage({ start = null }: CreateClaimPageProps) {
   // Hooks
   const copy = useCopy(createClaimContent)
   const { title: back } = useCopy(returnsContent)
-  const [orderId, setOrderId] = useState<string | null>(null)
+  const [orderId, setOrderId] = useState<string | null>(start?.orderId ?? null)
   const { data, failed, loading, retry } = useLoad(
     () => (orderId ? api.aftercare.getClaimOrder({ orderId }) : Promise.resolve(null)),
     [orderId],
@@ -67,7 +72,13 @@ export default function CreateClaimPage() {
             ) : (
               <ClaimOrderCard picked={picked} onPick={setOrderId} />
             )}
-            {picked ? <ClaimForm key={picked.order.id} picked={picked} /> : null}
+            {picked ? (
+              <ClaimForm
+                key={picked.order.id}
+                picked={picked}
+                start={start?.orderId === picked.order.id ? start : null}
+              />
+            ) : null}
           </>
         )
       }

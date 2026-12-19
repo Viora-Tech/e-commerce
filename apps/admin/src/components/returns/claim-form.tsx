@@ -21,22 +21,29 @@ import ClaimMediaField from './claim-media-field'
 import type { ClaimMedia, ClaimOrder } from './claim-types'
 import { useReturnAction } from './use-return-action'
 
-type ClaimFormProps = { picked: ClaimOrder }
+type ClaimFormProps = {
+  picked: ClaimOrder
+  /** The unit it is about, when opened from that unit's page. */
+  start?: { variantId: string | null; serial: string } | null
+}
 
 const BACK = ['courier', 'customer', 'later'] as const
 type Back = (typeof BACK)[number]
 const BACK_ICON: Record<Back, IconComponent> = { courier: Truck, customer: Package, later: Clock }
 
 /** Which item, what is wrong and how it comes back. The shop may claim past the end date. */
-export default function ClaimForm({ picked }: ClaimFormProps) {
+export default function ClaimForm({ picked, start = null }: ClaimFormProps) {
   // Hooks
   const copy = useCopy(createClaimContent)
   const { problem: words } = useCopy(warrantyDetailContent)
   const fmt = useFormat()
   const router = useRouter()
-  const [lineId, setLineId] = useState(() => picked.lines.find((l) => l.claimable > 0)?.id ?? null)
+  const [lineId, setLineId] = useState(() => {
+    const open = picked.lines.filter((l) => l.claimable > 0)
+    return (open.find((l) => l.variantId === start?.variantId) ?? open[0])?.id ?? null
+  })
   const [problem, setProblem] = useState<WarrantyProblem>('not_on')
-  const [serial, setSerial] = useState('')
+  const [serial, setSerial] = useState(start?.serial ?? '')
   const [note, setNote] = useState('')
   const [media, setMedia] = useState<ClaimMedia[]>([])
   const [back, setBack] = useState<Back>('courier')

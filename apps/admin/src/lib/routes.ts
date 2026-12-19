@@ -98,7 +98,11 @@ export const routes = {
     returnDetail: (returnId: string) => `/orders/returns/${id(returnId)}`,
     /** Warranty claims waiting for a brand's answer. */
     brandClaims: () => '/orders/returns/brand-claims',
-    newWarrantyClaim: () => '/orders/returns/new-claim',
+    /** `from` starts it on that order, with the serial filled in (a unit's own page). */
+    newWarrantyClaim: (from?: { orderId: string; variantId: string; serial: string }) =>
+      from
+        ? `/orders/returns/new-claim?${new URLSearchParams({ order: from.orderId, variant: from.variantId, serial: from.serial })}`
+        : '/orders/returns/new-claim',
   },
 
   products: {
@@ -140,6 +144,9 @@ export const routes = {
   stock: {
     home: () => '/stock',
     inventory: () => '/stock/inventory',
+    /** Every unit scanned in and where it is now. */
+    serialNumbers: () => '/stock/serial-numbers',
+    serialNumber: (unitId: string) => `/stock/serial-numbers/${id(unitId)}`,
     purchaseOrders: () => '/stock/purchase-orders',
     newPurchaseOrder: () => '/stock/purchase-orders/new',
     purchaseOrder: (purchaseOrderId: string) => `/stock/purchase-orders/${id(purchaseOrderId)}`,

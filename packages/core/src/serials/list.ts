@@ -18,7 +18,7 @@ export type SerialListFilter = {
   productId?: string | undefined
   locationId?: string | undefined
   purchaseOrderId?: string | undefined
-  sort?: 'newest' | 'oldest' | 'serial' | undefined
+  sort?: 'newest' | 'oldest' | 'serial' | 'serial_desc' | undefined
   page?: number | undefined
   perPage?: number | undefined
 }
@@ -63,9 +63,11 @@ const filterSql = (ctx: StoreContext, f: SerialListFilter, viewer: SerialViewer)
 const orderBy = (sort: SerialListFilter['sort']) =>
   sort === 'serial'
     ? [asc(serialUnit.serialKey), asc(serialUnit.id)]
-    : sort === 'oldest'
-      ? [asc(serialUnit.createdAt), asc(serialUnit.id)]
-      : [desc(serialUnit.createdAt), desc(serialUnit.id)]
+    : sort === 'serial_desc'
+      ? [desc(serialUnit.serialKey), desc(serialUnit.id)]
+      : sort === 'oldest'
+        ? [asc(serialUnit.createdAt), asc(serialUnit.id)]
+        : [desc(serialUnit.createdAt), desc(serialUnit.id)]
 
 /** A page of units, and how many of the same search and filters are on each tab. */
 export async function listSerials(
