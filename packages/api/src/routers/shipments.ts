@@ -17,9 +17,6 @@ import {
   listPickupOptionsForStore,
   listPickupsForStore,
   listUnpickedForStore,
-  listWalletCards,
-  recordWallet,
-  refreshWallet,
   resolveOrderNumbers,
   schedulePickupForStore,
 } from '../services/shipments-operations.service'
@@ -38,6 +35,7 @@ import { courierChargeProcedures } from './shipments-charges'
 import { courierAppProcedures, pickupTime } from './shipments-courier'
 import { lostParcelProcedures } from './shipments-lost'
 import { printProcedures } from './shipments-print'
+import { walletProcedures } from './shipments-wallets'
 import { trackingNumberInput } from './tracking-input'
 
 const ndrAction = z.enum(['reattempt', 'change_address', 'rto'])
@@ -394,30 +392,7 @@ export const shipmentsRouter = {
       )
     }),
 
-  /** One card per connected courier - each has its own account and balance. */
-  wallets: can(permissions.ORDERS_READ).handler(async ({ context }) => {
-    const { shipping } = await storeRegistries(context.tx, context.scope.storeId)
-    return listWalletCards(context.tx, context.scope.storeId, shipping, settingsSecret())
-  }),
-
-  refreshWallet: can(permissions.ORDERS_FULFIL)
-    .input(
-      z.object({
-        providerId: z.string().min(1),
-        lowBalanceThresholdPaise: z.number().int().min(0).optional(),
-      }),
-    )
-    .handler(async ({ context, input }) => {
-      const { shipping } = await storeRegistries(context.tx, context.scope.storeId)
-      return refreshWallet(
-        context.tx,
-        context.scope.storeId,
-        shipping,
-        settingsSecret(),
-        input.providerId,
-        input.lowBalanceThresholdPaise,
-      )
-    }),
+  ...walletProcedures,
 
   /**
    * Correct a shipment's tracking number, courier or tracking link. A courier-booked one only
@@ -489,19 +464,5 @@ export const shipmentsRouter = {
       return new File([label.bytes as Uint8Array<ArrayBuffer>], label.name, {
         type: 'application/pdf',
       })
-    }),
-
-  recordWalletBalance: can(permissions.ORDERS_FULFIL)
-    .input(z.object({ providerId: z.string().min(1), balancePaise: z.number().int().min(0) }))
-    .handler(async ({ context, input }) => {
-      const { shipping } = await storeRegistries(context.tx, context.scope.storeId)
-      return recordWallet(
-        context.tx,
-        context.scope.storeId,
-        shipping,
-        settingsSecret(),
-        input.providerId,
-        input.balancePaise,
-      )
     }),
 }
