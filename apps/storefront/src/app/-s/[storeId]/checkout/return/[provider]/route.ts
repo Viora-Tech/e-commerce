@@ -5,7 +5,7 @@ import { logger } from '@commerce/observability/logging'
 import { eq } from 'drizzle-orm'
 import type { NextRequest } from 'next/server'
 import { nudgeOutbox } from '@/lib/outbox'
-import { storePaymentProviders } from '@/lib/payments'
+import { storeStartedPaymentProviders } from '@/lib/payments'
 import { clientIp, rateLimited } from '@/lib/rate-limit'
 import { redirectTo } from '@/lib/redirect'
 import { withEvlog } from '@/lib/request-log'
@@ -56,7 +56,7 @@ async function handleReturn(request: NextRequest, { params }: Params) {
   const fields = await returnFields(request)
 
   const outcome = await inStore(storeId, async (tx) => {
-    const providers = await storePaymentProviders(tx, storeId)
+    const providers = await storeStartedPaymentProviders(tx, storeId)
     const provider = providers.find((p) => p.id === providerId)
     const ret = provider?.parseReturn?.(fields)
     if (!provider || !ret) return null

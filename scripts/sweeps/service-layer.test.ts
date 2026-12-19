@@ -84,6 +84,12 @@ const ALLOWLIST: AllowEntry[] = [
       "step-up re-auth (A5) stamps Better Auth's own session, passkey and verification tables, which the auth package owns (platform-level, no RLS)",
   },
   {
+    path: 'packages/auth/src/mobile-tokens.ts',
+    exact: true,
+    reason:
+      "the mobile app's token sign-in owns its mobile_session / mobile_refresh_token tables and closes Better Auth's own session row (platform-level auth tables, no RLS)",
+  },
+  {
     path: 'apps/admin/src/app/api/health/route.ts',
     exact: true,
     reason:
@@ -126,7 +132,6 @@ const ALLOWLIST: AllowEntry[] = [
     exact: true,
     reason: STOREFRONT_PAGE,
   },
-  { path: 'apps/storefront/src/app/-s/[storeId]/layout.tsx', exact: true, reason: STOREFRONT_PAGE },
   {
     path: 'apps/storefront/src/app/-s/[storeId]/llms.txt/route.ts',
     exact: true,
@@ -299,6 +304,7 @@ const ALLOWLIST: AllowEntry[] = [
   { path: 'apps/worker/src/store-export.ts', exact: true, reason: WORKER },
   { path: 'apps/worker/src/home-cards.ts', exact: true, reason: WORKER },
   { path: 'apps/worker/src/review-summaries.ts', exact: true, reason: WORKER },
+  { path: 'apps/worker/src/cart-suggestions.ts', exact: true, reason: WORKER },
   { path: 'apps/worker/src/theme-screenshot.ts', exact: true, reason: WORKER },
   {
     path: 'packages/api/src/procedures/store.ts',
@@ -364,6 +370,8 @@ const ALLOWLIST: AllowEntry[] = [
   { path: 'packages/plugin-reviews/src/store-settings.ts', exact: true, reason: PLUGIN },
   { path: 'packages/plugin-reviews/src/storefront.ts', exact: true, reason: PLUGIN },
   { path: 'packages/plugin-reviews/src/submit.ts', exact: true, reason: PLUGIN },
+  { path: 'packages/plugin-gst-invoices/src/challan-rules.ts', exact: true, reason: PLUGIN },
+  { path: 'packages/plugin-gst-invoices/src/challan.ts', exact: true, reason: PLUGIN },
   { path: 'packages/plugin-gst-invoices/src/credit-notes.ts', exact: true, reason: PLUGIN },
   { path: 'packages/plugin-gst-invoices/src/edit-invoice.ts', exact: true, reason: PLUGIN },
   { path: 'packages/plugin-gst-invoices/src/issue.ts', exact: true, reason: PLUGIN },
@@ -373,7 +381,6 @@ const ALLOWLIST: AllowEntry[] = [
   { path: 'packages/plugin-gst-invoices/src/order-edit.ts', exact: true, reason: PLUGIN },
   { path: 'packages/plugin-gst-invoices/src/parcels.ts', exact: true, reason: PLUGIN },
   { path: 'packages/plugin-gst-invoices/src/periods.ts', exact: true, reason: PLUGIN },
-  { path: 'packages/plugin-gst-invoices/src/plugin.ts', exact: true, reason: PLUGIN },
   { path: 'packages/plugin-gst-invoices/src/queue.ts', exact: true, reason: PLUGIN },
   { path: 'packages/plugin-gst-invoices/src/sales-register.ts', exact: true, reason: PLUGIN },
   { path: 'packages/plugin-gst-invoices/src/queue-status.ts', exact: true, reason: PLUGIN },

@@ -249,6 +249,7 @@ export const editTrackingContent = {
   trackingUrl: 'Tracking link',
   trackingUrlPlaceholder: 'https://',
   linkNeedsNumber: 'Add the tracking number too — the link is only saved with it.',
+  linkNoNumber: 'This link has no tracking number in it. Enter the tracking number.',
   cancel: 'Cancel',
   save: 'Save',
   saved: 'Tracking details saved',

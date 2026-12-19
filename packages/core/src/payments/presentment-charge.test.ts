@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: presentment charge tests — WHAT: what is charged and refunded in a market currency / WHY: a part payment or refund must be in proportion to the rupee amount */
 import { describe, expect, it } from 'vitest'
 import {
   attemptPresentment,

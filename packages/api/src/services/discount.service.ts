@@ -1,4 +1,10 @@
-import { CommerceError, type DiscountInput, discountType, normaliseCode } from '@commerce/core'
+import {
+  CommerceError,
+  type DiscountInput,
+  discountType,
+  normaliseCode,
+  QUANTITY_BREAKS_MANAGER,
+} from '@commerce/core'
 import type {
   DiscountBxgy,
   DiscountCombinesWith,
@@ -48,6 +54,8 @@ type DiscountListItem = {
   type: DiscountType
   /** Combo deal: its combos, for the Value column ("3 combos"); null for other types. */
   combos: DiscountCombo[] | null
+  /** A quantity deal: how many tiers it has; null for every other discount. */
+  tierCount: number | null
   /** How many products or collections `appliesTo` narrows to (0 for `all`). */
   appliesToCount: number
   minSubtotalPaise: number | null
@@ -67,6 +75,8 @@ type DiscountListItem = {
   startsAt: Date | null
   endsAt: Date | null
   status: 'active' | 'disabled'
+  /** The app that keeps it (the cart drawer); it can only be changed there. */
+  managedBy: string | null
   lifecycle: DiscountLifecycle
   createdAt: Date
   usage: DiscountUsageSummary
@@ -196,6 +206,7 @@ export async function listDiscounts(
       productValues: r.productValues,
       type: r.type,
       combos: r.combos,
+      tierCount: r.tiers?.length ?? null,
       appliesToCount: r.appliesTo === 'all' ? 0 : r.appliesToIds.length,
       minSubtotalPaise: r.minSubtotalPaise,
       minQuantity: r.minQuantity,
@@ -211,6 +222,7 @@ export async function listDiscounts(
       startsAt: r.startsAt,
       endsAt: r.endsAt,
       status: r.status,
+      managedBy: r.managedBy,
       lifecycle: lifecycleOf(r, now),
       createdAt: r.createdAt,
       usage: usage.get(r.id) ?? EMPTY_USAGE,
@@ -306,10 +318,16 @@ export class DiscountCodeTaken extends Error {
   }
 }
 
-/** An app owns this discount (the Cart drawer's reward tiers): only the app changes it. */
+/** Apps that own discounts, as the merchant knows them. */
+const MANAGER_NAMES: Record<string, string> = {
+  [QUANTITY_BREAKS_MANAGER]: 'Quantity breaks',
+}
+
+/** An app owns this discount (a reward tier, a quantity deal): only the app changes it. */
 export class DiscountManaged extends CommerceError {
-  constructor() {
-    super('DISCOUNT_MANAGED', 'This discount belongs to the Cart drawer app. Change it there.')
+  constructor(managedBy: string) {
+    const app = MANAGER_NAMES[managedBy] ?? 'Cart drawer'
+    super('DISCOUNT_MANAGED', `This discount belongs to the ${app} app. Change it there.`)
   }
 }
 
@@ -318,7 +336,7 @@ async function assertNotManaged(tx: StoreTx, id: string) {
     .select({ managedBy: discount.managedBy })
     .from(discount)
     .where(eq(discount.id, id))
-  if (row?.managedBy) throw new DiscountManaged()
+  if (row?.managedBy) throw new DiscountManaged(row.managedBy)
 }
 
 export async function assertCodeFree(tx: StoreTx, code: string | null, exceptId?: string) {
@@ -379,6 +397,8 @@ export async function deleteDiscount(
 export async function duplicateDiscount(tx: StoreTx, id: string) {
   const [source] = await tx.select().from(discount).where(eq(discount.id, id))
   if (!source) return null
+  // A quantity deal's tiers have no field in the discount form: it is copied in its app.
+  if (source.managedBy && source.tiers?.length) throw new DiscountManaged(source.managedBy)
   let code: string | null = null
   if (source.code) {
     const base = `${source.code}-COPY`

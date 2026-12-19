@@ -52,6 +52,7 @@ export const assistantContent = {
       analyticsQuery: 'Ran a store numbers query',
       sectionSettings: 'Read a page section',
       findImages: 'Found store pictures',
+      storeSearch: 'Searched your store pages and answers',
     } as Record<string, string>,
   },
 
@@ -65,6 +66,12 @@ export const assistantContent = {
     products: 'Products',
     collections: 'Collections',
   } as Record<string, string>,
+
+  /** Chips for the store text an answer quoted (store search): the title, or the kind before it. */
+  searchSources: {
+    knowledge: (title: string) => `Knowledge base: ${title}`,
+    reply: 'Past team reply',
+  },
 
   /** Questions offered under an answer, picked by the lookups it used. */
   followUps: {
@@ -149,6 +156,7 @@ export const assistantContent = {
     listCollections: 'collections',
     orderDetails: 'the order',
     analyticsQuery: 'store numbers',
+    storeSearch: 'your store pages',
   } as Record<string, string>,
 
   card: {

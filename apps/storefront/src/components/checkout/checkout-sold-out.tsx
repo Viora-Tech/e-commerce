@@ -51,7 +51,7 @@ export default function CheckoutSoldOut({ lines, others, email, phone }: Checkou
   const canNotify = email !== '' || phone !== ''
 
   return (
-    <div data-sold-out className="flex flex-col gap-6">
+    <div id="checkout-sold-out" data-sold-out className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
         <h2 className={`${CK_HEADING} text-[1.875rem]! leading-9! font-bold!`}>
           {content.heading(lines.length)}

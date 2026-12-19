@@ -33,13 +33,17 @@ export default function BlocksHeroBackdrop({
   const url = image?.url?.trim() ?? ''
   if (!url && !src) return null
   const opacity = Math.max(0, Math.min(typeof overlay === 'number' ? overlay : 40, 90)) / 100
+  // The editor asks for alt text "read out by screen readers": with some, the picture is read;
+  // without, it stays decorative.
+  const alt = image?.alt?.trim() ?? ''
 
   return (
-    <div aria-hidden className="absolute inset-0 overflow-hidden">
+    <div className="absolute inset-0 overflow-hidden">
       {url ? (
         <img
           src={url}
-          alt=""
+          alt={alt}
+          aria-hidden={alt ? undefined : true}
           loading={lazy ? 'lazy' : undefined}
           className="size-full object-cover"
         />
@@ -52,10 +56,11 @@ export default function BlocksHeroBackdrop({
           muted
           loop
           playsInline
+          aria-hidden
           className="absolute inset-0 size-full object-cover motion-reduce:hidden"
         />
       ) : null}
-      <div className="absolute inset-0 bg-black" style={{ opacity }} />
+      <div aria-hidden className="absolute inset-0 bg-black" style={{ opacity }} />
     </div>
   )
 }

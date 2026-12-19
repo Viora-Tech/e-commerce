@@ -11,7 +11,7 @@ import {
 } from './settings'
 
 /** The dashboard's date ranges, in days; `all` is since they joined. */
-export const PORTAL_RANGES = ['7d', '30d', '90d', 'all'] as const
+const PORTAL_RANGES = ['7d', '30d', '90d', 'all'] as const
 export type PortalRange = (typeof PORTAL_RANGES)[number]
 
 /** `?range=` as given, or the 30-day default. */

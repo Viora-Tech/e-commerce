@@ -4,7 +4,7 @@ import type { TemplateSection } from '@commerce/core/theme'
 import { AiIcon, CheckIcon, LinkIcon, X } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { RichTextMenu, type RichtextField } from '@puckeditor/core'
-import { type FormEvent, type KeyboardEvent, useState } from 'react'
+import { type KeyboardEvent, useState } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { requestAskAi } from '@/lib/customize-canvas-events'
@@ -27,7 +27,7 @@ type InlineFormatMenuProps = Parameters<NonNullable<RichtextField['renderInlineM
  * (`field-format-menu.tsx`, frame 58): a bulleted list too, Rewrite at the far end, and the rest
  * of the formatting behind ⋯ (`RichtextMoreMenu`). The buttons are ours in Hugeicons glyphs
  * (`RichtextFormatControls`), not Puck's built-in ones. The link
- * form lives inside the menu (`data-puck-rte-menu`), so typing in it keeps the text selected
+ * field lives inside the menu (`data-puck-rte-menu`), so typing in it keeps the text selected
  * and the menu open. Links take the same targets the link picker accepts (`normalisePastedUrl`).
  */
 export default function InlineFormatMenu({
@@ -54,8 +54,7 @@ export default function InlineFormatMenu({
     setDraft(null)
     editor?.commands.focus()
   }
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
+  const handleApply = () => {
     if (!editor || draft === null) return
     if (!draft.trim()) {
       editor.chain().focus().extendMarkRange('link').unsetLink().run()
@@ -84,6 +83,11 @@ export default function InlineFormatMenu({
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     e.stopPropagation()
     if (e.key === 'Escape') handleClose()
+    if (e.key !== 'Enter') return
+    // No <form> here: the panel's toolbar sits inside Puck's fields form, and a nested form's
+    // Enter sent the whole editor page away.
+    e.preventDefault()
+    handleApply()
   }
 
   // Render logic
@@ -126,7 +130,7 @@ export default function InlineFormatMenu({
         {panel ? <RichtextMoreMenu editor={editor} readOnly={readOnly} /> : null}
       </RichTextMenu.Group>
       {draft === null ? null : (
-        <form onSubmit={handleSubmit} className="flex items-center gap-0.5 pl-1">
+        <div className="flex items-center gap-0.5 pl-1">
           <input
             // biome-ignore lint/a11y/noAutofocus: the field opens because the link button was pressed.
             autoFocus
@@ -141,7 +145,12 @@ export default function InlineFormatMenu({
             aria-invalid={invalid}
             className="h-6 w-56 rounded-md border border-input bg-transparent px-2 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-foreground aria-invalid:border-danger"
           />
-          <button type="submit" aria-label={copy.applyLink} title={copy.applyLink}>
+          <button
+            type="button"
+            onClick={handleApply}
+            aria-label={copy.applyLink}
+            title={copy.applyLink}
+          >
             <CheckIcon aria-hidden weight="regular" />
           </button>
           {active ? (
@@ -163,7 +172,7 @@ export default function InlineFormatMenu({
               <X aria-hidden weight="regular" />
             </button>
           )}
-        </form>
+        </div>
       )}
     </RichTextMenu>
   )

@@ -148,3 +148,56 @@ describe('withChange', () => {
     expect(after.button).toEqual({ label: 'Shop now', href: '/products/maki' })
   })
 })
+
+describe('applyThemeEdits · blocks inside a native section', () => {
+  const nested = (): CustomizeDoc => ({
+    root: { props: {} },
+    content: [
+      section('BlocksSection', {
+        id: 'BlocksSection-1',
+        content: [
+          {
+            type: 'BlocksGroup',
+            props: {
+              id: 'BlocksGroup-1',
+              content: [
+                {
+                  type: 'BlocksText',
+                  props: { id: 'BlocksText-1', body: '<p>Old</p>', tone: 'full' },
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    ],
+    zones: {},
+  })
+
+  it('rewrites a Text block two slots deep, keeping its other props', () => {
+    const result = applyThemeEdits(nested(), [
+      change({
+        sectionId: 'BlocksSection-1',
+        blockId: 'BlocksText-1',
+        setting: 'body',
+        kind: 'richtext',
+        value: 'Fresh words',
+      }),
+    ])
+    expect(result.applied).toBe(1)
+    expect(result.missing).toEqual([])
+    type Items = { props: Record<string, unknown> }[]
+    const section = result.doc.content[0]?.props as unknown as { content: Items } | undefined
+    const group = section?.content[0]
+    const text = ((group?.props.content ?? []) as Items)[0]
+    expect(text?.props).toEqual({ id: 'BlocksText-1', body: '<p>Fresh words</p>', tone: 'full' })
+  })
+
+  it('reports a nested block that is gone as missing', () => {
+    const result = applyThemeEdits(nested(), [
+      change({ sectionId: 'BlocksSection-1', blockId: 'Gone-1', setting: 'body' }),
+    ])
+    expect(result.applied).toBe(0)
+    expect(result.missing).toHaveLength(1)
+  })
+})

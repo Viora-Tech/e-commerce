@@ -2,11 +2,11 @@
 
 import { Input } from '@commerce/ui/shadcn/input'
 import { Switch } from '@commerce/ui/shadcn/switch'
+import ChoiceSelect from '@/components/apps/shared/choice-select'
 import SettingsRow from '@/components/settings/settings-row'
 import { socialSetupContent } from '@/data/social-setup'
 import { useCopy } from '@/hooks/use-copy'
 import type { CaptionStyleForm } from './automation-form'
-import SocialSelect from './social-select'
 import { CAPTION_TONES } from './social-types'
 
 type CaptionStyleFieldsProps = {
@@ -30,7 +30,7 @@ export default function CaptionStyleFields({ idPrefix, value, onChange }: Captio
   return (
     <>
       <SettingsRow label={a.captionMode} description={a.modeHelp} htmlFor={`${idPrefix}-mode`}>
-        <SocialSelect
+        <ChoiceSelect
           id={`${idPrefix}-mode`}
           value={value.mode}
           onChange={(v) => handlePatch({ mode: v as CaptionStyleForm['mode'] })}
@@ -41,7 +41,7 @@ export default function CaptionStyleFields({ idPrefix, value, onChange }: Captio
         />
       </SettingsRow>
       <SettingsRow label={a.tone} htmlFor={`${idPrefix}-tone`}>
-        <SocialSelect
+        <ChoiceSelect
           id={`${idPrefix}-tone`}
           value={value.tone}
           onChange={(v) => handlePatch({ tone: v as CaptionStyleForm['tone'] })}
@@ -49,7 +49,7 @@ export default function CaptionStyleFields({ idPrefix, value, onChange }: Captio
         />
       </SettingsRow>
       <SettingsRow label={a.emoji} htmlFor={`${idPrefix}-emoji`}>
-        <SocialSelect
+        <ChoiceSelect
           id={`${idPrefix}-emoji`}
           value={value.emoji}
           onChange={(v) => handlePatch({ emoji: v as CaptionStyleForm['emoji'] })}
@@ -57,7 +57,7 @@ export default function CaptionStyleFields({ idPrefix, value, onChange }: Captio
         />
       </SettingsRow>
       <SettingsRow label={a.hashtagCount} htmlFor={`${idPrefix}-tags`}>
-        <SocialSelect
+        <ChoiceSelect
           id={`${idPrefix}-tags`}
           value={String(value.hashtagCount)}
           onChange={(v) => handlePatch({ hashtagCount: Number(v) })}

@@ -17,6 +17,8 @@ export const SURFACE_RADIUS = {
   card: 'calc(var(--radius) * 1.5)',
   panel: 'calc(var(--radius) * 2)',
   button: 'var(--radius)',
+  banner: 'calc(var(--radius) * 2)',
+  row: 'var(--radius)',
 } as const
 export type Surface = keyof typeof SURFACE_RADIUS
 
@@ -26,9 +28,13 @@ export const SURFACE: Record<Surface, string> = {
   /** The button colours, for a group that looks like one inside something already linked. */
   button:
     'rounded-(--radius) bg-(--button,var(--primary)) text-(--foreground) [--foreground:var(--button-foreground,var(--primary-foreground))]',
+  /** A page's opening panel: light from two corners, its inside space growing with the window. */
+  banner: `${SURFACE_BASE} w-full overflow-hidden rounded-[calc(var(--radius)*2)] bg-[radial-gradient(55%_140%_at_92%_0%,color-mix(in_srgb,var(--primary)_15%,transparent),transparent_70%),radial-gradient(40%_90%_at_0%_100%,color-mix(in_srgb,var(--primary)_15%,transparent),transparent_70%)] p-[clamp(1.25rem,3vw,3rem)]`,
+  /** A line inside a card, on the page's own colour. */
+  row: 'rounded-(--radius) border-[length:var(--border-width,0.0625rem)] border-solid border-(--border) bg-(--background) text-(--foreground)',
 }
 export const surfaceOf = (value: unknown): Surface | undefined =>
-  value === 'card' || value === 'panel' || value === 'button' ? value : undefined
+  typeof value === 'string' && Object.hasOwn(SURFACE, value) ? (value as Surface) : undefined
 
 /** A faint light of the accent colour, from one side of the group. */
 export const GROUP_GLOW = {
@@ -56,8 +62,17 @@ const TIGHT_SIZE: Partial<Record<TypePreset, string>> = {
 }
 const LARGER = `${TIGHT} text-[clamp(2.25rem,1.4rem+3.6vw,5rem)]! leading-[1.1]!`
 const SMALLER = `${TIGHT} text-[clamp(1.75rem,1.3rem+2vw,3rem)]! leading-[1.2]!`
+const WIDER = `${TIGHT} text-[clamp(2rem,1.3rem+2.8vw,4rem)]! leading-[1.05]!`
+/** Over a picture as tall as the window. */
+const STAGE = `${TIGHT} text-[clamp(2.5rem,1.4rem+4.2vw,5.75rem)]! leading-[1.02]! tracking-[-0.04em]!`
 
-export type HeadingLook = 'tight' | 'tightLarge' | 'tightSmall' | 'cardName'
+export type HeadingLook =
+  | 'tight'
+  | 'tightLarge'
+  | 'tightSmall'
+  | 'tightWide'
+  | 'tightStage'
+  | 'cardName'
 /** A name on a card: bold as Heading 3, lighter as the rest. */
 const CARD_NAME = {
   bold: 'text-xl! leading-[1.2]! font-bold! tracking-[-0.02em]! normal-case!',
@@ -70,6 +85,8 @@ export function headingType(preset: TypePreset, look: unknown): string {
   if (look === 'cardName') return `${base} ${preset === 'h3' ? CARD_NAME.bold : CARD_NAME.light}`
   if (look === 'tightLarge') return `${base} ${LARGER}`
   if (look === 'tightSmall') return `${base} ${SMALLER}`
+  if (look === 'tightWide') return `${base} ${WIDER}`
+  if (look === 'tightStage') return `${base} ${STAGE}`
   if (look === 'tight' && TIGHT_SIZE[preset]) return `${base} ${TIGHT_SIZE[preset]}`
   return base
 }

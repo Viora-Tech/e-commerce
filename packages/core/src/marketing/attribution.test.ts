@@ -8,6 +8,7 @@ import {
   encodeAttribution,
   encodeReferral,
   hostOf,
+  isGoogleAdsTouch,
   pickAttribution,
   withReferral,
 } from './attribution'
@@ -92,6 +93,36 @@ describe('attributionFromVisit', () => {
       marketing: { messageId: 'm1', campaignId: 'c1' },
     })
     expect(a).toMatchObject({ channel: 'email', messageId: 'm1', campaignId: 'c1' })
+  })
+})
+
+describe('Google Ads click ids', () => {
+  it.each(['gclid', 'gbraid', 'wbraid'])('an untagged %s is google / cpc paid search', (id) => {
+    expect(
+      attributionFromVisit({
+        landingUrl: `https://w.in/?${id}=abc`,
+        referrer: 'https://www.google.com/',
+        storeHost: 'w.in',
+        now,
+      }),
+    ).toMatchObject({ channel: 'paid_search', source: 'google', medium: 'cpc' })
+  })
+
+  it("keeps the merchant's own tags beside a gclid", () => {
+    expect(
+      attributionFromVisit({
+        landingUrl: 'https://w.in/?utm_source=googleads&utm_medium=ppc&gclid=abc',
+        storeHost: 'w.in',
+        now,
+      }),
+    ).toMatchObject({ channel: 'paid_search', source: 'googleads', medium: 'ppc' })
+  })
+
+  it('isGoogleAdsTouch is paid search from Google only', () => {
+    expect(isGoogleAdsTouch({ channel: 'paid_search', source: 'Google' })).toBe(true)
+    expect(isGoogleAdsTouch({ channel: 'paid_search', source: 'bing' })).toBe(false)
+    expect(isGoogleAdsTouch({ channel: 'organic_search', source: 'google' })).toBe(false)
+    expect(isGoogleAdsTouch(null)).toBe(false)
   })
 })
 

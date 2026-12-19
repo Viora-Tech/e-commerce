@@ -117,8 +117,10 @@ export function orderQuoteRequest(order: DraftOrder, parcel: DraftParcel, edit?:
   }
 }
 
-/** The cheapest priced row, else the first; null for none. */
-function cheapestOf(rows: CourierRateRow[]): CourierRateRow | null {
+/** The cheapest priced row, else the first; null for none. The merchant's own account inside an
+ *  aggregator is left out: only the merchant picks it. */
+function cheapestOf(all: CourierRateRow[]): CourierRateRow | null {
+  const rows = all.filter((r) => !r.ownAccount)
   const priced = rows.filter((r) => r.pricePaise !== null)
   if (!priced.length) return rows[0] ?? null
   return priced.reduce((a, b) => ((b.pricePaise as number) < (a.pricePaise as number) ? b : a))

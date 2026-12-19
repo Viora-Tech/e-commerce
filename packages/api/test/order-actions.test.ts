@@ -207,6 +207,7 @@ describe('apps.orderActions', () => {
       'add-to-queue',
       'email-invoice',
       'download-invoice',
+      'make-delivery-challan',
     ])
   })
 })

@@ -456,6 +456,8 @@
   --shadow-kit-6:
     0 0 0 1px var(--depth-ring), 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
   --shadow-glass: inset 0 1px 0 var(--glass-highlight), 0 0 0 1px var(--depth-ring), 0 1px 3px 0 var(--depth-contact);
+  /* Menus, selects and popovers. Dark sets its own: there they must stand off the cards behind. */
+  --shadow-menu: var(--shadow-glass);
   --shadow-rail: 1px 0 0 0 var(--border);
   --shadow-lift: 0 1px 2px 0 var(--depth-contact);
   --shadow-toggle: 0 0 0 1px var(--depth-ring), 0 1px 3px 0 var(--depth-contact);
@@ -645,7 +647,12 @@
   --brand-secondary-foreground: #fafafa;
   --helper: #a1a1a1;
   --card: #171717;
-  --popover: #171717;
+  /* One step above the cards, with a clear edge and a real shadow: a menu in the card's own colour
+     melted into the rows behind it (owner, 19 Dec 2026). */
+  --popover: #212121;
+  --shadow-menu:
+    inset 0 1px 0 rgb(255 255 255 / 0.06), 0 0 0 1px rgb(255 255 255 / 0.16), 0 4px 8px 0 rgb(0 0 0 / 0.5),
+    0 20px 48px -8px rgb(0 0 0 / 0.85);
   --popover-foreground: #fafafa;
   --raised: #171717;
   --input-surface: #141414;
@@ -852,7 +859,7 @@
 
 @utility glass-popover {
   background-color: var(--glass-popover);
-  box-shadow: var(--shadow-glass);
+  box-shadow: var(--shadow-menu);
   -webkit-backdrop-filter: var(--glass-popover-filter);
   backdrop-filter: var(--glass-popover-filter);
   @supports not (backdrop-filter: blur(1px)) {

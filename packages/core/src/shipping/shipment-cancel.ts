@@ -7,6 +7,7 @@ import { CommerceError } from '../errors'
 import { unpackFulfillmentOrder } from '../order/fulfillment-orders'
 import { recomputeOrderStatuses } from '../order/recompute'
 import { recordRtoForShipment } from '../returns/rto'
+import { lockCourierRequest } from './courier-lock'
 import { releaseSharedOrders, sharedOrdersOf } from './shared-parcel'
 import { type CancelBlock, cancelBlock } from './shipment-state'
 import type { ShipmentRow } from './shipments'
@@ -251,7 +252,8 @@ export class CourierTakesNoRto extends ShipmentActionRefused {
  * courier (Delhivery's Cancel Order API turns a cancel after pickup into a return) and the
  * shipment moves to Returned (RTO) at once, with the order's RTO task opened as a tracking RTO
  * scan would. Only for a courier declaring `rto_after_pickup` (`courierReturns`); for any other
- * it is refused before the courier is asked (`CourierTakesNoRto`, owner 12 Dec 2026).
+ * it is refused before the courier is asked (`CourierTakesNoRto`, owner 12 Dec 2026). Pressed
+ * twice at once, the courier is asked once and both presses get the returned parcel.
  */
 export async function returnShipmentToSender(
   ctx: StoreContext,
@@ -264,8 +266,12 @@ export async function returnShipmentToSender(
     courierReturns?: boolean | undefined
   } = {},
 ): Promise<ShipmentRow> {
-  const [row] = await ctx.tx.select().from(shipment).where(eq(shipment.id, shipmentId))
-  if (!row) throw new Error('shipment not found')
+  const read = () => ctx.tx.select().from(shipment).where(eq(shipment.id, shipmentId))
+  const [seen] = await read()
+  await lockCourierRequest(ctx, `parcel:${shipmentId}`)
+  const [row] = await read()
+  if (!seen || !row) throw new Error('shipment not found')
+  if (row.status === 'rto' && MOVING.has(seen.status)) return row
   if (!MOVING.has(row.status)) {
     throw new ShipmentActionRefused(
       'Only a parcel the courier has collected can be sent back. Cancel it instead.',
@@ -281,7 +287,12 @@ export async function returnShipmentToSender(
   })
   const [updated] = await ctx.tx
     .update(shipment)
-    .set({ status: 'rto', updatedAt: new Date() })
+    .set({
+      status: 'rto',
+      // Decided: it leaves the failed-delivery list.
+      ...(row.ndrStatus === 'pending' ? { ndrStatus: 'action_taken' as const } : {}),
+      updatedAt: new Date(),
+    })
     .where(eq(shipment.id, shipmentId))
     .returning()
   const moved = updated ?? row

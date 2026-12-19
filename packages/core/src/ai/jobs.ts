@@ -14,6 +14,7 @@ import {
 } from '@commerce/ai/client'
 import {
   type AiJobItemStatus,
+  type AiJobKind,
   type AiJobStatus,
   aiAction,
   aiJob,
@@ -140,7 +141,10 @@ function parseKeywords(raw: unknown): SuggestedKeyword[] | null {
 
 /** A run with every item and its suggestion, or null when it is not this store's. */
 export async function getAiJob(ctx: StoreContext, id: string): Promise<AiJobView | null> {
-  const [job] = await ctx.tx.select().from(aiJob).where(eq(aiJob.id, id))
+  const [job] = await ctx.tx
+    .select()
+    .from(aiJob)
+    .where(and(eq(aiJob.id, id), eq(aiJob.kind, 'productCopy')))
   if (!job) return null
   const items = await ctx.tx
     .select({
@@ -201,6 +205,7 @@ export async function listAiJobs(ctx: StoreContext, limit = 5): Promise<AiJobSum
       ready: sql<number>`(select count(*)::int from ${aiJobItem} where ${aiJobItem.jobId} = ${aiJob.id} and ${aiJobItem.status} = 'ready')`,
     })
     .from(aiJob)
+    .where(eq(aiJob.kind, 'productCopy'))
     .orderBy(desc(aiJob.createdAt))
     .limit(limit)
   return rows.map(({ job, ready }) => ({
@@ -218,11 +223,17 @@ export async function listAiJobs(ctx: StoreContext, limit = 5): Promise<AiJobSum
 }
 
 /** Stops a run: products not written yet are skipped. Finished runs are left alone. */
-export async function cancelAiJob(ctx: StoreContext, id: string): Promise<boolean> {
+export async function cancelAiJob(
+  ctx: StoreContext,
+  id: string,
+  kind: AiJobKind = 'productCopy',
+): Promise<boolean> {
   const [job] = await ctx.tx
     .update(aiJob)
     .set({ status: 'cancelled', finishedAt: new Date(), updatedAt: new Date() })
-    .where(and(eq(aiJob.id, id), inArray(aiJob.status, ['queued', 'running'])))
+    .where(
+      and(eq(aiJob.id, id), eq(aiJob.kind, kind), inArray(aiJob.status, ['queued', 'running'])),
+    )
     .returning({ id: aiJob.id })
   if (!job) return false
   await ctx.tx
@@ -356,7 +367,7 @@ export async function applyAiJobItems(
   return { applied, actionId: action?.id ?? null }
 }
 
-/** Progress counters, recomputed from the items (cheap: one run has at most 200). */
+/** Progress counters, recomputed from the items (an index read: the items of one run). */
 export async function refreshAiJobCounts(ctx: StoreContext, jobId: string): Promise<void> {
   await ctx.tx
     .update(aiJob)

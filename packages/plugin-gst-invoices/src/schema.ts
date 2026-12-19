@@ -59,7 +59,14 @@ export const invoiceSequence = pgTable(
     storeId: storeId(),
     gstRegistrationId: gstRegistrationId(),
     kind: text('kind', {
-      enum: ['tax_invoice', 'credit_note', 'receipt_voucher', 'refund_voucher'],
+      enum: [
+        'tax_invoice',
+        'credit_note',
+        'receipt_voucher',
+        'refund_voucher',
+        // Delivery challans count on their own (challan.ts), never in a Settings series.
+        'delivery_challan',
+      ],
     }).notNull(),
     /** Settings series id; each series counts on its own. */
     seriesId: text('series_id').notNull().default(''),
@@ -307,4 +314,53 @@ export const invoiceVersion = pgTable(
     createdAt: at('created_at'),
   },
   (t) => [uniqueIndex('invoice_version_invoice_version').on(t.invoiceId, t.version)],
+)
+
+/**
+ * Delivery challans (CGST Rule 55, `challan.ts`): goods sent without a GST invoice. Not a kind of
+ * `invoice`, so no invoice list, numbering or GST return reads them. A cancelled one keeps its
+ * number; an order has at most one live one (0311).
+ */
+export const deliveryChallan = pgTable(
+  'delivery_challan',
+  {
+    id: id(),
+    storeId: storeId(),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => order.id),
+    /** The GSTIN the goods leave from; numbers count per GSTIN. */
+    gstRegistrationId: gstRegistrationId(),
+    /** At most 16 characters (rule 55(1)), e.g. DC/26-27/0001. */
+    number: text('number').notNull(),
+    fyStartYear: integer('fy_start_year').notNull(),
+    seq: integer('seq').notNull(),
+    status: text('status', { enum: ['issued', 'cancelled'] })
+      .notNull()
+      .default('issued'),
+    /** ChallanSnapshot: everything printed, frozen when made, so a reprint is the same paper. */
+    snapshot: jsonb('snapshot').notNull(),
+    /** The declared (taxable) value of the goods, before GST. */
+    valuePaise: integer('value_paise').notNull(),
+    /** The staff member's email. */
+    createdBy: text('created_by'),
+    issuedAt: at('issued_at'),
+    cancelledBy: text('cancelled_by'),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+  },
+  (t) => [
+    check('delivery_challan_status_check', sql`${t.status} in ('issued', 'cancelled')`),
+    check('delivery_challan_number_check', sql`char_length(${t.number}) between 1 and 16`),
+    check('delivery_challan_value_check', sql`${t.valuePaise} > 0`),
+    uniqueIndex('delivery_challan_number_unique').on(
+      t.storeId,
+      sql`coalesce(${t.gstRegistrationId}, '00000000-0000-0000-0000-000000000000'::uuid)`,
+      t.fyStartYear,
+      t.number,
+    ),
+    uniqueIndex('delivery_challan_order_live')
+      .on(t.storeId, t.orderId)
+      .where(sql`${t.status} = 'issued'`),
+    index('delivery_challan_order').on(t.orderId),
+  ],
 )

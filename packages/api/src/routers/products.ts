@@ -1,4 +1,5 @@
 import {
+  addProductMedia,
   BULK_EDIT_MAX,
   BUNDLE_COMPONENTS_MAX,
   BUNDLE_QUANTITY_MAX,
@@ -13,6 +14,7 @@ import {
   HandleSchema,
   InvalidProduct,
   importProducts,
+  PRODUCT_MEDIA_MAX,
   PRODUCT_MISSING_FILTERS,
   ProductStatusSchema,
   ProductWriteSchema,
@@ -78,6 +80,19 @@ async function invalidToBadRequest<T>(fn: () => Promise<T>): Promise<T> {
   } catch (err) {
     if (err instanceof InvalidProduct) {
       throw new ORPCError('BAD_REQUEST', { message: err.errors.join('. ') })
+    }
+    throw err
+  }
+}
+
+/** A refused image change as the caller hears it: what is missing is a 404, a broken limit a 400. */
+async function imageErrors<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn()
+  } catch (err) {
+    if (err instanceof CommerceError) {
+      const code = err.code === 'NOT_FOUND' ? 'NOT_FOUND' : 'BAD_REQUEST'
+      throw new ORPCError(code, { message: err.message })
     }
     throw err
   }
@@ -325,10 +340,24 @@ export const productsRouter = {
         vendor: z.string().max(100).nullable().optional(),
         productType: z.string().max(100).nullable().optional(),
         status: ProductStatusSchema.optional(),
+        /** Each unit of the product carries its own serial number. */
+        trackSerials: z.boolean().optional(),
       }),
     )
     .handler(({ context, input: { id, ...patch } }) =>
       updateProduct(context.tx, context.scope.storeId, id, patch),
+    ),
+
+  /**
+   * Add uploaded photos to the end of a product's gallery; no other photo moves and no variant's
+   * images change. One already in the gallery is skipped, so a call can be sent again.
+   */
+  addImages: can(permissions.PRODUCTS_WRITE)
+    .input(z.object({ id: z.uuid(), mediaIds: z.array(z.uuid()).min(1).max(PRODUCT_MEDIA_MAX) }))
+    .handler(({ context, input }) =>
+      imageErrors(() =>
+        addProductMedia(context.tx, context.scope.storeId, input.id, input.mediaIds),
+      ),
     ),
 
   /**
@@ -342,22 +371,11 @@ export const productsRouter = {
         mediaIds: z.array(z.uuid()).max(VARIANT_MEDIA_MAX),
       }),
     )
-    .handler(async ({ context, input }) => {
-      try {
-        return await setVariantMedia(
-          context.tx,
-          context.scope.storeId,
-          input.variantId,
-          input.mediaIds,
-        )
-      } catch (err) {
-        if (err instanceof CommerceError) {
-          const code = err.code === 'NOT_FOUND' ? 'NOT_FOUND' : 'BAD_REQUEST'
-          throw new ORPCError(code, { message: err.message })
-        }
-        throw err
-      }
-    }),
+    .handler(({ context, input }) =>
+      imageErrors(() =>
+        setVariantMedia(context.tx, context.scope.storeId, input.variantId, input.mediaIds),
+      ),
+    ),
 
   /**
    * Patch one variant: price, MRP, SKU, stock, hide it on the storefront (`hiddenOnStore`), or

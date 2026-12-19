@@ -306,6 +306,7 @@ export async function duplicateProduct(
     seoDescription: source.seoDescription,
     seoKeywords: source.seoKeywords,
     status: 'draft',
+    trackSerials: source.trackSerials,
     inventoryReason: 'correction',
     ...(photos.length ? { mediaIds: photos } : {}),
     options,

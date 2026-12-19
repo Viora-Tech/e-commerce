@@ -3,7 +3,6 @@ import { cart, cartLine, product, sellableStock, variant } from '@commerce/db'
 import { eq } from 'drizzle-orm'
 import { repriceCartLines } from '../cart/reprice'
 import { effectiveGstRatePercent, effectiveHsCode } from '../catalog/effective-tax'
-import type { StoreContext } from '../context'
 import {
   CartEmpty,
   CartNotOpen,
@@ -14,20 +13,8 @@ import {
 } from '../errors'
 import { unitCostSql } from '../inventory/bundle-cost'
 import { unsoldInMarket } from '../markets/catalog-storefront'
-import {
-  campaignApplies,
-  campaignNoteSource,
-  mixedCartVerdict,
-  type PreorderCampaignTerms,
-  preorderUnitPrice,
-  soldOutInCartOutcome,
-} from '../preorder/campaigns'
-import {
-  availableAtLocations,
-  campaignsByIds,
-  cartPrimaryMarketId,
-} from '../preorder/campaigns-service'
-import { resolvePreorderSettings } from '../preorder/settings'
+import { campaignNoteSource, mixedCartVerdict } from '../preorder/campaigns'
+import { type CartLineTerms, campaignLinesNow } from '../preorder/cart-line-terms'
 import type { WorkflowStep } from '../workflow/run'
 import { checkGiftCardRules } from './place-order-rules'
 import type { Line, State } from './place-order-types'
@@ -53,6 +40,7 @@ export const loadCart: WorkflowStep<State> = {
         reserved: sellableStock.reserved,
         quantity: cartLine.quantity,
         unitPricePaise: cartLine.unitPricePaise,
+        saleEndedFromPaise: cartLine.saleEndedFromPaise,
         variantPricePaise: variant.pricePaise,
         hiddenOnStore: variant.hiddenOnStore,
         title: product.title,
@@ -99,39 +87,10 @@ export const loadCart: WorkflowStep<State> = {
     )
     const outside = rows.find((r) => unsold.has(r.productId))
     if (outside) throw new NotSoldInMarket(outside.variantId, ctx.storeId)
-    const campaignOf = await checkoutCampaigns(ctx, c.marketId, rows)
-    const located = await campaignStock(ctx, rows, campaignOf)
-    // Campaign rules re-checked here whatever the cart showed (#143): a line in stock when it
-    // went in that sold out since turns into a pre-order or is refused (`sold_out_in_cart`),
-    // and the pre-order discount prices only lines that sell as pre-orders under it now.
-    const sold = rows.map((r) => {
-      const campaign = campaignOf(r)
-      const settings = resolvePreorderSettings(r, r.preorderOverride, campaign)
-      if (!campaign || !settings.enabled) {
-        // Priced by a campaign that no longer applies: back to the list price.
-        const unitPricePaise =
-          r.lineCampaignId && r.variantPricePaise != null && r.unitPricePaise < r.variantPricePaise
-            ? r.variantPricePaise
-            : r.unitPricePaise
-        return { r, campaign: null, settings, unitPricePaise }
-      }
-      const tracked = r.trackInventory && !r.giftCard
-      const available = located.get(r.variantId) ?? Math.max(0, (r.onHand ?? 0) - (r.reserved ?? 0))
-      const outcome = soldOutInCartOutcome({
-        wasPreorder: r.linePreorder,
-        soldOut: tracked && available < r.quantity,
-        rule: campaign.soldOutInCart,
-      })
-      const preorder = outcome === 'preorder'
-      const list = r.variantPricePaise ?? r.unitPricePaise
-      // `block` sells the line from stock, so routing refuses it as out of stock.
-      return {
-        r,
-        campaign,
-        settings: preorder ? settings : { ...settings, enabled: false },
-        unitPricePaise: preorder ? preorderUnitPrice(list, campaign) : list,
-      }
-    })
+    // Campaign rules re-checked here whatever the cart showed (#143), by the rules the cart and
+    // checkout price it with (`preorder/cart-line-terms.ts`).
+    const terms = await campaignLinesNow(ctx, c.marketId, rows)
+    const sold = rows.map((r, i) => ({ r, ...(terms[i] as CartLineTerms) }))
     const lines: Line[] = sold.map(({ r, campaign, settings, unitPricePaise }) => ({
       variantId: r.variantId,
       productId: r.productId,
@@ -171,50 +130,6 @@ export const loadCart: WorkflowStep<State> = {
       cartMarketId: c.marketId ?? null,
     }
   },
-}
-
-type CampaignRow = {
-  productCampaignId: string | null
-  lineCampaignId: string | null
-}
-
-/**
- * Each cart line's campaign at checkout: the one it went in under, while the product is still
- * in it and it still applies to this cart (active, online store, the cart's market). A product
- * that joined a campaign after it went into the cart takes it now.
- */
-async function checkoutCampaigns(
-  ctx: StoreContext,
-  marketId: string | null,
-  rows: readonly CampaignRow[],
-): Promise<(r: CampaignRow) => PreorderCampaignTerms | null> {
-  const campaigns = await campaignsByIds(
-    ctx.tx,
-    rows.map((r) => r.productCampaignId),
-  )
-  const needsPrimary = !marketId && [...campaigns.values()].some((c) => c.marketIds.length > 0)
-  const primaryMarketId = needsPrimary ? await cartPrimaryMarketId(ctx.tx) : null
-  return (r) => {
-    const c = r.productCampaignId ? campaigns.get(r.productCampaignId) : undefined
-    if (!c) return null
-    return campaignApplies(c, { marketId, primaryMarketId, channel: 'online_store' }) ? c : null
-  }
-}
-
-/** Free stock at a campaign's own locations, for the lines whose campaign names some. */
-async function campaignStock(
-  ctx: StoreContext,
-  rows: readonly (CampaignRow & { variantId: string })[],
-  campaignOf: (r: CampaignRow) => PreorderCampaignTerms | null,
-): Promise<Map<string, number>> {
-  const out = new Map<string, number>()
-  for (const r of rows) {
-    const c = campaignOf(r)
-    if (!c || c.locationIds.length === 0) continue
-    const at = await availableAtLocations(ctx.tx, [r.variantId], c.locationIds)
-    out.set(r.variantId, at.get(r.variantId) ?? 0)
-  }
-  return out
 }
 
 /** The mixed-cart rule over the order's lines as they sell now. */

@@ -1,5 +1,4 @@
-/**
- * SOURCE OF TRUTH: the Waimers look on the Blocks theme's groups and blocks. WHAT the Blocks
+/** SOURCE OF TRUTH: the Waimers look on the Blocks theme's groups and blocks. WHAT the Blocks
  * tokens for Waimers (Plus Jakarta Sans, 0.75rem corners, colours from the colour schemes), its
  * five schemes and the theme settings around them (`waimersLook`: dark until the shopper picks
  * light). WHY the native Waimers sections are the shared Blocks pieces with Waimers tokens, not

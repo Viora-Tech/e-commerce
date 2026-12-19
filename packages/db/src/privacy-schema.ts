@@ -178,7 +178,8 @@ export const privacyAuditEvent = pgTable(
   ],
 )
 
-const CUSTOMER_OTP_PURPOSES = ['login', 'delete_account'] as const
+/** `checkout_address` (0312): fills in the last address at checkout; it never signs anyone in. */
+const CUSTOMER_OTP_PURPOSES = ['login', 'delete_account', 'checkout_address'] as const
 const CUSTOMER_OTP_CHANNELS = ['email', 'sms', 'whatsapp'] as const
 
 /**
@@ -208,7 +209,10 @@ export const customerOtp = pgTable(
       t.purpose,
       t.destinationHash,
     ),
-    check('customer_otp_purpose_check', sql`${t.purpose} in ('login', 'delete_account')`),
+    check(
+      'customer_otp_purpose_check',
+      sql`${t.purpose} in ('login', 'delete_account', 'checkout_address')`,
+    ),
     check('customer_otp_channel_check', sql`${t.channel} in ('email', 'sms', 'whatsapp')`),
   ],
 )

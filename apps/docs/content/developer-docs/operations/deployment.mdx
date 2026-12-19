@@ -200,9 +200,9 @@ Dragonfly by their Dokploy service names on `dokploy-network` (`deploy/dokploy/R
   certificate, and the worker adds the store's route in Dokploy. Setup and rollout:
   [Custom domains](/developer-docs/building/custom-domains).
 - **Edge cache** (live since 15 November 2026): the Cloudflare cache rule **Store pages** on the
-  `koomerce.app` zone caches GET requests for store pages, skipping requests that carry the `cart`,
-  `theme` or `recently_viewed` cookies and the paths `/checkout`, `/cart`, `/account`, `/api/` and
-  `/theme-actions/`. The storefront sets `STOREFRONT_EDGE_TTL=600`, and the worker purges a store's
+  `koomerce.app` zone caches GET requests for store pages, skipping requests that carry a cookie
+  from `EDGE_BYPASS_COOKIES` (`lib/edge-cache.ts`) and the paths `/checkout`, `/cart`, `/account`,
+  `/api/` and `/theme-actions/`. The storefront sets `STOREFRONT_EDGE_TTL=600`, and the worker purges a store's
   hostnames about 5 seconds after an edit (`CLOUDFLARE_CACHE_PURGE_TOKEN`, `CLOUDFLARE_ZONE_ID`).
   Shoppers who answered the cookie banner are not served from the edge yet (an open decision). See
   [Performance and caching](/developer-docs/how-it-works/performance-and-caching).

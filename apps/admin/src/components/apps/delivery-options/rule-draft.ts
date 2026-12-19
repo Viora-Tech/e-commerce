@@ -23,11 +23,24 @@ import { parseRupees } from '@commerce/money'
 import { sameSelector, toRupees } from './format'
 
 /** "Through": the route selector's `channel`. */
-export const THROUGH = ['any', 'direct', 'rapidshyp', 'shiprocket', 'aggregator'] as const
+export const THROUGH = [
+  'any',
+  'direct',
+  'rapidshyp',
+  'shiprocket',
+  'shipway',
+  'aggregator',
+] as const
 export type Through = (typeof THROUGH)[number]
 
 /** The dialog offers these; `aggregator` only shows for a rule saved with it. */
-export const THROUGH_OFFERED: readonly Through[] = ['any', 'direct', 'rapidshyp', 'shiprocket']
+export const THROUGH_OFFERED: readonly Through[] = [
+  'any',
+  'direct',
+  'rapidshyp',
+  'shiprocket',
+  'shipway',
+]
 
 export type RuleDraft = {
   name: string

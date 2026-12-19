@@ -24,6 +24,14 @@ export function blocksKitFrames() {
         button: C(text(kf.button)),
         thanks: C(text(kf.thanks)),
         error: C(text(kf.error)),
+        // Added later with no default: a form saved before them draws the same.
+        note: C(text(kf.formNote)),
+        look: L(
+          segments(kf.look, [
+            ['plain', kf.formPlain],
+            ['soft', kf.formSoft],
+          ]),
+        ),
       },
       {
         content: [
@@ -66,12 +74,18 @@ export function blocksKitFrames() {
             ['text', kf.line],
             ['textarea', kf.box],
             ['select', kf.choice],
+            ['fixed', kf.fixedAnswer],
           ]),
           visibleIf: { field: 'kind', is: 'other' },
         }),
-        options: C({ ...area(kf.options), visibleIf: { field: 'input', is: 'select' } }),
+        options: C({ ...area(kf.options), visibleIf: { field: 'input', is: ['select', 'fixed'] } }),
         placeholder: C(text(kf.placeholder)),
         required: C(yesNo(kf.required)),
+        // Added later with no default: a field saved before them draws the same.
+        firstChosen: C({ ...yesNo(kf.firstChosen), visibleIf: { field: 'input', is: 'select' } }),
+        help: C(text(kf.fieldHelp)),
+        savedAs: C({ ...text(kf.savedAs), visibleIf: { field: 'kind', is: 'other' } }),
+        half: L(yesNo(kf.half)),
       },
       {
         label: copy.form.field,

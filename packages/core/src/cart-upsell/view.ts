@@ -1,23 +1,11 @@
 /** SOURCE OF TRUTH: the Cart drawer for a shopper's cart — WHAT: reads the cart (repriced), each product's variants for the inline switch, the discount in force through `resolveCartDiscount` (checkout's own), the reward tiers' stored discounts, the upsell products, and builds the drawer data / WHY: every amount the drawer shows is worked out here on the server, by the same code checkout uses */
-import type {
-  DrawerData,
-  DrawerLine,
-  DrawerUpsell,
-  DrawerVariant,
-} from '@commerce/blocks/cart-upsell'
-import {
-  collectionProduct,
-  discount,
-  product,
-  sellableStockForProducts,
-  variant,
-} from '@commerce/db'
-import { and, asc, desc, eq, inArray, notInArray } from 'drizzle-orm'
-import { type CartView, getCart, productFirstImages } from '../cart/cart'
+import type { DrawerData, DrawerLine, DrawerUpsell } from '@commerce/blocks/cart-upsell'
+import { discount, product } from '@commerce/db'
+import { and, desc, eq, inArray } from 'drizzle-orm'
+import { type CartView, getCart } from '../cart/cart'
 import type { StoreContext } from '../context'
 import type { DiscountRule } from '../discounts/evaluate'
 import { type DiscountShopper, resolveCartDiscount, withCollections } from '../discounts/resolve'
-import { pickedRecommendationIdsFor } from '../discovery/recommendations'
 import {
   buildDrawerData,
   chooseUpsells,
@@ -26,162 +14,14 @@ import {
   drawerAddons,
   upsellTriggered,
 } from './drawer-data'
+import { drawerUpsell, productCards } from './product-cards'
 import { CART_UPSELL_MANAGER } from './rewards'
 import type { CartDrawerConfig } from './schemas'
 import { sectionOn } from './schemas'
-import { orderRuleCandidates, ruleTargetCollections } from './suggestion-rules'
+import { buyableUpsells } from './upsell-candidates'
 
-/** Most candidates read before `chooseUpsells` trims them to the merchant's limit. */
-const MAX_CANDIDATES = 12
-
-export type ProductCard = DrawerUpsell & { mrpByVariant: Map<string, number | null> }
-
-/** Products with their buyable variants, first image and compare-at prices, in the ids' order. */
-export async function productCards(ctx: StoreContext, ids: string[]): Promise<ProductCard[]> {
-  const unique = [...new Set(ids)]
-  if (unique.length === 0) return []
-  const stock = sellableStockForProducts(unique)
-  const rows = await ctx.tx
-    .select({
-      productId: product.id,
-      handle: product.handle,
-      title: product.title,
-      status: product.status,
-      variantId: variant.id,
-      variantTitle: variant.title,
-      pricePaise: variant.pricePaise,
-      mrpPaise: variant.mrpPaise,
-      track: variant.trackInventory,
-      onHand: stock.onHand,
-      reserved: stock.reserved,
-    })
-    .from(product)
-    .innerJoin(variant, eq(variant.productId, product.id))
-    .leftJoin(stock, eq(stock.variantId, variant.id))
-    .where(and(inArray(product.id, unique), eq(variant.hiddenOnStore, false)))
-    .orderBy(asc(variant.position))
-  const images = await productFirstImages(ctx, unique)
-  const byId = new Map<string, ProductCard>()
-  for (const r of rows) {
-    if (r.status !== 'active' || r.pricePaise === null) continue
-    const card =
-      byId.get(r.productId) ??
-      ({
-        productId: r.productId,
-        handle: r.handle,
-        title: r.title,
-        imageUrl: images.get(r.productId) ?? null,
-        compareAtPaise: null,
-        variants: [] as DrawerVariant[],
-        mrpByVariant: new Map<string, number | null>(),
-      } satisfies ProductCard)
-    const free = (r.onHand ?? 0) - (r.reserved ?? 0)
-    const v: DrawerVariant = {
-      id: r.variantId,
-      title: r.variantTitle,
-      pricePaise: r.pricePaise,
-      available: !r.track || free > 0,
-    }
-    card.variants.push(v)
-    card.mrpByVariant.set(r.variantId, r.mrpPaise)
-    if (card.compareAtPaise === null && r.mrpPaise && r.mrpPaise > r.pricePaise) {
-      card.compareAtPaise = r.mrpPaise
-    }
-    byId.set(r.productId, card)
-  }
-  return unique.flatMap((id) => {
-    const c = byId.get(id)
-    return c ? [c] : []
-  })
-}
-
-/**
- * Upsell candidates in priority order. Picked: the merchant's list. Automatic: each cart
- * product's complementary then related picks (Search & discovery), then the suggestion rules'
- * collections (rules whose trigger collection holds a cart product, in rule order), then
- * products from the same collections; on an empty cart, the newest products.
- */
-async function upsellCandidates(
-  ctx: StoreContext,
-  config: CartDrawerConfig,
-  cartProductIds: string[],
-  collectionIds: string[],
-): Promise<string[]> {
-  const u = config.upsells
-  if (u.mode === 'manual') return u.productIds
-  const ids: string[] = []
-  for (const pid of cartProductIds.slice(0, 4)) {
-    ids.push(...(await pickedRecommendationIdsFor(ctx.tx, pid, 'complementary')))
-    ids.push(...(await pickedRecommendationIdsFor(ctx.tx, pid, 'related')))
-  }
-  ids.push(...(await ruleCandidates(ctx, u.rules, cartProductIds, collectionIds, ids)))
-  if (ids.length < MAX_CANDIDATES && collectionIds.length > 0) {
-    const rows = await ctx.tx
-      .selectDistinct({ id: collectionProduct.productId, position: collectionProduct.position })
-      .from(collectionProduct)
-      .where(
-        and(
-          inArray(collectionProduct.collectionId, collectionIds),
-          cartProductIds.length
-            ? notInArray(collectionProduct.productId, cartProductIds)
-            : undefined,
-        ),
-      )
-      .orderBy(asc(collectionProduct.position))
-      .limit(MAX_CANDIDATES * 2)
-    ids.push(...rows.map((r) => r.id))
-  }
-  if (cartProductIds.length === 0) {
-    const rows = await ctx.tx
-      .select({ id: product.id })
-      .from(product)
-      .where(eq(product.status, 'active'))
-      .orderBy(desc(product.createdAt))
-      .limit(MAX_CANDIDATES)
-    ids.push(...rows.map((r) => r.id))
-  }
-  return [...new Set(ids)].slice(0, MAX_CANDIDATES * 2)
-}
-
-/**
- * Products from the suggestion rules that fire for the cart's collections, collection by
- * collection in rule order, never a cart product or one already picked; at most enough to bring
- * the candidates to `MAX_CANDIDATES`. Reads one target collection at a time and stops when full.
- */
-async function ruleCandidates(
-  ctx: StoreContext,
-  rules: CartDrawerConfig['upsells']['rules'],
-  cartProductIds: string[],
-  collectionIds: string[],
-  picked: string[],
-): Promise<string[]> {
-  const need = MAX_CANDIDATES - new Set(picked).size
-  const targets = ruleTargetCollections(rules, collectionIds)
-  if (need <= 0 || targets.length === 0) return []
-  const exclude = new Set([...cartProductIds, ...picked])
-  const byCollection = new Map<string, string[]>()
-  for (const cid of targets) {
-    if (orderRuleCandidates(targets, byCollection, exclude, need).length >= need) break
-    const rows = await ctx.tx
-      .select({ id: collectionProduct.productId })
-      .from(collectionProduct)
-      .where(
-        and(
-          eq(collectionProduct.collectionId, cid),
-          cartProductIds.length
-            ? notInArray(collectionProduct.productId, cartProductIds)
-            : undefined,
-        ),
-      )
-      .orderBy(asc(collectionProduct.position))
-      .limit(MAX_CANDIDATES * 2)
-    byCollection.set(
-      cid,
-      rows.map((r) => r.id),
-    )
-  }
-  return orderRuleCandidates(targets, byCollection, exclude, need)
-}
+/** Products in the empty cart's automatic pool, and in the editor's preview. */
+const POOL = 12
 
 /** The reward tiers' stored discounts, by tier id (only rows the app owns). */
 async function tierRules(
@@ -208,6 +48,7 @@ async function tierRules(
  * whose bar is drawn from its own tiers (display only; its discounts exist only after Publish,
  * so the prices and checkout are unchanged). `sample`: the theme editor's made-up cart, drawn in
  * place of the shopper's; it is no stored cart, so no discount is looked up for it.
+ * `marketId`: the market the page is in, which decides what Add may put in the cart.
  */
 export async function cartUpsellView(
   ctx: StoreContext,
@@ -216,6 +57,7 @@ export async function cartUpsellView(
   shopper: DiscountShopper = {},
   draft = false,
   sample: CartView | null = null,
+  marketId: string | null = null,
 ): Promise<DrawerData> {
   const cart = sample ?? (cartId ? await getCart(ctx, cartId) : null)
   const open = cart?.status === 'open' ? cart : null
@@ -263,34 +105,32 @@ export async function cartUpsellView(
   const wantUpsells = empty
     ? sectionOn(config, 'recommendations')
     : sectionOn(config, 'upsells') && upsellTriggered(config.upsells, dl)
-  const candidateIds = wantUpsells
-    ? await upsellCandidates(ctx, config, productIds, [
-        ...new Set([...collections.values()].flat()),
-      ])
-    : []
-  const addonIds = sectionOn(config, 'addons') ? config.addons.map((a) => a.productId) : []
-  const addonVariants = new Set(config.addons.map((a) => a.variantId))
-  const fetched = await productCards(ctx, [...candidateIds, ...addonIds])
-  const addonCards = fetched.filter((c) => addonIds.includes(c.productId))
-  // An add-on (gift wrap, protection) is offered as an add-on, never as an upsell card.
-  const candidates = fetched.filter(
-    (c) => candidateIds.includes(c.productId) && !c.variants.some((v) => addonVariants.has(v.id)),
-  )
   // The empty cart's automatic picks: send the whole pool and let each open show a random
   // `limit` of it (`pickShownUpsells`); otherwise the merchant's limit, in priority order.
   const pool = empty && config.upsells.mode === 'auto'
-  const upsells: DrawerUpsell[] = chooseUpsells(
-    candidates,
-    new Set(productIds),
-    pool ? { ...config.upsells, limit: MAX_CANDIDATES } : config.upsells,
-  ).map((u) => ({
-    productId: u.productId,
-    handle: u.handle,
-    title: u.title,
-    imageUrl: u.imageUrl,
-    compareAtPaise: u.compareAtPaise,
-    variants: u.variants,
-  }))
+  const limit = pool ? POOL : config.upsells.limit
+  const candidates = wantUpsells
+    ? await buyableUpsells(ctx, {
+        config,
+        cartId: sample ? null : (open?.id ?? null),
+        cartProductIds: productIds,
+        cartHasPreorder: (open?.lines ?? []).some((l) => l.preorder),
+        collectionIds: [...new Set([...collections.values()].flat())],
+        marketId,
+        addonVariantIds: new Set(config.addons.map((a) => a.variantId)),
+        need: limit,
+      })
+    : []
+  const addonCards = sectionOn(config, 'addons')
+    ? await productCards(
+        ctx,
+        config.addons.map((a) => a.productId),
+      )
+    : []
+  const upsells = chooseUpsells(candidates.map(drawerUpsell), new Set(productIds), {
+    ...config.upsells,
+    limit,
+  })
   const data = buildDrawerData({
     config,
     lines,
@@ -313,7 +153,7 @@ export async function cartUpsellView(
 
 /**
  * Products for the editor's preview and pickers: the ones asked for, or the newest few with a
- * price, each with its variants and compare-at price.
+ * price, each with its variants and compare-at price; pre-orders as the drawer would offer them.
  */
 export async function cartPreviewProducts(
   ctx: StoreContext,
@@ -328,14 +168,7 @@ export async function cartPreviewProducts(
             .from(product)
             .where(eq(product.status, 'active'))
             .orderBy(desc(product.createdAt))
-            .limit(MAX_CANDIDATES)
+            .limit(POOL)
         ).map((r) => r.id)
-  return (await productCards(ctx, wanted)).map((u) => ({
-    productId: u.productId,
-    handle: u.handle,
-    title: u.title,
-    imageUrl: u.imageUrl,
-    compareAtPaise: u.compareAtPaise,
-    variants: u.variants,
-  }))
+  return (await productCards(ctx, wanted, { preorder: true })).map(drawerUpsell)
 }

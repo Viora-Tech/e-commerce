@@ -4,7 +4,9 @@ import { and, asc, eq, gt, inArray, lte, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { changeStoreCredit } from '../customers/store-credit'
 import { lockStoreCreditBalance } from '../customers/store-credit-expiry'
+import { countsAsNewOrder } from '../order/replacement-sql'
 import { STORE_CREDIT_PROVIDER } from '../payments/split-tender'
+import { swappedNotReturned } from '../returns/order-facts'
 import { creditPoints, ledgerPoints, takePoints } from './balance'
 import { campaignBoost } from './campaigns'
 import { pointsSummary } from './ledger'
@@ -67,6 +69,8 @@ export async function orderPointsBase(
       shippingPaise: order.shippingPaise,
       taxPaise: order.taxPaise,
       placedAt: order.placedAt,
+      totalPaise: order.totalPaise,
+      carriedOverPaise: order.carriedOverPaise,
     })
     .from(order)
     .where(eq(order.id, orderId))
@@ -116,7 +120,9 @@ export async function orderPointsBase(
     !o.importedFrom &&
     o.status !== 'cancelled' &&
     o.status !== 'draft' &&
-    o.fulfillmentStatus !== 'returned' &&
+    (o.fulfillmentStatus !== 'returned' || (await swappedNotReturned(ctx, orderId))) &&
+    // A replacement that brought no new money is not one more order: no bonus for it either.
+    countsAsNewOrder(o) &&
     paid
   return { basePaise, earns, number: o.number, customerId: o.customerId, placedAt: o.placedAt }
 }

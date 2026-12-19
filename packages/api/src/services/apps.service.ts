@@ -9,6 +9,8 @@ import {
   parsePaymentSettings,
   parseShippingSettings,
   parseStorageSettings,
+  pauseAllDeals,
+  QUANTITY_BREAKS_APP_ID,
   recordAppInstall,
   removeAppInstall,
   seedLoyaltyOnInstall,
@@ -112,6 +114,8 @@ export async function uninstallStoreApp(tx: StoreTx, storeId: string, pluginId: 
   await removeAppInstall(tx, storeId, pluginId)
   // The Cart drawer's reward and upsell discounts stop with the drawer (`unpublishCartDrawer`).
   if (pluginId === CART_UPSELL_APP_ID) await unpublishCartDrawer({ storeId, tx })
+  // Quantity breaks: no tier price without its cards on show.
+  if (pluginId === QUANTITY_BREAKS_APP_ID) await pauseAllDeals({ storeId, tx })
   // Workflows that use the app's triggers or actions stop, with a note saying why.
   const name = getRegistries().plugins.find((p) => p.id === pluginId)?.name ?? pluginId
   await pauseWorkflowsForRemovedApp(tx, pluginId, name)

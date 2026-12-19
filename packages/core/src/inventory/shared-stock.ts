@@ -1,5 +1,4 @@
-/**
- * SOURCE OF TRUTH KEYWORDS: made from other items, bundles, bundlesOf, routeStockMove, setBundleComponents
+/** SOURCE OF TRUTH: made from other items, bundles, bundlesOf, routeStockMove, setBundleComponents
  * WHAT:  Where a stock write for a bundle (a variant made from other items) really lands: each
  *        component, quantity × its per-unit quantity, with a history note naming the bundle.
  *        Also saves a bundle's recipe (Made from other items card on the variant page).

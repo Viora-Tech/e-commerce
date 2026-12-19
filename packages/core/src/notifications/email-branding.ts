@@ -8,7 +8,7 @@ import { z } from 'zod'
  * Stored as one row of `email_template_design` under this key, beside the per-email designs: no
  * template id starts with an underscore, so it never reads as an email's design.
  */
-export const EMAIL_BRANDING_KEY = '_branding'
+const EMAIL_BRANDING_KEY = '_branding'
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/)
 

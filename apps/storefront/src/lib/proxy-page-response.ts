@@ -2,7 +2,7 @@ import 'server-only'
 import { CONSENT_COOKIE } from '@commerce/core/preferences'
 import type { NextRequest, NextResponse } from 'next/server'
 import { FEED_FILES } from '../data/product-feed'
-import { noteStoreOpen } from './cache-warm'
+import { noteStoreOpen, redrawPage } from './cache-warm'
 import { consentOf } from './consent-cookie'
 import { isSharedPage } from './edge-cache'
 import { MARKET_COOKIE, MARKET_COOKIE_MAX_AGE, type MarketPick, savedChoice } from './markets'
@@ -35,6 +35,8 @@ type PageRequest = {
   referred: boolean
   /** The CDN cache-control for a page every visitor sees alike, else null. */
   shared: string | null
+  /** This view shows the page's copy from before the last sale (`page-copies.ts`). */
+  earlier: boolean
   handedBack: boolean
 }
 
@@ -96,7 +98,9 @@ export async function finishPageResponse(response: NextResponse, page: PageReque
       maxAge: VISITOR_COOKIE_MAX_AGE,
     })
   }
-  if (page.shared && !response.headers.has('set-cookie'))
+  // Never kept by a CDN: after its purge it would hold the older copy for a whole TTL.
+  if (page.earlier) response.headers.set('cache-control', 'private, no-store')
+  else if (page.shared && !response.headers.has('set-cookie'))
     response.headers.set('cache-control', page.shared)
   // Pages shoppers view are re-rendered after the store changes (`cache-warm.ts`).
   if (
@@ -108,12 +112,14 @@ export async function finishPageResponse(response: NextResponse, page: PageReque
     !page.handedBack &&
     request.headers.get('user-agent') !== WARM_USER_AGENT
   ) {
-    noteVisit(storeId, {
+    const visit = {
       host: page.host ?? page.hostname,
       proto: request.headers.get('x-forwarded-proto'),
       path: request.nextUrl.pathname,
-    })
+    }
+    noteVisit(storeId, visit)
     noteStoreOpen(storeId)
+    if (page.earlier) redrawPage(storeId, visit)
   }
   return response
 }

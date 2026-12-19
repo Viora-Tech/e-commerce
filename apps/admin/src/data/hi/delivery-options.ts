@@ -78,6 +78,7 @@ export default [
         aggregator: 'कोई भी एग्रीगेटर',
         shiprocket: 'Shiprocket',
         rapidshyp: 'RapidShyp',
+        shipway: 'Shipway',
       },
       insures: 'पार्सल का बीमा करता है',
       insuresHelp:
@@ -85,7 +86,7 @@ export default [
       insuresDefault: 'डिफ़ॉल्ट रखें',
       insuranceRate: 'बीमा रेट (ऑर्डर वैल्यू का %)',
       insuranceRateHelp:
-        'घोषित वैल्यू का, टैक्स से पहले: कूरियर की तरह ऊपर से 18% GST जुड़ता है। तब लगता है जब कूरियर की कीमत में बीमा अलग से न लिखा हो। खाली होने पर RapidShyp अपना 0.89% + GST, Shiprocket अपना 1.05% (GST सहित) लगाता है, बाकी रूट की कीमत नहीं लगती।',
+        'घोषित वैल्यू का, टैक्स से पहले: कूरियर की तरह ऊपर से 18% GST जुड़ता है। तब लगता है जब कूरियर की कीमत में बीमा अलग से न लिखा हो। खाली होने पर RapidShyp अपना 0.89% + GST, Shiprocket अपना 1.05% (GST सहित), Shipway ₹2,500 से ऊपर लगभग 0.75% + GST (उससे कम पर मुफ़्त) लगाता है, बाकी रूट की कीमत नहीं लगती।',
       insuranceDelhivery:
         'Delhivery डायरेक्ट का बीमा हमेशा उसके Delhivery Protect कार्ड के रेट से लगता है (रूट › Delhivery Protect): यहां भरा रेट उसके बीमे में इस्तेमाल नहीं होता।',
       insuranceMin: 'न्यूनतम बीमा',
@@ -167,6 +168,7 @@ export default [
         any: 'कोई भी',
         direct: 'आपका अपना अकाउंट',
         rapidshyp: 'RapidShyp से',
+        shipway: 'Shipway से',
         shiprocket: 'Shiprocket से',
         aggregator: 'किसी भी कूरियर ऐप से',
       },
@@ -404,6 +406,7 @@ export default [
         delhivery: 'Delhivery (डायरेक्ट)',
         shiprocket: 'Shiprocket',
         rapidshyp: 'RapidShyp',
+        shipway: 'Shipway',
       },
       cap: 'कवर की सीमा (बीमे के साथ)',
       limit: 'वापसी सीमा (बिना बीमे के)',

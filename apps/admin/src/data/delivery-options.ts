@@ -79,6 +79,7 @@ export const deliveryOptionsContent = {
       aggregator: 'Any aggregator',
       shiprocket: 'Shiprocket',
       rapidshyp: 'RapidShyp',
+      shipway: 'Shipway',
     },
     insures: 'Insures parcels',
     insuresHelp:
@@ -86,7 +87,7 @@ export const deliveryOptionsContent = {
     insuresDefault: 'Use the default',
     insuranceRate: 'Insurance rate (% of order value)',
     insuranceRateHelp:
-      'Of the declared value, before tax: 18% GST is added on top, as couriers bill it. Used when the courier’s quote does not list insurance itself. Empty: RapidShyp uses its 0.89% + GST, Shiprocket its 1.05% (GST included), other routes are not priced.',
+      'Of the declared value, before tax: 18% GST is added on top, as couriers bill it. Used when the courier’s quote does not list insurance itself. Empty: RapidShyp uses its 0.89% + GST, Shiprocket its 1.05% (GST included), Shipway about 0.75% + GST above ₹2,500 (free below), other routes are not priced.',
     insuranceDelhivery:
       'Delhivery direct is always insured at its Delhivery Protect card’s rates (Routes › Delhivery Protect): a rate typed here is not used for its insurance.',
     insuranceMin: 'Minimum insurance',
@@ -181,6 +182,7 @@ export const deliveryOptionsContent = {
       any: 'Either',
       direct: 'Your own account',
       rapidshyp: 'Via RapidShyp',
+      shipway: 'Via Shipway',
       shiprocket: 'Via Shiprocket',
       aggregator: 'Via any courier app',
     },
@@ -424,7 +426,12 @@ export const deliveryOptionsContent = {
     title: 'Insurance cover',
     description:
       'What each courier pays if a parcel is lost or damaged. Empty fields use the courier’s own terms, shown greyed. Create shipment shows the cover, warns when an uninsured parcel is worth more than the courier refunds, and when open-box or used items are not covered.',
-    couriers: { delhivery: 'Delhivery (direct)', shiprocket: 'Shiprocket', rapidshyp: 'RapidShyp' },
+    couriers: {
+      delhivery: 'Delhivery (direct)',
+      shiprocket: 'Shiprocket',
+      rapidshyp: 'RapidShyp',
+      shipway: 'Shipway',
+    },
     cap: 'Cover up to (insured)',
     limit: 'Refund limit (uninsured)',
     excess: 'Excess on claims',

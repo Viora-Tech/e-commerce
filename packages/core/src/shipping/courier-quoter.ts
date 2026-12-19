@@ -9,7 +9,7 @@ import { parseShippingSettings, resolveShippingProviders } from './settings'
  * A courier app's services for one parcel abroad: every service it quotes, or its one price
  * as a single service when it only quotes one. Empty when it has no price.
  */
-export async function providerOptions(
+async function providerOptions(
   provider: ShippingProvider,
   query: RateQuery,
 ): Promise<RateOption[]> {

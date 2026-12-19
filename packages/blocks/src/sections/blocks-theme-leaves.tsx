@@ -187,6 +187,7 @@ export function blocksExtraLeaves(options: Options): Record<string, ComponentCon
           ),
           gap: inSection(S.layout, px(sc.fields.gap, 96)),
           // Added later with no default: a grid saved before them draws the same.
+          tabletColumns: L({ type: 'number', label: f.tabletColumns, min: 1, max: 3 }),
           phoneGap: inSection(S.layout, px(f.phoneGap, 96)),
           lines: inSection(S.appearance, yesNo(sc.fields.gridLines)),
           dimOthers: inSection(S.appearance, yesNo(sc.fields.dimOthers)),
@@ -194,12 +195,24 @@ export function blocksExtraLeaves(options: Options): Record<string, ComponentCon
         },
       },
       { content: [], columns: 3, phoneColumns: '1', gap: 24 },
-      ({ id, content, columns, phoneColumns, gap, phoneGap, lines, dimOthers, firstWide }) => (
+      ({
+        id,
+        content,
+        columns,
+        phoneColumns,
+        tabletColumns,
+        gap,
+        phoneGap,
+        lines,
+        dimOthers,
+        firstWide,
+      }) => (
         <BlocksGrid
           id={id as string}
           content={content}
           columns={columns as number}
           phoneColumns={Number(phoneColumns)}
+          tabletColumns={tabletColumns as number | undefined}
           gap={gap as number}
           phoneGap={phoneGap as number | undefined}
           lines={lines === true}

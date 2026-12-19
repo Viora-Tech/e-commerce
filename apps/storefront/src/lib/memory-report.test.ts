@@ -2,11 +2,11 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { eventLoopStats, memoryReading } from './memory-report'
 
-const g = globalThis as { __storefrontCache?: unknown }
+const g = globalThis as { __storefrontRenderCache?: unknown }
 
 describe('memoryReading', () => {
   afterEach(() => {
-    g.__storefrontCache = undefined
+    g.__storefrontRenderCache = undefined
   })
 
   it('reports the heap against its limit, with no render cache yet', () => {
@@ -19,7 +19,7 @@ describe('memoryReading', () => {
   })
 
   it('reads how full the render cache is', () => {
-    g.__storefrontCache = {
+    g.__storefrontRenderCache = {
       entries: { count: 12, size: 5 * 1024 * 1024 },
       inFlight: { size: 2 },
     }

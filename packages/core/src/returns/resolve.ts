@@ -8,8 +8,9 @@ import { adjustStock } from '../inventory/levels'
 import { createDraft } from '../order/drafts'
 import { type RefundInput, type RefundMethod, refundedPaise, refundPayment } from '../order/refund'
 import { insertOutboxEvent } from '../outbox/write'
+import { noteUnitsSentAgain } from '../serials/returned'
 import { createShipmentForOrder } from '../shipping/shipments'
-import { returnLabel } from './policy'
+import { type ReturnKind, returnLabel } from './policy'
 import { exchangeLinesFor } from './preferences'
 import { lockReturn, ReturnNotAllowed, returnLocation, updateReturnRow } from './service'
 
@@ -51,7 +52,7 @@ export async function suggestedRefundPaise(ctx: StoreContext, returnId: string):
  * anyone who may refund could mint a gift card of any value on any received return.
  */
 export function storeCreditCapPaise(v: {
-  kind: 'return' | 'rto'
+  kind: ReturnKind
   goodsPaise: number
   availablePaise: number
 }): number {
@@ -207,7 +208,7 @@ export async function refundReturn(ctx: StoreContext, id: string, input: RefundR
     refundIds,
     resolvedAt: new Date(),
   })
-  if (r.kind === 'return') {
+  if (r.kind !== 'rto') {
     await insertOutboxEvent(ctx.tx, ctx.storeId, 'return.refunded', {
       orderId: r.orderId,
       returnId: r.id,
@@ -273,7 +274,7 @@ export async function storeCreditReturn(
     refundIds,
     resolvedAt: new Date(),
   })
-  if (r.kind === 'return') {
+  if (r.kind !== 'rto') {
     await insertOutboxEvent(ctx.tx, ctx.storeId, 'return.refunded', {
       orderId: r.orderId,
       returnId: r.id,
@@ -294,6 +295,10 @@ export async function exchangeReturn(
 ) {
   const r = await lockReturn(ctx, id)
   assertResolvable(ctx, r)
+  // An exchange or a warranty claim sends its item with its own checks (replacement-order.ts).
+  if (r.kind === 'exchange' || r.kind === 'warranty') {
+    throw new ReturnNotAllowed('Use "Send the new item" for this request.', ctx.storeId)
+  }
   const [o] = await ctx.tx.select().from(order).where(eq(order.id, r.orderId))
   if (!o) throw new ReturnNotAllowed('Order not found', ctx.storeId)
   const returned = await ctx.tx
@@ -374,6 +379,7 @@ export async function reshipReturn(ctx: StoreContext, id: string, provider: Ship
     })
   }
   const next = await createShipmentForOrder(ctx, provider, r.orderId)
+  await noteUnitsSentAgain(ctx, r, null)
   return updateReturnRow(ctx, id, {
     status: 'resolved',
     resolution: 'reship',

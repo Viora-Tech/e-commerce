@@ -23,7 +23,7 @@ export default function CustomCssSettings({ theme, onChange }: CustomCssSettings
   // Render logic
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-sm font-medium text-foreground">{copy.css.label}</span>
+      <span className="text-body font-medium text-foreground">{copy.css.label}</span>
       <CssCodeField
         label={copy.css.label}
         value={theme.customCss}

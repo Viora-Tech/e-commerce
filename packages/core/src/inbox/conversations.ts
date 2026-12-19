@@ -42,6 +42,8 @@ import {
 /** One row of the inbox list. */
 export type ConversationSummary = {
   id: string
+  /** Where the chat came in: the online store chat, WhatsApp or another connected channel. */
+  channel: InboxConversationRow['channel']
   status: ConversationStatus
   blockedReason: 'spam' | 'staff' | null
   customerId: string | null
@@ -62,6 +64,7 @@ export type ConversationSummary = {
 
 const summaryColumns = {
   id: inboxConversation.id,
+  channel: inboxConversation.channel,
   status: inboxConversation.status,
   blockedReason: inboxConversation.blockedReason,
   customerId: inboxConversation.customerId,
@@ -87,6 +90,7 @@ type SummaryRow = {
 function summaryOf(r: SummaryRow): ConversationSummary {
   return {
     id: r.id as string,
+    channel: r.channel as ConversationSummary['channel'],
     status: r.status as ConversationStatus,
     blockedReason: r.blockedReason,
     customerId: r.customerId,
@@ -152,6 +156,8 @@ function searchFilter(raw: string, secret: string): SQL | undefined {
 export const ListConversationsSchema = z.object({
   view: z.enum(INBOX_VIEWS).default('open'),
   search: z.string().max(200).optional(),
+  /** Only chats that came in on this channel (the merchant app's WhatsApp and store chat tabs). */
+  channel: z.enum(inboxConversation.channel.enumValues).optional(),
   /** The last row of the previous page. */
   cursor: z.object({ lastMessageAt: z.coerce.date(), id: z.uuid() }).optional(),
 })
@@ -166,7 +172,7 @@ export async function listConversations(
   rows: ConversationSummary[]
   nextCursor: { lastMessageAt: Date; id: string } | null
 }> {
-  const { view, search, cursor } = ListConversationsSchema.parse(input)
+  const { view, search, channel, cursor } = ListConversationsSchema.parse(input)
   const c = inboxConversation
   const after = cursor
     ? or(
@@ -181,6 +187,7 @@ export async function listConversations(
     .where(
       and(
         viewFilter(view, opts.userId),
+        channel ? eq(c.channel, channel) : undefined,
         search ? searchFilter(search, opts.secret) : undefined,
         after,
       ),
@@ -224,8 +231,6 @@ export async function loadConversation(tx: StoreTx, storeId: string, id: string)
 
 /** What the thread header and the customer panel show about a conversation. */
 export type ConversationDetail = ConversationSummary & {
-  /** Where the chat came in: the online store chat today; WhatsApp and others later. */
-  channel: (typeof inboxConversation.channel)['_']['data']
   contactPhone: string | null
   startedUrl: string | null
   firstResponseAt: Date | null
@@ -246,7 +251,6 @@ export async function getConversation(
   const [row] = await ctx.tx
     .select({
       ...summaryColumns,
-      channel: inboxConversation.channel,
       contactPhone: inboxConversation.contactPhone,
       startedUrl: inboxConversation.startedUrl,
       firstResponseAt: inboxConversation.firstResponseAt,
@@ -275,7 +279,6 @@ export async function getConversation(
   return {
     conversation: {
       ...summaryOf(row),
-      channel: row.channel,
       contactPhone: decryptCustomerPhone(row.contactPhone, secret),
       startedUrl: row.startedUrl,
       firstResponseAt: row.firstResponseAt,

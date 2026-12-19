@@ -38,7 +38,7 @@ Trigger.dev's event log and Temporal's history (credited in `outbox/write.ts`).
 | `{media}-process` | One uploaded image: variants, ThumbHash, metadata stripped | 1 |
 | `{back-in-stock}-restock` | Alerts for a variant back in stock | 1 |
 | `{store}-export` | A full store data export | 1 |
-| `{ai}-bulk-write` | One product of a bulk "Write with AI" run | 1 |
+| `{ai}-bulk-write` | One bulk AI run: "Write with AI" for many products, or the Cart drawer app's "Suggestions picked by AI" | 1 |
 | `{ai}-purchase-documents` | AI read of a supplier invoice or Bill of Entry | 1 |
 | `{automations}-trigger`, `{automations}-step` | One workflow trigger, one run step | 4 |
 | `{pixels}-order`, `{pixels}-send` | Order events to Meta and Google conversions | 2, 3 |
@@ -77,6 +77,7 @@ stores with work through a SECURITY DEFINER function, then opens one `withStore`
 | member-daily-summary | 10 min | Sends each member their summary at the hour they chose |
 | bug-report-sync | 15 min | Re-reads open bug reports from GitHub (when a token is set) |
 | review-summaries | 15 min | Refreshes review summaries with new reviews |
+| cart-suggestions | 15 min | Starts an AI run for products added since the last cart suggestions run; its picks wait for approval |
 | shipping-tracker (`{shipping}-track`) | 30 min | Polls tracking for every open shipment |
 | payment-fees | 30 min | Asks gateways for fees their webhook did not carry |
 | courier-charges | 1 hour | Reads back what couriers billed: an empty charge (`actualCharge`, daily for 7 days, never over a typed one) and, for couriers with `billedCharges` (Shiprocket), the full bill with the charged weight, 3 h after booking then daily for 30 days, so re-weighs reach profit and Weight disputes (core `billed-charges.ts`) |

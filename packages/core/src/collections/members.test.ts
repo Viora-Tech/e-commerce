@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: collection members tests — WHAT: the order of products in a collection and linking them, against the database / WHY: a drag must stay where the merchant left it */
 import {
   collectionProduct,
   createDb,

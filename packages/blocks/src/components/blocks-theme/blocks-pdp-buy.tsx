@@ -1,11 +1,14 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import { addWithBreak, buyNowWithBreak, useBreakPick } from '../../break-selection'
 import { blocksProductContent as copy } from '../../data/blocks-theme-product'
+import { quantityBreaksContent } from '../../data/quantity-breaks'
 import { variantOnPreorder } from '../../preorder-state'
 import { announceCartAdded, trackCommerce } from '../../store-actions'
 import Icon from '../icon'
 import { pickedQuantity, quantityCap } from '../product-quantity'
+import { STEPPER_UNDER_BREAKS } from '../quantity-breaks/break-styles'
 import BlocksNoProductHint from './blocks-no-product-hint'
 import BlocksPdpBuyFull from './blocks-pdp-buy-full'
 import BlocksPdpNotify from './blocks-pdp-notify'
@@ -54,7 +57,10 @@ export default function BlocksPdpBuy({
   editing = false,
 }: BlocksPdpBuyProps) {
   // Hooks
-  const { product, variant, quantity, setQuantity, addToCart, buyNow, notify } = useProductScope()
+  const { product, variant, quantity, setQuantity, addToCart, buyNow, notify, selling } =
+    useProductScope()
+  // Quantity breaks app: the tier picked above is what the buttons add, and say.
+  const deal = useBreakPick(product?.id, quantity, setQuantity)
   const [state, setState] = useState<State>('idle')
   const [error, setError] = useState<string | null>(null)
   const [pending, start] = useTransition()
@@ -68,18 +74,19 @@ export default function BlocksPdpBuy({
       name: 'AddToCart',
       productId: product.id,
       variantId: variant.id,
-      valuePaise: (variant.pricePaise ?? 0) * count,
-      numItems: count,
+      valuePaise: deal?.totalPaise ?? (variant.pricePaise ?? 0) * count,
+      numItems: deal?.count ?? count,
     })
   }
 
   // Event handlers
   const handleAdd = () => {
-    if (!variant || !addToCart) return
+    if (!product || !variant || !addToCart) return
+    const add = addWithBreak(product.id, addToCart)
     setError(null)
     const count = picked()
     start(async () => {
-      const refused = await addToCart(variant.id, count).catch(() => ({ error: copy.ui.failed }))
+      const refused = await add(variant.id, count).catch(() => ({ error: copy.ui.failed }))
       if (refused) {
         setState('failed')
         setError(refused.error || copy.ui.failed)
@@ -91,18 +98,20 @@ export default function BlocksPdpBuy({
     })
   }
   const handleBuy = () => {
-    if (!variant || (!buyNow && !addToCart)) return
+    if (!product || !variant || (!buyNow && !addToCart)) return
+    const add = addToCart && addWithBreak(product.id, addToCart)
+    const buy = buyNow && buyNowWithBreak(product.id, buyNow)
     setError(null)
     const count = picked()
     start(async () => {
-      if (buyNow) {
-        const done = await buyNow(variant.id, count).catch(() => ({ error: copy.ui.failed }))
+      if (buy) {
+        const done = await buy(variant.id, count).catch(() => ({ error: copy.ui.failed }))
         if ('error' in done) return setError(done.error || copy.ui.failed)
         track(count)
         window.location.assign(done.href)
         return
       }
-      const refused = await addToCart?.(variant.id, count)
+      const refused = await add?.(variant.id, count)
       if (refused) return setError(refused.error || copy.ui.failed)
       track(count)
       window.location.assign('/checkout')
@@ -139,7 +148,9 @@ export default function BlocksPdpBuy({
         ? copy.ui.adding
         : preorder && product.preorder?.buttonLabel
           ? product.preorder.buttonLabel
-          : copy.ui.addToCart
+          : deal
+            ? quantityBreaksContent.add(deal.count, deal.total)
+            : copy.ui.addToCart
   const cap = quantityCap(variant, preorder)
   /** The tall looks: icons in place of signs, and a cart on the button. */
   const dark = addStyle === 'dark' || addStyle === 'raised'
@@ -151,10 +162,11 @@ export default function BlocksPdpBuy({
     <BlocksPdpNotify heading={notifyHeading} text={notifyText} compact={raised} />
   ) : (
     <div className={BUY.root} data-slot="buy-buttons">
+      {blocked || preorder ? null : selling?.aboveBuy}
       <div className={BUY.row}>
         {showQuantity && !blocked ? (
           <fieldset
-            className={dark ? `${BUY.stepper} ${BUY.pill}` : BUY.stepper}
+            className={`${BUY.stepper} ${dark ? BUY.pill : ''} ${STEPPER_UNDER_BREAKS}`}
             aria-label={copy.ui.quantity}
           >
             <button
@@ -186,7 +198,7 @@ export default function BlocksPdpBuy({
         <button
           type="button"
           className={`${buttonClass(blocked && !dark ? 'outline' : addStyle)} ${BUY.grow}`}
-          disabled={Boolean(blocked) || pending}
+          disabled={Boolean(blocked) || pending || Boolean(deal?.problem)}
           onClick={inert ? undefined : handleAdd}
           aria-live="polite"
         >
@@ -198,7 +210,7 @@ export default function BlocksPdpBuy({
         <button
           type="button"
           className={`${buttonClass(addStyle === 'outline' ? 'default' : 'outline')} ${BUY.full}`}
-          disabled={pending}
+          disabled={pending || Boolean(deal?.problem)}
           onClick={inert ? undefined : handleBuy}
         >
           {copy.ui.buyNow}

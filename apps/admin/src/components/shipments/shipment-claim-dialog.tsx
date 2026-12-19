@@ -1,6 +1,7 @@
 'use client'
 
 import { CLAIM_STATUSES, type ClaimStatus } from '@commerce/core/shipment-lost-state'
+import { parseRupees } from '@commerce/money'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Dialog, DialogDescription, DialogTitle } from '@commerce/ui/shadcn/dialog'
 import { Input } from '@commerce/ui/shadcn/input'
@@ -32,12 +33,6 @@ type ShipmentClaimDialogProps = {
   claimAmountPaise: number | null
   claimNote: string | null
   onSaved: () => void
-}
-
-/** "12,500.50" → paise; empty or not a number → null. */
-function toPaise(text: string): number | null {
-  const n = Number(text.replace(/,/g, '').trim())
-  return text.trim() === '' || Number.isNaN(n) || n < 0 ? null : Math.round(n * 100)
 }
 
 /**
@@ -80,7 +75,7 @@ export default function ShipmentClaimDialog({
       await api.shipments.updateClaim({
         shipmentId,
         status,
-        amountPaise: toPaise(amount),
+        amountPaise: parseRupees(amount.replace(/,/g, '')),
         note: note.trim() || null,
       })
       toast.success(copy.claim.saved)

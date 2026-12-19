@@ -8,6 +8,8 @@ import {
   courierById,
   courierMatches,
   detectCourier,
+  isTrackingLink,
+  resolveTracking,
   trackingUrlFor,
 } from '@commerce/core/tracking-numbers'
 import { Button } from '@commerce/ui/shadcn/button'
@@ -19,7 +21,7 @@ import {
   ComboboxItem,
   ComboboxList,
 } from '@commerce/ui/shadcn/combobox'
-import { Field, FieldDescription, FieldLabel } from '@commerce/ui/shadcn/field'
+import { Field, FieldDescription, FieldError, FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
 import { orderDetailContent } from '@/data/order-detail'
 import { useCopy } from '@/hooks/use-copy'
@@ -33,6 +35,10 @@ export type TrackingDraft = {
   otherName: string
   /** "Other" courier's own tracking page, typed by the merchant (optional). */
   otherUrl?: string | undefined
+  /** The link pasted as the number: kept with a picked courier too, gone once the number changes. */
+  pastedUrl?: string | undefined
+  /** The courier name came from the link (RapidShyp), so another link may change it. */
+  linkNamed?: boolean | undefined
 }
 
 export const EMPTY_TRACKING: TrackingDraft = {
@@ -49,21 +55,55 @@ type TrackingFieldsProps = {
   placeholder?: string
 }
 
+const WEB_LINK = /^https?:\/\/\S+$/i
+
+/** A link being typed letter by letter: read on blur, not at its first eight digits. */
+export function typingLink(before: string, after: string): boolean {
+  return isTrackingLink(after) && after.length === before.length + 1 && after.startsWith(before)
+}
+
+/** The draft with this tracking link; its courier's name is filled while none was typed. */
+function withLink(d: TrackingDraft, otherUrl: string): TrackingDraft {
+  if (d.otherName.trim() && !d.linkNamed) return { ...d, otherUrl }
+  const { courier } = resolveTracking({ trackingUrl: otherUrl })
+  return { ...d, otherUrl, otherName: courier ?? '', linkNamed: courier !== null }
+}
+
+/** The draft with a link typed as the number: its AWB in the number, the link in the link box. */
+function withPastedLink(d: TrackingDraft, text: string): TrackingDraft {
+  // The courier stays "Other" unless picked, so the link box shows what was pasted.
+  const next = { ...d, courierId: d.picked ? d.courierId : ('other' as const) }
+  const { waybill, unreadableLink } = resolveTracking({ trackingNumber: text })
+  if (unreadableLink) return { ...next, trackingNumber: text }
+  const link = text.trim()
+  const given = next.courierId === 'other' && WEB_LINK.test((d.otherUrl ?? '').trim())
+  if (given) {
+    const named = withLink(next, link)
+    return { ...named, trackingNumber: waybill, otherUrl: d.otherUrl }
+  }
+  return { ...withLink(next, link), trackingNumber: waybill, pastedUrl: link }
+}
+
 /** The courier name and tracking link the fulfilment is saved with. */
 export function trackingPayload(d: TrackingDraft): {
   courier?: string
   trackingNumber?: string
   trackingUrl?: string
 } {
-  const trackingNumber = d.trackingNumber.trim()
-  const courier = d.courierId === 'other' ? d.otherName.trim() : courierById(d.courierId)?.name
-  const typedUrl = d.courierId === 'other' ? (d.otherUrl ?? '').trim() : ''
-  /* A typed link is used only when it is a web address (the API refuses anything else). */
-  const trackingUrl = /^https?:\/\/\S+$/i.test(typedUrl)
-    ? typedUrl
-    : trackingNumber
-      ? trackingUrlFor(d.courierId, trackingNumber)
-      : null
+  const typedUrl = ((d.courierId === 'other' ? d.otherUrl : d.pastedUrl) ?? '').trim()
+  const r = resolveTracking({
+    trackingNumber: d.trackingNumber,
+    /* A typed link is used only when it is a web address (the API refuses anything else). */
+    trackingUrl: WEB_LINK.test(typedUrl) ? typedUrl : undefined,
+    courier: d.courierId === 'other' ? d.otherName : courierById(d.courierId)?.name,
+  })
+  const { courier } = r
+  /* A link with no number in it goes as typed: the server refuses it, rather than the parcel
+     going out without tracking. */
+  const trackingNumber = r.unreadableLink ? d.trackingNumber.trim() : r.waybill
+  const trackingUrl = r.unreadableLink
+    ? null
+    : (r.trackingUrl ?? (r.waybill ? trackingUrlFor(d.courierId, r.waybill) : null))
   return {
     ...(courier ? { courier } : {}),
     ...(trackingNumber ? { trackingNumber } : {}),
@@ -81,12 +121,28 @@ export default function TrackingFields({ value, onChange, placeholder }: Trackin
 
   // Event handlers
   const handleNumber = (trackingNumber: string) => {
+    // A link pasted as the number goes when the number changes: it was the other parcel's.
+    const d =
+      value.pastedUrl === undefined
+        ? value
+        : {
+            ...(value.otherUrl === value.pastedUrl ? withLink(value, '') : value),
+            pastedUrl: undefined,
+          }
+    if (isTrackingLink(trackingNumber) && !typingLink(value.trackingNumber, trackingNumber)) {
+      onChange(withPastedLink(d, trackingNumber))
+      return
+    }
     if (value.picked) {
-      onChange({ ...value, trackingNumber })
+      onChange({ ...d, trackingNumber })
       return
     }
     const guess = detectCourier(trackingNumber)
-    onChange({ ...value, trackingNumber, courierId: guess.courier ?? 'other' })
+    onChange({ ...d, trackingNumber, courierId: guess.courier ?? 'other' })
+  }
+
+  const handleNumberBlur = () => {
+    if (isTrackingLink(value.trackingNumber)) onChange(withPastedLink(value, value.trackingNumber))
   }
 
   /* Only a link pasted, no number (#2488, 8 Dec 2026): the number is read from the link, since
@@ -94,7 +150,8 @@ export default function TrackingFields({ value, onChange, placeholder }: Trackin
      "Could be" hints offer the couriers the number fits. */
   const handleLink = (otherUrl: string) => {
     const awb = value.trackingNumber.trim() ? null : awbFromTrackingUrl(otherUrl)
-    onChange(awb ? { ...value, otherUrl, trackingNumber: awb } : { ...value, otherUrl })
+    const next = { ...withLink(value, otherUrl), pastedUrl: undefined }
+    onChange(awb ? { ...next, trackingNumber: awb } : next)
   }
 
   const handlePick = (courier: Courier | null) => {
@@ -111,9 +168,8 @@ export default function TrackingFields({ value, onChange, placeholder }: Trackin
       : null
   const hints = value.courierId === 'other' ? guess.candidates : []
   const linkWithoutNumber = !value.trackingNumber.trim() && !!(value.otherUrl ?? '').trim()
-  const link = value.trackingNumber.trim()
-    ? trackingUrlFor(value.courierId, value.trackingNumber)
-    : null
+  const { unreadableLink } = resolveTracking({ trackingNumber: value.trackingNumber })
+  const link = value.courierId === 'other' ? null : trackingPayload(value).trackingUrl
 
   return (
     <div className="flex flex-col gap-4">
@@ -125,8 +181,11 @@ export default function TrackingFields({ value, onChange, placeholder }: Trackin
           placeholder={placeholder ?? c.trackingPlaceholder}
           autoComplete="off"
           spellCheck={false}
+          aria-invalid={unreadableLink || undefined}
           onChange={(e) => handleNumber(e.target.value)}
+          onBlur={handleNumberBlur}
         />
+        {unreadableLink ? <FieldError>{c.linkNoNumber}</FieldError> : null}
         {detected ? <FieldDescription>{c.detected(detected.name)}</FieldDescription> : null}
         {hints.length > 0 ? (
           <div className="flex flex-wrap items-center gap-2">
@@ -185,7 +244,7 @@ export default function TrackingFields({ value, onChange, placeholder }: Trackin
             value={value.otherName}
             maxLength={60}
             placeholder={c.otherNamePlaceholder}
-            onChange={(e) => onChange({ ...value, otherName: e.target.value })}
+            onChange={(e) => onChange({ ...value, otherName: e.target.value, linkNamed: false })}
           />
         </Field>
       ) : null}

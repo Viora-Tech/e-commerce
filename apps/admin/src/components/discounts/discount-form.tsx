@@ -1,6 +1,7 @@
 'use client'
 
 import { permissions } from '@commerce/core/permissions'
+import { QUANTITY_BREAKS_MANAGER } from '@commerce/core/quantity-breaks'
 import { BadgePercent, Copy, Pause, Play, Save, Trash2 } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { useRouter } from 'next/navigation'
@@ -164,6 +165,11 @@ export default function DiscountForm({ discount, segmentId = null }: DiscountFor
   const title = discount ? discount.title : copy.newTitle
   const canWrite = hasPermission(permissions.DISCOUNTS_WRITE)
   const paused = form.status === 'disabled'
+  // The app that keeps this discount, and where it is changed.
+  const managed =
+    discount?.managedBy === QUANTITY_BREAKS_MANAGER
+      ? { ...copy.managedDeal, href: routes.apps.page('quantity-breaks', 'deals') }
+      : { ...copy.managed, href: routes.apps.page('cart-upsell', 'editor') }
 
   const summary = discount
     ? `${form.status === 'active' ? list.lifecycle.active : list.lifecycle.disabled} · ${copy.usedTimes(discount.usedCount)}`
@@ -229,12 +235,9 @@ export default function DiscountForm({ discount, segmentId = null }: DiscountFor
           />
           {discount?.managedBy ? (
             <p className="rounded-lg border border-line bg-muted px-4 py-3 text-body text-muted-foreground">
-              {copy.managed.body}{' '}
-              <Link
-                href="/apps/cart-upsell/editor"
-                className="font-medium text-foreground underline"
-              >
-                {copy.managed.link}
+              {managed.body}{' '}
+              <Link href={managed.href} className="font-medium text-foreground underline">
+                {managed.link}
               </Link>
             </p>
           ) : null}

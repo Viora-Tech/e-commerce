@@ -4,6 +4,7 @@ import { TILE, type TileTone } from '@/components/status/tile-tone'
 /** By app id: what the app is about. */
 const BY_ID: Record<string, TileTone> = {
   'cart-upsell': TILE.carts,
+  'quantity-breaks': TILE.carts,
   loyalty: TILE.rewards,
   reviews: TILE.customers,
   affiliates: TILE.money,

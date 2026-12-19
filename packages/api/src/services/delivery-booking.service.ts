@@ -4,6 +4,7 @@ import {
   bookingPlan,
   type CourierRateRow,
   createShipmentForOrder,
+  type PackSerials,
   type ShippingProvider,
 } from '@commerce/core'
 import { fulfillmentOrder, order, type StoreTx, shipment } from '@commerce/db'
@@ -66,6 +67,7 @@ export async function bookSavedRoute(
     insured?: boolean | undefined
     paymentMode?: 'cod' | 'prepaid' | undefined
     codAmountPaise?: number | undefined
+    serials?: PackSerials | undefined
   },
 ) {
   const route = app.delivery?.route

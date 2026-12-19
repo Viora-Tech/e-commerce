@@ -5,24 +5,26 @@
  * the model's words.
  */
 
+import { routes } from './routes'
+
 /** One line of the "Checked N things" trace. */
 export type ThinkingStep = { id: string; label: string; status: 'running' | 'done' | 'failed' }
 
 /** The admin page that shows what a read tool looked at, for its source chip. */
 const TOOL_PAGES: Record<string, { page: string; href: string }> = {
-  salesSummary: { page: 'analytics', href: '/analytics' },
-  orderRates: { page: 'analytics', href: '/analytics' },
-  topProducts: { page: 'reports', href: '/analytics/reports' },
-  analyticsQuery: { page: 'reports', href: '/analytics/reports' },
-  pendingOrders: { page: 'orders', href: '/orders' },
-  orderDetails: { page: 'orders', href: '/orders' },
-  abandonedCheckouts: { page: 'abandoned', href: '/orders/abandoned-checkouts' },
-  lowStock: { page: 'stock', href: '/stock/inventory' },
-  stockSummary: { page: 'stock', href: '/stock/inventory' },
-  slowMovers: { page: 'stock', href: '/stock/inventory' },
-  findProducts: { page: 'products', href: '/products' },
-  productDetails: { page: 'products', href: '/products' },
-  listCollections: { page: 'collections', href: '/products/collections' },
+  salesSummary: { page: 'analytics', href: routes.analytics.home() },
+  orderRates: { page: 'analytics', href: routes.analytics.home() },
+  topProducts: { page: 'reports', href: routes.analytics.reports() },
+  analyticsQuery: { page: 'reports', href: routes.analytics.reports() },
+  pendingOrders: { page: 'orders', href: routes.orders.list() },
+  orderDetails: { page: 'orders', href: routes.orders.list() },
+  abandonedCheckouts: { page: 'abandoned', href: routes.orders.abandonedCheckouts() },
+  lowStock: { page: 'stock', href: routes.stock.inventory() },
+  stockSummary: { page: 'stock', href: routes.stock.inventory() },
+  slowMovers: { page: 'stock', href: routes.stock.inventory() },
+  findProducts: { page: 'products', href: routes.products.list() },
+  productDetails: { page: 'products', href: routes.products.list() },
+  listCollections: { page: 'collections', href: routes.products.collections() },
 }
 
 /** A step's plain words ("Read sales numbers"); an unknown tool gets the fallback. */
@@ -56,6 +58,36 @@ export function sourceLinks(
     if (!target || !label || seen.has(target.href)) continue
     seen.add(target.href)
     out.push({ href: target.href, label })
+  }
+  return out
+}
+
+/** Most chips for store text under one answer: the best hits, not every one the search read. */
+const SEARCH_CHIPS = 3
+
+/**
+ * Chips for the store text the answer drew on (`storeSearch`): the best hits of the turn,
+ * one per admin page, the title as the label (a Knowledge base answer says so; a past chat
+ * never shows the shopper's words).
+ */
+export function searchLinks(
+  sources: { sources?: { kind: string; title: string; href: string }[] }[],
+  labels: { knowledge: (title: string) => string; reply: string },
+  max = SEARCH_CHIPS,
+): { href: string; label: string }[] {
+  const seen = new Set<string>()
+  const out: { href: string; label: string }[] = []
+  for (const s of sources.flatMap((x) => x.sources ?? [])) {
+    if (seen.has(s.href)) continue
+    seen.add(s.href)
+    const label =
+      s.kind === 'knowledge'
+        ? labels.knowledge(s.title)
+        : s.kind === 'reply'
+          ? labels.reply
+          : s.title
+    out.push({ href: s.href, label })
+    if (out.length >= max) break
   }
   return out
 }

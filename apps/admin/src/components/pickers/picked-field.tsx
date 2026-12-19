@@ -32,6 +32,8 @@ type PickedFieldProps = {
   /** Opens the caller's own picker instead of the Browse dialog (the products picker with its
    *  filters and stock); picks come back through `onChange` and show by `loadPicked`. */
   onBrowse?: (() => void) | undefined
+  /** One pick only: choosing another replaces it. */
+  single?: boolean
 }
 
 /* At most this many placeholder rows while picked rows are read. */
@@ -53,6 +55,7 @@ export default function PickedField({
   rowExtra,
   rowBelow,
   onBrowse,
+  single = false,
 }: PickedFieldProps) {
   // Hooks
   const [open, setOpen] = useState(false)
@@ -177,6 +180,7 @@ export default function PickedField({
       ) : null}
       <ResourcePickDialog
         open={open}
+        single={single}
         title={title}
         tabs={tabs}
         selected={{ tab: kind, ids }}

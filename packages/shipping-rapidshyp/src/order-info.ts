@@ -7,8 +7,9 @@
  * dead-ended because Track Order could not see it and Approve Order said "already approved").
  *
  * Documented answer: `{ status, remark, seller_order_id, order_status, shipment_lines: [{ shipment_id,
- * awb, courier_code, courier_name, parent_courier_name, ... }] }`. Read tolerantly: camelCase names,
- * a `data` wrapper, and an empty or null AWB before one is assigned.
+ * awb, courier_code, courier_name, parent_courier_name, applied_weight, ... }] }`. Read tolerantly:
+ * camelCase names, a `data` wrapper, and an empty or null AWB before one is assigned. The unit of
+ * `applied_weight` is not documented: `./weight` reads it.
  */
 
 import type { BookingCalls } from './booking'
@@ -30,6 +31,8 @@ type OrderInfoLine = {
   shipment_status?: Field
   shipmentStatus?: Field
   status?: Field
+  applied_weight?: Field
+  appliedWeight?: Field
 }
 
 type OrderInfoBody = {
@@ -43,8 +46,14 @@ type OrderInfoBody = {
   data?: OrderInfoBody | OrderInfoBody[] | null
 }
 
-/** What Get Order Info showed: the order's shipment as `FoundShipment`, plus the order's status. */
-export type OrderInfo = FoundShipment & { orderStatus?: string | undefined }
+/**
+ * What Get Order Info showed: the order's shipment as `FoundShipment`, the order's status, and
+ * the weight RapidShyp applied to the shipment, as it wrote it.
+ */
+export type OrderInfo = FoundShipment & {
+  orderStatus?: string | undefined
+  appliedWeight?: string | number | undefined
+}
 
 const text = (v: Field) => (v == null ? '' : String(v).trim())
 const CANCELLED = /cancel/i
@@ -57,8 +66,11 @@ function orderBody(r: OrderInfoBody | null | undefined): OrderInfoBody {
   return (!hasLines(r) && inner ? inner : r) ?? {}
 }
 
-/** Read a Get Order Info answer: the first shipment line not cancelled, else the first one. */
-export function readOrderInfo(r: OrderInfoBody | null | undefined): OrderInfo {
+/**
+ * Read a Get Order Info answer: `shipmentId`'s line when one is asked for and there, else the
+ * first shipment line not cancelled, else the first one.
+ */
+export function readOrderInfo(r: OrderInfoBody | null | undefined, shipmentId?: string): OrderInfo {
   const body = orderBody(r)
   const orderStatus = text(body.order_status ?? body.orderStatus) || undefined
   const lines = (body.shipment_lines ?? body.shipmentLines ?? []).filter((l) =>
@@ -66,7 +78,10 @@ export function readOrderInfo(r: OrderInfoBody | null | undefined): OrderInfo {
   )
   const lineCancelled = (l: OrderInfoLine) =>
     CANCELLED.test(text(l.shipment_status ?? l.shipmentStatus ?? l.status))
-  const hit = lines.find((l) => !lineCancelled(l)) ?? lines[0]
+  const asked = shipmentId
+    ? lines.find((l) => text(l.shipment_id ?? l.shipmentId) === shipmentId)
+    : undefined
+  const hit = asked ?? lines.find((l) => !lineCancelled(l)) ?? lines[0]
   const orderCancelled = !!orderStatus && CANCELLED.test(orderStatus)
   if (!hit) {
     const said = `${text(body.status ?? r?.status)} "${text(body.remark ?? body.remarks ?? r?.remark ?? r?.remarks)}", order_status ${orderStatus ?? 'none'}, no shipment lines`
@@ -76,12 +91,14 @@ export function readOrderInfo(r: OrderInfoBody | null | undefined): OrderInfo {
   const courierName = text(
     hit.courier_name ?? hit.courierName ?? hit.parent_courier_name ?? hit.parentCourierName,
   )
+  const appliedWeight = hit.applied_weight ?? hit.appliedWeight
   return {
     id: text(hit.shipment_id ?? hit.shipmentId),
     said: '',
     orderStatus,
     ...(awb ? { awb } : {}),
     ...(courierName ? { courierName } : {}),
+    ...(appliedWeight != null ? { appliedWeight } : {}),
     ...(orderCancelled || lineCancelled(hit) ? { cancelled: true } : {}),
   }
 }
@@ -91,10 +108,15 @@ export function readOrderInfo(r: OrderInfoBody | null | undefined): OrderInfo {
  * the DEFAULT channel (docs). A failed call is reported in `said`, never thrown, so the older
  * lookups (Track Order, Approve Order) are asked next.
  */
-export async function lookUpOrderInfo(calls: BookingCalls, orderRef: string): Promise<OrderInfo> {
+export async function lookUpOrderInfo(
+  calls: BookingCalls,
+  orderRef: string,
+  shipmentId?: string,
+): Promise<OrderInfo> {
   const query = new URLSearchParams({ order_id: orderRef, channel_order_id: orderRef })
   try {
-    return readOrderInfo(await calls.get<OrderInfoBody>(`${GET_ORDERS_INFO}?${query}`))
+    const answer = await calls.get<OrderInfoBody>(`${GET_ORDERS_INFO}?${query}`)
+    return readOrderInfo(answer, shipmentId)
   } catch (error) {
     return {
       id: undefined,

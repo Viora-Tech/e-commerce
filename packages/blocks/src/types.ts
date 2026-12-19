@@ -1,6 +1,7 @@
 import type { RichTextValue } from '@commerce/richtext'
 import type { ReactNode } from 'react'
 import type { EmiOffersContext } from './app-blocks/emi-offers-types'
+import type { CartLineBreak, CartNudge } from './components/quantity-breaks/break-types'
 /** Data shapes blocks render. Apps fetch these; blocks never touch the database. */
 
 /**
@@ -394,6 +395,8 @@ export type BlocksCartLine = {
   preorder: { badge: string; note: string | null } | null
   /** The line's price went up since it was added (its sale ended). */
   priceChanged: boolean
+  /** The quantity break its items reached (Quantity breaks app); unset without one. */
+  tier?: CartLineBreak | null | undefined
 }
 
 /**
@@ -418,6 +421,39 @@ export type BlocksArticleView = {
   body: unknown
   /** The post's structured data for search engines, drawn with the section. */
   schema?: ReactNode
+  /** The blog's name and address, for the way back to it. */
+  blogTitle?: string | undefined
+  blogPath?: string | undefined
+  tags?: string[] | undefined
+  /** The posts published just before and after it in the same blog. */
+  previous?: ArticleLink | null | undefined
+  next?: ArticleLink | null | undefined
+}
+
+export type ArticleLink = { href: string; title: string }
+
+/** A content page (Content › Pages) as page blocks read it (`SectionMetadata.pageView`). */
+export type BlocksPageView = {
+  title: string
+  /** The page as stored (`parseRichText` reads it). */
+  body: unknown
+}
+
+/** A blog's list of posts as blog blocks read it (`SectionMetadata.blogView`). */
+export type BlocksBlogView = {
+  title: string
+  /** The blog's own description; blank when it has none. */
+  intro: string
+  path: string
+  /** This page of the posts, newest first. */
+  posts: CardArticle[]
+  /** Every tag used in the blog, and the one the list is narrowed to. */
+  tags: string[]
+  tag: string | null
+  page: number
+  pages: number
+  /** The blog's structured data for search engines, drawn with its posts. */
+  schema?: ReactNode
 }
 
 /**
@@ -432,6 +468,8 @@ export type BlocksCartView = {
   subtotalPaise: number
   /** The applied discount's label and amount; null without one. */
   discount: { label: string; paise: number } | null
+  /** The next quantity break within reach (Quantity breaks app). */
+  nudge?: CartNudge | null | undefined
   totalPaise: number
   /** Shipping before an address: free, or worked out at checkout. */
   shippingLabel: string

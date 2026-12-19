@@ -2,10 +2,11 @@ import { dayKey } from '@commerce/dates'
 import { shipment, shipmentManifest, shipmentPickup } from '@commerce/db'
 import { logger } from '@commerce/observability/logging'
 import type { ShippingProvider } from '@commerce/shipping'
-import { and, eq, inArray, isNull, lt, or } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, lt, or } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { CommerceError } from '../errors'
 import { moveShipmentToCourierAwb } from './awb-change'
+import { lockCourierRequest } from './courier-lock'
 
 export type ShipmentPickupRow = typeof shipmentPickup.$inferSelect
 export type ShipmentManifestRow = typeof shipmentManifest.$inferSelect
@@ -25,7 +26,8 @@ export class PickupNotSupported extends Error {
  * One request per courier, pickup location and day: when one is already scheduled, the
  * shipments join it and the courier is not asked again (Delhivery takes a second request for
  * a place only after the first was collected). A failed request is recorded with its error and
- * the shipments stay unattached, so "Request pickup" can try again.
+ * the shipments stay unattached, so "Request pickup" can try again. Requests to one courier wait
+ * for each other, so a second press finds the first one's pickup instead of booking another.
  */
 export async function schedulePickup(
   ctx: StoreContext,
@@ -50,6 +52,28 @@ export async function schedulePickup(
     throw new CommerceError('BAD_REQUEST', 'Pick today or a later day for the pickup')
   }
   const place = input.pickupLocationName || provider.defaultPickupLocationName || ''
+  await lockCourierRequest(ctx, `pickup:${provider.id}`)
+
+  // A pickup per parcel: one already on its pickup is never asked for again.
+  let shipmentIds = input.shipmentIds
+  if (provider.pickupPerParcel) {
+    const free = await ctx.tx
+      .select({ id: shipment.id })
+      .from(shipment)
+      .where(
+        and(
+          inArray(shipment.id, shipmentIds),
+          eq(shipment.storeId, ctx.storeId),
+          freeForPickup(ctx),
+        ),
+      )
+    if (free.length === 0) {
+      const booked = await pickupOfShipments(ctx, shipmentIds)
+      if (booked) return booked
+    } else {
+      shipmentIds = free.map((r) => r.id)
+    }
+  }
 
   // A courier that books each parcel's pickup (RapidShyp) is always asked: nothing to join.
   const [open] = provider.pickupPerParcel
@@ -72,7 +96,7 @@ export async function schedulePickup(
         )
         .limit(1)
   if (open) {
-    const attached = await attachToPickup(ctx, open.id, input.shipmentIds)
+    const attached = await attachToPickup(ctx, open.id, shipmentIds)
     const [joined] = await ctx.tx
       .update(shipmentPickup)
       .set({
@@ -94,8 +118,8 @@ export async function schedulePickup(
         date: input.date,
         timeFrom: input.timeFrom,
         timeTo: input.timeTo,
-        expectedPackageCount: input.shipmentIds.length,
-        ...(provider.pickupPerParcel ? { parcels: await parcelsOf(ctx, input.shipmentIds) } : {}),
+        expectedPackageCount: shipmentIds.length,
+        ...(provider.pickupPerParcel ? { parcels: await parcelsOf(ctx, shipmentIds) } : {}),
       })
       providerPickupId = r.providerPickupId
       status = 'scheduled'
@@ -104,7 +128,7 @@ export async function schedulePickup(
         await moveShipmentToCourierAwb(ctx, {
           provider: provider.id,
           courier: provider.label,
-          shipmentIds: input.shipmentIds,
+          shipmentIds,
           ...change,
         })
       }
@@ -118,7 +142,7 @@ export async function schedulePickup(
         pickupLocationName: place,
         date: input.date,
         timeFrom: input.timeFrom,
-        parcels: input.shipmentIds.length,
+        parcels: shipmentIds.length,
         reason: error,
       })
     }
@@ -132,7 +156,7 @@ export async function schedulePickup(
       scheduledFor: input.date,
       timeFrom: input.timeFrom,
       timeTo: input.timeTo ?? null,
-      expectedPackageCount: input.shipmentIds.length,
+      expectedPackageCount: shipmentIds.length,
       pickupLocationName: place || null,
       status,
       providerRef: providerPickupId,
@@ -141,8 +165,23 @@ export async function schedulePickup(
     .returning()
   if (!row) throw new Error('could not record the pickup')
 
-  if (status !== 'failed') await attachToPickup(ctx, row.id, input.shipmentIds)
+  if (status !== 'failed') await attachToPickup(ctx, row.id, shipmentIds)
   return row
+}
+
+/** The pickup these shipments are already on (the latest, should they differ). */
+async function pickupOfShipments(
+  ctx: StoreContext,
+  shipmentIds: string[],
+): Promise<ShipmentPickupRow | null> {
+  const [row] = await ctx.tx
+    .select({ pickup: shipmentPickup })
+    .from(shipment)
+    .innerJoin(shipmentPickup, eq(shipmentPickup.id, shipment.pickupId))
+    .where(and(eq(shipment.storeId, ctx.storeId), inArray(shipment.id, shipmentIds)))
+    .orderBy(desc(shipmentPickup.createdAt))
+    .limit(1)
+  return row?.pickup ?? null
 }
 
 /** These shipments' AWBs and courier refs, for a courier that books each parcel's pickup. */

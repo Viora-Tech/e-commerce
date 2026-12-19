@@ -7,6 +7,7 @@ import { Switch } from '@commerce/ui/shadcn/switch'
 import { Textarea } from '@commerce/ui/shadcn/textarea'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import ChoiceSelect from '@/components/apps/shared/choice-select'
 import HashtagInput from '@/components/fields/hashtag-input'
 import DataCard from '@/components/layout/data-card'
 import SettingsRow from '@/components/settings/settings-row'
@@ -19,7 +20,6 @@ import { splitHashtags } from '@/lib/hashtags'
 import type { ComposerDraft, NetworkInfo } from './composer-state'
 import HelpTip from './help-tip'
 import NetworkMark from './network-mark'
-import SocialSelect from './social-select'
 import {
   CAPTION_TONES,
   type CaptionTone,
@@ -118,7 +118,7 @@ export default function ComposerCaptionCard({
             <AiIcon />
             {writing ? c.writing : c.writeWithAi}
           </Button>
-          <SocialSelect
+          <ChoiceSelect
             size="sm"
             aria-label={c.tone}
             value={draft.tone}

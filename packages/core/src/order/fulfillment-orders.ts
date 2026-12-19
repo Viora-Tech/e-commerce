@@ -29,6 +29,7 @@ import {
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { defaultLocationId } from '../inventory/levels'
+import { freeUnpackedSerials } from '../serials/pack'
 import {
   releaseCommittedStock,
   shipCommittedStock,
@@ -486,6 +487,7 @@ export async function unpackFulfillmentOrder(
     })
     units += n
   }
+  await freeUnpackedSerials(ctx, orderId, rows)
   const parcels = [...new Set(rows.map((r) => r.fulfillmentOrderId))]
   if (parcels.length > 0) {
     await ctx.tx

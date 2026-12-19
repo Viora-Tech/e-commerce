@@ -28,7 +28,7 @@ import {
 } from '@commerce/db'
 import type { StorageProvider } from '@commerce/storage'
 import { and, eq, inArray, lt, or, sql } from 'drizzle-orm'
-import { phoneLoginOtpKey } from '../accounts/otp'
+import { checkoutAddressOtpKey, phoneLoginOtpKey } from '../accounts/otp'
 import { normaliseMobile } from '../accounts/schemas'
 import type { StoreContext } from '../context'
 import { decryptCustomerPhone } from '../customers/phone-crypto'
@@ -148,7 +148,12 @@ export async function anonymiseCustomer(
   if (mobile) {
     await tx
       .delete(customerOtp)
-      .where(eq(customerOtp.destinationHash, phoneLoginOtpKey(ctx.storeId, mobile)))
+      .where(
+        inArray(customerOtp.destinationHash, [
+          phoneLoginOtpKey(ctx.storeId, mobile),
+          checkoutAddressOtpKey(ctx.storeId, mobile),
+        ]),
+      )
   }
   // Every way back in goes too: provider links, passkeys and login tickets in flight.
   await tx.delete(customerIdentity).where(eq(customerIdentity.customerId, id))
@@ -206,13 +211,25 @@ export async function anonymiseCustomer(
     await tx.update(notification).set({ to: ERASED }).where(inArray(notification.orderId, orderIds))
     // Returns: the shopper's note and their photos (rows and files).
     const returns = await tx
-      .select({ photos: returnRequest.photos })
+      .select({
+        photos: returnRequest.photos,
+        videoUrl: returnRequest.videoUrl,
+        addressId: returnRequest.addressId,
+      })
       .from(returnRequest)
       .where(inArray(returnRequest.orderId, orderIds))
-    photoUrls.push(...returns.flatMap((r) => r.photos))
+    photoUrls.push(...returns.flatMap((r) => [...r.photos, ...(r.videoUrl ? [r.videoUrl] : [])]))
+    // An address picked for an exchange or claim is a snapshot like the order's own.
+    const pickupIds = returns.flatMap((r) => r.addressId ?? [])
+    if (pickupIds.length > 0) {
+      await tx
+        .update(address)
+        .set({ name: ERASED, line1: ERASED, line2: null, phone: '' })
+        .where(inArray(address.id, pickupIds))
+    }
     await tx
       .update(returnRequest)
-      .set({ customerNote: null, photos: [] })
+      .set({ customerNote: null, photos: [], videoUrl: null, serialNumber: null })
       .where(inArray(returnRequest.orderId, orderIds))
     // Courier tracking and webhook payloads may carry the consignee's name, phone and
     // address; the merchant keeps only each scan's status and time.
@@ -256,7 +273,15 @@ export async function anonymiseCustomer(
   // Their carts, including guest ones that only carry their email.
   await tx
     .update(cart)
-    .set({ email: null, phone: null, customerName: null, attribution: null, visitorId: null })
+    .set({
+      email: null,
+      phone: null,
+      phoneVerifiedIndex: null,
+      phoneVerifiedAt: null,
+      customerName: null,
+      attribution: null,
+      visitorId: null,
+    })
     .where(
       cu.email ? or(eq(cart.customerId, id), eq(cart.email, cu.email)) : eq(cart.customerId, id),
     )

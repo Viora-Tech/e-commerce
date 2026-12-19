@@ -1,6 +1,5 @@
 import { settingsSecret } from '@commerce/config'
 import {
-  awbFromTrackingUrl,
   CommerceError,
   CourierChargeInputSchema,
   courierOrdersForOrder,
@@ -16,6 +15,7 @@ import {
   payOrderWithStoreCredit,
   permissions,
   REFUND_METHODS,
+  resolveTracking,
   setCourierCharge,
 } from '@commerce/core'
 import { ORPCError } from '@orpc/server'
@@ -73,6 +73,8 @@ import { listFilters } from './order-list-filters'
 import { orderMessageRoutes } from './order-messages'
 import { orderReplacementRoutes } from './order-replacement'
 import { orderUndoRoutes } from './order-undo'
+import { lineSerialsInput, packSerials } from './serial-input'
+import { trackingNumberInput } from './tracking-input'
 
 /** A page of the Orders list: its filters, the page and the order status. */
 const listPageInput = listFilters.extend({
@@ -197,7 +199,7 @@ export const ordersRouter = {
         courier: z.string().trim().max(60).optional(),
         /** A connected courier app the AWB was booked in from its own panel. */
         providerId: z.string().trim().max(60).optional(),
-        trackingNumber: z.string().trim().max(60).optional(),
+        trackingNumber: trackingNumberInput.optional(),
         // Shown as a link to the shopper and in emails: web links only, never javascript: or data:.
         trackingUrl: z
           .url({ protocol: /^https?$/ })
@@ -207,6 +209,8 @@ export const ordersRouter = {
         notifyCustomer: z.boolean().optional(),
         /** "Same box as #A": the live shipment of the customer's other order these went in. */
         sameBoxAs: z.uuid().optional(),
+        /** Serial numbers scanned for the lines being packed. */
+        serials: lineSerialsInput.optional(),
       }),
     )
     .handler(async ({ context, input }) => {
@@ -222,14 +226,18 @@ export const ordersRouter = {
           input.providerId,
         )
       }
-      const providerId = // a courier named by hand that is a connected app: that app (#2462)
+      const { waybill, courier } = resolveTracking(input)
+      const providerId = // a courier named by hand, or by its link, that is a connected app (#2462)
         input.providerId ??
-        ((input.trackingNumber || (input.trackingUrl && awbFromTrackingUrl(input.trackingUrl))) &&
-        !input.sameBoxAs
-          ? await connectedCourierApp(tx, scope.storeId, shipping, settingsSecret(), input.courier)
+        (waybill && courier && !input.sameBoxAs
+          ? await connectedCourierApp(tx, scope.storeId, shipping, settingsSecret(), courier)
           : undefined)
       // order.fulfilled is written by the recompute inside, on the last unit packed.
-      return fulfilOrder(tx, scope.storeId, { ...input, providerId })
+      return fulfilOrder(tx, scope.storeId, {
+        ...input,
+        providerId,
+        serials: packSerials(context, input.serials),
+      })
     }),
 
   /** Record money collected outside a gateway; the order becomes paid. */
@@ -318,6 +326,8 @@ export const ordersRouter = {
         insured: z.boolean().optional(),
         /** The picked row's price before insurance: the shipment's courier charge if it books. */
         quotedChargePaise: z.number().int().min(0).optional(),
+        /** Serial numbers scanned for the lines; a bad one is refused before the label is made. */
+        serials: lineSerialsInput.optional(),
       }),
     )
     .handler(async ({ context, input }) => {
@@ -325,7 +335,10 @@ export const ordersRouter = {
       // Booking packs what is left; the recompute writes order.fulfilled only
       // if this is what completed the packing.
       const { orderId, ...choice } = input
-      return bookShipment(...(await courierArgs(context)), orderId, choice)
+      return bookShipment(...(await courierArgs(context)), orderId, {
+        ...choice,
+        serials: packSerials(context, choice.serials),
+      })
     }),
 
   /** Fetch the latest tracking events for a shipment from its courier. */

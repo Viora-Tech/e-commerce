@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: recordedPdfCheck, makeRecordedPdf, pdfMadeHere — WHAT "Make PDF" on an
+/** SOURCE OF TRUTH: recordedPdfCheck, makeRecordedPdf — WHAT "Make PDF" on an
  * invoice recorded with "Already invoiced" (issued outside Koomerce, before the move from
  * Shopify): draw its PDF with the store's template under the recorded number and date / WHY
  * owner, 5 Dec 2026: such invoices still need a printable copy (Claw Gears #1031,
@@ -6,6 +6,7 @@
  * the date; the recorded taxable value and GST stay as they are, so GSTR-1 does not change,
  * unless the recorded row has no figures at all, when it takes the order's.
  */
+import { siteConfig } from '@commerce/config/site'
 import type { StoreTx } from '@commerce/db'
 import { type DocumentSnapshot, DocumentSnapshotSchema } from '@commerce/invoices'
 import { and, eq } from 'drizzle-orm'
@@ -22,11 +23,6 @@ import { noteOnOrder } from './record-external'
 import { documentIssuer } from './registration'
 import { pdfKeyFor, type RenderDeps, renderSnapshot } from './render'
 import { invoice } from './schema'
-
-type PdfRow = Pick<InvoiceRow, 'source' | 'pdfStatus'>
-
-/** A recorded invoice whose PDF was made here with "Make PDF" (or is being drawn again). */
-export const pdfMadeHere = (row: PdfRow) => row.source === 'external' && row.pdfStatus !== 'none'
 
 /** Taxable value and GST (CGST + SGST + IGST), in paise. */
 export type RecordedFigures = { taxablePaise: number; taxPaise: number; totalPaise: number }
@@ -57,13 +53,13 @@ const figuresOf = (t: {
 })
 
 /** Why "Make PDF" is refused on this row, or null when it may run. */
-export function recordedPdfProblem(
+function recordedPdfProblem(
   row: Pick<InvoiceRow, 'kind' | 'status' | 'source' | 'number' | 'invoiceDate' | 'pdfStatus'>,
 ): string | null {
   const name = row.number ?? 'This invoice'
   if (row.kind !== 'tax_invoice') return 'Only a tax invoice gets a PDF this way'
   if (row.source !== 'external') {
-    return `${name} was issued in Koomerce and already has its PDF`
+    return `${name} was issued in ${siteConfig.brand.name} and already has its PDF`
   }
   if (row.status === 'cancelled') {
     return `${name} is cancelled. Restore it so it is issued again, then make its PDF.`
@@ -72,7 +68,7 @@ export function recordedPdfProblem(
   if (!row.number || !row.invoiceDate) {
     return 'This invoice was recorded without its number and date, so a PDF cannot print them. Undo it and record it again with both.'
   }
-  if (row.pdfStatus !== 'none') return `${name} already has a PDF made in Koomerce`
+  if (row.pdfStatus !== 'none') return `${name} already has a PDF made in ${siteConfig.brand.name}`
   return null
 }
 
@@ -166,7 +162,10 @@ export async function makeRecordedPdf(
       .where(and(eq(invoice.id, invoiceId), eq(invoice.pdfStatus, 'none')))
       .returning()
     if (!updated) {
-      throw new InvoiceError('invalid', `${plan.number} already has a PDF made in Koomerce`)
+      throw new InvoiceError(
+        'invalid',
+        `${plan.number} already has a PDF made in ${siteConfig.brand.name}`,
+      )
     }
     if (plan.usesOrder) await writeLines(tx, deps.storeId, invoiceId, plan.doc)
     await noteOnOrder(

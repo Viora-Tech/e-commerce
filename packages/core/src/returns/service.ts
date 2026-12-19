@@ -3,31 +3,36 @@ import {
   address,
   customer,
   inventoryLevel,
-  media,
   order,
   orderLine,
   primarySellingLevel,
-  productMedia,
   returnRequest,
   returnRequestLine,
-  shipment,
   store,
   variant,
 } from '@commerce/db'
-import type { ShippingProvider, Tracking } from '@commerce/shipping'
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import type { ShippingProvider } from '@commerce/shipping'
+import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
-import { CommerceError } from '../errors'
+import { CommerceError, OutOfStock } from '../errors'
 import { adjustStock } from '../inventory/levels'
 import { lineLocation } from '../order/fulfillment-orders'
 import { recomputeOrderStatuses } from '../order/recompute'
+import { markOldItemBack } from '../order/replacement-links'
 import { insertOutboxEvent } from '../outbox/write'
+import { noteRestockedUnits, noteReturnedUnits } from '../serials/returned'
 import { resolveParcelWeightGrams } from '../shipping/parcel'
 import { defaultBoxPreset, parseShippingSettings } from '../shipping/settings'
 import { shipFromFor } from '../shipping/ship-from'
+import { holdExchangeStock, holdUntil, releaseExchangeHold } from './exchange-hold'
 import { announceLatePickup } from './notify'
 import {
-  ACTIVE_RETURN_STATUSES,
+  alreadyReturning,
+  deliveredAtFor,
+  type OrderLineView,
+  orderLinesWithImages,
+} from './order-facts'
+import {
   CUSTOM_REASON_PREFIX,
   customReasonCode,
   type Eligibility,
@@ -73,48 +78,6 @@ export async function saveReturnPolicy(ctx: StoreContext, input: unknown): Promi
   return policy
 }
 
-/**
- * When the parcel reached the shopper: the merchant's "mark as delivered", or
- * the courier's delivered scan (its event time, else when we recorded it).
- */
-async function deliveredAtFor(
-  ctx: StoreContext,
-  o: { id: string; deliveredAt: Date | null },
-): Promise<Date | null> {
-  if (o.deliveredAt) return o.deliveredAt
-  const rows = await ctx.tx
-    .select({ tracking: shipment.tracking, updatedAt: shipment.updatedAt })
-    .from(shipment)
-    .where(and(eq(shipment.orderId, o.id), eq(shipment.status, 'delivered')))
-    .orderBy(desc(shipment.updatedAt))
-  const row = rows[0]
-  if (!row) return null
-  const events = (row.tracking as Tracking | null)?.events ?? []
-  const scan = [...events].reverse().find((e) => e.status === 'delivered')
-  const at = scan ? new Date(scan.at) : null
-  return at && !Number.isNaN(at.getTime()) && at.getTime() > 0 ? at : row.updatedAt
-}
-
-/** Units of each order line already in a live customer return. */
-async function alreadyReturning(ctx: StoreContext, orderId: string): Promise<Map<string, number>> {
-  const rows = await ctx.tx
-    .select({ lineId: returnRequestLine.orderLineId, quantity: returnRequestLine.quantity })
-    .from(returnRequestLine)
-    .innerJoin(returnRequest, eq(returnRequest.id, returnRequestLine.returnRequestId))
-    .where(
-      and(
-        eq(returnRequest.orderId, orderId),
-        eq(returnRequest.kind, 'return'),
-        inArray(returnRequest.status, [...ACTIVE_RETURN_STATUSES]),
-      ),
-    )
-  const map = new Map<string, number>()
-  for (const r of rows) {
-    map.set(r.lineId, (map.get(r.lineId) ?? 0) + r.quantity)
-  }
-  return map
-}
-
 /** The next per-store return number. The advisory lock makes two requests at once queue. */
 export async function nextReturnNumber(ctx: StoreContext): Promise<number> {
   await ctx.tx.execute(
@@ -125,59 +88,6 @@ export async function nextReturnNumber(ctx: StoreContext): Promise<number> {
     .from(returnRequest)
     .where(eq(returnRequest.storeId, ctx.storeId))
   return Number(row?.max ?? 0) + 1
-}
-
-export type OrderLineView = {
-  id: string
-  variantId: string
-  title: string
-  variantTitle: string | null
-  quantity: number
-  fulfilledQuantity: number
-  unitPricePaise: number
-  giftCard: boolean
-  imageUrl: string | null
-}
-
-/** An order's lines with a picture each (the variant's own, else the product's first). */
-async function orderLinesWithImages(ctx: StoreContext, orderId: string): Promise<OrderLineView[]> {
-  const lines = await ctx.tx
-    .select({
-      id: orderLine.id,
-      variantId: orderLine.variantId,
-      title: orderLine.title,
-      variantTitle: orderLine.variantTitle,
-      quantity: orderLine.quantity,
-      fulfilledQuantity: orderLine.fulfilledQuantity,
-      unitPricePaise: orderLine.unitPricePaise,
-      giftCard: orderLine.giftCard,
-      productId: variant.productId,
-      variantImage: media.url,
-    })
-    .from(orderLine)
-    .innerJoin(variant, eq(variant.id, orderLine.variantId))
-    .leftJoin(media, eq(media.id, variant.mediaId))
-    .where(eq(orderLine.orderId, orderId))
-    .orderBy(asc(orderLine.id))
-  const productIds = [...new Set(lines.map((l) => l.productId))]
-  const images = productIds.length
-    ? await ctx.tx
-        .select({ productId: productMedia.productId, url: media.url })
-        .from(productMedia)
-        .innerJoin(media, eq(media.id, productMedia.mediaId))
-        .where(and(inArray(productMedia.productId, productIds), eq(productMedia.position, 0)))
-    : []
-  return lines.map((l) => ({
-    id: l.id,
-    variantId: l.variantId,
-    title: l.title ?? '',
-    variantTitle: l.variantTitle,
-    quantity: l.quantity,
-    fulfilledQuantity: l.fulfilledQuantity,
-    unitPricePaise: l.unitPricePaise,
-    giftCard: l.giftCard,
-    imageUrl: l.variantImage ?? images.find((i) => i.productId === l.productId)?.url ?? null,
-  }))
 }
 
 export type ReturnLineView = OrderLineView & {
@@ -392,8 +302,15 @@ async function setReturn(ctx: StoreContext, id: string, patch: Partial<ReturnRow
     .where(eq(returnRequest.id, id))
     .returning()
   if (!row) throw new ReturnNotAllowed('Return not found', ctx.storeId)
+  // However a request ends, the item it kept off sale goes back on sale.
+  if (row.heldStock && CLOSED_STATUSES.includes(row.status)) {
+    await releaseExchangeHold(ctx, row)
+    return { ...row, heldStock: null }
+  }
   return row
 }
+
+const CLOSED_STATUSES: readonly ReturnStatus[] = ['rejected', 'resolved', 'cancelled']
 
 function expect(ctx: StoreContext, r: ReturnRow, allowed: ReturnStatus[], action: string) {
   if (!allowed.includes(r.status)) {
@@ -406,8 +323,19 @@ function expect(ctx: StoreContext, r: ReturnRow, allowed: ReturnStatus[], action
 
 export async function approveReturn(ctx: StoreContext, id: string) {
   const r = await lockReturn(ctx, id)
-  if (r.kind !== 'return') throw new ReturnNotAllowed('RTO parcels need no approval', ctx.storeId)
+  if (r.kind === 'rto') throw new ReturnNotAllowed('RTO parcels need no approval', ctx.storeId)
   expect(ctx, r, ['requested'], 'approved')
+  // Approving an exchange keeps the new item off sale while the old one comes back.
+  if (r.kind === 'exchange') {
+    const { exchange } = await loadReturnPolicy(ctx)
+    await holdExchangeStock(ctx, r, holdUntil(exchange.holdDays)).catch((err) => {
+      if (!(err instanceof OutOfStock)) throw err
+      throw new ReturnNotAllowed(
+        'The item they want sold out. Offer another size, store credit or a refund.',
+        ctx.storeId,
+      )
+    })
+  }
   const row = await setReturn(ctx, id, { status: 'approved', approvedAt: new Date() })
   await insertOutboxEvent(ctx.tx, ctx.storeId, 'return.approved', {
     orderId: r.orderId,
@@ -418,8 +346,13 @@ export async function approveReturn(ctx: StoreContext, id: string) {
 
 export async function rejectReturn(ctx: StoreContext, id: string, note: string) {
   const r = await lockReturn(ctx, id)
-  if (r.kind !== 'return') throw new ReturnNotAllowed('An RTO can not be rejected', ctx.storeId)
-  expect(ctx, r, ['requested', 'approved'], 'declined')
+  if (r.kind === 'rto') throw new ReturnNotAllowed('An RTO can not be rejected', ctx.storeId)
+  // A warranty claim can also be declined after the test, when the item is with the shop.
+  const until: ReturnStatus[] = r.kind === 'warranty' ? ['received'] : []
+  expect(ctx, r, ['requested', 'approved', ...until], 'declined')
+  if (r.exchangeOrderId) {
+    throw new ReturnNotAllowed('The new item is already on its way.', ctx.storeId)
+  }
   const reason = note.trim()
   if (!reason) throw new ReturnNotAllowed('Tell the customer why.', ctx.storeId)
   const row = await setReturn(ctx, id, {
@@ -457,10 +390,12 @@ export async function arrangeReturnPickup(
     throw new ReturnNotAllowed(`${provider.label} can not collect returns.`, ctx.storeId)
   }
   const [o] = await ctx.tx.select().from(order).where(eq(order.id, r.orderId))
-  if (!o?.shippingAddressId) {
+  // The address picked on the exchange or claim form, else where the order went.
+  const fromId = r.addressId ?? o?.shippingAddressId
+  if (!o || !fromId) {
     throw new ReturnNotAllowed('This order has no address to collect from.', ctx.storeId)
   }
-  const [from] = await ctx.tx.select().from(address).where(eq(address.id, o.shippingAddressId))
+  const [from] = await ctx.tx.select().from(address).where(eq(address.id, fromId))
   if (!from) throw new ReturnNotAllowed('This order has no address to collect from.', ctx.storeId)
   const [s] = await ctx.tx.select().from(store).where(eq(store.id, ctx.storeId))
   const settings = parseShippingSettings(s?.shipping)
@@ -585,7 +520,15 @@ export async function returnLocation(
  * Put a return's items back in stock, logged as "returned". Only the units not
  * restocked yet move, so a second click is harmless.
  */
-export async function restockReturn(ctx: StoreContext, id: string) {
+export async function restockReturn(
+  ctx: StoreContext,
+  id: string,
+  opts: {
+    /** Serial numbers scanned off the items that came back; worked out when there is no doubt. */
+    serials?: string[] | undefined
+    by?: string | null | undefined
+  } = {},
+) {
   const r = await lockReturn(ctx, id)
   expect(ctx, r, ['received', 'resolved'], 'restocked before it arrives')
   if (r.resolution === 'reship') {
@@ -623,6 +566,9 @@ export async function restockReturn(ctx: StoreContext, id: string) {
       .where(eq(returnRequestLine.id, l.id))
     moved += remaining
   }
+  if (moved > 0) {
+    await noteRestockedUnits(ctx, r, { serials: opts.serials, author: opts.by ?? null })
+  }
   const row = await setReturn(ctx, id, { restock: true, restockedAt: r.restockedAt ?? new Date() })
   return { row, moved }
 }
@@ -632,6 +578,9 @@ export type ReceiveReturnInput = {
   note?: string | null | undefined
   /** Override the store's "restock automatically" rule for this parcel. */
   restock?: boolean | undefined
+  /** Serial numbers scanned off the items that came back; worked out when there is no doubt. */
+  serials?: string[] | undefined
+  by?: string | null | undefined
 }
 
 /**
@@ -640,7 +589,7 @@ export type ReceiveReturnInput = {
  */
 export async function receiveReturn(ctx: StoreContext, id: string, input: ReceiveReturnInput) {
   const r = await lockReturn(ctx, id)
-  if (r.kind !== 'return') throw new ReturnNotAllowed('An RTO is already received', ctx.storeId)
+  if (r.kind === 'rto') throw new ReturnNotAllowed('An RTO is already received', ctx.storeId)
   expect(ctx, r, ['approved', 'in_transit'], 'marked received')
   const policy = await loadReturnPolicy(ctx)
   const restock = input.restock ?? (policy.restockAutomatically && input.condition === 'good')
@@ -651,7 +600,20 @@ export async function receiveReturn(ctx: StoreContext, id: string, input: Receiv
     conditionNote: input.note?.trim() || null,
     restock,
   })
-  if (restock) await restockReturn(ctx, id)
+  await noteReturnedUnits(ctx, r, { serials: input.serials, author: input.by ?? null })
+  if (restock) await restockReturn(ctx, id, { by: input.by })
+  // The new item went out before this one came back (the shop's choice): nothing is left to do.
+  const [sent] =
+    r.kind === 'exchange' && r.exchangeOrderId
+      ? await ctx.tx
+          .select({ status: order.status })
+          .from(order)
+          .where(eq(order.id, r.exchangeOrderId))
+      : []
+  if (r.exchangeOrderId && sent && sent.status !== 'cancelled') {
+    await setReturn(ctx, id, { status: 'resolved', resolution: 'exchange', resolvedAt: new Date() })
+    await markOldItemBack(ctx, r.exchangeOrderId)
+  }
   await recomputeOrderStatuses(ctx, r.orderId)
   await insertOutboxEvent(ctx.tx, ctx.storeId, 'return.received', {
     orderId: r.orderId,
@@ -690,8 +652,9 @@ export async function getReturn(ctx: StoreContext, id: string) {
   const [cu] = o.customerId
     ? await ctx.tx.select().from(customer).where(eq(customer.id, o.customerId))
     : []
-  const [addr] = o.shippingAddressId
-    ? await ctx.tx.select().from(address).where(eq(address.id, o.shippingAddressId))
+  const addressId = r.addressId ?? o.shippingAddressId
+  const [addr] = addressId
+    ? await ctx.tx.select().from(address).where(eq(address.id, addressId))
     : []
   const [exchange] = r.exchangeOrderId
     ? await ctx.tx

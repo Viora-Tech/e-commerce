@@ -7,6 +7,30 @@ export {
   type SendOtp,
   type SignInEvent,
 } from './merchant'
+export {
+  type AccessCheck,
+  authenticateMobileAccess,
+  closeBetterAuthSession,
+  issueMobileSession,
+  MOBILE_ACCESS_PREFIX,
+  MOBILE_ACCESS_TTL_MS,
+  MOBILE_REFRESH_PREFIX,
+  MOBILE_REFRESH_TTL_MS,
+  MOBILE_SESSION_PREFIX,
+  type MobileIdentity,
+  type MobileStore,
+  type MobileTokens,
+  markMobileReauthenticated,
+  mobileSessionIdOf,
+  mobileStepUpAgeMs,
+  mobileStoresOf,
+  type RefreshResult,
+  revokeMobileSession,
+  revokeMobileSessionsForUser,
+  rotateMobileRefresh,
+  setMobileActiveOrganization,
+  switchMobileStore,
+} from './mobile-tokens'
 export { REVIEWER_SIGN_IN_PATH, type ReviewerSignIn, reviewerPassword } from './reviewer'
 export {
   createStepUpOtp,

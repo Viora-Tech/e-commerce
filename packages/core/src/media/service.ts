@@ -18,6 +18,8 @@ import { uploadedName } from './display-name'
 import { mediaUseCount } from './references'
 import { fileTypeWhere, type MediaFileType, USABLE_MEDIA_STATUSES } from './usage'
 
+export * from './add-product-media'
+
 export const UploadIntentSchema = z.object({
   filename: z.string().trim().min(1).max(255),
   contentType: z.string().trim().min(1).max(100),

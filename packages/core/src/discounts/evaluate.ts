@@ -7,9 +7,11 @@ import type {
   DiscountKind,
   DiscountMethod,
   DiscountStatus,
+  DiscountTier,
+  DiscountTierCountMode,
   DiscountType,
 } from '@commerce/db'
-import { roundToWholeUnit } from '@commerce/money'
+import { roundToWholeUnit, type TierGroup, tierGroupsOf } from '@commerce/money'
 import { bxgyAmount } from './bxgy'
 import { comboAmount } from './combo'
 import { giftOutcome } from './gift'
@@ -45,6 +47,9 @@ export type DiscountRule = {
   bxgy?: DiscountBxgy | null | undefined
   /** Combo deal: Combo 1..N, each a set of items with its own discount. */
   combos?: DiscountCombo[] | null | undefined
+  /** Quantity tiers (the Quantity breaks app, `./tiers.ts`); they replace `method` and `value`. */
+  tiers?: DiscountTier[] | null | undefined
+  tierCountMode?: DiscountTierCountMode | undefined
   /** Free shipping only to these state codes; empty or missing means everywhere. */
   shippingStates?: string[] | undefined
   /** Free shipping skips rates above this price. */
@@ -124,6 +129,8 @@ export type DiscountOutcome =
       label: string
       /** When discounts combine: each one that applied. `discount` is then the first of them. */
       parts?: Extract<DiscountOutcome, { ok: true }>[] | undefined
+      /** Quantity tiers: what each group of items reached, for the cart's chip and nudge. */
+      tierGroups?: TierGroup[] | undefined
     }
   | { ok: false; reason: DiscountRejection; discount: DiscountRule }
 
@@ -168,6 +175,9 @@ export function discountClass(
   const t = discountType(d)
   return t === 'bxgy' || t === 'combo' || t === 'gift' ? 'products' : t
 }
+
+/** Whether a discount is priced by quantity tiers (the Quantity breaks app). */
+export const isTiered = (d: Pick<DiscountRule, 'tiers'>): boolean => (d.tiers?.length ?? 0) > 0
 
 /** Whether the shopper may use it; unknown shoppers (no email yet) are let through for now. */
 function customerAllowed(d: DiscountRule, ctx: DiscountContext): boolean {
@@ -286,6 +296,21 @@ export function evaluateDiscount(
   if (d.minQuantity != null && itemCount(lines) < d.minQuantity) return reject('min_quantity')
   if (lines.length === 0) return reject('no_eligible_items')
 
+  if (isTiered(d)) {
+    const tierGroups = tierGroupsOf(lines, d.tiers ?? [], d.tierCountMode)
+    const off = tierGroups.reduce((n, g) => n + g.amountPaise, 0)
+    if (off <= 0) return reject('min_quantity')
+    const amountPaise = Math.min(off, total)
+    return {
+      ok: true,
+      discount: d,
+      amountPaise,
+      freeShipping: false,
+      label: d.title,
+      tierGroups,
+    }
+  }
+
   if (type === 'shipping' || d.method === 'free_shipping') {
     const states = d.shippingStates ?? []
     if (states.length > 0 && ctx.stateCode && !states.includes(ctx.stateCode)) {
@@ -372,8 +397,9 @@ const rupeeText = (paise: number): string => {
  */
 export function describeDiscountValue(
   d: Pick<DiscountRule, 'method' | 'value'> &
-    Partial<Pick<DiscountRule, 'appliesTo' | 'productValues' | 'type' | 'combos'>>,
+    Partial<Pick<DiscountRule, 'appliesTo' | 'productValues' | 'type' | 'combos' | 'tiers'>>,
 ): string {
+  if (d.tiers?.length) return `${d.tiers.length} quantity tiers`
   if (d.type === 'combo') {
     const n = d.combos?.length ?? 0
     return n === 1 ? '1 combo' : `${n} combos`

@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: order presentment tests — WHAT: an order's amounts in the shopper's currency / WHY: the parts must add up to the total charged */
 import { describe, expect, it } from 'vitest'
 import { orderPresentment } from './order-presentment'
 

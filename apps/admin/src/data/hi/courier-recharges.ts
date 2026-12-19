@@ -1,3 +1,4 @@
+import { siteConfig } from '@commerce/config/site'
 import { courierRechargesContent } from '@/data/courier-recharges'
 import { translation } from '@/lib/i18n'
 
@@ -48,7 +49,7 @@ export default [
     import: {
       button: 'कूरियर बिल इम्पोर्ट करें',
       title: 'कूरियर बिल इम्पोर्ट करें',
-      body: 'कूरियर का वॉलेट या बिलिंग एक्सपोर्ट अपलोड करें। Koomerce हर AWB को आपके शिपमेंट से मिलाता है, पार्सल की लागत अपडेट करता है और दोबारा लगा चार्ज दिखाता है।',
+      body: `कूरियर का वॉलेट या बिलिंग एक्सपोर्ट अपलोड करें। ${siteConfig.brand.name} हर AWB को आपके शिपमेंट से मिलाता है, पार्सल की लागत अपडेट करता है और दोबारा लगा चार्ज दिखाता है।`,
       courier: 'कूरियर',
       file: 'बिल फ़ाइल',
       fileHelp:

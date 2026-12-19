@@ -43,6 +43,13 @@
  * `providerRef` (what
  * `cancel_order` takes) is RapidShyp's echo of the id, else the id we sent. Known refusal
  * remarks are put in the merchant's words (`./remarks`), RapidShyp's own in brackets after them.
+ *
+ * WEIGHT (19 Dec 2026, order 2614 booked and charged at 3 kg for 1.08 kg): each item goes with its
+ * own weight and SKU, and the weight RapidShyp applied is read back before a courier is put on,
+ * which is when the wallet is charged (`./weight`). The wrapper charges in its one call, so there
+ * the weight is only known afterwards and goes on the timeline. It was not swapped for
+ * create_order + check + assign_awb: create_order often answers no shipment id, and an order with
+ * none is left on RapidShyp with no courier, which the wrapper never does.
  */
 
 import {
@@ -52,7 +59,7 @@ import {
   courierOrderRef,
 } from '@commerce/shipping'
 import { orderAmounts } from './amounts'
-import { bookExisting, isRefTaken, liveOrTaken, type RefTaken } from './existing'
+import { bookExisting, cancelItThere, isRefTaken, liveOrTaken, type RefTaken } from './existing'
 import { type AssignedAwb, finishBooking, pickedCourier } from './finish'
 import { packageDetails, updatePushedPackage } from './package'
 import type { PickupAnswer } from './pickup'
@@ -71,6 +78,7 @@ import {
 } from './shipment-id'
 import type { FoundShipment } from './track'
 import { mentionsWallet, walletAdvice } from './wallet'
+import { bookedWeightNote, checkWeight, itemWeights, skuOf } from './weight'
 
 /** The adapter's own calls this flow is built from (auth, base URL and error mapping included). */
 export type BookingCalls = {
@@ -113,6 +121,8 @@ type WrapperShipment = {
   courierName?: string
   labelURL?: string
   manifestURL?: string
+  /** Unit not documented (sample 63.0), see `./weight`. */
+  appliedWeight?: number | string | null
 }
 
 type WrapperResponse = {
@@ -127,7 +137,7 @@ const CREATE_ORDER = '/rapidshyp/apis/v1/create_order'
 const WRAPPER = '/rapidshyp/apis/v1/wrapper'
 
 /** How many order ids to try when RapidShyp says one is taken: `2471`, then `2471-1` to `2471-9`. */
-export const MAX_ORDER_REF_TRIES = 10
+const MAX_ORDER_REF_TRIES = 10
 
 /** What create_order answered, short, for a staff message: its remark and the fields it had. */
 const createAnswer = (r: CreateOrderOnlyResponse) =>
@@ -145,6 +155,8 @@ function buildOrderPayload(
   input: CreateShipmentInput,
   orderRef = courierOrderRef(input),
 ) {
+  const parcel = packageDetails(input)
+  const weights = itemWeights(input.lines, parcel.packageWeight)
   return {
     orderId: orderRef,
     orderDate: new Date().toISOString().slice(0, 10),
@@ -158,16 +170,19 @@ function buildOrderPayload(
       pinCode: input.to.pincode,
       phone: input.to.phone,
     },
-    orderItems: input.lines.map((l) => ({
+    orderItems: input.lines.map((l, i) => ({
       itemName: l.title.slice(0, 250),
+      ...(skuOf(l) ? { sku: skuOf(l) } : {}),
       units: l.quantity,
       unitPrice: Math.round(l.unitPricePaise) / 100,
       tax: 0,
+      // Grams. Without it RapidShyp saves the whole parcel's weight on each product (#2614).
+      productWeight: weights[i],
     })),
     paymentMethod: input.paymentMode === 'cod' ? 'COD' : 'PREPAID',
     // Shipping, discount and the part paid, so RapidShyp collects the amount the admin shows.
     ...orderAmounts(input),
-    packageDetails: packageDetails(input),
+    packageDetails: parcel,
   }
 }
 
@@ -216,10 +231,8 @@ function withSkipped(result: CreateShipmentResult, skipped: RefTaken[]): CreateS
   const why = skipped
     .map((s) => `${s.ref} was ${s.cancelled ? 'cancelled' : 'already used'} there`)
     .join(', ')
-  return {
-    ...result,
-    bookingNote: `Booked as ${result.providerRef} on RapidShyp (${why}). Search ${result.providerRef} in RapidShyp's Orders to find it.`,
-  }
+  const note = `Booked as ${result.providerRef} on RapidShyp (${why}). Search ${result.providerRef} in RapidShyp's Orders to find it.`
+  return { ...result, bookingNote: [note, result.bookingNote].filter(Boolean).join(' ') }
 }
 
 /** Every id from the order number to its last suffix is spent on RapidShyp. */
@@ -254,6 +267,10 @@ async function bookPushed(
   const orderRef = input.pushed?.externalOrderId || courierOrderRef(input)
   // The pushed order still has the package it was pushed with: it ships, and bills, as this one.
   await updatePushedPackage(calls.post, calls.provider, calls.config.storeName, orderRef, input)
+  const weighed = await checkWeight(calls, input, orderRef, shipmentId, {
+    packageSet: true,
+    leave: async () => cancelItThere(orderRef),
+  })
   let assigned: AssignedAwb
   try {
     assigned = await calls.assignAwb(shipmentId, input.serviceId)
@@ -261,7 +278,8 @@ async function bookPushed(
     // The pending order was there before this booking; it stays on RapidShyp as it was.
     throw await courierRefused(calls, input, error, 'The order is still on RapidShyp, not booked.')
   }
-  return finishBooking(calls, shipmentId, assigned, { orderRef })
+  const note = bookedWeightNote(assigned.appliedWeight, input, orderRef, weighed.note)
+  return finishBooking(calls, shipmentId, assigned, { orderRef, note })
 }
 
 /** The merchant's courier: create the order with no courier, then assign that one. */
@@ -286,8 +304,7 @@ async function bookChosen(
     ? { id: createdShipmentId(result), said: '' }
     : await approveForShipmentId(calls, orderRef)
   const lookup = approved.id ? approved : await shipmentIdOf(calls, input, result, orderRef)
-  const shipmentId = lookup.id
-  if (!shipmentId) {
+  if (!lookup.id) {
     const courier = (await pickedCourier(calls, input)).name
     // RapidShyp's API gives no way to put a courier on a new order (create_order returns
     // `shipment: []`): the order stays there for the merchant to assign the courier in RapidShyp
@@ -301,6 +318,12 @@ async function bookChosen(
       },
     )
   }
+  // Before the courier, which is when the wallet is charged: is it the parcel's own weight?
+  const weighed = await checkWeight(calls, input, orderRef, lookup.id, {
+    packageSet: false,
+    leave: () => takeBack(calls, orderRef),
+  })
+  const shipmentId = weighed.shipmentId
   let assigned: AssignedAwb
   try {
     assigned = await calls.assignAwb(shipmentId, courierCode)
@@ -308,7 +331,8 @@ async function bookChosen(
     // Nothing is left behind: the order made a moment ago goes, so a rebook starts clean.
     throw await courierRefused(calls, input, error, await takeBack(calls, orderRef))
   }
-  return withSkipped(await finishBooking(calls, shipmentId, assigned, { orderRef }), skipped)
+  const note = bookedWeightNote(assigned.appliedWeight, input, orderRef, weighed.note)
+  return withSkipped(await finishBooking(calls, shipmentId, assigned, { orderRef, note }), skipped)
 }
 
 /** No courier picked: the wrapper books by the account's courier priority, in one call. */
@@ -337,7 +361,12 @@ async function bookByPriority(
   // letting RapidShyp pick its default courier again.
   let assignSaid: string | undefined
   const assigned: AssignedAwb | null = first?.awb
-    ? { awb: first.awb, courierCode: first.courierCode, courierName: first.courierName }
+    ? {
+        awb: first.awb,
+        courierCode: first.courierCode,
+        courierName: first.courierName,
+        appliedWeight: first.appliedWeight,
+      }
     : await calls.assignAwb(shipmentId).catch((error: unknown) => {
         if (error instanceof CourierError) assignSaid = error.reason?.trim() || undefined
         return null
@@ -360,8 +389,10 @@ async function bookByPriority(
       order.remarks,
     )
   }
+  const orderRef = order.orderId || ref
   const booked = await finishBooking(calls, shipmentId, assigned, {
-    orderRef: order.orderId || ref,
+    orderRef,
+    note: bookedWeightNote(assigned.appliedWeight, input, orderRef),
     labelUrl: first?.labelURL,
     pickupScheduled: first?.pickupScheduled === true,
   })

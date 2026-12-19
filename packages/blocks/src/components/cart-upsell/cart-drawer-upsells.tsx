@@ -1,11 +1,12 @@
 'use client'
 
+import { formatInZone } from '@commerce/dates'
 import { useState } from 'react'
 import { cartUpsellDrawerContent as copy } from '../../data/cart-upsell-drawer'
 import { useFormatPaise } from '../../money-format'
 import Icon from '../icon'
 import CartDrawerSelect from './cart-drawer-select'
-import { MUTED_TEXT, SMALL_BUTTON } from './cart-upsell-styles'
+import { CHIP, MUTED_TEXT, SMALL_BUTTON } from './cart-upsell-styles'
 import type { DrawerLook, DrawerUpsell } from './cart-upsell-types'
 
 type CartDrawerUpsellsProps = {
@@ -29,8 +30,15 @@ type CartDrawerUpsellsProps = {
 const ARROW =
   'inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full! border! border-solid! border-(--cu-line)! bg-(--cu-bg)! p-0! text-(--cu-ink)! shadow-none! hover:border-(--cu-muted)!'
 
-/** The first variant a shopper can buy, else the first. */
-const firstAvailable = (u: DrawerUpsell) => u.variants.find((v) => v.available) ?? u.variants[0]
+/** The first variant in stock, else the first on pre-order, else the first. */
+const firstAvailable = (u: DrawerUpsell) =>
+  u.variants.find((v) => v.available && !v.preorder) ??
+  u.variants.find((v) => v.available) ??
+  u.variants[0]
+
+/** What a pre-order card says under its price: when it ships, else the shop's own note. */
+const preorderLine = (p: DrawerUpsell['variants'][number]['preorder']): string | null =>
+  p?.shipDate ? copy.shipsOn(formatInZone(p.shipDate, { dateStyle: 'medium' })) : (p?.note ?? null)
 
 /**
  * "You may also like": a small heading (with small arrows on its right in the carousel), then
@@ -92,6 +100,7 @@ export default function CartDrawerUpsells({
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {shown.map((u) => {
           const v = variantOf(u)
+          const ships = preorderLine(v?.preorder)
           return (
             <li
               key={u.productId}
@@ -128,14 +137,20 @@ export default function CartDrawerUpsells({
                     <span className="sr-only">{copy.rating(u.rating.value, u.rating.count)}</span>
                   </span>
                 ) : null}
-                <div className="flex items-baseline gap-1.5 text-[0.8125rem] tabular-nums">
+                <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-[0.8125rem] tabular-nums">
                   {u.compareAtPaise && v && u.compareAtPaise > v.pricePaise ? (
                     <s className="text-(--cu-muted)">{formatPaise(u.compareAtPaise)}</s>
                   ) : null}
                   {v ? (
                     <span className="font-medium text-(--cu-ink)">{formatPaise(v.pricePaise)}</span>
                   ) : null}
+                  {v?.preorder ? <span className={CHIP}>{copy.preorder}</span> : null}
                 </div>
+                {ships ? (
+                  <p className="m-0 line-clamp-2 text-[0.75rem] leading-snug text-(--cu-muted)">
+                    {ships}
+                  </p>
+                ) : null}
                 {options && size !== 'compact' && u.variants.length > 1 ? (
                   <span className="mt-1">
                     <CartDrawerSelect
@@ -144,7 +159,7 @@ export default function CartDrawerUpsells({
                       onChange={(id) => setPicked((p) => ({ ...p, [u.productId]: id }))}
                       options={u.variants.map((o) => ({
                         id: o.id,
-                        title: o.title,
+                        title: o.preorder ? copy.preorderOption(o.title) : o.title,
                         disabled: !o.available,
                       }))}
                     />

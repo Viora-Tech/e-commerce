@@ -72,6 +72,7 @@ export const ordersBulkContent = {
   fulfilCourierNamePlaceholder: 'Hand delivery, local courier…',
   fulfilTracking: 'Tracking numbers (optional)',
   fulfilTrackingPlaceholder: 'Tracking number',
+  fulfilLinkNoNumber: 'This link has no tracking number in it. Enter the tracking number.',
   fulfilNotListed: (n: number) =>
     `${n} more ${n === 1 ? 'order is' : 'orders are'} not on this page; packed without a tracking number.`,
   fulfilNotify: 'Notify customers',

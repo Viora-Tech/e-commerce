@@ -1,4 +1,4 @@
-/**
+/** SOURCE OF TRUTH: AWB change
  * WHAT:  a courier moved a booked parcel to a new AWB on its own: the shipment takes the new
  *        AWB, its old tracking is cleared (it was the old AWB's), and the order says so.
  * WHY:   order #2503 (28 Nov 2026): RapidShyp's schedule_pickup answered a new AWB, we kept the

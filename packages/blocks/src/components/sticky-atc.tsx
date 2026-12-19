@@ -1,6 +1,7 @@
 'use client'
 
 import { type ReactNode, useEffect, useState, useTransition } from 'react'
+import { addWithBreak, useBreakSelection } from '../break-selection'
 import { stickyAtcContent as copy } from '../data/zero-drift/sticky-atc'
 import { addWithExtras } from '../product-extras'
 import { onVariantChange } from '../product-variant-event'
@@ -43,6 +44,8 @@ export default function StickyAtc({
   const [visible, setVisible] = useState(false)
   const [added, setAdded] = useState(false)
   const [pending, startTransition] = useTransition()
+  // Quantity breaks app: the bar sells the tier picked on the page.
+  const deal = useBreakSelection(product.id)
 
   useEffect(() => onVariantChange(product.id, setVariantId), [product.id])
 
@@ -72,7 +75,8 @@ export default function StickyAtc({
     if (!variant?.purchasable || !onAddToCart) return
     startTransition(async () => {
       // Refused (a pre-order campaign keeping pre-orders apart, #143): nothing was added.
-      if (await addWithExtras(product.id, onAddToCart)(variant.id, 1)) return
+      const add = addWithExtras(product.id, addWithBreak(product.id, onAddToCart))
+      if (await add(variant.id, deal?.count ?? 1)) return
       setAdded(true)
       setTimeout(() => setAdded(false), 2000)
     })
@@ -103,9 +107,15 @@ export default function StickyAtc({
           <span className="sticky-atc__text">
             <span className="sticky-atc__title text-small">{product.title}</span>
             <span className="sticky-atc__variant text-caption">
-              {product.variants.length > 1 ? variant?.title : null}
+              {deal ? deal.summary : product.variants.length > 1 ? variant?.title : null}
             </span>
-            {variant ? (
+            {deal ? (
+              <span className="sticky-atc__price">
+                <span className="price">
+                  <span className="price__current">{deal.total}</span>
+                </span>
+              </span>
+            ) : variant ? (
               <span className="sticky-atc__price">
                 <Price
                   pricePaise={variant.pricePaise}
@@ -119,7 +129,7 @@ export default function StickyAtc({
         <button
           type="button"
           className={`btn btn--primary sticky-atc__submit${pending ? ' is-loading' : ''}`}
-          disabled={!variant?.purchasable || pending || !onAddToCart}
+          disabled={!variant?.purchasable || pending || !onAddToCart || Boolean(deal?.problem)}
           onClick={handleAdd}
         >
           <span>{!variant?.purchasable ? soldOutLabel : added ? copy.added : addLabel}</span>

@@ -1,4 +1,5 @@
 /** SOURCE OF TRUTH: Social posting's Meta discovery — WHAT: Facebook Login for Business (configuration "Koomerce social"): the 30-second code becomes a token, then the shared Pages and their linked Instagram professional accounts are listed / WHY: one popup connects both networks; import-light so fetch-mocked tests load nothing else */
+import { CommerceError } from '@commerce/core/errors'
 import type { SocialMessageCode } from './copy'
 import { GRAPH_BASE, graphClient, type SocialMetaApp } from './graph'
 import { MetaGraphError } from './meta-error'
@@ -31,13 +32,12 @@ export type SocialDiscovery = {
   notes: { pageName: string; code: SocialMessageCode }[]
 }
 
-export class SocialConnectError extends Error {
+export class SocialConnectError extends CommerceError {
   constructor(
-    readonly code: SocialMessageCode,
+    override readonly code: SocialMessageCode,
     message: string,
   ) {
-    super(message)
-    this.name = 'SocialConnectError'
+    super(code, message)
   }
 }
 

@@ -1,5 +1,7 @@
 import { sql } from 'drizzle-orm'
 import {
+  boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -9,7 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
-import { newId, store } from './schema'
+import { newId, product, store } from './schema'
 
 /*
  * The Cart drawer & upsells app (`packages/core/src/cart-upsell/`): one row per cart drawer a
@@ -96,4 +98,80 @@ export const cartUpsellEvent = pgTable(
       .on(t.orderId, t.variantId)
       .where(sql`${t.kind} = 'post_purchase_add'`),
   ],
+)
+
+/** One product the cart offers next to another, and why in a few plain words (admin only). */
+export type CartSuggestionPick = {
+  productId: string
+  reason: string
+  /** The store's own past orders hold this pair. */
+  together?: boolean | undefined
+}
+
+/** A product AI (or the in-the-box rule) decided against, and why. */
+export type CartSuggestionLeftOut = {
+  productId: string
+  why: 'in_box' | 'fit'
+  reason: string
+}
+
+const CART_SUGGESTION_STATUSES = ['to_check', 'needs_look', 'nothing_fits', 'live'] as const
+export type CartSuggestionStatus = (typeof CART_SUGGESTION_STATUSES)[number]
+
+/*
+ * "Suggestions picked by AI" (0301): one row per product. `picks` is the latest proposal, which
+ * only the admin shows; `live` is what the merchant approved and the only column the live cart
+ * reads. Picking again writes a new proposal and never touches `live`, so shoppers keep seeing
+ * the approved picks until the new ones are approved. The cache trigger watches `live` alone
+ * (UPDATE OF live, DELETE): a row is always inserted without `live` and approved by an UPDATE.
+ */
+export const cartSuggestion = pgTable(
+  'cart_suggestion',
+  {
+    id: uuid('id').primaryKey().$defaultFn(newId),
+    storeId: uuid('store_id')
+      .notNull()
+      .references(() => store.id),
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => product.id, { onDelete: 'cascade' }),
+    status: text('status').$type<CartSuggestionStatus>().notNull().default('to_check'),
+    picks: jsonb('picks').$type<CartSuggestionPick[]>().notNull().default([]),
+    leftOut: jsonb('left_out').$type<CartSuggestionLeftOut[]>().notNull().default([]),
+    /** What to check, when the page does not say whether a pick fits. */
+    check: text('check_note'),
+    live: jsonb('live').$type<CartSuggestionPick[]>(),
+    /** The merchant changed the picks by hand: picking for everything again leaves them alone. */
+    edited: boolean('edited').notNull().default(false),
+    pickedAt: timestamp('picked_at', { withTimezone: true }),
+    approvedAt: timestamp('approved_at', { withTimezone: true }),
+    approvedBy: text('approved_by'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('cart_suggestion_store_product').on(t.storeId, t.productId),
+    index('cart_suggestion_store_status').on(t.storeId, t.status),
+    check(
+      'cart_suggestion_status_check',
+      sql`${t.status} in ('to_check', 'needs_look', 'nothing_fits', 'live')`,
+    ),
+  ],
+)
+
+/** Products the cart never suggests (0301): AI, the suggestion rules and the same-collection
+ *  fallback all skip them. The merchant's own hand-picked related products still show. */
+export const cartSuggestionNever = pgTable(
+  'cart_suggestion_never',
+  {
+    id: uuid('id').primaryKey().$defaultFn(newId),
+    storeId: uuid('store_id')
+      .notNull()
+      .references(() => store.id),
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => product.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('cart_suggestion_never_store_product').on(t.storeId, t.productId)],
 )

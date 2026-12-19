@@ -1,0 +1,32 @@
+/** Home copy (Figma V2 · Home). */
+export const homeCopy = {
+  morning: 'Good morning',
+  afternoon: 'Good afternoon',
+  evening: 'Good evening',
+  salesToday: 'Sales today',
+  live: 'Live',
+  /** Over the complete hours of today so far. */
+  vsLastWeek: 'vs last {day}, same time',
+  weekdays: {
+    sunday: 'Sunday',
+    monday: 'Monday',
+    tuesday: 'Tuesday',
+    wednesday: 'Wednesday',
+    thursday: 'Thursday',
+    friday: 'Friday',
+    saturday: 'Saturday',
+  },
+  orders: 'orders',
+  visitors: 'visitors',
+  conversion: 'conversion',
+  toShip: 'to ship',
+  codToShip: 'COD to ship',
+  outOfStock: 'out of stock',
+  nextStep: 'Next step',
+  shipTitle: 'Pack and ship {n} orders',
+  shipTitleOne: 'Pack and ship 1 order',
+  shipBody: 'Open Orders to see them. Booking couriers from the phone comes next.',
+  calmTitle: 'All caught up',
+  calmBody: 'Every paid order is shipped. New ones show up here.',
+  salesHidden: 'Your role cannot see sales. Ask the owner if you need them.',
+}

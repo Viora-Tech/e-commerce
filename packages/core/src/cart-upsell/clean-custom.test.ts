@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: cart drawer custom HTML tests — WHAT: scripts and handlers are stripped from the custom HTML / WHY: it is drawn on the live store */
 import { describe, expect, it } from 'vitest'
 import { cleanCustomHtml } from './clean-custom'
 import { defaultCartDrawerConfig } from './schemas'

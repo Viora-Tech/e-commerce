@@ -49,6 +49,8 @@ export const returnFiltersContent = {
     exchange: 'Exchange',
     store_credit: 'Store credit',
     reship: 'Sent again',
+    repair: 'Repaired',
+    send_back: 'Sent back as it was',
     none: 'Closed with nothing',
   } satisfies Record<ReturnResolution, string>,
   requested: 'Asked on',

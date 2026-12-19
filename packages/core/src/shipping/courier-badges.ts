@@ -6,9 +6,10 @@
 import type { CourierRateRow } from './courier-rates'
 
 /** Cheapest and fastest among the couriers that can take the parcel; recommended is the
- *  cheapest priced one, else the fastest, else the first courier that can take it. */
+ *  cheapest priced one, else the fastest, else the first courier that can take it. The merchant's
+ *  own account inside an aggregator is never ranked: only the merchant picks it. */
 export function assignBadges(rows: CourierRateRow[]): CourierRateRow[] {
-  const bookable = rows.filter((r) => r.problem === null)
+  const bookable = rows.filter((r) => r.problem === null && !r.ownAccount)
   const priced = bookable.filter((r) => r.pricePaise !== null)
   const cheapest = priced.length
     ? priced.reduce((a, b) => ((b.pricePaise as number) < (a.pricePaise as number) ? b : a))

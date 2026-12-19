@@ -16,7 +16,7 @@ import { analyticsAllowed } from './consent-cookie'
 import { requestMarketId } from './market-catalog'
 import { storeRead } from './store-cache'
 import { inStore } from './store-context'
-import { parseVisitorId, VISITOR_COOKIE } from './visitor-cookie'
+import { AB_COOKIE, testVisitorId, VISITOR_COOKIE } from './visitor-cookie'
 
 /**
  * A/B rollouts on the storefront (Markets → Rollouts, #120). A running test changes nothing on
@@ -26,8 +26,9 @@ import { parseVisitorId, VISITOR_COOKIE } from './visitor-cookie'
  * Caching: the running tests are one cached read per store version (`rollout` notifies, 0210);
  * with none running nothing else happens, so visitors outside a test cost nothing. Every render
  * cache key already carries the theme id, so the Treatment's sections are cached apart from the
- * Control's. Only visitors with a visitor id are ever in a test, and that `wc_` cookie already
- * keeps their pages out of the CDN (`edge-cache.ts`): a cookieless page is always the Control.
+ * Control's. Only visitors with a visitor id and the test marker (`wc_ab`, set by the beacon while
+ * a test runs) are ever in a test, and the marker keeps their pages out of the CDN
+ * (`edge-cache.ts`): a page without it, cached or not, is always the Control.
  *
  * Out of every test (Control, not counted): no yes to analytics or no visitor id yet, bots,
  * visitors outside the test's traffic share or markets, theme previews.
@@ -47,7 +48,7 @@ async function measuredVisitor(storeId: string): Promise<string | null> {
     const jar = await cookies()
     if (!(await analyticsAllowed(storeId))) return null
     if (isBotUserAgent((await headers()).get('user-agent'))) return null
-    return parseVisitorId(jar.get(VISITOR_COOKIE)?.value)
+    return testVisitorId(jar.get(VISITOR_COOKIE)?.value, jar.get(AB_COOKIE)?.value)
   } catch {
     // Outside a request (a background warm): nobody, so the Control.
     return null

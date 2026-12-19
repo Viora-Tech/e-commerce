@@ -6,7 +6,7 @@ import type { TileTone } from '@/components/status/tile-tone'
 import IconBadge from './icon-badge'
 
 type StatTileProps = {
-  label: string
+  label: ReactNode
   /** Already formatted (money, count). */
   value: string
   /** Percent change against the previous period; the sign picks the arrow. */

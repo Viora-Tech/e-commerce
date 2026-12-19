@@ -57,6 +57,7 @@ export const READ_TOOL_PERMISSION: Record<string, Permission> = {
   findProducts: permissions.PRODUCTS_READ,
   productDetails: permissions.PRODUCTS_READ,
   listCollections: permissions.PRODUCTS_READ,
+  storeSearch: permissions.PRODUCTS_READ,
 }
 
 /** A member may open the assistant when their role allows at least one of its tools. */

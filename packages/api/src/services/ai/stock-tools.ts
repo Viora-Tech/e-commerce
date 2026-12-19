@@ -28,7 +28,7 @@ import {
 const available = sql<number>`(${sellableStock.onHand} - ${sellableStock.reserved})`
 
 /** Variants a shopper can buy: tracked, not archived, of an active (not draft) product. */
-export const SELLABLE_VARIANT = and(
+const SELLABLE_VARIANT = and(
   eq(variant.trackInventory, true),
   isNull(variant.archivedAt),
   eq(product.status, 'active'),

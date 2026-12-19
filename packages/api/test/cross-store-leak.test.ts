@@ -78,6 +78,7 @@ const SKIP: Record<string, string> = {
   'store.testDhlExpressConnection': 'courier API',
   'store.testFedexConnection': 'courier API',
   'store.testShipglobalConnection': 'courier API',
+  'store.testShipwayConnection': 'courier API',
   'store.testDecentroConnection': 'payment gateway API',
   'store.verifyStorage': 'storage bucket API',
   'store.testStorageConnection': 'storage bucket API',
@@ -195,7 +196,11 @@ async function merchant(email: string, slug: string) {
   // probed too (an uninstalled app only ever answers "install it first").
   await owner
     .update(store)
-    .set({ apps: { installed: ['affiliates', 'pixels', 'inbox', 'reviews', 'cart-upsell'] } })
+    .set({
+      apps: {
+        installed: ['affiliates', 'pixels', 'inbox', 'reviews', 'cart-upsell', 'quantity-breaks'],
+      },
+    })
     .where(sql`${store.id} = ${s.id}`)
   return { headers, storeId: s.id, organizationId }
 }
@@ -285,6 +290,7 @@ const NAMESPACE_TABLE: Record<string, string> = {
   redirects: 'url_redirect',
   orders: 'order',
   returns: 'return_request',
+  aftercare: 'return_request',
   shipments: 'shipment',
   'shipping.zones': 'shipping_zone',
   customerPrivacy: 'data_request',
@@ -340,6 +346,8 @@ const NAMESPACE_TABLE: Record<string, string> = {
   ai: 'ai_action',
   companies: 'company',
   cartUpsell: 'cart_drawer',
+  quantityBreaks: 'quantity_break_deal',
+  serials: 'serial_unit',
 }
 
 /** Procedure-name hints that beat the namespace (`blog.updateBlog` edits a blog, not an article). */
@@ -352,6 +360,7 @@ const NAME_HINTS: [RegExp, string][] = [
   [/[Ss]egment/, 'customer_segment'],
   [/Address/, 'customer_address'],
   [/Role$/, 'role'],
+  [/WarrantyRule$/, 'warranty_rule'],
   [/Location$/, 'location'],
 ]
 

@@ -1,6 +1,6 @@
 ---
 title: Couriers
-description: Connect Delhivery, Shiprocket, RapidShyp, Blue Dart, DTDC, Xpressbees, Ekart or Shadowfax, then check your courier wallet balance.
+description: Connect Delhivery, Shiprocket, RapidShyp, Blue Dart, DTDC, Xpressbees, Ekart, Shadowfax or Shipway, then check your courier wallet balance.
 ---
 
 # Couriers
@@ -14,7 +14,7 @@ Shipping abroad? DHL Express, FedEx and ShipGlobal have their own page: [Interna
 If no courier is connected yet you'll see **Connect a courier** with a **Browse courier apps**
 button that opens **Apps**.
 
-<Tabs items={['Delhivery', 'Shiprocket', 'RapidShyp', 'Blue Dart', 'DTDC', 'Xpressbees', 'Ekart', 'Shadowfax']}>
+<Tabs items={['Delhivery', 'Shiprocket', 'RapidShyp', 'Blue Dart', 'DTDC', 'Xpressbees', 'Ekart', 'Shadowfax', 'Shipway']}>
 <Tabs.Tab>
 
 From **Apps**, install **Delhivery**, then open its **Connect** page. It takes about a minute.
@@ -345,6 +345,56 @@ header.
 <Callout type="warning">
   Shadowfax has no price lookup, so it shows no rate in the Create shipment table and checkout
   uses your own shipping rates. Wallet balance is not available for Shadowfax.
+</Callout>
+
+</Tabs.Tab>
+<Tabs.Tab>
+
+From **Apps**, install **Shipway**, then open its **Connect** page. The app is marked
+**Untested** until the first real parcels have gone through it.
+
+<Steps>
+
+### Find your License Key
+
+In Shipway, open **Profile**, then **Manage profile**, and copy the **License Key**. You sign in
+to the API with the same email you use for Shipway.
+
+### Keep it safe
+
+Your email and License Key are all it takes to book on your account. Shipway has no test mode:
+every booking is a real parcel, charged to your Shipway wallet.
+
+### Paste them below and pick your warehouse
+
+Enter **Shipway email**, **License Key** and **Origin PIN code**, then **Test connection**. It
+loads your Shipway warehouses: pick the **Pickup warehouse** your parcels leave from. Returns
+and RTOs go to the **Return warehouse**, or to the pickup warehouse when you leave it blank.
+
+</Steps>
+
+Shipway prices every courier on your account, so each one shows with its own rate in the Create
+shipment table and, through the [Delivery options](/merchant-guide/apps/delivery-options) app,
+at checkout. Book with a picked courier, or leave the choice to Shipway. The booking returns the
+AWB and the label together. **Create pickup** manifests the parcels and books one pickup per
+courier. Return pickups need **reverse auto-assignment** turned on in Shipway.
+
+For tracking within minutes, type any long random text as the **Webhook token** under
+**Advanced**, then copy the **Tracking webhook URL** from the app's Overview, put your token after
+`?token=` in place of `YOUR-WEBHOOK-TOKEN`, and paste it into Shipway under **Track → Tracking
+Webhooks**. Every push is checked against Shipway's own tracking before anything changes.
+
+<Callout type="info">
+  Shipway insures parcels booked through its API on its own: free up to ₹2,500, then about 0.75%
+  of the full value plus 18% GST, for parcels worth up to ₹50,000. Delivery options shows it as
+  an estimate; check the charge on your first Shipway bills.
+</Callout>
+
+<Callout type="warning">
+  Shipway's rates give no delivery days, so checkout uses your own transit days. Cancel stops
+  the parcel at the courier only for some couriers (Amazon Shipping, DTDC, Ecom Express, FedEx
+  and a few more); for the rest it is cancelled in Shipway only. Failed-delivery (NDR) actions
+  and wallet balance are not available for Shipway yet.
 </Callout>
 
 </Tabs.Tab>

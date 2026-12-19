@@ -8,6 +8,7 @@ import {
   themeEditSummary,
   validateThemeEdits,
 } from '../src/assistant/theme-outline'
+import { CartSuggestionsSchema } from '../src/cart-suggestions'
 import { type AiRuntime, generateStructured } from '../src/engine'
 import {
   clampSectionProposal,
@@ -30,6 +31,7 @@ describe('model schemas carry no limits', () => {
   it.each([
     ['section writer', SectionProposalSchema],
     ['theme edit', ThemeEditInput],
+    ['cart suggestions', CartSuggestionsSchema],
   ])('%s', (_, schema) => {
     const json = JSON.stringify(z.toJSONSchema(schema))
     for (const keyword of LIMIT_KEYWORDS) expect(json).not.toContain(keyword)
@@ -90,6 +92,7 @@ const outline: ThemeOutline = {
   templateLabel: 'Home page',
   published: true,
   selectedSectionId: null,
+  selectedBlockId: null,
   partial: false,
   sections: [
     {

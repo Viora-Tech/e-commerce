@@ -14,6 +14,7 @@ import {
   type ReceiveReturnInput,
   type RequestReturnInput,
   type ReturnListFilter,
+  type ReturnPolicy,
   receiveReturn,
   refundablePayments,
   refundReturn,
@@ -24,6 +25,7 @@ import {
   restockReturn,
   returnCounts,
   rtoSummary,
+  SerialError,
   saveReturnPolicy,
   setReturnCourierCost,
   storeCreditReturn,
@@ -40,6 +42,7 @@ import {
 import { ORPCError } from '@orpc/server'
 import { eq } from 'drizzle-orm'
 import { providerForPayment } from './order.service'
+import { serialRefusal } from './serials.service'
 
 /** Business-rule refusals become BAD_REQUEST with our own words; courier failures too. */
 async function run<T>(fn: () => Promise<T>): Promise<T> {
@@ -50,6 +53,7 @@ async function run<T>(fn: () => Promise<T>): Promise<T> {
       const detail = describeCourierFailureForStaff(err)
       throw new ORPCError('BAD_REQUEST', { message: detail })
     }
+    if (err instanceof SerialError) serialRefusal(err)
     if (err instanceof CommerceError) throw new ORPCError('BAD_REQUEST', { message: err.message })
     throw err
   }
@@ -89,8 +93,18 @@ export const storeReturnCounts = (tx: StoreTx, storeId: string) => returnCounts(
 
 export const storeReturnPolicy = (tx: StoreTx, storeId: string) => loadReturnPolicy({ storeId, tx })
 
-export const updateStoreReturnPolicy = (tx: StoreTx, storeId: string, input: unknown) =>
-  saveReturnPolicy({ storeId, tx }, input)
+/** A caller that does not send the exchange or warranty rules leaves them as they are. */
+export async function updateStoreReturnPolicy(
+  tx: StoreTx,
+  storeId: string,
+  input: { [K in keyof ReturnPolicy]?: ReturnPolicy[K] | undefined },
+) {
+  const { exchange, warranty } = await loadReturnPolicy({ storeId, tx })
+  return saveReturnPolicy(
+    { storeId, tx },
+    { ...input, exchange: input.exchange ?? exchange, warranty: input.warranty ?? warranty },
+  )
+}
 
 export const orderReturns = (tx: StoreTx, storeId: string, orderId: string) =>
   orderReturnState({ storeId, tx }, orderId)
@@ -207,8 +221,12 @@ export const receiveStoreReturn = (
   input: ReceiveReturnInput,
 ) => run(() => receiveReturn({ storeId, tx }, id, input))
 
-export const restockStoreReturn = (tx: StoreTx, storeId: string, id: string) =>
-  run(() => restockReturn({ storeId, tx }, id))
+export const restockStoreReturn = (
+  tx: StoreTx,
+  storeId: string,
+  id: string,
+  scan: { serials?: string[] | undefined; by: string },
+) => run(() => restockReturn({ storeId, tx }, id, scan))
 
 export const closeStoreReturn = (tx: StoreTx, storeId: string, id: string) =>
   run(() => closeReturn({ storeId, tx }, id))

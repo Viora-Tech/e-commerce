@@ -10,7 +10,7 @@ import {
 import { formatMoney } from '@commerce/money'
 import { and, asc, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm'
 import { z } from 'zod'
-import { recoveryUrl } from '../cart/abandoned'
+import { boughtElsewhere, recoveryUrl } from '../cart/abandoned'
 import { decryptCustomerPhone } from '../customers/phone-crypto'
 import { insertOutboxEvent } from '../outbox/write'
 import { hasMarketingConsent } from '../privacy/client'
@@ -145,6 +145,8 @@ export async function enrolDue(
           lte(cart.updatedAt, new Date(now.getTime() - after * 60_000)),
           sql`${cart.updatedAt} > ${new Date(now.getTime() - ABANDONED_LOOKBACK_DAYS * DAY_MS).toISOString()}::timestamptz`,
           sql`${lineCount} > 0`,
+          // The shopper already ordered from another cart since this one went quiet.
+          sql`not ${boughtElsewhere}`,
         ),
       )
       .limit(200)
@@ -190,6 +192,8 @@ export async function enrolDue(
           lte(cart.updatedAt, new Date(now.getTime() - after * 60_000)),
           sql`${cart.updatedAt} > ${new Date(now.getTime() - ABANDONED_LOOKBACK_DAYS * DAY_MS).toISOString()}::timestamptz`,
           sql`${lineCount} > 0`,
+          // The shopper already ordered from another cart since this one went quiet.
+          sql`not ${boughtElsewhere}`,
         ),
       )
       .limit(200)

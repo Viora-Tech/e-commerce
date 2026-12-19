@@ -6,6 +6,7 @@ import { z } from 'zod'
  * use it through `@commerce/core/returns`.
  */
 
+import { ExchangeRulesSchema, WarrantyRulesSchema } from './aftercare-rules'
 // The reason list has no zod, so the storefront's return form can import it in the browser
 // (`@commerce/core/return-reasons`); re-exported here so nothing else changes.
 import {
@@ -15,6 +16,7 @@ import {
   type ReturnReason,
 } from './reasons'
 
+export * from './aftercare-rules'
 export {
   CUSTOM_REASON_MAX_LENGTH,
   CUSTOM_REASON_PREFIX,
@@ -24,6 +26,7 @@ export {
   RETURN_REASONS,
   type ReturnReason,
   returnReasonLabel,
+  WARRANTY_PROBLEM_LABELS,
 } from './reasons'
 
 /** Reasons on by default: problems with the product, not "changed my mind". */
@@ -60,6 +63,10 @@ export const ReturnPolicySchema = z.object({
   refundMethod: z.enum(RETURN_REFUND_METHODS).default('original'),
   /** Shoppers can ask for the same product in another variant (a size swap) instead of money. */
   exchanges: z.boolean().default(false),
+  /** How exchanges work once they are on (returns/aftercare-rules.ts). */
+  exchange: ExchangeRulesSchema.prefault({}),
+  /** Warranty claims, off until the merchant turns them on. */
+  warranty: WarrantyRulesSchema.prefault({}),
   /**
    * Approve a shopper's request at once when its reason is on this list and its value is at or
    * under the limit (0: any value). The merchant still arranges the pickup and checks the parcel.
@@ -96,10 +103,18 @@ export const RETURN_STATUSES = [
 ] as const
 export type ReturnStatus = (typeof RETURN_STATUSES)[number]
 
-export const RETURN_KINDS = ['return', 'rto'] as const
+export const RETURN_KINDS = ['return', 'rto', 'exchange', 'warranty'] as const
 export type ReturnKind = (typeof RETURN_KINDS)[number]
 
-export const RETURN_RESOLUTIONS = ['refund', 'exchange', 'store_credit', 'reship', 'none'] as const
+export const RETURN_RESOLUTIONS = [
+  'refund',
+  'exchange',
+  'store_credit',
+  'reship',
+  'none',
+  'repair',
+  'send_back',
+] as const
 export type ReturnResolution = (typeof RETURN_RESOLUTIONS)[number]
 
 /** What a shopper can ask for on the return form (`return_request.preferred_resolution`). */
@@ -271,11 +286,13 @@ export function returnActions(r: {
   resolution?: ReturnResolution | null | undefined
 }) {
   const received = RECEIVED_RETURN_STATUSES.includes(r.status)
+  // An RTO starts at "received"; everything else is asked for, decided on, then sent back.
+  const asked = r.kind !== 'rto'
   return {
-    approve: r.kind === 'return' && r.status === 'requested',
-    reject: r.kind === 'return' && (r.status === 'requested' || r.status === 'approved'),
-    arrangePickup: r.kind === 'return' && r.status === 'approved',
-    receive: r.kind === 'return' && (r.status === 'approved' || r.status === 'in_transit'),
+    approve: asked && r.status === 'requested',
+    reject: asked && (r.status === 'requested' || r.status === 'approved'),
+    arrangePickup: asked && r.status === 'approved',
+    receive: asked && (r.status === 'approved' || r.status === 'in_transit'),
     resolve: r.status === 'received',
     restock: received && r.restockedAt === null && r.resolution !== 'reship',
   }

@@ -1,4 +1,5 @@
 /** SOURCE OF TRUTH: making a Social posting post — WHAT: a product post (or uploaded pictures and videos) to chosen accounts, now, at a time or after approval, with its link and one target per account / WHY: the composer and the temporary "post now" call share one path */
+import { CommerceError } from '@commerce/core/errors'
 import { media as mediaTable, type StoreTx } from '@commerce/db'
 import { and, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
@@ -46,10 +47,9 @@ export const CreateSocialPostSchema = z
   })
 type CreateSocialPostInput = z.input<typeof CreateSocialPostSchema>
 
-export class SocialPostError extends Error {
+export class SocialPostError extends CommerceError {
   constructor(message: string) {
-    super(message)
-    this.name = 'SocialPostError'
+    super('SOCIAL_POST', message)
   }
 }
 

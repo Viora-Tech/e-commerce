@@ -39,12 +39,13 @@ export type InsuranceFacts = {
 
 /** What this courier pays if the parcel is lost, with and without insurance, and its terms. */
 export function rowCover(
-  row: Pick<CourierRateRow, 'providerId'>,
+  row: Pick<CourierRateRow, 'providerId' | 'ownAccount'>,
   facts: Pick<InsuranceFacts, 'card' | 'hasUsedItems'>,
   valuePaise: number,
 ): RowCover {
   return {
-    ...courierCover(row.providerId, facts.card),
+    // Nobody has said the aggregator covers the merchant's own account: its terms are unknown.
+    ...courierCover(row.ownAccount ? '' : row.providerId, facts.card),
     valuePaise,
     hasUsedItems: facts.hasUsedItems,
   }
@@ -68,10 +69,12 @@ export function rowInsurance(
     | 'maxTransitDays'
     | 'codAvailable'
     | 'problem'
+    | 'ownAccount'
   >,
   facts: InsuranceFacts,
   valuePaise: number,
 ): RowInsurance | null {
+  if (row.ownAccount) return null
   const route = rowRoute(row as CourierRateRow, facts.settings)
   if (!route) return null
   const quoted = row.charges
@@ -129,7 +132,7 @@ export function isPartOfParcel(parcelTotalPaise: number | null, askedPaise: numb
  * has shipped yet (the whole order goes, worth the order's total). Gift cards and lines that
  * need no shipping never travel.
  */
-export async function unshippedValuePaise(tx: StoreTx, orderId: string): Promise<number | null> {
+async function unshippedValuePaise(tx: StoreTx, orderId: string): Promise<number | null> {
   const lines = await tx
     .select({
       quantity: orderLine.quantity,

@@ -1,6 +1,7 @@
 'use client'
 
 import type { EmiPayChoice } from '../../../app-blocks/emi-offers-types'
+import { addWithBreak, buyNowWithBreak } from '../../../break-selection'
 import { kitProductContent as copy } from '../../../data/kit-added/product'
 import { trackCommerce } from '../../../store-actions'
 import BlocksCardHint from '../../blocks-theme/blocks-card-hint'
@@ -24,8 +25,8 @@ export default function KitProductEmi({ editing }: KitProductEmiProps) {
     if (!product || !variant || !addToCart) return { error: 'unavailable' }
     const count = pickedQuantity(quantity, variant, isPreorder)
     const done = buyNow
-      ? await buyNow(variant.id, count, choice)
-      : await addToCart(variant.id, count)
+      ? await buyNowWithBreak(product.id, buyNow)(variant.id, count, choice)
+      : await addWithBreak(product.id, addToCart)(variant.id, count)
     if (!done || !('error' in done))
       trackCommerce({
         name: 'AddToCart',

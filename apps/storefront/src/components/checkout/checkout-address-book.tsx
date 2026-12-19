@@ -4,19 +4,23 @@ import type { ReactNode } from 'react'
 import CheckoutAbroadFields from '@/components/checkout/checkout-abroad-fields'
 import CheckoutAddressFields from '@/components/checkout/checkout-address-fields'
 import CheckoutCountrySelect from '@/components/checkout/checkout-country-select'
+import CheckoutEmailBlock from '@/components/checkout/checkout-email-block'
 import CheckoutGstFields from '@/components/checkout/checkout-gst-fields'
 import CheckoutIcon from '@/components/checkout/checkout-icon'
+import LastAddress from '@/components/checkout/last-address'
 import SavedAddressCard from '@/components/checkout/saved-address-card'
 import { checkoutContent as content } from '@/data/checkout'
 import {
   CK_BUTTON_PRIMARY,
   CK_BUTTON_SECONDARY,
   CK_HEADING,
+  CK_LINK,
   CK_PANEL,
 } from '@/lib/checkout-classes'
 import { countryOptions } from '@/lib/checkout-countries'
 import { SAVE_ADDRESS_ID } from '@/lib/checkout-form-input'
 import { NEW_ADDRESS } from '@/lib/checkout-form-state'
+import { phoneCopy } from '@/lib/checkout-phone-copy'
 import type { CheckoutFormModel } from '@/lib/use-checkout-form'
 
 type CheckoutAddressBookProps = { ck: CheckoutFormModel }
@@ -37,6 +41,7 @@ const COUNTRY_ID = 'checkout-country'
  * tag, edit and delete on each, the courier's answer under the picked one) or adds a new one;
  * everyone else fills in the PIN-first form. Editing a card swaps it for the form with Save
  * and Cancel; Save writes the address book (`saveAddressAction`, the account page's own).
+ * A guest whose phone code was right sees their last order's address as a card first.
  */
 export default function CheckoutAddressBook({ ck }: CheckoutAddressBookProps) {
   // Render logic
@@ -120,16 +125,33 @@ export default function CheckoutAddressBook({ ck }: CheckoutAddressBookProps) {
       {fields}
     </>
   )
+  // The form is open instead of the last order's address: the way back to it.
+  const putBack =
+    ck.phone.active && ck.phone.saved && !ck.phone.card ? (
+      <button
+        type="button"
+        onClick={ck.phone.putBack}
+        className={`${CK_LINK} min-h-11 w-fit text-left`}
+      >
+        {phoneCopy(ck.phone.setup?.locale).saved.useSaved}
+      </button>
+    ) : null
   // Early returns
   if (!cards) {
     return (
       <div className="flex flex-col gap-4">
-        <div className={`${CK_PANEL} flex flex-col gap-4 p-5`}>
-          {picker}
-          {otherStore}
-          {fields}
-        </div>
+        {putBack}
+        {ck.lastAddressCard ? (
+          <LastAddress ck={ck} status={status} />
+        ) : (
+          <div className={`${CK_PANEL} flex flex-col gap-4 p-5`}>
+            {picker}
+            {otherStore}
+            {fields}
+          </div>
+        )}
         {gst}
+        {ck.phone.active ? <CheckoutEmailBlock ck={ck} /> : null}
       </div>
     )
   }

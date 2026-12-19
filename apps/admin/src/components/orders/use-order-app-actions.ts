@@ -85,6 +85,8 @@ export function useOrderAppActions(
     setBusy(true)
     try {
       const result = await call(orderIds, copy)
+      // It opened its own dialog: that one says when something is done.
+      if (!result) return
       toast.success(result.message, {
         action: result.action ? toastButton(result.action) : undefined,
         cancel: result.secondary ? toastButton(result.secondary) : undefined,

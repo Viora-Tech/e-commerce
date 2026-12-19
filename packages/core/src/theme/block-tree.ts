@@ -1,5 +1,4 @@
-/**
- * SOURCE OF TRUTH: a section built as a tree of groups and blocks (the Blocks theme). WHAT pure
+/** SOURCE OF TRUTH: a section built as a tree of groups and blocks (the Blocks theme). WHAT pure
  * helpers over a stored block whose children sit in slot props (`content: [{ type, props }]`):
  * find a node, list ids, insert, remove and move a node into any group at any depth, and give
  * every node a unique id without touching the ids it already has. WHY Layers, the canvas and
@@ -20,7 +19,7 @@ export const MAX_BLOCK_DEPTH = 8
 export type TreePlace = { parentId: string; slot: string; index: number }
 
 /** The slot props of a block: every prop that is an array of stored blocks (an empty one too). */
-export function slotKeys(block: StoredBlock, slots: readonly string[] = ['content']): string[] {
+function slotKeys(block: StoredBlock, slots: readonly string[] = ['content']): string[] {
   return Object.entries(block.props)
     .filter(
       ([key, value]) =>
@@ -118,7 +117,7 @@ export function treeDepth(root: StoredBlock, id: string): number | null {
  * Whether `node` fits in a container at `parentDepth` (the section is 0): it lands one level
  * lower, and its own deepest child must stay within `MAX_BLOCK_DEPTH`.
  */
-export const fitsBlockDepth = (parentDepth: number, node: StoredBlock): boolean =>
+const fitsBlockDepth = (parentDepth: number, node: StoredBlock): boolean =>
   parentDepth + 1 + treeHeight(node) <= MAX_BLOCK_DEPTH
 
 export function removeFromTree(root: StoredBlock, id: string): StoredBlock {

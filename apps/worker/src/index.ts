@@ -55,6 +55,7 @@ import { AUTOMATION_PRUNE_EVERY_MS, createAutomationsPrune } from './automations
 import { createBackInStockWorker } from './back-in-stock'
 import { BILLING_EVERY_MS, createBillingSweep } from './billing'
 import { BUG_REPORT_SYNC_EVERY_MS, createBugReportSync } from './bug-report-sync'
+import { CART_SUGGESTIONS_EVERY_MS, createCartSuggestionSweep } from './cart-suggestions'
 import { CHANNEL_SYNC_EVERY_MS, createChannelSync } from './channel-sync'
 import { COURIER_CHARGES_EVERY_MS, createCourierChargeSync } from './courier-charges'
 import {
@@ -82,6 +83,7 @@ import { createMediaVideoWorker, createVideoBackfill, VIDEO_BACKFILL_EVERY_MS } 
 import { createMemberDailySummary, DAILY_SUMMARY_EVERY_MS } from './member-daily-summary'
 import { createMemberReports, MEMBER_REPORTS_EVERY_MS } from './member-reports'
 import { createMemoryGuard, type MemoryLevel, readMemoryLimit, sweepRuns } from './memory-guard'
+import { createMobilePushWorker } from './mobile-push'
 import { createNotificationWorker } from './notifications'
 import { initSentry, reportError } from './observability'
 import { createOrderPusher, PUSH_EVERY_MS } from './order-push'
@@ -221,6 +223,7 @@ const themeScreenshots = createThemeScreenshotWorker(redis, db, {
   disabled: env.NODE_ENV === 'production' && !env.THEME_SCREENSHOT_CHROMIUM,
 })
 const aiBulkWrite = createAiBulkWriteWorker(redis, db, { settingsSecret: env.SETTINGS_SECRET })
+const cartSuggestions = createCartSuggestionSweep(db, aiBulkWrite.queue)
 const inboxAi = createInboxAiReplyWorker(redis, db)
 const inboxWhatsapp = createInboxWhatsappSendWorker(redis, db, {
   settingsSecret: env.SETTINGS_SECRET,
@@ -297,6 +300,7 @@ const pixels = createPixelsWorker(redis, db, {
   adminUrl: env.ADMIN_URL,
 })
 const push = pushWorkerFromEnv(redis, db, env)
+const mobilePush = createMobilePushWorker(redis, db)
 const outboxRelay = createOutboxRelay(redis, db, {
   notifications,
   appEvents,
@@ -305,6 +309,7 @@ const outboxRelay = createOutboxRelay(redis, db, {
   inventoryRestock: backInStock.queue,
   domainRoutes: domainRoutes.queue,
   push: push?.queue,
+  mobilePush: mobilePush.queue,
   inboxWhatsapp: inboxWhatsapp.queue,
 })
 
@@ -420,6 +425,12 @@ const sweepList: Sweep[] = [
     schedule: every(REVIEW_SUMMARIES_EVERY_MS),
     run: reviewSummaries.run,
     legacy: { queue: REVIEW_SUMMARIES_QUEUE, scheduler: 'refresh-review-summaries' },
+  },
+  // Cart drawer app: AI picks for products added since the last run, waiting for approval.
+  {
+    name: 'cart-suggestions',
+    schedule: every(CART_SUGGESTIONS_EVERY_MS),
+    run: cartSuggestions.run,
   },
   {
     name: 'affiliate-commissions',
@@ -596,6 +607,7 @@ const watched = [
   [purchaseDocuments.worker, 'purchase-documents'],
   [channelSync.worker, 'channel-sync'],
   ...(push ? ([[push.worker, 'push']] as const) : []),
+  [mobilePush.worker, 'mobile-push'],
   // One worker for every scheduled sweep; each job's name is the sweep (`unpaid-order-expiry`…).
   [sweeps.worker, 'sweeps'],
 ] as const
@@ -730,6 +742,8 @@ const shutdown = async () => {
   await themeScreenshots.queue.close()
   await push?.worker.close()
   await push?.queue.close()
+  await mobilePush.worker.close()
+  await mobilePush.queue.close()
   await aiBulkWrite.worker.close()
   await aiBulkWrite.queue.close()
   await inboxAi.worker.close()

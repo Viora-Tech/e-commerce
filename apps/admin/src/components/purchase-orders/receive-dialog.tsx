@@ -4,23 +4,27 @@ import { remainingOf, weightedAverageCost } from '@commerce/core/inventory'
 import { PackageCheck } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Dialog, DialogDescription, DialogTitle } from '@commerce/ui/shadcn/dialog'
-import { Input } from '@commerce/ui/shadcn/input'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { variantLabel } from '@/components/inventory/variant-picker'
-import KitThumb from '@/components/kit/kit-thumb'
 import { updatePastOrders } from '@/components/landed-cost/past-order-costs'
 import PastOrdersField from '@/components/landed-cost/past-orders-field'
 import type { CostPreview, PreviewLine } from '@/components/landed-cost/types'
 import DialogContent from '@/components/layout/dialog-content'
 import DialogFooter from '@/components/layout/dialog-footer'
 import DialogHeader from '@/components/layout/dialog-header'
-import { purchaseOrderFormContent } from '@/data/inventory'
+import RefusedSerials from '@/components/serials/refused-serials'
+import { serialsIn } from '@/components/serials/serial-list-field'
+import { purchaseOrderFormContent, purchaseOrdersContent } from '@/data/inventory'
 import { pastOrderCostsContent } from '@/data/purchasing'
+import { receiveSerialsContent } from '@/data/serials-flows'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { type LoadedPurchaseOrder, toCount } from './form-state'
+import LineSerialsDialog from './line-serials-dialog'
+import ReceiveSerialLines from './receive-serial-lines'
+import ReceiveTable, { type ReceiveCounts } from './receive-table'
 
 type ReceiveDialogProps = {
   po: LoadedPurchaseOrder
@@ -30,7 +34,8 @@ type ReceiveDialogProps = {
   onReceived: () => void
 }
 
-type Counts = Record<string, { accepted: string; rejected: string }>
+/** Received, with some serials the API did not take: they stay on screen with the reason. */
+type After = { units: number; refused: { serial: string; message: string }[] }
 
 const outstandingLines = (po: LoadedPurchaseOrder) => po.lines.filter((l) => remainingOf(l) > 0)
 
@@ -48,7 +53,8 @@ function costAfter(preview: PreviewLine | undefined, accepted: number): number |
 /**
  * Partial receipt: accepted and rejected units per outstanding line. Accepted units go on hand
  * at the destination at their landed cost, and the dialog shows what the product's cost
- * becomes; rejected units only stop being incoming.
+ * becomes; rejected units only stop being incoming. A product that tracks serials takes one
+ * serial per accepted unit; missing ones never hold up the stock.
  */
 export default function ReceiveDialog({
   po,
@@ -60,7 +66,13 @@ export default function ReceiveDialog({
   // Hooks
   const { receiving: copy } = useCopy(purchaseOrderFormContent)
   const fmt = useFormat()
-  const [counts, setCounts] = useState<Counts>({})
+  const [counts, setCounts] = useState<ReceiveCounts>({})
+  const words = useCopy(receiveSerialsContent)
+  const list = useCopy(purchaseOrdersContent)
+  /* The scanned serials per line, as typed. */
+  const [serials, setSerials] = useState<Record<string, string>>({})
+  const [scanning, setScanning] = useState<string | null>(null)
+  const [after, setAfter] = useState<After | null>(null)
   const pastCopy = useCopy(pastOrderCostsContent)
   const [busy, setBusy] = useState(false)
   const [pastOrders, setPastOrders] = useState(false)
@@ -71,13 +83,32 @@ export default function ReceiveDialog({
     rejected: toCount(counts[lineId]?.rejected ?? ''),
   })
 
+  const serialsOf = (lineId: string) => serialsIn(serials[lineId] ?? '').serials
+
   const setCount = (lineId: string, key: 'accepted' | 'rejected', value: string) =>
     setCounts({
       ...counts,
       [lineId]: { accepted: '', rejected: '', ...counts[lineId], [key]: value },
     })
 
+  const costNote = (lineId: string) => {
+    const line = costs?.lines.find((l) => l.lineId === lineId)
+    const next = costAfter(line, countOf(lineId).accepted)
+    if (next === null) return null
+    const before = line?.onHand && line.onHand > 0 ? line.currentCostPaise : null
+    return before === null
+      ? copy.costNew(fmt.money(next))
+      : copy.costChange(fmt.money(before), fmt.money(next))
+  }
+
   // Event handlers
+  const handleOpenChange = (next: boolean) => {
+    onOpenChange(next)
+    if (next || !after) return
+    setAfter(null)
+    onReceived()
+  }
+
   const handleAll = () =>
     setCounts(
       Object.fromEntries(
@@ -91,8 +122,20 @@ export default function ReceiveDialog({
       toast.error(copy.tooMany)
       return
     }
+    const over = lines.find((l) => serialsOf(l.id).length > countOf(l.id).accepted)
+    if (over) {
+      toast.error(words.tooManyFor(variantLabel(over)))
+      return
+    }
     const receipts = lines
-      .map((l) => ({ lineId: l.id, ...countOf(l.id) }))
+      .map((l) => {
+        const scanned = serialsOf(l.id)
+        return {
+          lineId: l.id,
+          ...countOf(l.id),
+          ...(scanned.length > 0 ? { serials: scanned } : {}),
+        }
+      })
       .filter((r) => r.accepted + r.rejected > 0)
     if (receipts.length === 0) {
       toast.error(copy.nothing)
@@ -108,7 +151,13 @@ export default function ReceiveDialog({
       )
       if (pastOrders) await updatePastOrders({ purchaseOrderId: po.id }, pastCopy)
       setCounts({})
+      setSerials({})
       setPastOrders(false)
+      const refused = result.serials.refused
+      if (refused.length > 0) {
+        setAfter({ units: result.units, refused })
+        return
+      }
       onOpenChange(false)
       onReceived()
     } catch (err) {
@@ -120,83 +169,76 @@ export default function ReceiveDialog({
 
   // Render logic
   const outstanding = outstandingLines(po)
-  const preview = new Map((costs?.lines ?? []).map((l) => [l.lineId, l]))
+  // Only an order with a product that tracks serials shows the serial rows.
+  const tracks = outstanding.some((l) => l.trackSerials)
+  const line = outstanding.find((l) => l.id === scanning)
+  const lines = { lines: outstanding, counts, onCount: setCount, costNote }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent busy={busy}>
-        <DialogHeader>
-          <DialogTitle>{copy.title}</DialogTitle>
-          <DialogDescription>{copy.body}</DialogDescription>
-        </DialogHeader>
-        <ul className="flex max-h-[26rem] flex-col overflow-y-auto">
-          <li className="grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem] gap-3 pb-2 text-caption font-medium text-muted-foreground">
-            <span />
-            <span className="text-right">{copy.accepted}</span>
-            <span className="text-right">{copy.rejected}</span>
-          </li>
-          {outstanding.map((l) => {
-            const line = preview.get(l.id)
-            const after = costAfter(line, countOf(l.id).accepted)
-            const before = line?.onHand && line.onHand > 0 ? line.currentCostPaise : null
-            return (
-              <li
-                key={l.id}
-                className="grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem] items-center gap-3 border-line border-b py-2 last:border-b-0"
-              >
-                <span className="flex min-w-0 items-center gap-3">
-                  <KitThumb src={l.imageUrl} alt="" />
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate text-body">{variantLabel(l)}</span>
-                    <span className="text-caption text-muted-foreground">
-                      {copy.outstanding(remainingOf(l))}
-                    </span>
-                    {after === null ? null : (
-                      <span className="text-caption text-muted-foreground tabular-nums">
-                        {before === null
-                          ? copy.costNew(fmt.money(after))
-                          : copy.costChange(fmt.money(before), fmt.money(after))}
-                      </span>
-                    )}
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent busy={busy} dirty={outstanding.some((l) => serialsOf(l.id).length > 0)}>
+        {after ? (
+          <>
+            <DialogHeader>
+              <DialogTitle>{words.after.title(after.units)}</DialogTitle>
+              <DialogDescription>{words.after.body}</DialogDescription>
+            </DialogHeader>
+            <RefusedSerials refused={after.refused} />
+            <DialogFooter>
+              <Button onClick={() => handleOpenChange(false)}>{words.after.close}</Button>
+            </DialogFooter>
+          </>
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle>{copy.title}</DialogTitle>
+              <DialogDescription>{tracks ? words.body : copy.body}</DialogDescription>
+            </DialogHeader>
+            {tracks ? (
+              <>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="min-w-0 truncate text-body text-muted-foreground">
+                    {[list.number(po.number), po.supplierName].filter(Boolean).join(' · ')}
                   </span>
-                </span>
-                <Input
-                  aria-label={`${copy.accepted}: ${variantLabel(l)}`}
-                  value={counts[l.id]?.accepted ?? ''}
-                  inputMode="numeric"
-                  placeholder="0"
-                  className="text-right tabular-nums"
-                  onChange={(e) => setCount(l.id, 'accepted', e.target.value)}
-                />
-                <Input
-                  aria-label={`${copy.rejected}: ${variantLabel(l)}`}
-                  value={counts[l.id]?.rejected ?? ''}
-                  inputMode="numeric"
-                  placeholder="0"
-                  className="text-right tabular-nums"
-                  onChange={(e) => setCount(l.id, 'rejected', e.target.value)}
-                />
-              </li>
-            )
-          })}
-        </ul>
-        <PastOrdersField
-          id="po-receive-past"
-          checked={pastOrders}
-          onCheckedChange={setPastOrders}
-        />
-        <DialogFooter>
-          <Button variant="ghost" className="mr-auto" onClick={handleAll}>
-            {copy.all}
-          </Button>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {copy.cancel}
-          </Button>
-          <Button loading={busy} onClick={handleReceive} disabled={busy}>
-            <PackageCheck aria-hidden="true" />
-            {copy.confirm}
-          </Button>
-        </DialogFooter>
+                  <Button variant="ghost" size="sm" onClick={handleAll}>
+                    {copy.all}
+                  </Button>
+                </div>
+                <ReceiveSerialLines {...lines} serials={serials} onAddSerials={setScanning} />
+              </>
+            ) : (
+              <ReceiveTable {...lines} />
+            )}
+            <PastOrdersField
+              id="po-receive-past"
+              checked={pastOrders}
+              onCheckedChange={setPastOrders}
+            />
+            <DialogFooter>
+              {tracks ? null : (
+                <Button variant="ghost" className="mr-auto" onClick={handleAll}>
+                  {copy.all}
+                </Button>
+              )}
+              <Button variant="outline" onClick={() => onOpenChange(false)}>
+                {copy.cancel}
+              </Button>
+              <Button loading={busy} onClick={handleReceive} disabled={busy}>
+                <PackageCheck aria-hidden="true" />
+                {copy.confirm}
+              </Button>
+            </DialogFooter>
+          </>
+        )}
+        {line ? (
+          <LineSerialsDialog
+            name={variantLabel(line)}
+            accepted={countOf(line.id).accepted}
+            value={serials[line.id] ?? ''}
+            onSave={(value) => setSerials({ ...serials, [line.id]: value })}
+            onClose={() => setScanning(null)}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   )

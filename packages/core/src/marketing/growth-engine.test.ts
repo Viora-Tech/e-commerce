@@ -198,6 +198,28 @@ describe('Growth sweeps on the engine', () => {
     )
     expect(events).toHaveLength(0)
   })
+
+  it('never nudges a basket whose shopper ordered from another cart after leaving it (#2607)', async () => {
+    const { storeId, variantId } = await engineStore('elsewhere', ['abandoned_checkout'])
+    await basket(storeId, variantId, 70, { email: 'asha@x.in' })
+    // Ordered 55 minutes ago from another market domain's cart: before any run could start.
+    await owner.insert(order).values({
+      storeId,
+      number: 1,
+      subtotalPaise: 399900,
+      totalPaise: 399900,
+      status: 'open',
+      paymentMethod: 'manual',
+      email: 'Asha@x.in',
+      placedAt: new Date(Date.now() - 55 * MIN),
+    })
+    const { events, start } = recorder()
+    const n = await withStore(app, storeId, (tx) =>
+      growthSweep(tx, storeId, 'test-secret', new Date(), start),
+    )
+    expect(n).toBe(0)
+    expect(events).toHaveLength(0)
+  })
 })
 
 describe('Growth exits and conversions on the engine', () => {

@@ -20,10 +20,10 @@ import {
 } from './profit'
 
 /** How far back the real averages look. */
-export const REAL_FEE_DAYS = 30
+const REAL_FEE_DAYS = 30
 
 /** The gateway card's last row: payments whose way of paying its table does not price. */
-export const OTHER_RATE_ID = 'other'
+const OTHER_RATE_ID = 'other'
 
 /**
  * One row of a gateway card's real fees. `gateway` is the card's table id for a method row
@@ -63,7 +63,7 @@ type GroupedRow = {
 }
 
 /** Sums the grouped rows into one per card row, in a stable order. */
-export function groupFeeAverages(rows: readonly GroupedRow[]): RealFeeAverage[] {
+function groupFeeAverages(rows: readonly GroupedRow[]): RealFeeAverage[] {
   const out = new Map<string, RealFeeAverage>()
   for (const r of rows) {
     const key = feeAverageKey(r.provider, r.method)

@@ -4,7 +4,7 @@ import { and, desc, eq, gte, isNotNull, isNull, lt, or, type SQL, sql } from 'dr
 import type { StoreContext } from '../context'
 import { MARKETING_CHANNELS, type MarketingChannel } from '../marketing/attribution'
 import { type ListTouch, listTouch } from '../marketing/list-touch'
-import { paymentNotFinished } from '../order/test-orders'
+import { paymentFinished, paymentNotFinished } from '../order/test-orders'
 import { notTestCartContact } from './test-contact'
 
 /**
@@ -105,7 +105,45 @@ export type AbandonedListFilters = {
  * The checkout became an order that got its money. Pressing Pay converts the cart before the
  * gateway opens, so a closed payment window is still an abandoned checkout, not a sale.
  */
-export const convertedToSale = sql<boolean>`(${cart.status} = 'converted' and not exists (select 1 from ${order} where ${order.cartId} = "cart"."id" and ${paymentNotFinished}))`
+const convertedToSale = sql<boolean>`(${cart.status} = 'converted' and not exists (select 1 from ${order} where ${order.cartId} = "cart"."id" and ${paymentNotFinished}))`
+
+/** How long after a cart went quiet an order from the same shopper still settles it. */
+const ORDERED_ELSEWHERE_DAYS = 7
+
+/**
+ * A real order by the same shopper (customer, email or phone) in this store, placed from another
+ * cart (another tab, market domain or the UPI flow) on or after this cart went quiet and within
+ * `ORDERED_ELSEWHERE_DAYS`. Live #2606 and #2607 (17 Dec): the shopper ordered from a second
+ * cart, the first stayed `open`, and the sweep nudged it an hour later. `extra` narrows the
+ * order against the cart's reminder time. Columns of `cart` are written literally (see above).
+ */
+const shopperOrderedElsewhere = (extra: SQL) =>
+  sql<boolean>`exists (select 1 from ${order} where ${order.storeId} = "cart"."store_id"
+    and ${order.status} not in ('draft', 'cancelled') and ${order.isTest} = false
+    and ${order.importedFrom} is null and ${paymentFinished}
+    and (${order.cartId} is null or ${order.cartId} <> "cart"."id")
+    and ${order.placedAt} >= "cart"."updated_at"
+    and ${order.placedAt} < "cart"."updated_at" + ${sql.raw(`interval '${ORDERED_ELSEWHERE_DAYS} days'`)}
+    and (("cart"."customer_id" is not null and ${order.customerId} = "cart"."customer_id")
+      or ("cart"."email" is not null and lower(${order.email}) = lower("cart"."email"))
+      or ("cart"."phone" is not null and ${order.phone} = "cart"."phone"))
+    ${extra})`
+
+/**
+ * The shopper ordered elsewhere before any reminder: the cart was never abandoned, so it is left
+ * off the list and the automatic nudges never pick it up.
+ */
+export const boughtElsewhere = shopperOrderedElsewhere(
+  sql`and ("cart"."recovery_sent_at" is null or ${order.placedAt} < "cart"."recovery_sent_at")`,
+)
+
+/** The shopper ordered elsewhere after we reminded them: a recovery, like a converted cart. */
+const recoveredElsewhere = shopperOrderedElsewhere(
+  sql`and "cart"."recovery_sent_at" is not null and ${order.placedAt} >= "cart"."recovery_sent_at"`,
+)
+
+/** The abandoned list's "Recovered": this cart became a sale, or the shopper ordered after a reminder. */
+export const abandonedRecovered = sql<boolean>`(${convertedToSale} or ${recoveredElsewhere})`
 
 /** Carts with a contact, at least one line and no activity for the grace period. */
 function abandonedWhere(now: Date, since: Date, until?: Date) {
@@ -119,6 +157,7 @@ function abandonedWhere(now: Date, since: Date, until?: Date) {
     // A cart that became an order with no reminder was never abandoned: the shopper simply
     // checked out. Counting it as "recovered" inflated the recovery rate (audit #187).
     or(sql`not ${convertedToSale}`, isNotNull(cart.recoverySentAt)),
+    sql`not ${boughtElsewhere}`,
   )
 }
 
@@ -147,10 +186,10 @@ export async function listAbandoned(
   const where = and(
     abandonedWhere(now, since),
     ...abandonedFilterWhere(input),
-    input.status === 'recovered' ? convertedToSale : undefined,
-    input.status === 'not_recovered' ? sql`not ${convertedToSale}` : undefined,
+    input.status === 'recovered' ? abandonedRecovered : undefined,
+    input.status === 'not_recovered' ? sql`not ${abandonedRecovered}` : undefined,
     input.status === 'reminder_sent'
-      ? and(sql`not ${convertedToSale}`, isNotNull(cart.recoverySentAt))
+      ? and(sql`not ${abandonedRecovered}`, isNotNull(cart.recoverySentAt))
       : undefined,
     search
       ? sql`(${cart.email} ilike ${`%${search}%`} or ${cart.phone} ilike ${`%${search}%`} or ${cart.customerName} ilike ${`%${search}%`})`
@@ -166,7 +205,7 @@ export async function listAbandoned(
       email: cart.email,
       phone: cart.phone,
       customerName: cart.customerName,
-      recovered: convertedToSale,
+      recovered: abandonedRecovered,
       updatedAt: cart.updatedAt,
       recoverySentAt: cart.recoverySentAt,
       firstTitle,
@@ -199,7 +238,7 @@ export async function abandonedStats(
   const now = opts.now ?? new Date()
   const since = opts.since ?? new Date(now.getTime() - (opts.days ?? 7) * 86_400_000)
   const rows = await ctx.tx
-    .select({ recovered: convertedToSale, subtotalPaise: subtotal, sentAt: cart.recoverySentAt })
+    .select({ recovered: abandonedRecovered, subtotalPaise: subtotal, sentAt: cart.recoverySentAt })
     .from(cart)
     .where(abandonedWhere(now, since, opts.until))
   const recovered = rows.filter((r) => r.recovered).length
@@ -225,7 +264,9 @@ export async function getAbandonedCart(ctx: StoreContext, cartId: string) {
     })
     .from(cartLine)
     .where(eq(cartLine.cartId, cartId))
-  return { ...c, lines }
+  // The checked-number mark is the checkout's own business, not staff's.
+  const { phoneVerifiedIndex: _index, phoneVerifiedAt: _at, ...row } = c
+  return { ...row, lines }
 }
 
 /**
@@ -300,6 +341,15 @@ export async function captureCartContact(
   return row ?? null
 }
 
+/** The contact checkout saved on the cart; nulls before any was typed. */
+export async function cartContact(ctx: StoreContext, cartId: string) {
+  const [row] = await ctx.tx
+    .select({ email: cart.email, phone: cart.phone })
+    .from(cart)
+    .where(eq(cart.id, cartId))
+  return row ?? null
+}
+
 export async function markRecoverySent(ctx: StoreContext, cartId: string, at = new Date()) {
   await ctx.tx.update(cart).set({ recoverySentAt: at }).where(eq(cart.id, cartId))
 }
@@ -322,6 +372,7 @@ export async function cartsAwaitingRecovery(
         isNull(cart.recoverySentAt),
         lt(cart.updatedAt, cutoff),
         sql`${lineCount} > 0`,
+        sql`not ${boughtElsewhere}`,
       ),
     )
     .limit(opts.limit ?? 50)

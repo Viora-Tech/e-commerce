@@ -1,6 +1,7 @@
 import { asSlot } from '../../slot-types'
 import { BK } from '../blocks-theme/blocks-theme-styles'
 import Icon from '../icon'
+import { ACCORDION } from './accordion-styles'
 
 export type KitAccordionItemProps = {
   id?: string | undefined
@@ -38,6 +39,7 @@ export default function KitAccordionItem({
         <span className="[display:var(--acc-chevron,none)] transition-transform group-open/acc:rotate-180">
           <Icon name="chevron-down" size={18} />
         </span>
+        <span aria-hidden className={ACCORDION.round} />
       </summary>
       <Content className={`flex flex-col gap-3 pb-4 ${BK.body}`} minEmptyHeight={48} />
     </details>

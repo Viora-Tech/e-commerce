@@ -17,6 +17,7 @@ import type { VariantRow } from './form-state'
 import { generateSku } from './sku'
 import SkuBarcodeFields from './sku-barcode-fields'
 import StockLocationTable from './stock-location-table'
+import TrackSerialsSwitch from './track-serials-switch'
 
 type ProductStockSectionProps = {
   variant: VariantRow
@@ -34,6 +35,9 @@ type ProductStockSectionProps = {
   onVariant: (patch: Partial<VariantRow>) => void
   onReason: (reason: InventoryReason) => void
   onKeepSelling: (value: boolean) => void
+  /** Every unit takes a serial number, scanned when it arrives and when it is packed. */
+  trackSerials: boolean
+  onTrackSerials: (value: boolean) => void
 }
 
 /**
@@ -52,6 +56,8 @@ export default function ProductStockSection({
   onVariant,
   onReason,
   onKeepSelling,
+  trackSerials,
+  onTrackSerials,
 }: ProductStockSectionProps) {
   // Hooks
   const { inventory: formCopy } = useCopy(productFormContent)
@@ -123,6 +129,8 @@ export default function ProductStockSection({
           </div>
         </Field>
       ) : null}
+
+      <TrackSerialsSwitch checked={trackSerials} onChange={onTrackSerials} />
 
       <SkuBarcodeFields
         sku={variant.sku}

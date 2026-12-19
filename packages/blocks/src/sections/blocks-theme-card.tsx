@@ -20,6 +20,7 @@ import {
   cardTree,
   migrateCard,
   migrateGrid,
+  picturesWanted,
 } from './blocks-theme-card-tree'
 import {
   block,
@@ -424,11 +425,13 @@ export function blocksCardBlocks(options: Options): Record<string, ComponentConf
       {
         resolveData: async ({ props }) => {
           const handle = typeof props.productHandle === 'string' ? props.productHandle.trim() : ''
+          const shown = migrateCard(props, defaultsOf)
+          const pictures = picturesWanted(shown.content)
+          const asked: [string, number?] = pictures > 2 ? [handle, pictures] : [handle]
           const resolved =
             handle && options.loadProduct
-              ? await options.loadProduct(handle).catch(() => null)
+              ? await options.loadProduct(...asked).catch(() => null)
               : null
-          const shown = migrateCard(props, defaultsOf)
           return { props: { ...shown, resolved }, readOnly: { resolved: true } }
         },
       },

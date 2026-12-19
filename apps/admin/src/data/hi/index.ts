@@ -10,6 +10,8 @@ import affiliateFilters from './affiliate-filters'
 import affiliatePortalDomain from './affiliate-portal-domain'
 import affiliates from './affiliates'
 import affiliatesLayout from './affiliates-layout'
+import aftercare from './aftercare'
+import aftercareSettings from './aftercare-settings'
 import agentReadiness from './agent-readiness'
 import agenticHome from './agentic-home'
 import ai from './ai'
@@ -41,9 +43,11 @@ import cartUpsellExtras from './cart-upsell-extras'
 import cartUpsellHelp from './cart-upsell-help'
 import cartUpsellSettings from './cart-upsell-settings'
 import cartUpsellSticky from './cart-upsell-sticky'
+import cartUpsellSuggestions from './cart-upsell-suggestions'
 import catalogs from './catalogs'
 import chatwoot from './chatwoot'
 import checkoutDraftEdit from './checkout-draft-edit'
+import checkoutPhoneCode from './checkout-phone-code'
 import checkoutRules from './checkout-rules'
 import checkoutSettings from './checkout-settings'
 import codRto from './cod-rto'
@@ -70,12 +74,14 @@ import customersBulkEdit from './customers-bulk-edit'
 import customizeAi from './customize-ai'
 import customizeAppEmbeds from './customize-app-embeds'
 import customizeBlockPanels from './customize-block-panels'
+import customizeEditor from './customize-editor'
 import customizeInboxEmbed from './customize-inbox-embed'
 import customizeLayers from './customize-layers'
 import customizeStoreSettings from './customize-store-settings'
 import customizeThemeSettings from './customize-theme-settings'
 import customizeTips from './customize-tips'
 import customizeTools from './customize-tools'
+import customizeTree from './customize-tree'
 import dateRange from './date-range'
 import dates from './dates'
 import delhivery from './delhivery'
@@ -110,6 +116,7 @@ import growthHome from './growth-home'
 import growthReport from './growth-report'
 import growthbook from './growthbook'
 import gstAlreadyInvoiced from './gst-already-invoiced'
+import gstChallan from './gst-challan'
 import gstInvoiceActions from './gst-invoice-actions'
 import gstInvoiceEdit from './gst-invoice-edit'
 import gstInvoiceRefresh from './gst-invoice-refresh'
@@ -185,6 +192,7 @@ import profitCosts from './profit-costs'
 import profitReport from './profit-report'
 import purchaseDocuments from './purchase-documents'
 import purchasing from './purchasing'
+import quantityBreaks from './quantity-breaks'
 import rapidshyp from './rapidshyp'
 import razorpayWebsites from './razorpay-websites'
 import resourcePicker from './resource-picker'
@@ -205,6 +213,7 @@ import seoAssistant from './seo-assistant'
 import seoHealth from './seo-health'
 import seoKeywords from './seo-keywords'
 import seoReport from './seo-report'
+import serials from './serials'
 import sesSetup from './ses-setup'
 import settings from './settings'
 import settingsRows from './settings-rows'
@@ -216,6 +225,7 @@ import shipments from './shipments'
 import shipping from './shipping'
 import shippingRates from './shipping-rates'
 import shiprocket from './shiprocket'
+import shipway from './shipway'
 import shopifyAppInstall from './shopify-app-install'
 import shopifyImport from './shopify-import'
 import shopifyImportFiles from './shopify-import-files'
@@ -244,6 +254,7 @@ import themesPage from './themes-page'
 import umami from './umami'
 import variantBox from './variant-box'
 import variantPage from './variant-page'
+import warrantyClaims from './warranty-claims'
 import whatsappApp from './whatsapp-app'
 import whatsappChat from './whatsapp-chat'
 import whatsappHome from './whatsapp-home'
@@ -261,6 +272,8 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...activityLog,
   ...account,
   ...addTracking,
+  ...aftercare,
+  ...aftercareSettings,
   ...affiliates,
   ...affiliatesLayout,
   ...affiliateCreatives,
@@ -307,6 +320,8 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...cartUpsellHelp,
   ...cartUpsellSettings,
   ...cartUpsellSticky,
+  ...cartUpsellSuggestions,
+  ...checkoutPhoneCode,
   ...checkoutRules,
   ...checkoutSettings,
   ...codRto,
@@ -344,6 +359,8 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...customizeStoreSettings,
   ...customizeTips,
   ...customizeTools,
+  ...customizeTree,
+  ...customizeEditor,
   ...themeEditorApps,
   ...dates,
   ...delhivery,
@@ -371,6 +388,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...growthHome,
   ...growthReport,
   ...gstAlreadyInvoiced,
+  ...gstChallan,
   ...gstInvoiceActions,
   ...gstInvoiceEdit,
   ...gstInvoiceRefresh,
@@ -433,6 +451,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...variantBox,
   ...madeFromItems,
   ...variantPage,
+  ...warrantyClaims,
   ...preorders,
   ...productPage,
   ...products,
@@ -483,6 +502,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...searchFilters,
   ...searchConsole,
   ...seoReport,
+  ...serials,
   ...seoAssistant,
   ...seoKeywords,
   ...umami,
@@ -492,11 +512,13 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...ekart,
   ...rapidshyp,
   ...shiprocket,
+  ...shipway,
   ...emailSuppression,
   ...sesSetup,
   ...shadowfax,
   ...snapmint,
   ...emi,
+  ...quantityBreaks,
   ...growthbook,
   ...whatsappSignup,
   ...whatsappChat,

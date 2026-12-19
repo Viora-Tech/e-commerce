@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: EMI embed tests — WHAT: where the EMI offer shows, and old switches carried over / WHY: the offer must stay off until the merchant turns it on */
 import { describe, expect, it } from 'vitest'
 import { EMI_EMBED, emiPlacement, templateEmiHint, withCarriedEmi } from './emi-embed'
 import { defaultTheme } from './schema'

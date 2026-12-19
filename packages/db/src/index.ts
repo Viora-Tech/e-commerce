@@ -28,6 +28,7 @@ export * from './order-replacement-schema'
 export * from './pixel-schema'
 export * from './privacy-schema'
 export * from './purchasing-schema'
+export * from './quantity-breaks-schema'
 export {
   apiAuthCodeStore,
   apiGrantForAccess,
@@ -49,6 +50,7 @@ export {
   storesWithAutomationWork,
   storesWithBalanceDue,
   storesWithBugReports,
+  storesWithCartSuggestions,
   storesWithCertificateChecks,
   storesWithChannelConnections,
   storesWithDueAffiliateCommissions,
@@ -56,6 +58,7 @@ export {
   storesWithDueSocialPosts,
   storesWithDueSocialRoutines,
   storesWithExpiredDraftHolds,
+  storesWithExpiredExchangeHolds,
   storesWithHomeCardsDue,
   storesWithInboxChatEmails,
   storesWithLoyaltyPoints,
@@ -96,6 +99,7 @@ export { connectionRole } from './rls-role'
 export * from './rollout-schema'
 export * from './schema'
 export * from './search-console-schema'
+export * from './serial-schema'
 export * from './shipping-schema'
 export * from './shopper-login-schema'
 export * from './stock'

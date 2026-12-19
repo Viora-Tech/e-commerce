@@ -59,6 +59,10 @@ export const analyticsDashboardContent = {
       title: 'Conversion rate breakdown',
       help: 'How many sessions added to cart, reached checkout and completed checkout.',
     },
+    checkoutDropOff: {
+      title: 'Checkout drop-off',
+      help: 'Checkouts opened in this range, then how many entered a contact, got shipping choices, started payment and paid. The red figure is how many of the step before left there.',
+    },
     devices: {
       title: 'Sessions by device type',
       help: 'Visitors by the kind of device they browsed on.',
@@ -83,6 +87,25 @@ export const analyticsDashboardContent = {
       title: 'Total sales by payment method',
       help: 'Total sales split by how shoppers paid.',
     },
+  },
+  /** Under the Checkout drop-off card's steps: the last address field left, for shoppers who did not order. */
+  addressStops: {
+    heading: 'Where they stopped on the address step',
+    intro: (n: number) =>
+      `${n === 1 ? '1 shopper' : `${n} shoppers`} filled part of the address and did not order. The last field each one left:`,
+    fields: {
+      pincode: 'PIN code',
+      name: 'Name',
+      lastName: 'Last name',
+      businessName: 'Company name',
+      line1: 'House, street',
+      line2: 'Landmark',
+      city: 'City',
+      stateCode: 'State',
+      phone: 'Phone',
+    },
+    pinFilled: (pct: string) => `City and state filled from the PIN code: ${pct}`,
+    none: 'No one has stopped on the address step in this range yet.',
   },
   funnel: {
     sessions: 'Sessions',

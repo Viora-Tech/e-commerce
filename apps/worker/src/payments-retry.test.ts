@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('@commerce/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@commerce/core')>()),
   parsePaymentSettings: () => ({}),
-  resolvePaymentProviders: () => ({ providers: [{ id: 'razorpay' }] }),
+  resolveStartedPaymentProviders: () => ({ providers: [{ id: 'razorpay' }] }),
   handlePaymentWebhook: vi.fn(async () => ({
     ok: false,
     reason: 'processing failed: boom',

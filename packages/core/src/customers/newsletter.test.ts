@@ -14,6 +14,7 @@ import type { NotificationChannel } from '@commerce/notifications'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { deliverNewsletterConfirm } from '../notifications/deliver'
 import {
+  cleanNewsletterInterests,
   confirmNewsletterSignup,
   newsletterConfirmToken,
   newsletterSignupForToken,
@@ -183,5 +184,52 @@ describe('newsletter double opt-in (D-09)', () => {
       unsubscribedAt: null,
     })
     expect(c?.marketingConsentAt).toBeInstanceOf(Date)
+  })
+  it('keeps ticked interests until the link is confirmed, then tags them on the customer', async () => {
+    const storeId = await makeStore()
+    await owner.insert(customer).values({
+      storeId,
+      email: 'ravi@example.com',
+      tags: ['vip', 'interest:restock-mice'],
+    })
+    await inStore(storeId, (tx) =>
+      requestNewsletterSignup(tx, storeId, 'ravi@example.com', NOW, [
+        'Restock-Mice',
+        'restock-keyboards',
+        'restock-keyboards',
+        '<script>',
+        42,
+      ]),
+    )
+    const [pending] = await owner.select().from(newsletterSignup)
+    expect(pending?.interests).toEqual(['restock-mice', 'restock-keyboards'])
+    const [untouched] = await owner.select().from(customer)
+    expect(untouched?.tags).toEqual(['vip', 'interest:restock-mice'])
+    const token = await tokenFor(storeId, 'ravi@example.com')
+    await inStore(storeId, (tx) => confirmNewsletterSignup(tx, storeId, token, SECRET, NOW))
+    const [c] = await owner.select().from(customer)
+    expect(c?.tags).toEqual([
+      'vip',
+      'interest:restock-mice',
+      'newsletter',
+      'interest:restock-keyboards',
+    ])
+  })
+
+  it('a new customer from a signup gets the newsletter and interest tags', async () => {
+    const storeId = await makeStore()
+    await inStore(storeId, (tx) =>
+      requestNewsletterSignup(tx, storeId, 'neha@example.com', NOW, 'restock-glasspads'),
+    )
+    const token = await tokenFor(storeId, 'neha@example.com')
+    await inStore(storeId, (tx) => confirmNewsletterSignup(tx, storeId, token, SECRET, NOW))
+    const [c] = await owner.select().from(customer)
+    expect(c?.tags).toEqual(['newsletter', 'interest:restock-glasspads'])
+  })
+
+  it('cleanNewsletterInterests drops tampered values and caps the list', () => {
+    expect(cleanNewsletterInterests(undefined)).toEqual([])
+    expect(cleanNewsletterInterests(['  Cloth  pads ', 'vip!', ''])).toEqual(['cloth pads'])
+    expect(cleanNewsletterInterests(Array.from({ length: 20 }, (_, n) => `t${n}`))).toHaveLength(8)
   })
 })

@@ -8,7 +8,7 @@ import {
   returnRequestLine,
   shipment,
 } from '@commerce/db'
-import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { COD_RTO_TAGS } from '../cod-rto/settings'
 import type { StoreContext } from '../context'
 import { insertOutboxEvent } from '../outbox/write'
@@ -200,8 +200,16 @@ export async function recomputeOrderStatuses(
       .where(
         and(
           eq(returnRequest.orderId, orderId),
-          eq(returnRequest.kind, 'return'),
           inArray(returnRequest.status, ['received', 'resolved']),
+          // A claim only counts once the customer got money back: until then they may get the
+          // same item back, and a free replacement leaves the old order delivered.
+          or(
+            inArray(returnRequest.kind, ['return', 'exchange']),
+            and(
+              eq(returnRequest.kind, 'warranty'),
+              inArray(returnRequest.resolution, ['refund', 'store_credit']),
+            ),
+          ),
         ),
       ),
   ])

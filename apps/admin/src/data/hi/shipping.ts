@@ -241,6 +241,7 @@ export default [
     trackingUrl: 'ट्रैकिंग लिंक',
     trackingUrlPlaceholder: 'https://',
     linkNeedsNumber: 'ट्रैकिंग नंबर भी डालें — लिंक सिर्फ़ नंबर के साथ सेव होता है।',
+    linkNoNumber: 'इस लिंक में ट्रैकिंग नंबर नहीं है। ट्रैकिंग नंबर डालें।',
     cancel: 'रद्द करें',
     save: 'सेव करें',
     saved: 'ट्रैकिंग की जानकारी सेव हो गई',

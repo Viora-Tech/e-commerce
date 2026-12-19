@@ -71,6 +71,11 @@ const COUNT_CHANGING_CALLS: ReadonlySet<string> = new Set([
   'gstInvoices.restore',
   'gstInvoices.emailInvoice',
   'gstInvoices.bulkEmail',
+  // Quantity breaks: the Deals count and "2 deals live".
+  'quantityBreaks.save',
+  'quantityBreaks.setLive',
+  'quantityBreaks.duplicate',
+  'quantityBreaks.delete',
 ])
 
 /** Can this call's success change a sidebar count? `path` as oRPC gives it (`['orders', 'cancel']`). */

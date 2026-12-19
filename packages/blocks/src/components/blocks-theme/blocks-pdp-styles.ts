@@ -180,5 +180,6 @@ export const SHARE = {
   plain:
     'inline-flex size-7 items-center justify-center text-(--foreground)! hover:text-(--primary)!',
   copy: 'h-9 rounded-full! border-[length:max(0.0625rem,var(--border-width,0.0625rem))]! border-solid! border-(--border)! bg-transparent! px-3 text-sm text-(--foreground) hover:border-(--foreground)',
+  pill: 'inline-flex items-center rounded-full border-[length:max(0.0625rem,var(--border-width,0.0625rem))] border-solid border-(--border) px-3 py-1 text-sm leading-5 text-(--foreground)! no-underline outline-none hover:border-(--foreground) focus-visible:ring-2 focus-visible:ring-(--ring)',
   link: 'inline-flex size-9 items-center justify-center rounded-full border-[length:max(0.0625rem,var(--border-width,0.0625rem))] border-solid border-(--border) bg-transparent text-(--foreground) transition-[border-color] hover:border-(--foreground) [&_svg]:size-4',
 }

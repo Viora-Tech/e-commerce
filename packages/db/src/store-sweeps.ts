@@ -178,3 +178,21 @@ export async function storesWithRecentOrders(
   )
   return rows.map((r) => r.id)
 }
+
+/**
+ * Store ids that have had AI pick cart suggestions for their whole catalogue at least once, for
+ * the worker's "pick for new products too" sweep (a store that never asked for AI picks is never
+ * charged for one). SECURITY DEFINER backed (`stores_with_cart_suggestions`, 0301).
+ */
+export async function storesWithCartSuggestions(db: Db): Promise<string[]> {
+  const rows = await db.execute<{ id: string }>(sql`select stores_with_cart_suggestions() as id`)
+  return rows.map((r) => r.id)
+}
+
+/** Store ids with an exchange whose held stock ran out of days (0304), for the worker. SECURITY DEFINER backed. */
+export async function storesWithExpiredExchangeHolds(db: Db): Promise<string[]> {
+  const rows = await db.execute<{ id: string }>(
+    sql`select stores_with_expired_exchange_holds() as id`,
+  )
+  return rows.map((r) => r.id)
+}

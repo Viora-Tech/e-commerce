@@ -9,7 +9,7 @@ import { slugify } from '../catalog/slug'
 import { normaliseRedirectPath } from './paths'
 
 /** Longest path kept; longer ones are junk or attacks. */
-export const BROKEN_LINK_PATH_MAX = 300
+const BROKEN_LINK_PATH_MAX = 300
 
 /** Prefixes that are endpoints, assets or framework internals, never pages. */
 const SKIP_PREFIXES = [
@@ -87,7 +87,7 @@ export type HandleOption = { kind: 'product' | 'collection'; handle: string }
 export type RedirectSuggestion = { target: string; score: number }
 
 /** Below this word overlap a suggestion is more likely wrong than helpful. */
-export const SUGGESTION_MIN_SCORE = 0.5
+const SUGGESTION_MIN_SCORE = 0.5
 
 function words(value: string): Set<string> {
   return new Set(value.split('-').filter(Boolean))

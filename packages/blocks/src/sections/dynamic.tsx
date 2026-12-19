@@ -19,8 +19,10 @@ import {
 import type { AddToCart, BuyNow } from '../store-actions'
 import type {
   BlocksArticleView,
+  BlocksBlogView,
   BlocksBrowseView,
   BlocksCartView,
+  BlocksPageView,
   NotifyMeFormProps,
   ProductDetail,
 } from '../types'
@@ -104,6 +106,10 @@ export type SectionMetadata = {
   browseView?: BlocksBrowseView | undefined
   /** The open blog post, for the Blocks theme's blog post blocks; set by that route only. */
   articleView?: BlocksArticleView | undefined
+  /** The open content page, for the kit's Page title and Page text; set by that route only. */
+  pageView?: BlocksPageView | undefined
+  /** The open blog's posts and tags, for the kit's blog blocks; set by that route only. */
+  blogView?: BlocksBlogView | undefined
   /** The shopper's cart for the Blocks theme's cart page blocks; set by the cart route only. */
   cartView?: BlocksCartView | undefined
   /** Changes a cart line's quantity (0 removes it): the storefront's own cart action. */

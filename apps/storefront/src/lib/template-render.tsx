@@ -55,6 +55,7 @@ import { parseRecentlyViewed, RECENTLY_VIEWED_COOKIE } from './recently-viewed'
 import { closestCards, relatedCards } from './related-cards'
 import { abThemeId } from './rollout-ab'
 import { needsSectionStyles, sectionStylesHref } from './section-styles'
+import { sendOnce } from './send-once'
 import { storeRead } from './store-cache'
 import { inStore } from './store-context'
 import { layoutData } from './store-layout'
@@ -80,6 +81,9 @@ type TemplateOptions = {
   browseView?: SectionMetadata['browseView']
   /** The open blog post, for the Blocks theme's blog post blocks. */
   articleView?: SectionMetadata['articleView']
+  /** The open content page, and the open blog, for the kit's page and blog blocks. */
+  pageView?: SectionMetadata['pageView']
+  blogView?: SectionMetadata['blogView']
   /**
    * The cart for the Blocks theme's cart page blocks, loaded only when the template draws the
    * Blocks Cart page (the older cart section loads its own). `discountField` is the route's own
@@ -194,10 +198,10 @@ export async function blocksConfig(storeId: string, read: ReturnType<typeof read
         const all = await read('collections', (tx) => listCollections(tx))
         return handles.flatMap((h) => all.filter((c) => c.handle === h))
       },
-      loadProduct: (handle) =>
+      loadProduct: (handle, pictures) =>
         read(
-          `card-product|${handle}`,
-          async (tx) => (await listCardProducts(tx, 1, undefined, [handle]))[0] ?? null,
+          pictures ? `card-product|${pictures}p|${handle}` : `card-product|${handle}`,
+          async (tx) => (await listCardProducts(tx, 1, undefined, [handle], pictures))[0] ?? null,
         ),
       ...chromeLoaders(storeId),
       // The Blocks theme's Logo and Copyright: the store's name and the rendered theme's logo.
@@ -412,6 +416,8 @@ export async function renderTemplate(
     productPage: options.productPage,
     browseView: await withCardPictures(storeId, options.browseView, visible.content),
     articleView: options.articleView,
+    pageView: options.pageView,
+    blogView: options.blogView,
     cartView: cart?.view,
     cartActions: cart?.discountField
       ? { ...options.cartActions, discountField: cart.discountField }
@@ -447,16 +453,23 @@ export async function renderTemplate(
   // load theirs eagerly at high priority when told so, everything else stays lazy.
   const group = key === 'header' || key === 'footer'
 
-  const sections = resolved.content.map((item, index) => {
+  const blocks = resolved.content.map((item, index) => {
     // Slots (Group, Columns, Tabs … and anything nested in them) are drawn here on
     // the server too: renderBlock fills each slot prop with its children. The first
     // top-level section is flagged above the fold so its image loads with priority.
     const aboveFold = index === 0 && !group ? { _aboveFold: true } : {}
-    const section = renderBlock(
-      { ...item, props: { ...item.props, ...aboveFold } },
-      components,
-      puck,
-    )
+    return renderBlock({ ...item, props: { ...item.props, ...aboveFold } }, components, puck)
+  })
+  // Fixed markup goes out once, as HTML, not a second time as page data (`send-once.tsx`): on the
+  // home page, and in the header and footer of an imported theme. Not our own theme's header and
+  // footer: a not-found page is drawn from the page data, and only an imported theme's reloads
+  // itself for what is missing there. Nor the canvas, which redraws single sections, nor a page
+  // the browser draws itself.
+  const once = key === 'home' || (group && liquidHtml !== null)
+  const ready = once && !designMode && !options.inlineLiquid ? await sendOnce(blocks) : blocks
+
+  const sections = resolved.content.map((item, index) => {
+    const section = ready[index]
     if (!section) return null
     // Our product section stands in for the theme's. Inside `.shopify-section` our own look
     // (every `:not(:where(.shopify-section *))` rule) drops away and the theme's shows.

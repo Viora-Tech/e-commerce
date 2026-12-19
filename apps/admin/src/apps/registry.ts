@@ -30,6 +30,8 @@ import CartUpsellOffersPage from '@/components/apps/cart-upsell/offers-page'
 import CartUpsellSettingsPage from '@/components/apps/cart-upsell/settings-page'
 import CartUpsellSetupPage from '@/components/apps/cart-upsell/setup-page'
 import CartUpsellStickyPage from '@/components/apps/cart-upsell/sticky-page'
+import CartUpsellSuggestionEditPage from '@/components/apps/cart-upsell/suggestion-edit-page'
+import CartUpsellSuggestionsPage from '@/components/apps/cart-upsell/suggestions-page'
 import CashfreeConnectPage from '@/components/apps/cashfree/connect-page'
 import CashfreeOverviewPage from '@/components/apps/cashfree/overview-page'
 import ChatwootCustomerCard from '@/components/apps/chatwoot/customer-card'
@@ -96,6 +98,10 @@ import SesConnectPage from '@/components/apps/messages/ses-connect-page'
 import WhatsappConnectPage from '@/components/apps/messages/whatsapp-connect-page'
 import PixelEventLogPage from '@/components/apps/pixels/event-log-page'
 import PixelsPage from '@/components/apps/pixels/pixels-page'
+import QuantityBreakDealPage from '@/components/apps/quantity-breaks/deal-page'
+import QuantityBreakDealsPage from '@/components/apps/quantity-breaks/deals-page'
+import QuantityBreakOverviewPage from '@/components/apps/quantity-breaks/overview-page'
+import QuantityBreakSettingsPage from '@/components/apps/quantity-breaks/settings-page'
 import RapidshypConnectPage from '@/components/apps/rapidshyp/connect-page'
 import RapidshypOverviewPage from '@/components/apps/rapidshyp/overview-page'
 import RazorpayConnectPage from '@/components/apps/razorpay/connect-page'
@@ -126,6 +132,8 @@ import ShipglobalConnectPage from '@/components/apps/shipglobal/connect-page'
 import ShipglobalOverviewPage from '@/components/apps/shipglobal/overview-page'
 import ShiprocketConnectPage from '@/components/apps/shiprocket/connect-page'
 import ShiprocketOverviewPage from '@/components/apps/shiprocket/overview-page'
+import ShipwayConnectPage from '@/components/apps/shipway/connect-page'
+import ShipwayOverviewPage from '@/components/apps/shipway/overview-page'
 import ConnectHeaderButton from '@/components/apps/shopify-import/connect-header-button'
 import ConnectPage from '@/components/apps/shopify-import/connect-page'
 import CsvPage from '@/components/apps/shopify-import/csv-page'
@@ -284,6 +292,8 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
       editor: CartUpsellEditorPage,
       setup: CartUpsellSetupPage,
       offers: CartUpsellOffersPage,
+      suggestions: CartUpsellSuggestionsPage,
+      'suggestions/[id]': CartUpsellSuggestionEditPage,
       analytics: CartUpsellAnalyticsPage,
       discounts: CartUpsellDiscountsPage,
       'discounts/[id]': CartUpsellDiscountBuilderPage,
@@ -295,6 +305,14 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
     // Upcart's editor fills the window under its own top bar (cart switcher, Publish).
     fullPages: ['editor'],
     frameless: ['editor'],
+  },
+  'quantity-breaks': {
+    pages: {
+      '': QuantityBreakOverviewPage,
+      deals: QuantityBreakDealsPage,
+      'deals/[id]': QuantityBreakDealPage,
+      settings: QuantityBreakSettingsPage,
+    },
   },
   loyalty: {
     pages: {
@@ -499,6 +517,13 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
     pages: {
       '': ShiprocketOverviewPage,
       connect: ShiprocketConnectPage,
+    },
+    fullPages: ['connect'],
+  },
+  shipway: {
+    pages: {
+      '': ShipwayOverviewPage,
+      connect: ShipwayConnectPage,
     },
     fullPages: ['connect'],
   },

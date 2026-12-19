@@ -31,7 +31,7 @@ import { META_GRAPH_VERSION } from '../sales-channels/providers'
 
 const GRAPH = `https://graph.facebook.com/${META_GRAPH_VERSION}`
 
-export const WHATSAPP_APP_SYNC_WINDOW_MS = 24 * 60 * 60_000
+const WHATSAPP_APP_SYNC_WINDOW_MS = 24 * 60 * 60_000
 export const WHATSAPP_APP_SYNC_MAX_ATTEMPTS = 6
 /** How often the worker retries a failed ask while the window is open. */
 export const WHATSAPP_APP_SYNC_EVERY_MS = 10 * 60_000
@@ -70,7 +70,7 @@ export function appSyncDue(detail: Detail, now = new Date()): boolean {
 }
 
 /** One `smb_app_data` ask; answers Meta's `request_id`, or throws with Meta's words. */
-export async function requestSmbAppData(
+async function requestSmbAppData(
   fetchImpl: typeof fetch,
   input: { appSecret: string; token: string; phoneNumberId: string; syncType: SmbSyncType },
 ): Promise<string> {

@@ -123,6 +123,8 @@ export const ReceiptSchema = z.object({
         accepted: z.number().int().min(0),
         /** Units that arrived but are refused; they stop being incoming and are not stocked. */
         rejected: z.number().int().min(0).default(0),
+        /** Serial numbers scanned on the accepted units; a product without serials ignores them. */
+        serials: z.array(z.string().max(200)).max(1000).optional(),
       }),
     )
     .min(1),

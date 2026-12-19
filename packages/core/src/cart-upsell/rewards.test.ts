@@ -3,7 +3,7 @@ import type { DrawerLine, DrawerUpsell } from '@commerce/blocks/cart-upsell'
 import { describe, expect, it } from 'vitest'
 import { type DiscountCartLine, evaluateDiscount } from '../discounts/evaluate'
 import { DiscountInputSchema } from '../discounts/schemas'
-import { chooseUpsells, previewDrawerData } from './drawer-data'
+import { chooseUpsells, drawerAddons, previewDrawerData } from './drawer-data'
 import { rewardProgress, tierDiscountInput, tierRule, upsellDiscountInput } from './rewards'
 import {
   type CartDrawerConfig,
@@ -213,6 +213,39 @@ describe('upsell discount and choice', () => {
       },
     )
     expect(out.map((u) => u.productId)).toEqual(['a', 'd'])
+  })
+})
+
+describe('drawerAddons', () => {
+  const addonOf = (over: Partial<DrawerUpsell['variants'][number]>, inCart = false) => {
+    const config = defaultCartDrawerConfig()
+    config.addons = [
+      {
+        id: 'a',
+        kind: 'gift_wrap',
+        title: 'Wrap',
+        description: '',
+        productId: 'w',
+        variantId: 'vw',
+      },
+    ]
+    const card: DrawerUpsell = {
+      productId: 'w',
+      handle: 'w',
+      title: 'Wrap',
+      imageUrl: null,
+      compareAtPaise: null,
+      variants: [{ id: 'vw', title: 'Default', pricePaise: 100, available: true, ...over }],
+    }
+    const held = { id: 'line', variantId: 'vw' } as DrawerLine
+    return drawerAddons(config, [card], inCart ? [held] : [])
+  }
+
+  it('offers an extra only from stock, but keeps one the cart holds', () => {
+    expect(addonOf({})).toMatchObject([{ available: true, lineId: null }])
+    expect(addonOf({ available: false })).toEqual([])
+    expect(addonOf({ preorder: { shipDate: null, note: null } })).toEqual([])
+    expect(addonOf({ available: false }, true)).toMatchObject([{ lineId: 'line' }])
   })
 })
 

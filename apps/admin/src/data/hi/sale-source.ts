@@ -26,8 +26,10 @@ export default [
       sessionsOver: (n, days) => `${days} दिन में ${n} विज़िट`,
       firstSession: 'पहली विज़िट',
     },
+    googleAds: 'Google Ads',
     adClick: {
       label: 'Meta विज्ञापन पर क्लिक',
+      googleLabel: 'Google Ads विज्ञापन पर क्लिक',
       unnamed: 'विज्ञापन का नाम नहीं मिला',
       byContact: 'ईमेल या फ़ोन से मिलाया गया',
     },

@@ -35,5 +35,7 @@ export function editorSectionMetadata(
     browseView: page,
     cartView: page,
     articleView: page,
+    pageView: page,
+    blogView: page,
   })
 }

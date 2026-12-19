@@ -44,7 +44,7 @@ import type { ActionItem } from '@/components/layout/action-menu'
  * the room on screen) with a smooth scroll inside. Used with ActionMenu `compact`.
  */
 export const ORDER_MENU_CLASS =
-  'w-60 max-h-[min(20rem,var(--available-height))] overscroll-contain scroll-smooth rounded-xl p-1.5 shadow-lg'
+  'w-60 max-h-[min(20rem,var(--available-height))] overscroll-contain scroll-smooth rounded-xl p-1.5'
 
 const ORDER_ACTION_GROUPS = ['open', 'ship', 'payment', 'organise', 'danger'] as const
 type OrderActionGroup = (typeof ORDER_ACTION_GROUPS)[number]

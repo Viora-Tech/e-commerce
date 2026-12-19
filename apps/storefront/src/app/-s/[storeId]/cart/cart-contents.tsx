@@ -1,4 +1,5 @@
 import { EmiOffersBlock, EmptyState, Icon, Money } from '@commerce/blocks'
+import { CartBreakNudge } from '@commerce/blocks/quantity-breaks'
 import { getCart } from '@commerce/core'
 import { applyPaymentAdjustment } from '@commerce/core/adjustment-math'
 import { isAbroad } from '@commerce/core/checkout-address'
@@ -67,7 +68,7 @@ export default async function CartContents({ storeId, reorderSkipped }: CartCont
 
   // Render logic
   const { cart: cartSettings } = (await requestThemeSettings(storeId)).theme
-  const discount = sample ? null : await cartDiscountView(cart.id, cart.discountCode)
+  const discount = sample ? null : await cartDiscountView(cart)
   const discountPaise = discount?.amountPaise ?? 0
   const total = Math.max(0, cart.subtotalPaise - discountPaise)
   const india = await inStore(storeId, (tx) =>
@@ -135,8 +136,10 @@ export default async function CartContents({ storeId, reorderSkipped }: CartCont
       ) : null}
       <div className="cart-layout">
         <div className="cart-layout__lines">
+          <CartBreakNudge nudge={discount?.nudge} className="mb-4!" />
           <CartLines
             lines={lines}
+            breaks={discount?.breaks}
             priceChangedNote={priceChangedNote(requestHeaders.get(MARKET_HEADERS.locale))}
           />
         </div>

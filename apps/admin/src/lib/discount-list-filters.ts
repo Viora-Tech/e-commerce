@@ -29,7 +29,7 @@ const DAYS: Record<ActiveFilter, number> = { '7d': 7, '30d': 30, '90d': 90 }
 const YES_NO = ['yes', 'no'] as const
 
 /** Apps that make and keep their own discounts (`managed_by`), for the "Made by" filter. */
-const DISCOUNT_APPS = ['cart-upsell'] as const
+const DISCOUNT_APPS = ['cart-upsell', 'quantity-breaks'] as const
 type DiscountAppFilter = (typeof DISCOUNT_APPS)[number]
 
 /** What the Discounts filter panel holds; arrays are "any of", empty for no filter. */

@@ -119,7 +119,7 @@ export default function VariantMadeFromFields({
   if (usedIn.length > 0) {
     return (
       <div className="flex flex-col gap-2">
-        <p className="text-sm">
+        <p className="text-body">
           {copy.usedIn}
           {usedIn.map((u, i) => (
             <span key={u.variantId}>
@@ -145,9 +145,9 @@ export default function VariantMadeFromFields({
   const pickedIds = [variantId, ...rows.flatMap((r) => (r.variantId ? [r.variantId] : []))]
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-muted-foreground text-sm">{copy.help}</p>
+      <p className="text-muted-foreground text-body">{copy.help}</p>
       {rows.length === 0 ? (
-        <p className="text-sm">{copy.empty}</p>
+        <p className="text-body">{copy.empty}</p>
       ) : (
         <ul className="flex flex-col rounded-md border border-line">
           {rows.map((row, i) => (
@@ -158,8 +158,8 @@ export default function VariantMadeFromFields({
               <span
                 className={
                   row.variantId
-                    ? 'min-w-0 flex-1 truncate text-sm'
-                    : 'min-w-0 flex-1 truncate text-destructive text-sm'
+                    ? 'min-w-0 flex-1 truncate text-body'
+                    : 'min-w-0 flex-1 truncate text-destructive text-body'
                 }
               >
                 {row.variantId ? row.label : copy.missing}

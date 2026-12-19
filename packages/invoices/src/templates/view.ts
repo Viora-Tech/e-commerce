@@ -1,27 +1,35 @@
 import { COMPOSITION_NOTE } from '@commerce/core/tax-settings'
 import { formatInZone } from '@commerce/dates'
+import type { PrintableDocument } from '../challan'
 import { formatRate } from '../money'
-import type { DocumentConfig, DocumentFields, InvoiceSettings, LabelKey } from '../settings'
+import {
+  type DocumentConfig,
+  type DocumentFields,
+  documentConfig,
+  type InvoiceSettings,
+  type LabelKey,
+} from '../settings'
 import { customerPaidText } from '../settled-base'
-import type { DocumentKind, DocumentSnapshot } from '../snapshot'
 
-const TITLES: Record<DocumentKind, string> = {
+const TITLES: Record<PrintableDocument['kind'], string> = {
   tax_invoice: 'Tax Invoice',
   credit_note: 'Credit Note',
   packing_slip: 'Packing Slip',
   order_confirmation: 'Order Confirmation',
   receipt_voucher: 'Receipt Voucher',
   refund_voucher: 'Refund Voucher',
+  delivery_challan: 'Delivery Challan',
 }
 
 /** The line an invoice for an order paid in another currency adds (owner, 11 Dec 2026). */
 const CUSTOMER_PAID_LABEL = 'Customer paid'
 
-const NUMBER_LABELS: Partial<Record<DocumentKind, string>> = {
+const NUMBER_LABELS: Partial<Record<PrintableDocument['kind'], string>> = {
   tax_invoice: 'Invoice no.',
   credit_note: 'Credit note no.',
   receipt_voucher: 'Voucher no.',
   refund_voucher: 'Voucher no.',
+  delivery_challan: 'Challan no.',
 }
 
 const DEFAULT_LABELS: Record<LabelKey, string> = {
@@ -45,9 +53,11 @@ export type TemplateAssets = {
 }
 
 export type TemplateProps = {
-  doc: DocumentSnapshot
+  doc: PrintableDocument
   settings: InvoiceSettings
   assets: TemplateAssets
+  /** The mark of one challan copy (rule 55(2)), printed where an endorsement goes. */
+  copyMark?: string | undefined
 }
 
 /** Everything a template decides from the document and settings, computed once. */
@@ -57,14 +67,21 @@ export type TemplateView = {
   fields: DocumentFields
   /** Packing slips can leave prices off. */
   prices: boolean
+  /** The price per unit beside the amount: not on a challan, which declares one value. */
+  unitPrices: boolean
   /** Slips and confirmations are not tax documents; they skip the GST blocks. */
   taxDocument: boolean
+  /** Carries the seller's signature: tax documents, and a delivery challan (rule 55(1)(ix)). */
+  signed: boolean
+  /** Over the seller's block, where a template labels it; null keeps the template's own word. */
+  sellerLabel: string | null
+  reasonLabel: string
   accent: string
   /** Order or document number as a Code 128 value; null hides the barcode. */
   barcode: string | null
   /** Human text of a line's tax: "18%" or "9% + 9%". */
   rateText: (ratePercent: number) => string
-  lines: DocumentSnapshot['lines']
+  lines: PrintableDocument['lines']
   config: DocumentConfig
   /** Printed under the heading: invoice number, dates, order. */
   meta: { label: string; value: string }[]
@@ -74,11 +91,12 @@ export type TemplateView = {
 
 const date = (iso: string) => formatInZone(iso, { day: '2-digit', month: 'short', year: 'numeric' })
 
-export function templateView({ doc, settings }: TemplateProps): TemplateView {
-  const config = settings.documents[doc.kind]
+export function templateView({ doc, settings, copyMark }: TemplateProps): TemplateView {
+  const config = documentConfig(settings, doc.kind)
   const labels = config.labels
   const label = (key: LabelKey) => labels[key] || DEFAULT_LABELS[key]
   const taxDocument = doc.kind === 'tax_invoice' || doc.kind === 'credit_note'
+  const challan = doc.kind === 'delivery_challan'
   const prices = doc.kind !== 'packing_slip' || settings.packingSlipPrices
   const barcodeText =
     settings.barcodeValue === 'document' && doc.number
@@ -103,7 +121,8 @@ export function templateView({ doc, settings }: TemplateProps): TemplateView {
           },
         ]
       : []),
-    ...(taxDocument && doc.placeOfSupply
+    // A challan has one only when the goods leave the state (`buildChallan`).
+    ...((taxDocument || challan) && doc.placeOfSupply
       ? [
           {
             label: 'Place of supply',
@@ -129,7 +148,11 @@ export function templateView({ doc, settings }: TemplateProps): TemplateView {
     label,
     fields: config.fields,
     prices,
+    unitPrices: prices && !challan,
     taxDocument,
+    signed: config.fields.signature && (taxDocument || challan),
+    sellerLabel: challan ? 'Consigner' : null,
+    reasonLabel: challan ? 'Reason for movement' : 'Reason',
     accent: settings.accentColor,
     barcode: config.fields.barcode && /^[\x20-\x7e]+$/.test(barcodeText) ? barcodeText : null,
     rateText: (r) =>
@@ -137,12 +160,13 @@ export function templateView({ doc, settings }: TemplateProps): TemplateView {
     lines: doc.kind === 'packing_slip' ? doc.lines.filter((l) => !l.charge) : doc.lines,
     config,
     meta,
-    endorsement: doc.exportSupply?.endorsement ?? (doc.composition ? COMPOSITION_NOTE : null),
+    endorsement:
+      copyMark ?? doc.exportSupply?.endorsement ?? (doc.composition ? COMPOSITION_NOTE : null),
   }
 }
 
 /** Destination, LUT, shipping bill and foreign-currency rows for export documents. */
-function exportRows(doc: DocumentSnapshot): { label: string; value: string }[] {
+function exportRows(doc: PrintableDocument): { label: string; value: string }[] {
   const x = doc.exportSupply
   if (!x) return []
   const rows = [{ label: 'Destination', value: x.countryName }]
@@ -167,8 +191,9 @@ function exportRows(doc: DocumentSnapshot): { label: string; value: string }[] {
 }
 
 /** All printable text, so the font stack can add CJK only when it is needed. */
-export function documentText(doc: DocumentSnapshot, settings: InvoiceSettings): string {
-  const party = (p: DocumentSnapshot['buyer'] | null) => (p ? [p.name, ...p.address].join(' ') : '')
+export function documentText(doc: PrintableDocument, settings: InvoiceSettings): string {
+  const party = (p: PrintableDocument['buyer'] | null) =>
+    p ? [p.name, ...p.address].join(' ') : ''
   return [
     party(doc.seller),
     party(doc.buyer),
@@ -179,6 +204,6 @@ export function documentText(doc: DocumentSnapshot, settings: InvoiceSettings): 
     settings.notes,
     settings.footer,
     settings.signatoryName,
-    ...Object.values(settings.documents[doc.kind].labels),
+    ...Object.values(documentConfig(settings, doc.kind).labels),
   ].join(' ')
 }

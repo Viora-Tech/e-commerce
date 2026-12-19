@@ -1,5 +1,6 @@
 /**
- * The Meta ad click (`fbclid`) kept in the browser until the shopper answers the banner.
+ * The Meta ad click (`fbclid`) kept in the browser until the shopper answers the banner, and a
+ * Google Ads click (`gclid`, `gbraid`, `wbraid`) beside it (landing page only, no cookie).
  *
  * A shopper from an ad often accepts the banner on a later page, when the `fbclid` has left
  * the URL; without this the click was lost and Meta could not tie the sale to the ad. On the
@@ -18,7 +19,11 @@ import {
   fbcCreatedAt,
   fbclidOf,
   fbcOfAdClick,
+  GOOGLE_CLICK_KEY,
+  type GoogleClick,
+  googleClickFrom,
   parseAdClick,
+  parseGoogleClick,
 } from '@commerce/core/pixels'
 
 function storage(): Storage | null {
@@ -31,6 +36,7 @@ function storage(): Storage | null {
 
 /** Keep the ad click in this page's URL, if any. A click already kept keeps its first-seen time. */
 export function rememberAdClick(href: string, now: Date = new Date()): void {
+  rememberGoogleClick(href, now)
   const click = adClickFrom(href, now)
   const s = storage()
   if (!click || !s) return
@@ -57,10 +63,43 @@ export function keptAdClick(now: Date = new Date()): AdClick | null {
   }
 }
 
-/** A no to marketing: the kept click goes. */
+/**
+ * Keep a Google Ads click (`gclid`, `gbraid`, `wbraid`) the same way, under its own key: only its
+ * landing page goes to our beacon after a yes, so the order can say Google Ads. Nothing goes to
+ * Google from here.
+ */
+function rememberGoogleClick(href: string, now: Date): void {
+  const click = googleClickFrom(href, now)
+  const s = storage()
+  if (!click || !s) return
+  try {
+    const kept = parseGoogleClick(s.getItem(GOOGLE_CLICK_KEY), now)
+    if (kept?.id === click.id) return
+    s.setItem(GOOGLE_CLICK_KEY, JSON.stringify(click))
+  } catch {
+    // Storage full or blocked: the click is simply not kept.
+  }
+}
+
+/** The kept Google Ads click, or null; an expired or broken one is removed. */
+export function keptGoogleClick(now: Date = new Date()): GoogleClick | null {
+  const s = storage()
+  if (!s) return null
+  try {
+    const raw = s.getItem(GOOGLE_CLICK_KEY)
+    const click = parseGoogleClick(raw, now)
+    if (raw && !click) s.removeItem(GOOGLE_CLICK_KEY)
+    return click
+  } catch {
+    return null
+  }
+}
+
+/** A no to marketing: the kept clicks go, Meta's and Google's. */
 export function forgetAdClick(): void {
   try {
     storage()?.removeItem(AD_CLICK_KEY)
+    storage()?.removeItem(GOOGLE_CLICK_KEY)
   } catch {
     // Nothing kept, or storage blocked.
   }

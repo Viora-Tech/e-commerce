@@ -71,6 +71,19 @@ describe('repeatCheckoutResult', () => {
     ])
   })
 
+  it.each([
+    [1, '1 minute ago'],
+    [59, '59 minutes ago'],
+    [60, 'about 1 hour ago'],
+    [227, 'about 4 hours ago'],
+    [1439, 'about 1 day ago'],
+    [2880, 'about 2 days ago'],
+  ])('says how long ago in the unit a person would use: %i minutes', (minutes, words) => {
+    expect(checkoutRepeatContent.placedDuplicate(minutes, 7)).toBe(
+      `You ordered this ${words} (#7). Order again?`,
+    )
+  })
+
   it('names the unpaid transfer and the hourly cap', () => {
     const t = repeatCheckoutResult(
       new UnpaidTransferExists({ id: 'o1', number: 7, customerId: null }),

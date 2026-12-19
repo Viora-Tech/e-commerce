@@ -12,7 +12,7 @@
  * WHERE: "Edit invoice" (`editInvoice`, edit-invoice.ts) and "Restore invoice"
  *        (`restoreInvoice`, restore-invoice.ts); the admin's date pickers read the same window.
  */
-import { dayKey, dayStart } from '@commerce/dates'
+import { dayKey, dayStart, formatInZone } from '@commerce/dates'
 import type { StoreTx } from '@commerce/db'
 import { and, asc, desc, eq, gt, inArray, isNotNull, lt } from 'drizzle-orm'
 import type { InvoiceRow } from './issue'
@@ -95,10 +95,7 @@ export function invoiceDateProblem(
 /** `2026-12-03` → `3 Dec 2026`, as notes and messages name a day. */
 export const invoiceDayLabel = (day: string) => {
   const [y, m, d] = day.split('-').map(Number) as [number, number, number]
-  const month = new Date(Date.UTC(y, m - 1, d)).toLocaleString('en-IN', {
-    month: 'short',
-    timeZone: 'UTC',
-  })
+  const month = formatInZone(Date.UTC(y, m - 1, d), { month: 'short' }, { timeZone: 'UTC' })
   return `${d} ${month} ${y}`
 }
 

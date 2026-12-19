@@ -1,5 +1,12 @@
 /** SOURCE OF TRUTH: orders that are no new sale for Meta — WHAT: `noSaleReason`, why an order's Purchase is not sent at all: marked as a replacement, paid in full with store credit, or placed with a staff member's email / WHY: Meta counted these as sales an ad brought; the server job, the send job and the thank-you page must agree, or one of them still sends it */
-import { authSchema, orderReplacement, payment, type StoreTx, storeMember } from '@commerce/db'
+import {
+  authSchema,
+  orderReplacement,
+  payment,
+  returnRequest,
+  type StoreTx,
+  storeMember,
+} from '@commerce/db'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { paymentMethodKey } from '../payments/manual-collection'
 import { STORE_CREDIT_PROVIDER } from '../payments/split-tender'
@@ -53,6 +60,19 @@ export async function noSaleReason(
     .from(orderReplacement)
     .where(and(eq(orderReplacement.storeId, storeId), eq(orderReplacement.orderId, o.id)))
   if (marked) return 'replacement'
+  // The new item of an exchange or warranty claim, when its old order was replaced once already.
+  const [sent] = await tx
+    .select({ id: returnRequest.id })
+    .from(returnRequest)
+    .where(
+      and(
+        eq(returnRequest.storeId, storeId),
+        eq(returnRequest.exchangeOrderId, o.id),
+        inArray(returnRequest.kind, ['exchange', 'warranty']),
+      ),
+    )
+    .limit(1)
+  if (sent) return 'replacement'
   if (o.totalPaise > 0 && (await storeCreditPaise(tx, o.id)) >= o.totalPaise) return 'store_credit'
   const email = o.email?.trim().toLowerCase()
   if (email && (await isStaffEmail(tx, storeId, email))) return 'staff_order'

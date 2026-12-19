@@ -44,6 +44,7 @@ export const SERVER_ONLY_PACKAGES = new Set([
   '@commerce/shipping-shadowfax',
   '@commerce/shipping-shipglobal',
   '@commerce/shipping-shiprocket',
+  '@commerce/shipping-shipway',
   '@commerce/shipping-xpressbees',
   '@commerce/api',
 ])

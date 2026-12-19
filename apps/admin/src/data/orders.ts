@@ -294,6 +294,8 @@ export const ordersContent = {
     phone: 'Phone',
     city: 'City',
   },
+  /** The Channel column for paid search from a Google ad, instead of "Paid search". */
+  googleAds: 'Google Ads',
   /** The Delivery column before any shipment is booked. */
   noDelivery: 'Not shipped',
   /** Fulfilled without a courier booking. */

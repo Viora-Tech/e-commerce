@@ -17,9 +17,9 @@
 import { graph, type MetaApp, metaPushItems } from './providers'
 
 /** How often a connected Meta catalog is reconciled (the sync itself runs every 6 hours). */
-export const RECONCILE_EVERY_MS = 24 * 60 * 60_000
+const RECONCILE_EVERY_MS = 24 * 60 * 60_000
 /** Deletes per run at most; a bigger backlog is cleared over the next days. */
-export const RECONCILE_MAX_DELETES = 3000
+const RECONCILE_MAX_DELETES = 3000
 /** Items per page, and pages per run (20,000 items): the read stays a handful of calls. */
 const PAGE_SIZE = 500
 const MAX_PAGES = 40

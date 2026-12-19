@@ -39,6 +39,7 @@ import {
 import { insuredRows } from './insured-rows'
 import NoPickupLocationAlert, { missingPickupLocation } from './no-pickup-location-alert'
 import PackageCard from './package-card'
+import ParcelSerialsCard from './parcel-serials-card'
 import { plannedDraft } from './partial-plan'
 import { startingPickupPlan } from './pickup-plan'
 import RouteCard from './route-card'
@@ -47,6 +48,7 @@ import ShipPageUnavailable from './ship-page-unavailable'
 import SummaryCard from './summary-card'
 import { usePickupLine } from './use-pickup-line'
 import { useShipQuote } from './use-ship-quote'
+import { useShipmentScan } from './use-shipment-scan'
 import { useSplitPlan } from './use-split-plan'
 
 type Wallets = Awaited<ReturnType<typeof api.shipments.wallets>>
@@ -83,6 +85,7 @@ export default function CreateShipmentPage({
   const [form, setForm] = useState<PackageForm | null>(null)
   /** Partial shipment (Figma 916:10179): what ships now; the booking splits off the rest. */
   const partial = useSplitPlan(orderId)
+  const scan = useShipmentScan(orderId, draft, parcelId, partial.shown)
   const {
     quote,
     pick,
@@ -156,6 +159,7 @@ export default function CreateShipmentPage({
     const next = o?.parcels.find((p) => p.id === id)
     if (!draft || !o || !next) return
     setParcelId(next.id)
+    scan.reset()
     setForm(packageFor(o, partial.start(next), draft))
   }
   const handlePickupPlace = (pickupLocationId: string | null) =>
@@ -217,6 +221,7 @@ export default function CreateShipmentPage({
       toast.error(content.courier.counterNumber.help)
       return
     }
+    if (scan.problem) return void toast.error(scan.problem)
     setBusy(true)
     setShipping(optionKey ?? null)
     setMissingPlace(null)
@@ -238,6 +243,7 @@ export default function CreateShipmentPage({
         // Booking only books (owner, 10 Nov 2026): the pickup is made on Shipments › Booked.
         pickup: { ...pickup, ask: false },
         pickupFailed: content.pickup.notSupported,
+        serials: scan.payload(),
       })
       const priced = options?.find((o) => o.optionKey === key) ?? null
       const paid =
@@ -411,6 +417,7 @@ export default function CreateShipmentPage({
               partial={partial}
               chargedGrams={quote?.chargedWeightGrams}
             />
+            <ParcelSerialsCard scan={scan} />
             <CourierDrawer
               open={drawer}
               onOpenChange={setDrawer}

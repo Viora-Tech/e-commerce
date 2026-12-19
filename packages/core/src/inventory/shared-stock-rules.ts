@@ -1,5 +1,4 @@
-/**
- * SOURCE OF TRUTH KEYWORDS: made from other items, bundles, kits, variant components, pack variants
+/** SOURCE OF TRUTH: made from other items, bundles, kits, variant components, pack variants
  * WHAT:  The pure rules of a variant made from other items: one or more component variants (any
  *        product of the store), `quantity` of each per unit sold. Skates Speed / 40 = Speed / 20
  *        x2; HMLAB combo = Hub x1 + Short cable x1 + Long cable x1.

@@ -12,6 +12,8 @@ export type AssignedAwb = {
   awb: string
   courierCode?: string | undefined
   courierName?: string | undefined
+  /** The weight RapidShyp applied, as it wrote it (unit not documented, see `./weight`). */
+  appliedWeight?: unknown
 }
 
 /** The rate row's name without the aggregator in brackets: "Amazon Shipping Surface". */
@@ -60,7 +62,13 @@ export async function finishBooking(
   calls: BookingCalls,
   shipmentId: string,
   assigned: AssignedAwb,
-  done: { orderRef: string; labelUrl?: string | undefined; pickupScheduled?: boolean },
+  done: {
+    orderRef: string
+    labelUrl?: string | undefined
+    pickupScheduled?: boolean
+    /** A line for the order's timeline (`./weight` `bookedWeightNote`). */
+    note?: string | undefined
+  },
 ): Promise<CreateShipmentResult> {
   // Refused, the parcel stays in Booked and Create pickup asks again (`./pickup`). Taken, it may
   // come on a new AWB (#2503, 28 Nov 2026): that one is the parcel's now.
@@ -89,5 +97,6 @@ export async function finishBooking(
     ...(labelUrl ? { labelUrl } : { labelViaProvider: true }),
     ...booked,
     ...(pickupScheduled ? { pickupScheduled: true } : {}),
+    ...(done.note ? { bookingNote: done.note } : {}),
   }
 }

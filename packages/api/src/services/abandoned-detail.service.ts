@@ -1,8 +1,11 @@
-import { convertedToSale, recoveryUrl, storefrontOriginFor } from '@commerce/core'
+import { abandonedRecovered, recoveryUrl, storefrontOriginFor } from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
 import {
+  automationRun,
   cart,
   cartLine,
+  marketingAutomationRun,
+  marketingMessage,
   media,
   notification,
   order,
@@ -11,7 +14,7 @@ import {
   variant,
 } from '@commerce/db'
 import { ORPCError } from '@orpc/server'
-import { and, asc, desc, eq, ne, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, ne, or, sql } from 'drizzle-orm'
 
 /**
  * One abandoned checkout for its detail page (Figma "Abandoned checkout · Polish", 18 Nov): the
@@ -26,7 +29,7 @@ export async function getStoreAbandoned(
   link: { settingsSecret: string; storefrontUrl: string },
 ) {
   const [found] = await tx
-    .select({ row: cart, recovered: convertedToSale })
+    .select({ row: cart, recovered: abandonedRecovered })
     .from(cart)
     .where(eq(cart.id, cartId))
   if (!found) throw new ORPCError('NOT_FOUND', { message: 'Checkout not found' })
@@ -49,8 +52,8 @@ export async function getStoreAbandoned(
     .leftJoin(media, eq(media.id, variant.mediaId))
     .where(eq(cartLine.cartId, cartId))
     .orderBy(asc(cartLine.id))
-  // One row per channel (unique on cart, channel, template); newest first.
-  const reminders = await tx
+  // "Send reminder" from this page: one row per channel (unique on cart, channel, template).
+  const manual = await tx
     .select({
       channel: notification.channel,
       to: notification.to,
@@ -60,6 +63,8 @@ export async function getStoreAbandoned(
     .from(notification)
     .where(and(eq(notification.cartId, cartId), eq(notification.template, 'checkout_recovery')))
     .orderBy(desc(notification.createdAt))
+  const automated = await automationReminders(tx, cartId)
+  const reminders = [...manual, ...automated].sort((a, b) => b.at.getTime() - a.at.getTime())
   const ordersCount = await priorOrders(tx, row)
   const origin = await storefrontOriginFor(tx, storeId, link.storefrontUrl)
   return {
@@ -82,6 +87,38 @@ export async function getStoreAbandoned(
     /** Not offered for a cart that already became an order: the link would show an empty basket. */
     recoveryUrl: recovered ? null : recoveryUrl(row.id, link.settingsSecret, origin),
   }
+}
+
+/**
+ * Messages the abandoned-checkout automations sent for this cart (engine and legacy runs). They
+ * live in `marketing_message`, not `notification`, so the Recover card used to say "Not sent" on
+ * every channel next to the timeline's "Reminder sent" (17 Dec). Only sends and failures: a
+ * skipped message (no consent, suppressed) never reached the shopper. The row's channel is the
+ * provider id (`ses`, `whatsapp`), shown as Email or WhatsApp.
+ */
+async function automationReminders(tx: StoreTx, cartId: string) {
+  const rows = await tx
+    .select({
+      channel: marketingMessage.channel,
+      to: marketingMessage.to,
+      status: marketingMessage.status,
+      at: sql<Date>`coalesce(${marketingMessage.sentAt}, ${marketingMessage.createdAt})`.mapWith(
+        (v: string | Date) => new Date(v),
+      ),
+    })
+    .from(marketingMessage)
+    .leftJoin(automationRun, eq(automationRun.id, marketingMessage.automationRunId))
+    .leftJoin(marketingAutomationRun, eq(marketingAutomationRun.id, marketingMessage.runId))
+    .where(
+      and(
+        inArray(marketingMessage.status, ['sent', 'failed']),
+        or(eq(automationRun.cartId, cartId), eq(marketingAutomationRun.cartId, cartId)),
+      ),
+    )
+  return rows.map((r) => ({
+    ...r,
+    channel: r.channel.includes('whatsapp') ? 'whatsapp' : 'email',
+  }))
 }
 
 /** Orders the shopper placed in this store, matched by customer, email or phone. */

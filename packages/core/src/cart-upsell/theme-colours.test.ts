@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: cart drawer theme colours tests — WHAT: colours read from an imported theme's colour schemes / WHY: the drawer should match a Shopify theme without setup */
 import { describe, expect, it } from 'vitest'
 import { defaultTheme } from '../theme/schema'
 import { applyLayout } from './presets'

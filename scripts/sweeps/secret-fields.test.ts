@@ -35,6 +35,7 @@ import { rapidshypFactory } from '@commerce/shipping-rapidshyp'
 import { shadowfaxFactory } from '@commerce/shipping-shadowfax'
 import { shipglobalFactory } from '@commerce/shipping-shipglobal'
 import { shiprocketFactory } from '@commerce/shipping-shiprocket'
+import { shipwayFactory } from '@commerce/shipping-shipway'
 import { xpressbeesFactory } from '@commerce/shipping-xpressbees'
 import { r2Factory } from '@commerce/storage-r2'
 import { s3Factory } from '@commerce/storage-s3'
@@ -68,6 +69,7 @@ describe('sweep: secret-fields', () => {
       delhiveryFactory,
       shiprocketFactory,
       rapidshypFactory,
+      shipwayFactory,
       bluedartFactory,
       dtdcFactory,
       indiaPostFactory,

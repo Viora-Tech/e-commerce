@@ -413,6 +413,63 @@ export const APP_CATALOGUE_DATA: CatalogueEntry[] = [
     credits: [],
   },
   {
+    id: 'shipway',
+    name: 'Shipway',
+    kind: 'connection',
+    category: 'shipping',
+    company: 'Shipway',
+    description:
+      'Courier rates, bookings with labels, pickups, returns and tracking across Shipway’s couriers.',
+    tagline: 'Multi-courier rates, labels, pickups, returns and tracking.',
+    highlights: [
+      'Rates from every Shipway courier',
+      'Labels, manifests and pickups',
+      'Return pickups and live tracking',
+    ],
+    guide: '/merchant-guide/apps/couriers',
+    worksWith: [
+      'The Shipments workspace, beside any other courier you install',
+      'The Delivery options app, as courier routes at checkout',
+    ],
+    screenshots: [],
+    keywords: ['courier', 'shipping', 'aggregator', 'shipway'],
+    faq: [],
+    icon: 'Truck',
+    access: {
+      resources: [
+        {
+          resource: 'orders',
+          level: 'read-write',
+          why: 'Reads orders to book pickups; tracking marks them delivered',
+        },
+        {
+          resource: 'shipments',
+          level: 'read-write',
+          why: 'Creates shipments, prints labels, tracks parcels',
+        },
+        {
+          resource: 'customers',
+          level: 'read',
+          why: 'Name, phone, email and address, for the parcel only',
+        },
+        {
+          resource: 'products',
+          level: 'read',
+          why: 'Weight and size, for courier rates',
+        },
+      ],
+      shares: [
+        {
+          when: 'Sent per shipment',
+          what: 'Ship-to name, address, phone and email, item names, SKUs and prices, parcel weight and size and the cash to collect on COD',
+        },
+      ],
+    },
+    adminPages: ['Overview', 'Connect'],
+    themeBlocks: [],
+    credits: [],
+  },
+  {
     id: 'bluedart',
     name: 'Blue Dart',
     kind: 'connection',
@@ -986,7 +1043,7 @@ export const APP_CATALOGUE_DATA: CatalogueEntry[] = [
         },
       ],
     },
-    adminPages: ['Setup', 'Messages', 'Templates', 'Settings'],
+    adminPages: ['Home', 'Automations', 'Templates', 'Message log', 'Chat widget', 'Settings'],
     themeBlocks: [],
     credits: [],
   },
@@ -2238,8 +2295,92 @@ export const APP_CATALOGUE_DATA: CatalogueEntry[] = [
       ],
       shares: [],
     },
-    adminPages: ['Home', 'Carts', 'Offers', 'Discounts', 'Sticky cart', 'Analytics', 'Settings'],
+    adminPages: [
+      'Home',
+      'Carts',
+      'Offers',
+      'Suggestions',
+      'Discounts',
+      'Sticky cart',
+      'Analytics',
+      'Settings',
+    ],
     themeBlocks: ['Product offers'],
+    credits: [],
+  },
+  {
+    id: 'quantity-breaks',
+    name: 'Quantity breaks',
+    kind: 'builtin',
+    category: 'marketing',
+    company: null,
+    description:
+      'Tier cards on product pages: buy 2, 3 or more and pay less for each, in the cart and at checkout too.',
+    tagline: 'Sell 2 or 3 at once with tier cards that lower the price as shoppers add more.',
+    highlights: [
+      'Up to 6 tiers per deal: percent off, an amount off each, or a set price',
+      'Shoppers pick a size and colour for every item, right on the card',
+      'One price everywhere: the page, the cart, checkout and the order use the same sum',
+      'For picked products, whole collections or everything you sell, with start and end dates',
+      'A nudge in the cart: "Add 1 more and save"',
+      'See the orders that used a tier and what the extra items brought in',
+    ],
+    guide: null,
+    worksWith: ['Discounts', 'Markets', 'Imported Shopify themes'],
+    screenshots: [],
+    keywords: [
+      'quantity breaks',
+      'volume discount',
+      'bundle',
+      'buy more save more',
+      'tiers',
+      'aov',
+    ],
+    faq: [
+      {
+        question: 'Do I need to create a discount as well?',
+        answer:
+          'No. Each deal makes and updates its own automatic discount, which checkout uses to charge the tier’s price.',
+      },
+      {
+        question: 'Does it work with discount codes?',
+        answer:
+          'Order and free shipping codes work together with a deal. A code for money off products replaces it, because an order takes one product discount.',
+      },
+      {
+        question: 'What about returns?',
+        answer:
+          'The order keeps the prices it was placed at. The refund for a returned item has its share of the saving taken off, as with any other discount.',
+      },
+    ],
+    icon: 'BadgePercent',
+    access: {
+      resources: [
+        {
+          resource: 'discounts',
+          level: 'read-write',
+          why: 'Makes and updates the automatic discount behind each deal',
+        },
+        {
+          resource: 'products',
+          level: 'read',
+          why: 'Shows prices, sizes and colours on the cards',
+        },
+        {
+          resource: 'collections',
+          level: 'read',
+          why: 'Finds the products a deal covers',
+        },
+        {
+          resource: 'orders',
+          level: 'read',
+          why: 'Counts the orders that used a tier',
+        },
+      ],
+      shares: [],
+    },
+    adminPages: ['Overview', 'Deals', 'Settings'],
+    themeBlocks: ['Quantity breaks'],
     credits: [],
   },
 ]

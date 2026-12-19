@@ -1,4 +1,4 @@
-import { boolean, index, integer, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
+import { boolean, index, integer, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 
 /**
  * Better Auth tables for merchants (core + emailOTP + organization + passkey plugins).
@@ -153,4 +153,93 @@ export const memberSignIn = pgTable(
     index('member_sign_in_user_created').on(t.userId, t.createdAt),
     index('member_sign_in_session').on(t.sessionId),
   ],
+)
+
+/**
+ * The merchant mobile app's sign-ins (token login, not cookies). One row per signed-in phone:
+ * the current access token's hash, the store it works in, and when it was last used. Signing
+ * out, or a refresh token used twice, sets `revoked_at` and clears the access hash. Platform-
+ * level like the tables above (no store_id, no RLS); only hashes are stored.
+ */
+export const mobileSession = pgTable(
+  'mobile_session',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    /** What the app says it is ("Asha's iPhone"), shown in device lists. */
+    deviceName: text('device_name'),
+    /** The store the app works in, like `session.active_organization_id`. */
+    activeOrganizationId: text('active_organization_id').references(() => organization.id, {
+      onDelete: 'set null',
+    }),
+    /** SHA-256 (hex) of the live access token; null once revoked. */
+    accessTokenHash: text('access_token_hash'),
+    accessExpiresAt: timestamp('access_expires_at', { withTimezone: true }),
+    /** When the newest refresh token runs out; each refresh moves it on. */
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Step-up (A5) for the app, like `session.reauthenticated_at`. */
+    reauthenticatedAt: timestamp('reauthenticated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    /** `sign_out`, `refresh_reused` or `signed_out_everywhere`. */
+    revokedReason: text('revoked_reason'),
+  },
+  (t) => [
+    uniqueIndex('mobile_session_access_hash').on(t.accessTokenHash),
+    index('mobile_session_user').on(t.userId),
+  ],
+)
+
+/**
+ * Every refresh token a mobile session was given (its "family"). Only the newest unused one
+ * works; presenting a used one again means it was copied, so the whole session is revoked.
+ */
+export const mobileRefreshToken = pgTable(
+  'mobile_refresh_token',
+  {
+    /** SHA-256 (hex) of the token. */
+    tokenHash: text('token_hash').primaryKey(),
+    sessionId: text('session_id')
+      .notNull()
+      .references(() => mobileSession.id, { onDelete: 'cascade' }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('mobile_refresh_token_session').on(t.sessionId)],
+)
+
+/**
+ * The merchant app's "new order" push, one row per signed-in phone (`mobile_session`): its Expo
+ * push token and the Store tab's switches (Order alerts, Sound, Only orders above). The row is
+ * made when the app saves its settings or registers a token, and goes with the session (sign
+ * out deletes it; a revoked or expired session is skipped when sending). Platform-level like
+ * `mobile_session`: a phone signs in as a person, not as a store, so no store_id and no RLS; the
+ * worker picks the store's members first and only then reads their phones here.
+ */
+export const mobilePush = pgTable(
+  'mobile_push',
+  {
+    sessionId: text('session_id')
+      .primaryKey()
+      .references(() => mobileSession.id, { onDelete: 'cascade' }),
+    /** `ExponentPushToken[…]`; null until the phone allows notifications. */
+    expoPushToken: text('expo_push_token'),
+    /** `ios` or `android`. */
+    platform: text('platform'),
+    /** Store tab › Order alerts. */
+    alertsOn: boolean('alerts_on').notNull().default(true),
+    /** Store tab › Sound: the coin sound, or a silent notification. */
+    soundOn: boolean('sound_on').notNull().default(true),
+    /** Store tab › Only orders above: shop-currency paise; null means every order. */
+    minTotalPaise: integer('min_total_paise'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('mobile_push_token').on(t.expoPushToken)],
 )

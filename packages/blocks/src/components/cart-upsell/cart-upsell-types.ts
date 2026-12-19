@@ -81,7 +81,15 @@ export type DrawerTheme = {
   buttonRadiusRem: number | null
 }
 
-export type DrawerVariant = { id: string; title: string; pricePaise: number; available: boolean }
+export type DrawerVariant = {
+  id: string
+  title: string
+  /** What the cart line will cost: the campaign's price on a pre-order. */
+  pricePaise: number
+  available: boolean
+  /** Sold ahead (nothing in stock): when it should ship (ISO) and the shop's pre-order note. */
+  preorder?: { shipDate: string | null; note: string | null } | undefined
+}
 
 export type DrawerLine = {
   id: string

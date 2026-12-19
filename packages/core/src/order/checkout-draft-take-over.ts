@@ -11,7 +11,7 @@ import { SPLIT_TENDER_PROVIDERS } from '../payments/split-tender'
 import { isCheckoutDraft, releaseOrderDiscountUses } from './checkout-draft'
 
 /** Why a checkout draft cannot be taken over to edit. The admin shows its own words for each. */
-export const TAKE_OVER_REFUSALS = [
+const TAKE_OVER_REFUSALS = [
   /** No such draft in this store. */
   'not_found',
   /** Not a shopper's unpaid checkout any more: converted, paid, or already taken over. */
@@ -33,8 +33,7 @@ const REFUSAL_TEXT: Record<TakeOverRefusal, string> = {
   not_found: 'Draft not found',
   not_checkout:
     'This is no longer an unpaid checkout: it was paid, converted or already taken over',
-  paid:
-    'A payment was captured on this checkout, so it cannot be edited. Convert it or refund the payment first.',
+  paid: 'A payment was captured on this checkout, so it cannot be edited. Convert it or refund the payment first.',
   in_progress:
     'A payment on this checkout is going through right now. Wait a few minutes and refresh the page.',
   shopper_paid:
@@ -59,7 +58,7 @@ export const TAKE_OVER_NOTE = (author: string): string =>
   `${author} took over unpaid checkout to edit; old payment link stopped`
 
 /** Timeline line when the shopper's payment-method fee or discount could not stay on the draft. */
-export const ADJUSTMENT_DROPPED_NOTE = (label: string | null): string =>
+const ADJUSTMENT_DROPPED_NOTE = (label: string | null): string =>
   `The payment method's ${label ? `"${label}" ` : ''}fee or discount was taken off: staff drafts price without one.`
 
 /** Gift card and store credit rows that still hold or took money. */

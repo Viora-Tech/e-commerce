@@ -41,7 +41,7 @@ export type PartShippingParcel = {
 }
 
 /** A parcel with every unit packed (its status, or its lines when the status lags). */
-export const parcelPacked = (p: Pick<ParcelView, 'status' | 'lines'>): boolean =>
+const parcelPacked = (p: Pick<ParcelView, 'status' | 'lines'>): boolean =>
   p.status === 'fulfilled' ||
   (p.lines.length > 0 && p.lines.every((l) => l.fulfilledQuantity >= l.quantity))
 

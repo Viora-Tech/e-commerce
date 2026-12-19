@@ -22,6 +22,9 @@ export const WEIGHT_UNITS = ['g', 'kg', 'lb', 'oz'] as const
 const WeightUnitSchema = z.enum(WEIGHT_UNITS)
 export type WeightUnit = z.infer<typeof WeightUnitSchema>
 
+/** Most photos and videos one product's gallery holds. */
+export const PRODUCT_MEDIA_MAX = 50
+
 export const VariantInputSchema = z.object({
   id: z.uuid().optional(),
   optionValues: z.array(z.string().trim().min(1).max(100)).max(3),
@@ -106,6 +109,8 @@ export const ProductFieldsSchema = z
     /** HSN code and GST rate for every variant without its own (#63). Undefined leaves them. */
     hsCode: z.string().trim().max(20).nullable().optional(),
     gstRatePercent: z.number().int().min(0).max(40).nullable().optional(),
+    /** Every unit carries its own serial number (Stock › Serial numbers). Undefined leaves it. */
+    trackSerials: z.boolean().optional(),
     /** Shown in the storefront's featured section. */
     featured: z.boolean().optional(),
     /** Window the compare-at price applies in; both null means it always applies. */
@@ -166,6 +171,6 @@ export const ProductWriteSchema = ProductFieldsSchema.extend({
   /** Logged against every on-hand change in this write. */
   inventoryReason: InventoryReasonSchema.optional(),
   /** Gallery in display order, cover first. Omitted = leave the gallery alone. */
-  mediaIds: z.array(z.uuid()).max(50).optional(),
+  mediaIds: z.array(z.uuid()).max(PRODUCT_MEDIA_MAX).optional(),
 })
 export type ProductWrite = z.infer<typeof ProductWriteSchema>

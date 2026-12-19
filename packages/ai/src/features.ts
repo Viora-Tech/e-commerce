@@ -55,6 +55,7 @@ type FeatureModel = {
   tier: ModelTier
   /** True for long-writing features: "Best" writing quality moves them to the strong tier. */
   writes: boolean
+  /** The answer and the model's thinking together (Haiku 5.5 thinks by default): leave room for both. */
   maxOutputTokens: number
   temperature: number
   /** Tool-calling rounds before the answer must be written (tool features only). */
@@ -70,21 +71,21 @@ export const FEATURE_MODELS: Record<AiFeature, FeatureModel> = {
   productWriter: {
     tier: 'fast',
     writes: true,
-    maxOutputTokens: 1_800,
+    maxOutputTokens: 5_000,
     temperature: 0.7,
     maxSteps: 1,
   },
   assistant: {
     tier: 'fast',
     writes: false,
-    maxOutputTokens: 1_400,
+    maxOutputTokens: 4_500,
     temperature: 0.2,
     maxSteps: 6,
   },
   bulkWriter: {
     tier: 'fast',
     writes: true,
-    maxOutputTokens: 1_800,
+    maxOutputTokens: 5_000,
     temperature: 0.7,
     maxSteps: 1,
   },

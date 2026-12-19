@@ -33,6 +33,7 @@ import { type AnswerTable, type CallInput, callInputs, detachTable } from '../an
 import { type AiCallContext, finishAiCall, type StartedAiCall, startAiCall } from '../guard'
 import { queryTools } from '../query-tool'
 import { rateTools } from '../rate-tools'
+import { type SearchSource, searchTools } from '../search-tool'
 import { stockTools } from '../stock-tools'
 import { type Fact, storeTools, type ToolEnv } from '../store-tools'
 import { ProposalProblem } from './actions/resolve'
@@ -67,6 +68,8 @@ export type AssistantEvent =
       inputs: CallInput[]
       /** The tool's rows, straight from the tool (never written by the model). */
       table: AnswerTable | null
+      /** Store text the answer drew on (`storeSearch`): one chip each, linking to the admin. */
+      sources: SearchSource[]
     }
   | { type: 'proposal'; action: ActionView }
   /** A drafted theme edit for the open editor page; the browser applies it, the API never writes it. */
@@ -92,6 +95,21 @@ function factsOf(output: unknown): { facts: Fact[]; shared: string[] } {
     ? value.shared.filter((s) => typeof s === 'string')
     : []
   return { facts, shared }
+}
+
+const SOURCE_KINDS = new Set(['product', 'policy', 'page', 'article', 'knowledge', 'reply'])
+
+/** `storeSearch` hits as the tool returned them; anything malformed is dropped. */
+function sourcesOf(output: unknown): SearchSource[] {
+  const value = (output as { sources?: unknown } | null)?.sources
+  if (!Array.isArray(value)) return []
+  return value.filter(
+    (s): s is SearchSource =>
+      typeof s?.title === 'string' &&
+      typeof s?.href === 'string' &&
+      s.href.startsWith('/') &&
+      SOURCE_KINDS.has(s?.kind),
+  )
 }
 
 /**
@@ -129,6 +147,7 @@ function toolsFor(
     ...stockTools(env),
     ...rateTools(env),
     ...readTools(env),
+    ...searchTools(env, { readInbox: context.scope.can(permissions.INBOX_READ) }),
     ...queryTools(env, { readCustomers: context.scope.can(permissions.CUSTOMERS_READ) }),
   }
   const allowedReads = Object.fromEntries(
@@ -308,6 +327,7 @@ export async function runAssistant(
       canPropose: Object.keys(tools).filter((name) => name in ACTIONS),
       themeEditor: guarded ? { outline: guarded.text, canEdit: canEditTheme } : undefined,
       canQuery: 'analyticsQuery' in tools,
+      canSearch: 'storeSearch' in tools,
     }),
     messages: [...input.history, { role: 'user', content: input.message }],
     tools,
@@ -345,6 +365,7 @@ export async function runAssistant(
             shared,
             inputs: callInputs(read?.input),
             table: event.status === 'done' ? (read?.table ?? null) : null,
+            sources: event.status === 'done' ? sourcesOf(event.output) : [],
           }
         } else if (event.type === 'error') yield { type: 'error', message: FAILED }
       }

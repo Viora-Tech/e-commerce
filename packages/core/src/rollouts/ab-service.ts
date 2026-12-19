@@ -10,6 +10,7 @@
 import {
   market,
   marketingSession,
+  newIdSql,
   order,
   type RolloutArm,
   type RolloutAudience,
@@ -73,7 +74,7 @@ export async function recordAbAddToCart(
 ): Promise<void> {
   await tx.execute(sql`
     insert into ${rolloutAbEvent} (id, store_id, rollout_id, visitor_id, arm, kind)
-    select gen_random_uuid(), ${storeId}::uuid, e.rollout_id, e.visitor_id, e.arm, 'add_to_cart'
+    select ${newIdSql}, ${storeId}::uuid, e.rollout_id, e.visitor_id, e.arm, 'add_to_cart'
     from ${rolloutAbEvent} e
     join ${rollout} r on r.id = e.rollout_id and r.status = 'active'
     where e.visitor_id = ${visitorId.slice(0, 64)} and e.kind = 'exposure'
@@ -103,7 +104,7 @@ export async function recordAbPurchase(
   await tx.execute(sql`
     insert into ${rolloutAbEvent}
       (id, store_id, rollout_id, visitor_id, arm, kind, order_id, value_minor)
-    select gen_random_uuid(), ${storeId}::uuid, e.rollout_id, e.visitor_id, e.arm, 'purchase',
+    select ${newIdSql}, ${storeId}::uuid, e.rollout_id, e.visitor_id, e.arm, 'purchase',
       ${o.id}::uuid, ${o.total}::bigint
     from ${rolloutAbEvent} e
     join ${rollout} r on r.id = e.rollout_id and r.status in ('active', 'paused')

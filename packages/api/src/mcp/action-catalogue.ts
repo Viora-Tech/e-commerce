@@ -171,6 +171,7 @@ const READ_PATHS = new Set([
   'payments.testMode',
   // Markets › Catalogs: Export reads the prices; Import's match reads a file and saves nothing.
   'catalogs.exportPrices',
+  'serials.exportRows',
   'catalogs.matchPriceCsv',
   // "Test connection" buttons: try the typed or saved keys against the service, save nothing.
   'payments.testConnection',
@@ -183,6 +184,8 @@ const READ_PATHS = new Set([
   'meilisearch.test',
   'shopifyImport.testConnection',
   'gstInvoices.bulkDownload',
+  // What the "Make delivery challan" dialog starts with, saves nothing.
+  'gstInvoices.challans.plan',
   // Joins the batch's labels into one PDF to print, saves nothing.
   'shipments.labelSheet',
   'inbox.sync',
@@ -223,6 +226,7 @@ const EXCLUDED_NAMESPACES: Record<string, string> = {
   account: "the member's own sign-in, sessions and account deletion",
   me: "the member's own session",
   reauth: "the member's own step-up re-verification (people only)",
+  mobileAuth: "the mobile app's own sign-in, tokens and store switch (people only)",
   onboarding: 'creating a new store (cross-store)',
   invitations: 'accepting an invitation to another store (cross-store)',
   bugReports: 'files issues with the platform team (internal)',
@@ -292,6 +296,8 @@ const SENSITIVE_PATHS: Record<string, string> = {
   'cartUpsell.createTest': 'starts a cart drawer A/B test that shoppers see at once',
   'cartUpsell.saveDiscount': 'creates or changes a cart drawer discount (money)',
   'cartUpsell.setDiscountLive': 'turns a cart drawer discount on or off (money)',
+  'quantityBreaks.save': 'creates or changes a quantity deal, which changes prices (money)',
+  'quantityBreaks.setLive': 'turns a quantity deal on or off (money)',
   'returns.storeCredit': "adds a return's value to the customer's store credit balance (money)",
   'giftCards.issue': 'issues a gift card (money)',
   'giftCards.adjust': 'changes a gift card balance (money)',

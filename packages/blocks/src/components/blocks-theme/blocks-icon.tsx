@@ -23,12 +23,16 @@ type BlocksIconProps = {
   muted?: boolean | undefined
   /** On a small square tile of the text colour's faintest tint. */
   tile?: boolean | undefined
+  /** The accent tint of `disc` on a square with round corners. */
+  square?: boolean | undefined
 }
 
 const DISC =
   'grid size-11 shrink-0 place-items-center rounded-full bg-[color-mix(in_srgb,var(--primary)_14%,transparent)]'
 const PLATE =
   'relative inline-flex size-14 items-center justify-center rounded-full border-[length:var(--border-width,0.0625rem)] border-[color-mix(in_srgb,var(--foreground)_18%,transparent)] bg-[color-mix(in_srgb,var(--foreground)_8%,transparent)] shadow-[0_0.75rem_2.5rem_-0.875rem_color-mix(in_oklab,var(--primary)_90%,transparent)]'
+const SQUARE =
+  'grid size-10 shrink-0 place-items-center rounded-(--radius) bg-[color-mix(in_srgb,var(--primary)_14%,transparent)]'
 /** Its corners are a button's, one step smaller. */
 const TILE =
   'grid size-[2.125rem] shrink-0 place-items-center rounded-[calc(var(--radius)*0.85)] bg-[color-mix(in_srgb,var(--foreground)_5%,transparent)]'
@@ -50,6 +54,7 @@ export default function BlocksIcon({
   accent,
   muted,
   tile,
+  square,
 }: BlocksIconProps) {
   // Render logic
   const body = Object.hasOwn(BLOCKS_ICONS, icon) ? BLOCKS_ICONS[icon] : undefined
@@ -59,11 +64,11 @@ export default function BlocksIcon({
 
   const glyph = (
     <svg
-      data-block-id={plate || disc || tile ? undefined : blockId}
+      data-block-id={plate || disc || square || tile ? undefined : blockId}
       data-slot="icon"
       viewBox="0 0 24 24"
       fill="none"
-      className={`block shrink-0 ${disc || accent ? 'text-(--primary)' : muted ? 'text-(--muted-foreground)' : 'text-(--foreground)'} ${plate ? 'size-7' : (ICON_SIZE[size] ?? ICON_SIZE.medium)}`}
+      className={`block shrink-0 ${disc || square || accent ? 'text-(--primary)' : muted ? 'text-(--muted-foreground)' : 'text-(--foreground)'} ${plate ? 'size-7' : (ICON_SIZE[size] ?? ICON_SIZE.medium)}`}
       role={label ? 'img' : undefined}
       aria-label={label || undefined}
       aria-hidden={label ? undefined : true}
@@ -78,11 +83,11 @@ export default function BlocksIcon({
       {glyph}
       {dot ? <span aria-hidden className={DOT} /> : null}
     </span>
-  ) : disc || tile ? (
+  ) : disc || square || tile ? (
     <span
       data-block-id={blockId}
-      data-slot={disc ? 'icon-disc' : 'icon-tile'}
-      className={disc ? DISC : TILE}
+      data-slot={disc ? 'icon-disc' : square ? 'icon-square' : 'icon-tile'}
+      className={disc ? DISC : square ? SQUARE : TILE}
     >
       {glyph}
     </span>

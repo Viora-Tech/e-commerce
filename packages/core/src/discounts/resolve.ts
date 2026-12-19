@@ -17,8 +17,10 @@ import {
   type DiscountOutcome,
   type DiscountRule,
   evaluateDiscount,
+  isTiered,
   normaliseCode,
 } from './evaluate'
+import { type TierNudge, tierNudges } from './tiers'
 
 export type ResolvedDiscount = Extract<DiscountOutcome, { ok: true }>
 
@@ -249,7 +251,12 @@ export async function resolveCartDiscount(
   cartId: string,
   code: string | null | undefined,
   opts: DiscountShopper = {},
-): Promise<{ outcome: ResolvedDiscount | null; codeRejected: CodeRejection | null }> {
+): Promise<{
+  outcome: ResolvedDiscount | null
+  codeRejected: CodeRejection | null
+  /** The quantity deals this cart could still reach a (higher) tier of (`tierNudges`). */
+  nudges?: TierNudge[] | undefined
+}> {
   const [codeRule, automatic] = await Promise.all([
     code ? findDiscountByCode(ctx, code) : Promise.resolve(null),
     listAutomaticDiscounts(ctx),
@@ -278,7 +285,9 @@ export async function resolveCartDiscount(
     else codeRejected = toCodeRejection(r.reason)
   }
   const autos = automatic.map(evaluate).filter((r): r is ResolvedDiscount => r.ok)
-  return { outcome: combineDiscounts(dc, codeOutcome, autos, contexts), codeRejected }
+  const outcome = combineDiscounts(dc, codeOutcome, autos, contexts)
+  const evaluated = automatic.filter(isTiered).map((d) => evaluate(d))
+  return { outcome, codeRejected, nudges: tierNudges(dc, outcome, evaluated) }
 }
 
 /** Persist the code on the cart so it survives between cart, checkout and a refresh. */

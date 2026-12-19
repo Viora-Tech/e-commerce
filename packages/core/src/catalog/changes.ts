@@ -61,7 +61,7 @@ export async function noteProductEvent(
  * (a catalogue going live at once) announces none, so apps such as Social posting never post
  * hundreds of products in one go.
  */
-export const PUBLISHED_EVENT_MAX = 20
+const PUBLISHED_EVENT_MAX = 20
 
 /**
  * `product.published` for products that just went live (created active, or draft to active),

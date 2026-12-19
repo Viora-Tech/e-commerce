@@ -3,6 +3,7 @@ import {
   addTrackingToParcel,
   fulfilAllLines,
   permissions,
+  resolveTracking,
   restoreCancelledOrder,
   sameBoxChoices,
   undoDelivered,
@@ -15,6 +16,8 @@ import { can } from '../procedures'
 import { storeRegistries } from '../services/apps.service'
 import { connectedCourierApp, fulfilRpcError } from '../services/order-fulfil.service'
 import { assertNotImported } from './imported-order'
+import { lineSerialsInput, packSerials } from './serial-input'
+import { trackingNumberInput } from './tracking-input'
 
 /**
  * Undo buttons on the order page and the list's bulk pack, mounted on `orders` in one line
@@ -37,20 +40,26 @@ export const orderUndoRoutes = {
       z.object({
         orderId: z.uuid(),
         courier: z.string().trim().min(1).max(60),
-        trackingNumber: z.string().trim().max(60).optional(),
+        trackingNumber: trackingNumberInput.optional(),
         trackingUrl: z
           .url({ protocol: /^https?$/ })
           .max(500)
           .optional(),
         notifyCustomer: z.boolean().optional(),
+        /** Serial numbers scanned for the order's lines. */
+        serials: lineSerialsInput.optional(),
       }),
     )
     .handler(async ({ context, input }) => {
       await assertNotImported(context.tx, { orderId: input.orderId })
-      const { trackingNumber, ...rest } = input
+      const { trackingNumber, serials, ...rest } = input
       return fulfilAllLines(
         { tx: context.tx, storeId: context.scope.storeId },
-        { ...rest, ...(trackingNumber ? { trackingNumber } : {}) },
+        {
+          ...rest,
+          ...(trackingNumber ? { trackingNumber } : {}),
+          serials: packSerials(context, serials),
+        },
       ).catch(fulfilRpcError)
     }),
 
@@ -63,7 +72,7 @@ export const orderUndoRoutes = {
         fulfillmentOrderId: z.uuid().optional(),
         courier: z.string().trim().max(60).optional(),
         // May be empty when the tracking link carries the AWB; core reads it from the link.
-        trackingNumber: z.string().trim().max(60),
+        trackingNumber: trackingNumberInput,
         // Shown as a link to the shopper and in emails: web links only.
         trackingUrl: z
           .url({ protocol: /^https?$/ })
@@ -77,13 +86,13 @@ export const orderUndoRoutes = {
       await assertNotImported(context.tx, { orderId: input.orderId })
       const { tx, scope } = context
       const { shipping } = await storeRegistries(tx, scope.storeId)
-      // A courier named by hand that is a connected app: that app, so its tracking poll follows.
+      // A courier named by hand (or by its link) that is a connected app: its tracking poll follows.
       const providerId = await connectedCourierApp(
         tx,
         scope.storeId,
         shipping,
         settingsSecret(),
-        input.courier,
+        resolveTracking(input).courier ?? undefined,
       )
       return addTrackingToParcel(
         { tx, storeId: scope.storeId },

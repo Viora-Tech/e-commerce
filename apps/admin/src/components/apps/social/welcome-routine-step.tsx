@@ -5,6 +5,7 @@ import { Switch } from '@commerce/ui/shadcn/switch'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import ChoiceSelect from '@/components/apps/shared/choice-select'
 import SettingsRow from '@/components/settings/settings-row'
 import { socialComposeContent } from '@/data/social-compose'
 import { socialSetupContent } from '@/data/social-setup'
@@ -14,7 +15,6 @@ import { errorText } from '@/lib/api-errors'
 import { routes } from '@/lib/routes'
 import { automationForm, automationInput, HOURS } from './automation-form'
 import DayPicker from './day-picker'
-import SocialSelect from './social-select'
 import type { SocialAccount } from './social-types'
 
 type WelcomeRoutineStepProps = {
@@ -70,7 +70,7 @@ export default function WelcomeRoutineStep({ accounts, onBack }: WelcomeRoutineS
           />
         </SettingsRow>
         <SettingsRow label={w.perDay} htmlFor="welcome-per-day">
-          <SocialSelect
+          <ChoiceSelect
             id="welcome-per-day"
             value={String(form.postsPerDay)}
             onChange={(v) => setForm((f) => ({ ...f, postsPerDay: Number(v) }))}
@@ -79,14 +79,14 @@ export default function WelcomeRoutineStep({ accounts, onBack }: WelcomeRoutineS
         </SettingsRow>
         <SettingsRow label={w.window}>
           <div className="flex items-center gap-2">
-            <SocialSelect
+            <ChoiceSelect
               aria-label={w.window}
               value={form.windowFrom}
               onChange={(v) => setForm((f) => ({ ...f, windowFrom: v }))}
               options={[...HOURS.map((h) => ({ value: String(h), label: String(h) }))]}
             />
             <span className="text-body text-muted-foreground">{w.and}</span>
-            <SocialSelect
+            <ChoiceSelect
               aria-label={w.window}
               value={form.windowTo}
               onChange={(v) => setForm((f) => ({ ...f, windowTo: v }))}

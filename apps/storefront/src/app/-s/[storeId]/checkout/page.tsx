@@ -1,6 +1,7 @@
 import { loadEnv } from '@commerce/config'
 import {
   cartAwaitsAnotherMethod,
+  cartContact,
   checkoutOriginFor,
   checkoutTextFor,
   getCart,
@@ -29,6 +30,7 @@ import { readCartId } from '@/lib/cart-cookie'
 import { withThemeLogo } from '@/lib/checkout-look'
 import { abroadStorePath, checkoutMarket, sellsElsewhere } from '@/lib/checkout-market'
 import { parseCheckoutPay, payQuery } from '@/lib/checkout-pay'
+import { checkoutPhoneSetup } from '@/lib/checkout-phone'
 import { readCheckoutSession } from '@/lib/checkout-session'
 import { requestConsent } from '@/lib/consent-cookie'
 import { openCheckoutCouriers } from '@/lib/courier-connections'
@@ -108,7 +110,9 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
   ] = await Promise.all([
     storeSignIn(storeId),
     inStore(storeId, (tx) => storeCheckoutMethods(tx, storeId, { currency: chargeCurrency })),
-    cartDiscountView(cart.id, cart.discountCode),
+    inStore(storeId, (tx) => cartContact({ storeId, tx }, cart.id)).then((contact) =>
+      cartDiscountView(cart, contact),
+    ),
     currentCustomer(storeId),
     inStore(storeId, (tx) => cartDepositTerms(tx, storeId, cart.id)),
     inStore(storeId, (tx) => storeCheckoutSettings({ tx, storeId })),
@@ -182,6 +186,19 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
     market.countries,
     requestHeaders.get('x-visitor-country'),
   )
+  // The phone code step (Settings → Checkout): a guest, ordering something to deliver in India.
+  const phoneCode =
+    !settings.phoneCode ||
+    me ||
+    market.abroad ||
+    defaultCountry !== 'IN' ||
+    cart.lines.every((l) => l.giftCard)
+      ? null
+      : await checkoutPhoneSetup(
+          storeId,
+          cart.id,
+          requestHeaders.get(MARKET_HEADERS.locale) ?? 'en',
+        ).catch(() => null)
   return (
     <>
       {/* Pixels app: InitiateCheckout, one per cart (`ic_<cartId>`). */}
@@ -208,6 +225,7 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
         text={text}
         priceChangedNote={priceChangedNote(requestHeaders.get(MARKET_HEADERS.locale))}
         methodRules={methodRules}
+        phoneCode={phoneCode}
         countries={market.countries}
         defaultCountry={defaultCountry}
         abroadStore={abroadStore}

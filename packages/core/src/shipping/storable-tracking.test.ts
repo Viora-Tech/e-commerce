@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: storable tracking tests — WHAT: a courier's raw dates cleaned before they are stored / WHY: a day-first date once took down the order page */
 import { describe, expect, it } from 'vitest'
 import { storableTracking } from './apply-tracking'
 

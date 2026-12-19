@@ -25,7 +25,7 @@ const DAY_MS = 86_400_000
 const isoDay = (d: Date): string => d.toISOString().slice(0, 10)
 
 /** A `YYYY-MM-DD` as a UTC midnight, or null when it is not a real date. */
-export function parseDay(raw: unknown): Date | null {
+function parseDay(raw: unknown): Date | null {
   if (typeof raw !== 'string' || !ISO_DAY.test(raw)) return null
   const d = new Date(`${raw}T00:00:00Z`)
   return Number.isNaN(d.getTime()) || isoDay(d) !== raw ? null : d

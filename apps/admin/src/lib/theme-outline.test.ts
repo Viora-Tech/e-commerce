@@ -238,3 +238,68 @@ describe('htmlToText', () => {
     expect(htmlToText('<p>A &amp; B</p><p>C<br>D</p>')).toBe('A & B\nC\nD')
   })
 })
+
+describe('buildThemeOutline · blocks inside a native section', () => {
+  const kit: OutlineSource['components'] = {
+    ...components,
+    BlocksSection: { label: 'Section', fields: { content: { type: 'slot', label: 'Content' } } },
+    BlocksGroup: { label: 'Group', fields: { content: { type: 'slot', label: 'Content' } } },
+    BlocksText: {
+      label: 'Text',
+      fields: {
+        body: { type: 'richtext', label: 'Text' },
+        background: { type: 'object', label: 'Background', objectFields: { data: {} } },
+      },
+    },
+  }
+  const nestedDoc = (): CustomizeDoc => ({
+    root: { props: {} },
+    content: [
+      section('BlocksSection', {
+        id: 'BlocksSection-1',
+        content: [
+          {
+            type: 'BlocksGroup',
+            props: {
+              id: 'BlocksGroup-1',
+              content: [
+                { type: 'BlocksText', props: { id: 'BlocksText-1', body: '<p>Hello there</p>' } },
+              ],
+            },
+          },
+        ],
+      }),
+    ],
+    zones: {},
+  })
+
+  it('lists nested blocks with their ids, types and text settings', () => {
+    const outline = buildThemeOutline(source({ doc: nestedDoc(), components: kit }))
+    const blocks = outline.sections[0]?.blocks ?? []
+    expect(blocks.map((b) => [b.id, b.type, b.label])).toEqual([
+      ['BlocksGroup-1', 'BlocksGroup', 'Group'],
+      ['BlocksText-1', 'BlocksText', 'Text'],
+    ])
+    // Text-like settings only: the object blob is left out.
+    expect(blocks[1]?.settings).toEqual([
+      { key: 'body', label: 'Text', kind: 'richtext', value: 'Hello there' },
+    ])
+    expect(ThemeOutlineSchema.safeParse(outline).success).toBe(true)
+  })
+
+  it('names a selected nested block and the section holding it', () => {
+    const outline = buildThemeOutline(
+      source({ doc: nestedDoc(), components: kit, selectedSectionId: 'BlocksText-1' }),
+    )
+    expect(outline.selectedSectionId).toBe('BlocksSection-1')
+    expect(outline.selectedBlockId).toBe('BlocksText-1')
+  })
+
+  it('keeps selectedBlockId empty when a section itself is selected', () => {
+    const outline = buildThemeOutline(
+      source({ doc: nestedDoc(), components: kit, selectedSectionId: 'BlocksSection-1' }),
+    )
+    expect(outline.selectedSectionId).toBe('BlocksSection-1')
+    expect(outline.selectedBlockId).toBeNull()
+  })
+})

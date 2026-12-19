@@ -1,0 +1,46 @@
+import * as Haptics from 'expo-haptics'
+import { Easing } from 'react-native-reanimated'
+
+/**
+ * The app's motion settings, after the web's motion tokens (docs/conventions.md, "Motion"):
+ * presses scale to 0.97 (cards 0.98), entries ease out and stay under 300ms, and every piece
+ * turns its movement off when the phone asks for reduced motion.
+ */
+
+/** Pressed buttons. */
+export const PRESS_SCALE = 0.97
+/** Pressed cards and list rows: bigger things move less. */
+export const CARD_PRESS_SCALE = 0.98
+
+/** Quick and firm, so a press answers at once and springs back without a wobble. */
+export const PRESS_SPRING = { damping: 20, stiffness: 450, mass: 0.6 }
+/** Something gliding to a new place (the tab bar pill's front edge). */
+export const LEAD_SPRING = { damping: 24, stiffness: 320, mass: 0.8 }
+/** The pill's back edge, a little behind the front one. */
+export const TRAIL_SPRING = { damping: 26, stiffness: 190, mass: 0.9 }
+/** The small settle at the end of the tab icon's bounce. */
+export const BOUNCE_SPRING = { damping: 9, stiffness: 320, mass: 0.6 }
+
+/** `--ease-out` on the web: anything entering or leaving. */
+export const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1)
+
+/** A list row's entry. */
+export const ENTER_MS = 280
+/** Gap between one row's entry and the next. */
+export const STAGGER_MS = 45
+/** Rows after this many enter together, so a long list never makes anyone wait. */
+export const STAGGER_CAP = 8
+
+/** Numbers counting up to a new value. */
+export const COUNT_MS = 650
+
+/** A light tap on the phone for actions that matter (send code, verify, switch store). */
+export function tapHaptic(): void {
+  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined)
+}
+
+/** Felt without looking at the screen: a box is on the list, or this one is not right. */
+export function answerHaptic(good: boolean): void {
+  const { Success, Warning } = Haptics.NotificationFeedbackType
+  Haptics.notificationAsync(good ? Success : Warning).catch(() => undefined)
+}

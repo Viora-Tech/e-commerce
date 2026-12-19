@@ -9,7 +9,7 @@ import { and, count, desc, eq, gt, ilike, inArray, isNull, or, sql } from 'drizz
 import { type HandleOption, type RedirectSuggestion, suggestRedirect } from './broken-links'
 
 /** Rows one store keeps; past it only paths already logged are counted (bots scan endlessly). */
-export const BROKEN_LINKS_PER_STORE = 5000
+const BROKEN_LINKS_PER_STORE = 5000
 
 /** Handles compared for suggestions; a bigger catalogue is compared on its first ones. */
 const SUGGESTION_HANDLES = 5000

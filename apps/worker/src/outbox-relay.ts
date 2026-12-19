@@ -3,6 +3,7 @@ import {
   type AppEventQueue,
   type DomainRouteQueue,
   type InventoryRestockQueue,
+  type MobilePushQueue,
   type NotificationQueue,
   type OutboxRelayDeps,
   type PushQueue,
@@ -60,6 +61,7 @@ export function createOutboxRelay(
     automationTriggers?: AutomationTriggerQueue | undefined
     pixelOrders?: PixelOrderQueue | undefined
     push?: PushQueue | undefined
+    mobilePush?: MobilePushQueue | undefined
     inboxWhatsapp?: InboxWhatsappQueue | undefined
   },
 ) {
@@ -74,6 +76,7 @@ export function createOutboxRelay(
     automationTriggers: opts.automationTriggers,
     pixelOrders: opts.pixelOrders,
     push: opts.push,
+    mobilePush: opts.mobilePush,
     inboxWhatsapp: opts.inboxWhatsapp,
     appJobs,
     indexNowRemoved: (storeId, paths) => noteIndexNowRemoved(connection, storeId, paths),

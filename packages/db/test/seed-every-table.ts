@@ -137,6 +137,8 @@ const PATTERNED: Record<string, () => unknown> = {
   'order.number': () => 900_000 + ++seededOrders,
   // Loyalty campaigns (0270): `ends_at > starts_at`.
   'loyalty_campaign.ends_at': () => sql`now() + interval '1 day'`,
+  // Warranty lengths (0304): a rule names a brand or a product, never both; the product is seeded.
+  'warranty_rule.kind': () => 'product',
 }
 
 function valueFor(col: Column, table: string): unknown {

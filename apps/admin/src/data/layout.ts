@@ -15,6 +15,7 @@ const PAGE_TITLES: [prefix: string, title: string][] = [
   ['/products/collections', 'Collections'],
   ['/stock', 'Stock'],
   ['/stock/inventory', 'Inventory'],
+  ['/stock/serial-numbers', 'Serial numbers'],
   ['/stock/purchase-orders', 'Purchase orders'],
   ['/stock/transfers', 'Transfers'],
   ['/stock/inbound-shipments', 'Inbound shipments'],

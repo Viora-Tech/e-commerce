@@ -29,6 +29,11 @@ vi.mock('@/lib/privacy-actions', () => ({
   verifyPhoneCodeAction: vi.fn(),
 }))
 vi.mock('@/lib/login-actions', () => ({}))
+vi.mock('@/lib/checkout-phone-actions', () => ({
+  requestCheckoutCodeAction: vi.fn(),
+  verifyCheckoutCodeAction: vi.fn(),
+  forgetCheckoutPhoneAction: vi.fn(),
+}))
 const { default: CheckoutForm } = await import('./checkout-form')
 const { default: CheckoutPayNote } = await import('./checkout-pay-note')
 
@@ -151,6 +156,39 @@ describe('CheckoutForm', () => {
     expect(html.indexOf('for="checkout-name"')).toBeLessThan(html.indexOf('for="checkout-city"'))
   })
 
+  describe('with the phone code step on', () => {
+    const phoneCode = {
+      methods: ['whatsapp'],
+      waitSeconds: 20,
+      locale: 'en',
+      verified: null,
+    } as const
+    const page = render('', { phoneCode })
+    const part = (id: string, until: string) =>
+      page.slice(
+        page.indexOf(`id="checkout-section-${id}"`),
+        page.indexOf(`id="checkout-section-${until}"`),
+      )
+
+    it('asks for the mobile number alone, with the email under the address', () => {
+      expect(part('contact', 'address')).toContain('Your mobile number')
+      expect(part('contact', 'address')).toContain('for="checkout-phone"')
+      expect(part('contact', 'address')).not.toContain('for="checkout-email"')
+      expect(part('contact', 'address')).toContain('Use email instead')
+      expect(part('address', 'shipping')).toContain('for="checkout-email"')
+      expect(page.match(/<form/g)).toHaveLength(1)
+      expect(page.match(/for="checkout-email"/g)).toHaveLength(1)
+    })
+    it('reads Hindi on a Hindi page', () => {
+      expect(render('', { phoneCode: { ...phoneCode, locale: 'hi' } })).toContain('आपका मोबाइल नंबर')
+    })
+    it('changes nothing when off, or for a signed-in shopper', () => {
+      expect(render('', { phoneCode: null })).toBe(html)
+      const me = { customer, addresses: [address], signIn }
+      expect(render('', { ...me, phoneCode })).toBe(render('', me))
+    })
+  })
+
   it('asks for the code first when the store needs an account, with its methods', () => {
     const required = render('', { signIn: { ...signIn, checkout: 'account_required' } })
     expect(required).toContain('id="checkout-send-code"')
@@ -247,12 +285,20 @@ describe('CheckoutForm', () => {
     expect(page).not.toContain('id="checkout-section-shipping"')
   })
 
+  it('lets Enter, or Go on a phone keyboard, press Continue: waiting Pay is no submit button', () => {
+    // The browser presses the form's first submit button and does nothing when it is disabled.
+    const submits = html.match(/<button[^>]*type="submit"[^>]*>/g) ?? []
+    expect(submits.length).toBeGreaterThan(0)
+    expect(submits[0]).not.toContain('disabled=""')
+  })
+
   it('pays the exact amount, UPI first, from the summary and the phone bar', () => {
     const pay = render('', { customer, addresses: [address] })
     expect(pay.match(/Pay ₹7,499/g)?.length).toBeGreaterThanOrEqual(2)
-    expect(
-      pay.match(/type="submit"[^>]*form="checkout-form"|form="checkout-form"[^>]*type="submit"/g),
-    ).toHaveLength(3)
+    // Still at Delivery: both Continue buttons submit the form, the waiting Pay does not.
+    const submits = pay.match(/<button[^>]*type="submit"[^>]*>.*?<\/button>/g) ?? []
+    expect(submits).toHaveLength(2)
+    for (const button of submits) expect(button).toContain('Continue to payment')
     expect(pay.indexOf('value="decentro"')).toBeLessThan(pay.indexOf('value="cod"'))
   })
 

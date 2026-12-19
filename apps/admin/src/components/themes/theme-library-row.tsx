@@ -53,7 +53,7 @@ export default function ThemeLibraryRow({
         cover={theme.cover}
         covers={theme.covers}
         className="aspect-video w-24 shrink-0 rounded-md border border-border"
-        swatchClassName="p-2 *:first:line-clamp-1 *:first:text-xs"
+        swatchClassName="p-2 *:first:line-clamp-1 *:first:text-period"
       />
       <div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">
         <span className="flex min-w-0 flex-wrap items-center gap-2">

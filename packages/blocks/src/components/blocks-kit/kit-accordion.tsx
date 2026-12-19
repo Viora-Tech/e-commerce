@@ -1,5 +1,6 @@
 import type { FaqIcon } from '../../sections/faq-fields'
 import { asSlot } from '../../slot-types'
+import { ACCORDION } from './accordion-styles'
 import KitAccordionRows from './kit-accordion-rows'
 
 export type KitAccordionProps = {
@@ -9,6 +10,8 @@ export type KitAccordionProps = {
   /** Off: opening a row closes the open one. */
   multiOpen?: boolean | undefined
   icon?: FaqIcon | undefined
+  /** `numbered`: 01, 02 … before each row and a round button that fills when it is open. */
+  look?: 'plain' | 'numbered' | undefined
   editing?: boolean | undefined
 }
 
@@ -18,6 +21,7 @@ export default function KitAccordion({
   content,
   multiOpen = true,
   icon = 'plus',
+  look,
   editing,
 }: KitAccordionProps) {
   // Render logic
@@ -26,7 +30,11 @@ export default function KitAccordion({
   return (
     <KitAccordionRows blockId={id} single={!multiOpen && !editing}>
       <Content
-        className={`flex flex-col divide-y divide-(--border) border-y border-(--border)${icon === 'chevron' ? ' [&>*]:[--acc-plus:none] [&>*]:[--acc-chevron:inline-flex]' : ''}`}
+        className={
+          look === 'numbered'
+            ? ACCORDION.numbered
+            : `flex flex-col divide-y divide-(--border) border-y border-(--border)${icon === 'chevron' ? ' [&>*]:[--acc-plus:none] [&>*]:[--acc-chevron:inline-flex]' : ''}`
+        }
         minEmptyHeight={64}
       />
     </KitAccordionRows>

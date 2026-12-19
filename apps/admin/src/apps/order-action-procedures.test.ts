@@ -7,7 +7,7 @@ const add = vi.fn<(input: { orderIds: string[] }) => Promise<AddAnswer>>()
 vi.mock('@/lib/api-client', () => ({ api: { gstInvoices: { queue: { add } } } }))
 vi.mock('@/components/apps/gst-invoices/save-file', () => ({ saveFile: vi.fn() }))
 
-const { ORDER_ACTION_PROCEDURES } = await import('./order-action-procedures')
+const { MAKE_CHALLAN, ORDER_ACTION_PROCEDURES } = await import('./order-action-procedures')
 const queueAdd = ORDER_ACTION_PROCEDURES['gst-invoices/queue-add']
 
 beforeEach(() => {
@@ -35,6 +35,28 @@ describe('bulk Add to invoice queue', () => {
     expect(add).toHaveBeenCalledTimes(3)
     expect(r?.message).toBe(
       'Added 3 invoices to the invoice queue. 297 orders already in the queue.',
+    )
+  })
+})
+
+describe('Make delivery challan', () => {
+  const challan = ORDER_ACTION_PROCEDURES['gst-invoices/challan']
+
+  it('asks the Invoices card to open its dialog and reports nothing as done', async () => {
+    const asked: unknown[] = []
+    const dispatchEvent = (e: CustomEvent) => {
+      asked.push([e.type, e.detail])
+      e.preventDefault()
+      return !e.defaultPrevented
+    }
+    vi.stubGlobal('window', { dispatchEvent })
+    expect(await challan?.(['o1'], orderAppActionsContent)).toBeNull()
+    expect(asked).toEqual([[MAKE_CHALLAN, 'o1']])
+  })
+
+  it('says so when the card has not loaded yet', async () => {
+    await expect(challan?.(['o1'], orderAppActionsContent)).rejects.toThrow(
+      orderAppActionsContent.gst.challanNotReady,
     )
   })
 })

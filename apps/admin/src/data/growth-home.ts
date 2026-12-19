@@ -201,12 +201,11 @@ export const growthAttributionContent = {
       title: 'Total sales by marketing channel path',
       help: 'Total sales, orders and average order value for each sequence of channels before an order.',
     },
-    notTracked:
-      'Not tracked yet. Koomerce keeps the last channel before each order, not every visit on the way, so there are no channel paths to show.',
+    notTracked: `Not tracked yet. ${siteConfig.brand.name} keeps the last channel before each order, not every visit on the way, so there are no channel paths to show.`,
   },
   /** Our own reports, folded under Shopify's two cards so nothing is lost. */
   more: {
-    title: 'More from Koomerce',
+    title: `More from ${siteConfig.brand.name}`,
     body: 'Sales by source, the visit-to-order funnel and what marketing earned.',
     show: 'Show',
     hide: 'Hide',

@@ -20,7 +20,7 @@ type RenderCacheView = {
 }
 
 function renderCacheStats() {
-  const s = (globalThis as { __storefrontCache?: RenderCacheView }).__storefrontCache
+  const s = (globalThis as { __storefrontRenderCache?: RenderCacheView }).__storefrontRenderCache
   if (!s) return null
   return { entries: s.entries.count, budgetMb: mb(s.entries.size), inFlight: s.inFlight.size }
 }

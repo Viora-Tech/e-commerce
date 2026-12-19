@@ -20,7 +20,11 @@ import {
   inboxSummaryInstructions,
 } from '@commerce/ai'
 import { CommerceError, loadAiSettings, permissions } from '@commerce/core'
-import { type InboxAssistContext, inboxAssistContext } from '@commerce/core/inbox/server'
+import {
+  type InboxAssistContext,
+  type InboxAssistSource,
+  inboxAssistContext,
+} from '@commerce/core/inbox/server'
 import { withStore } from '@commerce/db'
 import { ORPCError } from '@orpc/server'
 import { type AiCallContext, finishAiCall, startAiCall } from './guard'
@@ -60,14 +64,17 @@ export async function inboxAiAvailable(context: AiCallContext): Promise<{ availa
   return { available: settings.features.assistant }
 }
 
-/** One to three reply drafts for the shopper's latest message; none when a reply is not due. */
+/**
+ * One to three reply drafts for the shopper's latest message; none when a reply is not due.
+ * `sources`: the store text the drafts were given (store search), for chips under them.
+ */
 export async function suggestInboxReplies(
   context: AiCallContext,
   conversationId: string,
   signal?: AbortSignal,
-): Promise<{ replies: string[] }> {
+): Promise<{ replies: string[]; sources: InboxAssistSource[] }> {
   const found = await loadContext(context, conversationId)
-  if (!found.awaitsReply) return { replies: [] }
+  if (!found.awaitsReply) return { replies: [], sources: [] }
   const call = await startAiCall(context, 'assistant')
   try {
     const { output, usage } = await generateStructured({
@@ -79,7 +86,7 @@ export async function suggestInboxReplies(
       abortSignal: signal,
     })
     await finishAiCall(context.db, call, usage)
-    return { replies: clampSuggestions(output) }
+    return { replies: clampSuggestions(output), sources: found.sources }
   } catch {
     throw MODEL_FAILED()
   }

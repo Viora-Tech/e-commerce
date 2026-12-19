@@ -1,5 +1,4 @@
-/**
- * SOURCE OF TRUTH KEYWORDS: recoverPaidCheckoutDrafts, draftCheckDue, withSwitchedOffGateways
+/** SOURCE OF TRUTH: recoverPaidCheckoutDrafts, draftCheckDue
  * WHAT:  asks the gateway about checkout drafts still waiting for payment, and records the ones
  *        that were paid, which turns them into numbered orders.
  * WHY:   a draft became an order only when the gateway's webhook or the shopper's return arrived.
@@ -15,7 +14,6 @@ import { openCheckoutDraftWhere } from '../order/checkout-draft'
 import { CHECKOUT_DRAFT_EXPIRY_DAYS } from './checkout-drafts'
 import { applyPaymentStatus } from './confirm'
 import { EXPIRY_EXEMPT_METHODS } from './expiry'
-import type { PaymentSettings } from './settings'
 
 const HOUR = 60
 const DAY = 24 * HOUR
@@ -33,15 +31,6 @@ export function draftCheckDue(ageMinutes: number): boolean {
   if (age <= HOUR) return age % 5 === 0
   if (age <= DAY) return age % HOUR === 0
   return age % DAY === 0
-}
-
-/**
- * The store's settings with its switched-off gateways back on, only to ask them about payments
- * already started: switching a gateway off must not lose a payment in flight. Never for checkout.
- */
-export function withSwitchedOffGateways(settings: PaymentSettings): PaymentSettings {
-  const off = Object.values(settings.inactive ?? {}).flat()
-  return { ...settings, enabled: [...new Set([...settings.enabled, ...off])], inactive: {} }
 }
 
 async function draftTriesToCheck(ctx: StoreContext, now: Date) {

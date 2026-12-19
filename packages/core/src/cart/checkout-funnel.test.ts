@@ -3,7 +3,13 @@ import { cart, createDb, order, store, withStore } from '@commerce/db'
 import { resetDb } from '@commerce/db/test'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
-import { checkoutFunnel, markCheckoutOpened, markShippingQuoted } from './checkout-funnel'
+import {
+  addressStepStops,
+  checkoutFunnel,
+  markAddressField,
+  markCheckoutOpened,
+  markShippingQuoted,
+} from './checkout-funnel'
 
 const owner = createDb(process.env.DATABASE_URL_OWNER as string)
 const app = createDb(process.env.DATABASE_URL as string)
@@ -108,11 +114,63 @@ describe('checkoutFunnel (owner, 12 Dec 2026)', () => {
     expect((await funnel(storeId, 30)).opened).toBe(7)
   })
 
+  it('counts a date range, its end left out (the Analytics card)', async () => {
+    const storeId = await seedStore()
+    await seedCart(storeId, { opened: daysAgo(1), email: 'a@example.com' })
+    await seedCart(storeId, { opened: daysAgo(5), email: 'b@example.com', shipping: true })
+    await seedCart(storeId, { opened: daysAgo(10), email: 'c@example.com', placed: 'cod' })
+    const ranged = await withStore(app, storeId, (tx) =>
+      checkoutFunnel({ storeId, tx }, { from: daysAgo(12), to: daysAgo(4) }),
+    )
+    expect(ranged).toEqual({ opened: 2, contact: 2, shipping: 2, paymentStarted: 1, paid: 1 })
+    const edge = await withStore(app, storeId, (tx) =>
+      checkoutFunnel({ storeId, tx }, { from: daysAgo(5), to: daysAgo(1) }),
+    )
+    expect(edge.opened).toBe(1)
+  })
+
   it('never counts another store', async () => {
     const mine = await seedStore()
     const other = await seedStore()
     await seedCart(other, { opened: daysAgo(1), email: 'z@example.com' })
     expect((await funnel(mine, 7)).opened).toBe(0)
+  })
+})
+
+describe('address step stops (owner, 18 Dec 2026)', () => {
+  it('keeps the last field left and counts it for shoppers who did not order', async () => {
+    const storeId = await seedStore()
+    const a = await seedCart(storeId, { opened: daysAgo(1), email: 'a@example.com' })
+    const b = await seedCart(storeId, { opened: daysAgo(2), email: 'b@example.com' })
+    const c = await seedCart(storeId, { opened: daysAgo(2), email: 'c@example.com' })
+    const done = await seedCart(storeId, {
+      opened: daysAgo(1),
+      email: 'd@example.com',
+      placed: 'cod',
+    })
+    await seedCart(storeId, { opened: daysAgo(1), email: 'e@example.com' }) // never typed an address
+    await withStore(app, storeId, async (tx) => {
+      const ctx = { storeId, tx }
+      await markAddressField(ctx, a, 'pincode', false)
+      await markAddressField(ctx, a, 'line1', true)
+      await markAddressField(ctx, a, 'line2', false) // the PIN fill stays recorded
+      await markAddressField(ctx, b, 'line2', false)
+      await markAddressField(ctx, c, 'pincode', false)
+      await markAddressField(ctx, done, 'city', true) // converted: not written
+    })
+    const [rowA] = await owner.select().from(cart).where(eq(cart.id, a))
+    expect(rowA).toMatchObject({ checkoutAddressField: 'line2', checkoutPinFilled: true })
+    const stops = await withStore(app, storeId, (tx) =>
+      addressStepStops({ storeId, tx }, { days: 7, now: NOW }),
+    )
+    expect(stops).toEqual({
+      total: 3,
+      pinFilled: 1,
+      fields: [
+        { field: 'line2', count: 2 },
+        { field: 'pincode', count: 1 },
+      ],
+    })
   })
 })
 

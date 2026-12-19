@@ -13,6 +13,7 @@ const DASH_CARDS = [
   'sessions',
   'conversion',
   'funnel',
+  'checkoutDropOff',
   'devices',
   'locations',
   'states',

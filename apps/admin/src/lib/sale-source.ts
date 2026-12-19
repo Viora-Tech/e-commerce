@@ -1,3 +1,4 @@
+import { isGoogleAdsTouch } from '@commerce/core/marketing'
 import type { saleSourceContent } from '@/data/sale-source'
 import { orderChannel } from './order-channel'
 
@@ -11,12 +12,14 @@ export type SaleAttribution = {
   landing?: string | undefined
   ref?: string | undefined
   at?: string | undefined
-  /** The last Meta ad click of the 7 days before the order, whatever the source is. */
+  /** The last Meta or Google ad click of the 7 days before the order, whatever the source is. */
   adClick?: SaleAdClick | undefined
 }
 
-/** A Meta ad click kept beside the order's source (core marketing/ad-click.ts). */
+/** A Meta or Google ad click kept beside the order's source (core marketing/ad-click.ts). */
 type SaleAdClick = {
+  /** `paid_search`: a Google Ads click; `paid_social` (or unset, older orders): Meta. */
+  channel?: string | undefined
   campaign?: string | undefined
   ad?: string | undefined
   at: string
@@ -45,6 +48,26 @@ export function recordedTouch(
   return a && 'channel' in a && a.channel ? a : null
 }
 
+/** The ad click row's label: "Google Ads click" or "Meta ad click". */
+export function adClickLabel(
+  a: SaleAttribution | ClickOnly | null | undefined,
+  copy: Copy,
+): string {
+  return a?.adClick?.channel === 'paid_search' ? copy.adClick.googleLabel : copy.adClick.label
+}
+
+/**
+ * The channel's name for a touch: "Google Ads" for paid search from Google (a `gclid` or
+ * google / cpc tags), else the marketing channel (Paid search, Email).
+ */
+export function saleChannelName(
+  touch: { channel: string; source?: string | null | undefined },
+  copy: Copy,
+): string {
+  if (isGoogleAdsTouch(touch)) return copy.googleAds
+  return copy.channels[touch.channel as keyof Copy['channels']] ?? touch.channel
+}
+
 /** "Waimers Retargeting Dec · New Sales ad · 14 Dec, 7:10 pm", and how it was matched; null for none. */
 export function adClickText(
   a: SaleAttribution | ClickOnly | null | undefined,
@@ -67,7 +90,7 @@ export function adClickText(
  * affiliate's code). The visit time is the component's, as it needs the member's formatter.
  */
 export function saleSourceRows(a: SaleAttribution, copy: Copy): SaleSourceRow[] {
-  const channel = copy.channels[a.channel as keyof Copy['channels']] ?? a.channel
+  const channel = saleChannelName(a, copy)
   const rows: (SaleSourceRow | null)[] = [
     { key: 'channel', label: copy.channel, value: channel },
     a.referrer ? { key: 'cameFrom', label: copy.cameFrom, value: a.referrer } : null,
@@ -86,11 +109,11 @@ type SaleTouch = Pick<SaleAttribution, 'channel' | 'source' | 'medium' | 'referr
 
 /**
  * The Source column's word for a touch, as the card would put it: the AI agent or social channel
- * by name (ChatGPT, Instagram), else the marketing channel (Paid search, Email), else "Not tracked".
+ * by name (ChatGPT, Instagram), else Google Ads, else the marketing channel (Paid search, Email), else "Not tracked".
  */
 export function saleSourceLabel(touch: SaleTouch | null | undefined, copy: Copy): string {
   const via = orderChannel(touch)
   if (via) return via.name
   if (!touch) return copy.channels.untracked
-  return copy.channels[touch.channel as keyof Copy['channels']] ?? touch.channel
+  return saleChannelName(touch, copy)
 }

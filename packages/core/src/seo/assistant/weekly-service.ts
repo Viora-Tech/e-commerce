@@ -10,7 +10,7 @@ import { SEO_ASSISTANT_MAX_ROWS, type SeoAssistantResource } from './opportunity
 import { searchConsoleConnected, seoAssistantRows } from './service'
 import { type SeoSnapshot, seoSnapshot, seoWeekly, weeklyHasNews } from './weekly'
 
-export const SEO_WEEKLY_TEMPLATE = 'staff_seo_weekly' as const
+const SEO_WEEKLY_TEMPLATE = 'staff_seo_weekly' as const
 
 const ADMIN_PATH: Record<SeoAssistantResource, (id: string) => string> = {
   product: (id) => `/products/${encodeURIComponent(id)}`,
@@ -19,7 +19,7 @@ const ADMIN_PATH: Record<SeoAssistantResource, (id: string) => string> = {
 }
 
 /** The admin path of Online store › SEO › Search opportunities. */
-export const SEO_ASSISTANT_ADMIN_PATH = '/online-store/seo/assistant'
+const SEO_ASSISTANT_ADMIN_PATH = '/online-store/seo/assistant'
 
 const count = (n: number) => n.toLocaleString('en-IN')
 

@@ -100,6 +100,8 @@ export async function generateStructured<T>(opts: {
   abortSignal?: AbortSignal | undefined
   /** Overrides the feature's output budget, for a call that returns more than the feature's usual. */
   maxOutputTokens?: number | undefined
+  /** Overrides the feature's temperature, for a call that chooses rather than writes. */
+  temperature?: number | undefined
 }): Promise<{ output: T; usage: AiUsage }> {
   const settings = FEATURE_MODELS[opts.runtime.feature]
   const result = await generateText({
@@ -108,7 +110,7 @@ export async function generateStructured<T>(opts: {
     messages: [{ role: 'user', content: toParts(opts.content) }],
     output: Output.object({ schema: opts.schema }),
     maxOutputTokens: opts.maxOutputTokens ?? settings.maxOutputTokens,
-    temperature: settings.temperature,
+    temperature: opts.temperature ?? settings.temperature,
     maxRetries: 1,
     ...(opts.abortSignal ? { abortSignal: opts.abortSignal } : {}),
   })

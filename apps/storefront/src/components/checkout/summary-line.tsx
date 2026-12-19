@@ -1,4 +1,5 @@
 import { formatPaise } from '@commerce/blocks'
+import type { ReactNode } from 'react'
 import { checkoutContent as content } from '@/data/checkout'
 
 type SummaryLineProps = {
@@ -15,7 +16,9 @@ type SummaryLineProps = {
   /** How prices read: the checkout passes the market's (`useFormatPaise`); rupees by default. */
   format?: ((paise: number) => string) | undefined
   /** The line's price, formatted (a market catalog's fixed price × quantity); wins over `format`. */
-  price?: string | undefined
+  price?: ReactNode
+  /** The quantity break its items reached ("2 items · Save 10%"), beside the variant. */
+  deal?: ReactNode
 }
 
 /** First letter of the product, drawn when a line has no image. */
@@ -33,6 +36,7 @@ export default function SummaryLine({
   priceNote = null,
   format = formatPaise,
   price,
+  deal,
 }: SummaryLineProps) {
   return (
     <li className="flex flex-wrap items-center gap-3 lg:gap-3.5">
@@ -69,6 +73,7 @@ export default function SummaryLine({
               {content.preorder}
             </span>
           ) : null}
+          {deal}
         </p>
       </div>
       <p className="shrink-0 text-[0.8125rem] font-medium tabular-nums lg:text-[0.875rem]">

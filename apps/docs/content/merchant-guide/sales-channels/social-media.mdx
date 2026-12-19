@@ -50,7 +50,9 @@ your store yet. Send the request and we'll email you when it's ready.
 ## Sync
 
 Your catalog is sent again every 6 hours. Each time, only products that changed are sent, and
-products you archive are removed from the platform. To send changes now, open the channel,
+products you archive are removed from the platform. Google removes a product it has not
+received for 30 days, so products that did not change are also sent to Google again once they
+were last sent 20 days ago (a few hundred per sync, oldest first). To send changes now, open the channel,
 click **Manage**, then **Sync now**.
 
 The bar at the top of the channel page shows where things stand:
@@ -71,6 +73,17 @@ After each sync the channel page lists how many products Google or Meta refused 
 few examples and the platform's reason (a missing image, an invalid barcode, a policy problem).
 Fix the product here; the next sync sends it again and the count goes down. Google and Meta take
 a few hours to review, so a product can show here up to a day after you fixed it.
+
+### Sales on Google
+
+When your Google Analytics 4 or Google Ads tag is set in **Online Store → Preferences**, the
+order confirmation page tells Google about each new sale (the order number, the total and each
+product), once per order and only after the shopper allowed it in the cookie banner (Analytics
+for Google Analytics, Marketing for Google Ads). Test orders and unpaid checkouts are not sent.
+The products carry the same ids the catalog sync sends, so Merchant Center can match each sale
+to the listed product. To see sales in Merchant Center, open **Settings → Conversion sources**
+(in Merchant Center), add **Google Analytics** and link the same GA4 property; in GA4, mark
+**purchase** as a key event.
 
 ## Pause or disconnect
 

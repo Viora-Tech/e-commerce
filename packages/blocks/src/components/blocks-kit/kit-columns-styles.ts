@@ -18,6 +18,15 @@ export const COLUMNS_RATIO: Record<string, string> = {
   /** Pictures at 60 per cent that stay in view beside a buy box; side by side from 61.875rem. */
   product:
     'max-[61.8125rem]:grid-cols-1! min-[61.875rem]:grid-cols-[60%_minmax(0,1fr)] min-[61.875rem]:items-start min-[61.875rem]:[&>*:first-child]:sticky min-[61.875rem]:[&>*:first-child]:top-[calc(var(--header-sticky-height,4.75rem)+1rem)]',
+  /** A large picture beside its words, 5 to 4, the space between growing with the window. */
+  picture:
+    'max-[61.8125rem]:grid-cols-1! min-[61.875rem]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-[clamp(1.5rem,4vw,4.5rem)]!',
+  /** A form beside a card of details 26rem wide, side by side from 61.875rem. */
+  details:
+    'max-[61.8125rem]:grid-cols-1! min-[61.875rem]:grid-cols-[minmax(0,1fr)_26rem] items-start',
+  /** A few words beside a form, 3 to 5, side by side from 61.875rem. */
+  words:
+    'max-[61.8125rem]:grid-cols-1! min-[61.875rem]:grid-cols-[minmax(0,3fr)_minmax(0,5fr)] items-start',
   /** A cart's lines beside its summary, 3 to 2, side by side from 61.875rem. */
   cart: 'max-[61.8125rem]:grid-cols-1! min-[61.875rem]:grid-cols-[minmax(0,3fr)_minmax(18.75rem,2fr)] items-start',
   /**

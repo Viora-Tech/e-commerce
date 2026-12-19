@@ -37,6 +37,8 @@ type CourierAdvancedFieldsProps = {
   onField: (key: string, value: string) => void
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Added after the shown address: Shipway's `?token=` (it signs nothing). */
+  urlSuffix?: string | undefined
 }
 
 export default function CourierAdvancedFields({
@@ -47,6 +49,7 @@ export default function CourierAdvancedFields({
   onField,
   open,
   onOpenChange,
+  urlSuffix = '',
 }: CourierAdvancedFieldsProps) {
   // Hooks
   const workerUrl = useWorkerUrl()
@@ -93,7 +96,7 @@ export default function CourierAdvancedFields({
               {copy.webhookNeedsDomain}
               <br />
               <code className="rounded bg-muted px-1 py-0.5 font-mono text-foreground">
-                {`${workerUrl}/webhooks/shipments/${providerId}/<store id>`}
+                {`${workerUrl}/webhooks/shipments/${providerId}/<store id>${urlSuffix}`}
               </code>
             </p>
           </div>

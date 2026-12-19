@@ -60,7 +60,7 @@ export type WhatsappTextSender = {
 }
 
 /** The channel cannot send templates (an old or test channel). */
-export const WHATSAPP_NO_TEMPLATES = 'This WhatsApp connection cannot send templates.'
+const WHATSAPP_NO_TEMPLATES = 'This WhatsApp connection cannot send templates.'
 
 const textSender = (c: NotificationChannel): c is NotificationChannel & WhatsappTextSender =>
   c.requires === 'phone' &&
@@ -73,7 +73,7 @@ export function whatsappTextChannel(channels: NotificationChannel[]): WhatsappTe
 }
 
 /** Meta's code for a free-form message outside the 24-hour window ("re-engagement message"). */
-export const WINDOW_CLOSED_CODE = 131047
+const WINDOW_CLOSED_CODE = 131047
 
 export const WHATSAPP_NOT_CONNECTED = 'WhatsApp is not connected. Connect it in Apps → WhatsApp.'
 

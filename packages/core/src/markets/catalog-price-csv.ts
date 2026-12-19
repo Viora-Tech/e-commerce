@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: catalogPriceExport, matchCatalogPriceCsv, CATALOG_CSV_HEADERS
+/** SOURCE OF TRUTH: catalogPriceExport, matchCatalogPriceCsv
  * WHAT:  Markets › Catalogs › Export and Import, after Shopify's catalog CSV: one row per
  *        variant and market currency (Handle, Title, Variant title, Variant SKU, Included,
  *        Price, Compare-at price, Currency). Export lists every live product's variants with the
@@ -16,18 +16,6 @@ import { z } from 'zod'
 import { parseCsv } from '../catalog/import-csv'
 import type { StoreContext } from '../context'
 import { CatalogError, chosenProducts } from './catalogs'
-
-/** The file's columns, in order (Shopify's names where it has one). */
-export const CATALOG_CSV_HEADERS = [
-  'Handle',
-  'Title',
-  'Variant title',
-  'Variant SKU',
-  'Included',
-  'Price',
-  'Compare-at price',
-  'Currency',
-] as const
 
 /** Most rows one file may hold: a catalog holds at most 20,000 fixed prices. */
 const MAX_ROWS = 20_000

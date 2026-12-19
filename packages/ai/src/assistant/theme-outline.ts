@@ -94,6 +94,11 @@ export const ThemeOutlineSchema = z
     templateLabel: z.string().max(120),
     published: z.boolean(),
     selectedSectionId: Id.nullable().default(null),
+    /**
+     * The block the merchant selected, when it is a block (a Text inside a Group): it sits in
+     * the blocks of `selectedSectionId`, which then names the section holding it.
+     */
+    selectedBlockId: Id.nullable().default(null),
     /** Settings or sections were left out to fit `maxSize`. */
     partial: z.boolean().default(false),
     sections: z.array(SectionSchema).max(L.maxSections),
@@ -200,6 +205,7 @@ export function themeOutlineForPrompt(outline: ThemeOutline): { text: string; fl
     page: guard(outline.templateLabel, 120),
     published: outline.published,
     selectedSectionId: outline.selectedSectionId,
+    ...(outline.selectedBlockId ? { selectedBlockId: outline.selectedBlockId } : {}),
     partial: outline.partial,
     sections: outline.sections.map((s) => ({
       id: s.id,

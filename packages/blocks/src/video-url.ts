@@ -1,5 +1,10 @@
 /** How an embedded player starts: not at all, on its own without sound, or with sound (a press). */
-type EmbedPlay = { autoplay?: boolean | 'sound' | undefined; loop?: boolean | undefined }
+type EmbedPlay = {
+  autoplay?: boolean | 'sound' | undefined
+  loop?: boolean | undefined
+  /** The player's own controls; left out (blocks saved before the setting) keeps its default. */
+  controls?: boolean | undefined
+}
 
 /** A YouTube or Vimeo address's service and video id; null for anything else. */
 export function videoLinkId(url: string): { provider: 'youtube' | 'vimeo'; id: string } | null {
@@ -19,6 +24,8 @@ export function videoEmbedUrl(url: string, play: EmbedPlay = {}): string | null 
   if (!video) return null
   const youtube = video.provider === 'youtube'
   const params = new URLSearchParams()
+  // Vimeo's "do not track": no cookies or viewing stats (YouTube's nocookie address does the same).
+  if (!youtube) params.set('dnt', '1')
   if (play.autoplay) params.set('autoplay', '1')
   if (play.autoplay === true) params.set(youtube ? 'mute' : 'muted', '1')
   if (play.loop) {
@@ -26,6 +33,7 @@ export function videoEmbedUrl(url: string, play: EmbedPlay = {}): string | null 
     // YouTube only loops a playlist: one of this video alone.
     if (youtube) params.set('playlist', video.id)
   }
+  if (play.controls !== undefined) params.set('controls', play.controls ? '1' : '0')
   const base = youtube
     ? `https://www.youtube-nocookie.com/embed/${video.id}`
     : `https://player.vimeo.com/video/${video.id}`

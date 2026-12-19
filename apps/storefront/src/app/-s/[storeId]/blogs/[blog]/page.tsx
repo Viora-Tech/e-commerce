@@ -102,5 +102,17 @@ export default async function BlogPage({ params, searchParams }: Params) {
     suffix: blog.templateSuffix,
     view: query.view,
     renderers: { MainBlog: () => main },
+    // The kit's blog blocks (`packages/blocks` → `sections/kit-added/pages.tsx`).
+    blogView: {
+      title: blog.title,
+      intro: blog.seoDescription ?? '',
+      path,
+      posts: cards,
+      tags: posts.tags,
+      tag: tag ?? null,
+      page,
+      pages,
+      schema: <JsonLd data={schema} />,
+    },
   })
 }

@@ -1,4 +1,4 @@
-/**
+/** SOURCE OF TRUTH: AWB change tests
  * A courier that moves a parcel to a new AWB (RapidShyp's schedule_pickup, order #2503, 28 Nov
  * 2026), and "Edit tracking" on a courier-booked shipment: the shipment takes the new AWB, its old
  * tracking is cleared, and the order says so.

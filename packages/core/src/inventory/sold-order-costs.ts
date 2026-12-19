@@ -14,7 +14,7 @@ import { InventoryError } from './levels'
 import { COSTED_STATUSES, landedCostByVariant } from './past-order-costs'
 
 /** Most lines the picker shows, newest first. */
-export const SOLD_LINES_MAX = 500
+const SOLD_LINES_MAX = 500
 
 export type SoldLineCost = {
   lineId: string

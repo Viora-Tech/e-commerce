@@ -1,5 +1,5 @@
 /** SOURCE OF TRUTH: REPLACEMENT_RULE, newMoney, newMoneyOf, newMoneyPaise, countsAsOrder,
- *   countsAsOrderOf, countsAsNewOrder
+ *   countsAsNewOrder
  * WHAT:  REPLACEMENT_RULE, the one rule every sales figure follows for an order marked as a
  *        replacement ("Mark as replacement", order/replacement.ts): each rupee counts once.
  *        `order.carried_over_paise` is how much of the replacement's total is the replaced
@@ -29,12 +29,6 @@ export const countsAsOrder: SQL<boolean> = sql<boolean>`(${order.carriedOverPais
 export const newMoneyOf = (alias: string, amount: SQLWrapper): SQL<number> => {
   const o = sql.raw(alias)
   return sql<number>`(case when ${o}.carried_over_paise is null then ${amount} else coalesce(${amount} - round(${amount}::numeric * ${o}.carried_over_paise / nullif(${o}.total_paise, 0))::int, 0) end)`
-}
-
-/** `countsAsOrder` for hand-written SQL that names the order row by an alias. */
-export const countsAsOrderOf = (alias: string): SQL<boolean> => {
-  const o = sql.raw(alias)
-  return sql<boolean>`(${o}.carried_over_paise is null or ${o}.carried_over_paise < ${o}.total_paise)`
 }
 
 /** `newMoney` for figures already read into code. */

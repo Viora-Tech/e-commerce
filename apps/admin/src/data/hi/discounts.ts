@@ -11,6 +11,7 @@ export default [
       `${active} चालू · ${scheduled} जल्द शुरू · पिछले 30 दिन में ${used} ऑर्डर पर डिस्काउंट लगा`,
     row: { edit: 'डिस्काउंट बदलें', copyCode: 'कोड कॉपी करें', codeCopied: 'कोड कॉपी हो गया' },
     comboCount: (n) => `${n} कॉम्बो`,
+    tierCount: (n) => `${n} टियर`,
     listSummary: {
       separator: ' • ',
       onProducts: (value, n) => `${n} प्रोडक्ट पर ${value}`,
@@ -108,7 +109,7 @@ export default [
       usedMax: 'ज़्यादा से ज़्यादा',
       limitReached: 'इस्तेमाल की सीमा पूरी',
       app: 'किस ऐप ने बनाया',
-      apps: { 'cart-upsell': 'कार्ट ड्रॉअर' },
+      apps: { 'cart-upsell': 'कार्ट ड्रॉअर', 'quantity-breaks': 'Quantity breaks' },
     },
     kind: { code: 'कोड', automatic: 'अपने-आप' },
     lifecycle: { active: 'चालू', scheduled: 'शेड्यूल', expired: 'खत्म', disabled: 'बंद' },
@@ -142,6 +143,10 @@ export default [
     managed: {
       body: 'यह डिस्काउंट कार्ट ड्रॉअर ऐप ने किसी इनाम या अपसेल के लिए बनाया है। इसे ऐप में बदलें, पब्लिश करने पर यह यहाँ बदल जाएगा।',
       link: 'कार्ट एडिटर खोलें',
+    },
+    managedDeal: {
+      body: 'यह डिस्काउंट Quantity breaks ऐप की एक डील का है, जो 2, 3 या ज़्यादा की कीमत तय करती है। डील वहाँ बदलें, यह यहाँ अपने आप बदल जाएगा।',
+      link: 'डील खोलें',
     },
     newTitle: 'डिस्काउंट बनाएं',
     newSummary: 'इसे सेट करें, फिर सेव करें।',

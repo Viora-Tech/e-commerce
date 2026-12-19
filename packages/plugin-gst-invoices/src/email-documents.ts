@@ -8,6 +8,7 @@
  *        that staff address, labelled a test copy, and nothing is noted on the order.
  * WHERE: `jobs.email` on the manifest (plugin.ts); queued by the API's gst-invoices routers.
  */
+import { siteConfig } from '@commerce/config/site'
 import { order, type StoreTx } from '@commerce/db'
 import { DocumentSnapshotSchema } from '@commerce/invoices'
 import type { AppHookContext } from '@commerce/plugins'
@@ -74,7 +75,7 @@ export async function invoicesToEmail(tx: StoreTx, orderId: string) {
   if (rows.length === 0) {
     throw new InvoiceError(
       'invalid',
-      'This order has no invoice PDF to email. An invoice recorded from outside Koomerce has none.',
+      `This order has no invoice PDF to email. An invoice recorded from outside ${siteConfig.brand.name} has none.`,
     )
   }
   return rows

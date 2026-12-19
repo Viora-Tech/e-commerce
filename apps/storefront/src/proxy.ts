@@ -17,7 +17,7 @@ import {
   storefrontFrameAncestors,
 } from './lib/csp'
 import { isDesignModeRequest } from './lib/design-mode-request'
-import { edgeCacheControl } from './lib/edge-cache'
+import { edgeCacheControl, isSharedPage } from './lib/edge-cache'
 import { honoPath, wantsHono } from './lib/hono-island/route'
 import { honoEnv, honoResting } from './lib/hono-island/state'
 import {
@@ -28,6 +28,13 @@ import {
   pickMarket,
   withoutMarketSegment,
 } from './lib/markets'
+import {
+  earlierCopy,
+  keptStamp,
+  mayShowEarlierCopy,
+  notePageCopy,
+  pageKey,
+} from './lib/page-copies'
 import {
   PLAIN_SKIP_HEADER,
   plainPath,
@@ -45,6 +52,7 @@ import {
 import { marketsOf, resolve, routeOwnHost, watchRouting } from './lib/proxy-hosts'
 import { honoPreviewMove, marketMove, orderTokenMove } from './lib/proxy-moves'
 import { finishPageResponse } from './lib/proxy-page-response'
+import { WARM_USER_AGENT } from './lib/recent-pages'
 import { redirectFor } from './lib/redirects'
 import { admission, busyResponse, isSpeculative, noteShed } from './lib/render-admission'
 import {
@@ -53,9 +61,11 @@ import {
   renderGate,
   renderPriority,
   SHOPPER_COOKIES,
+  SIGNED_IN_COOKIE,
 } from './lib/render-gate'
 import {
   DERIVED_HEADERS,
+  EARLIER_STAMP_HEADER,
   listingSearch,
   MISSING_ROUTE_HEADER,
   PASSWORD_PREFIX,
@@ -391,7 +401,32 @@ async function routeRequest(
   // A shed request that is not a plain HTML page (whose route can serve the cached parts and
   // answers a miss itself) or a Hono product page (another service) gets the busy page now.
   if (shed && !plain && !hono) return busyResponse(request.method)
-  if ((plain || hono) && shared) headers.set('x-edge-cache-control', shared)
+  // Right after a sale, a shared page's copy from before it, while the new one is drawn
+  // (`lib/page-copies.ts`). With none to show, this view draws the current one.
+  let earlier: string | null = null
+  if (
+    mayShowEarlierCopy({
+      method: request.method,
+      sharedPage: isSharedPage(pick.pathname),
+      personal: Boolean(preview) || locked || posted !== null || referred,
+      signedIn: request.cookies.has(SIGNED_IN_COOKIE),
+      savedMarket: pick.via === 'cookie' || pick.country !== (pick.market.countries[0] ?? ''),
+      sectionRendering:
+        request.nextUrl.searchParams.has('section_id') ||
+        request.nextUrl.searchParams.has('sections'),
+      otherService: hono,
+    }) &&
+    request.headers.get('user-agent') !== WARM_USER_AGENT
+  ) {
+    const key = pageKey({ host: host ?? hostname, path: request.nextUrl.pathname, listing })
+    earlier = earlierCopy(storeId, key)
+    if (earlier) headers.set(EARLIER_STAMP_HEADER, earlier)
+    else if (request.method === 'GET' && !shed && !isSpeculative(request.headers)) {
+      const stamp = keptStamp(storeId)
+      if (stamp) notePageCopy(storeId, key, stamp)
+    }
+  }
+  if ((plain || hono) && shared && !earlier) headers.set('x-edge-cache-control', shared)
   // A shared copy goes to visitors from every region, so where the banner depends on the region
   // it is drawn without one and the browser asks `/api/consent-region` (`lib/consent-cookie.ts`).
   if (shared && lock.bannerRegions === 'consent_required') headers.set(CONSENT_PENDING_HEADER, '1')
@@ -420,6 +455,7 @@ async function routeRequest(
     seoFile,
     referred,
     shared,
+    earlier: earlier !== null,
     handedBack,
   })
 }

@@ -5,6 +5,7 @@ import {
   variantOnPreorder,
 } from '@commerce/blocks'
 import { ProductOffers } from '@commerce/blocks/cart-upsell'
+import { QuantityBreakCards } from '@commerce/blocks/quantity-breaks'
 import { mainProductRichtext, productFieldsRichtext } from '@commerce/blocks/richtext-node'
 import { loadProductPageExtras } from '@commerce/core'
 import { seoProse, seoSnippet } from '@commerce/core/catalog'
@@ -15,6 +16,7 @@ import {
   type PreorderStoreSettings,
   parsePreorderStoreSettings,
 } from '@commerce/core/preorder'
+import { breaksPlacement, QUANTITY_BREAKS_BLOCK } from '@commerce/core/quantity-breaks-blocks'
 import { emiPlacement } from '@commerce/core/theme'
 import { numericId } from '@commerce/core/theme-import'
 import { store } from '@commerce/db'
@@ -32,6 +34,7 @@ import DeliveryEstimateWidget from '@/components/product/delivery-estimate'
 import EmiHint from '@/components/product/emi-hint'
 import EmiOffers from '@/components/product/emi-offers'
 import EmiOffersProvider from '@/components/product/emi-offers-provider'
+import LiquidQuantityBreaks from '@/components/product/liquid-quantity-breaks'
 import NotifyMeForm from '@/components/product/notify-me-form'
 import RecentlyViewed from '@/components/product/recently-viewed'
 import RecordView from '@/components/product/record-view'
@@ -52,6 +55,8 @@ import { emiConfigWhere } from '@/lib/emi-tiles'
 import { MARKET_HEADERS } from '@/lib/markets'
 import { storeOffersEmi, storeUpiDiscount } from '@/lib/payments'
 import { productForView } from '@/lib/product-view-props'
+import { addBreakAction, buyBreakNowAction } from '@/lib/quantity-break-actions'
+import { productBreaks } from '@/lib/quantity-breaks'
 import { policyPanels } from '@/lib/related'
 import { productReviews } from '@/lib/reviews'
 import {
@@ -247,7 +252,16 @@ export default async function ProductPage({ params, searchParams }: Params) {
   const variant = defaultVariant(product)
   const isPreorder = variantOnPreorder(product, variant)
   // Cart drawer & upsells app: quantity breaks and frequently bought together.
-  const cartOffers = await productCartOffers(storeId, product.id)
+  const ownOffers = await productCartOffers(storeId, product.id)
+  // Quantity breaks app: its deal's tier cards go above the buy buttons, and win over the Cart
+  // app's older quantity bars on the same product.
+  const breaks = await productBreaks(storeId, product)
+  const breaksLook = breaks && breaksPlacement(shownTheme.theme)
+  const breakActions = { add: addBreakAction, buyNow: buyBreakNowAction }
+  const cartOffers = ownOffers && {
+    ...ownOffers,
+    data: breaks ? { ...ownOffers.data, breaks: null } : ownOffers.data,
+  }
   const offers = cartOffers ? (
     <ProductOffers
       data={cartOffers.data}
@@ -290,7 +304,15 @@ export default async function ProductPage({ params, searchParams }: Params) {
       <RecordView handle={product.handle} />
     </>
   )
+  // The tier cards above the buy buttons, unless the merchant placed the app's own block.
+  let aboveBuy: ReactNode =
+    breaks && breaksLook ? (
+      <QuantityBreakCards {...breaks} look={breaksLook} actions={breakActions} />
+    ) : null
   const page = await renderTemplate(storeId, 'product', {
+    onSections: (types) => {
+      if (types.has(QUANTITY_BREAKS_BLOCK)) aboveBuy = null
+    },
     suffix: product.templateSuffix,
     sources: { productId: product.id },
     product,
@@ -302,6 +324,9 @@ export default async function ProductPage({ params, searchParams }: Params) {
       policyPanels: policies,
       upiDiscount: abroad || upiInOffers ? null : upiDiscount,
       UnderPrice: emiUnderPrice ? UnderPrice : undefined,
+      get aboveBuy() {
+        return aboveBuy
+      },
       belowBuy: cartOffers?.autoPlace ? offers : null,
       notify: bis.installed
         ? {
@@ -338,6 +363,7 @@ export default async function ProductPage({ params, searchParams }: Params) {
       // Loyalty points app's "Points on product" block counts from the default variant's price.
       loyalty: { pricePaise: variant?.pricePaise ?? null },
       cartOffers: cartOffers ? { ...cartOffers, onAdd: addOfferAction } : null,
+      quantityBreaks: breaks && { ...breaks, actions: breakActions },
     },
     renderers: {
       MainProduct: (s) => {
@@ -361,6 +387,7 @@ export default async function ProductPage({ params, searchParams }: Params) {
             policyPanels={policies}
             // EMI as the embed says (`emiUnderPrice`); delivery as `showDeliveryEstimate` says.
             UnderPrice={UnderPrice}
+            aboveBuy={aboveBuy}
             belowBuy={
               <>
                 <DeliveryEstimateWidget />
@@ -416,6 +443,13 @@ export default async function ProductPage({ params, searchParams }: Params) {
       {/* An imported theme's Judge.me review widget (an app block) draws our Reviews app here. */}
       {/* An imported theme's buy button gets the pre-order note its Shopify app printed. */}
       {product.preorder?.note ? <LiquidPreorderNote notes={liquidPreorderNotes(product)} /> : null}
+      {breaks ? (
+        <LiquidQuantityBreaks
+          {...breaks}
+          look={aboveBuy ? breaksLook : null}
+          actions={breakActions}
+        />
+      ) : null}
       {offers ? (
         <LiquidProductOffers autoPlace={cartOffers?.autoPlace === true}>
           {offers}

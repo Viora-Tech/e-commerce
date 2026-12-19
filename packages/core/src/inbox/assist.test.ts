@@ -1,5 +1,13 @@
 /** SOURCE OF TRUTH: Inbox staff AI help tests — WHAT: what the suggested replies and the summary read about a chat (the product page the shopper is on, the products the question names, team notes, orders with shipments only for a signed-in shopper and a member who may read orders, whether a reply is due) and what the customer panel shows of the shopper's activity (pages, product, location, phone) / WHY: an unverified email or a member without orders access must never put a shopper's orders in front of the AI. */
-import { createDb, customer, product, store, variant, withStore } from '@commerce/db'
+import {
+  createDb,
+  customer,
+  inboxKnowledge,
+  product,
+  store,
+  variant,
+  withStore,
+} from '@commerce/db'
 import { resetDb } from '@commerce/db/test'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
@@ -110,6 +118,28 @@ describe('inboxAssistContext', () => {
     expect(ctx.input.knowledge).toBe('We pack in 1 day.')
     // A guest's orders are never read, even with orders access.
     expect(ctx.input.orders).toBeNull()
+  })
+
+  it('gives the drafts store text found for the question, with its source, never from this chat', async () => {
+    const { storeId, say } = await setup()
+    await owner.insert(inboxKnowledge).values({
+      storeId,
+      title: 'Kurta sizes',
+      answer: 'Our kurtas run true to size; size M fits a 38 inch chest.',
+    })
+    const guest = { customerId: null, visitorKeyHash: hashChatToken(newChatToken()) }
+    const { conversation } = await say(guest, 'Which kurta size fits a 38 inch chest?')
+    const ctx = await inStore(storeId, (c) =>
+      inboxAssistContext(c, conversation.id, { ordersAllowed: false }),
+    )
+    expect(ctx.input.search?.[0]).toMatchObject({ source: 'Knowledge base', title: 'Kurta sizes' })
+    expect(ctx.sources[0]).toEqual({
+      kind: 'knowledge',
+      title: 'Kurta sizes',
+      adminPath: '/sales-channels/inbox/knowledge',
+    })
+    // The open chat's own question is not a "past reply".
+    expect(ctx.sources.some((s) => s.kind === 'reply')).toBe(false)
   })
 
   it('a staff reply means no reply is due; team notes reach the AI marked as notes', async () => {

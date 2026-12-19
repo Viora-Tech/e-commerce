@@ -4,6 +4,7 @@ import 'server-only'
 
 import { INDIAN_STATE_NAMES } from '@commerce/core'
 import { normaliseMobile } from '@commerce/core/accounts'
+import { logger } from '@commerce/observability/logging'
 import { headers } from 'next/headers'
 import { storePaymentProviders } from './payments'
 import { clientIp, rateLimited } from './rate-limit'
@@ -31,8 +32,8 @@ const clip = (v: unknown, max: number): string => (typeof v === 'string' ? v.sli
 
 /**
  * Checkout asks whether a lender (Snapmint) would offer this shopper EMI, so one it would turn
- * away is not shown the option. True whenever we cannot tell: over the rate limit, a provider
- * without the check, or the lender not answering in time (the provider fails open itself).
+ * away is told before paying. True whenever we cannot tell: over the rate limit, a provider
+ * without the check, or the lender giving no answer (logged, without the shopper's details).
  */
 export async function lenderVisibleAction(input: LenderVisibilityInput): Promise<boolean> {
   const phone = normaliseMobile(clip(input.phone, 20))
@@ -48,7 +49,7 @@ export async function lenderVisibleAction(input: LenderVisibilityInput): Promise
   if (!provider?.checkAvailability) return true
   const stateCode = clip(input.stateCode, 8)
   const name = clip(input.name, 200)
-  return provider.checkAvailability({
+  const asked = provider.checkAvailability({
     amountPaise: Math.max(0, Math.round(Number(input.amountPaise) || 0)),
     customer: { name, email: clip(input.email, 200) || undefined, phone, ip },
     shipping: {
@@ -61,5 +62,13 @@ export async function lenderVisibleAction(input: LenderVisibilityInput): Promise
       postalCode: clip(input.pincode, 10),
       country: 'IN',
     },
+  })
+  return asked.catch((err: unknown) => {
+    logger.warn('lender visibility check gave no answer', {
+      storeId,
+      providerId: input.providerId,
+      reason: err instanceof Error ? err.message : String(err),
+    })
+    return true
   })
 }

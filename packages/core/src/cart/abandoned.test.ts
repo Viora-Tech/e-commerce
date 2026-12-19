@@ -276,3 +276,100 @@ describe('abandoned carts', () => {
     expect(second).toEqual([])
   })
 })
+
+describe('the shopper ordered from another cart (live #2606, #2607, 17 Dec)', () => {
+  /** A real order from another tab, market domain or the UPI flow: no `cartId` of this cart. */
+  async function orderElsewhere(
+    storeId: string,
+    minutesAgo: number,
+    contact: { email?: string; phone?: string },
+    extra: { status?: 'open' | 'cancelled'; number?: number } = {},
+  ) {
+    await owner.insert(order).values({
+      storeId,
+      number: extra.number ?? 1,
+      subtotalPaise: 100000,
+      totalPaise: 100000,
+      status: extra.status ?? 'open',
+      paymentMethod: 'manual',
+      email: contact.email ?? null,
+      phone: contact.phone ?? null,
+      placedAt: new Date(Date.now() - minutesAgo * 60_000),
+    })
+  }
+  const list = (storeId: string) =>
+    withStore(app, storeId, (tx) => listAbandoned({ storeId, tx }, { page: 1, perPage: 10 }))
+  const due = (storeId: string) =>
+    withStore(app, storeId, (tx) =>
+      cartsAwaitingRecovery({ storeId, tx }, { afterMs: ABANDONED_AFTER_MS }),
+    )
+
+  it('leaves out and never nudges a checkout the shopper left before ordering elsewhere', async () => {
+    const { storeId, variantId } = await seed()
+    await quietCart(storeId, variantId, 180, 'shopper@example.in')
+    // Same shopper, typed in another case, ordered after leaving the cart.
+    await orderElsewhere(storeId, 120, { email: 'Shopper@Example.in' })
+
+    expect((await list(storeId)).items).toEqual([])
+    const stats = await withStore(app, storeId, (tx) => abandonedStats({ storeId, tx }))
+    expect(stats.carts).toBe(0)
+    expect(await due(storeId)).toEqual([])
+  })
+
+  it('matches the shopper by phone too', async () => {
+    const { storeId, variantId } = await seed()
+    const at = new Date(Date.now() - 180 * 60_000)
+    await withStore(app, storeId, async (tx) => {
+      const ctx = { storeId, tx }
+      const cartId = await createCart(ctx)
+      await addToCart(ctx, cartId, variantId, 1)
+      await captureCartContact(ctx, cartId, { phone: '9876543210' })
+      await tx.update(cart).set({ updatedAt: at, createdAt: at }).where(eq(cart.id, cartId))
+    })
+    await orderElsewhere(storeId, 60, { phone: '9876543210' })
+    expect((await list(storeId)).items).toEqual([])
+  })
+
+  it('still lists a checkout left after an earlier order, or when that order was cancelled', async () => {
+    const { storeId, variantId } = await seed()
+    const later = await quietCart(storeId, variantId, 180, 'repeat@example.in')
+    await orderElsewhere(storeId, 300, { email: 'repeat@example.in' })
+    const cancelled = await quietCart(storeId, variantId, 180, 'cancel@example.in')
+    await orderElsewhere(
+      storeId,
+      60,
+      { email: 'cancel@example.in' },
+      { status: 'cancelled', number: 2 },
+    )
+
+    const ids = (await list(storeId)).items.map((c) => c.id).sort()
+    expect(ids).toEqual([later, cancelled].sort())
+    expect((await due(storeId)).map((c) => c.id).sort()).toEqual([later, cancelled].sort())
+  })
+
+  it('ignores an order with the same email in another store', async () => {
+    const { storeId, variantId } = await seed()
+    const id = await quietCart(storeId, variantId, 180, 'shared@example.in')
+    const [other] = await owner.insert(store).values({ slug: 'o', name: 'O' }).returning()
+    await orderElsewhere(other?.id as string, 60, { email: 'shared@example.in' })
+    expect((await list(storeId)).items.map((c) => c.id)).toEqual([id])
+  })
+
+  it('counts an order placed after the reminder as recovered, and hides one placed before it', async () => {
+    const { storeId, variantId } = await seed()
+    const won = await quietCart(storeId, variantId, 300, 'won@example.in')
+    const late = await quietCart(storeId, variantId, 300, 'late@example.in')
+    const reminded = new Date(Date.now() - 240 * 60_000)
+    await owner.update(cart).set({ recoverySentAt: reminded }).where(eq(cart.id, won))
+    await owner.update(cart).set({ recoverySentAt: reminded }).where(eq(cart.id, late))
+    await orderElsewhere(storeId, 120, { email: 'won@example.in' })
+    // Ordered before the (pointless) reminder went out: never abandoned.
+    await orderElsewhere(storeId, 270, { email: 'late@example.in' }, { number: 2 })
+
+    const { items } = await list(storeId)
+    expect(items).toMatchObject([{ id: won, recovered: true }])
+    const stats = await withStore(app, storeId, (tx) => abandonedStats({ storeId, tx }))
+    expect(stats.recovered).toBe(1)
+    expect(stats.carts).toBe(1)
+  })
+})

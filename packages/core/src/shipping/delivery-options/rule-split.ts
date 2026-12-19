@@ -21,7 +21,7 @@ import { type ProviderAnswer, type Route, routesFromAnswers, selectorMatches } f
 import { type CartItemFacts, matchRules } from './rules'
 
 /** The option a split is decided for: the courier list's, else the first enabled Standard one. */
-export function ruleSplitOption(
+function ruleSplitOption(
   config: Pick<DeliveryConfig, 'layout' | 'options'>,
 ): DeliveryOption | null {
   const sorted = [...config.options].sort((a, b) => a.position - b.position)

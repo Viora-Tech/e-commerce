@@ -19,6 +19,12 @@ export type BlocksTextProps = {
 const DOT =
   "flex items-center gap-2 before:size-1.5 before:shrink-0 before:rounded-full before:bg-current before:content-[''] motion-safe:before:animate-[pulse_2.6s_ease-in-out_infinite]"
 
+/**
+ * Bullets and numbers for the toolbar's lists. `!`: the theme's base reset (`styles/base.css`,
+ * `ul, ol { list-style: none }` and `* { margin: 0 }`) is not in a layer, so it beats a plain utility.
+ */
+const LISTS = '[&_li]:ml-5! [&_ol]:list-decimal! [&_ul]:list-disc!'
+
 const TONE = {
   muted: '',
   full: 'text-(--foreground)',
@@ -40,7 +46,7 @@ export default function BlocksText({ id, body, preset, tone, look, dot }: Blocks
   return (
     <div
       data-block-id={id}
-      className={`${classes} [&_a]:underline [&_p]:m-0 [&_p+p]:mt-2${dot ? ` ${DOT}` : ''}`}
+      className={`${classes} ${LISTS} [&_a]:underline [&_p]:m-0 [&_p+p]:mt-2${dot ? ` ${DOT}` : ''}`}
     >
       <RichCopy value={body} />
     </div>

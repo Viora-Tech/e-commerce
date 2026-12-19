@@ -3,6 +3,7 @@ import { accountRouter } from './account'
 import { activityRouter } from './activity'
 import { activityLogRouter } from './activity-log'
 import { affiliatesRouter } from './affiliates'
+import { aftercareRouter } from './aftercare'
 import { aiRouter } from './ai'
 import { analyticsRouter } from './analytics'
 import { apiAccessRouter } from './api-access'
@@ -46,6 +47,7 @@ import { marketsRouter } from './markets'
 import { mediaRouter } from './media'
 import { meilisearchRouter } from './meilisearch'
 import { metaobjectsRouter } from './metaobjects'
+import { mobileAuthRouter } from './mobile-auth'
 import { monthlyExpensesRouter } from './monthly-expenses'
 import { navigationRouter } from './navigation'
 import { notificationsRouter } from './notifications'
@@ -62,6 +64,7 @@ import { productsRouter } from './products'
 import { profitCostsRouter } from './profit-costs'
 import { purchaseDocumentsRouter } from './purchase-documents'
 import { inboundShipmentsRouter, purchaseChargesRouter, suppliersRouter } from './purchasing'
+import { quantityBreaksRouter } from './quantity-breaks'
 import { reauthRouter } from './reauth'
 import { redirectsRouter } from './redirects'
 import { returnsRouter } from './returns'
@@ -71,6 +74,7 @@ import { salesChannelsRouter } from './sales-channels'
 import { searchRouter } from './search'
 import { searchConsoleRouter } from './search-console'
 import { seoRouter } from './seo'
+import { serialsRouter } from './serials'
 import { shipmentsRouter } from './shipments'
 import { shippingRouter } from './shipping'
 import { shopifyImportRouter } from './shopify-import'
@@ -90,6 +94,7 @@ export const appRouter = {
   me: protectedProcedure.handler(({ context }) => context.session),
   account: accountRouter,
   reauth: reauthRouter,
+  mobileAuth: mobileAuthRouter,
   store: storeRouter,
   storeData: storeDataRouter,
   appearance: appearanceRouter,
@@ -115,6 +120,8 @@ export const appRouter = {
   seo: seoRouter,
   orders: ordersRouter,
   returns: returnsRouter,
+  aftercare: aftercareRouter,
+  serials: serialsRouter,
   shipments: shipmentsRouter,
   shipping: shippingRouter,
   payments: paymentsRouter,
@@ -147,6 +154,7 @@ export const appRouter = {
   codRto: codRtoRouter,
   loyalty: loyaltyRouter,
   cartUpsell: cartUpsellRouter,
+  quantityBreaks: quantityBreaksRouter,
   deliveryOptions: deliveryOptionsRouter,
   platformApps: platformAppsRouter,
   backInStock: backInStockRouter,

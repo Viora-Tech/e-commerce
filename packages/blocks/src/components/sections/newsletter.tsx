@@ -18,7 +18,7 @@ type NewsletterProps = {
   text: ReactNode
   button: ReactNode
   reassurance?: ReactNode
-  /** What to hear about, as chips. Sent along as `interest` fields; the action keeps only the email today. */
+  /** What to hear about, as chips. Sent along as `interest` fields; confirming adds `interest:<tag>` customer tags. */
   interests?: { label: ReactNode; tag: string }[] | undefined
   reasons?: { icon: IconName; text: ReactNode }[] | undefined
   action?: NewsletterAction | undefined

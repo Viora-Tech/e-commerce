@@ -479,6 +479,7 @@ export const createOrder: WorkflowStep<State> = {
       orderId: o.id,
       orderNumber,
       totalPaise,
+      pricing,
       balanceDuePaise,
       depositPaise,
       ...(draft && draftNumber !== null ? { draft: { ...draft, draftNumber } } : {}),

@@ -6,7 +6,7 @@ import { C, kf, kitBlock, segments, text, yesNo } from './blocks-kit-fields'
 import type { CollectionLoader } from './library'
 
 /** The most products one count asks the loader for (the Zero Drift strip's limit too). */
-export const STOCK_SAMPLE = 250
+const STOCK_SAMPLE = 250
 
 /**
  * How many products of a collection are in stock: the store's own count when the config has one
@@ -29,7 +29,7 @@ export function stockCounter(load: ProductLoader | undefined, count?: ProductCou
 }
 
 /** Every product of a collection: the store's count, else the collection loader's. */
-export function productCounter(load: CollectionLoader | undefined, count?: ProductCountLoader) {
+function productCounter(load: CollectionLoader | undefined, count?: ProductCountLoader) {
   return async (collection: string): Promise<number> => {
     if (!collection) return 0
     try {

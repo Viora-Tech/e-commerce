@@ -11,13 +11,16 @@ import { order, withStore } from '@commerce/db'
 import { eq } from 'drizzle-orm'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import AftercareCard from '@/components/account/aftercare-card'
 import OrderDetail from '@/components/account/order-detail'
+import RequestsCard from '@/components/account/requests-card'
 import ReturnsCard from '@/components/account/returns-card'
 import BalanceDue from '@/components/checkout/balance-due'
-import { accountContent } from '@/data/account'
+import { accountContent, formatAccountDate } from '@/data/account'
 import { storeTimeZone } from '@/lib/account'
 import { requireCustomer } from '@/lib/customer-session'
 import { db } from '@/lib/db'
+import { orderAftercare } from '@/lib/order-aftercare'
 import { storeCheckoutMethods } from '@/lib/payments'
 import { balanceView, storePreorderPolicy } from '@/lib/preorder'
 import { inStore } from '@/lib/store-context'
@@ -44,12 +47,14 @@ export default async function AccountOrderPage({ params, searchParams }: OrderPa
     // A deposit pre-order with its balance still owed gets the "Pay balance" block.
     const [raw] =
       found.balanceDuePaise > 0 ? await tx.select().from(order).where(eq(order.id, found.id)) : []
+    const returns = await orderReturnState({ storeId, tx }, found.id)
     return {
       order: found,
       timeZone: await storeTimeZone(tx, storeId),
       methodLabel: methods.find((m) => m.id === found.paymentMethod)?.label ?? null,
       balance: raw ? balanceView(raw, await storePreorderPolicy(tx, storeId)) : null,
-      returns: await orderReturnState({ storeId, tx }, found.id),
+      returns,
+      aftercare: returns ? await orderAftercare({ storeId, tx }, found.id, returns) : null,
     }
   })
   if (!data) notFound()
@@ -71,21 +76,58 @@ export default async function AccountOrderPage({ params, searchParams }: OrderPa
     },
     data.order.id,
   )
+  const { aftercare, returns, timeZone } = data
+  const returnUntil = returns?.eligibility.open ? returns.eligibility.closesAt : null
+  // Exchanges or claims are on: the two choices take the place of the one return button.
+  const choices =
+    aftercare && (returnUntil || aftercare.exchangeClosesAt || aftercare.covered.length > 0)
+  const asked = (aftercare?.requests.length ?? 0) > 0
+  const plain = (!choices && !asked) || returns?.returns.some((r) => r.kind === 'return')
+  // An exchanged or claimed item reached the shopper first: its way back is not a failed delivery.
+  const shown: typeof data.order =
+    asked && data.order.shipment === 'rto' ? { ...data.order, shipment: 'delivered' } : data.order
   return (
     <OrderDetail
-      order={data.order}
+      order={shown}
       timeZone={data.timeZone}
       paymentMethodLabel={data.methodLabel}
       links={links}
       reorderEmpty={query.reorder === 'none'}
       returns={
-        data.returns ? (
-          <ReturnsCard
-            state={data.returns}
-            orderNumber={data.order.number}
-            timeZone={data.timeZone}
-            justSent={query.return === 'sent'}
-          />
+        returns ? (
+          <>
+            {choices ? (
+              <AftercareCard
+                orderNumber={data.order.number}
+                returnUntil={returnUntil ? formatAccountDate(returnUntil, timeZone) : null}
+                exchangeUntil={
+                  aftercare.exchangeClosesAt
+                    ? formatAccountDate(aftercare.exchangeClosesAt, timeZone)
+                    : null
+                }
+                covered={aftercare.covered.map((l) => ({
+                  title: l.title,
+                  until: formatAccountDate(l.endsAt, timeZone),
+                }))}
+              />
+            ) : null}
+            {aftercare && aftercare.requests.length > 0 ? (
+              <RequestsCard
+                requests={aftercare.requests}
+                orderNumber={data.order.number}
+                timeZone={timeZone}
+              />
+            ) : null}
+            {plain ? (
+              <ReturnsCard
+                state={returns}
+                orderNumber={data.order.number}
+                timeZone={timeZone}
+                justSent={query.return === 'sent'}
+                listOnly={Boolean(choices) || asked}
+              />
+            ) : null}
+          </>
         ) : null
       }
       balance={

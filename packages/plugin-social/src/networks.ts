@@ -1,4 +1,5 @@
 /** SOURCE OF TRUTH: the Instagram and Facebook publish calls — WHAT: Instagram's container → status → media_publish flow (single picture or carousel) and a Facebook Page photo or multi-photo post / WHY: our scheduler decides when; these only say how, so every network behaves the same */
+import { CommerceError } from '@commerce/core/errors'
 import type { GraphClient } from './graph'
 import { MetaGraphError } from './meta-error'
 
@@ -17,10 +18,9 @@ export type PublishResult =
   | { state: 'not_ready'; containerId: string; usage: number }
 
 /** Instagram said the container failed or expired (after 24 hours): make a new one. */
-export class ContainerGoneError extends Error {
+export class ContainerGoneError extends CommerceError {
   constructor(readonly status: string) {
-    super(`Instagram container ${status}`)
-    this.name = 'ContainerGoneError'
+    super('CONTAINER_GONE', `Instagram container ${status}`)
   }
 }
 

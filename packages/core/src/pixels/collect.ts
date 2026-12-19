@@ -46,7 +46,7 @@ export type PixelBeacon = {
 }
 
 /** Longest search text sent to Meta. */
-export const PIXEL_SEARCH_MAX = 100
+const PIXEL_SEARCH_MAX = 100
 
 function searchStringOf(name: PixelEventName, raw: unknown): string | null {
   if (name !== 'Search' || typeof raw !== 'string') return null

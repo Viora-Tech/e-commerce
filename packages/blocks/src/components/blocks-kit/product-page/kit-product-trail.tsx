@@ -8,21 +8,30 @@ type KitProductTrailProps = {
   collection?: ProductDetail['collection']
   /** The collection page itself, when there is no product. */
   listing?: BlocksBrowseView | undefined
+  /** A content page's or blog's own name, straight after Home. */
+  page?: string | undefined
 }
 
 type Step = { label: string; href?: string | undefined }
 
 /** Home, the product's collection and its name, over the page; on a collection page its own name. */
-export default function KitProductTrail({ product, collection, listing }: KitProductTrailProps) {
+export default function KitProductTrail({
+  product,
+  collection,
+  listing,
+  page,
+}: KitProductTrailProps) {
   // Render logic
-  const middle: Step[] = !product
-    ? [{ label: kitProductContent.trail.collections, href: '/collections' }]
-    : collection
-      ? [{ label: collection.title, href: collection.url }]
-      : product.productType
-        ? [{ label: product.productType }]
-        : []
-  const name = product?.title ?? listing?.title ?? ''
+  const middle: Step[] = page
+    ? []
+    : !product
+      ? [{ label: kitProductContent.trail.collections, href: '/collections' }]
+      : collection
+        ? [{ label: collection.title, href: collection.url }]
+        : product.productType
+          ? [{ label: product.productType }]
+          : []
+  const name = page ?? product?.title ?? listing?.title ?? ''
 
   return (
     <div

@@ -110,7 +110,7 @@ export default function MinimalTemplate(props: TemplateProps & { fontFamily: str
 
         <View style={{ flexDirection: 'row', borderBottomWidth: 0.5, borderColor: RULE }}>
           <View style={{ ...cellPad, flex: 1, gap: 4 }}>
-            <Text style={{ color: MUTED }}>From</Text>
+            <Text style={{ color: MUTED }}>{view.sellerLabel ?? 'From'}</Text>
             <PartyLines party={doc.seller} showGstin muted={MUTED} />
           </View>
           <View style={{ ...cellPad, flex: 1, gap: 4, borderLeftWidth: 0.5, borderColor: RULE }}>
@@ -184,7 +184,7 @@ export default function MinimalTemplate(props: TemplateProps & { fontFamily: str
             ) : null}
             {doc.reason ? (
               <View style={{ ...cellPad, gap: 2, borderTopWidth: 0.5, borderColor: RULE }}>
-                <Text>Reason</Text>
+                <Text>{view.reasonLabel}</Text>
                 <Text style={{ fontSize: 7, color: MUTED }}>{doc.reason}</Text>
               </View>
             ) : null}
@@ -202,7 +202,7 @@ export default function MinimalTemplate(props: TemplateProps & { fontFamily: str
             ) : null}
           </View>
           <View style={{ width: '45%' }}>
-            {f.signature && view.taxDocument ? (
+            {view.signed ? (
               <View
                 style={{
                   ...cellPad,

@@ -302,11 +302,17 @@ describe('RapidshypProvider createShipment (wrapper API)', () => {
 
     const paths = f.calls.map((c) => c.url.pathname.split('/').pop())
     // Never the wrapper: it books by the account's courier priority (Amazon Shipping, 14 Nov).
-    expect(paths).toEqual(['create_order', 'assign_awb', 'schedule_pickup', 'generate_label'])
+    expect(paths).toEqual([
+      'create_order',
+      'get_orders_info', // the weight RapidShyp applied (#2614)
+      'assign_awb',
+      'schedule_pickup',
+      'generate_label',
+    ])
     const create = JSON.parse(f.calls[0]?.init?.body as string)
     expect(create).toMatchObject({ orderId: '2471', storeName: 'DEFAULT' })
     expect(create).not.toHaveProperty('courierCode')
-    expect(JSON.parse(f.calls[1]?.init?.body as string)).toEqual({
+    expect(JSON.parse(f.calls[2]?.init?.body as string)).toEqual({
       shipment_id: 'ship-1',
       courier_code: 'BD',
     })
@@ -350,12 +356,17 @@ describe('RapidshypProvider createShipment (wrapper API)', () => {
     })
     expect(r.waybill).toBe('BD-7')
     const paths = f.calls.map((c) => c.url.pathname.split('/').pop())
-    expect(paths.slice(0, 3)).toEqual(['create_order', 'approve_orders', 'assign_awb'])
+    expect(paths.slice(0, 4)).toEqual([
+      'create_order',
+      'approve_orders',
+      'get_orders_info',
+      'assign_awb',
+    ])
     expect(JSON.parse(f.calls[1]?.init?.body as string)).toEqual({
       order_id: ['2471'],
       store_name: 'DEFAULT',
     })
-    expect(JSON.parse(f.calls[2]?.init?.body as string)).toEqual({
+    expect(JSON.parse(f.calls[3]?.init?.body as string)).toEqual({
       shipment_id: 'S26109999',
       courier_code: 'BD',
     })
@@ -535,7 +546,7 @@ describe('RapidshypProvider createShipment (wrapper API)', () => {
       pushed: { externalOrderId: '2088', externalShipmentId: 'ship-88' },
     })
     const paths = f.calls.map((c) => c.url.pathname.split('/').pop())
-    expect(paths.slice(0, 2)).toEqual(['order_update', 'assign_awb'])
+    expect(paths.slice(0, 3)).toEqual(['order_update', 'get_orders_info', 'assign_awb'])
     expect(JSON.parse(f.calls[0]?.init?.body as string)).toEqual({
       orderId: '2088',
       store_name: 'DEFAULT',
@@ -858,6 +869,7 @@ describe('RapidshypProvider order ids', () => {
         'track_order',
         'order_update',
         'approve_orders',
+        'get_orders_info', // the weight (#2614)
         'assign_awb',
         'schedule_pickup',
         'generate_label',
@@ -1017,6 +1029,7 @@ describe('RapidshypProvider order ids', () => {
           'create_order',
           'get_orders_info',
           'order_update',
+          'get_orders_info', // the weight (#2614)
           'assign_awb',
           'schedule_pickup',
           'generate_label',
@@ -1217,7 +1230,12 @@ describe('RapidshypProvider order ids', () => {
           ...finish,
         })
         expect((await book(f.impl)).waybill).toBe('SF-1')
-        expect(paths(f).slice(4, 7)).toEqual(['order_update', 'approve_orders', 'assign_awb'])
+        expect(paths(f).slice(4, 8)).toEqual([
+          'order_update',
+          'approve_orders',
+          'get_orders_info',
+          'assign_awb',
+        ])
         const assign = f.calls.find((c) => c.url.pathname.endsWith('/assign_awb'))
         expect(JSON.parse(assign?.init?.body as string)).toMatchObject({ shipment_id: 'S-up' })
       })
@@ -1252,6 +1270,7 @@ describe('RapidshypProvider order ids', () => {
           'order_update',
           'approve_orders',
           'get_orders_info',
+          'get_orders_info', // the weight (#2614)
           'assign_awb',
           'schedule_pickup',
           'generate_label',
@@ -1473,6 +1492,27 @@ describe('RapidshypProvider cancel', () => {
     )
     expect(err.message).toContain('Unable to Process cancellation at courier end')
     expect(f.calls.filter((c) => c.url.pathname.endsWith('/cancel_order'))).toHaveLength(1)
+  })
+
+  it('a shipment already cancelled in the panel: names the choice in the cancel box (19 Dec 2026)', async () => {
+    const f = fakeFetch({
+      '/rapidshyp/apis/v1/track_order': () =>
+        json({ success: false, remarks: 'Tracking data not found for your request.' }, 400),
+      '/rapidshyp/apis/v1/cancel_order': () =>
+        json({ status: false, remarks: 'Failure Response from BlueDart Tracking Service' }),
+    })
+    const p = new RapidshypProvider({ ...config, fetchImpl: f.impl })
+    const error = (await p
+      .cancel('2614', { waybill: '90775800570', providerRef: '2614' })
+      .catch((e: unknown) => e)) as CourierError
+    // Still a refusal: a live parcel during a tracking outage answers the same.
+    expect(error).toBeInstanceOf(CourierError)
+    expect(error.kind).toBe('rejected')
+    expect(error.message).toContain(
+      'If you already cancelled it in RapidShyp, choose "Already cancelled on the courier’s app" in the cancel box.',
+    )
+    expect(error.message).toContain('Tracking data not found for your request.')
+    expect(error.message).toContain('Failure Response from BlueDart Tracking Service')
   })
 
   it('cancels anyway when de-allocate fails but cancel goes through', async () => {

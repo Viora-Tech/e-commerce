@@ -21,11 +21,37 @@ function combinable(a: DiscountRule, b: DiscountRule): boolean {
 const worth = (o: Applied, cart: DiscountCart): number =>
   o.amountPaise + (o.freeShipping ? (cart.shippingPaise ?? 0) : 0)
 
+/** The products a quantity-tier discount prices in this cart; null for any other discount. */
+const tieredProducts = (o: Applied): string[] | null =>
+  o.tierGroups ? o.tierGroups.flatMap((g) => (g.amountPaise > 0 ? g.productIds : [])) : null
+
+/**
+ * Quantity-tier discounts on different products apply side by side: each product page promised
+ * its own price. They count as one product discount, so when another automatic product discount
+ * is worth more than all of them together, that one is kept instead (and the other way round).
+ */
+function settleTiered(ranked: Applied[]): Applied[] {
+  const priced = new Set<string>()
+  const tiered: Applied[] = []
+  for (const o of ranked) {
+    const ids = tieredProducts(o)
+    if (!ids || ids.some((id) => priced.has(id))) continue
+    for (const id of ids) priced.add(id)
+    tiered.push(o)
+  }
+  if (tiered.length === 0) return ranked
+  const isProduct = (o: Applied) => discountClass(o.discount) === 'products'
+  const best = ranked.find((o) => isProduct(o) && !o.tierGroups)
+  const sum = tiered.reduce((n, o) => n + o.amountPaise, 0)
+  const keep = best && best.amountPaise > sum ? [best] : tiered
+  return ranked.filter((o) => !isProduct(o) || keep.includes(o))
+}
+
 /**
  * The discounts that apply together. The shopper's code (when it applies) is always kept;
  * otherwise the most valuable automatic discount leads. Others join, most valuable first,
  * while they combine with everything already chosen, one per class (product, order,
- * shipping). An order discount then works on what the product discount left, as Shopify
+ * shipping; quantity tiers on different products count as one, `settleTiered`). An order discount then works on what the product discount left, as Shopify
  * applies them. One discount comes back unchanged; several merge into one outcome whose
  * `parts` list each, with `discount` the first.
  */
@@ -35,12 +61,15 @@ export function combineDiscounts(
   automatic: Applied[],
   contexts: Map<string, DiscountContext>,
 ): Applied | null {
-  const ranked = [...automatic].sort((a, b) => worth(b, cart) - worth(a, cart))
+  const ranked = settleTiered([...automatic].sort((a, b) => worth(b, cart) - worth(a, cart)))
   const chosen: Applied[] = []
   const taken = new Set<DiscountClass>()
+  const besideTiers = (o: Applied) =>
+    o.tierGroups !== undefined &&
+    chosen.every((c) => discountClass(c.discount) !== 'products' || c.tierGroups)
   for (const o of code ? [code, ...ranked] : ranked) {
     const cls = discountClass(o.discount)
-    if (taken.has(cls)) continue
+    if (taken.has(cls) && !besideTiers(o)) continue
     if (!chosen.every((c) => combinable(c.discount, o.discount))) continue
     chosen.push(o)
     taken.add(cls)

@@ -2,10 +2,13 @@
 import type { BundleItem, ProductOffersData, QuantityBreakData } from '@commerce/blocks/cart-upsell'
 import type { StoreContext } from '../context'
 import { breakPrices, bundlePrice } from './offers'
+import { productCards } from './product-cards'
 import type { CartDrawerConfig } from './schemas'
-import { productCards } from './view'
 
-/** The offers on `productId`'s page; null when it has none. */
+/**
+ * The offers on `productId`'s page; null when it has none. In stock only: a pre-order's line may
+ * be priced by its campaign, not at the list price the offer's total is worked out from.
+ */
 export async function productOffersView(
   ctx: StoreContext,
   config: CartDrawerConfig,

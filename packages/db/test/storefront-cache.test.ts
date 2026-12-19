@@ -1,10 +1,10 @@
 import { eq, sql } from 'drizzle-orm'
 import postgres from 'postgres'
-import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createDb } from '../src/client'
 import { navigationMenu } from '../src/content-schema'
 import { pixelConnection } from '../src/pixel-schema'
-import { store } from '../src/schema'
+import { discount, inventoryLevel, product, store, variant } from '../src/schema'
 import {
   announceStorefrontStart,
   listenStorefrontCache,
@@ -13,6 +13,7 @@ import {
   STOREFRONT_CACHE_EXEMPT,
   STOREFRONT_CACHE_SOFT_TABLES,
   STOREFRONT_CACHE_TABLES,
+  STOREFRONT_LISTENER_NAME,
 } from '../src/storefront-cache'
 import { theme, themeFile, themeTemplate } from '../src/theme-schema'
 import { withStore } from '../src/with-store'
@@ -92,7 +93,7 @@ describe('storefront cache notifications', () => {
       }),
     )
     expect(got).toEqual([storeId])
-    expect(parseStorefrontCachePayload(got[0] as string)).toEqual({ storeId, soft: false })
+    expect(parseStorefrontCachePayload(got[0] as string)).toEqual({ storeId, kind: 'hard' })
   })
 
   it('sending a pixel event notifies nobody, changing the pixel does', async () => {
@@ -191,6 +192,114 @@ describe('storefront cache notifications', () => {
   })
 })
 
+describe('stock notifications (0303)', () => {
+  let storeId: string
+  let levelId: string
+  let discountId: string
+  const open: postgres.Sql[] = []
+
+  /** A process listening under `name`, as the code before (or after) 0303 does. */
+  const listenAs = async (name: string) => {
+    const sql = postgres(process.env.DATABASE_URL as string, {
+      max: 1,
+      connection: { application_name: name },
+    })
+    open.push(sql)
+    await sql`select 1`
+  }
+
+  beforeEach(async () => {
+    await resetDb(owner)
+    const [s] = await owner.insert(store).values({ slug: 'a', name: 'Store A' }).returning()
+    storeId = s?.id as string
+    const [p] = await owner
+      .insert(product)
+      .values({ storeId, handle: 'mouse', title: 'Mouse', status: 'active' })
+      .returning()
+    const [v] = await owner
+      .insert(variant)
+      .values({ storeId, productId: p?.id as string, title: 'Black', pricePaise: 1000 })
+      .returning()
+    const [l] = await owner
+      .insert(inventoryLevel)
+      .values({ storeId, variantId: v?.id as string, onHand: 5 })
+      .returning()
+    levelId = l?.id as string
+    const [d] = await owner
+      .insert(discount)
+      .values({
+        storeId,
+        title: '5%',
+        kind: 'automatic',
+        method: 'percent',
+        value: 5,
+        usageLimit: 3,
+      })
+      .returning()
+    discountId = d?.id as string
+  })
+
+  afterEach(async () => {
+    await Promise.all(open.splice(0).map((sql) => sql.end()))
+  })
+
+  // Through the app's own role, as the shop writes.
+  const sell = () =>
+    withStore(app, storeId, (tx) =>
+      tx
+        .update(inventoryLevel)
+        .set({ reserved: sql`${inventoryLevel.reserved} + 1` })
+        .where(eq(inventoryLevel.id, levelId)),
+    )
+  const setDiscount = (values: Partial<typeof discount.$inferInsert>) =>
+    withStore(app, storeId, (tx) =>
+      tx.update(discount).set(values).where(eq(discount.id, discountId)),
+    )
+
+  it('a stock write says so once every listener understands it', async () => {
+    await listenAs(STOREFRONT_LISTENER_NAME)
+    expect(await notificationsDuring(sell)).toEqual([`${storeId}:stock`])
+  })
+
+  it('sends the plain id while a process of the older code listens, in any deploy order', async () => {
+    // Nobody yet, then only old code, then old and new side by side.
+    expect(await notificationsDuring(sell)).toEqual([storeId])
+    await listenAs('storefront-cache')
+    expect(await notificationsDuring(sell)).toEqual([storeId])
+    await listenAs(STOREFRONT_LISTENER_NAME)
+    expect(await notificationsDuring(sell)).toEqual([storeId])
+    // The old one is stopped: from the next write on, the new message.
+    await open.shift()?.end()
+    expect(await notificationsDuring(sell)).toEqual([`${storeId}:stock`])
+  })
+
+  it('a price edit in the same transaction as a stock write is still heard as an edit', async () => {
+    await listenAs(STOREFRONT_LISTENER_NAME)
+    const got = await notificationsDuring(() =>
+      withStore(app, storeId, async (tx) => {
+        await tx.update(inventoryLevel).set({ onHand: 9 }).where(eq(inventoryLevel.id, levelId))
+        await tx.update(variant).set({ pricePaise: 900 })
+      }),
+    )
+    expect(got.sort()).toEqual([storeId, `${storeId}:stock`])
+  })
+
+  it('a counted discount use is a stock change until it uses the discount up', async () => {
+    await listenAs(STOREFRONT_LISTENER_NAME)
+    const use = () => setDiscount({ usedCount: sql`${discount.usedCount} + 1` as never })
+    expect(await notificationsDuring(use)).toEqual([`${storeId}:stock`])
+    expect(await notificationsDuring(use)).toEqual([`${storeId}:stock`])
+    // The third of three: the discount stops, so do the prices that show it.
+    expect(await notificationsDuring(use)).toEqual([storeId])
+    // A cancelled order gives one back.
+    expect(await notificationsDuring(() => setDiscount({ usedCount: 2 }))).toEqual([storeId])
+    expect(await notificationsDuring(() => setDiscount({ value: 10 }))).toEqual([storeId])
+    expect(await notificationsDuring(() => setDiscount({ value: 11, usedCount: 1 }))).toEqual([
+      storeId,
+    ])
+  })
+})
+
 describe('listenStorefrontCache', () => {
   const until = async (check: () => boolean) => {
     for (let i = 0; i < 100 && !check(); i++) await new Promise((r) => setTimeout(r, 50))
@@ -203,7 +312,7 @@ describe('listenStorefrontCache', () => {
     const storeId = s?.id as string
     const events: string[] = []
     const listener = listenStorefrontCache(process.env.DATABASE_URL as string, {
-      onChange: (id, soft) => events.push(`change:${id === storeId}:${soft}`),
+      onChange: (id, kind) => events.push(`change:${id === storeId}:${kind}`),
       onLive: () => events.push('live'),
       onLost: () => events.push('lost'),
     })
@@ -212,13 +321,13 @@ describe('listenStorefrontCache', () => {
       await withStore(app, storeId, (tx) =>
         tx.insert(navigationMenu).values({ storeId, handle: 'main', title: 'Main', items: [] }),
       )
-      await until(() => events.includes('change:true:false'))
+      await until(() => events.includes('change:true:hard'))
       await owner.execute(sql`
         select pg_terminate_backend(pid) from pg_stat_activity
-        where application_name = 'storefront-cache' and datname = current_database()
+        where application_name = ${STOREFRONT_LISTENER_NAME} and datname = current_database()
       `)
       await until(() => events.filter((e) => e === 'live').length === 2)
-      expect(events.indexOf('lost')).toBeGreaterThan(events.indexOf('change:true:false'))
+      expect(events.indexOf('lost')).toBeGreaterThan(events.indexOf('change:true:hard'))
     } finally {
       await listener.close()
     }
@@ -244,10 +353,11 @@ describe('listenStorefrontCache', () => {
 })
 
 describe('parseStorefrontCachePayload', () => {
-  it('reads hard and soft payloads and refuses anything else', () => {
+  it('reads hard, soft and stock payloads and refuses anything else', () => {
     const id = '01a0de8f-0350-7522-8375-547613dcae7f'
-    expect(parseStorefrontCachePayload(id)).toEqual({ storeId: id, soft: false })
-    expect(parseStorefrontCachePayload(`${id}:soft`)).toEqual({ storeId: id, soft: true })
+    expect(parseStorefrontCachePayload(id)).toEqual({ storeId: id, kind: 'hard' })
+    expect(parseStorefrontCachePayload(`${id}:soft`)).toEqual({ storeId: id, kind: 'soft' })
+    expect(parseStorefrontCachePayload(`${id}:stock`)).toEqual({ storeId: id, kind: 'stock' })
     expect(parseStorefrontCachePayload('not-a-store')).toBeNull()
     expect(parseStorefrontCachePayload(`${id}:hard`)).toBeNull()
   })

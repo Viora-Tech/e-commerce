@@ -18,7 +18,8 @@ type SavedAddressCardProps = {
   busy: boolean
   onSelect: () => void
   onEdit: () => void
-  onDelete: () => void
+  /** Left out when there is nothing to delete (the last order's address). */
+  onDelete?: (() => void) | undefined
 }
 
 const book = content.addressBook
@@ -57,7 +58,7 @@ export default function SavedAddressCard({
   // Event handlers
   const handleDelete = () => {
     setConfirming(false)
-    onDelete()
+    onDelete?.()
   }
 
   // Render logic
@@ -135,16 +136,18 @@ export default function SavedAddressCard({
         >
           <CheckoutIcon name="edit" className="size-[1.125rem]" />
         </button>
-        <button
-          type="button"
-          onClick={() => setConfirming(true)}
-          disabled={busy || confirming}
-          aria-label={book.remove(address.name)}
-          title={book.remove(address.name)}
-          className={ICON_BUTTON}
-        >
-          <CheckoutIcon name="trash" className="size-[1.125rem]" />
-        </button>
+        {onDelete ? (
+          <button
+            type="button"
+            onClick={() => setConfirming(true)}
+            disabled={busy || confirming}
+            aria-label={book.remove(address.name)}
+            title={book.remove(address.name)}
+            className={ICON_BUTTON}
+          >
+            <CheckoutIcon name="trash" className="size-[1.125rem]" />
+          </button>
+        ) : null}
       </div>
     </div>
   )

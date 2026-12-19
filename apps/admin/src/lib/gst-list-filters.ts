@@ -1,3 +1,4 @@
+import { DEFAULT_TIME_ZONE, startOfMonth } from '@commerce/dates'
 import { parseAsInteger, parseAsString, parseAsStringLiteral } from 'nuqs'
 import {
   DATE_CUSTOM,
@@ -40,7 +41,6 @@ export const QUEUE_DEFAULT_SORT: TableSort = { id: 'date', desc: false }
 export const INVOICE_DEFAULT_SORT: TableSort = { id: 'date', desc: true }
 
 const DAY_MS = 86_400_000
-const IST_MS = 330 * 60_000
 
 /* Module scope, so the defaults keep one identity and the list effect runs once per change. */
 const common = {
@@ -95,8 +95,7 @@ const istDay = (day: string) => new Date(`${day}T00:00:00+05:30`)
 
 /** Midnight IST on the first of the month `shift` months from the IST month of `now`. */
 function istMonthStart(now: Date, shift: number): Date {
-  const ist = new Date(now.getTime() + IST_MS)
-  return new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth() + shift, 1) - IST_MS)
+  return startOfMonth(now, DEFAULT_TIME_ZONE, shift)
 }
 
 const LOOK_BACK: Partial<Record<GstDatePreset, number>> = { '7d': 7, '30d': 30, '90d': 90 }

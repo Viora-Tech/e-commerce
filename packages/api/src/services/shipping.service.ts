@@ -21,6 +21,7 @@ import {
   recordProviderActivity,
   returnShipmentToBooked,
   returnShipmentToSender,
+  SerialError,
   ShipmentActionRefused,
   ShipmentNotCancellable,
   ShipmentNotOnPickup,
@@ -42,6 +43,7 @@ import { ORPCError } from '@orpc/server'
 import { and, eq } from 'drizzle-orm'
 import { pickupByCourier, pickupHeldByCourier } from './courier-pickup'
 import { fetchPublicLabel } from './label-link'
+import { serialRefusal } from './serials.service'
 
 export async function updateStoreShipping(tx: StoreTx, storeId: string, shipping: unknown) {
   const [s] = await tx.update(store).set({ shipping }).where(eq(store.id, storeId)).returning()
@@ -250,6 +252,7 @@ export async function testShippingConnection(
 
 /** Courier failures become BAD_REQUEST with the app's wording; the courier's never reaches the UI raw. */
 const courierToRpc = (err: unknown): never => {
+  if (err instanceof SerialError) serialRefusal(err)
   if (err instanceof ShipmentActionRefused) {
     throw new ORPCError('PRECONDITION_FAILED', { message: err.message })
   }
@@ -352,7 +355,7 @@ const courierCancels = (registry: ShippingRegistry, providerId: string): boolean
   registry.get(providerId)?.capabilities.includes('cancel') ?? false
 
 /** Whether the courier turns a cancel after pickup into a return (RTO): `rto_after_pickup`. */
-const courierReturns = (registry: ShippingRegistry, providerId: string): boolean =>
+export const courierReturns = (registry: ShippingRegistry, providerId: string): boolean =>
   registry.get(providerId)?.capabilities.includes('rto_after_pickup') ?? false
 
 /**
@@ -566,7 +569,7 @@ export async function editShipmentTracking(
  * "for AWB 9076..." keeps the AWB beside the number ("for #2576 (AWB 9076...)"), so the
  * message never calls the order number an AWB (order 2576, 12 Dec 2026).
  */
-export function staffLabelMessage(message: string, waybill: string, orderNumber: number | string) {
+function staffLabelMessage(message: string, waybill: string, orderNumber: number | string) {
   const awb = `AWB ${waybill}`
   return message.includes(awb)
     ? message.replaceAll(awb, `#${orderNumber} (${awb})`)

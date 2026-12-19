@@ -7,7 +7,7 @@ import {
   type RateLimitStore,
   rateLimitKey,
   recordProviderActivity,
-  resolvePaymentProviders,
+  resolveStartedPaymentProviders,
   retryAfterSeconds,
 } from '@commerce/core'
 import { getRegistries, registriesForStore } from '@commerce/core/registries'
@@ -59,7 +59,8 @@ export function paymentWebhooks(db: Db, settingsSecret: string, rateLimitStore: 
         .where(eq(store.id, storeId))
       if (!s) return { ok: false as const, reason: 'unknown store' }
       const { payments } = await registriesForStore(tx, storeId)
-      const { providers } = resolvePaymentProviders(
+      // A payment started before its gateway was switched off is still reported here.
+      const { providers } = resolveStartedPaymentProviders(
         payments,
         parsePaymentSettings(s.payments),
         settingsSecret,
@@ -68,7 +69,7 @@ export function paymentWebhooks(db: Db, settingsSecret: string, rateLimitStore: 
       const provider =
         providers.find((p) => p.id === providerId) ??
         providers.find((p) => p.webhookId === providerId)
-      if (!provider) return { ok: false as const, reason: 'provider not enabled for store' }
+      if (!provider) return { ok: false as const, reason: 'provider not connected for store' }
       // handlePaymentWebhook -> applyPaymentStatus already writes the
       // order.paid outbox row in this same transaction when it captures.
       const handled = await handlePaymentWebhook({ storeId, tx }, provider, { rawBody, headers })

@@ -2,12 +2,15 @@ import { settingsSecret } from '@commerce/config'
 import {
   CUSTOM_REASON_MAX_LENGTH,
   CUSTOM_REASON_PREFIX,
+  ExchangeRulesSchema,
   MAX_CUSTOM_REASONS,
   permissions,
   REFUND_METHODS,
+  RETURN_KINDS,
   RETURN_REASONS,
   RETURN_RESOLUTIONS,
   RETURN_STATUSES,
+  WarrantyRulesSchema,
 } from '@commerce/core'
 import { z } from 'zod'
 import { can, PAGE_SIZE_MAX, SEARCH_MAX } from '../procedures'
@@ -33,6 +36,7 @@ import {
   storeRtoSummary,
   updateStoreReturnPolicy,
 } from '../services/returns.service'
+import { serialListInput } from './serial-input'
 
 const pickup = z.discriminatedUnion('method', [
   z.object({ method: z.literal('courier'), providerId: z.string().min(1).max(60) }),
@@ -52,7 +56,7 @@ export const returnsRouter = {
         page: z.number().int().min(1).default(1),
         perPage: z.number().int().min(1).max(PAGE_SIZE_MAX).default(25),
         status: z.array(z.enum(RETURN_STATUSES)).max(7).optional(),
-        kind: z.enum(['return', 'rto']).optional(),
+        kind: z.enum(RETURN_KINDS).optional(),
         search: z.string().trim().max(SEARCH_MAX).optional(),
         /** The filter panel's Reason, Outcome and Asked on. */
         reasons: z.array(z.enum(RETURN_REASONS)).max(RETURN_REASONS.length).optional(),
@@ -143,16 +147,24 @@ export const returnsRouter = {
         condition: z.enum(['good', 'damaged', 'used']),
         note: z.string().trim().max(1000).optional(),
         restock: z.boolean().optional(),
+        /** Serial numbers scanned off the items; left out, worked out when there is no doubt. */
+        serials: serialListInput.optional(),
       }),
     )
     .handler(({ context, input }) =>
-      receiveStoreReturn(context.tx, context.scope.storeId, input.id, input),
+      receiveStoreReturn(context.tx, context.scope.storeId, input.id, {
+        ...input,
+        by: context.session.user.email,
+      }),
     ),
 
   restock: can(permissions.ORDERS_WRITE)
-    .input(z.object({ id: z.uuid() }))
+    .input(z.object({ id: z.uuid(), serials: serialListInput.optional() }))
     .handler(({ context, input }) =>
-      restockStoreReturn(context.tx, context.scope.storeId, input.id),
+      restockStoreReturn(context.tx, context.scope.storeId, input.id, {
+        serials: input.serials,
+        by: context.session.user.email,
+      }),
     ),
 
   close: can(permissions.ORDERS_WRITE)
@@ -265,6 +277,8 @@ export const returnsRouter = {
         refundMethod: z.enum(['original', 'store_credit']),
         // Kept: without them every save turned exchanges and auto-approval back off.
         exchanges: z.boolean().optional(),
+        exchange: ExchangeRulesSchema.optional(),
+        warranty: WarrantyRulesSchema.optional(),
         autoApprove: z
           .object({
             enabled: z.boolean(),

@@ -1,5 +1,7 @@
 /** What `checkoutAction` hands back when it does not redirect: a refusal (with links), or a question. */
 
+import type { ShownTotal } from '@commerce/core'
+
 export type CheckoutLink = { href: string; label: string }
 
 export type CheckoutResult =
@@ -12,6 +14,13 @@ export type CheckoutResult =
        * them and picks the next one; the next Pay goes on the same order.
        */
       unavailable?: string[] | undefined
+      /**
+       * Pay was stopped because more would be charged than the page showed: the figures `error`
+       * names, for this way to pay. The form reads the page's prices again.
+       */
+      newTotal?: (ShownTotal & { payment: string }) | undefined
+      /** The variant that ran out, when Pay was stopped on it. The form reads the cart again. */
+      soldOut?: string | undefined
     }
   | {
       /** The same items were placed a little while ago: "Order again?" before a second order. */

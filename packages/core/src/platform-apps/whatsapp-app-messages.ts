@@ -24,9 +24,9 @@ type Change = { field?: string; value?: Record<string, unknown> }
 type Obj = Record<string, unknown>
 
 /** Meta's "the business declined to share its chat history" error. */
-export const HISTORY_DECLINED_CODE = 2593109
+const HISTORY_DECLINED_CODE = 2593109
 /** Meta's "message type not supported" error (first messages from ads, companion devices). */
-export const UNSUPPORTED_MESSAGE_CODE = 131060
+const UNSUPPORTED_MESSAGE_CODE = 131060
 
 export type ImportedWhatsappMessage = {
   /** The customer's WhatsApp id (digits): the thread. */

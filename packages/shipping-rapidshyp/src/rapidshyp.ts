@@ -104,6 +104,7 @@ import { type BookingCalls, bookRapidshypShipment } from './booking'
 import { cancelRapidshypShipment } from './cancel'
 import { RAPIDSHYP_CAPABILITIES } from './client'
 import { eddDaysFromToday } from './edd'
+import type { AssignedAwb } from './finish'
 import { type LabelRead, type LabelResponse, readLabel } from './label'
 import { packageDetails } from './package'
 import { scheduleRapidshypPickups } from './pickup'
@@ -171,6 +172,8 @@ type AssignAwbResponse = {
   awb?: string
   courier_code?: string
   courier_name?: string
+  /** The weight RapidShyp booked; unit not documented (sample 2433.399), see `./weight`. */
+  applied_weight?: number | string | null
 }
 
 type SchedulePickupResponse = {
@@ -440,10 +443,7 @@ export class RapidshypProvider implements ShippingProvider {
   }
 
   /** Assign AWB API: puts a courier (by its code; empty lets RapidShyp choose) on a shipment. */
-  async assignAwb(
-    shipmentId: string,
-    courierCode?: string,
-  ): Promise<{ awb: string; courierCode?: string | undefined; courierName?: string | undefined }> {
+  async assignAwb(shipmentId: string, courierCode?: string): Promise<AssignedAwb> {
     const result = await this.postJson<AssignAwbResponse>('/rapidshyp/apis/v1/assign_awb', {
       shipment_id: shipmentId,
       courier_code: courierCode ?? '',
@@ -461,6 +461,7 @@ export class RapidshypProvider implements ShippingProvider {
       awb: result.awb,
       courierCode: result.courier_code?.trim() || undefined,
       courierName: result.courier_name?.trim() || undefined,
+      appliedWeight: result.applied_weight ?? undefined,
     }
   }
 

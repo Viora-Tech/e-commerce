@@ -1,6 +1,8 @@
 import { returnReasonLabel } from '@commerce/core/returns'
+import StatusChip from '@/components/layout/status-chip'
 import StatusLabel from '@/components/status/status-label'
 import type { ResourceColumnSpec } from '@/components/table/resource-table'
+import type { aftercareListContent } from '@/data/aftercare'
 import type { returnsContent } from '@/data/returns'
 import type { api } from '@/lib/api-client'
 import type { Formatters } from '@/lib/format'
@@ -13,6 +15,8 @@ const reasonOf = (copy: typeof returnsContent, i: Item): string =>
 /** The Returns table: number and kind, order, customer, reason, items, value, status, date. */
 export function returnColumns(
   copy: typeof returnsContent,
+  /** Words for exchanges and warranty claims. */
+  kinds: typeof aftercareListContent,
   fmt: Formatters,
 ): ResourceColumnSpec<Item>[] {
   return [
@@ -71,14 +75,19 @@ export function returnColumns(
       title: copy.columns.status,
       sortValue: (r) => r.status,
       align: 'center',
-      render: (r) => (
-        <StatusLabel
-          kind="return"
-          value={r.status}
-          label={r.kind === 'rto' ? copy.rtoStatus[r.status] : undefined}
-          variant="soft"
-        />
-      ),
+      render: (r) =>
+        r.waitingFor ? (
+          <StatusChip tone={r.waitingFor === 'payment' ? 'attention' : 'info'}>
+            {kinds.waitingFor[r.waitingFor]}
+          </StatusChip>
+        ) : (
+          <StatusLabel
+            kind="return"
+            value={r.status}
+            label={r.kind === 'rto' ? copy.rtoStatus[r.status] : undefined}
+            variant="soft"
+          />
+        ),
     },
     {
       id: 'requested',

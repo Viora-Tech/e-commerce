@@ -1,5 +1,4 @@
-/**
- * SOURCE OF TRUTH: the Blocks theme's look (shadcn Create-style tokens). WHAT a handful of
+/** SOURCE OF TRUTH: the Blocks theme's look (shadcn Create-style tokens). WHAT a handful of
  * settings (base, accent and border colours, border width, corner radius, heading and body
  * fonts) and the CSS variables they become on the storefront root (`--background`,
  * `--foreground`, `--primary`, `--border`, `--radius`, `--font-heading` …). WHY every group and

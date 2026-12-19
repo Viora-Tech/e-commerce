@@ -1,4 +1,4 @@
-/**
+/** SOURCE OF TRUTH: cross-store webhook tests
  * Regression for 10 Dec 2026: a Claw Gears checkout draft (#D15) was converted inside Waimers'
  * webhook transaction, took Waimers' order number (#2573) and its GST draft landed in Waimers'
  * queue. Two stores sharing one Razorpay account both receive every event. The transactions here

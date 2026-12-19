@@ -285,3 +285,10 @@ describe("a variant's own pre-order limit", () => {
     ).toBe(true)
   })
 })
+
+describe('track serial numbers', () => {
+  it('is off on a new product, and the switch is sent with the rest of the form', () => {
+    expect(toWrite({ ...emptyForm(), title: 'Mouse' }).trackSerials).toBe(false)
+    expect(toWrite({ ...emptyForm(), title: 'Mouse', trackSerials: true }).trackSerials).toBe(true)
+  })
+})

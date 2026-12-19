@@ -44,7 +44,7 @@ export function marketRefusal(
 }
 
 /** Every market of the store (enabled or not) with its countries. */
-export async function marketCountries(tx: StoreTx): Promise<MarketCountries[]> {
+async function marketCountries(tx: StoreTx): Promise<MarketCountries[]> {
   const rows = await tx.select({ id: market.id, isPrimary: market.isPrimary }).from(market)
   if (rows.length === 0) return []
   const regions = await tx

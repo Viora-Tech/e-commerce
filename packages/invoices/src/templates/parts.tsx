@@ -1,7 +1,8 @@
 import { Image, Rect, Svg, Text, View } from '@react-pdf/renderer'
 import { code128Widths } from '../barcode'
+import type { PrintableDocument } from '../challan'
 import { formatAmount, formatRupees } from '../money'
-import type { DocumentSnapshot, Party } from '../snapshot'
+import type { Party } from '../snapshot'
 import type { TemplateView } from './view'
 
 type BarcodeProps = {
@@ -48,7 +49,7 @@ export function Barcode({
  * The e-invoice QR slot (rule 48(4) IRN QR). Empty until an e-invoicing
  * provider fills `doc.einvoice`, so the layout never shifts when it arrives.
  */
-export function QrSlot({ doc, size = 64 }: { doc: DocumentSnapshot; size?: number }) {
+export function QrSlot({ doc, size = 64 }: { doc: PrintableDocument; size?: number }) {
   if (!doc.einvoice) return null
   return (
     <View style={{ alignItems: 'center', gap: 2 }}>
@@ -122,7 +123,7 @@ export function SumRow({
  * On a pre-order's tax invoice: the advance its receipt voucher (rule 50)
  * recorded, adjusted against the invoice value, and what was paid on top.
  */
-export function AdvanceRows({ doc, muted }: { doc: DocumentSnapshot; muted: string }) {
+export function AdvanceRows({ doc, muted }: { doc: PrintableDocument; muted: string }) {
   if (!doc.advance) return null
   const rest = Math.max(0, doc.totals.totalPaise - doc.advance.amountPaise)
   return (
@@ -138,7 +139,7 @@ export function AdvanceRows({ doc, muted }: { doc: DocumentSnapshot; muted: stri
 }
 
 /** Totals rows every template prints: taxable value, each tax, total. */
-export function totalsRows(doc: DocumentSnapshot, view: TemplateView) {
+export function totalsRows(doc: PrintableDocument, view: TemplateView) {
   const t = doc.totals
   const rows: { label: string; value: string }[] = []
   if (view.fields.discount && t.discountPaise > 0) {
@@ -165,7 +166,7 @@ export function totalsRows(doc: DocumentSnapshot, view: TemplateView) {
 }
 
 type TaxTableProps = {
-  doc: DocumentSnapshot
+  doc: PrintableDocument
   border: string
   head: string
   muted: string
@@ -215,11 +216,11 @@ export type Column = {
   label: string
   width: number
   align: 'left' | 'center' | 'right'
-  render: (l: DocumentSnapshot['lines'][number], index: number) => string
+  render: (l: PrintableDocument['lines'][number], index: number) => string
 }
 
 /** The item columns a template prints, honouring the field toggles and packing slip mode. */
-export function itemColumns(doc: DocumentSnapshot, view: TemplateView): Column[] {
+export function itemColumns(doc: PrintableDocument, view: TemplateView): Column[] {
   const f = view.fields
   const cols: (Column | false)[] = [
     { key: 'n', label: '#', width: 4, align: 'left', render: (_, i) => String(i + 1) },
@@ -243,7 +244,7 @@ export function itemColumns(doc: DocumentSnapshot, view: TemplateView): Column[]
             ? `${l.quantity} ${l.unit}`
             : String(l.quantity),
     },
-    view.prices && {
+    view.unitPrices && {
       key: 'price',
       label: view.label('price'),
       width: 10,

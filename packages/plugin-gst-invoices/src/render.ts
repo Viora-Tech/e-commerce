@@ -1,5 +1,7 @@
+import { siteConfig } from '@commerce/config/site'
 import { media, newId, type StoreTx } from '@commerce/db'
 import {
+  type ChallanSnapshot,
   type DocumentSnapshot,
   DocumentSnapshotSchema,
   type InvoiceSettings,
@@ -38,12 +40,8 @@ async function mediaDataUri(
   return `data:${m.contentType};base64,${Buffer.from(bytes).toString('base64')}`
 }
 
-/** A PDF from a snapshot with the store's current look (logo, colour, template). */
-export async function renderSnapshot(
-  deps: RenderDeps,
-  doc: DocumentSnapshot,
-  settings?: InvoiceSettings,
-): Promise<Uint8Array> {
+/** The store's current look: its settings, logo and signature picture. */
+async function storeLook(deps: RenderDeps, settings?: InvoiceSettings) {
   const storage = await deps.storage()
   const { s, logo, signature } = await deps.inStore(async (tx) => {
     const s = settings ?? (await loadSettings(tx, deps.storeId))
@@ -53,14 +51,35 @@ export async function renderSnapshot(
       signature: await mediaDataUri(tx, storage, s.signatureMediaId),
     }
   })
+  return { settings: s, assets: { logo, signature } }
+}
+
+/** A PDF from a snapshot with the store's current look (logo, colour, template). */
+export async function renderSnapshot(
+  deps: RenderDeps,
+  doc: DocumentSnapshot,
+  settings?: InvoiceSettings,
+): Promise<Uint8Array> {
+  const look = await storeLook(deps, settings)
   // The PDF renderer (React PDF, fonts, pdf-lib) loads on the first PDF, not with every process
   // that loads the plugin: it is the biggest library the worker would otherwise keep resident.
   const { renderDocumentToBuffer } = await import('@commerce/invoices/render')
-  return renderDocumentToBuffer({ doc, settings: s, assets: { logo, signature } })
+  return renderDocumentToBuffer({ doc, ...look })
+}
+
+/** A delivery challan's three copies in one PDF, with the same look as the store's invoices. */
+export async function renderChallan(
+  deps: RenderDeps,
+  doc: ChallanSnapshot,
+  cancelled: boolean,
+): Promise<Uint8Array> {
+  const look = await storeLook(deps)
+  const { renderChallanToBuffer } = await import('@commerce/invoices/render')
+  return renderChallanToBuffer({ doc, cancelled, ...look })
 }
 
 /** The snapshot to print: an issued document always carries its row's number (#1784). */
-export function printableSnapshot(row: Pick<InvoiceRow, 'number' | 'snapshot'>): DocumentSnapshot {
+function printableSnapshot(row: Pick<InvoiceRow, 'number' | 'snapshot'>): DocumentSnapshot {
   const doc = DocumentSnapshotSchema.parse(row.snapshot)
   return row.number && !doc.number ? { ...doc, number: row.number } : doc
 }
@@ -122,7 +141,7 @@ export async function pdfBytes(deps: RenderDeps, invoiceId: string): Promise<Uin
   if (!hasPdf(row)) {
     throw new InvoiceError(
       'invalid',
-      `${row.number ?? 'This invoice'} was issued outside Koomerce, so there is no PDF here`,
+      `${row.number ?? 'This invoice'} was issued outside ${siteConfig.brand.name}, so there is no PDF here`,
     )
   }
   if (row.pdfStatus === 'ready' && row.pdfKey) {

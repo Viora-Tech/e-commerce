@@ -1,11 +1,97 @@
 /**
- * Content page blocks of the Blocks kit (batch 8: photo grid, review stack, article, series list, 404): their names and every word they use. A name in `types` can sit
- * in any group; one in `children` only goes inside its parent. The configs are in
- * `sections/kit-added/pages.tsx`. Plain words for merchants; no dashes.
+ * Content page blocks of the Blocks kit (page, blog, article, photo grid, timeline, 404): their
+ * names and every word they use. A name in `types` can sit in any group; one in `children` only
+ * goes inside its parent. The configs are in `sections/kit-added/pages.tsx`. Plain words for
+ * merchants; no dashes.
  */
-export const kitPagesTypes = [] as const
+export const kitPagesTypes = [
+  'KitPageTitle',
+  'KitPageText',
+  'KitBlogTags',
+  'KitBlogPosts',
+  'KitArticleBack',
+  'KitArticleTags',
+  'KitArticleNeighbours',
+  'KitSeries',
+  'KitPhotos',
+  'KitPhotoWord',
+  'KitTimeline',
+] as const
 export const kitPagesChildren = [] as const
 
 export const kitPagesContent = {
-  labels: {} as Record<string, string>,
+  labels: {
+    KitPageTitle: 'Page title',
+    KitPageText: 'Page text',
+    KitBlogTags: 'Blog tags',
+    KitBlogPosts: 'Blog posts',
+    KitArticleBack: 'Back to the blog',
+    KitArticleTags: 'Post tags',
+    KitArticleNeighbours: 'Older and newer posts',
+    KitSeries: 'Posts in a series',
+    KitPhotos: 'Photo grid',
+    KitPhotoWord: 'Number in product photos',
+    KitTimeline: 'Timeline',
+  } as Record<string, string>,
+  fields: {
+    seriesTag: 'Tag every post of the series has',
+    numberTag: 'Tag the number comes from (notes- for notes-01)',
+    letters: 'Letters of the excerpt (0 for all)',
+    photos: 'Photos',
+    photo: 'Photo',
+    layout: 'Layout',
+    alignment: 'Alignment',
+    left: 'Left',
+    center: 'Centre',
+    feature: 'First one large',
+    even: 'All the same size',
+    word: 'Number to spell (like 404)',
+    collection: 'Products from (a collection handle, blank for all)',
+    entries: 'Entries',
+    cards: 'Cards side by side',
+    line: 'Down one line',
+    note: 'Small line under it',
+    when: 'When',
+    title: 'Title',
+    text: 'Text',
+    status: 'Status',
+    picture: 'Picture',
+    link: 'Link',
+    linkLabel: 'Link text',
+  },
+  hints: {
+    page: 'Shown on pages and blogs. Open one to see it here.',
+    blog: 'Shown on a blog. Open your blog to see its posts here.',
+    post: 'Shown on blog posts. Open a blog post to see it here.',
+    series: 'Posts with the series tag show here, once there are two or more.',
+    photos: 'Add photos in the settings of this block.',
+  },
+  ui: {
+    allPosts: 'All posts',
+    filterLabel: 'Filter posts by tag',
+    empty: 'No posts here yet.',
+    emptyTag: (tag: string) => `No posts tagged ${tag} yet.`,
+    backTo: (blog: string) => `Back to ${blog}`,
+    tagged: 'Tagged',
+    near: 'More posts in this blog',
+    older: 'Older post',
+    newer: 'Newer post',
+    seriesNav: 'Posts in this series',
+    photos: 'Photos',
+    enlarge: (alt: string, n: number) => (alt ? `Enlarge photo: ${alt}` : `Enlarge photo ${n}`),
+    photoOf: (n: number, total: number) => `${n} of ${total}`,
+    previousPhoto: 'Previous photo',
+    nextPhoto: 'Next photo',
+    close: 'Close',
+    timeline: 'Timeline',
+    status: { done: 'Shipped', now: 'In progress', planned: 'Planned' },
+  },
+  defaults: {
+    entries: [
+      { when: '2024', title: 'We started', text: '<p>What happened first.</p>', status: 'done' },
+      { when: '2025', title: 'We grew', text: '<p>What changed.</p>', status: 'done' },
+      { when: '2026', title: 'What is next', text: '<p>What you plan.</p>', status: 'now' },
+    ],
+    entry: { when: '2027', title: 'New entry', text: '', status: 'planned' },
+  },
 }

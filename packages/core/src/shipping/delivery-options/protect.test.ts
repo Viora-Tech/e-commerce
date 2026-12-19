@@ -202,6 +202,29 @@ describe('where a route’s insurance price comes from', () => {
     })
   })
 
+  it('Shipway: free up to ₹2,500, then about 0.75% of the full value plus GST (estimate)', () => {
+    const shipway = route({
+      key: 'shipway:7377',
+      providerId: 'shipway',
+      channel: 'aggregator',
+      carrierKey: 'bluedart',
+    })
+    expect(insuranceQuote(shipway, 250_000)).toMatchObject({
+      source: 'courier_rate',
+      feePaise: 0,
+      pricePaise: 0,
+      estimate: true,
+    })
+    // ₹4,699 × 0.75% = ₹35.24, GST ₹6.34.
+    expect(insuranceQuote(shipway, 469_900)).toMatchObject({
+      feePaise: 3524,
+      gstPaise: 634,
+      pricePaise: 4158,
+      rateBps: 75,
+      estimate: true,
+    })
+  })
+
   it('a rate the merchant set on another courier’s route is used, with GST on top', () => {
     const blueDart = route({ providerId: 'bluedart', carrierKey: 'bluedart', insurancePercent: 1 })
     const q = insuranceQuote(blueDart, 899_900, computers)

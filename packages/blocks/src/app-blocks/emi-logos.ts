@@ -80,6 +80,3 @@ export const PROVIDER_LOGOS = {
   snapmint: `${BASE}/snapmint-mark.png`,
   cashfree: `${BASE}/cashfree-mark.png`,
 } as const
-
-/** Snapmint's wordmark on the cardless card. */
-export const SNAPMINT_WORDMARK = `${BASE}/snapmint.png`

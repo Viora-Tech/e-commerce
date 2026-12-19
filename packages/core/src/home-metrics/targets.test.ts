@@ -1,3 +1,4 @@
+/** SOURCE OF TRUTH: analytics targets tests — WHAT: target periods, days left and progress / WHY: a wrong month end would misstate every target */
 import { describe, expect, it } from 'vitest'
 import {
   isRateMetric,

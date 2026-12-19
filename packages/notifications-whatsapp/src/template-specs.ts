@@ -32,7 +32,7 @@ export const MIN_FIXED_WORDS_PER_PARAM = 3
 export const fixedWordCount = (body: string) =>
   body.replace(/\{\{\d+\}\}/g, ' ').match(/[\p{L}\p{N}]+/gu)?.length ?? 0
 
-export const meetsParamRatio = (body: string, params: number) =>
+const meetsParamRatio = (body: string, params: number) =>
   fixedWordCount(body) >= MIN_FIXED_WORDS_PER_PARAM * params + 1
 
 /** A closing line for a message whose own copy is too short; it goes first when one is set. */

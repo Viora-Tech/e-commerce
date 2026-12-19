@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { thumbHashToDataURL } from 'thumbhash'
+import { NO_BLUR_FILE } from '../image-variants'
 
 type PictureProps = {
   image: {
@@ -119,7 +120,7 @@ function srcSet(
  * WebP or GIF original whose hash came from a flattened copy is treated the same way.
  */
 function blurStyle(thumbhash: string | null | undefined, url: string): CSSProperties | undefined {
-  if (!thumbhash || /\.(png|webp|gif|svg)(\?|$)/i.test(url)) return undefined
+  if (!thumbhash || NO_BLUR_FILE.test(url)) return undefined
   try {
     const bytes = Uint8Array.from(atob(thumbhash), (c) => c.charCodeAt(0))
     if (((bytes[2] ?? 0) & 0x80) !== 0) return undefined

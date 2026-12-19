@@ -14,6 +14,8 @@ export const discountsContent = {
   row: { edit: 'Edit discount', copyCode: 'Copy code', codeCopied: 'Code copied' },
   /** Value column for a combo deal. */
   comboCount: (n: number) => `${n} combo${n === 1 ? '' : 's'}`,
+  /** Value of a Quantity breaks deal's discount. */
+  tierCount: (n: number) => `${n} ${n === 1 ? 'tier' : 'tiers'}`,
   /** The one line under each discount's title (Shopify's list summary). */
   listSummary: {
     separator: ' • ',
@@ -121,7 +123,7 @@ export const discountsContent = {
     usedMax: 'At most',
     limitReached: 'Usage limit reached',
     app: 'Made by app',
-    apps: { 'cart-upsell': 'Cart drawer' },
+    apps: { 'cart-upsell': 'Cart drawer', 'quantity-breaks': 'Quantity breaks' },
   },
   neverUsed: 'Never',
   kind: { code: 'Code', automatic: 'Automatic' },
@@ -165,6 +167,11 @@ export const discountFormContent = {
   managed: {
     body: 'The Cart drawer app made this discount for a reward or an upsell. Change it in the app, and Publish updates it here.',
     link: 'Open the cart editor',
+  },
+  /** The same, for the Quantity breaks app's deals. */
+  managedDeal: {
+    body: 'This discount belongs to a deal in the Quantity breaks app, which sets its price for 2, 3 or more. Change the deal there and it updates here.',
+    link: 'Open the deals',
   },
   newTitle: 'Create discount',
   newSummary: 'Set it up, then save to start offering it.',

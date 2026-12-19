@@ -4,6 +4,7 @@ import {
   fitsCompactRow,
   labelFitsRow,
   segmentLayout,
+  segmentsFit,
   segmentsInline,
 } from './customize-segments'
 
@@ -65,5 +66,17 @@ describe('compact row labels', () => {
       false,
     )
     expect(segmentsInline('Space between the blocks', three)).toBe(false)
+  })
+})
+
+describe('segments that cannot fit', () => {
+  it('keeps short lists as segments and turns long ones into a select', () => {
+    expect(segmentsFit(opts(['s', 'Small'], ['m', 'Medium'], ['l', 'Large']))).toBe(true)
+    // The Text block's Paragraph size: 18 looks were squeezed to single letters.
+    const looks = opts(
+      ...Array.from({ length: 18 }, (_, i): [string, string] => [`l${i}`, `Look number ${i}`]),
+    )
+    expect(segmentsFit(looks)).toBe(false)
+    expect(segmentsFit(opts(['left', 'Left'], ['center', 'Centre'], ['right', 'Right']))).toBe(true)
   })
 })

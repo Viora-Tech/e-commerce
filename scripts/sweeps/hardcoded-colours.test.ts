@@ -55,6 +55,19 @@ const ALLOWLIST: AllowEntry[] = [
       'a native colour input needs a hex value; black is only its swatch while the merchant leaves the chat colour blank (the theme colour)',
   },
   {
+    file: 'apps/admin/src/components/apps/quantity-breaks/preview-card.tsx',
+    reason:
+      "a light shop theme's own variables, so the preview shows the cards as on a store, not in admin colours",
+  },
+  {
+    file: 'apps/storefront/src/components/product/liquid-quantity-breaks.tsx',
+    reason: 'imported themes have no error colour variable to read',
+  },
+  {
+    file: 'packages/blocks/src/components/quantity-breaks/cart-break.tsx',
+    reason: 'the saving green, as a fallback where a theme sets no success colour',
+  },
+  {
     file: 'apps/admin/src/components/settings/accent-wheel.tsx',
     reason:
       'the accent colour wheel paints the full hue spectrum with a white centre; it shows raw colours the merchant picks from, not themed UI',
@@ -68,11 +81,6 @@ const ALLOWLIST: AllowEntry[] = [
     file: 'apps/admin/src/components/apps/gst-invoices/look-group.tsx',
     reason:
       'accent-colour presets are stored as invoice.accentColor and passed straight into the react-pdf templates (packages/invoices/src/templates), which render outside the DOM and cannot resolve CSS custom properties — swapping these for var(--chart-N) would store an unusable value and break the PDF',
-  },
-  {
-    file: 'apps/admin/src/components/themes/customize/background-field.tsx',
-    reason:
-      'the white swatch is a stored section-background value: the setting holds a raw hex string and `<input type="color">` needs a hex start value, neither is app UI colour',
   },
   {
     file: 'apps/admin/src/components/metaobjects/colour-input.tsx',

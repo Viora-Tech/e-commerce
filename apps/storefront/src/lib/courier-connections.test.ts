@@ -5,7 +5,7 @@ const core = vi.hoisted(() => ({
   resolveShippingProviders: vi.fn(),
 }))
 vi.mock('server-only', () => ({}))
-vi.mock('@commerce/config', () => ({ loadEnv: () => ({ SETTINGS_SECRET: 's' }) }))
+vi.mock('@commerce/config', () => ({ settingsSecret: () => 's' }))
 vi.mock('@commerce/core', () => core)
 vi.mock('@commerce/core/registries', () => ({ registriesForStore: async () => ({}) }))
 vi.mock('@commerce/db', () => ({

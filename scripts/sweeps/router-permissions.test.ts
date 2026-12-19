@@ -19,6 +19,8 @@ const OWN_ACCOUNT = "the caller's own account (session user only), no store data
 const OWN_MEMBER = "the caller's own row in this store (keyed on scope.userId), nothing store-wide"
 const REAUTH = "step-up re-auth (A5) of the caller's own session; people only, no store data"
 const NEW_STORE = 'before the user has a store: signing up, creating or joining one'
+const OWN_PHONE =
+  "the caller's own app sign-in only (the session id behind the token); a web session is refused"
 
 const ALLOWLIST: AllowEntry[] = [
   { site: '_app.ts: me (protectedProcedure)', reason: OWN_ACCOUNT },
@@ -101,6 +103,44 @@ const ALLOWLIST: AllowEntry[] = [
   { site: 'onboarding.ts: slugAvailability (protectedProcedure)', reason: NEW_STORE },
   { site: 'onboarding.ts: create (protectedProcedure)', reason: NEW_STORE },
   { site: 'onboarding.ts: joinWaitlist (protectedProcedure)', reason: NEW_STORE },
+  {
+    site: 'account-sidebar.ts: sidebarPins (storeProcedure)',
+    reason: `sidebar pins: ${OWN_MEMBER}`,
+  },
+  {
+    site: 'account-sidebar.ts: setSidebarPins (storeProcedure)',
+    reason: `sidebar pins: ${OWN_MEMBER}`,
+  },
+  {
+    site: 'mobile-auth.ts: requestCode (base)',
+    reason:
+      'app sign-in, before a session: emails a login code; limited per address (5) and per IP (10) in 10 minutes, and the answer never says whether the account exists',
+  },
+  {
+    site: 'mobile-auth.ts: verifyCode (base)',
+    reason:
+      'app sign-in, before a session: the emailed code is the proof; limited per address (10) and per IP (30) in 10 minutes, on top of 3 wrong tries per code',
+  },
+  {
+    site: 'mobile-auth.ts: refresh (base)',
+    reason:
+      'the 32-byte refresh token is the proof, works once, and a second use signs the phone out; limited per IP (60 in 10 minutes)',
+  },
+  { site: 'mobile-auth.ts: signOut (protectedProcedure)', reason: OWN_PHONE },
+  { site: 'mobile-auth.ts: registerPushToken (protectedProcedure)', reason: OWN_PHONE },
+  { site: 'mobile-auth.ts: removePushToken (protectedProcedure)', reason: OWN_PHONE },
+  { site: 'mobile-auth.ts: pushSettings (protectedProcedure)', reason: OWN_PHONE },
+  { site: 'mobile-auth.ts: savePushSettings (protectedProcedure)', reason: OWN_PHONE },
+  {
+    site: 'mobile-auth.ts: stores (protectedProcedure)',
+    reason:
+      "the stores the caller is a member of (name, logo, role), read by the session's user id",
+  },
+  {
+    site: 'mobile-auth.ts: switchStore (protectedProcedure)',
+    reason:
+      "moves the caller's own app sign-in to a store, after checking they are a member of it (switchMobileStore)",
+  },
 ]
 
 const ROUTERS = path.join(ROOT, 'packages/api/src/routers')

@@ -6,17 +6,18 @@ import {
   recoverPaidCheckoutDrafts,
   refreshPaymentCredentials,
   releaseExpiredDraftHolds,
-  resolvePaymentProviders,
+  releaseExpiredExchangeHolds,
+  resolveStartedPaymentProviders,
   runCodConfirmationSweep,
   runManualFollowUp,
   runPayOnlineReminders,
-  withSwitchedOffGateways,
 } from '@commerce/core'
 import { registriesForStore } from '@commerce/core/registries'
 import {
   type Db,
   store,
   storesWithExpiredDraftHolds,
+  storesWithExpiredExchangeHolds,
   storesWithOpenCheckoutDrafts,
   storesWithPayOnlineRequests,
   storesWithPendingCodChecks,
@@ -81,7 +82,8 @@ export function createUnpaidOrderExpiry(db: Db, opts: { settingsSecret: string }
             .select({ payments: store.payments })
             .from(store)
             .where(eq(store.id, storeId))
-          return resolvePaymentProviders(
+          // Started before its gateway was switched off: still asked, and cancelled if unpaid.
+          return resolveStartedPaymentProviders(
             payments,
             parsePaymentSettings(s?.payments),
             opts.settingsSecret,
@@ -108,6 +110,7 @@ export function createUnpaidOrderExpiry(db: Db, opts: { settingsSecret: string }
     const cod = await sweepCodConfirmations(db)
     const payOnlineReminded = await remindPayOnline(db)
     const draftHoldsReleased = await releaseDraftHolds(db)
+    const exchangeHoldsReleased = await releaseExchangeHolds(db)
     const checkoutDraftsExpired = await expireOldCheckoutDrafts(db, drafted)
     return {
       stores: storeIds.length,
@@ -119,6 +122,7 @@ export function createUnpaidOrderExpiry(db: Db, opts: { settingsSecret: string }
       ...cod,
       payOnlineReminded,
       draftHoldsReleased,
+      exchangeHoldsReleased,
       checkoutDraftsExpired,
     }
   }
@@ -137,8 +141,8 @@ async function recoverDrafts(db: Db, storeIds: readonly string[], settingsSecret
           .select({ payments: store.payments })
           .from(store)
           .where(eq(store.id, storeId))
-        const settings = withSwitchedOffGateways(parsePaymentSettings(s?.payments))
-        return resolvePaymentProviders(payments, settings, settingsSecret).providers
+        const settings = parsePaymentSettings(s?.payments)
+        return resolveStartedPaymentProviders(payments, settings, settingsSecret).providers
       })
       for (const r of await recoverPaidCheckoutDrafts(db, storeId, providers)) {
         if (r.result === 'paid') paid += 1
@@ -183,6 +187,20 @@ async function releaseDraftHolds(db: Db) {
     }
   }
   if (released) logger.info('draft holds released', { released })
+  return released
+}
+
+/** Exchanges whose held item ran out of days (Settings → Returns) put it back on sale. */
+async function releaseExchangeHolds(db: Db) {
+  let released = 0
+  for (const storeId of await storesWithExpiredExchangeHolds(db)) {
+    try {
+      released += await withStore(db, storeId, (tx) => releaseExpiredExchangeHolds({ storeId, tx }))
+    } catch (err) {
+      logger.warn('exchange hold release failed', { storeId, error: err })
+    }
+  }
+  if (released) logger.info('exchange holds released', { released })
   return released
 }
 

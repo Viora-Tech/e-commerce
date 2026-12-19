@@ -138,8 +138,9 @@ Snapmint (`packages/payments-snapmint`, direct cardless EMI) is the worked examp
 - `confirmWebhookEvent(event)`: runs after `parseWebhook` and before anything is stored; Snapmint
   replaces the posted status with what its order status API says, and throws while the order is
   still pending so the gateway's retry is processed in full.
-- `checkAvailability(input)`: checkout asks whether to show the method to this shopper
-  (Snapmint's visibility API, 1.5 s, fails open).
+- `checkAvailability(input)`: checkout asks whether this shopper may use the method
+  (Snapmint's visibility API, 1.5 s). A "no" keeps it on the list with the reason; throw when
+  there is no answer, and the shopper may try it.
 
 `CreatePaymentInput.customer.ip` carries the shopper's IP (`placeOrder`'s `shopperIp`, else the
 order's tracking snapshot) and `billing` a separate billing address. Snapmint's create-checkout

@@ -115,6 +115,8 @@ export const blocksCardContent = {
     failed: 'Try again',
     soldOut: 'Sold out',
   },
+  /** Before each figure of a numbered grid. */
+  grid: { number: 'No.' },
   wishlist: { save: (title: string) => `Save ${title} to your wishlist` },
   rating: {
     label: (rating: string, count: number) =>

@@ -1,10 +1,11 @@
 import { QUERY_WRITER_REQUEST_MAX } from '@commerce/ai/client'
-import { permissions } from '@commerce/core'
+import { addressStepStops, checkoutFunnel, permissions } from '@commerce/core'
 import { z } from 'zod'
 import { can, canDetached } from '../procedures'
 import { AnswerSnapshotSchema } from '../services/ai/answer-table'
 import { refineQuery } from '../services/ai/query-writer'
 import { analyticsLive, analyticsOverview, bigSaleDays } from '../services/analytics.service'
+import { resolveRange } from '../services/analytics-buckets'
 import { runCustomQuery } from '../services/analytics-query.service'
 import { analyticsReport } from '../services/analytics-report.service'
 import { REPORTS } from '../services/analytics-reports'
@@ -40,6 +41,23 @@ export const analyticsRouter = {
         visitors: context.visitors,
       }),
     ),
+
+  /**
+   * Checkout drop-off for one range (the Analytics card): checkouts opened in it, then how many
+   * entered a contact, got shipping choices, started payment and paid (core `checkoutFunnel`),
+   * and where shoppers who did not order stopped on the address step (`addressStepStops`).
+   */
+  checkoutDropOff: can(permissions.ANALYTICS_READ)
+    .input(z.object({ range: rangeInput.default({ key: '30d' }) }))
+    .handler(async ({ context, input }) => {
+      const range = resolveRange(input.range, new Date())
+      const ctx = { storeId: context.scope.storeId, tx: context.tx }
+      const span = { from: range.from, to: range.to }
+      return {
+        funnel: await checkoutFunnel(ctx, span),
+        addressStops: await addressStepStops(ctx, span),
+      }
+    }),
 
   /** Visitors now, carts in flight and the last hour of activity. */
   live: can(permissions.ANALYTICS_READ).handler(({ context }) =>

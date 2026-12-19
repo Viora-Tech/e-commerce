@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: shopper one-time codes by phone and for account deletion — WHAT: mint, deliver and check six digit codes sent by SMS or WhatsApp to sign in with a mobile number, and codes that confirm a signed-in shopper deleting their account (which opens a deletion request and signs them out everywhere) / WHY: Settings → Customer accounts lets merchants offer phone sign-in, and self-service deletion must prove it is really the account holder; email sign-in keeps its own flow in `auth.ts` */
+/** SOURCE OF TRUTH: shopper one-time codes by phone and for account deletion — WHAT: mint, deliver and check six digit codes sent by SMS or WhatsApp to sign in with a mobile number, and codes that confirm a signed-in shopper deleting their account (which opens a deletion request and signs them out everywhere), and codes that let a guest's checkout fill in their last address (never a sign-in) / WHY: Settings → Customer accounts lets merchants offer phone sign-in, and self-service deletion must prove it is really the account holder; email sign-in keeps its own flow in `auth.ts` */
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto'
 import { customer, customerOtp } from '@commerce/db'
 import { and, desc, eq, isNull } from 'drizzle-orm'
@@ -24,7 +24,7 @@ import {
 import { phoneSignInMatch } from './phone-proof'
 import { normaliseMobile } from './schemas'
 
-type OtpPurpose = 'login' | 'delete_account'
+type OtpPurpose = 'login' | 'delete_account' | 'checkout_address'
 
 const sha256 = (value: string): string => createHash('sha256').update(value).digest('hex')
 
@@ -35,10 +35,23 @@ const destinationHash = (storeId: string, purpose: OtpPurpose, destination: stri
 export const phoneLoginOtpKey = (storeId: string, mobile: string): string =>
   destinationHash(storeId, 'login', mobile)
 
-const codeHash = (storeId: string, purpose: OtpPurpose, destination: string, code: string) =>
-  sha256(`${storeId}:${purpose}:${destination}:${code}`)
+/** The `customer_otp` key of a checkout address code for this mobile (erasure removes it). */
+export const checkoutAddressOtpKey = (storeId: string, mobile: string): string =>
+  destinationHash(storeId, 'checkout_address', mobile)
 
-type MintResult = { ok: true; code: string } | { ok: false; reason: 'too_soon' }
+/** `boundTo`: what else the code belongs to (a cart), so it is wrong anywhere else. */
+const codeHash = (
+  storeId: string,
+  purpose: OtpPurpose,
+  destination: string,
+  code: string,
+  boundTo?: string,
+) => sha256(`${storeId}:${purpose}:${destination}:${boundTo ? `${boundTo}:` : ''}${code}`)
+
+type MintResult =
+  | { ok: true; code: string }
+  /** `locked`: too many wrong guesses this hour, not just a code sent a moment ago. */
+  | { ok: false; reason: 'too_soon'; locked: boolean }
 
 async function mintCode(
   ctx: StoreContext,
@@ -47,6 +60,9 @@ async function mintCode(
     channel: LoginMethod
     destination: string
     customerId?: string | null | undefined
+    boundTo?: string | undefined
+    /** How long until another code may go out; the sign-in lockout unless given. */
+    resendMs?: number | undefined
   },
   now: Date,
 ): Promise<MintResult> {
@@ -55,16 +71,17 @@ async function mintCode(
     .select({ createdAt: customerOtp.createdAt, attempts: customerOtp.attempts })
     .from(customerOtp)
     .where(and(eq(customerOtp.purpose, input.purpose), eq(customerOtp.destinationHash, destHash)))
-  if (existing && now.getTime() - existing.createdAt.getTime() < LOGIN_CODE_RESEND_MS) {
-    return { ok: false, reason: 'too_soon' }
-  }
   const attempts = attemptsCarriedOver(existing, now)
-  if (attempts >= LOGIN_CODE_MAX_ATTEMPTS) return { ok: false, reason: 'too_soon' }
+  const locked = attempts >= LOGIN_CODE_MAX_ATTEMPTS
+  const wait = input.resendMs ?? LOGIN_CODE_RESEND_MS
+  if (locked || (existing && now.getTime() - existing.createdAt.getTime() < wait)) {
+    return { ok: false, reason: 'too_soon', locked }
+  }
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
   const values = {
     channel: input.channel,
     customerId: input.customerId ?? null,
-    codeHash: codeHash(ctx.storeId, input.purpose, input.destination, code),
+    codeHash: codeHash(ctx.storeId, input.purpose, input.destination, code, input.boundTo),
     attempts,
     expiresAt: new Date(now.getTime() + LOGIN_CODE_TTL_MS),
     createdAt: now,
@@ -85,7 +102,12 @@ type CheckResult =
 
 async function checkCode(
   ctx: StoreContext,
-  input: { purpose: OtpPurpose; destination: string; code: unknown },
+  input: {
+    purpose: OtpPurpose
+    destination: string
+    code: unknown
+    boundTo?: string | undefined
+  },
   now: Date,
 ): Promise<CheckResult> {
   const code = typeof input.code === 'string' ? input.code.replace(/\s/g, '') : ''
@@ -101,7 +123,10 @@ async function checkCode(
   if (row.expiresAt.getTime() <= now.getTime()) return { ok: false, reason: 'expired' }
   if (row.attempts >= LOGIN_CODE_MAX_ATTEMPTS) return { ok: false, reason: 'locked' }
   const expected = Buffer.from(row.codeHash, 'hex')
-  const given = Buffer.from(codeHash(ctx.storeId, input.purpose, input.destination, code), 'hex')
+  const given = Buffer.from(
+    codeHash(ctx.storeId, input.purpose, input.destination, code, input.boundTo),
+    'hex',
+  )
   if (!timingSafeEqual(expected, given)) {
     await ctx.tx
       .update(customerOtp)
@@ -172,7 +197,7 @@ export async function requestPhoneLoginCode(
     { purpose: 'login', channel: method, destination: mobile },
     now,
   )
-  return minted.ok ? { ok: true, mobile, code: minted.code } : minted
+  return minted.ok ? { ok: true, mobile, code: minted.code } : { ok: false, reason: minted.reason }
 }
 
 /**
@@ -192,6 +217,53 @@ export async function checkPhoneLoginCode(
     now,
   )
   return checked.ok ? { ok: true } : checked
+}
+
+/**
+ * A checkout may ask for another code sooner than a sign-in: "Send by SMS instead" opens
+ * 20 seconds after the WhatsApp message. The hourly cap on wrong guesses still holds.
+ */
+export const CHECKOUT_CODE_RESEND_MS = 20 * 1000
+
+/**
+ * Mint a code that fills in a guest's last address at checkout. Its own purpose, so it is never
+ * a sign-in code, and tied to the cart it was asked for on. Wrong guesses are counted per number,
+ * not per cart, so a new cart gives no fresh guesses.
+ */
+export function mintCheckoutAddressCode(
+  ctx: StoreContext,
+  input: { mobile: string; cartId: string; method: 'sms' | 'whatsapp' },
+  now: Date,
+): Promise<MintResult> {
+  return mintCode(
+    ctx,
+    {
+      purpose: 'checkout_address',
+      channel: input.method,
+      destination: input.mobile,
+      boundTo: input.cartId,
+      resendMs: CHECKOUT_CODE_RESEND_MS,
+    },
+    now,
+  )
+}
+
+/** Check and spend a checkout address code for this number on this cart. */
+export function checkCheckoutAddressCode(
+  ctx: StoreContext,
+  input: { mobile: string; cartId: string; code: unknown },
+  now: Date,
+): Promise<CheckResult> {
+  return checkCode(
+    ctx,
+    {
+      purpose: 'checkout_address',
+      destination: input.mobile,
+      boundTo: input.cartId,
+      code: input.code,
+    },
+    now,
+  )
 }
 
 export type PhoneVerifyResult =
@@ -308,7 +380,7 @@ export async function requestAccountDeletionCode(
     { purpose: 'delete_account', channel: method, destination: customerId, customerId },
     now,
   )
-  if (!minted.ok) return minted
+  if (!minted.ok) return { ok: false, reason: minted.reason }
   return { ok: true, code: minted.code, method, to, hint }
 }
 

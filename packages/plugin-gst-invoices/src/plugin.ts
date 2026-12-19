@@ -7,7 +7,7 @@ import { emailDocuments } from './email-documents'
 import { InvoiceError, issueDocument, liveDocuments, loadSettings } from './issue'
 import { orderLinks } from './links'
 import { reviseForOrderEdit } from './order-edit'
-import { gstOrderStates, INVOICE_PDF, INVOICED } from './order-states'
+import { CHALLAN_OK, gstOrderStates, INVOICE_PDF, INVOICED } from './order-states'
 import { enqueueOrderParcels, isPreorder, issueDrafts, removeFromQueue } from './queue'
 import { hasPdf } from './record-external'
 import { pdfBytes, pdfFilename, renderAndStore } from './render'
@@ -351,6 +351,15 @@ export const gstInvoicesPlugin = definePlugin({
         handler: { type: 'procedure', procedure: `${GST_INVOICES_ID}/download` },
         permission: 'orders.read',
         whenState: [INVOICE_PDF],
+      },
+      // Opens the order page's small dialog (reason, declared value), so only on that page.
+      {
+        id: 'make-delivery-challan',
+        label: { en: 'Make delivery challan', hi: 'डिलीवरी चालान बनाएं' },
+        targets: ['detail'],
+        handler: { type: 'procedure', procedure: `${GST_INVOICES_ID}/challan` },
+        requires: ['not-test'],
+        whenState: [CHALLAN_OK],
       },
     ],
   },

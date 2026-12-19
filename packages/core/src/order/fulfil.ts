@@ -2,8 +2,9 @@ import { fulfillmentOrderLine, order, orderLine, shipment } from '@commerce/db'
 import { and, eq, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { BalanceDue, CommerceError } from '../errors'
+import { assertPackSerials, type PackSerials, recordPackedSerials } from '../serials/pack'
 import { assertSameBox, joinSameBox } from '../shipping/shared-parcel'
-import { awbFromTrackingUrl } from '../shipping/tracking-numbers'
+import { LINK_WITHOUT_NUMBER, resolveTracking } from '../shipping/tracking-numbers'
 import { assertNotHeld } from './fulfillment-hold'
 import {
   ensureFulfillmentOrders,
@@ -36,6 +37,8 @@ export type FulfilOrderInput = {
    * The courier and tracking fields are ignored.
    */
   sameBoxAs?: string | undefined
+  /** Serial numbers scanned for the lines (docs/design/serial-numbers.md); always optional. */
+  serials?: PackSerials | undefined
 }
 
 export type FulfilOrderResult = {
@@ -63,6 +66,12 @@ export class OrderNotFulfillable extends CommerceError {
     super('ORDER_NOT_FULFILLABLE', `Order ${orderId} is ${status} and cannot be packed`, {
       storeId,
     })
+  }
+}
+
+class TrackingLinkUnreadable extends CommerceError {
+  constructor(storeId?: string) {
+    super('TRACKING_LINK_UNREADABLE', LINK_WITHOUT_NUMBER, { storeId })
   }
 }
 
@@ -126,6 +135,7 @@ export async function fulfilRemainingLines(
   opts: {
     /** False: no "order shipped" message to the shopper (an automation's choice). */
     notifyCustomer?: boolean | undefined
+    serials?: PackSerials | undefined
   } = {},
 ): Promise<void> {
   const { o, lines } = await lockOrder(ctx, orderId)
@@ -145,6 +155,7 @@ export async function fulfilRemainingLines(
     }
   }
   await packFulfillmentOrderLines(ctx, orderId, picks)
+  await recordPackedSerials(ctx, orderId, opts.serials)
   await recomputeOrderStatuses(ctx, orderId, opts)
 }
 
@@ -157,6 +168,7 @@ export async function fulfilParcelLines(
   ctx: StoreContext,
   orderId: string,
   fulfillmentOrderId: string,
+  serials?: PackSerials | undefined,
 ): Promise<void> {
   const { o, lines } = await lockOrder(ctx, orderId)
   if (!o || UNFULFILLABLE.has(o.status)) return
@@ -188,6 +200,7 @@ export async function fulfilParcelLines(
     }
   }
   await packFulfillmentOrderLines(ctx, orderId, picks, fulfillmentOrderId)
+  await recordPackedSerials(ctx, orderId, serials, fulfillmentOrderId)
   await recomputeOrderStatuses(ctx, orderId)
 }
 
@@ -213,12 +226,11 @@ export async function fulfilOrderLines(
   await assertNotHeld(ctx, input.orderId)
   const byId = new Map(lines.map((l) => [l.id, l]))
   const box = input.sameBoxAs ? await assertSameBox(ctx, input.orderId, input.sameBoxAs) : null
-  // Only a tracking link pasted: its AWB, so the link is not dropped (#2488, 8 Dec 2026).
-  const waybill = box
-    ? undefined
-    : input.trackingNumber?.trim() ||
-      (input.trackingUrl ? (awbFromTrackingUrl(input.trackingUrl) ?? undefined) : undefined)
-  const provider = input.providerId?.trim() || input.courier?.trim() || MANUAL_PROVIDER
+  // A link pasted in either box: its AWB, with the link kept (#2488, #2614).
+  const tracking = resolveTracking(input)
+  if (!box && tracking.unreadableLink) throw new TrackingLinkUnreadable(ctx.storeId)
+  const waybill = box ? undefined : tracking.waybill
+  const provider = input.providerId?.trim() || tracking.courier || MANUAL_PROVIDER
   // Another order's AWB is refused, never taken over (#2462/#2464, 15 Nov 2026).
   if (waybill) await assertWaybillFree(ctx, { provider, waybill, orderId: input.orderId })
 
@@ -236,6 +248,7 @@ export async function fulfilOrderLines(
     }
     packing.set(pick.lineId, total)
   }
+  await assertPackSerials(ctx, input.orderId, input.serials, { packing, onlyNew: true })
 
   const picks: PackPick[] = []
   for (const pick of wanted) {
@@ -249,6 +262,7 @@ export async function fulfilOrderLines(
     }
   }
   const packed = await packFulfillmentOrderLines(ctx, input.orderId, picks)
+  await recordPackedSerials(ctx, input.orderId, input.serials)
   // A parcel booked by hand carries the one parcel its units came out of, when there is one.
   const parcels = [...new Set(packed.map((p) => p.fulfillmentOrderId))]
   const fulfillmentOrderId = parcels.length === 1 ? (parcels[0] ?? null) : null
@@ -272,7 +286,7 @@ export async function fulfilOrderLines(
         provider,
         waybill,
         status: 'created',
-        trackingUrl: input.trackingUrl?.trim() || null,
+        trackingUrl: tracking.trackingUrl,
         ...packing,
       })
       .onConflictDoUpdate({

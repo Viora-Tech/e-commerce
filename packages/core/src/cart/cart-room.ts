@@ -15,6 +15,8 @@ import type { StoreContext } from '../context'
 import { PreorderMixedCart } from '../errors'
 import {
   campaignApplies,
+  type MixedCartLine,
+  type MixedCartVerdict,
   mixedCartVerdict,
   type PreorderCampaignTerms,
 } from '../preorder/campaigns'
@@ -25,7 +27,8 @@ import {
 } from '../preorder/campaigns-service'
 import { resolvePreorderSettings } from '../preorder/settings'
 
-type AvailabilityRow = {
+/** A variant's stock and pre-order columns, as `lineAvailable` reads them. */
+export type AvailabilityRow = {
   trackInventory: boolean
   giftCard: boolean
   onHand: number | null
@@ -155,22 +158,21 @@ export async function freeStock(
   return Math.max(0, (stock?.onHand ?? 0) - (stock?.reserved ?? 0))
 }
 
-/**
- * Mixed carts (#143): a campaign that keeps its pre-orders apart refuses a cart where they
- * would sit beside in-stock goods, whichever of the two is added last.
- */
-export async function checkMixedCart(
-  ctx: StoreContext,
-  cartId: string,
-  added: {
-    variantId: string
-    preorder: boolean
-    giftCard: boolean
-    campaign: PreorderCampaignTerms | null
-  },
-): Promise<void> {
-  const others = await ctx.tx
+/** A line about to go into a cart, as the mixed-cart rule reads it. */
+type AddedLine = {
+  variantId: string
+  preorder: boolean
+  giftCard: boolean
+  campaign: PreorderCampaignTerms | null
+}
+
+type LineInCart = MixedCartLine & { variantId: string }
+
+/** The cart's lines as the mixed-cart rule reads them. */
+export async function mixedCartLines(ctx: StoreContext, cartId: string): Promise<LineInCart[]> {
+  const rows = await ctx.tx
     .select({
+      variantId: cartLine.variantId,
       preorder: cartLine.preorder,
       giftCard: product.isGiftCard,
       status: preorderCampaign.status,
@@ -182,15 +184,21 @@ export async function checkMixedCart(
     .innerJoin(variant, eq(variant.id, cartLine.variantId))
     .innerJoin(product, eq(product.id, variant.productId))
     .leftJoin(preorderCampaign, eq(preorderCampaign.id, cartLine.preorderCampaignId))
-    .where(and(eq(cartLine.cartId, cartId), ne(cartLine.variantId, added.variantId)))
-  const verdict = mixedCartVerdict([
-    ...others.map((o) => ({
-      preorder: o.preorder,
-      giftCard: o.giftCard,
-      mixedCart: o.preorder && o.status === 'active' ? o.mixedCart : null,
-      blockMessage: o.content?.blockMessage ?? null,
-      campaignName: o.name,
-    })),
+    .where(eq(cartLine.cartId, cartId))
+  return rows.map((o) => ({
+    variantId: o.variantId,
+    preorder: o.preorder,
+    giftCard: o.giftCard,
+    mixedCart: o.preorder && o.status === 'active' ? o.mixedCart : null,
+    blockMessage: o.content?.blockMessage ?? null,
+    campaignName: o.name,
+  }))
+}
+
+/** What the mixed-cart rule says to adding this line beside the cart's other lines. */
+export const mixedCartWith = (lines: readonly LineInCart[], added: AddedLine): MixedCartVerdict =>
+  mixedCartVerdict([
+    ...lines.filter((l) => l.variantId !== added.variantId),
     {
       preorder: added.preorder,
       giftCard: added.giftCard,
@@ -199,6 +207,17 @@ export async function checkMixedCart(
       campaignName: added.campaign?.name ?? null,
     },
   ])
+
+/**
+ * Mixed carts (#143): a campaign that keeps its pre-orders apart refuses a cart where they
+ * would sit beside in-stock goods, whichever of the two is added last.
+ */
+export async function checkMixedCart(
+  ctx: StoreContext,
+  cartId: string,
+  added: AddedLine,
+): Promise<void> {
+  const verdict = mixedCartWith(await mixedCartLines(ctx, cartId), added)
   if (verdict.kind === 'blocked') {
     throw new PreorderMixedCart(verdict.message, verdict.campaignName, ctx.storeId)
   }

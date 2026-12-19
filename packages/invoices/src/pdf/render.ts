@@ -10,6 +10,7 @@ import { type PurchaseOrderSheet, poSheetText } from '@commerce/core/inventory'
 import { renderToBuffer } from '@react-pdf/renderer'
 import { zipSync } from 'fflate'
 import { PDFDocument } from 'pdf-lib'
+import { CHALLAN_COPIES, type ChallanSnapshot } from '../challan'
 import { type Gstr3bSheet, gstr3bElement } from '../gstr3b-pdf/gstr3b-pdf'
 import { purchaseOrderElement } from '../purchase-order/purchase-order-pdf'
 import { documentElement, type TemplateProps } from '../templates'
@@ -37,6 +38,19 @@ export async function renderDocumentToBuffer(props: TemplateProps): Promise<Uint
   registerFonts((file) => join(dir, file))
   const buf = await renderToBuffer(documentElement(props))
   return new Uint8Array(buf)
+}
+
+/** A delivery challan in one PDF: its three marked copies, one after another (rule 55(2)). */
+export async function renderChallanToBuffer(
+  props: Omit<TemplateProps, 'doc' | 'copyMark'> & { doc: ChallanSnapshot; cancelled?: boolean },
+): Promise<Uint8Array> {
+  const { cancelled, ...rest } = props
+  const copies: Uint8Array[] = []
+  for (const copy of CHALLAN_COPIES) {
+    const copyMark = cancelled ? `${copy} (CANCELLED)` : copy
+    copies.push(await renderDocumentToBuffer({ ...rest, copyMark }))
+  }
+  return mergePdfs(copies)
 }
 
 /** A purchase order for the supplier (print or email attachment), in the Inter stack. */

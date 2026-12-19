@@ -4,12 +4,14 @@
  * are separate bundles in one process.
  */
 
-/** Pages warmed per store after each change, most recent first. */
+/** Pages warmed per store after an edit, most recent first. */
 const MAX_PAGES = 8
+/** ...and after a sale, while their older copies may still be shown (`STOCK_WINDOW_MS`). */
+const MAX_PAGES_AFTER_SALE = 24
 /** Pages kept per host, so a busy main domain never pushes out a market's own domain. */
-const MAX_PAGES_PER_HOST = 8
+const MAX_PAGES_PER_HOST = MAX_PAGES_AFTER_SALE
 /** Pages kept per store in all (the host comes from the request, so it is bounded too). */
-const MAX_PAGES_KEPT = 64
+const MAX_PAGES_KEPT = 96
 /** A page not viewed for this long is not warmed. */
 const STALE_MS = 24 * 60 * 60_000
 
@@ -53,7 +55,12 @@ export function recentVisits(storeId: string, now = Date.now()): PageVisit[] {
   return pages.filter((v) => now - v.at < STALE_MS).reverse()
 }
 
-/** The pages worth warming for a store after a change, most recent first. */
+/** The pages worth warming for a store after an edit, most recent first. */
 export function pagesToWarm(storeId: string, now = Date.now()): PageVisit[] {
   return recentVisits(storeId, now).slice(0, MAX_PAGES)
+}
+
+/** The pages worth drawing again after a sale, most recent first. */
+export function pagesToWarmAfterSale(storeId: string, now = Date.now()): PageVisit[] {
+  return recentVisits(storeId, now).slice(0, MAX_PAGES_AFTER_SALE)
 }

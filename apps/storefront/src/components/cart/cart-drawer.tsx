@@ -1,6 +1,13 @@
 'use client'
 
-import { CART_ADDED_EVENT, Icon, useFormatCart, useMarketPricing } from '@commerce/blocks'
+import {
+  CART_ADDED_EVENT,
+  Icon,
+  useFormatCart,
+  useFormatPaise,
+  useMarketPricing,
+} from '@commerce/blocks'
+import { CartBreak, CartBreakNudge } from '@commerce/blocks/quantity-breaks'
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { cartContent as content } from '@/data/cart'
 import { cartDrawerAction, setQuantityAction } from '@/lib/cart-actions'
@@ -27,6 +34,7 @@ const CLOSE_MS = 320
 export default function CartDrawer({ freeShippingBar, orderNote }: CartDrawerProps) {
   // Hooks
   const money = useFormatCart()
+  const paise = useFormatPaise()
   const pricing = useMarketPricing()
   const dialog = useRef<HTMLDialogElement>(null)
   const [data, setData] = useState<Drawer | null>(null)
@@ -145,6 +153,7 @@ export default function CartDrawer({ freeShippingBar, orderNote }: CartDrawerPro
                   totalPaise={data.subtotalPaise}
                 />
               ) : null}
+              <CartBreakNudge nudge={data.nudge} className="mt-3!" />
               <ul className="list-unstyled">
                 {data.lines.map((l) => (
                   <li key={l.id} className="cart-line">
@@ -161,6 +170,7 @@ export default function CartDrawer({ freeShippingBar, orderNote }: CartDrawerPro
                       {l.variantTitle ? (
                         <p className="cart-line__variant">{l.variantTitle}</p>
                       ) : null}
+                      <CartBreak line={l} tier={l.tier} part="chip" />
                     </div>
                     <div className="cart-line__quantity quantity-input">
                       <button
@@ -183,13 +193,21 @@ export default function CartDrawer({ freeShippingBar, orderNote }: CartDrawerPro
                         +
                       </button>
                     </div>
-                    <span className="cart-line__total">{money.line(l)}</span>
+                    <span className="cart-line__total">
+                      <CartBreak line={l} tier={l.tier} part="total" />
+                    </span>
                   </li>
                 ))}
               </ul>
             </div>
             <div className="cart-drawer__footer">
               {orderNote ? <CartNote /> : null}
+              {data.deal ? (
+                <div className="flex justify-between gap-4 pb-2 text-[0.875rem]">
+                  <span>{data.deal.label}</span>
+                  <span className="tabular-nums">−{paise(data.deal.paise)}</span>
+                </div>
+              ) : null}
               <div className="cart-drawer__total">
                 <div className="cart-drawer__total-text">
                   <span className="cart-drawer__total-label">{content.subtotal}</span>
@@ -198,7 +216,11 @@ export default function CartDrawer({ freeShippingBar, orderNote }: CartDrawerPro
                   </span>
                 </div>
                 <span className="cart-drawer__total-amount">
-                  {money.cart(data.subtotalPaise, data.lines, data.subtotalPaise)}
+                  {money.cart(
+                    data.subtotalPaise - (data.deal?.paise ?? 0),
+                    data.lines,
+                    data.subtotalPaise,
+                  )}
                 </span>
               </div>
               <a className="btn btn--primary" href="/checkout">

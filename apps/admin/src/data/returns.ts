@@ -35,7 +35,7 @@ export const returnsContent = {
   },
   guest: 'Guest',
   itemCount: (n: number) => (n === 1 ? '1 item' : `${n} items`),
-  kind: { return: 'Return', rto: 'RTO' },
+  kind: { return: 'Return', rto: 'RTO', exchange: 'Exchange', warranty: 'Warranty claim' },
   rtoReason: 'Courier brought it back',
   status: {
     requested: 'Waiting for you',
@@ -198,6 +198,9 @@ export const returnDetailContent = {
     done: (n: number) => (n === 1 ? '1 item back in stock.' : `${n} items back in stock.`),
     already: 'Items are back in stock.',
     notYet: 'Items are not back in stock yet.',
+    /** Asked first when the item arrived damaged or the test found a fault or damage. */
+    damagedTitle: 'This item was marked damaged',
+    damagedBody: 'Put it back in stock anyway? It can then be sold again.',
   },
   outcome: {
     title: 'Result',
@@ -288,12 +291,8 @@ export const returnCustomReasonsContent = {
   limit: (max: number) => `You can add up to ${max} reasons.`,
 } as const
 
-/** Settings → Returns: exchanges for another variant and the auto-approve rule. */
+/** Settings → Returns: the auto-approve rule, and what a customer asked for. */
 export const returnRulesContent = {
-  exchangesTitle: 'Exchanges',
-  exchanges: 'Let customers ask for another size or colour',
-  exchangesHint:
-    'On the return form they can pick the variant they want instead of their money back. You send it from the return once the parcel is back.',
   autoTitle: 'Approve returns automatically',
   autoDescription:
     'Requests that match are approved straight away. You still arrange the pickup and check the parcel when it arrives.',

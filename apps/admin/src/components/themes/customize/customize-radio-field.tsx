@@ -3,7 +3,8 @@
 import { editorGlyphs } from '@commerce/ui/icons'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import { ToggleGroup, ToggleGroupItem } from '@commerce/ui/shadcn/toggle-group'
-import { alignGlyphs, segmentsInline } from '@/lib/customize-segments'
+import { alignGlyphs, segmentsFit, segmentsInline } from '@/lib/customize-segments'
+import CustomizeSelectField from './customize-select-field'
 import FieldFrame from './field-frame'
 import FilterLayoutSketch from './filter-layout-sketch'
 import FiltersPageLink from './filters-page-link'
@@ -35,8 +36,8 @@ type CustomizeRadioFieldProps = {
 
 /**
  * Puck's `radio` field: a real switch for a plain true/false pair (our
- * `yesNo()` fields and the like), a segmented control for everything else up
- * to 4 options — which, in this app's fields, is everything else.
+ * `yesNo()` fields and the like), a segmented control for other choices, and a
+ * select when the labels would be cut even on a full-width row (`segmentsFit`).
  */
 export default function CustomizeRadioField({
   field,
@@ -96,6 +97,18 @@ export default function CustomizeRadioField({
   const plain = field.options.every(
     (o) => typeof o.value === 'string' || typeof o.value === 'number',
   )
+  if (plain && !segmentsFit(field.options)) {
+    return (
+      <CustomizeSelectField
+        field={field}
+        value={value ?? field.unset ?? field.options[0]?.value}
+        onChange={onChange}
+        {...(id ? { id } : {})}
+        {...(readOnly ? { readOnly } : {})}
+        name={name}
+      />
+    )
+  }
   if (plain) {
     const glyphs = alignGlyphs(field.options)
     const options = field.options.map((o, i) => {

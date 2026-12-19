@@ -92,7 +92,7 @@ function listWhere(input: ProductListInput, lowThreshold: number) {
           sql`exists (
             select 1 from variant v
             where v.product_id = ${product.id} and v.archived_at is null
-              and v.sku ilike ${`%${input.search}%`}
+              and (v.sku ilike ${`%${input.search}%`} or v.barcode ilike ${`%${input.search}%`})
           )`,
         )
       : undefined,
@@ -334,6 +334,7 @@ type ProductPatch = {
   vendor?: string | null | undefined
   productType?: string | null | undefined
   status?: ProductStatus | undefined
+  trackSerials?: boolean | undefined
 }
 
 /** A quick edit from the list. A new handle leaves a redirect behind (`onHandleChange`). */

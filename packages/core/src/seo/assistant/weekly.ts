@@ -9,13 +9,13 @@ export type SeoSnapshotPage = { position: number; impressions: number; clicks: n
 export type SeoSnapshot = Record<string, SeoSnapshotPage>
 
 /** A page needs this many impressions for its move to count: fewer and a position is noise. */
-export const MOVER_MIN_IMPRESSIONS = 30
+const MOVER_MIN_IMPRESSIONS = 30
 
 /** Positions a page must move to be named. */
-export const MOVER_MIN_CHANGE = 1
+const MOVER_MIN_CHANGE = 1
 
 /** Pages named per direction, and suggestions per email. */
-export const WEEKLY_LIST_MAX = 3
+const WEEKLY_LIST_MAX = 3
 
 export type SeoMover = {
   resource: SeoAssistantResource

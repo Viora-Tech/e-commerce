@@ -96,6 +96,13 @@ export const routes = {
     shipmentWeightDisputes: () => '/orders/shipments/weight-disputes',
     returns: () => '/orders/returns',
     returnDetail: (returnId: string) => `/orders/returns/${id(returnId)}`,
+    /** Warranty claims waiting for a brand's answer. */
+    brandClaims: () => '/orders/returns/brand-claims',
+    /** `from` starts it on that order, with the serial filled in (a unit's own page). */
+    newWarrantyClaim: (from?: { orderId: string; variantId: string; serial: string }) =>
+      from
+        ? `/orders/returns/new-claim?${new URLSearchParams({ order: from.orderId, variant: from.variantId, serial: from.serial })}`
+        : '/orders/returns/new-claim',
   },
 
   products: {
@@ -137,6 +144,9 @@ export const routes = {
   stock: {
     home: () => '/stock',
     inventory: () => '/stock/inventory',
+    /** Every unit scanned in and where it is now. */
+    serialNumbers: () => '/stock/serial-numbers',
+    serialNumber: (unitId: string) => `/stock/serial-numbers/${id(unitId)}`,
     purchaseOrders: () => '/stock/purchase-orders',
     newPurchaseOrder: () => '/stock/purchase-orders/new',
     purchaseOrder: (purchaseOrderId: string) => `/stock/purchase-orders/${id(purchaseOrderId)}`,
@@ -382,6 +392,8 @@ export const routes = {
     /** One kind of record's extra fields (`products`, `blog-posts`, `store`…). */
     customDataOwner: (slug: string) => `/settings/custom-data/${id(slug)}`,
     returns: () => '/settings/returns',
+    /** How long each brand's or product's warranty runs. */
+    warrantyLength: () => '/settings/returns/warranty',
     /** Settings › Printed documents: the packing slip, pick list and invoice templates. */
     templates: () => '/settings/templates',
     template: (kind: string) => `/settings/templates/${id(kind)}`,

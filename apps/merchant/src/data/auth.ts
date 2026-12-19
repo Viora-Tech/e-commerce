@@ -1,0 +1,22 @@
+/** Sign-in copy (Figma V2 · Log in). */
+export const authCopy = {
+  headline: 'Run your store\nfrom your pocket',
+  subline: 'Orders, shipping, stock and chats, wherever you are.',
+  emailLabel: 'Work email',
+  emailPlaceholder: 'you@yourstore.com',
+  sendCode: 'Send me a login code',
+  sending: 'Sending…',
+  newHere: 'New to Koomerce? Create your store on the web.',
+  badEmail: 'Enter the email you sign in with.',
+  codeTitle: 'Check your email',
+  codeBody: 'We sent a 6-digit code to {email}.',
+  verify: 'Sign in',
+  verifying: 'Signing in…',
+  resend: 'Send a new code',
+  resent: 'New code sent.',
+  changeEmail: 'Use another email',
+  badCode: 'Enter the 6 digits from the email.',
+  offline: 'Could not reach Koomerce. Check your connection and try again.',
+  codeLabel: '6-digit code',
+  codePlaceholder: '000000',
+}

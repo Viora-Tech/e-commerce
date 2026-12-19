@@ -28,7 +28,11 @@ export default function CheckoutRepeatNotice({
   if (!ask && links.length === 0) return null
 
   return (
-    <div className="flex flex-col gap-3 rounded-ck border border-ck-line bg-ck-soft px-4 py-3 text-[0.875rem] leading-snug text-ck-ink">
+    <div
+      id="checkout-repeat"
+      role={ask ? 'alert' : undefined}
+      className="flex flex-col gap-3 rounded-ck border border-ck-line bg-ck-soft px-4 py-3 text-[0.875rem] leading-snug text-ck-ink"
+    >
       {ask ? <p className="font-semibold">{ask.message}</p> : null}
       <div className="flex flex-wrap items-center gap-3">
         {links.map((l) => (

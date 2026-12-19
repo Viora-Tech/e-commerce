@@ -1,3 +1,5 @@
+import { siteConfig } from '@commerce/config/site'
+
 /** Copy for Settings → Domains. */
 export const domainsContent = {
   title: 'Domains',
@@ -223,6 +225,6 @@ export const domainStatusCardContent = {
     body: 'Something stopped this domain from connecting. Open the check below to see what to fix.',
   },
   managedBy: (name: string) => `Managed by ${name}`,
-  platform: 'Koomerce',
+  platform: siteConfig.brand.name,
   targetInfo: 'About domain target and type',
 } as const

@@ -42,7 +42,7 @@ type RouteSettingDialogProps = {
   onSaved: () => void
 }
 
-const CHANNELS = ['any', 'direct', 'aggregator', 'shiprocket', 'rapidshyp'] as const
+const CHANNELS = ['any', 'direct', 'aggregator', 'shiprocket', 'rapidshyp', 'shipway'] as const
 const INSURES = ['default', 'yes', 'no'] as const
 
 type Draft = {

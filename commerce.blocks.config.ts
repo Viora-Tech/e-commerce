@@ -2,6 +2,7 @@ import type { AppBlockSource } from '@commerce/blocks/puck'
 import { cartUpsellBlocks } from '@commerce/core/cart-upsell-blocks'
 import { loyaltyBlocks, loyaltyEmbeds } from '@commerce/core/loyalty-blocks'
 import { preorderBlocks } from '@commerce/core/preorder-block'
+import { quantityBreaksBlocks, quantityBreaksEmbeds } from '@commerce/core/quantity-breaks-blocks'
 import { affiliateBlocks } from '@commerce/plugin-affiliates/blocks'
 import { backInStockBlocks } from '@commerce/plugin-back-in-stock/blocks'
 import { emiBlocks, emiEmbeds } from '@commerce/plugin-emi/blocks'
@@ -48,6 +49,13 @@ export const APP_BLOCK_SOURCES: AppBlockSource[] = [
     name: 'Cart drawer & upsells',
     icon: 'ShoppingCart',
     blocks: cartUpsellBlocks,
+  },
+  {
+    id: 'quantity-breaks',
+    name: 'Quantity breaks',
+    icon: 'BadgePercent',
+    blocks: quantityBreaksBlocks,
+    embeds: quantityBreaksEmbeds,
   },
   { id: 'delhivery', name: 'Delhivery', icon: 'Truck', blocks: delhiveryDeliveryCheckerBlocks },
   { id: 'shiprocket', name: 'Shiprocket', icon: 'Truck', blocks: shiprocketDeliveryCheckerBlocks },

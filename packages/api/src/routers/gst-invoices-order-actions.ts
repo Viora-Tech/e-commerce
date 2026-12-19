@@ -5,6 +5,7 @@
  * which mounts them as `gstInvoices.queue.add`, `gstInvoices.generate`, `gstInvoices.emailInvoice`
  * and `gstInvoices.emailTestCopy`.
  */
+import { siteConfig } from '@commerce/config/site'
 import { enqueueAppJob, permissions } from '@commerce/core'
 import {
   defaultInvoiceDate,
@@ -196,7 +197,7 @@ export const emailTestCopy = can(permissions.ORDERS_WRITE)
     if (!row) throw new ORPCError('NOT_FOUND', { message: 'Invoice not found' })
     if (!hasPdf(row)) {
       throw new ORPCError('BAD_REQUEST', {
-        message: 'This invoice has no PDF. An invoice recorded from outside Koomerce has none.',
+        message: `This invoice has no PDF. An invoice recorded from outside ${siteConfig.brand.name} has none.`,
       })
     }
     const { storeId } = context.scope

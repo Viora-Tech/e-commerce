@@ -3,7 +3,7 @@ import {
   type FeeSyncResult,
   parsePaymentSettings,
   refreshPaymentCredentials,
-  resolvePaymentProviders,
+  resolveStartedPaymentProviders,
   syncPaymentFees,
 } from '@commerce/core'
 import { registriesForStore } from '@commerce/core/registries'
@@ -17,7 +17,10 @@ export const PAYMENT_FEES_EVERY_MS = 30 * 60_000
 /** Payments asked about per store per run, so one busy store cannot hold the tick for long. */
 const PER_STORE_LIMIT = 100
 
-/** The store's switched-on gateways, with OAuth tokens renewed first (asking needs a live one). */
+/**
+ * The store's connected gateways, switched off ones included (the fee and refund syncs ask about
+ * money already taken), with OAuth tokens renewed first (asking needs a live one).
+ */
 export async function providersFor(db: Db, storeId: string, settingsSecret: string) {
   return withStore(db, storeId, async (tx) => {
     const { payments } = await registriesForStore(tx, storeId)
@@ -26,8 +29,11 @@ export async function providersFor(db: Db, storeId: string, settingsSecret: stri
       .select({ payments: store.payments })
       .from(store)
       .where(eq(store.id, storeId))
-    return resolvePaymentProviders(payments, parsePaymentSettings(s?.payments), settingsSecret)
-      .providers
+    return resolveStartedPaymentProviders(
+      payments,
+      parsePaymentSettings(s?.payments),
+      settingsSecret,
+    ).providers
   })
 }
 

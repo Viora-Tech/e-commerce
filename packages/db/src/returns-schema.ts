@@ -4,13 +4,14 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
-import { giftCard, newId, order, orderLine, store, variant } from './schema'
+import { address, giftCard, newId, order, orderLine, product, store, variant } from './schema'
 import { shipment } from './shipping-schema'
 
 /* Returns: a shopper's return request or a courier's RTO, and the order lines it covers. */
@@ -31,12 +32,34 @@ const RETURN_STATUSES = [
   'resolved',
   'cancelled',
 ] as const
-const RETURN_KINDS = ['return', 'rto'] as const
-const RETURN_RESOLUTIONS = ['refund', 'exchange', 'store_credit', 'reship', 'none'] as const
+const RETURN_KINDS = ['return', 'rto', 'exchange', 'warranty'] as const
+const RETURN_RESOLUTIONS = [
+  'refund',
+  'exchange',
+  'store_credit',
+  'reship',
+  'none',
+  'repair',
+  'send_back',
+] as const
+
+/**
+ * What staff offered when the size an exchange asked for sold out, and the customer's answer.
+ * `variantId` for another size, `expectedOn` (`YYYY-MM-DD`) when they wait for stock.
+ */
+export type ExchangeOffer = {
+  choice: 'variant' | 'wait' | 'store_credit' | 'refund'
+  variantId: string | null
+  expectedOn: string | null
+  sentAt: string
+  answer: 'yes' | 'no' | null
+  answeredAt: string | null
+}
 
 /**
  * A shopper's request to send items back (`kind = return`), or a parcel the
- * courier brought back undelivered (`kind = rto`, created from tracking). One
+ * courier brought back undelivered (`kind = rto`, created from tracking), a swap for
+ * another size (`exchange`) or a warranty claim (`warranty`), both since 0304. One
  * row per request; the lines say which order lines and how many. A timestamp
  * per step drives the status timeline shoppers and staff see.
  *
@@ -97,6 +120,31 @@ export const returnRequest = pgTable(
     requestedBy: text('requested_by', { enum: ['customer', 'merchant', 'system'] })
       .notNull()
       .default('customer'),
+    /** Where to collect from when the shopper picked another saved address; null = the order's. */
+    addressId: uuid('address_id').references(() => address.id, { onDelete: 'set null' }),
+    /** How the shopper wants to send it back; staff still arrange it (`pickupMethod`). */
+    wantedPickup: text('wanted_pickup', { enum: ['courier', 'customer'] }),
+    /** Exchange: the new item kept off sale, released on expiry, decline or when it is sent. */
+    heldStock:
+      jsonb('held_stock').$type<{ variantId: string; locationId: string; quantity: number }[]>(),
+    heldUntil: timestamp('held_until', { withTimezone: true }),
+    /** Exchange: what staff offered when the wanted size sold out. */
+    offer: jsonb('offer').$type<ExchangeOffer>(),
+    /** The exchange fee, or the price of a repair outside the warranty. Null or 0: free. */
+    feePaise: integer('fee_paise'),
+    /** When staff noted the fee as paid: a note, not a payment row. */
+    feePaidAt: timestamp('fee_paid_at', { withTimezone: true }),
+    /** Warranty claim: the serial number typed on the form, and one short video. */
+    serialNumber: text('serial_number'),
+    videoUrl: text('video_url'),
+    /** Warranty claim: what staff found when they tested the item (`testNote` is staff only). */
+    testResult: text('test_result', { enum: ['fault', 'no_fault', 'not_covered'] }),
+    testNote: text('test_note'),
+    testedAt: timestamp('tested_at', { withTimezone: true }),
+    /** Warranty claim: the same item on its way back to the customer (repaired, or not accepted). */
+    sentBackCourier: text('sent_back_courier'),
+    sentBackWaybill: text('sent_back_waybill'),
+    sentBackAt: timestamp('sent_back_at', { withTimezone: true }),
     requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
     approvedAt: timestamp('approved_at', { withTimezone: true }),
     rejectedAt: timestamp('rejected_at', { withTimezone: true }),
@@ -119,7 +167,13 @@ export const returnRequest = pgTable(
       'return_request_status_check',
       sql`${t.status} in ('requested', 'approved', 'rejected', 'in_transit', 'received', 'resolved', 'cancelled')`,
     ),
-    check('return_request_kind_check', sql`${t.kind} in ('return', 'rto')`),
+    check('return_request_kind_check', sql`${t.kind} in ('return', 'rto', 'exchange', 'warranty')`),
+    /* The replacement order of an exchange or claim finds its request (GST queue, profit). */
+    index('return_request_exchange_order')
+      .on(t.exchangeOrderId)
+      .where(sql`${t.exchangeOrderId} is not null`),
+    /* The worker's sweep for held stock whose days are over. */
+    index('return_request_held').on(t.heldUntil).where(sql`${t.heldStock} is not null`),
   ],
 )
 
@@ -147,5 +201,79 @@ export const returnRequestLine = pgTable(
     index('return_request_line_request').on(t.returnRequestId),
     index('return_request_line_order_line').on(t.orderLineId),
     check('return_request_line_quantity_check', sql`${t.quantity} > 0`),
+  ],
+)
+
+/**
+ * "Warranty length by product or brand" (Settings → Returns, 0304): a longer, shorter or no
+ * warranty for one brand (`product.vendor`) or one product. A product's rule beats its brand's.
+ */
+export const warrantyRule = pgTable(
+  'warranty_rule',
+  {
+    id: id(),
+    storeId: storeId(),
+    kind: text('kind', { enum: ['brand', 'product'] }).notNull(),
+    /** The brand, as `product.vendor` spells it. */
+    brand: text('brand'),
+    productId: uuid('product_id').references(() => product.id, { onDelete: 'cascade' }),
+    /** Null with `unit` null: no warranty. */
+    length: integer('length'),
+    unit: text('unit', { enum: ['days', 'months', 'years'] }),
+    askSerial: boolean('ask_serial').notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('warranty_rule_brand')
+      .on(t.storeId, sql`lower(${t.brand})`)
+      .where(sql`${t.kind} = 'brand'`),
+    uniqueIndex('warranty_rule_product')
+      .on(t.storeId, t.productId)
+      .where(sql`${t.kind} = 'product'`),
+    check(
+      'warranty_rule_target',
+      sql`(${t.kind} = 'brand' and ${t.brand} is not null and ${t.productId} is null) or (${t.kind} = 'product' and ${t.productId} is not null and ${t.brand} is null)`,
+    ),
+    check('warranty_rule_length', sql`${t.length} is null or ${t.length} > 0`),
+  ],
+)
+
+/**
+ * The shop's own claim to the brand for a faulty item (0304). Staff contact the brand themselves;
+ * this keeps track of what was asked, when, and what the brand answered. Customers never see it.
+ */
+export const brandClaim = pgTable(
+  'brand_claim',
+  {
+    id: id(),
+    storeId: storeId(),
+    returnRequestId: uuid('return_request_id')
+      .notNull()
+      .references(() => returnRequest.id, { onDelete: 'cascade' }),
+    brand: text('brand').notNull(),
+    status: text('status', { enum: ['waiting', 'approved', 'declined'] })
+      .notNull()
+      .default('waiting'),
+    askedPaise: integer('asked_paise').notNull(),
+    /** The brand's own number for the claim. */
+    claimNumber: text('claim_number'),
+    sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
+    answeredAt: timestamp('answered_at', { withTimezone: true }),
+    creditPaise: integer('credit_paise'),
+    creditMethod: text('credit_method', {
+      enum: ['next_purchase_order', 'bank_transfer', 'new_item', 'other'],
+    }),
+    declineReason: text('decline_reason'),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('brand_claim_return').on(t.returnRequestId),
+    index('brand_claim_store_status').on(t.storeId, t.status, t.sentAt),
+    check(
+      'brand_claim_money',
+      sql`${t.askedPaise} >= 0 and (${t.creditPaise} is null or ${t.creditPaise} >= 0)`,
+    ),
   ],
 )

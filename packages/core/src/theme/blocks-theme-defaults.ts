@@ -1,5 +1,4 @@
-/**
- * SOURCE OF TRUTH: the Blocks theme's starting content. WHAT each group and block type's default
+/** SOURCE OF TRUTH: the Blocks theme's starting content. WHAT each group and block type's default
  * settings (`BLOCKS_DEFAULTS`, the same values the blocks' Puck `defaultProps` carry; a test in
  * the admin keeps the two equal) and the footer the theme starts with, built as a tree of groups
  * and blocks to match the Figma footer (Storefront · Sections, 704:109532). WHY a new Blocks

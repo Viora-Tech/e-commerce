@@ -198,13 +198,15 @@ export default function PaymentDetails({ order, onRefund, onCapture, busy }: Pay
                 {events.map((e) => (
                   <li key={e.id} className="flex items-center justify-between gap-3 text-body">
                     <span className="min-w-0">
-                      <code className="block text-xs">{e.type}</code>
+                      <code className="block text-period">{e.type}</code>
                       <RelativeTime
                         value={e.receivedAt}
                         className="block truncate text-caption font-normal"
                       />
                       {e.error ? (
-                        <span className="block truncate text-xs text-destructive">{e.error}</span>
+                        <span className="block truncate text-period text-destructive">
+                          {e.error}
+                        </span>
                       ) : null}
                     </span>
                     <StatusLabel kind="event" value={e.status} size="sm" />

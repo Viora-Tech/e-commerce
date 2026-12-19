@@ -5,7 +5,7 @@ import KitAccordionItem, {
 } from '../components/blocks-kit/kit-accordion-item'
 import { blocksKitContent as copy } from '../data/blocks-kit'
 import { faqSettingsContent as faq } from '../data/faq-settings'
-import { C, kf, kitBlock, L, slotOf, text, yesNo } from './blocks-kit-fields'
+import { C, kf, kitBlock, L, segments, slotOf, text, yesNo } from './blocks-kit-fields'
 import { faqIconField, multiOpenField, openFirstField } from './faq-fields'
 
 type Child = { props?: { open?: unknown } }
@@ -30,6 +30,12 @@ export function blocksKitAccordion(): Record<'KitAccordion' | 'KitAccordionItem'
         openFirst: C(openFirstField()),
         multiOpen: C(multiOpenField(true)),
         icon: L(faqIconField('plus')),
+        look: L(
+          segments(kf.look, [
+            ['plain', kf.accordionPlain],
+            ['numbered', kf.accordionNumbered],
+          ]),
+        ),
       },
       {
         content: [

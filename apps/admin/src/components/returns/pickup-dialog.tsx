@@ -14,6 +14,8 @@ type PickupDialogProps = {
   detail: ReturnDetail
   /** `approve`: approve and choose in one step. `arrange`: choose for an approved return. */
   mode: 'approve' | 'arrange' | null
+  /** Replaces "Approve this return" (an exchange, a claim). */
+  approveTitle?: string | undefined
   onClose: () => void
   onDone: () => void
 }
@@ -24,14 +26,21 @@ function toChoice(value: string): PickupChoice {
   return { method: 'courier', providerId: value.replace(/^courier:/, '') }
 }
 
-/** A courier that can collect comes first; otherwise the customer sends it. */
+/** A courier that can collect comes first; otherwise, or when they asked to, the customer sends it. */
 function defaultChoice(detail: ReturnDetail): string {
+  if (detail.wantedPickup === 'customer') return 'customer'
   const first = detail.pickupCouriers[0]
   return first ? `courier:${first.id}` : 'customer'
 }
 
 /** Approve a return and say how it comes back: a courier pickup, or the customer sends it. */
-export default function PickupDialog({ detail, mode, onClose, onDone }: PickupDialogProps) {
+export default function PickupDialog({
+  detail,
+  mode,
+  approveTitle,
+  onClose,
+  onDone,
+}: PickupDialogProps) {
   // Hooks
   const copy = useCopy(returnDetailContent.approveDialog)
   const returnDetailCopy = useCopy(returnDetailContent)
@@ -73,7 +82,7 @@ export default function PickupDialog({ detail, mode, onClose, onDone }: PickupDi
     <FormDialog
       open={mode !== null}
       onOpenChange={(open) => (!open ? onClose() : undefined)}
-      title={mode === 'approve' ? copy.title : copy.arrangeTitle}
+      title={mode === 'approve' ? (approveTitle ?? copy.title) : copy.arrangeTitle}
       description={`${copy.body}${detail.pickupCouriers.length === 0 ? ` ${copy.noCourier}` : ''}`}
       submitLabel={mode === 'approve' ? copy.confirm : copy.arrangeConfirm}
       cancelLabel={returnDetailCopy.cancel}

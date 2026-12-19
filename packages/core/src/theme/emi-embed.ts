@@ -1,5 +1,4 @@
-/**
- * SOURCE OF TRUTH KEYWORDS: EMI offers app embed, emiPlacement, withCarriedEmi
+/** SOURCE OF TRUTH: EMI offers app embed, emiPlacement, withCarriedEmi
  * WHAT:  Where the EMI & pay later app shows its offer on the store: the theme's "EMI offers"
  *        app embed (Customize → App embeds) with two places, under the price on product pages
  *        and on product cards. Off until the merchant turns it on: installing the app alone

@@ -10,6 +10,7 @@ import type { ReactNode } from 'react'
 import CheckoutIcon from '@/components/checkout/checkout-icon'
 import CheckoutPageShell from '@/components/checkout/checkout-page-shell'
 import CheckoutParcels from '@/components/checkout/checkout-parcels'
+import ChooseAnotherPayment from '@/components/checkout/choose-another-payment'
 import OrderDetails from '@/components/checkout/order-details'
 import OrderSummary from '@/components/checkout/order-summary'
 import StatusMark from '@/components/checkout/status-mark'
@@ -63,6 +64,7 @@ type ThankYouTemplateProps = {
   codPayOnline?: boolean
   /** The shopper checked out the same items again: say this is their earlier, unpaid checkout. */
   checkedOutAgain?: boolean
+  another?: ReactNode // "Choose another payment method", when Snapmint did not take the money
   extra?: ReactNode // An app's card above the order details (Cart drawer's post-purchase offer)
 }
 
@@ -113,6 +115,7 @@ export default function ThankYouTemplate({
   codPayOnline = false,
   checkedOutAgain = false,
   extra = null,
+  another = null,
 }: ThankYouTemplateProps) {
   // Render logic
   // An unpaid checkout kept as a draft (#D57) waits for its payment like an open order.
@@ -211,11 +214,6 @@ export default function ThankYouTemplate({
       {content.continueShopping}
     </a>
   )
-  const chooseAnother = (
-    <a href="/checkout" className={`${CK_BUTTON_PRIMARY} min-w-0 flex-1 no-underline`}>
-      {content.chooseAnother}
-    </a>
-  )
   const retryButton = retry ? (
     <form
       action={retryPaymentAction.bind(null, o.number, viewToken)}
@@ -308,7 +306,8 @@ export default function ThankYouTemplate({
                   actions={
                     <div className="flex flex-col-reverse gap-3 sm:flex-row">
                       {continueLink}
-                      {unavailable ? chooseAnother : retryButton}
+                      {another}
+                      {unavailable ? <ChooseAnotherPayment /> : retryButton}
                     </div>
                   }
                 />
@@ -434,6 +433,7 @@ export default function ThankYouTemplate({
                     {content.payNow}
                   </a>
                 ) : null}
+                {payRedirect ? another : null}
               </div>
             )}
           </>

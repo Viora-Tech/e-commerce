@@ -6,10 +6,10 @@ import { settingsSecret } from '@commerce/config'
 import {
   addToCart,
   captureCartContact,
-  createCart,
   dropCartAdClick,
   findRedeemableGiftCard,
   getCart,
+  OutOfStock,
   type PlacedAndPaid,
   PreorderMixedCart,
   placeOrderAndPay,
@@ -35,27 +35,32 @@ import { cartContent } from '@/data/cart'
 import { checkoutContent } from '@/data/checkout'
 import { readAttribution } from './attribution-cookie'
 import { clearBuyNowCartId, clearsOwnCart, readBuyNowCartId } from './buy-now-cookie'
-import { clearCartId, readCartId, writeCartId } from './cart-cookie'
+import { clearCartId, readCartId } from './cart-cookie'
+import { cartDrawerData } from './cart-drawer-data'
 import { checkoutCartId } from './checkout-context'
 import { checkoutErrorMessage } from './checkout-errors'
 import { outsideMarket, ownCountries, ownCountriesOf, sellsElsewhere } from './checkout-market'
+import type { CheckoutForm } from './checkout-order'
 import { redirectAfterCheckout } from './checkout-redirect'
 import { repeatCheckoutResult, tooManyFromIp } from './checkout-repeat'
 import type { CheckoutResult } from './checkout-result'
+import { soldOutResult } from './checkout-sold-out-result'
+import { totalChangedResult } from './checkout-total-changed'
 import { checkoutDeviceId, tooManyUnpaidFromIp } from './checkout-unpaid-cap'
 import { requestConsent } from './consent-cookie'
 import { openCheckoutCouriers } from './courier-connections'
 import { currentCustomer } from './customer-session'
 import { db } from './db'
-import { cleanParcelKeys, deliveryForOrder, type ParcelKeysForm } from './delivery-options'
-import { discoveryVisitor, recordDiscoveryCartAdd } from './discovery-events'
-import { editorSampleCart, isSampleLine } from './editor-sample-cart'
+import { cleanParcelKeys, deliveryForOrder } from './delivery-options'
+import { discoveryVisitor } from './discovery-events'
+import { isSampleLine } from './editor-sample-cart'
 import { hasChatCookie, postChatCartLine } from './inbox'
 import { requestMarketId } from './market-catalog'
 import { requestChargeCurrency } from './market-pricing'
 import { MARKET_HEADERS } from './markets'
 import { afterOrderPlaced } from './order-placed-extras'
 import { nudgeOutbox } from './outbox'
+import { addToOwnCart } from './own-cart'
 import {
   storeCheckoutMethods,
   storePaymentFallbacks,
@@ -64,13 +69,7 @@ import {
 } from './payments'
 import { clientIp, rateLimited } from './rate-limit'
 import { requestStoreId } from './request-store'
-import { noteAbAddToCart } from './rollout-ab'
-import {
-  cartShippingHint,
-  checkoutParcels,
-  estimateForPincode,
-  storeCourierQuoter,
-} from './shipping'
+import { checkoutParcels, estimateForPincode, storeCourierQuoter } from './shipping'
 import { storeSignIn } from './sign-in-methods'
 import { inStore } from './store-context'
 
@@ -89,38 +88,19 @@ export async function addLineAction(
   quantity: number,
 ): Promise<{ error: string } | undefined> {
   const storeId = await requestStoreId()
-  const existing = await readCartId()
-  const attribution = await readAttribution()
-  // The anonymous visitor id (analytics consent only): the order page counts its sessions.
-  const visitorId = await discoveryVisitor(storeId)
-  // The market this page is in: the cart keeps it, and its catalog decides what may go in.
-  const marketId = await requestMarketId()
+  const count = Math.max(1, quantity)
   let cartId: string
   try {
-    cartId = await inStore(storeId, async (tx) => {
-      const ctx = { storeId, tx }
-      let id = existing
-      const current = id ? await getCart(ctx, id) : null
-      if (current?.status !== 'open') {
-        id = await createCart(ctx)
-        await setCartAttribution(tx, id, attribution)
-        await setCartVisitor(tx, id, visitorId)
-      }
-      await addToCart(ctx, id as string, variantId, Math.max(1, quantity), { marketId })
-      return id as string
-    })
+    cartId = await addToOwnCart(storeId, [variantId], (ctx, id, marketId) =>
+      addToCart(ctx, id, variantId, count, { marketId }),
+    )
   } catch (err) {
     if (err instanceof PreorderMixedCart) {
       return { error: err.shopperMessage ?? cartContent.preorderMixedCart }
     }
     throw err
   }
-  if (cartId !== existing) await writeCartId(cartId)
-  await chatCartLine(storeId, cartId, 'add', variantId, Math.max(1, quantity))
-  // A/B rollouts: the visitor's first add to cart counts for the arm they are in.
-  await noteAbAddToCart(storeId)
-  // Search & discovery: an add after a search result or recommendation click, after the response.
-  if (visitorId) after(() => recordDiscoveryCartAdd(storeId, visitorId, variantId))
+  await chatCartLine(storeId, cartId, 'add', variantId, count)
   revalidatePath('/', 'layout')
   return undefined
 }
@@ -161,33 +141,7 @@ export async function cartCountAction() {
  * In the theme editor's canvas an empty cart holds sample lines.
  */
 export async function cartDrawerAction() {
-  const storeId = await requestStoreId()
-  const cartId = await readCartId()
-  const sample = await editorSampleCart(storeId)
-  return inStore(storeId, async (tx) => {
-    const cart = cartId ? await getCart({ storeId, tx }, cartId) : null
-    const own = cart?.status === 'open' ? cart : null
-    const open = sample ?? own
-    const hint = await cartShippingHint(tx, storeId, own?.id ?? null)
-    return {
-      lines: (open?.lines ?? []).map((l) => ({
-        id: l.id,
-        // The variant and one unit's price: a market catalog's fixed price prices the line.
-        variantId: l.variantId,
-        unitPricePaise: l.unitPricePaise,
-        handle: l.productHandle,
-        title: l.productTitle,
-        variantTitle: l.variantTitle === 'Default' ? null : l.variantTitle,
-        quantity: l.quantity,
-        linePaise: l.linePaise,
-        imageUrl: l.imageUrl,
-        available: l.available,
-      })),
-      itemCount: open?.itemCount ?? 0,
-      subtotalPaise: open?.subtotalPaise ?? 0,
-      freeAbovePaise: hint.freeAbovePaise,
-    }
-  })
+  return cartDrawerData(await requestStoreId())
 }
 
 export async function setQuantityAction(lineId: string, quantity: number) {
@@ -214,50 +168,6 @@ export async function setQuantityAction(lineId: string, quantity: number) {
   }
   revalidatePath('/cart')
   revalidatePath('/', 'layout')
-}
-
-export type CheckoutForm = {
-  /** The full name; with Settings → Checkout splitting it (#154), its parts come too. */
-  name: string
-  firstName?: string
-  lastName?: string
-  email: string
-  phone: string
-  line1: string
-  line2: string
-  city: string
-  /** An Indian state code; abroad, the state, province or region as typed (may be blank). */
-  stateCode: string
-  /** A PIN code in India; the postcode abroad. */
-  pincode: string
-  /** ISO 3166-1 country of the address; left out means India. */
-  countryCode?: string
-  payment: string
-  /** Gift card codes applied in the summary; each is re-checked here before it is spent. */
-  giftCards?: string[]
-  /** Spend the signed-in shopper's store credit (whose: the session, never the form; guest: none). */
-  useStoreCredit?: boolean
-  /** The shipping rate picked in the summary; re-priced on the server. */
-  shippingRate?: string
-  /**
-   * Delivery options app: the quote the cards came from, the sub-choice ("Blue Dart Air") and
-   * the insurance tick. Priced on the server from the quote snapshot, never from the client.
-   */
-  deliveryQuote?: { quoteId: string; routeKey: string | null; insured: boolean } & ParcelKeysForm
-  /** Business buyer's GSTIN and name, when the store shows the field (Settings → Checkout). */
-  gstin?: string
-  businessName?: string
-  /** Order note (store turned notes on); "Want a different courier?" from the Delivery step. */
-  note?: string
-  courierRequest?: string
-  /** Home, Office or Other: the tag a signed-in shopper's new address is saved with. */
-  label?: string
-  /** The marketing ticks under Contact; unticked sends nothing. */
-  marketing?: { email: boolean; whatsapp: boolean }
-  /** "Share this order with our advertising partners" (never pre-ticked): server Purchase to ad pixels. */
-  shareOrder?: boolean
-  /** "Yes, order again" after being asked about the same items ordered a little while ago. */
-  orderAgain?: boolean
 }
 
 export type { CheckoutResult } from './checkout-result'
@@ -485,6 +395,8 @@ export async function checkoutAction(submitted: CheckoutForm): Promise<CheckoutR
         deliveryEstimates,
         secret: settingsSecret(),
         orderAgain: form.orderAgain === true,
+        // Compared only, inside the order's transaction: a higher charge stops the order.
+        shownTotal: form.shownTotal,
         checkout: {
           name: form.name,
           ...(typeof form.firstName === 'string'
@@ -508,12 +420,19 @@ export async function checkoutAction(submitted: CheckoutForm): Promise<CheckoutR
         },
       })
     })
-    .catch((err: unknown): NonNullable<CheckoutResult> => {
+    .catch(async (err: unknown): Promise<NonNullable<CheckoutResult>> => {
       const repeat = repeatCheckoutResult(err, me?.id ?? null, locale)
       if (repeat) return repeat
+      const changed = totalChangedResult(err, form.payment, locale)
+      if (changed) return changed
       const refused = checkoutErrorMessage(err, form.pincode)
-      if (refused === null) throw err
-      return { error: refused }
+      if (refused !== null) return { error: refused }
+      // Sold out between opening the page and Pay: name the item, as the cart has it now.
+      if (err instanceof OutOfStock) {
+        const now = await inStore(storeId, (tx) => getCart({ storeId, tx }, cartId))
+        return soldOutResult(err.variantId, now?.lines ?? [], locale)
+      }
+      throw err
     })
   if ('error' in placed || 'confirmAgain' in placed) return placed
   const result = placed

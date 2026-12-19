@@ -40,6 +40,8 @@ type BookShipmentArgs = {
   pickup: PickupPlan
   /** Toast text when the courier turns the pickup request down. */
   pickupFailed: string
+  /** Serial numbers scanned for the parcel; undefined when none were. */
+  serials?: { lineId: string; serials: string[] }[] | undefined
 }
 
 /** Book the parcel with the picked courier (or record the merchant's own AWB), then ask for the
@@ -52,6 +54,7 @@ export async function bookShipment(a: BookShipmentArgs): Promise<BookedShipment>
       lines: a.parcel.lines.map((l) => ({ lineId: l.id, quantity: l.quantity })),
       ...a.typed,
       ...(a.panelProviderId ? { providerId: a.panelProviderId } : {}),
+      serials: a.serials,
     })
     return {
       shipmentId: r.shipmentId,
@@ -78,6 +81,7 @@ export async function bookShipment(a: BookShipmentArgs): Promise<BookedShipment>
     codAmountPaise: a.parsed.codAmountPaise,
     insured: a.insured,
     quotedChargePaise: a.courier?.pricePaise ?? undefined,
+    serials: a.serials,
   })
   /* Until the courier has a pickup request for this place and day, the waybill sits in its
      "Ready to Ship" list. The request goes out right after the booking; a refusal is recorded

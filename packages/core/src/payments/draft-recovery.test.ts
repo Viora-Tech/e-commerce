@@ -14,9 +14,8 @@ import { resetDb } from '@commerce/db/test'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { placeOrderAndPay } from '../order/place-order'
-import { draftCheckDue, recoverPaidCheckoutDrafts, withSwitchedOffGateways } from './draft-recovery'
+import { draftCheckDue, recoverPaidCheckoutDrafts } from './draft-recovery'
 import { GatewayDouble } from './gateway-double.test-util'
-import { parsePaymentSettings } from './settings'
 
 const owner = createDb(process.env.DATABASE_URL_OWNER as string)
 const app = createDb(process.env.DATABASE_URL as string)
@@ -140,20 +139,5 @@ describe('draftCheckDue', () => {
       true,
       false,
     ])
-  })
-})
-
-describe('withSwitchedOffGateways', () => {
-  it('adds a switched-off gateway back, for asking only', () => {
-    const settings = parsePaymentSettings({
-      enabled: ['razorpay'],
-      providers: {},
-      adjustments: {},
-      inactive: { snapmint: ['snapmint'] },
-    })
-    const back = withSwitchedOffGateways(settings)
-    expect(back.enabled).toEqual(['razorpay', 'snapmint'])
-    expect(back.inactive).toEqual({})
-    expect(settings.enabled).toEqual(['razorpay'])
   })
 })

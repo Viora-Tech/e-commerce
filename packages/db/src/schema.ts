@@ -23,6 +23,14 @@ import type { PixelTracking } from './pixel-schema'
 
 export const newId = (): string => uuidv7()
 
+/**
+ * `newId()` for rows SQL makes itself (`insert … select`): the time in milliseconds over a random
+ * uuid, with the version set to 7. Postgres 17 has no `uuidv7()`; from 18 on this can call it.
+ */
+export const newIdSql = sql`encode(set_bit(set_bit(overlay(uuid_send(gen_random_uuid())
+  placing substring(int8send(floor(extract(epoch from clock_timestamp()) * 1000)::bigint) from 3)
+  from 1 for 6), 52, 1), 53, 1), 'hex')::uuid`
+
 const id = () => uuid('id').primaryKey().$defaultFn(newId)
 const storeId = () =>
   uuid('store_id')
@@ -127,6 +135,8 @@ export const product = pgTable(
     featured: boolean('featured').notNull().default(false),
     /** Sold as a gift card: digital, never shipped or taxed at sale; paid lines issue a card by email. */
     isGiftCard: boolean('is_gift_card').notNull().default(false),
+    /** Every unit carries its own serial number (0310, serial-schema.ts). Off: nothing changes. */
+    trackSerials: boolean('track_serials').notNull().default(false),
     /**
      * System-generated fixture, e.g. the ₹1 "Payment test" product created by the payments
      * setup wizard. Fetchable directly by id/handle for its own flow (test checkout), but
@@ -1210,12 +1220,13 @@ export type MarketingAttribution = {
   /** An affiliate's referral code from `?ref=` (Affiliates app). */
   ref?: string | undefined
   /**
-   * The last Meta ad click, kept beside the last visit's source (core marketing/ad-click.ts). On
-   * an order whose visit was never recorded this can be the only key: there is no `channel` then.
+   * The last Meta (`paid_social`) or Google (`paid_search`) ad click, kept beside the last visit's
+   * source (core marketing/ad-click.ts). On an order whose visit was never recorded this can be
+   * the only key: there is no `channel` then.
    */
   adClick?:
     | {
-        channel: 'paid_social'
+        channel: 'paid_social' | 'paid_search'
         source?: string | undefined
         campaign?: string | undefined
         ad?: string | undefined
@@ -1384,6 +1395,20 @@ export const cart = pgTable(
      */
     checkoutOpenedAt: timestamp('checkout_opened_at', { withTimezone: true }),
     shippingQuotedAt: timestamp('shipping_quoted_at', { withTimezone: true }),
+    /**
+     * Checkout drop-off, address step (0309): the last address field the shopper left (its name,
+     * such as `pincode` or `line1`; never the value), and whether the PIN code lookup filled the
+     * city and state. Written on leaving a field, never touching `updatedAt`.
+     */
+    checkoutAddressField: text('checkout_address_field'),
+    checkoutPinFilled: boolean('checkout_pin_filled'),
+    /**
+     * Checkout phone code (0312): the keyed hash of the mobile number that gave the right code on
+     * this cart, and when. Counts only while `phone` is still that number
+     * (`@commerce/core` `verifiedCheckoutPhone`). Null: no number was checked.
+     */
+    phoneVerifiedIndex: text('phone_verified_index'),
+    phoneVerifiedAt: timestamp('phone_verified_at', { withTimezone: true }),
   },
   (t) => [
     /* Abandoned-checkout job and the cart prune read carts by status and age. */
@@ -2427,6 +2452,26 @@ export type DiscountCombo = {
 }
 
 /**
+ * One quantity tier (the Quantity breaks app): from `quantity` items on, `percent` (basis
+ * points) or `fixed` (paise) comes off each item, or the set of `quantity` costs `price` paise.
+ */
+export type DiscountTier = {
+  quantity: number
+  method: 'percent' | 'fixed' | 'price'
+  value: number
+}
+/** One group that reached a tier on an order, kept on `discount_usage.tiers`. */
+export type DiscountUsageTier = {
+  productIds: string[]
+  items: number
+  tierQuantity: number
+  grossPaise: number
+  amountPaise: number
+}
+/** Whether tiers count each product on its own (variants mix) or every product of the deal. */
+export type DiscountTierCountMode = 'per_product' | 'together'
+
+/**
  * A discount code or an automatic offer. `value` is basis points for
  * `percent` and paise for `fixed`; free shipping has no value. Windows and
  * usage limits are optional; `used_count` is bumped in the order transaction.
@@ -2465,6 +2510,12 @@ export const discount = pgTable(
     bxgy: jsonb('bxgy').$type<DiscountBxgy>(),
     /** Combo deal: Combo 1..N; only for type `combo`. */
     combos: jsonb('combos').$type<DiscountCombo[]>(),
+    /** Quantity tiers, set only by the Quantity breaks app; null prices the discount as before. */
+    tiers: jsonb('tiers').$type<DiscountTier[]>(),
+    tierCountMode: text('tier_count_mode')
+      .$type<DiscountTierCountMode>()
+      .notNull()
+      .default('per_product'),
     /** Free shipping only to these Indian state codes; empty means every state. */
     shippingStates: jsonb('shipping_states').$type<string[]>().notNull().default([]),
     /** Free shipping skips rates above this price; null means any rate. */
@@ -2513,6 +2564,8 @@ export const discountUsage = pgTable(
     customerId: uuid('customer_id').references(() => customer.id),
     email: text('email'),
     amountPaise: integer('amount_paise').notNull(),
+    /** Quantity tiers: what each group bought and saved (the Quantity breaks app's numbers). */
+    tiers: jsonb('tiers').$type<DiscountUsageTier[]>(),
     /**
      * False while the order is an unpaid checkout draft: the use is noted (which discounts,
      * how much) but not counted against the limits until the payment succeeds.

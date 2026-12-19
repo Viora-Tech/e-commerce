@@ -22,6 +22,7 @@ import {
   parsePaymentSettings,
   refreshPaymentCredentials,
   resolvePaymentProviders,
+  resolveStartedPaymentProviders,
 } from '@commerce/core'
 import { registriesForStore } from '@commerce/core/registries'
 import type { StoreTx } from '@commerce/db'
@@ -29,6 +30,9 @@ import { store } from '@commerce/db'
 import { logger } from '@commerce/observability/logging'
 import type { PaymentProvider } from '@commerce/payments'
 import { eq } from 'drizzle-orm'
+
+/** Why a lender cannot take this order: Snapmint turned the shopper away, or the amount does. */
+export type LenderBlock = 'shopper' | 'amount'
 
 export type CheckoutMethod = {
   id: string
@@ -46,6 +50,8 @@ export type CheckoutMethod = {
    * and PayPal, or a bank transfer to the shop's account in that currency).
    */
   abroad?: { currency: string; paypal?: boolean | undefined } | undefined
+  /** A lender that cannot take this order: shown with the reason, never picked. */
+  blocked?: LenderBlock | undefined
 }
 
 /** The online methods each gateway can take, from its app's factory. */
@@ -59,8 +65,11 @@ async function loadSettings(tx: StoreTx, storeId: string) {
   return parsePaymentSettings(s?.payments)
 }
 
-/** Providers the store has enabled and configured, in checkout order. */
-export async function storePaymentProviders(tx: StoreTx, storeId: string) {
+async function providersOf(
+  tx: StoreTx,
+  storeId: string,
+  resolve: typeof resolvePaymentProviders | typeof resolveStartedPaymentProviders,
+) {
   const { payments } = await registriesForStore(tx, storeId)
   const secret = settingsSecret()
   // Renew a gateway's OAuth token before it is used; a no-op unless one is due.
@@ -75,10 +84,21 @@ export async function storePaymentProviders(tx: StoreTx, storeId: string) {
     }
   }
   const settings = await loadSettings(tx, storeId)
-  const { providers, errors } = resolvePaymentProviders(payments, settings, secret)
+  const { providers, errors } = resolve(payments, settings, secret)
   if (errors.length) logger.warn('misconfigured payment providers', { storeId, errors })
   return providers
 }
+
+/** Providers the store has enabled and configured, in checkout order: what a new payment may use. */
+export const storePaymentProviders = (tx: StoreTx, storeId: string) =>
+  providersOf(tx, storeId, resolvePaymentProviders)
+
+/**
+ * Providers that may answer for a payment already started: also a gateway switched off since,
+ * while its keys are saved. Only to confirm or look up a payment, never to start one.
+ */
+export const storeStartedPaymentProviders = (tx: StoreTx, storeId: string) =>
+  providersOf(tx, storeId, resolveStartedPaymentProviders)
 
 /**
  * Gateway ids checkout hides now: their keys were refused and have not passed a check since
@@ -257,15 +277,19 @@ const OFFLINE_METHODS: ReadonlySet<string> = new Set(['manual', 'cod', 'gift_car
 /**
  * The gateway a transfer order can pay through instead (issue 1010): the first online option in
  * the store's checkout order. A gateway on its test keys is offered only for a test order, so a
- * real order never "pays" with test money. Null when the store takes no online payments.
+ * real order never "pays" with test money. `except` leaves out the way to pay that just failed.
+ * Null when the store takes no (other) online payments.
  */
 export async function payOnlineGateway(
   tx: StoreTx,
   storeId: string,
   isTestOrder: boolean,
+  except?: string | undefined,
 ): Promise<{ method: CheckoutMethod; provider: PaymentProvider } | null> {
   const methods = await storeCheckoutMethods(tx, storeId)
-  const method = methods.find((m) => !OFFLINE_METHODS.has(m.id) && (isTestOrder || !m.test))
+  const method = methods.find(
+    (m) => !OFFLINE_METHODS.has(m.id) && m.id !== except && (isTestOrder || !m.test),
+  )
   if (!method) return null
   const provider = (await storePaymentProviders(tx, storeId)).find((p) => p.id === method.id)
   return provider ? { method, provider } : null

@@ -1,4 +1,4 @@
-/** The theme library's error: its own file so `templates.ts` can throw it without importing the library (which imports templates). */
+/** SOURCE OF TRUTH: ThemeLibraryError — The theme library's error: its own file so `templates.ts` can throw it without importing the library (which imports templates). */
 import { CommerceError } from '../errors'
 
 export type ThemeLibraryErrorCode =

@@ -44,6 +44,32 @@ describe('CreateTemplateDialog (frame 38)', () => {
     await user.click(screen.getByRole('button', { name: create.confirm }))
     expect(onCreate).toHaveBeenCalledWith('product', 'preorder', '')
   })
+
+  it('saves a name with spaces as its hyphenated address and says when it is taken', async () => {
+    const onCreate = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <CreateTemplateDialog
+        current={{ key: 'page', suffix: '' }}
+        initialKind="page"
+        alternates={[{ template: 'page', suffix: 'sale' }]}
+        busy={false}
+        onCancel={vi.fn()}
+        onCreate={onCreate}
+      />,
+    )
+    const input = screen.getByLabelText(create.name)
+    await user.type(input, 'QA Empty')
+    expect(screen.getByText(create.nameHelp('page.qa-empty'))).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: create.confirm }))
+    expect(onCreate).toHaveBeenCalledWith('page', 'qa-empty', '')
+    await user.clear(input)
+    await user.type(input, 'Sale')
+    expect(screen.getByText(create.nameTaken)).toBeTruthy()
+    await user.clear(input)
+    await user.type(input, '!!')
+    expect(screen.getByText(create.nameNeedsLetters)).toBeTruthy()
+  })
 })
 
 describe('TemplateManagerDialogs (frame 39)', () => {

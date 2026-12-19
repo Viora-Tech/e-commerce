@@ -12,7 +12,7 @@ const MAX_PICKED = 100
 export const APP_TRIGGER_KINDS = ['products', 'collections', 'cartTotal', 'cartQuantity'] as const
 export type AppTriggerKind = (typeof APP_TRIGGER_KINDS)[number]
 
-export const APP_REWARD_KINDS = ['gift', 'percent', 'fixed', 'freeShipping'] as const
+const APP_REWARD_KINDS = ['gift', 'percent', 'fixed', 'freeShipping'] as const
 export type AppRewardKind = (typeof APP_REWARD_KINDS)[number]
 
 const TriggerSchema = z.discriminatedUnion('kind', [

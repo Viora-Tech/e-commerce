@@ -153,6 +153,8 @@ export function buildDrawerData(input: BuildInput): DrawerData {
 /**
  * The add-ons as the drawer offers them: each with its variant's price from `cards` (null
  * price: not on sale, left out), and the cart line that holds it when the shopper ticked it.
+ * One that is out of stock or on pre-order is left out, unless the cart holds it already (so it
+ * can still be unticked): an extra ships with the order.
  */
 export function drawerAddons(
   config: CartDrawerConfig,
@@ -165,6 +167,8 @@ export function drawerAddons(
       ?.variants.find((x) => x.id === a.variantId)
     if (!v) return []
     const line = lines.find((l) => l.variantId === a.variantId)
+    const available = v.available && !v.preorder
+    if (!available && !line) return []
     return [
       {
         id: a.id,
@@ -173,7 +177,7 @@ export function drawerAddons(
         description: a.description,
         variantId: a.variantId,
         pricePaise: v.pricePaise,
-        available: v.available,
+        available,
         lineId: line?.id ?? null,
       },
     ]

@@ -97,11 +97,11 @@ export function recommendedMethodId(
 ): string | null {
   if (methods.length < 2 || chosen === RECOMMENDED_METHOD.none) return null
   if (chosen === RECOMMENDED_METHOD.automatic) {
-    const first = methods[0]
+    const first = methods.find((m) => !m.blocked)
     return first && first.id !== 'cod' ? first.id : null
   }
   if (chosen === 'cod' && codBlocked) return null
-  return methods.some((m) => m.id === chosen) ? chosen : null
+  return methods.some((m) => m.id === chosen && !m.blocked) ? chosen : null
 }
 
 type MethodView = {
@@ -249,10 +249,10 @@ export function checkoutTotals(input: CheckoutTotalsInput) {
     ((giftCards.length > 0 || credit > 0) &&
       !coveredByCardsBefore(giftCards, discounted + shippingPaise - credit)) ||
     !codRule.allowed
-  const pickedGone = !offered.some((m) => m.id === input.picked)
+  const pickedGone = !offered.some((m) => m.id === input.picked && !m.blocked)
   let payment =
     (input.picked === 'cod' && codBlocked) || pickedGone
-      ? (offered.find((m) => m.id !== 'cod' || !codBlocked)?.id ?? input.picked)
+      ? (offered.find((m) => !m.blocked && (m.id !== 'cod' || !codBlocked))?.id ?? input.picked)
       : input.picked
   // Standard's COD route can cost more than its prepaid one: paying on delivery charges that.
   const codShippingPaise = rate?.delivery?.codPricePaise ?? null

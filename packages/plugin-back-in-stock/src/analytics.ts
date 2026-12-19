@@ -10,7 +10,7 @@ import { backInStockSignup } from './schema'
  */
 
 /** How long after an alert an order with that variant still counts as coming from it. */
-export const ORDER_WINDOW_DAYS = 14
+const ORDER_WINDOW_DAYS = 14
 
 const LIVE = ['confirmed', 'pending_confirmation'] as const
 

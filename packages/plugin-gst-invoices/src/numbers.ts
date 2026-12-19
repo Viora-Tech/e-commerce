@@ -11,12 +11,21 @@ import {
   type InvoiceSettings,
   type NumberedKind,
   pickSeries,
+  type Series,
   type SeriesContext,
 } from '@commerce/invoices'
 import { sql } from 'drizzle-orm'
 import { InvoiceError } from './issue'
 import { gstToken, type Issuer } from './registration'
 import { invoiceSequence } from './schema'
+
+type TakenNumber = {
+  number: string
+  seq: number
+  fyStartYear: number
+  seriesId: string
+  gstRegistrationId: string | null
+}
 
 /**
  * Take the next number in a series of the issuing GSTIN. The upsert locks the
@@ -33,16 +42,23 @@ export async function takeNumber(
   settings: InvoiceSettings,
   ctx: SeriesContext,
   issuer: Issuer,
-): Promise<{
-  number: string
-  seq: number
-  fyStartYear: number
-  seriesId: string
-  gstRegistrationId: string | null
-}> {
+): Promise<TakenNumber> {
   const series = pickSeries(settings.series, kind, ctx)
   if (!series)
     throw new InvoiceError('invalid', `No ${kind.replace('_', ' ')} series matches this order`)
+  return takeFromSeries(tx, storeId, kind, series, at, issuer, gstToken(issuer, settings))
+}
+
+/** The next number of one series of the issuing GSTIN: the counter row stays locked till commit. */
+export async function takeFromSeries(
+  tx: StoreTx,
+  storeId: string,
+  kind: (typeof invoiceSequence.$inferInsert)['kind'],
+  series: Pick<Series, 'id' | 'pattern' | 'pad' | 'resetEachYear'>,
+  at: Date,
+  issuer: Issuer,
+  gst = '',
+): Promise<TakenNumber> {
   const fy = financialYear(at)
   const gstRegistrationId = issuer?.id ?? null
   const [row] = await tx
@@ -68,7 +84,7 @@ export async function takeNumber(
   if (!row) throw new Error('sequence upsert returned nothing')
   const seq = row.next - 1
   return {
-    number: formatSeriesNumber(series, fy, seq, gstToken(issuer, settings)),
+    number: formatSeriesNumber(series, fy, seq, gst),
     seq,
     fyStartYear: fy.startYear,
     seriesId: series.id,

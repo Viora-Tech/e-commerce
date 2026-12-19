@@ -5,6 +5,7 @@ import { deliveryOptionsPlugin } from '@commerce/core/delivery-options-app'
 import { inboxPlugin } from '@commerce/core/inbox-app'
 import { loyaltyPlugin } from '@commerce/core/loyalty-app'
 import { pixelsPlugin } from '@commerce/core/pixels-app'
+import { quantityBreaksPlugin } from '@commerce/core/quantity-breaks-app'
 import { sesPlugin } from '@commerce/notifications-ses'
 import { whatsappPlugin } from '@commerce/notifications-whatsapp'
 import { cashfreePlugin } from '@commerce/payments-cashfree'
@@ -37,6 +38,7 @@ import { rapidshypPlugin } from '@commerce/shipping-rapidshyp'
 import { shadowfaxPlugin } from '@commerce/shipping-shadowfax'
 import { shipglobalPlugin } from '@commerce/shipping-shipglobal'
 import { shiprocketPlugin } from '@commerce/shipping-shiprocket'
+import { shipwayPlugin } from '@commerce/shipping-shipway'
 import { xpressbeesPlugin } from '@commerce/shipping-xpressbees'
 import { r2Plugin } from '@commerce/storage-r2'
 import { s3Plugin } from '@commerce/storage-s3'
@@ -56,6 +58,7 @@ export default defineConfig({
     delhiveryPlugin,
     shiprocketPlugin,
     rapidshypPlugin,
+    shipwayPlugin,
     bluedartPlugin,
     dtdcPlugin,
     indiaPostPlugin,
@@ -90,5 +93,6 @@ export default defineConfig({
     loyaltyPlugin,
     socialPlugin,
     cartUpsellPlugin,
+    quantityBreaksPlugin,
   ],
 })

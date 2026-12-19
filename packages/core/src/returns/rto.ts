@@ -11,6 +11,7 @@ import {
 import { and, count, eq, gte, isNull, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { insertOutboxEvent } from '../outbox/write'
+import { noteRtoUnits } from '../serials/returned'
 import type { ShipmentRow } from '../shipping/shipments'
 import { returnLabel } from './policy'
 import { nextReturnNumber } from './service'
@@ -114,6 +115,7 @@ export async function recordRtoForShipment(
       })),
     )
   }
+  await noteRtoUnits(ctx, task, carried.fulfillmentOrderId)
   await ctx.tx.insert(orderNote).values({
     storeId: ctx.storeId,
     orderId: carried.orderId,

@@ -15,6 +15,7 @@ import { useCopy } from '@/hooks/use-copy'
 import { editorAppEmbedSources } from '@/lib/customize-app-embeds'
 import { CHROME_FOCUS } from '@/lib/customize-chrome'
 import { FIELD_INPUT } from '@/lib/customize-field-styles'
+import { routes } from '@/lib/routes'
 import AppEmbedRow from './app-embed-row'
 import EmbedSaveHint from './embed-save-hint'
 import ImportedAppEmbedsList from './imported-app-embeds-list'
@@ -135,7 +136,7 @@ export default function AppsPanel({ installed, theme, onChange, imported = [] }:
         <p className="text-xs leading-4 text-muted-foreground">
           {copy.findApps.before}
           <Link
-            href="/apps"
+            href={routes.apps.list()}
             className={cn(
               'rounded-sm text-foreground underline underline-offset-2 hover:no-underline',
               CHROME_FOCUS,

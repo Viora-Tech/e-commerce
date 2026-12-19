@@ -35,6 +35,8 @@ export type BlocksGroupProps = GroupLayoutProps & {
   phoneWide?: boolean | undefined
   /** A thicker quiet line down its left edge, over its border. */
   stripe?: boolean | undefined
+  /** A letter or a place ("S", "1") on an accent square in its top left corner. */
+  mark?: string | undefined
   /** A light in the accent colour that keeps going round its edge. */
   beam?: boolean | undefined
   /** A card or a panel: the scheme's surface colour, a hairline, round corners, a soft shadow. */
@@ -113,6 +115,12 @@ const BEAM =
   "relative before:pointer-events-none before:absolute before:-inset-px before:rounded-[inherit] before:p-[0.09375rem] before:content-[''] before:[background:conic-gradient(from_var(--bk-beam-angle),transparent_0_76%,var(--primary)_90%,var(--ring)_100%)] before:[mask:linear-gradient(#000_0_0)_content-box_exclude,linear-gradient(#000_0_0)] motion-safe:before:animate-[bk-beam_4.5s_linear_infinite]"
 const STRIPE =
   'border-l-[0.1875rem]! border-l-[color-mix(in_srgb,var(--foreground)_22%,transparent)]!'
+const MARK = {
+  /** A badge in the same corner (a product card's) moves out from under it. */
+  group: 'relative [&_[data-slot=badge]]:ms-[2.625rem]!',
+  square:
+    'absolute top-3 left-3 z-[4] grid h-9 min-w-9 place-items-center rounded-(--radius) bg-(--primary) px-2 font-(family-name:--font-heading) text-base leading-none font-bold tracking-[0.04em] text-(--background)',
+}
 const FROSTED = 'backdrop-blur-lg backdrop-saturate-150'
 
 /**
@@ -132,6 +140,7 @@ export default function BlocksGroup({
   phoneCenter,
   phoneWide,
   stripe,
+  mark,
   beam,
   surface,
   glow,
@@ -145,6 +154,7 @@ export default function BlocksGroup({
   const Content = asSlot(content)
   const paint = schemeBox(scheme)
   const card = surfaceOf(surface)
+  const corner = typeof mark === 'string' ? mark.trim() : ''
   const { box: place, inner } = groupLayout({
     ...layout,
     filled: paint.className !== '',
@@ -157,6 +167,7 @@ export default function BlocksGroup({
     phoneCenter || phoneWide ? 'max-md:max-w-none!' : '',
     phone?.className ?? '',
     stripe ? STRIPE : '',
+    corner ? MARK.group : '',
     beam ? BEAM : '',
     card ? SURFACE[card] : '',
     glowClass(glow),
@@ -190,11 +201,14 @@ export default function BlocksGroup({
     .join(' ')
   const href = safeHref(link)
   const body = (
-    <Content
-      className={flow}
-      style={gap ? { ...inner.style, ...gap } : inner.style}
-      minEmptyHeight={48}
-    />
+    <>
+      {corner ? <span className={MARK.square}>{corner}</span> : null}
+      <Content
+        className={flow}
+        style={gap ? { ...inner.style, ...gap } : inner.style}
+        minEmptyHeight={48}
+      />
+    </>
   )
 
   return href ? (

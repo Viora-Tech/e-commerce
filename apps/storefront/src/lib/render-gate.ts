@@ -86,11 +86,14 @@ export function looksLikeBot(userAgent: string | null): boolean {
   return BOT_UA.test(userAgent.replace(/cubot/gi, ''))
 }
 
+/** The sign-in cookie (`customer-session.ts` CUSTOMER_COOKIE): its pages are the shopper's own. */
+export const SIGNED_IN_COOKIE = 'wc_customer'
+
 /**
  * The cart and sign-in cookies (`cart-cookie.ts` CART_COOKIE, `customer-session.ts`
  * CUSTOMER_COOKIE; both server modules the proxy keeps out): a request carrying one is a shopper.
  */
-export const SHOPPER_COOKIES = ['wc_cart', 'wc_customer'] as const
+export const SHOPPER_COOKIES = ['wc_cart', SIGNED_IN_COOKIE] as const
 
 /** A request's place in line: one with our cart or sign-in cookie is a shopper, whatever it says. */
 export function renderPriority(userAgent: string | null, shopperCookie: boolean): RenderPriority {

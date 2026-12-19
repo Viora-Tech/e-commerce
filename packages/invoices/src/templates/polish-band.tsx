@@ -1,5 +1,5 @@
 import { Image, Text, View } from '@react-pdf/renderer'
-import type { DocumentSnapshot } from '../snapshot'
+import type { PrintableDocument } from '../challan'
 import { INK, logoMonogram, MUTED, type Palette, track } from './polish-style'
 import type { TemplateAssets, TemplateView } from './view'
 
@@ -15,7 +15,7 @@ export type PolishLayout = 'left' | 'centre' | 'right' | 'minimal'
 const PAD_X = 32
 
 type BandProps = {
-  doc: DocumentSnapshot
+  doc: PrintableDocument
   view: TemplateView
   assets: TemplateAssets
   p: Palette
@@ -77,7 +77,7 @@ function SellerText({
   name,
   soft,
 }: {
-  doc: DocumentSnapshot
+  doc: PrintableDocument
   align: 'left' | 'center' | 'right'
   name: string
   soft: string
@@ -113,7 +113,7 @@ function TitleBlock({
   number,
   faint,
 }: {
-  doc: DocumentSnapshot
+  doc: PrintableDocument
   view: TemplateView
   align: 'flex-start' | 'center' | 'flex-end'
   number: string

@@ -15,6 +15,7 @@ import {
   renderManifestSheet,
   type ShippingRegistry,
 } from '@commerce/core'
+import { formatInZone } from '@commerce/dates'
 import type { StoreTx } from '@commerce/db'
 import { address, customer, order, shipment, shipmentManifest, shipmentPickup } from '@commerce/db'
 import { ORPCError } from '@orpc/server'
@@ -30,8 +31,7 @@ type ManifestSheetInput = {
 
 /** "18 Nov 2026, 3:05 pm" in India time, for the Printed line. */
 const printedAt = (now: Date) =>
-  now.toLocaleString('en-IN', {
-    timeZone: 'Asia/Kolkata',
+  formatInZone(now, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',

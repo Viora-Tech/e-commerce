@@ -1996,6 +1996,90 @@
       "when": 1798300000000,
       "tag": "0300_order_replacement",
       "breakpoints": true
+    },
+    {
+      "idx": 285,
+      "version": "7",
+      "when": 1798400000000,
+      "tag": "0301_cart_ai_suggestions",
+      "breakpoints": true
+    },
+    {
+      "idx": 286,
+      "version": "7",
+      "when": 1798500000000,
+      "tag": "0302_quantity_breaks",
+      "breakpoints": true
+    },
+    {
+      "idx": 287,
+      "version": "7",
+      "when": 1798600000000,
+      "tag": "0303_storefront_stock_notify",
+      "breakpoints": true
+    },
+    {
+      "idx": 288,
+      "version": "7",
+      "when": 1798700000000,
+      "tag": "0304_exchanges_and_warranty",
+      "breakpoints": true
+    },
+    {
+      "idx": 289,
+      "version": "7",
+      "when": 1798800000000,
+      "tag": "0305_store_search",
+      "breakpoints": true
+    },
+    {
+      "idx": 290,
+      "version": "7",
+      "when": 1798900000000,
+      "tag": "0306_mobile_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 291,
+      "version": "7",
+      "when": 1798910000000,
+      "tag": "0307_mobile_push",
+      "breakpoints": true
+    },
+    {
+      "idx": 292,
+      "version": "7",
+      "when": 1798920000000,
+      "tag": "0308_newsletter_interests",
+      "breakpoints": true
+    },
+    {
+      "idx": 293,
+      "version": "7",
+      "when": 1798930000000,
+      "tag": "0309_checkout_address_step",
+      "breakpoints": true
+    },
+    {
+      "idx": 294,
+      "version": "7",
+      "when": 1798940000000,
+      "tag": "0310_serial_numbers",
+      "breakpoints": true
+    },
+    {
+      "idx": 295,
+      "version": "7",
+      "when": 1798950000000,
+      "tag": "0311_delivery_challan",
+      "breakpoints": true
+    },
+    {
+      "idx": 296,
+      "version": "7",
+      "when": 1798960000000,
+      "tag": "0312_checkout_phone_code",
+      "breakpoints": true
     }
   ]
 }

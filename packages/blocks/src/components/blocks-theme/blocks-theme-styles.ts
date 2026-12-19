@@ -447,6 +447,11 @@ export const TEXT_LOOK = {
   lead: 'text-base leading-normal font-normal',
   /** As `lead` with more air between the lines, for a paragraph of several. */
   reading: 'text-base leading-[1.6] font-normal',
+  /** Several paragraphs of a page, a full line apart, links in the accent colour. */
+  page: 'text-base leading-[1.7] font-normal [&_p+p]:mt-4! [&_a]:text-(--primary)! [&_a]:underline-offset-3',
+  /** As `page`, a little larger, its bold words in the full text colour. */
+  story:
+    'text-[clamp(1rem,0.95rem+0.2vw,1.125rem)] leading-[1.7] font-normal [&_p+p]:mt-4! [&_strong]:text-(--foreground)',
   caption: 'text-xs leading-normal font-normal tracking-[0.08em] uppercase',
   /** A short name in the heading font's capitals, at paragraph size. */
   label:

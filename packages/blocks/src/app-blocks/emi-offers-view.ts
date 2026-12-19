@@ -1,3 +1,4 @@
+import { formatMoney } from '@commerce/money'
 import { emiOffersContent } from '../data/emi-offers'
 import type {
   EmiOffersContext,
@@ -17,15 +18,13 @@ export function wholeRupeesPaise(paise: number): number {
   return Math.round(paise / 100) * 100
 }
 
-const RUPEES = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 })
-
 /**
  * An EMI amount in whole rupees with Indian grouping ("₹1,23,456"). EMI is only offered in
  * India (the product page hides it abroad), so this is always rupees, whatever the store's own
  * price format.
  */
 export function formatRupees(paise: number): string {
-  return `₹${RUPEES.format(wholeRupeesPaise(paise) / 100)}`
+  return formatMoney(paise, 'INR', { whole: true })
 }
 
 /** The plan the card names: the cheapest provider's lowest monthly plan. */

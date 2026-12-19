@@ -1,6 +1,7 @@
 'use client'
 
-import { QuantityInput, useFormatCart } from '@commerce/blocks'
+import { QuantityInput } from '@commerce/blocks'
+import { CartBreak, type CartLineBreak } from '@commerce/blocks/quantity-breaks'
 import type { CartLineView } from '@commerce/core'
 import { type CSSProperties, useTransition } from 'react'
 import { cartContent as content } from '@/data/cart'
@@ -28,14 +29,16 @@ function badgeLook(l: CartLineView): { className: string; style: CSSProperties |
  */
 export default function CartLines({
   lines,
+  breaks = {},
   priceChangedNote,
 }: {
   lines: CartLineView[]
+  /** The quantity break each line reached, by line id. */
+  breaks?: Record<string, CartLineBreak> | undefined
   /** The note under a line whose price went up since it was added, in the shopper's language. */
   priceChangedNote: string
 }) {
   // Hooks
-  const money = useFormatCart()
   const [pending, start] = useTransition()
 
   // Helpers
@@ -60,6 +63,7 @@ export default function CartLines({
             {l.variantTitle !== 'Default' ? (
               <p className="cart-line__variant">{l.variantTitle}</p>
             ) : null}
+            <CartBreak line={l} tier={breaks[l.id]} part="chip" />
             {l.preorder ? (
               <span
                 className={`cart-line__preorder-badge ${badgeLook(l).className}`}
@@ -88,7 +92,9 @@ export default function CartLines({
               </button>
             </div>
           </div>
-          <span className="cart-line__total-price">{money.line(l)}</span>
+          <span className="cart-line__total-price">
+            <CartBreak line={l} tier={breaks[l.id]} part="total" />
+          </span>
         </li>
       ))}
     </ul>

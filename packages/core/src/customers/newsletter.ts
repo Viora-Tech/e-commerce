@@ -11,6 +11,32 @@ const Email = z.string().trim().toLowerCase().email().max(254)
 /** Tag the storefront signup adds, so the merchant can segment signups from buyers. */
 export const NEWSLETTER_TAG = 'newsletter'
 
+/** Prefix of the customer tag each ticked interest becomes (`interest:restock-mice`). */
+const INTEREST_TAG_PREFIX = 'interest:'
+
+/** At most this many interests are kept from one signup (the section shows up to 4). */
+const MAX_INTERESTS = 8
+/** An interest tag as the editor stores it: short, letters, digits, spaces, dashes. */
+const INTEREST_RE = /^[a-z0-9][a-z0-9 _-]{0,39}$/
+
+/**
+ * The interest values a signup form sent, cleaned: lower case, trimmed, deduplicated and
+ * limited. Anything else (a tampered form) is dropped. The customer gets them prefixed with
+ * `interest:`, so a form can never give itself a tag a discount or a segment relies on.
+ */
+export function cleanNewsletterInterests(raw: unknown): string[] {
+  const list = Array.isArray(raw) ? raw : raw == null ? [] : [raw]
+  const out: string[] = []
+  for (const v of list) {
+    if (typeof v !== 'string') continue
+    const tag = v.trim().toLowerCase().replace(/\s+/g, ' ')
+    if (!INTEREST_RE.test(tag) || out.includes(tag)) continue
+    out.push(tag)
+    if (out.length >= MAX_INTERESTS) break
+  }
+  return out
+}
+
 /** A confirm link works for a week; signing up again sends a new one. */
 const CONFIRM_TTL_MS = 7 * 24 * 60 * 60 * 1000
 /** Signing up again within this long sends no second email (an inbox is not a target). */
@@ -27,6 +53,7 @@ async function grantNewsletterConsent(
   storeId: string,
   rawEmail: unknown,
   now: Date = new Date(),
+  interests: readonly string[] = [],
 ): Promise<string | null> {
   const parsed = Email.safeParse(rawEmail)
   if (!parsed.success) return null
@@ -34,13 +61,22 @@ async function grantNewsletterConsent(
     .select({ tags: customer.tags })
     .from(customer)
     .where(eq(customer.email, parsed.data))
+  const added = [
+    NEWSLETTER_TAG,
+    ...cleanNewsletterInterests([...interests]).map((t) => `${INTEREST_TAG_PREFIX}${t}`),
+  ]
+  const addedArray = sql`array[${sql.join(
+    added.map((t) => sql`${t}`),
+    sql`, `,
+  )}]::text[]`
   const [row] = await tx
     .insert(customer)
-    .values({ storeId, email: parsed.data, tags: [NEWSLETTER_TAG] })
+    .values({ storeId, email: parsed.data, tags: added })
     .onConflictDoUpdate({
       target: [customer.storeId, customer.email],
       set: {
-        tags: sql`case when ${NEWSLETTER_TAG} = any(${customer.tags}) then ${customer.tags} else array_append(${customer.tags}, ${NEWSLETTER_TAG}) end`,
+        // Keep the customer's tags in order and append only the ones it lacks.
+        tags: sql`${customer.tags} || array(select t from unnest(${addedArray}) with ordinality as a(t, n) where not t = any(${customer.tags}) order by n)`,
         updatedAt: now,
       },
     })
@@ -76,10 +112,12 @@ export async function requestNewsletterSignup(
   storeId: string,
   rawEmail: unknown,
   now: Date = new Date(),
+  rawInterests: unknown = [],
 ): Promise<NewsletterSignupResult> {
   const parsed = Email.safeParse(rawEmail)
   if (!parsed.success) return 'invalid'
   const email = parsed.data
+  const interests = cleanNewsletterInterests(rawInterests)
   const [existing] = await tx
     .select()
     .from(newsletterSignup)
@@ -94,10 +132,19 @@ export async function requestNewsletterSignup(
   const expiresAt = new Date(now.getTime() + CONFIRM_TTL_MS)
   const [row] = await tx
     .insert(newsletterSignup)
-    .values({ storeId, email, status: 'pending', expiresAt, createdAt: now, updatedAt: now })
+    .values({
+      storeId,
+      email,
+      status: 'pending',
+      expiresAt,
+      interests,
+      createdAt: now,
+      updatedAt: now,
+    })
     .onConflictDoUpdate({
       target: [newsletterSignup.storeId, newsletterSignup.email],
-      set: { status: 'pending', expiresAt, confirmedAt: null, updatedAt: now },
+      // The latest form wins: ticking other interests and signing up again replaces them.
+      set: { status: 'pending', expiresAt, confirmedAt: null, interests, updatedAt: now },
     })
     .returning({ id: newsletterSignup.id })
   if (!row) return 'invalid'
@@ -130,7 +177,12 @@ export async function newsletterSignupForToken(
   token: unknown,
   secret: string,
   now: Date = new Date(),
-): Promise<{ id: string; email: string; status: 'pending' | 'confirmed' } | null> {
+): Promise<{
+  id: string
+  email: string
+  status: 'pending' | 'confirmed'
+  interests: string[]
+} | null> {
   const opened = openToken<ConfirmPayload>(token, secret, 'newsletter', now)
   if (!opened.ok || opened.payload.s !== storeId) return null
   const [row] = await tx
@@ -138,6 +190,7 @@ export async function newsletterSignupForToken(
       id: newsletterSignup.id,
       email: newsletterSignup.email,
       status: newsletterSignup.status,
+      interests: newsletterSignup.interests,
     })
     .from(newsletterSignup)
     .where(eq(newsletterSignup.id, opened.payload.i))
@@ -176,7 +229,7 @@ export async function confirmNewsletterSignup(
       ? { ok: true, email: found.email, customerId: c.id, alreadyConfirmed: true }
       : { ok: false }
   }
-  const customerId = await grantNewsletterConsent(tx, storeId, found.email, now)
+  const customerId = await grantNewsletterConsent(tx, storeId, found.email, now, found.interests)
   if (!customerId) return { ok: false }
   return { ok: true, email: found.email, customerId, alreadyConfirmed: false }
 }

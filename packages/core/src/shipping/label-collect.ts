@@ -11,7 +11,7 @@ import type { LabelFile } from './label-sheet'
 /** Labels fetched at once: gentle on courier APIs, still quick for a batch. */
 const CONCURRENCY = 4
 /** Wait before the one retry of a label the courier could not hand over just now. */
-export const LABEL_RETRY_DELAY_MS = 1500
+const LABEL_RETRY_DELAY_MS = 1500
 
 /** The courier's "no label for it yet" in its own words (Delhivery's packing slip). */
 const NOT_READY = /\bno label\b|label (?:is )?not (?:yet )?(?:ready|generated|available)/i

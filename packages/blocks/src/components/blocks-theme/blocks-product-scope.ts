@@ -17,6 +17,8 @@ export type ProductSelling = {
   upiDiscount?: UpiDiscount | null | undefined
   /** The EMI & offers strip, for the picked variant's price; unset where the store shows none. */
   UnderPrice?: ComponentType<{ pricePaise: number; onBuy?: EmiBuy | undefined }> | undefined
+  /** The Quantity breaks app's tier cards, right above the buy buttons. */
+  aboveBuy?: ReactNode
   /** The Cart drawer app's offers, when the app places them by itself. */
   belowBuy?: ReactNode
 }

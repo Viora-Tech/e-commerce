@@ -15,7 +15,7 @@ import { periodInput, resolvePeriod } from './periods'
 import { type Fact, money, read, type ToolEnv, type ToolOutput } from './store-tools'
 
 /** Orders placed in [from, to): all, cancelled, with money sent back; units ordered and returned. */
-export async function ratesWindow(tx: StoreTx, from: Date, to: Date) {
+async function ratesWindow(tx: StoreTx, from: Date, to: Date) {
   const inWindow = and(gte(order.placedAt, from), lt(order.placedAt, to))
   const refunded = sql`exists (select 1 from ${refund} where ${refund.orderId} = ${order.id}
     and ${refund.status} in ('processed', 'manual'))`

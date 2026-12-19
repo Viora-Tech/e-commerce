@@ -1,3 +1,4 @@
+import { siteConfig } from '@commerce/config/site'
 import {
   growthAttributionContent,
   growthAutopilotContent,
@@ -187,11 +188,10 @@ export default [
         title: 'मार्केटिंग चैनल के रास्ते से कुल बिक्री',
         help: 'ऑर्डर से पहले चैनलों के हर क्रम की कुल बिक्री, ऑर्डर और औसत ऑर्डर वैल्यू।',
       },
-      notTracked:
-        'अभी ट्रैक नहीं होता। Koomerce हर ऑर्डर से पहले का आखिरी चैनल रखता है, बीच की हर विज़िट नहीं, इसलिए दिखाने को कोई रास्ता नहीं है।',
+      notTracked: `अभी ट्रैक नहीं होता। ${siteConfig.brand.name} हर ऑर्डर से पहले का आखिरी चैनल रखता है, बीच की हर विज़िट नहीं, इसलिए दिखाने को कोई रास्ता नहीं है।`,
     },
     more: {
-      title: 'Koomerce से और',
+      title: `${siteConfig.brand.name} से और`,
       body: 'स्रोत के हिसाब से बिक्री, विज़िट से ऑर्डर तक का सफ़र और मार्केटिंग की कमाई।',
       show: 'दिखाएं',
       hide: 'छिपाएं',

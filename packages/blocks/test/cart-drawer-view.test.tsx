@@ -214,6 +214,41 @@ describe('Cart drawer footer order (owner, 12 Dec 2026)', () => {
   })
 })
 
+describe('a pre-order suggestion', () => {
+  const withVariants = (...variants: DrawerUpsell['variants']): DrawerUpsell => ({
+    ...upsell(1),
+    variants,
+  })
+  const stocked = { id: 's', title: 'In stock', pricePaise: 100_000, available: true }
+  const ahead = (preorder: { shipDate: string | null; note: string | null }) => ({
+    id: 'p',
+    title: 'Later',
+    pricePaise: 90_000,
+    available: true,
+    preorder,
+  })
+
+  it('says Pre-order, its price and when it ships', () => {
+    const card = withVariants(ahead({ shipDate: '2027-01-30T06:30:00.000Z', note: 'No returns' }))
+    const html = render(lookWith(), dataWith(1, [card]))
+    expect(html).toContain('>Pre-order<')
+    expect(html).toContain('₹900')
+    expect(html).toMatch(/Expected to ship [^<]*Jan[^<]*2027/)
+  })
+
+  it('shows the shop’s note without a ship date', () => {
+    const card = withVariants(ahead({ shipDate: null, note: 'Arrives in a few weeks' }))
+    expect(render(lookWith(), dataWith(0, [card]))).toContain('Arrives in a few weeks')
+  })
+
+  it('starts on the variant in stock', () => {
+    const card = withVariants(ahead({ shipDate: null, note: null }), stocked)
+    const html = render(lookWith(), dataWith(0, [card]))
+    expect(html).not.toContain('>Pre-order<')
+    expect(html).toContain('₹1,000')
+  })
+})
+
 describe('pickShownUpsells', () => {
   const pool = Array.from({ length: 12 }, (_, i) => upsell(i))
 

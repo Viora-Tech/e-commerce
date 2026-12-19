@@ -82,6 +82,32 @@ export const ACTION_DOCS: Record<string, string> = {
     "Gives an affiliate their own default rate, or (null) back to the program's.",
   'affiliates.trend':
     'Sales, commission and clicks per week or month (last 12), with the products affiliates sell most.',
+  'aftercare.answerBrandClaim':
+    "Save the brand's answer; an approved credit joins the two orders' profit.",
+  'aftercare.answerOffer': 'The customer answered the offer by phone or chat.',
+  'aftercare.askBrandAgain':
+    'Ask the brand again: the claim waits from today and its old answer is cleared.',
+  'aftercare.createClaim': 'Open a warranty claim for a customer who asked by phone or chat.',
+  'aftercare.deleteWarrantyRule':
+    'Remove a warranty length: those items get the usual warranty again.',
+  'aftercare.get':
+    'One exchange or warranty claim: the swap, the held item, cover, the test and GST facts.',
+  'aftercare.getClaimOrder':
+    'An order\'s items with their warranty end dates, for the "Create claim" page.',
+  'aftercare.holdLonger': "Keep the new item off sale for the shop's hold days from today.",
+  'aftercare.listBrandClaims': 'Claims sent to a brand with no answer yet, the longest wait first.',
+  'aftercare.listWarrantyRules':
+    'Settings: warranty length by product or brand, and the brands the shop sells.',
+  'aftercare.offer':
+    'The wanted size sold out: offer another size, waiting for stock, store credit or a refund.',
+  'aftercare.repair': 'Repair a claimed item, free or for a price the customer pays first.',
+  'aftercare.saveTest': 'Save what staff found when they tested a claimed item.',
+  'aftercare.saveWarrantyRule': 'Add or change the warranty length of one brand or one product.',
+  'aftercare.sendBrandClaim': 'Note that a faulty item was claimed from its brand.',
+  'aftercare.sendItemBack': 'Note that a claimed item is on its way back to the customer.',
+  'aftercare.sendNewItem': 'Make the free order for the new item, linked to the old order.',
+  'aftercare.settleFee': 'Note that the exchange fee or repair price was paid, or let it go.',
+  'aftercare.summary': "Which kinds the shop takes, and how many claims wait for a brand's answer.",
   'ai.action': 'One AI action with its card, for "Open approval" from the MCP & API activity log.',
   'ai.activity': 'Settings → AI → Activity: every AI action in the store, newest first.',
   'ai.applyBulk': 'Applies the reviewed suggestions to products; logged in Activity with an undo.',
@@ -101,6 +127,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'ai.writeProduct': '"Write with AI" on the product page.',
   'analytics.bigSaleDays':
     'The store\'s biggest sales days in the last year, for the date picker\'s "Big sale days".',
+  'analytics.checkoutDropOff':
+    'Checkout drop-off for one range (the Analytics card): checkouts opened in it, then how many entered a contact, got shipping choices, started payment and paid (core checkoutFunnel), and where shoppers…',
   'analytics.getSavedReport': 'One saved report, to open a saved custom query in the editor.',
   'analytics.live': 'Visitors now, carts in flight and the last hour of activity.',
   'analytics.overview': 'KPI tiles, sales over time, breakdown cards and the funnel for one range.',
@@ -226,6 +254,9 @@ export const ACTION_DOCS: Record<string, string> = {
   'cartUpsell.analyticsCsv': "The period's days and sources as CSV.",
   'cartUpsell.analyticsTopProducts':
     "The products the cart's adds sold most of in the period (Top performing products).",
+  'cartUpsell.approveAllSuggestions':
+    'Approves every product in "To check" as of asOf; never the ones that need a look.',
+  'cartUpsell.approveSuggestion': "Puts one product's picks in the live cart.",
   'cartUpsell.carts':
     "Every cart, and each one's opens, orders and added revenue for the period (when given).",
   'cartUpsell.createTest':
@@ -234,6 +265,16 @@ export const ACTION_DOCS: Record<string, string> = {
   'cartUpsell.drawerColours':
     "The saved drawer colours (null until first saved) and the theme's own colours.",
   'cartUpsell.endTest': "End the A/B test; keep makes Version B's look Version A's draft first.",
+  'cartUpsell.estimateSuggestions':
+    'What each kind of run would cost in AI credits, and the credits left this month.',
+  'cartUpsell.getSuggestion': "One product's suggestions, with what was left out and why.",
+  'cartUpsell.getSuggestions':
+    'Whether AI is on, the switches, the Never suggest list, the last run and the tab counts.',
+  'cartUpsell.keepApprovedSuggestion':
+    'Drops newer picks for a product: the approved ones stay in the cart.',
+  'cartUpsell.listSuggestions': "One tab's products with what the cart offers next to each.",
+  'cartUpsell.pickSuggestions':
+    'Starts AI picking for every product, for five to try, for one, or for the ones left over.',
   'cartUpsell.previewLink':
     "A signed link that shows a version's draft on the storefront for a day.",
   'cartUpsell.previewProducts':
@@ -243,10 +284,15 @@ export const ACTION_DOCS: Record<string, string> = {
     "Upcart's Discount combinations, saved and written onto every app discount.",
   'cartUpsell.saveDiscount': 'Save the builder: Publish & exit (publish) or Save draft.',
   'cartUpsell.saveDraft': "Save a version's draft (shoppers see nothing until Publish).",
+  'cartUpsell.saveNeverSuggest': 'Replaces the Never suggest list.',
+  'cartUpsell.saveSuggestion':
+    "Saves the merchant's own list for a product, in order, and puts it in the live cart.",
+  'cartUpsell.saveSuggestionSettings': 'Saves the three "How it picks" switches.',
   'cartUpsell.setTraffic': 'The share of measured visitors who see Version B.',
   'cartUpsell.startTest': "Start an A/B test: Version B as a copy of Version A's draft.",
   'cartUpsell.state':
     "A version's draft and live config, when it was last published, and the A/B test.",
+  'cartUpsell.stopSuggestions': 'Stops the run that is going: products picked for so far are kept.',
   'cartUpsell.themeLook':
     "The live theme's colours, font and button corners: the preview paints the drawer in them.",
   'cartUpsell.unpublish':
@@ -264,6 +310,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'catalogs.setProducts': 'Include products in a catalog or exclude them, from its product table.',
   'catalogs.update': 'Change a catalog; only the parts sent are replaced.',
   'chatwoot.settings.test': 'Reads the profile and inboxes with the saved token; creates nothing.',
+  'checkoutSettings.phoneCode':
+    "Whether this store can send the checkout's phone code now, and why not.",
   'codRto.forOrder': "The order page's card.",
   'codRto.markConfirmed': '"Confirmed by phone": the merchant called the shopper.',
   'codRto.scoreOpen':
@@ -388,6 +436,13 @@ export const ACTION_DOCS: Record<string, string> = {
   'gstInvoices.bulkEmail': 'Queue an email of each document to its buyer; poll batch for progress.',
   'gstInvoices.bulkPrint': 'One merged PDF for the printer.',
   'gstInvoices.cancel': 'Cancel an issued invoice that has not been reported in a filed GSTR-1.',
+  'gstInvoices.challans.cancel': 'Cancel a delivery challan.',
+  'gstInvoices.challans.download':
+    "A delivery challan's PDF: its three copies, always under the number it was made with.",
+  'gstInvoices.challans.make':
+    "Make an order's delivery challan under the next DC number, or answer with the one it already has.",
+  'gstInvoices.challans.plan':
+    'What "Make delivery challan" starts with: the reason, the goods\' usual value and warnings.',
   'gstInvoices.checkBulkPdfs':
     'Check a bulk print or download before it runs: how many selected documents have a PDF, and how many recorded invoices without one would be left out.',
   'gstInvoices.download': "One document's PDF.",
@@ -395,7 +450,7 @@ export const ACTION_DOCS: Record<string, string> = {
     '"Email invoice to customer": the order\'s issued invoice PDFs to its email (./gst-invoices-order-actions).',
   'gstInvoices.emailTestCopy':
     '"Send a test copy to me": the invoice PDF to the signed-in member only (./gst-invoices-order-actions).',
-  'gstInvoices.forOrder': 'Documents and refunds for the order card.',
+  'gstInvoices.forOrder': 'Documents, delivery challans and refunds for the order card.',
   'gstInvoices.generate':
     '"Generate GST invoice": queue and issue one order at once (./gst-invoices-order-actions).',
   'gstInvoices.get': 'One document with its status, for the invoice page.',
@@ -501,6 +556,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'inventory.bulkEdit': 'Same edit across selected rows; all or nothing.',
   'inventory.edit': 'One inline edit: returns the new on-hand count.',
   'inventory.exportRows': 'Every matching row, for CSV export.',
+  'inventory.findByCode':
+    'Find by barcode or SKU (merchant app, Add stock): variants whose code is exactly this one.',
   'inventory.updateLocation':
     'Name, address and phone of an existing location; "Bills under" follows a new state.',
   'invitations.accept':
@@ -633,6 +690,24 @@ export const ACTION_DOCS: Record<string, string> = {
     'Rows for reference pickers: search results, or labels for ids already chosen.',
   'metaobjects.variantMetafields':
     "A product's variants' extra fields in one call (the product page asked once per variant: a product with 25 sizes sent 25 requests).",
+  'mobileAuth.pushSettings':
+    "Store tab: this phone's Order alerts, Sound and Only orders above, and whether it can get pushes.",
+  'mobileAuth.refresh':
+    'Swaps the refresh token for a new pair; the old refresh token and access token stop working.',
+  'mobileAuth.registerPushToken':
+    "Saves this phone's Expo push token for new-order alerts (any store the member is in, if their role may see orders).",
+  'mobileAuth.removePushToken':
+    "Forgets this phone's push token (notifications turned off on the phone); keeps the switches.",
+  'mobileAuth.requestCode':
+    'Mobile sign-in, step 1: emails the same 6-digit code as the web login.',
+  'mobileAuth.savePushSettings': "Store tab: saves this phone's switches.",
+  'mobileAuth.signOut':
+    "The app's Sign out: revokes this phone's tokens and forgets its push token.",
+  'mobileAuth.stores': 'The stores this member can open, and which one the app is in now.',
+  'mobileAuth.switchStore':
+    "Moves the app to another of the member's stores (the web's store switcher).",
+  'mobileAuth.verifyCode':
+    'Mobile sign-in, step 2: the code is checked by Better Auth (a new email gets an account, as on the web) and answered with an access + refresh token pair.',
   'monthlyExpenses.create':
     'Add a monthly expense from a month on (one-off: its last month is its first).',
   'monthlyExpenses.delete':
@@ -898,6 +973,8 @@ export const ACTION_DOCS: Record<string, string> = {
     'These products\' variants with their own pre-order limits, for the "Per product" card.',
   'preorders.overview':
     'Last 30 days, every pre-order product with its limit, every campaign with its sales.',
+  'products.addImages':
+    "Add uploaded photos to the end of a product's gallery; no other photo moves and no variant's images change.",
   'products.adjustments': "Stock movements for the product form's inventory history.",
   'products.bulk': 'One action over many products: status, tags or delete.',
   'products.bulkEdit':
@@ -947,6 +1024,16 @@ export const ACTION_DOCS: Record<string, string> = {
     '"Use this cost on sold orders": sold order lines of this order\'s products, their cost now and where it came from.',
   'purchaseOrders.updatePastOrderCosts':
     '"Also update the cost on orders already sold": after a save, receipt, charge or document on this order (or shipment), sold lines with no cost or an estimated one take the landed cost.',
+  'quantityBreaks.duplicate': 'A paused copy of a deal.',
+  'quantityBreaks.get': 'One deal and what it brought in since it began.',
+  'quantityBreaks.overview':
+    'Every deal with its last 30 days, and the totals against the 30 days before.',
+  'quantityBreaks.preview':
+    'The first product a deal covers, to preview its cards with real prices.',
+  'quantityBreaks.save':
+    'Create (no id) or save a deal; refused when one of its products is in another live deal.',
+  'quantityBreaks.setLive': 'Pause a deal, or put it live again.',
+  'quantityBreaks.settings': 'What the cart shows about a deal.',
   'reauth.passkeyOptions':
     'WebAuthn options for a passkey step-up; the challenge is kept server-side on the session.',
   'reauth.sendOtp': "Mail a fresh step-up code to the member's own address.",
@@ -1053,6 +1140,23 @@ export const ACTION_DOCS: Record<string, string> = {
     '"Fix with AI": drafts a search title, description and intro or FAQ per item.',
   'seo.health':
     'Settings → Store health › SEO: counts of the search-listing gaps, with the first few items.',
+  'serials.add': 'Put units already on the shelf on record.',
+  'serials.checkClaim': "A claim's serial against the unit we sent.",
+  'serials.checkPackScan': 'What one scan is while packing an order.',
+  'serials.correct': "Fix a serial typed wrong; the old one stays on the unit's life.",
+  'serials.exportRows': 'Every unit of the filters, for a file.',
+  'serials.find':
+    'Units with exactly this serial: none, one, or more when two brands use the same one.',
+  'serials.get': 'One unit: customer, parcel, supplier, warranty and its whole life.',
+  'serials.getForOrder': 'Which items of an order take a serial and how many are still to scan.',
+  'serials.getForReturn':
+    'The units a return could be about, and whether staff have to scan which one came back.',
+  'serials.importRows': '"Import serials": rows of SKU and serial.',
+  'serials.list': 'A page of units, with a count on each tab for the same search and filters.',
+  'serials.listProducts':
+    'Products that track serials with units on hand, scanned and missing; missing ones first.',
+  'serials.totals': 'The four cards: in stock, with customers, replaced, missing serials.',
+  'serials.writeOff': 'Remove units that are lost or damaged.',
   'shipments.counts':
     "Rows per Shipments tab plus the summary line; provider: one courier's (its app's page).",
   'shipments.courierOverview':
@@ -1069,6 +1173,8 @@ export const ACTION_DOCS: Record<string, string> = {
     "A shipment's label PDF for the admin's /api/shipments/<id>/label route: the copy kept in the store's private storage (Blue Dart, DTDC, DHL Express, FedEx), else the courier's own, fetched server-side…",
   'shipments.labelSheet':
     "A batch's labels as one PDF in the merchant's paper (Figma 909:9249, the bulk result's Print card; also Shipments › Booked's selection): 4 × 6 in thermal one per page, A4 four per sheet, or each cour…",
+  'shipments.listNdrQueue':
+    "Failed deliveries waiting on a decision, with the shopper's phone and what the courier takes (merchant app).",
   'shipments.listPickupOptions':
     'The Create pickup drawer: per courier and place, the parcels still without a pickup and the pickups already booked there (Figma 905:8280, 906:8464).',
   'shipments.manifestSheet':

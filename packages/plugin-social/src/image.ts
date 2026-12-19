@@ -1,4 +1,5 @@
 /** SOURCE OF TRUTH: Social posting pictures — WHAT: the `prepareImage` job: each picture of a post gets its own public 4:5 or 1:1 JPEG copy in the store's bucket / WHY: Instagram fetches the picture itself and takes JPEG only; the copy is made once per picture and shape */
+import { CommerceError } from '@commerce/core/errors'
 import { readCapped, safeFetch } from '@commerce/core/safe-fetch'
 import { socialJpeg, socialJpegKey } from '@commerce/core/social-jpeg'
 import { media, type StoreTx } from '@commerce/db'
@@ -9,10 +10,9 @@ import { type SocialMedia, socialPost } from './schema'
 /** A source picture bigger than this is not copied (the upload pipeline caps masters well below). */
 const MAX_SOURCE_BYTES = 25 * 1024 * 1024
 
-class SocialImageError extends Error {
+class SocialImageError extends CommerceError {
   constructor(message: string) {
-    super(message)
-    this.name = 'SocialImageError'
+    super('SOCIAL_IMAGE', message)
   }
 }
 
