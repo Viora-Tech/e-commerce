@@ -76,7 +76,6 @@ export const ordersHi: Overlay<typeof ordersCopy> = {
     note: 'नोट',
     customerNote: 'ग्राहक का नोट',
     createShipment: 'शिपमेंट बनाएं',
-    shipOnComputer: 'फ़ोन से बुकिंग अगली बार आएगी। अभी कंप्यूटर पर Koomerce इस्तेमाल करें।',
     notFound: 'यह ऑर्डर नहीं मिला।',
     more: 'और',
   },

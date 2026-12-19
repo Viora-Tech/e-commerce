@@ -75,7 +75,6 @@ export const ordersCopy = {
     note: 'Note',
     customerNote: 'CUSTOMER NOTE',
     createShipment: 'Create shipment',
-    shipOnComputer: 'Booking from the phone comes next. Use Koomerce on your computer for now.',
     notFound: 'This order was not found.',
     more: 'More',
   },

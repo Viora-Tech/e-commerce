@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router'
-import { BellRing, Languages, LogOut, Users } from 'lucide-react-native'
+import { BellRing, Languages, LogOut, Truck, Users } from 'lucide-react-native'
 import { Alert } from 'react-native'
 import AppearanceCard from '@/components/appearance-card'
 import Divider from '@/components/divider'
@@ -16,6 +16,7 @@ import { storeHi } from '@/data/hi/store'
 import { storeCopy } from '@/data/store'
 import { useAuth } from '@/hooks/use-auth'
 import { useCustomerCount } from '@/hooks/use-customer-count'
+import { useCan } from '@/hooks/use-member'
 import { usePushSettings } from '@/hooks/use-push-settings'
 import { useStores } from '@/hooks/use-stores'
 import { fill, useCopy } from '@/lib/copy'
@@ -33,6 +34,7 @@ export default function StoreScreen() {
   const { signOut } = useAuth()
   const stores = useStores()
   const customers = useCustomerCount()
+  const can = useCan()
   const push = usePushSettings()
 
   // Event handlers
@@ -84,6 +86,16 @@ export default function StoreScreen() {
           onPress={() => router.push('/customers')}
         />
         <Divider inset />
+        {can('orders.read') ? (
+          <>
+            <MenuRow
+              icon={Truck}
+              label={copy.rows.shipments}
+              onPress={() => router.push('/shipments')}
+            />
+            <Divider inset />
+          </>
+        ) : null}
         <MenuRow
           icon={BellRing}
           label={alerts.orderAlerts}

@@ -43,6 +43,8 @@ export default function RootNavigator() {
         <Stack.Protected guard={status === 'signedIn'}>
           <Stack.Screen name="(tabs)" options={SWAP} />
           <Stack.Screen name="order/[id]" />
+          <Stack.Screen name="ship/[id]" />
+          <Stack.Screen name="shipments" />
           <Stack.Screen name="product/[id]" />
           <Stack.Screen name="add-stock" />
           <Stack.Screen name="stores" options={reduced ? SWAP : SHEET} />

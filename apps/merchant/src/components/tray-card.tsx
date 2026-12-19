@@ -14,6 +14,8 @@ type TrayCardProps = {
   tone?: 'surface' | 'night'
   /** Words on the card's top edge, e.g. "Ready to ship". */
   edge?: string
+  /** `bad` paints the edge label red: something went wrong (a failed delivery). */
+  edgeTone?: 'bad'
   /** A quiet line in the tray under the card, e.g. the delivery option. */
   strip?: ReactNode
 }
@@ -30,6 +32,7 @@ export default function TrayCard({
   gapClass = '',
   tone = 'surface',
   edge,
+  edgeTone,
   strip,
 }: TrayCardProps) {
   // Hooks
@@ -46,7 +49,7 @@ export default function TrayCard({
       {strip ? (
         <View className="min-h-11 flex-row items-center px-4 pb-2 pt-2.5">{strip}</View>
       ) : null}
-      {edge ? <EdgeLabel tone={tone}>{edge}</EdgeLabel> : null}
+      {edge ? <EdgeLabel tone={edgeTone ?? tone}>{edge}</EdgeLabel> : null}
     </View>
   )
 }
