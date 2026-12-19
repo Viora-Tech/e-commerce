@@ -11,6 +11,8 @@ type ProductStats = {
   draft: number
   /** Selling products with 1 to the store's low-stock threshold units left. */
   lowStock: number
+  /** Where "low" starts for this store, so a list's stock words match the count. */
+  lowStockThreshold: number
   outOfStock: number
   stockValuePaise: number
 }
@@ -60,6 +62,7 @@ export async function productStats(tx: StoreTx): Promise<ProductStats> {
     active: Number(counts?.active ?? 0),
     draft: Number(counts?.draft ?? 0),
     lowStock: Number(tiles?.low ?? 0),
+    lowStockThreshold: lowThreshold,
     outOfStock: Number(tiles?.out ?? 0),
     stockValuePaise: Number(stock?.value ?? 0),
   }

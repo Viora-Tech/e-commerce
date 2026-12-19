@@ -92,7 +92,7 @@ function listWhere(input: ProductListInput, lowThreshold: number) {
           sql`exists (
             select 1 from variant v
             where v.product_id = ${product.id} and v.archived_at is null
-              and v.sku ilike ${`%${input.search}%`}
+              and (v.sku ilike ${`%${input.search}%`} or v.barcode ilike ${`%${input.search}%`})
           )`,
         )
       : undefined,

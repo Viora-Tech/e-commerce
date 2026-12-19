@@ -547,6 +547,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'inventory.bulkEdit': 'Same edit across selected rows; all or nothing.',
   'inventory.edit': 'One inline edit: returns the new on-hand count.',
   'inventory.exportRows': 'Every matching row, for CSV export.',
+  'inventory.findByCode':
+    'Find by barcode or SKU (merchant app, Add stock): variants whose code is exactly this one.',
   'inventory.updateLocation':
     'Name, address and phone of an existing location; "Bills under" follows a new state.',
   'invitations.accept':

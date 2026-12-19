@@ -61,6 +61,7 @@ import {
   listPurchaseOrders,
   purchaseOrderCounts,
 } from '../services/purchase-order.service'
+import { findVariantsByCode } from '../services/stock-lookup.service'
 import { getTransfer, listTransfers } from '../services/transfer.service'
 
 /** Stock rules the merchant broke (negative stock, wrong status) come back as 400s. */
@@ -211,6 +212,11 @@ export const inventoryRouter = {
       }),
     )
     .handler(({ context, input }) => searchVariants(context.tx, input)),
+
+  /** Find by barcode or SKU (merchant app, Add stock): variants whose code is exactly this one. */
+  findByCode: can(permissions.INVENTORY_READ)
+    .input(z.object({ code: z.string().trim().min(1).max(100) }))
+    .handler(({ context, input }) => findVariantsByCode(context.tx, input.code)),
 }
 
 export const purchaseOrdersRouter = {

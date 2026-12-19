@@ -2,6 +2,7 @@ import { createMerchantAuth } from '@commerce/auth'
 import { createDb, inventoryLevel, newId, product, store, variant } from '@commerce/db'
 import { resetDb } from '@commerce/db/test'
 import { call } from '@orpc/server'
+import { eq } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import type { ApiContext } from '../src/context'
 import { appRouter } from '../src/routers/_app'
@@ -297,5 +298,21 @@ describe('inventory router', () => {
     await expect(
       call(appRouter.purchaseOrders.get, { id: newId() }, { context: m.ctx }),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('finds a variant by its exact SKU or barcode, in its own store only', async () => {
+    const a = await merchant('code-a@example.com', 'code-a')
+    const b = await merchant('code-b@example.com', 'code-b')
+    const variantId = await seedVariant(a.storeId, 4, 'GP-1')
+    await owner.update(variant).set({ barcode: '8901234567890' }).where(eq(variant.id, variantId))
+    const find = (ctx: ApiContext, code: string) =>
+      call(appRouter.inventory.findByCode, { code }, { context: ctx })
+
+    expect(await find(a.ctx, ' gp-1 ')).toEqual([
+      expect.objectContaining({ variantId, onHand: 4, reserved: 0, madeFrom: [] }),
+    ])
+    expect((await find(a.ctx, '8901234567890')).map((r) => r.variantId)).toEqual([variantId])
+    expect(await find(a.ctx, 'GP')).toEqual([])
+    expect(await find(b.ctx, 'GP-1')).toEqual([])
   })
 })
