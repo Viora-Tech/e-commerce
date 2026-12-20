@@ -2,6 +2,7 @@ import 'server-only'
 import type { SignedInCustomer } from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
 import {
+  affiliateAwaitingEmail,
   affiliateForCustomer,
   affiliateState,
   affiliateTotals,
@@ -75,6 +76,8 @@ export type AffiliatePortal = {
     rejectReason: string | null
     codeRequest: { code: string; status: 'pending' | 'approved' | 'declined' } | null
   } | null
+  /** The merchant added this shopper's email as an affiliate: proving it opens that account. */
+  confirmEmail: boolean
   /** All-time balances: pending, ready to pay, paid. */
   totals: Awaited<ReturnType<typeof affiliateTotals>> | null
   /** The date range the figures below are for. */
@@ -118,6 +121,8 @@ export async function loadAffiliatePortal(
         ? await programBySlug(tx, storeId, programSlug)
         : await defaultProgram(tx, storeId)
     if (!chosen) return null
+    const confirmEmail =
+      me && !row ? await affiliateAwaitingEmail(tx, storeId, me.email ?? null) : false
     const rules = chosen.rules
     const offer = couponOffer(rules.coupon)
     const program = {
@@ -148,7 +153,7 @@ export async function loadAffiliatePortal(
       creatives: [],
       trend: [],
     }
-    if (!row) return { program, affiliate: null, ...empty }
+    if (!row) return { program, affiliate: null, confirmEmail, ...empty }
     const affiliate = {
       status: row.status,
       name: row.name,
@@ -162,7 +167,7 @@ export async function loadAffiliatePortal(
         ? { code: row.codeRequest.code, status: row.codeRequest.status }
         : null,
     }
-    if (row.status !== 'approved') return { program, affiliate, ...empty }
+    if (row.status !== 'approved') return { program, affiliate, confirmEmail, ...empty }
     const [totals, stats, recent, payouts, outlook, creatives, trend] = await Promise.all([
       affiliateTotals(tx, row.id),
       portalStats(tx, row.id, rangeStart(range)),
@@ -175,6 +180,7 @@ export async function loadAffiliatePortal(
     return {
       program,
       affiliate,
+      confirmEmail,
       totals,
       range,
       stats,

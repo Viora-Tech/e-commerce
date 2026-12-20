@@ -16,6 +16,8 @@ import { requestCodeAction, verifyCodeAction } from '@/lib/account-actions'
 type EmailSignInProps = {
   /** Where to land once signed in: the portal's own path. */
   returnTo: string
+  /** Their account's email, filled in to start with. */
+  defaultEmail?: string | undefined
 }
 
 const copy = affiliatePortalContent.signIn
@@ -24,10 +26,10 @@ const copy = affiliatePortalContent.signIn
  * Sign in with a 6-digit code to the account's email, through the store's own sign-in actions,
  * so the session starts on this host (the portal's own domain keeps its own cookie).
  */
-export default function EmailSignIn({ returnTo }: EmailSignInProps) {
+export default function EmailSignIn({ returnTo, defaultEmail = '' }: EmailSignInProps) {
   // Hooks
   const [pending, start] = useTransition()
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(defaultEmail)
   const [sentTo, setSentTo] = useState<string | null>(null)
   const [code, setCode] = useState('')
   const [error, setError] = useState<string | null>(null)

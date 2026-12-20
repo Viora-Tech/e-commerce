@@ -103,8 +103,11 @@ export async function applyAffiliateAction(input: {
       settingsSecret(),
     ).catch((err: unknown) => {
       if (err instanceof AffiliateError && err.code === 'AFFILIATE_BLOCKED') return null
+      // The store added this email: the page asks them to confirm it instead.
+      if (err instanceof AffiliateError && err.code === 'AFFILIATE_EMAIL_UNPROVEN') return 'signin'
       throw err
     })
+    if (row === 'signin') return row
     // Encrypted like the dashboard's form; a second application never replaces saved details.
     if (row && payout?.success && !row.payoutDetails) {
       await savePayoutDetails(tx, row.id, payout.data, settingsSecret())

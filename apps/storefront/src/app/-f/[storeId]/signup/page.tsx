@@ -26,7 +26,8 @@ export const metadata: Metadata = { title: copy.metaTitle }
 /**
  * Join the program, laid out like shadcn's login-02: the form half (the store's mark, the
  * heading, then sign in first, the application with the program's own questions and terms, or
- * where their application stands) beside a muted half with the program's Benefits. An approved
+ * where their application stands; a shopper the store added by hand confirms their email instead)
+ * beside a muted half with the program's Benefits. An approved
  * affiliate goes to the dashboard.
  */
 export default async function SignupPage({ params, searchParams }: SignupPageProps) {
@@ -67,7 +68,11 @@ export default async function SignupPage({ params, searchParams }: SignupPagePro
             <div className="flex flex-col items-center gap-1 text-center">
               <h1 className="text-2xl font-bold">{copy.title}</h1>
               <p className="text-sm text-balance text-muted-foreground">
-                {viewer.me ? copy.signedIn : copy.signedOut}
+                {portal.confirmEmail
+                  ? copy.confirmEmail
+                  : viewer.me
+                    ? copy.signedIn
+                    : copy.signedOut}
               </p>
             </div>
             <div className="lg:hidden">
@@ -75,6 +80,8 @@ export default async function SignupPage({ params, searchParams }: SignupPagePro
             </div>
             {a ? (
               <ApplicationStatus affiliate={a} />
+            ) : portal.confirmEmail ? (
+              <EmailSignIn returnTo={here} defaultEmail={viewer.me?.email ?? undefined} />
             ) : !p.active ? (
               <p className="text-center text-sm text-muted-foreground">{copy.closed}</p>
             ) : viewer.me ? (

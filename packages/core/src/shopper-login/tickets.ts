@@ -226,7 +226,8 @@ export async function requestMagicLink(
 }
 
 export type MagicLinkRedeem =
-  | { ok: true; customerId: string; nextPath: string; remember: boolean }
+  /** `email` is the inbox the link just proved. */
+  | { ok: true; customerId: string; email: string; nextPath: string; remember: boolean }
   | { ok: false; reason: 'invalid' | 'expired' }
 
 const LINK_TOKEN = /^[A-Za-z0-9_-]{40,60}$/
@@ -267,6 +268,7 @@ export async function redeemMagicLink(
   return {
     ok: true,
     customerId: cu.id,
+    email: row.email,
     nextPath: safeNextPath(row.nextPath),
     remember: row.remember,
   }
