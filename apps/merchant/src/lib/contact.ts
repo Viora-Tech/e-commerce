@@ -17,8 +17,12 @@ async function open(url: string, noApp: string): Promise<void> {
 
 /** Each opens the phone's own app; `noApp` is said when the phone has none. Nothing is sent. */
 export const openCall = (phone: string, noApp: string) => open(`tel:${phone}`, noApp)
-export const openWhatsapp = (phone: string, noApp: string) =>
-  open(`https://wa.me/${whatsappNumber(phone)}`, noApp)
+/** `text` is filled in and waits there for the member to press send. */
+export const openWhatsapp = (phone: string, noApp: string, text?: string) =>
+  open(
+    `https://wa.me/${whatsappNumber(phone)}${text ? `?text=${encodeURIComponent(text)}` : ''}`,
+    noApp,
+  )
 export const openEmail = (email: string, noApp: string) =>
   open(`mailto:${encodeURIComponent(email).replace('%40', '@')}`, noApp)
 

@@ -16,6 +16,7 @@ import SegmentedTabs from '@/components/segmented-tabs'
 import SkeletonRows from '@/components/skeleton-rows'
 import StaggerItem from '@/components/stagger-item'
 import TrayCard from '@/components/tray-card'
+import UnfinishedEntry from '@/components/unfinished-entry'
 import { ordersHi } from '@/data/hi/orders'
 import { ordersCopy } from '@/data/orders'
 import { useAskedTab } from '@/hooks/use-asked-tab'
@@ -28,6 +29,7 @@ import {
   useOrderTabCounts,
   useToShipCount,
 } from '@/hooks/use-orders'
+import { refreshUnfinished } from '@/hooks/use-unfinished'
 import { errorMessage } from '@/lib/auth-api'
 import { fill, useCopy } from '@/lib/copy'
 import { dayTotals } from '@/lib/day-totals'
@@ -63,7 +65,13 @@ export default function OrdersScreen() {
   // Event handlers
   const handleRefresh = async () => {
     setRefreshing(true)
-    await Promise.all([orders.refetch(), toShip.refetch(), counts.refetch(), confirm.refetch()])
+    await Promise.all([
+      orders.refetch(),
+      toShip.refetch(),
+      counts.refetch(),
+      confirm.refetch(),
+      refreshUnfinished(),
+    ])
     setRefreshing(false)
   }
   const handleTab = (next: OrdersTab) => {
@@ -124,6 +132,7 @@ export default function OrdersScreen() {
       refreshing={refreshing}
       onRefresh={handleRefresh}
     >
+      <UnfinishedEntry />
       <SegmentedTabs options={options} value={tab} onChange={handleTab} />
       {orders.isPending ? (
         <SkeletonRows rows={6} />
