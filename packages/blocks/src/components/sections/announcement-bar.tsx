@@ -1,10 +1,9 @@
+import { AnnouncementRotator, Marquee } from '@commerce/blocks/parts'
 import type { ReactNode } from 'react'
 import { announcementBarContent as copy } from '../../data/zero-drift/announcement-bar'
-import Marquee from '../../effects/marquee'
 import { cx, safeHref } from '../../slot-types'
 import Icon from '../icon'
 import RichCopy from '../rich-copy'
-import AnnouncementRotator from './announcement-rotator'
 
 type SocialPlatform = keyof typeof copy.social
 

@@ -1,12 +1,11 @@
 // Port of sections/perfect-match.liquid (+ the assets it uses): a headline with product cutouts orbiting it
+import { PerfectMatchRing, PerfectMatchWord } from '@commerce/blocks/parts'
 import { linkTarget } from '../../../link'
 import type { Link } from '../../../sections/framed'
 import { safeHref } from '../../../slot-types'
 import type { CardProduct } from '../../../types'
 import Picture from '../../picture'
 import Reveal from '../../reveal'
-import PerfectMatchRing from './perfect-match-ring'
-import PerfectMatchWord from './perfect-match-word'
 
 type PerfectMatchProps = {
   eyebrow: string

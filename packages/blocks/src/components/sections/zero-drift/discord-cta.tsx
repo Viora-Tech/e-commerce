@@ -1,4 +1,5 @@
 // Port of sections/discord-cta.liquid (+ assets/discord-stars.js): full-bleed community invite band with perks and a join button.
+import { DiscordCtaStars } from '@commerce/blocks/parts'
 import type { CSSProperties } from 'react'
 import { linkTarget } from '../../../link'
 import type { Image } from '../../../sections/framed'
@@ -6,7 +7,6 @@ import { safeHref } from '../../../slot-types'
 import Icon, { type IconName } from '../../icon'
 import Picture from '../../picture'
 import RichCopy from '../../rich-copy'
-import DiscordCtaStars from './discord-cta-stars'
 
 type DiscordCtaProps = {
   eyebrow: string

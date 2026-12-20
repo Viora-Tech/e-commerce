@@ -1,4 +1,5 @@
-import { EmiOffersBlock, type EmiOffersContext } from '@commerce/blocks'
+import type { EmiOffersContext } from '@commerce/blocks'
+import { EmiOffersBlock } from '@commerce/blocks/app-parts'
 import type { AppBlockDefinition, AppEmbedDefinition } from '@commerce/plugins'
 import { EMI_PAY_LATER_ID } from './offer'
 

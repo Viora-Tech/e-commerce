@@ -1,10 +1,10 @@
+import { KitProductScope } from '@commerce/blocks/parts'
 import { blocksKitContent as copy } from '../../data/blocks-kit'
 import { compactProduct } from '../../image-variants'
 import { asSlot } from '../../slot-types'
 import type { ProductDetail } from '../../types'
 import BlocksCardHint from '../blocks-theme/blocks-card-hint'
 import type { ProductNotify } from '../blocks-theme/blocks-product-scope'
-import KitProductScope from './kit-product-scope'
 
 /** A product as its own page knows it, and the Back in stock app's settings when they cover it. */
 export type ChosenProduct = {

@@ -1,8 +1,7 @@
+import { BlocksEmailSignup } from '@commerce/blocks/parts'
 import type { ComponentConfig } from '@puckeditor/core'
 import BlocksCopyright from '../components/blocks-theme/blocks-copyright'
-import BlocksEmailSignup, {
-  type BlocksEmailSignupProps,
-} from '../components/blocks-theme/blocks-email-signup'
+import type { BlocksEmailSignupProps } from '../components/blocks-theme/blocks-email-signup'
 import type { BlocksBrand } from '../components/blocks-theme/blocks-logo'
 import BlocksPaymentIcons, {
   type BlocksPaymentIconsProps,

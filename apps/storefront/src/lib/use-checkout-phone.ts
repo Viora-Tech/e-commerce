@@ -1,4 +1,4 @@
-import { normaliseMobile } from '@commerce/core/accounts'
+import { normaliseMobile } from '@commerce/core/account-patterns'
 import { isAbroad } from '@commerce/core/checkout-address'
 import type { NameFormat } from '@commerce/core/checkout-settings'
 import { type Dispatch, type SetStateAction, useRef, useState } from 'react'

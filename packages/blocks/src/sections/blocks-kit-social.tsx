@@ -1,10 +1,11 @@
+import { KitReviewWrite } from '@commerce/blocks/parts'
 import type { ComponentConfig } from '@puckeditor/core'
 import KitRating, { type KitRatingProps } from '../components/blocks-kit/kit-rating'
 import KitReviewCards, { type KitReviewCardsProps } from '../components/blocks-kit/kit-review-cards'
 import KitReviewPhotos, {
   type KitReviewPhotosProps,
 } from '../components/blocks-kit/kit-review-photos'
-import KitReviewWrite, { type KitReviewWriteProps } from '../components/blocks-kit/kit-review-write'
+import type { KitReviewWriteProps } from '../components/blocks-kit/kit-review-write'
 import KitReviewers, { type KitReviewersProps } from '../components/blocks-kit/kit-reviewers'
 import KitStat, { type KitStatProps } from '../components/blocks-kit/kit-stat'
 import { blocksKitContent as copy } from '../data/blocks-kit'

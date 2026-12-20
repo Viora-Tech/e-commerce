@@ -1,8 +1,7 @@
+import { BlocksMenuBar, BlocksMenuFold } from '@commerce/blocks/parts'
 import type { ReactNode } from 'react'
 import { blocksThemeContent as copy } from '../../data/blocks-theme'
 import { safeHref } from '../../slot-types'
-import BlocksMenuBar from './blocks-menu-bar'
-import BlocksMenuFold from './blocks-menu-fold'
 import { MENU } from './blocks-menu-styles'
 import { BK, menuView } from './blocks-theme-styles'
 

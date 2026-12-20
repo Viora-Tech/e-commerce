@@ -1,4 +1,4 @@
-import ProductSizeTable from '../../components/sections/zero-drift/product-size-table'
+import { ProductSizeTable } from '@commerce/blocks/parts'
 import { productSizeTableContent as copy } from '../../data/zero-drift/product-size-table'
 import { sizeTableRows } from '../../product-data'
 import { defaultSectionSettings } from '../../section-settings'

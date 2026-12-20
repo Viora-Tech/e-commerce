@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { GSTIN_MESSAGES, validateGstin } from '../tax/gstin'
 import { INDIAN_STATE_NAMES } from '../tax/states'
-import { MOBILE_PATTERN, PINCODE_PATTERN } from './patterns'
+import { ADDRESS_LABELS, normaliseMobile, PINCODE_PATTERN } from './patterns'
 import { normalisePhone } from './phone'
 
 /**
@@ -11,15 +11,14 @@ import { normalisePhone } from './phone'
 
 // The patterns live in a zod-free module the storefront's address form imports in the
 // browser (`@commerce/core/account-patterns`); re-exported so nothing else changes.
-export { isPincode, MOBILE_PATTERN, PINCODE_PATTERN } from './patterns'
-
-/** "+91 98765 43210" -> "9876543210"; null when it is not a mobile number. */
-export function normaliseMobile(raw: string): string | null {
-  const digits = raw.replace(/\D/g, '')
-  const local = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits
-  const trimmed = local.length === 11 && local.startsWith('0') ? local.slice(1) : local
-  return MOBILE_PATTERN.test(trimmed) ? trimmed : null
-}
+export {
+  ADDRESS_LABELS,
+  type AddressLabel,
+  isPincode,
+  MOBILE_PATTERN,
+  normaliseMobile,
+  PINCODE_PATTERN,
+} from './patterns'
 
 /**
  * A customer's contact phone as staff type it: an Indian mobile as its ten digits (exactly as
@@ -38,10 +37,6 @@ export function normaliseContactPhone(raw: string): string | null {
 }
 
 const text = (max: number) => z.string().trim().min(1, 'Required').max(max, 'Too long')
-
-/** The tag on a saved address (Home, Office, Other); the database checks the same list. */
-export const ADDRESS_LABELS = ['home', 'office', 'other'] as const
-export type AddressLabel = (typeof ADDRESS_LABELS)[number]
 
 /**
  * An optional GSTIN: blank is none (null), anything else must pass `validateGstin` and is

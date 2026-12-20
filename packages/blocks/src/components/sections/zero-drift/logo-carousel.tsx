@@ -1,11 +1,11 @@
 // Port of sections/logo-carousel.liquid (+ assets/marquee-motion.js): auto-scrolling brand marquee, or a still press strip
+import { LogoCarouselTrack } from '@commerce/blocks/parts'
 import type { CSSProperties, ReactNode } from 'react'
 import { logoCarouselContent as copy } from '../../../data/zero-drift/logo-carousel'
 import { focalStyle } from '../../../focal-point'
 import { safeHref } from '../../../slot-types'
 import type { CardCollection } from '../../../types'
 import Picture from '../../picture'
-import LogoCarouselTrack from './logo-carousel-track'
 
 export type LogoCarouselDisplay = 'tiles' | 'logos' | 'press'
 

@@ -1,7 +1,8 @@
+import { KitPopupControls } from '@commerce/blocks/parts'
 import { blocksKitContent as copy } from '../../data/blocks-kit'
 import { asSlot, cx } from '../../slot-types'
 import { BK } from '../blocks-theme/blocks-theme-styles'
-import KitPopupControls, { type PopupTrigger } from './kit-popup-controls'
+import type { PopupTrigger } from './kit-popup-controls'
 
 export type KitPopupProps = {
   id?: string | undefined

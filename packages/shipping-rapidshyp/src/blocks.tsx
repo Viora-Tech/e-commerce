@@ -1,8 +1,5 @@
-import {
-  DeliveryCheckerBlock,
-  type DeliveryCheckerContext,
-  type DeliveryEstimateResult,
-} from '@commerce/blocks'
+import type { DeliveryCheckerContext, DeliveryEstimateResult } from '@commerce/blocks'
+import { DeliveryCheckerBlock } from '@commerce/blocks/app-parts'
 import type { AppBlockDefinition } from '@commerce/plugins'
 import { deliveryCheckerCopy as copy } from './copy'
 

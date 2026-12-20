@@ -1,9 +1,6 @@
+import { KitDropdown, KitMarketPicker } from '@commerce/blocks/parts'
 import type { ComponentConfig } from '@puckeditor/core'
-import KitDropdown from '../components/blocks-kit/kit-dropdown'
-import KitMarketPicker, {
-  type KitMarketPickerProps,
-  type StoreMarkets,
-} from '../components/blocks-kit/kit-market-picker'
+import type { KitMarketPickerProps, StoreMarkets } from '../components/blocks-kit/kit-market-picker'
 import KitMenuRow, { type KitMenuRowProps } from '../components/blocks-kit/kit-menu-row'
 import { blocksHeaderContent } from '../data/blocks-header'
 import { asSlot } from '../slot-types'

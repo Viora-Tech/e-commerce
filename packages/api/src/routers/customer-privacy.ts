@@ -29,7 +29,7 @@ import {
   storageForStore,
   updateDataRequest,
 } from '@commerce/core'
-import { lenientPhone } from '@commerce/core/phone'
+import { lenientPhone } from '@commerce/core/lenient-phone'
 import { registriesForStore } from '@commerce/core/registries'
 import type { StoreTx } from '@commerce/db'
 import { ORPCError } from '@orpc/server'

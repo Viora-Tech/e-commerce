@@ -1,7 +1,6 @@
+import { BlocksDismiss, BlocksHeaderState } from '@commerce/blocks/parts'
 import type { ComponentConfig } from '@puckeditor/core'
-import BlocksDismiss from '../components/blocks-theme/blocks-dismiss'
 import { HEADER_FLOAT } from '../components/blocks-theme/blocks-header-float-styles'
-import BlocksHeaderState from '../components/blocks-theme/blocks-header-state'
 import { HEADER_CREST } from '../components/blocks-theme/blocks-header-styles'
 import BlocksHeroBackdrop, {
   type BlocksHeroBackdropProps,

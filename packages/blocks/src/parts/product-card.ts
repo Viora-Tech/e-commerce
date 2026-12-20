@@ -1,0 +1,11 @@
+/** The Blocks theme's product card: the parts the browser runs, in one download (`../parts.ts`). */
+export { default as BlocksCardBadge } from '../components/blocks-theme/blocks-card-badge'
+export { default as BlocksCardImage } from '../components/blocks-theme/blocks-card-image'
+export { default as BlocksCardPrice } from '../components/blocks-theme/blocks-card-price'
+export { default as BlocksCardProvider } from '../components/blocks-theme/blocks-card-provider'
+export { default as BlocksCardQuickAdd } from '../components/blocks-theme/blocks-card-quick-add'
+export { default as BlocksCardRating } from '../components/blocks-theme/blocks-card-rating'
+export { default as BlocksCardRoot } from '../components/blocks-theme/blocks-card-root'
+export { default as BlocksCardSwatches } from '../components/blocks-theme/blocks-card-swatches'
+export { default as BlocksCardTitle } from '../components/blocks-theme/blocks-card-title'
+export { default as BlocksCardWishlist } from '../components/blocks-theme/blocks-card-wishlist'

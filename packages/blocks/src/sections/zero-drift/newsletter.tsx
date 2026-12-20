@@ -1,6 +1,6 @@
+import { Newsletter } from '@commerce/blocks/parts'
 import type { ComponentConfig } from '@puckeditor/core'
 import type { IconName } from '../../components/icon'
-import Newsletter from '../../components/sections/newsletter'
 import { sectionsContent } from '../../data/sections'
 import { newsletterContent as copy } from '../../data/zero-drift/newsletter'
 import { defaultSectionSettings } from '../../section-settings'

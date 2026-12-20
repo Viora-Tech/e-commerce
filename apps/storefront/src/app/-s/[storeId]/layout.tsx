@@ -36,24 +36,16 @@ import { notFound } from 'next/navigation'
 import { createElement, type ReactNode, Suspense } from 'react'
 import StaffSignInBar from '@/components/account/staff-sign-in-bar'
 import ExperimentBeacon from '@/components/analytics/experiment-beacon'
-import CartDrawer from '@/components/cart/cart-drawer'
-import CartSticky from '@/components/cart/cart-sticky'
-import CartUpsellDrawer from '@/components/cart/cart-upsell-drawer'
 import StoreChrome from '@/components/checkout/store-chrome'
-import InboxLauncher from '@/components/inbox/inbox-launcher'
-import MarketLinks from '@/components/markets/market-links'
-import MarketSuggestion from '@/components/markets/market-suggestion'
 import ConsentManager from '@/components/privacy/consent-manager'
 import EmiTileProvider from '@/components/product/emi-tile-provider'
 import PredictiveSearch from '@/components/search/predictive-search'
 import AppEmbeds from '@/components/theme/app-embeds'
 import BlocksShellStyle from '@/components/theme/blocks-shell-style'
 import LiquidBoot from '@/components/theme/liquid-boot'
-import LiquidDesignMode from '@/components/theme/liquid-design-mode'
 import LiquidHtml from '@/components/theme/liquid-html'
 import LiquidReviewsCarousel from '@/components/theme/liquid-reviews-carousel'
 import PageSpareRoom, { MAIN_WITH_SPARE_ROOM } from '@/components/theme/page-spare-room'
-import PreviewBar from '@/components/theme/preview-bar'
 import ThemeCartAdded from '@/components/theme/theme-cart-added'
 import ThemePreviewBridge from '@/components/theme/theme-preview-bridge'
 import { policyPageContent } from '@/data/policies'
@@ -72,6 +64,16 @@ import { requestExperiments } from '@/lib/experiments'
 import { themeFontVariables } from '@/lib/fonts'
 import { inboxLauncherOf } from '@/lib/inbox-launcher'
 import { chatLogoUrl } from '@/lib/inbox-logo'
+import {
+  CartDrawer,
+  CartSticky,
+  CartUpsellDrawer,
+  InboxLauncher,
+  LiquidDesignMode,
+  MarketLinks,
+  MarketSuggestion,
+  PreviewBar,
+} from '@/lib/layout-parts'
 import { liquidShim, shimPreview } from '@/lib/liquid-shim'
 import { liquidLayoutFor, reactAttrs } from '@/lib/liquid-theme'
 import { requestMarketPricing } from '@/lib/market-pricing'

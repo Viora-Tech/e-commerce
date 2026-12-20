@@ -1,5 +1,5 @@
+import { ProductSizeGuide } from '@commerce/blocks/parts'
 import type { SizeGuideRow } from '../../../product-data'
-import ProductSizeGuide from '../../sections/zero-drift/product-size-guide'
 import { MEASURES } from '../product-page-styles'
 
 type KitSizeGuideProps = {

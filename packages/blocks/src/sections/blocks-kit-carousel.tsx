@@ -1,6 +1,6 @@
+import { KitSlideNumber } from '@commerce/blocks/parts'
 import type { ComponentConfig } from '@puckeditor/core'
 import KitCarousel, { type KitCarouselProps } from '../components/blocks-kit/kit-carousel'
-import KitSlideNumber from '../components/blocks-kit/kit-slide-number'
 import { C, kf, kitBlock, L, num, segments, slotOf, text, yesNo } from './blocks-kit-fields'
 
 /** The kit's Carousel (any blocks or groups, side by side) and the "01 / 04" inside it. */

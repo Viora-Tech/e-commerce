@@ -1,4 +1,4 @@
-import { normaliseMobile } from '@commerce/core/accounts'
+import { normaliseMobile } from '@commerce/core/account-patterns'
 import { accountContent } from '@/data/account'
 
 /*

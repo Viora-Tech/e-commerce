@@ -82,6 +82,14 @@ const config: NextConfig = {
     '@commerce/plugin-chatwoot',
     '@commerce/plugin-shopify-import',
   ],
+  // The browser parts of our sections and app blocks: one file each here instead of all of them on
+  // every page. How it works: src/lib/section-parts.ts.
+  turbopack: {
+    resolveAlias: {
+      '@commerce/blocks/parts': './src/lib/section-parts.ts',
+      '@commerce/blocks/app-parts': './src/lib/app-parts.ts',
+    },
+  },
   // Server-only libraries Node loads at run time instead of bundling (react-pdf and pdf-lib load
   // fonts and wasm; the rest only cost build memory). List and reasons: server-external-packages.ts.
   serverExternalPackages: [...SERVER_EXTERNAL_PACKAGES],

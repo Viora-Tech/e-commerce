@@ -1,6 +1,6 @@
+import { KitScoreNumber } from '@commerce/blocks/parts'
 import { cx } from '../../slot-types'
 import { BK } from '../blocks-theme/blocks-theme-styles'
-import KitScoreNumber from './kit-score-number'
 
 export type KitStatProps = {
   id?: string | undefined

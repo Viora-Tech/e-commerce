@@ -1,8 +1,8 @@
+import { KitThemeRow } from '@commerce/blocks/parts'
 import { cx, safeHref } from '../../slot-types'
 import { DROPDOWN } from '../blocks-theme/blocks-header-styles'
 import BlocksIcon from '../blocks-theme/blocks-icon'
 import { BK } from '../blocks-theme/blocks-theme-styles'
-import KitThemeRow from './kit-theme-row'
 
 export type KitMenuRowProps = {
   id?: string | undefined

@@ -1,12 +1,11 @@
+import { KitProductLink, KitProductPicture } from '@commerce/blocks/parts'
 import type { ComponentConfig } from '@puckeditor/core'
 import KitProduct, {
   type ChosenProduct,
   type KitProductProps,
 } from '../components/blocks-kit/kit-product'
-import KitProductLink, { type KitProductLinkProps } from '../components/blocks-kit/kit-product-link'
-import KitProductPicture, {
-  type KitProductPictureProps,
-} from '../components/blocks-kit/kit-product-picture'
+import type { KitProductLinkProps } from '../components/blocks-kit/kit-product-link'
+import type { KitProductPictureProps } from '../components/blocks-kit/kit-product-picture'
 import { blocksKitContent as copy } from '../data/blocks-kit'
 import { C, kf, kitBlock, L, segments, text, yesNo } from './blocks-kit-fields'
 import { BLOCKS_IN_GROUPS, isEditing, type PuckProp } from './blocks-theme-fields'

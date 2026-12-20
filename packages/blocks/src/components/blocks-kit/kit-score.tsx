@@ -1,5 +1,5 @@
+import { KitScoreNumber } from '@commerce/blocks/parts'
 import { blocksKitContent as copy } from '../../data/blocks-kit'
-import KitScoreNumber from './kit-score-number'
 import { SCORE } from './review-styles'
 
 export type KitScoreProps = {

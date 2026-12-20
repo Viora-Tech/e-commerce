@@ -1,12 +1,10 @@
+import { BlocksMenuDrawer, BlocksMobileMenu, BlocksSearchPanel } from '@commerce/blocks/parts'
 import type { ComponentConfig } from '@puckeditor/core'
 import BlocksGrid from '../components/blocks-theme/blocks-grid'
 import BlocksHeaderIcon, {
   type HeaderIconKind,
 } from '../components/blocks-theme/blocks-header-icon'
 import type { BlocksMenuLinks } from '../components/blocks-theme/blocks-menu'
-import BlocksMenuDrawer from '../components/blocks-theme/blocks-menu-drawer'
-import BlocksMobileMenu from '../components/blocks-theme/blocks-mobile-menu'
-import BlocksSearchPanel from '../components/blocks-theme/blocks-search-panel'
 import { blocksHeaderContent } from '../data/blocks-header'
 import { blocksSectionsContent as sc } from '../data/blocks-theme-sections'
 import { asSlot } from '../slot-types'

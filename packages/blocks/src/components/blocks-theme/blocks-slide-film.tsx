@@ -1,7 +1,7 @@
+import { BlocksSlideVideo } from '@commerce/blocks/parts'
 import { asSlot } from '../../slot-types'
 import { FILM, GRAIN } from '../blocks-kit/film-styles'
 import { toneVars } from './blocks-section-tone'
-import BlocksSlideVideo from './blocks-slide-video'
 
 export type SlideAlign = 'left' | 'center' | 'right'
 

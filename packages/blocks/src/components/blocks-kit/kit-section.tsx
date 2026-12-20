@@ -1,6 +1,6 @@
+import { KitStarField } from '@commerce/blocks/parts'
 import BlocksSectionFrame from '../blocks-theme/blocks-section-frame'
 import type { SectionGroupProps } from '../blocks-theme/blocks-theme-styles'
-import KitStarField from './kit-star-field'
 import { schemeBox } from './scheme'
 
 export type KitSectionProps = SectionGroupProps & {

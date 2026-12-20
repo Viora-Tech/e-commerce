@@ -1,10 +1,10 @@
+import { BlocksCardProvider } from '@commerce/blocks/parts'
 import type { CSSProperties } from 'react'
 import { blocksCardContent as copy } from '../../data/blocks-theme-card'
 import { compactProduct } from '../../image-variants'
 import { asSlot, type SlotRender } from '../../slot-types'
 import type { CardProduct } from '../../types'
 import BlocksCardHint from './blocks-card-hint'
-import BlocksCardProvider from './blocks-card-provider'
 import {
   CAROUSEL,
   CAROUSEL_ITEM,

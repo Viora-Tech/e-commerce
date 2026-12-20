@@ -1,4 +1,4 @@
-import ProductSizeGuide from '../../components/sections/zero-drift/product-size-guide'
+import { ProductSizeGuide } from '@commerce/blocks/parts'
 import { productSizeGuideContent as copy } from '../../data/zero-drift/product-size-guide'
 import { sizeGuideRows } from '../../product-data'
 import { defaultSectionSettings } from '../../section-settings'

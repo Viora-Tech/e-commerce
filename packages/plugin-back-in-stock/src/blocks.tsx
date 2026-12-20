@@ -1,4 +1,5 @@
-import { NotifyMeBlock, type NotifyMeBlockContext } from '@commerce/blocks'
+import type { NotifyMeBlockContext } from '@commerce/blocks'
+import { NotifyMeBlock } from '@commerce/blocks/app-parts'
 import type { AppBlockDefinition } from '@commerce/plugins'
 import { notifyMeBlockCopy as copy } from './copy'
 

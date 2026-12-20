@@ -1,5 +1,5 @@
+import { KitLaterPiece } from '@commerce/blocks/parts'
 import type { SlotRender } from '../../slot-types'
-import KitLaterPiece from './kit-later-piece'
 import { holdsProducts } from './later'
 
 type Later = NonNullable<NonNullable<Parameters<SlotRender>[0]>['later']>

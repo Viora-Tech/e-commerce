@@ -1,5 +1,5 @@
+import { MobileDock } from '@commerce/blocks/parts'
 import type { ComponentConfig } from '@puckeditor/core'
-import MobileDock from '../../components/sections/zero-drift/mobile-dock'
 import { mobileDockContent as copy } from '../../data/zero-drift/mobile-dock'
 import type { SectionMetadata } from '../dynamic'
 import { inlineText } from '../inline-fields'

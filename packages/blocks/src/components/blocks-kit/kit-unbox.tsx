@@ -1,6 +1,6 @@
+import { KitUnboxMotion } from '@commerce/blocks/parts'
 import type { CSSProperties } from 'react'
 import { asSlot } from '../../slot-types'
-import KitUnboxMotion from './kit-unbox-motion'
 import { UNBOX } from './unbox-styles'
 
 export type KitUnboxProps = {

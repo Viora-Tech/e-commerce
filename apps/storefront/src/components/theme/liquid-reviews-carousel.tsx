@@ -1,4 +1,4 @@
-import { ReviewsCarousel } from '@commerce/blocks'
+import { ReviewsCarousel } from '@commerce/blocks/parts'
 import { reviewsState, storeWidgetReviews } from '@commerce/plugin-reviews/server'
 import { importedReviewsContent as copy } from '@/data/imported-reviews'
 import { storeRead } from '@/lib/store-cache'

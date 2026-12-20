@@ -1,8 +1,8 @@
 // Port of sections/brand-lab.liquid: dark editorial band with an intro and a divided grid of linked brands.
 // The hover dimming is Aceternity UI's Focus Cards (`effects/focus-cards.tsx`), not the theme's CSS.
+import { FocusCards } from '@commerce/blocks/parts'
 import type { ReactNode } from 'react'
 import { brandLabContent as copy } from '../../../data/zero-drift/brand-lab'
-import FocusCards from '../../../effects/focus-cards'
 import { safeHref } from '../../../slot-types'
 import Picture from '../../picture'
 import RichCopy from '../../rich-copy'

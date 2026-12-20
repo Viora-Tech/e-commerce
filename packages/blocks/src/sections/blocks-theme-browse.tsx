@@ -1,14 +1,11 @@
+import { BlocksBrowseFilters, BlocksBrowseSort, BlocksBrowseSortMenu } from '@commerce/blocks/parts'
 import type { CSSProperties } from 'react'
 import BlocksBrowseBanner from '../components/blocks-theme/blocks-browse-banner'
 import BlocksBrowseChips from '../components/blocks-theme/blocks-browse-chips'
 import BlocksBrowseCount from '../components/blocks-theme/blocks-browse-count'
-import BlocksBrowseFilters, {
-  type FiltersLayout,
-} from '../components/blocks-theme/blocks-browse-filters'
+import type { FiltersLayout } from '../components/blocks-theme/blocks-browse-filters'
 import BlocksBrowsePages, { type PagingStyle } from '../components/blocks-theme/blocks-browse-pages'
-import BlocksBrowseSort from '../components/blocks-theme/blocks-browse-sort'
 import { sortHref } from '../components/blocks-theme/blocks-browse-sort-href'
-import BlocksBrowseSortMenu from '../components/blocks-theme/blocks-browse-sort-menu'
 import { EMPTY, FILTERS_WIDE } from '../components/blocks-theme/blocks-browse-styles'
 import BlocksCardHint from '../components/blocks-theme/blocks-card-hint'
 import { type EmptyWhen, emptyShows } from '../components/blocks-theme/blocks-empty-when'

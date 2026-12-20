@@ -1,7 +1,7 @@
+import { TabsSwitcher } from '@commerce/blocks/parts'
 import type { ReactNode } from 'react'
 import { asSlot } from '../../slot-types'
 import ElementBox from './element-box'
-import TabsSwitcher from './tabs-switcher'
 
 /** Tab labels are strings in storage, React nodes while edited on the canvas. */
 export type TabsProps = { tabs: { label: ReactNode; content: unknown }[]; style: unknown }

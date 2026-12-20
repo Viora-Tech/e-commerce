@@ -10,6 +10,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./puck": "./src/puck-config.tsx",
+    "./app-parts": "./src/app-parts.ts",
+    "./parts": "./src/parts.ts",
+    "./parts/*": "./src/parts/*.ts",
     "./app-blocks": "./src/app-blocks.tsx",
     "./media": "./src/media.ts",
     "./section-settings": "./src/section-settings.ts",

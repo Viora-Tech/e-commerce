@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lenientPhone } from '../accounts/phone'
+import { lenientPhone } from '../accounts/lenient-phone'
 import { INBOUND_CARRIER_IDS, type InboundCarrier } from './inbound-tracking'
 import {
   INBOUND_SHIPMENT_STATUSES,

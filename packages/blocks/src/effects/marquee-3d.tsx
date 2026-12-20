@@ -7,9 +7,9 @@
 // ran a little flatter than the demo), the four soft edges are a mask instead of painted
 // gradients (painted ones showed as a darker box whenever the band colour was not exactly
 // `--background`), and sizes are rem.
+import { Marquee } from '@commerce/blocks/parts'
 import type { ReactNode } from 'react'
 import { cx } from '../slot-types'
-import Marquee from './marquee'
 
 type Marquee3dProps = {
   /** One entry per column, usually four. */

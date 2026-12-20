@@ -7,9 +7,10 @@ import {
   codDecision,
   minimumOrderShortfall,
   RECOMMENDED_METHOD,
-} from '@commerce/core/checkout-settings'
+} from '@commerce/core/checkout-rules'
 import { lowestEmiPaise } from '@commerce/core/emi'
-import { hiddenPaymentMethods, type PaymentMethodRule } from '@commerce/core/payment-method-rules'
+import { hiddenPaymentMethods } from '@commerce/core/payment-method-checks'
+import type { PaymentMethodRule } from '@commerce/core/payment-method-rules'
 import { formatMoney } from '@commerce/money'
 import { type EmiOffersConfig, emiOfferFor } from '@commerce/plugin-emi/offer-for'
 import { checkoutContent as content } from '@/data/checkout'

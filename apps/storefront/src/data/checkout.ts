@@ -3,6 +3,7 @@ import { checkoutErrorsContent } from './checkout-errors'
 import { checkoutExpressContent } from './checkout-express'
 import { checkoutFieldsContent } from './checkout-fields'
 import { checkoutStepsContent } from './checkout-steps'
+import { checkoutTitle } from './checkout-title'
 /**
  * Every string the checkout, payment and thank-you screens show. Change copy here,
  * never inside a component.
@@ -188,7 +189,7 @@ export const checkoutContent = {
     /** Only when the store has an ad pixel with the Conversions API; never ticked for the shopper. */
     shareOrder: 'Share this order with our advertising partners to improve the ads you see',
   },
-  title: 'Checkout',
+  title: checkoutTitle,
   backToCart: 'Back to cart',
   contact: 'Contact',
   address: 'Delivery',

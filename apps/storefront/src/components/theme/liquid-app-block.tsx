@@ -1,7 +1,7 @@
 'use client'
 
 import { APP_BLOCK_SLOT_ATTR, type AppBlockSlot } from '@commerce/core/theme-import'
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, startTransition, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 type LiquidAppBlockProps = {
@@ -28,7 +28,9 @@ export default function LiquidAppBlock({ slot, children }: LiquidAppBlockProps) 
   // Hooks
   const [target, setTarget] = useState<HTMLElement | null>(null)
   useEffect(() => {
-    const sync = () => setTarget((held) => findSlot(slot, held))
+    // A transition: what it shows may still be on its way (`lib/section-parts.ts`), and the page
+    // around it must not wait or blink for it.
+    const sync = () => startTransition(() => setTarget((held) => findSlot(slot, held)))
     sync()
     const observer = new MutationObserver(sync)
     observer.observe(document.body, { childList: true, subtree: true })

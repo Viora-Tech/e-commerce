@@ -1,10 +1,10 @@
-import { normaliseMobile } from '@commerce/core/accounts'
+import { normaliseMobile } from '@commerce/core/account-patterns'
 import { abroadAddressErrors, abroadPhone, isAbroad } from '@commerce/core/checkout-address'
 import {
   type CheckoutFields,
   GSTIN_MESSAGES,
   stateMatchesPincode,
-} from '@commerce/core/checkout-settings'
+} from '@commerce/core/checkout-rules'
 import { validateGstin } from '@commerce/core/gstin'
 import { checkoutContent } from '@/data/checkout'
 

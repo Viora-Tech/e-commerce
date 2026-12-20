@@ -1,5 +1,5 @@
+import { KitRollingWord } from '@commerce/blocks/parts'
 import { headingType } from '../blocks-theme/blocks-look-styles'
-import KitRollingWord from './kit-rolling-word'
 import { HEADLINE } from './orbit-styles'
 
 export type KitHeadlineProps = {

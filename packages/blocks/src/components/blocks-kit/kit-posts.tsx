@@ -1,7 +1,7 @@
+import { KitPostProvider } from '@commerce/blocks/parts'
 import type { CSSProperties } from 'react'
 import { blocksKitContent as copy } from '../../data/blocks-kit'
 import { asSlot } from '../../slot-types'
-import KitPostProvider from './kit-post-provider'
 import type { ShownPost } from './post-scope'
 import { POSTS } from './post-styles'
 

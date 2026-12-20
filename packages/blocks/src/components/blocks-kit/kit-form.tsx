@@ -1,8 +1,8 @@
+import { KitFormStatus } from '@commerce/blocks/parts'
 import { blocksKitContent as copy } from '../../data/blocks-kit'
 import { asSlot } from '../../slot-types'
 import { BUTTON } from '../blocks-theme/blocks-theme-styles'
 import { FORM_SOFT } from './form-styles'
-import KitFormStatus from './kit-form-status'
 
 export type KitFormProps = {
   id?: string | undefined

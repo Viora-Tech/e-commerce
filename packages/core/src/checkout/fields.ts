@@ -1,6 +1,8 @@
 /** SOURCE OF TRUTH: checkout field rules — WHAT: Settings → Checkout → Form fields (#154): the name as one field or first + last, the company name hidden, optional or required, and address line 2 hidden, optional or required, with the pure check the storefront form and `placeOrder` both run / WHY: GST buyers need a company name, some couriers need a landmark, and the server must refuse what the form would have refused */
 import { z } from 'zod'
 
+export { splitFullName } from './full-name'
+
 const NAME_FORMATS = ['full', 'split'] as const
 export type NameFormat = (typeof NAME_FORMATS)[number]
 
@@ -78,16 +80,6 @@ export function joinedName(fields: Pick<CheckoutFields, 'name'>, input: AddressF
     .filter(Boolean)
     .join(' ')
     .slice(0, NAME_MAX * 2)
-}
-
-/**
- * A saved full name split for the first + last fields: the last word is the last name.
- * "Asha" stays a first name with no last name (the form then asks for one).
- */
-export function splitFullName(full: string): { first: string; last: string } {
-  const parts = full.trim().split(/\s+/).filter(Boolean)
-  if (parts.length < 2) return { first: parts[0] ?? '', last: '' }
-  return { first: parts.slice(0, -1).join(' '), last: parts[parts.length - 1] as string }
 }
 
 /**

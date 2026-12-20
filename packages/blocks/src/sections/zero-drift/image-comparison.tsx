@@ -1,6 +1,6 @@
 // Port of sections/image-comparison.liquid: Puck config for the before/after slider
+import { ImageComparison } from '@commerce/blocks/parts'
 import type { ComponentConfig } from '@puckeditor/core'
-import ImageComparison from '../../components/sections/zero-drift/image-comparison'
 import { imageComparisonContent as copy } from '../../data/zero-drift/image-comparison'
 import { defaultSectionSettings } from '../../section-settings'
 import type { CardProduct } from '../../types'

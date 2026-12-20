@@ -1,6 +1,6 @@
+import { SignupPopup } from '@commerce/blocks/parts'
 import type { ComponentConfig } from '@puckeditor/core'
 import EditorOverlay from '../../components/editor-overlay'
-import SignupPopup from '../../components/sections/zero-drift/signup-popup'
 import type {
   PopupTrigger,
   PopupWhere,

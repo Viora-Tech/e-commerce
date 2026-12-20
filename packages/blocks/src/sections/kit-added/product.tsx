@@ -1,15 +1,17 @@
+import {
+  KitAddOns,
+  KitProductEmi,
+  KitProductStock,
+  KitProductTrust,
+  KitProductUpi,
+} from '@commerce/blocks/parts'
 import type { ComponentConfig } from '@puckeditor/core'
-import KitAddOns, { type AddOnItem } from '../../components/blocks-kit/product-page/kit-add-ons'
-import KitProductEmi from '../../components/blocks-kit/product-page/kit-product-emi'
+import type { AddOnItem } from '../../components/blocks-kit/product-page/kit-add-ons'
 import KitProductFolds from '../../components/blocks-kit/product-page/kit-product-folds'
 import KitProductReviews from '../../components/blocks-kit/product-page/kit-product-reviews'
 import KitProductSpecs from '../../components/blocks-kit/product-page/kit-product-specs'
-import KitProductStock from '../../components/blocks-kit/product-page/kit-product-stock'
 import KitProductTrail from '../../components/blocks-kit/product-page/kit-product-trail'
-import KitProductTrust, {
-  type KitProductTrustProps,
-} from '../../components/blocks-kit/product-page/kit-product-trust'
-import KitProductUpi from '../../components/blocks-kit/product-page/kit-product-upi'
+import type { KitProductTrustProps } from '../../components/blocks-kit/product-page/kit-product-trust'
 import KitProductWriteUp from '../../components/blocks-kit/product-page/kit-product-write-up'
 import KitSizeGuide from '../../components/blocks-kit/product-page/kit-size-guide'
 import KitSizeTable from '../../components/blocks-kit/product-page/kit-size-table'

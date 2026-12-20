@@ -1,5 +1,5 @@
+import { BlocksPredictiveSearch } from '@commerce/blocks/parts'
 import { FILTERS_WIDE } from '../components/blocks-theme/blocks-browse-styles'
-import BlocksPredictiveSearch from '../components/blocks-theme/blocks-predictive-search'
 import BlocksSearchBox from '../components/blocks-theme/blocks-search-box'
 import BlocksSectionFrame, {
   type BlocksSectionFrameProps,

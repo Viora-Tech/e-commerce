@@ -1,5 +1,5 @@
+import { HeroCarousel } from '@commerce/blocks/parts'
 import type { ComponentConfig, Fields } from '@puckeditor/core'
-import HeroCarousel from '../components/hero-carousel'
 import SectionCustomCss from '../components/section-custom-css'
 import { heroCarouselContent as copy } from '../data/zero-drift/hero-carousel'
 import {
