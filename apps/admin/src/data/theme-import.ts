@@ -1,7 +1,7 @@
 import { siteConfig } from '@commerce/config/site'
 import type { ImportStatus, ReportReason, SwapKey } from '@commerce/core/theme-import'
 
-/** Copy for importing a Shopify theme: the upload dialog and the import report. */
+/** Copy for uploading a theme zip (Shopify's or ours), its import report and what it still needs. */
 export const themeImportContent = {
   button: 'Import Shopify theme',
   badge: 'Imported',
@@ -44,15 +44,21 @@ export const themeImportContent = {
     done: (name: string) => `${name} is ready. Here is what we did with each part.`,
     failed: 'We could not import this theme. Check the file and try again.',
     tooLarge: 'This file is larger than 50 MB. Upload only the theme zip.',
-    notZip: 'Choose the .zip file Shopify emailed you.',
+    notZip: 'Choose a theme .zip file.',
   },
   screen: {
-    title: 'Import a Shopify theme',
-    subtitle: `Upload a theme zip and we will rebuild it with your ${siteConfig.brand.name} store`,
+    title: 'Upload theme',
+    subtitle: `Upload a theme zip from Shopify, or one you downloaded from a ${siteConfig.brand.name} store`,
     back: 'Themes',
     drop: 'Drop your theme .zip here',
-    dropBody: `We keep the exact look. Cart, checkout, accounts and apps are swapped for ${siteConfig.brand.name}’s own, and you get a plain-words report of what changed.`,
-    limits: 'Up to 50 MB · .zip exported from Shopify',
+    dropBody: `A Shopify theme keeps its exact look. Cart, checkout, accounts and apps are swapped for ${siteConfig.brand.name}’s own, and you get a plain-words report of what changed.`,
+    limits: 'Up to 50 MB · .zip',
+    /** Shown once a zip from Download theme file is chosen. */
+    ours: 'This is a theme downloaded from a store here. It comes in as a new theme in your library, with its pages, settings and files as they were.',
+    confirm: 'Upload theme',
+    uploading: 'Uploading your theme',
+    uploadingBody: 'This usually takes a few seconds. Stay on this page.',
+    uploaded: (name: string) => `${name} is in your theme library`,
     bullets: [
       'Your Shopify store is never touched. We only read the zip you give us.',
       'Sections, blocks and settings are kept, so you can keep editing them.',
@@ -79,6 +85,29 @@ export const themeImportContent = {
     summaryEmpty: 'Nothing set',
     schemes: (count: number) => (count === 1 ? '1 colour scheme' : `${count} colour schemes`),
     scheme: (name: string) => `Colour scheme: ${name}`,
+  },
+  /** After uploading a theme made here: what it uses that this store does not have. */
+  uploaded: {
+    title: 'Theme uploaded',
+    subtitle: (theme: string) =>
+      `${theme} is in your theme library. Your live theme did not change.`,
+    heading: 'Before you publish',
+    none: 'Nothing to do. This store has everything the theme uses.',
+    menus: (list: string) =>
+      `Add these menus in Content, then Menus, with the same handle: ${list}`,
+    collections: (list: string) => `These collections are not in this store yet: ${list}`,
+    products: (list: string) => `These products are not in this store yet: ${list}`,
+    blogs: (list: string) => `These blogs are not in this store yet: ${list}`,
+    pages: (list: string) => `The theme links to pages this store does not have yet: ${list}`,
+    templates: (list: string) =>
+      `Nothing uses these templates yet. Open the page, product or collection and pick the template under Theme template: ${list}`,
+    apps: (list: string) => `The theme uses these apps. Install them in Apps: ${list}`,
+    sources: (list: string) => `These connected settings have nothing to show here: ${list}`,
+    brokenMedia: (n: number) =>
+      `${n === 1 ? '1 picture or video does' : `${n} pictures and videos do`} not load here. Upload them in Files and pick them again in Customize:`,
+    mediaElsewhere: (n: number) =>
+      `${n === 1 ? '1 picture or video loads' : `${n} pictures and videos load`} from the store the theme came from. If that store removes them, they stop showing here. To keep them, upload them in Files and pick them in Customize:`,
+    loadFailed: 'Could not check this theme',
   },
   report: {
     title: 'Import report',

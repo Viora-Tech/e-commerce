@@ -51,8 +51,8 @@ export default function AddThemeMenu({ disabled = false, onPreset }: AddThemeMen
         >
           <Upload aria-hidden className={ICON} />
           <span className="flex flex-col">
-            {copy.fromShopify}
-            <span className="text-caption text-muted-foreground">{copy.fromShopifyHelp}</span>
+            {copy.fromZip}
+            <span className="text-caption text-muted-foreground">{copy.fromZipHelp}</span>
           </span>
         </DropdownMenuItem>
       </DropdownMenuContent>
