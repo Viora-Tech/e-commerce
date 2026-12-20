@@ -1,8 +1,10 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
+import { retryUnsure } from '@/lib/api-error'
 
 /** The Shipments tabs (Figma V2). */
-export type ShipmentsTab = 'action' | 'pickup' | 'transit'
+export const SHIPMENTS_TABS = ['action', 'pickup', 'transit'] as const
+export type ShipmentsTab = (typeof SHIPMENTS_TABS)[number]
 
 const PER_PAGE = 25
 /** Booked parcels read to find which couriers have some waiting; the server adds the rest. */
@@ -49,6 +51,7 @@ export function useShipmentCounts(enabled = true) {
     enabled,
     queryKey: ['shipments', 'counts'],
     queryFn: () => api.shipments.counts(),
+    retry: retryUnsure,
   })
 }
 

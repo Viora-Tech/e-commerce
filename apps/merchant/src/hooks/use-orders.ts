@@ -73,9 +73,10 @@ const CONFIRM_ASK = 100
  * COD orders not shipped yet whose customer has not said yes: the COD & RTO app's own list. Null
  * when that app is not installed or the role may not see it, so nothing about it is shown.
  */
-export function useCodToConfirm() {
+export function useCodToConfirm(enabled = true) {
   return useQuery({
     queryKey: ['orders', 'codToConfirm'],
+    enabled,
     queryFn: async () => {
       const ask = (filter: 'pending' | 'unconfirmed') =>
         api.codRto.orders({ filter, openOnly: true, page: 1, perPage: CONFIRM_ASK })

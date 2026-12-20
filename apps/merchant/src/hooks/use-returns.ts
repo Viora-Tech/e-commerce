@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
+import { retryUnsure } from '@/lib/api-error'
 import { queryClient } from '@/lib/query-client'
 import type { ReturnsListInput } from '@/lib/return-types'
 
@@ -38,6 +39,7 @@ export function useReturnCounts(enabled = true) {
     queryKey: ['returns', 'counts'],
     queryFn: () => api.returns.counts(),
     enabled,
+    retry: retryUnsure,
   })
 }
 

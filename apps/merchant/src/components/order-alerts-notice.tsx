@@ -60,28 +60,30 @@ export default function OrderAlertsNotice() {
 
   return (
     <StaggerItem index={0}>
-      <View accessibilityRole="alert" className="gap-3.5 rounded-tray bg-bad-soft p-4">
-        <View className="flex-row gap-3">
-          <TriangleAlert size={20} color={colors['bad-ink']} strokeWidth={ICON_STROKE} />
-          <View className="min-w-0 flex-1 gap-1">
-            <Text className="font-body-semibold text-row text-ink">{copy.cannotTitle}</Text>
-            <Text className="font-body text-note text-bad-ink">{copy.cannotBody}</Text>
+      <View accessibilityRole="alert" className="rounded-tray bg-tray p-[0.3125rem]">
+        <View className="gap-3 rounded-card bg-bad-soft p-4">
+          <View className="flex-row items-center gap-2.5">
+            <TriangleAlert size={20} color={colors['bad-ink']} strokeWidth={ICON_STROKE} />
+            <Text className="min-w-0 flex-1 font-body-semibold text-row text-ink">
+              {copy.cannotTitle}
+            </Text>
           </View>
-        </View>
-        <View className="flex-row flex-wrap gap-2">
-          <PillButton
-            label={copy.openSettings}
-            tone="strong"
-            size="small"
-            onPress={handleSettings}
-          />
-          <PillButton
-            label={copy.testButton}
-            tone="light"
-            size="small"
-            haptic
-            onPress={handleTry}
-          />
+          <Text className="font-body text-note text-bad-ink">{copy.cannotBody}</Text>
+          <View className="flex-row flex-wrap gap-2">
+            <PillButton
+              label={copy.openSettings}
+              tone="strong"
+              size="small"
+              onPress={handleSettings}
+            />
+            <PillButton
+              label={copy.testButton}
+              tone="light"
+              size="small"
+              haptic
+              onPress={handleTry}
+            />
+          </View>
         </View>
       </View>
     </StaggerItem>

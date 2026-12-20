@@ -14,9 +14,15 @@ import ShipmentsPages from '@/components/shipments-pages'
 import StaggerItem from '@/components/stagger-item'
 import { shipmentsHi } from '@/data/hi/shipments'
 import { shipmentsCopy } from '@/data/shipments'
+import { useAskedTab } from '@/hooks/use-asked-tab'
 import { useDebounced } from '@/hooks/use-debounced'
 import { useCan } from '@/hooks/use-member'
-import { type ShipmentsTab, usePickupGroups, useShipmentCounts } from '@/hooks/use-shipments'
+import {
+  SHIPMENTS_TABS,
+  type ShipmentsTab,
+  usePickupGroups,
+  useShipmentCounts,
+} from '@/hooks/use-shipments'
 import { fill, useCopy } from '@/lib/copy'
 import { tabCount } from '@/lib/format'
 import type { PickupGroup } from '@/lib/shipment-types'
@@ -29,7 +35,7 @@ export default function ShipmentsScreen() {
   const can = useCan()
   const counts = useShipmentCounts()
   const groups = usePickupGroups()
-  const [tab, setTab] = useState<ShipmentsTab>('action')
+  const [tab, setTab] = useAskedTab<ShipmentsTab>(SHIPMENTS_TABS, 'action')
   const [searching, setSearching] = useState(false)
   const [typed, setTyped] = useState('')
   const settled = useDebounced(typed.trim())

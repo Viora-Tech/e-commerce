@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics'
-import { Easing } from 'react-native-reanimated'
+import { Easing, FadeIn } from 'react-native-reanimated'
 
 /**
  * The app's motion settings, after the web's motion tokens (docs/conventions.md, "Motion"):
@@ -26,6 +26,8 @@ export const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1)
 
 /** A list row's entry. */
 export const ENTER_MS = 280
+/** Skeleton to content: figures fade in where the grey shapes were. */
+export const REVEAL = FadeIn.duration(240).easing(EASE_OUT)
 /** Gap between one row's entry and the next. */
 export const STAGGER_MS = 45
 /** Rows after this many enter together, so a long list never makes anyone wait. */

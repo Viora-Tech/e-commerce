@@ -23,6 +23,7 @@ const COLORS = [
   'bar-icon',
   'bar-pill',
   'on-bar-pill',
+  'photo',
   'skeleton',
   'shine',
   'ok',

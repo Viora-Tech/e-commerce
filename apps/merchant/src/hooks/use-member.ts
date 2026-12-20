@@ -15,3 +15,12 @@ export function useCan(): (permission: Permission) => boolean {
   const { data } = useMember()
   return (permission) => !!data && (data.isOwner || data.permissions.includes(permission))
 }
+
+/**
+ * Like `useCan`, but yes until the answer is in: Home asks for its figures at once instead of
+ * waiting for the role first. What the role may not see is refused, and its card stays away.
+ */
+export function useMay(permission: Permission): boolean {
+  const { data } = useMember()
+  return !data || data.isOwner || data.permissions.includes(permission)
+}

@@ -1,11 +1,13 @@
 import { useRouter } from 'expo-router'
-import { Banknote, Package, Truck } from 'lucide-react-native'
+import { IndianRupee, Package, TriangleAlert } from 'lucide-react-native'
 import { View } from 'react-native'
 import { homeHi } from '@/data/hi/home'
 import { homeCopy } from '@/data/home'
-import { useHomeTodos } from '@/hooks/use-home'
+import { useCodToShip, useLowOnStock, useToShip } from '@/hooks/use-home'
+import { useMay } from '@/hooks/use-member'
 import type { OrdersTab } from '@/hooks/use-orders'
 import { useCodToConfirm } from '@/hooks/use-orders'
+import { isUnsure } from '@/lib/api-error'
 import { errorMessage } from '@/lib/auth-api'
 import { useCopy } from '@/lib/copy'
 import ErrorCard from './error-card'
@@ -17,15 +19,19 @@ const TRAY = 'flex-row gap-[0.3125rem] rounded-tray bg-tray p-[0.3125rem]'
 const PLACES = ['ship', 'cod', 'stock']
 
 /**
- * Home's counts (Figma V2): orders to ship, COD to confirm, products low on stock; each opens its
+ * Home's counts (Figma V3): orders to ship, COD to confirm, products low on stock; each opens its
  * list. Without the COD & RTO app nobody is asked to confirm, so that tile counts COD to ship.
+ * A count that could not be read is left out, and the card goes away when nothing is waiting.
  */
 export default function HomeTodoCard() {
   // Hooks
   const copy = useCopy(homeCopy, homeHi)
   const router = useRouter()
-  const todos = useHomeTodos()
-  const confirm = useCodToConfirm()
+  const orders = useMay('orders.read')
+  const toShip = useToShip()
+  const low = useLowOnStock()
+  const confirm = useCodToConfirm(orders)
+  const codToShip = useCodToShip(orders && confirm.data === null)
 
   // Event handlers
   const handleOrders = (tab: OrdersTab) => () =>
@@ -34,7 +40,7 @@ export default function HomeTodoCard() {
     router.navigate({ pathname: '/products', params: { tab: 'low', at: Date.now() } })
 
   // Early returns
-  if (todos.isPending || confirm.isPending) {
+  if (toShip.isLoading || low.isLoading || confirm.isLoading || codToShip.isLoading) {
     return (
       <View className={TRAY}>
         {PLACES.map((key) => (
@@ -52,40 +58,36 @@ export default function HomeTodoCard() {
       </View>
     )
   }
-  if (todos.isError) {
-    return <ErrorCard message={errorMessage(todos.error)} onRetry={() => todos.refetch()} />
+  if (toShip.isError && toShip.data === undefined && isUnsure(toShip.error)) {
+    return <ErrorCard message={errorMessage(toShip.error)} onRetry={() => toShip.refetch()} />
   }
 
   // Render logic
-  const { toShip, codToShip, lowOnStock } = todos.data
-  const waiting = confirm.data?.length ?? null
+  const noApp = confirm.data === null
   const tiles = [
     {
       key: 'ship',
-      icon: Truck,
-      value: toShip,
+      icon: Package,
+      value: toShip.data,
       label: copy.toShip,
       onPress: handleOrders('toShip'),
     },
     {
       key: 'cod',
-      icon: Banknote,
-      value: waiting ?? codToShip,
-      label: waiting === null ? copy.codToShip : copy.codToConfirm,
+      icon: IndianRupee,
+      value: noApp ? codToShip.data : confirm.data?.length,
+      label: noApp ? copy.codToShip : copy.codToConfirm,
       onPress: handleOrders('cod'),
     },
-    ...(lowOnStock === null
-      ? []
-      : [
-          {
-            key: 'stock',
-            icon: Package,
-            value: lowOnStock,
-            label: copy.lowOnStock,
-            onPress: handleLow,
-          },
-        ]),
-  ]
+    {
+      key: 'stock',
+      icon: TriangleAlert,
+      value: low.data,
+      label: copy.lowOnStock,
+      onPress: handleLow,
+    },
+  ].flatMap(({ value, ...tile }) => (value === undefined ? [] : [{ ...tile, value }]))
+  if (!tiles.some((t) => t.value > 0)) return null
 
   return (
     <View className={TRAY}>

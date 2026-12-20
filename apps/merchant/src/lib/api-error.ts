@@ -19,3 +19,8 @@ export function isUnsure(err: unknown): boolean {
 export function isForbidden(err: unknown): boolean {
   return (err as MaybeApiError)?.code === 'FORBIDDEN'
 }
+
+/** For `retry`: a dropped connection is asked once more, a refusal is an answer. */
+export function retryUnsure(tries: number, err: unknown): boolean {
+  return tries < 1 && isUnsure(err)
+}

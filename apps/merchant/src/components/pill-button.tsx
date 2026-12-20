@@ -7,9 +7,11 @@ import PressScale from './press-scale'
 
 type PillButtonProps = {
   label: string
+  /** Said by a screen reader after the label, when the word alone promises too much. */
+  hint?: string
   onPress?: () => void
-  /** `accent` is the main action; `strong` the dark one; `light` the quiet second choice; `danger` cannot be undone. */
-  tone?: 'accent' | 'strong' | 'light' | 'danger'
+  /** `accent` is the main action; `strong` the dark one; `light` the quiet second choice; `soft` the same without a shadow, inside a card; `danger` cannot be undone. */
+  tone?: 'accent' | 'strong' | 'light' | 'soft' | 'danger'
   size?: 'large' | 'small'
   /** The arrow in a circle at the end (Figma V2 "Create shipment"). */
   arrow?: boolean
@@ -27,18 +29,21 @@ const BOX: Record<Tone, string> = {
   accent: 'bg-accent',
   strong: 'bg-strong',
   light: 'bg-surface',
+  soft: 'bg-chip',
   danger: 'bg-bad-soft',
 }
 const WORD: Record<Tone, string> = {
   accent: 'text-on-accent',
   strong: 'text-on-strong',
   light: 'text-ink',
+  soft: 'text-ink',
   danger: 'text-bad-ink',
 }
 const CIRCLE: Record<Tone, string> = {
   accent: 'bg-on-accent',
   strong: 'bg-on-strong',
   light: 'bg-ink',
+  soft: 'bg-ink',
   danger: 'bg-bad-ink',
 }
 /** The button's text colour and its own colour, for the spinner and the arrow. */
@@ -46,18 +51,21 @@ const INK: Record<Tone, keyof Palette> = {
   accent: 'on-accent',
   strong: 'on-strong',
   light: 'ink',
+  soft: 'ink',
   danger: 'bad-ink',
 }
 const FILL: Record<Tone, keyof Palette> = {
   accent: 'accent',
   strong: 'strong',
   light: 'surface',
+  soft: 'surface',
   danger: 'surface',
 }
 
 /** The pill button of the V2 set: full width when large, as wide as its words when small. */
 export default function PillButton({
   label,
+  hint,
   onPress,
   tone = 'accent',
   size = 'large',
@@ -83,6 +91,7 @@ export default function PillButton({
     <PressScale
       haptic={haptic}
       accessibilityRole="button"
+      accessibilityHint={hint}
       accessibilityState={{ disabled: off, busy }}
       disabled={off}
       onPress={onPress}
