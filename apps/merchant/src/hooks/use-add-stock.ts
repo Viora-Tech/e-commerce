@@ -9,7 +9,7 @@ import type { CodeMatch } from '@/lib/types'
 import { refreshProducts } from './use-products'
 
 /** The variants under the first way of writing this code that the store knows. */
-async function findCode(code: string): Promise<CodeMatch[]> {
+export async function findCode(code: string): Promise<CodeMatch[]> {
   for (const spelling of codeSpellings(code)) {
     const matches = await api.inventory.findByCode({ code: spelling })
     if (matches.length > 0) return matches
