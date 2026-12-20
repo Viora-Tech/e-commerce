@@ -217,6 +217,8 @@ export async function orderParcelCosts(
     const own = lines.filter((l) => l.orderId === o.id)
     const shipped = consignments.filter((c) => c.orderId === o.id).sort(byAge)
     const mine = parcels.filter((p) => p.orderId === o.id)
+    // A parcel emptied by "Ship together" or an edit carries nothing: it is not counted.
+    const filled = mine.filter((p) => parcelLines.some((pl) => pl.fulfillmentOrderId === p.id))
     const result: ParcelCost[] = []
     const push = (cost: ParcelCost | null) => {
       if (cost) result.push(cost)
@@ -258,7 +260,7 @@ export async function orderParcelCosts(
               cancelled: p.status === 'cancelled',
               boxCostPaise: boxCost(picked),
               shipments: booked.map(asShipment),
-              ...parcelQuote(o, p.id, mine.length),
+              ...parcelQuote(o, p.id, filled.length),
             },
             ctx,
           ),
@@ -267,7 +269,7 @@ export async function orderParcelCosts(
       // Consignments booked for no single parcel (packed by hand across parcels) price alone.
       const orderBox = boxCost(own.filter((l) => !l.giftCard))
       // One such consignment for a one-parcel order abroad carries the courier pick's quote.
-      const pick = loose.length === 1 ? courierPickFor(o, mine.length) : null
+      const pick = loose.length === 1 ? courierPickFor(o, filled.length) : null
       for (const c of loose) {
         push(
           parcelCost(

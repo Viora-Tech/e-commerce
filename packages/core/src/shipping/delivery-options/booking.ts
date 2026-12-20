@@ -7,6 +7,7 @@
  */
 import {
   fulfillmentOrder,
+  type OrderDeliveryParcelRoute,
   type OrderDeliveryRoute,
   type OrderShippingSnapshot,
   order,
@@ -99,6 +100,20 @@ const sameGoods = (a: readonly string[] | undefined, b: readonly string[] | unde
   !a?.length || !b?.length || a.some((v) => b.includes(v))
 
 /**
+ * The saved entry a parcel of a split cart reads its courier from: the one stamped with its
+ * fulfilment order id, else by location (a pre-order parcel the pre-order one first).
+ */
+export function parcelRouteOf(
+  delivery: OrderDeliveryRoute | null | undefined,
+  parcel: ParcelRef,
+): OrderDeliveryParcelRoute | null {
+  const routes = delivery?.parcels ?? []
+  const byId = parcel.id ? routes.find((p) => p.fulfillmentOrderId === parcel.id) : undefined
+  const here = routes.filter((p) => p.locationId === parcel.locationId)
+  return byId ?? here.find((p) => p.onHold === (parcel.status === 'on_hold')) ?? here[0] ?? null
+}
+
+/**
  * The route to book for one parcel of the order: the courier checkout quoted for that parcel
  * (the route stamped with its fulfilment order id; else matched by its location, a pre-order
  * parcel to the pre-order one first), else the order's route. Booking the whole order, or an
@@ -110,11 +125,7 @@ export function deliveryForParcel(
   parcel: ParcelRef | null | undefined,
 ): OrderDeliveryRoute | null {
   if (!delivery?.parcels?.length || !parcel) return delivery
-  const byId = parcel.id
-    ? delivery.parcels.find((p) => p.fulfillmentOrderId === parcel.id)
-    : undefined
-  const here = delivery.parcels.filter((p) => p.locationId === parcel.locationId)
-  const own = byId ?? here.find((p) => p.onHold === (parcel.status === 'on_hold')) ?? here[0]
+  const own = parcelRouteOf(delivery, parcel)
   if (!own) return delivery
   const { locationId: _l, onHold: _h, fulfillmentOrderId: _f, ...route } = own
   return { ...delivery, ...route }
