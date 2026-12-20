@@ -18,6 +18,22 @@ export const contractsContent = {
   notSet: 'Not set',
 } as const
 
+/** The on/off row on Customers › Companies. */
+export const contractSwitchContent = {
+  label: 'Contracts',
+  on: 'Write a contract on a company’s page, send a private link, and they sign it online.',
+  off: 'Turn this on to write contracts for companies and have them signed online.',
+  noAccess: 'Only someone who can change settings can turn this on or off.',
+  turnedOn: 'Contracts are on. Open a company to write one.',
+  turnedOff: 'Contracts are off',
+  failed: 'Could not change this. Try again.',
+  offTitle: 'Turn contracts off?',
+  offBody:
+    'Links you already sent stop working, and contracts are hidden on company pages. Nothing is deleted: turn it on again and they are all back.',
+  offConfirm: 'Turn off',
+  cancel: 'Cancel',
+} as const
+
 /** The company page while the store uses contracts. */
 export const companyContractsContent = {
   heading: 'Contracts',

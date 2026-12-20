@@ -23,6 +23,7 @@ describe('parseMemberAlertPrefs', () => {
     }
     const p = parseMemberAlertPrefs(before, true)
     expect(p.newOrder).toEqual({ email: false, whatsapp: true, push: true })
+    expect(p.contractUpdate).toEqual({ email: true, whatsapp: false, push: true })
     expect(p.approvalWaiting).toEqual({ email: false, whatsapp: false, push: true })
     expect(p.bugReports).toEqual({ email: true, whatsapp: false, push: false })
     expect(p.dailySummary).toMatchObject({ hour: 9, lastSentOn: '2026-11-15', push: false })

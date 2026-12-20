@@ -295,6 +295,7 @@ const SENSITIVE_PATHS: Record<string, string> = {
   'affiliates.blocklist.remove': 'unblocks buyers or affiliates (fraud list)',
   'inbox.send': 'sends a message to a shopper',
   'companyContracts.send': 'emails a contact a private link to sign a contract',
+  'companyContracts.updateSettings': 'off stops contract links already sent',
   'cartUpsell.publish': 'puts the cart drawer live and turns on its reward discounts (money)',
   'cartUpsell.activateCart': 'puts a cart drawer live and turns on its reward discounts (money)',
   'cartUpsell.createTest': 'starts a cart drawer A/B test that shoppers see at once',

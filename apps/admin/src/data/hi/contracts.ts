@@ -2,6 +2,7 @@ import {
   companyContractsContent,
   contractFormContent,
   contractPageContent,
+  contractSwitchContent,
   contractsContent,
   draftContractContent,
 } from '@/data/contracts'
@@ -21,6 +22,20 @@ export default [
       net_90: '90 दिन',
     },
     notSet: 'तय नहीं',
+  }),
+  translation(contractSwitchContent, {
+    label: 'अनुबंध',
+    on: 'कंपनी के पेज पर अनुबंध लिखें, निजी लिंक भेजें, और वे ऑनलाइन हस्ताक्षर करें।',
+    off: 'कंपनियों के लिए अनुबंध लिखने और ऑनलाइन हस्ताक्षर करवाने के लिए इसे चालू करें।',
+    noAccess: 'इसे सिर्फ़ वही चालू या बंद कर सकता है जो सेटिंग बदल सकता है।',
+    turnedOn: 'अनुबंध चालू हैं। लिखने के लिए कोई कंपनी खोलें।',
+    turnedOff: 'अनुबंध बंद हैं',
+    failed: 'यह बदल नहीं सका। फिर से कोशिश करें।',
+    offTitle: 'अनुबंध बंद करें?',
+    offBody:
+      'भेजे गए लिंक काम करना बंद कर देंगे और कंपनी के पेज पर अनुबंध नहीं दिखेंगे। कुछ डिलीट नहीं होगा: फिर चालू करने पर सब वापस दिखेंगे।',
+    offConfirm: 'बंद करें',
+    cancel: 'रद्द करें',
   }),
   translation(companyContractsContent, {
     heading: 'अनुबंध',

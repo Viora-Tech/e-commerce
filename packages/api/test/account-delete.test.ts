@@ -126,6 +126,7 @@ describe('personal notifications', () => {
         approvalWaiting: on,
         lowStock: on,
         paymentProblem: on,
+        contractUpdate: on,
         dailySummary: { ...on, hour: 7 },
         weeklyReport: on,
         monthlyReport: on,

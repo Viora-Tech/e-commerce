@@ -3,6 +3,7 @@ import { loadEnv, merchantGoogleSignIn, settingsSecret } from '@commerce/config'
 import {
   AVATAR_DATA_URL_MAX,
   checkRateLimit,
+  contractsOn,
   createMemoryRateLimitStore,
   decodeAvatarDataUrl,
   deliverPlatformAccountDeletionCode,
@@ -344,6 +345,8 @@ export const accountRouter = {
       whatsappAvailable,
       hasPhone: Boolean(profile?.phone),
       bugReports: loadEnv(process.env).BUG_REPORTS_ENABLED,
+      /** The "Contracts" row shows only while the store uses them. */
+      contracts: await contractsOn({ tx: context.tx, storeId }),
       push: {
         /** Null: this server has no VAPID keys, so the Push column says it is not set up. */
         publicKey: pushPublicKey(),

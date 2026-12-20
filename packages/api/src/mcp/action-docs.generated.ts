@@ -354,6 +354,9 @@ export const ACTION_DOCS: Record<string, string> = {
     'Emails the contact a private link to read and sign; sending again stops the earlier link.',
   'companyContracts.setSigner':
     "Marks a contact as one who signs this company's contracts, or takes that away.",
+  'companyContracts.settings': 'Whether this store uses contracts with companies.',
+  'companyContracts.updateSettings':
+    'Turns contracts with companies on or off; off stops links already sent and deletes nothing.',
   'customerAccounts.saveApp': "Save the merchant's own Google / Apple / Facebook / Truecaller app.",
   'customerPrivacy.allowEmailAgain':
     '"Allow again": email this customer again; only later bounces count towards a new stop.',

@@ -11,6 +11,7 @@ import { formatInZone } from '@commerce/dates'
 import { companyContract, companyContractEvent, store } from '@commerce/db'
 import { and, count, eq, gt, gte } from 'drizzle-orm'
 import type { StoreContext } from '../context'
+import { insertOutboxEvent } from '../outbox/write'
 import {
   CONTRACT_CHANGE_MAX,
   type ContractSignInput,
@@ -152,6 +153,7 @@ export async function signContract(
     })
     .where(eq(companyContract.id, row.id))
   await addContractEvent(ctx, row.id, { kind: 'signed', createdAt: now })
+  await insertOutboxEvent(ctx.tx, ctx.storeId, 'contract.signed', { contractId: row.id })
   return { signed: { name: data.name, signature: data.signature, at: now }, already: false }
 }
 
@@ -183,4 +185,8 @@ export async function askContractChange(
     throw invalid('You have already sent several messages. Please wait for an answer')
   }
   await addContractEvent(ctx, row.id, { kind: 'change_asked', message: text, createdAt: now })
+  await insertOutboxEvent(ctx.tx, ctx.storeId, 'contract.change_asked', {
+    contractId: row.id,
+    message: text,
+  })
 }

@@ -8,6 +8,7 @@ export const MEMBER_ALERTS = [
   'approvalWaiting',
   'lowStock',
   'paymentProblem',
+  'contractUpdate',
   'dailySummary',
   'weeklyReport',
   'monthlyReport',
@@ -32,6 +33,7 @@ const PUSH_ALERTS = [
   'approvalWaiting',
   'lowStock',
   'paymentProblem',
+  'contractUpdate',
   'appErrors',
 ] as const satisfies readonly MemberAlert[]
 
@@ -44,8 +46,11 @@ export const isPushAlert = (alert: MemberAlert): alert is PushAlert =>
 export const MEMBER_REPORTS = ['weeklyReport', 'monthlyReport'] as const
 export type MemberReport = (typeof MEMBER_REPORTS)[number]
 
-/** Alerts that go by email only: the reports are long, laid-out emails with no WhatsApp form. */
-export const EMAIL_ONLY_ALERTS: ReadonlySet<MemberAlert> = new Set<MemberAlert>(MEMBER_REPORTS)
+/** Alerts WhatsApp cannot carry: the long, laid-out reports, and contract news (no template for it). */
+export const NO_WHATSAPP_ALERTS: ReadonlySet<MemberAlert> = new Set<MemberAlert>([
+  ...MEMBER_REPORTS,
+  'contractUpdate',
+])
 
 /** Alerts with only on/off switches per channel. */
 type PlainAlert = Exclude<MemberAlert, 'dailySummary' | MemberReport>
@@ -79,7 +84,7 @@ const pushDefault = (alert: MemberAlert): boolean => isPushAlert(alert)
 
 /**
  * Before a member has saved anything: the owner hears about new orders, unanswered chats, payment
- * problems and app errors by email; everyone else starts quiet, so a store with ten staff does not send ten
+ * problems, contracts and app errors by email; everyone else starts quiet, so a store with ten staff does not send ten
  * copies of every order. The daily summary and the weekly and monthly reports are opt-in for all. News on a bug the member reported
  * themselves reaches everyone by email: it is only ever about their own report.
  */
@@ -96,6 +101,7 @@ function defaultMemberAlertPrefs(isOwner: boolean): MemberAlertPrefs {
     approvalWaiting: withPush(off, 'approvalWaiting'),
     lowStock: withPush(off, 'lowStock'),
     paymentProblem: withPush(owner, 'paymentProblem'),
+    contractUpdate: withPush(owner, 'contractUpdate'),
     dailySummary: { ...off, hour: DAILY_SUMMARY_DEFAULT_HOUR, lastSentOn: null },
     weeklyReport: { ...off, lastSentOn: null },
     monthlyReport: { ...off, lastSentOn: null },
@@ -113,6 +119,7 @@ export const MemberAlertPrefsInputSchema = z.object({
   approvalWaiting: switches,
   lowStock: switches,
   paymentProblem: switches,
+  contractUpdate: switches,
   dailySummary: switches.extend({ hour: z.number().int().min(0).max(23) }),
   weeklyReport: switches,
   monthlyReport: switches,
@@ -139,6 +146,7 @@ const stored = z.object({
   approvalWaiting: storedSwitches.optional(),
   lowStock: storedSwitches,
   paymentProblem: storedSwitches,
+  contractUpdate: storedSwitches.optional(),
   dailySummary: storedSwitches.extend({
     hour: z.number().int().min(0).max(23),
     lastSentOn: z.string().nullable().optional(),
@@ -173,6 +181,7 @@ export function parseMemberAlertPrefs(raw: unknown, isOwner: boolean): MemberAle
     approvalWaiting: fill('approvalWaiting', p.approvalWaiting),
     lowStock: fill('lowStock', p.lowStock),
     paymentProblem: fill('paymentProblem', p.paymentProblem),
+    contractUpdate: fill('contractUpdate', p.contractUpdate),
     dailySummary: {
       email: p.dailySummary.email,
       whatsapp: p.dailySummary.whatsapp,

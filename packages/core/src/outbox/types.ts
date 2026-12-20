@@ -188,6 +188,10 @@ export type OutboxEventType =
    * member to confirm: whoever may decide it hears by push (`push/`).
    */
   | 'approval.requested'
+  /** A company signed a contract on its private link: the team hears (`contracts/staff-alert.ts`, `push/`). */
+  | 'contract.signed'
+  /** The same link was used to ask for a change; `message` is what they wrote. */
+  | 'contract.change_asked'
 
 /**
  * `orderId` is required for every order-lifecycle type; `variantId` (and
@@ -287,6 +291,8 @@ export type OutboxPayload = {
   messageId?: string | undefined
   /** For `approval.requested`: the `ai_action` row that waits. */
   actionId?: string | undefined
+  /** The `company_contract` a `contract.*` event is about. */
+  contractId?: string | undefined
 }
 
 /**
@@ -416,6 +422,9 @@ export const OUTBOX_NOTIFICATION_TEMPLATE: Record<OutboxEventType, TemplateId | 
   'inbox.message_received': null,
   'inbox.whatsapp_reply': null,
   'approval.requested': null,
+  // Email to the team from the trigger job (`contracts/staff-alert.ts`), and browser push.
+  'contract.signed': null,
+  'contract.change_asked': null,
 }
 
 /**
@@ -539,4 +548,6 @@ export const OUTBOX_APP_EVENT: Record<OutboxEventType, AppEvent | null> = {
   'inbox.message_received': null,
   'inbox.whatsapp_reply': null,
   'approval.requested': null,
+  'contract.signed': null,
+  'contract.change_asked': null,
 }

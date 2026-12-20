@@ -323,3 +323,27 @@ describe('companyContracts', () => {
     expect(still?.name).toBe('Secret')
   })
 })
+
+describe('the switch on Customers › Companies', () => {
+  it('turns contracts on and off, keeps what was written, and needs the settings permission', async () => {
+    const s = await setup({ on: false })
+    const opts = { context: s.ctx }
+    const { settings, updateSettings, overview } = appRouter.companyContracts
+    expect(await call(settings, undefined, opts)).toEqual({ enabled: false })
+    await call(updateSettings, { enabled: true }, opts)
+    expect(await call(settings, undefined, opts)).toEqual({ enabled: true })
+    await inStore(s, (ctx) => saveContract(ctx, s.contract, null))
+
+    await call(updateSettings, { enabled: false }, opts)
+    expect(await owner.select().from(companyContract)).toHaveLength(1)
+    await call(updateSettings, { enabled: true }, opts)
+    const seen = await call(overview, { companyId: s.companyId }, opts)
+    expect(JSON.stringify(seen)).toContain('Supply agreement')
+
+    await only(s, [permissions.CUSTOMERS_READ, permissions.CUSTOMERS_WRITE])
+    expect(await call(settings, undefined, opts)).toEqual({ enabled: true })
+    await expect(call(updateSettings, { enabled: false }, opts)).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    })
+  })
+})

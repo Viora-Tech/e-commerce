@@ -14,6 +14,7 @@ import {
   requireContracts,
   saveContract,
   setContractSigner,
+  setContractsOn,
 } from '@commerce/core'
 import { contractFilename } from '@commerce/invoices/render'
 import { ORPCError } from '@orpc/server'
@@ -49,6 +50,19 @@ export async function contractRefusal<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 export const companyContractsRouter = {
+  /** Whether this store uses contracts with companies. */
+  settings: can(permissions.CUSTOMERS_READ).handler(async ({ context }) => ({
+    enabled: await contractsOn(storeContext(context)),
+  })),
+
+  /** Turns contracts with companies on or off; off stops links already sent and deletes nothing. */
+  updateSettings: can(permissions.SETTINGS_MANAGE)
+    .input(z.object({ enabled: z.boolean() }))
+    .handler(async ({ context, input }) => {
+      await setContractsOn(storeContext(context), input.enabled)
+      return input
+    }),
+
   /** A company's contracts, who signs them, the payment terms in use and when its orders are due. */
   overview: can(permissions.CUSTOMERS_READ)
     .input(ByCompany)
