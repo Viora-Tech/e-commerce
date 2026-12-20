@@ -52,6 +52,12 @@ Files are kebab-case and named after the component (`order-status-cell.tsx` defa
 - Developer docs: `apps/docs/content/developer-docs/core-concepts/admin-languages.mdx`.
 - No em or en dashes in user-facing strings.
 
+## Controls
+
+shadcn parts only, from `@commerce/ui/shadcn/<file>`; no plain `<button>`, `<input>`, `<select>`,
+`<table>`... in the admin, no plain tick boxes, radios or selects in the shop. See "shadcn parts" in
+`docs/conventions.md` and the `shadcn` skill; `bun run lint:shadcn` checks it.
+
 ## Styling
 
 - Tailwind only. No handwritten CSS beyond `@theme` tokens, print styles and third-party
@@ -75,6 +81,7 @@ such as `@commerce/core/catalog`, `/permissions`, `/delivery-options`. The check
 
 ```sh
 bun run lint:components         # structure checker only
+bun run lint:shadcn             # no new plain controls (under a second)
 bun run check:changed --no-test # biome + tsc on what changed since origin/dev
 ```
 

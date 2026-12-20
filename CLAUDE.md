@@ -5,6 +5,23 @@
   Rules and example: `docs/conventions.md`. `bun run lint` runs the checker.
 - Copy lives in `data/<feature>.ts` (English; Hindi overlay in `data/hi/`, read it with
   `useCopy`/`getCopy`, see developer docs "Admin languages"); sizes in rem; Tailwind only, no handwritten CSS.
+- **Controls come from shadcn.** In the admin never write a plain `<button>`, `<input>`, `<select>`,
+  `<textarea>`, `<table>`, `<label>` or `<dialog>`: use the part from `@commerce/ui/shadcn/<file>`
+  (`packages/ui/src/components/shadcn/`). In the shop this holds for tick boxes, radios and selects.
+  `bun run lint:shadcn` takes a second and fails on a new one; run it after any `.tsx` change.
+- **Check, don't remember.** Before using a library feature, read the docs for the version in
+  `package.json` (Next.js: `apps/admin/node_modules/next/dist/docs/`) or how our code already does it.
+- **Open the matching skill before you start** (`.claude/skills/<name>/SKILL.md`), and tell subagents
+  to do the same. Our rules win over a skill's general advice.
+  - Any screen or control: `shadcn`, then `koomerce-conventions`
+  - Tables, queries, migrations: `supabase-postgres-best-practices`, then `koomerce-release-flow`
+  - Checkout, orders, money: `koomerce-checkout-orders`, `koomerce-commerce-patterns`
+  - New or unfamiliar library feature: `source-driven-development`
+  - Before payments, refunds, sign-in, permissions or webhook changes are called done: `differential-review`
+  - Before a new screen is called done: `web-design-guidelines`
+  - Tests: `koomerce-testing`. Emails, themes, delivery options, plugin apps: the `koomerce-*` one
+  - Not for this project: the general "taste" design skills (`gpt-taste`, `minimalist-ui`,
+    `high-end-visual-design`, ...). They push other looks; the approved Figma frames decide.
 - Architecture: `apps/docs/content/developer-docs/getting-started/architecture.mdx`. Plugins:
   `apps/docs/content/developer-docs/building/plugins.mdx`. Admin design frames:
   `docs/design/admin-frames.md`. Guardrail sweeps (`bun run test:sweeps`): `docs/guardrails.md`.
