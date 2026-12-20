@@ -1,9 +1,11 @@
 import { useRouter } from 'expo-router'
-import { Banknote, PackageX, Truck } from 'lucide-react-native'
+import { Banknote, Package, Truck } from 'lucide-react-native'
 import { View } from 'react-native'
 import { homeHi } from '@/data/hi/home'
 import { homeCopy } from '@/data/home'
 import { useHomeTodos } from '@/hooks/use-home'
+import type { OrdersTab } from '@/hooks/use-orders'
+import { useCodToConfirm } from '@/hooks/use-orders'
 import { errorMessage } from '@/lib/auth-api'
 import { useCopy } from '@/lib/copy'
 import ErrorCard from './error-card'
@@ -14,18 +16,25 @@ import TodoTile from './todo-tile'
 const TRAY = 'flex-row gap-[0.3125rem] rounded-tray bg-tray p-[0.3125rem]'
 const PLACES = ['ship', 'cod', 'stock']
 
-/** Home's counts (Figma V2): orders to ship, COD to ship, products out of stock. */
+/**
+ * Home's counts (Figma V2): orders to ship, COD to confirm, products low on stock; each opens its
+ * list. Without the COD & RTO app nobody is asked to confirm, so that tile counts COD to ship.
+ */
 export default function HomeTodoCard() {
   // Hooks
   const copy = useCopy(homeCopy, homeHi)
   const router = useRouter()
   const todos = useHomeTodos()
+  const confirm = useCodToConfirm()
 
   // Event handlers
-  const handleOrders = () => router.navigate('/orders')
+  const handleOrders = (tab: OrdersTab) => () =>
+    router.navigate({ pathname: '/orders', params: { tab, at: Date.now() } })
+  const handleLow = () =>
+    router.navigate({ pathname: '/products', params: { tab: 'low', at: Date.now() } })
 
   // Early returns
-  if (todos.isPending) {
+  if (todos.isPending || confirm.isPending) {
     return (
       <View className={TRAY}>
         {PLACES.map((key) => (
@@ -48,13 +57,34 @@ export default function HomeTodoCard() {
   }
 
   // Render logic
-  const { toShip, codToShip, outOfStock } = todos.data
+  const { toShip, codToShip, lowOnStock } = todos.data
+  const waiting = confirm.data?.length ?? null
   const tiles = [
-    { key: 'ship', icon: Truck, value: toShip, label: copy.toShip, onPress: handleOrders },
-    { key: 'cod', icon: Banknote, value: codToShip, label: copy.codToShip, onPress: handleOrders },
-    ...(outOfStock === null
+    {
+      key: 'ship',
+      icon: Truck,
+      value: toShip,
+      label: copy.toShip,
+      onPress: handleOrders('toShip'),
+    },
+    {
+      key: 'cod',
+      icon: Banknote,
+      value: waiting ?? codToShip,
+      label: waiting === null ? copy.codToShip : copy.codToConfirm,
+      onPress: handleOrders('cod'),
+    },
+    ...(lowOnStock === null
       ? []
-      : [{ key: 'stock', icon: PackageX, value: outOfStock, label: copy.outOfStock }]),
+      : [
+          {
+            key: 'stock',
+            icon: Package,
+            value: lowOnStock,
+            label: copy.lowOnStock,
+            onPress: handleLow,
+          },
+        ]),
   ]
 
   return (

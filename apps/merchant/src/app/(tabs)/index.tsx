@@ -30,6 +30,7 @@ export default function HomeScreen() {
     await Promise.all([
       queryClient.refetchQueries({ queryKey: ['dashboard'] }),
       queryClient.refetchQueries({ queryKey: ['home'] }),
+      queryClient.refetchQueries({ queryKey: ['orders', 'codToConfirm'] }),
       queryClient.refetchQueries({ queryKey: ['activity'], type: 'active' }),
     ])
     setRefreshing(false)
@@ -43,13 +44,23 @@ export default function HomeScreen() {
   )
   const eyebrow = [active?.name, eyebrowDate()].filter(Boolean).join(' · ')
   const toShip = todos.data?.toShip ?? 0
+  const toPickUp = todos.data?.toPickUp ?? 0
+  // A booked parcel is one tap from leaving, so it comes before packing the next one.
   const next =
-    toShip > 0
+    toPickUp > 0
       ? {
-          title: toShip === 1 ? copy.shipTitleOne : fill(copy.shipTitle, { n: toShip }),
-          body: copy.shipBody,
+          title: toPickUp === 1 ? copy.pickupTitleOne : fill(copy.pickupTitle, { n: toPickUp }),
+          body: copy.pickupBody,
+          onPress: () => router.push('/shipments'),
         }
-      : { title: copy.calmTitle, body: copy.calmBody }
+      : toShip > 0
+        ? {
+            title: toShip === 1 ? copy.shipTitleOne : fill(copy.shipTitle, { n: toShip }),
+            body: copy.shipBody,
+            onPress: () =>
+              router.navigate({ pathname: '/orders', params: { tab: 'toShip', at: Date.now() } }),
+          }
+        : { title: copy.calmTitle, body: copy.calmBody }
 
   return (
     <Screen
@@ -59,14 +70,7 @@ export default function HomeScreen() {
     >
       <HomeTodayCard />
       <HomeTodoCard />
-      {todos.data ? (
-        <NextStepCard
-          eyebrow={copy.nextStep}
-          title={next.title}
-          body={next.body}
-          onPress={toShip > 0 ? () => router.navigate('/orders') : undefined}
-        />
-      ) : null}
+      {todos.data ? <NextStepCard eyebrow={copy.nextStep} {...next} /> : null}
     </Screen>
   )
 }

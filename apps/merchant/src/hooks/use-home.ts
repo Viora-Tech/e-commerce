@@ -22,12 +22,15 @@ export function useLastWeekSales() {
   })
 }
 
-/** Home's to-do counts: ready to ship (orders tiles), COD still to ship, out of stock. */
+/**
+ * Home's to-do counts: ready to ship (orders tiles), COD still to ship, low on stock, and the
+ * booked parcels no courier was asked to fetch. The last two are null when the role may not see them.
+ */
 export function useHomeTodos() {
   return useQuery({
     queryKey: ['home', 'todos'],
     queryFn: async () => {
-      const [tiles, cod, facts] = await Promise.all([
+      const [tiles, cod, stock, parcels] = await Promise.all([
         api.orders.tiles(),
         api.orders.list({
           view: 'unfulfilled',
@@ -36,12 +39,14 @@ export function useHomeTodos() {
           page: 1,
           perPage: 1,
         }),
-        api.dashboard.summaryExtras().catch(() => null),
+        api.products.stats().catch(() => null),
+        api.shipments.counts().catch(() => null),
       ])
       return {
         toShip: tiles.readyToShip,
         codToShip: cod.total,
-        outOfStock: facts?.outOfStock ?? null,
+        lowOnStock: stock?.lowStock ?? null,
+        toPickUp: parcels?.booked ?? null,
       }
     },
   })

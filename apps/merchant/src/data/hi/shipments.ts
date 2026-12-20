@@ -82,6 +82,10 @@ export const shipmentsHi: Overlay<typeof shipmentsCopy> = {
     menu: 'ऑर्डर के काम',
     title: 'ऑर्डर #{n}',
     close: 'बंद करें',
+    confirmCod: 'COD पक्का हुआ',
+    confirmCodTitle: 'क्या ग्राहक ने पक्का किया?',
+    confirmCodBody:
+      'ऑर्डर #{n} फ़ोन पर पक्का माना जाएगा और उस पर एक नोट जुड़ेगा। ग्राहक को कोई मैसेज नहीं जाएगा।',
     hold: 'शिपिंग रोकें',
     release: 'रोक हटाएँ',
     cancelShipment: 'शिपमेंट रद्द करें',

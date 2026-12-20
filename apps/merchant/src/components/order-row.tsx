@@ -16,12 +16,19 @@ type OrderRowProps = {
   order: OrderListItem
   /** Today's rows show the time; older groups the date. */
   showTime: boolean
+  /** COD the customer has not said yes to. */
+  toConfirm?: boolean
   /** Just arrived at the top of the list: glows once. */
   fresh?: boolean
 }
 
 /** One order in the list (Figma V2): customer, total, number, time, items and its status chips. */
-export default function OrderRow({ order, showTime, fresh = false }: OrderRowProps) {
+export default function OrderRow({
+  order,
+  showTime,
+  toConfirm = false,
+  fresh = false,
+}: OrderRowProps) {
   // Hooks
   const copy = useCopy(ordersCopy, ordersHi)
   const router = useRouter()
@@ -59,7 +66,7 @@ export default function OrderRow({ order, showTime, fresh = false }: OrderRowPro
           {[`#${order.number}`, when, items].join(' · ')}
         </Text>
         <View className="flex-row flex-wrap gap-1.5 pt-1">
-          {rowChips(order).map((chip) => (
+          {rowChips({ ...order, toConfirm }).map((chip) => (
             <StatusChip key={chip.key} tone={chip.tone} label={copy.status[chip.key]} />
           ))}
         </View>

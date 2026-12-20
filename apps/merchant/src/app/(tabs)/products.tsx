@@ -17,6 +17,7 @@ import StaggerItem from '@/components/stagger-item'
 import TrayCard from '@/components/tray-card'
 import { productsHi } from '@/data/hi/products'
 import { productsCopy } from '@/data/products'
+import { useAskedTab } from '@/hooks/use-asked-tab'
 import { useDebounced } from '@/hooks/use-debounced'
 import { useCan } from '@/hooks/use-member'
 import {
@@ -41,7 +42,7 @@ export default function ProductsScreen() {
   const router = useRouter()
   const can = useCan()
   const canAddStock = useCanEditStock()
-  const [tab, setTab] = useState<ProductsTab>('all')
+  const [tab, setTab] = useAskedTab<ProductsTab>(TAB_ORDER, 'all')
   const [typed, setTyped] = useState('')
   const search = useDebounced(typed.trim())
   const products = useProducts(tab, search)

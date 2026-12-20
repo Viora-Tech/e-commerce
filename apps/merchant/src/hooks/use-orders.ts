@@ -1,9 +1,12 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
+import { isUnsure } from '@/lib/api-error'
+import { filterInput, type OrderFilter } from '@/lib/order-filter'
 import type { OrdersListInput } from '@/lib/types'
 
 /** The Orders tabs (Figma V2). */
-export type OrdersTab = 'toShip' | 'cod' | 'unpaid' | 'all'
+export const ORDERS_TABS = ['all', 'toShip', 'cod', 'unpaid'] as const
+export type OrdersTab = (typeof ORDERS_TABS)[number]
 
 const PER_PAGE = 25
 
@@ -15,13 +18,18 @@ const FILTERS: Record<OrdersTab, Partial<OrdersListInput>> = {
   all: {},
 }
 
-/** Orders for one tab, 25 at a time ("Show more" reads the next page). */
-export function useOrders(tab: OrdersTab) {
+/** Orders for one tab and filter, 25 at a time ("Show more" reads the next page). */
+export function useOrders(tab: OrdersTab, filter: OrderFilter) {
   return useInfiniteQuery({
-    queryKey: ['orders', 'list', tab],
+    queryKey: ['orders', 'list', tab, filter],
     initialPageParam: 1,
     queryFn: ({ pageParam }) =>
-      api.orders.list({ ...FILTERS[tab], page: pageParam, perPage: PER_PAGE }),
+      api.orders.list({
+        ...FILTERS[tab],
+        ...filterInput(filter),
+        page: pageParam,
+        perPage: PER_PAGE,
+      }),
     getNextPageParam: (last, pages) =>
       pages.length * PER_PAGE < last.total ? pages.length + 1 : undefined,
   })
@@ -55,5 +63,32 @@ export function useToShipCount() {
   return useQuery({
     queryKey: ['orders', 'toShipCount'],
     queryFn: () => api.orders.toShipCount(),
+  })
+}
+
+/** Orders read per answer to count what waits for a yes; newest first. */
+const CONFIRM_ASK = 100
+
+/**
+ * COD orders not shipped yet whose customer has not said yes: the COD & RTO app's own list. Null
+ * when that app is not installed or the role may not see it, so nothing about it is shown.
+ */
+export function useCodToConfirm() {
+  return useQuery({
+    queryKey: ['orders', 'codToConfirm'],
+    queryFn: async () => {
+      const ask = (filter: 'pending' | 'unconfirmed') =>
+        api.codRto.orders({ filter, openOnly: true, page: 1, perPage: CONFIRM_ASK })
+      const lists = await Promise.all([ask('pending'), ask('unconfirmed')]).catch((err) => {
+        // A dropped connection is asked again; a refusal is an answer.
+        if (isUnsure(err)) throw err
+        return null
+      })
+      if (!lists) return null
+      return lists
+        .flatMap((l) => l.items)
+        .filter((o) => o.fulfillmentStatus === 'unfulfilled')
+        .map((o) => o.id)
+    },
   })
 }

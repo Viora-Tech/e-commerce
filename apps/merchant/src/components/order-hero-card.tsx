@@ -5,8 +5,9 @@ import { ordersCopy } from '@/data/orders'
 import { useTheme } from '@/hooks/use-theme'
 import { whatsappNumber } from '@/lib/contact'
 import { fill, useCopy } from '@/lib/copy'
-import { money, ordinal } from '@/lib/format'
-import { fulfilmentChip, heroStatus, paidWith, paymentChip } from '@/lib/order-status'
+import { dayWords, money, ordinal } from '@/lib/format'
+import { promisedBy } from '@/lib/order-events'
+import { fulfilmentChip, heroStatus, paidWith, paymentChip, waitsForYes } from '@/lib/order-status'
 import { ICON_STROKE } from '@/lib/theme'
 import type { OrderDetail } from '@/lib/types'
 import AvatarInitial from './avatar-initial'
@@ -45,21 +46,30 @@ export default function OrderHeroCard({ order, onShip }: OrderHeroCardProps) {
     n < 1 ? null : n === 1 ? detail.firstOrder : fill(detail.nthOrder, { n, nth: ordinal(n) })
   const sub = [order.shippingAddress?.city, nth].filter(Boolean).join(' · ')
 
-  const status = heroStatus(order)
-  const pay = paymentChip(order)
+  const facts = {
+    ...order,
+    toConfirm: waitsForYes(order.codVerification),
+    deliveryStatus: order.shipment?.status,
+    labelLive: !!order.shipment?.labelUrl,
+  }
+  const status = heroStatus(facts)
+  const pay = paymentChip(facts)
   const method = pay.key === 'paid' ? paidWith(order.payments) : null
   const payLabel = [copy.status[pay.key], method ? detail.methods[method] : null]
     .filter(Boolean)
     .join(' · ')
-  const parcel = fulfilmentChip(order)
+  const parcel = fulfilmentChip(facts)
   const pieces = order.lines.reduce((sum, line) => sum + line.quantity, 0)
   const shipping = order.shippingPaise > 0 ? money(order.shippingPaise) : detail.free
 
+  const due = promisedBy(order)
   const strip = order.shippingRateName ? (
     <View className="flex-1 flex-row items-center gap-2">
       <Truck size={16} color={colors.muted} strokeWidth={ICON_STROKE} />
       <Text numberOfLines={1} className="min-w-0 flex-1 font-body text-small text-muted">
-        {order.shippingRateName}
+        {[order.shippingRateName, due ? fill(detail.arrives, { day: dayWords(due) }) : null]
+          .filter(Boolean)
+          .join(' · ')}
       </Text>
       <Text className="font-body-semibold text-small text-ink">{shipping}</Text>
     </View>

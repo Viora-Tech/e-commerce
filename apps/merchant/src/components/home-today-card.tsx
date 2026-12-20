@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router'
 import { IndianRupee } from 'lucide-react-native'
 import { Text, View } from 'react-native'
 import Animated, { FadeIn } from 'react-native-reanimated'
@@ -12,6 +13,7 @@ import { changeByHour } from '@/lib/sales-change'
 import AnimatedNumber from './animated-number'
 import ErrorCard from './error-card'
 import IconTile from './icon-tile'
+import PressScale from './press-scale'
 import SkeletonBlock from './skeleton-block'
 import Sparkline from './sparkline'
 import StatusChip from './status-chip'
@@ -31,6 +33,7 @@ export default function HomeTodayCard() {
   const copy = useCopy(homeCopy, homeHi)
   const today = useTodayNumbers()
   const lastWeek = useLastWeekSales()
+  const router = useRouter()
 
   // Early returns
   if (today.isError) {
@@ -77,16 +80,22 @@ export default function HomeTodayCard() {
   )
 
   return (
-    <TrayCard inset="hero" gapClass="gap-2" strip={strip}>
+    <TrayCard inset="hero" gapClass="gap-2" edge={copy.today} strip={strip}>
       <View className="flex-row items-center gap-3">
         <IconTile icon={IndianRupee} tone="raised" />
         <Text className="min-w-0 flex-1 font-body-medium text-body text-muted">
           {copy.salesToday}
         </Text>
-        <View className="flex-row items-center gap-1.5 rounded-full bg-tile px-2.5 py-1">
+        <PressScale
+          accessibilityRole="button"
+          accessibilityLabel={copy.openLive}
+          hitSlop={12}
+          onPress={() => router.push('/live')}
+          className="flex-row items-center gap-1.5 rounded-full bg-tile px-2.5 py-1"
+        >
           <View className="size-1.5 rounded-full bg-night-accent" />
           <Text className="font-body-medium text-mini text-on-tile">{copy.live}</Text>
-        </View>
+        </PressScale>
       </View>
       {m ? (
         <Animated.View entering={REVEAL}>

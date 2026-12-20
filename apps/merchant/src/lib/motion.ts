@@ -31,6 +31,14 @@ export const STAGGER_MS = 45
 /** Rows after this many enter together, so a long list never makes anyone wait. */
 export const STAGGER_CAP = 8
 
+/** How long a closing sheet needs before another page, app or share panel may come over it. */
+const SHEET_AWAY_MS = 320
+
+/** Runs once the sheet is gone: iOS drops a share panel that is asked for while a sheet closes. */
+export function afterSheet(run: () => void): void {
+  setTimeout(run, SHEET_AWAY_MS)
+}
+
 /** Numbers counting up to a new value. */
 export const COUNT_MS = 650
 

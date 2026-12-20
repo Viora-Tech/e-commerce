@@ -3,7 +3,7 @@ import { ordersHi } from '@/data/hi/orders'
 import { ordersCopy } from '@/data/orders'
 import { useCopy } from '@/lib/copy'
 import { money } from '@/lib/format'
-import { isCod, paymentChip } from '@/lib/order-status'
+import { isCod, paymentChip, waitsForYes } from '@/lib/order-status'
 import type { OrderDetail } from '@/lib/types'
 import Eyebrow from './eyebrow'
 import MoneyLine from './money-line'
@@ -18,7 +18,7 @@ export default function OrderPaymentCard({ order }: OrderPaymentCardProps) {
   const copy = useCopy(ordersCopy, ordersHi)
 
   // Render logic
-  const chip = paymentChip(order)
+  const chip = paymentChip({ ...order, toConfirm: waitsForYes(order.codVerification) })
   const method = isCod(order) ? copy.detail.codMethod : copy.detail.onlineMethod
 
   return (
