@@ -267,7 +267,8 @@ async function storeCreditHolder(
  *
  * Expiry: `expiresOn` is staff's choice (`YYYY-MM-DD`, the last day; null or left out never
  * expires). With `spent` (the order's own store credit payment coming back) and no `expiresOn`
- * given, each part keeps the expiry of the credit it was spent from (`spentStoreCreditReturn`).
+ * given, each part keeps the expiry of the credit it was spent from (`spentStoreCreditReturn`);
+ * loyalty points always do, and come back as points.
  */
 export async function refundToStoreCredit(
   ctx: StoreContext,
@@ -307,7 +308,7 @@ export async function refundToStoreCredit(
     const done = await changeStoreCredit(ctx, {
       customerId: holder.customerId,
       amountPaise: piece.amountPaise,
-      kind: 'refund',
+      kind: piece.points ? 'loyalty' : 'refund',
       reason: input.reason ?? `Refund for order #${holder.orderNumber}`,
       orderId: input.orderId,
       staff: input.staffEmail ? { email: input.staffEmail } : null,

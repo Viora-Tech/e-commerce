@@ -3,6 +3,7 @@ import { type DiscountUsageTier, discount, discountUsage, order, orderNote } fro
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { DiscountUnavailable } from '../errors'
+import { rewardCodeTakenBack } from '../loyalty/redemption-use'
 import { customerUsageCount, type ResolvedDiscount } from './resolve'
 import { usageTiers } from './tiers'
 
@@ -27,7 +28,10 @@ async function claimDiscountUse(
     .from(discount)
     .where(eq(discount.id, discountId))
     .for('update')
-  if (!d) throw new DiscountUnavailable(discountId, ctx.storeId)
+  // Under the lock `cancelRedemption` takes: points given back, or the code used, never both.
+  if (!d || (await rewardCodeTakenBack(ctx, discountId))) {
+    throw new DiscountUnavailable(discountId, ctx.storeId)
+  }
   if (d.usagePerCustomer !== null) {
     const uses = await customerUsageCount(ctx, discountId, who.email, who.phone)
     if (uses >= d.usagePerCustomer) throw new DiscountUnavailable(discountId, ctx.storeId)
@@ -73,8 +77,15 @@ export async function recordDiscountUses(
   const parts = applied.parts ?? [{ ...applied, amountPaise: order.discountPaise }]
   for (const part of parts) {
     const use = { ...order, discountPaise: part.amountPaise, tiers: usageTiers(part) }
-    if (opts.noteOnly) await insertUse(ctx, part.discount.id, use, false)
-    else await recordDiscountUse(ctx, part.discount.id, use)
+    if (!opts.noteOnly) {
+      await recordDiscountUse(ctx, part.discount.id, use)
+      continue
+    }
+    await insertUse(ctx, part.discount.id, use, false)
+    // After the insert, whose key lock waits for a return of the points still being saved.
+    if (await rewardCodeTakenBack(ctx, part.discount.id)) {
+      throw new DiscountUnavailable(part.discount.id, ctx.storeId)
+    }
   }
 }
 

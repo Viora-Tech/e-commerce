@@ -3,7 +3,7 @@ import { createDb, order, orderReplacement, outboxEvent, returnRequest } from '@
 import { resetDb } from '@commerce/db/test'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
-import { orderPointsBase } from '../loyalty/earn'
+import { orderPointsBase } from '../loyalty/order-base'
 import { placeOrder, seedSwapShop, stockOf, storeRunner } from './aftercare.fixture'
 import {
   answerOffer,

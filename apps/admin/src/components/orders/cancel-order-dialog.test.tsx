@@ -46,7 +46,9 @@ const confirmButton = () => screen.getByRole('button', { name: 'Cancel order' })
 beforeEach(() => {
   orders.refundOptions.mockReset().mockResolvedValue(options)
   orders.cancel.mockReset().mockResolvedValue(undefined)
-  storeCredit.getOrderExpiry.mockReset().mockResolvedValue({ spentPaise: 0, expiresOn: null })
+  storeCredit.getOrderExpiry
+    .mockReset()
+    .mockResolvedValue({ spentPaise: 0, pointsPaise: 0, expiresOn: null })
 })
 
 describe('CancelOrderDialog', { timeout: 20_000 }, () => {

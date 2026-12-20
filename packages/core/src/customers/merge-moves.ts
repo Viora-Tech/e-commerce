@@ -17,6 +17,7 @@ import {
   discountUsage,
   giftCard,
   inboxConversation,
+  loyaltyEntry,
   marketingAutomationRun,
   marketingConsentEvent,
   marketingMessage,
@@ -41,6 +42,7 @@ export const labelOf = (c: Pick<CustomerRow, 'name' | 'email'>) =>
  * Store credit: the merged customer's balance goes through the store credit service, so both
  * ledgers stay true: one debit line on the merged record, and on the kept one a credit per piece
  * that still has an expiry date (keeping that date) plus one for the money that never expires.
+ * Loyalty points move as points, so they still count for rewards.
  * The balances add up to the paisa; the kept balance's ₹2,00,000 cap still applies and refuses the
  * whole merge when crossed. Returns the amount moved.
  */
@@ -67,6 +69,10 @@ export async function moveStoreCredit(
   const lots = openLots(ledger)
     .filter((l) => l.expiresAt.getTime() > now.getTime())
     .sort((a, b) => a.expiresAt.getTime() - b.expiresAt.getTime())
+  const points = ledger.filter((l) => l.kind === 'loyalty' && l.amountPaise > 0)
+  const pointIds = new Set(points.map((l) => l.id))
+  // Points that never run out are counted at what was given, as their balance is.
+  const neverPoints = points.filter((l) => !l.expiresAt).reduce((sum, l) => sum + l.amountPaise, 0)
   await changeStoreCredit(
     ctx,
     {
@@ -89,7 +95,7 @@ export async function moveStoreCredit(
       {
         customerId: kept.id,
         amountPaise: amount,
-        kind: 'adjustment',
+        kind: pointIds.has(lot.entryId) ? 'loyalty' : 'adjustment',
         reason,
         staff,
         expiresAt: lot.expiresAt,
@@ -97,12 +103,13 @@ export async function moveStoreCredit(
       now,
     )
   }
-  if (left > 0) {
-    await changeStoreCredit(
-      ctx,
-      { customerId: kept.id, amountPaise: left, kind: 'adjustment', reason, staff },
-      now,
-    )
+  const leftPoints = Math.min(left, neverPoints)
+  for (const [amountPaise, kind] of [
+    [leftPoints, 'loyalty'],
+    [left - leftPoints, 'adjustment'],
+  ] as const) {
+    if (amountPaise <= 0) continue
+    await changeStoreCredit(ctx, { customerId: kept.id, amountPaise, kind, reason, staff }, now)
   }
   return balance
 }
@@ -248,16 +255,9 @@ export async function moveMergedRows(ctx: StoreContext, keptId: string, mergedId
   await tx.execute(
     sql`update affiliate_commission set customer_id = ${keptId} where store_id = ${storeId} and customer_id = ${mergedId}`,
   )
-  // Loyalty points history (the points themselves move with the store credit above). A review or
-  // birthday entry the kept customer already has for the same product or year stays behind.
-  await tx.execute(sql`
-    update loyalty_entry m set customer_id = ${keptId}
-    where m.store_id = ${storeId} and m.customer_id = ${mergedId}
-      and not exists (
-        select 1 from loyalty_entry k
-        where k.store_id = ${storeId} and k.customer_id = ${keptId} and k.source = m.source
-          and ((m.source = 'review' and k.product_id = m.product_id)
-            or (m.source = 'birthday' and k.year = m.year)))`)
+  // Loyalty points history (the points themselves move with the store credit above). Once-only
+  // entries both had were freed first (`dropDuplicatePoints`), so every row can move.
+  await tx.update(loyaltyEntry).set(to).where(eq(loyaltyEntry.customerId, mergedId))
   // One affiliate record per customer: theirs moves only when the kept customer has none;
   // otherwise it stays as it is, without the account link.
   await tx.execute(sql`

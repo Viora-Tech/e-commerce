@@ -221,7 +221,8 @@ company name stay as they were invoiced.
 Select **⋯ → Change customer** on the Customer details card, search for the customer by name,
 email or mobile number, select them and select **Move order**. The order keeps its own email,
 phone and addresses; it now belongs to that customer, shows in their account and counts in their
-totals. The order's timeline and both customers' timelines say what happened.
+totals. Loyalty points still waiting on the order go to that customer too; points already credited
+stay where they are. The order's timeline and both customers' timelines say what happened.
 
 An order paid with (or refunded to) the current customer's store credit can't be moved, because
 that money belongs to their balance. Merge the two customers instead.
@@ -326,6 +327,15 @@ Carts that were left behind are under **Orders → Abandoned checkouts**. See [A
 - **Cancel order** asks "Cancel this order?" Select **Cancel order** to confirm or **Keep
   order** to back out. Cancelling returns unpacked items to stock. It doesn't refund money on
   its own: refund any payment separately.
+- **A refund made on the gateway's own dashboard** (Razorpay, for example) is treated like one made
+  here: the shopper gets the refund message, the GST credit note is made, and loyalty points and
+  affiliate commission are taken back.
+- **Loyalty points.** Points the shopper paid with come back as points with their old last day. A
+  refund takes back the points the order earned at the rate they were earned, even if you changed
+  the rate since. If the order of a referred friend is fully refunded, returned or cancelled, the
+  reward of the customer who referred them is taken back too, up to what they still have.
+- **Reward codes.** After you cancel an order that used a loyalty reward code, the shopper can use
+  the code again, or you can cancel the code in the Loyalty points app and give the points back.
 
 ## Delete an order
 

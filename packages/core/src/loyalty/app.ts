@@ -1,12 +1,23 @@
 /** SOURCE OF TRUTH: the Loyalty points app manifest — WHAT: the built-in, free "Loyalty points" app (listing, access, hooks on delivery, refund, cancel and RTO, admin pages and the customer card) / WHY: the App Store catalogue, Installed apps, the admin sidebar and the worker's app events read apps from manifests; the engine is core (`packages/core/src/loyalty/`) because points are store credit, written under the account lock. Free on every plan because it is absent from `APP_PRICING`. Imported by commerce.config.ts. */
-import { definePlugin } from '@commerce/plugins'
-import { planOrderPoints, reverseOrderPoints } from './earn'
-import { grantNewsletterPoints, grantSignupPoints, planFirstOrderBonus } from './grants'
-import { markRedemptionsUsed } from './redeem'
-import { referralOrderDelivered } from './referrals'
+import { type AppEventPayload, type AppHookContext, definePlugin } from '@commerce/plugins'
+import { grantNewsletterPoints, grantSignupPoints } from './grants'
+import { loyaltyMoneyBack, loyaltyOrderDelivered, loyaltyOrderPaid } from './order-events'
 import { LOYALTY_APP_ID } from './settings'
 import { loyaltyState } from './state'
 import { loyaltyBlocks, loyaltyEmbeds } from './storefront-blocks'
+
+/** The hook for an order whose money (or parcel) went back. */
+const moneyBack =
+  (opts: { voided?: boolean } = {}) =>
+  async (ctx: AppHookContext, payload: AppEventPayload): Promise<void> => {
+    await ctx.inStore(async (tx) => {
+      const { settings } = await loyaltyState(tx, ctx.storeId)
+      await loyaltyMoneyBack({ storeId: ctx.storeId, tx }, payload.orderId, settings, {
+        ...opts,
+        refundId: payload.refundId,
+      })
+    })
+  }
 
 /**
  * Loyalty points: shoppers earn points (₹1 each, as store credit) on delivered orders once the
@@ -81,16 +92,16 @@ export const loyaltyPlugin = definePlugin({
   storefront: { blocks: loyaltyBlocks, embeds: loyaltyEmbeds },
   hooks: {
     'order.paid': async (ctx, payload) => {
-      await ctx.inStore((tx) => markRedemptionsUsed({ storeId: ctx.storeId, tx }, payload.orderId))
+      const row = await ctx.inStore(async (tx) => {
+        const { settings } = await loyaltyState(tx, ctx.storeId)
+        return loyaltyOrderPaid({ storeId: ctx.storeId, tx }, payload.orderId, settings)
+      })
+      if (row) ctx.reportActivity?.(`${row.points} points on the way for a delivered order`)
     },
     'order.delivered': async (ctx, payload) => {
       const row = await ctx.inStore(async (tx) => {
-        const sctx = { storeId: ctx.storeId, tx }
         const { settings } = await loyaltyState(tx, ctx.storeId)
-        await markRedemptionsUsed(sctx, payload.orderId)
-        await planFirstOrderBonus(sctx, payload.orderId, settings)
-        await referralOrderDelivered(sctx, payload.orderId, settings)
-        return planOrderPoints(sctx, payload.orderId, settings)
+        return loyaltyOrderDelivered({ storeId: ctx.storeId, tx }, payload.orderId, settings)
       })
       if (row) ctx.reportActivity?.(`${row.points} points on the way for a delivered order`)
     },
@@ -112,32 +123,11 @@ export const loyaltyPlugin = definePlugin({
         await grantNewsletterPoints({ storeId: ctx.storeId, tx }, customerId, settings)
       })
     },
-    'refund.created': async (ctx, payload) => {
-      await ctx.inStore(async (tx) => {
-        const { settings } = await loyaltyState(tx, ctx.storeId)
-        await reverseOrderPoints({ storeId: ctx.storeId, tx }, payload.orderId, settings)
-      })
-    },
-    'order.cancelled': async (ctx, payload) => {
-      await ctx.inStore(async (tx) => {
-        const { settings } = await loyaltyState(tx, ctx.storeId)
-        await reverseOrderPoints({ storeId: ctx.storeId, tx }, payload.orderId, settings)
-      })
-    },
-    'order.rto': async (ctx, payload) => {
-      await ctx.inStore(async (tx) => {
-        const { settings } = await loyaltyState(tx, ctx.storeId)
-        await reverseOrderPoints(
-          { storeId: ctx.storeId, tx },
-          payload.orderId,
-          settings,
-          new Date(),
-          {
-            voided: true,
-          },
-        )
-      })
-    },
+    'refund.created': moneyBack(),
+    // Points follow money that has really gone back, so a refund counts once it is processed.
+    'refund.settled': moneyBack(),
+    'order.cancelled': moneyBack(),
+    'order.rto': moneyBack({ voided: true }),
   },
   admin: {
     icon: 'Gift',

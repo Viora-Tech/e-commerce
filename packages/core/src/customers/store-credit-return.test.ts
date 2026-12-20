@@ -130,7 +130,7 @@ describe('store credit coming back', () => {
     )
     expect(
       await inStore(storeId, (tx) => storeCreditReturnDefault({ storeId, tx }, orderId)),
-    ).toEqual({ spentPaise: 20_000, expiresOn: dayIn(10) })
+    ).toEqual({ spentPaise: 20_000, pointsPaise: 0, expiresOn: dayIn(10) })
   })
 
   it('an unpaid order cancelled with no one to ask keeps each part’s original date', async () => {
@@ -141,7 +141,7 @@ describe('store credit coming back', () => {
     )
     expect(
       await inStore(storeId, (tx) => storeCreditReturnDefault({ storeId, tx }, orderId)),
-    ).toEqual({ spentPaise: 80_000, expiresOn: null })
+    ).toEqual({ spentPaise: 80_000, pointsPaise: 0, expiresOn: null })
     await inStore(storeId, (tx) => cancelOrder({ storeId, tx }, orderId))
     expect(await given(orderId)).toEqual([
       [50_000, null],

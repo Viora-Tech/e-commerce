@@ -57,6 +57,11 @@ export type AppEvent =
   | 'order.fulfilled'
   | 'order.delivered'
   | 'refund.created'
+  /**
+   * A refund that was pending at the gateway when `refund.created` fired has gone through. Hook it
+   * only when the app counts processed refunds alone.
+   */
+  | 'refund.settled'
   /** The order was cancelled (by the merchant, or automatically for non-payment). */
   | 'order.cancelled'
   /** A shipment came back undelivered (RTO). */
@@ -76,7 +81,7 @@ export type AppEventPayload = {
   storeId: string
   /** Empty for the `customer.*` events. */
   orderId: string
-  /** Set for `refund.created`. */
+  /** Set for `refund.created` and `refund.settled`. */
   refundId?: string | undefined
   /** Set for `customer.created` and `customer.updated`. */
   customerId?: string | undefined

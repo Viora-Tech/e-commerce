@@ -65,7 +65,7 @@ export async function attachReferralAfterOrder(storeId: string, orderId: string)
       .from(order)
       .where(eq(order.id, orderId))
     if (!o?.customerId) return
-    await attachReferral({ storeId, tx }, { friendId: o.customerId, code }, settings)
+    await attachReferral({ storeId, tx }, { friendId: o.customerId, code, orderId }, settings)
   }).catch((err) => logger.warn('could not attach a loyalty referral', { storeId, error: err }))
 }
 

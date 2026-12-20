@@ -4,6 +4,7 @@ import { customer, customerNote } from '@commerce/db'
 import { formatMoney } from '@commerce/money'
 import { asc, eq, inArray, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
+import { dropDuplicatePoints, takeDuplicatePoints } from '../loyalty/move-entries'
 import { type PrivacyActor, recordPrivacyEvent } from '../privacy/audit'
 import { noteCustomerTagsChanged, recordCustomerChange } from './changes'
 import { labelOf, mergedConsent, moveMergedRows, moveStoreCredit } from './merge-moves'
@@ -198,6 +199,8 @@ export async function mergeCustomers(
     phoneVerifiedAt: phoneFrom.phoneVerifiedAt,
   }
 
+  // Once-only loyalty points both held count once (read before the balance moves).
+  const duplicatePoints = await dropDuplicatePoints(ctx, kept.id, merged.id, now)
   moved.storeCreditPaise = await moveStoreCredit(
     ctx,
     kept,
@@ -207,6 +210,7 @@ export async function mergeCustomers(
   )
   const consent = await mergedConsent(ctx, kept, merged)
   await moveMergedRows(ctx, kept.id, merged.id)
+  await takeDuplicatePoints(ctx, kept.id, duplicatePoints, author, now)
 
   // The stub first: the email is unique per store, so it leaves the merged record before the
   // kept one can take it.

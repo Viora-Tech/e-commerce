@@ -133,6 +133,8 @@ export default function RefundDialog({
   const toCredit = fromCredit || chosen === 'store_credit'
   // Wait for the original date before a store credit payment can go back.
   const loadingCredit = fromCredit && creditBack === null
+  // Loyalty points go back with their own last day, so there is no date to pick for them.
+  const pointsOnly = fromCredit && creditBack?.spentPaise === 0 && creditBack.pointsPaise > 0
   const methodLabels = Object.fromEntries(HAND_METHODS.map((m) => [m, r.methods[m]])) as Record<
     HandMethod,
     string
@@ -214,7 +216,7 @@ export default function RefundDialog({
               />
             </Field>
           ) : null}
-          {toCredit ? (
+          {toCredit && !pointsOnly ? (
             <StoreCreditExpiryField
               id="refund-credit-expires"
               value={expiresOn}

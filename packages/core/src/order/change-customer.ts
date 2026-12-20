@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: moving an order to another customer — WHAT: `moveOrderToCustomer` (order page › Customer › "Change customer", and the contact edit's "also move this order to them") re-points one order, and the rows that count it per customer (discount uses, affiliate commission), at another existing customer, with a timeline line on the order and on both customers / WHY: an order whose email staff corrected stays on the old record, so the shopper's account shows nothing; moving it is the fix that never merges two people by itself */
+/** SOURCE OF TRUTH: moving an order to another customer — WHAT: `moveOrderToCustomer` (order page › Customer › "Change customer", and the contact edit's "also move this order to them") re-points one order, and the rows that count it per customer (discount uses, waiting loyalty points, affiliate commission), at another existing customer, with a timeline line on the order and on both customers / WHY: an order whose email staff corrected stays on the old record, so the shopper's account shows nothing; moving it is the fix that never merges two people by itself */
 import {
   customer,
   customerAddress,
@@ -12,6 +12,7 @@ import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { recordCustomerChange } from '../customers/changes'
 import { decryptCustomerPhone } from '../customers/phone-crypto'
+import { moveOrderPoints } from '../loyalty/move-entries'
 import { updateOrderContact } from './contact'
 import { shippingAddressSettled } from './edit-rules'
 
@@ -134,6 +135,7 @@ export async function moveOrderToCustomer(
     .update(discountUsage)
     .set({ customerId: to.id })
     .where(eq(discountUsage.orderId, o.id))
+  if (o.customerId) await moveOrderPoints(ctx, o.id, o.customerId, to.id)
   // Affiliates app table, by name (core does not depend on the plugin; core migrations make it).
   await ctx.tx.execute(
     sql`update affiliate_commission set customer_id = ${to.id} where store_id = ${ctx.storeId} and order_id = ${o.id}`,

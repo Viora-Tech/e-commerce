@@ -3,6 +3,7 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -40,6 +41,15 @@ export const LOYALTY_SOURCES = [
 
 /** `pending`: waiting to be credited. `credited`: on the balance. `cancelled`: never credited. */
 export const LOYALTY_STATUSES = ['pending', 'credited', 'cancelled'] as const
+
+/** How an order's points were worked out when it earned them. */
+export type LoyaltyEarnTerms = {
+  /** Points per ₹100 (a fraction only when worked out later for an entry made before 0314). */
+  pointsPer100: number
+  includeShipping: boolean
+  includeTaxes: boolean
+  excludeTags: string[]
+}
 
 const at = (name: string) => timestamp(name, { withTimezone: true })
 
@@ -86,6 +96,8 @@ export const loyaltyEntry = pgTable(
     multiplierBp: integer('multiplier_bp'),
     /** v2, order points: a campaign's fixed bonus added on top. */
     bonusPoints: integer('bonus_points'),
+    /** Order points: the earning rule fixed at delivery (0314); null on older entries. */
+    earnTerms: jsonb('earn_terms').$type<LoyaltyEarnTerms>(),
     createdAt: at('created_at').notNull().defaultNow(),
   },
   (t) => [

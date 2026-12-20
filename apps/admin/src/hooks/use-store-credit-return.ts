@@ -6,7 +6,10 @@ import { todayKey } from '@/lib/format-date'
 
 /** What the order spent in store credit, and the expiry to pre-fill when it goes back. */
 type StoreCreditReturnDefault = {
+  /** Without loyalty points: the expiry picked is for this part. */
   spentPaise: number
+  /** Paid with loyalty points: goes back as points with their own last day. */
+  pointsPaise: number
   /** `YYYY-MM-DD`, never before today (a past date cannot be picked); '' never expires. */
   expiresOn: string
 }
@@ -30,10 +33,10 @@ export function useStoreCreditReturn(orderId: string | null): StoreCreditReturnD
         if (!live) return
         const today = todayKey()
         const day = r.expiresOn && r.expiresOn < today ? today : (r.expiresOn ?? '')
-        setValue({ spentPaise: r.spentPaise, expiresOn: day })
+        setValue({ spentPaise: r.spentPaise, pointsPaise: r.pointsPaise, expiresOn: day })
       })
       .catch(() => {
-        if (live) setValue({ spentPaise: 0, expiresOn: '' })
+        if (live) setValue({ spentPaise: 0, pointsPaise: 0, expiresOn: '' })
       })
     return () => {
       live = false
