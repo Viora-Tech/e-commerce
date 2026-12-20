@@ -1,8 +1,8 @@
 # Koomerce merchant app (Expo)
 
-The store owner's phone app for iPhone and Android: Home, Orders (list and read-only order page),
-store switcher, Store tab, Products (list, product page, add stock by barcode or SKU). Search and
-Customers show "Coming soon" for now. Design:
+The store owner's phone app for iPhone and Android: Home, Orders, Products, Search, Store, plus
+shipping and packing, returns, customers, inbox, discounts, analytics, serial numbers, purchase
+orders and new-order alerts. Design:
 Figma admin file, page "Mobile app · Merchant", the V2 set.
 
 Stack: Expo + expo-router (routes in `src/app`), NativeWind (Tailwind classes), TanStack Query,
@@ -41,15 +41,22 @@ Windows may ask to let Node through the firewall the first time: allow it on pri
 Needs: an Expo account (free), an **Apple Developer** account (99 USD a year) for iPhone and a
 **Google Play Console** account (25 USD once) for Android.
 
+The project is linked (`extra.eas.projectId`, account `kuldeepsaini_2311`). EAS gets a small copy of
+the app, never the whole repo. The copy script puts in only the shared files the app uses:
+
 ```sh
-bunx eas-cli login
-bunx eas-cli init                      # links the project; then paste the id it prints into extra.eas.projectId in app.config.ts
-bunx eas-cli build --profile preview --platform android   # an .apk to install directly
-bunx eas-cli build --profile preview --platform ios       # needs the Apple account; installs via link
-bunx eas-cli build --profile production --platform all    # store builds
-bunx eas-cli submit --platform ios      # to TestFlight / App Store
-bunx eas-cli submit --platform android  # to Play Console (first upload is by hand in the console)
+bun apps/merchant/scripts/pack-for-eas.ts <new folder outside the repo>
+cd <that folder> && npm install
+export EAS_NO_VCS=1 EAS_PROJECT_ROOT="$PWD"
+npx eas-cli build --profile preview --platform android   # an .apk to install directly
+npx eas-cli build --profile preview --platform ios       # needs the Apple account; installs via link
+npx eas-cli build --profile production --platform all    # store builds
+npx eas-cli submit --platform ios      # to TestFlight / App Store
+npx eas-cli submit --platform android  # to Play Console (first upload is by hand in the console)
 ```
+
+New-order alerts on a built Android app also need Firebase
+(`docs/handoff/changes/2026-12-18-merchant-app-order-alerts.md`).
 
 Profiles (`eas.json`): `development` (a dev build with your own native code, run with
 `bun run start:dev-client`), `preview` and `production` (both call the live admin).

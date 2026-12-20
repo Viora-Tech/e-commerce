@@ -81,7 +81,7 @@ const config: ExpoConfig = {
   experiments: { typedRoutes: true },
   extra: {
     apiUrl: process.env.EXPO_PUBLIC_API_URL ?? null,
-    // After `eas init`, add here: eas: { projectId: '<the id it prints>' } (README › Builds).
+    eas: { projectId: 'de640c57-d760-43c1-a5d9-5f13b8931b1e' },
   },
 }
 
