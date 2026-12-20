@@ -46,6 +46,10 @@ const ALLOWLIST: AllowEntry[] = [
     reason: 'injects a <style> tag to preview an accent colour, not user input',
   },
   {
+    file: 'apps/storefront/src/app/-k/[storeId]/layout.tsx',
+    reason: 'the theme <style> we build ourselves, not user input',
+  },
+  {
     file: 'apps/storefront/src/app/-p/[storeId]/layout.tsx',
     reason: 'JSON-LD / theme <style> we build ourselves, not user input',
   },
