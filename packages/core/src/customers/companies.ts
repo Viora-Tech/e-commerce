@@ -2,6 +2,7 @@
 import type { CustomerAddress, StoreTx } from '@commerce/db'
 import { company, customer, order } from '@commerce/db'
 import { and, asc, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm'
+import { clearCompanyContracts } from '../contracts/service'
 import { companySpentSql } from './spent'
 
 /** The fields staff type on a company; the API has already checked the GSTIN. */
@@ -141,8 +142,12 @@ export async function updateCompany(
   return row ?? null
 }
 
-/** Deletes the company. Its contacts stay as customers, only unlinked; their orders are kept. */
-export async function deleteCompany(tx: StoreTx, id: string) {
+/**
+ * Deletes the company. Its contacts stay as customers, only unlinked; their orders are kept. One
+ * with a signed contract is refused (`ContractError`); its unsigned contracts go with it.
+ */
+export async function deleteCompany(tx: StoreTx, storeId: string, id: string) {
+  await clearCompanyContracts({ tx, storeId }, id)
   await tx.update(customer).set({ companyId: null }).where(eq(customer.companyId, id))
   const gone = await tx.delete(company).where(eq(company.id, id)).returning({ id: company.id })
   return { deleted: gone.length > 0 }

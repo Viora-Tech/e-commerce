@@ -2,6 +2,8 @@
 import {
   automationRun,
   cart,
+  companyContract,
+  companyContractSigner,
   cookieConsent,
   type customer,
   customerAddress,
@@ -195,6 +197,13 @@ export async function moveMergedRows(ctx: StoreContext, keptId: string, mergedId
   await tx.delete(customerSession).where(eq(customerSession.customerId, mergedId))
   await tx.delete(customerOtp).where(eq(customerOtp.customerId, mergedId))
   await tx.delete(customerLoginTicket).where(eq(customerLoginTicket.customerId, mergedId))
+
+  // Contracts with companies: the kept customer is the one who signs.
+  await tx
+    .update(companyContract)
+    .set({ signerCustomerId: keptId })
+    .where(eq(companyContract.signerCustomerId, mergedId))
+  await tx.delete(companyContractSigner).where(eq(companyContractSigner.customerId, mergedId))
 
   // Browse history: one row per product, so a product both looked at keeps the later look.
   await tx.execute(sql`

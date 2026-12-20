@@ -114,7 +114,7 @@ export const companiesRouter = {
   /** Deletes a company; its contacts stay as customers, only unlinked. */
   delete: can(permissions.CUSTOMERS_DELETE)
     .input(z.object({ id: z.uuid() }))
-    .handler(({ context, input }) => deleteCompany(context.tx, input.id)),
+    .handler(({ context, input }) => deleteCompany(context.tx, context.scope.storeId, input.id)),
 
   /** Links an existing customer to the company as a contact (moving them from any other company). */
   addContact: can(permissions.CUSTOMERS_WRITE)

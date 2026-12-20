@@ -113,6 +113,7 @@
     "./order-status": "./src/order/aggregate-status.ts",
     "./draft-number": "./src/order/draft-ref.ts",
     "./shopper-paid": "./src/payments/shopper-paid.ts",
+    "./contracts": "./src/contracts/client.ts",
     "./payment-terms": "./src/order/payment-terms.ts",
     "./order-edit-rules": "./src/order/edit-rules.ts",
     "./fulfillment-orders": "./src/order/fulfillment-orders.ts",

@@ -221,6 +221,10 @@ export const STOREFRONT_CACHE_EXEMPT: Record<string, string> = {
   invoice_version: LOG,
   // GST invoices (0311): delivery challans, seen only in the admin.
   delivery_challan: ADMIN,
+  // Contracts with companies (0313): the signing page reads the contract live, never cached.
+  company_contract: 'read only by the private signing link, which is never cached',
+  company_contract_event: LOG,
+  company_contract_signer: ADMIN,
   // Loyalty v2 (0270). The signed-out program (tiers, ways to earn, rewards, campaigns) is cached
   // for a minute by time in apps/storefront `lib/loyalty-view.ts`, not by this trigger; the rest
   // is one shopper's points, shown only on their own account pages and in the widget's API.
