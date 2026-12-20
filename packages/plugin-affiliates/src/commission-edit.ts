@@ -7,9 +7,8 @@ import {
   type CommissionRow,
   commissionForOrder,
   commissionLines,
-  goodsPaidPaise,
-  refundedForCommission,
 } from './commissions'
+import { goodsPaidPaise, lostForCommission } from './losses'
 import { getProgram, programOf } from './programs'
 import { affiliate, affiliateCommission } from './schema'
 import { withProgramRules } from './settings'
@@ -17,8 +16,8 @@ import { loadAffiliateSettings } from './store-settings'
 
 /**
  * `order.edited`: work the commission out again from the edited lines and totals, with the
- * program it was credited under, then take off what was refunded since (not the edit's own
- * refunds, `refundedForCommission`).
+ * program it was credited under, then take off what was refunded or came back since (not the
+ * edit's own refunds, `lostForCommission`).
  * - Pending and in no payout: rewritten in place, up or down (base, earned, commission).
  * - Approved, paid or in a payout: only ever lowered. Not in a payout yet, the TDS follows the
  *   smaller credit; in a payout, the difference becomes a clawback the next payout recovers.
@@ -52,7 +51,7 @@ export async function recomputeCommissionForEdit(
   const next = scaleForRefund(
     result.commissionPaise,
     goodsPaidPaise(o),
-    await refundedForCommission(tx, orderId),
+    await lostForCommission(tx, o),
   )
   const now = new Date()
   if (current.status === 'pending' && !current.payoutId) {

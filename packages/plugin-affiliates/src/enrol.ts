@@ -4,6 +4,7 @@ import { customer, order, type StoreTx } from '@commerce/db'
 import type { OrderLink, OrderLinkContext } from '@commerce/plugins'
 import { eq } from 'drizzle-orm'
 import { type AffiliateRow, affiliateForCustomer, applyAsAffiliate } from './affiliates'
+import { affiliateAwaitingEmail } from './link-account'
 import { defaultProgram, getProgram, type Program } from './programs'
 import { type AffiliateSettings, type CommissionRule, withProgramRules } from './settings'
 import { affiliateState } from './store-settings'
@@ -78,12 +79,21 @@ export async function enrolOffer(
   // A removed or archived program falls back to the default rather than dropping the invite.
   const program = chosen && !chosen.archivedAt ? chosen : await defaultProgram(tx, storeId)
   if (!program || program.archivedAt) return null
+  const existing = await affiliateForCustomer(tx, storeId, o.customerId)
+  if (!existing) {
+    const [c] = await tx
+      .select({ email: customer.email })
+      .from(customer)
+      .where(eq(customer.id, o.customerId))
+    // Added by the merchant already: they sign in to that record instead of joining again.
+    if (await affiliateAwaitingEmail(tx, storeId, c?.email ?? null)) return null
+  }
   return {
     orderId,
     customerId: o.customerId,
     program,
     settings: withProgramRules(settings, program.rules),
-    existing: await affiliateForCustomer(tx, storeId, o.customerId),
+    existing,
   }
 }
 

@@ -1,7 +1,7 @@
 /** SOURCE OF TRUTH: affiliate order matching — WHAT: which affiliate (and program) an order earns for / WHY: coupon, link and lifetime binding must be checked in one fixed order */
 import { order, type StoreTx } from '@commerce/db'
 import { and, asc, eq, isNull, ne, notInArray, or, type SQL, sql } from 'drizzle-orm'
-import { linkCodeIs } from './codes'
+import { couponCodeWas, linkCodeIs } from './codes'
 import { withinCookieWindow, withinLifetime } from './hold'
 import { programOf } from './programs'
 import { affiliate, affiliateCommission } from './schema'
@@ -81,7 +81,7 @@ async function matchedAffiliate(
   settings: StoreAffiliateSettings,
 ): Promise<Pick<Match, 'affiliate' | 'source'> | null> {
   if (o.discountCode) {
-    const a = await approvedAffiliateBy(tx, storeId, eq(affiliate.couponCode, o.discountCode))
+    const a = await approvedAffiliateBy(tx, storeId, couponCodeWas(o.discountCode, o.placedAt))
     if (a) return { affiliate: a, source: 'coupon' }
   }
   const ref = o.attribution?.ref

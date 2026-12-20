@@ -1,25 +1,21 @@
 /** SOURCE OF TRUTH: affiliate commissions — WHAT: which affiliate an order earns for, the hold, approval with TDS, reversals / WHY: order events (paid, delivered, cancelled, RTO, refund) all land here */
-import {
-  insertOutboxEvent,
-  ORDER_EDIT_REFUND_REASON,
-  phoneBlindIndex,
-  swappedNotReturned,
-} from '@commerce/core'
+import { insertOutboxEvent, phoneBlindIndex, swappedNotReturned } from '@commerce/core'
+import { SETTLED_PAYMENT_STATUSES } from '@commerce/core/order-status'
 import {
   address,
   collectionProduct,
   customerAddress,
   order,
   orderLine,
-  refund,
   type StoreTx,
   variant,
 } from '@commerce/db'
-import { and, asc, eq, gte, inArray, isNull, lte, ne, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm'
 import { orderRisk } from './blocklist'
 import { type CommissionLine, computeCommission, scaleForRefund, tierFor } from './commission'
 import { addressKey, type FraudFinding, phoneKey, selfReferral } from './fraud'
 import { canReverse, eligibleAt, isDue, type ReverseReason } from './hold'
+import { goodsPaidPaise, lostForCommission } from './losses'
 import { earlierOrders, matchAffiliate } from './match'
 import { affiliate, affiliateCommission } from './schema'
 import type { StoreAffiliateSettings } from './settings'
@@ -119,11 +115,34 @@ export async function commissionForOrder(
   return row ?? null
 }
 
+/** The order's commission, locked so a refund, a payout and a return never overwrite each other. */
+async function lockCommission(tx: StoreTx, orderId: string): Promise<CommissionRow | null> {
+  const [row] = await tx
+    .select()
+    .from(affiliateCommission)
+    .where(eq(affiliateCommission.orderId, orderId))
+    .for('update')
+  return row ?? null
+}
+
+/** Paid at checkout or since, or cash on delivery (paid at the door): the orders that can earn. */
+function earnsNow(
+  o: Pick<OrderRow, 'paymentMethod' | 'checkoutPaidAt' | 'paymentStatus'>,
+): boolean {
+  return (
+    o.paymentMethod === 'cod' ||
+    o.checkoutPaidAt !== null ||
+    SETTLED_PAYMENT_STATUSES.some((s) => s === o.paymentStatus)
+  )
+}
+
 /**
  * Credits an order to its affiliate, once. Runs on `order.paid` and again on
  * `order.delivered` (cash on delivery is paid at the door), so it is idempotent: an order
- * with a commission keeps it. Test, imported, draft and cancelled orders earn nothing; a
- * self-referral is recorded reversed so the merchant sees it, and nobody is emailed.
+ * with a commission keeps it. An order delivered before it is paid earns when it is paid. What
+ * was already refunded or came back (a COD order's other parcel) is taken off at once. Test,
+ * imported, draft and cancelled orders earn nothing; a self-referral is recorded reversed so the
+ * merchant sees it, and nobody is emailed.
  * `settings` are the store-wide ones; the rates come from the affiliate's program.
  */
 export async function creditOrder(
@@ -140,6 +159,7 @@ export async function creditOrder(
   if (!o || o.isTest || o.importedFrom || o.status === 'cancelled' || o.status === 'draft') {
     return null
   }
+  if (!earnsNow(o)) return null
   const match = await matchAffiliate(tx, storeId, o, settings)
   if (!match) return null
   const rules = match.settings
@@ -194,8 +214,18 @@ export async function creditOrder(
       commissionId: row.id,
       orderId,
     })
+    if ((await lostForCommission(tx, o)) > 0) return applyRefunds(tx, storeId, orderId)
   }
   return row
+}
+
+/** Whether the order, or at least one of its parcels, has reached the shopper. */
+export async function wasDelivered(tx: StoreTx, orderId: string): Promise<boolean> {
+  const [o] = await tx
+    .select({ at: order.deliveredAt, status: order.fulfillmentStatus })
+    .from(order)
+    .where(eq(order.id, orderId))
+  return Boolean(o?.at) || o?.status === 'delivered' || o?.status === 'partially_delivered'
 }
 
 /** Delivery starts the hold; a commission becomes payable `holdDays` later. */
@@ -239,7 +269,7 @@ export async function reverseCommission(
   orderId: string,
   reason: ReverseReason,
 ): Promise<CommissionRow | null> {
-  const current = await commissionForOrder(tx, orderId)
+  const current = await lockCommission(tx, orderId)
   if (!current || current.status === 'reversed') return null
   const inPayout = Boolean(current.payoutId)
   if (!inPayout && !canReverse(current.status)) return null
@@ -265,62 +295,33 @@ export async function reverseCommission(
 }
 
 /**
- * What a refund is measured against: the goods the shopper paid for, without shipping and a
- * payment-method fee. Refunds come off the goods first, so refunding every item reverses the
- * commission even when the shipping charge was kept.
- */
-export function goodsPaidPaise(
-  o: Pick<OrderRow, 'totalPaise' | 'shippingPaise' | 'paymentAdjustmentPaise'>,
-): number {
-  return Math.max(0, o.totalPaise - o.shippingPaise - Math.max(0, o.paymentAdjustmentPaise))
-}
-
-/**
- * Money refunded on the order that counts against the commission. An order edit's refunds do
- * not: the edit already lowered the order's total, and the commission is recomputed from the
- * edited lines (`commission-edit.ts`), so counting them would take the same money off twice.
- */
-export async function refundedForCommission(tx: StoreTx, orderId: string): Promise<number> {
-  const [r] = await tx
-    .select({ s: sql<number>`coalesce(sum(${refund.amountPaise}), 0)::int` })
-    .from(refund)
-    .where(
-      and(
-        eq(refund.orderId, orderId),
-        ne(refund.status, 'failed'),
-        sql`${refund.reason} is distinct from ${ORDER_EDIT_REFUND_REASON}`,
-      ),
-    )
-  return r?.s ?? 0
-}
-
-/**
- * A refund shrinks the commission by the share of the goods paid back; all of them reverses it.
+ * A refund shrinks the commission by the share of the goods paid back, a parcel that came back
+ * undelivered (RTO) by its share of them; losing all of them reverses it, with `reason`.
  */
 export async function applyRefunds(
   tx: StoreTx,
   storeId: string,
   orderId: string,
+  reason: 'refunded' | 'rto' = 'refunded',
 ): Promise<CommissionRow | null> {
-  const current = await commissionForOrder(tx, orderId)
+  const current = await lockCommission(tx, orderId)
   if (!current || current.status === 'reversed') return null
   if (!current.payoutId && !canReverse(current.status)) return null
   const [o] = await tx
     .select({
+      id: order.id,
       totalPaise: order.totalPaise,
       shippingPaise: order.shippingPaise,
       paymentAdjustmentPaise: order.paymentAdjustmentPaise,
+      paymentMethod: order.paymentMethod,
     })
     .from(order)
     .where(eq(order.id, orderId))
   const goods = o ? goodsPaidPaise(o) : 0
-  const refunded = await refundedForCommission(tx, orderId)
-  if (refunded > 0 && refunded >= goods) return reverseCommission(tx, storeId, orderId, 'refunded')
-  const next = Math.min(
-    current.commissionPaise,
-    scaleForRefund(current.earnedPaise, goods, refunded),
-  )
-  // Already in a payout: the part refunded since is recovered from the next payout.
+  const lost = o ? await lostForCommission(tx, o) : 0
+  if (lost > 0 && lost >= goods) return reverseCommission(tx, storeId, orderId, reason)
+  const next = Math.min(current.commissionPaise, scaleForRefund(current.earnedPaise, goods, lost))
+  // Already in a payout: the part lost since is recovered from the next payout.
   const clawback = current.payoutId ? current.commissionPaise - next : 0
   // Not in a payout yet: the TDS deducted at approval follows the smaller credit.
   const tdsPaise =
@@ -348,25 +349,33 @@ function lateReversal(o: Pick<OrderRow, 'status' | 'fulfillmentStatus' | 'paymen
   return null
 }
 
-/**
- * Approves every commission whose hold is over, deducting TDS for the financial year so far
- * (credit time). Re-reads each order first, so a cancel or return no hook saw still reverses.
- */
-/** How many commissions "Approve due now" would act on: pending, not flagged, hold over. */
+/** How many commissions "Approve due now" would act on: pending, not flagged, hold over, paid. */
 export async function countDueCommissions(tx: StoreTx, now = new Date()): Promise<number> {
   const [row] = await tx
     .select({ n: sql<number>`count(*)::int` })
     .from(affiliateCommission)
+    .innerJoin(order, eq(order.id, affiliateCommission.orderId))
     .where(
       and(
         eq(affiliateCommission.status, 'pending'),
         isNull(affiliateCommission.flag),
         lte(affiliateCommission.eligibleAt, now),
+        // `earnsNow`, in SQL.
+        or(
+          eq(order.paymentMethod, 'cod'),
+          isNotNull(order.checkoutPaidAt),
+          inArray(order.paymentStatus, [...SETTLED_PAYMENT_STATUSES]),
+        ),
       ),
     )
   return row?.n ?? 0
 }
 
+/**
+ * Approves every commission whose hold is over, deducting TDS for the financial year so far
+ * (credit time). Re-reads each order first, so a cancel or return no hook saw still reverses,
+ * and one on an order nobody has paid for waits.
+ */
 export async function approveDueCommissions(
   tx: StoreTx,
   storeId: string,
@@ -394,6 +403,8 @@ export async function approveDueCommissions(
         status: order.status,
         fulfillmentStatus: order.fulfillmentStatus,
         paymentStatus: order.paymentStatus,
+        paymentMethod: order.paymentMethod,
+        checkoutPaidAt: order.checkoutPaidAt,
       })
       .from(order)
       .where(eq(order.id, c.orderId))
@@ -404,6 +415,7 @@ export async function approveDueCommissions(
       if (await reverseCommission(tx, storeId, c.orderId, late)) counts.reversed++
       continue
     }
+    if (o && !earnsNow(o)) continue
     const [a] = await tx
       .select({ hasPan: affiliate.hasPan })
       .from(affiliate)

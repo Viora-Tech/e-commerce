@@ -6,8 +6,10 @@ import { discount, type StoreTx } from '@commerce/db'
 import { and, desc, eq, gte, ilike, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { blockedKinds, fraudIndex, payoutKeys, refreshReview } from './blocklist'
-import { ensureCoupon, linkCodeIs, recordCode } from './codes'
+import { linkCodeIs } from './codes'
+import { recordCode, switchCouponOn, syncCoupon } from './coupon'
 import { phoneKey } from './fraud'
+import { affiliateAwaitingEmail } from './link-account'
 import { defaultProgram, getProgram, programOf } from './programs'
 import { affiliate, affiliateClickDay, affiliateCommission, affiliatePayout } from './schema'
 import type { AffiliateSettings, AffiliateStatus } from './settings'
@@ -122,6 +124,13 @@ export async function applyAsAffiliate(
       .from(affiliate)
       .where(and(eq(affiliate.storeId, storeId), eq(affiliate.customerId, input.customerId)))
     if (existing) return existing
+    // The merchant added this email: the owner proves it and gets that record, not a second one.
+    if (await affiliateAwaitingEmail(tx, storeId, input.email)) {
+      throw new AffiliateError(
+        'AFFILIATE_EMAIL_UNPROVEN',
+        'Confirm your email to open your account',
+      )
+    }
   }
   const program = input.programId
     ? await getProgram(tx, input.programId)
@@ -188,13 +197,10 @@ export async function approveAffiliate(
     return current
   }
   const program = await programOf(tx, storeId, row)
-  const withCoupon = await ensureCoupon(tx, storeId, row, program.rules.coupon)
-  if (withCoupon.discountId) {
-    await tx
-      .update(discount)
-      .set({ status: 'active', updatedAt: new Date() })
-      .where(eq(discount.id, withCoupon.discountId))
-  }
+  const { coupon } = program.rules
+  const withCoupon = coupon.enabled
+    ? await switchCouponOn(tx, storeId, row, coupon)
+    : await syncCoupon(tx, storeId, row, coupon)
   await insertOutboxEvent(tx, storeId, 'affiliate.approved', { affiliateId: row.id })
   return withCoupon
 }

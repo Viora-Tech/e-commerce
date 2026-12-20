@@ -197,7 +197,8 @@ export function payoutKeys(details: {
 /**
  * Re-reads why an affiliate needs review: another affiliate of the store with the same PAN or
  * payee, or their phone, PAN or payee on the blocklist. Called when their payout details or
- * phone change; the merchant's "Looks fine" clears it until the next change.
+ * phone change; the merchant's "Looks fine" clears it until the next change. Without a phone in
+ * `extra` (a payout details save) a blocked phone found before stays.
  */
 export async function refreshReview(
   tx: StoreTx,
@@ -231,7 +232,8 @@ export async function refreshReview(
     pan: extra.pan ?? null,
     payee: extra.payee ?? null,
   })
-  if (blocked.has('phone')) reasons.push('blocked_phone')
+  const phoneHeld = extra.phone === undefined && row.reviewReasons.includes('blocked_phone')
+  if (blocked.has('phone') || phoneHeld) reasons.push('blocked_phone')
   if (blocked.has('pan')) reasons.push('blocked_pan')
   if (blocked.has('payee')) reasons.push('blocked_payee')
   await tx

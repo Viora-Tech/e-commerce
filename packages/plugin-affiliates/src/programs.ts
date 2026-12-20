@@ -3,7 +3,8 @@
 import { appSettingsOf, parseAppsSettings } from '@commerce/core'
 import { slugify } from '@commerce/core/catalog'
 import { discount, type StoreTx, store } from '@commerce/db'
-import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm'
+import { and, asc, eq, isNull, ne, type SQL, sql } from 'drizzle-orm'
+import { syncCoupon, syncProgramCoupons } from './coupon'
 import { affiliate, affiliateProgram } from './schema'
 import {
   AFFILIATES_ID,
@@ -188,7 +189,8 @@ export async function createProgram(
 
 /**
  * Saves a program's name, slug and rules. New rules apply to new orders only: a commission is
- * set when its order is placed. The program's affiliates' codes take its new discount.
+ * set when its order is paid (cash on delivery: delivered). The program's affiliates' codes take
+ * its new discount, and go off or on with its code switch.
  */
 export async function saveProgram(
   tx: StoreTx,
@@ -212,9 +214,13 @@ export async function saveProgram(
     .where(eq(affiliateProgram.id, id))
     .returning()
   if (!row) throw new AffiliateError('PROGRAM_NOT_FOUND', 'Program not found')
+  const inProgram = current.isDefault
+    ? sql`(${affiliate.programId} = ${id} or ${affiliate.programId} is null)`
+    : eq(affiliate.programId, id)
   if (JSON.stringify(rules.coupon) !== JSON.stringify(current.rules.coupon)) {
-    await syncCouponValues(tx, storeId, id, current.isDefault, rules.coupon)
+    await syncCouponValues(tx, storeId, inProgram, rules.coupon)
   }
+  await syncProgramCoupons(tx, storeId, inProgram, rules.coupon)
   return toProgram(row)
 }
 
@@ -222,13 +228,9 @@ export async function saveProgram(
 async function syncCouponValues(
   tx: StoreTx,
   storeId: string,
-  programId: string,
-  isDefault: boolean,
+  inProgram: SQL,
   coupon: ProgramRules['coupon'],
 ): Promise<void> {
-  const inProgram = isDefault
-    ? sql`(${affiliate.programId} = ${programId} or ${affiliate.programId} is null)`
-    : eq(affiliate.programId, programId)
   await tx
     .update(discount)
     .set({ ...couponDiscountFields(coupon), updatedAt: new Date() })
@@ -239,8 +241,8 @@ async function syncCouponValues(
 
 /**
  * Moves one affiliate to another program. Their pending commissions keep their amounts (set
- * when the order was placed); new orders earn under the new program, and their code takes the
- * new program's discount.
+ * when the order was credited); new orders earn under the new program, and their code takes the
+ * new program's discount and its code switch.
  */
 export async function setAffiliateProgram(
   tx: StoreTx,
@@ -254,7 +256,7 @@ export async function setAffiliateProgram(
     .update(affiliate)
     .set({ programId: p.id, updatedAt: new Date() })
     .where(eq(affiliate.id, affiliateId))
-    .returning({ discountId: affiliate.discountId })
+    .returning()
   if (!row) throw new AffiliateError('AFFILIATE_NOT_FOUND', 'Affiliate not found')
   if (row.discountId) {
     await tx
@@ -262,6 +264,7 @@ export async function setAffiliateProgram(
       .set({ ...couponDiscountFields(p.rules.coupon), updatedAt: new Date() })
       .where(and(eq(discount.id, row.discountId), eq(discount.storeId, storeId)))
   }
+  await syncCoupon(tx, storeId, row, p.rules.coupon)
 }
 
 /** Gives one affiliate their own default rate (null goes back to the program's). */

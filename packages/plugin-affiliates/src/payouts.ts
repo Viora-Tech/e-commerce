@@ -55,7 +55,8 @@ async function creditedThisYear(tx: StoreTx, now: Date): Promise<Map<string, num
 /**
  * Clawbacks not yet recovered, per affiliate: every clawback ever owed less what payouts
  * already took back. A ledger, not a per-row flag, so a commission refunded again after its
- * first clawback was recovered still owes the new part.
+ * first clawback was recovered still owes the new part. Only a commission in a paid payout owes
+ * anything: until the merchant marks the payout paid, no money went out to win back.
  */
 async function openClawbacks(tx: StoreTx): Promise<Map<string, number>> {
   const owed = await tx
@@ -64,7 +65,8 @@ async function openClawbacks(tx: StoreTx): Promise<Map<string, number>> {
       total: sql<number>`sum(${affiliateCommission.clawbackPaise})::int`,
     })
     .from(affiliateCommission)
-    .where(sql`${affiliateCommission.clawbackPaise} > 0`)
+    .innerJoin(affiliatePayout, eq(affiliatePayout.id, affiliateCommission.payoutId))
+    .where(and(eq(affiliatePayout.status, 'paid'), sql`${affiliateCommission.clawbackPaise} > 0`))
     .groupBy(affiliateCommission.affiliateId)
   const recovered = await tx
     .select({
@@ -198,7 +200,8 @@ export async function createPayouts(
     // the same moment (a double click) claims nothing, and the totals are what was claimed.
     const claimed = await tx
       .update(affiliateCommission)
-      .set({ payoutId: p.id, updatedAt: new Date() })
+      // A clawback on a commission in no payout is a leftover: it was never paid out.
+      .set({ payoutId: p.id, clawbackPaise: 0, updatedAt: new Date() })
       .where(
         and(
           eq(affiliateCommission.affiliateId, c.affiliateId),
@@ -245,7 +248,10 @@ export async function createPayouts(
   return made
 }
 
-/** The merchant paid it (UPI, bank transfer): its commissions become paid and the affiliate is told. */
+/**
+ * The merchant paid it (UPI, bank transfer): its commissions become paid and the affiliate is
+ * told. One reversed while the payout waited stays reversed; its clawback is owed from now on.
+ */
 export async function markPayoutPaid(
   tx: StoreTx,
   storeId: string,
@@ -262,7 +268,7 @@ export async function markPayoutPaid(
   await tx
     .update(affiliateCommission)
     .set({ status: 'paid', updatedAt: now })
-    .where(eq(affiliateCommission.payoutId, p.id))
+    .where(and(eq(affiliateCommission.payoutId, p.id), eq(affiliateCommission.status, 'approved')))
   await insertOutboxEvent(tx, storeId, 'affiliate.payout_paid', {
     affiliateId: p.affiliateId,
     payoutId: p.id,
@@ -270,16 +276,28 @@ export async function markPayoutPaid(
   return p
 }
 
-/** Undoes a pending payout; its commissions go back to waiting. */
+/**
+ * Undoes a pending payout; its commissions go back to waiting at what they are worth now. What a
+ * refund took off meanwhile was never paid, so nothing is owed for it, and the TDS follows the
+ * smaller commission. Clawbacks of earlier paid payouts it would have recovered are owed again.
+ */
 export async function cancelPayout(tx: StoreTx, payoutId: string): Promise<void> {
   const [p] = await tx
     .select()
     .from(affiliatePayout)
     .where(and(eq(affiliatePayout.id, payoutId), eq(affiliatePayout.status, 'pending')))
+    .for('update')
   if (!p) throw new AffiliateError('PAYOUT_NOT_PENDING', 'This payout is not waiting to be paid')
+  const { commissionPaise, clawbackPaise, tdsPaise, status } = affiliateCommission
   await tx
     .update(affiliateCommission)
-    .set({ payoutId: null, updatedAt: new Date() })
+    .set({
+      payoutId: null,
+      clawbackPaise: 0,
+      // A reversed commission's clawback holds all of it; else it is what came off.
+      tdsPaise: sql`case when ${clawbackPaise} > 0 then round(${tdsPaise}::numeric * ${commissionPaise} / (case when ${status} = 'reversed' then ${clawbackPaise} else ${commissionPaise} + ${clawbackPaise} end))::int else ${tdsPaise} end`,
+      updatedAt: new Date(),
+    })
     .where(eq(affiliateCommission.payoutId, p.id))
   await tx
     .update(affiliateCommission)

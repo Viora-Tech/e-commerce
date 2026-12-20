@@ -9,10 +9,10 @@ Affiliates is a built-in app. Install it from the [App store](/merchant-guide/ap
 
 ## How it works
 
-1. A shopper opens **/affiliate** on your store, signs in with their store account and applies. You can also add a creator yourself from **Affiliates → Add affiliate**.
+1. A shopper opens **/affiliate** on your store, signs in with their store account and applies. You can also add a creator yourself from **Affiliates → Add affiliate**; their dashboard opens when they sign in and prove that email (a code or link sent to it, or Google, Facebook or Apple with the same email).
 2. You approve them (or set a program's **New signups** to approve automatically). They get an email with their link (`yourstore.com/?ref=their-code`) and, if codes are on, a personal discount code.
-3. An order placed through the link, or with their code, earns them a commission on the sale after discounts (a prepaid payment offer counts as a discount), without GST, shipping or a COD fee. It shows as **On hold**.
-4. When the order is delivered, the hold period starts (your return window, 7 days unless you change it). If the order is cancelled, comes back undelivered (RTO) or is fully refunded first, the commission is reversed. A partial refund lowers it by the share of the goods paid back (shipping is not counted, so refunding every item reverses it).
+3. An order placed through the link, or with their code, earns them a commission on the sale after discounts (a prepaid payment offer counts as a discount), without GST, shipping or a COD fee. It shows as **On hold**. A prepaid order is recorded when it is paid, even if it was delivered first; a cash on delivery order when it is delivered, at the rates of that day.
+4. When the order is delivered, the hold period starts (your return window, 7 days unless you change it). If the order is cancelled, comes back undelivered (RTO) as a whole or is fully refunded first, the commission is reversed. A partial refund lowers it by the share of the goods paid back (shipping is not counted, so refunding every item reverses it). When one parcel of several comes back, only its share is taken off; sending that parcel out again before the order earns keeps the full commission.
 5. After the hold, the commission becomes **Ready to pay**. TDS is worked out at this point.
 6. On **Payouts**, choose **Create payouts**, download the bank file, pay through your bank or UPI, then **Mark paid** with the UTR. The affiliate is emailed.
 
@@ -32,7 +32,7 @@ Each program has:
 - **Order-value levels**: a different percent once an order passes a value, for example 12% on orders from ₹2,000. The value is the goods after discount, GST included, without shipping. The commission itself is still on the sale without GST. **Check a rate** shows both figures.
 - **Earns nothing**: products or collections that never earn commission. Their price is left out of the sale too.
 - **Tiers**: raise the percent once an affiliate's approved sales pass an amount.
-- **Discount codes**: each approved affiliate gets a code in **Discounts**, so your usual discount rules apply. Pausing an affiliate switches their code off.
+- **Discount codes**: each approved affiliate gets a code in **Discounts**, so your usual discount rules apply. Pausing an affiliate switches their code off. Turning codes off in a program stops its affiliates' codes at once; turning them on again brings the same codes back, and gives one to every approved affiliate who has none. A code you switched off yourself in **Discounts** stays off.
 - **Signup page**: the pitch and terms shown on that program's signup page.
 
 The order of rates on each product in an order: **Earns nothing**, then a product rate, then a collection rate, then the affiliate's own rate, then the order-value level, then the program's commission. A tier raises whichever percent applies last.
@@ -75,7 +75,7 @@ Suspicious commissions are **held**, not refused. They wait in **Commissions** w
 - **Unusual burst of orders on this code**: in 24 hours a code got more than 3× its usual day (at least 5 orders). Change the multiple in **Settings → Fraud checks**.
 - **Buyer is on your blocklist**.
 
-**Blocklist** (**Settings → Blocklist**): block an email, an email domain, a phone, an IP address, a PAN or a UPI ID / bank account. Blocked buyers' commissions are held. Blocked emails, domains and IPs cannot apply. An affiliate whose phone, PAN or payout account is blocked waits for your review.
+**Blocklist** (**Settings → Blocklist**): block an email, an email domain, a phone, an IP address, a PAN or a UPI ID / bank account. Blocked buyers' commissions are held. Blocked emails, domains and IPs cannot apply. An affiliate whose phone, PAN or payout account is blocked waits for your review; saving new payout details does not clear a blocked phone.
 
 **Needs review**: when two affiliates use the same PAN or the same UPI ID or bank account, both are marked for review. Their commissions keep counting, but their payouts wait. Open the affiliate, check, and choose **Looks fine**, or suspend them.
 
@@ -83,7 +83,7 @@ Suspicious commissions are **held**, not refused. They wait in **Commissions** w
 
 Each affiliate has a link code (`?ref=`) and a discount code. Open an affiliate to see both.
 
-- **Replace discount code**: for a code that leaked to a coupon site. The old code stops working at once and a new one is made. Their link stays the same.
+- **Replace discount code**: for a code that leaked to a coupon site. The old code stops working at once and a new one is made. Orders placed with the old code before that still earn. Their link stays the same.
 - **Their own code**: affiliates can ask for a code like their name in their dashboard. Approve or decline it on the affiliate's page. Approving changes their link and discount code; links they already posted keep earning.
 
 ## The signup page
@@ -131,6 +131,8 @@ In the [website builder](/merchant-guide/online-store/website-builder), **Add �
 ## Clawbacks
 
 If an order is refunded, cancelled or returned after its commission went into a payout, the commission is not taken out of that payout. The amount becomes a **clawback** and is subtracted from the affiliate’s next payout. A later refund on the same order adds to what is still owed. The Payouts page and the bank file show it.
+
+Only money you really paid is taken back. If you cancel a payout before paying it, its commissions return to **Ready to pay** at what they are worth after the refunds, and nothing is owed. If you mark a payout paid that holds a commission reversed in the meantime, that commission stays reversed and its amount is taken from the next payout, once.
 
 ## Messages
 
