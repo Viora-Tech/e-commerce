@@ -1,9 +1,11 @@
 import type { NewsletterState } from '@commerce/blocks/puck'
 import { resolveThemeVariantId } from '@commerce/core'
 import { addLineAction, cartCountAction } from '@/lib/cart-actions'
+import { requestCartWords } from '@/lib/cart-refusal'
 import { submitContact } from '@/lib/contact-actions'
 import { islandAction } from '@/lib/hono-island/actions'
 import { editorSectionsResponse } from '@/lib/liquid-editor-sections'
+import { CART_REFUSED_COOKIE } from '@/lib/liquid-shim'
 import { renderStaticLiquidSection } from '@/lib/liquid-static-section'
 import { requestPriceCents } from '@/lib/market-pricing'
 import { localizationAction, marketSuggestionAction } from '@/lib/market-switch'
@@ -66,18 +68,34 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
   if (action === 'cart-add') {
     const lines = await cartLines(req)
     if (lines.length === 0) return new Response('Choose a product', { status: 422 })
+    // Why it was refused, in the shopper's words; never the words of an error of ours.
+    let reason: string | null = null
     try {
       for (const line of lines.slice(0, 20)) {
         // Themes post the whole-number id they were shown; our cart wants the variant's UUID.
         const variantId = await inStore(storeId, (tx) => resolveThemeVariantId(tx, line.id))
         if (!variantId) throw new Error('unknown variant')
         const refused = await addLineAction(variantId, Math.min(line.quantity, 99))
-        if (refused) throw new Error(refused.error)
+        if (refused) {
+          reason = refused.error
+          break
+        }
       }
     } catch {
-      return wantsJson(req)
-        ? Response.json({ status: 422, description: 'Could not add this item' }, { status: 422 })
-        : backTo(req, null)
+      reason = (await requestCartWords()).failed
+    }
+    if (reason) {
+      // Shopify's shape: themes read `description` or `message`.
+      if (wantsJson(req)) {
+        return Response.json({ status: 422, message: reason, description: reason }, { status: 422 })
+      }
+      // A plain form post: back to its page, which shows the reason (`lib/liquid-shim.ts`).
+      const back = backTo(req, null)
+      back.headers.set(
+        'set-cookie',
+        `${CART_REFUSED_COOKIE}=${encodeURIComponent(reason)}; Path=/; Max-Age=60; SameSite=Lax`,
+      )
+      return back
     }
     return wantsJson(req)
       ? Response.json({ ok: true })

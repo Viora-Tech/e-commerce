@@ -18,6 +18,7 @@ import {
   NotLaunchedYet,
   NotSoldInMarket,
   OutOfStock,
+  PreorderLimitReached,
   PriceNotSet,
   VariantHidden,
 } from '../errors'
@@ -237,6 +238,8 @@ export async function getCart(ctx: StoreContext, cartId: string): Promise<CartVi
  * Add a variant, merging into an existing line. Price is snapshotted from the variant now.
  * `marketId` is the storefront's market for this request: the cart keeps it, and a market whose
  * catalog leaves the product out refuses it (Markets › Catalogs).
+ * Answers how many units went in: 0 when the line already holds the most it may (cart limit,
+ * pre-order limit), so the caller can say so.
  */
 export async function addToCart(
   ctx: StoreContext,
@@ -244,7 +247,7 @@ export async function addToCart(
   variantId: string,
   quantity = 1,
   options: { marketId?: string | null | undefined } = {},
-): Promise<void> {
+): Promise<number> {
   const [c] = await ctx.tx.select().from(cart).where(eq(cart.id, cartId))
   if (c?.status !== 'open') throw new CartNotOpen(cartId, ctx.storeId)
   const marketId = options.marketId ?? c.marketId
@@ -302,16 +305,17 @@ export async function addToCart(
   // Cart limit (#156): never more of one product than the store allows per cart.
   const room = await limitRoom(ctx, cartId, { productId: p.id, variantId, giftCard: p.isGiftCard })
   const next = room === null ? capped : Math.min(capped, room)
-  if (room !== null && next < 1 && !existing) {
+  if (room !== null && room < 1 && !existing) {
     const max = productCartLimit(await storeCartLimit(ctx), p.id) ?? 0
     throw new CartLimitExceeded(p.id, p.title, max, ctx.storeId)
   }
   if (existing) {
     // Already at the limit: the line stays as it is.
+    const held = Math.max(existing.quantity, next)
     await ctx.tx
       .update(cartLine)
       .set({
-        quantity: Math.max(existing.quantity, next),
+        quantity: held,
         unitPricePaise,
         // Added again at the price it shows now: no "sale ended" note any more.
         saleEndedFromPaise: null,
@@ -319,18 +323,20 @@ export async function addToCart(
         preorderCampaignId,
       })
       .where(eq(cartLine.id, existing.id))
-  } else {
-    if (next < 1) throw new OutOfStock(variantId, ctx.storeId)
-    await ctx.tx.insert(cartLine).values({
-      storeId: ctx.storeId,
-      cartId,
-      variantId,
-      quantity: next,
-      unitPricePaise,
-      preorder,
-      preorderCampaignId,
-    })
+    return held - existing.quantity
   }
+  // Only a pre-order limit leaves no room here (the cart limit threw above): full, not sold out.
+  if (next < 1) throw new PreorderLimitReached(variantId, ctx.storeId)
+  await ctx.tx.insert(cartLine).values({
+    storeId: ctx.storeId,
+    cartId,
+    variantId,
+    quantity: next,
+    unitPricePaise,
+    preorder,
+    preorderCampaignId,
+  })
+  return next
 }
 
 export async function setLineQuantity(

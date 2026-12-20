@@ -3,14 +3,16 @@
 import { cartUpsellDrawerContent as copy } from '../../data/cart-upsell-drawer'
 import { useFormatPaise } from '../../money-format'
 import Icon from '../icon'
-import { MUTED_TEXT } from './cart-upsell-styles'
-import type { DrawerAddon } from './cart-upsell-types'
+import { ERROR_TEXT, MUTED_TEXT } from './cart-upsell-styles'
+import type { DrawerAddon, DrawerRefusal } from './cart-upsell-types'
 
 type CartDrawerAddonsProps = {
   addons: DrawerAddon[]
   pending: boolean
   onAdd: (variantId: string) => void
   onRemove: (lineId: string) => void
+  /** The last add the cart refused: its reason shows by the button pressed. */
+  refused?: DrawerRefusal | null | undefined
 }
 
 /**
@@ -23,6 +25,7 @@ export default function CartDrawerAddons({
   pending,
   onAdd,
   onRemove,
+  refused,
 }: CartDrawerAddonsProps) {
   // Hooks
   const formatPaise = useFormatPaise()
@@ -62,6 +65,11 @@ export default function CartDrawerAddons({
                 <span className="tabular-nums">{formatPaise(a.pricePaise)}</span>
               </span>
               {a.description ? <span className={MUTED_TEXT}>{a.description}</span> : null}
+              {refused?.variantId === a.variantId ? (
+                <span className={ERROR_TEXT} role="alert">
+                  {refused.text}
+                </span>
+              ) : null}
             </span>
           </label>
         )

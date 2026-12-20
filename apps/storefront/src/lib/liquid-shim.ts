@@ -6,6 +6,9 @@
  *
  * - `/cart/add(.js)` → our cart (`/theme-actions/cart-add`), then the cart page (or, with the
  *   Cart drawer app live, our drawer).
+ *   Refused, the theme's script gets Shopify's 422 with the reason. A form with no place for it
+ *   (a product card, a sticky bar) is then posted for real by the theme: the reason is shown in
+ *   the form instead. After a plain form post it comes back in a cookie and shows the same way.
  * - `/cart.js` → our cart's count and total, in the fields themes read.
  * - `/cart/change.js`, `/cart/update.js`, `/cart/clear.js` → our cart page.
  * - `?section_id=` / `?sections=` (section rendering) → our renderer of the theme's
@@ -38,6 +41,10 @@
  */
 
 import { VIDEO_FALLBACK_SCRIPT } from './liquid-video-fallback'
+
+/** Why a plain `/cart/add` form post was refused, for the page it goes back to (a minute). */
+export const CART_REFUSED_COOKIE = 'wc_cart_refused'
+
 export type LiquidShimConfig = {
   /** No consent stored yet (or for an older banner version): the theme's banner may ask. */
   askConsent: boolean
@@ -90,8 +97,10 @@ export function shimPreview(headers: Headers | null): LiquidShimPreview | undefi
 
 export function liquidShim(config: LiquidShimConfig): string {
   return (
-    SHIM.replace('__CONFIG__', JSON.stringify(config).replace(/</g, '\\u003c')) +
-    VIDEO_FALLBACK_SCRIPT
+    SHIM.replaceAll('__COOKIE__', CART_REFUSED_COOKIE).replace(
+      '__CONFIG__',
+      JSON.stringify(config).replace(/</g, '\\u003c'),
+    ) + VIDEO_FALLBACK_SCRIPT
   )
 }
 
@@ -190,7 +199,42 @@ const SHIM = `(function () {
     try { return new URL(typeof input === 'string' ? input : input && input.url, location.href); }
     catch (e) { return null; }
   }
+  // The last refused add's reason, until the theme posts its form for real or adds again.
+  var refused = null;
+  function clearRefusal() {
+    refused = null;
+    document.querySelectorAll('[data-commerce-cart-refusal]').forEach(function (p) { p.remove(); });
+  }
+  function showRefusal(form, text) {
+    clearRefusal();
+    var p = document.createElement('p');
+    p.setAttribute('data-commerce-cart-refusal', '');
+    p.setAttribute('role', 'alert');
+    p.style.cssText = 'margin:0.5rem 0 0;flex-basis:100%;font-size:0.875rem;line-height:1.4;font-weight:600;color:inherit';
+    p.textContent = text;
+    form.appendChild(p);
+  }
+  var FormType = window.HTMLFormElement;
+  if (FormType) {
+    var submitForm = FormType.prototype.submit;
+    FormType.prototype.submit = function () {
+      var text = refused;
+      refused = null;
+      if (text && /\\/cart\\/add(\\.js)?(\\?|$)/.test(this.getAttribute('action') || '')) return showRefusal(this, text);
+      return submitForm.call(this);
+    };
+  }
+  function showReturnedRefusal() {
+    var kept = /(?:^|; )__COOKIE__=([^;]*)/.exec(document.cookie);
+    if (!kept) return;
+    document.cookie = '__COOKIE__=; path=/; max-age=0';
+    var form = document.querySelector('main form[action*="/cart/add"]') || document.querySelector('form[action*="/cart/add"]');
+    if (!form) return;
+    try { showRefusal(form, decodeURIComponent(kept[1])); } catch (e) { return; }
+    if (form.scrollIntoView) form.scrollIntoView({ block: 'center' });
+  }
   function addToCart(init) {
+    clearRefusal();
     var body = init && init.body;
     var headers = {};
     if (typeof body === 'string') headers['content-type'] = 'application/json';
@@ -199,7 +243,10 @@ const SHIM = `(function () {
     }).then(function (res) {
       if (res.ok && config.cartDrawer) { window.dispatchEvent(new CustomEvent('commerce:cart-added')); return res; }
       if (res.ok) { location.href = prefix + '/cart'; return pending(); }
-      return res;
+      if (res.status !== 422) return res;
+      // Read before the theme is answered, so its form post a moment later finds the reason.
+      return res.clone().json().then(function (body) { refused = (body && body.description) || null; })
+        .catch(function () {}).then(function () { return res; });
     });
   }
   function sectionUrl(url) {
@@ -326,6 +373,7 @@ const SHIM = `(function () {
   }
   window.__commerceBootTheme = function () {
     promoteSheets();
+    showReturnedRefusal();
     var parked = Array.prototype.slice.call(document.querySelectorAll('script[type="text/x-theme-deferred"]'));
     var now = parked.filter(function (node) { return !node.hasAttribute('data-theme-near'); });
     var near = parked.filter(function (node) { return node.hasAttribute('data-theme-near'); });

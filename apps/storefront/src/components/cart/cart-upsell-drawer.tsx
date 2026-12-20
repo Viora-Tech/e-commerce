@@ -7,8 +7,10 @@ import {
   CartDrawerView,
   cartUpsellDrawerContent as copy,
   type DrawerActions,
+  type DrawerAddSource,
   type DrawerData,
   type DrawerLook,
+  type DrawerRefusal,
   type DrawerTheme,
   pickShownUpsells,
 } from '@commerce/blocks/cart-upsell'
@@ -85,6 +87,8 @@ export default function CartUpsellDrawer({
   const [data, setData] = useState<DrawerData | null>(null)
   const [failed, setFailed] = useState(false)
   const [visible, setVisible] = useState(false)
+  // The last add the cart refused, shown by the button pressed.
+  const [refused, setRefused] = useState<DrawerRefusal | null>(null)
   const [pending, startTransition] = useTransition()
   // Upsell cards counted once per open (the analytics' "upsell views").
   const viewed = useRef(false)
@@ -142,6 +146,7 @@ export default function CartUpsellDrawer({
   // The theme editor's sample lines (`data.sample`) are a picture: nothing reaches a cart.
   const run = (work: () => Promise<unknown>) => {
     if (data?.sample) return
+    setRefused(null)
     startTransition(async () => {
       await work()
       await refresh()
@@ -149,8 +154,24 @@ export default function CartUpsellDrawer({
   }
 
   // Event handlers
+  // Refused: nothing changed, so the cards stay as they are (a new read may pick others) and the
+  // reason shows on the one pressed.
+  const handleAdd = (variantId: string, source?: DrawerAddSource) => {
+    if (data?.sample) return
+    setRefused(null)
+    startTransition(async () => {
+      const no = await (source
+        ? cartUpsellAddAction(variantId, source)
+        : addLineAction(variantId, 1)
+      ).catch(() => ({ error: '' }))
+      if (no) setRefused({ variantId, text: no.error || copy.offers.failed })
+      else await refresh()
+    })
+  }
+
   const handleClose = () => {
     setVisible(false)
+    setRefused(null)
     document.documentElement.classList.remove('cart-drawer-open')
     setTimeout(() => dialog.current?.close(), CLOSE_MS)
   }
@@ -171,8 +192,7 @@ export default function CartUpsellDrawer({
     onClose: handleClose,
     onQuantity: (lineId, quantity) => run(() => setQuantityAction(lineId, quantity)),
     onSwapVariant: (lineId, variantId) => run(() => swapLineVariantAction(lineId, variantId)),
-    onAdd: (variantId, source) =>
-      run(() => (source ? cartUpsellAddAction(variantId, source) : addLineAction(variantId, 1))),
+    onAdd: handleAdd,
     onApplyCode: handleApplyCode,
     onRemoveCode: () => run(() => removeDiscountAction()),
   }
@@ -197,6 +217,7 @@ export default function CartUpsellDrawer({
               data={data}
               pending={pending}
               onAdd={(variantId, source) => actions.onAdd(variantId, source)}
+              refused={refused}
             />
           ) : null
         }
@@ -209,6 +230,7 @@ export default function CartUpsellDrawer({
           pending={pending}
           actions={actions}
           prefix={prefix}
+          refused={refused}
         />
       </CartDrawerFrame>
     </dialog>

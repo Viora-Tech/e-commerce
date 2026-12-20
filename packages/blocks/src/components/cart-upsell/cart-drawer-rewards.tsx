@@ -4,13 +4,15 @@ import type { ReactNode } from 'react'
 import { cartUpsellDrawerContent as copy } from '../../data/cart-upsell-drawer'
 import { useFormatPaise } from '../../money-format'
 import Icon, { type IconName } from '../icon'
-import { MUTED_TEXT, SMALL_BUTTON } from './cart-upsell-styles'
-import type { DrawerRewards, DrawerTier } from './cart-upsell-types'
+import { ERROR_TEXT, MUTED_TEXT, SMALL_BUTTON } from './cart-upsell-styles'
+import type { DrawerRefusal, DrawerRewards, DrawerTier } from './cart-upsell-types'
 
 type CartDrawerRewardsProps = {
   rewards: DrawerRewards
   pending: boolean
   onAdd: (variantId: string) => void
+  /** The last add the cart refused: its reason shows by the button pressed. */
+  refused?: DrawerRefusal | null | undefined
 }
 
 const ICON: Record<DrawerTier['kind'], IconName> = {
@@ -33,7 +35,12 @@ function fill(template: string, remaining: string, reward: string): ReactNode[] 
  * once a gift tier is reached. Reached and applied come from the server, measured the way
  * checkout measures the goal.
  */
-export default function CartDrawerRewards({ rewards, pending, onAdd }: CartDrawerRewardsProps) {
+export default function CartDrawerRewards({
+  rewards,
+  pending,
+  onAdd,
+  refused,
+}: CartDrawerRewardsProps) {
   // Hooks
   const formatPaise = useFormatPaise()
 
@@ -111,6 +118,11 @@ export default function CartDrawerRewards({ rewards, pending, onAdd }: CartDrawe
         >
           {copy.addGift}
         </button>
+      ) : null}
+      {refused && refused.variantId === giftToAdd?.giftVariantId ? (
+        <p className={`${ERROR_TEXT} text-center`} role="alert">
+          {refused.text}
+        </p>
       ) : null}
       {outdone ? <p className={`${MUTED_TEXT} m-0 text-center`}>{copy.betterOffer}</p> : null}
     </div>
