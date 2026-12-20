@@ -8,8 +8,12 @@ export type PushSettings = Awaited<ReturnType<typeof api.mobileAuth.pushSettings
 export type PushSettingsInput = Omit<PushSettings, 'registered'>
 
 /** This phone's Order alerts, Sound and Only orders above (saved per signed-in phone). */
-export function usePushSettings() {
-  return useQuery({ queryKey: PUSH_SETTINGS_KEY, queryFn: () => api.mobileAuth.pushSettings() })
+export function usePushSettings(enabled = true) {
+  return useQuery({
+    queryKey: PUSH_SETTINGS_KEY,
+    queryFn: () => api.mobileAuth.pushSettings(),
+    enabled,
+  })
 }
 
 /** Saves the switches; the screen shows the new value at once and goes back if the save fails. */

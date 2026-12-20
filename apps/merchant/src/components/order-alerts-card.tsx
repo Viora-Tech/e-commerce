@@ -1,11 +1,11 @@
-import * as Notifications from 'expo-notifications'
-import { useEffect, useState } from 'react'
 import { Linking, Pressable, Text, View } from 'react-native'
 import { alertsCopy } from '@/data/alerts'
 import { alertsHi } from '@/data/hi/alerts'
+import { useKept } from '@/hooks/use-kept'
 import { type PushSettings, useSavePushSettings } from '@/hooks/use-push-settings'
+import { pushState, THIS_PHONE } from '@/lib/alert-state'
 import { useCopy } from '@/lib/copy'
-import { sendTestAlert } from '@/lib/order-alerts'
+import { registerForOrderAlerts, sendTestAlert } from '@/lib/order-alerts'
 import AlertAmountField from './alert-amount-field'
 import Divider from './divider'
 import PillButton from './pill-button'
@@ -19,13 +19,7 @@ export default function OrderAlertsCard({ saved }: OrderAlertsCardProps) {
   // Hooks
   const copy = useCopy(alertsCopy, alertsHi)
   const save = useSavePushSettings()
-  const [blocked, setBlocked] = useState(false)
-
-  useEffect(() => {
-    Notifications.getPermissionsAsync()
-      .then((p) => setBlocked(p.status === 'denied'))
-      .catch(() => undefined)
-  }, [])
+  const push = useKept(pushState, THIS_PHONE)
 
   // Helpers
   const persist = (next: Partial<PushSettings>) => {
@@ -45,15 +39,28 @@ export default function OrderAlertsCard({ saved }: OrderAlertsCardProps) {
     Linking.openSettings().catch(() => undefined)
   }
 
+  const handleTryAgain = () => {
+    registerForOrderAlerts(copy).then((result) => pushState.update(THIS_PHONE, () => result))
+  }
+
   // Render logic
   const off = !saved.alertsOn
 
   return (
     <TrayCard gapClass="gap-3.5">
-      {blocked ? (
+      {push === 'denied' ? (
         <Pressable accessibilityRole="button" onPress={handleOpenSettings} className="gap-0.5">
           <Text className="font-body text-note text-bad">{copy.blocked}</Text>
           <Text className="font-body-medium text-note text-ink underline">{copy.openSettings}</Text>
+        </Pressable>
+      ) : null}
+      {push === 'expoGo' ? (
+        <Text className="font-body text-note text-muted">{copy.expoGo}</Text>
+      ) : null}
+      {push === 'failed' ? (
+        <Pressable accessibilityRole="button" onPress={handleTryAgain} className="gap-0.5">
+          <Text className="font-body text-note text-bad">{copy.notRegistered}</Text>
+          <Text className="font-body-medium text-note text-ink underline">{copy.tryAgain}</Text>
         </Pressable>
       ) : null}
       <SwitchRow

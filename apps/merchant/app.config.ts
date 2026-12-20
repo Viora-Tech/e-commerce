@@ -1,8 +1,17 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import type { ExpoConfig } from 'expo/config'
 
 /** Said by iOS when the app first asks for the camera; Android shows its own words. */
 const CAMERA_REASON =
   'Koomerce uses the camera to scan product barcodes and to take product photos.'
+
+/**
+ * The Firebase file Android needs before it can get a push while the app is closed. It comes from
+ * the Firebase console, next to this file; without it the build still works, only those pushes do not.
+ */
+const GOOGLE_SERVICES = './google-services.json'
+const hasFirebase = existsSync(join(__dirname, GOOGLE_SERVICES))
 
 /**
  * The Koomerce merchant app. `extra.apiUrl` is the admin origin whose `/api/rpc` the app calls;
@@ -31,6 +40,7 @@ const config: ExpoConfig = {
   },
   android: {
     package: 'app.koomerce.merchant',
+    ...(hasFirebase ? { googleServicesFile: GOOGLE_SERVICES } : {}),
     edgeToEdgeEnabled: true,
     adaptiveIcon: {
       foregroundImage: './assets/images/adaptive-foreground.png',

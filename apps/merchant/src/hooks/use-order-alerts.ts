@@ -3,9 +3,11 @@ import { useRootNavigationState, useRouter } from 'expo-router'
 import { useEffect } from 'react'
 import { alertsCopy } from '@/data/alerts'
 import { alertsHi } from '@/data/hi/alerts'
+import { useAppActive } from '@/hooks/use-app-active'
 import { useAuth } from '@/hooks/use-auth'
 import { PUSH_SETTINGS_KEY } from '@/hooks/use-push-settings'
 import { STORES_KEY } from '@/hooks/use-stores'
+import { firstAnnounce, orderBanner, pushState, THIS_PHONE } from '@/lib/alert-state'
 import { api } from '@/lib/api'
 import { useCopy } from '@/lib/copy'
 import {
@@ -20,7 +22,7 @@ import { queryClient } from '@/lib/query-client'
 setForegroundHandler()
 
 /** The lists a new order shows up in. */
-function refreshOrderLists() {
+export function refreshOrderLists() {
   for (const key of [['orders'], ['home'], ['dashboard']]) {
     queryClient.invalidateQueries({ queryKey: key }).catch(() => undefined)
   }
@@ -39,8 +41,9 @@ async function openStoreOf(data: OrderPushData) {
 }
 
 /**
- * New-order alerts while signed in: saves this phone's push token, plays the coin and refreshes
- * the lists when an order arrives with the app open, and opens the order when its notification
+ * New-order alerts while signed in: saves this phone's push token (and tries again each time the
+ * app comes to the front until it worked, e.g. after notifications were allowed in the phone's
+ * settings), shows the banner, plays the coin and refreshes the lists when an order arrives with the app open, and opens the order when its notification
  * is tapped (also when the tap started the app).
  */
 export function useOrderAlerts() {
@@ -48,16 +51,22 @@ export function useOrderAlerts() {
   const copy = useCopy(alertsCopy, alertsHi)
   const router = useRouter()
   const navReady = Boolean(useRootNavigationState()?.key)
+  const active = useAppActive()
   const signedIn = status === 'signedIn'
   const channelName = copy.channelName
   const channelSilentName = copy.channelSilentName
 
   useEffect(() => {
-    if (!signedIn) return
-    registerForOrderAlerts({ channelName, channelSilentName }).then(() =>
-      queryClient.invalidateQueries({ queryKey: PUSH_SETTINGS_KEY }),
-    )
-  }, [signedIn, channelName, channelSilentName])
+    if (!signedIn) {
+      pushState.clear(THIS_PHONE)
+      return
+    }
+    if (!active || pushState.get(THIS_PHONE) === 'registered') return
+    registerForOrderAlerts({ channelName, channelSilentName }).then((result) => {
+      pushState.update(THIS_PHONE, () => result)
+      queryClient.invalidateQueries({ queryKey: PUSH_SETTINGS_KEY }).catch(() => undefined)
+    })
+  }, [signedIn, active, channelName, channelSilentName])
 
   useEffect(() => {
     if (!signedIn || !navReady) return
@@ -71,7 +80,13 @@ export function useOrderAlerts() {
     }
     const received = Notifications.addNotificationReceivedListener((n) => {
       const data = orderPushData(n)
-      if (!data) return
+      if (!data || !firstAnnounce(data.orderId)) return
+      const { title, body } = n.request.content
+      orderBanner.update(THIS_PHONE, () => ({
+        orderId: data.orderId,
+        title: title ?? '',
+        body: body ?? '',
+      }))
       if (data.sound) playOrderSound()
       refreshOrderLists()
     })

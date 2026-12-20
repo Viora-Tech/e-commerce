@@ -84,6 +84,10 @@ for (const name of APP_FILES.split(' ')) {
   })
 }
 
+// Android's closed-app alerts (app.config.ts); git-ignored, so it may not be there.
+const firebase = 'google-services.json'
+if (existsSync(`${app}/${firebase}`)) copyFileSync(`${app}/${firebase}`, `${out}/${firebase}`)
+
 const manifest = readJson(`${app}/package.json`)
 const dependencies = Object.fromEntries(npm)
 for (const name of Object.keys(manifest.dependencies)) {

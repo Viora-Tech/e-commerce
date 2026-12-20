@@ -5,15 +5,19 @@
  * The file names and channel ids here must match that file and app.config.ts.
  *
  * Expo Go cannot do all of it: on Android it gets no remote pushes at all, and neither Expo Go
- * plays the custom sound for a push. A development build (EAS) does both; see the handoff note
- * docs/handoff/changes/2026-12-18-merchant-app-order-alerts.md.
+ * plays the custom sound for a push. An Android build needs google-services.json and the Firebase
+ * key saved at Expo. With the app open, use-new-orders.ts finds new orders without any push. See
+ * docs/handoff/changes/2026-12-20-merchant-app-order-alerts-fix.md.
  */
 import { type AudioPlayer, createAudioPlayer } from 'expo-audio'
-import Constants from 'expo-constants'
+import Constants, { ExecutionEnvironment } from 'expo-constants'
 import * as Device from 'expo-device'
 import * as Notifications from 'expo-notifications'
 import { Platform } from 'react-native'
+import type { PushState } from './alert-state'
 import { api } from './api'
+
+const IN_EXPO_GO = Constants.executionEnvironment === ExecutionEnvironment.StoreClient
 
 export const ORDER_CHANNEL = 'orders'
 export const ORDER_CHANNEL_SILENT = 'orders-silent'
@@ -36,18 +40,18 @@ export function orderPushData(n: Notifications.Notification | undefined): OrderP
 }
 
 /**
- * While the app is open the alert still shows as a banner. Android only shows the banner when
- * the notification may sound, and its `orders` channel already plays the coin; iOS stays quiet
- * here and the app plays the coin itself (`playOrderSound`), so the sound is never doubled.
+ * With the app open, a new order shows the app's own banner and plays the coin there
+ * (use-order-alerts.ts), so the phone's banner and sound stay out of the way and nothing rings
+ * twice. Every other alert (the test) keeps the phone's banner.
  */
 export function setForegroundHandler(): void {
   Notifications.setNotificationHandler({
     handleNotification: async (n) => {
-      const data = orderPushData(n)
+      const newOrder = orderPushData(n) !== null
       return {
-        shouldShowBanner: true,
+        shouldShowBanner: !newOrder,
         shouldShowList: true,
-        shouldPlaySound: Platform.OS === 'android' && (data?.sound ?? true),
+        shouldPlaySound: false,
         shouldSetBadge: false,
       }
     },
@@ -56,9 +60,8 @@ export function setForegroundHandler(): void {
 
 let player: AudioPlayer | null = null
 
-/** The coin, played in the app (iOS foreground; Android's channel plays its own). */
+/** The coin, played by the app itself while it is open. */
 export function playOrderSound(): void {
-  if (Platform.OS === 'android') return
   try {
     player ??= createAudioPlayer(require('../../assets/sounds/order_coin.wav'))
     player.seekTo(0).catch(() => undefined)
@@ -126,17 +129,13 @@ function projectId(): string | undefined {
 /** The channel names Android shows in the app's notification settings, in the member's language. */
 export type ChannelNames = { channelName: string; channelSilentName: string }
 
-export type RegisterResult = 'registered' | 'denied' | 'unsupported'
-
 /**
  * Asks for permission (once), makes the channels, and saves this phone's Expo push token on the
- * server. Never throws: an emulator, Expo Go on Android or a missing EAS project id simply
- * means no remote push.
+ * server. Never throws; the answer says what stands in the way, and the Order alerts page shows it.
  */
-export async function registerForOrderAlerts(names: ChannelNames): Promise<RegisterResult> {
+export async function registerForOrderAlerts(names: ChannelNames): Promise<PushState> {
   try {
     await ensureChannels(names)
-    if (!Device.isDevice) return 'unsupported'
     let { status } = await Notifications.getPermissionsAsync()
     if (status === 'undetermined') {
       status = (await Notifications.requestPermissionsAsync()).status
@@ -145,6 +144,7 @@ export async function registerForOrderAlerts(names: ChannelNames): Promise<Regis
       await api.mobileAuth.removePushToken().catch(() => undefined)
       return 'denied'
     }
+    if (!Device.isDevice) return 'failed'
     const id = projectId()
     const { data: token } = await Notifications.getExpoPushTokenAsync(id ? { projectId: id } : {})
     await api.mobileAuth.registerPushToken({
@@ -152,7 +152,8 @@ export async function registerForOrderAlerts(names: ChannelNames): Promise<Regis
       platform: Platform.OS === 'ios' ? 'ios' : 'android',
     })
     return 'registered'
-  } catch {
-    return 'unsupported'
+  } catch (err) {
+    console.warn('order alerts: could not register this phone', err)
+    return IN_EXPO_GO ? 'expoGo' : 'failed'
   }
 }

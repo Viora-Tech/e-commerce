@@ -22,6 +22,16 @@ export const alertsCopy = {
   blocked: 'Notifications are off for Koomerce on this phone.',
   openSettings: 'Open settings',
   saveFailed: 'Could not save. Check your connection.',
+  expoGo:
+    'You are in Expo Go, so alerts come only while Koomerce is open. The installed app can also get them when it is closed.',
+  notRegistered:
+    'This phone could not be set up for alerts while the app is closed. They still come while it is open.',
+  tryAgain: 'Try again',
+  bannerTitle: 'New order #{number}',
+  bannerMany: '{n} new orders',
+  bannerBody: '{total} · {name}',
+  bannerView: 'View',
+  bannerHint: 'Opens the order',
   testButton: 'Try the alert',
   testBody: 'Plays the tune and shows a sample alert on this phone.',
   testTitle: 'New order #2481',
