@@ -1,10 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
+import { View } from 'react-native'
 import HomeBell from '@/components/home-bell'
+import HomeStart from '@/components/home-start'
 import HomeTodayCard from '@/components/home-today-card'
 import HomeTodoCard from '@/components/home-todo-card'
 import NextStepCard from '@/components/next-step-card'
+import OrderAlertsNotice from '@/components/order-alerts-notice'
 import PageHeader from '@/components/page-header'
 import Screen from '@/components/screen'
 import { homeHi } from '@/data/hi/home'
@@ -62,12 +65,20 @@ export default function HomeScreen() {
           }
         : { title: copy.calmTitle, body: copy.calmBody }
 
+  const actions = (
+    <View className="flex-row gap-2">
+      <HomeStart />
+      <HomeBell />
+    </View>
+  )
+
   return (
     <Screen
-      header={<PageHeader eyebrow={eyebrow} title={greeting} action={<HomeBell />} />}
+      header={<PageHeader eyebrow={eyebrow} title={greeting} action={actions} />}
       refreshing={refreshing}
       onRefresh={handleRefresh}
     >
+      <OrderAlertsNotice />
       <HomeTodayCard />
       <HomeTodoCard />
       {todos.data ? <NextStepCard eyebrow={copy.nextStep} {...next} /> : null}

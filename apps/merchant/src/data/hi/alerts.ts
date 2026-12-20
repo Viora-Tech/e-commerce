@@ -36,4 +36,10 @@ export const alertsHi: Overlay<typeof alertsCopy> = {
   saveFailed: 'सेव नहीं हुआ। इंटरनेट देखें।',
   channelName: 'नए ऑर्डर',
   channelSilentName: 'नए ऑर्डर (बिना आवाज़)',
+  metaBlocked: 'फ़ोन ने रोका है',
+  metaOpenOnly: 'सिर्फ़ ऐप खुला होने पर',
+  cannotTitle: 'ऑर्डर अलर्ट आप तक नहीं पहुंच सकते',
+  cannotBody: 'इस फ़ोन की सेटिंग्स में Koomerce के नोटिफ़िकेशन बंद हैं। ऐप बंद हो तो नए ऑर्डर पर आवाज़ नहीं आती।',
+  openOnlyTitle: 'अलर्ट सिर्फ़ ऐप खुला होने पर आते हैं',
+  openOnlyBody: 'यह फ़ोन सेट करने के लिए ऑर्डर अलर्ट खोलें',
 }

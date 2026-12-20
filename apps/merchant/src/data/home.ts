@@ -35,4 +35,12 @@ export const homeCopy = {
   calmTitle: 'All caught up',
   calmBody: 'Every paid order is shipped. New ones show up here.',
   salesHidden: 'Your role cannot see sales. Ask the owner if you need them.',
+  start: {
+    open: 'Start something new',
+    title: 'What do you want to start?',
+    order: 'New order',
+    product: 'Add a product',
+    code: 'Make a code',
+    stock: 'Scan stock in',
+  },
 }

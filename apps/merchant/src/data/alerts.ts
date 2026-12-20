@@ -38,4 +38,12 @@ export const alertsCopy = {
   testText: '₹2,499 · Asha (sample)',
   channelName: 'New orders',
   channelSilentName: 'New orders (silent)',
+  /** In a menu row: the phone blocks them, or only an open app rings. */
+  metaBlocked: 'Blocked by the phone',
+  metaOpenOnly: 'Only while open',
+  cannotTitle: 'Order alerts cannot reach you',
+  cannotBody:
+    'Notifications are off for Koomerce in this phone’s settings. New orders make no sound while the app is closed.',
+  openOnlyTitle: 'Alerts come only while the app is open',
+  openOnlyBody: 'Open Order alerts to set this phone up',
 }

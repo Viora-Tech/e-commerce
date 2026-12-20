@@ -8,8 +8,9 @@ type IconButtonProps = {
   icon: LucideIcon
   label: string
   onPress?: () => void
-  /** `page` floats on the page (headers); `card` is the quiet one inside a card. */
-  tone?: 'page' | 'card'
+  /** `page` floats on the page (headers); `card` is the quiet one inside a card;
+   * `strong` is the dark one that starts something new. */
+  tone?: 'page' | 'card' | 'strong'
   /** Something is waiting behind it, or is switched on. */
   dot?: boolean
 }
@@ -26,17 +27,18 @@ export default function IconButton({
   const { colors } = useTheme()
 
   // Render logic
-  const page = tone === 'page'
+  const strong = tone === 'strong'
+  const box = strong ? 'bg-strong' : tone === 'page' ? 'bg-surface' : 'bg-chip'
 
   return (
     <PressScale
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={page ? pillShadow(colors) : undefined}
-      className={`size-11 items-center justify-center rounded-full active:opacity-70 ${page ? 'bg-surface' : 'bg-chip'}`}
+      style={tone === 'card' ? undefined : pillShadow(colors)}
+      className={`size-11 items-center justify-center rounded-full active:opacity-70 ${box}`}
     >
-      <Icon size={19} color={colors.ink} strokeWidth={ICON_STROKE} />
+      <Icon size={19} color={colors[strong ? 'on-strong' : 'ink']} strokeWidth={ICON_STROKE} />
       {dot ? (
         <View
           pointerEvents="none"

@@ -11,6 +11,7 @@ import { firstAnnounce, orderBanner, pushState, THIS_PHONE } from '@/lib/alert-s
 import { api } from '@/lib/api'
 import { useCopy } from '@/lib/copy'
 import {
+  alertsBlocked,
   type OrderPushData,
   orderPushData,
   playOrderSound,
@@ -61,11 +62,15 @@ export function useOrderAlerts() {
       pushState.clear(THIS_PHONE)
       return
     }
-    if (!active || pushState.get(THIS_PHONE) === 'registered') return
-    registerForOrderAlerts({ channelName, channelSilentName }).then((result) => {
+    if (!active) return
+    const register = async () => {
+      // Once saved it stays saved, unless the phone's settings blocked alerts since.
+      if (pushState.get(THIS_PHONE) === 'registered' && !(await alertsBlocked())) return
+      const result = await registerForOrderAlerts({ channelName, channelSilentName })
       pushState.update(THIS_PHONE, () => result)
-      queryClient.invalidateQueries({ queryKey: PUSH_SETTINGS_KEY }).catch(() => undefined)
-    })
+      await queryClient.invalidateQueries({ queryKey: PUSH_SETTINGS_KEY })
+    }
+    register().catch(() => undefined)
   }, [signedIn, active, channelName, channelSilentName])
 
   useEffect(() => {

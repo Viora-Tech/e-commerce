@@ -58,6 +58,12 @@ export function setForegroundHandler(): void {
   })
 }
 
+/** True when the phone's settings no longer let this app show notifications. */
+export async function alertsBlocked(): Promise<boolean> {
+  const { status } = await Notifications.getPermissionsAsync()
+  return status !== 'granted'
+}
+
 let player: AudioPlayer | null = null
 
 /** The coin, played by the app itself while it is open. */
