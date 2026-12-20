@@ -63,6 +63,7 @@ import { isQuotable, useCheckoutShipping } from '@/lib/use-checkout-shipping'
 import { useCheckoutStep } from '@/lib/use-checkout-step'
 import { useCheckoutTender } from '@/lib/use-checkout-tender'
 import { useLenderVisibility } from '@/lib/use-lender-visibility'
+import { usePlaceLookup } from '@/lib/use-place-lookup'
 import { useUnavailableMethods } from '@/lib/use-unavailable-methods'
 import {
   type ChangeHandler,
@@ -313,6 +314,16 @@ export function useCheckoutForm(input: CheckoutFormInput) {
     // Forward is a new history entry, so the phone's Back comes back here (`useCheckoutStep`).
     if (move.to) go(move.to)
   }
+  /** Enter while the PIN code is looked up: go on when its city lands (`use-place-lookup.ts`). */
+  const lookup = usePlaceLookup(form, () => {
+    if (step === 'address') handleContinue()
+  })
+  /** The address step misses only what the lookup under way fills in. */
+  const awaitsPlace =
+    step === 'address' &&
+    lookup.finding &&
+    !addressFieldsOk &&
+    wrongFields.every((k) => k === 'city' || k === 'stateCode')
   /** Pay was stopped on a higher total or a sold-out item: read prices, shipping and gift cards again. */
   const refreshTotal = () => {
     router.refresh()
@@ -484,6 +495,10 @@ export function useCheckoutForm(input: CheckoutFormInput) {
     e.preventDefault()
     setExpressNote(null)
     if (applyTypedCode()) return
+    if (awaitsPlace) {
+      lookup.wait()
+      return
+    }
     if (step !== 'payment') {
       handleContinue()
       return
@@ -578,6 +593,7 @@ export function useCheckoutForm(input: CheckoutFormInput) {
     handleState,
     handleCountry,
     handlePlace,
+    handleFinding: lookup.setFinding,
     handlePickAddress,
     handleLeave,
     handleBusiness,

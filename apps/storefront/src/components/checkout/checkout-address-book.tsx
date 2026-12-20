@@ -95,6 +95,7 @@ export default function CheckoutAddressBook({ ck }: CheckoutAddressBookProps) {
       onPincode={ck.handlePincode}
       onState={ck.handleState}
       onPlace={ck.handlePlace}
+      onFinding={ck.handleFinding}
     />
   )
   const gst = ck.settings.gstin ? (
