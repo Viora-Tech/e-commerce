@@ -1,6 +1,6 @@
 'use client'
 
-import type { RichTextValue } from '@commerce/richtext'
+import { type RichTextValue, richTextKey } from '@commerce/richtext'
 import { CharacterLimitPlugin } from '@lexical/react/LexicalCharacterLimitPlugin'
 import { CheckListPlugin } from '@lexical/react/LexicalCheckListPlugin'
 import { LexicalComposer } from '@lexical/react/LexicalComposer'
@@ -59,7 +59,7 @@ function isSameDocument(
   b: RichTextValue | null | undefined,
 ): boolean {
   if (a === b) return true
-  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+  return richTextKey(a) === richTextKey(b)
 }
 
 /** Pushes an external `value` into the editor only when it differs from what the editor last emitted. */

@@ -9,6 +9,7 @@ export {
   isRichTextEmpty,
   parseRichText,
   plainTextToRichText,
+  richTextKey,
   richTextToPlainText,
 } from './text'
 export type {

@@ -9,6 +9,7 @@ export const snapmintPlugin = definePlugin({
   kind: 'connection',
   category: 'payments',
   company: 'Snapmint',
+  tested: true,
   description:
     'Cardless EMI at checkout: shoppers pay in instalments on UPI or a debit card, no credit card needed.',
   listing: {

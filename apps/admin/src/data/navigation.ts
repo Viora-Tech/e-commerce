@@ -71,6 +71,7 @@ const INBOX_NAV: NavItem = {
   href: routes.salesChannels.inbox(),
   label: 'Inbox',
   icon: MessageSquare,
+  appId: 'inbox',
   permission: permissions.INBOX_READ,
   countKind: 'unread',
   children: [
