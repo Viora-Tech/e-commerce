@@ -15,6 +15,10 @@ let logs: ReturnType<typeof nextLogInstrumentation> | undefined
 export async function register() {
   const env = loadEnv(process.env)
   if (process.env.NEXT_RUNTIME === 'nodejs') {
+    // Node gives up on each IPv4 address after 250 ms, then tries IPv6, which the server does not
+    // have: one slow connection made the whole call fail ("Could not reach Google").
+    const { setDefaultAutoSelectFamilyAttemptTimeout } = await import('node:net')
+    setDefaultAutoSelectFamilyAttemptTimeout(2_000)
     // Fail at boot, not on a merchant's first webhook page: production needs the worker's
     // public URL (never the localhost fallback). Skipped while `next build` runs.
     if (process.env.NEXT_PHASE !== 'phase-production-build') workerPublicUrl(env)
