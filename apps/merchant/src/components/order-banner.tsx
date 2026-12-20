@@ -35,14 +35,15 @@ export default function OrderBanner() {
     return () => clearTimeout(timer)
   }, [shown])
 
-  // Early returns
-  if (!shown) return null
-
   // Event handlers
   const handleOpen = () => {
+    if (!shown) return
     hide()
     router.push({ pathname: '/order/[id]', params: { id: shown.orderId } })
   }
+
+  // Early returns
+  if (!shown) return null
 
   return (
     <Animated.View
