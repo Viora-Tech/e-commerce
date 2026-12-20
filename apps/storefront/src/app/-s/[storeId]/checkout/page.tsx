@@ -78,11 +78,13 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
   }
   const cartId = buyNowCartId ?? session?.cartId ?? (await readCartId())
   const cart = cartId ? await inStore(storeId, (tx) => getCart({ storeId, tx }, cartId)) : null
-  // A cart whose order waits for another way to pay (its gateway refused the store's keys) opens
-  // again here: the next Pay writes that same order (`order/checkout-reopen.ts`).
+  // A cart whose order waits for another way to pay (its gateway refused the store's keys, or the
+  // shopper came back from it unpaid) opens again here: the next Pay writes that same order
+  // (`order/checkout-reopen.ts`).
   const reopened =
-    cart?.status === 'converted' &&
-    (await inStore(storeId, (tx) => cartAwaitsAnotherMethod({ storeId, tx }, cart.id)))
+    cart?.status === 'converted'
+      ? await inStore(storeId, (tx) => cartAwaitsAnotherMethod({ storeId, tx }, cart.id))
+      : null
   if (!cart || (cart.status !== 'open' && !reopened) || cart.lines.length === 0) redirect('/cart')
   // Checkout drop-off (Abandoned checkouts page): the first time this cart's checkout opened.
   // Never blocks the page.
@@ -235,6 +237,15 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
         emiMinPaise={emiMinPaise}
         emiOffers={emiOffers}
         pay={market.abroad ? null : pay}
+        returned={
+          reopened?.why
+            ? {
+                provider: reopened.provider,
+                why: reopened.why,
+                locale: requestHeaders.get(MARKET_HEADERS.locale) ?? 'en',
+              }
+            : null
+        }
         signIn={{ methods: signIn.methods, checkout: signIn.checkout, options: signIn.options }}
       />
     </>

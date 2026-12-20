@@ -17,6 +17,7 @@ import type { StoreContext } from '../context'
 import type { ResolvedDiscount } from '../discounts/resolve'
 import type { GiftCardRedemption } from '../gift-cards/service'
 import type { FallbackTry } from '../payments/fallback'
+import type { ReturnedWhy } from '../payments/returned-unpaid'
 import type { PaymentRowStatus } from '../payments/transitions'
 import type { PreorderCampaignTerms } from '../preorder/campaigns'
 import type { resolvePreorderSettings } from '../preorder/settings'
@@ -236,8 +237,8 @@ export type State = {
   /** Kept as a draft until paid (`payments/checkout-drafts.ts`); null for an order at once. */
   draft: DraftPlan | null
   /**
-   * The cart's own order, written again on the same row: its gateway refused the store's keys
-   * and the shopper picked another way to pay (`order/checkout-reopen.ts`). Null otherwise.
+   * The cart's own order, written again on the same row: its gateway refused the store's keys, or
+   * the shopper came back from it unpaid, and they picked another way to pay (`order/checkout-reopen.ts`). Null otherwise.
    */
   rewrite: RewriteTarget | null
 }
@@ -249,8 +250,10 @@ export type RewriteTarget = {
   draftNumber: number | null
   /** An open checkout draft (#D57) rather than a numbered order. */
   wasDraft: boolean
-  /** The gateway that refused the keys. */
+  /** The gateway that was not paid. */
   failedProvider: string
+  /** Why the shopper came back unpaid; null when the gateway refused the store's keys. */
+  why: ReturnedWhy | null
 }
 
 /** How an unpaid checkout is saved as a draft. */

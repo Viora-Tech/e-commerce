@@ -3,6 +3,7 @@ import {
   payPath as buildPayPath,
   canPayAnotherWay,
   canViewOrder,
+  checkoutBackPath,
   GIFT_CARD_PROVIDER,
   installedApps,
   isSplitTender,
@@ -13,6 +14,7 @@ import {
   STORE_CREDIT_PROVIDER,
   storeCheckoutLook,
   storefrontOriginFor,
+  unpaidCheckoutAttempt,
   variantImageUrls,
   verifyOrderViewToken,
 } from '@commerce/core'
@@ -23,7 +25,7 @@ import { address, giftCard, order, orderLine, payment, shipment, withStore } fro
 import type { CheckoutSession } from '@commerce/payments'
 import type { Tracking } from '@commerce/shipping'
 import { desc, eq, inArray, sql } from 'drizzle-orm'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { after } from 'next/server'
 import ExperimentBeacon from '@/components/analytics/experiment-beacon'
 import GooglePurchase from '@/components/analytics/google-purchase'
@@ -43,6 +45,7 @@ import { shopperParcels } from '@/lib/parcels'
 import { payAnotherWayAction } from '@/lib/payment-actions'
 import { payOnlineGateway } from '@/lib/payments'
 import { balanceView, storePreorderPolicy } from '@/lib/preorder'
+import { BACK_QUERY, WAIT_QUERY } from '@/lib/returned-payment'
 import { abPurchaseMeasured } from '@/lib/rollout-ab'
 import { inStore } from '@/lib/store-context'
 
@@ -51,8 +54,11 @@ const OPEN_STATUSES: ReadonlySet<string> = new Set(OPEN_ATTEMPT_STATUSES)
 
 type Params = {
   params: Promise<{ storeId: string; number: string }>
-  /** `again=1`: the shopper checked out the same items again and is on their open draft. */
-  searchParams: Promise<{ t?: string; again?: string }>
+  /**
+   * `again=1`: the shopper checked out the same items again and is on their open draft.
+   * `back=1`, `wait=1`: from a gateway's page, unpaid or still to confirm (`returned-payment.ts`).
+   */
+  searchParams: Promise<{ t?: string; again?: string; back?: string; wait?: string }>
 }
 
 export default async function ThankYouPage({ params, searchParams }: Params) {
@@ -145,11 +151,16 @@ export default async function ThankYouPage({ params, searchParams }: Params) {
       o.fulfillmentStatus === 'unfulfilled'
     const canPayOnline =
       transferOpen || codAsked ? !!(await payOnlineGateway(tx, storeId, o.isTest)) : false
-    // Snapmint did not take it: the same order can go to the store's other gateway.
+    // A cart's checkout not paid yet opens again, with every way to pay.
+    const canReopen = unpaidCheckoutAttempt(o, [...pays].sort(newest)) !== null
+    // Snapmint did not take a staff order: the same order can go to the store's other gateway.
     const canPayAnother =
-      canPayAnotherWay(o, pay) && !!(await payOnlineGateway(tx, storeId, o.isTest, pay?.provider))
+      !canReopen &&
+      canPayAnotherWay(o, pay) &&
+      !!(await payOnlineGateway(tx, storeId, o.isTest, pay?.provider))
     return {
       canPayOnline,
+      canReopen,
       canPayAnother,
       codPayOnline: codAsked && canPayOnline,
       // A replacement, all store credit or a staff order: Meta hears of no Purchase from here
@@ -201,6 +212,9 @@ export default async function ThankYouPage({ params, searchParams }: Params) {
       env.SETTINGS_SECRET,
     )
   const payToken = tokenFits ? token : orderViewToken(data.order.id, env.SETTINGS_SECRET)
+  const checkoutPath = data.canReopen ? checkoutBackPath(data.order.number, payToken) : null
+  // Back from a gateway's page unpaid, on a return it did not sign: this page knew the shopper.
+  if (checkoutPath && query[BACK_QUERY] === '1') redirect(checkoutPath)
   // Cart drawer & upsells app: add to this order in one tap (unpaid cash on delivery only).
   const cartDrawer = isDraft ? null : await requestCartDrawer(storeId)
   const postPurchase = cartDrawer?.config.postPurchase.enabled
@@ -260,12 +274,15 @@ export default async function ThankYouPage({ params, searchParams }: Params) {
         canPayOnline={data.canPayOnline}
         codPayOnline={data.codPayOnline}
         another={
-          data.canPayAnother ? (
+          checkoutPath ? (
+            <ChooseAnotherPayment href={checkoutPath} />
+          ) : data.canPayAnother ? (
             <ChooseAnotherPayment
               action={payAnotherWayAction.bind(null, data.order.number, payToken)}
             />
           ) : null
         }
+        paidAtGateway={query[WAIT_QUERY] === '1'}
         checkedOutAgain={isDraft && query.again === '1'}
         extra={
           postPurchase ? (

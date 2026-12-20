@@ -42,6 +42,27 @@ export function preselectedPayment(
   return offered.includes(id) ? id : null
 }
 
+/** Ways to pay checkout never moves a shopper to by itself: EMI adds a fee, cash is a choice. */
+const ASKED_FOR_ONLY: ReadonlySet<string> = new Set(['snapmint', 'cod', 'manual'])
+
+/**
+ * The way to pay checkout opens on: the plan picked (`?pay=`), or, back from a payment that did
+ * not go through, another gateway on offer. With no other gateway, a lender that failed gives
+ * way to whatever else there is; a gateway stays picked, to try again. Null: the usual default,
+ * or what this tab had.
+ */
+export function openingPayment(
+  pay: CheckoutPay | null | undefined,
+  failed: string | null | undefined,
+  offered: readonly string[],
+): string | null {
+  const picked = preselectedPayment(pay, offered)
+  if (picked || !failed) return picked
+  const others = offered.filter((id) => id !== failed)
+  const gateway = others.find((id) => !ASKED_FOR_ONLY.has(id))
+  return gateway ?? (failed === 'snapmint' ? (others[0] ?? null) : null)
+}
+
 /**
  * Card EMI asked for: Razorpay's own window should open on EMI (`razorpay-emi-first.ts`). Kept in
  * this tab's session storage between the checkout form and the pay page, which open on the same

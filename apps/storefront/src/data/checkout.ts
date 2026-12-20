@@ -158,19 +158,19 @@ export const thankYouContent = {
 
 /** The page that opens Razorpay or Cashfree's own payment window. */
 export const payClientContent = {
-  heading: (number: number) => `Order #${number}`,
+  heading: (ref: string) => `Order #${ref}`,
   state: {
     loading: 'Opening secure payment.',
     ready: 'Complete the payment in the window.',
     confirming: 'Confirming your payment.',
     failed: 'The payment could not be verified. You can try again.',
-    dismissed: 'Payment window closed. Your order is saved; pay when ready.',
+    leaving: 'Taking you back to checkout.',
   },
   tryAgain: 'Try again',
   back: 'Back to your order',
   /** What closing the window means, under Try again. */
   saved: 'Nothing was charged. Your order is held for a little while; pay now or come back to it.',
-  otherWays: 'See your order and other ways to pay',
+  otherWays: 'Choose another way to pay',
   continueShopping: 'Continue shopping',
   paidWith: (provider: string) => `Paying with ${provider}`,
   providers: {
@@ -271,7 +271,11 @@ export const checkoutContent = {
     emi: 'EMI and pay later',
   } as Record<string, string>,
   /** The payment gateways by brand: a gateway's option is titled with it. */
-  gatewayBrands: { razorpay: 'Razorpay', cashfree: 'Cashfree' } as Record<string, string>,
+  gatewayBrands: {
+    razorpay: 'Razorpay',
+    cashfree: 'Cashfree',
+    snapmint: 'Snapmint',
+  } as Record<string, string>,
   /** Decentro's UPI option wears its name chip too; it is not a card gateway. */
   upiBrand: 'Decentro',
   /** What each way to pay is called and what it does, by provider. */

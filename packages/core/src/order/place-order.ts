@@ -363,7 +363,7 @@ export async function placeOrder(
   log?: WorkflowLog,
 ): Promise<PlaceOrderResult> {
   const replay = await lockCartOrReplay(ctx, input.cartId)
-  // The cart's order whose gateway refused the store's keys: placed again on the same row with
+  // The cart's order whose gateway refused the store's keys, or left unpaid: placed again on the same row with
   // the way to pay the shopper picked now, never a second order (`order/checkout-reopen.ts`).
   const rewrite = replay ? await orderAwaitingAnotherMethod(ctx, { orderId: replay.orderId }) : null
   if (replay && !rewrite) return replay
@@ -431,7 +431,8 @@ export async function placeOrder(
     orderId: state.orderId,
     orderNumber: state.orderNumber,
     draftNumber: state.draft?.draftNumber ?? null,
-    resumedDraft: !!state.draft?.reuse,
+    // Paying another way for the same checkout is no second order: nothing to explain.
+    resumedDraft: !!state.draft?.reuse && !rewrite,
     attemptId: state.attemptId,
     paymentStatus: byCards ? 'captured' : 'created',
     session: byCards

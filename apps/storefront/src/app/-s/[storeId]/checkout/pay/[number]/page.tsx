@@ -1,5 +1,6 @@
 import { loadEnv } from '@commerce/config'
 import {
+  checkoutBackPath,
   orderRefWhere,
   orderViewToken,
   SPLIT_TENDER_PROVIDERS,
@@ -88,10 +89,11 @@ export default async function PayPage({ params, searchParams }: Params) {
         </p>
       ) : null}
       <PayClient
-        orderNumber={data.order.number}
+        orderRef={orderRef(data.order)}
         session={session}
         amountPaise={data.payment.amountPaise}
         thankYouPath={thankYou}
+        checkoutPath={checkoutBackPath(data.order.number, backToken)}
       />
     </CheckoutShell>
   )

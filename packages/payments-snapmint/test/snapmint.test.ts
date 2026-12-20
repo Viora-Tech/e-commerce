@@ -268,10 +268,15 @@ describe('return post', () => {
   it('names the attempt and says whether it is signed', () => {
     const p = new SnapmintProvider(config, vi.fn() as unknown as typeof fetch)
     const signed = Object.fromEntries(Object.entries(post()).map(([k, v]) => [k, String(v)]))
-    expect(p.parseReturn(signed)).toEqual({ providerRef: 'o1042_1a2b3c4d_2', verified: true })
+    expect(p.parseReturn(signed)).toEqual({
+      providerRef: 'o1042_1a2b3c4d_2',
+      verified: true,
+      succeeded: true,
+    })
     expect(p.parseReturn({ ...signed, status: 'failure' })).toEqual({
       providerRef: 'o1042_1a2b3c4d_2',
       verified: false,
+      succeeded: false,
     })
     expect(p.parseReturn({})).toBeNull()
   })

@@ -382,9 +382,12 @@ export interface PaymentProvider {
    * Optional: what the gateway posted back with the shopper on a `redirect` session's return
    * URL. Gives the attempt's reference and whether the post is signed by the gateway; null when
    * it names no attempt. The storefront's return route asks `confirm` for the status either way
-   * and opens the order page only for a signed return.
+   * and opens the order page only for a signed return. `succeeded`: the gateway says it was paid,
+   * so the shopper waits for the money to be confirmed instead of being sent back to checkout.
    */
-  parseReturn?(fields: Record<string, string>): { providerRef: string; verified: boolean } | null
+  parseReturn?(
+    fields: Record<string, string>,
+  ): { providerRef: string; verified: boolean; succeeded?: boolean } | null
 
   /**
    * Optional: re-check a verified webhook with the gateway before it is applied, and return

@@ -184,8 +184,13 @@ export function methodView(m: CheckoutMethod): MethodView {
   return { title: m.label, hint: null, icon: 'card', brand: null }
 }
 
-/** The gateways that process the money on this checkout, once each: ["Razorpay", "Cashfree"]. */
-export function processorNames(methods: CheckoutMethod[]): string[] {
+/**
+ * The gateways that process the money on this checkout, once each: ["Razorpay", "Cashfree"].
+ * Only the `picked` one when it is a gateway: the line beside Pay names who takes this payment.
+ */
+export function processorNames(methods: CheckoutMethod[], picked?: string): string[] {
+  const brand = methods.filter((m) => m.id === picked).map(gatewayBrand)[0]
+  if (brand) return [brand]
   return [...new Set(methods.flatMap((m) => gatewayBrand(m) ?? []))]
 }
 

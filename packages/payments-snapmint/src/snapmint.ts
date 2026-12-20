@@ -34,6 +34,7 @@ import {
   snapmintEventFromTruth,
   snapmintEventId,
   snapmintPaymentStatus,
+  snapmintPostSucceeded,
 } from './status'
 import { buildSnapmintVisibility, readSnapmintVisibility } from './visibility'
 
@@ -157,10 +158,13 @@ export class SnapmintProvider implements PaymentProvider {
     return { status: s.status, providerPaymentId: s.providerPaymentId }
   }
 
-  parseReturn(fields: Record<string, string>): { providerRef: string; verified: boolean } | null {
+  parseReturn(
+    fields: Record<string, string>,
+  ): { providerRef: string; verified: boolean; succeeded: boolean } | null {
     const providerRef = (fields.order_id ?? '').trim()
     if (!providerRef) return null
-    return { providerRef, verified: verifySnapmintChecksum(this.config, fields) }
+    const verified = verifySnapmintChecksum(this.config, fields)
+    return { providerRef, verified, succeeded: verified && snapmintPostSucceeded(fields) }
   }
 
   parseWebhook(input: {

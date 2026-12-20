@@ -38,7 +38,7 @@ import type { WorkflowStep } from '../workflow/run'
 import { paysOnlineAtCheckout } from './aggregate-status'
 import { upsertCheckoutCustomer } from './checkout-customer'
 import { CHECKED_OUT_AGAIN_NOTE } from './checkout-draft'
-import { PAID_ANOTHER_WAY_NOTE } from './checkout-reopen'
+import { PAID_AFTER_RETURN_NOTE, PAID_ANOTHER_WAY_NOTE } from './checkout-reopen'
 import { COURIER_REQUEST_TAG, cleanCourierRequest, courierRequestNote } from './courier-request'
 import { draftPlaceholder } from './draft-ref'
 import { createFulfillmentOrders, deleteFulfillmentOrders } from './fulfillment-orders'
@@ -417,7 +417,11 @@ export const createOrder: WorkflowStep<State> = {
       await ctx.tx.insert(orderNote).values({
         storeId: ctx.storeId,
         orderId: o.id,
-        body: rewrite ? PAID_ANOTHER_WAY_NOTE(input.paymentProvider.label) : CHECKED_OUT_AGAIN_NOTE,
+        body: !rewrite
+          ? CHECKED_OUT_AGAIN_NOTE
+          : rewrite.why
+            ? PAID_AFTER_RETURN_NOTE(input.paymentProvider.label)
+            : PAID_ANOTHER_WAY_NOTE(input.paymentProvider.label),
         author: 'system',
       })
     }
