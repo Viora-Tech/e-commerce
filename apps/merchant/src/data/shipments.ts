@@ -89,6 +89,7 @@ export const shipmentsCopy = {
     release: 'Release hold',
     cancelShipment: 'Cancel shipment',
     sendBack: 'Return to sender',
+    refund: 'Refund',
     pickup: 'Book pickup',
     holdBody: 'Nothing on this order can be shipped until you release the hold. Pick a reason.',
     reasons: {

@@ -6,6 +6,8 @@ type NoteFieldProps = {
   value: string
   placeholder?: string
   disabled?: boolean
+  /** The server's own limit for it. */
+  maxLength?: number
   onChange: (value: string) => void
 }
 
@@ -15,6 +17,7 @@ export default function NoteField({
   value,
   placeholder,
   disabled = false,
+  maxLength = 1000,
   onChange,
 }: NoteFieldProps) {
   // Hooks
@@ -32,7 +35,7 @@ export default function NoteField({
         placeholderTextColor={colors.muted}
         keyboardAppearance={scheme}
         multiline
-        maxLength={1000}
+        maxLength={maxLength}
         textAlignVertical="top"
         className="max-h-32 min-h-[4.5rem] rounded-field border border-line bg-surface p-3.5 font-body text-row text-ink"
       />

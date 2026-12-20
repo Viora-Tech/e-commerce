@@ -11,6 +11,7 @@ import {
   PackageX,
   Truck,
   Undo2,
+  Wallet,
 } from 'lucide-react-native'
 import { useState } from 'react'
 import { Text, View } from 'react-native'
@@ -43,6 +44,8 @@ type OrderActionsSheetProps = {
   actions: OrderAction[]
   /** Ways to somewhere else (customer, browser); they change nothing. */
   links: HeaderMenuItem[]
+  /** Opens the refund page; left out when there is nothing to refund or the role may not. */
+  onRefund?: () => void
   open: boolean
   onClose: () => void
 }
@@ -65,6 +68,7 @@ export default function OrderActionsSheet({
   order,
   actions,
   links,
+  onRefund,
   open,
   onClose,
 }: OrderActionsSheetProps) {
@@ -125,7 +129,7 @@ export default function OrderActionsSheet({
           >
             {fill(copy.title, { n: order.number })}
           </Text>
-          {actions.length > 0 ? (
+          {actions.length > 0 || onRefund ? (
             <TrayCard inset="list">
               {actions.map((action) => (
                 <MenuItem
@@ -136,6 +140,9 @@ export default function OrderActionsSheet({
                   onPress={() => setStep(action)}
                 />
               ))}
+              {onRefund ? (
+                <MenuItem icon={Wallet} label={copy.refund} red onPress={handleLink(onRefund)} />
+              ) : null}
             </TrayCard>
           ) : null}
           {links.length > 0 ? (

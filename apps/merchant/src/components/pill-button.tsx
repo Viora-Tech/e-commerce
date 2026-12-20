@@ -1,4 +1,4 @@
-import { ArrowUpRight } from 'lucide-react-native'
+import { ArrowUpRight, type LucideIcon } from 'lucide-react-native'
 import { ActivityIndicator, Text, View } from 'react-native'
 import { useTheme } from '@/hooks/use-theme'
 import type { Palette } from '@/lib/palette'
@@ -13,6 +13,8 @@ type PillButtonProps = {
   size?: 'large' | 'small'
   /** The arrow in a circle at the end (Figma V2 "Create shipment"). */
   arrow?: boolean
+  /** Another icon in that circle (refund, WhatsApp); needs `arrow`. */
+  icon?: LucideIcon
   busy?: boolean
   disabled?: boolean
   /** A light tap on the phone when pressed (send code, verify, order actions). */
@@ -60,6 +62,7 @@ export default function PillButton({
   tone = 'accent',
   size = 'large',
   arrow = false,
+  icon: Icon = ArrowUpRight,
   busy = false,
   disabled = false,
   haptic = false,
@@ -96,7 +99,7 @@ export default function PillButton({
         <ActivityIndicator color={colors[INK[tone]]} className="ml-2" />
       ) : arrow ? (
         <View className={`size-10 items-center justify-center rounded-full ${CIRCLE[tone]}`}>
-          <ArrowUpRight size={18} color={colors[FILL[tone]]} strokeWidth={ICON_STROKE} />
+          <Icon size={18} color={colors[FILL[tone]]} strokeWidth={ICON_STROKE} />
         </View>
       ) : null}
     </PressScale>

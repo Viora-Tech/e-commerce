@@ -90,6 +90,7 @@ export const shipmentsHi: Overlay<typeof shipmentsCopy> = {
     release: 'रोक हटाएँ',
     cancelShipment: 'शिपमेंट रद्द करें',
     sendBack: 'पार्सल वापस मँगाएँ',
+    refund: 'रिफ़ंड',
     pickup: 'पिकअप बुक करें',
     holdBody: 'रोक हटाने तक इस ऑर्डर का कुछ भी नहीं भेजा जा सकेगा। कारण चुनें।',
     reasons: {

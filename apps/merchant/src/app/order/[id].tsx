@@ -26,6 +26,7 @@ import { openAdmin } from '@/lib/contact'
 import { fill, useCopy } from '@/lib/copy'
 import { clock, daysAgo, shortDate } from '@/lib/format'
 import { canCreateShipment, orderActions } from '@/lib/order-actions'
+import { canRefund } from '@/lib/refund-plan'
 
 /** One order (Figma V2): the hero, items and money, payment, shipping, timeline, and its actions. */
 export default function OrderScreen() {
@@ -138,6 +139,11 @@ export default function OrderScreen() {
             order={o}
             actions={actions}
             links={links}
+            onRefund={
+              can('orders.refund') && canRefund(o)
+                ? () => router.push({ pathname: '/refund/[id]', params: { id } })
+                : undefined
+            }
             open={menu}
             onClose={() => setMenu(false)}
           />
