@@ -184,6 +184,9 @@ const READ_PATHS = new Set([
   'meilisearch.test',
   'shopifyImport.testConnection',
   'gstInvoices.bulkDownload',
+  // What a new contract can use, and what a signed one gives a new draft order: saves nothing.
+  'companyContracts.options',
+  'companyContracts.draftTerms',
   // What the "Make delivery challan" dialog starts with, saves nothing.
   'gstInvoices.challans.plan',
   // Joins the batch's labels into one PDF to print, saves nothing.
@@ -291,6 +294,7 @@ const SENSITIVE_PATHS: Record<string, string> = {
   'affiliates.blocklist.add': 'blocks buyers or affiliates (fraud list)',
   'affiliates.blocklist.remove': 'unblocks buyers or affiliates (fraud list)',
   'inbox.send': 'sends a message to a shopper',
+  'companyContracts.send': 'emails a contact a private link to sign a contract',
   'cartUpsell.publish': 'puts the cart drawer live and turns on its reward discounts (money)',
   'cartUpsell.activateCart': 'puts a cart drawer live and turns on its reward discounts (money)',
   'cartUpsell.createTest': 'starts a cart drawer A/B test that shoppers see at once',

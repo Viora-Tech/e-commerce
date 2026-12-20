@@ -32,9 +32,9 @@ describe('contract text', () => {
     expect(
       contractBlocks('1. Supply\r\nOne line\nand another\n\nNew part\n2. This is a sentence.'),
     ).toEqual([
-      { kind: 'heading', text: '1. Supply' },
-      { kind: 'text', text: 'One line\nand another' },
-      { kind: 'text', text: 'New part\n2. This is a sentence.' },
+      { key: 'heading-0', kind: 'heading', text: '1. Supply' },
+      { key: 'text-1', kind: 'text', text: 'One line\nand another' },
+      { key: 'text-2', kind: 'text', text: 'New part\n2. This is a sentence.' },
     ])
   })
 

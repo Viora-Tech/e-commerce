@@ -11,6 +11,7 @@ import { renderToBuffer } from '@react-pdf/renderer'
 import { zipSync } from 'fflate'
 import { PDFDocument } from 'pdf-lib'
 import { CHALLAN_COPIES, type ChallanSnapshot } from '../challan'
+import { type ContractSheet, contractElement, contractSheetText } from '../contract/contract-pdf'
 import { type Gstr3bSheet, gstr3bElement } from '../gstr3b-pdf/gstr3b-pdf'
 import { purchaseOrderElement } from '../purchase-order/purchase-order-pdf'
 import { documentElement, type TemplateProps } from '../templates'
@@ -60,6 +61,24 @@ export async function renderPurchaseOrderToBuffer(sheet: PurchaseOrderSheet): Pr
   const fontFamily = fontStack('inter', poSheetText(sheet))
   const buf = await renderToBuffer(purchaseOrderElement(sheet, fontFamily))
   return new Uint8Array(buf)
+}
+
+/** A company contract: the copy to read, or the signed copy with its signature. */
+export async function renderContractToBuffer(sheet: ContractSheet): Promise<Uint8Array> {
+  const dir = fontsDir()
+  registerFonts((file) => join(dir, file))
+  const fontFamily = fontStack('inter', contractSheetText(sheet))
+  const buf = await renderToBuffer(contractElement(sheet, fontFamily))
+  return new Uint8Array(buf)
+}
+
+/** `Supply-agreement-2027-signed.pdf`: letters and numbers only, so every system can save it. */
+export function contractFilename(name: string, signed: boolean): string {
+  const base = name
+    .replace(/[^A-Za-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80)
+  return `${base || 'contract'}${signed ? '-signed' : ''}.pdf`
 }
 
 /** The month's GSTR-3B outward-supply tables, to keep beside the portal. */

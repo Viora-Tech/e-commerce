@@ -15,6 +15,7 @@ import type { CustomerAddress } from '@commerce/db'
 import { ORPCError } from '@orpc/server'
 import { z } from 'zod'
 import { can, SEARCH_MAX } from '../procedures'
+import { contractRefusal } from './company-contracts'
 
 /** The address shape a customer's default address uses (`CustomerAddress`). */
 const AddressSchema = z.object({
@@ -111,10 +112,12 @@ export const companiesRouter = {
       return row ?? notFound()
     }),
 
-  /** Deletes a company; its contacts stay as customers, only unlinked. */
+  /** Deletes a company; its contacts stay as customers, only unlinked. One with a signed contract is refused. */
   delete: can(permissions.CUSTOMERS_DELETE)
     .input(z.object({ id: z.uuid() }))
-    .handler(({ context, input }) => deleteCompany(context.tx, context.scope.storeId, input.id)),
+    .handler(({ context, input }) =>
+      contractRefusal(() => deleteCompany(context.tx, context.scope.storeId, input.id)),
+    ),
 
   /** Links an existing customer to the company as a contact (moving them from any other company). */
   addContact: can(permissions.CUSTOMERS_WRITE)

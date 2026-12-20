@@ -77,8 +77,9 @@ async function draftOrderCopy(
   return {
     id: draft.id,
     ref: orderRef(draft),
-    lines: lines.map((l) => ({
+    lines: lines.map((l, i) => ({
       ...l,
+      n: i + 1,
       title: l.title ?? '',
       variantTitle: shownVariantTitle(l.variantTitle),
     })),

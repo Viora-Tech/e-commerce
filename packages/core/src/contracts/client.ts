@@ -144,7 +144,8 @@ export function fillContractText(body: string, fill: ContractFill): string {
   )
 }
 
-export type ContractBlock = { kind: 'heading' | 'text'; text: string }
+/** `key` is its place in the text, for lists on screen. */
+export type ContractBlock = { key: string; kind: 'heading' | 'text'; text: string }
 
 /** A short numbered line on its own ("2. Payment") is a heading; the rest is text. */
 const HEADING = /^\d{1,2}\.\s+\S.{0,78}$/
@@ -153,18 +154,20 @@ const HEADING = /^\d{1,2}\.\s+\S.{0,78}$/
 export function contractBlocks(text: string): ContractBlock[] {
   const blocks: ContractBlock[] = []
   let open = false
+  const add = (kind: ContractBlock['kind'], line: string) =>
+    blocks.push({ key: `${kind}-${blocks.length}`, kind, text: line })
   for (const raw of text.replace(/\r\n?/g, '\n').split('\n')) {
     const line = raw.trimEnd()
     if (line.trim() === '') {
       open = false
     } else if (HEADING.test(line.trim()) && !/[.;:,]$/.test(line.trim())) {
-      blocks.push({ kind: 'heading', text: line.trim() })
+      add('heading', line.trim())
       open = false
     } else if (open) {
       const last = blocks.at(-1) as ContractBlock
       last.text += `\n${line}`
     } else {
-      blocks.push({ kind: 'text', text: line })
+      add('text', line)
       open = true
     }
   }
@@ -231,6 +234,8 @@ export type ContractSnapshot = {
     id: string
     ref: string
     lines: {
+      /** Its place on the order, from 1. */
+      n: number
       title: string
       variantTitle: string | null
       quantity: number

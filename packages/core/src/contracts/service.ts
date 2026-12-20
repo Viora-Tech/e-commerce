@@ -392,3 +392,22 @@ export async function companyDraftOrders(ctx: StoreContext, companyId: string) {
     ref: orderRef({ number, draftNumber, status }),
   }))
 }
+
+/** When each of a company's unpaid orders is due: the payment terms it was placed on. */
+export async function companyOrderDues(ctx: StoreContext, companyId: string) {
+  return ctx.tx
+    .select({ orderId: order.id, paymentTerms: order.paymentTerms, dueAt: order.paymentDueAt })
+    .from(order)
+    .innerJoin(customer, eq(customer.id, order.customerId))
+    .where(
+      and(
+        eq(customer.companyId, companyId),
+        eq(order.isTest, false),
+        ne(order.status, 'draft'),
+        ne(order.status, 'cancelled'),
+        eq(order.paymentStatus, 'unpaid'),
+      ),
+    )
+    .orderBy(desc(order.placedAt))
+    .limit(500)
+}
