@@ -25,7 +25,7 @@ export default function ReturnCustomerCard({ detail: r }: ReturnCustomerCardProp
   const o = r.order
   const a = o.address
   const field = orderDetailCopy.customer
-  const who = o.customerName ?? o.email ?? returnsCopy.guest
+  const who = o.customerName ?? a?.name ?? o.email ?? returnsCopy.guest
   const courierLabel =
     r.pickupCouriers.find((c) => c.id === r.pickupProvider)?.label ?? r.pickupProvider ?? ''
 

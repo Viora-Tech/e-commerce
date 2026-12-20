@@ -9,6 +9,8 @@ type ReturnedSerialsFieldProps = {
   /** The serials sent for the items on this return. */
   serials: string[]
   picked: string[]
+  /** How many units the return is for: no more than this can be ticked. */
+  quantity: number
   onChange: (picked: string[]) => void
 }
 
@@ -16,6 +18,7 @@ type ReturnedSerialsFieldProps = {
 export default function ReturnedSerialsField({
   serials,
   picked,
+  quantity,
   onChange,
 }: ReturnedSerialsFieldProps) {
   // Hooks
@@ -28,9 +31,9 @@ export default function ReturnedSerialsField({
   // Render logic
   return (
     <fieldset className="flex min-w-0 flex-col gap-2">
-      <legend className="text-body font-medium">{copy.question}</legend>
+      <legend className="mb-2 text-body font-medium">{copy.question}</legend>
       <FieldDescription>{copy.hint}</FieldDescription>
-      <div className="flex max-h-48 flex-col gap-2 overflow-y-auto pt-1">
+      <div className="flex max-h-48 flex-col gap-2 overflow-y-auto py-2">
         {serials.map((serial, i) => {
           const id = `returned-serial-${i.toString()}`
           return (
@@ -38,6 +41,7 @@ export default function ReturnedSerialsField({
               <Checkbox
                 id={id}
                 checked={picked.includes(serial)}
+                disabled={!picked.includes(serial) && picked.length >= quantity}
                 onCheckedChange={(v) => handleTick(serial, Boolean(v))}
               />
               <FieldLabel htmlFor={id} className="font-mono font-normal wrap-anywhere">

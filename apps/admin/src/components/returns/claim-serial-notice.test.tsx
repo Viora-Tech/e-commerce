@@ -12,7 +12,7 @@ vi.mock('@/hooks/use-permissions', () => ({
 
 const unit = (number: number | null) => ({ id: 'u1', order: number ? { number } : null })
 const show = (answer: object) => {
-  checkClaim.mockResolvedValue({ serial: 'HL-1', unit: null, sent: [], ...answer })
+  checkClaim.mockResolvedValue({ serial: 'HL-1', unit: null, sent: [], cameBack: [], ...answer })
   render(<ClaimSerialNotice returnId="r" serial="HL-1" />)
 }
 
@@ -37,6 +37,13 @@ it('never calls a unit on our own shelf another order', async () => {
   show({ result: 'other_order', unit: unit(null) })
   expect(await screen.findByText(copy.noOrder)).toBeTruthy()
   expect(screen.queryByText(copy.title.other_order)).toBeNull()
+})
+
+it('names the unit that came back when nobody typed a serial', async () => {
+  show({ result: 'no_serial', serial: null, sent: ['HL-1'], cameBack: ['HL-2'] })
+  expect(await screen.findByText(copy.cameBack('HL-2'))).toBeTruthy()
+  expect(screen.queryByText(copy.title.no_serial)).toBeNull()
+  expect(screen.queryByText(copy.sent('HL-1'))).toBeNull()
 })
 
 it('shows nothing for a product that does not track serials', async () => {

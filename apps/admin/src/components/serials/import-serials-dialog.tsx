@@ -22,7 +22,7 @@ type ImportSerialsDialogProps = {
   onAdded: () => void
 }
 
-type Picked = { rows: SerialCsvRow[]; incomplete: number }
+type Picked = { rows: SerialCsvRow[]; incomplete: number; shortened: number }
 
 /** The most rows one call takes; a longer file goes in parts. */
 const PER_CALL = 1000
@@ -68,8 +68,12 @@ export default function ImportSerialsDialog({
       return
     }
     const read = readSerialCsv(text)
-    if (read.ok) setPicked({ rows: read.rows, incomplete: read.incomplete })
-    else setProblem(read.reason === 'columns' ? words.noColumns : words.noRows)
+    if (read.ok) {
+      setPicked({ rows: read.rows, incomplete: read.incomplete, shortened: read.shortened })
+      return
+    }
+    const reasons = { columns: words.noColumns, rows: words.noRows, shortened: words.onlyShortened }
+    setProblem(reasons[read.reason])
   }
   const handleSample = () =>
     downloadCsv(
@@ -118,7 +122,7 @@ export default function ImportSerialsDialog({
   }
 
   // Render logic
-  const skus = new Set(picked?.rows.map((r) => r.sku)).size
+  const skus = new Set(picked?.rows.map((r) => r.sku.toLowerCase())).size
 
   return (
     <FormDialog
@@ -163,6 +167,11 @@ export default function ImportSerialsDialog({
               <>
                 {words.found(picked.rows.length, skus)}
                 {picked.incomplete > 0 ? ` · ${words.incomplete(picked.incomplete)}` : null}
+                {picked.shortened > 0 ? (
+                  <span className="mt-1 block text-danger">
+                    {words.shortened(picked.shortened)}
+                  </span>
+                ) : null}
               </>
             ) : null}
           </FieldDescription>

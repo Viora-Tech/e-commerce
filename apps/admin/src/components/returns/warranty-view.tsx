@@ -85,7 +85,11 @@ export default function WarrantyView({ detail: r, more, warranty }: WarrantyView
               onChanged={refresh}
             />
           ) : null}
-          <ClaimSerialNotice returnId={r.id} serial={r.serialNumber} />
+          <ClaimSerialNotice
+            returnId={r.id}
+            serial={r.serialNumber}
+            stage={`${r.status} ${r.restockedAt ?? ''}`}
+          />
           <WarrantyCoverCard detail={r} warranty={warranty} />
           <WarrantyProblemCard detail={r} />
           {r.pickupMethod || more.newOrder || r.sentBackAt ? (

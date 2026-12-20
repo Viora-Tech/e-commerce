@@ -96,7 +96,7 @@ async function identify(
   const units = await candidates(ctx, r.id, lines, statuses)
   const scanned = uniqueSerials(serials ?? [])
   if (scanned.size > 0) {
-    return [...scanned].map(([key, serial]) => {
+    const picked = [...scanned].map(([key, serial]) => {
       const unit = units.find((u) => u.serialKey === key)
       if (unit) return unit
       throw new SerialError(
@@ -105,6 +105,16 @@ async function identify(
         { storeId: ctx.storeId, serial },
       )
     })
+    for (const l of lines) {
+      const n = picked.filter((u) => u.orderLineId === l.orderLineId).length
+      if (n <= l.quantity) continue
+      throw new SerialError(
+        'SERIAL_TOO_MANY',
+        `This return is for ${l.quantity} ${l.quantity === 1 ? 'unit' : 'units'} of the item, but ${n} serials are picked.`,
+        { storeId: ctx.storeId },
+      )
+    }
+    return picked
   }
   const known = units.filter((u) => u.returnRequestId === r.id)
   if (known.length > 0) return known
@@ -265,14 +275,17 @@ export async function unitsForReturn(
   }[]
   /** More units than the return says and no serial on the claim: ask staff to scan. */
   mustPick: boolean
+  /** How many units the return is for. */
+  quantity: number
 }> {
   const [r] = await ctx.tx
     .select()
     .from(returnRequest)
     .where(and(eq(returnRequest.id, returnId), eq(returnRequest.storeId, ctx.storeId)))
-  if (!r) return { units: [], mustPick: false }
+  if (!r) return { units: [], mustPick: false, quantity: 0 }
   const statuses: SerialStatus[] = ['sold', 'returned', 'replaced']
-  const all = await candidates(ctx, r.id, await returnLines(ctx, r.id), statuses)
+  const lines = await returnLines(ctx, r.id)
+  const all = await candidates(ctx, r.id, lines, statuses)
   const worked = new Set(idsOf(await identify(ctx, r, statuses)))
   return {
     units: all.map((u) => ({
@@ -283,5 +296,6 @@ export async function unitsForReturn(
       onThisReturn: worked.has(u.id),
     })),
     mustPick: all.length > 0 && worked.size === 0,
+    quantity: lines.reduce((n, l) => n + l.quantity, 0),
   }
 }

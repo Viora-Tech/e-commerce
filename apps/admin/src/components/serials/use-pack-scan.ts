@@ -41,9 +41,10 @@ export function usePackScan({ orderId, parcelId, enabled, reload, share }: PackS
   // Hooks
   const copy = useCopy(packSerialsContent)
   const [scans, setScans] = useState<Scan[]>([])
-  const [notice, setNotice] = useState<PackNotice | null>(null)
+  const [notice, showNotice] = useState<PackNotice | null>(null)
   const [checking, setChecking] = useState(0)
   const latest = useRef<Scan[]>([])
+  const shown = useRef<PackNotice | null>(null)
   const queue = useRef<Promise<void>>(Promise.resolve())
   const order = { orderId, fulfillmentOrderId: parcelId ?? undefined }
   const { data } = useLoad(
@@ -55,6 +56,10 @@ export function usePackScan({ orderId, parcelId, enabled, reload, share }: PackS
   const keep = (next: Scan[]) => {
     latest.current = next
     setScans(next)
+  }
+  const setNotice = (next: PackNotice | null) => {
+    shown.current = next
+    showNotice(next)
   }
   const needOf = (i: PackItem) => Math.round(i.toScan * share(i.lineId))
   const scansOf = (i: PackItem, all: Scan[]) =>
@@ -70,7 +75,8 @@ export function usePackScan({ orderId, parcelId, enabled, reload, share }: PackS
     return [...byLine].map(([lineId, serials]) => ({ lineId, serials }))
   }
 
-  const check = async (serial: string) => {
+  /* `seen`: the notice on the screen when this was scanned, the only one a right scan may clear. */
+  const check = async (serial: string, seen: PackNotice | null) => {
     const r = await api.serials.checkPackScan({
       ...order,
       scanned: payloadOf(latest.current),
@@ -95,7 +101,7 @@ export function usePackScan({ orderId, parcelId, enabled, reload, share }: PackS
       return
     }
     keep([...latest.current, { lineId: item.lineId, variantId, serial: r.unit.serial }])
-    setNotice(null)
+    if (shown.current === seen) setNotice(null)
   }
 
   /* One at a time, in the order they were scanned, each against what is on the screen by then. */
@@ -110,15 +116,18 @@ export function usePackScan({ orderId, parcelId, enabled, reload, share }: PackS
   // Event handlers
   const handleScan = (raw: string) => {
     const serial = cleanSerial(raw)
-    if (serial) enqueue(() => check(serial))
+    const seen = shown.current
+    if (serial) enqueue(() => check(serial, seen))
   }
-  const handleAdd = (serial: string, variantId: string) =>
+  const handleAdd = (serial: string, variantId: string) => {
+    const seen = shown.current
     enqueue(async () => {
       const r = await api.serials.add({ variantId, serials: [serial] })
       const refused = r.refused[0]
       if (refused) setNotice({ message: refused.message })
-      else await check(serial)
+      else await check(serial, seen)
     })
+  }
   const handleRemove = (serial: string) =>
     keep(latest.current.filter((s) => serialKey(s.serial) !== serialKey(serial)))
   const reset = () => {

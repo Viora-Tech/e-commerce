@@ -63,7 +63,13 @@ export default function ReturnView({ detail: r }: ReturnViewProps) {
       main={
         <>
           {rto ? <RtoCard detail={r} onChanged={refresh} /> : null}
-          {rto ? null : <ClaimSerialNotice returnId={r.id} serial={r.serialNumber} />}
+          {rto ? null : (
+            <ClaimSerialNotice
+              returnId={r.id}
+              serial={r.serialNumber}
+              stage={`${r.status} ${r.restockedAt ?? ''}`}
+            />
+          )}
           <ReturnItemsCard detail={r} />
           {rto ? null : <ReturnReasonCard detail={r} />}
           {can.resolve ? <ReturnResolveCard detail={r} onChanged={refresh} /> : null}
