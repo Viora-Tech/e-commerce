@@ -97,7 +97,8 @@ async function mustGet(tx: StoreTx, id: string): Promise<ThemeRecord> {
   return found
 }
 
-async function assertRoom(tx: StoreTx): Promise<void> {
+/** Refuses when the store already keeps `MAX_THEMES` themes. */
+export async function assertThemeRoom(tx: StoreTx): Promise<void> {
   const [row] = await tx.select({ n: sql<number>`count(*)::int` }).from(theme)
   if ((row?.n ?? 0) >= MAX_THEMES) {
     throw new ThemeLibraryError('THEME_LIMIT', `A store can keep up to ${MAX_THEMES} themes`)
@@ -255,7 +256,7 @@ export async function createThemeFromPreset(
   input: { preset: ThemePresetId; name?: string | undefined },
   by?: string,
 ): Promise<ThemeRecord> {
-  await assertRoom(tx)
+  await assertThemeRoom(tx)
   const live = await ensureMainTheme(tx, storeId)
   const settings = applyThemePreset({ ...defaultTheme, brand: live.settings.brand }, input.preset)
   const [created] = await tx
@@ -295,7 +296,7 @@ export async function createBlankTheme(
   input: { name?: string | undefined },
   by?: string,
 ): Promise<ThemeRecord> {
-  await assertRoom(tx)
+  await assertThemeRoom(tx)
   const live = await ensureMainTheme(tx, storeId)
   const settings = applyThemePreset({ ...defaultTheme, brand: live.settings.brand }, 'minimal')
   const [created] = await tx
@@ -342,7 +343,7 @@ export async function createBlocksTheme(
   input: { name?: string | undefined },
   by?: string,
 ): Promise<ThemeRecord> {
-  await assertRoom(tx)
+  await assertThemeRoom(tx)
   const live = await ensureMainTheme(tx, storeId)
   const settings = {
     ...applyThemePreset({ ...defaultTheme, brand: live.settings.brand }, 'minimal'),
@@ -424,7 +425,7 @@ export async function duplicateTheme(
   by?: string,
 ): Promise<ThemeRecord> {
   const source = await mustGet(tx, id)
-  await assertRoom(tx)
+  await assertThemeRoom(tx)
   const [created] = await tx
     .insert(theme)
     .values({

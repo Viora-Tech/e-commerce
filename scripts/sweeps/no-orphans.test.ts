@@ -1352,11 +1352,6 @@ const ALLOWLIST: AllowEntry[] = [
       'the download budget and live-page reader behind importShopifyTheme (security audit 2026-10-06), exported for their unit tests',
   },
   {
-    file: 'packages/core/src/theme-import/fields.ts',
-    names: ['settingsFromProps'],
-    reason: 'the parts of liquidPlacement (props to engine input), exported for their unit tests',
-  },
-  {
     file: 'packages/core/src/theme-import/filter-values.ts',
     names: ['shopifyMoney'],
     reason: 'Shopify money formats behind the money filter, exported for its unit test',

@@ -53,6 +53,7 @@
     "./theme-preview": "./src/theme/preview-messages.ts",
     "./theme-design-mode": "./src/theme/design-mode-messages.ts",
     "./theme-import": "./src/theme-import/client.ts",
+    "./theme-file": "./src/theme-file/format.ts",
     "./theme-code": "./src/theme-code/client.ts",
     "./preferences": "./src/online-store/preferences.ts",
     "./hono-preview": "./src/online-store/hono-preview.ts",

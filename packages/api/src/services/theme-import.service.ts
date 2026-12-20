@@ -7,6 +7,7 @@ import {
   googleFontsHref,
   importedAppEmbeds,
   importShopifyTheme,
+  isThemeFile,
   type LiquidSectionInput,
   loadThemeBundle,
   type MediaProcessQueue,
@@ -21,6 +22,7 @@ import {
   ThemeLibraryError,
   themeImportFor,
   themeSettingsById,
+  uploadThemeFile,
 } from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
 import { logger } from '@commerce/observability/logging'
@@ -38,19 +40,26 @@ import { storageProviderFor } from './media.service'
 const storefront = async (tx: StoreTx, storeId: string) =>
   new URL(await storefrontOriginFor(tx, storeId, loadEnv(process.env).STOREFRONT_URL))
 
-/** Imports an uploaded Shopify theme zip as a new unpublished theme. */
+/**
+ * Adds an uploaded theme zip as a new unpublished theme: Shopify's, or one of ours from "Download
+ * theme file" (told apart by its manifest), which has no import report of its own to show.
+ */
 export async function importThemeZip(
   tx: StoreTx,
   storeId: string,
-  input: { file: File; shopifyHost?: string | undefined },
+  input: { file: File; shopifyHost?: string | undefined; by?: string | undefined },
   /** The worker's media queue: copied images get their sized copies like any upload. */
   mediaProcess?: MediaProcessQueue | undefined,
 ) {
   try {
+    const zip = new Uint8Array(await input.file.arrayBuffer())
+    if (isThemeFile(zip)) {
+      const { themeId } = await uploadThemeFile(tx, storeId, zip, input.by)
+      return { themeId, report: null }
+    }
     const { storage } = await storeRegistries(tx, storeId)
     const provider = await storageProviderFor(tx, storeId, storage, settingsSecret())
-    const zip = new Uint8Array(await input.file.arrayBuffer())
-    return await importShopifyTheme(
+    const { themeId, report } = await importShopifyTheme(
       tx,
       storeId,
       { zip, fileName: input.file.name, shopifyHost: input.shopifyHost },
@@ -61,6 +70,7 @@ export async function importThemeZip(
           : undefined,
       },
     )
+    return { themeId, report }
   } catch (err) {
     if (err instanceof ThemeLibraryError) throw err
     // Never a bare 500: the merchant gets plain words, and the request's transaction

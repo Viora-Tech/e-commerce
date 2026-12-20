@@ -114,7 +114,7 @@ function commonRoot(paths: string[]): string {
 }
 
 /** Allowed depth: `templates/customers/x.json` is the one nested folder Shopify uses. */
-function inThemeFolder(path: string): boolean {
+export function inThemeFolder(path: string): boolean {
   const parts = path.split('/')
   const folder = parts[0] as ThemeFolder
   if (!(THEME_FOLDERS as readonly string[]).includes(folder)) return false
@@ -122,7 +122,8 @@ function inThemeFolder(path: string): boolean {
   return parts.length === 3 && folder === 'templates' && parts[1] === 'customers'
 }
 
-const NOT_A_ZIP = 'This file is not a zip. Upload the .zip Shopify emailed you.'
+const NOT_A_ZIP =
+  'This file is not a zip. Upload the .zip Shopify emailed you, or one from Download theme file.'
 const TOO_BIG = 'This zip unpacks to more than 120 MB.'
 
 /** One entry of the zip's central directory: where its bytes are and what it claims. */
@@ -254,11 +255,33 @@ function entryBytes(zip: Uint8Array, entry: ZipEntry): Uint8Array | null {
   return size === out.byteLength ? out : null
 }
 
+/** A zip's files as `unpackZip` read them. */
+export type UnpackedZip = {
+  /** Each file's bytes by the name the zip gives it (not yet checked); null when unreadable. */
+  entries: Map<string, Uint8Array | null>
+  /** Files over the size of one theme file, never inflated. */
+  tooBig: string[]
+  /** Names the zip lists more than once (the last one is in `entries`). */
+  repeated: string[]
+}
+
+/** Whether the bytes are a zip that lists a file with exactly this name. Inflates nothing. */
+export function zipHasFile(zip: Uint8Array, name: string): boolean {
+  if (zip.byteLength > THEME_ARCHIVE_LIMITS.zipBytes) return false
+  try {
+    return zipEntries(zip).some((e) => e.name === name)
+  } catch (err) {
+    if (err instanceof ThemeArchiveProblem) return false
+    throw err
+  }
+}
+
 /**
- * Reads the uploaded zip. Throws `ThemeArchiveProblem` with a message the merchant
- * can act on when it is too large, not a zip, or not a Shopify theme.
+ * An untrusted theme zip unpacked within the limits above. Throws `ThemeArchiveProblem` when it
+ * is not a zip, too large or has too many files. Names are the zip's own: check each one
+ * (`safeThemePath`) before using it.
  */
-export function readThemeArchive(zip: Uint8Array): ThemeArchive {
+export function unpackZip(zip: Uint8Array): UnpackedZip {
   if (zip.byteLength > THEME_ARCHIVE_LIMITS.zipBytes) {
     throw new ThemeArchiveProblem('This file is larger than 50 MB. Upload the theme zip only.')
   }
@@ -266,24 +289,38 @@ export function readThemeArchive(zip: Uint8Array): ThemeArchive {
   if (listed.length > THEME_ARCHIVE_LIMITS.files) {
     throw new ThemeArchiveProblem('This zip has too many files to be a theme.')
   }
-  const entries: Record<string, Uint8Array | null> = {}
+  const entries = new Map<string, Uint8Array | null>()
+  const tooBig: string[] = []
+  const repeated: string[] = []
   let declared = 0
   for (const entry of listed) {
     // Checked from the zip's own directory before anything is inflated; `entryBytes`
     // then holds every file to what it declared, so these sums bound the real work.
-    if (entry.declaredSize > THEME_ARCHIVE_LIMITS.fileBytes) continue
+    if (entry.declaredSize > THEME_ARCHIVE_LIMITS.fileBytes) {
+      tooBig.push(entry.name)
+      continue
+    }
     declared += entry.declaredSize
     if (declared > THEME_ARCHIVE_LIMITS.totalBytes) throw new ThemeArchiveProblem(TOO_BIG)
-    entries[entry.name] = entryBytes(zip, entry)
+    if (entries.has(entry.name)) repeated.push(entry.name)
+    entries.set(entry.name, entryBytes(zip, entry))
   }
+  return { entries, tooBig, repeated }
+}
 
-  const names = Object.keys(entries)
+/**
+ * Reads the uploaded zip. Throws `ThemeArchiveProblem` with a message the merchant
+ * can act on when it is too large, not a zip, or not a Shopify theme.
+ */
+export function readThemeArchive(zip: Uint8Array): ThemeArchive {
+  const { entries } = unpackZip(zip)
+  const names = [...entries.keys()]
   const root = commonRoot(names.map((n) => safeThemePath(n) ?? '').filter(Boolean))
   const files = new Map<string, ThemeFileEntry>()
   const skipped: string[] = []
   let total = 0
   for (const name of names) {
-    const bytes = entries[name]
+    const bytes = entries.get(name)
     const safe = safeThemePath(name)
     if (!bytes || !safe) {
       skipped.push(name)

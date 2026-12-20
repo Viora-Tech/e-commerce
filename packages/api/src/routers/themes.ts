@@ -6,6 +6,7 @@ import {
   deleteTheme,
   duplicateTheme,
   ensureMainTheme,
+  exportThemeFile,
   getTheme,
   importedSectionCounts,
   importedThemeIds,
@@ -31,6 +32,7 @@ import {
   type ThemeRecord,
   ThemeSchema,
   themeCovers,
+  themeNeeds,
   themePacksOf,
   themesWithDrafts,
   updateThemeSettings,
@@ -69,11 +71,14 @@ const ThemeSettingValues = z
   .refine((v) => Object.keys(v).length <= 500, 'Too many settings')
 
 /**
- * Imported Shopify themes: upload a zip (always a NEW unpublished theme), read its
+ * Uploaded themes: add a zip (always a NEW unpublished theme), read a Shopify theme's
  * import report, and the Customize canvas's renders of its Liquid sections.
  */
 const importRouter = {
-  // The store's import budget (`heavy`): an import unpacks a zip and downloads its files.
+  /**
+   * Adds a theme zip: Shopify's, or one from "Download theme file" (`report` is null for that one).
+   * The store's import budget (`heavy`): an import unpacks a zip and downloads its files.
+   */
   shopify: can(permissions.ONLINE_STORE_WRITE)
     .use(heavy('import'))
     .input(
@@ -90,9 +95,18 @@ const importRouter = {
     .handler(({ context, input }) =>
       libraryErrors(async () => {
         const { storeId } = context.scope
-        const result = await importThemeZip(context.tx, storeId, input, context.mediaProcess)
+        const result = await importThemeZip(
+          context.tx,
+          storeId,
+          { ...input, by: savedBy(context) },
+          context.mediaProcess,
+        )
         const created = await getTheme(context.tx, result.themeId)
         if (!created) throw new ORPCError('NOT_FOUND', { message: 'Theme not found' })
+        // A theme file carries no picture of the home page, so the worker takes one.
+        if (!result.report) {
+          await queueThemeScreenshot(context.themeScreenshots, { storeId, themeId: created.id })
+        }
         return {
           theme: await presentOne(context.tx, storeId, created),
           report: result.report,
@@ -339,6 +353,24 @@ export const themesRouter = {
       if (!found) throw new ORPCError('NOT_FOUND', { message: 'Theme not found' })
       return presentOne(context.tx, context.scope.storeId, found)
     }),
+
+  /** Download theme file: the theme, its settings and its own files as one zip. */
+  download: can(permissions.ONLINE_STORE_READ)
+    .use(heavy('export'))
+    .input(IdInput)
+    .handler(({ context, input }) =>
+      libraryErrors(async () => {
+        const { name, bytes } = await exportThemeFile(context.tx, context.scope.storeId, input.id)
+        return new File([bytes as Uint8Array<ArrayBuffer>], name, { type: 'application/zip' })
+      }),
+    ),
+
+  /** What a theme points at that this store does not have yet: menus, products, pages, apps… */
+  checkNeeds: can(permissions.ONLINE_STORE_READ)
+    .input(IdInput)
+    .handler(({ context, input }) =>
+      libraryErrors(() => themeNeeds(context.tx, context.scope.storeId, input.id)),
+    ),
 
   /** Share preview: a fresh token for a link to this theme that works for 14 days. */
   shareToken: can(permissions.ONLINE_STORE_READ)
