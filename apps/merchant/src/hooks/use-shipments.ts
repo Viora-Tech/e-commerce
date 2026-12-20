@@ -44,8 +44,9 @@ export function useNdrQueue(enabled = true) {
   })
 }
 
-export function useShipmentCounts() {
+export function useShipmentCounts(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['shipments', 'counts'],
     queryFn: () => api.shipments.counts(),
   })

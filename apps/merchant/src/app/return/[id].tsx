@@ -1,10 +1,18 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { Monitor, PackageX, ReceiptText, ShoppingBag, TriangleAlert } from 'lucide-react-native'
+import {
+  Globe,
+  Monitor,
+  PackageX,
+  ReceiptText,
+  ShoppingBag,
+  TriangleAlert,
+} from 'lucide-react-native'
 import { useState } from 'react'
 import ContactCards from '@/components/contact-cards'
 import Divider from '@/components/divider'
 import EmptyCard from '@/components/empty-card'
 import ErrorCard from '@/components/error-card'
+import HeaderMenu from '@/components/header-menu'
 import MenuRow from '@/components/menu-row'
 import NoticeCard from '@/components/notice-card'
 import PageHeader from '@/components/page-header'
@@ -17,12 +25,15 @@ import Screen from '@/components/screen'
 import SkeletonRows from '@/components/skeleton-rows'
 import StaggerItem from '@/components/stagger-item'
 import TrayCard from '@/components/tray-card'
+import { commonCopy } from '@/data/common'
+import { commonHi } from '@/data/hi/common'
 import { returnsHi } from '@/data/hi/returns'
 import { returnsCopy } from '@/data/returns'
 import { useCan } from '@/hooks/use-member'
 import { useOrder } from '@/hooks/use-orders'
 import { useAftercare, useReturn } from '@/hooks/use-returns'
 import { errorMessage } from '@/lib/auth-api'
+import { openAdmin } from '@/lib/contact'
 import { fill, useCopy } from '@/lib/copy'
 import { returnSteps } from '@/lib/return-steps'
 import type { ReturnDetail } from '@/lib/return-types'
@@ -38,6 +49,7 @@ const isRefunded = (r: Loaded) => r?.resolution === 'refund'
 export default function ReturnScreen() {
   // Hooks
   const copy = useCopy(returnsCopy, returnsHi)
+  const common = useCopy(commonCopy, commonHi)
   const { id } = useLocalSearchParams<{ id: string }>()
   const router = useRouter()
   const can = useCan()
@@ -88,6 +100,21 @@ export default function ReturnScreen() {
           back
           eyebrow={r ? fill(words.eyebrow, { n: r.order.number, name }) : undefined}
           title={r ? fill(words.title, { label: r.label }) : copy.kind.return}
+          action={
+            r ? (
+              <HeaderMenu
+                title={fill(words.title, { label: r.label })}
+                items={[
+                  {
+                    key: 'browser',
+                    icon: Globe,
+                    label: common.openBrowser,
+                    onPress: () => openAdmin(`/orders/returns/${id}`, common.noBrowser),
+                  },
+                ]}
+              />
+            ) : undefined
+          }
         />
       }
       refreshing={refreshing}

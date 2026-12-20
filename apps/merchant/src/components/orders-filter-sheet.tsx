@@ -36,16 +36,16 @@ export default function OrdersFilterSheet({
   const [picked, setPicked] = useState(value)
   const [wasOpen, setWasOpen] = useState(open)
 
-  // Opens with what is on now, not with answers left from a sheet that was closed.
-  if (open !== wasOpen) {
-    setWasOpen(open)
-    if (open) setPicked(value)
-  }
-
   // Event handlers
   const handleApply = (next: OrderFilter) => () => {
     onChange(next)
     onClose()
+  }
+
+  // Opens with what is on now, not with answers left from a sheet that was closed.
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) setPicked(value)
   }
 
   return (

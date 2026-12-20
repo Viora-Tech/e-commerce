@@ -6,6 +6,7 @@ export const analyticsHi: Overlay<typeof analyticsCopy> = {
   noAccess: 'आपकी भूमिका में बिक्री के आंकड़े देखने की अनुमति नहीं है। स्टोर के मालिक से कहें।',
   ranges: { today: 'आज', '7d': '7 दिन', '30d': '30 दिन', '90d': '90 दिन' },
   sales: 'कुल बिक्री',
+  eyebrows: { today: 'आज', '7d': 'पिछले 7 दिन', '30d': 'पिछले 30 दिन', '90d': 'पिछले 90 दिन' },
   before: {
     today: 'कल के मुकाबले',
     '7d': 'पिछले 7 दिनों के मुकाबले',
@@ -30,6 +31,7 @@ export const analyticsHi: Overlay<typeof analyticsCopy> = {
   sold: '{n} बिके',
   noProducts: 'इस समय में अभी कुछ नहीं बिका।',
   live: {
+    now: 'अभी',
     title: 'लाइव व्यू',
     open: 'लाइव व्यू',
     pillNone: 'अभी स्टोर पर कोई नहीं',

@@ -10,6 +10,7 @@ import { shipmentChip } from '@/lib/shipment-status'
 import type { ShipmentListItem } from '@/lib/shipment-types'
 import { ICON_STROKE } from '@/lib/theme'
 import AvatarInitial from './avatar-initial'
+import OrderThumb from './order-thumb'
 import PressScale from './press-scale'
 import StatusChip from './status-chip'
 
@@ -38,7 +39,7 @@ export default function ShipmentRow({ shipment }: ShipmentRowProps) {
       onPress={handlePress}
       className="flex-row items-center gap-3 rounded-field p-3 active:bg-chip"
     >
-      <AvatarInitial name={name} />
+      {shipment.imageUrl ? <OrderThumb uri={shipment.imageUrl} /> : <AvatarInitial name={name} />}
       <View className="min-w-0 flex-1 gap-1">
         <Text
           numberOfLines={1}

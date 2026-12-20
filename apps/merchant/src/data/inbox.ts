@@ -45,6 +45,7 @@ export const inboxCopy = {
     call: 'Call',
     customer: 'Open customer',
     order: 'Order #{n} · {amount}',
+    return: 'Return R-{n}',
     today: 'Today',
     yesterday: 'Yesterday',
     empty: 'No messages yet.',

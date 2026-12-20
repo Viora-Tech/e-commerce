@@ -1,8 +1,9 @@
 import { useLocalSearchParams } from 'expo-router'
-import { SearchX } from 'lucide-react-native'
-import { Text, View } from 'react-native'
+import { Globe, SearchX, Share2, Store } from 'lucide-react-native'
+import { Share, Text, View } from 'react-native'
 import EmptyCard from '@/components/empty-card'
 import ErrorCard from '@/components/error-card'
+import HeaderMenu, { type HeaderMenuItem } from '@/components/header-menu'
 import PageHeader from '@/components/page-header'
 import PhotoAdd from '@/components/photo-add'
 import ProductPhotos from '@/components/product-photos'
@@ -16,6 +17,8 @@ import Screen from '@/components/screen'
 import StaggerItem from '@/components/stagger-item'
 import SwitchRow from '@/components/switch-row'
 import TrayCard from '@/components/tray-card'
+import { commonCopy } from '@/data/common'
+import { commonHi } from '@/data/hi/common'
 import { productsHi } from '@/data/hi/products'
 import { productsCopy } from '@/data/products'
 import { useCanAddPhotos } from '@/hooks/use-add-photo'
@@ -28,7 +31,9 @@ import {
   useProductStats,
   useStockLocation,
 } from '@/hooks/use-products'
+import { useStoreOrigin } from '@/hooks/use-store-origin'
 import { errorMessage } from '@/lib/auth-api'
+import { openAdmin, openPage } from '@/lib/contact'
 import { fill, useCopy } from '@/lib/copy'
 import { samePrice } from '@/lib/product-edit'
 
@@ -40,6 +45,8 @@ export default function ProductScreen() {
   // Hooks
   const { id } = useLocalSearchParams<{ id: string }>()
   const copy = useCopy(productsCopy, productsHi)
+  const common = useCopy(commonCopy, commonHi)
+  const origin = useStoreOrigin()
   const can = useCan()
   const product = useProduct(id)
   const sales = useProductSales(id, can('orders.read'))
@@ -61,9 +68,45 @@ export default function ProductScreen() {
   const canEdit = can('products.write')
   const live = p ? (edit.draft.live ?? p.status === 'active') : false
 
+  // A draft has no page shoppers can open, so there is no link to it yet.
+  const url = p?.status === 'active' && origin.data ? `${origin.data}/products/${p.handle}` : null
+  const menu: HeaderMenuItem[] = [
+    ...(url
+      ? [
+          {
+            key: 'view',
+            icon: Store,
+            label: copy.page.viewOnStore,
+            onPress: () => openPage(url, common.noBrowser),
+          },
+          {
+            key: 'share',
+            icon: Share2,
+            label: copy.page.share,
+            onPress: () => {
+              Share.share({ message: url }).catch(() => undefined)
+            },
+          },
+        ]
+      : []),
+    {
+      key: 'browser',
+      icon: Globe,
+      label: common.openBrowser,
+      onPress: () => openAdmin(`/products/${id}`, common.noBrowser),
+    },
+  ]
+
   return (
     <Screen
-      header={<PageHeader back eyebrow={eyebrow} title={p?.title ?? ''} />}
+      header={
+        <PageHeader
+          back
+          eyebrow={eyebrow}
+          title={p?.title ?? ''}
+          action={p ? <HeaderMenu title={p.title} items={menu} /> : undefined}
+        />
+      }
       withTabBar={false}
       refreshing={product.isRefetching && !edit.busy}
       onRefresh={() => product.refetch()}

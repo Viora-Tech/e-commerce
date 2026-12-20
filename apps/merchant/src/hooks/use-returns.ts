@@ -33,13 +33,26 @@ export function useReturnList(tab: ReturnsTab, search: string) {
   })
 }
 
-export function useReturnCounts() {
-  return useQuery({ queryKey: ['returns', 'counts'], queryFn: () => api.returns.counts() })
+export function useReturnCounts(enabled = true) {
+  return useQuery({
+    queryKey: ['returns', 'counts'],
+    queryFn: () => api.returns.counts(),
+    enabled,
+  })
 }
 
 /** One return with its order, photos and what can be refunded; null when it does not exist. */
 export function useReturn(id: string) {
   return useQuery({ queryKey: ['returns', 'get', id], queryFn: () => api.returns.get({ id }) })
+}
+
+/** The returns of one order, newest first (the row above a chat). */
+export function useOrderReturns(orderId: string) {
+  return useQuery({
+    queryKey: ['returns', 'forOrder', orderId],
+    queryFn: () => api.returns.forOrder({ orderId }),
+    staleTime: 60_000,
+  })
 }
 
 /** The swap and its rules; read only for an exchange or a warranty claim. */

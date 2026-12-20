@@ -5,6 +5,7 @@ export const searchHi: Overlay<typeof searchCopy> = {
   title: 'खोजें',
   placeholder: 'ऑर्डर, ग्राहक, प्रोडक्ट',
   clear: 'खोज मिटाएं',
+  scan: 'बारकोड स्कैन करें',
   results: '{n} नतीजे',
   resultOne: '1 नतीजा',
   filters: {

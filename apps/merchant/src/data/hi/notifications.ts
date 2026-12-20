@@ -4,6 +4,9 @@ import type { notificationsCopy } from '../notifications'
 export const notificationsHi: Overlay<typeof notificationsCopy> = {
   title: 'सूचनाएं',
   eyebrow: 'पिछले 7 दिन',
+  needYou: '{n} आपका इंतज़ार कर रहे हैं',
+  needYouOne: '1 आपका इंतज़ार कर रहा है',
+  first: 'पहले यह करें',
   open: 'सूचनाएं',
   openAttention: 'सूचनाएं, कुछ आपका इंतज़ार कर रहा है',
   noAccess: 'आपकी भूमिका में यहां कोई सूचना नहीं है। स्टोर के मालिक से कहें।',

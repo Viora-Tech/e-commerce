@@ -1,16 +1,10 @@
-import { useState } from 'react'
-import { Alert, Share } from 'react-native'
+import { Share } from 'react-native'
 import { discountsCopy } from '@/data/discounts'
 import { discountsHi } from '@/data/hi/discounts'
-import { codeExists, refreshDiscounts } from '@/hooks/use-discounts'
-import { useOnce } from '@/hooks/use-once'
-import { api } from '@/lib/api'
-import { isQueued, isUnsure } from '@/lib/api-error'
-import { errorMessage } from '@/lib/auth-api'
+import { useMakeCode } from '@/hooks/use-make-code'
 import { fill, useCopy } from '@/lib/copy'
 import { discountValue, QUICK_OFFERS, type QuickOffer, quickDiscount } from '@/lib/discount-words'
 import { clock, shortDate } from '@/lib/format'
-import { tapHaptic } from '@/lib/motion'
 import ConfirmSheet from './confirm-sheet'
 
 type QuickCodeSheetProps = {
@@ -32,42 +26,14 @@ function wordsOf(copy: typeof discountsCopy, offer: QuickOffer, code: string, at
   }
 }
 
-/**
- * Makes a one-time code, then offers to share it. After an unclear answer the code is looked up
- * in the store instead of being made a second time.
- */
+/** Makes a one-time code, then offers to share it. */
 export default function QuickCodeSheet({ offer, code, at, open, onClose }: QuickCodeSheetProps) {
   // Hooks
   const copy = useCopy(discountsCopy, discountsHi)
-  const { busy, run } = useOnce()
-  const [step, setStep] = useState<'ask' | 'ready' | 'lost'>('ask')
-  const [error, setError] = useState<string | null>(null)
+  const { busy, step, error, make } = useMakeCode(onClose)
 
   // Event handlers
-  const handleMake = () =>
-    run(async () => {
-      setError(null)
-      try {
-        await api.discounts.create(quickDiscount(offer, code, at))
-        setStep('ready')
-        tapHaptic()
-      } catch (err) {
-        if (isQueued(err)) {
-          onClose()
-          Alert.alert(copy.queued)
-          return
-        }
-        if (!isUnsure(err)) {
-          const taken = (err as { code?: unknown }).code === 'CONFLICT'
-          setError(taken ? copy.quick.taken : (errorMessage(err) ?? copy.failed))
-          return
-        }
-        const made = await codeExists(code).catch(() => false)
-        setStep(made ? 'ready' : 'lost')
-        if (!made) setError(copy.quick.lost)
-      }
-      await refreshDiscounts().catch(() => undefined)
-    })
+  const handleMake = () => make({ ...quickDiscount(offer, code, at), code })
   const handleShare = () => {
     Share.share({ message: fill(copy.quick.message, wordsOf(copy, offer, code, at)) }).catch(
       () => undefined,

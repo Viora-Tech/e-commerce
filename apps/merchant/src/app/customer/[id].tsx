@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router'
-import { Package, SearchX } from 'lucide-react-native'
+import { Globe, Package, SearchX } from 'lucide-react-native'
 import { useState } from 'react'
 import { Text } from 'react-native'
 import ContactCards from '@/components/contact-cards'
@@ -9,16 +9,20 @@ import CustomerOrderRow from '@/components/customer-order-row'
 import Divider from '@/components/divider'
 import EmptyCard from '@/components/empty-card'
 import ErrorCard from '@/components/error-card'
+import HeaderMenu from '@/components/header-menu'
 import OrderSkeleton from '@/components/order-skeleton'
 import PageHeader from '@/components/page-header'
 import PillButton from '@/components/pill-button'
 import Screen from '@/components/screen'
 import StaggerItem from '@/components/stagger-item'
 import TrayCard from '@/components/tray-card'
+import { commonCopy } from '@/data/common'
 import { customersCopy } from '@/data/customers'
+import { commonHi } from '@/data/hi/common'
 import { customersHi } from '@/data/hi/customers'
 import { useCustomer } from '@/hooks/use-customers'
 import { errorMessage } from '@/lib/auth-api'
+import { openAdmin } from '@/lib/contact'
 import { fill, useCopy } from '@/lib/copy'
 import { customerName, monthYear } from '@/lib/customer-words'
 
@@ -30,6 +34,7 @@ export default function CustomerScreen() {
   // Hooks
   const { id } = useLocalSearchParams<{ id: string }>()
   const copy = useCopy(customersCopy, customersHi)
+  const common = useCopy(commonCopy, commonHi)
   const customer = useCustomer(id)
   const [shown, setShown] = useState(FIRST_ORDERS)
   const [refreshing, setRefreshing] = useState(false)
@@ -56,6 +61,21 @@ export default function CustomerScreen() {
           back
           eyebrow={c ? fill(detail.since, { date: monthYear(c.createdAt) }) : undefined}
           title={c ? customerName(c, copy) : ''}
+          action={
+            c ? (
+              <HeaderMenu
+                title={customerName(c, copy)}
+                items={[
+                  {
+                    key: 'browser',
+                    icon: Globe,
+                    label: common.openBrowser,
+                    onPress: () => openAdmin(`/customers/${id}`, common.noBrowser),
+                  },
+                ]}
+              />
+            ) : undefined
+          }
         />
       }
       withTabBar={false}

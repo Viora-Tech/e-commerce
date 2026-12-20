@@ -22,8 +22,12 @@ export function useDiscountList(tab: DiscountsTab, search: string) {
   })
 }
 
-export function useDiscountStats() {
-  return useQuery({ queryKey: ['discounts', 'stats'], queryFn: () => api.discounts.stats() })
+export function useDiscountStats(enabled = true) {
+  return useQuery({
+    queryKey: ['discounts', 'stats'],
+    queryFn: () => api.discounts.stats(),
+    enabled,
+  })
 }
 
 export function refreshDiscounts(): Promise<void> {

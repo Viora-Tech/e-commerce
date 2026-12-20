@@ -1,5 +1,6 @@
 /** SOURCE OF TRUTH: the admin's activity bell — WHAT: what needs the merchant now (payments to refund, stock out or running low, return requests, photos that failed processing) and what just happened (new orders, refund flags, returns), each part only for staff whose role may see it / WHY: read from the data itself, so the bell can never disagree with the pages it links to and needs no table of its own */
 import {
+  customer,
   inboxConversation,
   inventoryLevel,
   media,
@@ -41,7 +42,15 @@ export type ActivityAttention = {
 }
 
 export type ActivityEvent =
-  | { kind: 'order'; id: string; at: string; number: number; totalPaise: number }
+  | {
+      kind: 'order'
+      id: string
+      at: string
+      number: number
+      totalPaise: number
+      /** Null for a guest; left out by a server from before 20 Dec 2026. */
+      customerName?: string | null
+    }
   | {
       kind: 'refund_needed'
       id: string
@@ -68,8 +77,10 @@ async function orderEvents(tx: StoreTx): Promise<ActivityEvent[]> {
       number: order.number,
       totalPaise: order.totalPaise,
       at: order.placedAt,
+      customerName: customer.name,
     })
     .from(order)
+    .leftJoin(customer, eq(customer.id, order.customerId))
     .where(and(ne(order.status, 'draft'), gte(order.placedAt, since())))
     .orderBy(desc(order.placedAt))
     .limit(ACTIVITY_MAX)

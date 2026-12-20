@@ -1,12 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Search, SearchX, TicketPercent, X } from 'lucide-react-native'
+import { Plus, Search, SearchX, TicketPercent, X } from 'lucide-react-native'
 import { useState } from 'react'
+import { View } from 'react-native'
 import DiscountRow from '@/components/discount-row'
 import DiscountToggleSheet from '@/components/discount-toggle-sheet'
 import Divider from '@/components/divider'
 import EmptyCard from '@/components/empty-card'
 import ErrorCard from '@/components/error-card'
+import Eyebrow from '@/components/eyebrow'
 import IconButton from '@/components/icon-button'
+import OwnCodeSheet from '@/components/own-code-sheet'
 import PageHeader from '@/components/page-header'
 import PillButton from '@/components/pill-button'
 import QuickCodeCard from '@/components/quick-code-card'
@@ -43,6 +46,9 @@ export default function DiscountsScreen() {
   const list = useDiscountList(tab, searching ? settled : '')
   const [refreshing, setRefreshing] = useState(false)
   const [asked, setAsked] = useState<{ item: DiscountItem; open: boolean } | null>(null)
+
+  // A new number is a new, empty sheet; the old one stays to slide away.
+  const [making, setMaking] = useState({ n: 0, open: false })
 
   // Event handlers
   const handleRefresh = async () => {
@@ -82,11 +88,20 @@ export default function DiscountsScreen() {
           eyebrow={eyebrow}
           title={copy.title}
           action={
-            <IconButton
-              icon={searching ? X : Search}
-              label={searching ? copy.closeSearch : copy.openSearch}
-              onPress={handleSearch}
-            />
+            <View className="flex-row gap-2">
+              <IconButton
+                icon={searching ? X : Search}
+                label={searching ? copy.closeSearch : copy.openSearch}
+                onPress={handleSearch}
+              />
+              {writes ? (
+                <IconButton
+                  icon={Plus}
+                  label={copy.own.open}
+                  onPress={() => setMaking({ n: making.n + 1, open: true })}
+                />
+              ) : null}
+            </View>
           }
         />
       }
@@ -103,6 +118,7 @@ export default function DiscountsScreen() {
       ) : (
         <>
           {writes ? <QuickCodeCard /> : null}
+          <Eyebrow>{copy.yours}</Eyebrow>
           <SegmentedTabs options={options} value={tab} onChange={setTab} />
         </>
       )}
@@ -142,6 +158,13 @@ export default function DiscountsScreen() {
           tone="light"
           busy={list.isFetchingNextPage}
           onPress={() => list.fetchNextPage()}
+        />
+      ) : null}
+      {making.n > 0 ? (
+        <OwnCodeSheet
+          key={making.n}
+          open={making.open}
+          onClose={() => setMaking({ ...making, open: false })}
         />
       ) : null}
       {asked ? (

@@ -18,6 +18,7 @@ import Divider from '@/components/divider'
 import EmptyCard from '@/components/empty-card'
 import ErrorCard from '@/components/error-card'
 import Eyebrow from '@/components/eyebrow'
+import FirstNdrCard from '@/components/first-ndr-card'
 import PageHeader from '@/components/page-header'
 import Screen from '@/components/screen'
 import SkeletonRows from '@/components/skeleton-rows'
@@ -27,6 +28,7 @@ import { notificationsHi } from '@/data/hi/notifications'
 import { notificationsCopy } from '@/data/notifications'
 import { useActivity } from '@/hooks/use-activity'
 import { useCan } from '@/hooks/use-member'
+import { useNdrQueue } from '@/hooks/use-shipments'
 import { type ActivityEvent, type AttentionKey, attentionItems, eventDays } from '@/lib/activity'
 import { isForbidden } from '@/lib/api-error'
 import { errorMessage } from '@/lib/auth-api'
@@ -48,8 +50,6 @@ const ATTENTION_ICON: Record<AttentionKey, LucideIcon> = {
 const ATTENTION_PAGE: Partial<Record<AttentionKey, Href>> = {
   returnsRequested: '/returns',
   inboxUnread: '/inbox',
-  outOfStock: '/products',
-  lowStock: '/products',
 }
 
 const EVENT_ICON: Record<ActivityEvent['kind'], LucideIcon> = {
@@ -58,6 +58,9 @@ const EVENT_ICON: Record<ActivityEvent['kind'], LucideIcon> = {
   return: Undo2,
   bug_report: Bug,
 }
+
+const isInApp = (key: AttentionKey) =>
+  key === 'outOfStock' || key === 'lowStock' || key in ATTENTION_PAGE
 
 /** Where a tap on an event goes; the member's own bug report has no page in the app. */
 function pageOf(e: ActivityEvent): Href | null {
@@ -74,6 +77,7 @@ export default function NotificationsScreen() {
   const router = useRouter()
   const can = useCan()
   const feed = useActivity()
+  const failed = useNdrQueue(can('orders.read'))
   const [refreshing, setRefreshing] = useState(false)
 
   // Helpers
@@ -88,26 +92,38 @@ export default function NotificationsScreen() {
         ? money(e.amountPaise)
         : undefined
   // Stock counts are read with another permission than the Products page itself.
-  const pageFor = (key: AttentionKey) =>
-    ATTENTION_PAGE[key] === '/products' && !can('products.read') ? null : ATTENTION_PAGE[key]
+  const pageFor = (key: AttentionKey) => {
+    if (key !== 'outOfStock' && key !== 'lowStock') return ATTENTION_PAGE[key]
+    return can('products.read')
+      ? ({ pathname: '/products', params: { tab: 'low', at: Date.now() } } as const)
+      : null
+  }
 
   // Event handlers
   const handleRefresh = async () => {
     setRefreshing(true)
-    await feed.refetch()
+    await Promise.all([feed.refetch(), can('orders.read') ? failed.refetch() : undefined])
     setRefreshing(false)
   }
-  const handleOpen = (page: Href | null | undefined) => (page ? () => router.push(page) : undefined)
+  const handleOpen = (page: Href | null | undefined) =>
+    page ? () => router.navigate(page) : undefined
 
   // Render logic
   const refused = isForbidden(feed.error)
   const waiting = feed.data ? attentionItems(feed.data.attention) : []
+  const need = waiting.length + (failed.data?.pages[0]?.total ?? 0)
+  const eyebrow =
+    need === 0
+      ? copy.eyebrow
+      : need === 1
+        ? copy.needYouOne
+        : fill(copy.needYou, { n: count(need) })
   const days = feed.data ? eventDays(feed.data.events) : []
 
   return (
     <Screen
       withTabBar={false}
-      header={<PageHeader back eyebrow={copy.eyebrow} title={copy.title} />}
+      header={<PageHeader back eyebrow={eyebrow} title={copy.title} />}
       refreshing={refreshing}
       onRefresh={handleRefresh}
     >
@@ -118,6 +134,7 @@ export default function NotificationsScreen() {
           onRetry={refused ? undefined : () => feed.refetch()}
         />
       ) : null}
+      <FirstNdrCard />
       {waiting.length > 0 ? (
         <>
           <Eyebrow>{copy.attention}</Eyebrow>
@@ -129,7 +146,7 @@ export default function NotificationsScreen() {
                   icon={ATTENTION_ICON[key]}
                   title={n === 1 ? copy[key].one : fill(copy[key].many, { n: count(n) })}
                   body={copy[key].body}
-                  meta={ATTENTION_PAGE[key] ? undefined : copy.onComputer}
+                  meta={isInApp(key) ? undefined : copy.onComputer}
                   onPress={handleOpen(pageFor(key))}
                 />
               </StaggerItem>
@@ -147,6 +164,7 @@ export default function NotificationsScreen() {
                 <ActivityRow
                   icon={EVENT_ICON[e.kind]}
                   title={titleOf(e)}
+                  body={(e.kind === 'order' && e.customerName) || undefined}
                   value={amountOf(e)}
                   meta={d.key === 'earlier' ? shortDate(e.at) : clock(e.at)}
                   onPress={handleOpen(pageOf(e))}
@@ -156,7 +174,7 @@ export default function NotificationsScreen() {
           </TrayCard>
         </Fragment>
       ))}
-      {feed.data && waiting.length === 0 && days.length === 0 ? (
+      {feed.data && need === 0 && days.length === 0 ? (
         <EmptyCard icon={BellOff} title={copy.empty} body={copy.emptyBody} />
       ) : null}
     </Screen>

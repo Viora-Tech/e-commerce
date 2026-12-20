@@ -37,6 +37,7 @@ import { type BulkSplit, splitBeforeBooking } from './bulk-book-split'
 import { takeOverImportedForBooking } from './bulk-book-takeover'
 import { pickupHeldByCourier } from './courier-pickup'
 import { bookSavedRoute, parcelsToBook, ruleAllowedRows } from './delivery-booking.service'
+import { firstLineImageSql } from './order-first-image'
 import { countReadyToShip, orderNumberIn } from './ready-to-ship.service'
 import { bookingFor, courierPickBooking, type OrderBookingOverride } from './shipment-choices'
 import { loadShippingSettings, noteShipmentBooked } from './shipping.service'
@@ -164,6 +165,8 @@ export async function listShipments(
       claimStatus: shipment.claimStatus,
       claimAmountPaise: shipment.claimAmountPaise,
       claimNote: shipment.claimNote,
+      /** For the merchant app's rows. */
+      imageUrl: firstLineImageSql,
     })
     .from(shipment)
     .innerJoin(order, eq(order.id, shipment.orderId))
