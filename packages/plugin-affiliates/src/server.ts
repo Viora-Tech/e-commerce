@@ -13,6 +13,7 @@ export * from './gst'
 export * from './hold'
 export * from './link-account'
 export * from './losses'
+export * from './order-terms'
 export * from './payouts'
 // payouts and stats both export a csvCell; the package exposes the payouts one (always quoted).
 export { csvCell } from './payouts'

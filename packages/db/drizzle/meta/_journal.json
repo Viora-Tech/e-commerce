@@ -2094,6 +2094,13 @@
       "when": 1798980000000,
       "tag": "0314_loyalty_earn_terms",
       "breakpoints": true
+    },
+    {
+      "idx": 299,
+      "version": "7",
+      "when": 1798990000000,
+      "tag": "0315_affiliate_order_terms",
+      "breakpoints": true
     }
   ]
 }

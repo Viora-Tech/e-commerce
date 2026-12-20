@@ -477,7 +477,7 @@ export const RESEND_OUTBOX_EVENTS: ReadonlySet<OutboxEventType> = new Set([
  * `null` means no app ever sees this one (there is no `AppEvent` for it).
  */
 export const OUTBOX_APP_EVENT: Record<OutboxEventType, AppEvent | null> = {
-  'order.placed': null,
+  'order.placed': 'order.placed',
   'order.paid': 'order.paid',
   'order.fulfilled': 'order.fulfilled',
   'order.cancelled': 'order.cancelled',

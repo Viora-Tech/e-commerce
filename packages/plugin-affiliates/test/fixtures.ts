@@ -30,7 +30,13 @@ import { type AffiliateSettings, defaultAffiliateSettings } from '../src/setting
 type Db = ReturnType<typeof createDb>
 type OrderRow = typeof order.$inferSelect
 type AffiliateRow = typeof affiliate.$inferSelect
-type Hook = 'order.paid' | 'order.delivered' | 'order.rto' | 'refund.created' | 'order.edited'
+type Hook =
+  | 'order.placed'
+  | 'order.paid'
+  | 'order.delivered'
+  | 'order.rto'
+  | 'refund.created'
+  | 'order.edited'
 
 export const SECRET = 'test-secret-test-secret-test-secret-00'
 export const settings: AffiliateSettings = { ...defaultAffiliateSettings, approval: 'auto' }

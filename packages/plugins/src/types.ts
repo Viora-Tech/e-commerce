@@ -53,6 +53,11 @@ export type PluginProvides = {
  * (sign-up, checkout, profile or admin edit); `orderId` is empty for them.
  */
 export type AppEvent =
+  /**
+   * The order counts as placed: at checkout for cash on delivery and manual payment, when the
+   * money arrives for a gateway checkout. Not fired for a draft staff convert by hand.
+   */
+  | 'order.placed'
   | 'order.paid'
   | 'order.fulfilled'
   | 'order.delivered'

@@ -79,7 +79,7 @@ worker {outbox}-relay (every 5 s, or nudged) ──► one {apps}-events job per
 dispatchAppEvent ──► hook(ctx, { storeId, orderId }) ──► ctx.inStore(tx => …) under RLS
 ```
 
-- Events an app can hook (`AppEvent`, `packages/plugins/src/types.ts`): `order.paid`,
+- Events an app can hook (`AppEvent`, `packages/plugins/src/types.ts`): `order.placed`, `order.paid`,
   `order.fulfilled`, `order.delivered`, `order.cancelled`, `order.rto`, `order.edited`,
   `refund.created`, `refund.settled`, `customer.created`, `customer.updated`.
 - The relay (`packages/core/src/outbox/relay.ts`) writes one job per app, so a hook that throws

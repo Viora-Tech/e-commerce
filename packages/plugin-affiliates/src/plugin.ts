@@ -10,6 +10,7 @@ import {
   wasDelivered,
 } from './commissions'
 import { orderLinks } from './enrol'
+import { keepOrderTerms } from './order-terms'
 import { AFFILIATES_ID } from './settings'
 import { loadAffiliateSettings } from './store-settings'
 
@@ -72,6 +73,13 @@ export const affiliatesPlugin = definePlugin({
   // Share and earn: a one-tap invite on the thank-you page and in order emails.
   orderLinks,
   hooks: {
+    // Cash on delivery earns at delivery, at the rates of today.
+    'order.placed': async (ctx, payload) => {
+      await ctx.inStore(async (tx) => {
+        const settings = await loadAffiliateSettings(tx, ctx.storeId)
+        await keepOrderTerms(tx, ctx.storeId, payload.orderId, settings)
+      })
+    },
     'order.paid': async (ctx, payload) => {
       const row = await ctx.inStore(async (tx) => {
         const { storeId, settingsSecret } = ctx

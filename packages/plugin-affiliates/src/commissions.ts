@@ -1,22 +1,15 @@
 /** SOURCE OF TRUTH: affiliate commissions — WHAT: which affiliate an order earns for, the hold, approval with TDS, reversals / WHY: order events (paid, delivered, cancelled, RTO, refund) all land here */
 import { insertOutboxEvent, phoneBlindIndex, swappedNotReturned } from '@commerce/core'
 import { SETTLED_PAYMENT_STATUSES } from '@commerce/core/order-status'
-import {
-  address,
-  collectionProduct,
-  customerAddress,
-  order,
-  orderLine,
-  type StoreTx,
-  variant,
-} from '@commerce/db'
+import { address, customerAddress, order, type StoreTx } from '@commerce/db'
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm'
 import { orderRisk } from './blocklist'
-import { type CommissionLine, computeCommission, scaleForRefund, tierFor } from './commission'
+import { computeCommission, scaleForRefund } from './commission'
 import { addressKey, type FraudFinding, phoneKey, selfReferral } from './fraud'
 import { canReverse, eligibleAt, isDue, type ReverseReason } from './hold'
 import { goodsPaidPaise, lostForCommission } from './losses'
-import { earlierOrders, matchAffiliate } from './match'
+import { earlierOrders } from './match'
+import { commissionLines, referralOf } from './order-terms'
 import { affiliate, affiliateCommission } from './schema'
 import type { StoreAffiliateSettings } from './settings'
 import { financialYearStart, tdsForCredit } from './tds'
@@ -24,36 +17,6 @@ import { financialYearStart, tdsForCredit } from './tds'
 export type CommissionRow = typeof affiliateCommission.$inferSelect
 type AffiliateRow = typeof affiliate.$inferSelect
 type OrderRow = typeof order.$inferSelect
-
-export async function commissionLines(tx: StoreTx, orderId: string): Promise<CommissionLine[]> {
-  const lines = await tx
-    .select({
-      productId: variant.productId,
-      quantity: orderLine.quantity,
-      unitPricePaise: orderLine.unitPricePaise,
-      gstRatePercent: orderLine.gstRatePercent,
-      giftCard: orderLine.giftCard,
-    })
-    .from(orderLine)
-    .innerJoin(variant, eq(variant.id, orderLine.variantId))
-    .where(eq(orderLine.orderId, orderId))
-  const productIds = [...new Set(lines.map((l) => l.productId))]
-  const memberships = productIds.length
-    ? await tx
-        .select({
-          productId: collectionProduct.productId,
-          collectionId: collectionProduct.collectionId,
-        })
-        .from(collectionProduct)
-        .where(inArray(collectionProduct.productId, productIds))
-    : []
-  return lines.map((l) => ({
-    ...l,
-    collectionIds: memberships
-      .filter((m) => m.productId === l.productId)
-      .map((m) => m.collectionId),
-  }))
-}
 
 async function fraudCheck(
   tx: StoreTx,
@@ -88,20 +51,6 @@ async function fraudCheck(
       addressKey: ship ? addressKey(ship.line1, ship.pincode) : null,
     },
   )
-}
-
-/** Net sales an affiliate brought that were earned (approved or paid), for tiers. */
-export async function approvedSales(tx: StoreTx, affiliateId: string): Promise<number> {
-  const [r] = await tx
-    .select({ s: sql<number>`coalesce(sum(${affiliateCommission.basePaise}), 0)::int` })
-    .from(affiliateCommission)
-    .where(
-      and(
-        eq(affiliateCommission.affiliateId, affiliateId),
-        inArray(affiliateCommission.status, ['approved', 'paid']),
-      ),
-    )
-  return r?.s ?? 0
 }
 
 export async function commissionForOrder(
@@ -143,7 +92,8 @@ function earnsNow(
  * was already refunded or came back (a COD order's other parcel) is taken off at once. Test,
  * imported, draft and cancelled orders earn nothing; a self-referral is recorded reversed so the
  * merchant sees it, and nobody is emailed.
- * `settings` are the store-wide ones; the rates come from the affiliate's program.
+ * `settings` are the store-wide ones; the rates come from the affiliate's program, for cash on
+ * delivery as they were when the order was placed (`order-terms.ts`).
  */
 export async function creditOrder(
   tx: StoreTx,
@@ -154,34 +104,32 @@ export async function creditOrder(
 ): Promise<CommissionRow | null> {
   const existing = await commissionForOrder(tx, orderId)
   if (existing) return existing
-  if (!settings.active) return null
   const [o] = await tx.select().from(order).where(eq(order.id, orderId))
   if (!o || o.isTest || o.importedFrom || o.status === 'cancelled' || o.status === 'draft') {
     return null
   }
   if (!earnsNow(o)) return null
-  const match = await matchAffiliate(tx, storeId, o, settings)
+  const match = await referralOf(tx, storeId, o, settings)
   if (!match) return null
-  const rules = match.settings
+  const { terms } = match
   if (
     match.source !== 'lifetime' &&
-    rules.scope === 'first_order' &&
+    terms.scope === 'first_order' &&
     (await earlierOrders(tx, o)) > 0
   ) {
     return null
   }
-  const tier = tierFor(rules.tiers, await approvedSales(tx, match.affiliate.id))
   const result = computeCommission(
     {
       subtotalPaise: o.subtotalPaise,
       // A payment-method discount (prepaid offer) is money the shopper did not pay, like a
       // code; a COD fee is not a sale. The same reduction the GST split uses.
       discountPaise: o.discountPaise + Math.max(0, -o.paymentAdjustmentPaise),
-      lines: await commissionLines(tx, orderId),
+      lines: await commissionLines(tx, orderId, terms.collections),
     },
-    rules,
-    tier,
-    match.affiliate.rateOverride ?? null,
+    terms,
+    terms.tier,
+    terms.rateOverride,
   )
   if (result.commissionPaise <= 0) return null
   const finding = await fraudCheck(tx, match.affiliate, o, secret)

@@ -1,6 +1,6 @@
 # Affiliates: payouts, returned parcels, hand-added affiliates and codes
 
-On `dev`, no migration. All in `packages/plugin-affiliates` unless named.
+On `dev`. Migration `0315_affiliate_order_terms` (one new table), for the last point below. All in `packages/plugin-affiliates` unless named.
 
 - **Clawbacks** (`payouts.ts`): only a commission in a payout marked paid owes anything. Cancelling a
   payout clears its clawbacks and scales the TDS to the smaller commission. Mark paid leaves a
@@ -20,12 +20,19 @@ On `dev`, no migration. All in `packages/plugin-affiliates` unless named.
 - **Unpaid deliveries** (`commissions.ts`, `earnsNow`): a non-COD order earns once paid. Paid after
   delivery: the hold starts from the delivery time when the order has one, else from the payment.
 - **Blocked phone**: saving payout details keeps the hold.
+- **COD rates** (`order-terms.ts`, new): a COD order earns at delivery for the affiliate and at the
+  rates of the day it was placed. The terms (rates, exclusions, levels, scope, own rate, tier,
+  collections) go into `affiliate_order_terms` from a new app event, `order.placed`. Nothing shows
+  before delivery. An order edit uses the same terms. An affiliate suspended since earns nothing
+  and nobody else gets the order. A COD order placed while the program was open still earns after
+  it is closed.
 
 Left undone:
 
-- COD orders use the rates of the delivery day: the rates at order time are not stored anywhere.
-  Fixing it needs a decision (record the commission as pending when the COD order is placed, or
-  store a snapshot of the rates).
+- COD orders with no stored terms use the rules of the delivery day: those placed before this ships,
+  and drafts staff convert to COD by hand (they write no `order.placed`).
+- The worker stores the terms moments after the order is placed; a rate changed while the worker is
+  down is the one stored.
 - Shipments booked without a parcel (older ones) list everything packed as returned, so an RTO on
   one still reverses the whole commission.
 - Clawbacks already deducted from past payouts for money never paid are not corrected.
