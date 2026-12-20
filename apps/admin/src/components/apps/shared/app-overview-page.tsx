@@ -12,6 +12,7 @@
  */
 
 import { type ReactNode, useEffect, useState } from 'react'
+import CourierActiveCard from '@/components/couriers/courier-active-card'
 import DataCard from '@/components/layout/data-card'
 import DataCardSkeleton from '@/components/layout/data-card-skeleton'
 import PageHeader from '@/components/layout/page-header'
@@ -107,6 +108,9 @@ export default function AppOverviewPage({
       ) : (
         setup(status.saved)
       )}
+      {kind === 'shipping' && status?.connected ? (
+        <CourierActiveCard providerId={providerId} />
+      ) : null}
       {lists.map((list) => (
         <OverviewListCard key={list.heading} list={list} />
       ))}

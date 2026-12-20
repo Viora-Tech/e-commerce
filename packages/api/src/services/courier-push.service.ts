@@ -1,9 +1,10 @@
 /** SOURCE OF TRUTH: retryCourierPushForOrder — WHAT: sends one order to a courier's panel again after it refused (order push) / WHY: the order page's "Send again" needs the store's courier, settings and name, which the router does not read itself */
 import {
+  activeProviderById,
+  isCourierInactive,
   parseShippingSettings,
   pushOrderTo,
   retryCourierOrder,
-  shippingProviderById,
 } from '@commerce/core'
 import { type StoreTx, store } from '@commerce/db'
 import type { ShippingRegistry } from '@commerce/shipping'
@@ -22,7 +23,12 @@ export async function retryCourierPushForOrder(
     .from(store)
     .where(eq(store.id, storeId))
   const settings = parseShippingSettings(s?.shipping)
-  const provider = shippingProviderById(registry, settings, secret, input.provider)
+  if (isCourierInactive(settings, input.provider)) {
+    throw new ORPCError('BAD_REQUEST', {
+      message: 'That courier is switched off. Switch it on first.',
+    })
+  }
+  const provider = activeProviderById(registry, settings, secret, input.provider)
   if (!provider) throw new ORPCError('BAD_REQUEST', { message: 'That courier is not connected' })
   // RapidShyp since 8 Dec 2026: nothing is sent in advance, booking creates its order. Checked
   // before the failed row goes, so the order page keeps showing what happened.

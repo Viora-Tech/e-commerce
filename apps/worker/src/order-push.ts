@@ -1,9 +1,10 @@
 import {
+  activeShippingProviders,
   cancelPushedOrders,
+  connectedShippingProviders,
   parseShippingSettings,
   pushCouriers,
   pushPendingOrders,
-  resolveShippingProviders,
 } from '@commerce/core'
 import { registriesForStore } from '@commerce/core/registries'
 import { type Db, store, storesWithOrderPushCouriers, withStore } from '@commerce/db'
@@ -35,7 +36,8 @@ export function createOrderPusher(db: Db, opts: { settingsSecret: string }) {
             .where(eq(store.id, storeId))
           const settings = parseShippingSettings(s?.shipping)
           const registries = await registriesForStore(tx, storeId)
-          const { providers } = resolveShippingProviders(
+          // A switched off courier still takes its orders back, but gets no new ones.
+          const { providers } = connectedShippingProviders(
             registries.shipping,
             settings,
             opts.settingsSecret,
@@ -45,8 +47,13 @@ export function createOrderPusher(db: Db, opts: { settingsSecret: string }) {
           if (providers.some((p) => typeof p.cancelPushedOrder === 'function')) {
             await cancelPushedOrders({ storeId, tx }, providers)
           }
-          if (pushCouriers(providers).length === 0) return { pushed: 0, failed: 0 }
-          return pushPendingOrders({ storeId, tx }, providers, settings, s?.name ?? '')
+          const takers = activeShippingProviders(
+            registries.shipping,
+            settings,
+            opts.settingsSecret,
+          ).providers
+          if (pushCouriers(takers).length === 0) return { pushed: 0, failed: 0 }
+          return pushPendingOrders({ storeId, tx }, takers, settings, s?.name ?? '')
         })
         pushed += r.pushed
         failed += r.failed

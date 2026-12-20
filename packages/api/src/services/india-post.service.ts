@@ -1,10 +1,10 @@
 import {
+  connectedProviderById,
   type ManualTrackingInput,
   parseShippingSettings,
   recordManualTracking,
   type ShippingRegistry,
   shipFromFor,
-  shippingProviderById,
 } from '@commerce/core'
 import { dayKey } from '@commerce/dates'
 import { address, fulfillmentOrder, order, type StoreTx, shipment, store } from '@commerce/db'
@@ -31,7 +31,7 @@ export async function recordShipmentStatus(
   const [row] = await tx.select().from(shipment).where(eq(shipment.id, shipmentId))
   if (!row) throw new ORPCError('NOT_FOUND')
   const [s] = await tx.select({ shipping: store.shipping }).from(store).where(eq(store.id, storeId))
-  const provider = shippingProviderById(
+  const provider = connectedProviderById(
     registry,
     parseShippingSettings(s?.shipping),
     secret,
@@ -84,7 +84,7 @@ export async function indiaPostLabel(
     settings,
     storeName: s?.name ?? '',
   })
-  const provider = shippingProviderById(registry, settings, secret, INDIA_POST_ID)
+  const provider = connectedProviderById(registry, settings, secret, INDIA_POST_ID)
   const ref = decodeLabelRef(row.providerRef)
   const bytes = await renderIndiaPostLabel({
     articleNumber: row.waybill,

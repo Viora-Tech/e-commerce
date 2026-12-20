@@ -1,5 +1,5 @@
 /** SOURCE OF TRUTH: Markets and shipping in the API — WHAT: the connected courier apps that ship abroad, and the market's automatic "Calculated by courier" zone after a market change / WHY: routers must not read tables or registries themselves */
-import { ensureMarketCourierZone, internationalCouriers } from '@commerce/core'
+import { activeCourierIds, ensureMarketCourierZone, internationalCouriers } from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
 import { storeRegistries } from './apps.service'
 import { loadShippingSettings } from './shipping.service'
@@ -13,7 +13,7 @@ export async function abroadCouriers(
     storeRegistries(tx, storeId),
     loadShippingSettings(tx, storeId),
   ])
-  return internationalCouriers(shipping, settings.enabled)
+  return internationalCouriers(shipping, activeCourierIds(settings))
     .filter((c) => c.international)
     .map(({ id, label }) => ({ id, label }))
 }

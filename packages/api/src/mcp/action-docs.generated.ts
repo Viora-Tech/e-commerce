@@ -1312,6 +1312,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'staff.resendInvitation': 'Sends the invitation email again with a fresh expiry.',
   'staff.saveRoleApprovals':
     'Settings → Roles: which of a role\'s actions wait in Approvals ("Needs approval").',
+  'store.courierStates':
+    'The connected courier apps, each switched on or off, with what switching it off would leave without a courier (impact): the last one on, the only one taking cash on delivery, the delivery rules and c…',
   'store.estimateDelivery':
     '"Try a PIN" on the settings page: the exact answer the storefront would give.',
   'store.getGeneral': 'Store details for Settings › General.',
@@ -1334,6 +1336,7 @@ export const ACTION_DOCS: Record<string, string> = {
     '"Move existing files to <connection>": queues the worker job; see packages/core/src/media/migrate.ts.',
   'store.origin':
     'The store\'s public web address (https://<live primary domain>, STOREFRONT_URL only when it has none): every admin "View store", preview and share link starts here.',
+  'store.setCourierActive': 'Switch a connected courier app off or on.',
   'store.setupChecklist': "The Settings home's setup checklist: what is done, from real data.",
   'store.shell':
     'Everything the admin layout reads on every page (apps, logo, orders to ship, plan usage, payments test mode, approvals, Inbox), in one call.',

@@ -5,9 +5,9 @@
  * WHERE: `./shipments-operations.service` (cancel, NDR, pickups, tracking, wallet).
  */
 import {
+  connectedProviderById,
   primaryShippingProvider,
   type ShippingRegistry,
-  shippingProviderById,
 } from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
 import { CourierError, describeCourierFailureForStaff } from '@commerce/shipping'
@@ -31,6 +31,7 @@ export const courierToRpc = (err: unknown): never => {
   throw err
 }
 
+/** The courier new work goes to when none is named: the first active one. */
 export async function requireProvider(
   tx: StoreTx,
   storeId: string,
@@ -43,7 +44,9 @@ export async function requireProvider(
     secret,
   )
   if (!provider) {
-    throw new ORPCError('PRECONDITION_FAILED', { message: 'Enable a courier first.' })
+    throw new ORPCError('PRECONDITION_FAILED', {
+      message: 'Connect a courier in Apps, or switch one on, first.',
+    })
   }
   return provider
 }
@@ -58,7 +61,7 @@ export async function requireProviderById(
   secret: string,
   providerId: string,
 ) {
-  const provider = shippingProviderById(
+  const provider = connectedProviderById(
     registry,
     await loadShippingSettings(tx, storeId),
     secret,

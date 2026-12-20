@@ -23,6 +23,8 @@ export const installedAppsContent = {
   byCompany: (company: string) => `by ${company}`,
   untested: 'Untested',
   builtBy: (brand: string) => `Built by ${brand}`,
+  /** A courier switched off: connected, but given no new orders. */
+  off: 'Off',
   status: { connected: 'Connected', needsSetup: 'Needs setup', error: 'Error' },
   /** Store resources an app declares, by `AppResource`. */
   resources: {

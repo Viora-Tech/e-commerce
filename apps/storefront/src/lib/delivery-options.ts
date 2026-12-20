@@ -2,6 +2,7 @@ import 'server-only'
 import { loadEnv } from '@commerce/config'
 import {
   activeDeliveryConfig,
+  activeShippingProviders,
   cartDeliveryParcels,
   cartItemFacts,
   cartKeyOf,
@@ -23,7 +24,6 @@ import {
   type ResolvedOption,
   recordCheckoutQuote,
   resolveParcelDeliveries,
-  resolveShippingProviders,
   ruleGroups,
   ruleSplitter,
   type SnapshotParcel,
@@ -217,15 +217,21 @@ export async function checkoutDelivery(
   const lines = await cartLineKeys(tx, cartId)
   const cartKey = cartKeyOf(lines, zone.measure.valuePaise)
   const previous = opts.quoteId ? await readSnapshot(storeId, opts.quoteId) : null
+  const { shipping } = await registriesForStore(tx, storeId)
+  const providers = activeShippingProviders(shipping, settings, env().SETTINGS_SECRET).providers
+  // A courier switched off since that quote is not offered again from its old answer.
+  const offered = new Set(providers.map((p) => p.id))
+  const answered = previous
+    ? [previous.answers, ...(previous.parcels ?? []).map((p) => p.answers)].flat()
+    : []
   const reuse =
     previous &&
+    answered.every((a) => offered.has(a.providerId)) &&
     previous.cartKey === cartKey &&
     previous.pincode === to.pincode &&
     previous.configVersion === config.version
       ? previous
       : null
-  const { shipping } = await registriesForStore(tx, storeId)
-  const providers = resolveShippingProviders(shipping, settings, env().SETTINGS_SECRET).providers
   const base = { config, zone, policy, now: new Date(), insure: opts.insure }
   const valuePaise = zone.measure.valuePaise
   // A cart that ships from two locations is two labels: each parcel is priced and added up.
@@ -377,7 +383,7 @@ export async function deliveryForOrder(
   const settings = await loadShippingSettings(tx, storeId)
   const policy = toShippingPolicy(settings)
   const { shipping } = await registriesForStore(tx, storeId)
-  const providers = resolveShippingProviders(shipping, settings, env().SETTINGS_SECRET).providers
+  const providers = activeShippingProviders(shipping, settings, env().SETTINGS_SECRET).providers
   const valuePaise = zone.measure?.valuePaise ?? 0
   // Split by location (and by rule) as checkout would, read from cache only (no courier call at Pay).
   const split = await splitParcels(

@@ -13,6 +13,11 @@ export const shippingSettingsContent = {
     noCourierHelp:
       'You can still pack and send orders yourself. Connect a courier to book pickups and share tracking.',
     connect: 'Connect a courier',
+    /** Couriers are connected, and every one is switched off. */
+    allOff: 'Every courier is off.',
+    allOffShort: 'All off',
+    allOffHelp:
+      'New orders can’t be booked with a courier here. Turn one on under Which courier ships.',
   },
   sections: {
     rates: 'Where you ship and what it costs',

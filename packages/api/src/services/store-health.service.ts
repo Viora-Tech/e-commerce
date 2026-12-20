@@ -1,4 +1,5 @@
 import {
+  activeCourierIds,
   checkoutMethodsOf,
   gatewayKeySets,
   getSenderEmail,
@@ -183,7 +184,7 @@ export async function storeHealth(
           rateCount: z.rates.length,
         })),
         originPincode: savedOriginPincode(s?.shipping),
-        couriers: shipping.enabled.filter((id) => id !== DEMO_COURIER),
+        couriers: activeCourierIds(shipping).filter((id) => id !== DEMO_COURIER),
       },
       products,
       payments,

@@ -26,6 +26,8 @@ export type ResolveInput = {
     defaultMinTransitDays: number
     defaultMaxTransitDays: number
     codAllowed: boolean
+    /** Connected courier apps the merchant switched off (`toShippingPolicy`): never asked. */
+    couriersOff?: readonly string[] | undefined
   }
   now: Date
   /**

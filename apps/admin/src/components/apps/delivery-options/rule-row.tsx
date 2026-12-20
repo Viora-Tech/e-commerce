@@ -6,11 +6,13 @@ import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
 import type { ReactNode } from 'react'
 import StatusChip from '@/components/layout/status-chip'
+import { courierSwitchContent } from '@/data/courier-switch'
 import { deliveryOptionsContent } from '@/data/delivery-options'
 import { deliveryPagesContent } from '@/data/delivery-options-pages'
 import { deliveryRuleFormContent } from '@/data/delivery-rule-form'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { carrierName, ruleRouteLabels, ruleTargetLabel } from './format'
+import { type OffApp, offAppsNamed } from './off-couriers'
 import { chipLabel } from './rule-preview'
 
 type RuleRowProps = {
@@ -18,6 +20,8 @@ type RuleRowProps = {
   /** 1-based place: higher rules win when a cart can't follow them all. */
   place: number
   optionNames: Map<string, string>
+  /** Courier apps switched off: the ones this rule names show as Off. */
+  offApps: readonly OffApp[]
   handle: ReactNode
   isDragging: boolean
   onEdit: () => void
@@ -33,6 +37,7 @@ export default function RuleRow({
   rule,
   place,
   optionNames,
+  offApps,
   handle,
   isDragging,
   onEdit,
@@ -41,10 +46,12 @@ export default function RuleRow({
   const copy = useCopy(deliveryOptionsContent)
   const pages = useCopy(deliveryPagesContent)
   const form = useCopy(deliveryRuleFormContent)
+  const switches = useCopy(courierSwitchContent)
   const fmt = useFormat()
 
   // Render logic
   const r = pages.ruleRows
+  const off = offAppsNamed(rule.routes, offApps)
   const target = ruleTargetLabel(rule, copy)
   const options =
     rule.optionIds === 'all'
@@ -125,6 +132,9 @@ export default function RuleRow({
           </span>
           <ArrowRight aria-hidden className="size-3.5 text-muted-foreground" />
           <span className={cn(CHIP, 'border-info/40 bg-info-soft text-info')}>{routesChip}</span>
+          {off.map((app) => (
+            <StatusChip key={app.id}>{switches.namedOff(app.label)}</StatusChip>
+          ))}
           {throughText ? (
             <span
               className={cn(

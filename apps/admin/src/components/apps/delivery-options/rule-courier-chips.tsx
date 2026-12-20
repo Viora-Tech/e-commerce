@@ -14,6 +14,7 @@ import {
   useComboboxAnchor,
 } from '@commerce/ui/shadcn/combobox'
 import { FieldError } from '@commerce/ui/shadcn/field'
+import { courierSwitchContent } from '@/data/courier-switch'
 import { deliveryOptionsContent } from '@/data/delivery-options'
 import { deliveryRuleFormContent } from '@/data/delivery-rule-form'
 import { useCopy } from '@/hooks/use-copy'
@@ -23,6 +24,8 @@ import { chipLabel } from './rule-preview'
 type RuleCourierChipsProps = {
   chips: RuleChip[]
   ticked: string[]
+  /** Carriers whose courier app is switched off: a missing one says Off, not "not connected". */
+  offCarriers: readonly string[]
   /** The connected couriers are still being asked. */
   loading: boolean
   /** "Add at least one courier", after a save was tried. */
@@ -40,6 +43,7 @@ type RuleCourierChipsProps = {
 export default function RuleCourierChips({
   chips,
   ticked,
+  offCarriers,
   loading,
   error,
   onChange,
@@ -48,6 +52,7 @@ export default function RuleCourierChips({
   // Hooks
   const copy = useCopy(deliveryOptionsContent)
   const form = useCopy(deliveryRuleFormContent)
+  const switches = useCopy(courierSwitchContent)
   const anchor = useComboboxAnchor()
 
   // Render logic
@@ -57,7 +62,8 @@ export default function RuleCourierChips({
     const chip = byId.get(id)
     if (!chip) return id
     const name = chipLabel(chip, copy, form)
-    return chip.missing ? `${name} · ${c.notConnected}` : name
+    if (!chip.missing) return name
+    return `${name} · ${offCarriers.includes(chip.carrier) ? switches.off : c.notConnected}`
   }
   const ids = chips.map((chip) => chip.id)
 

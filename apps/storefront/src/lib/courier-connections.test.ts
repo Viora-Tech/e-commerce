@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const core = vi.hoisted(() => ({
   activeDeliveryConfig: vi.fn(),
-  resolveShippingProviders: vi.fn(),
+  activeShippingProviders: vi.fn(),
 }))
 vi.mock('server-only', () => ({}))
 vi.mock('@commerce/config', () => ({ settingsSecret: () => 's' }))
@@ -26,7 +26,7 @@ describe('openCheckoutCouriers', () => {
     const delhivery = courier()
     const dhl = courier({ coverage: 'international' })
     core.activeDeliveryConfig.mockResolvedValue({})
-    core.resolveShippingProviders.mockReturnValue({ providers: [delhivery, dhl, {}] })
+    core.activeShippingProviders.mockReturnValue({ providers: [delhivery, dhl, {}] })
     await openCheckoutCouriers('s1')
     expect(delhivery.openConnections).toHaveBeenCalledOnce()
     expect(dhl.openConnections).not.toHaveBeenCalled()
@@ -35,7 +35,7 @@ describe('openCheckoutCouriers', () => {
   it('does nothing without the Delivery options app, and never throws', async () => {
     core.activeDeliveryConfig.mockResolvedValue(null)
     await openCheckoutCouriers('s1')
-    expect(core.resolveShippingProviders).not.toHaveBeenCalled()
+    expect(core.activeShippingProviders).not.toHaveBeenCalled()
     core.activeDeliveryConfig.mockRejectedValue(new Error('db'))
     await expect(openCheckoutCouriers('s1')).resolves.toBeUndefined()
   })

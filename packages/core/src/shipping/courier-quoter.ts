@@ -3,7 +3,7 @@ import { type StoreTx, store } from '@commerce/db'
 import type { RateOption, RateQuery, ShippingProvider, ShippingRegistry } from '@commerce/shipping'
 import { eq } from 'drizzle-orm'
 import type { CourierQuoter } from './courier-calculated'
-import { parseShippingSettings, resolveShippingProviders } from './settings'
+import { activeShippingProviders, parseShippingSettings } from './settings'
 
 /**
  * A courier app's services for one parcel abroad: every service it quotes, or its one price
@@ -51,7 +51,7 @@ export function courierQuoterFor(
       .where(eq(store.id, storeId))
     const settings = parseShippingSettings(s?.shipping)
     const registry = await shippingRegistry(tx)
-    const provider = resolveShippingProviders(registry, settings, secret).providers.find(
+    const provider = activeShippingProviders(registry, settings, secret).providers.find(
       (p) => p.id === q.appId,
     )
     if (!provider) throw new Error(`courier app ${q.appId} is not connected`)

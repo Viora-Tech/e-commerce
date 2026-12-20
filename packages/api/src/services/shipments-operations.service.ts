@@ -1,11 +1,11 @@
 import {
   applyNdrAction,
+  connectedShippingProviders,
   createManifest,
   getWalletBalance,
   listUnpickedShipments,
   recordWalletBalance,
   refreshWalletBalance,
-  resolveShippingProviders,
   type ShippingRegistry,
   schedulePickup,
 } from '@commerce/core'
@@ -65,7 +65,7 @@ export async function schedulePickupForStore(
   },
 ) {
   const settings = await loadShippingSettings(tx, storeId)
-  const { providers } = resolveShippingProviders(registry, settings, secret)
+  const { providers } = connectedShippingProviders(registry, settings, secret)
   const rows = await tx
     .select({
       id: shipment.id,
@@ -125,7 +125,19 @@ export async function createManifestForStore(
   secret: string,
   input: { pickupId?: string | undefined; shipmentIds?: string[] | undefined },
 ) {
-  const provider = await requireProvider(tx, storeId, registry, secret)
+  // The manifest is for parcels already booked: their own courier, switched off or not.
+  const [of] = await tx
+    .select({ provider: shipment.provider })
+    .from(shipment)
+    .where(
+      input.pickupId
+        ? eq(shipment.pickupId, input.pickupId)
+        : inArray(shipment.id, input.shipmentIds ?? []),
+    )
+    .limit(1)
+  const provider = of
+    ? await requireProviderById(tx, storeId, registry, secret, of.provider)
+    : await requireProvider(tx, storeId, registry, secret)
   return createManifest({ storeId, tx }, provider, input)
 }
 
@@ -212,7 +224,7 @@ export async function listWalletCards(
   secret: string,
 ) {
   const settings = await loadShippingSettings(tx, storeId)
-  const { providers } = resolveShippingProviders(registry, settings, secret)
+  const { providers } = connectedShippingProviders(registry, settings, secret)
   return Promise.all(
     providers.map(async (provider) => {
       const wallet = await getWalletBalance({ storeId, tx }, provider.id)
@@ -301,7 +313,7 @@ export async function listPickupOptionsForStore(
   shipmentIds: string[],
 ) {
   const settings = await loadShippingSettings(tx, storeId)
-  const { providers } = resolveShippingProviders(registry, settings, secret)
+  const { providers } = connectedShippingProviders(registry, settings, secret)
   const fallbackName = settings.policy.warehouse.name || 'Warehouse'
   const today = dayKey(new Date())
 

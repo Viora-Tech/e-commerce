@@ -39,7 +39,7 @@ export async function getStoreApps(tx: StoreTx, storeId: string): Promise<AppsSe
 export async function storeAppsAndProviders(
   tx: StoreTx,
   storeId: string,
-): Promise<{ apps: AppsSettings; connectedIds: Set<string> }> {
+): Promise<{ apps: AppsSettings; connectedIds: Set<string>; offIds: Set<string> }> {
   const [s] = await tx
     .select({
       apps: store.apps,
@@ -50,7 +50,7 @@ export async function storeAppsAndProviders(
     })
     .from(store)
     .where(eq(store.id, storeId))
-  if (!s) return { apps: parseAppsSettings(undefined), connectedIds: new Set() }
+  if (!s) return { apps: parseAppsSettings(undefined), connectedIds: new Set(), offIds: new Set() }
   return {
     apps: parseAppsSettings(s.apps),
     connectedIds: new Set([
@@ -59,6 +59,8 @@ export async function storeAppsAndProviders(
       ...parseNotificationSettings(s.notifications).enabled,
       ...parseStorageSettings(s.storage).enabled,
     ]),
+    // Couriers switched off (shipping/courier-active.ts): connected, given no new orders.
+    offIds: new Set(parseShippingSettings(s.shipping).inactive ?? []),
   }
 }
 
@@ -91,7 +93,12 @@ function withoutProviders(s: typeof store.$inferSelect, pluginId: string) {
   const storage = parseStorageSettings(s.storage)
   return {
     payments: { ...payments, enabled: drop(payments.enabled, ids.payments) },
-    shipping: { ...shipping, enabled: drop(shipping.enabled, ids.shipping) },
+    // Off is forgotten too: installing the courier again starts it switched on.
+    shipping: {
+      ...shipping,
+      enabled: drop(shipping.enabled, ids.shipping),
+      inactive: drop(shipping.inactive ?? [], ids.shipping),
+    },
     notifications: { ...notifications, enabled: drop(notifications.enabled, ids.notifications) },
     storage: { ...storage, enabled: drop(storage.enabled, ids.storage) },
   }

@@ -25,6 +25,7 @@ export default [
     byCompany: (company: string) => `${company} का`,
     untested: 'टेस्ट नहीं हुआ',
     builtBy: (brand: string) => `${brand} का बनाया`,
+    off: 'बंद',
     status: { connected: 'जुड़ा है', needsSetup: 'सेटअप चाहिए', error: 'गड़बड़ी' },
     resources: {
       orders: 'ऑर्डर',

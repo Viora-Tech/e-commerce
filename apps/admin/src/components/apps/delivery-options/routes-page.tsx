@@ -19,6 +19,7 @@ import ColumnHelpHead from './column-help-head'
 import { routeRows } from './courier-rows'
 import DeliveryWarnings from './delivery-warnings'
 import InsuranceCoverCard from './insurance-cover-card'
+import OffCouriersNote from './off-couriers-note'
 import ProtectCard from './protect-card'
 import RouteSettingDialog, { type RouteSettingTarget } from './route-setting-dialog'
 import RouteTableRow from './route-table-row'
@@ -106,6 +107,7 @@ export default function DeliveryRoutesPage() {
         action={<AppStoreLink category="shipping">{copy.routes.connect}</AppStoreLink>}
       />
       <DeliveryWarnings warnings={overview.warnings} />
+      <OffCouriersNote offApps={overview.offApps} />
       <section className="flex flex-col rounded-lg border border-panel-border bg-card">
         <fieldset className="flex flex-wrap gap-2 p-4">
           <legend className="sr-only">{t.filtersLabel}</legend>

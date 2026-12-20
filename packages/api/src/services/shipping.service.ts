@@ -1,12 +1,15 @@
 import {
+  activeProviderById,
   applyTracking,
   type CreateShipmentOptions,
   cancelBlock,
   cancelShipment,
+  connectedProviderById,
   createShipmentForOrder,
   decryptShippingSettings,
   estimateForStore,
   FulfillmentOnHold,
+  isCourierInactive,
   isKeyedLabelUrl,
   labelOnDemand,
   markShipmentCancelled,
@@ -28,7 +31,6 @@ import {
   type ShippingRegistry,
   type ShippingSettings,
   shipmentLabelUrl,
-  shippingProviderById,
   TrackingEditRefused,
   trackingEditable,
   updateShipmentTracking,
@@ -86,7 +88,7 @@ export async function assertCourierConnected(
   providerId: string,
 ): Promise<void> {
   const settings = await loadShippingSettings(tx, storeId)
-  if (!shippingProviderById(registry, settings, secret, providerId)) {
+  if (!connectedProviderById(registry, settings, secret, providerId)) {
     throw new ORPCError('BAD_REQUEST', { message: 'That courier app is not connected.' })
   }
 }
@@ -293,12 +295,14 @@ export async function bookShipment(
   const { providerId, ...options } = choice
   const settings = await loadShippingSettings(tx, storeId)
   const provider = providerId
-    ? shippingProviderById(registry, settings, secret, providerId)
+    ? activeProviderById(registry, settings, secret, providerId)
     : primaryShippingProvider(registry, settings, secret)
   if (!provider)
     throw new ORPCError('PRECONDITION_FAILED', {
       message: providerId
-        ? `Courier ${providerId} is no longer connected. Pick another one.`
+        ? isCourierInactive(settings, providerId)
+          ? `${registry.get(providerId)?.label ?? providerId} is switched off. Pick another courier, or switch it on first.`
+          : `Courier ${providerId} is no longer connected. Pick another one.`
         : 'Enable a courier in Settings › Shipping first.',
     })
   const row = await createShipmentForOrder({ storeId, tx }, provider, orderId, options).catch(
@@ -335,7 +339,7 @@ export async function refreshShipmentTracking(
 ) {
   const [row] = await tx.select().from(shipment).where(eq(shipment.id, shipmentId))
   if (!row) throw new ORPCError('NOT_FOUND')
-  const provider = shippingProviderById(
+  const provider = connectedProviderById(
     registry,
     await loadShippingSettings(tx, storeId),
     secret,
@@ -373,7 +377,7 @@ export async function cancelStoreShipment(
 ) {
   const [row] = await tx.select().from(shipment).where(eq(shipment.id, shipmentId))
   if (!row) throw new ORPCError('NOT_FOUND')
-  const provider = shippingProviderById(
+  const provider = connectedProviderById(
     registry,
     await loadShippingSettings(tx, storeId),
     secret,
@@ -400,7 +404,7 @@ async function providerForShipment(
 ) {
   const [row] = await tx.select().from(shipment).where(eq(shipment.id, shipmentId))
   if (!row) throw new ORPCError('NOT_FOUND')
-  const provider = shippingProviderById(
+  const provider = connectedProviderById(
     registry,
     await loadShippingSettings(tx, storeId),
     secret,
@@ -593,7 +597,7 @@ export async function shipmentLabelFile(
   if (!row) return null
   const stored = await readShippingLabel({ storeId, tx }, shipmentId).catch(() => null)
   if (stored) return stored
-  const provider = shippingProviderById(
+  const provider = connectedProviderById(
     registry,
     await loadShippingSettings(tx, storeId),
     secret,

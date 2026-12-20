@@ -2,6 +2,7 @@ import {
   applyPaymentStatus,
   balanceOwed,
   CommerceError,
+  connectedProviderById,
   type FulfilOrderInput,
   fulfilOrderLines,
   type ManualCollection,
@@ -10,7 +11,6 @@ import {
   recomputeOrderStatuses,
   recordBalancePaid,
   SerialError,
-  shippingProviderById,
   TrackingNumberOnAnotherOrder,
   withManualCollection,
 } from '@commerce/core'
@@ -97,7 +97,7 @@ export async function connectedCourierApp(
     .find((i) => i.toLowerCase() === name || registry.get(i)?.label.toLowerCase() === name)
   if (!id) return undefined
   const settings = await loadShippingSettings(tx, storeId)
-  return shippingProviderById(registry, settings, secret, id) ? id : undefined
+  return connectedProviderById(registry, settings, secret, id) ? id : undefined
 }
 
 export async function fulfilOrder(tx: StoreTx, storeId: string, input: FulfilOrderInput) {

@@ -139,7 +139,8 @@ function ShipmentsContent() {
         if (!live) return
         setCouriers({
           labels: new Map(r.available.map((p) => [p.id, p.label])),
-          enabled: r.settings.enabled,
+          // The couriers that can be booked: a switched off one gets no new orders.
+          enabled: r.settings.enabled.filter((id) => !r.settings.inactive?.includes(id)),
         })
       },
       () => undefined,

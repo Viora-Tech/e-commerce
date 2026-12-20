@@ -18,6 +18,8 @@ export type AppSummary = {
   installed: boolean
   /** For a `connection`: installed AND the merchant has saved working credentials for it. */
   connected: boolean
+  /** A connected courier the merchant switched off: it gets no new orders. */
+  switchedOff: boolean
   provides: Record<AppKind, { id: string; label: string }[]>
   /** Lifecycle events the app subscribes to (shown on the permission step). */
   hooks: string[]

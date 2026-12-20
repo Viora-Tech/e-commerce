@@ -1,11 +1,11 @@
 import {
   checkRateLimit,
   clientIp,
+  connectedShippingProviders,
   handleShipmentWebhook,
   parseShippingSettings,
   type RateLimitStore,
   rateLimitKey,
-  resolveShippingProviders,
   retryAfterSeconds,
 } from '@commerce/core'
 import { courierForWebhookCode } from '@commerce/core/courier-webhook-path'
@@ -87,7 +87,7 @@ export function shipmentWebhooks(db: Db, settingsSecret: string, rateLimitStore:
         .where(eq(store.id, storeId))
       if (!s) return { ok: false as const, reason: 'unknown store', applied: [] }
       const { shipping } = await registriesForStore(tx, storeId)
-      const { providers } = resolveShippingProviders(
+      const { providers } = connectedShippingProviders(
         shipping,
         parseShippingSettings(s.shipping),
         settingsSecret,

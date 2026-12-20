@@ -5,7 +5,7 @@
  * `placeOrder` (from the quote snapshot) and the admin's Try a PIN must compute the same answer.
  * Pure: no database, no network, the clock is passed in.
  */
-import type { DeliveryOption } from './config'
+import type { DeliveryOption, RouteRule, RouteSelector } from './config'
 import { courierList } from './courier-list'
 import { optionCardTitle } from './labels'
 import { alternativesFor, optionCandidates, pickFor } from './pick'
@@ -19,7 +19,7 @@ import type {
   ResolveInput,
   TraceRoute,
 } from './resolve-types'
-import { insurancePrice, type Route, routesFromAnswers } from './routes'
+import { appCouldServe, insurancePrice, type Route, routesFromAnswers } from './routes'
 import { cartRulePrices, packingFor, type RulePriceContext, ruleCardPricer } from './rule-price'
 import { matchRules, poolAllows, rulePool } from './rules'
 
@@ -61,6 +61,24 @@ function wantsInsurance(option: DeliveryOption, input: ResolveInput): boolean {
   return option.insurance.default === 'on'
 }
 
+/**
+ * A switched off courier is the one this option and the cart's rules wanted: it counts as a
+ * courier that gave no price, so Standard still falls back to the store's zone rate.
+ */
+function wantedOffCourier(
+  input: ResolveInput,
+  option: DeliveryOption,
+  rules: readonly RouteRule[],
+): boolean {
+  const named = (sels: readonly RouteSelector[], id: string) =>
+    sels.some((s) => appCouldServe(id, s))
+  return (input.policy.couriersOff ?? []).some(
+    (id) =>
+      (option.routes.mode !== 'allow' || named(option.routes.selectors, id)) &&
+      rules.every((r) => named([...r.routes, ...r.alternatives], id)),
+  )
+}
+
 /** Whether `a` arrives strictly earlier than `b` (latest date, then earliest). */
 function arrivesEarlier(a: ResolvedOption, b: ResolvedOption): boolean {
   if (!a.latest || !b.latest) return true
@@ -79,6 +97,7 @@ export function resolveDeliveryOptions(
   const { config, cart, answers } = input
   const allRoutes = routesFromAnswers(answers, config.routeSettings, cart.weightGrams)
   const anyFailed = answers.length === 0 || answers.some((a) => a.status === 'failed')
+  const pinServed = allRoutes.some((r) => r.serviceable)
   const ruleNames = new Map(config.rules.map((r) => [r.id, r.name]))
   const options: ResolvedOption[] = []
   const traces: OptionTrace[] = []
@@ -152,8 +171,11 @@ export function resolveDeliveryOptions(
     if (!prepaid.picked) {
       /* Nothing fits. "Down" means none of this option's routes could even be asked: a
          courier failed and no answered route is serviceable. Express then hides; Standard
-         falls back to the store's zone rate with no route saved. */
-      const down = anyFailed && !candidates.some((r) => r.serviceable && poolAllows(pool, r))
+         falls back to the store's zone rate with no route saved. A courier switched off counts
+         as failed, but only where another courier delivers: it must not make a PIN code every
+         active courier refuses look deliverable. */
+      const noAnswer = anyFailed || (pinServed && wantedOffCourier(input, option, match.winners))
+      const down = noAnswer && !candidates.some((r) => r.serviceable && poolAllows(pool, r))
       const backup =
         down && option.speed === 'standard' ? backupOption(option, input, codAllowed) : null
       if (backup) {

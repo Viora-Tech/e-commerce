@@ -71,6 +71,7 @@ import {
 } from '../services/store.service'
 import { savedOriginPincode, storeHealth } from '../services/store-health.service'
 import { shellProcedure } from './shell'
+import { courierSwitchProcedures } from './store-couriers'
 
 const previousSecrets = () => loadEnv(process.env).SETTINGS_SECRET_PREVIOUS
 
@@ -378,7 +379,8 @@ export const storeRouter = {
       const current = parseShippingSettings(raw)
       const { shipping } = await storeRegistries(context.tx, context.scope.storeId)
       const prepared = prepareProviderSettings(
-        settings,
+        // Only `setCourierActive` switches a courier off or on; a stale form never does.
+        { ...settings, inactive: current.inactive },
         current,
         shipping,
         settingsSecret(),
@@ -413,6 +415,8 @@ export const storeRouter = {
         input.pincode,
       )
     }),
+
+  ...courierSwitchProcedures,
 
   verifyShipping: can(permissions.SETTINGS_READ).handler(async ({ context }) => {
     const { shipping } = await storeRegistries(context.tx, context.scope.storeId)

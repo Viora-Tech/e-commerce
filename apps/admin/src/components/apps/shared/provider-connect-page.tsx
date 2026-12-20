@@ -73,6 +73,8 @@ export type ConnectContext<R extends TestOutcome> = {
   setField: (key: string, value: string) => void
   /** The provider is in the saved enabled list. */
   enabled: boolean
+  /** A courier switched off: connected, but given no new orders. */
+  off: boolean
   testStatus: TestState['status']
   /** The last passing test's result; kept when fields change, replaced by the next pass. */
   lastPassed: R | null
@@ -273,6 +275,7 @@ export default function ProviderConnectPage<R extends TestOutcome>({
     savedValues: snapshot ? (JSON.parse(snapshot) as FieldValues) : emptyValues,
     setField,
     enabled: !!blob?.enabled.includes(providerId),
+    off: Array.isArray(blob?.inactive) && blob.inactive.includes(providerId),
     testStatus: testState.status,
     lastPassed,
     opened,

@@ -7,7 +7,7 @@ const connected = vi.hoisted(() => ({ ids: new Set<string>() }))
 vi.mock('../src/services/shipping.service', () => ({ loadShippingSettings: async () => ({}) }))
 vi.mock('@commerce/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@commerce/core')>()),
-  shippingProviderById: (_r: unknown, _s: unknown, _k: string, id: string) =>
+  connectedProviderById: (_r: unknown, _s: unknown, _k: string, id: string) =>
     connected.ids.has(id) ? { id } : null,
 }))
 

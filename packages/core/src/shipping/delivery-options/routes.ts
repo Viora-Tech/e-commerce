@@ -184,6 +184,19 @@ export function selectorMatches(
   return true
 }
 
+/**
+ * Could this courier app carry what the selector names, before it is asked (`selectorMatches` on
+ * a route that is not there)? An aggregator resells other couriers, so it may carry any carrier.
+ */
+export function appCouldServe(providerId: string, sel: RouteSelector): boolean {
+  const aggregator = AGGREGATOR_PROVIDERS.has(providerId)
+  const channel = sel.channel ?? 'any'
+  if (channel === 'direct' && aggregator) return false
+  if (channel === 'aggregator' && !aggregator) return false
+  if (!['any', 'direct', 'aggregator', providerId].includes(channel)) return false
+  return aggregator || sel.carrier === 'any' || sel.carrier === directCarrier(providerId, '').key
+}
+
 /** The owner's facts (29 Oct): Delhivery direct insures; Blue Dart and DTDC direct do not;
  *  aggregator routes insure through the aggregator. Unknown direct couriers: not insured. */
 function seededInsures(channel: Route['channel'], carrierKey: string): boolean {

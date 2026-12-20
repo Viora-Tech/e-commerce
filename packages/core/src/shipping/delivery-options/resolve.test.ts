@@ -626,6 +626,47 @@ describe('fallback', () => {
     expect(r.options.map((o) => o.source)).toEqual(['backup'])
   })
 
+  /* Delhivery switched off (shipping/courier-active.ts), Shiprocket still on. */
+  const off = { ...input({}).policy, couriersOff: ['delhivery'] }
+  const onlyDelhivery = rule(
+    'own',
+    {
+      name: 'Own account',
+      target: { kind: 'all', values: [] },
+      routes: [{ carrier: 'delhivery', channel: 'direct' }],
+    },
+    0,
+  )
+  const withRule = { ...config(), rules: [onlyDelhivery] }
+
+  it('a rule that only allows a switched off courier: Standard on backup, as when it fails', () => {
+    const failed = answer('delhivery', 'Delhivery', [], { status: 'failed', serviceable: null })
+    const down = resolveDeliveryOptions(
+      input({ config: withRule, answers: [failed, shiprocket()] }),
+    )
+    const r = resolveDeliveryOptions(
+      input({ config: withRule, answers: [shiprocket()], policy: off }),
+    )
+    const card = (x: typeof r) => x.options.map((o) => [o.optionId, o.source, o.pricePaise])
+    expect(card(r)).toEqual([['std', 'backup', 4900]])
+    expect(card(r)).toEqual(card(down))
+    // Not switched off, just never connected: hidden, as before.
+    const gone = resolveDeliveryOptions(input({ config: withRule, answers: [shiprocket()] }))
+    expect(gone.options).toEqual([])
+  })
+
+  it('switched off with no rule: the couriers still on are picked', () => {
+    const r = resolveDeliveryOptions(input({ answers: [shiprocket()], policy: off }))
+    expect(find(r, 'std')?.source).toBe('live')
+    expect(find(r, 'std')?.pick?.route.providerId).toBe('shiprocket')
+  })
+
+  it('switched off never makes a PIN code the others refuse look deliverable', () => {
+    const no = answer('shiprocket', 'Shiprocket', [], { serviceable: false })
+    const r = resolveDeliveryOptions(input({ config: withRule, answers: [no], policy: off }))
+    expect(r.status).toBe('unserviceable')
+  })
+
   it('no zone rate covers the address: nothing to show', () => {
     const r = resolveDeliveryOptions(input({ answers: [], zone: { kind: 'no_rates' } }))
     expect(r.status).toBe('none')
