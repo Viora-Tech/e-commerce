@@ -4,6 +4,7 @@ import {
   createDb,
   inventoryLevel,
   outboxEvent,
+  preorderCampaign,
   product,
   store,
   storesForPlatformAccount,
@@ -172,6 +173,68 @@ describe('channel catalog', () => {
       }),
     )
     expect(agents.map((i) => i.title)).toEqual(['Silk Saree'])
+  })
+
+  describe('a sold-out product on pre-order by its own settings', () => {
+    const shipDate = new Date(Date.now() + 40 * 86_400_000)
+    const feedItem = async (
+      set: Partial<typeof product.$inferInsert>,
+      stock: Partial<typeof inventoryLevel.$inferInsert> = {},
+      campaign?: Partial<typeof preorderCampaign.$inferInsert>,
+    ) => {
+      const { storeId, productId, variantId } = await seedStore()
+      const [c] = campaign
+        ? await owner
+            .insert(preorderCampaign)
+            .values({ storeId, name: 'Launch', ...campaign })
+            .returning()
+        : []
+      await owner
+        .update(product)
+        .set({ ...set, preorderCampaignId: c?.id ?? null })
+        .where(eq(product.id, productId))
+      await owner
+        .update(inventoryLevel)
+        .set({ onHand: 0, ...stock })
+        .where(eq(inventoryLevel.variantId, variantId))
+      const items = await withStore(app, storeId, (tx) =>
+        buildChannelCatalog(tx, storeId, { origin: 'https://asha.example.com' }),
+      )
+      return items.find((i) => i.id === variantId)
+    }
+
+    it('goes out as a pre-order with its ship date', async () => {
+      expect(await feedItem({ preorderEnabled: true, preorderShipDate: shipDate })).toMatchObject({
+        availability: 'preorder',
+        availableFrom: shipDate.toISOString(),
+      })
+    })
+
+    it('goes out without a date when the product has none', async () => {
+      const item = await feedItem({ preorderEnabled: true })
+      expect(item?.availability).toBe('preorder')
+      expect(item).not.toHaveProperty('availableFrom')
+    })
+
+    it('is out of stock with pre-order off, before launch, or once its limit is sold', async () => {
+      const on = { preorderEnabled: true, preorderShipDate: shipDate }
+      expect((await feedItem({ preorderEnabled: false }))?.availability).toBe('out_of_stock')
+      await resetDb(owner)
+      expect((await feedItem({ ...on, launchAt: shipDate }))?.availability).toBe('out_of_stock')
+      await resetDb(owner)
+      const limited = { ...on, preorderLimit: 2 }
+      expect((await feedItem(limited, { reserved: 1 }))?.availability).toBe('preorder')
+      await resetDb(owner)
+      expect((await feedItem(limited, { reserved: 2 }))?.availability).toBe('out_of_stock')
+    })
+
+    it('follows a paused campaign’s product page, and a campaign kept off social', async () => {
+      const on = { preorderEnabled: true, preorderShipDate: shipDate }
+      expect((await feedItem(on, {}, { status: 'paused' }))?.availability).toBe('preorder')
+      await resetDb(owner)
+      const offSocial = { status: 'active' as const, channels: ['online_store' as const] }
+      expect((await feedItem(on, {}, offSocial))?.availability).toBe('out_of_stock')
+    })
   })
 })
 
