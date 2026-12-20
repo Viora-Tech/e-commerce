@@ -9,7 +9,7 @@ type BlocksBrowseBannerProps = {
   showTitle?: boolean | undefined
   showDescription?: boolean | undefined
   showImage?: boolean | undefined
-  /** `panel`: the name large in a tall lit panel; `plain` (default): words on the page. */
+  /** `panel`: the name large in a lit panel; `plain` (default): words on the page. */
   look?: 'plain' | 'panel' | undefined
   /** How many products, in the panel's corner. */
   showCount?: boolean | undefined

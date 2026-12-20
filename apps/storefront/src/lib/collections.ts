@@ -16,17 +16,17 @@ import {
 } from '@commerce/db'
 import type { RichTextValue } from '@commerce/richtext'
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { cardPrices } from './card-prices'
 import { cardSwatches } from './card-swatches'
 import {
   CARD_PICTURES,
   campaignFor,
   cardPreorder,
   cardRatings,
-  cheapestPriced,
   listCardProducts,
   preorderSwitchedOn,
+  sellsNow,
   storefrontCampaigns,
-  variantPrices,
 } from './catalog'
 
 export type CollectionDetail = {
@@ -242,19 +242,19 @@ async function listCollectionProducts(
 
   const items = rows.map((p) => {
     const vs = variants.filter((v) => v.productId === p.id)
-    const cheapest = cheapestPriced(vs)
+    const prices = cardPrices(vs, (v) => sellsNow(p, v, campaignFor(campaigns, p)))
     return {
       id: p.id,
       handle: p.handle,
       title: p.title,
       vendor: p.vendor,
       productType: p.productType,
-      pricePaise: cheapest?.pricePaise ?? null,
-      mrpPaise: cheapest?.mrpPaise ?? null,
+      pricePaise: prices.pricePaise,
+      mrpPaise: prices.mrpPaise,
       available: vs.reduce((n, v) => n + availableFor(v), 0),
       // Quick add needs no choice only when there is one priced variant to add.
-      quickAddVariantId: vs.length === 1 && cheapest ? (vs[0]?.id ?? null) : null,
-      variantPrices: variantPrices(vs),
+      quickAddVariantId: vs.length === 1 && prices.pricePaise != null ? (vs[0]?.id ?? null) : null,
+      variantPrices: prices.variantPrices,
       preorder: cardPreorder(p, vs, campaignFor(campaigns, p)),
       ...(isLaunched(p.launchAt) ? {} : { comingSoon: true }),
       ...(preorderSwitchedOn(p, campaignFor(campaigns, p)) ? { preorderOn: true } : {}),

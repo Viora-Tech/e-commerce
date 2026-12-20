@@ -186,7 +186,8 @@
   opacity: 0;
   transition:
     translate 0.6s cubic-bezier(0.2, 0.9, 0.25, 1.15),
-    opacity 0.3s ease;
+    opacity 0.3s ease,
+    bottom 0.32s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .signup-popup--corner.is-open {
@@ -735,5 +736,19 @@
   .signup-popup--simple .signup-popup__card {
     transform: none;
     transition: opacity 0.2s ease;
+  }
+}
+
+/* The floating Add to cart bar (section-sticky-atc.css) is showing: the corner looks sit above
+   it, never over its button. The room is the bar's own height with its padding. */
+body:has(.sticky-atc.is-visible:not(.sticky-atc--preview))
+  :is(.signup-popup--corner, .signup-popup--feed):not(.signup-popup--editing) {
+  bottom: 7rem;
+}
+
+@media screen and (max-width: 749px) {
+  body:has(.sticky-atc.is-visible:not(.sticky-atc--preview))
+    :is(.signup-popup--corner, .signup-popup--feed):not(.signup-popup--editing) {
+    bottom: calc(5.75rem + var(--mobile-dock-height, 0px));
   }
 }

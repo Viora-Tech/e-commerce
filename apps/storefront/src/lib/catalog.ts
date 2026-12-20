@@ -31,6 +31,7 @@ import {
 import { review } from '@commerce/plugin-reviews/schema'
 import type { RichTextValue } from '@commerce/richtext'
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { cardPrices } from './card-prices'
 import { cardSwatches } from './card-swatches'
 
 export type { CardProduct, ProductDetail }
@@ -43,32 +44,6 @@ function availableFor(v: {
 }): number {
   if (!v.trackInventory) return 999
   return Math.max(0, (v.onHand ?? 0) - (v.reserved ?? 0))
-}
-
-/**
- * A card's variant prices when it has several priced ones (the card's "From" price, Markets ›
- * Catalogs); undefined for one, where the card prices that variant itself.
- */
-export function variantPrices(
-  vs: readonly { id: string; pricePaise: number | null }[],
-): { id: string; pricePaise: number }[] | undefined {
-  const priced = vs.flatMap((v) =>
-    v.pricePaise == null ? [] : [{ id: v.id, pricePaise: v.pricePaise }],
-  )
-  return priced.length > 1 ? priced : undefined
-}
-
-/** The card's "from" variant: the cheapest one with a price. Null when none has one yet (#913). */
-export function cheapestPriced<T extends { pricePaise: number | null }>(
-  vs: readonly T[],
-): (T & { pricePaise: number }) | null {
-  let best: (T & { pricePaise: number }) | null = null
-  for (const v of vs) {
-    const price = v.pricePaise
-    if (price != null && (best === null || price < best.pricePaise))
-      best = { ...v, pricePaise: price }
-  }
-  return best
 }
 
 type StockRow = {
@@ -115,6 +90,13 @@ export function cardPreorder(
   if (!v) return null
   return { buttonLabel: resolvePreorderSettings(p, v.preorderOverride, campaign).buttonLabel }
 }
+
+/** A shopper can buy this variant today, from stock or as a pre-order. */
+export const sellsNow = (
+  p: ProductPreorderRow & { launchAt: Date | null },
+  v: StockRow,
+  campaign: PreorderCampaignTerms | null,
+): boolean => purchasableFor(p, v, isLaunched(p.launchAt), campaign)
 
 /** The product's pre-order switch (or its campaign), whatever is left in stock. */
 export const preorderSwitchedOn = (
@@ -245,19 +227,19 @@ export async function listCardProducts(
 
   return products.map((p) => {
     const vs = variants.filter((v) => v.productId === p.id)
-    const cheapest = cheapestPriced(vs)
+    const prices = cardPrices(vs, (v) => sellsNow(p, v, campaignFor(campaigns, p)))
     return {
       id: p.id,
       handle: p.handle,
       title: p.title,
       vendor: p.vendor,
       productType: p.productType,
-      pricePaise: cheapest?.pricePaise ?? null,
-      mrpPaise: cheapest?.mrpPaise ?? null,
+      pricePaise: prices.pricePaise,
+      mrpPaise: prices.mrpPaise,
       available: vs.reduce((n, v) => n + availableFor(v), 0),
       // Quick add needs no choice only when there is one priced variant to add.
-      quickAddVariantId: vs.length === 1 && cheapest ? (vs[0]?.id ?? null) : null,
-      variantPrices: variantPrices(vs),
+      quickAddVariantId: vs.length === 1 && prices.pricePaise != null ? (vs[0]?.id ?? null) : null,
+      variantPrices: prices.variantPrices,
       preorder: cardPreorder(p, vs, campaignFor(campaigns, p)),
       ...(isLaunched(p.launchAt) ? {} : { comingSoon: true }),
       ...(preorderSwitchedOn(p, campaignFor(campaigns, p)) ? { preorderOn: true } : {}),
