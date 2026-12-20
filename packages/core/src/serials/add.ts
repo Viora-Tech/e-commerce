@@ -57,7 +57,7 @@ type AddInput = {
  * Adds each good serial of the list. A unit that came back (`returned`) or was removed
  * (`written_off`) is put back in stock; one in stock, sold or replaced is refused.
  */
-async function addUnits(ctx: StoreContext, input: AddInput): Promise<AddedSerials> {
+export async function addUnits(ctx: StoreContext, input: AddInput): Promise<AddedSerials> {
   const out: AddedSerials = { added: [], refused: [] }
   const refuse = (serial: string, reason: RefusedSerial['reason'], message: string) =>
     out.refused.push({ serial, reason, message })

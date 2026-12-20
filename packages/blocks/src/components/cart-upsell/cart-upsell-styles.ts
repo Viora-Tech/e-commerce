@@ -60,6 +60,9 @@ export const ICON_BUTTON =
   'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full! border-0! bg-transparent! p-0! text-(--cu-ink)! shadow-none! hover:bg-(--cu-line)! disabled:cursor-default disabled:opacity-40'
 
 export const MUTED_TEXT = 'text-[0.8125rem] leading-snug text-(--cu-muted)'
+/** Why an add was refused, by the button pressed. */
+export const ERROR_TEXT =
+  'm-0! text-[0.75rem]! font-medium! leading-snug! text-[color-mix(in_oklab,#dc2626_85%,var(--cu-ink))]!'
 export const SAVE_TEXT = 'text-[0.8125rem] font-medium text-(--cu-save)'
 
 /** A chip for an applied code or a line's discount. */

@@ -36,6 +36,7 @@ import { revalidatePath } from 'next/cache'
 import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { accountContent } from '@/data/account'
+import { linkAffiliateByProvenEmail } from './affiliate-link'
 import { currentCustomer } from './customer-session'
 import { devOtpEnabled, rememberDevOtp } from './dev-otp'
 import { clientIp, rateLimited } from './rate-limit'
@@ -136,6 +137,7 @@ export async function redeemMagicLinkAction(token: string): Promise<ActionResult
   const r = await inStore(sid, (tx) => redeemMagicLink({ tx, storeId: sid }, token))
   if (!r.ok)
     return { ok: false, error: r.reason === 'expired' ? errors.linkExpired : errors.linkUsed }
+  await linkAffiliateByProvenEmail(sid, r.customerId, r.email)
   await signInCustomer(sid, r.customerId, r.remember)
   revalidatePath('/', 'layout')
   redirect(r.nextPath)
@@ -383,6 +385,9 @@ export async function oneTapSignInAction(
     resolveShopperIdentity({ tx, storeId: sid }, identity, { secret: settingsSecret() }),
   )
   if (r.kind !== 'signed_in') return { ok: false, error: errors.failed }
+  if (identity.email && identity.emailVerified) {
+    await linkAffiliateByProvenEmail(sid, r.customerId, identity.email)
+  }
   await signInCustomer(sid, r.customerId, remember)
   revalidatePath('/', 'layout')
   redirect(safeNextPath(returnTo))

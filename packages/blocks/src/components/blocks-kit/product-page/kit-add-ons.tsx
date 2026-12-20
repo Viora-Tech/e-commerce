@@ -5,6 +5,7 @@ import type { AccessoriesQuery } from '../../../accessory-rules'
 import { kitProductContent as copy } from '../../../data/kit-added/product'
 import { extrasOf, onExtrasTaken, setExtra } from '../../../product-extras'
 import type { MediaImage } from '../../../types'
+import { BUY } from '../../blocks-theme/blocks-pdp-styles'
 import Picture from '../../picture'
 import Price from '../../price'
 import { ADD_ONS } from '../product-page-styles'
@@ -64,6 +65,8 @@ const AddOnRow = ({ productId, item }: { productId: string; item: AddOnItem }) =
   const inputId = useId()
   const [variantId, setVariantId] = useState<string | null>(null)
   const [ticked, setTicked] = useState(false)
+  /** Why the cart refused this one on the last add; null when it did not. */
+  const [refusal, setRefusal] = useState<string | null>(null)
 
   // One browser-wide list of what is ticked, kept in step with this row; gone with the row.
   useEffect(() => {
@@ -78,20 +81,30 @@ const AddOnRow = ({ productId, item }: { productId: string; item: AddOnItem }) =
   }, [ticked, variantId, productId, item])
   // After an add, only what the cart refused stays ticked.
   useEffect(
-    () => onExtrasTaken(() => setTicked(extrasOf(productId).some((e) => e.productId === item.id))),
+    () =>
+      onExtrasTaken((refused) => {
+        setTicked(extrasOf(productId).some((e) => e.productId === item.id))
+        setRefusal(refused.get(item.id) || null)
+      }),
     [productId, item.id],
   )
 
   // Event handlers
-  const handleTick = (event: ChangeEvent<HTMLInputElement>) => setTicked(event.target.checked)
-  const handlePick = (event: ChangeEvent<HTMLSelectElement>) => setVariantId(event.target.value)
+  const handleTick = (event: ChangeEvent<HTMLInputElement>) => {
+    setTicked(event.target.checked)
+    setRefusal(null)
+  }
+  const handlePick = (event: ChangeEvent<HTMLSelectElement>) => {
+    setVariantId(event.target.value)
+    setRefusal(null)
+  }
 
   // Early returns
   const variant = pickedOf(item, variantId)
   if (!variant) return null
 
   return (
-    <li className={ADD_ONS.row}>
+    <li className={refusal ? `${ADD_ONS.row} flex-wrap` : ADD_ONS.row}>
       <label className={ADD_ONS.label} htmlFor={inputId}>
         <input
           id={inputId}
@@ -130,6 +143,11 @@ const AddOnRow = ({ productId, item }: { productId: string; item: AddOnItem }) =
           showSaving={false}
         />
       </span>
+      {refusal ? (
+        <p className={`m-0! basis-full ${BUY.error}`} role="alert">
+          {refusal}
+        </p>
+      ) : null}
     </li>
   )
 }

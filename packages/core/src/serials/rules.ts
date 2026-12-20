@@ -1,6 +1,14 @@
 /** SOURCE OF TRUTH: serialKey, parseSerialList, SERIAL_STATUSES, SERIAL_TABS, warrantyDaysLeft — WHAT: how a scanned serial is compared, how a pasted list becomes serials, the states of a unit and what the Serial numbers tabs show / WHY: the admin, the app and the API must read a scan the same way, so this has no database import (`@commerce/core/serials`) */
 import { DEFAULT_TIME_ZONE, dayKey } from '@commerce/dates'
 
+export {
+  cleanPrefix,
+  makeNumber,
+  prefixProblem,
+  SERIAL_NUMBERS_MAX,
+  SERIAL_PREFIX_MAX,
+} from './number-rules'
+
 /** `sold` reads "With customer" on screen. The column's check (migration 0310) lists the same. */
 export const SERIAL_STATUSES = ['in_stock', 'sold', 'returned', 'replaced', 'written_off'] as const
 export type SerialStatus = (typeof SERIAL_STATUSES)[number]

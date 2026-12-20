@@ -13,6 +13,12 @@ export type OutboxEventType =
   | 'order.fulfilled'
   | 'order.cancelled'
   | 'refund.created'
+  /**
+   * A refund the gateway took as pending has gone through (or one it first failed). `refund.created`
+   * already told the shopper, GST and affiliates when it was made, so only apps that count money
+   * once it has really gone back (Loyalty points) hear this; never a message or an automation.
+   */
+  | 'refund.settled'
   | 'draft.invoice_sent'
   /** A deposit pre-order's balance was asked for (by the merchant or automatically). */
   | 'order.balance_requested'
@@ -325,6 +331,7 @@ export const OUTBOX_NOTIFICATION_TEMPLATE: Record<OutboxEventType, TemplateId | 
   // refund is skipped in the relay (see `dispatchRow`) since `return_refunded` already told
   // the shopper, and an RTO refund is merchant-only by design (see `order.rto` below).
   'refund.created': 'refund_issued',
+  'refund.settled': null,
   'draft.invoice_sent': 'draft_invoice',
   'order.balance_requested': 'balance_request',
   'order.balance_reminder': 'balance_reminder',
@@ -470,11 +477,12 @@ export const RESEND_OUTBOX_EVENTS: ReadonlySet<OutboxEventType> = new Set([
  * `null` means no app ever sees this one (there is no `AppEvent` for it).
  */
 export const OUTBOX_APP_EVENT: Record<OutboxEventType, AppEvent | null> = {
-  'order.placed': null,
+  'order.placed': 'order.placed',
   'order.paid': 'order.paid',
   'order.fulfilled': 'order.fulfilled',
   'order.cancelled': 'order.cancelled',
   'refund.created': 'refund.created',
+  'refund.settled': 'refund.settled',
   'draft.invoice_sent': null,
   'order.balance_requested': null,
   'order.balance_reminder': null,

@@ -7,6 +7,7 @@ import { eq } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { recomputeOrderStatuses } from '../order/recompute'
 import { refundedPaise } from '../order/refund'
+import { insertOutboxEvent } from '../outbox/write'
 import { paiseFromGateway, paymentPresentment } from './presentment-charge'
 import { settleRefunds, syncRefundedStatus } from './refund-settle'
 
@@ -42,7 +43,8 @@ async function hasRow(ctx: StoreContext, providerRefundId: string): Promise<bool
  * A refund the gateway completed. Ours: its row turns processed, and the payment reads
  * `refunded` once all of it went back. Not ours (made on the gateway's dashboard): recorded as
  * a processed refund row of its own, whole or part, never more than is left on the payment,
- * with a note on the order's timeline. True when something was recorded.
+ * with a note on the order's timeline and the `refund.created` event a refund from the order page
+ * writes (shopper message, credit note, commission, points). True when something was recorded.
  */
 export async function refundProcessed(
   ctx: StoreContext,
@@ -77,18 +79,22 @@ export async function refundProcessed(
   const amountPaise = Math.min(reportedPaise, left)
   if (amountPaise <= 0) return false
 
-  await ctx.tx.insert(refund).values({
-    storeId: ctx.storeId,
-    orderId: p.orderId,
-    paymentId: p.id,
-    amountPaise,
-    reason: GATEWAY_REFUND_REASON,
-    status: 'processed',
-    providerRefundId: e.providerRefundId,
-    method: null,
-    giftCardId: null,
-    ...(charge ? { currency: charge.currency, amountMinor: Math.round(e.amountPaise) } : {}),
-  })
+  const [row] = await ctx.tx
+    .insert(refund)
+    .values({
+      storeId: ctx.storeId,
+      orderId: p.orderId,
+      paymentId: p.id,
+      amountPaise,
+      reason: GATEWAY_REFUND_REASON,
+      status: 'processed',
+      providerRefundId: e.providerRefundId,
+      method: null,
+      giftCardId: null,
+      ...(charge ? { currency: charge.currency, amountMinor: Math.round(e.amountPaise) } : {}),
+    })
+    .returning({ id: refund.id })
+  if (!row) throw new Error('refund insert returned nothing')
   await syncRefundedStatus(ctx, p.id)
   await recomputeOrderStatuses(ctx, p.orderId)
   const capped =
@@ -98,6 +104,10 @@ export async function refundProcessed(
     orderId: p.orderId,
     body: `Refund of ${rupees(amountPaise)}${capped} made on the payment gateway, not from ${siteConfig.brand.name}. Recorded from the gateway's webhook (refund ${e.providerRefundId}).`,
     author: 'system',
+  })
+  await insertOutboxEvent(ctx.tx, ctx.storeId, 'refund.created', {
+    orderId: p.orderId,
+    refundId: row.id,
   })
   return true
 }

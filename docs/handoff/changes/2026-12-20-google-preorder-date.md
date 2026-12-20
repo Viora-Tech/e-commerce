@@ -10,3 +10,6 @@ Merchant Center limited 439 pre-order items: "Missing attribute [availability_da
 - A variant whose own "Allow pre-order" is off is now out of stock in the feeds, not a pre-order.
 
 The shop must fill in the campaign's ship date: a date only in the note text cannot be sent.
+
+Follow-up the same day: a chosen date is stored as midnight in India (18:30 UTC the day before).
+It is now sent as that exact time; cutting it to a UTC day told Google one day early.

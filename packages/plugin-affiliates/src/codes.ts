@@ -1,31 +1,16 @@
 /** SOURCE OF TRUTH: affiliate codes — WHAT: every link code and coupon an affiliate has had (`affiliate_code`), the personal coupon made in the discount engine, rotating a leaked coupon, and an affiliate's request for their own code / WHY: old posts must keep earning after a code changes, while a leaked coupon must stop working (design §4 codes table) */
 import { normaliseCode } from '@commerce/core'
 import { discount, type StoreTx } from '@commerce/db'
-import { and, desc, eq, inArray, or, type SQL, sql } from 'drizzle-orm'
+import { and, desc, eq, gt, inArray, isNull, or, type SQL, sql } from 'drizzle-orm'
+import { ensureCoupon, recordCode } from './coupon'
 import { programOf } from './programs'
 import { affiliate, affiliateCode } from './schema'
-import { couponDiscountFields, type ProgramRules } from './settings'
 import { AffiliateError } from './store-settings'
 
 type AffiliateRow = typeof affiliate.$inferSelect
 
 /** A code an affiliate may ask for: 3 to 24 letters, digits and dashes. */
 const CODE_PATTERN = /^[a-z0-9][a-z0-9-]{2,23}$/
-
-/** Notes a code in the affiliate's history; recording one twice is a no-op. */
-export async function recordCode(
-  tx: StoreTx,
-  storeId: string,
-  affiliateId: string,
-  kind: 'link' | 'coupon',
-  code: string,
-  discountId: string | null = null,
-): Promise<void> {
-  await tx
-    .insert(affiliateCode)
-    .values({ storeId, affiliateId, kind, code, discountId })
-    .onConflictDoNothing()
-}
 
 /**
  * The affiliate a `?ref=` code belongs to: their current code, or one they had before (retired
@@ -41,44 +26,20 @@ export function linkCodeIs(code: string): SQL {
   ) as SQL
 }
 
-/** The affiliate's personal code in the discount engine; made once, never twice. */
-export async function ensureCoupon(
-  tx: StoreTx,
-  storeId: string,
-  row: AffiliateRow,
-  coupon: ProgramRules['coupon'],
-): Promise<AffiliateRow> {
-  if (!coupon.enabled || row.discountId) return row
-  let code = normaliseCode(row.code)
-  for (let n = 2; n < 50; n++) {
-    const [clash] = await tx
-      .select({ id: discount.id })
-      .from(discount)
-      .where(eq(discount.code, code))
-    if (!clash) break
-    code = normaliseCode(`${row.code}${n}`)
-  }
-  const [made] = await tx
-    .insert(discount)
-    .values({
-      storeId,
-      title: `Affiliate: ${row.name || row.code}`.slice(0, 120),
-      kind: 'code',
-      code,
-      // Whole order, or the products / collections the program chose (same targeting as the
-      // Discounts app's "Amount off products").
-      ...couponDiscountFields(coupon),
-      status: 'active',
-    })
-    .returning({ id: discount.id })
-  if (!made) return row
-  await recordCode(tx, storeId, row.id, 'coupon', code, made.id)
-  const [next] = await tx
-    .update(affiliate)
-    .set({ discountId: made.id, couponCode: code, updatedAt: new Date() })
-    .where(eq(affiliate.id, row.id))
-    .returning()
-  return next ?? row
+/**
+ * The affiliate whose discount code an order placed at `placedAt` used: their current code, or
+ * one replaced since. Cash on delivery is credited at delivery, after the code may have changed.
+ */
+export function couponCodeWas(code: string, placedAt: Date): SQL {
+  return or(
+    eq(affiliate.couponCode, code),
+    sql`exists (select 1 from ${affiliateCode} where ${and(
+      eq(affiliateCode.affiliateId, affiliate.id),
+      eq(affiliateCode.kind, 'coupon'),
+      eq(affiliateCode.code, code),
+      or(isNull(affiliateCode.retiredAt), gt(affiliateCode.retiredAt, placedAt)),
+    )})`,
+  ) as SQL
 }
 
 async function retireCoupon(tx: StoreTx, row: AffiliateRow): Promise<void> {

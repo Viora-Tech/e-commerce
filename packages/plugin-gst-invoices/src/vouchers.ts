@@ -1,4 +1,4 @@
-import { payment, refund, type StoreTx } from '@commerce/db'
+import { payment, type StoreTx } from '@commerce/db'
 import { buildVoucher, DocumentSnapshotSchema } from '@commerce/invoices'
 import { and, eq, sql, sum } from 'drizzle-orm'
 import {
@@ -13,6 +13,7 @@ import {
 import { takeNumber } from './numbers'
 import { assertPeriodOpen } from './periods'
 import { isTestOrder } from './queue'
+import { saleRefund } from './refund-allocation'
 import { documentIssuer, orderIssuer } from './registration'
 import { invoice } from './schema'
 
@@ -108,8 +109,8 @@ export async function issueRefundVoucher(
 ): Promise<{ row: InvoiceRow; created: boolean } | null> {
   const [prior] = await tx.select().from(invoice).where(eq(invoice.refundId, refundId))
   if (prior) return { row: prior, created: false }
-  const [r] = await tx.select().from(refund).where(eq(refund.id, refundId))
-  if (!r || r.status === 'failed') return null
+  const r = await saleRefund(tx, refundId)
+  if (!r) return null
   const receipt = await existing(tx, r.orderId, 'receipt_voucher')
   const invoiced = (await liveDocuments(tx, r.orderId, 'tax_invoice')).some(
     (d) => d.status === 'issued',

@@ -5,7 +5,7 @@ import type { StoreContext } from '../context'
 import { STORE_CREDIT_PROVIDER } from '../payments/split-tender'
 import { changeStoreCredit, StoreCreditError } from './store-credit'
 import { lockStoreCreditBalance } from './store-credit-expiry'
-import { spentStoreCreditReturn } from './store-credit-return'
+import { STORE_CREDIT_RELEASED, spentStoreCreditReturn } from './store-credit-return'
 
 /*
  * How store credit pays for a checkout order:
@@ -121,6 +121,7 @@ export async function captureHeldStoreCredit(ctx: StoreContext, orderId: string)
  * Each hold is claimed by its status flip, so a repeated cancel gives nothing back twice.
  * `expiresOn` is staff's choice in the cancel dialog (a day, or null for never); left out (the
  * unpaid-order expiry, no one to ask) each part keeps the expiry of the credit it was spent from.
+ * Loyalty points come back as points, with their own expiry.
  */
 export async function releaseHeldStoreCredit(
   ctx: StoreContext,
@@ -129,7 +130,7 @@ export async function releaseHeldStoreCredit(
 ): Promise<number> {
   const released = await ctx.tx
     .update(payment)
-    .set({ status: 'cancelled', error: 'Order cancelled before it was paid' })
+    .set({ status: 'cancelled', error: STORE_CREDIT_RELEASED })
     .where(
       and(
         eq(payment.orderId, orderId),
@@ -144,6 +145,8 @@ export async function releaseHeldStoreCredit(
     .from(order)
     .where(eq(order.id, orderId))
   let total = 0
+  // Marked released above, not on the balance yet.
+  let openPaise = released.reduce((n, r) => n + r.amountPaise, 0)
   for (const r of released) {
     const customerId = r.customerId ?? o?.customerId
     if (!customerId) continue
@@ -152,12 +155,14 @@ export async function releaseHeldStoreCredit(
       customerId,
       amountPaise: r.amountPaise,
       expiresOn: opts.expiresOn,
+      openPaise,
     })
+    openPaise -= r.amountPaise
     for (const piece of pieces) {
       await changeStoreCredit(ctx, {
         customerId,
         amountPaise: piece.amountPaise,
-        kind: 'release',
+        kind: piece.points ? 'loyalty' : 'release',
         reason: `Order #${o?.number ?? ''} was not paid: store credit returned`,
         orderId,
         expiresAt: piece.expiresAt,

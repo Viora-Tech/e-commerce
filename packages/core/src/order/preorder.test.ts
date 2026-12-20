@@ -14,8 +14,8 @@ import {
 import { resetDb } from '@commerce/db/test'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
-import { addToCart, getCart, setLineQuantity } from '../cart/cart'
-import { NotLaunchedYet, OutOfStock } from '../errors'
+import { addToCart, createCart, getCart, setLineQuantity } from '../cart/cart'
+import { NotLaunchedYet, OutOfStock, PreorderLimitReached } from '../errors'
 import { FakePaymentProvider } from '../providers/payment'
 import { fulfilOrderLines } from './fulfil'
 import { placeOrder, placeOrderAndPay } from './place-order'
@@ -170,6 +170,36 @@ describe('pre-order quantity in the cart (#939)', () => {
     expect(lines.first.map((l) => [l.quantity, l.available])).toEqual([[4, 4]])
     expect(lines.capped[0]?.quantity).toBe(4)
     expect(lines.lowered[0]?.quantity).toBe(2)
+  })
+
+  it('answers how many units went in, and calls a full pre-order full', async () => {
+    const storeId = await seedStore()
+    const { variantId } = await seedProduct(storeId, {
+      onHand: 0,
+      preorderEnabled: true,
+      preorderLimit: 3,
+    })
+    const added = await withStore(app, storeId, async (tx) => {
+      const ctx = { storeId, tx }
+      const cartId = await createCart(ctx)
+      return [
+        await addToCart(ctx, cartId, variantId, 2),
+        await addToCart(ctx, cartId, variantId, 5),
+        await addToCart(ctx, cartId, variantId, 1),
+      ]
+    })
+    expect(added).toEqual([2, 1, 0])
+    // Every unit of the limit is pre-ordered by others.
+    await owner
+      .update(inventoryLevel)
+      .set({ reserved: 3 })
+      .where(eq(inventoryLevel.variantId, variantId))
+    await expect(
+      withStore(app, storeId, async (tx) => {
+        const ctx = { storeId, tx }
+        return addToCart(ctx, await createCart(ctx), variantId, 1)
+      }),
+    ).rejects.toBeInstanceOf(PreorderLimitReached)
   })
 
   it('leaves an unlimited pre-order uncapped', async () => {

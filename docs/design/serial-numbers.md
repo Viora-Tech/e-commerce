@@ -33,6 +33,22 @@ Missing serials = on hand minus serials in stock, never below 0.
 - Both tables carry `store_id` and row level security. Ids from `newId()`.
 - Two brands can use the same serial, so a look-up can give more than one unit.
 
+## Our own numbers and stickers (migration 0316, additive)
+
+For products with the same barcode on every box. Design: Figma section 1384:6886.
+
+- `serial_batch`: one press of "Make and print" (request id, prefix, sticker size, paper). The
+  newest one is how the shop printed last. `serial_number`: every number ever made, unique per
+  store. Rows are never deleted, so a removed serial's number does not come back.
+- `core/src/serials/numbers.ts` picks the numbers inside the transaction, under a lock per store,
+  and skips any serial the store already has. The same request id returns the same numbers.
+- Units in stock get their serial at once. For a purchase order line the numbers wait until it is
+  received and go in as ordinary serials; those not used wait for the next delivery.
+- `numbering` (`numbering.ts`) is how a product got its last serials, made or scanned. The screens
+  show that button first; a product with no serials yet shows both.
+- `packages/invoices/src/stickers`: all measures in printer dots (203 dpi, 8 per mm). Code 128, bars
+  of at least 2 dots, 10 bars of white on each side. A number that does not fit is refused.
+
 ## What moves a unit
 
 | When | Unit becomes |

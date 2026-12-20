@@ -1,12 +1,14 @@
 /** SOURCE OF TRUTH: tests for the Cart drawer's shared view — WHAT: a switched-off section draws nowhere, the cart lines' side padding is on a div (the storefront's `ul` reset), the empty cart's picks are one row with no option select, Cart summary shows only its note, and the per-open pick from the automatic pool / WHY: the storefront drawer and the editor preview render this one component (owner review, 8 Dec 2026) */
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import CartDrawerSide from '../src/components/cart-upsell/cart-drawer-side'
 import CartDrawerView from '../src/components/cart-upsell/cart-drawer-view'
 import type {
   DrawerActions,
   DrawerData,
   DrawerLook,
   DrawerSectionKey,
+  DrawerTier,
   DrawerUpsell,
 } from '../src/components/cart-upsell/cart-upsell-types'
 import {
@@ -163,6 +165,84 @@ describe('Cart drawer view', () => {
     expect(html).toContain('Popular picks')
     expect(html).not.toContain('<select')
     expect(html).not.toContain('Speed / 21')
+  })
+})
+
+describe('an add the cart refused', () => {
+  const refusedHtml = (data: DrawerData, variantId: string, side = false) =>
+    renderToStaticMarkup(
+      side ? (
+        <CartDrawerSide
+          look={lookWith()}
+          data={data}
+          pending={false}
+          onAdd={() => undefined}
+          refused={{ variantId, text: 'Sold out just now.' }}
+        />
+      ) : (
+        <CartDrawerView
+          look={lookWith()}
+          data={data}
+          pending={false}
+          actions={NO_ACTIONS}
+          refused={{ variantId, text: 'Sold out just now.' }}
+        />
+      ),
+    )
+  const alerts = (html: string) => html.match(/role="alert"[^>]*>Sold out just now\./g) ?? []
+
+  it('says why on the pressed upsell card only, inside the drawer and beside it', () => {
+    const data = dataWith(1, [upsell(1), upsell(2)])
+    const html = refusedHtml(data, 'p2-v0')
+    expect(alerts(html)).toHaveLength(1)
+    expect(html.indexOf('role="alert"')).toBeGreaterThan(html.indexOf('Product 2'))
+    expect(alerts(refusedHtml(data, 'p2-v0', true))).toHaveLength(1)
+  })
+
+  it('says why under the gift button and under an extra', () => {
+    const gift: DrawerTier = {
+      id: 't1',
+      kind: 'gift',
+      label: 'Free gift',
+      reached: true,
+      applied: false,
+      superseded: false,
+      giftInCart: false,
+      giftVariantId: 'g1',
+      positionPercent: 100,
+      remaining: 0,
+      beforeText: '',
+      afterText: '',
+    } as DrawerTier
+    const data: DrawerData = {
+      ...dataWith(1),
+      rewards: { goal: 'amount', tiers: [gift], nextId: null, fillPercent: 100, doneText: '' },
+      addons: [
+        {
+          id: 'a1',
+          kind: 'item',
+          variantId: 'x1',
+          title: 'Gift wrap',
+          description: '',
+          pricePaise: 100,
+          available: true,
+          lineId: null,
+        },
+      ],
+    } as unknown as DrawerData
+    expect(alerts(refusedHtml(data, 'g1'))).toHaveLength(1)
+    const look = lookWith()
+    look.sections.push({ key: 'addons', enabled: true })
+    const html = renderToStaticMarkup(
+      <CartDrawerView
+        look={look}
+        data={data}
+        pending={false}
+        actions={NO_ACTIONS}
+        refused={{ variantId: 'x1', text: 'Sold out just now.' }}
+      />,
+    )
+    expect(alerts(html)).toHaveLength(1)
   })
 })
 

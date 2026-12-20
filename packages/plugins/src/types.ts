@@ -53,10 +53,20 @@ export type PluginProvides = {
  * (sign-up, checkout, profile or admin edit); `orderId` is empty for them.
  */
 export type AppEvent =
+  /**
+   * The order counts as placed: at checkout for cash on delivery and manual payment, when the
+   * money arrives for a gateway checkout. Not fired for a draft staff convert by hand.
+   */
+  | 'order.placed'
   | 'order.paid'
   | 'order.fulfilled'
   | 'order.delivered'
   | 'refund.created'
+  /**
+   * A refund that was pending at the gateway when `refund.created` fired has gone through. Hook it
+   * only when the app counts processed refunds alone.
+   */
+  | 'refund.settled'
   /** The order was cancelled (by the merchant, or automatically for non-payment). */
   | 'order.cancelled'
   /** A shipment came back undelivered (RTO). */
@@ -76,7 +86,7 @@ export type AppEventPayload = {
   storeId: string
   /** Empty for the `customer.*` events. */
   orderId: string
-  /** Set for `refund.created`. */
+  /** Set for `refund.created` and `refund.settled`. */
   refundId?: string | undefined
   /** Set for `customer.created` and `customer.updated`. */
   customerId?: string | undefined

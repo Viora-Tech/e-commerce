@@ -280,6 +280,8 @@ export const routes = {
     themeCode: (themeId: string) => `/online-store/themes/${id(themeId)}/code`,
     themeImportNew: () => '/online-store/themes/import',
     themeImport: (themeId: string) => `/online-store/themes/${id(themeId)}/import`,
+    /** What an uploaded theme still needs from this store. */
+    themeUploaded: (themeId: string) => `/online-store/themes/${id(themeId)}/uploaded`,
     pages: () => '/online-store/pages',
     page: (pageId: string) => `/online-store/pages/${id(pageId)}`,
     pageContent: (pageId: string) => `/online-store/pages/${id(pageId)}/content`,

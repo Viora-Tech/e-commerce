@@ -135,6 +135,9 @@ export type DrawerAddon = {
   lineId: string | null
 }
 
+/** An add from the drawer the cart refused: the variant pressed, and why in words. */
+export type DrawerRefusal = { variantId: string; text: string }
+
 export type DrawerTier = {
   id: string
   label: string

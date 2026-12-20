@@ -3,6 +3,7 @@ import {
   type AnyPgColumn,
   check,
   index,
+  integer,
   pgTable,
   text,
   timestamp,
@@ -123,5 +124,63 @@ export const serialEvent = pgTable(
       'serial_event_kind_check',
       sql`${t.kind} in ('added', 'received', 'packed', 'unpacked', 'returned', 'restocked', 'replaced', 'replacement_undone', 'corrected', 'written_off')`,
     ),
+  ],
+)
+
+/**
+ * One press of "Make numbers and print stickers" (0316): our own numbers for a product that has
+ * the same barcode on every box. `request_id` makes a repeated call give the same numbers.
+ */
+export const serialBatch = pgTable(
+  'serial_batch',
+  {
+    id: uuid('id').primaryKey().$defaultFn(newId),
+    storeId: uuid('store_id')
+      .notNull()
+      .references(() => store.id),
+    requestId: uuid('request_id').notNull(),
+    variantId: uuid('variant_id').references(() => variant.id, { onDelete: 'set null' }),
+    /** Made while receiving this line: they become units when it is received. */
+    purchaseOrderLineId: uuid('purchase_order_line_id').references(() => purchaseOrderLine.id, {
+      onDelete: 'set null',
+    }),
+    prefix: text('prefix').notNull(),
+    /** The count the last number of the batch carries; the next batch starts after it. */
+    lastNumber: integer('last_number').notNull(),
+    /** How it was last printed; the newest of the shop is what the dialog offers next. */
+    stickerSize: text('sticker_size').notNull(),
+    paper: text('paper').notNull(),
+    author: text('author'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    printedAt: timestamp('printed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('serial_batch_request').on(t.storeId, t.requestId),
+    index('serial_batch_prefix').on(t.storeId, t.prefix, t.lastNumber),
+    index('serial_batch_variant').on(t.variantId).where(sql`${t.variantId} is not null`),
+    index('serial_batch_line')
+      .on(t.purchaseOrderLineId)
+      .where(sql`${t.purchaseOrderLineId} is not null`),
+  ],
+)
+
+/** Every number we ever made (0316). Never deleted, so a number is never given out twice. */
+export const serialNumber = pgTable(
+  'serial_number',
+  {
+    id: uuid('id').primaryKey().$defaultFn(newId),
+    storeId: uuid('store_id')
+      .notNull()
+      .references(() => store.id),
+    batchId: uuid('batch_id')
+      .notNull()
+      .references(() => serialBatch.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    serial: text('serial').notNull(),
+    serialKey: text('serial_key').notNull(),
+  },
+  (t) => [
+    uniqueIndex('serial_number_key').on(t.storeId, t.serialKey),
+    index('serial_number_batch').on(t.batchId, t.position),
   ],
 )

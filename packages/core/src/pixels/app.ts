@@ -12,6 +12,7 @@ export const pixelsPlugin = definePlugin({
   version: '1.0.0',
   kind: 'builtin',
   category: 'marketing',
+  tested: true,
   description:
     'Send your visits and sales to Meta from the browser and from our server (Conversions API), so ads still see purchases when browsers block the pixel.',
   listing: {

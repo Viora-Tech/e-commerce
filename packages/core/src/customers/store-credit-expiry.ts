@@ -56,12 +56,12 @@ export type StoreCreditLot = { entryId: string; expiresAt: Date; remainingPaise:
  * Replays a customer's ledger (oldest first) and returns each credit with an expiry date that
  * still has money left. A debit takes from the credit that expires soonest first; credit that
  * never expires is spent last. An `expiry` line empties the credit it names. `onSpend`, when
- * given, hears each part of every debit: how much, and the expiry of the credit it came from
- * (null for credit that never expires).
+ * given, hears each part of every debit: how much, and the expiry and line id of the credit it
+ * came from (both null for credit that never expires).
  */
 export function openLots<L extends StoreCreditLedgerLine>(
   lines: readonly L[],
-  onSpend?: (line: L, amountPaise: number, expiresAt: Date | null) => void,
+  onSpend?: (line: L, amountPaise: number, expiresAt: Date | null, entryId: string | null) => void,
 ): StoreCreditLot[] {
   const lots: StoreCreditLot[] = []
   for (const line of lines) {
@@ -85,9 +85,9 @@ export function openLots<L extends StoreCreditLedgerLine>(
       const take = Math.min(left, lot.remainingPaise)
       lot.remainingPaise -= take
       left -= take
-      onSpend?.(line, take, lot.expiresAt)
+      onSpend?.(line, take, lot.expiresAt, lot.entryId)
     }
-    if (left > 0) onSpend?.(line, left, null)
+    if (left > 0) onSpend?.(line, left, null, null)
   }
   return lots.filter((l) => l.remainingPaise > 0)
 }

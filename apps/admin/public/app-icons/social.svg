@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Social posting">
+<defs>
+<linearGradient id="k-social-bg" x1="40" y1="0" x2="120" y2="160" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F9A8D4"/><stop offset=".48" stop-color="#EC4899"/><stop offset="1" stop-color="#9D174D"/></linearGradient>
+<linearGradient id="k-social-hl" x1="0" y1="0" x2="0" y2="160" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<linearGradient id="k-social-ed" x1="0" y1="0" x2="0" y2="160" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".22" stop-color="#fff" stop-opacity="0"/><stop offset=".75" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
+<filter id="k-social-sh" filterUnits="userSpaceOnUse" x="0" y="0" width="160" height="160" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="2"/><feOffset dy="3"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .24 0"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<mask id="k-social-m" maskUnits="userSpaceOnUse" x="0" y="0" width="160" height="160"><rect width="160" height="160" fill="#fff"/><rect x="19" y="39" width="102" height="102" rx="25" fill="#000"/></mask>
+<mask id="k-social-t" maskUnits="userSpaceOnUse" x="0" y="0" width="160" height="160"><rect width="160" height="160" fill="#fff"/><circle cx="46" cy="65" r="7" fill="#000"/><path d="M63 65h27" stroke="#000" stroke-width="8" stroke-linecap="round"/><path transform="translate(70 101) scale(0.88)" d="M0 22C-14 12-24 3-24-9-24-17-18-23-11-23-6-23-2-20 0-16 2-20 6-23 11-23 18-23 24-17 24-9 24 3 14 12 0 22Z" fill="#000"/></mask>
+</defs>
+<rect width="160" height="160" rx="36" fill="url(#k-social-bg)"/>
+<rect width="160" height="160" rx="36" fill="url(#k-social-hl)"/>
+<rect x="1.5" y="1.5" width="157" height="157" rx="34.5" fill="none" stroke="url(#k-social-ed)" stroke-width="3"/>
+<g filter="url(#k-social-sh)">
+<g mask="url(#k-social-m)"><rect x="60" y="24" width="72" height="80" rx="16" transform="rotate(10 96 64)" fill="#fff" fill-opacity=".5"/></g>
+<g mask="url(#k-social-t)"><rect x="27" y="47" width="86" height="86" rx="17" fill="#fff"/></g>
+</g>
+</svg>

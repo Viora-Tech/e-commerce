@@ -1174,10 +1174,16 @@ export const ACTION_DOCS: Record<string, string> = {
   'serials.getForOrder': 'Which items of an order take a serial and how many are still to scan.',
   'serials.getForReturn':
     'The units a return could be about, and whether staff have to scan which one came back.',
+  'serials.getNumberPlan':
+    '"Make numbers and print stickers" before anything is made: the prefix to start with, the numbers that would come next, and how this shop printed last time.',
+  'serials.getReceivingNumbers':
+    'Our own numbers waiting on each line of a purchase order until it is received.',
   'serials.importRows': '"Import serials": rows of SKU and serial.',
   'serials.list': 'A page of units, with a count on each tab for the same search and filters.',
   'serials.listProducts':
     'Products that track serials with units on hand, scanned and missing; missing ones first.',
+  'serials.makeNumbers': 'Make our own numbers for units with the same barcode on every box.',
+  'serials.printStickers': 'The stickers of numbers we made, as a PDF.',
   'serials.totals': 'The four cards: in stock, with customers, replaced, missing serials.',
   'serials.writeOff': 'Remove units that are lost or damaged.',
   'shipments.counts':
@@ -1354,6 +1360,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'suppliers.bulkUpdate':
     'Bulk edit on the suppliers list (#1064): currency, country or payment terms for many.',
   'suppliers.facets': "The countries and currencies in use, for the list's filter pickers.",
+  'themes.checkNeeds':
+    'What a theme points at that this store does not have yet: menus, products, pages, apps…',
   'themes.code.counts':
     "What waits to go live: Customize's template drafts and Edit code's unpublished files.",
   'themes.code.publishAll':
@@ -1363,6 +1371,7 @@ export const ACTION_DOCS: Record<string, string> = {
   'themes.createBlocks':
     '"Blocks": the theme built from groups and blocks; only its footer for now.',
   'themes.customSections.list': 'The saved sections.',
+  'themes.download': 'Download theme file: the theme, its settings and its own files as one zip.',
   'themes.import.editor':
     "Schemas, labels and the theme's head for Customize; null for our own themes.",
   'themes.import.head':
@@ -1371,6 +1380,8 @@ export const ACTION_DOCS: Record<string, string> = {
     "The canvas's HTML for imported sections, keyed by section id (scripts removed).",
   'themes.import.saveSettings':
     "Saves an imported theme's own Theme settings (favicon, colours, fonts…); returns the saved values.",
+  'themes.import.shopify':
+    'Adds a theme zip: Shopify\'s, or one from "Download theme file" (report is null for that one).',
   'themes.lastSaved':
     'When a theme was last saved and by whom, so an open editor notices another save.',
   'themes.logo': "The live theme's logo for the admin sidebar (every page load): one small read.",

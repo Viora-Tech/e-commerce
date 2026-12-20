@@ -11,7 +11,6 @@ import {
   getCart,
   OutOfStock,
   type PlacedAndPaid,
-  PreorderMixedCart,
   placeOrderAndPay,
   rememberCheckoutAddress,
   setCartAttribution,
@@ -31,12 +30,12 @@ import { revalidatePath } from 'next/cache'
 import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { after } from 'next/server'
-import { cartContent } from '@/data/cart'
 import { checkoutContent } from '@/data/checkout'
 import { readAttribution } from './attribution-cookie'
 import { clearBuyNowCartId, clearsOwnCart, readBuyNowCartId } from './buy-now-cookie'
 import { clearCartId, readCartId } from './cart-cookie'
 import { cartDrawerData } from './cart-drawer-data'
+import { cartRefusal, requestCartWords } from './cart-refusal'
 import { checkoutCartId } from './checkout-context'
 import { checkoutErrorMessage } from './checkout-errors'
 import { outsideMarket, ownCountries, ownCountriesOf, sellsElsewhere } from './checkout-market'
@@ -80,8 +79,9 @@ const MAX_GIFT_CARDS = 5 // per checkout; a longer list is code guessing (audit 
 /** Server actions for the cart. The store id comes from the request's hostname, never the client. */
 
 /**
- * Add to cart. A refusal the shopper can act on comes back as `{ error }` (server action errors
- * lose their words in production): a pre-order campaign that keeps its pre-orders apart (#143).
+ * Add to cart. A refusal (sold out, the cart limit, a pre-order kept apart #143) comes back as
+ * `{ error }` in the shopper's words (`cart-refusal.ts`), since server action errors lose theirs
+ * in production; so does an add that put nothing in, the cart already holding the most it may.
  */
 export async function addLineAction(
   variantId: string,
@@ -90,16 +90,17 @@ export async function addLineAction(
   const storeId = await requestStoreId()
   const count = Math.max(1, quantity)
   let cartId: string
+  let added = 0
   try {
-    cartId = await addToOwnCart(storeId, [variantId], (ctx, id, marketId) =>
-      addToCart(ctx, id, variantId, count, { marketId }),
-    )
+    cartId = await addToOwnCart(storeId, [variantId], async (ctx, id, marketId) => {
+      added = await addToCart(ctx, id, variantId, count, { marketId })
+    })
   } catch (err) {
-    if (err instanceof PreorderMixedCart) {
-      return { error: err.shopperMessage ?? cartContent.preorderMixedCart }
-    }
+    const error = cartRefusal(err, await requestCartWords())
+    if (error) return { error }
     throw err
   }
+  if (added < 1) return { error: (await requestCartWords()).atMost }
   await chatCartLine(storeId, cartId, 'add', variantId, count)
   revalidatePath('/', 'layout')
   return undefined

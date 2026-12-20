@@ -33,7 +33,7 @@ const DAY_MS = 86_400_000
  * What is left of the customer's `loyalty` store credit lines, oldest spent first: per line id,
  * the paise still held and when it runs out. Lines that never expire are summed apart.
  */
-async function loyaltyLots(ctx: StoreContext, customerId: string, now: Date) {
+export async function loyaltyLots(ctx: StoreContext, customerId: string, now: Date) {
   const ledger = await ctx.tx
     .select({
       id: storeCreditEntry.id,

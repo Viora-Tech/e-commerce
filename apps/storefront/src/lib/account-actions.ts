@@ -29,6 +29,7 @@ import { revalidatePath } from 'next/cache'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { accountContent } from '@/data/account'
+import { linkAffiliateByProvenEmail } from './affiliate-link'
 import { readCartId, writeCartId } from './cart-cookie'
 import {
   clearCustomerToken,
@@ -125,6 +126,7 @@ export async function verifyCodeAction(
   )
   if (!result.ok) return { error: accountContent.login.errors[result.reason] }
   await linkPendingIdentity(sid, result.customerId, email)
+  await linkAffiliateByProvenEmail(sid, result.customerId, email)
   await writeCustomerToken(result.token, result.expiresAt, life.persistent)
   revalidatePath('/', 'layout')
   redirect(safeReturnTo(returnTo))

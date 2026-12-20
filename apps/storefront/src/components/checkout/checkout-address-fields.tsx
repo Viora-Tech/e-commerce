@@ -51,6 +51,8 @@ type CheckoutAddressFieldsProps = {
   onState: (stateCode: string) => void
   /** City and state found for the PIN code; the shopper can still change both. */
   onPlace: (place: PincodePlaceView, pincode: string) => void
+  /** The city and state for the PIN code in the field are being looked up, or no longer are. */
+  onFinding: (finding: boolean) => void
 }
 
 const tags = content.addressBook.tags
@@ -79,6 +81,7 @@ export default function CheckoutAddressFields({
   onPincode,
   onState,
   onPlace,
+  onFinding,
 }: CheckoutAddressFieldsProps) {
   // Hooks
   const [finding, startFind] = useTransition()
@@ -92,11 +95,16 @@ export default function CheckoutAddressFields({
     latest.current = pincode
     setFilledFor(null)
     onPincode(pincode)
-    if (digitalOnly || !isFullPincode(pincode)) return
+    const full = !digitalOnly && isFullPincode(pincode)
+    onFinding(full)
+    if (!full) return
     startFind(async () => {
-      const place = await lookupPincodeAction(cleanPincode(pincode))
+      // No answer: the shopper types the city and state.
+      const place = await lookupPincodeAction(cleanPincode(pincode)).catch(() => null)
       // A slower answer for a PIN code the shopper has since changed is dropped.
-      if (!place || latest.current !== pincode) return
+      if (latest.current !== pincode) return
+      onFinding(false)
+      if (!place) return
       setFilledFor(cleanPincode(pincode))
       onPlace(place, pincode)
     })

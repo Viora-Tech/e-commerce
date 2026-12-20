@@ -4,9 +4,10 @@ import { customer, customerSession, loyaltyEntry, loyaltyMember, order } from '@
 import { and, eq, inArray, ne, notExists, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { storeCreditTimeZone } from '../customers/store-credit-expiry'
-import { creditDueEntry, orderPointsBase } from './earn'
+import { creditDueEntry } from './earn'
 import { LoyaltyError } from './errors'
 import { canUseProgram, ensureMember, lockMember } from './member'
+import { orderPointsBase } from './order-base'
 import { type EarnRuleRow, ruleById, ruleByType } from './rules'
 import { parseRuleSettings } from './schemas'
 import { birthdaysOn, type LoyaltySettings } from './settings'
@@ -115,6 +116,7 @@ export async function planFirstOrderBonus(
   orderId: string,
   settings: LoyaltySettings,
   now: Date = new Date(),
+  deliveredAt: Date = now,
 ): Promise<EntryRow | null> {
   const rule = await ruleByType(ctx, 'first_order')
   if (!rule?.enabled) return null
@@ -142,7 +144,7 @@ export async function planFirstOrderBonus(
       earnKey: 'first_order',
       reason: `First order bonus: order #${base.number}`,
       orderId,
-      availableAt: new Date(now.getTime() + hold),
+      availableAt: new Date(deliveredAt.getTime() + hold),
     },
     settings,
     now,

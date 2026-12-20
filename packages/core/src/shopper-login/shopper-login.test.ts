@@ -378,6 +378,7 @@ describe('magic link', () => {
     expect(await run(storeId, (ctx) => redeemMagicLink(ctx, req.token, NOW))).toEqual({
       ok: true,
       customerId: existing,
+      email: 'asha@example.com',
       nextPath: '/cart',
       remember: true,
     })

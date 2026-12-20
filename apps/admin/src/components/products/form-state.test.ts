@@ -8,6 +8,7 @@ import {
   fromProduct,
   type LoadedProduct,
   type OptionRow,
+  snapshot,
   stockOf,
   suggestSku,
   toWrite,
@@ -290,5 +291,27 @@ describe('track serial numbers', () => {
   it('is off on a new product, and the switch is sent with the rest of the form', () => {
     expect(toWrite({ ...emptyForm(), title: 'Mouse' }).trackSerials).toBe(false)
     expect(toWrite({ ...emptyForm(), title: 'Mouse', trackSerials: true }).trackSerials).toBe(true)
+  })
+})
+
+describe('snapshot', () => {
+  const doc = (text: string) =>
+    ({ root: { type: 'root', children: [{ type: 'text', text, version: 1 }] } }) as never
+  const reordered = {
+    root: { children: [{ version: 1, text: 'Hi', type: 'text' }], type: 'root' },
+  } as never
+
+  it('reads a description the database returned in another field order as unchanged', () => {
+    const form = emptyForm()
+    expect(snapshot({ ...form, description: reordered })).toBe(
+      snapshot({ ...form, description: doc('Hi') }),
+    )
+  })
+
+  it('still reads changed words as an edit', () => {
+    const form = emptyForm()
+    expect(snapshot({ ...form, description: doc('Hi') })).not.toBe(
+      snapshot({ ...form, description: doc('Hello') }),
+    )
   })
 })

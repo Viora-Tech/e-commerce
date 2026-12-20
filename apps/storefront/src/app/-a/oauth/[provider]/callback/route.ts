@@ -13,6 +13,7 @@ import {
 import { safeEqual } from '@commerce/payments'
 import { type NextRequest, NextResponse } from 'next/server'
 import { accountsContent } from '@/data/accounts-domain'
+import { linkAffiliateByProvenEmail } from '@/lib/affiliate-link'
 import { withEvlog } from '@/lib/request-log'
 import {
   isDev,
@@ -79,6 +80,8 @@ async function handle(request: NextRequest, provider: string, input: CallbackInp
   }
   if (!identity) return back('error=failed')
   const found = identity
+  // Set inside the transaction below, so TypeScript must not narrow it to null.
+  let signedIn = null as string | null
   const token = await inStore(start.s, async (tx) => {
     const ctx = { tx, storeId: start.s }
     const connectTo = start.c
@@ -103,6 +106,7 @@ async function handle(request: NextRequest, provider: string, input: CallbackInp
     if (resolved.kind === 'no_email' || resolved.kind === 'conflict') return resolved.kind
     // Only Truecaller carries a verified mobile, and it never comes through OAuth.
     if (resolved.kind === 'verify_phone') return 'conflict'
+    if (resolved.kind === 'signed_in') signedIn = resolved.customerId
     return mintHandoff(
       ctx,
       {
@@ -117,6 +121,9 @@ async function handle(request: NextRequest, provider: string, input: CallbackInp
       secret,
     )
   })
+  if (signedIn && found.email && found.emailVerified) {
+    await linkAffiliateByProvenEmail(start.s, signedIn, found.email)
+  }
   if (token === 'no_email' || token === 'conflict') return back(`error=${token}`)
   return back(`token=${encodeURIComponent(token)}`)
 }

@@ -2087,6 +2087,27 @@
       "when": 1798970000000,
       "tag": "0313_company_contracts",
       "breakpoints": true
+    },
+    {
+      "idx": 298,
+      "version": "7",
+      "when": 1798980000000,
+      "tag": "0314_loyalty_earn_terms",
+      "breakpoints": true
+    },
+    {
+      "idx": 299,
+      "version": "7",
+      "when": 1798990000000,
+      "tag": "0315_affiliate_order_terms",
+      "breakpoints": true
+    },
+    {
+      "idx": 300,
+      "version": "7",
+      "when": 1799000000000,
+      "tag": "0316_serial_stickers",
+      "breakpoints": true
     }
   ]
 }

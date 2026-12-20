@@ -9,7 +9,11 @@ import { unitName } from './serial-columns'
 /** A product (one variant) that tracks serials, with how many are in stock and missing. */
 export type TrackedVariant = Awaited<ReturnType<typeof api.serials.listProducts>>[number]
 
-type TrackedProductRowProps = { product: TrackedVariant; note?: string }
+type TrackedProductRowProps = {
+  product: TrackedVariant
+  /** Shown instead of the SKU and how many are missing. */
+  note?: string
+}
 
 /** The product's picture, name and how many of its serials are missing. */
 export default function TrackedProductRow({ product, note }: TrackedProductRowProps) {
@@ -27,7 +31,7 @@ export default function TrackedProductRow({ product, note }: TrackedProductRowPr
           {unitName(product)}
         </span>
         <span className="truncate text-caption text-muted-foreground tabular-nums">
-          {[product.sku, note ?? missing].filter(Boolean).join(' · ')}
+          {note ?? [product.sku, missing].filter(Boolean).join(' · ')}
         </span>
       </span>
     </>

@@ -20,6 +20,7 @@ export const FONT_FILES = {
     600: 'geist/Geist-SemiBold.ttf',
     700: 'geist/Geist-Bold.ttf',
   },
+  geistMono: { 500: 'geist/GeistMono-Medium.ttf' },
   devanagari: {
     400: 'noto/NotoSansDevanagari-Regular.ttf',
     700: 'noto/NotoSansDevanagari-Bold.ttf',
@@ -33,6 +34,7 @@ const FAMILY: Record<FamilyKey, string> = {
   inter: 'Invoice Inter',
   noto: 'Invoice Noto Sans',
   geist: 'Invoice Geist',
+  geistMono: 'Invoice Geist Mono',
   devanagari: 'Invoice Noto Devanagari',
   cjk: 'Invoice Noto SC',
 }
@@ -61,6 +63,9 @@ export function registerFonts(resolve: (file: string) => string): void {
   // Long words (GSTINs, addresses) should wrap at the box edge, not hyphenate.
   Font.registerHyphenationCallback((word) => [word])
 }
+
+/** Letters and digits of one width, for codes (500 only). */
+export const MONO_FAMILY = FAMILY.geistMono
 
 /** The family stack for a document: body, then Devanagari, then CJK when needed. */
 export function fontStack(font: FontId, text: string): string[] {

@@ -310,6 +310,11 @@ export default function CancelOrderDialog({
               </div>
             </Field>
           )}
+          {creditBack && creditBack.pointsPaise > 0 ? (
+            <p className="text-body text-muted-foreground">
+              {creditCopy.points(fmt.money(creditBack.pointsPaise))}
+            </p>
+          ) : null}
           {creditBack && creditBack.spentPaise > 0 ? (
             <div className="flex flex-col gap-2">
               <p className="text-body text-muted-foreground">

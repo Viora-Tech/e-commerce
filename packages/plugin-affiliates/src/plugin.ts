@@ -7,8 +7,10 @@ import {
   creditOrder,
   reverseCommission,
   startHold,
+  wasDelivered,
 } from './commissions'
 import { orderLinks } from './enrol'
+import { keepOrderTerms } from './order-terms'
 import { AFFILIATES_ID } from './settings'
 import { loadAffiliateSettings } from './store-settings'
 
@@ -71,16 +73,23 @@ export const affiliatesPlugin = definePlugin({
   // Share and earn: a one-tap invite on the thank-you page and in order emails.
   orderLinks,
   hooks: {
+    // Cash on delivery earns at delivery, at the rates of today.
+    'order.placed': async (ctx, payload) => {
+      await ctx.inStore(async (tx) => {
+        const settings = await loadAffiliateSettings(tx, ctx.storeId)
+        await keepOrderTerms(tx, ctx.storeId, payload.orderId, settings)
+      })
+    },
     'order.paid': async (ctx, payload) => {
-      const row = await ctx.inStore(async (tx) =>
-        creditOrder(
-          tx,
-          ctx.storeId,
-          payload.orderId,
-          await loadAffiliateSettings(tx, ctx.storeId),
-          ctx.settingsSecret,
-        ),
-      )
+      const row = await ctx.inStore(async (tx) => {
+        const { storeId, settingsSecret } = ctx
+        const settings = await loadAffiliateSettings(tx, storeId)
+        const credited = await creditOrder(tx, storeId, payload.orderId, settings, settingsSecret)
+        // Paid after it was delivered: no delivery event is left to start the hold.
+        return credited && (await wasDelivered(tx, payload.orderId))
+          ? ((await startHold(tx, payload.orderId, settings)) ?? credited)
+          : credited
+      })
       if (row && row.status === 'pending') ctx.reportActivity?.('Credited an order to an affiliate')
     },
     // Cash on delivery is paid at the door, so delivery credits too; then the hold starts.
@@ -95,8 +104,9 @@ export const affiliatesPlugin = definePlugin({
     'order.cancelled': async (ctx, payload) => {
       await ctx.inStore((tx) => reverseCommission(tx, ctx.storeId, payload.orderId, 'cancelled'))
     },
+    // One parcel of several takes only its share; the whole order back reverses it all.
     'order.rto': async (ctx, payload) => {
-      await ctx.inStore((tx) => reverseCommission(tx, ctx.storeId, payload.orderId, 'rto'))
+      await ctx.inStore((tx) => applyRefunds(tx, ctx.storeId, payload.orderId, 'rto'))
     },
     'refund.created': async (ctx, payload) => {
       await ctx.inStore((tx) => applyRefunds(tx, ctx.storeId, payload.orderId))

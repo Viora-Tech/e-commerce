@@ -7,7 +7,13 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { CheckoutPhoneSetup } from '@/lib/checkout-phone-result'
 
 /* The phone code step clicked through in a browser-like page, with the server's answers faked. */
-const m = vi.hoisted(() => ({ ask: vi.fn(), check: vi.fn(), forget: vi.fn(), capture: vi.fn() }))
+const m = vi.hoisted(() => ({
+  ask: vi.fn(),
+  check: vi.fn(),
+  forget: vi.fn(),
+  capture: vi.fn(),
+  place: vi.fn(),
+}))
 vi.mock('next/navigation', () => ({
   usePathname: () => '/checkout',
   useRouter: () => ({ refresh: vi.fn() }),
@@ -29,7 +35,7 @@ vi.mock('@/lib/discount-actions', () => ({
   removeDiscountAction: vi.fn(),
 }))
 vi.mock('@/lib/gift-card-actions', () => ({ checkGiftCardAction: vi.fn() }))
-vi.mock('@/lib/pincode-actions', () => ({ lookupPincodeAction: vi.fn(async () => null) }))
+vi.mock('@/lib/pincode-actions', () => ({ lookupPincodeAction: m.place }))
 vi.mock('@/lib/account-actions', () => ({
   requestCodeAction: vi.fn(),
   verifyCodeAction: vi.fn(),
@@ -166,6 +172,7 @@ beforeEach(() => {
   m.ask.mockResolvedValue({ kind: 'sent', method: 'whatsapp' })
   m.check.mockResolvedValue({ ok: true, saved })
   m.forget.mockResolvedValue(undefined)
+  m.place.mockResolvedValue(null)
 })
 afterEach(close)
 
@@ -306,5 +313,95 @@ describe('the checkout phone code', () => {
     await press('Use your mobile number instead')
     expect(section('address').contains(field('checkout-email'))).toBe(true)
     expect(section('contact').textContent).toContain('Your mobile number')
+  })
+})
+
+describe('Enter on the address while the PIN code is being looked up', () => {
+  const PLACE = { city: 'Bengaluru', stateCode: 'KA' }
+  type Answer = (place: typeof PLACE | null) => void
+  let answers: Answer[]
+  const answer = (at: number, place: typeof PLACE | null) => act(async () => answers[at]?.(place))
+  const enter = () =>
+    act(async () => {
+      field('checkout-pincode').form?.dispatchEvent(
+        new Event('submit', { bubbles: true, cancelable: true }),
+      )
+    })
+  const toAddress = async () => {
+    answers = []
+    m.place.mockImplementation(() => new Promise((resolve) => answers.push(resolve)))
+    await open()
+    await toCode()
+    await press('Continue without a code')
+    await type('checkout-email', 'riya@example.com')
+    await type('checkout-name', 'Riya Sharma')
+    await type('checkout-line1', '14, 2nd Cross')
+    await type('checkout-pincode', '560038')
+  }
+
+  it('goes on once, when the city and state have landed', async () => {
+    await toAddress()
+    const pushed = vi.spyOn(window.history, 'pushState')
+    await enter()
+    await enter()
+    expect(shows('address')).toBe(true)
+    // The city is on its way, so it is not called missing.
+    expect(field('checkout-city').getAttribute('aria-invalid')).not.toBe('true')
+    await answer(0, PLACE)
+    expect(field('checkout-city').value).toBe('Bengaluru')
+    expect(shows('address')).toBe(false)
+    expect(shows('shipping')).toBe(true)
+    expect(pushed).toHaveBeenCalledTimes(1)
+    pushed.mockRestore()
+  })
+
+  it('stays when the PIN code was changed meanwhile, until Enter is pressed again', async () => {
+    await toAddress()
+    await enter()
+    await type('checkout-pincode', '560001')
+    await answer(0, PLACE)
+    expect(field('checkout-city').value).toBe('')
+    await answer(1, PLACE)
+    expect(field('checkout-city').value).toBe('Bengaluru')
+    expect(shows('address')).toBe(true)
+    await enter()
+    expect(shows('shipping')).toBe(true)
+  })
+
+  it('stays when another field was changed meanwhile', async () => {
+    await toAddress()
+    await enter()
+    await type('checkout-line1', '14, 2nd Cross, near')
+    await answer(0, PLACE)
+    expect(shows('address')).toBe(true)
+  })
+
+  it('points at a wrong field at once, and does not go on later', async () => {
+    await toAddress()
+    await type('checkout-line1', '')
+    await enter()
+    expect(field('checkout-line1').getAttribute('aria-invalid')).toBe('true')
+    await answer(0, PLACE)
+    expect(shows('address')).toBe(true)
+  })
+
+  it.each(['unknown', 'offline'])('asks for the city when the PIN code is %s', async (why) => {
+    await toAddress()
+    if (why === 'offline') {
+      m.place.mockRejectedValue(new Error('offline'))
+      await type('checkout-pincode', '560001')
+      await enter()
+    } else {
+      await enter()
+      await answer(0, null)
+    }
+    expect(shows('address')).toBe(true)
+    expect(field('checkout-city').getAttribute('aria-invalid')).toBe('true')
+  })
+
+  it('does not go on by itself when nothing was pressed', async () => {
+    await toAddress()
+    await answer(0, PLACE)
+    expect(shows('address')).toBe(true)
   })
 })

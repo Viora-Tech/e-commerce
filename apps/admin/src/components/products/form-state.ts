@@ -7,7 +7,7 @@ import {
   type WeightUnit,
 } from '@commerce/core/catalog'
 import { ownFields } from '@commerce/core/preorder'
-import { isRichTextEmpty, parseRichText, type RichTextValue } from '@commerce/richtext'
+import { isRichTextEmpty, parseRichText, type RichTextValue, richTextKey } from '@commerce/richtext'
 import type { productFormContent } from '@/data/product-form'
 import { rupees } from '@/data/products'
 import type { api } from '@/lib/api-client'
@@ -278,12 +278,16 @@ function fromVariants(p: LoadedProduct): VariantRow[] {
 
 /**
  * Comparable form snapshot. The editor reports an empty document where the
- * form starts at `null`, so an untouched description must not read as an edit.
+ * form starts at `null`, so an untouched description must not read as an edit. Nor must the
+ * field order the database gives it back in after a save (the "Unsaved changes" bar stayed up).
  */
 export function snapshot(form: ProductFormState): string {
   return JSON.stringify({
     ...form,
-    description: form.description && isRichTextEmpty(form.description) ? null : form.description,
+    description:
+      form.description && !isRichTextEmpty(form.description)
+        ? (JSON.parse(richTextKey(form.description)) as RichTextValue)
+        : null,
   })
 }
 

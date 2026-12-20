@@ -6,8 +6,8 @@ import { cartUpsellDrawerContent as copy } from '../../data/cart-upsell-drawer'
 import { useFormatPaise } from '../../money-format'
 import Icon from '../icon'
 import CartDrawerSelect from './cart-drawer-select'
-import { CHIP, MUTED_TEXT, SMALL_BUTTON } from './cart-upsell-styles'
-import type { DrawerLook, DrawerUpsell } from './cart-upsell-types'
+import { CHIP, ERROR_TEXT, MUTED_TEXT, SMALL_BUTTON } from './cart-upsell-styles'
+import type { DrawerLook, DrawerRefusal, DrawerUpsell } from './cart-upsell-types'
 
 type CartDrawerUpsellsProps = {
   upsells: DrawerUpsell[]
@@ -24,6 +24,8 @@ type CartDrawerUpsellsProps = {
    * for the empty cart's picks: one slim row, and Add puts in the first variant in stock.
    */
   options?: boolean | undefined
+  /** The last add the cart refused: its reason shows by the button pressed. */
+  refused?: DrawerRefusal | null | undefined
 }
 
 /** The carousel's small arrows, beside the heading. */
@@ -54,6 +56,7 @@ export default function CartDrawerUpsells({
   side,
   size,
   options = true,
+  refused,
 }: CartDrawerUpsellsProps) {
   // Hooks
   const formatPaise = useFormatPaise()
@@ -149,6 +152,11 @@ export default function CartDrawerUpsells({
                 {ships ? (
                   <p className="m-0 line-clamp-2 text-[0.75rem] leading-snug text-(--cu-muted)">
                     {ships}
+                  </p>
+                ) : null}
+                {refused && u.variants.some((o) => o.id === refused.variantId) ? (
+                  <p className={ERROR_TEXT} role="alert">
+                    {refused.text}
                   </p>
                 ) : null}
                 {options && size !== 'compact' && u.variants.length > 1 ? (

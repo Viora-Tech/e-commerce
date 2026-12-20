@@ -1,5 +1,6 @@
 'use client'
 
+import { THEME_FILE_MANIFEST } from '@commerce/core/theme-file'
 import { CheckIcon, CircleAlert, Upload } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Alert, AlertDescription, AlertTitle } from '@commerce/ui/shadcn/alert'
@@ -25,16 +26,25 @@ const MAX_BYTES = 50 * 1024 * 1024
 
 const sizeLabel = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`
 
+/** Our own zip ("Download theme file") starts with its manifest, so the first entry's name tells. */
+async function isOurZip(file: File): Promise<boolean> {
+  const head = new Uint8Array(await file.slice(0, 30 + THEME_FILE_MANIFEST.length).arrayBuffer())
+  return new TextDecoder().decode(head.slice(30)) === THEME_FILE_MANIFEST
+}
+
 /**
- * Online Store › Themes › Import a Shopify theme: the upload card, the licence tick and the old
- * store's address; then the working state while the zip is read; then the failed state with a way
- * to pick another file. The theme always lands as a new unpublished theme; the report opens next.
+ * Online Store › Themes › Upload theme: the upload card, the licence tick and, for a Shopify zip,
+ * the old store's address; then the working state while the zip is read; then the failed state with a way
+ * to pick another file. The theme always lands as a new unpublished theme; the import report opens
+ * next, or for a theme made here the list of what this store still lacks.
  */
 export default function ImportThemeScreen() {
   // Hooks
   const { dialog: copy, screen } = useCopy(themeImportContent)
   const router = useRouter()
   const [file, setFile] = useState<File | null>(null)
+  /** The chosen zip is from Download theme file, so nothing about Shopify is asked. */
+  const [ours, setOurs] = useState(false)
   const [host, setHost] = useState('')
   const [owned, setOwned] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -42,7 +52,7 @@ export default function ImportThemeScreen() {
   const input = useRef<HTMLInputElement>(null)
 
   // Event handlers
-  const handleFile = (next: File | null) => {
+  const handleFile = async (next: File | null) => {
     setError(null)
     if (!next) return setFile(null)
     if (!next.name.toLowerCase().endsWith('.zip')) {
@@ -55,6 +65,7 @@ export default function ImportThemeScreen() {
       setError(copy.tooLarge)
       return
     }
+    setOurs(await isOurZip(next))
     setFile(next)
   }
 
@@ -65,10 +76,13 @@ export default function ImportThemeScreen() {
     try {
       const result = await api.themes.import.shopify({
         file,
-        ...(host.trim() ? { shopifyHost: host.trim() } : {}),
+        ...(host.trim() && !ours ? { shopifyHost: host.trim() } : {}),
       })
-      toast.success(copy.done(result.theme.name))
-      router.push(routes.onlineStore.themeImport(result.theme.id))
+      const { id, name } = result.theme
+      toast.success(result.report ? copy.done(name) : screen.uploaded(name))
+      router.push(
+        result.report ? routes.onlineStore.themeImport(id) : routes.onlineStore.themeUploaded(id),
+      )
     } catch (err) {
       setError(errorText(err, copy.failed))
       setBusy(false)
@@ -83,7 +97,11 @@ export default function ImportThemeScreen() {
   if (busy) {
     return (
       <PageBody width="detail">
-        <PageHeader title={screen.workingTitle} summary={screen.workingSubtitle} back={back} />
+        <PageHeader
+          title={ours ? screen.uploading : screen.workingTitle}
+          summary={ours ? screen.uploadingBody : screen.workingSubtitle}
+          back={back}
+        />
         <Card inset={5} gap={4}>
           <p className="text-body font-semibold text-ink-strong">{screen.progress}</p>
           <div
@@ -93,8 +111,12 @@ export default function ImportThemeScreen() {
           >
             <div className="h-full w-2/5 animate-pulse rounded-full bg-primary" />
           </div>
-          <ImportSteps />
-          <p className="text-body text-muted-foreground">{copy.importing}</p>
+          {ours ? null : (
+            <>
+              <ImportSteps />
+              <p className="text-body text-muted-foreground">{copy.importing}</p>
+            </>
+          )}
         </Card>
       </PageBody>
     )
@@ -151,20 +173,22 @@ export default function ImportThemeScreen() {
       </div>
       {file ? (
         <Card inset={5} gap={5}>
-          <p className="text-body text-muted-foreground">{copy.howTo}</p>
-          <Field>
-            <FieldLabel htmlFor="shopify-host">{copy.host}</FieldLabel>
-            <Input
-              id="shopify-host"
-              size="lg"
-              value={host}
-              maxLength={200}
-              placeholder={copy.hostPlaceholder}
-              autoComplete="off"
-              onChange={(e) => setHost(e.target.value)}
-            />
-            <FieldDescription>{copy.hostHint}</FieldDescription>
-          </Field>
+          <p className="text-body text-muted-foreground">{ours ? screen.ours : copy.howTo}</p>
+          {ours ? null : (
+            <Field>
+              <FieldLabel htmlFor="shopify-host">{copy.host}</FieldLabel>
+              <Input
+                id="shopify-host"
+                size="lg"
+                value={host}
+                maxLength={200}
+                placeholder={copy.hostPlaceholder}
+                autoComplete="off"
+                onChange={(e) => setHost(e.target.value)}
+              />
+              <FieldDescription>{copy.hostHint}</FieldDescription>
+            </Field>
+          )}
           <Field orientation="horizontal" className="items-center">
             <Checkbox
               id="theme-owned"
@@ -173,17 +197,17 @@ export default function ImportThemeScreen() {
             />
             <FieldLabel htmlFor="theme-owned">{copy.licenceConfirm}</FieldLabel>
           </Field>
-          <p className="text-caption text-muted-foreground">{copy.licence}</p>
+          {ours ? null : <p className="text-caption text-muted-foreground">{copy.licence}</p>}
           <div className="flex justify-end">
             <Button disabled={!ready} onClick={handleImport}>
               <Upload aria-hidden="true" />
-              {copy.confirm}
+              {ours ? screen.confirm : copy.confirm}
             </Button>
           </div>
         </Card>
       ) : null}
       <ul className="flex flex-col gap-2.5">
-        {screen.bullets.map((line) => (
+        {(ours ? [] : screen.bullets).map((line) => (
           <li key={line} className="flex items-start gap-2.5 text-body text-foreground">
             <CheckIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
             {line}

@@ -8,6 +8,7 @@
 import { address, customer, media, order, productMedia, serialUnit, variant } from '@commerce/db'
 import { and, asc, desc, eq, type SQL, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
+import { numberingSql, type SerialNumbering } from './numbering'
 import { SERIAL_TABS, type SerialStatus, type SerialTab, serialKey } from './rules'
 import { type SerialRow, type SerialViewer, serialRows, unitQuery } from './view'
 
@@ -107,7 +108,8 @@ const trackedSql = (ctx: StoreContext, where: SQL = sql`true`) => sql`
   select v.id as variant_id, p.id as product_id, p.title, v.title as variant_title, v.sku,
     v.position, v.media_id,
     greatest(0, coalesce((select sum(l.on_hand) from inventory_level l where l.variant_id = v.id), 0))::int as on_hand,
-    (select count(*) from serial_unit u where u.variant_id = v.id and u.status = 'in_stock')::int as in_stock
+    (select count(*) from serial_unit u where u.variant_id = v.id and u.status = 'in_stock')::int as in_stock,
+    ${numberingSql(sql`v.id`)} as numbering
   from variant v join product p on p.id = v.product_id
   where v.store_id = ${ctx.storeId} and p.track_serials and not p.is_system_test
     and v.archived_at is null
@@ -172,6 +174,8 @@ export type TrackedVariant = {
   onHand: number
   inStock: number
   missing: number
+  /** Scanned off the box or numbered by us, last time. */
+  numbering: SerialNumbering
 }
 
 /** The products that track serials, the ones with missing serials first. */
@@ -189,6 +193,7 @@ export async function trackedVariants(
     image_url: string | null
     on_hand: number
     in_stock: number
+    numbering: SerialNumbering
   }>(sql`
     select t.*, coalesce(
       (select m.url from ${media} m where m.id = t.media_id),
@@ -213,6 +218,7 @@ export async function trackedVariants(
     onHand: r.on_hand,
     inStock: r.in_stock,
     missing: Math.max(0, r.on_hand - r.in_stock),
+    numbering: r.numbering,
   }))
 }
 

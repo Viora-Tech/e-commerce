@@ -111,3 +111,15 @@ export function plainTextToRichText(text: string): RichTextValue {
     },
   }
 }
+
+/**
+ * A document as comparable text, the same whatever order its fields are in: Postgres `jsonb`
+ * returns a saved document's fields in its own order, so plain `JSON.stringify` reads it as edited.
+ */
+export function richTextKey(value: RichTextValue | null | undefined): string {
+  return JSON.stringify(value ?? null, (_key, v: unknown) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v,
+  )
+}

@@ -1,8 +1,9 @@
 /** SOURCE OF TRUTH: loyalty referral tests — WHAT: a friend with a code gets their welcome code at once, the referrer is rewarded only after the friend's delivered order passes the return window, and the fraud checks (self, same inbox, phone, address, device, existing customer, limit, one referral per friend, unpaid or cancelled orders) give nothing / WHY: referral rewards are money handed to strangers; each refusal must happen before anything is given */
-import { customer, discount, loyaltyEntry, loyaltyReferral, order } from '@commerce/db'
+import { customer, discount, loyaltyEntry, loyaltyReferral, order, refund } from '@commerce/db'
 import { resetDb } from '@commerce/db/test'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { takePoints } from './balance'
 import {
   addCustomer,
   app,
@@ -17,7 +18,12 @@ import {
 } from './fixtures.test-util'
 import { pointsSummary } from './ledger'
 import { ensureMember } from './member'
-import { attachReferral, completeDueReferrals, referralOrderDelivered } from './referrals'
+import {
+  attachReferral,
+  completeDueReferrals,
+  referralOrderDelivered,
+  undoOrderReferral,
+} from './referrals'
 import type { LoyaltySettings } from './settings'
 
 afterAll(async () => {
@@ -187,5 +193,86 @@ describe('fraud checks', () => {
     const friend = await addCustomer(t, { email: 'meera@example.com' })
     expect(await attach(t, friend, await codeOf(t), settingsWith())).toBeNull()
     expect(await attach(t, friend, 'NOPE1234')).toBeNull()
+  })
+})
+
+describe('the friend’s own first order', () => {
+  const join = (t: Seed, friendId: string, code: string, orderId: string) =>
+    run(t.storeId, (ctx) => attachReferral(ctx, { friendId, code, orderId }, S, T0))
+
+  it('does not make them an existing customer, an earlier one does', async () => {
+    const t = await seed()
+    const code = await codeOf(t)
+    const guest = await addCustomer(t, { email: 'guest@example.com' })
+    const first = await deliveredOrder(t, 100_000, { customerId: guest, status: 'open' })
+    expect((await join(t, guest, code, first.orderId))?.status).toBe('pending')
+
+    await deliveredOrder(t, 100_000, { customerId: t.otherId })
+    const second = await deliveredOrder(t, 100_000, { customerId: t.otherId })
+    expect((await join(t, t.otherId, code, second.orderId))?.rejectReason).toBe('existing_customer')
+  })
+})
+
+describe('the friend’s order comes back after the reward', () => {
+  async function rewarded(t: Seed, s: LoyaltySettings) {
+    const friend = await addCustomer(t, { email: 'meera@example.com' })
+    await attach(t, friend, await codeOf(t), s)
+    const o = await deliveredOrder(t, 150_000, { customerId: friend })
+    await run(t.storeId, (ctx) => referralOrderDelivered(ctx, o.orderId, s, T0))
+    expect(await run(t.storeId, (ctx) => completeDueReferrals(ctx, s, at(30)))).toBe(1)
+    return o
+  }
+  const refundAll = (t: Seed, o: { orderId: string; paymentId: string }, amountPaise: number) =>
+    owner.insert(refund).values({
+      storeId: t.storeId,
+      orderId: o.orderId,
+      paymentId: o.paymentId,
+      amountPaise,
+      status: 'manual',
+    })
+  const undo = (t: Seed, orderId: string, s: LoyaltySettings) =>
+    run(t.storeId, (ctx) => undoOrderReferral(ctx, orderId, s, at(31)))
+  const held = (t: Seed) =>
+    run(t.storeId, async (ctx) => (await pointsSummary(ctx, t.customerId, 0, at(31))).points)
+
+  it('a part refund keeps the referrer’s points, a full one takes them back once', async () => {
+    const t = await seed()
+    const o = await rewarded(t, S)
+    await refundAll(t, o, 50_000)
+    expect(await undo(t, o.orderId, S)).toBe(false)
+    expect(await held(t)).toBe(200)
+    await refundAll(t, o, 100_000)
+    expect(await undo(t, o.orderId, S)).toBe(true)
+    expect(await undo(t, o.orderId, S)).toBe(false)
+    expect(await held(t)).toBe(0)
+    const [r] = await owner.select().from(loyaltyReferral)
+    expect(r).toMatchObject({ status: 'rejected', rejectReason: 'order_not_kept' })
+  })
+
+  it('never takes more than the referrer still holds', async () => {
+    const t = await seed()
+    const o = await rewarded(t, S)
+    await run(t.storeId, (ctx) =>
+      takePoints(
+        ctx,
+        { customerId: t.customerId, points: 150, source: 'redemption', reason: 'Spent' },
+        at(30),
+      ),
+    )
+    await refundAll(t, o, 150_000)
+    await undo(t, o.orderId, S)
+    expect(await held(t)).toBe(0)
+  })
+
+  it('switches an unused reward code off', async () => {
+    const t = await seed()
+    const s = settingsWith({
+      referrals: { ...S.referrals, referrerReward: { kind: 'percent', value: 15 } },
+    })
+    const o = await rewarded(t, s)
+    await owner.update(order).set({ status: 'cancelled' }).where(eq(order.id, o.orderId))
+    expect(await undo(t, o.orderId, s)).toBe(true)
+    const [d] = await owner.select().from(discount).where(eq(discount.value, 1_500))
+    expect(d?.status).toBe('disabled')
   })
 })

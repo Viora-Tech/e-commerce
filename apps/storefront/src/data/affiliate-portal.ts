@@ -54,6 +54,8 @@ export const affiliatePortalContent = {
     signedOut:
       'Sign in or create a free account first. Your affiliate account lives in the same login.',
     signedIn: 'Tell the store about you. It reviews every application.',
+    confirmEmail:
+      'The store already added you as an affiliate. Confirm your email to open your account.',
     haveAccount: 'Already an affiliate?',
     signIn: 'Sign in',
     benefits: 'Benefits',

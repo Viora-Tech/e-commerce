@@ -7,12 +7,21 @@ import { receiveSerialsContent } from '@/data/serials-flows'
 import type { LoadedPurchaseOrder } from './form-state'
 import ReceiveDialog from './receive-dialog'
 
-const { receive } = vi.hoisted(() => ({ receive: vi.fn() }))
-vi.mock('@/lib/api-client', () => ({ api: { purchaseOrders: { receive } } }))
+const { receive, serials } = vi.hoisted(() => ({
+  receive: vi.fn(),
+  serials: {
+    getReceivingNumbers: vi.fn(),
+    getNumberPlan: vi.fn(),
+    makeNumbers: vi.fn(),
+    printStickers: vi.fn(),
+  },
+}))
+vi.mock('@/lib/api-client', () => ({ api: { purchaseOrders: { receive }, serials } }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }))
 
 const line = (id: string, title: string, quantity: number, trackSerials: boolean) => ({
   id,
+  variantId: `v-${id}`,
   productTitle: title,
   variantTitle: 'Black',
   sku: id.toUpperCase(),
@@ -55,9 +64,24 @@ async function scan(text: string) {
   return { box, save: save as HTMLButtonElement }
 }
 
+/** The numbers made before are known: Receive can be pressed. */
+const loaded = () =>
+  waitFor(() => expect((button(receiving.confirm) as HTMLButtonElement).disabled).toBe(false))
+
 describe('ReceiveDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    serials.getReceivingNumbers.mockResolvedValue([])
+    serials.getNumberPlan.mockResolvedValue({
+      prefix: 'HL-',
+      first: 'HL-00001',
+      last: 'HL-00003',
+      lastPrint: null,
+    })
+    serials.printStickers.mockResolvedValue({ file: new File(['%PDF'], 's.pdf') })
+    vi.spyOn(window, 'open').mockReturnValue(null)
+    URL.createObjectURL = vi.fn(() => 'blob:x')
+    URL.revokeObjectURL = vi.fn()
     receive.mockResolvedValue({ units: 3, rejected: 0, serials: { added: [], refused: [] } })
   })
 
@@ -74,7 +98,9 @@ describe('ReceiveDialog', () => {
     accept('3')
     const { save } = await scan('A1\nA2\n')
     fireEvent.click(save)
-    expect(await screen.findByText('2 of 3 serials added · 1 still missing')).toBeTruthy()
+    expect(await screen.findByText('2 of 3 serials added')).toBeTruthy()
+    expect(screen.getByText('1 still missing')).toBeTruthy()
+    await loaded()
     fireEvent.click(button(receiving.confirm))
     await waitFor(() => expect(onReceived).toHaveBeenCalled())
     expect(receive).toHaveBeenCalledWith({
@@ -85,6 +111,7 @@ describe('ReceiveDialog', () => {
 
   it('more serials than accepted units is blocked, in the box and on Receive', async () => {
     open()
+    await loaded()
     accept('2')
     const { box, save } = await scan('A1\nA2\nA3')
     expect(screen.getByText(/3 serials for 2 accepted units/)).toBeTruthy()
@@ -110,6 +137,7 @@ describe('ReceiveDialog', () => {
       },
     })
     open()
+    await loaded()
     accept('2')
     const { save } = await scan('A1\nA2')
     fireEvent.click(save)
@@ -119,5 +147,59 @@ describe('ReceiveDialog', () => {
     expect(onReceived).not.toHaveBeenCalled()
     fireEvent.click(button(receiveSerialsContent.after.close))
     expect(onReceived).toHaveBeenCalled()
+  })
+
+  it('makes numbers for a line, and Receive sends them with the scanned serials', async () => {
+    serials.getReceivingNumbers.mockResolvedValue([
+      { lineId: 'mouse', made: [], numbering: 'made' },
+    ])
+    serials.makeNumbers.mockResolvedValue({ serials: ['HL-00001', 'HL-00002', 'HL-00003'] })
+    open()
+    await loaded()
+    accept('3')
+    expect(screen.getByText('Same barcode on every box')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Add serials: Hyperlight N/ })).toBeNull()
+    fireEvent.click(button(/Make numbers and print stickers: Hyperlight N/))
+    fireEvent.click(await screen.findByRole('button', { name: 'Make and print 3' }))
+    await waitFor(() => expect(serials.printStickers).toHaveBeenCalledTimes(1))
+    expect(serials.makeNumbers).toHaveBeenCalledWith(
+      expect.objectContaining({
+        variantId: 'v-mouse',
+        purchaseOrderLineId: 'mouse',
+        prefix: 'HL-',
+        count: 3,
+        size: '50x25',
+        paper: 'label',
+      }),
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }))
+    expect(await screen.findByText('3 of 3 numbers made')).toBeTruthy()
+    expect(screen.getByText('HL-00001 to HL-00003')).toBeTruthy()
+    fireEvent.click(button(receiving.confirm))
+    await waitFor(() => expect(receive).toHaveBeenCalled())
+    expect(receive.mock.calls[0]?.[0].receipts).toEqual([
+      { lineId: 'mouse', accepted: 3, rejected: 0, serials: ['HL-00001', 'HL-00002', 'HL-00003'] },
+    ])
+  })
+
+  it('numbers made earlier are still there; a short delivery leaves the rest waiting', async () => {
+    serials.getReceivingNumbers.mockResolvedValue([
+      { lineId: 'mouse', made: ['HL-00001', 'HL-00002', 'HL-00003'], numbering: 'made' },
+    ])
+    open()
+    expect(await screen.findByText('3 numbers made')).toBeTruthy()
+    accept('2')
+    fireEvent.click(button(/Print again: Hyperlight N/))
+    fireEvent.click(await screen.findByRole('button', { name: 'Print again' }))
+    await waitFor(() =>
+      expect(serials.printStickers).toHaveBeenCalledWith(
+        expect.objectContaining({ serials: ['HL-00001', 'HL-00002', 'HL-00003'] }),
+      ),
+    )
+    expect(serials.makeNumbers).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    fireEvent.click(await screen.findByRole('button', { name: receiving.confirm }))
+    await waitFor(() => expect(receive).toHaveBeenCalled())
+    expect(receive.mock.calls[0]?.[0].receipts[0].serials).toEqual(['HL-00001', 'HL-00002'])
   })
 })

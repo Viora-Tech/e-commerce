@@ -1,14 +1,13 @@
-/** SOURCE OF TRUTH: redeeming loyalty rewards — WHAT: a member spending points on a reward (points taken under the member lock, then a one-use discount code tied to them, or store credit), codes given free (a tier's reward, a referral), staff cancelling an unused code to give the points back, marking codes used by an order, and expiring unused codes / WHY: points and the code must move together exactly once; the code is an ordinary discount, so checkout's usage limits guard it */
+/** SOURCE OF TRUTH: redeeming loyalty rewards — WHAT: a member spending points on a reward (points taken under the member lock, then a one-use discount code tied to them, or store credit), codes given free (a tier's reward, a referral), staff cancelling an unused code to give the points back, and expiring unused codes / WHY: points and the code must move together exactly once; the code is an ordinary discount, so checkout's usage limits guard it */
 import {
   customer,
   type DiscountBxgy,
   discount,
-  discountUsage,
   loyaltyRedemption,
   loyaltyReward,
   newId,
 } from '@commerce/db'
-import { and, desc, eq, inArray, isNotNull, lte, sql } from 'drizzle-orm'
+import { and, desc, eq, isNotNull, lte, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { changeStoreCredit } from '../customers/store-credit'
 import { storeCreditLastDay, storeCreditTimeZone } from '../customers/store-credit-expiry'
@@ -17,6 +16,7 @@ import { LoyaltyError } from './errors'
 import { pointsSummary } from './ledger'
 import { canUseProgram, lockMember, newReferralCode } from './member'
 import { queueLoyaltyEmail } from './notify'
+import { codeInUse } from './redemption-use'
 import { type RewardRow, rewardBlock, rewardPrice } from './rewards'
 import type { LoyaltyRewardType } from './schemas'
 import type { LoyaltySettings } from './settings'
@@ -283,26 +283,12 @@ export function offerOf(reward: RewardRow, value = reward.value): CodeOffer {
   }
 }
 
-/** Whether an order took the redemption's code. */
-async function codeUsed(ctx: StoreContext, discountId: string): Promise<boolean> {
-  const [d] = await ctx.tx
-    .select({ used: discount.usedCount })
-    .from(discount)
-    .where(eq(discount.id, discountId))
-  if ((d?.used ?? 0) > 0) return true
-  const [u] = await ctx.tx
-    .select({ n: sql<number>`count(*)::int` })
-    .from(discountUsage)
-    .where(eq(discountUsage.discountId, discountId))
-  return (u?.n ?? 0) > 0
-}
-
 /**
  * Staff cancel a code nobody used (issued or expired): the code is switched off and the points
  * come back as a new credit (`redemption_refund`, expiring from today). A used code, store
- * credit already given, or a cancelled one is refused (`used` / `invalid`). Decision (24 Nov):
- * an order that used a reward code and is later refunded or cancelled keeps the code spent;
- * staff give points back by hand if they want to.
+ * credit already given, or a cancelled one is refused (`used` / `invalid`). A cancelled order
+ * opens its code again (`reopenRedemptions`); one that was only refunded keeps the code spent
+ * (24 Nov decision), and staff give points back by hand if they want to.
  */
 export async function cancelRedemption(
   ctx: StoreContext,
@@ -330,7 +316,7 @@ export async function cancelRedemption(
       .from(discount)
       .where(eq(discount.id, r.discountId))
       .for('update')
-    if (await codeUsed(ctx, r.discountId)) {
+    if (await codeInUse(ctx, r.discountId)) {
       await ctx.tx
         .update(loyaltyRedemption)
         .set({ status: 'used' })
@@ -370,27 +356,6 @@ export async function cancelRedemption(
     .returning()
   if (!row) throw new Error('Redemption vanished')
   return row
-}
-
-/** Marks the reward codes an order used as used (order paid or delivered). Returns how many. */
-export async function markRedemptionsUsed(ctx: StoreContext, orderId: string): Promise<number> {
-  const used = await ctx.tx
-    .select({ discountId: discountUsage.discountId })
-    .from(discountUsage)
-    .where(eq(discountUsage.orderId, orderId))
-  const ids = used.map((u) => u.discountId)
-  if (ids.length === 0) return 0
-  const rows = await ctx.tx
-    .update(loyaltyRedemption)
-    .set({ status: 'used', orderId })
-    .where(
-      and(
-        inArray(loyaltyRedemption.discountId, ids),
-        inArray(loyaltyRedemption.status, ['issued', 'expired']),
-      ),
-    )
-    .returning({ id: loyaltyRedemption.id })
-  return rows.length
 }
 
 /** Unused codes past their end become `expired` (points stay spent; staff may still cancel). */

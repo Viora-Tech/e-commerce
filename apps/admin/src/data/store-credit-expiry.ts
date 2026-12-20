@@ -9,4 +9,6 @@ export const storeCreditExpiryContent = {
       : 'The store credit this order was paid with never expired. Pick a last day, or leave empty so it never expires.',
   returned: (amount: string) =>
     `${amount} of store credit this order was paid with goes back onto the customer’s balance.`,
+  points: (amount: string) =>
+    `${amount} came from loyalty points. It goes back as points, with the same last day as before.`,
 }

@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: the loyalty v2 sweep steps — WHAT: per store, what the worker's hourly loyalty sweep runs besides crediting due points: making v1 stores' rules, anniversary points, completing referrals past their hold, recording expired points, expiring unused reward codes, queueing the expiry emails, and the nightly tier recalculation / WHY: every step is idempotent and batched, so the hourly run doubles as the nightly one (tiers once per store-time day) */
+/** SOURCE OF TRUTH: the loyalty v2 sweep steps — WHAT: per store, what the worker's hourly loyalty sweep runs besides crediting due points: making v1 stores' rules, anniversary points, completing referrals past their hold, recording expired points, opening the codes of cancelled orders again, expiring unused reward codes, queueing the expiry emails, and the nightly tier recalculation / WHY: every step is idempotent and batched, so the hourly run doubles as the nightly one (tiers once per store-time day) */
 import { dayKey } from '@commerce/dates'
 import type { StoreContext } from '../context'
 import { storeCreditTimeZone } from '../customers/store-credit-expiry'
@@ -6,6 +6,7 @@ import { recordExpiredPoints } from './expiry'
 import { grantAnniversaryPoints } from './grants'
 import { queuePointsExpiryEmails, queueRewardExpiryEmails } from './notify'
 import { expireRedemptions } from './redeem'
+import { reopenRedemptions } from './redemption-use'
 import { completeDueReferrals } from './referrals'
 import { ensureEarnRules } from './rules'
 import type { LoyaltySettings } from './settings'
@@ -31,6 +32,7 @@ export async function runLoyaltySweepSteps(
   const anniversaries = await grantAnniversaryPoints(ctx, settings, now)
   const referralsCompleted = await completeDueReferrals(ctx, settings, now)
   const expiredEntries = await recordExpiredPoints(ctx, now)
+  await reopenRedemptions(ctx, now)
   const codesExpired = await expireRedemptions(ctx, now)
   const emailsQueued =
     (await queuePointsExpiryEmails(ctx, settings, now)) + (await queueRewardExpiryEmails(ctx, now))

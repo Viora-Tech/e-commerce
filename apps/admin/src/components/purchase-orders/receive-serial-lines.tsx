@@ -1,8 +1,6 @@
 'use client'
 
 import { remainingOf } from '@commerce/core/inventory'
-import { cn } from '@commerce/ui/lib/utils'
-import { Button } from '@commerce/ui/shadcn/button'
 import { variantLabel } from '@/components/inventory/variant-picker'
 import ProductThumb from '@/components/products/product-thumb'
 import { serialsIn } from '@/components/serials/serial-list-field'
@@ -10,13 +8,19 @@ import { purchaseOrderFormContent } from '@/data/inventory'
 import { receiveSerialsContent } from '@/data/serials-flows'
 import { useCopy } from '@/hooks/use-copy'
 import { toCount } from './form-state'
+import ReceiveLineSerials from './receive-line-serials'
 import type { ReceiveLinesProps } from './receive-table'
 import UnitStepper from './unit-stepper'
+import type { ReceivingNumbers } from './use-receiving-numbers'
 
 type ReceiveSerialLinesProps = ReceiveLinesProps & {
   /** What was scanned for each line, as typed. */
   serials: Record<string, string>
   onAddSerials: (lineId: string) => void
+  /** Our own numbers made for each line. */
+  numbers: ReceivingNumbers
+  /** Make numbers for a line, or print the ones it has again. */
+  onStickers: (lineId: string, again: boolean) => void
 }
 
 /**
@@ -30,6 +34,8 @@ export default function ReceiveSerialLines({
   costNote,
   serials,
   onAddSerials,
+  numbers,
+  onStickers,
 }: ReceiveSerialLinesProps) {
   // Hooks
   const { receiving: copy } = useCopy(purchaseOrderFormContent)
@@ -42,8 +48,7 @@ export default function ReceiveSerialLines({
         const left = remainingOf(l)
         const accepted = toCount(counts[l.id]?.accepted ?? '')
         const rejected = toCount(counts[l.id]?.rejected ?? '')
-        const added = serialsIn(serials[l.id] ?? '').serials.length
-        const over = added > accepted
+        const scanned = serialsIn(serials[l.id] ?? '').serials
         const cost = costNote(l.id)
         return (
           <li key={l.id} className="flex flex-col gap-3 rounded-lg border border-border p-3">
@@ -82,31 +87,16 @@ export default function ReceiveSerialLines({
               </span>
             </div>
             {l.trackSerials ? (
-              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                <p
-                  aria-live="polite"
-                  className={cn(
-                    'min-w-0 text-caption tabular-nums',
-                    over ? 'text-danger' : 'text-muted-foreground',
-                  )}
-                >
-                  {over
-                    ? words.tooMany(added, accepted)
-                    : accepted > 0
-                      ? words.progress(added, accepted)
-                      : words.acceptFirst}
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={accepted === 0 && added === 0}
-                  aria-label={`${added > 0 ? words.edit : words.add}: ${variantLabel(l)}`}
-                  onClick={() => onAddSerials(l.id)}
-                >
-                  {added > 0 ? words.edit : words.add}
-                </Button>
-              </div>
+              <ReceiveLineSerials
+                name={variantLabel(l)}
+                accepted={accepted}
+                scanned={scanned.length}
+                made={numbers.madeOf(l.id, scanned)}
+                numbering={numbers.numberingOf(l.id)}
+                onScan={() => onAddSerials(l.id)}
+                onMake={() => onStickers(l.id, false)}
+                onPrint={() => onStickers(l.id, true)}
+              />
             ) : (
               <p className="text-caption text-muted-foreground">{words.notNeeded}</p>
             )}

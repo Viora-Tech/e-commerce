@@ -16,6 +16,7 @@ import type {
   DrawerActions,
   DrawerData,
   DrawerLook,
+  DrawerRefusal,
   DrawerSectionKey,
   DrawerTheme,
 } from './cart-upsell-types'
@@ -34,6 +35,8 @@ type CartDrawerViewProps = {
   preview?: boolean | undefined
   /** The store theme's colours, when read on the server; else the page's theme variables. */
   theme?: DrawerTheme | null | undefined
+  /** The last add the cart refused: its reason shows by the button pressed. */
+  refused?: DrawerRefusal | null | undefined
 }
 
 const HEADER: ReadonlySet<DrawerSectionKey> = new Set(['announcement', 'timer', 'rewards'])
@@ -57,6 +60,7 @@ export default function CartDrawerView({
   prefix = '',
   preview,
   theme,
+  refused,
 }: CartDrawerViewProps) {
   // Helpers
   const on = (k: DrawerSectionKey) => sectionShown(look, k)
@@ -122,6 +126,7 @@ export default function CartDrawerView({
               rewards={data.rewards}
               pending={pending}
               onAdd={handleGift}
+              refused={refused}
             />
           ) : null,
         )}
@@ -177,6 +182,7 @@ export default function CartDrawerView({
                     pending={pending}
                     onAdd={(id) => actions.onAdd(id, 'addon')}
                     onRemove={(lineId) => actions.onQuantity(lineId, 0)}
+                    refused={refused}
                   />
                 ) : upsellsShown ? (
                   <div key={k} className={upsellsClass}>
@@ -187,6 +193,7 @@ export default function CartDrawerView({
                       size={upsellSize}
                       pending={pending}
                       onAdd={actions.onAdd}
+                      refused={refused}
                     />
                   </div>
                 ) : null,
@@ -201,6 +208,7 @@ export default function CartDrawerView({
               options={false}
               pending={pending}
               onAdd={actions.onAdd}
+              refused={refused}
             />
           </div>
         ) : null}

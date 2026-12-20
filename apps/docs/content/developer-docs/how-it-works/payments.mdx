@@ -67,7 +67,9 @@ an order. The gateway's answer only ever moves an existing order forward.
 A refund from the order page, a return or an order edit calls the gateway app's refund for the
 original payment, records it as a manual refund (cash, bank transfer) or adds store credit. A
 `refund` row is written and `refund.created` goes to the outbox (credit note, affiliate
-reversal, email). Gateway refunds that settle later are synced (`refund-sync.ts`).
+reversal, email). A refund made on the gateway's dashboard arrives by webhook and does the same.
+Gateway refunds that settle later are synced (`refund-sync.ts`) and write `refund.settled` once, for
+apps that count processed refunds only (Loyalty points).
 
 ## Fees
 

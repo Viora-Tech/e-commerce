@@ -17,6 +17,7 @@ export const inboxPlugin = definePlugin({
   version: '1.0.0',
   kind: 'builtin',
   category: 'messages',
+  tested: true,
   description:
     'Chat with shoppers while they browse: answer questions about size, COD and delivery from your admin, and share products and discount codes in the chat.',
   listing: {

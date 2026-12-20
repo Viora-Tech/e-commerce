@@ -17,7 +17,7 @@ import type { CommissionRule } from './settings'
 
 /**
  * Tables owned by the Affiliates app. They live in the platform's single migration chain
- * (packages/db/drizzle, 0158 and 0163) and carry `store_id`, so `apply_store_rls()` isolates
+ * (packages/db/drizzle, from 0158) and carry `store_id`, so `apply_store_rls()` isolates
  * them like core tables. Store-wide settings are in `store.apps.settings.affiliates`; each
  * program's rules are a row here (./settings).
  */
@@ -210,6 +210,34 @@ export const affiliateCommission = pgTable(
     index('affiliate_commission_store_affiliate').on(t.storeId, t.affiliateId, t.status),
     index('affiliate_commission_store_due').on(t.storeId, t.status, t.eligibleAt),
     index('affiliate_commission_store_customer').on(t.storeId, t.customerId),
+  ],
+)
+
+/**
+ * What a cash on delivery order earns on, kept when it is placed and read when its commission is
+ * worked out at delivery (`order-terms.ts`). No affiliate: nobody had referred it that day. Never
+ * shown anywhere; an order without a row uses the rules of the day it is credited.
+ */
+export const affiliateOrderTerms = pgTable(
+  'affiliate_order_terms',
+  {
+    storeId: uuid('store_id')
+      .notNull()
+      .references(() => store.id),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => order.id, { onDelete: 'cascade' }),
+    affiliateId: uuid('affiliate_id').references(() => affiliate.id, { onDelete: 'set null' }),
+    programId: uuid('program_id'),
+    source: text('source', { enum: ['link', 'coupon', 'lifetime'] }),
+    /** An `OrderTerms`: rates, exclusions, tier and collections that day. */
+    terms: jsonb('terms'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.storeId, t.orderId] }),
+    index('affiliate_order_terms_order').on(t.orderId),
+    index('affiliate_order_terms_affiliate').on(t.affiliateId),
   ],
 )
 

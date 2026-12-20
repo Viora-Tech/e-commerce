@@ -17,16 +17,20 @@ export default function ChatProductCard({ product, compact }: ChatProductCardPro
   // Hooks
   const formatPaise = useFormatPaise()
   const [state, setState] = useState<'idle' | 'adding' | 'added'>('idle')
+  /** Why the cart refused it, under the button; null when it did not. */
+  const [refusal, setRefusal] = useState<string | null>(null)
 
   // Event handlers
   const handleAdd = async () => {
     if (!product.variantId || state === 'adding') return
     setState('adding')
+    setRefusal(null)
     try {
-      // Refused (a pre-order campaign keeping pre-orders apart, #143): nothing was added.
+      // Refused (sold out, the cart limit, a pre-order kept apart): nothing was added.
       const refused = await addLineAction(product.variantId, 1)
       if (!refused) announceCartAdded()
       setState(refused ? 'idle' : 'added')
+      setRefusal(refused?.error || null)
     } catch {
       setState('idle')
     }
@@ -88,6 +92,11 @@ export default function ChatProductCard({ product, compact }: ChatProductCardPro
         ) : (
           <span className="text-[0.75rem]! opacity-60">{copy.card.soldOut}</span>
         )}
+        {refusal ? (
+          <p className="m-0! text-[0.75rem]! leading-snug!" role="alert">
+            {refusal}
+          </p>
+        ) : null}
       </div>
     </div>
   )

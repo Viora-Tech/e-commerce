@@ -11,11 +11,14 @@ export const trackSerialsContent = {
 
 /** Receive items on a purchase order. */
 export const receiveSerialsContent = {
-  body: 'Enter what arrived. For products that track serials, scan or paste one serial per accepted unit.',
-  progress: (added: number, accepted: number) =>
-    added >= accepted
-      ? `${added} of ${accepted} serials added`
-      : `${added} of ${accepted} serials added · ${accepted - added} still missing`,
+  body: 'Enter what arrived. Scan the serials, or print our own stickers when every box has the same barcode.',
+  progress: (added: number, accepted: number) => `${added} of ${accepted} serials added`,
+  stillMissing: (n: number) => `${n} still missing`,
+  sameBarcode: 'Same barcode on every box',
+  ownNumber: 'Give each unit its own number',
+  made: (made: number, accepted: number) => `${made} of ${accepted} numbers made`,
+  waiting: (n: number) => `${n} ${n === 1 ? 'number' : 'numbers'} made`,
+  numbersFailed: 'Could not check the numbers already made for this order. Open this again.',
   acceptFirst: 'Enter how many you accept, then add their serials',
   notNeeded: 'No serials needed for this product',
   add: 'Add serials',

@@ -16,7 +16,9 @@ export type ProductExtra = { productId: string; variantId: string; pricePaise: n
 
 /** Ticked items by the product they were ticked for, then by accessory. */
 const ticked = new Map<string, Map<string, ProductExtra>>()
-const listeners = new Set<() => void>()
+/** Told after an add which accessories the cart refused, by accessory, with its reason. */
+type TakenListener = (refused: ReadonlyMap<string, string>) => void
+const listeners = new Set<TakenListener>()
 
 /** Ticks (or, with null, clears) one accessory of `forProduct`. */
 export function setExtra(forProduct: string, accessoryId: string, extra: ProductExtra | null) {
@@ -31,7 +33,7 @@ export const extrasOf = (forProduct: string): ProductExtra[] => [
 ]
 
 /** Calls `listener` after the ticked items went into the cart; returns the unsubscribe. */
-export function onExtrasTaken(listener: () => void) {
+export function onExtrasTaken(listener: TakenListener) {
   listeners.add(listener)
   return () => {
     listeners.delete(listener)
@@ -40,16 +42,21 @@ export function onExtrasTaken(listener: () => void) {
 
 /**
  * The storefront's add to cart with the ticked accessories after it. A refused product adds
- * nothing else; an accessory the cart refuses stays ticked and the product stays added.
+ * nothing else; an accessory the cart refuses stays ticked, with the reason beside it, and the
+ * product stays added.
  */
 export function addWithExtras(forProduct: string, addToCart: AddToCart): AddToCart {
   return async (variantId, quantity) => {
     const refused = await addToCart(variantId, quantity)
     const extras = extrasOf(forProduct)
     if (refused || extras.length === 0) return refused
+    const left = new Map<string, string>()
     for (const extra of extras) {
       const no = await addToCart(extra.variantId, 1).catch(() => ({ error: '' }))
-      if (no) continue
+      if (no) {
+        left.set(extra.productId, no.error)
+        continue
+      }
       ticked.get(forProduct)?.delete(extra.productId)
       trackCommerce({
         name: 'AddToCart',
@@ -59,7 +66,7 @@ export function addWithExtras(forProduct: string, addToCart: AddToCart): AddToCa
         numItems: 1,
       })
     }
-    for (const listener of listeners) listener()
+    for (const listener of listeners) listener(left)
     return undefined
   }
 }

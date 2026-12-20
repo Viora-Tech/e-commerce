@@ -86,7 +86,7 @@ export const emiContent = {
     showUnderHelp: 'Which group shoppers find Snapmint in.',
     showUnderValue: 'EMI on UPI',
     minLabel: 'Lowest order amount',
-    minHelp: 'Snapmint approves orders from ₹1,500.',
+    minHelp: 'Snapmint takes orders from ₹199 to ₹1,00,000.',
     downLabel: 'Show the part paid now',
     downHelp: 'Shows “Pay ₹2,690 now, rest monthly” in the plans.',
     plansNote: 'Plans and tenures are set by your Snapmint deal.',

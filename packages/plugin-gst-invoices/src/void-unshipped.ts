@@ -1,5 +1,5 @@
 /** SOURCE OF TRUTH: voidUnshippedSale — WHAT: an order cancelled and refunded in full before anything left the shop, with nothing reported in a filed GSTR-1, has its tax invoices (and any credit notes made for it) cancelled instead of being reversed by a credit note / WHY: owner, 14 Nov 2026 (#2471): no supply happened, so the sale should not show in GSTR-1 at all; a credit note is for refunds after dispatch or after filing / WHERE: plugin.ts onRefund (before a credit note is made) and onOrderCancelled (the refund may come first) */
-import { order, refund, type StoreTx, shipment } from '@commerce/db'
+import { order, payment, refund, type StoreTx, shipment } from '@commerce/db'
 import { and, eq, inArray, ne, sql } from 'drizzle-orm'
 import { invoice } from './schema'
 
@@ -50,7 +50,14 @@ export async function voidUnshippedSale(tx: StoreTx, orderId: string): Promise<s
   const [paid] = await tx
     .select({ back: sql<number>`coalesce(sum(${refund.amountPaise}), 0)::int` })
     .from(refund)
-    .where(and(eq(refund.orderId, orderId), ne(refund.status, 'failed')))
+    .innerJoin(payment, eq(payment.id, refund.paymentId))
+    .where(
+      and(
+        eq(refund.orderId, orderId),
+        ne(refund.status, 'failed'),
+        eq(payment.refundNeeded, false),
+      ),
+    )
   const billed = invoices.reduce((sum, d) => sum + d.totalPaise, 0)
   if ((paid?.back ?? 0) < billed) return null
   const now = new Date()

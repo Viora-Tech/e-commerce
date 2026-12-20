@@ -266,6 +266,7 @@ export const STOREFRONT_CACHE_EXEMPT: Record<string, string> = {
   affiliate_code: "an affiliate's codes show on their own dashboard, never in a cached page",
   affiliate_commission: ADMIN,
   affiliate_creative: "creatives show on an affiliate's own dashboard, never in a cached page",
+  affiliate_order_terms: ADMIN,
   affiliate_payout: ADMIN,
   affiliate_program:
     'read only by the affiliate signup page, which is per shopper and never cached',
@@ -308,7 +309,9 @@ export const STOREFRONT_CACHE_EXEMPT: Record<string, string> = {
   search_console_row: ADMIN,
   sender_email: ADMIN,
   seo_weekly_snapshot: ADMIN,
+  serial_batch: ADMIN,
   serial_event: ADMIN,
+  serial_number: ADMIN,
   serial_unit: ADMIN,
   shipment: SHOPPER,
   shipment_manifest: ADMIN,

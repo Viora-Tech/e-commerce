@@ -6,6 +6,7 @@ import { trackCommerce, useStoreActions } from '../../store-actions'
 import BlocksCardHint from './blocks-card-hint'
 import { cardProductOf, useCardScope } from './blocks-card-scope'
 import { BOXED, QUICK_ADD } from './blocks-card-styles'
+import { BUY } from './blocks-pdp-styles'
 import { BK, BUTTON } from './blocks-theme-styles'
 
 type BlocksCardQuickAddProps = {
@@ -52,6 +53,8 @@ export default function BlocksCardQuickAdd({
   const scope = useCardScope()
   const { addToCart } = useStoreActions()
   const [state, setState] = useState<State>('idle')
+  /** Why the cart refused it, under the button; null when it did not. */
+  const [refusal, setRefusal] = useState<string | null>(null)
 
   // Event handlers
   const handleAdd = async () => {
@@ -59,9 +62,11 @@ export default function BlocksCardQuickAdd({
     const variantId = product?.quickAddVariantId
     if (!product || !variantId || !addToCart) return
     setState('adding')
+    setRefusal(null)
     try {
       const refused = await addToCart(variantId, 1)
       setState(refused ? 'failed' : 'added')
+      setRefusal(refused?.error || null)
       if (!refused)
         trackCommerce({
           name: 'AddToCart',
@@ -121,6 +126,11 @@ export default function BlocksCardQuickAdd({
               : words}
         </button>
       )}
+      {refusal ? (
+        <p className={`m-0! mt-2! ${BUY.error}`} role="alert">
+          {refusal}
+        </p>
+      ) : null}
     </div>
   )
 }

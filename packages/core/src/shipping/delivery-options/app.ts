@@ -14,6 +14,7 @@ export const deliveryOptionsPlugin = definePlugin({
   version: '1.0.0',
   kind: 'builtin',
   category: 'shipping',
+  tested: true,
   description:
     'Show Standard and Express at checkout from the couriers you connected: the real courier, arrival date and price for each PIN code, with product rules.',
   listing: {

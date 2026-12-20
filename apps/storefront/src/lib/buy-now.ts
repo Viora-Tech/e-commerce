@@ -5,15 +5,14 @@ import {
   assertTierInStock,
   checkoutOriginFor,
   createBuyNowCart,
-  PreorderMixedCart,
   storefrontOriginFor,
 } from '@commerce/core'
 import { headers } from 'next/headers'
 import { after } from 'next/server'
-import { cartContent } from '@/data/cart'
 import { readAttribution } from './attribution-cookie'
 import { writeBuyNowCartId } from './buy-now-cookie'
 import { readCartId } from './cart-cookie'
+import { cartRefusal, requestCartWords } from './cart-refusal'
 import { checkoutHandoffTarget } from './checkout-handoff'
 import { parseCheckoutPay } from './checkout-pay'
 import { currentCustomer } from './customer-session'
@@ -67,9 +66,9 @@ export async function openBuyNow(
       return id
     })
   } catch (err) {
-    if (err instanceof PreorderMixedCart) {
-      return { error: err.shopperMessage ?? cartContent.preorderMixedCart }
-    }
+    // A quantity break says these in its own words (`quantity-break-actions.ts`).
+    const error = wholeTier ? null : cartRefusal(err, await requestCartWords())
+    if (error) return { error }
     throw err
   }
   // Counted like the add to cart it used to be: A/B rollouts and Search & discovery.

@@ -43,6 +43,8 @@ export default function StickyAtc({
   const [shown, setShown] = useState(false)
   const [visible, setVisible] = useState(false)
   const [added, setAdded] = useState(false)
+  // Why the cart refused the add; null when it did not.
+  const [refusal, setRefusal] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
   // Quantity breaks app: the bar sells the tier picked on the page.
   const deal = useBreakSelection(product.id)
@@ -73,10 +75,12 @@ export default function StickyAtc({
   // Event handlers
   const handleAdd = () => {
     if (!variant?.purchasable || !onAddToCart) return
+    setRefusal(null)
     startTransition(async () => {
-      // Refused (a pre-order campaign keeping pre-orders apart, #143): nothing was added.
       const add = addWithExtras(product.id, addWithBreak(product.id, onAddToCart))
-      if (await add(variant.id, deal?.count ?? 1)) return
+      const refused = await add(variant.id, deal?.count ?? 1)
+      // Refused (sold out, the cart limit, a pre-order kept apart): nothing was added.
+      if (refused) return setRefusal(refused.error)
       setAdded(true)
       setTimeout(() => setAdded(false), 2000)
     })
@@ -135,6 +139,14 @@ export default function StickyAtc({
           <span>{!variant?.purchasable ? soldOutLabel : added ? copy.added : addLabel}</span>
         </button>
       </div>
+      {refusal ? (
+        <p
+          className="pointer-events-auto m-0! mt-2! rounded-(--radius-m) border border-solid border-(--color-line) bg-(--color-bg) px-3! py-2! text-[0.8125rem]! leading-snug! text-(--color-danger)!"
+          role="alert"
+        >
+          {refusal}
+        </p>
+      ) : null}
     </aside>
   )
 }

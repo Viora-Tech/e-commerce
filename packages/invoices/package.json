@@ -10,6 +10,8 @@
     "./link": "./src/link.ts",
     "./pdf": "./src/pdf/index.ts",
     "./render": "./src/pdf/render.ts",
+    "./sticker-pdf": "./src/stickers/sticker-pdf.tsx",
+    "./stickers": "./src/stickers/layout.ts",
     "./templates": "./src/templates/index.tsx"
   },
   "scripts": {

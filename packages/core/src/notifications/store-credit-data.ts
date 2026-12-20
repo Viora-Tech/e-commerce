@@ -2,7 +2,7 @@
 import { order, payment, refund, returnRequest, storeCreditEntry } from '@commerce/db'
 import { formatMoney } from '@commerce/money'
 import type { TemplateData, TemplateId } from '@commerce/notifications'
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, gt, inArray } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { spendableStoreCredit } from '../customers/store-credit-expiry'
 import { draftStoreCreditDue } from '../order/draft-store-credit'
@@ -16,7 +16,14 @@ async function refundHolder(ctx: StoreContext, orderId: string): Promise<string 
   const [row] = await ctx.tx
     .select({ customerId: storeCreditEntry.customerId })
     .from(storeCreditEntry)
-    .where(and(eq(storeCreditEntry.orderId, orderId), eq(storeCreditEntry.kind, 'refund')))
+    .where(
+      and(
+        eq(storeCreditEntry.orderId, orderId),
+        // Points the order was paid with come back as a `loyalty` line.
+        inArray(storeCreditEntry.kind, ['refund', 'loyalty']),
+        gt(storeCreditEntry.amountPaise, 0),
+      ),
+    )
     .orderBy(desc(storeCreditEntry.id))
     .limit(1)
   return row?.customerId ?? null

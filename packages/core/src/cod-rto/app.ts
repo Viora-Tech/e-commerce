@@ -13,6 +13,7 @@ export const codRtoPlugin = definePlugin({
   version: '1.0.0',
   kind: 'builtin',
   category: 'operations',
+  tested: true,
   description:
     'Cut cash on delivery losses: shoppers confirm COD orders from a link, every order gets an RTO risk score, and you can turn COD off for risky ones.',
   listing: {

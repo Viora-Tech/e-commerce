@@ -3,19 +3,12 @@
 import 'server-only'
 
 import { quantityBreaksContent as copy } from '@commerce/blocks/quantity-breaks'
-import {
-  addTierToCart,
-  DealChanged,
-  OutOfStock,
-  PreorderMixedCart,
-  TierOutOfStock,
-  tierLines,
-} from '@commerce/core'
+import { addTierToCart, DealChanged, OutOfStock, TierOutOfStock, tierLines } from '@commerce/core'
 import { logger } from '@commerce/observability/logging'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
-import { cartContent } from '@/data/cart'
 import { type BuyNowResult, openBuyNow } from './buy-now'
+import { cartRefusal, requestCartWords } from './cart-refusal'
 import { addToOwnCart } from './own-cart'
 import { requestStoreId } from './request-store'
 import { inStore } from './store-context'
@@ -38,15 +31,14 @@ const RequestSchema = z.object({
 type Line = { variantId: string; quantity: number }
 
 /** A refusal the shopper can act on, in words; anything else is logged. */
-function refusal(err: unknown, storeId: string): { error: string } {
+async function refusal(err: unknown, storeId: string): Promise<{ error: string }> {
   if (err instanceof DealChanged) return { error: copy.changed }
   if (err instanceof TierOutOfStock) {
     return { error: copy.onlyLeftOf(err.left, err.variantTitle) }
   }
   if (err instanceof OutOfStock) return { error: copy.soldOutNow }
-  if (err instanceof PreorderMixedCart) {
-    return { error: err.shopperMessage ?? cartContent.preorderMixedCart }
-  }
+  const error = cartRefusal(err, await requestCartWords())
+  if (error) return { error }
   logger.warn('quantity break add failed', { storeId, error: err })
   return { error: copy.failed }
 }

@@ -2,9 +2,12 @@
 import { customer, loyaltyEntry, loyaltyMember, loyaltyReferral, order } from '@commerce/db'
 import { aliasedTable, and, desc, eq, lte, ne, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
-import { creditDueEntry, orderPointsBase } from './earn'
+import { takePoints } from './balance'
+import { creditDueEntry } from './earn'
+import { LoyaltyError } from './errors'
 import { canUseProgram, ensureMember, memberByReferralCode } from './member'
-import { grantFreeReward } from './redeem'
+import { orderPointsBase } from './order-base'
+import { cancelRedemption, grantFreeReward } from './redeem'
 import type { LoyaltySettings, ReferralReward } from './settings'
 import { pointsHoldMs } from './state'
 
@@ -71,12 +74,18 @@ function codeOffer(r: ReferralReward) {
 /**
  * A friend signed up or checked out with a member's code. Runs the fraud checks; a failed
  * check is kept as a `rejected` referral with its reason (staff see it) and gives nothing. A
- * friend already referred gets their existing referral back. Returns the referral, or null when
- * referrals are off or the code is unknown.
+ * friend already referred gets their existing referral back. `orderId` is the order they just
+ * placed with the code: it does not make them an existing customer. Returns the referral, or null
+ * when referrals are off or the code is unknown.
  */
 export async function attachReferral(
   ctx: StoreContext,
-  input: { friendId: string; code: string; deviceId?: string | null | undefined },
+  input: {
+    friendId: string
+    code: string
+    deviceId?: string | null | undefined
+    orderId?: string | undefined
+  },
   settings: LoyaltySettings,
   now: Date = new Date(),
 ): Promise<ReferralRow | null> {
@@ -141,7 +150,11 @@ export async function attachReferral(
 async function rejectReason(
   ctx: StoreContext,
   referrerId: string,
-  input: { friendId: string; deviceId?: string | null | undefined },
+  input: {
+    friendId: string
+    deviceId?: string | null | undefined
+    orderId?: string | undefined
+  },
   settings: LoyaltySettings,
 ): Promise<ReferralRejectReason | null> {
   if (referrerId === input.friendId) return 'self'
@@ -168,7 +181,12 @@ async function rejectReason(
     .select({ n: sql<number>`count(*)::int` })
     .from(order)
     .where(
-      and(eq(order.customerId, input.friendId), ne(order.status, 'draft'), eq(order.isTest, false)),
+      and(
+        eq(order.customerId, input.friendId),
+        ne(order.status, 'draft'),
+        eq(order.isTest, false),
+        input.orderId ? ne(order.id, input.orderId) : undefined,
+      ),
     )
   if ((orders?.n ?? 0) > 0) return 'existing_customer'
   const max = settings.referrals.maxPerMember
@@ -199,6 +217,7 @@ export async function referralOrderDelivered(
   orderId: string,
   settings: LoyaltySettings,
   now: Date = new Date(),
+  deliveredAt: Date = now,
 ): Promise<ReferralRow | null> {
   if (!settings.referrals.enabled) return null
   const base = await orderPointsBase(ctx, orderId)
@@ -213,7 +232,7 @@ export async function referralOrderDelivered(
   if (!ref) return null
   const cfg = settings.referrals
   const holdMs = cfg.holdForReturns ? await pointsHoldMs(ctx.tx, ctx.storeId) : 0
-  const availableAt = new Date(now.getTime() + holdMs)
+  const availableAt = new Date(deliveredAt.getTime() + holdMs)
   if (cfg.friendReward.kind === 'points') {
     await ctx.tx
       .insert(loyaltyEntry)
@@ -321,6 +340,66 @@ export async function completeDueReferrals(
     done += 1
   }
   return done
+}
+
+/**
+ * The friend's order came back after the referrer was rewarded (fully refunded, cancelled,
+ * returned or RTO): points are taken back as far as the referrer still holds them, an unused
+ * code is switched off (a used one stays), and the referral becomes `rejected`. A part refund
+ * changes nothing. The referral is locked and changes once. True when a reward was undone.
+ */
+export async function undoOrderReferral(
+  ctx: StoreContext,
+  orderId: string,
+  settings: LoyaltySettings,
+  now: Date = new Date(),
+  opts: { voided?: boolean } = {},
+): Promise<boolean> {
+  const [ref] = await ctx.tx
+    .select()
+    .from(loyaltyReferral)
+    .where(and(eq(loyaltyReferral.friendOrderId, orderId), eq(loyaltyReferral.status, 'completed')))
+    .for('update')
+  if (!ref) return false
+  const base = await orderPointsBase(ctx, orderId)
+  if (base?.earns && base.basePaise > 0 && !opts.voided) return false
+  const [given] = await ctx.tx
+    .select()
+    .from(loyaltyEntry)
+    // By its key alone: a customer merge may have moved the entry.
+    .where(eq(loyaltyEntry.earnKey, `referral:${ref.id}`))
+    .for('update')
+  if (given?.status === 'pending') {
+    await ctx.tx
+      .update(loyaltyEntry)
+      .set({ status: 'cancelled' })
+      .where(eq(loyaltyEntry.id, given.id))
+  } else if (given?.status === 'credited') {
+    await takePoints(
+      ctx,
+      {
+        customerId: given.customerId,
+        points: given.points,
+        source: 'reversal',
+        reason: 'Taken back: the referred friend’s order was refunded or cancelled',
+        referralId: ref.id,
+        earnKey: `reversal:${given.id}`,
+        upTo: true,
+      },
+      now,
+    )
+  }
+  if (ref.referrerRedemptionId) {
+    await cancelRedemption(ctx, ref.referrerRedemptionId, null, settings, now).catch((err) => {
+      // Used already, or cancelled by staff: there is nothing left to take back.
+      if (!(err instanceof LoyaltyError)) throw err
+    })
+  }
+  await ctx.tx
+    .update(loyaltyReferral)
+    .set({ status: 'rejected', rejectReason: 'order_not_kept' })
+    .where(eq(loyaltyReferral.id, ref.id))
+  return true
 }
 
 /** A member's referral code and their referrals, newest first (for the storefront and admin). */

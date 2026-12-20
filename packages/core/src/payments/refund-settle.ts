@@ -12,6 +12,7 @@ import { and, eq, inArray, ne, type SQL } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { recomputeOrderStatuses } from '../order/recompute'
 import { refundedPaise } from '../order/refund'
+import { insertOutboxEvent } from '../outbox/write'
 
 /**
  * `captured` → `refunded` once the refunds that did not fail cover the payment; back to
@@ -34,8 +35,9 @@ export async function syncRefundedStatus(ctx: StoreContext, paymentId: string): 
 
 /**
  * Set the matching refunds to `status`, then their payments' status and their orders'
- * statuses. Order rows are locked first (the same order as refunds and webhooks take). True
- * when a refund row changed.
+ * statuses. Order rows are locked first (the same order as refunds and webhooks take). Each
+ * refund that turned processed writes `refund.settled` once: only the call that flips the row
+ * does. True when a refund row changed.
  */
 export async function settleRefunds(
   ctx: StoreContext,
@@ -43,24 +45,40 @@ export async function settleRefunds(
   status: 'processed' | 'failed',
 ): Promise<boolean> {
   const rows = await ctx.tx
-    .select({ id: refund.id, orderId: refund.orderId, paymentId: refund.paymentId })
+    .select({ id: refund.id, orderId: refund.orderId })
     .from(refund)
     .where(and(match, ne(refund.status, status)))
   if (rows.length === 0) return false
   const orderIds = [...new Set(rows.map((r) => r.orderId))]
   await ctx.tx.select({ id: order.id }).from(order).where(inArray(order.id, orderIds)).for('update')
-  await ctx.tx
+  const changed = await ctx.tx
     .update(refund)
     .set({ status })
     .where(
-      inArray(
-        refund.id,
-        rows.map((r) => r.id),
+      and(
+        inArray(
+          refund.id,
+          rows.map((r) => r.id),
+        ),
+        // Settled by another call while this one waited for the lock: nothing left to do.
+        ne(refund.status, status),
       ),
     )
-  for (const paymentId of new Set(rows.map((r) => r.paymentId))) {
+    .returning({ id: refund.id, orderId: refund.orderId, paymentId: refund.paymentId })
+  if (changed.length === 0) return false
+  for (const paymentId of new Set(changed.map((r) => r.paymentId))) {
     await syncRefundedStatus(ctx, paymentId)
   }
-  for (const orderId of orderIds) await recomputeOrderStatuses(ctx, orderId)
+  for (const orderId of new Set(changed.map((r) => r.orderId))) {
+    await recomputeOrderStatuses(ctx, orderId)
+  }
+  if (status === 'processed') {
+    for (const r of changed) {
+      await insertOutboxEvent(ctx.tx, ctx.storeId, 'refund.settled', {
+        orderId: r.orderId,
+        refundId: r.id,
+      })
+    }
+  }
   return true
 }

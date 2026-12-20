@@ -15,6 +15,8 @@ type FormDialogProps = {
   title: string
   description?: string
   submitLabel: string
+  /** Before the submit label, when the action has one (a printer). */
+  submitIcon?: ReactNode
   /** Defaults to the shared "Cancel". */
   cancelLabel?: string
   /** Busy state owned by the caller; a promise returned by `onSubmit` also keeps the dialog busy. */
@@ -42,6 +44,7 @@ export default function FormDialog({
   title,
   description,
   submitLabel,
+  submitIcon,
   cancelLabel,
   busy = false,
   submitDisabled = false,
@@ -103,6 +106,7 @@ export default function FormDialog({
               {cancelLabel ?? shared.cancel}
             </Button>
             <Button type="submit" loading={working} disabled={submitDisabled}>
+              {submitIcon}
               {submitLabel}
             </Button>
           </DialogFooter>

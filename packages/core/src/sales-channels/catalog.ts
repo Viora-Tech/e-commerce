@@ -15,12 +15,14 @@ import {
   type StoreTx,
   sellableLevel,
   store,
+  type VariantPreorderOverride,
   variant,
 } from '@commerce/db'
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { notSystemTest } from '../catalog/system-test'
 import { campaignApplies } from '../preorder/campaigns'
 import { campaignsByIds } from '../preorder/campaigns-service'
+import { isLaunched } from '../preorder/launch'
 import { resolvePreorderSettings, resolveShipDate } from '../preorder/settings'
 import { seoBodyText } from '../seo/checks'
 import type { AgentControls } from './client'
@@ -38,10 +40,10 @@ export type ChannelItem = {
   pricePaise: number
   /** The MRP when the price is below it (shown struck out). */
   mrpPaise: number | null
-  /** `preorder`: sold out, still selling under a pre-order campaign open to this channel (#143). */
+  /** `preorder`: sold out, still selling as a pre-order: a campaign open to this channel (#143) or the product's own settings. */
   availability: 'in_stock' | 'out_of_stock' | 'preorder'
   /**
-   * When a pre-order ships (ISO, midnight UTC); absent when the shop gave no date or it has
+   * When a pre-order ships (ISO); absent when the shop gave no date or it has
    * passed. Google limits a pre-order without one, so the admin's ship date matters.
    */
   availableFrom?: string | undefined
@@ -72,10 +74,12 @@ export function feedShipDay(
 ): string | undefined {
   const date = resolveShipDate(ship, now)
   if (!date || date <= now || date.getTime() - now.getTime() > 365 * DAY_MS) return undefined
-  let day = Math.floor(date.getTime() / DAY_MS)
+  // The shop's own date is midnight in its zone (18:30 UTC the day before in India): sent as it
+  // is, since cutting it to a UTC day would tell the feed one day early.
+  if (ship.shipDate) return date.toISOString()
+  const day = Math.floor(date.getTime() / DAY_MS)
   // 1 January 1970 was a Thursday, so day 4 was a Monday.
-  if (!ship.shipDate) day += (7 - ((day + 3) % 7)) % 7
-  return new Date(day * DAY_MS).toISOString()
+  return new Date((day + ((7 - ((day + 3) % 7)) % 7)) * DAY_MS).toISOString()
 }
 
 /** What changed in an item since the last sync. */
@@ -115,6 +119,7 @@ export async function buildChannelCatalog(
       description: product.description,
       seoDescription: product.seoDescription,
       vendor: product.vendor,
+      launchAt: product.launchAt,
       preorderCampaignId: product.preorderCampaignId,
       preorderEnabled: product.preorderEnabled,
       preorderShipDate: product.preorderShipDate,
@@ -187,9 +192,23 @@ export async function buildChannelCatalog(
     products.map((p) => p.preorderCampaignId),
   )
   const channel = controls ? 'ai_agents' : 'social'
-  const openCampaign = (campaignId: string | null) => {
-    const c = campaignId ? campaigns.get(campaignId) : null
-    return c && campaignApplies(c, { marketId: undefined, channel }) ? c : null
+  /**
+   * What a sold-out variant still sells as, by the product page's rule (`purchasableFor` in the
+   * storefront's catalog): launched, pre-order on, and units left under the limit. The terms are
+   * the campaign's, else the product's own. Null is out of stock here, also when a running
+   * campaign is kept off this channel.
+   */
+  const preorderTerms = (
+    p: (typeof products)[number],
+    override: VariantPreorderOverride | null,
+    free: number,
+  ) => {
+    const c = (p.preorderCampaignId && campaigns.get(p.preorderCampaignId)) || null
+    const open = campaignApplies(c, { marketId: undefined, channel })
+    if (!isLaunched(p.launchAt) || (c?.status === 'active' && !open)) return null
+    const terms = resolvePreorderSettings(p, override, open ? c : null)
+    const committed = Math.max(0, -free)
+    return terms.enabled && (terms.limit == null || committed < terms.limit) ? terms : null
   }
 
   const items: ChannelItem[] = []
@@ -199,11 +218,10 @@ export async function buildChannelCatalog(
     if (!p || v.pricePaise == null) continue
     const gallery = imagesOf.get(p.id) ?? []
     const own = v.imageUrl ? absolute(v.imageUrl, opts.origin) : null
-    const qty = v.trackInventory ? Math.max(0, available.get(v.id) ?? 0) : null
+    const free = available.get(v.id) ?? 0
+    const qty = v.trackInventory ? Math.max(0, free) : null
     const single = variants.filter((x) => x.productId === p.id).length === 1
-    const campaign = openCampaign(p.preorderCampaignId)
-    const terms = campaign ? resolvePreorderSettings(p, v.preorderOverride, campaign) : null
-    const preorder = qty === 0 && terms?.enabled ? terms : null
+    const preorder = qty === 0 ? preorderTerms(p, v.preorderOverride, free) : null
     const availableFrom = preorder ? feedShipDay(preorder) : undefined
     const body = seoBodyText(p.description) || p.seoDescription || p.title
     items.push({

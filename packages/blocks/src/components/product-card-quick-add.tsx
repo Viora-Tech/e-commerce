@@ -26,15 +26,19 @@ export default function ProductCardQuickAdd({
   // Hooks
   const { addToCart } = useStoreActions()
   const [state, setState] = useState<'idle' | 'adding' | 'added' | 'failed'>('idle')
+  /** Why the cart refused it, under the button; null when it did not. */
+  const [refusal, setRefusal] = useState<string | null>(null)
 
   // Event handlers
   const handleAdd = async () => {
     if (!variantId || !addToCart) return
     setState('adding')
+    setRefusal(null)
     try {
-      // Refused (a pre-order campaign keeping pre-orders apart, #143): nothing was added.
+      // Refused (sold out, the cart limit, a pre-order kept apart): nothing was added.
       const refused = await addToCart(variantId, 1)
       setState(refused ? 'failed' : 'added')
+      setRefusal(refused?.error || null)
     } catch {
       setState('failed')
     }
@@ -61,14 +65,24 @@ export default function ProductCardQuickAdd({
 
   // Render logic
   return (
-    <button
-      type="button"
-      className="btn btn--primary product-card__quick-add"
-      onClick={handleAdd}
-      disabled={state === 'adding'}
-      aria-live="polite"
-    >
-      {state === 'added' ? copy.added : state === 'failed' ? copy.failed : idleLabel}
-    </button>
+    <>
+      <button
+        type="button"
+        className="btn btn--primary product-card__quick-add"
+        onClick={handleAdd}
+        disabled={state === 'adding'}
+        aria-live="polite"
+      >
+        {state === 'added' ? copy.added : state === 'failed' ? copy.failed : idleLabel}
+      </button>
+      {refusal ? (
+        <p
+          className="m-0! mt-2! text-[0.8125rem]! leading-snug! text-(--color-danger)!"
+          role="alert"
+        >
+          {refusal}
+        </p>
+      ) : null}
+    </>
   )
 }

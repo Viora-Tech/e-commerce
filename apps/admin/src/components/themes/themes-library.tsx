@@ -8,6 +8,7 @@ import { Button } from '@commerce/ui/shadcn/button'
 import { Card } from '@commerce/ui/shadcn/card'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { saveFile } from '@/components/apps/gst-invoices/save-file'
 import NameDialog from '@/components/fields/name-dialog'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
 import EmptyState from '@/components/layout/empty-state'
@@ -59,25 +60,11 @@ function order(themes: ThemeItem[]): ThemeItem[] {
   })
 }
 
-function download(theme: ThemeItem): void {
-  const body = JSON.stringify(
-    { name: theme.name, preset: theme.preset, settings: theme.settings },
-    null,
-    2,
-  )
-  const url = URL.createObjectURL(new Blob([body], { type: 'application/json' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `${theme.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'theme'}-settings.json`
-  a.click()
-  URL.revokeObjectURL(url)
-}
-
 /**
  * Online Store › Themes (Figma "Editor sidebars · Shopify copy", frame 72): the slim "Online
  * Store" bar with Preview store, then Themes with Add theme, the speed stats, the Current theme
  * card and the Theme library. Under them, as before: the Rollouts card, Discover themes (our
- * presets and the Shopify zip import), "Learn more about themes" and section packs.
+ * presets and uploading a theme zip), "Learn more about themes" and section packs.
  */
 export default function ThemesLibrary({
   initial,
@@ -183,12 +170,18 @@ export default function ThemesLibrary({
   /* The dialog stays open and spins until the theme is gone; a failure leaves it open. */
   const handleConfirmDelete = () => (deleting ? handleDelete(deleting.id) : undefined)
 
+  const handleDownload = (theme: ThemeItem) =>
+    run(`download:${theme.id}`, async () => {
+      saveFile(await api.themes.download({ id: theme.id }))
+      toast.success(copy.downloaded(theme.name))
+    })
+
   const handleAction = (theme: ThemeItem, action: ThemeAction) => {
     if (action === 'preview') setSharing(theme)
     else if (action === 'publish') setConfirming(theme)
     else if (action === 'rename') setRenaming(theme)
     else if (action === 'delete') setDeleting(theme)
-    else if (action === 'download') download(theme)
+    else if (action === 'download') handleDownload(theme)
     else if (action === 'versions') setVersioning(theme)
     else
       run(`duplicate:${theme.id}`, async () => {

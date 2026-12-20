@@ -10,6 +10,21 @@ export const cartContent = {
   /** A pre-order campaign keeps its pre-orders apart from in-stock items (#143). */
   preorderMixedCart:
     'Pre-orders ship on their own. Check out your cart first, or remove the in-stock items, then add this.',
+  /** Why an item did not go into the cart, shown by the button pressed (`lib/cart-refusal.ts`). */
+  refused: {
+    soldOut: 'This item has just sold out, so it was not added to your cart.',
+    preorderFull: 'Pre-orders for this item are full, so it was not added to your cart.',
+    /** Other choices of the same product already fill the store's cart limit (#156). */
+    cartLimit: (title: string, max: number) =>
+      `You can buy up to ${max} of ${title || 'this item'} in one order, and your cart has that many.`,
+    /** The line already holds the most it may: the cart limit or what is left to pre-order. */
+    atMost: 'Your cart already has the most of this item you can order.',
+    notOnSale: 'This item is not on sale yet.',
+    hidden: 'This item is no longer sold here.',
+    notSoldInMarket: 'This item is not sold in your country.',
+    /** Anything else, on an imported theme. */
+    failed: 'This item could not be added to your cart. Please try again.',
+  },
   continueShopping: 'Continue shopping',
   paymentMethods: 'Ways to pay',
   /** A store's ways to pay by method id; a method not named here stays out of the row. */
