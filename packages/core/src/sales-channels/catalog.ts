@@ -41,7 +41,7 @@ export type ChannelItem = {
   /** `preorder`: sold out, still selling under a pre-order campaign open to this channel (#143). */
   availability: 'in_stock' | 'out_of_stock' | 'preorder'
   /**
-   * When a pre-order ships (ISO, midnight UTC); absent when the shop gave no date or it has
+   * When a pre-order ships (ISO); absent when the shop gave no date or it has
    * passed. Google limits a pre-order without one, so the admin's ship date matters.
    */
   availableFrom?: string | undefined
@@ -72,10 +72,12 @@ export function feedShipDay(
 ): string | undefined {
   const date = resolveShipDate(ship, now)
   if (!date || date <= now || date.getTime() - now.getTime() > 365 * DAY_MS) return undefined
-  let day = Math.floor(date.getTime() / DAY_MS)
+  // The shop's own date is midnight in its zone (18:30 UTC the day before in India): sent as it
+  // is, since cutting it to a UTC day would tell the feed one day early.
+  if (ship.shipDate) return date.toISOString()
+  const day = Math.floor(date.getTime() / DAY_MS)
   // 1 January 1970 was a Thursday, so day 4 was a Monday.
-  if (!ship.shipDate) day += (7 - ((day + 3) % 7)) % 7
-  return new Date(day * DAY_MS).toISOString()
+  return new Date((day + ((7 - ((day + 3) % 7)) % 7)) * DAY_MS).toISOString()
 }
 
 /** What changed in an item since the last sync. */
