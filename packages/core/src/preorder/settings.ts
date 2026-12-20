@@ -170,7 +170,10 @@ function parseDate(value: string | null): Date | null {
 }
 
 /** The expected ship date to show and record, resolved from an absolute date or "ships in N days". */
-export function resolveShipDate(settings: PreorderSettings, from: Date = new Date()): Date | null {
+export function resolveShipDate(
+  settings: Pick<PreorderSettings, 'shipDate' | 'shipsInDays'>,
+  from: Date = new Date(),
+): Date | null {
   if (settings.shipDate) return settings.shipDate
   if (settings.shipsInDays != null && settings.shipsInDays >= 0) {
     return new Date(from.getTime() + settings.shipsInDays * 24 * 60 * 60 * 1000)
