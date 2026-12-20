@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: allocateRefund, refundWeights, REFUND_ALLOCATION
+/** SOURCE OF TRUTH: allocateRefund, refundWeights, saleRefund, REFUND_ALLOCATION
  * WHAT:  How a refund on an order billed in parcels splits into one credit note per GSTIN.
  * WHY:   Each parcel's invoice is a supply by its own GSTIN, so money given back is a reduction
  *        of whichever supplies it was for. REFUND_ALLOCATION:
@@ -15,11 +15,30 @@ import {
   fulfillmentOrder,
   fulfillmentOrderLine,
   orderLine,
+  payment,
+  refund,
   returnRequest,
   returnRequestLine,
   type StoreTx,
 } from '@commerce/db'
 import { and, asc, desc, eq, sql } from 'drizzle-orm'
+
+/**
+ * A refund that lowers what was sold, or null: one that failed gave nothing back, and one of a
+ * second or late payment (`refund_needed`) returns money that never paid for the goods, so no
+ * credit note or refund voucher is due.
+ */
+export async function saleRefund(
+  tx: StoreTx,
+  refundId: string,
+): Promise<typeof refund.$inferSelect | null> {
+  const [row] = await tx
+    .select({ refund, extra: payment.refundNeeded })
+    .from(refund)
+    .innerJoin(payment, eq(payment.id, refund.paymentId))
+    .where(eq(refund.id, refundId))
+  return !row || row.extra || row.refund.status === 'failed' ? null : row.refund
+}
 
 export type CreditTarget = {
   key: string

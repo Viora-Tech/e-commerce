@@ -1,5 +1,5 @@
 /** SOURCE OF TRUTH: issueCreditNotes, issueCreditNote, creditNoteCutoff — WHAT: the credit notes a refund produces (one per GSTIN supply it reduces) and the s.34(2) deadline / WHY: split from issue.ts so invoices and credit notes each stay small; issue.ts holds the shared document writers */
-import { refund, type StoreTx } from '@commerce/db'
+import type { StoreTx } from '@commerce/db'
 import { buildCreditNote, DocumentSnapshotSchema, financialYear } from '@commerce/invoices'
 import { and, eq, ne, sql } from 'drizzle-orm'
 import {
@@ -13,7 +13,7 @@ import {
 import { takeNumber } from './numbers'
 import { assertPeriodOpen } from './periods'
 import { detailsMissing } from './record-without-details'
-import { allocateRefund, refundReturnedUnits, refundWeights } from './refund-allocation'
+import { allocateRefund, refundReturnedUnits, refundWeights, saleRefund } from './refund-allocation'
 import { documentIssuer } from './registration'
 import { invoice } from './schema'
 
@@ -47,8 +47,8 @@ export async function issueCreditNotes(
   const notesOf = () => tx.select().from(invoice).where(eq(invoice.refundId, refundId))
   const prior = await notesOf()
   if (prior.length) return prior.map((row) => ({ row, created: false }))
-  const [r] = await tx.select().from(refund).where(eq(refund.id, refundId))
-  if (!r || r.status === 'failed') return []
+  const r = await saleRefund(tx, refundId)
+  if (!r) return []
   // One recorded without details was reported in the previous system: no credit note here.
   const invoices = (await liveDocuments(tx, r.orderId, 'tax_invoice')).filter(
     (d) => d.status === 'issued' && !detailsMissing(d),

@@ -15,7 +15,7 @@ import { DocumentSnapshotSchema } from '@commerce/invoices'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { gstAppBar } from '../src/app-bar'
-import { issueCreditNote } from '../src/credit-notes'
+import { issueCreditNote, issueCreditNotes } from '../src/credit-notes'
 import {
   documentsForOrder,
   issueDocument,
@@ -781,5 +781,20 @@ describe('a sale cancelled before dispatch (owner, 14 Nov 2026, #2471)', () => {
     await inStore(storeId, (tx) => cancelInvoice(tx, note?.row.id as string, 'Never shipped'))
     const done = await inStore(storeId, (tx) => cancelInvoice(tx, inv.row.id, 'Never shipped'))
     expect(done.status).toBe('cancelled')
+  })
+})
+
+describe('a second payment sent back', () => {
+  it('makes no credit note: the sale and its GST stand', async () => {
+    const { storeId, variantId } = await seedStore()
+    const orderId = await seedOrder(storeId, variantId, 1)
+    await issueOn(storeId, orderId, d('2025-06-02T10:00:00Z'))
+    const refundId = await seedRefund(storeId, orderId, 205_000)
+    await owner.update(payment).set({ refundNeeded: true }).where(eq(payment.orderId, orderId))
+    const at = d('2025-06-03T10:00:00Z')
+    expect(await inStore(storeId, (tx) => issueCreditNotes(tx, storeId, refundId, { at }))).toEqual(
+      [],
+    )
+    expect(await inStore(storeId, (tx) => issueRefundVoucher(tx, storeId, refundId, at))).toBeNull()
   })
 })
