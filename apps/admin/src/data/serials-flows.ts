@@ -75,6 +75,8 @@ export const claimSerialContent = {
   notOurs: (serial: string) => `${serial} is not in your serial numbers.`,
   noneRecorded: (serial: string) =>
     `${serial} cannot be compared, because it was packed without one.`,
+  /** Nobody typed a serial, but the unit was named when it arrived. */
+  cameBack: (serials: string) => `${serials} came back`,
   sent: (serials: string) => `We sent: ${serials}.`,
   inform: 'This is only for you to know. You decide what happens next.',
   open: 'Open this serial',

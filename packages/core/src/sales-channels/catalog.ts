@@ -21,6 +21,7 @@ import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { notSystemTest } from '../catalog/system-test'
 import { campaignApplies } from '../preorder/campaigns'
 import { campaignsByIds } from '../preorder/campaigns-service'
+import { resolvePreorderSettings, resolveShipDate } from '../preorder/settings'
 import { seoBodyText } from '../seo/checks'
 import type { AgentControls } from './client'
 
@@ -39,6 +40,11 @@ export type ChannelItem = {
   mrpPaise: number | null
   /** `preorder`: sold out, still selling under a pre-order campaign open to this channel (#143). */
   availability: 'in_stock' | 'out_of_stock' | 'preorder'
+  /**
+   * When a pre-order ships (ISO, midnight UTC); absent when the shop gave no date or it has
+   * passed. Google limits a pre-order without one, so the admin's ship date matters.
+   */
+  availableFrom?: string | undefined
   quantity: number | null
   brand: string
   gtin: string | null
@@ -52,6 +58,25 @@ const CATALOG_MAX_ITEMS = 10_000
 
 const absolute = (url: string, origin: string) =>
   /^https?:\/\//i.test(url) ? url : `${origin.replace(/\/$/, '')}/${url.replace(/^\//, '')}`
+
+const DAY_MS = 86_400_000
+
+/**
+ * The day to tell a feed, or undefined. "Ships in N days" moves every day, and each move would
+ * send the whole pre-order catalog again: it is rounded up to the next Monday, so it changes
+ * once a week and never promises too early. A feed takes a date at most a year ahead.
+ */
+export function feedShipDay(
+  ship: { shipDate: Date | null; shipsInDays: number | null },
+  now: Date = new Date(),
+): string | undefined {
+  const date = resolveShipDate(ship, now)
+  if (!date || date <= now || date.getTime() - now.getTime() > 365 * DAY_MS) return undefined
+  let day = Math.floor(date.getTime() / DAY_MS)
+  // 1 January 1970 was a Thursday, so day 4 was a Monday.
+  if (!ship.shipDate) day += (7 - ((day + 3) % 7)) % 7
+  return new Date(day * DAY_MS).toISOString()
+}
 
 /** What changed in an item since the last sync. */
 export const itemHash = (item: ChannelItem): string =>
@@ -91,6 +116,15 @@ export async function buildChannelCatalog(
       seoDescription: product.seoDescription,
       vendor: product.vendor,
       preorderCampaignId: product.preorderCampaignId,
+      preorderEnabled: product.preorderEnabled,
+      preorderShipDate: product.preorderShipDate,
+      preorderShipsInDays: product.preorderShipsInDays,
+      preorderLimit: product.preorderLimit,
+      preorderButtonLabel: product.preorderButtonLabel,
+      preorderPaymentMode: product.preorderPaymentMode,
+      preorderDepositPaise: product.preorderDepositPaise,
+      preorderDepositPercent: product.preorderDepositPercent,
+      preorderOwn: product.preorderOwn,
     })
     .from(product)
     .where(and(...where))
@@ -110,6 +144,7 @@ export async function buildChannelCatalog(
         barcode: variant.barcode,
         sku: variant.sku,
         trackInventory: variant.trackInventory,
+        preorderOverride: variant.preorderOverride,
         imageUrl: media.url,
       })
       .from(variant)
@@ -152,11 +187,10 @@ export async function buildChannelCatalog(
     products.map((p) => p.preorderCampaignId),
   )
   const channel = controls ? 'ai_agents' : 'social'
-  const onPreorder = (campaignId: string | null) =>
-    campaignApplies(campaignId ? campaigns.get(campaignId) : null, {
-      marketId: undefined,
-      channel,
-    })
+  const openCampaign = (campaignId: string | null) => {
+    const c = campaignId ? campaigns.get(campaignId) : null
+    return c && campaignApplies(c, { marketId: undefined, channel }) ? c : null
+  }
 
   const items: ChannelItem[] = []
   for (const v of variants) {
@@ -167,6 +201,10 @@ export async function buildChannelCatalog(
     const own = v.imageUrl ? absolute(v.imageUrl, opts.origin) : null
     const qty = v.trackInventory ? Math.max(0, available.get(v.id) ?? 0) : null
     const single = variants.filter((x) => x.productId === p.id).length === 1
+    const campaign = openCampaign(p.preorderCampaignId)
+    const terms = campaign ? resolvePreorderSettings(p, v.preorderOverride, campaign) : null
+    const preorder = qty === 0 && terms?.enabled ? terms : null
+    const availableFrom = preorder ? feedShipDay(preorder) : undefined
     const body = seoBodyText(p.description) || p.seoDescription || p.title
     items.push({
       id: v.id,
@@ -178,12 +216,8 @@ export async function buildChannelCatalog(
       additionalImages: gallery.filter((g) => g !== own).slice(0, 10),
       pricePaise: v.pricePaise,
       mrpPaise: v.mrpPaise && v.mrpPaise > v.pricePaise ? v.mrpPaise : null,
-      availability:
-        qty === null || qty > 0
-          ? 'in_stock'
-          : onPreorder(p.preorderCampaignId)
-            ? 'preorder'
-            : 'out_of_stock',
+      availability: qty === null || qty > 0 ? 'in_stock' : preorder ? 'preorder' : 'out_of_stock',
+      ...(availableFrom ? { availableFrom } : {}),
       quantity: qty,
       brand: p.vendor?.trim() || s?.name || '',
       gtin: v.barcode?.trim() || null,

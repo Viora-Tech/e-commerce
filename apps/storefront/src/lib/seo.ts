@@ -172,7 +172,7 @@ type ProductForLd = {
   }[]
   /** The product's options (Size, Colour…); a product with several variants lists them. */
   options?: readonly LdOption[] | undefined
-  preorder?: { enabled: boolean } | null | undefined
+  preorder?: { enabled: boolean; shipDate?: string | null | undefined } | null | undefined
   /** Average and count of published reviews (Reviews app); null or absent with none. */
   rating?: { value: number; count: number } | null | undefined
   /** A few published reviews, for `review` (Google reads up to a handful). */
@@ -292,6 +292,10 @@ export function productGraph(
         : p.preorder?.enabled && v.purchasable
           ? 'https://schema.org/PreOrder'
           : 'https://schema.org/OutOfStock',
+    // Google checks the feed's pre-order date against the page.
+    ...(v.available <= 0 && v.purchasable && p.preorder?.enabled && p.preorder.shipDate
+      ? { availabilityStarts: p.preorder.shipDate }
+      : {}),
     itemCondition: 'https://schema.org/NewCondition',
     priceValidUntil: priceValidUntil(now),
     seller,

@@ -96,13 +96,20 @@ describe('returns', () => {
     expect((await shop.unit('HL-1')).status).toBe('sold')
     const choice = await shop.run((ctx) => unitsForReturn(ctx, r.id))
     expect(choice.mustPick).toBe(true)
+    expect(choice.quantity).toBe(1)
     expect(choice.units.map((u) => u.serial).sort()).toEqual(['HL-1', 'HL-2'])
+    // One unit came back, so two serials cannot be put back in stock.
+    await expect(
+      shop.run((ctx) => restockReturn(ctx, r.id, { serials: ['HL-1', 'HL-2'] })),
+    ).rejects.toMatchObject({ code: 'SERIAL_TOO_MANY' })
     await expect(
       shop.run((ctx) => restockReturn(ctx, r.id, { serials: ['NOPE'] })),
     ).rejects.toMatchObject({ code: 'SERIAL_NOT_ON_RETURN' })
     await shop.run((ctx) => restockReturn(ctx, r.id, { serials: ['hl-2'] }))
     expect((await shop.unit('HL-2')).status).toBe('in_stock')
     expect((await shop.unit('HL-1')).status).toBe('sold')
+    const seen = await shop.run((ctx) => checkClaimSerial(ctx, { returnId: r.id }, viewer))
+    expect(seen).toMatchObject({ result: 'no_serial', cameBack: ['HL-2'] })
     // The other one later is the only one left, so it is known.
     await comeBack(o, false)
     expect((await shop.unit('HL-1')).status).toBe('returned')

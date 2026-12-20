@@ -165,6 +165,10 @@ export const serialAddContent = {
       `${n} ${n === 1 ? 'row has' : 'rows have'} no SKU or no serial and will be left out`,
     noColumns: 'The file needs a column named sku and a column named serial.',
     noRows: 'There are no serials in this file.',
+    shortened: (n: number) =>
+      `${n} ${n === 1 ? 'row is' : 'rows are'} left out: Excel shortened the long numbers (like 8.9E+12). Make the serial column Text, enter the full numbers again and save the file.`,
+    onlyShortened:
+      'Excel shortened the serials in this file (like 8.9E+12). Make the serial column Text, enter the full numbers again and save the file.',
     unreadable: 'Could not read this file.',
     start: 'Import',
     progress: (done: number, total: number) => `${done} of ${total} sent`,

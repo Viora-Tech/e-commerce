@@ -1,6 +1,6 @@
 /** SOURCE OF TRUTH: checkClaimSerial — WHAT: a claim's serial against the units we sent: the one sent with this order, one of another order (named), not one of ours, or nothing recorded when it was packed / WHY: it tells staff; it never rejects a claim, so nothing is written and no status is decided here */
-import { returnRequest, returnRequestLine } from '@commerce/db'
-import { and, eq } from 'drizzle-orm'
+import { returnRequest, returnRequestLine, serialEvent, serialUnit } from '@commerce/db'
+import { and, eq, inArray } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { serialLines } from './pack'
 import { cleanSerial, serialKey } from './rules'
@@ -20,6 +20,25 @@ export type ClaimSerialCheck = {
   unit: SerialRow | null
   /** The serials sent with this order for the claimed item. */
   sent: string[]
+  /** The serials received on this request so far. */
+  cameBack: string[]
+}
+
+async function receivedSerials(ctx: StoreContext, returnId: string): Promise<string[]> {
+  const rows = await ctx.tx
+    .selectDistinct({ serial: serialUnit.serial })
+    .from(serialEvent)
+    .innerJoin(serialUnit, eq(serialUnit.id, serialEvent.serialUnitId))
+    .where(
+      and(
+        eq(serialEvent.storeId, ctx.storeId),
+        eq(serialEvent.returnRequestId, returnId),
+        // In doubt when it arrived: the unit is named when it goes back in stock.
+        inArray(serialEvent.kind, ['returned', 'restocked']),
+      ),
+    )
+    .orderBy(serialUnit.serial)
+  return rows.map((r) => r.serial)
 }
 
 /** Null: no such claim or order. `returnId` reads the claim's own serial, item and order. */
@@ -53,6 +72,7 @@ export async function checkClaimSerial(
     typed ??= first.serial ?? undefined
   }
   if (!orderId) return null
+  const cameBack = input.returnId ? await receivedSerials(ctx, input.returnId) : []
   const items = (await serialLines(ctx, orderId)).filter(
     (i) => lineIds === null || lineIds.includes(i.lineId),
   )
@@ -65,6 +85,7 @@ export async function checkClaimSerial(
     serial,
     unit,
     sent,
+    cameBack,
   })
   if (!key) return answer(items.length === 0 ? 'not_tracked' : 'no_serial')
   const found = await findByKeys(ctx, [key])

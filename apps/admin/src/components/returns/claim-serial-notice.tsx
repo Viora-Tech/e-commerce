@@ -16,6 +16,8 @@ type ClaimSerialNoticeProps = {
   returnId: string
   /** The serial on the request; a new one is checked again. */
   serial: string | null
+  /** Where the request stands: the check is read again when it moves on. */
+  stage?: string
 }
 
 const TONE = {
@@ -32,17 +34,17 @@ const ICON = { success: CircleCheckIcon, warning: TriangleAlert, neutral: InfoIc
  * informs: nothing on the page is hidden or blocked by it, a product that does not track serials
  * shows nothing, and a failed read says nothing.
  */
-export default function ClaimSerialNotice({ returnId, serial }: ClaimSerialNoticeProps) {
+export default function ClaimSerialNotice({ returnId, serial, stage }: ClaimSerialNoticeProps) {
   // Hooks
   const copy = useCopy(claimSerialContent)
   const { hasPermission } = usePermissions()
-  const { data } = useLoad(() => api.serials.checkClaim({ returnId }), [returnId, serial])
+  const { data } = useLoad(() => api.serials.checkClaim({ returnId }), [returnId, serial, stage])
 
   // Early returns
   if (!data || data.result === 'not_tracked') return null
 
   // Render logic
-  const { unit, sent } = data
+  const { unit, sent, cameBack } = data
   // Nothing typed and nothing scanned at packing: there is nothing to compare.
   const result = data.result === 'no_serial' && sent.length === 0 ? 'none_recorded' : data.result
   const tone = TONE[result]
@@ -60,9 +62,10 @@ export default function ClaimSerialNotice({ returnId, serial }: ClaimSerialNotic
         : result === 'not_ours'
           ? copy.notOurs(typed)
           : copy.noneRecorded(typed)
+  const back = !typed && cameBack.length > 0
   const lines = [
     said,
-    result !== 'match' && sent.length > 0 ? copy.sent(sent.join(', ')) : null,
+    result !== 'match' && !back && sent.length > 0 ? copy.sent(sent.join(', ')) : null,
     tone === 'warning' ? copy.inform : null,
   ].filter((l): l is string => Boolean(l))
 
@@ -85,7 +88,11 @@ export default function ClaimSerialNotice({ returnId, serial }: ClaimSerialNotic
     >
       <Icon aria-hidden="true" />
       <AlertTitle>
-        {result === 'other_order' && !number ? copy.noOrder : copy.title[result]}
+        {result === 'other_order' && !number
+          ? copy.noOrder
+          : back
+            ? copy.cameBack(cameBack.join(', '))
+            : copy.title[result]}
       </AlertTitle>
       {lines.length > 0 ? (
         <AlertDescription className="wrap-anywhere">{lines.join(' ')}</AlertDescription>

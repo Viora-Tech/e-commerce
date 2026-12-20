@@ -73,6 +73,17 @@ function yearOf(value: string): number {
   return Number((value || toDay(new Date())).slice(0, 4))
 }
 
+/** Years ahead the calendar offers when the field has no `max`. */
+const YEARS_AHEAD = 10
+
+/**
+ * The last month the calendar offers. Left out, the year dropdown makes it stop at December of
+ * this year, so a ship date in January could not be picked.
+ */
+function lastMonth(value: string, max: Date | undefined): Date {
+  return max ?? new Date(Math.max(yearOf(''), yearOf(value)) + YEARS_AHEAD, 11)
+}
+
 /**
  * The one date picker in the admin (audit #33/#71/#83): an input-styled button that opens a
  * calendar (date; datetime adds a time box) or a month grid (month). Replaces the browser's
@@ -214,6 +225,7 @@ export default function DateField({
             onSelect={handleDay}
             disabled={disabledDays}
             captionLayout="dropdown"
+            endMonth={lastMonth(day, maxDay)}
           />
         )}
         {mode === 'datetime' ? (

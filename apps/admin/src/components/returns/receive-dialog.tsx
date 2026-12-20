@@ -105,6 +105,7 @@ export default function ReceiveDialog({
           <ReturnedSerialsField
             serials={sent.units.map((u) => u.serial)}
             picked={serials}
+            quantity={sent.quantity}
             onChange={setSerials}
           />
         ) : null}

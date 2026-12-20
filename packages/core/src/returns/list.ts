@@ -1,5 +1,6 @@
 /** SOURCE OF TRUTH: the admin Returns list — WHAT: return requests a page at a time by tab, search and the filter panel (reason, outcome, asked on), and the tab counts / WHY: the Returns page and its counts read one query, split from service.ts which owns every state change */
 import {
+  address,
   brandClaim,
   customer,
   order,
@@ -50,6 +51,7 @@ export async function listReturns(ctx: StoreContext, filter: ReturnListFilter = 
     const match = or(
       ilike(order.email, text),
       ilike(customer.name, text),
+      ilike(address.name, text),
       ...(Number.isInteger(n) && n > 0 ? [eq(order.number, n), eq(returnRequest.number, n)] : []),
     )
     if (match) conds.push(match)
@@ -68,7 +70,8 @@ export async function listReturns(ctx: StoreContext, filter: ReturnListFilter = 
         orderId: order.id,
         orderNumber: order.number,
         email: order.email,
-        customerName: customer.name,
+        /** A guest has no customer record: the name on the delivery address. */
+        customerName: sql<string | null>`coalesce(${customer.name}, ${address.name})`,
         feePaise: returnRequest.feePaise,
         feePaidAt: returnRequest.feePaidAt,
         brandStatus: brandClaim.status,
@@ -78,6 +81,7 @@ export async function listReturns(ctx: StoreContext, filter: ReturnListFilter = 
       .from(returnRequest)
       .innerJoin(order, eq(order.id, returnRequest.orderId))
       .leftJoin(customer, eq(customer.id, order.customerId))
+      .leftJoin(address, eq(address.id, order.shippingAddressId))
       .leftJoin(brandClaim, eq(brandClaim.returnRequestId, returnRequest.id))
       .where(where)
       .orderBy(desc(returnRequest.requestedAt))
@@ -88,6 +92,7 @@ export async function listReturns(ctx: StoreContext, filter: ReturnListFilter = 
       .from(returnRequest)
       .innerJoin(order, eq(order.id, returnRequest.orderId))
       .leftJoin(customer, eq(customer.id, order.customerId))
+      .leftJoin(address, eq(address.id, order.shippingAddressId))
       .where(where),
   ])
   return {

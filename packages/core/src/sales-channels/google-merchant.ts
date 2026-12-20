@@ -174,6 +174,8 @@ function googleInput(item: ChannelItem) {
           : item.availability === 'preorder'
             ? 'PREORDER'
             : 'OUT_OF_STOCK',
+      // Google wants the date with every pre-order; without one it limits the product.
+      ...(item.availableFrom ? { availabilityDate: item.availableFrom } : {}),
       condition: 'NEW',
       price: micros(item.mrpPaise ?? item.pricePaise),
       ...(item.mrpPaise ? { salePrice: micros(item.pricePaise) } : {}),

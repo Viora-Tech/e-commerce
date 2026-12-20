@@ -36,7 +36,7 @@ it('a warranty claim arrives as damaged and off sale; a return keeps the shop ru
 
 it('asks which serial came back only when it has to, and lets staff skip it', async () => {
   const units = [{ serial: 'HL-1' }, { serial: 'HL-2' }]
-  api.serials = { getForReturn: vi.fn().mockResolvedValue({ units, mustPick: true }) }
+  api.serials = { getForReturn: vi.fn().mockResolvedValue({ units, mustPick: true, quantity: 1 }) }
   api.returns = { receive: vi.fn().mockResolvedValue({}) }
   const page = open(false)
   fireEvent.click(await screen.findByRole('checkbox', { name: 'HL-2' }))
@@ -48,7 +48,7 @@ it('asks which serial came back only when it has to, and lets staff skip it', as
   )
   page.unmount()
 
-  api.serials.getForReturn?.mockResolvedValue({ units, mustPick: false })
+  api.serials.getForReturn?.mockResolvedValue({ units, mustPick: false, quantity: 1 })
   open(false)
   await waitFor(() => expect(api.serials?.getForReturn).toHaveBeenCalledTimes(2))
   expect(screen.queryByText(returnSerialsContent.question)).toBeNull()
