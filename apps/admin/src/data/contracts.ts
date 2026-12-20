@@ -47,7 +47,7 @@ export const companyContractsContent = {
   summary: {
     contracts: 'Contracts',
     waiting: (n: number) => (n === 0 ? 'None waiting' : `${n} waiting to be signed`),
-    canSign: (n: number) => (n === 0 ? 'Nobody signs yet' : `${n} can sign contracts`),
+    canSign: (n: number) => (n === 0 ? 'No signer chosen yet' : `${n} can sign contracts`),
     unpaid: (n: number) => (n === 0 ? 'All paid' : `${n} not paid yet`),
   },
   paymentTerms: {
