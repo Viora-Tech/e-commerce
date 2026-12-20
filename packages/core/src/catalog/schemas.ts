@@ -63,6 +63,11 @@ export const VariantInputSchema = z.object({
   gstRatePercent: z.number().int().min(0).max(40).nullable().optional(),
   /** Below zero when pre-orders or an import oversold it: the form sends it back unchanged. */
   onHand: z.number().int().min(-1_000_000).max(1_000_000).optional(),
+  /**
+   * The change a merchant made to a saved variant's count, at the default location. Sent in
+   * place of `onHand`, so units sold while the page was open are not written back.
+   */
+  stockDelta: z.number().int().min(-1_000_000).max(1_000_000).optional(),
   /** The variant's main image. Writers that know only one image (imports, bulk tools) send this. */
   mediaId: z.uuid().nullable().optional(),
   /** The variant's images in order, first = main image; wins over `mediaId` when sent. */

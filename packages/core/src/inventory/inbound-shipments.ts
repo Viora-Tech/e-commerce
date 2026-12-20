@@ -249,7 +249,8 @@ const poNumbers = (orders: { number: number }[]) => orders.map((o) => `#PO${o.nu
  * "Mark as delivered" (#1065): receives every outstanding unit of every purchase order on the
  * shipment as accepted, at each order's own location, then marks the shipment delivered. Orders
  * with a short or damaged delivery are received on the order itself first (accepted and
- * rejected per line); whatever is left is what this takes in. Returns what it received.
+ * rejected per line); whatever is left is what this takes in. Returns what it received, and how
+ * much of it went to orders already waiting for stock (`promised`).
  *
  * Refused while any purchase order on it is still a draft (a draft can't be received, so the
  * shipment could never arrive), and when it carries no purchase orders at all.
@@ -259,7 +260,7 @@ export async function receiveInboundShipment(
   storeId: string,
   shipmentId: string,
   receivedBy: string | null = null,
-): Promise<{ orders: number; units: number }> {
+): Promise<{ orders: number; units: number; promised: number }> {
   const [found] = await tx
     .select({ number: inboundShipment.number })
     .from(inboundShipment)
@@ -282,6 +283,7 @@ export async function receiveInboundShipment(
     )
   }
   let units = 0
+  let promised = 0
   for (const o of orders) {
     const result = await receivePurchaseOrder(
       tx,
@@ -294,10 +296,11 @@ export async function receiveInboundShipment(
       receivedBy,
     )
     units += result.units
+    promised += result.promised
   }
   // Also covers a shipment whose orders were all received already, or that has none left open.
   await syncShipmentArrival(tx, storeId, shipmentId)
-  return { orders: orders.length, units }
+  return { orders: orders.length, units, promised }
 }
 
 /** The stages a shipment can be moved to by hand; "delivered" goes through receiving instead. */

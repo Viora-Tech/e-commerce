@@ -10,13 +10,14 @@ export const productFormContent = {
   saveDraft: 'Save to draft',
   addAnother: 'Start another product',
   moreActions: 'More actions',
-  /** Header line: "4 variants · 38 in stock · Mousepad by Waimers". */
+  /** Header line: "4 variants · 33 available · 5 held by orders · Mousepad by Waimers". */
   summary: {
     noOptions: 'No options',
     variants: (n: number) => `${n} ${n === 1 ? 'variant' : 'variants'}`,
-    inStock: (n: number) => `${n} in stock`,
-    /** Units unpaid or unshipped orders hold: why the products list shows fewer available. */
-    held: (n: number) => `${n} held for orders`,
+    /** Free to sell, as in the products list; below zero while pre-orders wait for stock. */
+    available: (n: string) => `${n} available`,
+    /** Units unpaid or unshipped orders hold; already taken off the available count. */
+    held: (n: number) => `${n} held by orders`,
     typeBy: (type: string | null, vendor: string | null) =>
       type && vendor ? `${type} by ${vendor}` : (type ?? vendor),
   },
@@ -223,7 +224,9 @@ export const productFormContent = {
     skuGenerateHelp: 'Builds a SKU from the product handle and option values.',
     barcode: 'Barcode (ISBN, UPC, GTIN)',
     track: 'Track quantity',
-    quantity: 'Quantity',
+    available: 'Available',
+    /** Under Available while orders hold units: why it is lower than the shelf. */
+    heldLine: (onHand: string, held: string) => `On hand ${onHand} · ${held} held by orders`,
     reason: 'Reason for change',
     weight: 'Weight (grams)',
     weightHelp: 'Used for courier rates. Empty means the store default.',
@@ -249,7 +252,7 @@ export const productFormContent = {
     blank: '(blank)',
     selectGroup: (value: string) => `Select all ${value} variants`,
     variants: (n: number) => `${n} variant${n === 1 ? '' : 's'}`,
-    stock: (n: number) => `${n} in stock`,
+    stock: (n: number) => `${n} available`,
     /** The group row's price box sets every variant of the group. */
     groupPrice: (value: string) => `Price for all ${value} variants`,
     expand: (value: string) => `Show ${value} variants`,
@@ -405,7 +408,7 @@ export const productFormContent = {
     selected: (n: number) => `${n} variant${n === 1 ? '' : 's'} selected`,
     price: 'Set price',
     mrp: 'Set MRP',
-    quantity: 'Set quantity',
+    quantity: 'Set available',
     sku: 'SKU prefix',
     skuHelp: 'A prefix gives each selected variant PREFIX-VALUE SKUs.',
     apply: 'Apply',

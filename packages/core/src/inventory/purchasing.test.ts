@@ -512,7 +512,7 @@ describe('shipment arrival (#1062, #1065)', () => {
     expect(before.orders.map((o) => o.units)).toEqual([6, 5])
 
     const done = await run(c, (tx) => receiveInboundShipment(tx, c.storeId, ship, 'user-1'))
-    expect(done).toEqual({ orders: 2, units: 11 })
+    expect(done).toEqual({ orders: 2, units: 11, promised: 0 })
     expect(await onHandOf(a)).toBe(2 + 3 + 6)
     expect(await onHandOf(b)).toBe(5)
     expect((await shipmentOf(ship))?.status).toBe('delivered')
@@ -522,6 +522,7 @@ describe('shipment arrival (#1062, #1065)', () => {
     expect(await run(c, (tx) => receiveInboundShipment(tx, c.storeId, ship))).toEqual({
       orders: 0,
       units: 0,
+      promised: 0,
     })
   })
 
@@ -591,6 +592,7 @@ describe('shipment arrival (#1062, #1065)', () => {
     expect(await run(c, (tx) => receiveInboundShipment(tx, c.storeId, ship))).toEqual({
       orders: 0,
       units: 0,
+      promised: 0,
     })
     expect((await shipmentOf(ship))?.status).toBe('delivered')
   })

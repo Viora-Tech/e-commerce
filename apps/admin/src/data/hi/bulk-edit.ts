@@ -51,7 +51,7 @@ export default [
       packageLength: 'लंबाई (सेमी)',
       packageWidth: 'चौड़ाई (सेमी)',
       packageHeight: 'ऊँचाई (सेमी)',
-      stock: (location) => `स्टॉक · ${location}`,
+      stock: (location) => `हाथ में · ${location}`,
     },
     statuses: { draft: 'ड्राफ़्ट', active: 'चालू', archived: 'आर्काइव' },
     yesNo: { yes: 'हाँ', no: 'नहीं' },

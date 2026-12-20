@@ -50,8 +50,8 @@ export default function MarkDeliveredDialog({
     if (!shipmentId) return
     setBusy(true)
     try {
-      const { units } = await api.inboundShipments.receive({ id: shipmentId })
-      toast.success(copy.done(units))
+      const { units, promised } = await api.inboundShipments.receive({ id: shipmentId })
+      toast.success(promised > 0 ? copy.donePromised(units, promised) : copy.done(units))
       if (pastOrders) await updatePastOrders({ inboundShipmentId: shipmentId }, pastCopy)
       setPastOrders(false)
       onClose()
@@ -121,6 +121,7 @@ export default function MarkDeliveredDialog({
               <li key={o.id}>{copy.order(o.number, o.units)}</li>
             ))}
           </ul>
+          <p className="text-caption text-muted-foreground">{copy.promisedHint}</p>
           <p className="text-caption text-muted-foreground">{copy.shortHint}</p>
           <PastOrdersField
             id="shipment-deliver-past"

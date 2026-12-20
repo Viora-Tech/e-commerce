@@ -9,7 +9,7 @@ import { productFormContent } from '@/data/product-form'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'
 import { bestMargin } from '@/lib/variant-margin'
-import { type MediaItem, stockOf, type VariantRow } from './form-state'
+import { availableIn, type MediaItem, type VariantRow } from './form-state'
 import VariantGroupRow from './variant-group-row'
 import { groupMediaIds, type MatrixLine, sharedPrice, shownIndexes } from './variant-groups'
 import VariantMatrixRow from './variant-matrix-row'
@@ -135,7 +135,7 @@ export default function VariantMatrix({
         <EmptyState variant="plain" size="sm" className="px-5" body={variantsCopy.noMatches} />
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-caption text-muted-foreground">
-        <span>{footer.totalAt(footer.allLocations, stockOf(variants))}</span>
+        <span>{footer.totalAt(footer.allLocations, availableIn(variants))}</span>
         {best ? (
           <span>
             {footer.marginOn(

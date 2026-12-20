@@ -30,7 +30,7 @@ export function variantPageWrite(
     variants: write.variants.map((input, i) => {
       const row = form.variants[i]
       const changed = row?.id === variantId && row.quantity !== before?.quantity
-      return changed ? input : { ...input, onHand: undefined }
+      return changed ? input : { ...input, onHand: undefined, stockDelta: undefined }
     }),
   }
 }

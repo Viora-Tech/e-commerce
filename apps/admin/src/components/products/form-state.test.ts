@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { productFormContent } from '@/data/product-form'
 import {
+  availableIn,
   emptyForm,
   emptyVariant,
   formErrors,
@@ -164,6 +165,68 @@ describe('stockOf', () => {
   })
 })
 
+describe('stock on the form: available is shown, only the change is saved', () => {
+  const loaded = (variants: object[]) =>
+    fromProduct({
+      title: 'Pad',
+      description: null,
+      status: 'active',
+      tags: [],
+      handle: 'pad',
+      options: [],
+      images: [],
+      variants: variants.map((v, i) => ({
+        id: `v${i}`,
+        optionValues: [],
+        trackInventory: true,
+        mediaIds: [],
+        components: [],
+        ...v,
+      })),
+    } as unknown as LoadedProduct)
+  const typed = (form: ReturnType<typeof loaded>, quantity: string) => ({
+    ...form,
+    variants: form.variants.map((v) => ({ ...v, quantity })),
+  })
+  const stockWrites = (form: ReturnType<typeof loaded>) =>
+    toWrite(form).variants.map(({ onHand, stockDelta }) => ({ onHand, stockDelta }))
+  const nothing = { onHand: undefined, stockDelta: undefined }
+
+  it('reads -5 with 5 pre-orders at 0 stock, and 5 once 10 have come in', () => {
+    const before = loaded([{ onHand: 0, reserved: 5 }])
+    expect(before.variants[0]?.quantity).toBe('-5')
+    expect(availableIn(before.variants)).toBe(-5)
+    const after = loaded([{ onHand: 10, reserved: 5 }])
+    expect(after.variants[0]?.quantity).toBe('5')
+    // Removing the variant would still lose the 10 on the shelf.
+    expect(stockOf(after.variants)).toBe(10)
+  })
+
+  it('writes nothing for an untouched or emptied count, also when oversold', () => {
+    const form = loaded([{ onHand: 10, reserved: 5 }, { onHand: -7 }, { onHand: 0, reserved: 5 }])
+    expect(stockWrites(form)).toEqual([nothing, nothing, nothing])
+    expect(stockWrites(typed(form, ''))).toEqual([nothing, nothing, nothing])
+  })
+
+  it('sends the difference from what was loaded', () => {
+    const form = loaded([{ onHand: 10, reserved: 5 }, { onHand: -7 }])
+    expect(stockWrites(typed(form, '8'))).toEqual([
+      { onHand: undefined, stockDelta: 3 },
+      { onHand: undefined, stockDelta: 15 },
+    ])
+  })
+
+  it('leaves bundles and untracked variants alone, and gives a new variant its first count', () => {
+    const form = loaded([
+      { onHand: 3, components: [{ variantId: 'x', quantity: 1 }] },
+      { onHand: 3, trackInventory: false },
+    ])
+    expect(stockWrites(typed(form, '9'))).toEqual([nothing, nothing])
+    const fresh = { ...emptyForm(), variants: [{ ...emptyVariant([]), quantity: '4' }] }
+    expect(stockWrites(fresh)).toEqual([{ onHand: 4, stockDelta: undefined }])
+  })
+})
+
 describe('formErrors', () => {
   it('asks for a value on an option that has none', () => {
     const form = { ...emptyForm(), title: 'Tee', options: [{ name: 'Colour', values: [] }] }
@@ -247,8 +310,22 @@ describe("a variant's own pre-order limit", () => {
       options: [],
       images: [],
       variants: [
-        { id: 'v1', optionValues: [], preorderAllowed: true, preorderLimit: 3, mediaIds: [] },
-        { id: 'v2', optionValues: [], preorderAllowed: true, preorderLimit: null, mediaIds: [] },
+        {
+          id: 'v1',
+          optionValues: [],
+          preorderAllowed: true,
+          preorderLimit: 3,
+          mediaIds: [],
+          components: [],
+        },
+        {
+          id: 'v2',
+          optionValues: [],
+          preorderAllowed: true,
+          preorderLimit: null,
+          mediaIds: [],
+          components: [],
+        },
       ],
     } as unknown as LoadedProduct
     expect(fromProduct(loaded).variants.map((v) => v.preorderLimit)).toEqual(['3', ''])

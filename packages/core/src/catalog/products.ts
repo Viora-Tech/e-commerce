@@ -19,6 +19,7 @@ import {
 import { and, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import { CommerceError } from '../errors'
 import { adjustStock, setStock } from '../inventory/levels'
+import { bundleOf } from '../inventory/shared-stock'
 import { setProductMedia } from '../media/service'
 import { fillMissingSaleCost } from '../order/sale-cost-backfill'
 import { onHandleChange } from '../redirects/handle-change'
@@ -204,7 +205,12 @@ export async function setOptionsAndVariants(
       if (input.costPaise != null) costed.push(upd.id)
       const current = images.get(upd.id) ?? []
       await writeVariantMedia(tx, storeId, upd.id, nextVariantMedia(input, current), current)
-      if (input.onHand !== undefined) {
+      if (input.stockDelta !== undefined) {
+        // A bundle has no count of its own: a change to the number it mirrors moves nothing.
+        if (input.stockDelta !== 0 && !(await bundleOf(tx, upd.id))) {
+          await adjustStock(tx, { storeId, variantId: upd.id, delta: input.stockDelta, reason })
+        }
+      } else if (input.onHand !== undefined) {
         await setOnHand(tx, storeId, upd.id, input.onHand, reason, undefined, stock.allowNegative)
       }
       continue

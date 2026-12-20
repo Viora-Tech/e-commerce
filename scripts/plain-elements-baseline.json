@@ -752,9 +752,6 @@
   "apps/admin/src/components/products/seo-keywords-card.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/products/stock-location-table.tsx": {
-    "table": 1
-  },
   "apps/admin/src/components/products/variant-group-row.tsx": {
     "button": 1
   },

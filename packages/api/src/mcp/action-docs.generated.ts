@@ -1023,7 +1023,7 @@ export const ACTION_DOCS: Record<string, string> = {
   'products.stats': 'Tiles above the list.',
   'products.update': 'Small patches from the list page (bulk status).',
   'products.updateVariant':
-    'Patch one variant: price, MRP, SKU, stock, hide it on the storefront (hiddenOnStore), or say whether it is a physical product (requiresShipping).',
+    'Patch one variant: price, MRP, SKU, units on hand (onHand, before what orders hold is taken off; inventory.edit changes what is available), hide it on the storefront (hiddenOnStore), or say whether i…',
   'purchaseDocuments.apply': 'Apply what the merchant ticked on the review screen.',
   'purchaseDocuments.download': 'The file itself, for the preview and the download button.',
   'purchaseDocuments.read': 'Read (or read again) with AI, in the worker.',

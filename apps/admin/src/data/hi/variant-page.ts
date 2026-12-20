@@ -6,14 +6,14 @@ export default [
     pageTitle: 'वेरिएंट',
     back: (product) => product,
     position: (n, of) => `${of} में से वेरिएंट ${n}`,
-    inStock: (n) => `${n} स्टॉक में`,
+    available: (n) => `${n} उपलब्ध`,
     unlimited: 'गिनती बंद',
     noPrice: 'अभी कीमत नहीं',
     moreActions: 'और काम',
     list: {
       heading: 'वेरिएंट',
       pick: 'वेरिएंट',
-      stock: (n) => `${n} स्टॉक में`,
+      stock: (n) => `${n} उपलब्ध`,
       notTracked: 'गिनती बंद',
     },
     options: {

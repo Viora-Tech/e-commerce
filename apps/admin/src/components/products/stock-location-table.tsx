@@ -1,6 +1,14 @@
 'use client'
 
 import { type StockState, stockStateOf } from '@commerce/core/catalog'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@commerce/ui/shadcn/table'
 import MoneyInput from '@/components/fields/money-input'
 import StatusChip from '@/components/layout/status-chip'
 import type { ChipTone } from '@/components/status/tone'
@@ -9,11 +17,13 @@ import { productSingleContent } from '@/data/product-form-single'
 import { useCopy } from '@/hooks/use-copy'
 import { useLoad } from '@/hooks/use-load'
 import { api } from '@/lib/api-client'
+import type { VariantRow } from './form-state'
+import StockHeldNote from './stock-held-note'
 
 type Location = Awaited<ReturnType<typeof api.inventory.locations>>[number]
 
 type StockLocationTableProps = {
-  quantity: string
+  variant: VariantRow
   /** The store's low-stock threshold (`products.facets`); the default until it loads. */
   lowStockThreshold?: number | undefined
   onQuantity: (quantity: string) => void
@@ -29,11 +39,11 @@ const STOCK_TONE: Record<StockState, ChipTone> = {
 
 /**
  * The Quantity table of a tracked product (Figma 1219:663): Location | Available with the stock
- * status chip. The product form saves the selling (default) location's count, so that is the
+ * status chip, and what orders hold under it. The product form saves the selling (default) location's count, so that is the
  * row shown; other locations' stock is moved under Stock.
  */
 export default function StockLocationTable({
-  quantity,
+  variant,
   lowStockThreshold,
   onQuantity,
 }: StockLocationTableProps) {
@@ -46,42 +56,47 @@ export default function StockLocationTable({
   // Render logic
   const selling = locations?.find((l) => l.isDefault) ?? locations?.[0]
   const state = stockStateOf(
-    { trackInventory: true, available: Number(quantity) },
+    { trackInventory: true, available: Number(variant.quantity) },
     lowStockThreshold,
   )
 
   return (
     <div className="overflow-hidden rounded-lg border border-border">
-      <table className="w-full text-body">
-        <thead className="border-border border-b bg-muted/40 text-caption text-muted-foreground">
-          <tr>
-            <th scope="col" className="px-3 py-2 text-left font-normal">
+      <Table>
+        <TableHeader className="bg-muted/40 text-caption">
+          <TableRow className="hover:bg-transparent">
+            <TableHead className="h-auto px-3 py-2 font-normal text-muted-foreground">
               {copy.location}
-            </th>
-            <th scope="col" className="w-1/2 px-3 py-2 text-left font-normal md:w-60">
+            </TableHead>
+            <TableHead className="h-auto w-1/2 px-3 py-2 font-normal text-muted-foreground md:w-60">
               {copy.available}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td className="px-3 py-2 text-ink-strong">{selling?.name ?? copy.defaultLocation}</td>
-            <td className="px-3 py-2">
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow className="hover:bg-transparent">
+            <TableCell className="px-3 py-2 whitespace-normal text-ink-strong">
+              {selling?.name ?? copy.defaultLocation}
+            </TableCell>
+            <TableCell className="px-3 py-2 whitespace-normal">
               <div className="flex items-center gap-2">
                 <MoneyInput
                   size="kit"
                   id="variant-quantity"
                   currency={false}
-                  value={quantity}
+                  signed
+                  value={variant.quantity}
+                  disabled={variant.stock?.bundle}
                   onChange={onQuantity}
                   className="w-24"
                 />
                 <StatusChip tone={STOCK_TONE[state]}>{formCopy.stockStates[state]}</StatusChip>
               </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+              <StockHeldNote variant={variant} className="mt-1" />
+            </TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
     </div>
   )
 }

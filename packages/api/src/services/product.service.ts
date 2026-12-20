@@ -376,7 +376,8 @@ export async function updateVariant(tx: StoreTx, id: string, patch: VariantPatch
   // A bundle has no count of its own (made from other items, 0290).
   if (onHand !== undefined && !(await bundleOf(tx, id))) {
     /* "Stock" is what sells online, summed over the locations that ship online orders. The
-       change lands on the primary selling row, so the total becomes what was typed. */
+       change lands on the primary selling row, so the total becomes what was typed. A count
+       already oversold may rise towards zero; nothing falls below it. */
     const [current] = await tx
       .select({ onHand: sellableStock.onHand })
       .from(sellableStock)
@@ -391,7 +392,9 @@ export async function updateVariant(tx: StoreTx, id: string, patch: VariantPatch
       await watchStockCrossings(tx, owner?.storeId ?? '', [id], () =>
         tx
           .update(inventoryLevel)
-          .set({ onHand: sql`greatest(0, ${inventoryLevel.onHand} + ${delta})` })
+          .set({
+            onHand: sql`greatest(least(0, ${inventoryLevel.onHand}), ${inventoryLevel.onHand} + ${delta})`,
+          })
           .where(and(eq(inventoryLevel.variantId, id), primarySellingLevel(id))),
       )
     }

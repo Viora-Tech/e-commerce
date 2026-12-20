@@ -18,6 +18,8 @@ type MoneyInputProps = {
   suffix?: string | undefined
   /** Omit the ₹ prefix (weights, quantities). */
   currency?: boolean
+  /** May go below zero (stock orders have oversold). */
+  signed?: boolean
   disabled?: boolean | undefined
   invalid?: boolean | undefined
   placeholder?: string | undefined
@@ -33,6 +35,7 @@ export default function MoneyInput({
   onChange,
   suffix,
   currency = true,
+  signed = false,
   disabled,
   invalid,
   placeholder,
@@ -53,8 +56,9 @@ export default function MoneyInput({
       <InputGroupInput
         id={id}
         type="number"
-        inputMode="decimal"
-        min={0}
+        // Phone number pads have no minus key, so a signed field takes the ordinary keyboard.
+        inputMode={signed ? 'text' : 'decimal'}
+        min={signed ? undefined : 0}
         // Without it the browser takes whole rupees only and stops the form at 6608.54.
         step="any"
         value={value}

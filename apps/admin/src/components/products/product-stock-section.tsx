@@ -75,7 +75,7 @@ export default function ProductStockSection({
     <div className="flex flex-col gap-4">
       {tracked ? (
         <StockLocationTable
-          quantity={variant.quantity}
+          variant={variant}
           lowStockThreshold={lowStockThreshold}
           onQuantity={(quantity) => onVariant({ quantity })}
         />

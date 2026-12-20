@@ -3,7 +3,7 @@ import type { productFormContent } from '@/data/product-form'
 import type { productPageContent } from '@/data/product-page'
 import { rupees } from '@/data/products'
 import type { Formatters } from '@/lib/format'
-import { type FormErrors, type ProductFormState, stockOf } from './form-state'
+import { availableIn, type FormErrors, type ProductFormState } from './form-state'
 import { type ProductTabId, tabOfError, tabsFor } from './product-tab-list'
 import { missingHsCode } from './product-tax'
 
@@ -39,7 +39,10 @@ export function productChecklist(
         const paise = first ? rupees.toPaise(first.price) : null
         return paise == null
           ? { state: 'todo' }
-          : { state: 'done', note: `${fmt.money(paise)} · ${fmt.number(stockOf(form.variants))}` }
+          : {
+              state: 'done',
+              note: `${fmt.money(paise)} · ${fmt.number(availableIn(form.variants))}`,
+            }
       }
       case 'variants':
         return { state: 'done', note: fmt.number(form.variants.length) }

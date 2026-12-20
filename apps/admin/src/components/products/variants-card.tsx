@@ -161,7 +161,7 @@ export default function VariantsCard({
       onVariant(index, {
         ...(price === undefined ? {} : { price }),
         ...(mrp === undefined ? {} : { mrp }),
-        ...(quantity === undefined || !row.trackInventory ? {} : { quantity }),
+        ...(quantity === undefined || !row.trackInventory || row.stock?.bundle ? {} : { quantity }),
         ...(skuPrefix === undefined ? {} : { sku: suggestSku(skuPrefix, row.optionValues) }),
       })
     }

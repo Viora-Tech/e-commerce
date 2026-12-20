@@ -339,6 +339,8 @@ export default [
       cancel: 'रद्द करें',
       done: (n: number) => `${n} यूनिट रिसीव हुईं`,
       doneRejected: (n: number, r: number) => `${n} यूनिट रिसीव हुईं, ${r} रिजेक्ट`,
+      promised: (promised: number, left: number) =>
+        `${promised} पहले से ऑर्डर के लिए हैं, ${left} बेचने के लिए बचीं`,
       nothing: 'कम से कम एक मात्रा डालें',
       failed: 'माल रिसीव नहीं हो सका',
     },

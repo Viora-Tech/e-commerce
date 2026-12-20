@@ -1,6 +1,6 @@
 import { variantTitle } from '@commerce/core/catalog'
 import { rupees } from '@/data/products'
-import { stockOf, type VariantRow } from './form-state'
+import { availableIn, type VariantRow } from './form-state'
 
 /** Variants sharing one value of the grouped option ("Mini"), summed up for the group row. */
 export type VariantGroup = {
@@ -10,7 +10,7 @@ export type VariantGroup = {
   /** Lowest and highest typed price in minor units; null when no row has a price. */
   minPrice: number | null
   maxPrice: number | null
-  /** Units on hand across the group's tracked rows. */
+  /** Units free to sell across the group's tracked rows. */
   stock: number
 }
 
@@ -59,7 +59,7 @@ export function groupVariants(
       group.minPrice = group.minPrice == null ? price : Math.min(group.minPrice, price)
       group.maxPrice = group.maxPrice == null ? price : Math.max(group.maxPrice, price)
     }
-    group.stock += stockOf([v])
+    group.stock += availableIn([v])
     groups.set(value, group)
   }
   return [...groups.values()]
