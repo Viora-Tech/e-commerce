@@ -136,6 +136,17 @@ export const partlyShippedContent = {
     `Customer was told on ${date} that the order ships in ${parts} parts.`,
 }
 
+/** "Ship together" on the parcels card: every item has arrived, so the parcels go as one. */
+export const shipTogetherContent = {
+  button: 'Ship together',
+  title: (parcels: number) => `Ship these ${parcels} parcels together?`,
+  body: 'These items go in one parcel, with one label and one courier charge:',
+  quantity: (n: number) => `× ${n}`,
+  confirm: 'Ship together',
+  done: 'The items are now in one parcel. Create its shipment next.',
+  failed: 'The parcels could not be joined.',
+}
+
 /** The order page's status cards after the Shopify comparison (24 Nov 2026). */
 export const orderStatusCardsContent = {
   /** "#1001-F1": the order's parcel, beside the Fulfilled title. */

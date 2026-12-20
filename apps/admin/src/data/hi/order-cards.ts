@@ -6,6 +6,7 @@ import {
   parcelsCardContent,
   partlyShippedContent,
   profitCardContent,
+  shipTogetherContent,
 } from '@/data/order-cards'
 import { translation } from '@/lib/i18n'
 
@@ -110,6 +111,15 @@ export default [
     insurance: 'बीमा',
     margin: 'शिपिंग मार्जिन',
     marginUnknown: 'पार्सल बुक होने और कूरियर खर्च पता चलने पर मार्जिन दिखेगा।',
+  }),
+  translation(shipTogetherContent, {
+    button: 'एक साथ भेजें',
+    title: (parcels) => `ये ${parcels} पार्सल एक साथ भेजें?`,
+    body: 'यह सारा सामान एक ही पार्सल में जाएगा, एक लेबल और एक बार के कूरियर खर्च में:',
+    quantity: (n) => `× ${n}`,
+    confirm: 'एक साथ भेजें',
+    done: 'सामान अब एक ही पार्सल में है। अब इसका शिपमेंट बनाएं।',
+    failed: 'पार्सल जोड़े नहीं जा सके।',
   }),
   translation(partlyShippedContent, {
     title: (orderNumber) => `ऑर्डर #${orderNumber}`,
