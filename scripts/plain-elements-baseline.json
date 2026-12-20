@@ -1231,9 +1231,6 @@
   "apps/storefront/src/components/checkout/store-credit-field.tsx": {
     "checkbox": 1
   },
-  "apps/storefront/src/components/contract/contract-sign-form.tsx": {
-    "checkbox": 1
-  },
   "apps/storefront/src/components/privacy/cookie-banner.tsx": {
     "checkbox": 2
   },

@@ -1,6 +1,7 @@
 'use client'
 
 import { type Signature, signatureDrawn } from '@commerce/core/contracts'
+import { Checkbox } from '@commerce/ui/shadcn/checkbox'
 import { type FormEvent, useRef, useState } from 'react'
 import CheckoutField from '@/components/checkout/checkout-field'
 import { CK_BUTTON_PRIMARY, CK_HEADING } from '@/lib/checkout-classes'
@@ -16,6 +17,13 @@ type ContractSignFormProps = {
   locale: string
   onSigned: (signed: NonNullable<ContractView['signed']>) => void
 }
+
+/**
+ * The shadcn tick box in the checkout's look. The shop's stylesheet is not built from
+ * `packages/ui`, so the corners, tick size, touch area and focus ring are set here too.
+ */
+const TICK =
+  'mt-0.5 size-5 scroll-mb-56 rounded-[0.25rem] border-ck-muted! bg-ck-field! after:-inset-3 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] aria-invalid:border-ck-danger! data-checked:border-ck-accent-lift! data-checked:bg-ck-accent! data-checked:text-ck-accent-ink! [&_svg]:size-3.5'
 
 /** Full name, drawn signature and the tick; Sign contract and Ask for a change stay in reach. */
 export default function ContractSignForm({
@@ -35,6 +43,7 @@ export default function ContractSignForm({
   const [asking, setAsking] = useState(false)
   const [asked, setAsked] = useState(false)
   const form = useRef<HTMLFormElement>(null)
+  const tick = useRef<HTMLElement>(null)
 
   // Event handlers
   const handleSubmit = async (e: FormEvent) => {
@@ -47,7 +56,7 @@ export default function ContractSignForm({
       const note = form.current?.querySelector('#contract-signature-note')
       return note?.scrollIntoView({ block: 'nearest' })
     }
-    if (!agreed) return form.current?.querySelector<HTMLInputElement>('#contract-agree')?.focus()
+    if (!agreed) return tick.current?.focus()
     setBusy(true)
     const r = await signContractAction(token, {
       name,
@@ -92,18 +101,20 @@ export default function ContractSignForm({
           error={drawError}
         />
         <div className="flex flex-col gap-2">
-          <label className="flex cursor-pointer items-start gap-3 py-1">
-            <input
+          <div className="flex items-start gap-3 py-1">
+            <Checkbox
               id="contract-agree"
-              type="checkbox"
+              ref={tick}
               checked={agreed}
               aria-invalid={agreeError ? true : undefined}
               aria-describedby={agreeError ? 'contract-agree-error' : undefined}
-              onChange={(e) => setAgreed(e.target.checked)}
-              className="size-5 shrink-0 scroll-mb-56 accent-ck-accent-lift"
+              onCheckedChange={setAgreed}
+              className={TICK}
             />
-            <span>{copy.agree(contract.companyName)}</span>
-          </label>
+            <label htmlFor="contract-agree" className="cursor-pointer">
+              {copy.agree(contract.companyName)}
+            </label>
+          </div>
           {agreeError ? (
             <p id="contract-agree-error" className="text-[0.8125rem] text-ck-danger">
               {agreeError}

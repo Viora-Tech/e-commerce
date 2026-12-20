@@ -148,6 +148,9 @@ Controls are shadcn parts from `@commerce/ui/shadcn/<file>` (files in
   in `scripts/plain-elements-baseline.json` and may stay until that screen is worked on. After
   replacing some, run `bun run lint:shadcn --lower`; it can only lower the counts. A moved or
   renamed file takes its entry along by hand.
+- On shop pages that load `globals.css`, Tailwind does not read `packages/ui`, so a shadcn part loses
+  classes the shop does not use itself. Set its corners, colours (`ck-*` in checkout), focus ring and
+  touch area in the shop's file (`contract-sign-form.tsx`), and look at it in the browser.
 - Hidden and file inputs are allowed. When a plain control is truly needed, say why in a comment on
   the line above: `plain-element-ok: <reason>`.
 
