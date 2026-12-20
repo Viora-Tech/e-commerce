@@ -147,9 +147,12 @@ export const serialAddContent = {
   refused: (n: number) => `${n} ${n === 1 ? 'serial was' : 'serials were'} not added`,
   missingList: {
     title: 'Missing serials',
-    body: 'These units are in stock but were never scanned. Products with the most to do come first.',
+    body: 'These units are in stock but have no serial. Scan them, or print our own stickers.',
     of: (inStock: number, onHand: number) => `${inStock} of ${onHand} scanned`,
-    add: 'Add',
+    ofMade: (inStock: number, onHand: number) =>
+      `${inStock} of ${onHand} have a number · same barcode on every box`,
+    add: 'Add serials',
+    done: 'Done',
     none: 'Every unit in stock has a serial number.',
     failed: 'Could not load the products with serials missing.',
   },

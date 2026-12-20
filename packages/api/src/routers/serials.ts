@@ -13,19 +13,23 @@ import {
   findSerial,
   importSerials,
   listSerials,
+  numbersForReceiving,
   type Permission,
   packingSerials,
   permissions,
+  serialNumberPlan,
   serialTotals,
   serialUnitDetail,
   trackedVariants,
   unitsForReturn,
   writeOffSerials,
 } from '@commerce/core'
-import { SERIAL_TABS } from '@commerce/core/serials'
+import { SERIAL_NUMBERS_MAX, SERIAL_TABS } from '@commerce/core/serials'
+import { STICKER_PAPERS, STICKER_SIZES } from '@commerce/invoices/stickers'
 import { ORPCError } from '@orpc/server'
 import { z } from 'zod'
 import { BULK_MAX, can, heavy, PAGE_MAX, PAGE_SIZE_MAX, SEARCH_MAX } from '../procedures'
+import { makeStoreNumbers, printStickerSheet } from '../services/serial-stickers.service'
 import { addStoreSerials, serialRefusal } from '../services/serials.service'
 import {
   lineSerialsInput,
@@ -57,6 +61,11 @@ const packing = z.object({
   /** What the screen has scanned so far and not packed yet. */
   scanned: lineSerialsInput.optional(),
 })
+
+/** The sticker and the paper a shop prints on. */
+const print = { size: z.enum(STICKER_SIZES), paper: z.enum(STICKER_PAPERS) }
+const prefix = z.string().trim().max(40)
+const count = z.number().int().min(1).max(SERIAL_NUMBERS_MAX)
 
 const orderMissing = () => new ORPCError('NOT_FOUND', { message: 'Order not found.' })
 
@@ -142,6 +151,56 @@ export const serialsRouter = {
     .handler(({ context, input }) =>
       importSerials(serialsOf(context), input, context.session.user.email).catch(serialRefusal),
     ),
+
+  /**
+   * "Make numbers and print stickers" before anything is made: the prefix to start with, the
+   * numbers that would come next, and how this shop printed last time.
+   */
+  getNumberPlan: can(permissions.INVENTORY_READ)
+    .input(z.object({ variantId: z.uuid(), prefix: prefix.optional(), count: count.default(1) }))
+    .handler(({ context, input }) =>
+      serialNumberPlan(serialsOf(context), input).catch(serialRefusal),
+    ),
+
+  /** Our own numbers waiting on each line of a purchase order until it is received. */
+  getReceivingNumbers: can(permissions.INVENTORY_READ)
+    .input(z.object({ purchaseOrderId: z.uuid() }))
+    .handler(({ context, input }) =>
+      numbersForReceiving(serialsOf(context), input.purchaseOrderId),
+    ),
+
+  /**
+   * Make our own numbers for units with the same barcode on every box. Units in stock get them at
+   * once; with a purchase order line they wait until it is received. The same request id again
+   * gives the same numbers. Stock counts never change.
+   */
+  makeNumbers: can(permissions.INVENTORY_WRITE)
+    .use(heavy('bulk'))
+    .input(
+      z.object({
+        requestId: z.uuid(),
+        variantId: z.uuid(),
+        prefix,
+        count,
+        purchaseOrderLineId: z.uuid().optional(),
+        ...print,
+      }),
+    )
+    .handler(({ context, input }) =>
+      makeStoreNumbers(serialsOf(context), input, context.session.user.email),
+    ),
+
+  /** The stickers of numbers we made, as a PDF. Printing again gives the same numbers. */
+  printStickers: can(permissions.INVENTORY_WRITE)
+    .use(heavy('export'))
+    .input(
+      z.object({
+        variantId: z.uuid(),
+        serials: z.array(serialInput).min(1).max(SERIAL_NUMBERS_MAX),
+        ...print,
+      }),
+    )
+    .handler(({ context, input }) => printStickerSheet(serialsOf(context), input)),
 
   /** Fix a serial typed wrong; the old one stays on the unit's life. */
   correct: can(permissions.INVENTORY_WRITE)

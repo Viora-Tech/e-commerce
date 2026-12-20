@@ -17,6 +17,7 @@ const { api, role } = vi.hoisted(() => ({
       add: vi.fn(),
       writeOff: vi.fn(),
       exportRows: vi.fn(),
+      getNumberPlan: vi.fn(),
     },
   },
   role: { write: true },
@@ -40,6 +41,7 @@ const MOUSE = {
   onHand: 10,
   inStock: 1,
   missing: 9,
+  numbering: null,
 }
 const ROW = {
   id: 's1',
@@ -141,7 +143,7 @@ describe('Stock › Serial numbers', () => {
     })
     open()
     fireEvent.click(screen.getByRole('button', { name: /Missing serials/ }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Add: Hyperlight N' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add serials: Hyperlight N' }))
     const box = await screen.findByPlaceholderText(serialAddContent.listPlaceholder)
     // A scanner types where the cursor is: the closing list must not take it back to its card.
     await new Promise((done) => setTimeout(done, 50))
@@ -159,6 +161,27 @@ describe('Stock › Serial numbers', () => {
       serials: ['A1', 'A2'],
       locationId: 'l1',
     })
+  })
+
+  it('a product with made numbers goes from Missing serials to the stickers dialog', async () => {
+    api.serials.listProducts.mockResolvedValue([{ ...MOUSE, numbering: 'made' }])
+    api.serials.getNumberPlan.mockResolvedValue({
+      prefix: 'HL-',
+      first: 'HL-00002',
+      last: 'HL-00010',
+      lastPrint: null,
+    })
+    open()
+    fireEvent.click(screen.getByRole('button', { name: /Missing serials/ }))
+    expect(
+      await screen.findByText('1 of 10 have a number · same barcode on every box'),
+    ).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Add serials: / })).toBeNull()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Make numbers and print stickers: Hyperlight N' }),
+    )
+    expect(await screen.findByRole('button', { name: 'Make and print 9' })).toBeTruthy()
+    expect(await screen.findByText('HL-00002 to HL-00010')).toBeTruthy()
   })
 
   it('a member who may not change inventory sees no add, import or ticks', () => {

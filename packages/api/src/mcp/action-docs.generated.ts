@@ -1174,10 +1174,16 @@ export const ACTION_DOCS: Record<string, string> = {
   'serials.getForOrder': 'Which items of an order take a serial and how many are still to scan.',
   'serials.getForReturn':
     'The units a return could be about, and whether staff have to scan which one came back.',
+  'serials.getNumberPlan':
+    '"Make numbers and print stickers" before anything is made: the prefix to start with, the numbers that would come next, and how this shop printed last time.',
+  'serials.getReceivingNumbers':
+    'Our own numbers waiting on each line of a purchase order until it is received.',
   'serials.importRows': '"Import serials": rows of SKU and serial.',
   'serials.list': 'A page of units, with a count on each tab for the same search and filters.',
   'serials.listProducts':
     'Products that track serials with units on hand, scanned and missing; missing ones first.',
+  'serials.makeNumbers': 'Make our own numbers for units with the same barcode on every box.',
+  'serials.printStickers': 'The stickers of numbers we made, as a PDF.',
   'serials.totals': 'The four cards: in stock, with customers, replaced, missing serials.',
   'serials.writeOff': 'Remove units that are lost or damaged.',
   'shipments.counts':

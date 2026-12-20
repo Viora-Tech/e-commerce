@@ -20,6 +20,7 @@ import RemoveSerialsDialog from '@/components/serials/remove-serials-dialog'
 import SerialCards from '@/components/serials/serial-cards'
 import { serialColumns } from '@/components/serials/serial-columns'
 import SerialProductFilter from '@/components/serials/serial-product-filter'
+import StickersDialog from '@/components/serials/stickers-dialog'
 import type { TrackedVariant } from '@/components/serials/tracked-product-row'
 import ResourceTable from '@/components/table/resource-table'
 import { serialsContent } from '@/data/serials'
@@ -51,7 +52,12 @@ type SerialsPageProps = {
   }
 }
 
-type OpenDialog = 'import' | 'missing' | { add: TrackedVariant | undefined } | null
+type OpenDialog =
+  | 'import'
+  | 'missing'
+  | { add: TrackedVariant | undefined }
+  | { stickers: TrackedVariant }
+  | null
 
 /* Module scope, so the defaults keep one identity and the list effect runs once per change. */
 const PARAMS = {
@@ -122,6 +128,7 @@ function SerialsContent({ initial }: SerialsPageProps) {
   const { totals, products, locations } = initial
   const canWrite = hasPermission(permissions.INVENTORY_WRITE)
   const tracks = totals.trackedProducts > 0
+  const adding = dialog !== null && typeof dialog === 'object' && 'add' in dialog ? dialog : null
   const canAdd = canWrite && tracks
   const groups = serialFilterGroups(q, copy, locations, (patch) => setQ({ ...patch, page: 1 }))
   const narrowed = q.query !== '' || q.product !== null || q.location !== null
@@ -227,6 +234,7 @@ function SerialsContent({ initial }: SerialsPageProps) {
         <MissingSerialsDialog
           onClose={() => setDialog(null)}
           onAdd={canAdd ? (add) => setDialog({ add }) : undefined}
+          onMake={canAdd ? (stickers) => setDialog({ stickers }) : undefined}
         />
       ) : null}
       <ImportSerialsDialog
@@ -236,12 +244,22 @@ function SerialsContent({ initial }: SerialsPageProps) {
         onAdded={handleChanged}
       />
       <AddSerialsDialog
-        open={dialog !== null && typeof dialog === 'object'}
+        open={adding !== null}
         onOpenChange={(open) => !open && setDialog(null)}
         locations={locations}
-        product={dialog !== null && typeof dialog === 'object' ? dialog.add : undefined}
+        product={adding?.add}
         onAdded={handleChanged}
+        onMake={(stickers) => setDialog({ stickers })}
       />
+      {dialog !== null && typeof dialog === 'object' && 'stickers' in dialog ? (
+        <StickersDialog
+          product={dialog.stickers}
+          max={dialog.stickers.missing}
+          onMade={handleChanged}
+          onClose={() => setDialog(null)}
+          onScan={() => setDialog({ add: dialog.stickers })}
+        />
+      ) : null}
       {removing ? (
         <RemoveSerialsDialog
           ids={removing.ids}

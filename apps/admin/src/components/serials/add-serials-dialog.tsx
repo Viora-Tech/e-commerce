@@ -1,11 +1,13 @@
 'use client'
 
+import { Printer } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Field, FieldLabel } from '@commerce/ui/shadcn/field'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import LocationSelect, { type StoreLocation } from '@/components/inventory/location-select'
 import FormDialog from '@/components/layout/form-dialog'
+import { serialStickersContent } from '@/data/serial-stickers'
 import { serialAddContent } from '@/data/serials'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
@@ -24,6 +26,8 @@ type AddSerialsDialogProps = {
   product?: TrackedVariant | undefined
   /** Some were added: the list behind reads again. */
   onAdded: () => void
+  /** The boxes have no serial of their own: make numbers for this product instead. */
+  onMake: (product: TrackedVariant) => void
 }
 
 /** The most serials one call takes. */
@@ -39,9 +43,11 @@ export default function AddSerialsDialog({
   locations,
   product: preset,
   onAdded,
+  onMake,
 }: AddSerialsDialogProps) {
   // Hooks
   const copy = useCopy(serialAddContent)
+  const stickers = useCopy(serialStickersContent)
   const [picked, setPicked] = useState<TrackedVariant | null>(null)
   const [locationId, setLocationId] = useState(
     () => (locations.find((l) => l.fulfilsOnlineOrders) ?? locations[0])?.id,
@@ -57,6 +63,10 @@ export default function AddSerialsDialog({
       setRefused([])
     }
     onOpenChange(next)
+  }
+  const handleMake = (product: TrackedVariant) => {
+    handleOpenChange(false)
+    onMake(product)
   }
   const handleSubmit = async () => {
     const product = preset ?? picked
@@ -106,6 +116,14 @@ export default function AddSerialsDialog({
       submitDisabled={!product || serials.length === 0}
       dirty={text.trim() !== '' && refused.length === 0}
       onSubmit={handleSubmit}
+      secondaryAction={
+        product && product.missing > 0 && refused.length === 0 ? (
+          <Button type="button" variant="ghost" onClick={() => handleMake(product)}>
+            <Printer data-icon="inline-start" aria-hidden="true" />
+            {stickers.open}
+          </Button>
+        ) : null
+      }
     >
       <div className="flex min-w-0 flex-col gap-4">
         {product ? (

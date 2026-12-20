@@ -2101,6 +2101,13 @@
       "when": 1798990000000,
       "tag": "0315_affiliate_order_terms",
       "breakpoints": true
+    },
+    {
+      "idx": 300,
+      "version": "7",
+      "when": 1799000000000,
+      "tag": "0316_serial_stickers",
+      "breakpoints": true
     }
   ]
 }

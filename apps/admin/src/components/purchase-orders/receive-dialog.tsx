@@ -1,6 +1,7 @@
 'use client'
 
 import { remainingOf, weightedAverageCost } from '@commerce/core/inventory'
+import { SERIAL_NUMBERS_MAX } from '@commerce/core/serials'
 import { PackageCheck } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Dialog, DialogDescription, DialogTitle } from '@commerce/ui/shadcn/dialog'
@@ -15,6 +16,7 @@ import DialogFooter from '@/components/layout/dialog-footer'
 import DialogHeader from '@/components/layout/dialog-header'
 import RefusedSerials from '@/components/serials/refused-serials'
 import { serialsIn } from '@/components/serials/serial-list-field'
+import StickersDialog from '@/components/serials/stickers-dialog'
 import { purchaseOrderFormContent, purchaseOrdersContent } from '@/data/inventory'
 import { pastOrderCostsContent } from '@/data/purchasing'
 import { receiveSerialsContent } from '@/data/serials-flows'
@@ -25,6 +27,7 @@ import { type LoadedPurchaseOrder, toCount } from './form-state'
 import LineSerialsDialog from './line-serials-dialog'
 import ReceiveSerialLines from './receive-serial-lines'
 import ReceiveTable, { type ReceiveCounts } from './receive-table'
+import { useReceivingNumbers } from './use-receiving-numbers'
 
 type ReceiveDialogProps = {
   po: LoadedPurchaseOrder
@@ -38,6 +41,7 @@ type ReceiveDialogProps = {
 type After = { units: number; refused: { serial: string; message: string }[] }
 
 const outstandingLines = (po: LoadedPurchaseOrder) => po.lines.filter((l) => remainingOf(l) > 0)
+const tracksSerials = (po: LoadedPurchaseOrder) => outstandingLines(po).some((l) => l.trackSerials)
 
 /** The variant's cost if `accepted` units land at this line's landed cost; null for none. */
 function costAfter(preview: PreviewLine | undefined, accepted: number): number | null {
@@ -72,6 +76,9 @@ export default function ReceiveDialog({
   /* The scanned serials per line, as typed. */
   const [serials, setSerials] = useState<Record<string, string>>({})
   const [scanning, setScanning] = useState<string | null>(null)
+  /* The line whose stickers are open: `again` prints the numbers it has. */
+  const [stickers, setStickers] = useState<{ lineId: string; again?: string[] } | null>(null)
+  const numbers = useReceivingNumbers(po.id, open && tracksSerials(po))
   const [after, setAfter] = useState<After | null>(null)
   const pastCopy = useCopy(pastOrderCostsContent)
   const [busy, setBusy] = useState(false)
@@ -84,6 +91,12 @@ export default function ReceiveDialog({
   })
 
   const serialsOf = (lineId: string) => serialsIn(serials[lineId] ?? '').serials
+
+  /** Accepted units of a line with neither a scanned serial nor a made number. */
+  const unnumbered = (lineId: string) => {
+    const scanned = serialsOf(lineId)
+    return countOf(lineId).accepted - scanned.length - numbers.madeOf(lineId, scanned).length
+  }
 
   const setCount = (lineId: string, key: 'accepted' | 'rejected', value: string) =>
     setCounts({
@@ -116,6 +129,14 @@ export default function ReceiveDialog({
       ),
     )
 
+  const handleStickers = (lineId: string, again: boolean) =>
+    setStickers(
+      again
+        ? // One sheet holds as many as one go makes.
+          { lineId, again: numbers.madeOf(lineId, serialsOf(lineId)).slice(-SERIAL_NUMBERS_MAX) }
+        : { lineId },
+    )
+
   const handleReceive = async () => {
     const lines = outstandingLines(po)
     if (lines.some((l) => countOf(l.id).accepted + countOf(l.id).rejected > remainingOf(l))) {
@@ -130,10 +151,13 @@ export default function ReceiveDialog({
     const receipts = lines
       .map((l) => {
         const scanned = serialsOf(l.id)
+        // Numbers made for units that did not come stay on the line for the next delivery.
+        const made = numbers.madeOf(l.id, scanned).slice(0, countOf(l.id).accepted - scanned.length)
+        const all = [...scanned, ...made]
         return {
           lineId: l.id,
           ...countOf(l.id),
-          ...(scanned.length > 0 ? { serials: scanned } : {}),
+          ...(all.length > 0 ? { serials: all } : {}),
         }
       })
       .filter((r) => r.accepted + r.rejected > 0)
@@ -170,8 +194,9 @@ export default function ReceiveDialog({
   // Render logic
   const outstanding = outstandingLines(po)
   // Only an order with a product that tracks serials shows the serial rows.
-  const tracks = outstanding.some((l) => l.trackSerials)
+  const tracks = tracksSerials(po)
   const line = outstanding.find((l) => l.id === scanning)
+  const sticking = outstanding.find((l) => l.id === stickers?.lineId)
   const lines = { lines: outstanding, counts, onCount: setCount, costNote }
 
   return (
@@ -204,7 +229,13 @@ export default function ReceiveDialog({
                     {copy.all}
                   </Button>
                 </div>
-                <ReceiveSerialLines {...lines} serials={serials} onAddSerials={setScanning} />
+                <ReceiveSerialLines
+                  {...lines}
+                  serials={serials}
+                  onAddSerials={setScanning}
+                  numbers={numbers}
+                  onStickers={handleStickers}
+                />
               </>
             ) : (
               <ReceiveTable {...lines} />
@@ -223,7 +254,7 @@ export default function ReceiveDialog({
               <Button variant="outline" onClick={() => onOpenChange(false)}>
                 {copy.cancel}
               </Button>
-              <Button loading={busy} onClick={handleReceive} disabled={busy}>
+              <Button loading={busy} onClick={handleReceive} disabled={busy || numbers.loading}>
                 <PackageCheck aria-hidden="true" />
                 {copy.confirm}
               </Button>
@@ -237,6 +268,32 @@ export default function ReceiveDialog({
             value={serials[line.id] ?? ''}
             onSave={(value) => setSerials({ ...serials, [line.id]: value })}
             onClose={() => setScanning(null)}
+            onMake={
+              unnumbered(line.id) > 0
+                ? () => {
+                    setScanning(null)
+                    setStickers({ lineId: line.id })
+                  }
+                : undefined
+            }
+          />
+        ) : null}
+        {sticking?.variantId ? (
+          <StickersDialog
+            product={{
+              variantId: sticking.variantId,
+              title: sticking.productTitle,
+              variantTitle: sticking.variantTitle,
+            }}
+            max={unnumbered(sticking.id)}
+            lineId={sticking.id}
+            made={stickers?.again}
+            onMade={(made) => numbers.add(sticking.id, made)}
+            onClose={() => setStickers(null)}
+            onScan={() => {
+              setStickers(null)
+              setScanning(sticking.id)
+            }}
           />
         ) : null}
       </DialogContent>

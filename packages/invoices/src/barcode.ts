@@ -118,8 +118,14 @@ const CODE_B = 100
 const CODE_C = 99
 const STOP = 106
 
+/**
+ * `short` also packs 4 or 5 digits at the end of the text in pairs (subset C), as the standard
+ * advises: a symbol less for a number like VEIL-00001, so it fits a small sticker.
+ */
+export type Code128Options = { short?: boolean | undefined }
+
 /** Symbol values for `text`, start and check included, stop excluded. */
-export function code128Values(text: string): number[] {
+export function code128Values(text: string, { short = false }: Code128Options = {}): number[] {
   const chars = [...text]
   for (const ch of chars) {
     const c = ch.charCodeAt(0)
@@ -136,7 +142,7 @@ export function code128Values(text: string): number[] {
   let i = 0
   while (i < chars.length) {
     const run = digitsAt(i)
-    if (set === 'B' && run >= 6) {
+    if (set === 'B' && (run >= 6 || (short && run >= 4 && i + run === chars.length))) {
       // Switch to C for an even run of digits; an odd leftover stays in B first.
       if (run % 2 === 1) {
         values.push((chars[i] ?? ' ').charCodeAt(0) - 32)
@@ -168,6 +174,8 @@ export function code128Values(text: string): number[] {
  * Alternating bar and space widths in modules, starting with a bar, for the
  * whole symbol including the stop pattern.
  */
-export function code128Widths(text: string): number[] {
-  return [...code128Values(text), STOP].flatMap((v) => [...(PATTERNS[v] ?? '')].map(Number))
+export function code128Widths(text: string, options?: Code128Options): number[] {
+  return [...code128Values(text, options), STOP].flatMap((v) =>
+    [...(PATTERNS[v] ?? '')].map(Number),
+  )
 }

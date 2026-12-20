@@ -545,6 +545,12 @@ export {
   trackedVariants,
 } from './serials/list'
 export { findSerial, serialUnitDetail } from './serials/lookup'
+export {
+  makeSerialNumbers,
+  numbersForReceiving,
+  numbersToPrint,
+  serialNumberPlan,
+} from './serials/numbers'
 export { type PackSerials, serialsForParcel } from './serials/pack'
 export { checkPackScan, packingSerials } from './serials/pack-check'
 export { unitsForReturn } from './serials/returned'
