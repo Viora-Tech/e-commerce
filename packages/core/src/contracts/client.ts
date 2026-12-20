@@ -180,7 +180,7 @@ export const CONTRACT_TEMPLATES = [
     key: 'supply',
     name: 'Supply agreement',
     body: `1. Supply
-{store} supplies the products in the price list to {company}.
+{store} supplies products to {company} at the prices both sides have agreed.
 
 2. Payment
 Each invoice is paid {payment}.

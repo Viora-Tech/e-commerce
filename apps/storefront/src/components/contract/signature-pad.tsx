@@ -91,7 +91,7 @@ export default function SignaturePad({
       <p
         id="contract-signature-note"
         role={error ? 'alert' : undefined}
-        className={`text-[0.8125rem] ${error ? 'text-ck-danger' : 'text-ck-muted'}`}
+        className={`scroll-mb-48 text-[0.8125rem] ${error ? 'text-ck-danger' : 'text-ck-muted'}`}
       >
         {error ?? help}
       </p>

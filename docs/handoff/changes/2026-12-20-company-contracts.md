@@ -47,6 +47,9 @@ admin yet.
   signed contract; the trigger allows clearing the email, IP address and device. The owner decides.
 - Nobody is notified yet when a contract is signed or a change is asked for; it shows on the contract.
 
+- Pressing Sign with no signature or no tick moves to what is missing, with its message above the
+  bottom bar (it was hidden behind the bar on a phone).
+
 ## Where
 
 Core `packages/core/src/contracts/` · API `packages/api/src/routers/company-contracts.ts` · PDF

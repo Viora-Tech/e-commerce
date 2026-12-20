@@ -43,7 +43,11 @@ export default function ContractSignForm({
     setTried(true)
     setFailed(null)
     if (name.trim().length < 2) return form.current?.querySelector('input')?.focus()
-    if (!signatureDrawn(signature) || !agreed) return
+    if (!signatureDrawn(signature)) {
+      const note = form.current?.querySelector('#contract-signature-note')
+      return note?.scrollIntoView({ block: 'nearest' })
+    }
+    if (!agreed) return form.current?.querySelector<HTMLInputElement>('#contract-agree')?.focus()
     setBusy(true)
     const r = await signContractAction(token, {
       name,
@@ -90,12 +94,13 @@ export default function ContractSignForm({
         <div className="flex flex-col gap-2">
           <label className="flex cursor-pointer items-start gap-3 py-1">
             <input
+              id="contract-agree"
               type="checkbox"
               checked={agreed}
               aria-invalid={agreeError ? true : undefined}
               aria-describedby={agreeError ? 'contract-agree-error' : undefined}
               onChange={(e) => setAgreed(e.target.checked)}
-              className="size-5 shrink-0 accent-ck-accent-lift"
+              className="size-5 shrink-0 scroll-mb-56 accent-ck-accent-lift"
             />
             <span>{copy.agree(contract.companyName)}</span>
           </label>
