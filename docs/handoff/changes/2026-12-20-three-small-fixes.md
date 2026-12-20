@@ -12,9 +12,13 @@
 - Shown as an alert by the button pressed: product cards (both themes), the sticky bar, the
   accessories list, the cart drawer's suggestions, extras and gift, and the chat's product card.
 - Imported themes: `/cart/add` answers 422 with `status`, `message` and `description`, as Shopify
-  does. The live theme shows it itself on the product page. Its product cards and sticky bar have
-  no place for it and post the form for real, so the shim (`lib/liquid-shim.ts`) shows the reason
-  in that form instead of reloading the page. No theme file changed.
+  does. The live theme shows it itself on the product page. Its product cards and sticky bar post
+  their form for real (our renderer gives it the address `/theme-actions/cart-add`, so the theme's
+  script leaves it alone): the page comes back and the shim (`lib/liquid-shim.ts`) shows the reason
+  in the form of that product, or as a note at the foot of the screen when the form is gone or out
+  of sight until hovered. No theme file changed.
+- A theme that sends several products at once as a form (`items[0][id]`, the live theme's ticked
+  accessories) now adds them all; before, nothing was added, the main product included.
 
 ## A product's own pre-order settings reach the Google and Meta feeds
 

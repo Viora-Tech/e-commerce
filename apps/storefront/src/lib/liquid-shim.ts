@@ -42,7 +42,7 @@
 
 import { VIDEO_FALLBACK_SCRIPT } from './liquid-video-fallback'
 
-/** Why a plain `/cart/add` form post was refused, for the page it goes back to (a minute). */
+/** Why a plain `/cart/add` form post was refused, as `<variant id of the form>|<reason>`, for the page it goes back to (a minute). */
 export const CART_REFUSED_COOKIE = 'wc_cart_refused'
 
 export type LiquidShimConfig = {
@@ -212,7 +212,17 @@ const SHIM = `(function () {
     p.setAttribute('role', 'alert');
     p.style.cssText = 'margin:0.5rem 0 0;flex-basis:100%;font-size:0.875rem;line-height:1.4;font-weight:600;color:inherit';
     p.textContent = text;
-    form.appendChild(p);
+    if (form) form.appendChild(p);
+    // No form any more, or a card that keeps its button out of sight until it is pointed at: a note at the foot of the screen.
+    if (!form || (p.checkVisibility && !p.checkVisibility({ opacityProperty: true, visibilityProperty: true }))) {
+      p.style.cssText = 'position:fixed;left:50%;bottom:1.5rem;transform:translateX(-50%);z-index:2147483000;margin:0;width:max-content;max-width:calc(100vw - 2rem);padding:0.75rem 1rem;border-radius:0.5rem;background:#111;color:#fff;font-size:0.875rem;line-height:1.4;font-weight:600;box-shadow:0 0.5rem 1.5rem rgba(0,0,0,0.25)';
+      document.body.appendChild(p);
+      setTimeout(function () { p.remove(); }, 8000);
+    }
+  }
+  // The theme writes /cart/add; our renderer turns it into our own address.
+  function addsToCart(form) {
+    return /\\/(cart\\/add(\\.js)?|theme-actions\\/cart-add)(\\?|$)/.test(form.getAttribute('action') || '');
   }
   var FormType = window.HTMLFormElement;
   if (FormType) {
@@ -220,7 +230,7 @@ const SHIM = `(function () {
     FormType.prototype.submit = function () {
       var text = refused;
       refused = null;
-      if (text && /\\/cart\\/add(\\.js)?(\\?|$)/.test(this.getAttribute('action') || '')) return showRefusal(this, text);
+      if (text && addsToCart(this)) return showRefusal(this, text);
       return submitForm.call(this);
     };
   }
@@ -228,10 +238,16 @@ const SHIM = `(function () {
     var kept = /(?:^|; )__COOKIE__=([^;]*)/.exec(document.cookie);
     if (!kept) return;
     document.cookie = '__COOKIE__=; path=/; max-age=0';
-    var form = document.querySelector('main form[action*="/cart/add"]') || document.querySelector('form[action*="/cart/add"]');
-    if (!form) return;
-    try { showRefusal(form, decodeURIComponent(kept[1])); } catch (e) { return; }
-    if (form.scrollIntoView) form.scrollIntoView({ block: 'center' });
+    var text;
+    try { text = decodeURIComponent(kept[1]); } catch (e) { return; }
+    // The form of the product that was refused: a list has one per card.
+    var cut = text.indexOf('|');
+    var form = Array.prototype.slice.call(document.forms).filter(function (f) {
+      var id = f.querySelector('[name="id"]');
+      return addsToCart(f) && id && id.value === text.slice(0, cut);
+    })[0];
+    showRefusal(form, text.slice(cut + 1));
+    if (form && form.scrollIntoView) form.scrollIntoView({ block: 'center' });
   }
   function addToCart(init) {
     clearRefusal();

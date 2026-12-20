@@ -92,9 +92,9 @@ describe('addLineAction', () => {
 })
 
 describe('an imported theme’s /cart/add', () => {
-  const post = (accept: string) => {
+  const post = (accept: string, fields: Record<string, string> = { id: '123' }) => {
     const form = new FormData()
-    form.set('id', '123')
+    for (const [name, value] of Object.entries(fields)) form.set(name, value)
     return POST(
       new Request('https://shop.example/theme-actions/cart-add', {
         method: 'POST',
@@ -104,6 +104,17 @@ describe('an imported theme’s /cart/add', () => {
       { params: Promise.resolve({ storeId: 's1', action: 'cart-add' }) },
     )
   }
+
+  it('adds a product with its ticked accessories, sent together', async () => {
+    const res = await post('application/json', {
+      'items[0][id]': '123',
+      'items[0][quantity]': '2',
+      'items[1][id]': '456',
+      'items[1][quantity]': '1',
+    })
+    expect(res.status).toBe(200)
+    expect(m.add.mock.calls.map((c) => c[3])).toEqual([2, 1])
+  })
 
   it('answers its script as Shopify does: 422 with the reason', async () => {
     m.add.mockRejectedValue(new OutOfStock('v1'))
@@ -126,7 +137,7 @@ describe('an imported theme’s /cart/add', () => {
     expect(res.status).toBe(303)
     expect(res.headers.get('location')).toBe('/products/claw')
     expect(decodeURIComponent(res.headers.get('set-cookie') ?? '')).toMatch(
-      /^wc_cart_refused=.*sold out.*; Path=\/; Max-Age=60; SameSite=Lax$/,
+      /^wc_cart_refused=123\|.*sold out.*; Path=\/; Max-Age=60; SameSite=Lax$/,
     )
   })
 })

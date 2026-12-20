@@ -25,7 +25,7 @@ beforeEach(() => {
   win.__commerceShim = undefined
   window.fetch = answer
   document.body.innerHTML =
-    '<main><form id="card" action="/cart/add"><button>Add</button></form><form id="search" action="/search"></form></main>'
+    '<main><form id="other" action="/theme-actions/cart-add"><input name="id" value="11"></form><form id="card" action="/theme-actions/cart-add"><input name="id" value="22"><button>Add</button></form><form id="search" action="/search"></form></main>'
   new Function('window', 'location', liquidShim({ askConsent: false }))(win, window.location)
 })
 const form = (id: string) => document.getElementById(id) as HTMLFormElement
@@ -60,10 +60,18 @@ describe('a refused add to cart', () => {
 
   it('shows the reason once after a plain form post came back', async () => {
     // biome-ignore lint/suspicious/noDocumentCookie: the shim reads the plain cookie the route set
-    document.cookie = `wc_cart_refused=${encodeURIComponent(REASON)}; path=/`
+    document.cookie = `wc_cart_refused=${encodeURIComponent(`22|${REASON}`)}; path=/`
     await win.__commerceBootTheme?.()
     expect(form('card').contains(shown())).toBe(true)
     expect(shown()?.textContent).toBe(REASON)
     expect(document.cookie).not.toContain('wc_cart_refused')
+  })
+
+  it('still says it when the page came back without that form (sold out now)', async () => {
+    // biome-ignore lint/suspicious/noDocumentCookie: the shim reads the plain cookie the route set
+    document.cookie = `wc_cart_refused=${encodeURIComponent(`99|${REASON}`)}; path=/`
+    await win.__commerceBootTheme?.()
+    expect(shown()?.parentElement).toBe(document.body)
+    expect(shown()?.textContent).toBe(REASON)
   })
 })
