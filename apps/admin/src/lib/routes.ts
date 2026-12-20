@@ -171,6 +171,9 @@ export const routes = {
     /** Customers › Companies: businesses that buy from the store (B2B, 30 Nov 2026). */
     companies: () => '/customers/companies',
     company: (companyId: string) => `/customers/companies/${id(companyId)}`,
+    newContract: (companyId: string) => `/customers/companies/${id(companyId)}/contracts/new`,
+    contract: (companyId: string, contractId: string) =>
+      `/customers/companies/${id(companyId)}/contracts/${id(contractId)}`,
   },
 
   content: {

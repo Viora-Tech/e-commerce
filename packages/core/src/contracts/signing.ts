@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: company contracts, the company's side — contractForToken, markContractViewed, signContract, askContractChange
+/** SOURCE OF TRUTH: company contracts, the company's side — contractForToken, markContractViewed, signContract, askContractChange, contractTimeLabel
  * WHAT:  What a private link opens, and the three things the person holding it can do: be noted as
  *        having opened it, sign it, or ask for a change.
  * WHY:   The link is the only proof of who is there, so a wrong, replaced, cancelled or expired one
@@ -6,7 +6,9 @@
  *        a double press signs once, and a page left open cannot sign another version.
  *        Signing never places an order.
  */
-import { companyContract, companyContractEvent } from '@commerce/db'
+
+import { formatInZone } from '@commerce/dates'
+import { companyContract, companyContractEvent, store } from '@commerce/db'
 import { and, count, eq, gt, gte } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import {
@@ -48,6 +50,19 @@ async function byToken(
 
 const linkGone = (ctx: StoreContext) =>
   new ContractError('CONTRACT_LINK_GONE', 'This link no longer works', ctx.storeId)
+
+/** "19 Dec 2026, 10:42 am" where the store is: when a contract was signed, on every copy of it. */
+export async function contractTimeLabel(ctx: StoreContext, at: Date): Promise<string> {
+  const [row] = await ctx.tx
+    .select({ timezone: store.timezone })
+    .from(store)
+    .where(eq(store.id, ctx.storeId))
+  return formatInZone(
+    at,
+    { dateStyle: 'medium', timeStyle: 'short' },
+    { timeZone: row?.timezone ?? 'Asia/Kolkata' },
+  )
+}
 
 type ContractSigned = { name: string; signature: Signature; at: Date }
 

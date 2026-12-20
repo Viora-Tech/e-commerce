@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: ContractSettingsSchema, parseContractSettings, contractsOn, requireContracts
+/** SOURCE OF TRUTH: contractsOn, requireContracts
  * WHAT:  Whether this store uses contracts with companies, kept in `store.preferences.contracts`.
  *        Off unless it says `{ "enabled": true }`.
  * WHY:   With it off, the company page, the API and the signing link behave as if the feature did
@@ -12,9 +12,9 @@ import type { StoreContext } from '../context'
 import { ContractError } from './errors'
 
 const ContractSettingsSchema = z.object({ enabled: z.boolean().default(false) })
-export type ContractSettings = z.infer<typeof ContractSettingsSchema>
+type ContractSettings = z.infer<typeof ContractSettingsSchema>
 
-export function parseContractSettings(preferences: unknown): ContractSettings {
+function parseContractSettings(preferences: unknown): ContractSettings {
   const raw =
     preferences && typeof preferences === 'object'
       ? (preferences as { contracts?: unknown }).contracts

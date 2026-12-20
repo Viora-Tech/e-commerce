@@ -1,16 +1,18 @@
 'use client'
 
-import { Plus, X } from '@commerce/ui/icons'
+import { FileEdit, Plus, Trash2, X } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import CustomerAvatar from '@/components/customers/customer-avatar'
 import CustomerPicker, { type PickedCustomer } from '@/components/customers/customer-picker'
+import ActionMenu from '@/components/layout/action-menu'
 import DataCard from '@/components/layout/data-card'
 import EmptyState from '@/components/layout/empty-state'
 import FormDialog from '@/components/layout/form-dialog'
 import Link from '@/components/layout/link'
 import { companyPageContent } from '@/data/companies'
+import { companyContractsContent } from '@/data/contracts'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
@@ -19,13 +21,20 @@ import type { CompanyDetail } from './company-types'
 
 type CompanyContactsCardProps = {
   company: CompanyDetail
+  /** The contacts who sign contracts; null while the store does not use contracts. */
+  signerIds?: string[] | null
   onChanged: () => void
 }
 
 /** The customers who buy for the company, each a link, with Add contact and remove. */
-export default function CompanyContactsCard({ company, onChanged }: CompanyContactsCardProps) {
+export default function CompanyContactsCard({
+  company,
+  signerIds = null,
+  onChanged,
+}: CompanyContactsCardProps) {
   // Hooks
   const { contacts: copy } = useCopy(companyPageContent)
+  const { contacts: signing } = useCopy(companyContractsContent)
   const [adding, setAdding] = useState(false)
   const [picked, setPicked] = useState<PickedCustomer | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -64,6 +73,19 @@ export default function CompanyContactsCard({ company, onChanged }: CompanyConta
     }
   }
 
+  const handleSigner = async (customerId: string, signs: boolean) => {
+    setBusy(customerId)
+    try {
+      await api.companyContracts.setSigner({ companyId: company.id, customerId, signs })
+      toast.success(signing.changed)
+      onChanged()
+    } catch (err) {
+      toast.error(errorText(err, signing.failed))
+    } finally {
+      setBusy(null)
+    }
+  }
+
   // Render logic
   const contacts = company.contacts
 
@@ -85,6 +107,7 @@ export default function CompanyContactsCard({ company, onChanged }: CompanyConta
         <ul className="flex flex-col divide-y divide-border">
           {contacts.map((c) => {
             const label = c.name || c.email || copy.unnamed
+            const signs = signerIds?.includes(c.id) ?? false
             return (
               <li key={c.id} className="flex items-center gap-3 px-4 py-3">
                 <CustomerAvatar name={c.name} email={c.email} className="size-8 text-caption" />
@@ -100,18 +123,39 @@ export default function CompanyContactsCard({ company, onChanged }: CompanyConta
                   ) : null}
                 </span>
                 <span className="shrink-0 text-caption text-muted-foreground tabular-nums">
-                  {copy.orders(c.orderCount)}
+                  {signerIds ? (signs ? signing.signs : null) : copy.orders(c.orderCount)}
                 </span>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={copy.remove(label)}
-                  loading={busy === c.id}
-                  disabled={busy !== null}
-                  onClick={() => handleRemove(c.id)}
-                >
-                  <X />
-                </Button>
+                {signerIds ? (
+                  <ActionMenu
+                    label={signing.actions(label)}
+                    disabled={busy !== null}
+                    loading={busy === c.id}
+                    items={[
+                      {
+                        label: signs ? signing.stopSigner : signing.makeSigner,
+                        icon: signs ? X : FileEdit,
+                        onSelect: () => handleSigner(c.id, !signs),
+                      },
+                      {
+                        label: signing.remove,
+                        icon: Trash2,
+                        destructive: true,
+                        onSelect: () => handleRemove(c.id),
+                      },
+                    ]}
+                  />
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={copy.remove(label)}
+                    loading={busy === c.id}
+                    disabled={busy !== null}
+                    onClick={() => handleRemove(c.id)}
+                  >
+                    <X />
+                  </Button>
+                )}
               </li>
             )
           })}

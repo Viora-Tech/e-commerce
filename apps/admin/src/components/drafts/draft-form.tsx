@@ -12,6 +12,7 @@ import { toast } from 'sonner'
 import DraftActionsCard from '@/components/drafts/draft-actions-card'
 import DraftAddressCard from '@/components/drafts/draft-address-card'
 import DraftBillingCard from '@/components/drafts/draft-billing-card'
+import DraftContractNote from '@/components/drafts/draft-contract-note'
 import { useCountryName } from '@/components/drafts/draft-country-name'
 import DraftCustomerCard from '@/components/drafts/draft-customer-card'
 import {
@@ -34,6 +35,7 @@ import DraftMarketNote from '@/components/drafts/draft-market-note'
 import DraftProductsCard from '@/components/drafts/draft-products-card'
 import DraftStoreCreditCard from '@/components/drafts/draft-store-credit-card'
 import DraftTotalsCard from '@/components/drafts/draft-totals-card'
+import { useDraftContract } from '@/components/drafts/use-draft-contract'
 import { useDraftMarket } from '@/components/drafts/use-draft-market'
 import ActionMenu from '@/components/layout/action-menu'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
@@ -106,6 +108,10 @@ export default function DraftForm({ draft, invoiceSent = false, initial }: Draft
   useEffect(() => {
     if (number !== null) document.title = copy.editTitle(number)
   }, [number, copy])
+  // A new draft for a company with a signed contract starts with its terms and prices.
+  const contract = useDraftContract(draft === null, form, (next) =>
+    setForm((f) => patchDraft(f, next)),
+  )
   const [resetKey, setResetKey] = useState(0)
   const [sent, setSent] = useState(invoiceSent)
 
@@ -357,6 +363,7 @@ export default function DraftForm({ draft, invoiceSent = false, initial }: Draft
         side={
           <>
             <DraftCustomerCard form={form} onChange={patch} />
+            {contract ? <DraftContractNote contract={contract} /> : null}
             <DraftStoreCreditCard
               customerId={form.customerId}
               totalPaise={totalPaise}

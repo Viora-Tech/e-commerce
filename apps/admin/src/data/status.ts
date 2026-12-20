@@ -18,6 +18,7 @@ import { appsContent } from '@/data/apps'
 import { backInStockContent } from '@/data/back-in-stock'
 import { blogListContent } from '@/data/blog'
 import { collectionsListContent } from '@/data/collections'
+import { contractsContent } from '@/data/contracts'
 import { customerDetailContent } from '@/data/customers'
 import { type DiscountLifecycle, discountsContent } from '@/data/discounts'
 import { abandonedContent, draftsContent } from '@/data/drafts'
@@ -304,6 +305,13 @@ const STATUS = {
     vip: entry(customerDetailContent.badges.vip, 'info'),
     active: entry('Active', 'success'),
     inactive: entry('Inactive', 'neutral'),
+  },
+  /** Contracts with companies: grey draft, waiting, read, signed. */
+  contract: {
+    draft: entry(contractsContent.status.draft, 'neutral'),
+    sent: entry(contractsContent.status.sent, 'pending'),
+    viewed: entry(contractsContent.status.viewed, 'info'),
+    signed: entry(contractsContent.status.signed, 'success'),
   },
   /** Marketing campaigns. */
   campaign: {

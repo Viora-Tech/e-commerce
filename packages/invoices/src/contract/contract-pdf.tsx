@@ -83,13 +83,7 @@ function Heading({ children }: { children: string }) {
 const itemName = (l: { title: string; variantTitle: string | null }) =>
   [l.title, l.variantTitle].filter(Boolean).join(' / ')
 
-export default function ContractPdf({
-  sheet,
-  fontFamily,
-}: {
-  sheet: ContractSheet
-  fontFamily: string[]
-}) {
+function ContractPdf({ sheet, fontFamily }: { sheet: ContractSheet; fontFamily: string[] }) {
   const { snapshot: s, signed } = sheet
   const summary = [
     { label: 'Between', value: `${s.storeName} and ${s.companyName}` },

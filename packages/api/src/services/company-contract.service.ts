@@ -5,6 +5,7 @@ import {
   contractInForce,
   contractSignerIds,
   contractsOn,
+  contractTimeLabel,
   type DeliverOptions,
   deliverEmailTo,
   earlierContractTexts,
@@ -152,18 +153,13 @@ export async function sendContractEmail(
 export async function signedContractPdf(ctx: StoreContext, id: string) {
   const c = await getContract(ctx, id)
   if (!c?.snapshot || c.status !== 'signed' || !c.signature || !c.signedAt) return null
-  const { timezone } = await storeZone(ctx)
   const bytes = await renderContractToBuffer({
     snapshot: c.snapshot,
     sha256: c.snapshotSha256,
     signed: {
       name: c.signedName ?? '',
       signature: c.signature,
-      atLabel: formatInZone(
-        c.signedAt,
-        { dateStyle: 'medium', timeStyle: 'short' },
-        { timeZone: timezone },
-      ),
+      atLabel: await contractTimeLabel(ctx, c.signedAt),
       ip: c.signedIp,
       device: c.signedUserAgent,
     },

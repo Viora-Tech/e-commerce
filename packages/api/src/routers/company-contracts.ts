@@ -6,6 +6,7 @@ import {
   ContractError,
   cancelContract,
   contractDraftTerms,
+  contractInForce,
   contractsOn,
   deleteContract,
   getContract,
@@ -63,7 +64,10 @@ export const companyContractsRouter = {
     .input(ById)
     .handler(async ({ context, input }) => {
       const ctx = storeContext(context)
-      return (await contractsOn(ctx)) ? getContract(ctx, input.id) : null
+      const contract = (await contractsOn(ctx)) ? await getContract(ctx, input.id) : null
+      if (!contract) return null
+      const inForce = (await contractInForce(ctx, contract.companyId))?.id === contract.id
+      return { ...contract, inForce }
     }),
 
   /** What the company would read if this contract were sent now; nothing is saved. */
