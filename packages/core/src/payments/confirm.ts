@@ -1,6 +1,6 @@
 import { order, orderNote, payment } from '@commerce/db'
 import type { ClientConfirmation, PaymentProvider, PaymentStatus } from '@commerce/payments'
-import { and, eq, isNull, ne, notInArray } from 'drizzle-orm'
+import { and, desc, eq, isNull, ne, notInArray } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { captureHeldStoreCredit } from '../customers/store-credit-checkout'
 import { OutOfStock } from '../errors'
@@ -9,6 +9,7 @@ import { recomputeOrderStatuses } from '../order/recompute'
 import { assertOrderInStore } from '../order/store-scope'
 import { insertOutboxEvent } from '../outbox/write'
 import { gatewayAmountShort } from './presentment-charge'
+import { returnedWhy } from './returned-unpaid'
 import { isSplitTender, SPLIT_TENDER_PROVIDERS } from './split-tender'
 import { nextPaymentStatus } from './transitions'
 
@@ -225,6 +226,25 @@ export async function applyPaymentStatus(
     })
   }
 
+  // The shopper came back from this try unpaid and checked out again for another amount, or with
+  // cash on delivery (order/checkout-reopen.ts): this money is for the old checkout, so it goes
+  // back. The same amount online still pays the order.
+  if (
+    (next === 'captured' || next === 'authorized') &&
+    p.purpose === 'order' &&
+    !refundNeeded &&
+    returnedWhy(p.error) !== null &&
+    (await replacedByAnother(ctx, p))
+  ) {
+    refundNeeded = true
+    await ctx.tx.insert(orderNote).values({
+      storeId: ctx.storeId,
+      orderId: p.orderId,
+      body: LATE_RETURNED_NOTE,
+      author: 'system',
+    })
+  }
+
   // Unpaid checkouts as drafts: the money (or, on a manual-capture store, the authorisation) is
   // what turns the shopper's draft into a numbered order, here, under the order lock, so a
   // duplicate webhook finds it already converted. Goods gone since the hold lapsed: the money
@@ -266,6 +286,31 @@ export async function applyPaymentStatus(
     becameCaptured: next === 'captured' && !refundNeeded,
     refundNeeded,
   }
+}
+
+/** Timeline line when a try the shopper had come back from unpaid was paid after all. */
+export const LATE_RETURNED_NOTE =
+  'An earlier payment arrived after the shopper had checked out again another way. It was not used for this order: refund that payment to the shopper.'
+
+/** A newer try asks for cash, or for another amount than this one did. */
+async function replacedByAnother(
+  ctx: StoreContext,
+  p: typeof payment.$inferSelect,
+): Promise<boolean> {
+  const [newest] = await ctx.tx
+    .select({ id: payment.id, provider: payment.provider, amountPaise: payment.amountPaise })
+    .from(payment)
+    .where(
+      and(
+        eq(payment.orderId, p.orderId),
+        eq(payment.purpose, 'order'),
+        notInArray(payment.provider, [...SPLIT_TENDER_PROVIDERS]),
+      ),
+    )
+    .orderBy(desc(payment.attempt), desc(payment.id))
+    .limit(1)
+  if (!newest || newest.id === p.id) return false
+  return newest.provider === 'cod' || newest.amountPaise !== p.amountPaise
 }
 
 /** Written on each gateway try a take-over stops; a capture on one later is refunded. */

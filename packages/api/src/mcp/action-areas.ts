@@ -15,6 +15,7 @@ export const NAMESPACE_AREA: Record<string, ApiArea> = {
   gstInvoicesProducts: 'products',
   customers: 'customers',
   companies: 'customers',
+  companyContracts: 'customers',
   customerPrivacy: 'customers',
   storeCredit: 'customers',
   loyalty: 'customers',

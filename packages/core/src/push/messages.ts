@@ -12,6 +12,7 @@ import {
 } from '@commerce/db'
 import { formatMoney } from '@commerce/money'
 import { eq } from 'drizzle-orm'
+import { contractAlert, isContractEvent } from '../contracts/staff-alert'
 import { previewOf } from '../inbox/rules'
 import type { PushAlert } from '../member-account/alert-prefs'
 import type { OutboxPayload } from '../outbox/types'
@@ -188,6 +189,19 @@ export async function pushMessageForRow(
   const [row] = await tx.select().from(outboxEvent).where(eq(outboxEvent.id, outboxId))
   if (!row) return null
   const payload = row.payload as OutboxPayload
+  if (isContractEvent(row.type)) {
+    const news = await contractAlert({ tx, storeId: row.storeId }, row.type, payload)
+    return (
+      news && {
+        alert: 'contractUpdate',
+        title: line(news.title),
+        body: line(news.body.replace(/\s+/g, ' ')),
+        url: news.url,
+        tag: `contract-${news.contractId}`,
+        audience: { kind: 'role', permission: permissions.CUSTOMERS_READ },
+      }
+    )
+  }
   switch (row.type) {
     case 'order.placed':
       return newOrder(tx, payload)

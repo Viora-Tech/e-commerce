@@ -6,7 +6,8 @@
  *   2. tsc on the packages they are in and every workspace package that depends on them
  *      (incremental: a second run on the same package only rechecks what changed);
  *   3. vitest `related` in each package: only the tests that import a changed file;
- *   4. the component structure checker, when a .tsx changed.
+ *   4. the plain-control check (shadcn parts) and the component structure checker, when a
+ *      .tsx changed.
  * `--no-test` skips step 3. The full `bun run lint`, `typecheck`, `test` and build still run
  * once on dev before a release (docs/handoff: "Test on dev").
  */
@@ -122,6 +123,7 @@ function main(): number {
   }
 
   if (files.some((f) => f.endsWith('.tsx'))) {
+    if (!run('shadcn parts', 'bun', ['scripts/check-plain-elements.ts'])) return 1
     if (!run('component structure', 'bun', ['scripts/check-components.ts'])) return 1
   }
   console.log('\nAll checks for the changed files passed.')

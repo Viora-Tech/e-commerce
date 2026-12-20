@@ -82,12 +82,12 @@ export function hashGiftCardCode(storeId: string, code: string): string {
 }
 
 /** Today in the store's time zone, which is when a card's `expires_on` day ends. */
-export async function storeToday(ctx: StoreContext): Promise<string> {
+export async function storeToday(ctx: StoreContext, now = new Date()): Promise<string> {
   const [s] = await ctx.tx
     .select({ timezone: store.timezone })
     .from(store)
     .where(eq(store.id, ctx.storeId))
-  return dateInZone(new Date(), s?.timezone ?? 'Asia/Kolkata')
+  return dateInZone(now, s?.timezone ?? 'Asia/Kolkata')
 }
 
 export type IssueGiftCardInput = {

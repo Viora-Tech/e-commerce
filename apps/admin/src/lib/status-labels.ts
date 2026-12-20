@@ -1,3 +1,4 @@
+import { contractsContent } from '@/data/contracts'
 import { homeContent } from '@/data/home'
 import { orderDetailContent } from '@/data/order-detail'
 import { ordersContent } from '@/data/orders'
@@ -24,6 +25,7 @@ const SOURCES: readonly unknown[] = [
   homeContent,
   shopifyImportContent,
   serialsContent,
+  contractsContent,
 ]
 
 function collect(en: unknown, local: unknown, into: Map<string, string>) {

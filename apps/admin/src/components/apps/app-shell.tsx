@@ -76,6 +76,8 @@ export default async function AppShell({
   const locale = await getLocale()
   const section = active.split('/')[0] ?? ''
   const showNav = tabs.length >= 2
+  // On the page that fixes it, the button would open the page already on screen.
+  const fixAway = fixHref === hrefFor(appId, active) ? undefined : fixHref
   const pillText = statusPill
     ? statusPill.at
       ? `${statusPill.label} ${formatAgo(statusPill.at, new Date(), locale)}`
@@ -125,8 +127,8 @@ export default async function AppShell({
                 >
                   {copy.viewGuide}
                 </Button>
-                {fixHref ? (
-                  <Button nativeButton={false} render={<Link href={fixHref} />}>
+                {fixAway ? (
+                  <Button nativeButton={false} render={<Link href={fixAway} />}>
                     {status === 'error'
                       ? problem && /run it again/i.test(problem)
                         ? copy.errorBanner.runAgain

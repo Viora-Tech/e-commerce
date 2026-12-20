@@ -65,7 +65,9 @@ export function isIsolatedStorePath(pathname: string): boolean {
     pathname.startsWith('/account/') ||
     // The affiliate portal shows payout details: nothing frames it either.
     pathname === '/affiliate' ||
-    pathname.startsWith('/affiliate/')
+    pathname.startsWith('/affiliate/') ||
+    // A company's private contract link (`lib/contract-routing.ts`).
+    pathname.startsWith('/contract/')
   )
 }
 

@@ -31,6 +31,7 @@ import { and, eq, inArray, lt, or, sql } from 'drizzle-orm'
 import { checkoutAddressOtpKey, phoneLoginOtpKey } from '../accounts/otp'
 import { normaliseMobile } from '../accounts/schemas'
 import type { StoreContext } from '../context'
+import { eraseContractSigner } from '../contracts/erase'
 import { decryptCustomerPhone } from '../customers/phone-crypto'
 import { deleteMetafieldsOf } from '../metaobjects/service'
 import { CONTACT_NOTE_PATTERN } from '../order/contact'
@@ -57,6 +58,8 @@ export type AnonymiseResult = {
   ordersKept: number
   /** Orders past the retention period, fully anonymised. */
   ordersErased: number
+  /** Signed contracts kept as proof: name and signature stay, contact details are gone. */
+  contractsKept: number
   addressesDeleted: number
   sessionsEnded: number
   /** Return photo files removed from storage. */
@@ -111,7 +114,8 @@ function retentionCutoff(now: Date): Date {
  * lose the name, address and GSTIN too. Also gone: return photos (links and,
  * through `storage`, the files), courier tracking text and webhook payloads
  * (each scan keeps only its status and time), phone sign-in codes for their
- * number (needs `secret`) and back-in-stock signups for their email or number.
+ * number (needs `secret`) and back-in-stock signups for their email or number. Contracts they
+ * signed for a company stay with the name and signature (`contracts/erase.ts`).
  */
 export async function anonymiseCustomer(
   ctx: StoreContext,
@@ -168,6 +172,9 @@ export async function anonymiseCustomer(
 
   // Extra fields on the customer may hold anything the merchant chose to record about them.
   await deleteMetafieldsOf(tx, 'customer', [id])
+
+  // Contracts they signed for a company stay as proof, without their contact details.
+  const { contractsKept } = await eraseContractSigner(ctx, { customerId: id, email: cu.email }, now)
 
   // Address book: nothing legal hangs on it.
   const addresses = await tx
@@ -407,6 +414,7 @@ export async function anonymiseCustomer(
     customerId: id,
     ordersKept: kept.length,
     ordersErased: old.length,
+    contractsKept,
     addressesDeleted: addresses.length,
     sessionsEnded: sessions.length,
     returnPhotosDeleted,
@@ -420,6 +428,7 @@ export async function anonymiseCustomer(
     detail: {
       ordersKept: result.ordersKept,
       ordersErased: result.ordersErased,
+      contractsKept,
       addressesDeleted: result.addressesDeleted,
       sessionsEnded: result.sessionsEnded,
       returnPhotosDeleted,

@@ -200,7 +200,7 @@ export const dataRequestDetailContent = {
   erase: 'Erase customer data',
   eraseTitle: 'Erase this customer’s personal data?',
   eraseBody:
-    'Name, email, phone, saved addresses and notes are removed and they are signed out everywhere. Orders and GST invoices keep the buyer name, address and GSTIN for as long as the law requires. This cannot be undone.',
+    'Name, email, phone, saved addresses and notes are removed and they are signed out everywhere. Orders and GST invoices keep the buyer name, address and GSTIN for as long as the law requires. A contract they signed for a company keeps their name and signature. This cannot be undone.',
   eraseConfirm: 'Erase data',
   erasedToast: 'Customer data erased and the request is done',
   complete: 'Mark done',

@@ -33,6 +33,8 @@ export const PUSH_OUTBOX_TYPES: ReadonlySet<OutboxEventType> = new Set<OutboxEve
   'channel.sync_failed',
   'meta.access_removed',
   'pixel.connection_failed',
+  'contract.signed',
+  'contract.change_asked',
 ])
 
 /** A push service that is slow or down gets a few tries; a stale push is worth little after that. */

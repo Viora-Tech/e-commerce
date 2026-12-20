@@ -86,6 +86,9 @@ describe('method names', () => {
       ]),
     ).toEqual(['Razorpay', 'Cashfree'])
     expect(processorNames([decentro, cod])).toEqual([])
+    const all = [{ ...razorpay, methods: [...razorpay.methods] }, cashfree, cod]
+    expect(processorNames(all, 'cashfree')).toEqual(['Cashfree'])
+    expect(processorNames(all, 'cod')).toEqual(['Razorpay', 'Cashfree'])
   })
 })
 

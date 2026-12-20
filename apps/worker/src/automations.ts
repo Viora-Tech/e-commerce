@@ -11,6 +11,7 @@ import {
   type AutomationStepJob,
   type AutomationTriggerJob,
   actionResolver,
+  deliverContractAlertRow,
   deliverGatewayAlertRow,
   deliverOwnerAlertRow,
   type EngineDeps,
@@ -97,9 +98,10 @@ export function createAutomationsWorker(connection: IORedis, db: Db, opts: Opts)
       QUEUE_LIMITS.automationsTrigger,
       async (job) =>
         // An owner alert row (80% / 100% of runs, a workflow switched off, a payment gateway that
-        // refused the store's keys) is emailed, not run.
+        // refused the store's keys) or contract news is emailed, not run.
         (await deliverOwnerAlertRow(db, job.data, opts)) ||
-        (await deliverGatewayAlertRow(db, job.data, opts))
+        (await deliverGatewayAlertRow(db, job.data, opts)) ||
+        (await deliverContractAlertRow(db, job.data, opts))
           ? { alert: true }
           : runTriggerJob(db, job.data, stepQueue, log),
     ),

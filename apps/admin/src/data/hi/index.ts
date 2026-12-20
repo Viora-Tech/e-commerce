@@ -59,6 +59,7 @@ import connectAside from './connect-aside'
 import content from './content'
 import contentBlog from './content-blog'
 import contentFiles from './content-files'
+import contracts from './contracts'
 import courierRecharges from './courier-recharges'
 import createShipment from './create-shipment'
 import customData from './custom-data'
@@ -348,6 +349,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...customData,
   ...customerAddresses,
   ...companies,
+  ...contracts,
   ...customers,
   ...customersBulkEdit,
   ...customizeAi,

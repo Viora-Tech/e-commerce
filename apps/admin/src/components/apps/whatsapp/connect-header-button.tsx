@@ -10,8 +10,8 @@ import { api } from '@/lib/api-client'
 import { routes } from '@/lib/routes'
 
 /**
- * The app bar's "Connect WhatsApp" (Figma 928:11811), on every WhatsApp page while the store's
- * WhatsApp is not connected; it opens Settings, where Embedded Signup and the fields live.
+ * The app bar's "Connect WhatsApp" (Figma 928:11811), on every other WhatsApp page while the
+ * store's WhatsApp is not connected; it opens Settings, where Embedded Signup and the fields live.
  */
 export default function WhatsappConnectHeaderButton() {
   // Hooks
@@ -28,15 +28,15 @@ export default function WhatsappConnectHeaderButton() {
       .catch(() => setConnected(undefined))
   }, [pathname])
 
+  // Derived
+  const settingsHref = routes.apps.settings('whatsapp')
+  const onConnectPage = pathname === settingsHref || pathname === routes.apps.connect('whatsapp')
+
   // Early returns
-  if (connected !== false) return null
+  if (connected !== false || onConnectPage) return null
 
   return (
-    <Button
-      variant="outline"
-      nativeButton={false}
-      render={<Link href={routes.apps.page('whatsapp', 'settings')} />}
-    >
+    <Button variant="outline" nativeButton={false} render={<Link href={settingsHref} />}>
       {copy.connectAction}
     </Button>
   )

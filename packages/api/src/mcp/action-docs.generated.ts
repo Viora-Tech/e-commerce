@@ -334,6 +334,29 @@ export const ACTION_DOCS: Record<string, string> = {
     "The store's companies with their contacts, orders and amount spent, searchable by name or GSTIN.",
   'companies.removeContact': 'Unlinks a customer from the company; the customer stays.',
   'companies.update': "Changes a company's details; a field left out stays as it is.",
+  'companyContracts.cancelLink':
+    "Stops a sent contract's link and makes it a draft again; a signed one is refused.",
+  'companyContracts.delete': 'Deletes a contract nobody signed; a signed one is refused.',
+  'companyContracts.draftTerms':
+    "The payment terms and prices a signed contract gives this customer's new draft order; null without one.",
+  'companyContracts.get':
+    'One contract with its frozen copy, signature and history; null when there is none.',
+  'companyContracts.options':
+    "What a new contract can use: the company's contacts and draft orders, price lists and earlier texts.",
+  'companyContracts.overview':
+    "A company's contracts, who signs them, the payment terms in use and when its orders are due.",
+  'companyContracts.pdf': 'The signed copy as a PDF.',
+  'companyContracts.preview':
+    'What the company would read if this contract were sent now; nothing is saved.',
+  'companyContracts.save':
+    'Saves a contract as a draft (a new one without an id); a sent or signed one is refused.',
+  'companyContracts.send':
+    'Emails the contact a private link to read and sign; sending again stops the earlier link.',
+  'companyContracts.setSigner':
+    "Marks a contact as one who signs this company's contracts, or takes that away.",
+  'companyContracts.settings': 'Whether this store uses contracts with companies.',
+  'companyContracts.updateSettings':
+    'Turns contracts with companies on or off; off stops links already sent and deletes nothing.',
   'customerAccounts.saveApp': "Save the merchant's own Google / Apple / Facebook / Truecaller app.",
   'customerPrivacy.allowEmailAgain':
     '"Allow again": email this customer again; only later bounces count towards a new stop.',

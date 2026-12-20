@@ -108,6 +108,7 @@ const SKIP: Record<string, string> = {
   'marketing.campaigns.testSend': 'sends a real message',
   'marketing.campaigns.whatsappTemplates': 'WhatsApp API',
   'giftCards.resend': 'sends a real message',
+  'companyContracts.send': 'sends a real message',
   'shopifyImport.connect': 'Shopify API',
   'shopifyImport.testConnection': 'Shopify API',
   'shopifyImport.createApiRun': 'Shopify API',
@@ -200,6 +201,8 @@ async function merchant(email: string, slug: string) {
       apps: {
         installed: ['affiliates', 'pixels', 'inbox', 'reviews', 'cart-upsell', 'quantity-breaks'],
       },
+      // Contracts with companies ship turned off; on here so its procedures are probed too.
+      preferences: { contracts: { enabled: true } },
     })
     .where(sql`${store.id} = ${s.id}`)
   return { headers, storeId: s.id, organizationId }
@@ -345,6 +348,7 @@ const NAMESPACE_TABLE: Record<string, string> = {
   'analytics.targets': 'analytics_target',
   ai: 'ai_action',
   companies: 'company',
+  companyContracts: 'company_contract',
   cartUpsell: 'cart_drawer',
   quantityBreaks: 'quantity_break_deal',
   serials: 'serial_unit',

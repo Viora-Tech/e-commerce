@@ -2080,6 +2080,13 @@
       "when": 1798960000000,
       "tag": "0312_checkout_phone_code",
       "breakpoints": true
+    },
+    {
+      "idx": 297,
+      "version": "7",
+      "when": 1798970000000,
+      "tag": "0313_company_contracts",
+      "breakpoints": true
     }
   ]
 }

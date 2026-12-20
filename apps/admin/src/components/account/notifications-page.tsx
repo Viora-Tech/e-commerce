@@ -2,11 +2,11 @@
 
 import {
   type AlertChannel,
-  EMAIL_ONLY_ALERTS,
   isPushAlert,
   MEMBER_ALERTS,
   type MemberAlert,
   type MemberAlertPrefsInput,
+  NO_WHATSAPP_ALERTS,
 } from '@commerce/core/member-account'
 import { Label } from '@commerce/ui/shadcn/label'
 import {
@@ -44,15 +44,16 @@ const MESSAGE_WIRED: ReadonlySet<MemberAlert> = new Set([
   'weeklyReport',
   'monthlyReport',
   'bugReports',
+  'contractUpdate',
 ])
 
 /**
  * Whether `alert` can go by `channel` yet: push carries its own list (`PUSH_ALERTS`), and the
- * weekly and monthly reports go by email only (`EMAIL_ONLY_ALERTS`).
+ * reports and contract news have no WhatsApp message (`NO_WHATSAPP_ALERTS`).
  */
 const wired = (alert: MemberAlert, channel: Channel) => {
   if (channel === 'push') return isPushAlert(alert)
-  if (channel === 'whatsapp' && EMAIL_ONLY_ALERTS.has(alert)) return false
+  if (channel === 'whatsapp' && NO_WHATSAPP_ALERTS.has(alert)) return false
   return MESSAGE_WIRED.has(alert)
 }
 /** Whether any channel shown can carry `alert`; none means it is still Coming soon. */
@@ -144,8 +145,12 @@ export default function NotificationsPage() {
     loaded !== null &&
     form !== null &&
     JSON.stringify(form) !== JSON.stringify(formOf(loaded.prefs))
-  // "Your bug reports" only where this server takes bug reports.
-  const shownAlerts = MEMBER_ALERTS.filter((alert) => alert !== 'bugReports' || loaded?.bugReports)
+  // "Your bug reports" only where this server takes them, "Contracts" only while the store uses them.
+  const shownAlerts = MEMBER_ALERTS.filter(
+    (alert) =>
+      (alert !== 'bugReports' || loaded?.bugReports) &&
+      (alert !== 'contractUpdate' || loaded?.contracts),
+  )
   const channels: Channel[] = [
     'email',
     ...(loaded?.whatsappAvailable ? (['whatsapp'] as const) : []),

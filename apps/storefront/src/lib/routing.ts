@@ -1,4 +1,5 @@
 import { indexNowKeyFromPath } from '@commerce/core/indexnow'
+import { CONTRACT_PREFIX, contractInternalPath } from './contract-routing'
 import { CHAT_FRAME_PATH } from './inbox-frame'
 import {
   PORTAL_BASE_HEADER,
@@ -118,7 +119,8 @@ export function routeForStore(storeId: string, pathname: string): Route {
     internal(pathname, PLAIN_PREFIX) ||
     internal(pathname, CHAT_FRAME_PREFIX) ||
     internal(pathname, HONO_PREFIX) ||
-    internal(pathname, PORTAL_PREFIX)
+    internal(pathname, PORTAL_PREFIX) ||
+    internal(pathname, CONTRACT_PREFIX)
   ) {
     return { kind: 'forbidden' }
   }
@@ -130,6 +132,9 @@ export function routeForStore(storeId: string, pathname: string): Route {
   // The affiliate portal (`lib/portal-routing.ts`): its own app, outside the theme.
   const portal = portalPathRest(pathname)
   if (portal !== null) return { kind: 'rewrite', path: portalInternalPath(storeId, portal) }
+  // A company's private contract link (`lib/contract-routing.ts`): outside the theme too.
+  const contract = contractInternalPath(storeId, pathname)
+  if (contract !== null) return { kind: 'rewrite', path: contract }
   if (pathname === CHAT_FRAME_PATH)
     return { kind: 'rewrite', path: `${CHAT_FRAME_PREFIX}/${storeId}` }
   // IndexNow's key file, `/<key>.txt` at the site root (`app/-s/[storeId]/indexnow/[key]`).

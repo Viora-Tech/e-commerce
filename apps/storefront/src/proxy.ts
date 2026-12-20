@@ -7,6 +7,7 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { FEED_FILES } from './data/product-feed'
 import { SEO_FILES } from './data/seo'
 import { CONSENT_PENDING_HEADER } from './lib/consent-cookie'
+import { CONTRACT_HEADERS, isContractPath } from './lib/contract-routing'
 import {
   forwardNonce,
   ISOLATED_FRAME_ANCESTORS,
@@ -207,6 +208,21 @@ async function routeRequest(
 
   const route = routeForStore(storeId, pick.pathname)
   if (route.kind === 'forbidden') return new NextResponse('Not found', { status: 404 })
+
+  // A private contract link (`lib/contract-routing.ts`): outside the theme, the password page, the
+  // theme's redirects and the render queue, whose log would name the link.
+  if (route.kind === 'rewrite' && isContractPath(pick.pathname)) {
+    const headers = new Headers(request.headers)
+    for (const h of DERIVED_HEADERS) headers.delete(h)
+    withNonce(headers)
+    headers.set('x-store-id', storeId)
+    headers.set(MARKET_HEADERS.locale, pick.locale)
+    const url = request.nextUrl.clone()
+    url.pathname = route.path
+    const answer = NextResponse.rewrite(url, { request: { headers } })
+    for (const [name, value] of CONTRACT_HEADERS) answer.headers.set(name, value)
+    return answer
+  }
 
   // The render queue (`lib/render-gate.ts`, `lib/render-admission.ts`): while it is backed up, a
   // prefetch, a crawler and then any visitor is shed rather than joining the line. A crawler gets

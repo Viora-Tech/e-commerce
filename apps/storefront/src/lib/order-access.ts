@@ -13,7 +13,7 @@ import { inStore } from './store-context'
  */
 export async function accessibleOrderId(
   storeId: string,
-  orderNumber: number,
+  orderNumber: number | string,
   token: string | null | undefined,
 ): Promise<string | null> {
   const me = await currentCustomer(storeId)

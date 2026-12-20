@@ -47,14 +47,14 @@ const str = (v: unknown): string =>
   v === null || v === undefined ? '' : typeof v === 'string' ? v : String(v)
 
 /** `success` in the document's sample; anything else is read as not approved. */
-const postSucceeded = (post: SnapmintPost): boolean =>
+export const snapmintPostSucceeded = (post: SnapmintPost): boolean =>
   str(post.status).trim().toLowerCase() === 'success'
 
 /** The event a checksum-verified post describes, before the order status API is asked. */
 export function normaliseSnapmintPost(post: SnapmintPost): WebhookEvent {
   const providerRef = str(post.order_id)
   const snapmintId = str(post.snapmint_id) || null
-  if (postSucceeded(post)) {
+  if (snapmintPostSucceeded(post)) {
     return {
       type: 'payment.captured',
       providerRef,

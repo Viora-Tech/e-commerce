@@ -142,6 +142,10 @@ export const accountContent = {
         label: 'Payment or payout problem',
         help: 'A failed payment, refund or payout that needs you.',
       },
+      contractUpdate: {
+        label: 'Contracts',
+        help: 'When a company signs a contract or asks for a change.',
+      },
       dailySummary: {
         label: 'Daily summary',
         help: 'Orders, sales and what waits to ship, once a day.',

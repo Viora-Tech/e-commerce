@@ -3,8 +3,13 @@
 - `koomerce-*`: how this monorepo works (conventions, checkout and orders, delivery options,
   themes, plugin apps, emails, testing, release flow, and the Medusa-derived commerce patterns).
   Each `SKILL.md` names its sources and the date it was checked against `dev`.
-- The others (`brandkit`, `design-taste-frontend`, `minimalist-ui`, ...) are third-party design
-  skills; see `THIRD_PARTY_NOTICES.md`.
+- From other projects, read in full, shortened and with a "Koomerce first" note on top (20 Dec 2026):
+  `shadcn`, `supabase-postgres-best-practices`, `source-driven-development`, `differential-review`,
+  `web-design-guidelines`. Sources and licences: `THIRD_PARTY_LICENSES.md`. Do not refresh them with
+  `npx skills update`: it would overwrite our notes.
+- Which skill to open for which job is listed in `CLAUDE.md`.
+- The "taste" design skills (Leonxlnx/taste-skill) were removed on 20 Dec 2026: they push looks that
+  go against the approved design.
 - The public pack for merchants, app and theme developers is `skills/` at the repo root.
 
 ## Medusa's own skills

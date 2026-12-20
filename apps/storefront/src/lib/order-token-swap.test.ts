@@ -5,6 +5,15 @@ const TOKEN =
   '0b9f3c1e-7d2a-4f6b-9a8e-1c2d3e4f5a6b.2077000000000.Ab3_x-Yz09Ab3_x-Yz09Ab3_x-Yz09Ab3_x-Yz09Ab3'
 
 describe('orderTokenSwap', () => {
+  it('knows unpaid checkouts (D57) and the way back to checkout', () => {
+    for (const path of ['/checkout/thank-you/D57', '/checkout/pay/D57', '/checkout/back/D57']) {
+      expect(orderTokenSwap(path, `?t=${TOKEN}`)).toMatchObject({
+        cookiePath: path,
+        location: path,
+      })
+    }
+  })
+
   it('moves the thank-you token out of the URL, keeping the rest of the query', () => {
     expect(orderTokenSwap('/checkout/thank-you/1042', `?t=${TOKEN}&balance=busy`)).toEqual({
       token: TOKEN,

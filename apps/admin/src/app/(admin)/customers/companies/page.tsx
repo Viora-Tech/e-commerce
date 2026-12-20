@@ -13,6 +13,7 @@ export default async function Page() {
     orNoStore(undefined),
   )
   if (companies === undefined) redirect(routes.selectStore())
+  const contracts = await call(appRouter.companyContracts.settings, undefined, { context })
 
-  return <CompaniesPage companies={companies} />
+  return <CompaniesPage companies={companies} contractsOn={contracts.enabled} />
 }

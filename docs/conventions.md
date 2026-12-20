@@ -40,6 +40,7 @@ languages"). Sizes are rem, never px.
 'use client'
 
 import { Button } from '@commerce/ui/shadcn/button'
+import { Input } from '@commerce/ui/shadcn/input'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { tagsContent as copy } from '@/data/tags'
@@ -92,7 +93,7 @@ export default function TagsCard({ orderId, tags, onChanged }: TagsCardProps) {
 
   return (
     <div className="flex gap-2">
-      <input value={draft} onChange={(e) => setDraft(e.target.value)} disabled={saving} />
+      <Input value={draft} onChange={(e) => setDraft(e.target.value)} disabled={saving} />
       <Button onClick={handleAdd} disabled={!canAdd}>
         {copy.add}
       </Button>
@@ -126,6 +127,32 @@ code, import types from the barrels (`import type { X }` or `import { type X }`)
 from the pure subpaths that exist for this: `@commerce/core/catalog`, `/permissions`,
 `/segments`, `/navigation`, `/adjustments`, `/emi` and so on. If the value you need has no pure
 subpath yet, move it into one rather than importing the barrel.
+
+## shadcn parts
+
+Controls are shadcn parts from `@commerce/ui/shadcn/<file>` (files in
+`packages/ui/src/components/shadcn/`), not plain HTML. How to put them together: the `shadcn` skill.
+
+| Instead of | Use |
+| --- | --- |
+| `<button>` | `Button` |
+| `<input>`, `<textarea>` | `Input`, `InputGroupInput`, `Textarea` |
+| `<input type="checkbox">` | `Checkbox` (forms), `Switch` (settings) |
+| `<input type="radio">` | `RadioGroup`, `ToggleGroup` |
+| `<select>` | `Select`, `Combobox` |
+| `<label>`, `<table>`, `<dialog>` | `FieldLabel` or `Label`, `Table`, `Dialog` or `Sheet` |
+
+- **Admin:** all of them. **Shop:** tick boxes, radios and selects; its buttons and text fields are its
+  own, to keep the pages light. `packages/blocks` (theme sections) is not checked.
+- `bun run lint:shadcn` fails on a new plain control. The ones from before 20 Dec 2026 are counted
+  in `scripts/plain-elements-baseline.json` and may stay until that screen is worked on. After
+  replacing some, run `bun run lint:shadcn --lower`; it can only lower the counts. A moved or
+  renamed file takes its entry along by hand.
+- On shop pages that load `globals.css`, Tailwind does not read `packages/ui`, so a shadcn part loses
+  classes the shop does not use itself. Set its corners, colours (`ck-*` in checkout), focus ring and
+  touch area in the shop's file (`contract-sign-form.tsx`), and look at it in the browser.
+- Hidden and file inputs are allowed. When a plain control is truly needed, say why in a comment on
+  the line above: `plain-element-ok: <reason>`.
 
 ## Storefront theme CSS (the Zero Drift port exception)
 

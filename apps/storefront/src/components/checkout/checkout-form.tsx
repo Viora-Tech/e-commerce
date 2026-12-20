@@ -14,6 +14,7 @@ import CheckoutPayNote from '@/components/checkout/checkout-pay-note'
 import CheckoutPaymentStep from '@/components/checkout/checkout-payment-step'
 import CheckoutPhoneActions from '@/components/checkout/checkout-phone-actions'
 import CheckoutRepeatNotice from '@/components/checkout/checkout-repeat-notice'
+import CheckoutReturned from '@/components/checkout/checkout-returned'
 import CheckoutReview from '@/components/checkout/checkout-review'
 import CheckoutSoldOut from '@/components/checkout/checkout-sold-out'
 import CheckoutStepper from '@/components/checkout/checkout-stepper'
@@ -133,7 +134,7 @@ export default function CheckoutForm(props: CheckoutFormProps) {
   // Cash on delivery or a transfer to the shop: no gateway takes a card or UPI PIN, so no note.
   const offline = totals.offered.every((m) => m.id === 'cod' || m.id === 'manual')
   const showPayNote = look.branding.trustBadges && !(offline && !totals.coveredByCards)
-  const payNoteNames = totals.coveredByCards ? [] : processorNames(totals.offered)
+  const payNoteNames = totals.coveredByCards ? [] : processorNames(totals.offered, totals.payment)
   // The minimum-order line sits right above the Place order button it keeps off (#96).
   const shortfallNote = shortfall ? (
     <p
@@ -345,6 +346,9 @@ export default function CheckoutForm(props: CheckoutFormProps) {
             onPick={ck.handleStep}
           />
         </div>
+        {props.returned ? (
+          <CheckoutReturned returned={props.returned} phone={look.contactPhone} />
+        ) : null}
         <CheckoutReview
           rows={reviewRows(sections, step, ck.form, shippingLine)}
           onChange={ck.handleStep}

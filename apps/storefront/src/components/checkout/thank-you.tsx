@@ -64,7 +64,8 @@ type ThankYouTemplateProps = {
   codPayOnline?: boolean
   /** The shopper checked out the same items again: say this is their earlier, unpaid checkout. */
   checkedOutAgain?: boolean
-  another?: ReactNode // "Choose another payment method", when Snapmint did not take the money
+  another?: ReactNode // "Choose another payment method", while the order is unpaid
+  paidAtGateway?: boolean // The gateway says it was paid; its confirmation is on the way
   extra?: ReactNode // An app's card above the order details (Cart drawer's post-purchase offer)
 }
 
@@ -116,6 +117,7 @@ export default function ThankYouTemplate({
   checkedOutAgain = false,
   extra = null,
   another = null,
+  paidAtGateway = false,
 }: ThankYouTemplateProps) {
   // Render logic
   // An unpaid checkout kept as a draft (#D57) waits for its payment like an open order.
@@ -156,7 +158,8 @@ export default function ThankYouTemplate({
   const payOnlineCod = codPayOnline && !payOnline && o.paymentMethod === 'cod' && !o.checkoutPaidAt
   const retry = failed || notStarted
   // Paid and not yet answered: nothing for the shopper to do but wait.
-  const confirming = awaiting && manual === null && qr === null && !payClient && !payRedirect
+  const confirming =
+    awaiting && manual === null && qr === null && (paidAtGateway || (!payClient && !payRedirect))
   // A UPI / bank transfer checkout kept as a draft: received, and waiting for the money.
   const transferDraft = o.status === 'draft' && o.draftSource === 'checkout' && manual !== null
   // Staff took the checkout over to edit it: this link stopped; the shop sends a new one.
@@ -433,7 +436,7 @@ export default function ThankYouTemplate({
                     {content.payNow}
                   </a>
                 ) : null}
-                {payRedirect ? another : null}
+                {payClient || payRedirect ? another : null}
               </div>
             )}
           </>

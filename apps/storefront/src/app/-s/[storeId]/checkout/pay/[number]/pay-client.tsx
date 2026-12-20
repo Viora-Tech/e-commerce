@@ -27,11 +27,14 @@ declare global {
 }
 
 type PayClientProps = {
-  orderNumber: number
+  /** `2441`, or `D57` while the checkout is unpaid. */
+  orderRef: string
   session: Extract<CheckoutSession, { kind: 'client' }>
   amountPaise: number
   /** The signed `/checkout/thank-you/...` path; built server-side, token included. */
   thankYouPath: string
+  /** The signed `/checkout/back/...` path: unpaid, back to checkout to choose again. */
+  checkoutPath: string
 }
 
 /** The gateways' own browser scripts (Razorpay Checkout, Cashfree JS SDK v3). */
@@ -40,18 +43,20 @@ const SCRIPTS: Record<string, string> = {
   cashfree: 'https://sdk.cashfree.com/js/v3/cashfree.js',
 }
 
-type State = 'loading' | 'ready' | 'confirming' | 'failed' | 'dismissed'
+type State = 'loading' | 'ready' | 'confirming' | 'failed' | 'leaving'
 
 /**
  * Opens the gateway's client checkout for a `client` session and posts the
  * confirmation back. The webhook remains the source of truth; this page just
- * gets the shopper to the thank-you page quickly when the gateway confirms.
+ * gets the shopper to the thank-you page quickly when the gateway confirms, and back to
+ * checkout, which says what happened, when its window closes unpaid (closed, declined or timed out).
  */
 export default function PayClient({
-  orderNumber,
+  orderRef,
   session,
   amountPaise,
   thankYouPath,
+  checkoutPath,
 }: PayClientProps) {
   // Hooks
   const router = useRouter()
@@ -83,6 +88,11 @@ export default function PayClient({
   })
 
   // Helpers
+  /** The window closed without a payment: checkout asks the gateway and opens again. */
+  const leave = () => {
+    setState('leaving')
+    window.location.replace(checkoutPath)
+  }
   const confirm = async (response: Record<string, string>) => {
     setState('confirming')
     const status = await confirmPaymentAction(session.providerRef, response)
@@ -103,7 +113,7 @@ export default function PayClient({
     })
     // Cashfree reports the outcome through its API and webhook; ask the server either way.
     if (result.paymentDetails) await confirm({})
-    else setState('dismissed')
+    else leave()
   }
 
   /** Razorpay can leave its dimmed layer and a locked scroll behind after a failed or closed
@@ -129,19 +139,19 @@ export default function PayClient({
       modal: {
         ondismiss: () => {
           clearOverlay()
-          setState((s) => (s === 'failed' ? s : 'dismissed'))
+          leave()
         },
       },
     })
-    // A declined or blocked payment: Razorpay shows its own message; the page underneath says
-    // it failed and offers Try again once the window closes.
+    // A declined or blocked payment: Razorpay shows its own message and lets the shopper try
+    // again inside its window; closing the window goes back to checkout.
     checkout.on('payment.failed', () => setState('failed'))
     checkout.open()
   }
 
   // Render logic
-  const stopped = state === 'failed' || state === 'dismissed'
-  const busy = state === 'loading' || state === 'confirming'
+  const stopped = state === 'failed'
+  const busy = state === 'loading' || state === 'confirming' || state === 'leaving'
 
   const provider = content.providers[session.provider]
 
@@ -157,9 +167,7 @@ export default function PayClient({
       <div className="flex flex-col gap-5">
         <StatusMark tone={state === 'failed' ? 'failed' : 'pending'} />
         <div className="flex flex-col gap-2">
-          <p className="text-[0.875rem] font-medium text-ck-muted">
-            {content.heading(orderNumber)}
-          </p>
+          <p className="text-[0.875rem] font-medium text-ck-muted">{content.heading(orderRef)}</p>
           <h1 className={`${CK_HEADING} text-[2.25rem]! tabular-nums`}>
             {formatPaise(amountPaise)}
           </h1>
@@ -182,7 +190,7 @@ export default function PayClient({
           <button type="button" className={CK_BUTTON_PRIMARY} onClick={handleOpen}>
             {content.tryAgain}
           </button>
-          <a href={thankYouPath} className={`${CK_BUTTON_SECONDARY} no-underline`}>
+          <a href={checkoutPath} className={`${CK_BUTTON_SECONDARY} no-underline`}>
             {content.otherWays}
           </a>
           <p className="text-[0.8125rem] text-ck-muted">{content.saved}</p>
@@ -193,6 +201,12 @@ export default function PayClient({
             {content.continueShopping}
           </a>
         </div>
+      ) : null}
+      {state === 'ready' ? (
+        // Under the gateway's window: a window that closed on its own error tells us nothing.
+        <a href={checkoutPath} className={`${CK_BUTTON_SECONDARY} no-underline`}>
+          {content.otherWays}
+        </a>
       ) : null}
       <p className="flex items-center gap-2 text-[0.8125rem] text-ck-muted">
         <CheckoutIcon name="lock" className="size-3.5" />

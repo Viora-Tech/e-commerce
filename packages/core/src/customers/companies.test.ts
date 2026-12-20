@@ -94,7 +94,7 @@ describe('companies', () => {
       const made = await createCompany(tx, storeId, { name: 'Acme Traders' })
       const id = made?.id as string
       await addCompanyContact(tx, id, a)
-      return { id, deleted: await deleteCompany(tx, id) }
+      return { id, deleted: await deleteCompany(tx, storeId, id) }
     })
     expect(out.deleted).toEqual({ deleted: true })
     const [left] = await owner.select().from(customer).where(eq(customer.id, a))

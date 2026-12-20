@@ -587,6 +587,7 @@ describe('anonymise', () => {
       customerId,
       ordersKept: 1,
       ordersErased: 1,
+      contractsKept: 0,
       addressesDeleted: 1,
       sessionsEnded: 1,
       returnPhotosDeleted: 0,

@@ -11,7 +11,8 @@ export const ORDER_VIEW_COOKIE = 'wc_ov'
 /** Long enough to read the page and pay; the link in the email still works after. */
 export const ORDER_VIEW_MAX_AGE = 30 * 60
 
-const ORDER_PAGE = /^\/checkout\/(?:thank-you|pay)\/\d{1,12}\/?$/
+/** `2441`, or `D57` for an unpaid checkout kept as a draft. */
+const ORDER_PAGE = /^\/checkout\/(?:thank-you|pay|back)\/D?\d{1,12}\/?$/
 /** `<orderId>.<expiresMs>.<mac>`: url-safe characters only, so it is safe in a cookie. */
 const TOKEN_SHAPE = /^[A-Za-z0-9_-]{1,64}\.\d{1,16}\.[A-Za-z0-9_-]{1,100}$/
 

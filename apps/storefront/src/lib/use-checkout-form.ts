@@ -29,7 +29,7 @@ import {
   openFromRemembered,
   orderDetails,
 } from '@/lib/checkout-opening'
-import { preselectedPayment, rememberEmiFirst } from '@/lib/checkout-pay'
+import { openingPayment, rememberEmiFirst } from '@/lib/checkout-pay'
 import { contactKeysWith, orderWith } from '@/lib/checkout-phone-state'
 import {
   checkoutTotals,
@@ -106,9 +106,9 @@ export function useCheckoutForm(input: CheckoutFormInput) {
   const { methods, drop: dropUnavailable } = useUnavailableMethods(input.methods, cart)
   const [pending, start] = useTransition()
   const [savingAddress, startSave] = useTransition()
-  // `?pay=` (the EMI sheet's "Buy with this plan") opens on that way to pay when it is offered.
+  // `?pay=` (the EMI sheet's plan), or not the way to pay that just failed, when offered.
   const offeredIds = offeredMethods(cart, methods).map((m) => m.id)
-  const preset = preselectedPayment(input.pay, offeredIds)
+  const preset = openingPayment(input.pay, input.returned?.provider, offeredIds)
   const [form, setForm] = useState<CheckoutFormState>(() => ({
     ...prefillCheckout(customer, addresses[0], settings.fields.name, startCountry),
     payment: preset ?? offeredIds[0] ?? 'cod',
@@ -121,8 +121,8 @@ export function useCheckoutForm(input: CheckoutFormInput) {
   const [touched, setTouched] = useState<Partial<Record<CheckoutFieldKey, true>>>({})
   const [attempted, setAttempted] = useState(false)
   const [expressNote, setExpressNote] = useState<string | null>(null)
-  /** Signing in with a code comes first, every time; a guest link leads to the contact fields. */
-  const [guest, setGuest] = useState(false)
+  /** Signing in comes first every time, but for a guest back from a payment that did not go through. */
+  const [guest, setGuest] = useState(Boolean(input.returned))
   /** The saved address being edited in place, or null. */
   const [editingId, setEditingId] = useState<string | null>(null)
   const [addressError, setAddressError] = useState<string | null>(null)

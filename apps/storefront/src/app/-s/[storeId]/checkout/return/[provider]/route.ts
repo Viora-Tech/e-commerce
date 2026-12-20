@@ -1,5 +1,10 @@
 import { settingsSecret } from '@commerce/config'
-import { confirmClientPayment, orderViewToken, thankYouPath } from '@commerce/core'
+import {
+  checkoutBackPath,
+  confirmClientPayment,
+  orderViewToken,
+  thankYouPath,
+} from '@commerce/core'
 import { order, payment } from '@commerce/db'
 import { logger } from '@commerce/observability/logging'
 import { eq } from 'drizzle-orm'
@@ -9,6 +14,7 @@ import { storeStartedPaymentProviders } from '@/lib/payments'
 import { clientIp, rateLimited } from '@/lib/rate-limit'
 import { redirectTo } from '@/lib/redirect'
 import { withEvlog } from '@/lib/request-log'
+import { BACK_QUERY, WAIT_QUERY } from '@/lib/returned-payment'
 import { inStore } from '@/lib/store-context'
 
 type Params = { params: Promise<{ storeId: string; provider: string }> }
@@ -48,6 +54,8 @@ async function returnFields(request: NextRequest): Promise<Record<string, string
  * here. The post only says which attempt it is about; the gateway's own status API decides what
  * is recorded (`confirm`). A return the gateway signed opens the order page with a fresh view
  * token; an unsigned one opens it only for the browser that placed the order (its cookie).
+ * Not paid: on to checkout to choose again (`/checkout/back`), never to a "Pay now" that leads
+ * back to the gateway that just turned them away (owner, 20 Dec 2026).
  */
 async function handleReturn(request: NextRequest, { params }: Params) {
   const { storeId, provider: providerId } = await params
@@ -80,19 +88,31 @@ async function handleReturn(request: NextRequest, { params }: Params) {
       .select({ id: order.id, number: order.number })
       .from(order)
       .where(eq(order.id, attempt.orderId))
-    return o ? { order: o, verified: ret.verified, captured: !!applied?.becameCaptured } : null
+    const status = applied?.payment.status
+    return o
+      ? {
+          order: o,
+          verified: ret.verified,
+          captured: !!applied?.becameCaptured,
+          paid: status === 'captured' || status === 'authorized' || status === 'refunded',
+          // Signed as paid, not confirmed yet: the order page waits for it.
+          waiting: ret.succeeded === true,
+        }
+      : null
   })
 
   if (!outcome) return redirectTo('/', 303)
   if (outcome.captured) await nudgeOutbox(storeId)
   const { order: o } = outcome
+  if (!outcome.verified) {
+    const page = `/checkout/thank-you/${o.number < 0 ? `D${-o.number}` : o.number}`
+    return redirectTo(outcome.paid ? page : `${page}?${BACK_QUERY}=1`, 303)
+  }
   // The proxy moves `?t=` into the order page's cookie before the page renders.
-  return redirectTo(
-    outcome.verified
-      ? thankYouPath(o.number, orderViewToken(o.id, settingsSecret()))
-      : `/checkout/thank-you/${o.number < 0 ? `D${-o.number}` : o.number}`,
-    303,
-  )
+  const token = orderViewToken(o.id, settingsSecret())
+  if (!outcome.paid && !outcome.waiting) return redirectTo(checkoutBackPath(o.number, token), 303)
+  const page = thankYouPath(o.number, token)
+  return redirectTo(outcome.paid ? page : `${page}&${WAIT_QUERY}=1`, 303)
 }
 
 export const GET = withEvlog(handleReturn)

@@ -47,6 +47,8 @@ export default function SuggestionsListCard({
 
   // Event handlers
   const handleTab = (next: SuggestionTab) => {
+    // The open tab again: nothing would load, so the list must not be emptied.
+    if (next === tab) return
     rows.setData(null)
     setTab(next)
     setPage(1)

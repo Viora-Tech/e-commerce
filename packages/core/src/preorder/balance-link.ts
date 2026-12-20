@@ -124,6 +124,10 @@ export const thankYouPath = (orderNumber: number, token: string): string =>
 export const payPath = (orderNumber: number, token: string): string =>
   `/checkout/pay/${linkRef(orderNumber)}?t=${token}`
 
+/** `/checkout/back/<number>?t=<token>` — from an unpaid payment back to checkout (`return-unpaid.ts`). */
+export const checkoutBackPath = (orderNumber: number, token: string): string =>
+  `/checkout/back/${linkRef(orderNumber)}?t=${token}`
+
 export function thankYouUrl(
   orderId: string,
   orderNumber: number,

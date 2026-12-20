@@ -25,5 +25,11 @@ export default async function CompanyPage({ params }: Params) {
   const company = await loadCompany(id).catch(orNoStoreOrMissing(undefined))
   if (company === undefined) redirect(routes.selectStore())
   if (!company) notFound()
-  return <CompanyView company={company} />
+  // Null while the store does not use contracts: the page then shows nothing about them.
+  const contracts = await call(
+    appRouter.companyContracts.overview,
+    { companyId: id },
+    { context: await serverContext() },
+  )
+  return <CompanyView company={company} contracts={contracts} />
 }

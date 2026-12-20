@@ -8,6 +8,7 @@ import type {
 import type { PaymentMethodRule } from '@commerce/core/payment-method-rules'
 import type { PolicyLink } from '@commerce/core/policies'
 import type { EmiOffersConfig } from '@commerce/plugin-emi/offer'
+import type { ReturnedPayment } from '@/components/checkout/checkout-returned'
 import type { CheckoutPay } from '@/lib/checkout-pay'
 import type { CheckoutPhoneSetup } from '@/lib/checkout-phone-result'
 import type { CheckoutFieldKey } from '@/lib/checkout-validation'
@@ -49,6 +50,8 @@ export type CheckoutFormInput = {
    * keeps the usual first way to pay. Ignored when the store does not offer it for this cart.
    */
   pay?: CheckoutPay | null | undefined
+  /** The payment the shopper just came back from unpaid, and why; null on an ordinary checkout. */
+  returned?: ReturnedPayment | null | undefined
   /** The older EMI hint's smallest amount; null when the store has none or uses the EMI app. */
   emiMinPaise?: number | null
   /** EMI & pay later app: what it offers at checkout; null when it shows nothing here. */

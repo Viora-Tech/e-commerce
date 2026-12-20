@@ -71,6 +71,9 @@ export const AUTOMATION_OUTBOX_TYPES: ReadonlySet<string> = new Set([
   'automation.owner_alert',
   // Not a trigger either: the same job emails the owner that a gateway refused the keys.
   'payments.gateway_keys_refused',
+  // The same job emails the team that a company signed a contract or asked for a change.
+  'contract.signed',
+  'contract.change_asked',
 ])
 
 /** What an outbox row is about. */
