@@ -122,6 +122,7 @@
     "./payment-terms": "./src/order/payment-terms.ts",
     "./order-edit-rules": "./src/order/edit-rules.ts",
     "./fulfillment-orders": "./src/order/fulfillment-orders.ts",
+    "./parcel-join": "./src/order/parcel-join.ts",
     "./returns": "./src/returns/policy.ts",
     "./offer-policies": "./src/seo/offer-policies.ts",
     "./return-reasons": "./src/returns/reasons.ts",

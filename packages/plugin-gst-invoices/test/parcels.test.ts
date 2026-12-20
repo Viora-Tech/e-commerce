@@ -1,11 +1,13 @@
 import { addRegistration } from '@commerce/core/gst-registration-service'
 import { gstinCheckChar } from '@commerce/core/gstin'
+import { joinFulfillmentOrders } from '@commerce/core/parcel-join'
 import {
   address,
   createDb,
   fulfillmentOrder,
   fulfillmentOrderLine,
   gstRegistration,
+  inventoryLevel,
   location,
   order,
   orderLine,
@@ -24,7 +26,7 @@ import { DocumentSnapshotSchema } from '@commerce/invoices'
 import { asc, eq } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { issueCreditNote, issueCreditNotes } from '../src/credit-notes'
-import { reviseForOrderEdit } from '../src/order-edit'
+import { rebuildOrderDrafts, reviseForOrderEdit } from '../src/order-edit'
 import { enqueueOrder, enqueueOrderParcels, issueDrafts } from '../src/queue'
 import { refreshInvoiceGst } from '../src/refresh-gst'
 import { invoice } from '../src/schema'
@@ -657,6 +659,58 @@ describe('an order edit (reviseForOrderEdit)', () => {
     expect(r.cancelled).toEqual([])
     expect(r.locked).toEqual([])
     expect(r.oldNames.length).toBeGreaterThan(0)
+  })
+})
+
+describe('parcels shipped together (joinFulfillmentOrders)', () => {
+  it('leaves one queued invoice for the whole order, which can be issued', async () => {
+    const t = await seed()
+    const [kurta, cap] = split(t)
+    if (!kurta || !cap) throw new Error('seed')
+    await addParcels(t, [kurta, { ...cap, locationId: t.gurugram, registrationId: t.hr }])
+    for (const line of await owner.select().from(orderLine)) {
+      await owner.insert(inventoryLevel).values({
+        storeId: t.storeId,
+        variantId: line.variantId,
+        locationId: t.gurugram,
+        onHand: 1,
+      })
+    }
+    await inStore(t.storeId, (tx) => enqueueOrderParcels(tx, t.storeId, t.orderId, 'manual', at))
+    const parcels = await owner
+      .select({ id: fulfillmentOrder.id })
+      .from(fulfillmentOrder)
+      .orderBy(asc(fulfillmentOrder.position))
+    const before = (await invoicesOf(t.orderId)).map((r) => r.fulfillmentOrderId)
+    expect(before).toEqual(parcels.map((p) => p.id))
+
+    await inStore(t.storeId, async (tx) => {
+      await joinFulfillmentOrders(
+        { tx, storeId: t.storeId },
+        t.orderId,
+        parcels.map((p) => p.id),
+      )
+      expect(await rebuildOrderDrafts(tx, t.storeId, t.orderId)).toBe(1)
+    })
+    const [row, ...rest] = await invoicesOf(t.orderId)
+    expect(rest).toEqual([])
+    expect(row).toMatchObject({
+      fulfillmentOrderId: parcels[0]?.id,
+      status: 'draft',
+      totalPaise: 160_000,
+    })
+    const doc = DocumentSnapshotSchema.parse(row?.snapshot)
+    expect(doc.lines.filter((l) => !l.charge).map((l) => l.description)).toEqual([
+      'Kurta / M',
+      'Cap',
+    ])
+    await inStore(t.storeId, (tx) =>
+      issueDrafts(tx, t.storeId, [{ id: row?.id as string, invoiceDate: at }], {
+        commit: true,
+        now: at,
+      }),
+    )
+    expect((await invoicesOf(t.orderId)).map((r) => r.status)).toEqual(['issued'])
   })
 })
 

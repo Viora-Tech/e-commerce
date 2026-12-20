@@ -1198,6 +1198,8 @@ export const ACTION_DOCS: Record<string, string> = {
     "The courier's wallet export or bill sheet (.xlsx or .csv, base64), read on the server and recorded on this store's shipments with provider by AWB.",
   'shipments.indiaPostLabel':
     'Our own India Post address label (Code 128 article number), as a PDF.',
+  'shipments.joinParcels':
+    "Ship together: joins an order's unshipped parcels into one, for one label.",
   'shipments.label':
     "A shipment's label PDF for the admin's /api/shipments/<id>/label route: the copy kept in the store's private storage (Blue Dart, DTDC, DHL Express, FedEx), else the courier's own, fetched server-side…",
   'shipments.labelSheet':

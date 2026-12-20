@@ -9,6 +9,7 @@ import { prepareShipments, quoteShipments } from '../services/create-shipment.se
 import { indiaPostLabel, recordShipmentStatus } from '../services/india-post.service'
 import { listNdrQueue } from '../services/ndr-queue.service'
 import { listReadyToShip } from '../services/ready-to-ship.service'
+import { shipTogether } from '../services/ship-together.service'
 import {
   actOnNdr,
   createManifestForStore,
@@ -235,6 +236,16 @@ export const shipmentsRouter = {
           author: context.session.user.email,
         },
       ),
+    ),
+
+  /** Ship together: joins an order's unshipped parcels into one, for one label. */
+  joinParcels: can(permissions.ORDERS_FULFIL)
+    .input(z.object({ orderId: z.uuid(), fulfillmentOrderIds: z.array(z.uuid()).min(2).max(50) }))
+    .handler(({ context, input }) =>
+      shipTogether(context.tx, context.scope.storeId, {
+        ...input,
+        author: context.session.user.email,
+      }),
     ),
 
   prepare: can(permissions.ORDERS_READ)
