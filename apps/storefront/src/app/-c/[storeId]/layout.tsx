@@ -1,6 +1,7 @@
-import '../../globals.css'
+import '@/app/globals.css'
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
+import DocumentStyles from '@/components/theme/document-styles'
 
 type Props = { children: ReactNode }
 
@@ -14,6 +15,7 @@ export default function ChatFrameLayout({ children }: Props) {
   return (
     <html lang="en" className="overflow-hidden">
       <head>
+        <DocumentStyles page="chat" />
         <base target="_top" />
       </head>
       <body className="m-0 overflow-hidden bg-transparent">{children}</body>

@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { withSentryConfig } from '@sentry/nextjs/config'
 import type { NextConfig } from 'next'
@@ -29,6 +30,17 @@ const SECURITY_HEADERS = [
 // trusts postMessage from this same origin) — frame-ancestors must allow it,
 // or the preview iframe simply refuses to render.
 const frameAncestors = storefrontFrameAncestors(process.env.ADMIN_URL)
+
+/**
+ * Each page's own stylesheet (`src/lib/page-styles`): `bun run build` writes the data before
+ * `next build`, and these swap it in and take the whole `globals.css` out of the layouts (and the
+ * bare 404's out of every page: Next loads a root not-found's CSS everywhere). On localhost the
+ * whole stylesheet stays, with hot reload; `PAGE_STYLES=on` shows the real thing.
+ */
+const PAGE_STYLES_DATA = './src/lib/page-styles/data.generated.mjs'
+const pageStyles = process.env.NODE_ENV === 'production' || process.env.PAGE_STYLES === 'on'
+if (pageStyles && !existsSync(new URL(PAGE_STYLES_DATA, import.meta.url)))
+  throw new Error('No page stylesheets: run `node scripts/page-styles/build.mjs` first.')
 
 const config: NextConfig = {
   reactCompiler: true,
@@ -88,6 +100,13 @@ const config: NextConfig = {
     resolveAlias: {
       '@commerce/blocks/parts': './src/lib/section-parts.ts',
       '@commerce/blocks/app-parts': './src/lib/app-parts.ts',
+      ...(pageStyles
+        ? {
+            '@/lib/page-styles/data': PAGE_STYLES_DATA,
+            '@/app/globals.css': './src/lib/page-styles/none.mjs',
+            '@/app/bare-404.css': './src/lib/page-styles/none.mjs',
+          }
+        : {}),
     },
   },
   // Server-only libraries Node loads at run time instead of bundling (react-pdf and pdf-lib load

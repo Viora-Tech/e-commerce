@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import AccountFrame from '@/components/account/account-frame'
 import MagicLinkSignIn from '@/components/account/magic-link-sign-in'
+import PageStyles from '@/components/theme/page-styles'
 import { accountContent } from '@/data/account'
 import { currentCustomer } from '@/lib/customer-session'
 import { magicLinkLive } from '@/lib/shopper-login'
@@ -29,6 +30,7 @@ export default async function MagicLinkPage({ params, searchParams }: MagicLinkP
   const live = await magicLinkLive(storeId, token)
   return (
     <AccountFrame storeId={storeId}>
+      <PageStyles page="page:account" />
       <div className="py-6 md:py-12">
         <MagicLinkSignIn token={live && token ? token : null} />
       </div>

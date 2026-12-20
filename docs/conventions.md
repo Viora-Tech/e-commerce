@@ -163,6 +163,24 @@ the rebuild stays pixel-faithful and a theme change can be diffed against the or
 Those files still follow the other rules: rem sizes, colours from the theme's CSS variables,
 never hardcoded. Inventory and status of the port: `docs/design/zero-drift-theme-port.md`.
 
+### Page stylesheets
+
+Every storefront page links one stylesheet of its own: the whole stylesheet (`globals.css`, then
+the section files) with the rules left out that nothing on that page can use, in the same order.
+`next build` is preceded by `apps/storefront/scripts/page-styles/build.mjs`, which reads the source
+of every section, page and app and notes the classes each can ever use, what opens after a click
+included. At run time `PageStyles` (`components/theme/page-styles.tsx`) adds up what the page shows.
+
+- A page drawn by `renderTemplate` or `SystemPanel` has its stylesheet already. Any other new
+  `page.tsx` under `app/-s/` draws `<PageStyles page="page:<name>" />` and gets a line in `PAGES`
+  in `scripts/page-styles/units.mjs`. `coverage.test.ts` fails when one is missing.
+- Write class names whole, or as a template with a fixed beginning (`` `btn--${kind}` ``). A name
+  glued together from pieces, or kept in the database, cannot be found in the source.
+- Localhost keeps the whole stylesheet, with hot reload. To see the real ones:
+  `node scripts/page-styles/build.mjs` in `apps/storefront`, then start it with `PAGE_STYLES=on`;
+  run the script again after a change.
+- `bun run check:page-size` prints what typical pages download and fails above 80 KB of CSS.
+
 ## Motion
 
 One motion system for the admin and the storefront, after Emil Kowalski's rules (the

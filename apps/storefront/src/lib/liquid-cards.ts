@@ -9,11 +9,11 @@ import { compactThemeHtml } from './liquid-compact'
 import { importedTheme, tracedContext } from './liquid-context'
 import { deferThemeScripts } from './liquid-defer'
 import { cacheScope, finish, requestScope, signedOut } from './liquid-scope'
+import { liveThemeId } from './live-theme-id'
 import { cartIsEmpty, requestCart } from './request-cart'
 import { CACHE_TTL_MS, peekForStore, rememberForStore } from './store-cache'
 import { inStore } from './store-context'
 import { readPreview } from './storefront-gate'
-import { liveThemeId } from './template-render'
 
 /** The theme's own product cards for a collection grid (`renderThemeCards` in core). */
 export type LiquidCards = { head: string; cards: string[] }

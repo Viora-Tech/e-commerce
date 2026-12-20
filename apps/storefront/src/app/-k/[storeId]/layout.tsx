@@ -1,4 +1,4 @@
-import '../../globals.css'
+import '@/app/globals.css'
 import { liveThemeSettings, storeCheckoutLook, themeRootAttrs, themeToCss } from '@commerce/core'
 import { checkoutBrandingVars } from '@commerce/core/checkout-settings'
 import type { Metadata, Viewport } from 'next'
@@ -6,6 +6,7 @@ import { cookies, headers } from 'next/headers'
 import type { CSSProperties, ReactNode } from 'react'
 import CheckoutBrand from '@/components/checkout/checkout-brand'
 import CheckoutIcon from '@/components/checkout/checkout-icon'
+import DocumentStyles from '@/components/theme/document-styles'
 import { withThemeLogo } from '@/lib/checkout-look'
 import { contractCopy } from '@/lib/contract-copy'
 import { themeFontVariables } from '@/lib/fonts'
@@ -56,6 +57,7 @@ export default async function ContractLayout({ children, params }: Props) {
       {...themeRootAttrs(theme)}
     >
       <head>
+        <DocumentStyles page="contract" />
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: CSS is built only from ThemeSchema-validated hex colours, numbers and enums; no free-form user string reaches it. */}
         <style dangerouslySetInnerHTML={{ __html: themeToCss(theme) }} />
         {theme.brand.favicon ? <link rel="icon" href={theme.brand.favicon.url} /> : null}

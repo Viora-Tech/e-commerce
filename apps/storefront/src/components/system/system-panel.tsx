@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import PageStyles from '@/components/theme/page-styles'
 
 type SystemPanelProps = { children: ReactNode }
 
@@ -26,6 +27,7 @@ export const SYSTEM_PANEL =
 export default function SystemPanel({ children }: SystemPanelProps) {
   return (
     <div className={SYSTEM_PAGE}>
+      <PageStyles page="page:system" />
       <section className={SYSTEM_PANEL}>{children}</section>
     </div>
   )

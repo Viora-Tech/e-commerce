@@ -6,6 +6,9 @@
 @source "../../../../packages/blocks/src/**/*.tsx";
 /* Shared class strings kept in .ts files (e.g. the loyalty widget's loyalty-styles.ts). */
 @source "../../../../packages/blocks/src/**/*-styles.ts";
+/* The page stylesheets' build and what it writes name classes without using them. */
+@source not "../../scripts";
+@source not "../lib/page-styles";
 
 /*
  * Zero Drift's token names, unchanged. Values are injected per store by the

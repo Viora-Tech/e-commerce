@@ -1,8 +1,9 @@
 'use client'
 
 import ErrorScreen from '@/components/errors/error-screen'
+import ErrorStyles from '@/components/errors/error-styles'
 import { errorPageContent as copy } from '@/data/errors'
-import './globals.css'
+import '@/app/globals.css'
 
 type GlobalErrorProps = { error: unknown; retry: () => void }
 
@@ -15,6 +16,7 @@ export default function GlobalError({ error, retry }: GlobalErrorProps) {
   return (
     <html lang="en">
       <body>
+        <ErrorStyles />
         <title>{copy.global.tabTitle}</title>
         <ErrorScreen kind="global" error={error} retry={retry} />
       </body>

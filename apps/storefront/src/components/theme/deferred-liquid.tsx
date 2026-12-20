@@ -1,5 +1,6 @@
 import LiquidHtml from '@/components/theme/liquid-html'
 import type { LiquidSectionHtml } from '@/lib/liquid-theme'
+import PageStylesRest from './page-styles-rest'
 
 type DeferredLiquidProps = {
   /** The rendering of the page's later sections (`renderTemplate`), shared by all of them. */
@@ -21,5 +22,10 @@ export default async function DeferredLiquid({ sections, id, inline }: DeferredL
   // Early returns
   if (!section) return null
 
-  return <LiquidHtml {...section} inline={inline} />
+  return (
+    <>
+      <PageStylesRest html={section.html} />
+      <LiquidHtml {...section} inline={inline} />
+    </>
+  )
 }

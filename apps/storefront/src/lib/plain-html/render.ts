@@ -30,6 +30,7 @@ import {
   renderLiquidSections,
   WHOLE_TEMPLATE,
 } from '../liquid-theme'
+import { liveThemeId } from '../live-theme-id'
 import { MARKET_HEADERS } from '../markets'
 import { attachImageMedia } from '../media-lookup'
 import { storePixels } from '../pixels/pixels'
@@ -44,7 +45,7 @@ import {
 } from '../seo'
 import { storeShareImages } from '../share-image'
 import { storeRead } from '../store-cache'
-import { liveThemeId, templateSections } from '../template-render'
+import { templateSections } from '../template-render'
 import { bundleThemeStylesheets } from '../theme-css'
 import { resolveThemeMode, THEME_COOKIE, themeViewport } from '../theme-mode'
 import { umamiTrackerOf } from '../umami'

@@ -1,8 +1,9 @@
-import '../../globals.css'
+import '@/app/globals.css'
 import { liveThemeSettings, themeRootAttrs, themeToCss } from '@commerce/core'
 import type { Metadata, Viewport } from 'next'
 import { cookies } from 'next/headers'
 import type { ReactNode } from 'react'
+import DocumentStyles from '@/components/theme/document-styles'
 import { themeFontVariables } from '@/lib/fonts'
 import { inStore } from '@/lib/store-context'
 import { htmlThemeAttr, resolveThemeMode, THEME_COOKIE, themeViewport } from '@/lib/theme-mode'
@@ -34,6 +35,7 @@ export default async function PasswordLayout({ children, params }: Props) {
       {...themeRootAttrs(theme)}
     >
       <head>
+        <DocumentStyles page="password" />
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: CSS is built only from ThemeSchema-validated hex colours, numbers and enums; no free-form user string reaches it. */}
         <style dangerouslySetInnerHTML={{ __html: themeToCss(theme) }} />
         {theme.brand.favicon ? <link rel="icon" href={theme.brand.favicon.url} /> : null}

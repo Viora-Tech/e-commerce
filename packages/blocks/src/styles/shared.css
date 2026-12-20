@@ -2,7 +2,7 @@
  * The blocks styles every storefront page loads (the storefront's globals.css): base, header,
  * footer, product, cart, collection, popups and the components imported themes' pages draw with
  * our React sections. The section styles only our own themes' sections use are in sections.css,
- * linked by the storefront only on pages that need them (`apps/storefront/src/lib/section-styles.ts`).
+ * linked by the storefront only on pages that need them (`apps/storefront/src/lib/page-styles/sections.ts`).
  */
 @import "./base.css";
 @import "./effects.css";

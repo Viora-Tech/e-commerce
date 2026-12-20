@@ -6,8 +6,8 @@ import ChatFrame from '@/components/inbox/chat-frame'
 import { inboxLauncherOf } from '@/lib/inbox-launcher'
 import { chatLogoUrl } from '@/lib/inbox-logo'
 import { liquidLayoutFor } from '@/lib/liquid-theme'
+import { liveThemeId } from '@/lib/live-theme-id'
 import { storeRead } from '@/lib/store-cache'
-import { liveThemeId } from '@/lib/template-render'
 
 type Params = { params: Promise<{ storeId: string }> }
 

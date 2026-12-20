@@ -1,6 +1,7 @@
 import { listCustomerOrders } from '@commerce/core'
 import type { Metadata } from 'next'
 import AccountFrame from '@/components/account/account-frame'
+import PageStyles from '@/components/theme/page-styles'
 import RecentOrders from '@/components/track-order/recent-orders'
 import TrackOrderForm from '@/components/track-order/track-order-form'
 import { trackOrderContent as copy, RECENT_ORDERS_LIMIT } from '@/data/track-order'
@@ -45,12 +46,14 @@ export default async function TrackOrderPage({ params }: TrackOrderPageProps) {
   if (!recent || recent.orders.length === 0) {
     return (
       <section className="page-width track-order-page">
+        <PageStyles page="page:track-order" />
         <TrackOrderForm signedIn={Boolean(me)} />
       </section>
     )
   }
   return (
     <AccountFrame storeId={storeId}>
+      <PageStyles page="page:track-order" />
       <div className="mx-auto! flex max-w-[40rem] flex-col gap-10">
         <RecentOrders orders={recent.orders} timeZone={recent.timeZone} />
         <TrackOrderForm another signedIn />
