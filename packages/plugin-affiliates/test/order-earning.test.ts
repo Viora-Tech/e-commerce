@@ -1,5 +1,5 @@
 /** Which orders earn, for whom and how much: parcels that come back, replaced codes, unpaid deliveries. */
-import { createDb, order, returnRequest } from '@commerce/db'
+import { createDb, order, payment, returnRequest } from '@commerce/db'
 import { resetDb } from '@commerce/db/test'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
@@ -212,5 +212,38 @@ describe('a delivered order that is not paid', () => {
       ...(await approveDueCommissions(tx, shop.storeId, settings)),
     }))
     expect(r).toEqual({ due: 0, approved: 0, reversed: 0 })
+  })
+})
+
+describe('a second payment for the same order', () => {
+  it('does not touch the commission when it is sent back; a real refund still does', async () => {
+    const shop = await seedShop(owner, app)
+    const a = await newAffiliate(shop)
+    const o = await placeOrder(shop, 1, { discountCode: a.couponCode })
+    await shop.hook('order.paid', o.id)
+    const before = (await shop.commission(o.id))?.commissionPaise as number
+    const [extra] = await owner
+      .insert(payment)
+      .values({
+        storeId: shop.storeId,
+        orderId: o.id,
+        provider: 'razorpay',
+        providerRef: 'pay_second',
+        amountPaise: 1180_00,
+        status: 'captured',
+        refundNeeded: true,
+      })
+      .returning()
+    await refundOrder(shop, o.id, 1180_00)
+    expect(await shop.commission(o.id)).toMatchObject({
+      status: 'pending',
+      commissionPaise: before,
+    })
+    await owner
+      .update(payment)
+      .set({ refundNeeded: false })
+      .where(eq(payment.id, extra?.id as string))
+    await shop.hook('refund.created', o.id)
+    expect((await shop.commission(o.id))?.status).toBe('reversed')
   })
 })

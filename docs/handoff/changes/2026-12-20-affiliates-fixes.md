@@ -29,3 +29,6 @@ Left undone:
 - Shipments booked without a parcel (older ones) list everything packed as returned, so an RTO on
   one still reverses the whole commission.
 - Clawbacks already deducted from past payouts for money never paid are not corrected.
+
+Later the same day: sending back a second or late payment (`payment.refund_needed`) no longer
+lowers the affiliate's commission, since the sale still stands (`losses.ts`).

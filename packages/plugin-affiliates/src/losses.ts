@@ -3,6 +3,7 @@ import { ORDER_EDIT_REFUND_REASON } from '@commerce/core'
 import {
   type order,
   orderLine,
+  payment,
   refund,
   returnRequest,
   returnRequestLine,
@@ -105,7 +106,8 @@ async function returnedParcels(
  * returned parcel; on cash on delivery that parcel was never paid, so it is for something else.
  *
  * An order edit's refunds do not count: the edit already lowered the order's total, and the
- * commission is recomputed from the edited lines (`commission-edit.ts`).
+ * commission is recomputed from the edited lines (`commission-edit.ts`). Nor does sending back a
+ * second or late payment (`refund_needed`): the sale still stands.
  */
 export async function lostForCommission(
   tx: StoreTx,
@@ -118,10 +120,12 @@ export async function lostForCommission(
   const refunds = await tx
     .select({ id: refund.id, amountPaise: refund.amountPaise })
     .from(refund)
+    .innerJoin(payment, eq(payment.id, refund.paymentId))
     .where(
       and(
         eq(refund.orderId, o.id),
         ne(refund.status, 'failed'),
+        eq(payment.refundNeeded, false),
         sql`${refund.reason} is distinct from ${ORDER_EDIT_REFUND_REASON}`,
       ),
     )
