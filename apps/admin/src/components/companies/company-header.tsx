@@ -19,11 +19,13 @@ import type { CompanyDetail } from './company-types'
 
 type CompanyHeaderProps = {
   company: CompanyDetail
+  /** False for a company with a signed contract, which is kept with it. */
+  canDelete: boolean
   onEdit: () => void
 }
 
 /** Back link, the company tile and name, since when, and More actions (edit, delete). */
-export default function CompanyHeader({ company, onEdit }: CompanyHeaderProps) {
+export default function CompanyHeader({ company, canDelete, onEdit }: CompanyHeaderProps) {
   // Hooks
   const copy = useCopy(companyPageContent)
   const locale = useLocale()
@@ -63,6 +65,7 @@ export default function CompanyHeader({ company, onEdit }: CompanyHeaderProps) {
                 label: copy.actions.delete,
                 icon: Trash2,
                 destructive: true,
+                hidden: !canDelete,
                 onSelect: () => setConfirming(true),
               },
             ]}

@@ -50,7 +50,11 @@ export default function CompanyView({ company, contracts }: CompanyViewProps) {
     <ProoflyDetailPage
       header={
         <>
-          <CompanyHeader company={company} onEdit={() => setEditing(true)} />
+          <CompanyHeader
+            company={company}
+            canDelete={!contracts?.contracts.some((c) => c.status === 'signed')}
+            onEdit={() => setEditing(true)}
+          />
           <CompanySummaryStrip company={company} contracts={contracts} />
         </>
       }
