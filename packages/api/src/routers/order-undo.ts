@@ -1,4 +1,3 @@
-import { settingsSecret } from '@commerce/config'
 import {
   addTrackingToParcel,
   fulfilAllLines,
@@ -13,8 +12,9 @@ import {
 import { ORPCError } from '@orpc/server'
 import { z } from 'zod'
 import { can } from '../procedures'
-import { storeRegistries } from '../services/apps.service'
 import { connectedCourierApp, fulfilRpcError } from '../services/order-fulfil.service'
+import { trackNow } from '../services/track-now'
+import { courierArgs } from './courier-args'
 import { assertNotImported } from './imported-order'
 import { lineSerialsInput, packSerials } from './serial-input'
 import { trackingNumberInput } from './tracking-input'
@@ -53,14 +53,23 @@ export const orderUndoRoutes = {
     .handler(async ({ context, input }) => {
       await assertNotImported(context.tx, { orderId: input.orderId })
       const { trackingNumber, serials, ...rest } = input
-      return fulfilAllLines(
+      const args = await courierArgs(context)
+      const { waybill, courier } = resolveTracking(input)
+      // The courier picked for the selection, when it is a connected app: its poll follows.
+      const providerId = waybill
+        ? await connectedCourierApp(...args, courier ?? undefined)
+        : undefined
+      const packed = await fulfilAllLines(
         { tx: context.tx, storeId: context.scope.storeId },
         {
           ...rest,
           ...(trackingNumber ? { trackingNumber } : {}),
+          providerId,
           serials: packSerials(context, serials),
         },
       ).catch(fulfilRpcError)
+      if (waybill) await trackNow(...args, packed.shipmentId)
+      return packed
     }),
 
   /** "Add tracking": a courier and tracking number for a parcel shipped without one. */
@@ -84,21 +93,19 @@ export const orderUndoRoutes = {
     )
     .handler(async ({ context, input }) => {
       await assertNotImported(context.tx, { orderId: input.orderId })
-      const { tx, scope } = context
-      const { shipping } = await storeRegistries(tx, scope.storeId)
+      const args = await courierArgs(context)
       // A courier named by hand (or by its link) that is a connected app: its tracking poll follows.
       const providerId = await connectedCourierApp(
-        tx,
-        scope.storeId,
-        shipping,
-        settingsSecret(),
+        ...args,
         resolveTracking(input).courier ?? undefined,
       )
-      return addTrackingToParcel(
-        { tx, storeId: scope.storeId },
+      const added = await addTrackingToParcel(
+        { tx: context.tx, storeId: context.scope.storeId },
         { ...input, providerId },
         context.session.user.email,
       ).catch(fulfilRpcError)
+      await trackNow(...args, added.shipmentId)
+      return added
     }),
 
   /** "Mark as not delivered": undo a "Mark as delivered" pressed by mistake. */

@@ -54,14 +54,19 @@ function changeNote(before: ShipmentRow, after: ShipmentRow): string {
  * courier-booked one (`courierBooked`) past `trackingEditable`. A courier-booked shipment's new
  * AWB also clears its stored tracking (the old AWB's scans) so the tracker starts again on the
  * new one. Writes the timeline line and `shipment.tracking_updated`, which tells the shopper once
- * they had the shipped message.
+ * they had the shipped message. A hand-entered parcel whose courier is a connected app
+ * (`courierApp`) moves under that app, so the hourly tracking poll follows it.
  */
 export async function updateShipmentTracking(
   ctx: StoreContext,
   shipmentId: string,
   input: ShipmentTrackingEdit,
   author: string,
-  opts: { courierBooked?: boolean } = {},
+  opts: {
+    courierBooked?: boolean
+    /** The store's connected app for a courier name, if it has one. */
+    courierApp?: (courier: string) => Promise<string | undefined>
+  } = {},
 ): Promise<{ shipment: ShipmentRow; changed: boolean }> {
   const courierBooked = opts.courierBooked === true
   const [before] = await ctx.tx
@@ -94,6 +99,8 @@ export async function updateShipmentTracking(
   const chosen = input.courier === undefined ? before.carrier : input.courier.trim() || null
   // Only a new link names the courier, so clearing the courier on an old one sticks.
   const carrier = chosen ?? (pasted || newUrl ? link.courier : null)
+  const app = !courierBooked && carrier ? await opts.courierApp?.(carrier) : undefined
+  const provider = app ?? before.provider
   const typedUrl = pasted
     ? link.trackingUrl
     : sentUrl === undefined
@@ -104,21 +111,19 @@ export async function updateShipmentTracking(
     courierBooked && waybill !== before.waybill && typedUrl && typedUrl === before.trackingUrl
       ? typedUrl.split(before.waybill).join(waybill)
       : typedUrl
-  if (
-    waybill === before.waybill &&
-    carrier === before.carrier &&
-    trackingUrl === before.trackingUrl
-  ) {
+  const sameDetails =
+    waybill === before.waybill && carrier === before.carrier && trackingUrl === before.trackingUrl
+  if (sameDetails && provider === before.provider) {
     return { shipment: before, changed: false }
   }
-  if (waybill !== before.waybill) {
+  if (waybill !== before.waybill || provider !== before.provider) {
     const [taken] = await ctx.tx
       .select({ id: shipment.id, orderId: shipment.orderId, number: order.number })
       .from(shipment)
       .innerJoin(order, eq(order.id, shipment.orderId))
       .where(
         and(
-          eq(shipment.provider, before.provider),
+          eq(shipment.provider, provider),
           eq(shipment.waybill, waybill),
           ne(shipment.id, before.id),
         ),
@@ -136,6 +141,7 @@ export async function updateShipmentTracking(
   const [after] = await ctx.tx
     .update(shipment)
     .set({
+      provider,
       waybill,
       carrier,
       trackingUrl,
@@ -146,6 +152,8 @@ export async function updateShipmentTracking(
     .where(eq(shipment.id, before.id))
     .returning()
   if (!after) throw new TrackingEditRefused('Shipment not found.', ctx.storeId)
+  // Only linked to the courier app: nothing the timeline or the shopper would see changed.
+  if (sameDetails) return { shipment: after, changed: true }
   await ctx.tx.insert(orderNote).values({
     storeId: ctx.storeId,
     orderId: after.orderId,

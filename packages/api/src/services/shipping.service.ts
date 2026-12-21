@@ -31,9 +31,7 @@ import {
   type ShippingRegistry,
   type ShippingSettings,
   shipmentLabelUrl,
-  TrackingEditRefused,
   trackingEditable,
-  updateShipmentTracking,
 } from '@commerce/core'
 import { getRegistries } from '@commerce/core/registries'
 import { dayKey } from '@commerce/dates'
@@ -550,32 +548,6 @@ export async function shipmentDetails(
   const [row] = await tx.select().from(shipment).where(eq(shipment.id, shipmentId))
   if (!row) throw new ORPCError('NOT_FOUND', { message: 'Shipment not found.' })
   return describeShipment(tx, registry, row)
-}
-
-/**
- * "Edit tracking": a new tracking number, courier or link. A courier-booked shipment may be
- * corrected while on its way (core's `trackingEditable`). Returns the details view again.
- */
-export async function editShipmentTracking(
-  tx: StoreTx,
-  storeId: string,
-  registry: ShippingRegistry,
-  shipmentId: string,
-  input: { waybill: string; courier?: string | undefined; trackingUrl?: string | undefined },
-  author: string,
-): Promise<ShipmentDetails> {
-  const [row] = await tx.select().from(shipment).where(eq(shipment.id, shipmentId))
-  if (!row) throw new ORPCError('NOT_FOUND', { message: 'Shipment not found.' })
-  const courierBooked = !!registry.get(row.provider)
-  const r = await updateShipmentTracking({ storeId, tx }, shipmentId, input, author, {
-    courierBooked,
-  }).catch((err: unknown) => {
-    if (err instanceof TrackingEditRefused) {
-      throw new ORPCError('BAD_REQUEST', { message: err.message })
-    }
-    throw err
-  })
-  return describeShipment(tx, registry, r.shipment)
 }
 
 /**
