@@ -76,22 +76,29 @@ export default function TopBar({
           type="button"
           onClick={openPalette}
           aria-label={copy.search.field}
-          className="flex h-9 w-full max-w-80 min-w-0 items-center gap-2 rounded-sm border border-input bg-input-surface pr-1.5 pl-3 text-left shadow-input transition-colors duration-150 ease-out hover:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="@container flex h-9 w-full max-w-80 min-w-0 items-center gap-2 rounded-sm border border-input bg-input-surface pr-1.5 pl-3 text-left shadow-input transition-colors duration-150 ease-out hover:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Search className="size-4 shrink-0 text-muted-foreground" />
           <TopBarSearchText
             lead={aiEnabled ? copy.search.lead : copy.search.leadNoAi}
+            short={copy.search.leadNoAi}
             examples={copy.search.examples}
           />
-          <Kbd className="hidden sm:inline-flex">{copy.search.shortcut}</Kbd>
+          <Kbd className="hidden @min-[14rem]:inline-flex">{copy.search.shortcut}</Kbd>
         </button>
       </TopBarTip>
       {/* Settings → AI can switch the assistant off; then there is nothing for Ask AI to open. */}
       {aiEnabled ? (
         <TopBarTip label={copy.tips.askAi(modKey())}>
-          <Button size="sm" onClick={() => openAssistant()} className="shrink-0">
+          {/* On a phone only the icon, so the search field keeps room for its word. */}
+          <Button
+            size="sm"
+            onClick={() => openAssistant()}
+            aria-label={copy.search.askAi}
+            className="shrink-0 max-sm:size-9 max-sm:px-0"
+          >
             <AiIcon aria-hidden />
-            {copy.search.askAi}
+            <span className="max-sm:hidden">{copy.search.askAi}</span>
           </Button>
         </TopBarTip>
       ) : null}
