@@ -61,7 +61,7 @@ export default function HomeMonthCard({ watch }: HomeMonthCardProps) {
           accessibilityHint={copy.openAnalytics}
           onPress={() => router.push('/analytics')}
         >
-          <TrayCard gapClass="gap-3.5">
+          <TrayCard gapClass="gap-4">
             <View className="min-h-6 flex-row items-center justify-between gap-3">
               <Text className="font-body-semibold text-row tracking-name text-ink">
                 {copy.month.title}

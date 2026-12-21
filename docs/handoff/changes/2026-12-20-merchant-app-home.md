@@ -32,3 +32,7 @@ right now, month so far, best sellers, stock coming. On a quiet day "Worth doing
 
 - Type check, Biome, `lint:components` for these files, all merchant tests, both phone bundles.
 - Not seen on a phone, and not tried against real figures.
+
+## 21 Dec: more air
+
+The owner found Home crowded on a phone. `Screen` takes `roomy` (1.75rem between cards, Home only). The three tiles are always equally tall, with room for a two-line label so the numbers line up. Lines between waiting rows start under the text.

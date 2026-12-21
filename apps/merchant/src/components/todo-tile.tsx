@@ -16,6 +16,9 @@ type TodoTileProps = {
   onPress?: () => void
 }
 
+/** As tall as the tallest tile beside it. */
+const GROW = { flexGrow: 1 } as const
+
 /** One of Home's three counts (Figma V2): icon, number, what it counts. */
 export default function TodoTile({ icon, value, label, onPress }: TodoTileProps) {
   // Hooks
@@ -24,12 +27,13 @@ export default function TodoTile({ icon, value, label, onPress }: TodoTileProps)
   return (
     <PressScale
       scale={CARD_PRESS_SCALE}
+      boxStyle={GROW}
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={`${count(value)} ${label}`}
       disabled={!onPress}
       onPress={onPress}
       style={cardShadow(colors)}
-      className="min-h-[8.25rem] justify-between gap-3 rounded-card bg-surface p-3.5 active:opacity-90"
+      className="min-h-[9.25rem] grow justify-between gap-3 rounded-card bg-surface p-3.5 active:opacity-90"
     >
       <View className="flex-row items-start justify-between">
         <IconTile icon={icon} size="small" />
@@ -43,7 +47,8 @@ export default function TodoTile({ icon, value, label, onPress }: TodoTileProps)
           adjustsFontSizeToFit
           className="font-body-semibold text-figure tracking-title text-ink"
         />
-        <Text numberOfLines={2} className="font-body-medium text-small text-muted">
+        {/* Room for two lines in every tile, so the three numbers stand on one line. */}
+        <Text numberOfLines={2} className="min-h-[2.125rem] font-body-medium text-small text-muted">
           {label}
         </Text>
       </View>

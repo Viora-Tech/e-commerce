@@ -26,7 +26,7 @@ export default function WaitingRow({ icon, title, body, bad = false, onPress }: 
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${body}`}
       onPress={onPress}
-      className="min-h-[3.625rem] flex-row items-center gap-3 rounded-field px-2.5 py-2 active:bg-chip"
+      className="min-h-16 flex-row items-center gap-4 rounded-field px-3 py-2.5 active:bg-chip"
     >
       <IconTile icon={icon} tone={bad ? 'bad' : 'quiet'} />
       <View className="min-w-0 flex-1 gap-0.5">

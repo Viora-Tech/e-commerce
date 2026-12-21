@@ -36,7 +36,7 @@ export default function HomeWorthCard({ watch }: HomeWorthCardProps) {
   return (
     <View onLayout={onLayout}>
       <Animated.View entering={REVEAL}>
-        <TrayCard edge={copy.title} gapClass="gap-3.5">
+        <TrayCard edge={copy.title} gapClass="gap-5">
           {baskets ? (
             <WorthBaskets baskets={baskets.notRecovered} valuePaise={baskets.valuePaise} />
           ) : null}

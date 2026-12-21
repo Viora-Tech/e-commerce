@@ -35,7 +35,7 @@ export default function HomeBestSellers({ watch }: HomeBestSellersProps) {
   if (!allowed || (best.isError && !best.data) || best.data?.length === 0) return null
 
   return (
-    <View onLayout={onLayout} className="gap-2.5">
+    <View onLayout={onLayout} className="gap-3">
       <SectionHead title={copy.title} link={copy.all} onPress={handleAll} />
       {/* To both edges of the phone, with room under the tiles so their shadow is not cut. */}
       <ScrollView

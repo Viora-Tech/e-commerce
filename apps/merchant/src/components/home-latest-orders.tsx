@@ -36,7 +36,7 @@ export default function HomeLatestOrders({ watch }: HomeLatestOrdersProps) {
   if (!allowed || (orders.isError && !orders.data) || orders.data?.length === 0) return null
 
   return (
-    <View onLayout={onLayout} className="gap-2.5">
+    <View onLayout={onLayout} className="gap-3">
       <SectionHead title={copy.title} link={copy.all} onPress={handleAll} />
       {orders.data ? (
         <TrayCard inset="list">

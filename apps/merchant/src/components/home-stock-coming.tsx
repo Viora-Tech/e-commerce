@@ -36,7 +36,7 @@ export default function HomeStockComing({ watch }: HomeStockComingProps) {
   if (!coming.data) {
     return (
       <View onLayout={onLayout}>
-        <SkeletonCard heightClass="h-[4.375rem]" busy={inView} />
+        <SkeletonCard heightClass="h-[4.75rem]" busy={inView} />
       </View>
     )
   }

@@ -24,6 +24,8 @@ type ScreenProps = {
   footer?: ReactNode
   /** Told which part of the page is on screen, for cards that load when someone comes near. */
   watch?: ScrollWatch
+  /** More air between the cards: Home has many kinds, and labels stand on their top edges. */
+  roomy?: boolean
 }
 
 /** How often the watch hears about a scroll, in ms; often enough to load ahead of a thumb. */
@@ -38,6 +40,7 @@ export default function Screen({
   withTabBar = true,
   footer,
   watch,
+  roomy = false,
 }: ScreenProps) {
   // Hooks
   const { colors } = useTheme()
@@ -70,7 +73,7 @@ export default function Screen({
       {header}
       <ScrollView
         className="flex-1"
-        contentContainerClassName={`gap-4 px-4 pt-3 ${withTabBar ? 'pb-32' : 'pb-8'}`}
+        contentContainerClassName={`px-4 pt-3 ${roomy ? 'gap-7' : 'gap-4'} ${withTabBar ? 'pb-32' : 'pb-8'}`}
         refreshControl={refresh}
         onScroll={watch ? handleScroll : undefined}
         onLayout={watch ? handleLayout : undefined}

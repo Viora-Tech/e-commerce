@@ -29,10 +29,7 @@ export default function HomeNowCard({ watch }: HomeNowCardProps) {
   if (!waiting && !now && moving === 0) return null
 
   return (
-    <View
-      onLayout={onLayout}
-      className="flex-row gap-[0.3125rem] rounded-tray bg-tray p-[0.3125rem]"
-    >
+    <View onLayout={onLayout} className="flex-row gap-2 rounded-tray bg-tray p-[0.3125rem]">
       {waiting ? (
         <View className="h-[10.375rem] flex-1 justify-between rounded-card bg-night p-4">
           <View className="h-3 w-3/4 rounded-full bg-night-line" />

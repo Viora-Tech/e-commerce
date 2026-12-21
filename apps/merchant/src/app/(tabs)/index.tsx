@@ -70,6 +70,7 @@ export default function HomeScreen() {
       refreshing={refreshing}
       onRefresh={handleRefresh}
       watch={watch}
+      roomy
     >
       <OrderAlertsNotice />
       <HomeTodayCard />

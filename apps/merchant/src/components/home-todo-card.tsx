@@ -15,7 +15,8 @@ import SkeletonBlock from './skeleton-block'
 import StaggerItem from './stagger-item'
 import TodoTile from './todo-tile'
 
-const TRAY = 'flex-row gap-[0.3125rem] rounded-tray bg-tray p-[0.3125rem]'
+const TRAY = 'flex-row gap-2 rounded-tray bg-tray p-[0.3125rem]'
+const GROW = { flexGrow: 1 } as const
 const PLACES = ['ship', 'cod', 'stock']
 
 /**
@@ -46,7 +47,7 @@ export default function HomeTodoCard() {
         {PLACES.map((key) => (
           <View
             key={key}
-            className="min-h-[8.25rem] flex-1 justify-between rounded-card bg-surface p-3.5"
+            className="min-h-[9.25rem] flex-1 justify-between rounded-card bg-surface p-3.5"
           >
             <SkeletonBlock className="size-8 rounded-[0.6875rem]" />
             <View className="gap-2">
@@ -93,7 +94,7 @@ export default function HomeTodoCard() {
     <View className={TRAY}>
       {tiles.map(({ key, ...tile }, i) => (
         <View key={key} className="flex-1">
-          <StaggerItem index={i}>
+          <StaggerItem index={i} style={GROW}>
             <TodoTile {...tile} />
           </StaggerItem>
         </View>
