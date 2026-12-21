@@ -7,18 +7,23 @@ import { fill, useCopy } from '@/lib/copy'
 import { count } from '@/lib/format'
 import type { StockReason } from '@/lib/product-edit'
 import { itemName } from '@/lib/product-words'
-import { useAddStock, useCodeLookup } from './use-add-stock'
+import { useAddStock, useCodeLookup, useUnitLookup } from './use-add-stock'
 import { useMember } from './use-member'
 import { useCanEditStock, useProductStats, useStockLocation } from './use-products'
 
 /** The server's own default, until the store's answer is in. */
 const LOW_DEFAULT = 5
 
-type Added = { title: string; body: string }
+type Added = { title: string; body: string; variantId: string; onHand: number }
+
+/** What a code turned out to be; null until both look-ups have answered. */
+export type CodeOutcome = 'product' | 'unit' | 'choose' | 'new' | null
 
 /**
  * From one code to stock added, the same for a typed code (Add stock) and a scanned one (Scan):
- * look it up, pick the variant, say how many, confirm, send. A code alone changes nothing.
+ * look it up, pick the variant, say how many, confirm, send. A code alone changes nothing. It is
+ * looked up as a product's code and as one piece's serial; `outcome` says which it is, and `new`
+ * goes on in hooks/use-new-code.ts.
  */
 export function useStockFlow() {
   const words = useCopy(productsCopy, productsHi)
@@ -29,6 +34,7 @@ export function useStockFlow() {
   const [code, setCode] = useState('')
   const [pickedId, setPickedId] = useState<string | null>(null)
   const lookup = useCodeLookup(code)
+  const unitLookup = useUnitLookup(code)
   const stock = useAddStock()
   const [ask, setAsk] = useState<StockAsk | null>(null)
   const [asking, setAsking] = useState(false)
@@ -40,13 +46,36 @@ export function useStockFlow() {
 
   const copy = words.addPage
   const matches = code ? (lookup.data ?? []) : []
-  const found = matches.length === 1 ? matches[0] : matches.find((m) => m.variantId === pickedId)
+  const units = code ? (unitLookup.data ?? []) : []
+  const single = matches.length === 1 && units.length === 0
+  const found = single ? matches[0] : matches.find((m) => m.variantId === pickedId)
+  // A known product opens even when the serials could not be looked up; "new" needs both answers.
+  const failed = lookup.isError || (matches.length === 0 && unitLookup.isError)
+  const looking = lookup.isFetching || unitLookup.isFetching
+  // "Nobody has this code" from a minute ago may be out of date, so it waits for the new answer.
+  const pending =
+    !failed && (lookup.isPending || unitLookup.isPending || (matches.length === 0 && looking))
+  const outcome: CodeOutcome =
+    !code || failed || pending
+      ? null
+      : units.length === 0
+        ? matches.length > 0
+          ? 'product'
+          : 'new'
+        : units.length === 1 && matches.length === 0
+          ? 'unit'
+          : 'choose'
+
+  const retry = () => {
+    lookup.refetch()
+    unitLookup.refetch()
+  }
 
   const find = (next: string) => {
     setPickedId(null)
     setAdded(null)
     setUnsure(false)
-    if (next === code) lookup.refetch()
+    if (next === code) retry()
     else setCode(next)
   }
 
@@ -90,6 +119,8 @@ export function useStockFlow() {
     setAdded({
       title: fill(copy.done, { n: count(units), name }),
       body: fill(copy.doneBody, { location: at.name, total: count(result.total) }),
+      variantId,
+      onHand: result.total,
     })
     setCode('')
     setPickedId(null)
@@ -103,13 +134,18 @@ export function useStockFlow() {
     /** The member may add stock and there is a place to count it. */
     ready: allowed && !!location.data,
     code,
-    lookup,
     matches,
+    units,
+    outcome,
+    pending: !!code && pending,
+    /** Why the code could not be looked up. */
+    failure: code && failed ? (lookup.error ?? unitLookup.error) : null,
+    retry,
     found,
     added,
     unsure,
     round,
-    finding: lookup.isFetching && !stock.busy,
+    finding: looking && !stock.busy,
     lowThreshold: stats.data?.lowStockThreshold ?? LOW_DEFAULT,
     find,
     clear,

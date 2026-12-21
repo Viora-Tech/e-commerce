@@ -1,12 +1,13 @@
-import { SearchX } from 'lucide-react-native'
 import { Text } from 'react-native'
+import { newCodeHi } from '@/data/hi/new-code'
 import { productsHi } from '@/data/hi/products'
+import { newCodeCopy } from '@/data/new-code'
 import { productsCopy } from '@/data/products'
 import type { StockFlow } from '@/hooks/use-stock-flow'
 import { errorMessage } from '@/lib/auth-api'
-import { fill, useCopy } from '@/lib/copy'
-import EmptyCard from './empty-card'
+import { useCopy } from '@/lib/copy'
 import ErrorCard from './error-card'
+import SerialUnitList from './serial-unit-list'
 import SkeletonRows from './skeleton-rows'
 import StaggerItem from './stagger-item'
 import StockAddSheet from './stock-add-sheet'
@@ -16,13 +17,18 @@ import TrayCard from './tray-card'
 
 type StockResultsProps = { flow: StockFlow }
 
-/** What a typed or scanned code came to: the product, several, none, or the stock just added. */
+/**
+ * What a typed or scanned code came to: the product, several to choose from, or the stock just
+ * added. A code nobody has goes on in new-code-steps.tsx, a single piece opens its own page.
+ */
 export default function StockResults({ flow }: StockResultsProps) {
   // Hooks
   const { addPage: copy } = useCopy(productsCopy, productsHi)
+  const { orPiece } = useCopy(newCodeCopy, newCodeHi)
 
   // Render logic
-  const { code, lookup, matches, found, added, unsure } = flow
+  const { matches, units, found, added, unsure } = flow
+  const choosing = flow.outcome === 'choose' || matches.length > 1
 
   return (
     <>
@@ -46,17 +52,19 @@ export default function StockResults({ flow }: StockResultsProps) {
           </TrayCard>
         </StaggerItem>
       ) : null}
-      {code && lookup.isPending ? <SkeletonRows rows={1} /> : null}
-      {code && lookup.isError ? (
-        <ErrorCard message={errorMessage(lookup.error)} onRetry={() => lookup.refetch()} />
+      {flow.pending ? <SkeletonRows rows={1} /> : null}
+      {flow.failure ? (
+        <ErrorCard message={errorMessage(flow.failure)} onRetry={flow.retry} />
       ) : null}
-      {code && lookup.isSuccess && matches.length === 0 ? (
-        <EmptyCard icon={SearchX} title={copy.noneTitle} body={fill(copy.noneBody, { code })} />
+      {choosing && !found && !flow.pending ? (
+        <>
+          {matches.length > 0 ? <StockMatchList matches={matches} onPick={flow.pick} /> : null}
+          {units.length > 0 ? (
+            <SerialUnitList units={units} edge={matches.length > 0 ? orPiece : copy.several} />
+          ) : null}
+        </>
       ) : null}
-      {matches.length > 1 && !found ? (
-        <StockMatchList matches={matches} onPick={flow.pick} />
-      ) : null}
-      {found ? (
+      {found && !flow.pending ? (
         <StaggerItem key={found.variantId} index={0}>
           <StockFoundCard match={found} lowThreshold={flow.lowThreshold} onAdd={flow.askToAdd} />
         </StaggerItem>

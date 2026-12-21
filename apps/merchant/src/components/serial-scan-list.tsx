@@ -18,6 +18,8 @@ type SerialScanListProps = {
   /** Most boxes that can be scanned here, for "All 20 are scanned". */
   limit?: number
   disabled?: boolean
+  /** A second button beside "Show all", in place of "Undo last" (Figma "box after box"). */
+  other?: { label: string; onPress: () => void }
 }
 
 /** Rows shown before "Show all". */
@@ -25,7 +27,12 @@ const FIRST = 3
 const JUST_NOW_S = 3
 
 /** Every box scanned so far, newest first, each one can be taken off (Figma 1376:9385). */
-export default function SerialScanList({ batch, limit, disabled = false }: SerialScanListProps) {
+export default function SerialScanList({
+  batch,
+  limit,
+  disabled = false,
+  other,
+}: SerialScanListProps) {
   // Hooks
   const { scan: copy, remove } = useCopy(serialsCopy, serialsHi)
   const { colors } = useTheme()
@@ -46,6 +53,7 @@ export default function SerialScanList({ batch, limit, disabled = false }: Seria
   const { scans, said } = batch
   const [newest] = scans
   const rows = open ? scans : scans.slice(0, FIRST)
+  const all = open ? copy.showLess : fill(copy.showAll, { n: count(scans.length) })
   const words =
     said && said.result !== 'added'
       ? fill(copy.said[said.result], { serial: said.serial, n: count(limit ?? scans.length) })
@@ -96,7 +104,24 @@ export default function SerialScanList({ batch, limit, disabled = false }: Seria
           </StaggerItem>
         ))}
       </View>
-      {newest ? (
+      {other ? (
+        <View className="flex-row gap-2">
+          {scans.length > FIRST ? (
+            <View className="flex-1">
+              <PillButton label={all} tone="soft" size="small" onPress={() => setOpen(!open)} />
+            </View>
+          ) : null}
+          <View className="flex-1">
+            <PillButton
+              label={other.label}
+              tone="soft"
+              size="small"
+              disabled={disabled}
+              onPress={other.onPress}
+            />
+          </View>
+        </View>
+      ) : newest ? (
         <View className="flex-row gap-2">
           <PillButton
             label={copy.undo}
@@ -106,12 +131,7 @@ export default function SerialScanList({ batch, limit, disabled = false }: Seria
             onPress={() => batch.undo(newest.key)}
           />
           {scans.length > FIRST ? (
-            <PillButton
-              label={open ? copy.showLess : fill(copy.showAll, { n: count(scans.length) })}
-              tone="light"
-              size="small"
-              onPress={() => setOpen(!open)}
-            />
+            <PillButton label={all} tone="light" size="small" onPress={() => setOpen(!open)} />
           ) : null}
         </View>
       ) : null}

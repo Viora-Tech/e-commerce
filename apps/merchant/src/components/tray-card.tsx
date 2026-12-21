@@ -6,8 +6,9 @@ import EdgeLabel from './edge-label'
 
 type TrayCardProps = {
   children: ReactNode
-  /** Inner padding: `list` for rows that bring their own (0.375rem), `content` for text (1.125rem). */
-  inset?: 'list' | 'content' | 'hero'
+  /** Inner padding: `list` for rows that bring their own (0.375rem), `choices` for
+   * fields and choices (0.75rem), `content` for text (1.125rem). */
+  inset?: 'list' | 'choices' | 'content' | 'hero'
   /** Gap between the inner card's children. */
   gapClass?: string
   /** `night` is the black card (next step, store, alert preview). */
@@ -20,7 +21,7 @@ type TrayCardProps = {
   strip?: ReactNode
 }
 
-const INSET = { list: 'p-1.5', content: 'p-[1.125rem]', hero: 'p-5' } as const
+const INSET = { list: 'p-1.5', choices: 'p-3', content: 'p-[1.125rem]', hero: 'p-5' } as const
 
 /**
  * The card of the V2 set: a card with a soft shadow inside a faint tray. With `edge` and `strip`

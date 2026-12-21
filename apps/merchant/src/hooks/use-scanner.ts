@@ -12,6 +12,9 @@ import { useAppActive } from './use-app-active'
  */
 const ZOOMS = Platform.OS === 'ios' ? [0, 0.15, 0.25] : [0, 0.2, 0.35]
 
+/** How long a read holds the scanner by itself, until the screen's own `paused` is drawn. */
+const SETTLE_MS = 400
+
 /** How long the note about a shop barcode stays after it was last in view. */
 const SHOP_NOTE_MS = 2500
 
@@ -21,10 +24,16 @@ const SHOP_NOTE_MS = 2500
  * null for a code that cannot be a product's. `every` hands over every read at once, for a list of
  * boxes scanned one after another: the caller tells a label still in view from a new one. `serials`
  * reads unit numbers only: a shop barcode is never handed over, it sets `shopBarcode` instead.
+ * `shop` tells that the label is an EAN or UPC. With `paused` the screen says when to read, instead
+ * of `next()` after each result; `false` from `onCode` means the read did not count.
  */
 export function useScanner(
-  onCode: (code: string | null) => void,
-  { every = false, serials = false }: { every?: boolean; serials?: boolean } = {},
+  onCode: (code: string | null, shop: boolean) => unknown,
+  {
+    every = false,
+    serials = false,
+    paused,
+  }: { every?: boolean; serials?: boolean; paused?: boolean } = {},
 ) {
   const [permission, request, refresh] = useCameraPermissions()
   const focused = useIsFocused()
@@ -34,6 +43,7 @@ export function useScanner(
   const [zoom, setZoom] = useState(0)
   const [shopBarcode, setShopBarcode] = useState(false)
   const gate = useRef(OPEN_GATE)
+  const readAt = useRef(0)
   const noteEnds = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   useEffect(() => () => clearTimeout(noteEnds.current), [])
@@ -44,7 +54,8 @@ export function useScanner(
   }, [active, refresh])
 
   const handleScanned = ({ data, type }: BarcodeScanningResult) => {
-    if (serials && isShopBarcode(type)) {
+    const shop = isShopBarcode(type)
+    if (serials && shop) {
       setShopBarcode(true)
       clearTimeout(noteEnds.current)
       noteEnds.current = setTimeout(() => setShopBarcode(false), SHOP_NOTE_MS)
@@ -52,14 +63,18 @@ export function useScanner(
     }
     const code = cleanCode(data)
     if (every) {
-      onCode(code ?? data)
+      onCode(code ?? data, shop)
       return
     }
-    const seen = seeCode(gate.current, code ?? data, Date.now())
+    const now = Date.now()
+    const held =
+      paused === undefined ? gate.current.held : paused || now - readAt.current < SETTLE_MS
+    const seen = seeCode({ ...gate.current, held }, code ?? data, now)
     gate.current = seen.gate
     if (!seen.read) return
+    if (onCode(code, shop) === false) return
+    readAt.current = now
     tapHaptic()
-    onCode(code)
   }
 
   return {

@@ -137,8 +137,6 @@ export const productsCopy = {
     find: 'Find product',
     hintTitle: 'Type a code to start',
     hintBody: 'It finds the exact product and size, then you say how many to add.',
-    noneTitle: 'No product has this code',
-    noneBody: 'Check "{code}", or add the barcode to the product on your computer.',
     several: 'Which one is it?',
     found: 'Found',
     sku: 'SKU {sku}',

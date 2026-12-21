@@ -1,10 +1,10 @@
-import type { BarcodeType } from 'expo-camera'
 import { useRouter } from 'expo-router'
 import { type ReactNode, useState } from 'react'
 import { serialsHi } from '@/data/hi/serials'
 import { serialsCopy } from '@/data/serials'
 import type { Scanner } from '@/hooks/use-scanner'
 import { useCopy } from '@/lib/copy'
+import { SERIAL_CODES } from '@/lib/scan-kinds'
 import PageHeader from './page-header'
 import PillButton from './pill-button'
 import ScanAsk from './scan-ask'
@@ -25,23 +25,6 @@ type SerialScanViewProps = {
   /** The result or the list so far. */
   children: ReactNode
 }
-
-/**
- * The shop barcodes (EAN, UPC) are read only to say that they are not a serial: every box of a
- * product carries the same one (`serials` in hooks/use-scanner.ts).
- */
-const SERIAL_CODES: BarcodeType[] = [
-  'code128',
-  'code39',
-  'code93',
-  'codabar',
-  'qr',
-  'datamatrix',
-  'ean13',
-  'ean8',
-  'upc_a',
-  'upc_e',
-]
 
 /**
  * Scanning serials (Figma "Serial numbers · app" 1376:9385): the camera on top, the card in a
