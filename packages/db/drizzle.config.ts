@@ -36,6 +36,7 @@ export default defineConfig({
     './src/search-console-schema.ts',
     './src/serial-schema.ts',
     './src/shopper-login-schema.ts',
+    './src/stock-request-schema.ts',
     './src/store-activity-schema.ts',
     './src/store-credit-schema.ts',
     './src/store-data-schema.ts',

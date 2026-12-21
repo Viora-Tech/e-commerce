@@ -30,6 +30,7 @@ export async function findVariantsByCode(tx: StoreTx, code: string) {
       sku: variant.sku,
       barcode: variant.barcode,
       trackInventory: variant.trackInventory,
+      trackSerials: product.trackSerials,
       onHand: sellableStock.onHand,
       reserved: sellableStock.reserved,
       imageUrl: sql<string | null>`coalesce((
@@ -58,12 +59,16 @@ export async function findVariantsByCode(tx: StoreTx, code: string) {
     tx,
     rows.map((r) => r.variantId),
   )
-  return rows.map((r) => ({
-    ...r,
-    onHand: r.onHand ?? 0,
-    reserved: r.reserved ?? 0,
-    madeFrom: parts.filter((p) => p.bundleId === r.variantId).map(({ bundleId, ...p }) => p),
-  }))
+  return rows.map((r) => {
+    const madeFrom = parts.filter((p) => p.bundleId === r.variantId).map(({ bundleId, ...p }) => p)
+    return {
+      ...r,
+      onHand: r.onHand ?? 0,
+      reserved: r.reserved ?? 0,
+      madeFrom,
+      madeFromOthers: madeFrom.length > 0,
+    }
+  })
 }
 
 /** What each of these variants is made from; `label` is empty when that item was deleted. */

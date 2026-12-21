@@ -581,6 +581,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'inventory.exportRows': 'Every matching row, for CSV export.',
   'inventory.findByCode':
     'Find by barcode or SKU (merchant app, Add stock): variants whose code is exactly this one.',
+  'inventory.saveScannedCode':
+    'Put a scanned code on a variant as its barcode (merchant app, scan a new code), and with add add units on hand in the same step.',
   'inventory.updateLocation':
     'Name, address and phone of an existing location; "Bills under" follows a new state.',
   'invitations.accept':
@@ -1164,6 +1166,7 @@ export const ACTION_DOCS: Record<string, string> = {
   'seo.health':
     'Settings → Store health › SEO: counts of the search-listing gaps, with the first few items.',
   'serials.add': 'Put units already on the shelf on record.',
+  'serials.addWithStock': 'Put scanned units on record at one location (merchant app).',
   'serials.checkClaim': "A claim's serial against the unit we sent.",
   'serials.checkPackScan': 'What one scan is while packing an order.',
   'serials.correct': "Fix a serial typed wrong; the old one stays on the unit's life.",

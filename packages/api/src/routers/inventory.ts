@@ -27,10 +27,12 @@ import {
   receivePurchaseOrder,
   receiveTransfer,
   reopenPurchaseOrder,
+  ScannedCodeError,
   SerialError,
   STOCK_FILTERS,
   StockEditSchema,
   savePurchaseOrder,
+  saveScannedCode,
   saveTransfer,
   setPurchaseLineWeight,
   setStock,
@@ -46,7 +48,7 @@ import type { StoreTx } from '@commerce/db'
 import { renderPurchaseOrderToBuffer } from '@commerce/invoices/render'
 import { ORPCError } from '@orpc/server'
 import { z } from 'zod'
-import { can, heavy, PAGE_SIZE_MAX, SEARCH_MAX } from '../procedures'
+import { can, heavy, inputField, PAGE_SIZE_MAX, SEARCH_MAX } from '../procedures'
 import { storeRegistries } from '../services/apps.service'
 import {
   inventoryFacets,
@@ -71,7 +73,11 @@ export async function friendly<T>(fn: () => Promise<T>): Promise<T> {
     return await fn()
   } catch (err) {
     if (err instanceof InventoryError || err instanceof SerialError) {
-      throw new ORPCError('BAD_REQUEST', { message: err.message, data: { code: err.code } })
+      const details = err instanceof ScannedCodeError ? err.details : {}
+      throw new ORPCError('BAD_REQUEST', {
+        message: err.message,
+        data: { code: err.code, ...details },
+      })
     }
     throw err
   }
@@ -218,6 +224,37 @@ export const inventoryRouter = {
   findByCode: can(permissions.INVENTORY_READ)
     .input(z.object({ code: z.string().trim().min(1).max(100) }))
     .handler(({ context, input }) => findVariantsByCode(context.tx, input.code)),
+
+  /**
+   * Put a scanned code on a variant as its barcode (merchant app, scan a new code), and with `add`
+   * add units on hand in the same step. The same request id again changes nothing and gives the
+   * first answer.
+   */
+  saveScannedCode: can(permissions.PRODUCTS_WRITE, (input) =>
+    inputField(input, 'add') ? [permissions.INVENTORY_WRITE] : [],
+  )
+    .input(
+      z.object({
+        requestId: z.uuid(),
+        variantId: z.uuid(),
+        code: z.string().trim().min(1).max(100),
+        /** The barcode the caller saw on the variant: refused when it is another one by now. */
+        expectedBarcode: z.string().max(255).nullable(),
+        add: z
+          .object({ locationId: z.uuid(), units: z.number().int().min(1).max(9999) })
+          .optional(),
+      }),
+    )
+    .handler(({ context, input }) =>
+      friendly(async () => {
+        const { tx, scope, activity } = context
+        const saved = await saveScannedCode({ tx, storeId: scope.storeId }, input)
+        if (saved.replayed) activity.skip()
+        else activity.note({ resourceId: input.variantId, label: saved.barcode })
+        if (input.add && !saved.replayed) await syncStockCollections(tx, scope.storeId)
+        return saved
+      }),
+    ),
 }
 
 export const purchaseOrdersRouter = {

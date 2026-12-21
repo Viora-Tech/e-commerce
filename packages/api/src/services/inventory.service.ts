@@ -13,6 +13,7 @@ import {
   product,
   productMedia,
   variant,
+  variantComponent,
 } from '@commerce/db'
 import {
   and,
@@ -386,6 +387,9 @@ export async function inventoryFacets(tx: StoreTx) {
   }
 }
 
+const madeFromOthersSql = sql<boolean>`exists (
+  select 1 from ${variantComponent} vc where vc.variant_id = ${variant.id})`
+
 /** Variants matching a search, for the purchase order and transfer pickers. */
 export async function searchVariants(
   tx: StoreTx,
@@ -402,6 +406,11 @@ export async function searchVariants(
       hiddenOnStore: variant.hiddenOnStore,
       mediaId: variant.mediaId,
       costPaise: variant.costPaise,
+      barcode: variant.barcode,
+      trackSerials: product.trackSerials,
+      trackInventory: variant.trackInventory,
+      /** Made from other items: its count follows theirs, so it has none of its own to add to. */
+      madeFromOthers: madeFromOthersSql,
       onHand: onHandSql,
       committed: reservedSql,
     })
