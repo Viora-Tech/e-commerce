@@ -198,8 +198,13 @@ export function useNewCode(place: Place, typed: string | null) {
           return
         }
         setUnsure(stillUnsure(err))
-        if (!isUnsure(err)) setProblem(words(err))
         answerHaptic(false)
+        if (refusalOf(err).code === 'SERIALS_OFF') {
+          // Turned off meanwhile: the same question as for a new product, with the scans kept.
+          const item = { ...now.item, trackSerials: false }
+          note(item)
+          move(goTo({ ...now, item }, 'turnOn'))
+        } else if (!isUnsure(err)) setProblem(words(err))
       }
     })
 

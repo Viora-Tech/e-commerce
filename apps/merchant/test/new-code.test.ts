@@ -132,6 +132,13 @@ describe('the steps of a serial', () => {
     expect(pickItem(goTo(round, 'product'), item({ madeFromOthers: true })).step).toBe('stock')
   })
 
+  it('return to the open round when serial numbers were turned off meanwhile', () => {
+    const round = settleAt({ ...serial(item()), newStock: true }, 'round')
+    const off = goTo({ ...round, item: item({ trackSerials: false }) }, 'turnOn')
+    expect(goBack(off).step).toBe('round')
+    expect(turnedOn(off)).toMatchObject({ step: 'round', item: { trackSerials: true } })
+  })
+
   it('go back past the form once the product is made', () => {
     const form = goTo(pickKind(startCode('S-1', false), 'serial'), 'make')
     expect(goBack(madeItem(form, item())).step).toBe('product')
