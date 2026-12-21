@@ -36,3 +36,6 @@ right now, month so far, best sellers, stock coming. On a quiet day "Worth doing
 ## 21 Dec: more air
 
 The owner found Home crowded on a phone. `Screen` takes `roomy` (1.75rem between cards, Home only). The three tiles are always equally tall, with room for a two-line label so the numbers line up. Lines between waiting rows start under the text.
+
+**21 Dec, after the owner's look.** The three count boxes side by side (to ship, COD, low on stock) are
+now one card with a row each (`todo-row.tsx`, was `todo-tile.tsx`), spaced like "Waiting for you".

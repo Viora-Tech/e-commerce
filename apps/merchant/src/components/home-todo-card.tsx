@@ -10,18 +10,18 @@ import { useCodToConfirm } from '@/hooks/use-orders'
 import { isUnsure } from '@/lib/api-error'
 import { errorMessage } from '@/lib/auth-api'
 import { useCopy } from '@/lib/copy'
+import Divider from './divider'
 import ErrorCard from './error-card'
 import SkeletonBlock from './skeleton-block'
 import StaggerItem from './stagger-item'
-import TodoTile from './todo-tile'
+import TodoRow from './todo-row'
+import TrayCard from './tray-card'
 
-const TRAY = 'flex-row gap-2 rounded-tray bg-tray p-[0.3125rem]'
-const GROW = { flexGrow: 1 } as const
 const PLACES = ['ship', 'cod', 'stock']
 
 /**
- * Home's counts (Figma V3): orders to ship, COD to confirm, products low on stock; each opens its
- * list. Without the COD & RTO app nobody is asked to confirm, so that tile counts COD to ship.
+ * Home's counts, one row each in one card (owner, 21 Dec 2026: not three boxes side by side): orders to ship, COD to confirm, products low on stock; each opens its
+ * list. Without the COD & RTO app nobody is asked to confirm, so that row counts COD to ship.
  * A count that could not be read is left out, and the card goes away when nothing is waiting.
  */
 export default function HomeTodoCard() {
@@ -43,20 +43,14 @@ export default function HomeTodoCard() {
   // Early returns
   if (toShip.isLoading || low.isLoading || confirm.isLoading || codToShip.isLoading) {
     return (
-      <View className={TRAY}>
+      <TrayCard inset="list">
         {PLACES.map((key) => (
-          <View
-            key={key}
-            className="min-h-[9.25rem] flex-1 justify-between rounded-card bg-surface p-3.5"
-          >
-            <SkeletonBlock className="size-8 rounded-[0.6875rem]" />
-            <View className="gap-2">
-              <SkeletonBlock className="h-5 w-10 rounded-full" />
-              <SkeletonBlock className="h-2.5 w-3/4 rounded-full" />
-            </View>
+          <View key={key} className="min-h-16 flex-row items-center gap-4 px-3">
+            <SkeletonBlock className="size-10 rounded-icon" />
+            <SkeletonBlock className="h-3 w-1/2 rounded-full" />
           </View>
         ))}
-      </View>
+      </TrayCard>
     )
   }
   if (toShip.isError && toShip.data === undefined && isUnsure(toShip.error)) {
@@ -65,7 +59,7 @@ export default function HomeTodoCard() {
 
   // Render logic
   const noApp = confirm.data === null
-  const tiles = [
+  const rows = [
     {
       key: 'ship',
       icon: Package,
@@ -87,18 +81,17 @@ export default function HomeTodoCard() {
       label: copy.lowOnStock,
       onPress: handleLow,
     },
-  ].flatMap(({ value, ...tile }) => (value === undefined ? [] : [{ ...tile, value }]))
-  if (!tiles.some((t) => t.value > 0)) return null
+  ].flatMap(({ value, ...row }) => (value === undefined ? [] : [{ ...row, value }]))
+  if (!rows.some((r) => r.value > 0)) return null
 
   return (
-    <View className={TRAY}>
-      {tiles.map(({ key, ...tile }, i) => (
-        <View key={key} className="flex-1">
-          <StaggerItem index={i} style={GROW}>
-            <TodoTile {...tile} />
-          </StaggerItem>
-        </View>
+    <TrayCard inset="list">
+      {rows.map(({ key, ...row }, i) => (
+        <StaggerItem key={key} index={i}>
+          {i > 0 ? <Divider inset /> : null}
+          <TodoRow {...row} />
+        </StaggerItem>
       ))}
-    </View>
+    </TrayCard>
   )
 }
