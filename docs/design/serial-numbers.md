@@ -49,6 +49,14 @@ For products with the same barcode on every box. Design: Figma section 1384:6886
 - `packages/invoices/src/stickers`: all measures in printer dots (203 dpi, 8 per mm). Code 128, bars
   of at least 2 dots, 10 bars of white on each side. A number that does not fit is refused.
 
+## Scanning a new code in the app (migration 0318, additive)
+
+- `inventory.saveScannedCode` puts a code no product has on a variant, and can add units with it.
+- `serials.addWithStock` puts scanned units on record. With `newStock` the count goes up by exactly
+  the accepted serials, in one transaction. This is the one place serials and stock move together.
+- `stock_request` keeps each request id with its answer. The same id again gives that answer and
+  changes nothing (`core/src/inventory/stock-request.ts`).
+
 ## What moves a unit
 
 | When | Unit becomes |
