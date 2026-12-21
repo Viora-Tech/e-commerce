@@ -21,8 +21,8 @@
  * DECISIONS:
  *  - Exports only (`coverage: 'international'`), prepaid only (no COD).
  *  - Booking is two calls: order/add saves the order, getLabel pays for it and returns the
- *    PDF. If the second fails, the error names the saved order's tracking number so the
- *    merchant pays for it in ShipGlobal rather than booking it twice.
+ *    PDF. If the second fails the saved order is remembered, and booking the same parcel again
+ *    pays for that one (`./booking`).
  *  - `order_reference` is our order id (a UUID), never the order number, so a ShipGlobal
  *    account also used from Shopify (same order numbers) cannot clash.
  */
@@ -39,6 +39,7 @@ import {
   type RateOption,
   type RateQuery,
   type RateQuote,
+  type SavedCourierOrder,
   type Serviceability,
   type ServiceabilityQuery,
   type ShippingLabelDocument,
@@ -47,13 +48,13 @@ import {
   type TrackingEvent,
 } from '@commerce/shipping'
 import {
-  type AddOrderResponse,
   type Answer,
   type LabelResponse,
   type RatesResponse,
   reasonOf,
   type TrackingResponse,
 } from './answers'
+import { bookWithShipglobal, type ShipglobalCall, takeBackSavedOrder } from './booking'
 import { SHIPGLOBAL_API_URL, SHIPGLOBAL_TRACKING_PAGE, type ShipglobalServiceCode } from './client'
 import {
   billedGrams,
@@ -92,7 +93,6 @@ export type ShipglobalConfig = {
 }
 
 const QUICK_TIMEOUT_MS = 10_000
-const BOOKING_TIMEOUT_MS = 30_000
 const DEFAULT_BOX_CM = { length: 10, width: 10, height: 10 }
 const AUTH_ERROR_CODE = 'EA_401'
 const REFUSED_LOGIN =
@@ -111,6 +111,9 @@ export class ShipglobalProvider implements ShippingProvider {
     this.fetchImpl = config.fetchImpl ?? fetch
     this.now = config.now ?? (() => new Date())
   }
+
+  private readonly book: ShipglobalCall = (path, body, timeoutMs) =>
+    this.call(path, body, timeoutMs)
 
   private authorization(): string {
     const pair = `${this.config.username}:${this.config.password}`
@@ -364,48 +367,12 @@ export class ShipglobalProvider implements ShippingProvider {
         'ShipGlobal exports cannot collect cash on delivery.',
       )
     }
-    const { payload } = this.buildOrderPayload(input)
-    const added = await this.call<AddOrderResponse>('/apiv1/order/add', payload, BOOKING_TIMEOUT_MS)
-    const tracking = (
-      added.tracking ||
-      added.data?.tracking ||
-      added.awb_number ||
-      added.data?.awb_number ||
-      added.awb ||
-      added.data?.awb ||
-      ''
-    ).trim()
-    if (!tracking) {
-      const reason = reasonOf(added)
-      throw new CourierError(
-        'bad_response',
-        this.id,
-        `ShipGlobal saved nothing we can track: no tracking number came back${reason ? ` (${reason})` : ''}. Check the order in your ShipGlobal panel before booking again.`,
-      )
-    }
-    let label: LabelResponse
-    try {
-      label = await this.call<LabelResponse>(
-        '/apiv1/order/getLabel',
-        { tracking, label: true },
-        BOOKING_TIMEOUT_MS,
-      )
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : 'no label came back'
-      throw new CourierError(
-        error instanceof CourierError ? error.kind : 'unavailable',
-        this.id,
-        `ShipGlobal saved the order as ${tracking} but did not take payment for its label: ${reason}. Pay for it in your ShipGlobal panel; booking again here would add a second order.`,
-        { cause: error },
-      )
-    }
-    const pdf = label.label?.trim()
-    return {
-      waybill: tracking,
-      providerRef: tracking,
-      trackingUrl: SHIPGLOBAL_TRACKING_PAGE,
-      ...(pdf ? { documents: [{ kind: 'label' as const, pdfBase64: pdf }] } : {}),
-    }
+    return bookWithShipglobal(this.book, input, this.buildOrderPayload(input).payload)
+  }
+
+  /** The order was cancelled in the shop: cancel what an unfinished booking left saved here. */
+  cancelSavedOrder(saved: SavedCourierOrder): Promise<'cancelled' | 'paid'> {
+    return takeBackSavedOrder(this.book, saved)
   }
 
   /** The label again, for a paid order. VERIFY: that a second getLabel does not charge again. */

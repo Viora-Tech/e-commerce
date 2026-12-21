@@ -433,7 +433,7 @@ describe('ShipglobalProvider booking', () => {
         json({ success: false, error: 'Invoice number already exists', error_code: 'E2' }),
     })
     await expect(p.createShipment(exportShipment)).rejects.toThrow(
-      /ShipGlobal: Invoice number already exists/,
+      /already in your ShipGlobal panel.*Invoice number already exists/,
     )
   })
 

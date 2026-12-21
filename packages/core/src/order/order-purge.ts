@@ -2,6 +2,7 @@
 import {
   automationRun,
   cartUpsellEvent,
+  courierSavedOrder,
   discount,
   discountUsage,
   giftCard,
@@ -57,6 +58,13 @@ export async function purgeOrderRows(ctx: StoreContext, ids: readonly string[]):
   const { tx, storeId } = ctx
   if (ids.length === 0) return
   const orderIds = [...ids]
+
+  // Orders a courier saved for it and never booked: no foreign key takes them along.
+  await tx
+    .delete(courierSavedOrder)
+    .where(
+      and(eq(courierSavedOrder.storeId, storeId), inArray(courierSavedOrder.orderId, orderIds)),
+    )
 
   // "Mark as replacement": the order left behind is an ordinary order again.
   await clearReplacementLinks(ctx, orderIds)

@@ -15,6 +15,7 @@
  */
 
 import type { BilledCharge } from './billed'
+import type { SavedCourierOrder, SavedOrderMemory } from './saved-order'
 
 export type ServiceabilityQuery = {
   originPincode: string
@@ -93,7 +94,7 @@ export type ShipmentLine = {
   unitWeightGrams?: number | undefined
 }
 
-export type CreateShipmentInput = {
+export type CreateShipmentInput = SavedOrderMemory & {
   orderId: string
   /** Human order number; couriers print it on the label and echo it in tracking. */
   orderNumber: number
@@ -557,6 +558,12 @@ export type ShippingProvider = {
   pushOrder?(input: CreateShipmentInput): Promise<PushOrderResult>
   /** Take back a pending order sent with `pushOrder` (the order was cancelled here). */
   cancelPushedOrder?(pushed: PushOrderResult): Promise<void>
+  /**
+   * Only a courier that saves an order first and is paid for it second (ShipGlobal). Having this
+   * is what makes the platform remember saved orders (`SavedOrderMemory`); called when the order
+   * was cancelled in the shop. `paid`: it is paid there, so it was left alone.
+   */
+  cancelSavedOrder?(saved: SavedCourierOrder): Promise<'cancelled' | 'paid'>
   track(waybill: string): Promise<Tracking>
   /**
    * Optional: tracking for many waybills in one call (Delhivery takes up to 50, comma-separated).

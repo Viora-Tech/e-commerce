@@ -2108,6 +2108,13 @@
       "when": 1799000000000,
       "tag": "0316_serial_stickers",
       "breakpoints": true
+    },
+    {
+      "idx": 301,
+      "version": "7",
+      "when": 1799010000000,
+      "tag": "0317_courier_saved_order",
+      "breakpoints": true
     }
   ]
 }

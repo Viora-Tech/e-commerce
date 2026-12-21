@@ -1,11 +1,17 @@
 import { settingsSecret } from '@commerce/config'
-import { PARCEL_SPLIT_REASONS, permissions, splitFulfillmentOrder } from '@commerce/core'
+import {
+  PARCEL_SPLIT_REASONS,
+  permissions,
+  savedCourierOrdersFor,
+  splitFulfillmentOrder,
+} from '@commerce/core'
 import { dayKey } from '@commerce/dates'
 import { ORPCError } from '@orpc/server'
 import { z } from 'zod'
 import { BULK_MAX, can, heavy, PAGE_SIZE_MAX, SEARCH_MAX } from '../procedures'
 import { storeRegistries } from '../services/apps.service'
 import { prepareShipments, quoteShipments } from '../services/create-shipment.service'
+import type { ShipmentDraft } from '../services/create-shipment.types'
 import { indiaPostLabel, recordShipmentStatus } from '../services/india-post.service'
 import { listNdrQueue } from '../services/ndr-queue.service'
 import { listReadyToShip } from '../services/ready-to-ship.service'
@@ -251,14 +257,19 @@ export const shipmentsRouter = {
   prepare: can(permissions.ORDERS_READ)
     .input(z.object({ orderIds: z.array(z.uuid()).min(1).max(BULK_MAX) }))
     .handler(async ({ context, input }) => {
-      const { shipping } = await storeRegistries(context.tx, context.scope.storeId)
-      return prepareShipments(
+      const { storeId } = context.scope
+      const { shipping } = await storeRegistries(context.tx, storeId)
+      const draft: ShipmentDraft = await prepareShipments(
         context.tx,
-        context.scope.storeId,
+        storeId,
         shipping,
         settingsSecret(),
         input.orderIds,
       )
+      const saved = await savedCourierOrdersFor({ storeId, tx: context.tx }, input.orderIds)
+      // The fingerprint of the saved details stays on the server.
+      draft.savedOrders = saved.map(({ details: _, ...row }) => row)
+      return draft
     }),
 
   /** Create shipment, step 2: every connected courier's price, delivery date and COD support

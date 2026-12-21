@@ -81,6 +81,7 @@ export {
   storesWithRecentOrders,
   storesWithRetentionDue,
   storesWithRolloutsDue,
+  storesWithSavedOrdersToCancel,
   storesWithSearchConsoleConnected,
   storesWithSearchConsoleDue,
   storesWithSenderEmailChecks,
@@ -109,4 +110,4 @@ export * from './store-credit-schema'
 export * from './store-data-schema'
 export * from './storefront-cache'
 export * from './theme-schema'
-export { type StoreTx, withoutStore, withStore } from './with-store'
+export { commitBeside, type StoreTx, withoutStore, withStore } from './with-store'

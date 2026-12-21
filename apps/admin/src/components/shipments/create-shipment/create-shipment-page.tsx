@@ -43,6 +43,7 @@ import ParcelSerialsCard from './parcel-serials-card'
 import { plannedDraft } from './partial-plan'
 import { startingPickupPlan } from './pickup-plan'
 import RouteCard from './route-card'
+import SavedShipglobalNote, { useBookingErrorToast } from './saved-shipglobal-note'
 import ShipPageSkeleton from './ship-page-skeleton'
 import ShipPageUnavailable from './ship-page-unavailable'
 import SummaryCard from './summary-card'
@@ -78,6 +79,7 @@ export default function CreateShipmentPage({
   const content = useCopy(createShipmentContent)
   const detailsCopy = useCopy(shipmentDetailsContent)
   const fmt = useFormat()
+  const showBookingError = useBookingErrorToast()
   const router = useRouter()
   const [draft, setDraft] = useState<ShipmentDraft | null>(null)
   const [failed, setFailed] = useState(false)
@@ -272,8 +274,9 @@ export default function CreateShipmentPage({
         setMissingPlace(place)
         setDrawer(false)
         window.scrollTo({ top: 0, behavior: 'smooth' })
-      } else toast.error(errorText(err, String(err)))
+      } else showBookingError(err)
       if (split) handleSplitKept()
+      else setRevision((n) => n + 1)
     } finally {
       setBusy(false)
       setShipping(null)
@@ -391,6 +394,7 @@ export default function CreateShipmentPage({
         ) : (
           <>
             {missingPlace !== null ? <NoPickupLocationAlert name={missingPlace} /> : null}
+            <SavedShipglobalNote draft={draft} parcelId={parcel.id} />
             <RouteCard
               from={place}
               places={draft.pickupPlaces}

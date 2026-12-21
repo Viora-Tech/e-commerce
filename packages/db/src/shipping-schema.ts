@@ -203,6 +203,33 @@ export const courierOrder = pgTable(
 )
 
 /**
+ * An order saved at a courier while booking (ShipGlobal's order/add) whose label was not made or
+ * paid for yet, so booking the same parcel again continues it instead of adding a second one.
+ * Rules: @commerce/core shipping/saved-order.ts. No foreign keys to the order or the parcel: the
+ * row is written from a transaction of its own while the booking still holds the order's lock.
+ */
+export const courierSavedOrder = pgTable(
+  'courier_saved_order',
+  {
+    id: id(),
+    storeId: storeId(),
+    orderId: uuid('order_id').notNull(),
+    /** The parcel booked; null for a whole order with no single parcel. */
+    fulfillmentOrderId: uuid('fulfillment_order_id'),
+    provider: text('provider').notNull(),
+    /** The courier's number for it. */
+    number: text('number').notNull(),
+    /** A hash of everything sent with it, so a changed parcel is never paid for as the old one. */
+    details: text('details').notNull(),
+    /** `asked`: staff were told the next try cancels it. `left`: the courier would not cancel it. */
+    payment: text('payment', { enum: ['unpaid', 'unclear', 'asked', 'left'] }).notNull(),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('courier_saved_order_number').on(t.orderId, t.provider, t.number)],
+)
+
+/**
  * A pickup request booked with a courier for a batch of shipments (Delhivery:
  * `schedulePickup`, a Create Pickup API call). `shipment.pickup_id` points
  * back here; a manifest groups some or all of a pickup's shipments into one

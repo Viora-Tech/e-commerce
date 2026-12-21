@@ -52,3 +52,6 @@ export const SHIPGLOBAL_CAPABILITIES: ShippingCapability[] = [
   'cancel',
   'international',
 ]
+
+/** Why a booking stopped halfway, for the admin to word in the member's language. */
+export type { CourierErrorDetail } from '@commerce/shipping'

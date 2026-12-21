@@ -55,6 +55,7 @@ import {
   resolveParcelPackage,
   resolveParcelWeightGrams,
 } from './parcel'
+import { bookWithMemory } from './saved-order'
 import { parseShippingSettings } from './settings'
 import { shipFromFor } from './ship-from'
 import { rebookableParcels } from './shipment-cancel'
@@ -415,7 +416,8 @@ export async function createShipmentForOrder(
   const pushed =
     !named || named.id === sole ? await courierOrderFor(ctx, o.id, provider.id) : undefined
   const invoiceNumber = await issuedInvoiceNumber(ctx, o.id, named?.id ?? sole ?? null)
-  const result = await provider.createShipment({
+  // Continues an order this courier saved for this parcel on an earlier try, never a second one.
+  const result = await bookWithMemory(ctx, provider, o.status, parcelId ?? null, {
     ...(pushed ? { pushed } : {}),
     orderId: o.id,
     orderNumber: o.number,

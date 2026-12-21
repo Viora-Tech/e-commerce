@@ -68,6 +68,14 @@ export async function storesWithOrderPushCouriers(db: Db): Promise<string[]> {
   return rows.map((r) => r.id)
 }
 
+/** Store ids holding an unpaid order at a courier for an order cancelled here (courier_saved_order). SECURITY DEFINER backed. */
+export async function storesWithSavedOrdersToCancel(db: Db): Promise<string[]> {
+  const rows = await db.execute<{ id: string }>(
+    sql`select stores_with_saved_orders_to_cancel() as id`,
+  )
+  return rows.map((r) => r.id)
+}
+
 /** Store ids with placed online-payment orders, for the unpaid-order expiry job. SECURITY DEFINER backed. */
 export async function storesWithUnpaidOnlineOrders(db: Db): Promise<string[]> {
   const rows = await db.execute<{ id: string }>(
