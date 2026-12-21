@@ -33,7 +33,7 @@ const ALLOWLIST: Record<string, number> = {
   'apps/admin/src/components/invitations/invitation-state-card.tsx': 1,
   'apps/admin/src/components/notifications/advanced-section.tsx': 1,
   'apps/admin/src/components/orders/order-actions.tsx': 2,
-  'apps/admin/src/components/orders/order-returns-card.tsx': 2,
+  'apps/admin/src/components/orders/order-returns-card.tsx': 1,
   'apps/admin/src/components/preferences/preferences-form.tsx': 1,
   'apps/admin/src/components/privacy/data-request-detail.tsx': 1,
   'apps/admin/src/components/returns/return-outcome-card.tsx': 2,

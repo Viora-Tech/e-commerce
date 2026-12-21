@@ -68,13 +68,15 @@ export const orderReplacementContent = {
     profit: 'Profit on both orders',
     profitMany: (count: number) => `Profit on all ${count} orders`,
     missing: {
-      item_cost: (number: number) =>
-        `No item cost is saved on #${number}, so its item counts as free.`,
+      item_cost: (number: number, items: string) =>
+        items
+          ? `${items} has no cost saved, so it counts as free.`
+          : `No item cost is saved on #${number}, so its item counts as free.`,
       imported_costs: (number: number) =>
         `#${number} was imported. Its delivery, packing and payment fees are not recorded here, so they are left out.`,
       packing: (number: number) => `The box on #${number} has no cost set, so packing is left out.`,
       fees: (number: number) => `The payment fee on #${number} is not known, so it is left out.`,
-    } satisfies Record<ReplacementMissing, (number: number) => string>,
+    } satisfies Record<ReplacementMissing, (number: number, items: string) => string>,
     gstEstimated: (number: number) =>
       `GST was not saved on #${number}, so it is worked out from the GST rate.`,
     estimated: (number: number) =>

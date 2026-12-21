@@ -20,6 +20,7 @@ import {
   methodLabel,
   type OrderDetail,
   paidMethod,
+  sentFree,
 } from './order-detail-types'
 
 type Neighbours = Awaited<ReturnType<typeof api.orders.neighbours>>
@@ -28,6 +29,8 @@ type OrderHeaderProps = {
   order: OrderDetail
   /** The header actions, given the previous and next orders once they load. */
   actions: (neighbours: Neighbours | null) => ReactNode
+  /** It replaces another order: a free one says so instead of a payment method. */
+  isReplacement?: boolean | undefined
   /** Where Back goes; the orders list unless the order was opened from somewhere else. */
   back?: { label: string; href: string } | undefined
 }
@@ -36,7 +39,7 @@ type OrderHeaderProps = {
  * The order page header (Figma "Orders / Order detail"): a back link, the order glyph, "Order #n"
  * with its status chips, a plain-words line under it, and Print and the ⋯ menu on the right.
  */
-export default function OrderHeader({ order, actions, back }: OrderHeaderProps) {
+export default function OrderHeader({ order, actions, back, isReplacement }: OrderHeaderProps) {
   // Hooks
   const salesChannelsCopy = useCopy(salesChannelsContent)
   const copy = useCopy(orderDetailContent)
@@ -54,7 +57,9 @@ export default function OrderHeader({ order, actions, back }: OrderHeaderProps) 
     ? importedGatewayLabel(imported, copy)
     : paid
       ? methodLabel(paid, copy)
-      : null
+      : isReplacement && sentFree(order)
+        ? copy.freeReplacement
+        : null
   const soldThrough = orderChannel(order.attribution)
   // Markets: what a shopper paying in another currency paid, as they paid it.
   const foreignPaid = order.payments.find(
@@ -113,7 +118,9 @@ export default function OrderHeader({ order, actions, back }: OrderHeaderProps) 
             {foreignPaid?.amountMinor != null ? (
               <>
                 {' · '}
-                {copy.payment.foreign.paid(fmt.moneyIn(foreignPaid.amountMinor, foreignPaid.currency))}
+                {copy.payment.foreign.paid(
+                  fmt.moneyIn(foreignPaid.amountMinor, foreignPaid.currency),
+                )}
               </>
             ) : null}
           </>

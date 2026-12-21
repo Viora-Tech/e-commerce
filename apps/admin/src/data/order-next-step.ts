@@ -20,6 +20,7 @@ export const orderNextStepContent = {
       `Cash on delivery: the courier collects ${amount} at the door. Create a shipment to pick the courier and print the label.`,
     paid: (method: string) =>
       `Paid by ${method}. Create a shipment to pick the courier and print the label.`,
+    free: 'Nothing to collect: it goes out free. Create a shipment to pick the courier and print the label.',
     action: 'Fulfil items',
     create: 'Create shipment',
   },

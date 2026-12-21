@@ -119,6 +119,24 @@ describe('templates', () => {
     expect(renderWhatsapp('return_exchanged', d).text).toContain('#57')
   })
 
+  it('calls the new item of a warranty claim a replacement, never an exchange', async () => {
+    const d = {
+      ...sampleTemplateData,
+      orderNumber: 2624,
+      orderUrl: 'https://waimers.example/account/orders/2624',
+      trackingUrl: 'https://track.example/1',
+      returnInfo: { label: 'R-2', kind: 'warranty', originalOrderNumber: 2287 },
+    }
+    const e = await renderEmail('return_exchanged', d)
+    expect(e.subject).toContain('replacement for warranty claim R-2')
+    expect(e.html).toContain('Track your replacement')
+    for (const words of [e.subject, e.text, renderWhatsapp('return_exchanged', d).text]) {
+      expect(words).not.toMatch(/exchange/i)
+    }
+    const swap = { ...d, returnInfo: { ...d.returnInfo, kind: 'exchange' } }
+    expect((await renderEmail('return_exchanged', swap)).subject).toContain('exchange')
+  })
+
   it('escapes shopper-supplied text in the html body', async () => {
     const e = await renderEmail('order_placed', { ...sampleTemplateData, customerName: '<b>x</b>' })
     expect(e.html).not.toContain('<b>x</b>')

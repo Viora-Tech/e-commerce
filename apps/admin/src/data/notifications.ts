@@ -232,8 +232,8 @@ export const notificationsSettingsContent = {
       when: 'When you refund a return or give store credit.',
     },
     return_exchanged: {
-      name: 'Exchange on its way',
-      when: 'When you turn a return’s exchange draft into an order. Has the new order number and link.',
+      name: 'Exchange or replacement on its way',
+      when: 'When the new item of an exchange or a warranty claim gets its order. Has the new order number and link.',
     },
     contact_message: {
       name: 'New form message',

@@ -1,3 +1,4 @@
+import { RefreshCw } from '@commerce/ui/icons'
 import Link from '@/components/layout/link'
 import ProductThumb from '@/components/products/product-thumb'
 import RowMenu from '@/components/table/row-menu'
@@ -7,6 +8,7 @@ import { useCopy, useFormat } from '@/hooks/use-copy'
 import { orderActionIcon } from '@/lib/order-action-menu'
 import { routes } from '@/lib/routes'
 import type { OrderLine } from './order-detail-types'
+import { useLineNotes } from './order-line-notes'
 
 type LineRow = {
   line: OrderLine
@@ -36,6 +38,7 @@ export default function OrderLinesTable({ rows, onUnfulfil, onAddTracking }: Ord
   const copy = useCopy(orderDetailContent)
   const menu = useCopy(orderActionsMenuContent)
   const fmt = useFormat()
+  const notes = useLineNotes()
 
   return (
     <ul className="flex flex-col">
@@ -75,6 +78,17 @@ export default function OrderLinesTable({ rows, onUnfulfil, onAddTracking }: Ord
                   {sub}
                 </span>
               ) : null}
+              {(notes[line.id] ?? []).map((n) => (
+                <span key={n.href} className="flex items-start gap-1 text-xs text-muted-foreground">
+                  <RefreshCw aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
+                  <span>
+                    {n.text}{' '}
+                    <Link href={n.href} className="text-link underline-offset-2 hover:underline">
+                      {n.link}
+                    </Link>
+                  </span>
+                </span>
+              ))}
             </span>
             {/* Shopify's order line: the price paid for one, then "× n" in a small pill. The
                 line stores no list price or share of the order discount, so nothing is struck. */}

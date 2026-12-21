@@ -32,7 +32,7 @@ import {
   suggestedRefundPaise,
 } from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
-import { giftCard, shipment, store } from '@commerce/db'
+import { giftCard, order, shipment, store } from '@commerce/db'
 import type { PaymentRegistry } from '@commerce/payments'
 import {
   CourierError,
@@ -40,7 +40,7 @@ import {
   type ShippingRegistry,
 } from '@commerce/shipping'
 import { ORPCError } from '@orpc/server'
-import { eq } from 'drizzle-orm'
+import { and, desc, eq, inArray, ne, notInArray } from 'drizzle-orm'
 import { providerForPayment } from './order.service'
 import { serialRefusal } from './serials.service'
 
@@ -108,8 +108,74 @@ export async function updateStoreReturnPolicy(
   )
 }
 
-export const orderReturns = (tx: StoreTx, storeId: string, orderId: string) =>
-  orderReturnState({ storeId, tx }, orderId)
+/** The new item's order of an exchange or a claim, with its latest parcel. */
+export type ReturnNewOrder = {
+  id: string
+  number: number
+  createdAt: Date
+  parcel: { courier: string; status: string; expectedDate: unknown } | null
+}
+
+/** The new orders of these returns by id; one still a draft or cancelled since is left out. */
+async function newOrdersOf(tx: StoreTx, registry: ShippingRegistry, ids: readonly string[]) {
+  if (ids.length === 0) return new Map<string, ReturnNewOrder>()
+  const orders = await tx
+    .select({ id: order.id, number: order.number, createdAt: order.placedAt })
+    .from(order)
+    .where(and(inArray(order.id, [...ids]), notInArray(order.status, ['draft', 'cancelled'])))
+  const parcels = await tx
+    .select({
+      orderId: shipment.orderId,
+      provider: shipment.provider,
+      status: shipment.status,
+      tracking: shipment.tracking,
+    })
+    .from(shipment)
+    .where(and(inArray(shipment.orderId, [...ids]), ne(shipment.status, 'cancelled')))
+    .orderBy(desc(shipment.createdAt))
+  return new Map(
+    orders.map((o): [string, ReturnNewOrder] => {
+      const p = parcels.find((x) => x.orderId === o.id)
+      return [
+        o.id,
+        {
+          ...o,
+          parcel: p
+            ? {
+                courier: registry.get(p.provider)?.label ?? p.provider,
+                status: p.status,
+                expectedDate:
+                  (p.tracking as { expectedDate?: unknown } | null)?.expectedDate ?? null,
+              }
+            : null,
+        },
+      ]
+    }),
+  )
+}
+
+/** The order page's Returns card: `orderReturnState`, with where each new item is. */
+export async function orderReturns(
+  tx: StoreTx,
+  storeId: string,
+  registry: ShippingRegistry,
+  orderId: string,
+) {
+  const state = await orderReturnState({ storeId, tx }, orderId)
+  if (!state) return null
+  const made = await newOrdersOf(
+    tx,
+    registry,
+    state.returns.flatMap((r) => r.exchangeOrderId ?? []),
+  )
+  return {
+    ...state,
+    returns: state.returns.map((r) => ({
+      ...r,
+      newOrder: (r.exchangeOrderId && made.get(r.exchangeOrderId)) || null,
+    })),
+  }
+}
 
 export const storeRtoSummary = (tx: StoreTx, storeId: string, sinceDays: number) =>
   rtoSummary({ storeId, tx }, sinceDays)

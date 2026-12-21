@@ -6,7 +6,13 @@ import type { ReplacementView } from './use-order-replacement'
 
 const copy = orderReplacementContent.card
 const money = (paise: number) => `₹${(paise / 100).toFixed(2)}`
-const none = { carriedOverPaise: 0, feesPaise: 0, supplierCreditPaise: 0, gstEstimated: false }
+const none = {
+  carriedOverPaise: 0,
+  feesPaise: 0,
+  supplierCreditPaise: 0,
+  gstEstimated: false,
+  noCostItems: [] as string[],
+}
 
 const profit = (creditPaise: number): NonNullable<ReplacementView['profit']> => ({
   orders: [
@@ -79,5 +85,18 @@ describe('replacement card', () => {
       copy.estimated(2601),
     ])
     expect(replacementNotes(view(0), copy, money)[0]).toBe(copy.stillNew('₹11499.00', 2601))
+  })
+
+  it('names the item with no cost saved', () => {
+    const p = profit(0)
+    const [old, made] = p.orders
+    if (!old || !made) throw new Error('two orders')
+    const missing = { ...old, missing: ['item_cost' as const], noCostItems: ['Waizowl Skates'] }
+    const notes = replacementNotes(
+      { ...view(1_149_900), profit: { ...p, orders: [missing, made] } },
+      copy,
+      money,
+    )
+    expect(notes).toContain('Waizowl Skates has no cost saved, so it counts as free.')
   })
 })

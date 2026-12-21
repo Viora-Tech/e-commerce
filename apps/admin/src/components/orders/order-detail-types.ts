@@ -40,9 +40,27 @@ export function primaryPayment(payments: OrderPayment[]): OrderPayment | null {
  */
 export function paidMethod(order: {
   paymentMethod: string | null
+  totalPaise?: number
   payments: OrderPayment[]
 }): string | null {
+  // Nothing was charged: the saved method ("Store credit") paid for nothing.
+  if (sentFree(order)) return null
   return order.payments.find((p) => p.status === 'captured')?.provider ?? order.paymentMethod
+}
+
+/** A ₹0 order nothing was paid on, as a free replacement. One a coupon or credit covered is not. */
+export function sentFree(order: { totalPaise?: number; payments: OrderPayment[] }): boolean {
+  return order.totalPaise === 0 && order.payments.length === 0
+}
+
+/** The Payment card's pill: the main payment's state, or "Paid" on a free order nothing is due on. */
+export function orderPaymentPill(
+  order: Pick<OrderDetail, 'status' | 'paymentStatus' | 'totalPaise' | 'payments' | 'refunds'>,
+): StatusValue<'payment'> {
+  if (sentFree(order) && order.status !== 'cancelled' && order.paymentStatus === 'paid') {
+    return 'captured'
+  }
+  return paymentStatus(primaryPayment(order.payments), order.refunds)
 }
 
 /** Which `STATUS.payment` value the detail header shows for a payment row. */

@@ -13,8 +13,11 @@ import { badged, button, muted, orderItems, present, routeTicket, shopperName } 
  */
 const c = () => blockCopy2.returns
 
+const isClaim = (d: TemplateData) => d.returnInfo?.kind === 'warranty'
 const kicker = (d: TemplateData, state: string) =>
-  d.returnInfo ? c().kicker(d.returnInfo.label, state) : `Order #${d.orderNumber} · ${state}`
+  d.returnInfo
+    ? (isClaim(d) ? c().claimKicker : c().kicker)(d.returnInfo.label, state)
+    : `Order #${d.orderNumber} · ${state}`
 
 /** Pickup from (the shopper) → Back to (the warehouse), or null when the order has no route. */
 function returnTicket(
@@ -138,19 +141,24 @@ const refunded: Composer = (d, action) => {
 }
 
 const exchanged: Composer = (d, action) => ({
-  eyebrow: kicker(d, c().exchange),
+  eyebrow: kicker(d, isClaim(d) ? c().replacement : c().exchange),
   blocks: present([
     routeTicket(d, {
       progress: 'moving',
       meta: [
         { label: c().newOrder, value: `#${d.orderNumber}` },
         ...(d.route?.via ? [{ label: blockCopy.delivery.courier, value: d.route.via }] : []),
-        ...(d.route?.etaLabel ? [{ label: blockCopy.delivery.arrives, value: d.route.etaLabel }] : []),
+        ...(d.route?.etaLabel
+          ? [{ label: blockCopy.delivery.arrives, value: d.route.etaLabel }]
+          : []),
       ],
       foot: { line: c().replacementFor(d.returnInfo?.originalOrderNumber) },
     }),
     orderItems(badged(d, c().replacement), { title: c().sendingYou, totals: false }),
-    button(action, d.trackingUrl ? c().trackExchange : undefined),
+    button(
+      action,
+      d.trackingUrl ? (isClaim(d) ? c().trackReplacement : c().trackExchange) : undefined,
+    ),
   ]),
 })
 

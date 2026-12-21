@@ -68,7 +68,11 @@ export function replacementNotes(view: ReplacementView, copy: CardCopy, money: M
       ? [copy.stillNew(money(fresh), made.number)]
       : []),
     ...(profit?.orders ?? []).flatMap((o) => [
-      ...o.missing.map((m) => copy.missing[m](o.number)),
+      ...o.missing.map((m) =>
+        m === 'item_cost'
+          ? copy.missing.item_cost(o.number, (o.noCostItems ?? []).join(', '))
+          : copy.missing[m](o.number),
+      ),
       ...(o.gstEstimated ? [copy.gstEstimated(o.number)] : []),
       ...(o.estimated ? [copy.estimated(o.number)] : []),
     ]),

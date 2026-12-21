@@ -37,6 +37,8 @@ export type CombinedOrderProfit = {
   /** The company's credit recorded on this replacement. */
   supplierCreditPaise: number
   missing: ReplacementMissing[]
+  /** The items with no cost saved, by name (`item_cost` in `missing`). */
+  noCostItems: string[]
   /** Its GST was not saved, so it is worked out from the GST rates. */
   gstEstimated: boolean
   /** Some of its costs are estimates until the real charge arrives. */
@@ -49,37 +51,46 @@ export type CombinedProfit = {
   profitPaise: number
 }
 
-type FamilyInput = { id: string; number: number; imported: boolean; input: ProfitInput }
+type FamilyInput = {
+  id: string
+  number: number
+  imported: boolean
+  noCostItems?: string[]
+  input: ProfitInput
+}
 
 export function combineReplacementProfit(family: readonly FamilyInput[]): CombinedProfit {
   let profitPaise = 0
   let supplierCreditPaise = 0
-  const orders = family.map(({ id, number, imported, input }): CombinedOrderProfit => {
-    // Sent from the old shop, so nothing was booked here: no guess for its parcel.
-    const unrecorded = imported && input.parcels.every((p) => (p.liveShipments ?? 0) === 0)
-    const p = computeOrderProfit(unrecorded ? { ...input, parcels: [] } : input)
-    profitPaise += p.profitPaise
-    supplierCreditPaise += p.supplierCreditPaise
-    const missing: ReplacementMissing[] = []
-    if (p.flags.costMissing) missing.push('item_cost')
-    if (unrecorded) missing.push('imported_costs')
-    if (!unrecorded && p.flags.packingMissing) missing.push('packing')
-    if (!unrecorded && p.flags.feeMissing) missing.push('fees')
-    return {
-      id,
-      number,
-      imported,
-      salesPaise: p.netSalesPaise,
-      carriedOverPaise: p.carriedOverPaise,
-      goodsPaise: p.goodsPaise,
-      shippingPaise:
-        p.courierPaise + p.packingPaise + p.insurancePaise + p.messagesPaise + p.rtoPaise,
-      feesPaise: p.feesPaise + p.conversionPaise,
-      supplierCreditPaise: p.supplierCreditPaise,
-      missing,
-      gstEstimated: p.flags.gstEstimated,
-      estimated: p.estimated,
-    }
-  })
+  const orders = family.map(
+    ({ id, number, imported, noCostItems = [], input }): CombinedOrderProfit => {
+      // Sent from the old shop, so nothing was booked here: no guess for its parcel.
+      const unrecorded = imported && input.parcels.every((p) => (p.liveShipments ?? 0) === 0)
+      const p = computeOrderProfit(unrecorded ? { ...input, parcels: [] } : input)
+      profitPaise += p.profitPaise
+      supplierCreditPaise += p.supplierCreditPaise
+      const missing: ReplacementMissing[] = []
+      if (p.flags.costMissing) missing.push('item_cost')
+      if (unrecorded) missing.push('imported_costs')
+      if (!unrecorded && p.flags.packingMissing) missing.push('packing')
+      if (!unrecorded && p.flags.feeMissing) missing.push('fees')
+      return {
+        id,
+        number,
+        imported,
+        salesPaise: p.netSalesPaise,
+        carriedOverPaise: p.carriedOverPaise,
+        goodsPaise: p.goodsPaise,
+        shippingPaise:
+          p.courierPaise + p.packingPaise + p.insurancePaise + p.messagesPaise + p.rtoPaise,
+        feesPaise: p.feesPaise + p.conversionPaise,
+        supplierCreditPaise: p.supplierCreditPaise,
+        missing,
+        noCostItems: p.flags.costMissing ? noCostItems : [],
+        gstEstimated: p.flags.gstEstimated,
+        estimated: p.estimated,
+      }
+    },
+  )
   return { orders, supplierCreditPaise, profitPaise }
 }

@@ -219,6 +219,8 @@ export type TemplateData = {
     | {
         /** e.g. "R-12". */
         label: string
+        /** A `warranty` claim's new item is a replacement, not an exchange. */
+        kind?: string | undefined
         reasonLabel?: string | undefined
         /** The merchant's reason for declining (return_rejected). */
         decisionNote?: string | undefined

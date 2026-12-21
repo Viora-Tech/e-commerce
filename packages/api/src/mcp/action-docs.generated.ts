@@ -88,6 +88,7 @@ export const ACTION_DOCS: Record<string, string> = {
   'aftercare.askBrandAgain':
     'Ask the brand again: the claim waits from today and its old answer is cleared.',
   'aftercare.createClaim': 'Open a warranty claim for a customer who asked by phone or chat.',
+  'aftercare.createClaims': 'Open one claim for each faulty item of an order, all or none.',
   'aftercare.deleteWarrantyRule':
     'Remove a warranty length: those items get the usual warranty again.',
   'aftercare.get':

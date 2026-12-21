@@ -9,17 +9,17 @@ import DataCardSkeleton from '@/components/layout/data-card-skeleton'
 import EmptyState from '@/components/layout/empty-state'
 import Link from '@/components/layout/link'
 import CreateReturnDialog from '@/components/returns/create-return-dialog'
-import StatusLabel from '@/components/status/status-label'
-import { orderReturnsContent, returnsContent } from '@/data/returns'
+import { orderReturnsContent } from '@/data/returns'
 import { useCopy, useFormat } from '@/hooks/use-copy'
-import { useLoad } from '@/hooks/use-load'
-import { api } from '@/lib/api-client'
+import type { Loaded } from '@/hooks/use-load'
 import type { Formatters } from '@/lib/format'
-
-type State = Awaited<ReturnType<typeof api.returns.forOrder>>
+import OrderRequestRow from './order-request-row'
+import type { OrderReturns } from './use-order-returns'
 
 type OrderReturnsCardProps = {
   orderId: string
+  /** The page's one read (`useOrderReturns`). A failed one hides the card, as one with nothing to show. */
+  returns: Pick<Loaded<OrderReturns | null>, 'data' | 'failed'>
   /** Imported orders are a record: no new returns. */
   readOnly: boolean
   /**
@@ -32,11 +32,7 @@ type OrderReturnsCardProps = {
 }
 
 /** One line about the return window, in the shop owner's words. */
-function windowLine(
-  copy: typeof orderReturnsContent,
-  fmt: Formatters,
-  s: NonNullable<State>,
-): string {
+function windowLine(copy: typeof orderReturnsContent, fmt: Formatters, s: OrderReturns): string {
   const e = s.eligibility
   if (e.why === 'disabled') return copy.disabled
   if (!e.closesAt) return copy.notDelivered
@@ -48,6 +44,7 @@ function windowLine(
 /** The order page's Returns card: an RTO task banner first, then every return on the order. */
 export default function OrderReturnsCard({
   orderId,
+  returns: { data: state, failed },
   readOnly,
   expected = false,
   onChanged,
@@ -55,24 +52,16 @@ export default function OrderReturnsCard({
   // Hooks
   const copy = useCopy(orderReturnsContent)
   const fmt = useFormat()
-  const returnsCopy = useCopy(returnsContent)
   const [creating, setCreating] = useState(false)
-  const [reloadKey, setReloadKey] = useState(0)
-  // A failed read hides the card, as one with nothing to show.
-  const { data: state, failed: hidden } = useLoad(
-    () => api.returns.forOrder({ orderId }),
-    [orderId, reloadKey],
-  )
 
   // Event handlers
   const handleCreated = () => {
     setCreating(false)
-    setReloadKey((k) => k + 1)
     onChanged()
   }
 
   // Early returns
-  if (!state) return expected && !hidden ? <DataCardSkeleton fields={1} lines={1} /> : null
+  if (!state) return expected && !failed ? <DataCardSkeleton fields={1} lines={1} /> : null
 
   // Render logic
   const openRto = state.returns.filter((r) => r.kind === 'rto' && r.status === 'received')
@@ -118,26 +107,14 @@ export default function OrderReturnsCard({
         ) : (
           <ul className="flex flex-col divide-y divide-border">
             {state.returns.map((r) => (
-              <li key={r.id} className="flex items-center justify-between gap-3 py-2">
-                <Link href={`/orders/returns/${r.id}`} className="flex flex-col hover:underline">
-                  <span className="text-body text-foreground">
-                    {r.label} · {returnsCopy.kind[r.kind]}
-                  </span>
-                  <span className="text-caption text-muted-foreground">
-                    {returnsCopy.itemCount(r.lines.reduce((n, l) => n + l.returnQuantity, 0))} ·{' '}
-                    {fmt.money(r.valuePaise)}
-                  </span>
-                </Link>
-                <StatusLabel
-                  kind="return"
-                  value={r.status}
-                  label={r.kind === 'rto' ? returnsCopy.rtoStatus[r.status] : undefined}
-                />
-              </li>
+              <OrderRequestRow key={r.id} request={r} />
             ))}
           </ul>
         )}
-        <p className="text-caption text-muted-foreground">{windowLine(copy, fmt, state)}</p>
+        {/* An imported order takes no online returns, so there is no window to tell. */}
+        {readOnly ? null : (
+          <p className="text-caption text-muted-foreground">{windowLine(copy, fmt, state)}</p>
+        )}
       </div>
       {canCreate ? (
         <CreateReturnDialog

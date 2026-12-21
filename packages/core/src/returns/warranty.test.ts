@@ -1,7 +1,7 @@
 /** SOURCE OF TRUTH: warranty tests — off means nothing changes, when cover ends, the length rules, who can claim, test → repair / replace / send back / decline, and the brand's credit in the two orders' profit */
-import { createDb, order, orderReplacement } from '@commerce/db'
+import { createDb, order, orderReplacement, outboxEvent } from '@commerce/db'
 import { resetDb } from '@commerce/db/test'
-import { eq } from 'drizzle-orm'
+import { asc, eq } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { placeOrder, seedSwapShop, stockOf, storeRunner } from './aftercare.fixture'
 import {
@@ -68,6 +68,38 @@ async function tested(s: Shop, result: 'fault' | 'no_fault' | 'not_covered' = 'f
   })
   return r
 }
+
+describe('an item staff already hold', () => {
+  const here = { alreadyBack: { condition: 'damaged' as const, by: 'staff@shop.in' } }
+
+  it('opens as received with no stock change, and tells the customer once', async () => {
+    const s = await seedSwapShop(owner, app, ON)
+    const line = await inStore(s.storeId, (ctx) => warrantyState(ctx, s.orderId))
+    const variantId = line?.lines[0]?.variantId as string
+    const before = await stockOf(owner, variantId)
+    const r = await claim(s, { requestedBy: 'merchant', customerId: undefined, ...here })
+    expect(r).toMatchObject({ status: 'received', condition: 'damaged', restockedAt: null })
+    expect(await stockOf(owner, variantId)).toEqual(before)
+    const events = await owner
+      .select({ type: outboxEvent.type, payload: outboxEvent.payload })
+      .from(outboxEvent)
+      .where(eq(outboxEvent.storeId, s.storeId))
+      .orderBy(asc(outboxEvent.id))
+    const mine = events.filter((e) => e.type.startsWith('return.'))
+    expect(
+      mine
+        .filter((e) => (e.payload as { notifyCustomer?: boolean }).notifyCustomer !== false)
+        .map((e) => e.type),
+    ).toEqual(['return.received'])
+    // It is ready to test straight away.
+    await inStore(s.storeId, (ctx) => saveTestResult(ctx, r.id, { result: 'fault' }))
+  })
+
+  it('never lets a customer say the shop has it', async () => {
+    const s = await seedSwapShop(owner, app, ON)
+    expect((await claim(s, here)).status).toBe('requested')
+  })
+})
 
 describe('how long cover lasts', () => {
   const tz = 'Asia/Kolkata'

@@ -39,6 +39,7 @@ export async function returnTemplateData(
     totalLabel: formatMoney(value, 'INR'),
     taxBreakdown: undefined,
     returnInfo: {
+      kind: r.kind,
       label: returnLabel(r.number),
       reasonLabel: r.reason ? returnReasonLabel(r.reason) : undefined,
       decisionNote: r.decisionNote ?? undefined,

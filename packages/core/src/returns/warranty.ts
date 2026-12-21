@@ -28,7 +28,9 @@ import {
   loadReturnPolicy,
   lockReturn,
   nextReturnNumber,
+  type ReceiveReturnInput,
   ReturnNotAllowed,
+  receiveReturn,
   updateReturnRow,
 } from './service'
 import { warrantyRuleRows } from './warranty-rules'
@@ -162,6 +164,8 @@ export type RequestWarrantyInput = {
   address?: RequestAddress | undefined
   requestedBy: 'customer' | 'merchant'
   customerId?: string | undefined
+  /** Staff already hold the item: the claim opens as received, with no "send it back" message. */
+  alreadyBack?: { condition: ReceiveReturnInput['condition']; by?: string | null } | undefined
   now?: Date | undefined
 }
 
@@ -225,11 +229,21 @@ export async function requestWarranty(ctx: StoreContext, input: RequestWarrantyI
     orderLineId: line.id,
     quantity: 1,
   })
+  const here = byCustomer ? undefined : input.alreadyBack
   await insertOutboxEvent(ctx.tx, ctx.storeId, 'return.requested', {
     orderId: o.id,
     returnId: row.id,
+    // The "we received it" message that follows says it all.
+    ...(here ? { notifyCustomer: false } : {}),
   })
-  return row
+  if (!here) return row
+  // Approved without `return.approved`: that message asks the customer to send the item.
+  await updateReturnRow(ctx, row.id, { status: 'approved', approvedAt: new Date() })
+  return receiveReturn(ctx, row.id, {
+    condition: here.condition,
+    restock: false,
+    by: here.by ?? null,
+  })
 }
 
 async function lockClaim(ctx: StoreContext, id: string) {
