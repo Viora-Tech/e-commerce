@@ -53,6 +53,7 @@ import {
 } from '../services/provider-settings'
 import { settingsChecklist } from '../services/settings-home.service'
 import {
+  lockStoreShipping,
   TEST_CONNECTION_RULE,
   testShippingConnection,
   tryEstimate,
@@ -368,19 +369,20 @@ export const storeRouter = {
 
   updateShipping: can(permissions.SETTINGS_MANAGE)
     .input(
-      ShippingSettingsSchema.extend({
+      // Packages are saved one at a time (`shipping.packages`): sent here, they are dropped.
+      ShippingSettingsSchema.omit({ boxPresets: true }).extend({
         /** The merchant set the ship-from PIN code (saved before, or typed on the page). */
         originPincodeSet: z.boolean().optional(),
       }),
     )
     .handler(async ({ context, input }) => {
       const { originPincodeSet, ...settings } = input
-      const raw = (await getStore(context.tx, context.scope.storeId))?.shipping
+      const raw = await lockStoreShipping(context.tx, context.scope.storeId)
       const current = parseShippingSettings(raw)
       const { shipping } = await storeRegistries(context.tx, context.scope.storeId)
       const prepared = prepareProviderSettings(
         // Only `setCourierActive` switches a courier off or on; a stale form never does.
-        { ...settings, inactive: current.inactive },
+        { ...settings, inactive: current.inactive, boxPresets: current.boxPresets },
         current,
         shipping,
         settingsSecret(),

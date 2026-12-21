@@ -139,8 +139,10 @@ export const ShippingSettingsSchema = z.object({
   policy: ShippingPolicySchema.default(ShippingPolicySchema.parse({})),
   courierRule: CourierRuleSchema.default(defaultCourierRule),
   /** Named boxes for the booking flow; one may be marked default. No migration - lives in the
-   *  same JSON column as everything else here. */
-  boxPresets: z.array(BoxPresetSchema).max(20).default([]),
+   *  same JSON column as everything else here. No limit on the count: this schema reads what is
+   *  stored, and one package too many would drop every shipping setting back to its default.
+   *  Adding one checks `PACKAGES_MAX` (./packages.ts). */
+  boxPresets: z.array(BoxPresetSchema).default([]),
   /** How checkout splits an order across warehouses (order/routing.ts). */
   routing: z
     .object({

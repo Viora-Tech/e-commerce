@@ -1231,6 +1231,14 @@ export const ACTION_DOCS: Record<string, string> = {
     'Shipments › Weight disputes: parcels billed above their booking or at a higher weight.',
   'shipping.freeAbove':
     "The order value from which the store ships free everywhere in India, as the cart's free shipping bar counts towards it; null when no rate promises one.",
+  'shipping.packages.create': 'Add a package.',
+  'shipping.packages.delete': 'Delete a package.',
+  'shipping.packages.duplicate': 'Copy one package under the name "… copy".',
+  'shipping.packages.list':
+    'Every saved package, the main one first: size in cm, packing weight in grams, cost in paise, how many products use it (products), and limit, the most a shop may save.',
+  'shipping.packages.makeMain':
+    'Make one package the main one: used for courier bookings and products with no package.',
+  'shipping.packages.update': 'Change one package.',
   'shipping.profiles.collectionProducts':
     'Products of the picked collections, for "Add a collection\'s products".',
   'shipping.profiles.create':

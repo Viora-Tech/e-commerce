@@ -47,6 +47,16 @@ import { pickupByCourier, pickupHeldByCourier } from './courier-pickup'
 import { fetchPublicLabel } from './label-link'
 import { serialRefusal } from './serials.service'
 
+/** `store.shipping` as stored, under a row lock, for code about to write it back. */
+export async function lockStoreShipping(tx: StoreTx, storeId: string): Promise<unknown> {
+  const [s] = await tx
+    .select({ shipping: store.shipping })
+    .from(store)
+    .where(eq(store.id, storeId))
+    .for('update')
+  return s?.shipping
+}
+
 export async function updateStoreShipping(tx: StoreTx, storeId: string, shipping: unknown) {
   const [s] = await tx.update(store).set({ shipping }).where(eq(store.id, storeId)).returning()
   return s ?? null

@@ -23,6 +23,7 @@ import { ORPCError } from '@orpc/server'
 import { z } from 'zod'
 import { BULK_MAX, can } from '../procedures'
 import { abroadCouriers } from '../services/markets-shipping.service'
+import { packageProcedures } from './shipping-packages'
 
 const notFound = (err: unknown): never => {
   if (err instanceof CommerceError && err.code === 'NOT_FOUND') {
@@ -130,6 +131,8 @@ export const shippingRouter = {
       .input(z.object({ collectionIds: z.array(z.uuid()).max(50) }))
       .handler(({ context, input }) => collectionProductIds(context.tx, input.collectionIds)),
   },
+
+  packages: packageProcedures,
 
   zones: {
     list: can(permissions.SETTINGS_READ).handler(({ context }) => listShippingZones(context.tx)),
