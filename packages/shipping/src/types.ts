@@ -85,6 +85,11 @@ export type ShipmentLine = {
   title: string
   quantity: number
   unitPricePaise: number
+  /**
+   * Going abroad: what the whole line is declared at for customs, as on its GST invoice.
+   * Absent means quantity × unit price. Read it through `customsLines`.
+   */
+  customsPaise?: number | undefined
   /** Customs fields for a parcel going abroad (the variant's HS code, made-in country). */
   hsCode?: string | undefined
   /** ISO 3166-1 alpha-2; absent on an international booking means India. */

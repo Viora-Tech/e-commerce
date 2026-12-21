@@ -11,15 +11,8 @@
  *        document. Order-level documents (confirmation, packing slip, vouchers) stay per order.
  */
 import { ensureFulfillmentOrders } from '@commerce/core/fulfillment-orders'
-import { allocatePaise } from '@commerce/core/gst'
-import {
-  fulfillmentOrder,
-  fulfillmentOrderLine,
-  gstRegistration,
-  order,
-  orderLine,
-  type StoreTx,
-} from '@commerce/db'
+import { type ParcelMoney, parcelMoney } from '@commerce/core/settlement'
+import { fulfillmentOrder, gstRegistration, type StoreTx } from '@commerce/db'
 import { and, asc, eq, ne } from 'drizzle-orm'
 
 export type InvoiceParcel = typeof fulfillmentOrder.$inferSelect
@@ -42,16 +35,8 @@ export async function invoiceParcels(
 }
 
 /** One parcel's invoice inputs. */
-export type ParcelSource = {
+export type ParcelSource = ParcelMoney & {
   parcel: InvoiceParcel
-  /** Units of each order line in this parcel. */
-  quantities: Map<string, number>
-  shippingPaise: number
-  discountPaise: number
-  paymentAdjustmentPaise: number
-  totalPaise: number
-  /** The parcel's stored GST split; null when it has none (worked out from the lines). */
-  taxBreakdown: unknown
   /** Billed under a composition-scheme GSTIN: a bill of supply, no GST. */
   composition: boolean
 }
@@ -65,65 +50,13 @@ export async function parcelSource(
   const parcels = await invoiceParcels(tx, storeId, orderId)
   const parcel = parcels.find((p) => p.id === parcelId)
   if (!parcel) throw new Error(`parcel ${parcelId} is not a live parcel of order ${orderId}`)
-  const rows = await tx
-    .select({
-      fulfillmentOrderId: fulfillmentOrderLine.fulfillmentOrderId,
-      orderLineId: fulfillmentOrderLine.orderLineId,
-      quantity: fulfillmentOrderLine.quantity,
-      unitPricePaise: orderLine.unitPricePaise,
-    })
-    .from(fulfillmentOrderLine)
-    .innerJoin(orderLine, eq(orderLine.id, fulfillmentOrderLine.orderLineId))
-    .where(eq(orderLine.orderId, orderId))
-  const quantities = new Map<string, number>()
-  for (const r of rows) {
-    if (r.fulfillmentOrderId !== parcelId) continue
-    quantities.set(r.orderLineId, (quantities.get(r.orderLineId) ?? 0) + r.quantity)
-  }
+  const money = await parcelMoney(tx, orderId, parcelId)
+  if (!money) throw new Error(`order ${orderId} not found`)
   const [registration] = parcel.gstRegistrationId
     ? await tx
         .select({ type: gstRegistration.registrationType })
         .from(gstRegistration)
         .where(eq(gstRegistration.id, parcel.gstRegistrationId))
     : []
-  const composition = registration?.type === 'composition'
-  if (parcel.totalPaise !== null) {
-    return {
-      parcel,
-      quantities,
-      shippingPaise: parcel.shippingPaise ?? 0,
-      discountPaise: parcel.discountPaise ?? 0,
-      paymentAdjustmentPaise: parcel.adjustmentPaise ?? 0,
-      totalPaise: parcel.totalPaise,
-      taxBreakdown: parcel.taxBreakdown,
-      composition,
-    }
-  }
-  // No stored share: the order's money by goods value over its live parcels.
-  const [o] = await tx.select().from(order).where(eq(order.id, orderId))
-  if (!o) throw new Error(`order ${orderId} not found`)
-  const goods = parcels.map((p) =>
-    rows
-      .filter((r) => r.fulfillmentOrderId === p.id)
-      .reduce((sum, r) => sum + r.quantity * r.unitPricePaise, 0),
-  )
-  const at = parcels.indexOf(parcel)
-  const shareOf = (total: number) => {
-    const parts = allocatePaise(Math.abs(total), goods)
-    return (total < 0 ? -1 : 1) * (parts[at] ?? 0)
-  }
-  const shippingPaise = shareOf(o.shippingPaise)
-  const discountPaise = shareOf(o.discountPaise)
-  const paymentAdjustmentPaise = shareOf(o.paymentAdjustmentPaise)
-  return {
-    parcel,
-    quantities,
-    shippingPaise,
-    discountPaise,
-    paymentAdjustmentPaise,
-    totalPaise: (goods[at] ?? 0) - discountPaise + paymentAdjustmentPaise + shippingPaise,
-    // One parcel is the whole order: its recorded split applies as it is.
-    taxBreakdown: parcels.length === 1 ? o.taxBreakdown : null,
-    composition,
-  }
+  return { ...money, parcel, composition: registration?.type === 'composition' }
 }

@@ -18,6 +18,7 @@ export {
   type CustomsLine,
   type CustomsLinesResult,
   customsLines,
+  customsTotalPaise,
   indiaLocalTime,
   missingHsCodeMessage,
   normaliseHsCode,

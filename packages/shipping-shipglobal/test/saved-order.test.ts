@@ -290,6 +290,10 @@ describe('a parcel that changed after ShipGlobal saved it', () => {
     ['weight', { weightGrams: 900 }],
     ['box', { dimensionsCm: { length: 10, width: 10, height: 10 } }],
     ['address', { to: { ...parcel.to, line1: '9 Other St' } }],
+    [
+      'declared value',
+      { lines: [{ ...parcel.lines[0], customsPaise: 189_900 } as (typeof parcel.lines)[0]] },
+    ],
     ['items', { lines: [{ ...parcel.lines[0], quantity: 2 } as (typeof parcel.lines)[0]] }],
   ])('cancels the old order and adds a new one when the %s changed', async (_, change) => {
     const sg = shipglobal({
@@ -308,6 +312,25 @@ describe('a parcel that changed after ShipGlobal saved it', () => {
       'getLabel',
     ])
     expect(sg.calls.at(-1)?.body).toMatchObject({ tracking: 'SG3231107366132' })
+  })
+
+  it('declares what the GST invoice says the goods sold for (order #2575)', async () => {
+    const sg = shipglobal({ add: [{ tracking: NUMBER }], getLabel: [LABEL] })
+    await sg.book({
+      valuePaise: 14_78_000,
+      lines: [
+        {
+          title: 'Mouse',
+          quantity: 1,
+          unitPricePaise: 12_00_000,
+          customsPaise: 11_49_900,
+          hsCode: '84716060',
+        },
+      ],
+    })
+    expect(sg.calls[0]?.body.vendor_order_items).toMatchObject([
+      { vendor_order_item_quantity: '1', vendor_order_item_unit_price: '11499' },
+    ])
   })
 
   it('is still the same parcel on another day', async () => {

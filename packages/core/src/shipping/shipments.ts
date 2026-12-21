@@ -11,7 +11,7 @@ import {
   store,
   variant,
 } from '@commerce/db'
-import type { ShippingProvider } from '@commerce/shipping'
+import { isDomesticCountry, type ShippingProvider } from '@commerce/shipping'
 import { and, eq, gte, inArray, ne, or, sql } from 'drizzle-orm'
 import { effectiveHsCode } from '../catalog/effective-tax'
 import type { StoreContext } from '../context'
@@ -31,6 +31,7 @@ import {
   recordPickupAtBooking,
 } from './booking-truth'
 import { withCourierPick } from './courier-calculated'
+import { customsFields, customsValues } from './customs-value'
 import {
   bookingContext,
   deliveryForParcel,
@@ -40,7 +41,7 @@ import {
 } from './delivery-options/booking'
 import { bookingInsurancePaise, declaredValuePaise } from './delivery-options/insurance'
 import { bookedCarrier } from './delivery-options/routes'
-import { issuedInvoiceNumber } from './invoice-number'
+import { issuedInvoice } from './invoice-number'
 import { shipmentDocumentsAsLabel } from './label-documents'
 import { storeShippingLabel } from './label-store'
 import {
@@ -119,24 +120,6 @@ export type CreateShipmentOptions = {
   quotedChargePaise?: number | undefined
   /** Serial numbers scanned for the lines; a bad one is refused before the courier is called. */
   serials?: PackSerials | undefined
-}
-
-/** A line's customs fields, only those it has (domestic couriers never read them). */
-function customsFields(l: {
-  lineHsCode: string | null
-  variantHsCode: string | null
-  countryOfOrigin: string | null
-  sku: string | null
-  variantWeightGrams: number | null
-}) {
-  const hsCode = (l.lineHsCode || l.variantHsCode)?.trim()
-  const origin = l.countryOfOrigin?.trim()
-  return {
-    ...(hsCode ? { hsCode } : {}),
-    ...(origin ? { countryOfOrigin: origin } : {}),
-    ...(l.sku ? { sku: l.sku } : {}),
-    ...(l.variantWeightGrams ? { unitWeightGrams: l.variantWeightGrams } : {}),
-  }
 }
 
 /** One parcel of an order and the units it still has to send, by order line. */
@@ -415,13 +398,17 @@ export async function createShipmentForOrder(
   // whole order ships, so the courier's panel does not end up with two.
   const pushed =
     !named || named.id === sole ? await courierOrderFor(ctx, o.id, provider.id) : undefined
-  const invoiceNumber = await issuedInvoiceNumber(ctx, o.id, named?.id ?? sole ?? null)
+  const invoice = await issuedInvoice(ctx, o.id, parcelId ?? null)
+  // Abroad, customs is told what the GST invoice says the goods sold for; insurance is not.
+  const declared = isDomesticCountry(to.country)
+    ? null
+    : await customsValues(ctx, { orderId: o.id, parcelId: parcelId ?? null, invoice }, lines)
   // Continues an order this courier saved for this parcel on an earlier try, never a second one.
   const result = await bookWithMemory(ctx, provider, o.status, parcelId ?? null, {
     ...(pushed ? { pushed } : {}),
     orderId: o.id,
     orderNumber: o.number,
-    ...(invoiceNumber ? { invoiceNumber } : {}),
+    ...(invoice ? { invoiceNumber: invoice.number } : {}),
     shipmentNumber: await courierShipmentNumber(ctx, o.id, provider.id, Boolean(pushed)),
     usedOrderRefs: await courierOrderRefsUsed(ctx, o.id, provider.id),
     to: {
@@ -443,7 +430,7 @@ export async function createShipmentForOrder(
         .join(' / '),
       quantity: l.quantity,
       unitPricePaise: l.unitPricePaise,
-      ...customsFields(l),
+      ...customsFields(l, declared?.get(l.id)),
     })),
     paymentMode,
     codAmountPaise,

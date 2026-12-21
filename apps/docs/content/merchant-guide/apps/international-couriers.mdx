@@ -128,9 +128,9 @@ or USPS / UPS for the US (USPS up to 5 kg, UPS above; we pick for you by weight)
 </Steps>
 
 <Callout type="info">
-ShipGlobal's API has no rate lookup, tracking or cancel. In **Create shipment** ShipGlobal shows
-"rate on booking"; you see the price in your ShipGlobal account. Cancel a label in ShipGlobal's
-own panel.
+Booking with ShipGlobal takes two steps, and the app does both: it saves the order at ShipGlobal,
+then pays for the label from your ShipGlobal wallet. Keep money in that wallet, or see
+[When ShipGlobal saves the order but it is not paid](#when-shipglobal-saves-the-order-but-it-is-not-paid).
 </Callout>
 
 </Tabs.Tab>
@@ -140,16 +140,17 @@ own panel.
 
 Open the order and select **Create shipment**, as for any order
 ([Shipments](/merchant-guide/orders/shipments)). For an address outside India the rate table
-lists every DHL Express and FedEx service with its price in rupees, its transit days and
-what it charges for (freight, fuel), and ShipGlobal with "rate on booking". Your Indian
+lists every DHL Express, FedEx and ShipGlobal service with its price in rupees, its transit days and
+what it charges for (freight, fuel). Your Indian
 couriers show "Delivers within India only".
 
 When you book, the app sends the courier:
 
 - the shopper's name, address and phone,
-- one customs line per item: name, quantity, price in rupees, HS code, country of origin and
+- one customs line per item: name, quantity, value in rupees, HS code, country of origin and
   weight (an item without its own weight gets a share of the parcel's),
-- your GSTIN and IEC, and the order number as the invoice number.
+- your GSTIN and IEC, and the invoice number: ShipGlobal gets your GST invoice number when the
+  invoice is issued, else the order number.
 
 **Print label** opens one PDF: the label first, then the commercial invoice. Print the invoice
 copies and send them with the parcel. ShipGlobal sends the label only and files the export
@@ -157,21 +158,50 @@ from the customs lines on its side. Its UPS labels come as an image, so print th
 ShipGlobal account.
 
 <Callout type="info">
-  The customs value is the order's value in rupees, and the shopper pays any import duty in
-  their country (DAP). Exports are prepaid: cash on delivery is not offered abroad.
+  The customs value is what the goods sold for, line by line as on your GST invoice: after any
+  discount, without the delivery charge and without your payment gateway's fee. If the invoice is
+  not issued yet, the same figures are worked out in advance. With DHL Express and FedEx the
+  shopper pays any import duty in their country (DAP). Exports are prepaid: cash on delivery is not
+  offered abroad.
 </Callout>
+
+### When ShipGlobal saves the order but it is not paid
+
+If your ShipGlobal wallet is empty, ShipGlobal keeps the order without paying for it. We remember it,
+so you never get the same parcel twice.
+
+<Steps>
+
+#### Add money to your ShipGlobal wallet
+
+The message in Koomerce gives the ShipGlobal number, such as SG32607086295274. Do not pay for the
+order in the ShipGlobal panel.
+
+#### Create the shipment again in Koomerce
+
+**Create shipment** says "Already saved at ShipGlobal". Book with ShipGlobal: it pays for that same
+order and gives you the label.
+
+</Steps>
+
+- **You changed the weight, size, service, address or items:** we cancel the saved order at ShipGlobal
+  first, then make a new one. If ShipGlobal does not cancel it, nothing new is added and we tell you.
+- **You already paid for it on ShipGlobal:** we see that and save its number here, without paying
+  again.
+- **ShipGlobal did not answer:** we check if it is paid before doing anything. If we still can't tell,
+  we say so and pay nothing.
+- **You cancelled the order in Koomerce:** the saved order is cancelled at ShipGlobal too, within a few
+  minutes, and the order's timeline says so.
 
 ## Tracking and cancelling
 
 DHL Express and FedEx push no tracking updates, so both are checked on the same polling
-schedule as RapidShyp rather than updating instantly. ShipGlobal sends no tracking to apps at
-all: open the **ShipGlobal** app page, check each parcel on ShipGlobal's tracker and set its
-status there (**Delivered** closes the order, **Returned to you** starts the RTO). **Cancel** works before the courier collects the parcel:
+schedule as RapidShyp rather than updating instantly. ShipGlobal is checked the same way. **Cancel** works before the courier collects the parcel:
 
 - **FedEx** cancels the shipment.
 - **DHL Express** cancels the pickup booked with it. DHL has no "cancel waybill": a waybill
   that is never handed over is never billed.
-- **ShipGlobal** has no cancel for apps: cancel the label in your ShipGlobal panel.
+- **ShipGlobal** cancels the label and refunds it to your ShipGlobal wallet.
 
 ## Problems
 
@@ -181,5 +211,8 @@ status there (**Delivered** closes the order, **Returned to you** starts the RTO
 | "did not accept this API key and secret" | Copy both keys again, and check **Test** or **Live** matches them. |
 | "ShipGlobal did not accept this API login" | Copy the API login and password again from ShipGlobal's **Settings › API**. |
 | "ShipGlobal books USPS and UPS to the US only" | Pick another **Service** on the ShipGlobal Connect page for parcels outside the US. |
+| "there is not enough money in your ShipGlobal wallet" | Add money to the wallet, then create the shipment again here. It pays for the same order. |
+| "is already in your ShipGlobal panel" | Pay for it in the ShipGlobal panel, then in **Create shipment** pick **Ship it yourself** and enter its tracking number. |
+| "sent back no tracking number we can read" | Don't book again. Pay for the order in the ShipGlobal panel, enter its number with **Ship it yourself**, and send us the message. |
 | "needs the destination city" | The order's address has no city. Edit the address, then quote again. |
 | A courier's own message, such as "The postal code is invalid" | Fix what it names in the shopper's address and book again. |

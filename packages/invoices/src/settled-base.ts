@@ -1,101 +1,65 @@
-/** SOURCE OF TRUTH: rupee figures of an invoice for an order paid in another currency — WHAT: `foreignSettlement` (what the customer paid, and the rupees the gateway credited before its fee for this document's share), `rebaseDocument` (scale every line so they add up exactly to those rupees, the rounding left on the last line) and `customerPaidText` ("£122.99") / WHY: owner, 11 Dec 2026: an export invoice shows the rupees that really came in (order #2575: £122.99 credited as ₹14,446, not the ₹14,780 India prices booked). The gateway fee is not taken off: it is a separate expense with the gateway's own GST invoice. Export under LUT stays at 0% IGST */
+/** SOURCE OF TRUTH: rupee figures of an invoice for an order paid in another currency — WHAT: `rebaseDocument` (the document adds up to the rupees that came in: the products keep their own price, the delivery charge takes the whole difference) and `customerPaidText` ("£122.99"); `foreignSettlement` and the sharing rule itself are core's order/goods-value.ts, which the customs value of the same parcel uses too / WHY: owner, 21 Dec 2026: order #2575 shows the product at ₹11,499 and delivery at ₹2,946.41, together the ₹14,445.41 that £122.99 came in as. The gateway fee is not taken off: it is a separate expense with the gateway's own GST invoice. Export under LUT stays at 0% IGST */
+import { allocateReceived } from '@commerce/core/goods-value'
 import { formatMoney, isCurrency } from '@commerce/money'
-import { summariseByHsn, summariseByRate, totalsOf } from './document'
+import {
+  applyTax,
+  inclusiveTax,
+  SHIPPING_CHARGES,
+  summariseByHsn,
+  summariseByRate,
+  totalsOf,
+} from './document'
 import type { DocumentLine, DocumentSnapshot } from './snapshot'
 import { amountInWords } from './words'
 
-/** One captured (or since refunded) payment of the order, as the invoice reads it. */
-export type SettlementPayment = {
-  currency: string
-  /** Our rupee book figure. */
-  amountPaise: number
-  /** What was charged in `currency`; null on rupee payments. */
-  amountMinor: number | null
-  /** What the gateway converted a foreign payment to, before its fee; null until it says. */
-  settledBasePaise: number | null
-}
+export {
+  type ForeignSettlement,
+  foreignSettlement,
+  type SettlementPayment,
+} from '@commerce/core/goods-value'
 
-export type ForeignSettlement = {
-  customerPaid: NonNullable<DocumentSnapshot['customerPaid']>
-  /** The rupees this document should add up to; null while the gateway has not said. */
-  targetPaise: number | null
-}
-
-/**
- * For an order paid in another currency: what the customer paid (this document's share of it)
- * and the rupees the document should come to. Null for an order paid in rupees only. Rupee
- * tenders beside it (gift card, store credit) count at their own amount. `documentPaise` is the
- * document's total as built from the order; `orderPaise` the order's, so a parcel's invoice
- * takes its share. The base is known only once every foreign payment has its settled figure.
- */
-export function foreignSettlement(
-  payments: readonly SettlementPayment[],
-  documentPaise: number,
-  orderPaise: number,
-): ForeignSettlement | null {
-  const foreign = payments.filter((p) => p.currency.toUpperCase() !== 'INR')
-  const first = foreign[0]
-  if (!first || documentPaise <= 0) return null
-  const share = orderPaise > 0 && documentPaise !== orderPaise ? documentPaise / orderPaise : 1
-  const paidMinor = foreign.reduce((n, p) => n + (p.amountMinor ?? 0), 0)
-  const customerPaid = {
-    currency: first.currency.toUpperCase(),
-    amountMinor: Math.round(paidMinor * share),
-    settled: false,
-  }
-  const known = foreign.every(
-    (p) => typeof p.settledBasePaise === 'number' && p.settledBasePaise > 0,
-  )
-  const bookPaise = payments.reduce((n, p) => n + p.amountPaise, 0)
-  if (!known || bookPaise <= 0) return { customerPaid, targetPaise: null }
-  const basePaise = payments.reduce(
-    (n, p) => n + (p.currency.toUpperCase() === 'INR' ? p.amountPaise : (p.settledBasePaise ?? 0)),
-    0,
-  )
-  return {
-    customerPaid: { ...customerPaid, settled: true },
-    targetPaise: Math.round((documentPaise * basePaise) / bookPaise),
-  }
-}
-
-/** One line scaled to a new total; its tax (0 under LUT) scales with it. */
-function scaleLine(l: DocumentLine, totalPaise: number): DocumentLine {
-  if (l.totalPaise === totalPaise) return l
-  const k = l.totalPaise > 0 ? totalPaise / l.totalPaise : 0
-  const cgstPaise = Math.round(l.cgstPaise * k)
-  const sgstPaise = Math.round(l.sgstPaise * k)
-  const igstPaise = Math.round(l.igstPaise * k)
-  // A line with no discount keeps none; otherwise the discount is what the gross does not cover.
-  const grossPaise =
-    l.discountPaise > 0 ? Math.max(totalPaise, Math.round(l.grossPaise * k)) : totalPaise
+/** A line billed at `totalPaise`, no discount on it; its tax is worked out after. */
+function lineAt(l: DocumentLine, totalPaise: number): DocumentLine {
+  const own = l.grossPaise === totalPaise || l.quantity <= 0
   return {
     ...l,
-    unitPricePaise: l.quantity === 1 ? grossPaise : Math.round(l.unitPricePaise * k),
-    grossPaise,
-    discountPaise: grossPaise - totalPaise,
-    taxablePaise: totalPaise - cgstPaise - sgstPaise - igstPaise,
-    cgstPaise,
-    sgstPaise,
-    igstPaise,
+    unitPricePaise: own ? l.unitPricePaise : Math.round(totalPaise / l.quantity),
+    grossPaise: totalPaise,
+    discountPaise: 0,
     totalPaise,
   }
 }
 
 /**
- * The document with every line (goods and charges) scaled so the lines add up exactly to
- * `targetPaise`, the rounding remainder on the last line; totals, the rate and HSN summaries
- * and the amount in words follow. Unchanged when it already comes to that, or has no value.
+ * The document brought to `receivedPaise`, the rupees that came in for it. Goods keep quantity ×
+ * their own price; delivery takes the difference, the order-wide discount included, and a
+ * charge that comes to nothing is left out. See `allocateReceived` for free delivery and for a
+ * difference delivery cannot cover. Each rate's tax follows its new total (0 under LUT), and the
+ * rate and HSN summaries, the totals and the amount in words follow the lines.
  */
-export function rebaseDocument(doc: DocumentSnapshot, targetPaise: number): DocumentSnapshot {
-  const from = doc.totals.totalPaise
-  if (from <= 0 || targetPaise <= 0 || from === targetPaise || doc.lines.length === 0) return doc
-  let given = 0
-  const lines = doc.lines.map((l, i) => {
-    const last = i === doc.lines.length - 1
-    const total = last ? targetPaise - given : Math.round((l.totalPaise * targetPaise) / from)
-    given += total
-    return scaleLine(l, total)
+export function rebaseDocument(doc: DocumentSnapshot, receivedPaise: number): DocumentSnapshot {
+  if (doc.totals.totalPaise <= 0 || receivedPaise <= 0 || doc.lines.length === 0) return doc
+  const isShipping = (l: DocumentLine) => l.charge && l.description.startsWith(SHIPPING_CHARGES)
+  const goods = doc.lines.filter((l) => !l.charge)
+  const sum = (lines: DocumentLine[]) => lines.reduce((n, l) => n + l.totalPaise, 0)
+  const shares = allocateReceived({
+    goodsPaise: goods.map((l) => l.grossPaise),
+    shippingPaise: sum(doc.lines.filter(isShipping)),
+    feePaise: sum(doc.lines.filter((l) => l.charge && !isShipping(l))),
+    receivedPaise,
   })
+  const lines = doc.lines.flatMap((l) => {
+    if (!l.charge) return [lineAt(l, shares.goodsPaise[goods.indexOf(l)] ?? 0)]
+    const paise = isShipping(l) ? shares.shippingPaise : shares.feePaise
+    return paise > 0 ? [lineAt(l, paise)] : []
+  })
+  for (const ratePercent of new Set(lines.map((l) => l.ratePercent))) {
+    const members = lines.filter((l) => l.ratePercent === ratePercent)
+    // A rate that carried no tax (LUT, composition) still carries none.
+    const taxed = members.some((l) => l.cgstPaise + l.sgstPaise + l.igstPaise > 0)
+    const tax = taxed ? inclusiveTax(sum(members), ratePercent) : 0
+    applyTax(members, tax, doc.interState ? 0 : Math.floor(tax / 2), doc.interState)
+  }
   const totals = totalsOf(lines)
   return {
     ...doc,
