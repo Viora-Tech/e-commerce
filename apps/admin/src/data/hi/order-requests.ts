@@ -23,15 +23,23 @@ export default [
     exchanged: 'एक्सचेंज हुआ',
     notes: {
       part: (n, of) => `${of} में से ${n}: `,
-      replacedOn: (day) => `${day} को बदला गया`,
-      exchangedOn: (day) => `${day} को एक्सचेंज हुआ`,
       open: {
         return: 'रिटर्न चल रहा है',
         exchange: 'एक्सचेंज चल रहा है',
         warranty: 'वारंटी क्लेम चल रहा है',
         rto: 'आपके पास वापस आया',
       },
-      freeFor: 'इसके बदले मुफ़्त:',
+      sent: { before: 'नया सामान', after: 'में भेजा गया' },
+      notSent: { before: 'नया सामान', after: 'में · अभी नहीं भेजा' },
+      freeFor: { before: '', after: 'के बदले' },
+    },
+    badges: {
+      replaced: 'बदला गया',
+      replacedPart: (n, of) => `${of} में से ${n} बदला गया`,
+      exchanged: 'एक्सचेंज हुआ',
+      exchangedPart: (n, of) => `${of} में से ${n} एक्सचेंज हुआ`,
+      open: { return: 'रिटर्न', exchange: 'एक्सचेंज', warranty: 'वारंटी क्लेम' },
+      free: 'मुफ़्त रिप्लेसमेंट',
     },
     challan: {
       title: 'डिलीवरी चालान अभी नहीं बना',

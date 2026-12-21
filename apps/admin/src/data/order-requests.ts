@@ -22,15 +22,25 @@ export const orderRequestsContent = {
   notes: {
     /** Only some pieces of the line, before the words below. */
     part: (n: number, of: number) => `${n} of ${of}: `,
-    replacedOn: (day: string) => `Replaced on ${day}`,
-    exchangedOn: (day: string) => `Exchanged on ${day}`,
     open: {
       return: 'Return open',
       exchange: 'Exchange open',
       warranty: 'Warranty claim open',
       rto: 'Came back to you',
     },
-    freeFor: 'Free replacement for',
+    /** The words before and after the linked order number: "New one in #71 · not sent yet". */
+    sent: { before: 'New one sent in', after: '' },
+    notSent: { before: 'New one in', after: '· not sent yet' },
+    freeFor: { before: 'For', after: '' },
+  },
+  /** The badges beside a product's name. */
+  badges: {
+    replaced: 'Replaced',
+    replacedPart: (n: number, of: number) => `${n} of ${of} replaced`,
+    exchanged: 'Exchanged',
+    exchangedPart: (n: number, of: number) => `${n} of ${of} exchanged`,
+    open: { return: 'Return', exchange: 'Exchange', warranty: 'Warranty claim' },
+    free: 'Free replacement',
   },
   challan: {
     title: 'No delivery challan yet',

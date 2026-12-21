@@ -1,3 +1,4 @@
+import type { ChipTone } from '@/components/status/tone'
 import type { orderRequestsContent } from '@/data/order-requests'
 import type { Formatters } from '@/lib/format'
 import { routes } from '@/lib/routes'
@@ -9,8 +10,16 @@ type Day = Pick<Formatters, 'pattern'>
 const SHORT = { day: 'numeric', month: 'short' } as const
 const OPEN = new Set(['requested', 'approved', 'in_transit', 'received'])
 
-/** A line under a product: words, then what they link to. */
-export type LineNote = { text: string; link: string; href: string }
+/** A line under a product: words, what they link to, then any words after it. */
+export type LineNote = { text: string; link: string; after: string; href: string }
+
+/** A badge beside a product's name. */
+export type LineBadge = { text: string; tone: ChipTone }
+
+/** All a product shows about its returns and replacements. */
+export type LineMarks = { badges: LineBadge[]; notes: LineNote[] }
+
+type OpenKind = Exclude<OrderReturn['kind'], 'rto'>
 
 /** What a finished request ended in; undefined while it is open (its own status shows). */
 export function resultLabel(r: OrderReturn, copy: Copy): string | undefined {
@@ -27,35 +36,64 @@ export function oldItemText(r: OrderReturn, copy: Copy, fmt: Day): string {
   return state ? `${back}, ${state}` : back
 }
 
-/** The notes under the old order's products: replaced or swapped, else the request still open. */
-export function requestNotes(
+/** The new item's order, and whether a courier has it yet. No ship date reaches the page, so none is shown. */
+function newOrderNote(made: NonNullable<OrderReturn['newOrder']>, copy: Copy): LineNote {
+  const words = made.parcel ? copy.notes.sent : copy.notes.notSent
+  return {
+    text: words.before,
+    link: `#${made.number}`,
+    after: words.after,
+    href: routes.orders.detail(made.id),
+  }
+}
+
+type Pieces = { of: number; replaced: number; exchanged: number; open: Set<OpenKind> }
+
+/** One badge per outcome: a claim covers one piece, so two claims on one line add up. */
+function badgesOf(p: Pieces, { badges }: Copy): LineBadge[] {
+  const done = (n: number, all: string, part: (n: number, of: number) => string): LineBadge[] =>
+    n > 0 ? [{ text: n < p.of ? part(n, p.of) : all, tone: 'success' }] : []
+  return [
+    ...done(p.replaced, badges.replaced, badges.replacedPart),
+    ...done(p.exchanged, badges.exchanged, badges.exchangedPart),
+    ...[...p.open].map((k): LineBadge => ({ text: badges.open[k], tone: 'attention' })),
+  ]
+}
+
+/** What the old order's products carry: replaced or swapped, else the request still open. */
+export function requestMarks(
   returns: readonly OrderReturn[],
   copy: Copy,
-  fmt: Day,
-): Record<string, LineNote[]> {
+): Record<string, LineMarks> {
   const notes: Record<string, LineNote[]> = {}
+  const pieces: Record<string, Pieces> = {}
   for (const r of returns) {
-    const note: LineNote | null = r.newOrder
-      ? {
-          text: `${(r.kind === 'exchange' ? copy.notes.exchangedOn : copy.notes.replacedOn)(
-            fmt.pattern(r.newOrder.createdAt, SHORT),
-          )} ·`,
-          link: `#${r.newOrder.number}`,
-          href: routes.orders.detail(r.newOrder.id),
-        }
-      : OPEN.has(r.status)
-        ? {
-            text: `${copy.notes.open[r.kind]} ·`,
-            link: r.label,
-            href: routes.orders.returnDetail(r.id),
-          }
-        : null
-    if (!note) continue
+    if (!r.newOrder && !OPEN.has(r.status)) continue
     for (const l of r.lines) {
-      const part =
-        l.returnQuantity < l.quantity ? copy.notes.part(l.returnQuantity, l.quantity) : ''
-      notes[l.id] = [...(notes[l.id] ?? []), { ...note, text: `${part}${note.text}` }]
+      const p = pieces[l.id] ?? { of: l.quantity, replaced: 0, exchanged: 0, open: new Set() }
+      pieces[l.id] = p
+      let note: LineNote
+      if (r.newOrder) {
+        p[r.kind === 'exchange' ? 'exchanged' : 'replaced'] += l.returnQuantity
+        note = newOrderNote(r.newOrder, copy)
+      } else {
+        if (r.kind !== 'rto') p.open.add(r.kind)
+        const part =
+          l.returnQuantity < l.quantity ? copy.notes.part(l.returnQuantity, l.quantity) : ''
+        note = {
+          text: `${part}${copy.notes.open[r.kind]} ·`,
+          link: r.label,
+          after: '',
+          href: routes.orders.returnDetail(r.id),
+        }
+      }
+      notes[l.id] = [...(notes[l.id] ?? []), note]
     }
   }
-  return notes
+  return Object.fromEntries(
+    Object.entries(pieces).map(([id, p]) => [
+      id,
+      { badges: badgesOf(p, copy), notes: notes[id] ?? [] },
+    ]),
+  )
 }

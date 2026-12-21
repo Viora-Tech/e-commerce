@@ -17,6 +17,8 @@
 
 - `returns.forOrder` adds `newOrder` (number, latest live parcel) to each return. The page reads it once
   (`useOrderReturns`); the Returns card and the notes under the products (`OrderLineNotes`) share it.
+- Badges beside the product name (`requestMarks`): **Replaced** / **1 of 2 replaced**, **Exchanged**, an open
+  **Warranty claim** / **Return** / **Exchange**, and **Free replacement** on the new order. Claims on one line add up.
 - A ₹0 order with no payment row (`sentFree`) shows **Paid** in both places. A replacement names
   **Free replacement** in place of a method. Display only: the stored method is still `store_credit`.
 - `ReplacementChallanNotice` shows the GST invoices app's own challan action, so it is there only while the
