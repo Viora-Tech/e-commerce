@@ -9,6 +9,8 @@ type SearchFieldProps = {
   placeholder: string
   clearLabel: string
   onChange: (value: string) => void
+  /** Grey, inside a card. */
+  quiet?: boolean
 }
 
 /** The white search pill above a list (Figma V2 "Search name, SKU or barcode"). */
@@ -17,14 +19,15 @@ export default function SearchField({
   placeholder,
   clearLabel,
   onChange,
+  quiet = false,
 }: SearchFieldProps) {
   // Hooks
   const { scheme, colors } = useTheme()
 
   return (
     <View
-      style={pillShadow(colors)}
-      className="min-h-12 flex-row items-center gap-2.5 rounded-full bg-surface pl-4 pr-1"
+      style={quiet ? undefined : pillShadow(colors)}
+      className={`min-h-12 flex-row items-center gap-2.5 rounded-full pl-4 pr-1 ${quiet ? 'bg-chip' : 'bg-surface'}`}
     >
       <Search size={20} color={colors.muted} strokeWidth={ICON_STROKE} />
       <TextInput

@@ -27,6 +27,16 @@ export function useCodeLookup(code: string) {
   })
 }
 
+/** The pieces whose serial is this code; a code can be a product's and a piece's at once. */
+export function useUnitLookup(code: string) {
+  return useQuery({
+    queryKey: ['serials', 'find', code],
+    queryFn: () => api.serials.find({ serial: code }),
+    enabled: code.length > 0,
+    staleTime: 0,
+  })
+}
+
 type AddStockInput = {
   variantId: string
   locationId: string

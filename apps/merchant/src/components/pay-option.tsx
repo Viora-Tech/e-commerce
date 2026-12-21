@@ -11,21 +11,28 @@ type PayOptionProps = {
   label: string
   body: string
   on: boolean
+  /** The picked one in the accent colour (Figma "Is it new stock?"). */
+  accent?: boolean
   disabled?: boolean
   onPress: () => void
 }
 
-/** One way to pay (Figma V2 Take payment): the picked one has an ink outline and a tick. */
+/** One of a few answers (Figma V2 Take payment): the picked one has an outline and a tick. */
 export default function PayOption({
   icon,
   label,
   body,
   on,
+  accent = false,
   disabled = false,
   onPress,
 }: PayOptionProps) {
   // Hooks
   const { colors } = useTheme()
+
+  // Render logic
+  const edge = accent ? 'border-accent' : 'border-ink'
+  const tick = accent ? 'bg-accent' : 'bg-strong'
 
   return (
     <PressScale
@@ -35,17 +42,23 @@ export default function PayOption({
       accessibilityState={{ selected: on, disabled }}
       disabled={disabled}
       onPress={onPress}
-      className={`flex-row items-center gap-3 rounded-field border-[0.09375rem] p-2.5 ${on ? 'border-ink bg-chip' : 'border-transparent'} ${disabled ? 'opacity-50' : ''}`}
+      className={`flex-row items-center gap-3 rounded-field border-[0.09375rem] p-2.5 ${on ? `${edge} bg-chip` : 'border-transparent'} ${disabled ? 'opacity-50' : ''}`}
     >
-      <IconTile icon={icon} tone={on ? 'raised' : 'quiet'} />
+      <IconTile icon={icon} tone={on ? (accent ? 'accent' : 'raised') : 'quiet'} />
       <View className="min-w-0 flex-1 gap-0.5">
         <Text className="font-body-medium text-row text-ink">{label}</Text>
         <Text className="font-body text-note text-muted">{body}</Text>
       </View>
       <View
-        className={`size-6 items-center justify-center rounded-full ${on ? 'bg-strong' : 'border-2 border-line'}`}
+        className={`size-6 items-center justify-center rounded-full ${on ? tick : `border-2 ${accent ? 'border-faint' : 'border-line'}`}`}
       >
-        {on ? <Check size={14} color={colors['on-strong']} strokeWidth={ICON_STROKE} /> : null}
+        {on ? (
+          <Check
+            size={14}
+            color={colors[accent ? 'on-accent' : 'on-strong']}
+            strokeWidth={ICON_STROKE}
+          />
+        ) : null}
       </View>
     </PressScale>
   )

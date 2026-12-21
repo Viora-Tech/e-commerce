@@ -6,6 +6,7 @@
  * (`purchaseOrders.receive`, `orders.fulfil`, `orders.createShipment`, `returns.receive`...).
  */
 import {
+  addSerialsWithStock,
   checkClaimSerial,
   checkPackScan,
   correctSerial,
@@ -20,6 +21,7 @@ import {
   serialNumberPlan,
   serialTotals,
   serialUnitDetail,
+  syncStockCollections,
   trackedVariants,
   unitsForReturn,
   writeOffSerials,
@@ -31,6 +33,7 @@ import { z } from 'zod'
 import { BULK_MAX, can, heavy, PAGE_MAX, PAGE_SIZE_MAX, SEARCH_MAX } from '../procedures'
 import { makeStoreNumbers, printStickerSheet } from '../services/serial-stickers.service'
 import { addStoreSerials, serialRefusal } from '../services/serials.service'
+import { friendly } from './inventory'
 import {
   lineSerialsInput,
   SERIALS_PER_CALL,
@@ -134,6 +137,34 @@ export const serialsRouter = {
     )
     .handler(({ context, input }) =>
       addStoreSerials(serialsOf(context), input, SERIALS_PER_CALL, context.session.user.email),
+    ),
+
+  /**
+   * Put scanned units on record at one location (merchant app). With `newStock` the count there
+   * goes up by the serials that were accepted; without it the count stays as it is. The same
+   * request id again changes nothing and gives the first answer.
+   */
+  addWithStock: can(permissions.INVENTORY_WRITE)
+    .input(
+      z.object({
+        requestId: z.uuid(),
+        variantId: z.uuid(),
+        locationId: z.uuid(),
+        serials: serialListInput.min(1),
+        newStock: z.boolean(),
+      }),
+    )
+    .handler(({ context, input }) =>
+      friendly(async () => {
+        const ctx = serialsOf(context)
+        const done = await addSerialsWithStock(ctx, input, context.session.user.email).catch(
+          serialRefusal,
+        )
+        if (done.replayed) context.activity.skip()
+        else context.activity.note({ resourceId: input.variantId })
+        if (input.newStock && !done.replayed) await syncStockCollections(ctx.tx, ctx.storeId)
+        return done
+      }),
     ),
 
   /** "Import serials": rows of SKU and serial. */

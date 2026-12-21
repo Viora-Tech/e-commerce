@@ -138,8 +138,6 @@ export const productsHi: Overlay<typeof productsCopy> = {
     find: 'प्रोडक्ट खोजें',
     hintTitle: 'शुरू करने के लिए कोड डालें',
     hintBody: 'इससे सही प्रोडक्ट और साइज़ मिलता है, फिर बताएं कितने जोड़ने हैं।',
-    noneTitle: 'इस कोड का कोई प्रोडक्ट नहीं',
-    noneBody: '"{code}" जांचें, या कंप्यूटर पर प्रोडक्ट में बारकोड जोड़ें।',
     several: 'इनमें से कौन सा?',
     found: 'मिल गया',
     sku: 'SKU {sku}',

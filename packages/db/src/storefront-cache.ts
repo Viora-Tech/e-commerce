@@ -337,6 +337,7 @@ export const STOREFRONT_CACHE_EXEMPT: Record<string, string> = {
   store_plan: ADMIN,
   store_invitation: ADMIN,
   store_member: ADMIN,
+  stock_request: ADMIN,
   supplier: ADMIN,
   theme_file_version: LOG,
   transfer: ADMIN,

@@ -11,6 +11,8 @@ type SerialProductLineProps = {
   sub?: string | null
   imageUrl: string | null
   chip?: { tone: Tone; label: string }
+  /** The chip under the name instead of at the end. */
+  chipUnder?: boolean
 }
 
 /** Picture, product and a chip at the end: the top of every serial card (Figma 1376:9385). */
@@ -20,7 +22,11 @@ export default function SerialProductLine({
   sub,
   imageUrl,
   chip,
+  chipUnder = false,
 }: SerialProductLineProps) {
+  // Render logic
+  const mark = chip ? <StatusChip tone={chip.tone} label={chip.label} /> : null
+
   return (
     <View className="flex-row items-center gap-3">
       <ProductThumb uri={imageUrl} />
@@ -33,8 +39,9 @@ export default function SerialProductLine({
             {sub}
           </Text>
         ) : null}
+        {chipUnder && mark ? <View className="flex-row pt-0.5">{mark}</View> : null}
       </View>
-      {chip ? <StatusChip tone={chip.tone} label={chip.label} /> : null}
+      {chipUnder ? null : mark}
     </View>
   )
 }
