@@ -586,8 +586,8 @@ describe('an order paid in another currency (owner, 11 Dec 2026)', () => {
   })
 
   it('from 22 Dec 2026 is made in the customer’s currency; issued in rupees, stays in rupees', async () => {
-    const paidInPounds = async (placedAt: Date) => {
-      const { storeId, variantId } = await seedStore()
+    const paidInPounds = async (slug: string, placedAt: Date) => {
+      const { storeId, variantId } = await seedStore(slug)
       const orderId = await seedOrder(storeId, variantId, 1, { country: 'AE', state: 'DU' })
       await owner
         .update(order)
@@ -617,7 +617,7 @@ describe('an order paid in another currency (owner, 11 Dec 2026)', () => {
       return { storeId, orderId }
     }
 
-    const fresh = await paidInPounds(d('2026-12-22T00:00:00+05:30'))
+    const fresh = await paidInPounds('new-order', d('2026-12-22T00:00:00+05:30'))
     const { row } = await issueOn(fresh.storeId, fresh.orderId, d('2026-12-23T10:00:00Z'))
     const doc = DocumentSnapshotSchema.parse(row.snapshot)
     expect(doc.inCurrency?.currency).toBe('GBP')
@@ -631,7 +631,7 @@ describe('an order paid in another currency (owner, 11 Dec 2026)', () => {
     )
     expect(DocumentSnapshotSchema.parse(again.snapshot).inCurrency).toEqual(doc.inCurrency)
 
-    const early = await paidInPounds(d('2026-12-21T23:59:59+05:30'))
+    const early = await paidInPounds('early-order', d('2026-12-21T23:59:59+05:30'))
     const old = await issueOn(early.storeId, early.orderId, d('2026-12-23T10:00:00Z'))
     expect(DocumentSnapshotSchema.parse(old.row.snapshot).inCurrency).toBeUndefined()
 
