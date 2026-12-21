@@ -15,6 +15,8 @@ type ChoiceRowProps = {
   grey?: boolean
   /** A green chip on the likely one. */
   likely?: string
+  /** Not for this member; `body` says why. */
+  disabled?: boolean
   onPress: () => void
 }
 
@@ -25,6 +27,7 @@ export default function ChoiceRow({
   body,
   grey = false,
   likely,
+  disabled = false,
   onPress,
 }: ChoiceRowProps) {
   // Hooks
@@ -36,12 +39,16 @@ export default function ChoiceRow({
       haptic
       accessibilityRole="button"
       accessibilityLabel={[label, body, likely].filter(Boolean).join('. ')}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
       className={`flex-row items-center gap-3 rounded-field py-3 pl-3 pr-2.5 active:bg-chip ${grey ? 'bg-chip' : ''}`}
     >
       <IconTile icon={icon} tone={grey ? 'plain' : 'quiet'} />
       <View className="min-w-0 flex-1 gap-0.5">
-        <Text className="font-body-semibold text-row text-ink">{label}</Text>
+        <Text className={`font-body-semibold text-row ${disabled ? 'text-muted' : 'text-ink'}`}>
+          {label}
+        </Text>
         <Text className="font-body text-note text-muted">{body}</Text>
         {likely ? (
           <View className="flex-row pt-1">
@@ -49,7 +56,7 @@ export default function ChoiceRow({
           </View>
         ) : null}
       </View>
-      <ChevronRight size={18} color={colors.muted} strokeWidth={ICON_STROKE} />
+      {disabled ? null : <ChevronRight size={18} color={colors.muted} strokeWidth={ICON_STROKE} />}
     </PressScale>
   )
 }

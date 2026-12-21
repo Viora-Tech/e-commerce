@@ -2,7 +2,6 @@ import { Lock, Package, Tag } from 'lucide-react-native'
 import { Text, View } from 'react-native'
 import { newCodeHi } from '@/data/hi/new-code'
 import { newCodeCopy } from '@/data/new-code'
-import { useCan } from '@/hooks/use-member'
 import type { NewCodeFlow } from '@/hooks/use-new-code'
 import { useCopy } from '@/lib/copy'
 import type { NewCode } from '@/lib/new-code'
@@ -15,14 +14,14 @@ import TrayCard from './tray-card'
 
 type NewCodeKindProps = { flow: NewCodeFlow; now: NewCode; onAgain: () => void }
 
-/** "New code. What is it?", or why this member cannot save one. */
+/** "New code. What is it?", with what this member may not save switched off and why. */
 export default function NewCodeKind({ flow, now, onAgain }: NewCodeKindProps) {
   // Hooks
   const copy = useCopy(newCodeCopy, newCodeHi)
-  const can = useCan()
 
   // Render logic
-  const allowed = can('products.read') && can('products.write') && can('inventory.write')
+  const { products, stock } = flow.rights
+  const allowed = products || stock
 
   return (
     <>
@@ -35,7 +34,8 @@ export default function NewCodeKind({ flow, now, onAgain }: NewCodeKindProps) {
               grey
               icon={Tag}
               label={copy.kind.box}
-              body={copy.kind.boxBody}
+              body={products ? copy.kind.boxBody : copy.kind.boxLocked}
+              disabled={!products}
               likely={now.shop ? copy.kind.looksLike : undefined}
               onPress={() => flow.pickKind('barcode')}
             />
@@ -43,7 +43,8 @@ export default function NewCodeKind({ flow, now, onAgain }: NewCodeKindProps) {
               grey
               icon={Package}
               label={copy.kind.piece}
-              body={copy.kind.pieceBody}
+              body={stock ? copy.kind.pieceBody : copy.kind.pieceLocked}
+              disabled={!stock}
               onPress={() => flow.pickKind('serial')}
             />
           </>

@@ -13,7 +13,8 @@ import TrayCard from './tray-card'
 
 type NewCodeTurnOnProps = { flow: NewCodeFlow; item: NewCodeItem }
 
-/** "Turn on serial numbers?": the product does not use them yet, so a serial cannot be saved. */
+/** "Turn on serial numbers?": the product does not use them yet, so a serial cannot be saved.
+ * A member who may not change products is told to ask the owner. */
 export default function NewCodeTurnOn({ flow, item }: NewCodeTurnOnProps) {
   // Hooks
   const words = useCopy(newCodeCopy, newCodeHi)
@@ -21,30 +22,37 @@ export default function NewCodeTurnOn({ flow, item }: NewCodeTurnOnProps) {
   // Render logic
   const { turnOn: copy } = words
   const onHand = countsOwn(item) ? item.onHand : 0
+  const may = flow.rights.products
   const missing = onHand === 1 ? copy.missingOne : fill(copy.missing, { n: count(onHand) })
 
   return (
     <>
-      <NewCodeHead title={copy.title} sub={copy.sub} onBack={flow.busy ? undefined : flow.back} />
+      <NewCodeHead
+        title={may ? copy.title : copy.offTitle}
+        sub={may ? copy.sub : copy.offSub}
+        onBack={flow.busy ? undefined : flow.back}
+      />
       <TrayCard gapClass="gap-3.5">
         <SerialProductLine
           title={item.productTitle}
           sub={itemStock(item, words)}
           imageUrl={item.imageUrl}
         />
-        <Text className="font-body text-body text-muted">{copy.body}</Text>
-        {onHand > 0 ? <NoteBox tone="warn">{missing}</NoteBox> : null}
+        <Text className="font-body text-body text-muted">{may ? copy.body : copy.off}</Text>
+        {may && onHand > 0 ? <NoteBox tone="warn">{missing}</NoteBox> : null}
         {flow.problem ? <NoteBox tone={flow.stuck ? 'warn' : 'bad'}>{flow.problem}</NoteBox> : null}
         <PillButton
-          label={copy.button}
+          label={may ? copy.button : words.stock.other}
           arrow
           haptic
           busy={flow.busy}
           disabled={flow.stuck}
-          onPress={flow.turnOn}
+          onPress={may ? flow.turnOn : flow.changeProduct}
         />
       </TrayCard>
-      <PillButton label={copy.later} tone="light" disabled={flow.busy} onPress={flow.back} />
+      {may ? (
+        <PillButton label={copy.later} tone="light" disabled={flow.busy} onPress={flow.back} />
+      ) : null}
     </>
   )
 }

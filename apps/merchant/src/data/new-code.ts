@@ -21,6 +21,8 @@ export const newCodeCopy = {
     looksLike: 'Looks like this one',
     piece: 'Only on this piece',
     pieceBody: 'A serial number. Each piece has its own.',
+    boxLocked: 'Your role cannot change products, so ask the store owner to save it.',
+    pieceLocked: 'Your role cannot change stock, so ask the store owner to save it.',
   },
   locked: {
     title: 'New code',
@@ -73,6 +75,9 @@ export const newCodeCopy = {
     missingOne: '1 piece in stock has no number yet. You can scan it later.',
     button: 'Turn on',
     later: 'Not now',
+    offTitle: 'Serial numbers are off',
+    offSub: 'Your role cannot turn them on',
+    off: 'Ask the store owner to turn on serial numbers for this product. Then you can scan its pieces.',
   },
   stock: {
     title: 'Is it new stock?',
@@ -80,6 +85,8 @@ export const newCodeCopy = {
     fresh: 'New stock',
     freshBody: 'Add it to your count',
     freshOne: 'New stock, add 1',
+    freshMore: 'Each box you scan adds 1',
+    freshLocked: 'Your role cannot change stock',
     counted: 'Already counted',
     countedBody: 'Stock stays at {n}',
     after: '{from} → {to} at {location}',

@@ -66,7 +66,11 @@ export default function StockResults({ flow }: StockResultsProps) {
       ) : null}
       {found && !flow.pending ? (
         <StaggerItem key={found.variantId} index={0}>
-          <StockFoundCard match={found} lowThreshold={flow.lowThreshold} onAdd={flow.askToAdd} />
+          <StockFoundCard
+            match={found}
+            lowThreshold={flow.lowThreshold}
+            onAdd={flow.canAdd ? flow.askToAdd : undefined}
+          />
         </StaggerItem>
       ) : null}
       <StockAddSheet {...flow.sheet} />

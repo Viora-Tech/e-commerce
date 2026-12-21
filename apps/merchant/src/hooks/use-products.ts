@@ -63,6 +63,12 @@ export function useCanEditStock(): boolean {
   return can('inventory.read') && can('inventory.write')
 }
 
+/** Looking codes up: for members who may save something on what they find. */
+export function useCanScanCodes(): boolean {
+  const can = useCan()
+  return can('inventory.read') && (can('inventory.write') || can('products.write'))
+}
+
 /** The location a stock change from the app lands on; null when none sells online. */
 export function useStockLocation(enabled: boolean) {
   return useQuery({

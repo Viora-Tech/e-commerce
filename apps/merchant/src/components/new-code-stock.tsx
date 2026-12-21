@@ -7,6 +7,7 @@ import { fill, useCopy } from '@/lib/copy'
 import { count } from '@/lib/format'
 import {
   addsStock,
+  codeLine,
   countsOwn,
   itemStock,
   type NewCode,
@@ -41,10 +42,13 @@ export default function NewCodeStock({ flow, now, item }: NewCodeStockProps) {
   // Render logic
   const { stock: copy } = words
   const serial = now.kind === 'serial'
+  // A round after the first has no box yet, so its answer names no number.
+  const first = serial && now.code !== ''
   const counts = countsOwn(item)
   const adds = addsStock(now)
   // After a lost answer only the same save may be sent, so the answers stay as they were.
   const locked = flow.busy || flow.unsure
+  const { stock: mayAdd } = flow.rights
   const add = serial ? 1 : now.units
   const after = fill(copy.after, {
     from: count(item.onHand),
@@ -70,8 +74,8 @@ export default function NewCodeStock({ flow, now, item }: NewCodeStockProps) {
     <>
       <NewCodeHead
         title={counts ? copy.title : copy.plainTitle}
-        sub={fill(serial ? words.serial : words.barcode, { code: now.code })}
-        onBack={locked ? undefined : flow.back}
+        sub={codeLine(now, words)}
+        onBack={locked || now.trail.length === 0 ? undefined : flow.back}
       />
       <TrayCard inset="choices" gapClass="gap-2.5">
         <View className="px-1 pt-1">
@@ -85,11 +89,19 @@ export default function NewCodeStock({ flow, now, item }: NewCodeStockProps) {
           <View accessibilityRole="radiogroup" className="gap-2.5">
             <PayOption
               icon={Plus}
-              label={serial ? copy.freshOne : copy.fresh}
-              body={serial ? after : copy.freshBody}
+              label={first ? copy.freshOne : copy.fresh}
+              body={
+                !mayAdd
+                  ? copy.freshLocked
+                  : first
+                    ? after
+                    : serial
+                      ? copy.freshMore
+                      : copy.freshBody
+              }
               accent
               on={now.newStock === true}
-              disabled={locked}
+              disabled={locked || !mayAdd}
               onPress={() => flow.answer({ newStock: true })}
             />
             {adds && !serial ? (

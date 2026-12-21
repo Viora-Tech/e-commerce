@@ -10,7 +10,9 @@ code is and saves it (apps/merchant, Figma "Scan a new code · app" 1410:3860, 1
 - **Same on every box**: choose or add the product, "Is it new stock?", then one call
   (`inventory.saveScannedCode`) writes the barcode and adds the units.
 - **Only on this piece**: choose or add the product, turn serial numbers on if they are off, "Is it
-  new stock?" once, then box after box. Nothing is saved until Finish (`serials.addWithStock`).
+  new stock?" once a round, then box after box. Nothing is saved until Finish
+  (`serials.addWithStock`). "Scan more of this product" is a new round, so it asks again. "Type the
+  number" is there for a damaged label, with the same checks as a scan.
 - A shop barcode (EAN, UPC) cannot be a serial, so "Only on this piece" asks for the other label.
 - Typed codes on Add stock go on in the same page (`/scan?code=`). Without a camera the steps are an
   ordinary page and serials are typed.
@@ -28,6 +30,14 @@ code is and saves it (apps/merchant, Figma "Scan a new code · app" 1410:3860, 1
   a barcode it is not sent again.
 - `useScanner` has a new `paused`: the page says when to read, instead of `next()` after each result.
   Pages that do not pass it work as before.
+
+**Roles** (`codeRights`; both need to read products and stock)
+
+- Changes stock, not products: serials only. "Same on every box" is off with the reason, there is no
+  "Add a new product", and for a product with serial numbers off it says to ask the owner.
+- Changes products, not stock: a barcode as "Already counted" only. They reach the scanner from the
+  Search tab; a known product is shown without "Add to stock".
+- Neither: "Your role cannot change stock", as before, and no scan button leads there.
 
 **Limits**
 

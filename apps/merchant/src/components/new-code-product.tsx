@@ -8,7 +8,7 @@ import { useKept } from '@/hooks/use-kept'
 import type { NewCodeFlow } from '@/hooks/use-new-code'
 import { errorMessage } from '@/lib/auth-api'
 import { fill, useCopy } from '@/lib/copy'
-import { type NewCode, RECENT, recentItems } from '@/lib/new-code'
+import { codeLine, type NewCode, RECENT, recentItems } from '@/lib/new-code'
 import ChoiceRow from './choice-row'
 import Divider from './divider'
 import ErrorCard from './error-card'
@@ -37,11 +37,7 @@ export default function NewCodeProduct({ flow, now, locationId }: NewCodeProduct
 
   return (
     <>
-      <NewCodeHead
-        title={copy.product.title}
-        sub={fill(now.kind === 'serial' ? copy.serial : copy.barcode, { code: now.code })}
-        onBack={flow.back}
-      />
+      <NewCodeHead title={copy.product.title} sub={codeLine(now, copy)} onBack={flow.back} />
       <TrayCard inset="choices" gapClass="gap-2">
         <SearchField
           quiet
@@ -78,14 +74,16 @@ export default function NewCodeProduct({ flow, now, locationId }: NewCodeProduct
       {asking && found.isError ? (
         <ErrorCard message={errorMessage(found.error)} onRetry={() => found.refetch()} />
       ) : null}
-      <TrayCard inset="list">
-        <ChoiceRow
-          icon={Plus}
-          label={copy.product.add}
-          body={copy.product.addBody}
-          onPress={flow.toMake}
-        />
-      </TrayCard>
+      {flow.rights.products ? (
+        <TrayCard inset="list">
+          <ChoiceRow
+            icon={Plus}
+            label={copy.product.add}
+            body={copy.product.addBody}
+            onPress={flow.toMake}
+          />
+        </TrayCard>
+      ) : null}
     </>
   )
 }

@@ -12,7 +12,7 @@ import SegmentedTabs from '@/components/segmented-tabs'
 import { searchHi } from '@/data/hi/search'
 import { searchCopy } from '@/data/search'
 import { useMember } from '@/hooks/use-member'
-import { useCanEditStock } from '@/hooks/use-products'
+import { useCanScanCodes } from '@/hooks/use-products'
 import { useSearch } from '@/hooks/use-search'
 import { fill, useCopy } from '@/lib/copy'
 import { count, tabCount } from '@/lib/format'
@@ -22,7 +22,7 @@ export default function SearchScreen() {
   // Hooks
   const copy = useCopy(searchCopy, searchHi)
   const router = useRouter()
-  const canEditStock = useCanEditStock()
+  const canScan = useCanScanCodes()
   const member = useMember()
   const [typed, setTyped] = useState('')
   const [filter, setFilter] = useState<SearchFilter>('all')
@@ -58,7 +58,7 @@ export default function SearchScreen() {
           eyebrow={eyebrow}
           title={copy.title}
           action={
-            canEditStock ? (
+            canScan ? (
               <IconButton
                 icon={ScanBarcode}
                 label={copy.scan}

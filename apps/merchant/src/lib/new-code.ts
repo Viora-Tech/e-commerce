@@ -6,6 +6,7 @@
  *        request id, and the server then changes nothing. Pure: no React, no network.
  * WHERE: hooks/use-new-code.ts, hooks/use-new-round.ts, components/new-code-steps.tsx.
  */
+import type { Permission } from '@commerce/core/permissions'
 import type { newCodeCopy } from '@/data/new-code'
 import { fill } from './fill'
 import { count } from './format'
@@ -117,6 +118,29 @@ export const pickSerial = (now: NewCode, serial: string): NewCode => ({
   ...goTo(now, 'product'),
   code: serial,
   shop: false,
+})
+
+export type CodeRights = {
+  /** Save a barcode, add a product, turn serial numbers on. */
+  products: boolean
+  /** Add units and save serials. */
+  stock: boolean
+}
+
+/** What this member may save here. Choosing a product needs reading products in both cases. */
+export function codeRights(can: (permission: Permission) => boolean): CodeRights {
+  const reads = can('products.read')
+  return {
+    products: reads && can('products.write'),
+    stock: reads && can('inventory.read') && can('inventory.write'),
+  }
+}
+
+/** "Scan more of this product": a new round, so the stock question comes again, unanswered. */
+export const nextRound = (now: NewCode): NewCode => ({
+  ...settleAt(now, 'stock'),
+  code: '',
+  newStock: null,
 })
 
 /** Units can be added to this variant's own count. */
@@ -247,6 +271,12 @@ export function withoutSent(scans: Scans, sent: readonly string[]): Scans {
 }
 
 type Words = typeof newCodeCopy
+
+/** "Barcode 8901234500170" under a step's title; nothing in a round without a first code. */
+export const codeLine = (now: NewCode, copy: Words): string | undefined =>
+  now.code
+    ? fill(now.kind === 'serial' ? copy.serial : copy.barcode, { code: now.code })
+    : undefined
 
 /** The variant is never cut off by a long name: it stands on its own line. */
 export const withVariant = (item: NewCodeItem, words: string): string =>

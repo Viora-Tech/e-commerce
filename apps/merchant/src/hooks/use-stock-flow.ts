@@ -9,7 +9,7 @@ import type { StockReason } from '@/lib/product-edit'
 import { itemName } from '@/lib/product-words'
 import { useAddStock, useCodeLookup, useUnitLookup } from './use-add-stock'
 import { useMember } from './use-member'
-import { useCanEditStock, useProductStats, useStockLocation } from './use-products'
+import { useCanEditStock, useCanScanCodes, useProductStats, useStockLocation } from './use-products'
 
 /** The server's own default, until the store's answer is in. */
 const LOW_DEFAULT = 5
@@ -28,7 +28,8 @@ export type CodeOutcome = 'product' | 'unit' | 'choose' | 'new' | null
 export function useStockFlow() {
   const words = useCopy(productsCopy, productsHi)
   const member = useMember()
-  const allowed = useCanEditStock()
+  const allowed = useCanScanCodes()
+  const canAdd = useCanEditStock()
   const location = useStockLocation(allowed)
   const stats = useProductStats()
   const [code, setCode] = useState('')
@@ -131,7 +132,9 @@ export function useStockFlow() {
     member,
     allowed,
     location,
-    /** The member may add stock and there is a place to count it. */
+    /** The member may change stock; without it a known product is only shown. */
+    canAdd,
+    /** The member may save something here and there is a place to count it. */
     ready: allowed && !!location.data,
     code,
     matches,

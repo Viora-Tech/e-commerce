@@ -23,6 +23,8 @@ export const newCodeHi: Overlay<typeof newCodeCopy> = {
     looksLike: 'यही लगता है',
     piece: 'सिर्फ़ इसी पीस पर',
     pieceBody: 'सीरियल नंबर। हर पीस का अपना होता है।',
+    boxLocked: 'आपकी भूमिका प्रोडक्ट नहीं बदल सकती। इसे सेव करने के लिए स्टोर मालिक से कहें।',
+    pieceLocked: 'आपकी भूमिका स्टॉक नहीं बदल सकती। इसे सेव करने के लिए स्टोर मालिक से कहें।',
   },
   locked: {
     title: 'नया कोड',
@@ -74,6 +76,9 @@ export const newCodeHi: Overlay<typeof newCodeCopy> = {
     missingOne: 'स्टॉक के 1 पीस का अभी कोई नंबर नहीं है। इसे बाद में स्कैन कर सकते हैं।',
     button: 'चालू करें',
     later: 'अभी नहीं',
+    offTitle: 'सीरियल नंबर बंद हैं',
+    offSub: 'आपकी भूमिका इन्हें चालू नहीं कर सकती',
+    off: 'स्टोर मालिक से इस प्रोडक्ट के सीरियल नंबर चालू करने को कहें। फिर आप इसके पीस स्कैन कर सकते हैं।',
   },
   stock: {
     title: 'क्या यह नया स्टॉक है?',
@@ -81,6 +86,8 @@ export const newCodeHi: Overlay<typeof newCodeCopy> = {
     fresh: 'नया स्टॉक',
     freshBody: 'इसे अपनी गिनती में जोड़ें',
     freshOne: 'नया स्टॉक, 1 जोड़ें',
+    freshMore: 'हर स्कैन किए डिब्बे से 1 जुड़ेगा',
+    freshLocked: 'आपकी भूमिका स्टॉक नहीं बदल सकती',
     counted: 'पहले से गिना हुआ',
     countedBody: 'स्टॉक {n} ही रहेगा',
     after: '{location} पर {from} → {to}',

@@ -4,6 +4,8 @@ import { newCodeCopy } from '../src/data/new-code'
 import {
   addsStock,
   barcodeChanged,
+  codeLine,
+  codeRights,
   goBack,
   goTo,
   hasShopDigits,
@@ -11,6 +13,7 @@ import {
   madeItem,
   type NewCode,
   type NewCodeItem,
+  nextRound,
   noteItem,
   pickItem,
   pickKind,
@@ -142,6 +145,40 @@ describe('the steps of a serial', () => {
   it('go back past the form once the product is made', () => {
     const form = goTo(pickKind(startCode('S-1', false), 'serial'), 'make')
     expect(goBack(madeItem(form, item())).step).toBe('product')
+  })
+})
+
+describe('a round after the first', () => {
+  const round = settleAt({ ...serial(item()), newStock: true }, 'round')
+
+  it('asks about the stock again with nothing chosen, on the same product', () => {
+    const next = nextRound(settleAt(round, 'added'))
+    expect(next).toMatchObject({ step: 'stock', newStock: null, trail: [], item: ITEM })
+    expect(stockAnswered(next)).toBe(false)
+    expect(codeLine(next, newCodeCopy)).toBeUndefined()
+    expect(codeLine(round, newCodeCopy)).toBe('Serial BXM8K-1')
+  })
+})
+
+describe('what a member may save', () => {
+  const rights = (...has: string[]) => codeRights((permission) => has.includes(permission))
+  const reads = ['products.read', 'inventory.read']
+
+  it('is a barcode with product rights, a serial with stock rights', () => {
+    expect(rights(...reads, 'inventory.write')).toEqual({ products: false, stock: true })
+    expect(rights(...reads, 'products.write')).toEqual({ products: true, stock: false })
+    expect(rights(...reads, 'products.write', 'inventory.write')).toEqual({
+      products: true,
+      stock: true,
+    })
+  })
+
+  it('is nothing without either, or when products cannot be read', () => {
+    expect(rights(...reads)).toEqual({ products: false, stock: false })
+    expect(rights('inventory.read', 'inventory.write', 'products.write')).toEqual({
+      products: false,
+      stock: false,
+    })
   })
 })
 

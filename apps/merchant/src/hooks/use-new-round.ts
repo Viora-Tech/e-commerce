@@ -62,6 +62,13 @@ export function useNewRound({ item, open, onTaken }: RoundOptions) {
       const still = inView(code)
       if (open && !still) void add(code)
     },
+    /**
+     * The camera reads for the round again: a label that stayed in front of it while something was
+     * asked is not a new box.
+     */
+    resume: () => {
+      for (const key of seen.current.keys()) seen.current.set(key, Date.now())
+    },
     /** What is still being looked up belongs to a round that is over. */
     cancel: () => {
       asked.current = new Set()

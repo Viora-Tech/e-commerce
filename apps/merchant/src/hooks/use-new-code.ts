@@ -10,6 +10,7 @@ import { answerHaptic } from '@/lib/motion'
 import {
   addsStock,
   barcodeChanged,
+  codeRights,
   goBack,
   goTo,
   hasShopDigits,
@@ -17,6 +18,7 @@ import {
   type NewCode,
   type NewCodeItem,
   type NewCodeKind,
+  nextRound,
   noteItem,
   pickItem,
   pickKind,
@@ -40,6 +42,7 @@ import { newProduct } from '@/lib/new-product'
 import { keptScans, toSend } from '@/lib/serial-scan'
 import type { SerialRow } from '@/lib/serial-types'
 import { findCode } from './use-add-stock'
+import { useCan } from './use-member'
 import { useNewRound } from './use-new-round'
 import { useOnce } from './use-once'
 import { refreshProducts } from './use-products'
@@ -67,6 +70,7 @@ export function useNewCode(place: Place, typed: string | null) {
   const [taken, setTaken] = useState<{ serial: string; unit: SerialRow } | null>(null)
   const [result, setResult] = useState<Result | null>(null)
   const { busy, run } = useOnce()
+  const rights = codeRights(useCan())
   const sent = useRef<Sent | null>(null)
   const begun = useRef(false)
 
@@ -112,6 +116,7 @@ export function useNewCode(place: Place, typed: string | null) {
 
   /** The first time a round opens, the code that led here is its first box. */
   const enter = (next: NewCode) => {
+    if (next.step === 'round') round.resume()
     if (next.step === 'round' && !begun.current) {
       begun.current = true
       round.first(next.code)
@@ -292,6 +297,7 @@ export function useNewCode(place: Place, typed: string | null) {
     result,
     busy,
     round,
+    rights,
     placeName: place?.name ?? '',
     begin: (code: string, shop: boolean) => {
       reset()
@@ -301,7 +307,7 @@ export function useNewCode(place: Place, typed: string | null) {
       reset()
       setNow(null)
     },
-    back: () => now && move(goBack(now)),
+    back: () => now && enter(goBack(now)),
     pickKind: (kind: NewCodeKind) => now && move(pickKind(now, kind)),
     pickItem: (item: NewCodeItem) => now && enter(pickItem(now, item)),
     toMake: () => now && move(goTo(now, 'make')),
@@ -311,6 +317,8 @@ export function useNewCode(place: Place, typed: string | null) {
       if (now) move({ ...now, ...change })
     },
     toRound: () => now && enter(settleAt(now, 'round')),
+    /** Its own request, as the last one was answered. */
+    scanMore: () => now && move(nextRound(now)),
     changeProduct: () => now && move(goTo(now, 'product')),
     makeProduct,
     turnOn,

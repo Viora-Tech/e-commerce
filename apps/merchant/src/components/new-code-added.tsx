@@ -62,7 +62,7 @@ export default function NewCodeAdded({ flow, item, onFinish }: NewCodeAddedProps
           </View>
         ) : null}
       </TrayCard>
-      <PillButton label={copy.more} tone="light" onPress={flow.toRound} />
+      <PillButton label={copy.more} tone="light" onPress={flow.scanMore} />
       <PillButton label={words.finish} tone="light" onPress={onFinish} />
     </>
   )

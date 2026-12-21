@@ -17,7 +17,8 @@ import UnitsPill from './units-pill'
 type StockFoundCardProps = {
   match: CodeMatch
   lowThreshold: number
-  onAdd: (units: number) => void
+  /** Left out when this member may not change stock. */
+  onAdd?: (units: number) => void
 }
 
 /** Add stock, step 2 (Figma V2 "Found"): the product, how many to add and what it comes to. */
@@ -54,12 +55,14 @@ export default function StockFoundCard({ match, lowThreshold, onAdd }: StockFoun
         </View>
         {lock === 'notCounted' ? null : <StatusChip tone={chip.tone} label={chip.label} />}
       </View>
-      {lock ? (
+      {lock || !onAdd ? (
         <>
           <Text className="font-body text-body text-muted">
-            {lock === 'notCounted'
-              ? words.stock.notCounted
-              : fill(words.stock.madeFrom, { items: madeFromText(match.madeFrom, words) })}
+            {!lock
+              ? copy.noAccess
+              : lock === 'notCounted'
+                ? words.stock.notCounted
+                : fill(words.stock.madeFrom, { items: madeFromText(match.madeFrom, words) })}
           </Text>
           <PillButton label={copy.openProduct} tone="strong" size="small" onPress={handleOpen} />
         </>
