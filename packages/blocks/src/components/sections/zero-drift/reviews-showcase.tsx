@@ -1,15 +1,14 @@
 // Port of sections/reviews-showcase.liquid: a big score over a moving wall of review cards. The UI-kit
 // effects are the originals, not the theme's re-implementations: reviewer avatars are Aceternity UI's
 // Animated Tooltip, the photo slideshow sits in Magic UI's Safari, the wall is Magic UI's (3D) Marquee.
+import { AnimatedTooltip, ReviewsBrowser, ReviewsScore } from '@commerce/blocks/parts'
 import { reviewsShowcaseContent as copy } from '../../../data/zero-drift/reviews-showcase'
-import AnimatedTooltip from '../../../effects/animated-tooltip'
 import { linkTarget } from '../../../link'
 import type { Link } from '../../../sections/framed'
 import { safeHref } from '../../../slot-types'
 import Icon from '../../icon'
-import ReviewsBrowser, { type BrowserSlide } from './reviews-showcase-browser'
+import type { BrowserSlide } from './reviews-showcase-browser'
 import type { ShowcaseReview } from './reviews-showcase-card'
-import ReviewsScore from './reviews-showcase-score'
 import ReviewsWall from './reviews-showcase-wall'
 
 type ReviewsShowcaseProps = {

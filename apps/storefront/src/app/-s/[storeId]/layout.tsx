@@ -1,4 +1,4 @@
-import '../../globals.css'
+import '@/app/globals.css'
 import {
   CursorFill,
   cleanCustomCss,
@@ -33,27 +33,20 @@ import { browserSentryMeta } from '@commerce/observability'
 import type { Metadata, Viewport } from 'next'
 import { cookies, headers } from 'next/headers'
 import { notFound } from 'next/navigation'
-import { createElement, type ReactNode, Suspense } from 'react'
+import { createElement, type ReactNode } from 'react'
 import StaffSignInBar from '@/components/account/staff-sign-in-bar'
 import ExperimentBeacon from '@/components/analytics/experiment-beacon'
-import CartDrawer from '@/components/cart/cart-drawer'
-import CartSticky from '@/components/cart/cart-sticky'
-import CartUpsellDrawer from '@/components/cart/cart-upsell-drawer'
 import StoreChrome from '@/components/checkout/store-chrome'
-import InboxLauncher from '@/components/inbox/inbox-launcher'
-import MarketLinks from '@/components/markets/market-links'
-import MarketSuggestion from '@/components/markets/market-suggestion'
 import ConsentManager from '@/components/privacy/consent-manager'
 import EmiTileProvider from '@/components/product/emi-tile-provider'
 import PredictiveSearch from '@/components/search/predictive-search'
+import AfterShell from '@/components/theme/after-shell'
 import AppEmbeds from '@/components/theme/app-embeds'
 import BlocksShellStyle from '@/components/theme/blocks-shell-style'
 import LiquidBoot from '@/components/theme/liquid-boot'
-import LiquidDesignMode from '@/components/theme/liquid-design-mode'
 import LiquidHtml from '@/components/theme/liquid-html'
 import LiquidReviewsCarousel from '@/components/theme/liquid-reviews-carousel'
 import PageSpareRoom, { MAIN_WITH_SPARE_ROOM } from '@/components/theme/page-spare-room'
-import PreviewBar from '@/components/theme/preview-bar'
 import ThemeCartAdded from '@/components/theme/theme-cart-added'
 import ThemePreviewBridge from '@/components/theme/theme-preview-bridge'
 import { policyPageContent } from '@/data/policies'
@@ -72,14 +65,25 @@ import { requestExperiments } from '@/lib/experiments'
 import { themeFontVariables } from '@/lib/fonts'
 import { inboxLauncherOf } from '@/lib/inbox-launcher'
 import { chatLogoUrl } from '@/lib/inbox-logo'
+import {
+  CartDrawer,
+  CartSticky,
+  CartUpsellDrawer,
+  InboxLauncher,
+  LiquidDesignMode,
+  MarketLinks,
+  MarketSuggestion,
+  PreviewBar,
+} from '@/lib/layout-parts'
 import { liquidShim, shimPreview } from '@/lib/liquid-shim'
 import { liquidLayoutFor, reactAttrs } from '@/lib/liquid-theme'
+import { liveThemeId } from '@/lib/live-theme-id'
 import { requestMarketPricing } from '@/lib/market-pricing'
 import { MARKET_HEADERS } from '@/lib/markets'
 import { subscribeAction } from '@/lib/newsletter-actions'
+import { sectionFilesAttr } from '@/lib/page-styles/request-sheet'
 import { storePixels } from '@/lib/pixels/pixels'
 import { requestCart } from '@/lib/request-cart'
-import { sectionStylesHref } from '@/lib/section-styles'
 import { requestOrigin, verificationMeta } from '@/lib/seo'
 import { storeShareImages } from '@/lib/share-image'
 import { menuLinks, starterFooterColumns } from '@/lib/starter-menus'
@@ -93,7 +97,7 @@ import {
   THEME_CART_HIDE_CSS,
   themedRerender,
 } from '@/lib/store-layout'
-import { liveThemeId, renderTemplate } from '@/lib/template-render'
+import { renderTemplate } from '@/lib/template-render'
 import { themeLogo } from '@/lib/theme-logo'
 import { htmlThemeAttr, resolveThemeMode, THEME_COOKIE, themeViewport } from '@/lib/theme-mode'
 import { umamiTrackerOf } from '@/lib/umami'
@@ -349,8 +353,8 @@ export default async function StoreLayout({ children, params }: Props) {
     : null
   // Header and footer render side by side.
   const [header, footer] = await Promise.all([headerGroup, footerGroup])
-  // A not-found error inside the boundary leaves the shell to render on the server (status 200).
-  const page = (await themedRerender()) ? <Suspense fallback={null}>{children}</Suspense> : children
+  const page = (await themedRerender()) ? <AfterShell>{children}</AfterShell> : children
+  const main = { id: 'MainContent', ...(await sectionFilesAttr(storeId)) }
 
   if (liquid) {
     // Customize's "Theme scripts" canvas: Shopify's design mode and the editor's section events.
@@ -391,7 +395,7 @@ export default async function StoreLayout({ children, params }: Props) {
                     header,
                   )
                 : header}
-              <main id="MainContent" tabIndex={-1} {...reactAttrs(liquid.mainAttrs)}>
+              <main {...main} tabIndex={-1} {...reactAttrs(liquid.mainAttrs)}>
                 <StoreActionsProvider addToCart={theme.blocks ? addLineAction : undefined}>
                   {page}
                 </StoreActionsProvider>
@@ -437,8 +441,6 @@ export default async function StoreLayout({ children, params }: Props) {
     >
       <head>
         {sentryMeta}
-        {/* Our own themes' section styles, after the global stylesheet (`lib/section-styles.ts`). */}
-        <link rel="stylesheet" href={sectionStylesHref()} precedence="sections" />
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: CSS is built only from ThemeSchema-validated hex colours, numbers and enums; no free-form user string reaches it. */}
         <style dangerouslySetInnerHTML={{ __html: themeToCss(theme) }} />
         {theme.customCss.trim() ? (
@@ -457,7 +459,7 @@ export default async function StoreLayout({ children, params }: Props) {
             {previewName && !preview?.inFrame ? <PreviewBar themeName={previewName} /> : null}
             {preview ? null : <StaffSignInBar storeId={storeId} />}
             <StoreChrome>{header}</StoreChrome>
-            <main id="MainContent" className={theme.blocks ? MAIN_WITH_SPARE_ROOM : 'grow'}>
+            <main {...main} className={theme.blocks ? MAIN_WITH_SPARE_ROOM : 'grow'}>
               <StoreActionsProvider addToCart={addLineAction}>{page}</StoreActionsProvider>
             </main>
             {theme.blocks ? <PageSpareRoom /> : null}

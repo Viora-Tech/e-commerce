@@ -477,6 +477,7 @@ async function routeRequest(
 }
 
 export const config = {
+  // /api/page-styles/ is the pages' CSS: the same on every host, and a locked shop needs it too.
   // /api/health is excluded: it's an infra liveness/readiness probe (Docker HEALTHCHECK,
   // deploy/docker-compose.prod.yml), not tied to any store's host, so it must answer even
   // when the request's Host header ("localhost" inside the container, no store configured
@@ -484,6 +485,6 @@ export const config = {
   // `public/`: through the proxy they were rewritten into the store's pages and 404ed
   // (checkout's Delhivery logo, and the emails' route truck and social icons, owner 22 Nov 2026).
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|flags/|courier-logos/|emi-logos/|email/|api/health).*)',
+    '/((?!_next/static|_next/image|favicon.ico|flags/|courier-logos/|emi-logos/|email/|api/health|api/page-styles/).*)',
   ],
 }

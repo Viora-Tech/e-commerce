@@ -1,0 +1,11 @@
+/** The kit's small moving pieces: the parts the browser runs, in one download (`../parts.ts`). */
+export { default as KitAccordionRows } from '../components/blocks-kit/kit-accordion-rows'
+export { default as KitCountdown } from '../components/blocks-kit/kit-countdown'
+export { default as KitMarqueeMotion } from '../components/blocks-kit/kit-marquee-motion'
+export { default as KitPopupControls } from '../components/blocks-kit/kit-popup-controls'
+export { default as KitPostProvider } from '../components/blocks-kit/kit-post-provider'
+export { default as KitPostText } from '../components/blocks-kit/kit-post-text'
+export { default as KitRollingWord } from '../components/blocks-kit/kit-rolling-word'
+export { default as KitScoreNumber } from '../components/blocks-kit/kit-score-number'
+export { default as KitStarField } from '../components/blocks-kit/kit-star-field'
+export { default as KitStickyControls } from '../components/blocks-kit/kit-sticky-controls'

@@ -1,10 +1,12 @@
+import {
+  BlocksCartPageFree,
+  BlocksCartPageLines,
+  BlocksCartPageNote,
+  BlocksCartPageSummary,
+} from '@commerce/blocks/parts'
 import BlocksCardHint from '../components/blocks-theme/blocks-card-hint'
 import { PHONE_BAR } from '../components/blocks-theme/blocks-cart-look-styles'
 import BlocksCartPageCheckout from '../components/blocks-theme/blocks-cart-page-checkout'
-import BlocksCartPageFree from '../components/blocks-theme/blocks-cart-page-free'
-import BlocksCartPageLines from '../components/blocks-theme/blocks-cart-page-lines'
-import BlocksCartPageNote from '../components/blocks-theme/blocks-cart-page-note'
-import BlocksCartPageSummary from '../components/blocks-theme/blocks-cart-page-summary'
 import BlocksCartPageTitle from '../components/blocks-theme/blocks-cart-page-title'
 import BlocksCartSkipped from '../components/blocks-theme/blocks-cart-skipped'
 import BlocksSectionFrame, {

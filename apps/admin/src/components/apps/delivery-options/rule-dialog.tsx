@@ -24,6 +24,7 @@ import { useCopy, useLocale } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { courierRows } from './courier-rows'
+import type { OffApp } from './off-couriers'
 import RuleCourierChips from './rule-courier-chips'
 import { draftOf, type RuleDraft, ruleErrors, ruleInputOf, withValidPreferred } from './rule-draft'
 import RuleMoreFields from './rule-more-fields'
@@ -43,6 +44,8 @@ type RuleDialogProps = {
   /** The rule being edited; null adds one. */
   rule: RouteRule | null
   options: DeliveryOption[]
+  /** Courier apps switched off: a courier the rule names says Off. */
+  offApps: readonly OffApp[]
   /** A new rule's first fields, from a suggestion (Shipping rates); ignored when editing. */
   seed?: Partial<RuleDraft> | null | undefined
   onOpenChange: (open: boolean) => void
@@ -61,6 +64,7 @@ export default function RuleDialog({
   open,
   rule,
   options,
+  offApps,
   seed,
   onOpenChange,
   onSaved,
@@ -196,6 +200,7 @@ export default function RuleDialog({
                 <RuleCourierChips
                   chips={chips}
                   ticked={draft.chips}
+                  offCarriers={offApps.flatMap((a) => a.carrier ?? [])}
                   loading={loading}
                   error={errors?.couriers ?? false}
                   onChange={(next) => patch({ chips: next })}

@@ -9,7 +9,7 @@ import {
   store,
   variant,
 } from '@commerce/db'
-import { and, asc, eq, inArray } from 'drizzle-orm'
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { lineRoom, productCartLimit } from '../checkout/cart-limit'
 import type { StoreContext } from '../context'
 import {
@@ -23,6 +23,7 @@ import {
   VariantHidden,
 } from '../errors'
 import { unsoldInMarket } from '../markets/catalog-storefront'
+import type { MediaVariants } from '../media/loader'
 import {
   type CampaignColours,
   campaignColours,
@@ -60,6 +61,8 @@ export type CartLineView = {
   linePaise: number
   available: number
   imageUrl: string | null
+  /** The picture's sized copies in Files; null when it has none. */
+  imageVariants?: MediaVariants
   /** A gift card product: digital, checked out on its own. */
   giftCard: boolean
   /** The variant's "requires shipping": false (a service, a download) takes no shipping. */
@@ -92,6 +95,11 @@ export async function createCart(ctx: StoreContext): Promise<string> {
   return c.id
 }
 
+/** The sized copies the media pipeline wrote (`packages/core/src/media/pipeline.ts`). */
+const copies = sql<MediaVariants>`${media.variants}`
+
+type LineImage = { url: string; variants: MediaVariants }
+
 /**
  * Each product's first image, for lines whose variant has no image of its own (most imported
  * single-variant products): the cart, drawer and checkout show it like Shopify does.
@@ -100,15 +108,24 @@ export async function productFirstImages(
   ctx: StoreContext,
   productIds: string[],
 ): Promise<Map<string, string>> {
-  const out = new Map<string, string>()
+  const pictures = await productFirstPictures(ctx, productIds)
+  return new Map([...pictures].map(([id, picture]) => [id, picture.url]))
+}
+
+/** The same first images with their sized copies. */
+async function productFirstPictures(
+  ctx: StoreContext,
+  productIds: string[],
+): Promise<Map<string, LineImage>> {
+  const out = new Map<string, LineImage>()
   if (productIds.length === 0) return out
   const rows = await ctx.tx
-    .select({ productId: productMedia.productId, url: media.url })
+    .select({ productId: productMedia.productId, url: media.url, variants: copies })
     .from(productMedia)
     .innerJoin(media, eq(media.id, productMedia.mediaId))
     .where(inArray(productMedia.productId, [...new Set(productIds)]))
     .orderBy(asc(productMedia.position))
-  for (const r of rows) if (!out.has(r.productId)) out.set(r.productId, r.url)
+  for (const { productId, ...picture } of rows) if (!out.has(productId)) out.set(productId, picture)
   return out
 }
 
@@ -136,6 +153,7 @@ export async function getCart(ctx: StoreContext, cartId: string): Promise<CartVi
       homeReserved: homeSellingStock.homeReserved,
       trackInventory: variant.trackInventory,
       imageUrl: media.url,
+      imageVariants: copies,
       giftCard: product.isGiftCard,
       requiresShipping: variant.requiresShipping,
       preorderOverride: variant.preorderOverride,
@@ -163,7 +181,7 @@ export async function getCart(ctx: StoreContext, cartId: string): Promise<CartVi
     rows.map((r) => r.campaignId),
   )
   const campaignOf = (r: (typeof rows)[number]) => activeOf(campaigns, r.campaignId)
-  const firstImages = await productFirstImages(
+  const firstImages = await productFirstPictures(
     ctx,
     rows.filter((r) => !r.imageUrl).map((r) => r.productId),
   )
@@ -215,7 +233,8 @@ export async function getCart(ctx: StoreContext, cartId: string): Promise<CartVi
     unitPricePaise: r.unitPricePaise,
     linePaise: r.quantity * r.unitPricePaise,
     available: Math.min(lineAvailable(r, campaignOf(r)), roomOf(r) ?? Number.POSITIVE_INFINITY),
-    imageUrl: r.imageUrl ?? firstImages.get(r.productId) ?? null,
+    imageUrl: r.imageUrl ?? firstImages.get(r.productId)?.url ?? null,
+    imageVariants: r.imageUrl ? r.imageVariants : firstImages.get(r.productId)?.variants,
     giftCard: r.giftCard,
     requiresShipping: r.requiresShipping,
     preorder: r.preorder,

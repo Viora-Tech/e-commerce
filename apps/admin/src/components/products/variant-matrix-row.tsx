@@ -11,6 +11,7 @@ import { productFormContent } from '@/data/product-form'
 import { variantBoxContent } from '@/data/variant-box'
 import { useCopy } from '@/hooks/use-copy'
 import type { MediaItem, VariantRow } from './form-state'
+import StockHeldNote from './stock-held-note'
 import VariantImagePicker from './variant-image-picker'
 import ZeroPriceWarning from './zero-price-warning'
 
@@ -112,11 +113,14 @@ export default function VariantMatrixRow({
         <MoneyInput
           aria-label={`${copy.available} ${title}`}
           currency={false}
+          signed
           className="w-20"
           value={v.quantity}
-          disabled={!v.trackInventory}
+          // A variant made from other items has no count of its own to edit.
+          disabled={!v.trackInventory || v.stock?.bundle}
           onChange={(quantity) => onChange({ quantity })}
         />
+        <StockHeldNote variant={v} className="mt-0.5" />
       </TableCell>
       <TableCell className={CELL} />
     </TableRow>

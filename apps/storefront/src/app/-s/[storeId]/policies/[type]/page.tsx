@@ -3,6 +3,7 @@ import { parseRichText, richTextToPlainText } from '@commerce/richtext'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import PolicyPage from '@/components/policies/policy-page'
+import PageStyles from '@/components/theme/page-styles'
 import { marketCanonical, metaDescription, NO_INDEX } from '@/lib/seo'
 import { storeShareImages } from '@/lib/share-image'
 import { inStore } from '@/lib/store-context'
@@ -40,5 +41,10 @@ export default async function StorePolicyPage({ params }: Params) {
   const found = await findPolicy(storeId, type)
   // Hidden policies 404 for shoppers; the owner's theme preview can still see them.
   if (!found || (!found.publishedAt && !(await isThemePreview(storeId)))) notFound()
-  return <PolicyPage title={found.title} body={found.body} updatedAt={found.updatedAt} />
+  return (
+    <>
+      <PageStyles page="page:policies" />
+      <PolicyPage title={found.title} body={found.body} updatedAt={found.updatedAt} />
+    </>
+  )
 }

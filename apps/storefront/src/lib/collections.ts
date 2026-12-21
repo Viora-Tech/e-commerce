@@ -3,6 +3,7 @@ import type { CardProduct } from '@commerce/blocks'
 import { collectionOrder, notSystemTest, soldInRequestCatalog } from '@commerce/core'
 import { bestByHandle, handleCandidates } from '@commerce/core/catalog'
 import type { CollectionSort } from '@commerce/core/collections'
+import type { MediaVariants } from '@commerce/core/media-loader'
 import { isLaunched } from '@commerce/core/preorder'
 import type { StoreTx } from '@commerce/db'
 import {
@@ -16,17 +17,17 @@ import {
 } from '@commerce/db'
 import type { RichTextValue } from '@commerce/richtext'
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { cardPrices } from './card-prices'
 import { cardSwatches } from './card-swatches'
 import {
   CARD_PICTURES,
   campaignFor,
   cardPreorder,
   cardRatings,
-  cheapestPriced,
   listCardProducts,
   preorderSwitchedOn,
+  sellsNow,
   storefrontCampaigns,
-  variantPrices,
 } from './catalog'
 
 export type CollectionDetail = {
@@ -35,6 +36,8 @@ export type CollectionDetail = {
   title: string
   description: RichTextValue | string | null
   imageUrl: string | null
+  /** The picture's sized copies in Files. */
+  imageVariants?: MediaVariants
   seoTitle: string | null
   seoDescription: string | null
   sortOrder: CollectionSort
@@ -45,6 +48,7 @@ type CollectionCard = {
   handle: string
   title: string
   imageUrl: string | null
+  imageVariants?: MediaVariants
   productCount: number
 }
 
@@ -65,6 +69,7 @@ export async function listCollections(tx: StoreTx): Promise<CollectionCard[]> {
       handle: collection.handle,
       title: collection.title,
       imageUrl: media.url,
+      imageVariants: sql<MediaVariants>`${media.variants}`,
     })
     .from(collection)
     .leftJoin(media, eq(media.id, collection.imageMediaId))
@@ -85,6 +90,7 @@ export async function listCollections(tx: StoreTx): Promise<CollectionCard[]> {
     handle: r.handle,
     title: r.title,
     imageUrl: r.imageUrl,
+    ...(r.imageVariants ? { imageVariants: r.imageVariants } : {}),
     productCount: Number(counts.find((c) => c.collectionId === r.id)?.n ?? 0),
   }))
 }
@@ -118,7 +124,10 @@ export async function getCollectionByHandle(
   const row = bestByHandle(rows, tries, (r) => r.handle)
   if (!row) return handle === 'all' ? ALL_PRODUCTS : null
   const [image] = row.imageMediaId
-    ? await tx.select({ url: media.url }).from(media).where(eq(media.id, row.imageMediaId))
+    ? await tx
+        .select({ url: media.url, variants: sql<MediaVariants>`${media.variants}` })
+        .from(media)
+        .where(eq(media.id, row.imageMediaId))
     : []
   return {
     id: row.id,
@@ -126,6 +135,7 @@ export async function getCollectionByHandle(
     title: row.title,
     description: row.description as RichTextValue | string | null,
     imageUrl: image?.url ?? null,
+    imageVariants: image?.variants ?? null,
     seoTitle: row.seoTitle,
     seoDescription: row.seoDescription,
     sortOrder: row.sortOrder,
@@ -242,19 +252,19 @@ async function listCollectionProducts(
 
   const items = rows.map((p) => {
     const vs = variants.filter((v) => v.productId === p.id)
-    const cheapest = cheapestPriced(vs)
+    const prices = cardPrices(vs, (v) => sellsNow(p, v, campaignFor(campaigns, p)))
     return {
       id: p.id,
       handle: p.handle,
       title: p.title,
       vendor: p.vendor,
       productType: p.productType,
-      pricePaise: cheapest?.pricePaise ?? null,
-      mrpPaise: cheapest?.mrpPaise ?? null,
+      pricePaise: prices.pricePaise,
+      mrpPaise: prices.mrpPaise,
       available: vs.reduce((n, v) => n + availableFor(v), 0),
       // Quick add needs no choice only when there is one priced variant to add.
-      quickAddVariantId: vs.length === 1 && cheapest ? (vs[0]?.id ?? null) : null,
-      variantPrices: variantPrices(vs),
+      quickAddVariantId: vs.length === 1 && prices.pricePaise != null ? (vs[0]?.id ?? null) : null,
+      variantPrices: prices.variantPrices,
       preorder: cardPreorder(p, vs, campaignFor(campaigns, p)),
       ...(isLaunched(p.launchAt) ? {} : { comingSoon: true }),
       ...(preorderSwitchedOn(p, campaignFor(campaigns, p)) ? { preorderOn: true } : {}),

@@ -1,7 +1,7 @@
+import { KitTabsHeading } from '@commerce/blocks/parts'
 import type { ComponentConfig } from '@puckeditor/core'
 import KitTab, { type KitTabProps } from '../components/blocks-kit/kit-tab'
 import KitTabs, { type KitTabsProps } from '../components/blocks-kit/kit-tabs'
-import KitTabsHeading from '../components/blocks-kit/kit-tabs-heading'
 import { blocksKitContent as copy } from '../data/blocks-kit'
 import { blocksThemeContent } from '../data/blocks-theme'
 import { C, kf, kitBlock, L, num, segments, slotOf, text, yesNo } from './blocks-kit-fields'

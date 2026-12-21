@@ -1,4 +1,5 @@
 // Port of sections/drop-reveal.liquid (+ assets/drop-reveal.js): a scroll-scrubbed product reveal, products pulled out of a gift box as the page scrolls.
+import { DropRevealHost } from '@commerce/blocks/parts'
 import type { CSSProperties } from 'react'
 import { dropRevealContent as copy, DROP_REVEAL } from '../../../data/zero-drift/drop-reveal'
 import type { Image } from '../../../sections/framed'
@@ -6,7 +7,6 @@ import { safeHref } from '../../../slot-types'
 import type { CardProduct } from '../../../types'
 import Picture from '../../picture'
 import Price from '../../price'
-import DropRevealHost from './drop-reveal-host'
 
 type DropRevealProps = {
   heading: string

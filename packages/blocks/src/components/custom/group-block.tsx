@@ -2,7 +2,9 @@ import type { CSSProperties } from 'react'
 import { type ColourChoice, colourValue, rem } from '../../element-style'
 import { focalStyle } from '../../focal-point'
 import { linkTarget } from '../../link'
+import { BACKDROP_SIZES } from '../../sized-copy'
 import { asSlot, cx, safeHref } from '../../slot-types'
+import Picture from '../picture'
 import ElementBox from './element-box'
 
 export type GroupProps = {
@@ -88,11 +90,12 @@ export default function GroupBlock({
         style={frame}
       >
         {image ? (
-          <img
-            src={image.url}
+          <Picture
+            image={{ ...image, alt: image.alt ?? '' }}
             alt={image.alt ?? ''}
-            loading="lazy"
-            decoding="async"
+            fill
+            placeholder={false}
+            sizes={BACKDROP_SIZES}
             className="absolute inset-0 -z-10 size-full object-cover"
             style={focalStyle(image.focal)}
           />

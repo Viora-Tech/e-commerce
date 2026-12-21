@@ -22,6 +22,9 @@ export type Facets = Awaited<ReturnType<typeof api.products.facets>>
 
 export type OptionRow = { id?: string | undefined; name: string; values: string[] }
 
+/** A saved variant's counts as the page loaded them. `bundle`: made from other items, its count follows theirs. */
+export type LoadedStock = { onHand: number; held: number; bundle: boolean }
+
 export type VariantRow = {
   id?: string | undefined
   optionValues: string[]
@@ -40,7 +43,13 @@ export type VariantRow = {
   preorderLimit: string
   /** Shopify's "This is a physical product": off takes no shipping and never ships. */
   requiresShipping: boolean
+  /**
+   * Available to sell, as typed: on hand minus what orders hold, so below zero while pre-orders
+   * wait for stock. Saved as the change from `stock`, never as a total (`stockWrite`).
+   */
   quantity: string
+  /** The counts this row was loaded with; none for a row that is not saved yet. */
+  stock?: LoadedStock | undefined
   /** As typed, in `weightUnit`; saved as whole grams. */
   weight: string
   weightUnit: WeightUnit
@@ -261,7 +270,12 @@ function fromVariants(p: LoadedProduct): VariantRow[] {
         preorderAllowed: v.preorderAllowed,
         preorderLimit: v.preorderLimit == null ? '' : String(v.preorderLimit),
         requiresShipping: v.requiresShipping,
-        quantity: String(v.onHand ?? 0),
+        quantity: String((v.onHand ?? 0) - (v.reserved ?? 0)),
+        stock: {
+          onHand: v.onHand ?? 0,
+          held: v.reserved ?? 0,
+          bundle: v.components.length > 0,
+        },
         weight: fromGrams(v.weightGrams, v.weightUnit ?? DEFAULT_WEIGHT_UNIT),
         weightUnit: v.weightUnit ?? DEFAULT_WEIGHT_UNIT,
         hsCode: v.hsCode ?? '',
@@ -291,12 +305,33 @@ export function snapshot(form: ProductFormState): string {
   })
 }
 
+/** Units free to sell across rows, as typed. Below zero when orders hold more than there is. */
+export function availableIn(rows: readonly VariantRow[]): number {
+  return rows.reduce((sum, v) => sum + (v.trackInventory ? Number(v.quantity) || 0 : 0), 0)
+}
+
+/** Units one row has on hand with the typed count: what is free to sell plus what orders hold. */
+export function onHandOf(row: VariantRow): number {
+  return (intOrNull(row.quantity) ?? 0) + (row.stock?.held ?? 0)
+}
+
 /** Units on hand across rows, for the "these variants still have stock" confirmation. */
-export function stockOf(rows: VariantRow[]): number {
-  return rows.reduce(
-    (sum, v) => sum + (v.trackInventory ? Math.max(0, Number(v.quantity) || 0) : 0),
-    0,
-  )
+export function stockOf(rows: readonly VariantRow[]): number {
+  return rows.reduce((sum, v) => sum + (v.trackInventory ? Math.max(0, onHandOf(v)) : 0), 0)
+}
+
+/**
+ * What a save sends for one row's stock. A saved variant sends only the change the merchant made,
+ * so units sold since the page loaded stay sold and an untouched (or emptied) count writes
+ * nothing; a new one sends its first count. A bundle has no count of its own.
+ */
+function stockWrite(v: VariantRow): { onHand?: number; stockDelta?: number } {
+  if (!v.trackInventory) return {}
+  const typed = intOrNull(v.quantity)
+  if (!v.id || !v.stock) return { onHand: typed ?? 0 }
+  if (typed === null || v.stock.bundle) return {}
+  const delta = typed - (v.stock.onHand - v.stock.held)
+  return delta === 0 ? {} : { stockDelta: delta }
 }
 
 /** Timestamp to the `yyyy-mm-dd` a date input wants, in the browser's zone. */
@@ -402,7 +437,7 @@ export function toWrite(form: ProductFormState): ProductWrite {
       packageWidthCm: v.packageWidthCm,
       packageHeightCm: v.packageHeightCm,
       boxOwn: v.boxOwn,
-      onHand: v.trackInventory ? (intOrNull(v.quantity) ?? 0) : undefined,
+      ...stockWrite(v),
       mediaId: v.mediaIds[0] ?? null,
       mediaIds: v.mediaIds,
     })),

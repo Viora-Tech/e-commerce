@@ -129,16 +129,19 @@ export default function VariantPage({ product, variantId }: VariantPageProps) {
   /* A bundle's count mirrors its items: show what it can sell now, saved or not. */
   const handleMadeSaved = (id: string, items: MadeFromItem[], available: number) => {
     setMade((all) => ({ ...all, [id]: items }))
-    const quantity = String(available)
+    const count = {
+      quantity: String(available),
+      stock: { onHand: available, held: 0, bundle: items.length > 0 },
+    }
     setForm((f) => ({
       ...f,
-      variants: f.variants.map((v) => (v.id === id ? { ...v, quantity } : v)),
+      variants: f.variants.map((v) => (v.id === id ? { ...v, ...count } : v)),
     }))
     const before = savedForm()
     setSaved(
       snapshot({
         ...before,
-        variants: before.variants.map((v) => (v.id === id ? { ...v, quantity } : v)),
+        variants: before.variants.map((v) => (v.id === id ? { ...v, ...count } : v)),
       }),
     )
     router.refresh()
@@ -194,7 +197,7 @@ export default function VariantPage({ product, variantId }: VariantPageProps) {
   const summary = [
     copy.position(fmt.number(index + 1), fmt.number(form.variants.length)),
     pricePaise == null ? copy.noPrice : fmt.money(pricePaise),
-    draft.trackInventory ? copy.inStock(fmt.number(Number(draft.quantity) || 0)) : copy.unlimited,
+    draft.trackInventory ? copy.available(fmt.number(Number(draft.quantity) || 0)) : copy.unlimited,
   ].join(' · ')
   const imageUrl = chosenItems(draft.mediaIds, form.media)[0]?.url ?? form.media[0]?.url
   const items = made[variantId] ?? []

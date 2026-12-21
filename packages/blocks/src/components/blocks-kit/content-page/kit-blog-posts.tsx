@@ -1,5 +1,6 @@
 import { kitPagesContent as copy } from '../../../data/kit-added/pages'
 import type { BlocksBlogView } from '../../../types'
+import Picture from '../../picture'
 import { BLOG } from './content-page-styles'
 import KitBlogPages from './kit-blog-pages'
 
@@ -20,9 +21,11 @@ export default function KitBlogPosts({ blog }: KitBlogPostsProps) {
               <a href={post.href} className={BLOG.card}>
                 <div className={BLOG.media}>
                   {post.imageUrl ? (
-                    <img
-                      src={post.imageUrl}
+                    <Picture
+                      image={{ url: post.imageUrl, alt: null, variants: post.imageVariants }}
                       alt={post.imageAlt ?? ''}
+                      fill
+                      sizes="(min-width: 61.875rem) 34vw, (min-width: 48rem) 50vw, 100vw"
                       loading={i > 3 ? 'lazy' : 'eager'}
                       className={BLOG.image}
                     />

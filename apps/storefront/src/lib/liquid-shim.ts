@@ -30,17 +30,22 @@
  *   runs them in document order, each external file once, so no theme script edits markup
  *   React is still hydrating. The common "print stylesheet, then all" pattern is switched on
  *   here too: `lib/liquid-defer.ts` swaps its inline `onload` (blocked by our CSP) for
- *   `data-theme-promote`. A placeholder no longer on the page is skipped: Customize draws each
- *   section again as it opens, and waiting for a script in the old copy, which never loads, kept
+ *   `data-theme-promote`; one for a Japanese, Chinese or Korean font alone is asked for by the
+ *   page's own characters (`lib/liquid-script-fonts.ts`). A placeholder no longer on the page is
+ *   skipped: Customize draws each section again as it opens, and waiting for a script in the old copy, which never loads, kept
  *   every later one from starting (the theme's reveal, so headings stayed invisible).
  * - Sections below the fold (`lib/liquid-fold.ts`): their parked scripts (`data-theme-near`)
  *   run once the rest have, when the section comes within a screen of the viewport, and an
  *   autoplaying video (`data-theme-autoplay`) starts then.
+ * - `video.load()` to stop an autoplaying clip ends its download instead of starting it over
+ *   (`lib/liquid-video-stop.ts`).
  *
  * Inline, before any theme script, with the request's CSP nonce.
  */
 
+import { SCRIPT_FONT_SCRIPT } from './liquid-script-fonts'
 import { VIDEO_FALLBACK_SCRIPT } from './liquid-video-fallback'
+import { VIDEO_STOP_SCRIPT } from './liquid-video-stop'
 
 /** Why a plain `/cart/add` form post was refused, as `<variant id of the form>|<reason>`, for the page it goes back to (a minute). */
 export const CART_REFUSED_COOKIE = 'wc_cart_refused'
@@ -100,7 +105,10 @@ export function liquidShim(config: LiquidShimConfig): string {
     SHIM.replaceAll('__COOKIE__', CART_REFUSED_COOKIE).replace(
       '__CONFIG__',
       JSON.stringify(config).replace(/</g, '\\u003c'),
-    ) + VIDEO_FALLBACK_SCRIPT
+    ) +
+    VIDEO_FALLBACK_SCRIPT +
+    VIDEO_STOP_SCRIPT +
+    SCRIPT_FONT_SCRIPT
   )
 }
 
@@ -389,6 +397,7 @@ const SHIM = `(function () {
   }
   window.__commerceBootTheme = function () {
     promoteSheets();
+    if (window.__commerceScriptFonts) window.__commerceScriptFonts();
     showReturnedRefusal();
     var parked = Array.prototype.slice.call(document.querySelectorAll('script[type="text/x-theme-deferred"]'));
     var now = parked.filter(function (node) { return !node.hasAttribute('data-theme-near'); });

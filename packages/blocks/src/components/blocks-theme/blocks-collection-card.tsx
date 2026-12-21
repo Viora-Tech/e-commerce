@@ -1,5 +1,6 @@
 import { blocksSectionsContent as sc } from '../../data/blocks-theme-sections'
 import type { CardCollection } from '../../types'
+import Picture from '../picture'
 import ProductImagePlaceholder from '../product-image-placeholder'
 import { CARD, CARD_RATIO, COLLECTION_CARD } from './blocks-commerce-styles'
 import type { CardRatio } from './blocks-product-card'
@@ -29,7 +30,12 @@ export default function BlocksCollectionCard({
   const title = collection?.title ?? sc.card.placeholderCollection
   const count = showCount && collection ? sc.card.productCount(collection.productCount) : null
   const picture = collection?.imageUrl ? (
-    <img src={collection.imageUrl} alt="" loading="lazy" decoding="async" />
+    <Picture
+      image={{ url: collection.imageUrl, alt: null, variants: collection.imageVariants }}
+      alt=""
+      fill
+      sizes="(min-width: 48rem) 50vw, 100vw"
+    />
   ) : (
     <div className={CARD.placeholder}>
       <ProductImagePlaceholder />

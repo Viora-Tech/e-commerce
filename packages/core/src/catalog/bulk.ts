@@ -327,7 +327,8 @@ export async function duplicateProduct(
       packageWidthCm: v.packageWidthCm,
       packageHeightCm: v.packageHeightCm,
       boxOwn: v.boxOwn ?? false,
-      onHand: opts.stock ? (levels.find((l) => l.variantId === v.id)?.onHand ?? 0) : 0,
+      // An oversold count (below zero) is owed by the original, not the copy.
+      onHand: opts.stock ? Math.max(0, levels.find((l) => l.variantId === v.id)?.onHand ?? 0) : 0,
       ...(opts.photos && v.mediaId ? { mediaId: v.mediaId } : {}),
     })),
   })

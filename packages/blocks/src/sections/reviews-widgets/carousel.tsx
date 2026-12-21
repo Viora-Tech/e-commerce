@@ -1,4 +1,4 @@
-import ReviewsCarousel from '../../components/reviews/widgets/reviews-carousel'
+import { ReviewsCarousel } from '@commerce/blocks/parts'
 import type { WidgetCardStyle } from '../../components/reviews/widgets/widget-review-card'
 import { reviewsWidgetsContent as copy } from '../../data/reviews-widgets'
 import { parseHandles } from '../../reviews-widgets'

@@ -1,14 +1,16 @@
+import {
+  FaqAccordion,
+  LogoMarquee,
+  SpotlightHero,
+  TestimonialMarquee,
+  VideoHero,
+} from '@commerce/blocks/parts'
 import type { ComponentConfig } from '@puckeditor/core'
 import BentoGrid from '../components/sections/bento-grid'
 import CtaBanner from '../components/sections/cta-banner'
-import FaqAccordion from '../components/sections/faq-accordion'
 import Gallery from '../components/sections/gallery'
-import LogoMarquee from '../components/sections/logo-marquee'
 import SplitHero from '../components/sections/split-hero'
-import SpotlightHero from '../components/sections/spotlight-hero'
 import StatsCounter from '../components/sections/stats-counter'
-import TestimonialMarquee from '../components/sections/testimonial-marquee'
-import VideoHero from '../components/sections/video-hero'
 import { modernSectionsContent as copy } from '../data/modern-sections'
 import { type FaqSettings, faqSettings, questionsField } from './faq-fields'
 import {

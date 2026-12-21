@@ -1,6 +1,7 @@
+import { KitCountdown } from '@commerce/blocks/parts'
 import type { ComponentConfig } from '@puckeditor/core'
 import type { ArticleLoader } from '../blog-posts-block'
-import KitCountdown, { type KitCountdownProps } from '../components/blocks-kit/kit-countdown'
+import type { KitCountdownProps } from '../components/blocks-kit/kit-countdown'
 import KitVideo, { type KitVideoProps } from '../components/blocks-kit/kit-video'
 import type { AccessoriesLoader } from '../components/blocks-kit/product-page/kit-add-ons'
 import { blocksKitContent as copy } from '../data/blocks-kit'

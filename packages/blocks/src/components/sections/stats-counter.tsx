@@ -1,7 +1,7 @@
 // Adapted from Magic UI's Number Ticker (MIT): the shared effect in `../../effects/number-ticker`.
 // See THIRD_PARTY_NOTICES.md and packages/blocks/THIRD_PARTY_LICENSES.md.
+import { NumberTicker } from '@commerce/blocks/parts'
 import type { ReactNode } from 'react'
-import NumberTicker from '../../effects/number-ticker'
 
 /** Copy is a string in storage, a React node while edited on the canvas. */
 type Stat = { value: number; prefix: ReactNode; suffix: ReactNode; label: ReactNode }

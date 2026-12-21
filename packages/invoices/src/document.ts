@@ -1,3 +1,4 @@
+import { goodsAfterReductions } from '@commerce/core/goods-value'
 import { allocatePaise, type GstRateRow, sameState, splitByRate } from '@commerce/core/gst'
 import {
   type DocumentKind,
@@ -108,10 +109,13 @@ type Group = {
   sgstPaise: number
 }
 
+/** How every shipping line's description starts. */
+export const SHIPPING_CHARGES = 'Shipping charges'
+
 /** The shipping line on a document: "Shipping charges (Bluedart)", the rate's name beside it. */
 export function shippingChargeDescription(label: string | null | undefined): string {
   const name = label?.trim()
-  return name ? `Shipping charges (${name})` : 'Shipping charges'
+  return name ? `${SHIPPING_CHARGES} (${name})` : SHIPPING_CHARGES
 }
 
 /**
@@ -190,30 +194,32 @@ export function buildDocument(input: BuildDocumentInput): DocumentSnapshot {
     netPaise: grosses[i] ?? 0,
     ...(l.orderLineId ? { orderLineId: l.orderLineId } : {}),
   }))
-  for (const g of groups) {
-    const members = goodsDrafts.filter((d) => d.ratePercent === g.ratePercent)
-    const memberGross = members.reduce((a, d) => a + d.grossPaise, 0)
-    const own = g.amountPaise - (g.ratePercent === split.principalRate ? chargeTotal : 0)
-    const cut = memberGross - own
-    if (cut >= 0) {
-      const cuts = allocatePaise(
-        Math.min(cut, memberGross),
-        members.map((d) => d.grossPaise),
-      )
-      members.forEach((d, i) => {
-        d.discountPaise = cuts[i] ?? 0
-        d.netPaise = d.grossPaise - d.discountPaise
-      })
-    } else {
-      // More was charged at this rate than its goods: rounding on an older
-      // order. It lands on the group's last line so the total still matches.
-      const last = members.at(-1) ?? charges.at(-1)
-      if (last) {
-        last.grossPaise -= cut
-        last.netPaise -= cut
-        if (last.quantity === 1) last.unitPricePaise -= cut
-      }
+  const nets = goodsAfterReductions({
+    lines: goodsDrafts,
+    groups,
+    principalRate: split.principalRate,
+    chargesPaise: chargeTotal,
+  })
+  goodsDrafts.forEach((d, i) => {
+    d.netPaise = nets[i] ?? d.grossPaise
+    if (d.netPaise <= d.grossPaise) {
+      d.discountPaise = d.grossPaise - d.netPaise
+      return
     }
+    // More was charged at this rate than its goods: rounding on an older order. It lands on
+    // the rate's last line, so the total still matches.
+    if (d.quantity === 1) d.unitPricePaise += d.netPaise - d.grossPaise
+    d.grossPaise = d.netPaise
+  })
+  // Charged for a rate with no goods on it at all: on the last charge.
+  const lastCharge = charges.at(-1)
+  for (const g of groups) {
+    if (!lastCharge || goodsDrafts.some((d) => d.ratePercent === g.ratePercent)) continue
+    const over = g.amountPaise - (g.ratePercent === split.principalRate ? chargeTotal : 0)
+    if (over <= 0) continue
+    lastCharge.grossPaise += over
+    lastCharge.netPaise += over
+    if (lastCharge.quantity === 1) lastCharge.unitPricePaise += over
   }
 
   const drafts = [...goodsDrafts, ...charges]

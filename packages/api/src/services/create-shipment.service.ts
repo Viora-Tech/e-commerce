@@ -1,4 +1,5 @@
 import {
+  activeShippingProviders,
   bookingContext,
   bookingPlan,
   compareCourierRates,
@@ -16,7 +17,6 @@ import {
   rebookableParcels,
   resolveParcelPackage,
   resolveParcelWeightGrams,
-  resolveShippingProviders,
   rowCover,
   rowInsurance,
   type ShippingRegistry,
@@ -84,7 +84,7 @@ export async function prepareShipments(
   orderIds: string[],
 ): Promise<ShipmentDraft> {
   const settings = await loadShippingSettings(tx, storeId)
-  const { providers } = resolveShippingProviders(registry, settings, secret)
+  const { providers } = activeShippingProviders(registry, settings, secret)
   const [s] = await tx.select({ name: store.name }).from(store).where(eq(store.id, storeId))
   const storeName = s?.name ?? ''
   const box = defaultBoxPreset(settings)
@@ -379,7 +379,7 @@ export async function quoteShipments(
   now = new Date(),
 ): Promise<QuoteResult[]> {
   const settings = await loadShippingSettings(tx, storeId)
-  const { providers } = resolveShippingProviders(registry, settings, secret)
+  const { providers } = activeShippingProviders(registry, settings, secret)
   if (requests.length === 0) return []
   const [s] = await tx.select({ name: store.name }).from(store).where(eq(store.id, storeId))
   const rows = await tx

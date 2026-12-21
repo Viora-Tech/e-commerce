@@ -31,8 +31,8 @@ const pollUnlessRefused = (error: Error | null, poll: number | false) =>
   error && !isUnsure(error) ? false : poll
 
 /** How many chats wait unread; refused when Inbox is not installed or the role may not read it. */
-export function useInboxCounts(enabled = true) {
-  const poll = usePolling(LIST_POLL_MS)
+export function useInboxCounts(enabled = true, every = LIST_POLL_MS) {
+  const poll = usePolling(every)
   return useQuery({
     queryKey: ['inbox', 'counts'],
     queryFn: () => api.inbox.counts(),

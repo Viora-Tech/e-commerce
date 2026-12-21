@@ -31,7 +31,7 @@ import { type ResourceTableFeatures, resourceTableFeatures } from './features'
 import ResourceTablePagination from './pagination'
 import { useExpanded, useRowSelection, viewOf } from './row-state'
 import SelectionBar from './selection-bar'
-import { CELL_BY_DENSITY, FILL, HEAD, ROW_MUTED, SKELETON_ROWS } from './styles'
+import { CELL_BY_DENSITY, FILL, GRID, HEAD, PHONE_ROWS, ROW_MUTED, SKELETON_ROWS } from './styles'
 import TableFeedback from './table-feedback'
 import {
   listScopeKey,
@@ -109,6 +109,7 @@ type ResourceTableProps<T extends RowData> = {
   rowMuted?: (item: T) => boolean
   rowMutedStyle?: keyof typeof ROW_MUTED // `text`: grey text only, chips keep colour (Orders)
   density?: 'default' | 'compact' // `compact`: one-line 2.5rem rows
+  phoneRows?: boolean // One column on phones (`PHONE_ROWS` in ./styles.ts)
   /**
    * Row-end icon cells (Saleor datagrid): square icon buttons flush to the row edge, split by
    * vertical dividers. Use `RowIconCells` for the content; the value is how many cells it draws.
@@ -386,10 +387,7 @@ export default function ResourceTable<T extends RowData>(props: ResourceTablePro
           </div>
         ) : null}
         <div className={cn('no-scrollbar overflow-x-auto', props.fill && FILL.scroller)}>
-          <Table
-            className="w-full min-w-(--table-min-width) table-fixed border-separate border-spacing-0"
-            style={minWidth}
-          >
+          <Table className={cn(GRID, props.phoneRows && PHONE_ROWS)} style={minWidth}>
             <TableHeader className="[&_tr]:border-0" inert={selecting}>
               {table.getHeaderGroups().map((hg) => (
                 <TableRow key={hg.id} className="hover:bg-transparent">

@@ -1,10 +1,12 @@
-import './bare-404.css'
+import '@/app/bare-404.css'
 import { connection } from 'next/server'
 import type { CSSProperties } from 'react'
 import CheckoutIcon from '@/components/checkout/checkout-icon'
+import PageStylesLink from '@/components/theme/page-styles-link'
 import { bareNotFoundContent as copy } from '@/data/errors'
 import { CK_BUTTON_PRIMARY, CK_HEADING } from '@/lib/checkout-classes'
 import { CK_FALLBACK_VARS, ERROR_ENTER } from '@/lib/error-page'
+import { bareSheetHref } from '@/lib/page-styles/serve'
 
 /**
  * The bare 404 for paths outside any store segment (`/api/…` that matches no route, say), in
@@ -15,11 +17,13 @@ import { CK_FALLBACK_VARS, ERROR_ENTER } from '@/lib/error-page'
 export default async function NotFound() {
   // Hooks
   await connection()
+  const styles = bareSheetHref()
 
   // Render logic
   return (
     <html lang="en">
       <body className="m-0">
+        {styles ? <PageStylesLink href={styles} /> : null}
         <div
           className="ck flex min-h-dvh items-center justify-center bg-ck-canvas px-5 py-12 font-ck text-ck-ink antialiased"
           style={CK_FALLBACK_VARS as CSSProperties}

@@ -1,4 +1,5 @@
 import {
+  activeShippingProviders,
   approveReturn,
   arrangeReturnPickup,
   CommerceError,
@@ -21,7 +22,6 @@ import {
   rejectReturn,
   requestReturn,
   reshipReturn,
-  resolveShippingProviders,
   restockReturn,
   returnCounts,
   rtoSummary,
@@ -59,14 +59,16 @@ async function run<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-async function shippingProviders(
+/** The couriers that may collect a return or carry a re-ship: new work, so never a switched off
+ *  one. A return already on its way is followed by its own shipment's courier. */
+async function couriersForNewWork(
   tx: StoreTx,
   storeId: string,
   registry: ShippingRegistry,
   secret: string,
 ) {
   const [s] = await tx.select({ shipping: store.shipping }).from(store).where(eq(store.id, storeId))
-  return resolveShippingProviders(registry, parseShippingSettings(s?.shipping), secret).providers
+  return activeShippingProviders(registry, parseShippingSettings(s?.shipping), secret).providers
 }
 
 /** Connected couriers that can collect a return from the shopper. */
@@ -76,7 +78,7 @@ async function pickupCouriers(
   registry: ShippingRegistry,
   secret: string,
 ) {
-  const providers = await shippingProviders(tx, storeId, registry, secret)
+  const providers = await couriersForNewWork(tx, storeId, registry, secret)
   return providers
     .filter(
       (p) =>
@@ -178,11 +180,13 @@ async function arrange(
 ) {
   if (pickup.method === 'later') return null
   if (pickup.method === 'customer') return arrangeReturnPickup({ storeId, tx }, id, null)
-  const provider = (await shippingProviders(tx, storeId, registry, secret)).find(
+  const provider = (await couriersForNewWork(tx, storeId, registry, secret)).find(
     (p) => p.id === pickup.providerId,
   )
   if (!provider) {
-    throw new ORPCError('PRECONDITION_FAILED', { message: 'That courier is not connected.' })
+    throw new ORPCError('PRECONDITION_FAILED', {
+      message: 'That courier is not connected, or it is switched off.',
+    })
   }
   return arrangeReturnPickup({ storeId, tx }, id, provider)
 }
@@ -293,7 +297,7 @@ export const reshipStoreReturn = (
     const ctx = { storeId, tx }
     const r = await getReturn(ctx, id)
     if (!r) throw new ORPCError('NOT_FOUND')
-    const providers = await shippingProviders(tx, storeId, registry, secret)
+    const providers = await couriersForNewWork(tx, storeId, registry, secret)
     const [was] = r.shipmentId
       ? await tx
           .select({ provider: shipment.provider })
@@ -303,7 +307,7 @@ export const reshipStoreReturn = (
     const provider = providers.find((p) => p.id === was?.provider) ?? providers[0]
     if (!provider) {
       throw new ORPCError('PRECONDITION_FAILED', {
-        message: 'Connect a courier in Apps first, then try again.',
+        message: 'Connect a courier in Apps, or switch one on, then try again.',
       })
     }
     return reshipReturn(ctx, id, provider)

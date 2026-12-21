@@ -1,8 +1,8 @@
 // Rotating word adapted from Magic UI Word Rotate (MIT), the shared effect
 // `../../../effects/word-rotate`; the stacked circles follow Magic UI Avatar Circles (our own
 // drawing). Layout is our own. See THIRD_PARTY_NOTICES.md.
+import { WordRotate } from '@commerce/blocks/parts'
 import type { ReactNode } from 'react'
-import WordRotate from '../../../effects/word-rotate'
 import type { Image, Link } from '../../../sections/framed'
 import RichCopy from '../../rich-copy'
 import KitButtons from './kit-buttons'

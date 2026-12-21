@@ -1,6 +1,6 @@
 // Port of sections/tabbed-products.liquid: Puck config for the tabbed product grid (key `ProductGrid`)
+import { TabbedProducts } from '@commerce/blocks/parts'
 import type { ComponentConfig } from '@puckeditor/core'
-import TabbedProducts from '../../components/product-grid'
 import { tabbedProductsContent as copy } from '../../data/zero-drift/tabbed-products'
 import { defaultSectionSettings } from '../../section-settings'
 import type { CardProduct } from '../../types'

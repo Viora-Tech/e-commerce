@@ -1,7 +1,7 @@
+import { KitStickyControls } from '@commerce/blocks/parts'
 import { blocksKitContent as copy } from '../../data/blocks-kit'
 import { asSlot, cx } from '../../slot-types'
 import { BK } from '../blocks-theme/blocks-theme-styles'
-import KitStickyControls from './kit-sticky-controls'
 
 export type KitStickyProps = {
   id?: string | undefined

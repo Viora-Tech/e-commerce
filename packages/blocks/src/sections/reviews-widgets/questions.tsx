@@ -1,4 +1,4 @@
-import ProductQuestions from '../../components/reviews/widgets/product-questions'
+import { ProductQuestions } from '@commerce/blocks/parts'
 import { reviewsWidgetsContent as copy } from '../../data/reviews-widgets'
 import { defaultSectionSettings } from '../../section-settings'
 import type { ReviewsWidgetContext } from '../../types'

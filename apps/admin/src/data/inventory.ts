@@ -376,6 +376,9 @@ export const purchaseOrderFormContent = {
     done: (n: number) => `Received ${n} ${n === 1 ? 'unit' : 'units'}`,
     doneRejected: (n: number, r: number) =>
       `Received ${n} ${n === 1 ? 'unit' : 'units'}, rejected ${r}`,
+    /** Under the toast when orders were already waiting for these units. */
+    promised: (promised: number, left: number) =>
+      `${promised} already promised to orders, ${left} left to sell`,
     nothing: 'Enter at least one quantity',
     failed: 'Could not receive items',
   },

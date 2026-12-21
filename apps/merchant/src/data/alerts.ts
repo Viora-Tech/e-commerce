@@ -22,10 +22,28 @@ export const alertsCopy = {
   blocked: 'Notifications are off for Koomerce on this phone.',
   openSettings: 'Open settings',
   saveFailed: 'Could not save. Check your connection.',
+  expoGo:
+    'You are in Expo Go, so alerts come only while Koomerce is open. The installed app can also get them when it is closed.',
+  notRegistered:
+    'This phone could not be set up for alerts while the app is closed. They still come while it is open.',
+  tryAgain: 'Try again',
+  bannerTitle: 'New order #{number}',
+  bannerMany: '{n} new orders',
+  bannerBody: '{total} · {name}',
+  bannerView: 'View',
+  bannerHint: 'Opens the order',
   testButton: 'Try the alert',
   testBody: 'Plays the tune and shows a sample alert on this phone.',
   testTitle: 'New order #2481',
   testText: '₹2,499 · Asha (sample)',
   channelName: 'New orders',
   channelSilentName: 'New orders (silent)',
+  /** In a menu row: the phone blocks them, or only an open app rings. */
+  metaBlocked: 'Blocked by the phone',
+  metaOpenOnly: 'Only while open',
+  cannotTitle: 'Order alerts cannot reach you',
+  cannotBody:
+    'Notifications are off for Koomerce in this phone’s settings. New orders make no sound while the app is closed.',
+  openOnlyTitle: 'Alerts come only while the app is open',
+  openOnlyBody: 'Open Order alerts to set this phone up',
 }

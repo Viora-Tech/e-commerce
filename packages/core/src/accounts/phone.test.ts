@@ -1,7 +1,8 @@
 /** SOURCE OF TRUTH: phone normalisation tests — WHAT: what normalisePhone and isValidPhone accept and return / WHY: Indian numbers without +91 must keep working while other countries are accepted */
 import { describe, expect, it } from 'vitest'
 import { StoreGeneralSchema } from '../settings/general'
-import { isValidPhone, lenientPhone, normalisePhone } from './phone'
+import { lenientPhone } from './lenient-phone'
+import { isValidPhone, normalisePhone } from './phone'
 import { normaliseContactPhone, normaliseMobile } from './schemas'
 
 describe('normalisePhone', () => {

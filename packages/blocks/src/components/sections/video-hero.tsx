@@ -3,6 +3,7 @@
 import { type ReactNode, useRef, useState } from 'react'
 import { sectionsContent } from '../../data/sections'
 import type { Image, Link } from '../../sections/framed'
+import { sizedCopy } from '../../sized-copy'
 // Pattern after shadcnblocks' video hero layouts (our own implementation). See THIRD_PARTY_NOTICES.md.
 import { useReducedMotion } from '../../use-reduced-motion'
 import HeroCopy from '../hero-copy'
@@ -64,7 +65,7 @@ export default function VideoHero({
           ref={video}
           className="video-hero__media"
           src={videoUrl}
-          poster={poster?.url || undefined}
+          poster={sizedCopy(poster, 1920) || undefined}
           autoPlay
           loop
           muted

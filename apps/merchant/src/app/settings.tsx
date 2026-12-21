@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import Constants from 'expo-constants'
 import { useRouter } from 'expo-router'
-import { BellRing, Languages } from 'lucide-react-native'
+import { ArrowUpRight, BellRing, Languages, MessageCircle } from 'lucide-react-native'
 import { useState } from 'react'
 import { Alert, Text } from 'react-native'
 import AccountCard from '@/components/account-card'
@@ -15,14 +15,17 @@ import Screen from '@/components/screen'
 import TrayCard from '@/components/tray-card'
 import { alertsCopy } from '@/data/alerts'
 import { commonCopy } from '@/data/common'
+import { customersCopy } from '@/data/customers'
 import { alertsHi } from '@/data/hi/alerts'
 import { commonHi } from '@/data/hi/common'
+import { customersHi } from '@/data/hi/customers'
 import { settingsHi } from '@/data/hi/settings'
 import { storeHi } from '@/data/hi/store'
 import { settingsCopy } from '@/data/settings'
 import { storeCopy } from '@/data/store'
 import { useAlertsMeta } from '@/hooks/use-alerts-meta'
 import { useAuth } from '@/hooks/use-auth'
+import { openAdmin, openEmail } from '@/lib/contact'
 import { fill, useCopy } from '@/lib/copy'
 import { setLocale, useLocale } from '@/lib/locale'
 
@@ -33,6 +36,7 @@ export default function SettingsScreen() {
   const store = useCopy(storeCopy, storeHi)
   const alerts = useCopy(alertsCopy, alertsHi)
   const common = useCopy(commonCopy, commonHi)
+  const people = useCopy(customersCopy, customersHi)
   const router = useRouter()
   const client = useQueryClient()
   const locale = useLocale()
@@ -62,7 +66,7 @@ export default function SettingsScreen() {
   return (
     <Screen
       withTabBar={false}
-      header={<PageHeader back title={copy.title} />}
+      header={<PageHeader back eyebrow={copy.eyebrow} title={copy.title} />}
       refreshing={refreshing}
       onRefresh={handleRefresh}
     >
@@ -84,6 +88,22 @@ export default function SettingsScreen() {
         />
       </TrayCard>
       <AppearanceCard />
+      <Eyebrow>{copy.more}</Eyebrow>
+      <TrayCard inset="list">
+        <MenuRow
+          icon={ArrowUpRight}
+          label={copy.computer}
+          meta={copy.computerMeta}
+          onPress={() => openAdmin('/', common.noBrowser)}
+        />
+        <Divider inset />
+        <MenuRow
+          icon={MessageCircle}
+          label={copy.help}
+          meta={copy.helpMeta}
+          onPress={() => openEmail(copy.helpEmail, people.detail.noApp)}
+        />
+      </TrayCard>
       <PillButton label={store.signOut} tone="danger" onPress={handleSignOut} />
       {version ? (
         <Text className="text-center font-body text-small text-muted">

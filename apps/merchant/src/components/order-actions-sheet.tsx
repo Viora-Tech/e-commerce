@@ -4,12 +4,14 @@ import {
 } from '@commerce/core/order-edit-rules'
 import { useQueryClient } from '@tanstack/react-query'
 import {
+  CircleCheck,
   CirclePause,
   CirclePlay,
   type LucideIcon,
   PackageX,
   Truck,
   Undo2,
+  Wallet,
 } from 'lucide-react-native'
 import { useState } from 'react'
 import { Text, View } from 'react-native'
@@ -18,27 +20,38 @@ import { shipmentsCopy } from '@/data/shipments'
 import { useOnce } from '@/hooks/use-once'
 import { refreshShipping } from '@/hooks/use-ship'
 import { useParcelPickup } from '@/hooks/use-shipments'
-import { useTheme } from '@/hooks/use-theme'
 import { api } from '@/lib/api'
 import { isQueued, isUnsure } from '@/lib/api-error'
 import { errorMessage } from '@/lib/auth-api'
 import { fill, useCopy } from '@/lib/copy'
-import { type OrderAction, orderActions } from '@/lib/order-actions'
+import { afterSheet } from '@/lib/motion'
+import type { OrderAction } from '@/lib/order-actions'
 import type { PickupGroup } from '@/lib/shipment-types'
-import { ICON_STROKE } from '@/lib/theme'
 import type { OrderDetail } from '@/lib/types'
 import BottomSheet from './bottom-sheet'
 import ConfirmPanel from './confirm-panel'
+import type { HeaderMenuItem } from './header-menu'
+import MenuItem from './menu-item'
 import PickupPanel from './pickup-panel'
 import PillButton from './pill-button'
-import PressScale from './press-scale'
 import SegmentedTabs from './segmented-tabs'
 import SkeletonBlock from './skeleton-block'
 import TrayCard from './tray-card'
 
-type OrderActionsSheetProps = { order: OrderDetail; open: boolean; onClose: () => void }
+type OrderActionsSheetProps = {
+  order: OrderDetail
+  /** What can be done to the order now, by its state and the member's role. */
+  actions: OrderAction[]
+  /** Ways to somewhere else (customer, browser); they change nothing. */
+  links: HeaderMenuItem[]
+  /** Opens the refund page; left out when there is nothing to refund or the role may not. */
+  onRefund?: () => void
+  open: boolean
+  onClose: () => void
+}
 
 const ICON: Record<OrderAction, LucideIcon> = {
+  confirmCod: CircleCheck,
   pickup: Truck,
   hold: CirclePause,
   release: CirclePlay,
@@ -51,10 +64,16 @@ const RED: ReadonlySet<OrderAction> = new Set(['cancelShipment', 'sendBack'])
  * The order's "…" menu: only what can be done now. Each choice turns the same sheet into its own
  * confirm, so nothing happens on the first tap.
  */
-export default function OrderActionsSheet({ order, open, onClose }: OrderActionsSheetProps) {
+export default function OrderActionsSheet({
+  order,
+  actions,
+  links,
+  onRefund,
+  open,
+  onClose,
+}: OrderActionsSheetProps) {
   // Hooks
   const all = useCopy(shipmentsCopy, shipmentsHi)
-  const { colors } = useTheme()
   const client = useQueryClient()
   const { busy, run } = useOnce()
   const [step, setStep] = useState<OrderAction | null>(null)
@@ -72,6 +91,10 @@ export default function OrderActionsSheet({ order, open, onClose }: OrderActions
     setStuck(false)
     setGroup(null)
     onClose()
+  }
+  const handleLink = (onPress: () => void) => () => {
+    handleClose()
+    afterSheet(onPress)
   }
   const handleRun = (call: () => Promise<unknown>) => () =>
     run(async () => {
@@ -106,29 +129,45 @@ export default function OrderActionsSheet({ order, open, onClose }: OrderActions
           >
             {fill(copy.title, { n: order.number })}
           </Text>
-          <TrayCard inset="list">
-            {orderActions(order).map((action) => {
-              const Icon = ICON[action]
-              const red = RED.has(action)
-              return (
-                <PressScale
+          {actions.length > 0 || onRefund ? (
+            <TrayCard inset="list">
+              {actions.map((action) => (
+                <MenuItem
                   key={action}
-                  accessibilityRole="button"
+                  icon={ICON[action]}
+                  label={copy[action]}
+                  red={RED.has(action)}
                   onPress={() => setStep(action)}
-                  className="min-h-[3.25rem] flex-row items-center gap-3 rounded-tile px-3.5 active:bg-chip"
-                >
-                  <Icon size={19} color={red ? colors.bad : colors.ink} strokeWidth={ICON_STROKE} />
-                  <Text
-                    className={`min-w-0 flex-1 font-body-medium text-row ${red ? 'text-bad' : 'text-ink'}`}
-                  >
-                    {copy[action]}
-                  </Text>
-                </PressScale>
-              )
-            })}
-          </TrayCard>
+                />
+              ))}
+              {onRefund ? (
+                <MenuItem icon={Wallet} label={copy.refund} red onPress={handleLink(onRefund)} />
+              ) : null}
+            </TrayCard>
+          ) : null}
+          {links.length > 0 ? (
+            <TrayCard inset="list">
+              {links.map((l) => (
+                <MenuItem
+                  key={l.key}
+                  icon={l.icon}
+                  label={l.label}
+                  onPress={handleLink(l.onPress)}
+                />
+              ))}
+            </TrayCard>
+          ) : null}
           <PillButton label={copy.close} tone="light" onPress={handleClose} />
         </>
+      ) : null}
+      {step === 'confirmCod' ? (
+        <ConfirmPanel
+          {...shared}
+          title={copy.confirmCodTitle}
+          body={fill(copy.confirmCodBody, { n: order.number })}
+          confirmLabel={copy.confirmCod}
+          onConfirm={handleRun(() => api.codRto.markConfirmed({ orderId: order.id }))}
+        />
       ) : null}
       {step === 'hold' ? (
         <ConfirmPanel

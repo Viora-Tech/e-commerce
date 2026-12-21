@@ -1,4 +1,4 @@
-import ShipsToday from '../../components/sections/zero-drift/ships-today'
+import { ShipsToday } from '@commerce/blocks/parts'
 import { shipsTodayContent as copy } from '../../data/zero-drift/ships-today'
 import { defaultSectionSettings } from '../../section-settings'
 import { type Frame, framed } from '../framed'

@@ -1,6 +1,5 @@
+import { KitLater, KitTabsControls } from '@commerce/blocks/parts'
 import { asSlot, cx } from '../../slot-types'
-import KitLater from './kit-later'
-import KitTabsControls from './kit-tabs-controls'
 import type { LaterLoader } from './later'
 import { laterFrom } from './later-slot'
 

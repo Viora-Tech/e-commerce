@@ -145,13 +145,15 @@ export default function ResourceTableToolbar<T extends RowData>({
             </FilterMenu>
           ) : null}
           <div className="ml-auto flex items-center gap-1">
-            <SortMenu
-              table={table}
-              columnTitles={sortTitles}
-              sortOrder={sortOrder}
-              sortLabels={sortLabels}
-              trigger={CONTROL}
-            />
+            {table.getAllColumns().some((c) => c.getCanSort()) ? (
+              <SortMenu
+                table={table}
+                columnTitles={sortTitles}
+                sortOrder={sortOrder}
+                sortLabels={sortLabels}
+                trigger={CONTROL}
+              />
+            ) : null}
             {hideable.length > 0 ? (
               <ColumnsMenu
                 table={table}

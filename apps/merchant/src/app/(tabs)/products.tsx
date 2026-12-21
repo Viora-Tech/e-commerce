@@ -1,10 +1,12 @@
 import { useRouter } from 'expo-router'
-import { Barcode, PackageCheck, SearchX, Tag } from 'lucide-react-native'
+import { Barcode, PackageCheck, Plus, SearchX, Tag } from 'lucide-react-native'
 import { Fragment, useState } from 'react'
+import { View } from 'react-native'
 import Divider from '@/components/divider'
 import EmptyCard from '@/components/empty-card'
 import ErrorCard from '@/components/error-card'
 import IconButton from '@/components/icon-button'
+import NewProductSheet from '@/components/new-product-sheet'
 import PageHeader from '@/components/page-header'
 import PillButton from '@/components/pill-button'
 import ProductLiveSheet, { type LiveAsk } from '@/components/product-live-sheet'
@@ -17,6 +19,7 @@ import StaggerItem from '@/components/stagger-item'
 import TrayCard from '@/components/tray-card'
 import { productsHi } from '@/data/hi/products'
 import { productsCopy } from '@/data/products'
+import { useAskedTab } from '@/hooks/use-asked-tab'
 import { useDebounced } from '@/hooks/use-debounced'
 import { useCan } from '@/hooks/use-member'
 import {
@@ -41,7 +44,7 @@ export default function ProductsScreen() {
   const router = useRouter()
   const can = useCan()
   const canAddStock = useCanEditStock()
-  const [tab, setTab] = useState<ProductsTab>('all')
+  const [tab, setTab] = useAskedTab<ProductsTab>(TAB_ORDER, 'all')
   const [typed, setTyped] = useState('')
   const search = useDebounced(typed.trim())
   const products = useProducts(tab, search)
@@ -49,6 +52,7 @@ export default function ProductsScreen() {
   const [refreshing, setRefreshing] = useState(false)
   const [ask, setAsk] = useState<LiveAsk | null>(null)
   const [asking, setAsking] = useState(false)
+  const [adding, setAdding] = useState(false)
 
   // Event handlers
   const handleRefresh = async () => {
@@ -95,13 +99,18 @@ export default function ProductsScreen() {
           eyebrow={eyebrow}
           title={copy.title}
           action={
-            canAddStock ? (
-              <IconButton
-                icon={Barcode}
-                label={copy.addStock}
-                onPress={() => router.push('/add-stock')}
-              />
-            ) : undefined
+            <View className="flex-row gap-2">
+              {canAddStock ? (
+                <IconButton
+                  icon={Barcode}
+                  label={copy.addStock}
+                  onPress={() => router.push('/add-stock')}
+                />
+              ) : null}
+              {can('products.write') ? (
+                <IconButton icon={Plus} label={copy.create.open} onPress={() => setAdding(true)} />
+              ) : null}
+            </View>
           }
         />
       }
@@ -147,6 +156,7 @@ export default function ProductsScreen() {
           onPress={() => products.fetchNextPage()}
         />
       ) : null}
+      <NewProductSheet open={adding} onClose={() => setAdding(false)} />
       <ProductLiveSheet ask={ask} open={asking} onClose={() => setAsking(false)} />
     </Screen>
   )

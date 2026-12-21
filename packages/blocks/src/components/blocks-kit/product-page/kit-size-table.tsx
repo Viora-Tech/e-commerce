@@ -1,4 +1,4 @@
-import ProductSizeTable from '../../sections/zero-drift/product-size-table'
+import { ProductSizeTable } from '@commerce/blocks/parts'
 import { MEASURES } from '../product-page-styles'
 
 type KitSizeTableProps = {

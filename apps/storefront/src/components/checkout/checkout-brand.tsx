@@ -1,4 +1,4 @@
-import { checkoutContent as content } from '@/data/checkout'
+import { checkoutTitle } from '@/data/checkout-title'
 
 type CheckoutBrandProps = {
   storeName: string
@@ -43,7 +43,7 @@ export default function CheckoutBrand({
       ) : null}
       {logoUrl ? null : (
         <span className="truncate text-[1.125rem] font-semibold tracking-[-0.02em] sm:text-[1.25rem]">
-          {storeName || content.title}
+          {storeName || checkoutTitle}
         </span>
       )}
       <span className="sr-only">, {label}</span>

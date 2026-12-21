@@ -2,7 +2,7 @@
 
 import { EmiOffersBlock, trackCommerce, useFormatPaise, useMarketPricing } from '@commerce/blocks'
 import type { CartView } from '@commerce/core'
-import { CHECKOUT_LIMITS } from '@commerce/core/checkout-settings'
+import { CHECKOUT_LIMITS } from '@commerce/core/checkout-rules'
 import { addPaymentInfoEventId } from '@commerce/core/pixels'
 import { type EmiOffersConfig, emiOfferFor } from '@commerce/plugin-emi/offer-for'
 import PaymentMethods from '@/components/checkout/payment-methods'

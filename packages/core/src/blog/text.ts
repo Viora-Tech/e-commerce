@@ -1,3 +1,4 @@
+import type { MediaVariants } from '../media/loader'
 import type { ArticleStatus } from './schemas'
 
 /**
@@ -169,6 +170,7 @@ export function toCardArticle(row: {
   body: unknown
   publishedAt: Date | string | null
   imageUrl: string | null
+  imageVariants?: MediaVariants
   imageAlt: string | null
   blogHandle: string
   blogTitle: string
@@ -184,6 +186,7 @@ export function toCardArticle(row: {
     publishedAt: new Date(row.publishedAt ?? 0).toISOString(),
     dateLabel: formatArticleDate(row.publishedAt ?? 0, row.timeZone),
     imageUrl: row.imageUrl,
+    ...(row.imageVariants ? { imageVariants: row.imageVariants } : {}),
     imageAlt: row.imageAlt,
     blogTitle: row.blogTitle,
     ...(row.tags ? { tags: row.tags } : {}),

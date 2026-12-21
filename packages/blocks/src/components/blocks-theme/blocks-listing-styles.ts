@@ -15,7 +15,7 @@ export const QUIET_SMALL = `inline-flex h-11 shrink-0 cursor-pointer items-cente
 
 /** The name wraps inside the panel, never cut; the count goes under a name that needs the line. */
 export const BANNER_PANEL = {
-  root: `${SURFACE.panel} flex min-h-[8.5rem] w-full flex-wrap items-end justify-between gap-x-6 gap-y-3 overflow-hidden bg-[radial-gradient(55%_140%_at_92%_0%,color-mix(in_srgb,var(--primary)_16%,transparent),transparent_70%),radial-gradient(40%_90%_at_0%_100%,color-mix(in_srgb,var(--primary)_16%,transparent),transparent_70%)] p-[clamp(1.25rem,3vw,3rem)] md:min-h-[clamp(10rem,20vw,17rem)]`,
+  root: `${SURFACE.panel} flex w-full flex-wrap items-center justify-between gap-x-6 gap-y-3 overflow-hidden bg-[radial-gradient(55%_140%_at_92%_0%,color-mix(in_srgb,var(--primary)_16%,transparent),transparent_70%),radial-gradient(40%_90%_at_0%_100%,color-mix(in_srgb,var(--primary)_16%,transparent),transparent_70%)] px-[clamp(1.25rem,3vw,3rem)] py-[clamp(1.25rem,2vw,2rem)]`,
   words: 'flex max-w-full min-w-0 flex-col gap-3',
   title:
     'm-0! max-w-full font-(family-name:--font-heading)! text-[clamp(2.5rem,1.5rem+5vw,6.5rem)]! leading-[1.12]! font-bold! tracking-[-0.04em]! text-(--foreground)! normal-case! wrap-anywhere',

@@ -8,6 +8,7 @@
  */
 import {
   collectLabelFiles,
+  connectedProviderById,
   isKeyedLabelUrl,
   type LabelRow,
   type LabelSheetFormat,
@@ -17,7 +18,6 @@ import {
   type ShippingRegistry,
   shipmentLabelUrl,
   shippingLabelReader,
-  shippingProviderById,
   storedLabelUrl,
 } from '@commerce/core'
 import { catalogueApp } from '@commerce/core/app-catalogue'
@@ -79,7 +79,7 @@ export async function printLabelSheet(
       const stored = await readStored(row.id).catch(() => null)
       if (stored) return stored
       settings ??= await loadShippingSettings(tx, storeId)
-      const provider = shippingProviderById(registry, settings, secret, row.provider)
+      const provider = connectedProviderById(registry, settings, secret, row.provider)
       if (!provider?.getLabel) return null
       const saved = savedLink.get(row.id)
       // An on-demand courier's own public link, kept from booking, is the fallback.

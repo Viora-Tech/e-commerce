@@ -13,6 +13,10 @@ export const commonCopy = {
   search: 'Search',
   back: 'Back',
   cancel: 'Cancel',
+  more: 'More',
+  close: 'Close',
+  openBrowser: 'Open in the browser',
+  noBrowser: 'This could not be opened on this phone.',
   retry: 'Try again',
   loadFailed: 'Could not load this. Check your connection.',
 }

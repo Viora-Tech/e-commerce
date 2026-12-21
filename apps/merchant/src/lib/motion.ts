@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics'
-import { Easing } from 'react-native-reanimated'
+import { Easing, FadeIn } from 'react-native-reanimated'
 
 /**
  * The app's motion settings, after the web's motion tokens (docs/conventions.md, "Motion"):
@@ -26,10 +26,20 @@ export const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1)
 
 /** A list row's entry. */
 export const ENTER_MS = 280
+/** Skeleton to content: figures fade in where the grey shapes were. */
+export const REVEAL = FadeIn.duration(240).easing(EASE_OUT)
 /** Gap between one row's entry and the next. */
 export const STAGGER_MS = 45
 /** Rows after this many enter together, so a long list never makes anyone wait. */
 export const STAGGER_CAP = 8
+
+/** How long a closing sheet needs before another page, app or share panel may come over it. */
+const SHEET_AWAY_MS = 320
+
+/** Runs once the sheet is gone: iOS drops a share panel that is asked for while a sheet closes. */
+export function afterSheet(run: () => void): void {
+  setTimeout(run, SHEET_AWAY_MS)
+}
 
 /** Numbers counting up to a new value. */
 export const COUNT_MS = 650

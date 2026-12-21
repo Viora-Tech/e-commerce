@@ -1,12 +1,12 @@
 ---
 title: Shipping & delivery
-description: Set delivery prices, add your boxes, say when orders go out, choose which courier ships, and check delivery to any pincode.
+description: Set delivery prices, add your packages, say when orders go out, choose which courier ships, and check delivery to any pincode.
 ---
 
 # Shipping & delivery
 
 **Settings → Shipping & delivery** is one page of plain sections: **Where you ship and what it costs**,
-**Your boxes**, **When orders go out**, **Which courier ships** and **Check delivery to a
+**Packages**, **When orders go out**, **Which courier ships** and **Check delivery to a
 pincode**. Couriers themselves (Delhivery, Shiprocket) are connected in **Apps**.
 
 ## What this is for
@@ -19,7 +19,7 @@ pincode**. Couriers themselves (Delhivery, Shiprocket) are connected in **Apps**
 ## How it works
 
 At checkout the customer's pincode picks a delivery area and its price. When you book, your
-main box fills in the size and weight, and your courier rule picks the courier. The delivery
+main package fills in the size and weight, and your courier rule picks the courier. The delivery
 date shown on the product page comes from when you send parcels plus the courier's delivery
 time.
 
@@ -27,7 +27,7 @@ time.
 flowchart TD
   pin["Customer's pincode"] --> area["Delivery area<br/>and its price"]
   area --> checkout(["Checkout total"])
-  order["Paid order"] --> box["Your main box<br/>size and weight"]
+  order["Paid order"] --> box["Your main package<br/>size and weight"]
   box --> rule{"Which courier ships"}
   rule -->|cheapest, fastest,<br/>always one, by state| courier(["Courier books pickup"])
   cutoff["When orders go out<br/>days, last order time, holidays"] --> date(["Delivery date<br/>on the product page"])
@@ -96,14 +96,26 @@ reads and writes a **Variant Requires Shipping** column.
 
 ### Your packages
 
-Under **Packages**, add the boxes, envelopes and soft packages you pack in, with their **Type**,
-size in cm and weight in grams (an envelope is flat, so it has no height). Select **Make main box**
-on the one you use most; it fills in when you book a courier.
+Select **Packages** to open the list of boxes, envelopes and soft packages you pack in. It shows
+each one's size, packing weight, cost and how many products use it. Search by name, type or size
+(`64 × 64`).
 
-Give each box its **Cost** (the box plus its filler): order [profit](/merchant-guide/analytics/profit)
+- **Add package**: pick the **Type**, then fill in the name, size in cm and **Packing weight** in
+  grams (an envelope is flat, so its height stays 1). **Counts as at least** shows the weight
+  couriers charge for a parcel of that size, even when it weighs less. You can have 100 packages.
+- **Main**: one package has the **Main** badge. It fills in when you book a courier and is used for
+  products with no package. To change it, open another package's menu and select **Make main**.
+- **Duplicate** makes a copy to change, handy for two sizes that are nearly the same.
+- **Delete**: when products use the package, choose the package they **Move to**. You see the
+  weight now and after, and a warning if checkout could then charge too little for delivery. The
+  main package cannot be deleted; make another one main first.
+
+Each change is saved straight away, on its own.
+
+Give each package its **Cost** (the box plus its filler): order [profit](/merchant-guide/analytics/profit)
 takes it off once per parcel, and saves it on the parcel when it is booked or packed, so a later
 price change never moves past orders. Type it before GST if you are GST-registered, otherwise what
-you pay. A box with no cost counts as nothing, and the order says so.
+you pay. A package with no cost counts as nothing, and the order says so.
 
 ### When orders go out
 
@@ -117,6 +129,12 @@ doesn't say, your return address, when to insure a parcel, and when to warn you 
 courier wallet is low.
 
 ### Which courier ships
+
+**Your couriers** lists every connected courier with a switch. Turn one off to stop giving it new
+orders: checkout stops asking it for prices and you can't book with it. Its login stays saved, and
+parcels already booked with it keep their tracking, labels, cancelling and failed-delivery
+actions. The same switch is on the courier's own page in **Apps**. You are told first if that
+leaves you with no courier, no cash on delivery, or a delivery rule nobody else can serve.
 
 With more than one courier, choose how one is picked: **Cheapest price (recommended)**,
 **Fastest delivery**, **Always the same courier**, or **The state it goes to**. You can always

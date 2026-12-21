@@ -1,8 +1,8 @@
 // Port of sections/reviews-showcase.liquid: the moving wall of review cards. The motion is the
 // UI kit's, not the theme's CSS: Magic UI's 3D Marquee on desktop (`effects/marquee-3d.tsx`)
 // and two Magic UI Marquee rows on phones (`effects/marquee.tsx`).
+import { Marquee } from '@commerce/blocks/parts'
 import { reviewsShowcaseContent as copy } from '../../../data/zero-drift/reviews-showcase'
-import Marquee from '../../../effects/marquee'
 import Marquee3d from '../../../effects/marquee-3d'
 import ReviewCard, { type ShowcaseReview } from './reviews-showcase-card'
 

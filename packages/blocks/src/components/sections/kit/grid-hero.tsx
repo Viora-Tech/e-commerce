@@ -1,7 +1,7 @@
 // Background adapted from Magic UI Retro Grid (MIT): the shared effect `../../../effects/retro-grid`.
 // Layout is our own. See THIRD_PARTY_NOTICES.md.
+import { RetroGrid } from '@commerce/blocks/parts'
 import type { ReactNode } from 'react'
-import RetroGrid from '../../../effects/retro-grid'
 import type { Link } from '../../../sections/framed'
 import RichCopy from '../../rich-copy'
 import KitButtons from './kit-buttons'

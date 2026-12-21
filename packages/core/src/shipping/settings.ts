@@ -15,6 +15,7 @@ import {
   encryptProviderSettings,
   maskProviderSettings,
 } from '../settings/secrets'
+import { activeCourierIds } from './courier-active'
 
 /**
  * The dispatch policy is store-wide, not per courier: which days the
@@ -129,12 +130,19 @@ export const ShippingSettingsSchema = z.object({
   /** Couriers in preference order; the first is asked for estimates and, absent a booking rule
    *  that resolves to someone else, used for shipments. */
   enabled: z.array(z.string().min(1)).default([]),
+  /**
+   * Connected couriers the merchant switched off (./courier-active.ts): still in `enabled` with
+   * their login, so parcels already booked keep working, but given no new work.
+   */
+  inactive: z.array(z.string().min(1)).optional(),
   providers: z.record(z.string(), z.record(z.string(), z.string())).default({}),
   policy: ShippingPolicySchema.default(ShippingPolicySchema.parse({})),
   courierRule: CourierRuleSchema.default(defaultCourierRule),
   /** Named boxes for the booking flow; one may be marked default. No migration - lives in the
-   *  same JSON column as everything else here. */
-  boxPresets: z.array(BoxPresetSchema).max(20).default([]),
+   *  same JSON column as everything else here. No limit on the count: this schema reads what is
+   *  stored, and one package too many would drop every shipping setting back to its default.
+   *  Adding one checks `PACKAGES_MAX` (./packages.ts). */
+  boxPresets: z.array(BoxPresetSchema).default([]),
   /** How checkout splits an order across warehouses (order/routing.ts). */
   routing: z
     .object({
@@ -183,8 +191,12 @@ export function builtInShippingRegistry(): ShippingRegistry {
 }
 
 /** The policy object the calendar wants, from what is stored. */
-export function toShippingPolicy(settings: ShippingSettings): ShippingPolicy {
+export function toShippingPolicy(
+  settings: ShippingSettings,
+): ShippingPolicy & { couriersOff?: string[] } {
   const p = settings.policy
+  const active = activeCourierIds(settings)
+  const off = settings.enabled.filter((id) => !active.includes(id))
   return {
     originPincode: p.originPincode,
     cutoff: p.cutoff,
@@ -195,20 +207,24 @@ export function toShippingPolicy(settings: ShippingSettings): ShippingPolicy {
     defaultMinTransitDays: p.defaultMinTransitDays,
     defaultMaxTransitDays: p.defaultMaxTransitDays,
     codAllowed: p.codAllowed,
+    // Delivery options: rules that name one fall back as when a courier gives no price.
+    ...(off.length > 0 ? { couriersOff: off } : {}),
   }
 }
 
-/** Build the couriers a store has enabled, in preference order, with decrypted credentials. */
-export function resolveShippingProviders(
+type Resolved = { providers: ShippingProvider[]; errors: string[] }
+
+function buildProviders(
+  ids: readonly string[],
   registry: ShippingRegistry,
   settings: ShippingSettings,
   secret: string,
-  previousSecrets: string[] = [],
-): { providers: ShippingProvider[]; errors: string[] } {
+  previousSecrets: string[],
+): Resolved {
   const decrypted = decryptShippingSettings(settings, secret, previousSecrets)
   const providers: ShippingProvider[] = []
   const errors: string[] = []
-  for (const id of decrypted.enabled) {
+  for (const id of ids) {
     const r = registry.create(id, decrypted.providers[id] ?? {})
     if (r.ok) providers.push(r.provider)
     else errors.push(`${id}: ${r.errors.join(', ')}`)
@@ -217,7 +233,31 @@ export function resolveShippingProviders(
 }
 
 /**
- * The one courier estimates default to: the first enabled and valid one that delivers inside
+ * NEW WORK: the couriers that may get it (connected and not switched off), in preference order,
+ * with decrypted credentials. Checkout prices, estimates, booking, order push, return pickups.
+ */
+export const activeShippingProviders = (
+  registry: ShippingRegistry,
+  settings: ShippingSettings,
+  secret: string,
+  previousSecrets: string[] = [],
+): Resolved =>
+  buildProviders(activeCourierIds(settings), registry, settings, secret, previousSecrets)
+
+/**
+ * PARCELS ALREADY BOOKED (and money already spent): every connected courier, the switched off
+ * ones too. Tracking, webhooks, cancel, labels, failed deliveries, wallets, courier bills.
+ * Never for new work: that is `activeShippingProviders`.
+ */
+export const connectedShippingProviders = (
+  registry: ShippingRegistry,
+  settings: ShippingSettings,
+  secret: string,
+  previousSecrets: string[] = [],
+): Resolved => buildProviders(settings.enabled, registry, settings, secret, previousSecrets)
+
+/**
+ * The one courier estimates default to: the first active and valid one that delivers inside
  * India. An export-only courier (DHL Express, FedEx) is passed over, since a storefront PIN
  * code is always Indian; it is the answer only when it is all the store has.
  */
@@ -227,7 +267,7 @@ export function primaryShippingProvider(
   secret: string,
   previousSecrets: string[] = [],
 ): ShippingProvider | null {
-  const { providers } = resolveShippingProviders(registry, settings, secret, previousSecrets)
+  const { providers } = activeShippingProviders(registry, settings, secret, previousSecrets)
   return providers.find((p) => servesDestination(p, 'IN')) ?? providers[0] ?? null
 }
 
@@ -241,27 +281,33 @@ export function domesticShippingProvider(
   return provider && servesDestination(provider, 'IN') ? provider : null
 }
 
-/**
- * The connected courier a specific shipment was (or should be) booked with,
- * by provider id rather than always the primary. A multi-courier store books
- * different orders with different couriers (the default rule, or a per-row
- * override), so actions on an existing shipment - cancel, NDR, a tracking
- * refresh - must reach the courier that actually holds the waybill, not
- * whichever courier happens to be first in the enabled list.
- */
-export function shippingProviderById(
+const byId = (r: Resolved, id: string) => r.providers.find((p) => p.id === id) ?? null
+
+/** NEW WORK with a courier picked by id: null when it is not connected or switched off. */
+export const activeProviderById = (
   registry: ShippingRegistry,
   settings: ShippingSettings,
   secret: string,
   providerId: string,
   previousSecrets: string[] = [],
-): ShippingProvider | null {
-  return (
-    resolveShippingProviders(registry, settings, secret, previousSecrets).providers.find(
-      (p) => p.id === providerId,
-    ) ?? null
-  )
-}
+): ShippingProvider | null =>
+  byId(activeShippingProviders(registry, settings, secret, previousSecrets), providerId)
+
+/**
+ * The courier a PARCEL ALREADY BOOKED is with, by the provider id on its row, switched off or
+ * not. A multi-courier store books different orders with different couriers (the default rule,
+ * or a per-row override), so actions on an existing shipment - cancel, NDR, a tracking refresh -
+ * must reach the courier that actually holds the waybill, not whichever courier happens to be
+ * first in the enabled list.
+ */
+export const connectedProviderById = (
+  registry: ShippingRegistry,
+  settings: ShippingSettings,
+  secret: string,
+  providerId: string,
+  previousSecrets: string[] = [],
+): ShippingProvider | null =>
+  byId(connectedShippingProviders(registry, settings, secret, previousSecrets), providerId)
 
 /** Estimate for a store, wiring settings + primary courier into the pure composer. */
 export async function estimateForStore(input: {

@@ -3,11 +3,12 @@ import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { useTheme } from '@/hooks/use-theme'
 import { BRAND } from '@/lib/brand-mark'
 import BrandMark from './brand-mark'
+import SignInExample from './sign-in-example'
 
-type SignInHeroProps = { title: string; body?: string }
+type SignInHeroProps = { title: string; body?: string; example?: boolean }
 
 /** The black top of Log in (Figma V2): a soft glow, the Koomerce logo and the headline. */
-export default function SignInHero({ title, body }: SignInHeroProps) {
+export default function SignInHero({ title, body, example = false }: SignInHeroProps) {
   // Hooks
   const { colors } = useTheme()
 
@@ -45,6 +46,7 @@ export default function SignInHero({ title, body }: SignInHeroProps) {
           {body}
         </Text>
       ) : null}
+      {example ? <SignInExample /> : null}
     </View>
   )
 }

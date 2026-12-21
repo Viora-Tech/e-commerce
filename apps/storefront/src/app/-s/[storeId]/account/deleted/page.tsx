@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import AccountFrame from '@/components/account/account-frame'
+import PageStyles from '@/components/theme/page-styles'
 import { privacyContent } from '@/data/privacy'
 
 type AccountDeletedPageProps = { params: Promise<{ storeId: string }> }
@@ -13,6 +14,7 @@ export default async function AccountDeletedPage({ params }: AccountDeletedPageP
   const copy = privacyContent.deleted
   return (
     <AccountFrame storeId={storeId}>
+      <PageStyles page="page:account" />
       {/* Centred by flex, not `mx-auto`: an unlayered `* { margin: 0 }` reset beats margin utilities. */}
       <div className="flex justify-center py-12">
         <div className="flex w-full max-w-[30rem] flex-col items-center gap-4 text-center">

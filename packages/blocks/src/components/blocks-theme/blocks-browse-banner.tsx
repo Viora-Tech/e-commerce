@@ -1,6 +1,7 @@
 import { parseRichText, RichTextRenderer } from '@commerce/richtext'
 import { blocksBrowseContent as copy } from '../../data/blocks-theme-browse'
 import type { BlocksBrowseView } from '../../types'
+import Picture from '../picture'
 import { BANNER } from './blocks-browse-styles'
 import { BANNER_PANEL } from './blocks-listing-styles'
 
@@ -9,7 +10,7 @@ type BlocksBrowseBannerProps = {
   showTitle?: boolean | undefined
   showDescription?: boolean | undefined
   showImage?: boolean | undefined
-  /** `panel`: the name large in a tall lit panel; `plain` (default): words on the page. */
+  /** `panel`: the name large in a lit panel; `plain` (default): words on the page. */
   look?: 'plain' | 'panel' | undefined
   /** How many products, in the panel's corner. */
   showCount?: boolean | undefined
@@ -45,7 +46,13 @@ export default function BlocksBrowseBanner({
       </div>
       {showImage && view.imageUrl ? (
         <div className={S.image}>
-          <img src={view.imageUrl} alt="" loading="eager" />
+          <Picture
+            image={{ url: view.imageUrl, alt: null, variants: view.imageVariants }}
+            alt=""
+            fill
+            loading="eager"
+            sizes="100vw"
+          />
         </div>
       ) : null}
       {panel && showCount ? (

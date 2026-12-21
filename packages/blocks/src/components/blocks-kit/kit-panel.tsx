@@ -1,5 +1,7 @@
 import type { CSSProperties } from 'react'
+import type { SizedImage } from '../../sized-copy'
 import { asSlot, safeHref } from '../../slot-types'
+import Picture from '../picture'
 import { PANELS } from './kit-panels-styles'
 
 export type KitPanelProps = {
@@ -7,7 +9,7 @@ export type KitPanelProps = {
   /** The panel's blocks (a line on top, the heading, a "Shop" line …). */
   content: unknown
   /** The picture filling the panel. */
-  image?: { url?: string; alt?: string } | undefined
+  image?: SizedImage | undefined
   /** Where the whole panel goes (a collection). */
   link: string
   /** A dark shade from the middle down, so white words read on any picture. */
@@ -20,6 +22,8 @@ export type KitPanelProps = {
 }
 
 const PLAIN_URL = /^(https?:\/\/|\/(?![/\\]))[^\s"'<>]*$/
+/** The open panel, near two thirds of a row on a computer; one below another on a phone. */
+const PICTURE_SIZES = '(min-width: 48rem) 62vw, 100vw'
 const JUSTIFY = { end: 'justify-end', between: 'justify-between' }
 const rem = (px: unknown, fallback: number) =>
   `${Number(((typeof px === 'number' && Number.isFinite(px) ? Math.max(0, Math.min(px, 96)) : fallback) / 16).toFixed(4))}rem`
@@ -47,10 +51,12 @@ export default function KitPanel({
   const body = (
     <>
       {src ? (
-        <img
-          src={src}
+        <Picture
+          image={{ url: src, alt: image?.alt ?? '', variants: image?.variants }}
           alt={image?.alt ?? ''}
-          loading="lazy"
+          fill
+          placeholder={false}
+          sizes={PICTURE_SIZES}
           className={`${PANELS.picture} ${PANELS.bigPicture}`}
         />
       ) : null}

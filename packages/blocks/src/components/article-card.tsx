@@ -1,4 +1,5 @@
 import type { CardArticle } from '../types'
+import Picture from './picture'
 
 type ArticleCardProps = {
   article: CardArticle
@@ -15,9 +16,11 @@ export default function ArticleCard({ article, layout = 'grid', lazy = true }: A
       <a href={article.href} className="article-card__link">
         <div className="article-card__media">
           {article.imageUrl ? (
-            <img
-              src={article.imageUrl}
+            <Picture
+              image={{ url: article.imageUrl, alt: null, variants: article.imageVariants }}
               alt={article.imageAlt ?? ''}
+              fill
+              sizes="(min-width: 48rem) 50vw, 100vw"
               loading={lazy ? 'lazy' : 'eager'}
               className="article-card__image"
             />

@@ -1,7 +1,7 @@
 'use client'
 
 import { useFormatPaise } from '@commerce/blocks'
-import { normaliseMobile } from '@commerce/core/accounts'
+import { normaliseMobile } from '@commerce/core/account-patterns'
 import type { EmiOffersConfig } from '@commerce/plugin-emi/offer-for'
 import CheckoutAddressBook from '@/components/checkout/checkout-address-book'
 import CheckoutAgreement from '@/components/checkout/checkout-agreement'

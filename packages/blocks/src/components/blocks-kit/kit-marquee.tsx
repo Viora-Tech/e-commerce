@@ -1,7 +1,7 @@
+import { KitMarqueeMotion } from '@commerce/blocks/parts'
 import type { CSSProperties } from 'react'
 import { asSlot, cx } from '../../slot-types'
 import { FADED_ENDS, SOFT_EDGES } from './brand-styles'
-import KitMarqueeMotion from './kit-marquee-motion'
 
 export type KitMarqueeProps = {
   id?: string | undefined

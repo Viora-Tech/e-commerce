@@ -2,6 +2,7 @@
 export const authCopy = {
   headline: 'Run your store\nfrom your pocket',
   subline: 'Orders, shipping, stock and chats, wherever you are.',
+  example: { title: 'New order #2481', body: '₹2,499 · Asha', mark: 'Example' },
   emailLabel: 'Work email',
   emailPlaceholder: 'you@yourstore.com',
   sendCode: 'Send me a login code',

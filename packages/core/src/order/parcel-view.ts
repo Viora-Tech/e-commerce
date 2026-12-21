@@ -53,7 +53,10 @@ export type ParcelView = {
   lines: ParcelLineView[]
 }
 
-/** The order's parcels in parcel order, cancelled ones included (they show as cancelled). */
+/**
+ * The order's parcels in parcel order, cancelled ones included (they show as cancelled). One
+ * emptied by "Ship together" or an order edit (cancelled, no items) is left out: it never shipped.
+ */
 export async function orderParcelsView(tx: StoreTx, orderId: string): Promise<ParcelView[]> {
   const parcels = await tx
     .select({
@@ -88,7 +91,7 @@ export async function orderParcelsView(tx: StoreTx, orderId: string): Promise<Pa
     .innerJoin(orderLine, eq(orderLine.id, fulfillmentOrderLine.orderLineId))
     .where(eq(orderLine.orderId, orderId))
     .orderBy(asc(orderLine.id))
-  return parcels.map((p) => {
+  const views = parcels.map((p) => {
     const stateCode = p.stateCode?.trim().toUpperCase() || null
     return {
       ...p,
@@ -99,6 +102,7 @@ export async function orderParcelsView(tx: StoreTx, orderId: string): Promise<Pa
         .map(({ fulfillmentOrderId: _fo, ...l }) => l),
     }
   })
+  return views.filter((p) => p.status !== 'cancelled' || p.lines.length > 0)
 }
 
 /** A parcel as checkout previews it, before the order exists. */

@@ -1,5 +1,6 @@
 import { article, blog, media, type StoreTx, store } from '@commerce/db'
 import { and, asc, count, desc, eq, gt, lt, sql } from 'drizzle-orm'
+import type { MediaVariants } from '../media/loader'
 import { visibleNow } from './service'
 
 /** Storefront reads: only what a shopper may see right now. */
@@ -19,6 +20,7 @@ const cardColumns = {
   tags: article.tags,
   publishedAt: article.publishedAt,
   imageUrl: media.url,
+  imageVariants: sql<MediaVariants>`${media.variants}`,
   imageAlt: article.imageAlt,
   blogHandle: blog.handle,
   blogTitle: blog.title,

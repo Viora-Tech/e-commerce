@@ -26,6 +26,7 @@ import CourierSwitchesCard from './courier-switches-card'
 import DeliveryWarnings from './delivery-warnings'
 import LayoutPicker from './layout-picker'
 import ListQuestionsCard from './list-questions-card'
+import OffCouriersNote from './off-couriers-note'
 import OptionEditCard from './option-edit-card'
 import RulesDefaultNote from './rules-default-note'
 import { useDeliveryOverview, useRouteCatalogue } from './use-delivery-overview'
@@ -195,6 +196,7 @@ export default function DeliveryOptionsPage() {
         }
       />
       <DeliveryWarnings warnings={overview.warnings} />
+      <OffCouriersNote offApps={overview.offApps} />
       <LayoutPicker value={layout} onChange={setLayout} />
       <RulesDefaultNote />
 

@@ -10,6 +10,7 @@ const base: Omit<AppSummary, 'id' | 'name' | 'kind' | 'category' | 'company'> = 
   billing: { state: 'free' },
   installed: false,
   connected: false,
+  switchedOff: false,
   provides: { payments: [], shipping: [], notifications: [], storage: [] },
   admin: { icon: null, pages: [] },
   hooks: [],

@@ -63,6 +63,22 @@ const handlesOf = (value: unknown): string[] =>
 const libraryImage = (url: string, data: LiquidDataCache) =>
   /^https?:\/\//.test(url) ? data.image(url) : null
 
+/** A saved video's poster with its sized copies: it is stored as a bare URL, so the theme drew the full JPEG. */
+function withCopies(
+  poster: LiquidImageData | null | undefined,
+  data: LiquidDataCache,
+): LiquidImageData | null {
+  if (!poster?.url || poster.variants) return poster ?? null
+  const known = libraryImage(poster.url, data)
+  if (!known) return poster
+  return {
+    ...poster,
+    width: poster.width ?? known.width,
+    height: poster.height ?? known.height,
+    variants: known.variants,
+  }
+}
+
 /**
  * A setting's stored value as the theme reads it: image settings become image
  * objects, product settings products, colours colour objects, and so on.
@@ -175,7 +191,7 @@ export function liquidSettingValue(
         ? new VideoDrop({
             url: v.url,
             mobileUrl: typeof v.mobileUrl === 'string' && v.mobileUrl ? v.mobileUrl : null,
-            poster: v.poster ?? null,
+            poster: withCopies(v.poster, data),
           })
         : null
     }

@@ -1,6 +1,7 @@
 /** SOURCE OF TRUTH: preorder countdown app block — wires the core plugin's storefront
  *  block onto @commerce/blocks/PreorderCountdownBlock via puck.metadata.appBlockContext. */
-import { PreorderCountdownBlock, type PreorderCountdownContext } from '@commerce/blocks'
+import type { PreorderCountdownContext } from '@commerce/blocks'
+import { PreorderCountdownBlock } from '@commerce/blocks/app-parts'
 import type { AppBlockDefinition } from '@commerce/plugins'
 
 type CountdownFields = { label: string; style: 'compact' | 'large' }

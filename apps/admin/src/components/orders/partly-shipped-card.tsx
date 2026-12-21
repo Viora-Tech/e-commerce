@@ -8,31 +8,26 @@ import { partlyShippedContent } from '@/data/order-cards'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'
 import type { OrderDetail } from './order-detail-types'
+import ShipTogetherButton from './ship-together-button'
+import { lineName } from './ship-together-items'
 
 type PartlyShippedCardProps = {
   order: OrderDetail
   /** Staff may book shipments: the waiting parcel's Create shipment shows. */
   canShip: boolean
+  /** The order changed (its parcels were joined): load it again. */
+  onChanged: () => void
 }
 
 type Parcel = OrderDetail['parcels'][number]
 type Part = NonNullable<OrderDetail['partShipping']>['parcels'][number]
-
-/** "Kurta / M" without the placeholder variant name. */
-function lineName(l: Parcel['lines'][number]): string {
-  const variant = l.variantTitle?.trim()
-  const title = l.title?.trim() || '—'
-  return variant && variant !== 'Default' && variant !== 'Default Title'
-    ? `${title} / ${variant}`
-    : title
-}
 
 /**
  * Order · Partly shipped (Figma 918:10852): one block per parcel, with its label (courier, AWB,
  * when it shipped, delivery by) and Track, or To ship with Create shipment; each waiting item
  * says when it arrives; the footer says when the customer was told it ships in parts.
  */
-export default function PartlyShippedCard({ order, canShip }: PartlyShippedCardProps) {
+export default function PartlyShippedCard({ order, canShip, onChanged }: PartlyShippedCardProps) {
   // Hooks
   const copy = useCopy(partlyShippedContent)
   const fmt = useFormat()
@@ -63,7 +58,20 @@ export default function PartlyShippedCard({ order, canShip }: PartlyShippedCardP
   )
 
   return (
-    <DataCard title={title} flush>
+    <DataCard
+      title={title}
+      flush
+      action={
+        canShip && parts.shipTogether ? (
+          <ShipTogetherButton
+            orderId={order.id}
+            parcels={order.parcels}
+            parcelIds={parts.shipTogether}
+            onDone={onChanged}
+          />
+        ) : undefined
+      }
+    >
       <ul className="flex flex-col divide-y divide-hairline border-t border-hairline">
         {live.map((p, i) => (
           <ParcelBlock

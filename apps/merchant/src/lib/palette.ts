@@ -32,6 +32,7 @@ const LIGHT = {
   'bar-icon': '#d4d4d4',
   'bar-pill': '#ffffff',
   'on-bar-pill': '#111111',
+  photo: '#ffffff',
   skeleton: '#e9e9e5',
   shine: '#ffffff',
   ok: '#166534',
@@ -76,6 +77,8 @@ const DARK: typeof LIGHT = {
   'bar-icon': '#d4d4d4',
   'bar-pill': '#fafafa',
   'on-bar-pill': '#171717',
+  // Product photos have white edges, so they keep a white ground.
+  photo: '#ffffff',
   skeleton: '#262626',
   shine: '#525252',
   ok: '#4ade80',

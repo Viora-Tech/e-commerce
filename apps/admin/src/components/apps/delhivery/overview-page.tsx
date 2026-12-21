@@ -5,6 +5,7 @@ import { Button } from '@commerce/ui/shadcn/button'
 import { useEffect, useState } from 'react'
 import CourierBillCard from '@/components/apps/shared/courier-bill-card'
 import { loadProviderSettings, readTestedFlag } from '@/components/apps/shared/provider-settings'
+import CourierActiveCard from '@/components/couriers/courier-active-card'
 import EmptyState from '@/components/layout/empty-state'
 import Link from '@/components/layout/link'
 import PageColumns from '@/components/layout/page-columns'
@@ -164,6 +165,7 @@ export default function OverviewPage() {
         }
         side={
           <>
+            <CourierActiveCard providerId={PROVIDER} />
             <PickupLocationsCard
               places={places.data}
               failed={places.failed !== false}

@@ -163,6 +163,34 @@ the rebuild stays pixel-faithful and a theme change can be diffed against the or
 Those files still follow the other rules: rem sizes, colours from the theme's CSS variables,
 never hardcoded. Inventory and status of the port: `docs/design/zero-drift-theme-port.md`.
 
+### Page stylesheets
+
+Every storefront page links one stylesheet of its own: the whole stylesheet (`globals.css`, then
+the section files) with the rules left out that nothing on that page can use, in the same order.
+`next build` is preceded by `apps/storefront/scripts/page-styles/build.mjs`, which reads the source
+of every section, page and app and notes the classes each can ever use, what opens after a click
+included. At run time `PageStyles` (`components/theme/page-styles.tsx`) adds up what the page shows.
+
+- A page drawn by `renderTemplate` or `SystemPanel` has its stylesheet already. Any other new
+  `page.tsx` under `app/-s/` draws `<PageStyles page="page:<name>" />` and gets a line in `PAGES`
+  in `scripts/page-styles/units.mjs`. `coverage.test.ts` fails when one is missing.
+- Write class names whole, or as a template with a fixed beginning (`` `btn--${kind}` ``). A name
+  glued together from pieces, or kept in the database, cannot be found in the source.
+- Localhost keeps the whole stylesheet, with hot reload. To see the real ones:
+  `node scripts/page-styles/build.mjs` in `apps/storefront`, then start it with `PAGE_STYLES=on`;
+  run the script again after a change.
+- `bun run check:page-size` prints what typical pages download and fails above 80 KB of CSS.
+
+### Page scripts
+
+A page downloads the browser code of the sections it draws and no more: import a browser part from
+`@commerce/blocks/parts`, never from its own file, and keep zod and other large helpers out of
+client files every page loads. `apps/storefront/scripts/page-size/js.mjs` holds a limit for the
+first-load scripts of home, collection, product, cart and checkout. The storefront's image build
+runs it after `next build`, so a release over the limit stops and the old shop stays live. Raise a
+limit only on purpose, in the same commit as the reason. For an urgent fix, build with
+`PAGE_SIZE_CHECK=0`.
+
 ## Motion
 
 One motion system for the admin and the storefront, after Emil Kowalski's rules (the

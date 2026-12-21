@@ -1,6 +1,6 @@
 // Port of sections/featured-carousel.liquid: Puck config for the one-at-a-time featured product carousel
+import { FeaturedCarousel } from '@commerce/blocks/parts'
 import type { ComponentConfig } from '@puckeditor/core'
-import FeaturedCarousel from '../../components/sections/zero-drift/featured-carousel'
 import { featuredCarouselContent as copy } from '../../data/zero-drift/featured-carousel'
 import { defaultSectionSettings } from '../../section-settings'
 import type { CardProduct } from '../../types'

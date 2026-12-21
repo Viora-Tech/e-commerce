@@ -26,7 +26,7 @@ type BoxSelectProps = {
 }
 
 /**
- * The parcel's box (Figma 618:17577): the store's boxes under "Your boxes" with their sizes on
+ * The parcel's box (Figma 618:17577): the store's boxes under "Your packages" with their sizes on
  * the right, the products' own box, then "+ Custom size for this parcel".
  */
 export default function BoxSelect({ id, boxes, hasProductBox, value, onChange }: BoxSelectProps) {

@@ -11,6 +11,7 @@ import { type CartDiscountView, cartDiscountView } from '@/lib/discount-view'
 import { editorSampleCart } from '@/lib/editor-sample-cart'
 import { storeKeptEmi } from '@/lib/emi-offers'
 import { emiConfigWhere } from '@/lib/emi-tiles'
+import { lineThumb } from '@/lib/line-thumb'
 import { MARKET_HEADERS, marketPath } from '@/lib/markets'
 import { storeCartMethods, storeUpiDiscount } from '@/lib/payments'
 import { priceChangedNote } from '@/lib/price-changed'
@@ -83,7 +84,7 @@ export async function blocksCartView(
       productHandle: l.productHandle,
       productTitle: l.productTitle,
       variantTitle: l.variantTitle === 'Default' ? '' : l.variantTitle,
-      imageUrl: l.imageUrl,
+      imageUrl: lineThumb(l),
       quantity: l.quantity,
       unitPricePaise: l.unitPricePaise,
       linePaise: l.linePaise,

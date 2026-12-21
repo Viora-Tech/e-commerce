@@ -3,6 +3,11 @@ import type { storeCopy } from '../store'
 
 export const storeHi: Overlay<typeof storeCopy> = {
   title: 'स्टोर',
+  openSettings: 'सेटिंग्स',
+  theme: 'थीम {name}',
+  needAction: '{n} पर काम बाकी',
+  openReturns: '{n} खुले',
+  liveDiscounts: '{n} चालू',
   online: 'ऑनलाइन',
   switchTitle: 'आपके स्टोर',
   switchEyebrow: 'स्टोर बदलें',

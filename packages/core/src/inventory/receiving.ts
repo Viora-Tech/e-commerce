@@ -6,6 +6,7 @@
  * the product, so margins are right from the first sale.
  */
 import {
+  inventoryLevel,
   newId,
   purchaseOrder,
   purchaseOrderLine,
@@ -14,7 +15,7 @@ import {
   type StoreTx,
   variant,
 } from '@commerce/db'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { fillMissingSaleCost } from '../order/sale-cost-backfill'
 import { assertReceiptSerials, type RefusedSerial, serialsForReceipt } from '../serials/add'
 import { lockCostingGroup, onHandEverywhere, recost } from './costing'
@@ -23,7 +24,7 @@ import { adjustIncoming, adjustStock, InventoryError } from './levels'
 import { loadPurchaseOrder } from './purchase-orders'
 import type { Receipt } from './schemas'
 import { syncShipmentArrival } from './shipment-arrival'
-import { clampReceipt, purchaseOrderStatus } from './stock'
+import { availableOf, clampReceipt, purchaseOrderStatus } from './stock'
 
 export type ReceivedLine = {
   lineId: string
@@ -40,11 +41,34 @@ export type ReceiptResult = {
   /** Units accepted onto stock in this call. */
   units: number
   rejected: number
+  /**
+   * Accepted units that went to orders already waiting for them (pre-orders); the rest of
+   * `units` is free to sell. Only what the receiving location's own orders hold counts.
+   */
+  promised: number
   /** Null when the call received nothing (every count was zero or already in). */
   receiptId: string | null
   lines: ReceivedLine[]
   /** Serial numbers put on record, and the ones left out with why (the units still count). */
   serials: { added: number; refused: (RefusedSerial & { lineId: string })[] }
+}
+
+/** Units free to sell at one location, never below zero; null when stock is not counted. */
+async function freeToSell(tx: StoreTx, variantId: string, locationId: string) {
+  const [row] = await tx
+    .select({
+      tracked: variant.trackInventory,
+      onHand: inventoryLevel.onHand,
+      reserved: inventoryLevel.reserved,
+    })
+    .from(variant)
+    .leftJoin(
+      inventoryLevel,
+      and(eq(inventoryLevel.variantId, variant.id), eq(inventoryLevel.locationId, locationId)),
+    )
+    .where(eq(variant.id, variantId))
+  if (!row?.tracked) return null
+  return Math.max(0, availableOf({ onHand: row.onHand ?? 0, reserved: row.reserved ?? 0 }))
 }
 
 /** Book `accepted` units into the variant's average cost; returns the cost before and after. */
@@ -91,6 +115,7 @@ export async function receivePurchaseOrder(
   const landed = new Map(costs.lines.map((l) => [l.lineId, l.landedUnitPaise]))
   const byId = new Map(lines.map((l) => [l.id, l]))
   const done: ReceivedLine[] = []
+  let promised = 0
   const scans = receipt.receipts.flatMap((r) => {
     const line = byId.get(r.lineId)
     return line && r.serials ? [{ ...r, serials: r.serials, variantId: line.variantId }] : []
@@ -112,6 +137,7 @@ export async function receivePurchaseOrder(
       if (cost.before === null && cost.after !== null) {
         await fillMissingSaleCost(tx, storeId, [line.variantId], po.id)
       }
+      const freeBefore = await freeToSell(tx, line.variantId, po.locationId)
       await adjustStock(tx, {
         storeId,
         variantId: line.variantId,
@@ -120,6 +146,11 @@ export async function receivePurchaseOrder(
         reason: 'received',
         note: `Purchase order #${po.number}`,
       })
+      const freeAfter = await freeToSell(tx, line.variantId, po.locationId)
+      // What did not become free to sell was already promised to orders.
+      if (freeBefore !== null && freeAfter !== null) {
+        promised += Math.max(0, accepted - (freeAfter - freeBefore))
+      }
     }
     const next = {
       received: line.received + accepted,
@@ -144,6 +175,7 @@ export async function receivePurchaseOrder(
     return {
       units: 0,
       rejected: 0,
+      promised: 0,
       receiptId: null,
       lines: [],
       serials: { added: 0, refused: [] },
@@ -194,6 +226,7 @@ export async function receivePurchaseOrder(
   return {
     units: done.reduce((n, d) => n + d.accepted, 0),
     rejected: done.reduce((n, d) => n + d.rejected, 0),
+    promised,
     receiptId,
     lines: done,
     serials,

@@ -8,9 +8,20 @@ export const productsCopy = {
   tabs: { all: 'All', low: 'Low stock', draft: 'Draft' },
   more: 'Show more',
   addStock: 'Add stock by barcode or SKU',
+  create: {
+    open: 'Add product',
+    title: 'New product',
+    body: 'It is saved as a draft, so shoppers do not see it. Add photos and stock next.',
+    name: 'Name',
+    namePlaceholder: 'Cotton kurta, blue',
+    price: 'Selling price',
+    confirm: 'Add product',
+    unsure: 'No answer from the server. Close this and look under Draft before you add it again.',
+    problems: { title: 'Type a name', price: 'Type an amount, such as 499 or 499.50' },
+  },
   empty: {
     all: 'No products yet',
-    allBody: 'Add your first product on your computer. It shows up here.',
+    allBody: 'Add your first product with the + button.',
     low: 'Nothing is running low',
     lowBody: 'Products with only a few left show up here.',
     draft: 'No drafts',
@@ -43,6 +54,8 @@ export const productsCopy = {
   noAnswer: 'No answer from the server. Check your connection and try again.',
   page: {
     notFound: 'This product is not here any more',
+    viewOnStore: 'View on the store',
+    share: 'Share its link',
     photoOf: 'Photo {n} of {total}',
     noPhoto: 'No photo yet',
     priceEdge: 'Price',
@@ -78,6 +91,7 @@ export const productsCopy = {
   stock: {
     title: 'Stock',
     by: 'Stock by {option}',
+    scan: 'Scan to add',
     onlyOne: 'In stock',
     low: 'Low',
     out: 'Out',

@@ -12,6 +12,7 @@ import { variantPageContent } from '@/data/variant-page'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'
 import type { VariantRow } from '../form-state'
+import StockHeldNote from '../stock-held-note'
 import type { VariantPreorderContext } from '../variant-preorder-limit'
 
 type VariantInventoryFieldsProps = {
@@ -107,12 +108,13 @@ export default function VariantInventoryFields({
       ) : (
         <div className="flex flex-wrap items-end gap-4">
           <Field className="min-w-0 flex-1 md:max-w-[12rem]">
-            <FieldLabel htmlFor="variant-quantity">{inventory.quantity}</FieldLabel>
+            <FieldLabel htmlFor="variant-quantity">{inventory.available}</FieldLabel>
             {draft.trackInventory ? (
               <MoneyInput
                 size="kit"
                 id="variant-quantity"
                 currency={false}
+                signed
                 value={draft.quantity}
                 onChange={(quantity) => onPatch({ quantity })}
               />
@@ -132,6 +134,7 @@ export default function VariantInventoryFields({
               {pageCopy.inventory.byLocation}
             </Button>
           ) : null}
+          <StockHeldNote variant={draft} className="-mt-2 w-full" />
         </div>
       )}
       <SwitchRow

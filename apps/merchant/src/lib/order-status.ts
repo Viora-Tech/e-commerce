@@ -14,6 +14,11 @@ type OrderLike = {
   paymentMethod?: string | null
   onHold?: boolean | null
   isTest?: boolean | null
+  /** COD & RTO app: the customer has not said yes to this COD order yet. */
+  toConfirm?: boolean
+  /** The latest parcel's status, and whether its label is there to print. */
+  deliveryStatus?: string | null
+  labelLive?: boolean | null
 }
 
 const PAYMENT: Record<string, StatusChip> = {
@@ -44,11 +49,14 @@ export function paymentChip(o: OrderLike): StatusChip {
   if (o.status === 'cancelled') return { key: 'cancelled', tone: 'idle' }
   const known = PAYMENT[o.paymentStatus]
   if (known) return known
-  return isCod(o) ? { key: 'codConfirm', tone: 'warn' } : { key: 'unpaid', tone: 'warn' }
+  if (!isCod(o)) return { key: 'unpaid', tone: 'warn' }
+  return o.toConfirm ? { key: 'codConfirm', tone: 'warn' } : { key: 'cod', tone: 'idle' }
 }
 
 /** Where the parcel is. */
 export function fulfilmentChip(o: OrderLike): StatusChip {
+  // Booked, label made, still here: the next thing to do is to stick it on.
+  if (o.deliveryStatus === 'created' && o.labelLive) return { key: 'labelReady', tone: 'info' }
   return FULFILMENT[o.fulfillmentStatus] ?? { key: 'notShipped', tone: 'warn' }
 }
 
@@ -73,6 +81,11 @@ export function heroStatus(o: OrderLike): StatusKey | 'readyToShip' {
 const METHODS = ['upi', 'card', 'netbanking', 'wallet'] as const
 
 export type PayMethod = (typeof METHODS)[number]
+
+/** The COD & RTO app still waits for the customer's yes ("unconfirmed": no answer in time). */
+export function waitsForYes(codVerification: string | null | undefined): boolean {
+  return codVerification === 'pending' || codVerification === 'unconfirmed'
+}
 
 type PaymentLike = { status: string; methodDetail: unknown }
 

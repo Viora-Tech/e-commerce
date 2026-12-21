@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: reviseForOrderEdit — WHAT: what an order edit does to the order's GST documents / WHY: a queued invoice must bill the edited order, and an issued one that now bills too little, or names the old shipping rate, is re-issued while the law still lets it be cancelled */
+/** SOURCE OF TRUTH: reviseForOrderEdit, rebuildOrderDrafts — WHAT: what an order edit does to the order's GST documents / WHY: a queued invoice must bill the edited order, and an issued one that now bills too little, or names the old shipping rate, is re-issued while the law still lets it be cancelled */
 import { fulfillmentOrder, order, type StoreTx } from '@commerce/db'
 import { shippingChargeDescription } from '@commerce/invoices'
 import { and, eq } from 'drizzle-orm'
@@ -53,6 +53,28 @@ type EditRevision = {
 }
 
 /**
+ * Queued (draft) invoices rebuilt from the order as it is now; returns how many. After an edit,
+ * and after "Ship together" joined parcels (`shipments.joinParcels`).
+ */
+export async function rebuildOrderDrafts(
+  tx: StoreTx,
+  storeId: string,
+  orderId: string,
+): Promise<number> {
+  let rebuilt = 0
+  const docs = await liveDocuments(tx, orderId, 'tax_invoice')
+  for (const d of docs.filter((x) => x.status === 'draft')) {
+    try {
+      await regenerateDocument(tx, storeId, d.id)
+      rebuilt++
+    } catch (err) {
+      if (!(err instanceof InvoiceError)) throw err
+    }
+  }
+  return rebuilt
+}
+
+/**
  * The GST side of `order.edited`, in one transaction:
  * - Queued (draft) invoices are rebuilt from the order as it is now.
  * - An issued invoice whose parcel now bills more than it says (items added) is cancelled, while
@@ -78,15 +100,8 @@ export async function reviseForOrderEdit(
     oldNames: [],
     reissue: null,
   }
+  out.regenerated = await rebuildOrderDrafts(tx, storeId, orderId)
   const docs = await liveDocuments(tx, orderId, 'tax_invoice')
-  for (const d of docs.filter((x) => x.status === 'draft')) {
-    try {
-      await regenerateDocument(tx, storeId, d.id)
-      out.regenerated++
-    } catch (err) {
-      if (!(err instanceof InvoiceError)) throw err
-    }
-  }
   const issued = docs.filter((x) => x.status === 'issued')
   const [o] = await tx
     .select({

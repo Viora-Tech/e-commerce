@@ -17,16 +17,59 @@ export async function withStore<T>(
   fn: (tx: StoreTx) => Promise<T>,
   options: { catalogId?: string | null | undefined; actorName?: string | undefined } = {},
 ): Promise<T> {
-  return db.transaction(async (tx) => {
-    const settings = [sql`set_config('app.store_id', ${storeId}, true)`]
-    if (options.catalogId)
-      settings.push(sql`set_config('app.catalog_id', ${options.catalogId}, true)`)
-    if (options.actorName !== undefined) {
-      settings.push(sql`set_config('app.actor_name', ${options.actorName}, true)`)
-    }
-    await tx.execute(sql`select ${sql.join(settings, sql`, `)}`)
-    return fn(tx)
+  // Writes made beside this transaction (`commitBeside`), one after the other.
+  let beside: Promise<unknown> | null = null
+  try {
+    return await db.transaction(async (tx) => {
+      const settings = [sql`set_config('app.store_id', ${storeId}, true)`]
+      if (options.catalogId)
+        settings.push(sql`set_config('app.catalog_id', ${options.catalogId}, true)`)
+      if (options.actorName !== undefined) {
+        settings.push(sql`set_config('app.actor_name', ${options.actorName}, true)`)
+      }
+      await tx.execute(sql`select ${sql.join(settings, sql`, `)}`)
+      writersBeside.set(tx, (write) => {
+        const run = () => withStore(db, storeId, write, options)
+        const mine = beside ? beside.then(run, run) : run()
+        beside = mine.catch(() => {})
+        return mine
+      })
+      return fn(tx)
+    })
+  } finally {
+    // One still waiting (no free connection, a row this transaction held) lands before we leave.
+    if (beside) await beside
+  }
+}
+
+type WriteBeside = (tx: StoreTx) => Promise<void>
+
+/** How each open `withStore` transaction writes something on its own connection. */
+const writersBeside = new WeakMap<object, (write: WriteBeside) => Promise<void>>()
+
+/** How long the caller waits for a write beside it; after that it lands when the caller ends. */
+const BESIDE_WAIT_MS = 3_000
+
+/**
+ * Save something that must stay even when `tx` rolls back: what an outside service already did
+ * (a courier saved an order), which no rollback can undo. `write` runs in a transaction of its
+ * own, committed before this returns, so whoever waits on a lock `tx` holds sees it at once.
+ * It must not touch rows `tx` has locked, nor point a foreign key at them. When it cannot run
+ * within three seconds the caller goes on, and it lands as soon as `tx` ends either way. A `tx`
+ * that `withStore` did not open runs `write` itself.
+ */
+export async function commitBeside(tx: StoreTx, write: WriteBeside): Promise<void> {
+  const writer = writersBeside.get(tx)
+  if (!writer) return write(tx)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const waited = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, BESIDE_WAIT_MS)
   })
+  try {
+    await Promise.race([writer(write), waited])
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 /**

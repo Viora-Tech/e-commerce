@@ -25,10 +25,12 @@ type NdrCardProps = {
   item: NdrItem
   /** The member may answer the courier; without it only Call is left. */
   canAct: boolean
+  /** The words on the red tab; "Failed delivery" when left out. */
+  edge?: string
 }
 
 /** A failed delivery: why, whose it is, and what the courier can be told to do next. */
-export default function NdrCard({ item, canAct }: NdrCardProps) {
+export default function NdrCard({ item, canAct, edge }: NdrCardProps) {
   // Hooks
   const all = useCopy(shipmentsCopy, shipmentsHi)
   const { colors } = useTheme()
@@ -79,7 +81,7 @@ export default function NdrCard({ item, canAct }: NdrCardProps) {
   const acts = canAct && (item.canReattempt || item.sendBack !== null)
 
   return (
-    <TrayCard gapClass="gap-3.5" edge={copy.edge} edgeTone="bad">
+    <TrayCard gapClass="gap-3.5" edge={edge ?? copy.edge} edgeTone="bad">
       <PressScale
         scale={CARD_PRESS_SCALE}
         accessibilityRole="button"

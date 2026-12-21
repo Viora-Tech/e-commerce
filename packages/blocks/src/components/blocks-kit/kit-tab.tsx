@@ -1,5 +1,5 @@
+import { KitTabRow } from '@commerce/blocks/parts'
 import { asSlot } from '../../slot-types'
-import KitTabRow from './kit-tab-row'
 
 export type KitTabProps = {
   id?: string | undefined

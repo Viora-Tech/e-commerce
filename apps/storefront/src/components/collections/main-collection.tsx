@@ -1,4 +1,5 @@
 import { Breadcrumbs, type CardProduct } from '@commerce/blocks'
+import { Picture } from '@commerce/blocks/media'
 import type { BrowseResult, ThemeCardSection } from '@commerce/core'
 import type { BrowseFilters, BrowseSort } from '@commerce/core/browse'
 import { parseRichText, RichTextRenderer, richTextToPlainText } from '@commerce/richtext'
@@ -108,11 +109,13 @@ export default async function MainCollection({
           {collection.title}
         </h1>
         {settings.showImage === true && collection.imageUrl ? (
-          // biome-ignore lint/performance/noImgElement: collection images come from the store's media host, as in the blocks package.
-          <img
+          <Picture
             className="mb-6 aspect-[3/1] w-full rounded-2xl object-cover"
-            src={collection.imageUrl}
+            image={{ url: collection.imageUrl, alt: null, variants: collection.imageVariants }}
             alt={collection.title}
+            fill
+            loading="eager"
+            sizes="100vw"
           />
         ) : null}
         {collection.description && settings.showDescription !== false ? (

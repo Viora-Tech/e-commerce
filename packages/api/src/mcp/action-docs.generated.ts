@@ -1023,7 +1023,7 @@ export const ACTION_DOCS: Record<string, string> = {
   'products.stats': 'Tiles above the list.',
   'products.update': 'Small patches from the list page (bulk status).',
   'products.updateVariant':
-    'Patch one variant: price, MRP, SKU, stock, hide it on the storefront (hiddenOnStore), or say whether it is a physical product (requiresShipping).',
+    'Patch one variant: price, MRP, SKU, units on hand (onHand, before what orders hold is taken off; inventory.edit changes what is available), hide it on the storefront (hiddenOnStore), or say whether i…',
   'purchaseDocuments.apply': 'Apply what the merchant ticked on the review screen.',
   'purchaseDocuments.download': 'The file itself, for the preview and the download button.',
   'purchaseDocuments.read': 'Read (or read again) with AI, in the worker.',
@@ -1198,6 +1198,8 @@ export const ACTION_DOCS: Record<string, string> = {
     "The courier's wallet export or bill sheet (.xlsx or .csv, base64), read on the server and recorded on this store's shipments with provider by AWB.",
   'shipments.indiaPostLabel':
     'Our own India Post address label (Code 128 article number), as a PDF.',
+  'shipments.joinParcels':
+    "Ship together: joins an order's unshipped parcels into one, for one label.",
   'shipments.label':
     "A shipment's label PDF for the admin's /api/shipments/<id>/label route: the copy kept in the store's private storage (Blue Dart, DTDC, DHL Express, FedEx), else the courier's own, fetched server-side…",
   'shipments.labelSheet':
@@ -1229,6 +1231,14 @@ export const ACTION_DOCS: Record<string, string> = {
     'Shipments › Weight disputes: parcels billed above their booking or at a higher weight.',
   'shipping.freeAbove':
     "The order value from which the store ships free everywhere in India, as the cart's free shipping bar counts towards it; null when no rate promises one.",
+  'shipping.packages.create': 'Add a package.',
+  'shipping.packages.delete': 'Delete a package.',
+  'shipping.packages.duplicate': 'Copy one package under the name "… copy".',
+  'shipping.packages.list':
+    'Every saved package, the main one first: size in cm, packing weight in grams, cost in paise, how many products use it (products), and limit, the most a shop may save.',
+  'shipping.packages.makeMain':
+    'Make one package the main one: used for courier bookings and products with no package.',
+  'shipping.packages.update': 'Change one package.',
   'shipping.profiles.collectionProducts':
     'Products of the picked collections, for "Add a collection\'s products".',
   'shipping.profiles.create':
@@ -1312,6 +1322,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'staff.resendInvitation': 'Sends the invitation email again with a fresh expiry.',
   'staff.saveRoleApprovals':
     'Settings → Roles: which of a role\'s actions wait in Approvals ("Needs approval").',
+  'store.courierStates':
+    'The connected courier apps, each switched on or off, with what switching it off would leave without a courier (impact): the last one on, the only one taking cash on delivery, the delivery rules and c…',
   'store.estimateDelivery':
     '"Try a PIN" on the settings page: the exact answer the storefront would give.',
   'store.getGeneral': 'Store details for Settings › General.',
@@ -1334,6 +1346,7 @@ export const ACTION_DOCS: Record<string, string> = {
     '"Move existing files to <connection>": queues the worker job; see packages/core/src/media/migrate.ts.',
   'store.origin':
     'The store\'s public web address (https://<live primary domain>, STOREFRONT_URL only when it has none): every admin "View store", preview and share link starts here.',
+  'store.setCourierActive': 'Switch a connected courier app off or on.',
   'store.setupChecklist': "The Settings home's setup checklist: what is done, from real data.",
   'store.shell':
     'Everything the admin layout reads on every page (apps, logo, orders to ship, plan usage, payments test mode, approvals, Inbox), in one call.',

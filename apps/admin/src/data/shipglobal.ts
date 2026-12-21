@@ -93,3 +93,48 @@ export const shipglobalAppContent = {
     copied: 'Copied',
   },
 }
+
+/**
+ * Create shipment when ShipGlobal saved the order but the booking is not finished: the note above
+ * the package, and each refusal by its step (`CourierErrorDetail`). The API's own sentences
+ * (packages/shipping-shipglobal booking-messages.ts) say the same in English.
+ */
+export const shipglobalBookingContent = {
+  /** ShipGlobal's own words, kept as they came. */
+  said: (words: string) => (words ? ` ShipGlobal said: "${words}".` : ''),
+  note: {
+    title: (number: string) => `Already saved at ShipGlobal as ${number}`,
+    unpaid: (number: string) =>
+      `It is not paid yet. Book with ShipGlobal and we pay for this same order, not a second one. If you change the weight, size, service, address or items, we cancel ${number} there first and make a new order.`,
+    unclear:
+      'ShipGlobal did not say if it is paid. Book with ShipGlobal and we check that first, so you never pay twice.',
+    asked: (number: string) =>
+      `We could not tell if it is paid. If it is, use "Ship it yourself" and enter ${number}. If you book with ShipGlobal again, we cancel ${number} there and make a new order.`,
+  },
+  steps: {
+    add_money: (number: string) =>
+      `Your order is saved at ShipGlobal as ${number}, but there is not enough money in your ShipGlobal wallet to pay for it. Add money to your ShipGlobal wallet, then click Create shipment again here: it pays for this same order.`,
+    label_refused: (number: string) =>
+      `Your order is saved at ShipGlobal as ${number}, but ShipGlobal did not make its label, so nothing was paid. Fix the problem, then click Create shipment again here: it continues this same order. If you already paid for ${number} on ShipGlobal, enter its tracking number here with "Ship it yourself".`,
+    unclear: (number: string) =>
+      `Your order is saved at ShipGlobal as ${number}, but ShipGlobal did not answer when we asked to pay for it, so we can't tell if money was taken. Look at ${number} on ShipGlobal. If it is paid, enter its tracking number here with "Ship it yourself". If it is not, click Create shipment again here and we check it once more.`,
+    will_replace: (number: string) =>
+      `We still can't tell if ${number} is paid on ShipGlobal, so we did not pay again. If it is paid, enter its tracking number here with "Ship it yourself". If it is not, click Create shipment again here: we cancel ${number} (ShipGlobal gives back any money it took) and make a new order.`,
+    paid_before: (number: string) =>
+      `ShipGlobal already has this parcel as ${number}, paid with the details from before your change. To send it like that, enter its tracking number here with "Ship it yourself". To use the new details, click Create shipment again here: we cancel ${number} (ShipGlobal gives the money back) and make a new order.`,
+    on_its_way: (number: string) =>
+      `ShipGlobal already has this parcel on its way as ${number}, with the details from before your change, so we did not book it again. To save it on this order, enter its tracking number here with "Ship it yourself".`,
+    not_cancelled: (number: string) =>
+      `ShipGlobal still has this parcel saved as ${number}, and did not cancel it, so we did not add another one. Cancel ${number} on ShipGlobal, then click Create shipment again here.`,
+  },
+  orderExists: (invoice: string) =>
+    `This order (invoice ${invoice}) is already in your ShipGlobal panel, so it was not added again. Pay for it there, then enter its tracking number here with "Ship it yourself".`,
+  orderExistsAfterCancel: (invoice: string, number: string) =>
+    `The earlier order ${number} was cancelled on ShipGlobal, but ShipGlobal does not take a new one with the same invoice number (${invoice}). Make the order in your ShipGlobal panel, then enter its tracking number here with "Ship it yourself".`,
+  noNumber: (invoice: string, orderId: string) =>
+    `ShipGlobal took the order (invoice ${invoice}) but sent back no tracking number we can read.${orderId ? ` Its order id there: ${orderId}.` : ''} Don't book it here again. Open your ShipGlobal panel, pay for the order there, then enter its tracking number here with "Ship it yourself".`,
+  /** The field names ShipGlobal sent, for our support team. */
+  forSupport: (fields: string) => (fields ? ` For support: the answer had ${fields}.` : ''),
+  maybeSaved: (invoice: string) =>
+    `ShipGlobal did not answer properly, so we can't tell if it saved the order. Look for invoice ${invoice} in your ShipGlobal panel before you click Create shipment again. If it is there, pay for it there and enter its tracking number here with "Ship it yourself".`,
+}

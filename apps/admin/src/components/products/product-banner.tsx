@@ -35,8 +35,8 @@ export default function ProductBanner({
 
   // Render logic
   const tracked = form.variants.filter((v) => v.trackInventory)
-  const quantities = tracked.map((v) => Number(v.quantity) || 0)
-  const total = quantities.reduce((n, q) => n + q, 0)
+  // Free to sell: a variant orders oversold is out, and takes nothing from another's count.
+  const total = tracked.reduce((n, v) => n + Math.max(0, Number(v.quantity) || 0), 0)
   const lowIndex = tracked.findIndex((v) => {
     const available = Number(v.quantity) || 0
     return stockStateOf({ trackInventory: true, available }, lowStockThreshold) === 'low'

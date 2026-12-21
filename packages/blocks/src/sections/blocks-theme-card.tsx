@@ -1,12 +1,16 @@
+import {
+  BlocksCardBadge,
+  BlocksCardImage,
+  BlocksCardPrice,
+  BlocksCardQuickAdd,
+  BlocksCardRating,
+  BlocksCardSwatches,
+  BlocksCardTitle,
+  BlocksCardWishlist,
+} from '@commerce/blocks/parts'
 import type { ComponentConfig } from '@puckeditor/core'
-import BlocksCardBadge, { type CardBadgeKind } from '../components/blocks-theme/blocks-card-badge'
-import BlocksCardImage, { type CardImageHover } from '../components/blocks-theme/blocks-card-image'
-import BlocksCardPrice from '../components/blocks-theme/blocks-card-price'
-import BlocksCardQuickAdd from '../components/blocks-theme/blocks-card-quick-add'
-import BlocksCardRating from '../components/blocks-theme/blocks-card-rating'
-import BlocksCardSwatches from '../components/blocks-theme/blocks-card-swatches'
-import BlocksCardTitle from '../components/blocks-theme/blocks-card-title'
-import BlocksCardWishlist from '../components/blocks-theme/blocks-card-wishlist'
+import type { CardBadgeKind } from '../components/blocks-theme/blocks-card-badge'
+import type { CardImageHover } from '../components/blocks-theme/blocks-card-image'
 import BlocksProductCard, {
   type CardLayout,
   type CardRadius,

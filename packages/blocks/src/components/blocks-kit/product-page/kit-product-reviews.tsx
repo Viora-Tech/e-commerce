@@ -1,6 +1,6 @@
+import { ReviewsWidget } from '@commerce/blocks/parts'
 import type { ReactNode } from 'react'
 import type { ReviewsWidgetContext } from '../../../types'
-import ReviewsWidget from '../../reviews/reviews-widget'
 import RichCopy from '../../rich-copy'
 import { REVIEWS_CARD } from '../product-page-styles'
 

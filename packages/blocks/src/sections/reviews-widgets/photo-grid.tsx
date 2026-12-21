@@ -1,4 +1,4 @@
-import ReviewsPhotoGrid from '../../components/reviews/widgets/reviews-photo-grid'
+import { ReviewsPhotoGrid } from '@commerce/blocks/parts'
 import { reviewsWidgetsContent as copy } from '../../data/reviews-widgets'
 import { parseHandles } from '../../reviews-widgets'
 import { defaultSectionSettings } from '../../section-settings'

@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, useState, useSyncExternalStore } from 'react'
+import { type ReactNode, useDeferredValue, useState, useSyncExternalStore } from 'react'
 import {
   lastRefreshSeq,
   readSectionOverride,
@@ -25,10 +25,10 @@ const none = () => undefined
  */
 export default function DesignSectionSlot({ id, children }: DesignSectionSlotProps) {
   // Hooks
-  const override = useSyncExternalStore(
-    subscribeSectionOverrides,
-    () => readSectionOverride(id),
-    none,
+  // Deferred: a redrawn section can bring a part this page has not downloaded yet
+  // (`lib/section-parts.ts`); the section on screen stays until it is here.
+  const override = useDeferredValue(
+    useSyncExternalStore(subscribeSectionOverrides, () => readSectionOverride(id), none),
   )
   const [server, setServer] = useState(children)
   const [ignoreUpTo, setIgnoreUpTo] = useState(0)

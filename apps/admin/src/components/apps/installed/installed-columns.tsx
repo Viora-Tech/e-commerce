@@ -67,6 +67,9 @@ export function installedColumns(
                   {copy.status[a.status]}
                 </StatusChip>
               ) : null}
+              {a.switchedOff ? (
+                <StatusChip className="h-4.5 shrink-0 text-period">{copy.off}</StatusChip>
+              ) : null}
               {a.tested ? null : (
                 <StatusChip tone="attention" className="h-4.5 shrink-0 text-period">
                   {copy.untested}

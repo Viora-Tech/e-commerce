@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
+import PageStyles from '@/components/theme/page-styles'
 import { NO_INDEX } from '@/lib/seo'
 
 type CheckoutLayoutProps = { children: ReactNode }
@@ -8,5 +9,10 @@ type CheckoutLayoutProps = { children: ReactNode }
 export const metadata: Metadata = { robots: NO_INDEX }
 
 export default function CheckoutLayout({ children }: CheckoutLayoutProps) {
-  return children
+  return (
+    <>
+      <PageStyles page="page:checkout" />
+      {children}
+    </>
+  )
 }

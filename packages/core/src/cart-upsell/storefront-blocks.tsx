@@ -1,10 +1,7 @@
 /** SOURCE OF TRUTH: the Cart drawer & upsells app's storefront blocks — WHAT: the "Product offers" app block (quantity breaks and frequently bought together) for a merchant who places it in the theme editor instead of under the buy button / WHY: the manifest (`app.ts`) and the admin editor's client-safe mirror (`commerce.blocks.config.ts`) attach the same array; no database import here, so the editor's browser bundle can import it (`@commerce/core/cart-upsell-blocks`) */
-import {
-  type DrawerLook,
-  type ProductOfferAdd,
-  ProductOffers,
-  type ProductOffersData,
-} from '@commerce/blocks/cart-upsell'
+
+import { ProductOffers } from '@commerce/blocks/app-parts'
+import type { DrawerLook, ProductOfferAdd, ProductOffersData } from '@commerce/blocks/cart-upsell'
 import type { AppBlockDefinition } from '@commerce/plugins'
 import { CART_UPSELL_APP_ID } from './schemas'
 

@@ -1,6 +1,6 @@
+import { BlocksSlideVideo } from '@commerce/blocks/parts'
 import type { ComponentProps, CSSProperties } from 'react'
 import { asSlot, safeHref } from '../../slot-types'
-import BlocksSlideVideo from '../blocks-theme/blocks-slide-video'
 import Picture from '../picture'
 import { MOSAIC } from './kit-mosaic-styles'
 

@@ -37,6 +37,7 @@ const COUNT_CHANGING_CALLS: ReadonlySet<string> = new Set([
   'orders.releaseFulfillment',
   'shipments.bulkBook',
   'shipments.splitParcel',
+  'shipments.joinParcels',
   'shipments.recordStatus',
   'shipments.markLost',
   'shipments.reship',

@@ -1,11 +1,6 @@
-import {
-  mainProductSettings,
-  ProductView,
-  ReviewsWidget,
-  variantOnPreorder,
-} from '@commerce/blocks'
-import { ProductOffers } from '@commerce/blocks/cart-upsell'
-import { QuantityBreakCards } from '@commerce/blocks/quantity-breaks'
+import { mainProductSettings, variantOnPreorder } from '@commerce/blocks'
+import { ProductOffers, QuantityBreakCards } from '@commerce/blocks/app-parts'
+import { ProductView, ReviewsWidget } from '@commerce/blocks/parts'
 import { mainProductRichtext, productFieldsRichtext } from '@commerce/blocks/richtext-node'
 import { loadProductPageExtras } from '@commerce/core'
 import { seoProse, seoSnippet } from '@commerce/core/catalog'
@@ -34,7 +29,6 @@ import DeliveryEstimateWidget from '@/components/product/delivery-estimate'
 import EmiHint from '@/components/product/emi-hint'
 import EmiOffers from '@/components/product/emi-offers'
 import EmiOffersProvider from '@/components/product/emi-offers-provider'
-import LiquidQuantityBreaks from '@/components/product/liquid-quantity-breaks'
 import NotifyMeForm from '@/components/product/notify-me-form'
 import RecentlyViewed from '@/components/product/recently-viewed'
 import RecordView from '@/components/product/record-view'
@@ -52,6 +46,7 @@ import { getProductByHandle, getProductSeo, type ProductDetail } from '@/lib/cat
 import { productEmiDeals } from '@/lib/emi-deals'
 import { storeEmiOffers, withEmiPlans } from '@/lib/emi-offers'
 import { emiConfigWhere } from '@/lib/emi-tiles'
+import { LiquidQuantityBreaks } from '@/lib/layout-parts'
 import { MARKET_HEADERS } from '@/lib/markets'
 import { storeOffersEmi, storeUpiDiscount } from '@/lib/payments'
 import { productForView } from '@/lib/product-view-props'

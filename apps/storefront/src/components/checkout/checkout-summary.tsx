@@ -16,6 +16,7 @@ import { storeCreditCheckoutContent } from '@/data/store-credit'
 import type { ShippingRow } from '@/lib/checkout-preview'
 import type { CartDiscountView } from '@/lib/discount-view'
 import type { AppliedGiftCard } from '@/lib/gift-card-actions'
+import { lineThumb } from '@/lib/line-thumb'
 
 type CheckoutSummaryProps = {
   cart: CartView
@@ -138,7 +139,7 @@ export default function CheckoutSummary({
               variant={l.variantTitle && l.variantTitle !== 'Default' ? l.variantTitle : null}
               quantity={l.quantity}
               linePaise={l.linePaise}
-              imageUrl={l.imageUrl}
+              imageUrl={lineThumb(l)}
               preorder={l.preorder}
               preorderNote={l.preorderNote}
               priceNote={l.saleEndedFromPaise ? priceChangedNote : null}

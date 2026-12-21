@@ -14,7 +14,6 @@ import {
   loadLoopValues,
   loadSourceValues,
   loadTemplate,
-  mainThemeId,
   recentVisibleArticles,
   type TemplateKey,
   toCardArticle,
@@ -28,13 +27,14 @@ import { reviewsState, storeWidgetReviews } from '@commerce/plugin-reviews/serve
 import type { ComponentConfig } from '@puckeditor/core'
 import { resolveAllData } from '@puckeditor/core'
 import { cookies, headers } from 'next/headers'
-import { Fragment, type ReactNode, Suspense } from 'react'
+import { Fragment, Suspense } from 'react'
 import ExperimentBeacon from '@/components/analytics/experiment-beacon'
 import NotifyMeForm from '@/components/product/notify-me-form'
 import RecentlyViewed from '@/components/product/recently-viewed'
 import DeferredLiquid from '@/components/theme/deferred-liquid'
 import DesignSectionSlot from '@/components/theme/design-section-slot'
 import LiquidHtml from '@/components/theme/liquid-html'
+import PageStyles from '@/components/theme/page-styles'
 import { withCardPictures } from '@/lib/browse-card-pictures'
 import { accessoriesFor } from './accessories'
 import { backInStockContext } from './back-in-stock-context'
@@ -48,73 +48,23 @@ import { digest } from './liquid-cache'
 import { importedTheme } from './liquid-context'
 import { liquidSplit, STREAM_GRACE_MS, settlesWithin } from './liquid-split'
 import { mainProductStylesheetUrls, renderLiquidSections } from './liquid-theme'
+import { liveThemeId } from './live-theme-id'
 import { attachImageMedia } from './media-lookup'
 import { subscribeAction } from './newsletter-actions'
 import { collectionProductCount } from './product-count'
 import { parseRecentlyViewed, RECENTLY_VIEWED_COOKIE } from './recently-viewed'
 import { closestCards, relatedCards } from './related-cards'
-import { abThemeId } from './rollout-ab'
-import { needsSectionStyles, sectionStylesHref } from './section-styles'
 import { sendOnce } from './send-once'
 import { storeRead } from './store-cache'
 import { inStore } from './store-context'
 import { layoutData } from './store-layout'
 import { readPreview } from './storefront-gate'
+import type { TemplateOptions } from './template-options'
 import { darkLogoUrl } from './theme-logo'
-
-type TemplateOptions = {
-  /** The resource's assigned alternate (`product.template_suffix`); blank for the default. */
-  suffix?: string | null | undefined
-  /** `?view=` from the Customize preview, which wins over `suffix` while previewing. */
-  view?: string | undefined
-  /** Renderers for the dynamic sections this route can fill (its main section, header, ...). */
-  renderers?: SectionMetadata['renderers']
-  /** Data and bound actions app blocks need beyond their own settings (a product, a subscribe action). */
-  appBlockContext?: SectionMetadata['appBlockContext']
-  /** The product being viewed, for the product page sections (tabs, specs, size guide...). */
-  product?: SectionMetadata['product']
-  /** Actions bound to `product` (the sticky add-to-cart bar's add to cart). */
-  productActions?: SectionMetadata['productActions']
-  /** The product page's payment, offers and fields, for the Blocks theme's product blocks. */
-  productPage?: SectionMetadata['productPage']
-  /** A collection or search listing, for the Blocks theme's collection and search blocks. */
-  browseView?: SectionMetadata['browseView']
-  /** The open blog post, for the Blocks theme's blog post blocks. */
-  articleView?: SectionMetadata['articleView']
-  /** The open content page, and the open blog, for the kit's page and blog blocks. */
-  pageView?: SectionMetadata['pageView']
-  blogView?: SectionMetadata['blogView']
-  /**
-   * The cart for the Blocks theme's cart page blocks, loaded only when the template draws the
-   * Blocks Cart page (the older cart section loads its own). `discountField` is the route's own
-   * code field for that cart.
-   */
-  loadCartView?:
-    | (() => Promise<{
-        view: NonNullable<SectionMetadata['cartView']>
-        discountField?: ReactNode
-      }>)
-    | undefined
-  cartActions?: SectionMetadata['cartActions']
-  /** The page's own product or collection, for settings connected to its dynamic sources. */
-  sources?: { productId?: string | undefined; collectionId?: string | undefined }
-  /** Told which section types this request draws (hidden ones left out), before they render. */
-  onSections?: ((types: ReadonlySet<string>) => void) | undefined
-  /** Imported sections' markup rides in the RSC payload, for a render the browser draws (`LiquidHtml`). */
-  inlineLiquid?: boolean | undefined
-}
 
 /** Whether this request is a verified theme preview (Customize, or the Preview button). */
 export async function isThemePreview(storeId: string): Promise<boolean> {
   return readPreview(storeId, (await headers()).get('x-theme-preview')) !== null
-}
-
-/**
- * The theme this visitor sees live, cached per store version: the live theme, or an A/B
- * rollout's Treatment theme for a visitor in that arm (`rollout-ab.ts`).
- */
-export async function liveThemeId(storeId: string): Promise<string | null> {
-  return (await abThemeId(storeId)) ?? storeRead(storeId, 'main-theme', (tx) => mainThemeId(tx))
 }
 
 /** Which theme this request renders, and whether it is the Customize preview. */
@@ -507,16 +457,16 @@ export async function renderTemplate(
       ? await mainProductStylesheetUrls(storeId, themeId)
       : []
 
-  // Our own themes link the section styles in the layout; an imported theme's page only when it
-  // shows one of our sections that needs them (`lib/section-styles.ts`).
-  const sectionStyles =
-    liquidHtml !== null && needsSectionStyles(resolved.content.map((item) => String(item.type)))
-
   return (
     <>
-      {sectionStyles ? (
-        <link rel="stylesheet" href={sectionStylesHref()} precedence="sections" />
-      ) : null}
+      {/* The page's stylesheet, the header's and footer's rules in it too. */}
+      {group ? null : (
+        <PageStyles
+          page={`template:${key}`}
+          content={resolved.content}
+          markup={[...(liquidHtml?.values() ?? [])].map((s) => `${s.html} class="${s.className}"`)}
+        />
+      )}
       {themeSheets.map((href) => (
         <link key={href} rel="stylesheet" href={href} />
       ))}

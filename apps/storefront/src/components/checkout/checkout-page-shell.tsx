@@ -1,5 +1,5 @@
 import type { CheckoutLook } from '@commerce/core'
-import { checkoutBrandingVars } from '@commerce/core/checkout-settings'
+import { checkoutBrandingVars } from '@commerce/core/checkout-rules'
 import type { PolicyLink } from '@commerce/core/policies'
 import type { CSSProperties, ReactNode } from 'react'
 import CheckoutBrand from '@/components/checkout/checkout-brand'

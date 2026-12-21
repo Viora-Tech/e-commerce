@@ -61,6 +61,7 @@ import contentBlog from './content-blog'
 import contentFiles from './content-files'
 import contracts from './contracts'
 import courierRecharges from './courier-recharges'
+import courierSwitch from './courier-switch'
 import createShipment from './create-shipment'
 import customData from './custom-data'
 import customerAddresses from './customer-addresses'
@@ -225,6 +226,7 @@ import shipglobal from './shipglobal'
 import shipmentLost from './shipment-lost'
 import shipments from './shipments'
 import shipping from './shipping'
+import shippingPackages from './shipping-packages'
 import shippingRates from './shipping-rates'
 import shiprocket from './shiprocket'
 import shipway from './shipway'
@@ -477,8 +479,10 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...settingsRows,
   ...shipmentLost,
   ...courierRecharges,
+  ...courierSwitch,
   ...shipments,
   ...shipping,
+  ...shippingPackages,
   ...shippingRates,
   ...localDelivery,
   ...documentTemplates,

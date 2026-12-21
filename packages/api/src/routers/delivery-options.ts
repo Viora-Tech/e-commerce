@@ -1,5 +1,7 @@
 import { settingsSecret } from '@commerce/config'
 import {
+  AGGREGATOR_PROVIDERS,
+  activeShippingProviders,
   addPresetOptions,
   DELIVERY_LAYOUTS,
   type DeliveryHealth,
@@ -12,6 +14,8 @@ import {
   deliveryOptionsInstalled,
   deliveryOverview,
   deliveryRouteCatalogue,
+  directCarrier,
+  isCourierInactive,
   loadCollectionTwins,
   loadDeliveryConfig,
   loadSuggestionProfiles,
@@ -22,7 +26,6 @@ import {
   reorderDeliveryOptions,
   reorderRouteRules,
   ruleSuggestions,
-  resolveShippingProviders,
   saveDeliveryLayout,
   saveDeliveryOption,
   saveProtectCard,
@@ -66,13 +69,22 @@ async function requireInstalled(context: Ctx) {
   }
 }
 
-/** The store's connected courier apps, credentials decrypted server-side only. */
+/** The courier apps checkout asks (connected and switched on), credentials decrypted server-side
+ *  only, and the switched off ones by name: rules that use them show it. */
 async function providersOf(context: Ctx) {
   const { shipping } = await storeRegistries(context.tx, context.scope.storeId)
   const settings = await loadShippingSettings(context.tx, context.scope.storeId)
   return {
-    providers: resolveShippingProviders(shipping, settings, settingsSecret()).providers,
+    providers: activeShippingProviders(shipping, settings, settingsSecret()).providers,
     settings,
+    offApps: settings.enabled
+      .filter((id) => isCourierInactive(settings, id))
+      .map((id) => ({
+        id,
+        label: shipping.get(id)?.label ?? id,
+        // The carrier a rule names it by; null for an app that resells other couriers.
+        carrier: AGGREGATOR_PROVIDERS.has(id) ? null : directCarrier(id, '').key,
+      })),
   }
 }
 
@@ -88,7 +100,7 @@ const failed = (err: unknown): never => {
 export const deliveryOptionsRouter = {
   overview: can(permissions.SETTINGS_READ).handler(async ({ context }) => {
     await requireInstalled(context)
-    const { providers } = await providersOf(context)
+    const { providers, offApps } = await providersOf(context)
     const overview = await deliveryOverview(context.tx, context.scope.storeId, providers)
     // What checkout recorded: each app's recent calls and breaker, and the backup share.
     const health = context.deliveryHealth
@@ -100,7 +112,7 @@ export const deliveryOptionsRouter = {
       : NO_HEALTH
     // Shoppers picking Express: the last 30 days of orders (one indexed statement).
     const express = await deliveryExpressShare(context.tx, overview.options)
-    return { ...overview, health, express }
+    return { ...overview, offApps, health, express }
   }),
 
   /** The app bar's status pill: courier apps connected and the share priced live today. */

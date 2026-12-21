@@ -1,9 +1,7 @@
+import { KitCarouselControls, KitFilmControls, KitLater } from '@commerce/blocks/parts'
 import type { CSSProperties } from 'react'
 import { asSlot } from '../../slot-types'
 import { FILM_CONTROLS } from './film-styles'
-import KitCarouselControls from './kit-carousel-controls'
-import KitFilmControls from './kit-film-controls'
-import KitLater from './kit-later'
 import type { LaterLoader } from './later'
 import { laterFrom } from './later-slot'
 

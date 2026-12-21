@@ -1,6 +1,6 @@
 import type { SavedAddress, SignedInCustomer } from '@commerce/core'
 import { isAbroad } from '@commerce/core/checkout-address'
-import { type NameFormat, splitFullName } from '@commerce/core/checkout-settings'
+import { type NameFormat, splitFullName } from '@commerce/core/checkout-rules'
 import type { CheckoutForm } from '@/lib/checkout-order'
 
 /** Everything the checkout form holds; the action's fields plus the optional extras. */

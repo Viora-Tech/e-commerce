@@ -1,8 +1,9 @@
 /*
  * The bare 404 (`not-found.tsx`, a path outside any store). Next loads a root not-found's CSS on
- * every page, so this is kept tiny and neutral: Tailwind's theme and utilities for the 404's own
- * files only, no preflight (that would reset the affiliate portal's base styles), and the
- * checkout palette. The store's `globals.css` stays off the affiliate portal (`app/-f`).
+ * every page, so a production build links this from the 404 alone (`lib/page-styles/serve.ts`).
+ * On localhost it is on every page, so it is kept tiny and neutral: Tailwind's theme and utilities
+ * for the 404's own files only, no preflight (that would reset the affiliate portal's base
+ * styles), and the checkout palette. `globals.css` stays off the affiliate portal (`app/-f`).
  */
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);

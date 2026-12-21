@@ -1,7 +1,7 @@
+import { BlocksCardRoot } from '@commerce/blocks/parts'
 import { compactProduct } from '../../image-variants'
 import { asSlot } from '../../slot-types'
 import type { CardProduct } from '../../types'
-import BlocksCardRoot from './blocks-card-root'
 import type { CardLayout, CardRadius, CardRatio } from './blocks-card-scope'
 import { BOXED, CARD_EVEN, CARD_SLOT } from './blocks-card-styles'
 

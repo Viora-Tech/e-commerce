@@ -1,4 +1,4 @@
-import { normaliseMobile } from '@commerce/core/accounts'
+import { normaliseMobile } from '@commerce/core/account-patterns'
 import { describe, expect, it } from 'vitest'
 import { checkoutFieldErrors, cleanPincode, fieldOrder } from './checkout-validation'
 

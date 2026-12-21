@@ -1,7 +1,7 @@
 // The highlighted plan's moving border is adapted from Magic UI Border Beam (MIT), the shared
 // effect `../../../effects/border-beam`. Layout is our own. See THIRD_PARTY_NOTICES.md.
+import { BorderBeam } from '@commerce/blocks/parts'
 import type { ReactNode } from 'react'
-import BorderBeam from '../../../effects/border-beam'
 import type { Link } from '../../../sections/framed'
 import { cx } from '../../../slot-types'
 import Icon from '../../icon'

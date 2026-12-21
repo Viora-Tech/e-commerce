@@ -1,7 +1,7 @@
 // Cards adapted from Magic UI Magic Card (MIT), the shared effect `../../../effects/magic-card`.
 // Layout is our own. See THIRD_PARTY_NOTICES.md.
+import { MagicCard } from '@commerce/blocks/parts'
 import type { ReactNode } from 'react'
-import MagicCard from '../../../effects/magic-card'
 import Icon, { isIconName } from '../../icon'
 import KitHeading from './kit-heading'
 

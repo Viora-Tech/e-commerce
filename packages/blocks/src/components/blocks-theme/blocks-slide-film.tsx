@@ -1,14 +1,16 @@
+import { BlocksSlideVideo } from '@commerce/blocks/parts'
+import { BACKDROP_SIZES, type SizedImage, sizedCopy } from '../../sized-copy'
 import { asSlot } from '../../slot-types'
 import { FILM, GRAIN } from '../blocks-kit/film-styles'
+import Picture from '../picture'
 import { toneVars } from './blocks-section-tone'
-import BlocksSlideVideo from './blocks-slide-video'
 
 export type SlideAlign = 'left' | 'center' | 'right'
 
 export type BlocksSlideFilmProps = {
   id?: string | undefined
   content: unknown
-  image?: { url?: string | undefined; alt?: string | undefined } | undefined
+  image?: SizedImage | undefined
   /** How dark the side the words sit on is, 0 to 90 (per cent). */
   overlay?: number | undefined
   /** Video file links from Files: the main one, and a smaller one for phones. */
@@ -29,6 +31,9 @@ export type BlocksSlideFilmProps = {
   hiddenTitle?: string | undefined
   editing?: boolean | undefined
 }
+
+/** The clip's own width at most: its first frame needs no more. */
+const POSTER_WIDTH = 1920
 
 const link = (value: string | undefined) => {
   const v = value?.trim() ?? ''
@@ -79,13 +84,21 @@ export default function BlocksSlideFilm({
             <BlocksSlideVideo
               src={src}
               mobileSrc={link(mobileVideo) || undefined}
-              poster={still && (showPoster || editing) ? still : undefined}
+              poster={still && (showPoster || editing) ? sizedCopy(image, POSTER_WIDTH) : undefined}
               posterLater={posterLater === true && !editing}
               whole={entire}
               toEnd={toEnd === true}
             />
           ) : still ? (
-            <img src={still} alt="" className={FILM.fill} />
+            <Picture
+              image={{ url: still, alt: '', variants: image?.variants }}
+              alt=""
+              fill
+              placeholder={false}
+              loading="eager"
+              sizes={BACKDROP_SIZES}
+              className={FILM.fill}
+            />
           ) : null}
           {entire ? null : <div className={FILM.grain} style={{ backgroundImage: GRAIN }} />}
         </div>

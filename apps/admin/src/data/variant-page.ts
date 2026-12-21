@@ -6,7 +6,7 @@ export const variantPageContent = {
   back: (product: string) => product,
   /** Header line: "Variant 2 of 4 · ₹21,999 · 12 in stock". */
   position: (n: string, of: string) => `Variant ${n} of ${of}`,
-  inStock: (n: string) => `${n} in stock`,
+  available: (n: string) => `${n} available`,
   unlimited: 'Not tracked',
   noPrice: 'No price yet',
   moreActions: 'More actions',
@@ -15,7 +15,7 @@ export const variantPageContent = {
     heading: 'Variants',
     /** Phone width: the list folds into a picker above the cards. */
     pick: 'Variant',
-    stock: (n: string) => `${n} in stock`,
+    stock: (n: string) => `${n} available`,
     notTracked: 'Not tracked',
   },
   options: {

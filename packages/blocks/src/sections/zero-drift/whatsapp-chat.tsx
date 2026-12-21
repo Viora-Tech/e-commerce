@@ -1,5 +1,5 @@
+import { WhatsappChat } from '@commerce/blocks/parts'
 import type { ComponentConfig } from '@puckeditor/core'
-import WhatsappChat from '../../components/sections/zero-drift/whatsapp-chat'
 import { whatsappChatContent as copy } from '../../data/zero-drift/whatsapp-chat'
 import { inlineText } from '../inline-fields'
 

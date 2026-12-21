@@ -1,8 +1,8 @@
 // Port of sections/latest-drop.liquid (+ countdown.js): single-product spotlight with hover image swap, specs, countdown and CTAs.
 // The panel's tilt is Aceternity UI's 3D Card (`effects/card-3d-container.tsx`), not the theme's [data-tilt] script.
+import { Card3dContainer } from '@commerce/blocks/parts'
 import type { ReactNode } from 'react'
 import { latestDropContent as copy } from '../../../data/zero-drift/latest-drop'
-import Card3dContainer from '../../../effects/card-3d-container'
 import { safeHref } from '../../../slot-types'
 import type { CardProduct } from '../../../types'
 import CountdownTiles from '../../countdown-tiles'

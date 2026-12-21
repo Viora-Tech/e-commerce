@@ -3,7 +3,7 @@
 import 'server-only'
 
 import { INDIAN_STATE_NAMES } from '@commerce/core'
-import { normaliseMobile } from '@commerce/core/accounts'
+import { normaliseMobile } from '@commerce/core/account-patterns'
 import { logger } from '@commerce/observability/logging'
 import { headers } from 'next/headers'
 import { storePaymentProviders } from './payments'

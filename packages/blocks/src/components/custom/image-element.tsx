@@ -2,6 +2,7 @@ import { customSectionsContent as copy } from '../../data/custom-sections'
 import { focalStyle } from '../../focal-point'
 import { linkTarget } from '../../link'
 import { cx, safeHref } from '../../slot-types'
+import Picture from '../picture'
 import ElementBox from './element-box'
 
 export type ImageElementProps = {
@@ -23,11 +24,12 @@ export default function ImageElement({ image, aspect, fit, link, style }: ImageE
   const ratio = ASPECTS.has(aspect) ? aspect : null
   const href = safeHref(link?.href)
   const picture = image?.url ? (
-    <img
-      src={image.url}
+    <Picture
+      image={image}
       alt={image.alt ?? ''}
-      loading="lazy"
-      decoding="async"
+      fill
+      placeholder={false}
+      sizes="100vw"
       className={cx(
         'block w-full',
         ratio && 'h-full',

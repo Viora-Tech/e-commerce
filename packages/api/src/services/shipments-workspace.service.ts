@@ -1,12 +1,12 @@
 import {
   activeDeliveryConfig,
+  activeShippingProviders,
   bookingContext,
   bulkCreateShipments,
   chooseCourier,
   compareCourierRates,
   createShipmentForOrder,
   type PackSerials,
-  resolveShippingProviders,
   type ShippingRegistry,
   serialsForParcel,
   shipmentLabelUrl,
@@ -37,6 +37,7 @@ import { type BulkSplit, splitBeforeBooking } from './bulk-book-split'
 import { takeOverImportedForBooking } from './bulk-book-takeover'
 import { pickupHeldByCourier } from './courier-pickup'
 import { bookSavedRoute, parcelsToBook, ruleAllowedRows } from './delivery-booking.service'
+import { firstLineImageSql } from './order-first-image'
 import { countReadyToShip, orderNumberIn } from './ready-to-ship.service'
 import { bookingFor, courierPickBooking, type OrderBookingOverride } from './shipment-choices'
 import { loadShippingSettings, noteShipmentBooked } from './shipping.service'
@@ -164,6 +165,8 @@ export async function listShipments(
       claimStatus: shipment.claimStatus,
       claimAmountPaise: shipment.claimAmountPaise,
       claimNote: shipment.claimNote,
+      /** For the merchant app's rows. */
+      imageUrl: firstLineImageSql,
     })
     .from(shipment)
     .innerJoin(order, eq(order.id, shipment.orderId))
@@ -304,9 +307,11 @@ async function bookOrders(
   input: BulkBookInput,
 ) {
   const settings = await loadShippingSettings(tx, storeId)
-  const { providers } = resolveShippingProviders(registry, settings, secret)
+  const { providers } = activeShippingProviders(registry, settings, secret)
   if (providers.length === 0) {
-    throw new ORPCError('PRECONDITION_FAILED', { message: 'Enable a courier first.' })
+    throw new ORPCError('PRECONDITION_FAILED', {
+      message: 'Connect a courier in Apps, or switch one on, first.',
+    })
   }
 
   /* Single-courier stores skip rate comparison - there is nothing to choose between, unless
@@ -391,6 +396,16 @@ async function bookOrders(
         continue
       }
       try {
+        // Switched off (or removed) after the merchant picked it: said, never swapped silently.
+        if (overrideId && !providers.some((p) => p.id === overrideId)) {
+          results.push({
+            orderId: o.orderId,
+            ...at,
+            ok: false,
+            error: `${registry.get(overrideId)?.label ?? overrideId} is switched off or not connected. Pick another courier.`,
+          })
+          continue
+        }
         // The merchant's pick, else the courier app the shopper's rate was priced by.
         const chosenApp = overrideId ?? o.shipping?.courier?.appId
         let provider = chosenApp ? providers.find((p) => p.id === chosenApp) : undefined

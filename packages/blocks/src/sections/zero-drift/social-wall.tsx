@@ -1,5 +1,5 @@
+import { SocialWall } from '@commerce/blocks/parts'
 import type { ComponentConfig } from '@puckeditor/core'
-import SocialWall from '../../components/sections/zero-drift/social-wall'
 import type { SocialPost } from '../../components/sections/zero-drift/social-wall-types'
 import { socialWallContent as copy } from '../../data/zero-drift/social-wall'
 import { defaultSectionSettings } from '../../section-settings'

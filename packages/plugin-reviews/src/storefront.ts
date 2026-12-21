@@ -12,6 +12,12 @@ import {
 import { review } from './schema'
 import type { ReviewSort, ReviewsSettings } from './settings'
 
+/**
+ * A photo's tile on the product page is a 5rem square on screens up to three times as sharp: 240
+ * pixels of the photo's shorter side.
+ */
+const thumbWidth = (p: { width: number | null; height: number | null }) =>
+  Math.ceil(240 * Math.max(1, p.width && p.height ? p.width / p.height : 1.5))
 /** Copy widths for Judge.me's `small` (a card) and `huge` (a photo opened large). */
 const SMALL_PHOTO_WIDTH = 640
 const HUGE_PHOTO_WIDTH = 1280
@@ -30,7 +36,8 @@ export type PublicReview = {
   reply: string | null
   /** ISO date the review was written. */
   createdAt: string
-  photos: { url: string; width: number | null; height: number | null }[]
+  /** `thumb`: the small copy its tile draws; the photo itself opens from it. */
+  photos: { url: string; thumb?: string | undefined; width: number | null; height: number | null }[]
 }
 
 const ORDER: Record<ReviewSort, SQL[]> = {
@@ -69,12 +76,13 @@ async function publicReviews(
         tx,
         rows.map((r) => r.id),
       )
-    : new Map()
+    : new Map<string, ReviewPhoto[]>()
   return rows.map((r) => ({
     ...r,
     createdAt: r.createdAt.toISOString(),
-    photos: (photos.get(r.id) ?? []).map((p: PublicReview['photos'][number]) => ({
+    photos: (photos.get(r.id) ?? []).map((p) => ({
       url: p.url,
+      thumb: photoCopy(p, thumbWidth(p)),
       width: p.width,
       height: p.height,
     })),

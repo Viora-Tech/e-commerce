@@ -11,6 +11,8 @@ import {
   sectionPaddingStyle,
   sectionVisibilityClassName,
 } from '../section-settings'
+import { BACKDROP_SIZES } from '../sized-copy'
+import Picture from './picture'
 import SectionCustomCss from './section-custom-css'
 import SectionReveal from './section-reveal'
 
@@ -123,10 +125,14 @@ export default function SectionFrame({
       <SectionCustomCss css={advanced.customCss} />
       {hasBackgroundImage ? (
         <>
-          <img
-            src={style.backgroundImage.url}
+          <Picture
+            image={style.backgroundImage}
             alt={style.backgroundImage.alt}
-            aria-hidden={style.backgroundImage.alt ? undefined : true}
+            ariaHidden={style.backgroundImage.alt ? undefined : true}
+            fill
+            placeholder={false}
+            loading="eager"
+            sizes={BACKDROP_SIZES}
             className="absolute inset-0 size-full object-cover"
           />
           {style.overlayOpacity > 0 ? (

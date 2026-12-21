@@ -1,4 +1,6 @@
 /** SOURCE OF TRUTH: the Quantity breaks app's storefront embed and block — WHAT: the "Quantity breaks" app embed (the tier cards above Add to cart on every product with a live deal, with their look) and the app block of the same name for a merchant who places them elsewhere, and where the embed puts them (`breaksPlacement`) / WHY: the manifest (`app.ts`) and the admin editor's client-safe mirror (`commerce.blocks.config.ts`) attach the same arrays; no database import here, so the editor's browser bundle can import it (`@commerce/core/quantity-breaks-blocks`) */
+
+import { QuantityBreakCards } from '@commerce/blocks/app-parts'
 import type { DrawerTheme } from '@commerce/blocks/cart-upsell'
 import {
   BREAK_LOOK,
@@ -6,7 +8,6 @@ import {
   type BreakLook,
   type BreakProduct,
   breakLook,
-  QuantityBreakCards,
   type QuantityBreakDeal,
 } from '@commerce/blocks/quantity-breaks'
 import type { AppBlockDefinition, AppEmbedDefinition } from '@commerce/plugins'

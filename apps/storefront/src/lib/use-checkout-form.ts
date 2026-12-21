@@ -4,7 +4,7 @@ import {
   applyCheckoutText,
   stateForPincode,
   stateMatchesPincode,
-} from '@commerce/core/checkout-settings'
+} from '@commerce/core/checkout-rules'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState, useTransition } from 'react'
 import { checkoutContent as content } from '@/data/checkout'

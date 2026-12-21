@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { Ellipsis, SearchX } from 'lucide-react-native'
+import { Ellipsis, Globe, MapPin, SearchX, UserRound } from 'lucide-react-native'
 import { useState } from 'react'
+import { Share } from 'react-native'
 import EmptyCard from '@/components/empty-card'
 import ErrorCard from '@/components/error-card'
 import IconButton from '@/components/icon-button'
@@ -14,20 +15,25 @@ import OrderTimelineCard from '@/components/order-timeline-card'
 import PageHeader from '@/components/page-header'
 import Screen from '@/components/screen'
 import StaggerItem from '@/components/stagger-item'
+import { commonCopy } from '@/data/common'
+import { commonHi } from '@/data/hi/common'
 import { ordersHi } from '@/data/hi/orders'
 import { ordersCopy } from '@/data/orders'
 import { useCan } from '@/hooks/use-member'
 import { useOrder } from '@/hooks/use-orders'
 import { errorMessage } from '@/lib/auth-api'
+import { openAdmin } from '@/lib/contact'
 import { fill, useCopy } from '@/lib/copy'
 import { clock, daysAgo, shortDate } from '@/lib/format'
 import { canCreateShipment, orderActions } from '@/lib/order-actions'
+import { canRefund } from '@/lib/refund-plan'
 
 /** One order (Figma V2): the hero, items and money, payment, shipping, timeline, and its actions. */
 export default function OrderScreen() {
   // Hooks
   const { id } = useLocalSearchParams<{ id: string }>()
   const copy = useCopy(ordersCopy, ordersHi)
+  const common = useCopy(commonCopy, commonHi)
   const router = useRouter()
   const order = useOrder(id)
   const can = useCan()
@@ -40,7 +46,49 @@ export default function OrderScreen() {
   const o = order.data
   const mayShip = !!o && can('orders.fulfil')
   const canShip = mayShip && canCreateShipment(o)
-  const hasMenu = mayShip && orderActions(o).length > 0
+  const actions = o
+    ? orderActions(o, { fulfil: can('orders.fulfil'), write: can('orders.write') })
+    : []
+  const a = o?.shippingAddress
+  const customerId = o?.customer?.id
+  const links = [
+    ...(customerId && can('customers.read')
+      ? [
+          {
+            key: 'customer',
+            icon: UserRound,
+            label: copy.detail.viewCustomer,
+            onPress: () => router.push({ pathname: '/customer/[id]', params: { id: customerId } }),
+          },
+        ]
+      : []),
+    ...(a
+      ? [
+          {
+            key: 'address',
+            icon: MapPin,
+            label: copy.detail.shareAddress,
+            onPress: () => {
+              const lines = [
+                a.name,
+                a.line1,
+                a.line2,
+                a.city,
+                `${a.stateCode} ${a.pincode}`,
+                a.phone,
+              ]
+              Share.share({ message: lines.filter(Boolean).join('\n') }).catch(() => undefined)
+            },
+          },
+        ]
+      : []),
+    {
+      key: 'browser',
+      icon: Globe,
+      label: common.openBrowser,
+      onPress: () => openAdmin(`/orders/${id}`, common.noBrowser),
+    },
+  ]
   const placed = !o
     ? undefined
     : daysAgo(o.placedAt) === 0
@@ -55,8 +103,8 @@ export default function OrderScreen() {
           eyebrow={placed}
           title={o ? `#${o.number}` : ''}
           action={
-            hasMenu ? (
-              <IconButton icon={Ellipsis} label={copy.detail.more} onPress={() => setMenu(true)} />
+            o ? (
+              <IconButton icon={Ellipsis} label={common.more} onPress={() => setMenu(true)} />
             ) : undefined
           }
         />
@@ -87,7 +135,18 @@ export default function OrderScreen() {
           <StaggerItem index={4}>
             <OrderTimelineCard order={o} />
           </StaggerItem>
-          <OrderActionsSheet order={o} open={menu} onClose={() => setMenu(false)} />
+          <OrderActionsSheet
+            order={o}
+            actions={actions}
+            links={links}
+            onRefund={
+              can('orders.refund') && canRefund(o)
+                ? () => router.push({ pathname: '/refund/[id]', params: { id } })
+                : undefined
+            }
+            open={menu}
+            onClose={() => setMenu(false)}
+          />
         </>
       ) : null}
     </Screen>

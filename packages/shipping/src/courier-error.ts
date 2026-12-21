@@ -1,3 +1,5 @@
+import type { SavedOrderStep } from './saved-order'
+
 export type CourierErrorKind =
   | 'auth'
   | 'rate_limited'
@@ -149,6 +151,14 @@ export type CourierErrorDetail =
    * for every courier that says so (RapidShyp, 28 Nov 2026; Delhivery answers through `trackMany`).
    */
   | { code: 'no_record' }
+  /** The courier holds the order but the booking is not finished (ShipGlobal); `step` says why. */
+  | { code: 'saved_order'; step: SavedOrderStep; number: string; said?: string }
+  /** The courier has an order with this invoice number; `replaced` was cancelled just before. */
+  | { code: 'order_exists'; invoice: string; said: string; replaced?: string }
+  /** The courier took the order and sent back no number: the names of the fields it did send. */
+  | { code: 'no_number'; invoice: string; fields: string; said?: string; orderId?: string }
+  /** The courier did not answer, so the order may be there. */
+  | { code: 'maybe_saved'; invoice: string }
 
 /** A tracking call the courier answered with "no record of this waybill" (`no_record`). */
 export const courierHasNoRecord = (error: unknown): boolean =>

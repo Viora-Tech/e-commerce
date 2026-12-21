@@ -1,9 +1,9 @@
 import {
   applyTracking,
+  connectedShippingProviders,
   flagUntrackedShipment,
   listOpenShipments,
   parseShippingSettings,
-  resolveShippingProviders,
   type ShipmentRow,
   untrackedCreatedShipment,
 } from '@commerce/core'
@@ -157,7 +157,7 @@ export function createShippingTracker(
           registries: await registriesForStore(tx, storeId),
         }
       })
-      const { providers } = resolveShippingProviders(
+      const { providers } = connectedShippingProviders(
         registries.shipping,
         settings,
         opts.settingsSecret,

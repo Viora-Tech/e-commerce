@@ -1,4 +1,4 @@
-import type { CreateShipmentInput } from './types'
+import type { CreateShipmentInput, ShipmentLine } from './types'
 
 /**
  * Customs lines for a parcel going abroad, shared by the international couriers (DHL Express,
@@ -28,6 +28,28 @@ export function normaliseHsCode(raw: string | undefined): string | null {
   return /^\d{6,10}$/.test(digits) ? digits : null
 }
 
+/**
+ * A line's units at their declared price. Couriers take a price per unit, so a total that does
+ * not divide evenly (3 units at ₹100.00 together) becomes two lines a paisa apart, and
+ * quantity × price always adds up to the invoice's figure exactly.
+ */
+function declaredUnits(l: ShipmentLine): Array<{ quantity: number; unitPricePaise: number }> {
+  if (l.customsPaise === undefined || l.quantity <= 0) {
+    return [{ quantity: l.quantity, unitPricePaise: l.unitPricePaise }]
+  }
+  const unitPricePaise = Math.floor(l.customsPaise / l.quantity)
+  const over = l.customsPaise - unitPricePaise * l.quantity
+  if (over === 0) return [{ quantity: l.quantity, unitPricePaise }]
+  return [
+    { quantity: l.quantity - over, unitPricePaise },
+    { quantity: over, unitPricePaise: unitPricePaise + 1 },
+  ]
+}
+
+/** What a parcel is declared at for customs: its goods, never delivery. */
+export const customsTotalPaise = (lines: readonly CustomsLine[]): number =>
+  lines.reduce((sum, l) => sum + l.unitPricePaise * l.quantity, 0)
+
 export function customsLines(
   input: Pick<CreateShipmentInput, 'lines' | 'weightGrams'>,
 ): CustomsLinesResult {
@@ -43,15 +65,16 @@ export function customsLines(
     : 0
   return {
     ok: true,
-    lines: input.lines.map((l) => ({
-      title: l.title,
-      quantity: l.quantity,
-      unitPricePaise: l.unitPricePaise,
-      hsCode: normaliseHsCode(l.hsCode) as string,
-      countryOfOrigin: (l.countryOfOrigin ?? '').trim().toUpperCase().slice(0, 2) || 'IN',
-      sku: l.sku,
-      unitWeightGrams: l.unitWeightGrams || share,
-    })),
+    lines: input.lines.flatMap((l) =>
+      declaredUnits(l).map((units) => ({
+        title: l.title,
+        ...units,
+        hsCode: normaliseHsCode(l.hsCode) as string,
+        countryOfOrigin: (l.countryOfOrigin ?? '').trim().toUpperCase().slice(0, 2) || 'IN',
+        sku: l.sku,
+        unitWeightGrams: l.unitWeightGrams || share,
+      })),
+    ),
   }
 }
 

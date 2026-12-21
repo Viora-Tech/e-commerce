@@ -1,6 +1,6 @@
 'use client'
 
-import { normaliseMobile } from '@commerce/core/accounts'
+import { normaliseMobile } from '@commerce/core/account-patterns'
 import CheckoutIcon from '@/components/checkout/checkout-icon'
 import SavedAddressCard from '@/components/checkout/saved-address-card'
 import { fullNameOf } from '@/lib/checkout-form-state'

@@ -17,8 +17,12 @@
  *
  * The "print stylesheet, then all" pattern (`<link media="print" onload="this.media='all'">`)
  * loses its inline `onload`: our CSP blocks inline event handlers, so the browser logged a CSP
- * error on every page. The link is marked `data-theme-promote` and the shim switches it on.
+ * error on every page. The link is marked `data-theme-promote` and the shim switches it on. One
+ * for a Japanese, Chinese or Korean Google font alone is not fetched here at all: the page asks
+ * for just the characters it draws (`lib/liquid-script-fonts.ts`).
  */
+
+import { isScriptFontSheet, SCRIPT_FONT_ATTR } from './liquid-script-fonts'
 
 /** The placeholder type: not JavaScript, so the browser neither runs nor CSP-checks it. */
 export const DEFERRED_TYPE = 'text/x-theme-deferred'
@@ -55,6 +59,11 @@ function promotableSheets(html: string): string {
   return html.replace(LINK, (whole, rawAttrs: string) => {
     const attrs = attributes(rawAttrs)
     if (!PROMOTE.test(attrs.get('onload') ?? '') || attrs.get('media') !== 'print') return whole
+    const href = attrs.get('href') ?? ''
+    if (isScriptFontSheet(href)) {
+      const address = href.replace(/&amp;/g, '&')
+      return `<link rel="stylesheet" ${SCRIPT_FONT_ATTR}="${attrValue(address)}">`
+    }
     const kept = [...attrs.entries()]
       .filter(([name]) => name !== 'onload')
       .map(([name, value]) => (value === '' ? name : `${name}="${attrValue(value)}"`))

@@ -25,6 +25,7 @@ type ViewInput = {
   title: string
   description?: unknown
   imageUrl?: string | null | undefined
+  imageVariants?: BlocksBrowseView['imageVariants']
   products: CardProduct[]
   /** Null: a search page with no words yet (nothing listed). */
   result: BrowseResult | null
@@ -117,6 +118,7 @@ export function blocksBrowseView(input: ViewInput): BlocksBrowseView {
     title: input.title,
     description: input.description ?? null,
     imageUrl: input.imageUrl ?? null,
+    imageVariants: input.imageVariants ?? null,
     corrected: result?.corrected ?? null,
     products: input.products,
     total: result?.total ?? 0,

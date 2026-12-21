@@ -1,3 +1,4 @@
+import { customsValues } from '@commerce/core/customs-value'
 import {
   address,
   createDb,
@@ -567,6 +568,7 @@ describe('an order paid in another currency (owner, 11 Dec 2026)', () => {
     const { row } = await issueOn(storeId, orderId, d('2026-12-10T10:00:00Z'))
     const before = DocumentSnapshotSchema.parse(row.snapshot)
     expect(before.totals.totalPaise).toBe(205_000)
+    expect(before.lines.map((l) => l.totalPaise)).toEqual([200_000, 5_000])
     expect(before.customerPaid).toEqual({ currency: 'GBP', amountMinor: 1_706, settled: false })
     // The fee sync records the converted amount; a rebuild takes it under the same number.
     await owner
@@ -577,9 +579,43 @@ describe('an order paid in another currency (owner, 11 Dec 2026)', () => {
     const after = DocumentSnapshotSchema.parse(updated.snapshot)
     expect(updated.number).toBe(row.number)
     expect(updated.totalPaise).toBe(200_377)
-    expect(after.lines.reduce((n, l) => n + l.totalPaise, 0)).toBe(200_377)
+    // The goods keep their own price; delivery takes the difference (owner, 21 Dec 2026).
+    expect(after.lines.map((l) => l.totalPaise)).toEqual([200_000, 377])
     expect(after.totals.taxPaise).toBe(0)
     expect(after.customerPaid).toEqual({ currency: 'GBP', amountMinor: 1_706, settled: true })
+  })
+
+  it.each([
+    { name: 'delivery covers it', shipping: 5_000, discount: 1_000, settled: 200_377 },
+    { name: 'free delivery', shipping: 0, discount: 0, settled: 190_001 },
+    { name: 'paid in rupees with a discount', shipping: 5_000, discount: 20_001, settled: null },
+  ])('customs is told exactly what the later invoice says: $name', async (c) => {
+    const { storeId, variantId } = await seedStore()
+    const orderId = await seedOrder(storeId, variantId, 1, { country: 'AE', state: 'DU' })
+    const totalPaise = 200_000 + c.shipping - c.discount
+    await owner
+      .update(order)
+      .set({ shippingPaise: c.shipping, discountPaise: c.discount, totalPaise })
+      .where(eq(order.id, orderId))
+    await owner.insert(payment).values({
+      storeId,
+      orderId,
+      provider: 'razorpay',
+      providerRef: 'x',
+      status: 'captured',
+      amountPaise: totalPaise,
+      ...(c.settled ? { currency: 'GBP', amountMinor: 1_706, settledBasePaise: c.settled } : {}),
+    })
+    const booked = await owner.select().from(orderLine).where(eq(orderLine.orderId, orderId))
+    const declared = await inStore(storeId, (tx) =>
+      customsValues({ storeId, tx }, { orderId, parcelId: null, invoice: null }, booked),
+    )
+    const { row } = await issueOn(storeId, orderId, d('2026-12-10T10:00:00Z'))
+    const doc = DocumentSnapshotSchema.parse(row.snapshot)
+    expect([...declared.values()]).toEqual(
+      doc.lines.filter((l) => !l.charge).map((l) => l.totalPaise),
+    )
+    expect(doc.totals.totalPaise).toBe(c.settled ?? totalPaise)
   })
 
   it('leaves a rupee order as it was', async () => {

@@ -81,7 +81,7 @@ export default function ReviewCard({ review, storeName, showPhotos }: ReviewCard
               className="block size-20 overflow-hidden rounded-md border border-line transition-[scale] duration-(--duration-press) ease-out active:scale-(--motion-card-press-scale)"
             >
               <img
-                src={p.url}
+                src={p.thumb ?? p.url}
                 alt={copy.photoAlt(review.name)}
                 loading="lazy"
                 decoding="async"

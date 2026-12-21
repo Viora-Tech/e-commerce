@@ -1,7 +1,7 @@
 /*
  * Sections only our own themes draw (hero carousel, drop reveal, social wall, the section
  * library...). Not in the storefront's global stylesheet: the storefront serves this list as one
- * file (`/api/section-styles`, built by `scripts/storefront-css/sections-css.mjs`) and links it on
+ * part of the stylesheet (`apps/storefront/src/lib/page-styles`) and links it on
  * every page of our own themes, and on an imported theme's page only when it shows one of our
  * sections other than the main ones. Each file styles only its own classes, so loading it after
  * shared.css cascades as before. The admin loads everything (index.css).

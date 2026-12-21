@@ -1,4 +1,5 @@
-import { ReviewsFloatingTab, type StoreReviews } from '@commerce/blocks'
+import type { StoreReviews } from '@commerce/blocks'
+import { ReviewsFloatingTab } from '@commerce/blocks/app-parts'
 import type { AppEmbedDefinition } from '@commerce/plugins'
 import { REVIEWS_ID } from './settings'
 

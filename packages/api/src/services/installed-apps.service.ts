@@ -13,6 +13,8 @@ type StoreAppSummary = PluginSummary & {
   installed: boolean
   /** For a `connection`: installed AND the merchant has saved working credentials for it. */
   connected: boolean
+  /** A connected courier the merchant switched off: it gets no new orders. */
+  switchedOff: boolean
   /** Null when not installed. */
   status: AppStatus | null
   /** The failure behind `error`, in words. */
@@ -149,7 +151,7 @@ export async function storeAppStates(tx: StoreTx, storeId: string) {
  * failures), and its history (installed when and by whom, last activity).
  */
 export async function storeAppSummaries(tx: StoreTx, storeId: string): Promise<StoreAppSummary[]> {
-  const [{ apps, connectedIds }, history] = await Promise.all([
+  const [{ apps, connectedIds, offIds }, history] = await Promise.all([
     storeAppsAndProviders(tx, storeId),
     appInstallations(tx, storeId),
   ])
@@ -187,6 +189,7 @@ export async function storeAppSummaries(tx: StoreTx, storeId: string): Promise<S
       ...p,
       installed,
       connected,
+      switchedOff: connected && providerIds.some((id) => offIds.has(id)),
       status,
       problem,
       installedAt: iso(row?.installedAt),

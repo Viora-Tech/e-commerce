@@ -1,7 +1,7 @@
 // Numbers count up with the shared effect adapted from Magic UI Number Ticker (MIT),
 // `../../../effects/number-ticker`. Card layout is our own. See THIRD_PARTY_NOTICES.md.
+import { NumberTicker } from '@commerce/blocks/parts'
 import type { ReactNode } from 'react'
-import NumberTicker from '../../../effects/number-ticker'
 
 /** Copy is a string in storage, a React node while edited on the canvas. */
 type StatsCardsProps = {

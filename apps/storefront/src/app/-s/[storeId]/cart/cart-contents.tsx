@@ -1,4 +1,5 @@
-import { EmiOffersBlock, EmptyState, Icon, Money } from '@commerce/blocks'
+import { EmptyState, Icon, Money } from '@commerce/blocks'
+import { EmiOffersBlock } from '@commerce/blocks/app-parts'
 import { CartBreakNudge } from '@commerce/blocks/quantity-breaks'
 import { getCart } from '@commerce/core'
 import { applyPaymentAdjustment } from '@commerce/core/adjustment-math'

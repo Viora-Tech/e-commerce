@@ -4,6 +4,7 @@ import type { authCopy } from '../auth'
 export const authHi: Overlay<typeof authCopy> = {
   headline: 'अपना स्टोर\nफ़ोन से चलाएं',
   subline: 'ऑर्डर, शिपिंग, स्टॉक और चैट, कहीं से भी।',
+  example: { title: 'नया ऑर्डर #2481', body: '₹2,499 · आशा', mark: 'उदाहरण' },
   emailLabel: 'काम वाला ईमेल',
   sendCode: 'लॉगिन कोड भेजें',
   sending: 'भेज रहे हैं…',

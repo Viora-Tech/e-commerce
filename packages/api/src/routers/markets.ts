@@ -1,4 +1,5 @@
 import {
+  activeCourierIds,
   createMarket,
   deleteMarket,
   getMarket,
@@ -70,7 +71,10 @@ export const marketsRouter = {
       storeRegistries(tx, scope.storeId),
       loadShippingSettings(tx, scope.storeId),
     ])
-    return loadMarketShippingCoverage(tx, internationalCouriers(shipping, settings.enabled))
+    return loadMarketShippingCoverage(
+      tx,
+      internationalCouriers(shipping, activeCourierIds(settings)),
+    )
   }),
 
   /** The busiest countries (by shoppers' carts) no market sells to yet: the list's suggestions. */

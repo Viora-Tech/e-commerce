@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, startTransition, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 type LiquidProductOffersProps = {
@@ -42,7 +42,9 @@ export default function LiquidProductOffers({ autoPlace, children }: LiquidProdu
   // Hooks
   const [target, setTarget] = useState<HTMLElement | null>(null)
   useEffect(() => {
-    const sync = () => setTarget((held) => findTarget(autoPlace, held))
+    // A transition: what it shows may still be on its way (`lib/section-parts.ts`), and the page
+    // around it must not wait or blink for it.
+    const sync = () => startTransition(() => setTarget((held) => findTarget(autoPlace, held)))
     sync()
     const observer = new MutationObserver(sync)
     observer.observe(document.body, { childList: true, subtree: true })

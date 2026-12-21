@@ -3,6 +3,7 @@ import { getCart } from '@commerce/core'
 import { readCartId } from './cart-cookie'
 import { cartDiscountView } from './discount-view'
 import { editorSampleCart } from './editor-sample-cart'
+import { lineThumb } from './line-thumb'
 import { cartShippingHint } from './shipping'
 import { inStore } from './store-context'
 
@@ -27,7 +28,7 @@ export async function cartDrawerData(storeId: string) {
       variantTitle: l.variantTitle === 'Default' ? null : l.variantTitle,
       quantity: l.quantity,
       linePaise: l.linePaise,
-      imageUrl: l.imageUrl,
+      imageUrl: lineThumb(l),
       available: l.available,
       tier: breaks[l.id] ?? null,
     })),

@@ -346,6 +346,10 @@ export const inboundShipmentFormContent = {
     cancel: 'Cancel',
     done: (units: number) =>
       `Shipment delivered: ${units} ${units === 1 ? 'unit' : 'units'} received`,
+    donePromised: (units: number, promised: number) =>
+      `Shipment delivered: ${units} received, ${promised} already promised to orders, ${units - promised} left to sell`,
+    promisedHint:
+      'Units that pre-orders are waiting for are taken off Available for you. No need to lower the stock by hand.',
     failed: 'Could not mark the shipment delivered',
   },
 } as const

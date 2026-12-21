@@ -79,10 +79,10 @@ export const ROBOTS_DISALLOW = [
 ] as const
 
 /**
- * The few `/api/` files a page needs to render (theme section CSS, island scripts), kept open
+ * The few `/api/` files a page needs to render (the pages' CSS, island scripts), kept open
  * so Google renders the page as a shopper sees it. The longer rule wins over `Disallow: /api/`.
  */
-export const ROBOTS_ALLOW = ['/api/section-styles', '/api/islands/', '/api/hono-island/'] as const
+export const ROBOTS_ALLOW = ['/api/page-styles/', '/api/islands/', '/api/hono-island/'] as const
 
 /** Page handles a fixed storefront route owns (`/pages/wishlist`): no sitemap entry of their own. */
 export const SHADOWED_PAGE_HANDLES: readonly string[] = ['wishlist']

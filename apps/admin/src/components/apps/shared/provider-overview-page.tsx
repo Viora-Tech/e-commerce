@@ -13,6 +13,7 @@ import { PlugConnect } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Skeleton } from '@commerce/ui/shadcn/skeleton'
 import { type ReactNode, useEffect, useState } from 'react'
+import CourierActiveCard from '@/components/couriers/courier-active-card'
 import DataCard from '@/components/layout/data-card'
 import Link from '@/components/layout/link'
 import StatusChip from '@/components/layout/status-chip'
@@ -138,6 +139,9 @@ export default function ProviderOverviewPage({
         )}
       </DataCard>
 
+      {kind === 'shipping' && status?.connected ? (
+        <CourierActiveCard providerId={providerId} />
+      ) : null}
       {lists.map((list) => (
         <OverviewListCard key={list.heading} list={list} />
       ))}

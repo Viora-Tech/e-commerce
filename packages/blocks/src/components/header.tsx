@@ -1,13 +1,11 @@
+import { HeaderDrawer, HeaderNav, StickyHeader } from '@commerce/blocks/parts'
 import type { ReactNode } from 'react'
 import { navigationContent } from '../data/navigation'
 import { headerContent } from '../data/zero-drift/header'
 import { type MenuCollection, menuCardsFor } from '../header-menu'
 import { type HeaderSettings, headerSettings } from '../sections/zero-drift/header'
 import type { NavLink, ThemeMode } from '../types'
-import HeaderDrawer from './header-drawer'
-import HeaderNav from './header-nav'
 import Icon from './icon'
-import StickyHeader from './sticky-header'
 import ThemeToggle from './theme-toggle'
 
 export type { NavLink }

@@ -1,6 +1,6 @@
 // Port of sections/featured-product.liquid: Puck config for the single featured product (key `FeaturedProduct`)
+import { FeaturedProduct } from '@commerce/blocks/parts'
 import type { ComponentConfig } from '@puckeditor/core'
-import FeaturedProduct from '../../components/sections/zero-drift/featured-product'
 import { featuredProductContent as copy } from '../../data/zero-drift/featured-product'
 import { defaultSectionSettings } from '../../section-settings'
 import type { CardProduct } from '../../types'

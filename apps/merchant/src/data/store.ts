@@ -1,6 +1,11 @@
 /** Store tab and store switcher copy (Figma V2 · Store). */
 export const storeCopy = {
   title: 'Store',
+  openSettings: 'Settings',
+  theme: 'Theme {name}',
+  needAction: '{n} need action',
+  openReturns: '{n} open',
+  liveDiscounts: '{n} live',
   online: 'Online',
   switchTitle: 'Your stores',
   switchEyebrow: 'SWITCH STORE',

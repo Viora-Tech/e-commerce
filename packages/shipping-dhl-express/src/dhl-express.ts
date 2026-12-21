@@ -38,6 +38,7 @@ import {
   type CreateShipmentResult,
   type CredentialCheck,
   customsLines,
+  customsTotalPaise,
   indiaLocalTime,
   isDomesticCountry,
   isValidPincode,
@@ -521,7 +522,7 @@ export class DhlExpressProvider implements ShippingProvider {
           },
         ],
         isCustomsDeclarable: true,
-        declaredValue: rupees(input.valuePaise),
+        declaredValue: rupees(customsTotalPaise(customs.lines)),
         declaredValueCurrency: 'INR',
         exportDeclaration: {
           lineItems,

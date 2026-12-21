@@ -1,20 +1,19 @@
+import {
+  BlocksPdpBuy,
+  BlocksPdpDelivery,
+  BlocksPdpDescription,
+  BlocksPdpGallery,
+  BlocksPdpPrice,
+  BlocksPdpRating,
+  BlocksPdpShare,
+  BlocksPdpStock,
+  BlocksPdpTitle,
+  BlocksPdpVariants,
+  BlocksProductProvider,
+} from '@commerce/blocks/parts'
 import type { DeliveryCheckerContext } from '../app-blocks/delivery-checker-block'
-import BlocksPdpBuy from '../components/blocks-theme/blocks-pdp-buy'
-import BlocksPdpDelivery from '../components/blocks-theme/blocks-pdp-delivery'
-import BlocksPdpDescription from '../components/blocks-theme/blocks-pdp-description'
-import BlocksPdpGallery, {
-  type GalleryLayout,
-  type GalleryRatio,
-} from '../components/blocks-theme/blocks-pdp-gallery'
-import BlocksPdpPrice from '../components/blocks-theme/blocks-pdp-price'
-import BlocksPdpRating from '../components/blocks-theme/blocks-pdp-rating'
-import BlocksPdpShare from '../components/blocks-theme/blocks-pdp-share'
-import BlocksPdpStock from '../components/blocks-theme/blocks-pdp-stock'
-import BlocksPdpTitle from '../components/blocks-theme/blocks-pdp-title'
-import BlocksPdpVariants, {
-  type VariantPickerStyle,
-} from '../components/blocks-theme/blocks-pdp-variants'
-import BlocksProductProvider from '../components/blocks-theme/blocks-product-provider'
+import type { GalleryLayout, GalleryRatio } from '../components/blocks-theme/blocks-pdp-gallery'
+import type { VariantPickerStyle } from '../components/blocks-theme/blocks-pdp-variants'
 import BlocksSectionFrame, {
   type BlocksSectionFrameProps,
 } from '../components/blocks-theme/blocks-section-frame'

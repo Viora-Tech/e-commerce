@@ -3,6 +3,7 @@ export const searchCopy = {
   title: 'Search',
   placeholder: 'Orders, customers, products',
   clear: 'Clear search',
+  scan: 'Scan a barcode',
   results: '{n} results',
   resultOne: '1 result',
   filters: {

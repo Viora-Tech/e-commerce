@@ -21,6 +21,7 @@
     "lint:design": "oxlint -c .oxlintrc.json apps/admin/src apps/storefront/src packages/ui/src",
     "lint:components": "bun scripts/check-components.ts",
     "lint:shadcn": "bun scripts/check-plain-elements.ts",
+    "check:page-size": "bun apps/storefront/scripts/page-size/check.mjs",
     "typecheck": "bun scripts/turbo.ts run typecheck",
     "test:sweeps": "vitest run --config scripts/sweeps/vitest.config.ts",
     "audit": "bun scripts/security-audit.ts",
@@ -44,7 +45,6 @@
     "infra:up": "docker compose up -d --wait",
     "infra:down": "docker compose down",
     "code-map": "bun scripts/code-map.ts",
-    "css:sections": "bun scripts/storefront-css/sections-css.mjs",
     "smoke:checkout": "node --no-warnings scripts/smoke/checkout-smoke.ts"
   },
   "devDependencies": {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { cardPreorder, cheapestPriced } from './catalog'
+import { cheapestPriced } from './card-prices'
+import { cardPreorder } from './catalog'
 
 describe('cheapestPriced (the card price)', () => {
   it('skips variants without a price and is null when none has one (#913)', () => {

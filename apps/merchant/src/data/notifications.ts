@@ -2,6 +2,9 @@
 export const notificationsCopy = {
   title: 'Notifications',
   eyebrow: 'Last 7 days',
+  needYou: '{n} need you',
+  needYouOne: '1 needs you',
+  first: 'Do this first',
   open: 'Notifications',
   openAttention: 'Notifications, something needs you',
   noAccess: 'Your role has no notifications here. Ask the store owner.',

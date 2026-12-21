@@ -69,6 +69,17 @@ A store's other markets follow from the storefront itself: a minute after the st
 view, after changes and hourly, it loads each market's home page slowly
 ([Storefront performance, Warming](/developer-docs/building/performance#warming)).
 
+## One stylesheet per page
+
+A storefront page links a single stylesheet with only the rules it can use: those of its sections,
+the header, footer and cart, the apps that are on, and its route. The build
+(`apps/storefront/scripts/page-styles`) reads the source to learn which classes each of these can
+ever name; at run time `PageStyles` adds them up and links
+`/api/page-styles/<version>/<contents>.css`, cached for a year. Rules keep the order of the whole
+stylesheet, and anything the build does not know gets the whole stylesheet. How to write class
+names so the build finds them: `docs/conventions.md`, "Page stylesheets". `bun run
+check:page-size` prints what typical pages weigh and fails over the limit.
+
 ## Lighter pages for imported themes
 
 An imported Shopify theme already produces finished HTML, but a Next page still sends React,

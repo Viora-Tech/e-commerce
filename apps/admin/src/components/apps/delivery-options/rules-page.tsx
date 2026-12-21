@@ -18,6 +18,7 @@ import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import type { RuleSuggestion } from './format'
+import OffCouriersNote from './off-couriers-note'
 import RuleDialog from './rule-dialog'
 import type { RuleDraft } from './rule-draft'
 import RuleOrderCard from './rule-order-card'
@@ -98,6 +99,7 @@ export default function DeliveryRulesPage() {
         intro={pages.pages.rules.intro}
         action={<Button onClick={handleAdd}>{copy.rules.add}</Button>}
       />
+      <OffCouriersNote offApps={overview.offApps} />
       <section className="rounded-lg border border-panel-border bg-card">
         {rules.length === 0 ? (
           <EmptyState variant="inline" body={copy.rules.empty} className="mx-4 my-3" />
@@ -114,6 +116,7 @@ export default function DeliveryRulesPage() {
                 rule={r}
                 place={rules.indexOf(r) + 1}
                 optionNames={names}
+                offApps={overview.offApps}
                 handle={handle}
                 isDragging={isDragging}
                 onEdit={() => handleEdit(r)}
@@ -128,6 +131,7 @@ export default function DeliveryRulesPage() {
         open={open}
         rule={editing}
         options={overview.options}
+        offApps={overview.offApps}
         seed={seed}
         onOpenChange={setOpen}
         onSaved={handleSaved}

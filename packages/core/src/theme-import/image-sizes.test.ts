@@ -1,7 +1,7 @@
 /** SOURCE OF TRUTH: sized images on imported themes — WHAT: image_url and image_tag pick the right copy; HOW: pure filter tests with no database. */
 import { describe, expect, it } from 'vitest'
 import { LiquidDataCache } from './cache'
-import { ImageDrop, type LiquidDataSource } from './drops'
+import { ImageDrop, type LiquidDataSource, type VideoDrop } from './drops'
 import { imageTag, imageUrl, legacyImageUrl } from './filter-values'
 import type { ShopifySetting } from './schema'
 import { liquidSettingValue } from './settings-values'
@@ -34,6 +34,11 @@ describe('image_url on an imported theme', () => {
     expect(String(imageUrl(new ImageDrop({ url: 'old.jpg' }), { width: 320 }))).toBe('old.jpg')
     expect(String(imageUrl(sized(), {}))).toBe('master.png')
     expect(String(imageUrl('plain.jpg', { width: 320 }))).toBe('plain.jpg')
+  })
+
+  it('gives the WebP copy of the same size when no width is asked', () => {
+    expect(String(imageUrl(sized(1280), {}))).toBe('w1280.webp')
+    expect(String(imageUrl(sized(1280), { height: 300 }))).toBe('master.png')
   })
 
   it('keeps the variant map out of a theme that prints the image as JSON', () => {
@@ -111,6 +116,17 @@ describe('image settings saved without their sized copies', () => {
     const image = liquidSettingValue(setting, { url, alt: 'Mice' }, cache, {})
     expect(String(imageUrl(image, { width: 500 }))).toBe('w640.webp')
     expect((image as ImageDrop).alt).toBe('Mice')
+  })
+
+  it("gives a video's poster its copies too", async () => {
+    const { cache } = library()
+    const video = { id: 'clip', type: 'video' } as ShopifySetting
+    const saved = { url: 'https://cdn.example/media/clip.mp4', poster: { url } }
+    const poster = () =>
+      (liquidSettingValue(video, saved, cache, {}) as VideoDrop).preview_image as ImageDrop
+    expect(poster().src).toBe(url)
+    await cache.fill()
+    expect(String(imageUrl(poster(), { width: 900 }))).toBe('w1280.webp')
   })
 
   it('never looks up a URL that is not on the web, nor one with copies already', () => {

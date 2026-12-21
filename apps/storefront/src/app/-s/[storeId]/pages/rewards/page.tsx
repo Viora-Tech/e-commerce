@@ -2,6 +2,7 @@ import { LoyaltyLanding, loyaltyWidgetContent } from '@commerce/blocks/loyalty'
 import { loyaltyState } from '@commerce/core'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import PageStyles from '@/components/theme/page-styles'
 import { rewardsDescription } from '@/data/loyalty'
 import { loyaltyViewFor, storeBrandFor, storeNameFor } from '@/lib/loyalty-view'
 import { pageShare } from '@/lib/page-share'
@@ -38,6 +39,7 @@ export default async function RewardsPage({ params }: RewardsPageProps) {
   if (!view?.live) notFound()
   return (
     <section className="page-width">
+      <PageStyles page="page:rewards" />
       <LoyaltyLanding view={view} brand={brand} expiryMonths={state.settings.expiryMonths} />
     </section>
   )

@@ -445,7 +445,7 @@ export default function OrderView({
           />
           {/* Parts: each part's progress (918:10852). One parcel: the Unfulfilled card's top line. */}
           {readOnly || parcelsFirst ? null : order.partShipping ? (
-            <PartlyShippedCard order={order} canShip={canShip} />
+            <PartlyShippedCard order={order} canShip={canShip} onChanged={refresh} />
           ) : order.parcels.length > 1 ? (
             <ParcelsCard order={order} />
           ) : null}

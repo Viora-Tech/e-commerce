@@ -58,7 +58,7 @@ export default function AnalyticsScreen() {
   return (
     <Screen
       withTabBar={false}
-      header={<PageHeader back title={copy.title} />}
+      header={<PageHeader back eyebrow={copy.eyebrows[range]} title={copy.title} />}
       refreshing={refreshing}
       onRefresh={handleRefresh}
     >

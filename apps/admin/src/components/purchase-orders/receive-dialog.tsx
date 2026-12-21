@@ -172,6 +172,10 @@ export default function ReceiveDialog({
         result.rejected > 0
           ? copy.doneRejected(result.units, result.rejected)
           : copy.done(result.units),
+        // Pre-orders waiting for this stock: the available count already allows for them.
+        result.promised > 0
+          ? { description: copy.promised(result.promised, result.units - result.promised) }
+          : undefined,
       )
       if (pastOrders) await updatePastOrders({ purchaseOrderId: po.id }, pastCopy)
       setCounts({})

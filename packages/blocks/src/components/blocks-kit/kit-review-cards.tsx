@@ -1,9 +1,9 @@
+import { KitReviewWall } from '@commerce/blocks/parts'
 import { blocksKitContent as copy } from '../../data/blocks-kit'
 import { cx } from '../../slot-types'
 import type { StoreReviewCard } from '../../types'
 import { BK } from '../blocks-theme/blocks-theme-styles'
 import KitReviewCard from './kit-review-card'
-import KitReviewWall from './kit-review-wall'
 import KitWallCard from './kit-wall-card'
 import { WALL } from './review-styles'
 

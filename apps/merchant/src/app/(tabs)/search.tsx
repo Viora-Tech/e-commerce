@@ -1,6 +1,8 @@
-import { SearchX } from 'lucide-react-native'
+import { useRouter } from 'expo-router'
+import { ScanBarcode, SearchX } from 'lucide-react-native'
 import { useState } from 'react'
 import EmptyCard from '@/components/empty-card'
+import IconButton from '@/components/icon-button'
 import PageHeader from '@/components/page-header'
 import RecentSearches from '@/components/recent-searches'
 import Screen from '@/components/screen'
@@ -10,6 +12,7 @@ import SegmentedTabs from '@/components/segmented-tabs'
 import { searchHi } from '@/data/hi/search'
 import { searchCopy } from '@/data/search'
 import { useMember } from '@/hooks/use-member'
+import { useCanEditStock } from '@/hooks/use-products'
 import { useSearch } from '@/hooks/use-search'
 import { fill, useCopy } from '@/lib/copy'
 import { count, tabCount } from '@/lib/format'
@@ -18,6 +21,8 @@ import { count, tabCount } from '@/lib/format'
 export default function SearchScreen() {
   // Hooks
   const copy = useCopy(searchCopy, searchHi)
+  const router = useRouter()
+  const canEditStock = useCanEditStock()
   const member = useMember()
   const [typed, setTyped] = useState('')
   const [filter, setFilter] = useState<SearchFilter>('all')
@@ -47,7 +52,23 @@ export default function SearchScreen() {
   const locked = member.isSuccess && kinds.length === 0
 
   return (
-    <Screen header={<PageHeader eyebrow={eyebrow} title={copy.title} />}>
+    <Screen
+      header={
+        <PageHeader
+          eyebrow={eyebrow}
+          title={copy.title}
+          action={
+            canEditStock ? (
+              <IconButton
+                icon={ScanBarcode}
+                label={copy.scan}
+                onPress={() => router.push('/scan')}
+              />
+            ) : undefined
+          }
+        />
+      }
+    >
       {locked ? (
         <EmptyCard icon={SearchX} title={copy.noAccess} />
       ) : (

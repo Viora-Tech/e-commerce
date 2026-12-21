@@ -1,6 +1,6 @@
+import { NewsletterBand } from '@commerce/blocks/parts'
 import type { ComponentConfig } from '@puckeditor/core'
 import Lookbook from '../components/sections/kit/lookbook'
-import NewsletterBand from '../components/sections/kit/newsletter-band'
 import TeamGrid from '../components/sections/kit/team-grid'
 import Timeline from '../components/sections/kit/timeline'
 import TrustBadges from '../components/sections/kit/trust-badges'

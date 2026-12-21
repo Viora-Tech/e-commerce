@@ -1,3 +1,4 @@
+import { KitPhotos } from '@commerce/blocks/parts'
 import type { ComponentConfig } from '@puckeditor/core'
 import KitArticleBack from '../../components/blocks-kit/content-page/kit-article-back'
 import KitArticleNeighbours from '../../components/blocks-kit/content-page/kit-article-neighbours'
@@ -7,7 +8,7 @@ import KitBlogTags from '../../components/blocks-kit/content-page/kit-blog-tags'
 import KitPageText from '../../components/blocks-kit/content-page/kit-page-text'
 import KitPageTitle from '../../components/blocks-kit/content-page/kit-page-title'
 import KitPhotoWord from '../../components/blocks-kit/content-page/kit-photo-word'
-import KitPhotos, { type KitPhoto } from '../../components/blocks-kit/content-page/kit-photos'
+import type { KitPhoto } from '../../components/blocks-kit/content-page/kit-photos'
 import KitSeries from '../../components/blocks-kit/content-page/kit-series'
 import KitTimeline, {
   type TimelineEntry,

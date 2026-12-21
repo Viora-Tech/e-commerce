@@ -1,7 +1,7 @@
+import { KitPhotoBrowser } from '@commerce/blocks/parts'
 import { blocksKitContent as copy } from '../../data/blocks-kit'
 import type { StoreReviewCard } from '../../types'
 import { BK } from '../blocks-theme/blocks-theme-styles'
-import KitPhotoBrowser from './kit-photo-browser'
 
 export type KitReviewPhotosProps = {
   id?: string | undefined

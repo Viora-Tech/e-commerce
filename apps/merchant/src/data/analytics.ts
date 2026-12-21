@@ -4,6 +4,7 @@ export const analyticsCopy = {
   noAccess: 'Your role cannot see sales numbers. Ask the store owner.',
   ranges: { today: 'Today', '7d': '7 days', '30d': '30 days', '90d': '90 days' },
   sales: 'Total sales',
+  eyebrows: { today: 'Today', '7d': 'Last 7 days', '30d': 'Last 30 days', '90d': 'Last 90 days' },
   before: {
     today: 'than yesterday',
     '7d': 'than the 7 days before',
@@ -25,6 +26,7 @@ export const analyticsCopy = {
   noProducts: 'Nothing sold in this time yet.',
   live: {
     title: 'Live view',
+    now: 'Right now',
     open: 'Live view',
     pillNone: 'Nobody on the store now',
     pillOne: '1 person in the last 30 minutes',

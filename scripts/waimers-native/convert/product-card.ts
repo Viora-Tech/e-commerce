@@ -17,7 +17,7 @@ type CardOptions = {
 
 export function productCard(
   ctx: Ctx,
-  { hideBrand = false, showFrom = false, button = true }: CardOptions = {},
+  { hideBrand = false, showFrom = true, button = true }: CardOptions = {},
 ): Node {
   const { n } = ctx
   return n('BlocksProductCard', { ratio: 'square', gap: 0, even: true, boxed: true }, [

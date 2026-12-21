@@ -43,6 +43,7 @@ export const inboxHi: Overlay<typeof inboxCopy> = {
   noAccess: 'आपकी भूमिका में इनबॉक्स पढ़ने की अनुमति नहीं है। स्टोर के मालिक से कहें।',
   ago: { now: 'अभी', minutes: '{n} मि', hours: '{n} घं', days: '{n} दिन' },
   chat: {
+    return: 'रिटर्न R-{n}',
     notFound: 'यह चैट नहीं मिली।',
     call: 'कॉल',
     customer: 'ग्राहक खोलें',

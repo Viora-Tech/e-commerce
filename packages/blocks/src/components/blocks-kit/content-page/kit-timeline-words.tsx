@@ -1,4 +1,5 @@
 import Icon from '../../icon'
+import Picture from '../../picture'
 import { TIMELINE } from './content-page-styles'
 import type { TimelineEntry } from './kit-timeline'
 
@@ -16,10 +17,12 @@ export default function KitTimelineWords({ entry, titleClass }: KitTimelineWords
       ) : null}
       <div className={TIMELINE.text}>{entry.text}</div>
       {entry.picture?.url ? (
-        <img
-          src={entry.picture.url}
+        <Picture
+          image={{ ...entry.picture, url: entry.picture.url, alt: entry.picture.alt ?? '' }}
           alt={entry.picture.alt ?? ''}
-          loading="lazy"
+          fill
+          placeholder={false}
+          sizes="(min-width: 80rem) 80rem, 100vw"
           className={TIMELINE.picture}
         />
       ) : null}

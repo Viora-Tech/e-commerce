@@ -1,0 +1,17 @@
+/** The Blocks theme's product page: the parts the browser runs, in one download (`../parts.ts`). */
+
+export { default as KitProductEmi } from '../components/blocks-kit/product-page/kit-product-emi'
+export { default as KitProductStock } from '../components/blocks-kit/product-page/kit-product-stock'
+export { default as KitProductTrust } from '../components/blocks-kit/product-page/kit-product-trust'
+export { default as KitProductUpi } from '../components/blocks-kit/product-page/kit-product-upi'
+export { default as BlocksPdpBuy } from '../components/blocks-theme/blocks-pdp-buy'
+export { default as BlocksPdpDelivery } from '../components/blocks-theme/blocks-pdp-delivery'
+export { default as BlocksPdpDescription } from '../components/blocks-theme/blocks-pdp-description'
+export { default as BlocksPdpGallery } from '../components/blocks-theme/blocks-pdp-gallery'
+export { default as BlocksPdpPrice } from '../components/blocks-theme/blocks-pdp-price'
+export { default as BlocksPdpRating } from '../components/blocks-theme/blocks-pdp-rating'
+export { default as BlocksPdpShare } from '../components/blocks-theme/blocks-pdp-share'
+export { default as BlocksPdpStock } from '../components/blocks-theme/blocks-pdp-stock'
+export { default as BlocksPdpTitle } from '../components/blocks-theme/blocks-pdp-title'
+export { default as BlocksPdpVariants } from '../components/blocks-theme/blocks-pdp-variants'
+export { default as BlocksProductProvider } from '../components/blocks-theme/blocks-product-provider'

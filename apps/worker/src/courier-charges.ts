@@ -1,6 +1,6 @@
 import {
+  connectedShippingProviders,
   parseShippingSettings,
-  resolveShippingProviders,
   syncActualCharges,
   syncBilledCharges,
 } from '@commerce/core'
@@ -39,7 +39,7 @@ export function createCourierChargeSync(
             .from(store)
             .where(eq(store.id, storeId))
           const registries = await registriesForStore(tx, storeId)
-          return resolveShippingProviders(
+          return connectedShippingProviders(
             registries.shipping,
             parseShippingSettings(s?.shipping),
             opts.settingsSecret,

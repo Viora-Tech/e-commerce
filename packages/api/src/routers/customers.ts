@@ -21,7 +21,7 @@ import {
   WHATSAPP_CHAT_TEMPLATES,
   whatsappChatContext,
 } from '@commerce/core'
-import { lenientPhone } from '@commerce/core/phone'
+import { lenientPhone } from '@commerce/core/lenient-phone'
 import { loadPincodeDirectory } from '@commerce/shipping/pincode-directory'
 import { ORPCError } from '@orpc/server'
 import { z } from 'zod'

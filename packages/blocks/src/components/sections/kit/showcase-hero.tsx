@@ -1,7 +1,7 @@
 // The moving light on the frame is adapted from Magic UI Border Beam (MIT), the shared effect
 // `../../../effects/border-beam`. Layout is our own. See THIRD_PARTY_NOTICES.md.
+import { BorderBeam } from '@commerce/blocks/parts'
 import type { ReactNode } from 'react'
-import BorderBeam from '../../../effects/border-beam'
 import type { Image, Link } from '../../../sections/framed'
 import RichCopy from '../../rich-copy'
 import KitButtons from './kit-buttons'

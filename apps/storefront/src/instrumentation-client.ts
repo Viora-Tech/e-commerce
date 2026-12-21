@@ -3,15 +3,19 @@ import {
   queueEarlyBrowserErrors,
   readBrowserSentryConfig,
 } from '@commerce/observability'
-import { config } from 'zod'
 
 /**
  * Runs in the browser before the app hydrates. Zod's object parser probes for `new Function`
  * the first time it runs; under the nonce script CSP (`lib/csp.ts`, no `'unsafe-eval'`) the
  * caught probe still files a `securitypolicyviolation`. `jitless` skips the probe; parsing is
  * unchanged.
+ *
+ * Set on the global object zod reads its settings from (what zod's own `config()` writes to), not
+ * through zod: importing it here sent it to every page, and most pages never use it.
+ * `instrumentation-client.test.ts` fails if a zod update moves it.
  */
-config({ jitless: true })
+const zodGlobals = globalThis as { __zod_globalConfig?: { jitless?: boolean } }
+zodGlobals.__zod_globalConfig = { ...zodGlobals.__zod_globalConfig, jitless: true }
 
 /* Browser errors go to GlitchTip only when the store layout rendered a DSN (`browserSentryMeta`).
    The SDK is its own chunk, fetched once the page has loaded and gone idle, so it never competes

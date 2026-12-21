@@ -50,7 +50,7 @@ export const bulkEditContent = {
     packageLength: 'Length (cm)',
     packageWidth: 'Width (cm)',
     packageHeight: 'Height (cm)',
-    stock: (location: string) => `Stock · ${location}`,
+    stock: (location: string) => `On hand · ${location}`,
   },
   statuses: { draft: 'Draft', active: 'Active', archived: 'Archived' },
   yesNo: { yes: 'Yes', no: 'No' },

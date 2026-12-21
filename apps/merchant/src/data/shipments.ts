@@ -81,10 +81,15 @@ export const shipmentsCopy = {
     menu: 'Order actions',
     title: 'Order #{n}',
     close: 'Close',
+    confirmCod: 'Mark COD confirmed',
+    confirmCodTitle: 'Did the customer confirm?',
+    confirmCodBody:
+      'Order #{n} is marked as confirmed by phone, and a note is added to it. The customer gets no message.',
     hold: 'Hold fulfilment',
     release: 'Release hold',
     cancelShipment: 'Cancel shipment',
     sendBack: 'Return to sender',
+    refund: 'Refund',
     pickup: 'Book pickup',
     holdBody: 'Nothing on this order can be shipped until you release the hold. Pick a reason.',
     reasons: {

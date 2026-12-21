@@ -15,6 +15,7 @@ import KeyValueList from '@/components/layout/key-value-list'
 import RelativeTime from '@/components/layout/relative-time'
 import StatusChip from '@/components/layout/status-chip'
 import { connectAsideContent } from '@/data/connect-aside'
+import { courierSwitchContent } from '@/data/courier-switch'
 import { useCopy } from '@/hooks/use-copy'
 import { appGuideUrl } from '@/lib/app-guide-url'
 import type { ModeSwitch } from './connect-mode-switch'
@@ -37,6 +38,7 @@ export default function CourierConnectAside({
 }: CourierConnectAsideProps) {
   // Hooks
   const copy = useCopy(connectAsideContent)
+  const switches = useCopy(courierSwitchContent)
 
   // Render logic
   const saved = ctx.savedValues
@@ -76,6 +78,7 @@ export default function CourierConnectAside({
             <StatusChip tone={ctx.enabled ? 'success' : 'neutral'}>
               {ctx.enabled ? copy.connected : copy.notConnected}
             </StatusChip>
+            {ctx.enabled && ctx.off ? <StatusChip>{switches.off}</StatusChip> : null}
           </span>
         }
       >

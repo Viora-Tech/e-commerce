@@ -38,6 +38,7 @@ import {
   type CreateShipmentResult,
   type CredentialCheck,
   customsLines,
+  customsTotalPaise,
   indiaLocalTime,
   isDomesticCountry,
   isValidPincode,
@@ -527,7 +528,7 @@ export class FedexProvider implements ShippingProvider {
     }
     const gstin = input.exporterGstin?.trim()
     const iec = this.config.iec?.trim()
-    const value = { amount: rupees(input.valuePaise), currency: 'INR' }
+    const value = { amount: rupees(customsTotalPaise(customs.lines)), currency: 'INR' }
     return {
       labelResponseOptions: 'LABEL',
       accountNumber: { value: this.config.accountNumber },

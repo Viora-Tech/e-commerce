@@ -86,6 +86,19 @@ export type ShipmentDraft = {
   orders: DraftOrder[]
   /** Settings › Shipping: shipping insurance starts switched on in Create shipment. */
   insureByDefault: boolean
+  /** Orders a courier saved on an earlier try and was not paid for (ShipGlobal), per parcel;
+   *  added by `shipments.prepare`. */
+  savedOrders?: SavedCourierOrderNote[]
+}
+
+/** One saved, unpaid courier order (`savedCourierOrdersFor`), as Create shipment shows it. */
+export type SavedCourierOrderNote = {
+  orderId: string
+  /** The parcel it holds; null when it was the whole order. */
+  fulfillmentOrderId: string | null
+  provider: string
+  number: string
+  payment: 'unpaid' | 'unclear' | 'asked' | 'left'
 }
 
 export type QuoteRequest = {

@@ -1,11 +1,11 @@
 'use client'
 
-import { ADDRESS_LABELS } from '@commerce/core/accounts'
+import { ADDRESS_LABELS } from '@commerce/core/account-patterns'
 import {
   type CheckoutFields,
   stateForPincode,
   stateMatchesPincode,
-} from '@commerce/core/checkout-settings'
+} from '@commerce/core/checkout-rules'
 import { useRef, useState, useTransition } from 'react'
 import CheckoutField from '@/components/checkout/checkout-field'
 import CheckoutIcon from '@/components/checkout/checkout-icon'

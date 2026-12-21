@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   customsLines,
+  customsTotalPaise,
   indiaLocalTime,
   isDomesticCountry,
   missingHsCodeMessage,
@@ -22,6 +23,22 @@ describe('servesDestination', () => {
 })
 
 describe('customsLines', () => {
+  it('declares the invoice’s total exactly, splitting a line that does not divide', () => {
+    const line = { title: 'Pad', quantity: 3, unitPricePaise: 5000, hsCode: '392690' }
+    const lines = (customsPaise?: number) => {
+      const r = customsLines({ weightGrams: 900, lines: [{ ...line, customsPaise }] })
+      if (!r.ok) throw new Error('no HS code')
+      return r.lines
+    }
+    expect(lines()).toMatchObject([{ quantity: 3, unitPricePaise: 5000 }])
+    expect(lines(9999)).toMatchObject([{ quantity: 3, unitPricePaise: 3333 }])
+    expect(lines(10_000)).toMatchObject([
+      { quantity: 2, unitPricePaise: 3333, unitWeightGrams: 300 },
+      { quantity: 1, unitPricePaise: 3334, unitWeightGrams: 300 },
+    ])
+    expect(customsTotalPaise(lines(10_000))).toBe(10_000)
+  })
+
   it('normalises HS codes and splits the parcel weight over lines without their own', () => {
     const r = customsLines({
       weightGrams: 1000,

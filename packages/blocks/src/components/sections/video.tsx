@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { sizedCopy } from '../../sized-copy'
 import { videoEmbedUrl as embedUrl } from '../../video-url'
 import VideoEmbed from '../video-embed'
 
@@ -35,7 +36,7 @@ export default function Video({ heading, url, poster, empty, autoplay, loop }: P
         {url && !embed ? (
           <video
             src={url}
-            poster={poster.url || undefined}
+            poster={sizedCopy(poster, 1920) || undefined}
             controls
             autoPlay={autoplay}
             muted={autoplay}

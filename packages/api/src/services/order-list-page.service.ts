@@ -15,7 +15,7 @@ import {
 import { getRegistries } from '@commerce/core/registries'
 import { startOfDay } from '@commerce/dates'
 import type { StoreTx } from '@commerce/db'
-import { address, customer, media, order, orderLine, productMedia, variant } from '@commerce/db'
+import { address, customer, order, orderLine } from '@commerce/db'
 import {
   and,
   count,
@@ -32,6 +32,7 @@ import {
   type SQL,
   sql,
 } from 'drizzle-orm'
+import { firstLineImageSql } from './order-first-image'
 import { notDraft, type OrderListFilters, onHoldSql, orderListWhere } from './order-list-where'
 import { pendingUpiTile } from './order-views'
 
@@ -144,14 +145,7 @@ function orderRows(tx: StoreTx, input: OrderListPageInput) {
       shipPhone: sql<
         string | null
       >`(select a.phone from ${address} a where a.id = ${order.shippingAddressId})`,
-      firstLineImage: sql<string | null>`(
-        select coalesce(vm.url, (
-          select m.url from ${productMedia} pm join ${media} m on m.id = pm.media_id
-          where pm.product_id = v.product_id order by pm.position limit 1))
-        from ${orderLine} ol
-        join ${variant} v on v.id = ol.variant_id
-        left join ${media} vm on vm.id = v.media_id
-        where ol.order_id = ${order.id} order by ol.id limit 1)`,
+      firstLineImage: firstLineImageSql,
     })
     .from(order)
     .leftJoin(customer, eq(customer.id, order.customerId))

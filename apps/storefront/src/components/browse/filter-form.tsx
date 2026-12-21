@@ -1,14 +1,13 @@
 'use client'
 
 import { Icon, useFormatPaise } from '@commerce/blocks'
-import type { BrowseFacets } from '@commerce/core'
+import type { BrowseFacets, StorefrontFilterConfig } from '@commerce/core'
 import { type BrowseFilters, FILTER_PARAM, pickedValues } from '@commerce/core/browse'
 import {
   type FilterSource,
   type ResolvedFilterGroup,
   resolveFilterGroups,
-  type StorefrontFilterConfig,
-} from '@commerce/core/filter-config'
+} from '@commerce/core/filter-groups'
 import { useRouter } from 'next/navigation'
 import { useRef } from 'react'
 import { browseContent as copy } from '@/data/browse'

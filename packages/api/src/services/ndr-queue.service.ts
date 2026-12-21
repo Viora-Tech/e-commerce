@@ -5,7 +5,7 @@
  *        the app offers only actions the server would carry out.
  * WHERE: `shipments.listNdrQueue` (routers/shipments.ts) -> apps/merchant, Store > Shipments.
  */
-import { resolveShippingProviders, type ShippingRegistry } from '@commerce/core'
+import { connectedShippingProviders, type ShippingRegistry } from '@commerce/core'
 import { SHIPMENT_TAB_STATUSES } from '@commerce/core/shipment-tabs'
 import type { StoreTx } from '@commerce/db'
 import { address, customer, order, shipment } from '@commerce/db'
@@ -39,7 +39,7 @@ export async function listNdrQueue(
   input: { page: number; perPage: number },
 ) {
   const settings = await loadShippingSettings(tx, storeId)
-  const { providers } = resolveShippingProviders(registry, settings, secret)
+  const { providers } = connectedShippingProviders(registry, settings, secret)
   const where = and(
     eq(shipment.storeId, storeId),
     eq(shipment.ndrStatus, 'pending'),

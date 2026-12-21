@@ -1,5 +1,5 @@
 import { validateGstin } from '@commerce/core/gstin'
-import { lenientPhone } from '@commerce/core/phone'
+import { lenientPhone } from '@commerce/core/lenient-phone'
 import { z } from 'zod'
 import type { PrintableDocument } from './challan'
 import { DEFAULT_SERIES, pickSeries, SERIES_KINDS, SeriesSchema, seriesProblem } from './series'

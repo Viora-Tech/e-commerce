@@ -1,12 +1,13 @@
 /** SOURCE OF TRUTH: the Loyalty points app's storefront embeds and blocks — WHAT: the "Loyalty widget" and "Referral pop-up" app embeds (theme editor → App embeds) and the "Points on product" and "Redeem in cart" app blocks, with their settings / WHY: the manifest (`app.ts`) and the admin editor's client-safe mirror (`commerce.blocks.config.ts`) attach the same arrays; no database import here, so the editor's browser bundle can import it (`@commerce/core/loyalty-blocks`) */
+
 import {
-  LOYALTY_WIDGET_DEFAULTS,
   LoyaltyCartRedeem,
   LoyaltyLauncher,
   LoyaltyPricePoints,
   LoyaltyProductPoints,
   LoyaltyReferralPopup,
-} from '@commerce/blocks/loyalty'
+} from '@commerce/blocks/app-parts'
+import { LOYALTY_WIDGET_DEFAULTS } from '@commerce/blocks/loyalty'
 import type { AppBlockDefinition, AppEmbedDefinition } from '@commerce/plugins'
 import { LOYALTY_APP_ID } from './settings'
 

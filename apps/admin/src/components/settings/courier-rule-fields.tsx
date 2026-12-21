@@ -17,6 +17,7 @@ import AppStoreLink from '@/components/apps/app-store-link'
 import DataCard from '@/components/layout/data-card'
 import EmptyState from '@/components/layout/empty-state'
 import Link from '@/components/layout/link'
+import { courierSwitchContent } from '@/data/courier-switch'
 import { shippingSettingsContent } from '@/data/shipping'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
@@ -24,6 +25,8 @@ import { routes } from '@/lib/routes'
 
 type CourierRuleFieldsProps = {
   value: CourierRuleSettings | undefined
+  /** Couriers switched off: still pickable (the choice is kept), shown as Off. */
+  inactive: readonly string[]
   onChange: (next: CourierRuleSettings) => void
 }
 
@@ -43,9 +46,10 @@ function modeOf(value: CourierRuleSettings | undefined): CourierRuleSettings['mo
 /** The store's default-courier rule, in Settings → Shipping. Self-fetches which couriers are
  *  actually connected (Settings → Shipping's own couriers plus any app-only courier like
  *  Shiprocket) so the "always use" and "by state" pickers only offer real choices. */
-export default function CourierRuleFields({ value, onChange }: CourierRuleFieldsProps) {
+export default function CourierRuleFields({ value, inactive, onChange }: CourierRuleFieldsProps) {
   // Hooks
   const { courierRule: copy } = useCopy(shippingSettingsContent)
+  const switches = useCopy(courierSwitchContent)
   const [couriers, setCouriers] = useState<Courier[] | null>(null)
 
   useEffect(() => {
@@ -96,7 +100,10 @@ export default function CourierRuleFields({ value, onChange }: CourierRuleFields
   const preferredId = value?.mode === 'preferred' ? value.providerId : ''
   const zones = value?.mode === 'per_zone' ? value.zones : []
   const fallback = value?.mode === 'per_zone' ? value.fallback : 'cheapest'
-  const courierItems = (couriers ?? []).map((c) => ({ value: c.id, label: c.label }))
+  const courierItems = (couriers ?? []).map((c) => ({
+    value: c.id,
+    label: inactive.includes(c.id) ? switches.namedOff(c.label) : c.label,
+  }))
 
   return (
     <DataCard title={copy.heading}>

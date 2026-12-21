@@ -1,7 +1,7 @@
+import { KitAccordionRows } from '@commerce/blocks/parts'
 import type { FaqIcon } from '../../sections/faq-fields'
 import { asSlot } from '../../slot-types'
 import { ACCORDION } from './accordion-styles'
-import KitAccordionRows from './kit-accordion-rows'
 
 export type KitAccordionProps = {
   id?: string | undefined

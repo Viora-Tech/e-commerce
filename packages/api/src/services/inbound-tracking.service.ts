@@ -1,5 +1,5 @@
 /** SOURCE OF TRUTH: refreshInboundTracking — WHAT: reads an inbound shipment's expected delivery date from its carrier's tracking (FedEx, DHL Express, Blue Dart, Delhivery when connected as a shipping app) / WHY: the merchant pastes a tracking number and the arrival date fills itself */
-import { parseShippingSettings, shippingProviderById } from '@commerce/core'
+import { connectedProviderById, parseShippingSettings } from '@commerce/core'
 import { inboundTrackingCourier } from '@commerce/core/inventory'
 import { inboundShipment, type StoreTx, store } from '@commerce/db'
 import type { ShippingRegistry } from '@commerce/shipping'
@@ -39,7 +39,7 @@ export async function refreshInboundTracking(
   const courier = inboundTrackingCourier(row.carrier)
   if (!courier) return { ok: false, reason: 'unsupported', carrier: row.carrier }
   const [s] = await tx.select({ shipping: store.shipping }).from(store).where(eq(store.id, storeId))
-  const provider = shippingProviderById(
+  const provider = connectedProviderById(
     registry,
     parseShippingSettings(s?.shipping),
     secret,

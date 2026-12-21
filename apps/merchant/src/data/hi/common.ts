@@ -15,6 +15,10 @@ export const commonHi: Overlay<typeof commonCopy> = {
   search: 'खोजें',
   back: 'वापस',
   cancel: 'रद्द करें',
+  more: 'और',
+  close: 'बंद करें',
+  openBrowser: 'ब्राउज़र में खोलें',
+  noBrowser: 'यह इस फ़ोन पर नहीं खुल सका।',
   retry: 'फिर से कोशिश करें',
   loadFailed: 'यह लोड नहीं हो सका। अपना इंटरनेट देखें।',
 }

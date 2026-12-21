@@ -1,3 +1,4 @@
 .next
 next-env.d.ts
 .env.local
+/src/lib/page-styles/data.generated.mjs

@@ -12,6 +12,7 @@ import { THEME_PREVIEW_PARAM } from '@commerce/core/theme-preview'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import CheckoutPreview from '@/components/checkout/checkout-preview'
+import PageStyles from '@/components/theme/page-styles'
 import { checkoutPreviewCart } from '@/lib/checkout-preview-cart'
 import { liveLiquidLogoUrl } from '@/lib/inbox-logo'
 import { storeCheckoutMethods, storePaymentMethodRules } from '@/lib/payments'
@@ -64,22 +65,25 @@ export default async function CheckoutPreviewPage({ params, searchParams }: Prop
   const adminOrigin = new URL(loadEnv(process.env).ADMIN_URL).origin
 
   return (
-    <CheckoutPreview
-      adminOrigin={adminOrigin}
-      themeLogoUrl={themeLogoUrl}
-      form={{
-        cart,
-        methods,
-        discount: null,
-        settings,
-        policies,
-        look: { ...look, logoUrl: look.logoUrl ?? themeLogoUrl },
-        methodRules,
-        countries,
-        defaultCountry: 'IN',
-        text: checkoutTextFor(settings.content, 'en'),
-        signIn: { methods: signIn.methods, checkout: 'guest', options: signIn.options },
-      }}
-    />
+    <>
+      <PageStyles page="page:checkout-preview" />
+      <CheckoutPreview
+        adminOrigin={adminOrigin}
+        themeLogoUrl={themeLogoUrl}
+        form={{
+          cart,
+          methods,
+          discount: null,
+          settings,
+          policies,
+          look: { ...look, logoUrl: look.logoUrl ?? themeLogoUrl },
+          methodRules,
+          countries,
+          defaultCountry: 'IN',
+          text: checkoutTextFor(settings.content, 'en'),
+          signIn: { methods: signIn.methods, checkout: 'guest', options: signIn.options },
+        }}
+      />
+    </>
   )
 }

@@ -43,8 +43,10 @@ export type VariantInput = {
   packageHeightCm?: number | null | undefined
   /** The box above is the variant's own (#1517); false follows the product's Package. Undefined leaves it. */
   boxOwn?: boolean | undefined
-  /** Absolute on-hand count when the merchant edits it inline. */
+  /** Absolute on-hand count: imports, and a new variant's first count. */
   onHand?: number | undefined
+  /** Units to add to (or take from) on hand; wins over `onHand` on a saved variant. */
+  stockDelta?: number | undefined
   /** The variant's main image; mirrors `mediaIds[0]` when both are sent. */
   mediaId?: string | null | undefined
   /** The variant's images in order (first = main). Left out keeps the list behind `mediaId`. */

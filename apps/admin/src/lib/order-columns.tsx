@@ -109,9 +109,9 @@ export function orderColumns(
       sortRank: 1,
       hideable: false,
       className: 'w-[7%]',
-      minWidth: 6,
+      minWidth: 7,
       render: (o) => (
-        <span className="inline-flex items-center gap-1.5">
+        <span className="flex flex-col items-start gap-0.5">
           {/* Cancelled reads as gone at a glance, like Shopify's struck-through rows (audit #6). */}
           {/* A real link (#1008): middle-click and Ctrl-click open the order in a new tab. */}
           <Link
@@ -125,6 +125,7 @@ export function orderColumns(
           >
             #{o.number}
           </Link>
+          {/* Chips go under the number: beside it they ran over the customer (21 Dec 2026). */}
           {o.archivedAt ? <StatusChip>{copy.archivedChip}</StatusChip> : null}
           {o.isTest ? (
             <span title={copy.testChipHint}>

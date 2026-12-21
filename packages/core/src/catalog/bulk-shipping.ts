@@ -46,6 +46,8 @@ export async function bulkSetShipping(
       .select({ shipping: store.shipping })
       .from(store)
       .where(eq(store.id, storeId))
+      // Waits for a package being deleted right now (shipping/packages.ts), then sees it is gone.
+      .for('share')
     const boxes = parseShippingSettings(s?.shipping).boxPresets
     if (!boxes.some((b) => b.id === action.boxPresetId)) {
       throw new CommerceError('box_not_found', 'That box is not in Settings › Shipping.', {

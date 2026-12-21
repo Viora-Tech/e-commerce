@@ -1,4 +1,4 @@
-import { ArrowRight } from 'lucide-react-native'
+import { ArrowUpRight, Check } from 'lucide-react-native'
 import { Text, View } from 'react-native'
 import { useTheme } from '@/hooks/use-theme'
 import { CARD_PRESS_SCALE } from '@/lib/motion'
@@ -13,7 +13,7 @@ type NextStepCardProps = {
   onPress?: () => void
 }
 
-/** The black "Next step" card at the foot of Home (Figma V2), with its round go button. */
+/** The black "Next step" card of Home (Figma V3), with its round go button; a tick when all is done. */
 export default function NextStepCard({ eyebrow, title, body, onPress }: NextStepCardProps) {
   // Hooks
   const { colors } = useTheme()
@@ -36,9 +36,13 @@ export default function NextStepCard({ eyebrow, title, body, onPress }: NextStep
           </View>
           {onPress ? (
             <View className="size-12 items-center justify-center rounded-full bg-night-accent">
-              <ArrowRight size={20} color={colors['on-night-accent']} strokeWidth={ICON_STROKE} />
+              <ArrowUpRight size={20} color={colors['on-night-accent']} strokeWidth={ICON_STROKE} />
             </View>
-          ) : null}
+          ) : (
+            <View className="size-12 items-center justify-center rounded-full bg-night-line">
+              <Check size={20} color={colors['on-night']} strokeWidth={ICON_STROKE} />
+            </View>
+          )}
         </View>
       </TrayCard>
     </PressScale>

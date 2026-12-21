@@ -8,9 +8,9 @@ import PageHeader from '@/components/layout/page-header'
 import StatusLabel from '@/components/status/status-label'
 import { productFormContent } from '@/data/product-form'
 import { productPageContent } from '@/data/product-page'
-import { useCopy } from '@/hooks/use-copy'
+import { useCopy, useFormat } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'
-import { type LoadedProduct, type ProductFormState, stockOf } from './form-state'
+import { availableIn, type LoadedProduct, type ProductFormState } from './form-state'
 
 type ProductHeaderProps = {
   product: LoadedProduct | null
@@ -52,6 +52,7 @@ export default function ProductHeader({
   // Hooks
   const copy = useCopy(productFormContent)
   const pageCopy = useCopy(productPageContent)
+  const fmt = useFormat()
 
   // Render logic
   const s = copy.summary
@@ -62,7 +63,7 @@ export default function ProductHeader({
       {copy.saveBar.save}
     </Button>
   )
-  // The list counts what is free to sell; say what orders hold so the two numbers agree.
+  // Free to sell, as in the products list, and what orders hold of the stock.
   const held = (product?.variants ?? []).reduce(
     (n, v) => n + (v.trackInventory ? Math.max(0, v.reserved ?? 0) : 0),
     0,
@@ -71,7 +72,7 @@ export default function ProductHeader({
     ? [
         single ? s.noOptions : s.variants(form.variants.length),
         // A gift card is a voucher: never stocked, so no "0 in stock" (audit #193).
-        product.isGiftCard ? null : s.inStock(stockOf(form.variants)),
+        product.isGiftCard ? null : s.available(fmt.number(availableIn(form.variants))),
         held > 0 ? s.held(held) : null,
         s.typeBy(form.productType || null, form.vendor || null),
       ]

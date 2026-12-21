@@ -1,6 +1,6 @@
 /** SOURCE OF TRUTH: the checkout phone code's rules for the form — WHAT: filling in the last order's address, telling it from what the shopper typed, what may be kept in the browser, and which step the email belongs to / WHY: an address that came with a code must never be written to browser storage, and must go when the number changes */
-import { normaliseMobile } from '@commerce/core/accounts'
-import { type NameFormat, splitFullName } from '@commerce/core/checkout-settings'
+import { normaliseMobile } from '@commerce/core/account-patterns'
+import { type NameFormat, splitFullName } from '@commerce/core/checkout-rules'
 import { addressForCountry, type CheckoutFormState } from './checkout-form-state'
 import type { CheckoutPhoneSetup } from './checkout-phone-result'
 import type { CheckoutFieldKey } from './checkout-validation'

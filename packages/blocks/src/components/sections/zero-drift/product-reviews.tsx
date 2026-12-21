@@ -1,9 +1,9 @@
 // Port of sections/product-reviews.liquid: a quote-marked heading over the reviews panel. With the
 // Reviews app installed the panel holds its widget (summary, reviews, write a review); without it,
 // the merchant's empty-state text.
+import { ReviewsWidget } from '@commerce/blocks/parts'
 import type { ReactNode } from 'react'
 import type { ReviewsWidgetContext } from '../../../types'
-import ReviewsWidget from '../../reviews/reviews-widget'
 import RichCopy from '../../rich-copy'
 
 type ProductReviewsProps = {

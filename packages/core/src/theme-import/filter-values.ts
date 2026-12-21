@@ -167,7 +167,10 @@ export function imageUrl(value: unknown, named: Named): ImageUrl | string {
   const width = named.width ? Number(named.width) : null
   const height = named.height ? Number(named.height) : null
   const image = imageOf(value)
-  return new ImageUrl(width && image ? image.urlFor(width) : src, image, width, height)
+  // No width asked is the whole picture: its WebP copy at the original's own width when there is
+  // one (as Shopify serves WebP whatever the file), else the original. A height alone is as before.
+  const wanted = width ?? (height ? null : (image?.width ?? null))
+  return new ImageUrl(wanted && image ? image.urlFor(wanted) : src, image, width, height)
 }
 
 /** Shopify's old named sizes for `img_url`, by width. */

@@ -6,8 +6,15 @@
 import { canHoldFulfillment } from '@commerce/core/order-edit-rules'
 import { UNFULFILLED_STATUSES, UNPAID_PAYMENT_STATUSES } from '@commerce/core/order-status'
 import { SHIPMENT_TAB_STATUSES } from '@commerce/core/shipment-tabs'
+import { waitsForYes } from './order-status'
 
-export type OrderAction = 'hold' | 'release' | 'cancelShipment' | 'sendBack' | 'pickup'
+export type OrderAction =
+  | 'confirmCod'
+  | 'hold'
+  | 'release'
+  | 'cancelShipment'
+  | 'sendBack'
+  | 'pickup'
 
 type OrderFacts = {
   status: string
@@ -15,6 +22,8 @@ type OrderFacts = {
   fulfillmentStatus: string
   paymentStatus: string
   paymentMethod: string | null
+  /** The COD & RTO app's answer so far. */
+  codVerification?: string | null
   hold: object | null
   shipment: {
     status: string
@@ -38,10 +47,18 @@ export function canCreateShipment(o: OrderFacts): boolean {
   )
 }
 
+type MayDo = { fulfil: boolean; write: boolean }
+
 /** The menu's actions, quiet ones first; the two that undo a booking last. */
-export function orderActions(o: OrderFacts): OrderAction[] {
+export function orderActions(
+  o: OrderFacts,
+  may: MayDo = { fulfil: true, write: true },
+): OrderAction[] {
   const out: OrderAction[] = []
   const s = o.shipment
+  const open = o.status === 'open' && has(UNFULFILLED_STATUSES, o.fulfillmentStatus)
+  if (may.write && open && waitsForYes(o.codVerification)) out.push('confirmCod')
+  if (!may.fulfil) return out
   // A parcel sharing another order's box is handled from the order it was booked for.
   const own = s !== null && !s.sameBoxAs
   if (own && s.canRequestPickup) out.push('pickup')

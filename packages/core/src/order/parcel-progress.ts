@@ -11,6 +11,7 @@ import { fulfillmentOrder, type StoreTx, shipment } from '@commerce/db'
 import { and, desc, eq, inArray } from 'drizzle-orm'
 import type { ShippingRegistry } from '../shipping/settings'
 import { type LineAvailability, linesAvailability } from './parcel-availability'
+import { joinableParcelIds } from './parcel-join'
 import type { ParcelView } from './parcel-view'
 
 export type PartShippingParcel = {
@@ -49,6 +50,8 @@ export type PartShipping = {
   /** The latest time the customer was told the order ships in parts; null when never. */
   customerToldAt: Date | null
   parcels: PartShippingParcel[]
+  /** The parcels "Ship together" can join now (parcel-join.ts); null when fewer than two can. */
+  shipTogether: string[] | null
 }
 
 const expectedDateOf = (tracking: unknown): string | null => {
@@ -103,6 +106,7 @@ export async function orderPartShipping(
     .sort((a, b) => b.getTime() - a.getTime())[0]
   return {
     customerToldAt: toldAt ?? null,
+    shipTogether: await joinableParcelIds(tx, orderId),
     parcels: live.map((p) => {
       const label = labels.find(
         (l) => l.parcelId === p.id && l.status !== 'cancelled' && l.status !== 'rto',

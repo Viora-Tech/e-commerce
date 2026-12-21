@@ -378,8 +378,9 @@ export const productsRouter = {
     ),
 
   /**
-   * Patch one variant: price, MRP, SKU, stock, hide it on the storefront (`hiddenOnStore`), or
-   * say whether it is a physical product (`requiresShipping`).
+   * Patch one variant: price, MRP, SKU, units on hand (`onHand`, before what orders hold is taken
+   * off; `inventory.edit` changes what is available), hide it on the storefront
+   * (`hiddenOnStore`), or say whether it is a physical product (`requiresShipping`).
    */
   updateVariant: can(permissions.INVENTORY_WRITE)
     .input(

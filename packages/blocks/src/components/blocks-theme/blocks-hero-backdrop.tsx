@@ -1,5 +1,8 @@
+import { BACKDROP_SIZES, type SizedImage } from '../../sized-copy'
+import Picture from '../picture'
+
 export type BlocksHeroBackdropProps = {
-  image?: { url?: string | undefined; alt?: string | undefined } | undefined
+  image?: SizedImage | undefined
   /** A video file link (MP4 or WebM); plays muted on a loop over the image. */
   video?: string | undefined
   /** How dark the overlay over the picture is, 0 to 90 (per cent). */
@@ -40,18 +43,21 @@ export default function BlocksHeroBackdrop({
   return (
     <div className="absolute inset-0 overflow-hidden">
       {url ? (
-        <img
-          src={url}
+        <Picture
+          image={{ url, alt, variants: image?.variants }}
           alt={alt}
-          aria-hidden={alt ? undefined : true}
-          loading={lazy ? 'lazy' : undefined}
+          ariaHidden={alt ? undefined : true}
+          fill
+          placeholder={false}
+          loading={lazy ? 'lazy' : 'eager'}
+          sizes={BACKDROP_SIZES}
           className="size-full object-cover"
         />
       ) : null}
       {src ? (
         <video
           src={src}
-          poster={url || undefined}
+          // No `poster`: the picture is right under it, and a second address would load it twice.
           autoPlay
           muted
           loop
