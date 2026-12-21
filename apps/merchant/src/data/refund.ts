@@ -41,7 +41,7 @@ export const refundCopy = {
   },
   method: 'How did you pay it?',
   reason: 'Reason',
-  reasons: { damaged: 'Damaged', wrong: 'Wrong item', other: 'Other' },
+  reasons: { none: 'No reason', damaged: 'Damaged', wrong: 'Wrong item', other: 'Other' },
   reasonNote: 'What happened?',
   reasonPlaceholder: 'Optional. Saved on the order.',
   action: 'Refund {amount}',

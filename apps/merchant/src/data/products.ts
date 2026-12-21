@@ -13,7 +13,7 @@ export const productsCopy = {
     title: 'New product',
     body: 'It is saved as a draft, so shoppers do not see it. Add photos and stock next.',
     name: 'Name',
-    namePlaceholder: 'Cotton kurta, blue',
+    namePlaceholder: 'Wireless mouse, black',
     price: 'Selling price',
     confirm: 'Add product',
     unsure: 'No answer from the server. Close this and look under Draft before you add it again.',

@@ -10,9 +10,9 @@ import { money } from '@/lib/format'
 import type { RefundPayment, RefundWay } from '@/lib/refund-plan'
 import { type RefundReason, wayHint, wayLabel } from '@/lib/refund-words'
 import type { HandMethod } from '@/lib/return-types'
-import ChoiceChips from './choice-chips'
 import Divider from './divider'
 import NoteField from './note-field'
+import PickField from './pick-field'
 import TrayCard from './tray-card'
 
 type RefundWayCardProps = {
@@ -31,7 +31,8 @@ type RefundWayCardProps = {
 }
 
 const METHODS: HandMethod[] = ['upi', 'bank_transfer', 'cash', 'cheque', 'other']
-const REASONS = ['damaged', 'wrong', 'other'] as const
+/** `none` first: a reason is not asked for. */
+const REASONS = ['none', 'damaged', 'wrong', 'other'] as const
 
 /** Where the money goes and why (Figma V2): only the ways the server allows for this payment. */
 export default function RefundWayCard({
@@ -57,7 +58,7 @@ export default function RefundWayCard({
     <TrayCard gapClass="gap-3.5">
       {payments.length > 1 ? (
         <>
-          <ChoiceChips
+          <PickField
             label={copy.payments}
             options={payments.map((p) => ({
               value: p.id,
@@ -71,7 +72,7 @@ export default function RefundWayCard({
         </>
       ) : null}
       <View className="gap-2.5">
-        <ChoiceChips
+        <PickField
           label={copy.way}
           options={ways.map((w) => ({
             value: w,
@@ -85,7 +86,7 @@ export default function RefundWayCard({
         </Text>
       </View>
       {way === 'manual' ? (
-        <ChoiceChips
+        <PickField
           label={copy.method}
           options={METHODS.map((value) => ({ value, label: act.refundSheet.methods[value] }))}
           value={method}
@@ -93,12 +94,11 @@ export default function RefundWayCard({
         />
       ) : null}
       <Divider />
-      <ChoiceChips<RefundReason>
+      <PickField<RefundReason>
         label={copy.reason}
         options={REASONS.map((value) => ({ value, label: copy.reasons[value] }))}
         value={reason}
-        // A second tap takes the answer back: a reason is not asked for.
-        onChange={(next) => onReason(next === reason ? 'none' : next)}
+        onChange={onReason}
       />
       {reason === 'other' ? (
         <NoteField
