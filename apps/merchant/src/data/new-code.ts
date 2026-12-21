@@ -48,7 +48,7 @@ export const newCodeCopy = {
     title: 'New product',
     sub: 'It stays a draft until you finish it',
     name: 'Name',
-    namePlaceholder: 'Cotton kurta, blue',
+    namePlaceholder: 'Wireless mouse, black',
     price: 'Selling price',
     barcode: 'Barcode, already added',
     serial: 'Serial number, saved next',

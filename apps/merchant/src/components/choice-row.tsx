@@ -42,7 +42,7 @@ export default function ChoiceRow({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      className={`flex-row items-center gap-3 rounded-field py-3 pl-3 pr-2.5 active:bg-chip ${grey ? 'bg-chip' : ''}`}
+      className={`flex-row items-center gap-3 rounded-field px-3 py-3 active:bg-chip ${grey ? 'bg-chip' : ''}`}
     >
       <IconTile icon={icon} tone={grey ? 'plain' : 'quiet'} />
       <View className="min-w-0 flex-1 gap-0.5">

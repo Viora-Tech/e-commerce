@@ -1,4 +1,5 @@
 import * as Haptics from 'expo-haptics'
+import { Platform } from 'react-native'
 import { Easing, FadeIn } from 'react-native-reanimated'
 
 /**
@@ -39,6 +40,14 @@ const SHEET_AWAY_MS = 320
 /** Runs once the sheet is gone: iOS drops a share panel that is asked for while a sheet closes. */
 export function afterSheet(run: () => void): void {
   setTimeout(run, SHEET_AWAY_MS)
+}
+
+/**
+ * For a sheet that also runs it from `onGone`: an iPhone still closing the sheet drops a share
+ * panel without a word, so there this is only the late safety net.
+ */
+export function afterSheetGone(run: () => void): void {
+  setTimeout(run, Platform.OS === 'ios' ? 1000 : SHEET_AWAY_MS)
 }
 
 /** Numbers counting up to a new value. */

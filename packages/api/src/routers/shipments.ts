@@ -33,11 +33,9 @@ import {
   SHIPMENT_NDR_STATUSES,
   shipmentCounts,
 } from '../services/shipments-workspace.service'
-import {
-  editShipmentTracking,
-  shipmentDetails,
-  shipmentLabelFile,
-} from '../services/shipping.service'
+import { shipmentDetails, shipmentLabelFile } from '../services/shipping.service'
+import { editShipmentTracking } from '../services/track-now'
+import { courierArgs } from './courier-args'
 import { lineSerialsInput } from './serial-input'
 import { courierChargeProcedures } from './shipments-charges'
 import { courierAppProcedures, pickupTime } from './shipments-courier'
@@ -435,16 +433,9 @@ export const shipmentsRouter = {
       }),
     )
     .handler(async ({ context, input }) => {
-      const { shipping } = await storeRegistries(context.tx, context.scope.storeId)
+      const args = await courierArgs(context)
       const { shipmentId, ...edit } = input
-      return editShipmentTracking(
-        context.tx,
-        context.scope.storeId,
-        shipping,
-        shipmentId,
-        edit,
-        context.session.user.email,
-      )
+      return editShipmentTracking(...args, shipmentId, edit, context.session.user.email)
     }),
 
   /**

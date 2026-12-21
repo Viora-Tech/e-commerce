@@ -1,10 +1,10 @@
 import { Ellipsis, type LucideIcon } from 'lucide-react-native'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Text } from 'react-native'
 import { commonCopy } from '@/data/common'
 import { commonHi } from '@/data/hi/common'
 import { useCopy } from '@/lib/copy'
-import { afterSheet } from '@/lib/motion'
+import { afterSheetGone } from '@/lib/motion'
 import BottomSheet from './bottom-sheet'
 import IconButton from './icon-button'
 import MenuItem from './menu-item'
@@ -25,11 +25,19 @@ export default function HeaderMenu({ title, items }: HeaderMenuProps) {
   // Hooks
   const copy = useCopy(commonCopy, commonHi)
   const [open, setOpen] = useState(false)
+  const next = useRef<(() => void) | null>(null)
 
   // Event handlers
+  /** Once: the sheet says it is gone, or the wait is over, whichever comes first. */
+  const runNext = () => {
+    const run = next.current
+    next.current = null
+    run?.()
+  }
   const handlePick = (onPress: () => void) => () => {
+    next.current = onPress
     setOpen(false)
-    afterSheet(onPress)
+    afterSheetGone(runNext)
   }
 
   // Early returns
@@ -38,7 +46,7 @@ export default function HeaderMenu({ title, items }: HeaderMenuProps) {
   return (
     <>
       <IconButton icon={Ellipsis} label={copy.more} onPress={() => setOpen(true)} />
-      <BottomSheet open={open} onClose={() => setOpen(false)}>
+      <BottomSheet open={open} onClose={() => setOpen(false)} onGone={runNext}>
         <Text
           accessibilityRole="header"
           numberOfLines={2}

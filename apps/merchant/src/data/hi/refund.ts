@@ -38,7 +38,7 @@ export const refundHi: Overlay<typeof refundCopy> = {
   },
   method: 'आपने कैसे दिए?',
   reason: 'वजह',
-  reasons: { damaged: 'टूटा हुआ', wrong: 'गलत सामान', other: 'दूसरी' },
+  reasons: { none: 'कोई कारण नहीं', damaged: 'टूटा हुआ', wrong: 'गलत सामान', other: 'दूसरी' },
   reasonNote: 'क्या हुआ?',
   reasonPlaceholder: 'ज़रूरी नहीं। ऑर्डर पर लिखा रहेगा।',
   action: '{amount} रिफ़ंड करें',

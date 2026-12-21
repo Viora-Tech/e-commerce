@@ -12,6 +12,8 @@ type BottomSheetProps = {
   busy?: boolean
   children: ReactNode
   onClose: () => void
+  /** iPhone only: the sheet is really off the screen. */
+  onGone?: () => void
 }
 
 /** Lifts the panel above the keyboard; a panel taller than what is left scrolls. */
@@ -23,7 +25,13 @@ const BODY = { flexGrow: 0, flexShrink: 1 } as const
 const RISE = SlideInDown.duration(300).easing(EASE_OUT)
 
 /** The panel that rises from the bottom over a dimmed page (confirm, menus, pickup). */
-export default function BottomSheet({ open, busy = false, children, onClose }: BottomSheetProps) {
+export default function BottomSheet({
+  open,
+  busy = false,
+  children,
+  onClose,
+  onGone,
+}: BottomSheetProps) {
   // Hooks
   const copy = useCopy(commonCopy, commonHi)
 
@@ -39,6 +47,7 @@ export default function BottomSheet({ open, busy = false, children, onClose }: B
       statusBarTranslucent
       animationType="fade"
       onRequestClose={handleClose}
+      onDismiss={onGone}
     >
       <KeyboardAvoidingView behavior="padding" style={STAGE}>
         <Pressable

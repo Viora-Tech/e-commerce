@@ -50,7 +50,7 @@ export const newCodeHi: Overlay<typeof newCodeCopy> = {
     title: 'नया प्रोडक्ट',
     sub: 'पूरा करने तक यह ड्राफ़्ट रहेगा',
     name: 'नाम',
-    namePlaceholder: 'कॉटन कुर्ता, नीला',
+    namePlaceholder: 'वायरलेस माउस, काला',
     price: 'बिक्री कीमत',
     barcode: 'बारकोड, पहले से जुड़ा है',
     serial: 'सीरियल नंबर, आगे सेव होगा',

@@ -60,6 +60,7 @@ import {
   returnStoreShipmentToBooked,
   sendBackStoreShipment,
 } from '../services/shipping.service'
+import { trackNow } from '../services/track-now'
 import { courierArgs } from './courier-args'
 import { assertNotImported } from './imported-order'
 import { orderContactRoutes } from './order-contact'
@@ -233,11 +234,13 @@ export const ordersRouter = {
           ? await connectedCourierApp(tx, scope.storeId, shipping, settingsSecret(), courier)
           : undefined)
       // order.fulfilled is written by the recompute inside, on the last unit packed.
-      return fulfilOrder(tx, scope.storeId, {
+      const packed = await fulfilOrder(tx, scope.storeId, {
         ...input,
         providerId,
         serials: packSerials(context, input.serials),
       })
+      if (waybill) await trackNow(tx, scope.storeId, shipping, settingsSecret(), packed.shipmentId)
+      return packed
     }),
 
   /** Record money collected outside a gateway; the order becomes paid. */
