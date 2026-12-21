@@ -1,6 +1,6 @@
 import { Text, View } from '@react-pdf/renderer'
 import type { PrintableDocument } from '../challan'
-import { formatRate, formatRupees } from '../money'
+import { formatRate } from '../money'
 import { type Column, itemColumns } from './parts'
 import { INK, MUTED, type Palette, RULE, track } from './polish-style'
 import type { TemplateView } from './view'
@@ -21,7 +21,7 @@ const WIDTHS: Record<string, number> = {
   amount: 63,
 }
 
-/** The shared columns, re-weighted to the frame and with rupee amounts. */
+/** The shared columns, re-weighted to the frame and with currency signs. */
 function polishColumns(doc: PrintableDocument, view: TemplateView): Column[] {
   const renamedPrice = view.config.labels.price
   const cols = itemColumns(doc, view).map((c) => {
@@ -32,20 +32,20 @@ function polishColumns(doc: PrintableDocument, view: TemplateView): Column[] {
         ...base,
         label: renamedPrice || 'Rate',
         render: (l: PrintableDocument['lines'][number]) =>
-          l.quantity === 0 ? '-' : formatRupees(l.unitPricePaise),
+          l.quantity === 0 ? '-' : view.cell(l.unitPricePaise),
       }
     }
     if (c.key === 'disc') {
       return {
         ...base,
         render: (l: PrintableDocument['lines'][number]) =>
-          l.discountPaise ? formatRupees(l.discountPaise) : '-',
+          l.discountPaise ? view.cell(l.discountPaise) : '-',
       }
     }
     if (c.key === 'taxable') {
       return {
         ...base,
-        render: (l: PrintableDocument['lines'][number]) => formatRupees(l.taxablePaise),
+        render: (l: PrintableDocument['lines'][number]) => view.cell(l.taxablePaise),
       }
     }
     if (c.key === 'gst') {
@@ -53,13 +53,13 @@ function polishColumns(doc: PrintableDocument, view: TemplateView): Column[] {
         ...base,
         label: 'GST',
         render: (l: PrintableDocument['lines'][number]) =>
-          formatRupees(l.cgstPaise + l.sgstPaise + l.igstPaise),
+          view.cell(l.cgstPaise + l.sgstPaise + l.igstPaise),
       }
     }
     if (c.key === 'amount') {
       return {
         ...base,
-        render: (l: PrintableDocument['lines'][number]) => formatRupees(l.totalPaise),
+        render: (l: PrintableDocument['lines'][number]) => view.cell(l.totalPaise),
       }
     }
     return base
@@ -156,7 +156,15 @@ export function ItemTable({
 }
 
 /** HSN-wise taxable value and tax, in the frame's rounded box. */
-export function HsnTable({ doc, p }: { doc: PrintableDocument; p: Palette }) {
+export function HsnTable({
+  doc,
+  view,
+  p,
+}: {
+  doc: PrintableDocument
+  view: TemplateView
+  p: Palette
+}) {
   const inter = doc.interState
   const head = inter
     ? ['HSN', 'Taxable', 'IGST %', 'IGST']
@@ -196,18 +204,13 @@ export function HsnTable({ doc, p }: { doc: PrintableDocument; p: Palette }) {
       </View>
       {doc.hsnSummary.map((r) => {
         const values = inter
-          ? [
-              r.hsn,
-              formatRupees(r.taxablePaise),
-              formatRate(r.ratePercent),
-              formatRupees(r.igstPaise),
-            ]
+          ? [r.hsn, view.cell(r.taxablePaise), formatRate(r.ratePercent), view.cell(r.igstPaise)]
           : [
               r.hsn,
-              formatRupees(r.taxablePaise),
+              view.cell(r.taxablePaise),
               formatRate(r.ratePercent),
-              formatRupees(r.cgstPaise),
-              formatRupees(r.sgstPaise),
+              view.cell(r.cgstPaise),
+              view.cell(r.sgstPaise),
             ]
         return (
           <View

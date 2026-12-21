@@ -20,9 +20,10 @@ const FOOTER_SPACE = 44
 export default function PolishTemplate(
   props: TemplateProps & { fontFamily: string[]; layout?: PolishLayout },
 ) {
-  const { doc, settings, assets, fontFamily, layout = 'left' } = props
+  const { settings, assets, fontFamily, layout = 'left' } = props
   const plain = layout === 'minimal'
   const view = templateView(props)
+  const { doc } = view
   const p = palette(view.accent)
   // The frame says "Computer-generated invoice"; other documents keep their own name.
   const footerTitle = view.title.replace(/^tax /i, '').toLowerCase()

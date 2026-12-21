@@ -2,6 +2,7 @@ import { Image, Text, View } from '@react-pdf/renderer'
 import type { PrintableDocument } from '../challan'
 import { formatRupees } from '../money'
 import type { InvoiceSettings } from '../settings'
+import { RupeeNote } from './parts'
 import type { PolishLayout } from './polish-band'
 import { Eyebrow } from './polish-head'
 import { HsnTable } from './polish-items'
@@ -76,11 +77,11 @@ export function rupeeRows(doc: PrintableDocument, view: TemplateView) {
   const rows: { label: string; value: string }[] = []
   const goods = doc.lines.filter((l) => !l.charge)
   const charges = doc.lines.filter((l) => l.charge)
-  rows.push({ label: 'Subtotal', value: formatRupees(goods.reduce((a, l) => a + l.grossPaise, 0)) })
+  rows.push({ label: 'Subtotal', value: view.money(goods.reduce((a, l) => a + l.grossPaise, 0)) })
   if (view.fields.discount && t.discountPaise > 0) {
     rows.push({
       label: doc.discountLabel ? `Discount (${doc.discountLabel})` : 'Discount',
-      value: `−${formatRupees(t.discountPaise)}`,
+      value: `−${view.money(t.discountPaise)}`,
     })
   }
   const shipping = charges.filter((l) => l.description.startsWith('Shipping'))
@@ -91,17 +92,17 @@ export function rupeeRows(doc: PrintableDocument, view: TemplateView) {
     const label = l.description.startsWith('Shipping charges')
       ? l.description.replace('Shipping charges', 'Shipping')
       : l.description
-    rows.push({ label, value: formatRupees(l.grossPaise) })
+    rows.push({ label, value: view.money(l.grossPaise) })
   }
   if (view.taxDocument) {
-    rows.push({ label: 'Taxable value', value: formatRupees(t.taxablePaise) })
-    if (doc.interState) rows.push({ label: 'IGST', value: formatRupees(t.igstPaise) })
+    rows.push({ label: 'Taxable value', value: view.money(t.taxablePaise) })
+    if (doc.interState) rows.push({ label: 'IGST', value: view.money(t.igstPaise) })
     else {
-      rows.push({ label: 'CGST', value: formatRupees(t.cgstPaise) })
-      rows.push({ label: 'SGST/UTGST', value: formatRupees(t.sgstPaise) })
+      rows.push({ label: 'CGST', value: view.money(t.cgstPaise) })
+      rows.push({ label: 'SGST/UTGST', value: view.money(t.sgstPaise) })
       // One GST figure for the customer when it is split in two (the frame's IGST row is
       // already that figure); the split above stays for the returns (Rule 46).
-      rows.push({ label: 'Total GST', value: formatRupees(t.cgstPaise + t.sgstPaise) })
+      rows.push({ label: 'Total GST', value: view.money(t.cgstPaise + t.sgstPaise) })
     }
   }
   return rows
@@ -134,7 +135,7 @@ export function BottomBlock({ doc, view, settings, assets, p, layout }: BottomPr
     <View wrap={false} style={{ flexDirection: 'row', gap: 22 }}>
       <View style={{ flex: 1, gap: 10 }}>
         {view.taxDocument && f.taxBreakup && doc.hsnSummary.length ? (
-          <HsnTable doc={doc} p={p} />
+          <HsnTable doc={doc} view={view} p={p} />
         ) : null}
         {view.prices ? (
           <Note label="Amount in words" text={doc.amountInWords} p={p} strong />
@@ -172,12 +173,13 @@ export function BottomBlock({ doc, view, settings, assets, p, layout }: BottomPr
                 {view.label('total')}
               </Text>
               <Text style={{ fontSize: 13, fontWeight: 700, color: '#ffffff' }}>
-                {formatRupees(doc.totals.totalPaise)}
+                {view.money(doc.totals.totalPaise)}
               </Text>
             </View>
           </View>
         ) : null}
-        <AdvanceAndCollect doc={doc} p={p} />
+        <RupeeNote view={view} muted={MUTED} />
+        <AdvanceAndCollect doc={doc} view={view} p={p} />
         {signed && !signLeft ? signature : null}
       </View>
     </View>
@@ -185,7 +187,15 @@ export function BottomBlock({ doc, view, settings, assets, p, layout }: BottomPr
 }
 
 /** Pre-order advance adjustment and cash still to collect, when there are any. */
-function AdvanceAndCollect({ doc, p }: { doc: PrintableDocument; p: Palette }) {
+function AdvanceAndCollect({
+  doc,
+  view,
+  p,
+}: {
+  doc: PrintableDocument
+  view: TemplateView
+  p: Palette
+}) {
   if (!doc.advance && doc.order.collectPaise <= 0) return null
   const rest = doc.advance ? Math.max(0, doc.totals.totalPaise - doc.advance.amountPaise) : 0
   return (
@@ -194,9 +204,9 @@ function AdvanceAndCollect({ doc, p }: { doc: PrintableDocument; p: Palette }) {
         <View style={{ backgroundColor: p.card, borderRadius: 5 }}>
           <Row
             label={`Less advance received (${doc.advance.number})`}
-            value={`−${formatRupees(doc.advance.amountPaise)}`}
+            value={`−${view.money(doc.advance.amountPaise)}`}
           />
-          <Row label="Balance received" value={formatRupees(rest)} />
+          <Row label="Balance received" value={view.money(rest)} />
         </View>
       ) : null}
       {doc.order.collectPaise > 0 ? (

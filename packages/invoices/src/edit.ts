@@ -12,8 +12,9 @@
  */
 import { sameState, splitByRate } from '@commerce/core/gst'
 import { z } from 'zod'
+import { editedInCurrency, printedDocument } from './customer-currency'
 import { applyTax, groupsFor, summariseByHsn, summariseByRate, totalsOf } from './document'
-import { formatRupees } from './money'
+import { formatCurrency, formatRupees } from './money'
 import { placeOf } from './parties'
 import type { DocumentLine, DocumentSnapshot, Party } from './snapshot'
 import { amountInWords } from './words'
@@ -162,20 +163,39 @@ export function rebuildDocument(prior: DocumentSnapshot, edit: InvoiceEdit): Reb
     state: prior.shipTo || exp ? prior.buyer.state : place,
   }
   const totals = totalsOf(lines)
-  return {
-    ok: true,
-    doc: {
-      ...prior,
-      buyer,
-      placeOfSupply: place,
-      interState,
-      lines,
-      taxSummary: summariseByRate(lines),
-      hsnSummary: summariseByHsn(lines),
-      totals,
-      amountInWords: amountInWords(totals.totalPaise),
-    },
+  const doc: DocumentSnapshot = {
+    ...prior,
+    buyer,
+    placeOfSupply: place,
+    interState,
+    lines,
+    taxSummary: summariseByRate(lines),
+    hsnSummary: summariseByHsn(lines),
+    totals,
+    amountInWords: amountInWords(totals.totalPaise),
   }
+  // Made in the customer's currency: a corrected amount moves both, a corrected buyer neither.
+  if (prior.inCurrency && !sameAmounts(prior.lines, lines)) {
+    doc.inCurrency = editedInCurrency(prior, doc)
+  }
+  return { ok: true, doc }
+}
+
+const sameAmounts = (a: readonly DocumentLine[], b: readonly DocumentLine[]) =>
+  a.length === b.length &&
+  a.every((l, i) => {
+    const n = b[i]
+    return (
+      n?.quantity === l.quantity &&
+      n.unitPricePaise === l.unitPricePaise &&
+      n.grossPaise === l.grossPaise &&
+      n.discountPaise === l.discountPaise
+    )
+  })
+
+const printedTotal = (d: DocumentSnapshot) => {
+  const { doc, currency } = printedDocument(d)
+  return formatCurrency(doc.totals.totalPaise, currency)
 }
 
 /**
@@ -233,6 +253,7 @@ export function editChanges(prior: DocumentSnapshot, next: DocumentSnapshot): st
     out.push(
       `Total: ${formatRupees(prior.totals.totalPaise)} → ${formatRupees(next.totals.totalPaise)}`,
     )
+    if (prior.inCurrency) out.push(`Printed total: ${printedTotal(prior)} → ${printedTotal(next)}`)
   }
   return out
 }

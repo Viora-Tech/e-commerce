@@ -1,7 +1,6 @@
 import { Image, Rect, Svg, Text, View } from '@react-pdf/renderer'
 import { code128Widths } from '../barcode'
 import type { PrintableDocument } from '../challan'
-import { formatAmount, formatRupees } from '../money'
 import type { Party } from '../snapshot'
 import type { TemplateView } from './view'
 
@@ -123,19 +122,33 @@ export function SumRow({
  * On a pre-order's tax invoice: the advance its receipt voucher (rule 50)
  * recorded, adjusted against the invoice value, and what was paid on top.
  */
-export function AdvanceRows({ doc, muted }: { doc: PrintableDocument; muted: string }) {
+export function AdvanceRows({
+  doc,
+  view,
+  muted,
+}: {
+  doc: PrintableDocument
+  view: TemplateView
+  muted: string
+}) {
   if (!doc.advance) return null
   const rest = Math.max(0, doc.totals.totalPaise - doc.advance.amountPaise)
   return (
     <View style={{ marginTop: 4 }}>
       <SumRow
         label={`Less advance received (${doc.advance.number})`}
-        value={`-${formatRupees(doc.advance.amountPaise)}`}
+        value={`-${view.money(doc.advance.amountPaise)}`}
         muted={muted}
       />
-      <SumRow label="Balance received" value={formatRupees(rest)} muted={muted} />
+      <SumRow label="Balance received" value={view.money(rest)} muted={muted} />
     </View>
   )
+}
+
+/** On an invoice made in another currency: its rupee total and the rate, small, under the total. */
+export function RupeeNote({ view, muted }: { view: TemplateView; muted: string }) {
+  if (!view.rupeeNote) return null
+  return <Text style={{ fontSize: 6.5, color: muted, marginTop: 3 }}>{view.rupeeNote}</Text>
 }
 
 /** Totals rows every template prints: taxable value, each tax, total. */
@@ -143,23 +156,23 @@ export function totalsRows(doc: PrintableDocument, view: TemplateView) {
   const t = doc.totals
   const rows: { label: string; value: string }[] = []
   if (view.fields.discount && t.discountPaise > 0) {
-    rows.push({ label: 'Gross', value: formatAmount(t.grossPaise) })
+    rows.push({ label: 'Gross', value: view.amount(t.grossPaise) })
     rows.push({
       label: doc.discountLabel ? `Discount (${doc.discountLabel})` : 'Discount',
-      value: `-${formatAmount(t.discountPaise)}`,
+      value: `-${view.amount(t.discountPaise)}`,
     })
   }
   if (view.taxDocument) {
-    rows.push({ label: 'Taxable value', value: formatAmount(t.taxablePaise) })
-    if (doc.interState) rows.push({ label: 'IGST', value: formatAmount(t.igstPaise) })
+    rows.push({ label: 'Taxable value', value: view.amount(t.taxablePaise) })
+    if (doc.interState) rows.push({ label: 'IGST', value: view.amount(t.igstPaise) })
     else {
-      rows.push({ label: 'CGST', value: formatAmount(t.cgstPaise) })
-      rows.push({ label: 'SGST/UTGST', value: formatAmount(t.sgstPaise) })
+      rows.push({ label: 'CGST', value: view.amount(t.cgstPaise) })
+      rows.push({ label: 'SGST/UTGST', value: view.amount(t.sgstPaise) })
     }
     // One GST figure for the customer; the split above stays for the returns (Rule 46).
     rows.push({
       label: 'Total GST',
-      value: formatAmount(t.igstPaise + t.cgstPaise + t.sgstPaise),
+      value: view.amount(t.igstPaise + t.cgstPaise + t.sgstPaise),
     })
   }
   return rows
@@ -167,6 +180,7 @@ export function totalsRows(doc: PrintableDocument, view: TemplateView) {
 
 type TaxTableProps = {
   doc: PrintableDocument
+  view: TemplateView
   border: string
   head: string
   muted: string
@@ -174,7 +188,7 @@ type TaxTableProps = {
 }
 
 /** Rate-wise GST breakup; rule 46 asks for rate and amount of each tax. */
-export function TaxTable({ doc, border, head, muted, size = 7 }: TaxTableProps) {
+export function TaxTable({ doc, view, border, head, muted, size = 7 }: TaxTableProps) {
   const inter = doc.interState
   const cols = inter
     ? ['Rate', 'Taxable value', 'IGST']
@@ -195,14 +209,14 @@ export function TaxTable({ doc, border, head, muted, size = 7 }: TaxTableProps) 
           style={{ flexDirection: 'row', padding: 3, borderTopWidth: 0.5, borderColor: border }}
         >
           <Text style={{ ...cell, textAlign: 'left', color: muted }}>{r.ratePercent}%</Text>
-          <Text style={cell}>{formatAmount(r.taxablePaise)}</Text>
+          <Text style={cell}>{view.amount(r.taxablePaise)}</Text>
           {inter ? (
-            <Text style={cell}>{formatAmount(r.igstPaise)}</Text>
+            <Text style={cell}>{view.amount(r.igstPaise)}</Text>
           ) : (
             <>
-              <Text style={cell}>{formatAmount(r.cgstPaise)}</Text>
-              <Text style={cell}>{formatAmount(r.sgstPaise)}</Text>
-              <Text style={cell}>{formatAmount(r.cgstPaise + r.sgstPaise)}</Text>
+              <Text style={cell}>{view.amount(r.cgstPaise)}</Text>
+              <Text style={cell}>{view.amount(r.sgstPaise)}</Text>
+              <Text style={cell}>{view.amount(r.cgstPaise + r.sgstPaise)}</Text>
             </>
           )}
         </View>
@@ -249,7 +263,7 @@ export function itemColumns(doc: PrintableDocument, view: TemplateView): Column[
       label: view.label('price'),
       width: 10,
       align: 'right',
-      render: (l) => (l.quantity === 0 ? '-' : formatAmount(l.unitPricePaise)),
+      render: (l) => (l.quantity === 0 ? '-' : view.amount(l.unitPricePaise)),
     },
     view.prices &&
       f.discount &&
@@ -258,7 +272,7 @@ export function itemColumns(doc: PrintableDocument, view: TemplateView): Column[
         label: 'Disc.',
         width: 8,
         align: 'right',
-        render: (l) => (l.discountPaise ? formatAmount(l.discountPaise) : '-'),
+        render: (l) => (l.discountPaise ? view.amount(l.discountPaise) : '-'),
       },
     view.prices &&
       view.taxDocument && {
@@ -266,7 +280,7 @@ export function itemColumns(doc: PrintableDocument, view: TemplateView): Column[
         label: 'Taxable',
         width: 10,
         align: 'right',
-        render: (l) => formatAmount(l.taxablePaise),
+        render: (l) => view.amount(l.taxablePaise),
       },
     view.prices &&
       view.taxDocument && {
@@ -275,14 +289,14 @@ export function itemColumns(doc: PrintableDocument, view: TemplateView): Column[
         width: 12,
         align: 'right',
         render: (l) =>
-          `${formatAmount(l.cgstPaise + l.sgstPaise + l.igstPaise)}\n${view.rateText(l.ratePercent)}`,
+          `${view.amount(l.cgstPaise + l.sgstPaise + l.igstPaise)}\n${view.rateText(l.ratePercent)}`,
       },
     view.prices && {
       key: 'amount',
       label: view.label('amount'),
       width: 11,
       align: 'right',
-      render: (l) => formatAmount(l.totalPaise),
+      render: (l) => view.amount(l.totalPaise),
     },
   ]
   const kept = cols.filter((c): c is Column => Boolean(c))

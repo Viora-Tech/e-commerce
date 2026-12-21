@@ -136,6 +136,7 @@ export function buildChallan(input: ChallanInput): ChallanSnapshot {
     exportSupply: null,
     composition: false,
     customerPaid: null,
+    inCurrency: null,
     lines,
     taxSummary: [],
     hsnSummary: summariseByHsn(lines),

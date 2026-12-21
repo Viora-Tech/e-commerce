@@ -516,6 +516,9 @@ export const gstReturnsContent = {
  */
 export const gstCustomerPaidContent = {
   label: 'Customer paid',
+  rupeeValue: 'Value in rupees',
+  madeIn:
+    'Made in the currency the customer paid in. Your GST returns and reports use the value in rupees.',
   settled: 'Rupee figures are what the payment gateway credited, before its fee.',
   pending:
     'Rupee figures are the order total until the payment gateway reports the amount it credited. Rebuild the invoice after that to use it.',

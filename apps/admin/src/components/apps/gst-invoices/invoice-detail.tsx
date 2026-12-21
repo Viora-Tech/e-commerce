@@ -210,8 +210,17 @@ export default function InvoiceDetail({ params }: AppPageProps) {
     { label: copy.fields.series, value: doc.seriesId ?? '-' },
     { label: copy.fields.date, value: doc.invoiceDate ? formatDay(doc.invoiceDate) : '-' },
     { label: copy.fields.order, value: s.order.name },
-    { label: copy.fields.total, value: formatPaise(s.totals.totalPaise) },
-    ...(s.customerPaid
+    ...(s.inCurrency
+      ? [
+          {
+            label: copy.fields.total,
+            value: formatShopperMoney(s.inCurrency.totals.totalPaise, s.inCurrency.currency),
+          },
+          { label: paidCopy.rupeeValue, value: formatPaise(s.totals.totalPaise) },
+        ]
+      : [{ label: copy.fields.total, value: formatPaise(s.totals.totalPaise) }]),
+    // The same amount twice says nothing; after a hand edit the two can differ.
+    ...(s.customerPaid && s.customerPaid.amountMinor !== s.inCurrency?.totals.totalPaise
       ? [
           {
             label: paidCopy.label,
@@ -271,6 +280,9 @@ export default function InvoiceDetail({ params }: AppPageProps) {
         </dl>
         {s.exportSupply ? (
           <p className="mt-3 text-caption font-medium">{s.exportSupply.endorsement}</p>
+        ) : null}
+        {s.inCurrency ? (
+          <p className="mt-3 text-caption text-muted-foreground">{paidCopy.madeIn}</p>
         ) : null}
         {s.customerPaid ? (
           <p className="mt-3 text-caption text-muted-foreground">

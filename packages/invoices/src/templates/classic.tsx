@@ -6,6 +6,7 @@ import {
   itemColumns,
   PartyLines,
   QrSlot,
+  RupeeNote,
   SumRow,
   TaxTable,
   totalsRows,
@@ -22,8 +23,9 @@ const TINT = '#f4f4f5'
 const BORDER = '#e4e4e7'
 
 export default function ClassicTemplate(props: TemplateProps & { fontFamily: string[] }) {
-  const { doc, settings, assets, fontFamily } = props
+  const { settings, assets, fontFamily } = props
   const view = templateView(props)
+  const { doc } = view
   const cols = itemColumns(doc, view)
   const f = view.fields
 
@@ -161,7 +163,7 @@ export default function ClassicTemplate(props: TemplateProps & { fontFamily: str
         <View wrap={false} style={{ flexDirection: 'row', gap: 24, marginTop: 10 }}>
           <View style={{ flex: 1, gap: 8, justifyContent: 'flex-end' }}>
             {view.taxDocument && f.taxBreakup ? (
-              <TaxTable doc={doc} border={BORDER} head={TINT} muted={MUTED} />
+              <TaxTable doc={doc} view={view} border={BORDER} head={TINT} muted={MUTED} />
             ) : null}
             {doc.reason ? (
               <View style={{ gap: 2 }}>
@@ -192,16 +194,17 @@ export default function ClassicTemplate(props: TemplateProps & { fontFamily: str
                 <View style={{ borderBottomWidth: 0.5, borderColor: BORDER, marginVertical: 3 }} />
                 <SumRow
                   label={view.label('total')}
-                  value={formatRupees(doc.totals.totalPaise)}
+                  value={view.money(doc.totals.totalPaise)}
                   strong
                   size={11}
                   muted={MUTED}
                 />
                 <Text style={{ fontSize: 6.5, color: MUTED, marginTop: 3 }}>Amount in words</Text>
                 <Text style={{ fontSize: 7.5 }}>{doc.amountInWords}</Text>
+                <RupeeNote view={view} muted={MUTED} />
               </>
             ) : null}
-            <AdvanceRows doc={doc} muted={MUTED} />
+            <AdvanceRows doc={doc} view={view} muted={MUTED} />
             {doc.order.collectPaise > 0 ? (
               <View
                 style={{

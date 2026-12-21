@@ -2,6 +2,7 @@
 import type { StoreTx } from '@commerce/db'
 import { buildCreditNote, DocumentSnapshotSchema, financialYear } from '@commerce/invoices'
 import { and, eq, ne, sql } from 'drizzle-orm'
+import { refundsWholeOrder } from './customer-currency'
 import {
   InvoiceError,
   type InvoiceRow,
@@ -100,6 +101,7 @@ export async function issueCreditNotes(
 
   // A refund for a return credits the units that came back, on the invoice that billed them.
   const returned = await refundReturnedUnits(tx, r.orderId, refundId)
+  const wholeCurrency = await refundsWholeOrder(tx, r)
   const out: { row: InvoiceRow; created: boolean }[] = []
   for (const original of invoices) {
     const amountPaise = amounts.get(original.id) ?? 0
@@ -132,6 +134,7 @@ export async function issueCreditNotes(
       issuedAt: at,
       amountPaise,
       reason: r.reason,
+      wholeCurrency,
       returned:
         invoices.length === 1
           ? returned.all

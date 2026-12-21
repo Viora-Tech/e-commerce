@@ -6,6 +6,7 @@ import {
   itemColumns,
   PartyLines,
   QrSlot,
+  RupeeNote,
   SumRow,
   TaxTable,
   totalsRows,
@@ -21,8 +22,9 @@ const MUTED = '#71717a'
 const RULE = '#d4d4d8'
 
 export default function MinimalTemplate(props: TemplateProps & { fontFamily: string[] }) {
-  const { doc, settings, assets, fontFamily } = props
+  const { settings, assets, fontFamily } = props
   const view = templateView(props)
+  const { doc } = view
   const cols = itemColumns(doc, view)
   const f = view.fields
   const cellPad = { paddingVertical: 10, paddingHorizontal: 14 }
@@ -179,7 +181,7 @@ export default function MinimalTemplate(props: TemplateProps & { fontFamily: str
           <View style={{ flex: 1, borderRightWidth: 0.5, borderColor: RULE }}>
             {view.taxDocument && f.taxBreakup ? (
               <View style={cellPad}>
-                <TaxTable doc={doc} border={RULE} head="#ffffff" muted={MUTED} />
+                <TaxTable doc={doc} view={view} border={RULE} head="#ffffff" muted={MUTED} />
               </View>
             ) : null}
             {doc.reason ? (
@@ -236,7 +238,7 @@ export default function MinimalTemplate(props: TemplateProps & { fontFamily: str
                 <View style={{ ...cellPad, borderTopWidth: 0.5, borderColor: RULE }}>
                   <SumRow
                     label={view.label('total')}
-                    value={formatRupees(doc.totals.totalPaise)}
+                    value={view.money(doc.totals.totalPaise)}
                     strong
                     size={12}
                     muted={MUTED}
@@ -245,10 +247,11 @@ export default function MinimalTemplate(props: TemplateProps & { fontFamily: str
                 <View style={{ ...cellPad, gap: 1, borderTopWidth: 0.5, borderColor: RULE }}>
                   <Text style={{ fontSize: 6.5, color: MUTED }}>Amount in words</Text>
                   <Text style={{ fontSize: 7.5 }}>{doc.amountInWords}</Text>
+                  <RupeeNote view={view} muted={MUTED} />
                 </View>
               </>
             ) : null}
-            <AdvanceRows doc={doc} muted={MUTED} />
+            <AdvanceRows doc={doc} view={view} muted={MUTED} />
             {doc.order.collectPaise > 0 ? (
               <View style={{ ...cellPad, borderTopWidth: 0.5, borderColor: RULE }}>
                 <SumRow

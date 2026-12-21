@@ -14,6 +14,11 @@ export type CreditNoteInput = {
   reason: string | null
   /** The refund is for a return of these units: they are what the note credits. */
   returned?: readonly ReturnedUnits[] | undefined
+  /**
+   * False when less than all of the customer's currency went back, though the rupees cover the
+   * whole invoice (the gateway credited less than the order's own rupees).
+   */
+  wholeCurrency?: boolean | undefined
 }
 
 /**
@@ -24,6 +29,9 @@ export type CreditNoteInput = {
  * - A refund for a return credits the returned units, at their own rate and quantity (s.34:
  *   the note relates to the goods that came back). Less than their value (a fee kept back)
  *   scales them down; more (shipping refunded too) spreads the rest over the other lines.
+ * - An invoice made in the customer's currency: a full credit note is made in it too. A part
+ *   credit is in rupees, since the rupees of a part refund are the order's own, not the gateway's,
+ *   and the two would print a rate the invoice does not have.
  * - Any other refund (goodwill, a price adjustment), or a return the invoice cannot match
  *   (issued before invoice lines recorded their order line), is spread over every line by value.
  */
@@ -39,6 +47,8 @@ export function buildCreditNote(input: CreditNoteInput): DocumentSnapshot {
         returnShares(invoice, refund, input.returned ?? []) ?? valueShares(invoice, refund),
       )
   const totals = totalsOf(lines)
+  const foreign = invoice.inCurrency
+  const allBack = full && input.wholeCurrency !== false
   return {
     ...invoice,
     kind: 'credit_note',
@@ -50,6 +60,7 @@ export function buildCreditNote(input: CreditNoteInput): DocumentSnapshot {
     einvoice: null,
     // What the customer paid belongs to the invoice; the credit note gives back rupees.
     customerPaid: null,
+    ...(foreign ? { inCurrency: allBack ? { ...foreign, advanceMinor: null } : null } : {}),
     reason: input.reason,
     lines,
     taxSummary: summariseByRate(lines),

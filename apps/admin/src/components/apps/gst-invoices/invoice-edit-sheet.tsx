@@ -159,6 +159,11 @@ export default function InvoiceEditSheet({
                 <InvoiceDateField id="edit-date" value={day} onChange={setDay} range={dates} />
               </div>
             ) : null}
+            {snapshot.inCurrency ? (
+              <p className="text-body text-muted-foreground">
+                {copy.inRupees(snapshot.inCurrency.currency)}
+              </p>
+            ) : null}
             <InvoiceEditLines snapshot={snapshot} form={form} onChange={set} />
             <InvoiceEditBuyer
               form={form}

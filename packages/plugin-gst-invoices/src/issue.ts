@@ -1,5 +1,4 @@
 import { validateGstin } from '@commerce/core/gstin'
-import { settlementPayments } from '@commerce/core/settlement'
 import { StoreAddressSchema } from '@commerce/core/store-settings'
 import { chargedGstRate, parseStoreTax } from '@commerce/core/tax-settings'
 import {
@@ -21,15 +20,14 @@ import {
   defaultInvoiceSettings,
   EXPORT_ENDORSEMENTS,
   type ExportSupply,
-  foreignSettlement,
   type InvoiceSettings,
   InvoiceSettingsSchema,
   parseInvoiceSettings,
   placeOf,
-  rebaseDocument,
   type SeriesContext,
 } from '@commerce/invoices'
 import { and, eq, isNull, ne, sql } from 'drizzle-orm'
+import { settledInvoice, staysInRupees } from './customer-currency'
 import { invoiceParcels, parcelSource } from './parcels'
 import { documentIssuer, type Issuer, orderIssuer, sellerFor } from './registration'
 import { invoice, invoiceLine, invoiceSettings } from './schema'
@@ -126,6 +124,8 @@ export async function orderSnapshot(
   issuer?: Issuer,
   /** The parcel a tax invoice bills (parcels.ts); null or omitted prints the whole order. */
   parcelId?: string | null,
+  /** An invoice already issued in rupees is rebuilt in rupees, whatever its order's date. */
+  rupeesOnly = false,
 ): Promise<DocumentSnapshot> {
   const [o] = await tx.select().from(order).where(eq(order.id, orderId))
   if (!o) throw new InvoiceError('order_not_found', `order ${orderId} not found`)
@@ -142,6 +142,7 @@ export async function orderSnapshot(
       variantTitle: orderLine.variantTitle,
       quantity: orderLine.quantity,
       unitPricePaise: orderLine.unitPricePaise,
+      shownMinor: orderLine.presentmentUnitPriceMinor,
       rate: orderLine.gstRatePercent,
       lineHsn: orderLine.hsCode,
       sku: variant.sku,
@@ -276,29 +277,14 @@ export async function orderSnapshot(
     composition: storeTax.composition || (parcel?.composition ?? false),
   })
   if (kind !== 'tax_invoice') return doc
-  const settled = await settledInRupees(tx, orderId, doc, o.totalPaise)
-  return { ...settled, advance: await advanceOf(tx, storeId, orderId, parcelId ?? null) }
-}
-
-/**
- * A tax invoice for an order paid in another currency (owner, 11 Dec 2026): its rupee value is
- * what the gateway credited before its fee (`payment.settled_base_paise`), and it says what the
- * customer paid ("Customer paid £122.99"). The products keep their own price and the delivery
- * charge takes the whole difference (owner, 21 Dec 2026, `rebaseDocument`). Until the gateway's
- * figure arrives (the fee sync) the total is the order's own; a rebuild under the same number (`regenerateDocument`) or issuing a queued
- * draft picks the figure up. Rupee orders are untouched.
- */
-async function settledInRupees(
-  tx: StoreTx,
-  orderId: string,
-  doc: DocumentSnapshot,
-  orderTotalPaise: number,
-): Promise<DocumentSnapshot> {
-  const payments = await settlementPayments(tx, orderId)
-  const found = foreignSettlement(payments, doc.totals.totalPaise, orderTotalPaise)
-  if (!found) return doc
-  const rebased = rebaseDocument(doc, found.targetPaise ?? doc.totals.totalPaise)
-  return { ...rebased, customerPaid: found.customerPaid }
+  const advance = await advanceOf(tx, storeId, orderId, parcelId ?? null)
+  return settledInvoice(tx, {
+    doc: { ...doc, advance },
+    order: o,
+    lines: allLines,
+    parcelId: parcelId ?? null,
+    rupeesOnly,
+  })
 }
 
 /**
@@ -574,6 +560,7 @@ export async function regenerateDocument(
       prior.exportSupply ? { ...prior.exportSupply, ...opts.exportDetails } : null,
       issuer,
       row.fulfillmentOrderId,
+      staysInRupees(row.status, prior),
     )
   }
   const [updated] = await tx
