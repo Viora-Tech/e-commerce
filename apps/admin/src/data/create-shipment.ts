@@ -33,7 +33,7 @@ export const createShipmentContent = {
     box: 'Box',
     customBox: 'Custom size',
     /** The box dropdown (Figma 618:17577). */
-    yourBoxes: 'Your boxes (Settings › Shipping)',
+    yourBoxes: 'Your packages (Settings › Shipping & delivery)',
     customBoxItem: 'Custom size for this parcel',
     productBoxHint: 'Size from product',
     boxSize: (l: number, w: number, h: number) => `${l} × ${w} × ${h} cm`,

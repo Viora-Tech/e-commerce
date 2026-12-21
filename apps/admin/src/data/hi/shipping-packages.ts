@@ -1,0 +1,102 @@
+import { shippingPackagesContent } from '@/data/shipping-packages'
+import { translation } from '@/lib/i18n'
+
+export default [
+  translation(shippingPackagesContent, {
+    title: 'पैकेज',
+    intro: 'जिन बॉक्स, लिफ़ाफ़ों और सॉफ़्ट पैकेज में आप ऑर्डर पैक करते हैं।',
+    back: 'शिपिंग और डिलीवरी',
+    add: 'पैकेज जोड़ें',
+    resource: { singular: 'पैकेज', plural: 'पैकेज' },
+    loadFailed: 'आपके पैकेज नहीं खुल पाए',
+    columns: {
+      name: 'पैकेज',
+      size: 'साइज़',
+      weight: 'पैकिंग का वज़न',
+      cost: 'कीमत',
+      usedBy: 'किसमें इस्तेमाल',
+    },
+    kinds: { box: 'बॉक्स', envelope: 'लिफ़ाफ़ा', soft_package: 'सॉफ़्ट पैकेज' },
+    main: 'मुख्य',
+    size: (length, width, height) => `${length} × ${width} × ${height} cm`,
+    grams: (amount) => `${amount} g`,
+    noCost: 'नहीं भरी',
+    noCostShort: 'कीमत नहीं',
+    products: (n) => `${n} प्रोडक्ट`,
+    mainAlso: '+ जिनका कोई पैकेज नहीं',
+    menu: {
+      edit: 'बदलें',
+      makeMain: 'मुख्य बनाएं',
+      duplicate: 'कॉपी बनाएं',
+      remove: 'हटाएं',
+    },
+    full: {
+      title: (limit) => `सभी ${limit} पैकेज इस्तेमाल हो चुके हैं`,
+      body: 'नया जोड़ने के लिए कोई ऐसा पैकेज हटाएं जिसकी ज़रूरत नहीं।',
+    },
+    empty: {
+      title: 'अभी कोई पैकेज नहीं',
+      body: 'जो बॉक्स सबसे ज़्यादा इस्तेमाल करते हैं, उसे जोड़ें, ताकि कूरियर को सही साइज़ मिले।',
+    },
+    noResults: {
+      title: (query) => `“${query}” से कोई पैकेज नहीं मिला`,
+      body: 'स्पेलिंग देखें, या नाम, टाइप या साइज़ से खोजें, जैसे “64 × 64”।',
+      clear: 'खोज हटाएं',
+    },
+    form: {
+      editTitle: 'पैकेज बदलें',
+      addTitle: 'पैकेज जोड़ें',
+      save: 'सेव करें',
+      type: 'टाइप',
+      name: 'नाम',
+      namePlaceholder: 'छोटा बॉक्स',
+      length: 'लंबाई (cm)',
+      width: 'चौड़ाई (cm)',
+      height: 'ऊंचाई (cm)',
+      weight: 'पैकिंग का वज़न (g)',
+      weightHelp: 'खाली बॉक्स, रैप और इनवॉइस',
+      cost: 'कीमत (₹)',
+      costHelp: 'ऑर्डर के मुनाफ़े के लिए। ज़रूरी नहीं।',
+      useAsMain: 'मुख्य पैकेज बनाएं',
+      useAsMainHelp: 'कूरियर बुक करते समय और बिना पैकेज वाले प्रोडक्ट के लिए इस्तेमाल होता है।',
+      isMain: 'यह आपका मुख्य पैकेज है। बदलने के लिए किसी और को मुख्य बनाएं।',
+      firstIsMain: 'आपका पहला पैकेज ही मुख्य होता है।',
+    },
+    bySize: {
+      badge: 'साइज़ से',
+      label: 'कम से कम इतना गिना जाएगा',
+      unknown: 'यह देखने के लिए साइज़ भरें।',
+      sum: (length, width, height) =>
+        `${length} × ${width} × ${height} ÷ 5. कूरियर इसका या असली वज़न का पैसा लेते हैं, जो ज़्यादा हो।`,
+    },
+    errors: {
+      name: 'नाम भरें।',
+      size: '1 से 200 तक भरें।',
+      weight: '1 से 50,000 तक, बिना दशमलव के।',
+      cost: '₹0 से ₹10,000 तक भरें, या खाली छोड़ें।',
+    },
+    remove: {
+      title: (name) => `${name} हटाएं?`,
+      unused: 'कोई प्रोडक्ट यह पैकेज इस्तेमाल नहीं करता।',
+      toMain: (products, _n, name) =>
+        `${products} में यह पैकेज है। जब तक आप दूसरा नहीं चुनते, वे आपके मुख्य पैकेज ${name} में जाएंगे।`,
+      toOther: (products, _n, name) =>
+        `${products} में यह पैकेज है। जब तक आप दूसरा नहीं चुनते, वे ${name} में जाएंगे।`,
+      moveTo: 'इसमें ले जाएं',
+      mainOption: (name) => `${name} (मुख्य)`,
+      now: 'अभी',
+      after: 'बाद में',
+      tooLittleMain: 'इन प्रोडक्ट पर चेकआउट डिलीवरी का कम पैसा ले सकता है, क्योंकि मुख्य पैकेज छोटा है।',
+      tooLittle: (name) => `इन प्रोडक्ट पर चेकआउट डिलीवरी का कम पैसा ले सकता है, क्योंकि ${name} छोटा है।`,
+      confirm: 'पैकेज हटाएं',
+    },
+    done: {
+      added: (name) => `${name} जुड़ गया`,
+      saved: (name) => `${name} सेव हो गया`,
+      madeMain: (name) => `${name} अब आपका मुख्य पैकेज है`,
+      removed: (name) => `${name} हट गया`,
+      moved: (name, products, to) => `${name} हट गया। ${products} अब ${to} में हैं।`,
+      failed: 'सेव नहीं हुआ। फिर कोशिश करें।',
+    },
+  }),
+]

@@ -11,6 +11,15 @@ export const TOOLBAR_ROW = 'flex flex-wrap items-center gap-2 py-2 pr-2 pl-1.5'
 /** A toolbar control: 2.25rem, like Button, Select and Input. */
 export const CONTROL_HEIGHT = 'h-9'
 
+/** The table itself: it never gets narrower than its columns need, it scrolls sideways instead. */
+export const GRID = 'w-full min-w-(--table-min-width) table-fixed border-separate border-spacing-0'
+
+/**
+ * `phoneRows`: on a phone the rows fit the screen with no header row and no sideways scroll. The
+ * page gives the columns that go the class `max-md:hidden` and says their facts in the first one.
+ */
+export const PHONE_ROWS = 'max-md:min-w-0 max-md:[&_thead]:hidden'
+
 /** A header cell. */
 export const HEAD =
   'h-10 bg-transparent px-3 py-0 text-period font-normal text-muted-foreground first:pl-3 last:pr-3'

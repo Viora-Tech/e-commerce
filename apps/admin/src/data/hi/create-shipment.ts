@@ -33,7 +33,7 @@ export default [
       place: (name, city, pincode) => [name, city, pincode].filter(Boolean).join(', '),
       box: 'बॉक्स',
       customBox: 'अपना साइज़',
-      yourBoxes: 'आपके बॉक्स (सेटिंग › शिपिंग)',
+      yourBoxes: 'आपके पैकेज (सेटिंग › शिपिंग और डिलीवरी)',
       customBoxItem: 'इस पार्सल के लिए अपना साइज़',
       productBoxHint: 'प्रोडक्ट से साइज़',
       boxSize: (l, w, h) => `${l} × ${w} × ${h} सेमी`,

@@ -189,10 +189,10 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     ],
   },
   {
-    title: 'Your boxes',
+    title: 'Packages',
     where: 'Selling › Shipping & delivery',
-    href: '/settings/shipping?open=boxes',
-    keywords: ['box', 'boxes', 'package', 'packaging', 'weight', 'size', 'dimensions'],
+    href: routes.settings.packages(),
+    keywords: ['envelope', 'box', 'boxes', 'package', 'packaging', 'weight', 'size', 'dimensions'],
   },
   {
     title: 'When orders go out',

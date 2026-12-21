@@ -226,6 +226,7 @@ import shipglobal from './shipglobal'
 import shipmentLost from './shipment-lost'
 import shipments from './shipments'
 import shipping from './shipping'
+import shippingPackages from './shipping-packages'
 import shippingRates from './shipping-rates'
 import shiprocket from './shiprocket'
 import shipway from './shipway'
@@ -481,6 +482,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...courierSwitch,
   ...shipments,
   ...shipping,
+  ...shippingPackages,
   ...shippingRates,
   ...localDelivery,
   ...documentTemplates,

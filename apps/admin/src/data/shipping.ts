@@ -21,7 +21,6 @@ export const shippingSettingsContent = {
   },
   sections: {
     rates: 'Where you ship and what it costs',
-    boxes: 'Your boxes',
     dispatch: 'When orders go out',
     courier: 'Which courier ships',
     pincode: 'Check delivery to a pincode',
@@ -61,29 +60,6 @@ export const shippingSettingsContent = {
     zoneStates: 'States (2-letter codes, comma separated)',
     zoneCourier: 'Courier',
     fallbackLabel: 'For every other state',
-  },
-  boxPresets: {
-    heading: 'Packages',
-    intro:
-      'The boxes, envelopes and soft packages you pack orders in. Your main box fills in the size and weight when you book a courier, so you do not type them every time.',
-    empty: 'No boxes yet. Add the box you use most.',
-    name: 'Name',
-    namePlaceholder: 'Small box',
-    kind: 'Type',
-    kinds: { box: 'Box', envelope: 'Envelope', soft_package: 'Soft package' },
-    length: 'Length (cm)',
-    width: 'Width (cm)',
-    height: 'Height (cm)',
-    weight: 'Packing weight (g)',
-    weightHelp:
-      'Packing weight is the empty box, bubble wrap and invoice. It is added to the product weights to get the parcel weight.',
-    cost: 'Cost (₹)',
-    costHelp:
-      'What one box and its filler cost you, counted once per parcel in order profit. Before GST if you are GST-registered, else what you pay. Leave it empty and packing counts as nothing.',
-    default: 'Main box',
-    makeDefault: 'Make main box',
-    remove: 'Remove',
-    add: 'Add a box',
   },
   policy: {
     heading: 'When orders go out',

@@ -18,7 +18,6 @@ import CouriersCard from '@/components/couriers/couriers-card'
 import SaveBar from '@/components/layout/save-bar'
 import SectionPageSkeleton from '@/components/layout/section-page-skeleton'
 import HelpFooter from '@/components/payments/help-footer'
-import BoxPresetsFields from '@/components/settings/box-presets-fields'
 import CourierRuleFields from '@/components/settings/courier-rule-fields'
 import HealthLine from '@/components/settings/health-line'
 import SettingsDrill from '@/components/settings/settings-drill'
@@ -53,9 +52,9 @@ const DEV = process.env.NODE_ENV !== 'production'
 
 /**
  * Settings → Shipping, Shopify-style (#147): the courier status line, then rows for where you
- * ship and what it costs, your packages, when orders go out, split shipping, which courier
- * ships and a pincode check, each opening in place (`?open=`; the old `#rates`-style anchors
- * open the same rows). Couriers themselves are connected in Apps; the demo courier is dev-only.
+ * ship and what it costs, when orders go out, split shipping, which courier ships and a pincode
+ * check, each opening in place (`?open=`; the old `#rates`-style anchors open the same rows).
+ * Packages have their own page and save there, never here. Couriers themselves are connected in Apps; the demo courier is dev-only.
  */
 export default function ShippingPage() {
   // Hooks
@@ -144,7 +143,6 @@ export default function ShippingPage() {
     loaded?.originSaved === true || savedForm?.policy.originPincode !== form.policy.originPincode
   const rows = [
     { id: 'rates', title: r.rates, value: r.ratesValue },
-    { id: 'boxes', title: r.packages, value: r.packagesValue(form.boxPresets.length) },
     {
       id: 'dispatch',
       title: r.dispatch,
@@ -196,11 +194,12 @@ export default function ShippingPage() {
           value: value.rates,
         },
         {
-          id: 'boxes',
+          id: 'packages',
           icon: <Package />,
           title: r.packages,
           hint: r.packagesHint,
-          value: value.boxes,
+          value: r.packagesValue(form.boxPresets.length),
+          href: routes.settings.packages(),
         },
         {
           id: 'dispatch',
@@ -319,12 +318,6 @@ export default function ShippingPage() {
       >
         <SettingsDrillPanel id="rates">
           <ShippingProfilesCard />
-        </SettingsDrillPanel>
-        <SettingsDrillPanel id="boxes">
-          <BoxPresetsFields
-            value={form.boxPresets}
-            onChange={(boxPresets) => patch({ boxPresets })}
-          />
         </SettingsDrillPanel>
         <SettingsDrillPanel id="dispatch">
           <ShippingPolicyFields
