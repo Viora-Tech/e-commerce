@@ -62,17 +62,22 @@ export function replacementNotes(view: ReplacementView, copy: CardCopy, money: M
   const { link, orders, profit } = view
   const made = orders.find((o) => o.id === link.orderId)
   const fresh = made ? made.totalPaise - (made.carriedOverPaise ?? 0) : 0
+  const named = new Set<string>()
   return [
     ...(link.source === 'return' ? [copy.fromReturn] : []),
     ...(made && link.source === 'saved' && fresh > 0
       ? [copy.stillNew(money(fresh), made.number)]
       : []),
     ...(profit?.orders ?? []).flatMap((o) => [
-      ...o.missing.map((m) =>
-        m === 'item_cost'
-          ? copy.missing.item_cost(o.number, (o.noCostItems ?? []).join(', '))
-          : copy.missing[m](o.number),
-      ),
+      ...o.missing.flatMap((m) => {
+        if (m !== 'item_cost') return [copy.missing[m](o.number)]
+        // The same product is on both orders of a replacement: name it once.
+        const items = o.noCostItems ?? []
+        const unnamed = items.filter((name) => !named.has(name))
+        for (const name of unnamed) named.add(name)
+        if (items.length > 0 && unnamed.length === 0) return []
+        return [copy.missing.item_cost(o.number, unnamed.join(', '))]
+      }),
       ...(o.gstEstimated ? [copy.gstEstimated(o.number)] : []),
       ...(o.estimated ? [copy.estimated(o.number)] : []),
     ]),

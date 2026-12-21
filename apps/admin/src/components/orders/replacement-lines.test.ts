@@ -99,4 +99,16 @@ describe('replacement card', () => {
     )
     expect(notes).toContain('No cost is saved for Waizowl Skates, so it counts as free.')
   })
+
+  it('names a product on both orders once', () => {
+    const p = profit(0)
+    const noCost = { missing: ['item_cost' as const], noCostItems: ['Waizowl Skates'] }
+    const both = p.orders.map((o) => ({ ...o, ...noCost }))
+    const notes = replacementNotes(
+      { ...view(1_149_900), profit: { ...p, orders: both } },
+      copy,
+      money,
+    )
+    expect(notes.filter((n) => n.includes('Waizowl Skates'))).toHaveLength(1)
+  })
 })
