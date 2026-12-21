@@ -6,6 +6,7 @@ export const blockCopy2 = {
   /** Batch 6: returns. */
   returns: {
     kicker: (label: string, state: string) => `Return ${label} · ${state}`,
+    claimKicker: (label: string, state: string) => `Warranty claim ${label} · ${state}`,
     requested: 'Requested',
     approved: 'Approved',
     notAccepted: 'Not accepted',
@@ -43,6 +44,7 @@ export const blockCopy2 = {
     replacementFor: (n: number | undefined) =>
       n ? `Replacement for order #${n}` : 'Your replacement',
     trackExchange: 'Track your exchange',
+    trackReplacement: 'Track your replacement',
   },
   /** Batch 7: account. */
   account: {

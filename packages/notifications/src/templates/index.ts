@@ -144,7 +144,7 @@ export const TEMPLATE_NAMES: Record<TemplateId, string> = {
   return_rejected: 'Return declined',
   return_received: 'Return received',
   return_refunded: 'Return refunded',
-  return_exchanged: 'Exchange on its way',
+  return_exchanged: 'Exchange or replacement on its way',
   cod_confirm: 'Confirm your cash on delivery order',
   staff_invite: 'Staff invitation (platform)',
   email_change_code: 'Change email: code (platform)',

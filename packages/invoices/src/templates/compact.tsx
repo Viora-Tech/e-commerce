@@ -1,6 +1,15 @@
 import { Document, Image, Page, Text, View } from '@react-pdf/renderer'
-import { formatAmount, formatRupees } from '../money'
-import { AdvanceRows, Barcode, PartyLines, QrSlot, SumRow, TaxTable, totalsRows } from './parts'
+import { formatRupees } from '../money'
+import {
+  AdvanceRows,
+  Barcode,
+  PartyLines,
+  QrSlot,
+  RupeeNote,
+  SumRow,
+  TaxTable,
+  totalsRows,
+} from './parts'
 import { type TemplateProps, templateView } from './view'
 
 /**
@@ -25,8 +34,9 @@ function Dashed() {
 }
 
 export default function CompactTemplate(props: TemplateProps & { fontFamily: string[] }) {
-  const { doc, settings, assets, fontFamily } = props
+  const { settings, assets, fontFamily } = props
   const view = templateView(props)
+  const { doc } = view
   const f = view.fields
 
   return (
@@ -113,16 +123,16 @@ export default function CompactTemplate(props: TemplateProps & { fontFamily: str
               <Text>
                 {view.prices
                   ? l.quantity === 0
-                    ? formatAmount(l.totalPaise)
+                    ? view.amount(l.totalPaise)
                     : !view.unitPrices
-                      ? `${view.label('quantity')} ${l.quantity} ${l.unit}  ${formatAmount(l.totalPaise)}`
-                      : `${l.quantity} x ${formatAmount(l.unitPricePaise)} = ${formatAmount(l.totalPaise)}`
+                      ? `${view.label('quantity')} ${l.quantity} ${l.unit}  ${view.amount(l.totalPaise)}`
+                      : `${l.quantity} x ${view.amount(l.unitPricePaise)} = ${view.amount(l.totalPaise)}`
                   : `${view.label('quantity')} ${l.quantity}${f.unit ? ` ${l.unit}` : ''}`}
               </Text>
             </View>
             {view.prices && f.discount && l.discountPaise > 0 ? (
               <Text style={{ color: MUTED, textAlign: 'right' }}>
-                incl. discount {formatAmount(l.discountPaise)}
+                incl. discount {view.amount(l.discountPaise)}
               </Text>
             ) : null}
           </View>
@@ -135,15 +145,16 @@ export default function CompactTemplate(props: TemplateProps & { fontFamily: str
             ))}
             <SumRow
               label={view.label('total')}
-              value={formatRupees(doc.totals.totalPaise)}
+              value={view.money(doc.totals.totalPaise)}
               strong
               size={10}
               muted={MUTED}
             />
             <Text style={{ marginTop: 2 }}>{doc.amountInWords}</Text>
+            <RupeeNote view={view} muted={MUTED} />
           </View>
         ) : null}
-        <AdvanceRows doc={doc} muted={MUTED} />
+        <AdvanceRows doc={doc} view={view} muted={MUTED} />
         {doc.order.collectPaise > 0 ? (
           <View style={{ marginTop: 5, padding: 5, borderWidth: 1.2, borderColor: RULE }}>
             <SumRow
@@ -157,7 +168,7 @@ export default function CompactTemplate(props: TemplateProps & { fontFamily: str
         ) : null}
         {view.taxDocument && f.taxBreakup ? (
           <View style={{ marginTop: 6 }}>
-            <TaxTable doc={doc} border={RULE} head="#ffffff" muted={MUTED} size={6.5} />
+            <TaxTable doc={doc} view={view} border={RULE} head="#ffffff" muted={MUTED} size={6.5} />
           </View>
         ) : null}
         {doc.reason ? (

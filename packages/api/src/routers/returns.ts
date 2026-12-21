@@ -81,9 +81,10 @@ export const returnsRouter = {
   /** The order page's Returns card: what can still go back and every return so far. */
   forOrder: can(permissions.ORDERS_READ)
     .input(z.object({ orderId: z.uuid() }))
-    .handler(({ context, input }) =>
-      orderReturns(context.tx, context.scope.storeId, input.orderId),
-    ),
+    .handler(async ({ context, input }) => {
+      const { shipping } = await storeRegistries(context.tx, context.scope.storeId)
+      return orderReturns(context.tx, context.scope.storeId, shipping, input.orderId)
+    }),
 
   /** Open a return on the shopper's behalf. Not held to the window; never more than shipped. */
   create: can(permissions.ORDERS_WRITE)

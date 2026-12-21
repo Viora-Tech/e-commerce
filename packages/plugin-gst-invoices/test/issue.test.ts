@@ -106,6 +106,8 @@ async function seedOrder(storeId: string, variantId: string, n: number, opts: Se
       shippingPaise: 5_000,
       totalPaise: 205_000,
       email: 'aarav@example.com',
+      // Before 22 Dec 2026: from then on an export paid in another currency is invoiced in it.
+      placedAt: new Date('2026-12-10T06:00:00Z'),
       tags: opts.tags ?? [],
     })
     .returning()
@@ -583,6 +585,91 @@ describe('an order paid in another currency (owner, 11 Dec 2026)', () => {
     expect(after.lines.map((l) => l.totalPaise)).toEqual([200_000, 377])
     expect(after.totals.taxPaise).toBe(0)
     expect(after.customerPaid).toEqual({ currency: 'GBP', amountMinor: 1_706, settled: true })
+  })
+
+  it('from 22 Dec 2026 is made in the customer’s currency; issued in rupees, stays in rupees', async () => {
+    const paidInPounds = async (slug: string, placedAt: Date) => {
+      const { storeId, variantId } = await seedStore(slug)
+      const orderId = await seedOrder(storeId, variantId, 1, { country: 'AE', state: 'DU' })
+      await owner
+        .update(order)
+        .set({
+          placedAt,
+          presentmentCurrency: 'GBP',
+          presentmentTotalMinor: 1_706,
+          presentmentShippingMinor: 42,
+          presentmentDiscountMinor: 0,
+        })
+        .where(eq(order.id, orderId))
+      await owner
+        .update(orderLine)
+        .set({ presentmentUnitPriceMinor: 1_664 })
+        .where(eq(orderLine.orderId, orderId))
+      await owner.insert(payment).values({
+        storeId,
+        orderId,
+        provider: 'razorpay',
+        providerRef: 'x',
+        status: 'captured',
+        amountPaise: 205_000,
+        currency: 'GBP',
+        amountMinor: 1_706,
+        settledBasePaise: 200_377,
+      })
+      return { storeId, orderId }
+    }
+
+    const fresh = await paidInPounds('new-order', d('2026-12-22T00:00:00+05:30'))
+    const customs = async (invoice: Parameters<typeof customsValues>[1]['invoice']) => {
+      const booked = await owner
+        .select()
+        .from(orderLine)
+        .where(eq(orderLine.orderId, fresh.orderId))
+      const values = await inStore(fresh.storeId, (tx) =>
+        customsValues(
+          { storeId: fresh.storeId, tx },
+          { orderId: fresh.orderId, parcelId: null, invoice },
+          booked,
+        ),
+      )
+      return [...values.values()]
+    }
+    const beforeInvoice = await customs(null)
+    const { row } = await issueOn(fresh.storeId, fresh.orderId, d('2026-12-23T10:00:00Z'))
+    const doc = DocumentSnapshotSchema.parse(row.snapshot)
+    expect(doc.inCurrency?.currency).toBe('GBP')
+    expect(doc.inCurrency?.lines.map((l) => l.totalPaise)).toEqual([1_664, 42])
+    expect(doc.inCurrency?.totals.totalPaise).toBe(1_706)
+    // Customs gets the printed £16.64 at the invoice's own rate, booked before or after it is issued.
+    const product = Math.round((1_664 * 200_377) / 1_706)
+    expect(beforeInvoice).toEqual([product])
+    const issued = {
+      number: row.number as string,
+      fulfillmentOrderId: row.fulfillmentOrderId,
+      snapshot: row.snapshot,
+    }
+    expect(await customs(issued)).toEqual([product])
+    // The rupees everything else reads are as before.
+    expect(row.totalPaise).toBe(200_377)
+    expect(doc.lines.map((l) => l.totalPaise)).toEqual([200_000, 377])
+    const again = await inStore(fresh.storeId, (tx) =>
+      regenerateDocument(tx, fresh.storeId, row.id),
+    )
+    expect(DocumentSnapshotSchema.parse(again.snapshot).inCurrency).toEqual(doc.inCurrency)
+
+    const early = await paidInPounds('early-order', d('2026-12-21T23:59:59+05:30'))
+    const old = await issueOn(early.storeId, early.orderId, d('2026-12-23T10:00:00Z'))
+    expect(DocumentSnapshotSchema.parse(old.row.snapshot).inCurrency).toBeUndefined()
+
+    // Issued in rupees, then the order's date would allow the new style: it keeps its own.
+    await owner
+      .update(order)
+      .set({ placedAt: d('2026-12-22T09:00:00Z') })
+      .where(eq(order.id, early.orderId))
+    const kept = await inStore(early.storeId, (tx) =>
+      regenerateDocument(tx, early.storeId, old.row.id),
+    )
+    expect(DocumentSnapshotSchema.parse(kept.snapshot).inCurrency).toBeUndefined()
   })
 
   it.each([

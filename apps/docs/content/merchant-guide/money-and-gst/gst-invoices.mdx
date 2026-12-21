@@ -259,17 +259,38 @@ number**, or **Payment of IGST, refund claimed later**.
 
 <FaqItem question="What does the invoice show when the customer paid in pounds or dollars?">
 
-The total is the rupees your payment gateway changed the money into, before its fee. The fee is
-your own expense, with its own GST invoice from the gateway, so it is not taken off here.
+For an export order placed on or after 22 December 2026, the invoice is made in the currency the
+customer paid in. Product prices, delivery, discount, total and the amount in words are all in that
+currency, and the total is exactly what the customer paid. One small line under the total gives the
+rupee value and the rate, for example "Total in rupees ₹14,445.41 (1 GBP = ₹117.4519)".
 
-Each product keeps its own rupee price. The delivery charge takes the whole difference. For
+The invoice stays in rupees, with a "Customer paid" line, when:
+
+- the order was placed before 22 December 2026, or its invoice was already issued in rupees
+- the order is delivered inside India
+- part of it was paid in rupees, such as a gift card or store credit, or it is not fully paid
+- the amounts cannot be made to add up exactly in the other currency
+
+A credit note for the whole order is in the customer's currency too. A credit note for part of it,
+and a pre-order receipt voucher, are in rupees.
+
+**What customs is told.** The product price on the invoice, without delivery, changed into rupees at the
+rate printed on the invoice. A mouse at £94.87 on the invoice above is declared at ₹11,142.66, so the
+invoice and the customs form agree. For an order invoiced in rupees it is the rupee product price.
+
+**How the rupee value is worked out.** Your GST returns, reports and customs papers always use
+rupees. The rupee total is what your payment gateway changed the money into, before its fee. The fee
+is your own expense, with its own GST invoice from the gateway, so it is not taken off here.
+
+In rupees, each product keeps its own rupee price. The delivery charge takes the whole difference. For
 example, a customer pays £122.99 for a ₹11,499 mouse and delivery, and it comes in as ₹14,445.41:
-the invoice shows the mouse at ₹11,499.00 and delivery at ₹2,946.41. A discount code on the order
+the rupee figures have the mouse at ₹11,499.00 and delivery at ₹2,946.41. A discount code on the order
 also ends up in the delivery line.
 
 If delivery was free, or is too small for the difference, there is no delivery line and the products
-share the difference. Customs is told the product lines only. Until the gateway tells us the rupees,
-the total is the order's own total. Invoices you have already issued stay as they are.
+share the difference. Until the gateway tells us the rupees,
+the total is the order's own total, and the line on the invoice says "Order value in rupees".
+Invoices you have already issued stay as they are.
 
 </FaqItem>
 

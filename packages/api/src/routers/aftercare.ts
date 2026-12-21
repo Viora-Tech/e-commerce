@@ -10,6 +10,7 @@ import {
   permissions,
   repairItem,
   requestWarranty,
+  returnLabel,
   SendBrandClaimSchema,
   saveTestResult,
   saveWarrantyRule,
@@ -133,6 +134,51 @@ export const aftercareRouter = {
     )
     .handler(({ context, input }) =>
       refuseKindly(() => requestWarranty(storeOf(context), { ...input, requestedBy: 'merchant' })),
+    ),
+
+  /**
+   * Open one claim for each faulty item of an order, all or none. `back`: how they come back;
+   * `here` when staff already hold them, which opens the claims as received.
+   */
+  createClaims: can(permissions.ORDERS_WRITE)
+    .input(
+      z.object({
+        orderId: z.uuid(),
+        items: z
+          .array(
+            z.object({
+              orderLineId: z.uuid(),
+              problem: z.enum(WARRANTY_PROBLEMS),
+              note: text(1000).nullish(),
+              serialNumber: text(100).nullish(),
+            }),
+          )
+          .min(1)
+          .max(20),
+        photos: z.array(z.url()).max(4).optional(),
+        videoUrl: z.url().nullish(),
+        back: z.enum(['courier', 'customer', 'later', 'here']),
+        condition: z.enum(['used', 'damaged']).default('damaged'),
+      }),
+    )
+    .handler(({ context, input }) =>
+      refuseKindly(async () => {
+        const { items, back, condition, ...shared } = input
+        const by = context.session.user.email
+        const made: { id: string; label: string }[] = []
+        // One after the other: each claim takes the next number and counts what is left.
+        for (const item of items) {
+          const row = await requestWarranty(storeOf(context), {
+            ...shared,
+            ...item,
+            wantedPickup: back === 'courier' || back === 'customer' ? back : null,
+            alreadyBack: back === 'here' ? { condition, by } : undefined,
+            requestedBy: 'merchant',
+          })
+          made.push({ id: row.id, label: returnLabel(row.number) })
+        }
+        return made
+      }),
     ),
 
   /** Claims sent to a brand with no answer yet, the longest wait first. */

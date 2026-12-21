@@ -24,8 +24,9 @@ export const SCORE = {
 }
 
 export const REVIEWERS = {
-  row: 'flex justify-center',
-  left: 'flex justify-start',
+  /** Clipped sideways on phones: a hidden name tag near the edge would make the page wider. */
+  row: 'flex justify-center max-md:overflow-x-clip',
+  left: 'flex justify-start max-md:overflow-x-clip',
   item: 'group/who relative -ml-2! grid size-10 cursor-default place-items-center rounded-full! border-2! border-solid! border-(--background)! p-0! text-sm! font-bold! first:ml-0! hover:z-2 focus-visible:z-2 motion-safe:transition-transform motion-safe:hover:-translate-y-1 motion-safe:hover:scale-[1.08]',
   person: 'text-white!',
   more: 'bg-[color-mix(in_srgb,var(--foreground)_18%,var(--background))] text-xs! text-(--foreground)',

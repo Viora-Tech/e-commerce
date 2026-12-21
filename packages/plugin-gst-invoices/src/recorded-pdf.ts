@@ -10,6 +10,7 @@ import { siteConfig } from '@commerce/config/site'
 import type { StoreTx } from '@commerce/db'
 import { type DocumentSnapshot, DocumentSnapshotSchema } from '@commerce/invoices'
 import { and, eq } from 'drizzle-orm'
+import { staysInRupees } from './customer-currency'
 import {
   getDocument,
   InvoiceError,
@@ -99,6 +100,7 @@ async function planOf(tx: StoreTx, storeId: string, invoiceId: string): Promise<
     stored.exportSupply,
     await documentIssuer(tx, row.gstRegistrationId),
     row.fulfillmentOrderId,
+    staysInRupees(row.status, stored),
   )
   const recorded = figuresOf(row)
   const order = figuresOf(fresh.totals)

@@ -7,8 +7,8 @@
  *        Marking never touches GST (no queue row, invoice or credit note), stock or messages.
  * WHERE: api routers/order-replacement.ts; figures: replacement-sql.ts; links: replacement-links.ts.
  */
-import { customer, order, orderNote, orderReplacement } from '@commerce/db'
-import { and, desc, eq, inArray, isNotNull, ne, or, type SQL, sql } from 'drizzle-orm'
+import { customer, order, orderLine, orderNote, orderReplacement } from '@commerce/db'
+import { and, desc, eq, inArray, isNotNull, isNull, ne, or, type SQL, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { StoreContext } from '../context'
 import { CommerceError } from '../errors'
@@ -242,11 +242,29 @@ export async function replacementView(
   if (opts.withProfit) {
     const facts = await profitFacts(ctx.tx, ids)
     const costs = await profitCosts(ctx.tx, ctx.storeId)
+    const noCost = await ctx.tx
+      .selectDistinct({ orderId: orderLine.orderId, title: orderLine.title })
+      .from(orderLine)
+      .where(
+        and(
+          inArray(orderLine.orderId, ids),
+          isNull(orderLine.costAtSalePaise),
+          eq(orderLine.giftCard, false),
+        ),
+      )
     profit = combineReplacementProfit(
       orders.flatMap((o) => {
         const f = facts.find((x) => x.orderId === o.id)
         return f
-          ? [{ id: o.id, number: o.number, imported: o.imported, input: { ...f, costs } }]
+          ? [
+              {
+                id: o.id,
+                number: o.number,
+                imported: o.imported,
+                noCostItems: noCost.filter((l) => l.orderId === o.id).flatMap((l) => l.title ?? []),
+                input: { ...f, costs },
+              },
+            ]
           : []
       }),
     )

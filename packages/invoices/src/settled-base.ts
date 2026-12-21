@@ -18,6 +18,8 @@ export {
   type SettlementPayment,
 } from '@commerce/core/goods-value'
 
+const sum = (lines: readonly DocumentLine[]) => lines.reduce((n, l) => n + l.totalPaise, 0)
+
 /** A line billed at `totalPaise`, no discount on it; its tax is worked out after. */
 function lineAt(l: DocumentLine, totalPaise: number): DocumentLine {
   const own = l.grossPaise === totalPaise || l.quantity <= 0
@@ -41,7 +43,6 @@ export function rebaseDocument(doc: DocumentSnapshot, receivedPaise: number): Do
   if (doc.totals.totalPaise <= 0 || receivedPaise <= 0 || doc.lines.length === 0) return doc
   const isShipping = (l: DocumentLine) => l.charge && l.description.startsWith(SHIPPING_CHARGES)
   const goods = doc.lines.filter((l) => !l.charge)
-  const sum = (lines: DocumentLine[]) => lines.reduce((n, l) => n + l.totalPaise, 0)
   const shares = allocateReceived({
     goodsPaise: goods.map((l) => l.grossPaise),
     shippingPaise: sum(doc.lines.filter(isShipping)),
@@ -53,16 +54,20 @@ export function rebaseDocument(doc: DocumentSnapshot, receivedPaise: number): Do
     const paise = isShipping(l) ? shares.shippingPaise : shares.feePaise
     return paise > 0 ? [lineAt(l, paise)] : []
   })
+  return { ...doc, ...retaxed(lines, doc.interState) }
+}
+
+/** The lines with each rate's tax worked out on its total, and the summaries that follow. */
+export function retaxed(lines: DocumentLine[], interState: boolean) {
   for (const ratePercent of new Set(lines.map((l) => l.ratePercent))) {
     const members = lines.filter((l) => l.ratePercent === ratePercent)
     // A rate that carried no tax (LUT, composition) still carries none.
     const taxed = members.some((l) => l.cgstPaise + l.sgstPaise + l.igstPaise > 0)
     const tax = taxed ? inclusiveTax(sum(members), ratePercent) : 0
-    applyTax(members, tax, doc.interState ? 0 : Math.floor(tax / 2), doc.interState)
+    applyTax(members, tax, interState ? 0 : Math.floor(tax / 2), interState)
   }
   const totals = totalsOf(lines)
   return {
-    ...doc,
     lines,
     taxSummary: summariseByRate(lines),
     hsnSummary: summariseByHsn(lines),

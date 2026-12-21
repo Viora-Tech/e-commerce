@@ -1,6 +1,7 @@
 export * from './barcode'
 export * from './challan'
 export * from './credit-note'
+export * from './customer-currency'
 export * from './document'
 export * from './edit'
 export * from './gst-return-checks'

@@ -9,7 +9,7 @@ import {
 } from '@commerce/core/order-edit-rules'
 import { permissions } from '@commerce/core/permissions'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { type OrderActionGroup, readyToShip } from '@/apps/order-actions'
 import RunAutomationDialog from '@/components/automations/records/run-automation-dialog'
@@ -40,13 +40,14 @@ import {
   isOfflineMethod,
   type OrderDetail,
   type OrderPayment,
-  paymentStatus,
+  orderPaymentPill,
   primaryPayment,
   refundedTotal,
   unfulfilledLines,
 } from './order-detail-types'
 import OrderHeader from './order-header'
 import OrderHoldBanner from './order-hold-banner'
+import OrderLineNotes from './order-line-notes'
 import OrderNextStep from './order-next-step'
 import { nextStepKind } from './order-next-step-kind'
 import OrderPageFrame from './order-page-frame'
@@ -56,15 +57,18 @@ import ParcelsCard from './parcels-card'
 import PartlyShippedCard from './partly-shipped-card'
 import PaymentCard from './payment-card'
 import RefundDialog from './refund-dialog'
+import ReplacementChallanNotice from './replacement-challan-notice'
 import ReplacementDialogs from './replacement-dialogs'
 import SendMessageDialog from './send-message-dialog'
 import ShipmentPanel from './shipment-panel'
 import TimelineCard from './timeline-card'
 import UnfulfilledCard from './unfulfilled-card'
 import { useDuplicateOrder } from './use-duplicate-order'
+import { useOpenedToFulfil } from './use-opened-to-fulfil'
 import { useOrderAppActions } from './use-order-app-actions'
 import { type ReviewedMessage, useOrderMessages } from './use-order-messages'
 import { useOrderReplacement } from './use-order-replacement'
+import { useOrderReturns } from './use-order-returns'
 import { useOrderUndo } from './use-order-undo'
 
 type OrderViewProps = {
@@ -115,15 +119,8 @@ export default function OrderView({
   const messages = useOrderMessages(order.id, setBusy, () => router.refresh())
   const undo = useOrderUndo(order.id, setBusy, () => router.refresh())
   const replacement = useOrderReplacement(order, hasPermission(permissions.ORDERS_WRITE))
-  useEffect(() => {
-    if (asked.get('fulfil') !== '1') return
-    // Packed already (its booking was cancelled): book it again or type its tracking.
-    if (unfulfilledLines(order).length === 0) {
-      router.replace(routes.orders.ship(order.id))
-      return
-    }
-    document.getElementById('fulfil-items')?.scrollIntoView({ block: 'start' })
-  }, [asked, order, router])
+  const returns = useOrderReturns(order)
+  useOpenedToFulfil(order)
 
   // Helpers
   const refresh = () => router.refresh()
@@ -218,7 +215,7 @@ export default function OrderView({
   // #1012: "Ships from" leads only while a parcel waits on a transfer; archive works on imports too.
   const parcelsFirst = order.parcels.some((p) => p.needsTransfer && p.status === 'open')
   const payment = primaryPayment(order.payments)
-  const pay = paymentStatus(payment, order.refunds)
+  const pay = orderPaymentPill(order)
   const remaining = refunding
     ? refunding.amountPaise - refundedTotal(order.refunds, refunding.id)
     : 0
@@ -307,6 +304,7 @@ export default function OrderView({
         <OrderHeader
           order={order}
           back={back}
+          isReplacement={replacement.view?.isReplacement}
           actions={(n) => (
             <OrderActions
               printHref={routes.orders.packingSlips([order.id])}
@@ -403,7 +401,11 @@ export default function OrderView({
         ) : null
       }
       main={
-        <>
+        <OrderLineNotes order={order} returns={returns.data} replacement={replacement.view}>
+          <ReplacementChallanNotice
+            shown={replacement.view?.isReplacement === true}
+            items={apps.items('detail', order, [order.id])}
+          />
           <ImportedOrderCard
             order={order}
             canTakeOver={hasPermission(permissions.ORDERS_WRITE)}
@@ -463,11 +465,9 @@ export default function OrderView({
             </div>
           )}
           <div id="order-returns" className="scroll-mt-6">
-            {/* Keyed on the order's progress: it reads eligibility once, so marking the order
-                delivered on this page has to load it again, or "Start a return" finds no card. */}
             <OrderReturnsCard
-              key={`${order.status}:${order.fulfillmentStatus}`}
               orderId={order.id}
+              returns={returns}
               readOnly={readOnly}
               expected={!readOnly && order.fulfillmentStatus !== 'unfulfilled'}
               onChanged={refresh}
@@ -477,7 +477,7 @@ export default function OrderView({
           <div id="order-timeline" className="scroll-mt-6">
             <TimelineCard order={order} onChanged={refresh} />
           </div>
-        </>
+        </OrderLineNotes>
       }
       side={
         <OrderSideColumn

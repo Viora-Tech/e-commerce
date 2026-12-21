@@ -455,6 +455,8 @@ export function buildVoucher(input: VoucherInput): DocumentSnapshot {
     original: input.original ?? null,
     reason: input.reason ?? null,
     lines,
+    // A voucher records the advance in rupees, whatever the invoice at dispatch is made in.
+    inCurrency: null,
     taxSummary: [],
     hsnSummary: summariseByHsn(lines),
     totals,

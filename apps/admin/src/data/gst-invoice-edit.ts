@@ -43,6 +43,8 @@ export const gstInvoiceEditContent = {
     title: (number: string) => `Edit invoice ${number}`,
     description:
       'Taxes, taxable value, totals, amount in words and the HSN summary are worked out again when you save. The invoice keeps its number.',
+    inRupees: (currency: string) =>
+      `Enter amounts in rupees. The invoice is made in ${currency}: when an amount changes, its ${currency} figures are worked out again at the rate printed on the invoice.`,
     items: 'Items',
     item: 'Item',
     quantity: 'Quantity',

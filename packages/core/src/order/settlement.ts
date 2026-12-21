@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: parcelMoney, settlementPayments — WHAT: the rows goods-value.ts works on: one parcel's units and its share of the order's money, and the payments that settled the order / WHY: a parcel's GST invoice and the customs value of the same parcel must start from the same figures / WHERE: plugin-gst-invoices (parcels.ts, issue.ts), shipping/customs-value.ts */
+/** SOURCE OF TRUTH: parcelMoney, settlementPayments, currencyMoney — WHAT: the rows goods-value.ts works on: one parcel's units and its share of the order's money, and the payments that settled the order / WHY: a parcel's GST invoice and the customs value of the same parcel must start from the same figures / WHERE: plugin-gst-invoices (parcels.ts, issue.ts), shipping/customs-value.ts */
 import {
   fulfillmentOrder,
   fulfillmentOrderLine,
@@ -9,6 +9,7 @@ import {
 } from '@commerce/db'
 import { and, asc, eq, inArray, ne } from 'drizzle-orm'
 import { allocatePaise } from '../tax/gst'
+import { type CurrencyMoney, orderInCurrency, type RupeeMoney } from './customer-currency'
 import type { SettlementPayment } from './goods-value'
 
 export type ParcelMoney = {
@@ -107,4 +108,66 @@ export async function settlementPayments(
         eq(payment.refundNeeded, false),
       ),
     )
+}
+
+/**
+ * The order, or one parcel of it, in the currency it was paid in (`orderInCurrency`); null when
+ * it stays in rupees.
+ */
+export async function currencyMoney(
+  tx: StoreTx,
+  input: {
+    order: typeof order.$inferSelect
+    /** Every line of the order. */
+    lines: readonly {
+      id: string
+      quantity: number
+      unitPricePaise: number
+      shownMinor: number | null
+    }[]
+    payments: readonly SettlementPayment[]
+    parcelId: string | null
+  },
+): Promise<CurrencyMoney | null> {
+  const { order: o, lines, payments, parcelId } = input
+  const parcels = parcelId ? await parcelShares(tx, o.id) : []
+  const parcelAt = parcelId ? parcels.findIndex((p) => p.id === parcelId) : null
+  if (parcelAt === -1) return null
+  return orderInCurrency({
+    order: {
+      shippingPaise: o.shippingPaise,
+      discountPaise: o.discountPaise,
+      adjustmentPaise: o.paymentAdjustmentPaise,
+      totalPaise: o.totalPaise,
+      quantities: new Map(lines.map((l) => [l.id, l.quantity])),
+    },
+    lines,
+    shown: {
+      currency: o.presentmentCurrency,
+      totalMinor: o.presentmentTotalMinor,
+      shippingMinor: o.presentmentShippingMinor,
+      discountMinor: o.presentmentDiscountMinor,
+    },
+    payments,
+    parcels,
+    parcelAt,
+  })
+}
+
+/** Every live parcel's units and share of the order's rupees, in parcel order. */
+async function parcelShares(
+  tx: StoreTx,
+  orderId: string,
+): Promise<(RupeeMoney & { id: string })[]> {
+  const rows = await tx
+    .select({ id: fulfillmentOrder.id })
+    .from(fulfillmentOrder)
+    .where(and(eq(fulfillmentOrder.orderId, orderId), ne(fulfillmentOrder.status, 'cancelled')))
+    .orderBy(asc(fulfillmentOrder.position))
+  const shares: (RupeeMoney & { id: string })[] = []
+  for (const { id } of rows) {
+    const m = await parcelMoney(tx, orderId, id)
+    if (m) shares.push({ ...m, id, adjustmentPaise: m.paymentAdjustmentPaise })
+  }
+  return shares
 }

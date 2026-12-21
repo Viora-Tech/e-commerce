@@ -1,6 +1,7 @@
 /** SOURCE OF TRUTH: the order's issued GST invoice, for couriers — WHAT: its number and goods lines for a booking / WHY: export papers must match the GST invoice */
 import { sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
+import { atInvoiceRate } from '../order/customer-currency'
 
 export type IssuedInvoice = {
   number: string
@@ -53,8 +54,11 @@ type SnapshotLine = {
   totalPaise?: unknown
 }
 
+type Figures = { lines?: SnapshotLine[]; totals?: { totalPaise?: unknown } }
+
 /**
- * The invoice's goods lines by order line: units and what they were billed at. Empty when the
+ * The invoice's goods lines by order line: units and what they were billed at, in rupees. One made
+ * in the customer's currency gives its printed prices at its own rate. Empty when the
  * invoice bills another parcel, or was issued before lines recorded their order line.
  */
 export function invoiceGoods(
@@ -63,14 +67,21 @@ export function invoiceGoods(
 ): Map<string, { quantity: number; paise: number }> {
   const goods = new Map<string, { quantity: number; paise: number }>()
   if (invoice.fulfillmentOrderId !== null && invoice.fulfillmentOrderId !== parcelId) return goods
-  const lines = (invoice.snapshot as { lines?: SnapshotLine[] } | null)?.lines
+  const snapshot = invoice.snapshot as (Figures & { inCurrency?: Figures | null }) | null
+  const foreign = snapshot?.inCurrency
+  const totalPaise = Number(snapshot?.totals?.totalPaise)
+  const totalMinor = Number(foreign?.totals?.totalPaise)
+  if (foreign && !(totalPaise > 0 && totalMinor > 0)) return goods
+  const lines = (foreign ?? snapshot)?.lines
+  const rupees = (amount: number) =>
+    foreign ? atInvoiceRate(amount, { totalPaise, totalMinor }) : amount
   for (const l of Array.isArray(lines) ? lines : []) {
     if (l.charge || typeof l.orderLineId !== 'string') continue
     if (typeof l.quantity !== 'number' || typeof l.totalPaise !== 'number') continue
     const had = goods.get(l.orderLineId) ?? { quantity: 0, paise: 0 }
     goods.set(l.orderLineId, {
       quantity: had.quantity + l.quantity,
-      paise: had.paise + l.totalPaise,
+      paise: had.paise + rupees(l.totalPaise),
     })
   }
   return goods

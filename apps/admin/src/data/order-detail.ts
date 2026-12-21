@@ -26,6 +26,8 @@ export const orderDetailContent = {
     failed: 'Could not change the order. Try again.',
   },
   paidVia: 'Payment',
+  /** In place of a payment method: a ₹0 order that replaces another. */
+  freeReplacement: 'Free replacement',
   previous: 'Previous order',
   next: 'Next order',
   actions: {

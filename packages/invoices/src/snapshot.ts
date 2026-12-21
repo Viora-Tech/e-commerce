@@ -139,6 +139,27 @@ export const ExportSupplySchema = z.object({
 })
 export type ExportSupply = z.infer<typeof ExportSupplySchema>
 
+/**
+ * The document in the currency the customer paid in (`customer-currency.ts`), which is then what
+ * its PDF prints. The line and total fields are the same as the rupee ones, but every `*Paise`
+ * figure in here is the currency's own minor unit (pence, yen, fils), never paise. The rupee
+ * fields of the snapshot stay the ones GST returns, registers and customs read.
+ */
+const CurrencyFiguresSchema = z.object({
+  /** ISO code, e.g. GBP. */
+  currency: z.string(),
+  /** The rupee total is what the gateway credited; false while it is still the order's own. */
+  settled: z.boolean(),
+  lines: z.array(DocumentLineSchema),
+  taxSummary: z.array(TaxRowSchema),
+  hsnSummary: z.array(HsnRowSchema),
+  totals: DocumentTotalsSchema,
+  amountInWords: z.string(),
+  /** The pre-order advance the invoice adjusts, in this currency; null without one. */
+  advanceMinor: paise.nullable(),
+})
+export type CurrencyFigures = z.infer<typeof CurrencyFiguresSchema>
+
 export const DocumentSnapshotSchema = z.object({
   version: z.literal(1),
   kind: z.enum(DOCUMENT_KINDS),
@@ -199,6 +220,11 @@ export const DocumentSnapshotSchema = z.object({
   customerPaid: z
     .object({ currency: z.string(), amountMinor: z.number().int(), settled: z.boolean() })
     .nullish(),
+  /**
+   * An export invoice made in the customer's currency (owner and CA, 21 Dec 2026; orders placed
+   * from 22 Dec 2026). Absent on every other document, which prints rupees.
+   */
+  inCurrency: CurrencyFiguresSchema.nullish(),
   einvoice: z
     .object({ irn: z.string(), ackNumber: z.string(), ackDate: z.string(), qrPng: z.string() })
     .nullable()

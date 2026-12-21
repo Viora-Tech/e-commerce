@@ -1,6 +1,7 @@
 import { siteConfig } from '@commerce/config/site'
 import type { TemplateData } from '../types'
 import { reportSubject } from './report-subject'
+import { forRequest, fromOrder, newItem, ret } from './return-words'
 
 /**
  * Every word a shopper receives. Change copy here, never inside a renderer.
@@ -193,13 +194,10 @@ export const backInStockTemplates = {
   },
 } satisfies Record<'back_in_stock_confirm' | 'back_in_stock_alert', TemplateCopy>
 
-const ret = (d: TemplateData): string => d.returnInfo?.label ?? ''
 const refundWhere = (d: TemplateData): string =>
   d.returnInfo?.refundMethod === 'store_credit'
     ? 'as store credit, added to your account with us'
     : 'to the way you paid. Banks usually show it in 5 to 7 working days'
-const fromOrder = (d: TemplateData): string =>
-  d.returnInfo?.originalOrderNumber ? ` (order #${d.returnInfo.originalOrderNumber})` : ''
 const howBack = (d: TemplateData): string =>
   d.returnInfo?.pickup === 'courier'
     ? `A courier will come to collect it${d.returnInfo.pickupWaybill ? ` (tracking number ${d.returnInfo.pickupWaybill})` : ''}. Please pack the items safely and keep them ready.`
@@ -236,8 +234,10 @@ export const returnTemplates = {
     subject: (d) => `${d.storeName}: we received your return ${ret(d)}`,
     heading: () => 'We received your return',
     intro: (d) => `The items from return ${ret(d)} (order #${d.orderNumber}) reached us.`,
-    outro: () =>
-      'We are checking them now and will message you once your refund or exchange is on its way.',
+    outro: (d) =>
+      d.returnInfo?.kind === 'warranty'
+        ? 'We are testing it now and will message you about the next step.'
+        : 'We are checking them now and will message you once your refund or exchange is on its way.',
     whatsapp: (d) =>
       `${d.storeName}: we received return ${ret(d)} for order #${d.orderNumber}. We will update you once it is processed.`,
   },
@@ -251,16 +251,16 @@ export const returnTemplates = {
       `${d.storeName}: refund of ${d.returnInfo?.refundLabel ?? d.totalLabel} for return ${ret(d)} is on its way ${d.returnInfo?.refundMethod === 'store_credit' ? 'as store credit' : 'to the way you paid'}.`,
   },
   return_exchanged: {
-    subject: (d) => `${d.storeName}: your exchange for return ${ret(d)} is on its way`,
-    heading: (d) => `Hi ${d.customerName}, your exchange is on its way`,
+    subject: (d) => `${d.storeName}: your ${newItem(d)} for ${forRequest(d)} is on its way`,
+    heading: (d) => `Hi ${d.customerName}, your ${newItem(d)} is on its way`,
     intro: (d) =>
-      `We are sending the replacement for return ${ret(d)}${fromOrder(d)} as order #${d.orderNumber}, at no charge.`,
+      `We are sending the replacement for ${forRequest(d)}${fromOrder(d)} as order #${d.orderNumber}, at no charge.`,
     outro: (d) =>
       d.orderUrl
         ? `We will message you again when it ships. Follow it here: ${d.orderUrl}`
         : 'We will message you again when it ships.',
     whatsapp: (d) =>
-      `${d.storeName}: your exchange for return ${ret(d)} is on its way as order #${d.orderNumber}.${d.orderUrl ? ` Follow it: ${d.orderUrl}` : ''}`,
+      `${d.storeName}: your ${newItem(d)} for ${forRequest(d)} is on its way as order #${d.orderNumber}.${d.orderUrl ? ` Follow it: ${d.orderUrl}` : ''}`,
   },
 } satisfies Record<
   | 'return_requested'

@@ -150,6 +150,34 @@ describe('aftercare router', () => {
     expect(after.warranty).toEqual(WARRANTY)
   })
 
+  it('opens one claim per faulty piece, all or none', async () => {
+    const m = await merchant('many@example.com', 'aftercare-many')
+    const { orderId, lineId } = await seedOrder(m.storeId)
+    const context = { context: m.ctx }
+    await call(appRouter.returns.savePolicy, { ...policyInput, warranty: WARRANTY }, context)
+    const item = (serialNumber: string) => ({
+      orderLineId: lineId,
+      problem: 'not_on' as const,
+      serialNumber,
+    })
+    const create = (n: number) =>
+      call(
+        appRouter.aftercare.createClaims,
+        { orderId, back: 'here', items: Array.from({ length: n }, (_, i) => item(`S${i}`)) },
+        context,
+      )
+    // Two were bought, so three cannot be faulty: nothing is kept.
+    await expect(create(3)).rejects.toThrow()
+    expect((await call(appRouter.returns.list, { kind: 'warranty' }, context)).items).toEqual([])
+    const made = await create(2)
+    expect(new Set(made.map((c) => c.label)).size).toBe(2)
+    const list = await call(appRouter.returns.list, { kind: 'warranty' }, context)
+    expect(list.items.map((r) => r.status)).toEqual(['received', 'received'])
+    const card = await call(appRouter.returns.forOrder, { orderId }, context)
+    expect(card?.returns).toHaveLength(2)
+    expect(card?.returns[0]).toMatchObject({ condition: 'damaged', newOrder: null })
+  })
+
   it('takes a claim by phone through test and free replacement, with no GST paper', async () => {
     const m = await merchant('b@example.com', 'aftercare-b')
     const { orderId, lineId } = await seedOrder(m.storeId)
@@ -185,6 +213,8 @@ describe('aftercare router', () => {
     const made = await call(appRouter.aftercare.sendNewItem, { id: claim.id }, context)
     const again = await call(appRouter.aftercare.sendNewItem, { id: claim.id }, context)
     expect(again).toMatchObject({ orderId: made.orderId, created: false })
+    const card = await call(appRouter.returns.forOrder, { orderId }, context)
+    expect(card?.returns[0]?.newOrder).toMatchObject({ id: made.orderId, parcel: null })
     const list = await call(appRouter.returns.list, { kind: 'warranty' }, context)
     expect(list.items[0]).toMatchObject({ status: 'resolved', resolution: 'exchange' })
     // Another shop sees none of it.

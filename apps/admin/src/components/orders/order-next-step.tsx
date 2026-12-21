@@ -20,7 +20,13 @@ import { orderDetailContent } from '@/data/order-detail'
 import { orderNextStepContent } from '@/data/order-next-step'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { expectedDayLabel } from '@/lib/expected-day'
-import { methodLabel, type OrderDetail, paidMethod, unfulfilledLines } from './order-detail-types'
+import {
+  methodLabel,
+  type OrderDetail,
+  paidMethod,
+  sentFree,
+  unfulfilledLines,
+} from './order-detail-types'
 import type { NextStepKind } from './order-next-step-kind'
 import OrderTransitSteps from './order-transit-steps'
 
@@ -136,7 +142,9 @@ export default function OrderNextStep({
     body =
       order.balance.balancePaise > 0 && order.paymentMethod === 'cod'
         ? copy.ship.cod(owed)
-        : copy.ship.paid(method || detail.customer.guest.toLowerCase())
+        : sentFree(order)
+          ? copy.ship.free
+          : copy.ship.paid(method || detail.customer.guest.toLowerCase())
     icon = <Truck aria-hidden />
     actions = (
       <>

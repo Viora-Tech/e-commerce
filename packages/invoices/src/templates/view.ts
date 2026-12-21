@@ -1,7 +1,14 @@
 import { COMPOSITION_NOTE } from '@commerce/core/tax-settings'
 import { formatInZone } from '@commerce/dates'
 import type { PrintableDocument } from '../challan'
-import { formatRate } from '../money'
+import { printedDocument, rupeeNote } from '../customer-currency'
+import {
+  formatAmount,
+  formatCurrency,
+  formatCurrencyAmount,
+  formatRate,
+  formatRupees,
+} from '../money'
 import {
   type DocumentConfig,
   type DocumentFields,
@@ -62,6 +69,19 @@ export type TemplateProps = {
 
 /** Everything a template decides from the document and settings, computed once. */
 export type TemplateView = {
+  /**
+   * The document to print: its amounts are in the currency it is made in (`printedDocument`), so
+   * templates read these, and format them only with `money` and `amount`.
+   */
+  doc: PrintableDocument
+  /** An amount with its sign: "₹1,234.00", "£122.99". */
+  money: (minor: number) => string
+  /** An amount alone, for table cells. */
+  amount: (minor: number) => string
+  /** `money` for a narrow column: without the sign where that is longer than one ("AED", "HK$"). */
+  cell: (minor: number) => string
+  /** The rupee total and rate, on an invoice made in another currency; null in rupees. */
+  rupeeNote: string | null
   title: string
   label: (key: LabelKey) => string
   fields: DocumentFields
@@ -91,10 +111,15 @@ export type TemplateView = {
 
 const date = (iso: string) => formatInZone(iso, { day: '2-digit', month: 'short', year: 'numeric' })
 
-export function templateView({ doc, settings, copyMark }: TemplateProps): TemplateView {
+export function templateView({ doc: stored, settings, copyMark }: TemplateProps): TemplateView {
+  const { doc, currency } = printedDocument(stored)
+  const rupees = currency === 'INR'
   const config = documentConfig(settings, doc.kind)
   const labels = config.labels
-  const label = (key: LabelKey) => labels[key] || DEFAULT_LABELS[key]
+  const label = (key: LabelKey) => {
+    const text = labels[key] || DEFAULT_LABELS[key]
+    return key === 'total' && !rupees ? `${text} (${currency})` : text
+  }
   const taxDocument = doc.kind === 'tax_invoice' || doc.kind === 'credit_note'
   const challan = doc.kind === 'delivery_challan'
   const prices = doc.kind !== 'packing_slip' || settings.packingSlipPrices
@@ -131,9 +156,10 @@ export function templateView({ doc, settings, copyMark }: TemplateProps): Templa
         ]
       : []),
     ...(taxDocument ? [{ label: 'Reverse charge', value: 'No' }] : []),
-    ...exportRows(doc),
+    ...exportRows(doc, rupees),
     // An order paid in another currency: what the customer paid ("Customer paid £122.99").
-    ...(doc.customerPaid && doc.kind === 'tax_invoice'
+    // An invoice made in that currency says it as its total.
+    ...(doc.customerPaid && rupees && doc.kind === 'tax_invoice'
       ? [{ label: CUSTOMER_PAID_LABEL, value: customerPaidText(doc.customerPaid) }]
       : []),
     ...(config.fields.paymentMethod && doc.order.paymentMethod
@@ -141,6 +167,15 @@ export function templateView({ doc, settings, copyMark }: TemplateProps): Templa
       : []),
   ]
   return {
+    doc,
+    money: rupees ? formatRupees : (minor) => formatCurrency(minor, currency),
+    amount: rupees ? formatAmount : (minor) => formatCurrencyAmount(minor, currency),
+    cell: (minor) => {
+      const text = formatCurrency(minor, currency)
+      if (rupees) return formatRupees(minor)
+      return /^-?[^\d]\d/.test(text) ? text : formatCurrencyAmount(minor, currency)
+    },
+    rupeeNote: rupeeNote(stored),
     // Rule 49: a composition dealer issues a bill of supply, not a tax invoice.
     title:
       labels.title ||
@@ -166,7 +201,7 @@ export function templateView({ doc, settings, copyMark }: TemplateProps): Templa
 }
 
 /** Destination, LUT, shipping bill and foreign-currency rows for export documents. */
-function exportRows(doc: PrintableDocument): { label: string; value: string }[] {
+function exportRows(doc: PrintableDocument, rupees: boolean): { label: string; value: string }[] {
   const x = doc.exportSupply
   if (!x) return []
   const rows = [{ label: 'Destination', value: x.countryName }]
@@ -183,7 +218,8 @@ function exportRows(doc: PrintableDocument): { label: string; value: string }[] 
         .join(', '),
     })
   }
-  if (x.currency && x.exchangeRate) {
+  // Made in the customer's currency, the document has its own rate line under the total.
+  if (rupees && x.currency && x.exchangeRate) {
     const foreign = (doc.totals.totalPaise / 100 / x.exchangeRate).toFixed(2)
     rows.push({ label: 'Currency', value: `${x.currency} ${foreign} at ${x.exchangeRate} INR` })
   }

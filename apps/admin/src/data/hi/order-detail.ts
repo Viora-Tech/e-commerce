@@ -15,6 +15,7 @@ export default [
       failed: 'ऑर्डर नहीं बदल पाया। फिर से कोशिश करें।',
     },
     paidVia: 'पेमेंट',
+    freeReplacement: 'मुफ़्त रिप्लेसमेंट',
     previous: 'पिछला ऑर्डर',
     next: 'अगला ऑर्डर',
     actions: {
