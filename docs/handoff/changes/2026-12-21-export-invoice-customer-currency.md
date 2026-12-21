@@ -9,7 +9,7 @@ currency, and the total is exactly what was paid. One small line has the rupees:
 
 - `DocumentSnapshot.inCurrency` (optional, no migration) holds the figures beside the rupee ones. Its
   `*Paise` keys are that currency's minor units. Every rupee field, column and `invoice_line` row is as
-  before, so GSTR-1/3B, the sales register, customs and profit are untouched.
+  before, so GSTR-1/3B, the sales register and profit are untouched.
 - `packages/invoices/src/customer-currency.ts` has the rules and the sums; `plugin-gst-invoices/src/customer-currency.ts`
   reads the order, payments and parcels. Templates read `view.doc` and format with `view.money`,
   `view.amount` and `view.cell`, never `formatRupees` for an invoice amount.
@@ -37,4 +37,15 @@ several GST rates whose two taxes would disagree.
 
 - Which rate the CA wants for the rupee value (rule 34) is still their question; nothing here changed it.
 - With IGST paid, the small line gives the rupee total, not the IGST in rupees.
-- The database tests in `packages/plugin-gst-invoices/test/issue.test.ts` were written but not run (no Docker).
+- An IGST-paid export with goods of several GST rates can fall back to a rupee invoice; booked before that
+  invoice is issued, customs still gets the value at the foreign prices.
+
+## Customs says what this invoice says (owner, 21 Dec 2026)
+
+- ShipGlobal, DHL Express and FedEx get the invoice's foreign product price at the invoice's own rate:
+  £94.87 of £122.99 that came in as ₹14,445.41 is ₹11,142.66, not the ₹11,499 India price. Delivery is still
+  left out. Orders whose invoice is in rupees declare what they did before.
+- One set of sums, `packages/core/src/order/customer-currency.ts`, used by the invoice, by a booking made
+  before the invoice is issued, and by one made after. Moved there from `packages/invoices`.
+- Booked before the gateway reports its rupees, the value uses the order's own rupees, so an invoice issued
+  later can differ by the exchange rate.

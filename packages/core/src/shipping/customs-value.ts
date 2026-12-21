@@ -1,9 +1,14 @@
 /** SOURCE OF TRUTH: customsValues — WHAT: what each line of a parcel going abroad is declared at for customs: the goods lines of its GST invoice, never delivery or the gateway fee / WHY: owner, 21 Dec 2026: the export value must be what the invoice says the goods sold for, not today's list price / WHERE: `createShipmentForOrder` puts it on the booking's lines (`customsPaise`); ShipGlobal, DHL Express and FedEx declare it */
-import { order, orderLine, store } from '@commerce/db'
+import { address, order, orderLine, store } from '@commerce/db'
 import { asc, eq } from 'drizzle-orm'
 import type { StoreContext } from '../context'
+import {
+  atInvoiceRate,
+  goodsInCurrency,
+  pricedInCustomerCurrency,
+} from '../order/customer-currency'
 import { allocateReceived, foreignSettlement, goodsAfterReductions } from '../order/goods-value'
-import { parcelMoney, settlementPayments } from '../order/settlement'
+import { currencyMoney, parcelMoney, settlementPayments } from '../order/settlement'
 import { splitByRate } from '../tax/gst'
 import { type IssuedInvoice, invoiceGoods } from './invoice-number'
 
@@ -76,6 +81,7 @@ async function futureInvoiceGoods(
       id: orderLine.id,
       quantity: orderLine.quantity,
       unitPricePaise: orderLine.unitPricePaise,
+      shownMinor: orderLine.presentmentUnitPriceMinor,
       rate: orderLine.gstRatePercent,
     })
     .from(orderLine)
@@ -93,12 +99,20 @@ async function futureInvoiceGoods(
   const payments = await settlementPayments(ctx.tx, at.orderId)
   const foreign = foreignSettlement(payments, money.totalPaise, o.totalPaise)
   let paise: number[]
-  if (foreign) {
+  const receivedPaise = foreign?.targetPaise ?? money.totalPaise
+  const inCurrency = foreign
+    ? await currencyGoods(ctx, { order: o, all: rows, lines, payments, parcelId: at.parcelId })
+    : null
+  if (inCurrency) {
+    paise = inCurrency.minor.map((minor) =>
+      atInvoiceRate(minor, { totalPaise: receivedPaise, totalMinor: inCurrency.totalMinor }),
+    )
+  } else if (foreign) {
     paise = allocateReceived({
       goodsPaise: priced.map((l) => l.grossPaise),
       shippingPaise: money.shippingPaise,
       feePaise,
-      receivedPaise: foreign.targetPaise ?? money.totalPaise,
+      receivedPaise,
     }).goodsPaise
   } else {
     const split = splitByRate({
@@ -117,4 +131,34 @@ async function futureInvoiceGoods(
     })
   }
   return new Map(lines.map((l, i) => [l.id, { quantity: l.quantity, paise: paise[i] ?? 0 }]))
+}
+
+/**
+ * The product lines in the customer's currency, when the invoice will be made in it (an export
+ * placed from 22 Dec 2026); null when it will be in rupees.
+ */
+async function currencyGoods(
+  ctx: StoreContext,
+  input: {
+    order: typeof order.$inferSelect
+    all: Parameters<typeof currencyMoney>[1]['lines']
+    lines: readonly { id: string; quantity: number }[]
+    payments: Awaited<ReturnType<typeof settlementPayments>>
+    parcelId: string | null
+  },
+): Promise<{ minor: number[]; totalMinor: number } | null> {
+  const { order: o, all, lines, payments, parcelId } = input
+  if (!pricedInCustomerCurrency(o.placedAt) || !o.shippingAddressId) return null
+  const [to] = await ctx.tx
+    .select({ country: address.country })
+    .from(address)
+    .where(eq(address.id, o.shippingAddressId))
+  if ((to?.country ?? 'IN').toUpperCase() === 'IN') return null
+  const money = await currencyMoney(ctx.tx, { order: o, lines: all, payments, parcelId })
+  const goods = money && goodsInCurrency(money, lines)
+  if (!goods) return null
+  return {
+    minor: goods.map((l) => l.grossMinor - l.discountMinor),
+    totalMinor: money.totalMinor,
+  }
 }

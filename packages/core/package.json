@@ -33,6 +33,7 @@
     "./gstin": "./src/tax/gstin.ts",
     "./states": "./src/tax/states.ts",
     "./gst": "./src/tax/gst.ts",
+    "./customer-currency": "./src/order/customer-currency.ts",
     "./goods-value": "./src/order/goods-value.ts",
     "./settlement": "./src/order/settlement.ts",
     "./customs-value": "./src/shipping/customs-value.ts",

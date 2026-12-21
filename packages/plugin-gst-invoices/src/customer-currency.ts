@@ -7,18 +7,15 @@
  * WHERE: issue.ts `orderSnapshot` and `regenerateDocument`, recorded-pdf.ts, credit-notes.ts. The
  *        figures: @commerce/invoices settled-base.ts and customer-currency.ts.
  */
-import { parcelMoney, settlementPayments } from '@commerce/core/settlement'
-import { fulfillmentOrder, type order as orderTable, type refund, type StoreTx } from '@commerce/db'
+import { currencyMoney, settlementPayments } from '@commerce/core/settlement'
+import type { order as orderTable, refund, StoreTx } from '@commerce/db'
 import {
   type DocumentSnapshot,
   foreignSettlement,
   inCustomerCurrency,
-  orderInCurrency,
-  type RupeeMoney,
   rebaseDocument,
   usesCustomerCurrency,
 } from '@commerce/invoices'
-import { and, asc, eq, ne } from 'drizzle-orm'
 
 type OrderLine = {
   id: string
@@ -61,27 +58,11 @@ export async function settledInvoice(
   }
   if (input.rupeesOnly || !usesCustomerCurrency(doc)) return rupees
 
-  const parcels = input.parcelId ? await parcelShares(tx, o.id) : []
-  const at = input.parcelId ? parcels.findIndex((p) => p.id === input.parcelId) : null
-  if (at === -1) return rupees
-  const money = orderInCurrency({
-    order: {
-      shippingPaise: o.shippingPaise,
-      discountPaise: o.discountPaise,
-      adjustmentPaise: o.paymentAdjustmentPaise,
-      totalPaise: o.totalPaise,
-      quantities: new Map(input.lines.map((l) => [l.id, l.quantity])),
-    },
+  const money = await currencyMoney(tx, {
+    order: o,
     lines: input.lines,
-    shown: {
-      currency: o.presentmentCurrency,
-      totalMinor: o.presentmentTotalMinor,
-      shippingMinor: o.presentmentShippingMinor,
-      discountMinor: o.presentmentDiscountMinor,
-    },
     payments,
-    parcels,
-    parcelAt: at,
+    parcelId: input.parcelId,
   })
   const made = money && inCustomerCurrency(rupees, doc, money, found.customerPaid.settled)
   if (!made?.inCurrency) return rupees
@@ -102,24 +83,6 @@ function advanceMinor(
   const paidMinor = payments.reduce((n, p) => n + (p.amountMinor ?? 0), 0)
   const bookPaise = payments.reduce((n, p) => n + p.amountPaise, 0)
   return Math.round((doc.advance.amountPaise * paidMinor) / bookPaise)
-}
-
-/** Every live parcel's units and share of the order's rupees, in parcel order. */
-async function parcelShares(
-  tx: StoreTx,
-  orderId: string,
-): Promise<(RupeeMoney & { id: string })[]> {
-  const rows = await tx
-    .select({ id: fulfillmentOrder.id })
-    .from(fulfillmentOrder)
-    .where(and(eq(fulfillmentOrder.orderId, orderId), ne(fulfillmentOrder.status, 'cancelled')))
-    .orderBy(asc(fulfillmentOrder.position))
-  const shares: (RupeeMoney & { id: string })[] = []
-  for (const { id } of rows) {
-    const m = await parcelMoney(tx, orderId, id)
-    if (m) shares.push({ ...m, id, adjustmentPaise: m.paymentAdjustmentPaise })
-  }
-  return shares
 }
 
 /**
