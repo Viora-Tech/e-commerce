@@ -1,4 +1,5 @@
 import { Icon } from '@commerce/blocks'
+import { Picture } from '@commerce/blocks/media'
 import {
   articleExcerpt,
   formatArticleDate,
@@ -123,8 +124,14 @@ export default async function ArticlePage({ params, searchParams }: Params) {
         </header>
 
         {post.imageUrl ? (
-          // biome-ignore lint/performance/noImgElement: media library URLs, no optimisation pipeline on the storefront yet.
-          <img src={post.imageUrl} alt={post.imageAlt ?? ''} className="article-page__image" />
+          <Picture
+            image={{ url: post.imageUrl, alt: null, variants: post.imageVariants }}
+            alt={post.imageAlt ?? ''}
+            fill
+            loading="eager"
+            sizes="(min-width: 64rem) 64rem, 100vw"
+            className="article-page__image"
+          />
         ) : null}
 
         {post.body ? (
@@ -166,6 +173,7 @@ export default async function ArticlePage({ params, searchParams }: Params) {
       dateLabel: formatArticleDate(published, post.timeZone),
       readingTime: copy.readingTime(readingMinutes(post.body)),
       imageUrl: post.imageUrl,
+      imageVariants: post.imageVariants,
       imageAlt: post.imageAlt,
       body: post.body,
       schema: <JsonLd data={schema} />,

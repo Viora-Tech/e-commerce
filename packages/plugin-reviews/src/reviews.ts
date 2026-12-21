@@ -158,6 +158,28 @@ export function photoCopy(photo: Pick<ReviewPhoto, 'url' | 'variants'>, width: n
   return (sized.find(([w]) => w >= width) ?? sized.at(-1))?.[1] ?? photo.url
 }
 
+/**
+ * The photo's WebP copies up to the one `photoCopy` gives for `width`, as `srcset` text: a card
+ * takes a small one, the photo opened large the same file as before. Undefined without copies.
+ */
+export function photoSrcSet(
+  photo: Pick<ReviewPhoto, 'url' | 'variants'>,
+  width: number,
+): string | undefined {
+  const largest = photoCopy(photo, width)
+  const sized = Object.entries(photo.variants ?? {})
+    .map(([w, files]) => [Number(w), files?.webp] as const)
+    .filter((e): e is readonly [number, string] => Number.isFinite(e[0]) && Boolean(e[1]))
+    .sort((a, b) => a[0] - b[0])
+  const end = sized.findIndex(([, file]) => file === largest)
+  return end < 0
+    ? undefined
+    : sized
+        .slice(0, end + 1)
+        .map(([w, file]) => `${file} ${w}w`)
+        .join(', ')
+}
+
 /** Ready photos per review, in order. */
 export async function photosFor(
   tx: StoreTx,

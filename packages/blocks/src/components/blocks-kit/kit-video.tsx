@@ -1,4 +1,5 @@
 import { blocksKitContent as copy } from '../../data/blocks-kit'
+import { type SizedImage, sizedCopy } from '../../sized-copy'
 import { cx } from '../../slot-types'
 import { videoEmbedUrl } from '../../video-url'
 import Icon from '../icon'
@@ -10,7 +11,7 @@ export type KitVideoProps = {
   src: string
   mobileSrc: string
   /** The still shown until it plays: an image picked in Files. */
-  poster: { url?: string | undefined; alt?: string | undefined } | undefined
+  poster: SizedImage | undefined
   /** Fill the box and crop (cover) or show it whole (contain). */
   fit: 'cover' | 'contain'
   /** Shape of the box: a fixed ratio, the video's own, or the height of its group. */
@@ -33,6 +34,8 @@ const RATIO: Record<KitVideoProps['ratio'], string> = {
   fill: 'h-full',
 }
 
+/** The clip's own width at most: its still needs no more. */
+const POSTER_WIDTH = 1920
 const PLAIN_URL = /^(https?:\/\/|\/(?![/\\]))/
 
 /**
@@ -53,7 +56,8 @@ export default function KitVideo({
   editing,
 }: KitVideoProps) {
   // Early returns
-  const posterUrl = poster?.url && PLAIN_URL.test(poster.url) ? poster.url : undefined
+  const posterUrl =
+    poster?.url && PLAIN_URL.test(poster.url) ? sizedCopy(poster, POSTER_WIDTH) : undefined
   const box = cx('block w-full rounded-(--radius) bg-(--muted)', RATIO[ratio] || 'aspect-video')
   if (!PLAIN_URL.test(src)) {
     if (!editing) return null

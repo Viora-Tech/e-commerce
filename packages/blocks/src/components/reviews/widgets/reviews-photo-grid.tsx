@@ -15,7 +15,7 @@ type ReviewsPhotoGridProps = {
   showProduct: boolean
 }
 
-type Tile = { url: string; review: StoreReviewCard }
+type Tile = { url: string; set: string | undefined; review: StoreReviewCard }
 
 const COLUMNS: Record<number, string> = {
   3: 'md:grid-cols-3',
@@ -26,7 +26,9 @@ const COLUMNS: Record<number, string> = {
 
 /** One tile per photo, in the reviews' order. */
 const tilesOf = (reviews: StoreReviewCard[]): Tile[] =>
-  reviews.flatMap((review) => review.photos.map((url) => ({ url, review })))
+  reviews.flatMap((review) =>
+    review.photos.map((url, i) => ({ url, set: review.photoSets?.[i], review })),
+  )
 
 /**
  * Customers' photos from published reviews in a square grid. A photo opens large in a dialog
@@ -68,6 +70,8 @@ export default function ReviewsPhotoGrid({
             >
               <img
                 src={t.url}
+                srcSet={t.set}
+                sizes="(min-width: 48rem) 34vw, 67vw"
                 alt=""
                 loading="lazy"
                 decoding="async"

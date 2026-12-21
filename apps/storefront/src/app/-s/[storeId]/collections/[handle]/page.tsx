@@ -154,6 +154,7 @@ export default async function CollectionPage({ params, searchParams }: Params) {
       title: data.collection.title,
       description: data.collection.description,
       imageUrl: data.collection.imageUrl,
+      imageVariants: data.collection.imageVariants,
       products: data.products,
       result: data.result,
       filters,

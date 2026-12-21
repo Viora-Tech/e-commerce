@@ -1,6 +1,8 @@
 import { KitStarField } from '@commerce/blocks/parts'
+import { BACKDROP_SIZES, type SizedImage } from '../../sized-copy'
 import BlocksSectionFrame from '../blocks-theme/blocks-section-frame'
 import type { SectionGroupProps } from '../blocks-theme/blocks-theme-styles'
+import Picture from '../picture'
 import { schemeBox } from './scheme'
 
 export type KitSectionProps = SectionGroupProps & {
@@ -9,7 +11,7 @@ export type KitSectionProps = SectionGroupProps & {
   /** A colour scheme id (`scheme-1` …), or blank for the page's colours. */
   scheme: string
   /** A picture filling the section behind its blocks, with a dark wash over it (0 to 90 %). */
-  backdrop?: { url?: string; alt?: string } | undefined
+  backdrop?: SizedImage | undefined
   wash: number
   /** The wash is dark (the default) or the section's own colour. */
   washTone?: 'dark' | 'page' | undefined
@@ -110,10 +112,13 @@ export default function KitSection({
         backdrop={
           url ? (
             <div aria-hidden className="absolute inset-0 overflow-hidden">
-              <img
-                src={url}
+              <Picture
+                image={{ url, alt: '', variants: backdrop?.variants }}
                 alt=""
+                fill
+                placeholder={false}
                 loading={tall ? 'eager' : 'lazy'}
+                sizes={BACKDROP_SIZES}
                 className="size-full! object-cover"
               />
               {tall ? (

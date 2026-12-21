@@ -32,7 +32,9 @@ export function toLiquidCart(cart: CartView | null, pricing: MarketPricing | nul
       linePrice: linePrice(l),
       product: null,
       variantTitle: l.variantTitle,
-      image: l.imageUrl ? { url: l.imageUrl, alt: l.productTitle } : null,
+      image: l.imageUrl
+        ? { url: l.imageUrl, alt: l.productTitle, variants: l.imageVariants }
+        : null,
       url: `/products/${l.productHandle}`,
     })),
   }

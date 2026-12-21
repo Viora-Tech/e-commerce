@@ -40,12 +40,12 @@ describe('deferThemeScripts', () => {
 describe('what our CSP and search engines would refuse', () => {
   it('drops the blocked inline onload of a print stylesheet and marks it for the shim', () => {
     const html = [
-      `<link\n  rel="stylesheet"\n  media="print"\n  onload="this.media='all';this.onload=null"\n  href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP&display=swap"\n>`,
+      `<link\n  rel="stylesheet"\n  media="print"\n  onload="this.media='all';this.onload=null"\n  href="https://fonts.googleapis.com/css2?family=Inter&display=swap"\n>`,
       '<noscript><link rel="stylesheet" href="/x.css"></noscript>',
     ].join('')
     expect(deferThemeScripts(html)).toBe(
       [
-        `<link rel="stylesheet" media="print" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP&amp;display=swap" ${PROMOTE_ATTR}>`,
+        `<link rel="stylesheet" media="print" href="https://fonts.googleapis.com/css2?family=Inter&amp;display=swap" ${PROMOTE_ATTR}>`,
         '<noscript><link rel="stylesheet" href="/x.css"></noscript>',
       ].join(''),
     )

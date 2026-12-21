@@ -44,6 +44,8 @@ export default function WidgetReviewCard({
       {photo ? (
         <img
           src={photo}
+          srcSet={review.photoSets?.[0]}
+          sizes="7.5rem"
           alt={copy.photoAlt(review.name)}
           loading="lazy"
           decoding="async"

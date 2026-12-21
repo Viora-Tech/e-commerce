@@ -7,7 +7,14 @@
 import { media, product, type StoreTx } from '@commerce/db'
 import { and, desc, eq, gte, inArray, type SQL, sql } from 'drizzle-orm'
 import { onLiveProductSql } from './live-product'
-import { emptySummary, photoCopy, photosFor, type RatingSummary, type ReviewPhoto } from './reviews'
+import {
+  emptySummary,
+  photoCopy,
+  photoSrcSet,
+  photosFor,
+  type RatingSummary,
+  type ReviewPhoto,
+} from './reviews'
 import { review, reviewMedia } from './schema'
 import { displayName, type ReviewsSettings } from './settings'
 
@@ -154,6 +161,7 @@ export async function storeWidgetReviews(
       product: r.productTitle && r.handle ? { title: r.productTitle, handle: r.handle } : null,
       // A sized copy, sharp enough for the photo opened large, never the phone's original.
       photos: (photos.get(r.id) ?? []).map((p) => photoCopy(p, WIDGET_PHOTO_WIDTH)),
+      photoSets: (photos.get(r.id) ?? []).map((p) => photoSrcSet(p, WIDGET_PHOTO_WIDTH)),
     })),
   }
 }

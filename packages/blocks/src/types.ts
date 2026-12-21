@@ -178,9 +178,16 @@ export type CardArticle = {
   /** The date as the store shows it, already in its time zone. */
   dateLabel: string
   imageUrl: string | null
+  imageVariants?: MediaImage['variants']
   imageAlt: string | null
   blogTitle: string
   tags?: string[] | undefined
+}
+
+/** `thumb`: a small copy for the tile; `url` opens from it. */
+type ReviewCardPhoto = Record<'width' | 'height', number | null> & {
+  url: string
+  thumb?: string | undefined
 }
 
 /** One published review as the product page shows it (Reviews app). */
@@ -197,7 +204,7 @@ export type PublicReviewCard = {
   reply: string | null
   /** "2 days ago", worked out on the server so the page hydrates with the same text. */
   whenLabel: string
-  photos: { url: string; width: number | null; height: number | null }[]
+  photos: ReviewCardPhoto[]
 }
 
 /**
@@ -262,6 +269,8 @@ export type StoreReviewCard = {
   product: { title: string; handle: string } | null
   /** Photo URLs, empty when the store hides customer photos. */
   photos: string[]
+  /** Their `srcset`s, in the same order. */
+  photoSets?: (string | undefined)[] | undefined
 }
 
 /** What a Reviews section asks for. */
@@ -290,6 +299,7 @@ export type CardCollection = {
   handle: string
   title: string
   imageUrl: string | null
+  imageVariants?: MediaImage['variants']
   productCount: number
 }
 
@@ -356,6 +366,7 @@ export type BlocksBrowseView = {
   /** Lexical JSON or plain text; null without one. */
   description: unknown
   imageUrl: string | null
+  imageVariants?: MediaImage['variants']
   /** The search words, on a search page. */
   q?: string | undefined
   /** "Showing results for …" when the words as typed found nothing. */
@@ -416,6 +427,7 @@ export type BlocksArticleView = {
   dateLabel: string
   readingTime: string
   imageUrl: string | null
+  imageVariants?: MediaImage['variants']
   imageAlt: string | null
   /** The post as stored (`parseRichText` reads it). */
   body: unknown

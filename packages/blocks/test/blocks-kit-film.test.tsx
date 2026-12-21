@@ -37,8 +37,8 @@ describe('a film slide', () => {
   })
 
   it('shows its picture when it has no clip, and takes no script links', () => {
-    expect(draw(film({ video: '', mobileVideo: '' }))).toContain(
-      '<img src="https://cdn.test/a.jpg"',
+    expect(draw(film({ video: '', mobileVideo: '' }))).toMatch(
+      /<img [^>]*src="https:\/\/cdn\.test\/a\.jpg"/,
     )
     expect(draw(film({ video: 'javascript:alert(1)' }))).not.toContain('javascript:')
   })

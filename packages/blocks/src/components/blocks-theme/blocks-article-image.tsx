@@ -1,5 +1,6 @@
 import { blocksArticleContent as copy } from '../../data/blocks-theme-article'
 import type { BlocksArticleView } from '../../types'
+import Picture from '../picture'
 import { ARTICLE, ARTICLE_RATIO } from './blocks-article-styles'
 import BlocksCardHint from './blocks-card-hint'
 
@@ -16,9 +17,12 @@ export default function BlocksArticleImage({ view, ratio, editing }: BlocksArtic
     return editing ? <BlocksCardHint text={view ? copy.hints.noImage : copy.hints.noPost} /> : null
 
   return (
-    <img
-      src={view.imageUrl}
+    <Picture
+      image={{ url: view.imageUrl, alt: null, variants: view.imageVariants }}
       alt={view.imageAlt ?? ''}
+      fill
+      loading="eager"
+      sizes="(min-width: 80rem) 80rem, 100vw"
       className={`${ARTICLE.image} ${ARTICLE_RATIO[ratio] ?? ARTICLE_RATIO.wide}`}
     />
   )

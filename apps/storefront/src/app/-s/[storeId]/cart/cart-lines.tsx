@@ -6,6 +6,7 @@ import type { CartLineView } from '@commerce/core'
 import { type CSSProperties, useTransition } from 'react'
 import { cartContent as content } from '@/data/cart'
 import { setQuantityAction } from '@/lib/cart-actions'
+import { lineThumb } from '@/lib/line-thumb'
 
 /** A pre-order campaign's badge colours (#144), already checked as hex; the theme's without. */
 function badgeLook(l: CartLineView): { className: string; style: CSSProperties | undefined } {
@@ -51,7 +52,13 @@ export default function CartLines({
           <a href={`/products/${l.productHandle}`} className="cart-line__image-link">
             {l.imageUrl ? (
               // biome-ignore lint/performance/noImgElement: Zero Drift markup, CDN thumbnail.
-              <img className="cart-line__image" src={l.imageUrl} alt="" width={120} height={120} />
+              <img
+                className="cart-line__image"
+                src={lineThumb(l) ?? l.imageUrl}
+                alt=""
+                width={120}
+                height={120}
+              />
             ) : (
               <span className="cart-line__image" />
             )}

@@ -15,6 +15,7 @@
     "./parts/*": "./src/parts/*.ts",
     "./app-blocks": "./src/app-blocks.tsx",
     "./media": "./src/media.ts",
+    "./sized-copy": "./src/sized-copy.ts",
     "./section-settings": "./src/section-settings.ts",
     "./video-url": "./src/video-url.ts",
     "./loyalty": "./src/loyalty.ts",

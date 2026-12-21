@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { sectionsContent } from '../../data/sections'
 import type { CardCollection } from '../../types'
 import Icon from '../icon'
+import Picture from '../picture'
 import SectionHeading from '../section-heading'
 
 /** Copy is a string in storage, a React node while edited on the canvas. */
@@ -41,7 +42,14 @@ export default function CollectionList({
           <li key={c.handle}>
             <a className="collection-list__card" href={`/collections/${c.handle}`}>
               <span className="collection-list__media">
-                {c.imageUrl ? <img src={c.imageUrl} alt="" loading="lazy" /> : null}
+                {c.imageUrl ? (
+                  <Picture
+                    image={{ url: c.imageUrl, alt: null, variants: c.imageVariants }}
+                    alt=""
+                    fill
+                    sizes="(min-width: 48rem) 50vw, 100vw"
+                  />
+                ) : null}
               </span>
               <span className="collection-list__info">
                 <span className="collection-list__text">

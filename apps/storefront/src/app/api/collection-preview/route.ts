@@ -1,5 +1,6 @@
 import { catalogueClosed, toSuggestion } from '@/lib/catalog-api'
 import { collectionCards, getCollectionByHandle, listCollections } from '@/lib/collections'
+import { lineThumb } from '@/lib/line-thumb'
 import { clientIp, rateLimited, retryAfterSeconds } from '@/lib/rate-limit'
 import { withEvlog } from '@/lib/request-log'
 import { inStore } from '@/lib/store-context'
@@ -49,7 +50,7 @@ export const GET = withEvlog(async (request: Request) => {
             collections: listed
               .filter((c) => c.productCount > 0)
               .slice(0, collections)
-              .map(({ handle, title, imageUrl }) => ({ handle, title, imageUrl })),
+              .map((c) => ({ handle: c.handle, title: c.title, imageUrl: lineThumb(c) })),
           }
         : {}),
     }

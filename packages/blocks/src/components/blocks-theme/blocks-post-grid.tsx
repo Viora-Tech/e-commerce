@@ -1,5 +1,6 @@
 import { blocksArticleContent as copy } from '../../data/blocks-theme-article'
 import type { CardArticle } from '../../types'
+import Picture from '../picture'
 import { POST } from './blocks-article-styles'
 import BlocksCardHint from './blocks-card-hint'
 import { GRID_COLUMNS, GRID_PHONE } from './blocks-commerce-styles'
@@ -39,7 +40,13 @@ export default function BlocksPostGrid({
         <a key={post.id} href={post.href} className={POST.card}>
           {pictures ? (
             post.imageUrl ? (
-              <img src={post.imageUrl} alt="" loading="lazy" className={POST.picture} />
+              <Picture
+                image={{ url: post.imageUrl, alt: null, variants: post.imageVariants }}
+                alt=""
+                fill
+                sizes={columns === 1 ? '100vw' : '(min-width: 48rem) 50vw, 100vw'}
+                className={POST.picture}
+              />
             ) : (
               <span aria-hidden className={POST.picture} />
             )

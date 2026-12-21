@@ -20,6 +20,8 @@ export default function KitReviewCard({ review, showProduct, showPhoto }: KitRev
       {photo ? (
         <img
           src={photo}
+          srcSet={review.photoSets?.[0]}
+          sizes="(min-width: 48rem) 30rem, 100vw"
           alt=""
           loading="lazy"
           className="aspect-square w-full rounded-[calc(var(--radius)*0.75)] object-cover"

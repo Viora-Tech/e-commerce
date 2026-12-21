@@ -31,6 +31,8 @@ export default function KitWallCard({
       {photo ? (
         <img
           src={photo}
+          srcSet={review.photoSets?.[0]}
+          sizes={small ? '15rem' : '20rem'}
           alt=""
           loading="lazy"
           decoding="async"
