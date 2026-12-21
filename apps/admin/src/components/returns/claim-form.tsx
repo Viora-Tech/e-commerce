@@ -33,13 +33,13 @@ type ClaimFormProps = {
   start?: { variantId: string | null; serial: string } | null
 }
 
-const BACK = ['here', 'courier', 'customer', 'later'] as const
+const BACK = ['courier', 'customer', 'later', 'here'] as const
 type Back = (typeof BACK)[number]
 const BACK_ICON: Record<Back, IconComponent> = {
-  here: PackageOpen,
   courier: Truck,
   customer: Package,
   later: Clock,
+  here: PackageOpen,
 }
 const CONDITIONS = ['damaged', 'used'] as const
 type Condition = (typeof CONDITIONS)[number]

@@ -70,7 +70,7 @@ export const orderReplacementContent = {
     missing: {
       item_cost: (number: number, items: string) =>
         items
-          ? `${items} has no cost saved, so it counts as free.`
+          ? `No cost is saved for ${items}, so it counts as free.`
           : `No item cost is saved on #${number}, so its item counts as free.`,
       imported_costs: (number: number) =>
         `#${number} was imported. Its delivery, packing and payment fees are not recorded here, so they are left out.`,

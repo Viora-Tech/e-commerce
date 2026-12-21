@@ -51,7 +51,11 @@ export function requestNotes(
           }
         : null
     if (!note) continue
-    for (const l of r.lines) notes[l.id] = [...(notes[l.id] ?? []), note]
+    for (const l of r.lines) {
+      const part =
+        l.returnQuantity < l.quantity ? copy.notes.part(l.returnQuantity, l.quantity) : ''
+      notes[l.id] = [...(notes[l.id] ?? []), { ...note, text: `${part}${note.text}` }]
+    }
   }
   return notes
 }

@@ -22,6 +22,7 @@ export default [
     },
     exchanged: 'एक्सचेंज हुआ',
     notes: {
+      part: (n, of) => `${of} में से ${n}: `,
       replacedOn: (day) => `${day} को बदला गया`,
       exchangedOn: (day) => `${day} को एक्सचेंज हुआ`,
       open: {

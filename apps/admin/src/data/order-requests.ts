@@ -20,6 +20,8 @@ export const orderRequestsContent = {
   } as Record<string, string>,
   exchanged: 'Exchanged',
   notes: {
+    /** Only some pieces of the line, before the words below. */
+    part: (n: number, of: number) => `${n} of ${of}: `,
     replacedOn: (day: string) => `Replaced on ${day}`,
     exchangedOn: (day: string) => `Exchanged on ${day}`,
     open: {

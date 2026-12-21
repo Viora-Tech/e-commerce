@@ -97,6 +97,6 @@ describe('replacement card', () => {
       copy,
       money,
     )
-    expect(notes).toContain('Waizowl Skates has no cost saved, so it counts as free.')
+    expect(notes).toContain('No cost is saved for Waizowl Skates, so it counts as free.')
   })
 })

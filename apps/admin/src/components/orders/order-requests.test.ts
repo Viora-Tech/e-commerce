@@ -22,7 +22,7 @@ const request = (over: object): OrderReturn =>
     receivedAt: new Date('2026-12-21T08:00:00Z'),
     condition: 'damaged',
     newOrder: made,
-    lines: [{ id: 'mouse' }],
+    lines: [{ id: 'mouse', quantity: 1, returnQuantity: 1 }],
     ...over,
   }) as unknown as OrderReturn
 
@@ -31,6 +31,11 @@ describe('return notes on the order page', () => {
     expect(requestNotes([request({})], copy, fmt)).toEqual({
       mouse: [{ text: 'Replaced on 21 Dec ·', link: '#2624', href: '/orders/new' }],
     })
+  })
+
+  it('says how many pieces when only some went back', () => {
+    const one = request({ lines: [{ id: 'mouse', quantity: 2, returnQuantity: 1 }] })
+    expect(requestNotes([one], copy, fmt).mouse?.[0]?.text).toBe('1 of 2: Replaced on 21 Dec ·')
   })
 
   it('says an open claim is open, and nothing for a declined one', () => {
