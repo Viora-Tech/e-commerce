@@ -292,6 +292,12 @@ svg {
   height: auto;
 }
 
+/* A `fill` Picture has no box (`display: contents`), so in a flex or grid parent its sources
+ * would each count as an item and take a gap of their own. */
+picture > source {
+  display: none;
+}
+
 input,
 button,
 textarea,

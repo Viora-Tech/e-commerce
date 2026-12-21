@@ -19,3 +19,6 @@ saved setting changes, tracking untouched.
   copy (`packages/blocks/src/sized-copy.ts`, `apps/storefront/src/lib/line-thumb.ts`).
 
 Only copies that exist are linked. A picture without copies is drawn as before.
+
+Fixed before the release: a `fill` Picture directly inside a flex or grid parent added one gap for each
+`<source>` (64 px above an article's picture). `picture > source { display: none }` in `base.css`.
