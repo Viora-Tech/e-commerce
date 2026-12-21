@@ -11,6 +11,7 @@ export default [
     condition: { good: 'अच्छा', used: 'इस्तेमाल किया हुआ', damaged: 'ख़राब' },
     order: (n) => `ऑर्डर #${n}`,
     notSent: 'अभी नहीं भेजा',
+    sent: (day) => `${day} को भेजा`,
     expected: (day) => `${day} तक पहुंचेगा`,
     results: {
       exchange: 'बदला गया',
@@ -29,7 +30,7 @@ export default [
         warranty: 'वारंटी क्लेम चल रहा है',
         rto: 'आपके पास वापस आया',
       },
-      sent: { before: 'नया सामान', after: 'में भेजा गया' },
+      sent: { before: 'नया सामान', after: 'में भेजा गया', on: (day) => `में भेजा गया · ${day}` },
       notSent: { before: 'नया सामान', after: 'में · अभी नहीं भेजा' },
       freeFor: { before: '', after: 'के बदले' },
     },

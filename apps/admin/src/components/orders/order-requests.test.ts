@@ -10,6 +10,7 @@ const made = {
   id: 'new',
   number: 2624,
   createdAt: new Date('2026-12-21T08:00:00Z'),
+  sentAt: null,
   parcel: null,
 }
 const request = (over: object): OrderReturn =>
@@ -27,7 +28,7 @@ const request = (over: object): OrderReturn =>
   }) as unknown as OrderReturn
 
 describe('return notes on the order page', () => {
-  const marks = (...returns: OrderReturn[]) => requestMarks(returns, copy)
+  const marks = (...returns: OrderReturn[]) => requestMarks(returns, copy, fmt)
   const badges = (...returns: OrderReturn[]) => marks(...returns).mouse?.badges
   const parcel = { courier: 'Delhivery', status: 'in_transit', expectedDate: null }
   const oneOfTwo = [{ id: 'mouse', quantity: 2, returnQuantity: 1 }]
@@ -47,6 +48,14 @@ describe('return notes on the order page', () => {
     expect(marks(request({ newOrder: { ...made, parcel } })).mouse?.notes[0]).toMatchObject({
       text: 'New one sent in',
       after: '',
+    })
+  })
+
+  it('dates it once the new order is sent, also when marked fulfilled by hand', () => {
+    const sentAt = new Date('2026-12-22T08:00:00Z')
+    expect(marks(request({ newOrder: { ...made, sentAt } })).mouse?.notes[0]).toMatchObject({
+      text: 'New one sent in',
+      after: '· 22 Dec',
     })
   })
 

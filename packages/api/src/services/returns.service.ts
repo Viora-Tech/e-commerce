@@ -113,6 +113,8 @@ export type ReturnNewOrder = {
   id: string
   number: number
   createdAt: Date
+  /** When it was packed and handed over (the order's fulfilled time); null until then. */
+  sentAt: Date | null
   parcel: { courier: string; status: string; expectedDate: unknown } | null
 }
 
@@ -120,7 +122,12 @@ export type ReturnNewOrder = {
 async function newOrdersOf(tx: StoreTx, registry: ShippingRegistry, ids: readonly string[]) {
   if (ids.length === 0) return new Map<string, ReturnNewOrder>()
   const orders = await tx
-    .select({ id: order.id, number: order.number, createdAt: order.placedAt })
+    .select({
+      id: order.id,
+      number: order.number,
+      createdAt: order.placedAt,
+      sentAt: order.fulfilledAt,
+    })
     .from(order)
     .where(and(inArray(order.id, [...ids]), notInArray(order.status, ['draft', 'cancelled'])))
   const parcels = await tx

@@ -2,7 +2,7 @@
 
 import { createContext, type ReactNode, useContext, useMemo } from 'react'
 import { orderRequestsContent } from '@/data/order-requests'
-import { useCopy } from '@/hooks/use-copy'
+import { useCopy, useFormat } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'
 import type { OrderDetail } from './order-detail-types'
 import { type LineMarks, requestMarks } from './order-requests'
@@ -34,8 +34,9 @@ export default function OrderLineNotes({
 }: OrderLineNotesProps) {
   // Hooks
   const copy = useCopy(orderRequestsContent)
+  const fmt = useFormat()
   const marks = useMemo(() => {
-    const all = requestMarks(returns?.returns ?? [], copy)
+    const all = requestMarks(returns?.returns ?? [], copy, fmt)
     const old = replacement?.isReplacement
       ? replacement.orders.find((o) => o.id === replacement.link.replacesOrderId)
       : undefined
@@ -55,7 +56,7 @@ export default function OrderLineNotes({
       }
     }
     return all
-  }, [order, returns, replacement, copy])
+  }, [order, returns, replacement, copy, fmt])
 
   return <Marks.Provider value={marks}>{children}</Marks.Provider>
 }

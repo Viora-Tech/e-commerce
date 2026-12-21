@@ -56,7 +56,9 @@ export default function OrderRequestRow({ request: r }: OrderRequestRowProps) {
                       statusEntry('shipment', parcel.status).label,
                       locale,
                     )}`
-                  : ` · ${copy.notSent}`}
+                  : r.newOrder.sentAt
+                    ? ` · ${copy.sent(fmt.pattern(r.newOrder.sentAt, { day: 'numeric', month: 'short' }))}`
+                    : ` · ${copy.notSent}`}
                 {expected ? `, ${copy.expected(expected)}` : null}
               </>
             ),

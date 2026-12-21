@@ -36,13 +36,14 @@ export function oldItemText(r: OrderReturn, copy: Copy, fmt: Day): string {
   return state ? `${back}, ${state}` : back
 }
 
-/** The new item's order, and whether a courier has it yet. No ship date reaches the page, so none is shown. */
-function newOrderNote(made: NonNullable<OrderReturn['newOrder']>, copy: Copy): LineNote {
-  const words = made.parcel ? copy.notes.sent : copy.notes.notSent
+/** The new item's order, and when it was sent: by courier, or marked fulfilled by hand. */
+function newOrderNote(made: NonNullable<OrderReturn['newOrder']>, copy: Copy, fmt: Day): LineNote {
+  const { sent, notSent } = copy.notes
+  const words = made.parcel || made.sentAt ? sent : notSent
   return {
     text: words.before,
     link: `#${made.number}`,
-    after: words.after,
+    after: made.sentAt ? sent.on(fmt.pattern(made.sentAt, SHORT)) : words.after,
     href: routes.orders.detail(made.id),
   }
 }
@@ -64,6 +65,7 @@ function badgesOf(p: Pieces, { badges }: Copy): LineBadge[] {
 export function requestMarks(
   returns: readonly OrderReturn[],
   copy: Copy,
+  fmt: Day,
 ): Record<string, LineMarks> {
   const notes: Record<string, LineNote[]> = {}
   const pieces: Record<string, Pieces> = {}
@@ -75,7 +77,7 @@ export function requestMarks(
       let note: LineNote
       if (r.newOrder) {
         p[r.kind === 'exchange' ? 'exchanged' : 'replaced'] += l.returnQuantity
-        note = newOrderNote(r.newOrder, copy)
+        note = newOrderNote(r.newOrder, copy, fmt)
       } else {
         if (r.kind !== 'rto') p.open.add(r.kind)
         const part =

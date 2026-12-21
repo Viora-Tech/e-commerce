@@ -8,6 +8,7 @@ export const orderRequestsContent = {
   condition: { good: 'good', used: 'used', damaged: 'damaged' } as Record<string, string>,
   order: (n: number) => `order #${n}`,
   notSent: 'not sent yet',
+  sent: (day: string) => `sent on ${day}`,
   expected: (day: string) => `expected ${day}`,
   /** A finished request says what the customer got. */
   results: {
@@ -29,7 +30,7 @@ export const orderRequestsContent = {
       rto: 'Came back to you',
     },
     /** The words before and after the linked order number: "New one in #71 · not sent yet". */
-    sent: { before: 'New one sent in', after: '' },
+    sent: { before: 'New one sent in', after: '', on: (day: string) => `· ${day}` },
     notSent: { before: 'New one in', after: '· not sent yet' },
     freeFor: { before: 'For', after: '' },
   },
