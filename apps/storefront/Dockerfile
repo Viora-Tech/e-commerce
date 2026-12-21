@@ -58,6 +58,10 @@ ENV NODE_OPTIONS=--max-old-space-size=4096
 ARG TARGETPLATFORM
 RUN --mount=type=cache,id=commerce-storefront-next-cache-$TARGETPLATFORM,sharing=locked,target=/repo/apps/storefront/.next/cache \
   bun run build --filter=@commerce/storefront
+# Fails when a page's first-load scripts passed their limit (scripts/page-size/js.mjs), so a heavier
+# shop never goes live by accident. PAGE_SIZE_CHECK=0 lets an urgent fix through.
+ARG PAGE_SIZE_CHECK=1
+RUN if [ "$PAGE_SIZE_CHECK" != "0" ]; then node apps/storefront/scripts/page-size/js.mjs; fi
 # Drop from the traced server what can never load: glibc builds of sharp (the image is musl,
 # the linuxmusl build beside them is used) and TypeScript (traced from Next's config loader;
 # the standalone server reads the saved config, never next.config.ts).

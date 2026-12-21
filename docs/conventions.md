@@ -181,6 +181,16 @@ included. At run time `PageStyles` (`components/theme/page-styles.tsx`) adds up 
   run the script again after a change.
 - `bun run check:page-size` prints what typical pages download and fails above 80 KB of CSS.
 
+### Page scripts
+
+A page downloads the browser code of the sections it draws and no more: import a browser part from
+`@commerce/blocks/parts`, never from its own file, and keep zod and other large helpers out of
+client files every page loads. `apps/storefront/scripts/page-size/js.mjs` holds a limit for the
+first-load scripts of home, collection, product, cart and checkout. The storefront's image build
+runs it after `next build`, so a release over the limit stops and the old shop stays live. Raise a
+limit only on purpose, in the same commit as the reason. For an urgent fix, build with
+`PAGE_SIZE_CHECK=0`.
+
 ## Motion
 
 One motion system for the admin and the storefront, after Emil Kowalski's rules (the
