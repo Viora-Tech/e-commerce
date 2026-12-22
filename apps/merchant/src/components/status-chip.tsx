@@ -30,14 +30,17 @@ const DOT: Record<Tone, string> = {
   info: 'bg-dot-info',
 }
 
-/** A tinted chip with its word, so the status never rests on colour alone (Figma V2 chips). */
+/**
+ * A tinted chip with its word, so the status never rests on colour alone (Figma V2 chips). The
+ * word is semibold, after the owner's bold badge look (17 Dec 2026).
+ */
 export default function StatusChip({ tone, label, dot = true }: StatusChipProps) {
   return (
     <View
       className={`flex-row items-center gap-[0.3125rem] rounded-full px-[0.5625rem] py-1 ${BOX[tone]}`}
     >
       {dot ? <View className={`size-1.5 rounded-full ${DOT[tone]}`} /> : null}
-      <Text numberOfLines={1} className={`font-body-medium text-mini ${WORD[tone]}`}>
+      <Text numberOfLines={1} className={`font-body-semibold text-mini ${WORD[tone]}`}>
         {label}
       </Text>
     </View>

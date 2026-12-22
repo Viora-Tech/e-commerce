@@ -8,6 +8,7 @@ import { clock, daysAgo, money, shortDate } from '@/lib/format'
 import { CARD_PRESS_SCALE } from '@/lib/motion'
 import { rowChips } from '@/lib/order-status'
 import type { CustomerOrder } from '@/lib/people-types'
+import { TABULAR } from '@/lib/theme'
 import IconTile from './icon-tile'
 import PressScale from './press-scale'
 import StatusChip from './status-chip'
@@ -39,7 +40,7 @@ export default function CustomerOrderRow({ order }: CustomerOrderRowProps) {
           >
             {`#${order.number}`}
           </Text>
-          <Text className="font-body-semibold text-row tracking-name text-ink">
+          <Text style={TABULAR} className="font-body-semibold text-row tracking-name text-ink">
             {money(order.totalPaise)}
           </Text>
         </View>

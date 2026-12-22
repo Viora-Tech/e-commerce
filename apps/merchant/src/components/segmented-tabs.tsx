@@ -7,7 +7,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated'
 import { useTheme } from '@/hooks/use-theme'
-import { LEAD_SPRING, TRAIL_SPRING } from '@/lib/motion'
+import { LEAD_SPRING, selectHaptic, TRAIL_SPRING } from '@/lib/motion'
 import { pillShadow } from '@/lib/theme'
 import SegmentedTab from './segmented-tab'
 
@@ -69,6 +69,10 @@ export default function SegmentedTabs<T extends string>({
   }, [boxes, value, placed, reduced, left, right, top, height])
 
   // Event handlers
+  const handlePick = (next: T) => () => {
+    if (next !== value) selectHaptic()
+    onChange(next)
+  }
   const handleLayout = (key: T) => (e: LayoutChangeEvent) => {
     const next = e.nativeEvent.layout
     setBoxes((prev) => {
@@ -122,7 +126,7 @@ export default function SegmentedTabs<T extends string>({
               count={o.count}
               on={o.value === value}
               solid={!placed}
-              onPress={() => onChange(o.value)}
+              onPress={handlePick(o.value)}
               onLayout={handleLayout(o.value)}
             />
           ))}

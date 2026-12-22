@@ -14,7 +14,7 @@ import { commonHi } from '@/data/hi/common'
 import { useToShipCount } from '@/hooks/use-orders'
 import { useTheme } from '@/hooks/use-theme'
 import { useCopy } from '@/lib/copy'
-import { LEAD_SPRING, TRAIL_SPRING } from '@/lib/motion'
+import { LEAD_SPRING, selectHaptic, TRAIL_SPRING } from '@/lib/motion'
 import { barShadow } from '@/lib/theme'
 import BottomFade from './bottom-fade'
 import TabBarItem from './tab-bar-item'
@@ -86,6 +86,10 @@ export default function TabBar({ state }: TabBarProps) {
   }, [boxes, state.routes, state.index, placed, reduced, left, right, top, height])
 
   // Event handlers
+  const handleOpen = (at: number, href: Href) => () => {
+    if (at !== state.index) selectHaptic()
+    router.navigate(href)
+  }
   const handleLayout = (key: string) => (e: LayoutChangeEvent) => {
     const next = e.nativeEvent.layout
     setBoxes((prev) => {
@@ -125,7 +129,7 @@ export default function TabBar({ state }: TabBarProps) {
                 dotLabel={meta.tab === 'orders' && waiting ? copy.ordersWaiting : undefined}
                 on={i === state.index}
                 solid={!placed}
-                onPress={() => router.navigate(meta.href)}
+                onPress={handleOpen(i, meta.href)}
                 onLayout={handleLayout(route.key)}
               />
             )

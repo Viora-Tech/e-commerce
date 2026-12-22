@@ -1,4 +1,4 @@
-import type { ViewStyle } from 'react-native'
+import type { TextStyle, ViewStyle } from 'react-native'
 import type { Palette } from './palette'
 
 /**
@@ -38,3 +38,9 @@ export function barShadow(c: Palette): ViewStyle {
 
 /** Icon stroke in the V2 set. */
 export const ICON_STROKE = 1.75
+
+/**
+ * Figures of equal width (Geist's `tnum`), so prices and counts line up in a column and a number
+ * counting up does not shake. Codes and plain words keep the normal spacing.
+ */
+export const TABULAR: TextStyle = { fontVariant: ['tabular-nums'] }

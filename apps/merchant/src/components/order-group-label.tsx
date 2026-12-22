@@ -3,6 +3,7 @@ import { ordersHi } from '@/data/hi/orders'
 import { ordersCopy } from '@/data/orders'
 import { fill, useCopy } from '@/lib/copy'
 import { count, money } from '@/lib/format'
+import { TABULAR } from '@/lib/theme'
 
 type OrderGroupLabelProps = {
   label: string
@@ -21,7 +22,7 @@ export default function OrderGroupLabel({ label, totals }: OrderGroupLabelProps)
         {label}
       </Text>
       {totals && totals.orders > 0 ? (
-        <Text numberOfLines={1} className="font-body-medium text-small text-muted">
+        <Text numberOfLines={1} style={TABULAR} className="font-body-medium text-small text-muted">
           {money(totals.paise)}
           {' · '}
           {totals.orders === 1 ? copy.orderOne : fill(copy.orders, { n: count(totals.orders) })}

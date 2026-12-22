@@ -7,6 +7,7 @@ import { money } from '@/lib/format'
 import { CARD_PRESS_SCALE } from '@/lib/motion'
 import type { ReturnListItem } from '@/lib/return-types'
 import { RETURN_TONE, reasonWords } from '@/lib/return-words'
+import { TABULAR } from '@/lib/theme'
 import AvatarInitial from './avatar-initial'
 import PressScale from './press-scale'
 import StatusChip from './status-chip'
@@ -44,7 +45,7 @@ export default function ReturnRow({ item }: ReturnRowProps) {
           >
             {name}
           </Text>
-          <Text className="font-body-semibold text-row tracking-name text-ink">
+          <Text style={TABULAR} className="font-body-semibold text-row tracking-name text-ink">
             {money(item.valuePaise)}
           </Text>
         </View>

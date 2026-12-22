@@ -1,8 +1,9 @@
-import { Pressable, Text, View } from 'react-native'
+import { Text, View } from 'react-native'
 import { authCopy } from '@/data/auth'
 import { authHi } from '@/data/hi/auth'
 import { fill, useCopy } from '@/lib/copy'
 import PillButton from './pill-button'
+import PressScale from './press-scale'
 import TextField from './text-field'
 
 type SignInCodeStepProps = {
@@ -56,12 +57,22 @@ export default function SignInCodeStep({
         haptic
       />
       <View className="flex-row flex-wrap justify-center gap-x-6 gap-y-2">
-        <Pressable accessibilityRole="button" hitSlop={8} onPress={onResend}>
+        <PressScale
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={onResend}
+          className="min-h-11 justify-center"
+        >
           <Text className="font-body-medium text-small text-ink">{copy.resend}</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" hitSlop={8} onPress={onChangeEmail}>
+        </PressScale>
+        <PressScale
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={onChangeEmail}
+          className="min-h-11 justify-center"
+        >
           <Text className="font-body-medium text-small text-ink">{copy.changeEmail}</Text>
-        </Pressable>
+        </PressScale>
       </View>
     </>
   )
