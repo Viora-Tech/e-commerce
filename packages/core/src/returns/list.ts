@@ -11,6 +11,7 @@ import {
 } from '@commerce/db'
 import { and, count, desc, eq, gte, ilike, inArray, lt, or, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
+import { claimRiskFor } from './claim-guard'
 import {
   feeDue,
   type ReturnKind,
@@ -70,6 +71,7 @@ export async function listReturns(ctx: StoreContext, filter: ReturnListFilter = 
         requestedAt: returnRequest.requestedAt,
         orderId: order.id,
         orderNumber: order.number,
+        customerId: order.customerId,
         email: order.email,
         /** A guest has no customer record: the name on the delivery address. */
         customerName: sql<string | null>`coalesce(${customer.name}, ${address.name})`,
@@ -98,9 +100,15 @@ export async function listReturns(ctx: StoreContext, filter: ReturnListFilter = 
       .leftJoin(address, eq(address.id, order.shippingAddressId))
       .where(where),
   ])
+  // "Check this customer" on claims: their claims and returns in the last year.
+  const risk = await claimRiskFor(
+    ctx,
+    rows.flatMap((r) => (r.kind === 'warranty' && r.customerId ? [r.customerId] : [])),
+  )
   return {
     items: rows.map(({ feePaise, feePaidAt, brandStatus, ...r }) => ({
       ...r,
+      risk: (r.kind === 'warranty' && r.customerId && risk.get(r.customerId)) || null,
       /** What holds an approved exchange or claim up, shown instead of its plain status. */
       waitingFor: waitingFor({ ...r, feePaise, feePaidAt, brandStatus }),
       label: returnLabel(r.number),

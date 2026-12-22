@@ -254,6 +254,8 @@ describe('returns router', () => {
         unit: 'months',
         askSerial: true,
         proof: { photos: true, video: true, invoice: false },
+        // "At most N claims in M months": off by default (22 Dec).
+        limit: { enabled: false, claims: 3, months: 12 },
       },
       // The 22 Dec rules, all at their defaults.
       reviewEvery: false,
@@ -261,6 +263,7 @@ describe('returns router', () => {
       unboxingVideo: false,
       showLink: true,
       refundFee: { codPaise: 0, prepaidPercent: 0 },
+      selfService: { cancel: false, changeAddress: false },
     })
   })
 })

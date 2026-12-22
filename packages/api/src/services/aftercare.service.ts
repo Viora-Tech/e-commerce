@@ -4,6 +4,8 @@ import {
   CommerceError,
   canSendNow,
   claimItemCost,
+  claimRiskFor,
+  claimsBlock,
   claimsWithSerial,
   expectedOn,
   feeDue,
@@ -100,6 +102,15 @@ async function warrantySide(ctx: StoreContext, r: ReturnRow) {
   }
 }
 
+/** "Block from claims" and the "check this customer" counts, for the claim page. */
+async function claimGuardView(ctx: StoreContext, customerId: string) {
+  const [block, risk] = await Promise.all([
+    claimsBlock(ctx, customerId),
+    claimRiskFor(ctx, [customerId]),
+  ])
+  return { customerId, block, risk: risk.get(customerId) ?? null }
+}
+
 export async function aftercareDetail(ctx: StoreContext, id: string) {
   const r = await getReturn(ctx, id)
   if (!r || (r.kind !== 'exchange' && r.kind !== 'warranty')) return null
@@ -118,7 +129,7 @@ export async function aftercareDetail(ctx: StoreContext, id: string) {
     .leftJoin(customer, eq(customer.id, order.customerId))
     .where(eq(order.id, r.orderId))
   const newOrder = await liveNewOrder(ctx, r)
-  const [exchange, warranty, policy, gst] = await Promise.all([
+  const [exchange, warranty, policy, gst, guard] = await Promise.all([
     r.kind === 'exchange' ? exchangeSide(ctx, r) : null,
     r.kind === 'warranty' ? warrantySide(ctx, r) : null,
     loadReturnPolicy(ctx),
@@ -126,6 +137,7 @@ export async function aftercareDetail(ctx: StoreContext, id: string) {
       orderId: newOrder?.id ?? null,
       replacesOrderId: r.orderId,
     }),
+    r.kind === 'warranty' && o?.customerId ? claimGuardView(ctx, o.customerId) : null,
   ])
   return {
     id: r.id,
@@ -138,6 +150,8 @@ export async function aftercareDetail(ctx: StoreContext, id: string) {
     exchange,
     warranty,
     gst,
+    /** The claim's customer: blocked from claims, and their claims and returns this year. */
+    guard,
   }
 }
 export type AftercareDetail = NonNullable<Awaited<ReturnType<typeof aftercareDetail>>>

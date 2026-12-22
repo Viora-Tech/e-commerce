@@ -5,6 +5,7 @@ import type { StoreContext } from '../context'
 import { CommerceError } from '../errors'
 import { insertOutboxEvent } from '../outbox/write'
 import { noteUnitsSentAgain } from '../serials/returned'
+import { checkShopperClaim } from './claim-guard'
 import { firstOrderOf, type RequestAddress, saveRequestAddress } from './exchange'
 import {
   alreadyReturning,
@@ -211,6 +212,12 @@ export async function requestWarranty(ctx: StoreContext, input: RequestWarrantyI
   if (byCustomer && !line.covered) throw refuse('The warranty on this item has ended.')
   if (!WARRANTY_PROBLEMS.includes(input.problem)) throw refuse('Choose what is wrong.')
   if (byCustomer) {
+    await checkShopperClaim(ctx, policy, {
+      customerId: o.customerId,
+      orderLineId: line.id,
+      claimable: line.claimable,
+      now: input.now,
+    })
     await checkShopperRequest(ctx, policy, { orderId: o.id, asks: 'warranty', orderLineIds: [] })
   }
   const url = (u: string) => /^https?:\/\//.test(u)

@@ -17,6 +17,7 @@ import {
   sendBrandClaim,
   sendItemBack,
   sendNewItem,
+  setClaimsBlocked,
   settleFee,
   storeBrands,
   WARRANTY_PROBLEMS,
@@ -47,6 +48,23 @@ export const aftercareRouter = {
   summary: can(permissions.ORDERS_READ).handler(({ context }) =>
     aftercareSummary(storeOf(context)),
   ),
+
+  /**
+   * "Block from claims" or "Allow claims again" for one customer (the customer page and the
+   * claim page). Blocked, they can not open a claim online; staff still can for them.
+   */
+  blockClaims: can(permissions.CUSTOMERS_WRITE)
+    .input(z.object({ customerId: z.uuid(), blocked: z.boolean() }))
+    .handler(({ context, input }) =>
+      refuseKindly(() =>
+        setClaimsBlocked(
+          storeOf(context),
+          input.customerId,
+          input.blocked,
+          context.session.user.email,
+        ),
+      ),
+    ),
 
   /** One exchange or warranty claim: the swap, the held item, cover, the test and GST facts. */
   get: can(permissions.ORDERS_READ)

@@ -109,6 +109,8 @@ describe('store.shell', () => {
       drafts: 0,
       // Sidebar pins: never set, so the admin shows its default rows.
       sidebarPins: null,
+      // Warranty claims waiting for the shop (the Returns count): none yet.
+      claims: 0,
     })
     await expect(call(appRouter.inbox.counts, undefined, { context })).rejects.toThrow()
   })
