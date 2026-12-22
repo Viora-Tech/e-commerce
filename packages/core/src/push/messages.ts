@@ -83,6 +83,33 @@ async function newOrder(tx: StoreTx, payload: OutboxPayload): Promise<PushMessag
   }
 }
 
+/** What the shopper did from the shop, for the push title. */
+const CUSTOMER_REQUEST_TITLES = {
+  cancel: (n: number) => `Customer asked to cancel #${n}`,
+  cancelled: (n: number) => `Customer cancelled #${n}`,
+  address: (n: number) => `Customer changed the address on #${n}`,
+} as const
+
+async function customerRequest(tx: StoreTx, payload: OutboxPayload): Promise<PushMessage | null> {
+  if (!payload.orderId || !payload.customerRequest) return null
+  const [o] = await tx
+    .select({ number: order.number, isTest: order.isTest })
+    .from(order)
+    .where(eq(order.id, payload.orderId))
+  if (!o || o.isTest) return null
+  return {
+    alert: 'newOrder',
+    title: CUSTOMER_REQUEST_TITLES[payload.customerRequest](o.number),
+    body:
+      payload.customerRequest === 'cancel'
+        ? 'Fulfilment is on hold. Cancel and refund it, or release the hold.'
+        : 'See the order timeline.',
+    url: `/orders/${encodeURIComponent(payload.orderId)}`,
+    tag: `order-request-${payload.orderId}`,
+    audience: { kind: 'role', permission: permissions.ORDERS_READ },
+  }
+}
+
 async function inboxMessageReceived(
   tx: StoreTx,
   payload: OutboxPayload,
@@ -205,6 +232,8 @@ export async function pushMessageForRow(
   switch (row.type) {
     case 'order.placed':
       return newOrder(tx, payload)
+    case 'order.customer_request':
+      return customerRequest(tx, payload)
     case 'inbox.message_received':
       return inboxMessageReceived(tx, payload)
     case 'approval.requested':

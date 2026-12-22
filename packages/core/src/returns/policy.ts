@@ -41,6 +41,14 @@ export const DEFAULT_RETURN_REASONS: ReturnReason[] = [
 export const RETURN_REFUND_METHODS = ['original', 'store_credit'] as const
 export type ReturnRefundMethod = (typeof RETURN_REFUND_METHODS)[number]
 
+/** Both off until the merchant turns them on (owner, 22 Dec 2026). */
+export const SelfServiceSchema = z.object({
+  /** Customers can cancel orders before they ship (a paid one waits for staff to refund). */
+  cancel: z.boolean().default(false),
+  /** Customers can change the delivery address before they ship. */
+  changeAddress: z.boolean().default(false),
+})
+
 export const ReturnPolicySchema = z.object({
   /** Shoppers can ask for a return from their account. */
   enabled: z.boolean().default(true),
@@ -91,6 +99,8 @@ export const ReturnPolicySchema = z.object({
   showLink: z.boolean().default(true),
   /** Kept back from refunds only (not exchanges or claims); see `refundFeeFor`. */
   refundFee: RefundFeeSchema.prefault({}),
+  /** Shopper self-service on the order page before it ships (`order/shopper-self-service.ts`). */
+  selfService: SelfServiceSchema.prefault({}),
 })
 export type ReturnPolicy = z.infer<typeof ReturnPolicySchema>
 

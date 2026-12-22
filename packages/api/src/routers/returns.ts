@@ -11,6 +11,7 @@ import {
   RETURN_RESOLUTIONS,
   RETURN_STATUSES,
   RefundFeeSchema,
+  SelfServiceSchema,
   WarrantyRulesSchema,
 } from '@commerce/core'
 import { z } from 'zod'
@@ -293,6 +294,7 @@ export const returnsRouter = {
         unboxingVideo: z.boolean().optional(),
         showLink: z.boolean().optional(),
         refundFee: RefundFeeSchema.optional(),
+        selfService: SelfServiceSchema.optional(),
       }),
     )
     .handler(({ context, input }) =>

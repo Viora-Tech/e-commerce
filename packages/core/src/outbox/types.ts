@@ -58,6 +58,11 @@ export type OutboxEventType =
   | 'order.fulfillment_held'
   /** Staff released a held fulfilment. */
   | 'order.fulfillment_released'
+  /**
+   * The shopper cancelled, asked to cancel, or changed the address from the shop
+   * (`order/shopper-self-service.ts`): staff with push on hear about it (`push/`).
+   */
+  | 'order.customer_request'
   /** A shipment's tracking says the courier is out with it today. */
   | 'shipment.out_for_delivery'
   /** An order's fulfilment became delivered, from tracking or a manual "mark delivered". */
@@ -215,6 +220,8 @@ export type OutboxPayload = {
   refundId?: string | undefined
   variantId?: string | undefined
   locationId?: string | undefined
+  /** For `order.customer_request`: what the shopper did from the shop. */
+  customerRequest?: 'cancel' | 'cancelled' | 'address' | undefined
   /** The return a `return.*` or `order.rto` event is about. */
   returnId?: string | undefined
   /** The `newsletter_signup` a `newsletter.confirm_requested` event is about. */
@@ -357,6 +364,7 @@ export const OUTBOX_NOTIFICATION_TEMPLATE: Record<OutboxEventType, TemplateId | 
   'order.rto': null,
   'order.fulfillment_held': null,
   'order.fulfillment_released': null,
+  'order.customer_request': null,
   'shipment.out_for_delivery': 'out_for_delivery',
   'order.delivered': 'delivered',
   'order.cancel_notice': 'order_cancelled',
@@ -503,6 +511,7 @@ export const OUTBOX_APP_EVENT: Record<OutboxEventType, AppEvent | null> = {
   'order.rto': 'order.rto',
   'order.fulfillment_held': null,
   'order.fulfillment_released': null,
+  'order.customer_request': null,
   'shipment.out_for_delivery': null,
   'order.delivered': 'order.delivered',
   // The merchant's own cancel writes only this row; apps hear it as a cancel (one job per order).
