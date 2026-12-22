@@ -9,7 +9,8 @@
  */
 import { request } from 'node:https'
 
-export const ipv4Fetch: typeof fetch = (input, init) =>
+// Typed as `fetch` for the request helper; Bun's `fetch` type also has `preconnect`, unused here.
+export const ipv4Fetch = ((input: string | URL | Request, init?: RequestInit): Promise<Response> =>
   new Promise<Response>((resolve, reject) => {
     const url = new URL(input instanceof Request ? input.url : String(input))
     const headers = new Headers(init?.headers)
@@ -48,4 +49,4 @@ export const ipv4Fetch: typeof fetch = (input, init) =>
     req.on('error', reject)
     if (body !== undefined) req.write(body)
     req.end()
-  })
+  })) as typeof fetch
