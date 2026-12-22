@@ -6,7 +6,7 @@ export const claimGuardContent = {
     blocked: 'Blocked from claims',
     blockedBy: (by: string | null, on: string) =>
       by ? `Blocked from claims by ${by} on ${on}` : `Blocked from claims on ${on}`,
-    hint: 'They can not make a warranty claim online. The shop asks them to contact you. You can still make a claim for them.',
+    hint: 'Turn off to block them: the shop then asks them to contact you. You can still make a claim for them.',
     confirmTitle: 'Block this customer from claims?',
     confirmBody:
       'They will see "Please contact us" instead of the claim form. Their open claims stay as they are. You can allow claims again at any time.',
