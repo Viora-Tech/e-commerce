@@ -40,7 +40,29 @@ export default function OrderHelpPanel({
   viewToken = null,
   current = null,
 }: OrderHelpPanelProps) {
+  // Nothing can be used yet (say, not delivered): one quiet line per option, no greyed boxes.
+  const nothingYet = blocks.every((b) => !b.available && !b.action)
+
   // Render logic
+  if (nothingYet) {
+    return (
+      <section className={ACCOUNT_CARD} aria-labelledby="order-help">
+        <h2 id="order-help" className={ACCOUNT_CARD_TITLE}>
+          {copy.title}
+        </h2>
+        <ul className="flex flex-col gap-2">
+          {blocks.map((b) => (
+            <li key={b.id} className="flex items-center gap-3 text-[0.875rem] text-ck-muted">
+              <CheckoutIcon name={ICONS[b.id]} className="size-4 shrink-0" />
+              <span>
+                <span className="font-medium text-ck-ink">{b.title}</span> · {b.reason}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
   return (
     <section className={ACCOUNT_CARD} aria-labelledby="order-help">
       <h2 id="order-help" className={ACCOUNT_CARD_TITLE}>
