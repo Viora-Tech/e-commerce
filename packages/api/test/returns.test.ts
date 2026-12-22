@@ -255,6 +255,12 @@ describe('returns router', () => {
         askSerial: true,
         proof: { photos: true, video: true, invoice: false },
       },
+      // The 22 Dec rules, all at their defaults.
+      reviewEvery: false,
+      onePerOrder: false,
+      unboxingVideo: false,
+      showLink: true,
+      refundFee: { codPaise: 0, prepaidPercent: 0 },
     })
   })
 })
