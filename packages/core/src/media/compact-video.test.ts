@@ -47,6 +47,18 @@ describe('compactPlan', () => {
     expect(compactPlan({ bytes: 34 * MB, durationSec: 20, width: 1920 })).toBe('encode')
   })
 
+  it('encodes a small frame at a bitrate only lean for 1080p (Waimers phone clip, 22 Dec)', () => {
+    // 6.9 MB over 38 s is 1.46 Mbps on 1200x480: lean for 1080p, heavy for this frame.
+    expect(compactPlan({ bytes: 6.9 * MB, durationSec: 38, width: 1200, height: 480 })).toBe(
+      'encode',
+    )
+    expect(compactPlan({ bytes: 6.9 * MB, durationSec: 38, width: 1200 })).toBe('lean')
+  })
+
+  it('keeps a full-size 1080p video lean at the same bar', () => {
+    expect(compactPlan({ bytes: 20 * MB, durationSec: 80, width: 1920, height: 1080 })).toBe('lean')
+  })
+
   it('encodes a low-bitrate video wider than 1080p: the copy is scaled down', () => {
     expect(compactPlan({ bytes: 20 * MB, durationSec: 80, width: 3840 })).toBe('encode')
   })

@@ -2122,6 +2122,13 @@
       "when": 1799020000000,
       "tag": "0318_stock_request",
       "breakpoints": true
+    },
+    {
+      "idx": 303,
+      "version": "7",
+      "when": 1799120000000,
+      "tag": "0319_video_lean_recheck",
+      "breakpoints": true
     }
   ]
 }
