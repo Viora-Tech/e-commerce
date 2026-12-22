@@ -163,6 +163,7 @@ export const returnDetailContent = {
     full: 'Suggested',
     suggestion: (amount: string) => `Suggested: ${amount} (item price after discount)`,
     rtoSuggestion: (amount: string) => `Suggested: ${amount} (everything the customer paid)`,
+    feeLine: (amount: string) => `Refund fee −${amount} already taken off.`,
     available: (amount: string) => `Up to ${amount} can be refunded.`,
     nothingToRefund: 'Nothing left to refund on this order.',
     defaultMethod: (m: string) => `Your usual choice (Settings, Returns): ${m}`,
@@ -277,6 +278,86 @@ export const returnSettingsContent = {
   saved: 'Return rules saved.',
   failed: 'Could not save. Please try again.',
   atLeastOne: 'Choose at least one reason.',
+} as const
+
+/** Settings → Returns → Return requests: the switches added with the returns page (22 Dec 2026). */
+export const returnRequestSwitchesContent = {
+  reviewEvery: 'Review every request',
+  reviewEveryHint: 'Nothing is approved until you or your staff approve it.',
+  onePerOrder: 'One request per order',
+  onePerOrderHint: 'A second request shows "Already requested".',
+  unboxingVideo: 'Unboxing video for damaged or wrong items',
+  unboxingVideoHint: 'The customer cannot send the request without it.',
+  showLink: 'Show "Return or claim" in emails and the footer',
+  showLinkHint: 'In the order, shipped and delivered emails.',
+} as const
+
+/** Settings → Returns → What customers can ask for: refund, exchange and warranty per item. */
+export const askRulesContent = {
+  title: 'What customers can ask for',
+  description:
+    'Choose per brand, collection or product if a refund, an exchange or a warranty claim is allowed. Anything not listed follows "All other products".',
+  add: 'Add rule',
+  columns: { applies: 'Applies to', refund: 'Refund', exchange: 'Exchange', warranty: 'Warranty' },
+  allOther: 'All other products',
+  defaultLabel: 'Default',
+  kinds: { brand: 'Brand', collection: 'Collection', product: 'Product' },
+  allowed: 'Allowed',
+  notAllowed: 'Not allowed',
+  noWarranty: 'No warranty',
+  gone: 'Deleted item',
+  edit: 'Edit',
+  editLabel: (name: string) => `Edit ${name}`,
+  order: 'A product rule beats a collection rule, and a collection rule beats a brand rule.',
+  dialog: {
+    add: 'Add rule',
+    edit: 'Edit rule',
+    editDefaults: 'All other products',
+    defaultsHint: 'Used for every product that has no rule. Saved with the Save button.',
+    kindLabel: 'Applies to',
+    kinds: {
+      brand: { label: 'Brand', hint: 'Every product of one brand' },
+      collection: { label: 'Collection', hint: 'Every product in it' },
+      product: { label: 'Product', hint: 'One product, all its sizes' },
+    },
+    brand: 'Brand',
+    noBrands: 'Your products have no brand yet. Add one under Vendor on a product.',
+    collection: 'Collection',
+    collectionTitle: 'Choose a collection',
+    noCollection: 'No collection chosen.',
+    product: 'Product',
+    productTitle: 'Choose a product',
+    noProduct: 'No product chosen.',
+    browse: 'Choose',
+    removePicked: (name: string) => `Remove ${name}`,
+    refund: 'Refund allowed',
+    refundHint: 'The customer can ask for their money back.',
+    refundDefaultHint: 'Off: customers cannot ask for returns online at all.',
+    exchange: 'Exchange allowed',
+    exchangeHint: 'The customer can ask for another size or colour.',
+    exchangesOff: 'Exchanges are off for your shop, so none are offered.',
+    length: 'Warranty',
+    unit: 'Days, months or years',
+    lengthHint: 'Counted from delivery. 0 means no warranty, so no claims.',
+    serial: 'Ask for a serial number',
+    save: 'Save',
+    done: 'Done',
+    saved: 'Rule saved.',
+    failed: 'That did not work. Please try again.',
+    remove: 'Remove rule',
+    removed: 'Rule removed.',
+  },
+} as const
+
+/** Settings → Returns → Refund fee. */
+export const refundFeeContent = {
+  title: 'Refund fee',
+  description:
+    'Kept from each refund when a customer returns an item. Not taken on exchanges or warranty claims.',
+  cod: 'Cash on delivery orders (₹)',
+  codHint: 'A fixed amount per refund.',
+  prepaid: 'Prepaid orders (%)',
+  prepaidHint: 'Of the item price.',
 } as const
 
 /** Settings → Returns → Reasons: the store's own reasons, in its words (#180). */

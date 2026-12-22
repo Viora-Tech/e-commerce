@@ -1,9 +1,7 @@
-import type { Metadata } from 'next'
-import WarrantyLengthPage from '@/components/settings/warranty-length-page'
-import { warrantyLengthContent } from '@/data/aftercare-settings'
+import { redirect } from 'next/navigation'
+import { routes } from '@/lib/routes'
 
-export const metadata: Metadata = { title: warrantyLengthContent.title }
-
+/** The old warranty length list now lives in the "What customers can ask for" card on Returns. */
 export default function Page() {
-  return <WarrantyLengthPage />
+  redirect(routes.settings.returns())
 }

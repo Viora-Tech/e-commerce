@@ -1,5 +1,5 @@
 import { siteConfig } from '@commerce/config/site'
-import { aftercareSettingsContent, warrantyLengthContent } from '@/data/aftercare-settings'
+import { aftercareSettingsContent } from '@/data/aftercare-settings'
 import { translation } from '@/lib/i18n'
 
 export default [
@@ -32,9 +32,6 @@ export default [
       lengthHint: 'ऑर्डर डिलीवर होने के दिन से गिनी जाती है।',
       units: { days: 'दिन', months: 'महीने', years: 'साल' },
       unitLabel: 'दिन, महीने या साल',
-      byItem: 'प्रॉडक्ट या ब्रांड के हिसाब से वारंटी',
-      byItemHint: 'जब कुछ सामान की वारंटी ज़्यादा या कम हो',
-      rules: (n) => `${n} नियम`,
       serial: 'सीरियल नंबर मांगें',
       serialHint: 'ग्राहक इसे क्लेम फ़ॉर्म पर लिखता है।',
       proof: 'आप क्या सबूत मांगते हैं?',
@@ -43,50 +40,6 @@ export default [
         video: 'दिक्कत का छोटा वीडियो',
         invoice: `इनवॉइस, जब ऑर्डर ${siteConfig.brand.name} में न हो`,
       },
-    },
-  }),
-  translation(warrantyLengthContent, {
-    title: 'वारंटी अवधि',
-    back: 'रिटर्न',
-    subtitle: (usual) => `जो सामान इस सूची में नहीं है उसे आपकी आम वारंटी मिलती है: ${usual}।`,
-    add: 'वारंटी जोड़ें',
-    columns: { applies: 'किस पर', type: 'प्रकार', warranty: 'वारंटी', serial: 'सीरियल नंबर' },
-    types: { brand: 'ब्रांड', product: 'प्रॉडक्ट' },
-    noWarranty: 'वारंटी नहीं',
-    asked: 'मांगा जाता है',
-    notAsked: 'नहीं मांगा जाता',
-    gone: 'हटाया गया प्रॉडक्ट',
-    both: 'अगर सामान प्रॉडक्ट और ब्रांड दोनों से मेल खाए, तो प्रॉडक्ट की वारंटी लगती है।',
-    empty: 'अभी कोई अलग वारंटी नहीं',
-    emptyBody: 'जब किसी ब्रांड या प्रॉडक्ट की वारंटी आम से ज़्यादा या कम हो, तब जोड़ें।',
-    edit: 'बदलें',
-    remove: 'हटाएं',
-    removeTitle: (name) => `${name} की वारंटी अवधि हटाएं?`,
-    removeBody: 'इन्हें फिर आपकी आम वारंटी मिलेगी।',
-    removed: 'हटा दिया।',
-    failed: 'यह नहीं हो पाया। फिर से कोशिश करें।',
-    dialog: {
-      add: 'वारंटी अवधि जोड़ें',
-      edit: 'वारंटी अवधि बदलें',
-      kinds: {
-        brand: { label: 'ब्रांड', hint: 'एक ब्रांड के सभी प्रॉडक्ट' },
-        product: { label: 'प्रॉडक्ट', hint: 'एक प्रॉडक्ट, सभी साइज़' },
-      },
-      kindLabel: 'किस पर',
-      brand: 'ब्रांड',
-      pickBrand: 'ब्रांड चुनें',
-      noBrands: 'आपके प्रॉडक्ट पर अभी ब्रांड नहीं है। प्रॉडक्ट के Vendor में जोड़ें।',
-      product: 'प्रॉडक्ट',
-      browse: 'चुनें',
-      nothing: 'कोई प्रॉडक्ट नहीं चुना।',
-      removeProduct: (name) => `${name} हटाएं`,
-      pickTitle: 'प्रॉडक्ट चुनें',
-      length: 'वारंटी',
-      unit: 'दिन, महीने या साल',
-      hint: 'ऑर्डर डिलीवर होने के दिन से गिनी जाती है। क्लेम बंद करने के लिए सूची में "वारंटी नहीं" चुनें।',
-      serial: 'सीरियल नंबर मांगें',
-      save: 'सेव करें',
-      saved: 'वारंटी अवधि सेव हो गई।',
     },
   }),
 ]

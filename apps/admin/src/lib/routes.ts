@@ -398,8 +398,6 @@ export const routes = {
     /** One kind of record's extra fields (`products`, `blog-posts`, `store`…). */
     customDataOwner: (slug: string) => `/settings/custom-data/${id(slug)}`,
     returns: () => '/settings/returns',
-    /** How long each brand's or product's warranty runs. */
-    warrantyLength: () => '/settings/returns/warranty',
     /** Settings › Printed documents: the packing slip, pick list and invoice templates. */
     templates: () => '/settings/templates',
     template: (kind: string) => `/settings/templates/${id(kind)}`,
