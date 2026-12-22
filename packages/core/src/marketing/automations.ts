@@ -473,7 +473,9 @@ async function conversionFor(tx: StoreTx, run: RunRow): Promise<string | null> {
     run.customerId ? sql`o.customer_id = ${run.customerId}` : null,
     run.email ? sql`lower(o.email) = ${run.email}` : null,
     // A guest who left only a phone (WhatsApp nudges) and ordered from another cart.
-    run.phone ? sql`o.phone = ${run.phone}` : null,
+    run.phone
+      ? sql`right(regexp_replace(o.phone, '[^0-9]', '', 'g'), 10) = right(regexp_replace(${run.phone}, '[^0-9]', '', 'g'), 10)`
+      : null,
   ].filter((x): x is NonNullable<typeof x> => x !== null)
   if (who.length === 0) return null
   const rows = (await tx.execute<{ id: string }>(sql`

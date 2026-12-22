@@ -314,7 +314,7 @@ describe('Growth exits and conversions on the engine', () => {
     // A guest checkout with only a phone, ordered from a second cart after the run started.
     const [o] = await owner
       .insert(order)
-      .values({ storeId, number: 1, phone: '+919812345678', subtotalPaise: 1, totalPaise: 1 })
+      .values({ storeId, number: 1, phone: '98123 45678', subtotalPaise: 1, totalPaise: 1 })
       .returning()
     expect(
       await withStore(app, storeId, (tx) => growthExitCheck(tx, guest.run, guest.def)),
