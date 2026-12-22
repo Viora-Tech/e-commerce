@@ -33,42 +33,50 @@ describe('return notes on the order page', () => {
   const parcel = { courier: 'Delhivery', status: 'in_transit', expectedDate: null }
   const oneOfTwo = [{ id: 'mouse', quantity: 2, returnQuantity: 1 }]
 
-  it('marks the claimed product only as replaced, linked to the new order', () => {
+  it('crosses out only the claimed product, with a replacement row linking the new order', () => {
     expect(marks(request({}))).toEqual({
       mouse: {
-        badges: [{ text: 'Replaced', tone: 'success' }],
-        notes: [
-          { text: 'New one in', link: '#2624', after: '· not sent yet', href: '/orders/new' },
+        badges: [],
+        notes: [],
+        replacements: [
+          { quantity: 1, link: '#2624', after: '· not sent yet', href: '/orders/new' },
         ],
+        struck: true,
       },
     })
   })
 
-  it('says the new one is sent once a courier has its parcel', () => {
-    expect(marks(request({ newOrder: { ...made, parcel } })).mouse?.notes[0]).toMatchObject({
-      text: 'New one sent in',
+  it('drops "not sent yet" once a courier has its parcel', () => {
+    expect(marks(request({ newOrder: { ...made, parcel } })).mouse?.replacements[0]).toMatchObject({
+      link: '#2624',
       after: '',
     })
   })
 
-  it('dates it once the new order is sent, also when marked fulfilled by hand', () => {
-    const sentAt = new Date('2026-12-22T08:00:00Z')
-    expect(marks(request({ newOrder: { ...made, sentAt } })).mouse?.notes[0]).toMatchObject({
-      text: 'New one sent in',
-      after: '· 22 Dec',
+  it('dates the link once the new order is sent, also when marked fulfilled by hand', () => {
+    const sentAt = new Date('2026-12-21T08:00:00Z')
+    expect(marks(request({ newOrder: { ...made, sentAt } })).mouse?.replacements[0]).toMatchObject({
+      link: '#2624 · 21 Dec',
+      after: '',
     })
   })
 
-  it('counts the pieces when only some were replaced, and adds up one claim per piece', () => {
+  it('keeps the old item uncrossed until every piece is replaced, one row per claim', () => {
     const one = request({ lines: oneOfTwo })
     const other = request({ id: 'r3', label: 'R-3', lines: oneOfTwo })
-    expect(badges(one)).toEqual([{ text: '1 of 2 replaced', tone: 'success' }])
-    expect(badges(one, other)).toEqual([{ text: 'Replaced', tone: 'success' }])
-    expect(marks(one, other).mouse?.notes).toHaveLength(2)
+    expect(marks(one).mouse).toMatchObject({ badges: [], struck: false })
+    expect(marks(one).mouse?.replacements).toEqual([expect.objectContaining({ quantity: 1 })])
+    expect(marks(one, other).mouse?.struck).toBe(true)
+    expect(marks(one, other).mouse?.replacements).toHaveLength(2)
   })
 
   it('calls a size or colour swap exchanged', () => {
-    expect(badges(request({ kind: 'exchange' }))?.[0]?.text).toBe('Exchanged')
+    expect(marks(request({ kind: 'exchange' })).mouse).toMatchObject({
+      badges: [{ text: 'Exchanged', tone: 'success' }],
+      notes: [{ text: 'New one in', link: '#2624', after: '· not sent yet' }],
+      replacements: [],
+      struck: false,
+    })
     expect(badges(request({ kind: 'exchange', lines: oneOfTwo }))?.[0]?.text).toBe(
       '1 of 2 exchanged',
     )
