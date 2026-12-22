@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from '@commerce/ui/shadcn/button'
 import { useEffect, useState } from 'react'
 import SearchField from '@/components/fields/search-field'
 import { orderEditContent } from '@/data/order-edit'
@@ -10,12 +11,17 @@ import { lineName, type VariantResult } from './edit-state'
 
 type EditAddSearchProps = {
   onAdd: (variant: VariantResult) => void
+  /** Opens the shared product picker (the draft order's "Browse"). */
+  onBrowse: () => void
 }
 
 const SEARCH_DEBOUNCE_MS = 250
 
-/** Find a product to add to the order; gift cards are left out (they are issued on payment). */
-export default function EditAddSearch({ onAdd }: EditAddSearchProps) {
+/**
+ * Find a product to add to the order, or Browse the shared picker; gift cards are left out (they
+ * are issued on payment).
+ */
+export default function EditAddSearch({ onAdd, onBrowse }: EditAddSearchProps) {
   // Hooks
   const copy = useCopy(orderEditContent)
   const [search, setSearch] = useState('')
@@ -58,12 +64,18 @@ export default function EditAddSearch({ onAdd }: EditAddSearchProps) {
   // Render logic
   return (
     <div className="flex flex-col gap-2">
-      <SearchField
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        placeholder={copy.search}
-        aria-label={copy.search}
-      />
+      <div className="flex flex-wrap gap-2">
+        <SearchField
+          className="min-w-48 flex-1"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={copy.search}
+          aria-label={copy.search}
+        />
+        <Button variant="outline" onClick={onBrowse}>
+          {copy.browse}
+        </Button>
+      </div>
       {results.length > 0 ? (
         <ul className="flex max-h-80 flex-col gap-1 overflow-y-auto rounded-lg border border-border p-1">
           {results.map((r) => (

@@ -100,6 +100,8 @@ export const orderEditContent = {
     'Add or remove items, add a custom item, change quantities, prices, shipping or discount. Nothing changes until you review and update.',
   items: 'Items',
   search: 'Search products to add',
+  /** Opens the product picker, same as on draft orders. */
+  browse: 'Browse',
   searching: 'Searching…',
   noResults: 'No products match',
   quantity: 'Quantity',

@@ -6,6 +6,9 @@ import { useState } from 'react'
 import DraftCustomItemDialog from '@/components/drafts/draft-custom-item-dialog'
 import type { DraftLine } from '@/components/drafts/draft-form-state'
 import DataCard from '@/components/layout/data-card'
+import SelectProductsDialog, {
+  type PickedProducts,
+} from '@/components/products/select-products-dialog'
 import { orderEditContent } from '@/data/order-edit'
 import { useCopy } from '@/hooks/use-copy'
 import type { OrderDetail } from '../order-detail-types'
@@ -29,6 +32,52 @@ type EditLinesCardProps = {
   onChange: (patch: Partial<EditState>) => void
 }
 
+type AddedLine = EditState['added'][number]
+
+/** The picker's ticked variants as search-style results; gift cards are left out like the search. */
+function pickedVariants(picked: PickedProducts): VariantResult[] {
+  return picked.flatMap(({ product, variantIds }) =>
+    product.giftCard
+      ? []
+      : product.variants
+          .filter((v) => variantIds.includes(v.id))
+          .map((v) => ({
+            variantId: v.id,
+            productId: product.id,
+            title: product.title,
+            variantTitle: v.title,
+            sku: v.sku,
+            pricePaise: v.pricePaise,
+            giftCard: product.giftCard,
+            imageUrl: product.imageUrl,
+          })),
+  )
+}
+
+/** Adds each variant: one already added gets one more, the rest start at quantity 1. */
+function withAdded(added: AddedLine[], variants: VariantResult[]): AddedLine[] {
+  let next = added
+  for (const v of variants) {
+    const existing = next.find((a) => a.variantId === v.variantId)
+    next = existing
+      ? next.map((a) => (a.variantId === v.variantId ? { ...a, quantity: a.quantity + 1 } : a))
+      : [
+          ...next,
+          {
+            variantId: v.variantId,
+            title: v.title,
+            variantTitle: v.variantTitle,
+            sku: v.sku,
+            imageUrl: v.imageUrl,
+            quantity: 1,
+            // No price yet (#913): starts at nothing for the merchant to type one in.
+            unitPricePaise: v.pricePaise ?? 0,
+          },
+        ]
+  }
+  return next
+}
+
 /** Which line "Add discount" is open on: one already on the order, an added one or a custom one. */
 type Discounting = DiscountTarget & { apply: (unitPricePaise: number) => void }
 
@@ -40,6 +89,7 @@ export default function EditLinesCard({ order, state, onChange }: EditLinesCardP
   // Hooks
   const copy = useCopy(orderEditContent)
   const [addingCustom, setAddingCustom] = useState(false)
+  const [browsing, setBrowsing] = useState(false)
   const [discounting, setDiscounting] = useState<Discounting | null>(null)
 
   // Helpers
@@ -61,26 +111,10 @@ export default function EditLinesCard({ order, state, onChange }: EditLinesCardP
     onChange({ restock: { ...state.restock, [lineId]: restock } })
   }
   const handleAdd = (v: VariantResult) => {
-    const existing = state.added.find((a) => a.variantId === v.variantId)
-    onChange({
-      added: existing
-        ? state.added.map((a) =>
-            a.variantId === v.variantId ? { ...a, quantity: a.quantity + 1 } : a,
-          )
-        : [
-            ...state.added,
-            {
-              variantId: v.variantId,
-              title: v.title,
-              variantTitle: v.variantTitle,
-              sku: v.sku,
-              imageUrl: v.imageUrl,
-              quantity: 1,
-              // No price yet (#913): starts at nothing for the merchant to type one in.
-              unitPricePaise: v.pricePaise ?? 0,
-            },
-          ],
-    })
+    onChange({ added: withAdded(state.added, [v]) })
+  }
+  const handlePicked = (picked: PickedProducts) => {
+    onChange({ added: withAdded(state.added, pickedVariants(picked)) })
   }
   /* The draft editor's "Add custom item" dialog (same fields), kept as an edit's custom line. */
   const handleAddCustom = (line: DraftLine) => {
@@ -111,6 +145,7 @@ export default function EditLinesCard({ order, state, onChange }: EditLinesCardP
         </Button>
       }
     >
+      <EditAddSearch onAdd={handleAdd} onBrowse={() => setBrowsing(true)} />
       <ul className="flex flex-col divide-y divide-line">
         {order.lines.map((l) => (
           <EditLineRow
@@ -171,7 +206,7 @@ export default function EditLinesCard({ order, state, onChange }: EditLinesCardP
           />
         ))}
       </ul>
-      <EditAddSearch onAdd={handleAdd} />
+      <SelectProductsDialog open={browsing} onOpenChange={setBrowsing} onConfirm={handlePicked} />
       <DraftCustomItemDialog
         open={addingCustom}
         onOpenChange={setAddingCustom}
