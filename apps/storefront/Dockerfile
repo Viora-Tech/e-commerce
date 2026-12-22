@@ -95,6 +95,9 @@ ENV HOSTNAME=0.0.0.0
 COPY --from=builder /repo/apps/storefront/public ./apps/storefront/public
 COPY --from=builder --chown=nextjs:nodejs /repo/apps/storefront/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /repo/apps/storefront/.next/static ./apps/storefront/.next/static
+# next/image keeps resized pictures in .next/cache; the server runs as nextjs, so it must own it
+# (without this every picture was resized again on each request: EACCES mkdir, 22 Dec 2026).
+RUN mkdir -p apps/storefront/.next/cache && chown -R nextjs:nodejs apps/storefront/.next
 
 USER nextjs
 EXPOSE 3100
