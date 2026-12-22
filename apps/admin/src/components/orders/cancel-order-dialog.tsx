@@ -33,6 +33,13 @@ import { useCopy, useFormat } from '@/hooks/use-copy'
 import { useStoreCreditReturn } from '@/hooks/use-store-credit-return'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import {
+  type CancellationChargeDraft,
+  CHARGE_OFF,
+  chargeInput,
+  previewChargePaise,
+} from '@/lib/cancellation-charge'
+import CancellationChargeField from './cancellation-charge-field'
 import { methodLabel, type OrderDetail } from './order-detail-types'
 
 type CancelOrderDialogProps = {
@@ -107,6 +114,7 @@ export default function CancelOrderDialog({
   const [expires, setExpires] = useState(false)
   const [expiresOn, setExpiresOn] = useState('')
   const [backExpiresOn, setBackExpiresOn] = useState('')
+  const [charge, setCharge] = useState<CancellationChargeDraft>(CHARGE_OFF)
   const [busy, setBusy] = useState(false)
   const [optionsFailed, setOptionsFailed] = useState(false)
   /** Bumped by Try again when the refund choices did not load. */
@@ -121,6 +129,7 @@ export default function CancelOrderDialog({
     setAlsoLabel(true)
     setExpires(false)
     setExpiresOn('')
+    setCharge(CHARGE_OFF)
     setOptions(null)
   }, [order])
 
@@ -163,6 +172,7 @@ export default function CancelOrderDialog({
         restock,
         notifyCustomer: notify,
         refund,
+        ...(chargeOn ? { cancellationCharge: chargeInput(charge) } : {}),
         ...(label && (alsoLabel || labelRequired) ? { cancelShipmentId: label.id } : {}),
         ...(refund === 'store_credit' && expires && expiresOn
           ? { storeCreditExpiresOn: expiresOn }
@@ -209,6 +219,11 @@ export default function CancelOrderDialog({
         { id: 'none', label: copy.later, hint: copy.laterHint },
       ]
     : []
+  // The charge applies only when money goes back now ("Later" keeps everything anyway).
+  const canCharge = Boolean(options && options.refundablePaise > 0 && route !== 'none')
+  const chargeOn = canCharge && charge.on
+  const chargeInvalid =
+    chargeOn && previewChargePaise(charge, options?.refundablePaise ?? 0) === null
   const expiryItems = [
     { value: 'never', label: copy.noExpiry },
     { value: 'date', label: copy.addExpiry },
@@ -289,6 +304,14 @@ export default function CancelOrderDialog({
               </RadioGroup>
               {!options.original ? (
                 <FieldDescription>{routeCopy.unavailable}</FieldDescription>
+              ) : null}
+              {canCharge ? (
+                <CancellationChargeField
+                  value={charge}
+                  onChange={setCharge}
+                  refundablePaise={options.refundablePaise}
+                  disabled={busy}
+                />
               ) : null}
             </Field>
           ) : options ? (
@@ -406,6 +429,7 @@ export default function CancelOrderDialog({
                 busy ||
                 !options ||
                 !creditBack ||
+                chargeInvalid ||
                 (route === 'store_credit' && expires && !expiresOn)
               }
             >

@@ -67,6 +67,17 @@ export const orderEditRoutes = {
         restock: z.boolean(),
         notifyCustomer: z.boolean(),
         refund: refundRoute,
+        /**
+         * "Keep a cancellation charge": a percent of what is left to refund, or an amount in
+         * paise. The server works out the charge and refunds the rest by `refund`; refused
+         * (code CANCELLATION_CHARGE_REFUSED) with `none`, at zero, or at the whole amount.
+         */
+        cancellationCharge: z
+          .union([
+            z.object({ percent: z.number().gt(0).lt(100) }),
+            z.object({ amountPaise: z.number().int().positive() }),
+          ])
+          .optional(),
         /** Store credit's last day (YYYY-MM-DD); left out, it never expires. */
         storeCreditExpiresOn: z.iso.date().nullish(),
         /**

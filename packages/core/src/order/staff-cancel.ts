@@ -35,6 +35,47 @@ class OrderNeedsRefundDecision extends CommerceError {
   }
 }
 
+/** The cancellation charge is not a whole number of paise above nothing and below what is paid. */
+export class CancellationChargeRefused extends CommerceError {
+  constructor(message: string, storeId?: string) {
+    super('CANCELLATION_CHARGE_REFUSED', message, { storeId })
+  }
+}
+
+/**
+ * "Keep a cancellation charge" (owner, 22 Dec 2026): part of the money stays with the store and
+ * the rest goes back. A percent of what is left to refund, or an amount in paise.
+ */
+export type CancellationCharge = { percent: number } | { amountPaise: number }
+
+/**
+ * The charge in paise, worked out here from what is left to refund (never from a client
+ * amount). A percent is rounded to whole paise. Refused unless it is above nothing and below
+ * the whole amount, so something always goes back.
+ */
+export function cancellationChargePaise(
+  charge: CancellationCharge,
+  refundablePaise: number,
+  storeId?: string,
+): number {
+  const paise =
+    'percent' in charge
+      ? Number.isFinite(charge.percent) && charge.percent > 0 && charge.percent < 100
+        ? Math.round((refundablePaise * charge.percent) / 100)
+        : 0
+      : charge.amountPaise
+  if (!Number.isSafeInteger(paise) || paise <= 0) {
+    throw new CancellationChargeRefused('The cancellation charge must be more than zero', storeId)
+  }
+  if (paise >= refundablePaise) {
+    throw new CancellationChargeRefused(
+      `The cancellation charge must be less than the ${formatMoney(refundablePaise, 'INR', { showZeroDecimals: true })} left to refund`,
+      storeId,
+    )
+  }
+  return paise
+}
+
 /** Why staff cancelled, Shopify-style (#125); stored on the order with the optional note. */
 export const ORDER_CANCEL_REASONS = ['customer', 'inventory', 'fraud', 'declined', 'other'] as const
 export type OrderCancelReason = (typeof ORDER_CANCEL_REASONS)[number]
@@ -60,6 +101,11 @@ export type StaffCancelInput = {
   notifyCustomer: boolean
   /** How the money taken goes back (`refund-routes.ts`). */
   refund: RefundRoute
+  /**
+   * Keep part of the money (`cancellationChargePaise`); the rest goes back by `refund`. Only
+   * with a route that refunds now and money to refund; the server works out both amounts.
+   */
+  cancellationCharge?: CancellationCharge | undefined
   author: string
   /** For `store_credit`: the settings secret (a customer made from a guest order's phone stores it encrypted). */
   settingsSecret?: string | undefined
@@ -93,6 +139,8 @@ const CANCEL_NOTE = (input: {
   notifyCustomer: boolean
   refund: RefundRoute
   refundedPaise: number
+  /** Kept on purpose as the cancellation charge. */
+  chargePaise: number
   /** Money taken that is still with the store after the cancel (chosen: no refund). */
   keptPaise: number
 }) =>
@@ -101,11 +149,13 @@ const CANCEL_NOTE = (input: {
     input.reasonCode ? `Reason: ${REASON_WORDS[input.reasonCode]}.` : '',
     input.reason?.trim() ? `${input.reasonCode ? 'Note' : 'Reason'}: ${input.reason.trim()}.` : '',
     input.restock ? 'Items restocked.' : 'Items not restocked.',
-    input.refundedPaise > 0
-      ? `${formatMoney(input.refundedPaise, 'INR', { showZeroDecimals: true })} ${ROUTE_WORDS[input.refund]}.`
-      : input.keptPaise > 0
-        ? `Not refunded: ${formatMoney(input.keptPaise, 'INR', { showZeroDecimals: true })} left to refund.`
-        : 'Nothing to refund.',
+    input.chargePaise > 0
+      ? `Cancellation charge ${formatMoney(input.chargePaise, 'INR', { showZeroDecimals: true })} kept, ${formatMoney(input.refundedPaise, 'INR', { showZeroDecimals: true })} ${ROUTE_WORDS[input.refund]}.`
+      : input.refundedPaise > 0
+        ? `${formatMoney(input.refundedPaise, 'INR', { showZeroDecimals: true })} ${ROUTE_WORDS[input.refund]}.`
+        : input.keptPaise > 0
+          ? `Not refunded: ${formatMoney(input.keptPaise, 'INR', { showZeroDecimals: true })} left to refund.`
+          : 'Nothing to refund.',
     input.notifyCustomer ? 'Customer notified.' : 'Customer not notified.',
   ]
     .filter(Boolean)
@@ -143,6 +193,16 @@ export async function cancelOrderByStaff(
   if (input.onlyWithoutRefund && before.refundablePaise > 0) {
     throw new OrderNeedsRefundDecision(input.orderId, ctx.storeId)
   }
+  if (input.cancellationCharge) {
+    if (input.refund === 'none') {
+      throw new CancellationChargeRefused(
+        'A cancellation charge needs a refund now: choose how the rest goes back',
+        ctx.storeId,
+      )
+    }
+    // Checked on what is paid now, so a bad charge changes nothing; checked again below.
+    cancellationChargePaise(input.cancellationCharge, before.refundablePaise, ctx.storeId)
+  }
   if (input.refund === 'original' && before.refundablePaise > 0 && !before.original) {
     throw new RefundNotAllowed(
       'This payment cannot be refunded from here; mark it as refunded by hand instead',
@@ -164,7 +224,12 @@ export async function cancelOrderByStaff(
   }
   // Gift cards went back inside the cancel; this is what is left.
   const left = await refundOptions(ctx, input.orderId, providers)
-  const refundedPaise = input.refund === 'none' ? 0 : left.refundablePaise
+  // The charge is worked out on what is left once gift cards went back, like the refund.
+  const chargePaise =
+    input.cancellationCharge && input.refund !== 'none'
+      ? cancellationChargePaise(input.cancellationCharge, left.refundablePaise, ctx.storeId)
+      : 0
+  const refundedPaise = input.refund === 'none' ? 0 : left.refundablePaise - chargePaise
   await refundOrderAmount(ctx, {
     orderId: input.orderId,
     amountPaise: refundedPaise,
@@ -190,6 +255,7 @@ export async function cancelOrderByStaff(
     body: CANCEL_NOTE({
       ...input,
       refundedPaise,
+      chargePaise,
       keptPaise: input.refund === 'none' ? left.refundablePaise : 0,
     }),
     author: input.author,

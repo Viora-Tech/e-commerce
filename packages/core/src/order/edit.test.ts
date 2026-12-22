@@ -31,7 +31,7 @@ import { cancelsWithoutRefund } from './edit-rules'
 import { ORDER_EDIT_REFUND_REASON } from './edit-settle'
 import { recomputeOrderStatuses } from './recompute'
 import { RefundNotAllowed } from './refund'
-import { cancelOrderByStaff } from './staff-cancel'
+import { CancellationChargeRefused, cancelOrderByStaff } from './staff-cancel'
 import { takeOverImportedOrder } from './takeover'
 
 const owner = createDb(process.env.DATABASE_URL_OWNER as string)
@@ -349,6 +349,167 @@ describe('cancelOrderByStaff', () => {
     )
     expect(await level(black)).toEqual({ onHand: 12, reserved: 0 })
     expect(await owner.select().from(refund).where(eq(refund.orderId, id))).toHaveLength(0)
+  })
+})
+
+describe('cancelOrderByStaff: keep a cancellation charge (22 Dec 2026)', () => {
+  it('keeps 5% and refunds the rest to the original payment', async () => {
+    const { storeId, black } = await seed()
+    const id = await placed(storeId, black)
+    const g = gateway()
+    await withStore(app, storeId, (tx) =>
+      cancelOrderByStaff(
+        { storeId, tx },
+        {
+          orderId: id,
+          restock: true,
+          notifyCustomer: false,
+          refund: 'original',
+          cancellationCharge: { percent: 5 },
+          author: STAFF,
+        },
+        [g],
+      ),
+    )
+    // ₹2,000 paid: ₹100 kept, ₹1,900 back through the gateway.
+    expect(g.calls).toEqual(['refund:pay_1:190000'])
+    const rows = await owner.select().from(refund).where(eq(refund.orderId, id))
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ status: 'processed', amountPaise: 190000 })
+    const o = await orderRow(id)
+    expect(o.status).toBe('cancelled')
+    expect(o.paymentStatus).toBe('partially_refunded')
+    expect(await events(id)).toContain('refund.created')
+    const notes = await owner.select().from(orderNote).where(eq(orderNote.orderId, id))
+    expect(notes.at(-1)?.body).toContain(
+      'Cancellation charge ₹100.00 kept, ₹1,900.00 refunded to the original payment.',
+    )
+  })
+
+  it('rounds a percent to whole paise on the server', async () => {
+    const { storeId, black } = await seed()
+    const id = await placed(storeId, black)
+    const g = gateway()
+    await withStore(app, storeId, (tx) =>
+      cancelOrderByStaff(
+        { storeId, tx },
+        {
+          orderId: id,
+          restock: true,
+          notifyCustomer: false,
+          refund: 'original',
+          // 2.333% of 200000 = 4666 paise.
+          cancellationCharge: { percent: 2.333 },
+          author: STAFF,
+        },
+        [g],
+      ),
+    )
+    expect(g.calls).toEqual(['refund:pay_1:195334'])
+  })
+
+  it('keeps a typed amount and records the rest as refunded by hand', async () => {
+    const { storeId, black } = await seed()
+    const id = await placed(storeId, black)
+    const g = gateway()
+    await withStore(app, storeId, (tx) =>
+      cancelOrderByStaff(
+        { storeId, tx },
+        {
+          orderId: id,
+          restock: true,
+          notifyCustomer: false,
+          refund: 'manual',
+          cancellationCharge: { amountPaise: 25000 },
+          author: STAFF,
+        },
+        [g],
+      ),
+    )
+    expect(g.calls).toEqual([])
+    const [r] = await owner.select().from(refund).where(eq(refund.orderId, id))
+    expect(r).toMatchObject({ status: 'manual', amountPaise: 175000 })
+    expect((await orderRow(id)).paymentStatus).toBe('partially_refunded')
+    const notes = await owner.select().from(orderNote).where(eq(orderNote.orderId, id))
+    expect(notes.at(-1)?.body).toContain(
+      'Cancellation charge ₹250.00 kept, ₹1,750.00 marked as refunded by hand.',
+    )
+  })
+
+  it.each([
+    ['the whole amount', { amountPaise: 200000 }],
+    ['more than was paid', { amountPaise: 200001 }],
+    ['zero', { amountPaise: 0 }],
+    ['a negative amount', { amountPaise: -100 }],
+    ['part of a paisa', { amountPaise: 10.5 }],
+    ['0%', { percent: 0 }],
+    ['100%', { percent: 100 }],
+    ['a negative percent', { percent: -5 }],
+    ['a percent that rounds to nothing', { percent: 0.0001 }],
+  ])('refuses a charge of %s and changes nothing', async (_, charge) => {
+    const { storeId, black } = await seed()
+    const id = await placed(storeId, black)
+    const g = gateway()
+    await expect(
+      withStore(app, storeId, (tx) =>
+        cancelOrderByStaff(
+          { storeId, tx },
+          {
+            orderId: id,
+            restock: true,
+            notifyCustomer: false,
+            refund: 'original',
+            cancellationCharge: charge,
+            author: STAFF,
+          },
+          [g],
+        ),
+      ),
+    ).rejects.toBeInstanceOf(CancellationChargeRefused)
+    expect(g.calls).toEqual([])
+    expect((await orderRow(id)).status).toBe('open')
+    expect(await owner.select().from(refund).where(eq(refund.orderId, id))).toHaveLength(0)
+  })
+
+  it('refuses a charge with Refund later, and on an order with nothing paid', async () => {
+    const { storeId, black } = await seed()
+    const id = await placed(storeId, black)
+    await expect(
+      withStore(app, storeId, (tx) =>
+        cancelOrderByStaff(
+          { storeId, tx },
+          {
+            orderId: id,
+            restock: true,
+            notifyCustomer: false,
+            refund: 'none',
+            cancellationCharge: { percent: 5 },
+            author: STAFF,
+          },
+          [gateway()],
+        ),
+      ),
+    ).rejects.toBeInstanceOf(CancellationChargeRefused)
+    expect((await orderRow(id)).status).toBe('open')
+
+    const unpaid = await placed(storeId, black, { paid: false })
+    await expect(
+      withStore(app, storeId, (tx) =>
+        cancelOrderByStaff(
+          { storeId, tx },
+          {
+            orderId: unpaid,
+            restock: true,
+            notifyCustomer: false,
+            refund: 'manual',
+            cancellationCharge: { amountPaise: 100 },
+            author: STAFF,
+          },
+          [gateway()],
+        ),
+      ),
+    ).rejects.toBeInstanceOf(CancellationChargeRefused)
+    expect((await orderRow(unpaid)).status).toBe('open')
   })
 })
 
