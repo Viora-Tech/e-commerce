@@ -224,7 +224,7 @@ describe('who can claim', () => {
     const saved = await inStore(s.storeId, (ctx) => saveWarrantyRule(ctx, rule))
     expect((await inStore(s.storeId, (ctx) => warrantyState(ctx, s.orderId)))?.open).toBe(false)
     await expect(inStore(s.storeId, (ctx) => saveWarrantyRule(ctx, rule))).rejects.toThrow(
-      'already has a warranty length',
+      'already has a rule',
     )
     expect(await inStore(s.storeId, storeBrands)).toEqual(['Artisan'])
     expect(await inStore(s.storeId, listWarrantyRules)).toHaveLength(1)
