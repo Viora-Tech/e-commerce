@@ -2,8 +2,11 @@
 
 import { RETURN_PHOTO_MAX_BYTES } from '@commerce/storage/keys'
 import { useState } from 'react'
+import CheckoutIcon from '@/components/checkout/checkout-icon'
 import { returnsContent } from '@/data/returns'
 import { uploadReturnPhotoAction } from '@/lib/return-actions'
+import AccountError from './account-error'
+import ClaimSection from './claim-section'
 
 type ReturnPhotosProps = {
   photos: string[]
@@ -14,8 +17,11 @@ type ReturnPhotosProps = {
 const copy = returnsContent.form
 const MAX_PHOTOS = 3
 const TYPES = ['image/jpeg', 'image/png', 'image/webp']
+/** The same square tiles as the warranty claim's photos. */
+const TILE =
+  'flex size-18 flex-col items-center justify-center gap-1 overflow-hidden rounded-ck border text-[0.75rem] text-ck-muted'
 
-/** Up to three photos, each uploaded as soon as it is picked. */
+/** Up to three photos, each uploaded as soon as it is picked, drawn as the claim form's tiles. */
 export default function ReturnPhotos({ photos, onChange, disabled }: ReturnPhotosProps) {
   // Hooks
   const [uploading, setUploading] = useState(false)
@@ -47,54 +53,52 @@ export default function ReturnPhotos({ photos, onChange, disabled }: ReturnPhoto
   const handleRemove = (url: string) => onChange(photos.filter((p) => p !== url))
 
   // Render logic
-  const canAdd = photos.length < MAX_PHOTOS && !disabled && !uploading
+  const off = disabled || uploading
 
   return (
-    <fieldset className="flex flex-col gap-3">
-      <legend className="h4 mb-1">{copy.photosHeading}</legend>
-      <p className="text-small text-muted">{copy.photosHelp}</p>
-      {photos.length > 0 ? (
-        <ul className="flex flex-wrap gap-3">
-          {photos.map((url) => (
-            <li
-              key={url}
-              className="relative size-20 overflow-hidden rounded-xl border border-line"
-            >
+    <ClaimSection id="return-photos" title={copy.photosHeading}>
+      <ul className="flex flex-wrap gap-2">
+        {photos.map((url) => (
+          <li key={url} className="flex flex-col items-center">
+            <span className={`${TILE} border-ck-line bg-ck-soft`}>
               {/* biome-ignore lint/performance/noImgElement: the shopper's own upload on the store's storage. */}
-              <img src={url} alt="" className="size-full object-cover" />
-              <button
-                type="button"
-                onClick={() => handleRemove(url)}
-                disabled={disabled}
-                aria-label={copy.removePhoto}
-                className="absolute top-1 right-1 flex size-6 items-center justify-center rounded-full bg-ink text-small text-surface"
-              >
-                ×
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {canAdd || uploading ? (
-        <label
-          className={`btn btn--secondary self-start${uploading ? ' is-loading' : ''}`}
-          aria-disabled={!canAdd}
-        >
-          <span className="btn__label">{uploading ? copy.uploading : copy.addPhoto}</span>
-          <input
-            type="file"
-            accept={TYPES.join(',')}
-            className="sr-only"
-            onChange={handlePick}
-            disabled={!canAdd}
-          />
-        </label>
-      ) : null}
-      {error ? (
-        <p className="text-small text-danger" role="alert">
-          {error}
-        </p>
-      ) : null}
-    </fieldset>
+              <img src={url} alt="" className="size-full! object-cover" />
+            </span>
+            <button
+              type="button"
+              disabled={disabled}
+              aria-label={copy.removePhoto}
+              onClick={() => handleRemove(url)}
+              className="inline-flex min-h-11 items-center rounded-sm bg-transparent! px-1! text-[0.8125rem]! text-ck-ink! underline outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]"
+            >
+              {copy.remove}
+            </button>
+          </li>
+        ))}
+        {photos.length < MAX_PHOTOS ? (
+          <li>
+            <label
+              className={`${TILE} cursor-pointer border-dashed border-ck-line-strong focus-within:[box-shadow:0_0_0_3px_var(--ck-ring)] has-disabled:cursor-not-allowed has-disabled:opacity-60`}
+            >
+              <CheckoutIcon
+                name={uploading ? 'spinner' : 'plus'}
+                className={uploading ? 'size-5 animate-spin motion-reduce:animate-none' : 'size-5'}
+              />
+              {uploading ? copy.uploading : copy.photoTile}
+              <input
+                type="file"
+                accept={TYPES.join(',')}
+                aria-label={copy.addPhoto}
+                className="sr-only"
+                onChange={handlePick}
+                disabled={off}
+              />
+            </label>
+          </li>
+        ) : null}
+      </ul>
+      <p className="text-[0.8125rem] text-ck-muted">{copy.photosHelp}</p>
+      <AccountError message={error} />
+    </ClaimSection>
   )
 }

@@ -2,10 +2,17 @@
 
 import { returnReasonLabel } from '@commerce/core/return-reasons'
 import type { LineEligibility, ReturnPreference } from '@commerce/core/returns'
-import Link from 'next/link'
 import { useState, useTransition } from 'react'
+import CheckoutIcon from '@/components/checkout/checkout-icon'
+import CheckoutSelect from '@/components/checkout/checkout-select'
 import { returnReasonLabels, returnsContent } from '@/data/returns'
+import { CK_BUTTON_PRIMARY, CK_INPUT, CK_LABEL } from '@/lib/checkout-classes'
 import { submitReturnAction } from '@/lib/return-actions'
+import AccountError from './account-error'
+import AftercareHead from './aftercare-head'
+import ChoiceRow from './choice-row'
+import ClaimSection from './claim-section'
+import ItemPicture from './item-picture'
 import ReturnOutcome from './return-outcome'
 import ReturnPhotos from './return-photos'
 
@@ -32,9 +39,34 @@ type ReturnFormProps = {
   hasSwapForm?: boolean
 }
 
+type ReturnGap = 'items' | 'reason' | 'swap'
+
 const copy = returnsContent.form
 
-/** The shopper's return request: items and how many, a reason, a note and photos. */
+/** The card each missing part sits in, so "Send return request" can scroll to it. */
+const CARD: Record<ReturnGap, string> = {
+  items: 'return-items',
+  reason: 'return-reason',
+  swap: 'return-outcome',
+}
+
+/** Brings the first empty card into view and puts the cursor on its first choice. */
+function showGap(gap: ReturnGap) {
+  const card = document.getElementById(CARD[gap])
+  if (!card) return
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  card.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' })
+  const target =
+    card.querySelector<HTMLElement>('[role="checkbox"]:not([data-disabled])') ??
+    card.querySelector<HTMLElement>('input:not(:disabled), button')
+  target?.focus({ preventScroll: true })
+}
+
+/**
+ * The shopper's return request: items and how many, a reason, a note and photos. Drawn like the
+ * warranty claim: the choices on the left, photos and Send in a column that stays in view on wide
+ * screens. Send with parts left empty marks each card in red and says what it needs.
+ */
 export default function ReturnForm({
   orderNumber,
   closesLabel,
@@ -52,6 +84,25 @@ export default function ReturnForm({
   const [error, setError] = useState<string | null>(null)
   const [preference, setPreference] = useState<ReturnPreference>('refund')
   const [swaps, setSwaps] = useState<Record<string, string>>({})
+  const [tried, setTried] = useState(false)
+
+  // Helpers
+  const pickedLines = () =>
+    Object.entries(qty)
+      .filter(([, n]) => n > 0)
+      .map(([orderLineId, quantity]) => ({ orderLineId, quantity }))
+  const exchangeLines = () =>
+    pickedLines().flatMap((l) => {
+      const variantId = swaps[l.orderLineId]
+      return variantId ? [{ orderLineId: l.orderLineId, variantId }] : []
+    })
+  const gapsNow = (): ReturnGap[] => {
+    const found: ReturnGap[] = []
+    if (pickedLines().length === 0) found.push('items')
+    if (!reason) found.push('reason')
+    if (exchanges && preference === 'exchange' && exchangeLines().length === 0) found.push('swap')
+    return found
+  }
 
   // Event handlers
   const handleToggle = (line: ReturnFormLine, on: boolean) =>
@@ -64,128 +115,113 @@ export default function ReturnForm({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    const picked = Object.entries(qty)
-      .filter(([, n]) => n > 0)
-      .map(([orderLineId, quantity]) => ({ orderLineId, quantity }))
-    if (picked.length === 0) return setError(copy.errors.noItems)
-    if (!reason) return setError(copy.errors.noReason)
-    const exchange = picked.flatMap((l) => {
-      const variantId = swaps[l.orderLineId]
-      return variantId ? [{ orderLineId: l.orderLineId, variantId }] : []
-    })
-    if (preference === 'exchange' && exchange.length === 0) return setError(copy.errors.noSwap)
+    setTried(true)
+    const found = gapsNow()
+    if (found[0]) return showGap(found[0])
+    if (!reason) return
     setError(null)
     start(async () => {
       const r = await submitReturnAction({
         orderNumber,
-        lines: picked,
+        lines: pickedLines(),
         reason,
         note,
         photos,
         preference,
-        exchange,
+        exchange: exchangeLines(),
       })
       if (r?.error) setError(r.error)
     })
   }
 
   // Render logic
-  const card = 'flex flex-col gap-4 rounded-[var(--radius-card)] bg-surface p-5 sm:p-6'
+  // Once Send was pressed, each mark clears as soon as its part is filled.
+  const gaps = tried ? gapsNow() : []
+  const missing = new Set<ReturnGap>(gaps)
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <Link
-          href={`/account/orders/${orderNumber}`}
-          className="text-small text-muted hover:text-ink"
-        >
-          ← {copy.back}
-        </Link>
-        <h2 className="h3">{copy.title(orderNumber)}</h2>
-        <p className="text-body text-muted">{copy.intro(closesLabel)}</p>
-      </div>
-
-      {/* As on the order and claim pages: the choices on the left, photos and Send in a column
-          that stays in view on wide screens. */}
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4 sm:gap-6">
+      <AftercareHead
+        orderNumber={orderNumber}
+        title={copy.title(orderNumber)}
+        intro={copy.intro(closesLabel)}
+      />
       <div className="grid items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-4 sm:gap-6">
-          <fieldset className={card}>
-            <legend className="sr-only">{copy.itemsHeading}</legend>
-            <h3 className="h4">{copy.itemsHeading}</h3>
-            <ul className="flex flex-col divide-y divide-line">
+          <ClaimSection
+            id={CARD.items}
+            title={copy.itemsHeading}
+            group
+            error={missing.has('items') ? copy.gaps.items : null}
+          >
+            <ul className="flex flex-col divide-y divide-ck-line">
               {lines.map((l) => {
                 const n = qty[l.id] ?? 0
                 const can = l.returnable > 0
+                const hint = [
+                  l.variantTitle,
+                  !can && l.why !== 'ok' ? copy.notReturnable[l.why] : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
                 return (
-                  <li key={l.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                    <input
-                      type="checkbox"
-                      className="size-5 shrink-0"
+                  <li
+                    key={l.id}
+                    className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                  >
+                    <ChoiceRow
+                      multiple
+                      name="items"
+                      label={l.title}
+                      hint={hint || undefined}
+                      picture={<ItemPicture src={l.imageUrl} />}
                       checked={n > 0}
                       disabled={!can || pending}
-                      onChange={(e) => handleToggle(l, e.target.checked)}
-                      aria-label={l.title}
+                      onPick={(on) => handleToggle(l, on)}
                     />
-                    <div className="size-14 shrink-0 overflow-hidden rounded-xl bg-surface">
-                      {l.imageUrl ? (
-                        // biome-ignore lint/performance/noImgElement: product media is on the store's CDN.
-                        <img src={l.imageUrl} alt="" className="size-full object-cover" />
-                      ) : null}
-                    </div>
-                    <div className="flex min-w-0 flex-1 flex-col gap-1">
-                      <span className="text-body font-medium">{l.title}</span>
-                      {l.variantTitle ? (
-                        <span className="text-small text-muted">{l.variantTitle}</span>
-                      ) : null}
-                      {!can && l.why !== 'ok' ? (
-                        <span className="text-small text-muted">{copy.notReturnable[l.why]}</span>
-                      ) : null}
-                    </div>
                     {can && l.returnable > 1 && n > 0 ? (
-                      <label className="flex flex-col items-end gap-1">
-                        <span className="text-small text-muted">{copy.quantity}</span>
-                        <select
-                          className="field__input w-[4.5rem]"
-                          value={n}
-                          disabled={pending}
-                          onChange={(e) => handleQty(l.id, Number(e.target.value))}
-                        >
-                          {Array.from({ length: l.returnable }, (_, i) => i + 1).map((v) => (
-                            <option key={v} value={v}>
-                              {v}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
+                      <div className="w-24 shrink-0">
+                        <CheckoutSelect
+                          id={`return-qty-${l.id}`}
+                          label={copy.quantity}
+                          value={String(n)}
+                          options={Array.from(
+                            { length: l.returnable },
+                            (_, i) => [String(i + 1), String(i + 1)] as const,
+                          )}
+                          onChange={(v) => handleQty(l.id, Number(v))}
+                        />
+                      </div>
                     ) : null}
                   </li>
                 )
               })}
             </ul>
-          </fieldset>
+          </ClaimSection>
 
-          <fieldset className={card}>
-            <legend className="sr-only">{copy.reasonHeading}</legend>
-            <h3 className="h4">{copy.reasonHeading}</h3>
-            <div className="flex flex-col gap-3">
+          <ClaimSection
+            id={CARD.reason}
+            title={copy.reasonHeading}
+            group
+            error={missing.has('reason') ? copy.gaps.reason : null}
+          >
+            <div className="flex flex-col">
               {reasons.map((r) => (
-                <label key={r} className="flex items-center gap-3 text-body">
-                  <input
-                    type="radio"
-                    name="reason"
-                    className="size-5 shrink-0"
-                    checked={reason === r}
-                    disabled={pending}
-                    onChange={() => setReason(r)}
-                  />
-                  {returnReasonLabel(r, returnReasonLabels)}
-                </label>
+                <ChoiceRow
+                  key={r}
+                  name="reason"
+                  label={returnReasonLabel(r, returnReasonLabels)}
+                  checked={reason === r}
+                  disabled={pending}
+                  onPick={() => setReason(r)}
+                />
               ))}
             </div>
-            <label className="field">
-              <span className="field__label text-small">{copy.noteLabel}</span>
+            <label className="flex flex-col gap-2" htmlFor="return-note">
+              <span className={CK_LABEL}>{copy.noteLabel}</span>
               <textarea
-                className="field__input min-h-[6rem]"
+                id="return-note"
+                className={`${CK_INPUT} min-h-24 py-3`}
                 rows={4}
                 maxLength={1000}
                 value={note}
@@ -193,19 +229,20 @@ export default function ReturnForm({
                 disabled={pending}
                 onChange={(e) => setNote(e.target.value)}
               />
-              {exchanges || hasSwapForm ? null : (
-                <span className="text-small text-muted">{copy.exchangeNote}</span>
-              )}
             </label>
-          </fieldset>
+            {exchanges || hasSwapForm ? null : (
+              <p className="text-[0.8125rem] text-ck-muted">{copy.exchangeNote}</p>
+            )}
+          </ClaimSection>
 
           {exchanges ? (
             <ReturnOutcome
-              className={card}
+              id={CARD.swap}
               lines={lines.filter((l) => (qty[l.id] ?? 0) > 0)}
               preference={preference}
               swaps={swaps}
               disabled={pending}
+              error={missing.has('swap') ? copy.gaps.swap : null}
               onPreference={setPreference}
               onSwap={handleSwap}
             />
@@ -213,21 +250,21 @@ export default function ReturnForm({
         </div>
 
         <div className="flex min-w-0 flex-col gap-4 sm:gap-6 lg:sticky lg:top-6">
-          <div className={card}>
-            <ReturnPhotos photos={photos} onChange={setPhotos} disabled={pending} />
-          </div>
-
-          {error ? (
-            <p className="text-body text-danger" role="alert">
-              {error}
-            </p>
-          ) : null}
+          <ReturnPhotos photos={photos} onChange={setPhotos} disabled={pending} />
+          <AccountError message={gaps.length > 0 ? copy.gapsSummary(gaps.length) : error} />
           <button
             type="submit"
-            className={`btn btn--primary w-full${pending ? ' is-loading' : ''}`}
+            className={`${CK_BUTTON_PRIMARY} w-full`}
             disabled={pending}
+            aria-busy={pending || undefined}
           >
-            <span className="btn__label">{pending ? copy.submitting : copy.submit}</span>
+            {pending ? (
+              <CheckoutIcon
+                name="spinner"
+                className="size-4 animate-spin motion-reduce:animate-none"
+              />
+            ) : null}
+            {pending ? copy.submitting : copy.submit}
           </button>
         </div>
       </div>

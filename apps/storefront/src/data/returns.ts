@@ -76,6 +76,15 @@ export const returnsContent = {
     swapFor: 'Swap for',
     swapPick: 'Choose one',
     noSwaps: 'Nothing else is in stock for this item right now.',
+    gapsSummary: (n: number) =>
+      n === 1 ? 'Fill the part marked in red.' : `Fill the ${n} parts marked in red.`,
+    gaps: {
+      items: 'Pick what you want to return',
+      reason: 'Pick a reason',
+      swap: 'Pick what you want instead',
+    },
+    photoTile: 'Add photo',
+    remove: 'Remove',
     errors: {
       noItems: 'Choose at least one item to return.',
       noReason: 'Choose a reason.',
