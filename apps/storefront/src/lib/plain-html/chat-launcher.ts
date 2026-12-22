@@ -9,6 +9,7 @@ import {
   LAUNCHER_BOTTOM,
   LIFT_GAP,
   MAX_BAR_SHARE,
+  PHONE_EDGE,
   SAMPLE_ROWS,
 } from '../launcher-lift'
 import { PHONE_QUERY, SCROLL_SLOP, TOP_ZONE, TUCK_SELECTOR } from '../launcher-tuck'
@@ -78,9 +79,10 @@ function css(w: InboxWidget): string {
     '#wc-chat.is-open .wc-chat-icons-open{display:grid!important}',
     '@media (prefers-reduced-motion:no-preference){#wc-chat.is-open .wc-chat-main{rotate:-20deg;scale:0.9}#wc-chat:not(.is-open) .wc-chat-chevron{rotate:20deg;scale:0.9}}',
     '#wc-chat:is(.is-covered,.is-tucked):not(.is-open){visibility:hidden!important;opacity:0!important;pointer-events:none!important}',
-    // Phones: a 2.75rem button 0.75rem off the edge; a labelled pill shrinks to its icon
-    // (`lib/launcher-tuck.ts` for when it tucks away).
-    `@media ${PHONE_QUERY}{#wc-chat{height:2.75rem!important;min-width:2.75rem!important;${w.horizontal === 'left' ? 'left:0.75rem!important;' : w.horizontal === 'right' ? 'right:0.75rem!important;' : ''}}#wc-chat svg,#wc-chat .wc-chat-icons{width:1.25rem!important;height:1.25rem!important}${w.activatorIcon === 'none' ? '' : '#wc-chat:has(.wc-chat-label){padding:0!important;width:2.75rem!important}#wc-chat .wc-chat-label>span{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important}'}}`,
+    // Phones (under md): a compact 3rem round icon `PHONE_EDGE` plus the safe area off the corner;
+    // a labelled pill shrinks to its icon. `--wc-chat-edge` sits on :root because the module
+    // writes the bottom into `--wc-chat-bottom` there (`lib/launcher-tuck.ts` for when it tucks).
+    `@media ${PHONE_QUERY}{:root{--wc-chat-edge:${PHONE_EDGE}}#wc-chat{height:3rem!important;min-width:3rem!important;${w.horizontal === 'left' ? `left:calc(${PHONE_EDGE} + env(safe-area-inset-left))!important;` : w.horizontal === 'right' ? `right:calc(${PHONE_EDGE} + env(safe-area-inset-right))!important;` : ''}}#wc-chat svg,#wc-chat .wc-chat-icons{width:1.25rem!important;height:1.25rem!important}${w.activatorIcon === 'none' ? '' : '#wc-chat:has(.wc-chat-label){padding:0!important;width:3rem!important}#wc-chat .wc-chat-label>span{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important}'}}`,
     `#wc-chat .wc-chat-badge{position:absolute!important;top:-0.25rem!important;right:-0.25rem!important;display:flex!important;align-items:center!important;justify-content:center!important;height:1.25rem!important;min-width:1.25rem!important;padding:0 0.375rem!important;box-sizing:border-box!important;border-radius:9999px!important;background:var(--color-bg,Canvas)!important;color:var(--color-ink,CanvasText)!important;font-size:0.6875rem!important;font-weight:600!important;font-variant-numeric:tabular-nums!important;box-shadow:0 0 0 1px rgb(0 0 0/0.08)!important}`,
     '#wc-chat .wc-chat-badge[hidden],#wc-chat.is-open .wc-chat-badge{display:none!important}',
     // The card's frame: as `ChatWidget` places its card (float above the button, docked to a side,

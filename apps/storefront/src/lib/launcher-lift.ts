@@ -41,8 +41,19 @@ export function launcherLift(
   return Math.max(0, Math.round(lift))
 }
 
-/** The merchant's launcher heights (theme editor › Inbox chat › Position), above the safe area. */
-export const LAUNCHER_BOTTOM = { lowest: '1rem', higher: '5.5rem', highest: '10rem' } as const
+/**
+ * The merchant's launcher heights (theme editor › Inbox chat › Position), above the safe area.
+ * The lowest one reads `--wc-chat-edge`, which phones set to 0.75rem so the compact button sits
+ * a little closer to the corner (`PHONE_EDGE`).
+ */
+export const LAUNCHER_BOTTOM = {
+  lowest: 'var(--wc-chat-edge, 1rem)',
+  higher: '5.5rem',
+  highest: '10rem',
+} as const
+
+/** How far the compact phone button sits from the window's edges, before the safe area. */
+export const PHONE_EDGE = '0.75rem'
 
 /** The gap kept between a bar in the way and the lifted chat button. */
 export const LIFT_GAP = '0.75rem'

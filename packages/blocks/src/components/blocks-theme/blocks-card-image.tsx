@@ -123,7 +123,7 @@ export default function BlocksCardImage({
       )}
       {second ? (
         <span className={`absolute inset-0 ${MEDIA.second}`}>
-          <Picture image={second} alt="" sizes={scope.sizes} fill ariaHidden />
+          <Picture image={second} alt="" sizes={scope.sizes} fill ariaHidden hoverOnly />
         </span>
       ) : null}
       {scrubbing ? (

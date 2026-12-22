@@ -1,4 +1,5 @@
 // Port of the tile markup in sections/promo-bento.liquid: one image or clip with its copy burnt into the lower left.
+import { InViewVideo } from '@commerce/blocks/parts'
 import type { ReactNode } from 'react'
 import { promoBentoContent as copy } from '../../../data/zero-drift/promo-bento'
 import { type FocalPoint, focalStyle } from '../../../focal-point'
@@ -49,14 +50,13 @@ export default function PromoTile({ tile, reveal }: PromoTileProps) {
     <>
       <div className="promo-tile__media">
         {videoSrc ? (
-          <video
+          <InViewVideo
             className="promo-tile__image promo-tile__video"
             src={videoSrc}
-            autoPlay
+            autoplay
             loop
             muted
             playsInline
-            preload="metadata"
           />
         ) : tile.image.url ? (
           <Picture

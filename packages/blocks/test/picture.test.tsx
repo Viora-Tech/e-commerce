@@ -39,3 +39,39 @@ describe('Picture srcSet', () => {
     }
   })
 })
+
+describe('Picture hoverOnly (a card second picture)', () => {
+  /** Where the blank source is; first match wins, so it must be the first `<source>`. */
+  const blankFirst = (html: string) =>
+    html.indexOf('<source media="(hover: none), (pointer: coarse)" srcSet="data:image/gif')
+
+  it('gives touch screens an empty inline picture before the real sources', () => {
+    const html = renderToStaticMarkup(
+      <Picture
+        image={{ url: 'https://cdn.test/a.png', alt: null, variants: { 320: v(320) } }}
+        alt=""
+        hoverOnly
+      />,
+    )
+    expect(blankFirst(html)).toBe(html.indexOf('<source'))
+    expect(html).toContain('https://cdn.test/a-w320.avif 320w')
+  })
+
+  it('wraps a picture without variants too', () => {
+    const html = renderToStaticMarkup(
+      <Picture image={{ url: 'https://cdn.test/a.png', alt: null }} alt="" hoverOnly />,
+    )
+    expect(html.startsWith('<picture')).toBe(true)
+    expect(blankFirst(html)).toBe(html.indexOf('<source'))
+  })
+
+  it('adds nothing without hoverOnly', () => {
+    const html = renderToStaticMarkup(
+      <Picture
+        image={{ url: 'https://cdn.test/a.png', alt: null, variants: { 320: v(320) } }}
+        alt=""
+      />,
+    )
+    expect(html).not.toContain('pointer: coarse')
+  })
+})

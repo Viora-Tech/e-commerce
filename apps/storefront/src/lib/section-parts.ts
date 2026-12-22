@@ -132,6 +132,9 @@ export const ImageComparison = dynamic(() =>
 export const BlocksSlideVideo = dynamic(() =>
   import('@commerce/blocks/parts/kit-carousel').then((m) => m.BlocksSlideVideo),
 )
+export const InViewVideo = dynamic(() =>
+  import('@commerce/blocks/parts/kit-carousel').then((m) => m.InViewVideo),
+)
 export const KitCarouselControls = dynamic(() =>
   import('@commerce/blocks/parts/kit-carousel').then((m) => m.KitCarouselControls),
 )

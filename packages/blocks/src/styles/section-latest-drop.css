@@ -53,12 +53,16 @@
   }
 }
 
-.latest-drop__media:hover .latest-drop__image--primary {
-  opacity: 0;
-}
+/* Mouse only: touch screens never load the second picture (Picture's hoverOnly), and a tap
+   fakes :hover, which would fade the first picture out over an empty one. */
+@media (hover: hover) and (pointer: fine) {
+  .latest-drop__media:hover .latest-drop__image--primary {
+    opacity: 0;
+  }
 
-.latest-drop__media:hover .latest-drop__image--hover {
-  opacity: 1;
+  .latest-drop__media:hover .latest-drop__image--hover {
+    opacity: 1;
+  }
 }
 
 .latest-drop__content {

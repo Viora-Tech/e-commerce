@@ -78,6 +78,7 @@ export default function LatestDrop({
               ariaHidden
               className="latest-drop__image latest-drop__image--hover"
               fill
+              hoverOnly
               placeholder={false}
               loading="lazy"
               sizes="(min-width: 990px) 55vw, 100vw"

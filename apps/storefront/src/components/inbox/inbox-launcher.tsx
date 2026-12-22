@@ -58,8 +58,10 @@ const wasActive = () => {
  * resize, after a scroll and when a bar or overlay can have changed (`lib/launcher-lift.ts`,
  * `lib/launcher-watch.ts`), and sits above the usual
  * theme layers (z-index 999), hiding while a theme overlay (a cart drawer) is open over it.
- * On a phone it is 2.75rem and tucks away while the page scrolls down or a buying bar (sticky
- * add to cart, the cart's checkout bar) is on screen, back on scroll up (`lib/launcher-tuck.ts`).
+ * On phones (under md, 48rem) it is a compact 3rem round icon (a labelled pill shrinks to its
+ * icon), 0.75rem from the corner plus the safe area, so it covers less of the page (it sat over
+ * the product price); it tucks away while the page scrolls down or a buying bar (sticky add to
+ * cart, the cart's checkout bar) is on screen, back on scroll up (`lib/launcher-tuck.ts`).
  */
 export default function InboxLauncher({ widget, storeName, logoUrl }: InboxLauncherProps) {
   // Hooks
@@ -122,13 +124,14 @@ export default function InboxLauncher({ widget, storeName, logoUrl }: InboxLaunc
   // On a phone the checkout's form and sticky Pay bar fill the screen; the button would cover a
   // field, so it waits off checkout pages there (desktop keeps it).
   const checkout = pathname.includes('/checkout')
-  // Phones: a 2.75rem button 0.75rem off the edge; a labelled pill shrinks to its icon there.
+  // Phones: a 3rem round button 0.75rem (`PHONE_EDGE`) plus the safe area off the corner; the
+  // lowest height reads `--wc-chat-edge` (`LAUNCHER_BOTTOM`). A labelled pill shrinks to its icon.
   const side =
     widget.horizontal === 'left'
-      ? 'left-4 max-sm:left-3'
+      ? 'left-4 max-md:left-[calc(0.75rem+env(safe-area-inset-left))]'
       : widget.horizontal === 'center'
         ? 'left-1/2 -translate-x-1/2'
-        : 'right-4 max-sm:right-3'
+        : 'right-4 max-md:right-[calc(0.75rem+env(safe-area-inset-right))]'
   const phoneIcon = pill && widget.activatorIcon !== 'none'
   const style = {
     bottom: `calc(${launcherBottom(widget.vertical, lift)})`,
@@ -155,26 +158,26 @@ export default function InboxLauncher({ widget, storeName, logoUrl }: InboxLaunc
         ref={buttonRef}
         {...{ [CHAT_ROOT_ATTR]: '' }}
         style={style}
-        className={`${CHAT_GUARD} fixed z-[999]! flex h-14 touch-manipulation items-center justify-center gap-2 rounded-full font-medium! shadow-[0_0_0_1px_rgb(0_0_0/0.06),0_8px_24px_rgb(0_0_0/0.16)] transition-[scale,opacity]! duration-(--duration-press)! ease-out! active:scale-(--motion-press-scale)! ${pill ? 'px-5' : 'w-14'} max-sm:h-11 ${pill ? (phoneIcon ? 'max-sm:w-11 max-sm:px-0' : '') : 'max-sm:w-11'} ${open || checkout ? 'max-sm:hidden!' : ''} ${(covered || tucked) && !open ? 'invisible! opacity-0! pointer-events-none' : ''} ${side}`}
+        className={`${CHAT_GUARD} fixed z-[999]! flex h-14 touch-manipulation items-center justify-center gap-2 rounded-full font-medium! shadow-[0_0_0_1px_rgb(0_0_0/0.06),0_8px_24px_rgb(0_0_0/0.16)] transition-[scale,opacity]! duration-(--duration-press)! ease-out! active:scale-(--motion-press-scale)! max-md:[--wc-chat-edge:0.75rem] ${pill ? 'px-5' : 'w-14'} max-md:h-12 ${pill ? (phoneIcon ? 'max-md:w-12 max-md:px-0' : '') : 'max-md:w-12'} ${open || checkout ? 'max-sm:hidden!' : ''} ${(covered || tucked) && !open ? 'invisible! opacity-0! pointer-events-none' : ''} ${side}`}
       >
         {pill ? (
           <>
             {widget.activatorIcon === 'none' ? null : (
               <ChatIcon kind={widget.activatorIcon} className="size-5" />
             )}
-            <span className={phoneIcon ? 'max-sm:sr-only' : ''}>{label}</span>
+            <span className={phoneIcon ? 'max-md:sr-only' : ''}>{label}</span>
           </>
         ) : (
-          <span className="relative grid size-6 place-items-center max-sm:size-5">
+          <span className="relative grid size-6 place-items-center max-md:size-5">
             {widget.activatorIcon === 'none' ? null : (
               <ChatIcon
                 kind={widget.activatorIcon}
-                className={`absolute size-6 max-sm:size-5 ${SWAP} ${open ? CHAT_OUT : ''}`}
+                className={`absolute size-6 max-md:size-5 ${SWAP} ${open ? CHAT_OUT : ''}`}
               />
             )}
             <ChatIcon
               kind="chevronDown"
-              className={`absolute size-6 max-sm:size-5 ${SWAP} ${open ? '' : CHEVRON_OUT}`}
+              className={`absolute size-6 max-md:size-5 ${SWAP} ${open ? '' : CHEVRON_OUT}`}
             />
           </span>
         )}
