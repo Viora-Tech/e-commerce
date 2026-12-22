@@ -18,6 +18,16 @@ type AllowEntry = { file: string; names: string[]; reason: string }
 
 const ALLOWLIST: AllowEntry[] = [
   {
+    file: 'packages/blocks/src/video-play.ts',
+    names: ['isLightOnData'],
+    reason: 'in use inside video-play.ts; exported for its own test (Data Saver and 2G rule)',
+  },
+  {
+    file: 'packages/core/src/order/staff-cancel.ts',
+    names: ['CancellationChargeRefused'],
+    reason: 'thrown by cancelOrderByStaff; exported so edit.test.ts can assert the refusal type',
+  },
+  {
     file: 'packages/blocks/src/components/loyalty/loyalty-placements.tsx',
     names: ['LoyaltyPlacements'],
     reason:

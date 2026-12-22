@@ -195,7 +195,7 @@ const LEAN_FRAME_PIXELS = { landscape: 1920 * 1080, portrait: 720 * 1280 } as co
  * the 2.5 Mbps 1080p bar as "lean" and phones downloaded 26.5 MB for them (22 Dec 2026); their
  * copies came to about 4 MB. Unknown height keeps the full bar.
  */
-export function leanBpsFor(probe: Pick<VideoProbe, 'width' | 'height'>): number {
+function leanBpsFor(probe: Pick<VideoProbe, 'width' | 'height'>): number {
   const shape = copyShapeFor(probe)
   const { width, height } = probe
   if (!width || !height) return shape.leanBps

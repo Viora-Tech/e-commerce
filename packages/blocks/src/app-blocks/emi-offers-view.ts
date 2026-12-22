@@ -64,7 +64,7 @@ const PAY_CHOICE_OF: Record<EmiProviderId, EmiPayChoice> = {
 }
 
 /** What checkout preselects for a provider's plan. */
-export function emiPayChoice(provider: EmiProviderId): EmiPayChoice {
+function emiPayChoice(provider: EmiProviderId): EmiPayChoice {
   return PAY_CHOICE_OF[provider]
 }
 
@@ -77,12 +77,12 @@ export function emiBuyChoice(
   picked: EmiProviderId | null | undefined,
   providers: readonly EmiProviderId[],
 ): EmiPayChoice | null {
-  if (picked) return PAY_CHOICE_OF[picked]
+  if (picked) return emiPayChoice(picked)
   if (providers.length === 0) return null
   if (providers.every((p) => p === 'snapmint')) return 'snapmint'
   if (providers.includes('razorpay')) return 'razorpay_emi'
   const first = providers.find((p) => p !== 'snapmint') ?? providers[0]
-  return first ? PAY_CHOICE_OF[first] : null
+  return first ? emiPayChoice(first) : null
 }
 
 /** Why "Buy with EMI" is off for the picked variant, as Buy it now says it; null: it can buy. */

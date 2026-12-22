@@ -12,7 +12,6 @@ import {
   emiBuyBlock,
   emiBuyChoice,
   emiCheckoutHref,
-  emiPayChoice,
   formatRupees,
   planInterestPaise,
   planTotalPaise,
@@ -116,9 +115,9 @@ describe('EMI card and sheet', () => {
   })
 
   it('maps each provider to the way to pay checkout preselects', () => {
-    expect(emiPayChoice('snapmint')).toBe('snapmint')
-    expect(emiPayChoice('razorpay')).toBe('razorpay_emi')
-    expect(emiPayChoice('cashfree')).toBe('cashfree_emi')
+    expect(emiBuyChoice('snapmint', ['snapmint'])).toBe('snapmint')
+    expect(emiBuyChoice('razorpay', ['razorpay'])).toBe('razorpay_emi')
+    expect(emiBuyChoice('cashfree', ['cashfree'])).toBe('cashfree_emi')
     expect(emiCheckoutHref('razorpay_emi')).toBe('/checkout/start?pay=razorpay_emi')
     expect(EMI_PAY_CHOICES).toEqual(['snapmint', 'razorpay_emi', 'cashfree_emi'])
   })

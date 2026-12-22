@@ -41,7 +41,7 @@ export default function OrderLineReplacement({ line, replacement }: OrderLineRep
             {copy.replacement.label}
           </StatusChip>
         </span>
-        <span className="truncate text-xs text-muted-foreground">
+        <span className="truncate text-period text-muted-foreground">
           {variant ? `${variant} · ` : null}
           <Link
             href={replacement.href}
@@ -52,7 +52,7 @@ export default function OrderLineReplacement({ line, replacement }: OrderLineRep
           {replacement.after ? ` ${replacement.after}` : null}
         </span>
       </span>
-      <span className="shrink-0 rounded-[0.375rem] bg-muted px-1.5 py-0.5 text-xs text-foreground tabular-nums">
+      <span className="shrink-0 rounded-[0.375rem] bg-muted px-1.5 py-0.5 text-period text-foreground tabular-nums">
         × {replacement.quantity}
       </span>
     </li>

@@ -53,7 +53,7 @@ export type CancellationCharge = { percent: number } | { amountPaise: number }
  * amount). A percent is rounded to whole paise. Refused unless it is above nothing and below
  * the whole amount, so something always goes back.
  */
-export function cancellationChargePaise(
+function cancellationChargePaise(
   charge: CancellationCharge,
   refundablePaise: number,
   storeId?: string,
