@@ -330,7 +330,8 @@ export const productsRouter = {
       handle: await uniqueHandle(context.tx, input.title, input.exceptId),
     })),
 
-  /** Small patches from the list page (bulk status). The form uses `save`. */
+  /** Small patches: the list page (bulk status) and the phone app (name, on the store). The form
+   *  uses `save`. */
   update: can(permissions.PRODUCTS_WRITE)
     .input(
       z.object({
@@ -344,9 +345,16 @@ export const productsRouter = {
         trackSerials: z.boolean().optional(),
       }),
     )
-    .handler(({ context, input: { id, ...patch } }) =>
-      updateProduct(context.tx, context.scope.storeId, id, patch),
-    ),
+    .handler(async ({ context, input: { id, ...patch } }) => {
+      const row = await updateProduct(context.tx, context.scope.storeId, id, patch)
+      /* A new name, type or vendor can move the product in or out of an automatic collection
+         (as `save` does); the app renames a product here. */
+      const rulesRead = [patch.title, patch.vendor, patch.productType]
+      if (row && rulesRead.some((v) => v !== undefined)) {
+        await syncAutomaticCollections(context.tx, context.scope.storeId)
+      }
+      return row
+    }),
 
   /**
    * Add uploaded photos to the end of a product's gallery; no other photo moves and no variant's

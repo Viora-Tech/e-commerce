@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { productsHi } from '../src/data/hi/products'
 import { productsCopy } from '../src/data/products'
 import { isUnsure } from '../src/lib/api-error'
 import { withoutSettled } from '../src/lib/product-draft'
@@ -8,6 +9,7 @@ import {
   homeLocation,
   priceRows,
   productChanges,
+  productPatch,
   samePrice,
   stockReasons,
 } from '../src/lib/product-edit'
@@ -24,6 +26,7 @@ const base = {
 }
 const product: EditableProduct = {
   status: 'active',
+  title: 'Glass pad',
   variants: [
     { ...base, id: 'a' },
     { ...base, id: 'b', title: 'Grey', onHand: 0 },
@@ -78,11 +81,43 @@ describe('product edits', () => {
 
   it('keeps only the unsaved rest after a save that stopped half way', () => {
     const draft = { live: false, price: { a: '1' }, mrp: {}, stock: { a: 1, b: 2 } }
-    expect(withoutSettled(draft, { live: true, prices: true, stock: ['a'] })).toEqual({
+    expect(withoutSettled(draft, { title: true, live: true, prices: true, stock: ['a'] })).toEqual({
       price: {},
       mrp: {},
       stock: { b: 2 },
     })
+  })
+
+  it('counts a new name as one change, and the same name typed back as none', () => {
+    const c = productChanges(product, { ...EMPTY_DRAFT, title: ' Glass pad XL ' })
+    expect(c.title).toEqual({ from: 'Glass pad', to: 'Glass pad XL' })
+    expect(c.count).toBe(1)
+    expect(productChanges(product, { ...EMPTY_DRAFT, title: 'Glass pad' }).count).toBe(0)
+    expect(productChanges(product, { ...EMPTY_DRAFT, title: '  ' }).title).toBeNull()
+  })
+
+  it('sends the name and the switch as one patch, with only what moved', () => {
+    const named = productChanges(product, { ...EMPTY_DRAFT, title: 'Mouse' })
+    expect(productPatch('p', named)).toEqual({ id: 'p', title: 'Mouse' })
+    const both = productChanges(product, { ...EMPTY_DRAFT, title: 'Mouse', live: false })
+    expect(productPatch('p', both)).toEqual({ id: 'p', title: 'Mouse', status: 'draft' })
+    expect(productPatch('p', productChanges(product, EMPTY_DRAFT))).toBeNull()
+  })
+
+  it('keeps an unsaved name for the retry until the server took it', () => {
+    const draft = { ...EMPTY_DRAFT, title: 'Mouse' }
+    const settled = { title: false, live: true, prices: true, stock: [] }
+    expect(withoutSettled(draft, settled).title).toBe('Mouse')
+    expect(withoutSettled(draft, { ...settled, title: true }).title).toBeUndefined()
+  })
+
+  it('has every new name and delete word in Hindi too', () => {
+    for (const key of Object.keys(productsCopy.name)) {
+      expect(productsHi.name?.[key as keyof typeof productsCopy.name]).toBeTruthy()
+    }
+    for (const key of Object.keys(productsCopy.remove)) {
+      expect(productsHi.remove?.[key as keyof typeof productsCopy.remove]).toBeTruthy()
+    }
   })
 
   it('knows one price from several', () => {

@@ -1,11 +1,14 @@
-import { useLocalSearchParams } from 'expo-router'
-import { Globe, SearchX, Share2, Store } from 'lucide-react-native'
-import { Share, Text, View } from 'react-native'
+import { useLocalSearchParams, useRouter } from 'expo-router'
+import { Globe, Pencil, SearchX, Share2, Store, Trash2 } from 'lucide-react-native'
+import { useEffect, useState } from 'react'
+import { Alert, Share, Text, View } from 'react-native'
 import EmptyCard from '@/components/empty-card'
 import ErrorCard from '@/components/error-card'
 import HeaderMenu, { type HeaderMenuItem } from '@/components/header-menu'
 import PageHeader from '@/components/page-header'
 import PhotoAdd from '@/components/photo-add'
+import ProductDeleteSheet, { type DeleteOutcome } from '@/components/product-delete-sheet'
+import ProductNameSheet from '@/components/product-name-sheet'
 import ProductPhotos from '@/components/product-photos'
 import ProductPriceCard from '@/components/product-price-card'
 import ProductSaveBar from '@/components/product-save-bar'
@@ -25,6 +28,7 @@ import { useCanAddPhotos } from '@/hooks/use-add-photo'
 import { useCan } from '@/hooks/use-member'
 import { useProductEditor } from '@/hooks/use-product-editor'
 import {
+  refreshProducts,
   useCanEditStock,
   useProduct,
   useProductSales,
@@ -55,9 +59,31 @@ export default function ProductScreen() {
   const canAddPhotos = useCanAddPhotos()
   const location = useStockLocation(stockRights)
   const edit = useProductEditor(product.data, location.data?.id ?? null)
+  const router = useRouter()
+  const [naming, setNaming] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [gone, setGone] = useState<{ outcome: DeleteOutcome; name: string } | null>(null)
+  // Deleted: unsaved edits were thrown away first, so leaving asks nothing. Back to the list,
+  // which is read again; an archived product says why it is still there.
+  useEffect(() => {
+    if (!gone) return
+    router.navigate('/products')
+    refreshProducts().catch(() => undefined)
+    if (gone.outcome === 'archived') {
+      Alert.alert(gone.name, fill(copy.remove.archived, { name: gone.name }))
+    }
+  }, [gone, router, copy.remove.archived])
+
+  // Event handlers
+  const handleDeleted = (outcome: DeleteOutcome) => {
+    const title = product.data?.title ?? ''
+    edit.discard()
+    setGone({ outcome, name: title })
+  }
 
   // Render logic
-  const p = product.data
+  // Once deleted the page shows nothing more while it slides away.
+  const p = gone ? null : product.data
   const { changes, sheet } = edit
   const n = p?.variants.length ?? 0
   const eyebrow = p
@@ -66,11 +92,15 @@ export default function ProductScreen() {
         .join(' · ')
     : undefined
   const canEdit = can('products.write')
+  const name = p ? (edit.draft.title ?? p.title) : (gone?.name ?? '')
   const live = p ? (edit.draft.live ?? p.status === 'active') : false
 
   // A draft has no page shoppers can open, so there is no link to it yet.
   const url = p?.status === 'active' && origin.data ? `${origin.data}/products/${p.handle}` : null
   const menu: HeaderMenuItem[] = [
+    ...(canEdit
+      ? [{ key: 'name', icon: Pencil, label: copy.name.action, onPress: () => setNaming(true) }]
+      : []),
     ...(url
       ? [
           {
@@ -95,6 +125,18 @@ export default function ProductScreen() {
       label: common.openBrowser,
       onPress: () => openAdmin(`/products/${id}`, common.noBrowser),
     },
+    // The server always takes it (deletes, or archives what has orders); only the role can stop it.
+    ...(can('products.delete')
+      ? [
+          {
+            key: 'delete',
+            icon: Trash2,
+            label: copy.remove.action,
+            red: true,
+            onPress: () => setDeleting(true),
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -103,8 +145,8 @@ export default function ProductScreen() {
         <PageHeader
           back
           eyebrow={eyebrow}
-          title={p?.title ?? ''}
-          action={p ? <HeaderMenu title={p.title} items={menu} /> : undefined}
+          title={name}
+          action={p ? <HeaderMenu title={name} items={menu} /> : undefined}
         />
       }
       withTabBar={false}
@@ -125,7 +167,9 @@ export default function ProductScreen() {
       {product.isError ? (
         <ErrorCard message={errorMessage(product.error)} onRetry={() => product.refetch()} />
       ) : null}
-      {product.isSuccess && !p ? <EmptyCard icon={SearchX} title={copy.page.notFound} /> : null}
+      {product.isSuccess && !p && !gone ? (
+        <EmptyCard icon={SearchX} title={copy.page.notFound} />
+      ) : null}
       {p && changes ? (
         <>
           {edit.notice ? (
@@ -199,6 +243,18 @@ export default function ProductScreen() {
             locationName={location.data?.name ?? ''}
             onSave={sheet.save}
             onClose={sheet.close}
+          />
+          <ProductNameSheet
+            open={naming}
+            name={name}
+            onPick={edit.setTitle}
+            onClose={() => setNaming(false)}
+          />
+          <ProductDeleteSheet
+            product={p}
+            open={deleting}
+            onClose={() => setDeleting(false)}
+            onDone={handleDeleted}
           />
         </>
       ) : null}

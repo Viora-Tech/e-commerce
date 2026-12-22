@@ -88,6 +88,24 @@ export const productsCopy = {
     stay: 'Keep editing',
     leave: 'Leave',
   },
+  /** Changing the name: typed in a sheet, saved with the page's other changes. */
+  name: {
+    action: 'Change name',
+    title: 'Change the name',
+    body: 'Shoppers see the new name once you save. Its web link stays the same.',
+    field: 'Name',
+    placeholder: 'Wireless mouse, black',
+    confirm: 'Use this name',
+  },
+  /** Deleting the product, from the "…" menu. */
+  remove: {
+    action: 'Delete product',
+    title: 'Delete {name}?',
+    body: 'This cannot be undone. If it has ever been ordered, it is archived instead: it leaves your store and stays in your order history.',
+    confirm: 'Delete',
+    archived:
+      '{name} was archived, not deleted: it has orders, so it is kept for your order history.',
+  },
   stock: {
     title: 'Stock',
     by: 'Stock by {option}',
@@ -113,6 +131,8 @@ export const productsCopy = {
     price: 'Selling price',
     mrp: 'MRP',
     stock: 'Stock',
+    name: 'Name',
+    was: 'Was {name}',
     none: 'none',
     change: '{from} → {to}',
     stockChange: '{delta} · {from} → {to}',
