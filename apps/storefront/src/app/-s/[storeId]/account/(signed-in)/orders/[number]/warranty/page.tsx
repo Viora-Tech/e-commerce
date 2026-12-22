@@ -1,4 +1,4 @@
-import { getCustomerOrder, listAddresses, warrantyState } from '@commerce/core'
+import { getCustomerOrder, listAddresses, loadReturnPolicy, warrantyState } from '@commerce/core'
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import WarrantyForm from '@/components/account/warranty-form'
@@ -27,6 +27,7 @@ export default async function AccountWarrantyPage({ params }: WarrantyPageProps)
       order: found,
       state: await warrantyState(ctx, found.id),
       saved: await listAddresses(ctx, me.id),
+      proof: (await loadReturnPolicy(ctx)).warranty.proof,
       timeZone: await storeTimeZone(tx, storeId),
     }
   })
@@ -40,6 +41,7 @@ export default async function AccountWarrantyPage({ params }: WarrantyPageProps)
       fromOrder={state.startFrom === 'ordered'}
       original={order.address}
       saved={data.saved}
+      proof={{ photos: data.proof.photos, video: data.proof.video }}
       lines={state.lines
         .filter((l) => l.covered && l.claimable > 0)
         .map((l) => ({

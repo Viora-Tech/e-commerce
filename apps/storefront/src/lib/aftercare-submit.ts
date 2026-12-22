@@ -14,7 +14,12 @@ import {
 import { aftercareContent } from '@/data/aftercare'
 import { returnsContent } from '@/data/returns'
 import { type AftercareOwner, ownedOrder, tooManyRequests } from './aftercare-owner'
-import { CLAIM_PHOTOS, CLAIM_VIDEO_MAX_BYTES } from './claim-file-rules'
+import {
+  CLAIM_NOTE_MIN,
+  CLAIM_PHOTOS,
+  CLAIM_VIDEO_MAX_BYTES,
+  cleanClaimLinks,
+} from './claim-file-rules'
 import { claimFolder, claimStorage } from './claim-files'
 import { nudgeOutbox } from './outbox'
 import { inStore } from './store-context'
@@ -64,6 +69,8 @@ export type WarrantyInput = {
   note: string
   photos: string[]
   videoUrl: string | null
+  /** Links to photos or a video too big to upload (Google Drive, YouTube...). */
+  links?: string[] | undefined
   serialNumber: string
   wantedPickup: 'courier' | 'customer'
   addressId: string | null
@@ -193,6 +200,8 @@ export async function sendWarrantyClaim(
   noCustomer: string = errors.generic,
 ): Promise<RequestResult> {
   if (await tooManyRequests(owner)) return failed(errors.rateLimited)
+  // Every claim says in the shopper's own words what happened.
+  if (input.note.trim().length < CLAIM_NOTE_MIN) return failed(errors.noNote)
   try {
     const { own, video, refused } = await ownFiles(storeId, input.videoUrl)
     if (refused) return failed(refused)
@@ -208,6 +217,7 @@ export async function sendWarrantyClaim(
         note: input.note.slice(0, 1000),
         photos: input.photos.filter(own).slice(0, CLAIM_PHOTOS),
         videoUrl: video,
+        links: cleanClaimLinks(input.links),
         serialNumber: input.serialNumber.slice(0, 100),
         wantedPickup: input.wantedPickup === 'customer' ? 'customer' : 'courier',
         address: await chosenAddress(ctx, owner, input.addressId),

@@ -167,6 +167,8 @@ export type RequestWarrantyInput = {
   note?: string | null | undefined
   photos?: string[] | undefined
   videoUrl?: string | null | undefined
+  /** Links to proof too big to upload (Google Drive, YouTube...); http(s) only, at most 3. */
+  links?: string[] | undefined
   serialNumber?: string | null | undefined
   wantedPickup?: 'courier' | 'customer' | null | undefined
   address?: RequestAddress | undefined
@@ -225,6 +227,7 @@ export async function requestWarranty(ctx: StoreContext, input: RequestWarrantyI
       customerNote: input.note?.trim() || null,
       photos: (input.photos ?? []).filter(url).slice(0, MAX_PHOTOS),
       videoUrl: input.videoUrl && url(input.videoUrl) ? input.videoUrl : null,
+      links: (input.links ?? []).filter((u) => url(u) && u.length <= 500).slice(0, 3),
       serialNumber: input.serialNumber?.trim().slice(0, 100) || null,
       wantedPickup: input.wantedPickup ?? null,
       addressId,

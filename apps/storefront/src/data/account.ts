@@ -194,6 +194,9 @@ export const accountContent = {
     noTrackingDelivered: 'Your order was delivered.',
     noTrackingShipped: 'Your order is on its way. The shop did not add courier tracking.',
     noEvents: 'The courier has not reported any scans yet.',
+    /** Under the latest 5 scans: opens the rest. */
+    showAllEvents: (n: number) => `Show all updates (${n})`,
+    showFewerEvents: 'Show less',
     /** Figma "Track — cancelled" and "Track — delivery failed / returning". */
     notices: {
       cancelled: 'This order was cancelled',

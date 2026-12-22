@@ -23,6 +23,9 @@ export const ACCOUNT_CARD_TITLE = `${HEADING} text-[1.0625rem]! leading-snug! fo
 /** A card on the account canvas, rising in on load (a fade alone with reduced motion). */
 export const ACCOUNT_CARD = `${CK_CARD} ${CK_LIFT} flex flex-col gap-4 p-5 sm:p-6`
 
+/** A card still missing something the shopper must fill: a red ring in place of the soft lift. */
+export const ACCOUNT_CARD_INVALID = '[box-shadow:0_0_0_2px_var(--ck-danger)]!'
+
 /** Quiet text actions, each still a full 2.75rem tap: "Back", "Use email instead". */
 export const ACCOUNT_LINK =
   'inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-sm bg-transparent! p-0! text-[0.875rem]! font-medium! text-ck-ink! no-underline outline-none touch-manipulation hover:underline underline-offset-4 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] disabled:cursor-not-allowed disabled:opacity-50'
