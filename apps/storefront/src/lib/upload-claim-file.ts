@@ -29,7 +29,11 @@ function videoSeconds(file: File): Promise<number | null> {
  * Saves one photo or video of a claim and resolves where it is kept. Throws a line the shopper
  * can read. Small files go through the shop; a bigger video goes straight to storage.
  */
-export async function uploadClaimFile(file: File): Promise<ClaimFile> {
+export async function uploadClaimFile(
+  file: File,
+  /** The route small files go through: the account's, or the public returns page's. */
+  endpoint = '/account/claim-files',
+): Promise<ClaimFile> {
   const check = checkClaimFile(file)
   if (!check.ok) throw new Error(errors[check.error])
   if (check.video) {
@@ -51,7 +55,7 @@ export async function uploadClaimFile(file: File): Promise<ClaimFile> {
   }
   const form = new FormData()
   form.set('file', file)
-  const res = await fetch('/account/claim-files', { method: 'POST', body: form }).catch(() => null)
+  const res = await fetch(endpoint, { method: 'POST', body: form }).catch(() => null)
   const saved = (await res?.json().catch(() => null)) as
     | { ok: true; url: string }
     | { ok: false; error: string }

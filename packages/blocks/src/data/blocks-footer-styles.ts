@@ -56,6 +56,7 @@ export const blocksFooterStylesContent = {
     { label: 'Sale', href: '/collections/sale', icon: 'percent', badge: 'Sale' },
     { label: 'Gift cards', href: '/products/gift-card', icon: 'gift', badge: '' },
     { label: 'Track your order', href: '/pages/track-order', icon: 'truck', badge: '' },
+    { label: 'Return or claim', href: '/returns', icon: 'refresh', badge: '' },
   ],
   /** "Newsletter first": the band on top. */
   newsletterHeading: 'Join our newsletter',
