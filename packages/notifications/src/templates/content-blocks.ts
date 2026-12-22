@@ -59,6 +59,7 @@ export const blockCopy = {
     deliveredOn: (when: string) => `Delivered on ${when}`,
     oldAwb: (awb: string) => `The old AWB ${awb} no longer works`,
     deliveredNote: 'Something not right? Reply to this email.',
+    returnOrClaim: 'Return or claim',
     failedKicker: (n: number | undefined) => `Order #${n} · Delivery attempt`,
     failedReason: (reason: string) => `Reason: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`,
     failedTitle: 'The courier could not deliver it',

@@ -49,6 +49,17 @@ describe('emails built from shared blocks', () => {
     expect(text).toContain('In this parcel')
   })
 
+  it('the delivered email links to "Return or claim" only when the store shows it', async () => {
+    const d = sampleTemplateDataByTemplate.delivered
+    const shown = await renderEmail('delivered', d)
+    expect(shown.html).toContain('href="https://waimers.example/returns?order=42"')
+    expect(words(shown.html)).toContain('Return or claim')
+    expect(shown.text).toContain('Return or claim: https://waimers.example/returns?order=42')
+    const hidden = await renderEmail('delivered', { ...d, returnsUrl: undefined })
+    expect(hidden.html).not.toContain('Return or claim')
+    expect(hidden.text).not.toContain('Return or claim')
+  })
+
   it('a return ticket runs from the shopper back to the warehouse', async () => {
     const d = sampleTemplateDataByTemplate.return_requested
     const text = words((await renderEmail('return_requested', d)).html)

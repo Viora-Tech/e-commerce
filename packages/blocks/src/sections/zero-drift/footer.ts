@@ -82,7 +82,7 @@ const FIELDS = {
   helpCards: {
     type: 'array',
     label: copy.fields.helpCards,
-    max: 3,
+    max: 4,
     getItemSummary: (c: { title?: unknown }) =>
       typeof c.title === 'string' && c.title ? c.title : copy.helpCardFallback,
     arrayFields: {

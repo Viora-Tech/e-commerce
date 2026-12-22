@@ -84,6 +84,7 @@ import { subscribeAction } from '@/lib/newsletter-actions'
 import { sectionFilesAttr } from '@/lib/page-styles/request-sheet'
 import { storePixels } from '@/lib/pixels/pixels'
 import { requestCart } from '@/lib/request-cart'
+import { isReturnsHref, returnsLinkShown } from '@/lib/returns-link'
 import { requestOrigin, verificationMeta } from '@/lib/seo'
 import { storeShareImages } from '@/lib/share-image'
 import { menuLinks, starterFooterColumns } from '@/lib/starter-menus'
@@ -183,6 +184,7 @@ export default async function StoreLayout({ children, params }: Props) {
     (await liveMarketCount(storeId)) > 1
   const privacy = parseCustomerPrivacySettings(current.preferences)
   const officer = grievanceOfficerOf(current.preferences)
+  const returnsLink = returnsLinkShown(current.returns)
   const env = loadEnv(process.env)
   const adminOrigin = new URL(env.ADMIN_URL).origin
   // The DSN, environment and release for browser error reporting, read per request (the image
@@ -307,6 +309,12 @@ export default async function StoreLayout({ children, params }: Props) {
             return (
               <Footer
                 {...settings}
+                // Settings → Returns can hide "Return or claim" (or returns are off online).
+                helpCards={
+                  returnsLink
+                    ? settings.helpCards
+                    : settings.helpCards.filter((card) => !isReturnsHref(card.link))
+                }
                 // The section's own links win; with none, Theme settings → Social media fills in.
                 socials={settings.socials.length ? settings.socials : theme.social.links}
                 storeName={current.name}

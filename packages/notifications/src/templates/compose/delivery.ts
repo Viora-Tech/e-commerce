@@ -112,10 +112,17 @@ const delivered: Composer = (d, action) => ({
       via: c().delivered,
       foot: { line: c().deliveredLine(itemCount(d)), note: c().deliveredNote },
     }),
-    button(action),
+    returnsLink(button(action), d),
     orderItems(d, { title: c().whatYouGot, totals: false }),
   ]),
 })
+
+/** "Return or claim" under the order button (or alone without one), when the store shows it. */
+function returnsLink(main: EmailBlock | null, d: TemplateData): EmailBlock | null {
+  if (!d.returnsUrl) return main
+  const link = { label: c().returnOrClaim, url: d.returnsUrl }
+  return main?.kind === 'button' ? { ...main, secondary: link } : { kind: 'links', items: [link] }
+}
 
 const failed: Composer = (d, action) => {
   const reason = d.deliveryIssue?.reasonLabel
