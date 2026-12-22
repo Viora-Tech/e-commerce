@@ -13,6 +13,8 @@ type ReturnsUploadsProps = {
   files: ReturnsFile[]
   /** Whether the store wants the unboxing video for this reason. */
   videoRequired: boolean
+  /** A refund needs at least one photo. */
+  photosRequired?: boolean
   /** A warranty claim or a refund can carry a video; an exchange cannot. */
   withVideo: boolean
   disabled: boolean
@@ -30,6 +32,7 @@ const TILE =
 export default function ReturnsUploads({
   files,
   videoRequired,
+  photosRequired = false,
   withVideo,
   disabled,
   onChange,
@@ -106,7 +109,11 @@ export default function ReturnsUploads({
           />
           <span className="text-[0.875rem] font-semibold">{copy.photos}</span>
           <span className="text-[0.75rem] text-ck-muted">
-            {uploading === 'photo' ? copy.uploading : copy.photosHint}
+            {uploading === 'photo'
+              ? copy.uploading
+              : photosRequired
+                ? copy.photosRequired
+                : copy.photosHint}
           </span>
           <input
             type="file"

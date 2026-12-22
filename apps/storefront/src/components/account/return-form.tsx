@@ -8,6 +8,7 @@ import CheckoutSelect from '@/components/checkout/checkout-select'
 import { returnReasonLabels, returnsContent } from '@/data/returns'
 import { CK_BUTTON_PRIMARY, CK_INPUT, CK_LABEL } from '@/lib/checkout-classes'
 import { submitReturnAction } from '@/lib/return-actions'
+import { returnProofGaps } from '@/lib/return-rules'
 import AccountError from './account-error'
 import AftercareHead from './aftercare-head'
 import ChoiceRow from './choice-row'
@@ -39,7 +40,7 @@ type ReturnFormProps = {
   hasSwapForm?: boolean
 }
 
-type ReturnGap = 'items' | 'reason' | 'swap'
+type ReturnGap = 'items' | 'reason' | 'note' | 'swap' | 'photos'
 
 const copy = returnsContent.form
 
@@ -47,7 +48,9 @@ const copy = returnsContent.form
 const CARD: Record<ReturnGap, string> = {
   items: 'return-items',
   reason: 'return-reason',
+  note: 'return-reason',
   swap: 'return-outcome',
+  photos: 'return-photos',
 }
 
 /** Brings the first empty card into view and puts the cursor on its first choice. */
@@ -57,13 +60,15 @@ function showGap(gap: ReturnGap) {
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   card.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' })
   const target =
-    card.querySelector<HTMLElement>('[role="checkbox"]:not([data-disabled])') ??
-    card.querySelector<HTMLElement>('input:not(:disabled), button')
+    gap === 'note'
+      ? document.getElementById('return-note')
+      : (card.querySelector<HTMLElement>('[role="checkbox"]:not([data-disabled])') ??
+        card.querySelector<HTMLElement>('input:not(:disabled), button'))
   target?.focus({ preventScroll: true })
 }
 
 /**
- * The shopper's return request: items and how many, a reason, a note and photos. Drawn like the
+ * The shopper's return request: items and how many, a reason, what happened and at least one photo. Drawn like the
  * warranty claim: the choices on the left, photos and Send in a column that stays in view on wide
  * screens. Send with parts left empty marks each card in red and says what it needs.
  */
@@ -100,7 +105,10 @@ export default function ReturnForm({
     const found: ReturnGap[] = []
     if (pickedLines().length === 0) found.push('items')
     if (!reason) found.push('reason')
+    const proof = returnProofGaps({ note, photos: photos.length })
+    if (proof.includes('note')) found.push('note')
     if (exchanges && preference === 'exchange' && exchangeLines().length === 0) found.push('swap')
+    if (proof.includes('photos')) found.push('photos')
     return found
   }
 
@@ -138,6 +146,7 @@ export default function ReturnForm({
   // Once Send was pressed, each mark clears as soon as its part is filled.
   const gaps = tried ? gapsNow() : []
   const missing = new Set<ReturnGap>(gaps)
+  const noteError = missing.has('note') ? copy.gaps.note : null
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4 sm:gap-6">
@@ -204,6 +213,7 @@ export default function ReturnForm({
             title={copy.reasonHeading}
             group
             error={missing.has('reason') ? copy.gaps.reason : null}
+            invalid={noteError !== null}
           >
             <div className="flex flex-col">
               {reasons.map((r) => (
@@ -224,12 +234,17 @@ export default function ReturnForm({
                 className={`${CK_INPUT} min-h-24 py-3`}
                 rows={4}
                 maxLength={1000}
+                required
+                aria-required
+                aria-invalid={noteError ? true : undefined}
+                aria-describedby={noteError ? 'return-note-error' : undefined}
                 value={note}
                 placeholder={copy.notePlaceholder}
                 disabled={pending}
                 onChange={(e) => setNote(e.target.value)}
               />
             </label>
+            <AccountError id="return-note-error" message={noteError} />
             {exchanges || hasSwapForm ? null : (
               <p className="text-[0.8125rem] text-ck-muted">{copy.exchangeNote}</p>
             )}
@@ -250,7 +265,13 @@ export default function ReturnForm({
         </div>
 
         <div className="flex min-w-0 flex-col gap-4 sm:gap-6 lg:sticky lg:top-6">
-          <ReturnPhotos photos={photos} onChange={setPhotos} disabled={pending} />
+          <ReturnPhotos
+            id={CARD.photos}
+            photos={photos}
+            missing={missing.has('photos') ? copy.gaps.photos : null}
+            onChange={setPhotos}
+            disabled={pending}
+          />
           <AccountError message={gaps.length > 0 ? copy.gapsSummary(gaps.length) : error} />
           <button
             type="submit"

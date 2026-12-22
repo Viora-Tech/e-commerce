@@ -160,6 +160,7 @@ export default function ReturnsWhat({
             <ReturnsUploads
               files={draft.files}
               videoRequired={needsVideo(draft, view.videoReasons)}
+              photosRequired={draft.kind === 'refund'}
               withVideo
               disabled={disabled}
               onChange={(files) => onDraft({ files })}
@@ -167,7 +168,9 @@ export default function ReturnsWhat({
             />
           ) : null}
           <label className="flex flex-col gap-2">
-            <span className={CK_LABEL}>{copy.note}</span>
+            <span className={CK_LABEL}>
+              {draft.kind === 'refund' ? copy.noteRequired : copy.note}
+            </span>
             <textarea
               className={`${CK_INPUT} min-h-20 py-3`}
               rows={3}

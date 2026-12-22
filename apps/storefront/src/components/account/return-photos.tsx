@@ -9,7 +9,11 @@ import AccountError from './account-error'
 import ClaimSection from './claim-section'
 
 type ReturnPhotosProps = {
+  /** The card's id: "Send return request" scrolls here while no photo is added. */
+  id: string
   photos: string[]
+  /** "Add at least 1 photo" after Send with none added; the card turns red with it. */
+  missing: string | null
   onChange: (next: string[]) => void
   disabled: boolean
 }
@@ -21,8 +25,14 @@ const TYPES = ['image/jpeg', 'image/png', 'image/webp']
 const TILE =
   'flex size-18 flex-col items-center justify-center gap-1 overflow-hidden rounded-ck border text-[0.75rem] text-ck-muted'
 
-/** Up to three photos, each uploaded as soon as it is picked, drawn as the claim form's tiles. */
-export default function ReturnPhotos({ photos, onChange, disabled }: ReturnPhotosProps) {
+/** One to three photos, each uploaded as soon as it is picked, drawn as the claim form's tiles. */
+export default function ReturnPhotos({
+  id,
+  photos,
+  missing,
+  onChange,
+  disabled,
+}: ReturnPhotosProps) {
   // Hooks
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -56,7 +66,7 @@ export default function ReturnPhotos({ photos, onChange, disabled }: ReturnPhoto
   const off = disabled || uploading
 
   return (
-    <ClaimSection id="return-photos" title={copy.photosHeading}>
+    <ClaimSection id={id} title={copy.photosHeading} error={missing}>
       <ul className="flex flex-wrap gap-2">
         {photos.map((url) => (
           <li key={url} className="flex flex-col items-center">

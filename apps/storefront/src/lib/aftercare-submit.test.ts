@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { aftercareContent } from '@/data/aftercare'
+import { returnsContent } from '@/data/returns'
 
 const m = vi.hoisted(() => ({
   requestWarranty: vi.fn(),
+  requestReturn: vi.fn(),
   tooMany: vi.fn(async () => false),
 }))
 
@@ -14,7 +16,7 @@ vi.mock('@commerce/core', () => {
     ExchangeSoldOut: class extends CommerceError {},
     listAddresses: vi.fn(async () => []),
     requestExchange: vi.fn(),
-    requestReturn: vi.fn(),
+    requestReturn: m.requestReturn,
     requestWarranty: m.requestWarranty,
   }
 })
@@ -34,7 +36,7 @@ vi.mock('./store-context', () => ({
   inStore: async (_: string, fn: (t: unknown) => unknown) => fn({}),
 }))
 
-const { sendWarrantyClaim } = await import('./aftercare-submit')
+const { sendReturnRequest, sendWarrantyClaim } = await import('./aftercare-submit')
 
 const owner = { customerId: 'c1', orderId: null }
 const claim = {
@@ -79,5 +81,53 @@ describe('sendWarrantyClaim', () => {
   it('sends no links when there are none', async () => {
     await sendWarrantyClaim('s1', owner, claim)
     expect(m.requestWarranty.mock.calls[0]?.[1].links).toEqual([])
+  })
+})
+
+describe('sendReturnRequest', () => {
+  const ret = {
+    orderNumber: 7,
+    lines: [{ orderLineId: 'l1', quantity: 1 }],
+    reason: 'other',
+    note: 'The box arrived torn.',
+    photos: ['https://cdn.test/stores/s1/returns/a.jpg'],
+    preference: 'refund' as const,
+    exchange: [],
+  }
+  const errors = returnsContent.form.errors
+
+  beforeEach(() => {
+    m.requestReturn.mockReset()
+    m.requestReturn.mockResolvedValue({ number: 15, status: 'requested' })
+  })
+
+  it('refuses a return without 10 letters of what happened', async () => {
+    for (const note of ['', '   ', 'torn box ']) {
+      expect(await sendReturnRequest('s1', owner, { ...ret, note })).toEqual({
+        ok: false,
+        error: errors.noNote,
+      })
+    }
+    expect(m.requestReturn).not.toHaveBeenCalled()
+  })
+
+  it("refuses a return with no photo of the shop's own", async () => {
+    for (const photos of [[], ['https://evil.test/b.jpg']]) {
+      expect(await sendReturnRequest('s1', owner, { ...ret, photos })).toEqual({
+        ok: false,
+        error: errors.noPhoto,
+      })
+    }
+    expect(m.requestReturn).not.toHaveBeenCalled()
+  })
+
+  it('opens a return with a note and a photo', async () => {
+    const r = await sendReturnRequest('s1', owner, ret)
+    expect(r).toEqual({ ok: true, number: 15, status: 'requested' })
+    expect(m.requestReturn.mock.calls[0]?.[1]).toMatchObject({
+      note: 'The box arrived torn.',
+      photos: ['https://cdn.test/stores/s1/returns/a.jpg'],
+      requestedBy: 'customer',
+    })
   })
 })

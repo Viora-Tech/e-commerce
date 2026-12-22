@@ -22,6 +22,7 @@ import {
 } from './claim-file-rules'
 import { claimFolder, claimStorage } from './claim-files'
 import { nudgeOutbox } from './outbox'
+import { RETURN_NOTE_MIN } from './return-rules'
 import { inStore } from './store-context'
 
 /*
@@ -133,10 +134,16 @@ export async function sendReturnRequest(
   input: ReturnRequestInput,
 ): Promise<RequestResult> {
   if (await tooManyRequests(owner)) return failed(returnsContent.form.errors.rateLimited)
-  if (!input.lines.some((l) => l.quantity > 0)) return failed(returnsContent.form.errors.noItems)
+  const refuse = returnsContent.form.errors
+  if (!input.lines.some((l) => l.quantity > 0)) return failed(refuse.noItems)
+  // Every return says in the shopper's own words what happened, like a warranty claim.
+  if (input.note.trim().length < RETURN_NOTE_MIN) return failed(refuse.noNote)
   try {
     const { own, video, refused } = await ownFiles(storeId, input.videoUrl)
     if (refused) return failed(refused)
+    // ...and shows it: at least one photo held by this shop's storage.
+    const photos = input.photos.filter(own).slice(0, 3)
+    if (photos.length === 0) return failed(refuse.noPhoto)
     const row = await inStore(storeId, async (tx) => {
       const ctx = { storeId, tx }
       const found = await ownedOrder(ctx, owner, input.orderNumber)
@@ -146,7 +153,7 @@ export async function sendReturnRequest(
         lines: input.lines.filter((l) => l.quantity > 0),
         reason: input.reason,
         note: input.note.slice(0, 1000),
-        photos: input.photos.filter(own).slice(0, 3),
+        photos,
         videoUrl: video,
         requestedBy: 'customer',
         customerId: found.customerId ?? undefined,

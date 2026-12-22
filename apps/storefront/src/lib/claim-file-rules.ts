@@ -1,6 +1,6 @@
 /*
  * What a claim may carry, checked in the browser and again on the server. These limits are the
- * claim's own: the account return form keeps `RETURN_PHOTO_MAX_BYTES` (5 MB) from storage.
+ * claim's own; the account return form checks `RETURN_PHOTO_MAX_BYTES` (also 2 MB) from storage.
  */
 
 export const CLAIM_PHOTOS = 3
