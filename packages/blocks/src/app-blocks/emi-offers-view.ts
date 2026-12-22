@@ -55,10 +55,11 @@ export function planTotalPaise(plan: EmiPlan, pricePaise: number): number {
 }
 
 /** Every value a plan's "Choose" button may put on the checkout URL (`?pay=`). */
-export const EMI_PAY_CHOICES = ['snapmint', 'razorpay_emi', 'cashfree_emi'] as const
+export const EMI_PAY_CHOICES = ['snapmint', 'velocity', 'razorpay_emi', 'cashfree_emi'] as const
 
 const PAY_CHOICE_OF: Record<EmiProviderId, EmiPayChoice> = {
   snapmint: 'snapmint',
+  velocity: 'velocity',
   razorpay: 'razorpay_emi',
   cashfree: 'cashfree_emi',
 }
@@ -68,10 +69,14 @@ function emiPayChoice(provider: EmiProviderId): EmiPayChoice {
   return PAY_CHOICE_OF[provider]
 }
 
+/** Lenders with their own way to pay at checkout, in the order the banner leads with them. */
+const LENDERS: readonly EmiProviderId[] = ['snapmint', 'velocity']
+
 /**
  * The way to pay "Buy with EMI" asks checkout for (owner, 22 Dec 2026): the picked plan's
- * provider (Snapmint for a plan under EMI on UPI); with none picked, Snapmint when it is the only
- * provider, else Razorpay's card EMI (the bank is chosen in Razorpay's window), else the first one.
+ * provider (Snapmint for a plan under EMI on UPI, Velocity for Pay in parts); with none picked,
+ * the first lender when only lenders are on (Snapmint before Velocity), else Razorpay's card EMI
+ * (the bank is chosen in Razorpay's window), else the first card EMI gateway.
  */
 export function emiBuyChoice(
   picked: EmiProviderId | null | undefined,
@@ -79,10 +84,27 @@ export function emiBuyChoice(
 ): EmiPayChoice | null {
   if (picked) return emiPayChoice(picked)
   if (providers.length === 0) return null
-  if (providers.every((p) => p === 'snapmint')) return 'snapmint'
+  if (providers.every((p) => LENDERS.includes(p))) {
+    const lender = LENDERS.find((l) => providers.includes(l))
+    return lender ? emiPayChoice(lender) : null
+  }
   if (providers.includes('razorpay')) return 'razorpay_emi'
-  const first = providers.find((p) => p !== 'snapmint') ?? providers[0]
+  const first = providers.find((p) => !LENDERS.includes(p)) ?? providers[0]
   return first ? emiPayChoice(first) : null
+}
+
+/**
+ * The cart's and checkout's one line: "or ₹4,483/month with EMI" (with No Cost EMI when card EMI
+ * has a No Cost plan), or, when Velocity is the only plan for the price, "or pay in 3 of ₹3,334
+ * with Velocity".
+ */
+export function offerLineText(offer: EmiOffersContext, cardNoCost: boolean): string {
+  const lead = cheapestPlan(offer)
+  if (lead?.provider.id === 'velocity') {
+    return emiOffersContent.lineParts(lead.plan.months, formatRupees(lead.plan.monthlyPaise))
+  }
+  const monthly = formatRupees(offer.monthlyPaise)
+  return cardNoCost ? emiOffersContent.lineNoCost(monthly) : emiOffersContent.line(monthly)
 }
 
 /** Why "Buy with EMI" is off for the picked variant, as Buy it now says it; null: it can buy. */
@@ -133,12 +155,13 @@ export function planInterestPaise(plan: EmiPlan): number | null {
 /**
  * The small line under a product tile's price (`product-card-emi.tsx`): the same amount the
  * product page's card names (the cheapest monthly, whole rupees), and whether it is only worked
- * out from the price (then the tile says "from"). Null when there is no offer for the price.
+ * out from the price (then the tile says "from"). Null when there is no offer for the price, or
+ * when Velocity is the only one (its parts are not a monthly amount).
  */
 export function tileEmiLine(
   offer: EmiOffersContext | null | undefined,
 ): { monthly: string; estimate: boolean } | null {
-  if (!offer || offer.providers.length === 0) return null
+  if (!offer || offer.providers.length === 0 || offer.cheapest === 'velocity') return null
   const estimate = offer.providers.find((p) => p.id === offer.cheapest)?.estimate ?? true
   return { monthly: formatRupees(offer.monthlyPaise), estimate }
 }

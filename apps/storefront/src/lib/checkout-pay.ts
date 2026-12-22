@@ -14,6 +14,7 @@ export type CheckoutPay = EmiPayChoice
 /** The checkout way to pay (a payment provider id) each value picks. */
 const METHOD_OF: Record<CheckoutPay, string> = {
   snapmint: 'snapmint',
+  velocity: 'velocity',
   razorpay_emi: 'razorpay',
   cashfree_emi: 'cashfree',
 }

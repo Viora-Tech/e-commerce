@@ -6,9 +6,12 @@
  */
 
 /** Who gives the EMI. */
-export type EmiProviderId = 'razorpay' | 'cashfree' | 'snapmint'
+export type EmiProviderId = 'razorpay' | 'cashfree' | 'snapmint' | 'velocity'
 
-/** One plan: so much a month for so many months. */
+/**
+ * One plan: so much a month for so many months. Velocity's (pay later): `months` is how many
+ * equal parts and `monthlyPaise` each part.
+ */
 export type EmiPlan = {
   months: number
   monthlyPaise: number
@@ -51,10 +54,10 @@ export type EmiProviderOffer = {
 }
 
 /**
- * What a plan's "Choose" button preselects at checkout (`/checkout/start?pay=…`): Snapmint, or
- * the gateway with card EMI (Razorpay, Cashfree).
+ * What a plan's "Choose" button preselects at checkout (`/checkout/start?pay=…`): a lender
+ * (Snapmint, Velocity), or the gateway with card EMI (Razorpay, Cashfree).
  */
-export type EmiPayChoice = 'snapmint' | 'razorpay_emi' | 'cashfree_emi'
+export type EmiPayChoice = 'snapmint' | 'velocity' | 'razorpay_emi' | 'cashfree_emi'
 
 /**
  * Buys the selected variant with this way to pay: where checkout opens (`{ href }`, Buy it now's

@@ -5,9 +5,15 @@ import Icon from '../components/icon'
 import { emiOffersContent as copy } from '../data/emi-offers'
 import EmiOfferCards from './emi-offer-cards'
 import type { EmiBuy, EmiDealItem, EmiOffersContext, EmiPayChoice } from './emi-offers-types'
-import { type EmiBuyBlock, emiCheckoutHref, formatRupees } from './emi-offers-view'
+import { type EmiBuyBlock, emiCheckoutHref, formatRupees, offerLineText } from './emi-offers-view'
 import EmiSheet from './emi-sheet'
-import { type EmiSheetTabId, type EmiTabId, emiCards, tabFor } from './emi-sheet-view'
+import {
+  type EmiOpenKind,
+  type EmiSheetTabId,
+  type EmiTabId,
+  emiCards,
+  tabFor,
+} from './emi-sheet-view'
 
 type EmiOffersBlockProps = {
   context: EmiOffersContext | null | undefined
@@ -85,7 +91,7 @@ export default function EmiOffersBlock({
   const dialogRef = useRef<HTMLDialogElement>(null)
 
   // Event handlers
-  const handleOpen = (kind: 'card' | 'cardless' | 'cheapest' | 'offers') => {
+  const handleOpen = (kind: EmiOpenKind | 'offers') => {
     if (!context) return
     setFailed(false)
     setTab(kind === 'offers' ? 'offers' : 'plans')
@@ -128,9 +134,7 @@ export default function EmiOffersBlock({
   if (!context || context.providers.length === 0) return null
 
   // Render logic
-  const cards = emiCards(context)
-  const lineMonthly = formatRupees(context.monthlyPaise)
-  const lineText = cards.card?.noCost ? copy.lineNoCost(lineMonthly) : copy.line(lineMonthly)
+  const lineText = offerLineText(context, emiCards(context).card?.noCost === true)
   const sheetTitle = deals.length > 0 ? copy.titleWithOffers : copy.title
 
   return (

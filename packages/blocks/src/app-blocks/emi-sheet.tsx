@@ -37,9 +37,13 @@ type EmiSheetProps = {
   failed: boolean
 }
 
+/** Card EMI sections (Pay in parts and EMI on UPI need no card). */
+const isCard = (id: EmiTabId) => id === 'credit' || id === 'debit'
+
 /**
  * The sheet's body and foot (Figma "EMI look v2", 9 Dec 2026): two tabs, EMI plans and Offers (N).
- * EMI plans is one list in sections, EMI on UPI first (Snapmint, only when on), then Credit card
+ * EMI plans is one list in sections, EMI on UPI first (Snapmint, only when on), Pay in parts
+ * (Velocity, only when on), then Credit card
  * EMI, Debit card EMI and Pay later, each bank or lender with the gateway it comes from, and the
  * fine print naming the store's gateways. The foot stays put under the list: the picked plan, its
  * gateway's mark, a full-width "Buy with EMI" (owner, 22 Dec 2026; off with the reason when the
@@ -95,11 +99,12 @@ export default function EmiSheet({
   const showDown = display?.showDownPayment ?? true
   const chosen = pickedPlan(sections, pick)
   const down = chosen && showDown ? chosen.plan.downPaymentPaise : null
+  const chosenParts = chosen?.row.provider.id === 'velocity'
   const gateway = chosen ? rowGateway(chosen.row) : null
   const buyShown = Boolean(onChoose) || buyBlocked != null
   const razorpay = offer.providers.some((p) => p.id === 'razorpay')
-  const cardFree = sections.some((s) => s.id !== 'cardless' && noCostMonthsIn(s).length > 0)
-  const hasCard = sections.some((s) => s.id !== 'cardless')
+  const cardFree = sections.some((s) => isCard(s.id) && noCostMonthsIn(s).length > 0)
+  const hasCard = sections.some((s) => isCard(s.id))
   const fine = [
     hasCard ? (cardFree ? copy.noteNoCost : copy.noteCard) : null,
     gatewaysFine(offer),
@@ -179,13 +184,20 @@ export default function EmiSheet({
             {chosen && buyShown ? (
               <div className="emi-pick">
                 <span className="emi-pick__name">
-                  {copy.picked(rowName(chosen.row), chosen.plan.months)}
+                  {chosenParts
+                    ? copy.pickedParts(rowName(chosen.row), chosen.plan.months)
+                    : copy.picked(rowName(chosen.row), chosen.plan.months)}
                   {gateway ? <EmiLogo src={gateway.logo} name={gateway.name} size="xs" /> : null}
                 </span>
                 <span className="emi-pick__amount">
-                  {down
-                    ? copy.pickedWithNow(formatRupees(down), formatRupees(chosen.plan.monthlyPaise))
-                    : copy.pickedMonthly(formatRupees(chosen.plan.monthlyPaise))}
+                  {chosenParts
+                    ? copy.pickedPart(formatRupees(chosen.plan.monthlyPaise))
+                    : down
+                      ? copy.pickedWithNow(
+                          formatRupees(down),
+                          formatRupees(chosen.plan.monthlyPaise),
+                        )
+                      : copy.pickedMonthly(formatRupees(chosen.plan.monthlyPaise))}
                 </span>
               </div>
             ) : null}

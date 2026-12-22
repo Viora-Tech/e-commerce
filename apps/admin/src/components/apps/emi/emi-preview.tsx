@@ -31,7 +31,10 @@ function previewConfig(form: EmiWidgetSettings): EmiOffersConfig {
         ? { id, razorpayKeyId: null, minPaise: form.razorpay.minOrderPaise }
         : id === 'snapmint'
           ? { id, terms: null, minPaise: form.snapmint.minOrderPaise }
-          : { id },
+          : id === 'velocity'
+            ? // The plan lives in the Velocity app; the preview shows Pay in 3.
+              { id, parts: 3 }
+            : { id },
     ),
     display: emiDisplayOf(form),
     placements: form.placements,

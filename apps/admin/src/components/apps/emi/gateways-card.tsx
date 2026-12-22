@@ -37,6 +37,7 @@ type GatewaysCardProps = {
 const LOGO: Record<EmiProvider, string> = {
   razorpay: '/app-logos/razorpay.svg',
   snapmint: '/emi-logos/snapmint-mark.png',
+  velocity: '/emi-logos/velocity-mark.svg',
   cashfree: '/app-logos/cashfree.png',
 }
 

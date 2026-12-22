@@ -55,7 +55,15 @@ export const velocityAppContent = {
       },
       emiType: {
         label: 'Plan shown to shoppers',
-        help: 'How many parts the shopper pays in. Use the plan Velocity agreed with you.',
+        help: 'How many parts the shopper pays in. Use the plan Velocity agreed with you. Product pages show it as “Pay in 3 of ₹X with Velocity” when Velocity is on in the EMI & offers app.',
+      },
+      minOrderRupees: {
+        label: 'Smallest order (optional)',
+        help: 'In whole rupees. Below this, Velocity is not offered on product pages or at checkout. Leave empty for no limit.',
+      },
+      maxOrderRupees: {
+        label: 'Largest order (optional)',
+        help: 'In whole rupees. Above this, Velocity is not offered on product pages or at checkout. Leave empty for no limit.',
       },
     },
     plans: {

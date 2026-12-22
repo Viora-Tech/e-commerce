@@ -40,7 +40,10 @@ export type EmiExplanation = {
   offer: EmiOffersContext | null
 }
 
-/** A provider's own lowest order amount from the settings; Cashfree has none of its own. */
+/**
+ * A provider's own lowest order amount from the EMI app's settings; Cashfree has none of its
+ * own, and Velocity's lives in the Velocity app (a price outside it reads as no plan).
+ */
 function ownMinOf(settings: EmiWidgetSettings, id: EmiProvider): number | null {
   if (id === 'razorpay') return settings.razorpay.minOrderPaise
   if (id === 'snapmint') return settings.snapmint.minOrderPaise

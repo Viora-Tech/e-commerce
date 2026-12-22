@@ -21,6 +21,7 @@ export {
 } from './signature'
 export { normaliseVelocityWebhook, velocitySessionsStatus } from './status'
 export {
+  orderLimitRupees,
   VELOCITY_ELIGIBILITY_TIMEOUT_MS,
   type VelocityConfig,
   VelocityProvider,

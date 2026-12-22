@@ -47,6 +47,8 @@ describe('checkout ?pay=', () => {
     expect(preselectedPayment('cashfree_emi', offered)).toBeNull()
     expect(preselectedPayment('snapmint', ['razorpay', 'cod'])).toBeNull()
     expect(preselectedPayment(null, offered)).toBeNull()
+    expect(preselectedPayment('velocity', ['razorpay', 'velocity'])).toBe('velocity')
+    expect(parseCheckoutPay('velocity')).toBe('velocity')
   })
 
   it('remembers card EMI for the pay page once, and forgets it otherwise', () => {

@@ -32,6 +32,8 @@ export const APP_LOGOS: Readonly<Record<string, string>> = {
   stripe: '/app-logos/stripe.svg',
   snapmint: '/app-logos/snapmint.png',
   umami: '/app-logos/umami.svg',
+  /** Our own plain text wordmark (no Velocity artwork), 22 Dec 2026. */
+  velocity: '/app-logos/velocity.svg',
   whatsapp: '/app-logos/whatsapp.svg',
   xpressbees: '/app-logos/xpressbees.png',
 }

@@ -50,6 +50,8 @@ export default function EmiRow({
   const logo = rowLogo(row)
   const gateway = rowGateway(row)
   const estimate = row.provider.estimate
+  // Velocity's plan is equal parts, not months (22 Dec 2026).
+  const parts = row.provider.id === 'velocity'
   const down = row.plans.find((p) => p.downPaymentPaise)?.downPaymentPaise ?? null
   const payNow = showDownPayment && !estimate && down ? copy.payNow(formatRupees(down)) : null
 
@@ -74,8 +76,8 @@ export default function EmiRow({
         aria-label={`${name}, ${copy.via(gateway.name)}`}
       >
         <div className="emi-table__head" aria-hidden="true">
-          <span>{copy.table.tenure}</span>
-          <span>{copy.table.monthly}</span>
+          <span>{parts ? copy.partsTable.tenure : copy.table.tenure}</span>
+          <span>{parts ? copy.partsTable.monthly : copy.table.monthly}</span>
           <span>{copy.table.interest}</span>
           <span>{copy.table.total}</span>
         </div>
@@ -92,11 +94,13 @@ export default function EmiRow({
                   checked={picked}
                   onChange={() => onPick({ key: row.key, months: plan.months })}
                 />
-                {copy.months(plan.months)}
+                {parts ? copy.parts(plan.months) : copy.months(plan.months)}
               </span>
               <span className="emi-table__monthly">
                 {formatRupees(plan.monthlyPaise)}
-                <span className="emi-table__per">{copy.perMonthShort}</span>
+                <span className="emi-table__per">
+                  {parts ? copy.perPartShort : copy.perMonthShort}
+                </span>
               </span>
               <span className="emi-table__interest" data-label={copy.table.interest}>
                 {interest === 0 ? (
@@ -117,6 +121,7 @@ export default function EmiRow({
         {row.provider.id === 'snapmint' && !estimate ? (
           <p className="emi-table__note">{copy.noteSnapmint}</p>
         ) : null}
+        {parts ? <p className="emi-table__note">{copy.noteVelocity}</p> : null}
       </div>
     </details>
   )

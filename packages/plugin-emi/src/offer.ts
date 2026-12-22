@@ -8,6 +8,7 @@ import type {
   SnapmintPlanTerms,
 } from './offer-for'
 import { isSnapmintMerchantId } from './snapmint-script'
+import { velocityTermsOf } from './velocity-plans'
 
 export { type DealDiscountRow, dealDiscountsFor, dealsOrNull } from './deals'
 export {
@@ -36,6 +37,16 @@ export {
   parseSnapmintPlanTerms,
   snapmintMerchantScriptUrl,
 } from './snapmint-script'
+export {
+  rupeesFieldPaise,
+  VELOCITY_PARTS,
+  type VelocityParts,
+  type VelocityTerms,
+  velocityPartPaise,
+  velocityPartsOf,
+  velocityPlansFor,
+  velocityTermsOf,
+} from './velocity-plans'
 
 /*
  * Pure (no database, no network), so the storefront's client components and
@@ -49,10 +60,10 @@ export const EMI_PAY_LATER_ID = 'emi-pay-later'
 
 /**
  * Who can give the EMI, in the order the product page lists them. Razorpay and Cashfree take
- * EMI inside their checkout (Razorpay also has an official product-page widget); Snapmint is
- * its own way to pay at checkout.
+ * EMI inside their checkout (Razorpay also has an official product-page widget); Snapmint and
+ * Velocity (pay later, 22 Dec 2026) are their own ways to pay at checkout.
  */
-export const EMI_PROVIDERS = ['razorpay', 'snapmint', 'cashfree'] as const
+export const EMI_PROVIDERS = ['razorpay', 'snapmint', 'velocity', 'cashfree'] as const
 export type EmiProvider = (typeof EMI_PROVIDERS)[number]
 
 const minPrice = z.number().int().min(0).max(100_000_000)
@@ -231,6 +242,9 @@ export function emiProviderStatus(id: EmiProvider, payments: EmiPaymentsView): E
       ? 'ready'
       : 'not-connected'
   }
+  if (id === 'velocity') {
+    return payments.providers?.velocity?.merchantId?.trim() ? 'ready' : 'not-connected'
+  }
   const emi = checkoutMethodsOf(payments).find((m) => m.id === 'emi')
   return emi?.on ? 'ready' : 'emi-off-at-checkout'
 }
@@ -310,6 +324,17 @@ export function emiOffersConfig(
         id,
         terms: snapmintTerms,
         minPaise: settings.snapmint.minOrderPaise,
+        ...(fee ? { fee } : {}),
+      }
+    }
+    if (id === 'velocity') {
+      const terms = velocityTermsOf(payments.providers?.velocity)
+      const fee = (payments.adjustments?.velocity?.value ?? 0) > 0
+      return {
+        id,
+        parts: terms.parts,
+        minPaise: terms.minPaise,
+        maxPaise: terms.maxPaise,
         ...(fee ? { fee } : {}),
       }
     }
