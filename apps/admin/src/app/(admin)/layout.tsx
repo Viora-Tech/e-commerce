@@ -27,6 +27,7 @@ import {
   listStores,
   liveLogoUrl,
   ordersToShipCount,
+  pendingClaimsCount,
   planUsageSummary,
   sidebarPins,
   unseenDraftsCount,
@@ -56,7 +57,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   // Everything else needs only the session, so it is read at once rather than one after
   // another. Store calls for a stale active id answer "no store" on their own and are dropped
   // below unless that store is one of the member's.
-  const [orgs, apps, logo, storefrontUrl, toShip, plan, approvals, drafts, bars, pins] =
+  const [orgs, apps, logo, storefrontUrl, toShip, plan, approvals, drafts, bars, pins, claims] =
     await Promise.all([
       listStores(),
       activeId ? listApps().catch(() => []) : [],
@@ -68,6 +69,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
       activeId ? unseenDraftsCount() : null,
       activeId ? listAppBars() : NO_APP_BARS,
       activeId ? sidebarPins() : null,
+      activeId ? pendingClaimsCount() : null,
     ])
   // No store at all yet: send them to create one, which shows the invite-only
   // screen instead of the wizard when they are not allowed to sign up.
@@ -101,6 +103,8 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     // Each page's count matches its list: Orders counts orders, Shipments the To ship rows (parcels).
     ...(active && toShip?.orders ? { [routes.orders.list()]: toShip.orders } : {}),
     ...(active && toShip?.parcels ? { [routes.orders.shipments()]: toShip.parcels } : {}),
+    // Warranty claims waiting for the shop's answer or test, like the Orders count.
+    ...(active && claims ? { [routes.orders.returns()]: claims } : {}),
     // Unread chats on Conversations and on the Inbox row itself, so a closed Inbox still shows them.
     ...(inboxUnread
       ? {

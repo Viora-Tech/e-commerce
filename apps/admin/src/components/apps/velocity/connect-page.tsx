@@ -39,6 +39,8 @@ const emptyValues: FieldValues = {
   apiSecret: '',
   webhookSecret: '',
   emiType: 'pay_in_3',
+  minOrderRupees: '',
+  maxOrderRupees: '',
   mode: 'test',
 }
 
@@ -118,6 +120,8 @@ export default function ConnectPage() {
       { key: 'apiSecret', type: 'password', ...copy.fields.apiSecret },
       { key: 'webhookSecret', type: 'password', ...copy.fields.webhookSecret },
       { key: 'emiType', ...copy.fields.emiType, control: planControl(values, setField) },
+      { key: 'minOrderRupees', inputMode: 'numeric', ...copy.fields.minOrderRupees },
+      { key: 'maxOrderRupees', inputMode: 'numeric', ...copy.fields.maxOrderRupees },
     ]
     return (
       <ConnectFields providerId={PROVIDER_ID} specs={specs} values={values} onField={setField} />

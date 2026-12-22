@@ -16,6 +16,8 @@ export const aftercareListContent = {
   createClaim: 'Create claim',
   /** Shown instead of the plain status while something else holds it up. */
   waitingFor: { payment: 'Payment due', brand: 'With the brand' },
+  /** The dot beside a claim's number: the customer wrote on its thread and nobody read it yet. */
+  newReply: 'New reply from the customer',
   emptyWarranty: 'No warranty claims yet',
   emptyWarrantyBody: {
     on: 'When a customer says an item has stopped working, the claim shows up here.',

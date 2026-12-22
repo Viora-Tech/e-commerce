@@ -235,6 +235,10 @@ export const notificationsSettingsContent = {
       name: 'Exchange or replacement on its way',
       when: 'When the new item of an exchange or a warranty claim gets its order. Has the new order number and link.',
     },
+    claim_message: {
+      name: 'Message on a warranty claim',
+      when: 'When you write to the customer on a warranty claim. Has your message and a link to their claim page.',
+    },
     contact_message: {
       name: 'New form message',
       when: 'When a shopper sends a message from a contact or advice form (Forms app).',

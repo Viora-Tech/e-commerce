@@ -16,6 +16,7 @@ export default [
     brandClaims: (n) => `ब्रांड क्लेम (${n})`,
     createClaim: 'क्लेम बनाएं',
     waitingFor: { payment: 'पेमेंट बाकी', brand: 'ब्रांड के पास' },
+    newReply: 'ग्राहक का नया जवाब',
     emptyWarranty: 'अभी कोई वारंटी क्लेम नहीं',
     emptyWarrantyBody: {
       on: 'जब कोई ग्राहक बताता है कि सामान ने काम करना बंद कर दिया, तो क्लेम यहां दिखता है।',

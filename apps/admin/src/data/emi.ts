@@ -92,6 +92,10 @@ export const emiContent = {
     plansNote: 'Plans and tenures are set by your Snapmint deal.',
     open: 'Open Snapmint',
   },
+  velocity: {
+    name: 'Velocity',
+    help: 'Pay later in equal parts: “Pay in 3 of ₹X with Velocity”. The plan and order limits are set in the Velocity app.',
+  },
   cashfree: {
     name: 'Cashfree EMI',
     help: 'Card EMI and pay later inside Cashfree checkout. Shows once Cashfree takes payments.',

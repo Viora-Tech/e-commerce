@@ -3,15 +3,27 @@
 import { useState } from 'react'
 import CheckoutIcon from '@/components/checkout/checkout-icon'
 import { aftercareContent } from '@/data/aftercare'
-import { ACCOUNT_CARD, ACCOUNT_CARD_TITLE } from '@/lib/account-classes'
-import { CLAIM_PHOTO_TYPES, CLAIM_PHOTOS, CLAIM_VIDEO_TYPES } from '@/lib/claim-file-rules'
+import { ACCOUNT_LINK } from '@/lib/account-classes'
+import {
+  CLAIM_PHOTO_TYPES,
+  CLAIM_PHOTOS,
+  CLAIM_VIDEO_TYPES,
+  checkClaimFile,
+  fileSizeLabel,
+} from '@/lib/claim-file-rules'
 import { type ClaimFile, uploadClaimFile } from '@/lib/upload-claim-file'
 import AccountError from './account-error'
+import ClaimLinks from './claim-links'
+import ClaimSection from './claim-section'
 
 type ClaimFilesProps = {
   files: ClaimFile[]
+  links: string[]
   disabled: boolean
+  /** What the store still needs here, after "Send claim". */
+  missing?: string | null | undefined
   onChange: (files: ClaimFile[]) => void
+  onLinks: (links: string[]) => void
   onBusy: (busy: boolean) => void
 }
 
@@ -20,11 +32,27 @@ const ACCEPT = [...Object.keys(CLAIM_PHOTO_TYPES), ...Object.keys(CLAIM_VIDEO_TY
 const TILE =
   'flex size-18 flex-col items-center justify-center gap-1 overflow-hidden rounded-ck border text-[0.75rem] text-ck-muted'
 
-/** Up to three photos and one short video of the fault, each saved as soon as it is picked. */
-export default function ClaimFiles({ files, disabled, onChange, onBusy }: ClaimFilesProps) {
+/** A picked file over the size limit: said by its name and size, with a link offered instead. */
+class TooBig extends Error {}
+
+/**
+ * Up to three photos and one short video of the fault, each saved as soon as it is picked. A
+ * file over the limit can be sent as a link instead.
+ */
+export default function ClaimFiles({
+  files,
+  links,
+  disabled,
+  missing,
+  onChange,
+  onLinks,
+  onBusy,
+}: ClaimFilesProps) {
   // Hooks
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [offer, setOffer] = useState(false)
+  const [linking, setLinking] = useState(false)
 
   // Event handlers
   const handlePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -32,6 +60,7 @@ export default function ClaimFiles({ files, disabled, onChange, onBusy }: ClaimF
     e.target.value = ''
     if (picked.length === 0) return
     setError(null)
+    setOffer(false)
     setUploading(true)
     onBusy(true)
     let next = files
@@ -41,10 +70,15 @@ export default function ClaimFiles({ files, disabled, onChange, onBusy }: ClaimF
         if (next.filter((f) => f.video === video).length >= (video ? 1 : CLAIM_PHOTOS)) {
           throw new Error(aftercareContent.errors.tooMany)
         }
+        const check = checkClaimFile(file)
+        if (!check.ok && check.error !== 'photoType') {
+          throw new TooBig(copy.tooBig(file.name, fileSizeLabel(file.size), video))
+        }
         next = [...next, await uploadClaimFile(file)]
         onChange(next)
       }
     } catch (err) {
+      setOffer(err instanceof TooBig)
       setError(err instanceof Error ? err.message : aftercareContent.errors.uploadFailed)
     } finally {
       setUploading(false)
@@ -54,12 +88,10 @@ export default function ClaimFiles({ files, disabled, onChange, onBusy }: ClaimF
 
   // Render logic
   const off = disabled || uploading
+  const showLinks = linking || links.length > 0
 
   return (
-    <section className={ACCOUNT_CARD} aria-labelledby="claim-media">
-      <h2 id="claim-media" className={ACCOUNT_CARD_TITLE}>
-        {copy.media}
-      </h2>
+    <ClaimSection id="claim-media" title={copy.media} error={missing}>
       <ul className="flex flex-wrap gap-2">
         {files.map((f) => (
           <li key={f.url} className="flex flex-col items-center">
@@ -105,6 +137,17 @@ export default function ClaimFiles({ files, disabled, onChange, onBusy }: ClaimF
       </ul>
       <p className="text-[0.8125rem] text-ck-muted">{copy.mediaHelp}</p>
       <AccountError message={error} />
-    </section>
+      {showLinks ? (
+        <ClaimLinks links={links} disabled={disabled} onChange={onLinks} />
+      ) : offer || missing ? (
+        <button
+          type="button"
+          onClick={() => setLinking(true)}
+          className={`${ACCOUNT_LINK} -my-2 self-start underline!`}
+        >
+          {copy.pasteLink}
+        </button>
+      ) : null}
+    </ClaimSection>
   )
 }

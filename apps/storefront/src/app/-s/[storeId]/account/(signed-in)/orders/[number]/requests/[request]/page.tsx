@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import AftercareHead from '@/components/account/aftercare-head'
+import ClaimMessages from '@/components/account/claim-messages'
 import OfferAnswer from '@/components/account/offer-answer'
 import RequestItemCard from '@/components/account/request-item-card'
 import RequestSteps from '@/components/account/request-steps'
@@ -91,6 +92,16 @@ export default async function AccountRequestPage({ params, searchParams }: Reque
         imageUrl={order.lines.find((l) => l.id === row.item?.orderLineId)?.imageUrl ?? null}
         timeZone={timeZone}
       />
+      {row.kind === 'warranty' ? (
+        <ClaimMessages
+          storeId={storeId}
+          customerId={me.id}
+          claimId={row.id}
+          orderNumber={order.number}
+          requestNumber={row.number}
+          timeZone={timeZone}
+        />
+      ) : null}
       {declined && data.email ? (
         <p className="text-[0.9375rem] text-ck-muted">{copy.wrong}</p>
       ) : null}

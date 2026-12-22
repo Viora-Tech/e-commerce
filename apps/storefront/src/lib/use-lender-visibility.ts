@@ -87,7 +87,12 @@ export function useLenderVisibility(
       withLenderBlock(
         shown,
         id,
-        lenderBlockFor(orderValuePaise, answers.current.get(keyOf(id)), id),
+        lenderBlockFor(
+          orderValuePaise,
+          answers.current.get(keyOf(id)),
+          id,
+          methods.find((m) => m.id === id)?.limits,
+        ),
       ),
     methods,
   )

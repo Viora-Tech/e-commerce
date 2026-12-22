@@ -16,6 +16,8 @@ import AftercarePeopleCards from './aftercare-people-cards'
 import AftercareProgressCard from './aftercare-progress-card'
 import type { AftercareDetail, WarrantySide } from './aftercare-types'
 import BrandClaimCard from './brand-claim-card'
+import ClaimMessagesCard from './claim-messages-card'
+import ClaimRiskChip from './claim-risk-chip'
 import ClaimSerialNotice from './claim-serial-notice'
 import ExchangeParcelsCard from './exchange-parcels-card'
 import type { ReturnDetail } from './return-types'
@@ -55,15 +57,18 @@ export default function WarrantyView({ detail: r, more, warranty }: WarrantyView
           title={`${copy.heading.warranty} ${r.label}`}
           back={{ label: base.back, href: routes.orders.returns() }}
           badges={
-            more.feeDue && r.status === 'received' ? (
-              <StatusChip tone="attention">{waitingFor.payment}</StatusChip>
-            ) : testing && r.testResult ? (
-              <StatusChip tone="attention">{test.options[r.testResult].label}</StatusChip>
-            ) : r.status === 'resolved' && more.newOrder && !more.newOrder.sentAt ? (
-              <StatusChip tone="info">{parcels.chips.made}</StatusChip>
-            ) : (
-              <StatusLabel kind="return" value={r.status} variant="soft" />
-            )
+            <>
+              {more.feeDue && r.status === 'received' ? (
+                <StatusChip tone="attention">{waitingFor.payment}</StatusChip>
+              ) : testing && r.testResult ? (
+                <StatusChip tone="attention">{test.options[r.testResult].label}</StatusChip>
+              ) : r.status === 'resolved' && more.newOrder && !more.newOrder.sentAt ? (
+                <StatusChip tone="info">{parcels.chips.made}</StatusChip>
+              ) : (
+                <StatusLabel kind="return" value={r.status} variant="soft" />
+              )}
+              <ClaimRiskChip risk={more.guard?.risk} />
+            </>
           }
           subtitle={[base.askedOn(fmt.when(r.requestedAt)), base.forOrder(r.order.number)].join(
             ' · ',
@@ -95,6 +100,7 @@ export default function WarrantyView({ detail: r, more, warranty }: WarrantyView
           {r.pickupMethod || more.newOrder || r.sentBackAt ? (
             <ExchangeParcelsCard detail={r} more={more} />
           ) : null}
+          <ClaimMessagesCard claimId={r.id} />
         </>
       }
       side={
@@ -104,7 +110,7 @@ export default function WarrantyView({ detail: r, more, warranty }: WarrantyView
             <BrandClaimCard returnId={r.id} warranty={warranty} onChanged={refresh} />
           )}
           <AftercareGstCard more={more} />
-          <AftercarePeopleCards detail={r} more={more} />
+          <AftercarePeopleCards detail={r} more={more} onChanged={refresh} />
         </>
       }
     />

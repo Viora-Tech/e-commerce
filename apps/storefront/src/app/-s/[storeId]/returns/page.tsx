@@ -53,6 +53,8 @@ export default async function ReturnsPage({ params, searchParams }: ReturnsPageP
   const orderId = own?.id ?? cookieOrder
   const view = open && orderId ? await loadReturnsView(storeId, orderId) : null
   const contact = open ? null : await returnsContact(storeId)
+  // Claims closed for this customer: how to reach the shop, above whatever else they can ask for.
+  const claimsContact = view?.claimsClosed ? await returnsContact(storeId) : null
 
   return (
     <AccountFrame storeId={storeId}>
@@ -60,7 +62,17 @@ export default async function ReturnsPage({ params, searchParams }: ReturnsPageP
       {contact ? (
         <ReturnsClosed whatsapp={contact.whatsapp} email={contact.email} />
       ) : view ? (
-        <ReturnsFlow view={view} signedIn={Boolean(own)} />
+        <>
+          {claimsContact ? (
+            <ReturnsClosed
+              whatsapp={claimsContact.whatsapp}
+              email={claimsContact.email}
+              title={copy.claimsClosed.title}
+              body={copy.claimsClosed.body}
+            />
+          ) : null}
+          <ReturnsFlow view={view} signedIn={Boolean(own)} />
+        </>
       ) : (
         <ReturnsFind />
       )}

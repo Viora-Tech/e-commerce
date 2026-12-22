@@ -3,6 +3,7 @@
  * sending, and the one check that decides whether "Continue" may go on. Pure, shared by the
  * page and its tests; the server checks everything again when the request is sent.
  */
+import { returnProofGaps } from './return-rules'
 import type { ReturnsItem, ReturnsKind } from './returns-choices'
 
 export type ReturnsFile = { url: string; video: boolean }
@@ -30,7 +31,15 @@ export const emptyDraft: ReturnsDraft = {
   files: [],
 }
 
-export type DraftProblem = 'kind' | 'reason' | 'video' | 'swap' | 'problem' | 'serial'
+export type DraftProblem =
+  | 'kind'
+  | 'reason'
+  | 'note'
+  | 'photo'
+  | 'video'
+  | 'swap'
+  | 'problem'
+  | 'serial'
 
 /** Whether the store wants the unboxing video for this draft's reason. */
 export const needsVideo = (d: ReturnsDraft, videoReasons: readonly string[]): boolean =>
@@ -45,6 +54,9 @@ export function draftProblem(
   if (!d.kind) return 'kind'
   if (d.kind === 'refund') {
     if (!d.reason) return 'reason'
+    const proof = returnProofGaps({ note: d.note, photos: d.files.filter((f) => !f.video).length })
+    if (proof.includes('photos')) return 'photo'
+    if (proof.includes('note')) return 'note'
     if (needsVideo(d, videoReasons) && !d.files.some((f) => f.video)) return 'video'
     return null
   }

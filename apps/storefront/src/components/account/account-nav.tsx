@@ -120,7 +120,7 @@ export default function AccountNav({ email, name, showPoints = false }: AccountN
           {/* `!` on the box: the theme's base rule strips a button's border and background. */}
           <button
             type="submit"
-            className={`${IDLE} border! border-ck-line! bg-ck-bg! lg:border-transparent! lg:bg-transparent!`}
+            className={`${LINK} border! border-ck-line! bg-ck-bg! text-ck-danger! hover:text-ck-danger! lg:border-transparent! lg:bg-transparent!`}
           >
             <CheckoutIcon name="back" className="size-4 shrink-0" />
             {copy.signOut}

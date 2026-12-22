@@ -402,6 +402,18 @@ export const sampleTemplateDataByTemplate: Record<TemplateId, TemplateData> = {
     orderUrl: 'https://waimers.example/account/orders/57',
     returnInfo: { label: 'R-3', originalOrderNumber: 42 },
   },
+  claim_message: {
+    ...base,
+    taxBreakdown: undefined,
+    lines: [],
+    orderUrl: 'https://waimers.example/account/orders/42',
+    actionUrl: 'https://waimers.example/account/orders/42/requests/3',
+    returnInfo: { label: 'R-3', kind: 'warranty' },
+    custom: {
+      message:
+        'Thanks for the video. Our team tested the mouse and found the fault. A replacement goes out tomorrow.',
+    },
+  },
   staff_invite: {
     ...base,
     orderNumber: undefined,

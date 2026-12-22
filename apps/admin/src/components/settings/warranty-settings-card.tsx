@@ -12,6 +12,7 @@ import SwitchRow from '@/components/fields/switch-row'
 import OptionSelect from '@/components/landed-cost/option-select'
 import DataCard from '@/components/layout/data-card'
 import { aftercareSettingsContent } from '@/data/aftercare-settings'
+import { claimGuardContent } from '@/data/claim-guard'
 import { useCopy } from '@/hooks/use-copy'
 import WholeNumberField from './whole-number-field'
 
@@ -27,10 +28,13 @@ const GROUP = 'flex flex-col gap-4 border-t border-hairline pt-5'
 export default function WarrantySettingsCard({ policy, onPatch }: WarrantySettingsCardProps) {
   // Hooks
   const { warranty: copy } = useCopy(aftercareSettingsContent)
+  const { limit: limitCopy } = useCopy(claimGuardContent)
 
   // Helpers
   const patch = (p: Partial<ReturnPolicy['warranty']>) =>
     onPatch({ warranty: { ...policy.warranty, ...p } })
+  const patchLimit = (p: Partial<ReturnPolicy['warranty']['limit']>) =>
+    patch({ limit: { ...policy.warranty.limit, ...p } })
 
   // Render logic
   const rules = policy.warranty
@@ -102,6 +106,39 @@ export default function WarrantySettingsCard({ policy, onPatch }: WarrantySettin
                 </Field>
               ))}
             </fieldset>
+          </div>
+          <div className={GROUP}>
+            <SwitchRow
+              id="warranty-limit"
+              label={limitCopy.on}
+              description={limitCopy.onHint}
+              checked={rules.limit.enabled}
+              onChange={(enabled) => patchLimit({ enabled })}
+            />
+            {rules.limit.enabled ? (
+              <div className="flex max-w-96 flex-wrap items-end gap-2">
+                <WholeNumberField
+                  id="warranty-limit-claims"
+                  label={limitCopy.atMost}
+                  suffix={limitCopy.claims}
+                  value={rules.limit.claims}
+                  min={1}
+                  max={50}
+                  className="w-40"
+                  onChange={(claims) => patchLimit({ claims })}
+                />
+                <WholeNumberField
+                  id="warranty-limit-months"
+                  label={limitCopy.within}
+                  suffix={limitCopy.months}
+                  value={rules.limit.months}
+                  min={1}
+                  max={36}
+                  className="w-40"
+                  onChange={(months) => patchLimit({ months })}
+                />
+              </div>
+            ) : null}
           </div>
         </>
       ) : null}

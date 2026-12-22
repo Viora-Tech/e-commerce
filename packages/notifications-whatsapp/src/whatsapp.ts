@@ -179,6 +179,9 @@ export function templateParams(template: TemplateId, d: TemplateData): string[] 
       return [d.storeName, d.returnInfo?.refundLabel ?? d.totalLabel, d.returnInfo?.label ?? '-']
     case 'return_exchanged':
       return [d.storeName, d.returnInfo?.label ?? '-', n, d.orderUrl ?? '-']
+    // Email only in the catalogue; listed so the switch stays complete.
+    case 'claim_message':
+      return [d.storeName, d.returnInfo?.label ?? '-', d.actionUrl ?? '-']
     case 'out_for_delivery':
       return [d.storeName, n, d.trackingUrl ?? '-']
     case 'delivered':

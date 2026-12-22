@@ -6,9 +6,19 @@
  * (`emi-offers-view.ts`).
  */
 export const emiOffersContent = {
-  providers: { razorpay: 'Razorpay EMI', snapmint: 'Snapmint', cashfree: 'Cashfree EMI' },
+  providers: {
+    razorpay: 'Razorpay EMI',
+    snapmint: 'Snapmint',
+    velocity: 'Velocity',
+    cashfree: 'Cashfree EMI',
+  },
   /** Who each group of plans comes from: the chip on every bank or lender in the sheet. */
-  gateways: { razorpay: 'Razorpay', snapmint: 'Snapmint', cashfree: 'Cashfree' },
+  gateways: {
+    razorpay: 'Razorpay',
+    snapmint: 'Snapmint',
+    velocity: 'Velocity',
+    cashfree: 'Cashfree',
+  },
   via: (gateway: string) => `via ${gateway}`,
   /**
    * The banner under the price (badge look, 17 Dec 2026). With Snapmint, EMI on UPI leads and card
@@ -34,6 +44,20 @@ export const emiOffersContent = {
     months: (n: number) => `(${n} months)`,
     /** The banner as a screen reader hears it. */
     label: (kind: string, monthly: string) => `${kind}, from ${monthly} a month. View plans`,
+    /**
+     * Velocity leading (22 Dec 2026), read as one line: "Pay in 3 of ₹3,334 with Velocity".
+     * "No cost" only while the shop adds no fee for paying with Velocity.
+     */
+    parts: {
+      tab: 'Pay later',
+      mark: (parts: number) => `${parts}x`,
+      lead: (parts: number) => `Pay in ${parts} of`,
+      with: 'with Velocity',
+      noCost: 'No cost',
+      cta: 'Buy with Velocity',
+      label: (parts: number, amount: string) =>
+        `Pay in ${parts} of ${amount} with Velocity. View plans`,
+    },
   },
   /** The card EMI line under the EMI on UPI banner. */
   cardLine: {
@@ -45,6 +69,8 @@ export const emiOffersContent = {
   /** The one-line version in the cart and at checkout. */
   line: (monthly: string) => `or ${monthly}/month with EMI`,
   lineNoCost: (monthly: string) => `or ${monthly}/month with No Cost EMI`,
+  /** The one line when Velocity is the only plan for the price. */
+  lineParts: (parts: number, amount: string) => `or pay in ${parts} of ${amount} with Velocity`,
   lineAction: 'View plans',
   /** The merchant's offers line. */
   offersMark: '%',
@@ -64,23 +90,33 @@ export const emiOffersContent = {
     credit: 'Credit card EMI',
     debit: 'Debit card EMI',
     later: 'Pay later',
+    /** Velocity's plan (22 Dec 2026). */
+    parts: 'Pay in parts',
   },
   upiBadge: 'No credit card needed',
   upiIntro:
     'Pay the first part now by UPI, the rest each month by UPI AutoPay. Approval in about 30 seconds with your PAN.',
   debitIntro: 'For pre-approved debit cards.',
+  partsIntro: 'Split the price into equal parts with Velocity. Velocity checks if you can use it.',
   laterAtPayment: 'More EMI on UPI and pay later options show at payment.',
   /** A bank's line under its name: "from ₹2,083/month · No cost". */
   rowFrom: (monthly: string) => `from ${monthly}/month`,
   rowNoCost: 'No cost',
   rowRate: (pct: string) => `${pct}% a year`,
+  /** Velocity's line under its name: "3 parts of ₹3,334". */
+  rowParts: (parts: number, amount: string) => `${parts} parts of ${amount}`,
   payNow: (amount: string) => `Pay ${amount} now, rest monthly`,
   table: { tenure: 'Months', monthly: 'Monthly', interest: 'Interest', total: 'Total' },
+  /** Velocity's table heads: the plan and each part. */
+  partsTable: { tenure: 'Plan', monthly: 'Each part' },
   /** The Interest column: a No cost tag, or what the plan adds ("+₹1,250"). */
   noCostTag: 'No cost',
   interestPlus: (amount: string) => `+${amount}`,
   months: (n: number) => `${n} months`,
   perMonthShort: '/mo',
+  /** Velocity's table: "Pay in 3", each part's amount. */
+  parts: (n: number) => `Pay in ${n}`,
+  perPartShort: '/part',
   interest: (amount: string) => `Interest ${amount}`,
   notKnown: '–',
   moreBanks: (n: number) => `Show ${n} more banks`,
@@ -88,11 +124,14 @@ export const emiOffersContent = {
     'No Cost EMI: the interest comes off as an instant discount. Your bank may charge GST on the interest and a processing fee.',
   noteCard: 'Your bank may charge GST on the interest and a processing fee.',
   noteSnapmint: 'Snapmint checks if you can use it in about 30 seconds. No paperwork.',
+  noteVelocity: 'Velocity decides if you can use it, and you finish on its page.',
   estimate: 'Worked out from the price. The lender sets the real amount.',
   /** The picked plan at the bottom. */
   picked: (name: string, months: number) => `${name} · ${months} months`,
   pickedMonthly: (monthly: string) => `${monthly}/month`,
   pickedWithNow: (now: string, monthly: string) => `${now} now + ${monthly}/month`,
+  pickedParts: (name: string, parts: number) => `${name} · Pay in ${parts}`,
+  pickedPart: (amount: string) => `${amount} a part`,
   choose: 'Buy with this plan',
   chooseLabel: (months: number, provider: string) => `Buy with ${provider}, ${months} months`,
   choosing: 'Opening checkout…',

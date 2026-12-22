@@ -20,8 +20,11 @@
 export const IMAGE_MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 export const VIDEO_MAX_UPLOAD_BYTES = 100 * 1024 * 1024
 
-/** A shopper's return photo (JPG, PNG or WebP), checked in the browser and in the server action. */
-export const RETURN_PHOTO_MAX_BYTES = 5 * 1024 * 1024
+/**
+ * A shopper's return photo (JPG, PNG or WebP) on the account return form, checked in the browser
+ * and in the server action. 2 MB, the same as a warranty claim's photo.
+ */
+export const RETURN_PHOTO_MAX_BYTES = 2 * 1024 * 1024
 
 /**
  * What the media library accepts. Videos are mp4 only; browsers and CDNs

@@ -6,7 +6,7 @@ export const lenderBlockContent: Record<LenderBlock, string> = {
   amount: 'Snapmint EMI is for orders from ₹199 to ₹1,00,000. Please choose another way to pay.',
 }
 
-/** The same for Velocity's pay later. It gave no order limits, so `amount` is not shown today. */
+/** The same for Velocity's pay later; `amount` shows outside the limits the merchant set in its app. */
 export const velocityBlockContent: Record<LenderBlock, string> = {
   shopper:
     "You're not eligible for Velocity pay later on this order. Please choose another way to pay.",

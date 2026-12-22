@@ -40,6 +40,14 @@ export const WarrantyRulesSchema = z.object({
       invoice: z.boolean().default(false),
     })
     .prefault({}),
+  /** "At most `claims` claims per customer in `months` months", off by default (owner, 22 Dec 2026). */
+  limit: z
+    .object({
+      enabled: z.boolean().default(false),
+      claims: z.number().int().min(1).max(50).default(3),
+      months: z.number().int().min(1).max(36).default(12),
+    })
+    .prefault({}),
 })
 export type WarrantyRules = z.infer<typeof WarrantyRulesSchema>
 

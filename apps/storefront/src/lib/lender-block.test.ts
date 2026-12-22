@@ -15,6 +15,15 @@ const methods: CheckoutMethod[] = [
 const blocked = withLenderBlock(methods, 'snapmint', 'shopper')
 
 describe('lenderBlockFor', () => {
+  it("blocks Velocity outside the merchant's own limits, and only by its answer otherwise", () => {
+    const own = { minPaise: 1_500_00, maxPaise: 50_000_00 }
+    expect(lenderBlockFor(1_499_00, true, 'velocity', own)).toBe('amount')
+    expect(lenderBlockFor(50_001_00, true, 'velocity', own)).toBe('amount')
+    expect(lenderBlockFor(1_500_00, true, 'velocity', own)).toBeNull()
+    expect(lenderBlockFor(5_00, true, 'velocity', { minPaise: null, maxPaise: null })).toBeNull()
+    expect(lenderBlockFor(5_00, false, 'velocity')).toBe('shopper')
+  })
+
   it('blocks only on a clear no, never while there is no answer', () => {
     expect(lenderBlockFor(500_00, false)).toBe('shopper')
     expect(lenderBlockFor(500_00, true)).toBeNull()

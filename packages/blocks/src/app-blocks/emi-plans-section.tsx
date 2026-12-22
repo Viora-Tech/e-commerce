@@ -46,7 +46,13 @@ export default function EmiPlansSection({
   const only = section.rows.length === 1 ? section.rows[0]?.provider : null
   const widgetKey = only?.id === 'razorpay' && !only.banks ? only.razorpayKeyId : null
   const intro =
-    section.id === 'cardless' ? copy.upiIntro : section.id === 'debit' ? copy.debitIntro : null
+    section.id === 'cardless'
+      ? copy.upiIntro
+      : section.id === 'parts'
+        ? copy.partsIntro
+        : section.id === 'debit'
+          ? copy.debitIntro
+          : null
   const list = rows.map((row, i) => (
     <EmiRow
       key={row.key}

@@ -119,7 +119,7 @@ describe('EMI card and sheet', () => {
     expect(emiBuyChoice('razorpay', ['razorpay'])).toBe('razorpay_emi')
     expect(emiBuyChoice('cashfree', ['cashfree'])).toBe('cashfree_emi')
     expect(emiCheckoutHref('razorpay_emi')).toBe('/checkout/start?pay=razorpay_emi')
-    expect(EMI_PAY_CHOICES).toEqual(['snapmint', 'razorpay_emi', 'cashfree_emi'])
+    expect(EMI_PAY_CHOICES).toEqual(['snapmint', 'velocity', 'razorpay_emi', 'cashfree_emi'])
   })
 
   it('puts Razorpay banks in the credit and debit tabs, one row per bank, and names them', () => {
@@ -222,6 +222,7 @@ describe('EMI card and sheet', () => {
         noCost: true,
       },
       cardless: { monthlyPaise: 35_500, months: 6, downPaymentPaise: 67_500, zeroCost: false },
+      parts: null,
     })
     const allFree = provider('razorpay', [plan(6, 46_000, { noCost: true })])
     expect(emiCards(offer([allFree])).card?.zeroCost).toBe(true)

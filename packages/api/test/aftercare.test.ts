@@ -127,6 +127,7 @@ const WARRANTY = {
   unit: 'months' as const,
   askSerial: true,
   proof: { photos: true, video: true, invoice: false },
+  limit: { enabled: false, claims: 3, months: 12 },
 }
 const policyInput = {
   enabled: true,

@@ -1,6 +1,7 @@
 import { siteConfig } from '@commerce/config/site'
 import type { TemplateData, TemplateId } from '../types'
 import { chatTemplates } from './content-chat'
+import { claimTemplates } from './content-claims'
 import {
   backInStockTemplates,
   balanceTemplates,
@@ -35,6 +36,7 @@ export const templateContent: Record<TemplateId, TemplateCopy> = {
   ...reportTemplates,
   ...seoTemplates,
   ...chatTemplates,
+  ...claimTemplates,
   cod_confirm: {
     subject: (d) => `${d.storeName}: please confirm your cash on delivery order #${d.orderNumber}`,
     heading: (d) => `Hi ${d.customerName}, is this order yours?`,

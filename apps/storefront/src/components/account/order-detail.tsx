@@ -40,7 +40,7 @@ type OrderDetailProps = {
   balance?: ReactNode
   /** The returns section: return window, start button and returns so far. */
   returns?: ReactNode
-  /** The actions column (return, exchange, warranty): top right, above the items on a phone. */
+  /** The help card (return, exchange, warranty): under the summary on the left. */
   actions?: ReactNode
 }
 
@@ -127,17 +127,10 @@ export default function OrderDetail({
         </div>
       ) : null}
 
-      {/* With actions: they sit atop the right column (the 1fr row takes the slack, so no gap opens
-          under them) and come first on a phone. */}
-      <div
-        className={`grid items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] ${actions ? 'lg:grid-rows-[auto_1fr]' : ''}`}
-      >
-        {actions ? (
-          <div className="flex flex-col lg:col-start-2 lg:row-start-1">{actions}</div>
-        ) : null}
-        <div
-          className={`flex flex-col gap-4 sm:gap-6 ${actions ? 'lg:col-start-1 lg:row-span-2 lg:row-start-1' : ''}`}
-        >
+      {/* The order's story on the left (tracking, items, money, help); the address and payment
+          on the right. */}
+      <div className="grid items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="flex flex-col gap-4 sm:gap-6">
           <section className={card} aria-labelledby="order-tracking">
             <h2 id="order-tracking" className={title}>
               {copy.tracking}
@@ -190,13 +183,14 @@ export default function OrderDetail({
               ))}
             </ul>
           </section>
+          {/* The money sits under what was bought, so the right column is not stacked high. */}
+          {balance}
+          <OrderSummaryCard order={o} />
+          {actions}
           {returns}
         </div>
 
-        <div className={`flex flex-col gap-4 sm:gap-6 ${actions ? 'lg:col-start-2' : ''}`}>
-          {balance}
-          <OrderSummaryCard order={o} />
-
+        <div className="flex flex-col gap-4 sm:gap-6">
           {/* Address and payment share one card, as in the design. */}
           <section className={card} aria-labelledby={o.address ? 'order-address' : 'order-payment'}>
             {o.address ? (

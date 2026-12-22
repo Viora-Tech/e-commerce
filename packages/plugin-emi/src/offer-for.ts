@@ -8,9 +8,11 @@ import type {
 import { EMI_TENURES_MONTHS, monthlyEmiPaise } from '@commerce/core/emi'
 import { bestPlanPerTenure, type RazorpayEmiBankTerms, razorpayBanksFor } from './razorpay-plans'
 import { type SnapmintPlanTerms, snapmintPlansFor } from './snapmint-plans'
+import { type VelocityParts, velocityPlansFor } from './velocity-plans'
 
 export type { RazorpayEmiBankTerms } from './razorpay-plans'
 export type { SnapmintPlanTerms } from './snapmint-plans'
+export type { VelocityParts } from './velocity-plans'
 
 /*
  * The per-price offer, without the settings schema: the storefront's buy box runs this in the
@@ -39,6 +41,18 @@ export type EmiProviderConfig =
       id: 'snapmint'
       terms: SnapmintPlanTerms[] | null
       minPaise?: number | undefined
+      fee?: boolean | undefined
+    }
+  /**
+   * Velocity pay later (22 Dec 2026): the plan the merchant picked in the Velocity app (`parts`:
+   * Pay in 3, 4 or 6) and its optional order limits (`minPaise`, `maxPaise`; absent: none).
+   * `fee`: the shop adds a fee for paying with Velocity, so the plan is never No Cost.
+   */
+  | {
+      id: 'velocity'
+      parts: VelocityParts
+      minPaise?: number | null | undefined
+      maxPaise?: number | null | undefined
       fee?: boolean | undefined
     }
 
@@ -157,6 +171,26 @@ export function providerOfferFor(
   display?: EmiDisplayConfig | undefined,
 ): EmiProviderOffer | null {
   if ('minPaise' in provider && provider.minPaise && pricePaise < provider.minPaise) return null
+  if (provider.id === 'velocity') {
+    const plans = velocityPlansFor(
+      pricePaise,
+      {
+        parts: provider.parts,
+        minPaise: provider.minPaise ?? null,
+        maxPaise: provider.maxPaise ?? null,
+      },
+      provider.fee === true,
+    )
+    const plan = plans[0]
+    if (!plan) return null
+    return {
+      id: provider.id,
+      monthlyPaise: plan.monthlyPaise,
+      estimate: false,
+      plans,
+      razorpayKeyId: null,
+    }
+  }
   if (provider.id === 'razorpay' && provider.banks) {
     const banks = shownBanks(razorpayBanksFor(pricePaise, provider.banks), pricePaise, display)
     const plans = bestPlanPerTenure(banks)
@@ -207,11 +241,13 @@ function offerDisplay(display: EmiDisplayConfig | undefined): EmiOfferDisplay | 
 
 /**
  * The offer the line under the price names: the lowest monthly amount. On a tie, a provider's
- * own terms beat an estimate, then the store's order decides.
+ * own terms beat an estimate, then the store's order decides. Velocity's parts are not monthly
+ * amounts, so it is named only when no provider has a monthly plan for the price.
  */
 export function cheapestOffer(offers: readonly EmiProviderOffer[]): EmiProviderOffer | null {
+  const monthly = offers.filter((o) => o.id !== 'velocity')
   let best: EmiProviderOffer | null = null
-  for (const o of offers) {
+  for (const o of monthly.length > 0 ? monthly : offers) {
     if (
       !best ||
       o.monthlyPaise < best.monthlyPaise ||

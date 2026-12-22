@@ -79,4 +79,6 @@ export const PROVIDER_LOGOS = {
   razorpay: `${BASE}/razorpay-mark.svg`,
   snapmint: `${BASE}/snapmint-mark.png`,
   cashfree: `${BASE}/cashfree-mark.png`,
+  /** Our own neutral "V" tile (no Velocity artwork), 22 Dec 2026. */
+  velocity: `${BASE}/velocity-mark.svg`,
 } as const

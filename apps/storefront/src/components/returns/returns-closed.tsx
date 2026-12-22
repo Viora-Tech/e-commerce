@@ -8,16 +8,24 @@ type ReturnsClosedProps = {
   whatsapp: string | null
   /** The store's contact email, when it has one. */
   email: string | null
+  /** Other words than "Returns aren't open online", e.g. claims closed for this customer. */
+  title?: string
+  body?: string
 }
 
 const copy = returnsPageContent.closed
 
 /** Returns are off online ("Let customers ask for returns online"): how to reach the shop instead. */
-export default function ReturnsClosed({ whatsapp, email }: ReturnsClosedProps) {
+export default function ReturnsClosed({
+  whatsapp,
+  email,
+  title = copy.title,
+  body = copy.body,
+}: ReturnsClosedProps) {
   // Render logic
   return (
     <div className="mx-auto! flex max-w-[34rem] flex-col gap-4">
-      <ReturnsHead step={null} title={copy.title} body={copy.body} />
+      <ReturnsHead step={null} title={title} body={body} />
       {whatsapp || email ? (
         <div className="flex flex-wrap gap-3">
           {whatsapp ? (

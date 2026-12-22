@@ -61,6 +61,18 @@ export type VelocityConfig = {
   mode: 'test' | 'live'
 }
 
+/**
+ * An optional order limit typed on the Connect page, in whole rupees (`"25,000"` → 25000): null
+ * when empty (no limit), undefined when it is not a whole rupee amount. The product page and
+ * checkout read the same saved text (`@commerce/plugin-emi` `rupeesFieldPaise`, checkout's
+ * `velocityLimits`).
+ */
+export function orderLimitRupees(raw: string | undefined): number | null | undefined {
+  const text = (raw ?? '').replace(/[,\s₹]/g, '')
+  if (text === '') return null
+  return /^\d{1,9}$/.test(text) ? Number(text) : undefined
+}
+
 /** The eligibility check gives up after this; checkout then shows Velocity (fail open). */
 export const VELOCITY_ELIGIBILITY_TIMEOUT_MS = 5_000
 
@@ -260,6 +272,16 @@ export const velocityFactory: PaymentProviderFactory<VelocityConfig> = {
       help: "'pay_in_3', 'pay_in_4' or 'pay_in_6'",
     },
     {
+      key: 'minOrderRupees',
+      label: 'Smallest order (₹)',
+      help: 'Velocity shows only from this order amount, in whole rupees. Empty: no limit.',
+    },
+    {
+      key: 'maxOrderRupees',
+      label: 'Largest order (₹)',
+      help: 'Velocity shows only up to this order amount, in whole rupees. Empty: no limit.',
+    },
+    {
       key: 'mode',
       label: 'Sandbox or live',
       help: "'test' uses Velocity's staging, 'live' takes real money",
@@ -268,7 +290,9 @@ export const velocityFactory: PaymentProviderFactory<VelocityConfig> = {
   ],
   methods: ['emi'],
   validateConfig(raw) {
-    const r = (raw ?? {}) as Partial<Record<keyof VelocityConfig, string>>
+    const r = (raw ?? {}) as Partial<
+      Record<keyof VelocityConfig | 'minOrderRupees' | 'maxOrderRupees', string>
+    >
     const errors: string[] = []
     if (!r.merchantId?.trim()) errors.push('merchantId is required')
     if (!r.apiKey?.trim()) errors.push('apiKey is required')
@@ -277,6 +301,11 @@ export const velocityFactory: PaymentProviderFactory<VelocityConfig> = {
     if (r.emiType && !isVelocityEmiType(r.emiType)) {
       errors.push('emiType must be pay_in_3, pay_in_4 or pay_in_6')
     }
+    const min = orderLimitRupees(r.minOrderRupees)
+    const max = orderLimitRupees(r.maxOrderRupees)
+    if (min === undefined) errors.push('minOrderRupees must be a whole rupee amount')
+    if (max === undefined) errors.push('maxOrderRupees must be a whole rupee amount')
+    if (min && max && min > max) errors.push('minOrderRupees must not be above maxOrderRupees')
     if (errors.length) return { ok: false, errors }
     return {
       ok: true,

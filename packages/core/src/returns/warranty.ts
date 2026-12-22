@@ -5,6 +5,7 @@ import type { StoreContext } from '../context'
 import { CommerceError } from '../errors'
 import { insertOutboxEvent } from '../outbox/write'
 import { noteUnitsSentAgain } from '../serials/returned'
+import { checkShopperClaim } from './claim-guard'
 import { firstOrderOf, type RequestAddress, saveRequestAddress } from './exchange'
 import {
   alreadyReturning,
@@ -167,6 +168,8 @@ export type RequestWarrantyInput = {
   note?: string | null | undefined
   photos?: string[] | undefined
   videoUrl?: string | null | undefined
+  /** Links to proof too big to upload (Google Drive, YouTube...); http(s) only, at most 3. */
+  links?: string[] | undefined
   serialNumber?: string | null | undefined
   wantedPickup?: 'courier' | 'customer' | null | undefined
   address?: RequestAddress | undefined
@@ -209,6 +212,12 @@ export async function requestWarranty(ctx: StoreContext, input: RequestWarrantyI
   if (byCustomer && !line.covered) throw refuse('The warranty on this item has ended.')
   if (!WARRANTY_PROBLEMS.includes(input.problem)) throw refuse('Choose what is wrong.')
   if (byCustomer) {
+    await checkShopperClaim(ctx, policy, {
+      customerId: o.customerId,
+      orderLineId: line.id,
+      claimable: line.claimable,
+      now: input.now,
+    })
     await checkShopperRequest(ctx, policy, { orderId: o.id, asks: 'warranty', orderLineIds: [] })
   }
   const url = (u: string) => /^https?:\/\//.test(u)
@@ -225,6 +234,7 @@ export async function requestWarranty(ctx: StoreContext, input: RequestWarrantyI
       customerNote: input.note?.trim() || null,
       photos: (input.photos ?? []).filter(url).slice(0, MAX_PHOTOS),
       videoUrl: input.videoUrl && url(input.videoUrl) ? input.videoUrl : null,
+      links: (input.links ?? []).filter((u) => url(u) && u.length <= 500).slice(0, 3),
       serialNumber: input.serialNumber?.trim().slice(0, 100) || null,
       wantedPickup: input.wantedPickup ?? null,
       addressId,

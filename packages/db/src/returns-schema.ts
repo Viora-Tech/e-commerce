@@ -93,6 +93,8 @@ export const returnRequest = pgTable(
     customerNote: text('customer_note'),
     /** Public URLs of photos the shopper attached. */
     photos: text('photos').array().notNull().default([]),
+    /** Links the shopper pasted for proof too big to upload (Google Drive, YouTube...). */
+    links: text('links').array().notNull().default([]),
     /** Why the merchant rejected it, shown to the shopper. */
     decisionNote: text('decision_note'),
     resolution: text('resolution', { enum: RETURN_RESOLUTIONS }),

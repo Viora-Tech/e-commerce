@@ -23,6 +23,11 @@ export const returnsPageContent = {
     whatsapp: 'Message us on WhatsApp',
     email: 'Email us',
   },
+  /** The customer is blocked from claims, or past the shop's claim limit (`shopperClaimsClosed`). */
+  claimsClosed: {
+    title: 'Please contact us about a claim',
+    body: 'We handle warranty claims for your account ourselves. Message us with your order number and we will sort it out.',
+  },
   find: {
     title: 'Return, exchange or claim',
     body: 'Find your order with its number and the phone or email you used. No account needed.',
@@ -103,17 +108,21 @@ export const returnsPageContent = {
     serial: 'Serial number',
     serialHint: 'On the sticker under the item or on its box.',
     note: 'Anything else? (optional)',
+    noteRequired: 'Tell us what happened (required)',
     video: 'Unboxing video',
     videoRequired: 'Required · up to 30 s',
     videoOptional: 'Optional · up to 30 s',
     photos: 'Photos',
     photosHint: 'Optional · up to 3',
+    photosRequired: 'At least 1 · up to 3',
     uploading: 'Uploading',
     remove: 'Remove',
     continue: 'Continue',
     errors: {
       kind: 'Choose what we should do.',
       reason: 'Choose a reason.',
+      note: 'Tell us what happened, in a few words (at least 10 letters).',
+      photo: 'Add at least 1 photo of the item.',
       problem: 'Choose what is wrong.',
       swap: 'Choose the size or colour you want.',
       serial: 'Add the serial number.',

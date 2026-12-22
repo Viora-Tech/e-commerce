@@ -1142,6 +1142,13 @@ export const customer = pgTable(
     mergedIntoId: uuid('merged_into_id'), // erased stub merged into this customer (core `mergeCustomers`, FK in 0243)
     /** The company (B2B) this customer is a contact of; null for a private shopper (0280). */
     companyId: uuid('company_id').references(() => company.id),
+    /**
+     * "Block from claims" (0321): set, the customer can not open a warranty claim online; the
+     * shop's forms say to contact the shop. `claimsBlockedBy` is the staff email. Staff can still
+     * open a claim for them.
+     */
+    claimsBlockedAt: timestamp('claims_blocked_at', { withTimezone: true }),
+    claimsBlockedBy: text('claims_blocked_by'),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

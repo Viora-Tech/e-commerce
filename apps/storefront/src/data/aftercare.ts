@@ -92,10 +92,36 @@ export const aftercareContent = {
     covered: (date: string) => `Covered until ${date}`,
     fromOrder: 'We do not have the delivery date, so this counts from the day you ordered.',
     wrong: 'What is wrong?',
-    more: 'Tell us more',
+    more: 'Tell us more (required)',
     morePlaceholder: 'Left button double clicks since last week.',
     media: 'Photos and video',
-    mediaHelp: 'Show the problem. Up to 3 photos and 1 video of 30 seconds.',
+    mediaHelp: 'Photos up to 2 MB each, 1 video up to 10 MB.',
+    /** A picked file over the limit: its name, its size and the limit. */
+    tooBig: (name: string, size: string, video: boolean) =>
+      `"${name}" is ${size}. ${video ? 'A video can be up to 10 MB' : 'A photo can be up to 2 MB'}.`,
+    pasteLink: 'Paste a link instead',
+    linkLabel: 'Link to your photo or video',
+    linkHint: 'Google Drive, YouTube or any link anyone can open. Up to 3 links.',
+    linkPlaceholder: 'https://',
+    linkAdd: 'Add link',
+    linkBad: 'Paste a full link that starts with https://',
+    linkMax: 'You can add up to 3 links.',
+    links: 'Your links',
+    /** "Send claim" with parts left empty: the line above the button. */
+    gapsSummary: (n: number) =>
+      n === 1 ? 'Fill the part marked in red.' : `Fill the ${n} parts marked in red.`,
+    gaps: {
+      item: 'Pick the item.',
+      problem: 'Pick what is wrong.',
+      note: 'Tell us what happened, in a few words.',
+      media: (photos: boolean, video: boolean) =>
+        photos && video
+          ? 'Add a photo and a video of the problem, or paste a link.'
+          : video
+            ? 'Add a video of the problem, or paste a link.'
+            : 'Add a photo of the problem, or paste a link.',
+      serial: 'Add the serial number.',
+    },
     add: 'Add',
     uploading: 'Uploading',
     remove: 'Remove',
@@ -200,8 +226,9 @@ export const aftercareContent = {
     noProblem: 'Choose what is wrong.',
     noSerial: 'Type the serial number.',
     photoType: 'Photos must be JPG, PNG or WEBP. Videos must be MP4 or MOV.',
-    photoSize: 'Each photo must be under 5 MB.',
-    videoSize: 'The video must be under 60 MB.',
+    photoSize: 'Each photo must be 2 MB or smaller.',
+    videoSize: 'The video must be 10 MB or smaller.',
+    noNote: 'Tell us what happened, in a few words (at least 10 letters).',
     videoLength: 'The video must be 30 seconds or shorter.',
     tooMany: 'You can add up to 3 photos and 1 video.',
     uploadFailed: 'The file did not upload. Please try again.',

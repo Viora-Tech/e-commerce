@@ -6,12 +6,12 @@ import { bankLogo, PROVIDER_LOGOS } from './emi-logos'
 import EmiMark from './emi-mark'
 import type { EmiDealItem, EmiOffersContext } from './emi-offers-types'
 import { bankName, formatRupees } from './emi-offers-view'
-import { cardBankTiles, emiCards } from './emi-sheet-view'
+import { bannerLead, cardBankTiles, type EmiOpenKind, emiCards } from './emi-sheet-view'
 
 type EmiOfferCardsProps = {
   offer: EmiOffersContext
-  /** Opens the sheet: on EMI plans (at card EMI or EMI on UPI), or on Offers. */
-  onOpen: (kind: 'card' | 'cardless' | 'offers') => void
+  /** Opens the sheet: on EMI plans (at card EMI, EMI on UPI or Pay in parts), or on Offers. */
+  onOpen: (kind: Exclude<EmiOpenKind, 'cheapest'> | 'offers') => void
   /** The offers line's rows (`dealItems`); none hides the line. */
   deals: EmiDealItem[]
 }
@@ -26,12 +26,24 @@ function bankMarks(codes: string[], size: 'xs') {
   ))
 }
 
+/** The banner's words for Velocity's Pay in parts: "Pay in 3 of ₹3,334 with Velocity". */
+function partsBanner(parts: number, amount: string, zeroCost: boolean) {
+  return {
+    tab: copy.banner.parts.tab,
+    label: copy.banner.parts.label(parts, amount),
+    from: copy.banner.parts.lead(parts),
+    sub: [copy.banner.parts.with, zeroCost ? copy.banner.parts.noCost : null]
+      .filter(Boolean)
+      .join(' · '),
+  }
+}
+
 /**
  * The product page's EMI & offers widget (badge look, approved 17 Dec 2026): a bold banner under
  * the price with a tab on its edge, raised letters, the lowest monthly amount in large type and a
  * filled button in the shop's own colour. With Snapmint, EMI on UPI leads (the owner wants it
  * first even when card EMI is cheaper) and card EMI is a slim strip under it with its bank marks.
- * Without Snapmint card EMI leads. Then "5 offers · save up to ₹1,500", which opens the sheet on
+ * Without Snapmint, Velocity's "Pay in 3 of ₹X with Velocity" leads (22 Dec 2026), else card EMI. Then "5 offers · save up to ₹1,500", which opens the sheet on
  * Offers, the merchant's offers line and "Secured by Razorpay", each when the app turns it on.
  */
 export default function EmiOfferCards({ offer, onOpen, deals }: EmiOfferCardsProps) {
@@ -42,8 +54,14 @@ export default function EmiOfferCards({ offer, onOpen, deals }: EmiOfferCardsPro
   const offersText = display?.offersText ?? null
   const securedBy = display?.securedBy ?? true
   const razorpay = offer.providers.some((p) => p.id === 'razorpay')
-  const upi = cards.cardless
-  const lead = upi ?? cards.card
+  const leadId = bannerLead(cards)
+  const upi = leadId === 'cardless' ? cards.cardless : null
+  const parts = leadId === 'parts' ? cards.parts : null
+  const lead = upi ?? parts ?? cards.card
+  const partsText =
+    parts?.months != null
+      ? partsBanner(parts.months, formatRupees(parts.monthlyPaise), parts.zeroCost)
+      : null
   const leadKind = upi
     ? copy.banner.upi
     : cards.card?.noCost
@@ -51,9 +69,18 @@ export default function EmiOfferCards({ offer, onOpen, deals }: EmiOfferCardsPro
       : copy.banner.card
   const tab = upi
     ? copy.banner.tab.upi
-    : cards.card?.zeroCost
-      ? copy.banner.tab.noCost
-      : copy.banner.tab.card
+    : partsText
+      ? partsText.tab
+      : cards.card?.zeroCost
+        ? copy.banner.tab.noCost
+        : copy.banner.tab.card
+  const label = partsText
+    ? partsText.label
+    : lead
+      ? copy.banner.label(leadKind, formatRupees(lead.monthlyPaise))
+      : ''
+  const openLead = upi ? 'cardless' : parts ? 'parts' : 'card'
+  const slimCard = Boolean((upi || parts) && cards.card)
   const payNow =
     upi?.downPaymentPaise && display?.showDownPayment !== false
       ? copy.banner.payNow(formatRupees(upi.downPaymentPaise))
@@ -71,23 +98,25 @@ export default function EmiOfferCards({ offer, onOpen, deals }: EmiOfferCardsPro
           type="button"
           className={`emi-banner${upi ? ' emi-banner--upi' : ''}`}
           aria-haspopup="dialog"
-          aria-label={copy.banner.label(leadKind, formatRupees(lead.monthlyPaise))}
-          onClick={() => onOpen(upi ? 'cardless' : 'card')}
+          aria-label={label}
+          onClick={() => onOpen(openLead)}
         >
           <span className="emi-banner__tab">{tab}</span>
-          {lead.zeroCost ? (
+          {parts?.months != null ? (
+            <EmiMark text={copy.banner.parts.mark(parts.months)} />
+          ) : lead.zeroCost ? (
             <EmiMark text={copy.banner.mark.zero} tag={copy.banner.mark.emi} />
           ) : (
             <EmiMark text={copy.banner.mark.emi} />
           )}
           <span className="emi-banner__text">
-            <span className="emi-banner__from">{copy.banner.from}</span>
+            <span className="emi-banner__from">{partsText?.from ?? copy.banner.from}</span>
             <span className="emi-banner__amount">
               <strong>
                 {formatRupees(lead.monthlyPaise)}
-                {copy.banner.perMonth}
+                {partsText ? null : copy.banner.perMonth}
               </strong>{' '}
-              {lead.months ? (
+              {lead.months && !partsText ? (
                 <span className="emi-banner__months">{copy.banner.months(lead.months)}</span>
               ) : null}
             </span>
@@ -96,6 +125,11 @@ export default function EmiOfferCards({ offer, onOpen, deals }: EmiOfferCardsPro
                 <>
                   <EmiLogo src={PROVIDER_LOGOS.snapmint} name={copy.gateways.snapmint} size="xs" />
                   <span>{[payNow, copy.banner.noCard].filter(Boolean).join(' · ')}</span>
+                </>
+              ) : partsText ? (
+                <>
+                  <EmiLogo src={PROVIDER_LOGOS.velocity} name={copy.gateways.velocity} size="xs" />
+                  <span>{partsText.sub}</span>
                 </>
               ) : razorpay ? (
                 <>
@@ -113,12 +147,18 @@ export default function EmiOfferCards({ offer, onOpen, deals }: EmiOfferCardsPro
             </span>
           </span>
           <span className="emi-banner__cta">
-            <span>{upi ? copy.banner.buyWithSnapmint : copy.banner.viewEmiPlans}</span>
+            <span>
+              {upi
+                ? copy.banner.buyWithSnapmint
+                : partsText
+                  ? copy.banner.parts.cta
+                  : copy.banner.viewEmiPlans}
+            </span>
             <Icon name="arrow-right" size={16} />
           </span>
         </button>
       ) : null}
-      {upi && cards.card ? (
+      {slimCard && cards.card ? (
         <button
           type="button"
           className="emi-card-line"

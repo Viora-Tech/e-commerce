@@ -3,7 +3,7 @@ import { describePaymentProvider } from '@commerce/payments/testing'
 import { describe, expect, it, vi } from 'vitest'
 import { VelocityApiError } from '../src/http'
 import { readVelocityState, velocityState, velocityWebhookSignature } from '../src/signature'
-import { VelocityProvider, velocityFactory } from '../src/velocity'
+import { orderLimitRupees, VelocityProvider, velocityFactory } from '../src/velocity'
 
 /** Made-up keys: never a real merchant's. */
 const config = {
@@ -415,5 +415,18 @@ describe('factory', () => {
         emiType: 'pay_in_12',
       }).ok,
     ).toBe(false)
+  })
+
+  it('takes optional whole-rupee order limits, smallest not above largest', () => {
+    const keys = { merchantId: 'm', apiKey: 'k', apiSecret: 's', webhookSecret: 'w' }
+    const check = (min: string, max: string) =>
+      velocityFactory.validateConfig({ ...keys, minOrderRupees: min, maxOrderRupees: max }).ok
+    expect(check('', '')).toBe(true)
+    expect(check('1,500', '50000')).toBe(true)
+    expect(check('1500.50', '')).toBe(false)
+    expect(check('60000', '50000')).toBe(false)
+    expect(orderLimitRupees(' ₹25,000 ')).toBe(25_000)
+    expect(orderLimitRupees('')).toBeNull()
+    expect(orderLimitRupees('abc')).toBeUndefined()
   })
 })

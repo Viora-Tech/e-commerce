@@ -88,6 +88,10 @@ export default [
       plansNote: 'प्लान और अवधि आपकी Snapmint डील से तय होते हैं।',
       open: 'Snapmint खोलें',
     },
+    velocity: {
+      name: 'Velocity',
+      help: 'बराबर हिस्सों में बाद में पेमेंट: “Pay in 3 of ₹X with Velocity”। प्लान और ऑर्डर की सीमा Velocity ऐप में तय होती है।',
+    },
     cashfree: {
       name: 'Cashfree EMI',
       help: 'Cashfree चेकआउट में कार्ड EMI और पे लेटर। Cashfree से पेमेंट लेने पर दिखता है।',

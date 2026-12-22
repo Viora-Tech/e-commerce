@@ -1,5 +1,6 @@
 import type { TemplateData, TemplateId } from '../types'
 import { sharedContent as shared } from './content'
+import { claimWords } from './content-claims'
 
 /** The one button a message carries (its main call to action), or none without a link. */
 export function primaryActionFor(
@@ -82,6 +83,8 @@ export function primaryActionFor(
       return d.affiliate?.portalUrl
         ? { label: 'Open your dashboard', url: d.affiliate.portalUrl }
         : undefined
+    case 'claim_message':
+      return d.actionUrl ? { label: claimWords.openClaim, url: d.actionUrl } : undefined
     case 'review_reply':
       return d.review?.productUrl ? { label: 'See the reply', url: d.review.productUrl } : undefined
     case 'review_reward':

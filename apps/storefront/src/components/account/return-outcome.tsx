@@ -1,17 +1,23 @@
 'use client'
 
 import type { ReturnPreference } from '@commerce/core/returns'
+import CheckoutSelect from '@/components/checkout/checkout-select'
 import { returnsContent } from '@/data/returns'
+import ChoiceRow from './choice-row'
+import ClaimSection from './claim-section'
 import type { ReturnFormLine } from './return-form'
 
 type ReturnOutcomeProps = {
-  className: string
+  /** The card's id: "Send return request" scrolls to it when no swap is picked. */
+  id: string
   /** The lines the shopper ticked. */
   lines: ReturnFormLine[]
   preference: ReturnPreference
   /** Picked replacement variant per order line. */
   swaps: Record<string, string>
   disabled: boolean
+  /** "Pick what you want instead", after Send with an exchange and no swap. */
+  error: string | null
   onPreference: (p: ReturnPreference) => void
   onSwap: (lineId: string, variantId: string) => void
 }
@@ -22,11 +28,12 @@ const PREFERENCES: ReturnPreference[] = ['refund', 'exchange', 'store_credit']
 
 /** "What would you like?": money back, store credit, or another variant of each item. */
 export default function ReturnOutcome({
-  className,
+  id,
   lines,
   preference,
   swaps,
   disabled,
+  error,
   onPreference,
   onSwap,
 }: ReturnOutcomeProps) {
@@ -35,56 +42,45 @@ export default function ReturnOutcome({
   const options = PREFERENCES.filter((p) => p !== 'exchange' || swappable)
 
   return (
-    <fieldset className={className}>
-      <legend className="sr-only">{copy.outcomeHeading}</legend>
-      <h3 className="h4">{copy.outcomeHeading}</h3>
-      <div className="flex flex-col gap-3">
+    <ClaimSection id={id} title={copy.outcomeHeading} group error={error}>
+      <div className="flex flex-col">
         {options.map((p) => (
-          <label key={p} className="flex items-center gap-3 text-body">
-            <input
-              type="radio"
-              name="outcome"
-              className="size-5 shrink-0"
-              checked={preference === p}
-              disabled={disabled}
-              onChange={() => onPreference(p)}
-            />
-            {copy.outcomes[p]}
-          </label>
+          <ChoiceRow
+            key={p}
+            name="outcome"
+            label={copy.outcomes[p]}
+            checked={preference === p}
+            disabled={disabled}
+            onPick={() => onPreference(p)}
+          />
         ))}
       </div>
       {preference === 'exchange' ? (
-        <ul className="flex flex-col gap-3">
+        <ul className="flex flex-col gap-4">
           {lines.map((l) => (
-            <li key={l.id} className="flex flex-col gap-1">
-              <span className="text-body font-medium">
+            <li key={l.id} className="flex flex-col gap-2">
+              <span className="text-[0.9375rem] font-medium leading-5">
                 {l.title}
                 {l.variantTitle ? ` (${l.variantTitle})` : ''}
               </span>
               {l.swaps.length > 0 ? (
-                <label className="field">
-                  <span className="field__label text-small">{copy.swapFor}</span>
-                  <select
-                    className="field__input"
-                    value={swaps[l.id] ?? ''}
-                    disabled={disabled}
-                    onChange={(e) => onSwap(l.id, e.target.value)}
-                  >
-                    <option value="">{copy.swapPick}</option>
-                    {l.swaps.map((s) => (
-                      <option key={s.variantId} value={s.variantId}>
-                        {s.title}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <CheckoutSelect
+                  id={`return-swap-${l.id}`}
+                  label={copy.swapFor}
+                  value={swaps[l.id] ?? ''}
+                  options={[
+                    ['', copy.swapPick],
+                    ...l.swaps.map((s) => [s.variantId, s.title] as const),
+                  ]}
+                  onChange={(v) => onSwap(l.id, v)}
+                />
               ) : (
-                <span className="text-small text-muted">{copy.noSwaps}</span>
+                <span className="text-[0.8125rem] text-ck-muted">{copy.noSwaps}</span>
               )}
             </li>
           ))}
         </ul>
       ) : null}
-    </fieldset>
+    </ClaimSection>
   )
 }

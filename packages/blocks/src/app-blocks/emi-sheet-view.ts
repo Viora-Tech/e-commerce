@@ -11,8 +11,8 @@ import { bankName, formatRupees } from './emi-offers-view'
  * summary. Pure, so it is tested on its own (`test/emi-offers-view.test.ts`).
  */
 
-/** A section of the EMI plans tab. `cardless` is EMI on UPI (Snapmint). */
-export type EmiTabId = 'cardless' | 'credit' | 'debit'
+/** A section of the EMI plans tab. `cardless` is EMI on UPI (Snapmint), `parts` Velocity's plan. */
+export type EmiTabId = 'cardless' | 'parts' | 'credit' | 'debit'
 
 /** The sheet's two tabs: EMI plans and Offers (EMI & offers, 9 Dec 2026). */
 export type EmiSheetTabId = 'plans' | 'offers'
@@ -33,8 +33,11 @@ export type EmiTab = { id: EmiTabId; rows: EmiRow[] }
 /** The plan a shopper picked: the row and the tenure. */
 export type EmiPick = { key: string; months: number }
 
-/** EMI on UPI leads whenever Snapmint is on, even when card EMI is cheaper (owner, 9 Dec 2026). */
-const TAB_ORDER: EmiTabId[] = ['cardless', 'credit', 'debit']
+/**
+ * EMI on UPI leads whenever Snapmint is on, even when card EMI is cheaper (owner, 9 Dec 2026).
+ * Velocity's Pay in parts, also without a card, comes next (22 Dec 2026).
+ */
+const TAB_ORDER: EmiTabId[] = ['cardless', 'parts', 'credit', 'debit']
 
 /** A Razorpay bank code without the debit suffix (`HDFC_DC` is HDFC). */
 const baseCode = (code: string): string => code.replace(/_DC$/i, '').toUpperCase()
@@ -78,7 +81,8 @@ function providerRow(provider: EmiProviderOffer): EmiRow {
 /** The rows a provider adds to a tab. */
 function rowsIn(tab: EmiTabId, p: EmiProviderOffer): EmiRow[] {
   if (p.id === 'snapmint') return tab === 'cardless' ? [providerRow(p)] : []
-  if (tab === 'cardless') return []
+  if (p.id === 'velocity') return tab === 'parts' ? [providerRow(p)] : []
+  if (tab === 'cardless' || tab === 'parts') return []
   if (p.id === 'razorpay' && p.banks && p.banks.length > 0) {
     return p.banks
       .filter((b) => b.debit === (tab === 'debit'))
@@ -90,8 +94,8 @@ function rowsIn(tab: EmiTabId, p: EmiProviderOffer): EmiRow[] {
 }
 
 /**
- * The EMI plans tab's sections with a row in them, in order: EMI on UPI (Snapmint), Credit card
- * EMI (Razorpay's credit banks, Cashfree), Debit card EMI (Razorpay's debit banks).
+ * The EMI plans tab's sections with a row in them, in order: EMI on UPI (Snapmint), Pay in parts
+ * (Velocity), Credit card EMI (Razorpay's credit banks, Cashfree), Debit card EMI (Razorpay's debit banks).
  */
 export function emiTabs(offer: EmiOffersContext): EmiTab[] {
   return TAB_ORDER.map((id) => ({
@@ -100,17 +104,29 @@ export function emiTabs(offer: EmiOffersContext): EmiTab[] {
   })).filter((t) => t.rows.length > 0)
 }
 
-/** The section the sheet scrolls to: card EMI opens on credit (else debit), EMI on UPI its own. */
-export function tabFor(offer: EmiOffersContext, kind: 'card' | 'cardless' | 'cheapest'): EmiTabId {
+/** What a banner or line opens the sheet on. */
+export type EmiOpenKind = 'card' | 'cardless' | 'parts' | 'cheapest'
+
+/**
+ * The section the sheet scrolls to: card EMI opens on credit (else debit), EMI on UPI and Pay in
+ * parts their own.
+ */
+export function tabFor(offer: EmiOffersContext, kind: EmiOpenKind): EmiTabId {
   const tabs = emiTabs(offer).map((t) => t.id)
+  const cheapest: EmiTabId[] =
+    offer.cheapest === 'snapmint'
+      ? ['cardless']
+      : offer.cheapest === 'velocity'
+        ? ['parts']
+        : ['credit', 'debit']
   const want: EmiTabId[] =
     kind === 'cardless'
       ? ['cardless']
-      : kind === 'card'
-        ? ['credit', 'debit']
-        : offer.cheapest === 'snapmint'
-          ? ['cardless']
-          : ['credit', 'debit']
+      : kind === 'parts'
+        ? ['parts']
+        : kind === 'card'
+          ? ['credit', 'debit']
+          : cheapest
   return want.find((t) => tabs.includes(t)) ?? tabs[0] ?? 'credit'
 }
 
@@ -165,6 +181,11 @@ function rateText(pct: number): string {
  * "from ₹2,257/month · 15% a year" (the bank's lowest rate), or just the amount.
  */
 export function rowSubline(row: EmiRow): string {
+  const plan = row.plans[0]
+  if (row.provider.id === 'velocity' && plan) {
+    const parts = copy.rowParts(plan.months, formatRupees(plan.monthlyPaise))
+    return plan.noCost === true ? `${parts} · ${copy.rowNoCost}` : parts
+  }
   const from = copy.rowFrom(formatRupees(row.monthlyPaise))
   // "No cost" only when the amount named is itself a No Cost EMI plan.
   const lowest = row.plans.reduce<EmiPlan | null>(
@@ -208,10 +229,14 @@ type EmiLeadPlan = {
   zeroCost: boolean
 }
 
-/** The banner's two offers: card EMI and EMI on UPI, each with its lowest monthly amount. */
+/**
+ * The banner's offers: card EMI, EMI on UPI (Snapmint) and Pay in parts (Velocity), each with its
+ * lowest monthly amount (Velocity: each part, `months` the number of parts).
+ */
 export type EmiCards = {
   card: (EmiLeadPlan & { noCost: boolean }) | null
   cardless: EmiLeadPlan | null
+  parts: EmiLeadPlan | null
 }
 
 /** The lowest monthly amount of these providers, with the plan it comes from. */
@@ -229,8 +254,9 @@ function leadPlan(providers: EmiProviderOffer[]): EmiLeadPlan {
 }
 
 export function emiCards(offer: EmiOffersContext): EmiCards {
-  const card = offer.providers.filter((p) => p.id !== 'snapmint')
+  const card = offer.providers.filter((p) => p.id !== 'snapmint' && p.id !== 'velocity')
   const snapmint = offer.providers.find((p) => p.id === 'snapmint')
+  const velocity = offer.providers.find((p) => p.id === 'velocity')
   return {
     card:
       card.length > 0
@@ -240,7 +266,19 @@ export function emiCards(offer: EmiOffersContext): EmiCards {
           }
         : null,
     cardless: snapmint ? leadPlan([snapmint]) : null,
+    parts: velocity ? leadPlan([velocity]) : null,
   }
+}
+
+/**
+ * Which offer the banner leads with: EMI on UPI whenever Snapmint has a plan (owner, 9 Dec 2026,
+ * even when card EMI is cheaper), else Velocity's Pay in parts (also no card needed, 22 Dec 2026),
+ * else card EMI. The others stay in the sheet; card EMI also keeps its slim line under the banner.
+ */
+export function bannerLead(cards: EmiCards): 'cardless' | 'parts' | 'card' | null {
+  if (cards.cardless) return 'cardless'
+  if (cards.parts) return 'parts'
+  return cards.card ? 'card' : null
 }
 
 /** Razorpay bank codes without the debit suffix, each once, in the sheet's order. */

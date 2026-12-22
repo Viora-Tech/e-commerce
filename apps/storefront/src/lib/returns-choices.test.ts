@@ -106,12 +106,25 @@ describe('draftProblem', () => {
     )
   })
   it('wants the unboxing video only for the reasons the store named', () => {
-    const d = { ...emptyDraft, kind: 'refund' as const, reason: 'damaged' }
+    const d = {
+      ...emptyDraft,
+      kind: 'refund' as const,
+      reason: 'damaged',
+      note: 'The corner was torn.',
+      files: [{ url: 'p', video: false }],
+    }
     expect(draftProblem(d, [item], ['damaged'])).toBe('video')
     expect(
-      draftProblem({ ...d, files: [{ url: 'u', video: true }] }, [item], ['damaged']),
+      draftProblem({ ...d, files: [...d.files, { url: 'u', video: true }] }, [item], ['damaged']),
     ).toBeNull()
     expect(draftProblem(d, [item], [])).toBeNull()
+  })
+  it('asks a refund for at least one photo and a note of 10 letters', () => {
+    const d = { ...emptyDraft, kind: 'refund' as const, reason: 'other' }
+    expect(draftProblem(d, [item], [])).toBe('photo')
+    const withPhoto = { ...d, files: [{ url: 'p', video: false }] }
+    expect(draftProblem({ ...withPhoto, note: ' short ' }, [item], [])).toBe('note')
+    expect(draftProblem({ ...withPhoto, note: 'It arrived torn.' }, [item], [])).toBeNull()
   })
   it('sends every returnable unit for a refund and one for a swap or claim', () => {
     expect(linesOf('refund', [{ ...item, refund: 2 }])).toEqual([

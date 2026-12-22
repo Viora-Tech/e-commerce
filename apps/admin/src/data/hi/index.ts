@@ -50,6 +50,8 @@ import checkoutDraftEdit from './checkout-draft-edit'
 import checkoutPhoneCode from './checkout-phone-code'
 import checkoutRules from './checkout-rules'
 import checkoutSettings from './checkout-settings'
+import claimGuard from './claim-guard'
+import claimMessages from './claim-messages'
 import codRto from './cod-rto'
 import collections from './collections'
 import commandPalette from './command-palette'
@@ -280,6 +282,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...addTracking,
   ...aftercare,
   ...aftercareSettings,
+  ...claimGuard,
   ...affiliates,
   ...affiliatesLayout,
   ...affiliateCreatives,
@@ -460,6 +463,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...madeFromItems,
   ...variantPage,
   ...warrantyClaims,
+  ...claimMessages,
   ...preorders,
   ...productPage,
   ...products,

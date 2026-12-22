@@ -30,6 +30,7 @@ import type { StoreTx } from '@commerce/db'
 import { store } from '@commerce/db'
 import { logger } from '@commerce/observability/logging'
 import type { PaymentProvider } from '@commerce/payments'
+import { velocityTermsOf } from '@commerce/plugin-emi/offer'
 import { eq } from 'drizzle-orm'
 
 /** Why a lender cannot take this order: the lender turned the shopper away, or the amount does. */
@@ -53,6 +54,21 @@ export type CheckoutMethod = {
   abroad?: { currency: string; paypal?: boolean | undefined } | undefined
   /** A lender that cannot take this order: shown with the reason, never picked. */
   blocked?: LenderBlock | undefined
+  /**
+   * Velocity: the order limits the merchant set in its app (22 Dec 2026), in paise; null: no
+   * limit. Outside them the row is blocked like Snapmint's (`lender-block.ts`).
+   */
+  limits?: { minPaise: number | null; maxPaise: number | null } | undefined
+}
+
+/** The merchant's own order limits for a lender, when it has any (Velocity's app). */
+function lenderLimitsOf(
+  providers: Record<string, Record<string, string>>,
+  id: string,
+): CheckoutMethod['limits'] {
+  if (id !== 'velocity') return undefined
+  const { minPaise, maxPaise } = velocityTermsOf(providers.velocity)
+  return minPaise === null && maxPaise === null ? undefined : { minPaise, maxPaise }
 }
 
 /** The online methods each gateway can take, from its app's factory. */
@@ -169,6 +185,7 @@ export async function storeCheckoutMethods(
         methods,
         test: p.mode === 'test' ? true : undefined,
         manualKinds,
+        limits: lenderLimitsOf(settings.providers, p.id),
       },
     ]
   })

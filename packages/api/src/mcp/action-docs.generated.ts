@@ -87,6 +87,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'aftercare.answerOffer': 'The customer answered the offer by phone or chat.',
   'aftercare.askBrandAgain':
     'Ask the brand again: the claim waits from today and its old answer is cleared.',
+  'aftercare.blockClaims':
+    '"Block from claims" or "Allow claims again" for one customer (the customer page and the claim page).',
   'aftercare.createClaim': 'Open a warranty claim for a customer who asked by phone or chat.',
   'aftercare.createClaims': 'Open one claim for each faulty item of an order, all or none.',
   'aftercare.deleteWarrantyRule': 'Remove a rule: those items follow "All other products" again.',
@@ -313,6 +315,12 @@ export const ACTION_DOCS: Record<string, string> = {
   'chatwoot.settings.test': 'Reads the profile and inboxes with the saved token; creates nothing.',
   'checkoutSettings.phoneCode':
     "Whether this store can send the checkout's phone code now, and why not.",
+  'claimMessages.list':
+    "The thread, oldest first, with the claim's status changes between the messages.",
+  'claimMessages.markRead':
+    "The team saw the customer's replies: the dot in Orders → Returns goes away.",
+  'claimMessages.send':
+    'Write to the customer; they get an email with the message and a link to the claim.',
   'codRto.forOrder': "The order page's card.",
   'codRto.markConfirmed': '"Confirmed by phone": the merchant called the shopper.',
   'codRto.scoreOpen':
