@@ -302,6 +302,7 @@ export const askRulesContent = {
   allOther: 'All other products',
   defaultLabel: 'Default',
   kinds: { brand: 'Brand', collection: 'Collection', product: 'Product' },
+  productCount: (n: number) => (n === 1 ? '1 product' : `${n} products`),
   allowed: 'Allowed',
   notAllowed: 'Not allowed',
   noWarranty: 'No warranty',
@@ -358,6 +359,18 @@ export const refundFeeContent = {
   codHint: 'A fixed amount per refund.',
   prepaid: 'Prepaid orders (%)',
   prepaidHint: 'Of the item price.',
+} as const
+
+/** Settings → Returns → Before an order ships: the shop's own cancel and address change. */
+export const selfServiceContent = {
+  title: 'Before an order ships',
+  description: 'Let customers fix their order from their order page, until it is packed or a courier is booked.',
+  cancel: 'Customers can cancel orders before they ship',
+  cancelHint:
+    'Cash on delivery and unpaid orders cancel at once. A paid order is held and waits for you: cancel it from the order to refund.',
+  address: 'Customers can change the address before they ship',
+  addressHint:
+    'Only within the same state and delivery price. Anything else asks them to contact you.',
 } as const
 
 /** Settings → Returns → Reasons: the store's own reasons, in its words (#180). */

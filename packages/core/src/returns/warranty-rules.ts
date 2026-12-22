@@ -111,7 +111,60 @@ export async function listWarrantyRules(ctx: StoreContext) {
       sql`case ${warrantyRule.kind} when 'brand' then 0 when 'collection' then 1 else 2 end`,
       asc(sql`lower(coalesce(${warrantyRule.brand}, ${collection.title}, ${product.title}))`),
     )
-  return rows
+  const counts = await ruleProductCounts(
+    ctx,
+    rows.flatMap((r) => (r.kind === 'brand' && r.brand ? [r.brand] : [])),
+    rows.flatMap((r) => (r.kind === 'collection' && r.collectionId ? [r.collectionId] : [])),
+  )
+  return rows.map((r) => ({
+    ...r,
+    /** How many products a brand or collection rule covers ("· 12 products"); null for a product rule. */
+    productCount:
+      r.kind === 'brand'
+        ? (counts.brands.get(r.brand?.trim().toLowerCase() ?? '') ?? 0)
+        : r.kind === 'collection'
+          ? (counts.collections.get(r.collectionId ?? '') ?? 0)
+          : null,
+  }))
+}
+
+/** Products (not archived, not system fixtures) per brand and per collection: one grouped query each. */
+async function ruleProductCounts(
+  ctx: StoreContext,
+  brands: readonly string[],
+  collectionIds: readonly string[],
+): Promise<{ brands: Map<string, number>; collections: Map<string, number> }> {
+  const out = { brands: new Map<string, number>(), collections: new Map<string, number>() }
+  const live = and(
+    eq(product.storeId, ctx.storeId),
+    ne(product.status, 'archived'),
+    eq(product.isSystemTest, false),
+  )
+  if (brands.length > 0) {
+    const key = sql<string>`lower(trim(${product.vendor}))`
+    const rows = await ctx.tx
+      .select({ brand: key, count: sql<number>`count(*)::int` })
+      .from(product)
+      .where(and(live, inArray(key, [...new Set(brands.map((b) => b.trim().toLowerCase()))])))
+      .groupBy(key)
+    for (const r of rows) out.brands.set(r.brand, r.count)
+  }
+  if (collectionIds.length > 0) {
+    const rows = await ctx.tx
+      .select({ collectionId: collectionProduct.collectionId, count: sql<number>`count(*)::int` })
+      .from(collectionProduct)
+      .innerJoin(product, eq(product.id, collectionProduct.productId))
+      .where(
+        and(
+          live,
+          eq(collectionProduct.storeId, ctx.storeId),
+          inArray(collectionProduct.collectionId, [...new Set(collectionIds)]),
+        ),
+      )
+      .groupBy(collectionProduct.collectionId)
+    for (const r of rows) out.collections.set(r.collectionId, r.count)
+  }
+  return out
 }
 
 /** The brands the store sells (`product.vendor`), for the rule and the brand claim pickers. */

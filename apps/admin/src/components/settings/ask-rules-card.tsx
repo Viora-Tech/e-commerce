@@ -124,7 +124,11 @@ export default function AskRulesCard({ policy, onPatch }: AskRulesCardProps) {
                     <span className="line-clamp-2 font-medium whitespace-normal text-ink-strong">
                       {nameOf(r)}
                     </span>
-                    <span className="text-caption text-muted-foreground">{copy.kinds[r.kind]}</span>
+                    <span className="text-caption text-muted-foreground">
+                      {r.productCount === null
+                        ? copy.kinds[r.kind]
+                        : `${copy.kinds[r.kind]} · ${copy.productCount(r.productCount)}`}
+                    </span>
                   </span>
                 </span>
               </SettingsTableCell>

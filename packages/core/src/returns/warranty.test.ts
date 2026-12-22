@@ -1,5 +1,12 @@
 /** SOURCE OF TRUTH: warranty tests — off means nothing changes, when cover ends, the length rules, who can claim, test → repair / replace / send back / decline, and the brand's credit in the two orders' profit */
-import { createDb, order, orderReplacement, outboxEvent } from '@commerce/db'
+import {
+  collection,
+  collectionProduct,
+  createDb,
+  order,
+  orderReplacement,
+  outboxEvent,
+} from '@commerce/db'
 import { resetDb } from '@commerce/db/test'
 import { asc, eq } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
@@ -227,7 +234,27 @@ describe('who can claim', () => {
       'already has a rule',
     )
     expect(await inStore(s.storeId, storeBrands)).toEqual(['Artisan'])
-    expect(await inStore(s.storeId, listWarrantyRules)).toHaveLength(1)
+    expect(await inStore(s.storeId, listWarrantyRules)).toMatchObject([{ productCount: 1 }])
+    const [c] = await owner
+      .insert(collection)
+      .values({ storeId: s.storeId, handle: 'pads', title: 'Pads' })
+      .returning({ id: collection.id })
+    await owner
+      .insert(collectionProduct)
+      .values({ storeId: s.storeId, collectionId: c?.id as string, productId: s.productId })
+    await inStore(s.storeId, (ctx) =>
+      saveWarrantyRule(ctx, { ...rule, kind: 'collection', brand: null, collectionId: c?.id }),
+    )
+    await inStore(s.storeId, (ctx) =>
+      saveWarrantyRule(ctx, { ...rule, kind: 'product', brand: null, productId: s.productId }),
+    )
+    expect(
+      (await inStore(s.storeId, listWarrantyRules)).map((r) => [r.kind, r.productCount]),
+    ).toEqual([
+      ['brand', 1],
+      ['collection', 1],
+      ['product', null],
+    ])
     const other = await seedSwapShop(owner, app, ON)
     expect(await inStore(other.storeId, listWarrantyRules)).toHaveLength(0)
     expect(await inStore(other.storeId, (ctx) => deleteWarrantyRule(ctx, saved.id))).toBe(false)
