@@ -40,6 +40,8 @@ type OrderDetailProps = {
   balance?: ReactNode
   /** The returns section: return window, start button and returns so far. */
   returns?: ReactNode
+  /** The actions column (return, exchange, warranty): top right, above the items on a phone. */
+  actions?: ReactNode
 }
 
 const copy = accountContent.order
@@ -59,6 +61,7 @@ export default function OrderDetail({
   reorderEmpty,
   balance = null,
   returns = null,
+  actions = null,
 }: OrderDetailProps) {
   // Render logic
   const canReorder = o.lines.some((l) => l.purchasable)
@@ -124,8 +127,17 @@ export default function OrderDetail({
         </div>
       ) : null}
 
-      <div className="grid items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="flex flex-col gap-4 sm:gap-6">
+      {/* With actions: they sit atop the right column (the 1fr row takes the slack, so no gap opens
+          under them) and come first on a phone. */}
+      <div
+        className={`grid items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] ${actions ? 'lg:grid-rows-[auto_1fr]' : ''}`}
+      >
+        {actions ? (
+          <div className="flex flex-col lg:col-start-2 lg:row-start-1">{actions}</div>
+        ) : null}
+        <div
+          className={`flex flex-col gap-4 sm:gap-6 ${actions ? 'lg:col-start-1 lg:row-span-2 lg:row-start-1' : ''}`}
+        >
           <section className={card} aria-labelledby="order-tracking">
             <h2 id="order-tracking" className={title}>
               {copy.tracking}
@@ -181,7 +193,7 @@ export default function OrderDetail({
           {returns}
         </div>
 
-        <div className="flex flex-col gap-4 sm:gap-6">
+        <div className={`flex flex-col gap-4 sm:gap-6 ${actions ? 'lg:col-start-2' : ''}`}>
           {balance}
           <OrderSummaryCard order={o} />
 

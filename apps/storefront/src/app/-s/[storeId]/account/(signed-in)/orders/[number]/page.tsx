@@ -11,8 +11,8 @@ import { order, withStore } from '@commerce/db'
 import { eq } from 'drizzle-orm'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import AftercareCard from '@/components/account/aftercare-card'
 import OrderDetail from '@/components/account/order-detail'
+import OrderHelpPanel from '@/components/account/order-help-panel'
 import RequestsCard from '@/components/account/requests-card'
 import ReturnsCard from '@/components/account/returns-card'
 import BalanceDue from '@/components/checkout/balance-due'
@@ -21,6 +21,7 @@ import { storeTimeZone } from '@/lib/account'
 import { requireCustomer } from '@/lib/customer-session'
 import { db } from '@/lib/db'
 import { orderAftercare } from '@/lib/order-aftercare'
+import { orderHelpBlocks } from '@/lib/order-help'
 import { storeCheckoutMethods } from '@/lib/payments'
 import { balanceView, storePreorderPolicy } from '@/lib/preorder'
 import { inStore } from '@/lib/store-context'
@@ -77,12 +78,26 @@ export default async function AccountOrderPage({ params, searchParams }: OrderPa
     data.order.id,
   )
   const { aftercare, returns, timeZone } = data
-  const returnUntil = returns?.eligibility.open ? returns.eligibility.closesAt : null
-  // Exchanges or claims are on: the two choices take the place of the one return button.
-  const choices =
-    aftercare && (returnUntil || aftercare.exchangeClosesAt || aftercare.covered.length > 0)
+  // The actions column: one block per option the shop has on, open or not, with the reason.
+  const blocks = returns
+    ? orderHelpBlocks({
+        orderNumber: data.order.number,
+        ret: returns.policy.enabled ? returns.eligibility : null,
+        exchange: aftercare?.exchange ?? null,
+        warranty: aftercare?.cover
+          ? { ...aftercare.cover, cancelled: data.order.status === 'cancelled' }
+          : null,
+        formatDate: (d) => formatAccountDate(d, timeZone),
+      })
+    : []
   const asked = (aftercare?.requests.length ?? 0) > 0
-  const plain = (!choices && !asked) || returns?.returns.some((r) => r.kind === 'return')
+  const panel = blocks.length > 0
+  // The returns card now only lists returns so far; with no actions column it keeps its own
+  // window line and start button, as before.
+  const plain =
+    (!panel && !asked) ||
+    query.return === 'sent' ||
+    returns?.returns.some((r) => r.kind === 'return')
   // An exchanged or claimed item reached the shopper first: its way back is not a failed delivery.
   const shown: typeof data.order =
     asked && data.order.shipment === 'rto' ? { ...data.order, shipment: 'delivered' } : data.order
@@ -93,24 +108,10 @@ export default async function AccountOrderPage({ params, searchParams }: OrderPa
       paymentMethodLabel={data.methodLabel}
       links={links}
       reorderEmpty={query.reorder === 'none'}
+      actions={panel ? <OrderHelpPanel blocks={blocks} /> : null}
       returns={
         returns ? (
           <>
-            {choices ? (
-              <AftercareCard
-                orderNumber={data.order.number}
-                returnUntil={returnUntil ? formatAccountDate(returnUntil, timeZone) : null}
-                exchangeUntil={
-                  aftercare.exchangeClosesAt
-                    ? formatAccountDate(aftercare.exchangeClosesAt, timeZone)
-                    : null
-                }
-                covered={aftercare.covered.map((l) => ({
-                  title: l.title,
-                  until: formatAccountDate(l.endsAt, timeZone),
-                }))}
-              />
-            ) : null}
             {aftercare && aftercare.requests.length > 0 ? (
               <RequestsCard
                 requests={aftercare.requests}
@@ -124,7 +125,7 @@ export default async function AccountOrderPage({ params, searchParams }: OrderPa
                 orderNumber={data.order.number}
                 timeZone={timeZone}
                 justSent={query.return === 'sent'}
-                listOnly={Boolean(choices) || asked}
+                listOnly={panel || asked}
               />
             ) : null}
           </>

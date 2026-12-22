@@ -1,6 +1,7 @@
 import 'server-only'
 
 import {
+  type ExchangeState,
   exchangeState,
   type OrderReturnState,
   type ShopperRequest,
@@ -10,8 +11,13 @@ import {
 } from '@commerce/core'
 
 export type OrderAftercare = {
-  exchangeClosesAt: Date | null
-  covered: { title: string; endsAt: Date }[]
+  /** The exchange window and why it is shut; null when exchanges are off. */
+  exchange: Pick<ExchangeState, 'why' | 'closesAt'> | null
+  /** Each item's cover; null when warranty claims are off. */
+  cover: {
+    open: boolean
+    lines: { endsAt: Date | null; covered: boolean; claimable: number }[]
+  } | null
   requests: ShopperRequest[]
 }
 
@@ -30,12 +36,15 @@ export async function orderAftercare(
   const swap = exchanges ? await exchangeState(ctx, orderId) : null
   const cover = warranty.enabled ? await warrantyState(ctx, orderId) : null
   return {
-    exchangeClosesAt: swap?.open ? swap.closesAt : null,
-    covered: cover?.open
-      ? cover.lines.flatMap((l) =>
-          l.covered && l.claimable > 0 && l.endsAt ? [{ title: l.title, endsAt: l.endsAt }] : [],
-        )
-      : [],
+    exchange: swap && { why: swap.why, closesAt: swap.closesAt },
+    cover: cover && {
+      open: cover.open,
+      lines: cover.lines.map((l) => ({
+        endsAt: l.endsAt,
+        covered: l.covered,
+        claimable: l.claimable,
+      })),
+    },
     requests: has ? await shopperRequests(ctx, orderId) : [],
   }
 }
