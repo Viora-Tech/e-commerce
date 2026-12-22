@@ -1,6 +1,7 @@
 'use client'
 
 import type { EmiPayChoice } from '../../../app-blocks/emi-offers-types'
+import { emiBuyBlock } from '../../../app-blocks/emi-offers-view'
 import { addWithBreak, buyNowWithBreak } from '../../../break-selection'
 import { kitProductContent as copy } from '../../../data/kit-added/product'
 import { trackCommerce } from '../../../store-actions'
@@ -12,12 +13,12 @@ type KitProductEmiProps = { editing: boolean }
 
 /**
  * The EMI & offers app's strip for the picked variant's price, with its sheet of plans ("Buy with
- * this plan" checks out only this item, as on the older product page). Drawn only where the
+ * EMI" checks out only this item, as on the older product page). Drawn only where the
  * theme's EMI offers embed shows it under the price.
  */
 export default function KitProductEmi({ editing }: KitProductEmiProps) {
   // Hooks
-  const { product, variant, quantity, addToCart, buyNow, selling, isPreorder, noDispatch } =
+  const { product, variant, quantity, addToCart, buyNow, selling, isPreorder, launching } =
     useBuyState()
 
   // Event handlers
@@ -44,12 +45,23 @@ export default function KitProductEmi({ editing }: KitProductEmiProps) {
   if (!product || variant?.pricePaise == null) return null
 
   // Render logic
-  const canBuy = addToCart && variant.purchasable && !noDispatch && !product.notSoldHere
+  // "Buy with EMI" buys what Buy it now or Pre-order would (a pre-order too); off, with the
+  // reason, otherwise.
+  const blocked = emiBuyBlock({
+    notSoldHere: product.notSoldHere,
+    launching,
+    pricePaise: variant.pricePaise,
+    purchasable: variant.purchasable,
+  })
 
   return (
     // The strip brings 0.75rem above it; under a price that is all it needs.
     <div className="-mt-5! w-full empty:hidden">
-      <Strip pricePaise={variant.pricePaise} onBuy={canBuy ? handleBuy : undefined} />
+      <Strip
+        pricePaise={variant.pricePaise}
+        onBuy={addToCart && !blocked ? handleBuy : undefined}
+        buyBlocked={addToCart ? blocked : null}
+      />
     </div>
   )
 }

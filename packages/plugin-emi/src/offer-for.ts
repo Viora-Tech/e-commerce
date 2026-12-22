@@ -31,8 +31,16 @@ export type EmiProviderConfig =
       minPaise?: number | undefined
     }
   | { id: 'cashfree' }
-  /** `terms`: the merchant's plans from Snapmint; null when they could not be read. */
-  | { id: 'snapmint'; terms: SnapmintPlanTerms[] | null; minPaise?: number | undefined }
+  /**
+   * `terms`: the merchant's plans from Snapmint; null when they could not be read. `fee`: the
+   * shop adds a fee for paying with Snapmint at checkout, so no plan is No Cost (22 Dec 2026).
+   */
+  | {
+      id: 'snapmint'
+      terms: SnapmintPlanTerms[] | null
+      minPaise?: number | undefined
+      fee?: boolean | undefined
+    }
 
 /** What the widget shows besides the plans (`emiDisplayOf` in `./offer`). Serialisable. */
 export type EmiDisplayConfig = {
@@ -171,7 +179,11 @@ export function providerOfferFor(
           pricePaise,
           provider.id === 'snapmint' ? SNAPMINT_TENURES_MONTHS : EMI_TENURES_MONTHS,
         )
-  ).map((p) => (months.includes(p.months) ? noCostPlan(p, pricePaise) : p))
+  )
+    .map((p) => (months.includes(p.months) ? noCostPlan(p, pricePaise) : p))
+    .map((p) =>
+      provider.id === 'snapmint' && provider.fee && p.noCost ? { ...p, noCost: false } : p,
+    )
   if (plans.length === 0) return null
   return {
     id: provider.id,

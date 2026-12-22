@@ -3,6 +3,7 @@
 import { msUntil } from '@commerce/dates'
 import { type ComponentType, type ReactNode, useEffect, useState } from 'react'
 import type { EmiBuy, EmiPayChoice } from '../app-blocks/emi-offers-types'
+import { type EmiBuyBlock, emiBuyBlock } from '../app-blocks/emi-offers-view'
 import { addWithBreak, buyNowWithBreak } from '../break-selection'
 import { mainProductContent as copy } from '../data/zero-drift/main-product'
 import { withImageVariants } from '../image-variants'
@@ -50,7 +51,13 @@ type ProductViewProps = {
    * Rendered below the price with the selected variant's price (EMI hint, offers; `showEmiHint`),
    * and `onBuy` while that variant can be bought: the EMI sheet's "Buy with this plan" buys it.
    */
-  UnderPrice?: ComponentType<{ pricePaise: number; onBuy?: EmiBuy | undefined }> | undefined
+  UnderPrice?:
+    | ComponentType<{
+        pricePaise: number
+        onBuy?: EmiBuy | undefined
+        buyBlocked?: EmiBuyBlock | null | undefined
+      }>
+    | undefined
   /** Rendered under the buy buttons (the PIN code delivery check; `showDeliveryEstimate`). */
   belowBuy?: ReactNode
   /**
@@ -171,10 +178,16 @@ function ProductViewBody({
   const wa = whatsappHref(s.whatsappNumber, s.whatsappMessage, product.title, pageUrl)
   const stockBar = s.showStockBar && !launching && Boolean(variant)
   const images = galleryForVariant(product.images, variant)
-  const emiBuy =
-    onAddToCart && variant?.purchasable && !noDispatch && !product.notSoldHere
-      ? handleEmiBuy
-      : undefined
+  // "Buy with EMI" buys what Buy it now or Pre-order would; off, with the reason, otherwise.
+  const emiBlocked = variant
+    ? emiBuyBlock({
+        notSoldHere: product.notSoldHere,
+        launching,
+        pricePaise: variant.pricePaise,
+        purchasable: variant.purchasable,
+      })
+    : null
+  const emiBuy = onAddToCart && variant && !emiBlocked ? handleEmiBuy : undefined
 
   return (
     <section
@@ -237,7 +250,11 @@ function ProductViewBody({
               {s.showEmiHint && UnderPrice && variant.pricePaise != null ? (
                 // The EMI offers embed's place: the canvas hides it while the embed is off.
                 <div className="product-info__under-price">
-                  <UnderPrice pricePaise={variant.pricePaise} onBuy={emiBuy} />
+                  <UnderPrice
+                    pricePaise={variant.pricePaise}
+                    onBuy={emiBuy}
+                    buyBlocked={onAddToCart ? emiBlocked : null}
+                  />
                 </div>
               ) : null}
             </div>

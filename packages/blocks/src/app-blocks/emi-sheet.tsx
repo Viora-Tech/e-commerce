@@ -6,7 +6,7 @@ import EmiDealsList from './emi-deals-list'
 import EmiLogo from './emi-logo'
 import { PROVIDER_LOGOS } from './emi-logos'
 import type { EmiDealItem, EmiOffersContext, EmiPayChoice } from './emi-offers-types'
-import { emiPayChoice, formatRupees } from './emi-offers-view'
+import { type EmiBuyBlock, emiBuyChoice, formatRupees } from './emi-offers-view'
 import EmiPlansSection from './emi-plans-section'
 import {
   defaultPick,
@@ -29,8 +29,10 @@ type EmiSheetProps = {
   focus?: EmiTabId | null | undefined
   /** The Offers tab's rows; none hides the tab. */
   deals: EmiDealItem[]
-  /** "Buy with this plan": cart, then checkout with this way to pay; no button without it. */
+  /** "Buy with EMI": cart, then checkout with this way to pay; no button without it or `buyBlocked`. */
   onChoose?: ((choice: EmiPayChoice) => void) | undefined
+  /** Why the picked variant cannot be bought: the button shows, turned off, with this reason. */
+  buyBlocked?: EmiBuyBlock | null | undefined
   busy: boolean
   failed: boolean
 }
@@ -39,8 +41,10 @@ type EmiSheetProps = {
  * The sheet's body and foot (Figma "EMI look v2", 9 Dec 2026): two tabs, EMI plans and Offers (N).
  * EMI plans is one list in sections, EMI on UPI first (Snapmint, only when on), then Credit card
  * EMI, Debit card EMI and Pay later, each bank or lender with the gateway it comes from, and the
- * fine print naming the store's gateways. The foot keeps the picked plan, its gateway's mark and
- * "Buy with this plan". Offers lists the payment offers, discounts and shipping.
+ * fine print naming the store's gateways. The foot stays put under the list: the picked plan, its
+ * gateway's mark, a full-width "Buy with EMI" (owner, 22 Dec 2026; off with the reason when the
+ * variant cannot be bought) and the fine line. Offers lists the payment offers, discounts and
+ * shipping.
  */
 export default function EmiSheet({
   offer,
@@ -48,6 +52,7 @@ export default function EmiSheet({
   focus = null,
   deals,
   onChoose,
+  buyBlocked = null,
   busy,
   failed,
 }: EmiSheetProps) {
@@ -69,7 +74,11 @@ export default function EmiSheet({
   // Event handlers
   const handleChoose = () => {
     const chosen = pickedPlan(emiTabs(offer), pick)
-    if (chosen && onChoose) onChoose(emiPayChoice(chosen.row.provider.id))
+    const choice = emiBuyChoice(
+      chosen?.row.provider.id,
+      offer.providers.map((p) => p.id),
+    )
+    if (choice && onChoose && !buyBlocked) onChoose(choice)
   }
 
   // Early returns
@@ -87,6 +96,7 @@ export default function EmiSheet({
   const chosen = pickedPlan(sections, pick)
   const down = chosen && showDown ? chosen.plan.downPaymentPaise : null
   const gateway = chosen ? rowGateway(chosen.row) : null
+  const buyShown = Boolean(onChoose) || buyBlocked != null
   const razorpay = offer.providers.some((p) => p.id === 'razorpay')
   const cardFree = sections.some((s) => s.id !== 'cardless' && noCostMonthsIn(s).length > 0)
   const hasCard = sections.some((s) => s.id !== 'cardless')
@@ -166,39 +176,42 @@ export default function EmiSheet({
             ))}
           </div>
           <div className="emi-sheet__foot">
-            {chosen && onChoose ? (
+            {chosen && buyShown ? (
               <div className="emi-pick">
-                <div className="emi-pick__text">
-                  <span className="emi-pick__name">
-                    {copy.picked(rowName(chosen.row), chosen.plan.months)}
-                    {gateway ? <EmiLogo src={gateway.logo} name={gateway.name} size="xs" /> : null}
-                  </span>
-                  <span className="emi-pick__amount">
-                    {down
-                      ? copy.pickedWithNow(
-                          formatRupees(down),
-                          formatRupees(chosen.plan.monthlyPaise),
-                        )
-                      : copy.pickedMonthly(formatRupees(chosen.plan.monthlyPaise))}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className="emi-pick__buy"
-                  aria-label={copy.chooseLabel(chosen.plan.months, rowName(chosen.row))}
-                  disabled={busy}
-                  onClick={handleChoose}
-                >
-                  {busy ? copy.choosing : copy.choose}
-                </button>
+                <span className="emi-pick__name">
+                  {copy.picked(rowName(chosen.row), chosen.plan.months)}
+                  {gateway ? <EmiLogo src={gateway.logo} name={gateway.name} size="xs" /> : null}
+                </span>
+                <span className="emi-pick__amount">
+                  {down
+                    ? copy.pickedWithNow(formatRupees(down), formatRupees(chosen.plan.monthlyPaise))
+                    : copy.pickedMonthly(formatRupees(chosen.plan.monthlyPaise))}
+                </span>
               </div>
+            ) : null}
+            {buyShown ? (
+              <button
+                type="button"
+                className="emi-pick__buy"
+                aria-busy={busy || undefined}
+                aria-describedby={buyBlocked ? `${baseId}-blocked` : undefined}
+                disabled={busy || !onChoose || Boolean(buyBlocked)}
+                onClick={handleChoose}
+              >
+                {busy ? copy.choosing : copy.buyWithEmi}
+              </button>
+            ) : null}
+            {buyBlocked ? (
+              <p id={`${baseId}-blocked`} className="emi-sheet__blocked">
+                {copy.buyBlocked[buyBlocked]}
+              </p>
             ) : null}
             {failed ? (
               <p className="emi-sheet__error" role="alert">
                 {copy.chooseFailed}
               </p>
             ) : null}
-            {onChoose ? null : <p className="emi-sheet__fine">{copy.footerCheckout}</p>}
+            <p className="emi-sheet__fine">{copy.footerCheckout}</p>
           </div>
         </>
       )}
