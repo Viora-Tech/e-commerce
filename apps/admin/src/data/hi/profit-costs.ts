@@ -33,7 +33,7 @@ export default [
         wallet: 'वॉलेट',
         emi: 'EMI',
         pay_later: 'पे लेटर',
-        all: 'Snapmint के सभी पेमेंट',
+        all: 'सभी पेमेंट',
       },
     },
     gst: {
