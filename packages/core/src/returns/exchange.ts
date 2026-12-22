@@ -7,6 +7,7 @@ import { insertOutboxEvent } from '../outbox/write'
 import { canAskFor, holdExchangeStock, holdUntil, releaseExchangeHold } from './exchange-hold'
 import { alreadyReturning, deliveredAtFor, orderLinesWithImages } from './order-facts'
 import { type Eligibility, exchangeFeePaise, feeDue, returnEligibility } from './policy'
+import { checkShopperRequest } from './request-rules'
 import {
   loadReturnPolicy,
   lockReturn,
@@ -219,6 +220,11 @@ export async function requestExchange(ctx: StoreContext, input: RequestExchangeI
   })
   if (!free) throw new ExchangeSoldOut(wanted.title, ctx.storeId)
   const policy = await loadReturnPolicy(ctx)
+  await checkShopperRequest(ctx, policy, {
+    orderId: o.id,
+    asks: 'exchange',
+    orderLineIds: [line.lineId],
+  })
   const now = line.variants.find((v) => v.current)
   const sizeChanged = line.options.some(
     (name, i) => /size/i.test(name) && now?.values[i] !== wanted.values[i],

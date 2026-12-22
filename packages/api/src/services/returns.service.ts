@@ -29,7 +29,7 @@ import {
   saveReturnPolicy,
   setReturnCourierCost,
   storeCreditReturn,
-  suggestedRefundPaise,
+  suggestedRefund,
 } from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
 import { giftCard, order, shipment, store } from '@commerce/db'
@@ -101,11 +101,11 @@ export async function updateStoreReturnPolicy(
   storeId: string,
   input: { [K in keyof ReturnPolicy]?: ReturnPolicy[K] | undefined },
 ) {
-  const { exchange, warranty } = await loadReturnPolicy({ storeId, tx })
-  return saveReturnPolicy(
-    { storeId, tx },
-    { ...input, exchange: input.exchange ?? exchange, warranty: input.warranty ?? warranty },
-  )
+  // A field the form did not send keeps what is saved (a page that knows fewer fields than the
+  // policy has must not turn the others back to their defaults).
+  const current = await loadReturnPolicy({ storeId, tx })
+  const sent = Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined))
+  return saveReturnPolicy({ storeId, tx }, { ...current, ...sent })
 }
 
 /** The new item's order of an exchange or a claim, with its latest parcel. */
@@ -204,7 +204,7 @@ export async function returnDetail(
     loadReturnPolicy(ctx),
     exchangeWishes(ctx, id),
   ])
-  const suggestion = r.status === 'received' ? await suggestedRefundPaise(ctx, id) : null
+  const suggestion = r.status === 'received' ? await suggestedRefund(ctx, id) : null
   const [card] = r.giftCardId
     ? await tx
         .select({ id: giftCard.id, lastCharacters: giftCard.lastCharacters })
@@ -221,7 +221,9 @@ export async function returnDetail(
     ...r,
     refundable: payments,
     refundablePaise: payments.reduce((s, p) => s + p.availablePaise, 0),
-    suggestedRefundPaise: suggestion,
+    suggestedRefundPaise: suggestion?.amountPaise ?? null,
+    /** The shop's refund fee already taken off the suggestion ("Refund fee −₹49"); 0: none. */
+    refundFeePaise: suggestion?.feePaise ?? 0,
     pickupCouriers: couriers,
     policy,
     giftCard: card ?? null,

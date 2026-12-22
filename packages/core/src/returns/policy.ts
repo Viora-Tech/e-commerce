@@ -6,7 +6,7 @@ import { z } from 'zod'
  * use it through `@commerce/core/returns`.
  */
 
-import { ExchangeRulesSchema, WarrantyRulesSchema } from './aftercare-rules'
+import { ExchangeRulesSchema, RefundFeeSchema, WarrantyRulesSchema } from './aftercare-rules'
 // The reason list has no zod, so the storefront's return form can import it in the browser
 // (`@commerce/core/return-reasons`); re-exported here so nothing else changes.
 import {
@@ -81,6 +81,16 @@ export const ReturnPolicySchema = z.object({
       maxValuePaise: z.number().int().min(0).default(0),
     })
     .prefault({}),
+  /** Every new request waits for a person: the auto-approve rule is skipped. */
+  reviewEvery: z.boolean().default(false),
+  /** A shopper may open one return, exchange or claim per order; staff are not held to it. */
+  onePerOrder: z.boolean().default(false),
+  /** A video is required when the reason is "damaged" or "wrong item". */
+  unboxingVideo: z.boolean().default(false),
+  /** Show the "Return or claim" link in emails and the shop's footer. */
+  showLink: z.boolean().default(true),
+  /** Kept back from refunds only (not exchanges or claims); see `refundFeeFor`. */
+  refundFee: RefundFeeSchema.prefault({}),
 })
 export type ReturnPolicy = z.infer<typeof ReturnPolicySchema>
 
@@ -127,6 +137,7 @@ export function qualifiesForAutoApprove(
   request: { reason: string; valuePaise: number; requestedBy: 'customer' | 'merchant' },
 ): boolean {
   const rule = policy.autoApprove
+  if (policy.reviewEvery) return false
   if (!rule.enabled || request.requestedBy !== 'customer') return false
   if (!(rule.reasons as readonly string[]).includes(request.reason)) return false
   return rule.maxValuePaise === 0 || request.valuePaise <= rule.maxValuePaise

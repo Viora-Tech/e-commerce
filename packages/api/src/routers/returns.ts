@@ -10,6 +10,7 @@ import {
   RETURN_REASONS,
   RETURN_RESOLUTIONS,
   RETURN_STATUSES,
+  RefundFeeSchema,
   WarrantyRulesSchema,
 } from '@commerce/core'
 import { z } from 'zod'
@@ -287,6 +288,11 @@ export const returnsRouter = {
             maxValuePaise: z.number().int().min(0),
           })
           .optional(),
+        reviewEvery: z.boolean().optional(),
+        onePerOrder: z.boolean().optional(),
+        unboxingVideo: z.boolean().optional(),
+        showLink: z.boolean().optional(),
+        refundFee: RefundFeeSchema.optional(),
       }),
     )
     .handler(({ context, input }) =>

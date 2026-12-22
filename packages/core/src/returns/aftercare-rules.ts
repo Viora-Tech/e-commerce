@@ -28,8 +28,8 @@ export const WARRANTY_LENGTH_MAX = 3650
 /** Settings → Returns → Warranty claims. */
 export const WarrantyRulesSchema = z.object({
   enabled: z.boolean().default(false),
-  /** The usual warranty, counted from delivery; a rule for a product or brand beats it. */
-  length: z.number().int().min(1).max(WARRANTY_LENGTH_MAX).default(12),
+  /** The usual warranty, counted from delivery; a rule beats it. 0: no warranty. */
+  length: z.number().int().min(0).max(WARRANTY_LENGTH_MAX).default(12),
   unit: z.enum(WARRANTY_UNITS).default('months'),
   askSerial: z.boolean().default(true),
   proof: z
@@ -42,6 +42,28 @@ export const WarrantyRulesSchema = z.object({
     .prefault({}),
 })
 export type WarrantyRules = z.infer<typeof WarrantyRulesSchema>
+
+/** Settings → Returns → Refund fee: kept back from refunds only, never from exchanges or claims. */
+export const RefundFeeSchema = z.object({
+  /** Flat amount kept from a cash-on-delivery order's refund. */
+  codPaise: z.number().int().min(0).max(10_000_000).default(0),
+  /** Percent of the refunded items kept from a prepaid order's refund. */
+  prepaidPercent: z.number().min(0).max(100).default(0),
+})
+export type RefundFee = z.infer<typeof RefundFeeSchema>
+
+/**
+ * The fee kept from a refund of `goodsPaise`: flat on COD, a percent on prepaid. Only a return
+ * (kind `return`) pays it; never more than the refund itself.
+ */
+export function refundFeeFor(
+  fee: RefundFee,
+  r: { kind: string; cod: boolean; goodsPaise: number },
+): number {
+  if (r.kind !== 'return' || r.goodsPaise <= 0) return 0
+  const raw = r.cod ? fee.codPaise : Math.round((r.goodsPaise * fee.prepaidPercent) / 100)
+  return Math.min(Math.max(0, raw), r.goodsPaise)
+}
 
 /** How long an item is covered; null: no warranty. */
 export type WarrantyTerm = { length: number; unit: WarrantyUnit } | null
@@ -66,39 +88,90 @@ export function warrantyEndsAt(
   return new Date(startOfDay(dayStart(day, timeZone), timeZone, 1).getTime() - 1)
 }
 
+export type AftercareRuleKind = 'brand' | 'product' | 'collection'
+
 export type WarrantyRuleRow = {
-  kind: 'brand' | 'product'
+  id?: string | undefined
+  kind: AftercareRuleKind
   brand: string | null
   productId: string | null
+  collectionId?: string | null | undefined
+  /** Null or 0: no warranty. */
   length: number | null
   unit: WarrantyUnit | null
   askSerial: boolean
+  refundAllowed?: boolean | undefined
+  exchangeAllowed?: boolean | undefined
 }
 
-/** The warranty of one product: its own rule, else its brand's, else the usual one. */
-export function warrantyFor(
-  rules: WarrantyRules,
+/** The product a rule is matched against; `collectionIds` are the collections it is in. */
+export type AftercareItem = {
+  productId: string
+  brand: string | null
+  collectionIds?: readonly string[] | undefined
+}
+
+/** What a customer can ask for on one product, and which rule said so (null: the defaults). */
+export type AftercareRule = {
+  refund: boolean
+  /** Also needs exchanges switched on for the shop. */
+  exchange: boolean
+  term: WarrantyTerm
+  askSerial: boolean
+  from: AftercareRuleKind | 'usual'
+  ruleId: string | null
+}
+
+const termOf = (length: number | null, unit: WarrantyUnit | null): WarrantyTerm =>
+  length && length > 0 && unit ? { length, unit } : null
+
+/**
+ * "What customers can ask for" on one product: its own rule, else the first rule of a collection
+ * it is in (list order), else its brand's, else "All other products" (the shop's defaults).
+ */
+export function aftercareRuleFor(
+  defaults: { warranty: WarrantyRules; exchanges: boolean },
   list: readonly WarrantyRuleRow[],
-  item: { productId: string; brand: string | null },
-): { term: WarrantyTerm; askSerial: boolean; from: 'product' | 'brand' | 'usual' } {
+  item: AftercareItem,
+): AftercareRule {
   const brand = item.brand?.trim().toLowerCase()
+  const inCollections = new Set(item.collectionIds ?? [])
   const rule =
     list.find((r) => r.kind === 'product' && r.productId === item.productId) ??
+    list.find(
+      (r) => r.kind === 'collection' && !!r.collectionId && inCollections.has(r.collectionId),
+    ) ??
     (brand
       ? list.find((r) => r.kind === 'brand' && r.brand?.trim().toLowerCase() === brand)
       : undefined)
   if (!rule) {
     return {
-      term: { length: rules.length, unit: rules.unit },
-      askSerial: rules.askSerial,
+      refund: true,
+      exchange: defaults.exchanges,
+      term: termOf(defaults.warranty.length, defaults.warranty.unit),
+      askSerial: defaults.warranty.askSerial,
       from: 'usual',
+      ruleId: null,
     }
   }
   return {
-    term: rule.length && rule.unit ? { length: rule.length, unit: rule.unit } : null,
+    refund: rule.refundAllowed ?? true,
+    exchange: defaults.exchanges && (rule.exchangeAllowed ?? true),
+    term: termOf(rule.length, rule.unit),
     askSerial: rule.askSerial,
     from: rule.kind,
+    ruleId: rule.id ?? null,
   }
+}
+
+/** The warranty of one product, by `aftercareRuleFor` (product, collection, brand, usual). */
+export function warrantyFor(
+  rules: WarrantyRules,
+  list: readonly WarrantyRuleRow[],
+  item: AftercareItem,
+): { term: WarrantyTerm; askSerial: boolean; from: AftercareRule['from'] } {
+  const r = aftercareRuleFor({ warranty: rules, exchanges: false }, list, item)
+  return { term: r.term, askSerial: r.askSerial, from: r.from }
 }
 
 /** What the next exchange on an order costs, after `used` earlier ones (declined ones aside). */

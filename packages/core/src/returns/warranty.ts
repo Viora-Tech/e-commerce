@@ -24,6 +24,7 @@ import {
   warrantyFor,
   warrantyProblemCode,
 } from './policy'
+import { checkShopperRequest } from './request-rules'
 import {
   loadReturnPolicy,
   lockReturn,
@@ -33,13 +34,13 @@ import {
   receiveReturn,
   updateReturnRow,
 } from './service'
-import { warrantyRuleRows } from './warranty-rules'
+import { productCollectionIds, warrantyRuleRows } from './warranty-rules'
 
 export type WarrantyLine = OrderLineView & {
   brand: string | null
   term: WarrantyTerm
   /** Where the length came from, for "24 months (Zero Drift)". */
-  termFrom: 'product' | 'brand' | 'usual'
+  termFrom: 'product' | 'collection' | 'brand' | 'usual'
   /** The last moment it is covered; null with no warranty. */
   endsAt: Date | null
   covered: boolean
@@ -103,18 +104,25 @@ export async function warrantyState(
     ctx.tx.select({ timezone: store.timezone }).from(store).where(eq(store.id, ctx.storeId)),
   ])
   const productIds = [...new Set(lines.map((l) => l.productId))]
-  const brands = productIds.length
-    ? await ctx.tx
-        .select({ id: product.id, vendor: product.vendor })
-        .from(product)
-        .where(inArray(product.id, productIds))
-    : []
+  const [brands, collections] = await Promise.all([
+    productIds.length
+      ? ctx.tx
+          .select({ id: product.id, vendor: product.vendor })
+          .from(product)
+          .where(inArray(product.id, productIds))
+      : [],
+    rules.some((r) => r.kind === 'collection') ? productCollectionIds(ctx, productIds) : new Map(),
+  ])
   const imported = o.importedFrom !== null
   const views = lines
     .filter((l) => !l.giftCard)
     .map((l) => {
       const brand = brands.find((b) => b.id === l.productId)?.vendor || null
-      const cover = warrantyFor(policy.warranty, rules, { productId: l.productId, brand })
+      const cover = warrantyFor(policy.warranty, rules, {
+        productId: l.productId,
+        brand,
+        collectionIds: collections.get(l.productId),
+      })
       const endsAt = cover.term
         ? warrantyEndsAt(startsAt, cover.term, s?.timezone || undefined)
         : null
@@ -200,6 +208,9 @@ export async function requestWarranty(ctx: StoreContext, input: RequestWarrantyI
   if (line.claimable < 1) throw refuse('This item is already being returned.')
   if (byCustomer && !line.covered) throw refuse('The warranty on this item has ended.')
   if (!WARRANTY_PROBLEMS.includes(input.problem)) throw refuse('Choose what is wrong.')
+  if (byCustomer) {
+    await checkShopperRequest(ctx, policy, { orderId: o.id, asks: 'warranty', orderLineIds: [] })
+  }
   const url = (u: string) => /^https?:\/\//.test(u)
   const addressId = input.address ? await saveRequestAddress(ctx, input.address) : null
   const [row] = await ctx.tx

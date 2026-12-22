@@ -24,7 +24,7 @@ import type { StoreContext } from '../context'
 import { warrantyEndsAt, warrantyFor } from '../returns/policy'
 import { loadReturnPolicy } from '../returns/service'
 import { type CoverStart, coverStart } from '../returns/warranty'
-import { warrantyRuleRows } from '../returns/warranty-rules'
+import { productCollectionIds, warrantyRuleRows } from '../returns/warranty-rules'
 import { type SerialStatus, warrantyDaysLeft } from './rules'
 
 /** What the caller may see: customer names need the permission to read orders. */
@@ -200,6 +200,12 @@ async function unitWarranties(
     warrantyRuleRows(ctx),
     ctx.tx.select({ timezone: store.timezone }).from(store).where(eq(store.id, ctx.storeId)),
   ])
+  const collections = rules.some((r) => r.kind === 'collection')
+    ? await productCollectionIds(
+        ctx,
+        rows.map((r) => r.productId),
+      )
+    : new Map<string, string[]>()
   const starts = new Map<string, CoverStart>()
   for (const r of rows) {
     if (r.order && !starts.has(r.order.id)) {
@@ -207,7 +213,11 @@ async function unitWarranties(
     }
   }
   for (const r of rows) {
-    const cover = warrantyFor(policy.warranty, rules, { productId: r.productId, brand: r.vendor })
+    const cover = warrantyFor(policy.warranty, rules, {
+      productId: r.productId,
+      brand: r.vendor,
+      collectionIds: collections.get(r.productId),
+    })
     // With claims off and no rule for it, the usual length is only a default nobody chose.
     const set = policy.warranty.enabled || cover.from !== 'usual'
     const start = r.order ? starts.get(r.order.id) : undefined

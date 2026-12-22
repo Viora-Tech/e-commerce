@@ -46,6 +46,7 @@ import {
   returnLabel,
 } from './policy'
 import { applyReturnWishes, type ReturnWishes } from './preferences'
+import { checkShopperRequest } from './request-rules'
 
 export type ReturnRow = typeof returnRequest.$inferSelect
 
@@ -194,6 +195,8 @@ export type RequestReturnInput = ReturnWishes & {
   reason: string
   note?: string | null | undefined
   photos?: string[] | undefined
+  /** The unboxing video; required from shoppers on damaged or wrong items when the shop asks. */
+  videoUrl?: string | null | undefined
   /** `customer`: from the storefront, held to the store's window and reasons. */
   requestedBy: 'customer' | 'merchant'
   /** Set on storefront requests: the order must belong to this customer. */
@@ -248,7 +251,17 @@ export async function requestReturn(ctx: StoreContext, input: RequestReturnInput
       throw new ReturnNotAllowed('You can not return more than was delivered.', ctx.storeId)
     }
   }
+  if (byCustomer) {
+    await checkShopperRequest(ctx, state.policy, {
+      orderId: o.id,
+      asks: input.preference === 'exchange' ? 'exchange' : 'refund',
+      orderLineIds: [...wanted.keys()],
+      reason: input.reason,
+      videoUrl: input.videoUrl,
+    })
+  }
   const photos = (input.photos ?? []).filter((u) => /^https?:\/\//.test(u)).slice(0, MAX_PHOTOS)
+  const videoUrl = input.videoUrl && /^https?:\/\//.test(input.videoUrl) ? input.videoUrl : null
 
   const number = await nextReturnNumber(ctx)
   const [row] = await ctx.tx
@@ -262,6 +275,7 @@ export async function requestReturn(ctx: StoreContext, input: RequestReturnInput
       reason: input.reason,
       customerNote: input.note?.trim() || null,
       photos,
+      videoUrl,
       restock: state.policy.restockAutomatically,
       requestedBy: input.requestedBy,
     })

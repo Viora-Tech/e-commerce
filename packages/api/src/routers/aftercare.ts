@@ -205,18 +205,18 @@ export const aftercareRouter = {
       refuseKindly(() => askBrandAgain(storeOf(context), input.id, context.session.user.email)),
     ),
 
-  /** Settings: warranty length by product or brand, and the brands the shop sells. */
+  /** Settings: what customers can ask for by brand, collection or product, and the brands sold. */
   listWarrantyRules: can(permissions.SETTINGS_READ).handler(async ({ context }) => ({
     rules: await listWarrantyRules(storeOf(context)),
     brands: await storeBrands(storeOf(context)),
   })),
 
-  /** Add or change the warranty length of one brand or one product. */
+  /** Add or change the rule of one brand, collection or product (warranty, refund, exchange). */
   saveWarrantyRule: can(permissions.SETTINGS_MANAGE)
     .input(WarrantyRuleSchema)
     .handler(({ context, input }) => refuseKindly(() => saveWarrantyRule(storeOf(context), input))),
 
-  /** Remove a warranty length: those items get the usual warranty again. */
+  /** Remove a rule: those items follow "All other products" again. */
   deleteWarrantyRule: can(permissions.SETTINGS_MANAGE)
     .input(byId)
     .handler(({ context, input }) => deleteWarrantyRule(storeOf(context), input.id)),
