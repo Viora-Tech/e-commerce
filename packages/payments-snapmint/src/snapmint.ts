@@ -83,10 +83,18 @@ export class SnapmintProvider implements PaymentProvider {
   readonly id = 'snapmint'
   readonly label = 'Snapmint · EMI on UPI & cards, no credit card needed'
 
+  private readonly fetchImpl: typeof fetch
+  /** No fetch passed in (production): the visibility host goes over IPv4. Next.js wraps the
+   * global `fetch`, so comparing with it is not a safe test for "not a test's own fetch". */
+  private readonly ownFetch: boolean
+
   constructor(
     private readonly config: SnapmintConfig,
-    private readonly fetchImpl: typeof fetch = fetch,
-  ) {}
+    fetchImpl?: typeof fetch,
+  ) {
+    this.fetchImpl = fetchImpl ?? (((input, init) => fetch(input, init)) as typeof fetch)
+    this.ownFetch = fetchImpl === undefined
+  }
 
   get mode(): 'test' | 'live' {
     return this.config.mode
@@ -94,7 +102,7 @@ export class SnapmintProvider implements PaymentProvider {
 
   private call<T>(call: Parameters<typeof snapmintRequest>[2]): Promise<T> {
     // The allow-listed visibility host goes over IPv4 (`ipv4-fetch.ts`); a test's own fetch stays.
-    const via = call.host === 'ext' && this.fetchImpl === fetch ? ipv4Fetch : this.fetchImpl
+    const via = call.host === 'ext' && this.ownFetch ? ipv4Fetch : this.fetchImpl
     return snapmintRequest<T>(via, this.config, call)
   }
 

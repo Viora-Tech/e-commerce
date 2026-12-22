@@ -54,3 +54,38 @@ describe('ipv4Fetch (Snapmint Visibility V2 over IPv4, 22 Dec 2026)', () => {
     expect(await res.text()).toBe('blocked')
   })
 })
+
+describe('SnapmintProvider with no fetch passed in', () => {
+  it('still goes over IPv4 after the global fetch is wrapped (as Next.js does)', async () => {
+    seen.opts = null
+    const real = globalThis.fetch
+    globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) =>
+      real(input, init)) as typeof fetch
+    try {
+      const { SnapmintProvider } = await import('../src/snapmint')
+      const p = new SnapmintProvider({
+        merchantId: '12345',
+        merchantKey: 'k',
+        merchantToken: 't',
+        mode: 'live',
+      })
+      await p
+        .checkAvailability({
+          amountPaise: 100000,
+          customer: { name: 'Asha Verma', phone: '9876543210' },
+          shipping: {
+            name: 'Asha Verma',
+            line1: 'Flat 4',
+            city: 'Pune',
+            state: 'MH',
+            postalCode: '411001',
+            country: 'IN',
+          },
+        })
+        .catch(() => undefined)
+      expect((seen.opts as Record<string, unknown> | null)?.family).toBe(4)
+    } finally {
+      globalThis.fetch = real
+    }
+  })
+})
