@@ -1,11 +1,20 @@
-import { getCustomerOrder, listAddresses, loadReturnPolicy, warrantyState } from '@commerce/core'
+import {
+  getCustomerOrder,
+  listAddresses,
+  loadReturnPolicy,
+  shopperClaimsClosed,
+  warrantyState,
+} from '@commerce/core'
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import WarrantyForm from '@/components/account/warranty-form'
+import ReturnsClosed from '@/components/returns/returns-closed'
 import { formatAccountDate } from '@/data/account'
 import { aftercareContent } from '@/data/aftercare'
+import { returnsPageContent } from '@/data/returns-page'
 import { storeTimeZone } from '@/lib/account'
 import { requireCustomer } from '@/lib/customer-session'
+import { returnsContact } from '@/lib/returns-view'
 import { inStore } from '@/lib/store-context'
 
 type WarrantyPageProps = { params: Promise<{ storeId: string; number: string }> }
@@ -23,17 +32,31 @@ export default async function AccountWarrantyPage({ params }: WarrantyPageProps)
     const ctx = { storeId, tx }
     const found = await getCustomerOrder(ctx, me.id, Number(number))
     if (!found) return null
+    const policy = await loadReturnPolicy(ctx)
     return {
       order: found,
       state: await warrantyState(ctx, found.id),
       saved: await listAddresses(ctx, me.id),
-      proof: (await loadReturnPolicy(ctx)).warranty.proof,
+      proof: policy.warranty.proof,
+      // Blocked from claims, or past the shop's claim limit: "Please contact us" instead.
+      closed: (await shopperClaimsClosed(ctx, policy, me.id)) !== null,
       timeZone: await storeTimeZone(tx, storeId),
     }
   })
   if (!data?.state) notFound()
   const { order, state, timeZone } = data
   if (!state.open) redirect(`/account/orders/${order.number}`)
+  if (data.closed) {
+    const contact = await returnsContact(storeId)
+    return (
+      <ReturnsClosed
+        whatsapp={contact.whatsapp}
+        email={contact.email}
+        title={returnsPageContent.claimsClosed.title}
+        body={returnsPageContent.claimsClosed.body}
+      />
+    )
+  }
 
   return (
     <WarrantyForm

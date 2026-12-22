@@ -14,6 +14,7 @@ import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import CustomerBusinessCard from './customer-business-card'
 import CustomerCard from './customer-card'
+import CustomerClaimsCard from './customer-claims-card'
 import { type CustomerDetail, nextStepFor } from './customer-detail-types'
 import CustomerGiftCardsCard from './customer-gift-cards-card'
 import CustomerHeader from './customer-header'
@@ -212,6 +213,7 @@ export default function CustomerView({
           />
           <CustomerStoreCreditCard customerId={customer.id} />
           <CustomerGiftCardsCard customerId={customer.id} />
+          <CustomerClaimsCard customer={customer} onChanged={refresh} />
           <CustomerNoteCard
             value={draft.note}
             onChange={(note) => setDraft((d) => ({ ...d, note }))}

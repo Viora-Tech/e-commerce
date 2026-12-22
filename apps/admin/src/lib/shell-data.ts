@@ -64,6 +64,13 @@ export const ordersToShipCount = cache(async () =>
     .catch(() => null),
 )
 
+/** Warranty claims waiting for the shop (Returns count); null without permission. */
+export const pendingClaimsCount = cache(async () =>
+  shell()
+    .then((s) => s.claims)
+    .catch(() => null),
+)
+
 /**
  * Settings → Approvals, for the sidebar count: changes waiting for this member's approval plus
  * decisions on their own requests they have not opened yet; null when it cannot be read.

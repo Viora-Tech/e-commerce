@@ -6,6 +6,7 @@ import type { aftercareListContent } from '@/data/aftercare'
 import type { returnsContent } from '@/data/returns'
 import type { api } from '@/lib/api-client'
 import type { Formatters } from '@/lib/format'
+import ClaimRiskChip from './claim-risk-chip'
 
 type Item = Awaited<ReturnType<typeof api.returns.list>>['items'][number]
 
@@ -55,7 +56,10 @@ export function returnColumns(
       align: 'start',
       className: 'whitespace-normal',
       render: (r) => (
-        <span className="line-clamp-1">{r.customerName ?? r.email ?? copy.guest}</span>
+        <span className="flex flex-col items-start gap-1">
+          <span className="line-clamp-1">{r.customerName ?? r.email ?? copy.guest}</span>
+          <ClaimRiskChip risk={r.risk} />
+        </span>
       ),
     },
     {

@@ -8,6 +8,7 @@ import {
   orderReturnState,
   type ReturnPolicy,
   readStoreProfile,
+  shopperClaimsClosed,
   storeCheckoutLook,
   warrantyState,
 } from '@commerce/core'
@@ -69,7 +70,12 @@ export async function loadReturnsView(
   return inStore(storeId, async (tx) => {
     const ctx = { storeId, tx }
     const [o] = await tx
-      .select({ id: order.id, number: order.number, paymentMethod: order.paymentMethod })
+      .select({
+        id: order.id,
+        number: order.number,
+        paymentMethod: order.paymentMethod,
+        customerId: order.customerId,
+      })
       .from(order)
       .where(and(eq(order.id, orderId), ne(order.status, 'draft')))
     if (!o) return null
@@ -81,6 +87,8 @@ export async function loadReturnsView(
     ])
     if (!returns) return null
     const { eligibility, policy } = returns
+    // Blocked from claims or past the limit: no item offers a claim, the page says to contact us.
+    const claimsClosed = (await shopperClaimsClosed(ctx, policy, o.customerId)) !== null
     const rules = await lineAftercareRules(
       ctx,
       policy,
@@ -99,7 +107,10 @@ export async function loadReturnsView(
             line: eligibility.lines.find((x) => x.lineId === line.id),
           },
           exchange: exchange?.open ? exchange.lines.find((x) => x.lineId === line.id) : undefined,
-          warranty: warranty?.open ? warranty.lines.find((x) => x.id === line.id) : undefined,
+          warranty:
+            warranty?.open && !claimsClosed
+              ? warranty.lines.find((x) => x.id === line.id)
+              : undefined,
           rule: rules.get(line.id),
           onePerOrderUsed,
         }),
@@ -119,6 +130,7 @@ export async function loadReturnsView(
         codPaise: policy.refundFee.codPaise,
         prepaidPercent: policy.refundFee.prepaidPercent,
       },
+      claimsClosed,
     }
   })
 }

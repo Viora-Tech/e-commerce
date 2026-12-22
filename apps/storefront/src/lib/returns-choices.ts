@@ -45,6 +45,8 @@ export type ReturnsOrderView = {
   videoReasons: string[]
   /** What a refund keeps back: flat on COD, a percent on prepaid (`refundFee`). */
   refundFee: { cod: boolean; codPaise: number; prepaidPercent: number }
+  /** The order's customer may not claim online (blocked, or past the limit): contact the shop. */
+  claimsClosed: boolean
 }
 
 /** The store's answers for one line, as the page reads them. */

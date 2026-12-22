@@ -23,6 +23,11 @@ export const returnsPageContent = {
     whatsapp: 'Message us on WhatsApp',
     email: 'Email us',
   },
+  /** The customer is blocked from claims, or past the shop's claim limit (`shopperClaimsClosed`). */
+  claimsClosed: {
+    title: 'Please contact us about a claim',
+    body: 'We handle warranty claims for your account ourselves. Message us with your order number and we will sort it out.',
+  },
   find: {
     title: 'Return, exchange or claim',
     body: 'Find your order with its number and the phone or email you used. No account needed.',
