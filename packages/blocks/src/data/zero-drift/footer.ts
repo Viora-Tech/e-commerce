@@ -23,6 +23,12 @@ export const footerContent = {
       text: 'Track it in one tap',
       link: '/track-order',
     },
+    {
+      icon: 'swap',
+      title: 'Return or claim',
+      text: 'Refund, exchange or warranty',
+      link: '/returns',
+    },
   ],
   paymentIcons: [
     { method: 'upi' },
@@ -50,6 +56,7 @@ export const footerContent = {
     { label: 'Delivery', value: 'delivery' },
     { label: 'Discord', value: 'discord' },
     { label: 'Warranty', value: 'guaranteed' },
+    { label: 'Return', value: 'swap' },
     { label: 'Star', value: 'star' },
   ],
   socialOptions: [
@@ -74,7 +81,7 @@ export const footerContent = {
     { label: 'Hide', value: false },
   ],
   fields: {
-    helpCards: 'Help cards (up to 3)',
+    helpCards: 'Help cards (up to 4)',
     helpIcon: 'Icon',
     helpTitle: 'Heading',
     helpText: 'Text',

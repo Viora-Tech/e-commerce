@@ -30,7 +30,7 @@ export const profitCostsContent = {
       wallet: 'Wallets',
       emi: 'EMI',
       pay_later: 'Pay later',
-      all: 'All Snapmint payments',
+      all: 'All payments',
     } as Record<string, string>,
   },
   gst: {

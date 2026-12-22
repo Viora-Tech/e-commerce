@@ -13,10 +13,6 @@ import OptionSelect from '@/components/landed-cost/option-select'
 import DataCard from '@/components/layout/data-card'
 import { aftercareSettingsContent } from '@/data/aftercare-settings'
 import { useCopy } from '@/hooks/use-copy'
-import { useLoad } from '@/hooks/use-load'
-import { api } from '@/lib/api-client'
-import { routes } from '@/lib/routes'
-import SettingsLinkRow from './settings-link-row'
 import WholeNumberField from './whole-number-field'
 
 type WarrantySettingsCardProps = {
@@ -31,11 +27,6 @@ const GROUP = 'flex flex-col gap-4 border-t border-hairline pt-5'
 export default function WarrantySettingsCard({ policy, onPatch }: WarrantySettingsCardProps) {
   // Hooks
   const { warranty: copy } = useCopy(aftercareSettingsContent)
-  // The count is a hint: a failed read only leaves it out.
-  const { data } = useLoad(
-    async () => (policy.warranty.enabled ? api.aftercare.listWarrantyRules() : null),
-    [policy.warranty.enabled],
-  )
 
   // Helpers
   const patch = (p: Partial<ReturnPolicy['warranty']>) =>
@@ -86,14 +77,6 @@ export default function WarrantySettingsCard({ policy, onPatch }: WarrantySettin
                 </Field>
               </div>
               <FieldDescription>{copy.lengthHint}</FieldDescription>
-            </div>
-            <div className="overflow-hidden rounded-lg border border-border">
-              <SettingsLinkRow
-                href={routes.settings.warrantyLength()}
-                title={copy.byItem}
-                description={copy.byItemHint}
-                value={data && data.rules.length > 0 ? copy.rules(data.rules.length) : undefined}
-              />
             </div>
           </div>
           <div className={GROUP}>

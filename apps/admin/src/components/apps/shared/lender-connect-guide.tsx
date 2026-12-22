@@ -4,22 +4,35 @@ import { ExternalLink } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import AppSetupBar from '@/components/apps/shared/app-setup-bar'
 import { appsContent } from '@/data/apps'
-import { snapmintAppContent } from '@/data/snapmint'
 import { useCopy } from '@/hooks/use-copy'
 
-type ConnectGuideProps = {
+type Step = { title: string; body: string }
+
+type LenderConnectGuideProps = {
+  /** The app's Connect copy (already in the member's language). */
+  copy: {
+    steps: { one: Step & { note: string }; two: Step; three: Step }
+    signupUrl: string
+    openSignup: string
+    markSent: string
+  }
   done: { one: boolean; two: boolean; three: boolean }
   onOpenSignup: () => void
   onSent: () => void
 }
 
 /**
- * The 3-step guide on Snapmint's Connect page as the app setup bar (Loyalty's layout): the
- * details, what Snapmint must set up, the form; then the current step's help and its button.
+ * The 3-step guide on a lender's Connect page (Snapmint, Velocity) as the app setup bar
+ * (Loyalty's layout): the details, what the lender must set up, the form; then the current
+ * step's help and its button.
  */
-export default function ConnectGuide({ done, onOpenSignup, onSent }: ConnectGuideProps) {
+export default function LenderConnectGuide({
+  copy,
+  done,
+  onOpenSignup,
+  onSent,
+}: LenderConnectGuideProps) {
   // Hooks
-  const { connect: copy } = useCopy(snapmintAppContent)
   const apps = useCopy(appsContent)
 
   // Render logic

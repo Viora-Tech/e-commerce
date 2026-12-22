@@ -22,8 +22,8 @@ type CheckoutPaymentStepProps = {
   emi?: EmiOffersConfig | null | undefined
 }
 
-/** Ways to pay the EMI line is about: a gateway with card EMI, or Snapmint. */
-const EMI_METHODS = new Set(['razorpay', 'cashfree', 'snapmint'])
+/** Ways to pay the EMI line is about: a gateway with card EMI, or a lender (Snapmint, Velocity). */
+const EMI_METHODS = new Set(['razorpay', 'cashfree', 'snapmint', 'velocity'])
 
 /** AddPaymentInfo ids already reported in this tab: one per cart and way to pay. */
 const reported = new Set<string>()

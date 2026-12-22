@@ -40,6 +40,7 @@ export const APP_GUIDE_PAGES: Record<string, string> = {
   shiprocket: 'apps/couriers',
   'shopify-import': 'start-here/move-from-shopify',
   snapmint: 'apps/emi-and-pay-later',
+  velocity: 'apps/emi-and-pay-later',
   umami: 'apps/umami',
   whatsapp: 'apps/whatsapp',
   xpressbees: 'apps/couriers',

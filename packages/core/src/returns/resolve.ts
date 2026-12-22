@@ -10,9 +10,15 @@ import { type RefundInput, type RefundMethod, refundedPaise, refundPayment } fro
 import { insertOutboxEvent } from '../outbox/write'
 import { noteUnitsSentAgain } from '../serials/returned'
 import { createShipmentForOrder } from '../shipping/shipments'
-import { type ReturnKind, returnLabel } from './policy'
+import { type ReturnKind, refundFeeFor, returnLabel } from './policy'
 import { exchangeLinesFor } from './preferences'
-import { lockReturn, ReturnNotAllowed, returnLocation, updateReturnRow } from './service'
+import {
+  loadReturnPolicy,
+  lockReturn,
+  ReturnNotAllowed,
+  returnLocation,
+  updateReturnRow,
+} from './service'
 
 /** Captured payments on an order and how much of each can still go back. */
 export async function refundablePayments(ctx: StoreContext, orderId: string) {
@@ -34,16 +40,38 @@ export async function refundablePayments(ctx: StoreContext, orderId: string) {
   return out.sort((a, b) => b.availablePaise - a.availablePaise)
 }
 
+export type SuggestedRefund = {
+  /** What to send back: the goods less the refund fee, never more than can still go back. */
+  amountPaise: number
+  /** The shop's refund fee kept from it ("Refund fee −₹49"); 0 when none applies. */
+  feePaise: number
+  /** The returned items after the order's discount, before the fee. */
+  goodsPaise: number
+}
+
 /**
- * The refund to suggest: what the returned items cost after the order's
- * discount, never more than can still go back. An RTO suggests the whole
- * order (shipping included), since nothing reached the shopper.
+ * The refund to suggest: what the returned items cost after the order's discount, less the
+ * shop's refund fee (returns only: flat on COD, a percent on prepaid), never below 0 and never
+ * more than can still go back. An RTO suggests the whole order (shipping included), since
+ * nothing reached the shopper, and pays no fee.
  */
-export async function suggestedRefundPaise(ctx: StoreContext, returnId: string): Promise<number> {
+export async function suggestedRefund(
+  ctx: StoreContext,
+  returnId: string,
+): Promise<SuggestedRefund> {
   const v = await returnValue(ctx, returnId)
-  if (!v) return 0
-  if (v.kind === 'rto') return v.availablePaise
-  return Math.max(0, Math.min(v.availablePaise, v.goodsPaise))
+  if (!v) return { amountPaise: 0, feePaise: 0, goodsPaise: 0 }
+  if (v.kind === 'rto')
+    return { amountPaise: v.availablePaise, feePaise: 0, goodsPaise: v.goodsPaise }
+  const policy = await loadReturnPolicy(ctx)
+  const feePaise = refundFeeFor(policy.refundFee, v)
+  const amountPaise = Math.max(0, Math.min(v.availablePaise, v.goodsPaise - feePaise))
+  return { amountPaise, feePaise, goodsPaise: v.goodsPaise }
+}
+
+/** `suggestedRefund`'s amount alone. */
+export async function suggestedRefundPaise(ctx: StoreContext, returnId: string): Promise<number> {
+  return (await suggestedRefund(ctx, returnId)).amountPaise
 }
 
 /**
@@ -78,7 +106,7 @@ async function returnValue(ctx: StoreContext, returnId: string) {
   // An RTO of one parcel out of several is worth that parcel's goods, not the whole order.
   const kind =
     r.kind === 'rto' && !(await coversWholeOrder(ctx, o.id, returnId)) ? 'return' : r.kind
-  return { kind, goodsPaise, availablePaise }
+  return { kind, goodsPaise, availablePaise, cod: o.paymentMethod === 'cod' }
 }
 
 /** Whether a return holds every shipped unit of its order (an RTO of the only parcel). */

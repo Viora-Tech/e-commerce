@@ -135,7 +135,7 @@ export const STANDARD_METHOD_FEES: Record<MethodRateId, FeeRate> = {
 /** Gateways whose payments are priced by method; any other gateway uses its own rate. */
 export const METHOD_RATE_GATEWAYS = new Set(['razorpay', 'razorpay_upi', 'cashfree'])
 
-/** Snapmint's one row: its merchant rate is a flat share of every payment, however it was paid. */
+/** Pay-later lenders' one row (Snapmint, Velocity): a flat share of every payment, however paid. */
 export const ALL_METHODS_RATE_ID = 'all'
 export const GATEWAY_RATE_IDS = [...METHOD_RATE_IDS, ALL_METHODS_RATE_ID] as const
 export type GatewayRateId = (typeof GATEWAY_RATE_IDS)[number]
@@ -149,6 +149,7 @@ export const FEE_TABLE_GATEWAYS: Record<string, readonly GatewayRateId[]> = {
   cashfree: METHOD_RATE_IDS,
   phonepe: ['upi', 'credit_card', 'debit_card', 'wallet'],
   snapmint: [ALL_METHODS_RATE_ID],
+  velocity: [ALL_METHODS_RATE_ID],
 }
 
 /** The fee card a payment's gateway uses: Razorpay UPI QR shares Razorpay's; null for none. */

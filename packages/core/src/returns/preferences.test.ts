@@ -176,7 +176,7 @@ describe('returns gaps', () => {
     await inStore(s.storeId, (ctx) =>
       saveReturnPolicy(ctx, { reasons: ['size', 'damaged'], exchanges: false }),
     )
-    await expect(inStore(s.storeId, (ctx) => requestReturn(ctx, ask))).rejects.toThrow(/exchanges/)
+    await expect(inStore(s.storeId, (ctx) => requestReturn(ctx, ask))).rejects.toThrow(/can not be exchanged/)
     await inStore(s.storeId, (ctx) =>
       saveReturnPolicy(ctx, { reasons: ['size', 'damaged'], exchanges: true }),
     )

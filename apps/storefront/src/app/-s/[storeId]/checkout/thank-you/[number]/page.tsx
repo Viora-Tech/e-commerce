@@ -12,6 +12,7 @@ import {
   orderViewToken,
   postPurchaseView,
   STORE_CREDIT_PROVIDER,
+  shopperOrderActions,
   storeCheckoutLook,
   storefrontOriginFor,
   unpaidCheckoutAttempt,
@@ -27,6 +28,7 @@ import type { Tracking } from '@commerce/shipping'
 import { desc, eq, inArray, sql } from 'drizzle-orm'
 import { notFound, redirect } from 'next/navigation'
 import { after } from 'next/server'
+import OrderHelpPanel from '@/components/account/order-help-panel'
 import ExperimentBeacon from '@/components/analytics/experiment-beacon'
 import GooglePurchase from '@/components/analytics/google-purchase'
 import PixelTrack from '@/components/analytics/pixel-track'
@@ -40,6 +42,7 @@ import { currentCustomer } from '@/lib/customer-session'
 import { db } from '@/lib/db'
 import { discoveryVisitor, recordDiscoveryOrder } from '@/lib/discovery-events'
 import { experimentsEnabled, requestExperiments } from '@/lib/experiments'
+import { selfServiceBlocks } from '@/lib/order-help'
 import { orderPageToken } from '@/lib/order-view-cookie'
 import { shopperParcels } from '@/lib/parcels'
 import { payAnotherWayAction } from '@/lib/payment-actions'
@@ -180,6 +183,8 @@ export default async function ThankYouPage({ params, searchParams }: Params) {
       look,
       shipTo: shipTo ?? null,
       parcels: shopperParcels(await orderParcelsView(tx, o.id)),
+      // Cancel and Change address before it ships, when the shop has them on.
+      selfService: o.status === 'open' ? await shopperOrderActions({ storeId, tx }, o.id) : null,
     }
   })
 
@@ -222,6 +227,7 @@ export default async function ThankYouPage({ params, searchParams }: Params) {
         postPurchaseView({ storeId, tx }, cartDrawer.config.postPurchase, data.order),
       )
     : null
+  const selfBlocks = selfServiceBlocks(data.selfService, '')
   // A purchase for the store's A/B tests (the GrowthBook app and A/B rollouts), after a yes to
   // analytics.
   const measured =
@@ -285,13 +291,33 @@ export default async function ThankYouPage({ params, searchParams }: Params) {
         paidAtGateway={query[WAIT_QUERY] === '1'}
         checkedOutAgain={isDraft && query.again === '1'}
         extra={
-          postPurchase ? (
-            <PostPurchaseHost
-              data={postPurchase}
-              orderNumber={data.order.number}
-              viewToken={payToken}
-            />
-          ) : null
+          <>
+            {postPurchase ? (
+              <PostPurchaseHost
+                data={postPurchase}
+                orderNumber={data.order.number}
+                viewToken={payToken}
+              />
+            ) : null}
+            {selfBlocks.length > 0 ? (
+              <OrderHelpPanel
+                blocks={selfBlocks}
+                orderNumber={data.order.number}
+                viewToken={payToken}
+                current={
+                  data.shipTo && {
+                    name: data.shipTo.name,
+                    phone: data.shipTo.phone,
+                    line1: data.shipTo.line1,
+                    line2: data.shipTo.line2,
+                    city: data.shipTo.city,
+                    stateCode: data.shipTo.stateCode,
+                    pincode: data.shipTo.pincode,
+                  }
+                }
+              />
+            ) : null}
+          </>
         }
         look={await withThemeLogo(storeId, data.look)}
         images={data.images}

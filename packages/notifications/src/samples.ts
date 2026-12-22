@@ -63,6 +63,7 @@ export const sampleTemplateDataByTemplate: Record<TemplateId, TemplateData> = {
     ...figmaOrder,
     courierLabel: 'Delhivery',
     orderUrl: 'https://waimers.example/account/orders/42',
+    returnsUrl: 'https://waimers.example/returns?order=42',
   },
   delivery_failed: {
     ...base,

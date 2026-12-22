@@ -4,6 +4,7 @@ import { CreditCard } from '@commerce/ui/icons'
 import { useEffect, useState } from 'react'
 import ConnectFields, { type ConnectFieldSpec } from '@/components/apps/shared/connect-fields'
 import type { ModeSwitch } from '@/components/apps/shared/connect-mode-switch'
+import LenderConnectGuide from '@/components/apps/shared/lender-connect-guide'
 import ProviderConnectPage, {
   type ConnectContext,
   type TestOutcome,
@@ -15,7 +16,6 @@ import { useCopy } from '@/hooks/use-copy'
 import { useWorkerUrl } from '@/hooks/use-worker-url'
 import { api } from '@/lib/api-client'
 import { useStorageScope } from '@/lib/storage-scope'
-import ConnectGuide from './connect-guide'
 import ConnectSetupCard from './connect-setup-card'
 import { keysFilled, markDetailsSent, readDetailsSent, snapmintSteps } from './setup-steps'
 
@@ -65,7 +65,8 @@ export default function ConnectPage() {
 
   // Helpers
   const renderGuide = ({ values, savedValues, enabled, testStatus, opened, onOpen }: Ctx) => (
-    <ConnectGuide
+    <LenderConnectGuide
+      copy={copy}
       done={snapmintSteps({
         values,
         savedValues,

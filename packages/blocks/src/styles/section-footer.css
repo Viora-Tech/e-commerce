@@ -503,6 +503,30 @@ html:not(.js) .footer__theme {
   }
 }
 
+/* Four cards: 2 x 2 on phones (icon over the words), 2 x 2 rows on tablets, 4 across on desktop. */
+.footer__help--4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media screen and (max-width: 749px) {
+  .footer__help--4 .footer__help-card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-4);
+  }
+
+  .footer__help--4 .footer__help-arrow {
+    display: none;
+  }
+}
+
+@media screen and (min-width: 990px) {
+  .footer__help--4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 .footer__help-card {
   display: flex;
   align-items: center;

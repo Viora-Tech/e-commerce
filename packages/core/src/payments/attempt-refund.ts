@@ -19,6 +19,7 @@ export async function refundTaken(
     await provider.refund(providerRef, attempt.amountPaise, undefined, {
       providerRef,
       refundKey: `rfc_${attemptId.replace(/-/g, '').slice(0, 20)}`,
+      whole: true,
       ...(attempt.presentment ? { presentment: attempt.presentment } : {}),
     })
     return null

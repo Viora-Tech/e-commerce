@@ -52,11 +52,11 @@ import { TEST_CONNECTION_RULE } from '../services/shipping.service'
 /** Gateways the admin connects with pasted keys. */
 const KEY_GATEWAYS = ['razorpay', 'cashfree'] as const
 
-/** Apps whose Connect page "Test connection" runs here: the key gateways and Snapmint. */
-const TESTABLE_GATEWAYS = [...KEY_GATEWAYS, 'snapmint'] as const
+/** Apps whose Connect page "Test connection" runs here: the key gateways and the lenders. */
+const TESTABLE_GATEWAYS = [...KEY_GATEWAYS, 'snapmint', 'velocity'] as const
 
 /** Apps whose own page sets their extra charge or discount at checkout. */
-const ADJUSTABLE_GATEWAYS = [...KEY_GATEWAYS, 'snapmint'] as const
+const ADJUSTABLE_GATEWAYS = [...KEY_GATEWAYS, 'snapmint', 'velocity'] as const
 
 const ModeSchema = z.enum(['test', 'live'])
 

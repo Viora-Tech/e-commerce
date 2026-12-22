@@ -11,7 +11,17 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
-import { address, giftCard, newId, order, orderLine, product, store, variant } from './schema'
+import {
+  address,
+  collection,
+  giftCard,
+  newId,
+  order,
+  orderLine,
+  product,
+  store,
+  variant,
+} from './schema'
 import { shipment } from './shipping-schema'
 
 /* Returns: a shopper's return request or a courier's RTO, and the order lines it covers. */
@@ -205,22 +215,30 @@ export const returnRequestLine = pgTable(
 )
 
 /**
- * "Warranty length by product or brand" (Settings → Returns, 0304): a longer, shorter or no
- * warranty for one brand (`product.vendor`) or one product. A product's rule beats its brand's.
+ * "What customers can ask for" (Settings → Returns, 0304, widened in 0320): for one brand
+ * (`product.vendor`), one collection or one product, how long the warranty runs (or none) and
+ * whether a refund and an exchange are allowed. A product's rule beats its collection's, which
+ * beats its brand's (`aftercareRuleFor` in core).
  */
 export const warrantyRule = pgTable(
   'warranty_rule',
   {
     id: id(),
     storeId: storeId(),
-    kind: text('kind', { enum: ['brand', 'product'] }).notNull(),
+    kind: text('kind', { enum: ['brand', 'product', 'collection'] }).notNull(),
     /** The brand, as `product.vendor` spells it. */
     brand: text('brand'),
     productId: uuid('product_id').references(() => product.id, { onDelete: 'cascade' }),
-    /** Null with `unit` null: no warranty. */
+    /** Since 0320: every product in this collection. */
+    collectionId: uuid('collection_id').references(() => collection.id, { onDelete: 'cascade' }),
+    /** Null (with `unit` null) or 0: no warranty. */
     length: integer('length'),
     unit: text('unit', { enum: ['days', 'months', 'years'] }),
     askSerial: boolean('ask_serial').notNull().default(false),
+    /** Since 0320: the customer may ask for money back on these items. */
+    refundAllowed: boolean('refund_allowed').notNull().default(true),
+    /** Since 0320: the customer may ask for another size or colour (when exchanges are on). */
+    exchangeAllowed: boolean('exchange_allowed').notNull().default(true),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -231,11 +249,12 @@ export const warrantyRule = pgTable(
     uniqueIndex('warranty_rule_product')
       .on(t.storeId, t.productId)
       .where(sql`${t.kind} = 'product'`),
+    uniqueIndex('warranty_rule_collection').on(t.collectionId).where(sql`${t.kind} = 'collection'`),
     check(
       'warranty_rule_target',
-      sql`(${t.kind} = 'brand' and ${t.brand} is not null and ${t.productId} is null) or (${t.kind} = 'product' and ${t.productId} is not null and ${t.brand} is null)`,
+      sql`(${t.kind} = 'brand' and ${t.brand} is not null and ${t.productId} is null and ${t.collectionId} is null) or (${t.kind} = 'product' and ${t.productId} is not null and ${t.brand} is null and ${t.collectionId} is null) or (${t.kind} = 'collection' and ${t.collectionId} is not null and ${t.brand} is null and ${t.productId} is null)`,
     ),
-    check('warranty_rule_length', sql`${t.length} is null or ${t.length} > 0`),
+    check('warranty_rule_length', sql`${t.length} is null or ${t.length} >= 0`),
   ],
 )
 

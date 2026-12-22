@@ -89,8 +89,7 @@ export const ACTION_DOCS: Record<string, string> = {
     'Ask the brand again: the claim waits from today and its old answer is cleared.',
   'aftercare.createClaim': 'Open a warranty claim for a customer who asked by phone or chat.',
   'aftercare.createClaims': 'Open one claim for each faulty item of an order, all or none.',
-  'aftercare.deleteWarrantyRule':
-    'Remove a warranty length: those items get the usual warranty again.',
+  'aftercare.deleteWarrantyRule': 'Remove a rule: those items follow "All other products" again.',
   'aftercare.get':
     'One exchange or warranty claim: the swap, the held item, cover, the test and GST facts.',
   'aftercare.getClaimOrder':
@@ -98,12 +97,13 @@ export const ACTION_DOCS: Record<string, string> = {
   'aftercare.holdLonger': "Keep the new item off sale for the shop's hold days from today.",
   'aftercare.listBrandClaims': 'Claims sent to a brand with no answer yet, the longest wait first.',
   'aftercare.listWarrantyRules':
-    'Settings: warranty length by product or brand, and the brands the shop sells.',
+    'Settings: what customers can ask for by brand, collection or product, and the brands sold.',
   'aftercare.offer':
     'The wanted size sold out: offer another size, waiting for stock, store credit or a refund.',
   'aftercare.repair': 'Repair a claimed item, free or for a price the customer pays first.',
   'aftercare.saveTest': 'Save what staff found when they tested a claimed item.',
-  'aftercare.saveWarrantyRule': 'Add or change the warranty length of one brand or one product.',
+  'aftercare.saveWarrantyRule':
+    'Add or change the rule of one brand, collection or product (warranty, refund, exchange).',
   'aftercare.sendBrandClaim': 'Note that a faulty item was claimed from its brand.',
   'aftercare.sendItemBack': 'Note that a claimed item is on its way back to the customer.',
   'aftercare.sendNewItem': 'Make the free order for the new item, linked to the old order.',

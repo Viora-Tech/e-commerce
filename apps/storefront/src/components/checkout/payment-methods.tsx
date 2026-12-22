@@ -5,8 +5,8 @@ import CheckoutIcon from '@/components/checkout/checkout-icon'
 import PaymentMark, { type PaymentMarkName } from '@/components/checkout/payment-mark'
 import RadioDot from '@/components/checkout/radio-dot'
 import { checkoutContent as content } from '@/data/checkout'
-import { lenderBlockContent } from '@/data/checkout-lender'
 import { methodView, takesUpi } from '@/lib/checkout-preview'
+import { lenderBlockNote } from '@/lib/lender-block'
 import { PAYMENT_LOGOS, type PaymentLogoName } from '@/lib/payment-logos'
 import type { CheckoutMethod } from '@/lib/payments'
 import { snapmintBadge } from '@/lib/snapmint-badge'
@@ -50,6 +50,7 @@ function detailFor(m: CheckoutMethod, amountLabel: string): string | null {
   const view = methodView(m)
   if (m.id === 'decentro') return panel.upi(amountLabel)
   if (m.id === 'snapmint') return panel.snapmint
+  if (m.id === 'velocity') return panel.velocity
   return view.brand ? panel.gateway(view.brand) : null
 }
 
@@ -80,7 +81,11 @@ export default function PaymentMethods({
           const checked = selected === m.id
           const blocked = !!m.blocked || (m.id === 'cod' && codBlocked)
           // Why a way to pay is off for this order, on its own row.
-          const note = m.blocked ? lenderBlockContent[m.blocked] : m.id === 'cod' ? codNote : null
+          const note = m.blocked
+            ? lenderBlockNote(m.id, m.blocked)
+            : m.id === 'cod'
+              ? codNote
+              : null
           const adjustment =
             m.adjustment && m.adjustment.value !== 0 ? formatPaymentAdjustment(m.adjustment) : null
           const saving = (m.adjustment?.value ?? 0) < 0

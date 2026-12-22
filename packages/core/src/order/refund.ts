@@ -163,6 +163,7 @@ export async function refundPayment(
     const r = await provider.refund(p.providerPaymentId, input.amountPaise, input.reason, {
       providerRef: p.providerRef,
       refundKey: `rf_${p.id.replace(/-/g, '').slice(0, 20)}_${already}`,
+      whole: already === 0 && input.amountPaise >= p.amountPaise,
       ...(presentment ? { presentment } : {}),
     })
     refundCurrency = presentment

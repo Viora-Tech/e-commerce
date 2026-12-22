@@ -3,16 +3,19 @@
  * Available or Unavailable with a plain reason. Pure, so the rules are tested without a database;
  * the windows themselves come from `orderReturnState`, `exchangeState` and `warrantyState`.
  */
-import type { Eligibility, ExchangeState } from '@commerce/core'
+import type { Eligibility, ExchangeState, SelfServiceState } from '@commerce/core'
 import { aftercareContent } from '@/data/aftercare'
+import { selfServiceContent } from '@/data/order-self-service'
 
 export type OrderHelpBlock = {
-  id: 'return' | 'exchange' | 'warranty'
+  id: 'return' | 'exchange' | 'warranty' | 'cancel' | 'address'
   title: string
   available: boolean
   reason: string
   href: string
   button: string
+  /** Cancel and Change address open their form in place instead of following `href`. */
+  action?: { kind: 'cancel' | 'address'; mode: 'now' | 'request' } | undefined
 }
 
 export type OrderHelpInput = {
@@ -28,6 +31,8 @@ export type OrderHelpInput = {
     lines: { endsAt: Date | null; covered: boolean; claimable: number }[]
   } | null
   formatDate: (d: Date) => string
+  /** Cancel and Change address before it ships (`shopperOrderActions`); null when off. */
+  selfService?: SelfServiceState | null | undefined
 }
 
 const copy = aftercareContent.help
@@ -71,10 +76,51 @@ function warrantyReason(w: NonNullable<OrderHelpInput['warranty']>, fmt: (d: Dat
   return copy.coverEnded(fmt(ends))
 }
 
-/** The blocks to show, in Return, Exchange, Warranty order; empty when the shop has none on. */
+const self = selfServiceContent
+
+/**
+ * Cancel and Change address, shown only while they can be used (a cancel already asked for
+ * stays, unavailable, to say so); nothing when the shop has them off or the order has shipped.
+ */
+export function selfServiceBlocks(
+  state: SelfServiceState | null | undefined,
+  base: string,
+): OrderHelpBlock[] {
+  if (!state) return []
+  const blocks: OrderHelpBlock[] = []
+  const { cancel, address } = state
+  if (cancel.why === 'ok' || cancel.why === 'requested') {
+    blocks.push({
+      id: 'cancel',
+      title: self.cancel.title,
+      available: cancel.why === 'ok',
+      reason: cancel.why === 'ok' ? self.cancel.open : self.cancel.requested,
+      href: base,
+      button: self.cancel.button,
+      action: cancel.why === 'ok' ? { kind: 'cancel', mode: cancel.mode } : undefined,
+    })
+  }
+  if (address.why === 'ok') {
+    blocks.push({
+      id: 'address',
+      title: self.address.title,
+      available: true,
+      reason: self.address.open,
+      href: base,
+      button: self.address.button,
+      action: { kind: 'address', mode: cancel.mode },
+    })
+  }
+  return blocks
+}
+
+/**
+ * The blocks to show: Cancel and Change address first while the order has not shipped, then
+ * Return, Exchange, Warranty; empty when the shop has none on.
+ */
 export function orderHelpBlocks(input: OrderHelpInput): OrderHelpBlock[] {
   const base = `/account/orders/${input.orderNumber}`
-  const blocks: OrderHelpBlock[] = []
+  const blocks: OrderHelpBlock[] = selfServiceBlocks(input.selfService, base)
   const { ret, exchange, warranty, formatDate } = input
   if (ret && ret.why !== 'disabled') {
     blocks.push({

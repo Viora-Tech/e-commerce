@@ -14,7 +14,7 @@ import { useLoad } from '@/hooks/use-load'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 
-type GatewayFeeProviderId = 'snapmint' | 'razorpay' | 'cashfree'
+type GatewayFeeProviderId = 'snapmint' | 'velocity' | 'razorpay' | 'cashfree'
 
 type GatewayFeeCardProps = {
   providerId: GatewayFeeProviderId

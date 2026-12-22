@@ -8,9 +8,11 @@ import { checkClaimFile } from './claim-file-rules'
 import { currentCustomer } from './customer-session'
 import { rateLimited } from './rate-limit'
 import { requestStoreId } from './request-store'
+import { returnsCookieOrder } from './returns-session'
 import { inStore } from './store-context'
 
-/* Photos and the video of a warranty claim. Only a signed-in shopper can add one; the store is
+/* Photos and the video of a warranty claim or return. Only a signed-in shopper, or a browser
+ * holding the "Return or claim" cookie for one of this store's orders, can add one; the store is
  * the one the hostname resolved to. Files sit in the same folder as return photos. */
 
 const errors = aftercareContent.errors
@@ -25,11 +27,12 @@ export const claimStorage = (storeId: string) =>
     storageForStore(tx, storeId, (await registriesForStore(tx, storeId)).storage, settingsSecret()),
   )
 
-/** Signed in, and not adding files faster than a person would. */
+/** Signed in (or proved one order), and not adding files faster than a person would. */
 export async function claimFileGate(storeId: string): Promise<string | null> {
   const me = await currentCustomer(storeId)
-  if (!me) return errors.generic
-  return (await rateLimited('return-photo:customer', me.id, FILE_RULE)).ok
+  const orderId = me ? null : await returnsCookieOrder('access', storeId)
+  if (!me && !orderId) return errors.generic
+  return (await rateLimited('return-photo:customer', me?.id ?? `order:${orderId}`, FILE_RULE)).ok
     ? null
     : errors.rateLimited
 }

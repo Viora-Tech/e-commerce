@@ -211,6 +211,9 @@ export default function ReturnResolveCard({
               {rto
                 ? copy.rtoSuggestion(formatPaise(suggestion))
                 : copy.suggestion(formatPaise(suggestion))}
+              {!rto && r.refundFeePaise > 0
+                ? ` ${copy.feeLine(formatPaise(r.refundFeePaise))}`
+                : ''}
               {outcome === 'refund' ? ` ${copy.available(formatPaise(r.refundablePaise))}` : ''}
             </FieldDescription>
           </Field>

@@ -92,3 +92,31 @@ describe('order help blocks', () => {
     )
   })
 })
+
+describe('cancel and change address blocks', () => {
+  const state = (
+    cancel: 'ok' | 'off' | 'shipped' | 'requested',
+    address: 'ok' | 'off' | 'shipped',
+    mode: 'now' | 'request' = 'now',
+  ) => ({ cancel: { why: cancel, mode }, address: { why: address } })
+
+  it('shows both first while the order can still change, with the cancel mode', () => {
+    const blocks = orderHelpBlocks(
+      input({
+        selfService: state('ok', 'ok', 'request'),
+        ret: { why: 'not_delivered', closesAt: null },
+      }),
+    )
+    expect(blocks.map((b) => b.id)).toEqual(['cancel', 'address', 'return'])
+    expect(blocks[0]?.action).toEqual({ kind: 'cancel', mode: 'request' })
+    expect(blocks[1]?.action?.kind).toBe('address')
+  })
+
+  it('hides them when off or shipped, and says a cancel was already asked for', () => {
+    expect(orderHelpBlocks(input({ selfService: state('off', 'off') }))).toEqual([])
+    expect(orderHelpBlocks(input({ selfService: state('shipped', 'shipped') }))).toEqual([])
+    const [asked] = orderHelpBlocks(input({ selfService: state('requested', 'off') }))
+    expect(asked?.available).toBe(false)
+    expect(asked?.action).toBeUndefined()
+  })
+})

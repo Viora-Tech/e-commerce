@@ -8,7 +8,6 @@ import {
 import { useRouter } from 'next/navigation'
 import { useEffect, useState, useTransition } from 'react'
 import { checkoutContent as content } from '@/data/checkout'
-import { lenderBlockContent } from '@/data/checkout-lender'
 import { noteAddressField, notePinFilled } from '@/lib/address-step-beacon'
 import { captureContactAction, checkoutAction } from '@/lib/cart-actions'
 import { readCartNote } from '@/lib/cart-note'
@@ -58,6 +57,7 @@ import {
   fieldId,
   fieldOrder,
 } from '@/lib/checkout-validation'
+import { lenderBlockNote } from '@/lib/lender-block'
 import { useCheckoutPhone } from '@/lib/use-checkout-phone'
 import { isQuotable, useCheckoutShipping } from '@/lib/use-checkout-shipping'
 import { useCheckoutStep } from '@/lib/use-checkout-step'
@@ -347,7 +347,7 @@ export function useCheckoutForm(input: CheckoutFormInput) {
     // The only way to pay left is a lender that cannot take this order.
     const block = offered.find((m) => m.id === paymentId)?.blocked
     if (block) {
-      setError(lenderBlockContent[block])
+      setError(lenderBlockNote(paymentId, block))
       return false
     }
     // The totals on screen are for `payment`; another way to pay at once (Express) has none shown.

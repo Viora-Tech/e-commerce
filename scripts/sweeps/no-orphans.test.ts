@@ -1399,6 +1399,17 @@ const ALLOWLIST: AllowEntry[] = [
       'used by scripts/build-pincode-directory.ts (builds the PIN code data file); scripts/ is outside this sweep',
   },
   {
+    file: 'packages/core/src/returns/request-rules.ts',
+    names: ['ReturnRuleRefused', 'needsUnboxingVideo', 'lineAftercareRules'],
+    reason:
+      'for the storefront "Return or claim" page and the admin rules screen, built next (22 Dec)',
+  },
+  {
+    file: 'packages/core/src/returns/resolve.ts',
+    names: ['suggestedRefundPaise'],
+    reason: 'exported for its unit tests; the API reads suggestedRefund (amount and fee)',
+  },
+  {
     file: 'packages/core/src/secret-rotation.ts',
     names: ['rotateStoreSecrets'],
     reason:

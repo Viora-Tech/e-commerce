@@ -1,0 +1,43 @@
+/** The order page's "Cancel order" and "Change address" (shop self-service, 22 Dec 2026). */
+export const selfServiceContent = {
+  cancel: {
+    title: 'Cancel order',
+    button: 'Cancel order',
+    open: 'You can cancel until your order is packed.',
+    requested: 'You asked to cancel. We will cancel and refund within 1 to 2 days.',
+    reason: 'Why are you cancelling?',
+    pick: 'Choose a reason',
+    note: 'Anything else? (optional)',
+    now: 'Your order will be cancelled straight away.',
+    request: 'We will cancel and refund within 1 to 2 days.',
+    confirm: 'Yes, cancel my order',
+    confirming: 'Cancelling',
+    keep: 'Keep my order',
+    cancelled: 'Your order is cancelled.',
+    sent: 'Got it. We will cancel and refund within 1 to 2 days.',
+    reasons: {
+      changed_mind: 'I changed my mind',
+      ordered_by_mistake: 'I ordered by mistake',
+      found_cheaper: 'I found it cheaper elsewhere',
+      delivery_too_slow: 'Delivery is too slow',
+      wrong_address: 'Wrong address or details',
+      other: 'Something else',
+    },
+  },
+  address: {
+    title: 'Change address',
+    button: 'Change address',
+    open: 'You can change where it goes until it is packed.',
+    form: 'New delivery address',
+    save: 'Save address',
+    saving: 'Saving',
+    back: 'Keep this address',
+    saved: 'Your delivery address is updated.',
+  },
+  errors: {
+    generic: 'That did not work. Please try again or contact the store.',
+    gone: 'We could not find this order. Please open it again from your email or account.',
+    rateLimited: 'Too many tries. Please wait a few minutes and try again.',
+    reason: 'Choose a reason.',
+  },
+} as const

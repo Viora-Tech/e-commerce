@@ -26,6 +26,7 @@ export type PushQueue = {
 /** The outbox events staff can get a push for; each maps to one alert in `push/messages.ts`. */
 export const PUSH_OUTBOX_TYPES: ReadonlySet<OutboxEventType> = new Set<OutboxEventType>([
   'order.placed',
+  'order.customer_request',
   'inbox.message_received',
   'approval.requested',
   'inventory.out',

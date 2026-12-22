@@ -19,6 +19,13 @@ type AddressFormProps = {
   /** Pre-ticks "default" (first address, or none saved yet). */
   defaultChecked: boolean
   onDone: () => void
+  /**
+   * Saves somewhere else than the address book (an order's "Change address"); the default-address
+   * tick is left out then. Errors come back per field, as the book's do.
+   */
+  onSave?: (values: Values) => Promise<{ ok: true } | { ok: false; errors: Record<string, string> }>
+  /** The heading, and the save and cancel buttons' words, when not the address book's. */
+  labels?: { title: string; save: string; saving: string; cancel: string }
 }
 
 const copy = accountContent.addresses
@@ -68,7 +75,13 @@ const initial = (a: SavedAddress | null, isDefault: boolean): Values => ({
  * CheckoutSelect); errors come back per field from the server. The PIN code is checked here
  * first so a typo does not wait for a round trip.
  */
-export default function AddressForm({ address, defaultChecked, onDone }: AddressFormProps) {
+export default function AddressForm({
+  address,
+  defaultChecked,
+  onDone,
+  onSave,
+  labels,
+}: AddressFormProps) {
   // Hooks
   const [pending, start] = useTransition()
   const [values, setValues] = useState<Values>(() => initial(address, defaultChecked))
@@ -92,7 +105,7 @@ export default function AddressForm({ address, defaultChecked, onDone }: Address
     }
     setErrors({})
     start(async () => {
-      const r = await saveAddressAction(address?.id ?? null, values)
+      const r = onSave ? await onSave(values) : await saveAddressAction(address?.id ?? null, values)
       if (r.ok) onDone()
       else setErrors(r.errors)
     })
@@ -108,7 +121,7 @@ export default function AddressForm({ address, defaultChecked, onDone }: Address
       aria-labelledby={`${idPrefix}-title`}
     >
       <h2 id={`${idPrefix}-title`} className={ACCOUNT_CARD_TITLE}>
-        {address ? copy.formEdit : copy.formAdd}
+        {labels?.title ?? (address ? copy.formEdit : copy.formAdd)}
       </h2>
       <div className="grid gap-4 md:grid-cols-2">
         <CheckoutField
@@ -183,7 +196,7 @@ export default function AddressForm({ address, defaultChecked, onDone }: Address
           />
         </div>
       </div>
-      {address?.isDefault ? null : (
+      {address?.isDefault || onSave ? null : (
         <div className={ACCOUNT_TOGGLES}>
           <CheckoutToggle
             label={copy.setDefault}
@@ -204,10 +217,14 @@ export default function AddressForm({ address, defaultChecked, onDone }: Address
           onClick={onDone}
           disabled={pending}
         >
-          {copy.cancel}
+          {labels?.cancel ?? copy.cancel}
         </button>
         <div className="sm:ms-auto sm:min-w-[12rem]">
-          <AccountSubmit label={copy.save} pendingLabel={copy.saving} pending={pending} />
+          <AccountSubmit
+            label={labels?.save ?? copy.save}
+            pendingLabel={labels?.saving ?? copy.saving}
+            pending={pending}
+          />
         </div>
       </div>
     </form>

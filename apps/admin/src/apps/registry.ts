@@ -151,6 +151,8 @@ import SocialQueuePage from '@/components/apps/social/queue-page'
 import SocialSettingsPage from '@/components/apps/social/settings-page'
 import SocialWelcomePage from '@/components/apps/social/welcome-page'
 import UmamiSettingsPage from '@/components/apps/umami/settings-page'
+import VelocityConnectPage from '@/components/apps/velocity/connect-page'
+import VelocityOverviewPage from '@/components/apps/velocity/overview-page'
 import WhatsappAutomationsPage from '@/components/apps/whatsapp/automations-page'
 import WhatsappChatWidgetPage from '@/components/apps/whatsapp/chat-widget-page'
 import WhatsappConnectHeaderButton from '@/components/apps/whatsapp/connect-header-button'
@@ -360,6 +362,14 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
       connect: SnapmintConnectPage,
     },
     // Inside the app frame like Loyalty and Affiliates (owner, 8 Dec 2026).
+    ownSetup: ['', 'connect'],
+  },
+  velocity: {
+    pages: {
+      '': VelocityOverviewPage,
+      connect: VelocityConnectPage,
+    },
+    // The same app frame as Snapmint.
     ownSetup: ['', 'connect'],
   },
   delhivery: {

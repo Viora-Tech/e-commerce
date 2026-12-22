@@ -11,22 +11,28 @@ import SectionPageSkeleton from '@/components/layout/section-page-skeleton'
 import ChoiceList from '@/components/returns/choice-list'
 import { SETTINGS_SKELETON_ROWS } from '@/components/settings/settings-skeleton-rows'
 import LoadFailed from '@/components/states/load-failed'
-import { returnSettingsContent, returnsContent } from '@/data/returns'
+import { returnRequestSwitchesContent, returnSettingsContent, returnsContent } from '@/data/returns'
 import { settingsContent } from '@/data/settings'
 import { settingsRowsContent } from '@/data/settings-rows'
 import { useCopy } from '@/hooks/use-copy'
 import { useLoad } from '@/hooks/use-load'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import AskRulesCard from './ask-rules-card'
 import ExchangeSettingsCard from './exchange-settings-card'
+import RefundFeeCard from './refund-fee-card'
 import ReturnCustomReasons from './return-custom-reasons'
 import ReturnsRulesCard from './returns-rules-card'
+import SelfServiceCard from './self-service-card'
 import SettingsCard from './settings-card'
 import SettingsDrill from './settings-drill'
 import SettingsDrillPanel from './settings-drill-panel'
 import SettingsRow from './settings-row'
 import SettingsSectionsHome from './settings-sections-home'
 import WarrantySettingsCard from './warranty-settings-card'
+
+/** The on/off rules under "Let customers ask for returns online", in the Figma order. */
+const REQUEST_SWITCHES = ['reviewEvery', 'onePerOrder', 'unboxingVideo', 'showLink'] as const
 
 const clampDays = (raw: string): number => {
   const n = Math.round(Number(raw))
@@ -44,6 +50,7 @@ export default function ReturnsSettings() {
   const settingsCopy = useCopy(settingsContent)
   const returnsCopy = useCopy(returnsContent)
   const rowsCopy = useCopy(settingsRowsContent)
+  const switchCopy = useCopy(returnRequestSwitchesContent)
   const [form, setForm] = useState<ReturnPolicy | null>(null)
   const [saved, setSaved] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -154,6 +161,9 @@ export default function ReturnsSettings() {
           },
         ]}
       />
+      <AskRulesCard policy={form} onPatch={patch} />
+      <RefundFeeCard policy={form} onPatch={patch} />
+      <SelfServiceCard policy={form} onPatch={patch} />
       <ExchangeSettingsCard policy={form} onPatch={patch} />
       <WarrantySettingsCard policy={form} onPatch={patch} />
       <SettingsSectionsHome
@@ -212,6 +222,18 @@ export default function ReturnsSettings() {
                 weight="semibold"
                 divided
               />
+              {REQUEST_SWITCHES.map((key) => (
+                <SwitchRow
+                  key={key}
+                  id={`returns-${key}`}
+                  label={switchCopy[key]}
+                  description={switchCopy[`${key}Hint`]}
+                  checked={form[key]}
+                  onChange={(on) => patch({ [key]: on })}
+                  weight="semibold"
+                  divided
+                />
+              ))}
               <SettingsRow
                 label={copy.window}
                 description={copy.windowHint}

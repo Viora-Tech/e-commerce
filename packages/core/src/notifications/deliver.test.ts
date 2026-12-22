@@ -154,6 +154,29 @@ describe('deliverNotification', () => {
     expect(built?.data.lines).toEqual([{ title: 'Pad', quantity: 1, priceLabel: '₹1,999' }])
   })
 
+  it('links to "Return or claim" only while returns are on and the link is shown', async () => {
+    const { storeId, orderId } = await seedOrder()
+    const build = () =>
+      withStore(app, storeId, (tx) =>
+        buildTemplateData({ storeId, tx }, orderId, 'https://shop.test/', secret),
+      )
+    await owner
+      .update(store)
+      .set({ returns: { enabled: false } })
+      .where(eq(store.id, storeId))
+    expect((await build())?.data.returnsUrl).toBeUndefined()
+    await owner
+      .update(store)
+      .set({ returns: { enabled: true } })
+      .where(eq(store.id, storeId))
+    expect((await build())?.data.returnsUrl).toBe('https://shop.test/returns?order=7')
+    await owner
+      .update(store)
+      .set({ returns: { enabled: true, showLink: false } })
+      .where(eq(store.id, storeId))
+    expect((await build())?.data.returnsUrl).toBeUndefined()
+  })
+
   it("shows each line's first product photo, skipping a video and a gallery not starting at 0", async () => {
     const { storeId, orderId } = await seedOrder()
     const [p] = await owner.select().from(product).where(eq(product.storeId, storeId))

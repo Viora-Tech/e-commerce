@@ -151,6 +151,11 @@ export type TemplateData = {
   reminder?: boolean | undefined
   /** Where the shopper can see the order (thank-you page). */
   orderUrl?: string | undefined
+  /**
+   * The store's "Return or claim" page (`/returns?order=N`), drawn on the delivered email. Set
+   * only while the store takes returns online and shows the link (Settings → Returns).
+   */
+  returnsUrl?: string | undefined
   /** Pay link on a draft invoice, or the restore link on an abandoned cart. */
   actionUrl?: string | undefined
   /** For document_copy: what is attached, e.g. "tax invoice INV/25-26/0007". */

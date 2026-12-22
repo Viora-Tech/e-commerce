@@ -10,6 +10,7 @@ import {
   intlBankAccountFor,
   isGatewayHidden,
   isGatewayProvider,
+  isLenderProvider,
   MANUAL_ROW_IDS,
   type ManualRowId,
   manualRowOn,
@@ -31,7 +32,7 @@ import { logger } from '@commerce/observability/logging'
 import type { PaymentProvider } from '@commerce/payments'
 import { eq } from 'drizzle-orm'
 
-/** Why a lender cannot take this order: Snapmint turned the shopper away, or the amount does. */
+/** Why a lender cannot take this order: the lender turned the shopper away, or the amount does. */
 export type LenderBlock = 'shopper' | 'amount'
 
 export type CheckoutMethod = {
@@ -287,8 +288,14 @@ export async function payOnlineGateway(
   except?: string | undefined,
 ): Promise<{ method: CheckoutMethod; provider: PaymentProvider } | null> {
   const methods = await storeCheckoutMethods(tx, storeId)
+  // Leaving a lender goes to a gateway, never to another lender.
+  const skipLenders = !!except && isLenderProvider(except)
   const method = methods.find(
-    (m) => !OFFLINE_METHODS.has(m.id) && m.id !== except && (isTestOrder || !m.test),
+    (m) =>
+      !OFFLINE_METHODS.has(m.id) &&
+      m.id !== except &&
+      !(skipLenders && isLenderProvider(m.id)) &&
+      (isTestOrder || !m.test),
   )
   if (!method) return null
   const provider = (await storePaymentProviders(tx, storeId)).find((p) => p.id === method.id)

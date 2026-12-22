@@ -66,7 +66,7 @@ export default function Footer({
         style={{ '--footer-columns': gridColumns } as CSSProperties}
       >
         {helpCards.length > 0 ? (
-          <div className="footer__help">
+          <div className={`footer__help${helpCards.length === 4 ? ' footer__help--4' : ''}`}>
             {helpCards.map((card, i) => {
               const href = safeHref(card.link)
               return (

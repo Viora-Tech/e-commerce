@@ -38,6 +38,7 @@ import { balanceOwed } from '../preorder/balance'
 import { balanceUrl, thankYouUrl } from '../preorder/balance-link'
 import { parsePreorderStoreSettings } from '../preorder/store-settings'
 import { returnTemplateData } from '../returns/notify'
+import { parseReturnPolicy } from '../returns/policy'
 import { storeNotificationChannels } from '../sender-email/channels'
 import { carriesOrder } from '../shipping/carries-order'
 import { balanceData } from './balance-data'
@@ -108,9 +109,18 @@ export async function buildTemplateData(
   const [o] = await ctx.tx.select().from(order).where(eq(order.id, orderId))
   if (!o) return null
   const [s] = await ctx.tx
-    .select({ name: store.name, preorder: store.preorder })
+    .select({ name: store.name, preorder: store.preorder, returns: store.returns })
     .from(store)
     .where(eq(store.id, ctx.storeId))
+  // "Return or claim" (`/returns`) while the store takes returns online and shows the link.
+  const returnsPolicy = parseReturnPolicy(s?.returns)
+  const returnsUrl =
+    storefrontUrl &&
+    o.status !== 'draft' &&
+    returnsPolicy.enabled &&
+    returnsPolicy.showLink !== false
+      ? `${storefrontUrl.replace(/\/+$/, '')}/returns?order=${o.number}`
+      : undefined
   const lines = await ctx.tx
     .select({
       title: orderLine.title,
@@ -191,6 +201,7 @@ export async function buildTemplateData(
         storefrontUrl && settingsSecret
           ? thankYouUrl(o.id, o.number, settingsSecret, storefrontUrl)
           : undefined,
+      ...(returnsUrl ? { returnsUrl } : {}),
       waybill: ship?.waybill ?? undefined,
       trackingUrl: ship?.trackingUrl ?? undefined,
       deliveryIssue: ship?.ndrReason ? { reasonLabel: ship.ndrReason } : undefined,

@@ -9,6 +9,7 @@ import { TransactionalEmail } from '../emails/transactional-email'
 import type { TemplateData, TemplateId } from '../types'
 import { composeEmail } from './compose'
 import { sharedContent as shared, templateContent } from './content'
+import { blockCopy } from './content-blocks'
 import { footerReason } from './content-footer'
 import { reportPlainText, reportWords } from './content-reports'
 import { INTERNAL, PLATFORM_TEMPLATE_IDS, REPORTS } from './internal'
@@ -364,6 +365,9 @@ export async function renderEmail(template: TemplateId, d: TemplateData): Promis
     '',
     c.outro(d),
     d.orderUrl ? `${shared.viewOrder}: ${d.orderUrl}` : '',
+    ...(template === 'delivered' && d.returnsUrl
+      ? [`${blockCopy.delivery.returnOrClaim}: ${d.returnsUrl}`]
+      : []),
     ...(d.links ?? []).map((l) => `${l.label}: ${l.url}`),
     '',
     shared.footer(d),

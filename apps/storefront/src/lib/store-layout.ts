@@ -76,6 +76,8 @@ export function layoutData(storeId: string) {
         navigation: store.navigation,
         apps: store.apps,
         moneyFormat: store.moneyFormat,
+        /** Settings → Returns: whether the footer shows "Return or claim" (`returnsLinkShown`). */
+        returns: store.returns,
       })
       .from(store)
       .where(eq(store.id, storeId))
