@@ -28,6 +28,7 @@ import type {
 import { buildSnapmintCart, paiseToRupees, rupeesToPaise } from './cart'
 import { verifySnapmintChecksum } from './checksum'
 import { SnapmintApiError, snapmintRequest } from './http'
+import { ipv4Fetch } from './ipv4-fetch'
 import {
   normaliseSnapmintPost,
   type SnapmintPost,
@@ -92,7 +93,9 @@ export class SnapmintProvider implements PaymentProvider {
   }
 
   private call<T>(call: Parameters<typeof snapmintRequest>[2]): Promise<T> {
-    return snapmintRequest<T>(this.fetchImpl, this.config, call)
+    // The allow-listed visibility host goes over IPv4 (`ipv4-fetch.ts`); a test's own fetch stays.
+    const via = call.host === 'ext' && this.fetchImpl === fetch ? ipv4Fetch : this.fetchImpl
+    return snapmintRequest<T>(via, this.config, call)
   }
 
   async createPayment(input: CreatePaymentInput): Promise<CreatePaymentResult> {
