@@ -4,6 +4,7 @@ import AccountFrame from '@/components/account/account-frame'
 import ReturnsClosed from '@/components/returns/returns-closed'
 import ReturnsFind from '@/components/returns/returns-find'
 import ReturnsFlow from '@/components/returns/returns-flow'
+import PageStyles from '@/components/theme/page-styles'
 import { returnsPageContent as copy } from '@/data/returns-page'
 import { currentCustomer } from '@/lib/customer-session'
 import { storeNameFor } from '@/lib/loyalty-view'
@@ -55,6 +56,7 @@ export default async function ReturnsPage({ params, searchParams }: ReturnsPageP
 
   return (
     <AccountFrame storeId={storeId}>
+      <PageStyles page="page:returns" />
       {contact ? (
         <ReturnsClosed whatsapp={contact.whatsapp} email={contact.email} />
       ) : view ? (

@@ -64,6 +64,7 @@ const PAGES = {
   // The pages `SystemPanel` draws.
   system: ['{cod,newsletter/confirm,unsubscribe}/**/page.tsx', 'reviews/unsubscribe/page.tsx'],
   rewards: ['pages/rewards/page.tsx'],
+  returns: ['returns/page.tsx'],
   'track-order': ['track-order/page.tsx'],
   wishlist: ['wishlist/page.tsx', 'pages/wishlist/page.tsx'],
 }
