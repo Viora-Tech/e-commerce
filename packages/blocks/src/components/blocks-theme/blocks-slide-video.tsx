@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { useReducedMotion } from '../../use-reduced-motion'
+import { lightOnData } from '../../video-play'
 import { FILM } from '../blocks-kit/film-styles'
 
 type BlocksSlideVideoProps = {
@@ -21,7 +22,8 @@ type BlocksSlideVideoProps = {
 /**
  * A film slide's clip: muted, on a loop, and playing only while its slide is the one on screen, so
  * a carousel of clips downloads them one at a time as the shopper reaches them. With reduced
- * motion it never plays and its picture stays.
+ * motion, or on a connection that asked to save data or is on 2G (`lightOnData`), it never plays
+ * and its picture stays.
  */
 export default function BlocksSlideVideo({
   src,
@@ -37,12 +39,13 @@ export default function BlocksSlideVideo({
 
   useEffect(() => {
     const clip = video.current
-    if (!clip || (reduce && !posterLater)) return
+    const still = reduce || lightOnData()
+    if (!clip || (still && !posterLater)) return
     const watch = new IntersectionObserver(
       ([seen]) => {
         if (seen?.isIntersecting) {
           if (posterLater && poster && !clip.poster) clip.poster = poster
-          if (reduce) return
+          if (still) return
           if (toEnd) clip.currentTime = 0
           void clip.play().catch(() => undefined)
         } else clip.pause()

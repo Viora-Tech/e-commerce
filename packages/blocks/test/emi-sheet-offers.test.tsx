@@ -47,9 +47,10 @@ describe('EMI sheet, EMI plans tab', () => {
     expect(html).toContain('via Snapmint')
     expect(html).toContain('via Razorpay')
     expect(html).toContain('Plans come from your connected gateways: Razorpay and Snapmint.')
-    // The foot keeps the picked plan (EMI on UPI leads) and Buy with this plan.
+    // The foot keeps the picked plan (EMI on UPI leads), Buy with EMI and the fine line.
     expect(html).toContain('Snapmint · 3 months')
-    expect(html).toContain('Buy with this plan')
+    expect(html).toContain('Buy with EMI')
+    expect(html).toContain('Pick EMI when you pay.')
     // One tab only (no offers): no tab bar.
     expect(html).not.toContain('role="tablist"')
   })
@@ -67,6 +68,37 @@ describe('EMI sheet, EMI plans tab', () => {
     )
     expect(html).toContain('Plans come from Snapmint.')
     expect(html).not.toContain('Razorpay')
+  })
+})
+
+describe('EMI sheet, Buy with EMI', () => {
+  it('turns the button off with the reason when the variant cannot be bought', () => {
+    const html = renderToStaticMarkup(
+      <EmiSheet
+        offer={offer([snapmint])}
+        startTab="plans"
+        deals={[]}
+        buyBlocked="soldOut"
+        busy={false}
+        failed={false}
+      />,
+    )
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Buy with EMI</)
+    expect(html).toContain('Sold out')
+  })
+
+  it('shows only the fine line where nothing can be bought (cart, checkout)', () => {
+    const html = renderToStaticMarkup(
+      <EmiSheet
+        offer={offer([snapmint])}
+        startTab="plans"
+        deals={[]}
+        busy={false}
+        failed={false}
+      />,
+    )
+    expect(html).not.toContain('Buy with EMI')
+    expect(html).toContain('Pick EMI when you pay.')
   })
 })
 

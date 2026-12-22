@@ -1,4 +1,4 @@
-import { Linking, Pressable, Text, View } from 'react-native'
+import { Linking, Text, View } from 'react-native'
 import { alertsCopy } from '@/data/alerts'
 import { alertsHi } from '@/data/hi/alerts'
 import { useKept } from '@/hooks/use-kept'
@@ -9,6 +9,7 @@ import { registerForOrderAlerts, sendTestAlert } from '@/lib/order-alerts'
 import AlertAmountField from './alert-amount-field'
 import Divider from './divider'
 import PillButton from './pill-button'
+import PressScale from './press-scale'
 import SwitchRow from './switch-row'
 import TrayCard from './tray-card'
 
@@ -49,19 +50,27 @@ export default function OrderAlertsCard({ saved }: OrderAlertsCardProps) {
   return (
     <TrayCard gapClass="gap-3.5">
       {push === 'denied' ? (
-        <Pressable accessibilityRole="button" onPress={handleOpenSettings} className="gap-0.5">
+        <PressScale
+          accessibilityRole="button"
+          onPress={handleOpenSettings}
+          className="min-h-11 justify-center gap-0.5"
+        >
           <Text className="font-body text-note text-bad">{copy.blocked}</Text>
           <Text className="font-body-medium text-note text-ink underline">{copy.openSettings}</Text>
-        </Pressable>
+        </PressScale>
       ) : null}
       {push === 'expoGo' ? (
         <Text className="font-body text-note text-muted">{copy.expoGo}</Text>
       ) : null}
       {push === 'failed' ? (
-        <Pressable accessibilityRole="button" onPress={handleTryAgain} className="gap-0.5">
+        <PressScale
+          accessibilityRole="button"
+          onPress={handleTryAgain}
+          className="min-h-11 justify-center gap-0.5"
+        >
           <Text className="font-body text-note text-bad">{copy.notRegistered}</Text>
           <Text className="font-body-medium text-note text-ink underline">{copy.tryAgain}</Text>
-        </Pressable>
+        </PressScale>
       ) : null}
       <SwitchRow
         label={copy.orderAlerts}

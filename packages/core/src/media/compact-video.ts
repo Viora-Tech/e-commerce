@@ -186,10 +186,27 @@ export function copyShapeFor(probe: Pick<VideoProbe, 'width' | 'height'>): CopyS
   return width && height && height > width ? PORTRAIT_COPY : LANDSCAPE_COPY
 }
 
+/** The frame each shape's `leanBps` was set for: 1080p landscape, 720x1280 portrait. */
+const LEAN_FRAME_PIXELS = { landscape: 1920 * 1080, portrait: 720 * 1280 } as const
+
+/**
+ * The lean bar for this frame: a smaller frame needs fewer bits to look the same, so the bar
+ * shrinks with its pixel count (never grows). Waimers' 1200x480 phone clips at 1.46 Mbps passed
+ * the 2.5 Mbps 1080p bar as "lean" and phones downloaded 26.5 MB for them (22 Dec 2026); their
+ * copies came to about 4 MB. Unknown height keeps the full bar.
+ */
+function leanBpsFor(probe: Pick<VideoProbe, 'width' | 'height'>): number {
+  const shape = copyShapeFor(probe)
+  const { width, height } = probe
+  if (!width || !height) return shape.leanBps
+  const frame = shape === LANDSCAPE_COPY ? LEAN_FRAME_PIXELS.landscape : LEAN_FRAME_PIXELS.portrait
+  return Math.round(shape.leanBps * Math.min(1, (width * height) / frame))
+}
+
 /**
  * Whether to encode a copy: `small` under `SMALL_VIDEO_BYTES`, `lean` when its bitrate is already
- * at or under its shape's `leanBps` and it is no wider than the copy would be. Unknown duration
- * or width never skips (the encode then decides, through `worthKeeping`).
+ * at or under the lean bar for its frame (`leanBpsFor`) and it is no wider than the copy would
+ * be. Unknown duration or width never skips (the encode then decides, through `worthKeeping`).
  */
 export function compactPlan(probe: VideoProbe): 'encode' | 'small' | 'lean' {
   if (probe.bytes < SMALL_VIDEO_BYTES) return 'small'
@@ -197,7 +214,7 @@ export function compactPlan(probe: VideoProbe): 'encode' | 'small' | 'lean' {
   const shape = copyShapeFor(probe)
   if (durationSec && durationSec > 0 && width && width <= shape.maxWidth) {
     const bitrate = (probe.bytes * 8) / durationSec
-    if (bitrate <= shape.leanBps) return 'lean'
+    if (bitrate <= leanBpsFor(probe)) return 'lean'
   }
   return 'encode'
 }

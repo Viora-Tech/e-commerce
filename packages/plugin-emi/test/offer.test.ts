@@ -304,6 +304,21 @@ describe('config', () => {
     const config = withSnapmintTerms(emiOffersConfig(snap, allThree), snapmintTerms)
     expect(config?.providers).toEqual([{ id: 'snapmint', terms: snapmintTerms, minPaise: 150_000 }])
   })
+
+  it('calls no Snapmint plan No Cost while the shop adds a Snapmint fee at checkout', () => {
+    const snap = { ...defaultEmiWidgetSettings, providers: ['snapmint' as const] }
+    const noCostOf = (payments: EmiPaymentsView) =>
+      emiOfferFor(
+        emiOffersConfig(snap, payments, snapmintTerms),
+        1_000_000,
+      )?.providers[0]?.plans.find((p) => p.months === 3)?.noCost
+    expect(noCostOf(allThree)).toBe(true)
+    const fee = { type: 'percent', value: 500 }
+    expect(noCostOf({ ...allThree, adjustments: { snapmint: fee } })).toBe(false)
+    // A discount, or a fee on another way to pay, keeps it No Cost.
+    expect(noCostOf({ ...allThree, adjustments: { snapmint: { value: -200 } } })).toBe(true)
+    expect(noCostOf({ ...allThree, adjustments: { razorpay: fee } })).toBe(true)
+  })
 })
 
 describe('offer for a price', () => {

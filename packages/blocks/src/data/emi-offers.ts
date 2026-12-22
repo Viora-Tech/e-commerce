@@ -107,6 +107,15 @@ export const emiOffersContent = {
   joinNames: (names: string[]) =>
     names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`,
   footerCheckout: 'Pick EMI when you pay. Your bank or lender sets the final plan.',
+  /** The sheet's sticky Buy button (owner, 22 Dec 2026): buys like Buy it now, EMI picked. */
+  buyWithEmi: 'Buy with EMI',
+  /** Why "Buy with EMI" is off, the words the buy buttons use. */
+  buyBlocked: {
+    notSoldHere: 'Not available in your country',
+    launching: 'Not out yet',
+    priceComingSoon: 'Price coming soon',
+    soldOut: 'Sold out',
+  },
   close: 'Close',
   /** The Offers card under the price and the sheet's Offers tab (9 Dec 2026). */
   deals: {

@@ -9,6 +9,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useTheme } from '@/hooks/use-theme'
 import { EASE_OUT } from '@/lib/motion'
+import { TABULAR } from '@/lib/theme'
 import PressScale from './press-scale'
 
 type SegmentedTabProps = {
@@ -70,6 +71,7 @@ export default function SegmentedTab({
             className={`rounded-full px-[0.4375rem] py-0.5 ${on ? 'bg-strong-accent' : 'bg-chip'}`}
           >
             <Text
+              style={TABULAR}
               className={`font-body-semibold text-mini ${on ? 'text-on-strong-accent' : 'text-muted'}`}
             >
               {count}

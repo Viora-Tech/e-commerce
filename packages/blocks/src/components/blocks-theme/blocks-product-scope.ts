@@ -2,6 +2,7 @@
 
 import { type ComponentType, createContext, type ReactNode, use } from 'react'
 import type { EmiBuy } from '../../app-blocks/emi-offers-types'
+import type { EmiBuyBlock } from '../../app-blocks/emi-offers-view'
 import type { AddToCart, BuyNow } from '../../store-actions'
 import type { NotifyMeFormProps, ProductDetail } from '../../types'
 import type { UpiDiscount } from '../product-payment-signals'
@@ -16,7 +17,13 @@ export type ProductSelling = {
   /** The store's discount for paying by UPI, as its checkout charges it; null: it has none. */
   upiDiscount?: UpiDiscount | null | undefined
   /** The EMI & offers strip, for the picked variant's price; unset where the store shows none. */
-  UnderPrice?: ComponentType<{ pricePaise: number; onBuy?: EmiBuy | undefined }> | undefined
+  UnderPrice?:
+    | ComponentType<{
+        pricePaise: number
+        onBuy?: EmiBuy | undefined
+        buyBlocked?: EmiBuyBlock | null | undefined
+      }>
+    | undefined
   /** The Quantity breaks app's tier cards, right above the buy buttons. */
   aboveBuy?: ReactNode
   /** The Cart drawer app's offers, when the app places them by itself. */

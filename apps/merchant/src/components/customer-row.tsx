@@ -8,6 +8,7 @@ import { money, shortDate } from '@/lib/format'
 import { CARD_PRESS_SCALE } from '@/lib/motion'
 import type { Tone } from '@/lib/order-status'
 import type { CustomerListItem } from '@/lib/people-types'
+import { TABULAR } from '@/lib/theme'
 import AvatarInitial from './avatar-initial'
 import PressScale from './press-scale'
 import StatusChip from './status-chip'
@@ -51,7 +52,7 @@ export default function CustomerRow({ customer }: CustomerRowProps) {
             {name}
           </Text>
           {customer.orderCount > 0 ? (
-            <Text className="font-body-semibold text-row tracking-name text-ink">
+            <Text style={TABULAR} className="font-body-semibold text-row tracking-name text-ink">
               {money(customer.spentPaise)}
             </Text>
           ) : null}

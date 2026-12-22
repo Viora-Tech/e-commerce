@@ -389,7 +389,7 @@ describe('visibility', () => {
     ).rejects.toThrow(/unknown shape/)
   })
 
-  it('gives up after 1.5 s', async () => {
+  it('gives up after 5 s', async () => {
     vi.useFakeTimers()
     const slow = vi.fn(
       (_url: string, init?: RequestInit) =>
@@ -399,7 +399,7 @@ describe('visibility', () => {
     ) as unknown as typeof fetch
     const answer = new SnapmintProvider(config, slow).checkAvailability(shopper)
     const refused = expect(answer).rejects.toThrow()
-    await vi.advanceTimersByTimeAsync(1_600)
+    await vi.advanceTimersByTimeAsync(5_100)
     await refused
     vi.useRealTimers()
   })

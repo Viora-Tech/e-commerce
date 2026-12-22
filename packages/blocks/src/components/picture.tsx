@@ -40,7 +40,18 @@ type PictureProps = {
    * come first in the `<picture>`, so a phone downloads only it.
    */
   phone?: PictureProps['image'] | null | undefined
+  /**
+   * Only shown on mouse hover (a card's second picture): touch screens get an empty inline
+   * picture instead (`TOUCH_BLANK`), so a phone never downloads a picture it cannot hover to see.
+   */
+  hoverOnly?: boolean | undefined
 }
+
+/** Screens without a mouse that hovers: phones and tablets. */
+const TOUCH_MEDIA = '(hover: none), (pointer: coarse)'
+
+/** A 1x1 transparent GIF, inline: matching it costs no request. */
+const TOUCH_BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
 
 /** The phone picture's `<source>`s: its AVIF and WebP widths, or the file itself. */
 function phoneSources(phone: PictureProps['image'], sizes: string | undefined) {
@@ -161,6 +172,7 @@ export default function Picture({
   sizes,
   ariaHidden,
   phone,
+  hoverOnly = false,
 }: PictureProps) {
   // Render logic
   const variants = image.variants
@@ -170,10 +182,13 @@ export default function Picture({
 
   // Early returns
   const hasVariants = !!variants && Object.keys(variants).length > 0
-  if (!hasVariants && phone?.url) {
+  // First match wins: on a touch screen the blank comes before every real source.
+  const touchBlank = hoverOnly ? <source media={TOUCH_MEDIA} srcSet={TOUCH_BLANK} /> : null
+  if (!hasVariants && (phone?.url || hoverOnly)) {
     return (
       <picture style={fill ? FILL_WRAPPER : undefined}>
-        {phoneSources(phone, sizes)}
+        {touchBlank}
+        {phone?.url ? phoneSources(phone, sizes) : null}
         <img
           className={className}
           style={style}
@@ -211,6 +226,7 @@ export default function Picture({
   const fallbackWebp = widest ? variants[String(widest)]?.webp : undefined
   return (
     <picture style={fill ? FILL_WRAPPER : undefined}>
+      {touchBlank}
       {phone?.url ? phoneSources(phone, sizes) : null}
       <source type="image/avif" srcSet={srcSet(variants, 'avif', original)} sizes={sizes} />
       <source type="image/webp" srcSet={srcSet(variants, 'webp', original)} sizes={sizes} />

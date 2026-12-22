@@ -1,3 +1,4 @@
+import { InViewVideo } from '@commerce/blocks/parts'
 import type { ReactNode } from 'react'
 import { sizedCopy } from '../../sized-copy'
 import { videoEmbedUrl as embedUrl } from '../../video-url'
@@ -34,15 +35,13 @@ export default function Video({ heading, url, poster, empty, autoplay, loop }: P
           />
         ) : null}
         {url && !embed ? (
-          <video
+          <InViewVideo
             src={url}
             poster={sizedCopy(poster, 1920) || undefined}
             controls
-            autoPlay={autoplay}
-            muted={autoplay}
+            autoplay={autoplay}
             playsInline={autoplay}
             loop={loop}
-            preload="metadata"
           />
         ) : null}
       </div>

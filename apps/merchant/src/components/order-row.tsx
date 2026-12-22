@@ -6,6 +6,7 @@ import { fill, useCopy } from '@/lib/copy'
 import { clock, money, shortDate } from '@/lib/format'
 import { CARD_PRESS_SCALE } from '@/lib/motion'
 import { rowChips } from '@/lib/order-status'
+import { TABULAR } from '@/lib/theme'
 import type { OrderListItem } from '@/lib/types'
 import AvatarInitial from './avatar-initial'
 import FreshFlash from './fresh-flash'
@@ -58,7 +59,7 @@ export default function OrderRow({
           >
             {name}
           </Text>
-          <Text className="font-body-semibold text-row tracking-name text-ink">
+          <Text style={TABULAR} className="font-body-semibold text-row tracking-name text-ink">
             {money(order.totalPaise)}
           </Text>
         </View>

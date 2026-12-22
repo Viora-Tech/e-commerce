@@ -2,7 +2,7 @@ import { ChevronRight, type LucideIcon } from 'lucide-react-native'
 import { Text } from 'react-native'
 import { useTheme } from '@/hooks/use-theme'
 import { CARD_PRESS_SCALE } from '@/lib/motion'
-import { ICON_STROKE } from '@/lib/theme'
+import { ICON_STROKE, TABULAR } from '@/lib/theme'
 import IconTile from './icon-tile'
 import PressScale from './press-scale'
 
@@ -30,7 +30,11 @@ export default function MenuRow({ icon, label, meta, onPress }: MenuRowProps) {
       <Text numberOfLines={1} className="min-w-0 flex-1 font-body-medium text-row text-ink">
         {label}
       </Text>
-      {meta ? <Text className="font-body text-note text-muted">{meta}</Text> : null}
+      {meta ? (
+        <Text style={TABULAR} className="font-body text-note text-muted">
+          {meta}
+        </Text>
+      ) : null}
       <ChevronRight size={18} color={colors.faint} strokeWidth={ICON_STROKE} />
     </PressScale>
   )

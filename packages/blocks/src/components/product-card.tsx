@@ -85,6 +85,7 @@ export default function ProductCard({
               loading="lazy"
               sizes={CARD_SIZES}
               ariaHidden
+              hoverOnly
             />
           ) : null}
         </div>

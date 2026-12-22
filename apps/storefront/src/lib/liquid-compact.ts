@@ -10,8 +10,11 @@
  *        touched. Raw-text elements (`script`, `style`, `pre`, `textarea`...) and SVG `<text>`,
  *        whose whitespace rules differ, are copied as they are.
  * WHERE: `liquid-theme.ts`, on each section and layout part as it is rendered, before the
- *        render cache keeps it.
+ *        render cache keeps it. Each `<img>` also goes through `touchSizedHoverImage`
+ *        (`liquid-hover-image.ts`): a card's hover picture costs a phone its smallest file.
  */
+
+import { touchSizedHoverImage } from './liquid-hover-image'
 
 /** Elements whose content is copied byte for byte. */
 const RAW = new Set([
@@ -98,7 +101,7 @@ export function compactThemeHtml(html: string): string {
       break
     }
     const { tag, end } = scanned
-    out += tag
+    out += touchSizedHoverImage(tag)
     i = end
     const name = /^<([a-zA-Z][a-zA-Z0-9-]*)/.exec(tag)?.[1]?.toLowerCase()
     if (name && RAW.has(name) && !tag.endsWith('/>')) {

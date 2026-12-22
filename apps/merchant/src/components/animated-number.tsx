@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Text, type TextProps } from 'react-native'
 import { useReducedMotion } from 'react-native-reanimated'
 import { COUNT_MS } from '@/lib/motion'
+import { TABULAR } from '@/lib/theme'
 
 type AnimatedNumberProps = Omit<TextProps, 'children'> & {
   value: number
@@ -17,9 +18,16 @@ function easeOut(t: number): number {
 
 /**
  * A number that counts up (or down) to its new value, e.g. today's sales when an order comes in.
- * The first value counts up from 0. With reduced motion it shows the new value at once.
+ * The first value counts up from 0. With reduced motion it shows the new value at once. Its
+ * figures are all one width, so the number does not shake while it counts.
  */
-export default function AnimatedNumber({ value, format, className, ...rest }: AnimatedNumberProps) {
+export default function AnimatedNumber({
+  value,
+  format,
+  className,
+  style,
+  ...rest
+}: AnimatedNumberProps) {
   // Hooks
   const reduced = useReducedMotion()
   const [shown, setShown] = useState(reduced ? value : 0)
@@ -46,7 +54,7 @@ export default function AnimatedNumber({ value, format, className, ...rest }: An
   }, [value, reduced])
 
   return (
-    <Text {...rest} className={className}>
+    <Text {...rest} style={[TABULAR, style]} className={className}>
       {format(shown)}
     </Text>
   )

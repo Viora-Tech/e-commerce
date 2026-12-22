@@ -4,19 +4,25 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
 
 /** Every string the shopper sees about exchanges and warranty claims. Plain words on purpose. */
 export const aftercareContent = {
-  /** On the order page. */
-  card: {
-    title: 'Something not right?',
-    both: 'Return or exchange',
-    bothBody: 'Wrong size or colour, wrong item, or you changed your mind.',
-    returnOnly: 'Return an item',
-    returnBody: 'Wrong item, or you changed your mind.',
-    exchangeOnly: 'Exchange an item',
-    exchangeBody: 'Wrong size or colour.',
-    until: (date: string) => `Until ${date}`,
-    claim: 'Warranty claim',
-    claimBody: 'It stopped working or has a fault.',
-    itemUntil: (item: string, date: string) => `${item}: until ${date}`,
+  /** The order page's actions column: one block per option the shop has on. */
+  help: {
+    title: 'Need help with this order?',
+    available: 'Available',
+    unavailable: 'Unavailable',
+    return: { title: 'Return', button: 'Start return' },
+    exchange: { title: 'Exchange', button: 'Start exchange' },
+    warranty: { title: 'Warranty claim', button: 'Start claim' },
+    returnOpen: (date: string) => `Request a return until ${date}.`,
+    exchangeOpen: (date: string) => `Swap for another size or colour until ${date}.`,
+    covered: (date: string) => `Covered until ${date}. Claim if it stops working.`,
+    windowEnded: (kind: 'Return' | 'Exchange', date: string) => `${kind} window ended on ${date}.`,
+    notDelivered: 'Not delivered yet.',
+    cancelled: 'This order was cancelled.',
+    nothingLeft: 'Every item is already in a request.',
+    noSwap: 'No other size or colour to swap to right now.',
+    noExchange: 'Exchanges are not available for this order.',
+    noCover: 'These items have no warranty.',
+    coverEnded: (date: string) => `Warranty ended on ${date}.`,
   },
   list: {
     title: 'Your requests',

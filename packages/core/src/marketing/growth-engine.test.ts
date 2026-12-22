@@ -299,6 +299,28 @@ describe('Growth exits and conversions on the engine', () => {
     ).toEqual({ status: 'converted' })
   })
 
+  it('converts a phone-only run when that phone orders from another cart (WhatsApp nudge after #2606)', async () => {
+    const { storeId, variantId, ids } = await engineStore('exit-phone', ['abandoned_checkout'])
+    const cartId = await basket(storeId, variantId, 61)
+    await owner.update(cart).set({ phone: '+919812345678' }).where(eq(cart.id, cartId))
+    const guest = await runFor(storeId, ids.abandoned_checkout as string, {
+      phone: '+919812345678',
+      cartId,
+    })
+    expect(await withStore(app, storeId, (tx) => growthExitCheck(tx, guest.run, guest.def))).toBe(
+      null,
+    )
+
+    // A guest checkout with only a phone, ordered from a second cart after the run started.
+    const [o] = await owner
+      .insert(order)
+      .values({ storeId, number: 1, phone: '98123 45678', subtotalPaise: 1, totalPaise: 1 })
+      .returning()
+    expect(
+      await withStore(app, storeId, (tx) => growthExitCheck(tx, guest.run, guest.def)),
+    ).toEqual({ status: 'converted', convertedOrderId: o?.id })
+  })
+
   it('treats only the opening COD WhatsApp as an order update', () => {
     const cod = automationTemplate('cod_confirmation')
     const m = mapAutomation({

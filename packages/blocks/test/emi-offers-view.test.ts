@@ -9,8 +9,9 @@ import {
   bankName,
   cheapestPlan,
   EMI_PAY_CHOICES,
+  emiBuyBlock,
+  emiBuyChoice,
   emiCheckoutHref,
-  emiPayChoice,
   formatRupees,
   planInterestPaise,
   planTotalPaise,
@@ -114,9 +115,9 @@ describe('EMI card and sheet', () => {
   })
 
   it('maps each provider to the way to pay checkout preselects', () => {
-    expect(emiPayChoice('snapmint')).toBe('snapmint')
-    expect(emiPayChoice('razorpay')).toBe('razorpay_emi')
-    expect(emiPayChoice('cashfree')).toBe('cashfree_emi')
+    expect(emiBuyChoice('snapmint', ['snapmint'])).toBe('snapmint')
+    expect(emiBuyChoice('razorpay', ['razorpay'])).toBe('razorpay_emi')
+    expect(emiBuyChoice('cashfree', ['cashfree'])).toBe('cashfree_emi')
     expect(emiCheckoutHref('razorpay_emi')).toBe('/checkout/start?pay=razorpay_emi')
     expect(EMI_PAY_CHOICES).toEqual(['snapmint', 'razorpay_emi', 'cashfree_emi'])
   })
@@ -264,5 +265,25 @@ describe('EMI card and sheet', () => {
     )
     expect(planInterestPaise(plan(3, 1, { ratePct: 0, noCost: true }))).toBe(0)
     expect(planInterestPaise(plan(3, 1))).toBeNull()
+  })
+})
+
+describe('Buy with EMI', () => {
+  it('asks checkout for the picked plan, else Snapmint alone, else Razorpay card EMI', () => {
+    expect(emiBuyChoice('snapmint', ['snapmint', 'razorpay'])).toBe('snapmint')
+    expect(emiBuyChoice('razorpay', ['snapmint', 'razorpay'])).toBe('razorpay_emi')
+    expect(emiBuyChoice(null, ['snapmint'])).toBe('snapmint')
+    expect(emiBuyChoice(null, ['snapmint', 'razorpay'])).toBe('razorpay_emi')
+    expect(emiBuyChoice(null, ['snapmint', 'cashfree'])).toBe('cashfree_emi')
+    expect(emiBuyChoice(null, [])).toBeNull()
+  })
+
+  it('is off for the same reasons as Buy it now; a pre-order still buys', () => {
+    const base = { launching: false, pricePaise: 100_00, purchasable: true }
+    expect(emiBuyBlock(base)).toBeNull()
+    expect(emiBuyBlock({ ...base, notSoldHere: true })).toBe('notSoldHere')
+    expect(emiBuyBlock({ ...base, launching: true })).toBe('launching')
+    expect(emiBuyBlock({ ...base, pricePaise: null })).toBe('priceComingSoon')
+    expect(emiBuyBlock({ ...base, purchasable: false })).toBe('soldOut')
   })
 })

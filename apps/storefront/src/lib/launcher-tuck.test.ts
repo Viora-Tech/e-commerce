@@ -24,10 +24,14 @@ describe('nextTucked', () => {
 })
 
 describe('plain page chat button on a phone', () => {
-  it('shrinks to 2.75rem and tucks with the same numbers as the React launcher', () => {
+  it('shrinks to a 3rem icon near the corner and tucks with the same numbers as the React launcher', () => {
     const html = chatLauncherHtml({ ...DEFAULT_INBOX_WIDGET, horizontal: 'left' })
-    expect(html).toContain(`@media ${PHONE_QUERY}{#wc-chat{height:2.75rem!important`)
-    expect(html).toContain('left:0.75rem!important')
+    expect(PHONE_QUERY).toBe('(max-width: 47.99rem)')
+    expect(html).toContain(
+      `@media ${PHONE_QUERY}{:root{--wc-chat-edge:0.75rem}#wc-chat{height:3rem!important`,
+    )
+    expect(html).toContain('left:calc(0.75rem + env(safe-area-inset-left))!important')
+    expect(html).toContain('bottom:calc(var(--wc-chat-bottom, var(--wc-chat-edge, 1rem) + env(')
     expect(html).toContain('.is-tucked')
     const spec = chatModuleSpec(DEFAULT_INBOX_WIDGET, 'Waimers')
     expect(spec.config).toMatchObject({

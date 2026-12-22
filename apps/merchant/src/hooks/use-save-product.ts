@@ -3,7 +3,7 @@ import { api } from '@/lib/api'
 import { isQueued, isUnsure } from '@/lib/api-error'
 import { errorMessage } from '@/lib/auth-api'
 import type { Settled } from '@/lib/product-draft'
-import { type ProductChanges, priceRows, type StockReason } from '@/lib/product-edit'
+import { type ProductChanges, priceRows, productPatch, type StockReason } from '@/lib/product-edit'
 import { refreshProducts } from './use-products'
 
 type SaveInput = {
@@ -26,7 +26,7 @@ export type SaveResult = {
 class Refused extends Error {}
 
 /**
- * Saves the product page: the prices that moved (all of them or none), then the switch, then each
+ * Saves the product page: the prices that moved (all of them or none), then the name and the switch, then each
  * stock change as its own logged adjustment. It stops at the first refusal; what was saved before
  * it stays saved and is said so.
  */
@@ -40,7 +40,12 @@ export function useSaveProduct() {
     setBusy(true)
     const { changes, productId, reason, locationId } = input
     const result: SaveResult = {
-      settled: { live: changes.live === null, prices: changes.prices.length === 0, stock: [] },
+      settled: {
+        title: changes.title === null,
+        live: changes.live === null,
+        prices: changes.prices.length === 0,
+        stock: [],
+      },
       queued: false,
       unsureStock: null,
       failed: null,
@@ -61,9 +66,11 @@ export function useSaveProduct() {
         })
         result.settled.prices = true
       }
-      const { live } = changes
-      if (live !== null) {
-        await step(() => api.products.update({ id: productId, status: live ? 'active' : 'draft' }))
+      // The name and the switch are one patch of the product, so they land together.
+      const patch = productPatch(productId, changes)
+      if (patch) {
+        await step(() => api.products.update(patch))
+        result.settled.title = true
         result.settled.live = true
       }
       for (const { variantId, delta } of locationId ? changes.stock : []) {

@@ -36,11 +36,15 @@ export default [
     },
     badges: {
       replaced: 'बदला गया',
-      replacedPart: (n, of) => `${of} में से ${n} बदला गया`,
       exchanged: 'एक्सचेंज हुआ',
       exchangedPart: (n, of) => `${of} में से ${n} एक्सचेंज हुआ`,
       open: { return: 'रिटर्न', exchange: 'एक्सचेंज', warranty: 'वारंटी क्लेम' },
       free: 'मुफ़्त रिप्लेसमेंट',
+    },
+    replacement: {
+      label: 'रिप्लेसमेंट',
+      on: (n, day) => `#${n} · ${day}`,
+      notSent: '· अभी नहीं भेजा',
     },
     challan: {
       title: 'डिलीवरी चालान अभी नहीं बना',

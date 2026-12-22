@@ -5,7 +5,7 @@ import { orderRequestsContent } from '@/data/order-requests'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'
 import type { OrderDetail } from './order-detail-types'
-import { type LineMarks, requestMarks } from './order-requests'
+import { type LineMarks, NO_MARKS, requestMarks } from './order-requests'
 import type { ReplacementView } from './use-order-replacement'
 import type { OrderReturns } from './use-order-returns'
 
@@ -22,8 +22,8 @@ type OrderLineNotesProps = {
 }
 
 /**
- * Gives every product list on the order page its badges and notes: "Replaced" over "New one sent
- * in #2624" on the old order, "Free replacement" over "For #2287" on the new one, so the packer
+ * Gives every product list on the order page its badges and notes: on the old order a replaced
+ * product is crossed out with a "Replacement" row under it linking #2624, "Free replacement" over "For #2287" on the new one, so the packer
  * knows why it is ₹0.
  */
 export default function OrderLineNotes({
@@ -49,10 +49,11 @@ export default function OrderLineNotes({
     }
     for (const l of order.lines) {
       if (l.unitPricePaise !== 0) continue
-      const own = all[l.id]
+      const own = all[l.id] ?? NO_MARKS
       all[l.id] = {
-        badges: [{ text: copy.badges.free, tone: 'info' }, ...(own?.badges ?? [])],
-        notes: [free, ...(own?.notes ?? [])],
+        ...own,
+        badges: [{ text: copy.badges.free, tone: 'info' }, ...own.badges],
+        notes: [free, ...own.notes],
       }
     }
     return all

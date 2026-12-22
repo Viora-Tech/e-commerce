@@ -58,6 +58,11 @@ export function tapHaptic(): void {
   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined)
 }
 
+/** The faint tick of a picker: another tab or filter is now open. Only on a real change. */
+export function selectHaptic(): void {
+  Haptics.selectionAsync().catch(() => undefined)
+}
+
 /** Felt without looking at the screen: a box is on the list, or this one is not right. */
 export function answerHaptic(good: boolean): void {
   const { Success, Warning } = Haptics.NotificationFeedbackType

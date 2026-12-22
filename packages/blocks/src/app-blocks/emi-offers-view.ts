@@ -64,8 +64,46 @@ const PAY_CHOICE_OF: Record<EmiProviderId, EmiPayChoice> = {
 }
 
 /** What checkout preselects for a provider's plan. */
-export function emiPayChoice(provider: EmiProviderId): EmiPayChoice {
+function emiPayChoice(provider: EmiProviderId): EmiPayChoice {
   return PAY_CHOICE_OF[provider]
+}
+
+/**
+ * The way to pay "Buy with EMI" asks checkout for (owner, 22 Dec 2026): the picked plan's
+ * provider (Snapmint for a plan under EMI on UPI); with none picked, Snapmint when it is the only
+ * provider, else Razorpay's card EMI (the bank is chosen in Razorpay's window), else the first one.
+ */
+export function emiBuyChoice(
+  picked: EmiProviderId | null | undefined,
+  providers: readonly EmiProviderId[],
+): EmiPayChoice | null {
+  if (picked) return emiPayChoice(picked)
+  if (providers.length === 0) return null
+  if (providers.every((p) => p === 'snapmint')) return 'snapmint'
+  if (providers.includes('razorpay')) return 'razorpay_emi'
+  const first = providers.find((p) => p !== 'snapmint') ?? providers[0]
+  return first ? emiPayChoice(first) : null
+}
+
+/** Why "Buy with EMI" is off for the picked variant, as Buy it now says it; null: it can buy. */
+export type EmiBuyBlock = 'notSoldHere' | 'launching' | 'priceComingSoon' | 'soldOut'
+
+/**
+ * The same rules as the buy buttons (`product-buy-buttons.tsx`): not sold in the shopper's
+ * market, a drop not out yet, no price yet, or nothing left to sell. A pre-order still buys
+ * (`purchasable` counts the pre-order room), as its Pre-order button does.
+ */
+export function emiBuyBlock(state: {
+  notSoldHere?: boolean | null | undefined
+  launching: boolean
+  pricePaise: number | null | undefined
+  purchasable: boolean | null | undefined
+}): EmiBuyBlock | null {
+  if (state.notSoldHere) return 'notSoldHere'
+  if (state.launching) return 'launching'
+  if (state.pricePaise == null) return 'priceComingSoon'
+  if (!state.purchasable) return 'soldOut'
+  return null
 }
 
 /**

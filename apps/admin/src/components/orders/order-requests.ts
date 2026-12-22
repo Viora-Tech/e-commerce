@@ -16,8 +16,22 @@ export type LineNote = { text: string; link: string; after: string; href: string
 /** A badge beside a product's name. */
 export type LineBadge = { text: string; tone: ChipTone }
 
-/** All a product shows about its returns and replacements. */
-export type LineMarks = { badges: LineBadge[]; notes: LineNote[] }
+/** The new item sent for a replaced product: how many, and the new order ("#2624 · 21 Dec"). */
+export type LineReplacement = { quantity: number; link: string; after: string; href: string }
+
+/**
+ * All a product shows about its returns and replacements. `struck`: every piece of it was replaced,
+ * so the old item is crossed out and its replacement rows sit under it.
+ */
+export type LineMarks = {
+  badges: LineBadge[]
+  notes: LineNote[]
+  replacements: LineReplacement[]
+  struck: boolean
+}
+
+/** A product with nothing to show. */
+export const NO_MARKS: LineMarks = { badges: [], notes: [], replacements: [], struck: false }
 
 type OpenKind = Exclude<OrderReturn['kind'], 'rto'>
 
@@ -36,6 +50,23 @@ export function oldItemText(r: OrderReturn, copy: Copy, fmt: Day): string {
   return state ? `${back}, ${state}` : back
 }
 
+/** The replacement row's link: the new order and the day it was sent, else that it is not sent. */
+function replacementOf(
+  made: NonNullable<OrderReturn['newOrder']>,
+  quantity: number,
+  copy: Copy,
+  fmt: Day,
+): LineReplacement {
+  const { on, notSent } = copy.replacement
+  const sent = Boolean(made.parcel || made.sentAt)
+  return {
+    quantity,
+    link: made.sentAt ? on(made.number, fmt.pattern(made.sentAt, SHORT)) : `#${made.number}`,
+    after: sent ? '' : notSent,
+    href: routes.orders.detail(made.id),
+  }
+}
+
 /** The new item's order, and when it was sent: by courier, or marked fulfilled by hand. */
 function newOrderNote(made: NonNullable<OrderReturn['newOrder']>, copy: Copy, fmt: Day): LineNote {
   const { sent, notSent } = copy.notes
@@ -50,24 +81,30 @@ function newOrderNote(made: NonNullable<OrderReturn['newOrder']>, copy: Copy, fm
 
 type Pieces = { of: number; replaced: number; exchanged: number; open: Set<OpenKind> }
 
-/** One badge per outcome: a claim covers one piece, so two claims on one line add up. */
+/**
+ * One badge per outcome: a claim covers one piece, so two claims on one line add up. A replaced
+ * piece has no badge: it shows as its own "Replacement" row under the crossed-out item.
+ */
 function badgesOf(p: Pieces, { badges }: Copy): LineBadge[] {
   const done = (n: number, all: string, part: (n: number, of: number) => string): LineBadge[] =>
     n > 0 ? [{ text: n < p.of ? part(n, p.of) : all, tone: 'success' }] : []
   return [
-    ...done(p.replaced, badges.replaced, badges.replacedPart),
     ...done(p.exchanged, badges.exchanged, badges.exchangedPart),
     ...[...p.open].map((k): LineBadge => ({ text: badges.open[k], tone: 'attention' })),
   ]
 }
 
-/** What the old order's products carry: replaced or swapped, else the request still open. */
+/**
+ * What the old order's products carry: a replacement row per new item (the old one crossed out once
+ * every piece is replaced), a swap badge and note, else the request still open.
+ */
 export function requestMarks(
   returns: readonly OrderReturn[],
   copy: Copy,
   fmt: Day,
 ): Record<string, LineMarks> {
   const notes: Record<string, LineNote[]> = {}
+  const sent: Record<string, LineReplacement[]> = {}
   const pieces: Record<string, Pieces> = {}
   for (const r of returns) {
     if (!r.newOrder && !OPEN.has(r.status)) continue
@@ -75,8 +112,13 @@ export function requestMarks(
       const p = pieces[l.id] ?? { of: l.quantity, replaced: 0, exchanged: 0, open: new Set() }
       pieces[l.id] = p
       let note: LineNote
+      if (r.newOrder && r.kind !== 'exchange') {
+        p.replaced += l.returnQuantity
+        sent[l.id] = [...(sent[l.id] ?? []), replacementOf(r.newOrder, l.returnQuantity, copy, fmt)]
+        continue
+      }
       if (r.newOrder) {
-        p[r.kind === 'exchange' ? 'exchanged' : 'replaced'] += l.returnQuantity
+        p.exchanged += l.returnQuantity
         note = newOrderNote(r.newOrder, copy, fmt)
       } else {
         if (r.kind !== 'rto') p.open.add(r.kind)
@@ -95,7 +137,12 @@ export function requestMarks(
   return Object.fromEntries(
     Object.entries(pieces).map(([id, p]) => [
       id,
-      { badges: badgesOf(p, copy), notes: notes[id] ?? [] },
+      {
+        badges: badgesOf(p, copy),
+        notes: notes[id] ?? [],
+        replacements: sent[id] ?? [],
+        struck: p.replaced >= p.of,
+      },
     ]),
   )
 }

@@ -70,6 +70,14 @@ export default function ProductSaveSheet({
     >
       <TrayCard>
         <ScrollView className="max-h-60" contentContainerClassName="gap-3">
+          {changes.title ? (
+            // A name is too long for "before → after" on one line: the new one leads.
+            <ChangeLine
+              name={changes.title.to}
+              what={fill(copy.was, { name: changes.title.from })}
+              change={copy.name}
+            />
+          ) : null}
           {changes.live === null ? null : (
             <ChangeLine
               name={product.title}

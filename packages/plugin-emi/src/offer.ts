@@ -214,6 +214,8 @@ export type EmiPaymentsView = {
   enabled: string[]
   methods?: CheckoutMethod[] | undefined
   providers?: Record<string, Record<string, string>> | undefined
+  /** The checkout's price change per way to pay; a positive one is a fee. */
+  adjustments?: Record<string, { value: number }> | undefined
 }
 
 /**
@@ -302,8 +304,15 @@ export function emiOffersConfig(
         minPaise: settings.razorpay.minOrderPaise,
       }
     }
-    if (id === 'snapmint')
-      return { id, terms: snapmintTerms, minPaise: settings.snapmint.minOrderPaise }
+    if (id === 'snapmint') {
+      const fee = (payments.adjustments?.snapmint?.value ?? 0) > 0
+      return {
+        id,
+        terms: snapmintTerms,
+        minPaise: settings.snapmint.minOrderPaise,
+        ...(fee ? { fee } : {}),
+      }
+    }
     return { id }
   })
   return {

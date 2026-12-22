@@ -67,6 +67,9 @@ export function useProductEditor(
 
   const setLive = (live: boolean) => setDraft((d) => ({ ...d, live }))
 
+  /** The name typed in the name sheet; the saved name again takes the change back out. */
+  const setTitle = (title: string) => setDraft((d) => ({ ...d, title: title.trim() }))
+
   const discard = () => setDraft(EMPTY_DRAFT)
 
   const ask = () => {
@@ -97,9 +100,12 @@ export function useProductEditor(
     }
     setSent(null)
     const why = result.failed.message || copy.noAnswer
-    const { live, prices, stock } = result.settled
+    const { title, live, prices, stock } = result.settled
     const someSaved =
-      stock.length > 0 || (live && changes.live !== null) || (prices && changes.prices.length > 0)
+      stock.length > 0 ||
+      (title && changes.title !== null) ||
+      (live && changes.live !== null) ||
+      (prices && changes.prices.length > 0)
     setError(someSaved ? fill(copy.page.partlySaved, { reason: why }) : why)
   }
 
@@ -112,6 +118,7 @@ export function useProductEditor(
     setPrice,
     setDelta,
     setLive,
+    setTitle,
     discard,
     busy: saving.busy,
     sheet: {

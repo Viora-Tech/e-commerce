@@ -61,7 +61,7 @@ type SnapmintCall = {
   path: string
   query?: Record<string, string> | undefined
   body?: unknown
-  /** Override the default timeout (the visibility check gives up after 1.5 s). */
+  /** Override the default timeout (the visibility check gives up after 5 s). */
   timeoutMs?: number | undefined
   /**
    * Bearer merchant token by default; `basic` is `base64(mid:merchantKey)` (Visibility V2);

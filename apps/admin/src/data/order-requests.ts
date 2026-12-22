@@ -37,11 +37,16 @@ export const orderRequestsContent = {
   /** The badges beside a product's name. */
   badges: {
     replaced: 'Replaced',
-    replacedPart: (n: number, of: number) => `${n} of ${of} replaced`,
     exchanged: 'Exchanged',
     exchangedPart: (n: number, of: number) => `${n} of ${of} exchanged`,
     open: { return: 'Return', exchange: 'Exchange', warranty: 'Warranty claim' },
     free: 'Free replacement',
+  },
+  /** The row under a replaced product, for the new item: "Replacement · #2624 · 21 Dec". */
+  replacement: {
+    label: 'Replacement',
+    on: (n: number, day: string) => `#${n} · ${day}`,
+    notSent: '· not sent yet',
   },
   challan: {
     title: 'No delivery challan yet',

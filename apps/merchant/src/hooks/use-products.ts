@@ -88,6 +88,15 @@ export function useSetLive() {
   })
 }
 
+/**
+ * Deletes a product as the web admin does: one that was ever ordered, carted or reviewed is
+ * archived instead. The page leaves first and then reads the lists again (`refreshProducts`), so
+ * it never shows "not here any more" for a moment.
+ */
+export function useDeleteProduct() {
+  return useMutation({ mutationFn: (id: string) => api.products.delete({ id }) })
+}
+
 /** Everything that shows a product or a stock count is read again. */
 export async function refreshProducts(): Promise<void> {
   await Promise.all([

@@ -48,8 +48,10 @@ export type SnapmintConfig = {
   mode: 'test' | 'live'
 }
 
-/** The visibility check gives up this fast; checkout then shows Snapmint (fail open). */
-export const SNAPMINT_VISIBILITY_TIMEOUT_MS = 1_500
+/** The visibility check gives up after this; checkout then shows Snapmint (fail open). It runs in
+ * the background while the shopper fills in the form, so waiting longer slows nothing: live
+ * answers took over 1.5 s (22 Dec 2026), and every one was lost at the old limit. */
+export const SNAPMINT_VISIBILITY_TIMEOUT_MS = 5_000
 
 /** Snapmint's merchant refund id: ours, letters and digits (no length rule is documented). */
 const REFUND_ID_MAX_LEN = 40
@@ -260,7 +262,7 @@ export class SnapmintProvider implements PaymentProvider {
 
   /**
    * Visibility V2: whether Snapmint would offer this shopper EMI at all (order value capped at
-   * ₹10,000 as before). Throws when there is no answer: an error, 1.5 s without one, a shape we
+   * ₹10,000 as before). Throws when there is no answer: an error, 5 s without one, a shape we
    * do not know, or a server IP Snapmint has not allow-listed. The caller logs it and lets the
    * shopper try (fail open): the lender still decides on its own page.
    */

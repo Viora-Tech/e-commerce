@@ -9,6 +9,7 @@ import { lenderBlockContent } from '@/data/checkout-lender'
 import { methodView, takesUpi } from '@/lib/checkout-preview'
 import { PAYMENT_LOGOS, type PaymentLogoName } from '@/lib/payment-logos'
 import type { CheckoutMethod } from '@/lib/payments'
+import { snapmintBadge } from '@/lib/snapmint-badge'
 
 type PaymentMethodsProps = {
   /** Already in checkout order: UPI first, cash on delivery last. */
@@ -131,7 +132,7 @@ export default function PaymentMethods({
                     ) : null}
                     {m.id === 'snapmint' && !blocked ? (
                       <span className="flex h-6 items-center rounded-[0.375rem] bg-ck-accent-lift px-2 text-[0.75rem] font-semibold text-ck-accent-ink">
-                        {content.methods.snapmintBadge}
+                        {snapmintBadge(m.adjustment)}
                       </span>
                     ) : null}
                     {m.test ? (

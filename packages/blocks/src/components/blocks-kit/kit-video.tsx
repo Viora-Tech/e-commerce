@@ -1,3 +1,4 @@
+import { InViewVideo } from '@commerce/blocks/parts'
 import { blocksKitContent as copy } from '../../data/blocks-kit'
 import { type SizedImage, sizedCopy } from '../../sized-copy'
 import { cx } from '../../slot-types'
@@ -96,15 +97,23 @@ export default function KitVideo({
 
   // Render logic
   const phone = PLAIN_URL.test(mobileSrc) ? mobileSrc : null
+  const look = cx(
+    'block w-full rounded-(--radius) bg-(--muted)',
+    fit === 'contain' ? 'object-contain' : 'object-cover',
+    RATIO[ratio] ?? '',
+  )
+  const sources = (
+    <>
+      {phone ? <source src={phone} media="(max-width: 749px)" /> : null}
+      <source src={src} />
+    </>
+  )
 
-  return (
+  // The first hero starts with the page; any other clip loads and plays only once on screen.
+  return priority ? (
     <video
       data-block-id={id}
-      className={cx(
-        'block w-full rounded-(--radius) bg-(--muted)',
-        fit === 'contain' ? 'object-contain' : 'object-cover',
-        RATIO[ratio] ?? '',
-      )}
+      className={look}
       poster={posterUrl}
       aria-label={poster?.alt || undefined}
       autoPlay={autoplay}
@@ -112,10 +121,22 @@ export default function KitVideo({
       loop={autoplay && loop}
       playsInline
       controls={controls}
-      preload={priority ? 'auto' : 'metadata'}
+      preload="auto"
     >
-      {phone ? <source src={phone} media="(max-width: 749px)" /> : null}
-      <source src={src} />
+      {sources}
     </video>
+  ) : (
+    <InViewVideo
+      data-block-id={id}
+      className={look}
+      poster={posterUrl}
+      aria-label={poster?.alt || undefined}
+      autoplay={autoplay}
+      loop={autoplay && loop}
+      playsInline
+      controls={controls}
+    >
+      {sources}
+    </InViewVideo>
   )
 }

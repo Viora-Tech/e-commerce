@@ -12,11 +12,13 @@ type VariantPart = Pick<
   'id' | 'title' | 'pricePaise' | 'mrpPaise' | 'onHand' | 'trackInventory' | 'components'
 >
 /** The part of a product the edits are worked out from. */
-export type EditableProduct = Pick<ProductDetail, 'status'> & { variants: VariantPart[] }
+export type EditableProduct = Pick<ProductDetail, 'status' | 'title'> & { variants: VariantPart[] }
 
 export type PriceField = 'price' | 'mrp'
 
 export type ProductDraft = {
+  /** A new name; left out when it was not changed. Never empty: the name sheet will not take it. */
+  title?: string
   /** On the store or not; left out when the switch was not moved. */
   live?: boolean
   /** Typed text by variant id. */
@@ -39,6 +41,8 @@ export type PriceProblem = { variantId: string; field: PriceField; key: PricePro
 export type PriceProblemKey = 'notAmount' | 'needPrice' | 'mrpBelow'
 
 export type ProductChanges = {
+  /** The new name, or null when it stays. */
+  title: { from: string; to: string } | null
   live: boolean | null
   prices: PriceChange[]
   stock: StockChange[]
@@ -94,8 +98,11 @@ export function productChanges(product: EditableProduct, draft: ProductDraft): P
   })
   const isLive = product.status === 'active'
   const live = draft.live === undefined || draft.live === isLive ? null : draft.live
-  const count = prices.length + stock.length + (live === null ? 0 : 1)
-  return { live, prices, stock, problems, count }
+  const typedName = draft.title?.trim()
+  const title =
+    typedName && typedName !== product.title ? { from: product.title, to: typedName } : null
+  const count = prices.length + stock.length + (live === null ? 0 : 1) + (title ? 1 : 0)
+  return { title, live, prices, stock, problems, count }
 }
 
 /** `products.bulkEdit` rows with only the prices that moved, one row per variant. */
@@ -108,6 +115,20 @@ export function priceRows(prices: PriceChange[]) {
     rows.set(p.variantId, row)
   }
   return [...rows].map(([variantId, variant]) => ({ variantId, variant }))
+}
+
+/**
+ * The name and the switch as one `products.update` patch, or null when neither moved. Only what
+ * moved is sent, so a status changed on the web meanwhile stays.
+ */
+export function productPatch(id: string, changes: Pick<ProductChanges, 'title' | 'live'>) {
+  const { title, live } = changes
+  if (title === null && live === null) return null
+  return {
+    id,
+    ...(title ? { title: title.to } : {}),
+    ...(live === null ? {} : { status: live ? ('active' as const) : ('draft' as const) }),
+  }
 }
 
 export type StockReason = 'received' | 'returned' | 'damaged' | 'theft' | 'correction'

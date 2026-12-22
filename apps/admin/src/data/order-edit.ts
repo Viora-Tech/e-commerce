@@ -24,6 +24,17 @@ export const orderCancelContent = {
   refundHeading: 'Refund payment',
   later: 'Later',
   laterHint: 'Nothing goes back now. You can refund from the payment card any time.',
+  /** "Keep a cancellation charge" (owner, 22 Dec 2026): part stays, the rest goes back. */
+  charge: {
+    toggle: 'Keep a cancellation charge',
+    hint: 'Keep part of the payment and refund the rest.',
+    percent: 'Percent',
+    amount: 'Amount',
+    percentLabel: 'Charge in percent',
+    amountLabel: 'Charge in rupees',
+    split: (keep: string, refund: string) => `Keep ${keep} · Refund ${refund}`,
+    invalid: (total: string) => `Enter a charge above zero and below ${total}`,
+  },
   noExpiry: 'No expiry date',
   addExpiry: 'Add expiry date',
   expiryLabel: 'Last day the credit can be used',
@@ -100,6 +111,8 @@ export const orderEditContent = {
     'Add or remove items, add a custom item, change quantities, prices, shipping or discount. Nothing changes until you review and update.',
   items: 'Items',
   search: 'Search products to add',
+  /** Opens the product picker, same as on draft orders. */
+  browse: 'Browse',
   searching: 'Searching…',
   noResults: 'No products match',
   quantity: 'Quantity',

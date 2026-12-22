@@ -1,3 +1,4 @@
+import { InViewVideo } from '@commerce/blocks/parts'
 import { customSectionsContent as copy } from '../../data/custom-sections'
 import { safeVideoFile, videoEmbedUrl } from '../../video-url'
 import VideoEmbed from '../video-embed'
@@ -45,15 +46,13 @@ export default function VideoElement({
           />
         ) : null}
         {file ? (
-          <video
+          <InViewVideo
             src={file}
             poster={poster?.url || undefined}
             controls
-            autoPlay={autoplay}
-            muted={autoplay}
+            autoplay={autoplay}
             playsInline={autoplay}
             loop={loop}
-            preload="metadata"
             className="absolute inset-0 size-full object-cover"
           />
         ) : null}

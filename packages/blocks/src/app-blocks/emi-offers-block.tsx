@@ -5,7 +5,7 @@ import Icon from '../components/icon'
 import { emiOffersContent as copy } from '../data/emi-offers'
 import EmiOfferCards from './emi-offer-cards'
 import type { EmiBuy, EmiDealItem, EmiOffersContext, EmiPayChoice } from './emi-offers-types'
-import { emiCheckoutHref, formatRupees } from './emi-offers-view'
+import { type EmiBuyBlock, emiCheckoutHref, formatRupees } from './emi-offers-view'
 import EmiSheet from './emi-sheet'
 import { type EmiSheetTabId, type EmiTabId, emiCards, tabFor } from './emi-sheet-view'
 
@@ -13,10 +13,12 @@ type EmiOffersBlockProps = {
   context: EmiOffersContext | null | undefined
   /**
    * Buys the selected variant (the product page's buy box passes it while the variant can be
-   * bought). With it, the sheet's foot has "Buy with this plan", which checks out that item alone
+   * bought). With it, the sheet's foot has "Buy with EMI", which checks out that item alone
    * with that way to pay picked (`?pay=`); without it the sheet only shows the plans.
    */
   onBuy?: EmiBuy | undefined
+  /** Why the selected variant cannot be bought: "Buy with EMI" shows, turned off, with it. */
+  buyBlocked?: EmiBuyBlock | null | undefined
   /**
    * `cards`: the product page's banner, card EMI line and offers line. `line`: one line, "or ₹X/month
    * with EMI · View plans", for the cart and checkout's payment step.
@@ -70,6 +72,7 @@ function closeAnimated(dialog: HTMLDialogElement | null): void {
 export default function EmiOffersBlock({
   context,
   onBuy,
+  buyBlocked = null,
   layout = 'cards',
   title = null,
   deals = NO_DEALS,
@@ -182,6 +185,7 @@ export default function EmiOffersBlock({
               focus={focus}
               deals={deals}
               onChoose={onBuy ? handleChoose : undefined}
+              buyBlocked={buyBlocked}
               busy={busy}
               failed={failed}
             />

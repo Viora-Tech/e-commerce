@@ -1024,7 +1024,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'products.setVariantImages':
     "Set one variant's images in order (first = the variant's main image); a file not yet in the product's gallery is added to it.",
   'products.stats': 'Tiles above the list.',
-  'products.update': 'Small patches from the list page (bulk status).',
+  'products.update':
+    'Small patches: the list page (bulk status) and the phone app (name, on the store).',
   'products.updateVariant':
     'Patch one variant: price, MRP, SKU, units on hand (onHand, before what orders hold is taken off; inventory.edit changes what is available), hide it on the storefront (hiddenOnStore), or say whether i…',
   'purchaseDocuments.apply': 'Apply what the merchant ticked on the review screen.',

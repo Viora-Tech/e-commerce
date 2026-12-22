@@ -1,4 +1,5 @@
 import { Text, View } from 'react-native'
+import { TABULAR } from '@/lib/theme'
 
 type MoneyLineProps = { label: string; value: string; strong?: boolean }
 
@@ -13,6 +14,7 @@ export default function MoneyLine({ label, value, strong = false }: MoneyLinePro
         {label}
       </Text>
       <Text
+        style={TABULAR}
         className={
           strong
             ? 'font-body-semibold text-stat tracking-name text-ink'

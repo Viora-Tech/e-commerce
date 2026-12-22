@@ -89,6 +89,22 @@ export const productsHi: Overlay<typeof productsCopy> = {
     stay: 'बदलना जारी रखें',
     leave: 'जाएं',
   },
+  name: {
+    action: 'नाम बदलें',
+    title: 'नाम बदलें',
+    body: 'सेव करने पर ग्राहकों को नया नाम दिखेगा। इसका वेब लिंक वही रहेगा।',
+    field: 'नाम',
+    placeholder: 'वायरलेस माउस, काला',
+    confirm: 'यह नाम रखें',
+  },
+  remove: {
+    action: 'प्रोडक्ट मिटाएं',
+    title: '{name} मिटाएं?',
+    body: 'यह वापस नहीं होगा। अगर इसका कभी ऑर्डर आया है, तो यह मिटने की जगह आर्काइव होगा: स्टोर से हट जाएगा और आपके ऑर्डर के रिकॉर्ड में रहेगा।',
+    confirm: 'मिटाएं',
+    archived:
+      '{name} मिटाया नहीं, आर्काइव किया गया: इसके ऑर्डर हैं, इसलिए यह ऑर्डर के रिकॉर्ड के लिए रखा गया है।',
+  },
   stock: {
     scan: 'स्कैन करके जोड़ें',
     title: 'स्टॉक',
@@ -114,6 +130,8 @@ export const productsHi: Overlay<typeof productsCopy> = {
     price: 'बेचने की कीमत',
     mrp: 'MRP',
     stock: 'स्टॉक',
+    name: 'नाम',
+    was: 'पहले: {name}',
     none: 'नहीं है',
     change: '{from} → {to}',
     stockChange: '{delta} · {from} → {to}',

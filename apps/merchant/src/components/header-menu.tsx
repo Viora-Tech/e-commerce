@@ -15,6 +15,8 @@ export type HeaderMenuItem = {
   key: string
   icon: LucideIcon
   label: string
+  /** It deletes or stops something: shown in red. */
+  red?: boolean
   onPress: () => void
 }
 
@@ -56,7 +58,13 @@ export default function HeaderMenu({ title, items }: HeaderMenuProps) {
         </Text>
         <TrayCard inset="list">
           {items.map((i) => (
-            <MenuItem key={i.key} icon={i.icon} label={i.label} onPress={handlePick(i.onPress)} />
+            <MenuItem
+              key={i.key}
+              icon={i.icon}
+              label={i.label}
+              red={i.red}
+              onPress={handlePick(i.onPress)}
+            />
           ))}
         </TrayCard>
         <PillButton label={copy.close} tone="light" onPress={() => setOpen(false)} />
