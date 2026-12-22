@@ -128,6 +128,7 @@
     "./fulfillment-orders": "./src/order/fulfillment-orders.ts",
     "./parcel-join": "./src/order/parcel-join.ts",
     "./returns": "./src/returns/policy.ts",
+    "./claim-messages": "./src/returns/claim-message-rules.ts",
     "./offer-policies": "./src/seo/offer-policies.ts",
     "./return-reasons": "./src/returns/reasons.ts",
     "./cod-rto": "./src/cod-rto/client.ts",

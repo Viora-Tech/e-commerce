@@ -20,6 +20,7 @@ import { cartUpsellRouter } from './cart-upsell'
 import { catalogsRouter } from './catalogs'
 import { chatwootRouter } from './chatwoot'
 import { checkoutSettingsRouter } from './checkout-settings'
+import { claimMessagesRouter } from './claim-messages'
 import { codRtoRouter } from './cod-rto'
 import { collectionsRouter } from './collections'
 import { companiesRouter } from './companies'
@@ -122,6 +123,7 @@ export const appRouter = {
   orders: ordersRouter,
   returns: returnsRouter,
   aftercare: aftercareRouter,
+  claimMessages: claimMessagesRouter,
   serials: serialsRouter,
   shipments: shipmentsRouter,
   shipping: shippingRouter,

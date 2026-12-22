@@ -48,6 +48,7 @@ const REASONS: Partial<Record<TemplateId, Reason>> = {
   return_received: returned,
   return_refunded: returned,
   return_exchanged: returned,
+  claim_message: (s) => `You get this email because you made a warranty claim at ${s}.`,
   staff_new_order: team,
   staff_daily_summary: team,
   staff_seo_weekly: (s) =>

@@ -37,6 +37,7 @@ import { SPLIT_TENDER_PROVIDERS } from '../payments/split-tender'
 import { balanceOwed } from '../preorder/balance'
 import { balanceUrl, thankYouUrl } from '../preorder/balance-link'
 import { parsePreorderStoreSettings } from '../preorder/store-settings'
+import { claimPageUrl } from '../returns/claim-messages'
 import { returnTemplateData } from '../returns/notify'
 import { parseReturnPolicy } from '../returns/policy'
 import { storeNotificationChannels } from '../sender-email/channels'
@@ -608,6 +609,12 @@ export async function deliverNotification(
   // A return message lists the items going back, not the whole order.
   const returned = input.returnId ? await returnTemplateData(ctx, input.returnId) : null
   if (input.template.startsWith('return_') && !returned) return []
+  // A claim thread message: the button opens the customer's claim page.
+  if (input.template === 'claim_message') {
+    if (!returned || !input.returnId) return []
+    const page = storefrontUrl ? await claimPageUrl(ctx, input.returnId, storefrontUrl) : null
+    if (page) actionUrl = page
+  }
   // refund_issued reports one specific refund's amount and method.
   const refunded = input.refundId ? await refundTemplateData(ctx, input.refundId) : null
   if (input.template === 'refund_issued' && !refunded) return []

@@ -2,6 +2,7 @@
 import {
   address,
   brandClaim,
+  claimMessage,
   customer,
   order,
   orderLine,
@@ -77,6 +78,8 @@ export async function listReturns(ctx: StoreContext, filter: ReturnListFilter = 
         brandStatus: brandClaim.status,
         items: sql<number>`(select coalesce(sum(${returnRequestLine.quantity}), 0)::int from ${returnRequestLine} where ${returnRequestLine.returnRequestId} = ${returnRequest.id})`,
         valuePaise: sql<number>`(select coalesce(sum(${returnRequestLine.quantity} * ${orderLine.unitPricePaise}), 0)::int from ${returnRequestLine} join ${orderLine} on ${orderLine.id} = ${returnRequestLine.orderLineId} where ${returnRequestLine.returnRequestId} = ${returnRequest.id})`,
+        /** Customer replies on a claim's thread the team has not read yet (the list's dot). */
+        unreadMessages: sql<number>`(select count(*)::int from ${claimMessage} where ${claimMessage.claimId} = ${returnRequest.id} and ${claimMessage.author} = 'customer' and ${claimMessage.readByShopAt} is null)`,
       })
       .from(returnRequest)
       .innerJoin(order, eq(order.id, returnRequest.orderId))
@@ -103,6 +106,7 @@ export async function listReturns(ctx: StoreContext, filter: ReturnListFilter = 
       label: returnLabel(r.number),
       items: Number(r.items),
       valuePaise: Number(r.valuePaise),
+      unreadMessages: Number(r.unreadMessages),
     })),
     total: Number(total?.n ?? 0),
     page,

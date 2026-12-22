@@ -100,6 +100,11 @@ export type TemplateId =
   /** The exchange for a return became an order and will ship; `lines` are the new items. */
   | 'return_exchanged'
   /**
+   * The shop wrote on a warranty claim's thread (Orders → Returns → the claim → Messages):
+   * `custom.message` is the text, `actionUrl` the customer's claim page. Email only.
+   */
+  | 'claim_message'
+  /**
    * COD & RTO app: asks a cash on delivery shopper to confirm (or cancel) the order; `actionUrl`
    * is the confirm page. By WhatsApp when the store has it, email otherwise.
    */

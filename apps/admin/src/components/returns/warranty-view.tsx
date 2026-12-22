@@ -16,6 +16,7 @@ import AftercarePeopleCards from './aftercare-people-cards'
 import AftercareProgressCard from './aftercare-progress-card'
 import type { AftercareDetail, WarrantySide } from './aftercare-types'
 import BrandClaimCard from './brand-claim-card'
+import ClaimMessagesCard from './claim-messages-card'
 import ClaimSerialNotice from './claim-serial-notice'
 import ExchangeParcelsCard from './exchange-parcels-card'
 import type { ReturnDetail } from './return-types'
@@ -95,6 +96,7 @@ export default function WarrantyView({ detail: r, more, warranty }: WarrantyView
           {r.pickupMethod || more.newOrder || r.sentBackAt ? (
             <ExchangeParcelsCard detail={r} more={more} />
           ) : null}
+          <ClaimMessagesCard claimId={r.id} />
         </>
       }
       side={

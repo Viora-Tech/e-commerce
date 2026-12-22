@@ -313,6 +313,12 @@ export const ACTION_DOCS: Record<string, string> = {
   'chatwoot.settings.test': 'Reads the profile and inboxes with the saved token; creates nothing.',
   'checkoutSettings.phoneCode':
     "Whether this store can send the checkout's phone code now, and why not.",
+  'claimMessages.list':
+    "The thread, oldest first, with the claim's status changes between the messages.",
+  'claimMessages.markRead':
+    "The team saw the customer's replies: the dot in Orders → Returns goes away.",
+  'claimMessages.send':
+    'Write to the customer; they get an email with the message and a link to the claim.',
   'codRto.forOrder': "The order page's card.",
   'codRto.markConfirmed': '"Confirmed by phone": the merchant called the shopper.',
   'codRto.scoreOpen':

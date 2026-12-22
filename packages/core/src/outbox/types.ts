@@ -52,6 +52,8 @@ export type OutboxEventType =
   | 'return.refunded'
   /** A return's exchange draft became an order; `orderId` is that new order, `returnId` the return. */
   | 'return.exchanged'
+  /** The shop wrote on a warranty claim's thread; `custom.message` is the text, `returnId` the claim. */
+  | 'return.message_sent'
   /** A shipment came back to the merchant undelivered (RTO); an RTO task was opened on the order. */
   | 'order.rto'
   /** Staff held the order's fulfilment from the order page (#1011): no shipment until released. */
@@ -360,6 +362,7 @@ export const OUTBOX_NOTIFICATION_TEMPLATE: Record<OutboxEventType, TemplateId | 
   'return.received': 'return_received',
   'return.refunded': 'return_refunded',
   'return.exchanged': 'return_exchanged',
+  'return.message_sent': 'claim_message',
   // The merchant sees the RTO task on the order and in Shipments; the shopper is not emailed.
   'order.rto': null,
   'order.fulfillment_held': null,
@@ -468,6 +471,8 @@ export const REPEATABLE_OUTBOX_EVENTS: ReadonlySet<OutboxEventType> = new Set([
   'return.received',
   'return.refunded',
   'return.exchanged',
+  // Every message on a claim's thread is its own email.
+  'return.message_sent',
 ])
 
 /**
@@ -508,6 +513,7 @@ export const OUTBOX_APP_EVENT: Record<OutboxEventType, AppEvent | null> = {
   'return.received': null,
   'return.refunded': null,
   'return.exchanged': null,
+  'return.message_sent': null,
   'order.rto': 'order.rto',
   'order.fulfillment_held': null,
   'order.fulfillment_released': null,

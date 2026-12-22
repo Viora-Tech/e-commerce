@@ -12,6 +12,7 @@ export default defineConfig({
     './src/automation-schema.ts',
     './src/billing-schema.ts',
     './src/bug-report-schema.ts',
+    './src/claim-message-schema.ts',
     './src/cart-upsell-schema.ts',
     './src/channel-schema.ts',
     './src/delivery-schema.ts',

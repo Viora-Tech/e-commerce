@@ -1,0 +1,27 @@
+/** The Messages card on a warranty claim: the thread with the customer and the reply box. */
+export const claimMessagesContent = {
+  title: 'Messages',
+  intro: 'Write to the customer here. They get an email and can answer on their claim page.',
+  empty: 'No messages yet.',
+  you: 'Your team',
+  customer: 'Customer',
+  unread: (n: number) => (n === 1 ? '1 new reply' : `${n} new replies`),
+  label: 'Message to the customer',
+  placeholder: 'For example: We got your item and are testing it now.',
+  left: (n: number) => `${n} characters left`,
+  send: 'Send',
+  sending: 'Sending',
+  sent: 'Message sent. The customer gets an email.',
+  failed: 'The message was not sent. Try again.',
+  statuses: {
+    approved: 'Claim approved',
+    refused: 'Claim refused',
+    received: 'Item received',
+    repaired: 'Item repaired',
+    replaced: 'Replacement on its way',
+    refunded: 'Money sent back',
+    sent_back: 'Item sent back',
+    settled: 'Claim settled',
+    cancelled: 'Claim cancelled',
+  },
+}

@@ -2143,6 +2143,13 @@
       "when": 1799520000000,
       "tag": "0323_claim_links",
       "breakpoints": true
+    },
+    {
+      "idx": 306,
+      "version": "7",
+      "when": 1799420000000,
+      "tag": "0322_claim_message",
+      "breakpoints": true
     }
   ]
 }
