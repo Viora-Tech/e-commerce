@@ -9,7 +9,7 @@ import { currentCustomer } from '@/lib/customer-session'
 import { storeNameFor } from '@/lib/loyalty-view'
 import { pageShare } from '@/lib/page-share'
 import { returnsCookieOrder } from '@/lib/returns-session'
-import { loadReturnsView, returnsOpen } from '@/lib/returns-view'
+import { loadReturnsView, returnsContact, returnsOpen } from '@/lib/returns-view'
 import { marketCanonical } from '@/lib/seo'
 import { inStore } from '@/lib/store-context'
 import { orderNumberFrom } from '@/lib/track-order'
@@ -51,11 +51,12 @@ export default async function ReturnsPage({ params, searchParams }: ReturnsPageP
       : null
   const orderId = own?.id ?? cookieOrder
   const view = open && orderId ? await loadReturnsView(storeId, orderId) : null
+  const contact = open ? null : await returnsContact(storeId)
 
   return (
     <AccountFrame storeId={storeId}>
-      {!open ? (
-        <ReturnsClosed />
+      {contact ? (
+        <ReturnsClosed whatsapp={contact.whatsapp} email={contact.email} />
       ) : view ? (
         <ReturnsFlow view={view} signedIn={Boolean(own)} />
       ) : (

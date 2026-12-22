@@ -7,6 +7,8 @@ import {
   needsUnboxingVideo,
   orderReturnState,
   type ReturnPolicy,
+  readStoreProfile,
+  storeCheckoutLook,
   warrantyState,
 } from '@commerce/core'
 import {
@@ -22,7 +24,9 @@ import { itemChoices, type ReturnsOrderView } from './returns-choices'
 
 export type { ReturnsOrderView } from './returns-choices'
 
+import { storeRead } from './store-cache'
 import { inStore } from './store-context'
+import { whatsAppHelp } from './whatsapp-help'
 
 function reasonsOf(policy: ReturnPolicy) {
   const codes = [
@@ -33,10 +37,28 @@ function reasonsOf(policy: ReturnPolicy) {
   return codes.map((code) => ({ code, label: returnReasonLabel(code) }))
 }
 
-/** Whether the store takes anything online at all. */
+/**
+ * Whether the page takes requests: "Let customers ask for returns online" (`policy.enabled`).
+ * Off, the page says to contact the shop instead (owner, 22 Dec 2026).
+ */
 export async function returnsOpen(storeId: string): Promise<boolean> {
   const policy = await inStore(storeId, (tx) => loadReturnPolicy({ storeId, tx }))
-  return policy.enabled || policy.exchanges || policy.warranty.enabled
+  return policy.enabled
+}
+
+/** How to reach the shop when the page is closed: its WhatsApp and email (cached per store). */
+export async function returnsContact(
+  storeId: string,
+): Promise<{ whatsapp: string | null; email: string | null }> {
+  try {
+    return await storeRead(storeId, 'returns-contact', async (tx) => {
+      const look = await storeCheckoutLook({ tx, storeId })
+      const { contactEmail } = await readStoreProfile({ tx, storeId })
+      return { whatsapp: whatsAppHelp(look.contactPhone), email: contactEmail || null }
+    })
+  } catch {
+    return { whatsapp: null, email: null }
+  }
 }
 
 /** The page's view of `orderId`; null when it is not an order of this store. */

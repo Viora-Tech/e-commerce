@@ -18,8 +18,10 @@ export const returnsPageContent = {
     body: 'Message us on WhatsApp, Mon to Sat, 10 am to 7 pm.',
   },
   closed: {
-    title: 'Returns by message',
-    body: 'This shop takes returns and claims by message. Contact the shop with your order number.',
+    title: "Returns aren't open online",
+    body: 'Contact us with your order number and we will sort it out.',
+    whatsapp: 'Message us on WhatsApp',
+    email: 'Email us',
   },
   find: {
     title: 'Return, exchange or claim',
