@@ -4,6 +4,7 @@ import {
   installedApps,
   orderReturnState,
   orderViewToken,
+  shopperOrderActions,
   storefrontOriginFor,
 } from '@commerce/core'
 import { getRegistries } from '@commerce/core/registries'
@@ -56,6 +57,7 @@ export default async function AccountOrderPage({ params, searchParams }: OrderPa
       balance: raw ? balanceView(raw, await storePreorderPolicy(tx, storeId)) : null,
       returns,
       aftercare: returns ? await orderAftercare({ storeId, tx }, found.id, returns) : null,
+      selfService: await shopperOrderActions({ storeId, tx }, found.id),
     }
   })
   if (!data) notFound()
@@ -81,6 +83,7 @@ export default async function AccountOrderPage({ params, searchParams }: OrderPa
   // The actions column: one block per option the shop has on, open or not, with the reason.
   const blocks = returns
     ? orderHelpBlocks({
+        selfService: data.selfService,
         orderNumber: data.order.number,
         ret: returns.policy.enabled ? returns.eligibility : null,
         exchange: aftercare?.exchange ?? null,
@@ -89,7 +92,14 @@ export default async function AccountOrderPage({ params, searchParams }: OrderPa
           : null,
         formatDate: (d) => formatAccountDate(d, timeZone),
       })
-    : []
+    : orderHelpBlocks({
+        orderNumber: data.order.number,
+        ret: null,
+        exchange: null,
+        warranty: null,
+        formatDate: (d) => formatAccountDate(d, timeZone),
+        selfService: data.selfService,
+      })
   const asked = (aftercare?.requests.length ?? 0) > 0
   const panel = blocks.length > 0
   // The returns card now only lists returns so far; with no actions column it keeps its own
@@ -108,7 +118,15 @@ export default async function AccountOrderPage({ params, searchParams }: OrderPa
       paymentMethodLabel={data.methodLabel}
       links={links}
       reorderEmpty={query.reorder === 'none'}
-      actions={panel ? <OrderHelpPanel blocks={blocks} /> : null}
+      actions={
+        panel ? (
+          <OrderHelpPanel
+            blocks={blocks}
+            orderNumber={data.order.number}
+            current={data.order.address}
+          />
+        ) : null
+      }
       returns={
         returns ? (
           <>

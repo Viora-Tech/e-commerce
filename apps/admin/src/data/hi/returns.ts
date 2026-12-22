@@ -1,11 +1,11 @@
 import {
   askRulesContent,
   refundFeeContent,
-  selfServiceContent,
   returnCustomReasonsContent,
   returnListActionsContent,
   returnRequestSwitchesContent,
   returnRulesContent,
+  selfServiceContent,
 } from '@/data/returns'
 import { translation } from '@/lib/i18n'
 
@@ -133,13 +133,11 @@ export default [
   }),
   translation(selfServiceContent, {
     title: 'ऑर्डर भेजने से पहले',
-    description:
-      'ग्राहक अपने ऑर्डर पेज से ऑर्डर ठीक कर सकें, जब तक वह पैक न हो या कूरियर बुक न हो।',
+    description: 'ग्राहक अपने ऑर्डर पेज से ऑर्डर ठीक कर सकें, जब तक वह पैक न हो या कूरियर बुक न हो।',
     cancel: 'ग्राहक भेजे जाने से पहले ऑर्डर कैंसल कर सकते हैं',
     cancelHint:
       'कैश ऑन डिलीवरी और बिना पेमेंट वाले ऑर्डर तुरंत कैंसल होते हैं। पेमेंट हो चुका ऑर्डर रुका रहता है और आपका इंतज़ार करता है: रिफ़ंड के लिए उसे ऑर्डर पेज से कैंसल करें।',
     address: 'ग्राहक भेजे जाने से पहले पता बदल सकते हैं',
-    addressHint:
-      'सिर्फ़ उसी राज्य और उसी डिलीवरी कीमत में। बाकी के लिए उन्हें आपसे संपर्क करने को कहा जाता है।',
+    addressHint: 'सिर्फ़ उसी राज्य और उसी डिलीवरी कीमत में। बाकी के लिए उन्हें आपसे संपर्क करने को कहा जाता है।',
   }),
 ]

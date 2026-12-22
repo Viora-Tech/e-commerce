@@ -23,6 +23,7 @@ import ExchangeSettingsCard from './exchange-settings-card'
 import RefundFeeCard from './refund-fee-card'
 import ReturnCustomReasons from './return-custom-reasons'
 import ReturnsRulesCard from './returns-rules-card'
+import SelfServiceCard from './self-service-card'
 import SettingsCard from './settings-card'
 import SettingsDrill from './settings-drill'
 import SettingsDrillPanel from './settings-drill-panel'
@@ -162,6 +163,7 @@ export default function ReturnsSettings() {
       />
       <AskRulesCard policy={form} onPatch={patch} />
       <RefundFeeCard policy={form} onPatch={patch} />
+      <SelfServiceCard policy={form} onPatch={patch} />
       <ExchangeSettingsCard policy={form} onPatch={patch} />
       <WarrantySettingsCard policy={form} onPatch={patch} />
       <SettingsSectionsHome

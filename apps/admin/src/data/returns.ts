@@ -364,7 +364,8 @@ export const refundFeeContent = {
 /** Settings → Returns → Before an order ships: the shop's own cancel and address change. */
 export const selfServiceContent = {
   title: 'Before an order ships',
-  description: 'Let customers fix their order from their order page, until it is packed or a courier is booked.',
+  description:
+    'Let customers fix their order from their order page, until it is packed or a courier is booked.',
   cancel: 'Customers can cancel orders before they ship',
   cancelHint:
     'Cash on delivery and unpaid orders cancel at once. A paid order is held and waits for you: cancel it from the order to refund.',

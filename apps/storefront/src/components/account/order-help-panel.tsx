@@ -4,15 +4,27 @@ import { aftercareContent } from '@/data/aftercare'
 import { ACCOUNT_CARD, ACCOUNT_CARD_TITLE } from '@/lib/account-classes'
 import { CK_BUTTON_PRIMARY, CK_BUTTON_SECONDARY } from '@/lib/checkout-classes'
 import type { OrderHelpBlock } from '@/lib/order-help'
+import SelfServiceAction from './self-service-action'
 
 type OrderHelpPanelProps = {
   /** From `orderHelpBlocks`: only the options the shop has on. */
   blocks: OrderHelpBlock[]
+  /** For Cancel and Change address: the order, and the guest's view token (null signed in). */
+  orderNumber?: number
+  viewToken?: string | null
+  /** Where the parcel goes now; Change address starts from it. */
+  current?: React.ComponentProps<typeof SelfServiceAction>['current']
 }
 
 const copy = aftercareContent.help
 
-const ICONS = { return: 'back', exchange: 'refresh', warranty: 'shield' } as const
+const ICONS = {
+  return: 'back',
+  exchange: 'refresh',
+  warranty: 'shield',
+  cancel: 'trash',
+  address: 'pin',
+} as const
 
 const BADGE =
   'inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[0.75rem] font-semibold leading-5'
@@ -22,7 +34,12 @@ const BADGE =
  * title, an Available / Unavailable badge, the reason in one line and a full-width button that is
  * dark when it can be used and greyed out when it cannot.
  */
-export default function OrderHelpPanel({ blocks }: OrderHelpPanelProps) {
+export default function OrderHelpPanel({
+  blocks,
+  orderNumber = 0,
+  viewToken = null,
+  current = null,
+}: OrderHelpPanelProps) {
   // Render logic
   return (
     <section className={ACCOUNT_CARD} aria-labelledby="order-help">
@@ -57,7 +74,15 @@ export default function OrderHelpPanel({ blocks }: OrderHelpPanelProps) {
                 <p className="text-[0.8125rem] leading-snug text-ck-muted">{b.reason}</p>
               </div>
             </div>
-            {b.available ? (
+            {b.action ? (
+              <SelfServiceAction
+                kind={b.action.kind}
+                mode={b.action.mode}
+                orderNumber={orderNumber}
+                viewToken={viewToken}
+                current={current}
+              />
+            ) : b.available ? (
               <Link href={b.href} className={`${CK_BUTTON_PRIMARY} h-11! no-underline`}>
                 {b.button}
               </Link>
