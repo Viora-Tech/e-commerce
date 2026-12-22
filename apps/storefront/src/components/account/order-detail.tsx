@@ -190,12 +190,13 @@ export default function OrderDetail({
               ))}
             </ul>
           </section>
+          {/* The money sits under what was bought, so the right column is not stacked high. */}
+          {balance}
+          <OrderSummaryCard order={o} />
           {returns}
         </div>
 
         <div className={`flex flex-col gap-4 sm:gap-6 ${actions ? 'lg:col-start-2' : ''}`}>
-          {balance}
-          <OrderSummaryCard order={o} />
 
           {/* Address and payment share one card, as in the design. */}
           <section className={card} aria-labelledby={o.address ? 'order-address' : 'order-payment'}>
