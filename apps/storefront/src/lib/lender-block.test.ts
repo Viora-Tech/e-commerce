@@ -3,9 +3,9 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import PaymentMethods from '@/components/checkout/payment-methods'
-import { lenderBlockContent } from '@/data/checkout-lender'
+import { lenderBlockContent, velocityBlockContent } from '@/data/checkout-lender'
 import { checkoutTotals, recommendedMethodId } from './checkout-preview'
-import { lenderBlockFor, withLenderBlock } from './lender-block'
+import { lenderBlockFor, lenderBlockNote, withLenderBlock } from './lender-block'
 import type { CheckoutMethod } from './payments'
 
 const methods: CheckoutMethod[] = [
@@ -26,6 +26,19 @@ describe('lenderBlockFor', () => {
     expect(lenderBlockFor(199_00, true)).toBeNull()
     expect(lenderBlockFor(1_00_000_00, true)).toBeNull()
     expect(lenderBlockFor(1_00_000_01, undefined)).toBe('amount')
+  })
+})
+
+describe('Velocity', () => {
+  it('has no amount limits: only its own answer blocks it', () => {
+    expect(lenderBlockFor(1_00, undefined, 'velocity')).toBeNull()
+    expect(lenderBlockFor(5_00_000_00, true, 'velocity')).toBeNull()
+    expect(lenderBlockFor(500_00, false, 'velocity')).toBe('shopper')
+  })
+
+  it('says its own name on a blocked row', () => {
+    expect(lenderBlockNote('velocity', 'shopper')).toBe(velocityBlockContent.shopper)
+    expect(lenderBlockNote('snapmint', 'shopper')).toBe(lenderBlockContent.shopper)
   })
 })
 

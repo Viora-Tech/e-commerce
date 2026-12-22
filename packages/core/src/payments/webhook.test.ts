@@ -18,7 +18,10 @@ afterAll(async () => {
 
 /** A provider whose webhook parsing is scripted, so the pipeline is tested without a gateway. */
 function scripted(
-  events: Record<string, { eventId: string; providerRef: string; amountPaise?: number }>,
+  events: Record<
+    string,
+    { eventId: string; providerRef: string; amountPaise?: number; idempotencyKey?: string }
+  >,
 ): PaymentProvider {
   return {
     id: 'scripted',
@@ -45,6 +48,7 @@ function scripted(
         event: {
           type: 'payment.captured',
           providerRef: e.providerRef,
+          idempotencyKey: e.idempotencyKey,
           providerPaymentId: 'pay_1',
           amountPaise: e.amountPaise ?? 100,
           orderId: null,
@@ -82,6 +86,43 @@ async function seedOrder() {
 }
 
 describe('payment webhooks', () => {
+  it('finds an attempt by its key and keeps the gateway reference already recorded', async () => {
+    const { storeId, orderId } = await seedOrder()
+    await owner
+      .update(payment)
+      .set({ idempotencyKey: `${orderId}:1` })
+      .where(eq(payment.orderId, orderId))
+    const p = scripted({
+      captured: {
+        eventId: 'evt_k',
+        providerRef: 'our_merchant_id',
+        idempotencyKey: `${orderId}:1`,
+      },
+    })
+    const r = await withStore(app, storeId, (tx) =>
+      handlePaymentWebhook({ storeId, tx }, p, { rawBody: 'captured', headers: { sig: 'good' } }),
+    )
+    expect(r).toMatchObject({ ok: true, applied: true })
+    const [pay] = await owner.select().from(payment).where(eq(payment.orderId, orderId))
+    expect(pay).toMatchObject({ status: 'captured', providerRef: 'ref_1' })
+  })
+
+  it('fills in a placeholder reference from the event found by its key', async () => {
+    const { storeId, orderId } = await seedOrder()
+    await owner
+      .update(payment)
+      .set({ idempotencyKey: `${orderId}:1`, providerRef: `attempt_${orderId}:1` })
+      .where(eq(payment.orderId, orderId))
+    const p = scripted({
+      captured: { eventId: 'evt_p', providerRef: 'gw_ref', idempotencyKey: `${orderId}:1` },
+    })
+    await withStore(app, storeId, (tx) =>
+      handlePaymentWebhook({ storeId, tx }, p, { rawBody: 'captured', headers: { sig: 'good' } }),
+    )
+    const [pay] = await owner.select().from(payment).where(eq(payment.orderId, orderId))
+    expect(pay).toMatchObject({ status: 'captured', providerRef: 'gw_ref' })
+  })
+
   it('rejects a bad signature and stores nothing', async () => {
     const { storeId } = await seedOrder()
     const p = scripted({ captured: { eventId: 'evt_1', providerRef: 'ref_1' } })

@@ -79,6 +79,7 @@ const config: NextConfig = {
     '@commerce/payments-decentro',
     '@commerce/payments-razorpay',
     '@commerce/payments-snapmint',
+    '@commerce/payments-velocity',
     '@commerce/invoices',
     '@commerce/plugin-emi',
     '@commerce/plugin-gst-invoices',

@@ -30,6 +30,7 @@ import { applyPaymentStatus } from './confirm'
 import { type FallbackTry, runWithFallbacks } from './fallback'
 import { noteGatewayKeysRefused } from './gateway-health'
 import { isGatewayProvider, type OnlineMethodId } from './methods'
+import { placeholderRef } from './placeholder-ref'
 import { attemptPresentment } from './presentment-charge'
 import { methodsForGateway } from './routing'
 import { parsePaymentSettings } from './settings'
@@ -75,7 +76,6 @@ export class PaymentNotRetryable extends CommerceError {
 export const attemptKey = (orderId: string, attempt: number): string => `${orderId}:${attempt}`
 
 /** Until the gateway answers, the reference is our own placeholder. */
-const placeholderRef = (key: string): string => `attempt_${key}`
 
 /** The gateway attempts on an order, newest first. Gift card and store credit payments are not attempts. */
 export async function paymentAttempts(ctx: StoreContext, orderId: string) {

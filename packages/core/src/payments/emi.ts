@@ -1,3 +1,15 @@
+/**
+ * SOURCE OF TRUTH KEYWORDS: LENDER_PROVIDER_IDS, isLenderProvider
+ * Ways to pay run by a lender that decides on its own page (Snapmint, Velocity): checkout asks
+ * first whether it would take the shopper, a shopper it turns away may pay another way on the
+ * same order, and checkout never moves a shopper onto one by itself. Pure, so the storefront's
+ * client code reads it through `@commerce/core/emi`.
+ */
+export const LENDER_PROVIDER_IDS = ['snapmint', 'velocity'] as const
+
+export const isLenderProvider = (id: string): boolean =>
+  (LENDER_PROVIDER_IDS as readonly string[]).includes(id)
+
 /** Tenures Snapmint and card EMI commonly offer, in months. */
 export const EMI_TENURES_MONTHS = [3, 6, 9, 12] as const
 

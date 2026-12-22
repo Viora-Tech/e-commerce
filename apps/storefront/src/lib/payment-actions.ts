@@ -5,6 +5,7 @@ import 'server-only'
 import { settingsSecret } from '@commerce/config'
 import {
   confirmClientPayment,
+  isLenderProvider,
   orderViewToken,
   PaymentNotRetryable,
   payAnotherWay,
@@ -36,8 +37,6 @@ import { requestStoreId } from './request-store'
 import { inStore } from './store-context'
 
 const PAYMENT_RETRY_IP_RULE = { limit: 20, windowMs: 60_000 }
-/** The lender a shopper may leave for the store's other gateway. */
-const LENDER = 'snapmint'
 /** The QR page checks every 15 s; a tap on "I've paid" adds a few more. */
 const QR_CHECK_ORDER_RULE = { limit: 8, windowMs: 60_000 }
 
@@ -131,9 +130,10 @@ export async function payOnlineAction(orderNumber: number, viewToken: string | n
 }
 
 /**
- * "Choose another payment method" after Snapmint did not take the payment: the same order goes to
- * the store's other gateway (`payAnotherWay`, which asks Snapmint first). Same access rule and
- * rate limit as "Retry payment"; anything in the way lands back on the order page.
+ * "Choose another payment method" after a lender (Snapmint, Velocity) did not take the payment:
+ * the same order goes to the store's other gateway (`payAnotherWay`, which asks the lender of the
+ * order's latest attempt first). Same access rule and rate limit as "Retry payment"; anything in
+ * the way lands back on the order page.
  */
 export async function payAnotherWayAction(orderNumber: number, viewToken: string | null) {
   const storeId = await requestStoreId()
@@ -150,8 +150,16 @@ export async function payAnotherWayAction(orderNumber: number, viewToken: string
   if (!byIp.ok || !byOrder.ok) await backToThankYou()
   const pair = await inStore(storeId, async (tx) => {
     const [o] = await tx.select({ isTest: order.isTest }).from(order).where(eq(order.id, oid))
-    const lender = (await storeStartedPaymentProviders(tx, storeId)).find((p) => p.id === LENDER)
-    const gateway = await payOnlineGateway(tx, storeId, o?.isTest ?? false, LENDER)
+    const [latest] = await tx
+      .select({ provider: payment.provider })
+      .from(payment)
+      .where(and(eq(payment.orderId, oid), eq(payment.purpose, 'order')))
+      .orderBy(desc(payment.attempt))
+      .limit(1)
+    if (!latest || !isLenderProvider(latest.provider)) return null
+    const lenderId = latest.provider
+    const lender = (await storeStartedPaymentProviders(tx, storeId)).find((p) => p.id === lenderId)
+    const gateway = await payOnlineGateway(tx, storeId, o?.isTest ?? false, lenderId)
     return lender && gateway ? { lender, gateway: gateway.provider } : null
   })
   if (!pair) return backToThankYou()

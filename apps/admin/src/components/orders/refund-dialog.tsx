@@ -53,6 +53,7 @@ const PROVIDER_NAMES: Record<string, string> = {
   cashfree: 'Cashfree',
   decentro: 'Decentro',
   snapmint: 'Snapmint',
+  velocity: 'Velocity',
 }
 
 export default function RefundDialog({

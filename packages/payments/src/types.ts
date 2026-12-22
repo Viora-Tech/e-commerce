@@ -456,6 +456,9 @@ export type RefundContext = {
    * (the rupee amount converted at the payment's own rate) instead of `amountPaise`.
    */
   presentment?: PresentmentCharge | undefined
+  /** This refund gives back the whole payment and nothing went back before it (Velocity's
+   *  `refund_type` "full" or "partial"). Unset: not known. */
+  whole?: boolean | undefined
 }
 
 export type ConnectionTestResult = { ok: boolean; message: string }

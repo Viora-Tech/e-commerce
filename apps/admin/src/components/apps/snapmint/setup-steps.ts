@@ -43,12 +43,13 @@ export function snapmintSteps({
   }
 }
 
-/** One mark per store, in this browser: it only moves the guide on. */
-const sentKey = (scope: StorageScope | null) =>
-  scopedStorageKey('snapmint-details-sent', scope, { perUser: false })
+/** One mark per store and app, in this browser: it only moves the guide on. Velocity's Connect
+ *  page uses the same mark under its own app id. */
+const sentKey = (scope: StorageScope | null, app: string) =>
+  scopedStorageKey(`${app}-details-sent`, scope, { perUser: false })
 
-export function readDetailsSent(scope: StorageScope | null): boolean {
-  const key = sentKey(scope)
+export function readDetailsSent(scope: StorageScope | null, app = 'snapmint'): boolean {
+  const key = sentKey(scope, app)
   if (!key) return false
   try {
     return localStorage.getItem(key) === 'true'
@@ -57,8 +58,8 @@ export function readDetailsSent(scope: StorageScope | null): boolean {
   }
 }
 
-export function markDetailsSent(scope: StorageScope | null): void {
-  const key = sentKey(scope)
+export function markDetailsSent(scope: StorageScope | null, app = 'snapmint'): void {
+  const key = sentKey(scope, app)
   if (!key) return
   try {
     localStorage.setItem(key, 'true')

@@ -8,6 +8,7 @@ import { convertCheckoutDraft, isCheckoutDraft } from '../order/checkout-draft'
 import { recomputeOrderStatuses } from '../order/recompute'
 import { assertOrderInStore } from '../order/store-scope'
 import { insertOutboxEvent } from '../outbox/write'
+import { isPlaceholderRef } from './placeholder-ref'
 import { gatewayAmountShort } from './presentment-charge'
 import { returnedWhy } from './returned-unpaid'
 import { isSplitTender, SPLIT_TENDER_PROVIDERS } from './split-tender'
@@ -161,7 +162,13 @@ export async function applyPaymentStatus(
   if (!p || !o) return null
 
   const next = nextPaymentStatus(p.status, input.status)
-  const providerRef = 'providerRef' in input ? input.providerRef : p.providerRef
+  // Found by its key while the gateway's reference was never recorded: the event's reference
+  // fills it in. A reference already recorded stays: a gateway may name the attempt by our own
+  // id (Velocity's webhook), while its status and refund calls need the gateway's.
+  const providerRef =
+    'providerRef' in input && isPlaceholderRef(p.providerRef, p.idempotencyKey)
+      ? input.providerRef
+      : p.providerRef
   if (!next) {
     return { payment: p, becameCaptured: false, refundNeeded: p.refundNeeded }
   }

@@ -17,10 +17,8 @@ import {
   startPaymentAttempt,
 } from './attempts'
 import { applyPaymentStatus } from './confirm'
+import { isLenderProvider } from './emi'
 import { OPEN_ATTEMPT_STATUSES } from './transitions'
-
-/** Lenders that decide on their own page, so a shopper may come back refused. */
-const LENDERS: readonly string[] = ['snapmint']
 
 /** Not paid, and nothing held: `authorized` is the lender's money already, never left behind. */
 const UNPAID: readonly string[] = ['created', 'pending', 'failed', 'cancelled']
@@ -45,7 +43,7 @@ export function canPayAnotherWay(
   o: PayableOrder,
   latest: Pick<PaymentAttempt, 'provider' | 'status'> | undefined,
 ): boolean {
-  if (!latest || !LENDERS.includes(latest.provider)) return false
+  if (!latest || !isLenderProvider(latest.provider)) return false
   if (o.checkoutPaidAt || o.paymentAdjustmentPaise !== 0) return false
   if (o.status !== 'open' && !isOpenCheckoutDraft(o)) return false
   return UNPAID.includes(latest.status)

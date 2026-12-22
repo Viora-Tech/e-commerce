@@ -113,6 +113,7 @@ export const thankYouContent = {
     cod: 'Cash on delivery',
     decentro: 'UPI',
     snapmint: 'EMI (Snapmint)',
+    velocity: 'Pay later (Velocity)',
     manual: 'UPI or bank transfer',
     gift_card: 'Gift card',
     store_credit: 'Store credit',
@@ -276,6 +277,7 @@ export const checkoutContent = {
     razorpay: 'Razorpay',
     cashfree: 'Cashfree',
     snapmint: 'Snapmint',
+    velocity: 'Velocity',
   } as Record<string, string>,
   /** Decentro's UPI option wears its name chip too; it is not a card gateway. */
   upiBrand: 'Decentro',
@@ -307,6 +309,9 @@ export const checkoutContent = {
     /** Pill beside Snapmint; "No-cost" only without a Snapmint fee (`lib/snapmint-badge.ts`). */
     snapmintBadge: 'No-cost EMI on UPI',
     snapmintBadgeFee: 'EMI on UPI',
+    /** Velocity's pay later, on its own page like Snapmint. */
+    velocity: 'Velocity',
+    velocityHint: 'Pay a small part now, the rest in easy parts',
   },
   /** What opens under the picked way to pay. */
   methodPanel: {
@@ -316,6 +321,8 @@ export const checkoutContent = {
     gateway: (brand: string) => `You finish on ${brand}'s secure screen.`,
     snapmint:
       "Pay a small part now and the rest in monthly EMIs. You pick a plan and approve it on Snapmint's page, then come back here.",
+    velocity:
+      "Pay a small part now and the rest in easy parts. You approve the plan on Velocity's page, then come back here.",
     /** A method's discount: "2% off". */
     saving: (amount: string) => `${amount.replace('−', '')} off`,
     /** The small marks under each way to pay. */

@@ -259,6 +259,7 @@ import themesPage from './themes-page'
 import umami from './umami'
 import variantBox from './variant-box'
 import variantPage from './variant-page'
+import velocity from './velocity'
 import warrantyClaims from './warranty-claims'
 import whatsappApp from './whatsapp-app'
 import whatsappChat from './whatsapp-chat'
@@ -527,6 +528,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...sesSetup,
   ...shadowfax,
   ...snapmint,
+  ...velocity,
   ...emi,
   ...quantityBreaks,
   ...growthbook,

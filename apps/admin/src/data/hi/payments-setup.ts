@@ -57,6 +57,16 @@ export default [
       available: true,
     },
     {
+      id: 'velocity',
+      name: 'बाद में पेमेंट (Velocity)',
+      monogram: 'Ve',
+      blurb:
+        'ग्राहक अभी थोड़ा पेमेंट करते हैं और बाकी 3, 4 या 6 हिस्सों में। यह सिर्फ़ उन ग्राहकों को दिखता है जिन्हें Velocity मंज़ूरी दे सकता है।',
+      methods: ['emi'],
+      fees: 'Velocity तय करता है।',
+      available: true,
+    },
+    {
       id: 'phonepe',
       name: 'PhonePe',
       monogram: 'Pe',

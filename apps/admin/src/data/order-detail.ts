@@ -299,6 +299,7 @@ export const orderDetailContent = {
       cashfree: 'Cashfree',
       decentro: 'Decentro',
       snapmint: 'Snapmint',
+      velocity: 'Velocity',
       gift_card: 'Gift card',
       store_credit: 'Store credit',
     } as Record<string, string>,

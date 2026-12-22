@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  openingPayment,
   parseCheckoutPay,
   payQuery,
   preselectedPayment,
@@ -59,5 +60,12 @@ describe('checkout ?pay=', () => {
     rememberEmiFirst('razorpay_emi', store)
     rememberEmiFirst(null, store)
     expect(takeEmiFirst(store)).toBe(false)
+  })
+})
+
+describe('openingPayment after a lender did not take the payment', () => {
+  it('moves to a gateway, never onto the other lender', () => {
+    expect(openingPayment(null, 'velocity', ['velocity', 'snapmint', 'razorpay'])).toBe('razorpay')
+    expect(openingPayment(null, 'snapmint', ['snapmint', 'velocity', 'cod'])).toBe('velocity')
   })
 })

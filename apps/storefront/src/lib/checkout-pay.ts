@@ -1,4 +1,5 @@
 import { EMI_PAY_CHOICES, type EmiPayChoice } from '@commerce/blocks'
+import { isLenderProvider } from '@commerce/core/emi'
 
 /*
  * `?pay=` on the way into checkout: the EMI & pay later sheet's "Buy with this plan" asks
@@ -43,7 +44,7 @@ export function preselectedPayment(
 }
 
 /** Ways to pay checkout never moves a shopper to by itself: EMI adds a fee, cash is a choice. */
-const ASKED_FOR_ONLY: ReadonlySet<string> = new Set(['snapmint', 'cod', 'manual'])
+const ASKED_FOR_ONLY: ReadonlySet<string> = new Set(['snapmint', 'velocity', 'cod', 'manual'])
 
 /**
  * The way to pay checkout opens on: the plan picked (`?pay=`), or, back from a payment that did
@@ -60,7 +61,7 @@ export function openingPayment(
   if (picked || !failed) return picked
   const others = offered.filter((id) => id !== failed)
   const gateway = others.find((id) => !ASKED_FOR_ONLY.has(id))
-  return gateway ?? (failed === 'snapmint' ? (others[0] ?? null) : null)
+  return gateway ?? (isLenderProvider(failed) ? (others[0] ?? null) : null)
 }
 
 /**

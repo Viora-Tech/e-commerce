@@ -29,6 +29,7 @@
         "@commerce/payments-decentro#build",
         "@commerce/payments-razorpay#build",
         "@commerce/payments-snapmint#build",
+        "@commerce/payments-velocity#build",
         "@commerce/plugin-affiliates#build",
         "@commerce/plugin-back-in-stock#build",
         "@commerce/plugin-chatwoot#build",

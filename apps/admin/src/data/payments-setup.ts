@@ -70,6 +70,16 @@ export const gatewayCatalogue: GatewayCatalogueEntry[] = [
     available: true,
   },
   {
+    id: 'velocity',
+    name: 'Pay later (Velocity)',
+    monogram: 'Ve',
+    blurb:
+      'Shoppers pay a small part now and the rest in 3, 4 or 6 parts. Shown only to shoppers Velocity approves.',
+    methods: ['emi'],
+    fees: 'Set by Velocity.',
+    available: true,
+  },
+  {
     id: 'phonepe',
     name: 'PhonePe',
     monogram: 'Pe',

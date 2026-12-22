@@ -104,7 +104,12 @@ type GatewayApp = {
 }
 
 /** Gateways whose key set says test or live in a `mode` field (not in the key itself). */
-const MODE_FIELD_GATEWAYS: ReadonlySet<string> = new Set(['cashfree', 'decentro', 'snapmint'])
+const MODE_FIELD_GATEWAYS: ReadonlySet<string> = new Set([
+  'cashfree',
+  'decentro',
+  'snapmint',
+  'velocity',
+])
 
 export const webhookUrlFor = (workerUrl: string, providerId: string, storeId: string) =>
   `${workerUrl.replace(/\/$/, '')}/webhooks/payments/${providerId}/${storeId}`
@@ -497,7 +502,7 @@ export async function connectPaymentGateway(
     )
     const slot = mode ?? keySetMode(fields) ?? 'live'
     const saved = { ...(gatewayKeySets(s.providers, providerId)[slot] ?? {}), ...fields }
-    // Cashfree, Decentro and Snapmint pick their sandbox or live host from `mode`.
+    // Cashfree, Decentro, Snapmint and Velocity pick their sandbox or live host from `mode`.
     if (MODE_FIELD_GATEWAYS.has(providerId)) saved.mode = slot
     const detected = keySetMode(saved)
     if (detected && detected !== slot) {
