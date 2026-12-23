@@ -33,6 +33,50 @@ const TierSchema = z
   })
 export type DealTier = z.infer<typeof TierSchema>
 
+/** Paid add-ons one deal may offer (owner, 23 Dec 2026). */
+export const MAX_DEAL_ADDONS = 3
+const MAX_GIFT_COUNT = 10
+
+const GiftSchema = z.object({
+  enabled: z.boolean(),
+  tiers: z
+    .array(
+      z.object({
+        quantity: z.number().int().min(1).max(MAX_TIER_QUANTITY),
+        productId: z.uuid(),
+        count: z.number().int().min(1).max(MAX_GIFT_COUNT),
+      }),
+    )
+    .max(MAX_DEAL_TIERS),
+  showLocked: z.boolean(),
+  line: z.string().trim().max(40),
+  tag: z.string().trim().max(16),
+})
+
+const AddonItemSchema = z
+  .object({
+    productId: z.uuid(),
+    method: z.enum(['percent', 'fixed', 'price']),
+    value: z.number().int().min(0).max(MAX_PAISE),
+  })
+  .superRefine((t, ctx) => {
+    if (t.method === 'percent' && t.value > 10_000) {
+      ctx.addIssue({ code: 'custom', path: ['value'], message: 'At most 100%' })
+    }
+    if (t.method === 'price' && t.value < 1) {
+      ctx.addIssue({ code: 'custom', path: ['value'], message: 'Enter the price' })
+    }
+  })
+
+const AddonSchema = z.object({
+  enabled: z.boolean(),
+  items: z.array(AddonItemSchema).max(MAX_DEAL_ADDONS, `At most ${MAX_DEAL_ADDONS} add-ons`),
+  fromQuantity: z.number().int().min(1).max(MAX_TIER_QUANTITY).nullable(),
+  title: z.string().trim().max(60),
+  line: z.string().trim().max(60),
+  tag: z.string().trim().max(16),
+})
+
 export const DealInputSchema = z
   .object({
     /** Only the merchant sees it. */
@@ -48,8 +92,38 @@ export const DealInputSchema = z
     startsAt: z.coerce.date().nullable().default(null),
     endsAt: z.coerce.date().nullable().default(null),
     status: z.enum(['active', 'disabled']).default('active'),
+    /** Phase 2; null (every phase 1 deal) gives no gift and no add-on. */
+    gift: GiftSchema.nullable().default(null),
+    addon: AddonSchema.nullable().default(null),
   })
   .superRefine((d, ctx) => {
+    const own = new Set(d.appliesTo === 'products' ? d.appliesToIds : [])
+    d.gift?.tiers.forEach((g, i) => {
+      if (!d.tiers.some((t) => t.quantity === g.quantity)) {
+        ctx.addIssue({ code: 'custom', path: ['gift', 'tiers', i], message: 'No such tier' })
+      }
+      // A gift line apart from the bought one: never a product the deal itself sells.
+      if (own.has(g.productId)) {
+        const message = 'Pick a product the deal does not sell'
+        ctx.addIssue({ code: 'custom', path: ['gift', 'tiers', i, 'productId'], message })
+      }
+    })
+    if (d.gift?.enabled && d.gift.tiers.length === 0) {
+      ctx.addIssue({ code: 'custom', path: ['gift', 'tiers'], message: 'Pick a tier for the gift' })
+    }
+    if (d.addon?.enabled && d.addon.items.length === 0) {
+      ctx.addIssue({ code: 'custom', path: ['addon', 'items'], message: 'Pick an add-on product' })
+    }
+    d.addon?.items.forEach((a, i) => {
+      if (own.has(a.productId)) {
+        const message = 'Pick a product the deal does not sell'
+        ctx.addIssue({ code: 'custom', path: ['addon', 'items', i, 'productId'], message })
+      }
+    })
+    const from = d.addon?.fromQuantity
+    if (from != null && !d.tiers.some((t) => t.quantity === from)) {
+      ctx.addIssue({ code: 'custom', path: ['addon', 'fromQuantity'], message: 'No such tier' })
+    }
     if (d.appliesTo !== 'all' && d.appliesToIds.length === 0) {
       const message = d.appliesTo === 'products' ? 'Pick a product' : 'Pick a collection'
       ctx.addIssue({ code: 'custom', path: ['appliesToIds'], message })
@@ -76,6 +150,25 @@ export const DealInputSchema = z
     }
   })
 export type DealInput = z.infer<typeof DealInputSchema>
+export type DealGift = NonNullable<DealInput['gift']>
+export type DealAddon = NonNullable<DealInput['addon']>
+
+/** Version B of an A/B test as the admin starts it. */
+export const VersionBSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('none') }),
+  z.object({
+    kind: z.literal('deal'),
+    tiers: z.array(TierSchema).min(1).max(MAX_DEAL_TIERS),
+    gift: z.boolean(),
+    addon: z.boolean(),
+  }),
+])
+export type VersionBInput = z.infer<typeof VersionBSchema>
+
+export const StartTestSchema = z.object({
+  b: VersionBSchema,
+  metric: z.enum(['revenue', 'orders']).default('revenue'),
+})
 
 /** Where a deal is in its life right now; derived from its status and dates. */
 export type DealState = 'active' | 'scheduled' | 'ended' | 'paused'

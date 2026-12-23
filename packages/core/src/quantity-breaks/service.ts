@@ -1,5 +1,12 @@
 /** SOURCE OF TRUTH: Quantity breaks deals — WHAT: list, read, save, pause, duplicate and delete a deal, always together with the one automatic discount it owns / WHY: the deal's price lives on that discount and nowhere else, so what checkout charges is what the merchant saved; every write touches the deal's row, which empties the storefront's cached cards */
-import { collection, discount, discountUsage, product, quantityBreakDeal } from '@commerce/db'
+import {
+  collection,
+  discount,
+  discountUsage,
+  product,
+  type QuantityBreakAbTest,
+  quantityBreakDeal,
+} from '@commerce/db'
 import { count, desc, eq, inArray } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { CommerceError } from '../errors'
@@ -36,6 +43,10 @@ export type DealRecord = {
   startsAt: Date | null
   endsAt: Date | null
   state: DealState
+  /** Phase 2; null on a deal that never had one. */
+  gift: DealInput['gift']
+  addon: DealInput['addon']
+  abTest: QuantityBreakAbTest | null
   createdAt: Date
   updatedAt: Date
 }
@@ -89,6 +100,9 @@ const toRecord = ({ deal, d }: Row, titles: Map<string, string>): DealRecord => 
   startsAt: d.startsAt,
   endsAt: d.endsAt,
   state: dealState(d),
+  gift: deal.gift,
+  addon: deal.addon,
+  abTest: deal.abTest,
   createdAt: deal.createdAt,
   updatedAt: deal.updatedAt,
 })
@@ -128,6 +142,8 @@ export async function saveDeal(
     name: input.name,
     tierTexts: tierTexts(input.tiers),
     defaultQuantity: input.defaultQuantity,
+    gift: input.gift,
+    addon: input.addon,
     updatedAt: now,
   }
   if (id) {
@@ -166,6 +182,8 @@ const inputOf = (d: DealRecord, status: DealInput['status']): DealInput => ({
   startsAt: d.startsAt,
   endsAt: d.endsAt,
   status,
+  gift: d.gift,
+  addon: d.addon,
 })
 
 /** Pause a deal, or put it live again (refused when another live deal took one of its products). */

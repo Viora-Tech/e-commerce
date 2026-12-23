@@ -4,6 +4,7 @@
  *        types are re-exported from place-order.ts, so callers import them from there as before.
  */
 import type {
+  DealExtraMark,
   MarketingAttribution,
   OrderDeliveryRoute,
   ParcelDeliveryEstimate,
@@ -190,6 +191,8 @@ export type Line = {
   preorderNote: string | null
   /** The pre-order campaign the line sells under (#142); absent outside one. */
   preorderCampaign?: Pick<PreorderCampaignTerms, 'id' | 'name' | 'mixedCart' | 'content'> | null
+  /** A Quantity breaks deal's gift or add-on, priced by the deal on the server (0324). */
+  dealExtra?: DealExtraMark | null | undefined
 }
 
 export type State = {

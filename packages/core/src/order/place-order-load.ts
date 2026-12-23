@@ -41,6 +41,7 @@ export const loadCart: WorkflowStep<State> = {
         quantity: cartLine.quantity,
         unitPricePaise: cartLine.unitPricePaise,
         saleEndedFromPaise: cartLine.saleEndedFromPaise,
+        dealExtra: cartLine.dealExtra,
         variantPricePaise: variant.pricePaise,
         hiddenOnStore: variant.hiddenOnStore,
         title: product.title,
@@ -114,6 +115,7 @@ export const loadCart: WorkflowStep<State> = {
         place: 'order',
       }),
       preorderCampaign: campaign,
+      dealExtra: r.dealExtra,
     }))
     checkGiftCardRules(lines, input, ctx.storeId)
     // Mixed carts (#143): a campaign that keeps its pre-orders apart refuses the order.

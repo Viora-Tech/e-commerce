@@ -59,7 +59,7 @@ export async function assertTierInStock(
 ): Promise<void> {
   const now = await getCart(ctx, cartId)
   for (const l of lines) {
-    const line = now?.lines.find((x) => x.variantId === l.variantId)
+    const line = now?.lines.find((x) => x.variantId === l.variantId && !x.dealExtra)
     const had = before.get(l.variantId) ?? 0
     const held = line?.quantity ?? 0
     const title = line?.variantTitle ?? ''

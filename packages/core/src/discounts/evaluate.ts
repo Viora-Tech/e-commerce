@@ -138,7 +138,7 @@ export const subtotalPaise = (lines: DiscountCartLine[]): number =>
   lines.reduce((sum, l) => sum + l.quantity * l.unitPricePaise, 0)
 
 /** Lines in a product or collection scope; `all` means the whole cart. */
-function linesIn(
+export function linesIn(
   lines: DiscountCartLine[],
   appliesTo: DiscountAppliesTo,
   ids: string[],
