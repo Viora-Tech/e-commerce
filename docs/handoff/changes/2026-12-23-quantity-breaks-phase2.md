@@ -26,11 +26,15 @@ Everything is off per deal; a deal saved without extras behaves as in phase 1.
 
 The server prices every extra line on each cart read and in placeOrder; the browser sends ids only.
 
-## Not done / watch
+## Follow-ups done the same day
 
-- Buy it now ignores gifts and add-ons; add-ons go in at quantity 1, first in-stock variant.
-- A gift is given when its tier is met even if a discount code replaces the deal's discount.
-- Results page has no daily chart or tier-mix table (Figma has them).
-- Visitor rows are not rate limited; scripted views could pad the counts.
+- A code that takes the deal's place takes the gift and add-on prices too (cart and placeOrder).
+- Buy it now carries the picked gift and ticked add-ons.
+- Results tab has the chart by day and the "which tier shoppers picked" table.
+- Visit rows: once a day per visitor per deal, at most 30 new visitors a day per address per deal.
+
+## Watch
+
+- Add-ons go in at quantity 1, first in-stock variant.
 - The owner's uncommitted `wc_ab` marker files are not used (consented visitors already skip the CDN).
-- Security review notes: session scratchpad `qb2/differential-review.md`.
+- Gift GST waits on the CA.
