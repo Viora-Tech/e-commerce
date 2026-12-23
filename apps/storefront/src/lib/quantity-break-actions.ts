@@ -90,22 +90,29 @@ export async function addBreakAction(
   return undefined
 }
 
-/** Buy it now for a picked tier: a cart of its own holding only its lines. */
+/** Buy it now for a picked tier: a cart of its own holding its lines, gift and add-ons. */
 export async function buyBreakNowAction(
   dealId: string,
   productId: string,
   lines: Line[],
   pay?: string | null,
+  extras?: Extras,
 ): Promise<BuyNowResult> {
   const storeId = await requestStoreId()
   const req = RequestSchema.safeParse({ dealId, productId, lines })
-  if (!req.success) return { error: copy.failed }
+  const picked = ExtrasSchema.safeParse(extras)
+  if (!req.success || !picked.success) return { error: copy.failed }
   try {
     const visitorId = await discoveryVisitor(storeId)
     const ok = await inStore(storeId, (tx) =>
       tierLines({ storeId, tx }, { ...req.data, visitorId }),
     )
-    return await openBuyNow(storeId, ok, pay, { wholeTier: true })
+    // The gift and add-ons ride along, priced by the server exactly as Add to cart does.
+    const extra = picked.data
+    return await openBuyNow(storeId, ok, pay, {
+      wholeTier: true,
+      then: extra ? (ctx, cartId) => addDealExtras(ctx, cartId, { dealId, ...extra }) : undefined,
+    })
   } catch (err) {
     return refusal(err, storeId)
   }

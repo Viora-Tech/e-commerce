@@ -5,6 +5,7 @@ import {
   assertTierInStock,
   checkoutOriginFor,
   createBuyNowCart,
+  type StoreContext,
   storefrontOriginFor,
 } from '@commerce/core'
 import { headers } from 'next/headers'
@@ -38,8 +39,17 @@ export async function openBuyNow(
   storeId: string,
   lines: readonly { variantId: string; quantity: number }[],
   pay?: string | null,
-  /** A quantity break: refused whole when one of its lines is short. */
-  { wholeTier = false }: { wholeTier?: boolean } = {},
+  /**
+   * A quantity break: refused whole when one of its lines is short; `then` adds its gift and
+   * add-ons to the new cart in the same transaction (the server prices them).
+   */
+  {
+    wholeTier = false,
+    then,
+  }: {
+    wholeTier?: boolean
+    then?: ((ctx: StoreContext, cartId: string) => Promise<void>) | undefined
+  } = {},
 ): Promise<BuyNowResult> {
   const [first, ...more] = lines
   if (!first) throw new Error('Buy it now without a line')
@@ -63,6 +73,7 @@ export async function openBuyNow(
         visitorId,
       })
       if (wholeTier) await assertTierInStock(ctx, id, lines)
+      if (then) await then(ctx, id)
       return id
     })
   } catch (err) {

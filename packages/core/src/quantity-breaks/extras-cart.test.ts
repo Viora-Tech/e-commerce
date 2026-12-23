@@ -14,6 +14,7 @@ import {
 import { resetDb } from '@commerce/db/test'
 import { asc, eq } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { createBuyNowCart } from '../cart/buy-now'
 import { getCart, setLineQuantity } from '../cart/cart'
 import { createProduct } from '../catalog/products'
 import type { StoreContext } from '../context'
@@ -369,5 +370,42 @@ describe("a code that takes the deal's place", () => {
     expect(ol.find((l) => l.variantId === s.rest)?.unitPricePaise).toBe(REST)
     const [o] = await owner.select().from(order).where(eq(order.id, placed.orderId))
     expect(o?.subtotalPaise).toBe(3 * PAD + REST)
+  })
+})
+
+describe('Buy it now', () => {
+  it('carries the picked gift and ticked add-on, priced by the server', async () => {
+    const s = await seed()
+    const { id } = await inStore(s.storeId, (ctx) => saveDeal(ctx, dealFor(s)))
+    const cartId = await inStore(s.storeId, async (ctx) => {
+      const own = await createBuyNowCart(ctx, { variantId: s.pad, quantity: 3 })
+      await addDealExtras(ctx, own, {
+        dealId: id,
+        giftVariantId: s.black,
+        addonVariantIds: [s.rest],
+      })
+      return own
+    })
+    // A tampered add-on price is put right before the order reads it.
+    await owner.update(cartLine).set({ unitPricePaise: 1 }).where(eq(cartLine.variantId, s.rest))
+    const placed = await inStore(s.storeId, (ctx) =>
+      placeOrder(ctx, {
+        cartId,
+        paymentProvider: new FakePaymentProvider(),
+        checkout: {
+          name: 'QB',
+          email: 'qb@example.com',
+          phone: '9999999999',
+          address: { line1: '1 Sector 5', city: 'Gurugram', stateCode: 'HR', pincode: '122001' },
+        },
+      }),
+    )
+    const ol = await owner.select().from(orderLine).where(eq(orderLine.orderId, placed.orderId))
+    expect(ol.find((l) => l.variantId === s.black)).toMatchObject({
+      unitPricePaise: 0,
+      quantity: 1,
+      dealExtra: { dealId: id, kind: 'gift' },
+    })
+    expect(ol.find((l) => l.variantId === s.rest)?.unitPricePaise).toBe(29_900)
   })
 })

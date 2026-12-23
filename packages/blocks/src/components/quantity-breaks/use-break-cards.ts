@@ -41,6 +41,8 @@ export type BreakActions = {
         productId: string,
         lines: BreakLine[],
         pay?: string | null,
+        /** The same gift and add-ons as Add to cart, priced again on the server. */
+        extras?: BreakExtrasPick | null,
       ) => ReturnType<NonNullable<BreakSelection['buyNow']>>)
     | undefined
 }
@@ -141,7 +143,7 @@ export function useBreakCards({ deal, product, look, actions }: BreakCardsInput)
       return
     }
     const buy = actions.buyNow
-    // Ticked add-ons go in with the tier, at their deal price (Buy it now takes the tier alone).
+    // Ticked add-ons go in with the tier at their deal price, for Add to cart and Buy it now.
     const withAddons = now.p.totalPaise + extras.addonPaise
     setBreakSelection(product.id, {
       count: shown.quantity,
@@ -151,7 +153,7 @@ export function useBreakCards({ deal, product, look, actions }: BreakCardsInput)
       hideStepper: look.hideStepper,
       problem: short ? copy.onlyLeftOf(short.cap ?? 0, short.title) : null,
       add: () => actions.add(deal.id, product.id, lines, extras.pick),
-      buyNow: buy ? (pay) => buy(deal.id, product.id, lines, pay) : null,
+      buyNow: buy ? (pay) => buy(deal.id, product.id, lines, pay, extras.pick) : null,
     })
   }, [pickKey])
   useEffect(() => () => setBreakSelection(product.id, null), [product.id])
