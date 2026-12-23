@@ -7,30 +7,38 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import MoneyInput from '@/components/fields/money-input'
 import FormDialog from '@/components/layout/form-dialog'
-import { delhiveryAppContent } from '@/data/delhivery'
-import { useCopy, useFormat } from '@/hooks/use-copy'
+import { useFormat } from '@/hooks/use-copy'
 import { usePermissions } from '@/hooks/use-permissions'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
-import OverviewTile from './overview-tile'
+import type { CourierOverviewCopy } from './courier-overview-copy'
+import OverviewTile from './courier-overview-tile'
 
 type Wallet = Awaited<ReturnType<typeof api.shipments.wallets>>[number]
 
-type WalletTileProps = {
-  /** Delhivery's card from `shipments.wallets`; null while loading or when it is not connected. */
+type CourierWalletTileProps = {
+  /** The courier id ("delhivery"): the balance is recorded on its wallet card. */
+  provider: string
+  copy: Pick<CourierOverviewCopy, 'tiles' | 'walletDialog' | 'rechargeUrl'>
+  /** The courier's card from `shipments.wallets`; null while loading or when it is not connected. */
   wallet: Wallet | null
   loading: boolean
   onSaved: () => void
 }
 
 /**
- * The Wallet tile: the balance the Shipments wallet card keeps (Delhivery has no balance API, so
- * it is the one typed here, `shipments.recordWalletBalance`), the low-balance alert line and
- * Recharge on Delhivery One.
+ * The Wallet tile: the balance the Shipments wallet card keeps (Delhivery, RapidShyp and Shipway have
+ * no balance API, so it is the one typed here, `shipments.recordWalletBalance`), the low-balance
+ * alert line and Recharge on the courier's panel.
  */
-export default function WalletTile({ wallet, loading, onSaved }: WalletTileProps) {
+export default function CourierWalletTile({
+  provider,
+  copy,
+  wallet,
+  loading,
+  onSaved,
+}: CourierWalletTileProps) {
   // Hooks
-  const { overview: copy } = useCopy(delhiveryAppContent)
   const format = useFormat()
   const { hasPermission } = usePermissions()
   const [open, setOpen] = useState(false)
@@ -46,7 +54,7 @@ export default function WalletTile({ wallet, loading, onSaved }: WalletTileProps
     if (!Number.isFinite(rupees) || rupees < 0) return
     try {
       await api.shipments.recordWalletBalance({
-        providerId: 'delhivery',
+        providerId: provider,
         balancePaise: Math.round(rupees * 100),
       })
       toast.success(copy.walletDialog.saved)
@@ -111,8 +119,8 @@ export default function WalletTile({ wallet, loading, onSaved }: WalletTileProps
         onSubmit={handleSave}
       >
         <Field>
-          <FieldLabel htmlFor="delhivery-wallet">{copy.walletDialog.label}</FieldLabel>
-          <MoneyInput id="delhivery-wallet" size="lg" value={draft} onChange={setDraft} />
+          <FieldLabel htmlFor={`${provider}-wallet`}>{copy.walletDialog.label}</FieldLabel>
+          <MoneyInput id={`${provider}-wallet`} size="lg" value={draft} onChange={setDraft} />
           <FieldDescription>{copy.walletDialog.body}</FieldDescription>
         </Field>
       </FormDialog>

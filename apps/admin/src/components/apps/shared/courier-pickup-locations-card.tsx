@@ -2,21 +2,22 @@
 
 import { Button } from '@commerce/ui/shadcn/button'
 import { Skeleton } from '@commerce/ui/shadcn/skeleton'
-import LoadFailedState from '@/components/apps/shared/load-failed-state'
 import DataCard from '@/components/layout/data-card'
 import EmptyState from '@/components/layout/empty-state'
 import Link from '@/components/layout/link'
 import StatusChip from '@/components/layout/status-chip'
 import { appsContent } from '@/data/apps'
-import { delhiveryAppContent } from '@/data/delhivery'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import type { api } from '@/lib/api-client'
 import { routes } from '@/lib/routes'
-import { pickupWhen } from './pickup-when'
+import type { CourierPickupCopy } from './courier-overview-copy'
+import { pickupWhen } from './courier-pickup-when'
+import LoadFailedState from './load-failed-state'
 
 type Places = Awaited<ReturnType<typeof api.shipments.courierPickupPlaces>>
 
-type PickupLocationsCardProps = {
+type CourierPickupLocationsCardProps = {
+  copy: CourierPickupCopy
   /** null while loading. */
   places: Places | null
   /** The read failed: "Could not load the pickup locations" with Try again. */
@@ -25,18 +26,15 @@ type PickupLocationsCardProps = {
 }
 
 /** Figma 928:11256 "Pickup locations": each place, the default marked, its next pickup. */
-export default function PickupLocationsCard({
+export default function CourierPickupLocationsCard({
+  copy: p,
   places,
   failed = false,
   onRetry = () => undefined,
-}: PickupLocationsCardProps) {
+}: CourierPickupLocationsCardProps) {
   // Hooks
   const apps = useCopy(appsContent)
-  const { overview: copy } = useCopy(delhiveryAppContent)
   const format = useFormat()
-
-  // Render logic
-  const p = copy.pickup
 
   return (
     <DataCard
