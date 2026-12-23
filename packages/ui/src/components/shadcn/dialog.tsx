@@ -77,15 +77,24 @@ function DialogContent({
   children,
   showCloseButton = true,
   closeDisabled = false,
+  container,
+  overlayClassName,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
   /** Greys the corner X out (the admin shell while it saves). */
   closeDisabled?: boolean
+  /**
+   * Where the dialog mounts (default `<body>`). The shop's account pages pass their `.ck` frame,
+   * so the dialog keeps the frame's palette and the store's checkout branding.
+   */
+  container?: DialogPrimitive.Portal.Props['container']
+  /** Classes for the dimmed backdrop (the shop has no glass scrim token and brings its own). */
+  overlayClassName?: string
 }) {
   return (
-    <DialogPortal>
-      <DialogOverlay />
+    <DialogPortal container={container}>
+      <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(

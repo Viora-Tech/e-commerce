@@ -7,8 +7,9 @@ import {
   order,
   variant,
 } from '@commerce/db'
-import { and, count, eq, inArray, or, type SQL } from 'drizzle-orm'
+import { and, count, eq, inArray, isNull, or, type SQL } from 'drizzle-orm'
 import type { StoreContext } from '../context'
+import { dealArmRules } from '../quantity-breaks/ab-rules'
 import { combineDiscounts } from './combine'
 import { firstOrderFor, orderPhoneForms, shopperFor } from './eligibility'
 import {
@@ -67,7 +68,9 @@ export async function loadDiscountCart(ctx: StoreContext, cartId: string): Promi
     })
     .from(cartLine)
     .innerJoin(variant, eq(variant.id, cartLine.variantId))
-    .where(eq(cartLine.cartId, cartId))
+    // A Quantity breaks gift or add-on is already priced by its deal: it takes no other discount
+    // and never counts toward a tier (owner, 23 Dec 2026).
+    .where(and(eq(cartLine.cartId, cartId), isNull(cartLine.dealExtra)))
   return withCollections(ctx, rows)
 }
 
@@ -257,10 +260,12 @@ export async function resolveCartDiscount(
   /** The quantity deals this cart could still reach a (higher) tier of (`tierNudges`). */
   nudges?: TierNudge[] | undefined
 }> {
-  const [codeRule, automatic] = await Promise.all([
+  const [codeRule, listed] = await Promise.all([
     code ? findDiscountByCode(ctx, code) : Promise.resolve(null),
     listAutomaticDiscounts(ctx),
   ])
+  // A Quantity breaks deal under an A/B test prices this cart as its visitor's version.
+  const automatic = await dealArmRules(ctx, cartId, listed)
   if (!codeRule && automatic.length === 0) {
     return { outcome: null, codeRejected: code ? 'invalid' : null }
   }

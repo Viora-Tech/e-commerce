@@ -60,6 +60,7 @@ const PAGES = {
   checkout: ['checkout/**/{layout,page,error}.tsx'],
   'checkout-preview': ['checkout-preview/page.tsx'],
   collections: ['collections/page.tsx'],
+  help: ['help/page.tsx'],
   policies: ['policies/**/page.tsx'],
   // The pages `SystemPanel` draws.
   system: ['{cod,newsletter/confirm,unsubscribe}/**/page.tsx', 'reviews/unsubscribe/page.tsx'],

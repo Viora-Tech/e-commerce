@@ -381,6 +381,8 @@ export const createOrder: WorkflowStep<State> = {
         hsCode: l.giftCard ? null : l.hsCode,
         giftCard: l.giftCard,
         requiresShipping: l.requiresShipping,
+        // A Quantity breaks free gift (a ₹0 line with its HSN) or add-on (0324).
+        dealExtra: l.dealExtra ?? null,
         preorder: l.preorder.enabled && !l.giftCard,
         // Products › Pre-orders counts a campaign's orders and revenue from this (#141).
         preorderCampaignId:

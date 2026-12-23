@@ -30,6 +30,8 @@ type LenderOverviewPageProps = {
     capabilities: string[]
     limitsHeading: string
     limits: string[]
+    /** Shown in the test mode bar while on sandbox keys (Velocity: only staff see it). */
+    sandboxNote?: string | undefined
   }
   /** The three Connect step titles, for the setup bar. */
   stepTitles: { one: string; two: string; three: string }
@@ -76,7 +78,7 @@ export default function LenderOverviewPage({
 
   const connectedBody = (saved: FieldValues) => (
     <div className="flex w-full flex-col gap-3">
-      {modeOf(saved) === 'test' ? <TestModeBar variant="card" /> : null}
+      {modeOf(saved) === 'test' ? <TestModeBar variant="card" detail={copy.sandboxNote} /> : null}
       <div className="flex flex-wrap gap-2">
         <Button
           variant="outline"

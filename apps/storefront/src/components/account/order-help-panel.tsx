@@ -44,6 +44,17 @@ export default function OrderHelpPanel({
   const nothingYet = blocks.every((b) => !b.available && !b.action)
 
   // Render logic
+  const other = (
+    <p className="text-[0.8125rem] text-ck-muted">
+      {copy.other}{' '}
+      <Link
+        href="/help?tab=contact"
+        className="font-medium text-ck-ink! underline underline-offset-4 outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]"
+      >
+        {copy.contact}
+      </Link>
+    </p>
+  )
   if (nothingYet) {
     return (
       <section className={ACCOUNT_CARD} aria-labelledby="order-help">
@@ -60,6 +71,7 @@ export default function OrderHelpPanel({
             </li>
           ))}
         </ul>
+        {other}
       </section>
     )
   }
@@ -116,6 +128,7 @@ export default function OrderHelpPanel({
           </li>
         ))}
       </ul>
+      {other}
     </section>
   )
 }

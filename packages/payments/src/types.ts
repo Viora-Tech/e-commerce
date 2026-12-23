@@ -309,6 +309,13 @@ export interface PaymentProvider {
    */
   readonly mode?: 'test' | 'live' | undefined
   /**
+   * On its test keys ('test' mode), only the store's own staff may see and pay with this
+   * provider: a sandbox the merchant can try on the live shop while shoppers never see it
+   * (`staff-only.ts`). Live mode is untouched. Unset: a test provider shows to everyone, as
+   * before (its rows say "Test mode").
+   */
+  readonly testStaffOnly?: boolean | undefined
+  /**
    * Markets: can charge an order in its market's currency (`CreatePaymentInput.presentment`),
    * and capture and refund it in that currency. Unset: always rupees.
    */

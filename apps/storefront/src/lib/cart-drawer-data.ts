@@ -29,8 +29,11 @@ export async function cartDrawerData(storeId: string) {
       quantity: l.quantity,
       linePaise: l.linePaise,
       imageUrl: lineThumb(l),
-      available: l.available,
+      // A deal's gift or add-on keeps the quantity the deal gives (the server holds it there).
+      available: l.dealExtra ? l.quantity : l.available,
       tier: breaks[l.id] ?? null,
+      dealExtra: l.dealExtra ?? null,
+      listPricePaise: l.listPricePaise,
     })),
     itemCount: open?.itemCount ?? 0,
     subtotalPaise: open?.subtotalPaise ?? 0,

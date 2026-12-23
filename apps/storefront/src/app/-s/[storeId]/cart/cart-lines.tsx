@@ -90,7 +90,8 @@ export default function CartLines({
                 value={l.quantity}
                 onChange={(n) => set(l.id, n)}
                 min={1}
-                max={l.available}
+                // A deal's gift or add-on keeps the quantity the deal gives.
+                max={l.dealExtra ? l.quantity : l.available}
                 disabled={pending}
                 className="cart-line__quantity"
               />

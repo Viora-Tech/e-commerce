@@ -1,6 +1,7 @@
 import {
   cart,
   cartLine,
+  type DealExtraMark,
   homeSellingStock,
   media,
   product,
@@ -9,7 +10,7 @@ import {
   store,
   variant,
 } from '@commerce/db'
-import { and, asc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { lineRoom, productCartLimit } from '../checkout/cart-limit'
 import type { StoreContext } from '../context'
 import {
@@ -36,6 +37,7 @@ import { isLaunched } from '../preorder/launch'
 import { preorderNoteText } from '../preorder/note'
 import { resolvePreorderSettings, resolveShipDate } from '../preorder/settings'
 import { parsePreorderStoreSettings } from '../preorder/store-settings'
+import { forgetDealGift } from '../quantity-breaks/extras-cart'
 import {
   activeOf,
   applicableCampaign,
@@ -77,6 +79,10 @@ export type CartLineView = {
   preorderColours?: CampaignColours | null | undefined
   /** The price it was added at, when its sale ended since (it now costs `unitPricePaise`). */
   saleEndedFromPaise?: number | null | undefined
+  /** A Quantity breaks deal's free gift or add-on: the server priced it; its quantity is fixed. */
+  dealExtra?: DealExtraMark | null | undefined
+  /** The variant's own price, struck through beside a gift's ₹0 or an add-on's deal price. */
+  listPricePaise?: number | undefined
 }
 
 export type CartView = {
@@ -141,6 +147,8 @@ export async function getCart(ctx: StoreContext, cartId: string): Promise<CartVi
       quantity: cartLine.quantity,
       unitPricePaise: cartLine.unitPricePaise,
       saleEndedFromPaise: cartLine.saleEndedFromPaise,
+      dealExtra: cartLine.dealExtra,
+      listPricePaise: variant.pricePaise,
       preorder: cartLine.preorder,
       campaignId: cartLine.preorderCampaignId,
       productId: product.id,
@@ -242,6 +250,9 @@ export async function getCart(ctx: StoreContext, cartId: string): Promise<CartVi
     preorderBadge: badgeOf(r),
     preorderColours: badgeOf(r) ? campaignColours(campaignOf(r)?.design) : null,
     saleEndedFromPaise: r.saleEndedFromPaise,
+    ...(r.dealExtra
+      ? { dealExtra: r.dealExtra, listPricePaise: r.listPricePaise ?? r.unitPricePaise }
+      : {}),
   }))
   return {
     id: c.id,
@@ -291,7 +302,14 @@ export async function addToCart(
   const [existing] = await ctx.tx
     .select()
     .from(cartLine)
-    .where(and(eq(cartLine.cartId, cartId), eq(cartLine.variantId, variantId)))
+    // A deal's gift or add-on line is its own line, never merged into.
+    .where(
+      and(
+        eq(cartLine.cartId, cartId),
+        eq(cartLine.variantId, variantId),
+        isNull(cartLine.dealExtra),
+      ),
+    )
   const wanted = (existing?.quantity ?? 0) + quantity
   // A campaign that applies here (#142, #143) supplies the pre-order settings; the product's
   // own settings otherwise.
@@ -364,6 +382,18 @@ export async function setLineQuantity(
   lineId: string,
   quantity: number,
 ): Promise<void> {
+  const [mark] = await ctx.tx
+    .select({ extra: cartLine.dealExtra })
+    .from(cartLine)
+    .where(and(eq(cartLine.id, lineId), eq(cartLine.cartId, cartId)))
+  if (mark?.extra) {
+    // A gift or add-on keeps the quantity the deal gives; the shopper may only remove it, and a
+    // removed gift stays away (`forgetDealGift`).
+    if (quantity > 0) return
+    await ctx.tx.delete(cartLine).where(and(eq(cartLine.id, lineId), eq(cartLine.cartId, cartId)))
+    if (mark.extra.kind === 'gift') await forgetDealGift(ctx, cartId, mark.extra.dealId)
+    return
+  }
   if (quantity <= 0) {
     await ctx.tx.delete(cartLine).where(and(eq(cartLine.id, lineId), eq(cartLine.cartId, cartId)))
     return

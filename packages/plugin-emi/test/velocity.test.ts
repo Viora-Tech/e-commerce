@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   cheapestOffer,
   type EmiPaymentsView,
+  emiForBuyer,
   emiOfferFor,
   emiOffersConfig,
   emiProviderStatus,
@@ -60,7 +61,7 @@ describe('Velocity in the EMI & offers app', () => {
     providers: {
       razorpay: { keyId: 'rzp_test_abc' },
       snapmint: { merchantId: '2025' },
-      velocity: { merchantId: 'M-1', emiType: 'pay_in_3', maxOrderRupees: '50000' },
+      velocity: { merchantId: 'M-1', emiType: 'pay_in_3', maxOrderRupees: '50000', mode: 'live' },
     },
   }
 
@@ -87,6 +88,42 @@ describe('Velocity in the EMI & offers app', () => {
       adjustments: { velocity: { value: 200 } },
     })
     expect(fee?.providers[1]).toMatchObject({ id: 'velocity', fee: true })
+  })
+
+  it('marks Velocity staff only on its Sandbox keys; Live shows to everyone', () => {
+    const settings = parseEmiWidgetSettings({ providers: ['velocity'] })
+    const sandbox = (mode?: string) =>
+      emiOffersConfig(settings, {
+        ...payments,
+        providers: {
+          ...payments.providers,
+          velocity: { merchantId: 'M-1', ...(mode ? { mode } : {}) },
+        },
+      })?.providers[0]
+    expect(sandbox('test')).toMatchObject({ id: 'velocity', staffOnly: true })
+    // Saved before the mode field: Velocity's factory treats it as Sandbox too.
+    expect(sandbox()).toMatchObject({ id: 'velocity', staffOnly: true })
+    expect(sandbox('live')).not.toHaveProperty('staffOnly')
+  })
+
+  it('a shopper never sees a staff-only Velocity; staff do; others stay', () => {
+    const both = parseEmiWidgetSettings({ providers: ['velocity', 'razorpay'] })
+    const config = emiOffersConfig(both, {
+      ...payments,
+      providers: { ...payments.providers, velocity: { merchantId: 'M-1', mode: 'test' } },
+    })
+    expect(emiForBuyer(config, { staff: false })?.providers.map((p) => p.id)).toEqual(['razorpay'])
+    expect(emiForBuyer(config, { staff: true })?.providers.map((p) => p.id)).toEqual([
+      'razorpay',
+      'velocity',
+    ])
+    const alone = emiOffersConfig(parseEmiWidgetSettings({ providers: ['velocity'] }), {
+      ...payments,
+      providers: { velocity: { merchantId: 'M-1', mode: 'test' } },
+    })
+    expect(emiForBuyer(alone, { staff: false })).toBeNull()
+    const live = emiOffersConfig(both, payments)
+    expect(emiForBuyer(live, { staff: false })).toBe(live)
   })
 
   it('lists both lenders in the sheet; the line names the lowest monthly plan, never Velocity', () => {

@@ -328,6 +328,12 @@ export async function storesWithChannelConnections(db: Db): Promise<string[]> {
   return rows.map((r) => r.id)
 }
 
+/** Stores with a Meta ad account connected (Ads results), for the daily insights sweep. */
+export async function storesWithMetaAds(db: Db): Promise<string[]> {
+  const rows = await db.execute<{ id: string }>(sql`select stores_with_meta_ads() as id`)
+  return rows.map((r) => r.id)
+}
+
 /**
  * The stores behind an outside platform's account (a Facebook user id, a WhatsApp Business
  * account id, a `shop.myshopify.com` domain), for callbacks that name no store.

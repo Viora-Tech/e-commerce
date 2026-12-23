@@ -138,7 +138,7 @@ export default function CustomersScreen() {
         </Text>
       ) : null}
       {list.isPending ? (
-        <SkeletonRows rows={6} />
+        <SkeletonRows rows={6} kind="person" />
       ) : list.isError ? (
         <ErrorCard message={errorMessage(list.error)} onRetry={() => list.refetch()} />
       ) : rows.length === 0 ? (

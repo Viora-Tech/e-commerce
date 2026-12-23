@@ -46,6 +46,9 @@ const order = (over: Partial<ShopperOrderSummary> = {}): ShopperOrderSummary => 
   shipment: 'in_transit',
   firstImage: null,
   thumbnails: [],
+  firstTitle: 'Zero Drift Pro Wireless Mouse',
+  productCount: 3,
+  openRequest: false,
   ...over,
 })
 

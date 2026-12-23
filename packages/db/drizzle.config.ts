@@ -26,6 +26,7 @@ export default defineConfig({
     './src/loyalty-v2-schema.ts',
     './src/market-schema.ts',
     './src/marketing-schema.ts',
+    './src/meta-ads-schema.ts',
     './src/metafield-schema.ts',
     './src/order-replacement-schema.ts',
     './src/pixel-schema.ts',

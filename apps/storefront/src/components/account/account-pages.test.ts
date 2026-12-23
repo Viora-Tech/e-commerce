@@ -52,6 +52,9 @@ const order = (over: Partial<ShopperOrderSummary> = {}): ShopperOrderSummary => 
     { url: 'https://cdn.example/a.jpg', alt: 'Mouse' },
     { url: 'https://cdn.example/b.jpg', alt: null },
   ],
+  firstTitle: 'Zero Drift Pro Wireless Mouse',
+  productCount: 3,
+  openRequest: false,
   ...over,
 })
 
@@ -124,9 +127,42 @@ describe('OrderList', () => {
     )
     expect(html).toContain('href="/account/orders/1042"')
     expect(html).toContain('Order #1042')
-    expect(html).toContain('https://cdn.example/b.jpg')
+    // One picture, the first product's name and how many others.
+    expect(html).toContain('https://cdn.example/a.jpg')
+    expect(html).not.toContain('https://cdn.example/b.jpg')
+    expect(html).toContain('Zero Drift Pro Wireless Mouse')
+    expect(html).toContain('and 2 more items')
+    expect(html).toContain('Track order')
     // Paid needs no second pill.
     expect(html).not.toContain('>Paid<')
+  })
+
+  it('splits orders into Active and Completed, the tab kept in the URL', () => {
+    const orders = [
+      order(),
+      order({ id: 'o2', number: 1029, shipment: 'delivered', fulfillmentStatus: 'delivered' }),
+      order({ id: 'o3', number: 1009, status: 'cancelled' }),
+    ]
+    const active = renderToStaticMarkup(
+      createElement(OrderList, { orders, timeZone: 'Asia/Kolkata' }),
+    )
+    expect(active).toContain('href="/account?tab=completed"')
+    expect(active).toContain('aria-current="page"')
+    expect(active).toContain('Order #1042')
+    expect(active).not.toContain('Order #1029')
+    const done = renderToStaticMarkup(
+      createElement(OrderList, {
+        orders,
+        timeZone: 'Asia/Kolkata',
+        tab: 'completed',
+        reviewable: new Set(['o2']),
+      }),
+    )
+    expect(done).not.toContain('Order #1042')
+    expect(done).toContain('href="/account/orders/1029#order-items"')
+    expect(done).toContain('Leave review')
+    // A cancelled order offers Buy again.
+    expect(done).toContain('Buy again')
   })
 
   it('says how a cash on delivery order is paid', () => {
@@ -145,6 +181,7 @@ describe('OrderList', () => {
       createElement(OrderList, {
         orders: [order({ status: 'cancelled', payment: 'pending' })],
         timeZone: 'Asia/Kolkata',
+        tab: 'completed',
       }),
     )
     expect(html).toContain('Cancelled')
@@ -156,6 +193,7 @@ describe('OrderList', () => {
       createElement(OrderList, {
         orders: [order({ status: 'cancelled', payment: 'refunded' })],
         timeZone: 'Asia/Kolkata',
+        tab: 'completed',
       }),
     )
     expect(html).toContain('Refunded')

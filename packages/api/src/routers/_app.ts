@@ -48,6 +48,7 @@ import { marketingRouter } from './marketing'
 import { marketsRouter } from './markets'
 import { mediaRouter } from './media'
 import { meilisearchRouter } from './meilisearch'
+import { metaAdsRouter } from './meta-ads'
 import { metaobjectsRouter } from './metaobjects'
 import { mobileAuthRouter } from './mobile-auth'
 import { monthlyExpensesRouter } from './monthly-expenses'
@@ -180,6 +181,7 @@ export const appRouter = {
   documents: documentsRouter,
   domains: domainsRouter,
   markets: marketsRouter,
+  metaAds: metaAdsRouter,
   catalogs: catalogsRouter,
   rollouts: rolloutsRouter,
   invitations: invitationsRouter,

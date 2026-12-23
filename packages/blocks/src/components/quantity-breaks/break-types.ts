@@ -8,13 +8,53 @@ export type BreakTier = QuantityTier & {
   badge: string
 }
 
+/** One tier's free gift as the page offers it (phase 2). */
+export type BreakGift = {
+  quantity: number
+  productId: string
+  title: string
+  /** What the gift would cost, struck through beside "Free". */
+  worthPaise: number
+  count: number
+  /** The colours or sizes in stock now; empty: "Gift out of stock" (the tier still works). */
+  variants: { id: string; title: string }[]
+}
+
+/** One paid add-on under the tiers: never ticked when the page opens, never counts. */
+export type BreakAddon = {
+  productId: string
+  variantId: string
+  title: string
+  pricePaise: number
+  dealPricePaise: number
+}
+
+/** A deal's gifts and add-ons (Quantity breaks phase 2); the server prices both again. */
+export type BreakExtras = {
+  gifts: BreakGift[]
+  showLocked: boolean
+  giftLine: string
+  giftTag: string
+  addons: BreakAddon[]
+  /** The smallest tier that shows the add-ons; null: every tier. */
+  addonFrom: number | null
+  addonTitle: string
+  addonLine: string
+  addonTag: string
+}
+
 export type QuantityBreakDeal = {
   id: string
   /** The name shoppers see in the cart and at checkout. */
   title: string
   tiers: BreakTier[]
   defaultQuantity: number
+  /** Phase 2 gifts and add-ons; absent or null on a deal without them. */
+  extras?: BreakExtras | null | undefined
 }
+
+/** What a picked tier sends besides its lines: the gift's colour and the ticked add-ons. */
+export type BreakExtrasPick = { giftVariantId: string | null; addonVariantIds: string[] }
 
 export type BreakVariant = {
   id: string
@@ -101,7 +141,10 @@ export type CartLineBreak = {
 
 /** The next tier within reach: how many more, of what, and the saving then. */
 export type CartNudge = {
+  /** 0 when only the gift line below speaks. */
   needed: number
+  /** "Add N more to get your free gift": a gift that left below its tier (phase 2). */
+  giftNeeded?: number | null | undefined
   /** The product's name; null when any of the deal's products counts. */
   product: string | null
   percent: number | null

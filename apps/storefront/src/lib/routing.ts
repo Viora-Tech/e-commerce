@@ -66,6 +66,7 @@ export const STORE_ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   'collections.json',
   'documents',
   'feeds',
+  'help',
   'inbox',
   'indexnow',
   'l',

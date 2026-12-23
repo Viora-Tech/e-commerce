@@ -34,7 +34,7 @@ import { checkoutPhoneSetup } from '@/lib/checkout-phone'
 import { readCheckoutSession } from '@/lib/checkout-session'
 import { requestConsent } from '@/lib/consent-cookie'
 import { openCheckoutCouriers } from '@/lib/courier-connections'
-import { currentCustomer } from '@/lib/customer-session'
+import { currentCustomer, isStaffShopper } from '@/lib/customer-session'
 import { db } from '@/lib/db'
 import { cartDiscountView } from '@/lib/discount-view'
 import { storeEmiOffers, storeKeptEmi } from '@/lib/emi-offers'
@@ -111,7 +111,12 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
     markets,
   ] = await Promise.all([
     storeSignIn(storeId),
-    inStore(storeId, (tx) => storeCheckoutMethods(tx, storeId, { currency: chargeCurrency })),
+    // A gateway's staff-only sandbox (Velocity on test keys) shows to the store's staff alone.
+    isStaffShopper(storeId).then((staff) =>
+      inStore(storeId, (tx) =>
+        storeCheckoutMethods(tx, storeId, { currency: chargeCurrency, staff }),
+      ),
+    ),
     inStore(storeId, (tx) => cartContact({ storeId, tx }, cart.id)).then((contact) =>
       cartDiscountView(cart, contact),
     ),

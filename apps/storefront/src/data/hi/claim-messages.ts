@@ -1,0 +1,37 @@
+/** Hindi overlay for a warranty claim's messages (`data/claim-messages.ts`): keys left out read in English. */
+import type { claimMessagesContent } from '../claim-messages'
+
+export const claimMessagesContentHi: Partial<typeof claimMessagesContent> = {
+  title: 'मैसेज',
+  intro: 'इस क्लेम के बारे में हमसे कुछ भी पूछें, या यहाँ हमारे सवालों का जवाब दें।',
+  emailNote: 'जवाब देने पर हम आपको ईमेल करेंगे।',
+  empty: 'अभी कोई मैसेज नहीं है। हमें यहाँ लिखें।',
+  threadLabel: 'इस क्लेम के मैसेज',
+  today: 'आज',
+  yesterday: 'कल',
+  wrote: (who) => `${who} ने लिखा:`,
+  shop: (store) => store || 'दुकान',
+  you: 'आप',
+  newLabel: 'नया',
+  label: 'आपका मैसेज',
+  placeholder: 'अपना मैसेज लिखें',
+  left: (n) => `${n} अक्षर बाकी`,
+  send: 'मैसेज भेजें',
+  enterHint: 'Enter दबाने से मैसेज जाता है, Shift और Enter से नई लाइन।',
+  sending: 'भेज रहे हैं...',
+  sent: 'मैसेज भेज दिया गया।',
+  emptyBody: 'पहले मैसेज लिखें।',
+  failed: 'आपका मैसेज नहीं गया। कृपया फिर से कोशिश करें।',
+  statuses: {
+    approved: 'क्लेम मंज़ूर हुआ',
+    refused: 'क्लेम मंज़ूर नहीं हुआ',
+    received: 'आपका सामान हमें मिल गया',
+    repaired: 'आपका सामान ठीक कर दिया गया',
+    replaced: 'आपका नया सामान रास्ते में है',
+    refunded: 'पैसे वापस भेज दिए गए',
+    sent_back: 'आपका सामान आपको वापस भेज दिया गया',
+    settled: 'क्लेम पूरा हुआ',
+    cancelled: 'क्लेम रद्द हुआ',
+  },
+  rateLimited: 'बहुत ज़्यादा मैसेज। कुछ मिनट रुककर फिर से कोशिश करें।',
+}

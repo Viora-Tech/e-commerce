@@ -3,13 +3,19 @@ import { cart, cartLine, product, sellableStock, variant } from '@commerce/db'
 import { and, eq, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { campaignLinesNow } from '../preorder/cart-line-terms'
+import { priceDealExtras } from '../quantity-breaks/extras-cart'
 
 /**
  * Re-price the cart's lines at the live price. A price that went up keeps what the line was
  * added at in `sale_ended_from_paise` (the first one, if it rose twice); a price back at or
  * below what the line was added at clears it.
  */
-export async function repriceCartLines(ctx: StoreContext, cartId: string): Promise<void> {
+export async function repriceCartLines(
+  ctx: StoreContext,
+  cartId: string,
+  /** placeOrder's discount code and contact, so a deal a code displaces gives no extras. */
+  extras: Parameters<typeof priceDealExtras>[2] = {},
+): Promise<void> {
   await ctx.tx
     .update(cartLine)
     .set({
@@ -26,11 +32,15 @@ export async function repriceCartLines(ctx: StoreContext, cartId: string): Promi
         eq(variant.id, cartLine.variantId),
         isNull(cartLine.preorderCampaignId),
         isNull(product.preorderCampaignId),
+        // A deal's gift or add-on is priced by the deal (`priceDealExtras` below).
+        isNull(cartLine.dealExtra),
         isNotNull(variant.pricePaise),
         ne(cartLine.unitPricePaise, variant.pricePaise),
       ),
     )
   await repriceCampaignLines(ctx, cartId)
+  // Quantity breaks gifts and add-ons: their price, or their leaving, decided on the server.
+  await priceDealExtras(ctx, cartId, extras)
 }
 
 /**
@@ -75,6 +85,7 @@ async function repriceCampaignLines(ctx: StoreContext, cartId: string): Promise<
         eq(cartLine.cartId, cartId),
         isNotNull(variant.pricePaise),
         or(isNotNull(cartLine.preorderCampaignId), isNotNull(product.preorderCampaignId)),
+        isNull(cartLine.dealExtra),
       ),
     )
   const marketId = rows[0]?.marketId ?? null

@@ -16,18 +16,33 @@ import {
   tierPrice,
   withOption,
 } from './break-math'
-import type { BreakLook, BreakProduct, BreakTier, QuantityBreakDeal } from './break-types'
+import type {
+  BreakExtrasPick,
+  BreakLook,
+  BreakProduct,
+  BreakTier,
+  QuantityBreakDeal,
+} from './break-types'
 import type { BreakCardView } from './quantity-break-card'
+import { useBreakExtras } from './use-break-extras'
 
 /** The storefront's actions: they take ids and counts, and the server checks the deal again. */
 export type BreakActions = {
-  add: (dealId: string, productId: string, lines: BreakLine[]) => ReturnType<BreakSelection['add']>
+  add: (
+    dealId: string,
+    productId: string,
+    lines: BreakLine[],
+    /** The gift's colour and the ticked add-ons; the server prices them again. */
+    extras?: BreakExtrasPick | null,
+  ) => ReturnType<BreakSelection['add']>
   buyNow?:
     | ((
         dealId: string,
         productId: string,
         lines: BreakLine[],
         pay?: string | null,
+        /** The same gift and add-ons as Add to cart, priced again on the server. */
+        extras?: BreakExtrasPick | null,
       ) => ReturnType<NonNullable<BreakSelection['buyNow']>>)
     | undefined
 }
@@ -104,6 +119,7 @@ export function useBreakCards({ deal, product, look, actions }: BreakCardsInput)
     open.filter((v) => v.quantity < quantity).sort((a, b) => b.quantity - a.quantity)[0] ??
     open[0]
   const tier = deal.tiers.find((t) => t.quantity === shown?.quantity)
+  const extras = useBreakExtras(deal.extras, shown?.quantity ?? null)
   const now = tier ? amounts(tier) : null
   const lines = now ? breakLines(now.picks) : []
   const short = now ? overStock(now.picks) : null
@@ -114,6 +130,7 @@ export function useBreakCards({ deal, product, look, actions }: BreakCardsInput)
     shown?.title,
     shown?.pill,
     shown?.price,
+    extras.pick,
     short?.id,
     look.hideStepper,
     Boolean(actions),
@@ -126,15 +143,17 @@ export function useBreakCards({ deal, product, look, actions }: BreakCardsInput)
       return
     }
     const buy = actions.buyNow
+    // Ticked add-ons go in with the tier at their deal price, for Add to cart and Buy it now.
+    const withAddons = now.p.totalPaise + extras.addonPaise
     setBreakSelection(product.id, {
       count: shown.quantity,
-      totalPaise: now.p.totalPaise,
-      total: shown.price,
-      summary: copy.summary(shown.title, shown.pill),
+      totalPaise: withAddons,
+      total: extras.addonCount > 0 ? money(withAddons) : shown.price,
+      summary: copy.addon.withAddons(copy.summary(shown.title, shown.pill), extras.addonCount),
       hideStepper: look.hideStepper,
       problem: short ? copy.onlyLeftOf(short.cap ?? 0, short.title) : null,
-      add: () => actions.add(deal.id, product.id, lines),
-      buyNow: buy ? (pay) => buy(deal.id, product.id, lines, pay) : null,
+      add: () => actions.add(deal.id, product.id, lines, extras.pick),
+      buyNow: buy ? (pay) => buy(deal.id, product.id, lines, pay, extras.pick) : null,
     })
   }, [pickKey])
   useEffect(() => () => setBreakSelection(product.id, null), [product.id])
@@ -145,5 +164,14 @@ export function useBreakCards({ deal, product, look, actions }: BreakCardsInput)
     if (next) setChosen((c) => ({ ...c, [index]: next.id }))
   }
 
-  return { views, shown, picks: now?.picks ?? [], pickable, short, setQuantity, pickOption }
+  return {
+    views,
+    shown,
+    picks: now?.picks ?? [],
+    pickable,
+    short,
+    setQuantity,
+    pickOption,
+    extras,
+  }
 }

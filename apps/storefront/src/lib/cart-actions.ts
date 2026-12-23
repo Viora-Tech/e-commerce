@@ -337,12 +337,19 @@ export async function checkoutAction(submitted: CheckoutForm): Promise<CheckoutR
   // Markets: the page's market prices the order; in another currency only what can charge it.
   const marketId = await requestMarketId()
   const chargeCurrency = await requestChargeCurrency(storeId)
+  // A gateway's staff-only sandbox (Velocity on test keys): only a session opened by staff.
+  const staff = !!me?.impersonatedBy
   const placed = await inStore(storeId, async (tx) => {
-    const providers = await storePaymentProviders(tx, storeId)
+    const providers = await storePaymentProviders(tx, storeId, { staff })
     const provider = providers.find((p) => p.id === form.payment)
-    if (!provider) throw new Error(`payment method ${form.payment} is not enabled`)
+    if (!provider) {
+      // Enabled but staff only for now: refused here, server-side, whatever the form sent.
+      const all = await storePaymentProviders(tx, storeId, { staff: true })
+      if (all.some((p) => p.id === form.payment)) return { unavailable: [form.payment] }
+      throw new Error(`payment method ${form.payment} is not enabled`)
+    }
     if (chargeCurrency && chargeCurrency !== 'INR') {
-      const offered = await storeCheckoutMethods(tx, storeId, { currency: chargeCurrency })
+      const offered = await storeCheckoutMethods(tx, storeId, { currency: chargeCurrency, staff })
       if (!offered.some((m) => m.id === provider.id)) return { notAbroad: true as const }
     }
     // A gateway that refused the store's keys is off checkout: no order, pay another way.
@@ -442,7 +449,7 @@ export async function checkoutAction(submitted: CheckoutForm): Promise<CheckoutR
      so the next Pay writes the same order again with the way they pick (checkout-reopen.ts). */
   if (result.keysRefused) {
     const unavailable = await inStore(storeId, async (tx) =>
-      storeUnavailableMethods(tx, storeId, await storePaymentProviders(tx, storeId)),
+      storeUnavailableMethods(tx, storeId, await storePaymentProviders(tx, storeId, { staff })),
     )
     return {
       error: checkoutContent.errors.gatewayUnavailable,

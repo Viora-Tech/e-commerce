@@ -88,7 +88,9 @@ export async function blocksCartView(
       quantity: l.quantity,
       unitPricePaise: l.unitPricePaise,
       linePaise: l.linePaise,
-      available: l.available,
+      available: l.dealExtra ? l.quantity : l.available,
+      dealExtra: l.dealExtra ?? null,
+      listPricePaise: l.listPricePaise,
       preorder: l.preorder
         ? { badge: l.preorderBadge ?? content.preorder, note: l.preorderNote ?? null }
         : null,

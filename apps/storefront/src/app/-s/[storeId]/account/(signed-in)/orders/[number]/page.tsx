@@ -11,16 +11,21 @@ import { getRegistries } from '@commerce/core/registries'
 import { order, withStore } from '@commerce/db'
 import { eq } from 'drizzle-orm'
 import type { Metadata } from 'next'
+import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
+import type { ReactNode } from 'react'
 import OrderDetail from '@/components/account/order-detail'
 import OrderHelpPanel from '@/components/account/order-help-panel'
+import OrderLineReview from '@/components/account/order-line-review'
 import RequestsCard from '@/components/account/requests-card'
 import ReturnsCard from '@/components/account/returns-card'
 import BalanceDue from '@/components/checkout/balance-due'
 import { accountContent, formatAccountDate } from '@/data/account'
 import { storeTimeZone } from '@/lib/account'
+import { orderReviews } from '@/lib/account-reviews'
 import { requireCustomer } from '@/lib/customer-session'
 import { db } from '@/lib/db'
+import { MARKET_HEADERS } from '@/lib/markets'
 import { orderAftercare } from '@/lib/order-aftercare'
 import { orderHelpBlocks } from '@/lib/order-help'
 import { storeCheckoutMethods } from '@/lib/payments'
@@ -58,6 +63,8 @@ export default async function AccountOrderPage({ params, searchParams }: OrderPa
       returns,
       aftercare: returns ? await orderAftercare({ storeId, tx }, found.id, returns) : null,
       selfService: await shopperOrderActions({ storeId, tx }, found.id),
+      // "Leave a review" under each delivered item, through the Reviews app when it is installed.
+      reviews: await orderReviews({ storeId, tx }, me, found),
     }
   })
   if (!data) notFound()
@@ -111,6 +118,22 @@ export default async function AccountOrderPage({ params, searchParams }: OrderPa
   // An exchanged or claimed item reached the shopper first: its way back is not a failed delivery.
   const shown: typeof data.order =
     asked && data.order.shipment === 'rto' ? { ...data.order, shipment: 'delivered' } : data.order
+  const locale = (await headers()).get(MARKET_HEADERS.locale) ?? 'en'
+  const lineExtras: Record<string, ReactNode> = {}
+  for (const item of data.reviews?.items ?? []) {
+    const line = data.order.lines.find((l) => l.id === item.lineId)
+    if (!line || !data.reviews) continue
+    lineExtras[item.lineId] = (
+      <OrderLineReview
+        item={item}
+        line={line}
+        orderNumber={data.order.number}
+        knownName={me.name ?? data.order.address?.name ?? ''}
+        maxPhotos={data.reviews.maxPhotos}
+        locale={locale}
+      />
+    )
+  }
   return (
     <OrderDetail
       order={shown}
@@ -118,6 +141,7 @@ export default async function AccountOrderPage({ params, searchParams }: OrderPa
       paymentMethodLabel={data.methodLabel}
       links={links}
       reorderEmpty={query.reorder === 'none'}
+      lineExtras={lineExtras}
       actions={
         panel ? (
           <OrderHelpPanel

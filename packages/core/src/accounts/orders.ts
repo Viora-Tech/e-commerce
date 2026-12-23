@@ -7,6 +7,7 @@ import {
   payment,
   product,
   productMedia,
+  returnRequest,
   shipment,
   variant,
 } from '@commerce/db'
@@ -21,6 +22,7 @@ import type {
 import { orderParcelsView, type ParcelView } from '../order/parcel-view'
 import { isSplitTender } from '../payments/split-tender'
 import { balanceOwed } from '../preorder/balance'
+import { OPEN_RETURN_STATUSES } from '../returns/policy'
 import { carriesOrder } from '../shipping/carries-order'
 import type { GstBreakdown } from '../tax/gst'
 import { orderThumbnails } from './order-thumbnails'
@@ -64,6 +66,12 @@ export type ShopperOrderSummary = {
   firstImage: { url: string; alt: string | null } | null
   /** One picture per product, in the order's line order, at most `ORDER_THUMBNAILS` (Figma 705:114276). */
   thumbnails: { url: string; alt: string | null }[]
+  /** The first line's title, for the card's heading ("Zero Drift Pro" and 2 more items). */
+  firstTitle: string | null
+  /** How many different products the order holds. */
+  productCount: number
+  /** A return, exchange or warranty request on it that staff still have to finish (not an RTO). */
+  openRequest: boolean
 }
 
 type PaymentRow = { provider: string; status: string }
@@ -139,10 +147,12 @@ async function summarise(
 ): Promise<ShopperOrderSummary[]> {
   if (rows.length === 0) return []
   const ids = rows.map((r) => r.id)
-  const [lines, pays, ships] = await Promise.all([
+  const [lines, pays, ships, open] = await Promise.all([
     ctx.tx
       .select({
+        id: orderLine.id,
         orderId: orderLine.orderId,
+        title: orderLine.title,
         quantity: orderLine.quantity,
         productId: variant.productId,
         variantImage: media.url,
@@ -151,10 +161,22 @@ async function summarise(
       .from(orderLine)
       .innerJoin(variant, eq(variant.id, orderLine.variantId))
       .leftJoin(media, eq(media.id, variant.mediaId))
-      .where(inArray(orderLine.orderId, ids)),
+      .where(inArray(orderLine.orderId, ids))
+      .orderBy(asc(orderLine.id)),
     ctx.tx.select().from(payment).where(inArray(payment.orderId, ids)),
     ctx.tx.select().from(shipment).where(inArray(shipment.orderId, ids)),
+    ctx.tx
+      .selectDistinct({ orderId: returnRequest.orderId })
+      .from(returnRequest)
+      .where(
+        and(
+          inArray(returnRequest.orderId, ids),
+          ne(returnRequest.kind, 'rto'),
+          inArray(returnRequest.status, [...OPEN_RETURN_STATUSES]),
+        ),
+      ),
   ])
+  const withOpen = new Set(open.map((r) => r.orderId))
   const productIds = [...new Set(lines.map((l) => l.productId))]
   const images = productIds.length
     ? await ctx.tx
@@ -200,6 +222,9 @@ async function summarise(
         mine.map((l) => l.productId),
         images,
       ),
+      firstTitle: mine[0]?.title ?? null,
+      productCount: new Set(mine.map((l) => l.productId)).size,
+      openRequest: withOpen.has(o.id),
     }
   })
 }

@@ -18,6 +18,7 @@ export type CheckoutIconName =
   | 'edit'
   | 'trash'
   | 'plus'
+  | 'minus'
   | 'user'
   | 'plane'
   | 'copy'
@@ -32,6 +33,10 @@ export type CheckoutIconName =
   | 'key'
   | 'arrow'
   | 'download'
+  | 'package'
+  | 'packageCheck'
+  | 'star'
+  | 'camera'
 
 type CheckoutIconProps = {
   name: CheckoutIconName
@@ -128,6 +133,7 @@ const PATHS: Record<CheckoutIconName, ReactNode> = {
   ),
   trash: <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 10.5v6M14 10.5v6" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M5 12h14" />,
   user: (
     <>
       <circle cx="12" cy="8.5" r="3.5" />
@@ -155,6 +161,12 @@ const PATHS: Record<CheckoutIconName, ReactNode> = {
       <path d="M5.5 15H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5h8.5A1.5 1.5 0 0 1 15 5v.5" />
     </>
   ),
+  package: (
+    <path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5zM3.5 7.5 12 12l8.5-4.5M12 12v9M7.75 5.25l8.5 4.5" />
+  ),
+  packageCheck: (
+    <path d="M20.5 12V7.5L12 3 3.5 7.5v9L12 21M3.5 7.5 12 12l8.5-4.5M12 12v9M7.75 5.25l8.5 4.5M15 18l2 2 4-4.5" />
+  ),
   pin: (
     <>
       <path d="M12 21s7-6.1 7-11.5a7 7 0 1 0-14 0C5 14.9 12 21 12 21z" />
@@ -170,6 +182,16 @@ const PATHS: Record<CheckoutIconName, ReactNode> = {
   spinner: <path d="M12 3.5a8.5 8.5 0 1 1-8.5 8.5" />,
   arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
   download: <path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14" />,
+  /** Outline; add `fill-current` for a filled star (review stars). */
+  star: (
+    <path d="M12 3.25l2.7 5.47 6.04.88-4.37 4.26 1.03 6.01L12 17.03l-5.4 2.84 1.03-6.01-4.37-4.26 6.04-.88L12 3.25Z" />
+  ),
+  camera: (
+    <>
+      <path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.5-2.25h5.6L16.3 7h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z" />
+      <circle cx="12" cy="12.75" r="3.25" />
+    </>
+  ),
 }
 
 /** Small line icons for the checkout, drawn inline so they need no request and no font. */

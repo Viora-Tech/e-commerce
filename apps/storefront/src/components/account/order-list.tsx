@@ -1,41 +1,35 @@
-import { formatPaise } from '@commerce/blocks'
 import type { ShopperOrderSummary } from '@commerce/core'
 import Link from 'next/link'
-import type { CSSProperties } from 'react'
 import CheckoutIcon from '@/components/checkout/checkout-icon'
-import {
-  accountContent,
-  formatAccountDate,
-  orderStatusLabels,
-  paymentLabels,
-  paymentPillShown,
-  shipmentLabels,
-  shipmentTone,
-} from '@/data/account'
-import { ACCOUNT_CARD, ACCOUNT_CARD_TITLE, ACCOUNT_STAGGER } from '@/lib/account-classes'
+import { accountContent } from '@/data/account'
+import { accountOrdersContent } from '@/data/account-orders'
+import { ACCOUNT_CARD_TITLE } from '@/lib/account-classes'
 import { CK_BUTTON_PRIMARY, CK_CARD, CK_LIFT } from '@/lib/checkout-classes'
-import StatusPill from './status-pill'
+import { type OrderTab, orderTab } from '@/lib/order-card-state'
+import OrderCard from './order-card'
+import OrderTabs from './order-tabs'
 
 type OrderListProps = {
   orders: ShopperOrderSummary[]
   timeZone: string
+  /** Which tab is open (`?tab=completed`). */
+  tab?: OrderTab
+  /** Orders the shopper can still review (Reviews app on, a product not reviewed yet). */
+  reviewable?: ReadonlySet<string>
 }
 
 const copy = accountContent.orders
 
-const paymentTone = (p: ShopperOrderSummary['payment']) =>
-  p === 'paid' ? 'good' : p === 'failed' || p === 'refunded' ? 'bad' : 'neutral'
-
-/** The pictures a card shows: its thumbnails, or the one first image an older summary carries. */
-const pictures = (o: ShopperOrderSummary) =>
-  o.thumbnails.length > 0 ? o.thumbnails : o.firstImage ? [o.firstImage] : []
-
 /**
- * The shopper's orders as cards (Figma 705:114276): number and date with the delivery state on
- * the right, then the products' pictures and the total. Payment shows only when it is not
- * simply paid (cash on delivery, pending, failed, refunded). Cards rise in one after another.
+ * The shopper's orders (Figma 1436:15197, 1436:15434, 1436:15623): Active / Completed tabs with
+ * counts, then the open tab's cards, two a row from `lg`.
  */
-export default function OrderList({ orders, timeZone }: OrderListProps) {
+export default function OrderList({
+  orders,
+  timeZone,
+  tab = 'active',
+  reviewable = new Set(),
+}: OrderListProps) {
   // Early returns
   if (orders.length === 0) {
     return (
@@ -55,61 +49,30 @@ export default function OrderList({ orders, timeZone }: OrderListProps) {
   }
 
   // Render logic
+  const counts: Record<OrderTab, number> = { active: 0, completed: 0 }
+  for (const o of orders) counts[orderTab(o)] += 1
+  const shown = orders.filter((o) => orderTab(o) === tab)
+
   return (
-    <ul className="grid gap-3 sm:gap-4">
-      {orders.map((o, i) => {
-        const shots = pictures(o)
-        return (
-          <li key={o.id}>
-            <Link
-              href={`/account/orders/${o.number}`}
-              style={{ '--i': i } as CSSProperties}
-              className={`${ACCOUNT_CARD} ${ACCOUNT_STAGGER} gap-4! text-ck-ink! no-underline outline-none transition-[scale,box-shadow] duration-(--duration-press) ease-out focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] active:scale-(--motion-card-press-scale)`}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-[1rem] font-semibold">{copy.order(o.number)}</span>
-                  <span className="text-[0.8125rem] text-ck-muted">
-                    {copy.placedOn(formatAccountDate(o.placedAt, timeZone))} ·{' '}
-                    {copy.items(o.itemCount)}
-                  </span>
-                </div>
-                <div className="flex flex-col items-end gap-1.5">
-                  {o.status === 'cancelled' ? (
-                    <StatusPill label={orderStatusLabels.cancelled} tone="bad" />
-                  ) : (
-                    <StatusPill
-                      label={shipmentLabels[o.shipment]}
-                      tone={shipmentTone[o.shipment]}
-                    />
-                  )}
-                  {o.payment === 'paid' || !paymentPillShown(o.status, o.payment) ? null : (
-                    <StatusPill label={paymentLabels[o.payment]} tone={paymentTone(o.payment)} />
-                  )}
-                </div>
-              </div>
-              <div className="flex items-end justify-between gap-3">
-                {/* No picture, no empty box (#163). */}
-                <div className="flex min-w-0 items-center gap-2">
-                  {shots.map((s, n) => (
-                    <span
-                      // biome-ignore lint/suspicious/noArrayIndexKey: two products may share one picture.
-                      key={n}
-                      className="size-12 shrink-0 overflow-hidden rounded-ck bg-ck-soft sm:size-14"
-                    >
-                      {/* biome-ignore lint/performance/noImgElement: product media is on the store's CDN, as in the blocks package. */}
-                      <img src={s.url} alt={s.alt ?? ''} className="size-full! object-cover" />
-                    </span>
-                  ))}
-                </div>
-                <span className="text-[1rem] font-semibold tabular-nums">
-                  {formatPaise(o.totalPaise)}
-                </span>
-              </div>
-            </Link>
-          </li>
-        )
-      })}
-    </ul>
+    <div className="flex flex-col gap-4 sm:gap-6">
+      <OrderTabs current={tab} counts={counts} />
+      {shown.length === 0 ? (
+        <p className="py-6 text-center text-[0.9375rem] text-ck-muted">
+          {accountOrdersContent.emptyTab[tab]}
+        </p>
+      ) : (
+        <ul className="grid gap-3 sm:gap-4 lg:grid-cols-2 lg:gap-6">
+          {shown.map((o, i) => (
+            <OrderCard
+              key={o.id}
+              order={o}
+              timeZone={timeZone}
+              index={i}
+              canReview={reviewable.has(o.id)}
+            />
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }

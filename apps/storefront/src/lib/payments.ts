@@ -29,7 +29,7 @@ import { registriesForStore } from '@commerce/core/registries'
 import type { StoreTx } from '@commerce/db'
 import { store } from '@commerce/db'
 import { logger } from '@commerce/observability/logging'
-import type { PaymentProvider } from '@commerce/payments'
+import { type PaymentProvider, providersForBuyer } from '@commerce/payments'
 import { velocityTermsOf } from '@commerce/plugin-emi/offer'
 import { eq } from 'drizzle-orm'
 
@@ -106,9 +106,19 @@ async function providersOf(
   return providers
 }
 
-/** Providers the store has enabled and configured, in checkout order: what a new payment may use. */
-export const storePaymentProviders = (tx: StoreTx, storeId: string) =>
-  providersOf(tx, storeId, resolvePaymentProviders)
+/** Who is paying: the store's own staff (signed in with "Sign in as customer") or a shopper. */
+export type PaymentBuyer = { staff: boolean }
+
+/**
+ * Providers the store has enabled and configured, in checkout order: what a new payment may use.
+ * A gateway whose sandbox is staff only (Velocity on its test keys) is left out unless `buyer`
+ * is staff, so a shopper can neither see it nor pay with it. Default: a shopper.
+ */
+export const storePaymentProviders = async (
+  tx: StoreTx,
+  storeId: string,
+  buyer: PaymentBuyer = { staff: false },
+) => providersForBuyer(await providersOf(tx, storeId, resolvePaymentProviders), buyer)
 
 /**
  * Providers that may answer for a payment already started: also a gateway switched off since,
@@ -149,9 +159,13 @@ export async function storeCheckoutMethods(
   tx: StoreTx,
   storeId: string,
   /** Markets: the checkout's currency; another than rupees offers only what works abroad. */
-  opts: { currency?: string | null | undefined } = {},
+  opts: {
+    currency?: string | null | undefined
+    /** The store's staff: also the gateways whose sandbox is staff only. */
+    staff?: boolean | undefined
+  } = {},
 ): Promise<CheckoutMethod[]> {
-  const providers = await storePaymentProviders(tx, storeId)
+  const providers = await storePaymentProviders(tx, storeId, { staff: opts.staff === true })
   const settings = await loadSettings(tx, storeId)
   const supports = supportsOf((await registriesForStore(tx, storeId)).payments)
   const manual = settings.providers.manual

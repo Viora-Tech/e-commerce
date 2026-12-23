@@ -7,6 +7,7 @@ import {
   EMI_PAY_LATER_ID,
   type EmiDealsSettings,
   type EmiOffersConfig,
+  emiForBuyer,
   emiOffersConfig,
   parseEmiWidgetSettings,
   snapmintMerchantIdOf,
@@ -15,6 +16,7 @@ import {
 } from '@commerce/plugin-emi/offer'
 import { eq } from 'drizzle-orm'
 import { headers } from 'next/headers'
+import { isStaffShopper } from './customer-session'
 import { tileEmiConfig } from './emi-tiles'
 import { MARKET_HEADERS } from './markets'
 import { keptRazorpayEmiBanks, razorpayEmiBanks } from './razorpay-emi-terms'
@@ -56,6 +58,19 @@ export async function storeEmiOffers(tx: StoreTx, storeId: string): Promise<Stor
   }
 }
 
+/**
+ * The offers this request's visitor may see: Velocity on its Sandbox keys only for the store's
+ * staff (`emiForBuyer`). Every page that draws EMI goes through this or `storeKeptEmi`.
+ */
+export async function emiForRequest(
+  storeId: string,
+  offers: StoreEmiOffers,
+): Promise<StoreEmiOffers> {
+  if (!offers.config) return offers
+  const config = emiForBuyer(offers.config, { staff: await isStaffShopper(storeId) })
+  return config === offers.config ? offers : { ...offers, config }
+}
+
 /** The product page's offers with the merchant's Snapmint plans in (a network read, cached). */
 export async function withSnapmintPlans(offers: StoreEmiOffers): Promise<StoreEmiOffers> {
   if (!offers.config || !offers.snapmintMerchantId) return offers
@@ -90,7 +105,10 @@ export async function withEmiPlans(offers: StoreEmiOffers): Promise<StoreEmiOffe
  * (`emiConfigWhere`).
  */
 export async function storeKeptEmi(storeId: string): Promise<EmiOffersConfig | null> {
-  const offers = await storeRead(storeId, 'emi-offers', (tx) => storeEmiOffers(tx, storeId))
+  const offers = await emiForRequest(
+    storeId,
+    await storeRead(storeId, 'emi-offers', (tx) => storeEmiOffers(tx, storeId)),
+  )
   if (!offers.config) return null
   const config = withSnapmintTerms(offers.config, keptSnapmintPlanTerms(offers.snapmintMerchantId))
   const banks = keptRazorpayEmiBanks(razorpayKeyOf(config))
