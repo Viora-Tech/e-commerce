@@ -125,7 +125,7 @@ export default function ProductsScreen() {
       />
       <SegmentedTabs options={options} value={tab} onChange={setTab} />
       {products.isPending ? (
-        <SkeletonRows rows={6} />
+        <SkeletonRows rows={6} kind="product" />
       ) : products.isError ? (
         <ErrorCard message={errorMessage(products.error)} onRetry={() => products.refetch()} />
       ) : items.length === 0 ? (

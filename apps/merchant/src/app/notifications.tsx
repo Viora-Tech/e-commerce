@@ -127,7 +127,7 @@ export default function NotificationsScreen() {
       refreshing={refreshing}
       onRefresh={handleRefresh}
     >
-      {feed.isPending ? <SkeletonRows rows={5} /> : null}
+      {feed.isPending ? <SkeletonRows rows={5} kind="icon" /> : null}
       {feed.isError ? (
         <ErrorCard
           message={refused ? copy.noAccess : errorMessage(feed.error)}

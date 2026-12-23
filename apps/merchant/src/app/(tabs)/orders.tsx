@@ -135,7 +135,7 @@ export default function OrdersScreen() {
       <UnfinishedEntry />
       <SegmentedTabs options={options} value={tab} onChange={handleTab} />
       {orders.isPending ? (
-        <SkeletonRows rows={6} />
+        <SkeletonRows rows={6} kind="person" />
       ) : orders.isError ? (
         <ErrorCard message={errorMessage(orders.error)} onRetry={() => orders.refetch()} />
       ) : groups.length === 0 ? (

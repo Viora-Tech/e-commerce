@@ -71,7 +71,12 @@ export default function ProductPhotos({ images }: ProductPhotosProps) {
               onPress={() => setPicked(i)}
               className={`size-12 overflow-hidden rounded-photo border-2 bg-surface ${i === at ? 'border-ink' : 'border-transparent'}`}
             >
-              <Image source={{ uri: photoUrl(photo.url) }} contentFit="cover" style={FILL} />
+              <Image
+                source={{ uri: photoUrl(photo.url) }}
+                contentFit="cover"
+                transition={150}
+                style={FILL}
+              />
             </PressScale>
           ))}
         </ScrollView>
