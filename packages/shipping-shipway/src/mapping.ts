@@ -187,7 +187,8 @@ export function orderBody(
   const cod = input.paymentMode === 'cod'
   return {
     order_id: orderId,
-    carrier_id: input.serviceId ?? '',
+    // Docs: an integer, as in their example (`3411`); left empty, Shipway picks.
+    carrier_id: /^\d+$/.test(input.serviceId ?? '') ? Number(input.serviceId) : '',
     warehouse_id: warehouses.warehouseId,
     return_warehouse_id: warehouses.returnWarehouseId,
     products: input.lines.map((l) => ({
