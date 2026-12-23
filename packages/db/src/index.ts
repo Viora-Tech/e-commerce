@@ -25,6 +25,7 @@ export * from './loyalty-schema'
 export * from './loyalty-v2-schema'
 export * from './market-schema'
 export * from './marketing-schema'
+export * from './meta-ads-schema'
 export * from './metafield-schema'
 export * from './order-replacement-schema'
 export * from './pixel-schema'
@@ -67,6 +68,7 @@ export {
   storesWithMarketingWork,
   storesWithMemberDailySummaries,
   storesWithMemberReports,
+  storesWithMetaAds,
   storesWithOldApiActivity,
   storesWithOldAutomationRuns,
   storesWithOldPixelData,
