@@ -71,12 +71,18 @@ export default function TestTab({ deal, form, onChanged, onSeeResults }: TestTab
 
   // Render logic
   const aWords = new Map(
-    form.tiers.map((t) => [
-      Number(t.quantity),
-      t.method === 'none'
-        ? tierCopy.methods.none
-        : `${t.method === 'percent' ? `${t.value}%` : `₹${t.value}`} · ${tierCopy.methods[t.method]}`,
-    ]),
+    form.tiers.map((t) => {
+      const label = tierCopy.methods[t.method]
+      const words =
+        t.method === 'percent'
+          ? label.replace('%', `${t.value}%`)
+          : t.method === 'fixed'
+            ? label.replace('₹', `₹${t.value}`)
+            : t.method === 'price'
+              ? `${label} ₹${t.value}`
+              : label
+      return [Number(t.quantity), words] as const
+    }),
   )
   return (
     <>
