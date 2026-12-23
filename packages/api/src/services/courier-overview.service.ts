@@ -46,7 +46,9 @@ export async function courierPickupPlaces(
   now: Date = new Date(),
 ): Promise<CourierPickupPlace[]> {
   const settings = await loadShippingSettings(tx, storeId)
-  const ownName = settings.providers[provider]?.pickupLocationName?.trim() ?? ''
+  // Delhivery's Connect page calls it `pickupLocationName`, RapidShyp's `pickupAddressName`.
+  const saved = settings.providers[provider]
+  const ownName = (saved?.pickupLocationName ?? saved?.pickupAddressName ?? '').trim()
   const warehouse = settings.policy.warehouse
   const places = await tx
     .select({
