@@ -8,6 +8,7 @@ import {
 } from '@commerce/core'
 import { store } from '@commerce/db'
 import { formatMoney } from '@commerce/money'
+import { emiForBuyer } from '@commerce/plugin-emi/offer'
 import { eq } from 'drizzle-orm'
 import { storeEmiOffers } from './emi-offers'
 import { faqFromEntries, type HelpFacts } from './help-faq'
@@ -66,7 +67,8 @@ export function loadHelpPage(storeId: string): Promise<HelpPageData> {
           on: ship.codAllowed,
           limit: cod.maxOrderPaise > 0 ? formatMoney(cod.maxOrderPaise) : null,
         },
-        emi: emi.config !== null,
+        // What an ordinary shopper sees: a sandbox-only gateway (staff only) does not count.
+        emi: emi.config !== null && emiForBuyer(emi.config, { staff: false }) !== null,
         returns: { open: policy.enabled, windowDays: policy.windowDays },
         warranty: {
           on: policy.warranty.enabled,
