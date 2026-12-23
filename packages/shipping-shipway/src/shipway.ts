@@ -260,6 +260,17 @@ export class ShipwayProvider implements ShippingProvider {
         'no detail returned'
       // GUESS: Shipway's wording for an order id it already has (docs show "craated already").
       if (!isYes(data.success) && /already|duplicate/i.test(data.message ?? '')) continue
+      if (isYes(data.success) && !data.awb_response) {
+        // Kept in Shipway on purpose: its panel shows why no courier was assigned, and the
+        // merchant can assign one there. What Shipway answered goes with the error.
+        const answer = JSON.stringify(data).slice(0, 300)
+        throw new CourierError(
+          'rejected',
+          this.id,
+          `Shipway did not book the parcel: ${said} The order is in Shipway as ${orderId}. Shipway answered: ${answer}`,
+          { reason: said },
+        )
+      }
       if (isYes(data.success)) await this.cancelOrders([orderId]).catch(() => undefined)
       throw new CourierError('rejected', this.id, `Shipway did not book the parcel: ${said}`, {
         reason: said,
