@@ -24,6 +24,9 @@
   --color-ck-success: var(--ck-success);
   --color-ck-success-soft: color-mix(in oklab, var(--ck-success) 14%, transparent);
   --color-ck-warn: var(--ck-warn);
+  --color-ck-star: var(--ck-star);
+  --color-ck-star-ink: var(--ck-star-ink);
+  --color-ck-scrim: var(--ck-scrim);
   --color-ck-warn-soft: color-mix(in oklab, var(--ck-warn) 16%, transparent);
   --color-ck-accent: var(--ck-accent);
   --color-ck-accent-ink: var(--ck-accent-ink);
@@ -60,6 +63,11 @@
   --ck-danger: #c23a2b;
   --ck-success: #1d8a50;
   --ck-warn: #b7791f;
+  /* Review stars are gold in every store (owner, 23 Dec 2026); their words a deeper gold to read on white. */
+  --ck-star: #e9a21a;
+  --ck-star-ink: #8f5e00;
+  /* Behind a dialog or sheet (review sheet). */
+  --ck-scrim: rgb(10 10 10 / 0.45);
   /* A QR needs a light quiet zone to scan, so it stays white in dark mode too. */
   --ck-qr: #ffffff;
   --ck-summary: var(--ck-summary-light);
@@ -116,6 +124,9 @@
   --ck-danger: #f0776a;
   --ck-success: #4cc488;
   --ck-warn: #e0a84a;
+  --ck-star: #f5b83d;
+  --ck-star-ink: #f5b83d;
+  --ck-scrim: rgb(0 0 0 / 0.6);
   --ck-summary: #171717;
   --ck-summary-ink: #fafafa;
   --ck-card-shadow:
@@ -197,6 +208,9 @@ body:has(.ck:not(.ck-account)) {
     --ck-danger: #f0776a;
     --ck-success: #4cc488;
     --ck-warn: #e0a84a;
+    --ck-star: #f5b83d;
+    --ck-star-ink: #f5b83d;
+    --ck-scrim: rgb(0 0 0 / 0.6);
     --ck-summary: #171717;
     --ck-summary-ink: #fafafa;
     --ck-card-shadow:

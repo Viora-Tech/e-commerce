@@ -1,0 +1,52 @@
+/** Hindi overlay for "Leave a review" on the account order page (`data/account-reviews.ts`): keys left out read in English. */
+import type { AccountReviewsContent } from '../account-reviews'
+
+const RATING_NAMES = ['', 'खराब', 'ठीक-ठाक', 'ठीक', 'अच्छा', 'बहुत बढ़िया']
+
+export const accountReviewsContentHi: Partial<AccountReviewsContent> = {
+  leave: 'रिव्यू लिखें',
+  reviewed: 'आपने रिव्यू दिया',
+  reviewedStars: (n: number) => `आपने 5 में से ${n} स्टार दिए`,
+  title: 'रिव्यू लिखें',
+  delivered: 'डिलीवर हो गया',
+  meta: (variant: string | null, order: number) =>
+    variant ? `${variant} · ऑर्डर #${order}` : `ऑर्डर #${order}`,
+  question: 'कैसा लगा?',
+  questionHint: 'स्टार चुनें। कुछ शब्द दूसरे खरीदारों को चुनने में मदद करते हैं।',
+  rating: 'आपकी रेटिंग',
+  star: (n: number) => `${n} स्टार`,
+  ratingNames: RATING_NAMES,
+  ratingValue: (n: number) => `5 में से ${n} · ${RATING_NAMES[n] ?? ''}`,
+  ratingNone: 'अभी कोई स्टार नहीं चुना',
+  reviewTitle: 'शीर्षक (ज़रूरी नहीं)',
+  reviewTitlePlaceholder: 'कुछ शब्दों में बताएं',
+  body: 'आपका रिव्यू',
+  bodyPlaceholder: 'क्या अच्छा लगा, क्या नहीं?',
+  name: 'रिव्यू के साथ दिखने वाला नाम',
+  nameHint: 'पहला नाम और उपनाम का पहला अक्षर दिखेगा।',
+  photos: 'फ़ोटो जोड़ें (ज़रूरी नहीं)',
+  photosLeft: (n: number) => `फ़ोटो जोड़ें (${n} और)`,
+  uploading: 'फ़ोटो जुड़ रही है…',
+  removePhoto: 'फ़ोटो हटाएं',
+  cancel: 'रद्द करें',
+  submit: 'रिव्यू भेजें',
+  sending: 'भेज रहे हैं…',
+  close: 'बंद करें',
+  thanksLive: 'धन्यवाद! आपका रिव्यू दिख रहा है',
+  thanksHeld: 'धन्यवाद! दुकान की मंज़ूरी के बाद आपका रिव्यू दिखेगा',
+  done: 'हो गया',
+  errors: {
+    rating: '1 से 5 स्टार चुनें।',
+    body: 'इसके बारे में कुछ शब्द लिखें।',
+    name: 'रिव्यू के साथ दिखने वाला नाम लिखें।',
+    title: 'शीर्षक छोटा करें।',
+    photo: 'यह फ़ोटो नहीं जुड़ी। JPG, PNG या WebP फ़ोटो आज़माएं।',
+    already: 'आप इस सामान का रिव्यू पहले ही दे चुके हैं।',
+    not_bought: 'आप सिर्फ़ डिलीवर हुए ऑर्डर के सामान का रिव्यू दे सकते हैं।',
+    off: 'इस दुकान में अभी रिव्यू बंद हैं।',
+    limit: 'आज आपने कई रिव्यू भेजे हैं। कल फिर कोशिश करें।',
+    busy: 'बहुत ज़्यादा कोशिशें। कुछ मिनट रुककर फिर कोशिश करें।',
+    signin: 'रिव्यू भेजने के लिए फिर से साइन इन करें।',
+    generic: 'आपका रिव्यू नहीं भेजा जा सका। कृपया फिर कोशिश करें।',
+  },
+}

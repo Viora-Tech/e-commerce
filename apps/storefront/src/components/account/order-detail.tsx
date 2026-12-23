@@ -44,6 +44,8 @@ type OrderDetailProps = {
   returns?: ReactNode
   /** The help card (return, exchange, warranty): under the summary on the left. */
   actions?: ReactNode
+  /** Under an item, by line id: "Leave a review" or "You reviewed this" on a delivered order. */
+  lineExtras?: Record<string, ReactNode>
 }
 
 const copy = accountContent.order
@@ -64,6 +66,7 @@ export default function OrderDetail({
   balance = null,
   returns = null,
   actions = null,
+  lineExtras = {},
 }: OrderDetailProps) {
   // Render logic
   const canReorder = o.lines.some((l) => l.purchasable)
@@ -178,6 +181,7 @@ export default function OrderDetail({
                     <span className="text-[0.8125rem] text-ck-muted">
                       {copy.quantity(l.quantity)} × {formatPaise(l.unitPricePaise)}
                     </span>
+                    {lineExtras[l.id] ?? null}
                   </div>
                   <span className="text-[0.9375rem] font-medium tabular-nums">
                     {formatPaise(l.linePaise)}

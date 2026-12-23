@@ -34,6 +34,8 @@ export type CheckoutIconName =
   | 'download'
   | 'package'
   | 'packageCheck'
+  | 'star'
+  | 'camera'
 
 type CheckoutIconProps = {
   name: CheckoutIconName
@@ -178,6 +180,16 @@ const PATHS: Record<CheckoutIconName, ReactNode> = {
   spinner: <path d="M12 3.5a8.5 8.5 0 1 1-8.5 8.5" />,
   arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
   download: <path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14" />,
+  /** Outline; add `fill-current` for a filled star (review stars). */
+  star: (
+    <path d="M12 3.25l2.7 5.47 6.04.88-4.37 4.26 1.03 6.01L12 17.03l-5.4 2.84 1.03-6.01-4.37-4.26 6.04-.88L12 3.25Z" />
+  ),
+  camera: (
+    <>
+      <path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.5-2.25h5.6L16.3 7h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z" />
+      <circle cx="12" cy="12.75" r="3.25" />
+    </>
+  ),
 }
 
 /** Small line icons for the checkout, drawn inline so they need no request and no font. */
