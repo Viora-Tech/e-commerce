@@ -9,14 +9,16 @@
  *
  * Booking #2580 (13 Dec 2026): with ₹7.33 in the wallet, Assign AWB for Amazon Shipping Surface
  * (₹50.41) answered only "AWB allocation failed for all shipments", and staff were told to pick
- * another courier. After a recharge the same booking went through. That remark does not say
- * "wallet", so it is treated as "probably the wallet": staff are told to check it first.
+ * another courier. After a recharge the same booking went through. But #2627 and #2628 (23 Dec
+ * 2026) got the same remark for Amazon Shipping Surface with ₹420 in the wallet. So the remark
+ * means "no tracking number from this courier": staff are told to use another courier, and the
+ * wallet is named only as one possible cause.
  */
 
 /** A remark that names the wallet: "Insufficient wallet balance", "Low balance", "Please recharge". */
 const WALLET_REMARK = /(insufficient|low|not\s*enough)\s*(wallet\s*)?balance|recharge|wallet/i
 
-/** "AWB allocation failed for all shipments": what RapidShyp said for an empty wallet (#2580). */
+/** "AWB allocation failed for all shipments": no tracking number from the courier (empty wallet in #2580, not in #2627). */
 const ALLOCATION_FAILED = /awb\s*allocation\s*failed/i
 
 /** ₹50.41, ₹500 (no ".00"). */
@@ -58,7 +60,7 @@ export function walletAdvice(
     return 'RapidShyp wallet is too low for this shipment. Recharge the wallet in RapidShyp, then book again.'
   }
   if (ALLOCATION_FAILED.test(text)) {
-    return `RapidShyp says this when its wallet is too low${need ? ` (this shipment needs about ${need})` : ''}. Check the wallet in RapidShyp and recharge it, then book again. If the wallet has enough, pick another courier.`
+    return `RapidShyp could not get a tracking number from this courier. Book it with another courier, or ask RapidShyp why. A wallet below${need ? ` about ${need}` : ' the shipment price'} can also cause this.`
   }
   return null
 }

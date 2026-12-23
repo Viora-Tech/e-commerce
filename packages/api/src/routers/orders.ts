@@ -18,6 +18,7 @@ import {
   resolveTracking,
   setCourierCharge,
 } from '@commerce/core'
+import { orderNote, type StoreTx, withStore } from '@commerce/db'
 import { ORPCError } from '@orpc/server'
 import { z } from 'zod'
 import { can, inputField, PAGE_SIZE_MAX } from '../procedures'
@@ -338,10 +339,19 @@ export const ordersRouter = {
       // Booking packs what is left; the recompute writes order.fulfilled only
       // if this is what completed the packing.
       const { orderId, ...choice } = input
-      return bookShipment(...(await courierArgs(context)), orderId, {
-        ...choice,
-        serials: packSerials(context, choice.serials),
-      })
+      const { storeId } = context.scope
+      return bookShipment(
+        ...(await courierArgs(context)),
+        orderId,
+        { ...choice, serials: packSerials(context, choice.serials) },
+        // The refusal outlives the rolled-back booking: written once that transaction is over.
+        (body) =>
+          context.afterRollback(() =>
+            withStore(context.db, storeId, async (tx: StoreTx) => {
+              await tx.insert(orderNote).values({ storeId, orderId, body })
+            }),
+          ),
+      )
     }),
 
   /** Fetch the latest tracking events for a shipment from its courier. */
