@@ -119,12 +119,12 @@ export default function MetaAdsCampaignPage({ campaignId }: MetaAdsCampaignPageP
         campaign
       />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_23rem]">
-        <div className="flex min-w-0 flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-6 *:h-auto">
           <AdsGroupTable title={d.adSets} nameTitle={d.columns.adSet} rows={data.adsets} />
           <AdsGroupTable title={d.ads} nameTitle={d.columns.ad} rows={data.ads} />
           <CampaignOrdersCard orders={data.orders} />
         </div>
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-6 *:h-auto">
           <CampaignHintCard campaign={c} adsManagerHref={managerHref} />
           <CampaignAboutCard detail={data} />
         </div>

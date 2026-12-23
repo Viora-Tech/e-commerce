@@ -134,6 +134,19 @@ describe('matching an ad click to a Meta campaign', () => {
     ).toBe('120002')
   })
 
+  it('matches an id with letters exactly, without lowering its case', () => {
+    const mixed = {
+      campaigns: [{ id: 'C1', name: 'Mixed' }],
+      adsets: [{ id: 'C1-S1', name: 'Set', campaignId: 'C1' }],
+      ads: [{ id: 'C1-AdB', name: 'Ad B', adsetId: 'C1-S1', campaignId: 'C1' }],
+    }
+    expect(matchCampaign({ campaign: 'C1', adSet: 'C1-S1', ad: ' C1-AdB ' }, mixed)).toEqual({
+      campaignId: 'C1',
+      adsetId: 'C1-S1',
+      adId: 'C1-AdB',
+    })
+  })
+
   it('matches nothing for unknown tags', () => {
     expect(matchCampaign({ campaign: 'diwali', adSet: null, ad: null }, names)).toEqual({
       campaignId: null,

@@ -21,7 +21,7 @@ const AdsChartPlot = dynamic(() => import('./ads-chart-plot'), {
 /** "Sales and ad spend by day" with its legend, Figma 1428:25331. */
 export default function AdsChart({ series, salesPaise, spendWithGstPaise }: AdsChartProps) {
   // Hooks
-  const copy = useCopy(metaAdsContent.chart)
+  const { chart: copy } = useCopy(metaAdsContent)
   const f = useFormat()
 
   // Render logic
@@ -31,13 +31,13 @@ export default function AdsChart({ series, salesPaise, spendWithGstPaise }: AdsC
     spend: p.spendWithGstPaise,
   }))
   const legend = (
-    <div className="flex items-center gap-4 text-caption text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-muted-foreground">
       <span className="flex items-center gap-1.5">
         <span aria-hidden className="size-2 rounded-xs bg-chart-1" />
         {copy.sales}
       </span>
       <span className="flex items-center gap-1.5">
-        <span aria-hidden className="size-2 rounded-xs bg-chart-5 opacity-60" />
+        <span aria-hidden className="size-2 rounded-xs bg-chart-2" />
         {copy.spend}
       </span>
     </div>
@@ -47,8 +47,9 @@ export default function AdsChart({ series, salesPaise, spendWithGstPaise }: AdsC
     <DataCard
       title={copy.title}
       subtitle={copy.sub(f.moneyWhole(salesPaise), f.moneyWhole(spendWithGstPaise))}
-      action={legend}
+      action={<div className="hidden sm:block">{legend}</div>}
     >
+      <div className="mb-3 sm:hidden">{legend}</div>
       <div className="h-[14rem] w-full">
         <AdsChartPlot
           data={data}

@@ -96,9 +96,10 @@ export function matchCampaign(
   names: AdNames,
 ): AdMatch {
   const find = <T extends { id: string; name: string }>(list: T[], tag: string | null) => {
-    const t = norm(tag)
-    if (!t) return undefined
-    return list.find((x) => x.id === t) ?? list.find((x) => norm(x.name) === t)
+    const raw = (tag ?? '').trim()
+    if (!raw) return undefined
+    const t = norm(raw)
+    return list.find((x) => x.id === raw) ?? list.find((x) => norm(x.name) === t)
   }
   const ad = find(names.ads, click.ad)
   if (ad) return { campaignId: ad.campaignId, adsetId: ad.adsetId, adId: ad.id }

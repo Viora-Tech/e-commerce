@@ -18,7 +18,7 @@ type AdsSyncBarProps = {
 /** "Results synced from Meta · Ad account … · Last sync 12 min ago · Sync now", or what went wrong. */
 export default function AdsSyncBar({ account, syncing, onSync, onReconnect }: AdsSyncBarProps) {
   // Hooks
-  const copy = useCopy(metaAdsContent.sync)
+  const { sync: copy } = useCopy(metaAdsContent)
   const f = useFormat()
 
   // Early returns

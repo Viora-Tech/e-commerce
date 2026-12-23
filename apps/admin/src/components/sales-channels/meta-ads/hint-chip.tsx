@@ -11,7 +11,7 @@ type HintChipProps = { hint: BudgetHint }
 /** Raise (green), Keep, Lower (red) or No data: the words always beside the colour. */
 export default function HintChip({ hint }: HintChipProps) {
   // Hooks
-  const copy = useCopy(metaAdsContent.hints)
+  const { hints: copy } = useCopy(metaAdsContent)
 
   // Render logic
   return <StatusChip tone={HINT_TONE[hint]}>{copy.badge[hint]}</StatusChip>

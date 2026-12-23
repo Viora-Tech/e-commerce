@@ -125,7 +125,7 @@ export default function AdsOverview({
     <>
       <AdsTiles now={data.totals} before={data.before} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_23rem]">
-        <div className="flex min-w-0 flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-6 *:h-auto">
           <AdsChart
             series={data.series}
             salesPaise={data.totals.salesPaise}
@@ -145,7 +145,7 @@ export default function AdsOverview({
             </Alert>
           ) : null}
         </div>
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-6 *:h-auto">
           <BudgetHintsCard campaigns={data.campaigns} rangeQuery={rangeQuery} />
           <HowWeCountCard />
         </div>

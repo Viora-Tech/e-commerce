@@ -81,7 +81,7 @@ export default function AdsConnect({ state, onPicked }: AdsConnectProps) {
     <>
       <PageHeader title={copy.title} summary={copy.summaryIntro} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="flex min-w-0 flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-6 *:h-auto">
           <DataCard title={c.heading} flush>
             <ol className="flex flex-col">
               <ConnectStep
@@ -165,7 +165,7 @@ export default function AdsConnect({ state, onPicked }: AdsConnectProps) {
             <p className="mt-3 text-caption text-muted-foreground">{c.takeBack}</p>
           </DataCard>
         </div>
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-6 *:h-auto">
           <DataCard title={c.readTitle}>{list(c.read, Check)}</DataCard>
           <DataCard title={c.neverTitle}>{list(c.never, X)}</DataCard>
         </div>

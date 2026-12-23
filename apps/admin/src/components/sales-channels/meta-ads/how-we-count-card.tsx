@@ -8,7 +8,7 @@ import { useCopy } from '@/hooks/use-copy'
 /** The counting rules in plain words, so the merchant knows why our numbers differ from Meta's. */
 export default function HowWeCountCard() {
   // Hooks
-  const copy = useCopy(metaAdsContent.howWeCount)
+  const { howWeCount: copy } = useCopy(metaAdsContent)
 
   // Render logic
   return (

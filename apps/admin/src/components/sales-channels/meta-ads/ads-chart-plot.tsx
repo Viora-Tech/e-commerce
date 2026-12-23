@@ -28,7 +28,7 @@ export default function AdsChartPlot({
   // Render logic
   const config = {
     sales: { label: salesLabel, color: 'var(--chart-1)' },
-    spend: { label: spendLabel, color: 'var(--chart-5)' },
+    spend: { label: spendLabel, color: 'var(--chart-2)' },
   } satisfies ChartConfig
 
   return (
@@ -74,8 +74,7 @@ export default function AdsChartPlot({
         />
         <Bar
           dataKey="spend"
-          fill="var(--chart-5)"
-          fillOpacity={0.6}
+          fill="var(--chart-2)"
           radius={3}
           maxBarSize={16}
           isAnimationActive={false}
