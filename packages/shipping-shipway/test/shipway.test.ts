@@ -495,6 +495,22 @@ describe('Shipway tracking', () => {
     expect(scans).toEqual(['in_transit', 'delivered'])
     expect(readTracking({ awb: 'X', error: 'AWB not found' })).toBeNull()
   })
+
+  it('reads PKP as picked up, and an unknown code by its newest scan', () => {
+    expect(mapShipwayStatus('PKP')).toBe('picked_up')
+    expect(mapShipwayStatus('INT')).toBe('in_transit')
+    const unknown = readTracking({
+      awb: 'X',
+      tracking_details: {
+        shipment_status: 'XYZ',
+        tracking_history: [
+          { status: 'Shipment booked', timestamp: '2026-12-23 11:00:00' },
+          { status: 'Shipment picked up', timestamp: '2026-12-23 15:00:00' },
+        ],
+      },
+    })
+    expect(unknown?.status).toBe('picked_up')
+  })
 })
 
 const webhookBody = JSON.stringify({
@@ -617,6 +633,30 @@ describe('Shipway pickup', () => {
         parcels: [{ waybill: 'A1', providerRef: 'o1' }],
       }),
     ).rejects.toMatchObject({ kind: 'rejected', reason: 'Order Ids may be not found' })
+  })
+
+  it('treats a pickup Shipway assigns by itself as done', async () => {
+    const { p } = make({
+      '/api/tracking': () =>
+        json([{ awb: 'A1', tracking_details: { shipment_details: [{ courier_id: '7' }] } }]),
+      '/api/Createmanifest/': () => json({ status: false }),
+      '/api/getorders': () => json({ message: 'No order found' }),
+      '/api/createpickup/': () =>
+        json({
+          success: '',
+          error: 1,
+          message:
+            "Shipway didn't Create Pickup for requested carrier, please contact administrator.",
+        }),
+    })
+    const r = await p.schedulePickup({
+      pickupLocationName: '',
+      date: '2026-12-19',
+      timeFrom: '14:30',
+      expectedPackageCount: 1,
+      parcels: [{ waybill: 'A1', providerRef: 'o1' }],
+    })
+    expect(r.providerPickupId).toBe('Assigned by Shipway automatically')
   })
 })
 

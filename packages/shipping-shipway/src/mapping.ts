@@ -266,17 +266,24 @@ export function returnBody(
  * cancels the shipment itself as CAN.
  */
 export function mapShipwayStatus(code: string | null | undefined): ShipmentStatus {
+  return knownShipwayStatus(code) ?? 'in_transit'
+}
+
+/** The code's status, or null for a code we do not know (the scans then decide). */
+function knownShipwayStatus(code: string | null | undefined): ShipmentStatus | null {
   const c = (code ?? '').trim().toUpperCase()
   // RDEL is a return delivered back to the store: the reverse AWB's own "delivered".
   if (c === 'DEL' || c === 'RDEL') return 'delivered'
   if (c === 'OFD' || c === 'OOD') return 'out_for_delivery'
   if (c === 'RTO' || c === 'RTD' || c.startsWith('RTO')) return 'rto'
   if (c === 'CAN' || c === 'RCAN') return 'cancelled'
-  if (c === 'RPKP') return 'picked_up'
+  // PKP "Picked Up" (seen as In transit on #2631, 23 Dec 2026).
+  if (c === 'RPKP' || c === 'PKP') return 'picked_up'
   if (['SCH', 'NFI', 'NFIDS', 'PKF', 'PCAN', 'RSCH', 'ROOP', 'RPSH', 'RSMD', 'RPF'].includes(c)) {
     return 'created'
   }
-  return 'in_transit'
+  if (c === 'INT' || c === 'UND') return 'in_transit'
+  return null
 }
 
 /** A scan's free-text status ("Out for delivery", "Delivered to consignee") reduced to ours. */
@@ -297,7 +304,8 @@ export function readTracking(row: TrackingRow): Tracking | null {
   const details = row.tracking_details
   const waybill = String(row.awb ?? '')
   if (!details || row.error || !waybill) return null
-  const status = mapShipwayStatus(details.shipment_status)
+  const known = knownShipwayStatus(details.shipment_status)
+  const status = known ?? 'in_transit'
   const events: TrackingEvent[] = (details.tracking_history ?? []).flatMap((h) => {
     const at = courierTimeToIso(h.timestamp)
     if (!at) return []
@@ -312,7 +320,9 @@ export function readTracking(row: TrackingRow): Tracking | null {
     ]
   })
   events.sort((a, b) => a.at.localeCompare(b.at))
-  return { waybill, status, events, trackingUrl: details.track_url || undefined }
+  // An unknown code: the newest scan says where the parcel is, not a guess of "in transit".
+  const latest = known ? status : (events.at(-1)?.status ?? status)
+  return { waybill, status: latest, events, trackingUrl: details.track_url || undefined }
 }
 
 /** The order id and courier Shipway holds an AWB under, from a tracking row. */
