@@ -21,6 +21,7 @@ import PageBody from '@/components/layout/page-body'
 import PillTabs from '@/components/layout/pill-tabs'
 import StatStrip from '@/components/layout/stat-strip'
 import MarketsTopBar from '@/components/markets/markets-top-bar'
+import { metaAdsContent } from '@/data/meta-ads'
 import { salesChannelsContent } from '@/data/sales-channels'
 import { socialChannelContent } from '@/data/social-channel'
 import { useCopy, useFormat } from '@/hooks/use-copy'
@@ -79,6 +80,7 @@ export default function SocialChannelPage({ data, issues }: SocialChannelPagePro
   const [managing, setManaging] = useState(false)
   const [joining, setJoining] = useState(false)
   const live = useCopy(salesChannelsContent.live)
+  const { tab: adsTab } = useCopy(metaAdsContent)
   const params = useSearchParams()
 
   // Back from Facebook or Google: say how it went once, then drop the flag from the address.
@@ -107,7 +109,10 @@ export default function SocialChannelPage({ data, issues }: SocialChannelPagePro
   }, [data.state.status, router])
 
   // Event handlers
-  const handleSurface = (c: MetaChannel) => router.push(routes.salesChannels.socialChannel(c))
+  const handleSurface = (c: MetaChannel | 'ads') =>
+    router.push(
+      c === 'ads' ? routes.salesChannels.metaAds() : routes.salesChannels.socialChannel(c),
+    )
 
   /** Another Meta surface is on: join its sign-in and catalog, no second Facebook login. */
   const handleJoinMeta = async () => {
@@ -220,8 +225,14 @@ export default function SocialChannelPage({ data, issues }: SocialChannelPagePro
           className="mx-auto w-full max-w-[64rem] border-b border-border"
         >
           <PillTabs
-            tabs={META_CHANNELS.map((c) => ({ value: c, label: shared.social[c].name }))}
-            value={channel as MetaChannel}
+            tabs={[
+              ...META_CHANNELS.map((c) => ({
+                value: c as MetaChannel | 'ads',
+                label: shared.social[c].name,
+              })),
+              { value: 'ads', label: adsTab },
+            ]}
+            value={channel as MetaChannel | 'ads'}
             onChange={handleSurface}
           />
         </nav>
