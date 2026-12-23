@@ -20,6 +20,13 @@ export type ExtrasDeal = {
   mode: TierCountMode
   gift: DealGift | null
   addon: DealAddon | null
+  /**
+   * A discount code took the deal's place (codes that do not add up with it): the deal's price is
+   * off this cart, so its gift is too and add-ons sell at their normal price.
+   */
+  displaced?: boolean | undefined
+  /** The deal's own automatic discount. */
+  discountId?: string | undefined
 }
 
 /** A cart line as the plan reads it. */
@@ -94,7 +101,9 @@ const inStock = (free: number | null, wanted: number) => free === null || free >
  * - a gift that left comes back when the tier is met again, in the colour the shopper picked,
  *   unless they removed it; out of stock it stays away (the deal's price still works);
  * - an add-on stays at its deal price while its deal runs and its tier is met, one unit, at most
- *   one line per add-on product; otherwise it leaves.
+ *   one line per add-on product; otherwise it leaves;
+ * - while a code has taken the deal's place, no gift (it comes back if the code goes) and add-ons
+ *   at their normal price.
  */
 export function planDealExtras(input: {
   lines: readonly ExtrasLine[]
@@ -123,7 +132,7 @@ export function planDealExtras(input: {
     }
     const tier = tierOf(deal)
     if (l.extra.kind === 'gift') {
-      const g = tierGift(deal.gift, tier)
+      const g = deal.displaced ? null : tierGift(deal.gift, tier)
       if (!g || g.productId !== l.productId || giftLineOf.has(deal.id)) {
         drop()
         continue
@@ -143,13 +152,15 @@ export function planDealExtras(input: {
       continue
     }
     addonSeen.add(key)
-    const unitPricePaise = addonUnitPrice(item, l.listPricePaise)
+    const unitPricePaise = deal.displaced
+      ? l.listPricePaise
+      : addonUnitPrice(item, l.listPricePaise)
     actions.push({ kind: 'keep', lineId: l.id, unitPricePaise, quantity: 1 })
   }
   // Gifts that left (the tier dropped) come back once it is met again, as picked.
   for (const pick of input.picks) {
     const deal = input.deals.get(pick.dealId)
-    if (!deal || pick.removed || giftLineOf.has(pick.dealId)) continue
+    if (!deal || deal.displaced || pick.removed || giftLineOf.has(pick.dealId)) continue
     const g = tierGift(deal.gift, tierOf(deal))
     if (!g) continue
     const options = input.giftVariants.filter(

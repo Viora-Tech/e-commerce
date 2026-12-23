@@ -13,7 +13,8 @@ import { tierGroupsOf } from '@commerce/money'
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { linesIn } from '../discounts/evaluate'
-import { withCollections } from '../discounts/resolve'
+import { type DiscountShopper, resolveCartDiscount, withCollections } from '../discounts/resolve'
+import { tieredParts } from '../discounts/tiers'
 import { dealArm, dealVersion } from './ab-test'
 import {
   type ExtrasDeal,
@@ -61,6 +62,7 @@ export async function cartDeals(
     const v = dealVersion(a, deal.abTest, dealArm(deal.abTest, visitorId))
     out.set(deal.id, {
       id: deal.id,
+      discountId: d.id,
       live: v.live,
       appliesTo: d.appliesTo,
       appliesToIds: d.appliesToIds,
@@ -78,10 +80,17 @@ export async function cartDeals(
  * quantity, an add-on at its deal price, anything else out of the cart; a gift that left comes
  * back, as picked, once its tier is met again. A cart with neither costs one small read.
  */
-export async function priceDealExtras(ctx: StoreContext, cartId: string): Promise<void> {
+export async function priceDealExtras(
+  ctx: StoreContext,
+  cartId: string,
+  /** placeOrder's code and contact; otherwise the cart's own code and email. */
+  opts: { code?: string | null | undefined; shopper?: DiscountShopper | undefined } = {},
+): Promise<void> {
   const [head] = await ctx.tx
     .select({
       visitorId: cart.visitorId,
+      code: cart.discountCode,
+      email: cart.email,
       picks: cart.dealGifts,
       extras: sql<number>`(select count(*)::int from ${cartLine} where ${cartLine.cartId} = ${cart.id} and ${cartLine.dealExtra} is not null)`,
     })
@@ -111,6 +120,10 @@ export async function priceDealExtras(ctx: StoreContext, cartId: string): Promis
     ...picks.map((p) => p.dealId),
   ]
   const deals = await cartDeals(ctx, dealIds, head.visitorId)
+  await markDisplaced(ctx, cartId, deals, {
+    code: opts.code === undefined ? head.code : opts.code,
+    shopper: opts.shopper ?? { email: head.email },
+  })
   const giftProducts = [...deals.values()].flatMap(
     (d) => d.gift?.tiers.map((t) => t.productId) ?? [],
   )
@@ -304,4 +317,24 @@ export async function cartGiftNeeds(ctx: StoreContext, cartId: string): Promise<
     const next = nextGift(d.gift, reached, items)
     return next ? [next.needed] : []
   })
+}
+
+/**
+ * A code in the cart that does not add up with a deal takes the deal's place: mark those deals so
+ * their gift leaves and add-ons sell at their normal price. Costs a discount read only when the
+ * cart has a code and a live deal with extras.
+ */
+async function markDisplaced(
+  ctx: StoreContext,
+  cartId: string,
+  deals: Map<string, ExtrasDeal>,
+  on: { code: string | null | undefined; shopper: DiscountShopper },
+): Promise<void> {
+  const live = [...deals.values()].filter((d) => d.live && (d.gift || d.addon))
+  if (!on.code || live.length === 0) return
+  const { outcome } = await resolveCartDiscount(ctx, cartId, on.code, on.shopper)
+  const applied = new Set(tieredParts(outcome).map((p) => p.discount.id))
+  for (const d of live) {
+    if (d.discountId && !applied.has(d.discountId)) deals.set(d.id, { ...d, displaced: true })
+  }
 }

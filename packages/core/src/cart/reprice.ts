@@ -10,7 +10,12 @@ import { priceDealExtras } from '../quantity-breaks/extras-cart'
  * added at in `sale_ended_from_paise` (the first one, if it rose twice); a price back at or
  * below what the line was added at clears it.
  */
-export async function repriceCartLines(ctx: StoreContext, cartId: string): Promise<void> {
+export async function repriceCartLines(
+  ctx: StoreContext,
+  cartId: string,
+  /** placeOrder's discount code and contact, so a deal a code displaces gives no extras. */
+  extras: Parameters<typeof priceDealExtras>[2] = {},
+): Promise<void> {
   await ctx.tx
     .update(cartLine)
     .set({
@@ -35,7 +40,7 @@ export async function repriceCartLines(ctx: StoreContext, cartId: string): Promi
     )
   await repriceCampaignLines(ctx, cartId)
   // Quantity breaks gifts and add-ons: their price, or their leaving, decided on the server.
-  await priceDealExtras(ctx, cartId)
+  await priceDealExtras(ctx, cartId, extras)
 }
 
 /**

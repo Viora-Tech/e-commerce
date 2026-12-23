@@ -3,6 +3,7 @@ import {
   cart,
   cartLine,
   createDb,
+  discount,
   inventoryLevel,
   order,
   orderLine,
@@ -321,5 +322,52 @@ describe('A/B test pricing', () => {
     expect(r?.a).toMatchObject({ visitors: 3, orders: 1, revenuePaise: o?.totalPaise })
     expect(r?.b).toMatchObject({ visitors: 2, orders: 0, revenuePaise: 0 })
     expect(r?.verdict.kind).toBe('not_enough')
+  })
+})
+
+describe("a code that takes the deal's place", () => {
+  it('takes the gift and the add-on price too, in the cart and in the order', async () => {
+    const s = await seed()
+    const { id } = await inStore(s.storeId, (ctx) => saveDeal(ctx, dealFor(s)))
+    await addTier(s, id, 3, s.black, [s.rest])
+    await owner.insert(discount).values({
+      storeId: s.storeId,
+      title: 'BIG',
+      kind: 'code',
+      code: 'BIG',
+      method: 'percent',
+      value: 5000,
+      appliesTo: 'all',
+    })
+    // The code is bigger than the deal and does not add up with it: the deal is off this cart.
+    await owner.update(cart).set({ discountCode: 'BIG' }).where(eq(cart.id, s.cartId))
+    let lines = await linesOf(s)
+    expect(lines.find((l) => l.variantId === s.black)).toBeUndefined()
+    expect(lines.find((l) => l.variantId === s.rest)?.unitPricePaise).toBe(REST)
+    // Code gone: the gift is back in the picked colour and the add-on at its deal price.
+    await owner.update(cart).set({ discountCode: null }).where(eq(cart.id, s.cartId))
+    lines = await linesOf(s)
+    expect(lines.find((l) => l.variantId === s.black)?.unitPricePaise).toBe(0)
+    expect(lines.find((l) => l.variantId === s.rest)?.unitPricePaise).toBe(29_900)
+
+    // Typed at checkout only (not saved on the cart): placeOrder settles the lines the same way.
+    const placed = await inStore(s.storeId, (ctx) =>
+      placeOrder(ctx, {
+        cartId: s.cartId,
+        discountCode: 'BIG',
+        paymentProvider: new FakePaymentProvider(),
+        checkout: {
+          name: 'QB',
+          email: 'qb@example.com',
+          phone: '9999999999',
+          address: { line1: '1 Sector 5', city: 'Gurugram', stateCode: 'HR', pincode: '122001' },
+        },
+      }),
+    )
+    const ol = await owner.select().from(orderLine).where(eq(orderLine.orderId, placed.orderId))
+    expect(ol.find((l) => l.variantId === s.black)).toBeUndefined()
+    expect(ol.find((l) => l.variantId === s.rest)?.unitPricePaise).toBe(REST)
+    const [o] = await owner.select().from(order).where(eq(order.id, placed.orderId))
+    expect(o?.subtotalPaise).toBe(3 * PAD + REST)
   })
 })

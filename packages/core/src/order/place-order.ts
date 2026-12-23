@@ -43,7 +43,7 @@ import { enforceCheckoutRepeats } from './duplicate-checkout'
 import { splitByDeliveryRoutes } from './parcel-rule-split'
 import { createOrder } from './place-order-create'
 import { planCheckoutDraft, prepareDraft } from './place-order-draft'
-import { loadCart, mixedCartOf } from './place-order-load'
+import { buyerStateOf, loadCart, mixedCartOf } from './place-order-load'
 import { enforceMarket } from './place-order-market'
 import {
   chargeNowPaise,
@@ -337,10 +337,6 @@ const recordPaymentAttempt: WorkflowStep<State> = {
     return { attemptId: attempt.id }
   },
 }
-
-/** The Indian state an order goes to; null abroad, where `stateCode` holds the region. */
-const buyerStateOf = (co: PlaceOrderInput['checkout']): string | null =>
-  co && !isAbroad(co.address.countryCode) ? co.address.stateCode : null
 
 const markCartConverted: WorkflowStep<State> = {
   name: 'markCartConverted',

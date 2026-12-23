@@ -3,6 +3,7 @@ import { cart, cartLine, product, sellableStock, variant } from '@commerce/db'
 import { eq } from 'drizzle-orm'
 import { repriceCartLines } from '../cart/reprice'
 import { effectiveGstRatePercent, effectiveHsCode } from '../catalog/effective-tax'
+import { isAbroad } from '../checkout/address-abroad'
 import {
   CartEmpty,
   CartNotOpen,
@@ -17,7 +18,11 @@ import { campaignNoteSource, mixedCartVerdict } from '../preorder/campaigns'
 import { type CartLineTerms, campaignLinesNow } from '../preorder/cart-line-terms'
 import type { WorkflowStep } from '../workflow/run'
 import { checkGiftCardRules } from './place-order-rules'
-import type { Line, State } from './place-order-types'
+import type { Line, PlaceOrderInput, State } from './place-order-types'
+
+/** The Indian state an order goes to; null abroad, where `stateCode` holds the region. */
+export const buyerStateOf = (co: PlaceOrderInput['checkout']): string | null =>
+  co && !isAbroad(co.address.countryCode) ? co.address.stateCode : null
 
 export const loadCart: WorkflowStep<State> = {
   name: 'loadCart',
@@ -26,7 +31,15 @@ export const loadCart: WorkflowStep<State> = {
     if (c?.status !== 'open') throw new CartNotOpen(input.cartId, ctx.storeId)
     // The live price, never the one a line was added at (a sale that ended since): the
     // discount, GST and shipping below read the cart lines too.
-    await repriceCartLines(ctx, input.cartId)
+    // A code that takes a deal's place takes its free gift and add-on prices too.
+    await repriceCartLines(ctx, input.cartId, {
+      code: input.discountCode === undefined ? c.discountCode : input.discountCode,
+      shopper: {
+        email: input.checkout?.email,
+        phone: input.checkout?.phone,
+        stateCode: buyerStateOf(input.checkout),
+      },
+    })
     const rows = await ctx.tx
       .select({
         variantId: cartLine.variantId,
