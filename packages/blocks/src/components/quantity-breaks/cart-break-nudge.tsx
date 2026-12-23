@@ -26,9 +26,14 @@ export default function CartBreakNudge({ nudge, className = '' }: CartBreakNudge
       role="status"
       className={`rounded-(--radius-card,0.75rem) bg-[color-mix(in_srgb,var(--color-success,#1f7a3d)_12%,transparent)] px-4 py-2.5 text-center text-[0.875rem] leading-snug font-medium text-pretty ${className}`}
     >
-      {nudge.percent === null
-        ? copy.nudge(nudge.needed, nudge.product, amount, null)
-        : copy.nudge(nudge.needed, nudge.product, `${nudge.percent}%`, amount)}
+      {nudge.needed < 1
+        ? null
+        : nudge.percent === null
+          ? copy.nudge(nudge.needed, nudge.product, amount, null)
+          : copy.nudge(nudge.needed, nudge.product, `${nudge.percent}%`, amount)}
+      {nudge.giftNeeded ? (
+        <span className="block">{copy.cartExtra.moreForGift(nudge.giftNeeded)}</span>
+      ) : null}
     </p>
   )
 }

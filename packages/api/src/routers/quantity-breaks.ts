@@ -8,19 +8,25 @@ import {
   DealInputSchema,
   DealNotFound,
   DealOverlap,
+  DealTestState,
   dealNumbers,
   dealPreview,
+  dealTestResults,
   deleteDeal,
   duplicateDeal,
+  endDealTest,
+  extraProductFacts,
   getDeal,
   listDeals,
   permissions,
   QuantityBreaksSettingsSchema,
   quantityBreakStats,
   quantityBreaksState,
+  StartTestSchema,
   saveDeal,
   saveQuantityBreaksSettings,
   setDealLive,
+  startDealTest,
 } from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
 import { ORPCError } from '@orpc/server'
@@ -50,6 +56,9 @@ async function withDeals<T>(
     return await work(ctxOf(context))
   } catch (err) {
     if (err instanceof DealNotFound) throw new ORPCError('NOT_FOUND', { message: 'Deal not found' })
+    if (err instanceof DealTestState) {
+      throw new ORPCError('CONFLICT', { message: 'The test changed. Reload the page.' })
+    }
     if (err instanceof DealOverlap) {
       throw new ORPCError('CONFLICT', { message: err.message, data: { conflict: err.conflict } })
     }
@@ -114,6 +123,38 @@ export const quantityBreaksRouter = {
     .handler(({ context, input }) =>
       withDeals(context, async (ctx) => {
         await deleteDeal(ctx, input.id)
+        return { ok: true }
+      }),
+    ),
+
+  /** The gift and add-on products' names, prices and stock, for the deal's Gift and Add-on tabs. */
+  extraProducts: can(permissions.DISCOUNTS_READ)
+    .input(z.object({ ids: z.array(z.uuid()).max(12) }))
+    .handler(({ context, input }) =>
+      withDeals(context, (ctx) => extraProductFacts(ctx, input.ids)),
+    ),
+
+  /** Start a 50/50 test of the deal against version B (other tiers, or no deal). */
+  startTest: can(permissions.DISCOUNTS_WRITE)
+    .input(byId.extend({ test: StartTestSchema }))
+    .handler(({ context, input }) =>
+      withDeals(context, async (ctx) => {
+        await startDealTest(ctx, input.id, input.test)
+        return { ok: true }
+      }),
+    ),
+
+  /** Each version's visitors, orders and revenue, and who leads; null before any test. */
+  testResults: can(permissions.DISCOUNTS_READ)
+    .input(byId)
+    .handler(({ context, input }) => withDeals(context, (ctx) => dealTestResults(ctx, input.id))),
+
+  /** End the test keeping A, or B for everyone: only the merchant ever picks. */
+  endTest: can(permissions.DISCOUNTS_WRITE)
+    .input(byId.extend({ keep: z.enum(['a', 'b']) }))
+    .handler(({ context, input }) =>
+      withDeals(context, async (ctx) => {
+        await endDealTest(ctx, input.id, input.keep)
         return { ok: true }
       }),
     ),

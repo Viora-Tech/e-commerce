@@ -408,6 +408,9 @@ export type BlocksCartLine = {
   priceChanged: boolean
   /** The quantity break its items reached (Quantity breaks app); unset without one. */
   tier?: CartLineBreak | null | undefined
+  /** A Quantity breaks gift or add-on (phase 2): its chip, "Free" and the usual price struck. */
+  dealExtra?: { dealId: string; kind: 'gift' | 'addon' } | null | undefined
+  listPricePaise?: number | undefined
 }
 
 /**

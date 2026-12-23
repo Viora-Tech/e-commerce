@@ -4,7 +4,7 @@ import { and, eq, inArray } from 'drizzle-orm'
 import { addToCart, getCart } from '../cart/cart'
 import type { StoreContext } from '../context'
 import { CommerceError } from '../errors'
-import { dealNow, productDeals } from './product-deal'
+import { liveDeal, productDeals, visitorTiers } from './product-deal'
 
 export type TierLineInput = { variantId: string; quantity: number }
 
@@ -30,11 +30,19 @@ export class TierOutOfStock extends CommerceError {
 /** The lines to add, the same variant once; throws `DealChanged` unless the deal has that tier. */
 export async function tierLines(
   ctx: StoreContext,
-  req: { dealId: string; productId: string; lines: readonly TierLineInput[] },
+  req: {
+    dealId: string
+    productId: string
+    lines: readonly TierLineInput[]
+    /** The shopper's visitor id: under an A/B test, the tiers are their version's. */
+    visitorId?: string | null | undefined
+  },
 ): Promise<TierLineInput[]> {
   const refuse = () => new DealChanged(req.dealId, ctx.storeId)
-  const deal = dealNow(await productDeals(ctx, req.productId))
-  if (deal?.id !== req.dealId) throw refuse()
+  const live = liveDeal(await productDeals(ctx, req.productId))
+  if (live?.id !== req.dealId) throw refuse()
+  const deal = visitorTiers(live, req.visitorId ?? null).version
+  if (!deal) throw refuse()
   const wanted = new Map<string, number>()
   for (const l of req.lines) {
     if (!Number.isInteger(l.quantity) || l.quantity < 1) throw refuse()

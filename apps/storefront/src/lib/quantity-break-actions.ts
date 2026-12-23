@@ -3,12 +3,20 @@
 import 'server-only'
 
 import { quantityBreaksContent as copy } from '@commerce/blocks/quantity-breaks'
-import { addTierToCart, DealChanged, OutOfStock, TierOutOfStock, tierLines } from '@commerce/core'
+import {
+  addDealExtras,
+  addTierToCart,
+  DealChanged,
+  OutOfStock,
+  TierOutOfStock,
+  tierLines,
+} from '@commerce/core'
 import { logger } from '@commerce/observability/logging'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { type BuyNowResult, openBuyNow } from './buy-now'
 import { cartRefusal, requestCartWords } from './cart-refusal'
+import { discoveryVisitor } from './discovery-events'
 import { addToOwnCart } from './own-cart'
 import { requestStoreId } from './request-store'
 import { inStore } from './store-context'
@@ -27,6 +35,17 @@ const RequestSchema = z.object({
     .min(1)
     .max(100),
 })
+
+/** The picked gift colour and the ticked add-ons (ids only: the server prices them). */
+const ExtrasSchema = z
+  .object({
+    giftVariantId: z.uuid().nullable(),
+    addonVariantIds: z.array(z.uuid()).max(3),
+  })
+  .nullable()
+  .optional()
+
+type Extras = z.infer<typeof ExtrasSchema>
 
 type Line = { variantId: string; quantity: number }
 
@@ -48,15 +67,22 @@ export async function addBreakAction(
   dealId: string,
   productId: string,
   lines: Line[],
+  extras?: Extras,
 ): Promise<{ error: string } | undefined> {
   const storeId = await requestStoreId()
   const req = RequestSchema.safeParse({ dealId, productId, lines })
-  if (!req.success) return { error: copy.failed }
+  const picked = ExtrasSchema.safeParse(extras)
+  if (!req.success || !picked.success) return { error: copy.failed }
   try {
     const ids = req.data.lines.map((l) => l.variantId)
-    await addToOwnCart(storeId, ids, async (ctx, cartId, marketId) =>
-      addTierToCart(ctx, cartId, await tierLines(ctx, req.data), { marketId }),
-    )
+    const visitorId = await discoveryVisitor(storeId)
+    await addToOwnCart(storeId, ids, async (ctx, cartId, marketId) => {
+      await addTierToCart(ctx, cartId, await tierLines(ctx, { ...req.data, visitorId }), {
+        marketId,
+      })
+      // The gift and add-ons go in beside the tier; the server prices them or leaves them out.
+      if (picked.data) await addDealExtras(ctx, cartId, { dealId, ...picked.data })
+    })
   } catch (err) {
     return refusal(err, storeId)
   }
@@ -75,7 +101,10 @@ export async function buyBreakNowAction(
   const req = RequestSchema.safeParse({ dealId, productId, lines })
   if (!req.success) return { error: copy.failed }
   try {
-    const ok = await inStore(storeId, (tx) => tierLines({ storeId, tx }, req.data))
+    const visitorId = await discoveryVisitor(storeId)
+    const ok = await inStore(storeId, (tx) =>
+      tierLines({ storeId, tx }, { ...req.data, visitorId }),
+    )
     return await openBuyNow(storeId, ok, pay, { wholeTier: true })
   } catch (err) {
     return refusal(err, storeId)

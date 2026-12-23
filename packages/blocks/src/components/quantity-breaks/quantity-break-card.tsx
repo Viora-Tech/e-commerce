@@ -22,6 +22,8 @@ type QuantityBreakCardProps = {
   group: string
   picked: boolean
   onPick: () => void
+  /** A tag on the card's left edge, e.g. "FREE GIFT" on a tier with a gift. */
+  tag?: string | null | undefined
   /** The item pickers, in the picked tier only. */
   children?: React.ReactNode
 }
@@ -32,6 +34,7 @@ export default function QuantityBreakCard({
   group,
   picked,
   onPick,
+  tag,
   children,
 }: QuantityBreakCardProps) {
   // Render logic
@@ -43,6 +46,7 @@ export default function QuantityBreakCard({
       data-picked={picked || undefined}
     >
       {card.badge ? <span className={CARD.badge}>{card.badge}</span> : null}
+      {tag ? <span className={`${CARD.badge} right-auto! left-3 uppercase`}>{tag}</span> : null}
       <label className={`${CARD.row} ${off ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
         <input
           type="radio"

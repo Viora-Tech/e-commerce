@@ -4,6 +4,7 @@ import type { CartLineBreak, CartNudge } from '@commerce/blocks/quantity-breaks'
 import {
   type CartView,
   type CodeRejection,
+  cartGiftNeeds,
   type DiscountShopper,
   resolveCartDiscount,
   tieredParts,
@@ -46,18 +47,29 @@ export async function cartDiscountView(
   // A signed-in shopper is known before checkout, so discounts limited to customers or
   // segments show (or drop) for them on the cart already; guests are checked at checkout.
   const me = await currentCustomer(storeId)
-  const { outcome, codeRejected, nudges } = await inStore(storeId, async (tx) => {
+  const { outcome, codeRejected, nudges, giftNeeds } = await inStore(storeId, async (tx) => {
+    const giftNeeds = await cartGiftNeeds({ storeId, tx }, cart.id)
     const resolve = (shopper: DiscountShopper) =>
       resolveCartDiscount({ storeId, tx }, cart.id, cart.discountCode, shopper)
     const known = contact
       ? await resolve({ email: me?.email ?? contact.email, phone: contact.phone })
       : null
     // A code refused only for this contact stays in the summary: Pay names it and says why.
-    return known && !known.codeRejected ? known : resolve({ email: me?.email })
+    const found = known && !known.codeRejected ? known : await resolve({ email: me?.email })
+    return { ...found, giftNeeds }
   })
   const tiers = tieredParts(outcome)
   const show = tiers.length > 0 || nudges?.length ? await breaksSettings(storeId) : null
-  const nudge = show?.cartNudge ? cartNudge(cart.lines, nudges ?? []) : null
+  const tierNudge = show?.cartNudge ? cartNudge(cart.lines, nudges ?? []) : null
+  // A free gift that left the cart below its tier: "Add N more to get your free gift".
+  const giftNeeded = giftNeeds.length > 0 ? Math.min(...giftNeeds) : null
+  const nudge =
+    giftNeeded === null
+      ? tierNudge
+      : {
+          ...(tierNudge ?? { needed: 0, product: null, percent: null, amountPaise: 0 }),
+          giftNeeded,
+        }
   if (!outcome) {
     return codeRejected || nudge ? { ...EMPTY, codeRejected, nudge } : null
   }

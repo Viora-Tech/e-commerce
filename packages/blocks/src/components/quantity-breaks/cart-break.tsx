@@ -6,7 +6,11 @@ import { useFormatCart, useFormatPaise } from '../../money-format'
 import type { CartLineBreak } from './break-types'
 
 type CartBreakProps = {
-  line: PresentmentLine
+  /** A deal's gift or add-on line carries its mark and the variant's own price (phase 2). */
+  line: PresentmentLine & {
+    dealExtra?: { kind: 'gift' | 'addon' } | null | undefined
+    listPricePaise?: number | undefined
+  }
   /** The tier this line's items reached; null or unset draws the plain line total. */
   tier: CartLineBreak | null | undefined
   /** `chip`: "2 items · Save 10%" for under the name. `total`: the line's price, the old one struck. */
@@ -23,6 +27,13 @@ const COLOURS = {
     'bg-[color-mix(in_srgb,#1f7a3d_14%,transparent)] text-[color-mix(in_srgb,#1f7a3d_45%,currentColor)]',
 }
 
+/** A gift or add-on chip: the theme's accent, not the saving green. */
+const EXTRA = {
+  page: 'bg-[color-mix(in_srgb,var(--color-primary,#7c3aed)_18%,transparent)] text-[color-mix(in_srgb,var(--color-primary,#7c3aed)_55%,currentColor)]',
+  checkout:
+    'bg-[color-mix(in_srgb,var(--ck-accent,#7c3aed)_18%,transparent)] text-[color-mix(in_srgb,var(--ck-accent,#7c3aed)_55%,currentColor)]',
+}
+
 /**
  * A cart line inside a quantity break: the chip saying how many items share the tier and what it
  * saves, or the line's price with the usual one struck through. The saving is this line's share
@@ -34,6 +45,36 @@ export default function CartBreak({ line, tier, part, on = 'page' }: CartBreakPr
   const money = useFormatPaise()
 
   // Early returns
+  const extra = line.dealExtra?.kind
+  if (extra && part === 'chip') {
+    // "Free gift" or "Add-on price", and under a gift that it leaves below the tier.
+    return (
+      <span className="flex flex-col gap-0.5">
+        <span className={`${CHIP} ${EXTRA[on]}`}>
+          {extra === 'gift' ? copy.cartExtra.giftChip : copy.cartExtra.addonChip}
+        </span>
+        {extra === 'gift' ? (
+          <span className="text-[0.75rem] opacity-70">{copy.cartExtra.giftNote}</span>
+        ) : null}
+      </span>
+    )
+  }
+  if (extra) {
+    const usual = (line.listPricePaise ?? line.unitPricePaise) * line.quantity
+    return (
+      <span className="flex flex-col items-end gap-0.5">
+        <span className={extra === 'gift' ? 'uppercase' : undefined}>
+          {extra === 'gift' ? copy.cartExtra.free : cart.line(line)}
+        </span>
+        {usual > line.linePaise ? (
+          <s className="text-[0.8125rem] font-normal opacity-70">
+            <span className="sr-only">{copy.wasPrice} </span>
+            {money(usual)}
+          </s>
+        ) : null}
+      </span>
+    )
+  }
   if (!tier) return part === 'total' ? cart.line(line) : null
 
   // Render logic

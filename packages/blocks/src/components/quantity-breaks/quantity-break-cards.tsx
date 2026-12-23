@@ -3,7 +3,9 @@
 import { useId } from 'react'
 import { quantityBreaksContent as copy } from '../../data/quantity-breaks'
 import type { DrawerTheme } from '../cart-upsell/cart-upsell-types'
-import { breakStyleVars } from './break-styles'
+import BreakAddons from './break-addons'
+import BreakGift from './break-gift'
+import { breakStyleVars, CARD } from './break-styles'
 import type { BreakLook, BreakProduct, QuantityBreakDeal } from './break-types'
 import QuantityBreakCard from './quantity-break-card'
 import QuantityBreakItems from './quantity-break-items'
@@ -34,7 +36,7 @@ export default function QuantityBreakCards({
 }: QuantityBreakCardsProps) {
   // Hooks
   const group = useId()
-  const { views, shown, picks, pickable, short, setQuantity, pickOption } = useBreakCards({
+  const { views, shown, picks, pickable, short, setQuantity, pickOption, extras } = useBreakCards({
     deal,
     product,
     look,
@@ -63,20 +65,42 @@ export default function QuantityBreakCards({
       ) : null}
       {views.map((v) => {
         const picked = v.quantity === shown.quantity
+        const gift = extras.giftView(v.quantity)
+        const tag = gift && !gift.out ? deal.extras?.giftTag || copy.gift.tag : null
         return (
           <QuantityBreakCard
             key={v.quantity}
             card={v}
             group={group}
             picked={picked}
+            tag={tag}
             onPick={() => setQuantity(v.quantity)}
           >
             {picked && pickable && v.quantity > 1 ? (
               <QuantityBreakItems product={product} picks={picks} onOption={pickOption} />
             ) : null}
+            {gift ? (
+              <BreakGift gift={gift} onPick={(id) => extras.pickGift(v.quantity, id)} />
+            ) : null}
+            {picked && extras.nextLine ? (
+              <p
+                className={`mx-4! mb-3.5! rounded-[0.5rem] border border-dashed border-(--qb-muted) px-3 py-2 min-[22rem]:ml-12! ${CARD.sub}`}
+              >
+                {extras.nextLine}
+              </p>
+            ) : null}
           </QuantityBreakCard>
         )
       })}
+      {extras.addons.length > 0 ? (
+        <BreakAddons
+          addons={extras.addons}
+          title={deal.extras?.addonTitle ?? ''}
+          line={deal.extras?.addonLine ?? ''}
+          tag={deal.extras?.addonTag || copy.addon.tag}
+          onToggle={extras.toggleAddon}
+        />
+      ) : null}
       {short ? (
         <p
           role="alert"

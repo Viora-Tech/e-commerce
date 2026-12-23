@@ -9,11 +9,20 @@ import {
   sellableStock,
   variant,
 } from '@commerce/db'
+import { tierGroupsOf } from '@commerce/money'
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
+import { linesIn } from '../discounts/evaluate'
 import { withCollections } from '../discounts/resolve'
 import { dealArm, dealVersion } from './ab-test'
-import { type ExtrasDeal, type ExtrasLine, type GiftVariant, planDealExtras } from './extras'
+import {
+  type ExtrasDeal,
+  type ExtrasLine,
+  type GiftVariant,
+  nextGift,
+  planDealExtras,
+  reachedTier,
+} from './extras'
 import { dealState } from './schemas'
 import { quantityBreaksState } from './settings'
 
@@ -250,4 +259,49 @@ export async function addDealExtras(
     }
   }
   await priceDealExtras(ctx, cartId)
+}
+
+/**
+ * "Add N more to get your free gift": for each deal whose gift left the cart because it dropped
+ * below the tier (and the shopper did not remove it), how many more items bring it back.
+ */
+export async function cartGiftNeeds(ctx: StoreContext, cartId: string): Promise<number[]> {
+  const [c] = await ctx.tx
+    .select({ picks: cart.dealGifts, visitorId: cart.visitorId })
+    .from(cart)
+    .where(eq(cart.id, cartId))
+  const open = (c?.picks ?? []).filter((p) => !p.removed)
+  if (open.length === 0) return []
+  const rows = await ctx.tx
+    .select({
+      productId: variant.productId,
+      variantId: cartLine.variantId,
+      quantity: cartLine.quantity,
+      unitPricePaise: cartLine.unitPricePaise,
+      extra: cartLine.dealExtra,
+    })
+    .from(cartLine)
+    .innerJoin(variant, eq(variant.id, cartLine.variantId))
+    .where(eq(cartLine.cartId, cartId))
+  const given = new Set(rows.flatMap((r) => (r.extra?.kind === 'gift' ? [r.extra.dealId] : [])))
+  const deals = await cartDeals(
+    ctx,
+    open.map((p) => p.dealId),
+    c?.visitorId ?? null,
+  )
+  const own = (
+    await withCollections(
+      ctx,
+      rows.filter((r) => !r.extra),
+    )
+  ).lines
+  return [...deals.values()].flatMap((d) => {
+    if (!d.live || given.has(d.id)) return []
+    const scoped = linesIn(own, d.appliesTo, d.appliesToIds)
+    if (scoped.length === 0) return []
+    const reached = reachedTier(own, d)
+    const items = Math.max(0, ...tierGroupsOf(scoped, d.tiers, d.mode).map((g) => g.items))
+    const next = nextGift(d.gift, reached, items)
+    return next ? [next.needed] : []
+  })
 }
