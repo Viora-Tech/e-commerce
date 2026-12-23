@@ -325,6 +325,25 @@ describe('Shipway booking', () => {
     expect(r.bookingNote).toContain('2471-1')
   })
 
+  it("moves to the next order id when Shipway only 'updated' an order it already had", async () => {
+    let n = 0
+    const { p, calls } = make({
+      '/api/v2orders': () => {
+        n += 1
+        return n === 1
+          ? json({
+              success: true,
+              message: 'Order has been updated successfully.',
+              awb_response: { success: false, error: ['Delhivery (carrier_id 7442) '] },
+            })
+          : json(booked, 201)
+      },
+    })
+    const r = await p.createShipment({ ...sampleShipment, orderNumber: 2631 })
+    expect(bodyOf(calls[1]?.init).order_id).toBe('2631-1')
+    expect(r.providerRef).toBe('2631-1')
+  })
+
   it('keeps an order Shipway made without an AWB and gives its reason and answer', async () => {
     const { p, calls } = make({
       '/api/v2orders': () =>

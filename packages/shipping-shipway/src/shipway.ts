@@ -280,6 +280,9 @@ export class ShipwayProvider implements ShippingProvider {
         'no detail returned'
       // GUESS: Shipway's wording for an order id it already has (docs show "craated already").
       if (!isYes(data.success) && /already|duplicate/i.test(data.message ?? '')) continue
+      // Shipway does not refuse an order id it holds: it "updates" that order (seen live 23 Dec
+      // 2026), and an old cancelled order then never gets an AWB. Book under the next id.
+      if (isYes(data.success) && /updated/i.test(data.message ?? '')) continue
       if (isYes(data.success)) {
         // Kept in Shipway on purpose: its panel shows why no courier was assigned, and the
         // merchant can assign one there. What Shipway answered goes with the error.
