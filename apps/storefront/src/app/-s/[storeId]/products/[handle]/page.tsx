@@ -44,7 +44,7 @@ import { addOfferAction } from '@/lib/cart-offer-actions'
 import { productCartOffers } from '@/lib/cart-offers'
 import { getProductByHandle, getProductSeo, type ProductDetail } from '@/lib/catalog'
 import { productEmiDeals } from '@/lib/emi-deals'
-import { storeEmiOffers, withEmiPlans } from '@/lib/emi-offers'
+import { emiForRequest, storeEmiOffers, withEmiPlans } from '@/lib/emi-offers'
 import { emiConfigWhere } from '@/lib/emi-tiles'
 import { LiquidQuantityBreaks } from '@/lib/layout-parts'
 import { MARKET_HEADERS } from '@/lib/markets'
@@ -200,7 +200,9 @@ export default async function ProductPage({ params, searchParams }: Params) {
     storeRead(storeId, 'upi-discount', (tx) => storeUpiDiscount(tx, storeId)),
     // Snapmint's plans and Razorpay's card EMI banks are read outside the transaction
     // (network calls, kept for hours).
-    storeRead(storeId, 'emi-offers', (tx) => storeEmiOffers(tx, storeId)).then(withEmiPlans),
+    storeRead(storeId, 'emi-offers', (tx) => storeEmiOffers(tx, storeId))
+      .then((o) => emiForRequest(storeId, o))
+      .then(withEmiPlans),
     storeRead(storeId, `back-in-stock|${product.id}`, (tx) =>
       backInStockContext(tx, storeId, product.id),
     ),

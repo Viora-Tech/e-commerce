@@ -6,10 +6,12 @@ import { useCopy } from '@/hooks/use-copy'
 type TestModeBarProps = {
   /** `card`: the slimmer strip inside a gateway's card. */
   variant?: 'page' | 'card'
+  /** Replaces the second line: what test mode means for this gateway (Velocity: staff only). */
+  detail?: string | undefined
 }
 
 /** The amber "Test mode — no real money moves" bar: Settings → Payments, a gateway's card and page. */
-export default function TestModeBar({ variant = 'page' }: TestModeBarProps) {
+export default function TestModeBar({ variant = 'page', detail }: TestModeBarProps) {
   // Hooks
   const { testBar: copy } = useCopy(paymentModesContent)
 
@@ -32,7 +34,7 @@ export default function TestModeBar({ variant = 'page' }: TestModeBarProps) {
       <div className="flex flex-col gap-0.5">
         <p className="text-body font-semibold text-foreground">{card ? copy.note : copy.title}</p>
         <p className={cn('text-muted-foreground', card ? 'text-caption' : 'text-body')}>
-          {card ? copy.noteBody : copy.body}
+          {detail ?? (card ? copy.noteBody : copy.body)}
         </p>
       </div>
     </div>

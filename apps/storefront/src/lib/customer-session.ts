@@ -85,6 +85,16 @@ export async function customerIn(
   return customerForSession({ storeId, tx }, t, settingsSecret())
 }
 
+/**
+ * True only when this request's session was opened by the store's staff ("Sign in as customer"
+ * in the admin), as the session row records it; the marker cookie alone proves nothing, it only
+ * saves ordinary shoppers the lookup. Decides who sees a gateway's sandbox (`staffOnlyNow`).
+ */
+export const isStaffShopper = cache(async (storeId: string): Promise<boolean> => {
+  if (!(await hasStaffMarker())) return false
+  return !!(await currentCustomer(storeId))?.impersonatedBy
+})
+
 /** For account pages: the shopper, or a redirect to sign in that comes back here. */
 export async function requireCustomer(
   storeId: string,

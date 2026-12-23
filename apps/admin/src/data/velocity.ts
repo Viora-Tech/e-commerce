@@ -32,7 +32,7 @@ export const velocityAppContent = {
       test: 'Sandbox',
       live: 'Live',
       help: {
-        test: "Using Velocity's staging. No real money moves. Use your staging details here.",
+        test: 'Using Velocity\'s staging. No real money moves. Use your staging details here. Only your staff see Velocity on the shop: open it with "Sign in as customer" on a customer\'s page. Orders are marked as test.',
         live: 'Using your live Velocity account. Real plans from real shoppers.',
       },
     },
@@ -101,6 +101,7 @@ export const velocityAppContent = {
     connected: 'Connected',
     connectedAndTested: 'Connected ✓ tested',
     mode: { test: 'Sandbox', live: 'Live' },
+    sandboxNote: 'Sandbox: only your staff see Velocity at checkout. Orders are marked as test.',
     manage: 'Change details or settings',
     paymentsCta: 'Open Settings → Payments',
     capabilitiesHeading: 'What this app can do',

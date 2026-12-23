@@ -54,6 +54,11 @@ export type EmiProviderConfig =
       minPaise?: number | null | undefined
       maxPaise?: number | null | undefined
       fee?: boolean | undefined
+      /**
+       * Velocity is on its Sandbox keys (23 Dec 2026): only the store's staff may see it, so the
+       * storefront drops it for shoppers (`emiForBuyer`) before the page is drawn.
+       */
+      staffOnly?: boolean | undefined
     }
 
 /** What the widget shows besides the plans (`emiDisplayOf` in `./offer`). Serialisable. */
@@ -102,6 +107,20 @@ export function withSnapmintTerms(
     ...config,
     providers: config.providers.map((p) => (p.id === 'snapmint' ? { ...p, terms } : p)),
   }
+}
+
+/**
+ * The config this visitor may see: a provider marked `staffOnly` (Velocity on its Sandbox keys)
+ * only for the store's staff. Null when nothing is left, as when no provider is ready.
+ */
+export function emiForBuyer(
+  config: EmiOffersConfig | null,
+  buyer: { staff: boolean },
+): EmiOffersConfig | null {
+  if (!config || buyer.staff) return config
+  const providers = config.providers.filter((p) => !('staffOnly' in p && p.staffOnly === true))
+  if (providers.length === config.providers.length) return config
+  return providers.length === 0 ? null : { ...config, providers }
 }
 
 /** The config with the merchant's Razorpay card EMI banks filled in (read by the server). */

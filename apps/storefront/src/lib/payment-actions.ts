@@ -22,6 +22,7 @@ import { and, desc, eq, notInArray } from 'drizzle-orm'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { redirectAfterCheckout } from './checkout-redirect'
+import { isStaffShopper } from './customer-session'
 import { db } from './db'
 import { accessibleOrderId } from './order-access'
 import { redirectToOrderPage } from './order-view-cookie'
@@ -63,6 +64,8 @@ export async function retryPaymentAction(orderNumber: number, viewToken: string 
   // No error slot on this action's return type: over the limit lands back on
   // the thank-you page, same as a retry that turns out not to be needed.
   if (!byIp.ok || !byOrder.ok) await backToThankYou()
+  // A staff-only sandbox (Velocity on test keys) is retried only by staff, as checkout offers it.
+  const staff = await isStaffShopper(storeId)
   const target = await inStore(storeId, async (tx) => {
     const [latest] = await tx
       .select({ provider: payment.provider })
@@ -72,7 +75,7 @@ export async function retryPaymentAction(orderNumber: number, viewToken: string 
       )
       .orderBy(desc(payment.attempt), desc(payment.id))
       .limit(1)
-    const providers = await storePaymentProviders(tx, storeId)
+    const providers = await storePaymentProviders(tx, storeId, { staff })
     const provider = providers.find((p) => p.id === latest?.provider)
     // A gateway that refused the store's keys would fail again: the order page offers another way.
     if (provider && (await storeUnavailableMethods(tx, storeId, providers)).includes(provider.id))

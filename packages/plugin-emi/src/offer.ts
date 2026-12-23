@@ -17,6 +17,7 @@ export {
   type EmiOffersConfig,
   type EmiPlacementsConfig,
   type EmiProviderConfig,
+  emiForBuyer,
   emiOfferFor,
   providerOfferFor,
   type RazorpayEmiBankTerms,
@@ -330,12 +331,15 @@ export function emiOffersConfig(
     if (id === 'velocity') {
       const terms = velocityTermsOf(payments.providers?.velocity)
       const fee = (payments.adjustments?.velocity?.value ?? 0) > 0
+      // Velocity's keys are Sandbox unless the merchant connected Live (its factory's default).
+      const sandbox = payments.providers?.velocity?.mode !== 'live'
       return {
         id,
         parts: terms.parts,
         minPaise: terms.minPaise,
         maxPaise: terms.maxPaise,
         ...(fee ? { fee } : {}),
+        ...(sandbox ? { staffOnly: true } : {}),
       }
     }
     return { id }

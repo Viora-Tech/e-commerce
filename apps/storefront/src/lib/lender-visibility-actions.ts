@@ -6,6 +6,7 @@ import { INDIAN_STATE_NAMES } from '@commerce/core'
 import { normaliseMobile } from '@commerce/core/account-patterns'
 import { logger } from '@commerce/observability/logging'
 import { headers } from 'next/headers'
+import { isStaffShopper } from './customer-session'
 import { storePaymentProviders } from './payments'
 import { clientIp, rateLimited } from './rate-limit'
 import { requestStoreId } from './request-store'
@@ -43,8 +44,10 @@ export async function lenderVisibleAction(input: LenderVisibilityInput): Promise
   if (!(await rateLimited('lender-visibility:ip', `${storeId}:${ip}`, VISIBILITY_IP_RULE)).ok) {
     return true
   }
+  // A staff-only sandbox (Velocity on test keys) is asked about only for staff.
+  const staff = await isStaffShopper(storeId)
   const provider = await inStore(storeId, async (tx) =>
-    (await storePaymentProviders(tx, storeId)).find((p) => p.id === input.providerId),
+    (await storePaymentProviders(tx, storeId, { staff })).find((p) => p.id === input.providerId),
   )
   if (!provider?.checkAvailability) return true
   const stateCode = clip(input.stateCode, 8)

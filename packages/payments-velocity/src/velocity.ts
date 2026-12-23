@@ -82,6 +82,8 @@ type RefundResponse = { success?: boolean; message?: string; data?: { refund_uui
 export class VelocityProvider implements PaymentProvider {
   readonly id = 'velocity'
   readonly label = 'Velocity · Pay later in easy parts'
+  /** Sandbox keys: only the store's staff see it at checkout; live mode shows to everyone. */
+  readonly testStaffOnly = true
 
   constructor(
     private readonly config: VelocityConfig,
