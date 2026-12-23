@@ -242,6 +242,10 @@ export const createShipmentContent = {
     },
     /** Delivery options app: the route the shopper paid for at checkout. */
     chosenAtCheckout: 'Shopper’s pick',
+    /** This service gave no tracking number for this PIN code in the last 24 hours. */
+    failedRecently: 'Failed earlier today',
+    failedRecentlyWhy: (reason: string) => `No tracking number last time: ${reason}`,
+    bookAnyway: 'Book anyway?',
     checkout: {
       paid: (option: string, route: string, price: string) =>
         `Shopper picked ${option} · ${route} and paid ${price} for shipping.`,

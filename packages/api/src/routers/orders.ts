@@ -18,7 +18,7 @@ import {
   resolveTracking,
   setCourierCharge,
 } from '@commerce/core'
-import { orderNote, type StoreTx, withStore } from '@commerce/db'
+import { withStore } from '@commerce/db'
 import { ORPCError } from '@orpc/server'
 import { z } from 'zod'
 import { can, inputField, PAGE_SIZE_MAX } from '../procedures'
@@ -345,12 +345,7 @@ export const ordersRouter = {
         orderId,
         { ...choice, serials: packSerials(context, choice.serials) },
         // The refusal outlives the rolled-back booking: written once that transaction is over.
-        (body) =>
-          context.afterRollback(() =>
-            withStore(context.db, storeId, async (tx: StoreTx) => {
-              await tx.insert(orderNote).values({ storeId, orderId, body })
-            }),
-          ),
+        (write) => context.afterRollback(() => withStore(context.db, storeId, write)),
       )
     }),
 
