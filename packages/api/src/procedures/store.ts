@@ -211,6 +211,12 @@ function storeProcedureWith(required?: Permission | readonly Permission[], also?
     const afterCommit = (fn: AfterCommit) => {
       committed.push(fn)
     }
+    // Work for when the change fails and its transaction has rolled back: a note that must
+    // outlive the failure (a courier's refusal on the order timeline), written in its own one.
+    const rolledBack: AfterCommit[] = []
+    const afterRollback = (fn: AfterCommit) => {
+      rolledBack.push(fn)
+    }
     // Who is acting, for rows that record it by column default (stock history, audit #139), set
     // with the store in one statement.
     const actor = context.session.user.name?.trim() || context.session.user.email
@@ -235,7 +241,7 @@ function storeProcedureWith(required?: Permission | readonly Permission[], also?
         await requireStepUp(context, path, input)
         try {
           const activity = activityRecorder()
-          const out = await next({ context: { scope, tx, afterCommit, activity } })
+          const out = await next({ context: { scope, tx, afterCommit, afterRollback, activity } })
           await logTokenCall(context, tx, member.storeId, path, required)
           await recordChange(context, tx, member.storeId, {
             path,
@@ -250,7 +256,16 @@ function storeProcedureWith(required?: Permission | readonly Permission[], also?
         }
       },
       { actorName: actor },
-    )
+    ).catch(async (error: unknown) => {
+      for (const fn of rolledBack) {
+        try {
+          await fn()
+        } catch (failure) {
+          context.reportError?.(failure, { storeId: member.storeId })
+        }
+      }
+      throw error
+    })
     for (const fn of committed) {
       try {
         await fn()

@@ -299,6 +299,8 @@ export async function bookShipment(
   secret: string,
   orderId: string,
   choice: CreateShipmentOptions & { providerId?: string | undefined } = {},
+  /** Told the refusal in words for the order timeline when the courier says no. */
+  onRefused?: (note: string) => void,
 ) {
   const { providerId, ...options } = choice
   const settings = await loadShippingSettings(tx, storeId)
@@ -314,10 +316,29 @@ export async function bookShipment(
         : 'Enable a courier in Settings › Shipping first.',
     })
   const row = await createShipmentForOrder({ storeId, tx }, provider, orderId, options).catch(
-    courierToRpc,
+    (err: unknown) => {
+      const note = refusalNote(registry, err)
+      if (note) onRefused?.(note)
+      return courierToRpc(err)
+    },
   )
   await noteShipmentBooked(tx, storeId, provider.id, orderId)
   return row
+}
+
+/**
+ * A courier's refusal for the order timeline: our words, then the courier's own answer and its
+ * HTTP status, so a failed booking can be looked into later (#2627: "AWB allocation failed"
+ * with money in the wallet). Null for anything that is not a courier's answer.
+ */
+export function refusalNote(registry: ShippingRegistry, err: unknown): string | null {
+  if (!(err instanceof CourierError)) return null
+  const label = registry.get(err.provider)?.label ?? err.provider
+  const said = describeCourierFailureForStaff(err)
+  const reason = err.reason?.trim()
+  const answer = reason && !said.includes(reason) ? ` ${label} answered: ${reason}` : ''
+  const status = err.status ? ` (HTTP ${err.status})` : ''
+  return `Booking with ${label} failed: ${said}${answer}${status}`.slice(0, 2000)
 }
 
 /** "Booked shipment for #1187" as the courier app's last activity on the Installed apps list. */

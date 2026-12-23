@@ -15,7 +15,7 @@ import { daysWithoutScan } from '@commerce/core/shipment-lost-state'
 import { SHIPMENT_TAB_STATUSES } from '@commerce/core/shipment-tabs'
 import { startOfDay } from '@commerce/dates'
 import type { OrderShippingSnapshot, StoreTx } from '@commerce/db'
-import { address, customer, order, shipment } from '@commerce/db'
+import { address, customer, order, orderNote, shipment } from '@commerce/db'
 import { ASSUMED_WEIGHT_GRAMS, type RateQuery } from '@commerce/shipping'
 import { ORPCError } from '@orpc/server'
 import {
@@ -40,7 +40,7 @@ import { bookSavedRoute, parcelsToBook, ruleAllowedRows } from './delivery-booki
 import { firstLineImageSql } from './order-first-image'
 import { countReadyToShip, orderNumberIn } from './ready-to-ship.service'
 import { bookingFor, courierPickBooking, type OrderBookingOverride } from './shipment-choices'
-import { loadShippingSettings, noteShipmentBooked } from './shipping.service'
+import { loadShippingSettings, noteShipmentBooked, refusalNote } from './shipping.service'
 
 type OrderShippingContext = {
   orderId: string
@@ -453,6 +453,9 @@ async function bookOrders(
           labelUrl: shipmentLabelUrl(row),
         })
       } catch (err) {
+        // The courier's refusal stays on the order's timeline, to look into later (#2627).
+        const note = refusalNote(registry, err)
+        if (note) await tx.insert(orderNote).values({ storeId, orderId: o.orderId, body: note })
         results.push({
           orderId: o.orderId,
           ...at,

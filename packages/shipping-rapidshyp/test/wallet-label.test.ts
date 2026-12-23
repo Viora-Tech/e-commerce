@@ -84,7 +84,7 @@ describe('wallet advice from a RapidShyp remark', () => {
 
   it('treats "AWB allocation failed" as a likely empty wallet, and other remarks as nothing', () => {
     expect(walletAdvice(ALLOCATION_FAILED, 5041)).toBe(
-      'RapidShyp says this when its wallet is too low (this shipment needs about ₹50.41). Check the wallet in RapidShyp and recharge it, then book again. If the wallet has enough, pick another courier.',
+      'RapidShyp could not get a tracking number from this courier. Book it with another courier, or ask RapidShyp why. A wallet below about ₹50.41 can also cause this.',
     )
     expect(walletAdvice('Pincode not serviceable', 5041)).toBeNull()
     expect(walletAdvice(undefined, 5041)).toBeNull()
@@ -103,7 +103,7 @@ describe('a refused booking names the courier and the wallet', () => {
     expect(err).toBeInstanceOf(CourierError)
     expect(err.kind).toBe('rejected')
     expect(err.message).toBe(
-      `RapidShyp would not book Amazon Shipping Surface. We cancelled order 2580-1 on RapidShyp, so nothing is left there. RapidShyp says this when its wallet is too low (this shipment needs about ₹50.41). Check the wallet in RapidShyp and recharge it, then book again. If the wallet has enough, pick another courier. (${ALLOCATION_FAILED})`,
+      `RapidShyp would not book Amazon Shipping Surface. We cancelled order 2580-1 on RapidShyp, so nothing is left there. RapidShyp could not get a tracking number from this courier. Book it with another courier, or ask RapidShyp why. A wallet below about ₹50.41 can also cause this. (${ALLOCATION_FAILED})`,
     )
     expect(err.message).not.toMatch(/courier 8001/)
     expect(describeCourierFailureForStaff(err)).toBe(err.message)
@@ -151,7 +151,7 @@ describe('a refused booking names the courier and the wallet', () => {
     const f = fakeFetch(refusedRoutes(() => json({ status: 'FAILED', remarks: ALLOCATION_FAILED })))
     const err = await failure(new RapidshypProvider({ ...config, fetchImpl: f.impl }))
     expect(err.message).toContain('the courier you picked (RapidShyp code 8001)')
-    expect(err.message).toContain('Check the wallet in RapidShyp')
+    expect(err.message).toContain('could not get a tracking number')
     expect(err.message).not.toMatch(/courier 8001/)
   })
 
@@ -173,7 +173,7 @@ describe('a refused booking names the courier and the wallet', () => {
       quotedPricePaise: 5041,
     })
     expect(err.message).toBe(
-      `RapidShyp created shipment S-W but could not assign a courier. RapidShyp says this when its wallet is too low (this shipment needs about ₹50.41). Check the wallet in RapidShyp and recharge it, then book again. If the wallet has enough, pick another courier. (${ALLOCATION_FAILED})`,
+      `RapidShyp created shipment S-W but could not assign a courier. RapidShyp could not get a tracking number from this courier. Book it with another courier, or ask RapidShyp why. A wallet below about ₹50.41 can also cause this. (${ALLOCATION_FAILED})`,
     )
   })
 })
