@@ -147,7 +147,7 @@
   "apps/admin/src/components/apps/cart-upsell/sticky-page.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/apps/delhivery/wallet-tile.tsx": {
+  "apps/admin/src/components/apps/shared/courier-wallet-tile.tsx": {
     "button": 1
   },
   "apps/admin/src/components/apps/delivery-options/column-help-head.tsx": {

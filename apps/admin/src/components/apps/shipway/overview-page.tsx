@@ -1,51 +1,48 @@
 'use client'
 
-import { SHIPWAY_CAPABILITIES } from '@commerce/shipping-shipway/client'
-import { Truck } from '@commerce/ui/icons'
-import CourierShipmentsLink from '@/components/apps/shared/courier-shipments-link'
+import CourierOverviewPage from '@/components/apps/shared/courier-overview-page'
 import CourierWebhookCard from '@/components/apps/shared/courier-webhook-card'
-import ProviderOverviewPage, {
-  type OverviewList,
-} from '@/components/apps/shared/provider-overview-page'
+import type { FieldValues } from '@/components/apps/shared/provider-settings'
 import DataCard from '@/components/layout/data-card'
 import { shipwayAppContent } from '@/data/shipway'
 import { useCopy } from '@/hooks/use-copy'
 
 const PROVIDER_ID = 'shipway'
 
-/** `/apps/shipway`: status, what the connector can do, how Shipway insures parcels, the
- *  tracking webhook address (with its token), and a way into the shared Shipments workspace. */
+/**
+ * `/apps/shipway`: laid out like Delhivery · Overview (Figma 928:11256). Wallet (typed in: no
+ * balance API), booked today, in transit, RTO; the newest Shipway shipments; the connection (live
+ * only, no test mode), then how Shipway insures parcels and the tracking webhook address. No
+ * Pickup locations card: Shipway collects from the warehouse id picked on the Connect page.
+ */
 export default function OverviewPage() {
   // Hooks
   const { overview: copy } = useCopy(shipwayAppContent)
 
   // Helpers
-  const connectedBody = () => (
-    <CourierShipmentsLink
-      courier="shipway"
-      help={copy.goToShipmentsHelp}
-      cta={copy.goToShipments}
-    />
-  )
-
-  // Render logic
-  const lists: OverviewList[] = [
-    {
-      heading: copy.capabilitiesHeading,
-      items: SHIPWAY_CAPABILITIES.map((cap) => copy.capabilities[cap] ?? cap),
-    },
-    { heading: copy.notYetSupported, items: copy.notYetSupportedItems, unavailable: true },
-  ]
+  const connectionRows = (saved: FieldValues | null, tested: boolean) => {
+    const c = copy.connection
+    const key = saved?.licenseKey?.trim() ?? ''
+    const pickup = saved?.warehouseId?.trim() ?? ''
+    return [
+      { label: c.account, value: saved?.email?.trim() || c.unknown },
+      { label: c.licenseKey, value: key ? `${key} · ${tested ? c.works : c.saved}` : c.unknown },
+      { label: c.mode, value: c.liveOnly },
+      { label: c.tracking, value: saved?.webhookSecret?.trim() ? c.webhookOn : c.polled },
+      { label: c.warehouse, value: pickup || c.unknown },
+      {
+        label: c.returnWarehouse,
+        value: saved?.returnWarehouseId?.trim() || (pickup ? c.samePickup : c.unknown),
+      },
+    ]
+  }
 
   return (
-    <ProviderOverviewPage
-      providerId={PROVIDER_ID}
-      kind="shipping"
-      icon={<Truck aria-hidden="true" />}
+    <CourierOverviewPage
+      provider={PROVIDER_ID}
       copy={copy}
-      connectedBody={connectedBody}
-      lists={lists}
-      footer={
+      connectionRows={connectionRows}
+      sideExtra={
         <>
           <DataCard title={copy.insuranceTitle}>
             <p className="text-body text-muted-foreground">{copy.insuranceBody}</p>

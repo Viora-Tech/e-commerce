@@ -131,6 +131,23 @@ describe('courierPickupPlaces', () => {
       }),
     ])
   })
+  it("reads RapidShyp's own place from its pickup location nickname", async () => {
+    const [s] = await owner
+      .insert(store)
+      .values({
+        slug: 'rs',
+        name: 'rs',
+        shipping: {
+          enabled: ['rapidshyp'],
+          providers: { rapidshyp: { pickupAddressName: 'RS NICK' } },
+          policy: { originPincode: '122001', warehouse: { name: 'Waimers Warehouse' } },
+        },
+      })
+      .returning()
+    if (!s) throw new Error('seed')
+    const places = await withStore(app, s.id, (tx) => courierPickupPlaces(tx, s.id, 'rapidshyp'))
+    expect(places[0]).toMatchObject({ locationId: null, pickupName: 'RS NICK', isDefault: true })
+  })
 })
 
 describe('shipmentCounts with a provider', () => {

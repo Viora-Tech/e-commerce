@@ -13,13 +13,15 @@ import { routes } from '@/lib/routes'
 type CourierBillCardProps = {
   /** The courier app's id ("delhivery"): the import is for its shipments only. */
   provider: string
+  /** The card's line for this courier; Delhivery's wallet-export line when left out. */
+  body?: string | undefined
 }
 
 /**
  * A courier app's "Courier bill" card: import the courier's wallet or billing export so its
  * re-weigh charges reach profit, and a link to Weight disputes.
  */
-export default function CourierBillCard({ provider }: CourierBillCardProps) {
+export default function CourierBillCard({ provider, body }: CourierBillCardProps) {
   // Hooks
   const copy = useCopy(courierRechargesContent)
   const [open, setOpen] = useState(false)
@@ -43,7 +45,7 @@ export default function CourierBillCard({ provider }: CourierBillCardProps) {
         </>
       }
     >
-      <p className="text-body text-muted-foreground">{copy.import.cardBody}</p>
+      <p className="text-body text-muted-foreground">{body ?? copy.import.cardBody}</p>
       <CourierBillImportDialog
         open={open}
         onOpenChange={setOpen}

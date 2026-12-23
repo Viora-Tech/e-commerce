@@ -10,22 +10,25 @@ import {
   TableRow,
 } from '@commerce/ui/shadcn/table'
 import { CELL, HEAD } from '@/components/apps/gst-invoices/table-classes'
-import TableFailedRow from '@/components/apps/shared/table-failed-row'
 import DataCard from '@/components/layout/data-card'
 import Link from '@/components/layout/link'
 import StatusLabel from '@/components/status/status-label'
 import TableEmptyRow from '@/components/table/table-empty-row'
 import TableSkeletonRows from '@/components/table/table-skeleton-rows'
 import { appsContent } from '@/data/apps'
-import { delhiveryAppContent } from '@/data/delhivery'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import type { api } from '@/lib/api-client'
 import { routes } from '@/lib/routes'
+import type { CourierRecentCopy } from './courier-overview-copy'
+import TableFailedRow from './table-failed-row'
 
 type Shipment = Awaited<ReturnType<typeof api.shipments.list>>['items'][number]
 
-type RecentShipmentsCardProps = {
-  /** The newest Delhivery shipments (`shipments.list` with `provider`); null while loading. */
+type CourierRecentShipmentsCardProps = {
+  /** The courier id ("delhivery"): View all opens Orders → Shipments filtered to it. */
+  provider: string
+  copy: CourierRecentCopy
+  /** The newest shipments with this courier (`shipments.list` with `provider`); null while loading. */
   items: Shipment[] | null
   /** The read failed: "Could not load the shipments" with Try again in the table. */
   failed?: boolean
@@ -33,30 +36,31 @@ type RecentShipmentsCardProps = {
 }
 
 /** Figma 928:11256 "Recent shipments": AWB, order and where it goes, status, last change. */
-export default function RecentShipmentsCard({
+export default function CourierRecentShipmentsCard({
+  provider,
+  copy,
   items,
   failed = false,
   onRetry = () => undefined,
-}: RecentShipmentsCardProps) {
+}: CourierRecentShipmentsCardProps) {
   // Hooks
   const apps = useCopy(appsContent)
-  const { overview: copy } = useCopy(delhiveryAppContent)
   const format = useFormat()
 
   // Render logic
-  const c = copy.recent.columns
+  const c = copy.columns
 
   return (
     <DataCard
-      title={copy.recent.title}
+      title={copy.title}
       action={
         <Button
           variant="ghost"
           size="sm"
           nativeButton={false}
-          render={<Link href={routes.orders.courierShipments('delhivery')} />}
+          render={<Link href={routes.orders.courierShipments(provider)} />}
         >
-          {copy.recent.viewAll}
+          {copy.viewAll}
         </Button>
       }
       flush
@@ -74,14 +78,9 @@ export default function RecentShipmentsCard({
           {failed ? (
             <TableFailedRow colSpan={4} heading={apps.couldNotLoad.shipments} onRetry={onRetry} />
           ) : items === null ? (
-            <TableSkeletonRows
-              columns={4}
-              rows={4}
-              cellClassName={CELL}
-              label={copy.recent.title}
-            />
+            <TableSkeletonRows columns={4} rows={4} cellClassName={CELL} label={copy.title} />
           ) : items.length === 0 ? (
-            <TableEmptyRow colSpan={4} message={copy.recent.empty} />
+            <TableEmptyRow colSpan={4} message={copy.empty} />
           ) : null}
           {(items ?? []).map((s) => (
             <TableRow key={s.id}>

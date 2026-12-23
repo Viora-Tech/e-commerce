@@ -13,7 +13,7 @@ type OverviewTileProps = {
   attention?: boolean
 }
 
-/** One of the four tiles on Delhivery · Overview (Figma 928:11256): label, figure, one note line. */
+/** One of the four tiles on a courier app's Overview (Delhivery · Overview, Figma 928:11256): label, figure, one note line. */
 export default function OverviewTile({
   label,
   value,

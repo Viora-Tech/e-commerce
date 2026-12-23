@@ -1,43 +1,30 @@
 'use client'
 
-import { RAPIDSHYP_CAPABILITIES } from '@commerce/shipping-rapidshyp/client'
-import { Truck } from '@commerce/ui/icons'
-import CourierShipmentsLink from '@/components/apps/shared/courier-shipments-link'
-import ProviderOverviewPage, {
-  type OverviewList,
-} from '@/components/apps/shared/provider-overview-page'
+import CourierOverviewPage from '@/components/apps/shared/courier-overview-page'
+import type { FieldValues } from '@/components/apps/shared/provider-settings'
 import { rapidshypAppContent } from '@/data/rapidshyp'
 import { useCopy } from '@/hooks/use-copy'
 
-/** `/apps/rapidshyp`: status, what the connector can do today, and a way into the shared Shipments workspace. */
+/**
+ * `/apps/rapidshyp`: laid out like Delhivery · Overview (Figma 928:11256). Wallet (typed in:
+ * RapidShyp has no balance API), booked today, in transit, RTO; the newest RapidShyp shipments;
+ * its pickup locations and the connection. Tracking is always polled (no webhook documented).
+ */
 export default function OverviewPage() {
   // Hooks
-  const copy = useCopy(rapidshypAppContent.overview)
+  const { overview: copy } = useCopy(rapidshypAppContent)
 
-  // Derived
-  const lists: OverviewList[] = [
-    {
-      heading: copy.capabilitiesHeading,
-      items: RAPIDSHYP_CAPABILITIES.map((cap) => copy.capabilities[cap] ?? cap),
-    },
-    { heading: copy.notYetSupported, items: copy.notYetSupportedItems, unavailable: true },
-  ]
-  const connectedBody = () => (
-    <CourierShipmentsLink
-      courier="rapidshyp"
-      help={copy.goToShipmentsHelp}
-      cta={copy.goToShipments}
-    />
-  )
+  // Helpers
+  const connectionRows = (saved: FieldValues | null, tested: boolean) => {
+    const c = copy.connection
+    const key = saved?.apiKey?.trim() ?? ''
+    return [
+      { label: c.storeName, value: saved?.storeName?.trim() || c.unknown },
+      { label: c.apiKey, value: key ? `${key} · ${tested ? c.works : c.saved}` : c.unknown },
+      { label: c.tracking, value: c.polled },
+      { label: c.pickupName, value: saved?.pickupAddressName?.trim() || c.unknown },
+    ]
+  }
 
-  return (
-    <ProviderOverviewPage
-      providerId="rapidshyp"
-      kind="shipping"
-      icon={<Truck aria-hidden="true" />}
-      copy={copy}
-      connectedBody={connectedBody}
-      lists={lists}
-    />
-  )
+  return <CourierOverviewPage provider="rapidshyp" copy={copy} connectionRows={connectionRows} />
 }
