@@ -21,8 +21,10 @@ import {
   ACCOUNT_TITLE,
 } from '@/lib/account-classes'
 import { CK_BUTTON_SECONDARY, CK_LIFT } from '@/lib/checkout-classes'
+import { orderProgress } from '@/lib/order-steps'
 import { shopperParcels } from '@/lib/parcels'
 import OrderParcels from './order-parcels'
+import OrderStepBar from './order-step-bar'
 import OrderSummaryCard from './order-summary-card'
 import StatusPill from './status-pill'
 import TrackingTimeline from './tracking-timeline'
@@ -135,6 +137,7 @@ export default function OrderDetail({
             <h2 id="order-tracking" className={title}>
               {copy.tracking}
             </h2>
+            <OrderStepBar progress={orderProgress(o)} />
             <TrackingTimeline
               tracking={o.tracking}
               timeZone={timeZone}

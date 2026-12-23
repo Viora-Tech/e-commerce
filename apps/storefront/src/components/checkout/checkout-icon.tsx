@@ -32,6 +32,8 @@ export type CheckoutIconName =
   | 'key'
   | 'arrow'
   | 'download'
+  | 'package'
+  | 'packageCheck'
 
 type CheckoutIconProps = {
   name: CheckoutIconName
@@ -154,6 +156,12 @@ const PATHS: Record<CheckoutIconName, ReactNode> = {
       <rect x="9" y="9" width="11.5" height="11.5" rx="2" />
       <path d="M5.5 15H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5h8.5A1.5 1.5 0 0 1 15 5v.5" />
     </>
+  ),
+  package: (
+    <path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5zM3.5 7.5 12 12l8.5-4.5M12 12v9M7.75 5.25l8.5 4.5" />
+  ),
+  packageCheck: (
+    <path d="M20.5 12V7.5L12 3 3.5 7.5v9L12 21M3.5 7.5 12 12l8.5-4.5M12 12v9M7.75 5.25l8.5 4.5M15 18l2 2 4-4.5" />
   ),
   pin: (
     <>
