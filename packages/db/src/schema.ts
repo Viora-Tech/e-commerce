@@ -1359,6 +1359,15 @@ export const customerSession = pgTable(
   ],
 )
 
+/**
+ * A Quantity breaks deal's extra line (phase 2): its free gift, or a paid add-on. The server
+ * prices it on every cart read and at checkout (`quantity-breaks/extras-cart.ts`), never the client.
+ */
+export type DealExtraMark = { dealId: string; kind: 'gift' | 'addon' }
+
+/** The shopper's gift pick on one deal: the variant they chose, or that they removed the gift. */
+export type CartDealGift = { dealId: string; variantId: string | null; removed: boolean }
+
 export const cart = pgTable(
   'cart',
   {
@@ -1381,6 +1390,8 @@ export const cart = pgTable(
      * Conversion card can count the visitor's `marketing_session` rows. Null before 29 Nov 2026.
      */
     visitorId: text('visitor_id'),
+    /** Quantity breaks gifts the shopper picked or removed, per deal (0324). Null: none. */
+    dealGifts: jsonb('deal_gifts').$type<CartDealGift[]>(),
     /** Pixels app: the shopper's fbp/fbc, IP, UA and consent, from the storefront collector. */
     tracking: jsonb('tracking').$type<PixelTracking>(),
     /**
@@ -1455,6 +1466,8 @@ export const cartLine = pgTable(
      * the line is re-priced (`cart/reprice.ts`) and the cart says the sale ended. Null otherwise.
      */
     saleEndedFromPaise: integer('sale_ended_from_paise'),
+    /** A deal's free gift or add-on (0324); its price is the server's, never the variant's. */
+    dealExtra: jsonb('deal_extra').$type<DealExtraMark>(),
   },
   (t) => [
     /* Every storefront page reads the cart for the header count (layout `requestCart`). */
@@ -1838,6 +1851,8 @@ export const orderLine = pgTable(
     costPurchaseOrderId: uuid('cost_purchase_order_id'),
     /** Markets: one unit's price as the shopper saw it, in the order's presentment currency. */
     presentmentUnitPriceMinor: bigint('presentment_unit_price_minor', { mode: 'number' }),
+    /** Sold as a Quantity breaks deal's free gift (a ₹0 line) or add-on (0324). */
+    dealExtra: jsonb('deal_extra').$type<DealExtraMark>(),
   },
   (t) => [
     /* Every order page, invoice, parcel and profit report reads lines by order. */
