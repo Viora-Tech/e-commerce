@@ -6,6 +6,7 @@ import AccentSync from '@/components/accent-sync'
 import AuthProvider from '@/components/auth-provider'
 import OrderAlerts from '@/components/order-alerts'
 import RootNavigator from '@/components/root-navigator'
+import SuccessOverlay from '@/components/success-overlay'
 import ThemeProvider from '@/components/theme-provider'
 import { queryClient } from '@/lib/query-client'
 
@@ -20,6 +21,7 @@ export default function RootLayout() {
         <ThemeProvider>
           <RootNavigator />
           <OrderAlerts />
+          <SuccessOverlay />
           <AccentSync />
         </ThemeProvider>
       </AuthProvider>
