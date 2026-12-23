@@ -7,6 +7,9 @@ export const aftercareContent = {
   /** The order page's actions column: one block per option the shop has on. */
   help: {
     title: 'Need help with this order?',
+    /** The line under the options, to the Help page's Contact us tab. */
+    other: 'Something else?',
+    contact: 'Contact us',
     available: 'Available',
     unavailable: 'Unavailable',
     return: { title: 'Return', button: 'Start return' },

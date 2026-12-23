@@ -61,6 +61,12 @@ const LINKS: NavLink[] = [
     icon: 'shield',
     match: (p) => p.startsWith('/account/privacy'),
   },
+  {
+    href: '/help',
+    label: copy.help,
+    icon: 'chat',
+    match: (p) => p.startsWith('/help'),
+  },
 ]
 
 /*
@@ -79,7 +85,7 @@ const ACTIVE = `${LINK} border-ck-button bg-ck-button text-ck-button-ink! lg:bg-
 
 /**
  * The account's sections (Figma Pages · Account, 705:114056): who is signed in, then Orders,
- * Addresses, Profile, Store credit, Points (Loyalty points app), Your data and Sign out.
+ * Addresses, Profile, Store credit, Points (Loyalty points app), Your data, Help and Sign out.
  */
 export default function AccountNav({ email, name, showPoints = false }: AccountNavProps) {
   // Hooks

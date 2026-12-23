@@ -20,4 +20,10 @@ describe('AccountNav', () => {
     const html = renderToStaticMarkup(createElement(AccountNav, { email: 'a@b.in', name: null }))
     expect(html).not.toContain('/account/points')
   })
+
+  it('links the Help page after Your data', () => {
+    const html = renderToStaticMarkup(createElement(AccountNav, { email: 'a@b.in', name: null }))
+    expect(html).toContain('href="/help"')
+    expect(html.indexOf('/account/privacy')).toBeLessThan(html.indexOf('href="/help"'))
+  })
 })

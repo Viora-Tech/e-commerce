@@ -9,6 +9,7 @@ export const accountContent = {
     profile: 'Profile',
     storeCredit: 'Store credit',
     privacy: 'Your data',
+    help: 'Help',
     signOut: 'Sign out',
     signedInAs: 'Signed in as',
   },
