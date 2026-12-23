@@ -495,6 +495,22 @@ describe('Shipway tracking', () => {
     expect(scans).toEqual(['in_transit', 'delivered'])
     expect(readTracking({ awb: 'X', error: 'AWB not found' })).toBeNull()
   })
+
+  it('reads PKP as picked up, and an unknown code by its newest scan', () => {
+    expect(mapShipwayStatus('PKP')).toBe('picked_up')
+    expect(mapShipwayStatus('INT')).toBe('in_transit')
+    const unknown = readTracking({
+      awb: 'X',
+      tracking_details: {
+        shipment_status: 'XYZ',
+        tracking_history: [
+          { status: 'Shipment booked', timestamp: '2026-12-23 11:00:00' },
+          { status: 'Shipment picked up', timestamp: '2026-12-23 15:00:00' },
+        ],
+      },
+    })
+    expect(unknown?.status).toBe('picked_up')
+  })
 })
 
 const webhookBody = JSON.stringify({
