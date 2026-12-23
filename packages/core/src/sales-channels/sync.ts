@@ -33,7 +33,12 @@ import { googleRejectedItems, metaRejectedItems, type RejectedItem } from './ver
 /** One store's sync for one platform; the worker's sweep queues one per connection. */
 export const CHANNEL_SYNC_QUEUE = '{channels}-sync'
 
-export type ChannelSyncJob = { storeId: string; provider: ChannelProvider } | { sweep: true }
+export type ChannelSyncJob =
+  | { storeId: string; provider: ChannelProvider }
+  | { sweep: true }
+  /** Ads results (meta-ads/sync.ts): one store's insights, or the daily sweep over every store. */
+  | { storeId: string; metaAds: true }
+  | { metaAdsSweep: true }
 
 export type ChannelSyncQueue = {
   add(
