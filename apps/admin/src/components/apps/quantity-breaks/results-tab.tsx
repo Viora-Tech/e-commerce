@@ -14,6 +14,8 @@ import { useLoad } from '@/hooks/use-load'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { formatPaise } from '@/lib/money'
+import ResultsChartCard from './results-chart-card'
+import ResultsTiersCard from './results-tiers-card'
 
 type ResultsTabProps = {
   dealId: string
@@ -145,6 +147,8 @@ export default function ResultsTab({ dealId, onChanged }: ResultsTabProps) {
           </DataCard>
         ))}
       </div>
+      <ResultsChartCard days={data.detail.days} />
+      <ResultsTiersCard detail={data.detail} bNone={bNone} />
       <ConfirmDialog
         open={ask !== null}
         onOpenChange={(open) => (open ? null : setAsk(null))}

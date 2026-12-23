@@ -10,6 +10,7 @@ import { eq, sql } from 'drizzle-orm'
 import type { z } from 'zod'
 import type { StoreContext } from '../context'
 import { CommerceError } from '../errors'
+import { type DealTestDetail, dealTestDetail } from './ab-results-detail'
 import {
   type ArmStats,
   type DealAbVerdict,
@@ -87,6 +88,8 @@ export type DealTestResults = {
   verdict: DealAbVerdict
   /** 1 - p as a whole percent, for "92% sure it is not luck". */
   sure: number
+  /** The chart by day and the tier table (Figma 1429:11163). */
+  detail: DealTestDetail
 }
 
 const EMPTY: ArmStats = { visitors: 0, orders: 0, revenuePaise: 0, revenueSquares: 0 }
@@ -144,6 +147,12 @@ export async function dealTestResults(
     b: { ...b, perVisitorPaise: perVisitor(b) },
     verdict: dealAbVerdict(a, b, test.metric),
     sure: revenueConfidence(a, b),
+    detail: await dealTestDetail(ctx, {
+      dealId: deal.id,
+      discountId: deal.discountId,
+      testId: test.id,
+      until,
+    }),
   }
 }
 

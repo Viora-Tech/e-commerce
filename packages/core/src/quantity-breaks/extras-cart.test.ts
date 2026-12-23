@@ -323,6 +323,10 @@ describe('A/B test pricing', () => {
     expect(r?.a).toMatchObject({ visitors: 3, orders: 1, revenuePaise: o?.totalPaise })
     expect(r?.b).toMatchObject({ visitors: 2, orders: 0, revenuePaise: 0 })
     expect(r?.verdict.kind).toBe('not_enough')
+    // The chart starts on the test's first day; the order reached the 2-pad tier.
+    expect(r?.detail.days.at(-1)?.a).toBe(Math.round((o?.totalPaise ?? 0) / 3))
+    expect(r?.detail.tiers).toEqual([{ quantity: 2, a: 1, b: 0 }])
+    expect(r?.detail.addon).toEqual({ a: 0, b: 0 })
   })
 })
 

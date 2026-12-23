@@ -153,6 +153,17 @@ export const quantityBreaksExtrasContent = {
     cancel: 'Cancel',
     ended: 'Test ended',
     endFailed: 'Could not end the test. Try again.',
+    chartTitle: 'Revenue per visitor by day',
+    chartSubtitle:
+      'Version B (solid) and version A (dashed), running totals since the test started.',
+    chartEmpty: 'The chart starts with the first visitor.',
+    tiersTitle: 'Which tier shoppers picked',
+    tiersSubtitle: 'Share of each version’s orders.',
+    tierColumn: 'Tier',
+    noTier: 'No tier reached',
+    tierItems: (n: number) => `${n} items`,
+    addonRow: 'Add-on ticked',
+    tiersEmpty: 'No orders yet.',
   },
   errors: {
     giftTier: 'Pick a gift for at least one tier',
