@@ -17,6 +17,14 @@ import {
 } from '@commerce/shipping'
 import { isYes, type PickupResponse, type TrackingRow, trackedParcel } from './mapping'
 
+/**
+ * Shipway assigns pickups itself on accounts like ours: before 11 AM for today, else tomorrow
+ * (Shipway's team to the owner, 23 Dec 2026). Its `createpickup` then refuses with this wording,
+ * which is not a failure.
+ */
+const AUTO_PICKUP = /didn'?t create pickup|contact administrator/i
+const AUTO_PICKUP_ID = 'Assigned by Shipway automatically'
+
 export type PickupCalls = {
   provider: string
   warehouseId: string
@@ -68,6 +76,7 @@ export async function scheduleShipwayPickups(
 
   const ids: string[] = []
   const refused: string[] = []
+  let auto = false
   for (const g of groups.values()) {
     const data = await calls.post<PickupResponse>('/createpickup/', {
       pickup_date: input.date,
@@ -81,12 +90,16 @@ export async function scheduleShipwayPickups(
       order_ids: g.orderIds,
     })
     if (isYes(data.error) || data.error === true || data.success === false) {
+      if (AUTO_PICKUP.test(data.message ?? '')) {
+        auto = true
+        continue
+      }
       refused.push(data.message || 'no detail returned')
       continue
     }
     if (data.pickup_id !== undefined && String(data.pickup_id)) ids.push(String(data.pickup_id))
   }
-  if (refused.length === groups.size) {
+  if (refused.length > 0 && refused.length === groups.size) {
     throw new CourierError(
       'rejected',
       calls.provider,
@@ -94,5 +107,7 @@ export async function scheduleShipwayPickups(
       { reason: refused.join(' | ') },
     )
   }
-  return { providerPickupId: ids.join(', ') || `shipway-${input.date}` }
+  return {
+    providerPickupId: ids.join(', ') || (auto ? AUTO_PICKUP_ID : `shipway-${input.date}`),
+  }
 }

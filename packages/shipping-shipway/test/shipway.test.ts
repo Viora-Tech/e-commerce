@@ -618,6 +618,30 @@ describe('Shipway pickup', () => {
       }),
     ).rejects.toMatchObject({ kind: 'rejected', reason: 'Order Ids may be not found' })
   })
+
+  it('treats a pickup Shipway assigns by itself as done', async () => {
+    const { p } = make({
+      '/api/tracking': () =>
+        json([{ awb: 'A1', tracking_details: { shipment_details: [{ courier_id: '7' }] } }]),
+      '/api/Createmanifest/': () => json({ status: false }),
+      '/api/getorders': () => json({ message: 'No order found' }),
+      '/api/createpickup/': () =>
+        json({
+          success: '',
+          error: 1,
+          message:
+            "Shipway didn't Create Pickup for requested carrier, please contact administrator.",
+        }),
+    })
+    const r = await p.schedulePickup({
+      pickupLocationName: '',
+      date: '2026-12-19',
+      timeFrom: '14:30',
+      expectedPackageCount: 1,
+      parcels: [{ waybill: 'A1', providerRef: 'o1' }],
+    })
+    expect(r.providerPickupId).toBe('Assigned by Shipway automatically')
+  })
 })
 
 const returnInput = {
