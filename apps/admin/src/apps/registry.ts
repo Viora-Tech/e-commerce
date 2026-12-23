@@ -104,6 +104,8 @@ import QuantityBreakOverviewPage from '@/components/apps/quantity-breaks/overvie
 import QuantityBreakSettingsPage from '@/components/apps/quantity-breaks/settings-page'
 import RapidshypConnectPage from '@/components/apps/rapidshyp/connect-page'
 import RapidshypOverviewPage from '@/components/apps/rapidshyp/overview-page'
+import RapidshypPickupLocationsPage from '@/components/apps/rapidshyp/pickup-locations-page'
+import RapidshypRechargeButton from '@/components/apps/rapidshyp/recharge-button'
 import RazorpayConnectPage from '@/components/apps/razorpay/connect-page'
 import RazorpayOverviewPage from '@/components/apps/razorpay/overview-page'
 import ReviewsImportPage from '@/components/apps/reviews/import-page'
@@ -134,6 +136,7 @@ import ShiprocketConnectPage from '@/components/apps/shiprocket/connect-page'
 import ShiprocketOverviewPage from '@/components/apps/shiprocket/overview-page'
 import ShipwayConnectPage from '@/components/apps/shipway/connect-page'
 import ShipwayOverviewPage from '@/components/apps/shipway/overview-page'
+import ShipwayRechargeButton from '@/components/apps/shipway/recharge-button'
 import ConnectHeaderButton from '@/components/apps/shopify-import/connect-header-button'
 import ConnectPage from '@/components/apps/shopify-import/connect-page'
 import CsvPage from '@/components/apps/shopify-import/csv-page'
@@ -480,12 +483,15 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
     },
     fullPages: ['connect'],
   },
+  // Laid out like Delhivery, the baseline courier app (owner, 23 Dec 2026).
   rapidshyp: {
     pages: {
       '': RapidshypOverviewPage,
+      'pickup-locations': RapidshypPickupLocationsPage,
       connect: RapidshypConnectPage,
     },
     fullPages: ['connect'],
+    HeaderAction: RapidshypRechargeButton,
   },
   razorpay: {
     pages: {
@@ -530,12 +536,14 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
     },
     fullPages: ['connect'],
   },
+  // Laid out like Delhivery; no Pickup locations (Shipway picks a warehouse id on Connect).
   shipway: {
     pages: {
       '': ShipwayOverviewPage,
       connect: ShipwayConnectPage,
     },
     fullPages: ['connect'],
+    HeaderAction: ShipwayRechargeButton,
   },
   whatsapp: {
     HeaderAction: WhatsappConnectHeaderButton,

@@ -1,4 +1,4 @@
-import { definePlugin } from '@commerce/plugins'
+import { courierAppBar, definePlugin } from '@commerce/plugins'
 import { shipwayFactory } from './factory'
 
 /**
@@ -58,6 +58,8 @@ export const shipwayPlugin = definePlugin({
     ],
   },
   provides: { shipping: [shipwayFactory] },
+  // The tracking pill and in-transit count, like Delhivery's app bar.
+  appBar: (ctx) => courierAppBar('shipway')(ctx),
   admin: {
     icon: 'Truck',
     pages: [

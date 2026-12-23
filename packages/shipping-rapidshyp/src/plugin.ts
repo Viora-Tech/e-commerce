@@ -1,4 +1,4 @@
-import { definePlugin } from '@commerce/plugins'
+import { courierAppBar, definePlugin } from '@commerce/plugins'
 import { deliveryCheckerBlocks } from './blocks'
 import { rapidshypFactory } from './rapidshyp'
 
@@ -53,10 +53,18 @@ export const rapidshypPlugin = definePlugin({
   },
   provides: { shipping: [rapidshypFactory] },
   storefront: { blocks: deliveryCheckerBlocks },
+  // The tracking pill and in-transit count, like Delhivery's app bar.
+  appBar: (ctx) => courierAppBar('rapidshyp')(ctx),
   admin: {
     icon: 'Truck',
     pages: [
       { path: '', title: 'RapidShyp', navLabel: 'Overview', icon: 'Truck' },
+      {
+        path: 'pickup-locations',
+        title: 'Pickup locations',
+        navLabel: 'Pickup locations',
+        icon: 'MapPin',
+      },
       { path: 'connect', title: 'Connect RapidShyp', navLabel: 'Connect', icon: 'Settings' },
     ],
   },
