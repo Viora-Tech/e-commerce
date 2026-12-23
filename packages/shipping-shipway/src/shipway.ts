@@ -79,6 +79,26 @@ export const SHIPWAY_TRACK_BATCH = 100
 /** How many order ids a booking tries when Shipway already holds one (`2471`, `2471-1`, ...). */
 const ORDER_ID_TRIES = 3
 
+/**
+ * Shipway's words in an `awb_response` that gave no AWB. The docs only show the success
+ * shape; live it answered with no `message`, so look in the other usual places too.
+ */
+const awbWords = (r: unknown): string => {
+  if (typeof r === 'string') return r.trim()
+  if (Array.isArray(r)) return r.map(awbWords).filter(Boolean).join('; ')
+  if (!r || typeof r !== 'object') return ''
+  const o = r as Record<string, unknown>
+  for (const key of ['message', 'msg', 'error_message', 'errors', 'error', 'reason']) {
+    const v = o[key]
+    if (typeof v === 'string' && v.trim() && !/^(0|1|true|false)$/i.test(v.trim())) return v.trim()
+    if (Array.isArray(v) || (v && typeof v === 'object')) {
+      const inner = awbWords(v)
+      if (inner) return inner
+    }
+  }
+  return ''
+}
+
 /** Said when Shipway saved the order but gave no courier answer (no `awb_response`). */
 const NO_AWB_ATTEMPT =
   'Shipway saved the order but did not assign a courier or give an AWB. In Shipway, check the wallet balance, that the pickup warehouse is active, and that the chosen courier serves this PIN code and weight.'
@@ -252,18 +272,18 @@ export class ShipwayProvider implements ShippingProvider {
             : {}),
         }
       }
-      // No `awb_response` at all: Shipway saved the order but never tried to assign a courier,
-      // and its only words are "Order has been added successfully", which reads like success.
+      // Saved but no AWB: either no `awb_response` at all, or one whose words are not in
+      // `message` (seen live 23 Dec 2026). Shipway's own words, wherever it put them, lead.
       const said =
-        data.awb_response?.message ||
+        awbWords(data.awb_response) ||
         (isYes(data.success) ? NO_AWB_ATTEMPT : data.message) ||
         'no detail returned'
       // GUESS: Shipway's wording for an order id it already has (docs show "craated already").
       if (!isYes(data.success) && /already|duplicate/i.test(data.message ?? '')) continue
-      if (isYes(data.success) && !data.awb_response) {
+      if (isYes(data.success)) {
         // Kept in Shipway on purpose: its panel shows why no courier was assigned, and the
         // merchant can assign one there. What Shipway answered goes with the error.
-        const answer = JSON.stringify(data).slice(0, 300)
+        const answer = JSON.stringify(data).slice(0, 400)
         throw new CourierError(
           'rejected',
           this.id,
@@ -271,7 +291,6 @@ export class ShipwayProvider implements ShippingProvider {
           { reason: said },
         )
       }
-      if (isYes(data.success)) await this.cancelOrders([orderId]).catch(() => undefined)
       throw new CourierError('rejected', this.id, `Shipway did not book the parcel: ${said}`, {
         reason: said,
       })

@@ -325,7 +325,7 @@ describe('Shipway booking', () => {
     expect(r.bookingNote).toContain('2471-1')
   })
 
-  it('cancels an order Shipway made without an AWB and says why', async () => {
+  it('keeps an order Shipway made without an AWB and gives its reason and answer', async () => {
     const { p, calls } = make({
       '/api/v2orders': () =>
         json({
@@ -335,12 +335,28 @@ describe('Shipway booking', () => {
         }),
       '/api/Cancelorders/': () => json([{ order_id: '1', success: true }]),
     })
-    await expect(p.createShipment(sampleShipment)).rejects.toMatchObject({
-      kind: 'rejected',
-      message: 'Shipway did not book the parcel: Insufficient wallet balance',
+    const err = await p.createShipment(sampleShipment).catch((e: Error) => e)
+    expect(err).toMatchObject({ kind: 'rejected' })
+    expect((err as Error).message).toContain(
+      'Shipway did not book the parcel: Insufficient wallet balance The order is in Shipway as',
+    )
+    expect((err as Error).message).toContain('Shipway answered: {')
+    expect(calls).toHaveLength(1)
+  })
+
+  it("reads Shipway's words from awb_response.error when it has no message", async () => {
+    const { p, calls } = make({
+      '/api/v2orders': () =>
+        json({
+          success: true,
+          message: 'Order has been added successfully.',
+          awb_response: { success: false, error: ['Pincode not serviceable'] },
+        }),
     })
-    expect(calls[1]?.url.pathname).toBe('/api/Cancelorders/')
-    expect(bodyOf(calls[1]?.init)).toEqual({ order_ids: ['1'] })
+    const err = await p.createShipment(sampleShipment).catch((e: Error) => e)
+    expect((err as Error).message).toContain('did not book the parcel: Pincode not serviceable')
+    expect((err as Error).message).toContain('"awb_response"')
+    expect(calls).toHaveLength(1)
   })
 
   it('keeps the order in Shipway and says no courier was assigned when awb_response is missing', async () => {
