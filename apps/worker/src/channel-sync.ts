@@ -2,13 +2,16 @@ import {
   type ChannelDeps,
   type ChannelSyncJob,
   channelApps,
+  type MetaAdsDeps,
+  metaAdsApp,
   syncChannelProvider,
+  syncMetaAds,
 } from '@commerce/core'
-import { type Db, storesWithChannelConnections } from '@commerce/db'
+import { type Db, storesWithChannelConnections, storesWithMetaAds } from '@commerce/db'
 import { logger } from '@commerce/observability/logging'
 import { CHANNEL_SYNC_QUEUE, type IORedis, KEEP_FINISHED, Queue, Worker } from '@commerce/queue'
 
-export { CHANNEL_SYNC_EVERY_MS } from '@commerce/core'
+export { CHANNEL_SYNC_EVERY_MS, META_ADS_SYNC_EVERY_MS } from '@commerce/core'
 
 const PROVIDERS = ['meta', 'google', 'openai'] as const
 
@@ -30,6 +33,13 @@ export function createChannelSync(
     adminUrl: opts.adminUrl,
     storefrontUrl: opts.storefrontUrl,
   }
+  // Ads results reads Meta with `ads_read` only (GET); it never writes to an ad account.
+  const adsDeps: MetaAdsDeps = {
+    fetch,
+    secret: opts.settingsSecret,
+    adminUrl: opts.adminUrl,
+    app: metaAdsApp(process.env),
+  }
   const worker = new Worker<ChannelSyncJob>(
     CHANNEL_SYNC_QUEUE,
     async (job) => {
@@ -49,6 +59,26 @@ export function createChannelSync(
               },
             )
         return { stores: stores.length }
+      }
+      if ('metaAdsSweep' in job.data) {
+        const stores = await storesWithMetaAds(db)
+        for (const storeId of stores)
+          await queue.add(
+            'meta-ads',
+            { storeId, metaAds: true },
+            {
+              jobId: `meta-ads-sweep:${storeId}:daily`,
+              removeOnComplete: true,
+              removeOnFail: true,
+            },
+          )
+        return { stores: stores.length }
+      }
+      if ('metaAds' in job.data) {
+        const r = await syncMetaAds(db, job.data.storeId, adsDeps)
+        if (r.state !== 'skipped')
+          logger.info('meta ads synced', { area: 'meta-ads', storeId: job.data.storeId, ...r })
+        return r
       }
       const r = await syncChannelProvider(db, job.data.storeId, job.data.provider, deps)
       if (r.state !== 'skipped')

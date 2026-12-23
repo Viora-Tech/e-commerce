@@ -31,6 +31,7 @@ export {
   storeProcedure,
 } from './procedures'
 export { type AppRouter, appRouter } from './routers/_app'
+export { metaAdsDeps, queueMetaAdsSync } from './routers/meta-ads'
 export { channelDeps, queueChannelSync } from './routers/sales-channels'
 export type {
   AnswerChart,

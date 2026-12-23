@@ -320,6 +320,11 @@ export const routes = {
         : '/sales-channels/inbox/settings',
     /** Facebook, Instagram and WhatsApp share one Meta page, a tab each. */
     socialMeta: () => '/sales-channels/social/meta',
+    /** The Meta page's "Ads results" tab: ad spend matched with real orders. */
+    metaAds: () => '/sales-channels/social/meta/ads',
+    metaAdsCampaigns: () => '/sales-channels/social/meta/ads/campaigns',
+    metaAdsCampaign: (campaignId: string) =>
+      `/sales-channels/social/meta/ads/campaigns/${id(campaignId)}`,
     socialChannel: (channel: string) =>
       META_SURFACES.includes(channel)
         ? `/sales-channels/social/meta?surface=${id(channel)}`

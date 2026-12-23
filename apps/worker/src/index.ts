@@ -56,7 +56,7 @@ import { createBackInStockWorker } from './back-in-stock'
 import { BILLING_EVERY_MS, createBillingSweep } from './billing'
 import { BUG_REPORT_SYNC_EVERY_MS, createBugReportSync } from './bug-report-sync'
 import { CART_SUGGESTIONS_EVERY_MS, createCartSuggestionSweep } from './cart-suggestions'
-import { CHANNEL_SYNC_EVERY_MS, createChannelSync } from './channel-sync'
+import { CHANNEL_SYNC_EVERY_MS, createChannelSync, META_ADS_SYNC_EVERY_MS } from './channel-sync'
 import { COURIER_CHARGES_EVERY_MS, createCourierChargeSync } from './courier-charges'
 import {
   CERTIFICATE_EVERY_MS,
@@ -666,6 +666,12 @@ await channelSync.queue.upsertJobScheduler(
   'channel-sync-sweep',
   { every: CHANNEL_SYNC_EVERY_MS },
   { name: 'sweep', data: { sweep: true } },
+)
+// Ads results: every connected Meta ad account's numbers once a day ("Sync now" adds one).
+await channelSync.queue.upsertJobScheduler(
+  'meta-ads-sweep',
+  { every: META_ADS_SYNC_EVERY_MS },
+  { name: 'meta-ads-sweep', data: { metaAdsSweep: true } },
 )
 
 const rateLimitStore = createRedisRateLimitStore(redis)
