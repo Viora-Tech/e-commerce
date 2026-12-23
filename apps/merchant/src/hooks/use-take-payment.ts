@@ -11,6 +11,7 @@ import type { DraftDetail, PaidWith } from '@/lib/draft-types'
 import { clock, daysAgo, shortDate } from '@/lib/format'
 import { tapHaptic } from '@/lib/motion'
 import { queryClient } from '@/lib/query-client'
+import { type SuccessKey, showSuccess } from '@/lib/success'
 import { useDraft } from './use-draft'
 import { useOnce } from './use-once'
 import { refreshDrafts } from './use-save-draft'
@@ -54,10 +55,16 @@ export function useTakePayment(id: string) {
   const keepSent = (at: number | null) =>
     queryClient.setQueryData(['drafts', 'sent', id, d?.draftNumber], at)
 
-  const finishOrder = (order: NonNullable<Awaited<ReturnType<typeof orderOf>>>, paid: boolean) => {
+  /** `tick` names what worked, for the success tick; without it only a light tap is felt. */
+  const finishOrder = (
+    order: NonNullable<Awaited<ReturnType<typeof orderOf>>>,
+    paid: boolean,
+    tick?: SuccessKey,
+  ) => {
     setDoubt(null)
     setMade({ id: order.id, number: order.number, paid })
-    tapHaptic()
+    if (tick) showSuccess(tick, { n: order.number })
+    else tapHaptic()
     void refreshDrafts()
     queryClient.invalidateQueries({ queryKey: ['dashboard'] }).catch(() => undefined)
   }
@@ -83,12 +90,12 @@ export function useTakePayment(id: string) {
   }
 
   /** Writes the money down on an order that is made; safe to repeat, since it pays what is left. */
-  const record = async (paidWith: PaidWith) => {
+  const record = async (paidWith: PaidWith, tick: SuccessKey) => {
     const order = await orderOf(id)
     if (!order) throw new Error('order not found')
     const left = order.balance.balancePaise
     if (left <= 0) {
-      finishOrder(order, true)
+      finishOrder(order, true, tick)
       return
     }
     try {
@@ -98,11 +105,11 @@ export function useTakePayment(id: string) {
         method: 'manual',
         paidWith,
       })
-      finishOrder(order, true)
+      finishOrder(order, true, tick)
     } catch (err) {
       const now = await orderOf(id).catch(() => null)
       const paid = !!now && now.balance.balancePaise <= 0
-      finishOrder(now ?? order, paid)
+      finishOrder(now ?? order, paid, paid ? tick : undefined)
       if (!paid && isQueued(err)) refuse(err)
     }
   }
@@ -182,10 +189,10 @@ export function useTakePayment(id: string) {
         return
       }
       if (how.method === 'cod') {
-        finishOrder(order, true)
+        finishOrder(order, true, 'orderMade')
         return
       }
-      await record(how.paidWith).catch(() => finishOrder(order, false))
+      await record(how.paidWith, 'orderPaid').catch(() => finishOrder(order, false))
     })
 
   /** After an answer that never came: what did the store do? Sends nothing. */
@@ -196,7 +203,8 @@ export function useTakePayment(id: string) {
         const order = await orderOf(id)
         if (order) {
           setProblem(null)
-          finishOrder(order, doubt !== 'paid' || order.balance.balancePaise <= 0)
+          const paid = doubt !== 'paid' || order.balance.balancePaise <= 0
+          finishOrder(order, paid, paid ? 'orderMade' : undefined)
           return
         }
         if (doubt === 'link') {
@@ -219,7 +227,7 @@ export function useTakePayment(id: string) {
   const recordAgain = (paidWith: PaidWith) =>
     run(async () => {
       setProblem(null)
-      await record(paidWith).catch(() => setProblem(problems.failed))
+      await record(paidWith, 'markedPaid').catch(() => setProblem(problems.failed))
     })
 
   return {

@@ -40,6 +40,7 @@ import { errorMessage } from '@/lib/auth-api'
 import { openAdmin, openPage } from '@/lib/contact'
 import { fill, useCopy } from '@/lib/copy'
 import { samePrice } from '@/lib/product-edit'
+import { showSuccess } from '@/lib/success'
 
 /** The server's own default, until the store's answer is in. */
 const LOW_DEFAULT = 5
@@ -71,6 +72,8 @@ export default function ProductScreen() {
     refreshProducts().catch(() => undefined)
     if (gone.outcome === 'archived') {
       Alert.alert(gone.name, fill(copy.remove.archived, { name: gone.name }))
+    } else {
+      showSuccess('deleted', { name: gone.name })
     }
   }, [gone, router, copy.remove.archived])
 

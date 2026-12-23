@@ -14,6 +14,7 @@ import {
   type StockReason,
 } from '@/lib/product-edit'
 import { variantLabel } from '@/lib/product-words'
+import { savedKey, showSuccess } from '@/lib/success'
 import type { ProductDetail } from '@/lib/types'
 import { useSaveProduct } from './use-save-product'
 
@@ -89,6 +90,7 @@ export function useProductEditor(
     if (result.queued) Alert.alert(product.title, copy.sentForApproval)
     if (!result.failed) {
       setOpen(false)
+      if (!result.queued) showSuccess(savedKey(changes))
       return
     }
     if (result.unsureStock) {

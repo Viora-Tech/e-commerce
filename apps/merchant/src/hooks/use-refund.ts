@@ -6,7 +6,7 @@ import { api } from '@/lib/api'
 import { isQueued, isUnsure } from '@/lib/api-error'
 import { errorMessage } from '@/lib/auth-api'
 import { useCopy } from '@/lib/copy'
-import { tapHaptic } from '@/lib/motion'
+import { money } from '@/lib/format'
 import { queryClient } from '@/lib/query-client'
 import { clearMark, readMark, saveMark } from '@/lib/refund-mark'
 import {
@@ -18,6 +18,7 @@ import {
   refundablePayments,
 } from '@/lib/refund-plan'
 import type { HandMethod } from '@/lib/return-types'
+import { showSuccess } from '@/lib/success'
 import { useOnce } from './use-once'
 import { useOrder } from './use-orders'
 
@@ -95,6 +96,7 @@ export function useRefund(orderId: string) {
         way: mark.way,
         gateway: payment?.provider ?? '',
       })
+      showSuccess('refunded', { amount: money(mark.amountPaise) })
     } else {
       setRefused(true)
     }
@@ -162,8 +164,8 @@ export function useRefund(orderId: string) {
             : {}),
         })
         if (row && row.status !== 'failed') {
-          tapHaptic()
           setFinished({ kind: 'done', ...result })
+          showSuccess('refunded', { amount: money(amountPaise) })
         } else {
           setError(copy.failed)
         }
