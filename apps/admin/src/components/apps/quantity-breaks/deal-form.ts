@@ -4,6 +4,16 @@ import type { DealInput, DealTier } from '@commerce/core/quantity-breaks'
 import type { quantityBreaksContent } from '@/data/quantity-breaks'
 import type { api } from '@/lib/api-client'
 import { fromLocalInput, toLocalInput } from '../../discounts/form-state'
+import {
+  type AddonForm,
+  addonFormOf,
+  addonInput,
+  blankAddon,
+  blankGift,
+  type GiftForm,
+  giftFormOf,
+  giftInput,
+} from './extras-form'
 
 export type LoadedDeal = Awaited<ReturnType<typeof api.quantityBreaks.get>>['deal']
 
@@ -34,6 +44,9 @@ export type DealForm = {
   startsAt: string
   endsAt: string
   status: DealInput['status']
+  /** Phase 2: the Gift and Add-on tabs, off by default. */
+  gift: GiftForm
+  addon: AddonForm
 }
 
 type ErrorKey =
@@ -84,6 +97,8 @@ export function blankDeal(): DealForm {
     startsAt: '',
     endsAt: '',
     status: 'active',
+    gift: blankGift(),
+    addon: blankAddon(),
   }
 }
 
@@ -110,6 +125,8 @@ export function formOf(d: LoadedDeal): DealForm {
     startsAt: toLocalInput(d.startsAt),
     endsAt: toLocalInput(d.endsAt),
     status: d.state === 'paused' ? 'disabled' : 'active',
+    gift: giftFormOf(d.gift, tiers),
+    addon: addonFormOf(d.addon, tiers),
   }
 }
 
@@ -146,6 +163,8 @@ export function toInput(f: DealForm): DealInput {
     startsAt: fromLocalInput(f.startsAt),
     endsAt: fromLocalInput(f.endsAt),
     status: f.status,
+    gift: giftInput(f.gift, f.tiers),
+    addon: addonInput(f.addon, f.tiers),
   }
 }
 

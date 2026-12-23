@@ -160,6 +160,7 @@ import markets from './markets'
 import mcp from './mcp'
 import meilisearch from './meilisearch'
 import menuEditor from './menu-editor'
+import metaAds from './meta-ads'
 import metaobjects from './metaobjects'
 import monthlyExpenses from './monthly-expenses'
 import navigation from './navigation'
@@ -198,6 +199,7 @@ import profitReport from './profit-report'
 import purchaseDocuments from './purchase-documents'
 import purchasing from './purchasing'
 import quantityBreaks from './quantity-breaks'
+import quantityBreaksExtras from './quantity-breaks-extras'
 import rapidshyp from './rapidshyp'
 import razorpayWebsites from './razorpay-websites'
 import resourcePicker from './resource-picker'
@@ -422,6 +424,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...rollouts,
   ...login,
   ...metaobjects,
+  ...metaAds,
   ...menuEditor,
   ...navigation,
   ...onboarding,
@@ -535,6 +538,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...velocity,
   ...emi,
   ...quantityBreaks,
+  ...quantityBreaksExtras,
   ...growthbook,
   ...whatsappSignup,
   ...whatsappChat,
