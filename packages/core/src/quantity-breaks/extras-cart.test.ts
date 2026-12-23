@@ -19,7 +19,7 @@ import type { StoreContext } from '../context'
 import { resolveCartDiscount } from '../discounts/resolve'
 import { placeOrder } from '../order/place-order'
 import { FakePaymentProvider } from '../providers/payment'
-import { endDealTest, startDealTest } from './ab-service'
+import { dealTestResults, endDealTest, recordDealVisit, startDealTest } from './ab-service'
 import { dealArm } from './ab-test'
 import { addTierToCart, tierLines } from './cart'
 import { addDealExtras } from './extras-cart'
@@ -268,5 +268,58 @@ describe('A/B test pricing', () => {
     expect(await off(inB as string)).toBeUndefined()
     await inStore(s.storeId, (ctx) => endDealTest(ctx, id, 'a'))
     expect(await off(inB as string)).toBe(50_000)
+  })
+
+  it("results count each version's visitors and the orders they placed after their visit", async () => {
+    const s = await seed()
+    const { id } = await inStore(s.storeId, (ctx) =>
+      saveDeal(ctx, dealFor(s, { gift: null, addon: null })),
+    )
+    await inStore(s.storeId, (ctx) =>
+      startDealTest(ctx, id, { b: { kind: 'none' }, metric: 'revenue' }),
+    )
+    const test = (await inStore(s.storeId, (ctx) => getDeal(ctx, id))).abTest
+    if (!test) throw new Error('no test')
+    const ids = Array.from({ length: 60 }, (_, i) => `r-${i}`)
+    const inA = ids.filter((v) => dealArm(test, v) === 'a').slice(0, 3)
+    const inB = ids.filter((v) => dealArm(test, v) === 'b').slice(0, 2)
+    await inStore(s.storeId, async (ctx) => {
+      const visit = (visitorId: string) =>
+        recordDealVisit(ctx.tx, ctx.storeId, {
+          dealId: id,
+          testId: test.id,
+          visitorId,
+          arm: dealArm(test, visitorId) ?? 'a',
+        })
+      for (const v of [...inA, ...inB]) await visit(v)
+      // A second view is not a second visitor.
+      await visit(inA[0] as string)
+    })
+    await owner
+      .update(cart)
+      .set({ visitorId: inA[0] as string })
+      .where(eq(cart.id, s.cartId))
+    await addTier(s, id, 2, null, [])
+    const placed = await inStore(s.storeId, (ctx) =>
+      placeOrder(ctx, {
+        cartId: s.cartId,
+        paymentProvider: new FakePaymentProvider(),
+        checkout: {
+          name: 'QB',
+          email: 'qb@example.com',
+          phone: '9999999999',
+          address: { line1: '1 Sector 5', city: 'Gurugram', stateCode: 'HR', pincode: '122001' },
+        },
+      }),
+    )
+    // An unpaid draft is not revenue; once paid it is open and counts.
+    const unpaid = await inStore(s.storeId, (ctx) => dealTestResults(ctx, id))
+    expect(unpaid?.a.orders).toBe(0)
+    await owner.update(order).set({ status: 'open' }).where(eq(order.id, placed.orderId))
+    const [o] = await owner.select().from(order).where(eq(order.id, placed.orderId))
+    const r = await inStore(s.storeId, (ctx) => dealTestResults(ctx, id))
+    expect(r?.a).toMatchObject({ visitors: 3, orders: 1, revenuePaise: o?.totalPaise })
+    expect(r?.b).toMatchObject({ visitors: 2, orders: 0, revenuePaise: 0 })
+    expect(r?.verdict.kind).toBe('not_enough')
   })
 })
