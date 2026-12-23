@@ -27,6 +27,7 @@ export const APP_LOGOS: Readonly<Record<string, string>> = {
   ses: '/app-logos/ses.svg',
   shadowfax: '/app-logos/shadowfax.png',
   shipglobal: '/app-logos/shipglobal.png',
+  shipway: '/app-logos/shipway.png',
   shiprocket: '/app-logos/shiprocket.png',
   shopify: '/app-logos/shopify.svg',
   stripe: '/app-logos/stripe.svg',

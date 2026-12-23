@@ -343,6 +343,18 @@ describe('Shipway booking', () => {
     expect(bodyOf(calls[1]?.init)).toEqual({ order_ids: ['1'] })
   })
 
+  it('says Shipway gave no courier answer when the order comes back without awb_response', async () => {
+    const { p, calls } = make({
+      '/api/v2orders': () => json({ success: true, message: 'Order has been added successfully.' }),
+      '/api/Cancelorders/': () => json([{ order_id: '1', success: true }]),
+    })
+    const err = await p.createShipment(sampleShipment).catch((e: Error) => e)
+    expect(err).toMatchObject({ kind: 'rejected' })
+    expect((err as Error).message).toContain('did not assign a courier')
+    expect((err as Error).message).not.toContain('added successfully')
+    expect(calls[1]?.url.pathname).toBe('/api/Cancelorders/')
+  })
+
   it('refuses with the docs-style message on a bad warehouse, without cancelling', async () => {
     const { p, calls } = make({
       '/api/v2orders': () =>

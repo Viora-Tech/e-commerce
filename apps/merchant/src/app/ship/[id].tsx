@@ -19,6 +19,7 @@ import { fill, useCopy } from '@/lib/copy'
 import { canCreateShipment } from '@/lib/order-actions'
 import { openParcels } from '@/lib/ship-flow'
 import type { BookedParcel } from '@/lib/shipment-types'
+import { showSuccess } from '@/lib/success'
 
 /** Create shipment for one order: package, courier, confirm, then the booked AWB. */
 export default function ShipScreen() {
@@ -84,7 +85,10 @@ export default function ShipScreen() {
       draft={draft.data as NonNullable<typeof draft.data>}
       order={toShip}
       beforeShipmentId={order.data?.shipment?.id ?? null}
-      onBooked={(parcel, askedFor) => setBooked({ parcel, askedFor })}
+      onBooked={(parcel, askedFor) => {
+        setBooked({ parcel, askedFor })
+        showSuccess('shipped')
+      }}
     />
   ) : (
     <Screen withTabBar={false} header={header}>

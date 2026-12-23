@@ -79,6 +79,10 @@ export const SHIPWAY_TRACK_BATCH = 100
 /** How many order ids a booking tries when Shipway already holds one (`2471`, `2471-1`, ...). */
 const ORDER_ID_TRIES = 3
 
+/** Said when Shipway saved the order but gave no courier answer (no `awb_response`). */
+const NO_AWB_ATTEMPT =
+  'Shipway saved the order but did not assign a courier or give an AWB. In Shipway, check the wallet balance, that the pickup warehouse is active, and that the chosen courier serves this PIN code and weight.'
+
 export type ShipwayConfig = {
   /** The email the Shipway account signs in with: Basic auth's username. */
   email: string
@@ -248,7 +252,12 @@ export class ShipwayProvider implements ShippingProvider {
             : {}),
         }
       }
-      const said = data.awb_response?.message || data.message || 'no detail returned'
+      // No `awb_response` at all: Shipway saved the order but never tried to assign a courier,
+      // and its only words are "Order has been added successfully", which reads like success.
+      const said =
+        data.awb_response?.message ||
+        (isYes(data.success) ? NO_AWB_ATTEMPT : data.message) ||
+        'no detail returned'
       // GUESS: Shipway's wording for an order id it already has (docs show "craated already").
       if (!isYes(data.success) && /already|duplicate/i.test(data.message ?? '')) continue
       if (isYes(data.success)) await this.cancelOrders([orderId]).catch(() => undefined)

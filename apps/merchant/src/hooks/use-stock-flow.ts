@@ -7,6 +7,7 @@ import { fill, useCopy } from '@/lib/copy'
 import { count } from '@/lib/format'
 import type { StockReason } from '@/lib/product-edit'
 import { itemName } from '@/lib/product-words'
+import { showSuccess } from '@/lib/success'
 import { useAddStock, useCodeLookup, useUnitLookup } from './use-add-stock'
 import { useMember } from './use-member'
 import { useCanEditStock, useCanScanCodes, useProductStats, useStockLocation } from './use-products'
@@ -126,6 +127,7 @@ export function useStockFlow() {
     setCode('')
     setPickedId(null)
     setRound((r) => r + 1)
+    showSuccess('stockSaved')
   }
 
   return {
