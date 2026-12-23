@@ -22,6 +22,7 @@ import { headers } from 'next/headers'
 import { after } from 'next/server'
 import type { ProductDetail } from './catalog'
 import { discoveryVisitor } from './discovery-events'
+import { clientIp, rateLimited } from './rate-limit'
 import { storeRead } from './store-cache'
 import { inStore } from './store-context'
 
@@ -41,6 +42,20 @@ async function dealVisitor(storeId: string): Promise<{ visitorId: string | null;
   } catch {
     // Outside a request (a background warm): nobody, so version A.
     return { visitorId: null, bot: false }
+  }
+}
+
+/** A visitor counts once a day per deal; one address adds at most 30 visitors a day per deal. */
+const DAY_ONE = { limit: 1, windowMs: 24 * 60 * 60 * 1000 }
+const IP_RULE = { limit: 30, windowMs: 24 * 60 * 60 * 1000 }
+
+/** The visit rules above; a limiter that cannot be reached lets the visit through. */
+async function visitAllowed(deal: string, visitorId: string, ip: string): Promise<boolean> {
+  try {
+    if (!(await rateLimited('qb-visit', `${deal}:${visitorId}`, DAY_ONE)).ok) return false
+    return (await rateLimited('qb-visit:ip', `${deal}:${ip}`, IP_RULE)).ok
+  } catch {
+    return true
   }
 }
 
@@ -65,11 +80,15 @@ export async function productBreaks(
   const test = live.abTest
   if (arm && test && who?.visitorId) {
     const visit = { dealId: live.id, testId: test.id, visitorId: who.visitorId, arm }
-    after(() =>
-      inStore(storeId, (tx) => recordDealVisit(tx, storeId, visit)).catch((err) =>
+    const ip = clientIp(await headers())
+    after(async () => {
+      // One row per visitor per deal a day at most, and a cap on new visitors from one address,
+      // so a script cannot pad the results (the limiter fails open: a missed visit is harmless).
+      if (!(await visitAllowed(`${storeId}:${live.id}`, visit.visitorId, ip))) return
+      await inStore(storeId, (tx) => recordDealVisit(tx, storeId, visit)).catch((err) =>
         logger.warn('could not note a deal test visit', { storeId, error: err }),
-      ),
-    )
+      )
+    })
   }
   const shown = version && breakProduct(product, numericId)
   if (!version || !shown) return null
