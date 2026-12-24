@@ -10,13 +10,17 @@ use uuid::Uuid;
 
 pub type Params<'a> = [&'a (dyn ToSql + Sync)];
 
+/// Prepared statements by SQL, kept per connection across transactions (one per pooled
+/// connection; deadpool's `prepare_cached` does the same for the server's own queries).
+pub type StatementCache = Mutex<HashMap<String, Statement>>;
+
 const SET: &str = "select set_config('app.store_id', $1, true), set_config('app.catalog_id', $2, true)";
 
 pub struct Tx<'a> {
     c: &'a Client,
-    /// Statements prepared in this transaction, by SQL. (deadpool's `prepare_cached` keeps them
-    /// per connection; wiring into the server can swap this for that.)
-    prepared: Mutex<HashMap<String, Statement>>,
+    /// Statements prepared on this connection: the caller's cache, or one for this transaction.
+    shared: Option<&'a StatementCache>,
+    local: StatementCache,
     pub store: Uuid,
     pub catalog: Option<Uuid>,
 }
@@ -24,23 +28,42 @@ pub struct Tx<'a> {
 impl<'a> Tx<'a> {
     /// Opens the transaction on `c` (a pooled connection derefs to a `Client`).
     pub async fn begin(c: &'a Client, store: Uuid, catalog: Option<Uuid>) -> Result<Tx<'a>, AnyErr> {
+        Self::begin_cached(c, None, store, catalog).await
+    }
+
+    /// `begin`, reusing `cache`'s prepared statements (it must belong to `c`'s connection).
+    pub async fn begin_cached(
+        c: &'a Client,
+        cache: Option<&'a StatementCache>,
+        store: Uuid,
+        catalog: Option<Uuid>,
+    ) -> Result<Tx<'a>, AnyErr> {
         c.batch_execute("begin read only").await?;
-        let set = c.prepare(SET).await?;
+        let tx = Tx { c, shared: cache, local: Mutex::new(HashMap::new()), store, catalog };
         let cat = catalog.map(|c| c.to_string()).unwrap_or_default();
-        if let Err(e) = c.query(&set, &[&store.to_string(), &cat]).await {
+        if let Err(e) = tx.query(SET, &[&store.to_string(), &cat]).await {
             let _ = c.batch_execute("rollback").await;
-            return Err(e.into());
+            return Err(e);
         }
-        Ok(Tx { c, prepared: Mutex::new(HashMap::new()), store, catalog })
+        Ok(tx)
+    }
+
+    /// Points the transaction at a market's catalog once it is known (`app.catalog_id`).
+    pub async fn set_catalog(&mut self, catalog: Option<Uuid>) -> Result<(), AnyErr> {
+        let cat = catalog.map(|c| c.to_string()).unwrap_or_default();
+        self.c.query("select set_config('app.catalog_id', $1, true)", &[&cat]).await?;
+        self.catalog = catalog;
+        Ok(())
     }
 
     pub async fn query(&self, sql: &str, p: &Params<'_>) -> Result<Vec<Row>, AnyErr> {
-        let known = self.prepared.lock().unwrap().get(sql).cloned();
+        let cache = self.shared.unwrap_or(&self.local);
+        let known = cache.lock().unwrap().get(sql).cloned();
         let st = match known {
             Some(st) => st,
             None => {
                 let st = self.c.prepare(sql).await?;
-                self.prepared.lock().unwrap().insert(sql.to_string(), st.clone());
+                cache.lock().unwrap().insert(sql.to_string(), st.clone());
                 st
             }
         };

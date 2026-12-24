@@ -275,8 +275,7 @@ pub async fn images(tx: &Tx<'_>, urls: &[String]) -> Result<HashMap<String, Imag
 
 // ---- cart: getCart (read only: no repricing) + toLiquidCart ----
 
-/// The cart in the cookie, priced in the page's market. Rust only reads it: Next's `getCart`
-/// reprices an open cart's lines first (a write); here the stored line prices are used.
+/// The cart in the cookie, priced in the page's market (read only: see the query).
 pub async fn cart(tx: &Tx<'_>, cart_id: Option<Uuid>, pricing: Option<&MarketPricing>) -> Result<CartData, AnyErr> {
     let Some(cid) = cart_id else { return Ok(CartData::default()) };
     if tx.query("select 1 from cart where id = $1", &[&cid]).await?.is_empty() {
@@ -284,9 +283,17 @@ pub async fn cart(tx: &Tx<'_>, cart_id: Option<Uuid>, pricing: Option<&MarketPri
     }
     let rows = tx
         .query(
-            "select l.variant_id, l.quantity, l.unit_price_paise, p.id, p.handle, p.title, v.title, m.url, m.variants \
-             from cart_line l inner join variant v on v.id = l.variant_id inner join product p on p.id = v.product_id \
-             left join media m on m.id = v.media_id where l.cart_id = $1",
+            // An open cart shows today's price (`repriceCartLines`, which Next writes back): a plain
+            // line reads the variant's price. Pre-order campaign and deal lines keep the stored
+            // price here (their live terms are not ported). Lines in a fixed order (Next's query
+            // has none).
+            "select l.variant_id, l.quantity, \
+               case when c.status = 'open' and l.preorder_campaign_id is null and p.preorder_campaign_id is null \
+                 and l.deal_extra is null and v.price_paise is not null then v.price_paise else l.unit_price_paise end, \
+               p.id, p.handle, p.title, v.title, m.url, m.variants \
+             from cart_line l inner join cart c on c.id = l.cart_id inner join variant v on v.id = l.variant_id \
+             inner join product p on p.id = v.product_id \
+             left join media m on m.id = v.media_id where l.cart_id = $1 order by l.id",
             &[&cid],
         )
         .await?;

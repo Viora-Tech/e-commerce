@@ -1,0 +1,315 @@
+//! `LiquidDataCache` (core theme-import/cache.ts) in Rust: what a render reads lazily. A read
+//! answers at once from what is loaded; a miss returns `None` and notes the load, `missing()`
+//! says some read missed, and `fill()` runs the noted loads in a few batched queries. A render
+//! runs, fills, and runs again until nothing is missing (the TS engine does the same).
+use super::db::Tx;
+use super::listing::{browse, Query};
+use super::model::*;
+use super::pricing::MarketPricing;
+use super::products::{all_collection, collections_product_handles, products_by_handles};
+use super::source;
+use super::{AnyErr, LazyData};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use uuid::Uuid;
+
+/// A collection lists this many products (Shopify's default page).
+pub const COLLECTION_PAGE_SIZE: i64 = 50;
+
+type Store<T> = HashMap<String, Option<Arc<T>>>;
+
+#[derive(Default)]
+struct State {
+    products: Store<ProductData>,
+    want_products: Vec<String>,
+    collections: Store<CollectionData>,
+    want_collections: Vec<String>,
+    collection_handles: HashMap<String, Arc<Vec<String>>>,
+    want_collection_handles: Vec<String>,
+    listings: Store<BrowseData>,
+    want_listings: Vec<(String, Option<String>, Query)>,
+    menus: Store<MenuData>,
+    want_menus: Vec<String>,
+    blogs: Store<BlogData>,
+    want_blogs: Vec<String>,
+    pages: Store<PageData>,
+    want_pages: Vec<String>,
+    images: Store<ImageData>,
+    want_images: Vec<String>,
+    metafields: HashMap<String, Arc<Vec<MetafieldData>>>,
+    want_metafields: [Vec<Uuid>; 2],
+    entries: HashMap<Uuid, Option<Arc<MetaobjectData>>>,
+    want_entries: Vec<Uuid>,
+    types: HashMap<String, Option<Arc<Vec<Uuid>>>>,
+    want_types: Vec<String>,
+}
+
+fn want<T: PartialEq + Clone>(list: &mut Vec<T>, key: &T) {
+    if !list.contains(key) {
+        list.push(key.clone());
+    }
+}
+
+pub struct DataCache {
+    state: Mutex<State>,
+    /// The store's active collections, A to Z (`collectionList`), loaded up front.
+    pub collection_list: Vec<Arc<CollectionData>>,
+    pricing: Option<MarketPricing>,
+}
+
+const OWNERS: [&str; 2] = ["product", "collection"];
+
+impl DataCache {
+    pub fn new(collection_list: Vec<CollectionData>, pricing: Option<MarketPricing>) -> Self {
+        let collection_list: Vec<Arc<CollectionData>> = collection_list.into_iter().map(Arc::new).collect();
+        let mut state = State::default();
+        for c in &collection_list {
+            state.collections.insert(c.handle.clone(), Some(c.clone()));
+        }
+        DataCache { state: Mutex::new(state), collection_list, pricing }
+    }
+
+    pub fn pricing(&self) -> Option<&MarketPricing> {
+        self.pricing.as_ref()
+    }
+
+    /// Runs every noted load (`fill`).
+    pub async fn fill(&self, tx: &Tx<'_>) -> Result<(), AnyErr> {
+        let (products, collections, handles, listings, menus, blogs, pages, images, mf, entries, types) = {
+            let mut s = self.state.lock().unwrap();
+            (
+                std::mem::take(&mut s.want_products),
+                std::mem::take(&mut s.want_collections),
+                std::mem::take(&mut s.want_collection_handles),
+                std::mem::take(&mut s.want_listings),
+                std::mem::take(&mut s.want_menus),
+                std::mem::take(&mut s.want_blogs),
+                std::mem::take(&mut s.want_pages),
+                std::mem::take(&mut s.want_images),
+                std::mem::take(&mut s.want_metafields),
+                std::mem::take(&mut s.want_entries),
+                std::mem::take(&mut s.want_types),
+            )
+        };
+        let pricing = self.pricing.as_ref();
+        if !products.is_empty() {
+            let mut found = products_by_handles(tx, &products, pricing).await?;
+            let mut s = self.state.lock().unwrap();
+            for h in products {
+                let p = found.remove(&h).map(Arc::new);
+                s.products.insert(h, p);
+            }
+        }
+        for h in collections {
+            // Only `all` is not preloaded: any other handle is not an active collection.
+            let c = if h == "all" { Some(Arc::new(all_collection(tx).await?)) } else { None };
+            self.state.lock().unwrap().collections.insert(h, c);
+        }
+        if !handles.is_empty() {
+            let mut found = collections_product_handles(tx, &handles, COLLECTION_PAGE_SIZE as usize).await?;
+            let mut s = self.state.lock().unwrap();
+            for h in handles {
+                let list = found.remove(&h).unwrap_or_default();
+                s.collection_handles.insert(h, Arc::new(list));
+            }
+        }
+        for (key, collection, query) in listings {
+            let l = browse(tx, collection.as_deref(), &query, COLLECTION_PAGE_SIZE, pricing).await?;
+            self.state.lock().unwrap().listings.insert(key, Some(Arc::new(l)));
+        }
+        if !menus.is_empty() {
+            let mut found = source::menus(tx, &menus).await?;
+            let mut s = self.state.lock().unwrap();
+            for h in menus {
+                let m = found.remove(&h).map(Arc::new);
+                s.menus.insert(h, m);
+            }
+        }
+        if !blogs.is_empty() {
+            let mut found = source::blogs(tx, &blogs).await?;
+            let mut s = self.state.lock().unwrap();
+            for h in blogs {
+                let b = found.remove(&h).map(Arc::new);
+                s.blogs.insert(h, b);
+            }
+        }
+        if !pages.is_empty() {
+            let mut found = source::pages(tx, &pages).await?;
+            let mut s = self.state.lock().unwrap();
+            for h in pages {
+                let p = found.remove(&h).map(Arc::new);
+                s.pages.insert(h, p);
+            }
+        }
+        if !images.is_empty() {
+            let mut found = source::images(tx, &images).await?;
+            let mut s = self.state.lock().unwrap();
+            for u in images {
+                let i = found.remove(&u).map(Arc::new);
+                s.images.insert(u, i);
+            }
+        }
+        for (i, ids) in mf.into_iter().enumerate() {
+            if ids.is_empty() {
+                continue;
+            }
+            let data = source::metafields(tx, OWNERS[i], &ids).await?;
+            let mut s = self.state.lock().unwrap();
+            for e in data.entries {
+                s.entries.insert(e.id, Some(Arc::new(e)));
+            }
+            let mut by = data.metafields;
+            for id in ids {
+                let list = by.remove(&id).unwrap_or_default();
+                s.metafields.insert(format!("{}:{id}", OWNERS[i]), Arc::new(list));
+            }
+        }
+        if !entries.is_empty() {
+            let data = source::metaobjects(tx, Some(&entries), None).await?;
+            let mut s = self.state.lock().unwrap();
+            for e in data.entries {
+                s.entries.insert(e.id, Some(Arc::new(e)));
+            }
+            for id in entries {
+                s.entries.entry(id).or_insert(None);
+            }
+        }
+        for t in types {
+            let data = source::metaobjects(tx, None, Some(&t)).await?;
+            let mut s = self.state.lock().unwrap();
+            let ids: Vec<Uuid> = data.entries.iter().filter(|e| e.kind == t).map(|e| e.id).collect();
+            for e in data.entries {
+                s.entries.insert(e.id, Some(Arc::new(e)));
+            }
+            s.types.insert(t, Some(Arc::new(ids)));
+        }
+        Ok(())
+    }
+}
+
+/// The listing key (`JSON.stringify([collectionId, query])`).
+fn listing_key(collection: Option<&str>, query: &Query) -> String {
+    format!("{collection:?}|{query:?}")
+}
+
+impl LazyData for DataCache {
+    fn product(&self, handle: &str) -> Option<Arc<ProductData>> {
+        let mut s = self.state.lock().unwrap();
+        if let Some(p) = s.products.get(handle) {
+            return p.clone();
+        }
+        want(&mut s.want_products, &handle.to_string());
+        None
+    }
+
+    fn collection(&self, handle: &str) -> Option<Arc<CollectionData>> {
+        let mut s = self.state.lock().unwrap();
+        if let Some(c) = s.collections.get(handle) {
+            return c.clone();
+        }
+        want(&mut s.want_collections, &handle.to_string());
+        None
+    }
+
+    fn collection_product_handles(&self, handle: &str) -> Option<Arc<Vec<String>>> {
+        let mut s = self.state.lock().unwrap();
+        if let Some(c) = s.collection_handles.get(handle) {
+            return Some(c.clone());
+        }
+        want(&mut s.want_collection_handles, &handle.to_string());
+        None
+    }
+
+    fn listing(&self, collection: Option<&str>, query: &Query) -> Option<Arc<BrowseData>> {
+        let key = listing_key(collection, query);
+        let mut s = self.state.lock().unwrap();
+        if let Some(l) = s.listings.get(&key) {
+            return l.clone();
+        }
+        if !s.want_listings.iter().any(|(k, _, _)| *k == key) {
+            s.want_listings.push((key, collection.map(String::from), query.clone()));
+        }
+        None
+    }
+
+    fn menu(&self, handle: &str) -> Option<Arc<MenuData>> {
+        let mut s = self.state.lock().unwrap();
+        if let Some(m) = s.menus.get(handle) {
+            return m.clone();
+        }
+        want(&mut s.want_menus, &handle.to_string());
+        None
+    }
+
+    fn blog(&self, handle: &str) -> Option<Arc<BlogData>> {
+        let mut s = self.state.lock().unwrap();
+        if let Some(b) = s.blogs.get(handle) {
+            return b.clone();
+        }
+        want(&mut s.want_blogs, &handle.to_string());
+        None
+    }
+
+    fn page(&self, handle: &str) -> Option<Arc<PageData>> {
+        let mut s = self.state.lock().unwrap();
+        if let Some(p) = s.pages.get(handle) {
+            return p.clone();
+        }
+        want(&mut s.want_pages, &handle.to_string());
+        None
+    }
+
+    fn image(&self, url: &str) -> Option<Arc<ImageData>> {
+        let mut s = self.state.lock().unwrap();
+        if let Some(i) = s.images.get(url) {
+            return i.clone();
+        }
+        want(&mut s.want_images, &url.to_string());
+        None
+    }
+
+    fn metafields(&self, owner: &str, id: Uuid) -> Option<Arc<Vec<MetafieldData>>> {
+        let i = OWNERS.iter().position(|o| *o == owner)?;
+        let mut s = self.state.lock().unwrap();
+        if let Some(m) = s.metafields.get(&format!("{owner}:{id}")) {
+            return Some(m.clone());
+        }
+        want(&mut s.want_metafields[i], &id);
+        None
+    }
+
+    fn metaobject(&self, id: Uuid) -> Option<Arc<MetaobjectData>> {
+        let mut s = self.state.lock().unwrap();
+        if let Some(e) = s.entries.get(&id) {
+            return e.clone();
+        }
+        want(&mut s.want_entries, &id);
+        None
+    }
+
+    fn metaobject_type(&self, kind: &str) -> Option<Vec<Arc<MetaobjectData>>> {
+        let mut s = self.state.lock().unwrap();
+        if let Some(ids) = s.types.get(kind) {
+            let ids = ids.clone()?;
+            return Some(ids.iter().filter_map(|id| s.entries.get(id).cloned().flatten()).collect());
+        }
+        want(&mut s.want_types, &kind.to_string());
+        None
+    }
+
+    fn missing(&self) -> bool {
+        let s = self.state.lock().unwrap();
+        !(s.want_products.is_empty()
+            && s.want_collections.is_empty()
+            && s.want_collection_handles.is_empty()
+            && s.want_listings.is_empty()
+            && s.want_menus.is_empty()
+            && s.want_blogs.is_empty()
+            && s.want_pages.is_empty()
+            && s.want_images.is_empty()
+            && s.want_metafields.iter().all(|w| w.is_empty())
+            && s.want_entries.is_empty()
+            && s.want_types.is_empty())
+    }
+}
+
