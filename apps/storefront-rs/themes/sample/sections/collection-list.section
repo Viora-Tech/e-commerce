@@ -1,0 +1,28 @@
+---
+name: Collection list
+settings:
+  heading: text = "Shop by collection"
+  limit: number(1..6) = 6, label "Collections to show"
+  columns: number(1..6) = 3
+  uppercase: checkbox = false, label "Uppercase titles"
+---
+<section class="cols-sec">
+  <h2>{{ heading }}</h2>
+  <div class="cols" style="--cols:{{ columns }}">
+    {% for collection in collections.first(limit) %}
+    <a class="col-card" href="{{ collection.url }}">
+      {% if collection.image %}
+      <img src="{{ collection.image.size(400) }}" alt="{{ collection.title }}" width="400" height="400" loading="lazy">
+      {% endif %}
+      <span>{% if uppercase %}{{ collection.title | upcase }}{% else %}{{ collection.title }}{% endif %}</span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+
+<style>
+.cols-sec { padding: 3rem 2rem; }
+.cols { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 1rem; }
+.col-card { display: flex; flex-direction: column; gap: 0.5rem; color: #18181b; text-decoration: none; font-weight: 600; }
+.col-card img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 0.75rem; background: #f4f4f5; }
+</style>

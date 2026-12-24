@@ -29,7 +29,7 @@ use crate::liquid::filters::Args;
 use crate::liquid::runtime::ThemeRuntime;
 use crate::liquid::value::{Obj, Value as LValue};
 use minijinja::syntax::SyntaxConfig;
-use minijinja::value::{Object, Rest, Value, ValueKind};
+use minijinja::value::{Object, Rest, Value, ValueKind, ValueOrKwargs};
 use minijinja::{AutoEscape, Environment, Error, ErrorKind, State, UndefinedBehavior};
 use regex::Regex;
 use std::any::Any;
@@ -53,7 +53,12 @@ pub const JINJA_FILTERS: [&str; 45] = [
 const JINJA_FILTERS_MORE: [&str; 5] = ["unique", "upper", "urlencode", "zip", "wordcount"];
 
 /// Liquid filters whose output is HTML: printed as it is (in Liquid nothing is escaped at all).
-const SAFE_FILTERS: [&str; 26] = [
+const SAFE_FILTERS: [&str; 30] = [
+    // Money: Liquid prints it as it is and a shop's money format may hold HTML
+    // (`<span class=money>`), so a converted template needs no `| safe`. URLs are NOT here: they
+    // are escaped like any text (`&` → `&amp;`, which the browser reads the same), so write
+    // `{{ img | image_url(width=600) }}` without `| escape`.
+    "money", "money_with_currency", "money_without_currency", "money_without_trailing_zeros",
     "escape_once", "image_tag", "video_tag", "external_video_tag", "media_tag", "model_viewer_tag", "link_to", "link_to_type", "link_to_vendor",
     "link_to_tag", "link_to_add_tag", "link_to_remove_tag", "stylesheet_tag", "script_tag", "preload_tag", "placeholder_svg_tag",
     "payment_type_svg_tag", "inline_asset_content", "font_face", "metafield_tag", "time_tag", "highlight", "highlight_active_tag", "json",
@@ -299,8 +304,12 @@ pub fn base() -> &'static Environment<'static> {
             .map_err(Error::from)
         });
         env.set_unknown_method_callback(unknown_method);
-        env.add_function("t", |state: &State, key: String, rest: Rest<Value>| translate_fn(state, &key, &rest));
-        env.add_filter("t", |state: &State, key: String, rest: Rest<Value>| translate_fn(state, &key, &rest));
+        // Liquid's special values as tests: `x is blank`, `x is empty`, `x is nil`.
+        env.add_test("blank", |v: Value| is_blank(&v));
+        env.add_test("empty", |v: Value| is_empty(&v));
+        env.add_test("nil", |v: Value| v.is_undefined() || v.is_none());
+        env.add_function("t", |state: &State, key: String, rest: Rest<ValueOrKwargs>| translate_fn(state, &key, &rest.into_values()));
+        env.add_filter("t", |state: &State, key: String, rest: Rest<ValueOrKwargs>| translate_fn(state, &key, &rest.into_values()));
         env.add_filter("lines_to_br", |s: String| Value::from_safe_string(replace_newlines(&liquid_escape(&s), "<br />\n")));
         let names: Vec<String> = liquid().filter_names().map(str::to_string).collect();
         for name in names {
@@ -308,13 +317,37 @@ pub fn base() -> &'static Environment<'static> {
                 continue;
             }
             let n = name.clone();
-            env.add_filter(name, move |state: &State, value: Value, rest: Rest<Value>| apply_liquid(state, &n, &value, &rest));
+            env.add_filter(name, move |state: &State, value: Value, rest: Rest<ValueOrKwargs>| apply_liquid(state, &n, &value, &rest.into_values()));
         }
         env
     })
 }
 
-/// A Liquid value as the template sees it (re-exported for `render`).
-pub fn lq(v: LValue) -> Value {
-    Value::from_object(Lq(v))
+/// Liquid `blank`: nil, false, a string of only spaces, an empty list or object.
+pub fn is_blank(v: &Value) -> bool {
+    if v.is_undefined() || v.is_none() {
+        return true;
+    }
+    match v.kind() {
+        ValueKind::Bool => !v.is_true(),
+        ValueKind::String => v.as_str().unwrap_or("").chars().all(crate::liquid::value::js_space),
+        _ => is_empty(v),
+    }
+}
+
+/// Liquid `empty`: an empty string, list or object (nil is not empty).
+pub fn is_empty(v: &Value) -> bool {
+    if let Some(lq) = v.downcast_object_ref::<Lq>() {
+        return match &lq.0 {
+            LValue::Array(a) => a.is_empty(),
+            LValue::Object(o) => o.is_empty(),
+            LValue::Str(s) => s.is_empty(),
+            _ => false,
+        };
+    }
+    match v.kind() {
+        ValueKind::String => v.as_str().unwrap_or("").is_empty(),
+        ValueKind::Seq | ValueKind::Map => v.len() == Some(0),
+        _ => false,
+    }
 }

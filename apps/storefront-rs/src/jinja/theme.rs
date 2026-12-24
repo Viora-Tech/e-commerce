@@ -151,6 +151,7 @@ pub fn theme_for<'a>(theme_id: &str, version: &str, files: impl FnOnce() -> Vec<
 }
 
 /// Drops a theme's compiled sections now (the next page rebuilds them).
+#[allow(dead_code)] // for a publish hook
 pub fn invalidate(theme_id: &str) {
     if let Ok(mut map) = themes().lock() {
         map.shift_remove(theme_id);

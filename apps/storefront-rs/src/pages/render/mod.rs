@@ -403,8 +403,14 @@ async fn render_group(page: &Arc<PageRender>, fill: &CacheFill<'_>, g: &Group<'_
         let section = liquid_placement(&page.bundle, &props, location, index);
         index += 1;
         let below = position >= fold;
-        let (tag, id, class) = section_wrapper(&page.bundle, &section.id, &section.kind, location);
-        let done = page.render_section_complete(&section, fill).await;
+        // A section with a one-file `.section` (our own themes, converted ones) draws with MiniJinja.
+        let (tag, id, class, done) = match crate::jinja::render::draw(page, &section, &props, location, fill).await {
+            Some(((tag, id, class), done)) => (tag, id, class, done),
+            None => {
+                let (tag, id, class) = section_wrapper(&page.bundle, &section.id, &section.kind, location);
+                (tag, id, class, page.render_section_complete(&section, fill).await)
+            }
+        };
         // A video from Files plays its smaller copy, and one without a poster gets its first
         // frame; one query each, only for a section with videos.
         let sources = html::video_sources(&done.html);
@@ -572,7 +578,13 @@ async fn render_in(
     if !ab.is_empty() {
         skip!("theme-ab-test");
     }
-    let Some(theme_row) = tx.query("select id, settings from theme where role = 'main' limit 1", &[]).await?.into_iter().next() else {
+    // Local parity runs only (`force`): `x-rs-theme: <id>` draws another theme of the store, e.g.
+    // the one-file sample theme (`tools/jinja_page/run.py`).
+    let theme_rows = match header_str(req.headers, "x-rs-theme").filter(|_| force).and_then(|t| Uuid::parse_str(t).ok()) {
+        Some(id) => tx.query("select id, settings from theme where id = $1", &[&id]).await?,
+        None => tx.query("select id, settings from theme where role = 'main' limit 1", &[]).await?,
+    };
+    let Some(theme_row) = theme_rows.into_iter().next() else {
         return Ok(Err("no-theme"));
     };
     let theme_id: Uuid = theme_row.get(0);
@@ -586,8 +598,15 @@ async fn render_in(
     // The page's own row. A missing one is a 404, which Next draws (its own not-found page, as
     // the plain route hands back `not-found`).
     let Some(own) = own_row(tx, &kind).await? else { return Ok(Err("not-found")) };
-    let Some(bundle) = load_theme_bundle(&***client, theme_id).await? else { return Ok(Err("not-imported")) };
-    if bundle.layout.is_none() {
+    // An imported theme, else one of our own one-file section themes (`crate::jinja::store`).
+    let bundle = match load_theme_bundle(&***client, theme_id).await? {
+        Some(b) => b,
+        None => match crate::jinja::store::load_section_bundle(&***client, theme_id).await? {
+            Some(b) => b,
+            None => return Ok(Err("not-imported")),
+        },
+    };
+    if bundle.layout.is_none() && !crate::jinja::render::is_section_theme(&bundle) {
         return Ok(Err("not-imported"));
     }
 
@@ -786,6 +805,9 @@ async fn render_in(
     layout.head = html::bundle_theme_stylesheets(&html::compact_theme_html(&html::defer_theme_scripts(&head)));
     layout.before_header = html::compact_theme_html(&html::defer_theme_scripts(&layout.before_header));
     layout.after_footer = html::compact_theme_html(&html::defer_theme_scripts(&layout.after_footer));
+    // One-file sections: our theme's theme.css and each used section's scoped CSS, once.
+    let items: Vec<&Json> = groups.iter().flat_map(|g| g.items.iter()).collect();
+    layout.head.push_str(&crate::jinja::render::page_head_for(&bundle, &items));
 
     let cookie_label = "Cookie settings";
     // The buy box, after the theme's own product stylesheets (as the React page links them).

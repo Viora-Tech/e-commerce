@@ -1129,6 +1129,7 @@ fn check_schema(schema: &SectionSchema, errors: &mut Vec<FormatError>) {
 }
 
 /// The starting settings of a section or block: each field's default (`defaultsOf`).
+#[allow(dead_code)] // for the editor and presets
 pub fn defaults_of(fields: &[SettingField]) -> IndexMap<String, SettingValue> {
     fields.iter().filter_map(|f| f.default.clone().map(|d| (f.key.clone(), d))).collect()
 }

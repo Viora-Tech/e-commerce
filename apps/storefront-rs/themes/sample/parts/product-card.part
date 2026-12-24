@@ -1,0 +1,5 @@
+<a class="card" href="{{ it.url }}">
+  <img src="{{ it.image.size(600) }}" alt="{{ it.image.alt }}" loading="lazy">
+  <span class="card__title">{{ it.title }}</span>
+  {% include "price" with it %}
+</a>

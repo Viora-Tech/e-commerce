@@ -1,0 +1,59 @@
+---
+name: Featured products
+settings:
+  heading: text = "New arrivals"
+  collection: collection = "all"
+  limit: number(1..12) = 8, label "Products to show"
+  columns: number(1..6) = 4
+  show_vendor: checkbox = true, label "Show brand"
+  show_compare: checkbox = true, label "Show compare-at price"
+  show_badge: checkbox = true, label "Show sale badge"
+  badge_style: select(solid, outline, soft) = solid
+  background: color = "#f4f4f5"
+---
+<section class="grid-sec" style="background:{{ background }}">
+  <div class="sec-head">
+    <h2>{{ heading }}</h2>
+    {% if collection %}
+    <a href="{{ collection.url }}">{{ t("general.view_all") }}</a>
+    {% endif %}
+  </div>
+  <div class="grid" style="--cols:{{ columns }}">
+    {% for product in collection.products.first(limit) %}
+    <div class="card">
+      <a class="card-media" href="{{ product.url }}">
+        {% if product.featured_image %}
+        <img src="{{ product.featured_image.size(600) }}" alt="{{ product.featured_image.alt }}" width="600" height="600" loading="{% if loop.index > 4 %}lazy{% else %}eager{% endif %}">
+        {% endif %}
+        {% if show_badge and product.compare_at_price > product.price %}
+        <span class="badge badge--{{ badge_style }}">{{ t("products.product.sale") }} -{{ ((product.compare_at_price - product.price) * 100 / product.compare_at_price) | round | int }}%</span>
+        {% endif %}
+      </a>
+      <div class="card-body">
+        {% if show_vendor %}
+        <p class="card-vendor">{{ product.vendor }}</p>
+        {% endif %}
+        <a class="card-title" href="{{ product.url }}">{{ product.title }}</a>
+        <p class="card-price">
+          {% include "price" with product %}
+        </p>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<style>
+.grid-sec { padding: 3rem 2rem; }
+.sec-head { display: flex; justify-content: space-between; align-items: baseline; }
+.grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
+.card { border-radius: 0.75rem; overflow: hidden; border: 0.0625rem solid #e4e4e7; background: #fff; }
+.card-media { position: relative; display: block; aspect-ratio: 1; background: #fafafa; }
+.card-media img { width: 100%; height: 100%; object-fit: cover; }
+.badge { position: absolute; top: 0.5rem; left: 0.5rem; font-size: 0.75rem; font-weight: 600; padding: 0.125rem 0.5rem; border-radius: 1rem; }
+.badge--solid { background: #dc2626; color: #fff; } .badge--outline { border: 0.0625rem solid #dc2626; color: #dc2626; background: #fff; } .badge--soft { background: #fee2e2; color: #991b1b; }
+.card-body { padding: 0.75rem; }
+.card-vendor { margin: 0; font-size: 0.75rem; color: #71717a; text-transform: uppercase; }
+.card-title { display: block; color: #18181b; text-decoration: none; font-weight: 500; margin: 0.25rem 0; }
+.card-price { margin: 0; } s { color: #a1a1aa; margin-left: 0.5rem; }
+</style>

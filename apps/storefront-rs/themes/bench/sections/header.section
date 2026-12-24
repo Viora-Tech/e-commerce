@@ -1,0 +1,31 @@
+---
+name: Header
+settings:
+  logo_text: text = ""  # Logo text (blank = shop name)
+  background: color = "#0a0a0a"
+  text_color: color = "#fafafa"  # Text colour
+  show_search: checkbox = true
+blocks:
+  link: label "Menu link"
+    label: text
+    url: link
+---
+<header class="hdr" style="background:{{ background }};color:{{ text_color }}">
+  <a class="hdr-logo" href="/">{{ logo_text or shop.name }}</a>
+  <nav class="hdr-nav">
+    {% for link in blocks %}
+    <a href="{{ link.url }}" data-block-id="{{ link.id }}">{{ link.label }}</a>
+    {% endfor %}
+  </nav>
+  {% if show_search %}
+  <a class="hdr-search" href="/search">{{ t("general.search") }}</a>
+  {% endif %}
+  <a class="hdr-cart" href="/cart">{{ t("general.cart") }}</a>
+</header>
+
+<style>
+.hdr { display: flex; align-items: center; gap: 1.5rem; padding: 1rem 2rem; }
+.hdr-logo { font-weight: 700; font-size: 1.25rem; color: inherit; text-decoration: none; }
+.hdr-nav { display: flex; gap: 1rem; flex: 1; }
+.hdr a { color: inherit; text-decoration: none; }
+</style>

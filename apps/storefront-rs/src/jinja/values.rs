@@ -43,7 +43,51 @@ pub fn to_mj(v: &LValue) -> Value {
         LValue::Bool(b) => Value::from(*b),
         LValue::Num(n) => num(*n),
         LValue::Str(s) => Value::from(s.clone()),
-        LValue::Array(_) | LValue::Object(_) | LValue::Drop(_) => Value::from_object(Lq(v.clone())),
+        // A drop that is a list for Liquid (`collections`, a menu's links...): a list here too, so
+        // `for`, `length` and `.first(n)` work; names still read the drop (`collections.glass`).
+        LValue::Drop(d) => match d.value_of() {
+            Some(LValue::Array(items)) => Value::from_object(LqList { drop: v.clone(), items }),
+            _ => Value::from_object(Lq(v.clone())),
+        },
+        LValue::Array(_) | LValue::Object(_) => Value::from_object(Lq(v.clone())),
+    }
+}
+
+/// A Liquid drop whose value is a list (its items worked out once, when the template reads it).
+pub struct LqList {
+    pub drop: LValue,
+    pub items: Arc<Vec<LValue>>,
+}
+
+impl fmt::Debug for LqList {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:?}", self.drop)
+    }
+}
+
+impl Object for LqList {
+    fn repr(self: &Arc<Self>) -> ObjectRepr {
+        ObjectRepr::Seq
+    }
+
+    fn get_value(self: &Arc<Self>, key: &Value) -> Option<Value> {
+        if let Some(name) = key.as_str() {
+            return match read_property(&self.drop, &LValue::from(name)) {
+                LValue::Undefined => None,
+                other => Some(to_mj(&other)),
+            };
+        }
+        let i = i64::try_from(key.clone()).ok()?;
+        let i = if i < 0 { self.items.len() as i64 + i } else { i };
+        self.items.get(usize::try_from(i).ok()?).map(to_mj)
+    }
+
+    fn enumerate(self: &Arc<Self>) -> Enumerator {
+        Enumerator::Seq(self.items.len())
+    }
+
+    fn render(self: &Arc<Self>, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&stringify(&self.drop))
     }
 }
 
@@ -52,6 +96,9 @@ pub fn from_mj(v: &Value) -> LValue {
     use minijinja::value::ValueKind as K;
     if let Some(lq) = v.downcast_object_ref::<Lq>() {
         return lq.0.clone();
+    }
+    if let Some(list) = v.downcast_object_ref::<LqList>() {
+        return list.drop.clone();
     }
     if let Some(img) = v.downcast_object_ref::<Link>() {
         return LValue::from(img.url.clone());

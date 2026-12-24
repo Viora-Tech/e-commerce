@@ -17,7 +17,7 @@
 use super::env::{RenderRt, RT_KEY};
 use super::front_matter::{SettingField, SettingValue};
 use super::theme::{file_error, section_template, SectionTheme};
-use super::values::{num, to_mj, Link, Lq};
+use super::values::{num, to_mj, Link};
 use crate::liquid::error::{Error, Result};
 use crate::liquid::srcset::honest_srcsets;
 use crate::liquid::tags::shopify::escape_attr;
@@ -62,6 +62,11 @@ impl Object for Scope {
         keys.extend(self.globals.keys().map(|k| Value::from(k.clone())));
         Enumerator::Values(keys)
     }
+}
+
+/// A map value from (key, value) pairs.
+fn map(pairs: Vec<(String, Value)>) -> Value {
+    Value::from(pairs.into_iter().collect::<std::collections::BTreeMap<String, Value>>())
 }
 
 /// The Liquid setting type whose drop a picker setting gets from the page data.
@@ -150,17 +155,70 @@ fn block_value(page: &PageRender, theme: &SectionTheme, kind: &str, b: &BlockInp
         settings.push((f.key.clone(), v.clone()));
         pairs.push((f.key.clone(), v));
     }
-    pairs.push(("settings".into(), Value::from_iter(settings)));
+    pairs.push(("settings".into(), map(settings)));
     pairs.push(("id".into(), Value::from(b.id.clone())));
     pairs.push(("type".into(), Value::from(b.kind.clone())));
     pairs.push(("attrs".into(), Value::from_safe_string(format!("data-block-id=\"{}\"", escape_attr(&b.id)))));
-    Value::from_iter(pairs)
+    map(pairs)
+}
+
+/// A converted Shopify section (its `.liquid` file, with the `{% schema %}`, is still in the
+/// theme): settings and blocks typed exactly as the Liquid path types them (`section_object`:
+/// Shopify setting types, defaults, resource drops), so a converted file draws what the Liquid one
+/// drew. Each setting by name, `section`, and `blocks` with `attrs` (= `shopify_attributes`).
+fn converted_locals(page: &PageRender, section: &SectionInput, out: &mut HashMap<String, Value>) {
+    let obj = page.section_object(section);
+    if let Some(LValue::Object(settings)) = obj.get("settings") {
+        for (k, v) in settings.iter() {
+            out.insert(k.to_string(), to_mj(v));
+        }
+    }
+    let blocks: Vec<Value> = match obj.get("blocks") {
+        Some(LValue::Array(list)) => list.iter().map(converted_block).collect(),
+        _ => Vec::new(),
+    };
+    let mut sec = obj.clone();
+    sec.insert("type", LValue::from(section.kind.as_str()));
+    out.insert("section".into(), to_mj(&LValue::from(sec)));
+    out.insert("blocks".into(), Value::from(blocks));
+}
+
+/// A Liquid block object (`section_blocks`) as the template's block: its settings by name next to
+/// `id`, `type`, `settings`, `attrs` and its own `blocks`.
+fn converted_block(b: &LValue) -> Value {
+    let mut pairs: Vec<(String, Value)> = Vec::new();
+    if let Some(LValue::Object(settings)) = field(b, "settings") {
+        for (k, v) in settings.iter() {
+            pairs.push((k.to_string(), to_mj(v)));
+        }
+    }
+    if let LValue::Object(o) = b {
+        for (k, v) in o.iter() {
+            if k.as_ref() == "blocks" {
+                let inner: Vec<Value> = match v {
+                    LValue::Array(list) => list.iter().map(converted_block).collect(),
+                    _ => Vec::new(),
+                };
+                pairs.push(("blocks".into(), Value::from(inner)));
+            } else {
+                pairs.push((k.to_string(), to_mj(v)));
+            }
+        }
+    }
+    let attrs = field(b, "shopify_attributes").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    pairs.push(("attrs".into(), Value::from_safe_string(attrs)));
+    map(pairs)
 }
 
 /// The section's variables (settings by name, `blocks`, `section`, the runtime handle).
 fn locals(page: &PageRender, theme: &SectionTheme, section: &SectionInput, props: &LValue, rt: &Arc<RenderRt>) -> HashMap<String, Value> {
-    let def = &theme.sections[&section.kind];
     let mut out: HashMap<String, Value> = HashMap::new();
+    out.insert(RT_KEY.into(), Value::from_dyn_object(rt.clone()));
+    if page.bundle.sections.contains_key(&section.kind) {
+        converted_locals(page, section, &mut out);
+        return out;
+    }
+    let def = &theme.sections[&section.kind];
     let mut settings: Vec<(String, Value)> = Vec::new();
     for f in &def.schema.settings {
         let v = typed_setting(page, f, field(props, &setting_prop_key(&f.key)));
@@ -172,16 +230,15 @@ fn locals(page: &PageRender, theme: &SectionTheme, section: &SectionInput, props
     out.insert("blocks".into(), Value::from(blocks));
     out.insert(
         "section".into(),
-        Value::from_iter([
+        map(vec![
             ("id".to_string(), Value::from(section.id.clone())),
             ("type".to_string(), Value::from(section.kind.clone())),
             ("index".to_string(), Value::from(section.index + 1)),
             ("index0".to_string(), Value::from(section.index)),
             ("location".to_string(), Value::from(section.location.clone())),
-            ("settings".to_string(), Value::from_iter(settings)),
+            ("settings".to_string(), map(settings)),
         ]),
     );
-    out.insert(RT_KEY.into(), Value::from_dyn_object(rt.clone()));
     out
 }
 
@@ -236,7 +293,7 @@ pub async fn section_complete(page: &Arc<PageRender>, theme: &SectionTheme, sect
         Err(e) => {
             trace.failed = true;
             eprintln!("jinja section: {e}");
-            failed_comment(&section.kind, &e.to_string())
+            failed_comment(&section.kind, &e.message)
         }
     };
     page.note(RenderTrace { failed: trace.failed, ..Default::default() });
@@ -291,7 +348,18 @@ pub fn page_head(bundle: &ThemeBundle, theme: &SectionTheme, kinds: &[&str]) -> 
     out
 }
 
-/// A Liquid value as a MiniJinja value (tests).
-pub fn lq(v: LValue) -> Value {
-    Value::from_object(Lq(v))
+/// The page hook (`render/mod.rs` `render_group`): a template item whose section has a
+/// `.section` file is drawn here — (wrapper, output); None leaves it to the Liquid path.
+pub async fn draw(page: &Arc<PageRender>, section: &SectionInput, props: &LValue, location: &str, data: &dyn PassData) -> Option<((String, String, String), SectionOut)> {
+    let theme = super::theme::for_bundle(&page.bundle).filter(|t| t.has(&section.kind))?;
+    let shopify = crate::liquid::theme::render::section_wrapper(&page.bundle, &section.id, &section.kind, location);
+    let wrap = wrapper(&page.bundle, shopify, &section.id, &theme.sections[&section.kind].scope);
+    Some((wrap, section_complete(page, &theme, section, props, data).await))
+}
+
+/// `page_head` for a page's template items (`LiquidSection` items, in order).
+pub fn page_head_for(bundle: &ThemeBundle, items: &[&serde_json::Value]) -> String {
+    let Some(theme) = super::theme::for_bundle(bundle) else { return String::new() };
+    let kinds: Vec<&str> = items.iter().filter_map(|i| i.pointer("/props/sectionType").and_then(|k| k.as_str())).collect();
+    page_head(bundle, &theme, &kinds)
 }

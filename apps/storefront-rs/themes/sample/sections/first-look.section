@@ -1,0 +1,16 @@
+---
+name: Hero
+settings:
+  heading: text = "New arrivals"
+  image: image
+  button: link
+---
+<section class="hero">
+  <img src="{{ image.size(1600) }}" alt="{{ image.alt }}">
+  <h1>{{ heading }}</h1>
+  {% if button %}<a class="btn" href="{{ button.url }}">{{ button.label }}</a>{% endif %}
+</section>
+
+<style>
+  .hero { display: grid; gap: 1rem; }
+</style>

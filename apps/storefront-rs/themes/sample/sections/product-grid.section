@@ -1,0 +1,26 @@
+---
+name: Product grid
+settings:
+  heading: text = "Best sellers"
+  collection: collection = "all"
+  count: range(2..12) = 8, label "Products to show"
+  columns: select(2, 3, 4) = 4
+  featured: product, info "Shown first, bigger"
+---
+<section class="grid-section">
+  <h2>{{ heading }}</h2>
+  <div class="grid" style="--columns: {{ columns }}">
+    {% if featured %}
+      <div class="grid__featured">{% include "product-card" with featured %}</div>
+    {% endif %}
+    {% for product in collection.products.first(count) %}
+      {% include "product-card" with product %}
+    {% endfor %}
+  </div>
+</section>
+
+<style>
+  .grid { display: grid; gap: 1rem; grid-template-columns: repeat(var(--columns), 1fr); }
+  .grid__featured { grid-column: span 2; }
+  @media (max-width: 48rem) { .grid { grid-template-columns: repeat(2, 1fr); } }
+</style>
