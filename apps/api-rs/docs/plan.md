@@ -94,8 +94,8 @@ What the 377 cover, on top of the first 154:
   pre-order fixtures + unknown id; `dashboard.tiles/todos/summaryExtras`.
 - Writes, same call through TS then Rust on the same row (row restored in between): output, row,
   outbox events and activity row: `customers.update` 4 cases, `products.update` 5 cases; every
-  fallback case (consent, taken email, GSTIN to check, new phone, bad email, handle change,
-  rename while automatic collections exist, bad handle) checked to write nothing in Rust.
+  fallback case (taken email, new phone, bad email, bad handle) checked to write nothing in
+  Rust. Consent, GSTIN, handle changes and renames with automatic collections: `write_parity.ts`.
 
 Night of 24 Dec, new sections (run alone with `PARITY_ONLY=<name>`):
 
@@ -128,7 +128,31 @@ Night of 24 Dec, new sections (run alone with `PARITY_ONLY=<name>`):
 | `reportBuilders` | 191/191 | `analytics.report`: all 36 reports x 4 ranges (compare previous/year/none, today) on real data, then fixtures (UTM channels, discount uses, RTO/delivered/in-transit shipments on two couriers, monthly expenses, costs on three selling variants for profit and payback), admin and staff. Rows tied on the sort column are compared in key order: TS's order for ties follows the query plan |
 | `segments` | 6/6 | `customers.segments` |
 | `orderGet` | 143/143 | now also 8 split-parcel orders (Ship together, pre-order and short stock, customer told, one shipped, different couriers) and 8 foreign-currency payments (settled, actual fee with/without GST, rate card, COD, failed) |
-| full run, `commerce_apirs` | **1562/1562** | everything, DB the same after (with the new report, part-shipping, foreign-payment and segment cases) |
+| full run, `commerce_apirs` | **1566/1566** | everything, DB the same after (with the new report, part-shipping, foreign-payment and segment cases, and two refused-GSTIN cases) |
+| `write_parity.ts` (two copies) | **34/34** | the simple writes below, TS on one copy and Rust on another, rows of every touched table + answers compared, other tables fingerprinted, both copies dropped |
+
+Simple writes, 25 Dec (`tools/write_parity.ts`): `CREATE DATABASE … TEMPLATE commerce_apirs`
+twice, the same fixtures in both, TS writes on one copy and api-rs on the other, then the
+answers and the rows of product, customer, collection, navigation_menu, collection_product,
+url_redirect, outbox_event, store_activity, marketing_consent_event and privacy_audit_event are
+compared (new ids and fresh timestamps masked); every other table is hashed on both copies.
+`commerce_apirs` itself is never written by it (the privacy trail is append-only, so these
+writes could not be put back there). A Rust fallback is replayed through TS on the Rust copy so
+the copies stay comparable, and must leave the rows as they were.
+- Automatic-collection re-sync (`collection_sync.rs`, core `syncAutomaticCollections` +
+  `rules.ts`): 11 fixture collections over every field and operator (any/all, blank values,
+  `neq` on blank, ₹ and comma prices, `1.2.3`, unknown field), 8 `products.update` renames /
+  vendor / type changes, unreadable rules (JSON null) → fallback before any write.
+- Handle change (`handle_change.rs`, core `onHandleChange`): redirect from the old path,
+  chains pointing at it follow, the redirect from the new path dropped, menu items at every
+  level follow; mixed-case old handle; back to an earlier handle (existing redirect updated).
+  Fallbacks: a taken handle (TS crashes with a 500, issue #1913), an old handle with escapes or
+  other characters TS's path rules would change.
+- GSTIN (`validateGstin`): blank/null clear, shape / state / checksum errors (same 400 and
+  message), valid lower case with spaces stored upper case.
+- Consent writer (`setMarketingConsent`, email, source admin, staff actor): grant, grant again
+  (nothing), withdraw, yes over an old unsubscribe, with tags and GSTIN, erased customer,
+  unknown customer; consent event, `customer.subscribed` event and privacy trail rows compared.
 
 Lessons from these runs:
 - postgres-js sends timestamps through JS `Date` and drops microseconds: restore a row's
@@ -157,12 +181,11 @@ products; they run on the copy only).
   installed app bar / last-used read not copied, an Approvals row whose permission only the
   undo registry knows (non-owner approvers), an unknown plan id.
 
-- `customers.update`: `acceptsMarketing` (consent history), a new phone (lenientPhone +
-  encryption), a non-blank GSTIN (validateGstin), a taken email (CONFLICT), an email Rust is not
-  sure Zod takes.
-- `products.update`: a handle change (redirects, menus), title/vendor/type while the store has
-  automatic collections (re-sync), so in practice on Waimers only status, serials and same-handle
-  edits are Rust's today.
+- `customers.update`: a new phone (lenientPhone + encryption), a taken email (CONFLICT), an
+  email Rust is not sure Zod takes.
+- `products.update`: a handle another product has (TS 500, #1913), an old handle TS's redirect
+  path rules would change (escapes, `/`, `?`, non-ASCII), a menu TS could not walk or with
+  non-integer numbers, automatic-collection rules TS cannot read.
 - Any call without `SETTINGS_SECRET` in api-rs for the phone-reading procedures.
 - Without `REDIS_URL`: `dashboard.summary`, `dashboard.charts`, `analytics.live`.
 - `orders.listPage` app actions: an app that decides "set up" itself (`setupState`): none today.
@@ -187,8 +210,8 @@ products; they run on the copy only).
    shipping in `part_shipping.rs`, foreign payments via `profit.rs` `payment_received`).
    `analytics.checkoutDropOff`
    waits on issue #1912 (TS logs it as a change, so every view writes an activity row).
-3. More simple writes: automatic-collection re-sync in Rust (unlocks renames), handle change with
-   redirects, GSTIN check, consent writer.
+3. Done 25 Dec: simple writes (automatic-collection re-sync, handle change with redirects and
+   menus, GSTIN check, consent writer), checked on two DB copies by `tools/write_parity.ts`.
 5. Tier 4 money writes: not started; shadow mode first (TS and Rust on fresh fixtures, rows compared).
 6. Production: Dockerfile + health, deploy wiring (owner decision), `API_RS_PATHS` rollout.
 

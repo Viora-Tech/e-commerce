@@ -599,9 +599,12 @@ async function editChecks(who: Who, limited: Who, storeId: string, custIds: stri
   await one('customers.update email, clear phone + gstin', 'customers.update', 'customer', c1 as string, { id: c1, email: 'Parity.New@Parity.Test', phone: null, gstin: '  ', businessName: ' Asha Traders ' })
   await one('customers.update same tags (no tags event)', 'customers.update', 'customer', c2 as string, { id: c2, tags: ['PARITY-CUST', 'even'], name: null })
   await one('customers.update unknown customer', 'customers.update', 'customer', '01a291d0-7db4-7741-8351-91fff6736828', { id: '01a291d0-7db4-7741-8351-91fff6736828', note: 'x' })
-  await one('customers.update marketing consent', 'customers.update', 'customer', c0 as string, { id: c0, acceptsMarketing: true }, true)
+  // Consent, a real GSTIN, handle changes and the automatic-collection re-sync write rows that
+  // cannot be put back here (the privacy trail is append-only): write_parity.ts checks them on
+  // two throwaway copies. A GSTIN that fails the check writes nothing, so it stays here.
   await one('customers.update taken email', 'customers.update', 'customer', c0 as string, { id: c0, email: 'p1@parity.test' }, true)
-  await one('customers.update real gstin', 'customers.update', 'customer', c0 as string, { id: c0, gstin: '27AAAAA0000A1Z5' }, true)
+  await one('customers.update gstin shape refused', 'customers.update', 'customer', c0 as string, { id: c0, gstin: 'ABC123' })
+  await one('customers.update gstin state refused', 'customers.update', 'customer', c0 as string, { id: c0, gstin: '25AAAAA0000A1Z5' })
   await one('customers.update new phone', 'customers.update', 'customer', c0 as string, { id: c0, phone: '98765 00000' }, true)
   await one('customers.update bad email', 'customers.update', 'customer', c0 as string, { id: c0, email: 'not-an-email' }, true)
   const [p0, p1] = prodIds
@@ -610,8 +613,6 @@ async function editChecks(who: Who, limited: Who, storeId: string, custIds: stri
   await one('products.update serials, same handle', 'products.update', 'product', p1 as string, { id: p1, trackSerials: true, handle: ` ${h1?.handle} ` })
   await one('products.update archive', 'products.update', 'product', p0 as string, { id: p0, status: 'archived' })
   await one('products.update unknown product', 'products.update', 'product', '01a291d0-7db4-7741-8351-91fff6736828', { id: '01a291d0-7db4-7741-8351-91fff6736828', status: 'draft' })
-  await one('products.update title with automatic collections', 'products.update', 'product', p0 as string, { id: p0, title: 'New title' }, true)
-  await one('products.update new handle', 'products.update', 'product', p0 as string, { id: p0, handle: 'parity-new-handle' }, true)
   await one('products.update bad handle', 'products.update', 'product', p0 as string, { id: p0, handle: 'Bad Handle' }, true)
   // With no automatic collections the name, vendor and type edits are Rust's too.
   const autos = await owner`select id from collection where store_id = ${storeId} and kind = 'automatic'`

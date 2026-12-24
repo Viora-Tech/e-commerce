@@ -89,14 +89,14 @@ export const PORTED: Record<string, { tables: string; effects: string; parity: s
   'dashboard.todos': P('store', R, '1/1 + 4 roles (TS wrote an activity row: #1909)'),
   'dashboard.summaryExtras': P('order, payment, inventory_level, variant, product', R, '1/1'),
   'customers.update': P(
-    'customer (w), outbox_event (w), store_activity (w)',
-    'customer row; customer.tags_changed + customer.updated events; activity row. Consent, a new phone, a GSTIN to check, a taken email → fallback',
-    '4 cases x (output, row, outbox, activity) + 5 fallbacks writing nothing + role refusal',
+    'customer (w), marketing_consent_event (w), privacy_audit_event (w), outbox_event (w), store_activity (w)',
+    'customer row; GSTIN checked like validateGstin (400 + message); email consent through the consent writer (event, customer.subscribed, privacy trail); customer.tags_changed + customer.updated events; activity row. A new phone, a taken email → fallback',
+    '4 cases + 2 refused GSTINs x (output, row, outbox, activity) + 4 fallbacks writing nothing + role refusal; write_parity.ts: 8 GSTIN + 9 consent cases on two DB copies',
   ),
   'products.update': P(
-    'product (w), collection (r), outbox_event (w), store_activity (w)',
-    'product row; catalog.products_changed, product.updated, product.published events; activity row. Handle change, or title/vendor/type with automatic collections → fallback',
-    '5 cases x (output, row, outbox, activity) + 3 fallbacks writing nothing',
+    'product (w), collection (r), collection_product (w), url_redirect (w), navigation_menu (w), variant (r), inventory_level (r), outbox_event (w), store_activity (w)',
+    'product row; handle change: redirects + menus (onHandleChange); title/vendor/type: automatic collections re-synced; catalog.products_changed, product.updated, product.published events; activity row. Taken handle (#1913), unusual old handle, unreadable rules → fallback',
+    '5 cases x (output, row, outbox, activity) + 1 fallback writing nothing; write_parity.ts: 9 re-sync + 8 handle cases on two DB copies',
   ),
   'orders.addNote': P(
     'order (r), order_note (w), store_activity (w)',

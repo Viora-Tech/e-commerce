@@ -19,8 +19,16 @@ Branch `rust-move` only (not dev or main). Nothing calls api-rs unless `API_RS_U
 - Kept on TS: a store with no plan row yet (TS creates it), apps that decide "set up" from
   saved settings (Umami, Search Console, Meilisearch, Chatwoot, GrowthBook, Social), rare
   Approvals rows.
-- Parity `apps/api-rs/tools/parity.ts`: full run 1562/1562 on the `commerce_apirs` copy; every
+- Simple writes in Rust (later on 25 Dec): `products.update` now also changes the handle
+  (redirect from the old link, menus follow) and re-syncs automatic collections after a
+  rename / vendor / type change; `customers.update` checks a GSTIN like checkout and records
+  email marketing consent through the consent writer (history + privacy trail). Checked by a
+  new tool, `apps/api-rs/tools/write_parity.ts`: TS writes on one throwaway copy of
+  `commerce_apirs`, Rust on another, rows and answers compared, both copies dropped (34/34).
+- Parity `apps/api-rs/tools/parity.ts`: full run 1566/1566 on the `commerce_apirs` copy; every
   fixture removed after (checked with `tools/dbcheck.ts`).
+- TS bug filed: #1913, `products.update` with a handle another product has crashes with a 500
+  that shows the failed SQL. api-rs hands that case to TS.
 - TS bug filed: #1912, `analytics.checkoutDropOff` is classed as a change, so every view writes
   an activity row and it could wait in Approvals. api-rs leaves it on TS for now.
 - Also: the SEO handling days (`handlingMinDays`/`handlingMaxDays`) are now in api-rs's copy of

@@ -32,6 +32,8 @@ mod part_shipping;
 mod report_profit;
 mod zodish;
 mod writes;
+mod collection_sync;
+mod handle_change;
 
 use crate::rpc::{Out, RpcError, V};
 use crate::Ctx;
@@ -313,6 +315,11 @@ pub async fn query_c(ctx: &Ctx<'_>, sql: &str, p: &[&(dyn tokio_postgres::types:
 pub async fn query_one_c(ctx: &Ctx<'_>, sql: &str, p: &[&(dyn tokio_postgres::types::ToSql + Sync)]) -> R<Row> {
     let st = ctx.tx.prepare_cached(sql).await.map_err(db_err)?;
     ctx.tx.query_one(&st, p).await.map_err(db_err)
+}
+/// `execute` through the statement cache.
+pub async fn exec_c(ctx: &Ctx<'_>, sql: &str, p: &[&(dyn tokio_postgres::types::ToSql + Sync)]) -> R<u64> {
+    let st = ctx.tx.prepare_cached(sql).await.map_err(db_err)?;
+    ctx.tx.execute(&st, p).await.map_err(db_err)
 }
 /// `query_opt` through the statement cache.
 pub async fn query_opt_c(ctx: &Ctx<'_>, sql: &str, p: &[&(dyn tokio_postgres::types::ToSql + Sync)]) -> R<Option<Row>> {

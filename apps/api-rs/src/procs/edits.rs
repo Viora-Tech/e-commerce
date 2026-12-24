@@ -1,9 +1,10 @@
-//! Simple field edits: `customers.update` (name, email, note, tags, business name, clearing the
-//! phone or GSTIN) and `products.update` (title, handle kept, vendor, type, status, serials), each
-//! with the outbox events and the activity row TS writes. Anything with more behind it falls
-//! back before or instead of committing: marketing consent, a new phone, a GSTIN to check, a
-//! taken email, a handle change (redirects), a name/type/vendor change while the store has
-//! automatic collections.
+//! Simple field edits: `customers.update` (name, email, note, tags, business name, GSTIN
+//! checked like `validateGstin`, clearing the phone, email marketing consent through the consent
+//! writer) and `products.update` (title, handle with its redirects and menus, vendor, type,
+//! status, serials, then the automatic collections re-sync), each with the outbox events and the
+//! activity row TS writes. What falls back, before any write: a new phone, a taken email, a
+//! taken handle, an old handle or menu TS's path rules would treat differently, rules TS cannot
+//! read.
 use super::customers::CUSTOMER_COLS;
 use super::input::str_item;
 use super::products::PRODUCT_COLS;
@@ -46,18 +47,18 @@ fn zod_email(s: &str) -> bool {
 }
 
 async fn outbox(ctx: &Ctx<'_>, kind: &str, payload: Value) -> R<()> {
-    ctx.tx
-        .execute(
-            &format!(r#"insert into "outbox_event" ("id", "store_id", "type", "payload") values ({NEW_ID_SQL}, $1, $2, $3)"#),
-            &[&ctx.scope.member.store_id, &kind, &payload],
-        )
-        .await
-        .map_err(db_err)?;
+    super::exec_c(
+        ctx,
+        // rust-api-ok: NEW_ID_SQL is a fixed fragment
+        &format!(r#"insert into "outbox_event" ("id", "store_id", "type", "payload") values ({NEW_ID_SQL}, $1, $2, $3)"#),
+        &[&ctx.scope.member.store_id, &kind, &payload],
+    )
+    .await?;
     Ok(())
 }
 
 /// `new Date()` as Drizzle sends it: milliseconds.
-fn now_ms() -> chrono::DateTime<chrono::Utc> {
+pub(super) fn now_ms() -> chrono::DateTime<chrono::Utc> {
     let n = chrono::Utc::now();
     chrono::DateTime::from_timestamp_millis(n.timestamp_millis()).unwrap_or(n)
 }
@@ -71,9 +72,7 @@ fn set_sql(sets: &Sets, first: usize) -> String {
 pub async fn update_customer(ctx: &Ctx<'_>, i: In) -> R<V> {
     i.object(false)?;
     let id = uuid::Uuid::parse_str(&i.uuid("id")?).map_err(|_| bad_input("id"))?;
-    if i.raw().get("acceptsMarketing").is_some() {
-        return Err(bad_input("acceptsMarketing goes through the consent writer (TS)"));
-    }
+    let accepts = i.opt_bool("acceptsMarketing")?;
     let Some(_) = ctx.keys.current.as_deref() else { return Err(bad_input("no SETTINGS_SECRET")) };
     let name = nullable_str(&i, "name", true, 0, 200)?;
     let email = match i.raw().get("email") {
@@ -90,11 +89,12 @@ pub async fn update_customer(ctx: &Ctx<'_>, i: In) -> R<V> {
     };
     let tags = i.opt_arr("tags", 0, 50, str_item(1, 40))?;
     let note = nullable_str(&i, "note", true, 0, 2000)?;
-    let gstin = match nullable_str(&i, "gstin", true, 0, 20)? {
+    // `parseGstin`: blank clears, else `validateGstin` (refused after the taken-email check).
+    let gstin: Option<Result<Option<String>, &'static str>> = match nullable_str(&i, "gstin", true, 0, 20)? {
         None => None,
-        Some(None) => Some(()),
-        Some(Some(g)) if g.is_empty() => Some(()),
-        Some(Some(_)) => return Err(bad_input("gstin: checked by validateGstin (TS)")),
+        Some(None) => Some(Ok(None)),
+        Some(Some(g)) if js_trim(&g).is_empty() => Some(Ok(None)),
+        Some(Some(g)) => Some(validate_gstin(&g).map(Some)),
     };
     let business = nullable_str(&i, "businessName", true, 0, 120)?;
     if let Some(Some(e)) = &email {
@@ -111,6 +111,18 @@ pub async fn update_customer(ctx: &Ctx<'_>, i: In) -> R<V> {
                 return Err(bad_input("email taken: TS answers CONFLICT"));
             }
         }
+    }
+    let gstin = match gstin {
+        None => None,
+        Some(Ok(v)) => Some(v),
+        Some(Err(why)) => {
+            return Err(super::Out::Err(
+                crate::rpc::RpcError::new("BAD_REQUEST", 400, why).with_data(json!({ "field": "gstin" })),
+            ))
+        }
+    };
+    if let Some(granted) = accepts {
+        set_email_consent(ctx, id, granted).await?;
     }
     let mut sets: Sets = Vec::new();
     if let Some(v) = name {
@@ -129,8 +141,8 @@ pub async fn update_customer(ctx: &Ctx<'_>, i: In) -> R<V> {
         // `rest.businessName || null`
         sets.push(("business_name", Box::new(v.filter(|s| !s.is_empty()))));
     }
-    if gstin.is_some() {
-        sets.push(("gstin", Box::new(None::<String>)));
+    if let Some(v) = gstin {
+        sets.push(("gstin", Box::new(v)));
     }
     if phone.is_some() {
         sets.push(("phone", Box::new(None::<String>)));
@@ -139,11 +151,7 @@ pub async fn update_customer(ctx: &Ctx<'_>, i: In) -> R<V> {
     }
     sets.push(("updated_at", Box::new(now_ms())));
     let before: Option<Vec<String>> = if tags.is_some() {
-        ctx.tx
-            .query_opt(r#"select "tags" from "customer" where "customer"."id" = $1"#, &[&id])
-            .await
-            .map_err(db_err)?
-            .map(|r| r.get(0))
+        super::query_opt_c(ctx, r#"select "tags" from "customer" where "customer"."id" = $1"#, &[&id]).await?.map(|r| r.get(0))
     } else {
         None
     };
@@ -200,25 +208,23 @@ pub async fn update_product(ctx: &Ctx<'_>, i: In) -> R<V> {
     let status = i.opt_enum("status", &["draft", "active", "archived"])?;
     let serials = i.opt_bool("trackSerials")?;
     let tx = ctx.tx;
-    if title.is_some() || vendor.is_some() || ptype.is_some() {
-        let auto: i64 = tx
-            .query_one(r#"select count(*) from "collection" where "collection"."kind" = 'automatic'"#, &[])
-            .await
-            .map_err(db_err)?
-            .get(0);
-        if auto > 0 {
-            return Err(bad_input("automatic collections to re-sync (TS)"));
-        }
-    }
-    let before = tx
-        .query_opt(r#"select "handle", "status" from "product" where "product"."id" = $1"#, &[&id])
-        .await
-        .map_err(db_err)?;
+    // Read and checked before anything is written; re-synced after the update.
+    let rules = if title.is_some() || vendor.is_some() || ptype.is_some() {
+        Some(super::collection_sync::load_rules(ctx).await?)
+    } else {
+        None
+    };
+    let before = super::query_opt_c(ctx, r#"select "handle", "status" from "product" where "product"."id" = $1"#, &[&id]).await?;
     let before_handle: Option<String> = before.as_ref().map(|r| r.get(0));
     let before_status: Option<String> = before.as_ref().map(|r| r.get(1));
+    let mut moved = None;
     if let (Some(new), Some(old)) = (&handle, &before_handle) {
         if new != old {
-            return Err(bad_input("handle change leaves a redirect (TS)"));
+            let taken = super::query_opt_c(ctx, r#"select 1 from "product" where "product"."handle" = $1 and "product"."id" <> $2 limit 1"#, &[new, &id]).await?;
+            if taken.is_some() {
+                return Err(bad_input("handle taken: TS answers the unique-index error"));
+            }
+            moved = super::handle_change::plan(ctx, old, new).await?;
         }
     }
     let mut sets: Sets = Vec::new();
@@ -254,6 +260,9 @@ pub async fn update_product(ctx: &Ctx<'_>, i: In) -> R<V> {
     let out = match row {
         None => V::Null,
         Some(r) => {
+            if let Some(p) = &moved {
+                super::handle_change::apply(ctx, p).await?;
+            }
             let sid = id.to_string();
             outbox(ctx, "catalog.products_changed", json!({ "productIds": [sid] })).await?;
             outbox(ctx, "product.updated", json!({ "productId": sid })).await?;
@@ -262,9 +271,108 @@ pub async fn update_product(ctx: &Ctx<'_>, i: In) -> R<V> {
             if before.is_some() && live {
                 outbox(ctx, "product.published", json!({ "productId": sid })).await?;
             }
-            V::O(PRODUCT_COLS.iter().enumerate().map(|(n, (k, _))| (k.to_string(), cell(&r, n))).collect())
+            let row = V::O(PRODUCT_COLS.iter().enumerate().map(|(n, (k, _))| (k.to_string(), cell(&r, n))).collect());
+            if let Some(rules) = &rules {
+                super::collection_sync::sync(ctx, rules).await?;
+            }
+            row
         }
     };
     record_change(ctx, "products.update", &i, &out).await;
     Ok(out)
+}
+
+const GST_CODES: [&str; 36] = [
+    "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20",
+    "21", "22", "23", "24", "26", "27", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38",
+];
+
+/// `validateGstin`: shape, state code, check character; Err(the message TS shows).
+fn validate_gstin(raw: &str) -> Result<String, &'static str> {
+    let g = js_trim(raw).to_uppercase();
+    let shape = regex::Regex::new(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$").expect("gstin regex");
+    if !shape.is_match(&g) {
+        return Err("A GSTIN has 15 characters, like 06AAACW1234A1Z5");
+    }
+    if !GST_CODES.contains(&&g[..2]) {
+        return Err("The first two digits are not a GST state code");
+    }
+    const CHARSET: &[u8] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    let b = g.as_bytes();
+    let mut sum = 0usize;
+    for (i, c) in b[..14].iter().enumerate() {
+        let v = CHARSET.iter().position(|x| x == c).unwrap_or(0);
+        let p = v * if i % 2 == 0 { 1 } else { 2 };
+        sum += p / 36 + p % 36;
+    }
+    if CHARSET[(36 - sum % 36) % 36] != b[14] {
+        return Err("This GSTIN has a typo: its last character does not match the rest");
+    }
+    Ok(g)
+}
+
+/// `setMarketingConsent` for channel email, source admin, actor the signed-in staff member:
+/// nothing when unchanged (a yes over an unsubscribe still counts) or the customer is erased.
+async fn set_email_consent(ctx: &Ctx<'_>, id: uuid::Uuid, granted: bool) -> R<()> {
+    let Some(row) =
+        super::query_opt_c(ctx, r#"select "accepts_marketing", "anonymised_at", "unsubscribed_at" from "customer" where "customer"."id" = $1"#, &[&id]).await?
+    else {
+        return Ok(());
+    };
+    let current: bool = row.get(0);
+    let erased: Option<chrono::DateTime<chrono::Utc>> = row.get(1);
+    let unsubscribed: Option<chrono::DateTime<chrono::Utc>> = row.get(2);
+    if erased.is_some() || (current == granted && !(granted && unsubscribed.is_some())) {
+        return Ok(());
+    }
+    let at = now_ms();
+    if granted {
+        super::exec_c(
+            ctx,
+            r#"update "customer" set "accepts_marketing" = $1, "marketing_consent_at" = $2, "marketing_consent_source" = 'admin', "unsubscribed_at" = null, "updated_at" = $2 where "customer"."id" = $3"#,
+            &[&granted, &at, &id],
+        )
+        .await?;
+    } else {
+        super::exec_c(ctx, r#"update "customer" set "accepts_marketing" = $1, "updated_at" = $2 where "customer"."id" = $3"#, &[&granted, &at, &id]).await?;
+    }
+    let store = ctx.scope.member.store_id;
+    let actor = &ctx.session.user_id;
+    super::exec_c(
+        ctx,
+        &format!(
+            // rust-api-ok: NEW_ID_SQL is a fixed fragment
+            r#"insert into "marketing_consent_event" ("id", "store_id", "customer_id", "channel", "granted", "source", "actor_type", "actor_id", "created_at") values ({NEW_ID_SQL}, $1, $2, 'email', $3, 'admin', 'staff', $4, $5)"#
+        ),
+        &[&store, &id, &granted, actor, &at],
+    )
+    .await?;
+    if granted {
+        outbox(ctx, "customer.subscribed", json!({ "customerId": id.to_string() })).await?;
+    }
+    let label = if js_trim(&ctx.session.name).is_empty() { ctx.session.email.clone() } else { js_trim(&ctx.session.name).to_string() };
+    super::exec_c(
+        ctx,
+        &format!(
+            // rust-api-ok: NEW_ID_SQL is a fixed fragment
+            r#"insert into "privacy_audit_event" ("id", "store_id", "data_request_id", "customer_id", "actor_type", "actor_id", "actor_label", "action", "detail", "created_at") values ({NEW_ID_SQL}, $1, null, $2, 'staff', $3, $4, 'consent.changed', $5, $6)"#
+        ),
+        &[&store, &id, actor, &label, &json!({ "channel": "email", "granted": granted, "source": "admin" }), &at],
+    )
+    .await?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::validate_gstin;
+
+    #[test]
+    fn gstin_like_ts() {
+        let ok: Vec<char> = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ".chars().filter(|c| validate_gstin(&format!("27AAAAA0000A1Z{c}")).is_ok()).collect();
+        assert_eq!(ok.len(), 1);
+        assert_eq!(validate_gstin(&format!(" 27aaaaa0000a1z{} ", ok[0].to_ascii_lowercase())), Ok(format!("27AAAAA0000A1Z{}", ok[0])));
+        assert!(validate_gstin("ABC").unwrap_err().starts_with("A GSTIN has"));
+        assert!(validate_gstin("25AAAAA0000A1Z5").unwrap_err().starts_with("The first two"));
+    }
 }
