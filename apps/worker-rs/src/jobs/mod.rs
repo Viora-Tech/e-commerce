@@ -9,22 +9,30 @@ use std::sync::{Arc, Mutex};
 
 pub mod prune;
 pub mod store_credit;
+pub mod media_video;
 
 pub struct Ctx {
     pub pool: deadpool_postgres::Pool,
+    /// For jobs that add jobs to other queues (`Queue.add` from Rust).
+    pub redis: redis::aio::MultiplexedConnection,
+    /// BullMQ key prefix (`bull`); tests use their own.
+    pub prefix: String,
 }
 
 impl Ctx {
-    pub fn from_env() -> anyhow::Result<Ctx> {
+    pub async fn from_env() -> anyhow::Result<Ctx> {
         let url = std::env::var("DATABASE_URL").unwrap_or_else(|_| "postgres://app:app@localhost:5432/commerce".into());
         let size = std::env::var("POOL").ok().and_then(|p| p.parse().ok()).unwrap_or(4);
-        Ok(Ctx { pool: crate::db::pool(&url, size)? })
+        let redis_url = std::env::var("REDIS_URL").unwrap_or_else(|_| "redis://127.0.0.1:6379".into());
+        let redis = redis::Client::open(redis_url)?.get_multiplexed_async_connection().await?;
+        let prefix = std::env::var("BULL_PREFIX").ok().filter(|p| !p.is_empty()).unwrap_or_else(|| "bull".into());
+        Ok(Ctx { pool: crate::db::pool(&url, size)?, redis, prefix })
     }
 }
 
 /// Every sweep this build can run, by its TS sweep name.
 pub fn names() -> Vec<&'static str> {
-    vec!["api-activity-prune", "store-activity-prune", "automations-prune", "pixels-prune", "retention-prune", "store-credit-expiry"]
+    vec!["api-activity-prune", "store-activity-prune", "automations-prune", "pixels-prune", "retention-prune", "store-credit-expiry", "media-video-backfill"]
 }
 
 pub async fn run(ctx: &Ctx, name: &str) -> anyhow::Result<Json> {
@@ -35,6 +43,7 @@ pub async fn run(ctx: &Ctx, name: &str) -> anyhow::Result<Json> {
         "pixels-prune" => prune::pixels(ctx).await,
         "retention-prune" => prune::retention(ctx).await,
         "store-credit-expiry" => store_credit::run(ctx).await,
+        "media-video-backfill" => media_video::backfill(ctx).await,
         _ => anyhow::bail!("worker-rs has no sweep {name}"),
     }
 }

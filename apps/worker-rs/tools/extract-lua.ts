@@ -26,6 +26,7 @@ const NEEDED = [
   'updateJobScheduler',
   'addStandardJob',
   'addDelayedJob',
+  'addPrioritizedJob',
   'addJobScheduler',
   'removeJobScheduler',
   'getJobScheduler',

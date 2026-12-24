@@ -11,6 +11,7 @@
     "updateJobScheduler": 12,
     "addStandardJob": 9,
     "addDelayedJob": 6,
+    "addPrioritizedJob": 9,
     "addJobScheduler": 11,
     "removeJobScheduler": 3,
     "getJobScheduler": 1

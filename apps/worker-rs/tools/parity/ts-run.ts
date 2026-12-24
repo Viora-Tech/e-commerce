@@ -3,6 +3,8 @@
  * test database), and prints its result as JSON. Driven by tools/parity/run.py.
  *   DATABASE_URL=postgres://app:app@localhost:5432/commerce_test_wrs_ts bun ts-run.ts <sweep>
  */
+import { createRequire } from 'node:module'
+import { join } from 'node:path'
 import { createDb } from '../../../../packages/db/src/index.ts'
 
 const name = process.argv[2]
@@ -24,6 +26,20 @@ const sweeps: Record<string, () => Promise<unknown>> = {
     ),
   'store-credit-expiry': async () =>
     (await import('../../../worker/src/store-credit-expiry.ts')).createStoreCreditExpiry(db).run(),
+  'media-video-backfill': async () => {
+    const require = createRequire(join(import.meta.dir, '../../../../packages/queue/package.json'))
+    const { Queue } = require('bullmq') as typeof import('bullmq')
+    const IORedis = require('ioredis') as typeof import('ioredis').default
+    const prefix = process.env.BULL_PREFIX ?? ''
+    if (!prefix.startsWith('wrs')) throw new Error('test prefix only')
+    const connection = new IORedis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379', { maxRetriesPerRequest: null })
+    const queue = new Queue('{media}-video', { connection, prefix })
+    const { createVideoBackfill } = await import('../../../worker/src/media-video.ts')
+    const out = await createVideoBackfill(db, queue as never).run()
+    await queue.close()
+    connection.disconnect()
+    return out
+  },
   'retention-prune': async () =>
     (await import('../../../worker/src/retention.ts')).createRetentionPrune(db).run(),
 }

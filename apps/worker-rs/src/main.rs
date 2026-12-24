@@ -41,7 +41,7 @@ async fn main() -> anyhow::Result<()> {
         }
         "once" => {
             let name = args.get(2).ok_or_else(|| anyhow::anyhow!("usage: worker-rs once <sweep>"))?;
-            let ctx = jobs::Ctx::from_env()?;
+            let ctx = jobs::Ctx::from_env().await?;
             let out = jobs::run(&ctx, name).await?;
             println!("{}", serde_json::to_string(&out)?);
             Ok(())
@@ -55,7 +55,7 @@ async fn main() -> anyhow::Result<()> {
             serve(worker).await
         }
         "run" => {
-            let ctx = Arc::new(jobs::Ctx::from_env()?);
+            let ctx = Arc::new(jobs::Ctx::from_env().await?);
             let allow = jobs::allow_list(env("RUST_WORKER_JOBS").as_deref());
             println!("worker-rs: running sweeps {:?} from {SWEEPS_RS_QUEUE}", allow);
             let client = redis::Client::open(redis_url)?;

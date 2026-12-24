@@ -24,6 +24,7 @@ pub struct Scripts {
     pub update_job_scheduler: Script,
     pub add_standard_job: Script,
     pub add_delayed_job: Script,
+    pub add_prioritized_job: Script,
     pub add_job_scheduler: Script,
     pub remove_job_scheduler: Script,
 }
@@ -40,6 +41,7 @@ pub fn scripts() -> &'static Scripts {
         update_job_scheduler: Script::new(lua!("updateJobScheduler")),
         add_standard_job: Script::new(lua!("addStandardJob")),
         add_delayed_job: Script::new(lua!("addDelayedJob")),
+        add_prioritized_job: Script::new(lua!("addPrioritizedJob")),
         add_job_scheduler: Script::new(lua!("addJobScheduler")),
         remove_job_scheduler: Script::new(lua!("removeJobScheduler")),
     })
@@ -218,7 +220,7 @@ pub async fn update_job_scheduler(conn: &mut MultiplexedConnection, q: &Keys, sc
 
 /// `addStandardJob` / `addDelayedJob` (a `Queue.add` from Rust: used by jobs that fan out, and by
 /// tests). `opts_json` is the stored opts (BullMQ's `optsAsJSON`).
-pub async fn add_job(conn: &mut MultiplexedConnection, q: &Keys, name: &str, data_json: &str, job_id: Option<&str>, delay: i64, opts: &P) -> redis::RedisResult<Value> {
+pub async fn add_job(conn: &mut MultiplexedConnection, q: &Keys, name: &str, data_json: &str, job_id: Option<&str>, delay: i64, priority: i64, opts: &P) -> redis::RedisResult<Value> {
     let ts = now_ms();
     // BullMQ packs this list: [prefix, customId, name, timestamp, parentKey,
     // parentDependenciesKey, parent, repeatJobKey, deduplicationKey].
@@ -233,6 +235,10 @@ pub async fn add_job(conn: &mut MultiplexedConnection, q: &Keys, name: &str, dat
         P::Nil,
         P::Nil,
     ]);
+    if priority > 0 && delay <= 0 {
+        let keys = ["marker", "meta", "id", "prioritized", "delayed", "completed", "active", "events", "pc"].map(|t| q.k(t));
+        return run(conn, &scripts().add_prioritized_job, &keys, vec![A::B(pack(&list)), A::S(data_json.into()), A::B(pack(opts))]).await;
+    }
     if delay > 0 {
         let keys = ["marker", "meta", "id", "delayed", "completed", "events"].map(|t| q.k(t));
         run(conn, &scripts().add_delayed_job, &keys, vec![A::B(pack(&list)), A::S(data_json.into()), A::B(pack(opts))]).await
@@ -245,4 +251,29 @@ pub async fn add_job(conn: &mut MultiplexedConnection, q: &Keys, name: &str, dat
 pub async fn remove_job_scheduler(conn: &mut MultiplexedConnection, q: &Keys, scheduler_id: &str) -> redis::RedisResult<Value> {
     let keys = ["repeat", "delayed", "events"].map(|t| q.k(t));
     run(conn, &scripts().remove_job_scheduler, &keys, vec![A::S(scheduler_id.into()), A::S(q.k(""))]).await
+}
+
+/// The bullmq version the Lua copies come from (`lua/manifest.json`).
+pub const BULLMQ_VERSION: &str = "5.81.5";
+
+/// What a Node `Queue` writes to the queue's meta hash when it is created (`metaValues`): a
+/// producer in Rust does the same before its first add.
+pub async fn set_queue_meta(conn: &mut MultiplexedConnection, q: &Keys) -> redis::RedisResult<()> {
+    redis::cmd("HSET")
+        .arg(q.k("meta"))
+        .arg("opts.maxLenEvents")
+        .arg(10000)
+        .arg("version")
+        .arg(format!("bullmq:{BULLMQ_VERSION}"))
+        .query_async(conn)
+        .await
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn version_matches_lua_copies() {
+        let manifest = include_str!("../../lua/manifest.json");
+        assert!(manifest.contains(&format!("\"bullmq\": \"{}\"", super::BULLMQ_VERSION)));
+    }
 }

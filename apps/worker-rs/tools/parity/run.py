@@ -179,11 +179,25 @@ def fixtures():
         {"id": u("acc-3"), "store_id": S1, "customer_id": C3, "balance_paise": 600},
         {"id": u("acc-4"), "store_id": S2, "customer_id": C4, "balance_paise": 250},
     ]))
+    # Videos: two due (one per store), one too new, one already copied, one image.
+    med = lambda k, s, ct, created, compact=None: {"id": u(k), "store_id": s, "url": "https://x/" + k, "key": k, "content_type": ct, "created_at": created, "compact_size": compact}
+    sql.append(insert("media", [
+        med("vid-old", S1, "video/mp4", ago(hours=2)),
+        med("vid-mov", S1, "video/quicktime", ago(hours=3)),
+        med("vid-new", S1, "video/mp4", ago(hours=0)),
+        med("vid-done", S1, "video/mp4", ago(hours=5), 1234),
+        med("img", S1, "image/png", ago(hours=5)),
+        med("vid-s2", S2, "video/webm", ago(hours=1)),
+    ]))
     # Fixtures skip foreign keys and triggers (replica role) so each table can be seeded alone.
     return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
 
 
+# Sweeps that add jobs: the queue whose jobs are compared (TS and Rust under their own prefix).
+QUEUES = {"media-video-backfill": "{media}-video"}
+
 TABLES = {
+    "media-video-backfill": ["media"],
     "api-activity-prune": ["api_activity"],
     "store-activity-prune": ["store_activity"],
     "automations-prune": ["automation_run", "automation_step_run"],
@@ -238,10 +252,12 @@ def main():
         env = dict(os.environ)
         env["TZ"] = "UTC"  # the worker container's zone (setMonth in automations-prune)
         env["DATABASE_URL"] = f"postgres://app:app@localhost:5432/{DBS['ts']}"
+        env["BULL_PREFIX"] = "wrsts"
         ts = subprocess.run([shutil.which("bun") or "bun", os.path.join(HERE, "ts-run.ts"), sweep], cwd=ROOT, env=env, capture_output=True)
         if ts.returncode:
             raise SystemExit(f"TS {sweep} failed: {ts.stderr.decode()[-2000:]}")
         env["DATABASE_URL"] = f"postgres://app:app@localhost:5432/{DBS['rs']}"
+        env["BULL_PREFIX"] = "wrsrs"
         rs = subprocess.run([exe, "once", sweep], env=env, capture_output=True)
         if rs.returncode:
             raise SystemExit(f"Rust {sweep} failed: {rs.stderr.decode()[-2000:]}")
@@ -260,7 +276,19 @@ def main():
                 same_rows = False
                 al, bl = set(a.splitlines()), set(b.splitlines())
                 print(f"  {t}: only TS {sorted(al - bl)[:3]} only Rust {sorted(bl - al)[:3]}")
-        ok = same_rows and ts_out == rs_out
+        same_jobs = True
+        if sweep in QUEUES:
+            dumps = []
+            for prefix in ("wrsts", "wrsrs"):
+                d = subprocess.run([shutil.which("bun") or "bun", os.path.join(HERE, "redis-dump.ts"), prefix, QUEUES[sweep]], cwd=ROOT, capture_output=True)
+                dumps.append(json.loads(d.stdout.decode().strip() or "{}"))
+            same_jobs = dumps[0] == dumps[1]
+            changed.append(f"jobs {len([k for k in dumps[0] if k not in ('prioritized', 'wait', 'meta', 'marker', 'delayed')])} TS / {len([k for k in dumps[1] if k not in ('prioritized', 'wait', 'meta', 'marker', 'delayed')])} Rust {'same' if same_jobs else 'DIFFERENT'}")
+            if not same_jobs:
+                for k in sorted(set(dumps[0]) | set(dumps[1])):
+                    if dumps[0].get(k) != dumps[1].get(k):
+                        print(f"  {k}: TS {json.dumps(dumps[0].get(k))[:300]} Rust {json.dumps(dumps[1].get(k))[:300]}")
+        ok = same_rows and same_jobs and ts_out == rs_out
         failed += 0 if ok else 1
         print(f"{'SAME' if ok else 'DIFF'} {sweep}: result TS {json.dumps(ts_out)} Rust {json.dumps(rs_out)}; rows after: {', '.join(changed)}")
     for db in [*DBS.values(), BASE]:
