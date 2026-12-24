@@ -278,6 +278,9 @@ async function main() {
     ['customers.stats', undefined],
     ['customers.tags', undefined],
     ['inventory.locations', undefined],
+    ['dashboard.tiles', undefined],
+    ['dashboard.todos', undefined],
+    ['dashboard.summaryExtras', undefined],
   ]
   // Facet fixtures: names that sort differently byte-wise and by ICU, accents, case, digits,
   // blank and padded option names. Removed at the end.
@@ -338,7 +341,7 @@ async function main() {
   await compare('orders.stats [phone-app]', 'orders.stats', undefined, phone)
 
   // Allowed / denied per role, and the no-session cases.
-  const guardPaths = ['orders.list', 'orders.tiles', 'products.stats', 'products.list', 'customers.stats', 'customers.tags', 'inventory.locations']
+  const guardPaths = ['orders.list', 'orders.tiles', 'products.stats', 'products.list', 'customers.stats', 'customers.tags', 'inventory.locations', 'dashboard.tiles', 'dashboard.todos', 'customers.list', 'products.facets']
   for (const who of [...people.slice(1), noOrg, anon, forged])
     for (const p of guardPaths) await compare(`${p} [${who.label}]`, p, p.endsWith('.list') ? {} : undefined, who)
 

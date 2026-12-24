@@ -1,5 +1,6 @@
 //! The ported procedures: which ones, their guard, and how a row becomes the value TS returns.
 mod customers;
+mod home;
 mod input;
 mod inventory;
 mod orders;
@@ -47,6 +48,9 @@ pub const PORTED: &[(&str, Spec)] = &[
     ("products.list", read("products.read")),
     ("products.facets", read("products.read")),
     ("inventory.locations", read("inventory.read")),
+    ("dashboard.tiles", Spec { required: None, write: false }),
+    ("dashboard.todos", read("analytics.read")),
+    ("dashboard.summaryExtras", read("analytics.read")),
     ("customers.stats", read("customers.read")),
     ("customers.tags", read("customers.read")),
     ("customers.list", read("customers.read")),
@@ -74,6 +78,9 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
         "products.list" => product_list::list(ctx, In::new(input)).await,
         "products.facets" => products::facets(ctx).await,
         "inventory.locations" => inventory::locations(ctx).await,
+        "dashboard.tiles" => home::tiles(ctx).await,
+        "dashboard.todos" => home::todos(ctx).await,
+        "dashboard.summaryExtras" => home::summary_extras(ctx).await,
         "customers.stats" => customers::stats(ctx).await,
         "customers.tags" => customers::tags(ctx).await,
         "customers.list" => customers::list(ctx, In::new(input)).await,
