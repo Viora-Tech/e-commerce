@@ -17,7 +17,15 @@ import {
 } from '@commerce/core/consent'
 import { liquidShim } from '../../../storefront/src/lib/liquid-shim'
 import { islandScript } from '../../../storefront/src/lib/plain-html/islands'
+import { DEFAULT_INBOX_WIDGET, type InboxWidget } from '@commerce/core/inbox'
+import { CHAT_ICON_PATHS } from '../../../storefront/src/components/inbox/chat-icon'
+import { inboxChatContent } from '../../../storefront/src/data/inbox'
+import { LAUNCHER_BOTTOM, PHONE_EDGE, CHAT_ROOT_ATTR } from '../../../storefront/src/lib/launcher-lift'
+import { PHONE_QUERY } from '../../../storefront/src/lib/launcher-tuck'
+import { chatFontFamily } from '../../../storefront/src/lib/inbox-guard'
+import { chatLauncherHtml, chatModuleSpec } from '../../../storefront/src/lib/plain-html/chat-launcher'
 import { islandModuleUrl } from '../../../storefront/src/lib/plain-html/modules'
+import { PRIVATE_PREFIXES } from '../../../storefront/src/lib/tracking-paths'
 import { THEME_COMPAT_CSS } from '../../../storefront/src/lib/plain-html/theme-compat'
 import { revealConsentEarly } from '../../../storefront/src/lib/liquid-consent-reveal'
 
@@ -61,6 +69,9 @@ writeFileSync(
       maxAge: CONSENT_MAX_AGE,
       consentModule: islandModuleUrl('consent'),
       marketModule: islandModuleUrl('market'),
+      pixelsModule: islandModuleUrl('pixels'),
+      chatModule: islandModuleUrl('chat'),
+      chatwootModule: islandModuleUrl('chatwoot'),
       consentCopy: consentContent,
     },
     null,
@@ -70,4 +81,74 @@ writeFileSync(
 // The banner's copy exactly as `JSON.stringify` writes it (key order kept), spliced into the
 // island config by the Rust page.
 writeFileSync(join(out, 'consent-copy.json'), JSON.stringify(consentContent).replace(/</g, '\\u003c'))
+
+// The island apps' fixed parts (`islandScript`'s pixels, chat and market entries), each as the
+// exact JSON text `JSON.stringify` writes, so the Rust page can splice them in unchanged.
+const STORE = '@@RS_STORE@@'
+const BASE = '@@RS_BASE@@'
+const chatSpec = JSON.stringify(chatModuleSpec(DEFAULT_INBOX_WIDGET, STORE))
+const baseOf = (w: InboxWidget) => JSON.stringify(chatModuleSpec(w, STORE).config.base)
+if (chatSpec.split(JSON.stringify(STORE).slice(1, -1)).length !== 2) throw new Error('chat title marker not unique')
+// The market pop-up's words, per page language the copy knows (`marketSuggestionCopy`).
+const marketCopy = (locale: string) => {
+  const data = islandScript({
+    bannerVersion: 1,
+    region: 'open',
+    tracking: { ga4: '', gtm: '', metaPixel: '', googleAds: '' },
+    umami: null,
+    marketBanner: true,
+    locale,
+  })
+  const json = data.slice(data.indexOf('var c = ') + 8, data.indexOf(';\n  var nonce'))
+  const at = json.indexOf('"market":')
+  return json.slice(at + '"market":'.length, -1)
+}
+writeFileSync(
+  join(out, 'island-apps.json'),
+  `${JSON.stringify(
+    {
+      private: JSON.stringify(PRIVATE_PREFIXES),
+      chatSpec: chatSpec.replace(baseOf(DEFAULT_INBOX_WIDGET), JSON.stringify(BASE)),
+      market: { en: marketCopy('en'), hi: marketCopy('hi') },
+      launcher: {
+        bottom: LAUNCHER_BOTTOM,
+        phoneEdge: PHONE_EDGE,
+        phoneQuery: PHONE_QUERY,
+        root: CHAT_ROOT_ATTR,
+        fontInherit: chatFontFamily(true),
+        fontSystem: chatFontFamily(false),
+        open: inboxChatContent.open,
+        label: inboxChatContent.launcher,
+        icons: CHAT_ICON_PATHS,
+      },
+    },
+    null,
+    2,
+  )}\n`,
+)
+
+// Launcher cases for the Rust unit test (`chat_launcher_matches_next`): each widget and the
+// exact button Next draws for it.
+const W = DEFAULT_INBOX_WIDGET
+const widgets: InboxWidget[] = [
+  W,
+  { ...W, background: '#112233', textColour: '#ffffff' },
+  { ...W, invertActivator: true },
+  { ...W, invertActivator: true, background: '#000000' },
+  { ...W, activatorIcon: 'none' },
+  { ...W, activatorIcon: 'bubble', activatorLabel: 'Talk <to> "us" & co' },
+  { ...W, activatorIcon: 'help', horizontal: 'left', vertical: 'higher' },
+  { ...W, horizontal: 'center', vertical: 'highest', inheritFont: false },
+  { ...W, activatorIcon: 'none', activatorLabel: 'Help', horizontal: 'left' },
+  { ...W, activatorFontSize: 13, borderRadius: 7 },
+  { ...W, borderRadius: 0, activatorFontSize: 20, horizontal: 'center' },
+]
+writeFileSync(
+  join(out, 'chat-launcher-cases.json'),
+  `${JSON.stringify(
+    widgets.map((w) => ({ widget: w, html: chatLauncherHtml(w), base: chatModuleSpec(w, 'S').config.base })),
+    null,
+    1,
+  )}\n`,
+)
 console.log('wrote', out)

@@ -5,6 +5,9 @@
   "maxAge": 15552000,
   "consentModule": "/api/islands/consent.js?v=PaO_ecafRb",
   "marketModule": "/api/islands/market.js?v=wdKxzWcJBN",
+  "pixelsModule": "/api/islands/pixels.js?v=iI9X9WeT_o",
+  "chatModule": "/api/islands/chat.js?v=kQ-CVUMhdM",
+  "chatwootModule": "/api/islands/chatwoot.js?v=DqS7O0mpvc",
   "consentCopy": {
     "label": "Cookie consent",
     "heading": "Your privacy",

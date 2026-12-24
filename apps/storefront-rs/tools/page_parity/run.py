@@ -16,6 +16,9 @@ Next build ids, timestamps). When Next's page is plain, the whole documents are 
 Pages: home, 10 products, every collection with two sorts and page 2, /collections, /pages/home,
 three searches, the empty cart, a 404. Prints a table and writes `report.json` and each pair of
 differing sections to `<out>/diffs/`.
+
+The whole documents (head, scripts, body wrapper, island apps) are compared by `whole.py`, which
+puts the local database into states where Next sends plain pages.
 """
 
 import argparse
@@ -153,8 +156,8 @@ def main():
         ns, nh, nb, _ = fetch(NEXT, path)
         plain = nh.get("x-storefront-render") == "plain"
         rs, rh, rb, _ = fetch(RUST, path, HOST, unbundled=not plain)
-        rt = min(fetch(RUST, path, HOST)[3] for _ in range(a.repeat))
-        nt = min(fetch(NEXT, path)[3] for _ in range(a.repeat))
+        rt = min((fetch(RUST, path, HOST)[3] for _ in range(a.repeat)), default=0.0)
+        nt = min((fetch(NEXT, path)[3] for _ in range(a.repeat)), default=0.0)
         r_sec, n_sec = sections(norm(rb)), sections(norm(nb))
         ids = list(dict.fromkeys(list(r_sec) + list(n_sec)))
         same, diff, only_r, only_n = [], [], [], []

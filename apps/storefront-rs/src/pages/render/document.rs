@@ -5,7 +5,7 @@
 //! `ourFontsHref` (theme-fonts.ts), `fallbackHomeHeading` (home-heading.ts), `liquidShim`'s and
 //! `islandScript`'s configs (the scripts themselves are Next's exact output, `generated/`).
 
-use super::{html, Own};
+use super::{html, islands::IslandApps, Own};
 use crate::liquid::theme::bundle::ThemeBundle;
 use crate::liquid::theme::render::LayoutParts;
 use crate::liquid::value::Value;
@@ -141,6 +141,8 @@ pub struct Document<'a> {
     /// Parity runs: the theme's stylesheet links left as the sections wrote them, as on Next's
     /// React page (which bundles only the layout head).
     pub unbundled: bool,
+    /// The island apps (Inbox chat, Chatwoot, Pixels, Umami, the market pop-up).
+    pub apps: IslandApps,
 }
 
 struct Seo {
@@ -152,7 +154,7 @@ struct Seo {
 }
 
 /// `consentRegion` / `requestRegion`.
-fn region(pending: bool, regions: &str, country: Option<&str>) -> &'static str {
+pub(super) fn region(pending: bool, regions: &str, country: Option<&str>) -> &'static str {
     const REQUIRED: [&str; 32] = [
         "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI",
         "ES", "SE", "IS", "LI", "NO", "GB", "CH",
@@ -166,6 +168,30 @@ fn region(pending: bool, regions: &str, country: Option<&str>) -> &'static str {
     } else {
         "open"
     }
+}
+
+/// Settings › Customer privacy: (banner version, regions, message).
+pub(super) fn privacy(prefs: &Json) -> (u64, String, String) {
+    let c = prefs.get("customerPrivacy");
+    let version = c.and_then(|c| c.get("bannerVersion")).and_then(Json::as_u64).filter(|v| *v >= 1).unwrap_or(1);
+    let regions = c.and_then(|c| c.get("bannerRegions")).and_then(Json::as_str).filter(|r| *r == "everyone").unwrap_or("consent_required");
+    let message = c.and_then(|c| c.get("bannerMessage")).and_then(Json::as_str).map(str::trim).unwrap_or("");
+    (version, regions.to_string(), message.to_string())
+}
+
+/// The saved answer of the current banner version, and `effectiveConsent` (what counts).
+type Answer = Option<(bool, bool)>;
+fn consent_of(cookie: Option<&str>, version: u64, region: &str) -> (Answer, Answer) {
+    let stored = if region == "pending" { None } else { decode_consent(cookie) };
+    let current = stored.filter(|s| s.2 >= version).map(|s| (s.0, s.1));
+    let effective = if region == "open" { Some(stored.map(|s| (s.0, s.1)).unwrap_or((true, true))) } else { current };
+    (current, effective)
+}
+
+/// `analyticsAllowed`: the request's consent counts a yes to analytics.
+pub(super) fn analytics_allowed(prefs: &Json, pending: bool, country: Option<&str>, cookie: Option<&str>) -> bool {
+    let (version, regions, _) = privacy(prefs);
+    consent_of(cookie, version, region(pending, &regions, country)).1.is_some_and(|c| c.0)
 }
 
 /// `decodeConsent`: (analytics, marketing, version).
@@ -431,25 +457,19 @@ impl Document<'_> {
     }
 
     fn privacy(&self) -> (u64, String, String) {
-        let c = self.prefs.get("customerPrivacy");
-        let version = c.and_then(|c| c.get("bannerVersion")).and_then(Json::as_u64).filter(|v| *v >= 1).unwrap_or(1);
-        let regions = c.and_then(|c| c.get("bannerRegions")).and_then(Json::as_str).filter(|r| *r == "everyone").unwrap_or("consent_required");
-        let message = c.and_then(|c| c.get("bannerMessage")).and_then(Json::as_str).map(str::trim).unwrap_or("");
-        (version, regions.to_string(), message.to_string())
+        privacy(self.prefs)
     }
 
     /// `liquidShim({...shimConsentOf(...), prefix: ''})`.
     fn shim(&self, version: u64, region: &str) -> String {
-        let stored = if region == "pending" { None } else { decode_consent(self.consent_cookie) };
-        let current = stored.filter(|s| s.2 >= version).map(|s| (s.0, s.1));
-        let effective = if region == "open" { Some(stored.map(|s| (s.0, s.1)).unwrap_or((true, true))) } else { current };
+        let (current, effective) = consent_of(self.consent_cookie, version, region);
         let ask = region == "ask" && current.is_none();
         let (a, m) = effective.unwrap_or((false, false));
         let config = format!("{{\"askConsent\":{ask},\"consentPending\":{},\"granted\":{{\"analytics\":{a},\"marketing\":{m}}},\"prefix\":\"\"}}", region == "pending");
         SHIM.replacen(CONFIG_MARK, &config, 1)
     }
 
-    /// `islandScript`'s config (no island apps: those pages are skipped).
+    /// `islandScript`'s config.
     fn island(&self, version: u64, region: &str, message: &str) -> String {
         let p = self.prefs;
         let id = |ptr: &str| -> String {
@@ -467,7 +487,8 @@ impl Document<'_> {
             js(&format!("(function(w,d,s,l,i){{w[l]=w[l]||[];w[l].push({{'gtm.start':new Date().getTime(),event:'gtm.js'}});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;var n=d.querySelector('[nonce]');n&&j.setAttribute('nonce',n.nonce||n.getAttribute('nonce'));j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);}})(window,document,'script','dataLayer','{gtm}');"))
         };
         let pixel = s(p, "/tracking/metaPixel");
-        let meta = if pixel.is_empty() {
+        // With the Pixels app installed its pixels replace the legacy one, as on the React page.
+        let meta = if pixel.is_empty() || self.apps.pixels.is_some() {
             "null".into()
         } else {
             js(&format!("!function(f,b,e,v,n,t,s){{if(f.fbq)return;n=f.fbq=function(){{n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)}};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','{pixel}');fbq('track','PageView');"))
@@ -477,11 +498,22 @@ impl Document<'_> {
         } else {
             format!("{{\"src\":{},\"config\":{{\"copy\":{CONSENT_COPY},\"message\":{}}}}}", js(CONSENT_MODULE), js(message))
         };
+        let a = &self.apps;
+        let or_null = |v: &Option<String>| v.clone().unwrap_or_else(|| "null".into());
+        let pixels = match &a.pixels {
+            Some(list) if !list.is_empty() => super::islands::pixels_island(list, &a.pixel_ids),
+            _ => "null".into(),
+        };
+        // `experiments`: only a shopper GrowthBook assigns has any, and Rust hands those back.
         let config = format!(
-            "{{\"v\":{version},\"region\":{},\"fallback\":\"open\",\"regionTimeout\":3000,\"cookie\":\"wc_consent\",\"maxAge\":15552000,\"ga4\":{},\"ads\":{},\"gtm\":{gtm},\"meta\":{meta},\"umami\":null,\"pixels\":null,\"experiments\":null,\"chat\":null,\"chatwoot\":null,\"consentBanner\":{banner},\"market\":null}}",
+            "{{\"v\":{version},\"region\":{},\"fallback\":\"open\",\"regionTimeout\":3000,\"cookie\":\"wc_consent\",\"maxAge\":15552000,\"ga4\":{},\"ads\":{},\"gtm\":{gtm},\"meta\":{meta},\"umami\":{},\"pixels\":{pixels},\"experiments\":null,\"chat\":{},\"chatwoot\":{},\"consentBanner\":{banner},\"market\":{}}}",
             js(region),
             id("/tracking/ga4"),
             id("/tracking/googleAds"),
+            or_null(&a.umami),
+            or_null(&a.chat),
+            or_null(&a.chatwoot),
+            or_null(&a.market),
         );
         ISLANDS.replacen(CONFIG_MARK, &safe_json(&config), 1)
     }
@@ -527,6 +559,7 @@ impl Document<'_> {
             "</main>".into(),
             self.footer.clone(),
             l.after_footer.clone(),
+            self.apps.launcher.clone(),
             format!("<script{n}>{}</script>", self.island(version, region, &message)),
             "</body></html>".into(),
         ]

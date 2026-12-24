@@ -5,20 +5,22 @@
 //!
 //! A page either goes out whole, or comes back as a skip with the reason Next's plain route would
 //! give (`x-plain-skip-reason`), and Next draws it: one of our own sections in the template or
-//! groups, an app embed that is on, a widget only Next draws yet (Inbox chat, Chatwoot, Pixels,
-//! Umami, the market banner), a theme A/B test, a subfolder market.
+//! groups, an app embed that is on, a theme A/B test, a subfolder market. The island apps (Inbox
+//! chat, Chatwoot, Pixels, Umami, the market pop-up) are drawn as Next draws them (`islands.rs`),
+//! except two cases Rust hands back: `chatwoot-identity` and `experiments` (see there).
 //!
 //! Local parity runs only (`RS_ALLOW_UNSIGNED=1` and `RS_PAGES_FORCE=1`): the skip reasons are
 //! ignored, our own sections are left out, and the reasons go in `x-rs-ignored`, so a store whose
 //! Next page is not plain can still be compared section by section.
 //!
-//! Not ported yet (TODO): the island apps above, `attachImageMedia`'s video posters and small
+//! Not ported yet (TODO): `attachImageMedia`'s video posters and small
 //! copies on template settings (images it fills come from `SettingData::image`), and the shared
 //! page cache (the trace's TTL is sent as `x-rs-cache-ttl` for it).
 
 pub mod document;
 pub mod globals;
 pub mod html;
+pub mod islands;
 
 use crate::liquid::runtime::ThemeRuntime;
 use crate::liquid::theme::bundle::ThemeBundle;
@@ -80,9 +82,6 @@ const APP_EMBEDS: [(&str, &str, bool); 4] = [
     ("emi-pay-later", "emi-pay-later/Offers", false),
     ("reviews", "reviews/FloatingTab", false),
 ];
-
-/// Apps whose storefront widget only Next draws so far.
-const ISLAND_APPS: [&str; 4] = ["inbox", "chatwoot", "pixels", "umami"];
 
 /// What one request asks for, with what `main.rs` already resolved.
 pub struct PageRequest<'a> {
@@ -352,6 +351,8 @@ struct StoreRow {
     name: String,
     prefs: Json,
     apps: Vec<String>,
+    /// `store.apps` as parsed (`parseAppsSettings`), for the island apps.
+    parsed_apps: islands::Apps,
     email: Option<String>,
     phone: Option<String>,
 }
@@ -360,15 +361,12 @@ async fn store_row(tx: &Tx<'_>, store: Uuid) -> Result<Option<StoreRow>, AnyErr>
     let rows = tx.query("select name, preferences, apps, contact_email, contact_phone from store where id = $1", &[&store]).await?;
     Ok(rows.first().map(|r| {
         let apps: Option<Json> = r.get(2);
+        let parsed_apps = islands::Apps::parse(apps.as_ref());
         StoreRow {
             name: r.get(0),
             prefs: r.get::<_, Option<Json>>(1).unwrap_or(Json::Null),
-            apps: apps
-                .as_ref()
-                .and_then(|a| a.get("installed"))
-                .and_then(Json::as_array)
-                .map(|l| l.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
-                .unwrap_or_default(),
+            apps: parsed_apps.installed.clone(),
+            parsed_apps,
             email: r.get(3),
             phone: r.get(4),
         }
@@ -422,16 +420,19 @@ async fn render_in(
     if prefs.pointer("/delivery/plainHtml") != Some(&Json::Bool(true)) {
         skip!("switch-off");
     }
-    let suggest_market = prefs.pointer("/markets/suggestMarket").and_then(Json::as_bool).unwrap_or(true);
-    if suggest_market {
-        let n: i64 = tx.query("select count(*) from market where enabled", &[]).await?.first().map_or(0, |r| r.get(0));
-        if n > 1 {
-            skip!("market-banner");
-        }
-    }
-    if store.apps.iter().any(|a| ISLAND_APPS.contains(&a.as_str())) {
-        skip!("island-app");
-    }
+    // Our widgets, drawn by the island's modules (`parseMarketSettings`: a broken value is the default).
+    let suggest_market = match prefs.pointer("/markets") {
+        Some(Json::Object(m)) => match m.get("suggestMarket") {
+            None => true,
+            Some(Json::Bool(b)) => *b,
+            Some(_) => true,
+        },
+        _ => true,
+    };
+    let market_banner = suggest_market && tx.query("select count(*) from market where enabled", &[]).await?.first().map_or(0, |r| r.get::<_, i64>(0)) > 1;
+    let inbox_chat = islands::inbox_launcher(&store.parsed_apps);
+    // The Inbox app's chat wins over Chatwoot's, as on the React page.
+    let chatwoot = if inbox_chat.is_some() { None } else { islands::chatwoot(&store.parsed_apps) };
     let ab = tx
         .query(
             "select 1 from rollout r join rollout_change c on c.rollout_id = r.id and c.kind = 'theme' \
@@ -563,6 +564,30 @@ async fn render_in(
             }
         }
     }
+    // Chatwoot identifying a signed-in shopper, and a shopper GrowthBook may assign: Next's.
+    if chatwoot.as_ref().is_some_and(|c| c.identifies) && shopper.is_some() {
+        skip!("chatwoot-identity");
+    }
+    if islands::growthbook_connected(&store.parsed_apps)
+        && islands::test_visitor(cookie(req.headers, "wc_ab"), cookie(req.headers, "wc_vid"))
+        && document::analytics_allowed(prefs, header_str(req.headers, CONSENT_PENDING_HEADER) == Some("1"), header_str(req.headers, "cf-ipcountry"), cookie(req.headers, CONSENT_COOKIE))
+    {
+        skip!("experiments");
+    }
+    let (pixels, pixel_ids) = match islands::pixels(tx, &store.parsed_apps).await? {
+        Some((items, ids)) => (Some(items), ids),
+        None => (None, vec![]),
+    };
+    let lang = header_str(req.headers, "x-market-locale").unwrap_or("en");
+    let island_apps = islands::IslandApps {
+        umami: islands::umami(&store.parsed_apps),
+        pixels,
+        pixel_ids,
+        chat: inbox_chat.as_ref().map(|w| islands::chat_spec(w, &store.name)),
+        chatwoot: chatwoot.as_ref().map(islands::Chatwoot::island),
+        market: market_banner.then(|| islands::market_island(lang)),
+        launcher: inbox_chat.as_ref().map(islands::chat_launcher_html).unwrap_or_default(),
+    };
     let customer_value = json_value(&customer::drop(shopper.as_ref()));
     let loaded = Loaded {
         shop: &shop,
@@ -635,8 +660,9 @@ async fn render_in(
         consent_cookie: cookie(req.headers, CONSENT_COOKIE),
         consent_pending: header_str(req.headers, CONSENT_PENDING_HEADER) == Some("1"),
         country: header_str(req.headers, "cf-ipcountry"),
-        lang: header_str(req.headers, "x-market-locale").unwrap_or("en"),
+        lang,
         unbundled: force && header_str(req.headers, "x-rs-unbundled") == Some("1"),
+        apps: island_apps,
     };
     let body = doc.html();
 

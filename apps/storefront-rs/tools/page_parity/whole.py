@@ -1,0 +1,276 @@
+"""Whole-document parity: Rust's plain HTML page against Next's, head to `</html>`.
+
+Next only sends a whole plain page when nothing hands it back (no own section, no app embed on,
+...). The local Waimers copy has the quantity-breaks embed on and no live theme, so this script
+puts the LOCAL database into a plain-able state, runs each case, and puts every row it touched
+back exactly as it found it (also on errors and Ctrl-C):
+
+- the imported theme (`--theme`) becomes the live one, its quantity-breaks embed off;
+- Preferences › Storefront speed on;
+- per case: `store.apps` / `store.preferences` extras, pixel and market rows, and the
+  `/pages/home` template suffix (to draw each `page.<suffix>` template plain).
+
+Run with Next on :3100 and Rust on :4620 (`RS_ALLOW_UNSIGNED=1`, no `RS_PAGES_FORCE`):
+
+    python apps/storefront-rs/tools/page_parity/whole.py --out <dir>
+
+Rust gets the headers Next's proxy would add (`x-consent-pending: 1` for a shared copy, the
+`x-market-*` set for the market case). Prints one line per case and writes each differing pair
+to `<out>/`. Never point it at anything but the local Docker database.
+"""
+
+import argparse
+import difflib
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+
+RUST = "http://127.0.0.1:4620"
+NEXT = "http://localhost:3100"
+HOST = "localhost:3100"
+STORE = "01a291d0-7db4-7741-8351-91fff6736828"
+THEME = "01a291d7-b94e-7090-826b-1c0dda70adfd"
+PSQL = ["docker", "exec", "-i", "main-postgres-1", "psql", "-U", "postgres", "-d", "commerce", "-At", "-v", "ON_ERROR_STOP=1"]
+TAG = "rs-whole-parity"
+
+
+def sql(q):
+    out = subprocess.run(PSQL, input=q, capture_output=True, text=True, encoding="utf-8")
+    if out.returncode:
+        raise RuntimeError(out.stderr)
+    return [l for l in out.stdout.splitlines() if l]
+
+
+def lit(v):
+    return "'" + json.dumps(v).replace("'", "''") + "'::jsonb"
+
+
+def snapshot():
+    store = json.loads(sql(f"select row_to_json(t) from (select apps, preferences from store where id='{STORE}') t")[0])
+    theme = json.loads(sql(f"select row_to_json(t) from (select role, settings, updated_at, published_at from theme where id='{THEME}') t")[0])
+    page = sql("select coalesce(template_suffix, '<null>') from page where handle='home'")[0]
+    mains = sql(f"select id from theme where store_id='{STORE}' and role='main'")
+    counts = sql(f"select (select count(*) from pixel_connection), (select count(*) from market), (select count(*) from market_region)")[0]
+    return {"store": store, "theme": theme, "page": page, "mains": mains, "counts": counts}
+
+
+def restore(s):
+    t = s["theme"]
+    sql(
+        f"""
+delete from pixel_connection where created_by = '{TAG}';
+delete from market_region where market_id in (select id from market where handle like '{TAG}%');
+delete from market where handle like '{TAG}%';
+update store set apps = {lit(s['store']['apps'])}, preferences = {lit(s['store']['preferences'])} where id = '{STORE}';
+update theme set role = 'unpublished' where store_id = '{STORE}' and role = 'main' and id <> all('{{{",".join(s['mains'])}}}'::uuid[]);
+update theme set role = '{t['role']}', settings = {lit(t['settings'])}, updated_at = '{t['updated_at']}',
+  published_at = {('null' if t['published_at'] is None else "'" + t['published_at'] + "'")} where id = '{THEME}';
+update page set template_suffix = {('null' if s['page'] == '<null>' else "'" + s['page'] + "'")} where handle = 'home';
+"""
+    )
+
+
+def fetch(base, path, headers):
+    req = urllib.request.Request(base + path, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=180) as r:
+            return r.status, dict(r.headers), r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return e.code, dict(e.headers), e.read().decode("utf-8", "replace")
+
+
+# `EDGE_BYPASS_COOKIES` / `NEUTRAL_COOKIES` (apps/storefront/src/lib/edge-cache.ts): a shared copy
+# (no personal cookie) is drawn with `x-consent-pending: 1`.
+BYPASS = {"wc_cart", "wc_cart_preview", "wc_customer", "wc_staff_as", "wc_market", "wc_access", "wc_theme_preview", "wc_rerender", "wc_plain", "wc_hono", "wc_portal_theme", "wc_ab", "theme", "recently_viewed"}
+NEUTRAL = {"wc_consent", "wc_vid", "wc_ses", "wc_attr", "wc_mk", "wc_lk", "wc_ad_click", "wc_px_atc", "wc_px_purchases", "wc_ref", "wc_lref", "wc_chat", "wc_checkout", "wc_ckd", "wc_buy_now", "wc_ov", "wc_login_b", "wc_oauth", "wc_link", "wc_pk", "wc_tc", "wc_1tap", "wc_cart_refused", "wc_ra", "wc_rp"}
+
+
+def personal(cookie):
+    names = [c.split("=", 1)[0].strip() for c in cookie.split(";") if c.strip()]
+    return any(n in BYPASS or (n not in NEUTRAL and n.startswith("wc_")) for n in names)
+
+
+def norm(s):
+    s = re.sub(r'nonce="[^"]*"', 'nonce="N"', s)
+    s = re.sub(r"\b1[0-9]{12}\b", "TS", s)
+    return s
+
+
+def hunks(a, b, limit=6):
+    sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
+    out = []
+    for op, i1, i2, j1, j2 in sm.get_opcodes():
+        if op != "equal":
+            out.append({"op": op, "rust": a[max(0, i1 - 80) : i2 + 80][:400], "next": b[max(0, j1 - 80) : j2 + 80][:400]})
+    return out[:limit], len(out)
+
+
+TRACKING = {"ga4": "G-ABC1234567", "gtm": "GTM-ABC123", "metaPixel": "123456789012345", "googleAds": "AW-123456789"}
+WIDGET = {
+    "background": "#112233",
+    "textColour": "#ffeedd",
+    "activatorIcon": "bubble",
+    "activatorLabel": "Ask us <now>",
+    "horizontal": "left",
+    "vertical": "higher",
+    "inheritFont": False,
+    "activatorFontSize": 13,
+    "borderRadius": 10,
+}
+CHATWOOT = {"baseUrl": "chat.example.com/app/accounts/3/dashboard", "websiteToken": "abcDEF123456", "consent": "marketing"}
+UMAMI = {"url": "https://stats.example.com/umami/", "websiteId": "AAAAAAAA-1111-2222-3333-444444444444", "waitForConsent": False}
+PIXELS = f"""
+insert into pixel_connection (id, store_id, pixel_id, events, purchase_trigger, status, created_by, created_at)
+values (gen_random_uuid(), '{STORE}', '111111111111111', array['PageView','AddToCart'], 'placed', 'active', '{TAG}', now() - interval '2 minutes'),
+       (gen_random_uuid(), '{STORE}', '222222222222222', array['PageView'], 'paid', 'active', '{TAG}', now() - interval '1 minute'),
+       (gen_random_uuid(), '{STORE}', '333333333333333', array['Purchase'], 'placed', 'paused', '{TAG}', now());
+"""
+MARKETS = f"""
+insert into market (id, store_id, name, handle, is_primary, enabled, currency, locale, subfolder)
+values ('01a2ffff-0000-7000-8000-000000000001', '{STORE}', 'India', '{TAG}-in', true, true, 'INR', 'en', null),
+       ('01a2ffff-0000-7000-8000-000000000002', '{STORE}', 'UAE', '{TAG}-ae', false, true, 'AED', 'en', 'ae');
+insert into market_region (id, store_id, market_id, country_code)
+values (gen_random_uuid(), '{STORE}', '01a2ffff-0000-7000-8000-000000000001', 'IN'), (gen_random_uuid(), '{STORE}', '01a2ffff-0000-7000-8000-000000000002', 'AE');
+"""
+
+# What `marketHeaders` (apps/storefront/src/lib/markets.ts) sends for `/` in the India market of
+# MARKETS above, on localhost.
+MARKET_HEADERS = {
+    "x-market-currency": "INR",
+    "x-market-locale": "en",
+    "x-market-prefix": "",
+    "x-market-countries": "IN,AE",
+    "x-market-own-countries": "IN",
+    "x-market-country-currencies": "IN:INR,AE:AED",
+    "x-market-languages": "en=/",
+    "x-market-id": "01a2ffff-0000-7000-8000-000000000001",
+    "x-market-country": "IN",
+}
+
+
+def case_list(suffixes):
+    """(name, apps installed extra, apps settings, prefs extra, sql, cookie, rust headers, suffix)"""
+    out = [("base", [], {}, {}, "", "", {}, None)]
+    out += [(f"template page.{s}", [], {}, {}, "", "", {}, s) for s in suffixes]
+    out += [
+        ("tracking ids", [], {}, {"tracking": TRACKING}, "", "", {}, None),
+        ("inbox default", ["inbox"], {}, {}, "", "", {}, None),
+        ("inbox widget", ["inbox"], {"inbox": {"widget": WIDGET}}, {}, "", "", {}, None),
+        ("inbox off", ["inbox"], {"inbox": {"widget": {"enabled": False}}}, {}, "", "", {}, None),
+        ("inbox + chatwoot", ["inbox", "chatwoot"], {"chatwoot": CHATWOOT}, {}, "", "", {}, None),
+        ("chatwoot", ["chatwoot"], {"chatwoot": CHATWOOT}, {}, "", "", {}, None),
+        ("chatwoot identify (guest)", ["chatwoot"], {"chatwoot": {**CHATWOOT, "hmacToken": "x", "consent": "necessary"}}, {}, "", "", {}, None),
+        ("chatwoot cloud", ["chatwoot"], {"chatwoot": {"baseUrl": "https://www.chatwoot.com/x", "websiteToken": "tok_12345678"}}, {}, "", "", {}, None),
+        ("umami", ["umami"], {"umami": UMAMI}, {}, "", "", {}, None),
+        ("umami cloud", ["umami"], {"umami": {"url": "cloud.umami.is", "websiteId": "aaaaaaaa-1111-2222-3333-444444444444"}}, {}, "", "", {}, None),
+        ("pixels", ["pixels"], {}, {"tracking": TRACKING}, PIXELS, "", {}, None),
+        ("pixels, none", ["pixels"], {}, {"tracking": TRACKING}, "", "", {}, None),
+        ("growthbook, no marker", ["growthbook"], {}, {}, "", "", {}, None),
+        (
+            "everything + consent cookie",
+            ["inbox", "pixels", "umami", "chatwoot"],
+            {"umami": UMAMI, "inbox": {"widget": WIDGET}},
+            {"tracking": TRACKING, "customerPrivacy": {"bannerVersion": 2}},
+            PIXELS,
+            "wc_consent=a1m0.v1.t1700000000",
+            {},
+            None,
+        ),
+        (
+            "everything + consent + theme cookie",
+            ["inbox", "pixels", "umami", "chatwoot"],
+            {"umami": UMAMI, "chatwoot": CHATWOOT},
+            {"tracking": TRACKING},
+            PIXELS,
+            "wc_consent=a1m0.v1.t1700000000; theme=light",
+            {},
+            None,
+        ),
+        ("markets: pop-up", [], {}, {}, MARKETS, "", MARKET_HEADERS, None),
+        ("markets: pop-up off", [], {}, {"markets": {"suggestMarket": False}}, MARKETS, "", MARKET_HEADERS, None),
+        ("growthbook + marker, no consent", ["growthbook"], {}, {}, "", "wc_ab=1; wc_vid=aaaaaaaa-1111-2222-3333-444444444444", {}, None),
+        ("growthbook set up + marker + consent", ["growthbook"], {"growthbook": {"apiHost": "cdn.growthbook.io", "clientKey": "sdk-abcd1234"}}, {}, "", "wc_ab=1; wc_vid=aaaaaaaa-1111-2222-3333-444444444444; wc_consent=a1m1.v1.t1700000000", {}, None),
+    ]
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--path", default="/pages/home")
+    ap.add_argument("--only", help="run cases whose name contains this")
+    ap.add_argument("--keep", action="store_true", help="write every pair, equal ones too")
+    a = ap.parse_args()
+    os.makedirs(a.out, exist_ok=True)
+    before = snapshot()
+    print("before", json.dumps({k: v for k, v in before.items() if k != "theme"}), "theme", before["theme"]["role"], flush=True)
+    suffixes = sql(f"select suffix from theme_template where theme_id='{THEME}' and template='page' and coalesce(suffix,'') <> '' order by suffix")
+    results = []
+    try:
+        base_apps = before["store"]["apps"] or {}
+        base_prefs = before["store"]["preferences"] or {}
+        sql(
+            f"""
+update theme set role = 'unpublished' where store_id = '{STORE}' and role = 'main';
+update theme set role = 'main', settings = jsonb_set(settings, '{{appEmbeds,quantity-breaks/Offer}}', '{{"enabled":false}}'::jsonb, true) where id = '{THEME}';
+"""
+        )
+        for name, extra, settings, prefs, extra_sql, cookie, rh, suffix in case_list(suffixes):
+            if a.only and a.only not in name:
+                continue
+            apps = {
+                **base_apps,
+                "installed": list(dict.fromkeys((base_apps.get("installed") or []) + extra)),
+                "settings": {**(base_apps.get("settings") or {}), **settings},
+            }
+            p = {**base_prefs, "delivery": {**(base_prefs.get("delivery") or {}), "plainHtml": True}, **prefs}
+            sql(
+                f"""
+delete from pixel_connection where created_by = '{TAG}';
+delete from market_region where market_id in (select id from market where handle like '{TAG}%');
+delete from market where handle like '{TAG}%';
+update store set apps = {lit(apps)}, preferences = {lit(p)} where id = '{STORE}';
+update page set template_suffix = {('null' if suffix is None else "'" + suffix + "'")} where handle = 'home';
+{extra_sql}
+"""
+            )
+            nh = {"Cookie": cookie} if cookie else {}
+            ns, nhd, nb = fetch(NEXT, a.path, nh)
+            plain = nhd.get("x-storefront-render") == "plain"
+            r_headers = {"Host": HOST, **nh, **rh}
+            if not personal(cookie):
+                r_headers["x-consent-pending"] = "1"
+            rs, rhd, rb = fetch(RUST, a.path, r_headers)
+            row = {"case": name, "next": ns, "next_plain": plain, "next_skip": nhd.get("x-plain-skip-reason", ""), "rust": rs, "rust_skip": rhd.get("x-plain-skip-reason", "")}
+            if plain and rs == 200:
+                x, y = norm(rb), norm(nb)
+                row["equal"] = x == y
+                if x != y:
+                    row["hunks"], row["hunk_count"] = hunks(x, y)
+                if x != y or a.keep:
+                    safe = re.sub(r"[^\w.-]", "_", name)
+                    for side, body in (("rust", rb), ("next", nb)):
+                        with open(os.path.join(a.out, f"{safe}.{side}.html"), "w", encoding="utf-8") as f:
+                            f.write(body)
+            results.append(row)
+            print(f"{name:34} next {ns} {'plain' if plain else 'react:' + row['next_skip']:18} rust {rs} {row['rust_skip']:18} {'EQUAL' if row.get('equal') else ('DIFF ' + str(row.get('hunk_count'))) if 'equal' in row else '-'}", flush=True)
+    finally:
+        restore(before)
+        after = snapshot()
+        same = json.dumps(after, sort_keys=True) == json.dumps(before, sort_keys=True)
+        print("restored", "exactly" if same else "DIFFERENT", flush=True)
+        if not same:
+            print("before", json.dumps(before)[:2000])
+            print("after ", json.dumps(after)[:2000])
+    with open(os.path.join(a.out, "whole.json"), "w", encoding="utf-8") as f:
+        json.dump(results, f, indent=1)
+    eq = sum(1 for r in results if r.get("equal"))
+    print(f"\nwhole documents equal {eq}/{sum(1 for r in results if 'equal' in r)} (cases {len(results)})")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
