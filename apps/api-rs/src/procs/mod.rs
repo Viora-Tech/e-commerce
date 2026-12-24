@@ -25,6 +25,7 @@ mod collections;
 mod discounts;
 mod shipments;
 mod reports;
+mod analytics_overview;
 mod zodish;
 mod writes;
 
@@ -110,6 +111,7 @@ pub const PORTED: &[(&str, Spec)] = &[
     ("analytics.reports", read("analytics.read")),
     ("analytics.savedReports", read("analytics.read")),
     ("analytics.getSavedReport", read("analytics.read")),
+    ("analytics.overview", read("analytics.read")),
     ("orders.abandonedStats", read("orders.read")),
     ("orders.addNote", write("orders.write")),
     ("orders.setTags", write("orders.write")),
@@ -180,6 +182,7 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
         "analytics.reports" => reports::reports(),
         "analytics.savedReports" => reports::saved(ctx).await,
         "analytics.getSavedReport" => reports::get_saved(ctx, In::new(input)).await,
+        "analytics.overview" => analytics_overview::overview(ctx, In::new(input)).await,
         "orders.abandonedStats" => drafts::abandoned_stats(ctx, In::new(input)).await,
         "orders.addNote" => writes::add_order_note(ctx, In::new(input)).await,
         "orders.setTags" => writes::set_order_tags(ctx, In::new(input)).await,

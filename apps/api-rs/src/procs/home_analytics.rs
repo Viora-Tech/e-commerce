@@ -30,7 +30,7 @@ struct Window {
 }
 
 /// `z.iso.date()`: `YYYY-MM-DD`, a real calendar day.
-fn iso_date(s: &str) -> Option<(i32, u32, u32)> {
+pub(super) fn iso_date(s: &str) -> Option<(i32, u32, u32)> {
     let b = s.as_bytes();
     if b.len() != 10 || b[4] != b'-' || b[7] != b'-' {
         return None;
@@ -45,7 +45,7 @@ fn iso_date(s: &str) -> Option<(i32, u32, u32)> {
 
 /// `dayStart(iso)`: IST midnight of `YYYY-MM-DD`; a day past the month's end rolls over like
 /// `new Date('2027-02-29T00:00:00.000Z')` (1 March).
-fn day_start(y: i32, m: u32, d: u32) -> DateTime<Utc> {
+pub(super) fn day_start(y: i32, m: u32, d: u32) -> DateTime<Utc> {
     let first = NaiveDate::from_ymd_opt(y, m, 1).expect("month");
     let day = first + Duration::days(d as i64 - 1);
     ist().from_local_datetime(&day.and_hms_opt(0, 0, 0).expect("m")).single().expect("m").with_timezone(&Utc)

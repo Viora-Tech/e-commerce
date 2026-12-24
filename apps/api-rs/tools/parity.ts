@@ -2015,6 +2015,41 @@ extraSections.reports = async (who, storeId, people) => {
   }
 }
 
+/**
+ * analytics.overview over every range on real data, then with fixtures: imported traffic days
+ * (store rows), two orders made to look imported with gateway names, one marked as tracked.
+ */
+extraSections.overview = async (who, storeId, people) => {
+  const ist = (d: number) => new Date(Date.now() + 5.5 * 3_600_000 + d * 86_400_000).toISOString().slice(0, 10)
+  const ranges: [string, unknown][] = [
+    ['no range', {}], ['today', { range: { key: 'today' } }], ['7d', { range: { key: '7d' } }], ['30d', { range: { key: '30d' } }],
+    ['90d', { range: { key: '90d' } }], ['30d vs year', { range: { key: '30d', compare: 'year' } }], ['7d none', { range: { key: '7d', compare: 'none' } }],
+    ['custom', { range: { key: 'custom', from: ist(-20), to: ist(-3) } }], ['custom one day', { range: { key: 'custom', from: ist(-5), to: ist(-5) } }],
+    ['custom reversed', { range: { key: 'custom', from: ist(-2), to: ist(-9) } }], ['custom too long', { range: { key: 'custom', from: '2025-01-01', to: ist(0) } }],
+    ['custom leap year', { range: { key: 'custom', from: '2024-02-29', to: '2024-03-05', compare: 'year' } }], ['custom no to', { range: { key: 'custom', from: ist(-4) } }],
+    ['key only default', { range: {} }],
+    ['bad day (falls back)', { range: { key: 'custom', from: '2026-02-30', to: '2026-03-01' } }], ['bad key (falls back)', { range: { key: 'week' } }],
+    ['null range (falls back)', { range: null }], ['undefined input (falls back)', undefined],
+  ]
+  for (const [label, input] of ranges) await compare(`analytics.overview ${label}`, 'analytics.overview', input, who)
+  const ords = await owner`select id, import_meta::text as im, attribution::text as at, imported_from, payment_method as pm, updated_at::text as up from "order" where store_id = ${storeId} and status not in ('draft', 'cancelled') order by placed_at desc limit 3`
+  cleanup.push(() =>
+    owner.begin(async (q) => {
+      await q`set local session_replication_role = replica`
+      for (const o of ords)
+        await q`update "order" set import_meta = (${o.im}::text)::jsonb, attribution = (${o.at}::text)::jsonb, imported_from = ${o.imported_from}, payment_method = ${o.pm}, updated_at = (${o.up}::text)::timestamptz where id = ${o.id}`
+    }),
+  )
+  const days = [ist(-1), ist(-4), ist(-10), ist(-35)]
+  cleanup.push(() => owner`delete from imported_traffic_day where store_id = ${storeId} and day = any(${days}::date[])`)
+  for (const [n, d] of days.entries()) await owner`insert into imported_traffic_day (store_id, day, sessions, visitors) values (${storeId}, ${d}, ${40 + n}, ${30 + n})`
+  await owner`update "order" set imported_from = 'shopify', import_meta = ${owner.json({ paymentMethod: 'Razorpay Secure, gift_card' } as never)}, payment_method = null where id = ${ords[0].id}`
+  await owner`update "order" set import_meta = ${owner.json({ paymentMethod: ' Bank Deposit' } as never)}, payment_method = null where id = ${ords[1].id}`
+  await owner`update "order" set attribution = ${owner.json({ channel: 'instagram' } as never)} where id = ${ords[2].id}`
+  for (const [label, input] of ranges.slice(0, 9)) await compare(`analytics.overview ${label} [fixture]`, 'analytics.overview', input, who)
+  for (const p of people.slice(1)) await compare(`analytics.overview [${p.label}]`, 'analytics.overview', { range: { key: '30d' } }, p)
+}
+
 try {
   await main()
 } finally {
