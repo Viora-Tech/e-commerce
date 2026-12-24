@@ -159,7 +159,7 @@ pub async fn products(ctx: &Ctx<'_>, i: In) -> R<V> {
     }
     let wh = parts.join(" and ");
     let total: i64 = ctx
-        .tx
+        .tx // rust-api-ok: filters change the SQL shape per call
         .query_one(&format!(r#"select count(*) from "product" where ({wh})"#), &s.refs()) // rust-api-ok: filters change the SQL shape per call (values are $n), so not cached
         .await
         .map_err(super::db_err)?
@@ -167,7 +167,7 @@ pub async fn products(ctx: &Ctx<'_>, i: In) -> R<V> {
     let lim = s.p(per);
     let off = s.p(offset);
     let rows = ctx
-        .tx
+        .tx // rust-api-ok: filters change the SQL shape per call
         .query( // rust-api-ok: filters change the SQL shape per call; the TS API pages with `page` (parity)
             &format!(r#"select "product"."id", "product"."title", "product"."handle", "product"."status", "product"."tags", "product"."created_at", {AVAILABLE}::bigint, "media"."url" from "product" {FIRST_IMAGE} where ({wh}) order by "product"."created_at" desc limit {lim} offset {off}"#), // rust-api-ok: filters change the SQL shape per call; the TS API pages with `page` (parity)
             &s.refs(),
