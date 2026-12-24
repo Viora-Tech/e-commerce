@@ -19,6 +19,7 @@ pub mod reviews;
 pub mod cart_suggestions;
 pub mod back_in_stock;
 pub mod outbox_relay;
+pub mod rollouts;
 
 /// `siteConfig.brand.name` (packages/config/src/site.ts).
 pub const BRAND_NAME: &str = "Koomerce";
@@ -46,7 +47,7 @@ impl Ctx {
 
 /// Every sweep this build can run, by its TS sweep name.
 pub fn names() -> Vec<&'static str> {
-    vec!["api-activity-prune", "store-activity-prune", "automations-prune", "pixels-prune", "retention-prune", "store-credit-expiry", "media-video-backfill", "indexnow", "search-console-sweep", "social-due-posts", "affiliate-commissions", "emails-stopped", "review-requests", "home-cards", "cart-suggestions"]
+    vec!["api-activity-prune", "store-activity-prune", "automations-prune", "pixels-prune", "retention-prune", "store-credit-expiry", "media-video-backfill", "indexnow", "search-console-sweep", "social-due-posts", "affiliate-commissions", "emails-stopped", "review-requests", "home-cards", "cart-suggestions", "rollouts-tick"]
 }
 
 /// Queue workers (not sweeps) this build can take over; listed in `RUST_WORKER_JOBS` like sweeps.
@@ -73,6 +74,7 @@ pub async fn run(ctx: &Ctx, name: &str) -> anyhow::Result<Json> {
         "review-requests" => reviews::run(ctx).await,
         "home-cards" => home_cards::run(ctx).await,
         "cart-suggestions" => cart_suggestions::run(ctx).await,
+        "rollouts-tick" => rollouts::run(ctx).await,
         // Its own queue in TS (`{outbox}-relay`, every 5 s and nudged by the apps), not a sweep:
         // runnable here with `once outbox-relay`, not listed in `names()`.
         "outbox-relay" => outbox_relay::run(ctx).await,

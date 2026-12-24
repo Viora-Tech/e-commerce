@@ -75,7 +75,7 @@ Riskiest (money, order state, customer messages):
 | 35 | shopify-token-sweep | 24 h | low | med | C | TS |
 | 36 | whatsapp-app-sync | 10 min | low | med | C | TS |
 | 37 | retention-prune | cron `30 3 * * *` Asia/Kolkata | low | med (deletes carts) | A | **Rust ✅** |
-| 38 | rollouts-tick | 1 min | low | high (live prices/themes) | A (complex) | TS |
+| 38 | rollouts-tick | 1 min | low | high (live prices/themes) | A (complex) | **Rust ✅** (start/end/fail with theme publish + Version history snapshot, checkout branding parsed like the zod schema, discount status, catalog settings with the rupee rule; each in its own transaction. 12 rollouts over 2 stores: 3 started, 3 ended, 5 refused/failed, all tables same) |
 | 39 | fx-rates | cron `30 21 * * *` Asia/Kolkata + once at boot | low | low | C | TS |
 | 40 | media-video-backfill | 1 h | low | low | A (enqueue) | **Rust ✅** |
 | 41 | bug-report-sync | 15 min | low | low | C | TS |

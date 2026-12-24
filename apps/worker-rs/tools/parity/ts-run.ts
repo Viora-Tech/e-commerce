@@ -410,6 +410,7 @@ const sweeps: Record<string, () => Promise<unknown>> = {
     redis.disconnect()
     return out
   },
+  'rollouts-tick': async () => (await import('../../../worker/src/rollouts.ts')).createRolloutsTick(db).run(),
   'retention-prune': async () =>
     (await import('../../../worker/src/retention.ts')).createRetentionPrune(db).run(),
 }

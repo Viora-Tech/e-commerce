@@ -232,6 +232,7 @@ def fixtures():
     sql.append(cart_fixtures())
     sql.append(restock_fixtures())
     sql.append(outbox_fixtures())
+    sql.append(rollout_fixtures())
     # Fixtures skip foreign keys and triggers (replica role) so each table can be seeded alone.
     return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
 
@@ -476,6 +477,82 @@ def outbox_fixtures():
     events.append({"id": u("or-row-done"), "store_id": OR1, "type": "order.placed", "payload": {"orderId": o}, "dispatched_at": ago(1), "created_at": ago(2)})
     events += [{"id": u(f"or-quiet-{i}"), "store_id": OR2, "type": "refund.settled", "payload": {"orderId": u(f"or-q-{i}")}, "created_at": ago(1, -i * 0.01)} for i in range(52)]
     sql.append(insert("outbox_event", events))
+    return "\n".join(sql)
+
+
+RO1, RO2 = u("store-ro-1"), u("store-ro-2")
+RO_STORES = f"('{RO1}', '{RO2}')"
+
+
+def rollout_fixtures():
+    """Rollouts due this minute. RO1: a launch (publish a theme with two saved templates, turn a
+    discount on) that ends at once; an event (checkout branding with defaults to fill, a catalog's
+    price change) that goes active; refused starts that become drafts with the reason: an event
+    whose end passed, no changes, a deleted theme after a discount change (rolled back), a price
+    change on a rupee market's catalog; a branding that fails the schema (fails, stays scheduled);
+    one not due yet. RO2: an event ending with rollback (discount and catalog put back; branding
+    put back only where the store still shows it; the theme published back, with its snapshot);
+    an event ending with apply; an A/B test that starts without changing anything; an A/B test
+    ending with apply (ships its theme)."""
+    th = lambda k, store, role, name: {"id": u(f"ro-th-{k}"), "store_id": store, "name": name, "settings": {}, "role": role}
+    sql = [insert("store", [
+        {"id": RO1, "slug": "wrs-ro-1", "name": "WRS RO 1", "preferences": {"checkout": {"branding": {"accent": "#111111"}, "other": 1}, "x": 2}},
+        {"id": RO2, "slug": "wrs-ro-2", "name": "WRS RO 2", "preferences": {"checkout": {"branding": {"logo": None, "accent": "#222222", "button": "#171717", "font": "plus-jakarta-sans", "corners": "soft", "summary": {"kind": "solid", "colour": "#FFFFFF", "image": None}, "trustBadges": True}}}},
+    ])]
+    sql.append(insert("theme", [th("main", RO1, "main", "Main"), th("sale", RO1, "unpublished", "Sale"), th("2a", RO2, "unpublished", "Old"), th("2b", RO2, "main", "Event"), th("2c", RO2, "unpublished", "Treatment"), th("2d", RO2, "unpublished", "AB start")]))
+    sql.append(insert("theme_template", [
+        {"id": u("ro-tt-1"), "store_id": RO1, "theme_id": u("ro-th-sale"), "template": "home", "sections": {"a": 1}},
+        {"id": u("ro-tt-2"), "store_id": RO1, "theme_id": u("ro-th-sale"), "template": "product", "suffix": "alt", "sections": [1, 2]},
+        {"id": u("ro-tt-3"), "store_id": RO2, "theme_id": u("ro-th-2a"), "template": "home", "sections": {"old": True}},
+    ]))
+    sql.append(insert("discount", [{"id": u(f"ro-d-{k}"), "store_id": st, "title": f"D{k}", "method": "code", "status": stt} for k, st, stt in
+                                   [("1", RO1, "active"), ("2", RO1, "disabled"), ("3", RO2, "disabled"), ("4", RO2, "active")]]))
+    sql.append(insert("catalog", [{"id": u(f"ro-c-{k}"), "store_id": st, "name": f"C{k}", "status": stt, "price_adjustment_bp": bp, "include_compare_at": cmp} for k, st, stt, bp, cmp in
+                                  [("1", RO1, "active", 0, True), ("2", RO1, "active", 0, True), ("3", RO2, "draft", -500, False), ("4", RO2, "draft", 100, True)]]))
+    sql.append(insert("market", [
+        {"id": u("ro-m-1"), "store_id": RO1, "name": "Europe", "handle": "ro-eu", "currency": "EUR", "catalog_id": u("ro-c-1")},
+        {"id": u("ro-m-2"), "store_id": RO1, "name": "India", "handle": "ro-in", "currency": "INR", "catalog_id": u("ro-c-2")},
+    ]))
+    ro = lambda k, store, kind, status, starts, ends=None, action="rollback", audience=None, started=None: {
+        "id": u(f"ro-{k}"), "store_id": store, "name": f"R{k}", "kind": kind, "status": status, "starts_at": starts, "ends_at": ends,
+        "end_action": action, "audience": audience, "started_at": started, "created_at": ago(3, -int(k))}
+    sql.append(insert("rollout", [
+        ro("1", RO1, "launch", "scheduled", ago(0, 1)),
+        ro("2", RO1, "event", "scheduled", ago(0, 1), ago(-2)),
+        ro("3", RO1, "event", "scheduled", ago(0, 2), ago(0, 1)),
+        ro("4", RO1, "launch", "scheduled", ago(0, 1)),
+        ro("5", RO1, "launch", "scheduled", ago(0, 1)),
+        ro("6", RO1, "event", "scheduled", ago(0, 1), ago(-1)),
+        ro("7", RO1, "launch", "scheduled", ago(0, 1)),
+        ro("8", RO1, "launch", "scheduled", ago(-1)),
+        ro("9", RO2, "event", "active", ago(2), ago(0, 1), "rollback", started=ago(2)),
+        ro("10", RO2, "event", "active", ago(2), ago(0, 1), "apply", started=ago(2)),
+        ro("11", RO2, "event", "scheduled", ago(0, 1), ago(-3), audience={"split": 50}),
+        ro("12", RO2, "event", "active", ago(2), ago(0, 1), "apply", audience={"split": 50}, started=ago(2)),
+    ]))
+    ch = lambda k, r, store, kind, target=None, value=None, previous=None, applied=None: {
+        "id": u(f"ro-ch-{k}"), "store_id": store, "rollout_id": u(f"ro-{r}"), "kind": kind, "target_id": target, "value": value if value is not None else {},
+        "previous": previous, "applied_at": applied, "created_at": ago(3, -int(k))}
+    sql.append(insert("rollout_change", [
+        ch("1", "1", RO1, "theme", u("ro-th-sale")),
+        ch("2", "1", RO1, "discount", u("ro-d-2"), {"status": "active"}),
+        ch("3", "2", RO1, "checkout_branding", None, {"accent": "#333333", "summary": {"kind": "image"}, "extra": "dropped"}),
+        ch("4", "2", RO1, "catalog", u("ro-c-1"), {"status": "draft", "priceAdjustmentBp": -500, "includeCompareAt": False}),
+        ch("5", "3", RO1, "discount", u("ro-d-1"), {"status": "disabled"}),
+        ch("6", "5", RO1, "discount", u("ro-d-1"), {"status": "disabled"}),
+        ch("7", "5", RO1, "theme", u("ro-th-gone")),
+        ch("8", "6", RO1, "catalog", u("ro-c-2"), {"status": "active", "priceAdjustmentBp": 1000}),
+        ch("9", "7", RO1, "checkout_branding", None, {"accent": "red"}),
+        ch("10", "8", RO1, "discount", u("ro-d-1"), {"status": "disabled"}),
+        ch("11", "9", RO2, "discount", u("ro-d-3"), {"status": "disabled"}, {"status": "active"}, ago(2)),
+        ch("12", "9", RO2, "catalog", u("ro-c-3"), {"status": "draft", "priceAdjustmentBp": -500, "includeCompareAt": False}, {"status": "active", "priceAdjustmentBp": 0, "includeCompareAt": True}, ago(2)),
+        ch("13", "9", RO2, "checkout_branding", None, {"accent": "#222222"}, {"branding": None}, ago(2)),
+        ch("14", "9", RO2, "theme", u("ro-th-2b"), {}, {"themeId": u("ro-th-2a")}, ago(2)),
+        ch("15", "9", RO2, "catalog", u("ro-c-4"), {"status": "active", "priceAdjustmentBp": 0}, {"status": "draft"}, ago(2)),
+        ch("16", "10", RO2, "discount", u("ro-d-4"), {"status": "disabled"}, {"status": "active"}, ago(2)),
+        ch("17", "11", RO2, "theme", u("ro-th-2d")),
+        ch("18", "12", RO2, "theme", u("ro-th-2c")),
+    ]))
     return "\n".join(sql)
 
 
@@ -1106,6 +1183,15 @@ CS11_NEED_MILLIS = 3 * 1097
 CART_FACTS = {f"cart-facts:{i}": u(f"cs-store-{i}") for i in CART_STORES}
 
 TABLES = {
+    "rollouts-tick": [
+        ("rollout", "select id, status, starts_at, started_at, ended_at, end_action, error, ab_outcome from rollout order by id"),
+        ("rollout_change", "select id, previous, applied_at from rollout_change order by id"),
+        ("theme", f"select id, role, published_at from theme where store_id in {RO_STORES} order by id"),
+        ("theme_version", f"select theme_id, reason, template, suffix, sections, created_by, created_at from theme_version where store_id in {RO_STORES} order by theme_id, template, suffix"),
+        ("discount", f"select id, status from discount where store_id in {RO_STORES} order by id"),
+        ("catalog", f"select id, status, price_adjustment_bp, include_compare_at, updated_at from catalog where store_id in {RO_STORES} order by id"),
+        ("store", f"select id, preferences from store where id in {RO_STORES} order by id"),
+    ],
     "outbox-routes": [],
     "outbox-relay": [("outbox_event", "select id, store_id, type, dispatched_at, attempts, last_error from outbox_event order by id")],
     "cart-suggestions": CART_TABLES,
