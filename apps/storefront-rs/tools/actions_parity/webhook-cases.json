@@ -734,5 +734,1097 @@
     "reason": "Velocity did not approve the pay later plan"
    }
   }
+ },
+ {
+  "provider": "cashfree",
+  "label": "success (test sample)",
+  "secret": "cf_test_secret",
+  "rawBody": "{\"type\":\"PAYMENT_SUCCESS_WEBHOOK\",\"event_time\":\"2026-01-01T00:00:00+05:30\",\"data\":{\"order\":{\"order_id\":\"o7_1a2b3c4d_1\",\"order_amount\":2699,\"order_currency\":\"INR\",\"order_tags\":{\"orderId\":\"01a0-order\",\"orderNumber\":\"7\",\"idempotencyKey\":\"01a0-order:1\"}},\"payment\":{\"cf_payment_id\":998877,\"payment_status\":\"SUCCESS\",\"payment_amount\":2699,\"payment_currency\":\"INR\",\"payment_message\":\"ok\",\"payment_group\":\"upi\"},\"customer_details\":{}}}",
+  "headers": {
+   "x-webhook-signature": "0uBIxegfFLVYjmkq2wO/yH6cEMb7n8xGGybWgdxVheQ=",
+   "x-webhook-timestamp": "1766570000000"
+  },
+  "nowMs": 1766570000000,
+  "expected": {
+   "ok": true,
+   "eventId": "PAYMENT_SUCCESS_WEBHOOK:998877",
+   "event": {
+    "type": "payment.captured",
+    "providerRef": "o7_1a2b3c4d_1",
+    "providerPaymentId": "998877",
+    "idempotencyKey": "01a0-order:1",
+    "amountPaise": 269900,
+    "orderId": "01a0-order",
+    "charges": {
+     "feePaise": null,
+     "feeTaxPaise": null,
+     "method": {
+      "kind": "upi"
+     }
+    }
+   }
+  }
+ },
+ {
+  "provider": "cashfree",
+  "label": "success seconds timestamp",
+  "secret": "cf_test_secret",
+  "rawBody": "{\"type\":\"PAYMENT_SUCCESS_WEBHOOK\",\"data\":{\"order\":{\"order_id\":\"o7_1a2b3c4d_1\",\"order_amount\":2699,\"order_currency\":\"INR\",\"order_tags\":{\"orderId\":\"01a0-order\",\"orderNumber\":\"7\",\"idempotencyKey\":\"01a0-order:1\"}},\"payment\":{\"cf_payment_id\":998877,\"payment_status\":\"SUCCESS\",\"payment_amount\":2699,\"payment_currency\":\"INR\",\"payment_message\":\"ok\",\"payment_group\":\"upi\"}}}",
+  "headers": {
+   "x-webhook-signature": "PsSb+Fa72NnBrUcdUhaj0mefu4e0W4cSZnh4OB0jOtY=",
+   "x-webhook-timestamp": "1766570000"
+  },
+  "nowMs": 1766570000000,
+  "expected": {
+   "ok": true,
+   "eventId": "PAYMENT_SUCCESS_WEBHOOK:998877",
+   "event": {
+    "type": "payment.captured",
+    "providerRef": "o7_1a2b3c4d_1",
+    "providerPaymentId": "998877",
+    "idempotencyKey": "01a0-order:1",
+    "amountPaise": 269900,
+    "orderId": "01a0-order",
+    "charges": {
+     "feePaise": null,
+     "feeTaxPaise": null,
+     "method": {
+      "kind": "upi"
+     }
+    }
+   }
+  }
+ },
+ {
+  "provider": "cashfree",
+  "label": "success credit card corporate abroad",
+  "secret": "cf_test_secret",
+  "rawBody": "{\"type\":\"PAYMENT_SUCCESS_WEBHOOK\",\"data\":{\"order\":{\"order_id\":\"o7_1a2b3c4d_1\",\"order_amount\":2699,\"order_currency\":\"INR\",\"order_tags\":{\"orderId\":\"01a0-order\",\"orderNumber\":\"7\",\"idempotencyKey\":\"01a0-order:1\"}},\"payment\":{\"cf_payment_id\":998877,\"payment_status\":\"SUCCESS\",\"payment_amount\":26.99,\"payment_currency\":\"INR\",\"payment_message\":\"ok\",\"payment_group\":\"credit_card\",\"payment_method\":{\"card\":{\"card_network\":\"VISA\",\"card_sub_type\":\"C\",\"card_country\":\"us\"}}}}}",
+  "headers": {
+   "x-webhook-signature": "6o3e9JzKXwR55cNcf95tE+D1F1ZmkuRKoTIuCxs/mkg=",
+   "x-webhook-timestamp": "1766570000000"
+  },
+  "nowMs": 1766570000000,
+  "expected": {
+   "ok": true,
+   "eventId": "PAYMENT_SUCCESS_WEBHOOK:998877",
+   "event": {
+    "type": "payment.captured",
+    "providerRef": "o7_1a2b3c4d_1",
+    "providerPaymentId": "998877",
+    "idempotencyKey": "01a0-order:1",
+    "amountPaise": 2699,
+    "orderId": "01a0-order",
+    "charges": {
+     "feePaise": null,
+     "feeTaxPaise": null,
+     "method": {
+      "kind": "card",
+      "cardType": "credit",
+      "network": "visa",
+      "corporate": true,
+      "international": true
+     }
+    }
+   }
+  }
+ },
+ {
+  "provider": "cashfree",
+  "label": "success wallet app provider",
+  "secret": "cf_test_secret",
+  "rawBody": "{\"type\":\"PAYMENT_SUCCESS_WEBHOOK\",\"data\":{\"order\":{\"order_id\":\"o9\"},\"payment\":{\"cf_payment_id\":\"5\",\"payment_status\":\"SUCCESS\",\"payment_amount\":2699,\"payment_currency\":\"INR\",\"payment_message\":\"ok\",\"payment_group\":\"wallet\",\"payment_method\":{\"app\":{\"provider\":\"paytm\"}}}}}",
+  "headers": {
+   "x-webhook-signature": "AluNSmB2x3QUOPTVPLiY/5QuTkvrZFdZ08pkkoCeKlM=",
+   "x-webhook-timestamp": "1766570000000"
+  },
+  "nowMs": 1766570000000,
+  "expected": {
+   "ok": true,
+   "eventId": "PAYMENT_SUCCESS_WEBHOOK:5",
+   "event": {
+    "type": "payment.captured",
+    "providerRef": "o9",
+    "providerPaymentId": "5",
+    "idempotencyKey": null,
+    "amountPaise": 269900,
+    "orderId": null,
+    "charges": {
+     "feePaise": null,
+     "feeTaxPaise": null,
+     "method": {
+      "kind": "wallet",
+      "provider": "paytm"
+     }
+    }
+   }
+  }
+ },
+ {
+  "provider": "cashfree",
+  "label": "success netbanking, unknown group",
+  "secret": "cf_test_secret",
+  "rawBody": "{\"type\":\"PAYMENT_SUCCESS_WEBHOOK\",\"data\":{\"order\":{\"order_id\":\"o7_1a2b3c4d_1\",\"order_amount\":2699,\"order_currency\":\"INR\",\"order_tags\":{\"orderId\":\"01a0-order\",\"orderNumber\":\"7\",\"idempotencyKey\":\"01a0-order:1\"}},\"payment\":{\"cf_payment_id\":998877,\"payment_status\":\"SUCCESS\",\"payment_amount\":2699,\"payment_currency\":\"INR\",\"payment_message\":\"ok\",\"payment_group\":\"bnpl_x\",\"payment_method\":{\"netbanking\":{\"netbanking_bank_name\":\"HDFC\"}}}}}",
+  "headers": {
+   "x-webhook-signature": "NFw/SnuqjIFrTu2faTb0jPmvnhZ/J9F+P1owOt74yuw=",
+   "x-webhook-timestamp": "1766570000000"
+  },
+  "nowMs": 1766570000000,
+  "expected": {
+   "ok": true,
+   "eventId": "PAYMENT_SUCCESS_WEBHOOK:998877",
+   "event": {
+    "type": "payment.captured",
+    "providerRef": "o7_1a2b3c4d_1",
+    "providerPaymentId": "998877",
+    "idempotencyKey": "01a0-order:1",
+    "amountPaise": 269900,
+    "orderId": "01a0-order",
+    "charges": {
+     "feePaise": null,
+     "feeTaxPaise": null,
+     "method": {
+      "kind": "other",
+      "provider": "HDFC"
+     }
+    }
+   }
+  }
+ },
+ {
+  "provider": "cashfree",
+  "label": "success no group",
+  "secret": "cf_test_secret",
+  "rawBody": "{\"type\":\"PAYMENT_SUCCESS_WEBHOOK\",\"data\":{\"order\":{\"order_id\":\"o7_1a2b3c4d_1\",\"order_amount\":2699,\"order_currency\":\"INR\",\"order_tags\":{\"orderId\":\"01a0-order\",\"orderNumber\":\"7\",\"idempotencyKey\":\"01a0-order:1\"}},\"payment\":{\"cf_payment_id\":998877,\"payment_status\":\"SUCCESS\",\"payment_amount\":2699,\"payment_currency\":\"INR\",\"payment_message\":\"ok\"}}}",
+  "headers": {
+   "x-webhook-signature": "3kqobDOMZhGCB9GdgLDCLCrg5AfRTwR6J49XVcuOG/4=",
+   "x-webhook-timestamp": "1766570000000"
+  },
+  "nowMs": 1766570000000,
+  "expected": {
+   "ok": true,
+   "eventId": "PAYMENT_SUCCESS_WEBHOOK:998877",
+   "event": {
+    "type": "payment.captured",
+    "providerRef": "o7_1a2b3c4d_1",
+    "providerPaymentId": "998877",
+    "idempotencyKey": "01a0-order:1",
+    "amountPaise": 269900,
+    "orderId": "01a0-order",
+    "charges": {
+     "feePaise": null,
+     "feeTaxPaise": null,
+     "method": null
+    }
+   }
+  }
+ },
+ {
+  "provider": "cashfree",
+  "label": "success no payment",
+  "secret": "cf_test_secret",
+  "rawBody": "{\"type\":\"PAYMENT_SUCCESS_WEBHOOK\",\"data\":{\"order\":{\"order_id\":\"o7_1a2b3c4d_1\",\"order_amount\":2699,\"order_currency\":\"INR\",\"order_tags\":{\"orderId\":\"01a0-order\",\"orderNumber\":\"7\",\"idempotencyKey\":\"01a0-order:1\"}}}}",
+  "headers": {
+   "x-webhook-signature": "ak8FMG9PAGt13UCx3mjpnPqCE+mLGDQ9wYfQR6gxyuo=",
+   "x-webhook-timestamp": "1766570000000"
+  },
+  "nowMs": 1766570000000,
+  "expected": {
+   "ok": true,
+   "eventId": "PAYMENT_SUCCESS_WEBHOOK:unknown",
+   "event": {
+    "type": "ignored",
+    "eventName": "PAYMENT_SUCCESS_WEBHOOK"
+   }
+  }
+ },
+ {
+  "provider": "cashfree",
+  "label": "type nested in data",
+  "secret": "cf_test_secret",
+  "rawBody": "{\"data\":{\"type\":\"PAYMENT_FAILED_WEBHOOK\",\"order\":{\"order_id\":\"o7_1\"},\"payment\":{\"cf_payment_id\":1,\"payment_message\":\"Insufficient funds\"}}}",
+  "headers": {
+   "x-webhook-signature": "ruAWVYVwmOFpH3qUwCpymisxciOqbPqSXcpG0dMn4XA=",
+   "x-webhook-timestamp": "1766570000000"
+  },
+  "nowMs": 1766570000000,
+  "expected": {
+   "ok": true,
+   "eventId": "PAYMENT_FAILED_WEBHOOK:1",
+   "event": {
+    "type": "payment.failed",
+    "providerRef": "o7_1",
+    "providerPaymentId": "1",
+    "idempotencyKey": null,
+    "reason": "Insufficient funds",
+    "orderId": null
+   }
+  }
+ },
+ {
+  "provider": "cashfree",
+  "label": "failed no message, no id",
+  "secret": "cf_test_secret",
+  "rawBody": "{\"type\":\"PAYMENT_FAILED_WEBHOOK\",\"data\":{\"order\":{\"order_id\":\"o7_1\"},\"payment\":{\"payment_status\":\"FAILED\"}}}",
+  "headers": {
+   "x-webhook-signature": "REwpBkFNR+I0O3+v2d27noBX4qSBOp2EJ4gtYAWwbB4=",
+   "x-webhook-timestamp": "1766570000000"
+  },
+  "nowMs": 1766570000000,
+  "expected": {
+   "ok": true,
+   "eventId": "PAYMENT_FAILED_WEBHOOK:unknown",
+   "event": {
+    "type": "payment.failed",
+    "providerRef": "o7_1",
+    "providerPaymentId": null,
+    "idempotencyKey": null,
+    "reason": "failed",
+    "orderId": null
+   }
+  }
+ },
+ {
+  "provider": "cashfree",
+  "label": "charges",
+  "secret": "cf_test_secret",
+  "rawBody": "{\"type\":\"PAYMENT_CHARGES_WEBHOOK\",\"data\":{\"order\":{\"order_id\":\"o7_1a2b3c4d_1\",\"order_amount\":2699,\"order_currency\":\"INR\",\"order_tags\":{\"orderId\":\"01a0-order\",\"orderNumber\":\"7\",\"idempotencyKey\":\"01a0-order:1\"}},\"payment\":{\"cf_payment_id\":998877,\"payment_status\":\"SUCCESS\",\"payment_amount\":2699,\"payment_currency\":\"INR\",\"payment_message\":\"ok\",\"payment_group\":\"upi\"},\"charges_details\":{\"service_charge\":0.12,\"service_tax\":0.02,\"settlement_amount\":5.86}}}",
+  "headers": {
+   "x-webhook-signature": "rKfJasOLljYGTk1XTzvKPw59Gp8fIn2oT+vNJzothjk=",
+   "x-webhook-timestamp": "1766570000000"
+  },
+  "nowMs": 1766570000000,
+  "expected": {
+   "ok": true,
+   "eventId": "PAYMENT_CHARGES_WEBHOOK:998877",
+   "event": {
+    "type": "payment.charges",
+    "providerRef": "o7_1a2b3c4d_1",
+    "providerPaymentId": "998877",
+    "charges": {
+     "feePaise": 14,
+     "feeTaxPaise": 2,
+     "method": null
+    },
+    "orderId": "01a0-order"
+   }
+  }
+ },
+ {
+  "provider": "cashfree",
+  "label": "charges no fee",
+  "secret": "cf_test_secret",
+  "rawBody": "{\"type\":\"PAYMENT_CHARGES_WEBHOOK\",\"data\":{\"order\":{\"order_id\":\"o7_1a2b3c4d_1\",\"order_amount\":2699,\"order_currency\":\"INR\",\"order_tags\":{\"orderId\":\"01a0-order\",\"orderNumber\":\"7\",\"idempotencyKey\":\"01a0-order:1\"}},\"payment\":{\"cf_payment_id\":998877,\"payment_status\":\"SUCCESS\",\"payment_amount\":2699,\"payment_currency\":\"INR\",\"payment_message\":\"ok\",\"payment_group\":\"upi\"},\"charges_details\":{}}}",
+  "headers": {
+   "x-webhook-signature": "XqFbVBPDshZt4KxH1NaQsjwsMTjwuvaKQAn/nF+TdWg=",
+   "x-webhook-timestamp": "1766570000000"
+  },
+  "nowMs": 1766570000000,
+  "expected": {
+   "ok": true,
+   "eventId": "PAYMENT_CHARGES_WEBHOOK:998877",
+   "event": {
+    "type": "ignored",
+    "eventName": "PAYMENT_CHARGES_WEBHOOK"
+   }
+  }
+ },
+ {
+  "provider": "cashfree",
+  "label": "refund success",
+  "secret": "cf_test_secret",
+  "rawBody": "{\"type\":\"REFUND_STATUS_WEBHOOK\",\"data\":{\"type\":\"REFUND_STATUS_WEBHOOK\",\"refund\":{\"cf_refund_id\":42,\"cf_payment_id\":998877,\"refund_id\":\"rf_1\",\"order_id\":\"o7_1\",\"refund_amount\":100,\"refund_status\":\"SUCCESS\"}}}",
+  "headers": {
+   "x-webhook-signature": "8yMJzZ6br4V+dZ9QZLZ3ISp1ADejwC3tT5/ygBm8pM8=",
+   "x-webhook-timestamp": "1766570000000"
+  },
+  "nowMs": 1766570000000,
+  "expected": {
+   "ok": true,
+   "eventId": "REFUND_STATUS_WEBHOOK:42:SUCCESS",
+   "event": {
+    "type": "refund.processed",
+    "providerRef": "o7_1",
+    "providerRefundId": "42",
+    "amountPaise": 10000,
+    "orderId": null
+   }
+  }
+ },
+ {
+  "provider": "cashfree",
+  "label": "refund pending",
+  "secret": "cf_test_secret",
+  "rawBody": "{\"type\":\"REFUND_STATUS_WEBHOOK\",\"data\":{\"refund\":{\"cf_refund_id\":42,\"refund_id\":\"rf_1\",\"order_id\":\"o7_1\",\"refund_amount\":100,\"refund_status\":\"PENDING\"}}}",
+  "headers": {
+   "x-webhook-signature": "SJXkBepYiARRHG6oIxexJgURQSpvt/JM99NN+3grlms=",
+   "x-webhook-timestamp": "1766570000000"
+  },
+  "nowMs": 1766570000000,
+  "expected": {
+   "ok": true,
+   "eventId": "REFUND_STATUS_WEBHOOK:42:PENDING",
+   "event": {
+    "type": "ignored",
+    "eventName": "REFUND_STATUS_WEBHOOK"
+   }
+  }
+ },
+ {
+  "provider": "cashfree",
+  "label": "refund cancelled",
+  "secret": "cf_test_secret",
+  "rawBody": "{\"type\":\"REFUND_STATUS_WEBHOOK\",\"data\":{\"refund\":{\"cf_refund_id\":43,\"refund_id\":\"rf_2\",\"order_id\":\"o7_1\",\"refund_amount\":100,\"refund_status\":\"CANCELLED\"}}}",
+  "headers": {
+   "x-webhook-signature": "IoXR3fZhb4pKIRkycydHG+/AgLzN79hUt3KxGRD4LZg=",
+   "x-webhook-timestamp": "1766570000000"
+  },
+  "nowMs": 1766570000000,
+  "expected": {
+   "ok": true,
+   "eventId": "REFUND_STATUS_WEBHOOK:43:CANCELLED",
+   "event": {
+    "type": "refund.failed",
+    "providerRef": "o7_1",
+    "providerRefundId": "43",
+    "reason": "Cashfree refund cancelled",
+    "orderId": null
+   }
+  }
+ },
+ {
+  "provider": "cashfree",
+  "label": "refund no status",
+  "secret": "cf_test_secret",
+  "rawBody": "{\"type\":\"REFUND_STATUS_WEBHOOK\",\"data\":{\"refund\":{\"cf_refund_id\":44}}}",
+  "headers": {
+   "x-webhook-signature": "DnYSOhc0M0GbZRgpJeE734kVWvyDPDSdFwjfK09+6ag=",
+   "x-webhook-timestamp": "1766570000000"
+  },
+  "nowMs": 1766570000000,
+  "expected": {
+   "ok": true,
+   "eventId": "REFUND_STATUS_WEBHOOK:44:unknown",
+   "event": {
+    "type": "ignored",
+    "eventName": "REFUND_STATUS_WEBHOOK"
+   }
+  }
+ },
+ {
+  "provider": "cashfree",
+  "label": "user dropped",
+  "secret": "cf_test_secret",
+  "rawBody": "{\"type\":\"PAYMENT_USER_DROPPED_WEBHOOK\",\"data\":{}}",
+  "headers": {
+   "x-webhook-signature": "lBpBdTZDS22WjeJTYuRulwIKUpf60r0w9ORvWUNwoYc=",
+   "x-webhook-timestamp": "1766570000000"
+  },
+  "nowMs": 1766570000000,
+  "expected": {
+   "ok": true,
+   "eventId": "PAYMENT_USER_DROPPED_WEBHOOK:unknown",
+   "event": {
+    "type": "ignored",
+    "eventName": "PAYMENT_USER_DROPPED_WEBHOOK"
+   }
+  }
+ },
+ {
+  "provider": "cashfree",
+  "label": "no type",
+  "secret": "cf_test_secret",
+  "rawBody": "{\"data\":{}}",
+  "headers": {
+   "x-webhook-signature": "KOw2OmF6J5pTj1aoOZ8RfT4MAjfVLtsdQA0/VtyRJ/M=",
+   "x-webhook-timestamp": "1766570000000"
+  },
+  "nowMs": 1766570000000,
+  "expected": {
+   "ok": true,
+   "eventId": "unknown:unknown",
+   "event": {
+    "type": "ignored",
+    "eventName": "unknown"
+   }
+  }
+ },
+ {
+  "provider": "cashfree",
+  "label": "numeric type",
+  "secret": "cf_test_secret",
+  "rawBody": "{\"type\":7}",
+  "headers": {
+   "x-webhook-signature": "ArCyVsaamWETry80xF6GWYIEOwYAiOsIx5RFWfQszn4=",
+   "x-webhook-timestamp": "1766570000000"
+  },
+  "nowMs": 1766570000000,
+  "expected": {
+   "ok": true,
+   "eventId": "7:unknown",
+   "event": {
+    "type": "ignored",
+    "eventName": 7
+   }
+  }
+ },
+ {
+  "provider": "cashfree",
+  "label": "null body",
+  "secret": "cf_test_secret",
+  "rawBody": "null",
+  "headers": {
+   "x-webhook-signature": "8dvckHMzQiyTG8x+fwvv4mw+1q6lwmX4h40aJAowAcs=",
+   "x-webhook-timestamp": "1766570000000"
+  },
+  "nowMs": 1766570000000,
+  "expected": {
+   "throws": true
+  }
+ },
+ {
+  "provider": "cashfree",
+  "label": "invalid json",
+  "secret": "cf_test_secret",
+  "rawBody": "{\"type\":",
+  "headers": {
+   "x-webhook-signature": "vk0lOxeHquDKNJAZyiErVRR/tTrpj8M+DSZZtRZe6iM=",
+   "x-webhook-timestamp": "1766570000000"
+  },
+  "nowMs": 1766570000000,
+  "expected": {
+   "ok": false,
+   "reason": "invalid json"
+  }
+ },
+ {
+  "provider": "cashfree",
+  "label": "missing signature",
+  "secret": "cf_test_secret",
+  "rawBody": "{\"type\":\"X\"}",
+  "headers": {},
+  "nowMs": 1766570000000,
+  "expected": {
+   "ok": false,
+   "reason": "missing signature"
+  }
+ },
+ {
+  "provider": "cashfree",
+  "label": "bad signature",
+  "secret": "cf_test_secret",
+  "rawBody": "{\"type\":\"X\"}",
+  "headers": {
+   "x-webhook-signature": "abc",
+   "x-webhook-timestamp": "1766570000000"
+  },
+  "nowMs": 1766570000000,
+  "expected": {
+   "ok": false,
+   "reason": "bad signature"
+  }
+ },
+ {
+  "provider": "cashfree",
+  "label": "stale",
+  "secret": "cf_test_secret",
+  "rawBody": "{\"type\":\"X\"}",
+  "headers": {
+   "x-webhook-signature": "GHKB6fnCDOETSwpJBVWOr03W3p0G80pOzxIdbS6aHeM=",
+   "x-webhook-timestamp": "1766569040000"
+  },
+  "nowMs": 1766570000000,
+  "expected": {
+   "ok": false,
+   "reason": "stale timestamp"
+  }
+ },
+ {
+  "provider": "cashfree",
+  "label": "future",
+  "secret": "cf_test_secret",
+  "rawBody": "{\"type\":\"X\"}",
+  "headers": {
+   "x-webhook-signature": "MVrvlrjzM2hbzT6ayeIzA8SjyjT4qi6vryv+L9EHt8o=",
+   "x-webhook-timestamp": "1766570960000"
+  },
+  "nowMs": 1766570000000,
+  "expected": {
+   "ok": false,
+   "reason": "stale timestamp"
+  }
+ },
+ {
+  "provider": "cashfree",
+  "label": "timestamp not digits",
+  "secret": "cf_test_secret",
+  "rawBody": "{\"type\":\"X\"}",
+  "headers": {
+   "x-webhook-signature": "iRFUlQMk9QWwXnhKSoggb1r4waL1oDht6Xuc7kCK7b4=",
+   "x-webhook-timestamp": "17665x0000000"
+  },
+  "nowMs": 1766570000000,
+  "expected": {
+   "ok": false,
+   "reason": "stale timestamp"
+  }
+ },
+ {
+  "provider": "decentro",
+  "label": "success (test sample)",
+  "secret": "dc-hook",
+  "config": {
+   "consumerUrn": "URN123"
+  },
+  "rawBody": "{\"amount\":26.99,\"attempt_decentro_txn_id\":\"ATT1\",\"callback_txn_id\":\"CB2\",\"consumer_urn\":\"URN123\",\"decentro_txn_id\":\"DTX1\",\"original_callback_txn_id\":\"CB1\",\"paid_amount\":26.99,\"reference_id\":\"0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0-1\",\"transaction_attempt_status\":\"SUCCESS\",\"transaction_status\":\"SUCCESS\",\"transaction_status_description\":\"Payment Request is successful\"}",
+  "headers": {
+   "x-webhook-token": "dc-hook"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "CB1",
+   "event": {
+    "type": "payment.captured",
+    "providerRef": "DTX1",
+    "idempotencyKey": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0:1",
+    "providerPaymentId": "DTX1",
+    "amountPaise": 2699,
+    "orderId": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+    "charges": {
+     "feePaise": null,
+     "feeTaxPaise": null,
+     "method": {
+      "kind": "upi"
+     }
+    }
+   }
+  }
+ },
+ {
+  "provider": "decentro",
+  "label": "success bearer",
+  "secret": "dc-hook",
+  "config": {
+   "consumerUrn": "URN123"
+  },
+  "rawBody": "{\"amount\":26.99,\"attempt_decentro_txn_id\":\"ATT1\",\"callback_txn_id\":\"CB2\",\"consumer_urn\":\"URN123\",\"decentro_txn_id\":\"DTX1\",\"original_callback_txn_id\":\"CB1\",\"paid_amount\":26.99,\"reference_id\":\"0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0-1\",\"transaction_attempt_status\":\"SUCCESS\",\"transaction_status\":\"SUCCESS\",\"transaction_status_description\":\"Payment Request is successful\"}",
+  "headers": {
+   "authorization": "Bearer dc-hook"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "CB1",
+   "event": {
+    "type": "payment.captured",
+    "providerRef": "DTX1",
+    "idempotencyKey": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0:1",
+    "providerPaymentId": "DTX1",
+    "amountPaise": 2699,
+    "orderId": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+    "charges": {
+     "feePaise": null,
+     "feeTaxPaise": null,
+     "method": {
+      "kind": "upi"
+     }
+    }
+   }
+  }
+ },
+ {
+  "provider": "decentro",
+  "label": "bearer lower-case",
+  "secret": "dc-hook",
+  "config": {
+   "consumerUrn": "URN123"
+  },
+  "rawBody": "{\"amount\":26.99,\"attempt_decentro_txn_id\":\"ATT1\",\"callback_txn_id\":\"CB2\",\"consumer_urn\":\"URN123\",\"decentro_txn_id\":\"DTX1\",\"original_callback_txn_id\":\"CB1\",\"paid_amount\":26.99,\"reference_id\":\"0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0-1\",\"transaction_attempt_status\":\"SUCCESS\",\"transaction_status\":\"SUCCESS\",\"transaction_status_description\":\"Payment Request is successful\"}",
+  "headers": {
+   "authorization": "bearer   dc-hook"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "CB1",
+   "event": {
+    "type": "payment.captured",
+    "providerRef": "DTX1",
+    "idempotencyKey": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0:1",
+    "providerPaymentId": "DTX1",
+    "amountPaise": 2699,
+    "orderId": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+    "charges": {
+     "feePaise": null,
+     "feeTaxPaise": null,
+     "method": {
+      "kind": "upi"
+     }
+    }
+   }
+  }
+ },
+ {
+  "provider": "decentro",
+  "label": "bad token",
+  "secret": "dc-hook",
+  "config": {
+   "consumerUrn": "URN123"
+  },
+  "rawBody": "{\"amount\":26.99,\"attempt_decentro_txn_id\":\"ATT1\",\"callback_txn_id\":\"CB2\",\"consumer_urn\":\"URN123\",\"decentro_txn_id\":\"DTX1\",\"original_callback_txn_id\":\"CB1\",\"paid_amount\":26.99,\"reference_id\":\"0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0-1\",\"transaction_attempt_status\":\"SUCCESS\",\"transaction_status\":\"SUCCESS\",\"transaction_status_description\":\"Payment Request is successful\"}",
+  "headers": {
+   "x-webhook-token": "nope"
+  },
+  "expected": {
+   "ok": false,
+   "reason": "bad token"
+  }
+ },
+ {
+  "provider": "decentro",
+  "label": "missing token",
+  "secret": "dc-hook",
+  "config": {
+   "consumerUrn": "URN123"
+  },
+  "rawBody": "{\"amount\":26.99,\"attempt_decentro_txn_id\":\"ATT1\",\"callback_txn_id\":\"CB2\",\"consumer_urn\":\"URN123\",\"decentro_txn_id\":\"DTX1\",\"original_callback_txn_id\":\"CB1\",\"paid_amount\":26.99,\"reference_id\":\"0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0-1\",\"transaction_attempt_status\":\"SUCCESS\",\"transaction_status\":\"SUCCESS\",\"transaction_status_description\":\"Payment Request is successful\"}",
+  "headers": {},
+  "expected": {
+   "ok": false,
+   "reason": "missing token"
+  }
+ },
+ {
+  "provider": "decentro",
+  "label": "no secret configured",
+  "secret": "",
+  "config": {
+   "consumerUrn": "URN123"
+  },
+  "rawBody": "{\"amount\":26.99,\"attempt_decentro_txn_id\":\"ATT1\",\"callback_txn_id\":\"CB2\",\"consumer_urn\":\"URN123\",\"decentro_txn_id\":\"DTX1\",\"original_callback_txn_id\":\"CB1\",\"paid_amount\":26.99,\"reference_id\":\"0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0-1\",\"transaction_attempt_status\":\"SUCCESS\",\"transaction_status\":\"SUCCESS\",\"transaction_status_description\":\"Payment Request is successful\"}",
+  "headers": {
+   "x-webhook-token": "dc-hook"
+  },
+  "expected": {
+   "ok": false,
+   "reason": "webhook secret not configured"
+  }
+ },
+ {
+  "provider": "decentro",
+  "label": "other account",
+  "secret": "dc-hook",
+  "config": {
+   "consumerUrn": "URN123"
+  },
+  "rawBody": "{\"amount\":26.99,\"attempt_decentro_txn_id\":\"ATT1\",\"callback_txn_id\":\"CB2\",\"consumer_urn\":\"URN9\",\"decentro_txn_id\":\"DTX1\",\"original_callback_txn_id\":\"CB1\",\"paid_amount\":26.99,\"reference_id\":\"0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0-1\",\"transaction_attempt_status\":\"SUCCESS\",\"transaction_status\":\"SUCCESS\",\"transaction_status_description\":\"Payment Request is successful\"}",
+  "headers": {
+   "x-webhook-token": "dc-hook"
+  },
+  "expected": {
+   "ok": false,
+   "reason": "callback is for another Decentro account"
+  }
+ },
+ {
+  "provider": "decentro",
+  "label": "not a callback",
+  "secret": "dc-hook",
+  "config": {
+   "consumerUrn": "URN123"
+  },
+  "rawBody": "{\"foo\":1}",
+  "headers": {
+   "x-webhook-token": "dc-hook"
+  },
+  "expected": {
+   "ok": false,
+   "reason": "not a transaction callback"
+  }
+ },
+ {
+  "provider": "decentro",
+  "label": "invalid json",
+  "secret": "dc-hook",
+  "config": {
+   "consumerUrn": "URN123"
+  },
+  "rawBody": "{",
+  "headers": {
+   "x-webhook-token": "dc-hook"
+  },
+  "expected": {
+   "ok": false,
+   "reason": "invalid json"
+  }
+ },
+ {
+  "provider": "decentro",
+  "label": "amount as string, no paid",
+  "secret": "dc-hook",
+  "config": {
+   "consumerUrn": "URN123"
+  },
+  "rawBody": "{\"amount\":\"12.345\",\"attempt_decentro_txn_id\":\"ATT1\",\"callback_txn_id\":\"CB2\",\"consumer_urn\":\"URN123\",\"decentro_txn_id\":\"DTX1\",\"original_callback_txn_id\":\"\",\"reference_id\":\"0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0-1\",\"transaction_attempt_status\":\"SUCCESS\",\"transaction_status\":\"SUCCESS\",\"transaction_status_description\":\"Payment Request is successful\"}",
+  "headers": {
+   "x-webhook-token": "dc-hook"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "CB2",
+   "event": {
+    "type": "payment.captured",
+    "providerRef": "DTX1",
+    "idempotencyKey": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0:1",
+    "providerPaymentId": "DTX1",
+    "amountPaise": 1235,
+    "orderId": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+    "charges": {
+     "feePaise": null,
+     "feeTaxPaise": null,
+     "method": {
+      "kind": "upi"
+     }
+    }
+   }
+  }
+ },
+ {
+  "provider": "decentro",
+  "label": "failed",
+  "secret": "dc-hook",
+  "config": {
+   "consumerUrn": "URN123"
+  },
+  "rawBody": "{\"amount\":26.99,\"attempt_decentro_txn_id\":\"ATT1\",\"consumer_urn\":\"URN123\",\"decentro_txn_id\":\"DTX1\",\"paid_amount\":26.99,\"reference_id\":\"0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0-1\",\"transaction_attempt_status\":\"FAILED\",\"transaction_status\":\"FAILURE\",\"transaction_status_description\":\"Payment Request is successful\",\"error_key_description\":\"Payer declined\"}",
+  "headers": {
+   "x-webhook-token": "dc-hook"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "DTX1:FAILURE:ATT1",
+   "event": {
+    "type": "payment.failed",
+    "providerRef": "DTX1",
+    "idempotencyKey": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0:1",
+    "providerPaymentId": "ATT1",
+    "reason": "Payer declined",
+    "orderId": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"
+   }
+  }
+ },
+ {
+  "provider": "decentro",
+  "label": "expired no words",
+  "secret": "dc-hook",
+  "config": {
+   "consumerUrn": "URN123"
+  },
+  "rawBody": "{\"decentro_txn_id\":\"DTX2\",\"transaction_status\":\"expired\",\"consumer_urn\":\"URN123\",\"reference_id\":\"no-dash-here\"}",
+  "headers": {
+   "x-webhook-token": "dc-hook"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "DTX2:expired:",
+   "event": {
+    "type": "payment.failed",
+    "providerRef": "DTX2",
+    "idempotencyKey": "no-dash:here",
+    "providerPaymentId": null,
+    "reason": "expired",
+    "orderId": "no-dash"
+   }
+  }
+ },
+ {
+  "provider": "decentro",
+  "label": "hold",
+  "secret": "dc-hook",
+  "config": {
+   "consumerUrn": "URN123"
+  },
+  "rawBody": "{\"amount\":26.99,\"attempt_decentro_txn_id\":\"ATT1\",\"callback_txn_id\":\"CB2\",\"consumer_urn\":\"URN123\",\"decentro_txn_id\":\"DTX1\",\"original_callback_txn_id\":\"CB1\",\"paid_amount\":26.99,\"reference_id\":\"0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0-1\",\"transaction_attempt_status\":\"HOLD\",\"transaction_status\":\"SUCCESS\",\"transaction_status_description\":\"Payment Request is successful\"}",
+  "headers": {
+   "x-webhook-token": "dc-hook"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "CB1",
+   "event": {
+    "type": "ignored",
+    "eventName": "SUCCESS/HOLD"
+   }
+  }
+ },
+ {
+  "provider": "decentro",
+  "label": "auto refunded",
+  "secret": "dc-hook",
+  "config": {
+   "consumerUrn": "URN123"
+  },
+  "rawBody": "{\"amount\":26.99,\"attempt_decentro_txn_id\":\"ATT1\",\"callback_txn_id\":\"CB2\",\"consumer_urn\":\"URN123\",\"decentro_txn_id\":\"DTX1\",\"original_callback_txn_id\":\"CB1\",\"paid_amount\":26.99,\"reference_id\":\"0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0-1\",\"transaction_attempt_status\":\"SUCCESS\",\"transaction_status\":\"SUCCESS\",\"transaction_status_description\":\"Payment Request is successful\",\"attempt_action\":\"auto_refunded\"}",
+  "headers": {
+   "x-webhook-token": "dc-hook"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "CB1",
+   "event": {
+    "type": "ignored",
+    "eventName": "SUCCESS/SUCCESS/AUTO_REFUNDED"
+   }
+  }
+ },
+ {
+  "provider": "decentro",
+  "label": "pending",
+  "secret": "dc-hook",
+  "config": {
+   "consumerUrn": "URN123"
+  },
+  "rawBody": "{\"amount\":26.99,\"attempt_decentro_txn_id\":\"ATT1\",\"callback_txn_id\":\"CB2\",\"consumer_urn\":\"URN123\",\"decentro_txn_id\":\"DTX1\",\"original_callback_txn_id\":\"CB1\",\"paid_amount\":26.99,\"reference_id\":\"-1\",\"transaction_attempt_status\":\"SUCCESS\",\"transaction_status\":\"PENDING\",\"transaction_status_description\":\"Payment Request is successful\"}",
+  "headers": {
+   "x-webhook-token": "dc-hook"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "CB1",
+   "event": {
+    "type": "ignored",
+    "eventName": "PENDING/SUCCESS"
+   }
+  }
+ },
+ {
+  "provider": "decentro",
+  "label": "status not a string",
+  "secret": "dc-hook",
+  "config": {
+   "consumerUrn": "URN123"
+  },
+  "rawBody": "{\"amount\":26.99,\"attempt_decentro_txn_id\":\"ATT1\",\"callback_txn_id\":\"CB2\",\"consumer_urn\":\"URN123\",\"decentro_txn_id\":\"DTX1\",\"original_callback_txn_id\":\"CB1\",\"paid_amount\":26.99,\"reference_id\":\"0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0-1\",\"transaction_attempt_status\":\"SUCCESS\",\"transaction_status\":5,\"transaction_status_description\":\"Payment Request is successful\"}",
+  "headers": {
+   "x-webhook-token": "dc-hook"
+  },
+  "expected": {
+   "throws": true
+  }
+ },
+ {
+  "provider": "snapmint",
+  "label": "success",
+  "secret": "mtoken",
+  "config": {
+   "merchantKey": "mkey"
+  },
+  "rawBody": "{\"status\":\"success\",\"order_id\":\"ord1\",\"order_value\":\"1000\",\"full_name\":\"A B\",\"email\":\"a@b.in\",\"snapmint_id\":\"SN1\",\"checksum_hash\":\"7a1cadc2b64363dc0693e6340be4b02761825b57696783dacf00bc09ceb7043460dd46af3c6192fb3d9f1f6416741079164d19f2c43427c6b491ab52cfdd5fdb\"}",
+  "headers": {},
+  "expected": {
+   "ok": true,
+   "eventId": "ord1:success",
+   "event": {
+    "type": "payment.captured",
+    "providerRef": "ord1",
+    "providerPaymentId": "SN1",
+    "amountPaise": 100000,
+    "orderId": null
+   }
+  }
+ },
+ {
+  "provider": "snapmint",
+  "label": "failed with message",
+  "secret": "mtoken",
+  "config": {
+   "merchantKey": "mkey"
+  },
+  "rawBody": "{\"status\":\"Failure\",\"order_id\":\"ord1\",\"order_value\":\"1000\",\"full_name\":\"A B\",\"email\":\"a@b.in\",\"snapmint_id\":null,\"message\":\"Declined\",\"checksum_hash\":\"93f50f50db2a82e7c157dcaa9245f9ba666dacf4592c7a3bc1fa414de4b1032443cf2689c0e9afecefd4e38997a416537d943d28419f3c8ce799cab67e0a141d\"}",
+  "headers": {},
+  "expected": {
+   "ok": true,
+   "eventId": "ord1:failure",
+   "event": {
+    "type": "payment.failed",
+    "providerRef": "ord1",
+    "providerPaymentId": null,
+    "reason": "Declined",
+    "orderId": null
+   }
+  }
+ },
+ {
+  "provider": "snapmint",
+  "label": "failed no message",
+  "secret": "mtoken",
+  "config": {
+   "merchantKey": "mkey"
+  },
+  "rawBody": "{\"status\":\"cancelled\",\"order_id\":\"ord1\",\"order_value\":\"1000\",\"full_name\":\"A B\",\"email\":\"a@b.in\",\"snapmint_id\":\"SN1\",\"checksum_hash\":\"0344beaeacceee70403cfed9836b95439c8aef0c17d470dd31574db36d3356210416625d23bcea514750f12a6201c8394a8fb5bdfa25b0bc42862e367455ca74\"}",
+  "headers": {},
+  "expected": {
+   "ok": true,
+   "eventId": "ord1:cancelled",
+   "event": {
+    "type": "payment.failed",
+    "providerRef": "ord1",
+    "providerPaymentId": "SN1",
+    "reason": "Snapmint did not approve the EMI",
+    "orderId": null
+   }
+  }
+ },
+ {
+  "provider": "snapmint",
+  "label": "number value hashed as 10000.00",
+  "secret": "mtoken",
+  "config": {
+   "merchantKey": "mkey"
+  },
+  "rawBody": "{\"status\":\"success\",\"order_id\":\"ord1\",\"order_value\":10000,\"full_name\":\"A B\",\"email\":\"a@b.in\",\"snapmint_id\":\"SN1\",\"checksum_hash\":\"23128044ed3cf92a86775a89492fba91990b7448f872c1e3b8bb5c25d7532dbc7fc44a7931309f4026dce2cbf527903665ffe1fc1010ef3eb92aea151db7496a\"}",
+  "headers": {},
+  "expected": {
+   "ok": true,
+   "eventId": "ord1:success",
+   "event": {
+    "type": "payment.captured",
+    "providerRef": "ord1",
+    "providerPaymentId": "SN1",
+    "amountPaise": 1000000,
+    "orderId": null
+   }
+  }
+ },
+ {
+  "provider": "snapmint",
+  "label": "value 99.5 hashed as 99.50",
+  "secret": "mtoken",
+  "config": {
+   "merchantKey": "mkey"
+  },
+  "rawBody": "{\"status\":\"success\",\"order_id\":\"ord1\",\"order_value\":99.5,\"full_name\":\"A B\",\"email\":\"a@b.in\",\"snapmint_id\":\"SN1\",\"checksum_hash\":\"df8621c2742a56f4c3e2f07b125e5b79628fd5200467a49d54abdbf83f12ee50f66e43959d4c342d7169514e40de9ea584f6e0212ae9c89a704f494c3dc279cb\"}",
+  "headers": {},
+  "expected": {
+   "ok": true,
+   "eventId": "ord1:success",
+   "event": {
+    "type": "payment.captured",
+    "providerRef": "ord1",
+    "providerPaymentId": "SN1",
+    "amountPaise": 9950,
+    "orderId": null
+   }
+  }
+ },
+ {
+  "provider": "snapmint",
+  "label": "upper-case hash",
+  "secret": "mtoken",
+  "config": {
+   "merchantKey": "mkey"
+  },
+  "rawBody": "{\"status\":\"success\",\"order_id\":\"ord1\",\"order_value\":\"1000\",\"full_name\":\"A B\",\"email\":\"a@b.in\",\"snapmint_id\":\"SN1\",\"checksum_hash\":\"7A1CADC2B64363DC0693E6340BE4B02761825B57696783DACF00BC09CEB7043460DD46AF3C6192FB3D9F1F6416741079164D19F2C43427C6B491AB52CFDD5FDB\"}",
+  "headers": {},
+  "expected": {
+   "ok": true,
+   "eventId": "ord1:success",
+   "event": {
+    "type": "payment.captured",
+    "providerRef": "ord1",
+    "providerPaymentId": "SN1",
+    "amountPaise": 100000,
+    "orderId": null
+   }
+  }
+ },
+ {
+  "provider": "snapmint",
+  "label": "wrong hash",
+  "secret": "mtoken",
+  "config": {
+   "merchantKey": "mkey"
+  },
+  "rawBody": "{\"status\":\"success\",\"order_id\":\"ord1\",\"order_value\":\"1000\",\"full_name\":\"A B\",\"email\":\"a@b.in\",\"snapmint_id\":\"SN1\",\"checksum_hash\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}",
+  "headers": {},
+  "expected": {
+   "ok": false,
+   "reason": "bad checksum"
+  }
+ },
+ {
+  "provider": "snapmint",
+  "label": "no hash",
+  "secret": "mtoken",
+  "config": {
+   "merchantKey": "mkey"
+  },
+  "rawBody": "{\"status\":\"success\",\"order_id\":\"ord1\",\"order_value\":\"1000\",\"full_name\":\"A B\",\"email\":\"a@b.in\",\"snapmint_id\":\"SN1\"}",
+  "headers": {},
+  "expected": {
+   "ok": false,
+   "reason": "bad checksum"
+  }
+ },
+ {
+  "provider": "snapmint",
+  "label": "no order id",
+  "secret": "mtoken",
+  "config": {
+   "merchantKey": "mkey"
+  },
+  "rawBody": "{\"status\":\"success\",\"order_id\":\"\",\"order_value\":\"1000\",\"full_name\":\"A B\",\"email\":\"a@b.in\",\"snapmint_id\":\"SN1\",\"checksum_hash\":\"721ae7d876008ac26330888f851d6905eae7176a6a95707f3a3cb3d236188f7c1672b180ac13bc5da30c61fc696b2e7e2e5d21ed2221be440ef7f12f7ee85900\"}",
+  "headers": {},
+  "expected": {
+   "ok": false,
+   "reason": "no order id"
+  }
+ },
+ {
+  "provider": "snapmint",
+  "label": "numeric order id",
+  "secret": "mtoken",
+  "config": {
+   "merchantKey": "mkey"
+  },
+  "rawBody": "{\"status\":\"success\",\"order_id\":77,\"order_value\":\"1000\",\"full_name\":\"A B\",\"email\":\"a@b.in\",\"snapmint_id\":\"SN1\",\"checksum_hash\":\"77188d454b9b9d420de0b61462618f8f4d27024ab77438b33151bf685ec1b1f1bac653eccc4e5799fc6f9ab7a1b5c564a74b865f7396ee8ff9467cccef2b61a1\"}",
+  "headers": {},
+  "expected": {
+   "ok": true,
+   "eventId": "77:success",
+   "event": {
+    "type": "payment.captured",
+    "providerRef": "77",
+    "providerPaymentId": "SN1",
+    "amountPaise": 100000,
+    "orderId": null
+   }
+  }
+ },
+ {
+  "provider": "snapmint",
+  "label": "array body",
+  "secret": "mtoken",
+  "config": {
+   "merchantKey": "mkey"
+  },
+  "rawBody": "[1]",
+  "headers": {},
+  "expected": {
+   "ok": false,
+   "reason": "invalid json"
+  }
+ },
+ {
+  "provider": "snapmint",
+  "label": "invalid json",
+  "secret": "mtoken",
+  "config": {
+   "merchantKey": "mkey"
+  },
+  "rawBody": "x",
+  "headers": {},
+  "expected": {
+   "ok": false,
+   "reason": "invalid json"
+  }
  }
 ]

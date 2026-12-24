@@ -18,36 +18,29 @@ fn hmac_hex(secret: &str, body: &str) -> String {
 }
 
 /// `safeEqual`: same bytes and length, without stopping early.
-fn safe_equal(a: &str, b: &str) -> bool {
+pub(crate) fn safe_equal(a: &str, b: &str) -> bool {
     let (a, b) = (a.as_bytes(), b.as_bytes());
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
-fn refused(reason: &str) -> Value {
+pub(crate) fn refused(reason: &str) -> Value {
     json!({ "ok": false, "reason": reason })
 }
 
 /// JS `Number(v)` for a JSON value (only what webhook bodies carry).
-fn js_number(v: Option<&Value>) -> f64 {
+pub(crate) fn js_number(v: Option<&Value>) -> f64 {
     match v {
         None => f64::NAN,
         Some(Value::Null) => 0.0,
         Some(Value::Bool(b)) => f64::from(u8::from(*b)),
         Some(Value::Number(n)) => n.as_f64().unwrap_or(f64::NAN),
-        Some(Value::String(s)) => {
-            let t = s.trim();
-            if t.is_empty() {
-                0.0
-            } else {
-                t.parse::<f64>().unwrap_or(f64::NAN)
-            }
-        }
+        Some(Value::String(s)) => crate::webhooks_pay::gw::js_str_number(s),
         Some(_) => f64::NAN,
     }
 }
 
 /// A number as `JSON.stringify` writes it (NaN and infinities become null).
-fn num(f: f64) -> Value {
+pub(crate) fn num(f: f64) -> Value {
     if !f.is_finite() {
         return Value::Null;
     }
@@ -58,7 +51,7 @@ fn num(f: f64) -> Value {
 }
 
 /// `a ?? b` on optional JSON: null and missing read as absent.
-fn present(v: Option<&Value>) -> Option<&Value> {
+pub(crate) fn present(v: Option<&Value>) -> Option<&Value> {
     v.filter(|v| !v.is_null())
 }
 
@@ -67,7 +60,7 @@ fn s(v: Option<&Value>) -> Option<String> {
 }
 
 /// Object field lookup that is safe on any JSON value (`a?.b`).
-fn get<'a>(v: Option<&'a Value>, k: &str) -> Option<&'a Value> {
+pub(crate) fn get<'a>(v: Option<&'a Value>, k: &str) -> Option<&'a Value> {
     present(v).and_then(|v| v.as_object()).and_then(|o| o.get(k))
 }
 
@@ -392,11 +385,16 @@ mod tests {
             let got = match c["provider"].as_str().unwrap() {
                 "razorpay" => razorpay(secret, body, &headers),
                 "velocity" => velocity(secret, body, &headers),
+                "cashfree" => crate::webhooks_pay::gw::cashfree(secret, body, &headers, c["nowMs"].as_f64().unwrap())
+                    .unwrap_or_else(|_| json!({ "throws": true })),
+                "decentro" => crate::webhooks_pay::gw::decentro(Some(secret), c["config"]["consumerUrn"].as_str().unwrap(), body, &headers)
+                    .unwrap_or_else(|_| json!({ "throws": true })),
+                "snapmint" => crate::webhooks_pay::gw::snapmint(secret, c["config"]["merchantKey"].as_str().unwrap(), body),
                 p => panic!("{p}"),
             };
             assert_eq!(got, c["expected"], "case {}: {}", n, c["label"]);
             n += 1;
         }
-        assert!(n >= 20, "only {n} cases");
+        assert!(n >= 80, "only {n} cases");
     }
 }

@@ -3,6 +3,8 @@
 //! axum + tokio-postgres (deadpool), every query inside a transaction that first runs
 //! `select set_config('app.store_id', $1, true)` as the `app` role, exactly like withStore.
 mod actions;
+#[path = "actions/webhooks_pay/mod.rs"]
+mod webhooks_pay;
 mod feeds;
 mod liquid;
 mod llms;
@@ -220,6 +222,10 @@ async fn handle(st: Arc<AppState>, req: Request) -> (Response, Option<Uuid>) {
     let path = req.uri().path().to_string();
     let query = req.uri().query().unwrap_or("").to_string();
     let head = method == Method::HEAD;
+    // Payment gateway webhooks (`webhooks_pay`): their own answers, like the worker's.
+    if webhooks_pay::is_payment_webhook(&path) {
+        return webhooks_pay::handle(st, req).await;
+    }
     // Shopper actions (cart writes): their own trust check and methods (`actions`).
     if actions::is_action(&path) {
         return actions::handle(st, req).await;
