@@ -1,5 +1,6 @@
 import {
   createDb,
+  fulfillmentOrder,
   order,
   orderLine,
   outboxEvent,
@@ -358,6 +359,33 @@ describe('a tracking number already on another order (#2462/#2464, 15 Nov 2026)'
     expect(again.shipmentId).toBe(one.shipmentId)
     const [live] = await owner.select().from(shipment).where(eq(shipment.waybill, 'AWB-OWN'))
     expect(live?.status).toBe('created')
+  })
+
+  it('Mark as not shipped leaves a line that its parcels still say is packed', async () => {
+    const { storeId, orderId, lines } = await seed()
+    const [first] = lines
+    if (!first) throw new Error('seed')
+    await withStore(app, storeId, (tx) =>
+      fulfilOrderLines(
+        { tx, storeId },
+        {
+          orderId,
+          lines: [{ lineId: first.id, quantity: 2 }],
+          courier: 'Delhivery',
+          trackingNumber: 'AWB-9',
+        },
+      ),
+    )
+    // A cancelled parcel still recording its packed units: Mark as not shipped does not unpack
+    // it, so the line keeps what that parcel says (the line check once read 0 for every line).
+    await owner
+      .update(fulfillmentOrder)
+      .set({ status: 'cancelled' })
+      .where(eq(fulfillmentOrder.orderId, orderId))
+    const result = await withStore(app, storeId, (tx) => undoPacked({ tx, storeId }, orderId))
+    expect(result).toEqual({ undone: false, reason: 'not_packed' })
+    const [line] = await owner.select().from(orderLine).where(eq(orderLine.id, first.id))
+    expect(line?.fulfilledQuantity).toBe(2)
   })
 
   it('Edit tracking names the order that already has the number', async () => {

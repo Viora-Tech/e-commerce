@@ -6,7 +6,7 @@
  *        "Mark as fulfilled" pressed by mistake.
  * WHERE: `orders.markNotShipped` (api routers/order-undo.ts), the order page's More actions.
  */
-import { fulfillmentOrderLine, order, orderLine, orderNote, shipment } from '@commerce/db'
+import { order, orderLine, orderNote, shipment } from '@commerce/db'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { leaveSharedBoxes, releaseSharedOrders } from '../shipping/shared-parcel'
@@ -24,8 +24,10 @@ async function alignLinesToParcels(ctx: StoreContext, orderId: string): Promise<
     .select({
       id: orderLine.id,
       fulfilledQuantity: orderLine.fulfilledQuantity,
-      inParcels: sql<number>`coalesce((select sum(l.fulfilled_quantity) from ${fulfillmentOrderLine} l
-        where l.order_line_id = ${orderLine.id}), 0)::int`,
+      // Written out in full: in a one-table select Drizzle drops the table names, so
+      // `l.order_line_id = "id"` compared the parcel line's own id and this was always 0 (#1901 audit).
+      inParcels: sql<number>`coalesce((select sum(l.fulfilled_quantity) from "fulfillment_order_line" l
+        where l.order_line_id = "order_line"."id"), 0)::int`,
     })
     .from(orderLine)
     .where(and(eq(orderLine.orderId, orderId), eq(orderLine.giftCard, false)))
