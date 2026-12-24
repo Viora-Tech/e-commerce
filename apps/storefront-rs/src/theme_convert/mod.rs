@@ -12,5 +12,6 @@ pub mod tree;
 pub mod ws;
 pub mod check;
 pub mod convert;
+pub mod job;
 pub mod pagectx;
 pub mod run;

@@ -2,9 +2,12 @@
 //! section on the store's real pages, writes the converted files and a report to a scratch
 //! folder (never to the theme), and prints the coverage. Read-only on the database (every query
 //! runs in a `begin read only` transaction).
+//!
+//! `--write` is the background job instead (`job.rs`): the sections that passed are written into
+//! the theme. `--rollback <section>` puts one section back on its Liquid file.
 
 use super::check::{check_theme, first_diff, placement, props_default, render_both, variations, Case, Outcome};
-use super::convert::convert_theme;
+use super::convert::{convert_theme, ThemeConversion};
 use super::pagectx::{page_cx, PageCx};
 use crate::liquid::theme::store::load_theme_bundle;
 use crate::pages::data::db::Tx;
@@ -74,13 +77,153 @@ pub async fn run(args: &[String]) -> Result<(), AnyErr> {
     let mgr = deadpool_postgres::Manager::from_config(cfg, tokio_postgres::NoTls, deadpool_postgres::ManagerConfig { recycling_method: deadpool_postgres::RecyclingMethod::Fast });
     let pool = deadpool_postgres::Pool::builder(mgr).max_size(2).build()?;
     let client = pool.get().await?;
+    if let Some(kind) = args.iter().position(|a| a == "--rollback").and_then(|i| args.get(i + 1)) {
+        let gone = super::job::rollback_section(&client, store, theme, kind).await?;
+        println!("{}", json!({ "theme": theme.to_string(), "rolled_back": kind, "row_deleted": gone }));
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--write") {
+        return write_job(&client, store, theme).await;
+    }
     let tx = Tx::begin(&client, store, None).await?;
     let result = run_in(&tx, &client, store, theme, &out_dir, only.as_deref()).await;
     tx.end().await;
     result
 }
 
-async fn run_in(tx: &Tx<'_>, client: &deadpool_postgres::Client, store: Uuid, theme: Uuid, out_dir: &PathBuf, only: Option<&str>) -> Result<(), AnyErr> {
+/// `--write`: the background job (`job.rs`): check, then switch the sections that passed in the
+/// theme itself, only if the theme did not change meanwhile. Prints one JSON line.
+async fn write_job(client: &deadpool_postgres::Client, store: Uuid, theme: Uuid) -> Result<(), AnyErr> {
+    // Version, rollbacks and the check in one read-only store transaction (row-level security
+    // needs the store set, and they then see the same theme).
+    let tx = Tx::begin(client, store, None).await?;
+    let read = async {
+        let Some(version) = super::job::theme_version(&tx, theme).await? else { return Err::<_, AnyErr>("not an imported Liquid theme".into()) };
+        let rolled = super::job::rolled_back(&tx, theme).await?;
+        let checked = check_all(&tx, client, store, theme, None).await?;
+        Ok((version, rolled, checked))
+    }
+    .await;
+    tx.end().await;
+    let (version, rolled, checked) = read?;
+    let plan = super::job::plan(&checked, theme, &version, &rolled);
+    let applied = super::job::apply(client, store, theme, &plan).await?;
+    println!(
+        "{}",
+        json!({
+            "theme": theme.to_string(),
+            "version": version,
+            "stale": applied.stale,
+            "sections_converted": plan.report["sections_converted"],
+            "sections_total": plan.report["sections_total"],
+            "written": applied.written.len(),
+            "unchanged": applied.unchanged.len(),
+            "removed": applied.removed,
+            "kept_edited": applied.kept_edited,
+            "seconds": checked.seconds,
+        })
+    );
+    Ok(())
+}
+
+/// What one check run found: the conversion, each tried section's outcome, the pages it used.
+pub struct Checked {
+    pub name: String,
+    pub conv: ThemeConversion,
+    pub outcomes: BTreeMap<String, Outcome>,
+    pub pages: BTreeSet<String>,
+    /// Section → (Liquid HTML, MiniJinja HTML) of its first difference.
+    pub diffs: BTreeMap<String, (String, String)>,
+    pub seconds: f64,
+}
+
+impl Checked {
+    /// A section's status (`converted` / `kept`) and why it is kept.
+    pub fn status(&self, kind: &str) -> (&'static str, Vec<String>) {
+        let blocked = self.conv.blocked.get(kind).cloned().unwrap_or_default();
+        if !blocked.is_empty() {
+            return ("kept", blocked);
+        }
+        match self.outcomes.get(kind) {
+            Some(o) if o.first_diff.is_some() => ("kept", vec!["output-differs".into()]),
+            Some(o) if o.compared == 0 => ("kept", vec!["no-evidence".into()]),
+            Some(_) => ("converted", vec![]),
+            None => ("kept", vec!["not-checked".into()]),
+        }
+    }
+
+    /// The sections that print exactly what their Liquid file prints, in name order.
+    pub fn converted(&self) -> Vec<String> {
+        self.conv.sections.keys().filter(|k| self.status(k).0 == "converted").cloned().collect()
+    }
+
+    /// Every part the converted sections use.
+    pub fn parts_needed(&self) -> BTreeSet<String> {
+        self.converted().iter().flat_map(|k| self.conv.uses.get(k).cloned().unwrap_or_default()).collect()
+    }
+
+    /// The report (`report.json`, and the theme's `config/koomerce-convert.json`).
+    pub fn report(&self, theme: Uuid, only: Option<&str>) -> Json {
+        let mut rows_out: Vec<Json> = Vec::new();
+        let mut reasons: BTreeMap<String, usize> = BTreeMap::new();
+        let (mut converted, mut total) = (0usize, 0usize);
+        for (kind, s) in &self.conv.sections {
+            if only.is_some_and(|o| o != kind) {
+                continue;
+            }
+            total += 1;
+            let (status, why) = self.status(kind);
+            let out = self.outcomes.get(kind);
+            if status == "converted" {
+                converted += 1;
+            }
+            for r in &why {
+                *reasons.entry(reason_code(r)).or_default() += 1;
+            }
+            rows_out.push(json!({
+                "section": kind,
+                "status": status,
+                "reasons": why,
+                "uses_parts": self.conv.uses.get(kind),
+                "compared": out.map(|o| o.compared),
+                "equal": out.map(|o| o.equal),
+                "skipped_liquid_failed": out.map(|o| o.skipped),
+                "first_diff": out.and_then(|o| o.first_diff.clone()),
+                "front_matter_problems": s.front_matter_problems,
+                "relaid_texts": s.conv.relaid,
+            }));
+        }
+        let parts_ok = self.conv.parts.values().filter(|p| p.conv.reasons.is_empty()).count();
+        let mut part_reasons: BTreeMap<String, usize> = BTreeMap::new();
+        for p in self.conv.parts.values() {
+            for r in &p.conv.reasons {
+                *part_reasons.entry(reason_code(r)).or_default() += 1;
+            }
+        }
+        let mut top: Vec<(String, usize)> = reasons.into_iter().collect();
+        top.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        let mut top_parts: Vec<(String, usize)> = part_reasons.into_iter().collect();
+        top_parts.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        json!({
+            "theme": theme.to_string(),
+            "name": self.name,
+            "sections_total": total,
+            "sections_converted": converted,
+            "coverage_percent": if total == 0 { 0.0 } else { (converted as f64 * 1000.0 / total as f64).round() / 10.0 },
+            "parts_total": self.conv.parts.len(),
+            "parts_converted": parts_ok,
+            "pages_used": self.pages,
+            "top_reasons": top.iter().take(25).map(|(r, n)| json!([r, n])).collect::<Vec<_>>(),
+            "top_part_reasons": top_parts.iter().take(25).map(|(r, n)| json!([r, n])).collect::<Vec<_>>(),
+            "seconds": self.seconds,
+            "sections": rows_out,
+        })
+    }
+}
+
+/// Converts the theme and checks every section that converted on the store's real pages
+/// (read-only: `tx` is a `begin read only` transaction).
+pub async fn check_all(tx: &Tx<'_>, client: &deadpool_postgres::Client, store: Uuid, theme: Uuid, only: Option<&str>) -> Result<Checked, AnyErr> {
     let Some(bundle) = load_theme_bundle(&***client, theme).await? else { return Err("not an imported Liquid theme".into()) };
     let name: String = tx.query("select name from theme where id = $1", &[&theme]).await?.first().map(|r| r.get(0)).unwrap_or_default();
     let apps: Option<Json> = tx.query("select apps from store where id = $1", &[&store]).await?.first().and_then(|r| r.get(0));
@@ -138,6 +281,7 @@ async fn run_in(tx: &Tx<'_>, client: &deadpool_postgres::Client, store: Uuid, th
     let mut pages: Vec<PageCx> = Vec::new();
     let mut page_index: BTreeMap<String, Option<usize>> = BTreeMap::new();
     let mut outcomes: BTreeMap<String, Outcome> = BTreeMap::new();
+    let mut diffs: BTreeMap<String, (String, String)> = BTreeMap::new();
     for kind in &try_sections {
         let mut outcome = Outcome::default();
         if let Some(def) = stheme.sections.get(kind).and_then(|d| d.broken.clone()) {
@@ -184,11 +328,7 @@ async fn run_in(tx: &Tx<'_>, client: &deadpool_postgres::Client, store: Uuid, th
                             Ok(j) if j == liquid => outcome.equal += 1,
                             Ok(j) => {
                                 outcome.first_diff = Some(format!("{label}: {}", first_diff(&liquid, &j)));
-                                let dir = out_dir.join("diffs");
-                                let _ = std::fs::create_dir_all(&dir);
-                                let _ = std::fs::write(dir.join(format!("{kind}.liquid.html")), &liquid);
-                                let _ = std::fs::write(dir.join(format!("{kind}.jinja.html")), &j);
-                                let _ = std::fs::write(dir.join(format!("{kind}.section")), &conv.sections[kind].text);
+                                diffs.insert(kind.clone(), (liquid, j));
                                 break 'cases;
                             }
                             Err(e) => {
@@ -203,102 +343,47 @@ async fn run_in(tx: &Tx<'_>, client: &deadpool_postgres::Client, store: Uuid, th
         outcomes.insert(kind.clone(), outcome);
     }
 
-    // Report and files.
+    let pages = pages.iter().map(|p| p.path.clone()).collect();
+    Ok(Checked { name, conv, outcomes, pages, diffs, seconds: started.elapsed().as_secs_f64() })
+}
+
+async fn run_in(tx: &Tx<'_>, client: &deadpool_postgres::Client, store: Uuid, theme: Uuid, out_dir: &PathBuf, only: Option<&str>) -> Result<(), AnyErr> {
+    let checked = check_all(tx, client, store, theme, only).await?;
+    for (kind, (liquid, jinja)) in &checked.diffs {
+        let dir = out_dir.join("diffs");
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::write(dir.join(format!("{kind}.liquid.html")), liquid);
+        let _ = std::fs::write(dir.join(format!("{kind}.jinja.html")), jinja);
+        let _ = std::fs::write(dir.join(format!("{kind}.section")), &checked.conv.sections[kind].text);
+    }
     let sections_dir = out_dir.join("sections");
     let parts_dir = out_dir.join("parts");
     std::fs::create_dir_all(&sections_dir)?;
     std::fs::create_dir_all(&parts_dir)?;
-    let mut rows_out: Vec<Json> = Vec::new();
-    let mut reasons: BTreeMap<String, usize> = BTreeMap::new();
-    let mut converted = 0usize;
-    let mut total = 0usize;
-    for (kind, s) in &conv.sections {
-        if only.is_some_and(|o| o != kind) {
-            continue;
+    for kind in checked.converted() {
+        if only.is_none_or(|o| o == kind) {
+            std::fs::write(sections_dir.join(format!("{kind}.section")), &checked.conv.sections[&kind].text)?;
         }
-        total += 1;
-        let blocked = &conv.blocked[kind];
-        let out = outcomes.get(kind);
-        let status = if !blocked.is_empty() {
-            "kept"
-        } else if out.is_some_and(|o| o.first_diff.is_none() && o.compared > 0) {
-            "converted"
-        } else if out.is_some_and(|o| o.first_diff.is_none()) {
-            "kept"
-        } else {
-            "kept"
-        };
-        let why: Vec<String> = if !blocked.is_empty() {
-            blocked.clone()
-        } else if let Some(o) = out {
-            match &o.first_diff {
-                Some(_) => vec!["output-differs".into()],
-                None if o.compared == 0 => vec!["no-evidence".into()],
-                None => vec![],
-            }
-        } else {
-            vec!["not-checked".into()]
-        };
-        if status == "converted" {
-            converted += 1;
-            std::fs::write(sections_dir.join(format!("{kind}.section")), &s.text)?;
-        }
-        for r in &why {
-            *reasons.entry(reason_code(r)).or_default() += 1;
-        }
-        rows_out.push(json!({
-            "section": kind,
-            "status": status,
-            "reasons": why,
-            "uses_parts": conv.uses.get(kind),
-            "compared": out.map(|o| o.compared),
-            "equal": out.map(|o| o.equal),
-            "skipped_liquid_failed": out.map(|o| o.skipped),
-            "first_diff": out.and_then(|o| o.first_diff.clone()),
-            "front_matter_problems": s.front_matter_problems,
-            "relaid_texts": s.conv.relaid,
-        }));
     }
-    let mut parts_ok = 0;
-    for (name, p) in &conv.parts {
+    for (name, p) in &checked.conv.parts {
         if p.conv.reasons.is_empty() {
-            parts_ok += 1;
             std::fs::write(parts_dir.join(format!("{name}.part")), &p.text)?;
         }
     }
-    let mut part_reasons: BTreeMap<String, usize> = BTreeMap::new();
-    for p in conv.parts.values() {
-        for r in &p.conv.reasons {
-            *part_reasons.entry(reason_code(r)).or_default() += 1;
-        }
-    }
-    let mut top: Vec<(String, usize)> = reasons.into_iter().collect();
-    top.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
-    let mut top_parts: Vec<(String, usize)> = part_reasons.into_iter().collect();
-    top_parts.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
-    let report = json!({
-        "theme": theme.to_string(),
-        "name": name,
-        "sections_total": total,
-        "sections_converted": converted,
-        "coverage_percent": if total == 0 { 0.0 } else { (converted as f64 * 1000.0 / total as f64).round() / 10.0 },
-        "parts_total": conv.parts.len(),
-        "parts_converted": parts_ok,
-        "pages_used": pages.iter().map(|p| p.path.clone()).collect::<BTreeSet<_>>(),
-        "top_reasons": top.iter().take(25).map(|(r, n)| json!([r, n])).collect::<Vec<_>>(),
-        "top_part_reasons": top_parts.iter().take(25).map(|(r, n)| json!([r, n])).collect::<Vec<_>>(),
-        "seconds": started.elapsed().as_secs_f64(),
-        "sections": rows_out,
-    });
+    let report = checked.report(theme, only);
     std::fs::write(out_dir.join("report.json"), serde_json::to_string_pretty(&report)?)?;
     println!(
-        "{name}: {converted}/{total} sections converted ({}%), {parts_ok}/{} parts; report {}",
+        "{}: {}/{} sections converted ({}%), {}/{} parts; report {}",
+        checked.name,
+        report["sections_converted"],
+        report["sections_total"],
         report["coverage_percent"],
-        conv.parts.len(),
+        report["parts_converted"],
+        report["parts_total"],
         out_dir.join("report.json").display()
     );
-    for (r, n) in top.iter().take(15) {
-        println!("  {n:>3}  {r}");
+    for r in report["top_reasons"].as_array().into_iter().flatten().take(15) {
+        println!("  {:>3}  {}", r[1], r[0].as_str().unwrap_or(""));
     }
     Ok(())
 }

@@ -20,6 +20,7 @@ pub mod cart_suggestions;
 pub mod back_in_stock;
 pub mod outbox_relay;
 pub mod rollouts;
+pub mod theme_convert;
 
 /// `siteConfig.brand.name` (packages/config/src/site.ts).
 pub const BRAND_NAME: &str = "Koomerce";
@@ -53,8 +54,9 @@ pub fn names() -> Vec<&'static str> {
 /// Queue workers (not sweeps) this build can take over; listed in `RUST_WORKER_JOBS` like sweeps.
 /// `heartbeat`: the TS worker then starts its heartbeat `Worker` paused and Rust consumes
 /// `{system}-heartbeat` (the scheduler stays where TS puts it).
+/// `theme-convert`: consumes `{themes}-convert` (`jobs/theme_convert.rs`).
 pub fn queue_jobs() -> Vec<&'static str> {
-    vec!["heartbeat"]
+    vec!["heartbeat", "theme-convert"]
 }
 
 pub async fn run(ctx: &Ctx, name: &str) -> anyhow::Result<Json> {

@@ -140,20 +140,51 @@ The check runs on the real engine, nothing added on the side:
 6. Converted sections read `{{ closest.product }}` settings like the Liquid path
    (`PageRender::section_object_filled`).
 
-## Worker job (design; not wired)
+## The background job (built; not switched on)
 
-- **Trigger**: a theme import finishes (`theme_import` row written) or a theme file is saved.
-  Queue `theme.convert` with `{ store, theme, version }` (version = `theme_import.updated_at`).
-- **Job**: load the bundle, `convert_theme`, then the check on the store's pages (as above). For
-  each section that passes, upsert `sections/<name>.section` and the parts it uses
-  (`parts/<name>.part`) as `theme_file` rows of the same theme, in one transaction, only if the
-  theme's version is still the one the job started from (else drop the result; a newer job runs).
-  Keep the `.liquid` file. Write the report to a `theme_convert_report` row (theme, version,
-  per-section status, reasons, first diff) for the editor to show.
-- **Rollback**: deleting the `.section` row puts the Liquid section back on the next render
-  (the engine only takes over when the `.section` exists).
-- **Re-check**: when a merchant edits a converted section's settings or blocks, the next job run
-  (debounced, e.g. 10 minutes) re-checks just that section with the new saved data; a failure
-  removes the `.section` row and keeps the reason.
-- **Limits**: one job per theme at a time, a time budget per section (the engine's render limit),
-  sample at most 3 pages per template + suffix and 40 variations per section.
+```
+storefront-rs convert-theme <store-id> <theme-id> --write              # the job
+storefront-rs convert-theme <store-id> <theme-id> --rollback <section> # one section back to Liquid
+worker-rs theme-convert <store-id> <theme-id>                          # the same, through worker-rs
+```
+
+`src/theme_convert/job.rs`:
+
+1. **Read**, in one read-only store transaction: the theme's version (`theme_import.updated_at`),
+   the sections rolled back before, and the conversion + check above.
+2. **Write**, in one transaction: lock the `theme_import` row. If the version moved (the merchant
+   saved or re-imported meanwhile) nothing is written; the next job runs on the new files. Else
+   upsert `sections/<kind>.section` for every section that passed and `parts/<name>.part` for the
+   parts they use, as `theme_file` rows of the same theme. The `.liquid` files stay.
+3. **Report**: `config/koomerce-convert.json` in the theme: the full report, the files the job
+   wrote with their checksums, rolled-back sections, files kept because someone edited them.
+4. `theme_import.updated_at` moves when anything changed, so the storefront reloads the theme and
+   draws those sections with the section engine (`jinja::render::draw` takes over as soon as a
+   `.section` row exists).
+
+Rules: a file the job wrote that someone edited since (checksum not the one in the report) is
+never overwritten or deleted. A converted section that no longer passes loses its `.section` row,
+so its Liquid file draws again. **Rollback** deletes one section's `.section` row and remembers
+it in the report; later runs leave that section on Liquid.
+
+**worker-rs** (`apps/worker-rs/src/jobs/theme_convert.rs`): queue `{themes}-convert`, job
+`theme.convert`, data `{ storeId, themeId }`, one theme at a time, 10-minute timeout. It runs the
+storefront-rs command above (`STOREFRONT_RS_BIN`) because the converter renders with
+storefront-rs's engines. Consumed only when `theme-convert` is in `RUST_WORKER_JOBS`.
+
+Tested on a copy of the local database (created and dropped for the test; the real one was only
+read): `CONVERT_JOB_TEST_DB=postgres://app:app@localhost:5432/<copy with _test in its name>
+cargo test --bin storefront-rs job_on_test_copy`. Glide: 156 files written (103 sections, 53
+parts), a second run writes nothing, a plan from an old version writes nothing, an edited file is
+kept, a section that stops passing is removed, a rolled-back section stays Liquid. The worker-rs
+command did the same on the Live copy theme.
+
+**Not done yet** (each needs the owner):
+
+- Nothing adds `theme.convert` jobs yet. The theme import and Edit code saves (packages/core
+  `theme-import`, `theme-code/files.ts`) should add one with `jobId = themeId` and a ~10-minute
+  delay, so a burst of saves runs once.
+- The worker image must carry the `storefront-rs` binary (or the job must move into a process
+  that has both); no Dockerfile was changed.
+- The editor does not read `config/koomerce-convert.json` yet (a "converted / kept and why" list
+  per section, with a Roll back button calling `--rollback`).

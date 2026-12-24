@@ -7,6 +7,7 @@
 //!
 //! - `worker-rs run`               consume `{system}-sweeps-rs` (and the heartbeat if listed)
 //! - `worker-rs once <sweep>`      run one sweep now, no queue (parity harness)
+//! - `worker-rs theme-convert <store> <theme>`  convert one uploaded Shopify theme now
 //! - `worker-rs test-queue <name>` consume a test queue with the harness processor (tools/queue)
 //! - `worker-rs list`              the sweeps this build can run
 
@@ -58,6 +59,13 @@ async fn main() -> anyhow::Result<()> {
             let store = args.get(2).ok_or_else(|| anyhow::anyhow!("usage: worker-rs cart-facts <storeId>"))?;
             let ctx = jobs::Ctx::from_env().await?;
             println!("{}", serde_json::to_string(&jobs::cart_suggestions::facts(&ctx, store).await?)?);
+            Ok(())
+        }
+        "theme-convert" => {
+            // One conversion now, no queue: worker-rs theme-convert <storeId> <themeId>
+            let (Some(store), Some(theme)) = (args.get(2), args.get(3)) else { anyhow::bail!("usage: worker-rs theme-convert <storeId> <themeId>") };
+            let out = jobs::theme_convert::run(&json!({ "storeId": store, "themeId": theme })).await.map_err(|e| anyhow::anyhow!("{e:?}"))?;
+            println!("{}", serde_json::to_string(&out)?);
             Ok(())
         }
         "once" => {
@@ -147,12 +155,18 @@ async fn main() -> anyhow::Result<()> {
             let client = redis::Client::open(redis_url)?;
             let opts = WorkerOpts { concurrency: 6, ..Default::default() };
             let heartbeat = allow.contains("heartbeat");
+            let theme_convert = allow.contains("theme-convert");
             let worker = Worker::new(&client, &prefix, SWEEPS_RS_QUEUE, opts, jobs::sweep_processor(ctx, allow)).await?;
             let mut workers = vec![worker];
             if heartbeat {
                 // Like createHeartbeat: nothing to do, the finished job is the liveness signal.
                 let beat: Processor = Arc::new(|_job: Job| async { Ok(Json::Null) }.boxed());
                 workers.push(Worker::new(&client, &prefix, HEARTBEAT_QUEUE, WorkerOpts::default(), beat).await?);
+            }
+            if theme_convert {
+                // One theme at a time (a conversion renders every section a few dozen times).
+                let opts = WorkerOpts { lock_duration: 120_000, ..Default::default() };
+                workers.push(Worker::new(&client, &prefix, jobs::theme_convert::THEME_CONVERT_QUEUE, opts, jobs::theme_convert::processor()).await?);
             }
             serve_all(workers).await
         }
