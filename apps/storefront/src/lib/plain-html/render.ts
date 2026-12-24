@@ -13,6 +13,7 @@ import { appEmbedSourcesForStore } from '@commerce/core/registries'
 import { embedOnFor, resolveAppEmbeds } from '@commerce/core/theme'
 import { APP_BLOCK_SLOT_ATTR } from '@commerce/core/theme-import'
 import { market, page as pageTable, product as productTable, store } from '@commerce/db'
+import { formatStoreMoney } from '@commerce/money'
 import { parseRichText, richTextToPlainText } from '@commerce/richtext'
 import { and, eq } from 'drizzle-orm'
 import { cookies, headers } from 'next/headers'
@@ -48,6 +49,7 @@ import { chatLauncherHtml, chatModuleSpec } from './chat-launcher'
 import { PLAIN_EMBEDS } from './embeds'
 import { fallbackHomeHeading } from './home-heading'
 import { islandScript } from './islands'
+import { BREAKS_ISLAND, breaksHtml } from './main-product/breaks'
 import { mainProductHtml } from './main-product/html'
 import { MAIN_PRODUCT_ISLAND } from './main-product/island'
 import { loadMainProduct } from './main-product/load'
@@ -282,7 +284,16 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
           return (
             productSheets
               .map((href) => `<link rel="stylesheet" href="${escapeHtml(href)}">`)
-              .join('') + mainProductHtml(buyBox.input)
+              .join('') +
+            mainProductHtml(buyBox.input, {
+              aboveBuy: buyBox.breaks
+                ? breaksHtml(
+                    buyBox.breaks,
+                    (paise) => formatStoreMoney(paise, buyBox.input.moneyFormat),
+                    buyBox.input.moneyFormat,
+                  )
+                : undefined,
+            })
           )
         }
         const s = html.get(String(item.props.id))
@@ -429,6 +440,8 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
     graph,
     // The buy box's script (variant picking, gallery, Add to cart), after its markup.
     buyBox && !('skip' in buyBox) ? `<script${n}>${MAIN_PRODUCT_ISLAND}</script>` : '',
+    // The Quantity breaks cards' script, after the box's (it hands the box the tier's add).
+    buyBox && !('skip' in buyBox) && buyBox.breaks ? `<script${n}>${BREAKS_ISLAND}</script>` : '',
     '</main>',
     footerHtml,
     layout.afterFooter,

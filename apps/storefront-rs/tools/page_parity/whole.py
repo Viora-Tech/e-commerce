@@ -60,6 +60,69 @@ PRODUCTS = ["wlmouse-chunhua-gaming-mouse-pad", "superglide-glass-mousepad-v2", 
 NO_PRICE = "glsswrks-zofia"
 
 
+# Quantity breaks deals for the product cases (`--products`): fixed ids under DEAL_ID, removed by
+# the restore (the local copy has no discount rows of its own, but only these are touched).
+DEAL_ID = "01a2ffff-0000-7000-8000-0000000002"
+GIFT_PRODUCT = "talongames-series-gaming-mousepad"
+ADDONS = ["talongames-sen-series", "talongames-maboroshi-series-gaming"]
+
+
+def deal_sql(n, handle, tiers, texts, default, gift=None, addon=None, applies="products"):
+    """One deal (`dealDiscountRow` + `quantity_break_deal`) on `handle`, as the admin saves it."""
+    ids = f"(select jsonb_build_array(id::text) from product where handle = '{handle}')" if applies == "products" else "'[]'::jsonb"
+    return f"""
+insert into discount (id, store_id, title, kind, code, method, value, applies_to, applies_to_ids, type, combines_with, status, managed_by, tiers, tier_count_mode)
+values ('{DEAL_ID}{n}1', '{STORE}', 'Bundle & save', 'automatic', null, 'percent', 0, '{applies}', {ids}, 'products',
+  '{{"order": true, "products": true, "shipping": true}}'::jsonb, 'active', 'quantity-breaks', {lit(sorted(tiers, key=lambda t: t["quantity"]))}, 'per_product');
+insert into quantity_break_deal (id, store_id, discount_id, name, tier_texts, default_quantity, gift, addon)
+values ('{DEAL_ID}{n}2', '{STORE}', '{DEAL_ID}{n}1', 'Parity deal {n}', {lit(texts)}, {default}, {('null' if gift is None else gift)}, {('null' if addon is None else addon)});
+"""
+
+
+def gift_json(quantity, count=1, show_locked=True, line="", tag=""):
+    return f"""jsonb_build_object('enabled', true, 'tiers', jsonb_build_array(jsonb_build_object('quantity', {quantity}, 'productId', (select id::text from product where handle = '{GIFT_PRODUCT}'), 'count', {count})),
+  'showLocked', {str(show_locked).lower()}, 'line', '{line}', 'tag', '{tag}')"""
+
+
+def addon_json(from_quantity="null", title="", line="Goes great with it", tag=""):
+    return f"""jsonb_build_object('enabled', true, 'items', jsonb_build_array(
+    jsonb_build_object('productId', (select id::text from product where handle = '{ADDONS[0]}'), 'method', 'percent', 'value', 2000),
+    jsonb_build_object('productId', (select id::text from product where handle = '{ADDONS[1]}'), 'method', 'price', 'value', 149900)),
+  'fromQuantity', {from_quantity}, 'title', '{title}', 'line', '{line}', 'tag', '{tag}')"""
+
+
+def embed_sql(settings):
+    state = json.dumps({"enabled": True, "settings": settings}).replace("'", "''")
+    return f"update theme set settings = jsonb_set(settings, '{{appEmbeds,quantity-breaks/Offer}}', '{state}'::jsonb, true) where id = '{THEME}';"
+
+
+TIERS = [
+    {"quantity": 1, "method": "percent", "value": 0},
+    {"quantity": 2, "method": "percent", "value": 1000},
+    {"quantity": 3, "method": "price", "value": 1000000},
+]
+TEXTS = [
+    {"quantity": 1, "name": "", "label": "", "badge": ""},
+    {"quantity": 2, "name": "Pair", "label": "", "badge": "Most popular"},
+    {"quantity": 3, "name": "", "label": "Best value: {saved} off", "badge": ""},
+]
+BREAK_CASES = [
+    # (name, handle, sql, react look note)
+    ("breaks: tiers + gift + add-ons", "wlmouse-chunhua-gaming-mouse-pad",
+     deal_sql(1, "wlmouse-chunhua-gaming-mouse-pad", TIERS, TEXTS, 2, gift_json(3), addon_json("2")) + embed_sql({})),
+    ("breaks: amount, colours, 12 variants", "superglide-glass-mousepad-v2",
+     deal_sql(2, "superglide-glass-mousepad-v2", [{"quantity": 2, "method": "fixed", "value": 50000}, {"quantity": 4, "method": "percent", "value": 1250}],
+              [{"quantity": 4, "name": "Team pack", "label": "", "badge": "Save big"}, {"quantity": 2, "name": "", "label": "", "badge": ""}], 4,
+              gift_json(4, 2, False, "On the house", "Bonus"), addon_json(title="Add a sen pad", line="", tag="Extra"))
+     + embed_sql({"heading": "", "savings": "amount", "accentColour": "#ff5500", "cardColour": "#fafafa", "corners": "small", "showEach": False, "showBadge": False, "hideStepper": False})),
+    ("breaks: all products, picker off, embed off", "wlmouse-chunhua-gaming-mouse-pad",
+     deal_sql(3, "wlmouse-chunhua-gaming-mouse-pad", TIERS, TEXTS, 3, applies="all")
+     + "update theme set settings = jsonb_set(settings, '{appEmbeds,quantity-breaks/Offer}', '{\"enabled\":false}'::jsonb, true) where id = '" + THEME + "';"),
+    ("breaks: all products, picker off", "wlmouse-chunhua-gaming-mouse-pad",
+     deal_sql(3, "wlmouse-chunhua-gaming-mouse-pad", TIERS, TEXTS, 3, applies="all") + embed_sql({"showPicker": False, "corners": "large"})),
+]
+
+
 def visit_rows():
     return {t: sql(f"select coalesce(json_agg(t order by id), '[]') from {t} t")[0] for t in VISIT_TABLES}
 
@@ -69,11 +132,13 @@ def restore_visits(before):
         if sql(f"select coalesce(json_agg(t order by id), '[]') from {t} t")[0] == rows:
             continue
         keep = json.loads(rows)
-        ids = ",".join("'" + str(r["id"]) + "'" for r in keep) or "null"
+        ids = ",".join("'" + str(r["id"]) + "'" for r in keep)
+        # `not in (null)` matches nothing, so an empty table before means delete every row.
+        gone = f"delete from {t} where id::text not in ({ids});" if ids else f"delete from {t};"
         q = rows.replace("'", "''")
         sql(
             f"""
-delete from {t} where id::text not in ({ids});
+{gone}
 delete from {t} x using json_populate_recordset(null::{t}, '{q}'::json) s where x.id = s.id and row_to_json(x)::jsonb <> row_to_json(s)::jsonb;
 insert into {t} select * from json_populate_recordset(null::{t}, '{q}'::json) s where not exists (select 1 from {t} x where x.id = s.id);
 """
@@ -85,7 +150,7 @@ def snapshot():
     theme = json.loads(sql(f"select row_to_json(t) from (select role, settings, updated_at, published_at from theme where id='{THEME}') t")[0])
     page = sql("select coalesce(template_suffix, '<null>') from page where handle='home'")[0]
     mains = sql(f"select id from theme where store_id='{STORE}' and role='main'")
-    counts = sql(f"select (select count(*) from pixel_connection), (select count(*) from market), (select count(*) from market_region), (select count(*) from review), (select count(*) from review_media), (select count(*) from page)")[0]
+    counts = sql(f"select (select count(*) from pixel_connection), (select count(*) from market), (select count(*) from market_region), (select count(*) from review), (select count(*) from review_media), (select count(*) from page), (select count(*) from discount), (select count(*) from quantity_break_deal)")[0]
     prices = sql(f"select coalesce(json_agg(json_build_object('id', v.id, 'p', v.price_paise) order by v.id), '[]') from variant v join product p on p.id = v.product_id where p.handle = '{NO_PRICE}'")[0]
     return {"store": store, "theme": theme, "page": page, "mains": mains, "counts": counts, "prices": prices, "visits": visit_rows()}
 
@@ -99,6 +164,7 @@ delete from market_region where market_id in (select id from market where handle
 delete from market where handle like '{TAG}%';
 delete from review where external_id like '{TAG}%';
 delete from page where id::text like '{POLICY_ID}%';
+delete from discount where id::text like '{DEAL_ID}%';
 update store set apps = {lit(s['store']['apps'])}, preferences = {lit(s['store']['preferences'])}, payments = {('null' if s['store']['payments'] is None else lit(s['store']['payments']))} where id = '{STORE}';
 update theme set role = 'unpublished' where store_id = '{STORE}' and role = 'main' and id <> all('{{{",".join(s['mains'])}}}'::uuid[]);
 update theme set role = '{t['role']}', settings = {lit(t['settings'])}, updated_at = '{t['updated_at']}',
@@ -352,13 +418,15 @@ values ('{POLICY_ID}11', '{STORE}', 'refund-policy', 'Refunds', '{{}}'::jsonb, {
             setups = [(f"product {h}", h, None, "") for h in PRODUCTS] + [
                 ("product UPI price + policy panels", PRODUCTS[0], upi, panels),
                 ("product 12 variants + UPI", PRODUCTS[1], upi, ""),
-            ]
+            ] + [(name, handle, None, q) for name, handle, q in BREAK_CASES]
             for name, handle, payments, extra_sql in setups:
                 if a.only and a.only not in name:
                     continue
                 sql(
                     f"""update store set apps = {lit(base_apps)}, preferences = {lit(p)}, payments = {('null' if payments is None else lit(payments))} where id = '{STORE}';
 delete from page where id::text like '{POLICY_ID}%';
+delete from discount where id::text like '{DEAL_ID}%';
+update theme set settings = {lit(before['theme']['settings'])} where id = '{THEME}';
 update variant set price_paise = null where product_id = (select id from product where handle = '{NO_PRICE}');
 {extra_sql}"""
                 )
@@ -366,6 +434,9 @@ update variant set price_paise = null where product_id = (select id from product
                 ns, nhd, nb = fetch(NEXT, path, {})
                 rs, rhd, rb = fetch(RUST, path, {"Host": HOST, "x-consent-pending": "1"})
                 plain = nhd.get("x-storefront-render") == "plain"
+                if a.keep and plain and rs != 200:
+                    with open(os.path.join(a.out, re.sub(r"[^\w.-]", "_", name) + ".next.html"), "w", encoding="utf-8") as f:
+                        f.write(nb)
                 row = {"case": name, "next": ns, "next_plain": plain, "next_skip": nhd.get("x-plain-skip-reason", ""), "rust": rs, "rust_skip": rhd.get("x-plain-skip-reason", "")}
                 if plain and rs == 200:
                     x, y = norm(rb), norm(nb)

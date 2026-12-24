@@ -495,7 +495,7 @@ fn tier_gift(gift: Option<&Value>, reached: i64) -> Option<(String, i64)> {
 }
 
 /// `addonUnitPrice`.
-fn addon_unit_price(item: &Value, list: i64) -> i64 {
+pub(crate) fn addon_unit_price(item: &Value, list: i64) -> i64 {
     let value = item.get("value").and_then(Value::as_i64).unwrap_or(0);
     let method = item.get("method").and_then(Value::as_str).unwrap_or("");
     if method == "price" {

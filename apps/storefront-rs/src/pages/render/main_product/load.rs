@@ -39,6 +39,8 @@ pub struct Loaded {
     pub seo_description: Option<String>,
     /// Same order as `input.product.variants`.
     pub ld: Vec<LdVariant>,
+    /// The Quantity breaks cards above the buttons (`breaks.rs`); None without a deal shown here.
+    pub breaks: Option<super::breaks::Breaks>,
 }
 
 /// Apps whose parts in the box are not drawn plain yet.
@@ -268,6 +270,8 @@ pub async fn load(
     currency: Option<&str>,
     country: Option<&str>,
     installed: &[String],
+    theme_id: Uuid,
+    theme_settings: &Json,
 ) -> Result<Result<Loaded, &'static str>, AnyErr> {
     // EMI and UPI hide abroad, and prices convert: a market's page is Next's for now.
     if currency.is_some_and(|c| c != "INR") || abroad(Some(country.unwrap_or("IN"))) {
@@ -469,37 +473,6 @@ pub async fn load(
     if offers_emi(&pay) && settings.show_emi_hint {
         return Ok(Err("main-product:emi-hint"));
     }
-    // `productBreaks`: a live Quantity breaks deal on a product that can take one. (A running
-    // A/B test whose B arm has no deal still hands back here: Next may draw that visitor plain.)
-    if installed.iter().any(|a| a == "quantity-breaks") && !gift_card && list.iter().any(|v| v.purchasable && v.price.is_some()) {
-        let deals = tx
-            .query(
-                "select d.applies_to, d.applies_to_ids, d.starts_at, d.ends_at from quantity_break_deal q \
-                 inner join discount d on d.id = q.discount_id where d.status = 'active'",
-                &[],
-            )
-            .await?;
-        if !deals.is_empty() {
-            let mut mine: HashSet<String> = tx
-                .query("select collection_id::text from collection_product where product_id = $1", &[&id])
-                .await?
-                .iter()
-                .map(|r| r.get(0))
-                .collect();
-            mine.insert(id.to_string());
-            let now = Utc::now();
-            let live = deals.iter().any(|d| {
-                let applies: String = d.get(0);
-                let ids: Vec<String> = d.get::<_, Json>(1).as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default();
-                let starts: Option<DateTime<Utc>> = d.get(2);
-                let ends: Option<DateTime<Utc>> = d.get(3);
-                (applies == "all" || ids.iter().any(|i| mine.contains(i))) && ends.is_none_or(|e| e > now) && starts.is_none_or(|s| s <= now)
-            });
-            if live {
-                return Ok(Err("main-product:breaks"));
-            }
-        }
-    }
     // `policyPanels`: Returns, then Shipping, for published policies.
     let published: HashSet<String> = tx
         .query("select handle from page where handle = any($1) and published_at is not null", &[&vec!["shipping-policy", "refund-policy"]])
@@ -567,9 +540,7 @@ pub async fn load(
         })
         .collect();
     let ld = list.iter().map(|v| v.ld.clone()).collect();
-    Ok(Ok(Loaded {
-        input: Input {
-            product: PlainProduct {
+    let product = PlainProduct {
                 id: id.to_string(),
                 handle: found_handle,
                 title,
@@ -580,7 +551,22 @@ pub async fn load(
                 options: plain_options,
                 variants,
                 fields,
-            },
+            };
+    // `productBreaks` (a deal under an A/B test hands back) and the theme's embed look.
+    let breaks = match super::breaks::load(
+        tx,
+        installed,
+        super::breaks::ProductFacts { id, gift_card, product: &product },
+        super::breaks::ThemeFacts { theme_id, settings: theme_settings },
+    )
+    .await?
+    {
+        Ok(b) => b,
+        Err(why) => return Ok(Err(why)),
+    };
+    Ok(Ok(Loaded {
+        input: Input {
+            product,
             settings,
             upi_discount: upi_discount(&pay),
             money_format,
@@ -592,6 +578,7 @@ pub async fn load(
         seo_title,
         seo_description,
         ld,
+        breaks,
     }))
 }
 

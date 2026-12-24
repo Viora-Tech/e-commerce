@@ -1,7 +1,9 @@
 import 'server-only'
-import { loadProductPageExtras, parseAppsSettings } from '@commerce/core'
+import type { BreakLook, BreakProduct, QuantityBreakDeal } from '@commerce/blocks/quantity-breaks'
+import { liveDeal, loadProductPageExtras, parseAppsSettings, productDeals } from '@commerce/core'
 import { isAbroad } from '@commerce/core/checkout-address'
 import { parsePreorderStoreSettings } from '@commerce/core/preorder'
+import { breaksPlacement } from '@commerce/core/quantity-breaks-blocks'
 import { store } from '@commerce/db'
 import { eq } from 'drizzle-orm'
 import { headers } from 'next/headers'
@@ -9,9 +11,11 @@ import { productCartOffers } from '../../cart-offers'
 import { getProductByHandle, type ProductDetail } from '../../catalog'
 import { MARKET_HEADERS } from '../../markets'
 import { storeOffersEmi, storeUpiDiscount } from '../../payments'
-import { productBreaks } from '../../quantity-breaks'
+import { type ProductBreaks, productBreaks } from '../../quantity-breaks'
 import { policyPanels } from '../../related'
 import { storeRead } from '../../store-cache'
+import { requestThemeSettings } from '../../store-layout'
+import { breakStyle, type PlainBreaks } from './breaks'
 import { plainSettings, rich } from './settings'
 import type { PlainMainProductInput, PlainSettings } from './types'
 
@@ -22,7 +26,8 @@ import type { PlainMainProductInput, PlainSettings } from './types'
  *        the box cannot be drawn plain yet (`main-product:<what>`), which hands the page back to
  *        React. Not drawn plain yet: pre-orders and launch countdowns, videos and the stacked
  *        gallery, the description, share, WhatsApp, assurance and PIN check blocks, and the
- *        Reviews, EMI, Back in stock, Cart drawer offers and Quantity breaks deals.
+ *        Reviews, EMI, Back in stock and Cart drawer offers, and a Quantity breaks deal under an
+ *        A/B test (a deal without one draws its cards, `breaks.ts`).
  * WHY:   The Rust storefront answers the same question with the same reasons
  *        (`main_product/load.rs`), so the two only differ where whole.py shows it.
  * WHERE: `plain-html/render.ts`.
@@ -33,6 +38,8 @@ export type MainProductLoad =
       input: PlainMainProductInput
       product: ProductDetail
       rating: { value: number; count: number } | null
+      /** The Quantity breaks cards above the buttons; null without a deal shown here. */
+      breaks: PlainBreaks | null
     }
   | { skip: string }
 
@@ -54,6 +61,104 @@ const APPS_NOT_YET: readonly [string, string][] = [
   ['back-in-stock', 'main-product:notify'],
   ['cart-upsell', 'main-product:cart-offers'],
 ]
+
+/**
+ * The cards' data with every key in one fixed order (the Rust page writes the same JSON for the
+ * island): tiers as `{quantity, method, value, name, label, badge}` whatever order the stored
+ * JSON had, and the variants without the imported theme's numbers.
+ */
+function plainBreaksOf(
+  deal: QuantityBreakDeal,
+  product: BreakProduct,
+  look: BreakLook,
+  style: string,
+): PlainBreaks {
+  const x = deal.extras
+  return {
+    deal: {
+      id: deal.id,
+      title: deal.title,
+      tiers: deal.tiers.map((t) => ({
+        quantity: t.quantity,
+        method: t.method,
+        value: t.value,
+        name: t.name,
+        label: t.label,
+        badge: t.badge,
+      })),
+      defaultQuantity: deal.defaultQuantity,
+      extras: x
+        ? {
+            gifts: x.gifts.map((g) => ({
+              quantity: g.quantity,
+              productId: g.productId,
+              title: g.title,
+              worthPaise: g.worthPaise,
+              count: g.count,
+              variants: g.variants.map((v) => ({ id: v.id, title: v.title })),
+            })),
+            showLocked: x.showLocked,
+            giftLine: x.giftLine,
+            giftTag: x.giftTag,
+            addons: x.addons.map((a) => ({
+              productId: a.productId,
+              variantId: a.variantId,
+              title: a.title,
+              pricePaise: a.pricePaise,
+              dealPricePaise: a.dealPricePaise,
+            })),
+            addonFrom: x.addonFrom,
+            addonTitle: x.addonTitle,
+            addonLine: x.addonLine,
+            addonTag: x.addonTag,
+          }
+        : null,
+    },
+    product: {
+      id: product.id,
+      title: product.title,
+      firstVariantId: product.firstVariantId,
+      options: product.options.map((o) => ({
+        id: o.id,
+        name: o.name,
+        values: o.values.map((v) => ({ id: v.id, value: v.value })),
+      })),
+      variants: product.variants.map((v) => ({
+        id: v.id,
+        title: v.title,
+        pricePaise: v.pricePaise,
+        cap: v.cap,
+        purchasable: v.purchasable,
+        optionValueIds: v.optionValueIds,
+      })),
+    },
+    look: {
+      heading: look.heading,
+      savings: look.savings,
+      accentColour: look.accentColour,
+      savingColour: look.savingColour,
+      cardColour: look.cardColour,
+      corners: look.corners,
+      showEach: look.showEach,
+      showPicker: look.showPicker,
+      showBadge: look.showBadge,
+      hideStepper: look.hideStepper,
+    },
+    style,
+  }
+}
+
+/** The product's deal, or `ab` while a deal on it runs an A/B test (each visit is noted). */
+async function breaksOrTest(
+  storeId: string,
+  product: ProductDetail,
+): Promise<ProductBreaks | 'ab' | null> {
+  const deals = await storeRead(storeId, `quantity-breaks|${product.id}`, (tx) =>
+    productDeals({ storeId, tx }, product.id),
+  )
+  if (liveDeal(deals)?.abTest?.status === 'running') return 'ab'
+  return productBreaks(storeId, product)
+}
 
 /** The buy box's data for `/products/<handle>` and the section's saved props. */
 export async function loadMainProduct(
@@ -104,11 +209,20 @@ export async function loadMainProduct(
     storeRead(storeId, 'upi-discount', (tx) => storeUpiDiscount(tx, storeId)),
     storeRead(storeId, 'legacy-emi', (tx) => storeOffersEmi(tx, storeId)),
     storeRead(storeId, 'policy-panels', (tx) => policyPanels(tx)),
-    productBreaks(storeId, product),
+    // A deal under a running A/B test notes each visit: React's page for now.
+    breaksOrTest(storeId, product),
     productCartOffers(storeId, product.id),
   ])
   if (legacyEmi && settings.showEmiHint) return { skip: 'main-product:emi-hint' }
-  if (breaks) return { skip: 'main-product:breaks' }
+  if (breaks === 'ab') return { skip: 'main-product:breaks-ab' }
+  let plainBreaks: PlainBreaks | null = null
+  if (breaks) {
+    // The cards go above the buttons where the theme's Quantity breaks embed is on.
+    const look = breaksPlacement((await requestThemeSettings(storeId)).theme)
+    if (look) {
+      plainBreaks = plainBreaksOf(breaks.deal, breaks.product, look, breakStyle(look, breaks.theme))
+    }
+  }
   if (offers) return { skip: 'main-product:cart-offers' }
   const fields = Object.fromEntries(
     Object.entries(extras.fields).map(([k, f]) => [k, { text: f.text, html: rich(f.html) }]),
@@ -116,6 +230,7 @@ export async function loadMainProduct(
   return {
     product,
     rating,
+    breaks: plainBreaks,
     input: {
       product: {
         id: product.id,

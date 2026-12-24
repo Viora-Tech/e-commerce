@@ -6,6 +6,8 @@
  *        and lightbox, the offer panel, the quantity stepper, Add to cart (the theme's own
  *        `/cart/add.js`, which the Liquid shim sends to our cart: a refusal shows under the
  *        buttons) and Buy it now (`/theme-actions/buy-now`, a cart of its own, then checkout).
+ *        With Quantity breaks cards (`breaks.ts`) the two buttons buy the picked tier instead, and
+ *        each variant pick is announced as `wc:variant` for the cards to follow.
  * WHY:   The React buy box hydrates a whole component tree for this; these few handlers are all
  *        the plain page needs. Events are delegated from the box, so swapped parts keep working.
  * WHERE: Inlined after the box by `plain-html/render.ts`; the Rust storefront writes the same
@@ -127,6 +129,7 @@ export const MAIN_PRODUCT_ISLAND = `(function () {
     markPicker();
     reorder(v.g || null);
     go(v.s || 0);
+    try { box.dispatchEvent(new CustomEvent('wc:variant', { detail: v.id })); } catch (e) {}
     try {
       var url = new URL(location.href);
       url.searchParams.set('variant', v.id);
@@ -154,6 +157,7 @@ export const MAIN_PRODUCT_ISLAND = `(function () {
   function add(btn) {
     if (!picked) return;
     refusal(null);
+    if (box.wcBreak && box.wcBreak.active()) return box.wcBreak.add(refusal, busy, btn);
     busy(btn, true);
     fetch('/cart/add.js', {
       method: 'POST',
@@ -167,6 +171,7 @@ export const MAIN_PRODUCT_ISLAND = `(function () {
   function buyNow(btn) {
     if (!picked) return;
     refusal(null);
+    if (box.wcBreak && box.wcBreak.active()) return box.wcBreak.buyNow(refusal, busy, btn);
     busy(btn, true);
     fetch('/theme-actions/buy-now', {
       method: 'POST',

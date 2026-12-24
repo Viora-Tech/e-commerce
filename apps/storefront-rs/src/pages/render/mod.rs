@@ -661,6 +661,8 @@ async fn render_in(
                 header_str(req.headers, "x-market-currency"),
                 header_str(req.headers, "x-market-country"),
                 &store.apps,
+                theme_id,
+                &theme_settings,
             )
             .await?
             {
@@ -816,7 +818,9 @@ async fn render_in(
             .iter()
             .map(|f| format!("<link rel=\"stylesheet\" href=\"{}\">", document::escape_html(&format!("/theme-assets/{theme_id}/{f}?v={}", bundle.assets.get(f).cloned().unwrap_or_default()))))
             .collect();
-        sheets + &main_product::html::main_product_html(&b.input, &main_product::html::Slots::default())
+        // The Quantity breaks cards above the buttons, as Next's `breaksHtml`.
+        let slots = main_product::html::Slots { above_buy: b.breaks.as_ref().map(|q| main_product::breaks::html(q, b.input.money_format.as_deref())), ..Default::default() };
+        sheets + &main_product::html::main_product_html(&b.input, &slots)
     });
     let main = render_group(&page, &fill, &groups[0], &nonce, cookie_label, box_html.as_deref()).await;
     let header_html = render_group(&page, &fill, &groups[1], &nonce, cookie_label, None).await;

@@ -114,6 +114,7 @@
     markPicker();
     reorder(v.g || null);
     go(v.s || 0);
+    try { box.dispatchEvent(new CustomEvent('wc:variant', { detail: v.id })); } catch (e) {}
     try {
       var url = new URL(location.href);
       url.searchParams.set('variant', v.id);
@@ -141,6 +142,7 @@
   function add(btn) {
     if (!picked) return;
     refusal(null);
+    if (box.wcBreak && box.wcBreak.active()) return box.wcBreak.add(refusal, busy, btn);
     busy(btn, true);
     fetch('/cart/add.js', {
       method: 'POST',
@@ -154,6 +156,7 @@
   function buyNow(btn) {
     if (!picked) return;
     refusal(null);
+    if (box.wcBreak && box.wcBreak.active()) return box.wcBreak.buyNow(refusal, busy, btn);
     busy(btn, true);
     fetch('/theme-actions/buy-now', {
       method: 'POST',

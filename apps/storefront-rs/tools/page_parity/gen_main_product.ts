@@ -23,6 +23,7 @@ import {
   withImportedDefaults,
 } from '@commerce/blocks/plain-product'
 import { richtextHtml } from '@commerce/blocks/richtext-html'
+import { BREAKS_CSS, BREAKS_ISLAND } from '../../../storefront/src/lib/plain-html/main-product/breaks'
 import { MAIN_PRODUCT_CSS } from '../../../storefront/src/lib/plain-html/main-product/css'
 import { mainProductHtml } from '../../../storefront/src/lib/plain-html/main-product/html'
 import { MAIN_PRODUCT_ISLAND } from '../../../storefront/src/lib/plain-html/main-product/island'
@@ -464,4 +465,7 @@ writeFileSync(
 // The box's script and its whole style element text, as the page writes them.
 writeFileSync(join(out, 'main-product-island.js'), MAIN_PRODUCT_ISLAND)
 writeFileSync(join(out, 'main-product-head.css'), MAIN_PRODUCT_CSS)
+// The Quantity breaks cards' rules (appended to that style element) and script (`breaks.ts`).
+writeFileSync(join(out, 'main-product-breaks.css'), BREAKS_CSS)
+writeFileSync(join(out, 'main-product-breaks-island.js'), BREAKS_ISLAND)
 console.log('wrote', out, caseOut.length, 'cases', css.length, 'bytes of CSS')

@@ -16,6 +16,7 @@ import {
 import { productTitle } from '../../seo-merchant'
 import { shareImageUrl } from '../../share-image'
 import { storeRead } from '../../store-cache'
+import { BREAKS_CSS } from './breaks'
 import { MAIN_PRODUCT_CSS } from './css'
 import type { MainProductLoad } from './load'
 
@@ -71,7 +72,8 @@ export async function productSeo(
   const tag = (name: string, content: string) =>
     `<meta name="${esc(name)}" content="${esc(content)}">`
   const extraHead = [
-    `<style>${MAIN_PRODUCT_CSS}</style>`,
+    // The Quantity breaks cards' rules only where the box draws them.
+    `<style>${MAIN_PRODUCT_CSS}${loaded.breaks ? BREAKS_CSS : ''}</style>`,
     `<link rel="alternate" type="text/markdown" href="${esc(`${origin}${canonical}.md`)}">`,
     ...(price != null
       ? [

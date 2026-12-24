@@ -12,6 +12,7 @@ import { requestPriceCents } from '@/lib/market-pricing'
 import { localizationAction, marketSuggestionAction } from '@/lib/market-switch'
 import { subscribeAction } from '@/lib/newsletter-actions'
 import { recordConsentAction } from '@/lib/privacy-actions'
+import { addBreakAction, buyBreakNowAction } from '@/lib/quantity-break-actions'
 import { recommendationsResponse } from '@/lib/recommendations-route'
 import { withEvlog } from '@/lib/request-log'
 import { requestedSections, sectionPagePath, validSectionId } from '@/lib/section-rendering'
@@ -128,6 +129,24 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
       const failed = (await requestCartWords()).failed
       return Response.json({ status: 422, description: failed }, { status: 422 })
     }
+  }
+  // A Quantity breaks tier on a plain product page (`plain-html/main-product/breaks.ts`): the
+  // same server actions as React's tier cards, which check the deal and price it again.
+  if (action === 'break-add' || action === 'break-buy-now') {
+    const body = (await req.json().catch(() => null)) as {
+      dealId?: unknown
+      productId?: unknown
+      lines?: unknown
+      extras?: unknown
+    } | null
+    const args = [
+      String(body?.dealId ?? ''),
+      String(body?.productId ?? ''),
+      (Array.isArray(body?.lines) ? body.lines : []) as { variantId: string; quantity: number }[],
+    ] as const
+    const extras = (body?.extras ?? null) as Parameters<typeof addBreakAction>[3]
+    if (action === 'break-add') return Response.json((await addBreakAction(...args, extras)) ?? {})
+    return Response.json(await buyBreakNowAction(...args, null, extras))
   }
   if (action === 'newsletter') {
     const form = await req.formData().catch(() => null)

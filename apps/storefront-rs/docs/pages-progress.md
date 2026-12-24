@@ -78,10 +78,27 @@ Quantity breaks installed + embed on is equal (no active deal on the local copy,
 drawn); EMI on and Reviews on: both sides hand back (`main-product:emi`, `main-product:reviews`).
 Unit tests: 117 pass.
 
-Left inside the box, each on both sides with its own cases: Quantity breaks cards with a live
-deal (2 to 3 days per side), EMI box and Buy with EMI sheet (2 days), reviews block and stars
-(2 days). Not checked yet: products with pre-order, launch date, video or a custom markets price
-(they hand back on both sides).
+**Quantity breaks cards with a live deal (25 Dec), both sides.** Next draws them in the plain box
+(`plain-html/main-product/breaks-draw.ts`: one JS renderer run on the server for the first paint
+and again in the island; `breaks.ts`: colours, CSS, island; adds go through
+`/theme-actions/break-add` and `/break-buy-now`, the same actions React calls). Rust:
+`main_product/breaks.rs` (loader, colours from the imported theme, first state, island JSON),
+prices from `actions::discounts::tier_amount`. Hand-backs: `main-product:breaks-ab` (A/B test
+running, both sides), `main-product:rust-breaks-colours` / `-drawer-colours` / `-tiers` (Rust only).
+Parity: `whole.py --products` **10/10** (the 6 above + 4 deal cases: tiers + gift + add-ons;
+amount savings + colours + 12 variants; all products with the embed off; picker off), content
+pages still **38/38**. Card prices = cart charges, checked through `break-add` on the local
+cart: ₹3,999 / ₹7,198 / ₹10,000 + gift ₹0 + add-on ₹1,599.
+
+Left inside the box:
+- EMI box + Buy with EMI sheet. Snapmint plans and Razorpay card EMI banks are read by Next from
+  the providers' real URLs (hard-coded in `snapmint-script.ts` / `razorpay-emi-terms.ts`), so a
+  parity run with those on would call real services. Plan: port Cashfree / Velocity (no network
+  read) and hand back `main-product:emi-network` for Snapmint/Razorpay until the two URLs can be
+  pointed at a fake server (a small TS change outside this crate). About 2 days per side
+  (cards + the sheet drawn by the island, ~2,000 lines of React/view code).
+- Reviews block and stars (about 2 days).
+- Pre-order, launch date, video, custom markets price: still hand back on both sides.
 
 ## Store SEO quick wins (25 Dec)
 
