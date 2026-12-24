@@ -54,6 +54,31 @@ export type MarketPick = {
   root: MarketRoot
 }
 
+/**
+ * The page's `<html lang>`: the market's language with its country when the market sells to
+ * one country only (`en-IN`), as Google's localized-versions guide writes languages. Without
+ * market headers the store is India (`fallbackMarket`). A tag that names its region already, or
+ * a market across several countries, keeps the language alone.
+ */
+export function htmlLang(locale: string, ownCountries: string | null | undefined): string {
+  const countries = (ownCountries ?? 'IN').split(',').filter(Boolean)
+  const only = countries.length === 1 ? countries[0] : undefined
+  return !locale.includes('-') && only && /^[A-Z]{2}$/.test(only) ? `${locale}-${only}` : locale
+}
+
+/**
+ * `<html lang>` on a page: a theme's own `lang` (`<html lang="{{ request.locale.iso_code }}">`),
+ * unless it is only the bare language our market headers gave it; then `htmlLang`'s `en-IN`.
+ */
+export function themeHtmlLang(
+  themeLang: string | undefined,
+  locale: string,
+  h: { get(name: string): string | null },
+): string {
+  if (themeLang && themeLang !== locale) return themeLang
+  return htmlLang(locale, h.get(MARKET_HEADERS.ownCountries))
+}
+
 /** A two-letter segment, or a `xx-yy` language-and-place one: never a storefront route. */
 const SEGMENT = /^[a-z]{2}(?:-[a-z]{2})?$/
 const SAVED = /^([A-Z]{2})(?::([a-z]{2}))?$/

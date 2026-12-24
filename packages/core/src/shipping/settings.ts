@@ -38,6 +38,12 @@ export const ShippingPolicySchema = z.object({
   holidays: z.array(z.string()).default([]),
   defaultMinTransitDays: z.number().int().min(1).max(30).default(3),
   defaultMaxTransitDays: z.number().int().min(1).max(30).default(6),
+  /**
+   * Working days from order to dispatch, as the written shipping policy says ("ships in 2–3
+   * working days"). Product structured data sends them as its handling time; null keeps 0–1.
+   */
+  handlingMinDays: z.number().int().min(0).max(30).nullable().default(null),
+  handlingMaxDays: z.number().int().min(0).max(30).nullable().default(null),
   codAllowed: z.boolean().default(true),
   /**
    * "Insure above ₹X": shipments with a declared value at or above this

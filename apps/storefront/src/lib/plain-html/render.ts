@@ -21,6 +21,7 @@ import { chatwootChatFor } from '../chatwoot'
 import { requestRegion, shimConsentOf, storedConsentOf } from '../consent-cookie'
 import { NONCE_HEADER } from '../csp'
 import { requestExperiments } from '../experiments'
+import { homeIdentity } from '../home-identity'
 import { inboxLauncherOf } from '../inbox-launcher'
 import { liquidShim } from '../liquid-shim'
 import { liquidSplit } from '../liquid-split'
@@ -32,18 +33,11 @@ import {
   WHOLE_TEMPLATE,
 } from '../liquid-theme'
 import { liveThemeId } from '../live-theme-id'
-import { MARKET_HEADERS } from '../markets'
+import { MARKET_HEADERS, themeHtmlLang } from '../markets'
 import { attachImageMedia } from '../media-lookup'
 import { storePixels } from '../pixels/pixels'
 import { abThemeId } from '../rollout-ab'
-import {
-  jsonLd,
-  marketCanonical,
-  metaDescription,
-  requestOrigin,
-  socialProfiles,
-  storeGraph,
-} from '../seo'
+import { jsonLd, marketCanonical, metaDescription, requestOrigin, storeGraph } from '../seo'
 import { storeShareImages } from '../share-image'
 import { storeRead } from '../store-cache'
 import { templateSections } from '../template-render'
@@ -168,6 +162,8 @@ type Seo = {
   description: string | undefined
   canonical: string
   ogUrl: string | null
+  /** `og:type`: a product page's is `product`; every other page's `website`. */
+  ogType?: string
   jsonLd: unknown
   /** A product's own share pictures (else the store's); its price tags and Markdown copy. */
   images?: { url: string; alt: string }[]
@@ -336,7 +332,7 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
       meta('msvalidate.01', v.bing),
       meta('facebook-domain-verification', v.meta),
       meta('p:domain_verify', v.pinterest),
-      meta('og:type', 'website', 'property'),
+      meta('og:type', seo.ogType ?? 'website', 'property'),
       meta('og:site_name', current.name, 'property'),
       meta('og:title', seo.title, 'property'),
       meta('og:description', seo.description, 'property'),
@@ -448,8 +444,11 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
   )
   // Each run of the theme's stylesheet links with no other CSS between them is one request
   // (`theme-css.ts`); the whole page at once, so runs across sections join too.
+  // `<html lang>` with the market's country (`en-IN`), unless the theme names its own.
+  const htmlAttrs: Attrs = { lang, ...layout.htmlAttrs }
+  htmlAttrs.lang = themeHtmlLang(layout.htmlAttrs.lang, lang, h)
   const html = bundleThemeStylesheets(
-    `<!DOCTYPE html><html${attrs({ lang, ...layout.htmlAttrs })}><head>${head}</head>${body}`,
+    `<!DOCTYPE html><html${attrs(htmlAttrs)}><head>${head}</head>${body}`,
   )
   return { html }
 }
@@ -500,24 +499,13 @@ async function seoFor(
       jsonLd: null,
     }
   }
-  const identity = await storeRead(storeId, 'home-identity', async (tx) => {
-    const [s] = await tx.select().from(store).where(eq(store.id, storeId))
-    const theme = await liveThemeSettings(tx, storeId)
-    return {
-      name: s?.name ?? '',
-      logoUrl: theme.brand.logo?.url,
-      sameAs: socialProfiles(theme.social.links),
-      description: parsePreferences(s?.preferences).seo.description || undefined,
-      email: s?.contactEmail,
-      phone: s?.contactPhone,
-    }
-  })
+  const identity = await homeIdentity(storeId, origin)
   const canonical = await marketCanonical('/')
   return {
     title: prefs.seo.title || storeName,
     description: prefs.seo.description || undefined,
     canonical,
     ogUrl: canonical,
-    jsonLd: storeGraph({ ...identity, origin }),
+    jsonLd: storeGraph(identity),
   }
 }

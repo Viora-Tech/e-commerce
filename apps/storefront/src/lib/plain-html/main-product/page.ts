@@ -13,6 +13,7 @@ import {
   productDescription,
   productGraph,
 } from '../../seo'
+import { productTitle } from '../../seo-merchant'
 import { shareImageUrl } from '../../share-image'
 import { storeRead } from '../../store-cache'
 import { MAIN_PRODUCT_CSS } from './css'
@@ -97,10 +98,17 @@ export async function productSeo(
     storeName,
   )
   return {
-    title: `${seo?.seoTitle || product.title} | ${storeName}`,
+    title: `${productTitle({
+      seoTitle: seo?.seoTitle,
+      title: product.title,
+      vendor: product.vendor,
+      collection: loaded.input.product.collection?.title,
+      storeName,
+    })} | ${storeName}`,
     description,
     canonical,
     ogUrl: canonical,
+    ogType: 'product',
     jsonLd: graph,
     images,
     extraHead,

@@ -20,6 +20,7 @@ import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import AskRulesCard from './ask-rules-card'
 import ExchangeSettingsCard from './exchange-settings-card'
+import GoogleReturnsCard from './google-returns-card'
 import RefundFeeCard from './refund-fee-card'
 import ReturnCustomReasons from './return-custom-reasons'
 import ReturnsRulesCard from './returns-rules-card'
@@ -163,6 +164,7 @@ export default function ReturnsSettings() {
       />
       <AskRulesCard policy={form} onPatch={patch} />
       <RefundFeeCard policy={form} onPatch={patch} />
+      <GoogleReturnsCard policy={form} onPatch={patch} />
       <SelfServiceCard policy={form} onPatch={patch} />
       <ExchangeSettingsCard policy={form} onPatch={patch} />
       <WarrantySettingsCard policy={form} onPatch={patch} />

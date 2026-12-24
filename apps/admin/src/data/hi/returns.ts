@@ -1,5 +1,6 @@
 import {
   askRulesContent,
+  googleReturnsContent,
   refundFeeContent,
   returnCustomReasonsContent,
   returnListActionsContent,
@@ -130,6 +131,25 @@ export default [
     codHint: 'हर रिफ़ंड पर तय रकम।',
     prepaid: 'प्रीपेड ऑर्डर (%)',
     prepaidHint: 'सामान की कीमत का।',
+  }),
+  translation(googleReturnsContent, {
+    title: 'Google को दिखने वाली रिटर्न पॉलिसी',
+    description:
+      'Google Shopping और सर्च नतीजों में आपकी रिटर्न पॉलिसी के बारे में क्या दिखे। इसे अपने रिफ़ंड और रिटर्न पॉलिसी पेज जैसा रखें, ऑनलाइन रिटर्न रिक्वेस्ट बंद हों तब भी।',
+    on: 'मेरी रिटर्न पॉलिसी इस्तेमाल करें',
+    onHint:
+      'बंद: Google को रिटर्न तभी दिखते हैं जब ऑनलाइन रिटर्न रिक्वेस्ट चालू हों। चालू: उसे नीचे की शर्तें दिखती हैं।',
+    accepts: 'हम सामान वापस लेते हैं',
+    acceptsHint:
+      'खराब, टूटा या गलत सामान भी गिना जाता है। बंद करने पर Google को लगेगा कि आप रिटर्न नहीं लेते।',
+    window: 'डिलीवरी के बाद दिन',
+    refund: 'रिफ़ंड किस रूप में',
+    method: 'सामान कैसे वापस आता है',
+    fees: 'रिटर्न का खर्च कौन देता है',
+    notStated: 'नहीं बताया',
+    refundOptions: { full: 'पूरा रिफ़ंड', store_credit: 'स्टोर क्रेडिट', exchange: 'सिर्फ़ एक्सचेंज' },
+    methodOptions: { mail: 'कूरियर से', in_store: 'स्टोर में', kiosk: 'ड्रॉप-ऑफ़ पॉइंट पर' },
+    feeOptions: { free: 'हम देते हैं', customer: 'ग्राहक देता है' },
   }),
   translation(selfServiceContent, {
     title: 'ऑर्डर भेजने से पहले',

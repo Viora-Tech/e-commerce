@@ -3,7 +3,16 @@ import { blogSitemapEntries, notSystemTest } from '@commerce/core'
 import { policyPath, policyTypeOfHandle } from '@commerce/core/policies'
 import { normaliseRedirectPath } from '@commerce/core/redirects'
 import type { StoreTx } from '@commerce/db'
-import { collection, collectionProduct, page, product, urlRedirect, variant } from '@commerce/db'
+import {
+  collection,
+  collectionProduct,
+  media,
+  page,
+  product,
+  productMedia,
+  urlRedirect,
+  variant,
+} from '@commerce/db'
 import { formatMoney } from '@commerce/money'
 import { and, asc, eq, exists, isNotNull, isNull, min } from 'drizzle-orm'
 import {
@@ -20,7 +29,7 @@ import {
 type IndexEntry = { path: string; title?: string; updatedAt?: Date | null }
 
 export type StoreIndex = {
-  products: (IndexEntry & { title: string; fromPaise: number | null })[]
+  products: (IndexEntry & { title: string; fromPaise: number | null; images?: string[] })[]
   collections: (IndexEntry & { title: string })[]
   pages: (IndexEntry & { title: string })[]
   blog: IndexEntry[]
@@ -60,9 +69,10 @@ export function withoutRedirected(index: StoreIndex, redirected: ReadonlySet<str
  * only says "nothing here yet" as a soft 404; the page itself is `noindex`).
  */
 export async function loadStoreIndex(tx: StoreTx): Promise<StoreIndex> {
-  const [products, collections, pages, blog, redirects] = await Promise.all([
+  const [products, collections, pages, blog, redirects, pictures] = await Promise.all([
     tx
       .select({
+        id: product.id,
         handle: product.handle,
         title: product.title,
         updatedAt: product.updatedAt,
@@ -113,13 +123,33 @@ export async function loadStoreIndex(tx: StoreTx): Promise<StoreIndex> {
       .orderBy(asc(page.title)),
     blogSitemapEntries(tx),
     tx.select({ path: urlRedirect.path }).from(urlRedirect),
+    // Product pictures for the image sitemap, in gallery order (videos left out below).
+    tx
+      .select({
+        productId: productMedia.productId,
+        url: media.url,
+        contentType: media.contentType,
+      })
+      .from(productMedia)
+      .innerJoin(media, eq(media.id, productMedia.mediaId))
+      .innerJoin(product, eq(product.id, productMedia.productId))
+      .where(eq(product.status, 'active'))
+      .orderBy(asc(productMedia.productId), asc(productMedia.position), asc(productMedia.id)),
   ])
+  const imagesOf = new Map<string, string[]>()
+  for (const pic of pictures) {
+    if (pic.contentType?.startsWith('video/')) continue
+    const list = imagesOf.get(pic.productId) ?? []
+    if (list.length < SITEMAP_IMAGES) list.push(pic.url)
+    imagesOf.set(pic.productId, list)
+  }
   const index: StoreIndex = {
     products: products.map((p) => ({
       path: `/products/${p.handle}`,
       title: p.title,
       updatedAt: p.updatedAt,
       fromPaise: p.fromPaise,
+      images: imagesOf.get(p.id) ?? [],
     })),
     collections: collections.map((c) => ({
       path: `/collections/${c.handle}`,
@@ -147,6 +177,16 @@ function xml(value: string): string {
   return value.replace(/[&<>"']/g, (c) => XML_ESCAPES[c] ?? c)
 }
 
+/** At most this many pictures per product in the image sitemap (Google reads up to 1,000). */
+const SITEMAP_IMAGES = 10
+
+/** A picture's address as an absolute URL on `origin` (media URLs are absolute or rooted). */
+function absoluteUrl(url: string, origin: string): string {
+  if (/^https?:\/\//i.test(url)) return url
+  if (url.startsWith('//')) return `https:${url}`
+  return url.startsWith('/') ? `${origin}${url}` : `${origin}/${url}`
+}
+
 /** The entries of one part of the sitemap (Shopify's child sitemaps), or of all of it. */
 function sitemapEntries(index: StoreIndex, part?: SitemapPart): IndexEntry[] {
   if (part === 'products') return index.products
@@ -163,16 +203,25 @@ function sitemapEntries(index: StoreIndex, part?: SitemapPart): IndexEntry[] {
   ]
 }
 
-/** sitemaps.org urlset. Handles are URL-safe already; the whole URL is still escaped. */
+/**
+ * sitemaps.org urlset, with Google's image extension: each product URL lists its pictures
+ * (`<image:loc>` only; Google dropped the other image tags in 2022). Handles are URL-safe
+ * already; the whole URL is still escaped.
+ */
 export function sitemapXml(origin: string, index: StoreIndex, part?: SitemapPart): string {
-  const entries = sitemapEntries(index, part)
+  const entries: (IndexEntry & { images?: string[] })[] = sitemapEntries(index, part)
   const urls = entries.map((e) => {
     const lastmod = e.updatedAt ? `<lastmod>${e.updatedAt.toISOString()}</lastmod>` : ''
-    return `<url><loc>${xml(`${origin}${e.path}`)}</loc>${lastmod}</url>`
+    const images = (e.images ?? [])
+      .map(
+        (u) => `<image:image><image:loc>${xml(absoluteUrl(u, origin))}</image:loc></image:image>`,
+      )
+      .join('')
+    return `<url><loc>${xml(`${origin}${e.path}`)}</loc>${lastmod}${images}</url>`
   })
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">',
     ...urls,
     '</urlset>',
   ].join('\n')

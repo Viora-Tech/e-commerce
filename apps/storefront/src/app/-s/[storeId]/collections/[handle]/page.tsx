@@ -29,6 +29,7 @@ import {
   pastLastPage,
   requestOrigin,
 } from '@/lib/seo'
+import { pagedTitle } from '@/lib/seo-merchant'
 import { storeShareImages } from '@/lib/share-image'
 import { storeRead } from '@/lib/store-cache'
 import { renderTemplate } from '@/lib/template-render'
@@ -85,7 +86,8 @@ export async function generateMetadata({ params, searchParams }: Params): Promis
   )
   if (!found) return {}
   const query = await searchParams
-  const title = found.seoTitle || found.title
+  // Page 2 and on say so ("Accessories – Page 2"): each is its own indexed page.
+  const title = pagedTitle(found.seoTitle || found.title, parsePage(query.page))
   const plain = richTextToPlainText(parseRichText(found.description))
   // Only read when the merchant wrote nothing: the store name and first products for the
   // description written for them.

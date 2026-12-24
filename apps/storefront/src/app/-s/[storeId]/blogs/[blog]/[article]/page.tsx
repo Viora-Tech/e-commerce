@@ -42,12 +42,14 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { post } = found
   const title = post.seoTitle ?? post.title
   const description = post.seoDescription ?? articleExcerpt(post.excerpt, post.body)
+  const url = await marketCanonical(`/blogs/${blog}/${post.handle}`)
   return {
     title,
     description,
-    alternates: { canonical: await marketCanonical(`/blogs/${blog}/${post.handle}`) },
+    alternates: { canonical: url },
     openGraph: {
       type: 'article',
+      url,
       title,
       description,
       publishedTime: post.publishedAt?.toISOString(),

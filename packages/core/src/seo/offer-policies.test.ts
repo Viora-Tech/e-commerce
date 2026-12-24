@@ -56,9 +56,42 @@ describe('productOfferPolicies', () => {
     ])
     const facts = await withStore(app, storeId, (tx) => productOfferPolicies(tx, storeId))
     expect(facts).toEqual({
-      returns: { enabled: true, windowDays: 10 },
-      shipping: { fromPaise: 9900, freeAbovePaise: 199_900, minDays: 1, maxDays: 5 },
+      returns: { enabled: true, windowDays: 10, google: null },
+      shipping: {
+        fromPaise: 9900,
+        freeAbovePaise: 199_900,
+        minDays: 1,
+        maxDays: 5,
+        handling: null,
+      },
     })
+  })
+
+  it('reads "Returns shown to Google" and the handling days when the merchant saved them', async () => {
+    const storeId = await seedStore({
+      enabled: false,
+      shownToGoogle: { windowDays: 7, refundType: 'store_credit' },
+    })
+    await owner
+      .update(store)
+      .set({ shipping: { policy: { handlingMinDays: 3, handlingMaxDays: 2 } } })
+    const [india] = await owner
+      .insert(shippingZone)
+      .values({ storeId, name: 'India', stateCodes: [] })
+      .returning()
+    await owner
+      .insert(shippingRate)
+      .values({ storeId, zoneId: india?.id as string, name: 'Standard', pricePaise: 9900 })
+    const facts = await withStore(app, storeId, (tx) => productOfferPolicies(tx, storeId))
+    expect(facts.returns.google).toEqual({
+      accepts: true,
+      windowDays: 7,
+      refundType: 'store_credit',
+      returnMethod: null,
+      returnFees: null,
+    })
+    // Typed the wrong way round: still a range.
+    expect(facts.shipping?.handling).toEqual({ minDays: 2, maxDays: 3 })
   })
 
   it('has no shipping facts when the store has no India rates', async () => {

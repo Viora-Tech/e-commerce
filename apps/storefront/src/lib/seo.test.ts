@@ -58,7 +58,7 @@ describe('JSON-LD', () => {
 
   it('describes the store as Organization and WebSite with a search action', () => {
     const graph = parsed(storeGraph({ name: 'Waimers', origin, email: 'hi@waimers.in' }))['@graph']
-    expect(graph.map((n: { '@type': string }) => n['@type'])).toEqual(['Organization', 'WebSite'])
+    expect(graph.map((n: { '@type': string }) => n['@type'])).toEqual(['OnlineStore', 'WebSite'])
     expect(graph[0].contactPoint.email).toBe('hi@waimers.in')
     expect(graph[1].potentialAction.target.urlTemplate).toBe(
       'https://waimers.in/search?q={search_term_string}',
@@ -77,10 +77,11 @@ describe('JSON-LD', () => {
       priceCurrency: 'INR',
       offerCount: 2,
     })
-    expect(p.offers.offers.map((o: { availability: string }) => o.availability)).toEqual([
-      'https://schema.org/InStock',
-      'https://schema.org/OutOfStock',
-    ])
+    // The range only: each offer lives in its variant, not twice.
+    expect(p.offers.offers).toBeUndefined()
+    expect(
+      p.hasVariant.map((v: { offers: { availability: string } }) => v.offers.availability),
+    ).toEqual(['https://schema.org/InStock', 'https://schema.org/OutOfStock'])
     expect(crumbs['@type']).toBe('BreadcrumbList')
     expect(crumbs.itemListElement.at(-1).item).toBe('https://waimers.in/products/veil')
   })
@@ -94,9 +95,9 @@ describe('JSON-LD', () => {
       ] as never,
     }
     const [p] = parsed(productGraph(coded, origin, 'INR', 'Waimers'))['@graph']
-    expect(p.offers.offers[0].url).toBe('https://waimers.in/products/veil?variant=v1')
-    expect(p.offers.offers[0].gtin).toBe('8901234567890')
-    expect(p.offers.offers[1].gtin).toBeUndefined()
+    expect(p.hasVariant[0].offers.url).toBe('https://waimers.in/products/veil?variant=v1')
+    expect(p.hasVariant[0].offers.gtin).toBe('8901234567890')
+    expect(p.hasVariant[1].offers.gtin).toBeUndefined()
     expect(gtinLd('0123 4567 8905')).toEqual({ gtin: '012345678905' })
     expect(gtinLd(null)).toEqual({})
   })
@@ -137,7 +138,8 @@ describe('JSON-LD', () => {
       additionalProperty: [{ '@type': 'PropertyValue', name: 'Skates', value: 'Glass' }],
     })
     expect(black.offers.price).toBe('7499.00')
-    expect(white.sku).toBeUndefined()
+    // No SKU and no GTIN: a stable id from the group's id and the variant's number.
+    expect(white.sku).toBe('veil-v2')
     expect(white.offers.availability).toBe('https://schema.org/OutOfStock')
   })
 
@@ -164,14 +166,14 @@ describe('JSON-LD', () => {
 
   it("gives every offer Google's merchant-listing fields: seller, price validity, shipping, returns", () => {
     const policies = {
-      returns: { enabled: true, windowDays: 7 },
-      shipping: { fromPaise: 9900, freeAbovePaise: 799900, minDays: 2, maxDays: 5 },
+      returns: { enabled: true, windowDays: 7, google: null },
+      shipping: { fromPaise: 9900, freeAbovePaise: 799900, minDays: 2, maxDays: 5, handling: null },
     }
     const now = new Date('2026-11-08T10:00:00Z')
     const [p] = parsed(productGraph({ ...product, policies }, origin, 'INR', 'Waimers', now))[
       '@graph'
     ]
-    const [black, white] = p.offers.offers
+    const [black, white] = p.hasVariant.map((v: { offers: unknown }) => v.offers)
     expect(black.seller).toEqual({
       '@type': 'Organization',
       '@id': 'https://waimers.in/#organization',
@@ -202,11 +204,11 @@ describe('JSON-LD', () => {
 
   it('says when returns are off, and leaves shipping out when no single rate applies', () => {
     const policies = {
-      returns: { enabled: false, windowDays: 7 },
-      shipping: { fromPaise: null, freeAbovePaise: null, minDays: 2, maxDays: 5 },
+      returns: { enabled: false, windowDays: 7, google: null },
+      shipping: { fromPaise: null, freeAbovePaise: null, minDays: 2, maxDays: 5, handling: null },
     }
     const [p] = parsed(productGraph({ ...product, policies }, origin, 'INR', 'W'))['@graph']
-    const [offer] = p.offers.offers
+    const [offer] = p.hasVariant.map((v: { offers: unknown }) => v.offers)
     expect(offer.hasMerchantReturnPolicy.returnPolicyCategory).toBe(
       'https://schema.org/MerchantReturnNotPermitted',
     )
@@ -215,10 +217,10 @@ describe('JSON-LD', () => {
     const [free] = parsed(
       productGraph({ ...product, policies: { ...policies, shipping: null } }, origin, 'INR', 'W'),
     )['@graph']
-    expect(free.offers.offers[0].shippingDetails.shippingRate.value).toBe('0.00')
+    expect(free.hasVariant[0].offers.shippingDetails.shippingRate.value).toBe('0.00')
     // A price in another currency carries no India shipping or returns.
     const [abroad] = parsed(productGraph({ ...product, policies }, origin, 'USD', 'W'))['@graph']
-    expect(abroad.offers.offers[0].hasMerchantReturnPolicy).toBeUndefined()
+    expect(abroad.hasVariant[0].offers.hasMerchantReturnPolicy).toBeUndefined()
   })
 
   it('lists a collection page with absolute URLs and running positions', () => {
