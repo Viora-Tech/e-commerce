@@ -1,4 +1,4 @@
-import { ImageIcon } from '@commerce/ui/icons'
+import { ChevronDown, ImageIcon } from '@commerce/ui/icons'
 import { Link } from '@tanstack/solid-router'
 import type { JSX } from 'solid-js'
 import { createSignal, For, Show } from 'solid-js'
@@ -125,7 +125,10 @@ export function orderColumns(copy: typeof ordersContent, fmt: Formatters): Colum
           <span class="min-w-0">
             <span class="line-clamp-1 text-caption font-normal text-foreground">{o.firstLineTitle ?? copy.guest}</span>
             <Show when={o.lineCount > 1}>
-              <span class="block text-period text-muted-foreground">{copy.moreLines(o.lineCount - 1)}</span>
+              <span class="inline-flex items-center gap-0.5 text-period text-muted-foreground">
+                {copy.moreLines(o.lineCount - 1)}
+                <ChevronDown class="size-3" />
+              </span>
             </Show>
           </span>
         </span>

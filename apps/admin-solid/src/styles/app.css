@@ -10,6 +10,7 @@
 @import "../../../../packages/ui/src/styles.css";
 
 @source "../";
+@source "../../index.html";
 /* Reused admin files carry class strings too (status tones, sidebar motion). */
 @source "../../../admin/src/components/status/tone.ts";
 @source "../../../admin/src/lib/sidebar-motion.ts";
@@ -17,6 +18,9 @@
 :root {
   --font-primary: "Plus Jakarta Sans Variable";
   --font-mono-code: "Geist Mono Variable";
+  /* The shared font stacks name this variable: undefined, the whole font-family is dropped.
+     Next loads Noto Sans Devanagari for Hindi; here the system's Devanagari face is used. */
+  --font-devanagari: "Noto Sans Devanagari";
 }
 
 @layer base {

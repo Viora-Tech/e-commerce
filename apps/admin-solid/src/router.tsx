@@ -8,7 +8,8 @@ import {
 } from '@tanstack/solid-router'
 import { ORDER_LIST_FILTERS, type OrderListFilter } from '@/data/orders'
 import { parseRowsPerPage } from '@/lib/rows-per-page'
-import { sessionQuery } from '~/lib/shell-data'
+import { auth } from '~/lib/auth'
+import { sessionQuery, storesQuery } from '~/lib/shell-data'
 import { queryClient } from '~/lib/query'
 
 /**
@@ -33,6 +34,16 @@ const shellRoute = createRoute({
   beforeLoad: async ({ location }) => {
     const session = await queryClient.ensureQueryData(sessionQuery()).catch(() => null)
     if (!session) throw redirect({ to: '/login', search: { next: location.href } })
+    if (session.session.activeOrganizationId) return
+    // No store picked yet. One store: pick it, as the Next admin's SelectStore does. Several:
+    // the Next admin's store picker (not ported).
+    const stores = await queryClient.ensureQueryData(storesQuery())
+    if (stores.length !== 1 || !stores[0]) {
+      window.location.assign('http://localhost:3200/select-store')
+      return
+    }
+    await auth.setActiveStore(stores[0].id)
+    await queryClient.invalidateQueries({ queryKey: ['session'] })
   },
   component: lazyRouteComponent(() => import('~/shell/admin-frame')),
 })

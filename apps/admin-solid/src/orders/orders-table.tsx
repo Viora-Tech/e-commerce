@@ -5,6 +5,8 @@ import {
   ChevronRightIcon,
   ChevronsUpDown,
   Columns,
+  ArrowDown,
+  ArrowUp,
   ArrowUpDown,
   Search,
   SlidersHorizontal,
@@ -33,6 +35,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '~/ui/popover'
 import { Skeleton } from '~/ui/skeleton'
 import { type Column, ORDER_HIDDEN_COLUMNS, type OrderRow, orderColumns } from './columns'
+import { tableMinWidth } from './table-width'
 import { allFilters, type FilterKey, filterGroups, picked } from './filters'
 
 /* Measurements from apps/admin components/table/resource-table/styles.ts. */
@@ -130,7 +133,7 @@ export default function OrdersTable(props: {
       return s.desc ? -c : c
     })
   })
-  const minWidth = () => visible().reduce((sum, c) => sum + (c.minWidth ?? 6), 2.5)
+  const minWidth = () => tableMinWidth([{ class: 'w-10' }, ...visible()])
   const page = () => props.search.page ?? 1
   const totalPages = () => Math.max(1, Math.ceil(props.total / props.perPage))
   const from = () => (props.total === 0 ? 0 : (page() - 1) * props.perPage + 1)
@@ -286,7 +289,7 @@ export default function OrdersTable(props: {
             </Popover>
             <div class="ml-auto flex items-center gap-1">
               <DropdownMenu placement="bottom-end">
-                <DropdownMenuTrigger class={cn(CONTROL, 'size-9')} aria-label={table.sort} title={table.sort}>
+                <DropdownMenuTrigger class={cn(CONTROL, 'size-9', 'bg-muted text-foreground')} aria-label={table.sort} title={table.sort}>
                   <ArrowUpDown />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent class="min-w-56">

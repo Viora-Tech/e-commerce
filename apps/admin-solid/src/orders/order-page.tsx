@@ -24,6 +24,7 @@ import { ordersContent } from '@/data/orders'
 import { shownPaymentStatus } from '@/lib/order-next-move'
 import { routes } from '@/lib/routes'
 import { api, type ApiResult } from '~/lib/api'
+import { phoneDisplay, stateName } from '~/lib/contact'
 import { useCopy, useFormat } from '~/lib/copy'
 import { orderRoute } from '~/router'
 import { Button, ButtonLink, buttonVariants } from '~/ui/button'
@@ -408,10 +409,10 @@ function OrderView(props: { order: Order; previousId?: string; nextId?: string }
                 )}
               </Show>
               <Show when={o().email}>
-                <span class="mt-2 text-foreground">{o().email}</span>
+                <span class="text-foreground">{o().email}</span>
               </Show>
               <Show when={o().phone}>
-                <span class="text-foreground tabular-nums">{o().phone}</span>
+                <span class="text-foreground tabular-nums">{phoneDisplay(o().phone)}</span>
               </Show>
             </div>
           </Card>
@@ -440,10 +441,10 @@ function OrderView(props: { order: Order; previousId?: string; nextId?: string }
                       <span>{a().line2}</span>
                     </Show>
                     <span>
-                      {a().city}, {a().stateCode} {a().pincode}
+                      {a().city}, {stateName(a().stateCode)} {a().pincode}
                     </span>
                     <Show when={a().phone}>
-                      <span class="tabular-nums">{a().phone}</span>
+                      <span class="tabular-nums">{phoneDisplay(a().phone)}</span>
                     </Show>
                   </address>
                 )}
