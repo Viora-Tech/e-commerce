@@ -36,12 +36,13 @@ pub fn register_core(e: &mut Engine) {
 /// `key: value` tag arguments (LiquidJS `Hash`).
 #[derive(Clone, Debug, Default)]
 pub struct Hash {
-    pub items: Vec<(String, Option<Expr>)>,
+    /// Keys kept as shared strings so each render reuses them instead of copying.
+    pub items: Vec<(std::sync::Arc<str>, Option<Expr>)>,
 }
 
 impl Hash {
     pub fn read(tk: &mut Tokenizer) -> Result<Hash> {
-        Ok(Hash { items: tk.read_hashes()? })
+        Ok(Hash { items: tk.read_hashes()?.into_iter().map(|(k, v)| (k.into(), v)).collect() })
     }
     /// The values; a key with no value is `true`.
     pub fn render(&self, ctx: &mut Context) -> Result<Obj> {
@@ -51,7 +52,7 @@ impl Hash {
                 None => Value::Bool(true),
                 Some(e) => e.eval(ctx)?,
             };
-            o.insert(k.as_str(), val);
+            o.insert(k.clone(), val);
         }
         Ok(o)
     }

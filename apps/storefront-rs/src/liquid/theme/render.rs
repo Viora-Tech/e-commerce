@@ -21,7 +21,7 @@ use crate::liquid::drops::font::FontDrop;
 use crate::liquid::srcset::honest_srcsets;
 use super::schema::{field, field_str, is_value_setting, setting_defaults, settings_list};
 use crate::liquid::context::{read_property, Context};
-use crate::liquid::engine::{render_nodes, render_to_string, Emitter};
+use crate::liquid::engine::{render_nodes, render_to_string};
 use crate::liquid::error::{Error, Result};
 use crate::liquid::lexer::Tokenizer;
 use crate::liquid::tags::sections::{LiquidHooks, BLOCK_DEPTH, BLOCK_PARENT, MAX_BLOCK_DEPTH};
@@ -501,8 +501,9 @@ impl PageRender {
         ctx.set_deadline(deadline);
         ctx.runtime = self.runtime.clone();
         ctx.hooks = Some(Arc::new(Hooks { page: self.clone(), groups }));
-        let mut out = Emitter::new(engine.limits.output_chars);
+        let mut out = tpl.emitter(engine.limits.output_chars);
         let rendered = render_nodes(&tpl.nodes, &mut ctx, &mut out);
+        tpl.note_output(&out);
         self.budget.finish(started);
         // Reads count even when the render then failed: TS calls `onClock`/`onCustomer` as they happen.
         self.note(RenderTrace {
@@ -671,8 +672,9 @@ fn render_nested(
     if hooks.is_some() {
         child.hooks = hooks;
     }
-    let mut out = Emitter::new(ctx.engine.limits.output_chars);
+    let mut out = tpl.emitter(ctx.engine.limits.output_chars);
     let r = render_nodes(&tpl.nodes, &mut child, &mut out);
+    tpl.note_output(&out);
     ctx.absorb(child);
     r.map(|_| out.buf)
 }

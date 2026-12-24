@@ -27,6 +27,27 @@ pub enum Node {
 /// A parsed template.
 pub struct Template {
     pub nodes: Vec<Node>,
+    /// Bytes the last render of this template wrote: the next render's output starts this big,
+    /// so it is written into one buffer instead of growing it step by step.
+    size_hint: std::sync::atomic::AtomicUsize,
+}
+
+impl Template {
+    pub fn new(nodes: Vec<Node>) -> Self {
+        Template { nodes, size_hint: std::sync::atomic::AtomicUsize::new(0) }
+    }
+
+    /// An output buffer capped at `cap`, already as big as this template's last output.
+    pub fn emitter(&self, cap: usize) -> Emitter {
+        let mut out = Emitter::new(cap);
+        out.buf.reserve(self.size_hint.load(std::sync::atomic::Ordering::Relaxed).min(cap));
+        out
+    }
+
+    /// Remembers how much a render of this template wrote (for `emitter`).
+    pub fn note_output(&self, out: &Emitter) {
+        self.size_hint.store(out.buf.len(), std::sync::atomic::Ordering::Relaxed);
+    }
 }
 
 /// Builds a tag's node from its token; block tags read their body from `rest`.
@@ -122,6 +143,14 @@ pub struct Engine {
     /// Keys the TypeScript engine keeps in globals that Rust does not (`_rt`): counted when a
     /// template reads an undefined `size` (see `Context::lookup_root`). 1 for the theme engine.
     pub hidden_globals: usize,
+    /// Unique per engine and changed by every `register_filter`: parsed filter calls cache the
+    /// function they found under this number (`FilterCall::implementation`).
+    generation: u64,
+}
+
+fn next_generation() -> u64 {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
 
 pub type RenderValueHook = dyn Fn(&mut Context, &Value) -> Option<Result<String>> + Send + Sync;
@@ -145,6 +174,7 @@ impl Engine {
             tz_name: "UTC".into(),
             render_value_hook: None,
             hidden_globals: 0,
+            generation: next_generation(),
         }
     }
 
@@ -191,6 +221,12 @@ impl Engine {
         f: impl Fn(&mut Context, Value, &filters::Args) -> Result<Value> + Send + Sync + 'static,
     ) {
         self.filters.insert(name.to_string(), Arc::new(f));
+        self.generation = next_generation();
+    }
+
+    /// See the `generation` field.
+    pub fn generation(&self) -> u64 {
+        self.generation
     }
 
     pub fn register_tag(
@@ -221,7 +257,7 @@ impl Engine {
         let parser = Parser { engine: self };
         let mut stream = TokenStream::new(tokens);
         let nodes = parser.parse_all(&mut stream)?;
-        Ok(Template { nodes })
+        Ok(Template::new(nodes))
     }
 
     /// A snippet, parsed once (`cache: true`). Missing snippets fail the render like LiquidJS's
@@ -258,8 +294,9 @@ impl Engine {
     ) -> Result<Rendered> {
         let mut ctx = Context::new(self, env, globals);
         ctx.runtime = runtime;
-        let mut out = Emitter::new(self.limits.output_chars);
+        let mut out = tpl.emitter(self.limits.output_chars);
         render_nodes(&tpl.nodes, &mut ctx, &mut out)?;
+        tpl.note_output(&out);
         Ok(Rendered {
             html: out.buf,
             customer_read: ctx.customer_read.get(),

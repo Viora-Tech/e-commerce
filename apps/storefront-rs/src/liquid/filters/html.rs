@@ -93,9 +93,19 @@ pub fn strip_html(s: &str) -> String {
     out
 }
 
+/// `escape` as a filter: a string with nothing to escape is returned as it is (no copy).
+fn escape_value(v: Value) -> Value {
+    if let Value::Str(s) = &v {
+        if !s.bytes().any(|b| matches!(b, b'&' | b'<' | b'>' | b'"' | b'\'')) {
+            return v;
+        }
+    }
+    Value::from(escape(&stringify(&v)))
+}
+
 pub fn register(e: &mut Engine) {
-    e.register_filter("escape", |_, v, _| Ok(Value::from(escape(&stringify(&v)))));
-    e.register_filter("xml_escape", |_, v, _| Ok(Value::from(escape(&stringify(&v)))));
+    e.register_filter("escape", |_, v, _| Ok(escape_value(v)));
+    e.register_filter("xml_escape", |_, v, _| Ok(escape_value(v)));
     e.register_filter("escape_once", |_, v, _| Ok(Value::from(escape(&unescape(&stringify(&v))))));
     e.register_filter("newline_to_br", |_, v, _| Ok(Value::from(replace_newlines(&stringify(&v), "<br />\n"))));
     e.register_filter("strip_html", |_, v, _| Ok(Value::from(strip_html(&stringify(&v)))));

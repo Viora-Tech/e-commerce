@@ -54,3 +54,54 @@ fn money_and_translations_read_the_runtime() {
     assert!(r.stub_hits.is_empty());
     assert!(engine.render(&t, Obj::new(), Value::from(Obj::new())).is_err());
 }
+
+// ---- Speed work (25 Dec): the shortcuts must not change behaviour ----
+
+#[test]
+fn time_limit_still_stops_a_render() {
+    use super::context::Context;
+    use std::time::{Duration, Instant};
+    let engine = Engine::theme(None);
+    let mut ctx = Context::new(&engine, Obj::new(), Value::from(Obj::new()));
+    // A deadline already gone fails on the very first check, like before.
+    ctx.set_deadline(Instant::now() - Duration::from_millis(1));
+    assert!(ctx.check_time().is_err());
+    // A long loop past the deadline still stops (the clock is read every few nodes).
+    let engine = Engine::theme(None);
+    let t = engine.parse("{% for i in (1..100000) %}{{ i }}{% endfor %}").unwrap();
+    let mut ctx = Context::new(&engine, Obj::new(), Value::from(Obj::new()));
+    ctx.set_deadline(Instant::now());
+    let mut out = super::engine::Emitter::unbounded();
+    let err = super::engine::render_nodes(&t.nodes, &mut ctx, &mut out).unwrap_err();
+    assert_eq!(err.kind, super::error::ErrorKind::Limit);
+    assert!(out.buf.len() < 1000, "stopped early, wrote {} bytes", out.buf.len());
+}
+
+#[test]
+fn filter_added_after_parse_is_used() {
+    let mut engine = Engine::theme(None);
+    let t = engine.parse("{{ 'a' | shout }}{{ 'b' | upcase }}").unwrap();
+    assert_eq!(engine.render(&t, Obj::new(), Value::from(Obj::new())).unwrap().html, "aB");
+    engine.register_filter("shout", |_, v, _| Ok(Value::from(format!("{}!", super::value::stringify(&v)))));
+    assert_eq!(engine.render(&t, Obj::new(), Value::from(Obj::new())).unwrap().html, "a!B");
+    // The same parsed template on another engine uses that engine's filters.
+    let other = Engine::theme(None);
+    assert_eq!(other.render(&t, Obj::new(), Value::from(Obj::new())).unwrap().html, "aB");
+}
+
+#[test]
+fn shortcuts_print_the_same() {
+    let src = "{{ n }}|{{ -0 | times: 1 }}|{{ huge }}|{{ 0.5 }}|{{ big }}|{{ list }}|{{ nil }}{{ empty }}|{{ t }}|{{ 'a<b' | escape }}|{{ 'ab' | escape }}|{% if not x %}nx{% endif %}|{% if n > 2 %}gt{% endif %}|{{ o['k'] }}{{ o.k.size }}|{% for i in list %}{{ forloop.name }}{{ forloop.index }}{% endfor %}|{{ list.first }}{{ list[1] }}{{ list.size }}";
+    let out = render(src, r#"{"n": 3, "big": 123456789012345678, "list": [1, 2.5, "x"], "t": true, "o": {"k": "vv"}, "huge": 1e21}"#);
+    assert_eq!(out, "3|0|1e+21|0.5|123456789012345680|12.5x||true|a&lt;b|ab|nx|gt|vv2|i-list1i-list2i-list3|12.53");
+}
+
+#[test]
+fn output_buffer_size_is_remembered() {
+    let engine = Engine::theme(None);
+    let t = engine.parse("{% for i in (1..50) %}abcdef{% endfor %}").unwrap();
+    let a = engine.render(&t, Obj::new(), Value::from(Obj::new())).unwrap().html;
+    let b = engine.render(&t, Obj::new(), Value::from(Obj::new())).unwrap().html;
+    assert_eq!(a, b);
+    assert!(b.capacity() >= 300);
+}

@@ -81,14 +81,18 @@ struct Render {
 
 impl TagNode for Render {
     fn render(&self, ctx: &mut Context, out: &mut Emitter) -> Result<()> {
-        let name = match file_name(&self.file, ctx)? {
-            Target::Done(html) => return out.write(&html),
-            Target::Name(n) => n,
+        // `render 'name'` (a fixed, non-empty name: almost every call) skips the name copy.
+        let name: std::borrow::Cow<'_, str> = match &self.file {
+            FileName::Static(s) if !s.is_empty() => std::borrow::Cow::Borrowed(s.as_str()),
+            file => match file_name(file, ctx)? {
+                Target::Done(html) => return out.write(&html),
+                Target::Name(n) => std::borrow::Cow::Owned(n),
+            },
         };
         let mut bottom = self.hash.render(ctx)?;
         if let Some(w) = &self.with {
             let v = w.value.eval(ctx)?;
-            bottom.insert(w.alias.clone().unwrap_or_else(|| name.clone()), v);
+            bottom.insert(w.alias.clone().unwrap_or_else(|| name.to_string()), v);
         }
         let tpl = ctx.engine.partial(&name)?;
         match &self.for_binding {

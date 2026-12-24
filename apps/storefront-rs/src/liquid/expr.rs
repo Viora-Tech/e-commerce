@@ -160,6 +160,20 @@ impl Expression {
     }
 
     pub fn eval(&self, ctx: &mut Context) -> Result<Value> {
+        // The common shapes without a stack: `x`, `not x`, `a <op> b`.
+        match self.postfix.as_slice() {
+            [ExprPart::Operand(e)] => return e.eval(ctx),
+            [ExprPart::Operand(e), ExprPart::Op(Op::Not)] => {
+                let v = e.eval(ctx)?;
+                return Ok(Value::Bool(is_falsy(&v)));
+            }
+            [ExprPart::Operand(a), ExprPart::Operand(b), ExprPart::Op(op)] if *op != Op::Not => {
+                let l = a.eval(ctx)?;
+                let r = b.eval(ctx)?;
+                return Ok(Value::Bool(binary(*op, &l, &r)));
+            }
+            _ => {}
+        }
         let mut stack: Vec<Value> = Vec::new();
         for part in &self.postfix {
             match part {
@@ -216,11 +230,34 @@ pub enum FilterArg {
 pub struct FilterCall {
     pub name: Arc<str>,
     pub args: Vec<FilterArg>,
+    /// The filter function found on first use, with the engine generation it came from
+    /// (`Engine::generation`); another engine, or one with filters added since, looks it up again.
+    resolved: std::sync::OnceLock<Resolved>,
+}
+
+#[derive(Clone)]
+struct Resolved(u64, Option<Arc<crate::liquid::filters::FilterFn>>);
+
+impl std::fmt::Debug for Resolved {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Resolved({}, {})", self.0, self.1.is_some())
+    }
 }
 
 impl FilterCall {
     pub fn new(name: String, args: Vec<FilterArg>) -> Self {
-        FilterCall { name: name.into(), args }
+        FilterCall { name: name.into(), args, resolved: std::sync::OnceLock::new() }
+    }
+
+    /// The engine's filter of this name (same answer as `engine.filter(name)`), cached.
+    fn implementation(&self, engine: &crate::liquid::engine::Engine) -> Option<Arc<crate::liquid::filters::FilterFn>> {
+        let generation = engine.generation();
+        let r = self.resolved.get_or_init(|| Resolved(generation, engine.filter(&self.name)));
+        if r.0 == generation {
+            r.1.clone()
+        } else {
+            engine.filter(&self.name)
+        }
     }
 }
 
@@ -234,8 +271,10 @@ pub struct FilteredValue {
 impl FilteredValue {
     pub fn eval(&self, ctx: &mut Context) -> Result<Value> {
         let mut val = self.initial.eval(ctx)?;
+        // One argument list for the whole chain, emptied per filter (no list per call).
+        let mut args = Args::default();
         for f in &self.filters {
-            let mut args = Args::default();
+            args.items.clear();
             for a in &f.args {
                 match a {
                     FilterArg::Pos(e) => args.push(None, e.eval(ctx)?),
@@ -249,7 +288,7 @@ impl FilteredValue {
                 }
             }
             // Unknown filters pass their input through (LiquidJS `strictFilters: false`).
-            if let Some(imp) = ctx.engine.filter(&f.name) {
+            if let Some(imp) = f.implementation(ctx.engine) {
                 val = imp(ctx, val, &args)?;
             }
         }

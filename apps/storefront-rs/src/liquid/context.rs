@@ -15,6 +15,8 @@ use std::time::Instant;
 pub struct Context<'e> {
     pub engine: &'e Engine,
     pub(crate) scopes: Vec<Obj>,
+    /// Emptied scope lists kept for the next `isolated` call (one per `{% render %}`).
+    spare_scopes: Vec<Vec<Obj>>,
     pub(crate) environments: Obj,
     pub globals: Value,
     pub(crate) registers: HashMap<String, Value>,
@@ -62,6 +64,7 @@ impl<'e> Context<'e> {
         Context {
             engine,
             scopes: vec![Obj::new()],
+            spare_scopes: Vec::new(),
             environments: env,
             globals,
             registers: HashMap::new(),
@@ -236,7 +239,9 @@ impl<'e> Context<'e> {
         if self.depth >= MAX_DEPTH {
             return Err(Error::limit("render nested too deep"));
         }
-        let scopes = std::mem::replace(&mut self.scopes, vec![bottom]);
+        let mut fresh = self.spare_scopes.pop().unwrap_or_default();
+        fresh.push(bottom);
+        let scopes = std::mem::replace(&mut self.scopes, fresh);
         let env = std::mem::take(&mut self.environments);
         let regs = std::mem::take(&mut self.registers);
         let cycles = std::mem::take(&mut self.cycles);
@@ -246,7 +251,9 @@ impl<'e> Context<'e> {
         self.depth += 1;
         let out = f(self);
         self.depth -= 1;
-        self.scopes = scopes;
+        let mut used = std::mem::replace(&mut self.scopes, scopes);
+        used.clear();
+        self.spare_scopes.push(used);
         self.environments = env;
         self.registers = regs;
         self.cycles = cycles;
