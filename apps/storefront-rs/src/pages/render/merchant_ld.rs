@@ -131,10 +131,11 @@ pub async fn offer_policies(tx: &Tx<'_>, store: Uuid) -> Result<Policies, AnyErr
     let rows = tx
         .query(
             "select z.country_codes, r.condition, r.price_paise, r.free_above_paise, r.min_transit_days, r.max_transit_days \
-             from shipping_rate r inner join shipping_zone z on z.id = r.zone_id",
+             from shipping_rate r inner join shipping_zone z on z.id = r.zone_id where 'IN' = any(z.country_codes)",
             &[],
         )
         .await?;
+    // Only zones that reach India (the TS reads every rate and filters the same way).
     let india: Vec<&tokio_postgres::Row> = rows.iter().filter(|r| r.get::<_, Vec<String>>(0).iter().any(|c| c == "IN")).collect();
     let shipping = if india.is_empty() {
         None
@@ -368,6 +369,31 @@ pub fn product_title(seo_title: Option<&str>, title: &str, vendor: Option<&str>,
     }
 }
 
+/// `parsePage` (core/catalog/browse-params.ts): `parseInt` of `?page`, 1–1000, else 1.
+pub fn parse_page(raw: Option<&str>) -> i64 {
+    let t = raw.unwrap_or("").trim_start();
+    let (sign, rest) = match t.as_bytes().first() {
+        Some(b'-') => (-1, &t[1..]),
+        Some(b'+') => (1, &t[1..]),
+        _ => (1, t),
+    };
+    let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+    match digits.parse::<i64>() {
+        Ok(n) if sign * n > 0 => n.min(1000),
+        Err(_) if !digits.is_empty() => 1000,
+        _ => 1,
+    }
+}
+
+/// `pagedTitle`: a collection's page 2 and on say so.
+pub fn paged_title(title: &str, page: i64) -> String {
+    if page > 1 {
+        format!("{title} – Page {page}")
+    } else {
+        title.to_string()
+    }
+}
+
 /// `htmlLang`: the language with the market's country when it sells to one country.
 pub fn html_lang(locale: &str, own_countries: Option<&str>) -> String {
     let list: Vec<&str> = own_countries.unwrap_or("IN").split(',').filter(|c| !c.is_empty()).collect();
@@ -453,6 +479,14 @@ mod tests {
         assert_eq!(product_title(Some("Mine"), "ARIA", None, None, "Waimers"), "Mine");
         assert_eq!(product_title(None, "Dysphoria ARIA", Some("Dysphoria"), Some("Dysphoria"), "W"), "Dysphoria ARIA");
         assert_eq!(product_title(None, "Pad", Some("Waimers"), None, "Waimers"), "Pad");
+        assert_eq!(parse_page(Some("2")), 2);
+        assert_eq!(parse_page(Some("3abc")), 3);
+        assert_eq!(parse_page(Some("0")), 1);
+        assert_eq!(parse_page(Some("-2")), 1);
+        assert_eq!(parse_page(Some("5000")), 1000);
+        assert_eq!(parse_page(None), 1);
+        assert_eq!(paged_title("Glass pads", 2), "Glass pads – Page 2");
+        assert_eq!(paged_title("Glass pads", 1), "Glass pads");
         assert_eq!(html_lang("en", Some("IN")), "en-IN");
         assert_eq!(html_lang("en", None), "en-IN");
         assert_eq!(html_lang("en", Some("AE,SA")), "en");

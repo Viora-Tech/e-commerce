@@ -147,6 +147,8 @@ pub struct Document<'a> {
     pub product: Option<super::main_product::seo::ProductSeo>,
     /// The home page's store facts (`homeIdentity`): address and rupee policies.
     pub home: Option<super::merchant_ld::StoreFacts>,
+    /// The listing's `?page` (`parsePage`): a collection's page 2+ title says so.
+    pub page_no: i64,
 }
 
 struct Seo {
@@ -358,7 +360,12 @@ impl Document<'_> {
             },
             Kind::Page(_) => resource(format!("/pages/{}", o.handle)),
             Kind::Product(_) => resource(format!("/products/{}", o.handle)),
-            Kind::Collection(_) => resource(format!("/collections/{}", o.handle)),
+            Kind::Collection(_) => {
+                let mut seo = resource(format!("/collections/{}", o.handle));
+                let own = if o.seo_title.is_empty() { &o.title } else { &o.seo_title };
+                seo.title = named(&super::merchant_ld::paged_title(own, self.page_no));
+                seo
+            }
             Kind::Blog(_) => resource(format!("/blogs/{}", o.handle)),
             Kind::Article(b, _) => resource(format!("/blogs/{b}/{}", o.handle)),
             Kind::Search => Seo { title: named("Search"), description: fallback_desc, canonical: "/search".into(), json_ld: None, noindex: true },

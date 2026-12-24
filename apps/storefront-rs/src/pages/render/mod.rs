@@ -809,6 +809,7 @@ async fn render_in(
     }
 
     // The home page's store markup: address and the store-wide policies (`homeIdentity`).
+    let page_no = merchant_ld::parse_page(listing.as_ref().and_then(|q| q.iter().find(|(k, _)| k == "page")).and_then(|(_, v)| v.first()).map(String::as_str));
     let home_facts = if kind == Kind::Home { Some(merchant_ld::store_facts(tx, req.store).await?) } else { None };
     let doc = document::Document {
         kind: &kind,
@@ -842,6 +843,7 @@ async fn render_in(
         apps: island_apps,
         product: product_seo,
         home: home_facts,
+        page_no,
     };
     let body = doc.html();
 
