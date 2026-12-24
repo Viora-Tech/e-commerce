@@ -21,6 +21,18 @@ TypeScript theme engine (`packages/core/src/theme-import/engine.ts`).
    It prints `PARITY <name>: pass/total`, splits failures into "reached a stub" (not ported yet)
    and "no stub" (engine bug), and writes `<name>.report.json`.
 
+Real page data (`real`, local database, read-only):
+
+```sh
+DATABASE_URL=postgres://app:app@localhost:5432/commerce TZ=UTC bun apps/storefront-rs/tools/liquid_parity/real-data.ts $OUT
+LIQUID_PARITY_DIR=$OUT cargo test --release parity_real -- --nocapture
+```
+
+It renders the store's own theme sections (product template on 10 products, collection template
+on every collection, header and footer groups on the home page), the theme's product cards, and
+probe sections walking the resource drops, with TS's real drops over `storeLiquidData` and with
+Rust's `liquid::drops` over `pages::data`. Run `real-data.ts` from a folder without a `.env`.
+
 Corpora:
 
 - `generic` (`generic-cases.ts`): small cases, one Liquid rule each.

@@ -18,7 +18,8 @@ pub struct JsonOpts {
 /// `JSON.stringify(v)`; `None` when JavaScript returns `undefined`.
 pub fn stringify_json(v: &Value, opts: &JsonOpts) -> Option<String> {
     let mut out = String::new();
-    if write_value(&mut out, v, opts, 0) {
+    let mut seen = std::collections::HashMap::new();
+    if write_value(&mut out, v, opts, 0, &mut seen) {
         Some(out)
     } else {
         None
@@ -57,7 +58,9 @@ fn newline(out: &mut String, opts: &JsonOpts, depth: usize) {
 }
 
 /// Writes `v`; false when it is `undefined` (skipped in objects, `null` in arrays).
-fn write_value(out: &mut String, v: &Value, opts: &JsonOpts, depth: usize) -> bool {
+/// `seen`: with `unwrap_drops` (Koomerce's `json`), objects already printed, by address: TS skips
+/// a repeated object (`undefined`: left out of an object, `null` in a list).
+fn write_value(out: &mut String, v: &Value, opts: &JsonOpts, depth: usize, seen: &mut std::collections::HashMap<usize, Value>) -> bool {
     let v = match v {
         // TS `json` unwraps every drop but an image (`filters.ts` `json`): an image prints as its fields.
         Value::Drop(d) if opts.unwrap_drops && !d.as_any().is::<super::drops::image::ImageDrop>() => match d.value_of() {
@@ -67,6 +70,20 @@ fn write_value(out: &mut String, v: &Value, opts: &JsonOpts, depth: usize) -> bo
         Value::Lit(Literal::Empty | Literal::Blank) if opts.unwrap_drops => Value::from(""),
         _ => v.clone(),
     };
+    if opts.unwrap_drops {
+        let addr = match &v {
+            Value::Array(a) => Some(Arc::as_ptr(a) as *const u8 as usize),
+            Value::Object(o) => Some(Arc::as_ptr(o) as *const u8 as usize),
+            Value::Drop(d) => Some(Arc::as_ptr(d) as *const u8 as usize),
+            _ => None,
+        };
+        if let Some(a) = addr {
+            // The value is kept until the end, so a short-lived object's address is not reused.
+            if seen.insert(a, v.clone()).is_some() {
+                return false;
+            }
+        }
+    }
     match &v {
         Value::Undefined => return false,
         Value::Null => out.push_str("null"),
@@ -90,7 +107,7 @@ fn write_value(out: &mut String, v: &Value, opts: &JsonOpts, depth: usize) -> bo
                     out.push(',');
                 }
                 newline(out, opts, depth + 1);
-                if !write_value(out, x, opts, depth + 1) {
+                if !write_value(out, x, opts, depth + 1, seen) {
                     out.push_str("null");
                 }
             }
@@ -99,7 +116,7 @@ fn write_value(out: &mut String, v: &Value, opts: &JsonOpts, depth: usize) -> bo
         }
         Value::Object(o) => {
             let entries: Vec<(Arc<str>, Value)> = o.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
-            write_object(out, &entries, opts, depth);
+            write_object(out, &entries, opts, depth, seen);
         }
         Value::Lit(_) => out.push_str("{}"),
         Value::Drop(d) => {
@@ -107,18 +124,18 @@ fn write_value(out: &mut String, v: &Value, opts: &JsonOpts, depth: usize) -> bo
                 let v = d.get(&k);
                 (k, v)
             }).collect();
-            write_object(out, &entries, opts, depth);
+            write_object(out, &entries, opts, depth, seen);
         }
     }
     true
 }
 
-fn write_object(out: &mut String, entries: &[(Arc<str>, Value)], opts: &JsonOpts, depth: usize) {
+fn write_object(out: &mut String, entries: &[(Arc<str>, Value)], opts: &JsonOpts, depth: usize, seen: &mut std::collections::HashMap<usize, Value>) {
     let mut first = true;
     out.push('{');
     for (k, x) in entries {
         let mut item = String::new();
-        if !write_value(&mut item, x, opts, depth + 1) {
+        if !write_value(&mut item, x, opts, depth + 1, seen) {
             continue;
         }
         if !first {

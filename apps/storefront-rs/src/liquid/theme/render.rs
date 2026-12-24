@@ -493,7 +493,7 @@ impl PageRender {
     /// An outermost render with this page's runtime and hooks (`renderBounded`, not nested): held
     /// to `min(renderMs, page time left)`, its time added to the page's, its HTML through
     /// `honest_srcsets` once (nested renders are inside it already).
-    fn render_top(self: &Arc<Self>, key: &str, source: &str, env: Obj, groups: bool) -> Result<RenderOut> {
+    pub(crate) fn render_top(self: &Arc<Self>, key: &str, source: &str, env: Obj, groups: bool) -> Result<RenderOut> {
         let tpl = self.entry.parsed(key, source)?;
         let engine = &self.entry.engine;
         let (started, deadline) = self.budget.start(engine.limits.render_time)?;

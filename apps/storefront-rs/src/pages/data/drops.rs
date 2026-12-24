@@ -202,7 +202,7 @@ pub fn key_from_name(name: &str) -> String {
 
 /// Shopify's type name for one of our field types (`list.` added for lists); None where the TS
 /// one is `undefined` (a measurement of an unknown kind).
-fn shopify_type(f: &FieldData) -> Option<String> {
+pub fn shopify_type(f: &FieldData) -> Option<String> {
     let base = if f.kind == "measurement" {
         match f.measure.as_deref().unwrap_or("weight") {
             "weight" => Some("weight"),
@@ -246,11 +246,11 @@ fn gid_name(kind: &str) -> &'static str {
 }
 
 /// `isRef`: a resolved link (`LiquidFieldRef`).
-fn is_ref(v: &Value) -> bool {
+pub fn is_ref(v: &Value) -> bool {
     v.get("kind").is_some_and(Value::is_string) && v.get("id").is_some_and(Value::is_string) && v.is_object()
 }
 
-fn text_of<'v>(v: &'v Value, key: &str) -> &'v str {
+pub fn text_of<'v>(v: &'v Value, key: &str) -> &'v str {
     v.get(key).and_then(Value::as_str).unwrap_or("")
 }
 
@@ -277,7 +277,7 @@ pub fn js_num_str(x: f64) -> String {
 }
 
 /// JS `Number(v)` for a JSON value.
-fn js_number(v: &Value) -> f64 {
+pub fn js_number(v: &Value) -> f64 {
     match v {
         Value::Null => 0.0,
         Value::Bool(b) => f64::from(u8::from(*b)),
@@ -299,7 +299,7 @@ fn js_number(v: &Value) -> f64 {
 }
 
 /// JS `String(v)` for a JSON value.
-fn js_string(v: &Value) -> String {
+pub fn js_string(v: &Value) -> String {
     match v {
         Value::Null => "null".into(),
         Value::Bool(b) => b.to_string(),
@@ -344,7 +344,7 @@ fn to_fixed2(x: f64) -> String {
 }
 
 /// `x ?? fallback` on a JSON field: missing and null both fall back.
-fn or<'v>(v: Option<&'v Value>, fallback: &'v Value) -> &'v Value {
+pub fn or<'v>(v: Option<&'v Value>, fallback: &'v Value) -> &'v Value {
     match v {
         Some(Value::Null) | None => fallback,
         Some(x) => x,
@@ -509,7 +509,7 @@ fn print_item(f: &FieldData, v: &Value) -> Value {
 }
 
 /// `printField`: `{{ product.metafields.custom.x }}`.
-fn print_field(f: &FieldData) -> Value {
+pub fn print_field(f: &FieldData) -> Value {
     match (&f.value, f.list) {
         (Value::Array(items), true) => Value::String(js_stringify(&Value::Array(items.iter().map(|v| print_item(f, v)).collect()))),
         (v, _) => print_item(f, v),
@@ -704,7 +704,7 @@ pub fn collection(c: &CollectionData, data: &dyn LazyData, listed: Option<Listed
 
 // ---- menus ----
 
-fn path_handle(url: &str, kind: &str) -> Option<String> {
+pub fn path_handle(url: &str, kind: &str) -> Option<String> {
     let rest = url.strip_prefix('/')?.strip_prefix(kind)?.strip_prefix('/')?;
     let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
     let (h, tail) = rest.split_at(end);

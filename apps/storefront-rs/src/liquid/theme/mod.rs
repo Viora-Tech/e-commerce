@@ -13,8 +13,11 @@ pub mod render;
 pub mod schema;
 pub mod settings;
 pub mod store;
+pub mod theme_cards;
 
 #[cfg(test)]
 mod parity_structural;
+#[cfg(test)]
+mod parity_real;
 #[cfg(test)]
 mod page_tests;

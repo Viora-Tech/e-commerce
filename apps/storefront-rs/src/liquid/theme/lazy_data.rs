@@ -4,19 +4,19 @@
 //! `render_layout_complete` run TS `renderUntilComplete` on real data.
 //!
 //! Which Liquid value a product, collection, menu, blog, article or page becomes is a
-//! [`ResourceDrops`]. [`JsonDrops`] (the default for now) uses `pages::data::drops`, the values TS
-//! drops print (checked by tools/data_parity), with images back as `ImageDrop`s and videos as
-//! `VideoDrop`s. Known gaps until the real lazy drops are ported (TODO.md "Drops"): a product's
-//! `collections` and a collection's `products` are handles there (the parity print), and nothing
-//! is lazy (all fields are built up front).
+//! [`ResourceDrops`]: the real lazy drops (`liquid::drops::globals::LiquidDrops`) by default, or
+//! [`JsonDrops`] (the `pages::data::drops` parity values as Liquid values) with
+//! `LIQUID_JSON_DROPS=1`, kept switchable until parity has held on live pages.
 
 use super::passes::{FillError, PassData};
 use super::settings::SettingData;
+use crate::liquid::drops::globals::LiquidDrops;
 use crate::liquid::drops::image::{ImageData, ImageDrop, VideoDrop};
 use crate::liquid::value::{Obj, Value};
 use crate::pages::data::cache::DataCache;
 use crate::pages::data::db::Tx;
 use crate::pages::data::model::{self, ArticleData, BlogData, CollectionData, MenuData, PageData, ProductData};
+use crate::pages::data::listing::Query;
 use crate::pages::data::{drops, LazyData};
 use serde_json::Value as Json;
 use std::future::Future;
@@ -105,6 +105,8 @@ pub fn json_value(v: &Json) -> Value {
 }
 
 /// The Liquid value each page record becomes (TS `new ProductDrop(found, data)` and friends).
+/// `data` is the page's lazy data; an implementation whose drops read it later
+/// (`LiquidDrops`) holds its own `Arc` of the same data.
 pub trait ResourceDrops: Send + Sync {
     fn product(&self, p: &ProductData, data: &dyn LazyData) -> Value;
     fn collection(&self, c: &CollectionData, data: &dyn LazyData) -> Value;
@@ -112,9 +114,16 @@ pub trait ResourceDrops: Send + Sync {
     fn blog(&self, b: &BlogData) -> Value;
     fn article(&self, a: &ArticleData) -> Value;
     fn page(&self, p: &PageData) -> Value;
+    /// The page's own collection, listed by the request's filters, sort and page (TS
+    /// `drop.listOn(query)`): `products`, `products_count`, `filters`, `sort_by` follow it.
+    fn collection_listed(&self, c: &CollectionData, data: &dyn LazyData, query: &Query) -> Value {
+        json_value(&drops::collection(c, data, Some(drops::Listed { query }), true))
+    }
 }
 
-/// The parity values of `pages::data::drops` as Liquid values (see the module docs for gaps).
+/// The parity values of `pages::data::drops` as Liquid values: the old stand-in, kept to switch
+/// back to (`LIQUID_JSON_DROPS=1`) until the real drops' parity has held on live pages. Gaps:
+/// `product.collections` and `collection.products` are handles, and nothing is lazy.
 pub struct JsonDrops;
 
 impl ResourceDrops for JsonDrops {
@@ -138,6 +147,17 @@ impl ResourceDrops for JsonDrops {
     }
 }
 
+/// The page's drops over `data`: the real lazy ones ([`LiquidDrops`]), or [`JsonDrops`] when the
+/// process runs with `LIQUID_JSON_DROPS=1` (read once).
+pub fn default_drops(data: &Arc<dyn LazyData>) -> Arc<dyn ResourceDrops> {
+    static JSON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if *JSON.get_or_init(|| std::env::var("LIQUID_JSON_DROPS").is_ok_and(|v| v == "1")) {
+        Arc::new(JsonDrops)
+    } else {
+        Arc::new(LiquidDrops::new(data.clone()))
+    }
+}
+
 /// `SettingData` over the page's `LazyData`: every read goes through the cache, so a miss is
 /// noted for the next fill exactly as TS `data.product(h)` does.
 pub struct LazySettingData {
@@ -147,7 +167,10 @@ pub struct LazySettingData {
 
 impl LazySettingData {
     pub fn new(data: Arc<dyn LazyData>) -> Self {
-        LazySettingData { data, drops: Arc::new(JsonDrops) }
+        LazySettingData { drops: default_drops(&data), data }
+    }
+    pub fn with_drops(data: Arc<dyn LazyData>, drops: Arc<dyn ResourceDrops>) -> Self {
+        LazySettingData { data, drops }
     }
 }
 

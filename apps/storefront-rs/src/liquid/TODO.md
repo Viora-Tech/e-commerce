@@ -37,15 +37,32 @@ theme corpus and by `tools/liquid_parity/structural.ts` (real TS section path, 1
   every outermost render, page fonts as `FontDrop`s + `google_fonts_href`, `customer`/`cart` reads
   traced on the root lookup. `lazy_data.rs` plugs in the page data: `LazySettingData` over
   `LazyData`, `CacheFill` (`DataCache` + `Tx`) as `PassData`. Tests: `theme/page_tests.rs`.
-  Left: `renderThemeCards` (`theme-cards.ts`) is not ported.
-- **Drops**: TS passes lazy objects (`drops.ts`, `resource-drops.ts`, `customer-drops.ts`,
-  `custom-drops.ts`: product, collection, image, video, colour, font, customer, metafields). Rust
-  has the `value::Drop` trait; colour, font, image, video and file drops are ported
-  (`drops/`); product, collection, customer and metafield drops are not. Until they are,
-  `theme/lazy_data.rs` `JsonDrops` turns `pages::data::drops` parity JSON into Liquid values
-  (images and videos back as drops), with two gaps: `product.collections` and
-  `collection.products` are handles, and nothing is lazy. Swap in real drops through
-  `ResourceDrops`. A real drop should implement `Drop::identity` (record id) so `==` matches TS.
+- **Resource drops: done (24 Dec, drops helper)** (`drops/product.rs`, `collection.rs`,
+  `content.rs`, `metafields.rs`, `globals.rs`): `ProductDrop`/`VariantDrop`, `CollectionDrop`
+  (lazy `products` over `LazyData`, `listed(query)` = TS `listOn`, `filters`, `sort_options` via
+  `filters`, `all_products_count`), `LinklistDrop`/`LinkDrop` (lazy `object`), `PageDrop`,
+  `BlogDrop`, `ArticleDrop`, the metafield/metaobject drops of `custom-drops.ts`, and the lookup
+  globals (`CollectionsDrop`, `ByHandle` for `all_products`/`linklists`/`blogs`/`pages`,
+  `SearchDrop`, `MetaobjectsDrop`, `ShopMetafieldsDrop`) + `resource_globals` (TS
+  `resourceGlobals`). Each has `identity()` (record id). `globals::LiquidDrops` is the
+  `ResourceDrops` the page uses (default; `LIQUID_JSON_DROPS=1` switches back to `JsonDrops`).
+  Koomerce's `json` now skips repeated objects like TS (`json.rs`). Checked by the `real` corpus
+  (`tools/liquid_parity/real-data.ts` + `theme/parity_real.rs`: the store's own product,
+  collection, header/footer sections, theme cards and probe sections on local DB data).
+  Left: (1) a collection's lazy product list is built whole when read (TS loads item by item, so
+  `limit: 3` loads three); output is the same, more products are fetched. (2) Dates
+  (`created_at`, `published_at`) are ISO strings, not JS `Date`s: `| date` and `json` match, but
+  `{{ product.created_at }}` alone prints ISO, TS prints `Date#toString`. (3) Identity: two drops
+  of one record are `==` in Rust even when TS made two instances (`all_products['x'] ==
+  all_products['x']` on a variant). (4) Customer and cart drops are another helper's.
+- **Page helper (`src/pages/render/globals.rs`), please switch:** the page's own collection on a
+  listing page should be `r.set.drops.collection_listed(&c, data, q)` (new `ResourceDrops`
+  method; today the TODO there prints the JSON listing); `metaobjects` / `shop.metaobjects` /
+  `shop.metafields` can use `liquid::drops::metafields::{MetaobjectsDrop, ShopMetafieldsDrop}`
+  (real `MetafieldDrop`s with typed values and Shopify printing instead of printed JSON), or take
+  all drop globals from `liquid::drops::globals::resource_globals`.
+- **Theme cards: done** (`theme/theme_cards.rs`): `theme_card_template`, `split_theme_cards`,
+  `main_product_stylesheets`, `PageRender::render_theme_cards` (TS `renderThemeCards`).
 - **Clock, customer and cart reads: done**: `Rendered`/`RenderOut` carry `clock_read`,
   `customer_read`, `cart_read`; `PageRender::trace()` sums a page (`RenderTrace::keepable`, `ttl`).
   Cart reads are marked on the root lookup (TS marks property reads): Rust caches a little less.
