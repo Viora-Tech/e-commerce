@@ -30,14 +30,18 @@ Queue-level moves for the other queues (notifications etc.) are not built. The i
 - `src/db.rs`: deadpool + tokio-postgres pool and `with_store` (a transaction with
   `set_config('app.store_id', ..)` for RLS). It is the same pattern as `apps/storefront-rs`;
   move both into one shared crate later.
-- `src/jobs/`: 14 sweeps and the heartbeat queue ported (see [jobs.md](jobs.md)).
+- `src/jobs/`: 16 sweeps (now cart-suggestions and rollouts-tick too), the outbox relay, the
+  back-in-stock job body and the heartbeat queue ported (see [jobs.md](jobs.md)).
+- `crates/commerce-rules/` (repo root): code shared by storefront-rs and worker-rs. Today: the
+  cart buy rule with pre-order campaigns (`preorder.rs`) and ICU `localeCompare` order (`collate.rs`).
 - `src/ses.rs`, `src/render.rs`, `src/deliver.rs`, `render/render.ts`: message sending (SES with
   SigV4, the TS render step, `deliverMessageTo` with platform SES, a store's own SES and WhatsApp);
   `src/secrets.rs` decrypts stored app secrets; `src/order_notify.rs` is `deliverNotification`
   for order messages. See jobs.md "Message rendering".
 - Stalled jobs: a job whose `defa` (deferred failure) the stalled checker set is failed without
   running, as BullMQ does.
-- `src/main.rs`: `worker-rs list | once <sweep> | deliver <store> <template> <case> | notify <store> <case> | test-queue <queue> | run`.
+- `src/main.rs`: `worker-rs list | once <sweep> | deliver <store> <template> <case> | notify <store> <case> | restock <store> <variant> | cart-facts <store> | test-queue <queue> | run`.
+  `once outbox-relay` runs one relay tick (its own queue in TS, so not in the sweep list).
   Env: `REDIS_URL`, `BULL_PREFIX`, `DATABASE_URL`, `POOL`, `RUST_WORKER_JOBS`, `SETTINGS_SECRET`
   (+ `_PREVIOUS`), `STOREFRONT_URL`, `WHATSAPP_GRAPH_URL`, `RENDER_CMD`, `RENDER_SCRIPT`.
 
@@ -55,7 +59,8 @@ Queue-level moves for the other queues (notifications etc.) are not built. The i
   Dragonfly (test prefixes), the Redis keys, and the outgoing HTTP requests (a fake server; the real
   address is never called; SES requests have their SigV4 signature checked). It drops its databases
   at the end. Result on 24 Dec night: 42 of 42 same (14 sweeps, 14 message deliveries, 14 order
-  messages).
+  messages). 25 Dec: see the full-run line in the handoff note (cart-suggestions with its facts,
+  back-in-stock restocks, outbox relay and its routes check, rollouts-tick, 12 more order messages).
 
 - `bun apps/worker-rs/tools/e2e.ts <worker-rs.exe>`: the TS `scheduleSweeps` puts schedulers on
   `{system}-sweeps-rs`, `worker-rs run` runs them, a job not on the list answers `{unknown:1}`, the
@@ -68,18 +73,52 @@ Build with a small PC: `cargo build -j 2` and your own `CARGO_TARGET_DIR`.
 Done on 24 Dec: e2e script, stalled test, heartbeat, search-console, social-due,
 affiliate-commissions, emails-stopped, render step + delivery, own SES + WhatsApp channels,
 review-requests, order messages (data prep), home-cards.
+Done on 25 Dec: cart-suggestions (shared buy-rule crate), back-in-stock job body, outbox relay,
+rollouts-tick, return / claim / refund / shipping-update / COD-confirm order messages.
 
-1. cart-suggestions: needs the cart's buy rule with pre-order campaigns (`cart/buyable.ts`; a copy
-   exists in `apps/storefront-rs/src/actions/preorder.rs`, so move it to a shared crate first),
-   `descriptionText`, the prompt-injection guard and box-lines regexes (no look-behind in Rust's
-   regex: write by hand), `localeCompare` ordering of collection names, the token and credit
-   maths, the AI allowance, and adding the `{ai}-bulk-write` job. About a day with parity.
+1. Per-store fairness in `src/bull` (design below, about a day with the harness), then the
+   queue-level move, so the notifications and back-in-stock consumers can run in Rust.
 2. automations-tick with the workflow engine (several days).
-3. Notifications queue in Rust: `fairProcessor` (per-store fairness) and a queue-level move, then
-   the refused templates (returns, refunds, shipping updates, claims, balance) and the email
-   extras of the Affiliates / GST invoices apps.
+3. The refused order messages left: balance asks, draft invoice, transfer requested, the
+   unpaid-cancel notice (half a day), and the Affiliates / GST invoices email extras (they run in
+   the TS plugin host; a day or more).
 4. loyalty-points (the v2 engine, 3-4k lines of TS).
 5. Class C polls (payment-fees, courier-charges, refund-sync, fx-rates, shipping-tracker) against
-   fake gateways. Then outbox-relay and rollouts-tick.
-6. Deploy: a Rust image (it also needs bun + the repo for the render step) and a compose service,
+   fake gateways.
+6. The outbox relay's sales-store billing side effects (mark plan / usage / app bills paid, AI
+   top-ups, signup invites; half a day to a day). Until then that store stays on the TS relay.
+7. Deploy: a Rust image (it also needs bun + the repo for the render step) and a compose service,
    only when the owner asks. Not done.
+
+## Design note: per-store fairness (`fairProcessor`) in Rust
+
+Not built yet; no switch-over. What TS does (packages/queue/src/fair.ts), and how Rust will
+match it so both workers can share one queue during a move:
+
+- **Slots.** A Redis sorted set per queue and store, `fair:<queue>:<storeId>`, one member per
+  running job (`<jobId>:<token>`), scored by lease expiry (now + `leaseMs`, default 60 s).
+  Taking a slot is one MULTI/EXEC: `ZREMRANGEBYSCORE key -inf now`, `ZADD key now+lease holder`,
+  `ZCARD key`, `PEXPIRE key 2*lease`. Count above `perStore`: `ZREM` the holder and back off.
+  Rust uses the same key, member format and commands (`redis::pipe().atomic()`), so a TS job and
+  a Rust job of one store count against the same cap. MULTI, not Lua, as TS (Dragonfly).
+- **Backing off.** A job whose store is full goes back to delayed for `retryDelayMs` (1.5 s) plus
+  0-100% jitter without using an attempt: BullMQ's `job.moveToDelayed(ts, token)` then
+  `DelayedError`. In Rust: the `moveToDelayed` script with `skipAttempt = 1` (today's
+  `move_to_delayed` counts the attempt for backoff retries; it gets a flag), and the worker loop
+  treats the result as neither completed nor failed (a `JobError::Delayed` arm next to `Fail` and
+  `Unrecoverable`) and does not touch the lock afterwards.
+- **Leases.** While the job runs, renew with `ZADD key XX now+lease holder` every
+  max(1 s, lease/3) (a tokio interval beside the lock renewal); on finish `ZREM`, errors ignored.
+  A crashed worker's slot lapses after the lease.
+- **Jobs without `storeId`** run with no slot, as in TS.
+- **Limits.** `QUEUE_LIMITS` (packages/queue/src/index.ts) copied as a table beside the queue
+  names, with a parity test that prints the TS table (like `routes.json`), so the caps never
+  drift. Notifications 5 / 3 per store, back-in-stock 2 / 1, app events 3 / 2, and so on.
+- **Harness.** Extend tools/queue-harness.ts: one store with more jobs than its cap and a second
+  store, both run through a TS `fairProcessor` worker and through Rust; compare the order of
+  completion by store (rough round-robin), the attempts made (backed-off jobs keep theirs), the
+  delayed set while full, and that the `fair:` key is empty at the end. Then a mixed run (one TS
+  and one Rust worker on the same queue) to show the cap holds across both.
+- **Queue-level move** (separate step): a `queue:<name>` entry in `RUST_WORKER_JOBS` makes TS
+  create that queue's Worker paused (as `heartbeat` does today) and Rust start it with the same
+  concurrency and fair limits. Moving back: remove the entry on both and restart.

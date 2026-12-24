@@ -1111,8 +1111,17 @@ def redis(*args):
     return r.stdout.decode().strip()
 
 
+def fixture_store_cursors():
+    """IndexNow cursors of every fixture store (a run sets one per pingable store; left over from an
+    earlier run, the TS side would see it and the Rust side the fresh one the TS run just set)."""
+    ids = [line.strip() for line in psql(BASE, "copy (select id from store) to stdout;").splitlines() if line.strip()]
+    return [f"indexnow:{kind}:{i}" for i in ids for kind in ("since", "removed")]
+
+
 def indexnow_setup():
-    """A cursor two days back and one deleted path for S1; S2 has a stale cursor (no host: dropped)."""
+    """A cursor two days back and one deleted path for S1; S2 has a stale cursor (no host: dropped).
+    No other fixture store has a cursor."""
+    redis("del", *fixture_store_cursors())
     since = (NOW - dt.timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
     redis("set", f"indexnow:since:{S1}", since, "EX", "600")
     redis("set", f"indexnow:since:{S2}", since, "EX", "600")
@@ -1127,7 +1136,7 @@ def indexnow_state():
         "s2_cursor_set": redis("exists", f"indexnow:since:{S2}"),
         "s1_removed_left": redis("llen", f"indexnow:removed:{S1}"),
     }
-    redis("del", f"indexnow:since:{S1}", f"indexnow:since:{S2}", f"indexnow:removed:{S1}")
+    redis("del", *fixture_store_cursors())
     return out
 
 
