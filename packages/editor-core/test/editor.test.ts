@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   createEditor,
+  isDirty,
   isHidden,
   loadParts,
   loadTemplate,
@@ -211,6 +212,28 @@ describe('editor operations', () => {
     expect(s.rev).not.toBe(s.savedRev)
     editor.markSaved()
     expect(editor.store.get().rev).toBe(editor.store.get().savedRev)
+  })
+
+  it('undoing back to the saved state is not a change; redo is again', () => {
+    const { editor } = setup()
+    const dirty = () => isDirty(editor.store.get())
+    expect(dirty()).toBe(false)
+    editor.setSetting('Hero-1', 'heading', 'a')
+    editor.setSetting('Hero-1', 'heading', 'ab')
+    expect(dirty()).toBe(true)
+    editor.undo()
+    expect(dirty()).toBe(false)
+    editor.redo()
+    expect(dirty()).toBe(true)
+    editor.markSaved()
+    expect(dirty()).toBe(false)
+    // Typing on after a save is a new step: undoing it comes back to the saved state.
+    editor.setSetting('Hero-1', 'heading', 'abc')
+    expect(dirty()).toBe(true)
+    editor.undo()
+    expect(dirty()).toBe(false)
+    editor.undo()
+    expect(dirty()).toBe(true)
   })
 
   it('one undo history covers header, page and footer', () => {

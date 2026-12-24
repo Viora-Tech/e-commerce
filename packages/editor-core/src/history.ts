@@ -17,6 +17,8 @@ export type HistoryEntry = {
   group: string | null
   label: string | null
   at: number
+  /** New on every push and merge: the editor compares it with the one saved (`head`). */
+  id: number
 }
 
 export type HistoryOptions = {
@@ -29,6 +31,7 @@ export class History {
   private past: HistoryEntry[] = []
   private future: HistoryEntry[] = []
   private sealed = true
+  private nextId = 1
   readonly limit: number
   readonly mergeMs: number
   private readonly now: () => number
@@ -47,6 +50,14 @@ export class History {
   }
   get size(): number {
     return this.past.length
+  }
+  /**
+   * Which state the document is in: the id of the last entry not undone (0: the start). Undoing
+   * back to a state gives its id again, so `head === savedHead` means "as saved" even after
+   * edits that were undone.
+   */
+  get head(): number {
+    return this.past[this.past.length - 1]?.id ?? 0
   }
 
   /** Records a change; merges it into the last entry when it continues the same group. */
@@ -71,9 +82,11 @@ export class History {
       // The first "before" of each node wins: undo goes back to before the typing started.
       for (const [id, node] of inverse) if (!last.inverse.has(id)) last.inverse.set(id, node)
       last.at = at
+      // The entry now ends somewhere new: a save before the merge no longer matches it.
+      last.id = this.nextId++
       return
     }
-    this.past.push({ forward, inverse, group, label, at })
+    this.past.push({ forward, inverse, group, label, at, id: this.nextId++ })
     if (this.past.length > this.limit) this.past.shift()
     this.sealed = group === null
   }

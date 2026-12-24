@@ -20,13 +20,21 @@ export type EditorState = {
   doc: EditorDoc
   /** Goes up by one on every change of the document (do, undo, redo). */
   rev: number
-  /** `rev` when last saved; `dirty` is `rev !== savedRev`. */
+  /** `rev` when last saved. */
   savedRev: number
+  /** The history state the document is in (`History.head`); `isDirty` compares it with `savedHead`. */
+  head: number
+  /** `head` when last saved: undoing back to the saved state is not a change. */
+  savedHead: number
   selected: NodeId | null
   hovered: NodeId | null
   canUndo: boolean
   canRedo: boolean
 }
+
+/** Unsaved changes: the document is not in the state last saved (undoing back to it counts as saved). */
+export const isDirty = (s: Pick<EditorState, 'head' | 'savedHead'>): boolean =>
+  s.head !== s.savedHead
 
 export type ChangeSource = 'do' | 'undo' | 'redo'
 
@@ -82,6 +90,8 @@ export function createEditor(doc: EditorDoc, options: HistoryOptions = {}): Edit
     doc,
     rev: 0,
     savedRev: 0,
+    head: 0,
+    savedHead: 0,
     selected: null,
     hovered: null,
     canUndo: false,
@@ -106,6 +116,7 @@ export function createEditor(doc: EditorDoc, options: HistoryOptions = {}): Edit
       return {
         ...s,
         rev: s.rev + 1,
+        head: history.head,
         selected: gone(s.selected),
         hovered: gone(s.hovered),
         canUndo: history.canUndo,
@@ -183,7 +194,9 @@ export function createEditor(doc: EditorDoc, options: HistoryOptions = {}): Edit
     },
     save: () => saveParts(doc),
     markSaved() {
-      store.set((s) => ({ ...s, savedRev: s.rev }))
+      // Typing on after a save starts a new step, so undo comes back to the saved state.
+      history.seal()
+      store.set((s) => ({ ...s, savedRev: s.rev, savedHead: s.head }))
     },
     onChange(listener) {
       listeners.add(listener)
