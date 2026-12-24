@@ -35,6 +35,7 @@ export const reviewsEmbeds: AppEmbedDefinition[] = [
   {
     type: FLOATING_TAB,
     label: 'Floating reviews tab',
+    drawsOn: 'every-page',
     description: 'A tab on the side of every page that opens your latest reviews.',
     fields: {
       label: { type: 'text', label: 'Tab text' },

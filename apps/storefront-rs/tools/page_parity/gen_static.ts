@@ -151,4 +151,23 @@ writeFileSync(
     1,
   )}\n`,
 )
+// The app embeds our apps ship (`commerce.blocks.config.ts`, the client-safe mirror of the
+// manifests): app id, embed type, on by default, and the page kinds each draws on (`drawsOn`), for
+// the Rust `app-embed` skip.
+const { APP_BLOCK_SOURCES } = await import('../../../../commerce.blocks.config')
+writeFileSync(
+  join(out, 'app-embeds.json'),
+  `${JSON.stringify(
+    APP_BLOCK_SOURCES.flatMap((s) =>
+      (s.embeds ?? []).map((e) => ({
+        app: s.id,
+        type: e.type,
+        enabledByDefault: e.enabledByDefault ?? false,
+        drawsOn: e.drawsOn,
+      })),
+    ),
+    null,
+    2,
+  )}\n`,
+)
 console.log('wrote', out)

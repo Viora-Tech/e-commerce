@@ -1,6 +1,8 @@
 # App embeds on plain HTML pages (design note, 24 Dec 2026)
 
-Status: recommendation only. Nothing here changes Next's behaviour.
+Status: recommendation 1 is built (24 Dec, `docs/handoff/changes/2026-12-24-app-embed-page-kinds.md`):
+each embed states `drawsOn`, and Next and Rust skip with `app-embed` only when an embed that is on
+draws on the page's kind. Recommendations 2 (islands) are still open.
 
 ## The problem
 
@@ -47,7 +49,7 @@ Only Loyalty and the Reviews tab put something on the page.
 
 ## Recommendations
 
-### 1. Skip only for embeds that draw (small, low risk)
+### 1. Skip only for embeds that draw (done 24 Dec)
 
 Change the rule from "any embed on" to "any embed on **that draws on this page**". Give each
 `AppEmbedDefinition` a flag (for example `drawsOnPage: false` for Quantity breaks and EMI

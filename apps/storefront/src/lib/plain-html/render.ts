@@ -10,7 +10,7 @@ import {
 import { CONSENT_COOKIE } from '@commerce/core/consent'
 import { policyTypeOfHandle } from '@commerce/core/policies'
 import { appEmbedSourcesForStore } from '@commerce/core/registries'
-import { resolveAppEmbeds } from '@commerce/core/theme'
+import { embedOnFor, resolveAppEmbeds } from '@commerce/core/theme'
 import { APP_BLOCK_SLOT_ATTR } from '@commerce/core/theme-import'
 import { market, page as pageTable, store } from '@commerce/db'
 import { parseRichText, richTextToPlainText } from '@commerce/richtext'
@@ -177,7 +177,8 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
     (tx) => appEmbedSourcesForStore(tx, storeId),
     { size: 4096 },
   )
-  if (resolveAppEmbeds(embeds, theme.appEmbeds).some((e) => e.enabled)) return skip('app-embed')
+  // Only an embed that draws on this kind of page sends it to React (`drawsOn`).
+  if (embedOnFor(resolveAppEmbeds(embeds, theme.appEmbeds), kind)) return skip('app-embed')
 
   // The page this path shows, as the React route finds it.
   const handle = kind === 'page' ? plainPageHandle(path) : null

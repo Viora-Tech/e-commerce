@@ -5,7 +5,9 @@ Next only sends a whole plain page when nothing hands it back (no own section, n
 puts the LOCAL database into a plain-able state, runs each case, and puts every row it touched
 back exactly as it found it (also on errors and Ctrl-C):
 
-- the imported theme (`--theme`) becomes the live one, its quantity-breaks embed off;
+- the imported theme (`--theme`) becomes the live one, its quantity-breaks embed off (or on,
+  as on Waimers, with `--breaks-on`: it draws nothing on content pages, so they stay plain, and
+  a product page is fetched too to show it still goes to React);
 - Preferences › Storefront speed on;
 - per case: `store.apps` / `store.preferences` extras, pixel and market rows, and the
   `/pages/home` template suffix (to draw each `page.<suffix>` template plain).
@@ -204,6 +206,7 @@ def main():
     ap.add_argument("--path", default="/pages/home")
     ap.add_argument("--only", help="run cases whose name contains this")
     ap.add_argument("--keep", action="store_true", help="write every pair, equal ones too")
+    ap.add_argument("--breaks-on", action="store_true", help="leave the quantity-breaks embed on (Waimers)")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     before = snapshot()
@@ -212,11 +215,14 @@ def main():
     results = []
     try:
         base_apps = before["store"]["apps"] or {}
+        breaks = "true" if a.breaks_on else "false"
+        if a.breaks_on and "quantity-breaks" not in (base_apps.get("installed") or []):
+            raise RuntimeError("--breaks-on needs the quantity-breaks app installed")
         base_prefs = before["store"]["preferences"] or {}
         sql(
             f"""
 update theme set role = 'unpublished' where store_id = '{STORE}' and role = 'main';
-update theme set role = 'main', settings = jsonb_set(settings, '{{appEmbeds,quantity-breaks/Offer}}', '{{"enabled":false}}'::jsonb, true) where id = '{THEME}';
+update theme set role = 'main', settings = jsonb_set(settings, '{{appEmbeds,quantity-breaks/Offer}}', '{{"enabled":{breaks}}}'::jsonb, true) where id = '{THEME}';
 """
         )
         for name, extra, settings, prefs, extra_sql, cookie, rh, suffix in case_list(suffixes):
@@ -258,6 +264,17 @@ update page set template_suffix = {('null' if suffix is None else "'" + suffix +
                             f.write(body)
             results.append(row)
             print(f"{name:34} next {ns} {'plain' if plain else 'react:' + row['next_skip']:18} rust {rs} {row['rust_skip']:18} {'EQUAL' if row.get('equal') else ('DIFF ' + str(row.get('hunk_count'))) if 'equal' in row else '-'}", flush=True)
+        if a.breaks_on:
+            # A product page: the embed draws there, so Rust hands it back (`app-embed`); Next's
+            # plain route does not draw product pages at all (`path`).
+            handle = sql("select handle from product where status = 'active' order by handle limit 1")[0]
+            path = f"/products/{handle}"
+            ns, nhd, _ = fetch(NEXT, path, {})
+            rs, rhd, _ = fetch(RUST, path, {"Host": HOST, "x-consent-pending": "1"})
+            plain = nhd.get("x-storefront-render") == "plain"
+            row = {"case": f"product {path}", "next": ns, "next_plain": plain, "next_skip": nhd.get("x-plain-skip-reason", ""), "rust": rs, "rust_skip": rhd.get("x-plain-skip-reason", "")}
+            results.append(row)
+            print(f"{'product ' + path:34} next {ns} {'plain' if plain else 'react:' + row['next_skip']:18} rust {rs} {row['rust_skip']:18} (control)", flush=True)
     finally:
         restore(before)
         after = snapshot()

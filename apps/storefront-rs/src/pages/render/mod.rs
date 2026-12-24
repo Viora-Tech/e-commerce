@@ -74,14 +74,59 @@ fn forced() -> bool {
     })
 }
 
-/// `resolveAppEmbeds` over the embeds our apps ship (`appEmbedSourcesForStore`): app id, embed
-/// type, on by default.
-const APP_EMBEDS: [(&str, &str, bool); 4] = [
-    ("loyalty", "loyalty/Widget", false),
-    ("quantity-breaks", "quantity-breaks/Offer", true),
-    ("emi-pay-later", "emi-pay-later/Offers", false),
-    ("reviews", "reviews/FloatingTab", false),
-];
+/// The embeds our apps ship (`appEmbedSourcesForStore`), from `generated/app-embeds.json`
+/// (`gen_static.ts`, from `commerce.blocks.config.ts`): app id, embed type, on by default, and
+/// the page kinds each draws on (`drawsOn`).
+const APP_EMBEDS_JSON: &str = include_str!("generated/app-embeds.json");
+
+struct AppEmbed {
+    app: String,
+    kind: String,
+    default_on: bool,
+    /// None: every page (`'every-page'`, or a value we cannot read: the safe side).
+    draws_on: Option<Vec<String>>,
+}
+
+fn app_embeds() -> &'static [AppEmbed] {
+    static E: OnceLock<Vec<AppEmbed>> = OnceLock::new();
+    E.get_or_init(|| {
+        let list: Vec<Json> = serde_json::from_str(APP_EMBEDS_JSON).expect("app-embeds.json");
+        list.iter()
+            .map(|e| AppEmbed {
+                app: e["app"].as_str().unwrap_or_default().to_string(),
+                kind: e["type"].as_str().unwrap_or_default().to_string(),
+                default_on: e["enabledByDefault"].as_bool().unwrap_or(false),
+                draws_on: e["drawsOn"].as_array().map(|a| a.iter().filter_map(|k| k.as_str().map(str::to_string)).collect()),
+            })
+            .collect()
+    })
+}
+
+/// The page kind as `StorefrontPageKind` names it (`@commerce/plugins`).
+fn page_kind_name(kind: &Kind) -> &'static str {
+    match kind {
+        Kind::Home => "home",
+        Kind::Page(_) => "page",
+        Kind::Product(_) => "product",
+        Kind::Collection(_) => "collection",
+        Kind::Collections => "collections",
+        Kind::Search => "search",
+        Kind::Cart => "cart",
+        Kind::Blog(_) => "blog",
+        Kind::Article(..) => "article",
+        Kind::NotFound => "not-found",
+    }
+}
+
+/// `embedOnFor(resolveAppEmbeds(...), kind)`: an installed app's embed that is on (the theme's
+/// switch, else its default) and draws on this kind of page.
+fn embed_on_for(installed: &[String], theme_embeds: Option<&Json>, kind: &str) -> bool {
+    app_embeds().iter().any(|e| {
+        installed.iter().any(|a| *a == e.app)
+            && theme_embeds.and_then(|t| t.get(&e.kind)).and_then(|t| t.get("enabled")).and_then(Json::as_bool).unwrap_or(e.default_on)
+            && e.draws_on.as_ref().is_none_or(|k| k.iter().any(|k| k == kind))
+    })
+}
 
 /// What one request asks for, with what `main.rs` already resolved.
 pub struct PageRequest<'a> {
@@ -449,11 +494,8 @@ async fn render_in(
     let theme_id: Uuid = theme_row.get(0);
     let theme_settings: Json = theme_row.get::<_, Option<Json>>(1).unwrap_or(Json::Null);
     let embeds = theme_settings.get("appEmbeds");
-    let embed_on = APP_EMBEDS.iter().any(|(app, kind, default)| {
-        store.apps.iter().any(|a| a == app)
-            && embeds.and_then(|e| e.get(*kind)).and_then(|e| e.get("enabled")).and_then(Json::as_bool).unwrap_or(*default)
-    });
-    if embed_on {
+    // Only an embed that draws on this kind of page sends it to Next (`drawsOn`).
+    if embed_on_for(&store.apps, embeds, page_kind_name(&kind)) {
         skip!("app-embed");
     }
 
@@ -714,4 +756,51 @@ async fn shopify_host(tx: &Tx<'_>, theme: Uuid) -> Result<Option<String>, AnyErr
 /// Keeps `setting_prop_key` reachable for `document.rs` (the logo lookup).
 pub fn prop_key(id: &str) -> String {
     setting_prop_key(id)
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn app_embeds_match_the_manifests() {
+        let e = app_embeds();
+        let qb = e.iter().find(|e| e.kind == "quantity-breaks/Offer").expect("quantity breaks");
+        assert!(qb.default_on);
+        assert_eq!(qb.app, "quantity-breaks");
+        assert!(e.iter().any(|e| e.kind == "loyalty/ReferralPopup" && e.draws_on.is_none()));
+        assert!(e.iter().any(|e| e.kind == "emi-pay-later/Offers" && !e.default_on));
+    }
+
+    #[test]
+    fn embed_on_only_where_it_draws() {
+        let qb = vec!["quantity-breaks".to_string()];
+        // Quantity breaks on by default: nothing on home, content pages and blogs.
+        for k in ["home", "page", "blog", "article"] {
+            assert!(!embed_on_for(&qb, None, k), "{k}");
+        }
+        for k in ["product", "collection", "search", "cart"] {
+            assert!(embed_on_for(&qb, None, k), "{k}");
+        }
+        // Switched off in the theme: nowhere.
+        let off = serde_json::json!({"quantity-breaks/Offer": {"enabled": false}});
+        assert!(!embed_on_for(&qb, Some(&off), "product"));
+        // Not installed: nowhere, even when the theme says on.
+        let on = serde_json::json!({"reviews/FloatingTab": {"enabled": true}});
+        assert!(!embed_on_for(&qb, Some(&on), "page"));
+        // An every-page embed that is on: everywhere.
+        let reviews = vec!["reviews".to_string()];
+        assert!(embed_on_for(&reviews, Some(&on), "page"));
+        assert!(embed_on_for(&reviews, Some(&on), "home"));
+        assert!(!embed_on_for(&reviews, None, "page"));
+    }
+
+    #[test]
+    fn page_kind_names() {
+        assert_eq!(page_kind_name(&Kind::Home), "home");
+        assert_eq!(page_kind_name(&Kind::Page("x".into())), "page");
+        assert_eq!(page_kind_name(&Kind::Article("b".into(), "a".into())), "article");
+        assert_eq!(page_kind_name(&Kind::NotFound), "not-found");
+    }
 }

@@ -63,6 +63,7 @@ export const loyaltyEmbeds: AppEmbedDefinition[] = [
   {
     type: LOYALTY_WIDGET,
     label: 'Loyalty widget',
+    drawsOn: 'every-page',
     description:
       'A rewards button on every page. Shoppers join, see their points, claim rewards and share their referral link.',
     fields: {
@@ -146,6 +147,8 @@ export const loyaltyEmbeds: AppEmbedDefinition[] = [
   {
     type: LOYALTY_REFERRAL_POPUP,
     label: 'Referral pop-up',
+    // Any page a referral link opens.
+    drawsOn: 'every-page',
     description:
       'When someone opens a member’s referral link, a pop-up shows the friend’s offer and gives them their code.',
     fields: {

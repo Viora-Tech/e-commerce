@@ -1,0 +1,42 @@
+[
+  {
+    "app": "emi-pay-later",
+    "type": "emi-pay-later/Offers",
+    "enabledByDefault": false,
+    "drawsOn": [
+      "product",
+      "collection",
+      "search",
+      "cart"
+    ]
+  },
+  {
+    "app": "reviews",
+    "type": "reviews/FloatingTab",
+    "enabledByDefault": false,
+    "drawsOn": "every-page"
+  },
+  {
+    "app": "loyalty",
+    "type": "loyalty/Widget",
+    "enabledByDefault": false,
+    "drawsOn": "every-page"
+  },
+  {
+    "app": "loyalty",
+    "type": "loyalty/ReferralPopup",
+    "enabledByDefault": false,
+    "drawsOn": "every-page"
+  },
+  {
+    "app": "quantity-breaks",
+    "type": "quantity-breaks/Offer",
+    "enabledByDefault": true,
+    "drawsOn": [
+      "product",
+      "collection",
+      "search",
+      "cart"
+    ]
+  }
+]
