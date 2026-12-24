@@ -47,5 +47,6 @@ export default defineConfig(({ mode }) => ({
     proxy: { '/api': { target: apiTarget, changeOrigin: false }, '/uploads': apiTarget },
     fs: { allow: [path.resolve(here, '../..')] },
   },
-  build: { outDir: 'dist', sourcemap: false, chunkSizeWarningLimit: 1024 },
+  // manifest.json lets scripts/bundle-report.ts add up what each page downloads.
+  build: { outDir: 'dist', sourcemap: false, manifest: true, chunkSizeWarningLimit: 1024 },
 }))

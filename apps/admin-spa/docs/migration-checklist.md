@@ -3,7 +3,7 @@
 Every page of the Next admin (`apps/admin/src/app/**/page.tsx`, 219 pages) and where it stands in the SPA.
 "server reads → loader" means the Next page reads data on the server, which becomes a route loader + query in the SPA; "client only" pages mostly need just a route file.
 
-Moved: 4. Generated 24 Dec 2026; update the Status column as pages move.
+Moved: 21. Generated 25 Dec 2026; update the Status column as pages move.
 
 ## [...missing] (1)
 
@@ -150,26 +150,26 @@ Moved: 4. Generated 24 Dec 2026; update the Status column as pages move.
 
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
-| `/orders/[id]/edit` | `(admin)/orders/[id]/edit/page.tsx` | server reads → loader | To do |
+| `/orders/[id]/edit` | `(admin)/orders/[id]/edit/page.tsx` | server reads → loader | Moved |
 | `/orders/[id]` | `(admin)/orders/[id]/page.tsx` | server reads → loader | Moved |
-| `/orders/[id]/ship` | `(admin)/orders/[id]/ship/page.tsx` | client only | To do |
-| `/orders/abandoned-checkouts/[id]` | `(admin)/orders/abandoned-checkouts/[id]/page.tsx` | server reads → loader | To do |
-| `/orders/abandoned-checkouts` | `(admin)/orders/abandoned-checkouts/page.tsx` | server reads → loader | To do |
-| `/orders/bulk-edit` | `(admin)/orders/bulk-edit/page.tsx` | client only | To do |
-| `/orders/drafts/[id]` | `(admin)/orders/drafts/[id]/page.tsx` | server reads → loader | To do |
+| `/orders/[id]/ship` | `(admin)/orders/[id]/ship/page.tsx` | client only | Moved |
+| `/orders/abandoned-checkouts/[id]` | `(admin)/orders/abandoned-checkouts/[id]/page.tsx` | server reads → loader | Moved |
+| `/orders/abandoned-checkouts` | `(admin)/orders/abandoned-checkouts/page.tsx` | server reads → loader | Moved |
+| `/orders/bulk-edit` | `(admin)/orders/bulk-edit/page.tsx` | client only | Moved |
+| `/orders/drafts/[id]` | `(admin)/orders/drafts/[id]/page.tsx` | server reads → loader | Moved |
 | `/orders/drafts/new` | `(admin)/orders/drafts/new/page.tsx` | server reads → loader | Moved |
-| `/orders/drafts` | `(admin)/orders/drafts/page.tsx` | server reads → loader | To do |
-| `/orders/packing-slips` | `(admin)/orders/packing-slips/page.tsx` | server reads → loader | To do |
+| `/orders/drafts` | `(admin)/orders/drafts/page.tsx` | server reads → loader | Moved |
+| `/orders/packing-slips` | `(admin)/orders/packing-slips/page.tsx` | server reads → loader | Moved |
 | `/orders` | `(admin)/orders/page.tsx` | server reads → loader | Moved |
-| `/orders/returns/[id]` | `(admin)/orders/returns/[id]/page.tsx` | server reads → loader | To do |
-| `/orders/returns/brand-claims` | `(admin)/orders/returns/brand-claims/page.tsx` | client only | To do |
-| `/orders/returns/new-claim` | `(admin)/orders/returns/new-claim/page.tsx` | client only | To do |
-| `/orders/returns` | `(admin)/orders/returns/page.tsx` | server reads → loader | To do |
-| `/orders/shipments/[id]` | `(admin)/orders/shipments/[id]/page.tsx` | server reads → loader | To do |
-| `/orders/shipments/attention` | `(admin)/orders/shipments/attention/page.tsx` | client only | To do |
-| `/orders/shipments` | `(admin)/orders/shipments/page.tsx` | client only | To do |
-| `/orders/shipments/pickups` | `(admin)/orders/shipments/pickups/page.tsx` | client only | To do |
-| `/orders/shipments/weight-disputes` | `(admin)/orders/shipments/weight-disputes/page.tsx` | client only | To do |
+| `/orders/returns/[id]` | `(admin)/orders/returns/[id]/page.tsx` | server reads → loader | Moved |
+| `/orders/returns/brand-claims` | `(admin)/orders/returns/brand-claims/page.tsx` | client only | Moved |
+| `/orders/returns/new-claim` | `(admin)/orders/returns/new-claim/page.tsx` | client only | Moved |
+| `/orders/returns` | `(admin)/orders/returns/page.tsx` | server reads → loader | Moved |
+| `/orders/shipments/[id]` | `(admin)/orders/shipments/[id]/page.tsx` | server reads → loader | Moved |
+| `/orders/shipments/attention` | `(admin)/orders/shipments/attention/page.tsx` | client only | Moved |
+| `/orders/shipments` | `(admin)/orders/shipments/page.tsx` | client only | Moved |
+| `/orders/shipments/pickups` | `(admin)/orders/shipments/pickups/page.tsx` | client only | Moved |
+| `/orders/shipments/weight-disputes` | `(admin)/orders/shipments/weight-disputes/page.tsx` | client only | Moved |
 
 ## page.tsx (1)
 
