@@ -66,43 +66,12 @@ pub async fn get_saved(ctx: &Ctx<'_>, i: In) -> R<V> {
     }
 }
 
-/// `salesOverTime` builder (services/reports/sales.ts) as SQL sums per IST day: the same
-/// `orderFacts`/`refundFacts` rows `bucketByDay` adds up.
-const SALES_BY_DAY: &str = r#"select to_char("order"."placed_at" at time zone 'Asia/Kolkata', 'YYYY-MM-DD'), count(*) filter (where ("order"."carried_over_paise" is null or "order"."carried_over_paise" < "order"."total_paise"))::bigint, coalesce(sum((case when "order"."carried_over_paise" is null then "order"."subtotal_paise" else coalesce("order"."subtotal_paise" - round("order"."subtotal_paise"::numeric * "order"."carried_over_paise" / nullif("order"."total_paise", 0))::int, 0) end)), 0)::bigint, coalesce(sum((case when "order"."carried_over_paise" is null then "order"."discount_paise" else coalesce("order"."discount_paise" - round("order"."discount_paise"::numeric * "order"."carried_over_paise" / nullif("order"."total_paise", 0))::int, 0) end)), 0)::bigint, coalesce(sum((case when "order"."carried_over_paise" is null then "order"."shipping_paise" else coalesce("order"."shipping_paise" - round("order"."shipping_paise"::numeric * "order"."carried_over_paise" / nullif("order"."total_paise", 0))::int, 0) end)), 0)::bigint, coalesce(sum((case when "order"."carried_over_paise" is null then "order"."payment_adjustment_paise" else coalesce("order"."payment_adjustment_paise" - round("order"."payment_adjustment_paise"::numeric * "order"."carried_over_paise" / nullif("order"."total_paise", 0))::int, 0) end)), 0)::bigint, coalesce(sum("order"."tax_paise"), 0)::bigint from "order" where ("order"."status" <> 'draft' and ("order"."is_test" = false and not ("order"."cart_id" is not null and "order"."checkout_paid_at" is null and "order"."imported_from" is null and coalesce("order"."payment_method", 'manual') not in ('cod', 'manual') and "order"."payment_status" <> 'authorized' and "order"."status" in ('open', 'cancelled'))) and "order"."status" <> 'cancelled' and "order"."placed_at" >= $1 and "order"."placed_at" < $2) group by 1"#;
-const REFUNDS_BY_DAY: &str = r#"select to_char("refund"."created_at" at time zone 'Asia/Kolkata', 'YYYY-MM-DD'), coalesce(sum("refund"."amount_paise"), 0)::bigint from "refund" inner join "order" on "order"."id" = "refund"."order_id" where (("order"."is_test" = false and not ("order"."cart_id" is not null and "order"."checkout_paid_at" is null and "order"."imported_from" is null and coalesce("order"."payment_method", 'manual') not in ('cod', 'manual') and "order"."payment_status" <> 'authorized' and "order"."status" in ('open', 'cancelled'))) and "refund"."status" in ('processed', 'manual') and "refund"."created_at" >= $1 and "refund"."created_at" < $2) group by 1"#;
-
-const SALES_KEYS: [&str; 9] = ["orders", "grossSales", "discounts", "returns", "netSales", "shipping", "paymentFees", "taxes", "totalSales"];
-
-/// One span's rows (day + the nine numbers) and totals.
-async fn sales_over_time(ctx: &Ctx<'_>, from: chrono::DateTime<chrono::Utc>, to: chrono::DateTime<chrono::Utc>, days: &[String]) -> R<(Vec<(String, [i64; 9])>, [i64; 9])> {
-    use std::collections::HashMap;
-    let sums: HashMap<String, [i64; 6]> = query_c(ctx, SALES_BY_DAY, &[&from, &to])
-        .await?
-        .iter()
-        .filter_map(|r| r.get::<_, Option<String>>(0).map(|d| (d, [r.get(1), r.get(2), r.get(3), r.get(4), r.get(5), r.get(6)])))
-        .collect();
-    let refunds: HashMap<String, i64> = query_c(ctx, REFUNDS_BY_DAY, &[&from, &to]).await?.iter().map(|r| (r.get(0), r.get(1))).collect();
-    let mut totals = [0i64; 9];
-    let rows = days
-        .iter()
-        .map(|d| {
-            let [orders, gross, disc, ship, fees, tax] = sums.get(d).copied().unwrap_or([0; 6]);
-            let returns = refunds.get(d).copied().unwrap_or(0);
-            let net = gross - disc - returns;
-            let v = [orders, gross, disc, returns, net, ship, fees, tax, net + ship + fees];
-            for (t, x) in totals.iter_mut().zip(v) {
-                *t += x;
-            }
-            (d.clone(), v)
-        })
-        .collect();
-    Ok((rows, totals))
-}
-
-/// `analytics.report`: Rust builds the default report (Sales over time; an unknown or
-/// unavailable slug falls back to it, as in TS); every other report hands back to TS.
+/// `analytics.report` (`analyticsReport`, services/analytics-report.service.ts): the builders in
+/// `report_builders.rs`; a report without one there hands back to TS. An unknown or unavailable
+/// slug runs Sales over time, as in TS.
 pub async fn report(ctx: &Ctx<'_>, i: In) -> R<V> {
     use super::analytics_overview::{list_days, parse_range, resolve};
+    use super::report_builders::{build, num, Data, Span};
     let Value::Object(o) = i.raw() else { return Err(bad_input("not an object")) };
     let slug = match o.get("slug") {
         Some(Value::String(s)) => super::dashboard::js_trim(s).to_string(),
@@ -113,52 +82,72 @@ pub async fn report(ctx: &Ctx<'_>, i: In) -> R<V> {
         return Err(bad_input("slug"));
     }
     let (key, from, to, compare) = parse_range(o)?;
-    let found = REPORTS.as_array().and_then(|a| a.iter().find(|r| r.get("slug").and_then(Value::as_str) == Some(slug.as_str())));
-    let available = found.is_some_and(|r| r.get("available").and_then(Value::as_bool) == Some(true));
-    let slug = if available { slug } else { "sales-over-time".to_string() };
-    if slug != "sales-over-time" {
-        return Err(Out::Fallback(format!("report builder {slug} not ported")));
-    }
-    let def = REPORTS.as_array().and_then(|a| a.iter().find(|r| r.get("slug").and_then(Value::as_str) == Some("sales-over-time"))).expect("sales-over-time");
-    if def.get("ranged").and_then(Value::as_bool) != Some(true) || def.get("metric").and_then(Value::as_str) != Some("totalSales") {
-        return Err(Out::Fallback("sales-over-time definition changed".into()));
-    }
-    let r = resolve(&key, from, to, compare.as_deref(), chrono::Utc::now());
-    let comparing = compare.as_deref() != Some("none");
-    let (rows, totals) = sales_over_time(ctx, r.from, r.to, &r.days).await?;
-    let before = if comparing {
-        let days = list_days(r.prev_from, r.days.len() as i64);
-        let (pr, pt) = sales_over_time(ctx, r.prev_from, r.prev_to, &days).await?;
-        Some((days, pr, pt))
-    } else {
-        None
+    let find = |s: &str| REPORTS.as_array().and_then(|a| a.iter().find(|r| r.get("slug").and_then(Value::as_str) == Some(s)));
+    let def = match find(&slug) {
+        Some(r) if r.get("available").and_then(Value::as_bool) == Some(true) => r,
+        _ => find("sales-over-time").expect("sales-over-time"),
     };
-    let total_ix = 8;
-    let totals_v = |t: &[i64; 9]| V::O(SALES_KEYS.iter().zip(t).map(|(k, x)| (k.to_string(), V::I(*x))).collect());
-    let rows_v: Vec<V> = rows
+    let slug = def.get("slug").and_then(Value::as_str).unwrap_or("").to_string();
+    let ranged = def.get("ranged").and_then(Value::as_bool) == Some(true);
+    let metric = def.get("metric").and_then(Value::as_str).unwrap_or("").to_string();
+    let chart_kind = def.get("chart").and_then(Value::as_str).unwrap_or("");
+    let first_col = def.get("columns").and_then(|c| c.get(0));
+    let first_id = first_col.and_then(|c| c.get("id")).and_then(Value::as_str).unwrap_or("").to_string();
+    let daily = first_col.and_then(|c| c.get("kind")).and_then(Value::as_str) == Some("date");
+
+    let now = chrono::Utc::now();
+    let r = resolve(&key, from, to, compare.as_deref(), now);
+    let span = Span { from: r.from, to: r.to, days: r.days.clone(), now };
+    let comparing = ranged && compare.as_deref() != Some("none");
+    let before = comparing.then(|| Span { from: r.prev_from, to: r.prev_to, days: list_days(r.prev_from, r.days.len() as i64), now });
+    let Some(current) = build(ctx, &slug, &span).await? else {
+        return Err(Out::Fallback(format!("report builder {slug} not ported")));
+    };
+    let previous: Option<Data> = match &before {
+        Some(b) => build(ctx, &slug, b).await?,
+        None => None,
+    };
+    let metric_of = |vals: &[(String, V)]| vals.iter().find(|(k, _)| *k == metric).and_then(|(_, v)| num(v));
+    let fnum = |x: Option<f64>| x.map(super::report_builders::jsn).unwrap_or(V::Null);
+    let rows: Vec<V> = current
+        .rows
         .iter()
         .enumerate()
-        .map(|(n, (d, v))| {
-            let mut values = vec![("day".to_string(), V::S(d.clone()))];
-            values.extend(SALES_KEYS.iter().zip(v).map(|(k, x)| (k.to_string(), V::I(*x))));
-            let prev = before.as_ref().map(|(_, pr, _)| pr.get(n).map(|p| V::I(p.1[total_ix])).unwrap_or(V::Null)).unwrap_or(V::Null);
-            V::obj().set("key", V::S(d.clone())).set("values", V::O(values)).set("previous", prev).build()
+        .map(|(n, row)| {
+            let prev = match &previous {
+                None => V::Null,
+                Some(p) if daily => fnum(p.rows.get(n).and_then(|x| metric_of(&x.values))),
+                Some(p) => fnum(p.rows.iter().find(|x| x.key == row.key).and_then(|x| metric_of(&x.values))),
+            };
+            V::obj().set("key", V::S(row.key.clone())).set("values", V::O(row.values.clone())).set("previous", prev).build()
         })
         .collect();
-    let chart: Vec<V> = rows
-        .iter()
-        .enumerate()
-        .map(|(n, (d, v))| {
-            let prev = before.as_ref().map(|(_, pr, _)| pr.get(n).map(|p| V::I(p.1[total_ix])).unwrap_or(V::Null)).unwrap_or(V::Null);
-            V::obj().set("label", V::S(d.clone())).set("value", V::I(v[total_ix])).set("previous", prev).build()
-        })
-        .collect();
+    let label = |vals: &[(String, V)]| match vals.iter().find(|(k, _)| *k == first_id).map(|(_, v)| v) {
+        Some(V::S(s)) => Ok(s.clone()),
+        Some(V::I(x)) => Ok(x.to_string()),
+        None | Some(V::Null) => Ok(String::new()),
+        Some(_) => Err(Out::Fallback("report label not text".into())),
+    };
+    let mut chart = vec![];
+    if chart_kind == "series" {
+        for (n, row) in current.rows.iter().enumerate() {
+            let prev = match &previous {
+                Some(p) if daily => fnum(p.rows.get(n).and_then(|x| metric_of(&x.values))),
+                _ => V::Null,
+            };
+            chart.push(V::obj().set("label", V::S(label(&row.values)?)).set("value", fnum(Some(metric_of(&row.values).unwrap_or(0.0)))).set("previous", prev).build());
+        }
+    } else {
+        for row in current.rows.iter().filter(|x| metric_of(&x.values).unwrap_or(0.0) > 0.0).take(10) {
+            chart.push(V::obj().set("label", V::S(label(&row.values)?)).set("value", fnum(Some(metric_of(&row.values).unwrap_or(0.0)))).set("previous", V::Null).build());
+        }
+    }
     Ok(V::obj()
         .set("slug", V::S(slug))
         .set(
             "range",
             V::obj()
-                .set("key", V::S(r.key.clone()))
+                .set("key", V::S(if ranged { r.key.clone() } else { "today".into() }))
                 .set("from", V::S(r.days[0].clone()))
                 .set("to", V::S(r.days.last().expect("days").clone()))
                 .set("days", V::A(r.days.iter().map(|d| V::S(d.clone())).collect()))
@@ -166,11 +155,11 @@ pub async fn report(ctx: &Ctx<'_>, i: In) -> R<V> {
         )
         .set(
             "previousRange",
-            before.as_ref().map(|(d, _, _)| V::obj().set("from", V::S(d[0].clone())).set("to", V::S(d.last().expect("days").clone())).build()).unwrap_or(V::Null),
+            before.as_ref().map(|b| V::obj().set("from", V::S(b.days[0].clone())).set("to", V::S(b.days.last().expect("days").clone())).build()).unwrap_or(V::Null),
         )
-        .set("rows", V::A(rows_v))
-        .set("totals", totals_v(&totals))
-        .set("previousTotals", before.as_ref().map(|(_, _, t)| totals_v(t)).unwrap_or(V::Null))
+        .set("rows", V::A(rows))
+        .set("totals", V::O(current.totals.clone()))
+        .set("previousTotals", previous.as_ref().map(|p| V::O(p.totals.clone())).unwrap_or(V::Null))
         .set("chart", V::A(chart))
         .set("profit", V::Null)
         .set("payback", V::Null)

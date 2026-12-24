@@ -25,7 +25,7 @@ export const PORTED: Record<string, { tables: string; effects: string; parity: s
   'analytics.savedReports': P('saved_report', R, 'empty + 5 fixtures (query, answer, unknown slug), roles'),
   'analytics.getSavedReport': P('saved_report', R, '5 fixtures, unknown, bad id'),
   'analytics.overview': P('order, order_line, marketing_session, imported_traffic_day, cart, refund', R, '18 ranges (custom, leap year, compare year/none), imported traffic + imported gateways + tracked fixtures, roles'),
-  'analytics.report': P('order, refund', R, 'Sales over time: 7 ranges + unknown slug, refund fixture, roles; other reports hand back'),
+  'analytics.report': P('order, order_line, refund, shipment, discount_usage', R, '11 sales reports x 4 ranges + fixtures (channels, discount uses, RTO/delivered), roles; other reports hand back'),
   'customers.segments': P('customer_segment, customer, order, cart, return_request', R, 'none + 22 fixture segments (every field/op, any/all, odd values), with and without extras, roles'),
   'orders.neighbours': P('order', R, 'first/second/last + unknown + bad id'),
   'orders.draftTiles': P('order, notification', R, 'real + roles'),

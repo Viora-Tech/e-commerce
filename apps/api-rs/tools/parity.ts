@@ -185,7 +185,7 @@ function signedLinks(body: unknown): unknown {
 type Result = { name: string; ok: boolean; note: string }
 const results: Result[] = []
 
-async function compare(name: string, path: string, input: unknown, who: Who) {
+async function compare(name: string, path: string, input: unknown, who: Who, norm: (json: unknown) => unknown = (j) => j) {
   const [t, r] = await Promise.all([tsCall(path, input, who), rsCall(path, input, who)])
   if ('fallback' in r) {
     // An input the schema refuses: api-rs hands it to TS, which answers with its own error.
@@ -197,7 +197,7 @@ async function compare(name: string, path: string, input: unknown, who: Who) {
   const tb = signedLinks(t.body) as { json?: unknown; meta?: unknown }
   const rb = signedLinks(r.body) as { json?: unknown; meta?: unknown }
   const sameStatus = t.status === r.status
-  const d = firstDiff(canon(tb.json), canon(rb.json))
+  const d = firstDiff(canon(norm(tb.json)), canon(norm(rb.json)))
   const sameMeta = JSON.stringify(sortMeta(tb.meta)) === JSON.stringify(sortMeta(rb.meta))
   const ok = sameStatus && !d && sameMeta && t.status < 500
   results.push({
@@ -2060,7 +2060,7 @@ extraSections.report = async (who, storeId, people) => {
     ['sales none', { slug: 'sales-over-time', range: { key: '30d', compare: 'none' } }], ['sales year', { slug: 'sales-over-time', range: { key: '30d', compare: 'year' } }],
     ['sales custom', { slug: 'sales-over-time', range: { key: 'custom', from: ist(-25), to: ist(-2) } }],
     ['unknown slug', { slug: 'no-such-report', range: { key: '7d' } }],
-    ['other report (hands back)', { slug: 'sales-by-product' }],
+    ['other report (hands back)', { slug: 'payments-by-gateway' }],
     ['blank slug (falls back)', { slug: '  ' }], ['no slug (falls back)', {}], ['bad range (falls back)', { slug: 'sales-over-time', range: { key: 'x' } }],
   ]
   for (const [label, input] of cases) await compare(`analytics.report ${label}`, 'analytics.report', input, who)
@@ -2122,6 +2122,68 @@ extraSections.segments = async (who, storeId, people) => {
   await owner`delete from customer_segment where id = any(${made.slice(15)})`
   await compare('customers.segments no extras [fixture]', 'customers.segments', undefined, who)
   for (const p of people.slice(1)) await compare(`customers.segments [${p.label}]`, 'customers.segments', undefined, p)
+}
+
+/** analytics.report: every report built in Rust (sales.ts) over several ranges, then with fixtures. */
+/**
+ * TS sorts report rows by one column with a stable sort over rows in database arrival order, and
+ * that order changes with the query plan (postgres-js switches a prepared statement to a generic
+ * plan after five runs), so rows tied on the sort column come back in either order. Rows (and
+ * chart bars) tied on it are put in key order on both sides before comparing.
+ */
+const SORT_COLUMN: Record<string, string> = { 'cod-vs-prepaid': 'orders', 'discount-performance': 'totalSales' }
+function tiesInKeyOrder(slug: string) {
+  return (json: unknown) => {
+    const j = json as { rows?: { key: string; values: Record<string, unknown> }[]; chart?: { label: string; value: number }[] } | undefined
+    if (!j?.rows) return json
+    const col = SORT_COLUMN[slug] ?? (j.rows[0] && 'grossSales' in j.rows[0].values ? 'grossSales' : 'totalSales')
+    const runs = <T,>(xs: T[], val: (x: T) => unknown, key: (x: T) => string) => {
+      const out: T[] = []
+      for (let i = 0; i < xs.length; ) {
+        let k = i
+        while (k < xs.length && val(xs[k] as T) === val(xs[i] as T)) k++
+        out.push(...xs.slice(i, k).sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0)))
+        i = k
+      }
+      return out
+    }
+    return {
+      ...j,
+      rows: slug === 'sales-over-time' ? j.rows : runs(j.rows, (r) => r.values[col], (r) => r.key),
+      chart: slug === 'sales-over-time' || !j.chart ? j.chart : runs(j.chart, (c) => c.value, (c) => c.label),
+    }
+  }
+}
+const RUST_REPORTS = ['sales-over-time', 'sales-by-product', 'sales-by-variant', 'sales-by-vendor', 'sales-by-product-type', 'sales-by-state', 'sales-by-pincode', 'sales-by-payment-method', 'sales-by-channel', 'cod-vs-prepaid', 'discount-performance']
+extraSections.reportBuilders = async (who, storeId, people) => {
+  const ranges: [string, unknown][] = [['30d', { key: '30d' }], ['7d none', { key: '7d', compare: 'none' }], ['90d year', { key: '90d', compare: 'year' }], ['today', { key: 'today' }]]
+  const run = async (tag: string, slugs = RUST_REPORTS) => {
+    for (const slug of slugs) for (const [label, range] of ranges) await compare(`analytics.report ${slug} ${label}${tag}`, 'analytics.report', { slug, range }, who, tiesInKeyOrder(slug))
+  }
+  await run('')
+  const ords = await owner`select id, payment_method, attribution::text as at, updated_at::text as up from "order" where store_id = ${storeId} and status not in ('draft', 'cancelled') order by placed_at desc limit 4`
+  cleanup.push(() =>
+    owner.begin(async (q) => {
+      await q`set local session_replication_role = replica`
+      for (const o of ords) await q`update "order" set attribution = (${o.at}::text)::jsonb, updated_at = (${o.up}::text)::timestamptz where id = ${o.id}`
+    }),
+  )
+  await owner`update "order" set attribution = ${owner.json({ channel: 'paid_social', source: 'instagram', medium: 'cpc', campaign: 'xmas' } as never)} where id = ${ords[0].id}`
+  await owner`update "order" set attribution = ${owner.json({ channel: 'newsletter_x', source: '', medium: 'email' } as never)} where id = ${ords[1].id}`
+  const [d] = await owner`insert into discount (id, store_id, title, kind, code, method, value) values (gen_random_uuid(), ${storeId}, 'Parity report code', 'code', 'PARITYREP', 'percent', 10) returning id`
+  const uses = await owner`insert into discount_usage (id, store_id, discount_id, order_id, amount_paise, counted) values
+    (gen_random_uuid(), ${storeId}, ${d.id}, ${ords[0].id}, 1000, true), (gen_random_uuid(), ${storeId}, ${d.id}, ${ords[2].id}, 2500, true) returning id`
+  const ships = await owner.unsafe(`insert into shipment (id, store_id, order_id, provider, waybill, status, tracking) values
+    (gen_random_uuid(), $1, $2, 'delhivery', 'PARITYR1', 'rto', null),
+    (gen_random_uuid(), $1, $3, 'delhivery', 'PARITYR2', 'delivered', '{"events":[{"status":"delivered","at":"2026-12-20T10:00:00Z"}]}'),
+    (gen_random_uuid(), $1, $4, 'delhivery', 'PARITYR3', 'delivered', null) returning id`, [storeId, ords[1].id, ords[2].id, ords[3].id])
+  cleanup.push(async () => {
+    await owner`delete from shipment where id = any(${ships.map((x) => x.id)})`
+    await owner`delete from discount_usage where id = any(${uses.map((x) => x.id)})`
+    await owner`delete from discount where id = ${d.id}`
+  })
+  await run(' [fixture]', ['sales-by-channel', 'cod-vs-prepaid', 'discount-performance'])
+  for (const p of people.slice(1)) await compare(`analytics.report sales-by-product [${p.label}]`, 'analytics.report', { slug: 'sales-by-product' }, p, tiesInKeyOrder('sales-by-product'))
 }
 
 try {

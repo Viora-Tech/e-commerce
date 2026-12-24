@@ -27,6 +27,7 @@ mod shipments;
 mod reports;
 mod analytics_overview;
 mod segments;
+mod report_builders;
 mod zodish;
 mod writes;
 
