@@ -158,19 +158,19 @@ struct Index {
 }
 
 // Same SQL as the Drizzle queries in loadStoreIndex / blogSitemapEntries (RLS adds the store).
-const Q_PRODUCTS: &str = "select p.handle, p.title, p.updated_at, min(v.price_paise) \
+pub(crate) const Q_PRODUCTS: &str = "select p.handle, p.title, p.updated_at, min(v.price_paise) \
   from product p left join variant v on v.product_id = p.id and v.archived_at is null and v.hidden_on_store = false \
   where p.status = 'active' and p.is_system_test = false group by p.id order by p.title asc";
-const Q_COLLECTIONS: &str = "select c.handle, c.title, c.updated_at from collection c \
+pub(crate) const Q_COLLECTIONS: &str = "select c.handle, c.title, c.updated_at from collection c \
   where c.status = 'active' and exists (select cp.id from collection_product cp \
   inner join product p on p.id = cp.product_id where cp.collection_id = c.id and p.status = 'active') \
   order by c.title asc";
-const Q_PAGES: &str = "select handle, title, updated_at from page where published_at is not null order by title asc";
-const Q_BLOGS: &str = "select handle, updated_at from blog";
-const Q_ARTICLES: &str = "select b.handle, a.handle, a.updated_at from article a \
+pub(crate) const Q_PAGES: &str = "select handle, title, updated_at from page where published_at is not null order by title asc";
+pub(crate) const Q_BLOGS: &str = "select handle, updated_at from blog";
+pub(crate) const Q_ARTICLES: &str = "select b.handle, a.handle, a.updated_at from article a \
   inner join blog b on b.id = a.blog_id \
   where a.status <> 'draft' and a.published_at is not null and a.published_at <= now()";
-const Q_REDIRECTS: &str = "select path from url_redirect";
+pub(crate) const Q_REDIRECTS: &str = "select path from url_redirect";
 
 /// packages/core/src/redirects/paths.ts normaliseRedirectPath, for our own entry paths.
 pub fn normalise_redirect_path(input: &str) -> String {
@@ -226,7 +226,7 @@ fn decode_uri(s: &str) -> Option<String> {
     String::from_utf8(out).ok()
 }
 
-fn page_index_path(handle: &str) -> Option<String> {
+pub(crate) fn page_index_path(handle: &str) -> Option<String> {
     if POLICY_TYPES.contains(&handle) {
         return Some(format!("/policies/{handle}"));
     }
