@@ -17,6 +17,11 @@ export const PORTED: Record<string, { tables: string; effects: string; parity: s
   ),
   'orders.ids': P('order, customer (+ filter tables)', R, '33 filter sets'),
   'products.stats': P('product, variant, inventory_level, store', R, '1/1 + 4 roles'),
+  'products.list': P(
+    'product, variant, variant_component, inventory_level, product_media, media, collection_product, store',
+    R,
+    '22 filter sets + 4 roles + 3 no-session',
+  ),
   'customers.stats': P('customer, order, payment, refund', R, '1/1 + 4 roles'),
   'customers.tags': P('customer', R, '1/1 + 4 roles'),
   'orders.addNote': P(

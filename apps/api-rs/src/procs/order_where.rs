@@ -140,7 +140,8 @@ impl Filters {
             }
         };
         Ok(Filters {
-            search: i.opt_str("search", 0, SEARCH_MAX)?,
+            // An empty search is falsy in TS: no search at all.
+            search: i.opt_str("search", 0, SEARCH_MAX)?.filter(|s| !s.is_empty()),
             view: i.opt_enum("view", ORDER_VIEWS)?,
             status: if with_status { i.opt_enum("status", &["open", "completed", "cancelled"])? } else { None },
             payment_status: i.opt_arr("paymentStatus", 0, 10, enum_item(PAYMENT_STATUSES))?.unwrap_or_default(),

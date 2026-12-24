@@ -255,15 +255,43 @@ async function main() {
     await compare(`orders.list ${label}`, 'orders.list', input, ownerWho)
     await compare(`orders.ids ${label}`, 'orders.ids', input, ownerWho)
   }
+  const productInputs: [string, unknown][] = [
+    ['default', {}],
+    ['page 2 of 10', { page: 2, perPage: 10 }],
+    ['empty search', { search: '  ' }],
+    ['search', { search: 'pad' }],
+    ['status', { status: 'active' }],
+    ['vendor + type', { vendor: 'Wooting', productType: 'Keyboard' }],
+    ['tag', { tag: 'new' }],
+    ['many', { vendors: ['Wooting', ''], productTypes: ['Mouse'], tags: ['a', 'b'] }],
+    ['collections', { collectionIds: [aCollection?.id ?? '01a291d0-7db4-7741-8351-91fff6736828'] }],
+    ['price', { priceMinPaise: 1000, priceMaxPaise: 900000 }],
+    ['price min only', { priceMinPaise: 500000 }],
+    ['created', { createdFrom: '2026-01-01T00:00:00Z', createdTo: '2026-12-31T00:00:00.000Z' }],
+    ['ids', { ids: [aProduct?.id ?? '01a291d0-7db4-7741-8351-91fff6736828'] }],
+    ['ids empty', { ids: [] }],
+    ['stock in', { stock: 'in' }],
+    ['stock low', { stock: 'low' }],
+    ['stock out', { stock: 'out' }],
+    ['missing weight', { missing: 'weight' }],
+    ['missing box', { missing: 'box' }],
+    ['missing image', { missing: 'image' }],
+    ['missing price', { missing: 'price' }],
+    ['bad input (falls back)', { status: 'gone' }],
+  ]
+  for (const [label, input] of productInputs)
+    await compare(`products.list ${label}`, 'products.list', input, ownerWho)
+  await compare('orders.list empty search', 'orders.list', { search: '' }, ownerWho)
   await compare('orders.list [phone-app]', 'orders.list', {}, phone)
   await compare('orders.stats [phone-app]', 'orders.stats', undefined, phone)
 
   // Allowed / denied per role, and the no-session cases.
-  const guardPaths = ['orders.list', 'orders.tiles', 'products.stats', 'customers.stats', 'customers.tags']
+  const guardPaths = ['orders.list', 'orders.tiles', 'products.stats', 'products.list', 'customers.stats', 'customers.tags']
   for (const who of [...people.slice(1), noOrg, anon, forged])
-    for (const p of guardPaths) await compare(`${p} [${who.label}]`, p, p === 'orders.list' ? {} : undefined, who)
+    for (const p of guardPaths) await compare(`${p} [${who.label}]`, p, p.endsWith('.list') ? {} : undefined, who)
 
-  await writes(ownerWho, people.find((p) => p.label === 'parity-limited') as Who, storeId)
+  // The local working DB gets reads only (PARITY_SKIP_WRITES=1); writes run on the copy.
+  if (!process.env.PARITY_SKIP_WRITES) await writes(ownerWho, people.find((p) => p.label === 'parity-limited') as Who, storeId)
 
   const failed = results.filter((r) => !r.ok)
   for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  ${r.ok ? '' : r.note}`)

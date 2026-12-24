@@ -3,6 +3,7 @@ mod customers;
 mod input;
 mod orders;
 mod order_where;
+mod product_list;
 mod products;
 mod scrub;
 mod writes;
@@ -42,6 +43,7 @@ pub const PORTED: &[(&str, Spec)] = &[
     ("orders.list", read("orders.read")),
     ("orders.ids", read("orders.read")),
     ("products.stats", read("products.read")),
+    ("products.list", read("products.read")),
     ("customers.stats", read("customers.read")),
     ("customers.tags", read("customers.read")),
     ("orders.addNote", write("orders.write")),
@@ -64,6 +66,7 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
         "orders.list" => orders::list(ctx, In::new(input)).await,
         "orders.ids" => orders::ids(ctx, In::new(input)).await,
         "products.stats" => products::stats(ctx).await,
+        "products.list" => product_list::list(ctx, In::new(input)).await,
         "customers.stats" => customers::stats(ctx).await,
         "customers.tags" => customers::tags(ctx).await,
         "orders.addNote" => writes::add_order_note(ctx, In::new(input)).await,
