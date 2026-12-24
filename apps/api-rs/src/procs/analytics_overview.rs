@@ -27,13 +27,13 @@ const CARTS: &str = r#"select count(*) from "cart" where ("cart"."created_at" >=
 const CHECKOUTS: &str = r#"select count(*) from "cart" where ("cart"."created_at" >= $1 and "cart"."created_at" < $2 and "cart"."email" is not null)"#;
 const REFUNDS: &str = r#"select coalesce(sum("refund"."amount_paise"), 0)::bigint from "refund" inner join "order" on "order"."id" = "refund"."order_id" where (("order"."status" <> 'draft' and "order"."status" <> 'cancelled' and ("order"."is_test" = false and not ("order"."cart_id" is not null and "order"."checkout_paid_at" is null and "order"."imported_from" is null and coalesce("order"."payment_method", 'manual') not in ('cod', 'manual') and "order"."payment_status" <> 'authorized' and "order"."status" in ('open', 'cancelled')))) and "refund"."status" in ('processed', 'manual') and "refund"."created_at" >= $1 and "refund"."created_at" < $2)"#;
 
-struct Range {
-    key: String,
-    from: DateTime<Utc>,
-    to: DateTime<Utc>,
-    prev_from: DateTime<Utc>,
-    prev_to: DateTime<Utc>,
-    days: Vec<String>,
+pub(super) struct Range {
+    pub(super) key: String,
+    pub(super) from: DateTime<Utc>,
+    pub(super) to: DateTime<Utc>,
+    pub(super) prev_from: DateTime<Utc>,
+    pub(super) prev_to: DateTime<Utc>,
+    pub(super) days: Vec<String>,
 }
 
 /// A JS number: integral values print as integers.
@@ -50,12 +50,12 @@ fn ist_midnight(at: DateTime<Utc>, days_ago: i64) -> DateTime<Utc> {
     ist().from_local_datetime(&wall.and_hms_opt(0, 0, 0).expect("m")).single().expect("m").with_timezone(&Utc)
 }
 
-fn list_days(from: DateTime<Utc>, count: i64) -> Vec<String> {
+pub(super) fn list_days(from: DateTime<Utc>, count: i64) -> Vec<String> {
     (0..count).map(|i| iso_day(from + Duration::milliseconds(i * DAY_MS))).collect()
 }
 
 /// `resolveRange` (`resolveSpan` + `withCompare`).
-fn resolve(key: &str, from: Option<(i32, u32, u32)>, to: Option<(i32, u32, u32)>, compare: Option<&str>, now: DateTime<Utc>) -> Range {
+pub(super) fn resolve(key: &str, from: Option<(i32, u32, u32)>, to: Option<(i32, u32, u32)>, compare: Option<&str>, now: DateTime<Utc>) -> Range {
     let mut r = match (key, from, to) {
         ("custom", Some(f), Some(t)) => {
             let first = day_start(f.0, f.1, f.2);
@@ -223,10 +223,11 @@ async fn breakdown(ctx: &Ctx<'_>, from: DateTime<Utc>, to: DateTime<Utc>) -> R<V
     ]))
 }
 
-/// `analytics.overview`.
-pub async fn overview(ctx: &Ctx<'_>, i: In) -> R<V> {
-    let Value::Object(o) = i.raw() else { return Err(bad_input("not an object")) };
-    let (key, from, to, compare) = match o.get("range") {
+type RangeIn = (String, Option<(i32, u32, u32)>, Option<(i32, u32, u32)>, Option<String>);
+
+/// The routers' `range` input (`rangeInput.default({ key: '30d' })`).
+pub(super) fn parse_range(o: &serde_json::Map<String, Value>) -> R<RangeIn> {
+    Ok(match o.get("range") {
         None => ("30d".to_string(), None, None, None),
         Some(Value::Object(r)) => {
             let key = match r.get("key") {
@@ -247,7 +248,13 @@ pub async fn overview(ctx: &Ctx<'_>, i: In) -> R<V> {
             (key, day("from")?, day("to")?, compare)
         }
         Some(_) => return Err(bad_input("range")),
-    };
+    })
+}
+
+/// `analytics.overview`.
+pub async fn overview(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let Value::Object(o) = i.raw() else { return Err(bad_input("not an object")) };
+    let (key, from, to, compare) = parse_range(o)?;
     let now = Utc::now();
     let r = resolve(&key, from, to, compare.as_deref(), now);
     if r.from.year() < 1000 || r.prev_from.year() < 1000 {

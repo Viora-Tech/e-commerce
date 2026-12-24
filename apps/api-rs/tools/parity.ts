@@ -189,7 +189,8 @@ async function compare(name: string, path: string, input: unknown, who: Who) {
   const [t, r] = await Promise.all([tsCall(path, input, who), rsCall(path, input, who)])
   if ('fallback' in r) {
     // An input the schema refuses: api-rs hands it to TS, which answers with its own error.
-    const expected = name.includes('(falls back)') && t.status === 400
+    // '(hands back)': a valid input Rust leaves to TS on purpose (a case it does not build).
+    const expected = (name.includes('(falls back)') && t.status === 400) || (name.includes('(hands back)') && t.status < 500)
     results.push({ name, ok: expected, note: `api-rs fell back: ${r.fallback}; ts ${t.status}` })
     return
   }
@@ -2048,6 +2049,26 @@ extraSections.overview = async (who, storeId, people) => {
   await owner`update "order" set attribution = ${owner.json({ channel: 'instagram' } as never)} where id = ${ords[2].id}`
   for (const [label, input] of ranges.slice(0, 9)) await compare(`analytics.overview ${label} [fixture]`, 'analytics.overview', input, who)
   for (const p of people.slice(1)) await compare(`analytics.overview [${p.label}]`, 'analytics.overview', { range: { key: '30d' } }, p)
+}
+
+/** analytics.report: Sales over time (and unknown slugs, which fall back to it) in Rust; other reports hand back. */
+extraSections.report = async (who, storeId, people) => {
+  const ist = (d: number) => new Date(Date.now() + 5.5 * 3_600_000 + d * 86_400_000).toISOString().slice(0, 10)
+  const cases: [string, unknown][] = [
+    ['sales 30d', { slug: 'sales-over-time' }], ['sales today', { slug: 'sales-over-time', range: { key: 'today' } }],
+    ['sales 7d', { slug: ' sales-over-time ', range: { key: '7d' } }], ['sales 90d', { slug: 'sales-over-time', range: { key: '90d' } }],
+    ['sales none', { slug: 'sales-over-time', range: { key: '30d', compare: 'none' } }], ['sales year', { slug: 'sales-over-time', range: { key: '30d', compare: 'year' } }],
+    ['sales custom', { slug: 'sales-over-time', range: { key: 'custom', from: ist(-25), to: ist(-2) } }],
+    ['unknown slug', { slug: 'no-such-report', range: { key: '7d' } }],
+    ['other report (hands back)', { slug: 'sales-by-product' }],
+    ['blank slug (falls back)', { slug: '  ' }], ['no slug (falls back)', {}], ['bad range (falls back)', { slug: 'sales-over-time', range: { key: 'x' } }],
+  ]
+  for (const [label, input] of cases) await compare(`analytics.report ${label}`, 'analytics.report', input, who)
+  const [o] = await owner`select p.order_id, p.id from payment p join "order" o on o.id = p.order_id where p.store_id = ${storeId} and o.status not in ('draft', 'cancelled') order by o.placed_at desc limit 1`
+  const [rf] = await owner`insert into refund (id, store_id, order_id, payment_id, amount_paise, status, reason, created_at) values (gen_random_uuid(), ${storeId}, ${o.order_id}, ${o.id}, 12300, 'processed', 'parity', now() - interval '2 days') returning id`
+  cleanup.push(() => owner`delete from refund where id = ${rf.id}`)
+  for (const [label, input] of cases.slice(0, 7)) await compare(`analytics.report ${label} [refund fixture]`, 'analytics.report', input, who)
+  for (const p of people.slice(1)) await compare(`analytics.report [${p.label}]`, 'analytics.report', { slug: 'sales-over-time' }, p)
 }
 
 try {
