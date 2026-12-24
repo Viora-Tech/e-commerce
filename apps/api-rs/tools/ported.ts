@@ -35,7 +35,7 @@ export const PORTED: Record<string, { tables: string; effects: string; parity: s
   'dashboard.summary': P('order, order_line, variant, product, inventory_level, invoice, store, customer, address (+ Redis visitor counts)', R, '4 map ranges + roles + phone app'),
   'dashboard.charts': P('order, order_line, product, refund (+ Redis visitor counts)', R, '3 ranges + bad input + roles'),
   'dashboard.analytics': P('order, order_line, refund, cart, storefront_session, imported_traffic_day', R, '10 date/compare cases'),
-  'orders.get': P('order, order_line, variant, product, media, payment, refund, order_note, notification, customer, address, market, payment_event, fulfillment_order(+line), shipment, shipment_pickup, shipment_shared_order, courier_order, store', R, 'every order + 20 fixtures + 36 shipment state/courier cases + roles'),
+  'orders.get': P('order, order_line, variant, product, media, payment, refund, order_note, notification, customer, address, market, payment_event, fulfillment_order(+line), shipment, shipment_pickup, shipment_shared_order, courier_order, store, inventory_level, purchase_order(+line), preorder_campaign, invoice', R, 'every order + 20 fixtures + 36 shipment state/courier cases + 8 part-shipping + 8 foreign-currency payments + roles; no hand-backs left'),
   'orders.listPage': P('as orders.list + store (apps, shipping)', R, '33 filter sets + roles + 6 app-setting variants'),
   'products.getPage': P('as products.get + products.facets + store.shipping + ai_settings', R, 'every product + boxes + AI toggle (AI off and mock)'),
   'inventory.stats': P('variant, product, inventory_level, store', R, 'every location, real + fixtures'),

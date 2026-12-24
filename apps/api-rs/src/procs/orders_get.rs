@@ -2,11 +2,8 @@
 //! line thumbnails, payments, refunds, notes, messages, gateway events, customer, addresses,
 //! parcels and their booking charges, hold, untracked parcels; then the shipment panel
 //! (`shipmentDetailsForOrder` / `describeShipment`), money balance, the customer's order count
-//! and index, courier pending orders, and the part-shipping card.
-//!
-//! Falls back to TS (on purpose, rare) for: a captured foreign-currency payment (`withReceived`
-//! works out what landed from the fee card, core order/profit.ts) and an order in two or more
-//! live parcels (`orderPartShipping`: stock availability and "Ship together").
+//! and index, courier pending orders, and the part-shipping card (part_shipping.rs). A taken
+//! payment in another currency gets `received` (`withReceived`, profit.rs `payment_received`).
 use super::dashboard::{apps_installed, iso_day, ms};
 use super::input::In;
 use super::shipping_registry::SHIPPING;
@@ -97,14 +94,17 @@ pub async fn get(ctx: &Ctx<'_>, inp: In) -> R<V> {
         .await
         .map_err(db_err)?;
     let pay_fields: Vec<Vec<(String, V)>> = payments.iter().map(|r| PAYMENT.fields(r)).collect();
-    // withReceived: a taken payment in another currency needs the profit maths (TS).
-    if pay_fields.iter().any(|p| {
+    // withReceived: what a taken payment in another currency really landed (profit maths).
+    let foreign_taken = |p: &Vec<(String, V)>| {
         let foreign = s(field(p, "currency")).map(|c| !c.is_empty() && c.to_uppercase() != "INR").unwrap_or(false);
         let taken = matches!(s(field(p, "status")), Some("captured") | Some("refunded"));
         foreign && taken
-    }) {
-        return Err(Out::Fallback("foreign-currency payment (withReceived)".into()));
-    }
+    };
+    let received_apps: Option<Option<Value>> = if pay_fields.iter().any(foreign_taken) {
+        Some(super::query_opt_c(ctx, r#"select "apps" from "store" limit 1"#, &[]).await?.and_then(|r| r.get(0)))
+    } else {
+        None
+    };
     let customer_id = s(field(&o, "customerId")).map(uuid_of);
     let ship_id = s(field(&o, "shippingAddressId")).map(uuid_of);
     let bill_id = s(field(&o, "billingAddressId")).map(uuid_of);
@@ -151,7 +151,27 @@ pub async fn get(ctx: &Ctx<'_>, inp: In) -> R<V> {
         .iter()
         .map(|p| {
             let mut f = p.clone();
-            put(&mut f, "received", V::Null);
+            let received = match &received_apps {
+                Some(apps) if foreign_taken(p) => {
+                    let f64_of = |k: &str| i(field(p, k)).map(|x| x as f64);
+                    let detail = match field(p, "methodDetail") {
+                        V::J(j) => Some(j.clone()),
+                        _ => None,
+                    };
+                    super::profit::payment_received(
+                        apps.as_ref(),
+                        s(field(p, "provider")).unwrap_or("").to_string(),
+                        f64_of("amountPaise").unwrap_or(0.0),
+                        f64_of("feePaise"),
+                        f64_of("feeTaxPaise"),
+                        detail.as_ref(),
+                        s(field(p, "currency")).unwrap_or("").to_string(),
+                        f64_of("settledBasePaise"),
+                    )
+                }
+                _ => V::Null,
+            };
+            put(&mut f, "received", received);
             V::O(f)
         })
         .collect();
@@ -343,10 +363,8 @@ pub async fn get(ctx: &Ctx<'_>, inp: In) -> R<V> {
         .map_err(db_err)?
         .and_then(|r| r.get(0));
     let reg = Registry(apps_installed(apps.as_ref()));
-    let live: Vec<&(String, String, Vec<(i64, i64)>, V)> = parcels.iter().filter(|p| p.1 != "cancelled").collect();
-    if live.len() >= 2 {
-        return Err(Out::Fallback("order ships in parts (orderPartShipping)".into()));
-    }
+    let views: Vec<super::part_shipping::ParcelIn> = parcels.iter().map(|p| parcel_in(&p.3)).collect();
+    let part_shipping = super::part_shipping::part_shipping(ctx, id, &views, &reg).await?;
     let shipment = shipment_details(ctx, &reg, id).await?;
     let total = i(field(&o, "totalPaise")).unwrap_or(0);
     let balance = order_balance(ctx, id, total).await?;
@@ -382,8 +400,38 @@ pub async fn get(ctx: &Ctx<'_>, inp: In) -> R<V> {
     put(&mut o, "customerOrders", count);
     put(&mut o, "customerOrderNumber", index);
     put(&mut o, "courierOrders", V::A(courier_orders));
-    put(&mut o, "partShipping", V::Null);
+    put(&mut o, "partShipping", part_shipping);
     Ok(V::O(o))
+}
+
+/// The parts of a parcel view `orderPartShipping` reads.
+fn parcel_in(view: &V) -> super::part_shipping::ParcelIn {
+    let V::O(f) = view else { unreachable!("parcel view is an object") };
+    let text = |v: &V| match v {
+        V::S(x) => Some(x.clone()),
+        _ => None,
+    };
+    let latest = match field(f, "deliveryEstimate") {
+        V::J(j) => j.get("latest").and_then(Value::as_str).map(str::to_string),
+        _ => None,
+    };
+    let lines = match field(f, "lines") {
+        V::A(a) => a
+            .iter()
+            .filter_map(|l| match l {
+                V::O(lf) => Some((text(field(lf, "orderLineId")).unwrap_or_default(), i(field(lf, "quantity")).unwrap_or(0), i(field(lf, "fulfilledQuantity")).unwrap_or(0))),
+                _ => None,
+            })
+            .collect(),
+        _ => vec![],
+    };
+    super::part_shipping::ParcelIn {
+        id: text(field(f, "id")).unwrap_or_default(),
+        status: text(field(f, "status")).unwrap_or_default(),
+        location_id: text(field(f, "locationId")),
+        latest,
+        lines,
+    }
 }
 
 /// `untrackedParcels` (core shipping/add-tracking.ts).

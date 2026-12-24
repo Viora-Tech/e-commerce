@@ -948,3 +948,41 @@ fn estimated_gst(total: f64, lines: &[Line], rate: f64, composition: bool) -> f6
     inside(total, &rated)
 }
 
+
+/// `paymentReceived` (core order/profit.ts) for orders.get's `withReceived`: what a payment in
+/// another currency really landed, less the fee and the GST on it.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn payment_received(
+    apps: Option<&Value>,
+    provider: String,
+    amount: f64,
+    fee: Option<f64>,
+    fee_tax: Option<f64>,
+    method_detail: Option<&Value>,
+    currency: String,
+    settled: Option<f64>,
+) -> V {
+    let costs = parse_profit_costs(apps);
+    let p = Pay { provider, amount, fee, fee_tax, method: parse_method(method_detail), currency, settled };
+    let (base, base_estimated) = p.settled_base();
+    let (fee_paise, source) = payment_fee(&p, &costs.j, false);
+    let fee_gst = if source == "actual" {
+        let total = p.fee.unwrap_or(0.0).max(0.0);
+        match p.fee_tax {
+            Some(t) => total.min(t.max(0.0)),
+            None => round(total * 1_800.0 / 11_800.0),
+        }
+    } else {
+        fee_paise - payment_fee(&p, &costs.j, true).0
+    };
+    let fee_source = if source == "none" { "actual" } else { source };
+    V::obj()
+        .set("basePaise", num(base))
+        .set("feeBeforeGstPaise", num(fee_paise - fee_gst))
+        .set("feeGstPaise", num(fee_gst))
+        .set("receivedPaise", num(base - fee_paise))
+        .set("baseEstimated", V::Bool(base_estimated))
+        .set("feeSource", V::S(fee_source.into()))
+        .set("estimated", V::Bool(base_estimated || fee_source != "actual"))
+        .build()
+}

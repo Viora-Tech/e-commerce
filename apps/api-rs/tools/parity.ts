@@ -198,6 +198,12 @@ async function compare(name: string, path: string, input: unknown, who: Who, nor
   const rb = signedLinks(r.body) as { json?: unknown; meta?: unknown }
   const sameStatus = t.status === r.status
   const d = firstDiff(canon(norm(tb.json)), canon(norm(rb.json)))
+  // PARITY_SHOW=<words>[:<key>]: print TS's answer (or one top-level key of it) for matching cases.
+  const [showName, showKey] = (process.env.PARITY_SHOW ?? '').split(':')
+  if (showName && name.includes(showName)) {
+    const j = tb.json as Record<string, unknown> | undefined
+    console.log(`SHOW ${name}: ${JSON.stringify(showKey ? j?.[showKey] : j).slice(0, 1500)}`)
+  }
   const sameMeta = JSON.stringify(sortMeta(tb.meta)) === JSON.stringify(sortMeta(rb.meta))
   const ok = sameStatus && !d && sameMeta && t.status < 500
   results.push({
@@ -1306,10 +1312,43 @@ extraSections.orderGet = async (who, storeId, people) => {
     }
 
   const split = await parcelOrder({}, [{ status: 'open', packed: false }, { status: 'on_hold', packed: false }])
-  await compareFallback('orders.get split parcels (TS)', 'orders.get', { id: split.id }, who, 'ships in parts')
+  await compare('orders.get split parcels', 'orders.get', { id: split.id }, who)
+  const together = await parcelOrder({}, [{ status: 'open', packed: false }, { status: 'open', packed: false }, { status: 'cancelled', packed: false }])
+  await compare('orders.get split parcels, both open', 'orders.get', { id: together.id }, who)
+  await owner`update fulfillment_order set customer_told_at = now() - interval '1 day' where id = ${together.parcels[1]}`
+  await owner`update order_line set preorder = true, preorder_ship_date = '2027-01-10T10:00:00Z' where order_id = ${together.id}`
+  await compare('orders.get split parcels, pre-order lines, customer told', 'orders.get', { id: together.id }, who)
+  const routes = await parcelOrder({}, [{ status: 'open', packed: false }, { status: 'on_hold', packed: false }])
+  await owner`update "order" set shipping = ${owner.json({ delivery: { parcels: [{ fulfillmentOrderId: routes.parcels[0], locationId: loc?.id, route: { key: 'delhivery:surface' } }, { fulfillmentOrderId: routes.parcels[1], locationId: loc?.id, route: { key: 'delhivery:express' } }] } } as never)} where id = ${routes.id}`
+  await compare('orders.get split parcels, different couriers', 'orders.get', { id: routes.id }, who)
+  const shippedPart = await parcelOrder({}, [{ status: 'fulfilled', packed: true }, { status: 'open', packed: false }])
+  await owner`insert into shipment (id, store_id, order_id, fulfillment_order_id, provider, waybill, status, service_label, tracking_url, tracking)
+    values (gen_random_uuid(), ${storeId}, ${shippedPart.id}, ${shippedPart.parcels[0]}, 'delhivery', 'PARITY-PART-1', 'in_transit', 'Delhivery Surface', 'https://example.test/t/1', ${owner.json({ expectedDate: '2026-12-29', events: [] })}),
+    (gen_random_uuid(), ${storeId}, ${shippedPart.id}, ${shippedPart.parcels[1]}, 'rapidshyp', 'PARITY-PART-2', 'cancelled', null, null, null)`
+  await compare('orders.get split parcels, one shipped', 'orders.get', { id: shippedPart.id }, who)
+  await owner`update fulfillment_order_line set quantity = 999 where fulfillment_order_id = any(${together.parcels})`
+  await compare('orders.get split parcels, pre-order short of stock', 'orders.get', { id: together.id }, who)
+  await owner`update order_line set preorder = false where order_id = ${together.id}`
+  await compare('orders.get split parcels, short of stock', 'orders.get', { id: together.id }, who)
+  const packedPart = await parcelOrder({}, [{ status: 'open', packed: true }, { status: 'open', packed: false }])
+  await compare('orders.get split parcels, one packed by hand', 'orders.get', { id: packedPart.id }, who)
   const foreign = await clone({})
   await owner`insert into payment (id, store_id, order_id, provider, provider_ref, amount_paise, status, currency) values (gen_random_uuid(), ${storeId}, ${foreign}, 'stripe', 'pi_PARITY', 5000, 'captured', 'USD')`
-  await compareFallback('orders.get foreign payment (TS)', 'orders.get', { id: foreign }, who, 'foreign-currency')
+  await compare('orders.get foreign payment, gateway has not said', 'orders.get', { id: foreign }, who)
+  const foreignPays: [string, string][] = [
+    ['razorpay, settled with fee and GST', `'razorpay', 'pay_P1', 120000, 'captured', 'USD', 9890000, 2950, 450, '{"kind":"card","cardType":"credit","network":"visa","international":true}'`],
+    ['razorpay, fee without GST split', `'razorpay', 'pay_P2', 8000, 'refunded', 'eur', 760000, 1770, null, null`],
+    ['stripe card rate (no fee yet)', `'stripe', 'pi_P3', 4500, 'captured', 'GBP', null, null, null, '{"kind":"card","cardType":"debit","network":"mastercard"}'`],
+    ['razorpay fee from the rate card', `'razorpay', 'pay_P6', 123457, 'captured', 'USD', 10234567, null, null, '{"kind":"card","cardType":"credit","network":"visa","international":true}'`],
+    ['cashfree upi, rate card, not settled', `'cashfree', 'cf_P7', 99999, 'captured', 'SGD', null, null, null, '{"kind":"upi"}'`],
+    ['cod in another currency', `'cod', 'cod_P4', 3000, 'captured', 'AED', null, null, null, null`],
+    ['failed one left alone', `'razorpay', 'pay_P5', 3000, 'failed', 'USD', null, null, null, null`],
+  ]
+  for (const [label, values] of foreignPays) {
+    const oid = await clone({})
+    await owner.unsafe(`insert into payment (id, store_id, order_id, provider, provider_ref, amount_paise, status, currency, settled_base_paise, fee_paise, fee_tax_paise, method_detail) values (gen_random_uuid(), $1, $2, ${values})`, [storeId, oid])
+    await compare(`orders.get foreign payment, ${label}`, 'orders.get', { id: oid }, who)
+  }
 }
 
 /** Rows of `table` for this store, put back exactly (delete + re-insert from their JSON) at cleanup. */
