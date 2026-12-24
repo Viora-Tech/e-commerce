@@ -85,6 +85,18 @@ impl In {
         }
     }
 
+    /// `z.string().max(max).optional()` with no trim.
+    pub fn opt_raw_str(&self, k: &str, max: usize) -> R<Option<String>> {
+        if self.null_present(k) {
+            return Err(bad_input(k));
+        }
+        match self.get(k) {
+            None => Ok(None),
+            Some(Value::String(s)) if s.encode_utf16().count() <= max => Ok(Some(s.clone())),
+            _ => Err(bad_input(k)),
+        }
+    }
+
     pub fn opt_enum(&self, k: &str, allowed: &[&str]) -> R<Option<String>> {
         if self.null_present(k) {
             return Err(bad_input(k));
@@ -168,6 +180,13 @@ pub fn str_item(min: usize, max: usize) -> impl Fn(&Value) -> Option<String> {
         let t = js_trim(v.as_str()?);
         let n = t.encode_utf16().count();
         (n >= min && n <= max).then(|| t.to_string())
+    }
+}
+/// `z.string().max(max)` items, no trim.
+pub fn raw_str_item(max: usize) -> impl Fn(&Value) -> Option<String> {
+    move |v| {
+        let s = v.as_str()?;
+        (s.encode_utf16().count() <= max).then(|| s.to_string())
     }
 }
 pub fn enum_item(allowed: &'static [&'static str]) -> impl Fn(&Value) -> Option<String> {

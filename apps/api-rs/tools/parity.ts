@@ -981,6 +981,91 @@ extraSections.productGetPage = async (who, storeId, people) => {
   }
 }
 
+/**
+ * inventory.stats / facets / list (PARITY_ONLY=inventory): every location, every filter and
+ * sort, both groupings, paging, every role; then fixtures (a variant with stock in the low
+ * band, one out, a recent and a stale stock change, a variant with its own image) removed after.
+ */
+extraSections.inventory = async (who, storeId, people) => {
+  const locs = await owner`select id from location where store_id = ${storeId}`
+  const [aCollection] = await owner`select id from collection where store_id = ${storeId} limit 1`
+  const [someTag] = await owner`select unnest(tags) as t from product where store_id = ${storeId} limit 1`
+  const [someVendor] = await owner`select vendor from product where store_id = ${storeId} and vendor <> '' limit 1`
+  const run = async (tag: string) => {
+    await compare(`inventory.facets ${tag}`, 'inventory.facets', undefined, who)
+    for (const l of locs) {
+      const loc = l.id as string
+      await compare(`inventory.stats ${tag}`, 'inventory.stats', { locationId: loc }, who)
+      const inputs: [string, Record<string, unknown>][] = [
+        ['default', {}],
+        ['page 2 of 5', { page: 2, perPage: 5 }],
+        ['by product', { group: 'product' }],
+        ['by product page 2', { group: 'product', page: 2, perPage: 3 }],
+        ['by product none', { group: 'product', search: 'zzzz-nothing' }],
+        ['search', { search: ' pad ' }],
+        ['search like chars', { search: '50%_' }],
+        ['stock all', { stock: 'all' }],
+        ['stock in', { stock: 'in' }],
+        ['stock low', { stock: 'low' }],
+        ['stock out', { stock: 'out', sort: 'available_desc' }],
+        ['vendor', { vendor: someVendor?.vendor ?? 'x', productType: '' }],
+        ['vendor padded', { vendor: ` ${someVendor?.vendor ?? 'x'}` }],
+        ['many', { vendors: [someVendor?.vendor ?? 'x', ''], productTypes: ['Mouse', 'Keyboard'], tags: [someTag?.t ?? 'x'] }],
+        ['collections', { collectionIds: [aCollection?.id ?? storeId] }],
+        ['status', { productStatus: ['draft'] }],
+        ['changed 1d', { changed: '1d' }],
+        ['changed 7d', { changed: '7d', group: 'product' }],
+        ['changed stale', { changed: 'stale' }],
+        ['sort asc', { sort: 'available_asc', perPage: 250 }],
+        ['sort product', { sort: 'product' }],
+        ['bad (falls back)', { perPage: 251 }],
+      ]
+      for (const [label, input] of inputs) await compare(`inventory.list ${label} ${tag}`, 'inventory.list', { locationId: loc, ...input }, who)
+    }
+    await compare(`inventory.list unknown location ${tag}`, 'inventory.list', { locationId: storeId }, who)
+    await compare(`inventory.stats bad (falls back) ${tag}`, 'inventory.stats', { locationId: 'x' }, who)
+  }
+  await run('[real]')
+  for (const p of people.slice(1)) {
+    await compare(`inventory.stats [${p.label}]`, 'inventory.stats', { locationId: locs[0]?.id }, p)
+    await compare(`inventory.list [${p.label}]`, 'inventory.list', { locationId: locs[0]?.id }, p)
+    await compare(`inventory.facets [${p.label}]`, 'inventory.facets', undefined, p)
+  }
+  // Fixtures: three variants on a new product, stock levels and stock changes.
+  const loc = locs[0]?.id as string
+  const [p] = await owner`insert into product (id, store_id, handle, title, vendor, product_type, tags, status)
+    values (gen_random_uuid(), ${storeId}, ${`parity-inv-${randomBytes(3).toString('hex')}`}, 'Parity stock', '  Spaced ', 'Mouse', ${['', 'parity']}, 'draft') returning id`
+  const pid = p?.id as string
+  const [m] = await owner`insert into media (id, store_id, url) values (gen_random_uuid(), ${storeId}, 'https://example.test/own.jpg') returning id`.catch(() => [undefined])
+  const vids: string[] = []
+  for (const [k, title] of ['Low', 'Out', 'Lots'].entries()) {
+    const [v] = await owner`insert into variant (id, store_id, product_id, title, sku, price_paise, cost_paise, position, media_id)
+      values (gen_random_uuid(), ${storeId}, ${pid}, ${title}, ${`PAR-${k}`}, 1000, ${k === 1 ? null : 400}, ${k}, ${k === 0 ? (m?.id ?? null) : null}) returning id`
+    vids.push(v?.id as string)
+  }
+  cleanup.push(async () => {
+    await owner`delete from inventory_adjustment where variant_id = any(${vids})`
+    await owner`delete from inventory_level where variant_id = any(${vids})`
+    await owner`delete from variant where id = any(${vids})`
+    await owner`delete from product where id = ${pid}`
+    if (m?.id) await owner`delete from media where id = ${m.id}`
+  })
+  const level = async (v: string, onHand: number, reserved: number) => {
+    await owner`insert into inventory_level (id, store_id, variant_id, location_id, on_hand, reserved, incoming)
+      values (gen_random_uuid(), ${storeId}, ${v}, ${loc}, ${onHand}, ${reserved}, 2)
+      on conflict (variant_id, location_id) do update set on_hand = excluded.on_hand, reserved = excluded.reserved, incoming = 2`
+  }
+  await level(vids[0] as string, 4, 1)
+  await level(vids[1] as string, 1, 3)
+  await level(vids[2] as string, 500, 0)
+  await owner`insert into inventory_adjustment (id, store_id, variant_id, location_id, delta, reason) values
+    (gen_random_uuid(), ${storeId}, ${vids[0]}, ${loc}, 3, 'correction'),
+    (gen_random_uuid(), ${storeId}, ${vids[1]}, null, -1, 'correction')`
+  await owner`insert into inventory_adjustment (id, store_id, variant_id, location_id, delta, reason, created_at) values
+    (gen_random_uuid(), ${storeId}, ${vids[2]}, ${loc}, 5, 'correction', now() - interval '120 days')`
+  await run('[fixtures]')
+}
+
 /** api-rs must hand this to TS (a branch kept on TS on purpose), and TS must answer it. */
 async function compareFallback(name: string, path: string, input: unknown, who: Who, reason: string) {
   const [t, r] = await Promise.all([tsCall(path, input, who), rsCall(path, input, who)])

@@ -27,6 +27,16 @@ const run: Record<string, (tx: never) => Promise<unknown>> = {
     (await import('../../../packages/api/src/services/home-analytics.service')).homeAnalytics(tx, {
       storeId, from: '2026-12-01', to: arg ?? '2026-12-24', compare: 'previous',
     }),
+  inventoryStats: async (tx) => {
+    const { inventoryStats } = await import('../../../packages/api/src/services/inventory.service')
+    return inventoryStats(tx, arg ?? 'ae7abfbd-d154-4452-a9e2-223b67059660')
+  },
+  inventoryFacets: async (tx) =>
+    (await import('../../../packages/api/src/services/inventory.service')).inventoryFacets(tx),
+  listInventory: async (tx) =>
+    (await import('../../../packages/api/src/services/inventory.service')).listInventory(tx, {
+      locationId: 'ae7abfbd-d154-4452-a9e2-223b67059660', page: 1, perPage: 25, ...(arg ? JSON.parse(arg) : {}),
+    } as never),
 }
 const fn = run[name ?? '']
 if (!fn) throw new Error(`unknown: ${name}; one of ${Object.keys(run).join(', ')}`)
