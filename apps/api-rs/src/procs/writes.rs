@@ -29,7 +29,7 @@ fn camel(snake: &str) -> String {
 
 /// `returning()` of a whole table row, the way Drizzle hands it back: every column under its
 /// camelCase name, numeric as text. Builds the list from the table's columns.
-async fn returning_list(ctx: &Ctx<'_>, table: &str) -> R<String> {
+pub(super) async fn returning_list(ctx: &Ctx<'_>, table: &str) -> R<String> {
     let st = ctx.tx.prepare(&format!(r#"select * from "{table}" limit 0"#)).await.map_err(db_err)?;
     Ok(st
         .columns()
@@ -46,7 +46,7 @@ async fn returning_list(ctx: &Ctx<'_>, table: &str) -> R<String> {
         .join(", "))
 }
 
-fn row_v(row: &tokio_postgres::Row) -> V {
+pub(super) fn row_v(row: &tokio_postgres::Row) -> V {
     V::O(row.columns().iter().enumerate().map(|(i, c)| (c.name().to_string(), cell(row, i))).collect())
 }
 

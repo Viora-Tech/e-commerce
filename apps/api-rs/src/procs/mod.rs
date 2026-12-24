@@ -1,6 +1,7 @@
 //! The ported procedures: which ones, their guard, and how a row becomes the value TS returns.
 mod customers;
 mod input;
+mod inventory;
 mod orders;
 mod order_where;
 mod product_list;
@@ -44,6 +45,7 @@ pub const PORTED: &[(&str, Spec)] = &[
     ("orders.ids", read("orders.read")),
     ("products.stats", read("products.read")),
     ("products.list", read("products.read")),
+    ("inventory.locations", read("inventory.read")),
     ("customers.stats", read("customers.read")),
     ("customers.tags", read("customers.read")),
     ("orders.addNote", write("orders.write")),
@@ -67,6 +69,7 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
         "orders.ids" => orders::ids(ctx, In::new(input)).await,
         "products.stats" => products::stats(ctx).await,
         "products.list" => product_list::list(ctx, In::new(input)).await,
+        "inventory.locations" => inventory::locations(ctx).await,
         "customers.stats" => customers::stats(ctx).await,
         "customers.tags" => customers::tags(ctx).await,
         "orders.addNote" => writes::add_order_note(ctx, In::new(input)).await,
@@ -142,9 +145,4 @@ pub fn raw_cell(row: &Row, i: usize) -> V {
         },
         _ => cell(row, i),
     }
-}
-
-/// Every column of `row` by name, as [`cell`] reads them, in select order.
-pub fn row_obj(row: &Row) -> Vec<(String, V)> {
-    row.columns().iter().enumerate().map(|(i, c)| (c.name().to_string(), cell(row, i))).collect()
 }

@@ -22,6 +22,11 @@ export const PORTED: Record<string, { tables: string; effects: string; parity: s
     R,
     '22 filter sets + 4 roles + 3 no-session',
   ),
+  'inventory.locations': P(
+    'location (ensure_default_location() may add the default one, as in TS)',
+    R,
+    '1/1 + 4 roles + 3 no-session',
+  ),
   'customers.stats': P('customer, order, payment, refund', R, '1/1 + 4 roles'),
   'customers.tags': P('customer', R, '1/1 + 4 roles'),
   'orders.addNote': P(

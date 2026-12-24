@@ -249,6 +249,7 @@ async function main() {
     ['products.stats', undefined],
     ['customers.stats', undefined],
     ['customers.tags', undefined],
+    ['inventory.locations', undefined],
   ]
   for (const [p, input] of reads) await compare(`${p} ${JSON.stringify(input) ?? ''} [owner]`, p, input, ownerWho)
   for (const [label, input] of listInputs) {
@@ -286,17 +287,37 @@ async function main() {
   await compare('orders.stats [phone-app]', 'orders.stats', undefined, phone)
 
   // Allowed / denied per role, and the no-session cases.
-  const guardPaths = ['orders.list', 'orders.tiles', 'products.stats', 'products.list', 'customers.stats', 'customers.tags']
+  const guardPaths = ['orders.list', 'orders.tiles', 'products.stats', 'products.list', 'customers.stats', 'customers.tags', 'inventory.locations']
   for (const who of [...people.slice(1), noOrg, anon, forged])
     for (const p of guardPaths) await compare(`${p} [${who.label}]`, p, p.endsWith('.list') ? {} : undefined, who)
 
   // The local working DB gets reads only (PARITY_SKIP_WRITES=1); writes run on the copy.
   if (!process.env.PARITY_SKIP_WRITES) await writes(ownerWho, people.find((p) => p.label === 'parity-limited') as Who, storeId)
 
+  if (process.env.PARITY_LOAD) await load(Number(process.env.PARITY_LOAD), ownerWho)
+
   const failed = results.filter((r) => !r.ok)
   for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  ${r.ok ? '' : r.note}`)
   console.log(`\n${results.length - failed.length}/${results.length} match`)
   process.exitCode = failed.length ? 1 : 0
+}
+
+/** PARITY_LOAD=n: n calls of a few reads, 10 at a time, TS `call()` in-process vs api-rs over HTTP. */
+async function load(n: number, who: Who) {
+  for (const [path, input] of [
+    ['orders.list', {}],
+    ['orders.tiles', undefined],
+    ['products.list', {}],
+  ] as const) {
+    for (const side of ['ts', 'rs'] as const) {
+      const run = side === 'ts' ? tsCall : rsCall
+      const started = performance.now()
+      for (let i = 0; i < n; i += 10)
+        await Promise.all(Array.from({ length: Math.min(10, n - i) }, () => run(path, input, who)))
+      const secs = (performance.now() - started) / 1000
+      console.log(`load ${path} ${side}: ${n} calls in ${secs.toFixed(2)} s = ${(n / secs).toFixed(0)} calls/s`)
+    }
+  }
 }
 
 /** `orders.addNote` and `orders.setTags`, TS then Rust on the same order, rows compared. */
