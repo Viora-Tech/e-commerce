@@ -60,8 +60,9 @@ export default async function Page({ params, searchParams }: Props) {
   const template = isKind(query.template) ? query.template : 'home'
   const suffix = query.suffix && TEMPLATE_SUFFIX.test(query.suffix) ? query.suffix : ''
   const resource = query.resource && /^[0-9a-f-]{36}$/.test(query.resource) ? query.resource : null
-  // The new editor (phase 1), only where the store switched it on; our own themes only for now.
-  if (prefs?.editor.engine === 'own' && !theme.imported)
+  // The new editor (phase 1), only where the store switched it on (a testing switch). Imported
+  // themes open in it too: their own sections edit fully, Liquid sections have no settings yet.
+  if (prefs?.editor.engine === 'own')
     return (
       <ThemePacksProvider themeId={theme.id} packs={theme.packs}>
         <OwnEditor
