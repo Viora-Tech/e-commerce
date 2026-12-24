@@ -22,6 +22,7 @@ pub mod cart;
 pub mod checkout;
 pub mod db;
 pub mod deals;
+pub mod delivery;
 pub mod discounts;
 pub mod preorder;
 pub mod tier;
