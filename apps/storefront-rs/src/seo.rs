@@ -8,7 +8,9 @@ use serde_json::Value;
 use std::collections::HashSet;
 use uuid::Uuid;
 
-pub const SET_STORE: &str = "select set_config('app.store_id', $1, true)";
+/// `withStore`: the store, and the request's market catalog (`crate::market::catalog_setting`,
+/// empty when every product is sold, like an unset `app.catalog_id`).
+pub const SET_STORE: &str = "select set_config('app.store_id', $1, true), set_config('app.catalog_id', $2, true)";
 
 #[derive(Clone, Copy, Debug)]
 pub struct Lock {
@@ -87,7 +89,8 @@ pub async fn load_lock(pool: &Pool, store: Uuid) -> Result<Lock, AnyErr> {
     let set = c.prepare_cached(SET_STORE).await?;
     let q = c.prepare_cached("select preferences from store where id = $1").await?;
     let sid = store.to_string();
-    let p1: &[&(dyn tokio_postgres::types::ToSql + Sync)] = &[&sid];
+    let cat = crate::market::catalog_setting();
+    let p1: &[&(dyn tokio_postgres::types::ToSql + Sync)] = &[&sid, &cat];
     let p2: &[&(dyn tokio_postgres::types::ToSql + Sync)] = &[&store];
     let r = tokio::try_join!(c.batch_execute("begin"), c.query(&set, p1), c.query(&q, p2));
     let rows = match r {
@@ -247,7 +250,8 @@ async fn load_store_index(pool: &Pool, store: Uuid) -> Result<Index, AnyErr> {
     let qa = c.prepare_cached(Q_ARTICLES).await?;
     let qr = c.prepare_cached(Q_REDIRECTS).await?;
     let sid = store.to_string();
-    let p1: &[&(dyn tokio_postgres::types::ToSql + Sync)] = &[&sid];
+    let cat = crate::market::catalog_setting();
+    let p1: &[&(dyn tokio_postgres::types::ToSql + Sync)] = &[&sid, &cat];
     // One round trip: begin, set_config and all six reads pipelined on one connection.
     let r = tokio::try_join!(
         c.batch_execute("begin"),

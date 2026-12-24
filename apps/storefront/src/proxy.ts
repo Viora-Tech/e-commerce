@@ -417,7 +417,7 @@ async function routeRequest(
       resting: honoResting(),
     })
   // The SEO files, Shopify's JSON and the feeds from the Rust server (`lib/storefront-rs`), only
-  // while `STOREFRONT_RS_URL` is set and only in the primary market; Next answers on failure.
+  // while `STOREFRONT_RS_URL` is set, in every market (`x-market-id`); Next answers on failure.
   const rustUrl = rustEnv().url
   const rust =
     rustUrl !== null &&
@@ -431,7 +431,6 @@ async function routeRequest(
       searchParams: request.nextUrl.searchParams,
       rsc: request.headers.has('rsc'),
       personal: Boolean(preview) || posted !== null || referred,
-      primaryMarket: pick.market.isPrimary && !pick.prefix,
       handedBack,
       resting: rustResting(),
     })

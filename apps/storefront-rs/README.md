@@ -13,6 +13,15 @@ the fallback for everything else. Off in production until switched on.
 Every query runs in a transaction that first does `set_config('app.store_id', $1, true)` as the
 `app` role, like `withStore`, so row-level security applies.
 
+**Markets** (`src/market.rs`): every market is answered, not only India. A market changes only
+the catalog in these files: when its active catalog sells chosen products, each transaction also
+sets `app.catalog_id` (like `inStore` / `requestCatalogId`) and the listings drop what it leaves
+out; prices, currency and URLs stay as in Next. Behind Next the market comes from `x-market-id`
+(the path arrives without its prefix); on unsigned local runs it is picked like Next's proxy
+(`pickMarket`: prefix such as `/jp`, a market's own domain, the `wc_market` cookie). Parity per
+market: `python tools/parity_markets.py <port>` (or `--secret S --store ID --market /jp=ID ...`
+against a signed server).
+
 ## Production (platform)
 
 How it is switched on: the Next storefront forwards the paths `isRustPath` lists

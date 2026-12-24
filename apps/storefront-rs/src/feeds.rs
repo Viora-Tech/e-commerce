@@ -225,7 +225,8 @@ async fn feed_switches(st: &AppState, store: Uuid) -> Result<(bool, bool), AnyEr
     let set = c.prepare_cached(SET_STORE).await?;
     let q = c.prepare_cached("select preferences from store where id = $1").await?;
     let sid = store.to_string();
-    let p1: &[&(dyn tokio_postgres::types::ToSql + Sync)] = &[&sid];
+    let cat = crate::market::catalog_setting();
+    let p1: &[&(dyn tokio_postgres::types::ToSql + Sync)] = &[&sid, &cat];
     let p2: &[&(dyn tokio_postgres::types::ToSql + Sync)] = &[&store];
     let rows = match tokio::try_join!(c.batch_execute("begin"), c.query(&set, p1), c.query(&q, p2)) {
         Ok((_, _, rows)) => {

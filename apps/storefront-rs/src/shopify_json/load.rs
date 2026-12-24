@@ -1,6 +1,6 @@
 //! Loading for the Shopify JSON: ports of lib/shopify-json/load.ts (feedProduct,
 //! feedCollectionProducts, feedCollections) and core theme-import/product-data.ts loadProducts /
-//! activeCollectionRows, India market only (no catalog id, prices in rupees).
+//! activeCollectionRows, in rupees, limited to the request's market catalog (`app.catalog_id`).
 use crate::rich::rich_text_html;
 use crate::seo::SET_STORE;
 use crate::AnyErr;
@@ -25,7 +25,8 @@ impl Tx {
         c.batch_execute("begin").await?;
         let set = c.prepare_cached(SET_STORE).await?;
         let sid = store.to_string();
-        if let Err(e) = c.query(&set, &[&sid]).await {
+        let cat = crate::market::catalog_setting();
+        if let Err(e) = c.query(&set, &[&sid, &cat]).await {
             let _ = c.batch_execute("rollback").await;
             return Err(e.into());
         }
@@ -120,7 +121,11 @@ pub struct Loaded {
 const Q_FOUND: &str = "select p.id, p.handle, p.title, p.description, p.vendor, p.product_type, p.tags, \
   p.created_at, p.preorder_enabled, c.status, c.channels, p.updated_at \
   from product p left join preorder_campaign c on c.id = p.preorder_campaign_id \
-  where p.id = any($1) and p.status = 'active'";
+  where p.id = any($1) and p.status = 'active' \
+  and (nullif(current_setting('app.catalog_id', true), '') is null or p.id in ( \
+     select cp.product_id from catalog_product cp where cp.catalog_id = nullif(current_setting('app.catalog_id', true), '')::uuid \
+     union select col.product_id from catalog_collection cc join collection_product col on col.collection_id = cc.collection_id \
+     where cc.catalog_id = nullif(current_setting('app.catalog_id', true), '')::uuid))";
 const Q_VARIANTS: &str = "select v.id, v.product_id, v.title, v.price_paise, v.mrp_paise, v.sku, v.weight_grams, \
   v.track_inventory, ss.on_hand, ss.reserved, v.media_id, m.url, v.preorder_override, v.barcode \
   from variant v \
@@ -175,8 +180,9 @@ struct ImgRow {
     content_type: Option<String>,
 }
 
-/// loadProducts(tx, ids) with no market: products in the order given, drafts and unknown ids
-/// left out. `updated` gives each product's listing date (else its created_at).
+/// loadProducts(tx, ids) in rupees: products in the order given, drafts, unknown ids and products
+/// the request's market catalog leaves out (`app.catalog_id`, keepUnsold off) left out.
+/// `updated` gives each product's listing date (else its created_at).
 pub async fn load_products(
     tx: &Tx,
     ids: &[Uuid],
@@ -456,14 +462,19 @@ pub struct Collection {
     pub products_count: i64,
 }
 
-/// activeCollectionRows (no catalog) joined with each collection's updated_at, first 250.
+/// activeCollectionRows (each count only what the request's catalog sells, `soldInRequestCatalog`)
+/// joined with each collection's updated_at, first 250.
 const Q_COLLECTIONS: &str = "select c.id, c.handle, c.title, c.description, m.url, m.alt, m.width, m.height, \
   coalesce(counts.n, 0)::bigint, c.updated_at \
   from collection c \
   left join media m on m.id = c.image_media_id \
   left join (select cp.collection_id, count(*) as n from collection_product cp \
              inner join product p on p.id = cp.product_id \
-             where p.status = 'active' group by cp.collection_id) counts on counts.collection_id = c.id \
+             where p.status = 'active' and (nullif(current_setting('app.catalog_id', true), '') is null or p.id in ( \
+              select kp.product_id from catalog_product kp where kp.catalog_id = nullif(current_setting('app.catalog_id', true), '')::uuid \
+              union select col.product_id from catalog_collection cc join collection_product col on col.collection_id = cc.collection_id \
+              where cc.catalog_id = nullif(current_setting('app.catalog_id', true), '')::uuid)) \
+             group by cp.collection_id) counts on counts.collection_id = c.id \
   where c.status = 'active' order by c.title asc limit 250";
 
 pub async fn feed_collections(tx: &Tx) -> Result<Vec<Collection>, AnyErr> {

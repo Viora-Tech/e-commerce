@@ -8,9 +8,10 @@ import { HONO_PREFIX } from '../routing'
  * (`app/-x/[storeId]/rs/[...path]/route.ts`) judges the answer.
  *
  * Side by side with Next, like the Hono product page (`lib/hono-island`): only the SEO files,
- * Shopify's JSON and the product feeds, only while `STOREFRONT_RS_URL` is set, only the store's
- * primary market without a prefix, and anything Rust cannot answer well (an error, a timeout, a
- * 404, an unexpected status) is answered by Next's own route through the signed hand-back.
+ * Shopify's JSON and the product feeds, only while `STOREFRONT_RS_URL` is set, in every market
+ * (Rust reads the market from `x-market-id` and limits listings to its catalog, as `inStore`
+ * does), and anything Rust cannot answer well (an error, a timeout, a 404, an unexpected status)
+ * is answered by Next's own route through the signed hand-back.
  */
 
 /** What the Rust server answers in `x-storefront-render`; the forward route sets `next` on fallback. */
@@ -46,8 +47,6 @@ export type RustRouteInput = {
   rsc: boolean
   /** A theme preview, the password page, a form result or a referral landing. */
   personal: boolean
-  /** The store's primary market, with no market prefix in the URL: the only one Rust prices. */
-  primaryMarket: boolean
   /** This request was handed back to Next (`PLAIN_SKIP_HEADER` verified). */
   handedBack: boolean
   /** The breaker is open after repeated failures. */
@@ -58,7 +57,7 @@ export type RustRouteInput = {
 export function wantsRust(input: RustRouteInput): boolean {
   if (!input.serviceUrl || input.handedBack || input.resting) return false
   if (input.method !== 'GET' && input.method !== 'HEAD') return false
-  if (input.rsc || input.personal || !input.primaryMarket) return false
+  if (input.rsc || input.personal) return false
   // A section rendering request is a theme section, never one of these files.
   if (input.searchParams.has('section_id') || input.searchParams.has('sections')) return false
   return isRustPath(input.pathname)

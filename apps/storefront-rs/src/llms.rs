@@ -49,7 +49,8 @@ async fn load(st: &AppState, store: Uuid) -> Result<Loaded, AnyErr> {
     let qa = c.prepare_cached(Q_ARTICLES).await?;
     let qr = c.prepare_cached(Q_REDIRECTS).await?;
     let sid = store.to_string();
-    let p_set: &[&(dyn tokio_postgres::types::ToSql + Sync)] = &[&sid];
+    let cat = crate::market::catalog_setting();
+    let p_set: &[&(dyn tokio_postgres::types::ToSql + Sync)] = &[&sid, &cat];
     let p_store: &[&(dyn tokio_postgres::types::ToSql + Sync)] = &[&store];
     let r = tokio::try_join!(
         c.batch_execute("begin"),

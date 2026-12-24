@@ -4,6 +4,7 @@
 //! `select set_config('app.store_id', $1, true)` as the `app` role, exactly like withStore.
 mod feeds;
 mod llms;
+mod market;
 mod platform;
 mod products;
 mod rich;
@@ -36,7 +37,10 @@ pub struct AppState {
     hosts: Mutex<HashMap<String, (Option<Uuid>, Instant)>>,
     locks: Mutex<HashMap<Uuid, (seo::Lock, Instant)>>,
     pub cache_ttl: Option<Duration>,
-    pub json_cache: Mutex<HashMap<(Uuid, i64, i64), (Arc<bytes::Bytes>, Instant)>>,
+    /// `/products.json` bodies by store, market catalog, limit and page.
+    pub json_cache: Mutex<HashMap<(Uuid, Option<Uuid>, i64, i64), (Arc<bytes::Bytes>, Instant)>>,
+    /// Each store's markets and their catalogs, per store version (`market`).
+    pub markets: Mutex<market::Known>,
     /// Bumped on every change of a store (`storefront_cache` NOTIFY): a cache keyed by
     /// `store_version` never serves data from before the change.
     versions: Mutex<HashMap<Uuid, u64>>,
@@ -126,6 +130,7 @@ impl AppState {
         *self.versions.lock().unwrap().entry(store).or_insert(0) += 1;
         self.json_cache.lock().unwrap().retain(|k, _| k.0 != store);
         self.locks.lock().unwrap().remove(&store);
+        self.markets.lock().unwrap().forget(store);
         // Domains are store rows too: a host may now point elsewhere.
         self.hosts.lock().unwrap().clear();
     }
@@ -135,6 +140,7 @@ impl AppState {
         self.epoch.fetch_add(1, Ordering::Relaxed);
         self.json_cache.lock().unwrap().clear();
         self.locks.lock().unwrap().clear();
+        self.markets.lock().unwrap().clear();
         self.hosts.lock().unwrap().clear();
     }
 
@@ -266,34 +272,11 @@ async fn handle(st: Arc<AppState>, req: Request) -> (Response, Option<Uuid>) {
             Err(e) => return Err(e),
         };
         let origin = request_origin(&headers);
-        let part = match path.as_str() {
-            "/sitemap_products_1.xml" => Some(Some(seo::Part::Products)),
-            "/sitemap_collections_1.xml" => Some(Some(seo::Part::Collections)),
-            "/sitemap_pages_1.xml" => Some(Some(seo::Part::Pages)),
-            "/sitemap_blogs_1.xml" => Some(Some(seo::Part::Blogs)),
-            "/sitemap.xml" => Some(None),
-            _ => None,
-        };
-        if path == "/robots.txt" {
-            return seo::robots(&st2, store, &origin).await;
-        }
-        if let Some(part) = part {
-            return seo::sitemap(&st2, store, &origin, part).await;
-        }
-        if path == "/products.json" {
-            return products::products_json(&st2, store, &query, head).await;
-        }
-        if let Some(r) = shopify_json::route(&st2, store, &origin, &path, &query, head).await {
-            return r;
-        }
-        if let Some(r) = llms::route(&st2, store, &origin, &path, &query, head).await {
-            return r;
-        }
-        if let Some(r) = feeds::route(&st2, store, &origin, &path, &query, head).await {
-            return r;
-        }
-        // Anything else is not ours: in the real slot Next answers it.
-        Ok(text(StatusCode::NOT_FOUND, "text/plain", "Not found".into()))
+        // The market (Next's `x-market-id`, or picked from prefix, domain and cookie when
+        // unsigned) decides the catalog every transaction of this request sets.
+        let (market, path) = market::resolve(&st2, store, &headers, &path, forwarded.is_some()).await?;
+        let catalog = market::catalog_for(&st2, store, market).await?;
+        market::with_catalog(catalog, route(st2, store, origin, path, query, head)).await
     });
     let mut res = match work.await {
         Ok(Ok(r)) => r,
@@ -306,6 +289,38 @@ async fn handle(st: Arc<AppState>, req: Request) -> (Response, Option<Uuid>) {
     }
     let store = *store_seen.lock().unwrap();
     (res, store)
+}
+
+/// The answer for one store path (the market prefix already off).
+async fn route(st: Arc<AppState>, store: Uuid, origin: String, path: String, query: String, head: bool) -> Result<Response, AnyErr> {
+    let part = match path.as_str() {
+        "/sitemap_products_1.xml" => Some(Some(seo::Part::Products)),
+        "/sitemap_collections_1.xml" => Some(Some(seo::Part::Collections)),
+        "/sitemap_pages_1.xml" => Some(Some(seo::Part::Pages)),
+        "/sitemap_blogs_1.xml" => Some(Some(seo::Part::Blogs)),
+        "/sitemap.xml" => Some(None),
+        _ => None,
+    };
+    if path == "/robots.txt" {
+        return seo::robots(&st, store, &origin).await;
+    }
+    if let Some(part) = part {
+        return seo::sitemap(&st, store, &origin, part).await;
+    }
+    if path == "/products.json" {
+        return products::products_json(&st, store, &query, head).await;
+    }
+    if let Some(r) = shopify_json::route(&st, store, &origin, &path, &query, head).await {
+        return r;
+    }
+    if let Some(r) = llms::route(&st, store, &origin, &path, &query, head).await {
+        return r;
+    }
+    if let Some(r) = feeds::route(&st, store, &origin, &path, &query, head).await {
+        return r;
+    }
+    // Anything else is not ours: in the real slot Next answers it.
+    Ok(text(StatusCode::NOT_FOUND, "text/plain", "Not found".into()))
 }
 
 #[tokio::main]
@@ -347,6 +362,7 @@ async fn main() {
         locks: Mutex::new(HashMap::new()),
         cache_ttl,
         json_cache: Mutex::new(HashMap::new()),
+        markets: Mutex::new(market::Known::default()),
         versions: Mutex::new(HashMap::new()),
         epoch: std::sync::atomic::AtomicU64::new(0),
         listening: AtomicBool::new(false),

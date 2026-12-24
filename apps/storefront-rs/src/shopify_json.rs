@@ -1,7 +1,8 @@
 //! Shopify's other public JSON: /collections.json, /collections/<h>.json,
 //! /collections/<h>/products.json, /products/<h>.json, .js and .md,
 //! /recommendations/products(.json), byte-for-byte like the Next.js storefront
-//! (lib/shopify-json/*, lib/recommendations-*.ts). India market only (no catalog id).
+//! (lib/shopify-json/*, lib/recommendations-*.ts). Every market: the request's catalog
+//! (`app.catalog_id`, `crate::market`) applies; prices stay in rupees as in Next.
 pub mod load;
 mod markdown;
 mod recommend;

@@ -68,7 +68,8 @@ pub(crate) async fn load(pool: &Pool, store: Uuid) -> Result<(String, Vec<FeedPr
     let q_vars = c.prepare_cached(Q_VARIANTS).await?;
     let q_imgs = c.prepare_cached(Q_IMAGES).await?;
     let sid = store.to_string();
-    let p_set: &P = &[&sid];
+    let cat = crate::market::catalog_setting();
+    let p_set: &P = &[&sid, &cat];
     let p_store: &P = &[&store];
     let result: Result<(String, Vec<FeedProduct>), tokio_postgres::Error> = async {
         let (_, _, name_rows) = tokio::try_join!(

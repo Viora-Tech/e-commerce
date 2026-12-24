@@ -1,5 +1,5 @@
 //! /products.json: ports of lib/shopify-json/{load,shape,respond}.ts and the parts of
-//! core theme-import/product-data.ts loadProducts that listProduct reads (India market only).
+//! core theme-import/product-data.ts loadProducts that listProduct reads (in rupees, the request's market catalog applied).
 use crate::rich::rich_text_html;
 use crate::seo::{iso, SET_STORE};
 use crate::{AnyErr, AppState};
@@ -230,9 +230,10 @@ async fn build(st: &AppState, store: Uuid, limit: i64, page: i64) -> Result<Stri
     let q_vm = c.prepare_cached(Q_VARIANT_MEDIA).await?;
     let q_vals = c.prepare_cached(Q_VALUES).await?;
     let sid = store.to_string();
+    let cat = crate::market::catalog_setting();
     let offset = (page - 1) * limit;
     type P<'a> = [&'a (dyn tokio_postgres::types::ToSql + Sync)];
-    let p_set: &P = &[&sid];
+    let p_set: &P = &[&sid, &cat];
     let p_page: &P = &[&limit, &offset];
     let result: Result<_, tokio_postgres::Error> = async {
         let (_, _, page_rows) = tokio::try_join!(
@@ -498,9 +499,10 @@ async fn build(st: &AppState, store: Uuid, limit: i64, page: i64) -> Result<Stri
 
 pub async fn products_json(st: &AppState, store: Uuid, query: &str, _head: bool) -> Result<Response, AnyErr> {
     let (limit, page) = feed_paging(query);
-    // Optional finished-body cache (CACHE_SECS), like Next's storeRead. Spike only: a plain TTL,
-    // no store-version invalidation (Next drops its copy on a store change via LISTEN).
-    let key = (store, limit, page);
+    // Finished-body cache (CACHE_SECS), like Next's storeRead: kept apart per market catalog,
+    // dropped on a store change (`store_changed`).
+    let catalog = uuid::Uuid::parse_str(&crate::market::catalog_setting()).ok();
+    let key = (store, catalog, limit, page);
     if let Some(ttl) = st.cache_ttl {
         if let Some((b, at)) = st.json_cache.lock().unwrap().get(&key) {
             if at.elapsed() < ttl {

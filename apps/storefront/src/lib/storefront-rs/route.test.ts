@@ -10,7 +10,6 @@ const base: RustRouteInput = {
   searchParams: new URLSearchParams(),
   rsc: false,
   personal: false,
-  primaryMarket: true,
   handedBack: false,
   resting: false,
 }
@@ -74,8 +73,9 @@ describe('wantsRust (when a request goes to Rust)', () => {
     expect(wantsRust({ ...base, handedBack: true })).toBe(false)
   })
 
-  it('keeps other markets on Next', () => {
-    expect(wantsRust({ ...base, primaryMarket: false })).toBe(false)
+  it('takes every market: the path comes without its prefix and Rust applies the catalog', () => {
+    expect(wantsRust({ ...base, pathname: '/products.json' })).toBe(true)
+    expect(wantsRust({ ...base, pathname: '/collections/pulsar/products.json' })).toBe(true)
   })
 
   it('stays on Next while the breaker rests', () => {
