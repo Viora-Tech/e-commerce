@@ -7,6 +7,8 @@ use serde_json::{json, Value as Json};
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
+pub mod prune;
+
 pub struct Ctx {
     pub pool: deadpool_postgres::Pool,
 }
@@ -21,11 +23,16 @@ impl Ctx {
 
 /// Every sweep this build can run, by its TS sweep name.
 pub fn names() -> Vec<&'static str> {
-    vec![]
+    vec!["api-activity-prune", "store-activity-prune", "automations-prune", "pixels-prune", "retention-prune"]
 }
 
-pub async fn run(_ctx: &Ctx, name: &str) -> anyhow::Result<Json> {
+pub async fn run(ctx: &Ctx, name: &str) -> anyhow::Result<Json> {
     match name {
+        "api-activity-prune" => prune::api_activity(ctx).await,
+        "store-activity-prune" => prune::store_activity(ctx).await,
+        "automations-prune" => prune::automations(ctx).await,
+        "pixels-prune" => prune::pixels(ctx).await,
+        "retention-prune" => prune::retention(ctx).await,
         _ => anyhow::bail!("worker-rs has no sweep {name}"),
     }
 }

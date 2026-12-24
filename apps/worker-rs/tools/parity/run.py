@@ -1,0 +1,233 @@
+"""DB parity for ported sweeps: the TS sweep and the Rust sweep run on two identical fresh copies of
+the test database (cloned from the migrated template `commerce_test_core`, plus the same fixture
+rows), then every table the sweep touches is dumped from both and compared row by row, with the
+sweep's result object.
+
+    python apps/worker-rs/tools/parity/run.py <worker-rs.exe> [sweep ...]
+
+Local Docker Postgres only (container main-postgres-1). The copies `commerce_test_wrs_ts` /
+`commerce_test_wrs_rs` are dropped at the end. Fixture times sit days away from every cutoff,
+so the few seconds between the two runs never change the outcome.
+"""
+import datetime as dt
+import json
+import re
+import os
+import shutil
+import subprocess
+import sys
+import uuid
+
+PG = ["docker", "exec", "-i", "main-postgres-1", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-q"]
+TEMPLATE = "commerce_test_core"
+DBS = {"ts": "commerce_test_wrs_ts", "rs": "commerce_test_wrs_rs"}
+# Fixtures go into this copy once; both run copies are cloned from it, so defaults such as
+# created_at = now() are byte-identical in both.
+BASE = "commerce_test_wrs_base"
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "../../../.."))
+NOW = dt.datetime.now(dt.timezone.utc)
+
+
+def psql(db, sql):
+    r = subprocess.run(PG + ["-d", db], input=sql.encode(), capture_output=True)
+    if r.returncode:
+        raise SystemExit(f"psql {db} failed: {r.stderr.decode()}")
+    return r.stdout.decode()
+
+
+def u(name):
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, "worker-rs-parity/" + name))
+
+
+def ago(days=0, hours=0):
+    return (NOW - dt.timedelta(days=days, hours=hours)).isoformat()
+
+
+def lit(v):
+    if v is None:
+        return "null"
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return str(v)
+    if isinstance(v, (dict, list)):
+        return "'" + json.dumps(v).replace("'", "''") + "'::jsonb"
+    return "'" + str(v).replace("'", "''") + "'"
+
+
+def insert(table, rows):
+    out = []
+    for r in rows:
+        cols = ", ".join(f'"{c}"' for c in r)
+        vals = ", ".join(lit(v) for v in r.values())
+        out.append(f'insert into "{table}" ({cols}) values ({vals});')
+    return "\n".join(out)
+
+
+S1, S2 = u("store-1"), u("store-2")
+WF, VER = u("wf"), u("ver")
+
+
+def fixtures():
+    """One set of rows covering every rule of the ported prunes (kept and removed, both stores)."""
+    sql = [insert("store", [{"id": S1, "slug": "wrs-one", "name": "WRS One"}, {"id": S2, "slug": "wrs-two", "name": "WRS Two"}])]
+    sql.append(insert("api_activity", [
+        {"id": u("api-old-1"), "store_id": S1, "kind": "read", "summary": "old", "created_at": ago(100)},
+        {"id": u("api-old-2"), "store_id": S1, "kind": "read", "summary": "old", "created_at": ago(91)},
+        {"id": u("api-new"), "store_id": S1, "kind": "read", "summary": "new", "created_at": ago(80)},
+        {"id": u("api-old-s2"), "store_id": S2, "kind": "read", "summary": "old", "created_at": ago(200)},
+    ]))
+    sql.append(insert("store_activity", [
+        {"id": u("sa-old"), "store_id": S1, "source": "admin", "action": "x", "area": "orders", "summary": "old", "created_at": ago(400)},
+        {"id": u("sa-new"), "store_id": S1, "source": "admin", "action": "x", "area": "orders", "summary": "new", "created_at": ago(300)},
+        {"id": u("sa-old-s2"), "store_id": S2, "source": "admin", "action": "x", "area": "orders", "summary": "old", "created_at": ago(370)},
+    ]))
+    sql.append(insert("automation_workflow", [{"id": WF, "store_id": S1, "name": "wf", "trigger_type": "order.placed"}]))
+    run = lambda k, status, started, finished: {
+        "id": u(k), "store_id": S1, "workflow_id": WF, "version_id": VER, "trigger_type": "order.placed",
+        "trigger_key": k, "subject_type": "order", "status": status, "started_at": started, "finished_at": finished}
+    sql.append(insert("automation_run", [
+        run("run-done-old", "completed", ago(440), ago(430)),
+        run("run-done-recent", "completed", ago(370), ago(360)),
+        run("run-failed-nofinish", "failed", ago(430), None),
+        run("run-running-old", "running", ago(430), None),
+    ]))
+    step = lambda k, run_k, started: {"id": u(k), "store_id": S1, "run_id": u(run_k), "node_id": k, "kind": "action", "started_at": started}
+    sql.append(insert("automation_step_run", [
+        step("step-old-closed", "run-done-recent", ago(100)),
+        step("step-old-open", "run-running-old", ago(100)),
+        step("step-new", "run-done-recent", ago(10)),
+    ]))
+    conn = u("pixel-conn")
+    sql.append(insert("pixel_event_log", [
+        {"id": u("pl-old"), "store_id": S1, "connection_id": conn, "event_id": "e1", "event_name": "Purchase", "origin": "order", "created_at": ago(40)},
+        {"id": u("pl-new"), "store_id": S1, "connection_id": conn, "event_id": "e2", "event_name": "Purchase", "origin": "order", "created_at": ago(10)},
+    ]))
+    day = lambda d: (NOW - dt.timedelta(days=d) + dt.timedelta(minutes=330)).date().isoformat()
+    sql.append(insert("pixel_event_day", [
+        {"store_id": S1, "connection_id": conn, "day": day(40), "event_name": "Purchase", "origin": "order"},
+        {"store_id": S1, "connection_id": conn, "day": day(10), "event_name": "Purchase", "origin": "order"},
+    ]))
+    order = lambda k, n, placed, tracking: {"id": u(k), "store_id": S1, "number": n, "subtotal_paise": 1000, "total_paise": 1000, "placed_at": placed, "tracking": tracking}
+    sql.append(insert("order", [
+        order("ord-old-ip", 9001, ago(40), {"ip": "1.2.3.4", "ua": "Mozilla", "fbp": "fb.1"}),
+        order("ord-old-ua", 9002, ago(45), {"ua": "Mozilla"}),
+        order("ord-new-ip", 9003, ago(10), {"ip": "1.2.3.4"}),
+        order("ord-old-none", 9004, ago(40), {"fbp": "fb.2"}),
+    ]))
+    cart = lambda k, status, email, updated: {"id": u(k), "store_id": S1, "status": status, "email": email, "updated_at": updated}
+    sql.append(insert("cart", [
+        cart("cart-anon-old", "open", None, ago(40)),
+        cart("cart-anon-new", "open", None, ago(10)),
+        cart("cart-email-40", "open", "a@b.in", ago(40)),
+        cart("cart-email-100", "open", "a@b.in", ago(100)),
+        cart("cart-conv-old", "converted", "a@b.in", ago(40)),
+        cart("cart-conv-new", "converted", None, ago(10)),
+    ]))
+    sql.append(insert("cart_line", [
+        {"id": u("line-1"), "store_id": S1, "cart_id": u("cart-anon-old"), "variant_id": u("v1"), "quantity": 1, "unit_price_paise": 500},
+        {"id": u("line-2"), "store_id": S1, "cart_id": u("cart-anon-new"), "variant_id": u("v1"), "quantity": 2, "unit_price_paise": 500},
+    ]))
+    sql.append(insert("notification", [
+        {"id": u("notif-1"), "store_id": S1, "channel": "email", "template": "abandoned_cart", "to": "a@b.in", "cart_id": u("cart-email-100")},
+        {"id": u("notif-2"), "store_id": S1, "channel": "email", "template": "abandoned_cart", "to": "a@b.in", "cart_id": u("cart-email-40")},
+    ]))
+    sql.append(insert("marketing_automation_run", [
+        {"id": u("mar-1"), "store_id": S1, "automation_id": u("auto"), "trigger_key": "k1", "cart_id": u("cart-conv-old")},
+    ]))
+    sql.append(insert("outbox_event", [
+        {"id": u("ob-old"), "store_id": S1, "type": "order.placed", "payload": {}, "dispatched_at": ago(40)},
+        {"id": u("ob-undispatched"), "store_id": S1, "type": "order.placed", "payload": {}, "dispatched_at": None, "created_at": ago(40)},
+        {"id": u("ob-new"), "store_id": S1, "type": "order.placed", "payload": {}, "dispatched_at": ago(10)},
+    ]))
+    pe = lambda k, status, rec, payload: {"id": u(k), "store_id": S1, "provider": "razorpay", "event_id": k, "type": "payment.captured", "payload": payload, "status": status, "received_at": rec}
+    sql.append(insert("payment_event", [
+        pe("pe-old", "processed", ago(200), {"email": "a@b.in"}),
+        pe("pe-old-failed", "failed", ago(190), {"x": 1}),
+        pe("pe-pending", "pending", ago(200), {"x": 1}),
+        pe("pe-new", "processed", ago(10), {"x": 1}),
+    ]))
+    se = lambda k, status, rec: {"id": u(k), "store_id": S1, "provider": "delhivery", "event_id": k, "waybill": "W" + k, "payload": {"phone": "99"}, "status": status, "received_at": rec}
+    sql.append(insert("shipment_webhook_event", [se("se-old", "processed", ago(200)), se("se-new", "processed", ago(20))]))
+    sql.append(insert("discovery_event", [
+        {"id": u("de-old"), "store_id": S1, "session_key": "s", "source": "search", "kind": "search", "created_at": ago(100)},
+        {"id": u("de-new"), "store_id": S1, "session_key": "s", "source": "search", "kind": "search", "created_at": ago(10)},
+    ]))
+    # Fixtures skip foreign keys and triggers (replica role) so each table can be seeded alone.
+    return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
+
+
+TABLES = {
+    "api-activity-prune": ["api_activity"],
+    "store-activity-prune": ["store_activity"],
+    "automations-prune": ["automation_run", "automation_step_run"],
+    "pixels-prune": ["pixel_event_log", "pixel_event_day", "order"],
+    "retention-prune": ["cart", "cart_line", "notification", "marketing_automation_run", "outbox_event", "payment_event", "shipment_webhook_event", "discovery_event"],
+}
+
+
+def fresh(db, template=TEMPLATE):
+    psql("postgres", f"drop database if exists {db} with (force);")
+    psql("postgres", f"create database {db} template {template};")
+
+
+TS_RE = re.compile(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?\+00")
+
+
+def dump(db, table, since=None):
+    """The table's rows; with `since`, times written during the runs (a trigger's updated_at =
+    now()) read `<now>`, since the two runs happen seconds apart."""
+    text = psql(db, f"copy (select * from \"{table}\" order by 1, 2) to stdout;")
+    if since is None:
+        return text
+
+    def mask(m):
+        t = dt.datetime.fromisoformat(m.group(0) + ":00")
+        return "<now>" if t >= since else m.group(0)
+
+    return TS_RE.sub(mask, text)
+
+
+def main():
+    exe = sys.argv[1]
+    sweeps = sys.argv[2:] or list(TABLES)
+    failed = 0
+    fresh(BASE)
+    psql(BASE, fixtures())
+    for sweep in sweeps:
+        for db in DBS.values():
+            fresh(db, BASE)
+        before = {t: len(dump(DBS["ts"], t).splitlines()) for t in TABLES[sweep]}
+        since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=1)
+        env = dict(os.environ)
+        env["TZ"] = "UTC"  # the worker container's zone (setMonth in automations-prune)
+        env["DATABASE_URL"] = f"postgres://app:app@localhost:5432/{DBS['ts']}"
+        ts = subprocess.run([shutil.which("bun") or "bun", os.path.join(HERE, "ts-run.ts"), sweep], cwd=ROOT, env=env, capture_output=True)
+        if ts.returncode:
+            raise SystemExit(f"TS {sweep} failed: {ts.stderr.decode()[-2000:]}")
+        env["DATABASE_URL"] = f"postgres://app:app@localhost:5432/{DBS['rs']}"
+        rs = subprocess.run([exe, "once", sweep], env=env, capture_output=True)
+        if rs.returncode:
+            raise SystemExit(f"Rust {sweep} failed: {rs.stderr.decode()[-2000:]}")
+        ts_out = json.loads(ts.stdout.decode().strip().splitlines()[-1])
+        rs_out = json.loads(rs.stdout.decode().strip().splitlines()[-1])
+        same_rows, rows_compared, changed = True, 0, []
+        for t in TABLES[sweep]:
+            a, b = dump(DBS["ts"], t, since), dump(DBS["rs"], t, since)
+            rows_compared += len(a.splitlines())
+            changed.append(f"{t} {before[t]}->{len(a.splitlines())}")
+            if a != b:
+                same_rows = False
+                al, bl = set(a.splitlines()), set(b.splitlines())
+                print(f"  {t}: only TS {sorted(al - bl)[:3]} only Rust {sorted(bl - al)[:3]}")
+        ok = same_rows and ts_out == rs_out
+        failed += 0 if ok else 1
+        print(f"{'SAME' if ok else 'DIFF'} {sweep}: result TS {json.dumps(ts_out)} Rust {json.dumps(rs_out)}; rows after: {', '.join(changed)}")
+    for db in [*DBS.values(), BASE]:
+        psql("postgres", f"drop database if exists {db} with (force);")
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()
