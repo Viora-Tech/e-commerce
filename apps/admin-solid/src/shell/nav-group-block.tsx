@@ -1,6 +1,6 @@
 import { ChevronRight } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
-import { For, Show } from 'solid-js'
+import { type Component, For, Show } from 'solid-js'
 import type { NavItem } from '@/data/navigation'
 import { SIDEBAR_DURATION, SIDEBAR_LABEL } from '@/lib/sidebar-motion'
 import { Dynamic } from 'solid-js/web'
@@ -49,7 +49,7 @@ export default function NavGroupBlock(props: {
                     <For each={menu().filter((i) => props.can(i.permission))}>
                       {(item) => (
                         <NavLink href={item.href} class="flex min-h-[2.125rem] items-center gap-1.5 rounded-sm px-2 py-1.5 text-body hover:bg-primary/8 [&_svg]:size-4">
-                          <Dynamic component={item.icon as never} class="size-4" />
+                          <Dynamic component={item.icon as Component<{ class?: string }>} class="size-4" />
                           <span class="min-w-0 flex-1 truncate">{item.label}</span>
                         </NavLink>
                       )}

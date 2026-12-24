@@ -98,11 +98,11 @@ function OrderView(props: { order: Order; previousId?: string; nextId?: string }
   const closed = () => o().status !== 'open'
   const toShip = () => !closed() && o().fulfillmentStatus === 'unfulfilled' && o().paymentStatus === 'paid'
   const unshipped = createMemo(() =>
-    o().lines.filter((l) => l.requiresShipping && l.fulfilledQuantity < l.quantity),
+    o().lines.filter((l: Line) => l.requiresShipping && l.fulfilledQuantity < l.quantity),
   )
-  const unshippedCount = () => unshipped().reduce((n, l) => n + (l.quantity - l.fulfilledQuantity), 0)
-  const shipped = createMemo(() => o().lines.filter((l) => l.fulfilledQuantity > 0))
-  const itemCount = () => o().lines.reduce((n, l) => n + l.quantity, 0)
+  const unshippedCount = () => unshipped().reduce((n: number, l: Line) => n + (l.quantity - l.fulfilledQuantity), 0)
+  const shipped = createMemo(() => o().lines.filter((l: Line) => l.fulfilledQuantity > 0))
+  const itemCount = () => o().lines.reduce((n: number, l: Line) => n + l.quantity, 0)
   const tax = () => o().taxBreakdown as { taxPaise: number } | null
   const address = () => o().shippingAddress
   const billingSame = () => !o().billingAddress || o().billingAddressId === o().shippingAddressId

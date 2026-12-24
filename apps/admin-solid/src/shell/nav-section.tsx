@@ -2,7 +2,7 @@ import { ChevronRight } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Link } from '@tanstack/solid-router'
 import type { JSX } from 'solid-js'
-import { createSignal, For, Show } from 'solid-js'
+import { type Component, createSignal, For, Show } from 'solid-js'
 import { Dynamic } from 'solid-js/web'
 import {
   activeChildHref,
@@ -92,7 +92,7 @@ export default function NavSection(props: {
           <Show when={!linkActive() && sectionActive()}>
             <span aria-hidden="true" class="absolute inset-0 -z-10 rounded-[0.375rem] bg-sidebar-accent" />
           </Show>
-          <Dynamic component={props.item.icon as never} class={props.item.iconClassName} />
+          <Dynamic component={props.item.icon as Component<{ class?: string }>} class={props.item.iconClassName} />
           <span class={cn('min-w-0 flex-1 truncate', SIDEBAR_LABEL)}>{props.item.label}</span>
           <Show when={props.count > 0}>
             <CountPill count={props.count} title={copy.countHint(props.count)} />

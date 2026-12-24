@@ -50,7 +50,7 @@ export function ProductThumb(props: { url: string | null; class?: string }) {
 
 function deliveryMethod(o: OrderRow, copy: typeof ordersContent): string {
   if (o.deliveryProvider) return courierName(o.deliveryProvider)
-  if (o.localDelivery) return copy.deliveryMethod[o.localDelivery]
+  if (o.localDelivery) return copy.deliveryMethod[o.localDelivery as keyof typeof copy.deliveryMethod]
   return o.shippingRateName ?? copy.deliveryMethod.shipping
 }
 
@@ -200,7 +200,7 @@ export function orderColumns(copy: typeof ordersContent, fmt: Formatters): Colum
         const stage = orderStage(o)
         const label =
           stage.kind === 'fulfilment' && (stage.value === 'fulfilled' || stage.value === 'shipped')
-            ? copy.deliveryStage[stage.value]
+            ? copy.deliveryStage[stage.value as keyof typeof copy.deliveryStage]
             : undefined
         return <StatusLabel kind={stage.kind} value={stage.value} label={label} />
       },

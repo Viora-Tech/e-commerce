@@ -38,6 +38,8 @@ import { NavLink } from './nav-section'
 import UserMenu from './user-menu'
 
 type Shell = ApiResult<typeof api.store.shell>
+/** One installed app as `store.shell` lists it (the fields the sidebar reads). */
+type ShellApp = Parameters<typeof appEntryHref>[0] & { name: string; installed: boolean; admin: { icon?: string | undefined } }
 
 /* Figma "Store switcher" and "User": a 48px row, 32px tile or avatar (apps/admin admin-sidebar). */
 export const ROW_TRIGGER = `flex h-12 w-full min-w-0 items-center gap-2.5 overflow-hidden rounded-sm px-1.5 text-left transition-[background-color,padding] hover:bg-sidebar-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-sidebar-accent/60 group-data-[collapsible=icon]:px-0 ${SIDEBAR_DURATION}`
@@ -72,15 +74,15 @@ export default function AdminSidebar(props: {
   const [switching, setSwitching] = createSignal<string | null>(null)
 
   const active = () => props.stores.find((s) => s.id === props.activeStoreId) ?? null
-  const installed = () => (props.shell?.apps ?? []).filter((a) => a.installed && a.id !== 'core')
-  const channels = () => installed().filter((a) => a.admin.salesChannel).map((a) => a.id)
+  const installed = () => (props.shell?.apps ?? []).filter((a: ShellApp) => a.installed && a.id !== 'core')
+  const channels = () => installed().filter((a: ShellApp) => a.admin.salesChannel).map((a: ShellApp) => a.id)
   const groups = () => withSalesChannels(NAV_GROUPS, channels())
   const channelItems = () =>
     localizeNavItems(groups().find((g) => g.label === SALES_CHANNELS_GROUP)?.items ?? [], locale)
   const appItems = (): NavItem[] =>
     installed()
-      .filter((a) => !a.admin.salesChannel)
-      .map((a) => ({ href: appEntryHref(a), label: a.name, icon: appIcon(a.admin.icon), appId: a.id, base: routes.apps.page(a.id) }))
+      .filter((a: ShellApp) => !a.admin.salesChannel)
+      .map((a: ShellApp) => ({ href: appEntryHref(a), label: a.name, icon: appIcon(a.admin.icon), appId: a.id, base: routes.apps.page(a.id) }))
   const pins = () => props.shell?.sidebarPins ?? null
   const defaults = () => channelItems().map(pinKey)
   const shown = (items: NavItem[]) =>
