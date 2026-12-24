@@ -19,6 +19,7 @@ mod render;
 mod deliver;
 mod secrets;
 mod order_notify;
+mod payment_settings;
 
 use bull::{Job, JobError, Processor, Worker, WorkerOpts};
 use futures_util::FutureExt;

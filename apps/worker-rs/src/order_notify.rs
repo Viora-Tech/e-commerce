@@ -10,10 +10,11 @@
 //! `claimPageUrl`), refund issued (`refundTemplateData`), shipping update (`trackingUpdateData`,
 //! `previousWaybill`) and the COD & RTO app's confirm link (`codConfirmDelivery`).
 //!
+//! And the balance asks (`balanceUrl`), the draft invoice (`draftInvoiceLink`, the reminder
+//! flag), "Complete your transfer" (only while the checkout draft waits) and the merchant's
+//! unpaid-cancel notice (`merchantNotice`: the store's contact email, the cancel deadline).
+//!
 //! Ported subset. Everything below is refused with an error, so such a job stays on TS:
-//! - templates with their own extra data: balance asks, draft invoice, transfer requested, the
-//!   merchant's unpaid-cancel notice;
-//! - orders that owe a balance (deposit pre-orders, an edit that left a balance);
 //! - a UPI / bank transfer abroad with an amount (Markets presentment money);
 //! - stores with an app that adds links or files to order emails (Affiliates, GST invoices),
 //!   since those hooks run in the TS plugin host.
@@ -32,8 +33,10 @@ use uuid::Uuid;
 const IST: i64 = 330 * 60;
 const ORDER_LINK_TTL_MS: i64 = 10 * 365 * 86_400_000;
 const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const NOT_PORTED_TEMPLATES: [&str; 5] = ["balance_request", "balance_reminder", "draft_invoice", "transfer_requested", "unpaid_cancel_notice"];
 const COD_LINK_TTL_MS: i64 = 7 * 86_400_000;
+const BALANCE_LINK_TTL_MS: i64 = 60 * 86_400_000;
+const INVOICE_LINK_TTL_MS: i64 = 30 * 86_400_000;
+const HOUR_MS: i64 = 3_600_000;
 /// Apps whose `orderLinks` / `emailAttachments` hooks add to order emails (packages/plugin-*).
 const EMAIL_EXTRA_APPS: [&str; 2] = ["affiliates", "gst-invoices"];
 
@@ -141,6 +144,41 @@ pub fn thank_you_url(order: Uuid, number: i32, secret: &str, storefront: &str, n
     let token = sign_order_token("order-view", order, secret, ORDER_LINK_TTL_MS, now_ms);
     let r = if number < 0 { format!("D{}", -(number as i64)) } else { number.to_string() };
     format!("{}/checkout/thank-you/{r}?t={token}", storefront.strip_suffix('/').unwrap_or(storefront))
+}
+
+/// `balanceUrl(orderId, secret, storefrontUrl, now)`: `/checkout/balance/<token>`.
+fn balance_url(order: Uuid, secret: &str, base: &str, now_ms: i64) -> String {
+    format!("{}/checkout/balance/{}", base.strip_suffix('/').unwrap_or(base), sign_order_token("balance", order, secret, BALANCE_LINK_TTL_MS, now_ms))
+}
+
+/// `invoiceUrl(orderId, secret, storefrontUrl, now)`: `/checkout/invoice/<token>`.
+fn invoice_url(order: Uuid, secret: &str, base: &str, now_ms: i64) -> String {
+    format!("{}/checkout/invoice/{}", base.strip_suffix('/').unwrap_or(base), sign_order_token("draft-invoice", order, secret, INVOICE_LINK_TTL_MS, now_ms))
+}
+
+fn medium_month(w: &chrono::NaiveDateTime) -> &'static str {
+    if w.month() == 9 {
+        "Sept"
+    } else {
+        short_month(w.month0())
+    }
+}
+
+/// `formatInZone(at, { dateStyle: 'medium' })` (en-IN, IST): "5 Sept 2026".
+pub fn medium_date(at: DateTime<Utc>) -> String {
+    let w = ist(at);
+    format!("{} {} {}", w.day(), medium_month(&w), w.year())
+}
+
+/// `formatInZone(at, { dateStyle: 'medium', timeStyle: 'short' })` (en-IN, IST): "25 Dec 2026, 1:00 pm".
+pub fn medium_date_time(at: DateTime<Utc>) -> String {
+    let w = ist(at);
+    let month = medium_month(&w);
+    let h12 = match w.hour() % 12 {
+        0 => 12,
+        h => h,
+    };
+    format!("{} {month} {}, {h12}:{:02} {}", w.day(), w.year(), w.minute(), if w.hour() < 12 { "am" } else { "pm" })
 }
 
 /// `codConfirmUrl(orderId, secret, base, now)`: `/cod/<token>` on the store's domain.
@@ -357,7 +395,7 @@ pub async fn build_template_data(tx: &Transaction<'_>, deps: &Deps<'_>, store: U
         .query_opt(
             "select number, status, draft_number, customer_id, total_paise, subtotal_paise, discount_paise, discount_code, discount_label, \
              shipping_paise, shipping_rate_name, tax_breakdown, payment_method, checkout_paid_at, placed_at, shipping_address_id, \
-             email, phone, deposit_paise, balance_due_paise, balance_paid_at from \"order\" where id = $1",
+             email, phone, deposit_paise, balance_due_paise, balance_paid_at, balance_requested_at from \"order\" where id = $1",
             &[&order],
         )
         .await?
@@ -372,11 +410,17 @@ pub async fn build_template_data(tx: &Transaction<'_>, deps: &Deps<'_>, store: U
     let method: String = o.get::<_, Option<String>>(12).unwrap_or_default();
     let paid_at: Option<DateTime<Utc>> = o.get(13);
     let (deposit, balance_due, balance_paid): (Option<i32>, Option<i32>, Option<DateTime<Utc>>) = (o.get(18), o.get(19), o.get(20));
-    // balanceData: only orders that owe nothing are ported.
-    if deposit.is_some() || balance_due.is_some() || balance_paid.is_some() {
-        anyhow::bail!("an order with a balance (balanceData) is not ported to worker-rs");
-    }
-    let srow = tx.query_opt("select name, returns from store where id = $1", &[&store]).await?;
+    let balance_requested: Option<DateTime<Utc>> = o.get(21);
+    let srow = tx.query_opt("select name, returns, preorder from store where id = $1", &[&store]).await?;
+    let balance = balance_data(
+        &status,
+        total,
+        deposit,
+        balance_due,
+        balance_paid,
+        balance_requested,
+        srow.as_ref().and_then(|r| r.get::<_, Option<Json>>(2)).as_ref(),
+    );
     let store_name: String = srow.as_ref().map(|r| r.get(0)).unwrap_or_default();
     let returns: Option<Json> = srow.as_ref().and_then(|r| r.get(1));
     let returns_url = match storefront {
@@ -582,7 +626,66 @@ pub async fn build_template_data(tx: &Transaction<'_>, deps: &Deps<'_>, store: U
             d.insert("deliveryIssue".into(), json!({ "reasonLabel": n }));
         }
     }
+    if let Some(b) = balance {
+        d.insert("balance".into(), b);
+    }
     Ok(Some(Built { data: d, email: o.get(16), phone: o.get(17) }))
+}
+
+/// `parsePreorderStoreSettings(raw)`: (unpaidAction, payWithinDays); the defaults when the blob
+/// fails the schema (a whole-object check, like zod).
+fn preorder_settings(raw: Option<&Json>) -> (String, f64) {
+    use crate::payment_settings::zodish::{J, Z};
+    let schema = Z::obj(vec![
+        ("autoRequestDaysBeforeShip", Z::int(0.0, 90.0).nullable().def(|| J::Null)),
+        ("reminderDays", Z::arr(Z::int(1.0, 90.0), 0, 2).def(|| J::Arr(vec![J::Num(3.0), J::Num(6.0)]))),
+        ("unpaidAction", Z::Enum(&["none", "cancel_refund", "cancel_keep"]).def(|| J::Str("none".into()))),
+        ("payWithinDays", Z::int(1.0, 90.0).def(|| J::Num(10.0))),
+        ("note", Z::trimmed(0, 500).nullable().def(|| J::Null)),
+    ]);
+    // `raw ?? {}`: a missing or JSON-null blob is the empty object.
+    let input = match raw {
+        None | Some(Json::Null) => J::obj(),
+        Some(v) => J::from_value(v),
+    };
+    match schema.parse(Some(&input)) {
+        Ok(Some(out)) => (
+            out.get("unpaidAction").and_then(J::as_str).unwrap_or("none").to_string(),
+            out.get("payWithinDays").and_then(J::as_f64).unwrap_or(10.0),
+        ),
+        _ => ("none".into(), 10.0),
+    }
+}
+
+/// `balanceData(order, settings)`: what a deposit pre-order (or an order an edit left owing)
+/// still owes; None on other orders.
+fn balance_data(
+    status: &str,
+    total: i32,
+    deposit: Option<i32>,
+    due: Option<i32>,
+    paid_at: Option<DateTime<Utc>>,
+    requested_at: Option<DateTime<Utc>>,
+    preorder: Option<&Json>,
+) -> Option<Json> {
+    let owed = if status == "cancelled" || status == "draft" || paid_at.is_some() { 0 } else { due.unwrap_or(0).max(0) as i64 };
+    let mut b = Map::new();
+    b.insert("dueLabel".into(), json!(format_inr(owed)));
+    b.insert("depositLabel".into(), json!(format_inr(total as i64 - owed)));
+    if deposit.is_none() {
+        if due.is_none() && paid_at.is_none() {
+            return None;
+        }
+        b.insert("kind".into(), json!("edit"));
+        return Some(Json::Object(b));
+    }
+    let (action, within) = preorder_settings(preorder);
+    if let Some(req) = requested_at.filter(|_| action != "none") {
+        let pay_by = req + Duration::milliseconds((within * 86_400_000.0) as i64);
+        b.insert("payByLabel".into(), json!(medium_date(pay_by)));
+    }
+    b.insert("depositNonRefundable".into(), json!(action == "cancel_keep"));
+    Some(Json::Object(b))
 }
 
 /// `spendableStoreCredit(ctx, customerId, now)`.
@@ -806,9 +909,6 @@ pub struct NotifyInput {
 /// `deliverNotification(ctx, { orderId, template }, opts)` for the ported templates.
 pub async fn deliver_notification(tx: &Transaction<'_>, deps: &Deps<'_>, store: Uuid, input: &NotifyInput) -> anyhow::Result<Vec<DeliveryResult>> {
     let template = input.template.as_str();
-    if NOT_PORTED_TEMPLATES.contains(&template) {
-        anyhow::bail!("template {template} is not ported to worker-rs");
-    }
     let srow = tx.query_opt("select notifications, apps, name, contact_email from store where id = $1", &[&store]).await?;
     let notifications: Option<Json> = srow.as_ref().and_then(|r| r.get(0));
     let apps: Option<Json> = srow.as_ref().and_then(|r| r.get(1));
@@ -850,6 +950,42 @@ pub async fn deliver_notification(tx: &Transaction<'_>, deps: &Deps<'_>, store: 
         _ => {}
     }
     let mut action_url: Option<String> = None;
+    let secret_str = secret.as_deref().unwrap_or("");
+    let (balance_due, balance_paid_at): (Option<i32>, Option<DateTime<Utc>>) = {
+        let r = tx.query_one("select balance_due_paise, balance_paid_at from \"order\" where id = $1", &[&input.order]).await?;
+        (r.get(0), r.get(1))
+    };
+    let open_checkout_draft = status == "draft" && draft_source.as_deref() == Some("checkout") && draft_expired.is_none();
+    // `balanceOwed`: nothing to ask for once paid, cancelled, a draft or never a deposit order.
+    if template == "balance_request" || template == "balance_reminder" {
+        let owed = if status == "cancelled" || status == "draft" || balance_paid_at.is_some() { 0 } else { balance_due.unwrap_or(0).max(0) };
+        if owed <= 0 {
+            return Ok(vec![]);
+        }
+        if let Some(base) = &storefront {
+            action_url = Some(balance_url(input.order, secret_str, base, now_ms));
+        }
+    }
+    // `draftInvoiceLink`: a shopper's checkout draft pays on its own order page (and only while
+    // it waits); a staff draft on the signed invoice page.
+    let mut invoice_from_checkout = false;
+    if template == "draft_invoice" {
+        invoice_from_checkout = draft_source.as_deref() == Some("checkout");
+        if invoice_from_checkout {
+            if !open_checkout_draft {
+                return Ok(vec![]);
+            }
+            let number: i32 = tx.query_one("select number from \"order\" where id = $1", &[&input.order]).await?.get(0);
+            if let Some(base) = &storefront {
+                action_url = Some(thank_you_url(input.order, number, secret_str, base, now_ms));
+            }
+        } else if let Some(base) = &storefront {
+            action_url = Some(invoice_url(input.order, secret_str, base, now_ms));
+        }
+    }
+    if template == "transfer_requested" && !open_checkout_draft {
+        return Ok(vec![]);
+    }
     let tracking = if template == "shipping_update" { tracking_update_data(tx, input.order, input.shipment_id).await? } else { None };
     if template == "shipping_update" && tracking.is_none() {
         return Ok(vec![]);
@@ -877,6 +1013,25 @@ pub async fn deliver_notification(tx: &Transaction<'_>, deps: &Deps<'_>, store: 
         return Ok(vec![]);
     }
     let credit = store_credit_data(tx, template, input.order, now).await?;
+    // `merchantNotice`: the merchant's own email, while the order still waits unpaid.
+    let mut merchant: Option<(String, String)> = None;
+    if template == "unpaid_cancel_notice" {
+        let s = tx.query_one("select contact_email, payments from store where id = $1", &[&store]).await?;
+        let (email, payments): (Option<String>, Option<Json>) = (s.get(0), s.get(1));
+        let o = tx.query_one("select placed_at, unpaid_cancel_notice_at from \"order\" where id = $1", &[&input.order]).await?;
+        let (placed, notice): (DateTime<Utc>, Option<DateTime<Utc>>) = (o.get(0), o.get(1));
+        let Some(email) = email.filter(|e| !e.is_empty()) else { return Ok(vec![]) };
+        if status != "open" || paid_at.is_some() {
+            return Ok(vec![]);
+        }
+        // `manualCancelAt(hours, o)`: the later of the window and the notice's own wait.
+        let hours = crate::payment_settings::manual_cancel_hours(payments.as_ref());
+        let by_window = placed.timestamp_millis() as f64 + hours * HOUR_MS as f64;
+        let notice_hours = if hours < 24.0 { hours / 2.0 } else { 12.0 };
+        let by_notice = notice.map_or(0.0, |n| n.timestamp_millis() as f64 + notice_hours * HOUR_MS as f64);
+        let at = chrono::TimeZone::timestamp_millis_opt(&Utc, by_window.max(by_notice) as i64).unwrap();
+        merchant = Some((email, medium_date_time(at)));
+    }
     let mut channels = store_channels(tx, store, &store_name, notifications.as_ref(), contact).await?;
     // `codConfirmDelivery`: the confirm link by WhatsApp when the store has it and the order a
     // phone, email otherwise; nothing once the order no longer waits for an answer.
@@ -910,6 +1065,13 @@ pub async fn deliver_notification(tx: &Transaction<'_>, deps: &Deps<'_>, store: 
     if let Some(t) = tracking {
         spread(&mut data, t);
     }
+    if let Some((_, deadline)) = &merchant {
+        data.insert("deadlineLabel".into(), json!(deadline));
+    }
+    // A draft invoice sent again is a reminder, and says so; a checkout draft always is one.
+    if template == "draft_invoice" && (invoice_from_checkout || already.iter().any(|r| r.get::<_, String>(1) == "sent")) {
+        data.insert("reminder".into(), json!(true));
+    }
     if let Some(c) = &input.custom {
         data.insert("custom".into(), c.clone());
     }
@@ -927,7 +1089,15 @@ pub async fn deliver_notification(tx: &Transaction<'_>, deps: &Deps<'_>, store: 
         if input.requires.as_deref().is_some_and(|r| r != requires) {
             continue;
         }
-        let to = if channel.is_email() { built.email.as_deref() } else { built.phone.as_deref() };
+        // Merchant messages go by email only, to the store's contact address.
+        if merchant.is_some() && !channel.is_email() {
+            continue;
+        }
+        let to = match &merchant {
+            Some((email, _)) => Some(email.as_str()),
+            None if channel.is_email() => built.email.as_deref(),
+            None => built.phone.as_deref(),
+        };
         let Some(to) = to.filter(|t| !t.is_empty()) else { continue };
         if sent.iter().any(|s| s == channel.id()) {
             continue;
@@ -966,6 +1136,14 @@ mod tests {
         assert_eq!(format_inr(-5), "-₹0.05");
         assert_eq!(js_num(2.5), "2.5");
         assert_eq!(js_num(9.0), "9");
+        assert_eq!(medium_date_time(at("2026-12-25T07:30:00Z")), "25 Dec 2026, 1:00 pm");
+        assert_eq!(medium_date_time(at("2026-01-10T18:30:00Z")), "11 Jan 2026, 12:00 am");
+        assert_eq!(medium_date_time(at("2026-09-10T06:30:00Z")), "10 Sept 2026, 12:00 pm");
+        assert_eq!(medium_date_time(at("2026-12-25T00:05:00Z")), "25 Dec 2026, 5:35 am");
+        assert_eq!(medium_date(at("2026-09-04T20:00:00Z")), "5 Sept 2026");
+        assert_eq!(preorder_settings(None), ("none".to_string(), 10.0));
+        assert_eq!(preorder_settings(Some(&serde_json::json!({"unpaidAction": "cancel_keep", "payWithinDays": 5}))), ("cancel_keep".to_string(), 5.0));
+        assert_eq!(preorder_settings(Some(&serde_json::json!({"unpaidAction": "cancel_keep", "reminderDays": [1, 2, 3]}))), ("none".to_string(), 10.0));
         let _ = Utc.timestamp_millis_opt(0);
     }
 }

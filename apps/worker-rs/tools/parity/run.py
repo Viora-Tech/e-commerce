@@ -585,6 +585,23 @@ def notify_extra_fixtures():
         o("n8", S8, email="cod8@wrs.test", phone="9876500018", cod_verification="pending"),
         o("n9", S8, email="cod9@wrs.test", cod_verification="confirmed"),
     ]))
+    # Balance asks, draft invoices, transfers and the merchant's unpaid-cancel notice.
+    # n10 (S8): a deposit pre-order with a balance owed. n11 (S8): a staff draft; n12 the same with
+    # its invoice already sent once; n14: a checkout draft that expired. n13 / n15 (S6, which
+    # cancels unpaid transfers after 10 hours): open unpaid UPI orders, n13 already noticed.
+    sql.append(f"update store set payments = {lit({'manualCancelAfterHours': 10})} where id = '{S6}';")
+    sql.append(f"update store set preorder = {lit({'unpaidAction': 'cancel_keep', 'payWithinDays': 7})} where id = '{S5}';")
+    sql.append(insert("order", [
+        o("n10", S8, email="dep@wrs.test", phone="9876500020", payment_method="razorpay", checkout_paid_at=ago(3), deposit_paise=50000, balance_due_paise=250000, total_paise=300000),
+        o("n16", S5, email="dep16@wrs.test", payment_method="razorpay", checkout_paid_at=ago(3), deposit_paise=20000, balance_due_paise=80000, balance_requested_at="2026-08-29T20:00:00+00:00"),
+        o("n17", S8, email="edit17@wrs.test", payment_method="razorpay", checkout_paid_at=ago(3), balance_due_paise=5000),
+        o("n11", S8, status="draft", number=-58, draft_number=58, draft_source="staff", email="staff-draft@wrs.test", payment_method="manual"),
+        o("n12", S8, status="draft", number=-59, draft_number=59, draft_source="staff", email="again@wrs.test", payment_method="manual"),
+        o("n14", S8, status="draft", number=-60, draft_number=60, draft_source="checkout", email="gone@wrs.test", payment_method="razorpay", draft_expired_at=ago(1)),
+        o("n13", S6, email="upi13@wrs.test", payment_method="manual", placed_at=ago(0, 30), unpaid_cancel_notice_at=ago(0, 2)),
+        o("n15", S6, email="upi15@wrs.test", payment_method="manual", placed_at="2026-12-20T03:10:00+00:00"),
+    ]))
+    sql.append(insert("notification", [{"id": u("n12-sent"), "store_id": S8, "order_id": u("n12"), "channel": "platform_email", "template": "draft_invoice", "to": "again@wrs.test", "status": "sent"}]))
     sql.append(insert("order_line", [
         {"id": u("l7"), "store_id": S5, "order_id": u("n7"), "variant_id": u("var-x"), "title": "Keycaps", "variant_title": "Blue", "quantity": 1, "unit_price_paise": 100000},
         {"id": u("l8"), "store_id": S8, "order_id": u("n8"), "variant_id": u("var-a"), "title": "ATK A9 Mouse", "variant_title": "Blue", "quantity": 1, "unit_price_paise": 100000},
@@ -1022,10 +1039,23 @@ NOTIFY = {
     "notify:o24:cod_confirm": (S8, {"orderId": u("n8"), "template": "cod_confirm"}),
     "notify:o25:cod_confirm": (S8, {"orderId": u("n9"), "template": "cod_confirm"}),
     "notify:o26:return_approved": (S8, {"orderId": u("n1"), "template": "return_approved", "returnId": u("ret-1")}),
+    "notify:o27:balance_request": (S8, {"orderId": u("n10"), "template": "balance_request"}),
+    "notify:o28:balance_reminder": (S8, {"orderId": u("n1"), "template": "balance_reminder"}),
+    "notify:o29:draft_invoice": (S8, {"orderId": u("n5"), "template": "draft_invoice"}),
+    "notify:o30:draft_invoice": (S8, {"orderId": u("n11"), "template": "draft_invoice"}),
+    "notify:o31:draft_invoice": (S8, {"orderId": u("n12"), "template": "draft_invoice", "resend": True}),
+    "notify:o32:draft_invoice": (S8, {"orderId": u("n14"), "template": "draft_invoice"}),
+    "notify:o33:transfer_requested": (S8, {"orderId": u("n5"), "template": "transfer_requested"}),
+    "notify:o34:transfer_requested": (S8, {"orderId": u("n1"), "template": "transfer_requested"}),
+    "notify:o35:unpaid_cancel_notice": (S6, {"orderId": u("n13"), "template": "unpaid_cancel_notice"}),
+    "notify:o36:unpaid_cancel_notice": (S8, {"orderId": u("n2"), "template": "unpaid_cancel_notice"}),
+    "notify:o37:unpaid_cancel_notice": (S6, {"orderId": u("n15"), "template": "unpaid_cancel_notice"}),
+    "notify:o38:balance_reminder": (S5, {"orderId": u("n16"), "template": "balance_reminder"}),
+    "notify:o39:balance_request": (S8, {"orderId": u("n17"), "template": "balance_request"}),
 }
 ORDER_TOKEN = re.compile(r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(\d{13})\.([A-Za-z0-9_-]{43})")
 # Signed links by purpose and lifetime in years (the COD confirm link lives 7 days).
-TOKEN_PURPOSES = [("order-view", 9.9, 10.1), ("cod-confirm", 6.9 / 365, 7.1 / 365)]
+TOKEN_PURPOSES = [("order-view", 9.9, 10.1), ("cod-confirm", 6.9 / 365, 7.1 / 365), ("balance", 59.9 / 365, 60.1 / 365), ("draft-invoice", 29.9 / 365, 30.1 / 365)]
 
 
 def mask_tokens(text):

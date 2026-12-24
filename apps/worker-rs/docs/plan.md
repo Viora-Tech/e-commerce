@@ -79,9 +79,8 @@ rollouts-tick, return / claim / refund / shipping-update / COD-confirm order mes
 1. Per-store fairness in `src/bull` (design below, about a day with the harness), then the
    queue-level move, so the notifications and back-in-stock consumers can run in Rust.
 2. automations-tick with the workflow engine (several days).
-3. The refused order messages left: balance asks, draft invoice, transfer requested, the
-   unpaid-cancel notice (half a day), and the Affiliates / GST invoices email extras (they run in
-   the TS plugin host; a day or more).
+3. The Affiliates / GST invoices email extras for order messages (they run in the TS plugin
+   host; a day or more). Every order template itself is ported (25 Dec).
 4. loyalty-points (the v2 engine, 3-4k lines of TS).
 5. Class C polls (payment-fees, courier-charges, refund-sync, fx-rates, shipping-tracker) against
    fake gateways.
