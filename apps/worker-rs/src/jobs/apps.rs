@@ -254,3 +254,20 @@ mod tests {
         assert_eq!(post_status_from(&s(&[]), "draft"), "draft");
     }
 }
+
+/// `appSettingsOf(parseAppsSettings(raw), id) ?? {}`: one app's stored settings entry, `{}` when
+/// store.apps does not parse, the entry is missing, or it is null.
+pub fn app_entry(apps: Option<&Json>, id: &str) -> Json {
+    let ok = match apps {
+        Some(Json::Object(o)) => {
+            o.get("settings").is_none_or(Json::is_object)
+                && o.get("installed").is_none_or(|i| i.as_array().is_some_and(|a| a.iter().all(|x| x.as_str().is_some_and(|s| !s.is_empty()))))
+        }
+        _ => false,
+    };
+    let raw = if ok { apps.and_then(|a| a.get("settings")).and_then(|s| s.get(id)).cloned() } else { None };
+    match raw {
+        None | Some(Json::Null) => json!({}),
+        Some(v) => v,
+    }
+}

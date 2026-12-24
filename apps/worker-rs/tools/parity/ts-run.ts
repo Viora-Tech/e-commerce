@@ -127,6 +127,8 @@ const sweeps: Record<string, () => Promise<unknown>> = {
       report: () => undefined,
     }).run()
   },
+  'review-requests': async () =>
+    (await import('../../../worker/src/reviews.ts')).createReviewRequestSweep(db).run(),
   'affiliate-commissions': async () =>
     (await import('../../../worker/src/affiliates.ts')).createAffiliateCommissionSweep(db).run(),
   'search-console-sweep': async () => {

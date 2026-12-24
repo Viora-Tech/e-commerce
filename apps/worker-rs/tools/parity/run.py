@@ -217,6 +217,7 @@ def fixtures():
     sql.append(emails_stopped_fixtures())
     sql.append(deliver_fixtures())
     sql.append(channel_fixtures())
+    sql.append(review_fixtures())
     # Fixtures skip foreign keys and triggers (replica role) so each table can be seeded alone.
     return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
 
@@ -386,6 +387,30 @@ def channel_fixtures():
     ])
 
 
+def review_fixtures():
+    """Review requests. S5 (Reviews app, default settings): two products of one order due (one
+    outbox row), another order due, one too old (over 30 days), one not yet due, one reviewed,
+    one opted out, one reminder due (sent 6 days ago), one not yet (2 days), one too old for a
+    reminder. S6: settings with one bad field (every default applies: reminders on). S7: requests
+    switched off. S4: rows but no Reviews app (skipped)."""
+    sql = [
+        f"update store set apps = {lit({'installed': ['reviews'], 'settings': {'reviews': {'requestEmail': {'daysAfterDelivery': 3}}}})} where id = '{S5}';",
+        f"update store set apps = {lit({'installed': ['reviews'], 'settings': {'reviews': {'requestEmail': {'enabled': False, 'reminderDays': 0}, 'maxPerDay': 0}}})} where id = '{S6}';",
+        f"update store set apps = {lit({'installed': ['reviews'], 'settings': {'reviews': {'requestEmail': {'enabled': False}}}})} where id = '{S7}';",
+    ]
+    rq = lambda k, s, order, due, **kw: {"id": u(k), "store_id": s, "order_id": u(order), "product_id": u("p-" + k), "email": "r@wrs.test", "due_at": due, **kw}
+    sql.append(insert("review_request", [
+        rq("rq-a1", S5, "rv-o1", ago(1)), rq("rq-a2", S5, "rv-o1", ago(hours=2)), rq("rq-b", S5, "rv-o2", ago(3)),
+        rq("rq-stale", S5, "rv-o3", ago(40)), rq("rq-future", S5, "rv-o4", ago(-2)),
+        rq("rq-reviewed", S5, "rv-o5", ago(1), reviewed_at=ago(hours=5)), rq("rq-optout", S5, "rv-o6", ago(1), opted_out_at=ago(hours=5)),
+        rq("rq-remind", S5, "rv-o7", ago(10), sent_at=ago(6)), rq("rq-remind-wait", S5, "rv-o8", ago(5), sent_at=ago(2)),
+        rq("rq-remind-stale", S5, "rv-o9", ago(60), sent_at=ago(40)), rq("rq-reminded", S5, "rv-o10", ago(20), sent_at=ago(15), reminder_sent_at=ago(9)),
+        rq("rq-s6-due", S6, "rv-o11", ago(1)), rq("rq-s6-remind", S6, "rv-o12", ago(9), sent_at=ago(7)),
+        rq("rq-s7-due", S7, "rv-o13", ago(1)), rq("rq-s4-due", S4, "rv-o14", ago(1)),
+    ]))
+    return "\n".join(sql)
+
+
 # Message deliveries: (store, template, recipient, sample data from TS's sampleTemplateDataByTemplate).
 DELIVER = {
     "deliver:d1:order_placed": (S1, {"email": "buyer@wrs.test"}),
@@ -551,6 +576,10 @@ TABLES = {
         ("outbox_event", "select store_id, type, payload, dispatched_at, created_at from outbox_event order by store_id, type, payload::text"),
     ],
     "search-console-sweep": ["store"],
+    "review-requests": [
+        "review_request",
+        ("outbox_event", "select store_id, type, payload, dispatched_at, created_at from outbox_event order by store_id, type, payload::text"),
+    ],
     "social-due-posts": ["social_post", "social_post_target"],
     "indexnow": ["store", "product"],
     "media-video-backfill": ["media"],

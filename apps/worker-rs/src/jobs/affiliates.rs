@@ -65,14 +65,14 @@ pub fn financial_year_start(at: DateTime<Utc>) -> DateTime<Utc> {
 
 // ---- parseAffiliateSettings: the zod schema's rules ------------------------------------------
 
-fn js_len(s: &str) -> usize {
+pub(crate) fn js_len(s: &str) -> usize {
     s.encode_utf16().count()
 }
 /// JS `String.prototype.trim` (Unicode white space plus the BOM).
-fn js_trim(s: &str) -> &str {
+pub(crate) fn js_trim(s: &str) -> &str {
     s.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
 }
-fn int_in(v: &Json, lo: i64, hi: i64) -> bool {
+pub(crate) fn int_in(v: &Json, lo: i64, hi: i64) -> bool {
     match v.as_f64() {
         Some(f) if f.fract() == 0.0 && f.abs() <= 9_007_199_254_740_991.0 => (f as i64) >= lo && (f as i64) <= hi,
         _ => false,
@@ -100,30 +100,30 @@ fn is_uuid(v: &Json) -> bool {
     }
     true
 }
-fn one_of(v: &Json, options: &[&str]) -> bool {
+pub(crate) fn one_of(v: &Json, options: &[&str]) -> bool {
     v.as_str().is_some_and(|s| options.contains(&s))
 }
 /// A string field: `trim` first when the schema trims, then the length rules.
-fn string(v: &Json, trim: bool, min: usize, max: usize) -> bool {
+pub(crate) fn string(v: &Json, trim: bool, min: usize, max: usize) -> bool {
     let Some(s) = v.as_str() else { return false };
     let s = if trim { js_trim(s) } else { s };
     let n = js_len(s);
     n >= min && n <= max
 }
 /// An optional field (zod `.default(..)`): absent is fine, present must pass.
-fn opt(o: &Map<String, Json>, k: &str, ok: impl Fn(&Json) -> bool) -> bool {
+pub(crate) fn opt(o: &Map<String, Json>, k: &str, ok: impl Fn(&Json) -> bool) -> bool {
     o.get(k).is_none_or(ok)
 }
-fn req(o: &Map<String, Json>, k: &str, ok: impl Fn(&Json) -> bool) -> bool {
+pub(crate) fn req(o: &Map<String, Json>, k: &str, ok: impl Fn(&Json) -> bool) -> bool {
     o.get(k).is_some_and(ok)
 }
-fn obj(v: &Json, ok: impl Fn(&Map<String, Json>) -> bool) -> bool {
+pub(crate) fn obj(v: &Json, ok: impl Fn(&Map<String, Json>) -> bool) -> bool {
     v.as_object().is_some_and(ok)
 }
-fn arr(v: &Json, max: usize, ok: impl Fn(&Json) -> bool) -> bool {
+pub(crate) fn arr(v: &Json, max: usize, ok: impl Fn(&Json) -> bool) -> bool {
     v.as_array().is_some_and(|a| a.len() <= max && a.iter().all(ok))
 }
-fn bool_(v: &Json) -> bool {
+pub(crate) fn bool_(v: &Json) -> bool {
     v.is_boolean()
 }
 /// `CommissionRuleSchema` (discriminated on `type`).
