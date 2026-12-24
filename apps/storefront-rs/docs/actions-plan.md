@@ -2,15 +2,18 @@
 
 Status 24 Dec 2026 (evening): cart writes, Quantity breaks adds, the discount engine with code
 apply and `markDisplaced`, the attribution / visitor cookies on adds, Buy it now and checkout
-session carts, and the first checkout steps (contact capture, GST preview, gift card check) are ported and
-checked against the TypeScript core; the delivery quote, payment fees, store credit and placing
-orders are NOT ported. Payment gateway webhooks (Razorpay incl. UPI QR, Velocity, Cashfree,
+session carts, and the checkout steps before the order (contact capture, GST preview, gift card
+check, store credit balance, the checkout summary with payment fees, and the Delivery options
+engine as pure code) are ported and checked against the TypeScript core; the database side of
+the delivery quote (zone rates, cart parcels, cached courier answers, the Redis snapshot) and
+placing orders are NOT ported. Payment gateway webhooks (Razorpay incl. UPI QR, Velocity, Cashfree,
 Decentro; Snapmint checked then handed over) and courier tracking webhooks are ported with their
 database effects (see "Webhooks" below). Everything here is **off**:
 nothing forwards to `/rs/actions/*`, and Next keeps answering every shopper action.
 
 Code: `src/actions/` (`mod.rs` routes, `cart.rs`, `deals.rs`, `preorder.rs`, `tier.rs`,
-`discounts.rs`, `visitor.rs`, `checkout/` (`mod.rs`, `gst.rs`), `webhooks.rs`, `db.rs` write
+`discounts.rs`, `visitor.rs`, `checkout/` (`mod.rs`, `gst.rs`, `summary.rs`, `store_credit.rs`),
+`delivery/` (the Delivery options engine), `webhooks.rs`, `db.rs` write
 transaction). Harness: `tools/actions_parity/`.
 
 ## What is ported
@@ -23,6 +26,9 @@ transaction). Harness: `tools/actions_parity/`.
 | `POST /rs/actions/discount/remove` | `removeDiscountAction` | On the checkout's cart (`checkoutCartId`: `wc_buy_now`, signed `wc_checkout`, `wc_cart`) |
 | `POST /rs/actions/checkout/contact` `{email?, phone?, name?}` | `captureContactAction` → `captureCartContact` | Trimmed, email lower-cased, blanks to null, open carts only; 500 for a field that is not text |
 | `POST /rs/actions/checkout/gift-card` `{code}` | `checkGiftCardAction` → `findRedeemableGiftCard` | `{ok:true, card:{code, lastCharacters, balancePaise}}` or `{ok:false, reason}` (`not_found`, `disabled`, `expired` by the store's own date, `empty`, `not_allowed`, `rate_limited` at 10 a minute per IP) |
+| `POST /rs/actions/checkout/store-credit` `{}` | checkout page `storeCreditOf(...).balancePaise` | `{balancePaise}` for the `wc_customer` session's shopper (`customerForSession`: expired, erased, no email or phone → 0) less dated credit past its day not swept yet (`spendableStoreCredit`, ledger replayed soonest-expiry first); guest 0 |
+| `POST /rs/actions/checkout/summary` `{...checkoutTotals input}` | `checkoutTotals` (storefront `lib/checkout-preview.ts`) | The summary as one answer: ways to pay in order, hidden methods, payment fee / discount per method (a rate's own COD fee replaces the store's), COD shipping price, gift cards then store credit, deposits, COD decision and note, minimum order shortfall, money text in en-IN |
+| (engine, no route yet) `actions::delivery::resolve`, `parcels::resolve_parcels`, `shown_prices` | `resolveDeliveryOptions`, `resolveParcelDeliveries`, `shownPrices` (core `shipping/delivery-options`) | Route rules and rule pool, pick strategies (forced, default route, cheapest, fastest, ties, prefer carrier, direct within), rule prices (option / free / fixed, per courier, free above, packing), insurance (Delhivery Protect, route %, courier insurance tables), COD included / separate, courier list cards, split parcels, hide express not faster, backup option, delivery dates (cut-off, time zone, working days, holidays) |
 | `POST /rs/actions/checkout/gst` `{totalPaise, reductionPaise, stateCode}` | `checkoutGstAction` → `previewCartGst` | Per-line rates (variant, product, store), untaxed and gift card lines at 0, composition scheme, CGST/SGST vs IGST from the store address state; 60 a minute per IP |
 | `POST /rs/actions/quantity-breaks/add` | `addBreakAction` (`lib/quantity-break-actions.ts`) | `tierLines`, `addTierToCart` (all lines or none, `assertTierInStock`), `addDealExtras`, the Quantity breaks refusal words |
 | `POST /rs/actions/theme/cart-add` | `theme-actions/cart-add` (imported theme's `/cart/add(.js)`) | JSON or form, numeric theme ids (`resolveThemeVariantId`), Shopify's 422 shape, 303 + `wc_cart_refused` cookie for forms |
@@ -83,7 +89,14 @@ pre-order, campaign, sale-ended price, deal mark) must be equal.
   the gift back, combining code keeps the deal, customer-only code for another email / the right
   email / disabled), attribution touch / referral / paid touch newer than referral / junk / bad
   channel, visitor id open region / said no / EU no answer / EU yes / not a UUID, discovery adds.
-- **Checkout steps: 165 steps, 287 rows, 0 mismatches** (`checkout.parity.test.ts`): contact
+- **Delivery options engine: 11,000 generated cases, 0 mismatches** (`cargo test delivery`,
+  cases from `tools/actions_parity/gen_delivery.ts`, run by the TS engine itself; seeds 20261224
+  (3,000) and 7 (8,000)): 5,400+ cases with options, 4,600 courier list cards, 11,500 shown
+  prices, split parcels, backup options, forced routes. A corrupted case file is caught (3/3).
+- **Checkout summary: 20,000 generated cases, 0 mismatches** (`cargo test checkout_totals`,
+  cases from `gen_summary.ts` run from `apps/storefront`): all 8 COD note branches, 2,700 with a
+  payment fee / discount, 2,700 with store credit, 5,000 fully covered, 11,500 switched method.
+- **Checkout steps: 181 steps, 287 rows, 0 mismatches** (`checkout.parity.test.ts`): contact
   trims, blanks, non-text field, converted cart, Buy it now cart; GST with mixed rates, untaxed
   and gift card lines, 7 state spellings, discount spread, shipping on top, rounding halves,
   negative / junk input, 40 seeded random totals, composition on and broken, store rate 12 and 0,
@@ -165,12 +178,16 @@ deal keeps.
 1. **Leftovers of the cookie work**: rollout A/B add-to-cart (`noteAbAddToCart`), Inbox chat
    cart lines (`postChatCartLine`), opening a Buy it now cart (`openBuyNow` /
    `createBuyNowCart` and the checkout hand-off), discount segments. 2-3 days.
-2. **Checkout steps left** (contact, GST preview and gift card check are done): the delivery quote (Delivery
-   options engine: rule pool, courier pick, insurance, COD fee, split parcels, quote snapshot,
-   zone rates by profile; courier rate APIs faked as the TS tests fake them), payment method fees
-   and discounts, the store credit balance at checkout (signed-in shopper), the checkout summary as one
-   answer (`cartDiscountView` incl. contact-aware resolve and nudges). 2-3 weeks; the delivery
-   engine is most of it.
+2. **Checkout steps left** (contact, GST, gift card, store credit, summary with payment fees and
+   the Delivery options engine are done): the database side of the delivery quote —
+   `checkoutDelivery` (`activeDeliveryConfig`, shipping policy, `cartParcelFor` /
+   `cartItemFacts` / `cartDeliveryParcels`), zone rates by profile (`quoteCartShipping`,
+   `quoteProfileLines`, local delivery / pickup, courier-calculated abroad), the courier answers
+   (`gatherProviderAnswers`: Redis cache + courier adapters, faked HTTP), and the quote snapshot
+   in Dragonfly (`{shipping}:delivery-snapshot:<store>:<quote>`, 30 min) with a route that
+   returns the quote; the stored payment methods per gateway (`storeCheckoutMethods`, needs
+   the app registry and secret decrypt) feeding the summary; `cartDiscountView` (contact-aware
+   resolve, `code_rejected`, nudges). About 1.5-2 weeks.
 3. **placeOrder end to end** (`order/place-order*.ts` and its workflow steps: cart lock and
    replay, market enforcement, duplicate checks, COD risk, routing and stock reservation across
    locations, order and line rows, parcels, tenders, payment attempt, outbox events,
@@ -182,4 +199,4 @@ deal keeps.
    status API confirm and courier `track()` + `applyTracking` (both call partner APIs: port with
    faked HTTP), unpaid expiry. 1-2 weeks after item 3.
 
-Honest total for what is left with parity at the same bar: about 2-2.5 months of focused work.
+Honest total for what is left with parity at the same bar: about 2 months of focused work.
