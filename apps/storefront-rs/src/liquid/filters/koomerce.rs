@@ -51,7 +51,10 @@ fn kdate(ctx: &mut Context, v: Value, a: &Args) -> Result<Value> {
     let fmt = a.named("format").filter(|x| !x.is_nil()).or_else(|| a.positional().into_iter().next().filter(|x| !x.is_nil()));
     let fmt = ks(&fmt.unwrap_or_default());
     let fmt = named_format(&fmt).to_string();
-    // `'now' | date` reads the clock (a cache keeps that output briefly; TODO: tell the runtime).
+    // `'now' | date` reads the clock: a cache keeps that output only briefly (`noteClockRead`).
+    if matches!(v.as_str(), Some("now" | "today")) {
+        ctx.clock_read = true;
+    }
     date::date(ctx, &v, &Value::from(fmt))
 }
 

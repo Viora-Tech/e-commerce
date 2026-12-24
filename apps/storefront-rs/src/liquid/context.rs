@@ -28,6 +28,12 @@ pub struct Context<'e> {
     /// Per-request data for Shopify filters and tags (locale, money format, asset URLs, hooks):
     /// the Rust side of `_rt` in `engine.ts`. Each extension downcasts to its own type.
     pub runtime: Option<Arc<dyn Any + Send + Sync>>,
+    /// The render read the clock (`'now' | date`): a cache keeps its output only briefly
+    /// (TS `LiquidRuntime.onClock`).
+    pub clock_read: bool,
+    /// Font handles `font_face`/`font_url` asked for, first use first (TS `LiquidRuntime.fonts`);
+    /// the layout loads them.
+    pub fonts: Vec<String>,
 }
 
 /// Nesting cap for `render`/`include` (LiquidJS has none and overflows the stack).
@@ -49,6 +55,8 @@ impl<'e> Context<'e> {
             depth: 0,
             stub_hits: BTreeSet::new(),
             runtime: None,
+            clock_read: false,
+            fonts: Vec::new(),
         }
     }
 

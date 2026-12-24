@@ -99,6 +99,11 @@ pub trait Drop: Send + Sync + 'static {
     fn keys(&self) -> Vec<Arc<str>> {
         Vec::new()
     }
+    /// `String(drop)` (JavaScript `toString()`): `None` prints `[object Object]`. Colours,
+    /// images and a few others override it in TS.
+    fn to_js_string(&self) -> Option<String> {
+        None
+    }
     fn as_any(&self) -> &dyn Any;
 }
 
@@ -216,10 +221,8 @@ pub fn js_string(v: &Value) -> String {
             .map(|x| if x.is_nil() { String::new() } else { js_string(x) })
             .collect::<Vec<_>>()
             .join(","),
-        Value::Drop(d) => match d.value_of() {
-            // `String(drop)` calls toString, not valueOf: a plain object prints its tag.
-            Some(_) | None => "[object Object]".into(),
-        },
+        // `String(drop)` calls toString, not valueOf: a plain object prints its tag.
+        Value::Drop(d) => d.to_js_string().unwrap_or_else(|| "[object Object]".into()),
         Value::Object(_) | Value::Lit(_) => "[object Object]".into(),
     }
 }

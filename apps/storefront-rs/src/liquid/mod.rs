@@ -39,6 +39,7 @@
 //! - Not ported yet: `liquid/TODO.md`. Stubs record hits in `Rendered::stub_hits`.
 
 pub mod context;
+pub mod drops;
 pub mod engine;
 pub mod error;
 pub mod expr;
