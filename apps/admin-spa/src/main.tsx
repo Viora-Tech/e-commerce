@@ -1,6 +1,7 @@
 import { RouterProvider } from '@tanstack/react-router'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import './fonts/fonts.css'
 import './styles.css'
 import { addTranslations } from '@/lib/copy'
 import { spaHi } from './data/hi/spa'

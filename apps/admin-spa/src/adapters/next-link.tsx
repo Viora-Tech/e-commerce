@@ -1,5 +1,5 @@
-import { Link as RouterLink } from '@tanstack/react-router'
 import { parseSearch } from '@spa/lib/search-params'
+import { Link as RouterLink } from '@tanstack/react-router'
 import type { AnchorHTMLAttributes, Ref } from 'react'
 
 type Href = string | { pathname?: string; query?: Record<string, string>; hash?: string }

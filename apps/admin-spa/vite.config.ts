@@ -31,6 +31,8 @@ export default defineConfig(({ mode }) => ({
       { find: /^next\/image$/, replacement: adapter('next-image.tsx') },
       { find: /^next\/dynamic$/, replacement: adapter('next-dynamic.tsx') },
       { find: /^server-only$/, replacement: adapter('server-only.ts') },
+      // Node built-ins some shared packages import at the top (see src/adapters/node).
+      { find: /^node:(http|https|zlib|crypto)$/, replacement: `${adapter('node')}/$1.ts` },
     ],
     // One copy of each, whichever app's file imports it (nuqs's context must match its adapter).
     dedupe: ['react', 'react-dom', 'nuqs', '@tanstack/react-router', '@tanstack/react-query'],

@@ -6,6 +6,19 @@
     <meta name="robots" content="noindex, nofollow" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <title>Admin</title>
+    <!-- next-themes' no-flash step, before the first paint: light, dark or the system's. -->
+    <script>
+      ;(() => {
+        const root = document.documentElement
+        let dark = false
+        try {
+          const t = localStorage.getItem('theme') || 'system'
+          dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
+        } catch {}
+        root.classList.add(dark ? 'dark' : 'light')
+        root.style.colorScheme = dark ? 'dark' : 'light'
+      })()
+    </script>
   </head>
   <body class="min-h-svh bg-sidebar font-sans text-body text-foreground antialiased">
     <div id="root"></div>

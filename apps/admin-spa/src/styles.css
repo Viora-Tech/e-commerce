@@ -6,9 +6,9 @@
 @source "../../admin/src";
 @source "./";
 
-/* Fonts the Next admin gets from next/font: same families and variables. */
+/* The variables next/font sets on <html> in the Next admin: same families and fallbacks. */
 :root {
-  --font-primary: "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-devanagari: "Noto Sans Devanagari";
-  --font-mono-code: "Geist Mono", ui-monospace, monospace;
+  --font-primary: "Plus Jakarta Sans", "Plus Jakarta Sans Fallback", system-ui, sans-serif;
+  --font-devanagari: "Noto Sans Devanagari", "Noto Sans Devanagari Fallback";
+  --font-mono-code: "Geist Mono", "Geist Mono Fallback", ui-monospace, monospace;
 }

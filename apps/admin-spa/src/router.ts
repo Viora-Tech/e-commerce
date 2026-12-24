@@ -12,6 +12,8 @@ export const router = createRouter({
   context: { queryClient },
   defaultPreloadStaleTime: 0,
   defaultPreload: 'intent',
+  // A loading shape shows only when a page takes longer than this (no flash on fast loads).
+  defaultPendingMs: 300,
   scrollRestoration: true,
   parseSearch,
   stringifySearch,
