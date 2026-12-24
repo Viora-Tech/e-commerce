@@ -128,6 +128,67 @@ const rs = await scenario('{rstest}-rs', async () => {
   }
 })
 
+/**
+ * Stalled-job recovery: a consumer takes a job and dies without finishing it (manual
+ * `getNextJob`, no lock renewal, 1 s lock). The next worker's stalled check (every 1 s here)
+ * must put it back and run it (maxStalledCount 1) or fail it for good (maxStalledCount 0).
+ */
+async function stalled(queueName: string, maxStalled: number, start: () => Promise<() => Promise<void>>) {
+  const conn = new IORedis(url, { maxRetriesPerRequest: null })
+  const q = new Queue(queueName, { connection: conn })
+  await q.obliterate({ force: true }).catch(() => undefined)
+  await q.add('stall-me', { s: 1 }, { attempts: 2, backoff: 100 })
+  const crashConn = new IORedis(url, { maxRetriesPerRequest: null })
+  const crasher = new Worker(queueName, null, { connection: crashConn, lockDuration: 1000, autorun: false })
+  const taken = await crasher.getNextJob('crashed-token')
+  // Gone without finishing the job or renewing its lock (a killed process).
+  await crasher.close(true)
+  crashConn.disconnect()
+  const stop = await start()
+  await sleep(4500)
+  await stop()
+  const jobs = [...(await q.getJobs(['completed'])), ...(await q.getJobs(['failed'])), ...(await q.getJobs(['wait', 'active']))]
+  const out: Record<string, unknown> = { taken: taken?.name, maxStalled, counts: await q.getJobCounts('completed', 'failed', 'wait', 'active') }
+  for (const j of jobs) {
+    const h = await conn.hgetall(`bull:${queueName}:${j.id}`)
+    const masked: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(h)) {
+      if (['timestamp', 'processedOn', 'finishedOn', 'pb'].includes(k)) masked[k] = '<t>'
+      else if (k === 'stacktrace') masked[k] = JSON.parse(v).length
+      else masked[k] = v
+    }
+    out[j.name] = masked
+  }
+  await q.obliterate({ force: true }).catch(() => undefined)
+  await q.close()
+  conn.disconnect()
+  return out
+}
+
+const stalledRuns: [string, unknown, unknown][] = []
+for (const max of [1, 0]) {
+  const tsOut = await stalled('{rstest}-stall-ts', max, async () => {
+    const conn = new IORedis(url, { maxRetriesPerRequest: null })
+    const w = new Worker('{rstest}-stall-ts', tsProcessor, { connection: conn, stalledInterval: 1000, maxStalledCount: max, ...KEEP })
+    return async () => {
+      await w.close()
+      conn.disconnect()
+    }
+  })
+  const rsOut = await stalled('{rstest}-stall-rs', max, async () => {
+    const proc = Bun.spawn([exe, 'test-queue', '{rstest}-stall-rs'], {
+      env: { ...process.env, REDIS_URL: url, STALLED_INTERVAL: '1000', MAX_STALLED_COUNT: String(max) },
+      stdout: 'ignore',
+      stderr: 'ignore',
+    })
+    return async () => {
+      proc.kill()
+      await proc.exited
+    }
+  })
+  stalledRuns.push([`maxStalledCount ${max}`, tsOut, rsOut])
+}
+
 const sortKeys = (v: unknown): unknown =>
   Array.isArray(v)
     ? v.map(sortKeys)
@@ -136,6 +197,14 @@ const sortKeys = (v: unknown): unknown =>
       : v
 const a = JSON.stringify(sortKeys(ts), null, 2)
 const b = JSON.stringify(sortKeys(rs), null, 2)
+let stalledSame = true
+for (const [label, x, y] of stalledRuns) {
+  const sx = JSON.stringify(sortKeys(x))
+  const sy = JSON.stringify(sortKeys(y))
+  stalledSame &&= sx === sy
+  console.log(`stalled job (${label}): ${sx === sy ? 'identical' : 'DIFFERENT'}\n  TS   ${sx}${sx === sy ? '' : `\n  Rust ${sy}`}`)
+}
+if (!stalledSame) process.exitCode = 1
 if (a === b) {
   console.log('queue parity: identical')
   console.log(a)
@@ -147,3 +216,4 @@ if (a === b) {
     if (al[i] !== bl[i]) console.log(`${i}: ts ${al[i]}\n${i}: rs ${bl[i]}`)
   process.exit(1)
 }
+process.exit(process.exitCode ?? 0)

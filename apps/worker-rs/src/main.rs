@@ -73,7 +73,7 @@ async fn main() -> anyhow::Result<()> {
             let mut workers = vec![worker];
             if heartbeat {
                 // Like createHeartbeat: nothing to do, the finished job is the liveness signal.
-                let beat: Processor = Arc::new(|_job: Job| async { Ok(Json::String(bull::UNDEFINED.into())) }.boxed());
+                let beat: Processor = Arc::new(|_job: Job| async { Ok(Json::Null) }.boxed());
                 workers.push(Worker::new(&client, &prefix, HEARTBEAT_QUEUE, WorkerOpts::default(), beat).await?);
             }
             serve_all(workers).await

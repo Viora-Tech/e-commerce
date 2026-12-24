@@ -11,7 +11,7 @@ pub mod scripts;
 pub mod worker;
 
 pub use job::Job;
-pub use worker::{JobError, Processor, Worker, WorkerOpts, UNDEFINED};
+pub use worker::{JobError, Processor, Worker, WorkerOpts};
 
 /// The keys of one queue, like BullMQ's `QueueKeys` (`bull:<name>:<type>`).
 #[derive(Clone, Debug)]

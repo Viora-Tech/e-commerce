@@ -17,6 +17,9 @@ pub struct Job {
     pub attempts_started: i64,
     pub repeat_job_key: Option<String>,
     pub stacktrace: Vec<String>,
+    /// `defa`: set by the stalled-job check when the job stalled too often; the next worker to
+    /// take it fails it for good without running it (`job.deferredFailure`).
+    pub deferred_failure: Option<String>,
 }
 
 fn text(v: &Value) -> Option<String> {
@@ -86,6 +89,7 @@ pub fn from_hash(id: String, h: &HashMap<String, String>) -> Job {
         attempts_started: num("ats"),
         repeat_job_key: h.get("rjk").cloned(),
         stacktrace,
+        deferred_failure: h.get("defa").filter(|s| !s.is_empty()).cloned(),
     }
 }
 

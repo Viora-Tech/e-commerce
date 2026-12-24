@@ -33,9 +33,6 @@ impl<E: std::fmt::Display> From<E> for JobError {
     }
 }
 
-/// Return this (as a JSON string) from a processor to finish like a JS processor that returns `undefined`.
-pub const UNDEFINED: &str = "\u{0}undefined";
-
 pub type Processor = Arc<dyn Fn(Job) -> BoxFuture<'static, Result<Json, JobError>> + Send + Sync>;
 
 #[derive(Clone, Debug)]
@@ -200,6 +197,16 @@ impl Worker {
     }
 
     async fn process(self: Arc<Self>, job: Job, token: String) {
+        // Stalled too often (`defa`): fail it for good without running it, like Node's
+        // `getUnrecoverableErrorMessage` -> `handleFailed(new UnrecoverableError(..))`.
+        if let Some(msg) = job.deferred_failure.clone() {
+            eprintln!("{} {} {} failed: {msg}", self.keys.name, job.name, job.id);
+            let mut conn = self.conn.clone();
+            if let Err(e) = self.fail(&mut conn, &job, &token, msg, true).await {
+                eprintln!("worker-rs: {} could not finish job {}: {e}", self.keys.name, job.id);
+            }
+            return;
+        }
         // Lock renewal while the job runs.
         let renew = {
             let me = self.clone();
@@ -230,9 +237,8 @@ impl Worker {
             Ok(value) => {
                 println!("{} {} {} completed {ms}ms", self.keys.name, job.name, job.id);
                 let keep = keep_jobs(job.opts.get("removeOnComplete"), &self.opts.keep_completed);
-                // A JS processor that returns nothing stores `returnvalue` as "" (ioredis sends
-                // `JSON.stringify(undefined)` as an empty string); `UNDEFINED` asks for the same.
-                let value = if value.as_str() == Some(UNDEFINED) { String::new() } else { serde_json::to_string(&value).unwrap_or_else(|_| "null".into()) };
+                // A JS processor that returns nothing stores "null" too (checked by tools/e2e.ts).
+                let value = serde_json::to_string(&value).unwrap_or_else(|_| "null".into());
                 scripts::move_to_finished(&mut conn, &self.keys, Finish { job_id: &job.id, token: &token, target: "completed", value, keep_jobs: keep, attempts: job.attempts(), fields: None, lock: &self.lock() }).await
             }
             Err(err) => {
