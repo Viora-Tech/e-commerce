@@ -8,13 +8,17 @@ calls it unless the admin's `API_RS_URL` and `API_RS_PATHS` are set (see `docs/p
 - Build: `cargo build --release -j 2` (set `CARGO_TARGET_DIR` outside the repo if you like).
 - Run: `DATABASE_URL=postgres://app:app@localhost:5432/commerce AUTH_SECRET=<admin's> PORT=4640 target/release/api-rs`
   (the local `app` login; never a production URL). `GET /healthz`, `GET /api/rpc-ported`.
+  Add `SETTINGS_SECRET` (and `SETTINGS_SECRET_PREVIOUS`) for the procedures that show phone
+  numbers; the parity script uses the public TS dev default `dev-only-settings-secret`.
 - Parity: `cd packages/api && bun ../../apps/api-rs/tools/parity.ts` (api-rs must run with the
   same `AUTH_SECRET`; defaults to the `commerce_apirs` copy of the local DB, see the script).
-  `PARITY_SKIP_WRITES=1` for reads only, `PARITY_LOAD=500` adds a small speed run.
+  `PARITY_SKIP_WRITES=1` for reads only, `PARITY_LOAD=500` adds a small speed run,
+  `API_RS_BIN=<path to api-rs.exe>` lets the script start and stop api-rs itself.
 - Map: `cd packages/api && bun ../../apps/api-rs/tools/api_map.ts` rewrites `docs/api-map.md`
   (every procedure, its guard, kind and port tier). `tools/ported.ts` feeds its "Ported" table.
 - Fragments: `tools/frag*.ts` print the SQL Drizzle renders for core fragments (`paymentFinished`,
   `notTestOrder`, `sellableStockForProducts` ...), which the Rust copies verbatim.
+  `tools/sqlof.ts` prints the SQL a TS service sends; `tools/cols.ts` a table's select() column order.
 
 ## How a call runs (`src/main.rs`)
 

@@ -21,43 +21,75 @@ Rust plan step 4: the admin's server side in Rust. Started 24 Dec 2026. Off in p
 - TS bug found by the harness and fixed: `orders.linePeek` wrote an activity row on every popover
   open (#1908).
 
+- Later on 24 Dec (batch, reads, edits):
+  - **Batch format**: `POST /api/rpc/__batch__` (buffered and streaming, max 10, 207, items in
+    finishing order, a fallback item = status 501 + `x-api-rs: fallback`). The admin hook is now an
+    oRPC root interceptor after `BatchHandlerPlugin`, so a batch is split per item: Rust answers
+    the ported ones (all items of one tick go to api-rs as one batch), TS the rest, and oRPC
+    merges them in the client's order and format. Server-side `call()` (`lib/api.ts`) tries
+    api-rs first through `lib/api-rs/call.ts` (same switch, off). Unit test 7/7.
+  - Reads: `customers.list` (every filter, phone search by blind index), `customers.get`
+    (orders, notes, events, company, addresses, contact-phone suggestion), phones decrypted like
+    TS (AES-256-GCM v1/v2, `SETTINGS_SECRET` + `SETTINGS_SECRET_PREVIOUS`; no secret → fallback),
+    `products.facets` (ICU collation), `products.get`, `dashboard.tiles`, `dashboard.todos`,
+    `dashboard.summaryExtras`.
+  - Simple writes: `customers.update`, `products.update` (see the fallbacks below).
+  - TS bug #1909 fixed: `dashboard.todos` (and `dashboard.cards`) were catalogued as writes and
+    logged an activity row on every home page load.
+  - 25 procedures ported in all.
+
 ## Parity (tools/parity.ts)
 
 | Run | Result |
 | --- | --- |
-| `commerce_apirs` (copy of the local DB, 24 Dec): reads, roles, no-session, writes | **154/154** |
-| `commerce` (local DB): reads, roles, no-session (`PARITY_SKIP_WRITES=1`) | **145/145**, row counts identical before/after |
+| `commerce_apirs` (copy of the local DB), first slice, morning 24 Dec | 154/154 |
+| `commerce` (local DB), first slice, reads only | 145/145, row counts identical before/after |
+| `commerce_apirs`, evening 24 Dec: everything below | **377/377** |
 
-What the 154 cover: 13 reads as the owner, `orders.list` + `orders.ids` × 33 filter sets,
-`products.list` × 22, the phone-app token on 2 reads, 6 guarded paths × (admin, staff, a limited
-custom role, no store picked, anonymous, forged cookie), `orders.setTags` / `orders.addNote`
-output + changed row + activity row (and an unknown order), and the approval-tick fallback.
-Expected fallbacks (inputs Zod refuses) count as a pass only when TS answers 400.
+What the 377 cover, on top of the first 154:
+- Batches: TS `RPCHandler + BatchHandlerPlugin` vs Rust `__batch__`, buffered + streaming, owner
+  and anonymous, and a mixed batch where the fallback items are marked.
+- End to end through the admin's real route pieces (RPCHandler + BatchHandlerPlugin +
+  `apiRsInterceptor`) against a running api-rs: a mixed batch of 8, buffered + streaming, owner +
+  phone app, same answers as plain TS, ported items really from Rust; a single call; the server
+  `call()` wrapper on 4 paths.
+- `customers.list` × 30 cases, with 6 fixture customers whose phones are encrypted with the
+  current key (v2), the previous key, v1, a wrong key, plain text and none; `customers.get` for
+  every customer of the store + fixtures + unknown/bad id; phone suggestion `takenBy`.
+- `products.facets` with option/value fixtures; `products.get` for every product + bundle and
+  pre-order fixtures + unknown id; `dashboard.tiles/todos/summaryExtras`.
+- Writes, same call through TS then Rust on the same row (row restored in between): output, row,
+  outbox events and activity row: `customers.update` 4 cases, `products.update` 5 cases; every
+  fallback case (consent, taken email, GSTIN to check, new phone, bad email, handle change,
+  rename while automatic collections exist, bad handle) checked to write nothing in Rust.
 
-Speed (`PARITY_LOAD=500`, 10 at a time, same PC, TS in-process `call()` vs Rust over HTTP):
-orders.list 234 → 249 calls/s, orders.tiles 355 → 743, products.list 316 → 388. The database
-does most of the work, so the gain is small for the list pages. api-rs memory after the runs:
-18 MB working set (25 MB peak).
+Not re-run on the local `commerce` DB this evening (the new checks insert fixture customers and
+products; they run on the copy only).
+
+## Fallbacks kept on purpose (TS answers)
+
+- `customers.update`: `acceptsMarketing` (consent history), a new phone (lenientPhone +
+  encryption), a non-blank GSTIN (validateGstin), a taken email (CONFLICT), an email Rust is not
+  sure Zod takes.
+- `products.update`: a handle change (redirects, menus), title/vendor/type while the store has
+  automatic collections (re-sync), so in practice on Waimers only status, serials and same-handle
+  edits are Rust's today.
+- Any call without `SETTINGS_SECRET` in api-rs for the phone-reading procedures.
 
 ## Next, in order
 
-1. **Batch format** (`/api/rpc/__batch__`): most admin page loads batch their calls, so without
-   it the hook rarely fires. Then the server-side `call()` wrapper for pages/actions (proxy.md).
-2. Tier 1 reads left: `orders.get` (needs the shipping registry's capabilities, balances, courier
-   orders, part shipping), `orders.listPage`, `customers.list` / `customers.get` (needs
-   `SETTINGS_SECRET` to decrypt phones: AES-256-GCM v1/v2 blobs, `aes-gcm` crate is in the
-   offline cache), `products.get` / `getPage`, `products.facets` (ICU collation: copy
-   storefront-rs `collate.rs`; `parseStoreTax`), inventory lists, `dashboard.*`, `analytics.*`.
-3. Tier 3 simple writes: product field edits (`products.update`: handle change leaves a redirect
-   and must notify the storefront cache), customer notes/tags, order notes via `orderNote`.
-4. Tier 4 money writes (refunds, cancels, edits, payments): not started; only after 1–3, run
-   in shadow mode first (TS and Rust on fresh fixtures in the test DB, rows compared).
-5. Production: Dockerfile + health, deploy wiring (owner decision), `API_RS_PATHS` rollout.
+1. `dashboard.summary`, `dashboard.charts`, `dashboard.analytics`: they read the Redis visitor
+   counts, so api-rs needs a Redis client first (about 1 day with parity).
+2. `orders.get` (shipping registry capabilities, balances, courier orders, part shipping): 2–3 days.
+3. `orders.listPage`, `products.getPage`, inventory lists, `analytics.*` reads.
+4. More simple writes: automatic-collection re-sync in Rust (unlocks renames), handle change with
+   redirects, GSTIN check, consent writer.
+5. Tier 4 money writes: not started; shadow mode first (TS and Rust on fresh fixtures, rows compared).
+6. Production: Dockerfile + health, deploy wiring (owner decision), `API_RS_PATHS` rollout.
 
-Honest estimate: the guard, auth and wire format are done, so each further read is mostly its
-SQL plus post-processing: about 0.5–1 day per Tier 1 read with parity (orders.get 2–3 days).
-All of Tier 1 + 2 (~700 reads): many weeks; a pragmatic goal is the ~30 reads behind the
-busiest pages (Orders, Products, Customers, Home) in 3–4 weeks, then writes.
+Honest estimate: about 0.5–1 day per further Tier 1 read with parity. The ~30 reads behind the
+busiest pages (Orders, Products, Customers, Home): 13 of them are done; the rest about 2–3 weeks.
+Simple writes about 0.5 day each; money writes weeks, in shadow first.
 
 ## Re-creating the parity copy
 

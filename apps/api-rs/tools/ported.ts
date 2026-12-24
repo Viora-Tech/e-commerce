@@ -29,6 +29,35 @@ export const PORTED: Record<string, { tables: string; effects: string; parity: s
   ),
   'customers.stats': P('customer, order, payment, refund', R, '1/1 + 4 roles'),
   'customers.tags': P('customer', R, '1/1 + 4 roles'),
+  'customers.list': P(
+    'customer, order, payment, refund',
+    `${R}; phones decrypted (AES-256-GCM v1/v2, SETTINGS_SECRET + previous), phone search by blind index`,
+    '29 filter sets + decryption check (v2, previous key, v1, wrong key, plain) + 4 roles',
+  ),
+  'customers.get': P(
+    'customer, order, notification, customer_note, order_note, return_request, refund, company, customer_address, address, payment',
+    `${R}; phone decrypted; contact phone suggestion via blind index`,
+    'every customer of the store + fixtures, unknown id, suggestion takenBy',
+  ),
+  'products.facets': P('product, product_option, product_option_value, collection, store', `${R}; ICU localeCompare`, '1/1 with facet fixtures + 4 roles'),
+  'products.get': P(
+    'product, variant, inventory_level, product_option, product_option_value, variant_option_value, product_media, media, variant_media, variant_component',
+    R,
+    'every product of the store + bundle/pre-order fixtures, unknown id',
+  ),
+  'dashboard.tiles': P('store_member', R, '1/1 + 4 roles'),
+  'dashboard.todos': P('store', R, '1/1 + 4 roles (TS wrote an activity row: #1909)'),
+  'dashboard.summaryExtras': P('order, payment, inventory_level, variant, product', R, '1/1'),
+  'customers.update': P(
+    'customer (w), outbox_event (w), store_activity (w)',
+    'customer row; customer.tags_changed + customer.updated events; activity row. Consent, a new phone, a GSTIN to check, a taken email → fallback',
+    '4 cases x (output, row, outbox, activity) + 5 fallbacks writing nothing + role refusal',
+  ),
+  'products.update': P(
+    'product (w), collection (r), outbox_event (w), store_activity (w)',
+    'product row; catalog.products_changed, product.updated, product.published events; activity row. Handle change, or title/vendor/type with automatic collections → fallback',
+    '5 cases x (output, row, outbox, activity) + 3 fallbacks writing nothing',
+  ),
   'orders.addNote': P(
     'order (r), order_note (w), store_activity (w)',
     'note row; activity row in a savepoint',

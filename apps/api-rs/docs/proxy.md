@@ -11,38 +11,45 @@ Status: **built, off.** `apps/admin/src/lib/api-rs/forward.ts`, wired into
 | `API_RS_PATHS` | Comma-separated procedures to try in Rust, e.g. `orders.list,orders.tiles`. Only ones in `GET /api/rpc-ported` that passed `tools/parity.ts`. |
 | `API_RS_TIMEOUT_MS` | Default 1500. After it, TS answers. |
 
-api-rs needs `DATABASE_URL` (the `app` role) and the admin's `AUTH_SECRET`.
+api-rs needs `DATABASE_URL` (the `app` role), the admin's `AUTH_SECRET`, and for the procedures
+that show phone numbers the admin's `SETTINGS_SECRET` (+ `SETTINGS_SECRET_PREVIOUS` while keys
+rotate). Without `SETTINGS_SECRET` those procedures fall back to TS.
 
 ## Per call
 
+The hook is an oRPC root interceptor (`apiRsInterceptor`) passed to the admin's `RPCHandler`.
+`BatchHandlerPlugin` runs first, so the interceptor sees every call one by one, whether it came
+alone or inside `/api/rpc/__batch__`:
+
 ```
-browser / phone ──POST /api/rpc/orders/list──▶ admin route
+browser / phone ──POST /api/rpc/... or /api/rpc/__batch__──▶ admin route
    isCrossOriginBrowserRequest → 403 (unchanged)
-   viaApiRs: listed path, single call, POST?
-      yes ─▶ api-rs ─▶ x-api-rs: 1        → that answer (success or a deliberate error)
-                     └▶ x-api-rs: fallback → TS handler, same body
-                     └▶ other / error / timeout → TS handler, same body
+   BatchHandlerPlugin splits a batch into items
+   apiRsInterceptor, per item: listed path?
+      yes ─▶ queued; all items of the same tick (same headers) go to api-rs as ONE
+             buffered batch (chunks of 10)
+             item answered with x-api-rs: 1   → that answer (success or a deliberate error)
+             item marked fallback / api-rs error / timeout → TS handler, same body
       no  ─▶ TS handler (as today)
+   BatchHandlerPlugin merges Rust and TS items in the client's mode (buffered/streaming)
 ```
 
+- A single GET always goes to TS (TS refuses GET for non-GET procedures with 405).
+- Server-side calls: `lib/api.ts` → `call()` first tries `callViaApiRs` (`lib/api-rs/call.ts`):
+  for a listed path it POSTs to api-rs with the request's cookie/auth headers and deserialises
+  with oRPC's serializer; an error comes back as the same `ORPCError`; a fallback runs the
+  in-process call as before.
 - Rust validates the cookie (or the phone's `kmm_at_` token) and the member's permissions itself;
   the admin forwards only `cookie`, `authorization`, `user-agent` and the IP headers.
 - Rust falls back whenever TS would do something it does not: refresh a session, heal a
   membership, queue a change for approval, refuse an input with a Zod error, a procedure not
   ported. So the answer the merchant sees is always what TS would give, or TS's own.
-- Writes Rust takes write the same `store_activity` row as TS.
+- Writes Rust takes write the same outbox events and `store_activity` row as TS.
+- Phone app: already calls `/api/rpc` over HTTP with `Authorization: Bearer kmm_at_…`, so it goes
+  through the same hook with no app change.
 
 ## What it does not cover yet
 
-- **Batched calls.** The admin's browser client batches calls made together
-  (`/api/rpc/__batch__`, `BatchHandlerPlugin`), and most page loads do that. Next step: api-rs
-  answers the batch format, or the hook splits a batch into Rust-able and TS parts.
-- **Server-side calls.** Admin pages and server actions call procedures in-process
-  (`lib/api.ts` → `call()`), not over HTTP. To move those: a `call()` wrapper that, for listed
-  paths, POSTs to api-rs and deserialises with `StandardRPCJsonSerializer`, falling back to the
-  in-process call. Same switch, same list.
-- **Phone app.** It already calls `/api/rpc` over HTTP with `Authorization: Bearer kmm_at_…`, so it
-  goes through the same hook with no app change.
 - `/api/v1` (access tokens) and MCP: not routed; api-rs refuses neither, it is simply not called.
 
 ## Turning it on later (owner decides)
