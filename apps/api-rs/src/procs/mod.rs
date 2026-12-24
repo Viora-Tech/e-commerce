@@ -14,6 +14,8 @@ mod scrub;
 mod shipping_registry;
 mod tables;
 mod orders_get;
+mod shipping_settings;
+mod zodish;
 mod writes;
 
 use crate::rpc::{Out, RpcError, V};
@@ -49,6 +51,7 @@ pub const PORTED: &[(&str, Spec)] = &[
     ("orders.facets", read("orders.read")),
     ("orders.linePeek", read("orders.read")),
     ("orders.list", read("orders.read")),
+    ("orders.listPage", read("orders.read")),
     ("orders.ids", read("orders.read")),
     ("orders.get", read("orders.read")),
     ("products.stats", read("products.read")),
@@ -86,6 +89,7 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
         "orders.facets" => orders::facets(ctx).await,
         "orders.linePeek" => orders::line_peek(ctx, In::new(input)).await,
         "orders.list" => orders::list(ctx, In::new(input)).await,
+        "orders.listPage" => orders::list_page(ctx, In::new(input)).await,
         "orders.ids" => orders::ids(ctx, In::new(input)).await,
         "orders.get" => orders_get::get(ctx, In::new(input)).await,
         "products.stats" => products::stats(ctx).await,

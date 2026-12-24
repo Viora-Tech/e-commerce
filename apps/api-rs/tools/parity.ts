@@ -235,18 +235,10 @@ async function main() {
   const phone: Who = { label: 'phone-app', headers: new Headers({ authorization: `Bearer ${access}` }) }
 
   const [anOrder] = await owner`select id from "order" where store_id = ${storeId} and status <> 'draft' order by placed_at desc limit 1`
-  // PARITY_ONLY=dashboard,orderGet: just those sections (quicker while porting).
-  const only = (process.env.PARITY_ONLY ?? '').split(',').filter(Boolean)
-  const want = (k: string) => only.length === 0 || only.includes(k)
-  if (want('dashboard')) await dashboardChecks(ownerWho, [...people.slice(1), phone, anon], storeId)
-  if (only.length) {
-    for (const k of only) if (extraSections[k]) await extraSections[k](ownerWho, storeId, people)
-    return report()
-  }
   const [aCollection] = await owner`select id from collection where store_id = ${storeId} limit 1`
   const [aProduct] = await owner`select id from product where store_id = ${storeId} limit 1`
 
-  const listInputs: [string, unknown][] = [
+  const listInputs: [string, unknown][] = (sharedListInputs = [
     ['default', {}],
     ['page 2 of 10', { page: 2, perPage: 10 }],
     ['unpaid tab', { view: 'unpaid' }],
@@ -280,8 +272,16 @@ async function main() {
     ['products', { productIds: [aProduct?.id ?? '01a291d0-7db4-7741-8351-91fff6736828'] }],
     ['not products', { productIds: [aProduct?.id ?? '01a291d0-7db4-7741-8351-91fff6736828'], excludeProducts: true }],
     ['bad input (falls back)', { perPage: 1000 }],
-  ]
+  ])
 
+  // PARITY_ONLY=dashboard,orderGet: just those sections (quicker while porting).
+  const only = (process.env.PARITY_ONLY ?? '').split(',').filter(Boolean)
+  const want = (k: string) => only.length === 0 || only.includes(k)
+  if (want('dashboard')) await dashboardChecks(ownerWho, [...people.slice(1), phone, anon], storeId)
+  if (only.length) {
+    for (const k of only) if (extraSections[k]) await extraSections[k](ownerWho, storeId, people)
+    return report()
+  }
   // Reads, as the owner and via the phone app.
   const reads: [string, unknown][] = [
     ['orders.stats', undefined],
@@ -353,6 +353,7 @@ async function main() {
   for (const [p, input] of reads) await compare(`${p} ${JSON.stringify(input) ?? ''} [owner]`, p, input, ownerWho)
   for (const [label, input] of listInputs) {
     await compare(`orders.list ${label}`, 'orders.list', input, ownerWho)
+    await compare(`orders.listPage ${label}`, 'orders.listPage', input, ownerWho)
     await compare(`orders.ids ${label}`, 'orders.ids', input, ownerWho)
   }
   const productInputs: [string, unknown][] = [
@@ -902,6 +903,41 @@ async function dashboardChecks(who: Who, others: Who[], storeId: string) {
   for (const o of others) {
     await compare(`dashboard.summary [${o.label}]`, 'dashboard.summary', undefined, o)
     await compare(`dashboard.charts [${o.label}]`, 'dashboard.charts', { range: 7 }, o)
+  }
+}
+
+let sharedListInputs: [string, unknown][] = []
+
+/**
+ * orders.listPage on its own (PARITY_ONLY=orderListPage): every list filter set, every role and
+ * the phone app, then the app actions under changed store settings: no apps installed, couriers
+ * switched on (with and without the app installed), a broken shipping blob (TS reads no
+ * couriers), gst-invoices and reviews installed. The store row is restored exactly after.
+ */
+extraSections.orderListPage = async (who, storeId, people) => {
+  for (const [label, input] of sharedListInputs) await compare(`orders.listPage ${label}`, 'orders.listPage', input, who)
+  await compare('orders.listPage status completed', 'orders.listPage', { status: 'completed' }, who)
+  for (const p of people.slice(1)) await compare(`orders.listPage [${p.label}]`, 'orders.listPage', {}, p)
+  const [before] = await owner`select apps, shipping from store where id = ${storeId}`
+  cleanup.push(async () => {
+    await owner`update store set apps = ${before?.apps === null ? null : owner.json(before?.apps)}, shipping = ${before?.shipping === null ? null : owner.json(before?.shipping)} where id = ${storeId}`
+  })
+  const ship = (before?.shipping ?? {}) as Record<string, unknown>
+  const apps = (before?.apps ?? {}) as Record<string, unknown>
+  const variants: [string, unknown, unknown][] = [
+    ['no apps', { installed: [] }, ship],
+    ['couriers on, not installed', { installed: [] }, { ...ship, enabled: ['delhivery', 'shiprocket', 'fake'] }],
+    ['couriers on + gst + reviews', { ...apps, installed: ['delhivery', 'gst-invoices', 'reviews'] }, { ...ship, enabled: ['rapidshyp', 'delhivery'] }],
+    ['installed, courier off', { ...apps, installed: ['shipway', 'gst-invoices'] }, { ...ship, enabled: [] }],
+    ['broken shipping', { ...apps, installed: ['delhivery', 'reviews'] }, { ...ship, enabled: ['delhivery'], routing: { maxParcels: 9 } }],
+    ['broken apps', { installed: 'all' }, { ...ship, enabled: ['delhivery'] }],
+  ]
+  for (const [label, a, sh] of variants) {
+    await owner`update store set apps = ${owner.json(a as never)}, shipping = ${owner.json(sh as never)} where id = ${storeId}`
+    const t = await tsCall('orders.listPage', { perPage: 1 }, who)
+    const groups = ((t.body as { json?: { appActions?: { actions: unknown[] }[] } }).json?.appActions ?? []).map((g) => g.actions.length).join('+') || 'none'
+    await compare(`orders.listPage apps: ${label} (TS groups ${groups})`, 'orders.listPage', { perPage: 1 }, who)
+    for (const p of people.slice(1)) await compare(`orders.listPage apps: ${label} [${p.label}]`, 'orders.listPage', { perPage: 1 }, p)
   }
 }
 

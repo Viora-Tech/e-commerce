@@ -394,3 +394,124 @@ mod tests {
         assert!(matches!(row_label_href(&j), V::Null));
     }
 }
+
+/// The deployment's apps with order actions (tools/order_actions.ts), in `summaries()` order.
+const ORDER_ACTION_APPS: &str = include_str!("order_actions.json");
+
+/// `storeOrderActions` (`storeAppStates` + `orderActionGroups`): installed, set-up apps' order
+/// actions the member may use; a courier's Create shipment needs its courier switched on.
+/// Every app with actions is a courier connection or a built-in-kind app with no setupState,
+/// so `connected` is "has credentials" (courier in shipping `enabled`) or "installed".
+async fn store_order_actions(ctx: &Ctx<'_>) -> R<V> {
+    let row = ctx
+        .tx
+        .query_opt(
+            r#"select "apps", "payments", "shipping", "notifications", "storage" from "store" where "store"."id" = $1"#,
+            &[&ctx.scope.member.store_id],
+        )
+        .await
+        .map_err(db_err)?;
+    let (installed, enabled) = match &row {
+        None => (vec![], vec![]),
+        Some(r) => {
+            let apps: Option<serde_json::Value> = r.get(0);
+            let ship: Option<serde_json::Value> = r.get(2);
+            (super::dashboard::apps_installed(apps.as_ref()), super::shipping_settings::enabled(ship.as_ref()))
+        }
+    };
+    let defs: Vec<serde_json::Value> = serde_json::from_str(ORDER_ACTION_APPS).expect("order_actions.json");
+    let mut groups = Vec::new();
+    for app in &defs {
+        let s = |k: &str| app.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let id = s("id");
+        let builtin_flag = app.get("builtIn").and_then(|v| v.as_bool()).unwrap_or(false);
+        let providers: Vec<String> = app
+            .get("providerIds")
+            .and_then(|v| v.as_array())
+            .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+            .unwrap_or_default();
+        if app.get("setupState").and_then(|v| v.as_bool()).unwrap_or(false) {
+            return Err(super::Out::Fallback(format!("app {id} decides set-up itself")));
+        }
+        let kind = s("kind");
+        let has_credentials = kind == "connection" && providers.iter().any(|p| enabled.contains(p));
+        let is_installed = builtin_flag || installed.contains(&id) || has_credentials;
+        let connected = if kind == "builtin" {
+            is_installed
+        } else if !providers.is_empty() {
+            has_credentials
+        } else {
+            is_installed
+        };
+        if builtin_flag || !is_installed || !connected {
+            continue;
+        }
+        let actions: Vec<V> = app
+            .get("actions")
+            .and_then(|v| v.as_array())
+            .map(|a| a.as_slice())
+            .unwrap_or(&[])
+            .iter()
+            .filter(|a| {
+                let needs = a.get("permission").and_then(|v| v.as_str()).unwrap_or("orders.write");
+                if !crate::scope::ALL_PERMISSIONS.contains(&needs) || !ctx.scope.can(needs) {
+                    return false;
+                }
+                let h = a.get("handler");
+                h.and_then(|h| h.get("type")).and_then(|v| v.as_str()) != Some("shipment")
+                    || h.and_then(|h| h.get("providerId")).and_then(|v| v.as_str()).map(|p| enabled.iter().any(|e| e == p)).unwrap_or(false)
+            })
+            .map(|a| V::J(a.clone()))
+            .collect();
+        if !actions.is_empty() {
+            let icon = match app.get("icon") {
+                Some(serde_json::Value::String(x)) => V::S(x.clone()),
+                _ => V::Null,
+            };
+            groups.push(
+                V::obj().set("appId", id.clone()).set("appName", s("name")).set("icon", icon).set("actions", V::A(actions)).build(),
+            );
+        }
+    }
+    Ok(V::A(groups))
+}
+
+/// `orders.listPage` (`orderListPage` + `storeOrderActions`): the first page of rows, one
+/// aggregate for the match count, test orders, tab badges and orders ready to ship, and the
+/// apps' order actions.
+pub async fn list_page(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let (f, page, per) = page_input(&i)?;
+    let mut s = Sql::default();
+    let w = order_list_where(&mut s, &f);
+    let tab = |s: &mut Sql, view: Option<&str>| {
+        let f = Filters { view: view.map(String::from), ..Default::default() };
+        count_where(Some(order_list_where(s, &f)))
+    };
+    let all = tab(&mut s, None);
+    let unpaid = tab(&mut s, Some("unpaid"));
+    let unfulfilled = tab(&mut s, Some("unfulfilled"));
+    let upi = tab(&mut s, Some("pending_upi"));
+    let join = if f.search.as_deref().map(|x| !x.is_empty()).unwrap_or(false) {
+        r#" left join "customer" on "customer"."id" = "order"."customer_id""#
+    } else {
+        ""
+    };
+    let q = format!(
+        r#"select {}, (count(*) filter (where "order"."is_test"))::int, {all}, {unpaid}, {unfulfilled}, {upi}, {} from "order"{join}"#,
+        count_where(Some(w)),
+        count_where(Some(ready_to_ship_where())),
+    );
+    let r = ctx.tx.query_one(&q, &s.refs()).await.map_err(db_err)?;
+    let n = |k: usize| V::I(r.get::<_, i32>(k) as i64);
+    let items = order_rows(ctx, &f, page, per).await?;
+    let app_actions = store_order_actions(ctx).await?;
+    Ok(V::obj()
+        .set("result", V::obj().set("items", V::A(items)).set("total", n(0)).set("testOrders", n(1)).build())
+        .set(
+            "counts",
+            V::obj().set("all", n(2)).set("unpaid", n(3)).set("unfulfilled", n(4)).set("pendingUpi", n(5)).build(),
+        )
+        .set("readyToShip", n(6))
+        .set("appActions", app_actions)
+        .build())
+}
