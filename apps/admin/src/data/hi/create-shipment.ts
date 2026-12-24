@@ -216,6 +216,9 @@ export default [
         invalid: 'यह आर्टिकल नंबर सही नहीं बैठता। रसीद से मिलाकर देखें।',
       },
       chosenAtCheckout: 'ग्राहक की पसंद',
+      failedRecently: 'आज पहले फ़ेल हुआ',
+      failedRecentlyWhy: (reason) => `पिछली बार ट्रैकिंग नंबर नहीं मिला: ${reason}`,
+      bookAnyway: 'फिर भी बुक करें?',
       checkout: {
         paid: (option, route, price) => `ग्राहक ने ${option} · ${route} चुना और शिपिंग के ${price} दिए।`,
         insured: 'बीमा सहित',

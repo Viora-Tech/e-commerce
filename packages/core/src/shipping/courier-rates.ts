@@ -79,6 +79,12 @@ export type CourierRateRow = {
   /** Delivery options app: the exact route the shopper's price was quoted on. */
   chosenAtCheckout?: boolean | undefined
   /**
+   * This service gave no tracking number for this PIN code in the last 24 hours (RapidShyp lists
+   * Amazon Shipping Surface and then cannot book it, #2627): when, and the courier's words. The
+   * booking screen puts the row last and asks before booking it.
+   */
+  failedRecently?: { at: string; reason: string } | undefined
+  /**
    * What shipping insurance adds to this row when the merchant turns it on (Create shipment's
    * drawer, `rowInsurance`). `courier`: already inside `pricePaise` (the quote itemised it).
    * Null: no rate is known for this route, so insurance is not priced.

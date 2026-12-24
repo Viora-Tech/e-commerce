@@ -4,6 +4,7 @@ import { cn } from '@commerce/ui/lib/utils'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import ChoiceField from '@/components/apps/gst-invoices/choice-field'
 import { bulkShipContent } from '@/data/bulk-ship'
+import { createShipmentContent } from '@/data/create-shipment'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { type EditForm, formParcel } from './bulk-edit-state'
 import { type BulkLine, rulePick } from './bulk-ship-state'
@@ -33,6 +34,7 @@ export default function BulkEditShipping({
 }: BulkEditShippingProps) {
   // Hooks
   const all = useCopy(bulkShipContent)
+  const said = useCopy(createShipmentContent).courier
   const fmt = useFormat()
 
   // Helpers
@@ -79,16 +81,18 @@ export default function BulkEditShipping({
               r.providerLabel,
               r.deliveryBy ? fmt.pattern(r.deliveryBy, SHORT_DATE) : '',
               price(r.pricePaise),
-            )}${r.chosenAtCheckout ? ` · ${all.source.shopper}` : ''}`,
+            )}${r.chosenAtCheckout ? ` · ${all.source.shopper}` : ''}${r.failedRecently ? ` · ${said.failedRecently}` : ''}`,
           }))}
           onChange={(optionKey) => onChange({ ...form, optionKey })}
           help={
-            pricing
-              ? copy.pricing[pricing]
-              : copy.alternatives(
-                  cheapest ? `${cheapest.providerLabel} ${price(cheapest.pricePaise)}` : null,
-                  fastest ? `${fastest.providerLabel} ${price(fastest.pricePaise)}` : null,
-                )
+            picked?.failedRecently
+              ? said.failedRecentlyWhy(picked.failedRecently.reason)
+              : pricing
+                ? copy.pricing[pricing]
+                : copy.alternatives(
+                    cheapest ? `${cheapest.providerLabel} ${price(cheapest.pricePaise)}` : null,
+                    fastest ? `${fastest.providerLabel} ${price(fastest.pricePaise)}` : null,
+                  )
           }
         />
       )}

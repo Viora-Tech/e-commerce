@@ -1,6 +1,6 @@
 import { CourierError } from '@commerce/shipping'
 import { describe, expect, it } from 'vitest'
-import { refusalNote } from '../src/services/shipping.service'
+import { refusalNote } from '../src/services/courier-refusal.service'
 
 const registry = { get: (id: string) => (id === 'rapidshyp' ? { label: 'RapidShyp' } : undefined) }
 

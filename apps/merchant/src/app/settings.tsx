@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import Constants from 'expo-constants'
 import { useRouter } from 'expo-router'
-import { ArrowUpRight, BellRing, Languages, MessageCircle } from 'lucide-react-native'
+import { ArrowUpRight, BellRing, Languages, MessageCircle, ShieldCheck } from 'lucide-react-native'
 import { useState } from 'react'
 import { Alert, Text } from 'react-native'
 import AccountCard from '@/components/account-card'
@@ -25,7 +25,7 @@ import { settingsCopy } from '@/data/settings'
 import { storeCopy } from '@/data/store'
 import { useAlertsMeta } from '@/hooks/use-alerts-meta'
 import { useAuth } from '@/hooks/use-auth'
-import { openAdmin, openEmail } from '@/lib/contact'
+import { openAdmin, openEmail, openPage } from '@/lib/contact'
 import { fill, useCopy } from '@/lib/copy'
 import { setLocale, useLocale } from '@/lib/locale'
 
@@ -102,6 +102,12 @@ export default function SettingsScreen() {
           label={copy.help}
           meta={copy.helpMeta}
           onPress={() => openEmail(copy.helpEmail, people.detail.noApp)}
+        />
+        <Divider inset />
+        <MenuRow
+          icon={ShieldCheck}
+          label={copy.privacy}
+          onPress={() => openPage(copy.privacyUrl, common.noBrowser)}
         />
       </TrayCard>
       <PillButton label={store.signOut} tone="danger" onPress={handleSignOut} />

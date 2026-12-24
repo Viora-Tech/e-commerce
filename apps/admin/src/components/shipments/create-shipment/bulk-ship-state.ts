@@ -135,9 +135,16 @@ export function rulePick(
   rule: BulkRule,
   providerId: string | null,
 ): CourierRateRow | null {
-  const bookable = rows.filter(isBookable)
-  if (checkout) return bookable.find((o) => o.chosenAtCheckout) ?? null
-  if (rule === 'one') return cheapestOf(bookable.filter((o) => o.providerId === providerId))
+  const all = rows.filter(isBookable)
+  if (checkout) return all.find((o) => o.chosenAtCheckout) ?? null
+  // A service that failed earlier today for this PIN code is picked only when nothing else is.
+  const fresh = all.filter((o) => !o.failedRecently)
+  const bookable = fresh.length > 0 ? fresh : all
+  if (rule === 'one') {
+    const mine = (list: readonly CourierRateRow[]) =>
+      list.filter((o) => o.providerId === providerId)
+    return cheapestOf(mine(fresh).length > 0 ? mine(fresh) : mine(all))
+  }
   return (
     bookable.find((o) => o.badges.includes(rule)) ??
     bookable.find((o) => o.badges.includes('recommended')) ??

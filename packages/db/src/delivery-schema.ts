@@ -139,3 +139,27 @@ export type OrderDeliveryParcelRoute = {
   promisedEarliest: string | null
   promisedLatest: string | null
 }
+
+/**
+ * SOURCE OF TRUTH: courierRefusal
+ * WHAT:  A courier service that gave no tracking number for a PIN code ("AWB allocation failed"),
+ *        kept so the booking screen can mark that row "Failed earlier today" for 24 hours.
+ * WHY:   RapidShyp lists Amazon Shipping Surface as serviceable for a PIN code and then cannot
+ *        book it (#2627, #2628, 23 Dec 2026): the list alone cannot tell staff it will fail.
+ */
+export const courierRefusal = pgTable(
+  'courier_refusal',
+  {
+    id: id(),
+    storeId: storeId(),
+    providerId: text('provider_id').notNull(),
+    /** The courier's own service id (RapidShyp courier code); '' when the booking named none. */
+    serviceId: text('service_id').notNull().default(''),
+    serviceLabel: text('service_label').notNull().default(''),
+    pincode: text('pincode').notNull(),
+    /** The courier's own words. */
+    reason: text('reason').notNull().default(''),
+    createdAt: createdAt(),
+  },
+  (t) => [index('courier_refusal_lookup').on(t.storeId, t.pincode, t.createdAt)],
+)

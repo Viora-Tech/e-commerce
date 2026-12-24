@@ -86,14 +86,19 @@ const book = (f: ReturnType<typeof fakeFetch>, extra: Partial<typeof order2614> 
     ...extra,
   })
 
-describe('each item carries its own weight and SKU', () => {
-  it('create_order: the items add up to the parcel, not the parcel on each item (2614)', async () => {
+describe('the parcel goes as one item at its own weight (2614, 2635)', () => {
+  it("create_order: one item, a fresh SKU, the parcel weight and the items' total", async () => {
     const f = fakeFetch(routes())
     await book(f)
     const body = f.calls[0]?.body
+    expect(body?.orderItems).toHaveLength(1)
     expect(body?.orderItems).toMatchObject([
-      { itemName: 'Pad One', sku: 'PAD-1', units: 1, productWeight: 540 },
-      { itemName: 'Pad Two', sku: 'PAD-2', units: 1, productWeight: 540 },
+      {
+        itemName: expect.stringMatching(/^Order 2614.*: Pad One, Pad Two$/),
+        sku: expect.stringMatching(/^ORDER-2614/),
+        units: 1,
+        productWeight: 1080,
+      },
     ])
     expect(body?.packageDetails).toMatchObject({ packageWeight: 1080 })
   })
@@ -108,8 +113,7 @@ describe('each item carries its own weight and SKU', () => {
       serviceId: undefined,
     })
     expect(f.calls[0]?.body.orderItems).toMatchObject([
-      { sku: 'PAD-1', productWeight: 540 },
-      { sku: 'PAD-2', productWeight: 540 },
+      { sku: expect.stringMatching(/^ORDER-2614/), units: 1, productWeight: 1080 },
     ])
   })
 

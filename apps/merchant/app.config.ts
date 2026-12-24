@@ -13,6 +13,12 @@ const CAMERA_REASON =
 const GOOGLE_SERVICES = './google-services.json'
 const hasFirebase = existsSync(join(__dirname, GOOGLE_SERVICES))
 
+/** The Expo project (`eas init`): builds, pushes and over-the-air updates live under it. */
+const EAS_PROJECT_ID = 'de640c57-d760-43c1-a5d9-5f13b8931b1e'
+
+/** App Store and Play Store builds (eas.json "production"): no development-only settings. */
+const storeBuild = process.env.EAS_BUILD_PROFILE === 'production'
+
 /**
  * The Koomerce merchant app. `extra.apiUrl` is the admin origin whose `/api/rpc` the app calls;
  * leave EXPO_PUBLIC_API_URL unset in development and the app uses the computer running
@@ -22,7 +28,13 @@ const config: ExpoConfig = {
   name: 'Koomerce',
   slug: 'koomerce-merchant',
   scheme: 'koomerce',
-  version: '0.1.0',
+  // The store version. A change made only in the app's code goes out as an over-the-air update
+  // (expo-updates) without a new store version; bump this for a new build (native change).
+  version: '1.0.0',
+  // Updates only reach builds of the same version: an update never lands on a build whose
+  // native code it does not match.
+  runtimeVersion: { policy: 'appVersion' },
+  updates: { url: `https://u.expo.dev/${EAS_PROJECT_ID}` },
   orientation: 'portrait',
   // Follows the phone, or the member's choice on the Store tab (src/components/theme-provider.tsx).
   userInterfaceStyle: 'automatic',
@@ -34,8 +46,10 @@ const config: ExpoConfig = {
     bundleIdentifier: 'app.koomerce.merchant',
     supportsTablet: false,
     infoPlist: {
-      // Development builds call the admin on the LAN over plain http.
-      NSAppTransportSecurity: { NSAllowsLocalNetworking: true },
+      // Only HTTPS and Apple's own encryption: answers App Store Connect's export question.
+      ITSAppUsesNonExemptEncryption: false,
+      // Development builds call the admin on the LAN over plain http; store builds never do.
+      ...(storeBuild ? {} : { NSAppTransportSecurity: { NSAllowsLocalNetworking: true } }),
     },
   },
   android: {
@@ -91,7 +105,7 @@ const config: ExpoConfig = {
   experiments: { typedRoutes: true },
   extra: {
     apiUrl: process.env.EXPO_PUBLIC_API_URL ?? null,
-    eas: { projectId: 'de640c57-d760-43c1-a5d9-5f13b8931b1e' },
+    eas: { projectId: EAS_PROJECT_ID },
   },
 }
 

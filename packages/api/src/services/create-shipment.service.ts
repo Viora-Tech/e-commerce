@@ -27,6 +27,7 @@ import type { StoreTx } from '@commerce/db'
 import { address, customer, location, order, orderLine, store, variant } from '@commerce/db'
 import { ASSUMED_WEIGHT_GRAMS } from '@commerce/shipping'
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
+import { markFailedRecently, recentRefusals } from './courier-refusal.service'
 import type {
   DimensionsCm,
   DraftOrder,
@@ -404,6 +405,13 @@ export async function quoteShipments(
     )
   const byId = new Map(rows.map((r) => [r.id, r]))
   const policy = toShippingPolicy(settings)
+  // Services that gave no tracking number for these PIN codes today: marked and put last.
+  const refused = await recentRefusals(
+    tx,
+    storeId,
+    rows.map((r) => r.pincode),
+    now,
+  )
 
   const quoteOne = async (r: QuoteRequest): Promise<QuoteResult | null> => {
     const o = byId.get(r.orderId)
@@ -444,7 +452,11 @@ export async function quoteShipments(
     /* What the drawer's Shipping insurance switch adds to each row: Delhivery Protect for this
          parcel's products, the route's own rate, or nothing known (couriers quote none). */
     const facts = await parcelInsuranceFacts(tx, storeId, o.id, r.fulfillmentOrderId)
-    const dated = datedCourierRows(options, policy, now).map((row) => ({
+    const dated = markFailedRecently(
+      datedCourierRows(options, policy, now),
+      refused,
+      o.pincode,
+    ).map((row) => ({
       ...row,
       insurance: row.problem ? null : rowInsurance(row, facts, value),
       cover: rowCover(row, facts, value),

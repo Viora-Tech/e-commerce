@@ -3,7 +3,7 @@
 import type { CourierRateRow } from '@commerce/core'
 import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import Link from '@/components/layout/link'
 import StatusChip from '@/components/layout/status-chip'
 import { createShipmentContent } from '@/data/create-shipment'
@@ -57,6 +57,19 @@ export default function CourierTable({
   // Hooks
   const copy = useCopy(createShipmentContent)
   const fmt = useFormat()
+  // A row that failed earlier today books on a second press ("Book anyway?").
+  const [confirmKey, setConfirmKey] = useState<string | null>(null)
+
+  // Handlers
+  const handleShipNow = (row: CourierRateRow) => {
+    if (!onShipNow) return
+    if (row.failedRecently && confirmKey !== row.optionKey) {
+      setConfirmKey(row.optionKey)
+      return
+    }
+    setConfirmKey(null)
+    onShipNow(row.optionKey)
+  }
 
   // Render logic
   const d = copy.drawer
@@ -89,14 +102,17 @@ export default function CourierTable({
                   ? { label: c.fastest, tone: 'violet' as const }
                   : null
             const via = row.providerName && !row.providerLabel.includes(row.providerName)
+            const failed = !blocked ? row.failedRecently : undefined
             const sub = blocked
               ? `${c.problem[row.problem ?? 'unreachable']}${row.problemDetail && row.problem !== 'no_cod' ? ` (${row.problemDetail})` : ''}`
-              : [
-                  via ? d.via(row.providerName) : null,
-                  row.codAvailable === null ? null : row.codAvailable ? c.codYes : c.codNo,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')
+              : failed
+                ? c.failedRecentlyWhy(failed.reason)
+                : [
+                    via ? d.via(row.providerName) : null,
+                    row.codAvailable === null ? null : row.codAvailable ? c.codYes : c.codNo,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')
             const cover = rowInsuranceState(row, insured).kind
             // The picked row's price worked out: weight, courier lines, insurance, total.
             const calc = picked ? priceCalculation(row, { insured, parcel, chargedGrams }) : null
@@ -127,7 +143,11 @@ export default function CourierTable({
                             <span
                               className={cn(
                                 'text-caption',
-                                blocked ? 'text-danger' : 'text-muted-foreground',
+                                blocked
+                                  ? 'text-danger'
+                                  : failed
+                                    ? 'text-warning'
+                                    : 'text-muted-foreground',
                               )}
                             >
                               {sub}
@@ -135,7 +155,11 @@ export default function CourierTable({
                           ) : null}
                         </div>
                       </div>
-                      {badge ? (
+                      {failed ? (
+                        <StatusChip tone="attention" variant="outline">
+                          {c.failedRecently}
+                        </StatusChip>
+                      ) : badge ? (
                         <StatusChip tone={badge.tone} variant="outline">
                           {badge.label}
                         </StatusChip>
@@ -197,15 +221,21 @@ export default function CourierTable({
                     {onShipNow && !blocked ? (
                       <Button
                         size="sm"
-                        variant={picked ? 'default' : 'outline'}
+                        variant={
+                          confirmKey === row.optionKey
+                            ? 'destructive'
+                            : picked
+                              ? 'default'
+                              : 'outline'
+                        }
                         loading={shippingKey === row.optionKey}
                         disabled={shippingKey !== null}
                         onClick={(e) => {
                           e.stopPropagation()
-                          onShipNow(row.optionKey)
+                          handleShipNow(row)
                         }}
                       >
-                        {d.shipNow}
+                        {confirmKey === row.optionKey ? c.bookAnyway : d.shipNow}
                       </Button>
                     ) : null}
                   </td>

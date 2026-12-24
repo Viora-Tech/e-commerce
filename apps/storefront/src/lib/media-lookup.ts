@@ -2,12 +2,12 @@ import 'server-only'
 
 import { compactVideosByUrl } from '@commerce/core'
 import { media, type StoreTx } from '@commerce/db'
-import { and, inArray, isNotNull } from 'drizzle-orm'
+import { and, inArray, isNotNull, like, or } from 'drizzle-orm'
 import { digest } from './liquid-cache'
 import {
   collectImageUrls,
-  collectVideoUrls,
   collectVideosWithoutPoster,
+  collectVideoUrls,
   type ImageMedia,
   MAX_LOOKUP_URLS,
   type PosterImage,
@@ -35,7 +35,7 @@ export async function mediaByUrl(
     })
     .from(media)
     .where(inArray(media.url, wanted))
-  return new Map(
+  const found = new Map(
     rows.map((r) => [
       r.url,
       {
@@ -43,10 +43,42 @@ export async function mediaByUrl(
         thumbhash: r.thumbhash,
         width: r.width,
         height: r.height,
-      },
+      } satisfies ImageMedia,
     ]),
   )
+  // A setting can hold one of a picture's own sizes ("…-w2560.webp") instead of the original:
+  // match it back to its original so the page still gets every size (Waimers sign-up pop-up,
+  // 24 Dec 2026, loaded a 787 KB file into a 22.5rem box).
+  const sized = wanted.filter((u) => !found.has(u) && SIZED_FILE.test(u))
+  if (sized.length === 0) return found
+  const prefixes = new Map(sized.map((u) => [u, u.replace(SIZED_FILE, '')]))
+  const originals = await tx
+    .select({
+      url: media.url,
+      variants: media.variants,
+      thumbhash: media.thumbhash,
+      width: media.width,
+      height: media.height,
+    })
+    .from(media)
+    .where(or(...[...prefixes.values()].map((p) => like(media.url, `${escapeLike(p)}.%`))))
+  for (const [u, prefix] of prefixes) {
+    const r = originals.find((o) => o.url.startsWith(`${prefix}.`))
+    if (!r) continue
+    found.set(u, {
+      variants: r.variants as ImageMedia['variants'],
+      thumbhash: r.thumbhash,
+      width: r.width,
+      height: r.height,
+    })
+  }
+  return found
 }
+
+/** One of the sizes the media pipeline makes: "<original without extension>-w2560.webp". */
+const SIZED_FILE = /-w\d+\.(?:webp|avif)$/
+
+const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`)
 
 /** Each video's poster picture in Files (with its variants), keyed by the video's address. */
 export async function postersByVideoUrl(
