@@ -2131,7 +2131,7 @@ extraSections.segments = async (who, storeId, people) => {
  * plan after five runs), so rows tied on the sort column come back in either order. Rows (and
  * chart bars) tied on it are put in key order on both sides before comparing.
  */
-const SORT_COLUMN: Record<string, string> = { 'cod-vs-prepaid': 'orders', 'discount-performance': 'totalSales', 'payments-by-method': 'amount', 'gross-to-net': '-', 'orders-by-status': 'orders', 'orders-by-payment-status': 'orders', 'shipping-by-courier': 'shipments', 'rto-by-state': 'rto|shipments', 'rto-by-pincode': 'rto|shipments', 'rto-by-payment': 'rto|shipments', 'refunds-by-reason': 'refunded', 'returns-by-product': 'returned', 'first-time-vs-returning': '-', 'customer-cohorts': '-' }
+const SORT_COLUMN: Record<string, string> = { 'cod-vs-prepaid': 'orders', 'discount-performance': 'totalSales', 'payments-by-method': 'amount', 'gross-to-net': '-', 'orders-by-status': 'orders', 'orders-by-payment-status': 'orders', 'shipping-by-courier': 'shipments', 'rto-by-state': 'rto|shipments', 'rto-by-pincode': 'rto|shipments', 'rto-by-payment': 'rto|shipments', 'refunds-by-reason': 'refunded', 'returns-by-product': 'returned', 'first-time-vs-returning': '-', 'customer-cohorts': '-', 'inventory-on-hand': 'onHand', 'sell-through': 'sold|sellThrough', 'days-of-cover': 'daysOfCover', 'abc-analysis': '-', 'low-stock': 'available|sold' }
 function tiesInKeyOrder(slug: string) {
   return (json: unknown) => {
     const j = json as { rows?: { key: string; values: Record<string, unknown> }[]; chart?: { label: string; value: number }[] } | undefined
@@ -2154,7 +2154,7 @@ function tiesInKeyOrder(slug: string) {
     }
   }
 }
-const RUST_REPORTS = ['sales-over-time', 'sales-by-product', 'sales-by-variant', 'sales-by-vendor', 'sales-by-product-type', 'sales-by-state', 'sales-by-pincode', 'sales-by-payment-method', 'sales-by-channel', 'cod-vs-prepaid', 'discount-performance', 'gross-to-net', 'orders-over-time', 'aov-over-time', 'orders-by-status', 'orders-by-payment-status', 'payments-by-method', 'fulfilment-time', 'shipping-by-courier', 'rto-by-state', 'rto-by-pincode', 'rto-by-payment', 'refunds-by-reason', 'returns-by-product', 'customers-over-time', 'first-time-vs-returning', 'customer-cohorts', 'top-customers']
+const RUST_REPORTS = ['sales-over-time', 'sales-by-product', 'sales-by-variant', 'sales-by-vendor', 'sales-by-product-type', 'sales-by-state', 'sales-by-pincode', 'sales-by-payment-method', 'sales-by-channel', 'cod-vs-prepaid', 'discount-performance', 'gross-to-net', 'orders-over-time', 'aov-over-time', 'orders-by-status', 'orders-by-payment-status', 'payments-by-method', 'fulfilment-time', 'shipping-by-courier', 'rto-by-state', 'rto-by-pincode', 'rto-by-payment', 'refunds-by-reason', 'returns-by-product', 'customers-over-time', 'first-time-vs-returning', 'customer-cohorts', 'top-customers', 'inventory-on-hand', 'sell-through', 'days-of-cover', 'abc-analysis', 'low-stock']
 extraSections.reportBuilders = async (who, storeId, people) => {
   const ranges: [string, unknown][] = [['30d', { key: '30d' }], ['7d none', { key: '7d', compare: 'none' }], ['90d year', { key: '90d', compare: 'year' }], ['today', { key: 'today' }]]
   const run = async (tag: string, slugs = RUST_REPORTS) => {

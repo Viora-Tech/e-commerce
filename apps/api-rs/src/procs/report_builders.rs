@@ -562,6 +562,66 @@ fn opt_uuid_s(row: &Row, i: usize) -> Option<String> {
     row.get::<_, Option<uuid::Uuid>>(i).map(|u| u.to_string())
 }
 
+// rust-api-ok: unbounded on purpose, stock reports read every live variant level (as in TS)
+const LEVEL_FACTS: &str = r#"select "variant"."id", "product"."title", "variant"."title", "variant"."sku", "variant"."price_paise", "variant"."cost_paise", "variant"."track_inventory", "inventory_level"."location_id", "location"."name", "inventory_level"."fulfils_online", "inventory_level"."on_hand", "inventory_level"."reserved", "inventory_level"."incoming" from "inventory_level" inner join "variant" on "variant"."id" = "inventory_level"."variant_id" inner join "product" on "product"."id" = "variant"."product_id" left join "location" on "location"."id" = "inventory_level"."location_id" where ("variant"."archived_at" is null and "product"."status" <> 'archived' and "product"."is_system_test" = false)"#;
+
+struct Level {
+    variant_id: String,
+    title: String,
+    variant_title: String,
+    sku: Option<String>,
+    price: Option<i64>,
+    cost: Option<i64>,
+    track: bool,
+    location_id: Option<String>,
+    location_name: Option<String>,
+    sellable: bool,
+    on_hand: i64,
+    reserved: i64,
+    incoming: i64,
+}
+
+fn opt_int(row: &Row, i: usize) -> Option<i64> {
+    match cell(row, i) {
+        V::Null => None,
+        _ => Some(int(row, i)),
+    }
+}
+
+async fn level_facts(ctx: &Ctx<'_>) -> R<Vec<Level>> {
+    Ok(query_c(ctx, LEVEL_FACTS, &[])
+        .await?
+        .iter()
+        .map(|r| Level {
+            variant_id: uuid_s(r, 0),
+            title: r.get(1),
+            variant_title: r.get(2),
+            sku: r.get(3),
+            price: opt_int(r, 4),
+            cost: opt_int(r, 5),
+            track: r.get(6),
+            location_id: opt_uuid_s(r, 7),
+            location_name: r.get(8),
+            sellable: r.get(9),
+            on_hand: int(r, 10),
+            reserved: int(r, 11),
+            incoming: int(r, 12),
+        })
+        .collect())
+}
+
+fn sold_by_variant(lines: &[LineFact]) -> HashMap<String, i64> {
+    let mut out = HashMap::new();
+    for l in lines {
+        *out.entry(l.variant_id.clone()).or_default() += l.quantity;
+    }
+    out
+}
+
+fn cover(available: i64, per_day: f64) -> Option<f64> {
+    (per_day > 0.0).then(|| available.max(0) as f64 / per_day)
+}
+
 fn refunds_of(rows: &[Row]) -> Vec<(DateTime<Utc>, i64)> {
     rows.iter().map(|r| (r.get(1), int(r, 2))).collect()
 }
@@ -1072,6 +1132,211 @@ pub(super) async fn build(ctx: &Ctx<'_>, slug: &str, span: &Span) -> R<Option<Da
                 totals: vals(&[("orders", V::I(n as i64)), ("totalSales", V::I(total)), ("aov", if n > 0 { jsn(round(total as f64 / n as f64)) } else { V::Null })]),
                 series: None,
             }
+        }
+        "inventory-on-hand" => {
+            let levels = level_facts(ctx).await?;
+            let tally = |g: &[&Level]| {
+                vals(&[
+                    ("variants", V::I(distinct(g.iter().filter(|l| l.on_hand > 0).map(|l| l.variant_id.clone())))),
+                    ("onHand", V::I(g.iter().map(|l| l.on_hand).sum())),
+                    ("committed", V::I(g.iter().map(|l| l.reserved).sum())),
+                    ("available", V::I(g.iter().map(|l| l.on_hand - l.reserved).sum())),
+                    ("incoming", V::I(g.iter().map(|l| l.incoming).sum())),
+                    ("costValue", V::I(g.iter().map(|l| l.on_hand.max(0) * l.cost.unwrap_or(0)).sum())),
+                    ("retailValue", V::I(g.iter().map(|l| l.on_hand.max(0) * l.price.unwrap_or(0)).sum())),
+                ])
+            };
+            let mut rows: Vec<ReportRow> = group_by(&levels, |l| l.location_id.clone().unwrap_or_default())
+                .into_iter()
+                .map(|(key, g)| {
+                    let mut values = vals(&[("location", s(&g[0].location_name))]);
+                    values.extend(tally(&g));
+                    ReportRow { key, values }
+                })
+                .collect();
+            by_desc(&mut rows, "onHand");
+            let all: Vec<&Level> = levels.iter().collect();
+            Data { rows, totals: tally(&all), series: None }
+        }
+        "sell-through" => {
+            let levels: Vec<Level> = level_facts(ctx).await?.into_iter().filter(|l| l.track).collect();
+            let sold = sold_by_variant(&line_facts(ctx, span).await?);
+            let mut rows: Vec<ReportRow> = group_by(&levels, |l| l.variant_id.clone())
+                .into_iter()
+                .map(|(key, g)| {
+                    let on_hand: i64 = g.iter().map(|l| l.on_hand.max(0)).sum();
+                    let units = sold.get(&key).copied().unwrap_or(0);
+                    ReportRow {
+                        values: vals(&[
+                            ("variant", V::S(variant_label(&g[0].title, &g[0].variant_title))),
+                            ("sku", s(&g[0].sku)),
+                            ("sold", V::I(units)),
+                            ("onHand", V::I(on_hand)),
+                            ("sellThrough", opt(ratio(units as f64, (units + on_hand) as f64))),
+                        ]),
+                        key,
+                    }
+                })
+                .filter(|r| get(&r.values, "sold") > 0.0 || get(&r.values, "onHand") > 0.0)
+                .collect();
+            rows.sort_by(|a, b| {
+                let d = get(&b.values, "sold") - get(&a.values, "sold");
+                let d = if d != 0.0 { d } else { get(&b.values, "sellThrough") - get(&a.values, "sellThrough") };
+                d.partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal)
+            });
+            let units: f64 = rows.iter().map(|r| get(&r.values, "sold")).sum();
+            let on_hand: f64 = rows.iter().map(|r| get(&r.values, "onHand")).sum();
+            rows.truncate(500);
+            Data { rows, totals: vals(&[("sold", jsn(units)), ("onHand", jsn(on_hand)), ("sellThrough", opt(ratio(units, units + on_hand)))]), series: None }
+        }
+        "days-of-cover" => {
+            let levels: Vec<Level> = level_facts(ctx).await?.into_iter().filter(|l| l.track && l.sellable).collect();
+            let sold = sold_by_variant(&line_facts(ctx, span).await?);
+            let days = span.days.len().max(1) as f64;
+            let mut rows: Vec<ReportRow> = levels
+                .iter()
+                .map(|l| {
+                    let available = l.on_hand - l.reserved;
+                    let per_day = sold.get(&l.variant_id).copied().unwrap_or(0) as f64 / days;
+                    ReportRow {
+                        key: l.variant_id.clone(),
+                        values: vals(&[
+                            ("variant", V::S(variant_label(&l.title, &l.variant_title))),
+                            ("sku", s(&l.sku)),
+                            ("available", V::I(available)),
+                            ("perDay", jsn(per_day)),
+                            ("daysOfCover", opt(cover(available, per_day))),
+                        ]),
+                    }
+                })
+                .filter(|r| get(&r.values, "perDay") > 0.0 || get(&r.values, "available") > 0.0)
+                .collect();
+            let doc = |r: &ReportRow| r.values.iter().find(|(k, _)| k == "daysOfCover").and_then(|(_, v)| num(v));
+            rows.sort_by(|a, b| match (doc(a), doc(b)) {
+                (None, None) => std::cmp::Ordering::Equal,
+                (None, Some(_)) => std::cmp::Ordering::Greater,
+                (Some(_), None) => std::cmp::Ordering::Less,
+                (Some(x), Some(y)) => (x - y).partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal),
+            });
+            rows.truncate(500);
+            let available: i64 = levels.iter().map(|l| l.on_hand - l.reserved).sum();
+            let per_day = sold.values().sum::<i64>() as f64 / days;
+            Data { rows, totals: vals(&[("available", V::I(available)), ("perDay", jsn(per_day)), ("daysOfCover", opt(cover(available, per_day)))]), series: None }
+        }
+        "abc-analysis" => {
+            let lines = line_facts(ctx, span).await?;
+            // rust-api-ok: every active product is ranked (as in TS)
+            let active = query_c(ctx, r#"select "id", "title" from "product" where "product"."status" = 'active'"#, &[]).await?;
+            let mut titles: Vec<(String, String)> = vec![];
+            let mut at: HashMap<String, usize> = HashMap::new();
+            let mut put_title = |id: String, title: String, titles: &mut Vec<(String, String)>| match at.get(&id) {
+                Some(&i) => titles[i].1 = title,
+                None => {
+                    at.insert(id.clone(), titles.len());
+                    titles.push((id, title));
+                }
+            };
+            for r in active.iter() {
+                put_title(uuid_s(r, 0), r.get(1), &mut titles);
+            }
+            for l in &lines {
+                put_title(l.product_id.clone(), l.title.clone(), &mut titles);
+            }
+            let mut by_product: HashMap<&str, (i64, i64)> = HashMap::new();
+            for l in &lines {
+                let e = by_product.entry(l.product_id.as_str()).or_default();
+                e.0 += l.quantity;
+                e.1 += l.gross;
+            }
+            let total: i64 = lines.iter().map(|l| l.gross).sum();
+            let mut ranked: Vec<(String, String, i64, i64)> = titles
+                .into_iter()
+                .map(|(id, title)| {
+                    let (u, g) = by_product.get(id.as_str()).copied().unwrap_or((0, 0));
+                    (id, title, u, g)
+                })
+                .collect();
+            ranked.sort_by(|a, b| (b.3).cmp(&a.3).then_with(|| crate::collate::locale_cmp(&a.1, &b.1)));
+            let mut running = 0i64;
+            let (mut ca, mut cb, mut cc) = (0, 0, 0);
+            let rows = ranked
+                .iter()
+                .map(|(id, title, units, gross)| {
+                    let before = if total > 0 { running as f64 / total as f64 } else { 1.0 };
+                    running += gross;
+                    let class = if *gross <= 0 {
+                        "C"
+                    } else if before < 0.8 {
+                        "A"
+                    } else if before < 0.95 {
+                        "B"
+                    } else {
+                        "C"
+                    };
+                    match class {
+                        "A" => ca += 1,
+                        "B" => cb += 1,
+                        _ => cc += 1,
+                    }
+                    ReportRow {
+                        key: id.clone(),
+                        values: vals(&[
+                            ("product", V::S(title.clone())),
+                            ("abcClass", V::S(class.into())),
+                            ("units", V::I(*units)),
+                            ("grossSales", V::I(*gross)),
+                            ("share", opt(ratio(*gross as f64, total as f64))),
+                            ("cumulativeShare", opt(ratio(running as f64, total as f64))),
+                        ]),
+                    }
+                })
+                .collect();
+            let totals = vals(&[
+                ("abcClass", V::S(format!("A {ca} / B {cb} / C {cc}"))),
+                ("units", V::I(ranked.iter().map(|p| p.2).sum())),
+                ("grossSales", V::I(total)),
+                ("share", if total > 0 { V::I(1) } else { V::Null }),
+            ]);
+            Data { rows, totals, series: None }
+        }
+        "low-stock" => {
+            let threshold = super::query_opt_c(ctx, r#"select "low_stock_threshold" from "store" limit 1"#, &[]).await?.and_then(|r| opt_int(&r, 0)).unwrap_or(5);
+            let levels: Vec<Level> = level_facts(ctx).await?.into_iter().filter(|l| l.track && l.sellable && l.on_hand - l.reserved <= threshold).collect();
+            let sold = sold_by_variant(&line_facts(ctx, span).await?);
+            let days = span.days.len().max(1) as f64;
+            let mut rows: Vec<ReportRow> = levels
+                .iter()
+                .map(|l| {
+                    let available = l.on_hand - l.reserved;
+                    let units = sold.get(&l.variant_id).copied().unwrap_or(0);
+                    ReportRow {
+                        key: l.variant_id.clone(),
+                        values: vals(&[
+                            ("variant", V::S(variant_label(&l.title, &l.variant_title))),
+                            ("sku", s(&l.sku)),
+                            ("available", V::I(available)),
+                            ("committed", V::I(l.reserved)),
+                            ("incoming", V::I(l.incoming)),
+                            ("sold", V::I(units)),
+                            ("daysOfCover", opt(cover(available, units as f64 / days))),
+                        ]),
+                    }
+                })
+                .collect();
+            rows.sort_by(|a, b| {
+                let d = get(&a.values, "available") - get(&b.values, "available");
+                let d = if d != 0.0 { d } else { get(&b.values, "sold") - get(&a.values, "sold") };
+                d.partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal)
+            });
+            let sold_total: f64 = rows.iter().map(|r| get(&r.values, "sold")).sum();
+            rows.truncate(500);
+            let totals = vals(&[
+                ("available", V::I(levels.iter().map(|l| l.on_hand - l.reserved).sum())),
+                ("committed", V::I(levels.iter().map(|l| l.reserved).sum())),
+                ("incoming", V::I(levels.iter().map(|l| l.incoming).sum())),
+                ("sold", jsn(sold_total)),
+            ]);
+            Data { rows, totals, series: None }
         }
         _ => return Ok(None),
     }))
