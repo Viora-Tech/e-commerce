@@ -18,6 +18,7 @@ pub mod home_cards;
 pub mod reviews;
 pub mod cart_suggestions;
 pub mod back_in_stock;
+pub mod outbox_relay;
 
 /// `siteConfig.brand.name` (packages/config/src/site.ts).
 pub const BRAND_NAME: &str = "Koomerce";
@@ -72,6 +73,9 @@ pub async fn run(ctx: &Ctx, name: &str) -> anyhow::Result<Json> {
         "review-requests" => reviews::run(ctx).await,
         "home-cards" => home_cards::run(ctx).await,
         "cart-suggestions" => cart_suggestions::run(ctx).await,
+        // Its own queue in TS (`{outbox}-relay`, every 5 s and nudged by the apps), not a sweep:
+        // runnable here with `once outbox-relay`, not listed in `names()`.
+        "outbox-relay" => outbox_relay::run(ctx).await,
         _ => anyhow::bail!("worker-rs has no sweep {name}"),
     }
 }

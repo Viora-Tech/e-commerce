@@ -231,6 +231,7 @@ def fixtures():
     sql.append(home_card_fixtures())
     sql.append(cart_fixtures())
     sql.append(restock_fixtures())
+    sql.append(outbox_fixtures())
     # Fixtures skip foreign keys and triggers (replica role) so each table can be seeded alone.
     return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
 
@@ -413,6 +414,68 @@ def restock_fixtures():
     ]))
     sql.append(insert("back_in_stock_usage", [{"id": u("bis-use-1"), "store_id": S1, "period": month, "channel": "email", "sent": 1},
                                              {"id": u("bis-use-1-old"), "store_id": S1, "period": "2020-01", "channel": "email", "sent": 50}]))
+    return "\n".join(sql)
+
+
+OR1, OR2 = u("store-or-1"), u("store-or-2")
+OR_PATHS = ["/products/gone-one", "/collections/sale%20old"]
+
+
+def outbox_fixtures():
+    """Outbox rows for the relay. OR1 has Loyalty, Affiliates, Pixels, Meilisearch, Social and
+    Chatwoot installed and one row of every routed kind (notifications with and without an order,
+    repeatable and resend rows, a return refund and a notifyCustomer false row that tell nobody,
+    app events with customer / edit / product keys, push, app push, inbox reply, domain routes,
+    IndexNow paths, products changed, automations, Pixels, restocks with and without a location),
+    a row whose order id makes a bad BullMQ id (fails, attempts 2 -> 3, error kept), a row with
+    no order id, an unknown type, and a dispatched row. OR2 (no apps) has 52 quiet rows: 50 go
+    this tick, 2 wait. Rows from the other fixtures' stores are relayed too."""
+    sql = [insert("store", [
+        {"id": OR1, "slug": "wrs-or-1", "name": "WRS OR 1", "apps": {"installed": ["loyalty", "affiliates", "pixels", "meilisearch", "social", "chatwoot"]}},
+        {"id": OR2, "slug": "wrs-or-2", "name": "WRS OR 2"},
+    ])]
+    o = u("or-order")
+    rows = [
+        ("order.placed", {"orderId": o, "custom": {"subject": "Hi", "note": "n", "n": 2}, "requires": "email"}),
+        ("order.placed", {}),
+        ("order.paid", {"orderId": o}),
+        ("refund.created", {"orderId": o, "refundId": u("or-refund"), "returnId": u("or-return")}),
+        ("refund.created", {"orderId": o, "refundId": u("or-refund-2"), "returnId": None}),
+        ("order.fulfilled", {"orderId": o, "shipmentId": u("or-ship"), "notifyCustomer": False}),
+        ("order.balance_reminder", {"orderId": o}),
+        ("order.placed_resent", {"orderId": o}),
+        ("customer.updated", {"customerId": u("or-customer")}),
+        ("product.published", {"productId": u("or-product")}),
+        ("order.edited", {"orderId": o}),
+        ("inbox.whatsapp_reply", {"messageId": u("or-message")}),
+        ("newsletter.confirm_requested", {"signupId": u("or-signup")}),
+        ("contact.message_received", {"contactMessageId": u("or-contact")}),
+        ("back_in_stock.confirm_requested", {"backInStockSignupId": u("or-bis")}),
+        ("review.request_due", {"orderId": o, "reviewRequestKind": "reminder"}),
+        ("review.request_due", {"orderId": o}),
+        ("review.replied", {"reviewId": u("or-review")}),
+        ("review.rewarded", {"reviewId": u("or-review")}),
+        ("review.question_asked", {"questionId": u("or-question")}),
+        ("review.question_answered", {"questionId": u("or-question")}),
+        ("affiliate.applied", {"affiliateId": u("or-aff")}),
+        ("affiliate.commission_created", {"affiliateId": u("or-aff"), "commissionId": u("or-comm")}),
+        ("affiliate.payout_paid", {"affiliateId": u("or-aff"), "payoutId": None}),
+        ("domain.route_requested", {"domainId": u("or-domain"), "reregister": True}),
+        ("domain.route_removed", {"hostname": "old.wrs.test"}),
+        ("seo.paths_removed", {"paths": OR_PATHS}),
+        ("catalog.products_changed", {"productIds": [u("or-product"), u("or-product-2")]}),
+        ("automation.order_update", {"orderId": o, "notificationTemplate": "order_shipped"}),
+        ("inventory.restocked", {"variantId": u("or-variant"), "locationId": u("or-location")}),
+        ("inventory.restocked", {"variantId": u("or-variant-2")}),
+        ("inventory.out", {"variantId": u("or-variant-2")}),
+        ("order.delivered", {"orderId": o}),
+        ("something.unknown", {"orderId": o}),
+    ]
+    events = [{"id": u(f"or-row-{i}"), "store_id": OR1, "type": t, "payload": pl, "created_at": ago(1, -i * 0.01)} for i, (t, pl) in enumerate(rows)]
+    events.append({"id": u("or-row-bad"), "store_id": OR1, "type": "order.paid", "payload": {"orderId": "a:b"}, "attempts": 2, "created_at": ago(1, -0.5)})
+    events.append({"id": u("or-row-done"), "store_id": OR1, "type": "order.placed", "payload": {"orderId": o}, "dispatched_at": ago(1), "created_at": ago(2)})
+    events += [{"id": u(f"or-quiet-{i}"), "store_id": OR2, "type": "refund.settled", "payload": {"orderId": u(f"or-q-{i}")}, "created_at": ago(1, -i * 0.01)} for i in range(52)]
+    sql.append(insert("outbox_event", events))
     return "\n".join(sql)
 
 
@@ -1003,12 +1066,20 @@ class Fake:
 
 
 # Sweeps with Redis state set before each side and read after (setup, state).
-REDIS_STATE = {"indexnow": (indexnow_setup, indexnow_state)}
+REDIS_STATE = {"indexnow": (indexnow_setup, indexnow_state), "outbox-relay": (lambda: redis("del", f"indexnow:removed:{OR1}"), lambda: outbox_redis_state())}
+
+
+def outbox_redis_state():
+    """IndexNow's removed paths for OR1 (with a 24 h expiry set), then cleared."""
+    out = {"or1_removed": redis("lrange", f"indexnow:removed:{OR1}", "0", "-1"), "or1_expires": int(redis("ttl", f"indexnow:removed:{OR1}") or 0) > 86000}
+    redis("del", f"indexnow:removed:{OR1}")
+    return out
 # Sweeps that make outgoing requests: both sides send to the fake server.
 OUTGOING = {"indexnow", "emails-stopped", *DELIVER, *NOTIFY}
 
 # Sweeps that add jobs: the queue whose jobs are compared (TS and Rust under their own prefix).
-QUEUES = {"cart-suggestions": "{ai}-bulk-write", "cart-suggestions:off": "{ai}-bulk-write", "media-video-backfill": "{media}-video", "search-console-sweep": "{apps}-jobs", "social-due-posts": "{apps}-jobs"}
+OUTBOX_QUEUES = ["{notifications}-send", "{apps}-events", "{apps}-jobs", "{push}-send", "{push}-mobile", "{inbox}-whatsapp-send", "{domains}-route", "{automations}-trigger", "{pixels}-order", "{back-in-stock}-restock"]
+QUEUES = {"outbox-relay": OUTBOX_QUEUES, "cart-suggestions": "{ai}-bulk-write", "cart-suggestions:off": "{ai}-bulk-write", "media-video-backfill": "{media}-video", "search-console-sweep": "{apps}-jobs", "social-due-posts": "{apps}-jobs"}
 
 # Cart suggestions: runs and items get app-made uuidv7 ids, compared without them.
 CART_TABLES = [
@@ -1035,6 +1106,8 @@ CS11_NEED_MILLIS = 3 * 1097
 CART_FACTS = {f"cart-facts:{i}": u(f"cs-store-{i}") for i in CART_STORES}
 
 TABLES = {
+    "outbox-routes": [],
+    "outbox-relay": [("outbox_event", "select id, store_id, type, dispatched_at, attempts, last_error from outbox_event order by id")],
     "cart-suggestions": CART_TABLES,
     "cart-suggestions:off": CART_TABLES,
     **{k: [] for k in CART_FACTS},
@@ -1110,6 +1183,14 @@ def main():
     picked = [s for s in sweeps if s in DELIVER]
     sample = samples({s.split(":")[2] for s in picked}) if picked else {}
     for sweep in sweeps:
+        if sweep == "outbox-routes":
+            # The relay's routing tables in worker-rs are still what TS prints today.
+            now_ = subprocess.run([shutil.which("bun") or "bun", os.path.join(HERE, "..", "outbox", "consts.ts")], cwd=os.path.join(ROOT, "packages", "core"), capture_output=True)
+            kept = open(os.path.join(HERE, "..", "..", "src", "jobs", "outbox_relay", "routes.json"), encoding="utf-8").read()
+            ok = now_.returncode == 0 and json.loads(now_.stdout.decode()) == json.loads(kept)
+            print(f"{'SAME' if ok else 'DIFF'} outbox-routes: routes.json {'matches' if ok else 'differs from'} tools/outbox/consts.ts")
+            failed += 0 if ok else 1
+            continue
         for db in DBS.values():
             fresh(db, BASE)
         before = {t: len(dump(DBS["ts"], t).splitlines()) for t in TABLES[sweep]}
@@ -1145,6 +1226,10 @@ def main():
             env["AI_UNLIMITED_STORES"] = "Wrs-CS-8, other"
             ts_name = "cart-suggestions"
             rs_cmd = [exe, "once", "cart-suggestions"]
+        if sweep == "outbox-relay":
+            env["VAPID_PUBLIC_KEY"] = "wrs-public"
+            env["VAPID_PRIVATE_KEY"] = "wrs-private"
+            env.pop("PLATFORM_SALES_STORE_ID", None)
         if sweep in RESTOCK:
             store, variant = RESTOCK[sweep]
             env["WRS_CASE"] = json.dumps({"storeId": store, "variantId": variant})
@@ -1203,9 +1288,14 @@ def main():
         same_jobs = True
         if sweep in QUEUES:
             dumps = []
+            names = QUEUES[sweep] if isinstance(QUEUES[sweep], list) else [QUEUES[sweep]]
             for prefix in ("wrsts", "wrsrs"):
-                d = subprocess.run([shutil.which("bun") or "bun", os.path.join(HERE, "redis-dump.ts"), prefix, QUEUES[sweep]], cwd=ROOT, capture_output=True)
-                text_ = d.stdout.decode().strip() or "{}"
+                merged = {}
+                for name in names:
+                    d = subprocess.run([shutil.which("bun") or "bun", os.path.join(HERE, "redis-dump.ts"), prefix, name], cwd=ROOT, capture_output=True)
+                    part = json.loads(d.stdout.decode().strip() or "{}")
+                    merged.update({(k if len(names) == 1 else f"{name}:{k}"): v for k, v in part.items()})
+                text_ = json.dumps(merged)
                 if sweep.startswith("cart-suggestions"):
                     # Run ids are uuidv7 made by the app: named by their store instead.
                     db = DBS["ts"] if prefix == "wrsts" else DBS["rs"]
@@ -1214,7 +1304,8 @@ def main():
                         text_ = text_.replace(jid, f"run-of-{sid}")
                 dumps.append(json.loads(text_))
             same_jobs = dumps[0] == dumps[1]
-            changed.append(f"jobs {len([k for k in dumps[0] if k not in ('prioritized', 'wait', 'meta', 'marker', 'delayed')])} TS / {len([k for k in dumps[1] if k not in ('prioritized', 'wait', 'meta', 'marker', 'delayed')])} Rust {'same' if same_jobs else 'DIFFERENT'}")
+            plain = lambda d: [k for k in d if k.split(":")[-1] not in ('prioritized', 'wait', 'meta', 'marker', 'delayed')]
+            changed.append(f"jobs {len(plain(dumps[0]))} TS / {len(plain(dumps[1]))} Rust {'same' if same_jobs else 'DIFFERENT'}")
             if not same_jobs:
                 for k in sorted(set(dumps[0]) | set(dumps[1])):
                     if dumps[0].get(k) != dumps[1].get(k):

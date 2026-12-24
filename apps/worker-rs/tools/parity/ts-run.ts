@@ -261,6 +261,54 @@ async function restockCase() {
 }
 
 const sweeps: Record<string, () => Promise<unknown>> = {
+  'outbox-relay': async () => {
+    // The relay worker's processor (apps/worker/src/outbox-relay.ts) with every queue under the
+    // test prefix; staff push only with VAPID keys, as pushWorkerFromEnv; no sales store.
+    const require = createRequire(join(import.meta.dir, '../../../../packages/queue/package.json'))
+    const { Queue } = require('bullmq') as typeof import('bullmq')
+    const IORedis = require('ioredis') as typeof import('ioredis').default
+    const prefix = process.env.BULL_PREFIX ?? ''
+    if (!prefix.startsWith('wrs')) throw new Error('test prefix only')
+    if (process.env.PLATFORM_SALES_STORE_ID) throw new Error('no sales store in the relay case')
+    const connection = new IORedis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379', { maxRetriesPerRequest: null })
+    const names = ['{notifications}-send', '{apps}-events', '{apps}-jobs', '{push}-send', '{push}-mobile', '{inbox}-whatsapp-send', '{domains}-route', '{automations}-trigger', '{pixels}-order', '{back-in-stock}-restock']
+    const q = Object.fromEntries(names.map((n) => [n, new Queue(n, { connection, prefix })]))
+    const { relayStoreOutbox } = await import('../../../../packages/core/src/outbox/relay.ts')
+    const { getRegistries } = await import('../../../../packages/core/src/plugins/registries.ts')
+    const { storesWithUndispatchedOutboxEvents } = await import('../../../../packages/db/src/index.ts')
+    const { noteIndexNowRemoved } = await import('../../../worker/src/indexnow.ts')
+    const deps = {
+      db,
+      plugins: getRegistries(),
+      notifications: q['{notifications}-send'],
+      appEvents: q['{apps}-events'],
+      inventoryRestock: q['{back-in-stock}-restock'],
+      domainRoutes: q['{domains}-route'],
+      automationTriggers: q['{automations}-trigger'],
+      pixelOrders: q['{pixels}-order'],
+      push: process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY ? q['{push}-send'] : undefined,
+      mobilePush: q['{push}-mobile'],
+      inboxWhatsapp: q['{inbox}-whatsapp-send'],
+      appJobs: q['{apps}-jobs'],
+      indexNowRemoved: (storeId: string, paths: string[]) => noteIndexNowRemoved(connection as never, storeId, paths),
+      salesStoreId: undefined,
+    }
+    const storeIds = await storesWithUndispatchedOutboxEvents(db)
+    let dispatched = 0
+    let failed = 0
+    for (const storeId of storeIds) {
+      try {
+        const r = await relayStoreOutbox(deps as never, storeId)
+        dispatched += r.dispatched
+        failed += r.failed
+      } catch (err) {
+        console.error('outbox relay failed', storeId, err)
+      }
+    }
+    for (const queue of Object.values(q)) await queue.close()
+    connection.disconnect()
+    return { stores: storeIds.length, dispatched, failed }
+  },
   'cart-suggestions': async () => {
     const require = createRequire(join(import.meta.dir, '../../../../packages/queue/package.json'))
     const { Queue } = require('bullmq') as typeof import('bullmq')

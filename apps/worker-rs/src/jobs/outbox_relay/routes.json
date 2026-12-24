@@ -1,0 +1,520 @@
+{
+ "notificationTemplate": {
+  "order.placed": "order_placed",
+  "order.paid": "payment_received",
+  "order.fulfilled": "order_shipped",
+  "order.cancelled": null,
+  "refund.created": "refund_issued",
+  "refund.settled": null,
+  "draft.invoice_sent": "draft_invoice",
+  "order.balance_requested": "balance_request",
+  "order.balance_reminder": "balance_reminder",
+  "order.balance_paid": "balance_received",
+  "order.payment_reminder": "payment_reminder",
+  "order.transfer_requested": "transfer_requested",
+  "order.unpaid_cancel_notice": "unpaid_cancel_notice",
+  "order.unpaid_cancelled": "unpaid_cancelled",
+  "inventory.restocked": null,
+  "shipment.ndr_raised": "delivery_failed",
+  "shipment.ndr_resolved": null,
+  "return.requested": "return_requested",
+  "return.approved": "return_approved",
+  "return.rejected": "return_rejected",
+  "return.received": "return_received",
+  "return.refunded": "return_refunded",
+  "return.exchanged": "return_exchanged",
+  "return.message_sent": "claim_message",
+  "order.rto": null,
+  "order.fulfillment_held": null,
+  "order.fulfillment_released": null,
+  "order.customer_request": null,
+  "shipment.out_for_delivery": "out_for_delivery",
+  "order.delivered": "delivered",
+  "order.cancel_notice": "order_cancelled",
+  "newsletter.confirm_requested": null,
+  "contact.message_received": null,
+  "back_in_stock.confirm_requested": null,
+  "review.request_due": null,
+  "review.replied": null,
+  "review.rewarded": null,
+  "review.question_asked": null,
+  "review.question_answered": null,
+  "domain.route_requested": null,
+  "domain.route_removed": null,
+  "catalog.products_changed": null,
+  "seo.paths_removed": null,
+  "customer.created": null,
+  "customer.updated": null,
+  "affiliate.approved": null,
+  "affiliate.commission_created": null,
+  "affiliate.commission_approved": null,
+  "affiliate.commission_reversed": null,
+  "affiliate.payout_paid": null,
+  "affiliate.applied": null,
+  "affiliate.rejected": null,
+  "customer.tags_changed": null,
+  "customer.subscribed": null,
+  "product.created": null,
+  "product.updated": null,
+  "product.published": null,
+  "inventory.low": null,
+  "inventory.out": null,
+  "automation.app_trigger": null,
+  "automation.order_update": null,
+  "automation.owner_alert": null,
+  "channel.sync_failed": null,
+  "whatsapp.account_updated": null,
+  "meta.access_removed": null,
+  "shopify.app_uninstalled": null,
+  "pixel.connection_failed": null,
+  "order.cod_confirm_requested": "cod_confirm",
+  "order.edited": "order_edited",
+  "order.payment_pending": "payment_pending",
+  "shipment.tracking_updated": "shipping_update",
+  "order.link_sent": "order_link",
+  "order.placed_resent": "order_placed",
+  "order.paid_resent": "payment_received",
+  "order.split": "order_split",
+  "order.pay_online_requested": "cod_pay_online",
+  "payments.gateway_keys_refused": null,
+  "inbox.message_received": null,
+  "inbox.whatsapp_reply": null,
+  "approval.requested": null,
+  "contract.signed": null,
+  "contract.change_asked": null
+ },
+ "appEvent": {
+  "order.placed": "order.placed",
+  "order.paid": "order.paid",
+  "order.fulfilled": "order.fulfilled",
+  "order.cancelled": "order.cancelled",
+  "refund.created": "refund.created",
+  "refund.settled": "refund.settled",
+  "draft.invoice_sent": null,
+  "order.balance_requested": null,
+  "order.balance_reminder": null,
+  "order.balance_paid": null,
+  "order.payment_reminder": null,
+  "order.transfer_requested": null,
+  "order.unpaid_cancel_notice": null,
+  "order.unpaid_cancelled": null,
+  "inventory.restocked": null,
+  "shipment.ndr_raised": null,
+  "shipment.ndr_resolved": null,
+  "return.requested": null,
+  "return.approved": null,
+  "return.rejected": null,
+  "return.received": null,
+  "return.refunded": null,
+  "return.exchanged": null,
+  "return.message_sent": null,
+  "order.rto": "order.rto",
+  "order.fulfillment_held": null,
+  "order.fulfillment_released": null,
+  "order.customer_request": null,
+  "shipment.out_for_delivery": null,
+  "order.delivered": "order.delivered",
+  "order.cancel_notice": "order.cancelled",
+  "newsletter.confirm_requested": null,
+  "contact.message_received": null,
+  "back_in_stock.confirm_requested": null,
+  "review.request_due": null,
+  "review.replied": null,
+  "review.rewarded": null,
+  "review.question_asked": null,
+  "review.question_answered": null,
+  "domain.route_requested": null,
+  "domain.route_removed": null,
+  "catalog.products_changed": null,
+  "seo.paths_removed": null,
+  "customer.created": "customer.created",
+  "customer.updated": "customer.updated",
+  "affiliate.approved": null,
+  "affiliate.commission_created": null,
+  "affiliate.commission_approved": null,
+  "affiliate.commission_reversed": null,
+  "affiliate.payout_paid": null,
+  "affiliate.applied": null,
+  "affiliate.rejected": null,
+  "customer.tags_changed": null,
+  "customer.subscribed": null,
+  "product.created": null,
+  "product.updated": null,
+  "product.published": "product.published",
+  "inventory.low": null,
+  "inventory.out": null,
+  "automation.app_trigger": null,
+  "automation.order_update": null,
+  "automation.owner_alert": null,
+  "channel.sync_failed": null,
+  "whatsapp.account_updated": null,
+  "meta.access_removed": null,
+  "shopify.app_uninstalled": null,
+  "pixel.connection_failed": null,
+  "order.cod_confirm_requested": null,
+  "order.edited": "order.edited",
+  "order.payment_pending": null,
+  "shipment.tracking_updated": null,
+  "order.link_sent": null,
+  "order.placed_resent": null,
+  "order.paid_resent": null,
+  "order.split": null,
+  "order.pay_online_requested": null,
+  "payments.gateway_keys_refused": null,
+  "inbox.message_received": null,
+  "inbox.whatsapp_reply": null,
+  "approval.requested": null,
+  "contract.signed": null,
+  "contract.change_asked": null
+ },
+ "repeatable": [
+  "draft.invoice_sent",
+  "order.balance_reminder",
+  "order.balance_requested",
+  "order.edited",
+  "order.link_sent",
+  "order.paid_resent",
+  "order.pay_online_requested",
+  "order.payment_reminder",
+  "order.placed_resent",
+  "return.approved",
+  "return.exchanged",
+  "return.message_sent",
+  "return.received",
+  "return.refunded",
+  "return.rejected",
+  "return.requested",
+  "shipment.tracking_updated"
+ ],
+ "resend": [
+  "order.paid_resent",
+  "order.placed_resent"
+ ],
+ "push": [
+  "approval.requested",
+  "channel.sync_failed",
+  "contract.change_asked",
+  "contract.signed",
+  "inbox.message_received",
+  "inventory.out",
+  "meta.access_removed",
+  "order.customer_request",
+  "order.placed",
+  "payments.gateway_keys_refused",
+  "pixel.connection_failed"
+ ],
+ "mobilePush": [
+  "order.placed"
+ ],
+ "automation": [
+  "automation.app_trigger",
+  "automation.owner_alert",
+  "contract.change_asked",
+  "contract.signed",
+  "customer.created",
+  "customer.subscribed",
+  "customer.tags_changed",
+  "inventory.low",
+  "inventory.out",
+  "order.cancelled",
+  "order.delivered",
+  "order.fulfilled",
+  "order.fulfillment_held",
+  "order.fulfillment_released",
+  "order.paid",
+  "order.placed",
+  "payments.gateway_keys_refused",
+  "product.created",
+  "product.updated",
+  "refund.created",
+  "return.requested"
+ ],
+ "pixels": [
+  "order.delivered",
+  "order.paid",
+  "order.placed",
+  "pixel.connection_failed"
+ ],
+ "pixelsAppId": "pixels",
+ "productsChangedJob": "products.changed",
+ "routeAttempts": 6,
+ "routeBackoffMs": 30000,
+ "corePluginId": "core",
+ "plugins": [
+  {
+   "id": "core",
+   "hooks": [],
+   "jobs": [
+    "migrateStorage"
+   ]
+  },
+  {
+   "id": "razorpay",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "cashfree",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "decentro",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "snapmint",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "velocity",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "delhivery",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "shiprocket",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "rapidshyp",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "shipway",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "bluedart",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "dtdc",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "india-post",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "xpressbees",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "ekart",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "shadowfax",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "dhl-express",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "fedex",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "shipglobal",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "ses",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "whatsapp",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "r2",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "s3",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "gst-invoices",
+   "hooks": [
+    "order.cancelled",
+    "order.edited",
+    "order.fulfilled",
+    "order.paid",
+    "refund.created"
+   ],
+   "jobs": [
+    "email",
+    "render"
+   ]
+  },
+  {
+   "id": "shopify-import",
+   "hooks": [],
+   "jobs": [
+    "cleanup-snapshots",
+    "run"
+   ]
+  },
+  {
+   "id": "back-in-stock",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "emi-pay-later",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "forms",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "reviews",
+   "hooks": [
+    "order.delivered"
+   ],
+   "jobs": [
+    "copy-photos"
+   ]
+  },
+  {
+   "id": "umami",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "google-search-console",
+   "hooks": [],
+   "jobs": [
+    "sync"
+   ]
+  },
+  {
+   "id": "meilisearch",
+   "hooks": [],
+   "jobs": [
+    "products.changed",
+    "reindex"
+   ]
+  },
+  {
+   "id": "chatwoot",
+   "hooks": [
+    "customer.created",
+    "customer.updated",
+    "order.paid"
+   ],
+   "jobs": []
+  },
+  {
+   "id": "growthbook",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "search",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "affiliates",
+   "hooks": [
+    "order.cancelled",
+    "order.delivered",
+    "order.edited",
+    "order.paid",
+    "order.placed",
+    "order.rto",
+    "refund.created"
+   ],
+   "jobs": []
+  },
+  {
+   "id": "automations",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "pixels",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "inbox",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "cod-rto",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "delivery-options",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "loyalty",
+   "hooks": [
+    "customer.created",
+    "customer.updated",
+    "order.cancelled",
+    "order.delivered",
+    "order.paid",
+    "order.rto",
+    "refund.created",
+    "refund.settled"
+   ],
+   "jobs": []
+  },
+  {
+   "id": "social",
+   "hooks": [
+    "product.published"
+   ],
+   "jobs": [
+    "caption",
+    "prepareImage",
+    "publish"
+   ]
+  },
+  {
+   "id": "cart-upsell",
+   "hooks": [],
+   "jobs": []
+  },
+  {
+   "id": "quantity-breaks",
+   "hooks": [],
+   "jobs": []
+  }
+ ]
+}

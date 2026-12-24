@@ -88,7 +88,7 @@ with the port: what each ported job does is written at the top of its Rust file 
 | name | queue | weight | risk | class | status |
 |---|---|---|---|---|---|
 | heartbeat | `{system}-heartbeat` (every 60 s) | low | low | A | **Rust ✅** (`heartbeat` in `RUST_WORKER_JOBS`: TS keeps the scheduler, stops consuming) |
-| outbox-relay | `{outbox}-relay` (every 5 s + nudges) | low | high (fan-out of every side effect) | A (router) | TS |
+| outbox-relay | `{outbox}-relay` (every 5 s + nudges) | low | high (fan-out of every side effect) | A (router) | **Rust ✅** (`once outbox-relay`; routing tables from TS in `routes.json`, kept current by the `outbox-routes` case). 1 case, 86 rows over 3 stores: every routed kind, 64 jobs in 10 queues byte-same, BullMQ id error kept on the row, the 50-row batch, IndexNow paths same. Not ported: the platform sales store's billing side effects (that store is skipped; stays on TS). Queue consumer (nudges) not switched |
 | notifications | `{notifications}-send` | low/med | high | B | TS. The work inside is ported (`src/order_notify.rs`, `worker-rs notify`): 14 order cases same as TS. The queue consumer has not moved: it needs per-store fairness (`fairProcessor`) and a queue-level move, neither built |
 | app-events | `{apps}-events` | varies | high | C (plugin host) | TS (keep) |
 | app-jobs | `{apps}-jobs` | varies | high | C/D (plugin host) | TS (keep) |
