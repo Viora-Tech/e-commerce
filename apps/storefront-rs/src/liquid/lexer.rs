@@ -197,11 +197,11 @@ impl Tokenizer {
         word.chars().enumerate().all(|(i, c)| self.src.get(at + i) == Some(&c))
     }
     fn rmatch(&self, pattern: &str) -> bool {
-        let pat: Vec<char> = pattern.chars().collect();
-        if self.p < pat.len() {
+        // Called once per character while reading a tag: no temporary list of the pattern.
+        if self.p < pattern.chars().count() {
             return false;
         }
-        pat.iter().rev().enumerate().all(|(i, c)| self.src.get(self.p - 1 - i) == Some(c))
+        pattern.chars().rev().enumerate().all(|(i, c)| self.src.get(self.p - 1 - i) == Some(&c))
     }
 
     /// Longest entry of `table` that starts at `p`, honouring the word boundary after a word.
@@ -253,7 +253,9 @@ impl Tokenizer {
     fn read_html_token(&mut self, stops: &[&str]) -> TopToken {
         let begin = self.p;
         while self.p < self.n {
-            if stops.iter().any(|s| self.matches_at(self.p, s)) {
+            // Every stop starts with its first character: test that before the whole words.
+            let c = self.src[self.p];
+            if stops.iter().any(|s| s.starts_with(c) && self.matches_at(self.p, s)) {
                 break;
             }
             self.p += 1;

@@ -8,12 +8,15 @@ use std::fmt;
 use std::sync::Arc;
 
 /// An object's keys in JavaScript order: integer keys first (ascending), then insertion order.
+///
+/// Keys are hashed with foldhash (seeded per process): several times faster than the standard
+/// SipHash for the short names templates read; the order is the map's own, never the hash's.
 #[derive(Clone, Default)]
-pub struct Obj(IndexMap<Arc<str>, Value>);
+pub struct Obj(IndexMap<Arc<str>, Value, foldhash::fast::RandomState>);
 
 impl Obj {
     pub fn new() -> Self {
-        Obj(IndexMap::new())
+        Obj(IndexMap::default())
     }
     pub fn get(&self, key: &str) -> Option<&Value> {
         self.0.get(key)
