@@ -77,7 +77,9 @@ pub async fn cart(tx: &Tx<'_>, cart_id: Option<Uuid>, pricing: Option<&MarketPri
     let Some(cid) = cart_id else { return Ok(CartData::default()) };
     let head = tx
         .query(
-            "select status, market_id, visitor_id, discount_code, deal_gifts from cart where id = $1",
+            "select status, market_id, visitor_id, discount_code, deal_gifts, \
+               (select count(*)::int from cart_line cl where cl.cart_id = cart.id and cl.deal_extra is not null) \
+             from cart where id = $1",
             &[&cid],
         )
         .await?;
@@ -113,7 +115,8 @@ pub async fn cart(tx: &Tx<'_>, cart_id: Option<Uuid>, pricing: Option<&MarketPri
         reprice_plain(&mut lines);
         reprice_campaigns(tx, &mut lines, head.get(1)).await?;
         let picks: Vec<Pick> = picks_of(head.get::<_, Option<Value>>(4));
-        price_deal_extras(tx, &mut lines, &picks, head.get(2), head.get(3)).await?;
+        let extras: i32 = head.get(5);
+        price_deal_extras(tx, &mut lines, &picks, extras, head.get(2), head.get(3)).await?;
     }
     liquid_cart(tx, &lines, pricing).await
 }
@@ -588,15 +591,11 @@ async fn price_deal_extras(
     tx: &Tx<'_>,
     lines: &mut Vec<Line>,
     picks: &[Pick],
+    // The cart's gift and add-on lines (`deal_extra` set), counted with the cart head like Next.
+    extras: i32,
     visitor: Option<String>,
     code: Option<String>,
 ) -> Result<(), AnyErr> {
-    // PARITY WITH A NEXT BUG: Next counts the cart's gift and add-on lines with
-    // `(select count(*) from cart_line where cart_id = id ...)`: Drizzle leaves both columns
-    // unqualified, so it compares cart_line.cart_id with cart_line.id and the count is always 0.
-    // A cart whose shopper never picked a gift is therefore never re-priced (its add-ons keep the
-    // price they went in at). Kept here so the page matches Next; fix both together.
-    let extras = 0;
     if extras == 0 && picks.iter().all(|p| p.removed) {
         return Ok(());
     }

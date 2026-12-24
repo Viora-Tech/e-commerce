@@ -70,11 +70,6 @@ const SPENT: &str = "(select coalesce(sum(greatest(0, \
   - (select coalesce(sum(r.amount_paise), 0) from \"refund\" r where r.order_id = o.id and r.status in ('processed', 'manual')))), 0)::int \
   from \"order\" o where o.customer_id = c.id and o.status <> 'draft' and not o.is_test)";
 
-/// `addresses_count`: PARITY WITH A NEXT BUG. Next's subquery is
-/// `select count(*) from customer_address where customer_id = id` (Drizzle leaves `customer.id`
-/// unqualified, so it binds to customer_address.id) and always reads 0. Kept so the page matches
-/// Next; the right query is `a.customer_id = c.id`. Fix both together.
-///
 /// The shopper whose session `token` is, with their counts, spend and latest orders; None when
 /// signed out.
 pub async fn load(
@@ -89,7 +84,7 @@ pub async fn load(
         "select c.id, c.email, c.name, c.phone, c.accepts_marketing, c.tags, c.default_address, \
            (select count(*)::int from \"order\" o where o.customer_id = c.id and o.status not in ('draft', 'cancelled') and not o.is_test), \
            {SPENT}, \
-           (select count(*)::int from customer_address a where a.customer_id = a.id) \
+           (select count(*)::int from customer_address a where a.customer_id = c.id) \
          from customer_session s inner join customer c on c.id = s.customer_id \
          where s.token_hash = $1 and s.expires_at > now() and c.anonymised_at is null limit 1"
     );

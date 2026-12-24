@@ -60,6 +60,6 @@ and a test order, and picked recommendations.
     psql ... < fixtures/commerce-down.sql
     psql ... < fixtures/commerce-counts.sql | diff before.txt -
 
-Two Next bugs are matched on purpose (see `cart.rs` and `customer.rs`, "PARITY WITH A NEXT
-BUG"): a cart's deal gifts and add-ons are only re-priced when the shopper picked a gift, and
-`customer.addresses_count` is always 0. Fix them in Next and Rust together.
+Two Next bugs were once matched here on purpose (a cart's deal gifts and add-ons re-priced only
+when the shopper picked a gift, `customer.addresses_count` always 0). Both were fixed in Next
+(#1901) and Rust on 24 Dec 2026; the fixture's carts and addresses now check the fixed reads.
