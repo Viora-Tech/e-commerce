@@ -25,6 +25,7 @@ pub mod deals;
 pub mod delivery;
 pub mod discounts;
 pub mod preorder;
+pub mod redis;
 pub mod tier;
 pub mod visitor;
 pub mod webhooks;

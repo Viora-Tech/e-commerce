@@ -8,6 +8,13 @@ loadTestEnv('rsactions', fileURLToPath(new URL('../../../../.env.test', import.m
 
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
+  // delivery-quote.parity.test.ts imports the storefront's own `checkoutDelivery`.
+  resolve: {
+    alias: [
+      { find: /^server-only$/, replacement: fileURLToPath(new URL('./server-only-stub.ts', import.meta.url)) },
+      { find: /^@\/(.*)$/, replacement: `${fileURLToPath(new URL('../../../storefront/src', import.meta.url)).replaceAll('\\', '/')}/$1` },
+    ],
+  },
   test: {
     include: ['*.parity.test.ts'],
     globalSetup: [fileURLToPath(new URL('./global-setup.ts', import.meta.url))],

@@ -11,6 +11,7 @@
 //! then placing the order. See docs/actions-plan.md.
 pub mod delivery_db;
 pub mod gst;
+pub mod quote;
 pub mod store_credit;
 pub mod summary;
 pub mod zone;
@@ -30,6 +31,7 @@ pub(super) async fn route(ctx: &Ctx, method: &str, action: &str, body: &[u8]) ->
         ("POST", "checkout/summary") => Ok(summary_route(body)),
         ("POST", "checkout/store-credit") => store_credit_route(ctx).await,
         ("POST", "checkout/delivery-facts") => delivery_facts(ctx, body).await,
+        ("POST", "checkout/delivery-quote") => delivery_quote(ctx, body).await,
         _ => return None,
     })
 }
@@ -239,4 +241,30 @@ async fn delivery_facts(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
         Ok(o)
     });
     Ok(text(StatusCode::OK, "application/json", r?.stringify()))
+}
+
+/// `POST checkout/delivery-quote` `{pincode, stateCode, insure?, quoteId?}`: `checkoutDelivery`
+/// (see quote.rs), or 501 + `x-rs-fallback` where Next must do it.
+async fn delivery_quote(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
+    let b = parse_json(body).unwrap_or(Value::Null);
+    let Some(cart) = visitor::checkout_cart_id(&ctx.headers, &ctx.st.secret)? else { return Ok(json_res(StatusCode::OK, &Value::Null)) };
+    let to = zone::To {
+        pincode: b.get("pincode").and_then(Value::as_str).unwrap_or_default().to_string(),
+        state_code: b.get("stateCode").and_then(Value::as_str).map(String::from),
+        country_code: None,
+    };
+    let insure = b.get("insure").and_then(Value::as_bool);
+    let quote_id = b.get("quoteId").and_then(Value::as_str).map(String::from);
+    let secret = ctx.st.secret.clone();
+    let c = ctx.st.pool.get().await?;
+    let r: Result<quote::Quote, AnyErr> =
+        write_tx!(&c, ctx.store, ctx.catalog, |tx| async { quote::checkout_delivery(tx, cart, &to, insure, quote_id.as_deref(), &secret).await });
+    Ok(match r? {
+        quote::Quote::Answer(j) => text(StatusCode::OK, "application/json", j.stringify()),
+        quote::Quote::Fallback(why) => {
+            let mut res = text(StatusCode::NOT_IMPLEMENTED, "text/plain", "Not ported".into());
+            res.headers_mut().insert("x-rs-fallback", axum::http::HeaderValue::from_static(why));
+            res
+        }
+    })
 }
