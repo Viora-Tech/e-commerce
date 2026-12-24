@@ -166,6 +166,8 @@ const sweeps: Record<string, () => Promise<unknown>> = {
       report: () => undefined,
     }).run()
   },
+  'home-cards': async () =>
+    (await import('../../../worker/src/home-cards.ts')).createHomeCardsRefresh(db).run(),
   'review-requests': async () =>
     (await import('../../../worker/src/reviews.ts')).createReviewRequestSweep(db).run(),
   'affiliate-commissions': async () =>

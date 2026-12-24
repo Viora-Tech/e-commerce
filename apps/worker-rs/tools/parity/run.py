@@ -68,6 +68,8 @@ def insert(table, rows):
 S1, S2, S3, S4 = u("store-1"), u("store-2"), u("store-3"), u("store-4")
 S5, S6, S7 = u("store-5"), u("store-6"), u("store-7")
 S8 = u("store-8")
+S9 = u("store-9")
+S10 = u("store-10")
 WF, VER = u("wf"), u("ver")
 
 
@@ -220,6 +222,7 @@ def fixtures():
     sql.append(channel_fixtures())
     sql.append(review_fixtures())
     sql.append(order_fixtures())
+    sql.append(home_card_fixtures())
     # Fixtures skip foreign keys and triggers (replica role) so each table can be seeded alone.
     return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
 
@@ -410,6 +413,122 @@ def review_fixtures():
         rq("rq-s6-due", S6, "rv-o11", ago(1)), rq("rq-s6-remind", S6, "rv-o12", ago(9), sent_at=ago(7)),
         rq("rq-s7-due", S7, "rv-o13", ago(1)), rq("rq-s4-due", S4, "rv-o14", ago(1)),
     ]))
+    return "\n".join(sql)
+
+
+def home_card_fixtures():
+    """Home cards (S9, December IST): 120 landings and no cart on one page and 110 with one cart on
+    another (both weak), 150 with 5 carts (fine); a best seller with 3 left (restock); a product
+    whose sales tripled (trending); one with returned units; 11 repeat buyers next to segments that
+    do not pick them; an order unpacked for 6 days; 3 abandoned checkouts plus a recovered one;
+    seasonal and old-year collections; a draft and a test order that must not count; stored cards:
+    a live one that no longer applies, a dismissed one that still applies, an old dismissal. Every
+    other store is due too and gets its own cards (S1: old unfulfilled orders)."""
+    sql = [insert("store", [{"id": S9, "slug": "wrs-nine", "name": "WRS Nine"}])]
+    prods = ["h9a", "h9b", "h9c", "h9d", "h9e"]
+    sql.append(insert("product", [{"id": u("hp-" + h), "store_id": S9, "handle": h, "title": "Prod " + h.upper(), "status": "active"} for h in prods]))
+    sql.append(insert("variant", [{"id": u("hv-" + h), "store_id": S9, "product_id": u("hp-" + h), "title": "Default"} for h in prods]))
+    sql.append(insert("location", [{"id": u("hloc"), "store_id": S9, "name": "WH"}]))
+    sql.append(insert("inventory_level", [
+        {"id": u("hil-a"), "store_id": S9, "variant_id": u("hv-h9a"), "location_id": u("hloc"), "on_hand": 4, "reserved": 1},
+        {"id": u("hil-b"), "store_id": S9, "variant_id": u("hv-h9b"), "location_id": u("hloc"), "on_hand": 50, "reserved": 0},
+    ]))
+    sql.append(insert("media", [
+        {"id": u("hm-1"), "store_id": S9, "url": "https://img.test/a1.jpg", "key": "a1", "content_type": "image/jpeg"},
+        {"id": u("hm-2"), "store_id": S9, "url": "https://img.test/a2.jpg", "key": "a2", "content_type": "image/jpeg"},
+        {"id": u("hm-3"), "store_id": S9, "url": "https://img.test/col.jpg", "key": "c1", "content_type": "image/jpeg"},
+    ]))
+    sql.append(insert("product_media", [
+        {"id": u("hpm-1"), "store_id": S9, "product_id": u("hp-h9a"), "media_id": u("hm-2"), "position": 1},
+        {"id": u("hpm-2"), "store_id": S9, "product_id": u("hp-h9a"), "media_id": u("hm-1"), "position": 0},
+    ]))
+    sess = []
+    for h, n in (("h9c", 120), ("h9d", 110), ("h9b?ref=x", 150)):
+        sess += [{"id": u(f"hs-{h}-{i}"), "store_id": S9, "visitor_id": f"v{i}", "channel": "direct", "landing_path": f"/products/{h}", "started_at": ago(hours=i % 500)} for i in range(n)]
+    sess += [{"id": u(f"hs-home-{i}"), "store_id": S9, "visitor_id": "v", "channel": "direct", "landing_path": "/", "started_at": ago(1)} for i in range(5)]
+    sess.append({"id": u("hs-old"), "store_id": S9, "visitor_id": "v", "channel": "direct", "landing_path": "/products/h9e", "started_at": ago(40)})
+    sql.append(insert("marketing_session", sess))
+    carts, lines = [], []
+    for i in range(5):
+        carts.append({"id": u(f"hc-b{i}"), "store_id": S9, "status": "open", "created_at": ago(3), "updated_at": ago(3)})
+        lines.append({"id": u(f"hcl-b{i}"), "store_id": S9, "cart_id": u(f"hc-b{i}"), "variant_id": u("hv-h9b"), "quantity": 1, "unit_price_paise": 1000})
+    carts.append({"id": u("hc-d"), "store_id": S9, "status": "open", "created_at": ago(3), "updated_at": ago(3)})
+    lines.append({"id": u("hcl-d"), "store_id": S9, "cart_id": u("hc-d"), "variant_id": u("hv-h9d"), "quantity": 1, "unit_price_paise": 1000})
+    for i in range(3):
+        carts.append({"id": u(f"hc-ab{i}"), "store_id": S9, "status": "open", "email": f"ab{i}@wrs.test", "created_at": ago(2), "updated_at": ago(2)})
+        lines.append({"id": u(f"hcl-ab{i}"), "store_id": S9, "cart_id": u(f"hc-ab{i}"), "variant_id": u("hv-h9e"), "quantity": 2, "unit_price_paise": 15050 + i})
+    carts.append({"id": u("hc-rec"), "store_id": S9, "status": "converted", "email": "rec@wrs.test", "recovery_sent_at": ago(1), "created_at": ago(2), "updated_at": ago(2)})
+    lines.append({"id": u("hcl-rec"), "store_id": S9, "cart_id": u("hc-rec"), "variant_id": u("hv-h9e"), "quantity": 1, "unit_price_paise": 9999})
+    carts.append({"id": u("hc-sim"), "store_id": S9, "status": "open", "email": "x@simulator.amazonses.com", "created_at": ago(2), "updated_at": ago(2)})
+    lines.append({"id": u("hcl-sim"), "store_id": S9, "cart_id": u("hc-sim"), "variant_id": u("hv-h9e"), "quantity": 1, "unit_price_paise": 500})
+    sql.append(insert("cart", carts))
+    sql.append(insert("cart_line", lines))
+    sql.append(insert("customer", [{"id": u(f"hcu-{i}"), "store_id": S9} for i in range(11)]))
+    orders, olines = [], []
+    n = [9900]
+
+    def order(k, placed, items, **kw):
+        n[0] += 1
+        orders.append({"id": u(k), "store_id": S9, "number": n[0], "subtotal_paise": 1000, "total_paise": 1000, "placed_at": placed, "fulfillment_status": "fulfilled", **kw})
+        for j, (h, q, price) in enumerate(items):
+            olines.append({"id": u(f"{k}-l{j}"), "store_id": S9, "order_id": u(k), "variant_id": u("hv-" + h), "quantity": q, "unit_price_paise": price})
+
+    for i in range(11):
+        order(f"ho-r{i}a", ago(5 + i % 3), [("h9a", 1, 2000)] if i < 8 else [("h9c", 1, 500)], customer_id=u(f"hcu-{i}"))
+        order(f"ho-r{i}b", ago(50), [("h9e", 1, 700)], customer_id=u(f"hcu-{i}"))
+    order("ho-b1", ago(4), [("h9b", 3, 3000)])
+    order("ho-b2", ago(8), [("h9b", 3, 3000)], fulfillment_status="unfulfilled")
+    order("ho-b-old", ago(45), [("h9b", 2, 3000)])
+    order("ho-c-ret", ago(3), [("h9c", 6, 500)])
+    order("ho-draft", ago(3), [("h9a", 50, 2000)], status="draft")
+    order("ho-test", ago(3), [("h9a", 50, 2000)], is_test=True)
+    order("ho-cancel", ago(3), [("h9a", 50, 2000)], status="cancelled", fulfillment_status="unfulfilled")
+    order("ho-unpaid", ago(3), [("h9a", 50, 2000)], cart_id=u("hc-x"), payment_method="razorpay", payment_status="unpaid")
+    sql.append(insert("order", orders))
+    sql.append(insert("order_line", olines))
+    sql.append(insert("return_request", [{"id": u("hrr"), "store_id": S9, "order_id": u("ho-c-ret"), "number": 1, "status": "approved", "kind": "return"}]))
+    sql.append(insert("return_request_line", [{"id": u("hrrl"), "store_id": S9, "return_request_id": u("hrr"), "order_line_id": u("ho-c-ret-l0"), "quantity": 4}]))
+    sql.append(insert("customer_segment", [
+        {"id": u("hseg-1"), "store_id": S9, "name": "few", "rules": {"match": "all", "conditions": [{"field": "orders", "op": "lt", "value": 2}]}},
+        {"id": u("hseg-2"), "store_id": S9, "name": "odd", "rules": {"match": "all", "conditions": [{"field": "orders", "op": "gte", "value": "abc"}]}},
+        {"id": u("hseg-3"), "store_id": S1, "name": "loyal", "rules": {"match": "all", "conditions": [{"field": "orders", "op": "gte", "value": "2"}]}},
+    ]))
+    sql.append(insert("collection", [
+        {"id": u("hcol-diwali"), "store_id": S9, "handle": "diwali", "title": "Diwali Deals", "status": "active", "image_media_id": u("hm-3")},
+        {"id": u("hcol-2025"), "store_id": S9, "handle": "s2025", "title": "Sale 2025", "status": "active"},
+        {"id": u("hcol-xmas"), "store_id": S9, "handle": "xmas", "title": "Christmas Gifts", "status": "active"},
+        {"id": u("hcol-holi-draft"), "store_id": S9, "handle": "holi", "title": "Holi", "status": "draft"},
+    ]))
+    sql.append(insert("home_card", [
+        {"id": u("hk-live-old"), "store_id": S9, "key": "repeat_buyers_gone", "data": {"key": "repeat_buyers_gone"}, "refreshed_at": ago(2)},
+        {"id": u("hk-dismissed"), "store_id": S9, "key": f"stale_collection:{u('hcol-diwali')}", "data": {"key": "x"}, "dismissed_at": ago(3), "refreshed_at": ago(2)},
+        {"id": u("hk-old-dismiss"), "store_id": S9, "key": "abandoned_checkouts_old", "data": {"key": "y"}, "dismissed_at": ago(31), "refreshed_at": ago(31)},
+        {"id": u("hk-s1-dismiss-old"), "store_id": S1, "key": "old_unfulfilled", "data": {"key": "z"}, "dismissed_at": ago(29), "refreshed_at": ago(29)},
+    ]))
+    sql.append(insert("home_card_run", [{"store_id": S2, "refreshed_at": ago(hours=2)}]))
+    # S10: the lower cards that S9's six crowd out: abandoned checkouts, trending, repeat buyers.
+    sql.append(insert("store", [{"id": S10, "slug": "wrs-ten", "name": "WRS Ten"}]))
+    sql.append(insert("product", [{"id": u("tp-" + h), "store_id": S10, "handle": "t" + h, "title": "Ten " + h} for h in ("a", "b", "c")]))
+    sql.append(insert("variant", [{"id": u("tv-" + h), "store_id": S10, "product_id": u("tp-" + h), "title": "Default"} for h in ("a", "b", "c")]))
+    tc = [{"id": u(f"tc-{i}"), "store_id": S10, "status": "open", "phone": f"98765000{i:02d}", "created_at": ago(1), "updated_at": ago(hours=3 + i)} for i in range(4)]
+    tc.append({"id": u("tc-fresh"), "store_id": S10, "status": "open", "phone": "9876500099", "created_at": ago(hours=0), "updated_at": ago(hours=0)})
+    sql.append(insert("cart", tc))
+    sql.append(insert("cart_line", [{"id": u(f"tcl-{c['id']}"), "store_id": S10, "cart_id": c["id"], "variant_id": u("tv-c"), "quantity": 1, "unit_price_paise": 12345} for c in tc]))
+    sql.append(insert("customer", [{"id": u(f"tcu-{i}"), "store_id": S10} for i in range(10)]))
+    to = []
+    tl = []
+    def torder(k, placed, h, q, price, **kw):
+        to.append({"id": u(k), "store_id": S10, "number": len(to) + 1, "subtotal_paise": 1000, "total_paise": 1000, "placed_at": placed, "fulfillment_status": "fulfilled", **kw})
+        tl.append({"id": u(k + "-l"), "store_id": S10, "order_id": u(k), "variant_id": u("tv-" + h), "quantity": q, "unit_price_paise": price})
+    for i in range(10):
+        torder(f"to-r{i}a", ago(2), "a", 1, 1000, customer_id=u(f"tcu-{i}"))
+        torder(f"to-r{i}b", ago(70), "a", 1, 1000, customer_id=u(f"tcu-{i}"))
+    torder("to-b-now", ago(3), "b", 4, 5000)
+    torder("to-b-before", ago(40), "b", 1, 9000)
+    torder("to-a-before", ago(35), "a", 5, 1000)
+    torder("to-c-carry", ago(3), "c", 3, 9000, carried_over_paise=600, total_paise=1000)
+    sql.append(insert("order", to))
+    sql.append(insert("order_line", tl))
     return "\n".join(sql)
 
 
@@ -717,6 +836,11 @@ TABLES = {
         ("outbox_event", "select store_id, type, payload, dispatched_at, created_at from outbox_event order by store_id, type, payload::text"),
     ],
     "social-due-posts": ["social_post", "social_post_target"],
+    # Cards get random ids: compared without them.
+    "home-cards": [
+        ("home_card", "select store_id, key, data, dismissed_at, refreshed_at from home_card order by store_id, key"),
+        "home_card_run",
+    ],
     "indexnow": ["store", "product"],
     "media-video-backfill": ["media"],
     "api-activity-prune": ["api_activity"],
@@ -832,6 +956,8 @@ def main():
             a, b = dump(DBS["ts"], t, since), dump(DBS["rs"], t, since)
             rows_compared += len(a.splitlines())
             changed.append(f"{t if isinstance(t, str) else t[0]} {before[t]}->{len(a.splitlines())}")
+            if os.environ.get("WRS_ROWS"):
+                print(a)
             if a != b:
                 same_rows = False
                 al, bl = set(a.splitlines()), set(b.splitlines())
