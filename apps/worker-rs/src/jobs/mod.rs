@@ -13,6 +13,10 @@ pub mod media_video;
 pub mod indexnow;
 pub mod apps;
 pub mod affiliates;
+pub mod emails_stopped;
+
+/// `siteConfig.brand.name` (packages/config/src/site.ts).
+pub const BRAND_NAME: &str = "Koomerce";
 
 pub struct Ctx {
     pub pool: deadpool_postgres::Pool,
@@ -20,6 +24,8 @@ pub struct Ctx {
     pub redis: redis::aio::MultiplexedConnection,
     /// BullMQ key prefix (`bull`); tests use their own.
     pub prefix: String,
+    /// Outgoing HTTP (SES, ...), one pooled client.
+    pub http: reqwest::Client,
 }
 
 impl Ctx {
@@ -29,13 +35,13 @@ impl Ctx {
         let redis_url = std::env::var("REDIS_URL").unwrap_or_else(|_| "redis://127.0.0.1:6379".into());
         let redis = redis::Client::open(redis_url)?.get_multiplexed_async_connection().await?;
         let prefix = std::env::var("BULL_PREFIX").ok().filter(|p| !p.is_empty()).unwrap_or_else(|| "bull".into());
-        Ok(Ctx { pool: crate::db::pool(&url, size)?, redis, prefix })
+        Ok(Ctx { pool: crate::db::pool(&url, size)?, redis, prefix, http: reqwest::Client::new() })
     }
 }
 
 /// Every sweep this build can run, by its TS sweep name.
 pub fn names() -> Vec<&'static str> {
-    vec!["api-activity-prune", "store-activity-prune", "automations-prune", "pixels-prune", "retention-prune", "store-credit-expiry", "media-video-backfill", "indexnow", "search-console-sweep", "social-due-posts", "affiliate-commissions"]
+    vec!["api-activity-prune", "store-activity-prune", "automations-prune", "pixels-prune", "retention-prune", "store-credit-expiry", "media-video-backfill", "indexnow", "search-console-sweep", "social-due-posts", "affiliate-commissions", "emails-stopped"]
 }
 
 /// Queue workers (not sweeps) this build can take over; listed in `RUST_WORKER_JOBS` like sweeps.
@@ -58,6 +64,7 @@ pub async fn run(ctx: &Ctx, name: &str) -> anyhow::Result<Json> {
         "search-console-sweep" => apps::search_console(ctx).await,
         "social-due-posts" => apps::social_due(ctx).await,
         "affiliate-commissions" => affiliates::run(ctx).await,
+        "emails-stopped" => emails_stopped::run(ctx).await,
         _ => anyhow::bail!("worker-rs has no sweep {name}"),
     }
 }

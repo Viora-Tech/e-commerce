@@ -13,6 +13,7 @@
 mod bull;
 mod db;
 mod jobs;
+mod ses;
 
 use bull::{Job, JobError, Processor, Worker, WorkerOpts};
 use futures_util::FutureExt;

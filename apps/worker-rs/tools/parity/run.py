@@ -65,7 +65,7 @@ def insert(table, rows):
     return "\n".join(out)
 
 
-S1, S2, S3 = u("store-1"), u("store-2"), u("store-3")
+S1, S2, S3, S4 = u("store-1"), u("store-2"), u("store-3"), u("store-4")
 WF, VER = u("wf"), u("ver")
 
 
@@ -213,6 +213,7 @@ def fixtures():
     ]))
     sql.append(apps_fixtures())
     sql.append(affiliate_fixtures())
+    sql.append(emails_stopped_fixtures())
     # Fixtures skip foreign keys and triggers (replica role) so each table can be seeded alone.
     return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
 
@@ -300,6 +301,60 @@ def affiliate_fixtures():
     return "\n".join(sql)
 
 
+def emails_stopped_fixtures():
+    """S1: 2 recent orders, no message: alert to its 2 active owners (one email shared by two
+    memberships is sent once; an invited owner and a staff member are not). S3: 3 recent orders,
+    no owner: its contact email, which the fake SES refuses (failed row). S2: a message went out
+    (no alert). S4: alerted 3 hours ago (no repeat)."""
+    sql = [insert("store", [{"id": S4, "slug": "wrs-four", "name": "WRS Four"}])]
+    sql.append(f"update store set contact_email = 'fail-contact@wrs.test' where id = '{S3}';")
+    sql.append(f"update store set contact_email = 'unused@wrs.test' where id = '{S1}';")
+    n = iter(range(9301, 9400))
+    o = lambda k, s, hours, **kw: {"id": u(k), "store_id": s, "number": next(n), "subtotal_paise": 1000, "total_paise": 1000, "placed_at": ago(hours=hours), **kw}
+    sql.append(insert("order", [
+        o("es-1", S1, 1), o("es-2", S1, 2), o("es-draft", S1, 1, status="draft"),
+        o("es-3", S3, 1), o("es-4", S3, 2), o("es-5", S3, 3),
+        o("es-6", S2, 1), o("es-7", S2, 2), o("es-8", S4, 1), o("es-9", S4, 2),
+    ]))
+    sql.append(insert("notification", [
+        {"id": u("es-n1"), "store_id": S2, "order_id": u("es-6"), "channel": "email", "template": "order_placed", "to": "x@y.in", "created_at": ago(hours=1)},
+        {"id": u("es-n2"), "store_id": S4, "channel": "platform_email", "template": "emails_stopped_alert", "to": "o@y.in", "status": "sent", "created_at": ago(hours=3)},
+    ]))
+    sql.append(insert("role", [
+        {"id": u("role-owner"), "store_id": S1, "name": "Owner", "slug": "owner"},
+        {"id": u("role-staff"), "store_id": S1, "name": "Staff", "slug": "staff"},
+    ]))
+    usr = lambda k, email: {"id": "wrs-" + k, "name": k, "email": email}
+    sql.append(insert("user", [usr("own1", "owner1@wrs.test"), usr("own2", "owner2@wrs.test"), usr("own3", "gone@wrs.test"), usr("staff", "staff@wrs.test")]))
+    mem = lambda k, user, role, status="active": {"id": u(k), "store_id": S1, "user_id": "wrs-" + user, "role_id": u(role), "status": status}
+    sql.append(insert("store_member", [mem("m1", "own1", "role-owner"), mem("m2", "own2", "role-owner"), mem("m3", "own3", "role-owner", "invited"), mem("m4", "staff", "role-staff")]))
+    return "\n".join(sql)
+
+
+SES = {"region": "ap-south-1", "key": "AKIAWRSPARITYTEST000", "secret": "wrs-parity-secret-not-real"}
+
+
+def sigv4_ok(req):
+    """Recompute the SigV4 signature of a recorded request with the test keys."""
+    import hashlib, hmac as hm
+    auth = req["headers"].get("authorization", "")
+    m = re.match(r"AWS4-HMAC-SHA256 Credential=([^/]+)/(\d{8})/([^/]+)/([^/]+)/aws4_request, SignedHeaders=([^,]+), Signature=([0-9a-f]+)", auth)
+    if not m:
+        return False
+    key, date, region, service, signed, sig = m.groups()
+    path, _, query = req["path"].partition("?")
+    canon_q = "&".join(sorted(query.split("&"))) if query else ""
+    headers = "".join(f"{h}:{' '.join(req['headers'].get(h, '').split())}\n" for h in signed.split(";"))
+    payload = hashlib.sha256(req["body"].encode()).hexdigest()
+    canonical = "\n".join([req["method"], path, canon_q, headers, signed, payload])
+    scope = f"{date}/{region}/{service}/aws4_request"
+    to_sign = "\n".join(["AWS4-HMAC-SHA256", req["headers"]["x-amz-date"], scope, hashlib.sha256(canonical.encode()).hexdigest()])
+    k = ("AWS4" + SES["secret"]).encode()
+    for part in (date, region, service, "aws4_request"):
+        k = hm.new(k, part.encode(), hashlib.sha256).digest()
+    return key == SES["key"] and hm.new(k, to_sign.encode(), hashlib.sha256).hexdigest() == sig
+
+
 INDEXNOW_KEY = "0123456789abcdef0123456789abcdef"
 INDEXNOW_REAL = "https://api.indexnow.org/indexnow"
 
@@ -340,7 +395,24 @@ class Fake:
         class H(http.server.BaseHTTPRequestHandler):
             def do_POST(self):
                 body = self.rfile.read(int(self.headers.get("content-length") or 0)).decode()
-                fake.seen.append({"method": "POST", "path": self.path, "type": self.headers.get("content-type"), "body": body})
+                headers = {k.lower(): v for k, v in self.headers.items()}
+                fake.seen.append({"method": "POST", "path": self.path, "type": self.headers.get("content-type"), "body": body, "headers": headers})
+                if self.path.startswith("/v2/email/outbound-emails"):
+                    # Fake SES: refuses addresses starting with "fail", else a message id per recipient.
+                    to = json.loads(body)["Destination"]["ToAddresses"][0]
+                    if to.startswith("fail"):
+                        out, status = {"message": "Email address is not verified. The following identities failed the check: " + to}, 400
+                    else:
+                        out, status = {"MessageId": "msg-" + to}, 200
+                    data = json.dumps(out).encode()
+                    self.send_response(status)
+                    self.send_header("content-type", "application/json")
+                    if status != 200:
+                        self.send_header("x-amzn-errortype", "MessageRejected")
+                    self.send_header("content-length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
                 self.send_response(202)
                 self.send_header("content-length", "0")
                 self.end_headers()
@@ -349,7 +421,8 @@ class Fake:
                 pass
 
         self.srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
-        self.url = f"http://127.0.0.1:{self.srv.server_address[1]}/indexnow"
+        self.base = f"http://127.0.0.1:{self.srv.server_address[1]}"
+        self.url = f"{self.base}/indexnow"
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
 
     def take(self):
@@ -363,12 +436,13 @@ class Fake:
 # Sweeps with Redis state set before each side and read after (setup, state).
 REDIS_STATE = {"indexnow": (indexnow_setup, indexnow_state)}
 # Sweeps that make outgoing requests: both sides send to the fake server.
-OUTGOING = {"indexnow"}
+OUTGOING = {"indexnow", "emails-stopped"}
 
 # Sweeps that add jobs: the queue whose jobs are compared (TS and Rust under their own prefix).
 QUEUES = {"media-video-backfill": "{media}-video", "search-console-sweep": "{apps}-jobs", "social-due-posts": "{apps}-jobs"}
 
 TABLES = {
+    "emails-stopped": [("notification", "select store_id, order_id, channel, template, \"to\", status, provider_ref, error, created_at from notification order by store_id, template, \"to\"")],
     # Outbox rows get app-made uuidv7 ids: compared without the id.
     "affiliate-commissions": [
         "affiliate_commission",
@@ -438,6 +512,12 @@ def main():
         # recorded path shows where TS would have sent it.
         env["INDEXNOW_ENDPOINT"] = f"{fake.url}?u={INDEXNOW_REAL}"
         env["FAKE_HTTP"] = fake.url
+        # Platform email through the fake SES (test keys, never AWS). TS gets the endpoint through
+        # its SES client seam, Rust through SES_ENDPOINT.
+        env.update({"SENDER_EMAIL_PROVIDER": "ses", "SENDER_EMAIL_FALLBACK": "none", "SES_REGION": SES["region"],
+                    "SES_ACCESS_KEY_ID": SES["key"], "SES_SECRET_ACCESS_KEY": SES["secret"], "SES_ENDPOINT": fake.base,
+                    "PLATFORM_EMAIL_FROM": "alerts@wrs-platform.test", "SES_CONFIGURATION_SET": "wrs-events",
+                    "ADMIN_URL": "https://admin.wrs.test/"})
         hooks = REDIS_STATE.get(sweep)
         if hooks:
             hooks[0]()
@@ -487,11 +567,21 @@ def main():
             same_out = ts_redis == rs_redis
             changed.append(f"redis {json.dumps(ts_redis)} {'same' if same_out else 'DIFFERENT: ' + json.dumps(rs_redis)}")
         if sweep in OUTGOING:
+            signed = [r for r in ts_sent + rs_sent if "authorization" in r["headers"]]
+            if signed:
+                good = sum(1 for r in signed if sigv4_ok(r))
+                changed.append(f"SigV4 valid {good}/{len(signed)}")
+                same_out = same_out and good == len(signed)
+            strip = lambda rs: [{k: v for k, v in r.items() if k != "headers"} for r in rs]
+            ts_sent, rs_sent = strip(ts_sent), strip(rs_sent)
             same_sent = ts_sent == rs_sent
             same_out = same_out and same_sent
             changed.append(f"requests {len(ts_sent)} TS / {len(rs_sent)} Rust {'same' if same_sent else 'DIFFERENT'}")
             if not same_sent:
                 print(f"  TS sent {json.dumps(ts_sent)[:900]}\n  Rust sent {json.dumps(rs_sent)[:900]}")
+                if os.environ.get("WRS_DUMP"):
+                    with open(os.environ["WRS_DUMP"], "w", encoding="utf-8") as f:
+                        json.dump({"ts": ts_sent, "rs": rs_sent}, f, indent=1)
             elif ts_sent:
                 print(f"  request: {json.dumps(ts_sent[0])[:600]}")
         ok = same_rows and same_jobs and same_out and ts_out == rs_out

@@ -36,6 +36,28 @@ async function testPrefixForDefaultQueues() {
 }
 
 const sweeps: Record<string, () => Promise<unknown>> = {
+  'emails-stopped': async () => {
+    const endpoint = process.env.SES_ENDPOINT
+    if (!endpoint?.startsWith('http://127.0.0.1:')) throw new Error('fake SES only')
+    const { loadPlatformEmailEnv } = await import('../../../../packages/config/src/env.ts')
+    const { platformEmailFromEnv } = await import('../../../../packages/core/src/sender-email/platform.ts')
+    const { makeSesClient } = await import('../../../../packages/notifications-ses/src/client.ts')
+    const env = loadPlatformEmailEnv(process.env)
+    const sesClient = makeSesClient({
+      region: env.SES_REGION ?? '',
+      accessKeyId: env.SES_ACCESS_KEY_ID ?? '',
+      secretAccessKey: env.SES_SECRET_ACCESS_KEY ?? '',
+      endpoint,
+      maxAttempts: 1,
+    })
+    const platform = platformEmailFromEnv(env, { sesClient })
+    const { createEmailsStoppedWatch } = await import('../../../worker/src/emails-stopped.ts')
+    return createEmailsStoppedWatch(db, {
+      adminUrl: process.env.ADMIN_URL ?? '',
+      platform: platform as never,
+      report: () => undefined,
+    }).run()
+  },
   'affiliate-commissions': async () =>
     (await import('../../../worker/src/affiliates.ts')).createAffiliateCommissionSweep(db).run(),
   'search-console-sweep': async () => {
