@@ -1,0 +1,20 @@
+{
+  "name": "@commerce/editor-core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The theme editor's framework-free core: normalised page tree, operations, patch undo/redo, selector store, typed canvas bridge, load/save of today's saved theme data. Pure, zero runtime dependencies, browser safe.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "bun ../../scripts/typecheck.ts"
+  },
+  "devDependencies": {
+    "@commerce/config": "workspace:*",
+    "@types/node": "^22.20.4",
+    "typescript": "~5.9.3",
+    "vitest": "^4.1.11"
+  }
+}

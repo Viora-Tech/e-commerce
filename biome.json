@@ -22,6 +22,7 @@
       "!apps/admin/src/app/globals.css",
       "!**/next-env.d.ts",
       "!packages/core/src/catalog/product-taxonomy.json",
+      "!packages/editor-core/test/fixtures",
       "!apps/storefront/src/lib/page-styles/data.generated.mjs",
       "!.claude"
     ]
