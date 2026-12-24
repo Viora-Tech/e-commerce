@@ -14,6 +14,8 @@ mod bull;
 mod db;
 mod jobs;
 mod ses;
+mod render;
+mod deliver;
 
 use bull::{Job, JobError, Processor, Worker, WorkerOpts};
 use futures_util::FutureExt;
@@ -46,6 +48,32 @@ async fn main() -> anyhow::Result<()> {
             let ctx = jobs::Ctx::from_env().await?;
             let out = jobs::run(&ctx, name).await?;
             println!("{}", serde_json::to_string(&out)?);
+            Ok(())
+        }
+        "deliver" => {
+            // One message through the Rust delivery path (parity harness):
+            // worker-rs deliver <storeId> <template> '{"to":{"email":..,"phone":..},"data":{..}}'
+            let (Some(store), Some(template), Some(case)) = (args.get(2), args.get(3), args.get(4)) else {
+                anyhow::bail!("usage: worker-rs deliver <storeId> <template> <case json>");
+            };
+            let case: Json = serde_json::from_str(case)?;
+            let ctx = jobs::Ctx::from_env().await?;
+            let render = render::Renderer::default();
+            let sid: uuid::Uuid = store.parse()?;
+            let (template, http) = (template.clone(), ctx.http.clone());
+            let out = db::with_store(&ctx.pool, store, |tx| {
+                async move {
+                    let deps = deliver::Deps { http: &http, render: &render };
+                    let to = case.get("to").cloned().unwrap_or(Json::Null);
+                    let email = to.get("email").and_then(Json::as_str);
+                    let phone = to.get("phone").and_then(Json::as_str);
+                    let data = case.get("data").cloned().unwrap_or(json!({}));
+                    deliver::deliver_message_to(tx, &deps, sid, &template, email, phone, &data).await
+                }
+                .boxed()
+            })
+            .await?;
+            println!("{}", serde_json::to_string(&out.iter().map(|r| r.to_json()).collect::<Vec<_>>())?);
             Ok(())
         }
         "test-queue" => {

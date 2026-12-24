@@ -214,6 +214,7 @@ def fixtures():
     sql.append(apps_fixtures())
     sql.append(affiliate_fixtures())
     sql.append(emails_stopped_fixtures())
+    sql.append(deliver_fixtures())
     # Fixtures skip foreign keys and triggers (replica role) so each table can be seeded alone.
     return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
 
@@ -331,6 +332,41 @@ def emails_stopped_fixtures():
     return "\n".join(sql)
 
 
+def deliver_fixtures():
+    """S1: one suppressed address. S2: order_shipped switched off. S3: a verified sender on its own
+    domain (From is the shop). S4: a sender still pending (From the platform, Reply-To the shop)."""
+    return "\n".join([
+        insert("email_suppression", [{"id": u("sup-1"), "store_id": S1, "email": "bounced@wrs.test", "reason": "hard_bounce"}]),
+        f"update store set notifications = {lit({'off': ['order_shipped']})} where id = '{S2}';",
+        f"update store set contact_phone = '+919876543210' where id = '{S1}';",
+        insert("sender_email", [
+            {"id": u("se-3"), "store_id": S3, "email": "hello@wrs-three.test", "domain": "wrs-three.test", "display_name": "Three Shop", "status": "verified", "provider": "ses"},
+            {"id": u("se-4"), "store_id": S4, "email": "support@wrs-four.test", "domain": "wrs-four.test", "display_name": None, "status": "pending", "provider": "ses"},
+        ]),
+    ])
+
+
+# Message deliveries: (store, template, recipient, sample data from TS's sampleTemplateDataByTemplate).
+DELIVER = {
+    "deliver:d1:order_placed": (S1, {"email": "buyer@wrs.test"}),
+    "deliver:d2:order_placed": (S1, {"email": " Bounced@WRS.test"}),
+    "deliver:d3:order_shipped": (S2, {"email": "x@wrs.test"}),
+    "deliver:d4:review_reply": (S3, {"email": "fan@wrs.test"}),
+    "deliver:d5:order_placed": (S4, {"email": "fail-me@wrs.test"}),
+    "deliver:d6:order_placed": (S1, {"phone": "9876543210"}),
+    "deliver:d7:login_code": (S1, {"email": "bounced@wrs.test"}),
+}
+NOTIFICATION_ROWS = ("notification", "select store_id, order_id, channel, template, \"to\", status, provider_ref, error, created_at from notification order by store_id, template, \"to\", status")
+
+
+def samples(templates):
+    code = "const { sampleTemplateDataByTemplate: s } = await import('./packages/notifications/src/samples.ts'); console.log(JSON.stringify(Object.fromEntries(%s.map((t) => [t, s[t]]))))" % json.dumps(sorted(templates))
+    r = subprocess.run([shutil.which("bun") or "bun", "-e", code], cwd=ROOT, capture_output=True)
+    if r.returncode:
+        raise SystemExit(f"samples failed: {r.stderr.decode()[-800:]}")
+    return json.loads(r.stdout.decode().strip().splitlines()[-1])
+
+
 SES = {"region": "ap-south-1", "key": "AKIAWRSPARITYTEST000", "secret": "wrs-parity-secret-not-real"}
 
 
@@ -436,12 +472,13 @@ class Fake:
 # Sweeps with Redis state set before each side and read after (setup, state).
 REDIS_STATE = {"indexnow": (indexnow_setup, indexnow_state)}
 # Sweeps that make outgoing requests: both sides send to the fake server.
-OUTGOING = {"indexnow", "emails-stopped"}
+OUTGOING = {"indexnow", "emails-stopped", *DELIVER}
 
 # Sweeps that add jobs: the queue whose jobs are compared (TS and Rust under their own prefix).
 QUEUES = {"media-video-backfill": "{media}-video", "search-console-sweep": "{apps}-jobs", "social-due-posts": "{apps}-jobs"}
 
 TABLES = {
+    **{k: [NOTIFICATION_ROWS] for k in DELIVER},
     "emails-stopped": [("notification", "select store_id, order_id, channel, template, \"to\", status, provider_ref, error, created_at from notification order by store_id, template, \"to\"")],
     # Outbox rows get app-made uuidv7 ids: compared without the id.
     "affiliate-commissions": [
@@ -499,6 +536,8 @@ def main():
     fresh(BASE)
     psql(BASE, fixtures())
     fake = Fake()
+    picked = [s for s in sweeps if s in DELIVER]
+    sample = samples({s.split(":")[2] for s in picked}) if picked else {}
     for sweep in sweeps:
         for db in DBS.values():
             fresh(db, BASE)
@@ -518,6 +557,14 @@ def main():
                     "SES_ACCESS_KEY_ID": SES["key"], "SES_SECRET_ACCESS_KEY": SES["secret"], "SES_ENDPOINT": fake.base,
                     "PLATFORM_EMAIL_FROM": "alerts@wrs-platform.test", "SES_CONFIGURATION_SET": "wrs-events",
                     "ADMIN_URL": "https://admin.wrs.test/"})
+        env["RENDER_CMD"] = shutil.which("bun") or "bun"
+        env["RENDER_SCRIPT"] = os.path.join(ROOT, "apps", "worker-rs", "render", "render.ts")
+        rs_cmd = [exe, "once", sweep]
+        if sweep in DELIVER:
+            store, to = DELIVER[sweep]
+            case = {"storeId": store, "to": to, "data": sample.get(sweep.split(":")[2]) or {}}
+            env["WRS_CASE"] = json.dumps(case)
+            rs_cmd = [exe, "deliver", store, sweep.split(":")[2], json.dumps({"to": to, "data": case["data"]})]
         hooks = REDIS_STATE.get(sweep)
         if hooks:
             hooks[0]()
@@ -530,7 +577,7 @@ def main():
         env["BULL_PREFIX"] = "wrsrs"
         if hooks:
             hooks[0]()
-        rs = subprocess.run([exe, "once", sweep], env=env, capture_output=True)
+        rs = subprocess.run(rs_cmd, env=env, capture_output=True, cwd=ROOT)
         rs_redis = hooks[1]() if hooks else None
         rs_sent = fake.take()
         if rs.returncode:

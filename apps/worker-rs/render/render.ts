@@ -1,0 +1,97 @@
+/**
+ * The TS render step for worker-rs (apps/worker-rs/docs/jobs.md, "Message rendering"). Rust does a
+ * message job's database work and sends the request itself; the words and HTML stay in TS, so they
+ * never drift from the admin previews: React Email templates (`renderEmail`) with the store's
+ * branding and saved design applied exactly as `withEmailBrand` / `withEmailDesigns` apply them,
+ * and the WhatsApp Graph payload (`buildPayload`).
+ *
+ * A long-lived child process of worker-rs (src/render.rs): one JSON request per line on stdin,
+ * one JSON answer per line on stdout, matched by `id`. Requests:
+ *   { id, op: 'email', storeId, template, data }    -> { id, ok, subject, html, text }
+ *   { id, op: 'whatsapp', template, data, to, useTextMessages?, templateLanguage? } -> { id, ok, payload }
+ *   { id, op: 'switchable' }                         -> { id, ok, templates } (messages a store can switch off)
+ * An error answers { id, ok: false, error }. Reads DATABASE_URL (the store's look and designs).
+ */
+import { createInterface } from 'node:readline'
+import { storeEmailBrand } from '../../../packages/core/src/notifications/email-brand.ts'
+import { savedTemplateDesign } from '../../../packages/core/src/notifications/email-template-design.ts'
+import { MESSAGE_CATALOGUE, messageSwitchable } from '../../../packages/core/src/notifications/messages.ts'
+import { createDb, withStore } from '../../../packages/db/src/index.ts'
+import { renderEmail } from '../../../packages/notifications/src/templates/index.ts'
+import { designableTemplate } from '../../../packages/notifications/src/templates/internal.ts'
+import type { TemplateData, TemplateId } from '../../../packages/notifications/src/types.ts'
+import { buildPayload } from '../../../packages/notifications-whatsapp/src/whatsapp.ts'
+
+const url = process.env.DATABASE_URL
+if (!url) throw new Error('render step: DATABASE_URL is required')
+const db = createDb(url, { max: 2 })
+
+type Request = {
+  id: number
+  op: 'email' | 'whatsapp' | 'switchable'
+  storeId?: string
+  template?: TemplateId
+  data?: TemplateData
+  to?: string
+  useTextMessages?: boolean
+  templateLanguage?: string
+}
+
+/** The email as the store's channel would send it: brand first, then the saved design. */
+async function email(storeId: string, template: TemplateId, data: TemplateData) {
+  return withStore(db, storeId, async (tx) => {
+    let d = data
+    // withEmailBrand: a caller that set `brand` keeps its own.
+    if (!d.brand) d = { ...d, brand: await storeEmailBrand(tx, storeId) }
+    // withEmailDesigns: only designable emails, only when the caller set no design; a broken
+    // or unreadable design sends the built-in layout.
+    if (d.design === undefined && designableTemplate(template)) {
+      const design = await savedTemplateDesign(tx, storeId, template).catch(() => null)
+      if (design) d = { ...d, design }
+    }
+    return renderEmail(template, d)
+  })
+}
+
+async function answer(req: Request): Promise<Record<string, unknown>> {
+  if (req.op === 'switchable') {
+    return { ok: true, templates: MESSAGE_CATALOGUE.map((m) => m.id).filter((id) => messageSwitchable(id)) }
+  }
+  if (!req.template || !req.data) throw new Error('template and data are required')
+  if (req.op === 'email') {
+    if (!req.storeId) throw new Error('storeId is required')
+    const body = await email(req.storeId, req.template, req.data)
+    return { ok: true, subject: body.subject, html: body.html, text: body.text }
+  }
+  if (req.op === 'whatsapp') {
+    const config = {
+      useTextMessages: req.useTextMessages ?? false,
+      templateLanguage: req.templateLanguage ?? 'en',
+    } as Parameters<typeof buildPayload>[0]
+    const message = { to: { phone: req.to }, template: req.template, data: req.data }
+    return { ok: true, payload: buildPayload(config, message as never, req.to ?? '') }
+  }
+  throw new Error(`unknown op ${String(req.op)}`)
+}
+
+const rl = createInterface({ input: process.stdin })
+rl.on('line', (line) => {
+  if (!line.trim()) return
+  let req: Request
+  try {
+    req = JSON.parse(line) as Request
+  } catch {
+    process.stdout.write(`${JSON.stringify({ id: -1, ok: false, error: 'bad request line' })}\n`)
+    return
+  }
+  answer(req)
+    .then((out) => process.stdout.write(`${JSON.stringify({ id: req.id, ...out })}\n`))
+    .catch((err: unknown) =>
+      process.stdout.write(
+        `${JSON.stringify({ id: req.id, ok: false, error: err instanceof Error ? err.message : String(err) })}\n`,
+      ),
+    )
+})
+rl.on('close', () => {
+  db.$client.end().finally(() => process.exit(0))
+})

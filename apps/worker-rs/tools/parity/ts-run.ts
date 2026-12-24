@@ -35,6 +35,47 @@ async function testPrefixForDefaultQueues() {
   return new IORedis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379', { maxRetriesPerRequest: null })
 }
 
+/** The platform SES account on the fake server (tools/parity), never AWS. */
+async function fakePlatform() {
+  const endpoint = process.env.SES_ENDPOINT
+  if (!endpoint?.startsWith('http://127.0.0.1:')) throw new Error('fake SES only')
+  const { loadPlatformEmailEnv } = await import('../../../../packages/config/src/env.ts')
+  const { platformEmailFromEnv } = await import('../../../../packages/core/src/sender-email/platform.ts')
+  const { makeSesClient } = await import('../../../../packages/notifications-ses/src/client.ts')
+  const env = loadPlatformEmailEnv(process.env)
+  const sesClient = makeSesClient({
+    region: env.SES_REGION ?? '',
+    accessKeyId: env.SES_ACCESS_KEY_ID ?? '',
+    secretAccessKey: env.SES_SECRET_ACCESS_KEY ?? '',
+    endpoint,
+    maxAttempts: 1,
+  })
+  return platformEmailFromEnv(env, { sesClient })
+}
+
+/**
+ * One message through the TS delivery path, `deliverMessageTo` with the store's channels from
+ * `storeNotificationChannels` (platform account on the fake SES). WRS_CASE: { storeId, to, data }.
+ */
+async function deliverCase(template: string) {
+  const c = JSON.parse(process.env.WRS_CASE ?? '{}') as { storeId: string; to: { email?: string; phone?: string }; data: object }
+  const platform = await fakePlatform()
+  const { storeNotificationChannels } = await import('../../../../packages/core/src/sender-email/channels.ts')
+  const { builtInNotificationRegistry } = await import('../../../../packages/core/src/notifications/settings.ts')
+  const { deliverMessageTo } = await import('../../../../packages/core/src/notifications/deliver-email.ts')
+  const { withStore } = await import('../../../../packages/db/src/index.ts')
+  const registry = builtInNotificationRegistry()
+  const settingsSecret = 'x'.repeat(32)
+  return withStore(db, c.storeId, async (tx) => {
+    const channels = await storeNotificationChannels(tx, c.storeId, { registry, settingsSecret, platform })
+    return deliverMessageTo({ storeId: c.storeId, tx } as never, template as never, c.to, c.data as never, {
+      registry,
+      settingsSecret,
+      channels,
+    })
+  })
+}
+
 const sweeps: Record<string, () => Promise<unknown>> = {
   'emails-stopped': async () => {
     const endpoint = process.env.SES_ENDPOINT
@@ -123,7 +164,7 @@ const sweeps: Record<string, () => Promise<unknown>> = {
     (await import('../../../worker/src/retention.ts')).createRetentionPrune(db).run(),
 }
 
-const run = sweeps[name ?? '']
+const run = name?.startsWith('deliver:') ? () => deliverCase(name.split(':')[2] ?? '') : sweeps[name ?? '']
 if (!run) throw new Error(`no TS runner for ${name}`)
 const out = await run()
 console.log(JSON.stringify(out))

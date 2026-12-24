@@ -1,0 +1,115 @@
+//! Client of the TS render step (render/render.ts): one `bun render.ts` child for the process,
+//! started on first use, one JSON request per line, answers matched by id. The templates, the
+//! store's email look and saved designs stay in TS (docs/jobs.md, "Message rendering").
+//!
+//! Env: `RENDER_CMD` (default `bun`), `RENDER_SCRIPT` (default `apps/worker-rs/render/render.ts`
+//! from the working directory). The child gets this process's env (DATABASE_URL).
+
+use serde_json::{json, Value as Json};
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::process::{Child, ChildStdin, Command};
+use tokio::sync::{oneshot, Mutex};
+
+type Pending = Arc<std::sync::Mutex<HashMap<u64, oneshot::Sender<Json>>>>;
+
+struct Running {
+    stdin: ChildStdin,
+    _child: Child,
+}
+
+#[derive(Default)]
+pub struct Renderer {
+    running: Mutex<Option<Running>>,
+    pending: Pending,
+    next: AtomicU64,
+}
+
+pub struct EmailBody {
+    pub subject: String,
+    pub html: String,
+    pub text: String,
+}
+
+impl Renderer {
+    async fn start(&self) -> anyhow::Result<Running> {
+        let cmd = std::env::var("RENDER_CMD").unwrap_or_else(|_| "bun".into());
+        let script = std::env::var("RENDER_SCRIPT").unwrap_or_else(|_| "apps/worker-rs/render/render.ts".into());
+        let mut child = Command::new(cmd)
+            .arg(script)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::inherit())
+            .kill_on_drop(true)
+            .spawn()?;
+        let stdout = child.stdout.take().ok_or_else(|| anyhow::anyhow!("render step: no stdout"))?;
+        let stdin = child.stdin.take().ok_or_else(|| anyhow::anyhow!("render step: no stdin"))?;
+        let pending = self.pending.clone();
+        tokio::spawn(async move {
+            let mut lines = BufReader::new(stdout).lines();
+            while let Ok(Some(line)) = lines.next_line().await {
+                let Ok(v) = serde_json::from_str::<Json>(&line) else { continue };
+                let id = v.get("id").and_then(Json::as_u64).unwrap_or(u64::MAX);
+                if let Some(tx) = pending.lock().unwrap().remove(&id) {
+                    let _ = tx.send(v);
+                }
+            }
+            // The child ended: fail whatever still waits, so a job errors (and retries) instead of hanging.
+            for (_, tx) in pending.lock().unwrap().drain() {
+                let _ = tx.send(json!({ "ok": false, "error": "render step stopped" }));
+            }
+        });
+        Ok(Running { stdin, _child: child })
+    }
+
+    async fn call(&self, mut req: Json) -> anyhow::Result<Json> {
+        let id = self.next.fetch_add(1, Ordering::Relaxed);
+        req["id"] = json!(id);
+        let (tx, rx) = oneshot::channel();
+        self.pending.lock().unwrap().insert(id, tx);
+        {
+            let mut guard = self.running.lock().await;
+            if guard.is_none() {
+                *guard = Some(self.start().await?);
+            }
+            let line = format!("{}\n", serde_json::to_string(&req)?);
+            let r = guard.as_mut().unwrap();
+            if let Err(e) = r.stdin.write_all(line.as_bytes()).await {
+                // A dead child: start a new one on the next call.
+                *guard = None;
+                self.pending.lock().unwrap().remove(&id);
+                anyhow::bail!("render step: {e}");
+            }
+            r.stdin.flush().await?;
+        }
+        let out = tokio::time::timeout(std::time::Duration::from_secs(30), rx).await.map_err(|_| anyhow::anyhow!("render step timed out"))??;
+        if out.get("ok").and_then(Json::as_bool) != Some(true) {
+            anyhow::bail!("render step: {}", out.get("error").and_then(Json::as_str).unwrap_or("failed"));
+        }
+        Ok(out)
+    }
+
+    /// The email as the store's channel would send it (brand + saved design + React Email).
+    pub async fn email(&self, store: &str, template: &str, data: &Json) -> anyhow::Result<EmailBody> {
+        let out = self.call(json!({ "op": "email", "storeId": store, "template": template, "data": data })).await?;
+        let s = |k: &str| out.get(k).and_then(Json::as_str).unwrap_or("").to_string();
+        Ok(EmailBody { subject: s("subject"), html: s("html"), text: s("text") })
+    }
+
+    /// The WhatsApp Graph payload for one template message.
+    #[allow(dead_code)]
+    pub async fn whatsapp(&self, template: &str, data: &Json, to: &str, use_text: bool, language: &str) -> anyhow::Result<Json> {
+        let out = self
+            .call(json!({ "op": "whatsapp", "template": template, "data": data, "to": to, "useTextMessages": use_text, "templateLanguage": language }))
+            .await?;
+        Ok(out.get("payload").cloned().unwrap_or(Json::Null))
+    }
+
+    /// Messages a merchant can switch off (`messageSwitchable`).
+    pub async fn switchable(&self) -> anyhow::Result<Vec<String>> {
+        let out = self.call(json!({ "op": "switchable" })).await?;
+        Ok(out.get("templates").and_then(Json::as_array).map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default())
+    }
+}
