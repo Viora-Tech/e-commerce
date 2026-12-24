@@ -1801,6 +1801,39 @@ extraSections.customerReads = async (who, storeId, people) => {
   }
 }
 
+/** collections.list / stats / get / products / searchProducts. */
+extraSections.collections = async (who, storeId, people) => {
+  await compare('collections.list', 'collections.list', undefined, who)
+  await compare('collections.stats', 'collections.stats', undefined, who)
+  const cols = await owner`select id, title from collection where store_id = ${storeId} order by title`
+  for (const c of cols) {
+    await compare(`collections.get ${c.title}`, 'collections.get', { id: c.id }, who)
+    await compare(`collections.products ${c.title}`, 'collections.products', { collectionId: c.id }, who)
+  }
+  await compare('collections.get unknown', 'collections.get', { id: storeId }, who)
+  await compare('collections.get bad id (falls back)', 'collections.get', { id: 'x' }, who)
+  for (const [label, input] of [
+    ['default', {}], ['page 2', { page: 2, perPage: 5 }], ['featured', { tab: 'featured' }], ['on sale', { tab: 'onSale' }],
+    ['out of stock', { tab: 'outOfStock' }], ['all tab', { tab: 'all', perPage: 100 }], ['search', { search: '  pad ' }],
+    ['search none', { search: 'zzzz-nothing' }], ['search %', { search: '%' }], ['big page', { page: 1000 }],
+    ['bad perPage (falls back)', { perPage: 101 }], ['bad tab (falls back)', { tab: 'x' }],
+  ] as [string, unknown][]) await compare(`collections.products ${label}`, 'collections.products', input, who)
+  if (cols[0]) await compare('collections.products one collection + search + on sale', 'collections.products', { collectionId: cols[0].id, search: 'a', tab: 'onSale' }, who)
+  for (const [label, input] of [['default', {}], ['search', { search: 'pad', limit: 5 }], ['blank', { search: '   ' }], ['bad limit (falls back)', { limit: 51 }]] as [string, unknown][])
+    await compare(`collections.searchProducts ${label}`, 'collections.searchProducts', input, who)
+  // An empty manual collection with a picture.
+  const [m] = await owner`select id from media where store_id = ${storeId} limit 1`
+  const [c] = await owner`insert into collection (id, store_id, handle, title, kind, image_media_id, status) values (gen_random_uuid(), ${storeId}, 'parity-empty', 'Parity empty', 'manual', ${m?.id ?? null}, 'draft') returning id`
+  cleanup.push(() => owner`delete from collection where id = ${c.id}`)
+  await compare('collections.get empty with picture [fixture]', 'collections.get', { id: c.id }, who)
+  await compare('collections.list with empty [fixture]', 'collections.list', undefined, who)
+  await compare('collections.stats with empty [fixture]', 'collections.stats', undefined, who)
+  for (const p of people.slice(1)) {
+    await compare(`collections.list [${p.label}]`, 'collections.list', undefined, p)
+    await compare(`collections.products [${p.label}]`, 'collections.products', {}, p)
+  }
+}
+
 try {
   await main()
 } finally {

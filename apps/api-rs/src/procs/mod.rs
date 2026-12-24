@@ -21,6 +21,7 @@ mod shell;
 mod drafts;
 mod profit;
 mod customer_reads;
+mod collections;
 mod zodish;
 mod writes;
 
@@ -92,6 +93,11 @@ pub const PORTED: &[(&str, Spec)] = &[
     ("customers.sheet", read("customers.read")),
     ("customers.segment", read("customers.read")),
     ("customers.overview", read("customers.read")),
+    ("collections.list", read("products.read")),
+    ("collections.stats", read("products.read")),
+    ("collections.get", read("products.read")),
+    ("collections.products", read("products.read")),
+    ("collections.searchProducts", read("products.read")),
     ("orders.abandonedStats", read("orders.read")),
     ("orders.addNote", write("orders.write")),
     ("orders.setTags", write("orders.write")),
@@ -148,6 +154,11 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
         "customers.sheet" => customer_reads::sheet(ctx, In::new(input)).await,
         "customers.segment" => customer_reads::segment(ctx, In::new(input)).await,
         "customers.overview" => customer_reads::overview(ctx).await,
+        "collections.list" => collections::list(ctx).await,
+        "collections.stats" => collections::stats(ctx).await,
+        "collections.get" => collections::get(ctx, In::new(input)).await,
+        "collections.products" => collections::products(ctx, In::new(input)).await,
+        "collections.searchProducts" => collections::search_products(ctx, In::new(input)).await,
         "orders.abandonedStats" => drafts::abandoned_stats(ctx, In::new(input)).await,
         "orders.addNote" => writes::add_order_note(ctx, In::new(input)).await,
         "orders.setTags" => writes::set_order_tags(ctx, In::new(input)).await,
