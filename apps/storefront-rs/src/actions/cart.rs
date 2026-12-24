@@ -26,6 +26,10 @@ pub enum CartErr {
     PreorderLimitReached,
     PreorderMixedCart { message: Option<String> },
     CartLimitExceeded { title: String, max: i64 },
+    /// Quantity breaks (quantity-breaks/cart.ts): the tier is no longer on offer as shown.
+    DealChanged,
+    /// Not enough of one variant for the tier.
+    TierOutOfStock { title: String, left: i64 },
     /// Anything else (database, not ported): never shown to the shopper in its own words.
     Other(AnyErr),
 }

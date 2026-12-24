@@ -10,6 +10,7 @@
 //! - `POST /rs/actions/cart/add-line`: `addLineAction` (`{variantId, quantity}` → `{}` or `{error}`).
 //! - `POST /rs/actions/cart/set-quantity`: `setQuantityAction` (`{lineId, quantity}`).
 //! - `POST /rs/actions/discount/remove`: `removeDiscountAction`.
+//! - `POST /rs/actions/quantity-breaks/add`: `addBreakAction` (a tier, its gift and add-ons).
 //!
 //! Anything that needs a piece of Next not ported here answers `501` with
 //! `x-rs-fallback: <why>` so a caller hands the request to Next: cookies whose side effects are
@@ -19,6 +20,7 @@ pub mod cart;
 pub mod db;
 pub mod deals;
 pub mod preorder;
+pub mod tier;
 
 use crate::platform::forward::{self, Check};
 use crate::{market, text, AnyErr, AppState};
@@ -220,6 +222,7 @@ async fn route(ctx: &Ctx, method: &Method, action: &str, body: &[u8]) -> Result<
         ("POST", "cart/add-line") => add_line(ctx, body).await,
         ("POST", "cart/set-quantity") => set_quantity(ctx, body).await,
         ("POST", "discount/remove") => remove_discount(ctx).await,
+        ("POST", "quantity-breaks/add") => add_break(ctx, body).await,
         _ => Ok(text(StatusCode::NOT_FOUND, "text/plain", "Not found".into())),
     }
 }
@@ -264,6 +267,106 @@ async fn add_to_own_cart(ctx: &Ctx, cart_id: &mut Option<Uuid>, variant: Uuid, q
             None => Added::Failed(e),
         }),
     }
+}
+
+/// `z.uuid()`: an RFC 9562 UUID (versions 1-8, the variant bits), or the nil / max UUID.
+fn zod_uuid(v: Option<&Value>) -> Option<Uuid> {
+    let s = v?.as_str()?;
+    let b = s.as_bytes();
+    if b.len() != 36 {
+        return None;
+    }
+    let lower = s.to_ascii_lowercase();
+    if lower == "00000000-0000-0000-0000-000000000000" || lower == "ffffffff-ffff-ffff-ffff-ffffffffffff" {
+        return Uuid::parse_str(s).ok();
+    }
+    let ok = (b'1'..=b'8').contains(&b[14]) && matches!(b[19], b'8' | b'9' | b'a' | b'b' | b'A' | b'B');
+    if !ok {
+        return None;
+    }
+    Uuid::parse_str(s).ok()
+}
+
+/// The Quantity breaks words (`quantityBreaksContent`, packages/blocks/src/data/quantity-breaks.ts).
+const QB_FAILED: &str = "Could not add these to your cart. Please try again.";
+const QB_SOLD_OUT_NOW: &str = "One of these has just sold out. Pick another one.";
+const QB_CHANGED: &str = "This offer has just changed. Reload the page to see the new price.";
+
+/// `addBreakAction`: `{}` when the tier went in, else `{error}` in words.
+async fn add_break(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
+    let failed = || Ok(json_res(StatusCode::OK, &json!({ "error": QB_FAILED })));
+    if let Some(why) = has_any(&ctx.headers, &ADD_FALLBACK_COOKIES) {
+        return Ok(fallback(&why));
+    }
+    let b = parse_json(body).unwrap_or(Value::Null);
+    // RequestSchema
+    let (Some(deal), Some(product)) = (zod_uuid(b.get("dealId")), zod_uuid(b.get("productId"))) else { return failed() };
+    let Some(raw) = b.get("lines").and_then(Value::as_array).filter(|a| (1..=100).contains(&a.len())) else { return failed() };
+    let mut lines = vec![];
+    for l in raw {
+        let q = l.get("quantity").and_then(Value::as_f64).filter(|q| q.fract() == 0.0 && (1.0..=100.0).contains(q));
+        let (Some(v), Some(q)) = (zod_uuid(l.get("variantId")), q) else { return failed() };
+        lines.push((v, q as i64));
+    }
+    // ExtrasSchema: null / absent, or both keys.
+    let extras = match b.get("extras") {
+        None | Some(Value::Null) => None,
+        Some(e) => {
+            let gift = match e.get("giftVariantId") {
+                Some(Value::Null) => None,
+                g @ Some(_) => match zod_uuid(g) {
+                    Some(u) => Some(u),
+                    None => return failed(),
+                },
+                None => return failed(),
+            };
+            let Some(list) = e.get("addonVariantIds").and_then(Value::as_array).filter(|a| a.len() <= 3) else { return failed() };
+            let mut addons = vec![];
+            for a in list {
+                match zod_uuid(Some(a)) {
+                    Some(u) => addons.push(u),
+                    None => return failed(),
+                }
+            }
+            Some((gift, addons))
+        }
+    };
+    let before = cart_cookie(&ctx.headers);
+    let existing = before;
+    let market = ctx.market;
+    let c = ctx.st.pool.get().await?;
+    let out: Result<Uuid, CartErr> = write_tx!(&c, ctx.store, ctx.catalog, |tx| async {
+        let current = match existing {
+            Some(id) => cart::get_cart(tx, id).await?,
+            None => None,
+        };
+        let id = match (existing, current) {
+            (Some(id), Some(s)) if s.status == "open" => id,
+            _ => cart::create_cart(tx, None).await?,
+        };
+        let ok = tier::tier_lines(tx, deal, product, &lines, None).await?;
+        tier::add_tier_to_cart(tx, id, &ok, market).await?;
+        if let Some((gift, addons)) = &extras {
+            tier::add_deal_extras(tx, id, deal, *gift, addons).await?;
+        }
+        Ok::<_, CartErr>(id)
+    });
+    let res = match out {
+        Ok(id) => return Ok(with_cookie(json_res(StatusCode::OK, &json!({})), before, Some(id))),
+        Err(CartErr::Other(e)) if e.to_string() == deals::NOT_PORTED_DISPLACED => return Ok(fallback("discount and deal")),
+        Err(CartErr::DealChanged) => QB_CHANGED.to_string(),
+        Err(CartErr::TierOutOfStock { title, left }) => format!("Only {left} left in {title}. Pick another one."),
+        // PreorderLimitReached is a kind of OutOfStock in TS, so it reads the same here.
+        Err(CartErr::OutOfStock | CartErr::PreorderLimitReached) => QB_SOLD_OUT_NOW.to_string(),
+        Err(e) => match refusal(&e, words(&ctx.headers)) {
+            Some(w) => w,
+            None => {
+                eprintln!("quantity break add failed: {e}");
+                QB_FAILED.to_string()
+            }
+        },
+    };
+    Ok(json_res(StatusCode::OK, &json!({ "error": res })))
 }
 
 fn parse_json(body: &[u8]) -> Option<Value> {

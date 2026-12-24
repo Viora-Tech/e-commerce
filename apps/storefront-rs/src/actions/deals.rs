@@ -86,7 +86,7 @@ pub fn ab_bucket(rollout: &str, visitor: &str, salt: &str) -> f64 {
 }
 
 /// `dealArm`: true for version B. 100% traffic, 50/50.
-fn deal_arm_b(test: Option<&Value>, visitor: Option<&str>) -> bool {
+pub fn deal_arm_b(test: Option<&Value>, visitor: Option<&str>) -> bool {
     let Some(test) = test else { return false };
     if test.get("status").and_then(Value::as_str) != Some("running") {
         return false;
@@ -99,14 +99,14 @@ fn deal_arm_b(test: Option<&Value>, visitor: Option<&str>) -> bool {
     ab_bucket(id, visitor, "arm") < 0.5
 }
 
-fn tier_quantities(v: Option<&Value>) -> Vec<i64> {
+pub fn tier_quantities(v: Option<&Value>) -> Vec<i64> {
     v.and_then(Value::as_array)
         .map(|a| a.iter().filter_map(|t| t.get("quantity").and_then(Value::as_i64)).collect())
         .unwrap_or_default()
 }
 
 /// `parseAppsSettings(...).installed` holds `id` (a broken row reads as nothing installed).
-fn app_installed(apps: Option<&Value>, id: &str) -> bool {
+pub fn app_installed(apps: Option<&Value>, id: &str) -> bool {
     let Some(apps) = apps else { return false };
     let installed = match apps.get("installed") {
         Some(Value::Array(a)) if a.iter().all(|x| x.as_str().is_some_and(|s| !s.is_empty())) => a,

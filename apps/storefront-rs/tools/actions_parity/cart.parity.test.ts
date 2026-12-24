@@ -6,7 +6,7 @@
  *
  * Run (needs the Rust binary built; RS_BIN points at it):
  *   RS_BIN=<target>/debug/storefront-rs.exe TEST_WORKERS=1 bunx vitest run --maxWorkers=1 \
- *     --config apps/storefront-rs/tools/actions_parity/vitest.config.ts
+ *     --config apps/storefront-rs/tools/actions_parity/vitest.config.mts
  */
 import { type ChildProcess, spawn } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
@@ -39,7 +39,7 @@ import {
   PriceNotSet,
   VariantHidden,
 } from '../../../../packages/core/src/errors'
-import { addTierToCart, tierLines } from '../../../../packages/core/src/quantity-breaks/cart'
+import { addTierToCart, DealChanged, TierOutOfStock, tierLines } from '../../../../packages/core/src/quantity-breaks/cart'
 import { addDealExtras } from '../../../../packages/core/src/quantity-breaks/extras-cart'
 import { DealInputSchema } from '../../../../packages/core/src/quantity-breaks/schemas'
 import { saveDeal } from '../../../../packages/core/src/quantity-breaks/service'
@@ -601,6 +601,125 @@ describe('cart writes: TS core vs Rust /rs/actions', () => {
     await theme([{ id: '12345', quantity: 1 }], true, 'unknown numeric id')
     await theme([{ id: num(s.v1a), quantity: 5 }], true, 'past the cart limit')
     await cartJs(s, p)
+  })
+})
+
+// ---------- Quantity breaks tier add ----------
+
+const QB = {
+  failed: 'Could not add these to your cart. Please try again.',
+  soldOutNow: 'One of these has just sold out. Pick another one.',
+  changed: 'This offer has just changed. Reload the page to see the new price.',
+  onlyLeftOf: (n: number, variant: string) => `Only ${n} left in ${variant}. Pick another one.`,
+}
+
+type Extras = { giftVariantId: string | null; addonVariantIds: string[] } | null
+
+/** `addBreakAction` (apps/storefront/src/lib/quantity-break-actions.ts) with its refusal words. */
+async function tsAddBreak(s: Seed, side: Side, dealId: string, productId: string, lines: { variantId: string; quantity: number }[], extras: Extras) {
+  try {
+    side.cartId = await inStore(s.storeId, async (ctx) => {
+      let id = side.cartId
+      const current = id ? await getCart(ctx, id) : null
+      if (!id || current?.status !== 'open') id = await createCart(ctx)
+      await addTierToCart(ctx, id, await tierLines(ctx, { dealId, productId, lines, visitorId: null }), { marketId: null })
+      if (extras) await addDealExtras(ctx, id, { dealId, ...extras })
+      return id
+    })
+  } catch (err) {
+    if (err instanceof DealChanged) return { status: 200, body: { error: QB.changed } }
+    if (err instanceof TierOutOfStock) return { status: 200, body: { error: QB.onlyLeftOf(err.left, err.variantTitle) } }
+    if (err instanceof OutOfStock) return { status: 200, body: { error: QB.soldOutNow } }
+    return { status: 200, body: { error: cartRefusal(err) ?? QB.failed } }
+  }
+  return { status: 200, body: {} }
+}
+
+const rsAddBreak = (s: Seed, side: Side, dealId: string, productId: string, lines: { variantId: string; quantity: number }[], extras: Extras) =>
+  rs(side, s, 'POST', 'quantity-breaks/add', {
+    body: JSON.stringify({ dealId, productId, lines, extras }),
+    headers: { 'content-type': 'application/json' },
+  }).then((r) => ({ status: r.status, body: r.body }))
+
+describe('quantity breaks: TS addBreakAction vs Rust', () => {
+  it('tier with gift and add-on, a repeat, wrong counts, the cart limit and sold out sizes', async () => {
+    const s = await seed()
+    const padDeal = DealInputSchema.parse({
+      name: 'QB',
+      title: 'Bundle',
+      appliesTo: 'products',
+      appliesToIds: [s.padId],
+      tiers: [
+        { quantity: 1, method: 'percent', value: 0 },
+        { quantity: 3, method: 'percent', value: 1_500 },
+      ],
+      defaultQuantity: 1,
+      gift: { enabled: true, tiers: [{ quantity: 3, productId: s.skatesId, count: 1 }], showLocked: true, line: '', tag: '' },
+      addon: { enabled: true, items: [{ productId: s.restId, method: 'percent', value: 2_000 }], fromQuantity: 3, title: 'Rest', line: '', tag: '' },
+    })
+    const glassDeal = DealInputSchema.parse({
+      name: 'QB2',
+      title: 'Pads',
+      appliesTo: 'products',
+      appliesToIds: [s.p1, s.p2],
+      tiers: [
+        { quantity: 2, method: 'percent', value: 500 },
+        { quantity: 3, method: 'percent', value: 1_000 },
+      ],
+      defaultQuantity: 2,
+    })
+    const { id: dealId } = await inStore(s.storeId, (ctx) => saveDeal(ctx, padDeal))
+    const { id: glassId } = await inStore(s.storeId, (ctx) => saveDeal(ctx, glassDeal))
+    const p = pair()
+    const brk = (label: string, deal: string, productId: string, lines: { variantId: string; quantity: number }[], extras: Extras) =>
+      step(label, p, () => tsAddBreak(s, p.ts, deal, productId, lines, extras), () => rsAddBreak(s, p.rs, deal, productId, lines, extras))
+    await brk('tier 3 with gift and add-on', dealId, s.padId, [{ variantId: s.pad, quantity: 3 }], { giftVariantId: s.black, addonVariantIds: [s.rest, s.rest] })
+    await brk('same tier again', dealId, s.padId, [{ variantId: s.pad, quantity: 3 }], { giftVariantId: s.black, addonVariantIds: [s.rest] })
+    await brk('gift out of stock (white)', dealId, s.padId, [{ variantId: s.pad, quantity: 1 }], { giftVariantId: s.white, addonVariantIds: [] })
+    await brk('count not a tier', dealId, s.padId, [{ variantId: s.pad, quantity: 2 }], null)
+    await brk('deal of another product', dealId, s.p1, [{ variantId: s.v1a, quantity: 3 }], null)
+    await brk('glasspads split across colours', glassId, s.p1, [{ variantId: s.v1a, quantity: 2 }, { variantId: s.v1b, quantity: 1 }], null)
+    await brk('again: cart limit 4 leaves 1', glassId, s.p1, [{ variantId: s.v1a, quantity: 1 }, { variantId: s.v1a, quantity: 1 }], null)
+    await brk('variant of another product', glassId, s.p1, [{ variantId: s.v2, quantity: 2 }], null)
+    await brk('bad extras', dealId, s.padId, [{ variantId: s.pad, quantity: 1 }], { giftVariantId: 'nope', addonVariantIds: [] })
+    await cartJs(s, p)
+    await qty(s, p, s.pad, 1)
+    await cartJs(s, p)
+  })
+
+  it('a sold out size in a tier is refused whole', async () => {
+    const s = await seed()
+    const deal = DealInputSchema.parse({
+      name: 'QB',
+      title: 'Mice',
+      appliesTo: 'all',
+      appliesToIds: [],
+      tiers: [
+        { quantity: 2, method: 'percent', value: 500 },
+      ],
+      defaultQuantity: 2,
+    })
+    const { id } = await inStore(s.storeId, (ctx) => saveDeal(ctx, deal))
+    const p = pair()
+    await add(s, p, s.v1a, 1)
+    await step(
+      'sold out mouse tier',
+      p,
+      () => tsAddBreak(s, p.ts, id, s.p2, [{ variantId: s.v2, quantity: 2 }], null),
+      () => rsAddBreak(s, p.rs, id, s.p2, [{ variantId: s.v2, quantity: 2 }], null),
+    )
+    await step(
+      'pre-order keyboard tier past its limit',
+      p,
+      () => tsAddBreak(s, p.ts, id, s.p3, [{ variantId: s.v3, quantity: 2 }], null),
+      () => rsAddBreak(s, p.rs, id, s.p3, [{ variantId: s.v3, quantity: 2 }], null),
+    )
+    await step(
+      'pre-order keyboard tier again (full)',
+      p,
+      () => tsAddBreak(s, p.ts, id, s.p3, [{ variantId: s.v3, quantity: 2 }], null),
+      () => rsAddBreak(s, p.rs, id, s.p3, [{ variantId: s.v3, quantity: 2 }], null),
+    )
   })
 })
 
