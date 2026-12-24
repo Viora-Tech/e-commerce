@@ -135,8 +135,10 @@ pub fn product_graph(l: &Loaded, description: Option<&str>, policies: &Policies,
     if let Some(d) = description.filter(|d| !d.is_empty()) {
         node.push(("description", js(d)));
     }
-    if !p.images.is_empty() {
-        node.push(("image", format!("[{}]", p.images.iter().map(|i| js(&i.url)).collect::<Vec<_>>().join(","))));
+    // Pictures only: videos are not the product's images here.
+    let pictures: Vec<String> = p.images.iter().filter(|i| !i.is_video()).map(|i| js(&i.url)).collect();
+    if !pictures.is_empty() {
+        node.push(("image", format!("[{}]", pictures.join(","))));
     }
     let brand = p.vendor.as_deref().filter(|v| !v.is_empty()).unwrap_or(store_name);
     node.push(("brand", obj(&[("@type", js("Brand")), ("name", js(brand))])));

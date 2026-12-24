@@ -208,8 +208,6 @@ export async function loadMainProduct(
   if (product.preorder) return { skip: 'main-product:preorder' }
   if (product.launchAt && Date.parse(product.launchAt) > Date.now())
     return { skip: 'main-product:launch' }
-  if (product.images.some((i) => i.contentType?.startsWith('video/')))
-    return { skip: 'main-product:video' }
   // The Reviews app's published figure for the stars, else the rating imported from Shopify's
   // review app, and its first reviews for the structured data, as the React page reads them.
   const reviews = installed.includes('reviews')
@@ -287,6 +285,7 @@ export async function loadMainProduct(
           contentType: i.contentType ?? null,
           variants: i.variants ?? null,
           width: i.width ?? null,
+          compactUrl: i.compactUrl ?? null,
         })),
         options: product.options,
         variants: product.variants.map((v) => ({

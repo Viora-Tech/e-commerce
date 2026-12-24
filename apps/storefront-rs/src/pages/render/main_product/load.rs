@@ -353,7 +353,7 @@ pub async fn load(
 
     let images = tx
         .query(
-            "select m.url, m.alt, m.content_type, m.variants, m.width from product_media pm inner join media m on m.id = pm.media_id \
+            "select m.url, m.alt, m.content_type, m.variants, m.width, m.compact_url from product_media pm inner join media m on m.id = pm.media_id \
              where pm.product_id = $1 order by pm.position asc",
             &[&id],
         )
@@ -368,7 +368,7 @@ pub async fn load(
                 Err(_) => return Ok(Err("main-product:rust-media")),
             },
         };
-        plain_images.push(PlainImage { url: r.get(0), alt: r.get(1), content_type: r.get(2), variants, width: r.get::<_, Option<i32>>(4).map(i64::from) });
+        plain_images.push(PlainImage { url: r.get(0), alt: r.get(1), content_type: r.get(2), variants, width: r.get::<_, Option<i32>>(4).map(i64::from), compact_url: r.get(5) });
     }
 
     let options = tx.query("select id, name from product_option where product_id = $1 order by position asc", &[&id]).await?;
@@ -454,9 +454,6 @@ pub async fn load(
     }
     if launch_at.is_some_and(|t| t > Utc::now()) {
         return Ok(Err("main-product:launch"));
-    }
-    if plain_images.iter().any(|i| i.content_type.as_deref().is_some_and(|c| c.starts_with("video/"))) {
-        return Ok(Err("main-product:video"));
     }
 
     // `loadProductPageExtras`.

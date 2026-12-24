@@ -34,6 +34,16 @@ pub struct PlainImage {
     /// `media.variants`: width (as text) to its copies. Kept in the order widths sort.
     pub variants: Option<BTreeMap<String, ImageCopy>>,
     pub width: Option<i64>,
+    /// A video's smaller copy, which the gallery plays (`videoSrc`).
+    #[serde(default)]
+    pub compact_url: Option<String>,
+}
+
+impl PlainImage {
+    /// `isVideo`.
+    pub fn is_video(&self) -> bool {
+        self.content_type.as_deref().is_some_and(|c| c.starts_with("video/"))
+    }
 }
 
 #[derive(Clone, Debug, Deserialize)]

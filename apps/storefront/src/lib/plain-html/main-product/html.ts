@@ -142,6 +142,9 @@ const LIGHTBOX_SIZES = '(min-width: 990px) 100vw, 200vw'
 const gui = ui.gallery
 
 const thumbSrc = (img: PlainImage) => img.variants?.['320']?.webp ?? img.url
+/** `isVideo` / `videoSrc`: a video plays its smaller copy once the worker made it. */
+const isVideo = (img: PlainImage) => img.contentType?.startsWith('video/') ?? false
+const videoSrc = (img: PlainImage) => img.compactUrl || img.url
 
 function gallery(images: PlainImage[], title: string, slide: number): string {
   if (images.length === 0) {
@@ -150,6 +153,10 @@ function gallery(images: PlainImage[], title: string, slide: number): string {
   const many = images.length > 1
   const slides = images.map((img, i) => {
     const on = i === slide
+    // A video plays in place (no zoom); React writes its boolean attributes as `=""`.
+    if (isVideo(img)) {
+      return `<div class="product-gallery__slide${on ? ' is-active' : ''}" aria-hidden="${on ? 'false' : 'true'}"><video src="${esc(videoSrc(img))}" controls="" muted="" playsInline="" preload="${i === 0 ? 'metadata' : 'none'}" aria-label="${esc(img.alt || title)}"></video></div>`
+    }
     const pic = picture(img, {
       alt: img.alt || title,
       width: 1200,
@@ -169,7 +176,7 @@ function gallery(images: PlainImage[], title: string, slide: number): string {
     ? `<div class="product-gallery__rail"><div class="product-gallery__thumbs">${images
         .map(
           (img, i) =>
-            `<button type="button" class="product-gallery__thumb${i === slide ? ' is-active' : ''}" aria-label="${esc(gui.viewMedia(i + 1))}" aria-current="${i === slide ? 'true' : 'false'}" data-wc-slide="${i}"><img src="${esc(thumbSrc(img))}" alt="" width="80" height="80" loading="lazy"/></button>`,
+            `<button type="button" class="product-gallery__thumb${i === slide ? ' is-active' : ''}" aria-label="${esc(gui.viewMedia(i + 1))}" aria-current="${i === slide ? 'true' : 'false'}" data-wc-slide="${i}">${isVideo(img) ? `<video src="${esc(videoSrc(img))}" muted="" playsInline="" preload="metadata"></video>` : `<img src="${esc(thumbSrc(img))}" alt="" width="80" height="80" loading="lazy"/>`}</button>`,
         )
         .join('')}</div></div>`
     : ''
@@ -181,11 +188,13 @@ function gallery(images: PlainImage[], title: string, slide: number): string {
         )
         .join('')}</div>`
     : ''
+  // The lightbox steps through the pictures only (videos already play in place).
+  const pictures = images.filter((img) => !isVideo(img))
   const lightboxNav = (dir: 'prev' | 'next') =>
-    many
+    pictures.length > 1
       ? `<button type="button" class="product-gallery__lightbox-nav product-gallery__lightbox-nav--${dir}" aria-label="${esc(dir === 'prev' ? gui.previous : gui.next)}" data-wc-lightbox-step="${dir === 'prev' ? '-1' : '1'}">${icon('arrow', 20)}</button>`
       : ''
-  const lightbox = `<dialog class="product-gallery__lightbox" aria-label="${esc(gui.lightbox)}"><button type="button" class="product-gallery__lightbox-close" aria-label="${esc(ui.close)}" data-wc-lightbox-close>${icon('close', 16)}</button>${lightboxNav('prev')}<div class="product-gallery__lightbox-stage">${images
+  const lightbox = `<dialog class="product-gallery__lightbox" aria-label="${esc(gui.lightbox)}"><button type="button" class="product-gallery__lightbox-close" aria-label="${esc(ui.close)}" data-wc-lightbox-close>${icon('close', 16)}</button>${lightboxNav('prev')}<div class="product-gallery__lightbox-stage">${pictures
     .map((img) =>
       picture(img, {
         alt: img.alt || title,

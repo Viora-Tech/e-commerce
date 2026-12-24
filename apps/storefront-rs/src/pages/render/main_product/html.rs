@@ -436,6 +436,11 @@ fn thumb_src(img: &PlainImage) -> &str {
     img.variants.as_ref().and_then(|v| v.get("320")).map(|e| e.webp.as_str()).unwrap_or(&img.url)
 }
 
+/// `videoSrc`: the smaller copy once the worker made it.
+fn video_src(img: &PlainImage) -> &str {
+    img.compact_url.as_deref().filter(|u| !u.is_empty()).unwrap_or(&img.url)
+}
+
 fn alt_of<'a>(img: &'a PlainImage, title: &'a str) -> &'a str {
     img.alt.as_deref().filter(|a| !a.is_empty()).unwrap_or(title)
 }
@@ -448,6 +453,18 @@ fn gallery(images: &[&PlainImage], title: &str, slide: usize) -> String {
     let mut slides = String::new();
     for (i, img) in images.iter().enumerate() {
         let on = i == slide;
+        // A video plays in place (no zoom); React writes its boolean attributes as `=""`.
+        if img.is_video() {
+            slides.push_str(&format!(
+                "<div class=\"product-gallery__slide{}\" aria-hidden=\"{}\"><video src=\"{}\" controls=\"\" muted=\"\" playsInline=\"\" preload=\"{}\" aria-label=\"{}\"></video></div>",
+                if on { " is-active" } else { "" },
+                if on { "false" } else { "true" },
+                esc(video_src(img)),
+                if i == 0 { "metadata" } else { "none" },
+                esc(alt_of(img, title))
+            ));
+            continue;
+        }
         let pic = picture(
             img,
             PictureOpts {
@@ -486,12 +503,16 @@ fn gallery(images: &[&PlainImage], title: &str, slide: usize) -> String {
             .iter()
             .enumerate()
             .map(|(i, img)| {
+                let inner = if img.is_video() {
+                    format!("<video src=\"{}\" muted=\"\" playsInline=\"\" preload=\"metadata\"></video>", esc(video_src(img)))
+                } else {
+                    format!("<img src=\"{}\" alt=\"\" width=\"80\" height=\"80\" loading=\"lazy\"/>", esc(thumb_src(img)))
+                };
                 format!(
-                    "<button type=\"button\" class=\"product-gallery__thumb{}\" aria-label=\"{}\" aria-current=\"{}\" data-wc-slide=\"{i}\"><img src=\"{}\" alt=\"\" width=\"80\" height=\"80\" loading=\"lazy\"/></button>",
+                    "<button type=\"button\" class=\"product-gallery__thumb{}\" aria-label=\"{}\" aria-current=\"{}\" data-wc-slide=\"{i}\">{inner}</button>",
                     if i == slide { " is-active" } else { "" },
                     esc(&view_media(i + 1)),
                     if i == slide { "true" } else { "false" },
-                    esc(thumb_src(img))
                 )
             })
             .collect();
@@ -513,8 +534,10 @@ fn gallery(images: &[&PlainImage], title: &str, slide: usize) -> String {
     } else {
         String::new()
     };
+    // The lightbox steps through the pictures only (videos already play in place).
+    let pictures: Vec<&&PlainImage> = images.iter().filter(|i| !i.is_video()).collect();
     let lightbox_nav = |prev: bool| {
-        if !many {
+        if pictures.len() < 2 {
             return String::new();
         }
         let dir = if prev { "prev" } else { "next" };
@@ -525,7 +548,7 @@ fn gallery(images: &[&PlainImage], title: &str, slide: usize) -> String {
             icon("arrow", 20)
         )
     };
-    let stage: String = images
+    let stage: String = pictures
         .iter()
         .map(|img| {
             picture(

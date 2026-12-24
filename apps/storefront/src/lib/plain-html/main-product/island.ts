@@ -61,7 +61,14 @@ export const MAIN_PRODUCT_ISLAND = `(function () {
       var list = galleryEl.querySelector(sel);
       if (!list) return;
       var kids = baseSlides[n];
-      (order || kids.map(function (_, i) { return i; })).forEach(function (i, pos) {
+      var ord = order || baseSlides[0].map(function (_, i) { return i; });
+      // The lightbox holds the pictures only: slide positions map to picture positions.
+      if (n === 3) {
+        var at = -1;
+        var pic = baseSlides[0].map(function (k) { return k.querySelector('video') ? -1 : ++at; });
+        ord = ord.map(function (i) { return pic[i]; }).filter(function (i) { return i >= 0; });
+      }
+      ord.forEach(function (i, pos) {
         var kid = kids[i];
         if (!kid) return;
         list.appendChild(kid);
@@ -72,6 +79,13 @@ export const MAIN_PRODUCT_ISLAND = `(function () {
     });
   }
   function lightbox() { return box.querySelector('.product-gallery__lightbox'); }
+  // The lightbox picture for a slide position: the pictures before it (videos have none).
+  function pictureAt(pos) {
+    var main = box.querySelector('.product-gallery__main');
+    var n = 0;
+    for (var k = 0; main && k < pos && k < main.children.length; k++) if (!main.children[k].querySelector('video')) n++;
+    return n;
+  }
   function lightboxTo(i) {
     var lb = lightbox();
     var imgs = lb ? q('.product-gallery__lightbox-image', lb) : [];
@@ -226,7 +240,7 @@ export const MAIN_PRODUCT_ISLAND = `(function () {
     else if (a('data-wc-step') !== null) go(slide + +a('data-wc-step'));
     else if (a('data-wc-zoom') !== null) {
       var lb = lightbox();
-      if (lb && lb.showModal) { lb.showModal(); lbAt = lightboxTo(+a('data-wc-zoom')); }
+      if (lb && lb.showModal) { lb.showModal(); lbAt = lightboxTo(pictureAt(+a('data-wc-zoom'))); }
     } else if (a('data-wc-lightbox-step') !== null) lbAt = lightboxTo(lbAt + +a('data-wc-lightbox-step'));
     else if (t.hasAttribute('data-wc-lightbox-close')) { var l = lightbox(); if (l) l.close(); }
     else if (t.hasAttribute('data-wc-dialog-open')) {

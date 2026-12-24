@@ -113,6 +113,7 @@ pub async fn product_seo(tx: &Tx<'_>, store: Uuid, origin: &str, store_name: &st
     let images: Vec<(String, String)> = p
         .images
         .iter()
+        .filter(|i| !i.is_video())
         .take(4)
         .map(|i| (share_image_url(i), i.alt.clone().filter(|a| !a.is_empty()).unwrap_or_else(|| p.title.clone())))
         .collect();

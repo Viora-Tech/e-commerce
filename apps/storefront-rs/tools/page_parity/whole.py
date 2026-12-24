@@ -188,6 +188,30 @@ update product set template_suffix = '{BARE}' where handle = '{handle}';
 """
 
 
+# Product videos: a tagged media row (a video with its smaller copy) placed first or last in a
+# product's gallery, removed by the restore.
+VIDEO_ID = "01a2ffff-0000-7000-8000-0000000004"
+
+
+def video_sql(handle, first, n=1, compact=True):
+    pos = "-1" if first else "(select coalesce(max(position), 0) + 1 from product_media where product_id = p.id)"
+    small = f"'https://cdn.example.test/v/clip-{n}-small.mp4'" if compact else "null"
+    return f"""
+insert into media (id, store_id, url, alt, content_type, status, name, compact_url)
+values ('{VIDEO_ID}{n}1', '{STORE}', 'https://cdn.example.test/v/clip-{n}.mp4', {('null' if n == 1 else "'Clip " + str(n) + "'")}, 'video/mp4', 'ready', 'clip-{n}.mp4', {small});
+insert into product_media (id, store_id, product_id, media_id, position)
+select '{VIDEO_ID}{n}2', '{STORE}', p.id, '{VIDEO_ID}{n}1', {pos} from product p where p.handle = '{handle}';
+"""
+
+
+VIDEO_CASES = [
+    ("video: last in the gallery", "wlmouse-chunhua-gaming-mouse-pad", None, video_sql("wlmouse-chunhua-gaming-mouse-pad", False)),
+    ("video: first, 12 variants", "superglide-glass-mousepad-v2", None, video_sql("superglide-glass-mousepad-v2", True, compact=False)),
+    ("video: two videos, alt text", "dysphoria-aria-glasspad", None,
+     video_sql("dysphoria-aria-glasspad", True, 1) + video_sql("dysphoria-aria-glasspad", False, 2)),
+]
+
+
 REVIEW_CASES = [
     # (name, handle, payments, sql)
     ("reviews: stars + 5 reviews", "superglide-glass-mousepad-v2", None, product_reviews_sql("superglide-glass-mousepad-v2")),
@@ -246,6 +270,8 @@ delete from market where handle like '{TAG}%';
 delete from review where external_id like '{TAG}%';
 delete from theme_template where id = '{BARE_ID}';
 update product set template_suffix = null where template_suffix = '{BARE}';
+delete from product_media where id::text like '{VIDEO_ID}%';
+delete from media where id::text like '{VIDEO_ID}%';
 delete from page where id::text like '{POLICY_ID}%';
 delete from discount where id::text like '{DEAL_ID}%';
 update store set apps = {lit(s['store']['apps'])}, preferences = {lit(s['store']['preferences'])}, payments = {('null' if s['store']['payments'] is None else lit(s['store']['payments']))} where id = '{STORE}';
@@ -501,7 +527,7 @@ values ('{POLICY_ID}11', '{STORE}', 'refund-policy', 'Refunds', '{{}}'::jsonb, {
             setups = [(f"product {h}", h, None, "") for h in PRODUCTS] + [
                 ("product UPI price + policy panels", PRODUCTS[0], upi, panels),
                 ("product 12 variants + UPI", PRODUCTS[1], upi, ""),
-            ] + [(name, handle, None, q) for name, handle, q in BREAK_CASES] + EMI_CASES + REVIEW_CASES
+            ] + [(name, handle, None, q) for name, handle, q in BREAK_CASES] + EMI_CASES + REVIEW_CASES + VIDEO_CASES
             for name, handle, payments, extra_sql in setups:
                 if a.only and a.only not in name:
                     continue
@@ -512,6 +538,8 @@ delete from discount where id::text like '{DEAL_ID}%';
 delete from review where external_id like '{TAG}%';
 delete from theme_template where id = '{BARE_ID}';
 update product set template_suffix = null where template_suffix = '{BARE}';
+delete from product_media where id::text like '{VIDEO_ID}%';
+delete from media where id::text like '{VIDEO_ID}%';
 update theme set settings = {lit(before['theme']['settings'])} where id = '{THEME}';
 update variant set price_paise = null where product_id = (select id from product where handle = '{NO_PRICE}');
 {extra_sql}"""

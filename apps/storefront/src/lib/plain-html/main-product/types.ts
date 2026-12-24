@@ -14,6 +14,8 @@ export type PlainImage = {
   variants: Record<string, { avif: string; webp: string }> | null
   /** The original's pixel width, when known. */
   width: number | null
+  /** A video's smaller copy, which the gallery plays (`videoSrc`). */
+  compactUrl: string | null
 }
 
 export type PlainVariant = {
