@@ -104,6 +104,13 @@ pub trait Drop: Send + Sync + 'static {
     fn to_js_string(&self) -> Option<String> {
         None
     }
+    /// A stable identity for `==` (LiquidJS compares objects by identity). Rust page data can
+    /// build the same record twice in one request (a product in a section and in a menu); two
+    /// drops of the same type with the same identity count as the same object, as the single TS
+    /// instance would. `None`: identity is the `Arc` only.
+    fn identity(&self) -> Option<Arc<str>> {
+        None
+    }
     fn as_any(&self) -> &dyn Any;
 }
 
@@ -418,13 +425,44 @@ pub fn liquid_equals(lhs: &Value, rhs: &Value) -> bool {
         };
     }
     if let (Value::Object(a), Value::Object(b)) = (&l, &r) {
-        // JavaScript compares objects by identity. Rust page data is rebuilt per request, so the
-        // same record can arrive as two copies (`variant == product.selected_variant`): equal
-        // content counts as the same object. Differs from TS only for distinct records with
-        // identical fields.
-        return Arc::ptr_eq(a, b) || deep_equal(&l, &r);
+        // JavaScript compares objects by identity. In TS one record is one object
+        // (`variant == product.selected_or_first_available_variant` is true because both are the
+        // same `VariantDrop`). Rust page data may hold the same record as two copies, so a copy
+        // counts as the same object when it carries the same `id` and the same fields. Objects
+        // without an `id` (blocks' settings, plain hashes) stay identity-only, like TS.
+        return Arc::ptr_eq(a, b) || same_record(a, b);
+    }
+    if let (Value::Drop(a), Value::Drop(b)) = (&l, &r) {
+        return same_drop(a, b);
     }
     strict_equals(&l, &r)
+}
+
+/// One drop, or two drops of the same type with the same [`Drop::identity`].
+fn same_drop(a: &Arc<dyn Drop>, b: &Arc<dyn Drop>) -> bool {
+    if Arc::ptr_eq(a, b) {
+        return true;
+    }
+    match (a.identity(), b.identity()) {
+        (Some(x), Some(y)) => x == y && a.as_any().type_id() == b.as_any().type_id(),
+        _ => false,
+    }
+}
+
+/// Two copies of one record: both carry a non-empty `id`, the ids are equal, and every field is.
+fn same_record(a: &Obj, b: &Obj) -> bool {
+    let id_of = |o: &Obj| match o.get("id") {
+        Some(v @ (Value::Num(_) | Value::Str(_))) if !matches!(v, Value::Str(s) if s.is_empty()) => Some(v.clone()),
+        _ => None,
+    };
+    match (id_of(a), id_of(b)) {
+        (Some(x), Some(y)) => {
+            strict_equals(&x, &y)
+                && a.len() == b.len()
+                && a.iter().all(|(k, v)| b.get(k).map_or(false, |w| deep_equal(v, w)))
+        }
+        _ => false,
+    }
 }
 
 /// Same shape and values all the way down.
@@ -437,6 +475,7 @@ pub fn deep_equal(a: &Value, b: &Value) -> bool {
         (Value::Array(x), Value::Array(y)) => {
             Arc::ptr_eq(x, y) || (x.len() == y.len() && x.iter().zip(y.iter()).all(|(v, w)| deep_equal(v, w)))
         }
+        (Value::Drop(x), Value::Drop(y)) => same_drop(x, y),
         _ => strict_equals(a, b),
     }
 }
@@ -571,6 +610,49 @@ pub fn key_string(v: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn rec(pairs: &[(&str, Value)]) -> Value {
+        Value::from(pairs.iter().map(|(k, v)| (Arc::<str>::from(*k), v.clone())).collect::<Obj>())
+    }
+
+    #[test]
+    fn objects_equal_by_identity_or_same_record() {
+        let v1 = rec(&[("id", Value::from(11.0)), ("title", Value::str("Black"))]);
+        let copy = rec(&[("id", Value::from(11.0)), ("title", Value::str("Black"))]);
+        let other = rec(&[("id", Value::from(12.0)), ("title", Value::str("Black"))]);
+        let changed = rec(&[("id", Value::from(11.0)), ("title", Value::str("White"))]);
+        assert!(liquid_equals(&v1, &v1.clone()));
+        assert!(liquid_equals(&v1, &copy), "a copy of one record is the same object");
+        assert!(!liquid_equals(&v1, &other));
+        assert!(!liquid_equals(&v1, &changed));
+        // No id: identity only, like JavaScript.
+        let a = rec(&[("x", Value::from(1.0))]);
+        let b = rec(&[("x", Value::from(1.0))]);
+        assert!(liquid_equals(&a, &a.clone()));
+        assert!(!liquid_equals(&a, &b));
+    }
+
+    struct Rec(&'static str);
+    impl Drop for Rec {
+        fn get(&self, _: &str) -> Value {
+            Value::Undefined
+        }
+        fn identity(&self) -> Option<Arc<str>> {
+            Some(self.0.into())
+        }
+        fn as_any(&self) -> &dyn Any {
+            self
+        }
+    }
+
+    #[test]
+    fn drops_equal_by_identity() {
+        let a = Value::Drop(Arc::new(Rec("p1")));
+        let b = Value::Drop(Arc::new(Rec("p1")));
+        let c = Value::Drop(Arc::new(Rec("p2")));
+        assert!(liquid_equals(&a, &b));
+        assert!(!liquid_equals(&a, &c));
+    }
     #[test]
     fn numbers_print_like_javascript() {
         let cases = [

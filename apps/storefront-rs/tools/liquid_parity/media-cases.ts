@@ -8,19 +8,38 @@
 import { ImageDrop, VideoDrop } from '../../../../packages/core/src/theme-import/drops'
 import type { Case, Corpus } from './theme-cases'
 
-/** Turns `__drop` markers into drops, all the way down. */
-export function reviveMedia<T>(value: T): T {
-  if (Array.isArray(value)) return value.map(reviveMedia) as T
+/**
+ * Turns `__drop` markers into drops, all the way down. An object reached twice comes back as one
+ * object (memo), like `structuredClone` and like real drops: `product.variants[0]` and
+ * `product.selected_or_first_available_variant` are the same `VariantDrop`, so `==` (identity in
+ * LiquidJS) is true. Rebuilding each reference apart made that `==` false, which no real page sees.
+ */
+export function reviveMedia<T>(value: T, memo = new Map<object, unknown>()): T {
   if (!value || typeof value !== 'object' || value instanceof ImageDrop || value instanceof VideoDrop) return value
+  if (memo.has(value)) return memo.get(value) as T
+  if (Array.isArray(value)) {
+    const out: unknown[] = []
+    memo.set(value, out)
+    for (const v of value) out.push(reviveMedia(v, memo))
+    return out as T
+  }
   const o = value as Record<string, unknown>
-  if (o.__drop === 'image') return (typeof o.url === 'string' && o.url ? new ImageDrop(o as never) : null) as T
-  if (o.__drop === 'video')
-    return new VideoDrop({
+  let out: unknown
+  if (o.__drop === 'image') out = typeof o.url === 'string' && o.url ? new ImageDrop(o as never) : null
+  else if (o.__drop === 'video')
+    out = new VideoDrop({
       url: String(o.url ?? ''),
       mobileUrl: typeof o.mobileUrl === 'string' ? o.mobileUrl : null,
       poster: o.poster && typeof o.poster === 'object' && (o.poster as { url?: unknown }).url ? (o.poster as never) : null,
-    }) as T
-  return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, reviveMedia(v)])) as T
+    })
+  else {
+    const rec: Record<string, unknown> = {}
+    memo.set(value, rec)
+    for (const [k, v] of Object.entries(o)) rec[k] = reviveMedia(v, memo)
+    return rec as T
+  }
+  memo.set(value, out)
+  return out as T
 }
 
 const copies = (base: string, widths: number[]) =>
