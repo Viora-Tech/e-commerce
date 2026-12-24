@@ -1752,6 +1752,12 @@ extraSections.profit = async (who, storeId, people) => {
   await run('composition store', D)
   await nested('profit', { codFee: { percentBps: -1 } })
   await run('profit settings that fail the schema')
+  // 8. Handling days in the shipping policy (SEO, fd125c170): valid keeps the boxes, 40 fails the schema.
+  const policyShip = (handlingMinDays: unknown) => owner`update store set shipping = ${owner.json({ enabled: ['delhivery'], boxPresets: [box('box-big', 40, 4000, true)], policy: { handlingMinDays, handlingMaxDays: null } } as never)} where id = ${storeId}`
+  await policyShip(2)
+  await run('handling days set', C)
+  await policyShip(40)
+  await run('handling days out of range (settings fail)', C)
 }
 
 try {

@@ -47,6 +47,8 @@ fn policy_schema() -> Z {
         ("holidays", Z::arr(Z::str(0, MAXN), 0, MAXN).def(arr0)),
         ("defaultMinTransitDays", Z::int(1.0, 30.0).def(|| n(3.0))),
         ("defaultMaxTransitDays", Z::int(1.0, 30.0).def(|| n(6.0))),
+        ("handlingMinDays", Z::int(0.0, 30.0).nullable().def(|| J::Null)),
+        ("handlingMaxDays", Z::int(0.0, 30.0).nullable().def(|| J::Null)),
         ("codAllowed", Z::Bool.def(|| J::Bool(true))),
         ("insuranceThresholdPaise", Z::int(0.0, f64::MAX).def(|| n(0.0))),
         ("insureByDefault", Z::Bool.def(|| J::Bool(true))),
