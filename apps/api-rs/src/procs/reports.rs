@@ -166,7 +166,7 @@ pub async fn report(ctx: &Ctx<'_>, i: In) -> R<V> {
         .set("totals", V::O(current.totals.clone()))
         .set("previousTotals", previous.as_ref().map(|p| V::O(p.totals.clone())).unwrap_or(V::Null))
         .set("chart", V::A(chart))
-        .set("profit", V::Null)
-        .set("payback", V::Null)
+        .set("profit", current.extra.iter().find(|(k, _)| k == "profit").map(|(_, v)| v.clone()).unwrap_or(V::Null))
+        .set("payback", current.extra.iter().find(|(k, _)| k == "payback").map(|(_, v)| v.clone()).unwrap_or(V::Null))
         .build())
 }

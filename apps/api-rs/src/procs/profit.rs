@@ -518,129 +518,20 @@ struct Line {
     box_id: Option<String>,
 }
 
-/// `orders.profit`.
-pub async fn profit(ctx: &Ctx<'_>, i: In) -> R<V> {
-    i.object(false)?;
-    let id = uuid::Uuid::parse_str(&i.uuid("orderId")?).map_err(|_| super::bad_input("orderId"))?;
-    let Some(o) = query_opt_c(
-        ctx,
-        r#"select "order"."store_id", "order"."status", "order"."shipping_address_id", "order"."shipping", "order"."total_paise", "order"."tax_paise", "order"."tax_regime", "order"."payment_status", "order"."fulfillment_status", "order"."carried_over_paise", "order_replacement"."supplier_credit_paise", ("order"."import_meta" ->> 'refundedPaise')::int from "order" left join "order_replacement" on "order_replacement"."order_id" = "order"."id" where "order"."id" = $1"#,
-        &[&id],
-    )
-    .await?
-    else {
-        return Ok(V::Null);
-    };
-    let store_id: uuid::Uuid = o.get(0);
-    let status: String = o.get(1);
-    let ship_addr: Option<uuid::Uuid> = o.get(2);
-    let shipping: Option<Value> = o.get(3);
-    let total = o.get::<_, i32>(4) as f64;
-    let tax = o.get::<_, i32>(5) as f64;
-    let regime: String = o.get(6);
-    let payment_status: String = o.get(7);
-    let fulfillment: String = o.get(8);
-    let carried: Option<i32> = o.get(9);
-    let supplier: Option<i32> = o.get(10);
-    let imported_refund: Option<i32> = o.get(11);
-    let cancelled = status == "cancelled";
+/// The store's side of the profit maths, read once per call: cost settings, box presets, the
+/// default courier, recent courier charges (`deliveryRatesFor`), fee GST and GST rates.
+pub(super) struct StoreProfit {
+    costs: Costs,
+    boxes: Vec<BoxP>,
+    default_courier: Option<String>,
+    rates: HashMap<String, f64>,
+    claimable: bool,
+    /// `storeGstRates`: (rate %, composition), for orders saved without GST.
+    gst: (f64, bool),
+}
 
-    let lines: Vec<Line> = query_c(
-        ctx,
-        r#"select "order_line"."id", "order_line"."quantity", "order_line"."fulfilled_quantity", "order_line"."unit_price_paise", "order_line"."cost_at_sale_paise", "order_line"."cost_estimated", "order_line"."gift_card", "order_line"."gst_rate_percent", "variant"."taxable", coalesce("variant"."gst_rate_percent", "product"."gst_rate_percent"), "variant"."box_preset_id"::text from "order_line" left join "variant" on "variant"."id" = "order_line"."variant_id" left join "product" on "product"."id" = "variant"."product_id" where "order_line"."order_id" = $1"#,
-        &[&id],
-    )
-    .await?
-    .iter()
-    .map(|r| Line {
-        id: r.get(0),
-        quantity: r.get::<_, i32>(1) as f64,
-        fulfilled: r.get::<_, i32>(2) as f64,
-        unit: r.get::<_, i32>(3) as f64,
-        cost: r.get::<_, Option<i32>>(4).map(|x| x as f64),
-        cost_estimated: r.get(5),
-        gift: r.get(6),
-        line_gst: r.get::<_, Option<i32>>(7).map(|x| x as f64),
-        taxable: r.get(8),
-        product_gst: r.get::<_, Option<i32>>(9).map(|x| x as f64),
-        box_id: r.get(10),
-    })
-    .collect();
-    let restocked: HashMap<uuid::Uuid, f64> = query_c(
-        ctx,
-        r#"select "return_request_line"."order_line_id", sum("return_request_line"."restocked_quantity")::int from "return_request_line" inner join "return_request" on "return_request"."id" = "return_request_line"."return_request_id" where "return_request"."order_id" = $1 group by "return_request_line"."order_line_id""#,
-        &[&id],
-    )
-    .await?
-    .iter()
-    .map(|r| (r.get(0), r.get::<_, Option<i32>>(1).unwrap_or(0) as f64))
-    .collect();
-    let refund_rows = query_opt_c(
-        ctx,
-        r#"select sum("amount_paise")::int from "refund" where ("refund"."order_id" = $1 and "refund"."status" <> 'failed') group by "refund"."order_id""#,
-        &[&id],
-    )
-    .await?
-    .and_then(|r| r.get::<_, Option<i32>>(0))
-    .unwrap_or(0) as f64;
-    let shipments: Vec<Sh> = query_c(
-        ctx,
-        r#"select "fulfillment_order_id", "provider", "status", "courier_charge_paise", "packing_cost_paise", "insurance_paise", "created_at" from "shipment" where "shipment"."order_id" = $1"#,
-        &[&id],
-    )
-    .await?
-    .iter()
-    .map(|r| Sh {
-        parcel: r.get(0),
-        provider: r.get(1),
-        cancelled: r.get::<_, String>(2) == "cancelled",
-        charge: r.get::<_, Option<i32>>(3).map(|x| x as f64),
-        packing: r.get::<_, Option<i32>>(4).map(|x| x as f64),
-        insurance: r.get::<_, Option<i32>>(5).map(|x| x as f64),
-        created: r.get(6),
-    })
-    .collect();
-    let shared: Vec<String> = query_c(
-        ctx,
-        r#"select "shipment"."status" from "shipment_shared_order" inner join "shipment" on "shipment"."id" = "shipment_shared_order"."shipment_id" where "shipment_shared_order"."order_id" = $1"#,
-        &[&id],
-    )
-    .await?
-    .iter()
-    .map(|r| r.get(0))
-    .collect();
-    let booked_any = !shipments.is_empty() || !shared.is_empty();
-    let shipped = shipments.iter().any(|s| !s.cancelled)
-        || shared.iter().any(|s| s != "cancelled")
-        || (!booked_any && fulfillment != "unfulfilled");
-
-    // orderParcelCosts.
-    let (state, country) = match ship_addr {
-        Some(a) => match query_opt_c(ctx, r#"select "state_code", "country" from "address" where "address"."id" = $1"#, &[&a]).await? {
-            Some(r) => (r.get::<_, Option<String>>(0), r.get::<_, Option<String>>(1)),
-            None => (None, None),
-        },
-        None => (None, None),
-    };
-    let parcels: Vec<(uuid::Uuid, bool)> = query_c(ctx, r#"select "id", "status" from "fulfillment_order" where "fulfillment_order"."order_id" = $1"#, &[&id])
-        .await?
-        .iter()
-        .map(|r| (r.get(0), r.get::<_, String>(1) == "cancelled"))
-        .collect();
-    let parcel_lines: Vec<(uuid::Uuid, uuid::Uuid, f64)> = if parcels.is_empty() {
-        vec![]
-    } else {
-        let ids: Vec<uuid::Uuid> = parcels.iter().map(|p| p.0).collect();
-        query_c(
-            ctx,
-            r#"select "fulfillment_order_id", "order_line_id", "quantity" from "fulfillment_order_line" where "fulfillment_order_line"."fulfillment_order_id" = any($1)"#,
-            &[&ids],
-        )
-        .await?
-        .iter()
-        .map(|r| (r.get(0), r.get(1), r.get::<_, i32>(2) as f64))
-        .collect()
-    };
+pub(super) async fn store_profit(ctx: &Ctx<'_>) -> R<StoreProfit> {
+    let store_id = ctx.scope.member.store_id;
     let store = query_opt_c(ctx, r#"select "apps", "shipping", "gst_rate_percent", "gstin" from "store" where "store"."id" = $1"#, &[&store_id]).await?;
     let (apps, store_shipping, store_rate, gstin): (Option<Value>, Option<Value>, Option<i32>, Option<String>) = match &store {
         Some(r) => (r.get(0), r.get(1), r.get(2), r.get(3)),
@@ -701,75 +592,6 @@ pub async fn profit(ctx: &Ctx<'_>, i: In) -> R<V> {
         keep(format!("{provider}|{}", st.to_uppercase()));
         keep(format!("*|{}", st.to_uppercase()));
     }
-    let pctx = Ctx2 {
-        order_cancelled: cancelled && !shipped,
-        ships_to_address: ship_addr.is_some(),
-        state: state.clone(),
-        country: country.clone(),
-        default_courier,
-        rates: &rates,
-        default_delivery: costs.default_delivery,
-    };
-    let mut by_age: Vec<&Sh> = shipments.iter().collect();
-    by_age.sort_by_key(|s| s.created.timestamp_millis());
-    let line_by: HashMap<uuid::Uuid, &Line> = lines.iter().map(|l| (l.id, l)).collect();
-    let mut costs_out: Vec<ParcelCost> = vec![];
-    let ship_v = shipping.as_ref();
-    if parcels.is_empty() {
-        let picked: Vec<(f64, Option<String>)> = lines.iter().filter(|l| !l.gift).map(|l| (l.quantity, l.box_id.clone())).collect();
-        let (q, qp) = parcel_quote(ship_v, None, 0)?;
-        costs_out.extend(parcel_cost(!picked.is_empty(), false, box_cost(&picked, &boxes), &by_age, q, qp.as_deref(), &pctx));
-    } else {
-        let filled = parcels.iter().filter(|p| parcel_lines.iter().any(|pl| pl.0 == p.0)).count();
-        let loose: Vec<&Sh> = by_age.iter().copied().filter(|s| s.parcel.is_none()).collect();
-        for (pid, p_cancelled) in &parcels {
-            let booked: Vec<&Sh> = by_age.iter().copied().filter(|s| s.parcel == Some(*pid)).collect();
-            if !loose.is_empty() && booked.is_empty() {
-                continue;
-            }
-            let picked: Vec<(f64, Option<String>)> = parcel_lines
-                .iter()
-                .filter(|pl| pl.0 == *pid)
-                .filter_map(|pl| line_by.get(&pl.1).filter(|l| !l.gift).map(|l| (pl.2, l.box_id.clone())))
-                .collect();
-            let (q, qp) = parcel_quote(ship_v, Some(&pid.to_string()), filled)?;
-            costs_out.extend(parcel_cost(!picked.is_empty(), *p_cancelled, box_cost(&picked, &boxes), &booked, q, qp.as_deref(), &pctx));
-        }
-        let own: Vec<(f64, Option<String>)> = lines.iter().filter(|l| !l.gift).map(|l| (l.quantity, l.box_id.clone())).collect();
-        let order_box = box_cost(&own, &boxes);
-        let pick = if loose.len() == 1 { courier_pick(ship_v, filled)? } else { None };
-        for c in &loose {
-            let (q, qp) = pick.clone().unwrap_or((None, None));
-            costs_out.extend(parcel_cost(true, false, order_box, &[*c], q, qp.as_deref(), &pctx));
-        }
-    }
-
-    let pays: Vec<Pay> = query_c(
-        ctx,
-        r#"select "provider", "amount_paise", "fee_paise", "fee_tax_paise", "method_detail", "currency", "settled_base_paise" from "payment" where ("payment"."order_id" = $1 and "payment"."status" in ('captured', 'refunded'))"#,
-        &[&id],
-    )
-    .await?
-    .iter()
-    .map(|r| Pay {
-        provider: r.get(0),
-        amount: r.get::<_, i32>(1) as f64,
-        fee: r.get::<_, Option<i32>>(2).map(|x| x as f64),
-        fee_tax: r.get::<_, Option<i32>>(3).map(|x| x as f64),
-        method: parse_method(r.get::<_, Option<Value>>(4).as_ref()),
-        currency: r.get(5),
-        settled: r.get::<_, Option<i32>>(6).map(|x| x as f64),
-    })
-    .collect();
-    let rtos: Vec<Option<i32>> = query_c(
-        ctx,
-        r#"select "courier_cost_paise" from "return_request" where ("return_request"."order_id" = $1 and "return_request"."kind" = 'rto')"#,
-        &[&id],
-    )
-    .await?
-    .iter()
-    .map(|r| r.get(0))
-    .collect();
     // feeGstClaimable.
     let regs: Vec<Option<String>> = query_c(
         ctx,
@@ -781,130 +603,469 @@ pub async fn profit(ctx: &Ctx<'_>, i: In) -> R<V> {
     .map(|r| r.get(0))
     .collect();
     let claimable = if regs.is_empty() { gstin.is_some_and(|g| !g.is_empty()) } else { regs.iter().any(|t| t.as_deref() == Some("regular")) };
+    let gst = match &store {
+        Some(_) => (store_rate.unwrap_or(18) as f64, super::products::tax_composition(apps.as_ref())),
+        None => (18.0, false),
+    };
+    Ok(StoreProfit { costs, boxes, default_courier, rates, claimable, gst })
+}
 
-    // profitFacts for the one order.
-    let saved_no_gst = regime == "domestic_gst" && tax <= 0.0 && total > 0.0;
-    let gst_guess = if saved_no_gst {
-        let (rate_pct, composition) = match &store {
-            Some(_) => (store_rate.unwrap_or(18) as f64, super::products::tax_composition(apps.as_ref())),
-            None => (18.0, false),
-        };
-        Some(estimated_gst(total, &lines, rate_pct, composition))
+/// One line of `profitFacts` (what the profit reports read).
+pub(super) struct FactLine {
+    pub(super) variant_id: Option<uuid::Uuid>,
+    pub(super) quantity: f64,
+    /// `unitsBackInStock`.
+    pub(super) restocked: f64,
+    pub(super) cost: Option<f64>,
+    pub(super) gift: bool,
+    pub(super) gross: f64,
+}
+
+/// `computeOrderProfit`'s answer.
+pub(super) struct OrderProfit {
+    pub(super) net: f64,
+    pub(super) carried: f64,
+    pub(super) supplier: f64,
+    pub(super) goods: f64,
+    pub(super) packing: f64,
+    pub(super) courier: f64,
+    pub(super) messages: f64,
+    pub(super) insurance: f64,
+    pub(super) fees: f64,
+    pub(super) conversion: f64,
+    pub(super) rto: f64,
+    pub(super) profit: f64,
+    pub(super) estimated: bool,
+    fee_source: V,
+    flags: V,
+}
+
+/// An order's facts and its profit.
+pub(super) struct Profited {
+    pub(super) id: uuid::Uuid,
+    pub(super) placed_at: Option<DateTime<Utc>>,
+    /// `countsAsNewOrder`: a placed order of its own (not mostly carried over from another).
+    pub(super) own_sale: bool,
+    pub(super) lines: Vec<FactLine>,
+    pub(super) p: OrderProfit,
+}
+
+fn i32f(r: &tokio_postgres::Row, i: usize) -> Option<f64> {
+    r.get::<_, Option<i32>>(i).map(|x| x as f64)
+}
+
+/// `profitFacts` + `computeOrderProfit` for these orders, read in batches of 500 like TS; an id
+/// with no order is left out. Answers in the order of `ids`.
+pub(super) async fn profits_of(ctx: &Ctx<'_>, sp: &StoreProfit, ids: &[uuid::Uuid]) -> R<Vec<Profited>> {
+    let mut out = vec![];
+    for chunk in ids.chunks(500) {
+        out.extend(profits_chunk(ctx, sp, chunk).await?);
+    }
+    Ok(out)
+}
+
+async fn profits_chunk(ctx: &Ctx<'_>, sp: &StoreProfit, ids: &[uuid::Uuid]) -> R<Vec<Profited>> {
+    let ids: Vec<uuid::Uuid> = ids.to_vec();
+    struct O {
+        status: String,
+        ship_addr: Option<uuid::Uuid>,
+        shipping: Option<Value>,
+        placed_at: Option<DateTime<Utc>>,
+        total: f64,
+        tax: f64,
+        regime: String,
+        payment_status: String,
+        fulfillment: String,
+        carried: Option<i32>,
+        supplier: Option<i32>,
+        imported_refund: Option<i32>,
+    }
+    let mut orders: HashMap<uuid::Uuid, O> = HashMap::new();
+    for o in query_c(
+        ctx,
+        r#"select "order"."id", "order"."status", "order"."shipping_address_id", "order"."shipping", "order"."placed_at", "order"."total_paise", "order"."tax_paise", "order"."tax_regime", "order"."payment_status", "order"."fulfillment_status", "order"."carried_over_paise", "order_replacement"."supplier_credit_paise", ("order"."import_meta" ->> 'refundedPaise')::int from "order" left join "order_replacement" on "order_replacement"."order_id" = "order"."id" where "order"."id" = any($1)"#,
+        &[&ids],
+    )
+    .await?
+    .iter()
+    {
+        orders.insert(
+            o.get(0),
+            O {
+                status: o.get(1),
+                ship_addr: o.get(2),
+                shipping: o.get(3),
+                placed_at: o.get(4),
+                total: o.get::<_, i32>(5) as f64,
+                tax: o.get::<_, i32>(6) as f64,
+                regime: o.get(7),
+                payment_status: o.get(8),
+                fulfillment: o.get(9),
+                carried: o.get(10),
+                supplier: o.get(11),
+                imported_refund: o.get(12),
+            },
+        );
+    }
+    let mut lines_of: HashMap<uuid::Uuid, Vec<Line>> = HashMap::new();
+    let mut variant_of: HashMap<uuid::Uuid, Option<uuid::Uuid>> = HashMap::new();
+    for r in query_c(
+        ctx,
+        r#"select "order_line"."id", "order_line"."quantity", "order_line"."fulfilled_quantity", "order_line"."unit_price_paise", "order_line"."cost_at_sale_paise", "order_line"."cost_estimated", "order_line"."gift_card", "order_line"."gst_rate_percent", "variant"."taxable", coalesce("variant"."gst_rate_percent", "product"."gst_rate_percent"), "variant"."box_preset_id"::text, "order_line"."order_id", "order_line"."variant_id" from "order_line" left join "variant" on "variant"."id" = "order_line"."variant_id" left join "product" on "product"."id" = "variant"."product_id" where "order_line"."order_id" = any($1)"#,
+        &[&ids],
+    )
+    .await?
+    .iter()
+    {
+        let id: uuid::Uuid = r.get(0);
+        variant_of.insert(id, r.get(12));
+        lines_of.entry(r.get(11)).or_default().push(Line {
+            id,
+            quantity: r.get::<_, i32>(1) as f64,
+            fulfilled: r.get::<_, i32>(2) as f64,
+            unit: r.get::<_, i32>(3) as f64,
+            cost: i32f(r, 4),
+            cost_estimated: r.get(5),
+            gift: r.get(6),
+            line_gst: i32f(r, 7),
+            taxable: r.get(8),
+            product_gst: i32f(r, 9),
+            box_id: r.get(10),
+        });
+    }
+    let restocked: HashMap<uuid::Uuid, f64> = query_c(
+        ctx,
+        r#"select "return_request_line"."order_line_id", sum("return_request_line"."restocked_quantity")::int from "return_request_line" inner join "return_request" on "return_request"."id" = "return_request_line"."return_request_id" where "return_request"."order_id" = any($1) group by "return_request_line"."order_line_id""#,
+        &[&ids],
+    )
+    .await?
+    .iter()
+    .map(|r| (r.get(0), r.get::<_, Option<i32>>(1).unwrap_or(0) as f64))
+    .collect();
+    let refunded_of: HashMap<uuid::Uuid, f64> = query_c(
+        ctx,
+        r#"select "refund"."order_id", sum("amount_paise")::int from "refund" where ("refund"."order_id" = any($1) and "refund"."status" <> 'failed') group by "refund"."order_id""#,
+        &[&ids],
+    )
+    .await?
+    .iter()
+    .map(|r| (r.get(0), r.get::<_, Option<i32>>(1).unwrap_or(0) as f64))
+    .collect();
+    let mut ships_of: HashMap<uuid::Uuid, Vec<Sh>> = HashMap::new();
+    for r in query_c(
+        ctx,
+        r#"select "fulfillment_order_id", "provider", "status", "courier_charge_paise", "packing_cost_paise", "insurance_paise", "created_at", "order_id" from "shipment" where "shipment"."order_id" = any($1)"#,
+        &[&ids],
+    )
+    .await?
+    .iter()
+    {
+        ships_of.entry(r.get(7)).or_default().push(Sh {
+            parcel: r.get(0),
+            provider: r.get(1),
+            cancelled: r.get::<_, String>(2) == "cancelled",
+            charge: i32f(r, 3),
+            packing: i32f(r, 4),
+            insurance: i32f(r, 5),
+            created: r.get(6),
+        });
+    }
+    let mut shared_of: HashMap<uuid::Uuid, Vec<String>> = HashMap::new();
+    for r in query_c(
+        ctx,
+        r#"select "shipment_shared_order"."order_id", "shipment"."status" from "shipment_shared_order" inner join "shipment" on "shipment"."id" = "shipment_shared_order"."shipment_id" where "shipment_shared_order"."order_id" = any($1)"#,
+        &[&ids],
+    )
+    .await?
+    .iter()
+    {
+        shared_of.entry(r.get(0)).or_default().push(r.get(1));
+    }
+    let addr_ids: Vec<uuid::Uuid> = orders.values().filter_map(|o| o.ship_addr).collect();
+    let mut addresses: HashMap<uuid::Uuid, (Option<String>, Option<String>)> = HashMap::new();
+    if !addr_ids.is_empty() {
+        for r in query_c(ctx, r#"select "id", "state_code", "country" from "address" where "address"."id" = any($1)"#, &[&addr_ids]).await?.iter() {
+            addresses.insert(r.get(0), (r.get(1), r.get(2)));
+        }
+    }
+    let mut parcels_of: HashMap<uuid::Uuid, Vec<(uuid::Uuid, bool)>> = HashMap::new();
+    let mut parcel_ids: Vec<uuid::Uuid> = vec![];
+    for r in query_c(ctx, r#"select "id", "status", "order_id" from "fulfillment_order" where "fulfillment_order"."order_id" = any($1)"#, &[&ids]).await?.iter() {
+        parcel_ids.push(r.get(0));
+        parcels_of.entry(r.get(2)).or_default().push((r.get(0), r.get::<_, String>(1) == "cancelled"));
+    }
+    let parcel_lines: Vec<(uuid::Uuid, uuid::Uuid, f64)> = if parcel_ids.is_empty() {
+        vec![]
     } else {
-        None
+        query_c(
+            ctx,
+            r#"select "fulfillment_order_id", "order_line_id", "quantity" from "fulfillment_order_line" where "fulfillment_order_line"."fulfillment_order_id" = any($1)"#,
+            &[&parcel_ids],
+        )
+        .await?
+        .iter()
+        .map(|r| (r.get(0), r.get(1), r.get::<_, i32>(2) as f64))
+        .collect()
     };
-    let taken: f64 = pays.iter().map(|p| p.amount).sum();
-    let not_completing = cancelled || !rtos.is_empty();
-    let recorded = refund_rows.max(0.0) + imported_refund.map(|x| x as f64).unwrap_or(0.0).max(0.0);
-    let refunded = if payment_status == "refunded" { recorded.max(taken.max(0.0)) } else { recorded };
-    let collected = if not_completing || taken > total { Some(taken) } else { None };
-    let fulfilled_known = lines.iter().any(|l| l.fulfilled > 0.0);
+    let mut pays_of: HashMap<uuid::Uuid, Vec<Pay>> = HashMap::new();
+    for r in query_c(
+        ctx,
+        r#"select "provider", "amount_paise", "fee_paise", "fee_tax_paise", "method_detail", "currency", "settled_base_paise", "order_id" from "payment" where ("payment"."order_id" = any($1) and "payment"."status" in ('captured', 'refunded'))"#,
+        &[&ids],
+    )
+    .await?
+    .iter()
+    {
+        pays_of.entry(r.get(7)).or_default().push(Pay {
+            provider: r.get(0),
+            amount: r.get::<_, i32>(1) as f64,
+            fee: i32f(r, 2),
+            fee_tax: i32f(r, 3),
+            method: parse_method(r.get::<_, Option<Value>>(4).as_ref()),
+            currency: r.get(5),
+            settled: i32f(r, 6),
+        });
+    }
+    let mut rtos_of: HashMap<uuid::Uuid, Vec<Option<i32>>> = HashMap::new();
+    for r in query_c(
+        ctx,
+        r#"select "courier_cost_paise", "order_id" from "return_request" where ("return_request"."order_id" = any($1) and "return_request"."kind" = 'rto')"#,
+        &[&ids],
+    )
+    .await?
+    .iter()
+    {
+        rtos_of.entry(r.get(1)).or_default().push(r.get(0));
+    }
 
-    // computeOrderProfit.
-    let total_c = total.max(0.0);
-    let carried = carried.map(|x| x as f64).unwrap_or(0.0).max(0.0);
-    let supplier = supplier.map(|x| x as f64).unwrap_or(0.0).max(0.0);
-    let kept_raw = match collected {
-        None => (total_c - refunded.max(0.0)).max(0.0),
-        Some(c) => total_c.min((c - refunded.max(0.0)).max(0.0)),
-    };
-    let kept = kept_raw - carried;
-    let tax_used = gst_guess.unwrap_or(tax);
-    let ex_gst = (total_c - tax_used.max(0.0)).max(0.0);
-    let net = if total_c > 0.0 { round(kept * ex_gst / total_c) } else { 0.0 };
+    let empty_lines: Vec<Line> = vec![];
+    let mut out = vec![];
+    for id in &ids {
+        let Some(o) = orders.get(id) else { continue };
+        let lines = lines_of.get(id).unwrap_or(&empty_lines);
+        let shipments: &[Sh] = ships_of.get(id).map(|v| v.as_slice()).unwrap_or(&[]);
+        let shared: &[String] = shared_of.get(id).map(|v| v.as_slice()).unwrap_or(&[]);
+        let parcels: &[(uuid::Uuid, bool)] = parcels_of.get(id).map(|v| v.as_slice()).unwrap_or(&[]);
+        let pays: &[Pay] = pays_of.get(id).map(|v| v.as_slice()).unwrap_or(&[]);
+        let rtos: &[Option<i32>] = rtos_of.get(id).map(|v| v.as_slice()).unwrap_or(&[]);
+        let cancelled = o.status == "cancelled";
+        let booked_any = !shipments.is_empty() || !shared.is_empty();
+        let shipped = shipments.iter().any(|s| !s.cancelled) || shared.iter().any(|s| s != "cancelled") || (!booked_any && o.fulfillment != "unfulfilled");
+        let (state, country) = o.ship_addr.and_then(|a| addresses.get(&a).cloned()).unwrap_or((None, None));
 
-    let (mut goods, mut cost_estimated, mut cost_missing) = (0.0, false, false);
-    for l in &lines {
-        if l.gift {
-            continue;
-        }
-        let q = l.quantity.max(0.0);
-        let returned = restocked.get(&l.id).copied().unwrap_or(0.0).max(0.0);
-        let back = if !cancelled {
-            q.min(returned)
-        } else if !shipped {
-            q
-        } else {
-            let units = if fulfilled_known { l.fulfilled } else { l.quantity };
-            let out = q.min(units.max(0.0));
-            q - (out - returned).max(0.0)
+        // orderParcelCosts.
+        let pctx = Ctx2 {
+            order_cancelled: cancelled && !shipped,
+            ships_to_address: o.ship_addr.is_some(),
+            state,
+            country,
+            default_courier: sp.default_courier.clone(),
+            rates: &sp.rates,
+            default_delivery: sp.costs.default_delivery,
         };
-        let sold = (l.quantity - back.max(0.0)).max(0.0);
-        if sold == 0.0 {
-            continue;
-        }
-        match l.cost {
-            None => cost_missing = true,
-            Some(c) => {
-                goods += sold * c;
-                cost_estimated |= l.cost_estimated;
+        let mut by_age: Vec<&Sh> = shipments.iter().collect();
+        by_age.sort_by_key(|s| s.created.timestamp_millis());
+        let line_by: HashMap<uuid::Uuid, &Line> = lines.iter().map(|l| (l.id, l)).collect();
+        let mut costs_out: Vec<ParcelCost> = vec![];
+        let ship_v = o.shipping.as_ref();
+        if parcels.is_empty() {
+            let picked: Vec<(f64, Option<String>)> = lines.iter().filter(|l| !l.gift).map(|l| (l.quantity, l.box_id.clone())).collect();
+            let (q, qp) = parcel_quote(ship_v, None, 0)?;
+            costs_out.extend(parcel_cost(!picked.is_empty(), false, box_cost(&picked, &sp.boxes), &by_age, q, qp.as_deref(), &pctx));
+        } else {
+            let filled = parcels.iter().filter(|p| parcel_lines.iter().any(|pl| pl.0 == p.0)).count();
+            let loose: Vec<&Sh> = by_age.iter().copied().filter(|s| s.parcel.is_none()).collect();
+            for (pid, p_cancelled) in parcels {
+                let booked: Vec<&Sh> = by_age.iter().copied().filter(|s| s.parcel == Some(*pid)).collect();
+                if !loose.is_empty() && booked.is_empty() {
+                    continue;
+                }
+                let picked: Vec<(f64, Option<String>)> = parcel_lines
+                    .iter()
+                    .filter(|pl| pl.0 == *pid)
+                    .filter_map(|pl| line_by.get(&pl.1).filter(|l| !l.gift).map(|l| (pl.2, l.box_id.clone())))
+                    .collect();
+                let (q, qp) = parcel_quote(ship_v, Some(&pid.to_string()), filled)?;
+                costs_out.extend(parcel_cost(!picked.is_empty(), *p_cancelled, box_cost(&picked, &sp.boxes), &booked, q, qp.as_deref(), &pctx));
+            }
+            let own: Vec<(f64, Option<String>)> = lines.iter().filter(|l| !l.gift).map(|l| (l.quantity, l.box_id.clone())).collect();
+            let order_box = box_cost(&own, &sp.boxes);
+            let pick = if loose.len() == 1 { courier_pick(ship_v, filled)? } else { None };
+            for c in &loose {
+                let (q, qp) = pick.clone().unwrap_or((None, None));
+                costs_out.extend(parcel_cost(true, false, order_box, &[*c], q, qp.as_deref(), &pctx));
             }
         }
+
+        // profitFacts.
+        let (total, tax) = (o.total, o.tax);
+        let saved_no_gst = o.regime == "domestic_gst" && tax <= 0.0 && total > 0.0;
+        let gst_guess = saved_no_gst.then(|| estimated_gst(total, lines, sp.gst.0, sp.gst.1));
+        let taken: f64 = pays.iter().map(|p| p.amount).sum();
+        let not_completing = cancelled || !rtos.is_empty();
+        let recorded = refunded_of.get(id).copied().unwrap_or(0.0).max(0.0) + o.imported_refund.map(|x| x as f64).unwrap_or(0.0).max(0.0);
+        let refunded = if o.payment_status == "refunded" { recorded.max(taken.max(0.0)) } else { recorded };
+        let collected = if not_completing || taken > total { Some(taken) } else { None };
+        let fulfilled_known = lines.iter().any(|l| l.fulfilled > 0.0);
+        let back_of = |l: &Line| {
+            let q = l.quantity.max(0.0);
+            let returned = restocked.get(&l.id).copied().unwrap_or(0.0).max(0.0);
+            if !cancelled {
+                q.min(returned)
+            } else if !shipped {
+                q
+            } else {
+                let units = if fulfilled_known { l.fulfilled } else { l.quantity };
+                let out = q.min(units.max(0.0));
+                q - (out - returned).max(0.0)
+            }
+        };
+
+        // computeOrderProfit.
+        let total_c = total.max(0.0);
+        let carried_raw = o.carried;
+        let carried = carried_raw.map(|x| x as f64).unwrap_or(0.0).max(0.0);
+        let supplier = o.supplier.map(|x| x as f64).unwrap_or(0.0).max(0.0);
+        let kept_raw = match collected {
+            None => (total_c - refunded.max(0.0)).max(0.0),
+            Some(c) => total_c.min((c - refunded.max(0.0)).max(0.0)),
+        };
+        let kept = kept_raw - carried;
+        let tax_used = gst_guess.unwrap_or(tax);
+        let ex_gst = (total_c - tax_used.max(0.0)).max(0.0);
+        let net = if total_c > 0.0 { round(kept * ex_gst / total_c) } else { 0.0 };
+
+        let (mut goods, mut cost_estimated, mut cost_missing) = (0.0, false, false);
+        for l in lines {
+            if l.gift {
+                continue;
+            }
+            let sold = (l.quantity - back_of(l).max(0.0)).max(0.0);
+            if sold == 0.0 {
+                continue;
+            }
+            match l.cost {
+                None => cost_missing = true,
+                Some(c) => {
+                    goods += sold * c;
+                    cost_estimated |= l.cost_estimated;
+                }
+            }
+        }
+        let mut pc = ParcelCost::default();
+        let mut live = 0.0;
+        for p in &costs_out {
+            pc.packing += p.packing.max(0.0);
+            pc.courier += p.courier.max(0.0);
+            pc.insurance += p.insurance.max(0.0);
+            live += p.live.max(0.0);
+            pc.courier_estimated |= p.courier_estimated;
+            pc.default_abroad |= p.default_abroad;
+            pc.packing_estimated |= p.packing_estimated;
+            pc.packing_missing |= p.packing_missing;
+        }
+        let (mut fees, mut conversion) = (0.0, 0.0);
+        let (mut fee_actual, mut fee_rate, mut fee_missing, mut conv_est) = (false, false, false, false);
+        for p in pays {
+            let (paise, source) = payment_fee(p, &sp.costs.j, sp.claimable);
+            fees += paise;
+            fee_actual |= source == "actual";
+            fee_rate |= source == "rate";
+            fee_missing |= source == "missing";
+            conversion += conversion_difference(p);
+            conv_est |= !p.fee_free() && p.amount > 0.0 && p.settled_base().1;
+        }
+        let estimated_fees = fee_rate || fee_missing;
+        let rto: f64 = rtos.iter().map(|r| r.unwrap_or(0) as f64).sum::<f64>().max(0.0);
+        let messages = live * sp.costs.message_per_shipment.max(0.0);
+        let profit = net + supplier - goods - pc.packing - pc.courier - messages - pc.insurance - fees - conversion - rto;
+        let fee_source = if fee_actual {
+            V::S(if estimated_fees { "mixed" } else { "actual" }.into())
+        } else if estimated_fees {
+            V::S("estimated".into())
+        } else {
+            V::Null
+        };
+        let flags = V::obj()
+            .set("costEstimated", V::Bool(cost_estimated))
+            .set("costMissing", V::Bool(cost_missing))
+            .set("courierMissing", V::Bool(false))
+            .set("courierEstimated", V::Bool(pc.courier_estimated))
+            .set("courierDefaultAbroad", V::Bool(pc.default_abroad))
+            .set("packingEstimated", V::Bool(pc.packing_estimated))
+            .set("packingMissing", V::Bool(pc.packing_missing))
+            .set("feeFromRate", V::Bool(fee_rate))
+            .set("feeMissing", V::Bool(fee_missing))
+            .set("gstEstimated", V::Bool(gst_guess.is_some()))
+            .set("conversionEstimated", V::Bool(conv_est))
+            .build();
+        // countsAsNewOrder: a placed order that is not mostly carried over from another.
+        let own_sale = carried_raw.is_none_or(|c| (c as f64) < total);
+        out.push(Profited {
+            id: *id,
+            placed_at: o.placed_at,
+            own_sale,
+            lines: lines
+                .iter()
+                .map(|l| FactLine {
+                    variant_id: variant_of.get(&l.id).copied().flatten(),
+                    quantity: l.quantity,
+                    restocked: back_of(l),
+                    cost: l.cost,
+                    gift: l.gift,
+                    gross: l.quantity * l.unit,
+                })
+                .collect(),
+            p: OrderProfit {
+                net,
+                carried,
+                supplier,
+                goods,
+                packing: pc.packing,
+                courier: pc.courier,
+                messages,
+                insurance: pc.insurance,
+                fees,
+                conversion,
+                rto,
+                profit,
+                estimated: pc.courier_estimated || pc.packing_estimated || fee_rate || conv_est,
+                fee_source,
+                flags,
+            },
+        });
     }
-    let mut pc = ParcelCost::default();
-    let mut live = 0.0;
-    for p in &costs_out {
-        pc.packing += p.packing.max(0.0);
-        pc.courier += p.courier.max(0.0);
-        pc.insurance += p.insurance.max(0.0);
-        live += p.live.max(0.0);
-        pc.courier_estimated |= p.courier_estimated;
-        pc.default_abroad |= p.default_abroad;
-        pc.packing_estimated |= p.packing_estimated;
-        pc.packing_missing |= p.packing_missing;
+    Ok(out)
+}
+
+/// `orders.profit`.
+pub async fn profit(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let id = uuid::Uuid::parse_str(&i.uuid("orderId")?).map_err(|_| super::bad_input("orderId"))?;
+    // TS reads the facts first and stops at an unknown order.
+    if query_opt_c(ctx, r#"select 1 from "order" where "order"."id" = $1"#, &[&id]).await?.is_none() {
+        return Ok(V::Null);
     }
-    let (mut fees, mut conversion) = (0.0, 0.0);
-    let (mut fee_actual, mut fee_rate, mut fee_missing, mut conv_est) = (false, false, false, false);
-    for p in &pays {
-        let (paise, source) = payment_fee(p, &costs.j, claimable);
-        fees += paise;
-        fee_actual |= source == "actual";
-        fee_rate |= source == "rate";
-        fee_missing |= source == "missing";
-        conversion += conversion_difference(p);
-        conv_est |= !p.fee_free() && p.amount > 0.0 && p.settled_base().1;
-    }
-    let estimated_fees = fee_rate || fee_missing;
-    let rto: f64 = rtos.iter().map(|r| r.unwrap_or(0) as f64).sum::<f64>().max(0.0);
-    let messages = live * costs.message_per_shipment.max(0.0);
-    let profit = net + supplier - goods - pc.packing - pc.courier - messages - pc.insurance - fees - conversion - rto;
-    let fee_source = if fee_actual {
-        V::S(if estimated_fees { "mixed" } else { "actual" }.into())
-    } else if estimated_fees {
-        V::S("estimated".into())
-    } else {
-        V::Null
-    };
-    let flags = V::obj()
-        .set("costEstimated", V::Bool(cost_estimated))
-        .set("costMissing", V::Bool(cost_missing))
-        .set("courierMissing", V::Bool(false))
-        .set("courierEstimated", V::Bool(pc.courier_estimated))
-        .set("courierDefaultAbroad", V::Bool(pc.default_abroad))
-        .set("packingEstimated", V::Bool(pc.packing_estimated))
-        .set("packingMissing", V::Bool(pc.packing_missing))
-        .set("feeFromRate", V::Bool(fee_rate))
-        .set("feeMissing", V::Bool(fee_missing))
-        .set("gstEstimated", V::Bool(gst_guess.is_some()))
-        .set("conversionEstimated", V::Bool(conv_est))
-        .build();
+    let sp = store_profit(ctx).await?;
+    let Some(x) = profits_of(ctx, &sp, &[id]).await?.pop() else { return Ok(V::Null) };
+    let p = x.p;
     Ok(V::obj()
-        .set("netSalesPaise", num(net))
-        .set("carriedOverPaise", num(carried))
-        .set("supplierCreditPaise", num(supplier))
-        .set("goodsPaise", num(goods))
-        .set("packingPaise", num(pc.packing))
-        .set("courierPaise", num(pc.courier))
-        .set("messagesPaise", num(messages))
-        .set("insurancePaise", num(pc.insurance))
-        .set("feesPaise", num(fees))
-        .set("conversionPaise", num(conversion))
-        .set("rtoPaise", num(rto))
-        .set("profitPaise", num(profit))
-        .set("marginBps", if net > 0.0 { num(round(profit * 10_000.0 / net)) } else { V::Null })
-        .set("feeSource", fee_source)
-        .set("estimated", V::Bool(pc.courier_estimated || pc.packing_estimated || fee_rate || conv_est))
-        .set("flags", flags)
+        .set("netSalesPaise", num(p.net))
+        .set("carriedOverPaise", num(p.carried))
+        .set("supplierCreditPaise", num(p.supplier))
+        .set("goodsPaise", num(p.goods))
+        .set("packingPaise", num(p.packing))
+        .set("courierPaise", num(p.courier))
+        .set("messagesPaise", num(p.messages))
+        .set("insurancePaise", num(p.insurance))
+        .set("feesPaise", num(p.fees))
+        .set("conversionPaise", num(p.conversion))
+        .set("rtoPaise", num(p.rto))
+        .set("profitPaise", num(p.profit))
+        .set("marginBps", if p.net > 0.0 { num(round(p.profit * 10_000.0 / p.net)) } else { V::Null })
+        .set("feeSource", p.fee_source)
+        .set("estimated", V::Bool(p.estimated))
+        .set("flags", p.flags)
         .build())
 }
 

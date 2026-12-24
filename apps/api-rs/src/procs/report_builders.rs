@@ -13,7 +13,6 @@ pub(super) struct Span {
     pub(super) from: DateTime<Utc>,
     pub(super) to: DateTime<Utc>,
     pub(super) days: Vec<String>,
-    #[allow(dead_code)]
     pub(super) now: DateTime<Utc>,
 }
 
@@ -29,6 +28,8 @@ pub(super) struct Data {
     pub(super) totals: Vals,
     /// A builder's own chart (`series`), as `{ label, value }` points.
     pub(super) series: Option<Vec<(String, i64)>>,
+    /// `profit` / `payback`: the Profit reports' insights and Product payback's summary.
+    pub(super) extra: Vals,
 }
 
 /// A JS number: integral values print as integers.
@@ -306,7 +307,7 @@ fn sales_over_time(orders: &[OrderFact], refunds: &[(DateTime<Utc>, i64)], days:
             ReportRow { key: d.clone(), values }
         })
         .collect();
-    Data { rows, totals: KEYS.iter().zip(totals).map(|(k, x)| (k.to_string(), V::I(x))).collect(), series: None }
+    Data { rows, totals: KEYS.iter().zip(totals).map(|(k, x)| (k.to_string(), V::I(x))).collect(), series: None, extra: vec![] }
 }
 
 fn line_report(lines: &[LineFact], key_of: impl Fn(&LineFact) -> String, label: impl Fn(&LineFact) -> Vals) -> Data {
@@ -331,7 +332,7 @@ fn line_report(lines: &[LineFact], key_of: impl Fn(&LineFact) -> String, label: 
         ("products".to_string(), V::I(distinct(lines.iter().map(|l| l.product_id.clone())))),
         ("share".to_string(), if lines.is_empty() { V::Null } else { V::I(1) }),
     ];
-    Data { rows, totals, series: None }
+    Data { rows, totals, series: None, extra: vec![] }
 }
 
 fn variant_label(product: &str, variant: &str) -> String {
@@ -445,7 +446,7 @@ fn grouped_by_key(orders: &[&OrderFact], key_of: impl Fn(&OrderFact) -> String, 
         ("totalSales", V::I(orders.iter().map(|o| o.total).sum())),
         ("share", if orders.is_empty() { V::Null } else { V::I(1) }),
     ]);
-    Data { rows, totals, series: None }
+    Data { rows, totals, series: None, extra: vec![] }
 }
 
 const ORDER_UNITS: &str = r#"select "order_line"."order_id", sum("order_line"."quantity") from "order_line" inner join "order" on "order"."id" = "order_line"."order_id" where ((("order"."status" <> 'draft' and ("order"."is_test" = false and not ("order"."cart_id" is not null and "order"."checkout_paid_at" is null and "order"."imported_from" is null and coalesce("order"."payment_method", 'manual') not in ('cod', 'manual') and "order"."payment_status" <> 'authorized' and "order"."status" in ('open', 'cancelled')))) and "order"."status" <> 'cancelled' and ("order"."carried_over_paise" is null or "order"."carried_over_paise" < "order"."total_paise")) and ("order"."placed_at" >= $1 and "order"."placed_at" < $2)) group by "order_line"."order_id""#;
@@ -510,7 +511,7 @@ fn rto_report(ships: &[ShipmentFact], key_of: impl Fn(&ShipmentFact) -> String, 
     if let Some(n) = limit {
         rows.truncate(n);
     }
-    Data { rows, totals: outcome(&all), series: None }
+    Data { rows, totals: outcome(&all), series: None, extra: vec![] }
 }
 
 const RETURNED_STOCK: &str = r#"select "variant"."id", "product"."title", "variant"."title", "variant"."sku", "inventory_adjustment"."delta" from "inventory_adjustment" inner join "variant" on "variant"."id" = "inventory_adjustment"."variant_id" inner join "product" on "product"."id" = "variant"."product_id" where ("inventory_adjustment"."reason" = 'returned' and "inventory_adjustment"."created_at" >= $1 and "inventory_adjustment"."created_at" < $2)"#;
@@ -644,20 +645,20 @@ pub(super) async fn build(ctx: &Ctx<'_>, slug: &str, span: &Span) -> R<Option<Da
             let rows = order_groups(&orders, |o| o.state.clone().unwrap_or_default(), |o| vals(&[("state", s(&o.state))]));
             let mut totals = order_totals(&orders);
             set(&mut totals, "codShare", cod_share(&orders));
-            Data { rows, totals, series: None }
+            Data { rows, totals, series: None, extra: vec![] }
         }
         "sales-by-pincode" => {
             let all = order_facts(ctx, span).await?;
             let orders: Vec<&OrderFact> = live(&all).into_iter().filter(|o| o.pincode.as_deref().is_some_and(|p| !p.is_empty())).collect();
             let mut rows = order_groups(&orders, |o| o.pincode.clone().unwrap_or_default(), |o| vals(&[("pincode", s(&o.pincode)), ("city", s(&o.city)), ("state", s(&o.state))]));
             rows.truncate(200);
-            Data { rows, totals: order_totals(&orders), series: None }
+            Data { rows, totals: order_totals(&orders), series: None, extra: vec![] }
         }
         "sales-by-payment-method" => {
             let all = order_facts(ctx, span).await?;
             let orders = live(&all);
             let rows = order_groups(&orders, |o| o.payment_method.clone().unwrap_or_default(), |o| vals(&[("method", s(&o.payment_method)), ("paymentType", V::S(payment_type(&o.payment_method).into()))]));
-            Data { rows, totals: order_totals(&orders), series: None }
+            Data { rows, totals: order_totals(&orders), series: None, extra: vec![] }
         }
         "sales-by-channel" => {
             let all = order_facts(ctx, span).await?;
@@ -670,7 +671,7 @@ pub(super) async fn build(ctx: &Ctx<'_>, slug: &str, span: &Span) -> R<Option<Da
                     vals(&[("channel", V::S(channel_label(&o.channel))), ("source", if source.is_empty() { V::Null } else { V::S(source) }), ("campaign", s(&o.campaign))])
                 },
             );
-            Data { rows, totals: order_totals(&orders), series: None }
+            Data { rows, totals: order_totals(&orders), series: None, extra: vec![] }
         }
         "cod-vs-prepaid" => {
             let all = order_facts(ctx, span).await?;
@@ -691,7 +692,7 @@ pub(super) async fn build(ctx: &Ctx<'_>, slug: &str, span: &Span) -> R<Option<Da
             let mut totals = order_totals(&orders);
             set(&mut totals, "cancelled", V::I(all.iter().filter(|o| o.cancelled).count() as i64));
             set(&mut totals, "rtoRate", opt(ratio(rto as f64, (rto + delivered) as f64)));
-            Data { rows, totals, series: None }
+            Data { rows, totals, series: None, extra: vec![] }
         }
         "discount-performance" => {
             struct U {
@@ -732,7 +733,7 @@ pub(super) async fn build(ctx: &Ctx<'_>, slug: &str, span: &Span) -> R<Option<Da
                 ("totalSales", V::I(total)),
                 ("aov", if n > 0 { jsn(round(total as f64 / n as f64)) } else { V::Null }),
             ]);
-            Data { rows, totals, series: None }
+            Data { rows, totals, series: None, extra: vec![] }
         }
         "gross-to-net" => {
             let all = order_facts(ctx, span).await?;
@@ -764,6 +765,7 @@ pub(super) async fn build(ctx: &Ctx<'_>, slug: &str, span: &Span) -> R<Option<Da
                 rows: lines.iter().map(|(l, a)| ReportRow { key: l.to_string(), values: vals(&[("line", V::S(l.to_string())), ("amount", V::I(*a))]) }).collect(),
                 totals: vec![],
                 series: Some(span.days.iter().enumerate().map(|(i, d)| (d.clone(), daily[i] - refunds_daily[i])).collect()),
+                extra: vec![],
             }
         }
         "orders-over-time" => {
@@ -796,7 +798,7 @@ pub(super) async fn build(ctx: &Ctx<'_>, slug: &str, span: &Span) -> R<Option<Da
                 ("unitsPerOrder", opt(ratio(total_units as f64, orders.len() as f64))),
                 ("cancelled", V::I(cancelled_all.len() as i64)),
             ]);
-            Data { rows, totals, series: None }
+            Data { rows, totals, series: None, extra: vec![] }
         }
         "aov-over-time" => {
             let all = order_facts(ctx, span).await?;
@@ -811,7 +813,7 @@ pub(super) async fn build(ctx: &Ctx<'_>, slug: &str, span: &Span) -> R<Option<Da
                 .enumerate()
                 .map(|(i, d)| ReportRow { key: d.clone(), values: vals(&[("day", V::S(d.clone())), ("orders", V::I(count[i])), ("totalSales", V::I(sales[i])), ("aov", aov(sales[i], count[i]))]) })
                 .collect();
-            Data { rows, totals: vals(&[("orders", V::I(orders.len() as i64)), ("totalSales", V::I(total)), ("aov", aov(total, orders.len() as i64))]), series: None }
+            Data { rows, totals: vals(&[("orders", V::I(orders.len() as i64)), ("totalSales", V::I(total)), ("aov", aov(total, orders.len() as i64))]), series: None, extra: vec![] }
         }
         "orders-by-status" => {
             let all = order_facts(ctx, span).await?;
@@ -860,6 +862,7 @@ pub(super) async fn build(ctx: &Ctx<'_>, slug: &str, span: &Span) -> R<Option<Da
                 rows,
                 totals: vals(&[("payments", V::I(facts.len() as i64)), ("amount", V::I(total))]),
                 series: Some(span.days.iter().zip(daily).map(|(d, v)| (d.clone(), v)).collect()),
+                extra: vec![],
             }
         }
         "fulfilment-time" => {
@@ -898,7 +901,7 @@ pub(super) async fn build(ctx: &Ctx<'_>, slug: &str, span: &Span) -> R<Option<Da
                 ("delivered", V::I(ships.iter().filter(|s| s.status == "delivered").count() as i64)),
             ]);
             totals.extend(speed(&all_ships));
-            Data { rows, totals, series: None }
+            Data { rows, totals, series: None, extra: vec![] }
         }
         "shipping-by-courier" => {
             let ships = shipment_facts(ctx, span).await?;
@@ -917,7 +920,7 @@ pub(super) async fn build(ctx: &Ctx<'_>, slug: &str, span: &Span) -> R<Option<Da
                 .collect();
             by_desc(&mut rows, "shipments");
             let all: Vec<&ShipmentFact> = ships.iter().collect();
-            Data { rows, totals: row(&all), series: None }
+            Data { rows, totals: row(&all), series: None, extra: vec![] }
         }
         "rto-by-state" => rto_report(&shipment_facts(ctx, span).await?, |x| x.state.clone().unwrap_or_default(), |x| vals(&[("state", s(&x.state))]), None),
         "rto-by-pincode" => rto_report(
@@ -955,7 +958,7 @@ pub(super) async fn build(ctx: &Ctx<'_>, slug: &str, span: &Span) -> R<Option<Da
                 ("refunded", V::I(total)),
                 ("share", if refunds.is_empty() { V::Null } else { V::I(1) }),
             ]);
-            Data { rows, totals, series: None }
+            Data { rows, totals, series: None, extra: vec![] }
         }
         "returns-by-product" => {
             struct A {
@@ -995,7 +998,7 @@ pub(super) async fn build(ctx: &Ctx<'_>, slug: &str, span: &Span) -> R<Option<Da
             by_desc(&mut rows, "returned");
             let units: i64 = returned.iter().map(|r| r.delta.max(0)).sum();
             let sold_total: i64 = lines.iter().map(|l| l.quantity).sum();
-            Data { rows, totals: vals(&[("returned", V::I(units)), ("sold", V::I(sold_total)), ("returnRate", opt(ratio(units as f64, sold_total as f64)))]), series: None }
+            Data { rows, totals: vals(&[("returned", V::I(units)), ("sold", V::I(sold_total)), ("returnRate", opt(ratio(units as f64, sold_total as f64)))]), series: None, extra: vec![] }
         }
         "customers-over-time" => {
             let history = buyer_orders(ctx).await?;
@@ -1020,7 +1023,7 @@ pub(super) async fn build(ctx: &Ctx<'_>, slug: &str, span: &Span) -> R<Option<Da
                     ReportRow { key: d.clone(), values }
                 })
                 .collect();
-            Data { rows, totals: tally(&orders), series: None }
+            Data { rows, totals: tally(&orders), series: None, extra: vec![] }
         }
         "first-time-vs-returning" => {
             let history = buyer_orders(ctx).await?;
@@ -1053,7 +1056,7 @@ pub(super) async fn build(ctx: &Ctx<'_>, slug: &str, span: &Span) -> R<Option<Da
                 ("aov", if n > 0 { jsn(round(total as f64 / n as f64)) } else { V::Null }),
                 ("share", if n > 0 { V::I(1) } else { V::Null }),
             ]);
-            Data { rows, totals, series: None }
+            Data { rows, totals, series: None, extra: vec![] }
         }
         "customer-cohorts" => {
             let history = buyer_orders(ctx).await?;
@@ -1087,7 +1090,7 @@ pub(super) async fn build(ctx: &Ctx<'_>, slug: &str, span: &Span) -> R<Option<Da
                     ReportRow { key: month, values }
                 })
                 .collect();
-            Data { rows, totals: tally(&first), series: None }
+            Data { rows, totals: tally(&first), series: None, extra: vec![] }
         }
         "top-customers" => {
             let history = buyer_orders(ctx).await?;
@@ -1131,6 +1134,7 @@ pub(super) async fn build(ctx: &Ctx<'_>, slug: &str, span: &Span) -> R<Option<Da
                 rows,
                 totals: vals(&[("orders", V::I(n as i64)), ("totalSales", V::I(total)), ("aov", if n > 0 { jsn(round(total as f64 / n as f64)) } else { V::Null })]),
                 series: None,
+                extra: vec![],
             }
         }
         "inventory-on-hand" => {
@@ -1156,7 +1160,7 @@ pub(super) async fn build(ctx: &Ctx<'_>, slug: &str, span: &Span) -> R<Option<Da
                 .collect();
             by_desc(&mut rows, "onHand");
             let all: Vec<&Level> = levels.iter().collect();
-            Data { rows, totals: tally(&all), series: None }
+            Data { rows, totals: tally(&all), series: None, extra: vec![] }
         }
         "sell-through" => {
             let levels: Vec<Level> = level_facts(ctx).await?.into_iter().filter(|l| l.track).collect();
@@ -1187,7 +1191,7 @@ pub(super) async fn build(ctx: &Ctx<'_>, slug: &str, span: &Span) -> R<Option<Da
             let units: f64 = rows.iter().map(|r| get(&r.values, "sold")).sum();
             let on_hand: f64 = rows.iter().map(|r| get(&r.values, "onHand")).sum();
             rows.truncate(500);
-            Data { rows, totals: vals(&[("sold", jsn(units)), ("onHand", jsn(on_hand)), ("sellThrough", opt(ratio(units, units + on_hand)))]), series: None }
+            Data { rows, totals: vals(&[("sold", jsn(units)), ("onHand", jsn(on_hand)), ("sellThrough", opt(ratio(units, units + on_hand)))]), series: None, extra: vec![] }
         }
         "days-of-cover" => {
             let levels: Vec<Level> = level_facts(ctx).await?.into_iter().filter(|l| l.track && l.sellable).collect();
@@ -1221,7 +1225,7 @@ pub(super) async fn build(ctx: &Ctx<'_>, slug: &str, span: &Span) -> R<Option<Da
             rows.truncate(500);
             let available: i64 = levels.iter().map(|l| l.on_hand - l.reserved).sum();
             let per_day = sold.values().sum::<i64>() as f64 / days;
-            Data { rows, totals: vals(&[("available", V::I(available)), ("perDay", jsn(per_day)), ("daysOfCover", opt(cover(available, per_day)))]), series: None }
+            Data { rows, totals: vals(&[("available", V::I(available)), ("perDay", jsn(per_day)), ("daysOfCover", opt(cover(available, per_day)))]), series: None, extra: vec![] }
         }
         "abc-analysis" => {
             let lines = line_facts(ctx, span).await?;
@@ -1297,7 +1301,7 @@ pub(super) async fn build(ctx: &Ctx<'_>, slug: &str, span: &Span) -> R<Option<Da
                 ("grossSales", V::I(total)),
                 ("share", if total > 0 { V::I(1) } else { V::Null }),
             ]);
-            Data { rows, totals, series: None }
+            Data { rows, totals, series: None, extra: vec![] }
         }
         "low-stock" => {
             let threshold = super::query_opt_c(ctx, r#"select "low_stock_threshold" from "store" limit 1"#, &[]).await?.and_then(|r| opt_int(&r, 0)).unwrap_or(5);
@@ -1336,8 +1340,11 @@ pub(super) async fn build(ctx: &Ctx<'_>, slug: &str, span: &Span) -> R<Option<Da
                 ("incoming", V::I(levels.iter().map(|l| l.incoming).sum())),
                 ("sold", jsn(sold_total)),
             ]);
-            Data { rows, totals, series: None }
+            Data { rows, totals, series: None, extra: vec![] }
         }
+        "profit-by-month" => super::report_profit::profit_by_month(ctx, span).await?,
+        "profit-by-product" => super::report_profit::profit_by_product(ctx, span).await?,
+        "product-payback" => super::report_profit::product_payback(ctx, span).await?,
         _ => return Ok(None),
     }))
 }

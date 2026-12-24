@@ -2099,7 +2099,7 @@ extraSections.report = async (who, storeId, people) => {
     ['sales none', { slug: 'sales-over-time', range: { key: '30d', compare: 'none' } }], ['sales year', { slug: 'sales-over-time', range: { key: '30d', compare: 'year' } }],
     ['sales custom', { slug: 'sales-over-time', range: { key: 'custom', from: ist(-25), to: ist(-2) } }],
     ['unknown slug', { slug: 'no-such-report', range: { key: '7d' } }],
-    ['other report (hands back)', { slug: 'profit-by-month' }],
+    ['profit by month', { slug: 'profit-by-month' }],
     ['blank slug (falls back)', { slug: '  ' }], ['no slug (falls back)', {}], ['bad range (falls back)', { slug: 'sales-over-time', range: { key: 'x' } }],
   ]
   for (const [label, input] of cases) await compare(`analytics.report ${label}`, 'analytics.report', input, who)
@@ -2171,7 +2171,7 @@ extraSections.segments = async (who, storeId, people) => {
  * plan after five runs), so rows tied on the sort column come back in either order. Rows (and
  * chart bars) tied on it are put in key order on both sides before comparing.
  */
-const SORT_COLUMN: Record<string, string> = { 'cod-vs-prepaid': 'orders', 'discount-performance': 'totalSales', 'payments-by-method': 'amount', 'gross-to-net': '-', 'orders-by-status': 'orders', 'orders-by-payment-status': 'orders', 'shipping-by-courier': 'shipments', 'rto-by-state': 'rto|shipments', 'rto-by-pincode': 'rto|shipments', 'rto-by-payment': 'rto|shipments', 'refunds-by-reason': 'refunded', 'returns-by-product': 'returned', 'first-time-vs-returning': '-', 'customer-cohorts': '-', 'inventory-on-hand': 'onHand', 'sell-through': 'sold|sellThrough', 'days-of-cover': 'daysOfCover', 'abc-analysis': '-', 'low-stock': 'available|sold' }
+const SORT_COLUMN: Record<string, string> = { 'cod-vs-prepaid': 'orders', 'discount-performance': 'totalSales', 'payments-by-method': 'amount', 'gross-to-net': '-', 'orders-by-status': 'orders', 'orders-by-payment-status': 'orders', 'shipping-by-courier': 'shipments', 'rto-by-state': 'rto|shipments', 'rto-by-pincode': 'rto|shipments', 'rto-by-payment': 'rto|shipments', 'refunds-by-reason': 'refunded', 'returns-by-product': 'returned', 'first-time-vs-returning': '-', 'customer-cohorts': '-', 'inventory-on-hand': 'onHand', 'sell-through': 'sold|sellThrough', 'days-of-cover': 'daysOfCover', 'abc-analysis': '-', 'low-stock': 'available|sold', 'profit-by-month': '-', 'profit-by-product': 'profit', 'product-payback': 'putIn' }
 /**
  * Averages of hours and days (fulfilment reports) are float sums over rows in that same arrival
  * order, so their last digit can move between two TS calls too: fractions are compared to 12
@@ -2206,7 +2206,7 @@ function tiesInKeyOrder(slug: string) {
     }
   }
 }
-const RUST_REPORTS = ['sales-over-time', 'sales-by-product', 'sales-by-variant', 'sales-by-vendor', 'sales-by-product-type', 'sales-by-state', 'sales-by-pincode', 'sales-by-payment-method', 'sales-by-channel', 'cod-vs-prepaid', 'discount-performance', 'gross-to-net', 'orders-over-time', 'aov-over-time', 'orders-by-status', 'orders-by-payment-status', 'payments-by-method', 'fulfilment-time', 'shipping-by-courier', 'rto-by-state', 'rto-by-pincode', 'rto-by-payment', 'refunds-by-reason', 'returns-by-product', 'customers-over-time', 'first-time-vs-returning', 'customer-cohorts', 'top-customers', 'inventory-on-hand', 'sell-through', 'days-of-cover', 'abc-analysis', 'low-stock']
+const RUST_REPORTS = ['sales-over-time', 'sales-by-product', 'sales-by-variant', 'sales-by-vendor', 'sales-by-product-type', 'sales-by-state', 'sales-by-pincode', 'sales-by-payment-method', 'sales-by-channel', 'cod-vs-prepaid', 'discount-performance', 'gross-to-net', 'orders-over-time', 'aov-over-time', 'orders-by-status', 'orders-by-payment-status', 'payments-by-method', 'fulfilment-time', 'shipping-by-courier', 'rto-by-state', 'rto-by-pincode', 'rto-by-payment', 'refunds-by-reason', 'returns-by-product', 'customers-over-time', 'first-time-vs-returning', 'customer-cohorts', 'top-customers', 'inventory-on-hand', 'sell-through', 'days-of-cover', 'abc-analysis', 'low-stock', 'profit-by-month', 'profit-by-product', 'product-payback']
 extraSections.reportBuilders = async (who, storeId, people) => {
   const ranges: [string, unknown][] = [['30d', { key: '30d' }], ['7d none', { key: '7d', compare: 'none' }], ['90d year', { key: '90d', compare: 'year' }], ['today', { key: 'today' }]]
   const run = async (tag: string, slugs = RUST_REPORTS) => {
@@ -2236,7 +2236,28 @@ extraSections.reportBuilders = async (who, storeId, people) => {
     await owner`delete from discount_usage where id = any(${uses.map((x) => x.id)})`
     await owner`delete from discount where id = ${d.id}`
   })
-  await run(' [fixture]', ['sales-by-channel', 'cod-vs-prepaid', 'discount-performance', 'fulfilment-time', 'shipping-by-courier', 'rto-by-state', 'rto-by-pincode', 'rto-by-payment'])
+  const exps = await owner`insert into monthly_expense (id, store_id, series_id, name, category, amount_paise, starts_on, ends_on) values
+    (gen_random_uuid(), ${storeId}, gen_random_uuid(), 'Parity rent', 'rent', 2500000, '2026-01-01', null),
+    (gen_random_uuid(), ${storeId}, gen_random_uuid(), 'Parity old tool', 'software', 99900, '2026-06-01', '2026-11-01'),
+    (gen_random_uuid(), ${storeId}, gen_random_uuid(), 'Parity ads', 'marketing', 1000000, '2026-12-01', null) returning id`
+  cleanup.push(() => owner`delete from monthly_expense where id = any(${exps.map((x) => x.id)})`)
+  // Costs on three selling variants (the copy has none): costed, paid back and slow products.
+  const sold = await owner`select l.variant_id, v.cost_paise, v.updated_at::text as up from order_line l join variant v on v.id = l.variant_id join "order" o on o.id = l.order_id
+    where o.store_id = ${storeId} and o.status <> 'draft' group by l.variant_id, v.cost_paise, v.updated_at order by count(*) desc limit 3`
+  const costLines = await owner`select id, cost_at_sale_paise from order_line where variant_id = any(${sold.map((x) => x.variant_id)})`
+  cleanup.push(() =>
+    owner.begin(async (q) => {
+      await q`set local session_replication_role = replica`
+      for (const v of sold) await q`update variant set cost_paise = ${v.cost_paise}, updated_at = (${v.up}::text)::timestamptz where id = ${v.variant_id}`
+      for (const l of costLines) await q`update order_line set cost_at_sale_paise = ${l.cost_at_sale_paise} where id = ${l.id}`
+    }),
+  )
+  for (const [k, v] of sold.entries()) {
+    const cost = [150000, 900, 2000000][k] ?? 1000
+    await owner`update variant set cost_paise = ${cost} where id = ${v.variant_id}`
+    await owner`update order_line set cost_at_sale_paise = ${cost} where variant_id = ${v.variant_id}`
+  }
+  await run(' [fixture]', ['profit-by-month', 'profit-by-product', 'product-payback', 'sales-by-channel', 'cod-vs-prepaid', 'discount-performance', 'fulfilment-time', 'shipping-by-courier', 'rto-by-state', 'rto-by-pincode', 'rto-by-payment'])
   for (const p of people.slice(1)) await compare(`analytics.report sales-by-product [${p.label}]`, 'analytics.report', { slug: 'sales-by-product' }, p, tiesInKeyOrder('sales-by-product'))
 }
 
