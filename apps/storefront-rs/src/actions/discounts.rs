@@ -96,8 +96,6 @@ pub fn tiers_of(v: Option<&Value>) -> Vec<Tier> {
 pub struct Rule {
     pub id: String,
     pub title: String,
-    pub kind: String,
-    pub code: Option<String>,
     pub typ: String,
     pub method: String,
     pub value: f64,
@@ -136,8 +134,7 @@ impl Rule {
         Rule {
             id: r.get::<_, Uuid>(0).to_string(),
             title: r.get(1),
-            kind: r.get(2),
-            code: r.get(3),
+            // Columns 2 and 3 (kind, code) pick the rows in SQL; evaluation never reads them.
             typ: r.get(4),
             method: r.get(5),
             value: r.get::<_, i32>(6) as f64,
@@ -173,8 +170,6 @@ impl Rule {
         Rule {
             id: s("id"),
             title: s("title"),
-            kind: s("kind"),
-            code: v.get("code").and_then(Value::as_str).map(String::from),
             typ: s("type"),
             method: s("method"),
             value: num(v.get("value")),
@@ -1072,6 +1067,9 @@ pub async fn check_code(tx: &WTx<'_>, cart: Uuid, code: &str, s: &Shopper) -> Re
 /// What `resolveCartDiscount` answers (nudges left out).
 pub struct Resolved {
     pub outcome: Option<Applied>,
+    /// Why a typed code does not apply; read by the checkout discount view (`cartDiscountView`),
+    /// which is not ported yet (docs/actions-plan.md).
+    #[allow(dead_code)]
     pub code_rejected: Option<&'static str>,
 }
 
