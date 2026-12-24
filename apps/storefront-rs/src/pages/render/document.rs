@@ -1,0 +1,607 @@
+//! The whole document around the rendered sections: the head (`headWith` in plain-html/render.ts:
+//! meta, title, canonical, Open Graph, theme colours, fonts, favicon, the shim), the body (layout
+//! parts, `<main>`, the home heading, JSON-LD, the island script), and the theme stylesheet
+//! bundling over the result. Also `seoFor`, `storeShareImages`, `themeViewport`, `storeGraph`,
+//! `ourFontsHref` (theme-fonts.ts), `fallbackHomeHeading` (home-heading.ts), `liquidShim`'s and
+//! `islandScript`'s configs (the scripts themselves are Next's exact output, `generated/`).
+
+use super::{html, Own};
+use crate::liquid::theme::bundle::ThemeBundle;
+use crate::liquid::theme::render::LayoutParts;
+use crate::liquid::value::Value;
+use crate::pages::routes::Kind;
+use axum::http::HeaderMap;
+use indexmap::IndexMap;
+use regex::Regex;
+use serde_json::Value as Json;
+use std::sync::OnceLock;
+
+const THEME_COMPAT_CSS: &str = include_str!("generated/theme-compat.css");
+const SHIM: &str = include_str!("generated/shim.js");
+const ISLANDS: &str = include_str!("generated/islands.js");
+const CONSENT_COPY: &str = include_str!("generated/consent-copy.json");
+const CONFIG_MARK: &str = "@@RS_CONFIG@@";
+/// `islandModuleUrl('consent')` (generated/island-constants.json).
+const CONSENT_MODULE: &str = "/api/islands/consent.js?v=PaO_ecafRb";
+const SEO_DESCRIPTION_MAX: usize = 160;
+
+pub fn escape_html(v: &str) -> String {
+    v.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+fn js(v: &str) -> String {
+    serde_json::to_string(v).unwrap_or_else(|_| "\"\"".into())
+}
+
+/// `JSON.stringify(...).replace(/</g, '\\u003c')`.
+fn safe_json(v: &str) -> String {
+    v.replace('<', "\\u003c")
+}
+
+/// `attrs`: theme layout attributes as written, inline handlers and bad names dropped.
+fn attrs(list: &IndexMap<String, String>) -> String {
+    static NAME: OnceLock<Regex> = OnceLock::new();
+    let name = NAME.get_or_init(|| Regex::new(r"^[a-zA-Z_:][-a-zA-Z0-9_:.]*$").unwrap());
+    list.iter()
+        .filter(|(k, _)| name.is_match(k) && !k.to_lowercase().starts_with("on"))
+        .map(|(k, v)| if v.is_empty() { format!(" {k}") } else { format!(" {k}=\"{}\"", escape_html(v)) })
+        .collect()
+}
+
+fn meta(name: &str, content: Option<&str>, key: &str) -> String {
+    match content {
+        Some(c) if !c.is_empty() => format!("<meta {key}=\"{}\" content=\"{}\">", escape_html(name), escape_html(c)),
+        _ => String::new(),
+    }
+}
+
+fn s<'a>(v: &'a Json, ptr: &str) -> &'a str {
+    v.pointer(ptr).and_then(Json::as_str).unwrap_or("")
+}
+
+/// `metaDescription`: one line, cut on a word near the limit.
+fn meta_description(text: &str) -> Option<String> {
+    let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if flat.is_empty() {
+        return None;
+    }
+    let chars: Vec<char> = flat.chars().collect();
+    if chars.len() <= SEO_DESCRIPTION_MAX {
+        return Some(flat);
+    }
+    let cut: String = chars[..SEO_DESCRIPTION_MAX - 1].iter().collect();
+    let space = cut.rfind(' ');
+    let kept = match space {
+        Some(i) if cut[..i].chars().count() as f64 > SEO_DESCRIPTION_MAX as f64 * 0.6 => &cut[..i],
+        _ => cut.as_str(),
+    };
+    Some(format!("{}…", kept.trim_end()))
+}
+
+/// `richTextToPlainText(parseRichText(raw))`.
+fn rich_plain(raw: &str) -> String {
+    fn collect(n: &Json, out: &mut String) {
+        if let Some(t) = n.get("text").and_then(Json::as_str) {
+            out.push_str(t);
+        }
+        let kind = n.get("type").and_then(Json::as_str).unwrap_or("");
+        if kind == "linebreak" {
+            out.push('\n');
+        }
+        for c in n.get("children").and_then(Json::as_array).into_iter().flatten() {
+            collect(c, out);
+        }
+        if matches!(kind, "paragraph" | "heading" | "quote" | "listitem" | "tablerow" | "code" | "collapsible-title" | "collapsible-content") {
+            out.push('\n');
+        }
+    }
+    let t = raw.trim();
+    if t.is_empty() {
+        return String::new();
+    }
+    let parsed: Option<Json> = serde_json::from_str(t).ok();
+    let root = match &parsed {
+        Some(Json::String(inner)) => return rich_plain(inner),
+        Some(v) if v.get("root").is_some() => v.get("root"),
+        Some(_) if t.starts_with('{') => return String::new(),
+        _ => return t.to_string(),
+    };
+    let mut out = String::new();
+    if let Some(r) = root {
+        collect(r, &mut out);
+    }
+    out.trim().to_string()
+}
+
+pub struct Document<'a> {
+    pub kind: &'a Kind,
+    pub store_name: &'a str,
+    pub email: Option<&'a str>,
+    pub phone: Option<&'a str>,
+    pub prefs: &'a Json,
+    pub theme: &'a Json,
+    pub bundle: &'a ThemeBundle,
+    pub header_items: &'a [Json],
+    pub own: &'a Own,
+    pub origin: &'a str,
+    pub headers: &'a HeaderMap,
+    pub nonce: &'a str,
+    pub layout: &'a LayoutParts,
+    pub fonts_href: Option<&'a str>,
+    pub theme_banner: bool,
+    pub page_title: String,
+    pub main: String,
+    pub header: String,
+    pub footer: String,
+    pub theme_cookie: Option<&'a str>,
+    pub consent_cookie: Option<&'a str>,
+    pub consent_pending: bool,
+    pub country: Option<&'a str>,
+    pub lang: &'a str,
+    /// Parity runs: the theme's stylesheet links left as the sections wrote them, as on Next's
+    /// React page (which bundles only the layout head).
+    pub unbundled: bool,
+}
+
+struct Seo {
+    title: String,
+    description: Option<String>,
+    canonical: String,
+    json_ld: Option<String>,
+    noindex: bool,
+}
+
+/// `consentRegion` / `requestRegion`.
+fn region(pending: bool, regions: &str, country: Option<&str>) -> &'static str {
+    const REQUIRED: [&str; 32] = [
+        "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI",
+        "ES", "SE", "IS", "LI", "NO", "GB", "CH",
+    ];
+    if pending {
+        return "pending";
+    }
+    let c = country.map(|c| c.trim().to_uppercase()).filter(|c| c.len() == 2 && c.bytes().all(|b| b.is_ascii_uppercase()));
+    if regions == "everyone" || c.is_some_and(|c| REQUIRED.contains(&c.as_str())) {
+        "ask"
+    } else {
+        "open"
+    }
+}
+
+/// `decodeConsent`: (analytics, marketing, version).
+fn decode_consent(raw: Option<&str>) -> Option<(bool, bool, u64)> {
+    static R: OnceLock<Regex> = OnceLock::new();
+    let m = R.get_or_init(|| Regex::new(r"^a([01])m([01])(?:\.v(\d{1,6})\.t(\d{1,12}))?$").unwrap()).captures(raw?)?;
+    Some((&m[1] == "1", &m[2] == "1", m.get(3).map_or(0, |v| v.as_str().parse().unwrap_or(0))))
+}
+
+/// `liquidThemeLogoUrl`: the header's logo setting, else the theme settings'.
+fn liquid_logo(header: &[Json], bundle: &ThemeBundle) -> Option<String> {
+    static LOGO: OnceLock<Regex> = OnceLock::new();
+    static VARIANT: OnceLock<Regex> = OnceLock::new();
+    let logo = LOGO.get_or_init(|| Regex::new(r"(?i)logo").unwrap());
+    let variant = VARIANT.get_or_init(|| Regex::new(r"(?i)transparent|inverse|invert|mobile|sticky|footer|white|light|dark|alt|secondary").unwrap());
+    let url_of = |v: Option<&Json>| -> Option<String> {
+        let raw = match v? {
+            Json::String(s) => s.clone(),
+            Json::Object(o) => o.get("url")?.as_str()?.to_string(),
+            _ => return None,
+        };
+        let u = raw.trim();
+        if u.is_empty() || u.starts_with("shopify://") {
+            return None;
+        }
+        let ok = u.to_lowercase().starts_with("http://") || u.to_lowercase().starts_with("https://") || u.starts_with("//") || u.starts_with('/');
+        ok.then(|| u.to_string())
+    };
+    let settings_of = |schema: Option<&Value>| -> Vec<(String, String)> {
+        let Some(Value::Object(o)) = schema else { return vec![] };
+        let Some(Value::Array(list)) = o.get("settings") else { return vec![] };
+        list.iter()
+            .filter_map(|s| {
+                let Value::Object(s) = s else { return None };
+                let (Some(Value::Str(t)), Some(Value::Str(id))) = (s.get("type"), s.get("id")) else { return None };
+                (&**t == "image_picker" && logo.is_match(id)).then(|| (id.to_string(), String::new()))
+            })
+            .collect()
+    };
+    let mut found: Vec<(String, String)> = Vec::new();
+    for item in header {
+        let Some(kind) = item.pointer("/props/sectionType").and_then(Json::as_str) else { continue };
+        for (id, _) in settings_of(bundle.sections.get(kind).and_then(|f| f.schema.as_ref())) {
+            if let Some(u) = url_of(item.get("props").and_then(|p| p.get(super::prop_key(&id)))) {
+                found.push((id, u));
+            }
+        }
+    }
+    if let Value::Array(groups) = &bundle.settings_schema {
+        for g in groups.iter() {
+            for (id, _) in settings_of(Some(g)) {
+                let v = match &bundle.settings {
+                    Value::Object(o) => o.get(&id).and_then(|v| match v {
+                        Value::Str(t) => Some(Json::String(t.to_string())),
+                        Value::Object(i) => match i.get("url") {
+                            Some(Value::Str(u)) => Some(serde_json::json!({ "url": u.to_string() })),
+                            _ => None,
+                        },
+                        _ => None,
+                    }),
+                    _ => None,
+                };
+                if let Some(u) = url_of(v.as_ref()) {
+                    found.push((id, u));
+                }
+            }
+        }
+    }
+    found.iter().find(|(id, _)| !variant.is_match(id)).or(found.first()).map(|(_, u)| u.clone())
+}
+
+/// `new URL(url, origin).href` for the addresses we see (absolute, protocol-relative, rooted).
+fn absolute(url: &str, origin: &str) -> String {
+    if url.starts_with("http://") || url.starts_with("https://") {
+        url.to_string()
+    } else if let Some(rest) = url.strip_prefix("//") {
+        format!("{}//{rest}", origin.split("//").next().unwrap_or("https:"))
+    } else if url.starts_with('/') {
+        format!("{origin}{url}")
+    } else {
+        format!("{origin}/{url}")
+    }
+}
+
+/// `ourFontsHref` (theme-fonts.ts).
+fn our_fonts_href(html: &str, theme_head: &str) -> Option<String> {
+    const FAMILIES: [(&str, &str); 17] = [
+        ("Archivo", "wght@400;500;600;700"),
+        ("Figtree", "ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600;1,700"),
+        ("Inter", "wght@100..900"),
+        ("Manrope", "wght@200..800"),
+        ("DM Sans", "wght@100..1000"),
+        ("Geist", "wght@100..900"),
+        ("Plus Jakarta Sans", "wght@200..800"),
+        ("Space Grotesk", "wght@300..700"),
+        ("Sora", "wght@100..800"),
+        ("Outfit", "wght@100..900"),
+        ("Lexend", "wght@100..900"),
+        ("Work Sans", "wght@100..900"),
+        ("IBM Plex Sans", "wght@400;500;600;700"),
+        ("Playfair Display", "wght@400..900"),
+        ("Fraunces", "wght@100..900"),
+        ("Lora", "wght@400..700"),
+        ("Instrument Serif", "wght@400"),
+    ];
+    static DECL: OnceLock<Regex> = OnceLock::new();
+    static HREF: OnceLock<Regex> = OnceLock::new();
+    static FAM: OnceLock<Regex> = OnceLock::new();
+    let mut linked = std::collections::HashSet::new();
+    for h in HREF.get_or_init(|| Regex::new(r#"(?i)https://fonts\.googleapis\.com/css2?\?[^"'\s>]*"#).unwrap()).find_iter(theme_head) {
+        let href = h.as_str().replace("&amp;", "&");
+        for m in FAM.get_or_init(|| Regex::new(r"[?&]family=([^&:]+)").unwrap()).captures_iter(&href) {
+            let raw = &m[1];
+            let name = crate::pages::data::drops::percent_decode(raw).unwrap_or_else(|| raw.to_string());
+            linked.insert(name.replace('+', " ").trim().to_string());
+        }
+    }
+    let text: Vec<&str> = DECL.get_or_init(|| Regex::new(r"(?i)(?:font-family|--font[\w-]*)\s*:[^;}<]*").unwrap()).find_iter(html).map(|m| m.as_str()).collect();
+    let text = text.join("\n");
+    let named: Vec<&(&str, &str)> = FAMILIES
+        .iter()
+        .filter(|(f, _)| {
+            let r = Regex::new(&format!(r#"(?im)(^|[\s,:'"]){}(['"]|\s*[,;]|\s*$)"#, regex::escape(f))).unwrap();
+            r.is_match(&text) && !linked.contains(*f)
+        })
+        .collect();
+    if named.is_empty() {
+        return None;
+    }
+    let q: Vec<String> = named.iter().map(|(f, w)| format!("family={}:{w}", f.replace(' ', "+"))).collect();
+    Some(format!("https://fonts.googleapis.com/css2?{}&display=swap", q.join("&")))
+}
+
+impl Document<'_> {
+    fn seo(&self) -> Seo {
+        let p = self.prefs;
+        let seo_title = s(p, "/seo/title");
+        let seo_desc = s(p, "/seo/description");
+        let fallback_desc = (!seo_desc.is_empty()).then(|| seo_desc.to_string());
+        let named = |t: &str| format!("{t} | {}", self.store_name);
+        let o = self.own;
+        let body_text = rich_plain(&o.body);
+        let resource = |path: String| Seo {
+            title: named(if o.seo_title.is_empty() { &o.title } else { &o.seo_title }),
+            description: meta_description(if o.seo_description.is_empty() { &body_text } else { &o.seo_description }).or(fallback_desc.clone()),
+            canonical: path,
+            json_ld: None,
+            noindex: false,
+        };
+        match self.kind {
+            Kind::Home => Seo {
+                title: if seo_title.is_empty() { self.store_name.to_string() } else { seo_title.to_string() },
+                description: fallback_desc.clone(),
+                canonical: "/".into(),
+                json_ld: Some(self.store_graph(fallback_desc.as_deref())),
+                noindex: false,
+            },
+            Kind::Page(_) => resource(format!("/pages/{}", o.handle)),
+            Kind::Product(_) => resource(format!("/products/{}", o.handle)),
+            Kind::Collection(_) => resource(format!("/collections/{}", o.handle)),
+            Kind::Blog(_) => resource(format!("/blogs/{}", o.handle)),
+            Kind::Article(b, _) => resource(format!("/blogs/{b}/{}", o.handle)),
+            Kind::Search => Seo { title: named("Search"), description: fallback_desc, canonical: "/search".into(), json_ld: None, noindex: true },
+            Kind::Cart => Seo { title: named("Cart"), description: None, canonical: "/cart".into(), json_ld: None, noindex: true },
+            Kind::Collections => Seo { title: named("Collections"), description: fallback_desc, canonical: "/collections".into(), json_ld: None, noindex: false },
+            Kind::NotFound => Seo { title: named("Page not found"), description: None, canonical: "/".into(), json_ld: None, noindex: true },
+        }
+    }
+
+    /// `storeGraph`, keys in the TS order.
+    fn store_graph(&self, description: Option<&str>) -> String {
+        let o = self.origin;
+        let org = format!("{o}/#organization");
+        let logo = s(self.theme, "/brand/logo/url");
+        let same_as: Vec<String> = self
+            .theme
+            .pointer("/social/links")
+            .and_then(Json::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|l| {
+                let url = l.get("url").and_then(Json::as_str).unwrap_or("");
+                (l.get("platform").and_then(Json::as_str) != Some("whatsapp") && !url.is_empty()).then(|| js(url))
+            })
+            .collect();
+        let mut first = format!("{{\"@type\":\"Organization\",\"@id\":{},\"name\":{},\"url\":{}", js(&org), js(self.store_name), js(&format!("{o}/")));
+        if !logo.is_empty() {
+            first.push_str(&format!(",\"logo\":{}", js(logo)));
+        }
+        if !same_as.is_empty() {
+            first.push_str(&format!(",\"sameAs\":[{}]", same_as.join(",")));
+        }
+        let email = self.email.filter(|e| !e.is_empty());
+        let phone = self.phone.filter(|e| !e.is_empty());
+        if email.is_some() || phone.is_some() {
+            first.push_str(",\"contactPoint\":{\"@type\":\"ContactPoint\",\"contactType\":\"customer service\"");
+            if let Some(e) = email {
+                first.push_str(&format!(",\"email\":{}", js(e)));
+            }
+            if let Some(p) = phone {
+                first.push_str(&format!(",\"telephone\":{}", js(p)));
+            }
+            first.push('}');
+        }
+        first.push('}');
+        let mut site = format!("{{\"@type\":\"WebSite\",\"@id\":{},\"name\":{},\"url\":{}", js(&format!("{o}/#website")), js(self.store_name), js(&format!("{o}/")));
+        if let Some(d) = description {
+            site.push_str(&format!(",\"description\":{}", js(d)));
+        }
+        site.push_str(&format!(
+            ",\"publisher\":{{\"@id\":{}}},\"inLanguage\":\"en-IN\",\"potentialAction\":{{\"@type\":\"SearchAction\",\"target\":{{\"@type\":\"EntryPoint\",\"urlTemplate\":{}}},\"query-input\":\"required name=search_term_string\"}}}}",
+            js(&org),
+            js(&format!("{o}/search?q={{search_term_string}}"))
+        ));
+        safe_json(&format!("{{\"@context\":\"https://schema.org\",\"@graph\":[{first},{site}]}}"))
+    }
+
+    /// `storeShareImages`: (url, alt).
+    fn share_images(&self) -> Vec<(String, String)> {
+        let p = self.prefs;
+        let image = s(p, "/seo/image/url");
+        if !image.is_empty() {
+            let alt = [s(p, "/seo/imageAlt"), s(p, "/seo/title"), self.store_name].into_iter().find(|v| !v.is_empty()).unwrap_or("");
+            return vec![(image.to_string(), alt.to_string())];
+        }
+        let logo = liquid_logo(self.header_items, self.bundle).or_else(|| Some(s(self.theme, "/brand/logo/url").to_string()).filter(|u| !u.is_empty()));
+        logo.map(|u| vec![(u, self.store_name.to_string())]).unwrap_or_default()
+    }
+
+    /// `themeViewport` over `resolveThemeMode`: (color-scheme, [(media, colour)]).
+    fn viewport(&self) -> (String, Vec<(Option<&'static str>, String)>) {
+        let t = self.theme;
+        let enabled = t.pointer("/darkMode/enabled").and_then(Json::as_bool).unwrap_or(false);
+        let default = s(t, "/darkMode/default");
+        let default = if ["light", "dark", "system"].contains(&default) { default } else { "system" };
+        let mode = if !enabled {
+            "light"
+        } else {
+            match self.theme_cookie {
+                Some(c) if ["light", "dark", "system"].contains(&c) => c,
+                _ => default,
+            }
+        };
+        let bg = |dark: bool| -> Option<String> {
+            let id = if dark && enabled { s(t, "/darkScheme") } else { s(t, "/lightScheme") };
+            let schemes = t.get("schemes").and_then(Json::as_array)?;
+            let found = schemes.iter().find(|x| x.get("id").and_then(Json::as_str) == Some(id)).or(schemes.first())?;
+            found.get("background").and_then(Json::as_str).filter(|c| !c.is_empty()).map(str::to_string)
+        };
+        match mode {
+            "system" => {
+                let mut list = Vec::new();
+                if let Some(l) = bg(false) {
+                    list.push((Some("(prefers-color-scheme: light)"), l));
+                }
+                if let Some(d) = bg(true) {
+                    list.push((Some("(prefers-color-scheme: dark)"), d));
+                }
+                ("light dark".into(), list)
+            }
+            m => (m.to_string(), bg(m == "dark").map(|c| vec![(None, c)]).unwrap_or_default()),
+        }
+    }
+
+    fn privacy(&self) -> (u64, String, String) {
+        let c = self.prefs.get("customerPrivacy");
+        let version = c.and_then(|c| c.get("bannerVersion")).and_then(Json::as_u64).filter(|v| *v >= 1).unwrap_or(1);
+        let regions = c.and_then(|c| c.get("bannerRegions")).and_then(Json::as_str).filter(|r| *r == "everyone").unwrap_or("consent_required");
+        let message = c.and_then(|c| c.get("bannerMessage")).and_then(Json::as_str).map(str::trim).unwrap_or("");
+        (version, regions.to_string(), message.to_string())
+    }
+
+    /// `liquidShim({...shimConsentOf(...), prefix: ''})`.
+    fn shim(&self, version: u64, region: &str) -> String {
+        let stored = if region == "pending" { None } else { decode_consent(self.consent_cookie) };
+        let current = stored.filter(|s| s.2 >= version).map(|s| (s.0, s.1));
+        let effective = if region == "open" { Some(stored.map(|s| (s.0, s.1)).unwrap_or((true, true))) } else { current };
+        let ask = region == "ask" && current.is_none();
+        let (a, m) = effective.unwrap_or((false, false));
+        let config = format!("{{\"askConsent\":{ask},\"consentPending\":{},\"granted\":{{\"analytics\":{a},\"marketing\":{m}}},\"prefix\":\"\"}}", region == "pending");
+        SHIM.replacen(CONFIG_MARK, &config, 1)
+    }
+
+    /// `islandScript`'s config (no island apps: those pages are skipped).
+    fn island(&self, version: u64, region: &str, message: &str) -> String {
+        let p = self.prefs;
+        let id = |ptr: &str| -> String {
+            let v = s(p, ptr);
+            if v.is_empty() {
+                "null".into()
+            } else {
+                js(v)
+            }
+        };
+        let gtm = s(p, "/tracking/gtm");
+        let gtm = if gtm.is_empty() {
+            "null".into()
+        } else {
+            js(&format!("(function(w,d,s,l,i){{w[l]=w[l]||[];w[l].push({{'gtm.start':new Date().getTime(),event:'gtm.js'}});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;var n=d.querySelector('[nonce]');n&&j.setAttribute('nonce',n.nonce||n.getAttribute('nonce'));j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);}})(window,document,'script','dataLayer','{gtm}');"))
+        };
+        let pixel = s(p, "/tracking/metaPixel");
+        let meta = if pixel.is_empty() {
+            "null".into()
+        } else {
+            js(&format!("!function(f,b,e,v,n,t,s){{if(f.fbq)return;n=f.fbq=function(){{n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)}};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','{pixel}');fbq('track','PageView');"))
+        };
+        let banner = if self.theme_banner {
+            "null".into()
+        } else {
+            format!("{{\"src\":{},\"config\":{{\"copy\":{CONSENT_COPY},\"message\":{}}}}}", js(CONSENT_MODULE), js(message))
+        };
+        let config = format!(
+            "{{\"v\":{version},\"region\":{},\"fallback\":\"open\",\"regionTimeout\":3000,\"cookie\":\"wc_consent\",\"maxAge\":15552000,\"ga4\":{},\"ads\":{},\"gtm\":{gtm},\"meta\":{meta},\"umami\":null,\"pixels\":null,\"experiments\":null,\"chat\":null,\"chatwoot\":null,\"consentBanner\":{banner},\"market\":null}}",
+            js(region),
+            id("/tracking/ga4"),
+            id("/tracking/googleAds"),
+        );
+        ISLANDS.replacen(CONFIG_MARK, &safe_json(&config), 1)
+    }
+
+    /// The whole document (`renderPlainPage`'s `html`).
+    pub fn html(&self) -> String {
+        let seo = self.seo();
+        let l = self.layout;
+        let (version, regions, message) = self.privacy();
+        let region = region(self.consent_pending, &regions, self.country);
+        let n = format!(" nonce=\"{}\"", escape_html(self.nonce));
+        let favicon = l.favicon.clone().or_else(|| Some(s(self.theme, "/brand/favicon/url").to_string()).filter(|u| !u.is_empty()));
+
+        let wrapped_header = match &l.header_wrapper {
+            Some((tag, a)) => format!("<{tag}{}>{}</{tag}>", attrs(a), self.header),
+            None => self.header.clone(),
+        };
+        let graph = seo.json_ld.as_ref().map(|j| format!("<script type=\"application/ld+json\">{j}</script>")).unwrap_or_default();
+        let heading = if matches!(self.kind, Kind::Home) {
+            static H1: OnceLock<Regex> = OnceLock::new();
+            let h1 = H1.get_or_init(|| Regex::new(r"(?i)<h1[\s>]").unwrap());
+            let name = self.store_name.trim();
+            let drawn = [&l.before_header, &wrapped_header, &self.main, &self.footer, &l.after_footer].iter().any(|p| h1.is_match(p));
+            if name.is_empty() || drawn {
+                String::new()
+            } else {
+                format!("<h1 style=\"position:absolute;width:0.0625rem;height:0.0625rem;margin:-0.0625rem;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0\">{}</h1>", escape_html(name))
+            }
+        } else {
+            String::new()
+        };
+        let mut main_attrs = l.main_attrs.clone();
+        main_attrs.shift_remove("id");
+        main_attrs.shift_remove("tabindex");
+        let body = [
+            format!("<body{}>", attrs(&l.body_attrs)),
+            l.before_header.clone(),
+            wrapped_header,
+            format!("<main id=\"MainContent\" tabindex=\"-1\"{}>", attrs(&main_attrs)),
+            self.main.clone(),
+            heading,
+            graph,
+            "</main>".into(),
+            self.footer.clone(),
+            l.after_footer.clone(),
+            format!("<script{n}>{}</script>", self.island(version, region, &message)),
+            "</body></html>".into(),
+        ]
+        .concat();
+        let our_fonts = our_fonts_href(&format!("{THEME_COMPAT_CSS}{}{body}", l.head), &format!("{} {}", self.fonts_href.unwrap_or(""), l.head));
+
+        let origin = self.origin;
+        let images = self.share_images();
+        let (scheme, colors) = self.viewport();
+        let p = self.prefs;
+        let indexable = !p.pointer("/password/enabled").and_then(Json::as_bool).unwrap_or(false)
+            && p.pointer("/indexing/searchEngines").and_then(Json::as_bool).unwrap_or(true)
+            && !seo.noindex;
+        let desc = seo.description.as_deref();
+        let mut head: Vec<String> = vec![
+            "<meta charset=\"utf-8\">".into(),
+            "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">".into(),
+            format!("<style>{THEME_COMPAT_CSS}</style>"),
+            format!("<title>{}</title>", escape_html(&seo.title)),
+            meta("description", desc, "name"),
+            format!("<link rel=\"canonical\" href=\"{}\">", escape_html(&format!("{origin}{}", seo.canonical))),
+            if indexable { String::new() } else { meta("robots", Some("noindex, nofollow"), "name") },
+            meta("google-site-verification", Some(s(p, "/verification/google")), "name"),
+            meta("msvalidate.01", Some(s(p, "/verification/bing")), "name"),
+            meta("facebook-domain-verification", Some(s(p, "/verification/meta")), "name"),
+            meta("p:domain_verify", Some(s(p, "/verification/pinterest")), "name"),
+            meta("og:type", Some("website"), "property"),
+            meta("og:site_name", Some(self.store_name), "property"),
+            meta("og:title", Some(&seo.title), "property"),
+            meta("og:description", desc, "property"),
+            meta("og:url", Some(&format!("{origin}{}", seo.canonical)), "property"),
+        ];
+        for (u, alt) in &images {
+            head.push(meta("og:image", Some(&absolute(u, origin)), "property"));
+            head.push(meta("og:image:alt", Some(alt), "property"));
+        }
+        head.push(meta("twitter:card", Some(if images.is_empty() { "summary" } else { "summary_large_image" }), "name"));
+        head.push(meta("twitter:title", Some(&seo.title), "name"));
+        head.push(meta("twitter:description", desc, "name"));
+        for (u, _) in &images {
+            head.push(meta("twitter:image", Some(&absolute(u, origin)), "name"));
+        }
+        head.push(meta("color-scheme", Some(&scheme), "name"));
+        for (media, color) in &colors {
+            head.push(match media {
+                Some(m) => format!("<meta name=\"theme-color\" media=\"{}\" content=\"{}\">", escape_html(m), escape_html(color)),
+                None => meta("theme-color", Some(color), "name"),
+            });
+        }
+        if self.fonts_href.is_some() || our_fonts.is_some() || l.head.contains("fonts.googleapis.com") {
+            head.push("<link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>".into());
+        }
+        if let Some(f) = self.fonts_href {
+            head.push(format!("<link rel=\"stylesheet\" href=\"{}\">", escape_html(f)));
+        }
+        if let Some(f) = &our_fonts {
+            head.push(format!("<link rel=\"stylesheet\" href=\"{}\">", escape_html(f)));
+        }
+        if let Some(f) = &favicon {
+            head.push(format!("<link rel=\"icon\" href=\"{}\">", escape_html(f)));
+        }
+        head.push(format!("<script{n}>{}</script>", self.shim(version, region)));
+        head.push(l.head.clone());
+
+        let mut html_attrs: IndexMap<String, String> = IndexMap::new();
+        html_attrs.insert("lang".into(), self.lang.to_string());
+        for (k, v) in &l.html_attrs {
+            html_attrs.insert(k.clone(), v.clone());
+        }
+        let _ = &self.page_title;
+        let _ = self.headers;
+        let doc = format!("<!DOCTYPE html><html{}><head>{}</head>{body}", attrs(&html_attrs), head.concat());
+        if self.unbundled {
+            return doc;
+        }
+        html::bundle_theme_stylesheets(&doc)
+    }
+}

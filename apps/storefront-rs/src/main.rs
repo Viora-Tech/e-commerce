@@ -278,7 +278,8 @@ async fn handle(st: Arc<AppState>, req: Request) -> (Response, Option<Uuid>) {
         // unsigned) decides the catalog every transaction of this request sets.
         let (market, path) = market::resolve(&st2, store, &headers, &path, forwarded.is_some()).await?;
         let catalog = market::catalog_for(&st2, store, market).await?;
-        market::with_catalog(catalog, route(st2, store, origin, path, query, head)).await
+        let page = Page { headers: headers.clone(), market, catalog };
+        market::with_catalog(catalog, route(st2, store, origin, path, query, head, page)).await
     });
     let mut res = match work.await {
         Ok(Ok(r)) => r,
@@ -293,8 +294,16 @@ async fn handle(st: Arc<AppState>, req: Request) -> (Response, Option<Uuid>) {
     (res, store)
 }
 
+/// What a storefront page needs beyond the path: the request's headers (cookies, nonce,
+/// consent region) and its market.
+struct Page {
+    headers: HeaderMap,
+    market: Option<Uuid>,
+    catalog: Option<Uuid>,
+}
+
 /// The answer for one store path (the market prefix already off).
-async fn route(st: Arc<AppState>, store: Uuid, origin: String, path: String, query: String, head: bool) -> Result<Response, AnyErr> {
+async fn route(st: Arc<AppState>, store: Uuid, origin: String, path: String, query: String, head: bool, page: Page) -> Result<Response, AnyErr> {
     let part = match path.as_str() {
         "/sitemap_products_1.xml" => Some(Some(seo::Part::Products)),
         "/sitemap_collections_1.xml" => Some(Some(seo::Part::Collections)),
@@ -319,6 +328,19 @@ async fn route(st: Arc<AppState>, store: Uuid, origin: String, path: String, que
         return r;
     }
     if let Some(r) = feeds::route(&st, store, &origin, &path, &query, head).await {
+        return r;
+    }
+    // Pages of an imported Liquid theme with Storefront speed on (`pages::render`).
+    let req = pages::render::PageRequest {
+        store,
+        origin: &origin,
+        path: &path,
+        query: &query,
+        headers: &page.headers,
+        market: page.market,
+        catalog: page.catalog,
+    };
+    if let Some(r) = pages::render::route(&st, &req).await {
         return r;
     }
     // Anything else is not ours: in the real slot Next answers it.
