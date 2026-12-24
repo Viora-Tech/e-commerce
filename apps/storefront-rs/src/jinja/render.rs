@@ -1,0 +1,297 @@
+//! One one-file section on a page: its settings typed (pickers become the same drops the Liquid
+//! path gives), its blocks, the page's globals, the render with the page's data loop, time budget
+//! and trace, and its wrapper. `render/mod.rs` calls `section_complete` for a template item whose
+//! section has a `.section` file, so a page can mix Liquid and MiniJinja sections.
+//!
+//! What a section's HTML sees (docs/theme-format.md §2):
+//! - each setting by its name (`heading`), typed: `richtext` as safe HTML, `image` / `product` /
+//!   `collection` / `menu` / `video` as the page data's drops (nil when empty, so `{% if image %}`
+//!   reads well), `link` as `.url` + `.label`, the rest as written;
+//! - `blocks`: the merchant's blocks in order, each with `type`, `id`, its settings by name,
+//!   `settings`, and `attrs` (put `{{ block.attrs }}` on the block's outer tag);
+//! - `section`: `id`, `type`, `index`, `index0`, `location`, `settings`;
+//! - the page's globals as on the Liquid path: `shop`, `settings`, `cart`, `customer`, `request`,
+//!   `routes`, `product`, `collection`, `linklists` (also as `menus`), `localization`, ...
+//!   A setting with the same name as a global hides it inside that section.
+
+use super::env::{RenderRt, RT_KEY};
+use super::front_matter::{SettingField, SettingValue};
+use super::theme::{file_error, section_template, SectionTheme};
+use super::values::{num, to_mj, Link, Lq};
+use crate::liquid::error::{Error, Result};
+use crate::liquid::srcset::honest_srcsets;
+use crate::liquid::tags::shopify::escape_attr;
+use crate::liquid::theme::bundle::ThemeBundle;
+use crate::liquid::theme::passes::{render_until_complete, PassData, RenderTrace};
+use crate::liquid::theme::render::{setting_prop_key, shopify_url_to_path, BlockInput, PageRender, SectionInput, SectionOut};
+use crate::liquid::theme::schema::field;
+use crate::liquid::value::{Obj, Value as LValue};
+use minijinja::value::{Enumerator, Object, ObjectRepr, Value};
+use std::collections::HashMap;
+use std::fmt;
+use std::sync::Arc;
+use std::time::Instant;
+
+/// The section's variables over the page's globals: locals first, then globals (`menus` is
+/// `linklists`), so the globals are never copied per section.
+struct Scope {
+    locals: HashMap<String, Value>,
+    globals: Arc<Obj>,
+}
+
+impl fmt::Debug for Scope {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Scope")
+    }
+}
+
+impl Object for Scope {
+    fn repr(self: &Arc<Self>) -> ObjectRepr {
+        ObjectRepr::Map
+    }
+    fn get_value(self: &Arc<Self>, key: &Value) -> Option<Value> {
+        let k = key.as_str()?;
+        if let Some(v) = self.locals.get(k) {
+            return Some(v.clone());
+        }
+        let g = if k == "menus" { "linklists" } else { k };
+        self.globals.get(g).map(to_mj)
+    }
+    fn enumerate(self: &Arc<Self>) -> Enumerator {
+        let mut keys: Vec<Value> = self.locals.keys().map(|k| Value::from(k.clone())).collect();
+        keys.extend(self.globals.keys().map(|k| Value::from(k.clone())));
+        Enumerator::Values(keys)
+    }
+}
+
+/// The Liquid setting type whose drop a picker setting gets from the page data.
+fn liquid_type(kind: &str) -> Option<&'static str> {
+    match kind {
+        "image" => Some("image_picker"),
+        "product" => Some("product"),
+        "collection" => Some("collection"),
+        "menu" => Some("link_list"),
+        "video" => Some("video"),
+        _ => None,
+    }
+}
+
+fn sv_to_l(v: &SettingValue) -> LValue {
+    match v {
+        SettingValue::Str(s) => LValue::from(s.as_str()),
+        SettingValue::Num(n) => LValue::Num(*n),
+        SettingValue::Bool(b) => LValue::Bool(*b),
+    }
+}
+
+fn blank(v: &LValue) -> bool {
+    match v {
+        LValue::Undefined | LValue::Null => true,
+        LValue::Str(s) => s.is_empty(),
+        _ => false,
+    }
+}
+
+/// A `link` setting from what is stored: a path or `shopify://` link, or `{url|href, label|text}`.
+fn link_of(raw: &LValue) -> Value {
+    let text = |k: &str| field(raw, k).and_then(|v| v.as_str()).map(str::to_string);
+    let (url, label) = match raw {
+        LValue::Str(s) => (s.to_string(), String::new()),
+        LValue::Object(_) => (text("url").or_else(|| text("href")).unwrap_or_default(), text("label").or_else(|| text("text")).unwrap_or_default()),
+        _ => (String::new(), String::new()),
+    };
+    let url = if url.is_empty() { url } else { shopify_url_to_path(&url) };
+    Value::from_object(Link { url, label })
+}
+
+/// One stored setting as the section's HTML reads it.
+pub fn typed_setting(page: &PageRender, f: &SettingField, stored: Option<&LValue>) -> Value {
+    let raw = match stored {
+        Some(v) if !matches!(v, LValue::Undefined) => v.clone(),
+        _ => f.default.as_ref().map(sv_to_l).unwrap_or(LValue::Undefined),
+    };
+    match f.kind.as_str() {
+        "richtext" => match &raw {
+            LValue::Str(s) => Value::from_safe_string(s.to_string()),
+            v if blank(v) => Value::from(""),
+            other => to_mj(other),
+        },
+        "link" => link_of(&raw),
+        "checkbox" => Value::from(matches!(raw, LValue::Bool(true)) || raw.as_str() == Some("true")),
+        "number" | "range" => match &raw {
+            LValue::Num(n) => num(*n),
+            LValue::Str(s) => s.trim().parse::<f64>().map(num).unwrap_or_else(|_| Value::from(s.clone())),
+            other => to_mj(other),
+        },
+        kind => match liquid_type(kind) {
+            Some(lt) => {
+                if blank(&raw) {
+                    return Value::from(());
+                }
+                match page.data.value(lt, &raw, &page.bundle.settings) {
+                    Some(v) if !v.is_nil() => to_mj(&v),
+                    // Not a resource the page data knows (a plain URL, a handle not found): the
+                    // stored value as it is; a URL still prints and sizes.
+                    Some(_) => Value::from(()),
+                    None => to_mj(&raw),
+                }
+            }
+            None => to_mj(&raw),
+        },
+    }
+}
+
+fn block_value(page: &PageRender, theme: &SectionTheme, kind: &str, b: &BlockInput) -> Value {
+    let def = theme.sections.get(kind).and_then(|s| s.schema.blocks.iter().find(|d| d.kind == b.kind));
+    let mut pairs: Vec<(String, Value)> = Vec::new();
+    let mut settings: Vec<(String, Value)> = Vec::new();
+    for f in def.map(|d| d.settings.as_slice()).unwrap_or(&[]) {
+        let v = typed_setting(page, f, b.settings.get(&f.key));
+        settings.push((f.key.clone(), v.clone()));
+        pairs.push((f.key.clone(), v));
+    }
+    pairs.push(("settings".into(), Value::from_iter(settings)));
+    pairs.push(("id".into(), Value::from(b.id.clone())));
+    pairs.push(("type".into(), Value::from(b.kind.clone())));
+    pairs.push(("attrs".into(), Value::from_safe_string(format!("data-block-id=\"{}\"", escape_attr(&b.id)))));
+    Value::from_iter(pairs)
+}
+
+/// The section's variables (settings by name, `blocks`, `section`, the runtime handle).
+fn locals(page: &PageRender, theme: &SectionTheme, section: &SectionInput, props: &LValue, rt: &Arc<RenderRt>) -> HashMap<String, Value> {
+    let def = &theme.sections[&section.kind];
+    let mut out: HashMap<String, Value> = HashMap::new();
+    let mut settings: Vec<(String, Value)> = Vec::new();
+    for f in &def.schema.settings {
+        let v = typed_setting(page, f, field(props, &setting_prop_key(&f.key)));
+        settings.push((f.key.clone(), v.clone()));
+        out.insert(f.key.clone(), v);
+    }
+    let blocks: Vec<Value> =
+        section.blocks.iter().filter(|b| b.is_static || !b.disabled).map(|b| block_value(page, theme, &section.kind, b)).collect();
+    out.insert("blocks".into(), Value::from(blocks));
+    out.insert(
+        "section".into(),
+        Value::from_iter([
+            ("id".to_string(), Value::from(section.id.clone())),
+            ("type".to_string(), Value::from(section.kind.clone())),
+            ("index".to_string(), Value::from(section.index + 1)),
+            ("index0".to_string(), Value::from(section.index)),
+            ("location".to_string(), Value::from(section.location.clone())),
+            ("settings".to_string(), Value::from_iter(settings)),
+        ]),
+    );
+    out.insert(RT_KEY.into(), Value::from_dyn_object(rt.clone()));
+    out
+}
+
+/// One pass: the section's inner HTML, or why it failed (file and line in the message).
+pub fn section_pass(page: &Arc<PageRender>, theme: &SectionTheme, section: &SectionInput, props: &LValue) -> Result<String> {
+    let Some(def) = theme.sections.get(&section.kind) else {
+        return Err(Error::render(format!("section {} is not in this theme", section.kind)));
+    };
+    if let Some(why) = &def.broken {
+        return Err(Error::render(why.clone()));
+    }
+    let engine_limits = crate::liquid::engine::Limits::default();
+    let (started, deadline) = page.budget.start(engine_limits.render_time)?;
+    let rt = Arc::new(RenderRt::new(page.runtime.clone()));
+    let scope = Scope { locals: locals(page, theme, section, props, &rt), globals: Arc::new(page.globals.clone()) };
+    let result = theme
+        .env
+        .get_template(&section_template(&section.kind))
+        .and_then(|t| t.render(Value::from_object(scope)))
+        .map_err(|e| Error::render(file_error(&def.path, def.body_line, &e)));
+    page.budget.finish(started);
+    let notes = std::mem::take(&mut *rt.notes.lock().unwrap_or_else(|e| e.into_inner()));
+    page.note(RenderTrace { cart: def.reads_cart, customer: def.reads_customer, clock: notes.clock, failed: false });
+    let html = result?;
+    if Instant::now() > deadline {
+        return Err(Error::limit(format!("{}: the section took longer than its render time limit", def.path)));
+    }
+    if html.len() > engine_limits.output_chars {
+        return Err(Error::limit(format!("{}: the section wrote more than its output limit", def.path)));
+    }
+    Ok(honest_srcsets(&html))
+}
+
+/// The comment a section that cannot draw leaves on the page (its file, line and reason; never
+/// the shopper-facing text). `--` cannot end the comment early.
+pub fn failed_comment(kind: &str, why: &str) -> String {
+    format!("<!-- section {} could not render: {} -->", escape_attr(kind), why.replace("--", "- -"))
+}
+
+/// The section with the page's data loop (`render_until_complete`), as the Liquid path's
+/// `render_section_complete`: a comment if it fails; `trace.failed` also when data stayed missing.
+pub async fn section_complete(page: &Arc<PageRender>, theme: &SectionTheme, section: &SectionInput, props: &LValue, data: &dyn PassData) -> SectionOut {
+    let mut trace = RenderTrace::default();
+    if let Some(def) = theme.sections.get(&section.kind) {
+        trace.cart = def.reads_cart;
+        trace.customer = def.reads_customer;
+    }
+    let result = render_until_complete(data, || section_pass(page, theme, section, props)).await;
+    trace.failed |= data.missing();
+    let html = match result {
+        Ok(h) => h,
+        Err(e) => {
+            trace.failed = true;
+            eprintln!("jinja section: {e}");
+            failed_comment(&section.kind, &e.to_string())
+        }
+    };
+    page.note(RenderTrace { failed: trace.failed, ..Default::default() });
+    SectionOut { html, trace }
+}
+
+/// Our own theme (no Liquid layout): `config/theme.json` says `"format": "section"`.
+pub fn is_section_theme(bundle: &ThemeBundle) -> bool {
+    bundle
+        .text_file("config/theme.json")
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .is_some_and(|j| j.get("format").and_then(|f| f.as_str()) == Some("section"))
+}
+
+/// The wrapper around a one-file section: (tag, id, class). In our own theme it is the spec's
+/// `<div class="s-hero" id="section-…">`; in an imported theme being converted it keeps Shopify's
+/// wrapper (the theme's CSS and scripts look for it) and adds the scope class.
+pub fn wrapper(bundle: &ThemeBundle, shopify: (String, String, String), section_id: &str, scope: &str) -> (String, String, String) {
+    if is_section_theme(bundle) {
+        ("div".into(), format!("section-{section_id}"), scope.to_string())
+    } else {
+        let (tag, id, class) = shopify;
+        (tag, id, format!("{class} {scope}"))
+    }
+}
+
+/// What the page's `<head>` gets for its one-file sections: our own theme's `assets/theme.css`,
+/// and each used section's scoped CSS once (`kinds` in page order), in one `<style>`.
+pub fn page_head(bundle: &ThemeBundle, theme: &SectionTheme, kinds: &[&str]) -> String {
+    let mut out = String::new();
+    if is_section_theme(bundle) && bundle.assets.contains_key("theme.css") {
+        let sum = bundle.assets.get("theme.css").cloned().unwrap_or_default();
+        out.push_str(&format!("<link rel=\"stylesheet\" href=\"/theme-assets/{}/theme.css?v={}\">", escape_attr(&bundle.theme_id), escape_attr(&sum)));
+    }
+    let mut seen: Vec<&str> = Vec::new();
+    let mut css = String::new();
+    for k in kinds {
+        if seen.contains(k) {
+            continue;
+        }
+        seen.push(k);
+        if let Some(def) = theme.sections.get(*k).filter(|d| !d.css.is_empty()) {
+            if !css.is_empty() {
+                css.push('\n');
+            }
+            css.push_str(&def.css);
+        }
+    }
+    if !css.is_empty() {
+        out.push_str(&format!("<style data-sections>{}</style>", css.replace("</style", "<\\/style")));
+    }
+    out
+}
+
+/// A Liquid value as a MiniJinja value (tests).
+pub fn lq(v: LValue) -> Value {
+    Value::from_object(Lq(v))
+}

@@ -201,6 +201,10 @@ impl Engine {
     pub fn filter(&self, name: &str) -> Option<Arc<FilterFn>> {
         self.filters.get(name).cloned()
     }
+    /// Every registered filter's name (the MiniJinja bridge, `crate::jinja::env`).
+    pub fn filter_names(&self) -> impl Iterator<Item = &str> {
+        self.filters.keys().map(String::as_str)
+    }
     pub fn has_tag(&self, name: &str) -> bool {
         self.tags.contains_key(name)
     }

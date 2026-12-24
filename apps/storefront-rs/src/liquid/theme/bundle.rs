@@ -54,6 +54,10 @@ impl ThemeBundle {
     pub fn text_file(&self, path: &str) -> Option<Arc<str>> {
         self.text_files.get(path).cloned()
     }
+    /// Every text file by path, in stored order (our one-file sections read theirs: `crate::jinja`).
+    pub fn text_files(&self) -> impl Iterator<Item = (&str, &Arc<str>)> {
+        self.text_files.iter().map(|(k, v)| (k.as_str(), v))
+    }
     /// Whether any of the theme's Liquid calls `file_url` (`usesFileUrl`).
     pub fn uses_file_url(&self) -> bool {
         let has = |s: &str| s.contains("file_url") || s.contains("file_img_url");

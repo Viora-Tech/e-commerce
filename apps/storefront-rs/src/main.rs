@@ -6,6 +6,7 @@ mod actions;
 #[path = "actions/webhooks_pay/mod.rs"]
 mod webhooks_pay;
 mod feeds;
+mod jinja;
 mod liquid;
 mod llms;
 mod market;

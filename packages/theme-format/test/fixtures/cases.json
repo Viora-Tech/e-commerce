@@ -1,0 +1,1344 @@
+{
+  "frontMatter": [
+    {
+      "name": "every_type",
+      "text": "name: Hero\ndescription: \"Big picture: heading and button\"\nlimit: 3\nsettings:\n  heading: text = \"New arrivals\", placeholder \"Type a heading\"\n  note: textarea\n  body: richtext = \"<p>Hi \\\"you\\\"</p>\"\n  columns: number(1..6) = 4\n  height: range(300..900, step 50, unit \"px\") = 600\n  show_badge: checkbox = true, label \"Show the badge\", info \"Small round label\"\n  align: select(left, center \"Middle\", right) = center\n  cols: select(2, 3, 4) = 4\n  background: color = \"#ffffff\"\n  image: image\n  button: link\n  product: product\n  collection: collection = \"all\"\n  menu: menu = \"main-menu\"\n  video: video, when image not set_x\n  textPosition: select(left, right) = left, when show_badge is true",
+      "expected": {
+        "schema": {
+          "name": "Hero",
+          "settings": [
+            {
+              "key": "heading",
+              "type": "text",
+              "label": "Heading",
+              "line": 6,
+              "default": "New arrivals",
+              "placeholder": "Type a heading"
+            },
+            {
+              "key": "note",
+              "type": "textarea",
+              "label": "Note",
+              "line": 7
+            },
+            {
+              "key": "body",
+              "type": "richtext",
+              "label": "Body",
+              "line": 8,
+              "default": "<p>Hi \"you\"</p>"
+            },
+            {
+              "key": "columns",
+              "type": "number",
+              "label": "Columns",
+              "line": 9,
+              "min": 1,
+              "max": 6,
+              "default": 4
+            },
+            {
+              "key": "height",
+              "type": "range",
+              "label": "Height",
+              "line": 10,
+              "min": 300,
+              "max": 900,
+              "step": 50,
+              "unit": "px",
+              "default": 600
+            },
+            {
+              "key": "show_badge",
+              "type": "checkbox",
+              "label": "Show the badge",
+              "line": 11,
+              "default": true,
+              "info": "Small round label"
+            },
+            {
+              "key": "align",
+              "type": "select",
+              "label": "Align",
+              "line": 12,
+              "options": [
+                {
+                  "value": "left",
+                  "label": "Left"
+                },
+                {
+                  "value": "center",
+                  "label": "Middle"
+                },
+                {
+                  "value": "right",
+                  "label": "Right"
+                }
+              ],
+              "default": "center"
+            },
+            {
+              "key": "cols",
+              "type": "select",
+              "label": "Cols",
+              "line": 13,
+              "options": [
+                {
+                  "value": 2,
+                  "label": "2"
+                },
+                {
+                  "value": 3,
+                  "label": "3"
+                },
+                {
+                  "value": 4,
+                  "label": "4"
+                }
+              ],
+              "default": 4
+            },
+            {
+              "key": "background",
+              "type": "color",
+              "label": "Background",
+              "line": 14,
+              "default": "#ffffff"
+            },
+            {
+              "key": "image",
+              "type": "image",
+              "label": "Image",
+              "line": 15
+            },
+            {
+              "key": "button",
+              "type": "link",
+              "label": "Button",
+              "line": 16
+            },
+            {
+              "key": "product",
+              "type": "product",
+              "label": "Product",
+              "line": 17
+            },
+            {
+              "key": "collection",
+              "type": "collection",
+              "label": "Collection",
+              "line": 18,
+              "default": "all"
+            },
+            {
+              "key": "menu",
+              "type": "menu",
+              "label": "Menu",
+              "line": 19,
+              "default": "main-menu"
+            },
+            {
+              "key": "video",
+              "type": "video",
+              "label": "Video",
+              "line": 20,
+              "visibleIf": {
+                "field": "image",
+                "not": "set_x"
+              }
+            },
+            {
+              "key": "textPosition",
+              "type": "select",
+              "label": "Text position",
+              "line": 21,
+              "options": [
+                {
+                  "value": "left",
+                  "label": "Left"
+                },
+                {
+                  "value": "right",
+                  "label": "Right"
+                }
+              ],
+              "default": "left",
+              "visibleIf": {
+                "field": "show_badge",
+                "is": true
+              }
+            }
+          ],
+          "blocks": [],
+          "presets": [],
+          "description": "Big picture: heading and button",
+          "limit": 3
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "blocks_presets",
+      "text": "name: FAQ\nsettings:\n  heading: text = \"Questions\"\nblocks: max 30\n  question: max 20, label \"Question\"\n    title: text = \"Delivery?\"\n    answer: richtext\n  contact:\n    button: link\npresets:\n  - FAQ: question, question, contact\n    heading = \"Ask us\"\n  - \"Odd: name\"",
+      "expected": {
+        "schema": {
+          "name": "FAQ",
+          "settings": [
+            {
+              "key": "heading",
+              "type": "text",
+              "label": "Heading",
+              "line": 4,
+              "default": "Questions"
+            }
+          ],
+          "blocks": [
+            {
+              "type": "question",
+              "label": "Question",
+              "settings": [
+                {
+                  "key": "title",
+                  "type": "text",
+                  "label": "Title",
+                  "line": 7,
+                  "default": "Delivery?"
+                },
+                {
+                  "key": "answer",
+                  "type": "richtext",
+                  "label": "Answer",
+                  "line": 8
+                }
+              ],
+              "line": 6,
+              "max": 20
+            },
+            {
+              "type": "contact",
+              "label": "Contact",
+              "settings": [
+                {
+                  "key": "button",
+                  "type": "link",
+                  "label": "Button",
+                  "line": 10
+                }
+              ],
+              "line": 9
+            }
+          ],
+          "presets": [
+            {
+              "name": "FAQ",
+              "blocks": [
+                "question",
+                "question",
+                "contact"
+              ],
+              "settings": {
+                "heading": "Ask us"
+              },
+              "line": 12
+            },
+            {
+              "name": "Odd: name",
+              "blocks": [],
+              "settings": {},
+              "line": 14
+            }
+          ],
+          "maxBlocks": 30
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "errors_per_line",
+      "text": "name: Hero\nsettings:\n  heading: picture\n  title: text = Hello\n  title: text\n  on: checkbox = \"yes\"\n  size: range(10..5)\n\tbad: text\n   odd: text\n  layout: select() = x\n  height: range(0..10) = 20\n  image: image = \"x.jpg\"\n  c: color = \"red\"\n  t: text = \"open\ncolour: red\n  late: text",
+      "expected": {
+        "schema": {
+          "name": "Hero",
+          "settings": [
+            {
+              "key": "title",
+              "type": "text",
+              "label": "Title",
+              "line": 6
+            }
+          ],
+          "blocks": [],
+          "presets": []
+        },
+        "errors": [
+          {
+            "line": 4,
+            "column": 12,
+            "message": "\"picture\" is not a setting type. Use one of: text, textarea, richtext, number, range, checkbox, select, color, image, link, product, collection, menu, video."
+          },
+          {
+            "line": 5,
+            "column": 17,
+            "message": "The default for a text setting must be text in double quotes."
+          },
+          {
+            "line": 7,
+            "column": 18,
+            "message": "The default for a checkbox must be true or false."
+          },
+          {
+            "line": 8,
+            "column": 20,
+            "message": "The largest number must be bigger than the smallest."
+          },
+          {
+            "line": 9,
+            "column": 1,
+            "message": "Indent with spaces, not tabs."
+          },
+          {
+            "line": 10,
+            "column": 4,
+            "message": "Indent with 2 spaces per level."
+          },
+          {
+            "line": 11,
+            "column": 18,
+            "message": "A select needs at least one choice: select(a, b)."
+          },
+          {
+            "line": 12,
+            "column": 26,
+            "message": "The default 20 is outside 0..10."
+          },
+          {
+            "line": 13,
+            "column": 18,
+            "message": "A picture setting cannot have a default; the merchant picks it."
+          },
+          {
+            "line": 14,
+            "column": 14,
+            "message": "A colour must look like \"#1a2b3c\"."
+          },
+          {
+            "line": 15,
+            "column": 13,
+            "message": "This text has no closing quote (\"). Add one at the end."
+          },
+          {
+            "line": 16,
+            "column": 1,
+            "message": "\"colour\" is not a key here. Use one of: name, description, limit, settings, blocks, presets."
+          },
+          {
+            "line": 17,
+            "column": 3,
+            "message": "This line is indented, but it is not under settings:, blocks: or presets:."
+          }
+        ]
+      }
+    },
+    {
+      "name": "schema_checks",
+      "text": "settings:\n  a: text, when ghost is 1\n  a: textarea\nblocks:\n  slide: min 3, max 2\n  slide:\npresets:\n  - P: slide, nope\n    missing = 1",
+      "expected": {
+        "schema": {
+          "name": "",
+          "settings": [
+            {
+              "key": "a",
+              "type": "text",
+              "label": "A",
+              "line": 3,
+              "visibleIf": {
+                "field": "ghost",
+                "is": 1
+              }
+            },
+            {
+              "key": "a",
+              "type": "textarea",
+              "label": "A",
+              "line": 4
+            }
+          ],
+          "blocks": [
+            {
+              "type": "slide",
+              "label": "Slide",
+              "settings": [],
+              "line": 6,
+              "max": 2,
+              "min": 3
+            },
+            {
+              "type": "slide",
+              "label": "Slide",
+              "settings": [],
+              "line": 7
+            }
+          ],
+          "presets": [
+            {
+              "name": "P",
+              "blocks": [
+                "slide",
+                "nope"
+              ],
+              "settings": {
+                "missing": 1
+              },
+              "line": 9
+            }
+          ]
+        },
+        "errors": [
+          {
+            "line": 2,
+            "column": 1,
+            "message": "Every section needs a name. Add a line like: name: Hero"
+          },
+          {
+            "line": 3,
+            "column": 1,
+            "message": "\"when ghost\": there is no setting called \"ghost\"."
+          },
+          {
+            "line": 4,
+            "column": 1,
+            "message": "\"a\" is listed twice. Each setting needs its own name."
+          },
+          {
+            "line": 6,
+            "column": 1,
+            "message": "\"slide\": min is bigger than max."
+          },
+          {
+            "line": 7,
+            "column": 1,
+            "message": "The block kind \"slide\" is listed twice."
+          },
+          {
+            "line": 9,
+            "column": 1,
+            "message": "Preset \"P\": there is no block kind called \"nope\"."
+          },
+          {
+            "line": 9,
+            "column": 1,
+            "message": "Preset \"P\": there is no setting called \"missing\""
+          }
+        ]
+      }
+    },
+    {
+      "name": "comments",
+      "text": "# a section\nname: Hero # the name\nsettings:\n  c: color = \"#112233\" # white",
+      "expected": {
+        "schema": {
+          "name": "Hero",
+          "settings": [
+            {
+              "key": "c",
+              "type": "color",
+              "label": "C",
+              "line": 5,
+              "default": "#112233"
+            }
+          ],
+          "blocks": [],
+          "presets": []
+        },
+        "errors": []
+      }
+    },
+    {
+      "name": "odd_numbers_and_words",
+      "text": "name: N\nsettings:\n  a: select(12a, 1.5x, -3, 2.50) = 12a\n  b: number(-5..5.5, step 0.5) = -1\n  c: range(1..10, step 0) = 2\n  d: range(1..10, size 2)\n  e: number(1..x)\n  f: select(a, a)\n  g: select(a b)\n  h: text = \"x\" label \"y\"\n  i: text, colour \"x\"\n  j: text = \"bad \\q escape\"\n  k: text, when j maybe 2\n  l: text, when j set\n  9m: text\n  n: checkbox(1)\n  o: select = a\n  p: range = 4\n  q: color = \"\"\n  r: color = \"#ABCD\"\n  s: text = \"é 七殺 ok\" , label \"Ünïcode ✓\"\n  t: text = \"七殺\", info @\n  u: select(x \"X\" , y) = y\n  v: number = \"4\"\n  w:\n  x text",
+      "expected": {
+        "schema": {
+          "name": "N",
+          "settings": [
+            {
+              "key": "b",
+              "type": "number",
+              "label": "B",
+              "line": 5,
+              "min": -5,
+              "max": 5.5,
+              "step": 0.5,
+              "default": -1
+            },
+            {
+              "key": "l",
+              "type": "text",
+              "label": "L",
+              "line": 15,
+              "visibleIf": {
+                "field": "j",
+                "empty": false
+              }
+            },
+            {
+              "key": "q",
+              "type": "color",
+              "label": "Q",
+              "line": 20,
+              "default": ""
+            },
+            {
+              "key": "r",
+              "type": "color",
+              "label": "R",
+              "line": 21,
+              "default": "#ABCD"
+            },
+            {
+              "key": "s",
+              "type": "text",
+              "label": "Ünïcode ✓",
+              "line": 22,
+              "default": "é 七殺 ok"
+            },
+            {
+              "key": "u",
+              "type": "select",
+              "label": "U",
+              "line": 24,
+              "options": [
+                {
+                  "value": "x",
+                  "label": "X"
+                },
+                {
+                  "value": "y",
+                  "label": "Y"
+                }
+              ],
+              "default": "y"
+            }
+          ],
+          "blocks": [],
+          "presets": []
+        },
+        "errors": [
+          {
+            "line": 4,
+            "column": 19,
+            "message": "\".\" is not expected here. Put text in double quotes."
+          },
+          {
+            "line": 6,
+            "column": 19,
+            "message": "The step must be more than 0."
+          },
+          {
+            "line": 7,
+            "column": 19,
+            "message": "\"size\" is not a range option. Use step or unit."
+          },
+          {
+            "line": 8,
+            "column": 16,
+            "message": "Expected the largest number, like 0..100."
+          },
+          {
+            "line": 9,
+            "column": 16,
+            "message": "The choice \"a\" is listed twice."
+          },
+          {
+            "line": 10,
+            "column": 15,
+            "message": "Separate the choices with commas."
+          },
+          {
+            "line": 11,
+            "column": 17,
+            "message": "Unexpected text here. Separate options with commas."
+          },
+          {
+            "line": 12,
+            "column": 12,
+            "message": "\"colour\" is not an option. Use label, info, placeholder or when."
+          },
+          {
+            "line": 13,
+            "column": 18,
+            "message": "Unknown escape. Inside quotes use \\\" for a quote, \\\\ for a backslash or \\n for a new line."
+          },
+          {
+            "line": 14,
+            "column": 19,
+            "message": "\"maybe\" is not understood. Write \"when j is value\", \"not value\" or \"set\"."
+          },
+          {
+            "line": 15,
+            "column": 1,
+            "message": "\"when j\": there is no setting called \"j\"."
+          },
+          {
+            "line": 16,
+            "column": 3,
+            "message": "\"9m\" cannot be a name. Use letters, numbers and _ and start with a letter."
+          },
+          {
+            "line": 17,
+            "column": 14,
+            "message": "A checkbox setting takes nothing in brackets."
+          },
+          {
+            "line": 18,
+            "column": 13,
+            "message": "A select needs its choices in brackets: select(left, center, right)."
+          },
+          {
+            "line": 19,
+            "column": 12,
+            "message": "A range needs its limits in brackets: range(0..100)."
+          },
+          {
+            "line": 23,
+            "column": 24,
+            "message": "\"@\" is not expected here. Put text in double quotes."
+          },
+          {
+            "line": 25,
+            "column": 15,
+            "message": "The default for a number setting must be a number."
+          },
+          {
+            "line": 26,
+            "column": 5,
+            "message": "Expected a setting type after \"w:\". Use one of: text, textarea, richtext, number, range, checkbox, select, color, image, link, product, collection, menu, video."
+          },
+          {
+            "line": 27,
+            "column": 5,
+            "message": "Expected \":\" after the setting name."
+          }
+        ]
+      }
+    },
+    {
+      "name": "top_level_problems",
+      "text": "name:\nname: Again\ndescription: \"quoted\" trailing\nlimit: 0\nlimit: 2\nsettings: extra\nblocks: max 2, min 1\n  b1: max -1\n  b2: label x\n  b3: max 1 min 2\n  b-4:\n    t: text\npresets:\n  FAQ\n  - \n  - \"Quoted\" junk\n  - P: b1 b2\n  - P2: b1, 3x\n    x 1\n    heading = 1 2\n      deep: text\nwhat is this\n\"quoted\": key",
+      "expected": {
+        "schema": {
+          "name": "",
+          "settings": [],
+          "blocks": [],
+          "presets": [
+            {
+              "name": "P2",
+              "blocks": [
+                "b1",
+                "3x"
+              ],
+              "settings": {},
+              "line": 19
+            }
+          ]
+        },
+        "errors": [
+          {
+            "line": 2,
+            "column": 1,
+            "message": "Every section needs a name. Add a line like: name: Hero"
+          },
+          {
+            "line": 2,
+            "column": 6,
+            "message": "Write the section's name after \"name:\"."
+          },
+          {
+            "line": 3,
+            "column": 1,
+            "message": "\"name\" is listed twice."
+          },
+          {
+            "line": 4,
+            "column": 23,
+            "message": "Unexpected text after the closing quote."
+          },
+          {
+            "line": 5,
+            "column": 7,
+            "message": "limit needs a whole number, 1 or more."
+          },
+          {
+            "line": 6,
+            "column": 1,
+            "message": "\"limit\" is listed twice."
+          },
+          {
+            "line": 7,
+            "column": 10,
+            "message": "Nothing goes after \"settings:\" on the same line. Put each item on its own line below, 2 spaces in."
+          },
+          {
+            "line": 8,
+            "column": 9,
+            "message": "\"min\" is not understood here. Use max."
+          },
+          {
+            "line": 9,
+            "column": 7,
+            "message": "max needs a whole number, 0 or more."
+          },
+          {
+            "line": 10,
+            "column": 13,
+            "message": "Expected the label in double quotes."
+          },
+          {
+            "line": 11,
+            "column": 13,
+            "message": "Separate the options with commas."
+          },
+          {
+            "line": 12,
+            "column": 3,
+            "message": "\"b-4\" cannot be a block kind. Use letters, numbers and _."
+          },
+          {
+            "line": 13,
+            "column": 5,
+            "message": "This line is indented too far. Use 2 spaces for each level."
+          },
+          {
+            "line": 15,
+            "column": 3,
+            "message": "Each preset starts with \"- \", like: - FAQ: question, question"
+          },
+          {
+            "line": 16,
+            "column": 3,
+            "message": "Each preset starts with \"- \", like: - FAQ: question, question"
+          },
+          {
+            "line": 17,
+            "column": 14,
+            "message": "After the preset name write \":\" and the blocks it starts with."
+          },
+          {
+            "line": 18,
+            "column": 11,
+            "message": "Separate the block kinds with commas."
+          },
+          {
+            "line": 19,
+            "column": 1,
+            "message": "Preset \"P2\": there is no block kind called \"b1\"."
+          },
+          {
+            "line": 19,
+            "column": 1,
+            "message": "Preset \"P2\": there is no block kind called \"3x\"."
+          },
+          {
+            "line": 20,
+            "column": 7,
+            "message": "Expected \"=\" after \"x\"."
+          },
+          {
+            "line": 21,
+            "column": 17,
+            "message": "Unexpected text after the value."
+          },
+          {
+            "line": 22,
+            "column": 7,
+            "message": "This line is indented too far. Use 2 spaces for each level."
+          },
+          {
+            "line": 23,
+            "column": 1,
+            "message": "Expected \"key: value\" here, like name: Hero."
+          },
+          {
+            "line": 24,
+            "column": 1,
+            "message": "Expected \"key: value\" here, like name: Hero."
+          }
+        ]
+      }
+    },
+    {
+      "name": "preset_rules",
+      "text": "name: P\nsettings:\n  heading: text\n  n: number(1..3)\n  ok: checkbox\nblocks: max 1\n  b:\npresets:\n  - Many: b, b\n    heading = 4\n    n = 9\n    ok = \"yes\"\n    heading = \"two\"\n  - \"Unclosed",
+      "expected": {
+        "schema": {
+          "name": "P",
+          "settings": [
+            {
+              "key": "heading",
+              "type": "text",
+              "label": "Heading",
+              "line": 4
+            },
+            {
+              "key": "n",
+              "type": "number",
+              "label": "N",
+              "line": 5,
+              "min": 1,
+              "max": 3
+            },
+            {
+              "key": "ok",
+              "type": "checkbox",
+              "label": "Ok",
+              "line": 6
+            }
+          ],
+          "blocks": [
+            {
+              "type": "b",
+              "label": "B",
+              "settings": [],
+              "line": 8
+            }
+          ],
+          "presets": [
+            {
+              "name": "Many",
+              "blocks": [
+                "b",
+                "b"
+              ],
+              "settings": {
+                "heading": "two",
+                "n": 9,
+                "ok": "yes"
+              },
+              "line": 10
+            }
+          ],
+          "maxBlocks": 1
+        },
+        "errors": [
+          {
+            "line": 10,
+            "column": 1,
+            "message": "Preset \"Many\" has 2 blocks, more than max 1."
+          },
+          {
+            "line": 10,
+            "column": 1,
+            "message": "Preset \"Many\": The default 9 is outside 1..3."
+          },
+          {
+            "line": 10,
+            "column": 1,
+            "message": "Preset \"Many\": The default for a checkbox must be true or false."
+          },
+          {
+            "line": 15,
+            "column": 3,
+            "message": "This text has no closing quote (\"). Add one at the end."
+          }
+        ]
+      }
+    },
+    {
+      "name": "camel_labels",
+      "text": "name: L\nsettings:\n  textPosition: text\n  button_2: text\n  aBCd: text\n  _lead: text\n  x__y: text\n  HTMLThing: text",
+      "expected": {
+        "schema": {
+          "name": "L",
+          "settings": [
+            {
+              "key": "textPosition",
+              "type": "text",
+              "label": "Text position",
+              "line": 4
+            },
+            {
+              "key": "button_2",
+              "type": "text",
+              "label": "Button 2",
+              "line": 5
+            },
+            {
+              "key": "aBCd",
+              "type": "text",
+              "label": "A bcd",
+              "line": 6
+            },
+            {
+              "key": "_lead",
+              "type": "text",
+              "label": "Lead",
+              "line": 7
+            },
+            {
+              "key": "x__y",
+              "type": "text",
+              "label": "X y",
+              "line": 8
+            },
+            {
+              "key": "HTMLThing",
+              "type": "text",
+              "label": "Htmlthing",
+              "line": 9
+            }
+          ],
+          "blocks": [],
+          "presets": []
+        },
+        "errors": []
+      }
+    }
+  ],
+  "sectionFiles": [
+    {
+      "name": "crlf_bom",
+      "source": "﻿---\r\nname: Hero\r\nsettings:\r\n  heading: text\r\n---\r\n<h1>{{ heading }}</h1>\r\n\r\n<style>\r\n.h { color: red; }\r\n</style>\r\n",
+      "expected": {
+        "schema": {
+          "name": "Hero",
+          "settings": [
+            {
+              "key": "heading",
+              "type": "text",
+              "label": "Heading",
+              "line": 4
+            }
+          ],
+          "blocks": [],
+          "presets": []
+        },
+        "body": "<h1>{{ heading }}</h1>",
+        "style": ".h { color: red; }",
+        "bodyLine": 6,
+        "errors": []
+      }
+    },
+    {
+      "name": "style_in_middle",
+      "source": "---\nname: A\n---\n<style>.a{}</style>\n<p>x</p>\n",
+      "expected": {
+        "schema": {
+          "name": "A",
+          "settings": [],
+          "blocks": [],
+          "presets": []
+        },
+        "body": "<style>.a{}</style>\n<p>x</p>",
+        "style": "",
+        "bodyLine": 4,
+        "errors": []
+      }
+    },
+    {
+      "name": "no_opening",
+      "source": "<p>x</p>",
+      "expected": {
+        "schema": {
+          "name": "",
+          "settings": [],
+          "blocks": [],
+          "presets": []
+        },
+        "body": "<p>x</p>",
+        "style": "",
+        "bodyLine": 1,
+        "errors": [
+          {
+            "line": 1,
+            "column": 1,
+            "message": "A section file starts with a line of three dashes (---), then its settings, then another ---."
+          }
+        ]
+      }
+    },
+    {
+      "name": "never_closed",
+      "source": "---\nname: A\n",
+      "expected": {
+        "schema": {
+          "name": "A",
+          "settings": [],
+          "blocks": [],
+          "presets": []
+        },
+        "errors": [
+          {
+            "line": 1,
+            "column": 1,
+            "message": "The settings at the top are never closed. Add a line of three dashes (---) after them."
+          }
+        ],
+        "body": "",
+        "style": "",
+        "bodyLine": 4
+      }
+    },
+    {
+      "name": "two_styles",
+      "source": "---\nname: A\n---\n<p>x</p>\n<style>.a{}</style>\n<style>.b{}</style>\n  \n",
+      "expected": {
+        "schema": {
+          "name": "A",
+          "settings": [],
+          "blocks": [],
+          "presets": []
+        },
+        "body": "<p>x</p>",
+        "style": ".a{}</style>\n<style>.b{}",
+        "bodyLine": 4,
+        "errors": []
+      }
+    },
+    {
+      "name": "empty_body",
+      "source": "---\nname: A\n---\n",
+      "expected": {
+        "schema": {
+          "name": "A",
+          "settings": [],
+          "blocks": [],
+          "presets": []
+        },
+        "body": "",
+        "style": "",
+        "bodyLine": 4,
+        "errors": []
+      }
+    },
+    {
+      "name": "dashes_with_spaces",
+      "source": "  ---  \nname: A\n ---\n<p>{{ a }}</p>",
+      "expected": {
+        "schema": {
+          "name": "A",
+          "settings": [],
+          "blocks": [],
+          "presets": []
+        },
+        "body": "<p>{{ a }}</p>",
+        "style": "",
+        "bodyLine": 4,
+        "errors": []
+      }
+    },
+    {
+      "name": "doc_example_0",
+      "source": "---\nname: Hero\nsettings:\n  heading: text = \"New arrivals\"\n  image: image\n  button: link\n---\n<section class=\"hero\">\n  <img src=\"{{ image.size(1600) }}\" alt=\"{{ image.alt }}\">\n  <h1>{{ heading }}</h1>\n  {% if button %}<a class=\"btn\" href=\"{{ button.url }}\">{{ button.label }}</a>{% endif %}\n</section>\n\n<style>\n  .hero { display: grid; gap: 1rem; }\n</style>\n",
+      "expected": {
+        "schema": {
+          "name": "Hero",
+          "settings": [
+            {
+              "key": "heading",
+              "type": "text",
+              "label": "Heading",
+              "line": 4,
+              "default": "New arrivals"
+            },
+            {
+              "key": "image",
+              "type": "image",
+              "label": "Image",
+              "line": 5
+            },
+            {
+              "key": "button",
+              "type": "link",
+              "label": "Button",
+              "line": 6
+            }
+          ],
+          "blocks": [],
+          "presets": []
+        },
+        "body": "<section class=\"hero\">\n  <img src=\"{{ image.size(1600) }}\" alt=\"{{ image.alt }}\">\n  <h1>{{ heading }}</h1>\n  {% if button %}<a class=\"btn\" href=\"{{ button.url }}\">{{ button.label }}</a>{% endif %}\n</section>",
+        "style": ".hero { display: grid; gap: 1rem; }",
+        "bodyLine": 8,
+        "errors": []
+      }
+    },
+    {
+      "name": "doc_example_1",
+      "source": "---\nname: Hero\ndescription: Big picture with a heading and a button\nlimit: 3\nsettings:\n  image: image\n  heading: text = \"New arrivals\", placeholder \"Type a heading\"\n  subheading: textarea\n  button: link\n  height: range(300..900, step 50, unit \"px\") = 600\n  align: select(left, center, right) = center\n  dark_text: checkbox = false, label \"Dark text on light pictures\"\n---\n<section class=\"hero hero--{{ align }}\" style=\"--hero-height: {{ height }}px\">\n  {% if image %}\n    <img class=\"hero__img\" src=\"{{ image.size(1600) }}\" alt=\"{{ image.alt }}\"\n         width=\"{{ image.width }}\" height=\"{{ image.height }}\">\n  {% endif %}\n  <div class=\"hero__text {% if dark_text %}is-dark{% endif %}\">\n    <h1>{{ heading }}</h1>\n    {% if subheading %}<p>{{ subheading }}</p>{% endif %}\n    {% if button %}<a class=\"btn\" href=\"{{ button.url }}\">{{ button.label }}</a>{% endif %}\n  </div>\n</section>\n\n<style>\n  .hero { position: relative; min-height: var(--hero-height); display: grid; }\n  .hero__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }\n  .hero__text { position: relative; align-self: center; padding: 2rem; color: #fff; }\n  .hero__text.is-dark { color: #111; }\n  .hero--center .hero__text { text-align: center; }\n  @media (max-width: 48rem) { .hero__text { padding: 1rem; } }\n</style>\n",
+      "expected": {
+        "schema": {
+          "name": "Hero",
+          "settings": [
+            {
+              "key": "image",
+              "type": "image",
+              "label": "Image",
+              "line": 6
+            },
+            {
+              "key": "heading",
+              "type": "text",
+              "label": "Heading",
+              "line": 7,
+              "default": "New arrivals",
+              "placeholder": "Type a heading"
+            },
+            {
+              "key": "subheading",
+              "type": "textarea",
+              "label": "Subheading",
+              "line": 8
+            },
+            {
+              "key": "button",
+              "type": "link",
+              "label": "Button",
+              "line": 9
+            },
+            {
+              "key": "height",
+              "type": "range",
+              "label": "Height",
+              "line": 10,
+              "min": 300,
+              "max": 900,
+              "step": 50,
+              "unit": "px",
+              "default": 600
+            },
+            {
+              "key": "align",
+              "type": "select",
+              "label": "Align",
+              "line": 11,
+              "options": [
+                {
+                  "value": "left",
+                  "label": "Left"
+                },
+                {
+                  "value": "center",
+                  "label": "Center"
+                },
+                {
+                  "value": "right",
+                  "label": "Right"
+                }
+              ],
+              "default": "center"
+            },
+            {
+              "key": "dark_text",
+              "type": "checkbox",
+              "label": "Dark text on light pictures",
+              "line": 12,
+              "default": false
+            }
+          ],
+          "blocks": [],
+          "presets": [],
+          "description": "Big picture with a heading and a button",
+          "limit": 3
+        },
+        "body": "<section class=\"hero hero--{{ align }}\" style=\"--hero-height: {{ height }}px\">\n  {% if image %}\n    <img class=\"hero__img\" src=\"{{ image.size(1600) }}\" alt=\"{{ image.alt }}\"\n         width=\"{{ image.width }}\" height=\"{{ image.height }}\">\n  {% endif %}\n  <div class=\"hero__text {% if dark_text %}is-dark{% endif %}\">\n    <h1>{{ heading }}</h1>\n    {% if subheading %}<p>{{ subheading }}</p>{% endif %}\n    {% if button %}<a class=\"btn\" href=\"{{ button.url }}\">{{ button.label }}</a>{% endif %}\n  </div>\n</section>",
+        "style": ".hero { position: relative; min-height: var(--hero-height); display: grid; }\n  .hero__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }\n  .hero__text { position: relative; align-self: center; padding: 2rem; color: #fff; }\n  .hero__text.is-dark { color: #111; }\n  .hero--center .hero__text { text-align: center; }\n  @media (max-width: 48rem) { .hero__text { padding: 1rem; } }",
+        "bodyLine": 14,
+        "errors": []
+      }
+    },
+    {
+      "name": "doc_example_2",
+      "source": "---\nname: Product grid\nsettings:\n  heading: text = \"Best sellers\"\n  collection: collection = \"all\"\n  count: range(2..12) = 8, label \"Products to show\"\n  columns: select(2, 3, 4) = 4\n  featured: product, info \"Shown first, bigger\"\n---\n<section class=\"grid-section\">\n  <h2>{{ heading }}</h2>\n  <div class=\"grid\" style=\"--columns: {{ columns }}\">\n    {% if featured %}\n      <div class=\"grid__featured\">{% include \"product-card\" with featured %}</div>\n    {% endif %}\n    {% for product in collection.products.first(count) %}\n      {% include \"product-card\" with product %}\n    {% endfor %}\n  </div>\n</section>\n\n<style>\n  .grid { display: grid; gap: 1rem; grid-template-columns: repeat(var(--columns), 1fr); }\n  .grid__featured { grid-column: span 2; }\n  @media (max-width: 48rem) { .grid { grid-template-columns: repeat(2, 1fr); } }\n</style>\n",
+      "expected": {
+        "schema": {
+          "name": "Product grid",
+          "settings": [
+            {
+              "key": "heading",
+              "type": "text",
+              "label": "Heading",
+              "line": 4,
+              "default": "Best sellers"
+            },
+            {
+              "key": "collection",
+              "type": "collection",
+              "label": "Collection",
+              "line": 5,
+              "default": "all"
+            },
+            {
+              "key": "count",
+              "type": "range",
+              "label": "Products to show",
+              "line": 6,
+              "min": 2,
+              "max": 12,
+              "default": 8
+            },
+            {
+              "key": "columns",
+              "type": "select",
+              "label": "Columns",
+              "line": 7,
+              "options": [
+                {
+                  "value": 2,
+                  "label": "2"
+                },
+                {
+                  "value": 3,
+                  "label": "3"
+                },
+                {
+                  "value": 4,
+                  "label": "4"
+                }
+              ],
+              "default": 4
+            },
+            {
+              "key": "featured",
+              "type": "product",
+              "label": "Featured",
+              "line": 8,
+              "info": "Shown first, bigger"
+            }
+          ],
+          "blocks": [],
+          "presets": []
+        },
+        "body": "<section class=\"grid-section\">\n  <h2>{{ heading }}</h2>\n  <div class=\"grid\" style=\"--columns: {{ columns }}\">\n    {% if featured %}\n      <div class=\"grid__featured\">{% include \"product-card\" with featured %}</div>\n    {% endif %}\n    {% for product in collection.products.first(count) %}\n      {% include \"product-card\" with product %}\n    {% endfor %}\n  </div>\n</section>",
+        "style": ".grid { display: grid; gap: 1rem; grid-template-columns: repeat(var(--columns), 1fr); }\n  .grid__featured { grid-column: span 2; }\n  @media (max-width: 48rem) { .grid { grid-template-columns: repeat(2, 1fr); } }",
+        "bodyLine": 10,
+        "errors": []
+      }
+    },
+    {
+      "name": "doc_example_3",
+      "source": "---\nname: FAQ\nsettings:\n  heading: text = \"Questions\"\n  open_first: checkbox = true, label \"Open the first question\"\nblocks: max 30\n  question: label \"Question\"\n    title: text = \"How long does delivery take?\"\n    answer: richtext = \"<p>2 to 5 working days.</p>\"\npresets:\n  - FAQ: question, question, question\n---\n<section class=\"faq\">\n  <h2>{{ heading }}</h2>\n  {% for block in blocks %}\n    <details {{ block.attrs }} {% if open_first and loop.first %}open{% endif %}>\n      <summary>{{ block.title }}</summary>\n      <div class=\"faq__answer\">{{ block.answer }}</div>\n    </details>\n  {% endfor %}\n  <p class=\"faq__more\">{{ t(\"faq.still_stuck\") }}</p>\n</section>\n\n<style>\n  .faq { max-width: 48rem; margin-inline: auto; }\n  details { border-bottom: 1px solid #e5e5e5; padding-block: 1rem; }\n  summary { cursor: pointer; font-weight: 600; }\n</style>\n",
+      "expected": {
+        "schema": {
+          "name": "FAQ",
+          "settings": [
+            {
+              "key": "heading",
+              "type": "text",
+              "label": "Heading",
+              "line": 4,
+              "default": "Questions"
+            },
+            {
+              "key": "open_first",
+              "type": "checkbox",
+              "label": "Open the first question",
+              "line": 5,
+              "default": true
+            }
+          ],
+          "blocks": [
+            {
+              "type": "question",
+              "label": "Question",
+              "settings": [
+                {
+                  "key": "title",
+                  "type": "text",
+                  "label": "Title",
+                  "line": 8,
+                  "default": "How long does delivery take?"
+                },
+                {
+                  "key": "answer",
+                  "type": "richtext",
+                  "label": "Answer",
+                  "line": 9,
+                  "default": "<p>2 to 5 working days.</p>"
+                }
+              ],
+              "line": 7
+            }
+          ],
+          "presets": [
+            {
+              "name": "FAQ",
+              "blocks": [
+                "question",
+                "question",
+                "question"
+              ],
+              "settings": {},
+              "line": 11
+            }
+          ],
+          "maxBlocks": 30
+        },
+        "body": "<section class=\"faq\">\n  <h2>{{ heading }}</h2>\n  {% for block in blocks %}\n    <details {{ block.attrs }} {% if open_first and loop.first %}open{% endif %}>\n      <summary>{{ block.title }}</summary>\n      <div class=\"faq__answer\">{{ block.answer }}</div>\n    </details>\n  {% endfor %}\n  <p class=\"faq__more\">{{ t(\"faq.still_stuck\") }}</p>\n</section>",
+        "style": ".faq { max-width: 48rem; margin-inline: auto; }\n  details { border-bottom: 1px solid #e5e5e5; padding-block: 1rem; }\n  summary { cursor: pointer; font-weight: 600; }",
+        "bodyLine": 13,
+        "errors": []
+      }
+    }
+  ],
+  "css": [
+    {
+      "name": "list",
+      "input": ".a, h2 > b:not(.x, .y) { color: red }",
+      "scope": "s-hero",
+      "expected": ".s-hero .a,.s-hero h2 > b:not(.x, .y){color: red}"
+    },
+    {
+      "name": "at_rules",
+      "input": "/* c */ @media (max-width: 48rem) { .a { x: 1 } } @keyframes spin { from { a: 1 } to { a: 2 } } @supports (display: grid) { .b { y: 2 } } @font-face { font-family: X }",
+      "scope": "s-x",
+      "expected": "@media (max-width: 48rem){.s-x .a{x: 1}}\n@keyframes spin{from { a: 1 } to { a: 2 }}\n@supports (display: grid){.s-x .b{y: 2}}\n@font-face{font-family: X}"
+    },
+    {
+      "name": "own",
+      "input": ":scope { a: 1 } :root { --b: 2 } body.dark .c { d: 3 }",
+      "scope": "s-h",
+      "expected": ".s-h{a: 1}\n.s-h{--b: 2}\n.s-h.dark .c{d: 3}"
+    },
+    {
+      "name": "braces_in_strings",
+      "input": ".q::before { content: \"}\" }",
+      "scope": "s-h",
+      "expected": ".s-h .q::before{content: \"}\"}"
+    },
+    {
+      "name": "imports_and_layers",
+      "input": "@import url(\"x.css\"); @layer base { html { a: 1 } .p, .q { b: 2 } } @container card (min-width: 20rem) { .t { c: 3 } } bodyx { d: 4 } .z{}",
+      "scope": "s-p",
+      "expected": "@import url(\"x.css\");\n@layer base{.s-p{a: 1}\n.s-p .p,.s-p .q{b: 2}}\n@container card (min-width: 20rem){.s-p .t{c: 3}}\n.s-p bodyx{d: 4}\n.s-p .z{}"
+    },
+    {
+      "name": "nested_media",
+      "input": "@media screen { @supports (x: y) { a:hover, [data-a=\"1,2\"] { e: 5 } } }",
+      "scope": "s-n",
+      "expected": "@media screen{@supports (x: y){.s-n a:hover,.s-n [data-a=\"1,2\"]{e: 5}}}"
+    },
+    {
+      "name": "unclosed",
+      "input": ".a { b: 1 ",
+      "scope": "s-u",
+      "expected": ".s-u .a{b: 1}"
+    }
+  ],
+  "scopeClass": [
+    {
+      "input": "sections/product-grid.section",
+      "expected": "s-product-grid"
+    },
+    {
+      "input": "hero.section",
+      "expected": "s-hero"
+    },
+    {
+      "input": "a\\b c.d.section",
+      "expected": "s-b-c-d"
+    },
+    {
+      "input": "plain",
+      "expected": "s-plain"
+    }
+  ]
+}

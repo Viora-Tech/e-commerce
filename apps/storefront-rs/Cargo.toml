@@ -28,6 +28,8 @@ unicode-normalization = "0.1"
 url = "2"
 # Rules shared with worker-rs (pre-order / buy rule): crates/commerce-rules.
 commerce-rules = { path = "../../crates/commerce-rules" }
+# Our own themes' one-file sections (docs/theme-format.md): src/jinja.
+minijinja = { version = "3.1", features = ["serde", "fuel", "loop_controls"] }
 
 [profile.release]
 opt-level = 3

@@ -1,0 +1,320 @@
+//! The MiniJinja environment every section theme starts from (built once, cloned per theme
+//! version), and the bridge that runs our Liquid filters' Rust code from MiniJinja.
+//!
+//! Rules (docs/theme-format.md §2):
+//! - **Escaping is on** for every template and writes the same characters as Liquid's `escape`
+//!   (`&#34;`, `&#39;`; `/` stays `/`). `richtext` settings, `block.attrs` and HTML-making filters
+//!   (`image_tag`, `json`, ...) are safe and printed as they are.
+//! - `trim_blocks` + `lstrip_blocks`: a line holding only a tag leaves nothing, so no `{%-` dashes.
+//! - Undefined is forgiving like Liquid (`a.b.c` on a missing `a` prints nothing).
+//! - `{% include "price" with product %}` (the part sees it as `it`) is rewritten to MiniJinja's
+//!   `{% with it = product %}{% include "price" %}{% endwith %}` before parsing; same lines.
+//! - Limits like the Liquid engine's: fuel (instructions) per render, include/macro depth 64, and
+//!   the output cap and page time budget checked by `render`.
+//!
+//! Filters: MiniJinja's own (`default`, `join`, `upper`, `round`, `length`, ...) keep their Jinja
+//! meaning. Every other name runs the Liquid filter of that name (`money`, `upcase`,
+//! `image_url`, `handleize`, `date`, `t`...) through the same Rust function the Liquid engine
+//! calls, so the output is the same. A method call `x.name(args)` that is not a built-in method
+//! runs the Liquid filter `name` with `x` as input: `product.price.money()`, `title.upcase()`.
+//! Plus `image.size(800)`, `list.first(8)` / `list.last(2)`, `t("key")` and `lines_to_br`.
+
+use super::values::{from_mj, print_number, to_mj, Lq};
+use crate::liquid::context::Context;
+use crate::liquid::engine::Engine;
+use crate::liquid::filters::html::{escape as liquid_escape, replace_newlines};
+use crate::liquid::filters::shopify_assets::translate;
+use crate::liquid::filters::shopify_media::image_url;
+use crate::liquid::filters::Args;
+use crate::liquid::runtime::ThemeRuntime;
+use crate::liquid::value::{Obj, Value as LValue};
+use minijinja::syntax::SyntaxConfig;
+use minijinja::value::{Object, Rest, Value, ValueKind};
+use minijinja::{AutoEscape, Environment, Error, ErrorKind, State, UndefinedBehavior};
+use regex::Regex;
+use std::any::Any;
+use std::collections::BTreeSet;
+use std::fmt::{self, Write};
+use std::sync::{Arc, Mutex, OnceLock};
+
+/// Instructions one section render may run (the Liquid engine's 2 s time limit, in MiniJinja's
+/// terms). The editor-bench page (6 sections, 24 product cards) uses about 15,000.
+pub const FUEL: u64 = 5_000_000;
+/// Include / macro nesting, as `render`/`include` in the Liquid engine.
+pub const RECURSION: usize = 64;
+
+/// MiniJinja's own filters: these names keep their Jinja meaning (the guide lists them).
+pub const JINJA_FILTERS: [&str; 45] = [
+    "abs", "attr", "batch", "bool", "capitalize", "chain", "count", "d", "default", "dictsort", "e", "escape", "first", "float", "format", "groupby",
+    "indent", "int", "items", "join", "last", "length", "lines", "list", "lower", "map", "max", "min", "pprint", "reject", "rejectattr", "replace",
+    "reverse", "round", "safe", "select", "selectattr", "slice", "sort", "split", "string", "sum", "title", "tojson", "trim",
+];
+/// The rest of MiniJinja's built-in filters.
+const JINJA_FILTERS_MORE: [&str; 5] = ["unique", "upper", "urlencode", "zip", "wordcount"];
+
+/// Liquid filters whose output is HTML: printed as it is (in Liquid nothing is escaped at all).
+const SAFE_FILTERS: [&str; 26] = [
+    "escape_once", "image_tag", "video_tag", "external_video_tag", "media_tag", "model_viewer_tag", "link_to", "link_to_type", "link_to_vendor",
+    "link_to_tag", "link_to_add_tag", "link_to_remove_tag", "stylesheet_tag", "script_tag", "preload_tag", "placeholder_svg_tag",
+    "payment_type_svg_tag", "inline_asset_content", "font_face", "metafield_tag", "time_tag", "highlight", "highlight_active_tag", "json",
+    "payment_button", "default_pagination",
+];
+
+/// What one render noted for the page (the Liquid context's `clock_read`, `fonts`, stubs).
+#[derive(Default, Debug)]
+pub struct Notes {
+    pub clock: bool,
+    pub fonts: Vec<String>,
+    pub stub_hits: BTreeSet<String>,
+}
+
+/// The request's side of a render, reachable from filters as the hidden variable `RT_KEY`.
+pub struct RenderRt {
+    pub runtime: Option<Arc<dyn Any + Send + Sync>>,
+    pub notes: Mutex<Notes>,
+}
+
+impl fmt::Debug for RenderRt {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("RenderRt")
+    }
+}
+
+impl Object for RenderRt {}
+
+pub const RT_KEY: &str = "__koomerce_rt";
+
+impl RenderRt {
+    pub fn new(runtime: Option<Arc<dyn Any + Send + Sync>>) -> RenderRt {
+        RenderRt { runtime, notes: Mutex::new(Notes::default()) }
+    }
+    fn theme_runtime(&self) -> Option<&ThemeRuntime> {
+        self.runtime.as_ref().and_then(|r| r.downcast_ref::<ThemeRuntime>())
+    }
+}
+
+fn rt_of(state: &State) -> Option<Value> {
+    state.lookup(RT_KEY)
+}
+
+/// The Liquid engine whose filters the bridge calls (no snippets: filters never read them).
+fn liquid() -> &'static Engine {
+    static E: OnceLock<Engine> = OnceLock::new();
+    E.get_or_init(|| Engine::theme(None))
+}
+
+/// Whether `name` is a Liquid filter the bridge can run.
+pub fn is_liquid_filter(name: &str) -> bool {
+    liquid().filter(name).is_some()
+}
+
+fn liquid_args(args: &[Value]) -> Args {
+    let mut a = Args::default();
+    for v in args {
+        if v.is_kwargs() {
+            if let Ok(keys) = v.try_iter() {
+                for k in keys {
+                    let val = v.get_item(&k).unwrap_or(Value::UNDEFINED);
+                    a.push(Some(Arc::from(k.as_str().unwrap_or(""))), from_mj(&val));
+                }
+            }
+        } else {
+            a.push(None, from_mj(v));
+        }
+    }
+    a
+}
+
+/// Runs the Liquid filter `name` on `input` (the bridge).
+pub fn apply_liquid(state: &State, name: &str, input: &Value, args: &[Value]) -> Result<Value, Error> {
+    let engine = liquid();
+    let Some(f) = engine.filter(name) else {
+        return Err(Error::new(ErrorKind::UnknownFilter, format!("there is no filter called \"{name}\"")));
+    };
+    let rt_value = rt_of(state);
+    let rt = rt_value.as_ref().and_then(|v| v.downcast_object_ref::<RenderRt>());
+    let mut ctx = Context::new(engine, Obj::new(), LValue::Undefined);
+    ctx.runtime = rt.and_then(|r| r.runtime.clone());
+    let out = f(&mut ctx, from_mj(input), &liquid_args(args)).map_err(|e| Error::new(ErrorKind::InvalidOperation, format!("{name}: {e}")))?;
+    if let Some(r) = rt {
+        if ctx.clock_read || !ctx.fonts.is_empty() || !ctx.stub_hits.is_empty() {
+            let mut n = r.notes.lock().unwrap_or_else(|e| e.into_inner());
+            n.clock |= ctx.clock_read;
+            for font in ctx.fonts.drain(..) {
+                if !n.fonts.contains(&font) {
+                    n.fonts.push(font);
+                }
+            }
+            n.stub_hits.extend(std::mem::take(&mut ctx.stub_hits));
+        }
+    }
+    let v = to_mj(&out);
+    if SAFE_FILTERS.contains(&name) {
+        if let Some(s) = v.as_str() {
+            return Ok(Value::from_safe_string(s.to_string()));
+        }
+    }
+    Ok(v)
+}
+
+/// `image.size(800)`: the image's URL for that width (Liquid `image_url: width: 800`). Any value
+/// works: an image drop, a URL, or an object with `src`/`url`.
+pub fn image_size(img: &Value, args: &[Value]) -> Value {
+    let mut source = from_mj(img);
+    if let LValue::Object(o) = &source {
+        if let Some(s) = o.get("src").or_else(|| o.get("url")) {
+            source = s.clone();
+        }
+    }
+    let mut named = Obj::new();
+    if let Some(w) = args.first().filter(|a| !a.is_kwargs()) {
+        named.insert("width", from_mj(w));
+    }
+    if let Some(h) = args.get(1).filter(|a| !a.is_kwargs()) {
+        named.insert("height", from_mj(h));
+    }
+    for a in args.iter().filter(|a| a.is_kwargs()) {
+        if let Ok(keys) = a.try_iter() {
+            for k in keys {
+                named.insert(k.as_str().unwrap_or("").to_string(), from_mj(&a.get_item(&k).unwrap_or(Value::UNDEFINED)));
+            }
+        }
+    }
+    let out = image_url(&source, &named);
+    if out.is_nil() {
+        return Value::from("");
+    }
+    to_mj(&out)
+}
+
+/// `t("key")`: fixed words from the theme's locale; a missing key shows the key itself. Named
+/// arguments fill `{{ name }}` placeholders (`t("cart.items", count=2)`).
+fn translate_fn(state: &State, key: &str, args: &[Value]) -> Value {
+    let rt_value = rt_of(state);
+    let locale = rt_value
+        .as_ref()
+        .and_then(|v| v.downcast_object_ref::<RenderRt>())
+        .and_then(|r| r.theme_runtime())
+        .map(|r| r.locale.clone())
+        .unwrap_or(LValue::Undefined);
+    let mut node = locale.clone();
+    for part in key.split('.') {
+        node = crate::liquid::context::read_property(&node, &LValue::from(part));
+    }
+    let present = matches!(node, LValue::Str(_)) || matches!(node, LValue::Object(_) | LValue::Drop(_));
+    if !present {
+        return Value::from(key);
+    }
+    let vars: Vec<(String, LValue)> = liquid_args(args).items.into_iter().filter_map(|a| a.name.map(|n| (n.to_string(), a.value))).collect();
+    let text = translate(&locale, key, &vars);
+    if text.starts_with("Translation missing:") {
+        return Value::from(key);
+    }
+    if key.ends_with("_html") || key.ends_with(".html") {
+        Value::from_safe_string(text)
+    } else {
+        Value::from(text)
+    }
+}
+
+/// Writes `s` escaped exactly like Liquid's `escape`.
+pub fn write_escaped(out: &mut impl Write, s: &str) -> fmt::Result {
+    let mut last = 0;
+    for (i, b) in s.bytes().enumerate() {
+        let rep = match b {
+            b'&' => "&amp;",
+            b'<' => "&lt;",
+            b'>' => "&gt;",
+            b'"' => "&#34;",
+            b'\'' => "&#39;",
+            _ => continue,
+        };
+        out.write_str(&s[last..i])?;
+        out.write_str(rep)?;
+        last = i + 1;
+    }
+    out.write_str(&s[last..])
+}
+
+/// A method MiniJinja has no answer for (`unknown_method_callback`).
+fn unknown_method(state: &mut State, value: &Value, method: &str, args: &[Value]) -> Result<Value, Error> {
+    match method {
+        "size" if !args.is_empty() => return Ok(image_size(value, args)),
+        "first" | "last" if args.len() == 1 && matches!(value.kind(), ValueKind::Seq | ValueKind::Iterable) => {
+            let n = usize::try_from(args[0].clone()).unwrap_or(0);
+            let items: Vec<Value> = value.try_iter()?.collect();
+            let picked: Vec<Value> = if method == "first" { items.into_iter().take(n).collect() } else { items[items.len().saturating_sub(n)..].to_vec() };
+            return Ok(Value::from(picked));
+        }
+        _ => {}
+    }
+    if is_liquid_filter(method) && !JINJA_FILTERS.contains(&method) {
+        return apply_liquid(state, method, value, args);
+    }
+    Err(Error::from(ErrorKind::UnknownMethod))
+}
+
+fn include_with_re() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| Regex::new(r#"\{%(-?)\s*include\s+("[^"\n]*"|'[^'\n]*')\s+with\s+(.+?)\s*(-?)%\}"#).expect("include with"))
+}
+
+/// `{% include "x" with y %}` → `{% with it = y %}{% include "x" %}{% endwith %}` (same lines).
+pub fn rewrite_includes(source: &str) -> String {
+    include_with_re()
+        .replace_all(source, |c: &regex::Captures| {
+            let expr = c[3].trim();
+            if expr == "context" {
+                return c[0].to_string();
+            }
+            format!("{{%{} with it = {expr} %}}{{% include {} %}}{{% endwith {}%}}", &c[1], &c[2], &c[4])
+        })
+        .into_owned()
+}
+
+/// The environment every theme version clones: rules, filters, functions; no templates.
+pub fn base() -> &'static Environment<'static> {
+    static E: OnceLock<Environment<'static>> = OnceLock::new();
+    E.get_or_init(|| {
+        let mut env = Environment::new();
+        env.set_syntax(SyntaxConfig::builder().trim_blocks(true).lstrip_blocks(true).keep_trailing_newline(true).build().expect("syntax"));
+        env.set_auto_escape_callback(|_| AutoEscape::Html);
+        env.set_undefined_behavior(UndefinedBehavior::Chainable);
+        env.set_fuel(Some(FUEL));
+        env.set_recursion_limit(RECURSION);
+        env.set_formatter(|out, state, v| {
+            if v.is_undefined() || v.is_none() {
+                return Ok(());
+            }
+            if let Some(n) = print_number(v) {
+                return out.write_str(&n).map_err(Error::from);
+            }
+            if v.is_safe() || matches!(state.auto_escape(), AutoEscape::None) {
+                return write!(out, "{v}").map_err(Error::from);
+            }
+            match v.as_str() {
+                Some(s) => write_escaped(out, s),
+                None => write_escaped(out, &v.to_string()),
+            }
+            .map_err(Error::from)
+        });
+        env.set_unknown_method_callback(unknown_method);
+        env.add_function("t", |state: &State, key: String, rest: Rest<Value>| translate_fn(state, &key, &rest));
+        env.add_filter("t", |state: &State, key: String, rest: Rest<Value>| translate_fn(state, &key, &rest));
+        env.add_filter("lines_to_br", |s: String| Value::from_safe_string(replace_newlines(&liquid_escape(&s), "<br />\n")));
+        let names: Vec<String> = liquid().filter_names().map(str::to_string).collect();
+        for name in names {
+            if JINJA_FILTERS.contains(&name.as_str()) || JINJA_FILTERS_MORE.contains(&name.as_str()) || name == "t" {
+                continue;
+            }
+            let n = name.clone();
+            env.add_filter(name, move |state: &State, value: Value, rest: Rest<Value>| apply_liquid(state, &n, &value, &rest));
+        }
+        env
+    })
+}
+
+/// A Liquid value as the template sees it (re-exported for `render`).
+pub fn lq(v: LValue) -> Value {
+    Value::from_object(Lq(v))
+}

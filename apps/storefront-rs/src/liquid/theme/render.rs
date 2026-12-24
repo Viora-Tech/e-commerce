@@ -426,7 +426,7 @@ impl PageRender {
         *self.trace.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    fn note(&self, t: RenderTrace) {
+    pub(crate) fn note(&self, t: RenderTrace) {
         self.trace.lock().unwrap_or_else(|e| e.into_inner()).merge(t);
     }
 
