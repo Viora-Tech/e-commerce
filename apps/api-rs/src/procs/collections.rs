@@ -131,7 +131,7 @@ pub async fn get(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 /// `collections.products`: the table under the category cards.
 pub async fn products(ctx: &Ctx<'_>, i: In) -> R<V> {
-    i.object(true)?;
+    i.object(false)?;
     let collection = match i.opt_uuid("collectionId")? {
         Some(s) => Some(uuid::Uuid::parse_str(&s).map_err(|_| bad_input("collectionId"))?),
         None => None,
@@ -195,7 +195,7 @@ pub async fn products(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 /// `collections.searchProducts`: the manual collection's product picker.
 pub async fn search_products(ctx: &Ctx<'_>, i: In) -> R<V> {
-    i.object(true)?;
+    i.object(false)?;
     let search = i.opt_str("search", 0, SEARCH_MAX)?.unwrap_or_default();
     let limit = i.opt_int("limit", 1, 50)?.unwrap_or(20);
     const Q: &str = r#"select "product"."id", "product"."title", "product"."status", "media"."url", (select min("variant"."price_paise") from "variant" where "variant"."product_id" = "product"."id" and "variant"."archived_at" is null) from "product" left join "product_media" on ("product_media"."product_id" = "product"."id" and "product_media"."position" = 0) left join "media" on "media"."id" = "product_media"."media_id" where ("product"."is_system_test" = false and ($1::text = '' or "product"."title" ilike '%' || $1 || '%')) order by "product"."title" asc limit $2"#;

@@ -112,7 +112,7 @@ const DRAFT_KEYS: [&str; 20] = [
 
 /// `orders.listDrafts` (`listStoreDrafts`).
 pub async fn list_drafts(ctx: &Ctx<'_>, i: In) -> R<V> {
-    i.object(true)?;
+    i.object(false)?;
     let page = i.opt_int("page", 1, 9_007_199_254_740_991)?.unwrap_or(1);
     let per = i.opt_int("perPage", 1, 100)?.unwrap_or(25);
     let search = i.opt_str("search", 0, SEARCH_MAX)?.filter(|s| !s.is_empty());
@@ -251,7 +251,7 @@ fn abandoned_where(s: &mut Sql, now: DateTime<Utc>, since: DateTime<Utc>) -> Str
 
 /// `orders.listAbandoned` (`listAbandoned`).
 pub async fn list_abandoned(ctx: &Ctx<'_>, i: In) -> R<V> {
-    i.object(true)?;
+    i.object(false)?;
     let page = i.opt_int("page", 1, 9_007_199_254_740_991)?.unwrap_or(1);
     let per = i.opt_int("perPage", 1, 100)?.unwrap_or(25);
     let since_days = i.opt_int("sinceDays", 1, 90)?.unwrap_or(30);

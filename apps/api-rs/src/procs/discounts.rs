@@ -124,7 +124,7 @@ fn js_len(v: &V) -> Option<i64> {
 
 /// `discounts.list`.
 pub async fn list(ctx: &Ctx<'_>, i: In) -> R<V> {
-    i.object(true)?;
+    i.object(false)?;
     let page = i.opt_int("page", 1, 9_007_199_254_740_991)?.unwrap_or(1);
     let per = i.opt_int("perPage", 1, PAGE_SIZE_MAX)?.unwrap_or(25);
     let offset = (page - 1).checked_mul(per).ok_or_else(|| bad_input("page"))?;

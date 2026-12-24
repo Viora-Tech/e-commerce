@@ -523,7 +523,7 @@ async fn ai_writer(ctx: &Ctx<'_>) -> bool {
 /// `products.getPage` (`productPage`): `get` (null without an id), `facets`, the shipping boxes
 /// for a member who may read settings, and whether "Write with AI" shows.
 pub async fn get_page(ctx: &Ctx<'_>, i: super::In) -> R<V> {
-    i.object(true)?;
+    i.object(false)?;
     let id = i.opt_uuid("id")?;
     let product = match id {
         Some(id) => get(ctx, super::In::new(serde_json::json!({ "id": id }))).await?,

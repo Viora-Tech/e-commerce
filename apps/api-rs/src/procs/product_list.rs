@@ -48,7 +48,7 @@ fn js_date(s: &str) -> Option<DateTime<Utc>> {
 }
 
 fn read(i: &In) -> R<ListInput> {
-    i.object(true)?;
+    i.object(false)?;
     let uuids = |v: Vec<String>| v.into_iter().filter_map(|s| s.parse().ok()).collect::<Vec<uuid::Uuid>>();
     let date = |k: &str| -> R<Option<DateTime<Utc>>> {
         match i.opt_iso(k)? {

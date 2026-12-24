@@ -261,7 +261,7 @@ fn js_upper(s: &str) -> String {
 }
 
 pub async fn list(ctx: &Ctx<'_>, i: In) -> R<V> {
-    i.object(true)?;
+    i.object(false)?;
     let q = read_query(&i)?;
     let page = i.opt_int("page", 1, i64::MAX / 2)?.unwrap_or(1);
     let per = i.opt_int("perPage", 1, PAGE_SIZE_MAX)?.unwrap_or(25);

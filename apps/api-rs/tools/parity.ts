@@ -789,9 +789,16 @@ async function load(n: number, who: Who) {
 
 /** `orders.addNote` and `orders.setTags`, TS then Rust on the same order, rows compared. */
 async function writes(who: Who, limited: Who, storeId: string) {
-  const [o] = await owner`select id, tags from "order" where store_id = ${storeId} and status <> 'draft' order by placed_at desc limit 1`
+  const [o] = await owner`select id, tags, updated_at::text as at from "order" where store_id = ${storeId} and status <> 'draft' order by placed_at desc limit 1`
   const orderId = o?.id as string
   const tags = o?.tags as string[]
+  /* setTags bumps updated_at through the touch trigger: put the exact old value back. */
+  cleanup.push(() =>
+    owner.begin(async (q) => {
+      await q`set local session_replication_role = replica`
+      await q`update "order" set updated_at = (${o?.at as string}::text)::timestamptz where id = ${orderId}`
+    }),
+  )
   const activity = async (since: Date) =>
     owner`select actor_user_id, actor_name, actor_email, source, action, area, resource_type, resource_id, summary, changes, ip, user_agent
           from store_activity where store_id = ${storeId} and created_at >= ${since} order by created_at`
@@ -1886,6 +1893,32 @@ extraSections.discounts = async (who, storeId, people) => {
     await compare(`discounts.list [${p.label}]`, 'discounts.list', {}, p)
     await compare(`discounts.get [${p.label}]`, 'discounts.get', { id: rows[0].id }, p)
   }
+}
+
+/** shipments.counts, plus how undefined input is treated by object inputs whose keys are all optional. */
+extraSections.shipmentCounts = async (who, storeId, people) => {
+  await compare('shipments.counts', 'shipments.counts', undefined, who)
+  await compare('shipments.counts {}', 'shipments.counts', {}, who)
+  await compare('shipments.counts delhivery', 'shipments.counts', { provider: ' delhivery ' }, who)
+  await compare('shipments.counts blank provider (falls back)', 'shipments.counts', { provider: '' }, who)
+  const [o] = await owner`select id from "order" where store_id = ${storeId} and status <> 'draft' order by number desc limit 1`
+  const ships = await owner.unsafe(`insert into shipment (id, store_id, order_id, provider, waybill, status, pickup_id, ndr_status, created_at) values
+    (gen_random_uuid(), $1, $2, 'delhivery', 'PARITYC1', 'created', null, 'none', now()),
+    (gen_random_uuid(), $1, $2, 'delhivery', 'PARITYC2', 'in_transit', null, 'pending', now() - interval '3 days'),
+    (gen_random_uuid(), $1, $2, 'rapidshyp', 'PARITYC3', 'delivered', null, 'none', now()),
+    (gen_random_uuid(), $1, $2, 'rapidshyp', 'PARITYC4', 'lost', null, 'none', now() - interval '9 days') returning id`, [storeId, o.id])
+  cleanup.push(() => owner`delete from shipment where id = any(${ships.map((x) => x.id)})`)
+  await compare('shipments.counts [fixture]', 'shipments.counts', undefined, who)
+  await compare('shipments.counts delhivery [fixture]', 'shipments.counts', { provider: 'delhivery' }, who)
+  for (const p of people.slice(1)) await compare(`shipments.counts [${p.label}]`, 'shipments.counts', undefined, p)
+  await compare('collections.products undefined input (falls back)', 'collections.products', undefined, who)
+  await compare('discounts.list undefined input (falls back)', 'discounts.list', undefined, who)
+  await compare('collections.searchProducts undefined input (falls back)', 'collections.searchProducts', undefined, who)
+  await compare('orders.listDrafts undefined input (falls back)', 'orders.listDrafts', undefined, who)
+  await compare('orders.listAbandoned undefined input (falls back)', 'orders.listAbandoned', undefined, who)
+  await compare('orders.abandonedStats undefined input', 'orders.abandonedStats', undefined, who)
+  for (const proc of ['orders.list', 'orders.ids', 'orders.listPage', 'products.list', 'products.getPage', 'customers.list'])
+    await compare(`${proc} undefined input (falls back)`, proc, undefined, who)
 }
 
 try {

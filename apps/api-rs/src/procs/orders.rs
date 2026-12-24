@@ -219,7 +219,7 @@ pub async fn line_peek(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 /// The list's page input: `listFilters` + page, perPage (default 1 / 25, max 100), status.
 fn page_input(i: &In) -> R<(Filters, i64, i64)> {
-    i.object(true)?;
+    i.object(false)?;
     let f = Filters::read(i, true)?;
     let page = i.opt_int("page", 1, i64::MAX)?.unwrap_or(1);
     let per = i.opt_int("perPage", 1, 100)?.unwrap_or(25);
@@ -355,7 +355,7 @@ pub async fn list(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 /// `orders.ids` (`listOrderIds`): every matching id, newest first, at most 5,000.
 pub async fn ids(ctx: &Ctx<'_>, i: In) -> R<V> {
-    i.object(true)?;
+    i.object(false)?;
     let f = Filters::read(&i, false)?;
     let mut s = Sql::default();
     let w = order_list_where(&mut s, &f);
