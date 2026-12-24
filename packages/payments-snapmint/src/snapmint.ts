@@ -29,6 +29,7 @@ import { buildSnapmintCart, paiseToRupees, rupeesToPaise } from './cart'
 import { verifySnapmintChecksum } from './checksum'
 import { SnapmintApiError, snapmintRequest } from './http'
 import { ipv4Fetch } from './ipv4-fetch'
+import { snapmintServerIp } from './server-ip'
 import {
   normaliseSnapmintPost,
   type SnapmintPost,
@@ -91,6 +92,10 @@ export class SnapmintProvider implements PaymentProvider {
   constructor(
     private readonly config: SnapmintConfig,
     fetchImpl?: typeof fetch,
+    /** Our server's public IP for Visibility V2 (`server-ip.ts`); tests pass their own. */
+    private readonly serverIp: () => Promise<string | null> = fetchImpl
+      ? async () => null
+      : () => snapmintServerIp(),
   ) {
     this.fetchImpl = fetchImpl ?? (((input, init) => fetch(input, init)) as typeof fetch)
     this.ownFetch = fetchImpl === undefined
@@ -280,13 +285,15 @@ export class SnapmintProvider implements PaymentProvider {
   async checkAvailability(input: AvailabilityInput): Promise<boolean> {
     const req = buildSnapmintVisibility(input)
     if (!req) return false
+    // Snapmint wants our server's IP here, the one they allow-listed, not the shopper's.
+    const ip = await this.serverIp()
     const r = await this.call<unknown>({
       host: 'ext',
       method: 'POST',
       path: '/ext/v1/visibility',
       body: req.body,
       auth: 'basic',
-      headers: req.ip ? { 'x-forwarded-for': req.ip } : undefined,
+      headers: ip ? { 'x-forwarded-for': ip } : undefined,
       timeoutMs: SNAPMINT_VISIBILITY_TIMEOUT_MS,
     })
     const visible = readSnapmintVisibility(r)

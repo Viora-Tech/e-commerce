@@ -2,15 +2,14 @@
  * SOURCE OF TRUTH KEYWORDS: buildSnapmintVisibility, readSnapmintVisibility, Visibility V2
  * WHAT:  Our availability question turned into Snapmint's Visibility V2 call
  *        (`POST /ext/v1/visibility`, "Visibility V2 Documentation"): the body (mobile, first and
- *        last name, order value in rupees, addresses, an empty payload), the shopper IP for
- *        `x-forwarded-for`, and a reader for the true/false answer.
+ *        last name, order value in rupees, addresses, an empty payload) and a reader for the
+ *        true/false answer. `x-forwarded-for` is our server's IP (`server-ip.ts`).
  * WHY:   Pure, so the mapping and every answer shape are tested without a network. The reader
  *        answers null for a shape it does not know, and the caller then shows Snapmint.
  * WHERE: SnapmintProvider.checkAvailability (snapmint.ts).
  */
 import type { AvailabilityInput } from '@commerce/payments'
 import {
-  isIp,
   paiseToRupees,
   snapmintAddress,
   snapmintMobile,
@@ -20,8 +19,6 @@ import {
 
 type SnapmintVisibilityRequest = {
   body: Record<string, unknown>
-  /** The shopper's IP for `x-forwarded-for`, when we have one. */
-  ip: string | null
 }
 
 /** Null without a 10-digit Indian mobile: Snapmint cannot be offered then at all. */
@@ -46,10 +43,7 @@ export function buildSnapmintVisibility(
     // Checkout asks before a separate billing address exists; Snapmint's carts use the same.
     body.billingAddress = address
   }
-  const raw = input.customer.ip?.trim()
-  // As for carts: local development has no proxy header, so loopback stands in.
-  const ip = !isIp(raw) && process.env.NODE_ENV === 'development' ? '127.0.0.1' : raw
-  return { body, ip: isIp(ip) ? ip : null }
+  return { body }
 }
 
 const KEYS = ['visible', 'visibility', 'eligible', 'isEligible', 'is_eligible', 'result'] as const
