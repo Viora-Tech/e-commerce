@@ -11,6 +11,9 @@ mod order_where;
 mod product_list;
 mod products;
 mod scrub;
+mod shipping_registry;
+mod tables;
+mod orders_get;
 mod writes;
 
 use crate::rpc::{Out, RpcError, V};
@@ -47,6 +50,7 @@ pub const PORTED: &[(&str, Spec)] = &[
     ("orders.linePeek", read("orders.read")),
     ("orders.list", read("orders.read")),
     ("orders.ids", read("orders.read")),
+    ("orders.get", read("orders.read")),
     ("products.stats", read("products.read")),
     ("products.list", read("products.read")),
     ("products.facets", read("products.read")),
@@ -83,6 +87,7 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
         "orders.linePeek" => orders::line_peek(ctx, In::new(input)).await,
         "orders.list" => orders::list(ctx, In::new(input)).await,
         "orders.ids" => orders::ids(ctx, In::new(input)).await,
+        "orders.get" => orders_get::get(ctx, In::new(input)).await,
         "products.stats" => products::stats(ctx).await,
         "products.list" => product_list::list(ctx, In::new(input)).await,
         "products.facets" => products::facets(ctx).await,
@@ -173,4 +178,39 @@ pub fn raw_cell(row: &Row, i: usize) -> V {
         },
         _ => cell(row, i),
     }
+}
+
+/// A Rust copy of `tx.select().from(table)` (generated in `tables.rs`).
+pub struct Table {
+    pub from: &'static str,
+    pub cols: &'static [(&'static str, &'static str)],
+}
+
+impl Table {
+    /// `select <every column> from <table>`, to which the caller adds its where/order.
+    pub fn select(&self) -> String {
+        let cols: Vec<&str> = self.cols.iter().map(|(_, e)| *e).collect();
+        format!("select {} from {}", cols.join(", "), self.from)
+    }
+    /// The row as TS has it: keys in select() order.
+    pub fn fields(&self, row: &Row) -> Vec<(String, V)> {
+        self.cols.iter().enumerate().map(|(i, (k, _))| (k.to_string(), cell(row, i))).collect()
+    }
+    pub fn obj(&self, row: &Row) -> V {
+        V::O(self.fields(row))
+    }
+}
+
+/// JS `{ ...obj, k: v }`: an existing key keeps its place, a new one goes last.
+pub fn put(fields: &mut Vec<(String, V)>, k: &str, v: impl Into<V>) {
+    let v = v.into();
+    match fields.iter_mut().find(|(x, _)| x == k) {
+        Some(e) => e.1 = v,
+        None => fields.push((k.to_string(), v)),
+    }
+}
+
+/// A field of a row object built by [`Table::fields`].
+pub fn field<'a>(fields: &'a [(String, V)], k: &str) -> &'a V {
+    fields.iter().find(|(x, _)| x == k).map(|(_, v)| v).unwrap_or(&V::Null)
 }

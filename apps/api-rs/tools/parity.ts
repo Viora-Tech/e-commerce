@@ -905,6 +905,164 @@ async function dashboardChecks(who: Who, others: Who[], storeId: string) {
   }
 }
 
+/** api-rs must hand this to TS (a branch kept on TS on purpose), and TS must answer it. */
+async function compareFallback(name: string, path: string, input: unknown, who: Who, reason: string) {
+  const [t, r] = await Promise.all([tsCall(path, input, who), rsCall(path, input, who)])
+  const ok = 'fallback' in r && String(r.fallback).includes(reason) && t.status === 200
+  results.push({ name, ok, note: ok ? 'falls back' : `ts ${t.status}; rs ${'fallback' in r ? r.fallback : r.status}` })
+}
+
+/**
+ * orders.get: every order of the store, then fixture orders cloned from a real one (pre-order
+ * with a balance, refunds + gateway events + notes + messages, store credit + gift card, COD,
+ * imported, replacement, parcels with a hold, booked shipments in every state and courier, a
+ * shared box, a missed pickup, courier pending orders, another market, a separate billing
+ * address, a custom item line), and the two branches that stay on TS (split parcels, a
+ * foreign-currency payment). Every fixture row is deleted at the end.
+ */
+extraSections.orderGet = async (who, storeId, people) => {
+  const all = await owner`select id from "order" where store_id = ${storeId} order by placed_at`
+  for (const o of all) await compare(`orders.get ${o.id.slice(-6)}`, 'orders.get', { id: o.id }, who)
+  await compare('orders.get unknown', 'orders.get', { id: '01a291d0-7db4-7741-8351-91fff6736828' }, who)
+  await compare('orders.get bad id (falls back)', 'orders.get', { id: 'nope' }, who)
+  for (const p of [...people.slice(1)]) await compare(`orders.get [${p.label}]`, 'orders.get', { id: all.at(-1)?.id }, p)
+
+  const [src] = await owner`select o.id, o.total_paise from "order" o where o.store_id = ${storeId} and o.status <> 'draft'
+    and exists (select 1 from order_line l where l.order_id = o.id) and o.shipping_address_id is not null order by o.placed_at desc limit 1`
+  if (!src) return
+  const made = { orders: [] as string[], addresses: [] as string[], markets: [] as string[], pickups: [] as string[], products: [] as string[] }
+  cleanup.push(async () => {
+    const o = made.orders
+    if (o.length) {
+      await owner`delete from payment_event where event_id like 'parity-%'`
+      await owner`delete from refund where order_id = any(${o})`
+      await owner`delete from payment where order_id = any(${o})`
+      await owner`delete from notification where order_id = any(${o})`
+      await owner`delete from order_note where order_id = any(${o})`
+      await owner`delete from courier_order where order_id = any(${o})`
+      await owner`delete from shipment_shared_order where order_id = any(${o}) or shipment_id in (select id from shipment where order_id = any(${o}))`
+      await owner`delete from shipment where order_id = any(${o})`
+      await owner`delete from fulfillment_order_line where fulfillment_order_id in (select id from fulfillment_order where order_id = any(${o}))`
+      await owner`delete from fulfillment_order where order_id = any(${o})`
+      await owner`delete from order_line where order_id = any(${o})`
+      await owner`delete from "order" where id = any(${o})`
+    }
+    if (made.pickups.length) await owner`delete from shipment_pickup where id = any(${made.pickups})`
+    if (made.addresses.length) await owner`delete from address where id = any(${made.addresses})`
+    if (made.markets.length) await owner`delete from market where id = any(${made.markets})`
+    if (made.products.length) {
+      await owner`delete from inventory_level where variant_id in (select id from variant where product_id = any(${made.products}))`
+      await owner`delete from variant where product_id = any(${made.products})`
+      await owner`delete from product where id = any(${made.products})`
+    }
+  })
+  let n = 990000
+  /** A copy of the source order (and its lines) with `patch` applied; returns the new id. */
+  const clone = async (patch: Record<string, unknown>, linePatch: Record<string, unknown> = {}) => {
+    n += 1
+    const [row] = await owner`insert into "order" select (jsonb_populate_record(null::"order", to_jsonb(o) || ${owner.json(patch)}::jsonb || jsonb_build_object('id', gen_random_uuid(), 'number', ${n}::int, 'draft_number', null))).* from "order" o where o.id = ${src.id} returning id`
+    const id = row?.id as string
+    made.orders.push(id)
+    await owner`insert into order_line select (jsonb_populate_record(null::order_line, to_jsonb(l) || ${owner.json(linePatch)}::jsonb || jsonb_build_object('id', gen_random_uuid(), 'order_id', ${id}::uuid))).* from order_line l where l.order_id = ${src.id}`
+    return id
+  }
+  const day = 86_400_000
+  const iso = (ms: number) => new Date(Date.now() + ms).toISOString()
+  const cases: [string, string][] = []
+
+  cases.push(['pre-order with balance', await clone({ balance_due_paise: 50_000, balance_paid_at: null, payment_status: 'partially_paid' }, { preorder: true, preorder_ship_date: iso(10 * day) })])
+
+  const money = await clone({ payment_status: 'partially_refunded', customer_note: 'Leave at the gate' })
+  const [pay] = await owner`insert into payment (id, store_id, order_id, provider, provider_ref, provider_payment_id, amount_paise, status, created_at)
+    values (gen_random_uuid(), ${storeId}, ${money}, 'razorpay', 'order_PARITY1', 'pay_PARITY1', ${src.total_paise}, 'captured', now() - interval '2 hours') returning id`
+  await owner`insert into payment (id, store_id, order_id, provider, provider_ref, amount_paise, status, created_at)
+    values (gen_random_uuid(), ${storeId}, ${money}, 'razorpay', 'order_PARITY2', 500, 'failed', now() - interval '3 hours')`
+  await owner`insert into refund (id, store_id, order_id, payment_id, amount_paise, status, created_at) values
+    (gen_random_uuid(), ${storeId}, ${money}, ${pay?.id}, 10000, 'processed', now() - interval '1 hour'),
+    (gen_random_uuid(), ${storeId}, ${money}, ${pay?.id}, 999, 'failed', now() - interval '30 minutes')`
+  await owner`insert into payment_event (id, store_id, provider, type, event_id, payload, received_at) values
+    (gen_random_uuid(), ${storeId}, 'razorpay', 'payment.captured', 'parity-1', ${owner.json({ payload: { payment: { entity: { id: 'pay_PARITY1' } } } })}, now() - interval '2 hours'),
+    (gen_random_uuid(), ${storeId}, 'razorpay', 'payment.failed', 'parity-2', ${owner.json({ order_id: 'order_PARITY2' })}, now() - interval '3 hours'),
+    (gen_random_uuid(), ${storeId}, 'razorpay', 'payment.captured', 'parity-3', ${owner.json({ id: 'pay_PARITY1' })}, now() - interval '5 days')`
+  await owner`insert into order_note (id, store_id, order_id, body, author, created_at) values
+    (gen_random_uuid(), ${storeId}, ${money}, 'Second', 'Parity', now()), (gen_random_uuid(), ${storeId}, ${money}, 'First', 'Parity', now() - interval '1 day')`
+  await owner`insert into notification (id, store_id, order_id, channel, template, "to", status) values (gen_random_uuid(), ${storeId}, ${money}, 'email', 'order_confirmation', 'a@parity.test', 'sent')`
+  cases.push(['refunds, events, notes, messages', money])
+
+  const tender = await clone({ payment_method: 'store_credit' })
+  await owner`insert into payment (id, store_id, order_id, provider, provider_ref, amount_paise, status) values
+    (gen_random_uuid(), ${storeId}, ${tender}, 'store_credit', 'sc_PARITY', 1000, 'captured'),
+    (gen_random_uuid(), ${storeId}, ${tender}, 'gift_card', '', 2000, 'captured'),
+    (gen_random_uuid(), ${storeId}, ${tender}, 'razorpay', 'order_PARITY3', 3000, 'pending')`
+  cases.push(['store credit + gift card', tender])
+
+  const cod = await clone({ payment_method: 'cod', payment_status: 'unpaid', checkout_paid_at: null })
+  await owner`insert into payment (id, store_id, order_id, provider, provider_ref, amount_paise, status, currency) values (gen_random_uuid(), ${storeId}, ${cod}, 'cod', 'cod_PARITY', ${src.total_paise}, 'pending', 'INR')`
+  cases.push(['cash on delivery', cod])
+  cases.push(['imported', await clone({ imported_from: 'shopify' })])
+  cases.push(['replacement', await clone({ carried_over_paise: src.total_paise })])
+  cases.push(['cancelled', await clone({ status: 'cancelled', cancelled_at: iso(-day) })])
+  cases.push(['delivered', await clone({ delivered_at: iso(-day), fulfillment_status: 'delivered' })])
+
+  const [mk] = await owner`insert into market (id, store_id, handle, name, currency, is_primary) values (gen_random_uuid(), ${storeId}, ${`parity-mk-${n}`}, 'Parity abroad', 'USD', false) returning id`
+  made.markets.push(mk?.id as string)
+  const [bill] = await owner`insert into address select (jsonb_populate_record(null::address, to_jsonb(a) || jsonb_build_object('id', gen_random_uuid(), 'city', 'Billing City'))).* from address a where a.id = (select shipping_address_id from "order" where id = ${src.id}) returning id`
+  made.addresses.push(bill?.id as string)
+  cases.push(['market + billing address', await clone({ market_id: mk?.id, billing_address_id: bill?.id })])
+
+  let [custom] = await owner`select v.id from variant v join product p on p.id = v.product_id where p.store_id = ${storeId} and p.handle = '__custom-item' limit 1`
+  if (!custom) {
+    const [p] = await owner`insert into product (id, store_id, handle, title, status) values (gen_random_uuid(), ${storeId}, '__custom-item', 'Custom item', 'draft') returning id`
+    made.products.push(p?.id as string)
+    ;[custom] = await owner`insert into variant (id, store_id, product_id, title, price_paise, position) values (gen_random_uuid(), ${storeId}, ${p?.id}, 'Default Title', 100, 0) returning id`
+  }
+  cases.push(['custom item line', await clone({}, { variant_id: custom?.id, sku: 'CUSTOM-1' })])
+
+  const [loc] = await owner`select id from location where store_id = ${storeId} limit 1`
+  const parcelOrder = async (patch: Record<string, unknown>, parcels: { status: string; packed: boolean; held?: boolean }[]) => {
+    const id = await clone(patch)
+    const lines = await owner`select id, quantity from order_line where order_id = ${id}`
+    const ids: string[] = []
+    for (const [k, p] of parcels.entries()) {
+      const [fo] = await owner`insert into fulfillment_order (id, store_id, order_id, location_id, position, status, held_at, hold_reason, hold_code, held_by, delivery_estimate)
+        values (gen_random_uuid(), ${storeId}, ${id}, ${loc?.id}, ${k + 1}, ${p.status}, ${p.held ? new Date(Date.now() - day) : null}, ${p.held ? 'Waiting for the customer' : null}, ${p.held ? 'customer' : null}, ${p.held ? 'Parity' : null}, ${owner.json({ earliest: '2026-12-28', latest: '2026-12-30' })}) returning id`
+      ids.push(fo?.id as string)
+      for (const l of lines)
+        await owner`insert into fulfillment_order_line (id, store_id, fulfillment_order_id, order_line_id, quantity, fulfilled_quantity) values (gen_random_uuid(), ${storeId}, ${fo?.id}, ${l.id}, ${l.quantity}, ${p.packed ? l.quantity : 0})`
+    }
+    return { id, parcels: ids }
+  }
+  const held = await parcelOrder({}, [{ status: 'open', packed: false, held: true }, { status: 'cancelled', packed: false }])
+  cases.push(['held parcel + cancelled parcel', held.id])
+  const packed = await parcelOrder({}, [{ status: 'fulfilled', packed: true }])
+  cases.push(['packed, no tracking', packed.id])
+
+  const booked = await parcelOrder({ shipping: { delivery: { parcels: [{ locationId: loc?.id, courier: 'delhivery' }] } } }, [{ status: 'fulfilled', packed: true }])
+  const [pk] = await owner`insert into shipment_pickup (id, store_id, provider, scheduled_for, time_from, status) values (gen_random_uuid(), ${storeId}, 'delhivery', (now() - interval '2 days')::date, '10:00', 'scheduled') returning id`
+  made.pickups.push(pk?.id as string)
+  const [sh] = await owner`insert into shipment (id, store_id, order_id, fulfillment_order_id, provider, waybill, status, label_url, pickup_id, courier_charge_paise, insurance_paise, weight_grams, charged_weight_grams, booked_charge_paise, billed_charge_paise)
+    values (gen_random_uuid(), ${storeId}, ${booked.id}, ${booked.parcels[0]}, 'delhivery', 'PARITY-AWB-1', 'created', 'https://track.delhivery.com/api/p/packing_slip?wbns=1', ${pk?.id}, 8000, 1500, 500, 1000, 8000, 9500) returning id`
+  await owner`insert into courier_order (id, store_id, order_id, provider, status, error) values
+    (gen_random_uuid(), ${storeId}, ${booked.id}, 'shiprocket', 'failed', 'Pincode not serviceable'), (gen_random_uuid(), ${storeId}, ${booked.id}, 'delhivery', 'pushed', null)`
+  const rider = await clone({})
+  await owner`insert into shipment_shared_order (id, store_id, shipment_id, order_id) values (gen_random_uuid(), ${storeId}, ${sh?.id}, ${rider})`
+  cases.push(['booked + courier orders', booked.id])
+  cases.push(['same box as another order', rider])
+  for (const [label, id] of cases) await compare(`orders.get fixture ${label}`, 'orders.get', { id }, who)
+
+  for (const provider of ['delhivery', 'rapidshyp', 'shiprocket', 'fake', 'Blue Dart', 'fedex'])
+    for (const status of ['created', 'picked_up', 'in_transit', 'delivered', 'rto', 'cancelled']) {
+      await owner`update shipment set provider = ${provider}, status = ${status}, label_url = ${provider === 'fake' ? null : 'https://example.test/label.pdf'}, pickup_id = ${status === 'created' && provider !== 'fake' ? pk?.id : null} where id = ${sh?.id}`
+      await compare(`orders.get shipment ${provider} ${status}`, 'orders.get', { id: booked.id }, who)
+    }
+
+  const split = await parcelOrder({}, [{ status: 'open', packed: false }, { status: 'on_hold', packed: false }])
+  await compareFallback('orders.get split parcels (TS)', 'orders.get', { id: split.id }, who, 'ships in parts')
+  const foreign = await clone({})
+  await owner`insert into payment (id, store_id, order_id, provider, provider_ref, amount_paise, status, currency) values (gen_random_uuid(), ${storeId}, ${foreign}, 'stripe', 'pi_PARITY', 5000, 'captured', 'USD')`
+  await compareFallback('orders.get foreign payment (TS)', 'orders.get', { id: foreign }, who, 'foreign-currency')
+}
+
 try {
   await main()
 } finally {

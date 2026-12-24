@@ -4,7 +4,7 @@
  *   cd packages/api && bun ../../apps/api-rs/tools/cols.ts customer product
  */
 import { join } from 'node:path'
-import * as schema from '../../../packages/db/src/schema'
+import * as schema from '../../../packages/db/src/index'
 
 const API_DIR = join(import.meta.dir, '../../../packages/api')
 const { getTableColumns } = await import(Bun.resolveSync('drizzle-orm', API_DIR))
