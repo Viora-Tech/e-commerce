@@ -249,6 +249,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a"
 
 [[package]]
+name = "commerce-rules"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "icu_collator",
+ "serde_json",
+ "tokio-postgres",
+ "uuid",
+]
+
+[[package]]
 name = "const-oid"
 version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1335,6 +1346,7 @@ dependencies = [
  "bytes",
  "chrono",
  "chrono-tz",
+ "commerce-rules",
  "deadpool-postgres",
  "form_urlencoded",
  "futures-util",
