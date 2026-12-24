@@ -1,0 +1,138 @@
+# Worker jobs: inventory and Rust port status
+
+Source: `apps/worker/src/index.ts` and the files it calls, read 24 Dec 2026. Core functions live
+in `packages/core/src/...` unless a path says otherwise. "unsure" means not followed all the way down.
+
+Status values:
+- **Rust ✅**: ported, and the parity harness shows the same DB rows, result, jobs and outgoing requests as TS.
+- **TS**: not ported yet.
+- **TS (keep)**: should stay on TS for now (the reason is in the row).
+
+None of the ported jobs runs in Rust on the live shop. A job moves only when its name is in
+`RUST_WORKER_JOBS` on both workers (see [plan.md](plan.md)), and nothing in deploy sets it.
+
+## Classes
+
+- **A**: only DB work, or DB work plus adding jobs to a queue. Port first.
+- **B**: sends messages (email/WhatsApp/push). Needs the React Email output; see "Message rendering" below.
+- **C**: calls a courier, payment gateway or other outside API (faked in tests).
+- **D**: heavy CPU or memory work (sharp, ffmpeg, Chromium, AI calls, whole-store export).
+- **E**: domains and infrastructure (DNS, Cloudflare, Dokploy, TLS).
+
+## Ranked by weight and risk
+
+Heaviest on memory/CPU (the reason for the Rust move), most to least:
+1. `media-process` (sharp: AVIF/WebP), `media-video` (ffmpeg), `theme-screenshot` (Chromium) are class D.
+   Their memory sits in native libraries and child processes, not in the JS heap, so Rust saves little there.
+   Moving them out of the main worker container would help more than rewriting them.
+2. `store-export` (reads the whole store), the AI jobs (`ai-bulk-write`, `review-summaries`, `inbox-ai-reply`,
+   `purchase-documents`), `notifications` / `marketing-send` (React Email rendering), `home-cards` (heavy reads).
+3. Everything else is light: one lister query plus small per-store queries.
+
+Riskiest (money, order state, customer messages):
+`unpaid-order-expiry`, `preorder-balance`, `refund-sync`, `billing-sweep`, `store-credit-expiry`,
+`affiliate-commissions`, `rollouts-tick`, `outbox-relay`, `notifications`, `marketing-send`,
+`order-push`, `shipping-tracker`.
+
+## Table 1: scheduled sweeps (queue `{system}-sweeps`, payload `{}`)
+
+| # | name | schedule | weight | risk | class | status |
+|---|---|---|---|---|---|---|
+| 1 | shipping-tracker | 1 h | med | high (order status) | C | TS |
+| 2 | order-push | 5 min | med | high (books courier orders) | C | TS |
+| 3 | unpaid-order-expiry | 1 min | med | high (money, cancels) | C | TS |
+| 4 | preorder-balance | 1 min | low | high | C | TS |
+| 5 | store-credit-expiry | 1 h | low | high (customer ledger) | A | **Rust ✅** |
+| 6 | emails-stopped | 1 h | low | med | B | TS |
+| 7 | payment-fees | 30 min | low | med | C | TS |
+| 8 | courier-charges | 1 h | low | med | C | TS |
+| 9 | refund-sync | 24 h | low | high | C | TS |
+| 10 | domain-verify | 2 min | low | high | E | TS (keep) |
+| 11 | domain-certificate | 1 min | low | high | E | TS (keep) |
+| 12 | sender-email-verify | 5 min | low | med | E | TS |
+| 13 | marketing-tick | 30 s | med | high | B | TS |
+| 14 | automations-tick | 30 s | low | med | A (engine) | TS |
+| 15 | import-snapshot-cleanup | 1 h | low | low | A/D | TS |
+| 16 | review-requests | 10 min | low | med | B (enqueue only) | TS |
+| 17 | review-summaries | 15 min | med | low | D (AI) | TS |
+| 18 | cart-suggestions | 15 min | low | low | A (enqueue) | TS |
+| 19 | affiliate-commissions | 1 h | low | high (payouts, TDS) | A | TS |
+| 20 | loyalty-points | 1 h | low | high | B | TS |
+| 21 | member-daily-summary | 10 min | low | med | B | TS |
+| 22 | inbox-chat-emails | 2 min | low | med | B | TS |
+| 23 | member-reports | 10 min | med | low | B | TS |
+| 24 | home-cards | 1 h | med | low | A | TS |
+| 25 | search-console-sweep | 1 h | low | low | A (enqueue) | TS |
+| 26 | social-due-posts | 1 min | low | med | A (enqueue) | TS |
+| 27 | social-routines | 15 min | low | low | A/D | TS |
+| 28 | seo-weekly-email | 10 min | low | low | B | TS |
+| 29 | indexnow | 5 min, production only | low | low | C | **Rust ✅** |
+| 30 | billing-sweep | 1 h | med | high (charges merchants) | C | TS |
+| 31 | automations-prune | 24 h | low | low | A | **Rust ✅** |
+| 32 | pixels-prune | 24 h | low | low | A | **Rust ✅** |
+| 33 | api-activity-prune | 24 h | low | low | A | **Rust ✅** |
+| 34 | store-activity-prune | 24 h | low | low | A | **Rust ✅** |
+| 35 | shopify-token-sweep | 24 h | low | med | C | TS |
+| 36 | whatsapp-app-sync | 10 min | low | med | C | TS |
+| 37 | retention-prune | cron `30 3 * * *` Asia/Kolkata | low | med (deletes carts) | A | **Rust ✅** |
+| 38 | rollouts-tick | 1 min | low | high (live prices/themes) | A (complex) | TS |
+| 39 | fx-rates | cron `30 21 * * *` Asia/Kolkata + once at boot | low | low | C | TS |
+| 40 | media-video-backfill | 1 h | low | low | A (enqueue) | **Rust ✅** |
+| 41 | bug-report-sync | 15 min | low | low | C | TS |
+
+Details per sweep (function, tables, outside calls, jobs added) are in the inventory notes kept
+with the port: what each ported job does is written at the top of its Rust file in `src/jobs/`.
+
+## Table 2: queue workers (their own BullMQ queues)
+
+| name | queue | weight | risk | class | status |
+|---|---|---|---|---|---|
+| heartbeat | `{system}-heartbeat` (every 60 s) | low | low | A | TS |
+| outbox-relay | `{outbox}-relay` (every 5 s + nudges) | low | high (fan-out of every side effect) | A (router) | TS |
+| notifications | `{notifications}-send` | low/med | high | B | TS (keep) |
+| app-events | `{apps}-events` | varies | high | C (plugin host) | TS (keep) |
+| app-jobs | `{apps}-jobs` | varies | high | C/D (plugin host) | TS (keep) |
+| domain-route | `{domains}-route` | low | high | E | TS (keep) |
+| marketing-send | `{marketing}-send` | med | high | B | TS (keep) |
+| automations-trigger | `{automations}-trigger` | low | med | B/A | TS |
+| automations-step | `{automations}-step` | low | high | B/C | TS |
+| pixels-order | `{pixels}-order` | low | med | A/B | TS |
+| pixels-send | `{pixels}-send` | low | med | C | TS |
+| back-in-stock | `{back-in-stock}-restock` | low | high | B | TS |
+| media-process | `{media}-process` | **high** (sharp) | med | D | TS (keep) |
+| media-video | `{media}-video` | **high** (ffmpeg) | low | D | TS (keep) |
+| store-export | `{store}-export` | high | med | D | TS |
+| theme-screenshot | `{themes}-screenshot` | **high** (Chromium) | low | D | TS (keep) |
+| ai-bulk-write | `{ai}-bulk-write` | med | med | D | TS |
+| inbox-ai-reply | `{inbox}-ai-reply` | med | med | D | TS |
+| inbox-whatsapp-send | `{inbox}-whatsapp-send` | low | high | B | TS |
+| purchase-documents | `{ai}-purchase-documents` | med | low | D | TS |
+| channel-sync | `{channels}-sync` (6 h / 24 h schedulers) | med | med | C | TS |
+| push | `{push}-send` | low | med | B | TS |
+| mobile-push | `{push}-mobile` | low | med | B | TS |
+
+Also inside the worker process, not BullMQ: the Hono webhook server (payments, shipments, SES
+feedback, Meta/Shopify/GitHub), `edge-purge.ts` (Postgres LISTEN → Cloudflare purge),
+`storefront-warmup.ts`, `memory-guard.ts`, and `trimFinishedJobs` at boot. All stay on TS for now.
+
+## Message rendering (class B): decision
+
+Emails are React Email templates (`packages/notifications`, `renderEmail`), wrapped with each
+store's saved design and branding (`withEmailDesigns`, `withEmailBrand`), then sent through SES
+(SESv2) or a plugin channel. WhatsApp goes to the Graph API v26.0. Each send writes one
+`notification` row per channel (`core/notifications/deliver.ts`).
+
+**Decision: do not port the templates to Rust.** When a class B job moves, the Rust job does the
+DB work and calls a small TS render step for the email HTML/text (a local HTTP endpoint or a
+Bun child process that runs `renderEmail` with the same data), then sends the request itself.
+Reasons: there are dozens of composers and shared blocks plus per-store saved designs; a Rust copy
+would drift from the admin previews the owner checks; and rendering is not where the memory goes.
+Parity for these jobs would compare the exact SES/Graph request bodies against fake HTTP servers.
+None is ported yet, so this has not been built.
+
+## Migrations
+
+The worker does **not** run migrations (the brief assumed it did). A one-shot `migrate` service in
+`deploy/docker-compose.prod.yml` (lines 262-275, `bun run packages/db/src/migrate.ts`) runs them,
+and every app waits for it. A comment in the disabled `.github/workflows/release.yml` still says
+"worker first: it runs migrations"; that comment is out of date.
