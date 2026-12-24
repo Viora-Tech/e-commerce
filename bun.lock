@@ -675,6 +675,16 @@
         "react-dom": "^19.0.0",
       },
     },
+    "packages/editor-core": {
+      "name": "@commerce/editor-core",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@commerce/config": "workspace:*",
+        "@types/node": "^22.20.4",
+        "typescript": "~5.9.3",
+        "vitest": "^4.1.11",
+      },
+    },
     "packages/invoices": {
       "name": "@commerce/invoices",
       "version": "0.0.0",
@@ -1527,6 +1537,16 @@
         "vitest": "^4.1.11",
       },
     },
+    "packages/theme-format": {
+      "name": "@commerce/theme-format",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@commerce/config": "workspace:*",
+        "@types/node": "^22.20.4",
+        "typescript": "~5.9.3",
+        "vitest": "^4.1.11",
+      },
+    },
     "packages/ui": {
       "name": "@commerce/ui",
       "version": "0.0.0",
@@ -1879,6 +1899,8 @@
 
     "@commerce/editor": ["@commerce/editor@workspace:packages/editor"],
 
+    "@commerce/editor-core": ["@commerce/editor-core@workspace:packages/editor-core"],
+
     "@commerce/invoices": ["@commerce/invoices@workspace:packages/invoices"],
 
     "@commerce/merchant": ["@commerce/merchant@workspace:apps/merchant"],
@@ -1984,6 +2006,8 @@
     "@commerce/storefront": ["@commerce/storefront@workspace:apps/storefront"],
 
     "@commerce/storefront-hono": ["@commerce/storefront-hono@workspace:apps/storefront-hono"],
+
+    "@commerce/theme-format": ["@commerce/theme-format@workspace:packages/theme-format"],
 
     "@commerce/ui": ["@commerce/ui@workspace:packages/ui"],
 
