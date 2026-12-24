@@ -1284,6 +1284,7 @@ TABLES = {
         ("store", f"select id, preferences from store where id in {RO_STORES} order by id"),
     ],
     "outbox-routes": [],
+    "queue-limits": [],
     "outbox-relay": [("outbox_event", "select id, store_id, type, dispatched_at, attempts, last_error from outbox_event order by id")],
     "cart-suggestions": CART_TABLES,
     "cart-suggestions:off": CART_TABLES,
@@ -1366,6 +1367,14 @@ def main():
             kept = open(os.path.join(HERE, "..", "..", "src", "jobs", "outbox_relay", "routes.json"), encoding="utf-8").read()
             ok = now_.returncode == 0 and json.loads(now_.stdout.decode()) == json.loads(kept)
             print(f"{'SAME' if ok else 'DIFF'} outbox-routes: routes.json {'matches' if ok else 'differs from'} tools/outbox/consts.ts")
+            failed += 0 if ok else 1
+            continue
+        if sweep == "queue-limits":
+            # The per-store fairness limits in worker-rs are still packages/queue's QUEUE_LIMITS.
+            now_ = subprocess.run([shutil.which("bun") or "bun", os.path.join(HERE, "..", "queue-limits.ts")], cwd=ROOT, capture_output=True)
+            kept = open(os.path.join(HERE, "..", "..", "src", "bull", "queue_limits.json"), encoding="utf-8").read()
+            ok = now_.returncode == 0 and json.loads(now_.stdout.decode()) == json.loads(kept)
+            print(f"{'SAME' if ok else 'DIFF'} queue-limits: queue_limits.json {'matches' if ok else 'differs from'} tools/queue-limits.ts")
             failed += 0 if ok else 1
             continue
         for db in DBS.values():

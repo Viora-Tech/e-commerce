@@ -154,8 +154,10 @@ fn flat(fields: Vec<(String, String)>) -> P {
     P::Arr(fields.into_iter().flat_map(|(k, v)| [P::Str(k), P::Str(v)]).collect())
 }
 
-/// `moveToDelayed` for a retry with backoff (attempt counted), `fetchNext = 0`.
-pub async fn move_to_delayed(conn: &mut MultiplexedConnection, q: &Keys, job_id: &str, token: &str, delay: i64, fields: Vec<(String, String)>) -> redis::RedisResult<Value> {
+/// `moveToDelayed`, `fetchNext = 0`: a retry with backoff (attempt counted, fields updated), or
+/// with `skip_attempt` a job a full store puts back (`job.moveToDelayed(ts, token)`: no fields,
+/// sent as the empty string ioredis makes of `undefined`).
+pub async fn move_to_delayed(conn: &mut MultiplexedConnection, q: &Keys, job_id: &str, token: &str, delay: i64, fields: Vec<(String, String)>, skip_attempt: bool) -> redis::RedisResult<Value> {
     let mut keys: Vec<String> = ["marker", "active", "prioritized", "delayed"].iter().map(|t| q.k(t)).collect();
     keys.push(q.k(job_id));
     keys.extend(["events", "meta", "stalled", "wait", "limiter", "paused", "pc"].iter().map(|t| q.k(t)));
@@ -165,8 +167,8 @@ pub async fn move_to_delayed(conn: &mut MultiplexedConnection, q: &Keys, job_id:
         A::S(job_id.to_string()),
         A::S(token.to_string()),
         A::I(delay),
-        A::S("0".into()),
-        A::B(pack(&flat(fields))),
+        A::S(if skip_attempt { "1" } else { "0" }.into()),
+        if fields.is_empty() { A::S(String::new()) } else { A::B(pack(&flat(fields))) },
         A::I(0),
         A::S(String::new()),
     ];

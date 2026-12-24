@@ -16,10 +16,19 @@ its name is in `RUST_WORKER_JOBS` on both workers, and deploy does not set it.
 - **rollouts-tick**: start, end and fail rollouts (theme publish + versions, checkout branding,
   discount and catalog changes).
 - **Order messages** with their own data: return / exchange / claim messages, refund issued,
-  shipping update (with the old waybill), COD confirm link (WhatsApp first, else email).
+  shipping update (with the old waybill), COD confirm link (WhatsApp first, else email), balance
+  asks (deposit and edit balances, pay-by date), draft invoices (reminder flag), transfer
+  requested, and the merchant's unpaid-cancel notice. Every order template is now ported; only
+  stores with the Affiliates or GST invoices app are refused (plugin-host extras).
+- **Per-store fairness** in the Rust BullMQ worker (`src/bull/fair.rs`): the same
+  `fair:<queue>:<storeId>` leases as `fairProcessor`, put-back without using an attempt, lease
+  renewal, `QUEUE_LIMITS` copied as `queue_limits.json` with a drift check. Tested with
+  `tools/fair-harness.ts` (TS vs Rust identical; a TS and a Rust worker sharing a queue keep the
+  cap). No queue consumer is switched over.
 
 ## Parity
-Full run on 25 Dec: 76 cases, all same (sweeps, 14 deliveries, 26 order messages, 5 restocks, the
+Notify cases: 39, all same (13 more after the full run below: balance, draft invoice, transfer,
+unpaid-cancel notice). `queue-limits` case: same. Full run on 25 Dec: 76 cases, all same (sweeps, 14 deliveries, 26 order messages, 5 restocks, the
 cart-suggestions cases, outbox relay + routes, rollouts-tick). The `indexnow` case once showed a
 difference from a cursor left in Redis by an earlier case; its setup now clears every fixture
 store's IndexNow keys, and it is same again.
@@ -29,9 +38,8 @@ store's IndexNow keys, and it is same again.
 emails hang. Not fixed in TS; the harness compares against the intended behaviour.
 
 ## Still TS / left
-- Per-store fairness and the queue-level move, so the notifications and back-in-stock consumers
-  can run in Rust: design note in `apps/worker-rs/docs/plan.md` (about a day, then the move).
-- Order messages still refused: balance asks, draft invoice, transfer requested, unpaid-cancel
-  notice (half a day); Affiliates / GST invoices email extras (a day or more).
+- The queue-level move, so the notifications and back-in-stock consumers can run in Rust (about
+  a day; fairness is ready).
+- Affiliates / GST invoices email extras on order messages (a day or more).
 - Outbox relay for the platform sales store (billing side effects; half a day to a day).
 - automations-tick, loyalty-points, class C polls: see plan.md.

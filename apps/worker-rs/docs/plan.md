@@ -25,8 +25,9 @@ Queue-level moves for the other queues (notifications etc.) are not built. The i
   with fixed/exponential backoff, delayed jobs, unrecoverable errors, removeOnComplete/removeOnFail,
   stalled-job recovery every 30 s, job schedulers (`every` and cron `pattern` with time zone), and
   adding standard, delayed and prioritized jobs.
-  Not built (no sweep needs them): rate limiter, legacy repeatable jobs, parent/child flows,
-  per-store fairness (`fairProcessor`).
+  Per-store fairness (`src/bull/fair.rs`, `WorkerOpts::fair`) is built and tested, but no queue
+  consumer uses it yet. Not built (no sweep needs them): rate limiter, legacy repeatable jobs,
+  parent/child flows.
 - `src/db.rs`: deadpool + tokio-postgres pool and `with_store` (a transaction with
   `set_config('app.store_id', ..)` for RLS). It is the same pattern as `apps/storefront-rs`;
   move both into one shared crate later.
@@ -62,6 +63,13 @@ Queue-level moves for the other queues (notifications etc.) are not built. The i
   messages). 25 Dec: see the full-run line in the handoff note (cart-suggestions with its facts,
   back-in-stock restocks, outbox relay and its routes check, rollouts-tick, 12 more order messages).
 
+- `bun apps/worker-rs/tools/fair-harness.ts <worker-rs.exe>`: per-store fairness. Two stores'
+  jobs and platform jobs through a TS `fairProcessor` worker and through Rust (one job per store
+  at a time, concurrency 3): same counts and attempts (a job put back keeps its attempts), each
+  store never ran two at once, the second store was not stuck behind the busy one, no `fair:`
+  keys left. Then one TS and one Rust worker on one queue: the cap held across both. Identical
+  (25 Dec); queue-harness still identical after the `moveToDelayed` change.
+
 - `bun apps/worker-rs/tools/e2e.ts <worker-rs.exe>`: the TS `scheduleSweeps` puts schedulers on
   `{system}-sweeps-rs`, `worker-rs run` runs them, a job not on the list answers `{unknown:1}`, the
   shared queue is untouched, and the heartbeat job hash from Rust equals the one from TS. Passes.
@@ -76,8 +84,9 @@ review-requests, order messages (data prep), home-cards.
 Done on 25 Dec: cart-suggestions (shared buy-rule crate), back-in-stock job body, outbox relay,
 rollouts-tick, return / claim / refund / shipping-update / COD-confirm order messages.
 
-1. Per-store fairness in `src/bull` (design below, about a day with the harness), then the
-   queue-level move, so the notifications and back-in-stock consumers can run in Rust.
+1. The queue-level move (per-store fairness is built, 25 Dec), then the notifications and
+   back-in-stock consumers in Rust: a `queue:<name>` entry, TS starting that Worker paused, Rust
+   starting it with `fair::queue_limits` (about a day with an e2e test). Only when the owner asks.
 2. automations-tick with the workflow engine (several days).
 3. The Affiliates / GST invoices email extras for order messages (they run in the TS plugin
    host; a day or more). Every order template itself is ported (25 Dec).
@@ -91,7 +100,11 @@ rollouts-tick, return / claim / refund / shipping-update / COD-confirm order mes
 
 ## Design note: per-store fairness (`fairProcessor`) in Rust
 
-Not built yet; no switch-over. What TS does (packages/queue/src/fair.ts), and how Rust will
+Built on 25 Dec as below (`src/bull/fair.rs`, `tools/fair-harness.ts`, `queue_limits.json` with
+the `queue-limits` parity case). Two choices made while building: the check runs inside
+`Worker::process` (not a processor wrapper), because putting a job back needs its lock token,
+and "delayed" is a plain early return there instead of a `JobError::Delayed` arm. No queue
+consumer is switched over. What TS does (packages/queue/src/fair.ts), and how Rust will
 match it so both workers can share one queue during a move:
 
 - **Slots.** A Redis sorted set per queue and store, `fair:<queue>:<storeId>`, one member per

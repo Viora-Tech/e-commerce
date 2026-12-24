@@ -7,7 +7,11 @@
 //! Differences from the Node worker, on purpose and harmless to the lifecycle: it never fetches
 //! the next job inside `moveToFinished` (`fetchNext = 0`, what Node does while closing), and it
 //! has no rate limiter or sandboxed processors (no Koomerce queue uses them).
+//!
+//! Per-store fairness (`WorkerOpts::fair`, see `fair.rs`) runs here rather than in a processor
+//! wrapper, because putting a job back needs its lock token.
 
+use super::fair::{self, FairOpts};
 use super::job::{next_job, Job};
 use super::pack::P;
 use super::scripts::{self, Finish, LockOpts};
@@ -46,6 +50,8 @@ pub struct WorkerOpts {
     pub keep_completed: P,
     pub keep_failed: P,
     pub name: Option<String>,
+    /// Per-store fairness (`fairProcessor`); None runs every job without a slot.
+    pub fair: Option<FairOpts>,
 }
 
 impl Default for WorkerOpts {
@@ -60,6 +66,7 @@ impl Default for WorkerOpts {
             keep_completed: P::map(vec![("count", P::n(100)), ("age", P::n(86_400))]),
             keep_failed: P::map(vec![("count", P::n(1000)), ("age", P::n(14 * 86_400))]),
             name: None,
+            fair: None,
         }
     }
 }
@@ -207,6 +214,44 @@ impl Worker {
             }
             return;
         }
+        // Per-store fairness: a slot for the job's store, or back to delayed for a short wait
+        // (no attempt used). Jobs without a `storeId` (platform sweeps) run without one.
+        let mut slot: Option<(String, String, tokio::task::JoinHandle<()>)> = None;
+        if let (Some(f), Some(store)) = (&self.opts.fair, job.store_id().filter(|s| !s.is_empty())) {
+            let key = fair::key(&self.keys.name, store);
+            // Unique per attempt: a retried job never shares a slot with its own dead attempt.
+            let holder = format!("{}:{}", job.id, token);
+            let mut conn = self.conn.clone();
+            match fair::acquire(&mut conn, &key, &holder, f.cap(), f.lease_ms, now_ms()).await {
+                Ok(true) => {
+                    let (me, k, h, lease) = (self.clone(), key.clone(), holder.clone(), f.lease_ms);
+                    let every = Duration::from_millis(f.renew_every_ms() as u64);
+                    let renew = tokio::spawn(async move {
+                        loop {
+                            tokio::time::sleep(every).await;
+                            let mut c = me.conn.clone();
+                            let _ = fair::renew(&mut c, &k, &h, lease, now_ms()).await;
+                        }
+                    });
+                    slot = Some((key, holder, renew));
+                }
+                Ok(false) => {
+                    let wait = f.backoff_ms();
+                    if let Err(e) = scripts::move_to_delayed(&mut conn, &self.keys, &job.id, &token, wait, vec![], true).await {
+                        eprintln!("worker-rs: {} could not defer job {}: {e}", self.keys.name, job.id);
+                    }
+                    return;
+                }
+                Err(e) => {
+                    // TS: the error escapes the processor, so the job fails (an attempt used).
+                    eprintln!("{} {} {} failed: {e}", self.keys.name, job.name, job.id);
+                    if let Err(e) = self.fail(&mut conn, &job, &token, e.to_string(), false).await {
+                        eprintln!("worker-rs: {} could not finish job {}: {e}", self.keys.name, job.id);
+                    }
+                    return;
+                }
+            }
+        }
         // Lock renewal while the job runs.
         let renew = {
             let me = self.clone();
@@ -233,6 +278,11 @@ impl Worker {
         renew.abort();
         let ms = started.elapsed().as_millis();
         let mut conn = self.conn.clone();
+        // `finally`: the slot goes back before the job is finished, as in TS.
+        if let Some((key, holder, renew)) = slot {
+            renew.abort();
+            let _ = fair::release(&mut conn, &key, &holder).await;
+        }
         let out = match result {
             Ok(value) => {
                 println!("{} {} {} completed {ms}ms", self.keys.name, job.name, job.id);
@@ -270,7 +320,7 @@ impl Worker {
         if !unrecoverable && ((job.attempts_made + 1) as f64) < attempts {
             let delay = backoff_delay(job.opts.get("backoff"), job.attempts_made + 1);
             if delay > 0 {
-                return scripts::move_to_delayed(conn, &self.keys, &job.id, token, delay, fields).await;
+                return scripts::move_to_delayed(conn, &self.keys, &job.id, token, delay, fields, false).await;
             }
             let lifo = job.opts.get("lifo").and_then(|v| v.as_bool()).unwrap_or(false);
             return scripts::retry_job(conn, &self.keys, &job.id, token, lifo, fields).await;

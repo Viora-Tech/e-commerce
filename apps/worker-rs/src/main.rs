@@ -146,6 +146,17 @@ async fn main() -> anyhow::Result<()> {
             if let Some(v) = env("MAX_STALLED_COUNT").and_then(|v| v.parse().ok()) {
                 opts.max_stalled_count = v;
             }
+            // The fairness test (tools/fair-harness.ts) turns per-store slots on.
+            if let Some(per_store) = env("FAIR_PER_STORE").and_then(|v| v.parse().ok()) {
+                let mut f = bull::fair::FairOpts::per_store(per_store);
+                if let Some(v) = env("FAIR_LEASE_MS").and_then(|v| v.parse().ok()) {
+                    f.lease_ms = v;
+                }
+                if let Some(v) = env("FAIR_RETRY_MS").and_then(|v| v.parse().ok()) {
+                    f.retry_delay_ms = v;
+                }
+                opts.fair = Some(f);
+            }
             let worker = Worker::new(&client, &prefix, queue, opts, test_processor()).await?;
             serve(worker).await
         }
@@ -209,6 +220,7 @@ async fn shutdown_signal() {
 fn test_processor() -> Processor {
     Arc::new(|job: Job| {
         async move {
+            let started = bull::now_ms();
             let sleep = job.data.get("sleepMs").and_then(Json::as_u64).unwrap_or(0);
             if sleep > 0 {
                 tokio::time::sleep(std::time::Duration::from_millis(sleep)).await;
@@ -219,6 +231,11 @@ fn test_processor() -> Processor {
             let fail = job.data.get("failTimes").and_then(Json::as_i64).unwrap_or(0);
             if job.attempts_made < fail {
                 return Err(JobError::Fail(format!("fail on purpose {}", job.attempts_made + 1)));
+            }
+            // The fairness test times each run to measure how many of a store's jobs overlapped.
+            if job.data.get("timed").and_then(Json::as_bool).unwrap_or(false) {
+                let ended = bull::now_ms();
+                return Ok(json!({ "by": "rust", "name": job.name, "attempt": job.attempts_made + 1, "startedAt": started, "endedAt": ended }));
             }
             Ok(json!({ "by": "rust", "name": job.name, "attempt": job.attempts_made + 1 }))
         }

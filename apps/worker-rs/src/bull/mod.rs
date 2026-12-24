@@ -2,9 +2,11 @@
 //! bullmq by `tools/extract-lua.ts`, see `lua/manifest.json`) and the same arguments the Node
 //! `Worker` passes, so a job added by any TS `Queue` runs here with BullMQ's lifecycle: wait ->
 //! active (lock + renewals) -> completed / failed, retries with fixed or exponential backoff,
-//! delayed jobs, stalled-job recovery and job schedulers (`every` and cron `pattern`).
+//! delayed jobs, stalled-job recovery, job schedulers (`every` and cron `pattern`) and per-store
+//! fairness (`fair.rs`, packages/queue `fairProcessor`).
 
 pub mod cron;
+pub mod fair;
 pub mod job;
 pub mod pack;
 pub mod scripts;
