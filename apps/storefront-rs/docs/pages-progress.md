@@ -102,7 +102,7 @@ section prop. Hand-backs: `main-product:emi-network` (Snapmint or Razorpay ready
 their real URLs), `main-product:emi-staff` (Velocity on Sandbox keys, staff only),
 `main-product:emi-offers` (the app's Offers card; Rust hands back whenever one of its switches
 is on), `main-product:rust-emi-settings` (Rust only, settings Zod might refuse).
-Parity: `whole.py --products` **14/14** at the time, **17/17** with the reviews cases (+4: Cashfree card EMI; Velocity Pay in 4 with a fee +
+Parity: `whole.py --products` **14/14** at the time, **17/17** with the reviews cases, **23/23** with video and launch (+4: Cashfree card EMI; Velocity Pay in 4 with a fee +
 Cashfree + offers line on 12 variants; embed not under the price; EMI + quantity breaks),
 content pages **38/38**. Browser: the sheet opens, plan picks redraw, Buy posts
 `break-buy-now` with `pay: cashfree_emi`.
@@ -123,7 +123,22 @@ Left inside the box:
   summary, chips, cards with photos and photo viewer, "show more", the write form with photo
   upload and a submit action for plain pages, the per-shopper write state (signed in / bought),
   and its Tailwind rules as plain CSS: about 2 days per side.
-- Pre-order, launch date, video, custom markets price: still hand back on both sides.
+- Videos (25 Dec, both sides): play in place (their smaller copy), thumbnails show them, the
+  lightbox, share pictures and structured data take pictures only; the island maps slides to
+  lightbox pictures for zoom and variant reordering. 3 whole.py cases (tagged media rows).
+- Launch date ahead (25 Dec, both sides): "Launches <date>" (Node's en-IN words in India time),
+  a disabled "Launching in 3d 0h" button, no stock bar / UPI note / breaks cards / dispatch line;
+  the island counts down every 30 s and reloads at launch; EMI sheet "Not out yet". 3 whole.py
+  cases (launch days out so the countdown holds between the two fetches).
+- Pre-order: still hands back (`main-product:preorder`). Needs the resolved pre-order settings
+  and campaign terms per variant, the title badge, campaign badge and button colours (Tailwind
+  classes the plain page does not ship: hand back on colours at first), pre-order price, ship
+  date, deposit lines and the non-refundable check, the quantity cap, the note / "Available for
+  pre-order" line and the updates link, and the stock bar's pre-order mode. About 1.5 days per
+  side.
+- Markets price abroad: still hands back (`main-product:market`). Needs the market's rate and
+  rounding for every price in the box (variants, MRP, breaks tiers and add-ons), no tax note,
+  UPI or EMI abroad, and the not-sold-here state. About 1.5 days per side.
 
 ## Store SEO quick wins (25 Dec)
 
