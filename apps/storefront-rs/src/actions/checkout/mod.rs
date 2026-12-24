@@ -9,9 +9,11 @@
 //! Not here yet (in order): the delivery quote (Delivery options engine and zone rates, with the
 //! courier rate APIs faked as the TS tests fake them), payment fees, gift cards and store credit,
 //! then placing the order. See docs/actions-plan.md.
+pub mod delivery_db;
 pub mod gst;
 pub mod store_credit;
 pub mod summary;
+pub mod zone;
 
 use super::{db::write_tx, json_res, parse_json, visitor, Ctx};
 use crate::{text, AnyErr};
@@ -27,6 +29,7 @@ pub(super) async fn route(ctx: &Ctx, method: &str, action: &str, body: &[u8]) ->
         ("POST", "checkout/gift-card") => gift_card(ctx, body).await,
         ("POST", "checkout/summary") => Ok(summary_route(body)),
         ("POST", "checkout/store-credit") => store_credit_route(ctx).await,
+        ("POST", "checkout/delivery-facts") => delivery_facts(ctx, body).await,
         _ => return None,
     })
 }
@@ -193,4 +196,47 @@ async fn gift_card(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
         return refuse("not_allowed");
     }
     Ok(json_res(StatusCode::OK, &json!({ "ok": true, "card": { "code": raw, "lastCharacters": last, "balancePaise": balance } })))
+}
+
+/// `POST checkout/delivery-facts` `{pincode, stateCode, countryCode?}`: what `checkoutDelivery`
+/// reads before any courier is asked (the active Delivery options config with its version,
+/// the zone quote, the shipping policy, the cart's line keys, parcel and rule facts), for the
+/// parity harness and the quote route to come. `null` with no checkout cart.
+async fn delivery_facts(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
+    use super::zodish::J;
+    let b = parse_json(body).unwrap_or(Value::Null);
+    let Some(cart) = visitor::checkout_cart_id(&ctx.headers, &ctx.st.secret)? else { return Ok(json_res(StatusCode::OK, &Value::Null)) };
+    let to = zone::To {
+        pincode: b.get("pincode").and_then(Value::as_str).unwrap_or_default().to_string(),
+        state_code: b.get("stateCode").and_then(Value::as_str).map(String::from),
+        country_code: b.get("countryCode").and_then(Value::as_str).map(String::from),
+    };
+    let c = ctx.st.pool.get().await?;
+    let r: Result<J, AnyErr> = write_tx!(&c, ctx.store, ctx.catalog, |tx| async {
+        let config = delivery_db::active_delivery_config(tx).await?;
+        let zone = zone::quote_cart_shipping(tx, cart, &to).await?;
+        let settings = delivery_db::load_shipping_settings(tx).await?;
+        let lines = delivery_db::cart_line_keys(tx, cart).await?;
+        let parcel = delivery_db::cart_parcel_for(tx, &lines, &settings).await?;
+        let ids: Vec<uuid::Uuid> = lines.iter().map(|l| l.0).collect();
+        let items = delivery_db::cart_item_facts(tx, &ids).await?;
+        let mut o = J::obj();
+        o.set("config", config.unwrap_or(J::Null));
+        o.set("zone", zone.json);
+        o.set("policy", delivery_db::shipping_policy(&settings));
+        o.set("cartKey", zone.measure.map_or(J::Null, |m| J::Str(delivery_db::cart_key_of(&lines, m.0))));
+        o.set(
+            "lines",
+            J::Arr(lines.iter().map(|(v, q)| {
+                let mut l = J::obj();
+                l.set("variantId", J::Str(v.to_string()));
+                l.set("quantity", J::Num(*q as f64));
+                l
+            }).collect()),
+        );
+        o.set("parcel", parcel.to_j());
+        o.set("items", J::Arr(items));
+        Ok(o)
+    });
+    Ok(text(StatusCode::OK, "application/json", r?.stringify()))
 }

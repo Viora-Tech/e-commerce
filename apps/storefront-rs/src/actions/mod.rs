@@ -28,6 +28,7 @@ pub mod preorder;
 pub mod tier;
 pub mod visitor;
 pub mod webhooks;
+pub mod zodish;
 
 use crate::platform::forward::{self, Check};
 use crate::{market, text, AnyErr, AppState};
