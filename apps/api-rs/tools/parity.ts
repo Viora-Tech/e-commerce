@@ -352,7 +352,7 @@ async function customerChecks(who: Who, storeId: string) {
   for (const [i, [name, phone, index, state, gstin]] of rows.entries()) {
     const [r] = await owner`insert into customer (id, store_id, name, email, phone, phone_index, default_address, tags, gstin, accepts_sms, created_at)
       values (gen_random_uuid(), ${storeId}, ${name}, ${`p${i}@parity.test`}, ${phone}, ${index},
-        ${owner.json({ city: `City ${i}`, stateCode: state })}, ${['parity-cust', i % 2 ? 'odd' : 'even']}, ${gstin}, ${i % 2 === 0},
+        ${owner.json(i === 5 ? { city: `City ${i}`, stateCode: state, phone: '98765 43210' } : { city: `City ${i}`, stateCode: state })}, ${['parity-cust', i % 2 ? 'odd' : 'even']}, ${gstin}, ${i % 2 === 0},
         now() - ${`${i} days`}::interval) returning id`
     ids.push(r?.id as string)
   }
@@ -399,6 +399,14 @@ async function customerChecks(who: Who, storeId: string) {
   const want = { 'Parity Asha': '+91 98765 43210', 'Parity Old Key': '9811122233', 'parity v1': '9000000001', 'Parity Wrong': null, 'Parity Plain': '98100 00000', 'Parity None': null }
   const d = firstDiff(canon(want), canon(phones))
   results.push({ name: 'customers.list phones decrypted (v2, previous key, v1, wrong key, plain)', ok: !d, note: d ?? '' })
+  // customers.get: every customer of the store (fixtures included), and an unknown id.
+  const all = await owner`select id from customer where store_id = ${storeId} order by created_at`
+  for (const c of all) await compare(`customers.get ${String(c.id).slice(0, 8)}`, 'customers.get', { id: c.id }, who)
+  await compare('customers.get unknown', 'customers.get', { id: '01a291d0-7db4-7741-8351-91fff6736828' }, who)
+  await compare('customers.get bad id (falls back)', 'customers.get', { id: 'nope' }, who)
+  const none = await rsCall('customers.get', { id: ids[5] }, who)
+  const sug = (none as { body?: { json?: { phoneSuggestion?: { takenBy?: string } } } }).body?.json?.phoneSuggestion
+  results.push({ name: 'customers.get phone suggestion taken by the v2 customer', ok: sug?.takenBy === ids[0], note: JSON.stringify(sug) })
   return ids
 }
 

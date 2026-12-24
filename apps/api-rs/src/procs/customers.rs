@@ -2,7 +2,7 @@
 use super::{db_err, R};
 use crate::rpc::V;
 use crate::Ctx;
-use chrono::{Duration, FixedOffset, TimeZone, Utc};
+use chrono::{DateTime, Duration, FixedOffset, TimeZone, Utc};
 
 /// `startOfIstDay(now, daysAgo)`.
 fn ist_day_start(days_ago: i64) -> chrono::DateTime<Utc> {
@@ -320,4 +320,307 @@ pub async fn list(ctx: &Ctx<'_>, i: In) -> R<V> {
         );
     }
     Ok(V::obj().set("items", V::A(items)).set("total", total).build())
+}
+
+// ---- customers.get (getCustomer + listAddresses + suggestContactPhone) ----------------------
+
+/// The row as an object: `keys[i]` is column i's TS name.
+fn row_obj(r: &tokio_postgres::Row, keys: &[&str]) -> V {
+    V::O(keys.iter().enumerate().map(|(i, k)| (k.to_string(), cell(r, i))).collect())
+}
+
+/// `customer` columns in schema order (`tools/cols.ts customer`), phone_index left out as TS
+/// drops it; phone is decrypted separately.
+const CUSTOMER_COLS: &[(&str, &str)] = &[
+    ("id", "id"),
+    ("storeId", "store_id"),
+    ("email", "email"),
+    ("phone", "phone"),
+    ("phoneVerifiedAt", "phone_verified_at"),
+    ("name", "name"),
+    ("gstin", "gstin"),
+    ("businessName", "business_name"),
+    ("birthday", "birthday"),
+    ("defaultAddress", "default_address"),
+    ("tags", "tags"),
+    ("note", "note"),
+    ("acceptsMarketing", "accepts_marketing"),
+    ("acceptsWhatsapp", "accepts_whatsapp"),
+    ("acceptsSms", "accepts_sms"),
+    ("marketingConsentAt", "marketing_consent_at"),
+    ("marketingConsentSource", "marketing_consent_source"),
+    ("unsubscribedAt", "unsubscribed_at"),
+    ("anonymisedAt", "anonymised_at"),
+    ("mergedIntoId", "merged_into_id"),
+    ("companyId", "company_id"),
+    ("claimsBlockedAt", "claims_blocked_at"),
+    ("claimsBlockedBy", "claims_blocked_by"),
+    ("createdAt", "created_at"),
+    ("updatedAt", "updated_at"),
+];
+
+/// `normaliseMobile`: a 10-digit Indian mobile, or None.
+fn normalise_mobile(raw: &str) -> Option<String> {
+    let digits = crate::crypto::phone_digits(raw);
+    let local = if digits.len() == 12 && digits.starts_with("91") { &digits[2..] } else { &digits[..] };
+    let t = if local.len() == 11 && local.starts_with('0') { &local[1..] } else { local };
+    let ok = t.len() == 10 && matches!(t.as_bytes()[0], b'6'..=b'9');
+    ok.then(|| t.to_string())
+}
+
+/// `suggestContactPhone` (core customers/contact-phone.ts), for a customer whose phone is empty.
+async fn suggest_phone(ctx: &Ctx<'_>, id: uuid::Uuid, default_address: Option<&serde_json::Value>, secret: &str) -> R<V> {
+    let latest = ctx
+        .tx
+        .query_opt(
+            r#"select "order"."phone", "address"."phone" from "order"
+               left join "address" on "address"."id" = "order"."shipping_address_id"
+               where ("order"."customer_id" = $1 and "order"."status" <> 'draft')
+               order by "order"."placed_at" desc limit 1"#,
+            &[&id],
+        )
+        .await
+        .map_err(db_err)?;
+    let saved = ctx
+        .tx
+        .query_opt(
+            r#"select "phone" from "customer_address" where "customer_address"."customer_id" = $1
+               order by "customer_address"."is_default" desc, "customer_address"."updated_at" desc limit 1"#,
+            &[&id],
+        )
+        .await
+        .map_err(db_err)?;
+    let la: Option<String> = latest.as_ref().and_then(|r| r.get(0));
+    let ls: Option<String> = latest.as_ref().and_then(|r| r.get(1));
+    let sv: Option<String> = saved.as_ref().and_then(|r| r.get(0));
+    // `row.defaultAddress?.phone`: only a string is a candidate (`raw ? normaliseMobile(raw)`);
+    // anything else truthy would throw in TS, so leave it to TS.
+    let dp = match default_address.and_then(|d| d.get("phone")) {
+        None | Some(serde_json::Value::Null) => None,
+        Some(serde_json::Value::String(s)) => Some(s.clone()),
+        Some(serde_json::Value::Bool(false)) => None,
+        Some(_) => return Err(bad_input("defaultAddress.phone not text")),
+    };
+    let found = [(la, "order"), (ls, "order"), (sv, "address"), (dp, "address")]
+        .into_iter()
+        .find_map(|(raw, src)| raw.filter(|s| !s.is_empty()).and_then(|s| normalise_mobile(&s)).map(|p| (p, src)));
+    let Some((phone, source)) = found else { return Ok(V::Null) };
+    // `customerWithPhone(ctx, phone, secret, id)`: a 10-digit mobile is never "abroad".
+    let forms = vec![phone.clone(), format!("91{phone}")];
+    let idx: Vec<String> = forms.iter().map(|f| crate::crypto::phone_blind_index(f, secret)).collect();
+    let plain = vec![phone.clone(), format!("91{phone}"), format!("+91{phone}"), format!("+91 {phone}")];
+    let taken = ctx
+        .tx
+        .query_opt(
+            r#"select "id" from "customer" where ("customer"."id" <> $1 and ("customer"."phone_index" = any($2)
+                 or ("customer"."phone_index" is null and "customer"."phone" = any($3)))) limit 1"#,
+            &[&id, &idx, &plain],
+        )
+        .await
+        .map_err(db_err)?;
+    Ok(V::obj()
+        .set("phone", phone)
+        .set("source", source)
+        .set("takenBy", V::from(taken.map(|r| r.get::<_, uuid::Uuid>(0).to_string())))
+        .build())
+}
+
+pub async fn get(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let id_s = i.uuid("id")?;
+    let id = uuid::Uuid::parse_str(&id_s).map_err(|_| bad_input("id"))?;
+    let Some(secret) = ctx.keys.current.as_deref() else {
+        return Err(bad_input("no SETTINGS_SECRET"));
+    };
+    let cols: Vec<String> = CUSTOMER_COLS.iter().map(|(_, c)| format!(r#""{c}""#)).collect();
+    let Some(raw) = ctx
+        .tx
+        .query_opt(&format!(r#"select {} from "customer" where "customer"."id" = $1"#, cols.join(", ")), &[&id])
+        .await
+        .map_err(db_err)?
+    else {
+        return Ok(V::Null);
+    };
+    let phone = crate::crypto::decrypt_phone(raw.get(3), ctx.keys).map_err(bad_input)?;
+    let email: Option<String> = raw.get(2);
+    let company_id: Option<uuid::Uuid> = raw.get(20);
+    let default_address: Option<serde_json::Value> = raw.get(9);
+    let tx = ctx.tx;
+    let orders = tx
+        .query(
+            r#"select "id", "number", "status", "payment_status", "fulfillment_status", "payment_method", "total_paise", "placed_at", "is_test"
+               from "order" where ("order"."customer_id" = $1 and "order"."status" <> 'draft') order by "order"."placed_at" desc"#,
+            &[&id],
+        )
+        .await
+        .map_err(db_err)?;
+    // `row.email ?` : an empty email sends nothing.
+    let sent = match email.as_deref().filter(|e| !e.is_empty()) {
+        None => vec![],
+        Some(e) => tx
+            .query(
+                r#"select "id", "channel", "template", "status", "order_id", "created_at" from "notification"
+                   where "notification"."to" = $1 order by "notification"."created_at" desc limit $2"#,
+                &[&e, &50i64],
+            )
+            .await
+            .map_err(db_err)?,
+    };
+    let notes = tx
+        .query(
+            r#"select "id", "body", "author", "created_at" from "customer_note"
+               where "customer_note"."customer_id" = $1 order by "customer_note"."created_at" desc limit $2"#,
+            &[&id, &50i64],
+        )
+        .await
+        .map_err(db_err)?;
+    let cancels = tx
+        .query(
+            r#"select "order_note"."id", "order_note"."created_at", "order"."id", "order"."number", "order"."cancel_reason"
+               from "order_note" inner join "order" on "order"."id" = "order_note"."order_id"
+               where ("order"."customer_id" = $1 and "order"."status" = 'cancelled' and "order_note"."body" ilike 'Order cancelled.%')
+               order by "order_note"."created_at" desc limit $2"#,
+            &[&id, &30i64],
+        )
+        .await
+        .map_err(db_err)?;
+    let returns = tx
+        .query(
+            r#"select "return_request"."id", "return_request"."created_at", "order"."id", "order"."number", "return_request"."number", "return_request"."kind"
+               from "return_request" inner join "order" on "order"."id" = "return_request"."order_id"
+               where "order"."customer_id" = $1 order by "return_request"."created_at" desc limit $2"#,
+            &[&id, &30i64],
+        )
+        .await
+        .map_err(db_err)?;
+    let refunds = tx
+        .query(
+            r#"select "refund"."id", "refund"."created_at", "order"."id", "order"."number", "refund"."amount_paise"
+               from "refund" inner join "order" on "order"."id" = "refund"."order_id"
+               where ("order"."customer_id" = $1 and "refund"."status" <> 'failed')
+               order by "refund"."created_at" desc limit $2"#,
+            &[&id, &30i64],
+        )
+        .await
+        .map_err(db_err)?;
+    let company = match company_id {
+        None => V::Null,
+        Some(_) => match tx
+            .query_opt(
+                r#"select "company"."id", "company"."name", "company"."gstin" from "customer"
+                   inner join "company" on "company"."id" = "customer"."company_id" where "customer"."id" = $1"#,
+                &[&id],
+            )
+            .await
+            .map_err(db_err)?
+        {
+            Some(r) => row_obj(&r, &["id", "name", "gstin"]),
+            None => V::Null,
+        },
+    };
+    let spent: i32 = tx
+        .query_opt(&format!(r#"select {} from "customer" "c" where "c"."id" = $1"#, SPENT), &[&id])
+        .await
+        .map_err(db_err)?
+        .map(|r| r.get(0))
+        .unwrap_or(0);
+
+    // Order events: cancels, returns, refunds, then a stable sort by time, newest first.
+    let mut events: Vec<(DateTime<Utc>, V)> = Vec::new();
+    for r in &cancels {
+        events.push((
+            r.get(1),
+            V::obj()
+                .set("amountPaise", V::Null)
+                .set("returnNumber", V::Null)
+                .set("rto", false)
+                .set("reason", cell(r, 4))
+                .set("id", cell(r, 0))
+                .set("at", cell(r, 1))
+                .set("orderId", cell(r, 2))
+                .set("orderNumber", cell(r, 3))
+                .set("kind", "cancelled")
+                .build(),
+        ));
+    }
+    for r in &returns {
+        let kind: Option<String> = r.get(5);
+        events.push((
+            r.get(1),
+            V::obj()
+                .set("amountPaise", V::Null)
+                .set("returnNumber", cell(r, 4))
+                .set("rto", kind.as_deref() == Some("rto"))
+                .set("reason", V::Null)
+                .set("id", cell(r, 0))
+                .set("at", cell(r, 1))
+                .set("orderId", cell(r, 2))
+                .set("orderNumber", cell(r, 3))
+                .set("kind", "return")
+                .build(),
+        ));
+    }
+    for r in &refunds {
+        events.push((
+            r.get(1),
+            V::obj()
+                .set("amountPaise", cell(r, 4))
+                .set("returnNumber", V::Null)
+                .set("rto", false)
+                .set("reason", V::Null)
+                .set("id", cell(r, 0))
+                .set("at", cell(r, 1))
+                .set("orderId", cell(r, 2))
+                .set("orderNumber", cell(r, 3))
+                .set("kind", "refund")
+                .build(),
+        ));
+    }
+    // `b.at.getTime() - a.at.getTime()`: milliseconds, so times within one ms keep their order.
+    events.sort_by(|a, b| b.0.timestamp_millis().cmp(&a.0.timestamp_millis()));
+
+    let real: Vec<&tokio_postgres::Row> = orders.iter().filter(|o| !o.get::<_, bool>(8)).collect();
+    let live = real.iter().filter(|o| o.get::<_, String>(2) != "cancelled").count();
+    let average = if live > 0 { ((spent as f64) / (live as f64) + 0.5).floor() as i64 } else { 0 };
+    let order_keys = ["id", "number", "status", "paymentStatus", "fulfillmentStatus", "paymentMethod", "totalPaise", "placedAt", "isTest"];
+
+    let mut fields: Vec<(String, V)> = Vec::new();
+    for (i, (k, _)) in CUSTOMER_COLS.iter().enumerate() {
+        let v = if *k == "phone" { V::from(phone.clone()) } else { cell(&raw, i) };
+        fields.push((k.to_string(), v));
+    }
+    fields.push(("company".into(), company));
+    fields.push(("orders".into(), V::A(orders.iter().map(|r| row_obj(r, &order_keys)).collect())));
+    fields.push((
+        "notifications".into(),
+        V::A(sent.iter().map(|r| row_obj(r, &["id", "channel", "template", "status", "orderId", "createdAt"])).collect()),
+    ));
+    fields.push(("notes".into(), V::A(notes.iter().map(|r| row_obj(r, &["id", "body", "author", "createdAt"])).collect())));
+    fields.push(("orderEvents".into(), V::A(events.into_iter().map(|(_, v)| v).collect())));
+    fields.push((
+        "totals".into(),
+        V::obj()
+            .set("orderCount", real.len() as i64)
+            .set("spentPaise", spent)
+            .set("lastOrderAt", real.first().map(|r| cell(r, 7)).unwrap_or(V::Null))
+            .set("firstOrderAt", real.last().map(|r| cell(r, 7)).unwrap_or(V::Null))
+            .set("averagePaise", average)
+            .build(),
+    ));
+
+    let addresses = tx
+        .query(
+            r#"select "id", "name", "line1", "line2", "city", "state_code", "pincode", "phone", "label", "is_default", "is_default_billing", "business_name", "gstin"
+               from "customer_address" where "customer_address"."customer_id" = $1
+               order by "customer_address"."is_default" desc, "customer_address"."created_at" desc, "customer_address"."id" asc"#,
+            &[&id],
+        )
+        .await
+        .map_err(db_err)?;
+    let addr_keys = ["id", "name", "line1", "line2", "city", "stateCode", "pincode", "phone", "label", "isDefault", "isDefaultBilling", "businessName", "gstin"];
+    fields.push(("addresses".into(), V::A(addresses.iter().map(|r| row_obj(r, &addr_keys)).collect())));
+    let has_phone = phone.as_deref().map(|p| !p.is_empty()).unwrap_or(false);
+    let suggestion = if has_phone { V::Null } else { suggest_phone(ctx, id, default_address.as_ref(), secret).await? };
+    fields.push(("phoneSuggestion".into(), suggestion));
+    Ok(V::O(fields))
 }

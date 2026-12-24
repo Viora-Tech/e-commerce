@@ -49,6 +49,7 @@ pub const PORTED: &[(&str, Spec)] = &[
     ("customers.stats", read("customers.read")),
     ("customers.tags", read("customers.read")),
     ("customers.list", read("customers.read")),
+    ("customers.get", read("customers.read")),
     ("orders.addNote", write("orders.write")),
     ("orders.setTags", write("orders.write")),
 ];
@@ -74,6 +75,7 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
         "customers.stats" => customers::stats(ctx).await,
         "customers.tags" => customers::tags(ctx).await,
         "customers.list" => customers::list(ctx, In::new(input)).await,
+        "customers.get" => customers::get(ctx, In::new(input)).await,
         "orders.addNote" => writes::add_order_note(ctx, In::new(input)).await,
         "orders.setTags" => writes::set_order_tags(ctx, In::new(input)).await,
         _ => return Out::Fallback("not ported".into()),
