@@ -66,6 +66,24 @@ describe('blogs', () => {
     expect(other.map((x) => x.handle)).toEqual(['news'])
   })
 
+  it("counts each blog's own posts", async () => {
+    const storeId = await seedStore()
+    const news = await newsBlog(storeId)
+    const guides = await withStore(app, storeId, (tx) =>
+      createBlog(tx, storeId, { title: 'Guides' }),
+    )
+    await withStore(app, storeId, async (tx) => {
+      await createArticle(tx, storeId, { blogId: news.id, title: 'One', status: 'draft' }, now)
+      await createArticle(tx, storeId, { blogId: news.id, title: 'Two', status: 'draft' }, now)
+      await createArticle(tx, storeId, { blogId: guides, title: 'Three', status: 'draft' }, now)
+    })
+    const blogs = await withStore(app, storeId, (tx) => listBlogs(tx, storeId))
+    expect(blogs.map((b) => [b.handle, b.articles])).toEqual([
+      ['news', 2],
+      ['guides', 1],
+    ])
+  })
+
   it('refuses to delete a blog that still has posts', async () => {
     const storeId = await seedStore()
     const news = await newsBlog(storeId)
