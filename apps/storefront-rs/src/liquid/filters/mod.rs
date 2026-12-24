@@ -13,6 +13,7 @@ pub mod math;
 pub mod misc;
 pub mod shopify_color;
 pub mod shopify_font;
+pub mod shopify_media;
 pub mod shopify_assets;
 pub mod shopify_money;
 pub mod shopify_text;

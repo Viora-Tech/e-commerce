@@ -9,9 +9,6 @@ use crate::liquid::engine::Engine;
 
 /// Every Shopify filter `registerShopifyFilters` adds that standard Liquid lacks.
 pub const SHOPIFY_FILTERS: &[&str] = &[
-    // images and media
-    "image_url", "img_url", "product_img_url", "collection_img_url", "article_img_url", "image_tag", "img_tag",
-    "placeholder_svg_tag", "video_tag", "external_video_url", "external_video_tag", "media_tag", "model_viewer_tag",
 ];
 
 pub fn register(e: &mut Engine) {

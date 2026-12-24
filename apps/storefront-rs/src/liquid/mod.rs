@@ -47,6 +47,7 @@ pub mod filters;
 pub mod json;
 pub mod lexer;
 pub mod runtime;
+pub mod srcset;
 pub mod tags;
 pub mod theme;
 pub mod value;

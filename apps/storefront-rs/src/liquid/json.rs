@@ -59,7 +59,8 @@ fn newline(out: &mut String, opts: &JsonOpts, depth: usize) {
 /// Writes `v`; false when it is `undefined` (skipped in objects, `null` in arrays).
 fn write_value(out: &mut String, v: &Value, opts: &JsonOpts, depth: usize) -> bool {
     let v = match v {
-        Value::Drop(d) if opts.unwrap_drops => match d.value_of() {
+        // TS `json` unwraps every drop but an image (`filters.ts` `json`): an image prints as its fields.
+        Value::Drop(d) if opts.unwrap_drops && !d.as_any().is::<super::drops::image::ImageDrop>() => match d.value_of() {
             Some(p) if !p.is_object_like() && !matches!(p, Value::Null) => p,
             _ => v.clone(),
         },

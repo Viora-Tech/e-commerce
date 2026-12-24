@@ -162,6 +162,7 @@ impl Engine {
         filters::shopify_text::register(&mut e);
         filters::shopify_assets::register(&mut e);
         filters::shopify_money::register(&mut e);
+        filters::shopify_media::register(&mut e);
         tags::form::register(&mut e);
         tags::paginate::register(&mut e);
         tags::sections::register(&mut e);

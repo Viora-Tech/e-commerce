@@ -5,6 +5,7 @@
  *   <out>/<name>.expected.json  [{ id, ok, html } | { id, ok: false, error }]
  *
  *   TZ=UTC bun apps/storefront-rs/tools/liquid_parity/render.ts generic <out-dir>
+ *   TZ=UTC bun apps/storefront-rs/tools/liquid_parity/render.ts media <out-dir>
  *   TZ=UTC bun apps/storefront-rs/tools/liquid_parity/render.ts theme <theme-dump.json> <out-dir>
  *   TZ=UTC bun apps/storefront-rs/tools/liquid_parity/render.ts theme-core <theme-dump.json> <out-dir>
  *
@@ -19,6 +20,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createThemeEngine } from '../../../../packages/core/src/theme-import/engine'
 import { genericCorpus } from './generic-cases'
+import { mediaCorpus, reviveMedia } from './media-cases'
 import { type Corpus, themeCorpus } from './theme-cases'
 
 process.env.TZ = 'UTC'
@@ -39,8 +41,6 @@ function fakeRuntime(locale: Record<string, unknown>) {
 
 /** Same list as `src/liquid/filters/stubs.rs` (SHOPIFY_FILTERS). */
 const STUB_FILTERS = [
-  'image_url', 'img_url', 'product_img_url', 'collection_img_url', 'article_img_url', 'image_tag', 'img_tag',
-  'placeholder_svg_tag', 'video_tag', 'external_video_url', 'external_video_tag', 'media_tag', 'model_viewer_tag',
 ]
 // Every Shopify tag is ported (tags/form.rs, paginate.rs, sections.rs); kept for any future stub.
 const STUB_BLOCK_TAGS: string[] = []
@@ -87,8 +87,8 @@ function renderCorpus(corpus: Corpus, stubbed = false) {
       const engine = engineFor(c.partials)
       const tpl = engine.parse(c.template)
       const globals = { ...(corpus.globals ?? {}), ...(c.globals ?? {}) }
-      const html = engine.renderSync(tpl, structuredClone(c.env ?? {}), {
-        globals: { ...globals, _rt: fakeRuntime(corpus.locale ?? {}) },
+      const html = engine.renderSync(tpl, reviveMedia(structuredClone(c.env ?? {})), {
+        globals: { ...reviveMedia(globals), _rt: fakeRuntime(corpus.locale ?? {}) },
       }) as string
       return { id: c.id, ok: true, html }
     } catch (err) {
@@ -102,6 +102,9 @@ let corpus: Corpus
 let out: string
 if (kind === 'generic') {
   corpus = genericCorpus
+  out = a ?? '.'
+} else if (kind === 'media') {
+  corpus = mediaCorpus
   out = a ?? '.'
 } else if ((kind === 'theme' || kind === 'theme-core') && a) {
   corpus = themeCorpus(JSON.parse(readFileSync(a, 'utf8')))

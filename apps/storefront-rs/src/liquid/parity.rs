@@ -96,8 +96,8 @@ pub fn run_corpus(cases_path: &str, expected_path: &str) -> (Summary, Vec<Value>
             all.extend(extra.clone());
             Engine::theme(Some(Arc::new(all) as Arc<dyn PartialSource>))
         });
-        let env = obj_of(get(c, "env"));
-        let g = Value::from(merge(globals.clone(), obj_of(get(c, "globals"))));
+        let env = obj_of(Some(&super::drops::image::revive_media(&Value::from(obj_of(get(c, "env"))))));
+        let g = super::drops::image::revive_media(&Value::from(merge(globals.clone(), obj_of(get(c, "globals")))));
         let got = engine.parse(&template).and_then(|t| engine.render_with(&t, env, g, Some(runtime.clone() as Arc<dyn std::any::Any + Send + Sync>)));
         let exp = by_id.get(&id);
         let exp_ok = exp.and_then(|e| get(e, "ok")).map_or(false, |v| matches!(v, Value::Bool(true)));

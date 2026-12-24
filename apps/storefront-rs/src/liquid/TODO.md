@@ -14,10 +14,7 @@ Runtime data they read comes from `runtime::ThemeRuntime` (`ctx.runtime::<ThemeR
 Rust side of the TS `_rt` (`filter-values.ts` `LiquidRuntime`, built in `render.ts` around line 184
 and 431).
 
-| Group | Filters | TS source |
-|---|---|---|
-| Images | `image_url`, `img_url`, `product_img_url`, `collection_img_url`, `article_img_url`, `image_tag`, `img_tag`, `placeholder_svg_tag` | `filters.ts:122`–`130`; `filter-values.ts:164` `imageUrl`, `:193` `legacyImageUrl`, `:214` `imageTag`, `:249` `placeholderSvg`; `drops.ts:382` `ImageDrop` |
-| Media | `video_tag`, `external_video_url`, `external_video_tag`, `media_tag`, `model_viewer_tag` | `filters.ts:375`–`397`; `filter-values.ts:321` `videoTag`; `drops.ts:436` `VideoDrop` |
+All ported (24 Dec): the list is empty, kept for any future stub.
 
 ## Shopify tags: all ported (24 Dec, helper C)
 
@@ -37,7 +34,8 @@ theme corpus and by `tools/liquid_parity/structural.ts` (real TS section path, 1
   `honest_srcsets` on the outermost render (`srcset.rs`).
 - **Drops**: TS passes lazy objects (`drops.ts`, `resource-drops.ts`, `customer-drops.ts`,
   `custom-drops.ts`: product, collection, image, video, colour, font, customer, metafields). Rust
-  has the `value::Drop` trait; none of these are ported. Page data must build them.
+  has the `value::Drop` trait; colour, font, image, video and file drops are ported
+  (`drops/`); product, collection, customer and metafield drops are not. Page data must build them.
 - **Clock and customer reads**: `filter-values.ts:48` `noteClockRead`, `render.ts` `onCustomer`
   (marks a page uncacheable). `date` sets `Rendered::clock_read` for `'now'`/`'today'`;
   customer reads are not reported yet.
@@ -58,6 +56,15 @@ Ported 24 Dec (helper D): every colour filter and `ColorDrop`/`ColorSchemeDrop`
 (`filters/shopify_font.rs`, `drops/font.rs`; fonts asked for come back in `Rendered::fonts`, the
 layout loads them), and the string, link, address, form and payment-mark filters of
 `filters.ts:162`-`268` (`filters/shopify_text.rs`). `Drop::to_js_string` gives `String(drop)`.
+
+Ported 24 Dec (helper B): images and media (`filters/shopify_media.rs`): `image_url`, `img_url`
+and `product_/collection_/article_img_url` (named and `WxH` sizes, `scale`), `image_tag`, `img_tag`,
+`placeholder_svg_tag`, `video_tag`, `media_tag`, `external_video_url`/`_tag`, `model_viewer_tag`.
+Drops in `drops/image.rs`: `ImageDrop` (sized `-w<width>.webp` copies, `url_for`, `srcset`),
+`ImageUrlDrop` (what `image_url` returns), `VideoDrop`, `GenericFileDrop`; build them with
+`ImageDrop::new(ImageData { .. })`. `json` prints an `ImageDrop` as its fields, like TS.
+`srcset::honest_srcsets` is the TS `honestSrcsets` pass, for the section renderer to call.
+Checked by the `media` corpus (`tools/liquid_parity/media-cases.ts`, real drops on both sides).
 
 `schema`, `doc` (skipped), `layout` (no-op), `style`, `stylesheet`, `javascript`,
 `commerce_script_nonce`, the Shopify `assign` rule (`assign-tag.ts`), and our overrides of
