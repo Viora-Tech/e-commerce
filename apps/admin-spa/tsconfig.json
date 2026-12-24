@@ -1,0 +1,22 @@
+{
+  "extends": "@commerce/config/tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "types": ["vite/client"],
+    "paths": {
+      "@spa/*": ["./src/*"],
+      "@/*": ["../admin/src/*"],
+      "next/navigation": ["./src/adapters/next-navigation.ts"],
+      "next/link": ["./src/adapters/next-link.tsx"],
+      "next/image": ["./src/adapters/next-image.tsx"],
+      "next/dynamic": ["./src/adapters/next-dynamic.tsx"]
+    },
+    "resolveJsonModule": true,
+    "exactOptionalPropertyTypes": false
+  },
+  "include": ["src", "vite.config.ts"],
+  "exclude": ["node_modules", "dist"]
+}

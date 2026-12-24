@@ -1,0 +1,341 @@
+# Admin SPA migration checklist
+
+Every page of the Next admin (`apps/admin/src/app/**/page.tsx`, 219 pages) and where it stands in the SPA.
+"server reads → loader" means the Next page reads data on the server, which becomes a route loader + query in the SPA; "client only" pages mostly need just a route file.
+
+Moved: 4. Generated 24 Dec 2026; update the Status column as pages move.
+
+## [...missing] (1)
+
+| Address | Next file | Data | Status |
+| --- | --- | --- | --- |
+| `/[...missing]` | `(admin)/[...missing]/page.tsx` | client only | To do |
+
+## account (8)
+
+| Address | Next file | Data | Status |
+| --- | --- | --- | --- |
+| `/account/appearance` | `(admin)/account/appearance/page.tsx` | server reads → loader | To do |
+| `/account/bug-reports` | `(admin)/account/bug-reports/page.tsx` | client only | To do |
+| `/account/language` | `(admin)/account/language/page.tsx` | client only | To do |
+| `/account/notifications` | `(admin)/account/notifications/page.tsx` | client only | To do |
+| `/account` | `(admin)/account/page.tsx` | client only | To do |
+| `/account/security` | `(admin)/account/security/page.tsx` | client only | To do |
+| `/account/sessions` | `(admin)/account/sessions/page.tsx` | client only | To do |
+| `/account/stores` | `(admin)/account/stores/page.tsx` | client only | To do |
+
+## analytics (6)
+
+| Address | Next file | Data | Status |
+| --- | --- | --- | --- |
+| `/analytics/live` | `(admin)/analytics/live/page.tsx` | server reads → loader | To do |
+| `/analytics` | `(admin)/analytics/page.tsx` | server reads → loader | To do |
+| `/analytics/reports/[slug]` | `(admin)/analytics/reports/[slug]/page.tsx` | server reads → loader | To do |
+| `/analytics/reports/answer` | `(admin)/analytics/reports/answer/page.tsx` | server reads → loader | To do |
+| `/analytics/reports` | `(admin)/analytics/reports/page.tsx` | server reads → loader | To do |
+| `/analytics/reports/query` | `(admin)/analytics/reports/query/page.tsx` | server reads → loader | To do |
+
+## apps (4)
+
+| Address | Next file | Data | Status |
+| --- | --- | --- | --- |
+| `/apps/[pluginId]/[[...path]]` | `(admin)/apps/[pluginId]/[[...path]]/page.tsx` | client only | To do |
+| `/apps/install` | `(admin)/apps/install/page.tsx` | server reads → loader | To do |
+| `/apps` | `(admin)/apps/page.tsx` | client only | To do |
+| `/apps/store` | `(admin)/apps/store/page.tsx` | client only | To do |
+
+## content (18)
+
+| Address | Next file | Data | Status |
+| --- | --- | --- | --- |
+| `/content/blog-posts/[id]` | `(admin)/content/blog-posts/[id]/page.tsx` | server reads → loader | To do |
+| `/content/blog-posts/blogs` | `(admin)/content/blog-posts/blogs/page.tsx` | server reads → loader | To do |
+| `/content/blog-posts/new` | `(admin)/content/blog-posts/new/page.tsx` | server reads → loader | To do |
+| `/content/blog-posts` | `(admin)/content/blog-posts/page.tsx` | server reads → loader | To do |
+| `/content/files/[id]` | `(admin)/content/files/[id]/page.tsx` | server reads → loader | To do |
+| `/content/files` | `(admin)/content/files/page.tsx` | server reads → loader | To do |
+| `/content/files/storage` | `(admin)/content/files/storage/page.tsx` | server reads → loader | To do |
+| `/content/menus/[id]` | `(admin)/content/menus/[id]/page.tsx` | server reads → loader | To do |
+| `/content/menus` | `(admin)/content/menus/page.tsx` | server reads → loader | To do |
+| `/content/menus/redirects` | `(admin)/content/menus/redirects/page.tsx` | server reads → loader | To do |
+| `/content/metaobjects/[type]/[id]` | `(admin)/content/metaobjects/[type]/[id]/page.tsx` | server reads → loader | To do |
+| `/content/metaobjects/[type]/definition` | `(admin)/content/metaobjects/[type]/definition/page.tsx` | server reads → loader | To do |
+| `/content/metaobjects/[type]/new` | `(admin)/content/metaobjects/[type]/new/page.tsx` | server reads → loader | To do |
+| `/content/metaobjects/[type]` | `(admin)/content/metaobjects/[type]/page.tsx` | server reads → loader | To do |
+| `/content/metaobjects/new/blank` | `(admin)/content/metaobjects/new/blank/page.tsx` | server reads → loader | To do |
+| `/content/metaobjects/new` | `(admin)/content/metaobjects/new/page.tsx` | client only | To do |
+| `/content/metaobjects` | `(admin)/content/metaobjects/page.tsx` | server reads → loader | To do |
+| `/content` | `(admin)/content/page.tsx` | server reads → loader | To do |
+
+## customers (10)
+
+| Address | Next file | Data | Status |
+| --- | --- | --- | --- |
+| `/customers/[id]` | `(admin)/customers/[id]/page.tsx` | server reads → loader | To do |
+| `/customers/bulk-edit` | `(admin)/customers/bulk-edit/page.tsx` | client only | To do |
+| `/customers/companies/[id]/contracts/[contractId]` | `(admin)/customers/companies/[id]/contracts/[contractId]/page.tsx` | server reads → loader | To do |
+| `/customers/companies/[id]/contracts/new` | `(admin)/customers/companies/[id]/contracts/new/page.tsx` | server reads → loader | To do |
+| `/customers/companies/[id]` | `(admin)/customers/companies/[id]/page.tsx` | server reads → loader | To do |
+| `/customers/companies` | `(admin)/customers/companies/page.tsx` | server reads → loader | To do |
+| `/customers` | `(admin)/customers/page.tsx` | server reads → loader | To do |
+| `/customers/segments/[id]` | `(admin)/customers/segments/[id]/page.tsx` | server reads → loader | To do |
+| `/customers/segments/new` | `(admin)/customers/segments/new/page.tsx` | client only | To do |
+| `/customers/segments` | `(admin)/customers/segments/page.tsx` | server reads → loader | To do |
+
+## dev (3)
+
+| Address | Next file | Data | Status |
+| --- | --- | --- | --- |
+| `/dev/editor` | `(admin)/dev/editor/page.tsx` | client only | To do |
+| `/dev/emails/[template]` | `(admin)/dev/emails/[template]/page.tsx` | client only | To do |
+| `/dev/emails` | `(admin)/dev/emails/page.tsx` | client only | To do |
+
+## discounts (3)
+
+| Address | Next file | Data | Status |
+| --- | --- | --- | --- |
+| `/discounts/[id]` | `(admin)/discounts/[id]/page.tsx` | server reads → loader | To do |
+| `/discounts/new` | `(admin)/discounts/new/page.tsx` | client only | To do |
+| `/discounts` | `(admin)/discounts/page.tsx` | server reads → loader | To do |
+
+## growth (9)
+
+| Address | Next file | Data | Status |
+| --- | --- | --- | --- |
+| `/growth/attribution` | `(admin)/growth/attribution/page.tsx` | server reads → loader | To do |
+| `/growth/automations/[id]` | `(admin)/growth/automations/[id]/page.tsx` | server reads → loader | To do |
+| `/growth/automations` | `(admin)/growth/automations/page.tsx` | server reads → loader | To do |
+| `/growth/autopilot` | `(admin)/growth/autopilot/page.tsx` | server reads → loader | To do |
+| `/growth/campaigns/[id]` | `(admin)/growth/campaigns/[id]/page.tsx` | server reads → loader | To do |
+| `/growth/campaigns/new` | `(admin)/growth/campaigns/new/page.tsx` | server reads → loader | To do |
+| `/growth/campaigns` | `(admin)/growth/campaigns/page.tsx` | server reads → loader | To do |
+| `/growth/links` | `(admin)/growth/links/page.tsx` | client only | To do |
+| `/growth` | `(admin)/growth/page.tsx` | server reads → loader | To do |
+
+## markets (9)
+
+| Address | Next file | Data | Status |
+| --- | --- | --- | --- |
+| `/markets/[id]` | `(admin)/markets/[id]/page.tsx` | server reads → loader | To do |
+| `/markets/catalogs/[id]` | `(admin)/markets/catalogs/[id]/page.tsx` | server reads → loader | To do |
+| `/markets/catalogs/new` | `(admin)/markets/catalogs/new/page.tsx` | server reads → loader | To do |
+| `/markets/catalogs` | `(admin)/markets/catalogs/page.tsx` | server reads → loader | To do |
+| `/markets/new` | `(admin)/markets/new/page.tsx` | server reads → loader | To do |
+| `/markets` | `(admin)/markets/page.tsx` | server reads → loader | To do |
+| `/markets/rollouts/[id]` | `(admin)/markets/rollouts/[id]/page.tsx` | server reads → loader | To do |
+| `/markets/rollouts/new` | `(admin)/markets/rollouts/new/page.tsx` | server reads → loader | To do |
+| `/markets/rollouts` | `(admin)/markets/rollouts/page.tsx` | server reads → loader | To do |
+
+## online-store (15)
+
+| Address | Next file | Data | Status |
+| --- | --- | --- | --- |
+| `/online-store/blog` | `(admin)/online-store/blog/page.tsx` | client only | To do |
+| `/online-store` | `(admin)/online-store/page.tsx` | client only | To do |
+| `/online-store/pages/[id]/content` | `(admin)/online-store/pages/[id]/content/page.tsx` | server reads → loader | To do |
+| `/online-store/pages/[id]` | `(admin)/online-store/pages/[id]/page.tsx` | server reads → loader | To do |
+| `/online-store/pages/new` | `(admin)/online-store/pages/new/page.tsx` | server reads → loader | To do |
+| `/online-store/pages` | `(admin)/online-store/pages/page.tsx` | server reads → loader | To do |
+| `/online-store/preferences` | `(admin)/online-store/preferences/page.tsx` | server reads → loader | To do |
+| `/online-store/seo/assistant` | `(admin)/online-store/seo/assistant/page.tsx` | server reads → loader | To do |
+| `/online-store/seo` | `(admin)/online-store/seo/page.tsx` | server reads → loader | To do |
+| `/online-store/themes/[id]/import` | `(admin)/online-store/themes/[id]/import/page.tsx` | server reads → loader | To do |
+| `/online-store/themes/[id]/uploaded` | `(admin)/online-store/themes/[id]/uploaded/page.tsx` | server reads → loader | To do |
+| `/online-store/themes/import` | `(admin)/online-store/themes/import/page.tsx` | client only | To do |
+| `/online-store/themes` | `(admin)/online-store/themes/page.tsx` | server reads → loader | To do |
+| `/online-store/themes/[id]/code` | `(editor)/online-store/themes/[id]/code/page.tsx` | server reads → loader | To do |
+| `/online-store/themes/[id]/editor` | `(editor)/online-store/themes/[id]/editor/page.tsx` | server reads → loader | To do |
+
+## orders (20)
+
+| Address | Next file | Data | Status |
+| --- | --- | --- | --- |
+| `/orders/[id]/edit` | `(admin)/orders/[id]/edit/page.tsx` | server reads → loader | To do |
+| `/orders/[id]` | `(admin)/orders/[id]/page.tsx` | server reads → loader | Moved |
+| `/orders/[id]/ship` | `(admin)/orders/[id]/ship/page.tsx` | client only | To do |
+| `/orders/abandoned-checkouts/[id]` | `(admin)/orders/abandoned-checkouts/[id]/page.tsx` | server reads → loader | To do |
+| `/orders/abandoned-checkouts` | `(admin)/orders/abandoned-checkouts/page.tsx` | server reads → loader | To do |
+| `/orders/bulk-edit` | `(admin)/orders/bulk-edit/page.tsx` | client only | To do |
+| `/orders/drafts/[id]` | `(admin)/orders/drafts/[id]/page.tsx` | server reads → loader | To do |
+| `/orders/drafts/new` | `(admin)/orders/drafts/new/page.tsx` | server reads → loader | Moved |
+| `/orders/drafts` | `(admin)/orders/drafts/page.tsx` | server reads → loader | To do |
+| `/orders/packing-slips` | `(admin)/orders/packing-slips/page.tsx` | server reads → loader | To do |
+| `/orders` | `(admin)/orders/page.tsx` | server reads → loader | Moved |
+| `/orders/returns/[id]` | `(admin)/orders/returns/[id]/page.tsx` | server reads → loader | To do |
+| `/orders/returns/brand-claims` | `(admin)/orders/returns/brand-claims/page.tsx` | client only | To do |
+| `/orders/returns/new-claim` | `(admin)/orders/returns/new-claim/page.tsx` | client only | To do |
+| `/orders/returns` | `(admin)/orders/returns/page.tsx` | server reads → loader | To do |
+| `/orders/shipments/[id]` | `(admin)/orders/shipments/[id]/page.tsx` | server reads → loader | To do |
+| `/orders/shipments/attention` | `(admin)/orders/shipments/attention/page.tsx` | client only | To do |
+| `/orders/shipments` | `(admin)/orders/shipments/page.tsx` | client only | To do |
+| `/orders/shipments/pickups` | `(admin)/orders/shipments/pickups/page.tsx` | client only | To do |
+| `/orders/shipments/weight-disputes` | `(admin)/orders/shipments/weight-disputes/page.tsx` | client only | To do |
+
+## page.tsx (1)
+
+| Address | Next file | Data | Status |
+| --- | --- | --- | --- |
+| `/` | `(admin)/page.tsx` | server reads → loader | Redirects to Orders (Home not moved) |
+
+## products (16)
+
+| Address | Next file | Data | Status |
+| --- | --- | --- | --- |
+| `/products/[id]` | `(admin)/products/[id]/page.tsx` | server reads → loader | To do |
+| `/products/[id]/variants/[variantId]` | `(admin)/products/[id]/variants/[variantId]/page.tsx` | server reads → loader | To do |
+| `/products/bulk-edit` | `(admin)/products/bulk-edit/page.tsx` | server reads → loader | To do |
+| `/products/bulk-write` | `(admin)/products/bulk-write/page.tsx` | server reads → loader | To do |
+| `/products/collections/[id]` | `(admin)/products/collections/[id]/page.tsx` | server reads → loader | To do |
+| `/products/collections/new` | `(admin)/products/collections/new/page.tsx` | client only | To do |
+| `/products/collections` | `(admin)/products/collections/page.tsx` | server reads → loader | To do |
+| `/products/gift-cards/[id]` | `(admin)/products/gift-cards/[id]/page.tsx` | server reads → loader | To do |
+| `/products/gift-cards/new` | `(admin)/products/gift-cards/new/page.tsx` | server reads → loader | To do |
+| `/products/gift-cards` | `(admin)/products/gift-cards/page.tsx` | server reads → loader | To do |
+| `/products/gift-cards/products/new` | `(admin)/products/gift-cards/products/new/page.tsx` | client only | To do |
+| `/products/new` | `(admin)/products/new/page.tsx` | server reads → loader | To do |
+| `/products` | `(admin)/products/page.tsx` | server reads → loader | To do |
+| `/products/preorders/campaigns/[id]` | `(admin)/products/preorders/campaigns/[id]/page.tsx` | server reads → loader | To do |
+| `/products/preorders/campaigns/new` | `(admin)/products/preorders/campaigns/new/page.tsx` | server reads → loader | To do |
+| `/products/preorders` | `(admin)/products/preorders/page.tsx` | server reads → loader | To do |
+
+## sales-channels (16)
+
+| Address | Next file | Data | Status |
+| --- | --- | --- | --- |
+| `/sales-channels/agentic/controls` | `(admin)/sales-channels/agentic/controls/page.tsx` | server reads → loader | To do |
+| `/sales-channels/agentic/knowledge` | `(admin)/sales-channels/agentic/knowledge/page.tsx` | server reads → loader | To do |
+| `/sales-channels/agentic` | `(admin)/sales-channels/agentic/page.tsx` | server reads → loader | To do |
+| `/sales-channels/agentic/readiness` | `(admin)/sales-channels/agentic/readiness/page.tsx` | server reads → loader | To do |
+| `/sales-channels/inbox/agent` | `(admin)/sales-channels/inbox/agent/page.tsx` | server reads → loader | To do |
+| `/sales-channels/inbox/agent/practice` | `(admin)/sales-channels/inbox/agent/practice/page.tsx` | server reads → loader | To do |
+| `/sales-channels/inbox/conversations` | `(admin)/sales-channels/inbox/conversations/page.tsx` | server reads → loader | To do |
+| `/sales-channels/inbox/knowledge` | `(admin)/sales-channels/inbox/knowledge/page.tsx` | server reads → loader | To do |
+| `/sales-channels/inbox` | `(admin)/sales-channels/inbox/page.tsx` | server reads → loader | To do |
+| `/sales-channels/inbox/quick-replies` | `(admin)/sales-channels/inbox/quick-replies/page.tsx` | server reads → loader | To do |
+| `/sales-channels/inbox/settings` | `(admin)/sales-channels/inbox/settings/page.tsx` | server reads → loader | To do |
+| `/sales-channels/social/[channel]/ads/campaigns/[campaignId]` | `(admin)/sales-channels/social/[channel]/ads/campaigns/[campaignId]/page.tsx` | client only | To do |
+| `/sales-channels/social/[channel]/ads/campaigns` | `(admin)/sales-channels/social/[channel]/ads/campaigns/page.tsx` | client only | To do |
+| `/sales-channels/social/[channel]/ads` | `(admin)/sales-channels/social/[channel]/ads/page.tsx` | client only | To do |
+| `/sales-channels/social/[channel]` | `(admin)/sales-channels/social/[channel]/page.tsx` | server reads → loader | To do |
+| `/sales-channels/social` | `(admin)/sales-channels/social/page.tsx` | client only | To do |
+
+## select-store (1)
+
+| Address | Next file | Data | Status |
+| --- | --- | --- | --- |
+| `/select-store` | `(admin)/select-store/page.tsx` | server reads → loader | To do |
+
+## settings (54)
+
+| Address | Next file | Data | Status |
+| --- | --- | --- | --- |
+| `/settings/activity` | `(admin)/settings/activity/page.tsx` | client only | To do |
+| `/settings/ai` | `(admin)/settings/ai/page.tsx` | client only | To do |
+| `/settings/appearance` | `(admin)/settings/appearance/page.tsx` | client only | To do |
+| `/settings/approvals` | `(admin)/settings/approvals/page.tsx` | client only | To do |
+| `/settings/billing` | `(admin)/settings/billing/page.tsx` | client only | To do |
+| `/settings/billing/plans` | `(admin)/settings/billing/plans/page.tsx` | client only | To do |
+| `/settings/billing/profile` | `(admin)/settings/billing/profile/page.tsx` | server reads → loader | To do |
+| `/settings/billing/upcoming` | `(admin)/settings/billing/upcoming/page.tsx` | client only | To do |
+| `/settings/checkout` | `(admin)/settings/checkout/page.tsx` | client only | To do |
+| `/settings/costs` | `(admin)/settings/costs/page.tsx` | client only | To do |
+| `/settings/custom-data/[owner]` | `(admin)/settings/custom-data/[owner]/page.tsx` | client only | To do |
+| `/settings/custom-data` | `(admin)/settings/custom-data/page.tsx` | client only | To do |
+| `/settings/customer-accounts` | `(admin)/settings/customer-accounts/page.tsx` | client only | To do |
+| `/settings/domains/[id]` | `(admin)/settings/domains/[id]/page.tsx` | server reads → loader | To do |
+| `/settings/domains` | `(admin)/settings/domains/page.tsx` | server reads → loader | To do |
+| `/settings/expenses` | `(admin)/settings/expenses/page.tsx` | client only | To do |
+| `/settings/locations/[id]` | `(admin)/settings/locations/[id]/page.tsx` | server reads → loader | To do |
+| `/settings/locations` | `(admin)/settings/locations/page.tsx` | server reads → loader | To do |
+| `/settings/mcp/activity` | `(admin)/settings/mcp/activity/page.tsx` | server reads → loader | To do |
+| `/settings/mcp` | `(admin)/settings/mcp/page.tsx` | server reads → loader | To do |
+| `/settings/notifications/[messageId]/edit` | `(admin)/settings/notifications/[messageId]/edit/page.tsx` | client only | To do |
+| `/settings/notifications/[messageId]` | `(admin)/settings/notifications/[messageId]/page.tsx` | client only | To do |
+| `/settings/notifications/branding` | `(admin)/settings/notifications/branding/page.tsx` | client only | To do |
+| `/settings/notifications` | `(admin)/settings/notifications/page.tsx` | client only | To do |
+| `/settings` | `(admin)/settings/page.tsx` | client only | To do |
+| `/settings/payments/advanced` | `(admin)/settings/payments/advanced/page.tsx` | client only | To do |
+| `/settings/payments` | `(admin)/settings/payments/page.tsx` | client only | To do |
+| `/settings/payments/providers/[id]` | `(admin)/settings/payments/providers/[id]/page.tsx` | client only | To do |
+| `/settings/payments/providers` | `(admin)/settings/payments/providers/page.tsx` | client only | To do |
+| `/settings/plan/change` | `(admin)/settings/plan/change/page.tsx` | server reads → loader | To do |
+| `/settings/plan` | `(admin)/settings/plan/page.tsx` | server reads → loader | To do |
+| `/settings/policies/[type]` | `(admin)/settings/policies/[type]/page.tsx` | client only | To do |
+| `/settings/policies` | `(admin)/settings/policies/page.tsx` | client only | To do |
+| `/settings/privacy` | `(admin)/settings/privacy/page.tsx` | client only | To do |
+| `/settings/privacy/requests/[id]` | `(admin)/settings/privacy/requests/[id]/page.tsx` | client only | To do |
+| `/settings/privacy/requests` | `(admin)/settings/privacy/requests/page.tsx` | client only | To do |
+| `/settings/returns` | `(admin)/settings/returns/page.tsx` | client only | To do |
+| `/settings/returns/warranty` | `(admin)/settings/returns/warranty/page.tsx` | client only | To do |
+| `/settings/shipping/packages` | `(admin)/settings/shipping/packages/page.tsx` | client only | To do |
+| `/settings/shipping` | `(admin)/settings/shipping/page.tsx` | client only | To do |
+| `/settings/shipping/profiles/[id]` | `(admin)/settings/shipping/profiles/[id]/page.tsx` | server reads → loader | To do |
+| `/settings/shipping/profiles/new` | `(admin)/settings/shipping/profiles/new/page.tsx` | client only | To do |
+| `/settings/shipping/zones/[id]` | `(admin)/settings/shipping/zones/[id]/page.tsx` | server reads → loader | To do |
+| `/settings/shipping/zones/new` | `(admin)/settings/shipping/zones/new/page.tsx` | client only | To do |
+| `/settings/staff` | `(admin)/settings/staff/page.tsx` | client only | To do |
+| `/settings/staff/roles/[id]` | `(admin)/settings/staff/roles/[id]/page.tsx` | server reads → loader | To do |
+| `/settings/staff/roles/new` | `(admin)/settings/staff/roles/new/page.tsx` | client only | To do |
+| `/settings/staff/roles` | `(admin)/settings/staff/roles/page.tsx` | client only | To do |
+| `/settings/store-health` | `(admin)/settings/store-health/page.tsx` | server reads → loader | To do |
+| `/settings/store` | `(admin)/settings/store/page.tsx` | client only | To do |
+| `/settings/taxes` | `(admin)/settings/taxes/page.tsx` | server reads → loader | To do |
+| `/settings/templates/[kind]` | `(admin)/settings/templates/[kind]/page.tsx` | server reads → loader | To do |
+| `/settings/templates` | `(admin)/settings/templates/page.tsx` | server reads → loader | To do |
+| `/settings/checkout/editor` | `(editor)/settings/checkout/editor/page.tsx` | server reads → loader | To do |
+
+## stock (16)
+
+| Address | Next file | Data | Status |
+| --- | --- | --- | --- |
+| `/stock/inbound-shipments/[id]` | `(admin)/stock/inbound-shipments/[id]/page.tsx` | server reads → loader | To do |
+| `/stock/inbound-shipments/new` | `(admin)/stock/inbound-shipments/new/page.tsx` | client only | To do |
+| `/stock/inbound-shipments` | `(admin)/stock/inbound-shipments/page.tsx` | server reads → loader | To do |
+| `/stock/inventory` | `(admin)/stock/inventory/page.tsx` | server reads → loader | To do |
+| `/stock` | `(admin)/stock/page.tsx` | client only | To do |
+| `/stock/purchase-orders/[id]` | `(admin)/stock/purchase-orders/[id]/page.tsx` | server reads → loader | To do |
+| `/stock/purchase-orders/new` | `(admin)/stock/purchase-orders/new/page.tsx` | server reads → loader | To do |
+| `/stock/purchase-orders` | `(admin)/stock/purchase-orders/page.tsx` | server reads → loader | To do |
+| `/stock/serial-numbers/[id]` | `(admin)/stock/serial-numbers/[id]/page.tsx` | server reads → loader | To do |
+| `/stock/serial-numbers` | `(admin)/stock/serial-numbers/page.tsx` | server reads → loader | To do |
+| `/stock/suppliers/[id]` | `(admin)/stock/suppliers/[id]/page.tsx` | server reads → loader | To do |
+| `/stock/suppliers/new` | `(admin)/stock/suppliers/new/page.tsx` | client only | To do |
+| `/stock/suppliers` | `(admin)/stock/suppliers/page.tsx` | server reads → loader | To do |
+| `/stock/transfers/[id]` | `(admin)/stock/transfers/[id]/page.tsx` | server reads → loader | To do |
+| `/stock/transfers/new` | `(admin)/stock/transfers/new/page.tsx` | server reads → loader | To do |
+| `/stock/transfers` | `(admin)/stock/transfers/page.tsx` | server reads → loader | To do |
+
+## login (1)
+
+| Address | Next file | Data | Status |
+| --- | --- | --- | --- |
+| `/login` | `(auth)/login/page.tsx` | server reads → loader | Moved (email code only; Google and reviewer sign-in still Next) |
+
+## platform (5)
+
+| Address | Next file | Data | Status |
+| --- | --- | --- | --- |
+| `/platform/audit` | `(platform)/platform/audit/page.tsx` | server reads → loader | To do |
+| `/platform` | `(platform)/platform/page.tsx` | server reads → loader | To do |
+| `/platform/stores/[id]` | `(platform)/platform/stores/[id]/page.tsx` | server reads → loader | To do |
+| `/platform/stores` | `(platform)/platform/stores/page.tsx` | server reads → loader | To do |
+| `/platform/users` | `(platform)/platform/users/page.tsx` | server reads → loader | To do |
+
+## accept-invitation (1)
+
+| Address | Next file | Data | Status |
+| --- | --- | --- | --- |
+| `/accept-invitation/[id]` | `accept-invitation/[id]/page.tsx` | server reads → loader | To do |
+
+## oauth (1)
+
+| Address | Next file | Data | Status |
+| --- | --- | --- | --- |
+| `/oauth/authorize` | `oauth/authorize/page.tsx` | server reads → loader | To do |
+
+## onboarding (1)
+
+| Address | Next file | Data | Status |
+| --- | --- | --- | --- |
+| `/onboarding` | `onboarding/page.tsx` | server reads → loader | To do |
+

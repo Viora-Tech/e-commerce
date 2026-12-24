@@ -1,0 +1,14 @@
+/*
+ * The Next admin's stylesheet, unchanged, plus the class sources Tailwind must scan from the
+ * SPA's own folder (Tailwind looks for classes from the working directory, which is this app).
+ */
+@import "../../admin/src/app/globals.css";
+@source "../../admin/src";
+@source "./";
+
+/* Fonts the Next admin gets from next/font: same families and variables. */
+:root {
+  --font-primary: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-devanagari: "Noto Sans Devanagari";
+  --font-mono-code: "Geist Mono", ui-monospace, monospace;
+}
