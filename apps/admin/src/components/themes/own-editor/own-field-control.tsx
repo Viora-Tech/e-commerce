@@ -83,7 +83,11 @@ export default function OwnFieldControl({
       control = <CustomizeRadioField {...(common as ComponentProps<typeof CustomizeRadioField>)} />
       break
     case 'array':
-      control = <CustomizeArrayField {...(common as ComponentProps<typeof CustomizeArrayField>)} />
+      control = (
+        <CustomizeArrayField
+          {...(common as unknown as ComponentProps<typeof CustomizeArrayField>)}
+        />
+      )
       break
     case 'object':
       control = (

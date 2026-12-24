@@ -9,12 +9,13 @@ import {
   stripResolved,
   type TemplateData,
   type TemplateKey,
+  type TemplateKind,
   type TemplateSection,
 } from '@commerce/core/theme'
 import { createEditor, type Editor, loadParts } from '@commerce/editor-core'
 import { type CustomizeDoc, type LoadExtras, loadedDocs, splitDoc } from '../customize-doc'
 
-export type PageRef = { key: TemplateKey; suffix: string }
+export type PageRef = { key: TemplateKind; suffix: string }
 
 /** One template row as `api.themes.templates.get` returns it: drafts over saved, and saved. */
 export type LoadedRow = { data: TemplateData; saved?: TemplateData | undefined }
