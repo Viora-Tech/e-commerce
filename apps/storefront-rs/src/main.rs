@@ -3,6 +3,7 @@
 //! axum + tokio-postgres (deadpool), every query inside a transaction that first runs
 //! `select set_config('app.store_id', $1, true)` as the `app` role, exactly like withStore.
 mod feeds;
+mod liquid;
 mod llms;
 mod market;
 mod platform;
