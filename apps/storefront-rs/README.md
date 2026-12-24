@@ -52,6 +52,10 @@ How it is switched on: the Next storefront forwards the paths `isRustPath` lists
   of a store drops its cached bodies, password lock and the host cache. While the listener is
   down nothing is kept between requests. Bodies also expire after an hour as a safety net.
   New caches should key on `AppState::store_version(store)` and check `AppState::caching()`.
+- **Shadow mode** (pages, off): with `STOREFRONT_RS_SHADOW=<share>` on the storefront (and
+  `STOREFRONT_RS_URL`), Next asks Rust for a sampled share of the plain pages it drew, after
+  answering, and logs `rs-shadow` lines; `tools/page_parity/shadow_report.py` reads them. Progress
+  on pages: `docs/pages-progress.md`.
 - **Health**: `GET /healthz` → `200 ok` when the pool answers `select 1` (no host, no signature);
   `storefront-rs healthcheck` runs that check for the image's HEALTHCHECK.
 - **Logs**: one line per request on stdout: `GET /products.json 200 3.1ms store=<uuid>`.

@@ -2,7 +2,12 @@
 
 Status: recommendation 1 is built (24 Dec, `docs/handoff/changes/2026-12-24-app-embed-page-kinds.md`):
 each embed states `drawsOn`, and Next and Rust skip with `app-embed` only when an embed that is on
-draws on the page's kind. Recommendations 2 (islands) are still open.
+draws on the page's kind. Of recommendations 2, the **Reviews tab is built** (24 Dec,
+`plain-html/reviews-tab.ts` + `embeds.ts`, `src/pages/render/reviews_tab.rs`): the page draws it
+with no script (a popover), and embeds marked `plain` in `generated/app-embeds.json` never cause a
+skip. Loyalty and the reviews carousel slot are still open (`docs/pages-progress.md`; note that
+Loyalty's product line and cart box default on, so its island must also place the points box in
+the theme's cart drawer, which is on every page).
 
 ## The problem
 

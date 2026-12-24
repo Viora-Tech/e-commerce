@@ -8,7 +8,7 @@ pages to shoppers, and the new Next page kinds wait behind `STOREFRONT_PLAIN_MOR
 
 | Piece | Next | Rust | Check |
 | --- | --- | --- | --- |
-| Home, `/pages/<h>` (all-Liquid templates) | `plain-html/render.ts` | `render/mod.rs` | whole.py 36/36, sections 350/351 |
+| Home, `/pages/<h>` (all-Liquid templates) | `plain-html/render.ts` | `render/mod.rs` | whole.py 36/36, sections 351/351 (24 Dec evening) |
 | Quantity breaks / EMI embeds on content pages | `drawsOn` (d0cabf388) | `app-embeds.json` | whole.py `--breaks-on` |
 | Reviews floating tab (app embed) | `reviews-tab.ts`, `embeds.ts` | `reviews_tab.rs` | 7 generated cases + 3 whole.py cases |
 | Store policies `/policies/<type>` | `policy-page.ts` (behind `STOREFRONT_PLAIN_MORE=1`) | `policy.rs`, `Kind::Policy` | 2 equal + 2 matching 404s |

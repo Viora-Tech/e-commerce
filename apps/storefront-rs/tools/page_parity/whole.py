@@ -330,16 +330,27 @@ update page set template_suffix = {('null' if suffix is None else "'" + suffix +
                 results.append(row)
                 print(f"{'policy ' + path:34} next {ns} {'plain' if plain else 'react:' + row['next_skip']:18} rust {rs} {row['rust_skip']:18} {'EQUAL' if row.get('equal') else ('DIFF ' + str(row.get('hunk_count'))) if 'equal' in row else '-'}", flush=True)
         if a.breaks_on:
-            # A product page: the embed draws there, so Rust hands it back (`app-embed`); Next's
-            # plain route does not draw product pages at all (`path`).
+            # Waimers-like product pages: Quantity breaks on, then EMI offers on, then the Reviews
+            # app with its tab and reviews. The embeds draw there and the template holds our own
+            # MainProduct, so Rust must hand every one back (never draw it); Next's plain route does
+            # not take product pages at all (`docs/pages-progress.md`).
             handle = sql("select handle from product where status = 'active' order by handle limit 1")[0]
             path = f"/products/{handle}"
-            ns, nhd, _ = fetch(NEXT, path, {})
-            rs, rhd, _ = fetch(RUST, path, {"Host": HOST, "x-consent-pending": "1"})
-            plain = nhd.get("x-storefront-render") == "plain"
-            row = {"case": f"product {path}", "next": ns, "next_plain": plain, "next_skip": nhd.get("x-plain-skip-reason", ""), "rust": rs, "rust_skip": rhd.get("x-plain-skip-reason", "")}
-            results.append(row)
-            print(f"{'product ' + path:34} next {ns} {'plain' if plain else 'react:' + row['next_skip']:18} rust {rs} {row['rust_skip']:18} (control)", flush=True)
+            p = {**base_prefs, "delivery": {**(base_prefs.get("delivery") or {}), "plainHtml": True}}
+            setups = [
+                ("breaks on", [], ""),
+                ("breaks + EMI on", ["emi-pay-later"], f"""update theme set settings = jsonb_set(settings, '{{appEmbeds,emi-pay-later/Offers}}', '{{"enabled":true}}'::jsonb, true) where id = '{THEME}';"""),
+                ("breaks + EMI + reviews on", ["emi-pay-later", "reviews"], reviews_sql({}) + f"""update theme set settings = jsonb_set(settings, '{{appEmbeds,emi-pay-later/Offers}}', '{{"enabled":true}}'::jsonb, true) where id = '{THEME}';"""),
+            ]
+            for name, extra, extra_sql in setups:
+                apps = {**base_apps, "installed": list(dict.fromkeys((base_apps.get("installed") or []) + extra))}
+                sql(f"delete from review where external_id like '{TAG}%'; update store set apps = {lit(apps)}, preferences = {lit(p)} where id = '{STORE}'; {extra_sql}")
+                ns, nhd, _ = fetch(NEXT, path, {})
+                rs, rhd, _ = fetch(RUST, path, {"Host": HOST, "x-consent-pending": "1"})
+                plain = nhd.get("x-storefront-render") == "plain"
+                row = {"case": f"product ({name})", "next": ns, "next_plain": plain, "next_skip": nhd.get("x-plain-skip-reason", ""), "rust": rs, "rust_skip": rhd.get("x-plain-skip-reason", ""), "rust_handed_back": rs == 404 and bool(rhd.get("x-plain-skip-reason"))}
+                results.append(row)
+                print(f"{'product (' + name + ')':34} next {ns} {'plain' if plain else 'react:' + row['next_skip']:18} rust {rs} {row['rust_skip']:18} {'handed back' if row['rust_handed_back'] else 'RUST DREW IT'}", flush=True)
     finally:
         restore(before)
         after = snapshot()
