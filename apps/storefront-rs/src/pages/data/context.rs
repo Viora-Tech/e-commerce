@@ -306,9 +306,13 @@ async fn build_in(tx: &Tx<'_>, req: &PageRequest, prep: &Prepared) -> Result<Val
     let pricing = prep.pricing.clone();
     let currency = pricing.as_ref().map(|p| p.currency.clone()).filter(|c| is_currency(c)).unwrap_or_else(|| "INR".into());
     let money_format = if currency == "INR" { prep.store_money_format.clone() } else { money_format_of(&currency) };
-    let shop = source::shop(tx, &req.host, &req.origin, pricing.as_ref().map(|p| p.currency.as_str()).unwrap_or("INR")).await?;
-    let cart = source::cart(tx, req.cart, pricing.as_ref()).await?;
-    let cache = DataCache::new(collection_list(tx).await?, pricing);
+    let shop_currency = pricing.as_ref().map(|p| p.currency.clone()).unwrap_or_else(|| "INR".into());
+    let (shop, cart, collections) = tokio::try_join!(
+        source::shop(tx, &req.host, &req.origin, &shop_currency),
+        source::cart(tx, req.cart, pricing.as_ref()),
+        collection_list(tx),
+    )?;
+    let cache = DataCache::new(collections, pricing);
     let loaded = Loaded { cache, shop, cart, currency, money_format };
     for _ in 0..16 {
         let g = globals(req, &loaded, prep);

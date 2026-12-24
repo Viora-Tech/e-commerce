@@ -96,17 +96,21 @@ pub async fn load_products(
     }
     let ids_v: Vec<Uuid> = ids.to_vec();
     let p: &Params = &[&ids_v];
-    let found = tx.query(q_found(), p).await?;
-    let vars = tx.query(Q_VARIANTS, p).await?;
-    let imgs = tx.query(Q_IMAGES, p).await?;
-    let opts = tx.query(Q_OPTIONS, p).await?;
-    let members = tx.query(Q_MEMBERSHIPS, p).await?;
+    // Independent reads, sent together (pipelined on the connection).
+    let q = q_found();
+    let (found, vars, imgs, opts, members) = tokio::try_join!(
+        tx.query(q, p),
+        tx.query(Q_VARIANTS, p),
+        tx.query(Q_IMAGES, p),
+        tx.query(Q_OPTIONS, p),
+        tx.query(Q_MEMBERSHIPS, p),
+    )?;
     let var_ids: Vec<Uuid> = vars.iter().map(|r| r.get(0)).collect();
     let (vm, vals) = if var_ids.is_empty() {
         (vec![], vec![])
     } else {
         let pv: &Params = &[&var_ids];
-        (tx.query(Q_VARIANT_MEDIA, pv).await?, tx.query(Q_VALUES, pv).await?)
+        tokio::try_join!(tx.query(Q_VARIANT_MEDIA, pv), tx.query(Q_VALUES, pv))?
     };
     let vars_of = group(vars.iter().map(|r| {
         (

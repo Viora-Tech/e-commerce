@@ -67,13 +67,23 @@ impl<'a> Tx<'a> {
                 st
             }
         };
-        Ok(self.c.query(&st, p).await?)
+        let t = trace().then(std::time::Instant::now);
+        let rows = self.c.query(&st, p).await?;
+        if let Some(t) = t {
+            eprintln!("[sql {:>6.1} ms] {}", t.elapsed().as_secs_f64() * 1000.0, sql.chars().take(90).collect::<String>());
+        }
+        Ok(rows)
     }
 
     /// A query built at run time (filters vary): not kept as a prepared statement.
     pub async fn query_once(&self, sql: &str, p: &Params<'_>) -> Result<Vec<Row>, AnyErr> {
+        let t = trace().then(std::time::Instant::now);
         let st = self.c.prepare(sql).await?;
-        Ok(self.c.query(&st, p).await?)
+        let rows = self.c.query(&st, p).await?;
+        if let Some(t) = t {
+            eprintln!("[sql {:>6.1} ms] {}", t.elapsed().as_secs_f64() * 1000.0, sql.chars().take(90).collect::<String>());
+        }
+        Ok(rows)
     }
 
     pub async fn end(self) {
@@ -90,4 +100,10 @@ pub fn sold_in_catalog(col: &str) -> String {
          union select col.product_id from catalog_collection cc join collection_product col on col.collection_id = cc.collection_id \
          where cc.catalog_id = nullif(current_setting('app.catalog_id', true), '')::uuid))"
     )
+}
+
+/// `PAGE_DATA_TRACE=1` prints each query's time (for finding slow reads).
+fn trace() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("PAGE_DATA_TRACE").is_some())
 }

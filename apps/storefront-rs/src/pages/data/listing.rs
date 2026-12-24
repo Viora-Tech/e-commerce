@@ -825,7 +825,30 @@ fn plan_search(terms: &[String], vocab: &[(String, i64)], syn: &[Vec<String>], c
     }
 }
 
-async fn vocabulary(tx: &Tx<'_>) -> Result<Vec<(String, i64)>, AnyErr> {
+/// `searchVocabulary`: kept a minute per store and catalog, at most 500 kept (like Next).
+async fn vocabulary(tx: &Tx<'_>) -> Result<std::sync::Arc<Vec<(String, i64)>>, AnyErr> {
+    use std::sync::{Arc, Mutex, OnceLock};
+    use std::time::{Duration, Instant};
+    type Kept = Mutex<Vec<(String, Instant, Arc<Vec<(String, i64)>>)>>;
+    static KEPT: OnceLock<Kept> = OnceLock::new();
+    let kept = KEPT.get_or_init(Kept::default);
+    let key = format!("{}|{}", tx.store, tx.catalog.map(|c| c.to_string()).unwrap_or_default());
+    if let Some((_, at, words)) = kept.lock().unwrap().iter().find(|(k, _, _)| *k == key) {
+        if at.elapsed() < Duration::from_secs(60) {
+            return Ok(words.clone());
+        }
+    }
+    let words = Arc::new(read_vocabulary(tx).await?);
+    let mut list = kept.lock().unwrap();
+    list.retain(|(k, _, _)| *k != key);
+    if list.len() >= 500 {
+        list.remove(0);
+    }
+    list.push((key, Instant::now(), words.clone()));
+    Ok(words)
+}
+
+async fn read_vocabulary(tx: &Tx<'_>) -> Result<Vec<(String, i64)>, AnyErr> {
     let sold = sold_in_catalog("p.id");
     let sql = format!(
         "select w as word, count(distinct src.id)::int8 as count from ( \
@@ -1245,69 +1268,52 @@ async fn run_browse(
     let filters = filter_where(input.filters, keys);
     let whr = if input.unavailable == "hide" { format!("{filters} and {SELLABLE}") } else { filters };
     let offset = (input.page.max(1) - 1) * input.per_page;
-    let page = tx
-        .query_once(
-            &format!(
-                "with b as ({base}) select b.handle, count(*) over () as total from b where {whr} order by {} limit {} offset {offset}",
-                order_by(input.sort, input.unavailable),
-                input.per_page
-            ),
-            &[],
-        )
-        .await?;
+    // The five reads are independent: sent together, they share one round trip (pipelined).
+    let page_sql = format!(
+        "with b as ({base}) select b.handle, count(*) over () as total from b where {whr} order by {} limit {} offset {offset}",
+        order_by(input.sort, input.unavailable),
+        input.per_page
+    );
+    let stats_sql = format!(
+        "with b as ({base}) select count(*) filter (where in_stock), count(*) filter (where not in_stock), \
+         count(*) filter (where is_gift_card), count(*) filter (where not is_gift_card), \
+         min(min_price)::int8, max(max_price)::int8 from b"
+    );
+    let facet_sql = format!(
+        "with b as ({base}) select 'type' as kind, product_type as value, count(*) as n from b \
+         where coalesce(product_type, '') <> '' group by product_type \
+         union all select 'vendor', vendor, count(*) from b where coalesce(vendor, '') <> '' group by vendor \
+         union all select 'tag', t, count(*) from b, unnest(b.tags) t where t <> '' group by t"
+    );
+    let option_sql = format!(
+        "with b as ({base}) select lower(po.name) as key, min(po.name) as name, pov.value, count(distinct b.id) as n, \
+         min(po.position) as opos, min(pov.position) as vpos from b \
+         join variant v on v.product_id = b.id and v.archived_at is null and v.hidden_on_store = false \
+         join variant_option_value vov on vov.variant_id = v.id \
+         join product_option_value pov on pov.id = vov.option_value_id \
+         join product_option po on po.id = pov.option_id \
+         where lower(po.name) <> 'title' group by lower(po.name), pov.value order by opos, key, vpos, pov.value"
+    );
+    let field_sql = format!(
+        "with b as ({base}) select d.namespace || '.' || d.key as field, min(d.name) as name, min(d.type) as type, \
+         v.value, count(distinct b.id) as n, min(d.position) as pos, bool_or(d.filterable) as flagged from b \
+         join metafield m on m.owner_type = 'product' and m.owner_id = b.id \
+         join metafield_definition d on d.id = m.definition_id and {} cross join {FIELD_VALUES} \
+         where v.value <> '' group by d.namespace, d.key, v.value order by pos, field, v.value",
+        filter_field(keys)
+    );
+    let (page, stats, facet_rows, option_rows, field_rows) = tokio::try_join!(
+        tx.query_once(&page_sql, &[]),
+        tx.query_once(&stats_sql, &[]),
+        tx.query_once(&facet_sql, &[]),
+        tx.query_once(&option_sql, &[]),
+        tx.query_once(&field_sql, &[]),
+    )?;
     let mut total = page.first().map(|r| num(r, 1)).unwrap_or(0);
     if page.is_empty() && offset > 0 {
         total = tx.query_once(&format!("with b as ({base}) select count(*) as n from b where {whr}"), &[]).await?.first().map(|r| num(r, 0)).unwrap_or(0);
     }
-    let stats = tx
-        .query_once(
-            &format!(
-                "with b as ({base}) select count(*) filter (where in_stock), count(*) filter (where not in_stock), \
-                 count(*) filter (where is_gift_card), count(*) filter (where not is_gift_card), \
-                 min(min_price)::int8, max(max_price)::int8 from b"
-            ),
-            &[],
-        )
-        .await?;
     let s = &stats[0];
-    let facet_rows = tx
-        .query_once(
-            &format!(
-                "with b as ({base}) select 'type' as kind, product_type as value, count(*) as n from b \
-                 where coalesce(product_type, '') <> '' group by product_type \
-                 union all select 'vendor', vendor, count(*) from b where coalesce(vendor, '') <> '' group by vendor \
-                 union all select 'tag', t, count(*) from b, unnest(b.tags) t where t <> '' group by t"
-            ),
-            &[],
-        )
-        .await?;
-    let option_rows = tx
-        .query_once(
-            &format!(
-                "with b as ({base}) select lower(po.name) as key, min(po.name) as name, pov.value, count(distinct b.id) as n, \
-                 min(po.position) as opos, min(pov.position) as vpos from b \
-                 join variant v on v.product_id = b.id and v.archived_at is null and v.hidden_on_store = false \
-                 join variant_option_value vov on vov.variant_id = v.id \
-                 join product_option_value pov on pov.id = vov.option_value_id \
-                 join product_option po on po.id = pov.option_id \
-                 where lower(po.name) <> 'title' group by lower(po.name), pov.value order by opos, key, vpos, pov.value"
-            ),
-            &[],
-        )
-        .await?;
-    let field_rows = tx
-        .query_once(
-            &format!(
-                "with b as ({base}) select d.namespace || '.' || d.key as field, min(d.name) as name, min(d.type) as type, \
-                 v.value, count(distinct b.id) as n, min(d.position) as pos, bool_or(d.filterable) as flagged from b \
-                 join metafield m on m.owner_type = 'product' and m.owner_id = b.id \
-                 join metafield_definition d on d.id = m.definition_id and {} cross join {FIELD_VALUES} \
-                 where v.value <> '' group by d.namespace, d.key, v.value order by pos, field, v.value",
-                filter_field(keys)
-            ),
-            &[],
-        )
-        .await?;
     let values = |kind: &str| {
         let mut v: Vec<(String, i64)> = facet_rows
             .iter()

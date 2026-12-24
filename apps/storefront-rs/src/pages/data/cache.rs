@@ -92,60 +92,65 @@ impl DataCache {
             )
         };
         let pricing = self.pricing.as_ref();
-        if !products.is_empty() {
-            let mut found = products_by_handles(tx, &products, pricing).await?;
+        // Independent batches go out together (tokio-postgres pipelines them on the connection).
+        let load_products = async {
+            if products.is_empty() { Ok(HashMap::new()) } else { products_by_handles(tx, &products, pricing).await }
+        };
+        let load_collections = async {
+            let mut out = vec![];
+            for h in &collections {
+                // Only `all` is not preloaded: any other handle is not an active collection.
+                out.push(if h == "all" { Some(Arc::new(all_collection(tx).await?)) } else { None });
+            }
+            Ok::<_, AnyErr>(out)
+        };
+        let load_handles = async {
+            if handles.is_empty() { Ok(HashMap::new()) } else { collections_product_handles(tx, &handles, COLLECTION_PAGE_SIZE as usize).await }
+        };
+        let load_listings = async {
+            let mut out = vec![];
+            for (_, collection, query) in &listings {
+                out.push(browse(tx, collection.as_deref(), query, COLLECTION_PAGE_SIZE, pricing).await?);
+            }
+            Ok::<_, AnyErr>(out)
+        };
+        let load_menus = async { if menus.is_empty() { Ok(HashMap::new()) } else { source::menus(tx, &menus).await } };
+        let load_blogs = async { if blogs.is_empty() { Ok(HashMap::new()) } else { source::blogs(tx, &blogs).await } };
+        let load_pages = async { if pages.is_empty() { Ok(HashMap::new()) } else { source::pages(tx, &pages).await } };
+        let load_images = async { if images.is_empty() { Ok(HashMap::new()) } else { source::images(tx, &images).await } };
+        let (mut found_p, found_c, mut found_h, found_l, mut found_m, mut found_b, mut found_pg, mut found_i) = tokio::try_join!(
+            load_products, load_collections, load_handles, load_listings, load_menus, load_blogs, load_pages, load_images
+        )?;
+        {
             let mut s = self.state.lock().unwrap();
             for h in products {
-                let p = found.remove(&h).map(Arc::new);
+                let p = found_p.remove(&h).map(Arc::new);
                 s.products.insert(h, p);
             }
-        }
-        for h in collections {
-            // Only `all` is not preloaded: any other handle is not an active collection.
-            let c = if h == "all" { Some(Arc::new(all_collection(tx).await?)) } else { None };
-            self.state.lock().unwrap().collections.insert(h, c);
-        }
-        if !handles.is_empty() {
-            let mut found = collections_product_handles(tx, &handles, COLLECTION_PAGE_SIZE as usize).await?;
-            let mut s = self.state.lock().unwrap();
+            for (h, c) in collections.into_iter().zip(found_c) {
+                s.collections.insert(h, c);
+            }
             for h in handles {
-                let list = found.remove(&h).unwrap_or_default();
+                let list = found_h.remove(&h).unwrap_or_default();
                 s.collection_handles.insert(h, Arc::new(list));
             }
-        }
-        for (key, collection, query) in listings {
-            let l = browse(tx, collection.as_deref(), &query, COLLECTION_PAGE_SIZE, pricing).await?;
-            self.state.lock().unwrap().listings.insert(key, Some(Arc::new(l)));
-        }
-        if !menus.is_empty() {
-            let mut found = source::menus(tx, &menus).await?;
-            let mut s = self.state.lock().unwrap();
+            for ((key, _, _), l) in listings.into_iter().zip(found_l) {
+                s.listings.insert(key, Some(Arc::new(l)));
+            }
             for h in menus {
-                let m = found.remove(&h).map(Arc::new);
+                let m = found_m.remove(&h).map(Arc::new);
                 s.menus.insert(h, m);
             }
-        }
-        if !blogs.is_empty() {
-            let mut found = source::blogs(tx, &blogs).await?;
-            let mut s = self.state.lock().unwrap();
             for h in blogs {
-                let b = found.remove(&h).map(Arc::new);
+                let b = found_b.remove(&h).map(Arc::new);
                 s.blogs.insert(h, b);
             }
-        }
-        if !pages.is_empty() {
-            let mut found = source::pages(tx, &pages).await?;
-            let mut s = self.state.lock().unwrap();
             for h in pages {
-                let p = found.remove(&h).map(Arc::new);
+                let p = found_pg.remove(&h).map(Arc::new);
                 s.pages.insert(h, p);
             }
-        }
-        if !images.is_empty() {
-            let mut found = source::images(tx, &images).await?;
-            let mut s = self.state.lock().unwrap();
             for u in images {
-                let i = found.remove(&u).map(Arc::new);
+                let i = found_i.remove(&u).map(Arc::new);
                 s.images.insert(u, i);
             }
         }
