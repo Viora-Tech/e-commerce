@@ -1,6 +1,6 @@
 import { queryClient } from '@spa/lib/query-client'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { Outlet } from '@tanstack/react-router'
+import { HeadContent, Outlet } from '@tanstack/react-router'
 import { NuqsAdapter } from 'nuqs/adapters/tanstack-router'
 import StepUpProvider from '@/components/auth/step-up-dialog'
 import LocaleProvider from '@/components/layout/locale-provider'
@@ -20,6 +20,7 @@ function readCookie(name: string): string | undefined {
 /**
  * The root layout's providers (apps/admin/src/app/layout.tsx), in the same order. Language and
  * region come from the same cookies the Next admin reads on the server.
+ * HeadContent writes each route's `head` title; React moves the <title> into <head>.
  */
 export default function RootProviders() {
   // Render logic
@@ -29,6 +30,7 @@ export default function RootProviders() {
   document.documentElement.lang = locale
   return (
     <QueryClientProvider client={queryClient}>
+      <HeadContent />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-card focus:px-4 focus:py-2 focus:text-body focus:font-medium focus:text-foreground focus:shadow-card focus:outline-none focus:ring-2 focus:ring-ring"
