@@ -103,6 +103,7 @@ describe('rustVerdict (use the answer or fall back)', () => {
   it('uses a 2xx or a redirect Rust drew', () => {
     expect(rustVerdict({ status: 200, render: 'rust' })).toEqual({ use: true })
     expect(rustVerdict({ status: 301, render: 'rust' })).toEqual({ use: true })
+    expect(rustVerdict({ status: 429, render: 'rust' })).toEqual({ use: true })
   })
 
   it('falls back on a 404 without counting a failure', () => {

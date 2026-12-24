@@ -86,6 +86,8 @@ export type RustVerdict = { use: true } | { use: false; reason: string; failure:
 export function rustVerdict(answer: RustAnswer): RustVerdict {
   if ('error' in answer) return { use: false, reason: answer.error, failure: true }
   if (answer.status === 404) return { use: false, reason: 'not-found', failure: false }
+  // Rust's own rate limit: the visitor gets its 429; Rust is fine, so this never trips the breaker.
+  if (answer.status === 429 && answer.render === RUST_RENDER) return { use: true }
   if (answer.status < 200 || answer.status >= 400) {
     return { use: false, reason: `status-${answer.status}`, failure: true }
   }
