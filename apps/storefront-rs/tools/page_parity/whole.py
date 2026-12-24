@@ -51,13 +51,43 @@ def lit(v):
     return "'" + json.dumps(v).replace("'", "''") + "'::jsonb"
 
 
+# Rows a page visit may write (404 log, product views, sessions, web vitals): kept whole and put
+# back exactly after the run.
+VISIT_TABLES = ["broken_link", "product_view", "marketing_session", "web_vital"]
+# Product cases (`--products`, Next with STOREFRONT_PLAIN_MORE=1): an in-stock product with a few
+# variants, one with twelve, a sold-out one, and one whose only variant has no price yet.
+PRODUCTS = ["wlmouse-chunhua-gaming-mouse-pad", "superglide-glass-mousepad-v2", "dysphoria-aria-glasspad", "glsswrks-zofia"]
+NO_PRICE = "glsswrks-zofia"
+
+
+def visit_rows():
+    return {t: sql(f"select coalesce(json_agg(t order by id), '[]') from {t} t")[0] for t in VISIT_TABLES}
+
+
+def restore_visits(before):
+    for t, rows in before.items():
+        if sql(f"select coalesce(json_agg(t order by id), '[]') from {t} t")[0] == rows:
+            continue
+        keep = json.loads(rows)
+        ids = ",".join("'" + str(r["id"]) + "'" for r in keep) or "null"
+        q = rows.replace("'", "''")
+        sql(
+            f"""
+delete from {t} where id::text not in ({ids});
+delete from {t} x using json_populate_recordset(null::{t}, '{q}'::json) s where x.id = s.id and row_to_json(x)::jsonb <> row_to_json(s)::jsonb;
+insert into {t} select * from json_populate_recordset(null::{t}, '{q}'::json) s where not exists (select 1 from {t} x where x.id = s.id);
+"""
+        )
+
+
 def snapshot():
-    store = json.loads(sql(f"select row_to_json(t) from (select apps, preferences from store where id='{STORE}') t")[0])
+    store = json.loads(sql(f"select row_to_json(t) from (select apps, preferences, payments from store where id='{STORE}') t")[0])
     theme = json.loads(sql(f"select row_to_json(t) from (select role, settings, updated_at, published_at from theme where id='{THEME}') t")[0])
     page = sql("select coalesce(template_suffix, '<null>') from page where handle='home'")[0]
     mains = sql(f"select id from theme where store_id='{STORE}' and role='main'")
     counts = sql(f"select (select count(*) from pixel_connection), (select count(*) from market), (select count(*) from market_region), (select count(*) from review), (select count(*) from review_media), (select count(*) from page)")[0]
-    return {"store": store, "theme": theme, "page": page, "mains": mains, "counts": counts}
+    prices = sql(f"select coalesce(json_agg(json_build_object('id', v.id, 'p', v.price_paise) order by v.id), '[]') from variant v join product p on p.id = v.product_id where p.handle = '{NO_PRICE}'")[0]
+    return {"store": store, "theme": theme, "page": page, "mains": mains, "counts": counts, "prices": prices, "visits": visit_rows()}
 
 
 def restore(s):
@@ -69,13 +99,16 @@ delete from market_region where market_id in (select id from market where handle
 delete from market where handle like '{TAG}%';
 delete from review where external_id like '{TAG}%';
 delete from page where id::text like '{POLICY_ID}%';
-update store set apps = {lit(s['store']['apps'])}, preferences = {lit(s['store']['preferences'])} where id = '{STORE}';
+update store set apps = {lit(s['store']['apps'])}, preferences = {lit(s['store']['preferences'])}, payments = {('null' if s['store']['payments'] is None else lit(s['store']['payments']))} where id = '{STORE}';
 update theme set role = 'unpublished' where store_id = '{STORE}' and role = 'main' and id <> all('{{{",".join(s['mains'])}}}'::uuid[]);
 update theme set role = '{t['role']}', settings = {lit(t['settings'])}, updated_at = '{t['updated_at']}',
   published_at = {('null' if t['published_at'] is None else "'" + t['published_at'] + "'")} where id = '{THEME}';
 update page set template_suffix = {('null' if s['page'] == '<null>' else "'" + s['page'] + "'")} where handle = 'home';
 """
     )
+    for v in json.loads(s["prices"]):
+        sql(f"update variant set price_paise = {('null' if v['p'] is None else v['p'])} where id = '{v['id']}'")
+    restore_visits(s["visits"])
 
 
 def fetch(base, path, headers):
@@ -251,6 +284,7 @@ def main():
     ap.add_argument("--only", help="run cases whose name contains this")
     ap.add_argument("--keep", action="store_true", help="write every pair, equal ones too")
     ap.add_argument("--breaks-on", action="store_true", help="leave the quantity-breaks embed on (Waimers)")
+    ap.add_argument("--products", action="store_true", help="product page cases only (Next with STOREFRONT_PLAIN_MORE=1)")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     before = snapshot()
@@ -269,7 +303,7 @@ update theme set role = 'unpublished' where store_id = '{STORE}' and role = 'mai
 update theme set role = 'main', settings = jsonb_set(settings, '{{appEmbeds,quantity-breaks/Offer}}', '{{"enabled":{breaks}}}'::jsonb, true) where id = '{THEME}';
 """
         )
-        for name, extra, settings, prefs, extra_sql, cookie, rh, suffix in case_list(suffixes):
+        for name, extra, settings, prefs, extra_sql, cookie, rh, suffix in ([] if a.products else case_list(suffixes)):
             if a.only and a.only not in name:
                 continue
             apps = {
@@ -309,7 +343,43 @@ update page set template_suffix = {('null' if suffix is None else "'" + suffix +
                             f.write(body)
             results.append(row)
             print(f"{name:34} next {ns} {'plain' if plain else 'react:' + row['next_skip']:18} rust {rs} {row['rust_skip']:18} {'EQUAL' if row.get('equal') else ('DIFF ' + str(row.get('hunk_count'))) if 'equal' in row else '-'}", flush=True)
-        if not a.only or "polic" in a.only:
+        if a.products:
+            p = {**base_prefs, "delivery": {**(base_prefs.get("delivery") or {}), "plainHtml": True}}
+            upi = {"enabled": ["cod", "manual"], "adjustments": {"manual": {"type": "percent", "value": -3}}}
+            panels = f"""insert into page (id, store_id, handle, title, data, body, published_at, updated_at)
+values ('{POLICY_ID}11', '{STORE}', 'refund-policy', 'Refunds', '{{}}'::jsonb, {lit("x")}, now(), now()),
+       ('{POLICY_ID}12', '{STORE}', 'shipping-policy', 'Shipping', '{{}}'::jsonb, {lit("y")}, now(), now());"""
+            setups = [(f"product {h}", h, None, "") for h in PRODUCTS] + [
+                ("product UPI price + policy panels", PRODUCTS[0], upi, panels),
+                ("product 12 variants + UPI", PRODUCTS[1], upi, ""),
+            ]
+            for name, handle, payments, extra_sql in setups:
+                if a.only and a.only not in name:
+                    continue
+                sql(
+                    f"""update store set apps = {lit(base_apps)}, preferences = {lit(p)}, payments = {('null' if payments is None else lit(payments))} where id = '{STORE}';
+delete from page where id::text like '{POLICY_ID}%';
+update variant set price_paise = null where product_id = (select id from product where handle = '{NO_PRICE}');
+{extra_sql}"""
+                )
+                path = f"/products/{handle}"
+                ns, nhd, nb = fetch(NEXT, path, {})
+                rs, rhd, rb = fetch(RUST, path, {"Host": HOST, "x-consent-pending": "1"})
+                plain = nhd.get("x-storefront-render") == "plain"
+                row = {"case": name, "next": ns, "next_plain": plain, "next_skip": nhd.get("x-plain-skip-reason", ""), "rust": rs, "rust_skip": rhd.get("x-plain-skip-reason", "")}
+                if plain and rs == 200:
+                    x, y = norm(rb), norm(nb)
+                    row["equal"] = x == y
+                    if x != y:
+                        row["hunks"], row["hunk_count"] = hunks(x, y)
+                    if x != y or a.keep:
+                        safe = re.sub(r"[^\w.-]", "_", name)
+                        for side, body in (("rust", rb), ("next", nb)):
+                            with open(os.path.join(a.out, f"{safe}.{side}.html"), "w", encoding="utf-8") as f:
+                                f.write(body)
+                results.append(row)
+                print(f"{name:34} next {ns} {'plain' if plain else 'react:' + row['next_skip']:18} rust {rs} {row['rust_skip']:18} {'EQUAL' if row.get('equal') else ('DIFF ' + str(row.get('hunk_count'))) if 'equal' in row else '-'}", flush=True)
+        if not a.products and (not a.only or "polic" in a.only):
             p = {**base_prefs, "delivery": {**(base_prefs.get("delivery") or {}), "plainHtml": True}}
             sql(f"update store set apps = {lit(base_apps)}, preferences = {lit(p)} where id = '{STORE}'; update page set template_suffix = null where handle = 'home'; delete from page where id::text like '{POLICY_ID}%'; {POLICIES}")
             for path in POLICY_PATHS:
@@ -329,11 +399,10 @@ update page set template_suffix = {('null' if suffix is None else "'" + suffix +
                                 f.write(body)
                 results.append(row)
                 print(f"{'policy ' + path:34} next {ns} {'plain' if plain else 'react:' + row['next_skip']:18} rust {rs} {row['rust_skip']:18} {'EQUAL' if row.get('equal') else ('DIFF ' + str(row.get('hunk_count'))) if 'equal' in row else '-'}", flush=True)
-        if a.breaks_on:
+        if a.breaks_on and not a.products:
             # Waimers-like product pages: Quantity breaks on, then EMI offers on, then the Reviews
-            # app with its tab and reviews. The embeds draw there and the template holds our own
-            # MainProduct, so Rust must hand every one back (never draw it); Next's plain route does
-            # not take product pages at all (`docs/pages-progress.md`).
+            # app with its tab and reviews. Where the buy box lacks a part (`main-product:<why>`)
+            # both hand back; where Next draws it plain, Rust must draw the same bytes.
             handle = sql("select handle from product where status = 'active' order by handle limit 1")[0]
             path = f"/products/{handle}"
             p = {**base_prefs, "delivery": {**(base_prefs.get("delivery") or {}), "plainHtml": True}}
@@ -345,12 +414,17 @@ update page set template_suffix = {('null' if suffix is None else "'" + suffix +
             for name, extra, extra_sql in setups:
                 apps = {**base_apps, "installed": list(dict.fromkeys((base_apps.get("installed") or []) + extra))}
                 sql(f"delete from review where external_id like '{TAG}%'; update store set apps = {lit(apps)}, preferences = {lit(p)} where id = '{STORE}'; {extra_sql}")
-                ns, nhd, _ = fetch(NEXT, path, {})
-                rs, rhd, _ = fetch(RUST, path, {"Host": HOST, "x-consent-pending": "1"})
+                ns, nhd, nb = fetch(NEXT, path, {})
+                rs, rhd, rb = fetch(RUST, path, {"Host": HOST, "x-consent-pending": "1"})
                 plain = nhd.get("x-storefront-render") == "plain"
                 row = {"case": f"product ({name})", "next": ns, "next_plain": plain, "next_skip": nhd.get("x-plain-skip-reason", ""), "rust": rs, "rust_skip": rhd.get("x-plain-skip-reason", ""), "rust_handed_back": rs == 404 and bool(rhd.get("x-plain-skip-reason"))}
+                # Next draws the product plain only with STOREFRONT_PLAIN_MORE=1 and no box app
+                # it lacks; then the two must be equal, else Rust must hand back too.
+                if plain and rs == 200:
+                    row["equal"] = norm(rb) == norm(nb)
+                verdict = ("EQUAL" if row["equal"] else "DIFF") if "equal" in row else ("handed back" if row["rust_handed_back"] else "RUST DREW IT")
                 results.append(row)
-                print(f"{'product (' + name + ')':34} next {ns} {'plain' if plain else 'react:' + row['next_skip']:18} rust {rs} {row['rust_skip']:18} {'handed back' if row['rust_handed_back'] else 'RUST DREW IT'}", flush=True)
+                print(f"{'product (' + name + ')':34} next {ns} {'plain' if plain else 'react:' + row['next_skip']:18} rust {rs} {row['rust_skip']:18} {verdict}", flush=True)
     finally:
         restore(before)
         after = snapshot()

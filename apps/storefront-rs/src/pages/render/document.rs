@@ -60,7 +60,7 @@ fn s<'a>(v: &'a Json, ptr: &str) -> &'a str {
 }
 
 /// `metaDescription`: one line, cut on a word near the limit.
-fn meta_description(text: &str) -> Option<String> {
+pub(super) fn meta_description(text: &str) -> Option<String> {
     let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
     if flat.is_empty() {
         return None;
@@ -79,7 +79,7 @@ fn meta_description(text: &str) -> Option<String> {
 }
 
 /// `richTextToPlainText(parseRichText(raw))`.
-fn rich_plain(raw: &str) -> String {
+pub(super) fn rich_plain(raw: &str) -> String {
     fn collect(n: &Json, out: &mut String) {
         if let Some(t) = n.get("text").and_then(Json::as_str) {
             out.push_str(t);
@@ -143,6 +143,8 @@ pub struct Document<'a> {
     pub unbundled: bool,
     /// The island apps (Inbox chat, Chatwoot, Pixels, Umami, the market pop-up).
     pub apps: IslandApps,
+    /// A product page's own head (`productSeo`) and buy box script.
+    pub product: Option<super::main_product::seo::ProductSeo>,
 }
 
 struct Seo {
@@ -327,6 +329,9 @@ fn our_fonts_href(html: &str, theme_head: &str) -> Option<String> {
 
 impl Document<'_> {
     fn seo(&self) -> Seo {
+        if let Some(ps) = &self.product {
+            return Seo { title: ps.title.clone(), description: ps.description.clone(), canonical: ps.canonical.clone(), json_ld: Some(ps.json_ld.clone()), noindex: false };
+        }
         let p = self.prefs;
         let seo_title = s(p, "/seo/title");
         let seo_desc = s(p, "/seo/description");
@@ -419,6 +424,9 @@ impl Document<'_> {
 
     /// `storeShareImages`: (url, alt).
     fn share_images(&self) -> Vec<(String, String)> {
+        if let Some(ps) = &self.product {
+            return ps.images.clone();
+        }
         let p = self.prefs;
         let image = s(p, "/seo/image/url");
         if !image.is_empty() {
@@ -564,6 +572,8 @@ impl Document<'_> {
             self.main.clone(),
             heading,
             graph,
+            // The buy box's script (variant picking, gallery, Add to cart), after its markup.
+            if self.product.is_some() { format!("<script{n}>{}</script>", super::main_product::seo::ISLAND) } else { String::new() },
             "</main>".into(),
             self.footer.clone(),
             l.after_footer.clone(),
@@ -610,6 +620,9 @@ impl Document<'_> {
         head.push(meta("twitter:description", desc, "name"));
         for (u, _) in &images {
             head.push(meta("twitter:image", Some(&absolute(u, origin)), "name"));
+        }
+        if let Some(ps) = &self.product {
+            head.push(ps.extra_head.clone());
         }
         head.push(meta("color-scheme", Some(&scheme), "name"));
         for (media, color) in &colors {

@@ -1,0 +1,632 @@
+//! `loadMainProduct` (apps/storefront/src/lib/plain-html/main-product/load.ts): the buy box's
+//! data for `/products/<handle>` and the section's saved props, or the reason the box cannot be
+//! drawn plain yet (`main-product:<why>`, the same reasons Next gives). Queries follow
+//! `getProductByHandle` (catalog.ts), `loadProductPageExtras` (product-fields.ts),
+//! `storeUpiDiscount` / `storeOffersEmi` (payments.ts), `policyPanels` (related.ts) and
+//! `productDeals` (quantity-breaks/product-deal.ts).
+//!
+//! Where Rust is unsure it hands back with a reason Next never gives (`main-product:rust-*`),
+//! so the page goes to Next: never a different byte, at worst a page Next draws.
+
+use super::settings::{plain_settings, unsupported};
+use super::{Crumb, FieldText, Input, OptionValue, PlainImage, PlainOption, PlainProduct, PlainVariant, PolicyPanel, UpiDiscount};
+use crate::pages::data::db::{sold_in_catalog, Tx};
+use crate::pages::data::model::FieldData;
+use crate::pages::data::source;
+use crate::AnyErr;
+use chrono::{DateTime, Utc};
+use regex::Regex;
+use serde_json::Value as Json;
+use std::collections::{BTreeMap, HashSet};
+use std::sync::OnceLock;
+use uuid::Uuid;
+
+/// One variant as the product head reads it (`productGraph`), beyond the writer's fields.
+#[derive(Clone, Debug)]
+pub struct LdVariant {
+    pub sku: Option<String>,
+    pub barcode: Option<String>,
+}
+
+/// What the page needs besides the writer's input.
+pub struct Loaded {
+    pub input: Input,
+    pub rating: Option<(f64, i64)>,
+    pub product_id: Uuid,
+    /// `product.description` as stored (jsonb text).
+    pub description: String,
+    pub seo_title: Option<String>,
+    pub seo_description: Option<String>,
+    /// Same order as `input.product.variants`.
+    pub ld: Vec<LdVariant>,
+}
+
+/// Apps whose parts in the box are not drawn plain yet.
+const APPS_NOT_YET: [(&str, &str); 4] = [
+    ("reviews", "main-product:reviews"),
+    ("emi-pay-later", "main-product:emi"),
+    ("back-in-stock", "main-product:notify"),
+    ("cart-upsell", "main-product:cart-offers"),
+];
+
+/// Merchandising lists the breadcrumb skips (`CATCH_ALL` in product-fields.ts).
+const CATCH_ALL: [&str; 7] = ["all", "frontpage", "best-sellers", "new-arrivals", "sale", "holidays-sale", "preorder"];
+
+fn re(cell: &'static OnceLock<Regex>, src: &str) -> &'static Regex {
+    cell.get_or_init(|| Regex::new(src).unwrap())
+}
+
+/// `isAbroad`: a two-letter country other than India.
+fn abroad(country: Option<&str>) -> bool {
+    let c = country.map(|c| c.trim().to_uppercase()).unwrap_or_default();
+    c.len() == 2 && c.bytes().all(|b| b.is_ascii_uppercase()) && c != "IN"
+}
+
+/// JavaScript `String(number)` for the values fields hold.
+fn js_number(n: f64) -> String {
+    if n.fract() == 0.0 && n.abs() < 1e21 {
+        format!("{}", n as i64)
+    } else {
+        format!("{n}")
+    }
+}
+
+/// `scalarText`.
+fn scalar_text(v: &Json) -> Option<String> {
+    match v {
+        Json::String(s) => {
+            let t = s.trim();
+            (!t.is_empty()).then(|| t.to_string())
+        }
+        Json::Number(n) => n.as_f64().filter(|f| f.is_finite()).map(js_number),
+        Json::Bool(b) => Some(if *b { "Yes" } else { "No" }.to_string()),
+        Json::Object(o) if o.contains_key("value") => {
+            let head = scalar_text(&o["value"])?;
+            match o.get("unit") {
+                Some(Json::String(u)) if !u.is_empty() => Some(format!("{head} {}", u.to_lowercase())),
+                _ => Some(head),
+            }
+        }
+        _ => None,
+    }
+}
+
+fn escape_html(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+/// `stripTags`.
+fn strip_tags(html: &str) -> String {
+    static BLOCK: OnceLock<Regex> = OnceLock::new();
+    static TAG: OnceLock<Regex> = OnceLock::new();
+    static LINES: OnceLock<Regex> = OnceLock::new();
+    let s = re(&BLOCK, r"(?i)</(p|li|h[1-6]|div)>|<br\s*/?>").replace_all(html, "\n");
+    let s = re(&TAG, r"<[^>]*>").replace_all(&s, "");
+    let s = s.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'");
+    let s = re(&LINES, r"\n{2,}").replace_all(&s, "\n");
+    super::html::js_trim(&s).to_string()
+}
+
+/// `fieldText`.
+fn field_text(f: &FieldData) -> Option<FieldText> {
+    if f.kind == "rich_text" {
+        if let Json::String(v) = &f.value {
+            let text = strip_tags(v);
+            return (!text.is_empty()).then(|| FieldText { text, html: v.clone() });
+        }
+    }
+    if let Json::Array(items) = &f.value {
+        let items: Vec<String> = items.iter().filter_map(scalar_text).collect();
+        if items.is_empty() {
+            return None;
+        }
+        let lis: String = items.iter().map(|i| format!("<li>{}</li>", escape_html(i))).collect();
+        return Some(FieldText { text: items.join("\n"), html: format!("<ul>{lis}</ul>") });
+    }
+    let text = scalar_text(&f.value)?;
+    let html = escape_html(&text).replace("\r\n", "<br>").replace('\n', "<br>");
+    Some(FieldText { text, html })
+}
+
+/// `ratingNumber`: JavaScript `Number(...)` of the value (or its `value`).
+fn rating_number(v: &Json) -> Option<f64> {
+    let raw = match v {
+        Json::Object(o) if o.contains_key("value") => &o["value"],
+        other => other,
+    };
+    match raw {
+        Json::Number(n) => n.as_f64().filter(|f| f.is_finite()),
+        Json::String(s) => {
+            let t = s.trim();
+            if t.is_empty() {
+                Some(0.0)
+            } else {
+                t.parse::<f64>().ok().filter(|f| f.is_finite() && !t.contains(['e', 'E', 'i', 'I', 'n', 'N', 'x', 'X']))
+            }
+        }
+        _ => None,
+    }
+}
+
+/// `productDisplayFields`: `custom` fields as text and HTML, and the imported rating.
+fn display_fields(list: &[crate::pages::data::model::MetafieldData]) -> (BTreeMap<String, FieldText>, Option<(f64, i64)>) {
+    let mut fields = BTreeMap::new();
+    let (mut value, mut count) = (None, None);
+    for f in list {
+        match (f.namespace.as_str(), f.field.key.as_str()) {
+            ("custom", _) => {
+                if let Some(shown) = field_text(&f.field) {
+                    fields.insert(f.field.key.clone(), shown);
+                }
+            }
+            ("reviews", "rating") => value = rating_number(&f.field.value),
+            ("reviews", "rating_count") => count = rating_number(&f.field.value),
+            _ => {}
+        }
+    }
+    let rating = match (value, count) {
+        (Some(v), Some(c)) if v > 0.0 && c > 0.0 => Some((v.min(5.0), (c + 0.5).floor() as i64)),
+        _ => None,
+    };
+    (fields, rating)
+}
+
+/// `parsePaymentSettings` (the parts read here): `None` when the stored value would fail the
+/// schema these parts check (Next then reads the defaults: no UPI discount, no EMI).
+struct Payments {
+    enabled: Vec<String>,
+    manual: Option<(String, f64)>,
+    razorpay_emi: bool,
+    methods: Option<Vec<(String, bool)>>,
+}
+
+fn payments(raw: Option<&Json>) -> Payments {
+    let default = Payments { enabled: vec!["cod".into()], manual: None, razorpay_emi: false, methods: None };
+    let Some(Json::Object(p)) = raw else { return default };
+    let enabled = match p.get("enabled") {
+        None => vec!["cod".to_string()],
+        Some(Json::Array(a)) if a.iter().all(|v| v.as_str().is_some_and(|s| !s.is_empty())) => a.iter().map(|v| v.as_str().unwrap().to_string()).collect(),
+        _ => return default,
+    };
+    let providers_ok = match p.get("providers") {
+        None => true,
+        Some(Json::Object(m)) => m.values().all(|v| v.as_object().is_some_and(|o| o.values().all(Json::is_string))),
+        _ => false,
+    };
+    if !providers_ok {
+        return default;
+    }
+    let mut manual = None;
+    match p.get("adjustments") {
+        None => {}
+        Some(Json::Object(m)) => {
+            for (k, a) in m {
+                let Some(o) = a.as_object() else { return default };
+                let kind = o.get("type").and_then(Json::as_str);
+                let value = o.get("value").and_then(Json::as_f64);
+                let label_ok = match o.get("label") {
+                    None => true,
+                    Some(Json::String(s)) => s.encode_utf16().count() <= 60,
+                    _ => false,
+                };
+                match (kind, value) {
+                    (Some(t @ ("fixed" | "percent")), Some(v)) if v.fract() == 0.0 && (-10_000_000.0..=10_000_000.0).contains(&v) && label_ok => {
+                        if k == "manual" {
+                            manual = Some((t.to_string(), v));
+                        }
+                    }
+                    _ => return default,
+                }
+            }
+        }
+        _ => return default,
+    }
+    const IDS: [&str; 6] = ["upi", "card", "netbanking", "wallet", "emi", "cod"];
+    let methods = match p.get("methods") {
+        None => None,
+        Some(Json::Array(a)) if a.len() <= 12 => {
+            let mut out = Vec::new();
+            for m in a {
+                match (m.get("id").and_then(Json::as_str), m.get("on").and_then(Json::as_bool)) {
+                    (Some(id), Some(on)) if IDS.contains(&id) => out.push((id.to_string(), on)),
+                    _ => return default,
+                }
+            }
+            Some(out)
+        }
+        _ => return default,
+    };
+    let razorpay_emi = p.get("providers").and_then(|v| v.pointer("/razorpay/enableEmi")).and_then(Json::as_str) == Some("true");
+    Payments { enabled, manual, razorpay_emi, methods }
+}
+
+/// `gatewayOffersEmi`.
+fn offers_emi(p: &Payments) -> bool {
+    if !p.enabled.iter().any(|e| e == "razorpay" || e == "cashfree") {
+        return false;
+    }
+    match &p.methods {
+        // `checkoutMethodsOf` keeps the first of each id; EMI missing is off.
+        Some(saved) if !saved.is_empty() => saved.iter().find(|(id, _)| id == "emi").is_some_and(|(_, on)| *on),
+        _ => p.razorpay_emi,
+    }
+}
+
+/// `storeUpiDiscount`.
+fn upi_discount(p: &Payments) -> Option<UpiDiscount> {
+    let (kind, value) = p.manual.clone()?;
+    (p.enabled.iter().any(|e| e == "manual") && value < 0.0).then_some(UpiDiscount { kind, value })
+}
+
+/// The buy box's data, or why Next draws it.
+#[allow(clippy::too_many_arguments)]
+pub async fn load(
+    tx: &Tx<'_>,
+    store: Uuid,
+    handle: &str,
+    props: &Json,
+    currency: Option<&str>,
+    country: Option<&str>,
+    installed: &[String],
+) -> Result<Result<Loaded, &'static str>, AnyErr> {
+    // EMI and UPI hide abroad, and prices convert: a market's page is Next's for now.
+    if currency.is_some_and(|c| c != "INR") || abroad(Some(country.unwrap_or("IN"))) {
+        return Ok(Err("main-product:market"));
+    }
+    let srow = tx.query("select money_format, payments from store where id = $1", &[&store]).await?;
+    let money_format: Option<String> = srow.first().and_then(|r| r.get(0));
+    let pay = payments(srow.first().and_then(|r| r.get::<_, Option<Json>>(1)).as_ref());
+
+    let sql = format!(
+        "select p.id, p.handle, p.title, p.vendor, p.product_type, p.description::text, p.launch_at, p.preorder_enabled, p.preorder_limit, \
+         p.preorder_own, p.preorder_campaign_id, p.seo_title, p.seo_description, p.is_gift_card, {} \
+         from product p where p.handle = $1 and p.status = 'active'",
+        sold_in_catalog("p.id")
+    );
+    let rows = tx.query(&sql, &[&handle]).await?;
+    let Some(p) = rows.first() else { return Ok(Err("not-found")) };
+    let id: Uuid = p.get(0);
+    let found_handle: String = p.get(1);
+    // Only the exact handle: an old link's ASCII slug finds the product on Next's page.
+    if found_handle != handle {
+        return Ok(Err("main-product:handle"));
+    }
+    for (app, reason) in APPS_NOT_YET {
+        if installed.iter().any(|a| a == app) {
+            return Ok(Err(reason));
+        }
+    }
+    let title: String = p.get(2);
+    let vendor: Option<String> = p.get(3);
+    let product_type: Option<String> = p.get(4);
+    let description: Option<String> = p.get(5);
+    let launch_at: Option<DateTime<Utc>> = p.get(6);
+    let pre_enabled: bool = p.get(7);
+    let pre_limit: Option<i64> = p.get::<_, Option<i32>>(8).map(i64::from);
+    let pre_own: Vec<String> = p.get(9);
+    let campaign_id: Option<Uuid> = p.get(10);
+    let seo_title: Option<String> = p.get(11);
+    let seo_description: Option<String> = p.get(12);
+    let gift_card: bool = p.get(13);
+    let sold_here: bool = p.get(14);
+    let launched = launch_at.is_none_or(|t| Utc::now() >= t);
+
+    // Its pre-order campaign, when it sells on the online store now (`storefrontCampaigns`).
+    let campaign_limit: Option<Option<i64>> = match campaign_id {
+        None => None,
+        Some(c) => tx
+            .query("select status, channels, \"limit\" from preorder_campaign where id = $1", &[&c])
+            .await?
+            .first()
+            .filter(|r| r.get::<_, String>(0) == "active" && r.get::<_, Vec<String>>(1).iter().any(|x| x == "online_store"))
+            .map(|r| r.get::<_, Option<i32>>(2).map(i64::from)),
+    };
+    let own_limit = pre_own.iter().any(|f| f == "limit");
+    // `resolvePreorderSettings` (enabled, limit) with the campaign's base.
+    let pre_of = |over: Option<&Json>| -> (bool, Option<i64>) {
+        let (enabled, limit) = match campaign_limit {
+            Some(cl) => (true, if own_limit { pre_limit } else { cl }),
+            None => (pre_enabled, pre_limit),
+        };
+        let Some(o) = over.filter(|o| !o.is_null()) else { return (enabled, limit) };
+        let off = o.get("enabled") == Some(&Json::Bool(false));
+        (enabled && !off, o.get("limit").and_then(Json::as_f64).map(|f| f as i64).or(limit))
+    };
+
+    let images = tx
+        .query(
+            "select m.url, m.alt, m.content_type, m.variants, m.width from product_media pm inner join media m on m.id = pm.media_id \
+             where pm.product_id = $1 order by pm.position asc",
+            &[&id],
+        )
+        .await?;
+    let mut plain_images = Vec::new();
+    for r in &images {
+        let variants: Option<Json> = r.get(3);
+        let variants = match variants {
+            None | Some(Json::Null) => None,
+            Some(v) => match serde_json::from_value(v) {
+                Ok(m) => Some(m),
+                Err(_) => return Ok(Err("main-product:rust-media")),
+            },
+        };
+        plain_images.push(PlainImage { url: r.get(0), alt: r.get(1), content_type: r.get(2), variants, width: r.get::<_, Option<i32>>(4).map(i64::from) });
+    }
+
+    let options = tx.query("select id, name from product_option where product_id = $1 order by position asc", &[&id]).await?;
+    let option_ids: Vec<Uuid> = options.iter().map(|r| r.get(0)).collect();
+    let values = if option_ids.is_empty() {
+        vec![]
+    } else {
+        tx.query("select id, option_id, value from product_option_value where option_id = any($1) order by position asc", &[&option_ids]).await?
+    };
+    let vs = tx
+        .query(
+            "select v.id, v.title, v.sku, v.barcode, v.price_paise, v.mrp_paise, ss.on_hand, ss.reserved, v.track_inventory, m.url, v.preorder_override \
+             from variant v \
+             left join (select variant_id, sum(on_hand)::int as on_hand, sum(reserved)::int as reserved from inventory_level where fulfils_online = true group by variant_id) ss \
+               on ss.variant_id = v.id \
+             left join media m on m.id = v.media_id \
+             where v.product_id = $1 and v.archived_at is null and v.hidden_on_store = false order by v.position asc",
+            &[&id],
+        )
+        .await?;
+    let vids: Vec<Uuid> = vs.iter().map(|r| r.get(0)).collect();
+    let (links, variant_images) = if vids.is_empty() {
+        (vec![], vec![])
+    } else {
+        (
+            tx.query("select variant_id, option_value_id from variant_option_value where variant_id = any($1)", &[&vids]).await?,
+            tx.query(
+                "select vm.variant_id, m.url from variant_media vm inner join media m on m.id = vm.media_id where vm.variant_id = any($1) order by vm.position asc",
+                &[&vids],
+            )
+            .await?,
+        )
+    };
+    let used: HashSet<Uuid> = links.iter().map(|l| l.get(1)).collect();
+    let shown = |vid: &Uuid| used.contains(vid) || (links.is_empty() && !vs.is_empty());
+
+    struct V {
+        id: Uuid,
+        title: String,
+        price: Option<i64>,
+        mrp: Option<i64>,
+        available: i64,
+        purchasable: bool,
+        pre: bool,
+        image: Option<String>,
+        ld: LdVariant,
+    }
+    let mut list: Vec<V> = Vec::new();
+    for r in &vs {
+        let on_hand: Option<i64> = r.get::<_, Option<i32>>(6).map(i64::from);
+        let reserved: Option<i64> = r.get::<_, Option<i32>>(7).map(i64::from);
+        let track: bool = r.get(8);
+        let over: Option<Json> = r.get(10);
+        let available = if track { (on_hand.unwrap_or(0) - reserved.unwrap_or(0)).max(0) } else { 999 };
+        let price: Option<i64> = r.get::<_, Option<i32>>(4).map(i64::from);
+        let (pre, limit) = pre_of(over.as_ref());
+        // `purchasableFor`.
+        let beyond = available > 0
+            || (pre && match limit {
+                None => true,
+                Some(l) => (reserved.unwrap_or(0) - on_hand.unwrap_or(0)).max(0) < l,
+            });
+        list.push(V {
+            id: r.get(0),
+            title: r.get(1),
+            price,
+            mrp: r.get::<_, Option<i32>>(5).map(i64::from),
+            available,
+            purchasable: sold_here && price.is_some() && launched && beyond,
+            pre,
+            image: r.get(9),
+            ld: LdVariant { sku: r.get(2), barcode: r.get(3) },
+        });
+    }
+    // The product's pre-order switch, from the first variant that sells on pre-order.
+    let first = list.iter().find(|v| v.purchasable && v.pre).or_else(|| list.iter().find(|v| v.purchasable)).or(list.first());
+    let preorder = match first {
+        Some(v) => v.pre,
+        None => pre_of(None).0,
+    };
+    if preorder {
+        return Ok(Err("main-product:preorder"));
+    }
+    if launch_at.is_some_and(|t| t > Utc::now()) {
+        return Ok(Err("main-product:launch"));
+    }
+    if plain_images.iter().any(|i| i.content_type.as_deref().is_some_and(|c| c.starts_with("video/"))) {
+        return Ok(Err("main-product:video"));
+    }
+
+    // `loadProductPageExtras`.
+    let data = source::metafields(tx, "product", &[id]).await?;
+    let (fields_raw, rating) = display_fields(data.metafields.get(&id).map(Vec::as_slice).unwrap_or(&[]));
+    let collections = tx
+        .query(
+            "select c.handle, c.title from collection_product cp inner join collection c on c.id = cp.collection_id \
+             where cp.product_id = $1 and c.status = 'active' order by c.title asc",
+            &[&id],
+        )
+        .await?;
+    let brand = vendor.as_deref().map(|v| v.trim().to_lowercase()).filter(|v| !v.is_empty());
+    let crumb = brand
+        .as_ref()
+        .and_then(|b| collections.iter().find(|c| c.get::<_, String>(1).trim().to_lowercase() == *b))
+        .or_else(|| collections.iter().find(|c| !CATCH_ALL.contains(&c.get::<_, String>(0).as_str())))
+        .or(collections.first())
+        .map(|c| Crumb { title: c.get(1), url: format!("/collections/{}", c.get::<_, String>(0)) });
+
+    let settings = match plain_settings(props, rating) {
+        Ok(s) => s,
+        Err(why) => return Ok(Err(why)),
+    };
+    if let Some(why) = unsupported(&settings) {
+        return Ok(Err(why));
+    }
+    if offers_emi(&pay) && settings.show_emi_hint {
+        return Ok(Err("main-product:emi-hint"));
+    }
+    // `productBreaks`: a live Quantity breaks deal on a product that can take one. (A running
+    // A/B test whose B arm has no deal still hands back here: Next may draw that visitor plain.)
+    if installed.iter().any(|a| a == "quantity-breaks") && !gift_card && list.iter().any(|v| v.purchasable && v.price.is_some()) {
+        let deals = tx
+            .query(
+                "select d.applies_to, d.applies_to_ids, d.starts_at, d.ends_at from quantity_break_deal q \
+                 inner join discount d on d.id = q.discount_id where d.status = 'active'",
+                &[],
+            )
+            .await?;
+        if !deals.is_empty() {
+            let mut mine: HashSet<String> = tx
+                .query("select collection_id::text from collection_product where product_id = $1", &[&id])
+                .await?
+                .iter()
+                .map(|r| r.get(0))
+                .collect();
+            mine.insert(id.to_string());
+            let now = Utc::now();
+            let live = deals.iter().any(|d| {
+                let applies: String = d.get(0);
+                let ids: Vec<String> = d.get::<_, Json>(1).as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default();
+                let starts: Option<DateTime<Utc>> = d.get(2);
+                let ends: Option<DateTime<Utc>> = d.get(3);
+                (applies == "all" || ids.iter().any(|i| mine.contains(i))) && ends.is_none_or(|e| e > now) && starts.is_none_or(|s| s <= now)
+            });
+            if live {
+                return Ok(Err("main-product:breaks"));
+            }
+        }
+    }
+    // `policyPanels`: Returns, then Shipping, for published policies.
+    let published: HashSet<String> = tx
+        .query("select handle from page where handle = any($1) and published_at is not null", &[&vec!["shipping-policy", "refund-policy"]])
+        .await?
+        .iter()
+        .map(|r| r.get(0))
+        .collect();
+    let mut panels = Vec::new();
+    if published.contains("refund-policy") {
+        panels.push(PolicyPanel {
+            title: "Returns & refunds".into(),
+            text: "How to return or exchange an item, and when refunds reach you.".into(),
+            href: "/policies/refund-policy".into(),
+            link_label: "Read the returns policy".into(),
+        });
+    }
+    if published.contains("shipping-policy") {
+        panels.push(PolicyPanel {
+            title: "Shipping & delivery".into(),
+            text: "Delivery times, charges and cash on delivery are in our shipping policy.".into(),
+            href: "/policies/shipping-policy".into(),
+            link_label: "Read the shipping policy".into(),
+        });
+    }
+
+    let mut fields = BTreeMap::new();
+    for (k, f) in fields_raw {
+        let html = match super::sanitize::rich(&f.html) {
+            Some(h) => h,
+            None => return Ok(Err(super::settings::UNSURE)),
+        };
+        fields.insert(k, FieldText { text: f.text, html });
+    }
+    let plain_options: Vec<PlainOption> = options
+        .iter()
+        .map(|o| {
+            let oid: Uuid = o.get(0);
+            PlainOption {
+                id: oid.to_string(),
+                name: o.get(1),
+                values: values
+                    .iter()
+                    .filter(|v| v.get::<_, Uuid>(1) == oid && shown(&v.get::<_, Uuid>(0)))
+                    .map(|v| OptionValue { id: v.get::<_, Uuid>(0).to_string(), value: v.get(2) })
+                    .collect(),
+            }
+        })
+        .filter(|o| !o.values.is_empty())
+        .collect();
+    let variants: Vec<PlainVariant> = list
+        .iter()
+        .map(|v| {
+            let listed: Vec<String> = variant_images.iter().filter(|r| r.get::<_, Uuid>(0) == v.id).map(|r| r.get(1)).collect();
+            PlainVariant {
+                id: v.id.to_string(),
+                title: v.title.clone(),
+                price_paise: v.price,
+                mrp_paise: v.mrp,
+                available: v.available,
+                purchasable: v.purchasable,
+                option_value_ids: links.iter().filter(|l| l.get::<_, Uuid>(0) == v.id).map(|l| l.get::<_, Uuid>(1).to_string()).collect(),
+                image_url: v.image.clone(),
+                image_urls: if listed.is_empty() { v.image.clone().into_iter().collect() } else { listed },
+            }
+        })
+        .collect();
+    let ld = list.iter().map(|v| v.ld.clone()).collect();
+    Ok(Ok(Loaded {
+        input: Input {
+            product: PlainProduct {
+                id: id.to_string(),
+                handle: found_handle,
+                title,
+                vendor,
+                product_type,
+                collection: crumb,
+                images: plain_images,
+                options: plain_options,
+                variants,
+                fields,
+            },
+            settings,
+            upi_discount: upi_discount(&pay),
+            money_format,
+            policy_panels: panels,
+        },
+        rating,
+        product_id: id,
+        description: description.unwrap_or_default(),
+        seo_title,
+        seo_description,
+        ld,
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn field_texts() {
+        let f = |kind: &str, value: Json| FieldData { key: "k".into(), kind: kind.into(), list: false, measure: None, value };
+        let t = field_text(&f("single_line_text_field", json!("  PAW3395 "))).unwrap();
+        assert_eq!((t.text.as_str(), t.html.as_str()), ("PAW3395", "PAW3395"));
+        let t = field_text(&f("weight", json!({"value": 54, "unit": "G"}))).unwrap();
+        assert_eq!(t.text, "54 g");
+        let t = field_text(&f("list.single_line_text_field", json!(["Pad", "Cloth & co"]))).unwrap();
+        assert_eq!(t.html, "<ul><li>Pad</li><li>Cloth &amp; co</li></ul>");
+        let t = field_text(&f("rich_text", json!("<p>One</p><p>Two &amp; three</p>"))).unwrap();
+        assert_eq!(t.text, "One\nTwo & three");
+        let t = field_text(&f("multi_line_text_field", json!("a\nb<"))).unwrap();
+        assert_eq!(t.html, "a<br>b&lt;");
+        assert_eq!(rating_number(&json!({"value": "4.6", "scale_max": "5"})), Some(4.6));
+        assert_eq!(js_number(4.5), "4.5");
+    }
+
+    #[test]
+    fn payment_reads() {
+        let p = payments(Some(&json!({"enabled": ["razorpay", "manual"], "adjustments": {"manual": {"type": "percent", "value": -3}}})));
+        assert_eq!(upi_discount(&p).map(|u| u.value), Some(-3.0));
+        assert!(!offers_emi(&p));
+        let p = payments(Some(&json!({"enabled": ["razorpay"], "methods": [{"id": "emi", "on": true}]})));
+        assert!(offers_emi(&p));
+        // A broken adjustment fails the whole schema: defaults.
+        let p = payments(Some(&json!({"enabled": ["manual"], "adjustments": {"manual": {"type": "percent", "value": -3.5}}})));
+        assert!(upi_discount(&p).is_none());
+        assert!(abroad(Some("ae")) && !abroad(Some("IN")) && !abroad(Some("xyz")));
+    }
+}

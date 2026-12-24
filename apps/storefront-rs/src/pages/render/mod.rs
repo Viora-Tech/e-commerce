@@ -128,7 +128,21 @@ fn page_kind_name(kind: &Kind) -> &'static str {
 /// `embedOnFor(resolveAppEmbeds(...), kind)`: an installed app's embed that is on (the theme's
 /// switch, else its default) and draws on this kind of page.
 fn embed_on_for(installed: &[String], theme_embeds: Option<&Json>, kind: &str) -> bool {
-    app_embeds().iter().any(|e| !e.plain && embed_enabled(e, installed, theme_embeds) && e.draws_on.as_ref().is_none_or(|k| k.iter().any(|k| k == kind)))
+    app_embeds().iter().any(|e| {
+        !e.plain
+            // On a product page these draw inside the buy box, which the page writes itself
+            // (`MAIN_PRODUCT_EMBEDS`): it draws them, or hands back.
+            && !(kind == "product" && MAIN_PRODUCT_EMBEDS.contains(&e.kind.as_str()))
+            && embed_enabled(e, installed, theme_embeds)
+            && e.draws_on.as_ref().is_none_or(|k| k.iter().any(|k| k == kind))
+    })
+}
+
+/// App embeds that draw inside the buy box on a product page (`MAIN_PRODUCT_EMBEDS`, page.ts).
+const MAIN_PRODUCT_EMBEDS: [&str; 2] = ["quantity-breaks/Offer", "emi-pay-later/Offers"];
+
+fn is_main_product(item: &Json) -> bool {
+    item.get("type").and_then(Json::as_str) == Some("MainProduct")
 }
 
 /// An installed app's embed that is on: the theme's switch, else its default.
@@ -338,12 +352,20 @@ pub struct Placed {
     pub id: String,
     pub class: String,
     pub html: String,
+    /// Our own section drawn as plain HTML (the product buy box): written as it is, unwrapped.
+    pub raw: bool,
 }
 
 /// `placed` in render.ts.
 fn draw(list: &[Placed]) -> String {
     list.iter()
-        .map(|s| format!("<{t} id=\"{}\" class=\"{}\">{}</{t}>", document::escape_html(&s.id), document::escape_html(&s.class), s.html, t = s.tag))
+        .map(|s| {
+            if s.raw {
+                s.html.clone()
+            } else {
+                format!("<{t} id=\"{}\" class=\"{}\">{}</{t}>", document::escape_html(&s.id), document::escape_html(&s.class), s.html, t = s.tag)
+            }
+        })
         .collect()
 }
 
@@ -354,7 +376,7 @@ struct Group<'a> {
 
 /// `renderLiquidSections` for one template: each Liquid section placed, rendered until its data
 /// is all there, and passed through the same steps as on Next.
-async fn render_group(page: &Arc<PageRender>, fill: &CacheFill<'_>, g: &Group<'_>, nonce: &str, cookie_label: &str) -> Vec<Placed> {
+async fn render_group(page: &Arc<PageRender>, fill: &CacheFill<'_>, g: &Group<'_>, nonce: &str, cookie_label: &str, buy_box: Option<&str>) -> Vec<Placed> {
     let location = match g.key {
         "header" => "header-group",
         "footer" => "footer-group",
@@ -364,7 +386,14 @@ async fn render_group(page: &Arc<PageRender>, fill: &CacheFill<'_>, g: &Group<'_
     let mut out: Vec<Placed> = Vec::new();
     let mut video_before = false;
     let mut index = 0;
+    let first_main = g.items.iter().position(is_main_product);
     for (position, item) in g.items.iter().enumerate() {
+        if Some(position) == first_main {
+            if let Some(html) = buy_box {
+                out.push(Placed { tag: String::new(), id: String::new(), class: String::new(), html: html.to_string(), raw: true });
+            }
+            continue;
+        }
         if !is_liquid(item) {
             continue;
         }
@@ -393,7 +422,7 @@ async fn render_group(page: &Arc<PageRender>, fill: &CacheFill<'_>, g: &Group<'_
         if kind == "footer" && item.pointer(&format!("/props/{}", "_cookieSettingsLink")) != Some(&Json::Bool(false)) {
             placed = html::with_cookie_settings_link(&placed, cookie_label);
         }
-        out.push(Placed { tag, id, class, html: placed });
+        out.push(Placed { tag, id, class, html: placed, raw: false });
     }
     out
 }
@@ -591,10 +620,38 @@ async fn render_in(
         let suffix = if key == template_key { own.suffix.as_str() } else { "" };
         let Some(row) = template_row(tx, theme_id, key, suffix).await? else { return Ok(Err("own-section")) };
         let items = template_items(&row);
-        if !items.iter().all(is_liquid) {
+        // A product template's first `MainProduct` (our buy box) is drawn plain too.
+        let first_main = if key == "product" { items.iter().position(is_main_product) } else { None };
+        if !items.iter().enumerate().all(|(i, item)| is_liquid(item) || Some(i) == first_main) {
             skip!("own-section");
         }
         groups.push(Group { key, items });
+    }
+    // The product page's buy box: its data, or why it is Next's for now.
+    let mut buy_box: Option<main_product::load::Loaded> = None;
+    if let Kind::Product(handle) = &kind {
+        if let Some(item) = groups[0].items.iter().find(|i| is_main_product(i)) {
+            let props = item.get("props").cloned().unwrap_or(Json::Null);
+            match main_product::load::load(
+                tx,
+                req.store,
+                handle,
+                &props,
+                header_str(req.headers, "x-market-currency"),
+                header_str(req.headers, "x-market-country"),
+                &store.apps,
+            )
+            .await?
+            {
+                Ok(l) => buy_box = Some(l),
+                Err(why) => {
+                    if !force {
+                        return Ok(Err(why));
+                    }
+                    ignored.push(why);
+                }
+            }
+        }
     }
     let theme_banner = groups[2].items.iter().any(|i| i.pointer("/props/sectionType").and_then(Json::as_str) == Some("cookie-banner"));
 
@@ -729,9 +786,21 @@ async fn render_in(
     layout.after_footer = html::compact_theme_html(&html::defer_theme_scripts(&layout.after_footer));
 
     let cookie_label = "Cookie settings";
-    let main = render_group(&page, &fill, &groups[0], &nonce, cookie_label).await;
-    let header_html = render_group(&page, &fill, &groups[1], &nonce, cookie_label).await;
-    let footer_html = render_group(&page, &fill, &groups[2], &nonce, cookie_label).await;
+    // The buy box, after the theme's own product stylesheets (as the React page links them).
+    let box_html = buy_box.as_ref().map(|b| {
+        let sheets: String = crate::liquid::theme::theme_cards::main_product_stylesheets(&bundle)
+            .iter()
+            .map(|f| format!("<link rel=\"stylesheet\" href=\"{}\">", document::escape_html(&format!("/theme-assets/{theme_id}/{f}?v={}", bundle.assets.get(f).cloned().unwrap_or_default()))))
+            .collect();
+        sheets + &main_product::html::main_product_html(&b.input, &main_product::html::Slots::default())
+    });
+    let main = render_group(&page, &fill, &groups[0], &nonce, cookie_label, box_html.as_deref()).await;
+    let header_html = render_group(&page, &fill, &groups[1], &nonce, cookie_label, None).await;
+    let footer_html = render_group(&page, &fill, &groups[2], &nonce, cookie_label, None).await;
+    let product_seo = match &buy_box {
+        Some(b) => Some(main_product::seo::product_seo(tx, req.store, req.origin, &store.name, b).await?),
+        None => None,
+    };
     let parts = [&main, &header_html, &footer_html];
     if parts.iter().any(|p| p.iter().any(|s| s.html.contains(crate::liquid::theme::app_blocks::APP_BLOCK_SLOT_ATTR))) {
         skip!("app-block");
@@ -767,6 +836,7 @@ async fn render_in(
         lang,
         unbundled: force && header_str(req.headers, "x-rs-unbundled") == Some("1"),
         apps: island_apps,
+        product: product_seo,
     };
     let body = doc.html();
 
@@ -842,9 +912,11 @@ mod tests {
         for k in ["home", "page", "blog", "article"] {
             assert!(!embed_on_for(&qb, None, k), "{k}");
         }
-        for k in ["product", "collection", "search", "cart"] {
+        for k in ["collection", "search", "cart"] {
             assert!(embed_on_for(&qb, None, k), "{k}");
         }
+        // On a product page the buy box draws it (or hands back): not a page-level skip.
+        assert!(!embed_on_for(&qb, None, "product"));
         // Switched off in the theme: nowhere.
         let off = serde_json::json!({"quantity-breaks/Offer": {"enabled": false}});
         assert!(!embed_on_for(&qb, Some(&off), "product"));
