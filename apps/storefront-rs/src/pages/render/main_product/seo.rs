@@ -20,6 +20,9 @@ pub const ISLAND: &str = include_str!("../generated/main-product-island.js");
 /// The Quantity breaks cards' rules, after the box's (`BREAKS_CSS`), and their script.
 const BREAKS_CSS: &str = include_str!("../generated/main-product-breaks.css");
 pub const BREAKS_ISLAND: &str = include_str!("../generated/main-product-breaks-island.js");
+/// The EMI widget's rules (`EMI_CSS`) and its sheet's script (`EMI_ISLAND`).
+const EMI_CSS: &str = include_str!("../generated/main-product-emi.css");
+pub const EMI_ISLAND: &str = include_str!("../generated/main-product-emi-island.js");
 /// Link previews need about this width (`SHARE_WIDTH`).
 const SHARE_WIDTH: i64 = 1200;
 
@@ -34,6 +37,8 @@ pub struct ProductSeo {
     pub extra_head: String,
     /// The box draws Quantity breaks cards: their script follows the box's.
     pub breaks: bool,
+    /// The box draws the EMI widget: its data script, followed by its island.
+    pub emi: Option<String>,
 }
 
 fn esc(v: &str) -> String {
@@ -113,7 +118,8 @@ pub async fn product_seo(tx: &Tx<'_>, store: Uuid, origin: &str, store_name: &st
         .collect();
     let tag = |name: &str, content: &str| format!("<meta name=\"{}\" content=\"{}\">", esc(name), esc(content));
     let breaks_css = if l.breaks.is_some() { BREAKS_CSS } else { "" };
-    let mut extra = format!("<style>{HEAD_CSS}{breaks_css}</style><link rel=\"alternate\" type=\"text/markdown\" href=\"{}\">", esc(&format!("{origin}{canonical}.md")));
+    let emi_css = if l.emi.is_some() { EMI_CSS } else { "" };
+    let mut extra = format!("<style>{HEAD_CSS}{breaks_css}{emi_css}</style><link rel=\"alternate\" type=\"text/markdown\" href=\"{}\">", esc(&format!("{origin}{canonical}.md")));
     if let Some(pr) = price {
         extra.push_str(&tag("product:price:amount", &amount(pr)));
         extra.push_str(&tag("product:price:currency", "INR"));
@@ -124,7 +130,7 @@ pub async fn product_seo(tx: &Tx<'_>, store: Uuid, origin: &str, store_name: &st
     let json_ld = crate::pages::render::product_ld::product_graph(l, ld_description.as_deref().or(description.as_deref()), &policies, origin, store_name);
     // `productTitle`: a thin title gets its collection or brand.
     let seo_title = crate::pages::render::merchant_ld::product_title(l.seo_title.as_deref(), &p.title, p.vendor.as_deref(), p.collection.as_ref().map(|c| c.title.as_str()), store_name);
-    Ok(ProductSeo { title: format!("{seo_title} | {store_name}"), description, canonical, json_ld, images, extra_head: extra, breaks: l.breaks.is_some() })
+    Ok(ProductSeo { title: format!("{seo_title} | {store_name}"), description, canonical, json_ld, images, extra_head: extra, breaks: l.breaks.is_some(), emi: l.emi.as_ref().map(super::emi::data_script) })
 }
 
 #[cfg(test)]

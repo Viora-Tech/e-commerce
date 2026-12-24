@@ -23,8 +23,12 @@ import {
   withImportedDefaults,
 } from '@commerce/blocks/plain-product'
 import { richtextHtml } from '@commerce/blocks/richtext-html'
-import { BREAKS_CSS, BREAKS_ISLAND } from '../../../storefront/src/lib/plain-html/main-product/breaks'
+import {
+  BREAKS_CSS,
+  BREAKS_ISLAND,
+} from '../../../storefront/src/lib/plain-html/main-product/breaks'
 import { MAIN_PRODUCT_CSS } from '../../../storefront/src/lib/plain-html/main-product/css'
+import { EMI_ISLAND } from '../../../storefront/src/lib/plain-html/main-product/emi'
 import { mainProductHtml } from '../../../storefront/src/lib/plain-html/main-product/html'
 import { MAIN_PRODUCT_ISLAND } from '../../../storefront/src/lib/plain-html/main-product/island'
 import { plainSettings } from '../../../storefront/src/lib/plain-html/main-product/settings'
@@ -468,4 +472,18 @@ writeFileSync(join(out, 'main-product-head.css'), MAIN_PRODUCT_CSS)
 // The Quantity breaks cards' rules (appended to that style element) and script (`breaks.ts`).
 writeFileSync(join(out, 'main-product-breaks.css'), BREAKS_CSS)
 writeFileSync(join(out, 'main-product-breaks-island.js'), BREAKS_ISLAND)
+// The EMI & offers widget's rules (`component-emi.css`, minified like the box's) and script.
+const emiCss = readFileSync(join(stylesDir, 'component-emi.css'), 'utf8')
+  .replace(/\/\*[\s\S]*?\*\//g, '')
+  .replace(/\s+/g, ' ')
+  .replace(/\s*([{};,>])\s*/g, '$1')
+writeFileSync(
+  join(
+    import.meta.dir,
+    '../../../storefront/src/lib/plain-html/main-product/emi-styles.generated.ts',
+  ),
+  `// Written by apps/storefront-rs/tools/page_parity/gen_main_product.ts from packages/blocks/src/styles/component-emi.css; do not edit.\nexport const EMI_STYLES = ${JSON.stringify(emiCss)}\n`,
+)
+writeFileSync(join(out, 'main-product-emi.css'), emiCss)
+writeFileSync(join(out, 'main-product-emi-island.js'), EMI_ISLAND)
 console.log('wrote', out, caseOut.length, 'cases', css.length, 'bytes of CSS')

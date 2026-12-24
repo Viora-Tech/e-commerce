@@ -50,6 +50,7 @@ import { PLAIN_EMBEDS } from './embeds'
 import { fallbackHomeHeading } from './home-heading'
 import { islandScript } from './islands'
 import { BREAKS_ISLAND, breaksHtml } from './main-product/breaks'
+import { EMI_ISLAND, emiCardsHtml, emiDataScript, type PlainEmi } from './main-product/emi'
 import { mainProductHtml } from './main-product/html'
 import { MAIN_PRODUCT_ISLAND } from './main-product/island'
 import { loadMainProduct } from './main-product/load'
@@ -293,6 +294,10 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
                     buyBox.input.moneyFormat,
                   )
                 : undefined,
+              // The EMI & offers widget under each variant's price, as React's `EmiOffers`.
+              underPrice: buyBox.emi
+                ? (v) => emiCardsHtml(buyBox.emi as PlainEmi, v.pricePaise ?? 0)
+                : undefined,
             })
           )
         }
@@ -442,6 +447,10 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
     buyBox && !('skip' in buyBox) ? `<script${n}>${MAIN_PRODUCT_ISLAND}</script>` : '',
     // The Quantity breaks cards' script, after the box's (it hands the box the tier's add).
     buyBox && !('skip' in buyBox) && buyBox.breaks ? `<script${n}>${BREAKS_ISLAND}</script>` : '',
+    // The EMI sheet's data and script, after the box's (it buys through the box's \`wcEmi\`).
+    buyBox && !('skip' in buyBox) && buyBox.emi
+      ? `${emiDataScript(buyBox.emi)}<script${n}>${EMI_ISLAND}</script>`
+      : '',
     '</main>',
     footerHtml,
     layout.afterFooter,

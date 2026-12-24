@@ -819,7 +819,12 @@ async fn render_in(
             .map(|f| format!("<link rel=\"stylesheet\" href=\"{}\">", document::escape_html(&format!("/theme-assets/{theme_id}/{f}?v={}", bundle.assets.get(f).cloned().unwrap_or_default()))))
             .collect();
         // The Quantity breaks cards above the buttons, as Next's `breaksHtml`.
-        let slots = main_product::html::Slots { above_buy: b.breaks.as_ref().map(|q| main_product::breaks::html(q, b.input.money_format.as_deref())), ..Default::default() };
+        // The EMI & offers widget under each variant's price, as Next's `emiCardsHtml`.
+        let emi_cards = |v: &main_product::PlainVariant| b.emi.as_ref().map_or(String::new(), |e| main_product::emi::cards(e, v.price_paise.unwrap_or(0)));
+        let slots = main_product::html::Slots {
+            above_buy: b.breaks.as_ref().map(|q| main_product::breaks::html(q, b.input.money_format.as_deref())),
+            under_price: b.emi.as_ref().map(|_| &emi_cards as &dyn Fn(&main_product::PlainVariant) -> String),
+        };
         sheets + &main_product::html::main_product_html(&b.input, &slots)
     });
     let main = render_group(&page, &fill, &groups[0], &nonce, cookie_label, box_html.as_deref()).await;

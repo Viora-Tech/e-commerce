@@ -7,7 +7,8 @@
  *        `/cart/add.js`, which the Liquid shim sends to our cart: a refusal shows under the
  *        buttons) and Buy it now (`/theme-actions/buy-now`, a cart of its own, then checkout).
  *        With Quantity breaks cards (`breaks.ts`) the two buttons buy the picked tier instead, and
- *        each variant pick is announced as `wc:variant` for the cards to follow.
+ *        each variant pick is announced as `wc:variant` for the cards to follow. `box.wcEmi` lets
+ *        the EMI sheet (`emi.ts`) buy what Buy it now would, with the way to pay picked.
  * WHY:   The React buy box hydrates a whole component tree for this; these few handlers are all
  *        the plain page needs. Events are delegated from the box, so swapped parts keep working.
  * WHERE: Inlined after the box by `plain-html/render.ts`; the Rust storefront writes the same
@@ -184,6 +185,18 @@ export const MAIN_PRODUCT_ISLAND = `(function () {
     }).catch(function () { busy(btn, false); });
   }
 
+  // The EMI sheet's "Buy with EMI" (\`emi.ts\`): what Buy it now buys, checked out with that way to pay.
+  box.wcEmi = {
+    blocked: function () { return picked && !picked.a ? 'Sold out' : null; },
+    buy: function (pay) {
+      if (box.wcBreak && box.wcBreak.active()) return box.wcBreak.buyWith(pay);
+      return fetch('/theme-actions/buy-now', {
+        method: 'POST',
+        body: JSON.stringify({ id: picked.id, quantity: quantity(), pay: pay }),
+        headers: { 'content-type': 'application/json', accept: 'application/json' }
+      }).then(function (res) { return res.json(); });
+    }
+  };
   box.addEventListener('change', function (e) {
     var t = e.target;
     if (t && t.classList && t.classList.contains('variant-picker__radio')) {

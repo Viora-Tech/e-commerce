@@ -169,6 +169,18 @@
     }).catch(function () { busy(btn, false); });
   }
 
+  // The EMI sheet's "Buy with EMI" (`emi.ts`): what Buy it now buys, checked out with that way to pay.
+  box.wcEmi = {
+    blocked: function () { return picked && !picked.a ? 'Sold out' : null; },
+    buy: function (pay) {
+      if (box.wcBreak && box.wcBreak.active()) return box.wcBreak.buyWith(pay);
+      return fetch('/theme-actions/buy-now', {
+        method: 'POST',
+        body: JSON.stringify({ id: picked.id, quantity: quantity(), pay: pay }),
+        headers: { 'content-type': 'application/json', accept: 'application/json' }
+      }).then(function (res) { return res.json(); });
+    }
+  };
   box.addEventListener('change', function (e) {
     var t = e.target;
     if (t && t.classList && t.classList.contains('variant-picker__radio')) {

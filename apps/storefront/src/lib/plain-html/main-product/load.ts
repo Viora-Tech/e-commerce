@@ -4,11 +4,15 @@ import { liveDeal, loadProductPageExtras, parseAppsSettings, productDeals } from
 import { isAbroad } from '@commerce/core/checkout-address'
 import { parsePreorderStoreSettings } from '@commerce/core/preorder'
 import { breaksPlacement } from '@commerce/core/quantity-breaks-blocks'
+import { emiPlacement } from '@commerce/core/theme'
 import { store } from '@commerce/db'
 import { eq } from 'drizzle-orm'
 import { headers } from 'next/headers'
 import { productCartOffers } from '../../cart-offers'
 import { getProductByHandle, type ProductDetail } from '../../catalog'
+import { productEmiDeals } from '../../emi-deals'
+import { storeEmiOffers } from '../../emi-offers'
+import { emiConfigWhere } from '../../emi-tiles'
 import { MARKET_HEADERS } from '../../markets'
 import { storeOffersEmi, storeUpiDiscount } from '../../payments'
 import { type ProductBreaks, productBreaks } from '../../quantity-breaks'
@@ -16,6 +20,7 @@ import { policyPanels } from '../../related'
 import { storeRead } from '../../store-cache'
 import { requestThemeSettings } from '../../store-layout'
 import { breakStyle, type PlainBreaks } from './breaks'
+import { type PlainEmi, plainEmiOf } from './emi'
 import { plainSettings, rich } from './settings'
 import type { PlainMainProductInput, PlainSettings } from './types'
 
@@ -26,8 +31,9 @@ import type { PlainMainProductInput, PlainSettings } from './types'
  *        the box cannot be drawn plain yet (`main-product:<what>`), which hands the page back to
  *        React. Not drawn plain yet: pre-orders and launch countdowns, videos and the stacked
  *        gallery, the description, share, WhatsApp, assurance and PIN check blocks, and the
- *        Reviews, EMI, Back in stock and Cart drawer offers, and a Quantity breaks deal under an
- *        A/B test (a deal without one draws its cards, `breaks.ts`).
+ *        Reviews, Back in stock and Cart drawer offers, a Quantity breaks deal under an A/B test (a
+ *        deal without one draws its cards, `breaks.ts`), and EMI through Snapmint or Razorpay, a
+ *        Velocity on Sandbox keys or the app's Offers card (Cashfree and Velocity draw, `emi.ts`).
  * WHY:   The Rust storefront answers the same question with the same reasons
  *        (`main_product/load.rs`), so the two only differ where whole.py shows it.
  * WHERE: `plain-html/render.ts`.
@@ -40,6 +46,8 @@ export type MainProductLoad =
       rating: { value: number; count: number } | null
       /** The Quantity breaks cards above the buttons; null without a deal shown here. */
       breaks: PlainBreaks | null
+      /** The EMI & offers widget under the price; null where it does not show. */
+      emi: PlainEmi | null
     }
   | { skip: string }
 
@@ -57,7 +65,6 @@ function unsupported(s: PlainSettings): string | null {
 /** Apps whose parts in the box are not drawn plain yet. */
 const APPS_NOT_YET: readonly [string, string][] = [
   ['reviews', 'main-product:reviews'],
-  ['emi-pay-later', 'main-product:emi'],
   ['back-in-stock', 'main-product:notify'],
   ['cart-upsell', 'main-product:cart-offers'],
 ]
@@ -205,20 +212,36 @@ export async function loadMainProduct(
   const settings = plainSettings(props, rating)
   const why = unsupported(settings)
   if (why) return { skip: why }
-  const [upiDiscount, legacyEmi, panels, breaks, offers] = await Promise.all([
+  const [upiDiscount, legacyEmi, emiApp, panels, breaks, offers, shownTheme] = await Promise.all([
     storeRead(storeId, 'upi-discount', (tx) => storeUpiDiscount(tx, storeId)),
     storeRead(storeId, 'legacy-emi', (tx) => storeOffersEmi(tx, storeId)),
+    storeRead(storeId, 'emi-offers', (tx) => storeEmiOffers(tx, storeId)),
     storeRead(storeId, 'policy-panels', (tx) => policyPanels(tx)),
     // A deal under a running A/B test notes each visit: React's page for now.
     breaksOrTest(storeId, product),
     productCartOffers(storeId, product.id),
+    requestThemeSettings(storeId),
   ])
-  if (legacyEmi && settings.showEmiHint) return { skip: 'main-product:emi-hint' }
+  // The line under the price shows where the theme's EMI offers embed puts it (React sets the
+  // box's `showEmiHint` to this): the older built-in hint before the app is installed, else the
+  // app's widget.
+  const emiUnderPrice = emiPlacement(shownTheme.theme).underPrice
+  if (!emiApp.installed && legacyEmi && emiUnderPrice) return { skip: 'main-product:emi-hint' }
+  const emiConfig = emiUnderPrice ? emiConfigWhere(emiApp.config, 'productPage') : null
+  let plainEmi: PlainEmi | null = null
+  if (emiConfig) {
+    const made = plainEmiOf(emiConfig, product.title)
+    if (typeof made === 'string') return { skip: made }
+    // The app's Offers card (UPI price, bank offers, codes, free shipping) is React's for now.
+    if (await productEmiDeals(storeId, product.id, emiApp.deals, upiDiscount))
+      return { skip: 'main-product:emi-offers' }
+    plainEmi = made
+  }
   if (breaks === 'ab') return { skip: 'main-product:breaks-ab' }
   let plainBreaks: PlainBreaks | null = null
   if (breaks) {
     // The cards go above the buttons where the theme's Quantity breaks embed is on.
-    const look = breaksPlacement((await requestThemeSettings(storeId)).theme)
+    const look = breaksPlacement(shownTheme.theme)
     if (look) {
       plainBreaks = plainBreaksOf(breaks.deal, breaks.product, look, breakStyle(look, breaks.theme))
     }
@@ -231,6 +254,7 @@ export async function loadMainProduct(
     product,
     rating,
     breaks: plainBreaks,
+    emi: plainEmi,
     input: {
       product: {
         id: product.id,

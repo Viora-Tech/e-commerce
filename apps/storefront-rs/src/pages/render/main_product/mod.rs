@@ -8,6 +8,7 @@
 #![allow(dead_code)] // Settings the plain writer reads only to skip (stacked gallery, lens, ...).
 
 pub mod breaks;
+pub mod emi;
 pub mod html;
 pub mod load;
 pub mod seo;

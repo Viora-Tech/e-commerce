@@ -123,6 +123,35 @@ BREAK_CASES = [
 ]
 
 
+# EMI & offers cases: the app installed with test settings and made-up provider fields on the
+# LOCAL store only (Cashfree and Velocity need no network read; Snapmint and Razorpay would make
+# the React page call the real providers, so they have no case).
+def emi_sql(settings, embed=None):
+    app = json.dumps(settings).replace("'", "''")
+    state = json.dumps({"enabled": True, "settings": embed or {}}).replace("'", "''")
+    return f"""
+update store set apps = jsonb_set(jsonb_set(apps, '{{installed}}', (apps->'installed') || '["emi-pay-later"]'::jsonb), '{{settings,emi-pay-later}}', '{app}'::jsonb, true) where id = '{STORE}';
+update theme set settings = jsonb_set(settings, '{{appEmbeds,emi-pay-later/Offers}}', '{state}'::jsonb, true) where id = '{THEME}';
+"""
+
+
+EMI_CASHFREE = {"enabled": ["cod", "cashfree"], "methods": [{"id": "emi", "on": True}], "providers": {"cashfree": {"appId": "test-app-id"}}}
+EMI_BOTH = {
+    "enabled": ["cod", "cashfree", "velocity"],
+    "methods": [{"id": "emi", "on": True}],
+    "providers": {"cashfree": {"appId": "test-app-id"}, "velocity": {"merchantId": "test-merchant", "mode": "live", "emiType": "pay_in_4", "minOrderRupees": "1,000"}},
+    "adjustments": {"velocity": {"type": "percent", "value": 2}},
+}
+EMI_LINE = {"providers": ["velocity", "cashfree"], "minPricePaise": 50000, "offersText": "Extra bank offers at checkout", "placements": {"offersLine": True}}
+EMI_CASES = [
+    # (name, handle, payments, sql)
+    ("emi: cashfree card EMI", "wlmouse-chunhua-gaming-mouse-pad", EMI_CASHFREE, emi_sql({"providers": ["cashfree"]})),
+    ("emi: velocity + cashfree, fee, offers line", "superglide-glass-mousepad-v2", EMI_BOTH, emi_sql(EMI_LINE)),
+    ("emi: embed not under the price", "wlmouse-chunhua-gaming-mouse-pad", EMI_BOTH, emi_sql(EMI_LINE, {"underPrice": False})),
+    ("emi + breaks", "wlmouse-chunhua-gaming-mouse-pad", EMI_BOTH, emi_sql(EMI_LINE) + BREAK_CASES[0][2]),
+]
+
+
 def visit_rows():
     return {t: sql(f"select coalesce(json_agg(t order by id), '[]') from {t} t")[0] for t in VISIT_TABLES}
 
@@ -418,7 +447,7 @@ values ('{POLICY_ID}11', '{STORE}', 'refund-policy', 'Refunds', '{{}}'::jsonb, {
             setups = [(f"product {h}", h, None, "") for h in PRODUCTS] + [
                 ("product UPI price + policy panels", PRODUCTS[0], upi, panels),
                 ("product 12 variants + UPI", PRODUCTS[1], upi, ""),
-            ] + [(name, handle, None, q) for name, handle, q in BREAK_CASES]
+            ] + [(name, handle, None, q) for name, handle, q in BREAK_CASES] + EMI_CASES
             for name, handle, payments, extra_sql in setups:
                 if a.only and a.only not in name:
                     continue

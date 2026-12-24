@@ -265,6 +265,8 @@ export const BREAKS_ISLAND = `(function () {
         location.href = '/cart';
       }, function () { busy(btn, false); });
     },
+    /** The EMI sheet's "Buy with EMI": the picked tier, checked out with that way to pay. */
+    buyWith: function (pay) { return post('/theme-actions/break-buy-now', Object.assign({}, pick.body, { pay: pay })); },
     buyNow: function (refusal, busy, btn) {
       busy(btn, true);
       post('/theme-actions/break-buy-now', pick.body).then(function (b) {

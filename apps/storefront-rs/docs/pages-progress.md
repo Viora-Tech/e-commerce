@@ -90,13 +90,28 @@ amount savings + colours + 12 variants; all products with the embed off; picker 
 pages still **38/38**. Card prices = cart charges, checked through `break-add` on the local
 cart: ₹3,999 / ₹7,198 / ₹10,000 + gift ₹0 + add-on ₹1,599.
 
+**EMI & offers widget + Buy with EMI sheet (25 Dec), both sides.** Next:
+`plain-html/main-product/emi-draw.ts` (one JS renderer for the banner, card line, offers line and
+the whole sheet: first paint on the server, redraws in the island), `emi.ts` (data, island: open,
+slide-out close, plan pick, Buy through `box.wcEmi`, which buys what Buy it now would, or the
+picked quantity break, with `pay` set), wired in `load.ts` (embed placement `emiPlacement`,
+`emiConfigWhere(…, 'productPage')`). Rust: `main_product/emi.rs` (settings read strictly as Zod
+would, provider readiness, Velocity plans, the cards, the data script). Also fixed on both sides:
+the old built-in EMI hint now follows the embed's "under the price" (what React shows), not the
+section prop. Hand-backs: `main-product:emi-network` (Snapmint or Razorpay ready: Next reads
+their real URLs), `main-product:emi-staff` (Velocity on Sandbox keys, staff only),
+`main-product:emi-offers` (the app's Offers card; Rust hands back whenever one of its switches
+is on), `main-product:rust-emi-settings` (Rust only, settings Zod might refuse).
+Parity: `whole.py --products` **14/14** (+4: Cashfree card EMI; Velocity Pay in 4 with a fee +
+Cashfree + offers line on 12 variants; embed not under the price; EMI + quantity breaks),
+content pages **38/38**. Browser: the sheet opens, plan picks redraw, Buy posts
+`break-buy-now` with `pay: cashfree_emi`.
+
 Left inside the box:
-- EMI box + Buy with EMI sheet. Snapmint plans and Razorpay card EMI banks are read by Next from
-  the providers' real URLs (hard-coded in `snapmint-script.ts` / `razorpay-emi-terms.ts`), so a
-  parity run with those on would call real services. Plan: port Cashfree / Velocity (no network
-  read) and hand back `main-product:emi-network` for Snapmint/Razorpay until the two URLs can be
-  pointed at a fake server (a small TS change outside this crate). About 2 days per side
-  (cards + the sheet drawn by the island, ~2,000 lines of React/view code).
+- Snapmint / Razorpay EMI: point their two plan URLs (`snapmint-script.ts`,
+  `razorpay-emi-terms.ts`) at an env-overridable base so a fake server can answer, then port
+  their plan reads to Rust (about 1 day per side). Waimers uses both, so its product pages still
+  hand back for EMI.
 - Reviews block and stars (about 2 days).
 - Pre-order, launch date, video, custom markets price: still hand back on both sides.
 
@@ -120,7 +135,7 @@ React.
 
 ## Left, in order
 
-1. Quantity breaks cards (with a live deal), EMI and Reviews inside the product buy box.
+1. Reviews inside the product buy box; Snapmint/Razorpay EMI (breaks cards and Cashfree/Velocity EMI done).
 2. Collection page main section plain.
 3. Loyalty launcher as an island (button drawn by the server, panel in a frame like the chat
    card; 3 to 5 days per side, `docs/app-embeds.md`).

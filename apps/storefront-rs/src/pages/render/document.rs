@@ -600,6 +600,10 @@ impl Document<'_> {
             // The buy box's script (variant picking, gallery, Add to cart), after its markup.
             if self.product.is_some() { format!("<script{n}>{}</script>", super::main_product::seo::ISLAND) } else { String::new() },
             if self.product.as_ref().is_some_and(|p| p.breaks) { format!("<script{n}>{}</script>", super::main_product::seo::BREAKS_ISLAND) } else { String::new() },
+            match self.product.as_ref().and_then(|p| p.emi.as_ref()) {
+                Some(data) => format!("{data}<script{n}>{}</script>", super::main_product::seo::EMI_ISLAND),
+                None => String::new(),
+            },
             "</main>".into(),
             self.footer.clone(),
             l.after_footer.clone(),

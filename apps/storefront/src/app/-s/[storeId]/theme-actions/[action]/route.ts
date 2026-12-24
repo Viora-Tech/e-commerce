@@ -116,13 +116,19 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
   // Buy it now on a plain product page (`lib/plain-html/main-product/island.ts`): a cart of its
   // own holding this line, and where its checkout opens, as the React button's action does.
   if (action === 'buy-now') {
-    const body = (await req.json().catch(() => null)) as { id?: unknown; quantity?: unknown } | null
+    const body = (await req.json().catch(() => null)) as {
+      id?: unknown
+      quantity?: unknown
+      pay?: unknown
+    } | null
     const raw = typeof body?.id === 'string' || typeof body?.id === 'number' ? String(body.id) : ''
     const variantId = raw ? await inStore(storeId, (tx) => resolveThemeVariantId(tx, raw)) : null
     if (!variantId) return new Response('Choose a product', { status: 422 })
     const quantity = Math.min(99, Math.max(1, Math.floor(Number(body?.quantity)) || 1))
     try {
-      const result = await openBuyNow(storeId, [{ variantId, quantity }])
+      // The EMI sheet's "Buy with EMI" names the way to pay (`openBuyNow` checks it).
+      const pay = typeof body?.pay === 'string' ? body.pay : null
+      const result = await openBuyNow(storeId, [{ variantId, quantity }], pay)
       if ('href' in result) return Response.json(result)
       return Response.json({ status: 422, description: result.error }, { status: 422 })
     } catch {
@@ -138,6 +144,7 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
       productId?: unknown
       lines?: unknown
       extras?: unknown
+      pay?: unknown
     } | null
     const args = [
       String(body?.dealId ?? ''),
@@ -146,7 +153,8 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
     ] as const
     const extras = (body?.extras ?? null) as Parameters<typeof addBreakAction>[3]
     if (action === 'break-add') return Response.json((await addBreakAction(...args, extras)) ?? {})
-    return Response.json(await buyBreakNowAction(...args, null, extras))
+    const pay = typeof body?.pay === 'string' ? body.pay : null
+    return Response.json(await buyBreakNowAction(...args, pay, extras))
   }
   if (action === 'newsletter') {
     const form = await req.formData().catch(() => null)

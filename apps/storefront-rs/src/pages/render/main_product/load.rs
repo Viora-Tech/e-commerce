@@ -41,12 +41,13 @@ pub struct Loaded {
     pub ld: Vec<LdVariant>,
     /// The Quantity breaks cards above the buttons (`breaks.rs`); None without a deal shown here.
     pub breaks: Option<super::breaks::Breaks>,
+    /// The EMI & offers widget under the price (`emi.rs`); None where it does not show.
+    pub emi: Option<super::emi::Emi>,
 }
 
 /// Apps whose parts in the box are not drawn plain yet.
-const APPS_NOT_YET: [(&str, &str); 4] = [
+const APPS_NOT_YET: [(&str, &str); 3] = [
     ("reviews", "main-product:reviews"),
-    ("emi-pay-later", "main-product:emi"),
     ("back-in-stock", "main-product:notify"),
     ("cart-upsell", "main-product:cart-offers"),
 ];
@@ -175,15 +176,19 @@ fn display_fields(list: &[crate::pages::data::model::MetafieldData]) -> (BTreeMa
 
 /// `parsePaymentSettings` (the parts read here): `None` when the stored value would fail the
 /// schema these parts check (Next then reads the defaults: no UPI discount, no EMI).
-struct Payments {
-    enabled: Vec<String>,
+pub(super) struct Payments {
+    pub(super) enabled: Vec<String>,
     manual: Option<(String, f64)>,
     razorpay_emi: bool,
     methods: Option<Vec<(String, bool)>>,
+    /// `providers` as stored (each a map of strings), for the EMI providers' fields.
+    pub(super) providers: serde_json::Map<String, Json>,
+    /// Each adjustment's `value`, by provider (`snapmint`, `velocity`: a fee when above 0).
+    pub(super) fees: Vec<(String, f64)>,
 }
 
-fn payments(raw: Option<&Json>) -> Payments {
-    let default = Payments { enabled: vec!["cod".into()], manual: None, razorpay_emi: false, methods: None };
+pub(super) fn payments(raw: Option<&Json>) -> Payments {
+    let default = Payments { enabled: vec!["cod".into()], manual: None, razorpay_emi: false, methods: None, providers: serde_json::Map::new(), fees: vec![] };
     let Some(Json::Object(p)) = raw else { return default };
     let enabled = match p.get("enabled") {
         None => vec!["cod".to_string()],
@@ -199,6 +204,7 @@ fn payments(raw: Option<&Json>) -> Payments {
         return default;
     }
     let mut manual = None;
+    let mut fees = vec![];
     match p.get("adjustments") {
         None => {}
         Some(Json::Object(m)) => {
@@ -216,6 +222,7 @@ fn payments(raw: Option<&Json>) -> Payments {
                         if k == "manual" {
                             manual = Some((t.to_string(), v));
                         }
+                        fees.push((k.clone(), v));
                     }
                     _ => return default,
                 }
@@ -239,7 +246,16 @@ fn payments(raw: Option<&Json>) -> Payments {
         _ => return default,
     };
     let razorpay_emi = p.get("providers").and_then(|v| v.pointer("/razorpay/enableEmi")).and_then(Json::as_str) == Some("true");
-    Payments { enabled, manual, razorpay_emi, methods }
+    let providers = p.get("providers").and_then(Json::as_object).cloned().unwrap_or_default();
+    Payments { enabled, manual, razorpay_emi, methods, providers, fees }
+}
+
+/// `checkoutMethodsOf(payments)`'s EMI row is on (before the row existed: Razorpay's EMI switch).
+pub(super) fn emi_method_on(p: &Payments) -> bool {
+    match &p.methods {
+        Some(saved) if !saved.is_empty() => saved.iter().find(|(id, _)| id == "emi").is_some_and(|(_, on)| *on),
+        _ => p.razorpay_emi,
+    }
 }
 
 /// `gatewayOffersEmi`.
@@ -247,11 +263,8 @@ fn offers_emi(p: &Payments) -> bool {
     if !p.enabled.iter().any(|e| e == "razorpay" || e == "cashfree") {
         return false;
     }
-    match &p.methods {
-        // `checkoutMethodsOf` keeps the first of each id; EMI missing is off.
-        Some(saved) if !saved.is_empty() => saved.iter().find(|(id, _)| id == "emi").is_some_and(|(_, on)| *on),
-        _ => p.razorpay_emi,
-    }
+    // `checkoutMethodsOf` keeps the first of each id; EMI missing is off.
+    emi_method_on(p)
 }
 
 /// `storeUpiDiscount`.
@@ -470,9 +483,22 @@ pub async fn load(
     if let Some(why) = unsupported(&settings) {
         return Ok(Err(why));
     }
-    if offers_emi(&pay) && settings.show_emi_hint {
+    // The line under the price shows where the theme's EMI offers embed puts it (React sets the
+    // box's `showEmiHint` to this): the older built-in hint before the app is installed, else the
+    // app's widget.
+    let emi_app = installed.iter().any(|a| a == super::emi::APP_ID);
+    let emi_under = super::emi::under_price(tx, theme_id, theme_settings).await?;
+    if !emi_app && offers_emi(&pay) && emi_under {
         return Ok(Err("main-product:emi-hint"));
     }
+    let emi = if emi_app && emi_under {
+        match super::emi::load(tx, &title, &pay).await? {
+            Ok(e) => e,
+            Err(why) => return Ok(Err(why)),
+        }
+    } else {
+        None
+    };
     // `policyPanels`: Returns, then Shipping, for published policies.
     let published: HashSet<String> = tx
         .query("select handle from page where handle = any($1) and published_at is not null", &[&vec!["shipping-policy", "refund-policy"]])
@@ -579,6 +605,7 @@ pub async fn load(
         seo_description,
         ld,
         breaks,
+        emi,
     }))
 }
 
