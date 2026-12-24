@@ -47,12 +47,16 @@ Queue-level moves for the other queues (notifications etc.) are not built. The i
   Dragonfly (test prefixes), the Redis keys, and the outgoing HTTP requests (a fake server; the real
   address is never called). It drops its databases at the end. Result on 24 Dec: 8 of 8 same.
 
+- End to end (24 Dec, by hand): `worker-rs run` with `BULL_PREFIX=wrse2e RUST_WORKER_JOBS=api-activity-prune`
+  on a throwaway copy of the test DB. A BullMQ scheduler (`upsertJobScheduler`, every 1.5 s, as
+  `scheduleSweeps` makes it) on `{system}-sweeps-rs` ran twice in Rust and completed; a job not on the
+  list answered `{unknown:1}`. Not scripted yet.
+
 Build with a small PC: `cargo build -j 2` and your own `CARGO_TARGET_DIR`.
 
 ## Next, in order
 
-1. A test of `worker-rs run` from end to end (a real scheduler on `{system}-sweeps-rs` under a
-   test prefix) and a stalled-job test in the queue harness.
+1. Script the end-to-end `run` test, and add a stalled-job test to the queue harness.
 2. More class A: heartbeat, cart-suggestions / search-console-sweep / social-due-posts (lister +
    enqueue), home-cards, affiliate-commissions (money + outbox, port carefully), automations-tick.
 3. One class B job with the TS render step (emails-stopped or inbox-whatsapp-send), compared on
