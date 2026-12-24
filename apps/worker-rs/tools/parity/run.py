@@ -212,6 +212,7 @@ def fixtures():
         {"id": u("page-draft"), "store_id": S1, "handle": "secret", "title": "Secret", "data": {}, "published_at": None, "updated_at": ago(hours=1)},
     ]))
     sql.append(apps_fixtures())
+    sql.append(affiliate_fixtures())
     # Fixtures skip foreign keys and triggers (replica role) so each table can be seeded alone.
     return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
 
@@ -239,6 +240,62 @@ def apps_fixtures():
         tgt("t-held-old", S1, "sp-held", "scheduled", None, ago(days=8), "token_invalid"),
         tgt("t-held-new", S1, "sp-draft", "scheduled", None, ago(days=2), "token_invalid"),
         tgt("t-s3", S3, "sp-s3", "scheduled", ago(hours=1), ago(days=1)),
+    ]))
+    return "\n".join(sql)
+
+
+def affiliate_fixtures():
+    """Every branch of approveDueCommissions: TDS catch-up with and without a PAN (custom S1
+    settings), a later approval in the same run counting the earlier one, last year's credit not
+    counted, cancel / RTO / refund / missing-order reversals, a size swap that still earns, an
+    unpaid order that waits, a flagged and a future one, a reversal inside a payout (clawback),
+    S3 with an invalid settings entry (zod fails: default TDS), S2 without the app (skipped)."""
+    sql = [f"update store set apps = jsonb_set(apps, '{{settings,affiliates}}', {lit({'tds': {'bp': 100, 'noPanBp': 1500, 'thresholdPaise': 100000}, 'holdDays': 7})}) where id = '{S1}';"]
+    sql.append(f"update store set apps = {lit({'installed': ['affiliates'], 'settings': {'affiliates': {'tds': {'bp': 900, 'thresholdPaise': 0}, 'cookieDays': 45}}})} where id = '{S3}';")
+    aff = lambda k, s, pan: {"id": u(k), "store_id": s, "code": k.upper(), "has_pan": pan, "status": "approved"}
+    sql.append(insert("affiliate", [aff("aff-pan", S1, True), aff("aff-nopan", S1, False), aff("aff-s3", S3, True), aff("aff-s2", S2, True)]))
+    n = iter(range(9101, 9200))
+    def order(k, s, **kw):
+        row = {"id": u(k), "store_id": s, "number": next(n), "subtotal_paise": 1000, "total_paise": 1000, "status": "open",
+               "payment_status": "paid", "payment_method": "razorpay", "fulfillment_status": "fulfilled", "placed_at": ago(20)}
+        row.update(kw)
+        return row
+    orders = [
+        order("ao-ok1", S1), order("ao-ok2", S1, payment_method="cod", payment_status="unpaid"),
+        order("ao-nopan", S1, payment_status="unpaid", checkout_paid_at=ago(19)),
+        order("ao-cancel", S1, status="cancelled"), order("ao-rto", S1, fulfillment_status="returned"),
+        order("ao-swap", S1, fulfillment_status="returned", payment_method="cod", payment_status="unpaid"),
+        order("ao-refund", S1, payment_status="refunded"), order("ao-unpaid", S1, payment_status="unpaid"),
+        order("ao-flag", S1), order("ao-future", S1), order("ao-prev", S1), order("ao-paid-before", S1),
+        order("ao-payout", S1, status="cancelled"), order("ao-s3", S3), order("ao-s2", S2),
+    ]
+    sql.append(insert("order", orders))
+    sql.append(insert("return_request", [
+        {"id": u("rr-swap"), "store_id": S1, "order_id": u("ao-swap"), "number": 1, "kind": "exchange", "status": "received"},
+    ]))
+    def com(k, s, a, o, paise, eligible, status="pending", **kw):
+        row = {"id": u(k), "store_id": s, "affiliate_id": u(a), "order_id": u(o), "source": "link", "status": status,
+               "base_paise": paise * 10, "earned_paise": paise, "commission_paise": paise, "placed_at": ago(20),
+               "delivered_at": ago(15), "eligible_at": eligible, "updated_at": ago(1)}
+        row.update(kw)
+        return row
+    sql.append(insert("affiliate_commission", [
+        com("c-prev-fy", S1, "aff-pan", "ao-prev", 500000, ago(400), "approved", approved_at=ago(400)),
+        com("c-before", S1, "aff-pan", "ao-paid-before", 50000, ago(3), "approved", approved_at=ago(2)),
+        com("c-ok1", S1, "aff-pan", "ao-ok1", 60000, ago(4)),
+        com("c-ok2", S1, "aff-pan", "ao-ok2", 20000, ago(3, 1)),
+        com("c-nopan", S1, "aff-nopan", "ao-nopan", 200000, ago(5)),
+        com("c-cancel", S1, "aff-pan", "ao-cancel", 10000, ago(6)),
+        com("c-rto", S1, "aff-pan", "ao-rto", 10000, ago(6, 1)),
+        com("c-swap", S1, "aff-pan", "ao-swap", 10000, ago(2)),
+        com("c-refund", S1, "aff-pan", "ao-refund", 10000, ago(6, 2)),
+        com("c-unpaid", S1, "aff-pan", "ao-unpaid", 10000, ago(6, 3)),
+        com("c-noorder", S1, "aff-pan", "ao-missing", 10000, ago(6, 4)),
+        com("c-flag", S1, "aff-pan", "ao-flag", 10000, ago(6), flag="coupon_site"),
+        com("c-future", S1, "aff-pan", "ao-future", 10000, ago(-2)),
+        com("c-payout", S1, "aff-nopan", "ao-payout", 30000, ago(6, 5), payout_id=u("payout-1"), clawback_paise=700),
+        com("c-s3", S3, "aff-s3", "ao-s3", 2500000, ago(3)),
+        com("c-s2", S2, "aff-s2", "ao-s2", 10000, ago(3)),
     ]))
     return "\n".join(sql)
 
@@ -312,6 +369,11 @@ OUTGOING = {"indexnow"}
 QUEUES = {"media-video-backfill": "{media}-video", "search-console-sweep": "{apps}-jobs", "social-due-posts": "{apps}-jobs"}
 
 TABLES = {
+    # Outbox rows get app-made uuidv7 ids: compared without the id.
+    "affiliate-commissions": [
+        "affiliate_commission",
+        ("outbox_event", "select store_id, type, payload, dispatched_at, created_at from outbox_event order by store_id, type, payload::text"),
+    ],
     "search-console-sweep": ["store"],
     "social-due-posts": ["social_post", "social_post_target"],
     "indexnow": ["store", "product"],

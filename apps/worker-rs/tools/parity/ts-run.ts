@@ -36,6 +36,8 @@ async function testPrefixForDefaultQueues() {
 }
 
 const sweeps: Record<string, () => Promise<unknown>> = {
+  'affiliate-commissions': async () =>
+    (await import('../../../worker/src/affiliates.ts')).createAffiliateCommissionSweep(db).run(),
   'search-console-sweep': async () => {
     const redis = await testPrefixForDefaultQueues()
     const { createSearchConsoleSweep } = await import('../../../worker/src/search-console.ts')
