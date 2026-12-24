@@ -1,9 +1,8 @@
 //! The store reads behind a page (`storeLiquidData` in core theme-import/data.ts and what it
-//! calls): the shop, menus, pages, blogs, Files images, extra fields and content entries, and
-//! the cart. Products, collections and listings live in products.rs and listing.rs.
+//! calls): the shop, menus, pages, blogs, Files images, extra fields and content entries.
+//! Products, collections and listings live in products.rs and listing.rs; the cart in cart.rs.
 use super::db::Tx;
 use super::model::*;
-use super::pricing::{presentment_cents, MarketPricing};
 use super::AnyErr;
 use crate::rich::rich_text_html;
 use serde_json::{json, Map, Value};
@@ -271,117 +270,6 @@ pub async fn images(tx: &Tx<'_>, urls: &[String]) -> Result<HashMap<String, Imag
             )
         })
         .collect())
-}
-
-// ---- cart: getCart (read only: no repricing) + toLiquidCart ----
-
-/// The cart in the cookie, priced in the page's market (read only: see the query).
-pub async fn cart(tx: &Tx<'_>, cart_id: Option<Uuid>, pricing: Option<&MarketPricing>) -> Result<CartData, AnyErr> {
-    let Some(cid) = cart_id else { return Ok(CartData::default()) };
-    if tx.query("select 1 from cart where id = $1", &[&cid]).await?.is_empty() {
-        return Ok(CartData::default());
-    }
-    let rows = tx
-        .query(
-            // An open cart shows today's price (`repriceCartLines`, which Next writes back): a plain
-            // line reads the variant's price. Pre-order campaign and deal lines keep the stored
-            // price here (their live terms are not ported). Lines in a fixed order (Next's query
-            // has none).
-            "select l.variant_id, l.quantity, \
-               case when c.status = 'open' and l.preorder_campaign_id is null and p.preorder_campaign_id is null \
-                 and l.deal_extra is null and v.price_paise is not null then v.price_paise else l.unit_price_paise end, \
-               p.id, p.handle, p.title, v.title, m.url, m.variants \
-             from cart_line l inner join cart c on c.id = l.cart_id inner join variant v on v.id = l.variant_id \
-             inner join product p on p.id = v.product_id \
-             left join media m on m.id = v.media_id where l.cart_id = $1 order by l.id",
-            &[&cid],
-        )
-        .await?;
-    let missing: Vec<Uuid> = rows.iter().filter(|r| r.get::<_, Option<String>>(7).is_none()).map(|r| r.get(3)).collect();
-    let mut first: HashMap<Uuid, (String, Option<Value>)> = HashMap::new();
-    if !missing.is_empty() {
-        for r in tx
-            .query(
-                "select pm.product_id, m.url, m.variants from product_media pm inner join media m on m.id = pm.media_id \
-                 where pm.product_id = any($1) order by pm.position asc",
-                &[&missing],
-            )
-            .await?
-        {
-            first.entry(r.get(0)).or_insert((r.get(1), r.get(2)));
-        }
-    }
-    struct Line {
-        variant: Uuid,
-        quantity: i64,
-        unit: i64,
-        line: i64,
-        handle: String,
-        title: String,
-        variant_title: String,
-        image: Option<(String, Option<Value>)>,
-    }
-    let lines: Vec<Line> = rows
-        .iter()
-        .map(|r| {
-            let q: i32 = r.get(1);
-            let unit: i32 = r.get(2);
-            let own: Option<String> = r.get(7);
-            let image = match own {
-                Some(u) => Some((u, r.get(8))),
-                None => first.get(&r.get::<_, Uuid>(3)).cloned(),
-            };
-            Line {
-                variant: r.get(0),
-                quantity: q as i64,
-                unit: unit as i64,
-                line: q as i64 * unit as i64,
-                handle: r.get(4),
-                title: r.get(5),
-                variant_title: r.get(6),
-                image,
-            }
-        })
-        .collect();
-    let item_count = lines.iter().map(|l| l.quantity).sum();
-    let subtotal: i64 = lines.iter().map(|l| l.line).sum();
-    let fixed = |l: &Line| pricing.is_some_and(|p| p.fixed_minor.contains_key(&l.variant));
-    let line_price = |l: &Line| {
-        if fixed(l) {
-            presentment_cents(l.unit, pricing, Some(l.variant)) * l.quantity
-        } else {
-            presentment_cents(l.line, pricing, None)
-        }
-    };
-    let total_price = if lines.iter().any(fixed) {
-        lines.iter().map(line_price).sum()
-    } else {
-        presentment_cents(subtotal, pricing, None)
-    };
-    Ok(CartData {
-        item_count,
-        total_price,
-        items: lines
-            .iter()
-            .map(|l| CartItem {
-                variant_id: l.variant,
-                quantity: l.quantity,
-                title: l.title.clone(),
-                price: presentment_cents(l.unit, pricing, Some(l.variant)),
-                line_price: line_price(l),
-                variant_title: l.variant_title.clone(),
-                image: l.image.clone().filter(|(u, _)| !u.is_empty()).map(|(url, variants)| ImageData {
-                    url,
-                    alt: Some(l.title.clone()),
-                    width: None,
-                    height: None,
-                    id: None,
-                    variants,
-                }),
-                url: format!("/products/{}", l.handle),
-            })
-            .collect(),
-    })
 }
 
 // ---- extra fields and content entries: custom-data.ts ----

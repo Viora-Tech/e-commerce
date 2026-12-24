@@ -118,6 +118,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             market: market.clone(),
             listing: listed.then(|| listing_query(c["listing"].as_str().unwrap_or(""))),
             cart: c["cart"].as_str().and_then(|s| uuid::Uuid::parse_str(s).ok()),
+            customer_token: c["customer"].as_str().map(String::from),
+            recommend: c["recommend"].as_object().and_then(|r| {
+                Some(data::context::Recommend {
+                    product: uuid::Uuid::parse_str(r.get("productId")?.as_str()?).ok()?,
+                    limit: r.get("limit").and_then(|v| v.as_i64()).unwrap_or(4),
+                    intent: r.get("intent").and_then(|v| v.as_str()).unwrap_or("related").to_string(),
+                })
+            }),
             payment_types: payment_types.clone(),
         };
         // Per store/theme/market data (theme settings, pricing, catalog) is cached by Next outside

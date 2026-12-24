@@ -10,8 +10,11 @@
 //! - `products`: `loadProducts`, `productsByHandles`, collection members, the collection list.
 //! - `listing`: collection and search listings (`browseProducts`, filters, sort, paging, the
 //!   built-in SQL search with typo fixes, synonyms, boosts and pins) and `collection.filters`.
-//! - `source`: shop, policies, menus, pages, blogs, Files images, extra fields, content entries,
-//!   the cart from the cookie.
+//! - `source`: shop, policies, menus, pages, blogs, Files images, extra fields, content entries.
+//! - `cart`: the cart from the cookie, re-priced in memory like `getCart` (plain lines, pre-order
+//!   campaigns, Quantity breaks gifts and add-ons), never written.
+//! - `customer`: the signed-in shopper (`customer`, their orders) from the session cookie.
+//! - `related`: product recommendations (`recommendations`, `/recommendations/products`).
 //! - `cache`: [`DataCache`](cache::DataCache), the lazy reads ([`LazyData`]) with batched fills.
 //! - `reviews`: the Reviews app's rating fields and `shop.metafields.judgeme`.
 //! - `drops`, `settings`, `localization`, `context`: the Liquid values (drops) as JSON, theme
@@ -37,7 +40,8 @@
 //! `collections` as handles; a collection's `products` as handles, except the page's own
 //! `collection` (full products); `linklists`, `blogs`, `pages` as an object of every handle in
 //! the store (null when that one is not published); `metaobjects` per definition type
-//! `{values, values_count}` (each entry `{system, fields}`); a field as `{namespace, key, type, list,
+//! `{values, values_count}` (each entry `{system, fields}`); `customer` as its plain object with
+//! `orders` read; `recommendations.products` as full products; a field as `{namespace, key, type, list,
 //! value, printed}` with products and collections inside a value by handle; `all_products` as `"<lazy>"`; `shop.metafields` as `{judgeme}`;
 //! dates as ISO strings with milliseconds; non-finite numbers as null; undefined keys left out.
 //! The diff ignores key order and compares numbers as f64.
@@ -45,8 +49,10 @@
 #![allow(dead_code)]
 
 pub mod cache;
+pub mod cart;
 pub mod collate;
 pub mod context;
+pub mod customer;
 pub mod db;
 pub mod drops;
 pub mod listing;
@@ -55,6 +61,7 @@ pub mod model;
 pub mod names;
 pub mod pricing;
 pub mod products;
+pub mod related;
 pub mod reviews;
 pub mod settings;
 pub mod source;

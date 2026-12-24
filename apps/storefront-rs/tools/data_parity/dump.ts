@@ -10,6 +10,7 @@
  *
  *   DATABASE_URL=postgres://app:app@localhost:5432/commerce \
  *     bun dump.ts --store <id> --theme <id> --out <dir> [--market <id> --label jp] [--only product]
+ *       [--customer-token <wc_customer value>]   (default: the fixtures' made-up test shopper)
  */
 import { sql } from '../../../../packages/core/node_modules/drizzle-orm'
 import { createDb, storeMarkets, withStore } from '../../../../packages/db/src/index'
@@ -19,6 +20,7 @@ import {
 } from '../../../../apps/storefront/src/lib/markets'
 import { liquidMarketFor } from '../../../../apps/storefront/src/lib/liquid-market'
 import { getCart } from '../../../../packages/core/src/cart/cart'
+import { customerForSession } from '../../../../packages/core/src/accounts/auth'
 import { storeMarketPricing } from '../../../../packages/core/src/markets/rates'
 import { requestCatalogIdFor } from './catalog'
 import { presentmentCents } from '../../../../packages/money/src/index'
@@ -27,6 +29,7 @@ import {
   type LiquidCartData,
   type LiquidPageContext,
   loadThemeBundle,
+  ProductDrop,
   storeLiquidData,
 } from '../../../../packages/core/src/theme-import/index'
 import { reviewsLiquidSource } from '../../../../packages/plugin-reviews/src/liquid'
@@ -51,6 +54,8 @@ const only = arg('only')
 const host = arg('host', 'localhost:3100')
 const origin = `http://${host}`
 const PAYMENT_TYPES = ['upi', 'visa', 'master', 'rupay', 'american_express']
+/** The session of fixtures/cart-up.sql's made-up shopper (no real person). */
+const customerToken = arg('customer-token', 'parityShopperToken0000000000000001')
 
 const db = createDb(url, { max: 2 })
 
@@ -78,6 +83,10 @@ type Case = {
   template: string
   listing: string
   cart: string | null
+  /** The `wc_customer` session token. */
+  customer?: string | null
+  /** A `/recommendations/products` request: the product page with `recommendations` filled. */
+  recommend?: { productId: string; limit: number; intent: 'related' | 'complementary' }
 }
 
 /** `liquidTemplateFor` (apps/storefront liquid-scope.ts). */
@@ -150,6 +159,19 @@ async function cases(): Promise<Case[]> {
       await tx.execute(sql`select c.id from cart c join cart_line l on l.cart_id = c.id
         where c.status = 'open' group by c.id having count(*) = 2 order by c.id limit 1`),
     )
+    // Carts Next re-prices in more than one way: pre-order campaign lines, deal gifts and add-ons.
+    const dealCarts = col(
+      await tx.execute(sql`select c.id from cart c where c.status = 'open' and (c.deal_gifts is not null
+        or exists (select 1 from cart_line l join variant v on v.id = l.variant_id join product p on p.id = v.product_id
+          where l.cart_id = c.id and (l.deal_extra is not null or l.preorder_campaign_id is not null or p.preorder_campaign_id is not null)))
+        order by c.id limit 12`),
+    )
+    // Products with picked recommendations first, then the first few by handle.
+    const recommended = (await tx.execute(sql`select id, handle from (
+        select distinct p.id, p.handle, 0 as k from product p join product_recommendation r on r.product_id = p.id
+        where p.status = 'active'
+        union all (select id, handle, 1 from product where status = 'active' order by handle limit 3)) x
+      order by k, handle limit 6`)) as { id: string; handle: string }[]
     const vendor = col(
       await tx.execute(sql`select vendor from product where status = 'active' and coalesce(vendor, '') <> ''
         group by vendor order by count(*) desc, vendor limit 1`),
@@ -187,6 +209,23 @@ async function cases(): Promise<Case[]> {
     add('search/empty', '/search', '')
     add('cart/empty', '/cart')
     if (carts[0]) add('cart/2-lines', '/cart', '', carts[0])
+    for (const id of dealCarts) add(`cart/deal-${id.slice(-4)}`, '/cart', '', id)
+    const signedIn = (name: string, path: string, token: string | null) => {
+      add(name, path)
+      out[out.length - 1]!.customer = token
+    }
+    signedIn('customer/account', '/account', customerToken)
+    signedIn('customer/home', '/', customerToken)
+    signedIn('customer/bad-token', '/account', 'notARealSessionToken000000000000')
+    const seen = new Set<string>()
+    for (const r of recommended) {
+      if (seen.has(r.id)) continue
+      seen.add(r.id)
+      for (const [intent, limit] of [['related', 4], ['complementary', 3]] as const) {
+        add(`recommend/${r.handle}?${intent}`, `/products/${r.handle}`)
+        out[out.length - 1]!.recommend = { productId: r.id, limit, intent }
+      }
+    }
     return only ? out.filter((c) => c.name.startsWith(only)) : out
   })
 }
@@ -234,12 +273,13 @@ async function main() {
       const cartView = c.cart ? await getCart({ storeId, tx }, c.cart) : null
       const cart = toLiquidCart(cartView, pricing)
       const t0 = performance.now()
+      const customer = c.customer ? await customerForSession({ storeId, tx }, c.customer, 'parity-no-secret') : null
       const options = {
         storeId,
         host,
         origin,
         cart: async () => cart,
-        customer: null,
+        customer,
         reviews: await reviewsLiquidSource(tx, storeId),
       }
       const data = await storeLiquidData(tx, { ...options, pricing })
@@ -265,6 +305,16 @@ async function main() {
         moneyFormat,
         paymentTypes: PAYMENT_TYPES,
       })
+      if (c.recommend) {
+        const r = c.recommend
+        const related = await data.relatedProducts!(r.productId, r.limit, r.intent)
+        ctx.globals.recommendations = {
+          performed: true,
+          intent: r.intent,
+          products: related.map((p: any) => new ProductDrop(p, ctx.cache)),
+          products_count: related.length,
+        }
+      }
       const json = await serializeContext(ctx, handles)
       return { json, ms: performance.now() - t0 }
     })

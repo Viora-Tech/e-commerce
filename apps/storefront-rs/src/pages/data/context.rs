@@ -12,6 +12,7 @@ use super::pricing::{catalog_for, is_currency, market_pricing_for, MarketPricing
 use super::products::collection_list;
 use super::settings::{self, ThemeSettings};
 use super::source;
+use super::{cart, customer, related};
 use super::{AnyErr, LazyData};
 use serde_json::{json, Map, Value};
 use deadpool_postgres::ClientWrapper;
@@ -34,7 +35,21 @@ pub struct PageRequest {
     pub listing: Option<Query>,
     /// The cart in the shopper's cookie.
     pub cart: Option<Uuid>,
+    /// The shopper's session token (the `wc_customer` cookie, [`customer::token_from_cookie`]).
+    pub customer_token: Option<String>,
+    /// Set for Shopify's `/recommendations/products?product_id=&limit=&intent=`: the product
+    /// page's context with `recommendations` filled (`renderRecommendations`).
+    pub recommend: Option<Recommend>,
     pub payment_types: Vec<String>,
+}
+
+/// What a recommendations request asks for.
+#[derive(Clone, Debug)]
+pub struct Recommend {
+    pub product: Uuid,
+    pub limit: i64,
+    /// `related` or `complementary`.
+    pub intent: String,
 }
 
 /// Every handle the lazy globals can be asked for, so the parity JSON prints them all.
@@ -60,6 +75,9 @@ struct Loaded {
     cache: DataCache,
     shop: ShopData,
     cart: CartData,
+    customer: Option<customer::CustomerData>,
+    /// The intent and products of a recommendations request.
+    recommendations: Option<(String, Vec<std::sync::Arc<ProductData>>)>,
     currency: String,
     money_format: Option<String>,
 }
@@ -195,7 +213,7 @@ fn globals(req: &PageRequest, l: &Loaded, p: &Prepared) -> Value {
             "requires_shipping": cart.item_count > 0, "empty": cart.item_count == 0, "items": items,
         }),
     );
-    g.insert("customer".into(), Value::Null);
+    g.insert("customer".into(), customer::drop(l.customer.as_ref()));
     g.insert("content_for_header".into(), json!(""));
     g.insert("content_for_index".into(), json!(""));
     g.insert("powered_by_link".into(), json!(""));
@@ -209,7 +227,16 @@ fn globals(req: &PageRequest, l: &Loaded, p: &Prepared) -> Value {
     let search_query = (req.template == "search").then(|| req.listing.as_ref().unwrap_or(&empty));
     g.insert("search".into(), drops::search(search_query, data));
     g.insert("predictive_search".into(), json!({ "performed": false, "resources": {}, "terms": "" }));
-    g.insert("recommendations".into(), json!({ "performed": false, "products": [], "products_count": 0 }));
+    let recommendations = match &l.recommendations {
+        Some((intent, list)) => json!({
+            "performed": true,
+            "intent": intent,
+            "products": list.iter().map(|p| drops::product(p, data)).collect::<Vec<_>>(),
+            "products_count": list.len(),
+        }),
+        None => json!({ "performed": false, "products": [], "products_count": 0 }),
+    };
+    g.insert("recommendations".into(), recommendations);
     g.insert("additional_checkout_buttons".into(), json!(false));
     g.insert("images".into(), json!({}));
     g.insert("scripts".into(), Value::Null);
@@ -265,6 +292,16 @@ pub struct Prepared {
     store_money_format: Option<String>,
     pricing: Option<MarketPricing>,
     catalog: Option<Uuid>,
+    /// Decrypts a stored customer phone (needs the store secret); see [`customer`].
+    phone_decrypt: Option<std::sync::Arc<dyn Fn(&str) -> Option<String> + Send + Sync>>,
+}
+
+impl Prepared {
+    /// Gives the decryptor for encrypted customer phones (`decryptCustomerPhone`).
+    pub fn with_phone_decrypt(mut self, f: std::sync::Arc<dyn Fn(&str) -> Option<String> + Send + Sync>) -> Self {
+        self.phone_decrypt = Some(f);
+        self
+    }
 }
 
 /// Loads [`Prepared`] for `req`'s store, theme and market.
@@ -287,6 +324,7 @@ async fn prepare_in(tx: &mut Tx<'_>, req: &PageRequest) -> Result<Prepared, AnyE
         store_money_format: source::money_format(tx).await?,
         pricing: market_pricing_for(tx, market).await?,
         catalog,
+        phone_decrypt: None,
     })
 }
 
@@ -303,13 +341,24 @@ async fn build_in(tx: &Tx<'_>, req: &PageRequest, prep: &Prepared) -> Result<Val
     let currency = pricing.as_ref().map(|p| p.currency.clone()).filter(|c| is_currency(c)).unwrap_or_else(|| "INR".into());
     let money_format = if currency == "INR" { prep.store_money_format.clone() } else { money_format_of(&currency) };
     let shop_currency = pricing.as_ref().map(|p| p.currency.clone()).unwrap_or_else(|| "INR".into());
-    let (shop, cart, collections) = tokio::try_join!(
+    let decrypt = prep.phone_decrypt.as_deref().map(|f| f as customer::PhoneDecrypt);
+    let (shop, cart, collections, customer, recommended) = tokio::try_join!(
         source::shop(tx, &req.host, &req.origin, &shop_currency),
-        source::cart(tx, req.cart, pricing.as_ref()),
+        cart::cart(tx, req.cart, pricing.as_ref()),
         collection_list(tx),
+        customer::load(tx, req.customer_token.as_deref(), pricing.as_ref(), decrypt),
+        async {
+            match &req.recommend {
+                Some(r) => related::related_products(tx, r.product, r.limit, &r.intent, pricing.as_ref()).await.map(Some),
+                None => Ok(None),
+            }
+        },
     )?;
+    let recommendations = req.recommend.as_ref().zip(recommended).map(|(r, list)| {
+        (r.intent.clone(), list.into_iter().map(std::sync::Arc::new).collect::<Vec<_>>())
+    });
     let cache = DataCache::new(collections, pricing);
-    let loaded = Loaded { cache, shop, cart, currency, money_format };
+    let loaded = Loaded { cache, shop, cart, customer, recommendations, currency, money_format };
     for _ in 0..16 {
         let g = globals(req, &loaded, prep);
         if !loaded.cache.missing() {

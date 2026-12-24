@@ -9,7 +9,10 @@ Checks that `src/pages/data` (Rust) builds the same Liquid page context as
          bun <repo>/apps/storefront-rs/tools/data_parity/dump.ts --out <dir> [--market <id> --label jp] [--only product]
 
    Cases: home, 404, every active product, every collection with sorts, filters and paging,
-   pages, blogs and articles, searches, an empty cart and a two-line cart. Each case runs in a
+   pages, blogs and articles, searches, an empty cart and a two-line cart, open carts with
+   pre-order campaign lines, deal gifts or add-ons (up to 12), a signed-in shopper on `/account`
+   and `/` plus a bad session token (`--customer-token`, default the fixture shopper's), and
+   recommendations (`related` and `complementary`) for products with picks and the first three. Each case runs in a
    transaction that is rolled back (Next's `getCart` reprices an open cart).
 
 2. Build and compare in Rust:
@@ -41,3 +44,22 @@ case then reads them (product fields on cards and pages, `collections`, `metaobj
 
 `fields-down.sql` deletes those ids and writes `store.apps` back to the local copy's value
 (20 Dec database); change that line if your copy's apps differ.
+
+## Carts, a signed-in shopper and recommendations
+
+`fixtures/commerce-up.sql` adds made-up rows (ids starting `01a2f100-`): four pre-order
+campaigns (15% off, paused, one market, one warehouse) with three products in them, three
+Quantity breaks deals (gift and add-on, one with an A/B test running, one paused), eight open
+carts that Next re-prices in each of those ways, a test shopper (example.test, 555 numbers) with
+a session, two addresses, a paid delivered order with a courier consignment, a cancelled order
+and a test order, and picked recommendations.
+
+    psql ... < fixtures/commerce-counts.sql > before.txt
+    psql ... < fixtures/commerce-up.sql
+    bun dump.ts --out <dir>            # then cargo run --release -- <dir>/default
+    psql ... < fixtures/commerce-down.sql
+    psql ... < fixtures/commerce-counts.sql | diff before.txt -
+
+Two Next bugs are matched on purpose (see `cart.rs` and `customer.rs`, "PARITY WITH A NEXT
+BUG"): a cart's deal gifts and add-ons are only re-priced when the shopper picked a gift, and
+`customer.addresses_count` is always 0. Fix them in Next and Rust together.
