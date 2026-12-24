@@ -13,6 +13,7 @@ mod auth;
 mod collate;
 mod crypto;
 mod procs;
+mod redis;
 mod rpc;
 mod scope;
 
@@ -37,6 +38,8 @@ pub struct AppState {
     pub secret: String,
     /// `SETTINGS_SECRET` (+ previous): customer phones, blind indexes.
     pub keys: crypto::Keyring,
+    /// `REDIS_URL` (Dragonfly): visitor counts for the dashboard. None: those procedures fall back.
+    pub redis: Option<redis::Redis>,
 }
 
 /// What a ported procedure sees: the store transaction, the guard's scope, the session and the
@@ -47,6 +50,7 @@ pub struct Ctx<'a> {
     pub session: &'a auth::Session,
     pub headers: &'a HeaderMap,
     pub keys: &'a crypto::Keyring,
+    pub redis: Option<&'a redis::Redis>,
 }
 
 async fn rpc_post(
@@ -141,7 +145,7 @@ async fn run(st: &AppState, path: &str, headers: &HeaderMap, input: serde_json::
             }
         }
     }
-    let ctx = Ctx { tx: &tx, scope: &scope, session: &session, headers, keys: &st.keys };
+    let ctx = Ctx { tx: &tx, scope: &scope, session: &session, headers, keys: &st.keys, redis: st.redis.as_ref() };
     let out = procs::call(&ctx, path, input).await;
     match out {
         Out::Ok(v) => match tx.commit().await {
@@ -329,7 +333,9 @@ async fn main() {
     let mgr = Manager::from_config(cfg, NoTls, ManagerConfig { recycling_method: RecyclingMethod::Fast });
     let size = std::env::var("POOL").ok().and_then(|s| s.parse().ok()).unwrap_or(10);
     let pool = Pool::builder(mgr).max_size(size).build().expect("pool");
-    let state = Arc::new(AppState { pool, secret, keys: crypto::Keyring::from_env() });
+    let state = Arc::new(AppState { pool, secret, keys: crypto::Keyring::from_env(),
+        redis: std::env::var("REDIS_URL").ok().and_then(|u| redis::Redis::from_url(&u)),
+    });
     let app = Router::new()
         .route("/healthz", get(healthz))
         .route("/api/rpc-ported", get(ported))

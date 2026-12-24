@@ -62,6 +62,15 @@ if (process.env.API_RS_BIN) {
 }
 
 const db = createDb(APP_URL)
+// Visitor counts (dashboard.summary/charts/analytics) read from the local Dragonfly through the
+// same functions the admin host wires in (`lib/api.ts`).
+const IORedis = (await import(Bun.resolveSync('ioredis', join(API_DIR, '../queue')))).default
+const redis = new IORedis(process.env.REDIS_URL as string, { maxRetriesPerRequest: 1 })
+const { liveVisitors, dailyVisitors } = await import('../../../packages/queue/src/visitors')
+const visitors = {
+  live: (storeId: string) => liveVisitors(redis, storeId),
+  daily: (storeId: string, days: string[]) => dailyVisitors(redis, storeId, days),
+}
 const owner = postgres(OWNER_URL, { max: 2 })
 const auth = createMerchantAuth({
   db,
@@ -103,7 +112,7 @@ async function tsCall(path: string, input: unknown, who: Who) {
   if (!proc) throw new Error(`no procedure ${path}`)
   try {
     const out = await call(proc, input, {
-      context: { db, auth, headers: who.headers, notifications: { add: async () => undefined } },
+      context: { db, auth, headers: who.headers, visitors, notifications: { add: async () => undefined } },
       path: path.split('.'),
     } as never)
     return { status: 200, body: ser(out) }
@@ -226,6 +235,14 @@ async function main() {
   const phone: Who = { label: 'phone-app', headers: new Headers({ authorization: `Bearer ${access}` }) }
 
   const [anOrder] = await owner`select id from "order" where store_id = ${storeId} and status <> 'draft' order by placed_at desc limit 1`
+  // PARITY_ONLY=dashboard,orderGet: just those sections (quicker while porting).
+  const only = (process.env.PARITY_ONLY ?? '').split(',').filter(Boolean)
+  const want = (k: string) => only.length === 0 || only.includes(k)
+  if (want('dashboard')) await dashboardChecks(ownerWho, [...people.slice(1), phone, anon], storeId)
+  if (only.length) {
+    for (const k of only) if (extraSections[k]) await extraSections[k](ownerWho, storeId, people)
+    return report()
+  }
   const [aCollection] = await owner`select id from collection where store_id = ${storeId} limit 1`
   const [aProduct] = await owner`select id from product where store_id = ${storeId} limit 1`
 
@@ -382,7 +399,14 @@ async function main() {
   if (!process.env.PARITY_SKIP_WRITES) await writes(ownerWho, people.find((p) => p.label === 'parity-limited') as Who, storeId)
 
   if (process.env.PARITY_LOAD) await load(Number(process.env.PARITY_LOAD), ownerWho)
+  for (const k of Object.keys(extraSections)) await extraSections[k]?.(ownerWho, storeId, people)
+  report()
+}
 
+/** Sections added after the first runs (orders.get, ...), keyed for PARITY_ONLY. */
+const extraSections: Record<string, (who: Who, storeId: string, people: Who[]) => Promise<void>> = {}
+
+function report() {
   const failed = results.filter((r) => !r.ok)
   for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  ${r.ok ? '' : r.note}`)
   console.log(`\n${results.length - failed.length}/${results.length} match`)
@@ -590,7 +614,7 @@ async function batchSides(items: { path: string; input?: unknown; get?: boolean 
   const req = new Request('http://admin.test/api/rpc/__batch__', { method: 'POST', headers, body: JSON.stringify(body) })
   const { response } = await handler.handle(req, {
     prefix: '/api/rpc',
-    context: { db, auth, headers: who.headers, notifications: { add: async () => undefined } },
+    context: { db, auth, headers: who.headers, visitors, notifications: { add: async () => undefined } },
   })
   const res = await fetch(`${RS}/api/rpc/__batch__`, { method: 'POST', headers, body: JSON.stringify(body) })
   const read = async (r: Response): Promise<{ status: number; type: string; items: BatchItem[] }> => {
@@ -831,11 +855,62 @@ function pushWrite(name: string, a: unknown, b: unknown) {
   results.push({ name, ok: !d, note: d ?? '' })
 }
 
+/**
+ * dashboard.summary / charts / analytics with visitor counts. Test keys go only where no key is
+ * yet (past minutes of the live window, old days), so the local counts are never changed; each
+ * is deleted at the end. One key of the wrong type checks the error path (TS reads it as 0).
+ */
+async function dashboardChecks(who: Who, others: Who[], storeId: string) {
+  const minute = Math.floor(Date.now() / 60_000)
+  const made: string[] = []
+  cleanup.push(async () => { if (made.length) await redis.del(...made) })
+  const day = (d: number) => new Date(Date.now() + 5.5 * 3_600_000 - d * 86_400_000).toISOString().slice(0, 10)
+  const put = async (key: string, ids: string[]) => {
+    if (await redis.exists(key)) return
+    made.push(key)
+    await redis.pfadd(key, ...ids)
+    await redis.expire(key, 3600)
+  }
+  for (let m = 2; m < 28; m += 3) await put(`{visitors}:${storeId}:${minute - m}`, Array.from({ length: m }, (_, i) => `apirs-parity-${i}`))
+  for (const d of [3, 9, 15, 40, 70, 100, 170])
+    await put(`{visitors}:${storeId}:d:${day(d)}`, Array.from({ length: d % 13 + 1 }, (_, i) => `apirs-parity-d${i}`))
+  const wrong = `{visitors}:${storeId}:d:${day(50)}`
+  if (!(await redis.exists(wrong))) {
+    made.push(wrong)
+    await redis.set(wrong, 'not-a-hll', 'EX', 3600)
+  }
+  await compare('dashboard.summary default', 'dashboard.summary', undefined, who)
+  for (const r of ['1h', '24h', '7d']) await compare(`dashboard.summary map ${r}`, 'dashboard.summary', { mapRange: r }, who)
+  await compare('dashboard.summary bad map (falls back)', 'dashboard.summary', { mapRange: '2d' }, who)
+  for (const r of [7, 30, 90]) await compare(`dashboard.charts ${r}`, 'dashboard.charts', { range: r }, who)
+  await compare('dashboard.charts default', 'dashboard.charts', {}, who)
+  await compare('dashboard.charts bad (falls back)', 'dashboard.charts', { range: 14 }, who)
+  const t = day(0)
+  for (const [label, input] of [
+    ['today', { from: t, to: t }],
+    ['yesterday', { from: day(1), to: day(1), compare: 'year' }],
+    ['7 days', { from: day(6), to: t }],
+    ['30 days none', { from: day(29), to: t, compare: 'none' }],
+    ['90 days year', { from: day(89), to: t, compare: 'year' }],
+    ['past month', { from: '2026-11-01', to: '2026-11-30' }],
+    ['leap day year', { from: '2028-02-29', to: '2028-03-02', compare: 'year' }],
+    ['reversed', { from: t, to: day(5) }],
+    ['huge', { from: '2020-01-01', to: t }],
+    ['bad date (falls back)', { from: '2026-13-01', to: t }],
+  ] as [string, unknown][])
+    await compare(`dashboard.analytics ${label}`, 'dashboard.analytics', input, who)
+  for (const o of others) {
+    await compare(`dashboard.summary [${o.label}]`, 'dashboard.summary', undefined, o)
+    await compare(`dashboard.charts [${o.label}]`, 'dashboard.charts', { range: 7 }, o)
+  }
+}
+
 try {
   await main()
 } finally {
   for (const fn of cleanup.reverse()) await fn().catch((e) => console.error('cleanup', e))
   await owner.end()
   await db.$client.end()
+  redis.disconnect()
   rsProc?.kill()
 }

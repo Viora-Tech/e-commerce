@@ -73,12 +73,12 @@ pub async fn todos(ctx: &Ctx<'_>) -> R<V> {
     Ok(V::obj().set("hidden", V::A(hidden.into_iter().map(V::from).collect())).build())
 }
 
-fn ist() -> FixedOffset {
+pub(super) fn ist() -> FixedOffset {
     FixedOffset::east_opt(5 * 3600 + 1800).expect("ist")
 }
 
 /// `startOfDay(now, daysAgo)`: IST midnight `days_ago` days back.
-fn start_of_day(now: DateTime<Utc>, days_ago: i64) -> DateTime<Utc> {
+pub(super) fn start_of_day(now: DateTime<Utc>, days_ago: i64) -> DateTime<Utc> {
     let wall = now.with_timezone(&ist()).date_naive() - Duration::days(days_ago);
     ist().from_local_datetime(&wall.and_hms_opt(0, 0, 0).expect("m")).single().expect("m").with_timezone(&Utc)
 }
