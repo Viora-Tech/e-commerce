@@ -58,6 +58,10 @@ struct Deal {
     together: bool,
     gift: Option<Value>,
     addon: Option<Value>,
+    /// The deal's own discount (`ExtrasDeal.discountId`).
+    discount_id: String,
+    /// A code in the cart took this deal's place (`markDisplaced`): no gift, add-ons at list price.
+    displaced: bool,
 }
 
 /// FNV-1a, 32 bit, over UTF-16 code units (`fnv1a32`).
@@ -131,7 +135,7 @@ async fn cart_deals(tx: &WTx<'_>, ids: &[String], visitor: Option<&str>) -> Resu
     for r in tx
         .query(
             "select q.id, q.gift, q.addon, q.ab_test, d.status, d.starts_at, d.ends_at, d.tiers, d.tier_count_mode, \
-               d.applies_to, d.applies_to_ids \
+               d.applies_to, d.applies_to_ids, d.id \
              from quantity_break_deal q inner join discount d on d.id = q.discount_id where q.id = any($1)",
             &[&uuids],
         )
@@ -157,6 +161,8 @@ async fn cart_deals(tx: &WTx<'_>, ids: &[String], visitor: Option<&str>) -> Resu
             together: r.get::<_, Option<String>>(8).as_deref() == Some("together"),
             gift: r.get::<_, Option<Value>>(1).filter(|v| !v.is_null()),
             addon: r.get::<_, Option<Value>>(2).filter(|v| !v.is_null()),
+            discount_id: r.get::<_, Uuid>(11).to_string(),
+            displaced: false,
         };
         // `dealVersion`
         if deal_arm_b(test.as_ref(), visitor) {
@@ -290,7 +296,8 @@ fn plan(lines: &[PlanLine], deals: &HashMap<String, Deal>, picks: &[Pick], gift_
         };
         let tier = tier_of(&x.deal, deal);
         if x.gift {
-            match tier_gift(deal.gift.as_ref(), tier) {
+            let gift = if deal.displaced { None } else { tier_gift(deal.gift.as_ref(), tier) };
+            match gift {
                 Some((product, count)) if product == l.product && !gift_line_of.contains(&x.deal) && in_stock(l.free_stock, count) => {
                     gift_line_of.insert(x.deal.clone());
                     actions.push(Action::Keep { line: l.id, unit: 0, quantity: count });
@@ -309,14 +316,15 @@ fn plan(lines: &[PlanLine], deals: &HashMap<String, Deal>, picks: &[Pick], gift_
         match item {
             Some(item) if addon_open(deal.addon.as_ref(), tier) && !addon_seen.contains(&key) && in_stock(l.free_stock, 1) => {
                 addon_seen.insert(key);
-                actions.push(Action::Keep { line: l.id, unit: addon_unit_price(item, l.list_price), quantity: 1 });
+                let unit = if deal.displaced { l.list_price } else { addon_unit_price(item, l.list_price) };
+                actions.push(Action::Keep { line: l.id, unit, quantity: 1 });
             }
             _ => actions.push(Action::Drop { line: l.id }),
         }
     }
     for p in picks {
         let Some(deal) = deals.get(&p.deal) else { continue };
-        if p.removed || gift_line_of.contains(&p.deal) {
+        if deal.displaced || p.removed || gift_line_of.contains(&p.deal) {
             continue;
         }
         let tier = tier_of(&p.deal, deal);
@@ -334,22 +342,23 @@ fn plan(lines: &[PlanLine], deals: &HashMap<String, Deal>, picks: &[Pick], gift_
     actions
 }
 
-/// What a cart write could not do the way Next does, so the caller answers "not ported" and
-/// Next handles the request instead.
-pub const NOT_PORTED_DISPLACED: &str = "cart with a discount code and a Quantity breaks gift or add-on: not ported";
+/// Kept for callers that still match on it; the discount engine now answers `markDisplaced`,
+/// so this is only seen when a deal's rule is limited to customer segments (not ported).
+pub const NOT_PORTED_DISPLACED: &str = super::discounts::NOT_PORTED_SEGMENTS;
 
 /// `priceDealExtras`: bring every gift and add-on line to what its deal gives now, and write it.
-/// Errors with `NOT_PORTED_DISPLACED` where Next would ask the discount engine (`markDisplaced`).
+/// `markDisplaced` asks the discount engine (`discounts::resolve_cart_discount`).
 pub async fn price_deal_extras(tx: &WTx<'_>, cart: Uuid) -> Result<(), AnyErr> {
     let head = tx
         .query(
             "select visitor_id, discount_code, deal_gifts, \
                (select count(*)::int from cart_line cl where cl.cart_id = cart.id and cl.deal_extra is not null) \
-             from cart where id = $1",
+             , email from cart where id = $1",
             &[&cart],
         )
         .await?;
     let Some(head) = head.first() else { return Ok(()) };
+    let email: Option<String> = head.get(4);
     let visitor: Option<String> = head.get(0);
     let code: Option<String> = head.get(1);
     let picks = picks_of(head.get::<_, Option<Value>>(2));
@@ -394,9 +403,22 @@ pub async fn price_deal_extras(tx: &WTx<'_>, cart: Uuid) -> Result<(), AnyErr> {
         .collect();
     let mut deal_ids: Vec<String> = rows.iter().filter_map(|l| l.extra.as_ref().map(|x| x.deal.clone())).collect();
     deal_ids.extend(picks.iter().map(|p| p.deal.clone()));
-    let deals = cart_deals(tx, &deal_ids, visitor.as_deref()).await?;
-    if code.is_some_and(|c| !c.is_empty()) && deals.values().any(|d| d.live && (d.gift.is_some() || d.addon.is_some())) {
-        return Err(NOT_PORTED_DISPLACED.into());
+    let mut deals = cart_deals(tx, &deal_ids, visitor.as_deref()).await?;
+    // `markDisplaced`: a code that does not add up with a deal takes its place.
+    let live: Vec<String> =
+        deals.iter().filter(|(_, d)| d.live && (d.gift.is_some() || d.addon.is_some())).map(|(k, _)| k.clone()).collect();
+    if let Some(code) = code.as_deref().filter(|c| !c.is_empty() && !live.is_empty()) {
+        let shopper = super::discounts::Shopper { email: email.clone(), ..Default::default() };
+        let r = super::discounts::resolve_cart_discount(tx, cart, Some(code), &shopper).await?;
+        let applied: HashSet<String> =
+            super::discounts::tiered_parts(r.outcome.as_ref()).iter().map(|p| p.rule.id.clone()).collect();
+        for k in live {
+            if let Some(d) = deals.get_mut(&k) {
+                if !d.discount_id.is_empty() && !applied.contains(&d.discount_id) {
+                    d.displaced = true;
+                }
+            }
+        }
     }
     let mut gift_products: Vec<Uuid> = deals
         .values()

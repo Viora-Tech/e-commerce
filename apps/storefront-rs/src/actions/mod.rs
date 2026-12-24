@@ -19,8 +19,10 @@
 pub mod cart;
 pub mod db;
 pub mod deals;
+pub mod discounts;
 pub mod preorder;
 pub mod tier;
+pub mod visitor;
 pub mod webhooks;
 
 use crate::platform::forward::{self, Check};
@@ -44,9 +46,17 @@ pub const PREFIX: &str = "/rs/actions/";
 const CART_COOKIE: &str = "wc_cart";
 const MAX_BODY: usize = 64 * 1024;
 
-/// Cookies whose effects on a cart write are Next's only (for now).
-const ADD_FALLBACK_COOKIES: [&str; 5] = ["wc_attr", "wc_ref", "wc_vid", "wc_ab", "wc_chat"];
-const CHECKOUT_FALLBACK_COOKIES: [&str; 2] = ["wc_buy_now", "wc_checkout"];
+/// Cookies whose effects on a cart write are Next's only (for now): Inbox's cart line messages.
+/// `wc_ab` counts only as `1` (the A/B rollouts' test marker, `testVisitorId`).
+const ADD_FALLBACK_COOKIES: [&str; 1] = ["wc_chat"];
+
+/// Why an add must go to Next: the chat cookie, or the A/B rollout marker.
+fn add_fallback(headers: &HeaderMap) -> Option<String> {
+    if let Some(why) = has_any(headers, &ADD_FALLBACK_COOKIES) {
+        return Some(why);
+    }
+    (cookie(headers, "wc_ab") == Some("1")).then(|| "cookie wc_ab".to_string())
+}
 
 pub fn is_action(path: &str) -> bool {
     path.starts_with(PREFIX)
@@ -218,6 +228,7 @@ pub async fn handle(st: Arc<AppState>, req: Request) -> (Response, Option<Uuid>)
 
 async fn route(ctx: &Ctx, method: &Method, action: &str, body: &[u8]) -> Result<Response, AnyErr> {
     match (method.as_str(), action) {
+        ("POST", "discount/apply") => apply_discount(ctx, body).await,
         ("POST", "theme/cart-add") => theme_cart_add(ctx, body).await,
         ("GET", "theme/cart") => theme_cart(ctx).await,
         ("POST", "cart/add-line") => add_line(ctx, body).await,
@@ -239,34 +250,73 @@ enum Added {
 /// `addToOwnCart` + `addToCart`: one transaction that re-prices (writes) the cart in the cookie,
 /// opens a new one when there is none open, then adds. A refusal rolls it all back.
 async fn add_to_own_cart(ctx: &Ctx, cart_id: &mut Option<Uuid>, variant: Uuid, quantity: i64) -> Result<Added, AnyErr> {
-    if let Some(why) = has_any(&ctx.headers, &ADD_FALLBACK_COOKIES) {
+    if let Some(why) = add_fallback(&ctx.headers) {
         return Ok(Added::Fallback(why));
     }
+    let attribution = match visitor::read_attribution(&ctx.headers) {
+        Ok(a) => a,
+        Err(visitor::Unsure(why)) => return Ok(Added::Fallback(why.into())),
+    };
     let c = ctx.st.pool.get().await?;
     let existing = *cart_id;
     let market = ctx.market;
-    let out: Result<(Uuid, i64), CartErr> = write_tx!(&c, ctx.store, ctx.catalog, |tx| async {
-        let current = match existing {
-            Some(id) => cart::get_cart(tx, id).await?,
-            None => None,
-        };
-        let id = match (existing, current) {
-            (Some(id), Some(s)) if s.status == "open" => id,
-            _ => cart::create_cart(tx, None).await?,
-        };
+    let headers = &ctx.headers;
+    let out: Result<(Uuid, i64, Option<String>), CartErr> = write_tx!(&c, ctx.store, ctx.catalog, |tx| async {
+        let visitor_id = visitor::discovery_visitor(tx, headers).await?;
+        let id = open_own_cart(tx, existing, attribution.as_ref(), visitor_id.as_deref()).await?;
         let n = cart::add_to_cart(tx, id, variant, quantity, market).await?;
-        Ok::<_, CartErr>((id, n))
+        Ok::<_, CartErr>((id, n, visitor_id))
     });
     match out {
-        Ok((id, n)) => {
+        Ok((id, n, visitor_id)) => {
             *cart_id = Some(id);
+            if let Some(v) = visitor_id {
+                discovery_adds(ctx, &v, &[variant]).await;
+            }
             Ok(Added::Units(n))
         }
-        Err(CartErr::Other(e)) if e.to_string() == deals::NOT_PORTED_DISPLACED => Ok(Added::Fallback("discount and deal".into())),
+        Err(CartErr::Other(e)) if e.to_string() == deals::NOT_PORTED_DISPLACED => Ok(Added::Fallback("discount segments".into())),
         Err(e) => Ok(match refusal(&e, words(&ctx.headers)) {
             Some(w) => Added::Refused(w),
             None => Added::Failed(e),
         }),
+    }
+}
+
+/// `addToOwnCart`'s cart: the open one in the cookie (re-priced, written), else a new one
+/// stamped with the shopper's touch and visitor id.
+async fn open_own_cart(
+    tx: &db::WTx<'_>,
+    existing: Option<Uuid>,
+    attribution: Option<&serde_json::Map<String, Value>>,
+    visitor_id: Option<&str>,
+) -> Result<Uuid, AnyErr> {
+    let current = match existing {
+        Some(id) => cart::get_cart(tx, id).await?,
+        None => None,
+    };
+    Ok(match (existing, current) {
+        (Some(id), Some(s)) if s.status == "open" => id,
+        _ => {
+            let id = cart::create_cart(tx, None).await?;
+            visitor::set_cart_attribution(tx, id, attribution).await?;
+            visitor::set_cart_visitor(tx, id, visitor_id).await?;
+            id
+        }
+    })
+}
+
+/// `recordDiscoveryCartAdd` (Next runs it after the response; a failure is only logged).
+async fn discovery_adds(ctx: &Ctx, visitor_id: &str, variants: &[Uuid]) {
+    for v in variants {
+        let r: Result<(), AnyErr> = async {
+            let c = ctx.st.pool.get().await?;
+            write_tx!(&c, ctx.store, None, |tx| async { visitor::record_discovery_add(tx, visitor_id, *v).await })
+        }
+        .await;
+        if let Err(e) = r {
+            eprintln!("could not record a search & discovery add: {e}");
+        }
     }
 }
 
@@ -296,9 +346,13 @@ const QB_CHANGED: &str = "This offer has just changed. Reload the page to see th
 /// `addBreakAction`: `{}` when the tier went in, else `{error}` in words.
 async fn add_break(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
     let failed = || Ok(json_res(StatusCode::OK, &json!({ "error": QB_FAILED })));
-    if let Some(why) = has_any(&ctx.headers, &ADD_FALLBACK_COOKIES) {
+    if let Some(why) = add_fallback(&ctx.headers) {
         return Ok(fallback(&why));
     }
+    let attribution = match visitor::read_attribution(&ctx.headers) {
+        Ok(a) => a,
+        Err(visitor::Unsure(why)) => return Ok(fallback(why)),
+    };
     let b = parse_json(body).unwrap_or(Value::Null);
     // RequestSchema
     let (Some(deal), Some(product)) = (zod_uuid(b.get("dealId")), zod_uuid(b.get("productId"))) else { return failed() };
@@ -336,25 +390,26 @@ async fn add_break(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
     let existing = before;
     let market = ctx.market;
     let c = ctx.st.pool.get().await?;
-    let out: Result<Uuid, CartErr> = write_tx!(&c, ctx.store, ctx.catalog, |tx| async {
-        let current = match existing {
-            Some(id) => cart::get_cart(tx, id).await?,
-            None => None,
-        };
-        let id = match (existing, current) {
-            (Some(id), Some(s)) if s.status == "open" => id,
-            _ => cart::create_cart(tx, None).await?,
-        };
-        let ok = tier::tier_lines(tx, deal, product, &lines, None).await?;
+    let headers = &ctx.headers;
+    let out: Result<(Uuid, Option<String>), CartErr> = write_tx!(&c, ctx.store, ctx.catalog, |tx| async {
+        let visitor_id = visitor::discovery_visitor(tx, headers).await?;
+        let id = open_own_cart(tx, existing, attribution.as_ref(), visitor_id.as_deref()).await?;
+        let ok = tier::tier_lines(tx, deal, product, &lines, visitor_id.as_deref()).await?;
         tier::add_tier_to_cart(tx, id, &ok, market).await?;
         if let Some((gift, addons)) = &extras {
             tier::add_deal_extras(tx, id, deal, *gift, addons).await?;
         }
-        Ok::<_, CartErr>(id)
+        Ok::<_, CartErr>((id, visitor_id))
     });
     let res = match out {
-        Ok(id) => return Ok(with_cookie(json_res(StatusCode::OK, &json!({})), before, Some(id))),
-        Err(CartErr::Other(e)) if e.to_string() == deals::NOT_PORTED_DISPLACED => return Ok(fallback("discount and deal")),
+        Ok((id, visitor_id)) => {
+            if let Some(v) = visitor_id {
+                let variants: Vec<Uuid> = lines.iter().map(|l| l.0).collect();
+                discovery_adds(ctx, &v, &variants).await;
+            }
+            return Ok(with_cookie(json_res(StatusCode::OK, &json!({})), before, Some(id)));
+        }
+        Err(CartErr::Other(e)) if e.to_string() == deals::NOT_PORTED_DISPLACED => return Ok(fallback("discount segments")),
         Err(CartErr::DealChanged) => QB_CHANGED.to_string(),
         Err(CartErr::TierOutOfStock { title, left }) => format!("Only {left} left in {title}. Pick another one."),
         // PreorderLimitReached is a kind of OutOfStock in TS, so it reads the same here.
@@ -421,17 +476,77 @@ async fn set_quantity(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
     Ok(json_res(StatusCode::OK, &json!({})))
 }
 
-/// `removeDiscountAction` (the cart is `checkoutCartId`: the plain cart cookie unless a
-/// Buy it now or checkout-session cart is in play, which falls back to Next).
+/// `removeDiscountAction` (the cart is `checkoutCartId`: Buy it now's, the checkout session's,
+/// else the plain cart cookie).
 async fn remove_discount(ctx: &Ctx) -> Result<Response, AnyErr> {
-    if let Some(why) = has_any(&ctx.headers, &CHECKOUT_FALLBACK_COOKIES) {
-        return Ok(fallback(&why));
-    }
-    let Some(cart_id) = cart_cookie(&ctx.headers) else { return Ok(json_res(StatusCode::OK, &json!({}))) };
+    let Some(cart_id) = visitor::checkout_cart_id(&ctx.headers, &ctx.st.secret)? else {
+        return Ok(json_res(StatusCode::OK, &json!({})));
+    };
     let c = ctx.st.pool.get().await?;
     let r: Result<(), AnyErr> = write_tx!(&c, ctx.store, ctx.catalog, |tx| async { cart::clear_discount_code(tx, cart_id).await });
     r?;
     Ok(json_res(StatusCode::OK, &json!({})))
+}
+
+/// `APPLY_DISCOUNT_RULE`: 20 tries per 10 minutes, per IP and per cart (sliding window, in
+/// memory per process; Next shares its window through Dragonfly).
+const APPLY_LIMIT: usize = 20;
+const APPLY_WINDOW_MS: u64 = 10 * 60_000;
+
+fn apply_limited(key: &str) -> bool {
+    use std::collections::{HashMap, VecDeque};
+    use std::sync::{Mutex, OnceLock};
+    static HITS: OnceLock<Mutex<HashMap<String, VecDeque<u64>>>> = OnceLock::new();
+    let now = crate::platform::now_ms();
+    let mut map = HITS.get_or_init(Default::default).lock().unwrap();
+    if map.len() > 50_000 {
+        map.retain(|_, q| q.back().is_some_and(|t| *t > now.saturating_sub(APPLY_WINDOW_MS)));
+    }
+    let q = map.entry(key.to_string()).or_default();
+    while q.front().is_some_and(|t| *t <= now.saturating_sub(APPLY_WINDOW_MS)) {
+        q.pop_front();
+    }
+    q.push_back(now);
+    if q.len() > APPLY_LIMIT * 4 {
+        q.pop_front();
+    }
+    q.len() > APPLY_LIMIT
+}
+
+/// `applyDiscountAction`: `{ok:true}` once the code is kept on the cart, else
+/// `{ok:false, reason}` (coarse: an unknown code never says why).
+async fn apply_discount(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
+    let b = parse_json(body).unwrap_or(Value::Null);
+    let Some(code) = b.get("code").and_then(Value::as_str).map(str::to_string) else {
+        return Ok(text(StatusCode::BAD_REQUEST, "text/plain", "code".into()));
+    };
+    let refused = |reason: &str| Ok(json_res(StatusCode::OK, &json!({ "ok": false, "reason": reason })));
+    let Some(cart_id) = visitor::checkout_cart_id(&ctx.headers, &ctx.st.secret)? else { return refused("invalid") };
+    // The theme editor's sample cart (`editorSampleCart`) is Next's.
+    if ctx.headers.get("x-theme-design-mode").and_then(|v| v.to_str().ok()) == Some("1") {
+        return Ok(fallback("theme editor"));
+    }
+    let ip = crate::platform::rate_limit::client_ip(&ctx.headers, ctx.st.trusted_proxy, None);
+    let by_ip = apply_limited(&format!("ratelimit:discount-apply:ip:{}:{ip}", ctx.store));
+    let by_cart = apply_limited(&format!("ratelimit:discount-apply:cart:{}:{cart_id}", ctx.store));
+    if by_ip || by_cart {
+        return refused("invalid");
+    }
+    let c = ctx.st.pool.get().await?;
+    let shopper = discounts::Shopper::default();
+    let out: Result<Result<(), &'static str>, AnyErr> = write_tx!(&c, ctx.store, ctx.catalog, |tx| async {
+        match discounts::check_code(tx, cart_id, &code, &shopper).await? {
+            Ok(_) => {
+                tx.execute("update cart set discount_code = $2 where cart.id = $1", &[&cart_id, &discounts::normalise_code(&code)]).await?;
+                Ok(Ok(()))
+            }
+            Err(reason) => Ok(Err(reason)),
+        }
+    });
+    match out? {
+        Ok(()) => Ok(json_res(StatusCode::OK, &json!({ "ok": true }))),
+        Err(reason) => refused(reason),
+    }
 }
 
 /// `/cart.js`: `cartCountAction` (getCart, which re-prices an open cart) and the total in the
@@ -445,7 +560,7 @@ async fn theme_cart(ctx: &Ctx) -> Result<Response, AnyErr> {
             match r {
                 Ok(Some(s)) if s.status == "open" => (s.item_count, s.subtotal),
                 Ok(_) => (0, 0),
-                Err(e) if e.to_string() == deals::NOT_PORTED_DISPLACED => return Ok(fallback("discount and deal")),
+                Err(e) if e.to_string() == deals::NOT_PORTED_DISPLACED => return Ok(fallback("discount segments")),
                 Err(e) => return Err(e),
             }
         }

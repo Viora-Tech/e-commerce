@@ -570,12 +570,12 @@ describe('cart writes: TS core vs Rust /rs/actions', () => {
     await cartJs(s, p)
     await qty(s, p, s.pad, 3)
     await cartJs(s, p)
-    // A code beside a live deal with a gift: Rust hands it to Next (discount engine not ported).
+    // A code beside a live deal with a gift: the discount engine decides (`markDisplaced`); an
+    // unknown code leaves the deal (discount.parity.test.ts covers codes that displace it).
     for (const side of [p.ts, p.rs]) {
       await owner.update(cart).set({ discountCode: 'SAVE10' }).where(eq(cart.id, side.cartId as string))
     }
-    const r = await rsCartJs(s, p.rs)
-    expect(r.status).toBe(501)
+    await cartJs(s, p)
   })
 
   it('removes a discount code', async () => {
