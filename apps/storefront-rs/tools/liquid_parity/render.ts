@@ -37,13 +37,14 @@ function fakeRuntime(locale: Record<string, unknown>) {
   }
 }
 
-/** Same list as `src/liquid/filters/stubs.rs` (SHOPIFY_FILTERS) and `tags/stubs.rs`. */
+/** Same list as `src/liquid/filters/stubs.rs` (SHOPIFY_FILTERS). */
 const STUB_FILTERS = [
   'image_url', 'img_url', 'product_img_url', 'collection_img_url', 'article_img_url', 'image_tag', 'img_tag',
   'placeholder_svg_tag', 'video_tag', 'external_video_url', 'external_video_tag', 'media_tag', 'model_viewer_tag',
 ]
-const STUB_BLOCK_TAGS = ['form', 'paginate']
-const STUB_INLINE_TAGS = ['section', 'sections', 'content_for']
+// Every Shopify tag is ported (tags/form.rs, paginate.rs, sections.rs); kept for any future stub.
+const STUB_BLOCK_TAGS: string[] = []
+const STUB_INLINE_TAGS: string[] = []
 
 function stubShopify(engine: ReturnType<typeof createThemeEngine>) {
   for (const name of STUB_FILTERS) engine.registerFilter(name, (v: unknown) => v)

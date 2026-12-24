@@ -19,31 +19,25 @@ and 431).
 | Images | `image_url`, `img_url`, `product_img_url`, `collection_img_url`, `article_img_url`, `image_tag`, `img_tag`, `placeholder_svg_tag` | `filters.ts:122`–`130`; `filter-values.ts:164` `imageUrl`, `:193` `legacyImageUrl`, `:214` `imageTag`, `:249` `placeholderSvg`; `drops.ts:382` `ImageDrop` |
 | Media | `video_tag`, `external_video_url`, `external_video_tag`, `media_tag`, `model_viewer_tag` | `filters.ts:375`–`397`; `filter-values.ts:321` `videoTag`; `drops.ts:436` `VideoDrop` |
 
-## Shopify tags (`tags/stubs.rs`, list `SHOPIFY_TAGS`)
+## Shopify tags: all ported (24 Dec, helper C)
 
-| Tag | Stub does | TS source |
-|---|---|---|
-| `form` … `endform` | renders the body, no `<form>` wrapper, no `form` object | `engine.ts:166` `FormTag` (form types, `posted_form`, `forms_available` in runtime) |
-| `paginate` … `endpaginate` | renders the body, no `paginate` object, no slicing | `engine.ts:235` `PaginateTag` |
-| `section` | nothing | `engine.ts:270` `SectionTag` (renders `sections/<name>.liquid` with its settings) |
-| `sections` | nothing | `engine.ts:284` `SectionsTag` (section groups) |
-| `content_for` | nothing | `engine.ts:324` `ContentForTag`, `BLOCK_SCOPE` at `:301` (theme blocks) |
+`form` (`tags/form.rs`), `paginate` (`tags/paginate.rs`), `section`, `sections`, `content_for` and
+the app-block `render` hook (`tags/sections.rs`, `LiquidHooks` on `Context::hooks`). Checked by the
+theme corpus and by `tools/liquid_parity/structural.ts` (real TS section path, 13 cases).
 
 ## Other pieces
 
-- **App blocks inside `render`**: `engine.ts:517` registers `AppBlockRenderTag`
-  (`app-block-render-tag.ts:6`, `app-blocks.ts`). Rust hook: `Engine::render_value_hook`, called by
-  `tags/partials.rs` when the file name is an expression. Not wired.
-- **Snippets from theme files**: `engine::PartialSource` is implemented for `HashMap`; a theme
-  source reading `snippets/*.liquid` from the stored theme (TS: `createThemeEngine(snippets)` fed by
-  `render.ts`/`data.ts`) is not written.
+- **Stored themes and section renders: done** (`liquid/theme/`): `bundle.rs` (theme files, snippets
+  as the `PartialSource`, engine + parsed templates per version), `store.rs` (`theme_import` +
+  `theme_file` rows, drafts), `app_blocks.rs` (slots, placeholder, imported app embeds),
+  `render.rs` (`PageRender`: section object/blocks, wrapper, section ids, Puck placement, static
+  sections, theme blocks, app blocks, layout markers and split). Left for the page layer:
+  `SettingValues` for resource settings (image, product, collection, menu, colour, font, video
+  drops), multi-pass data loading (`renderUntilComplete`), the page time budget (`pageMs`), and
+  `honest_srcsets` on the outermost render (`srcset.rs`).
 - **Drops**: TS passes lazy objects (`drops.ts`, `resource-drops.ts`, `customer-drops.ts`,
   `custom-drops.ts`: product, collection, image, video, colour, font, customer, metafields). Rust
   has the `value::Drop` trait; none of these are ported. Page data must build them.
-- **`honestSrcsets`** post-pass on the outer render: `engine.ts:486`, `srcset.ts:54`. Belongs to
-  the Rust section renderer, not the engine.
-- **Section render pipeline**: `render.ts` `renderLiquidSection`, section/blocks objects, budgets
-  (`renderBounded` `engine.ts:461`, `newRenderBudget` `:454`). Rust has the per-render limits only.
 - **Clock and customer reads**: `filter-values.ts:48` `noteClockRead`, `render.ts` `onCustomer`
   (marks a page uncacheable). `date` sets `Rendered::clock_read` for `'now'`/`'today'`;
   customer reads are not reported yet.
