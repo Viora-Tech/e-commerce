@@ -167,10 +167,14 @@ function firstDiff(a: unknown, b: unknown, at = ''): string | null {
  */
 function signedLinks(body: unknown): unknown {
   const text = JSON.stringify(body)
-  if (!text?.includes('?t=')) return body
+  if (!text?.includes('?t=') && !text?.includes('/checkout/recover/')) return body
   const secret = process.env.SETTINGS_SECRET ?? ''
   return JSON.parse(
-    text.replace(/\?t=([0-9a-f-]{36})\.(\d{13})\.([A-Za-z0-9_-]{43})/g, (_, id: string, exp: string, mac: string) => {
+    text.replace(/\/checkout\/recover\/([0-9a-f-]{36})\.(\d{13})\.([A-Za-z0-9_-]{43})/g, (_, id: string, exp: string, mac: string) => {
+      const want = createHmac('sha256', secret).update(`recovery:${id}.${exp}`).digest('base64url')
+      const fresh = Math.abs(Number(exp) - Date.now() - 7 * 86_400_000) < 600_000
+      return `/checkout/recover/${id}.${want === mac && fresh ? '<valid>' : '<invalid>'}`
+    }).replace(/\?t=([0-9a-f-]{36})\.(\d{13})\.([A-Za-z0-9_-]{43})/g, (_, id: string, exp: string, mac: string) => {
       const want = createHmac('sha256', secret).update(`order-view:${id}.${exp}`).digest('base64url')
       const fresh = Number(exp) > Date.now() + 9 * 365 * 86_400_000
       return `?t=${id}.${want === mac && fresh ? '<valid>' : '<invalid>'}`
@@ -1573,9 +1577,33 @@ extraSections.ordersArea = async (who, storeId, people) => {
     await compare('orders.listDrafts invoice_sent tab [fixture]', 'orders.listDrafts', { status: 'invoice_sent' }, who)
     await compare('orders.draftTiles [fixture]', 'orders.draftTiles', undefined, who)
   }
+  // One abandoned checkout: every cart, then automation reminders (legacy runs) beside a manual one.
+  const carts = await owner`select id from cart where store_id = ${storeId} order by id`
+  for (const c of carts) await compare(`orders.getAbandoned ${c.id.slice(-6)}`, 'orders.getAbandoned', { id: c.id }, who)
+  await compare('orders.getAbandoned unknown', 'orders.getAbandoned', { id: storeId }, who)
+  await compare('orders.getAbandoned bad id (falls back)', 'orders.getAbandoned', { id: 'x' }, who)
+  const [quiet] = await owner`select c.id from cart c where c.store_id = ${storeId} and (c.email is not null or c.phone is not null)
+    and not exists (select 1 from notification n where n.cart_id = c.id) order by c.id limit 1`
+  if (quiet) {
+    const [auto] = await owner`insert into marketing_automation (id, store_id, template, trigger, name) values (gen_random_uuid(), ${storeId}, 'abandoned_checkout', 'checkout.abandoned', 'Parity') returning id`
+    const [run] = await owner`insert into marketing_automation_run (id, store_id, automation_id, trigger_key, cart_id) values (gen_random_uuid(), ${storeId}, ${auto.id}, 'parity', ${quiet.id}) returning id`
+    const tie = '2026-12-20T10:00:00.123456Z'
+    await owner`insert into marketing_message (id, store_id, run_id, channel, "to", status, sent_at, created_at) values
+      (gen_random_uuid(), ${storeId}, ${run.id}, 'ses', 'a@parity.test', 'sent', ${tie}::text::timestamptz, now() - interval '3 days'),
+      (gen_random_uuid(), ${storeId}, ${run.id}, 'whatsapp_cloud', '+910000000000', 'failed', null, now() - interval '2 days'),
+      (gen_random_uuid(), ${storeId}, ${run.id}, 'ses', 'a@parity.test', 'skipped', null, now()),
+      (gen_random_uuid(), ${storeId}, ${run.id}, 'ses', 'a@parity.test', 'queued', null, now())`
+    const [n] = await owner`insert into notification (id, store_id, cart_id, channel, template, "to", status, created_at) values
+      (gen_random_uuid(), ${storeId}, ${quiet.id}, 'email', 'checkout_recovery', 'a@parity.test', 'sent', ${tie}::text::timestamptz) returning id`
+    cleanup.push(async () => {
+      await owner`delete from notification where id = ${n.id}`
+      await owner`delete from marketing_automation where id = ${auto.id}`
+    })
+    await compare('orders.getAbandoned automation reminders [fixture]', 'orders.getAbandoned', { id: quiet.id }, who)
+  }
   for (const p of people.slice(1))
-    for (const path of ['orders.draftTiles', 'orders.listDrafts', 'orders.listAbandoned', 'orders.abandonedStats', 'orders.getDraft'])
-      await compare(`${path} [${p.label}]`, path, path.startsWith('orders.list') ? {} : path === 'orders.getDraft' ? { id: drafts[0]?.id } : undefined, p)
+    for (const path of ['orders.draftTiles', 'orders.listDrafts', 'orders.listAbandoned', 'orders.abandonedStats', 'orders.getDraft', 'orders.getAbandoned'])
+      await compare(`${path} [${p.label}]`, path, path.startsWith('orders.list') ? {} : path === 'orders.getDraft' ? { id: drafts[0]?.id } : path === 'orders.getAbandoned' ? { id: carts[0]?.id } : undefined, p)
 }
 
 try {

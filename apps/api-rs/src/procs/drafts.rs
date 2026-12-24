@@ -536,3 +536,117 @@ pub async fn get_draft(ctx: &Ctx<'_>, i: In) -> R<V> {
     }
     Ok(V::O(out))
 }
+
+// ---------------------------------------------------------------- one abandoned checkout
+
+/// `orders.getAbandoned`.
+pub async fn get_abandoned(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let id = uuid::Uuid::parse_str(&i.uuid("id")?).map_err(|_| super::bad_input("id"))?;
+    let q = format!(
+        r#"select "cart"."id", "cart"."email", "cart"."phone", "cart"."customer_name", "cart"."discount_code", "cart"."attribution", "cart"."created_at", "cart"."updated_at", "cart"."recovery_sent_at", "cart"."customer_id", {} from "cart" where "cart"."id" = $1"#,
+        recovered()
+    );
+    let Some(row) = query_opt_c(ctx, &q, &[&id]).await? else {
+        return Err(super::Out::Err(crate::rpc::RpcError::new("NOT_FOUND", 404, "Checkout not found")));
+    };
+    let recovered: bool = row.get(10);
+    let lines = query_c(
+        ctx,
+        r#"select "cart_line"."id", "cart_line"."quantity", "cart_line"."unit_price_paise", "product"."title", "variant"."title", "variant"."sku", coalesce("media"."url", (
+        select m.url from "product_media" pm join "media" m on m.id = pm.media_id
+        where pm.product_id = "variant"."product_id" order by pm.position limit 1)) from "cart_line" inner join "variant" on "variant"."id" = "cart_line"."variant_id" inner join "product" on "product"."id" = "variant"."product_id" left join "media" on "media"."id" = "variant"."media_id" where "cart_line"."cart_id" = $1 order by "cart_line"."id" asc"#,
+        &[&id],
+    )
+    .await?;
+    let manual = query_c(
+        ctx,
+        r#"select "channel", "to", "status", "created_at" from "notification" where ("notification"."cart_id" = $1 and "notification"."template" = 'checkout_recovery') order by "notification"."created_at" desc"#,
+        &[&id],
+    )
+    .await?;
+    let automated = query_c(
+        ctx,
+        r#"select "marketing_message"."channel", "marketing_message"."to", "marketing_message"."status", coalesce("marketing_message"."sent_at", "marketing_message"."created_at") from "marketing_message" left join "automation_run" on "automation_run"."id" = "marketing_message"."automation_run_id" left join "marketing_automation_run" on "marketing_automation_run"."id" = "marketing_message"."run_id" where ("marketing_message"."status" in ('sent', 'failed') and ("automation_run"."cart_id" = $1 or "marketing_automation_run"."cart_id" = $1))"#,
+        &[&id],
+    )
+    .await?;
+    let mut reminders: Vec<(DateTime<Utc>, V)> = vec![];
+    for (rows, auto) in [(&manual, false), (&automated, true)] {
+        for r in rows.iter() {
+            let at: DateTime<Utc> = r.get(3);
+            let channel = if auto {
+                let c: String = r.get(0);
+                V::S(if c.contains("whatsapp") { "whatsapp" } else { "email" }.into())
+            } else {
+                cell(r, 0)
+            };
+            let at_v = V::Date(at);
+            reminders.push((at, V::obj().set("channel", channel).set("to", cell(r, 1)).set("status", cell(r, 2)).set("at", at_v).build()));
+        }
+    }
+    // JS sort by time, newest first; stable, so equal times keep manual before automated.
+    reminders.sort_by(|a, b| b.0.timestamp_millis().cmp(&a.0.timestamp_millis()));
+    // Placed orders by the same customer, email or phone.
+    let customer: Option<uuid::Uuid> = row.get(9);
+    let email: Option<String> = row.get(1);
+    let phone: Option<String> = row.get(2);
+    let orders_count = if customer.is_none() && email.is_none() && phone.is_none() {
+        0
+    } else {
+        query_one_c(
+            ctx,
+            r#"select count(*)::int from "order" where ("order"."status" <> 'draft' and "order"."is_test" = false and (($1::uuid is not null and "order"."customer_id" = $1) or ($2::text is not null and lower("order"."email") = lower($2)) or ($3::text is not null and "order"."phone" = $3)))"#,
+            &[&customer, &email, &phone],
+        )
+        .await?
+        .get::<_, i32>(0) as i64
+    };
+    let origin = storefront_origin(ctx).await?;
+    let mut items = 0i64;
+    let mut subtotal = 0i64;
+    let lines: Vec<V> = lines
+        .iter()
+        .map(|r| {
+            let qty = r.get::<_, i32>(1) as i64;
+            let unit = r.get::<_, i32>(2) as i64;
+            items += qty;
+            subtotal += qty * unit;
+            V::obj()
+                .set("id", cell(r, 0))
+                .set("quantity", V::I(qty))
+                .set("unitPricePaise", V::I(unit))
+                .set("productTitle", cell(r, 3))
+                .set("variantTitle", cell(r, 4))
+                .set("sku", cell(r, 5))
+                .set("image", cell(r, 6))
+                .set("totalPaise", V::I(qty * unit))
+                .build()
+        })
+        .collect();
+    let recovery_url = if recovered {
+        V::Null
+    } else {
+        let secret = ctx.keys.current.clone().ok_or_else(|| super::Out::Fallback("no SETTINGS_SECRET".into()))?;
+        let token = sign_order_token("recovery", &id.to_string(), &secret, 7 * 24 * 60 * 60_000);
+        V::S(format!("{}/checkout/recover/{token}", origin.trim_end_matches('/')))
+    };
+    Ok(V::obj()
+        .set("id", cell(&row, 0))
+        .set("email", cell(&row, 1))
+        .set("phone", cell(&row, 2))
+        .set("customerName", cell(&row, 3))
+        .set("discountCode", cell(&row, 4))
+        .set("attribution", cell(&row, 5))
+        .set("createdAt", cell(&row, 6))
+        .set("updatedAt", cell(&row, 7))
+        .set("recoverySentAt", cell(&row, 8))
+        .set("recovered", V::Bool(recovered))
+        .set("reminders", V::A(reminders.into_iter().map(|(_, v)| v).collect()))
+        .set("ordersCount", V::I(orders_count))
+        .set("lines", V::A(lines))
+        .set("itemCount", V::I(items))
+        .set("subtotalPaise", V::I(subtotal))
+        .set("recoveryUrl", recovery_url)
+        .build())
+}
