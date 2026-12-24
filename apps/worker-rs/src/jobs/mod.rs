@@ -16,6 +16,7 @@ pub mod affiliates;
 pub mod emails_stopped;
 pub mod home_cards;
 pub mod reviews;
+pub mod cart_suggestions;
 
 /// `siteConfig.brand.name` (packages/config/src/site.ts).
 pub const BRAND_NAME: &str = "Koomerce";
@@ -43,7 +44,7 @@ impl Ctx {
 
 /// Every sweep this build can run, by its TS sweep name.
 pub fn names() -> Vec<&'static str> {
-    vec!["api-activity-prune", "store-activity-prune", "automations-prune", "pixels-prune", "retention-prune", "store-credit-expiry", "media-video-backfill", "indexnow", "search-console-sweep", "social-due-posts", "affiliate-commissions", "emails-stopped", "review-requests", "home-cards"]
+    vec!["api-activity-prune", "store-activity-prune", "automations-prune", "pixels-prune", "retention-prune", "store-credit-expiry", "media-video-backfill", "indexnow", "search-console-sweep", "social-due-posts", "affiliate-commissions", "emails-stopped", "review-requests", "home-cards", "cart-suggestions"]
 }
 
 /// Queue workers (not sweeps) this build can take over; listed in `RUST_WORKER_JOBS` like sweeps.
@@ -69,6 +70,7 @@ pub async fn run(ctx: &Ctx, name: &str) -> anyhow::Result<Json> {
         "emails-stopped" => emails_stopped::run(ctx).await,
         "review-requests" => reviews::run(ctx).await,
         "home-cards" => home_cards::run(ctx).await,
+        "cart-suggestions" => cart_suggestions::run(ctx).await,
         _ => anyhow::bail!("worker-rs has no sweep {name}"),
     }
 }

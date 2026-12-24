@@ -45,6 +45,12 @@ async fn main() -> anyhow::Result<()> {
             }
             Ok(())
         }
+        "cart-facts" => {
+            let store = args.get(2).ok_or_else(|| anyhow::anyhow!("usage: worker-rs cart-facts <storeId>"))?;
+            let ctx = jobs::Ctx::from_env().await?;
+            println!("{}", serde_json::to_string(&jobs::cart_suggestions::facts(&ctx, store).await?)?);
+            Ok(())
+        }
         "once" => {
             let name = args.get(2).ok_or_else(|| anyhow::anyhow!("usage: worker-rs once <sweep>"))?;
             let ctx = jobs::Ctx::from_env().await?;

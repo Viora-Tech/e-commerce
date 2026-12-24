@@ -84,4 +84,6 @@ const out = {
     return { candidates, leaveOutInBox, tokens: cartSuggestionSharedTokens({ candidates, leaveOutInBox }) }
   }),
 }
-console.log(JSON.stringify(out))
+// A slice that cut an emoji in half leaves a lone surrogate, which JSON parsers refuse: written as
+// U+FFFD, as the Rust copy does.
+console.log(JSON.stringify(out, (_k, v) => (typeof v === 'string' ? v.toWellFormed() : v)))

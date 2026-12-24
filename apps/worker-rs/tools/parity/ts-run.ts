@@ -143,7 +143,52 @@ async function notifyCase() {
   })
 }
 
+/**
+ * The facts the cart-suggestions estimate rests on, for one store: the AI's candidates and every
+ * product's kinds (`suggestionShop`), the shared tokens and the average page tokens (the same
+ * sample `averagePageTokens` reads, counted by the real token functions).
+ */
+async function cartFacts(storeId: string) {
+  const { withStore } = await import('../../../../packages/db/src/index.ts')
+  const { suggestionShop } = await import('../../../../packages/core/src/cart-upsell/suggestion-facts.ts')
+  const { cartUpsellSettings } = await import('../../../../packages/core/src/cart-upsell/app-settings.ts')
+  const { cartSuggestionSharedTokens, cartSuggestionPageTokens } = await import('../../../../packages/ai/src/cart-suggestions.ts')
+  const { descriptionText } = await import('../../../../packages/ai/src/product-writer/description.ts')
+  const { sql } = await import('drizzle-orm')
+  return withStore(db, storeId, async (tx) => {
+    const shop = await suggestionShop(tx)
+    const settings = await cartUpsellSettings(tx, storeId)
+    const rows = (await tx.execute(
+      sql`select p.id, p.title, p.description from product p where p.status = 'active' and p.is_gift_card = false and p.is_system_test = false order by md5(p.id::text) limit 120`,
+    )) as unknown as { id: string; title: string; description: unknown }[]
+    const total = rows.reduce(
+      (sum, r) => sum + cartSuggestionPageTokens({ id: r.id, title: r.title, kinds: shop.products.get(r.id)?.kinds ?? [], description: descriptionText(r.description) }),
+      0,
+    )
+    return {
+      candidates: shop.candidates.map((c) => ({ id: c.id, kinds: c.kinds, pricePaise: c.pricePaise, preorder: c.preorder })),
+      products: Object.fromEntries([...shop.products].sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, c]) => [id, { kinds: c.kinds, buyable: c.buyable, preorder: c.preorder }])),
+      shared: cartSuggestionSharedTokens({ candidates: shop.candidates, leaveOutInBox: settings.suggestions.leaveOutInBox }),
+      avgPage: rows.length ? total / rows.length : 0,
+    }
+  })
+}
+
 const sweeps: Record<string, () => Promise<unknown>> = {
+  'cart-suggestions': async () => {
+    const require = createRequire(join(import.meta.dir, '../../../../packages/queue/package.json'))
+    const { Queue } = require('bullmq') as typeof import('bullmq')
+    const IORedis = require('ioredis') as typeof import('ioredis').default
+    const prefix = process.env.BULL_PREFIX ?? ''
+    if (!prefix.startsWith('wrs')) throw new Error('test prefix only')
+    const connection = new IORedis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379', { maxRetriesPerRequest: null })
+    const queue = new Queue('{ai}-bulk-write', { connection, prefix })
+    const { createCartSuggestionSweep } = await import('../../../worker/src/cart-suggestions.ts')
+    const out = await createCartSuggestionSweep(db, queue as never).run()
+    await queue.close()
+    connection.disconnect()
+    return out
+  },
   'emails-stopped': async () => {
     const endpoint = process.env.SES_ENDPOINT
     if (!endpoint?.startsWith('http://127.0.0.1:')) throw new Error('fake SES only')
@@ -235,7 +280,9 @@ const sweeps: Record<string, () => Promise<unknown>> = {
     (await import('../../../worker/src/retention.ts')).createRetentionPrune(db).run(),
 }
 
-const run = name?.startsWith('deliver:')
+const run = name?.startsWith('cart-facts:')
+  ? () => cartFacts(name.split(':')[1] ?? '')
+  : name?.startsWith('deliver:')
   ? () => deliverCase(name.split(':')[2] ?? '')
   : name?.startsWith('notify:')
     ? notifyCase

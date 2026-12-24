@@ -23,6 +23,7 @@ hex = "0.4"
 base64 = "0.22"
 aes-gcm = "0.10"
 regex = "1"
+commerce-rules = { path = "../../crates/commerce-rules" }
 
 [profile.release]
 opt-level = 3

@@ -55,7 +55,7 @@ Riskiest (money, order state, customer messages):
 | 15 | import-snapshot-cleanup | 1 h | low | low | A/D | TS |
 | 16 | review-requests | 10 min | low | med | B (enqueue only) | **Rust ✅** (due + reminder marks, one outbox row per order; the email itself goes out from the TS outbox path) |
 | 17 | review-summaries | 15 min | med | low | D (AI) | TS |
-| 18 | cart-suggestions | 15 min | low | low | A (enqueue) | TS (not started: AI cost estimate and allowance logic decides what is enqueued) |
+| 18 | cart-suggestions | 15 min | low | low | A (enqueue) | **Rust ✅** (settings, AI env switch, bulk-writer switch, running run, credit estimate with shop facts, buy rule from `crates/commerce-rules`, allowance; run + items + `{ai}-bulk-write` job. 12 stores, mock/off passes, exact credit boundary; facts of all 12 stores same) |
 | 19 | affiliate-commissions | 1 h | low | high (payouts, TDS) | A | **Rust ✅** (16-commission fixture: approve, TDS, reversals, clawback, outbox) |
 | 20 | loyalty-points | 1 h | low | high | B | TS (not started: needs the whole loyalty v2 engine, about 3-4k lines of TS) |
 | 21 | member-daily-summary | 10 min | low | med | B | TS |
