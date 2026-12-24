@@ -1,0 +1,147 @@
+//! The ported procedures: which ones, their guard, and how a row becomes the value TS returns.
+mod customers;
+mod input;
+mod orders;
+mod order_where;
+mod products;
+mod scrub;
+mod writes;
+
+use crate::rpc::{Out, RpcError, V};
+use crate::Ctx;
+use chrono::{DateTime, Utc};
+use tokio_postgres::types::Type;
+use tokio_postgres::Row;
+
+pub use input::In;
+
+/// A ported procedure's guard: `can(required)` (None: `storeProcedure`) and whether it is a
+/// change (approval ticks apply, an activity row is written).
+#[derive(Clone, Copy)]
+pub struct Spec {
+    pub required: Option<&'static str>,
+    pub write: bool,
+}
+
+const fn read(p: &'static str) -> Spec {
+    Spec { required: Some(p), write: false }
+}
+const fn write(p: &'static str) -> Spec {
+    Spec { required: Some(p), write: true }
+}
+
+/// Every procedure api-rs answers. Anything else falls back to TS.
+pub const PORTED: &[(&str, Spec)] = &[
+    ("orders.stats", read("orders.read")),
+    ("orders.tabCounts", read("orders.read")),
+    ("orders.tiles", read("orders.read")),
+    ("orders.toShipCount", read("orders.read")),
+    ("orders.couriers", read("orders.read")),
+    ("orders.facets", read("orders.read")),
+    ("orders.linePeek", read("orders.read")),
+    ("orders.list", read("orders.read")),
+    ("orders.ids", read("orders.read")),
+    ("products.stats", read("products.read")),
+    ("customers.stats", read("customers.read")),
+    ("customers.tags", read("customers.read")),
+    ("orders.addNote", write("orders.write")),
+    ("orders.setTags", write("orders.write")),
+];
+
+pub fn spec(path: &str) -> Option<Spec> {
+    PORTED.iter().find(|(p, _)| *p == path).map(|(_, s)| *s)
+}
+
+pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
+    let r = match path {
+        "orders.stats" => orders::stats(ctx).await,
+        "orders.tabCounts" => orders::tab_counts(ctx).await,
+        "orders.tiles" => orders::tiles(ctx).await,
+        "orders.toShipCount" => orders::to_ship_count(ctx).await,
+        "orders.couriers" => orders::couriers(ctx).await,
+        "orders.facets" => orders::facets(ctx).await,
+        "orders.linePeek" => orders::line_peek(ctx, In::new(input)).await,
+        "orders.list" => orders::list(ctx, In::new(input)).await,
+        "orders.ids" => orders::ids(ctx, In::new(input)).await,
+        "products.stats" => products::stats(ctx).await,
+        "customers.stats" => customers::stats(ctx).await,
+        "customers.tags" => customers::tags(ctx).await,
+        "orders.addNote" => writes::add_order_note(ctx, In::new(input)).await,
+        "orders.setTags" => writes::set_order_tags(ctx, In::new(input)).await,
+        _ => return Out::Fallback("not ported".into()),
+    };
+    match r {
+        Ok(v) => Out::Ok(v),
+        Err(e) => e,
+    }
+}
+
+/// A procedure body's error: a deliberate RPC error, a fallback, or a database failure (500,
+/// like an unexpected exception in TS).
+pub type R<T> = Result<T, Out>;
+
+pub fn db_err(e: tokio_postgres::Error) -> Out {
+    eprintln!("api-rs db error: {e:?}");
+    Out::Err(RpcError::new("INTERNAL_SERVER_ERROR", 500, "Internal server error"))
+}
+
+pub fn bad_input(why: &str) -> Out {
+    Out::Fallback(format!("input: {why}"))
+}
+
+/// A cell as postgres-js + Drizzle would hand it over for a schema column: integers as numbers
+/// (Drizzle `bigint({ mode: 'number' })` too), numeric as a string, timestamps as `Date`,
+/// json as parsed JSON, text arrays as arrays. Raw `sql<>` columns differ (Drizzle does not map
+/// them): use [`raw_cell`] there.
+pub fn cell(row: &Row, i: usize) -> V {
+    let t = row.columns()[i].type_().clone();
+    macro_rules! opt {
+        ($ty:ty, $f:expr) => {
+            match row.get::<_, Option<$ty>>(i) {
+                Some(x) => $f(x),
+                None => V::Null,
+            }
+        };
+    }
+    match t {
+        Type::BOOL => opt!(bool, V::Bool),
+        Type::INT2 => opt!(i16, |x: i16| V::I(x as i64)),
+        Type::INT4 => opt!(i32, |x: i32| V::I(x as i64)),
+        Type::INT8 => opt!(i64, V::I),
+        Type::FLOAT4 => opt!(f32, |x: f32| V::F(x as f64)),
+        Type::FLOAT8 => opt!(f64, V::F),
+        Type::TEXT | Type::VARCHAR | Type::NAME | Type::BPCHAR => opt!(String, V::S),
+        Type::UUID => opt!(uuid::Uuid, |x: uuid::Uuid| V::S(x.to_string())),
+        Type::TIMESTAMPTZ => opt!(DateTime<Utc>, V::Date),
+        Type::JSON | Type::JSONB => opt!(serde_json::Value, V::J),
+        Type::TEXT_ARRAY | Type::VARCHAR_ARRAY => {
+            opt!(Vec<Option<String>>, |x: Vec<Option<String>>| V::A(
+                x.into_iter().map(V::from).collect()
+            ))
+        }
+        Type::UUID_ARRAY => opt!(Vec<uuid::Uuid>, |x: Vec<uuid::Uuid>| V::A(
+            x.into_iter().map(|u| V::S(u.to_string())).collect()
+        )),
+        _ => V::S(format!("<unsupported type {t}>")),
+    }
+}
+
+/// A raw `sql<>` cell as postgres-js returns it under Drizzle: int8 and numeric as strings
+/// (postgres-js leaves them as text), timestamps as the text Postgres sent, the rest like
+/// [`cell`].
+#[allow(dead_code)]
+pub fn raw_cell(row: &Row, i: usize) -> V {
+    let t = row.columns()[i].type_().clone();
+    match t {
+        Type::INT8 => match row.get::<_, Option<i64>>(i) {
+            Some(x) => V::S(x.to_string()),
+            None => V::Null,
+        },
+        _ => cell(row, i),
+    }
+}
+
+/// Every column of `row` by name, as [`cell`] reads them, in select order.
+pub fn row_obj(row: &Row) -> Vec<(String, V)> {
+    row.columns().iter().enumerate().map(|(i, c)| (c.name().to_string(), cell(row, i))).collect()
+}

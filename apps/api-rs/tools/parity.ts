@@ -1,0 +1,369 @@
+/**
+ * Parity harness for api-rs: calls each ported procedure through the real TS router (`call`,
+ * with Better Auth checking the same cookie) and through api-rs over HTTP, on the same database,
+ * and compares the oRPC wire bodies (`{json, meta}`; errors `{defined, code, status, message,
+ * data}`). Also checks allowed/denied per role and the simple writes row by row.
+ *
+ *   cd packages/api && bun ../../apps/api-rs/tools/parity.ts
+ *
+ * Env: PARITY_DB (app login, default the local commerce_apirs copy), PARITY_OWNER_DB (owner
+ * login for setup), API_RS (default http://127.0.0.1:4640), AUTH_SECRET (must match api-rs).
+ * Setup writes (sessions, temporary members and a role, a mobile session) are removed at the
+ * end; the write checks put every touched row back.
+ */
+import { createHash, createHmac, randomBytes } from 'node:crypto'
+import { join } from 'node:path'
+import { createMerchantAuth } from '../../../packages/auth/src/index'
+import { createDb } from '../../../packages/db/src/client'
+import { procedureAt } from '../../../packages/api/src/mcp/action-catalogue'
+import { appRouter } from '../../../packages/api/src/routers/_app'
+
+// The tools folder has no node_modules of its own: load the packages packages/api uses.
+const API_DIR = join(import.meta.dir, '../../../packages/api')
+const from = (spec: string) => import(Bun.resolveSync(spec, API_DIR))
+const { StandardRPCJsonSerializer } = await from('@orpc/client/standard')
+const { call, ORPCError } = await from('@orpc/server')
+// One wide log event per procedure call is noise here (the API tests turn it off the same way).
+;(await from('evlog')).initLogger({ enabled: false })
+const postgres = (await import(Bun.resolveSync('postgres', join(API_DIR, '../db')))).default
+
+const APP_URL = process.env.PARITY_DB ?? 'postgres://app:app@localhost:5432/commerce_apirs'
+const OWNER_URL =
+  process.env.PARITY_OWNER_DB ?? 'postgres://postgres:postgres@localhost:5432/commerce_apirs'
+const RS = process.env.API_RS ?? 'http://127.0.0.1:4640'
+const SECRET = process.env.AUTH_SECRET ?? 'api-rs-parity-secret-0123456789abcdef'
+
+const db = createDb(APP_URL)
+const owner = postgres(OWNER_URL, { max: 2 })
+const auth = createMerchantAuth({
+  db,
+  baseURL: 'http://localhost:3200',
+  secret: SECRET,
+  sendOtp: async () => undefined,
+})
+const serializer = new StandardRPCJsonSerializer()
+
+const cleanup: (() => Promise<unknown>)[] = []
+/** better-call `signCookieValue`: `<token>.<base64 HMAC-SHA256>`, URL-encoded. */
+const sign = (token: string) =>
+  encodeURIComponent(`${token}.${createHmac('sha256', SECRET).update(token).digest('base64')}`)
+
+type Who = { label: string; headers: Headers }
+
+async function sessionFor(userId: string, orgId: string, label: string): Promise<Who> {
+  const token = randomBytes(24).toString('base64url')
+  const id = `parity_${randomBytes(8).toString('hex')}`
+  await owner`insert into session (id, expires_at, token, user_id, active_organization_id)
+    values (${id}, now() + interval '7 days' - interval '1 hour', ${token}, ${userId}, ${orgId})`
+  cleanup.push(() => owner`delete from session where id = ${id}`)
+  const headers = new Headers({
+    cookie: `better-auth.session_token=${sign(token)}`,
+    'user-agent': 'api-rs-parity/1.0',
+    'x-forwarded-for': '203.0.113.7, 10.0.0.1',
+  })
+  return { label, headers }
+}
+
+const ser = (value: unknown) => {
+  const [json, meta] = serializer.serialize(value)
+  return { json, meta }
+}
+
+async function tsCall(path: string, input: unknown, who: Who) {
+  const proc = procedureAt(appRouter, path)
+  if (!proc) throw new Error(`no procedure ${path}`)
+  try {
+    const out = await call(proc, input, {
+      context: { db, auth, headers: who.headers, notifications: { add: async () => undefined } },
+      path: path.split('.'),
+    } as never)
+    return { status: 200, body: ser(out) }
+  } catch (e) {
+    if (e instanceof ORPCError) {
+      return { status: e.status, body: { json: JSON.parse(JSON.stringify(e.toJSON())), meta: [] } }
+    }
+    return { status: 500, body: { error: String(e) } }
+  }
+}
+
+async function rsCall(path: string, input: unknown, who: Who) {
+  const res = await fetch(`${RS}/api/rpc/${path.replaceAll('.', '/')}`, {
+    method: 'POST',
+    headers: { ...Object.fromEntries(who.headers), 'content-type': 'application/json' },
+    body: JSON.stringify(input === undefined ? {} : { json: input, meta: [] }),
+  })
+  const text = await res.text()
+  if (res.headers.get('x-api-rs') === 'fallback') return { status: res.status, fallback: text }
+  return { status: res.status, body: JSON.parse(text) }
+}
+
+const canon = (v: unknown): unknown =>
+  Array.isArray(v)
+    ? v.map(canon)
+    : v && typeof v === 'object'
+      ? Object.fromEntries(
+          Object.entries(v as object)
+            .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+            .map(([k, x]) => [k, canon(x)]),
+        )
+      : v
+const sortMeta = (m: unknown) =>
+  Array.isArray(m) ? m.map((x) => JSON.stringify(x)).sort() : m
+
+function firstDiff(a: unknown, b: unknown, at = ''): string | null {
+  if (JSON.stringify(a) === JSON.stringify(b)) return null
+  if (a && b && typeof a === 'object' && typeof b === 'object') {
+    const keys = new Set([...Object.keys(a as object), ...Object.keys(b as object)])
+    for (const k of keys) {
+      const d = firstDiff((a as never)[k], (b as never)[k], `${at}.${k}`)
+      if (d) return d
+    }
+  }
+  return `${at || '(root)'}: ts=${JSON.stringify(a)?.slice(0, 160)} rs=${JSON.stringify(b)?.slice(0, 160)}`
+}
+
+type Result = { name: string; ok: boolean; note: string }
+const results: Result[] = []
+
+async function compare(name: string, path: string, input: unknown, who: Who) {
+  const [t, r] = await Promise.all([tsCall(path, input, who), rsCall(path, input, who)])
+  if ('fallback' in r) {
+    // An input the schema refuses: api-rs hands it to TS, which answers with its own error.
+    const expected = name.includes('(falls back)') && t.status === 400
+    results.push({ name, ok: expected, note: `api-rs fell back: ${r.fallback}; ts ${t.status}` })
+    return
+  }
+  const tb = t.body as { json?: unknown; meta?: unknown }
+  const rb = r.body as { json?: unknown; meta?: unknown }
+  const sameStatus = t.status === r.status
+  const d = firstDiff(canon(tb.json), canon(rb.json))
+  const sameMeta = JSON.stringify(sortMeta(tb.meta)) === JSON.stringify(sortMeta(rb.meta))
+  const ok = sameStatus && !d && sameMeta
+  results.push({
+    name,
+    ok,
+    note: ok
+      ? `${t.status}`
+      : `status ts=${t.status} rs=${r.status}; ${d ?? ''}${sameMeta ? '' : ' meta differs'}`,
+  })
+}
+
+async function main() {
+  const [st] = await owner`select id, organization_id from store where slug = 'waimers'`
+  if (!st) throw new Error('no waimers store in this database')
+  const storeId = st.id as string
+  const orgId = st.organization_id as string
+  const [own] =
+    await owner`select user_id from member where organization_id = ${orgId} and role = 'owner' limit 1`
+  const ownerWho = await sessionFor(own?.user_id as string, orgId, 'owner')
+
+  // Temporary members for each role, and a limited custom role with an approval tick.
+  const roles = await owner`select id, slug from role where store_id = ${storeId}`
+  const [limited] = await owner`insert into role (id, store_id, name, slug, is_system)
+    values (gen_random_uuid(), ${storeId}, 'Parity limited', 'parity-limited', false) returning id`
+  cleanup.push(() => owner`delete from role where id = ${limited?.id}`)
+  await owner`insert into role_permission (id, store_id, role_id, permission) values
+    (gen_random_uuid(), ${storeId}, ${limited?.id}, 'products.read'), (gen_random_uuid(), ${storeId}, ${limited?.id}, 'customers.read'),
+    (gen_random_uuid(), ${storeId}, ${limited?.id}, 'orders.read'), (gen_random_uuid(), ${storeId}, ${limited?.id}, 'orders.write'),
+    (gen_random_uuid(), ${storeId}, ${limited?.id}, 'not.a_permission')`
+  await owner`insert into role_approval (id, store_id, role_id, permission) values (gen_random_uuid(), ${storeId}, ${limited?.id}, 'orders.write')`
+  cleanup.push(() => owner`delete from role_permission where role_id = ${limited?.id}`)
+  cleanup.push(() => owner`delete from role_approval where role_id = ${limited?.id}`)
+  const people: Who[] = [ownerWho]
+  for (const r of [...roles.filter((x) => x.slug !== 'owner'), { id: limited?.id, slug: 'parity-limited' }]) {
+    const uid = `usr_parity_${r.slug}_${randomBytes(4).toString('hex')}`
+    await owner`insert into "user" (id, name, email, email_verified) values (${uid}, ${`Parity ${r.slug}`}, ${`${uid}@parity.test`}, true)`
+    await owner`insert into member (id, organization_id, user_id, role) values (${`mem_${uid}`}, ${orgId}, ${uid}, 'member')`
+    await owner`insert into store_member (id, store_id, user_id, role_id) values (gen_random_uuid(), ${storeId}, ${uid}, ${r.id})`
+    cleanup.push(() => owner`delete from "user" where id = ${uid}`)
+    cleanup.push(() => owner`delete from member where user_id = ${uid}`)
+    cleanup.push(() => owner`delete from store_member where user_id = ${uid}`)
+    people.push(await sessionFor(uid, orgId, r.slug as string))
+  }
+  // Someone signed in with no store picked, and no session at all.
+  const noOrg = await sessionFor(own?.user_id as string, orgId, 'no-store')
+  await owner`update session set active_organization_id = null where token = ${decodeURIComponent((noOrg.headers.get('cookie') ?? '').split('=')[1] ?? '').split('.')[0]}`
+  const anon: Who = { label: 'anonymous', headers: new Headers() }
+  const forged: Who = {
+    label: 'bad-signature',
+    headers: new Headers({ cookie: 'better-auth.session_token=abc.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA%3D' }),
+  }
+  // The phone app: a mobile session whose access token is fresh.
+  const access = `kmm_at_${randomBytes(32).toString('base64url')}`
+  const msId = `ms_parity_${randomBytes(4).toString('hex')}`
+  await owner`insert into mobile_session (id, user_id, active_organization_id, access_token_hash, access_expires_at, expires_at, created_at, last_used_at, reauthenticated_at)
+    values (${msId}, ${own?.user_id}, ${orgId}, ${createHash('sha256').update(access).digest('hex')}, now() + interval '10 minutes', now() + interval '60 days', now(), now(), now())`
+  cleanup.push(() => owner`delete from mobile_session where id = ${msId}`)
+  const phone: Who = { label: 'phone-app', headers: new Headers({ authorization: `Bearer ${access}` }) }
+
+  const [anOrder] = await owner`select id from "order" where store_id = ${storeId} and status <> 'draft' order by placed_at desc limit 1`
+  const [aCollection] = await owner`select id from collection where store_id = ${storeId} limit 1`
+  const [aProduct] = await owner`select id from product where store_id = ${storeId} limit 1`
+
+  const listInputs: [string, unknown][] = [
+    ['default', {}],
+    ['page 2 of 10', { page: 2, perPage: 10 }],
+    ['unpaid tab', { view: 'unpaid' }],
+    ['unfulfilled tab', { view: 'unfulfilled' }],
+    ['archived tab', { view: 'archived' }],
+    ['cancelled tab', { view: 'cancelled' }],
+    ['completed tab', { view: 'completed' }],
+    ['pending upi tab', { view: 'pending_upi' }],
+    ['balance due tab', { view: 'balance_due' }],
+    ['not finished tab', { view: 'payment_not_finished' }],
+    ['search name', { search: 'a' }],
+    ['search number', { search: '#1001' }],
+    ['search phone', { search: '98765 43210' }],
+    ['search like chars', { search: '50%_\\' }],
+    ['status open', { status: 'open' }],
+    ['payment filters', { paymentStatus: ['paid', 'unpaid'], paymentPending: true }],
+    ['fulfilment + hold', { fulfillmentStatus: ['unfulfilled', 'delivered'], onHold: false }],
+    ['on hold', { onHold: true }],
+    ['dates', { placedFrom: '2026-01-01T00:00:00.000Z', placedTo: '2026-12-31T00:00:00Z' }],
+    ['cod', { paymentMethod: 'cod' }],
+    ['prepaid abroad', { paymentMethod: 'prepaid', destination: 'international' }],
+    ['india', { destination: 'india' }],
+    ['courier', { courier: 'delhivery' }],
+    ['product text', { product: 'pad' }],
+    ['tags', { tags: ['vip', 'test'] }],
+    ['channels', { channels: ['direct', 'untracked', 'paid_search'] }],
+    ['totals', { totalMinPaise: 100, totalMaxPaise: 50_000_00 }],
+    ['discount codes', { discountCodes: ['welcome10'] }],
+    ['returns', { returnStatus: ['none', 'requested', 'done'] }],
+    ['collections', { collectionIds: [aCollection?.id ?? '01a291d0-7db4-7741-8351-91fff6736828'] }],
+    ['products', { productIds: [aProduct?.id ?? '01a291d0-7db4-7741-8351-91fff6736828'] }],
+    ['not products', { productIds: [aProduct?.id ?? '01a291d0-7db4-7741-8351-91fff6736828'], excludeProducts: true }],
+    ['bad input (falls back)', { perPage: 1000 }],
+  ]
+
+  // Reads, as the owner and via the phone app.
+  const reads: [string, unknown][] = [
+    ['orders.stats', undefined],
+    ['orders.tabCounts', undefined],
+    ['orders.tiles', undefined],
+    ['orders.toShipCount', undefined],
+    ['orders.couriers', undefined],
+    ['orders.facets', undefined],
+    ['orders.linePeek', { id: anOrder?.id }],
+    ['orders.linePeek', { id: '01a291d0-7db4-7741-8351-91fff6736828' }],
+    ['products.stats', undefined],
+    ['customers.stats', undefined],
+    ['customers.tags', undefined],
+  ]
+  for (const [p, input] of reads) await compare(`${p} ${JSON.stringify(input) ?? ''} [owner]`, p, input, ownerWho)
+  for (const [label, input] of listInputs) {
+    await compare(`orders.list ${label}`, 'orders.list', input, ownerWho)
+    await compare(`orders.ids ${label}`, 'orders.ids', input, ownerWho)
+  }
+  await compare('orders.list [phone-app]', 'orders.list', {}, phone)
+  await compare('orders.stats [phone-app]', 'orders.stats', undefined, phone)
+
+  // Allowed / denied per role, and the no-session cases.
+  const guardPaths = ['orders.list', 'orders.tiles', 'products.stats', 'customers.stats', 'customers.tags']
+  for (const who of [...people.slice(1), noOrg, anon, forged])
+    for (const p of guardPaths) await compare(`${p} [${who.label}]`, p, p === 'orders.list' ? {} : undefined, who)
+
+  await writes(ownerWho, people.find((p) => p.label === 'parity-limited') as Who, storeId)
+
+  const failed = results.filter((r) => !r.ok)
+  for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  ${r.ok ? '' : r.note}`)
+  console.log(`\n${results.length - failed.length}/${results.length} match`)
+  process.exitCode = failed.length ? 1 : 0
+}
+
+/** `orders.addNote` and `orders.setTags`, TS then Rust on the same order, rows compared. */
+async function writes(who: Who, limited: Who, storeId: string) {
+  const [o] = await owner`select id, tags from "order" where store_id = ${storeId} and status <> 'draft' order by placed_at desc limit 1`
+  const orderId = o?.id as string
+  const tags = o?.tags as string[]
+  const activity = async (since: Date) =>
+    owner`select actor_user_id, actor_name, actor_email, source, action, area, resource_type, resource_id, summary, changes, ip, user_agent
+          from store_activity where store_id = ${storeId} and created_at >= ${since} order by created_at`
+  const dropActivity = (since: Date) =>
+    owner`delete from store_activity where store_id = ${storeId} and created_at >= ${since} and user_agent = 'api-rs-parity/1.0'`
+
+  // setTags
+  const input = { id: orderId, tags: ['  parity-a ', 'b'] }
+  // `updated_at` is set by a trigger at write time, so it differs between the two runs.
+  const strip = (b: unknown) => {
+    const j = (b as { json?: Record<string, unknown> } | undefined)?.json
+    return j ? { ...(b as object), json: { ...j, updatedAt: '<trigger time>' } } : b
+  }
+  let since = new Date(Date.now() - 1000)
+  const t = await tsCall('orders.setTags', input, who)
+  const tRows = await owner`select tags from "order" where id = ${orderId}`
+  const tAct = await activity(since)
+  await owner`update "order" set tags = ${tags} where id = ${orderId}`
+  await dropActivity(since)
+  since = new Date(Date.now() - 1000)
+  const r = await rsCall('orders.setTags', input, who)
+  const rRows = await owner`select tags from "order" where id = ${orderId}`
+  const rAct = await activity(since)
+  await owner`update "order" set tags = ${tags} where id = ${orderId}`
+  await dropActivity(since)
+  pushWrite('orders.setTags output', strip(t.body), 'fallback' in r ? r : strip(r.body))
+  pushWrite('orders.setTags order row', tRows, rRows)
+  pushWrite('orders.setTags activity row', tAct, rAct)
+
+  // addNote
+  const noteInput = { orderId, body: '  Parity note: call a@b.com ' }
+  const notes = async (s: Date) =>
+    owner`select order_id, body, author from order_note where order_id = ${orderId} and created_at >= ${s}`
+  since = new Date(Date.now() - 1000)
+  const tn = await tsCall('orders.addNote', noteInput, who)
+  const tNotes = await notes(since)
+  const tNAct = await activity(since)
+  await owner`delete from order_note where order_id = ${orderId} and created_at >= ${since}`
+  await dropActivity(since)
+  since = new Date(Date.now() - 1000)
+  const rn = await rsCall('orders.addNote', noteInput, who)
+  const rNotes = await notes(since)
+  const rNAct = await activity(since)
+  await owner`delete from order_note where order_id = ${orderId} and created_at >= ${since}`
+  await dropActivity(since)
+  const noVolatile = (b: { json?: Record<string, unknown> } | undefined) =>
+    b?.json ? { ...b, json: { ...b.json, id: '<id>', createdAt: '<at>' } } : b
+  pushWrite('orders.addNote output', noVolatile(tn.body as never), 'fallback' in rn ? rn : noVolatile(rn.body))
+  pushWrite('orders.addNote note row', tNotes, rNotes)
+  pushWrite('orders.addNote activity row', tNAct, rNAct)
+  // A missing order: null, and still one activity row.
+  await compareWrite('orders.addNote unknown order', { orderId: '01a291d0-7db4-7741-8351-91fff6736828', body: 'x' }, who, storeId)
+  // The limited role ticks orders.write for approval: TS queues it, api-rs must fall back.
+  const q = await rsCall('orders.setTags', input, limited)
+  results.push({
+    name: 'orders.setTags [parity-limited, needs approval] falls back',
+    ok: 'fallback' in q,
+    note: JSON.stringify(q).slice(0, 200),
+  })
+}
+
+async function compareWrite(name: string, input: unknown, who: Who, storeId: string) {
+  let since = new Date(Date.now() - 1000)
+  const t = await tsCall('orders.addNote', input, who)
+  const tA = await owner`select action, resource_id, summary, changes from store_activity where store_id = ${storeId} and created_at >= ${since}`
+  await owner`delete from store_activity where store_id = ${storeId} and created_at >= ${since} and user_agent = 'api-rs-parity/1.0'`
+  since = new Date(Date.now() - 1000)
+  const r = await rsCall('orders.addNote', input, who)
+  const rA = await owner`select action, resource_id, summary, changes from store_activity where store_id = ${storeId} and created_at >= ${since}`
+  await owner`delete from store_activity where store_id = ${storeId} and created_at >= ${since} and user_agent = 'api-rs-parity/1.0'`
+  pushWrite(`${name} output`, t.body, 'fallback' in r ? r : r.body)
+  pushWrite(`${name} activity row`, tA, rA)
+}
+
+function pushWrite(name: string, a: unknown, b: unknown) {
+  // Meta entries say which paths are dates; their order follows key order, which may differ.
+  const norm = (x: unknown) =>
+    x && typeof x === 'object' && 'meta' in x ? { ...(x as object), meta: sortMeta((x as { meta: unknown }).meta) } : x
+  a = norm(a)
+  b = norm(b)
+  const d = firstDiff(canon(JSON.parse(JSON.stringify(a))), canon(JSON.parse(JSON.stringify(b))))
+  results.push({ name, ok: !d, note: d ?? '' })
+}
+
+try {
+  await main()
+} finally {
+  for (const fn of cleanup.reverse()) await fn().catch((e) => console.error('cleanup', e))
+  await owner.end()
+  await db.$client.end()
+}
