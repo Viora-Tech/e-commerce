@@ -2060,7 +2060,7 @@ extraSections.report = async (who, storeId, people) => {
     ['sales none', { slug: 'sales-over-time', range: { key: '30d', compare: 'none' } }], ['sales year', { slug: 'sales-over-time', range: { key: '30d', compare: 'year' } }],
     ['sales custom', { slug: 'sales-over-time', range: { key: 'custom', from: ist(-25), to: ist(-2) } }],
     ['unknown slug', { slug: 'no-such-report', range: { key: '7d' } }],
-    ['other report (hands back)', { slug: 'payments-by-gateway' }],
+    ['other report (hands back)', { slug: 'fulfilment-time' }],
     ['blank slug (falls back)', { slug: '  ' }], ['no slug (falls back)', {}], ['bad range (falls back)', { slug: 'sales-over-time', range: { key: 'x' } }],
   ]
   for (const [label, input] of cases) await compare(`analytics.report ${label}`, 'analytics.report', input, who)
@@ -2131,7 +2131,7 @@ extraSections.segments = async (who, storeId, people) => {
  * plan after five runs), so rows tied on the sort column come back in either order. Rows (and
  * chart bars) tied on it are put in key order on both sides before comparing.
  */
-const SORT_COLUMN: Record<string, string> = { 'cod-vs-prepaid': 'orders', 'discount-performance': 'totalSales' }
+const SORT_COLUMN: Record<string, string> = { 'cod-vs-prepaid': 'orders', 'discount-performance': 'totalSales', 'payments-by-method': 'amount', 'gross-to-net': '-', 'orders-by-status': 'orders', 'orders-by-payment-status': 'orders' }
 function tiesInKeyOrder(slug: string) {
   return (json: unknown) => {
     const j = json as { rows?: { key: string; values: Record<string, unknown> }[]; chart?: { label: string; value: number }[] } | undefined
@@ -2149,12 +2149,12 @@ function tiesInKeyOrder(slug: string) {
     }
     return {
       ...j,
-      rows: slug === 'sales-over-time' ? j.rows : runs(j.rows, (r) => r.values[col], (r) => r.key),
-      chart: slug === 'sales-over-time' || !j.chart ? j.chart : runs(j.chart, (c) => c.value, (c) => c.label),
+      rows: col === '-' || 'day' in (j.rows[0]?.values ?? {}) ? j.rows : runs(j.rows, (r) => r.values[col], (r) => r.key),
+      chart: col === '-' || !j.chart || 'day' in (j.rows[0]?.values ?? {}) || slug === 'payments-by-method' ? j.chart : runs(j.chart, (c) => c.value, (c) => c.label),
     }
   }
 }
-const RUST_REPORTS = ['sales-over-time', 'sales-by-product', 'sales-by-variant', 'sales-by-vendor', 'sales-by-product-type', 'sales-by-state', 'sales-by-pincode', 'sales-by-payment-method', 'sales-by-channel', 'cod-vs-prepaid', 'discount-performance']
+const RUST_REPORTS = ['sales-over-time', 'sales-by-product', 'sales-by-variant', 'sales-by-vendor', 'sales-by-product-type', 'sales-by-state', 'sales-by-pincode', 'sales-by-payment-method', 'sales-by-channel', 'cod-vs-prepaid', 'discount-performance', 'gross-to-net', 'orders-over-time', 'aov-over-time', 'orders-by-status', 'orders-by-payment-status', 'payments-by-method']
 extraSections.reportBuilders = async (who, storeId, people) => {
   const ranges: [string, unknown][] = [['30d', { key: '30d' }], ['7d none', { key: '7d', compare: 'none' }], ['90d year', { key: '90d', compare: 'year' }], ['today', { key: 'today' }]]
   const run = async (tag: string, slugs = RUST_REPORTS) => {

@@ -129,7 +129,12 @@ pub async fn report(ctx: &Ctx<'_>, i: In) -> R<V> {
         Some(_) => Err(Out::Fallback("report label not text".into())),
     };
     let mut chart = vec![];
-    if chart_kind == "series" {
+    if let Some(series) = &current.series {
+        for (n, (label, value)) in series.iter().enumerate() {
+            let prev = previous.as_ref().and_then(|p| p.series.as_ref()).and_then(|ps| ps.get(n)).map(|x| V::I(x.1)).unwrap_or(V::Null);
+            chart.push(V::obj().set("label", V::S(label.clone())).set("value", V::I(*value)).set("previous", prev).build());
+        }
+    } else if chart_kind == "series" {
         for (n, row) in current.rows.iter().enumerate() {
             let prev = match &previous {
                 Some(p) if daily => fnum(p.rows.get(n).and_then(|x| metric_of(&x.values))),

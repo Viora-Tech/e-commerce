@@ -27,6 +27,8 @@ pub(super) struct ReportRow {
 pub(super) struct Data {
     pub(super) rows: Vec<ReportRow>,
     pub(super) totals: Vals,
+    /// A builder's own chart (`series`), as `{ label, value }` points.
+    pub(super) series: Option<Vec<(String, i64)>>,
 }
 
 /// A JS number: integral values print as integers.
@@ -136,6 +138,13 @@ const SHIPMENT_FACTS: &str = r#"select "order"."id", "order"."placed_at", "order
 const DISCOUNT_USES: &str = r#"select "discount_usage"."discount_id", "discount"."title", "discount"."code", "discount_usage"."amount_paise", (case when "order"."carried_over_paise" is null then "order"."total_paise" else coalesce("order"."total_paise" - round("order"."total_paise"::numeric * "order"."carried_over_paise" / nullif("order"."total_paise", 0))::int, 0) end) from "discount_usage" inner join "discount" on "discount"."id" = "discount_usage"."discount_id" inner join "order" on "order"."id" = "discount_usage"."order_id" where ((("order"."status" <> 'draft' and ("order"."is_test" = false and not ("order"."cart_id" is not null and "order"."checkout_paid_at" is null and "order"."imported_from" is null and coalesce("order"."payment_method", 'manual') not in ('cod', 'manual') and "order"."payment_status" <> 'authorized' and "order"."status" in ('open', 'cancelled')))) and "order"."status" <> 'cancelled' and ("order"."carried_over_paise" is null or "order"."carried_over_paise" < "order"."total_paise")) and ("order"."placed_at" >= $1 and "order"."placed_at" < $2))"#;
 
 struct OrderFact {
+    id: String,
+    status: String,
+    payment_status: String,
+    fulfillment_status: String,
+    cgst: i64,
+    sgst: i64,
+    igst: i64,
     placed_at: Option<DateTime<Utc>>,
     cancelled: bool,
     own_sale: bool,
@@ -160,6 +169,13 @@ async fn order_facts(ctx: &Ctx<'_>, span: &Span) -> R<Vec<OrderFact>> {
         .await?
         .iter()
         .map(|r| OrderFact {
+            id: uuid_s(r, 0),
+            status: r.get(2),
+            payment_status: r.get(3),
+            fulfillment_status: r.get(4),
+            cgst: int(r, 15),
+            sgst: int(r, 16),
+            igst: int(r, 17),
             placed_at: r.get(1),
             cancelled: r.get::<_, String>(2) == "cancelled",
             own_sale: r.get(8),
@@ -267,7 +283,7 @@ fn sales_over_time(orders: &[OrderFact], refunds: &[(DateTime<Utc>, i64)], days:
             ReportRow { key: d.clone(), values }
         })
         .collect();
-    Data { rows, totals: KEYS.iter().zip(totals).map(|(k, x)| (k.to_string(), V::I(x))).collect() }
+    Data { rows, totals: KEYS.iter().zip(totals).map(|(k, x)| (k.to_string(), V::I(x))).collect(), series: None }
 }
 
 fn line_report(lines: &[LineFact], key_of: impl Fn(&LineFact) -> String, label: impl Fn(&LineFact) -> Vals) -> Data {
@@ -292,7 +308,7 @@ fn line_report(lines: &[LineFact], key_of: impl Fn(&LineFact) -> String, label: 
         ("products".to_string(), V::I(distinct(lines.iter().map(|l| l.product_id.clone())))),
         ("share".to_string(), if lines.is_empty() { V::Null } else { V::I(1) }),
     ];
-    Data { rows, totals }
+    Data { rows, totals, series: None }
 }
 
 fn variant_label(product: &str, variant: &str) -> String {
@@ -365,6 +381,66 @@ fn vals(items: &[(&str, V)]) -> Vals {
     items.iter().map(|(k, v)| (k.to_string(), v.clone())).collect()
 }
 
+/// `bucketByDay`: weights summed per IST day of the span.
+fn per_day<T>(items: &[T], days: &[String], at: impl Fn(&T) -> Option<DateTime<Utc>>, weight: impl Fn(&T) -> i64) -> Vec<i64> {
+    let index: HashMap<&str, usize> = days.iter().enumerate().map(|(i, d)| (d.as_str(), i)).collect();
+    let mut out = vec![0i64; days.len()];
+    for it in items {
+        if let Some(t) = at(it) {
+            if let Some(&i) = index.get(super::dashboard::iso_day(t).as_str()) {
+                out[i] += weight(it);
+            }
+        }
+    }
+    out
+}
+
+const STATUS_ORDER: &[&str] = &["unfulfilled", "partially_fulfilled", "fulfilled", "shipped", "partially_delivered", "delivered", "returned", "completed", "cancelled"];
+const PAYMENT_ORDER: &[&str] = &["unpaid", "authorized", "partially_paid", "paid", "partially_refunded", "refunded", "refund_needed"];
+
+/// `groupedByKey`: rows in the given order (unknown first), then by orders.
+fn grouped_by_key(orders: &[&OrderFact], key_of: impl Fn(&OrderFact) -> String, column: &str, order: &[&str]) -> Data {
+    let mut rows: Vec<ReportRow> = group_by(orders, |o| key_of(o))
+        .into_iter()
+        .map(|(key, g)| ReportRow {
+            values: vals(&[(column, V::S(key.clone())), ("orders", V::I(g.len() as i64)), ("totalSales", V::I(g.iter().map(|o| o.total).sum()))]),
+            key,
+        })
+        .collect();
+    with_share(&mut rows, "orders", orders.len() as f64);
+    let idx = |k: &str| order.iter().position(|x| *x == k).map(|i| i as i64).unwrap_or(-1);
+    rows.sort_by(|a, b| {
+        let d = idx(&a.key) - idx(&b.key);
+        if d != 0 {
+            d.cmp(&0)
+        } else {
+            get(&b.values, "orders").partial_cmp(&get(&a.values, "orders")).unwrap_or(std::cmp::Ordering::Equal)
+        }
+    });
+    let totals = vals(&[
+        ("orders", V::I(orders.len() as i64)),
+        ("totalSales", V::I(orders.iter().map(|o| o.total).sum())),
+        ("share", if orders.is_empty() { V::Null } else { V::I(1) }),
+    ]);
+    Data { rows, totals, series: None }
+}
+
+const ORDER_UNITS: &str = r#"select "order_line"."order_id", sum("order_line"."quantity") from "order_line" inner join "order" on "order"."id" = "order_line"."order_id" where ((("order"."status" <> 'draft' and ("order"."is_test" = false and not ("order"."cart_id" is not null and "order"."checkout_paid_at" is null and "order"."imported_from" is null and coalesce("order"."payment_method", 'manual') not in ('cod', 'manual') and "order"."payment_status" <> 'authorized' and "order"."status" in ('open', 'cancelled')))) and "order"."status" <> 'cancelled' and ("order"."carried_over_paise" is null or "order"."carried_over_paise" < "order"."total_paise")) and ("order"."placed_at" >= $1 and "order"."placed_at" < $2)) group by "order_line"."order_id""#;
+
+const PAYMENT_FACTS: &str = r#"select "payment"."provider", "payment"."checkout_session", "payment"."amount_paise", coalesce(   (("payment"."checkout_session" -> 'collected' ->> 'receivedOn') || 'T00:00:00+05:30')::timestamptz,   "payment"."created_at") from "payment" inner join "order" on "order"."id" = "payment"."order_id" where (("order"."status" <> 'draft' and ("order"."is_test" = false and not ("order"."cart_id" is not null and "order"."checkout_paid_at" is null and "order"."imported_from" is null and coalesce("order"."payment_method", 'manual') not in ('cod', 'manual') and "order"."payment_status" <> 'authorized' and "order"."status" in ('open', 'cancelled')))) and "payment"."status" = 'captured' and not "payment"."refund_needed" and coalesce(   (("payment"."checkout_session" -> 'collected' ->> 'receivedOn') || 'T00:00:00+05:30')::timestamptz,   "payment"."created_at") >= $1::timestamptz and coalesce(   (("payment"."checkout_session" -> 'collected' ->> 'receivedOn') || 'T00:00:00+05:30')::timestamptz,   "payment"."created_at") < $2::timestamptz)"#;
+
+const MANUAL_METHODS: &[&str] = &["upi", "bank_transfer", "cash", "cheque", "store_credit", "other"];
+
+/// `readManualCollection(session)?.method`.
+fn manual_method(session: &Option<serde_json::Value>) -> Option<String> {
+    let m = session.as_ref()?.as_object()?.get("collected")?.as_object()?.get("method")?.as_str()?;
+    MANUAL_METHODS.contains(&m).then(|| m.to_string())
+}
+
+fn refunds_of(rows: &[Row]) -> Vec<(DateTime<Utc>, i64)> {
+    rows.iter().map(|r| (r.get(1), int(r, 2))).collect()
+}
+
 /// The builder for `slug`; None when it is not in Rust yet.
 pub(super) async fn build(ctx: &Ctx<'_>, slug: &str, span: &Span) -> R<Option<Data>> {
     Ok(Some(match slug {
@@ -383,20 +459,20 @@ pub(super) async fn build(ctx: &Ctx<'_>, slug: &str, span: &Span) -> R<Option<Da
             let rows = order_groups(&orders, |o| o.state.clone().unwrap_or_default(), |o| vals(&[("state", s(&o.state))]));
             let mut totals = order_totals(&orders);
             set(&mut totals, "codShare", cod_share(&orders));
-            Data { rows, totals }
+            Data { rows, totals, series: None }
         }
         "sales-by-pincode" => {
             let all = order_facts(ctx, span).await?;
             let orders: Vec<&OrderFact> = live(&all).into_iter().filter(|o| o.pincode.as_deref().is_some_and(|p| !p.is_empty())).collect();
             let mut rows = order_groups(&orders, |o| o.pincode.clone().unwrap_or_default(), |o| vals(&[("pincode", s(&o.pincode)), ("city", s(&o.city)), ("state", s(&o.state))]));
             rows.truncate(200);
-            Data { rows, totals: order_totals(&orders) }
+            Data { rows, totals: order_totals(&orders), series: None }
         }
         "sales-by-payment-method" => {
             let all = order_facts(ctx, span).await?;
             let orders = live(&all);
             let rows = order_groups(&orders, |o| o.payment_method.clone().unwrap_or_default(), |o| vals(&[("method", s(&o.payment_method)), ("paymentType", V::S(payment_type(&o.payment_method).into()))]));
-            Data { rows, totals: order_totals(&orders) }
+            Data { rows, totals: order_totals(&orders), series: None }
         }
         "sales-by-channel" => {
             let all = order_facts(ctx, span).await?;
@@ -409,7 +485,7 @@ pub(super) async fn build(ctx: &Ctx<'_>, slug: &str, span: &Span) -> R<Option<Da
                     vals(&[("channel", V::S(channel_label(&o.channel))), ("source", if source.is_empty() { V::Null } else { V::S(source) }), ("campaign", s(&o.campaign))])
                 },
             );
-            Data { rows, totals: order_totals(&orders) }
+            Data { rows, totals: order_totals(&orders), series: None }
         }
         "cod-vs-prepaid" => {
             let all = order_facts(ctx, span).await?;
@@ -430,7 +506,7 @@ pub(super) async fn build(ctx: &Ctx<'_>, slug: &str, span: &Span) -> R<Option<Da
             let mut totals = order_totals(&orders);
             set(&mut totals, "cancelled", V::I(all.iter().filter(|o| o.cancelled).count() as i64));
             set(&mut totals, "rtoRate", opt(ratio(rto as f64, (rto + delivered) as f64)));
-            Data { rows, totals }
+            Data { rows, totals, series: None }
         }
         "discount-performance" => {
             struct U {
@@ -471,7 +547,135 @@ pub(super) async fn build(ctx: &Ctx<'_>, slug: &str, span: &Span) -> R<Option<Da
                 ("totalSales", V::I(total)),
                 ("aov", if n > 0 { jsn(round(total as f64 / n as f64)) } else { V::Null }),
             ]);
-            Data { rows, totals }
+            Data { rows, totals, series: None }
+        }
+        "gross-to-net" => {
+            let all = order_facts(ctx, span).await?;
+            let orders: Vec<&OrderFact> = all.iter().filter(|o| !o.cancelled).collect();
+            let refunds = refunds_of(&query_c(ctx, REFUND_FACTS, &[&span.from, &span.to]).await?);
+            let sum = |f: &dyn Fn(&OrderFact) -> i64| orders.iter().map(|o| f(o)).sum::<i64>();
+            let gross = sum(&|o| o.subtotal);
+            let discounts = sum(&|o| o.discount);
+            let returns: i64 = refunds.iter().map(|r| r.1).sum();
+            let net = gross - discounts - returns;
+            let shipping = sum(&|o| o.shipping);
+            let fees = sum(&|o| o.adjustment);
+            let lines: [(&str, i64); 11] = [
+                ("grossSales", gross),
+                ("discounts", -discounts),
+                ("returns", -returns),
+                ("netSales", net),
+                ("shipping", shipping),
+                ("paymentFees", fees),
+                ("totalSales", net + shipping + fees),
+                ("taxes", sum(&|o| o.tax)),
+                ("cgst", sum(&|o| o.cgst)),
+                ("sgst", sum(&|o| o.sgst)),
+                ("igst", sum(&|o| o.igst)),
+            ];
+            let daily = per_day(&orders, &span.days, |o| o.placed_at, |o| o.total);
+            let refunds_daily = per_day(&refunds, &span.days, |r| Some(r.0), |r| r.1);
+            Data {
+                rows: lines.iter().map(|(l, a)| ReportRow { key: l.to_string(), values: vals(&[("line", V::S(l.to_string())), ("amount", V::I(*a))]) }).collect(),
+                totals: vec![],
+                series: Some(span.days.iter().enumerate().map(|(i, d)| (d.clone(), daily[i] - refunds_daily[i])).collect()),
+            }
+        }
+        "orders-over-time" => {
+            let all = order_facts(ctx, span).await?;
+            let orders: Vec<&OrderFact> = all.iter().filter(|o| !o.cancelled && o.own_sale).collect();
+            let units: HashMap<String, i64> = query_c(ctx, ORDER_UNITS, &[&span.from, &span.to]).await?.iter().map(|r| (uuid_s(r, 0), int(r, 1))).collect();
+            let count = per_day(&orders, &span.days, |o| o.placed_at, |_| 1);
+            let unit_count = per_day(&orders, &span.days, |o| o.placed_at, |o| units.get(&o.id).copied().unwrap_or(0));
+            let cancelled_all: Vec<&OrderFact> = all.iter().filter(|o| o.cancelled).collect();
+            let cancelled = per_day(&cancelled_all, &span.days, |o| o.placed_at, |_| 1);
+            let rows = span
+                .days
+                .iter()
+                .enumerate()
+                .map(|(i, d)| ReportRow {
+                    key: d.clone(),
+                    values: vals(&[
+                        ("day", V::S(d.clone())),
+                        ("orders", V::I(count[i])),
+                        ("units", V::I(unit_count[i])),
+                        ("unitsPerOrder", opt(ratio(unit_count[i] as f64, count[i] as f64))),
+                        ("cancelled", V::I(cancelled[i])),
+                    ]),
+                })
+                .collect();
+            let total_units: i64 = unit_count.iter().sum();
+            let totals = vals(&[
+                ("orders", V::I(orders.len() as i64)),
+                ("units", V::I(total_units)),
+                ("unitsPerOrder", opt(ratio(total_units as f64, orders.len() as f64))),
+                ("cancelled", V::I(cancelled_all.len() as i64)),
+            ]);
+            Data { rows, totals, series: None }
+        }
+        "aov-over-time" => {
+            let all = order_facts(ctx, span).await?;
+            let orders: Vec<&OrderFact> = all.iter().filter(|o| !o.cancelled && o.own_sale).collect();
+            let count = per_day(&orders, &span.days, |o| o.placed_at, |_| 1);
+            let sales = per_day(&orders, &span.days, |o| o.placed_at, |o| o.total);
+            let aov = |s: i64, n: i64| if n > 0 { jsn(round(s as f64 / n as f64)) } else { V::Null };
+            let total: i64 = orders.iter().map(|o| o.total).sum();
+            let rows = span
+                .days
+                .iter()
+                .enumerate()
+                .map(|(i, d)| ReportRow { key: d.clone(), values: vals(&[("day", V::S(d.clone())), ("orders", V::I(count[i])), ("totalSales", V::I(sales[i])), ("aov", aov(sales[i], count[i]))]) })
+                .collect();
+            Data { rows, totals: vals(&[("orders", V::I(orders.len() as i64)), ("totalSales", V::I(total)), ("aov", aov(total, orders.len() as i64))]), series: None }
+        }
+        "orders-by-status" => {
+            let all = order_facts(ctx, span).await?;
+            let orders: Vec<&OrderFact> = all.iter().filter(|o| o.own_sale).collect();
+            grouped_by_key(&orders, |o| if o.status == "cancelled" || o.status == "completed" { o.status.clone() } else { o.fulfillment_status.clone() }, "status", STATUS_ORDER)
+        }
+        "orders-by-payment-status" => {
+            let all = order_facts(ctx, span).await?;
+            let orders: Vec<&OrderFact> = all.iter().filter(|o| !o.cancelled && o.own_sale).collect();
+            grouped_by_key(&orders, |o| o.payment_status.clone(), "paymentStatus", PAYMENT_ORDER)
+        }
+        "payments-by-method" => {
+            struct P {
+                method: String,
+                by_hand: bool,
+                amount: i64,
+                at: DateTime<Utc>,
+            }
+            let facts: Vec<P> = query_c(ctx, PAYMENT_FACTS, &[&span.from, &span.to])
+                .await?
+                .iter()
+                .map(|r| {
+                    let provider: String = r.get(0);
+                    let session: Option<serde_json::Value> = r.get(1);
+                    let manual = manual_method(&session);
+                    P { by_hand: manual.is_some() || provider == "cod" || provider == "manual", method: manual.unwrap_or(provider), amount: int(r, 2), at: r.get(3) }
+                })
+                .collect();
+            let total: i64 = facts.iter().map(|f| f.amount).sum();
+            let mut rows: Vec<ReportRow> = group_by(&facts, |f| f.method.clone())
+                .into_iter()
+                .map(|(key, g)| ReportRow {
+                    values: vals(&[
+                        ("method", V::S(key.clone())),
+                        ("recorded", V::S(if g.iter().all(|f| f.by_hand) { "by_hand" } else { "automatic" }.into())),
+                        ("payments", V::I(g.len() as i64)),
+                        ("amount", V::I(g.iter().map(|f| f.amount).sum())),
+                    ]),
+                    key,
+                })
+                .collect();
+            with_share(&mut rows, "amount", total as f64);
+            by_desc(&mut rows, "amount");
+            let daily = per_day(&facts, &span.days, |f| Some(f.at), |f| f.amount);
+            Data {
+                rows,
+                totals: vals(&[("payments", V::I(facts.len() as i64)), ("amount", V::I(total))]),
+                series: Some(span.days.iter().zip(daily).map(|(d, v)| (d.clone(), v)).collect()),
+            }
         }
         _ => return Ok(None),
     }))
