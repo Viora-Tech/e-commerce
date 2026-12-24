@@ -43,6 +43,7 @@ export default defineConfig({
     './src/store-credit-schema.ts',
     './src/store-data-schema.ts',
     './src/theme-schema.ts',
+    './src/year-recap-schema.ts',
     // Installable apps that own tables. Their migrations join the one chain here.
     '../plugin-gst-invoices/src/schema.ts',
     '../plugin-shopify-import/src/schema.ts',

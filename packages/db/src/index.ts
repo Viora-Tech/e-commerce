@@ -77,6 +77,7 @@ export {
   storesWithOpenShipments,
   storesWithOrderPushCouriers,
   storesWithPayOnlineRequests,
+  storesWithRecapSends,
   storesWithPendingCodChecks,
   storesWithPendingDomains,
   storesWithPendingGatewayRefunds,
@@ -114,4 +115,5 @@ export * from './store-credit-schema'
 export * from './store-data-schema'
 export * from './storefront-cache'
 export * from './theme-schema'
+export * from './year-recap-schema'
 export { commitBeside, type StoreTx, withoutStore, withStore } from './with-store'

@@ -309,6 +309,8 @@ const SENSITIVE_PATHS: Record<string, string> = {
   'cartUpsell.setDiscountLive': 'turns a cart drawer discount on or off (money)',
   'quantityBreaks.save': 'creates or changes a quantity deal, which changes prices (money)',
   'quantityBreaks.setLive': 'turns a quantity deal on or off (money)',
+  'yearRecap.send': 'sends every chosen customer their year recap with a discount code (money)',
+  'yearRecap.sendTest': 'emails a test year recap to the signed-in staff member',
   'returns.storeCredit': "adds a return's value to the customer's store credit balance (money)",
   'giftCards.issue': 'issues a gift card (money)',
   'giftCards.adjust': 'changes a gift card balance (money)',

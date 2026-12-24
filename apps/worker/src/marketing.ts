@@ -3,11 +3,18 @@ import {
   type MarketingDeps,
   processDueRuns,
   sendCampaignBatch,
+  sendRecapBatch,
   startDueCampaigns,
   storefrontOriginFor,
 } from '@commerce/core'
 import { registriesForStore } from '@commerce/core/registries'
-import { type Db, type StoreTx, storesWithMarketingWork, withStore } from '@commerce/db'
+import {
+  type Db,
+  type StoreTx,
+  storesWithMarketingWork,
+  storesWithRecapSends,
+  withStore,
+} from '@commerce/db'
 import { logger } from '@commerce/observability/logging'
 import {
   ABANDONED_SWEEP_QUEUE,
@@ -25,7 +32,8 @@ export const MARKETING_TICK_MS = 30_000
 /** Batches one send job runs before handing back; the next tick queues the rest. */
 const BATCHES_PER_JOB = 10
 
-type SendJob = { storeId: string; campaignId: string }
+/** A campaign's recipients, or a store's due Year recap messages (`campaignId` null). */
+type SendJob = { storeId: string; campaignId: string | null }
 
 type Opts = { settingsSecret: string; storefrontUrl: string }
 
@@ -91,6 +99,15 @@ export function createMarketingWorker(connection: IORedis, db: Db, opts: Opts) {
         logger.warn('marketing tick failed', { storeId, error: err })
       }
     }
+    // Year recap messages the merchant confirmed, from their send time (`core/src/recap/send.ts`).
+    for (const storeId of await storesWithRecapSends(db)) {
+      await sendQueue.add(
+        'batch',
+        { storeId, campaignId: null },
+        { jobId: `recap-${storeId}`, removeOnComplete: true, removeOnFail: true },
+      )
+      queued += 1
+    }
     return { stores: storeIds.length, queued, enrolled, steps }
   }
 
@@ -102,7 +119,9 @@ export function createMarketingWorker(connection: IORedis, db: Db, opts: Opts) {
       let failed = 0
       for (let i = 0; i < BATCHES_PER_JOB; i++) {
         const r = await withStore(db, storeId, async (tx) =>
-          sendCampaignBatch(tx, storeId, await depsFor(tx, storeId, opts), campaignId),
+          campaignId
+            ? sendCampaignBatch(tx, storeId, await depsFor(tx, storeId, opts), campaignId)
+            : sendRecapBatch(tx, storeId, await depsFor(tx, storeId, opts)),
         )
         sent += r.sent
         failed += r.failed

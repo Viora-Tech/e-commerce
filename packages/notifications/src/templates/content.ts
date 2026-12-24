@@ -345,6 +345,27 @@ ${m?.text ?? ''}`
     whatsapp: (d) =>
       `Welcome to ${d.storeName}! ${d.welcome?.valueLabel ?? ''} off your first order with code ${d.welcome?.code ?? ''}.`,
   },
+  year_recap: {
+    subject: (d) => {
+      const name = d.customerName && d.customerName !== 'there' ? `${d.customerName}, your` : 'Your'
+      return `${name} ${d.recap?.year ?? ''} with ${d.storeName} is here`.replace(/\s+/g, ' ')
+    },
+    heading: (d) => {
+      const name = d.customerName && d.customerName !== 'there' ? `${d.customerName}, your` : 'Your'
+      return `${name} year with ${d.storeName} is ready`
+    },
+    intro: () =>
+      'Your orders, your top gear and the brand you kept coming back to, all in one short story made just for you.',
+    outro: (d) =>
+      d.recap
+        ? `Takes 30 seconds. Works best on your phone. The link works till ${d.recap.endsLabel}.`
+        : '',
+    whatsapp: (d) =>
+      `Your ${d.recap?.year ?? ''} with ${d.storeName} is ready: your orders, your top gear and a small thank-you gift inside. Open your recap: ${d.recap?.url ?? ''} (link works till ${d.recap?.endsLabel ?? ''})`.replace(
+        /\s+/g,
+        ' ',
+      ),
+  },
   gift_card_issued: {
     subject: (d) => `${d.storeName}: your ${d.giftCard?.balanceLabel ?? ''} gift card`,
     heading: (d) => `Hi ${d.customerName}, here is your gift card`,

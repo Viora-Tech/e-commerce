@@ -110,6 +110,7 @@ export const MESSAGE_CATALOGUE: readonly MessageDef[] = [
   { id: 'question_asked', group: 'app', trigger: 'app', channels: EMAIL, appId: 'reviews' },
   { id: 'affiliate_update', group: 'app', trigger: 'app', channels: BOTH, appId: 'affiliates' },
   { id: 'welcome_coupon', group: 'app', trigger: 'app', channels: EMAIL, appId: 'automations' },
+  { id: 'year_recap', group: 'app', trigger: 'app', channels: BOTH, appId: 'year-recap' },
   { id: 'cod_confirm', group: 'app', trigger: 'app', channels: BOTH, appId: 'cod-rto' },
   // Inbox: sent by the platform, so the merchant switches them here (not in the app).
   { id: 'chat_reply', group: 'app', trigger: 'auto', channels: EMAIL, appId: 'inbox' },

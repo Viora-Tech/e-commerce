@@ -1,0 +1,145 @@
+/**
+ * Copy for the Year recap app's Settings page (Figma "Year recap 2026", admin frame 1452:14366).
+ * Plain words: "recap" is the customer's private story page; "code" is their one-use thank-you
+ * discount; nothing is sent until the merchant presses Send and confirms.
+ */
+export const yearRecapContent = {
+  title: (year: number) => `Year recap ${year}`,
+  summary:
+    'A personal look back for each customer, with a thank-you code. Nothing is sent until you press Send and confirm.',
+  save: 'Save',
+  saved: 'Recap settings saved',
+  failed: 'Could not save the recap settings',
+  loadFailed: 'Could not load the Year recap',
+  openPreview: 'Open full preview',
+  draft: 'Draft · not sent',
+  sending: 'Sending',
+  sentBadge: 'Sent',
+  ordered: (n: string, year: number) => `${n} customers ordered in ${year}`,
+
+  turnOn: {
+    title: 'Turn on',
+    help: 'Opens the private recap page for each customer. Links work only after you send them.',
+    label: 'Recap page is on',
+    labelHelp: 'Customers with a link can open their story.',
+    year: 'Year',
+    yearOption: (year: number) => `${year} (1 Jan – 31 Dec)`,
+    linkEnds: 'Links stop working on',
+  },
+
+  preview: {
+    title: 'Preview',
+    help: 'See exactly what a customer will see. Pick a customer or a type.',
+    customer: 'Customer',
+    sampleType: 'A sample of this type',
+    customerOption: (name: string, orders: number) =>
+      `${name} · ${orders} ${orders === 1 ? 'order' : 'orders'}`,
+    noName: 'No name',
+    onlyYou: 'Only you see this preview. No message is sent.',
+    type: 'Or preview a type',
+    full: 'Many orders (full story, up to 9 slides)',
+    one: 'One order (3 slides)',
+    sample: 'Sample customer: no real orders in this group yet.',
+    loading: 'Loading the preview…',
+    failed: 'Could not load the preview',
+    slides: (n: number) => `${n} slides`,
+    slideNames: {
+      intro: 'Your year',
+      orders: 'Orders',
+      product: 'Most-bought',
+      brand: 'Go-to brand',
+      saved: 'You saved',
+      hour: 'Shopping hour',
+      since: 'With us since',
+      rank: 'Top shoppers',
+      pick: 'One great pick',
+      club: 'Welcome to the club',
+      thanks: 'Thank you',
+    },
+  },
+
+  gift: {
+    title: 'Thank-you code',
+    help: 'Each customer gets their own one-use code on the last slide. Codes are made only when you send.',
+    repeatTitle: 'Gift for customers with 2+ orders',
+    percent: 'Percent off the next order',
+    fixed: 'Fixed amount off (₹)',
+    none: 'No code, just the recap',
+    percentLabel: 'Percent off',
+    amountLabel: 'Amount off',
+    minLabel: 'On orders over (₹, 0 for any)',
+    oneOrderOn: 'Give one-order customers a different gift',
+    oneOrderTitle: 'Gift for one-order customers',
+    endsOn: 'Code works till',
+    prefix: 'Code starts with',
+    prefixHelp: 'Letters only, up to 12. Each code adds 8 of its own, like THANKS-K7M2QX9P.',
+    onePer: 'One use per customer. Only that customer can use it.',
+  },
+
+  send: {
+    title: 'Send',
+    help: 'Pick who gets the link and how. Sending always asks you to confirm first.',
+    who: 'Who gets it',
+    all: (year: number) => `Everyone who ordered in ${year}`,
+    repeat: 'Repeat customers (2+ orders)',
+    first: 'First-time customers (1 order)',
+    count: (n: string) => `${n} customers`,
+    how: 'How',
+    email: 'Email',
+    whatsapp: 'WhatsApp (only customers who said yes)',
+    reach: (email: string, whatsapp: string) =>
+      `Can reach now: ${email} by email, ${whatsapp} on WhatsApp (marketing consent only).`,
+    sendOn: 'Send on',
+    pickDate: 'Pick a date',
+    test: 'Send me a test',
+    testSent: (to: string) => `Test sent to ${to}`,
+    testFailed: 'Could not send the test',
+    sendTo: (n: string) => `Send to ${n} customers…`,
+    sendNone: 'Send…',
+    footnote:
+      'Send stays off until a date and a channel are picked and saved. You see a last check (who, how many, which code) and must press Confirm before anything goes out.',
+    problems: {
+      off: 'Turn the recap page on first.',
+      'no-date': 'Pick a send date.',
+      'no-channel': 'Pick email, WhatsApp or both.',
+      'link-ended': 'The links’ end date has passed.',
+    },
+    saveFirst: 'Save your changes before sending.',
+    confirmTitle: (n: string) => `Send the recap to ${n} customers?`,
+    confirmBody: (channels: string, when: string, code: string) =>
+      `${channels}. Goes out ${when}. ${code} Each message goes once; customers who opted out are skipped.`,
+    confirmCode: (gift: string) => `Each gets their own one-use code: ${gift}.`,
+    confirmNoCode: 'No codes are made.',
+    confirm: 'Confirm and send',
+    now: 'today, starting now',
+    onDay: (day: string) => `on ${day} from 10 am`,
+    byEmail: (n: number) => `${n} by email`,
+    byWhatsapp: (n: number) => `${n} on WhatsApp`,
+    queued: (n: string) => `${n} messages queued`,
+    changed: (n: string) => `The number changed to ${n}. Check and confirm again.`,
+    sendFailed: 'Could not start the send',
+    status: (sent: number, queued: number, failed: number) =>
+      `${sent} sent · ${queued} waiting · ${failed} failed`,
+    cancel: 'Stop the rest',
+    cancelTitle: 'Stop the messages that have not gone out?',
+    cancelBody: 'Messages already sent stay sent. You can send again later.',
+    cancelled: (n: number) => `${n} messages stopped`,
+  },
+
+  slides: {
+    title: 'Slides',
+    help: 'Slides with no data hide by themselves.',
+    rank: 'Show the “Top shoppers” slide',
+    rankHelp: 'Only for customers in the top 25%, ranked by orders and items, never money.',
+    saved: 'Show the “You saved” slide',
+    savedHelp: 'Discounts used this year. Never shown on share cards.',
+    firstName: 'First name on share cards by default',
+    firstNameHelp: 'Customers can still turn it off before sharing.',
+  },
+
+  giftLabel: {
+    percent: (p: number) => `${p}% off`,
+    fixed: (amount: string, min: string | null) =>
+      min ? `${amount} off orders over ${min}` : `${amount} off`,
+  },
+}

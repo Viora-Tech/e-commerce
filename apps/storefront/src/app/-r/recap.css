@@ -1,0 +1,69 @@
+/*
+ * The Year recap page's styles (`app/-r`): the approved purple and gold look (Figma "Year recap
+ * 2026", variables collection "Recap 2026"), never the store's theme. The store's pages load
+ * `app/globals.css` instead; the two are never on one document.
+ */
+@import "tailwindcss";
+
+/* The one shadcn part the share sheet uses ("Show my first name"). */
+@source "../../../../../packages/ui/src/components/shadcn/switch.tsx";
+
+@custom-variant data-checked {
+  &:where([data-checked]:not([data-checked="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-unchecked {
+  &:where([data-unchecked]:not([data-unchecked="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-disabled {
+  &:where([data-disabled]:not([data-disabled="false"])) {
+    @slot;
+  }
+}
+
+@theme {
+  --color-recap-ink: #08060c;
+  --color-recap-violet: #9b6fe0;
+  --color-recap-gold: #f0c674;
+  --color-recap-gold-soft: #ffe3a3;
+  --color-recap-text: #f6f1e9;
+  --color-recap-muted: #a69cb8;
+  --color-recap-plum: #341a5a;
+  --color-recap-night: #140c22;
+  /* shadcn's token names, in the recap's colours, for the Switch. */
+  --color-primary: #f0c674;
+  --color-input: rgba(255, 255, 255, 0.22);
+  --color-background: #f6f1e9;
+  --color-ring: #f0c674;
+  --color-destructive: #f87171;
+  --font-recap-display: var(--font-recap-figtree), "Figtree", ui-sans-serif, system-ui, sans-serif;
+  --font-recap-body: var(--font-archivo), "Archivo", ui-sans-serif, system-ui, sans-serif;
+}
+
+@theme {
+  --animate-recap-fill: recap-fill var(--recap-slide-ms, 6s) linear forwards;
+  --animate-recap-in: recap-in 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+
+  @keyframes recap-fill {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  @keyframes recap-in {
+    from {
+      opacity: 0;
+      transform: translateY(0.75rem);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}

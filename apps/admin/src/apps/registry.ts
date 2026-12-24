@@ -165,6 +165,7 @@ import WhatsappSettingsPage from '@/components/apps/whatsapp/settings-page'
 import WhatsappTemplatesPage from '@/components/apps/whatsapp/templates-page'
 import XpressbeesConnectPage from '@/components/apps/xpressbees/connect-page'
 import XpressbeesOverviewPage from '@/components/apps/xpressbees/overview-page'
+import YearRecapSettingsPage from '@/components/apps/year-recap/settings-page'
 import AutomationsCustomerCard from '@/components/automations/records/customer-card'
 import AutomationsOrderCard from '@/components/automations/records/order-card'
 
@@ -310,6 +311,9 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
     // Upcart's editor fills the window under its own top bar (cart switcher, Publish).
     fullPages: ['editor'],
     frameless: ['editor'],
+  },
+  'year-recap': {
+    pages: { '': YearRecapSettingsPage },
   },
   'quantity-breaks': {
     pages: {

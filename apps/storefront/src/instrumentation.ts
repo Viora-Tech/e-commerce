@@ -4,6 +4,7 @@ import type { nextLogInstrumentation } from '@commerce/observability/logging/nex
 import * as Sentry from '@sentry/nextjs'
 import type { Instrumentation } from 'next'
 import { withoutContractToken } from './lib/contract-routing'
+import { withoutRecapToken } from './lib/recap-routing'
 
 let logs: ReturnType<typeof nextLogInstrumentation> | undefined
 
@@ -46,8 +47,8 @@ export const onRequestError: Instrumentation.onRequestError = async (error, requ
   if (error instanceof Error && error.name === 'RenderAborted') return
   // A render turned away by a full queue (`lib/render-admission.ts`): load shedding, not a bug.
   if (error instanceof Error && error.name === 'RenderBusy') return
-  // A contract link's token is the key to the contract: no log or error report holds it.
-  const path = withoutContractToken(request.path)
+  // A contract or recap link's token is the key to it: no log or error report holds it.
+  const path = withoutRecapToken(withoutContractToken(request.path))
   Sentry.captureRequestError(error, { ...request, path }, context)
   await logs?.onRequestError(
     error instanceof Error ? error : new Error(String(error)),

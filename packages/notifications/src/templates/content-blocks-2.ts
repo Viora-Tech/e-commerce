@@ -62,6 +62,10 @@ export const blockCopy2 = {
   /** Batch 8: marketing and reviews. */
   marketing: {
     welcomeKicker: (store: string) => `Welcome to ${store}`,
+    recapKicker: (year: number) => `Your ${year} recap`,
+    recapInside: 'Inside your recap',
+    recapStats: ['Orders', 'Top brand', 'Your rank'],
+    recapGift: 'A thank-you gift is waiting on the last slide. Open your recap to get your code.',
     off: 'Off',
     popular: 'Popular right now',
     startShopping: 'Start shopping',
