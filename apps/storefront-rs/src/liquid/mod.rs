@@ -44,6 +44,7 @@ pub mod engine;
 pub mod error;
 pub mod expr;
 pub mod filters;
+pub mod fragment;
 pub mod json;
 pub mod lexer;
 pub mod runtime;

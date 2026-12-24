@@ -178,6 +178,10 @@ fn parity_real() {
         let (mut pass, mut total) = (0, 0);
         let mut report = Vec::new();
         let mut current: Option<(String, Arc<PageRender>, Arc<DataCache>)> = None;
+        // `LIQUID_TIME_REPEAT=n`: render each section n more times once its data is loaded and
+        // add up the fastest time of each (engine speed on the real theme, docs Performance).
+        let repeat: usize = std::env::var("LIQUID_TIME_REPEAT").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+        let (mut timed_us, mut timed_n) = (0.0f64, 0usize);
         let cases = raw["cases"].as_array().unwrap();
         // Pages in the order the corpus lists them: one transaction, cache and globals per page.
         let mut i = 0;
@@ -226,6 +230,17 @@ fn parity_real() {
                 } else {
                     let s = section_of(field(input, "input").unwrap_or(&Value::Null));
                     let out = render.render_section_complete(&s, &fill).await;
+                    if repeat > 0 && !out.trace.failed {
+                        let mut best = f64::MAX;
+                        for _ in 0..repeat {
+                            let t = std::time::Instant::now();
+                            let again = render.render_section_complete(&s, &fill).await;
+                            best = best.min(t.elapsed().as_secs_f64() * 1e6);
+                            assert_eq!(again.html, out.html, "a repeated render printed something else");
+                        }
+                        timed_us += best;
+                        timed_n += 1;
+                    }
                     (c["expected"].as_str().unwrap_or("").to_string(), out.html)
                 };
                 total += 1;
@@ -242,6 +257,9 @@ fn parity_real() {
         }
         drop(current);
         println!("PARITY real: {pass}/{total} pass");
+        if repeat > 0 {
+            println!("TIME real: {timed_n} sections, sum of best renders {timed_us:.0} us (best of {repeat})");
+        }
         let _ = std::fs::write(format!("{dir}/real.report.json"), serde_json::to_string_pretty(&report).unwrap());
         assert_eq!(pass, total, "real-data parity");
     });

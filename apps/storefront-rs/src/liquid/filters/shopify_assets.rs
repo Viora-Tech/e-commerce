@@ -72,6 +72,11 @@ fn present(v: Option<Value>) -> Option<Value> {
 /// `translate(locale, key, vars)`: plural forms by `count`, `{{ var }}` interpolation, missing
 /// keys shown as `Translation missing: en.<key>`.
 pub fn translate(locale: &Value, key: &str, vars: &[(String, Value)]) -> String {
+    finish_translation(translation(locale, key, vars), key, vars)
+}
+
+/// The locale entry `translate` prints (plural form picked), before interpolation.
+fn translation(locale: &Value, key: &str, vars: &[(String, Value)]) -> Option<Value> {
     let mut value: Option<Value> = Some(locale.clone());
     for part in key.split('.') {
         value = match &value {
@@ -89,6 +94,10 @@ pub fn translate(locale: &Value, key: &str, vars: &[(String, Value)]) -> String 
             value = pick;
         }
     }
+    value
+}
+
+fn finish_translation(value: Option<Value>, key: &str, vars: &[(String, Value)]) -> String {
     match value {
         Some(Value::Str(s)) => replace_placeholders(&s, true, |k| named_get(vars, k).map(ks).unwrap_or_default()),
         _ => format!("Translation missing: en.{key}"),
@@ -130,7 +139,15 @@ fn file_url(rt: &ThemeRuntime, file: &str) -> String {
 pub fn register(e: &mut Engine) {
     let t = |ctx: &mut Context, v: Value, a: &Args| -> Result<Value> {
         let (_, named) = split_args(a);
-        Ok(Value::from(translate(&runtime(ctx)?.locale, &ks(&v), &named)))
+        let key = ks(&v);
+        let found = translation(&runtime(ctx)?.locale, &key, &named);
+        // A text with no `{{ }}` prints as it is: hand back the locale's own string, no copy.
+        if let Some(Value::Str(s)) = &found {
+            if !s.contains("{{") {
+                return Ok(Value::Str(s.clone()));
+            }
+        }
+        Ok(Value::from(finish_translation(found, &key, &named)))
     };
     e.register_filter("t", t);
     e.register_filter("translate", t);
