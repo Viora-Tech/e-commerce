@@ -10,6 +10,7 @@
 //! `set_config('app.store_id', $1, true), set_config('app.actor_name', $2, true)` as the `app`
 //! role, exactly like `withStore` with the actor, so row-level security applies.
 mod auth;
+mod crypto;
 mod procs;
 mod rpc;
 mod scope;
@@ -33,6 +34,8 @@ pub struct AppState {
     pub pool: Pool,
     /// The admin's `AUTH_SECRET` (Better Auth cookie signatures).
     pub secret: String,
+    /// `SETTINGS_SECRET` (+ previous): customer phones, blind indexes.
+    pub keys: crypto::Keyring,
 }
 
 /// What a ported procedure sees: the store transaction, the guard's scope, the session and the
@@ -42,6 +45,7 @@ pub struct Ctx<'a> {
     pub scope: &'a scope::Scope,
     pub session: &'a auth::Session,
     pub headers: &'a HeaderMap,
+    pub keys: &'a crypto::Keyring,
 }
 
 async fn rpc_post(
@@ -136,7 +140,7 @@ async fn run(st: &AppState, path: &str, headers: &HeaderMap, input: serde_json::
             }
         }
     }
-    let ctx = Ctx { tx: &tx, scope: &scope, session: &session, headers };
+    let ctx = Ctx { tx: &tx, scope: &scope, session: &session, headers, keys: &st.keys };
     let out = procs::call(&ctx, path, input).await;
     match out {
         Out::Ok(v) => match tx.commit().await {
@@ -324,7 +328,7 @@ async fn main() {
     let mgr = Manager::from_config(cfg, NoTls, ManagerConfig { recycling_method: RecyclingMethod::Fast });
     let size = std::env::var("POOL").ok().and_then(|s| s.parse().ok()).unwrap_or(10);
     let pool = Pool::builder(mgr).max_size(size).build().expect("pool");
-    let state = Arc::new(AppState { pool, secret });
+    let state = Arc::new(AppState { pool, secret, keys: crypto::Keyring::from_env() });
     let app = Router::new()
         .route("/healthz", get(healthz))
         .route("/api/rpc-ported", get(ported))

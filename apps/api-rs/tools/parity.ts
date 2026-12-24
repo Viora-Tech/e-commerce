@@ -14,6 +14,8 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto'
 import { join } from 'node:path'
 import { createMerchantAuth } from '../../../packages/auth/src/index'
+import { encryptCustomerPhone } from '../../../packages/core/src/customers/phone-crypto'
+import { encryptSecret } from '../../../packages/core/src/secrets'
 import { createDb } from '../../../packages/db/src/client'
 import { procedureAt } from '../../../packages/api/src/mcp/action-catalogue'
 import { appRouter } from '../../../packages/api/src/routers/_app'
@@ -29,11 +31,33 @@ const { BatchHandlerPlugin } = await from('@orpc/server/plugins')
 ;(await from('evlog')).initLogger({ enabled: false })
 const postgres = (await import(Bun.resolveSync('postgres', join(API_DIR, '../db')))).default
 
+// SETTINGS_SECRET (customer phones): as the TS test/dev setup has it (its public development
+// default when unset; never printed), and a previous key so the rotation path is checked.
+// API_RS_BIN: start api-rs here with the same keys (else it must already run with them).
+process.env.SETTINGS_SECRET ||= 'dev-only-settings-secret'
+process.env.SETTINGS_SECRET_PREVIOUS ||= 'api-rs-parity-previous-key-0123456789'
 const APP_URL = process.env.PARITY_DB ?? 'postgres://app:app@localhost:5432/commerce_apirs'
 const OWNER_URL =
   process.env.PARITY_OWNER_DB ?? 'postgres://postgres:postgres@localhost:5432/commerce_apirs'
 const RS = process.env.API_RS ?? 'http://127.0.0.1:4640'
+// `settingsSecret()` validates the whole env: give it this run's URLs (nothing connects to Redis).
+process.env.DATABASE_URL ||= APP_URL
+process.env.DATABASE_URL_OWNER ||= OWNER_URL
+process.env.REDIS_URL ||= 'redis://127.0.0.1:6379'
 const SECRET = process.env.AUTH_SECRET ?? 'api-rs-parity-secret-0123456789abcdef'
+
+let rsProc: ReturnType<typeof Bun.spawn> | null = null
+if (process.env.API_RS_BIN) {
+  rsProc = Bun.spawn([process.env.API_RS_BIN], {
+    env: { ...process.env, DATABASE_URL: APP_URL, AUTH_SECRET: SECRET, PORT: new URL(RS).port || '4640' },
+    stdout: 'ignore',
+    stderr: 'inherit',
+  })
+  for (let i = 0; i < 50; i++) {
+    if (await fetch(`${RS}/healthz`).then((r) => r.ok).catch(() => false)) break
+    await Bun.sleep(100)
+  }
+}
 
 const db = createDb(APP_URL)
 const owner = postgres(OWNER_URL, { max: 2 })
@@ -294,6 +318,7 @@ async function main() {
   for (const who of [...people.slice(1), noOrg, anon, forged])
     for (const p of guardPaths) await compare(`${p} [${who.label}]`, p, p.endsWith('.list') ? {} : undefined, who)
 
+  await customerChecks(ownerWho, storeId)
   await batchChecks(ownerWho, anon, anOrder?.id as string)
 
   // The local working DB gets reads only (PARITY_SKIP_WRITES=1); writes run on the copy.
@@ -305,6 +330,76 @@ async function main() {
   for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  ${r.ok ? '' : r.note}`)
   console.log(`\n${results.length - failed.length}/${results.length} match`)
   process.exitCode = failed.length ? 1 : 0
+}
+
+/** Fixture customers with every kind of stored phone, then customers.list / get compared. */
+async function customerChecks(who: Who, storeId: string) {
+  const secret = process.env.SETTINGS_SECRET as string
+  const prev = process.env.SETTINGS_SECRET_PREVIOUS as string
+  const v2 = encryptCustomerPhone('+91 98765 43210', secret)
+  const old = encryptCustomerPhone('9811122233', prev)
+  const v1 = encryptSecret('9000000001', secret).replace(/^v2\.[0-9a-f]{8}\./, 'v1.')
+  const wrong = encryptCustomerPhone('9000000002', 'some-other-key')
+  const rows: [string, string | null, string | null, string, string | null][] = [
+    ['Parity Asha', v2.cipher, v2.index, 'MH', '27AAAAA0000A1Z5'],
+    ['Parity Old Key', old.cipher, old.index, 'DL', null],
+    ['parity v1', v1, null, 'mh', null],
+    ['Parity Wrong', wrong.cipher, wrong.index, 'KA', ' '],
+    ['Parity Plain', '98100 00000', null, 'TN', null],
+    ['Parity None', null, null, 'GJ', null],
+  ]
+  const ids: string[] = []
+  for (const [i, [name, phone, index, state, gstin]] of rows.entries()) {
+    const [r] = await owner`insert into customer (id, store_id, name, email, phone, phone_index, default_address, tags, gstin, accepts_sms, created_at)
+      values (gen_random_uuid(), ${storeId}, ${name}, ${`p${i}@parity.test`}, ${phone}, ${index},
+        ${owner.json({ city: `City ${i}`, stateCode: state })}, ${['parity-cust', i % 2 ? 'odd' : 'even']}, ${gstin}, ${i % 2 === 0},
+        now() - ${`${i} days`}::interval) returning id`
+    ids.push(r?.id as string)
+  }
+  cleanup.push(() => owner`delete from customer where id = any(${ids})`)
+  const cases: [string, unknown][] = [
+    ['default', {}],
+    ['page 2 of 5', { page: 2, perPage: 5 }],
+    ['fixtures', { tag: 'parity-cust' }],
+    ['ids', { ids }],
+    ['ids empty', { ids: [] }],
+    ['search name', { search: 'parity' }],
+    ['search phone digits', { search: '98765-43210' }],
+    ['search phone full (match)', { search: '+91-98765-43210' }],
+    ['search phone old key (no match)', { search: '9811122233' }],
+    ['search short digits', { search: '987' }],
+    ['search like chars', { search: '%_' }],
+    ['segment new', { segment: 'new' }],
+    ['segment returning', { segment: 'returning' }],
+    ['segment subscribed', { segment: 'subscribed' }],
+    ['state', { stateCode: 'mh' }],
+    ['states', { stateCodes: ['MH', 'dl'] }],
+    ['tags any', { tags: ['odd', 'vip'] }],
+    ['business', { business: true }],
+    ['not business', { business: false, tag: 'parity-cust' }],
+    ['spent range', { minSpentPaise: 0, maxSpentPaise: 100000000 }],
+    ['orders range', { minOrders: 1, maxOrders: 50 }],
+    ['marketing + sms + whatsapp', { acceptsMarketing: false, acceptsSms: true, acceptsWhatsapp: false }],
+    ['created', { createdFrom: '2026-01-01T00:00:00Z', createdTo: '2027-12-31T00:00:00.000Z' }],
+    ['last order', { lastOrderFrom: '2026-01-01T00:00:00Z', lastOrderTo: '2027-01-01T00:00:00Z' }],
+    ['sort name', { sort: 'name' }],
+    ['sort orders', { sort: 'orders' }],
+    ['sort spent', { sort: 'spent' }],
+    ['bad input (falls back)', { stateCode: 'MAH' }],
+    ['bad input huge spend (falls back)', { minSpentPaise: 1.5 }],
+  ]
+  for (const [label, input] of cases) await compare(`customers.list ${label}`, 'customers.list', input, who)
+  // The phones really were decrypted (not both sides null): v2, previous key, v1, wrong key, plain.
+  const seen = await rsCall('customers.list', { ids, sort: 'name' }, who)
+  const phones = Object.fromEntries(
+    ((seen as { body?: { json?: { items?: { name: string; phone: string | null }[] } } }).body?.json?.items ?? []).map(
+      (c) => [c.name, c.phone],
+    ),
+  )
+  const want = { 'Parity Asha': '+91 98765 43210', 'Parity Old Key': '9811122233', 'parity v1': '9000000001', 'Parity Wrong': null, 'Parity Plain': '98100 00000', 'Parity None': null }
+  const d = firstDiff(canon(want), canon(phones))
+  results.push({ name: 'customers.list phones decrypted (v2, previous key, v1, wrong key, plain)', ok: !d, note: d ?? '' })
+  return ids
 }
 
 type BatchItem = { index: number; status?: number; headers?: Record<string, string>; body: unknown }
@@ -490,4 +585,5 @@ try {
   for (const fn of cleanup.reverse()) await fn().catch((e) => console.error('cleanup', e))
   await owner.end()
   await db.$client.end()
+  rsProc?.kill()
 }

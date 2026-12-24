@@ -122,7 +122,7 @@ pub struct Filters {
 }
 
 /// `new Date(iso)`: milliseconds kept, the rest dropped.
-fn js_date(s: &str) -> Option<DateTime<Utc>> {
+pub fn js_date(s: &str) -> Option<DateTime<Utc>> {
     let d = DateTime::parse_from_rfc3339(s)
         .ok()
         .or_else(|| DateTime::parse_from_rfc3339(&s.replace('Z', ":00Z")).ok())?
