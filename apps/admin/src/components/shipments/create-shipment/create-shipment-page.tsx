@@ -5,13 +5,12 @@ import { Button } from '@commerce/ui/shadcn/button'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import ChoiceField from '@/components/apps/gst-invoices/choice-field'
 import DataCard from '@/components/layout/data-card'
 import PageHeader from '@/components/layout/page-header'
 import ProoflyDetailPage from '@/components/layout/proofly-detail-page'
 import EditOrderContactDialog from '@/components/orders/edit-order-contact-dialog'
 import type { OrderDetail } from '@/components/orders/order-detail-types'
-import TrackingFields, {
+import {
   EMPTY_TRACKING,
   type TrackingDraft,
   trackingPayload,
@@ -37,6 +36,7 @@ import {
   type ShipmentDraft,
 } from './flow-state'
 import { insuredRows } from './insured-rows'
+import ManualShipBox from './manual-ship-box'
 import NoPickupLocationAlert, { missingPickupLocation } from './no-pickup-location-alert'
 import PackageCard from './package-card'
 import ParcelSerialsCard from './parcel-serials-card'
@@ -53,9 +53,6 @@ import { useShipmentScan } from './use-shipment-scan'
 import { useSplitPlan } from './use-split-plan'
 
 type Wallets = Awaited<ReturnType<typeof api.shipments.wallets>>
-
-/** "None: my own courier" in the courier app picker (a select item cannot have an empty value). */
-const NO_PANEL = 'none'
 
 type CreateShipmentPageProps = {
   orderId: string
@@ -443,25 +440,15 @@ export default function CreateShipmentPage({
               parcel={parsed}
             >
               {manual ? (
-                <div className="flex flex-col gap-3 rounded-lg border border-primary bg-primary-soft p-4">
-                  <p className="font-medium text-ink-strong">{content.courier.manual}</p>
-                  {draft.couriers.length > 0 ? (
-                    <ChoiceField
-                      id="panel-courier"
-                      label={content.courier.panelLabel}
-                      value={panel ?? NO_PANEL}
-                      options={[
-                        { value: NO_PANEL, label: content.courier.panelNone },
-                        ...draft.couriers.map((c) => ({ value: c.id, label: c.label })),
-                      ]}
-                      onChange={(v) => setPanel(v === NO_PANEL ? null : v)}
-                    />
-                  ) : null}
-                  <TrackingFields value={tracking} onChange={setTracking} />
-                  <Button className="self-end" loading={busy} onClick={() => void handleBook()}>
-                    {content.review.saveManual}
-                  </Button>
-                </div>
+                <ManualShipBox
+                  couriers={draft.couriers}
+                  panel={panel}
+                  onPanel={setPanel}
+                  tracking={tracking}
+                  onTracking={setTracking}
+                  busy={busy}
+                  onSave={() => void handleBook()}
+                />
               ) : null}
             </CourierDrawer>
           </>
