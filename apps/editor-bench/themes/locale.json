@@ -1,0 +1,4 @@
+{
+  "general": { "search": "Search", "cart": "Cart", "view_all": "View all" },
+  "products": { "product": { "sale": "Sale", "from": "From" } }
+}

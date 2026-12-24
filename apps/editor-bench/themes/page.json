@@ -1,0 +1,8 @@
+[
+  { "id": "header", "type": "header" },
+  { "id": "hero", "type": "hero" },
+  { "id": "new-arrivals", "type": "product-grid" },
+  { "id": "collections", "type": "collection-list" },
+  { "id": "why", "type": "rich-text" },
+  { "id": "footer", "type": "footer" }
+]

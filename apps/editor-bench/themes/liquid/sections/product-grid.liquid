@@ -1,0 +1,47 @@
+<section class="grid-sec" style="background:{{ section.settings.background }}">
+  <div class="sec-head">
+    <h2>{{ section.settings.heading | escape }}</h2>
+    {%- if section.settings.show_view_all %}
+    <a href="/collections/all">{{ 'general.view_all' | t }}</a>
+    {%- endif %}
+  </div>
+  <div class="grid" style="--cols:{{ section.settings.columns }}">
+    {%- for product in products limit: section.settings.limit %}
+    {%- render 'product-card', product: product, settings: section.settings, index: forloop.index %}
+    {%- endfor %}
+  </div>
+</section>
+
+{% stylesheet %}
+.grid-sec { padding: 3rem 2rem; }
+.sec-head { display: flex; justify-content: space-between; align-items: baseline; }
+.grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
+.card { border-radius: 0.75rem; overflow: hidden; border: 0.0625rem solid #e4e4e7; }
+.card-media { position: relative; display: block; aspect-ratio: 1; background: #fafafa; }
+.card-media img { width: 100%; height: 100%; object-fit: cover; }
+.badge { position: absolute; top: 0.5rem; left: 0.5rem; font-size: 0.75rem; font-weight: 600; padding: 0.125rem 0.5rem; border-radius: 1rem; }
+.badge--solid { background: #dc2626; color: #fff; } .badge--outline { border: 0.0625rem solid #dc2626; color: #dc2626; background: #fff; } .badge--soft { background: #fee2e2; color: #991b1b; }
+.card-body { padding: 0.75rem; }
+.card-vendor { margin: 0; font-size: 0.75rem; color: #71717a; text-transform: uppercase; }
+.card-title { display: block; color: #18181b; text-decoration: none; font-weight: 500; margin: 0.25rem 0; }
+.card-price { margin: 0; } .compare { color: #a1a1aa; margin-left: 0.5rem; }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Product grid",
+  "settings": [
+    { "id": "heading", "type": "text", "label": "Heading", "default": "New arrivals" },
+    { "id": "limit", "type": "range", "label": "Products to show", "default": 12, "min": 1, "max": 12 },
+    { "id": "columns", "type": "range", "label": "Columns", "default": 4, "min": 1, "max": 6 },
+    { "id": "show_vendor", "type": "checkbox", "label": "Show brand", "default": true },
+    { "id": "show_compare", "type": "checkbox", "label": "Show compare-at price", "default": true },
+    { "id": "show_badge", "type": "checkbox", "label": "Show sale badge", "default": true },
+    { "id": "show_view_all", "type": "checkbox", "label": "Show View all", "default": true },
+    { "id": "badge_style", "type": "select", "label": "Badge style", "default": "solid", "options": [
+      { "value": "solid", "label": "solid" }, { "value": "outline", "label": "outline" }, { "value": "soft", "label": "soft" } ] },
+    { "id": "card_color", "type": "color", "label": "Card colour", "default": "#ffffff" },
+    { "id": "background", "type": "color", "label": "Background", "default": "#f4f4f5" }
+  ]
+}
+{% endschema %}

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Editor bench: Liquid vs MiniJinja</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">Editor bench</div>
+  <nav class="tabs" role="tablist">
+    <a href="/liquid" data-engine="liquid" role="tab">Liquid</a>
+    <a href="/jinja" data-engine="jinja" role="tab">MiniJinja</a>
+  </nav>
+  <div class="timing" id="timing" aria-live="polite">
+    <span class="metric"><b id="t-render">–</b><small>server render</small></span>
+    <span class="metric"><b id="t-rtt">–</b><small>round trip</small></span>
+    <span class="metric"><b id="t-size">–</b><small>HTML</small></span>
+    <span class="metric muted"><b id="t-other">–</b><small id="t-other-label">other engine</small></span>
+    <span class="pill" id="t-match">–</span>
+  </div>
+  <button class="btn primary" id="bench-open" type="button">Benchmark</button>
+</header>
+<main class="layout">
+  <aside class="side">
+    <section class="card">
+      <h2>Sections</h2>
+      <ul class="sections" id="sections"></ul>
+    </section>
+    <section class="card" id="settings-card">
+      <h2 id="settings-title">Settings</h2>
+      <form id="settings" autocomplete="off"></form>
+    </section>
+    <details class="card code">
+      <summary>Section code (<span id="code-name"></span>)</summary>
+      <pre id="code"></pre>
+    </details>
+  </aside>
+  <section class="canvas">
+    <iframe id="preview" title="Preview"></iframe>
+  </section>
+</main>
+<dialog id="bench">
+  <div class="bench-head">
+    <h2>Benchmark (server, release build)</h2>
+    <label>Renders per test <input id="bench-n" type="number" value="1000" min="20" max="20000" step="100"></label>
+    <button class="btn primary" id="bench-run" type="button">Run</button>
+    <button class="btn" id="bench-close" type="button">Close</button>
+  </div>
+  <p class="hint">Each test runs both engines on the same page and data. Warm-up rounds are not counted. Numbers are the median (p95 in brackets).</p>
+  <div id="bench-out"><p class="hint">Press Run. 1000 renders take a few seconds.</p></div>
+</dialog>
+<script src="/app.js"></script>
+</body>
+</html>

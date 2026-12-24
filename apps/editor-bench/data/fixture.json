@@ -1,0 +1,219 @@
+{
+ "store": {
+  "name": "Waimers"
+ },
+ "products": [
+  {
+   "handle": "yuki-aim-x-demon1-large",
+   "title": "Yuki Aim - MECHA Glass Mousepad",
+   "vendor": "Yuki Aim",
+   "type": "Mouse Pad",
+   "price": 1199900,
+   "compare_at_price": 1499900,
+   "variants": 1,
+   "image": {
+    "src": "https://cdn.shopify.com/s/files/1/0676/0824/8486/files/GLASS_MAIN.webp?v=1764025751",
+    "alt": "Yuki Aim - MECHA Glass Mousepad",
+    "width": null,
+    "height": null
+   }
+  },
+  {
+   "handle": "yuki-aim-x-demon1-glass-70",
+   "title": "Yuki Aim x Demon1 - Large Cloth Mousepad Limited",
+   "vendor": "Yuki Aim",
+   "type": "Mouse Pad",
+   "price": 549900,
+   "compare_at_price": 649900,
+   "variants": 1,
+   "image": {
+    "src": "https://cdn.shopify.com/s/files/1/0676/0824/8486/files/glass-hero-2.webp?v=1764025068",
+    "alt": "Yuki Aim x Demon1 - Large Cloth Mousepad Limited",
+    "width": null,
+    "height": null
+   }
+  },
+  {
+   "handle": "yuki-aim-x-demon1-glass",
+   "title": "Yuki Aim x Demon1 - Glass Mousepad Limited",
+   "vendor": "Yuki Aim",
+   "type": "Mouse Pad",
+   "price": 1249900,
+   "compare_at_price": 1499900,
+   "variants": 1,
+   "image": {
+    "src": "https://cdn.shopify.com/s/files/1/0676/0824/8486/files/glass-hero-2.webp?v=1764025068",
+    "alt": "Yuki Aim x Demon1 - Glass Mousepad Limited",
+    "width": null,
+    "height": null
+   }
+  },
+  {
+   "handle": "yuki-aim-monokuro-large",
+   "title": "Yuki Aim - Monokuro Large Cloth Mousepad",
+   "vendor": "Yuki Aim",
+   "type": "Mouse Pad",
+   "price": 549900,
+   "compare_at_price": 649900,
+   "variants": 1,
+   "image": {
+    "src": "https://cdn.shopify.com/s/files/1/0676/0824/8486/files/Cloth-0.png?v=1769754089",
+    "alt": "Yuki Aim - Monokuro Large Cloth Mousepad",
+    "width": null,
+    "height": null
+   }
+  },
+  {
+   "handle": "yuki-aim-monokuro-glass",
+   "title": "Yuki Aim - Monokuro Glass Mousepad",
+   "vendor": "Yuki Aim",
+   "type": "Mouse Pad",
+   "price": 1249900,
+   "compare_at_price": 1399900,
+   "variants": 1,
+   "image": {
+    "src": "https://cdn.shopify.com/s/files/1/0676/0824/8486/files/Glass-0.png?v=1769754241",
+    "alt": "Yuki Aim - Monokuro Glass Mousepad",
+    "width": null,
+    "height": null
+   }
+  },
+  {
+   "handle": "yuki-aim-mecha-glass-mousepad-copy",
+   "title": "Yuki Aim - MECHA Large Cloth Mousepad",
+   "vendor": "Yuki Aim",
+   "type": "Mouse Pad",
+   "price": 549900,
+   "compare_at_price": 649900,
+   "variants": 2,
+   "image": {
+    "src": "https://cdn.shopify.com/s/files/1/0676/0824/8486/files/GLASS_MAIN.webp?v=1764025751",
+    "alt": "Yuki Aim - MECHA Large Cloth Mousepad",
+    "width": null,
+    "height": null
+   }
+  },
+  {
+   "handle": "wraith-ace-series-ravenfall",
+   "title": "Wraith Ace Series [Ravenfall] Limited Edition Poron Mousepad",
+   "vendor": "Wraith",
+   "type": "Mouse Pad",
+   "price": 449900,
+   "compare_at_price": null,
+   "variants": 6,
+   "image": {
+    "src": "https://cdn.shopify.com/s/files/1/0676/0824/8486/files/48x48_siralama_99aaa6eb-5f9d-406f-a019-92dbcd7025b4.webp?v=1787263809",
+    "alt": "Wraith Ace Series [Ravenfall] Limited Edition Poron Mousepad",
+    "width": null,
+    "height": null
+   }
+  },
+  {
+   "handle": "wlmouse-meow-gaming-mouse",
+   "title": "WLMOUSE Meow² Gaming Mouse Pad",
+   "vendor": "WLMOUSE",
+   "type": "Mouse Pad",
+   "price": 0,
+   "compare_at_price": null,
+   "variants": 1,
+   "image": {
+    "src": "https://cdn.shopify.com/s/files/1/0676/0824/8486/files/2_939f53bb-82f8-4b68-bbf1-71a0a1956101_1.webp?v=1778835646",
+    "alt": "WLMOUSE Meow² Gaming Mouse Pad",
+    "width": null,
+    "height": null
+   }
+  },
+  {
+   "handle": "wlmouse-ma-gic-gaming",
+   "title": "WLMOUSE MA-GIC Gaming Mouse Pad",
+   "vendor": "WLMOUSE",
+   "type": "Mouse Pad",
+   "price": 399900,
+   "compare_at_price": 499900,
+   "variants": 1,
+   "image": {
+    "src": "https://cdn.shopify.com/s/files/1/0676/0824/8486/files/e57405535be48f7def820d24cf5f888f.webp?v=1778836123",
+    "alt": "WLMOUSE MA-GIC Gaming Mouse Pad",
+    "width": null,
+    "height": null
+   }
+  },
+  {
+   "handle": "wlmouse-chunhua-gaming-mouse-pad",
+   "title": "WLMOUSE CHUNHUA Gaming Mouse Pad",
+   "vendor": "WLMOUSE",
+   "type": "Mouse Pad",
+   "price": 399900,
+   "compare_at_price": 499900,
+   "variants": 4,
+   "image": {
+    "src": "https://cdn.shopify.com/s/files/1/0676/0824/8486/files/2-pink.webp?v=1778836269",
+    "alt": "WLMOUSE CHUNHUA Gaming Mouse Pad",
+    "width": null,
+    "height": null
+   }
+  },
+  {
+   "handle": "wl-qisha-mousepad-speed",
+   "title": "WL QISHA 七殺 Mousepad",
+   "vendor": "WLMOUSE",
+   "type": "Mouse Pad",
+   "price": 399900,
+   "compare_at_price": 499900,
+   "variants": 1,
+   "image": {
+    "src": "https://cdn.shopify.com/s/files/1/0676/0824/8486/files/QISHA1.webp?v=1778836550",
+    "alt": "WL QISHA 七殺 Mousepad",
+    "width": null,
+    "height": null
+   }
+  },
+  {
+   "handle": "vantage-calamity-glass-pad",
+   "title": "Vantage Calamity Glass Pad (PRE-ORDER)",
+   "vendor": "Vantage",
+   "type": "Mouse Pad",
+   "price": 699900,
+   "compare_at_price": 749900,
+   "variants": 1,
+   "image": {
+    "src": "https://cdn.shopify.com/s/files/1/0676/0824/8486/files/9f2478d4642b36ddb945426047c4048c.jpg?v=1766383890",
+    "alt": "Vantage Calamity Glass Pad (PRE-ORDER)",
+    "width": null,
+    "height": null
+   }
+  }
+ ],
+ "collections": [
+  {
+   "handle": "best-sellers",
+   "title": "Best sellers",
+   "image": ""
+  },
+  {
+   "handle": "talongames",
+   "title": "Talongames",
+   "image": ""
+  },
+  {
+   "handle": "premium",
+   "title": "Premium picks",
+   "image": ""
+  },
+  {
+   "handle": "glasspads",
+   "title": "Glasspads",
+   "image": ""
+  },
+  {
+   "handle": "mousepads",
+   "title": "Mousepads",
+   "image": ""
+  },
+  {
+   "handle": "pulsar",
+   "title": "Pulsar",
+   "image": ""
+  }
+ ]
+}
