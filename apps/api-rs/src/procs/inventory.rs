@@ -223,13 +223,17 @@ fn base_where(s: &mut Sql, q: &InvQuery, low: i32) -> String {
 
 const ROW_COLS: &str = r#""variant"."id", "product"."id", "product"."title", "variant"."title", "variant"."sku", "variant"."hidden_on_store", "variant"."media_id", "variant"."cost_paise", coalesce("inventory_level"."on_hand", 0), coalesce("inventory_level"."reserved", 0), coalesce("inventory_level"."incoming", 0)"#;
 
-/// `imagesFor` + the row shape.
-async fn rows_out(ctx: &Ctx<'_>, found: &[tokio_postgres::Row]) -> R<Vec<V>> {
+/// `imagesFor`: each media id's url, and each product's cover (gallery position 0), for rows
+/// given as (product id, variant media id).
+pub(super) async fn image_maps(
+    ctx: &Ctx<'_>,
+    rows: &[(uuid::Uuid, Option<uuid::Uuid>)],
+) -> R<(std::collections::HashMap<uuid::Uuid, String>, std::collections::HashMap<uuid::Uuid, String>)> {
     use std::collections::HashMap;
     let mut by_media: HashMap<uuid::Uuid, String> = HashMap::new();
     let mut covers: HashMap<uuid::Uuid, String> = HashMap::new();
-    if !found.is_empty() {
-        let media: Vec<uuid::Uuid> = found.iter().filter_map(|r| r.get::<_, Option<uuid::Uuid>>(6)).collect();
+    if !rows.is_empty() {
+        let media: Vec<uuid::Uuid> = rows.iter().filter_map(|r| r.1).collect();
         if !media.is_empty() {
             let ps: Vec<String> = (1..=media.len()).map(|k| format!("${k}")).collect();
             let refs: Vec<&(dyn tokio_postgres::types::ToSql + Sync)> = media.iter().map(|m| m as _).collect();
@@ -243,10 +247,9 @@ async fn rows_out(ctx: &Ctx<'_>, found: &[tokio_postgres::Row]) -> R<Vec<V>> {
             }
         }
         let mut products: Vec<uuid::Uuid> = Vec::new();
-        for r in found {
-            let p: uuid::Uuid = r.get(1);
-            if !products.contains(&p) {
-                products.push(p);
+        for r in rows {
+            if !products.contains(&r.0) {
+                products.push(r.0);
             }
         }
         let ps: Vec<String> = (1..=products.len()).map(|k| format!("${k}")).collect();
@@ -269,6 +272,13 @@ async fn rows_out(ctx: &Ctx<'_>, found: &[tokio_postgres::Row]) -> R<Vec<V>> {
             covers.insert(r.get(0), r.get(1));
         }
     }
+    Ok((by_media, covers))
+}
+
+/// `imagesFor` + the row shape.
+async fn rows_out(ctx: &Ctx<'_>, found: &[tokio_postgres::Row]) -> R<Vec<V>> {
+    let keys: Vec<(uuid::Uuid, Option<uuid::Uuid>)> = found.iter().map(|r| (r.get(1), r.get(6))).collect();
+    let (by_media, covers) = image_maps(ctx, &keys).await?;
     Ok(found
         .iter()
         .map(|r| {

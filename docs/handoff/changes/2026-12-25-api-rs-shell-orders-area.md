@@ -25,8 +25,14 @@ Branch `rust-move` only (not dev or main). Nothing calls api-rs unless `API_RS_U
   email marketing consent through the consent writer (history + privacy trail). Checked by a
   new tool, `apps/api-rs/tools/write_parity.ts`: TS writes on one throwaway copy of
   `commerce_apirs`, Rust on another, rows and answers compared, both copies dropped (34/34).
-- Parity `apps/api-rs/tools/parity.ts`: full run 1566/1566 on the `commerce_apirs` copy; every
+- More reads in Rust (late 25 Dec): the product page's Stock history and Sales cards, its
+  collections, the variant and product pickers (`products.searchVariants`, `products.pick`),
+  `inventory.history`, `inventory.searchVariants`, `inventory.findByCode` (merchant app scan),
+  `store.origin` and `store.getGeneral`. 75 procedures in all.
+- Parity `apps/api-rs/tools/parity.ts`: full run 1661/1661 on the `commerce_apirs` copy; every
   fixture removed after (checked with `tools/dbcheck.ts`).
+- TS bug filed: #1914, `shipments.productRecharges` (product page warning) is classed as a
+  change, so every product page view writes an activity row. Left on TS.
 - TS bug filed: #1913, `products.update` with a handle another product has crashes with a 500
   that shows the failed SQL. api-rs hands that case to TS.
 - TS bug filed: #1912, `analytics.checkoutDropOff` is classed as a change, so every view writes

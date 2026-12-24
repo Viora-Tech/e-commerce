@@ -253,7 +253,7 @@ const VARIANT_COLS: &[(&str, &str)] = &[
 ];
 
 /// core `itemLabel`: the product title alone for a "Default Title" variant.
-fn item_label(product_title: &str, variant_title: &str) -> String {
+pub(super) fn item_label(product_title: &str, variant_title: &str) -> String {
     let t = js_trim(variant_title).to_ascii_lowercase();
     if t.is_empty() || t == "default" || t == "default title" {
         product_title.to_string()

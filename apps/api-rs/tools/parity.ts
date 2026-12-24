@@ -2262,6 +2262,177 @@ extraSections.reportBuilders = async (who, storeId, people) => {
   for (const p of people.slice(1)) await compare(`analytics.report sales-by-product [${p.label}]`, 'analytics.report', { slug: 'sales-by-product' }, p, tiesInKeyOrder('sales-by-product'))
 }
 
+/**
+ * Product page and picker reads: products.adjustments / sales / searchVariants / pick,
+ * collections.forProduct, inventory.history / searchVariants. Fixtures: stock movements on two
+ * variants (with and without a location, distinct times), a processed and a pending refund on
+ * one order of the best-selling product, a discount on another. All removed after.
+ */
+extraSections.productReads = async (who, storeId, people) => {
+  const [top] = await owner`select v.product_id from order_line l join variant v on v.id = l.variant_id join "order" o on o.id = l.order_id
+    where o.store_id = ${storeId} group by v.product_id order by count(*) desc, v.product_id limit 1`
+  const pid = top?.product_id as string
+  const vs = await owner`select id from variant where product_id = ${pid} order by position limit 2`
+  const prods = await owner`select id from product where store_id = ${storeId} order by created_at, id`
+  const [loc] = await owner`select id from location where store_id = ${storeId} order by is_default desc, id limit 1`
+  // Stock movements (the copy has three).
+  const adj: string[] = []
+  const base = Date.now() - 5 * 86_400_000
+  const moves: [number, number, string, string | null, boolean][] = [
+    [0, 5, 'received', 'PO 12', true],
+    [0, -1, 'sale', null, false],
+    [1, 3, 'correction', 'recount', true],
+    [1, -2, 'damaged', null, false],
+    [0, 10, 'import', null, true],
+  ]
+  for (const [k, [vi, delta, reason, note, atLoc]] of moves.entries()) {
+    const v = vs[Math.min(vi, vs.length - 1)]?.id
+    const [r] = await owner`insert into inventory_adjustment (id, store_id, variant_id, delta, reason, note, location_id, actor_name, created_at)
+      values (gen_random_uuid(), ${storeId}, ${v}, ${delta}, ${reason}, ${note}, ${atLoc ? loc?.id : null}, ${k % 2 ? 'Parity Staff' : null}, ${new Date(base + k * 3_600_000)}) returning id`
+    adj.push(r?.id as string)
+  }
+  cleanup.push(() => owner`delete from inventory_adjustment where id = any(${adj})`)
+  // Refunds and a discount on the product's orders (recent ones, inside the 90 days).
+  const ords = await owner`select distinct o.id, o.discount_paise, o.updated_at::text as up, p.id as payment_id from "order" o join order_line l on l.order_id = o.id join variant v on v.id = l.variant_id
+    left join lateral (select id from payment where order_id = o.id limit 1) p on true
+    where v.product_id = ${pid} and o.placed_at > now() - interval '80 days' order by o.id limit 3`
+  const refunds: string[] = []
+  if (ords[0]?.payment_id) {
+    for (const [amount, status] of [[150000, 'processed'], [99900, 'pending'], [5000, 'manual']] as const) {
+      const [r] = await owner`insert into refund (id, store_id, order_id, payment_id, amount_paise, status) values (gen_random_uuid(), ${storeId}, ${ords[0].id}, ${ords[0].payment_id}, ${amount}, ${status}) returning id`
+      refunds.push(r?.id as string)
+    }
+  }
+  cleanup.push(() => owner`delete from refund where id = any(${refunds})`)
+  if (ords[1]) {
+    cleanup.push(() =>
+      owner.begin(async (q) => {
+        await q`set local session_replication_role = replica`
+        await q`update "order" set discount_paise = ${ords[1].discount_paise}, updated_at = (${ords[1].up}::text)::timestamptz where id = ${ords[1].id}`
+      }),
+    )
+    await owner`update "order" set discount_paise = 123457 where id = ${ords[1].id}`
+  }
+
+  const fromNow = (j: unknown) => (j && typeof j === 'object' && 'from' in j ? { ...(j as object), from: '<now - 90 days>' } : j)
+  for (const p of [pid, ...prods.slice(0, 6).map((r) => r.id as string)]) {
+    await compare(`products.sales ${p.slice(-6)}`, 'products.sales', { productId: p }, who, fromNow)
+    await compare(`products.adjustments ${p.slice(-6)}`, 'products.adjustments', { productId: p }, who)
+    await compare(`collections.forProduct ${p.slice(-6)}`, 'collections.forProduct', { productId: p }, who)
+  }
+  await compare('products.sales unknown', 'products.sales', { productId: '01a291d0-7db4-7741-8351-91fff6736828' }, who, fromNow)
+  await compare('products.adjustments limit 2', 'products.adjustments', { productId: pid, limit: 2 }, who)
+  await compare('products.adjustments limit 0 (falls back)', 'products.adjustments', { productId: pid, limit: 0 }, who)
+  await compare('products.sales bad id (falls back)', 'products.sales', { productId: 'x' }, who)
+  for (const v of vs) {
+    await compare(`inventory.history ${v.id.slice(-6)}`, 'inventory.history', { variantId: v.id }, who)
+    await compare(`inventory.history ${v.id.slice(-6)} at location`, 'inventory.history', { variantId: v.id, locationId: loc?.id }, who)
+  }
+  await compare('inventory.history unknown location', 'inventory.history', { variantId: vs[0]?.id, locationId: '01a291d0-7db4-7741-8351-91fff6736828' }, who)
+
+  const searches: [string, unknown][] = [
+    ['empty', {}],
+    ['pad', { search: 'pad' }],
+    ['pad limit 3', { search: ' pad ', limit: 3 }],
+    ['blank', { search: '   ' }],
+    ['sku', { search: 'WMR-' }],
+    ['wildcard', { search: '%a_' }],
+    ['ids', { ids: vs.map((v) => v.id) }],
+    ['ids + search', { ids: vs.map((v) => v.id), search: 'zzz' }],
+    ['ids empty', { ids: [] }],
+    ['limit 50', { limit: 50 }],
+    ['limit 51 (falls back)', { limit: 51 }],
+  ]
+  for (const [label, input] of searches) await compare(`products.searchVariants ${label}`, 'products.searchVariants', input, who)
+  await compare('products.searchVariants no input (falls back)', 'products.searchVariants', undefined, who)
+
+  const [coll] = await owner`select collection_id from collection_product where product_id = ${pid} limit 1`
+  const [ptype] = await owner`select product_type from product where id = ${pid}`
+  const picks: [string, unknown][] = [
+    ['empty', {}],
+    ['search', { search: 'pad' }],
+    ['search sku', { search: 'wmr-' }],
+    ['page 2', { limit: 5, offset: 5 }],
+    ['offset 0', { offset: 0, limit: 3 }],
+    ['collection', { collectionId: coll?.collection_id }],
+    ['type', { productType: ` ${ptype?.product_type ?? 'Mousepad'} ` }],
+    ['blank type', { productType: '  ' }],
+    ['active', { status: 'active' }],
+    ['archived', { status: 'archived' }],
+    ['ids', { ids: prods.slice(0, 4).map((r) => r.id) }],
+    ['variant ids', { variantIds: vs.map((v) => v.id) }],
+    ['ids + variant ids + status', { ids: [prods[5]?.id], variantIds: vs.map((v) => v.id), status: 'active' }],
+    ['all filters', { search: 'a', collectionId: coll?.collection_id, status: 'active', limit: 2 }],
+    ['bad status (falls back)', { status: 'gone' }],
+  ]
+  for (const [label, input] of picks) await compare(`products.pick ${label}`, 'products.pick', input, who)
+
+  const inv: [string, unknown][] = [
+    ['empty', {}],
+    ['pad', { search: 'pad' }],
+    ['location', { locationId: loc?.id }],
+    ['location + search', { locationId: loc?.id, search: 'glass', limit: 5 }],
+    ['unknown location', { locationId: '01a291d0-7db4-7741-8351-91fff6736828', limit: 3 }],
+    ['limit 50', { limit: 50 }],
+  ]
+  for (const [label, input] of inv) await compare(`inventory.searchVariants ${label}`, 'inventory.searchVariants', input, who)
+
+  // inventory.findByCode, with one variant made a bundle of two others for the call.
+  const codes = await owner`select v.id, v.sku from variant v join product p on p.id = v.product_id where p.store_id = ${storeId} and v.sku is not null and v.archived_at is null and p.status <> 'archived' order by v.sku limit 3`
+  const [bundle, c1, c2] = codes
+  const comps: string[] = []
+  if (bundle && c1 && c2) {
+    for (const [c, q] of [[c1, 2], [c2, 1], [null, 3]] as const) {
+      const [r] = await owner`insert into variant_component (id, store_id, variant_id, component_variant_id, quantity) values (gen_random_uuid(), ${storeId}, ${bundle.id}, ${c?.id ?? null}, ${q}) returning id`
+      comps.push(r?.id as string)
+    }
+  }
+  cleanup.push(() => owner`delete from variant_component where id = any(${comps})`)
+  for (const [label, code] of [
+    ['bundle sku', bundle?.sku],
+    ['sku upper + spaces', ` ${String(c1?.sku ?? '').toUpperCase()} `],
+    ['unknown', 'NO-SUCH-CODE'],
+  ] as const)
+    await compare(`inventory.findByCode ${label}`, 'inventory.findByCode', { code }, who)
+  await compare('inventory.findByCode blank (falls back)', 'inventory.findByCode', { code: '  ' }, who)
+
+  for (const p of people.slice(1)) {
+    await compare(`products.sales [${p.label}]`, 'products.sales', { productId: pid }, p, fromNow)
+    await compare(`products.adjustments [${p.label}]`, 'products.adjustments', { productId: pid }, p)
+    await compare(`inventory.searchVariants [${p.label}]`, 'inventory.searchVariants', {}, p)
+    await compare(`products.pick [${p.label}]`, 'products.pick', {}, p)
+  }
+}
+
+/** store.origin and store.getGeneral, with address blobs the form schema takes and refuses. */
+extraSections.storeReads = async (who, storeId, people) => {
+  await compare('store.origin', 'store.origin', undefined, who)
+  await compare('store.getGeneral', 'store.getGeneral', undefined, who)
+  const [st] = await owner`select address::text as address, contact_phone, money_format from store where id = ${storeId}`
+  cleanup.push(() => owner`update store set address = (${st?.address}::text)::jsonb, contact_phone = ${st?.contact_phone}, money_format = ${st?.money_format} where id = ${storeId}`)
+  const blobs: [string, unknown][] = [
+    ['full', { line1: ' Plot 4 ', line2: '', city: 'Sonipat', state: 'Haryana', pincode: ' 131001 ', country: 'IN', showInEmails: false, extra: 'x' }],
+    ['partial', { city: 'Delhi' }],
+    ['bad pincode', { city: 'Delhi', pincode: '012345' }],
+    ['long country', { country: 'IND' }],
+    ['null field', { line1: null }],
+    ['number field', { line1: 5 }],
+    ['show not bool', { showInEmails: 'yes' }],
+    ['array', [1, 2]],
+    ['string', 'Plot 4'],
+  ]
+  for (const [label, blob] of blobs) {
+    await owner`update store set address = ${owner.json(blob as never)} where id = ${storeId}`
+    await compare(`store.getGeneral address ${label}`, 'store.getGeneral', undefined, who)
+  }
+  await owner`update store set address = null, contact_phone = null, money_format = null where id = ${storeId}`
+  await compare('store.getGeneral blanks', 'store.getGeneral', undefined, who)
+  for (const p of people.slice(1)) {
+    await compare(`store.getGeneral [${p.label}]`, 'store.getGeneral', undefined, p)
+    await compare(`store.origin [${p.label}]`, 'store.origin', undefined, p)
+  }
+}
+
 try {
   await main()
 } finally {

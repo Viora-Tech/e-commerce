@@ -128,7 +128,9 @@ Night of 24 Dec, new sections (run alone with `PARITY_ONLY=<name>`):
 | `reportBuilders` | 191/191 | `analytics.report`: all 36 reports x 4 ranges (compare previous/year/none, today) on real data, then fixtures (UTM channels, discount uses, RTO/delivered/in-transit shipments on two couriers, monthly expenses, costs on three selling variants for profit and payback), admin and staff. Rows tied on the sort column are compared in key order: TS's order for ties follows the query plan |
 | `segments` | 6/6 | `customers.segments` |
 | `orderGet` | 143/143 | now also 8 split-parcel orders (Ship together, pre-order and short stock, customer told, one shipped, different couriers) and 8 foreign-currency payments (settled, actual fee with/without GST, rate card, COD, failed) |
-| full run, `commerce_apirs` | **1566/1566** | everything, DB the same after (with the new report, part-shipping, foreign-payment and segment cases, and two refused-GSTIN cases) |
+| `productReads` | 79/79 | `products.adjustments/sales/searchVariants/pick`, `collections.forProduct`, `inventory.history/searchVariants/findByCode`; fixtures: stock movements, refunds + a discount, a bundle |
+| `storeReads` | 18/18 | `store.origin`, `store.getGeneral` with 10 address blobs |
+| full run, `commerce_apirs` | **1661/1661** | everything, DB the same after (with the new report, part-shipping, foreign-payment and segment cases, two refused-GSTIN cases, product and store reads) |
 | `write_parity.ts` (two copies) | **34/34** | the simple writes below, TS on one copy and Rust on another, rows of every touched table + answers compared, other tables fingerprinted, both copies dropped |
 
 Simple writes, 25 Dec (`tools/write_parity.ts`): `CREATE DATABASE … TEMPLATE commerce_apirs`
@@ -210,12 +212,18 @@ products; they run on the copy only).
    shipping in `part_shipping.rs`, foreign payments via `profit.rs` `payment_received`).
    `analytics.checkoutDropOff`
    waits on issue #1912 (TS logs it as a change, so every view writes an activity row).
+2b. Done 25 Dec (late): product page and picker reads (`products.adjustments`, `products.sales`,
+   `products.searchVariants`, `products.pick`, `collections.forProduct`), `inventory.history`,
+   `inventory.searchVariants`, `inventory.findByCode`, `store.origin`, `store.getGeneral`
+   (`product_reads.rs`, `store_reads.rs`). Left on TS on purpose: `shipments.productRecharges`
+   (TS logs every view as a change, #1914), `store.current` (needs the whole theme schema,
+   `parseTheme`), `searchConsole.product` (Google API).
 3. Done 25 Dec: simple writes (automatic-collection re-sync, handle change with redirects and
    menus, GSTIN check, consent writer), checked on two DB copies by `tools/write_parity.ts`.
 5. Tier 4 money writes: not started; shadow mode first (TS and Rust on fresh fixtures, rows compared).
 6. Production: Dockerfile + health, deploy wiring (owner decision), `API_RS_PATHS` rollout.
 
-Honest estimate (24 Dec): 36 of 1,350 procedures (65 on 25 Dec, with all 36 Analytics reports inside `analytics.report`) are in Rust, but they are the ones the busiest pages
+Honest estimate (24 Dec): 36 of 1,350 procedures (75 on 25 Dec, with all 36 Analytics reports inside `analytics.report`) are in Rust, but they are the ones the busiest pages
 (Home, Orders list and page, Products list and page, Customers, Inventory) call first. The
 remaining Tier 1 reads (85 of 117) at today's pace of 5–10 a working day with parity: about 2 weeks;
 Tier 2 reads (374, mostly small settings/app reads) a further 3–5 weeks, faster where they are

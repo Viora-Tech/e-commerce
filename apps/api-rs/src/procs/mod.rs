@@ -34,6 +34,8 @@ mod zodish;
 mod writes;
 mod collection_sync;
 mod handle_change;
+mod product_reads;
+mod store_reads;
 
 use crate::rpc::{Out, RpcError, V};
 use crate::Ctx;
@@ -125,6 +127,16 @@ pub const PORTED: &[(&str, Spec)] = &[
     ("orders.setTags", write("orders.write")),
     ("customers.update", write("customers.write")),
     ("products.update", write("products.write")),
+    ("products.adjustments", read("inventory.read")),
+    ("products.sales", read("orders.read")),
+    ("products.searchVariants", read("products.read")),
+    ("products.pick", read("products.read")),
+    ("collections.forProduct", read("products.read")),
+    ("inventory.history", read("inventory.read")),
+    ("inventory.searchVariants", read("products.read")),
+    ("inventory.findByCode", read("inventory.read")),
+    ("store.origin", Spec { required: None, write: false }),
+    ("store.getGeneral", read("settings.read")),
 ];
 
 pub fn spec(path: &str) -> Option<Spec> {
@@ -198,6 +210,16 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
         "orders.setTags" => writes::set_order_tags(ctx, In::new(input)).await,
         "customers.update" => edits::update_customer(ctx, In::new(input)).await,
         "products.update" => edits::update_product(ctx, In::new(input)).await,
+        "products.adjustments" => product_reads::adjustments(ctx, In::new(input)).await,
+        "products.sales" => product_reads::sales(ctx, In::new(input)).await,
+        "products.searchVariants" => product_reads::search_variants(ctx, In::new(input)).await,
+        "products.pick" => product_reads::pick(ctx, In::new(input)).await,
+        "collections.forProduct" => product_reads::collections_for_product(ctx, In::new(input)).await,
+        "inventory.history" => product_reads::history(ctx, In::new(input)).await,
+        "inventory.searchVariants" => product_reads::inventory_search(ctx, In::new(input)).await,
+        "inventory.findByCode" => product_reads::find_by_code(ctx, In::new(input)).await,
+        "store.origin" => store_reads::origin(ctx, In::new(input)).await,
+        "store.getGeneral" => store_reads::general(ctx, In::new(input)).await,
         _ => return Out::Fallback("not ported".into()),
     };
     match r {
