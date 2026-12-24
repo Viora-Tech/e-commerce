@@ -7,6 +7,7 @@ use super::engine::Engine;
 use super::error::{Error, Result};
 use super::value::*;
 use std::any::Any;
+use std::cell::Cell;
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 use std::time::Instant;
@@ -34,6 +35,14 @@ pub struct Context<'e> {
     /// Font handles `font_face`/`font_url` asked for, first use first (TS `LiquidRuntime.fonts`);
     /// the layout loads them.
     pub fonts: Vec<String>,
+    /// The render read the `customer` global (TS `onCustomer`, `renderGlobals` in render.ts): its
+    /// output depends on who is signed in. Set when a template's root lookup reaches the globals
+    /// for `customer` (a scope variable of that name does not count, like LiquidJS `findScope`).
+    pub customer_read: Cell<bool>,
+    /// The render read the `cart` global (storefront `traceCartReads`): its output depends on the
+    /// shopper's cart. Marked on the root lookup, so a bare `{% if cart %}` counts too (TS marks
+    /// only property reads: Rust errs towards not caching).
+    pub cart_read: Cell<bool>,
     /// The section renderer's callbacks for `section`, `sections`, `content_for` and app blocks
     /// (`tags/sections.rs`); `None` prints nothing for them, like TS with no hooks in `_rt`.
     pub hooks: Option<Arc<dyn super::tags::sections::LiquidHooks>>,
@@ -60,8 +69,15 @@ impl<'e> Context<'e> {
             runtime: None,
             clock_read: false,
             fonts: Vec::new(),
+            customer_read: Cell::new(false),
+            cart_read: Cell::new(false),
             hooks: None,
         }
+    }
+
+    /// Caps this render's time at `at` (the page budget: `min(renderMs, pageMs left)`).
+    pub fn set_deadline(&mut self, at: Instant) {
+        self.deadline = Some(at);
     }
 
     /// A nested render's context (a static section or theme block inside this render): new
@@ -80,6 +96,8 @@ impl<'e> Context<'e> {
     pub fn absorb(&mut self, child: Context<'_>) {
         self.stub_hits.extend(child.stub_hits);
         self.clock_read |= child.clock_read;
+        self.customer_read.set(self.customer_read.get() | child.customer_read.get());
+        self.cart_read.set(self.cart_read.get() | child.cart_read.get());
         for f in child.fonts {
             if !self.fonts.contains(&f) {
                 self.fonts.push(f);
@@ -169,6 +187,11 @@ impl<'e> Context<'e> {
         }
         if let Some(v) = self.environments.get(name) {
             return v.clone();
+        }
+        match name {
+            "customer" => self.customer_read.set(true),
+            "cart" => self.cart_read.set(true),
+            _ => {}
         }
         match &self.globals {
             Value::Object(g) => match g.get(name) {

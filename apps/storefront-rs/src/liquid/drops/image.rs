@@ -126,6 +126,20 @@ impl ImageDrop {
         }))
     }
 
+    /// An image whose Liquid `id` is already known (a drop rebuilt from page data that printed it).
+    pub fn with_id(image: ImageData, id: Value) -> Self {
+        let d = ImageDrop::new(image);
+        let inner = Arc::try_unwrap(d.0).unwrap_or_else(|a| ImageInner {
+            src: a.src.clone(),
+            alt: a.alt.clone(),
+            width: a.width,
+            height: a.height,
+            id: a.id.clone(),
+            sized: a.sized.clone(),
+        });
+        ImageDrop(Arc::new(ImageInner { id, ..inner }))
+    }
+
     /// `imageDrop`: null without a URL.
     pub fn value_or_null(image: Option<ImageData>) -> Value {
         match image {

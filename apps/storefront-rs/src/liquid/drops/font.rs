@@ -5,7 +5,7 @@ use crate::liquid::value::{Drop, Value};
 use std::any::Any;
 use std::sync::Arc;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct FontDrop {
     pub family: String,
     pub fallback_families: String,

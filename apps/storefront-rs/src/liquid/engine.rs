@@ -97,6 +97,10 @@ pub struct Rendered {
     pub clock_read: bool,
     /// Theme fonts the render asked for (`font_face`/`font_url`), by handle, first use first.
     pub fonts: Vec<String>,
+    /// The render read the `customer` global (TS `onCustomer`).
+    pub customer_read: bool,
+    /// The render read the `cart` global.
+    pub cart_read: bool,
 }
 
 pub struct Engine {
@@ -249,7 +253,14 @@ impl Engine {
         ctx.runtime = runtime;
         let mut out = Emitter::new(self.limits.output_chars);
         render_nodes(&tpl.nodes, &mut ctx, &mut out)?;
-        Ok(Rendered { html: out.buf, stub_hits: ctx.stub_hits, clock_read: ctx.clock_read, fonts: ctx.fonts })
+        Ok(Rendered {
+            html: out.buf,
+            customer_read: ctx.customer_read.get(),
+            cart_read: ctx.cart_read.get(),
+            stub_hits: ctx.stub_hits,
+            clock_read: ctx.clock_read,
+            fonts: ctx.fonts,
+        })
     }
 
     /// Parse and render in one go (tests, small strings).

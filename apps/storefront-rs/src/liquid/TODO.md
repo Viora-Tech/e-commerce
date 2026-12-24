@@ -28,17 +28,27 @@ theme corpus and by `tools/liquid_parity/structural.ts` (real TS section path, 1
   as the `PartialSource`, engine + parsed templates per version), `store.rs` (`theme_import` +
   `theme_file` rows, drafts), `app_blocks.rs` (slots, placeholder, imported app embeds),
   `render.rs` (`PageRender`: section object/blocks, wrapper, section ids, Puck placement, static
-  sections, theme blocks, app blocks, layout markers and split). Left for the page layer:
-  `SettingValues` for resource settings (image, product, collection, menu, colour, font, video
-  drops), multi-pass data loading (`renderUntilComplete`), the page time budget (`pageMs`), and
-  `honest_srcsets` on the outermost render (`srcset.rs`).
+  sections, theme blocks, app blocks, layout markers and split).
+- **Page pipeline: done (24 Dec, helper E)**: `settings.rs` (`DataSettingValues`: every resource
+  setting type as TS `liquidSettingValue`, over a `SettingData` with the `LazyData` contract;
+  `theme_settings_value` for the global `settings`), `passes.rs` (`render_until_complete`,
+  5 passes + a last one; `RenderBudget`, 6 s per page; `RenderTrace` with `keepable`/`servable`/
+  `ttl`), `PageRender::render_section_complete` / `render_layout_complete`, `honest_srcsets` on
+  every outermost render, page fonts as `FontDrop`s + `google_fonts_href`, `customer`/`cart` reads
+  traced on the root lookup. `lazy_data.rs` plugs in the page data: `LazySettingData` over
+  `LazyData`, `CacheFill` (`DataCache` + `Tx`) as `PassData`. Tests: `theme/page_tests.rs`.
+  Left: `renderThemeCards` (`theme-cards.ts`) is not ported.
 - **Drops**: TS passes lazy objects (`drops.ts`, `resource-drops.ts`, `customer-drops.ts`,
   `custom-drops.ts`: product, collection, image, video, colour, font, customer, metafields). Rust
   has the `value::Drop` trait; colour, font, image, video and file drops are ported
-  (`drops/`); product, collection, customer and metafield drops are not. Page data must build them.
-- **Clock and customer reads**: `filter-values.ts:48` `noteClockRead`, `render.ts` `onCustomer`
-  (marks a page uncacheable). `date` sets `Rendered::clock_read` for `'now'`/`'today'`;
-  customer reads are not reported yet.
+  (`drops/`); product, collection, customer and metafield drops are not. Until they are,
+  `theme/lazy_data.rs` `JsonDrops` turns `pages::data::drops` parity JSON into Liquid values
+  (images and videos back as drops), with two gaps: `product.collections` and
+  `collection.products` are handles, and nothing is lazy. Swap in real drops through
+  `ResourceDrops`. A real drop should implement `Drop::identity` (record id) so `==` matches TS.
+- **Clock, customer and cart reads: done**: `Rendered`/`RenderOut` carry `clock_read`,
+  `customer_read`, `cart_read`; `PageRender::trace()` sums a page (`RenderTrace::keepable`, `ttl`).
+  Cart reads are marked on the root lookup (TS marks property reads): Rust caches a little less.
 - **`layout`**: parsed as a no-op (TS `NoopTag`, `engine.ts:390`); the layout wrapper is applied by
   the page renderer in TS, same plan for Rust.
 

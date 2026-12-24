@@ -5,16 +5,26 @@
 use crate::liquid::context::Context;
 use crate::liquid::drops::font::{as_font, split_handle, FontDrop};
 use crate::liquid::engine::Engine;
+use crate::liquid::error::{Error, Result};
 use crate::liquid::filters::koomerce::ks;
 use crate::liquid::filters::math::js_round;
 use crate::liquid::value::{num_to_string, str_to_number, Value};
 
-fn record(ctx: &mut Context, font: &Value) {
+/// Notes a non-system theme font for the layout. Like TS `runtimeOf(this).fonts.set(..)`, a
+/// render without a runtime fails here (and only here: a system font or a non-font is ignored
+/// before the runtime is asked for).
+fn record(ctx: &mut Context, font: &Value) -> Result<()> {
     if let Some(f) = as_font(font) {
-        if !f.system && !ctx.fonts.iter().any(|h| *h == f.handle) {
-            ctx.fonts.push(f.handle.clone());
+        if !f.system {
+            if ctx.runtime.is_none() {
+                return Err(Error::render("Liquid render without a runtime"));
+            }
+            if !ctx.fonts.iter().any(|h| *h == f.handle) {
+                ctx.fonts.push(f.handle.clone());
+            }
         }
     }
+    Ok(())
 }
 
 /// `/^[+-]\d+$/`.
@@ -54,11 +64,11 @@ fn font_modify(font: Value, attr: &str, value: &str) -> Value {
 
 pub fn register(e: &mut Engine) {
     e.register_filter("font_face", |ctx, v, _| {
-        record(ctx, &v);
+        record(ctx, &v)?;
         Ok(Value::from(""))
     });
     e.register_filter("font_url", |ctx, v, _| {
-        record(ctx, &v);
+        record(ctx, &v)?;
         Ok(Value::from(""))
     });
     e.register_filter("font_modify", |_, v, a| Ok(font_modify(v, &ks(&a.js(0)), &ks(&a.js(1)))));
@@ -69,7 +79,9 @@ mod tests {
     use crate::liquid::drops::color::ColorDrop;
     use crate::liquid::drops::font::FontDrop;
     use crate::liquid::engine::Engine;
+    use crate::liquid::runtime::ThemeRuntime;
     use crate::liquid::value::{Obj, Value};
+    use std::sync::Arc;
 
     /// Expected lines are the TS engine's output for the same template (bun, 24 Dec 2026).
     #[test]
@@ -91,8 +103,11 @@ mod tests {
             let mut env = Obj::new();
             env.insert("f", FontDrop::new(handle).value());
             env.insert("c", ColorDrop::new("#11223380").value());
-            let r = e.render(&tpl, env, Value::from(Obj::new())).unwrap();
+            let rt: Arc<dyn std::any::Any + Send + Sync> = Arc::new(ThemeRuntime::default());
+            let r = e.render_with(&tpl, env.clone(), Value::from(Obj::new()), Some(rt)).unwrap();
             assert_eq!(r.html, want, "{handle}");
+            // Without a runtime a theme font fails the render, as TS `runtimeOf` throws.
+            assert_eq!(e.render(&tpl, env, Value::from(Obj::new())).is_err(), recorded, "{handle} without runtime");
             assert_eq!(r.fonts, if recorded { vec![handle.to_string()] } else { Vec::<String>::new() }, "{handle}");
         }
     }

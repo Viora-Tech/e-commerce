@@ -6,12 +6,19 @@
 //!
 //! What a page brings is a `PageRender`: the bundle and its engine, the page's globals, the
 //! request's runtime (`ThemeRuntime`, read by the filters), a `SettingValues` that turns stored
-//! resource settings (products, images, colours...) into drops, and the editor/reviews flags.
-//! Multi-pass data loading (`renderUntilComplete`) stays with the page-data layer: these functions
-//! render one pass with what the page has.
+//! resource settings (products, images, colours...) into drops (`settings::DataSettingValues`),
+//! and the editor/reviews flags. A `PageRender` is one page context: its renders share the page's
+//! time budget (`passes::RenderBudget`, 6 s), its trace (cart/customer/clock reads, failures) and
+//! the fonts they asked for. `render_section`/`render_layout` render one pass with what the page
+//! has; `render_section_complete`/`render_layout_complete` loop over the page's lazy data
+//! (`passes::render_until_complete`). Every outermost render's HTML goes through
+//! `srcset::honest_srcsets`, as TS `renderBounded` does.
 
 use super::app_blocks::{app_block_html, liquid_block_type};
 use super::bundle::{engine_for, schema_field, schema_of, EngineEntry, ThemeBundle};
+use super::passes::{render_until_complete, PassData, RenderBudget, RenderTrace};
+use crate::liquid::drops::font::FontDrop;
+use crate::liquid::srcset::honest_srcsets;
 use super::schema::{field, field_str, is_value_setting, setting_defaults, settings_list};
 use crate::liquid::context::{read_property, Context};
 use crate::liquid::engine::{render_nodes, render_to_string, Emitter};
@@ -24,7 +31,7 @@ use indexmap::IndexMap;
 use regex::Regex;
 use std::any::Any;
 use std::collections::BTreeSet;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// One stored block (`LiquidBlockInput` / `LiquidBlockItem`).
 #[derive(Clone, Default)]
@@ -338,6 +345,12 @@ pub struct PageRender {
     pub design_mode: bool,
     /// The Reviews data pass has run (`cache.judgeme()`): review slots print.
     pub reviews_ready: bool,
+    /// Render time the page has used (`ctx.budget`).
+    pub budget: RenderBudget,
+    /// What every render of this page read so far (cart, customer, clock) and whether one failed.
+    trace: Mutex<RenderTrace>,
+    /// Theme fonts any render of this page asked for (`ctx.runtime.fonts`), first use first.
+    fonts: Mutex<Vec<String>>,
 }
 
 /// One render's output and what it noted.
@@ -346,6 +359,23 @@ pub struct RenderOut {
     pub stub_hits: BTreeSet<String>,
     pub clock_read: bool,
     pub fonts: Vec<String>,
+    /// Read the `customer` global (TS `onCustomer`).
+    pub customer_read: bool,
+    /// Read the `cart` global.
+    pub cart_read: bool,
+}
+
+impl RenderOut {
+    /// This render's reads as a trace (not failed: it rendered).
+    pub fn trace(&self) -> RenderTrace {
+        RenderTrace { cart: self.cart_read, customer: self.customer_read, clock: self.clock_read, failed: false }
+    }
+}
+
+/// A section rendered with the page's data loop: its HTML (a comment if it failed) and what it read.
+pub struct SectionOut {
+    pub html: String,
+    pub trace: RenderTrace,
 }
 
 /// The hooks for one render (`withHooks`); `groups` adds the layout's group markers.
@@ -377,7 +407,32 @@ impl PageRender {
         data: Arc<dyn SettingValues>,
     ) -> PageRender {
         let entry = engine_for(&bundle);
-        PageRender { bundle, entry, globals, runtime, data, design_mode: false, reviews_ready: false }
+        PageRender {
+            bundle,
+            entry,
+            globals,
+            runtime,
+            data,
+            design_mode: false,
+            reviews_ready: false,
+            budget: RenderBudget::new(),
+            trace: Mutex::new(RenderTrace::default()),
+            fonts: Mutex::new(Vec::new()),
+        }
+    }
+
+    /// What every render of this page read so far (for the page cache: `keepable`, `ttl`).
+    pub fn trace(&self) -> RenderTrace {
+        *self.trace.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn note(&self, t: RenderTrace) {
+        self.trace.lock().unwrap_or_else(|e| e.into_inner()).merge(t);
+    }
+
+    /// Every theme font the page's renders asked for, as `FontDrop`s (TS `LiquidLayoutParts.fonts`).
+    pub fn fonts(&self) -> Vec<FontDrop> {
+        self.fonts.lock().unwrap_or_else(|e| e.into_inner()).iter().map(|h| FontDrop::new(h)).collect()
     }
 
     fn theme_settings(&self) -> &Value {
@@ -435,16 +490,44 @@ impl PageRender {
         Value::from(self.globals.clone())
     }
 
-    /// An outermost render with this page's runtime and hooks.
+    /// An outermost render with this page's runtime and hooks (`renderBounded`, not nested): held
+    /// to `min(renderMs, page time left)`, its time added to the page's, its HTML through
+    /// `honest_srcsets` once (nested renders are inside it already).
     fn render_top(self: &Arc<Self>, key: &str, source: &str, env: Obj, groups: bool) -> Result<RenderOut> {
         let tpl = self.entry.parsed(key, source)?;
         let engine = &self.entry.engine;
+        let (started, deadline) = self.budget.start(engine.limits.render_time)?;
         let mut ctx = Context::new(engine, env, self.globals_value());
+        ctx.set_deadline(deadline);
         ctx.runtime = self.runtime.clone();
         ctx.hooks = Some(Arc::new(Hooks { page: self.clone(), groups }));
         let mut out = Emitter::new(engine.limits.output_chars);
-        render_nodes(&tpl.nodes, &mut ctx, &mut out)?;
-        Ok(RenderOut { html: out.buf, stub_hits: ctx.stub_hits, clock_read: ctx.clock_read, fonts: ctx.fonts })
+        let rendered = render_nodes(&tpl.nodes, &mut ctx, &mut out);
+        self.budget.finish(started);
+        // Reads count even when the render then failed: TS calls `onClock`/`onCustomer` as they happen.
+        self.note(RenderTrace {
+            cart: ctx.cart_read.get(),
+            customer: ctx.customer_read.get(),
+            clock: ctx.clock_read,
+            failed: false,
+        });
+        {
+            let mut fonts = self.fonts.lock().unwrap_or_else(|e| e.into_inner());
+            for f in &ctx.fonts {
+                if !fonts.contains(f) {
+                    fonts.push(f.clone());
+                }
+            }
+        }
+        rendered?;
+        Ok(RenderOut {
+            html: honest_srcsets(&out.buf),
+            customer_read: ctx.customer_read.get(),
+            cart_read: ctx.cart_read.get(),
+            stub_hits: ctx.stub_hits,
+            clock_read: ctx.clock_read,
+            fonts: ctx.fonts,
+        })
     }
 
     /// One section's inner HTML (`renderLiquidSection`; the caller draws `section_wrapper`).
@@ -472,15 +555,49 @@ impl PageRender {
         self.render_top(&format!("sections/{}.liquid", section.kind), &def.source.clone(), env, false)
     }
 
-    /// `renderLiquidSection`: a missing section or one that fails renders a comment instead.
+    /// `renderLiquidSection` for one pass: a missing section or one that fails renders a comment instead.
     pub fn render_section(self: &Arc<Self>, section: &SectionInput) -> String {
         if !self.bundle.sections.contains_key(&section.kind) {
             return format!("<!-- section {} is not in this theme -->", escape_attr(&section.kind));
         }
         match self.render_section_result(section) {
             Ok(r) => r.html,
-            Err(_) => format!("<!-- section {} could not render -->", escape_attr(&section.kind)),
+            Err(_) => {
+                self.note(RenderTrace { failed: true, ..Default::default() });
+                format!("<!-- section {} could not render -->", escape_attr(&section.kind))
+            }
         }
+    }
+
+    /// `renderLiquidSection`: renders until `data` has everything the section asked for
+    /// (`renderUntilComplete`), a comment if it fails. `trace.failed` also when passes ran out
+    /// with data still missing.
+    pub async fn render_section_complete(self: &Arc<Self>, section: &SectionInput, data: &dyn PassData) -> SectionOut {
+        if !self.bundle.sections.contains_key(&section.kind) {
+            return SectionOut {
+                html: format!("<!-- section {} is not in this theme -->", escape_attr(&section.kind)),
+                trace: RenderTrace::default(),
+            };
+        }
+        let mut trace = RenderTrace::default();
+        let result = render_until_complete(data, || {
+            let r = self.render_section_result(section);
+            if let Ok(out) = &r {
+                trace.merge(out.trace());
+            }
+            r
+        })
+        .await;
+        trace.failed |= data.missing();
+        let html = match result {
+            Ok(r) => r.html,
+            Err(_) => {
+                trace.failed = true;
+                format!("<!-- section {} could not render -->", escape_attr(&section.kind))
+            }
+        };
+        self.note(RenderTrace { failed: trace.failed, ..Default::default() });
+        SectionOut { html, trace }
     }
 
     /// A static section's settings: `settings_data.json` keeps them under `sections`.
@@ -492,15 +609,40 @@ impl PageRender {
         }
     }
 
-    /// The layout rendered around markers and split into the parts around `<main>`
-    /// (`renderLiquidLayout`). A layout that fails gives empty parts.
-    pub fn render_layout(self: &Arc<Self>) -> LayoutParts {
-        let Some(layout) = self.bundle.layout.clone() else { return LayoutParts::default() };
+    fn render_layout_pass(self: &Arc<Self>, layout: &str) -> Result<RenderOut> {
         let mut env = Obj::new();
         env.insert("content_for_layout", Value::from(MARK_CONTENT));
-        match self.render_top("layout/theme.liquid", &layout, env, true) {
-            Ok(r) => split_layout(&r.html, r.fonts),
-            Err(_) => LayoutParts::default(),
+        self.render_top("layout/theme.liquid", layout, env, true)
+    }
+
+    /// The layout rendered around markers and split into the parts around `<main>`
+    /// (`renderLiquidLayout`), one pass. A layout that fails gives empty parts. `fonts` are every
+    /// font the page's renders asked for so far, the layout's last.
+    pub fn render_layout(self: &Arc<Self>) -> LayoutParts {
+        let Some(layout) = self.bundle.layout.clone() else { return LayoutParts::default() };
+        match self.render_layout_pass(&layout) {
+            Ok(r) => split_layout(&r.html, self.fonts()),
+            Err(_) => {
+                self.note(RenderTrace { failed: true, ..Default::default() });
+                LayoutParts::default()
+            }
+        }
+    }
+
+    /// `renderLiquidLayout` with the page's data loop (`renderUntilComplete`).
+    pub async fn render_layout_complete(self: &Arc<Self>, data: &dyn PassData) -> LayoutParts {
+        let Some(layout) = self.bundle.layout.clone() else { return LayoutParts::default() };
+        match render_until_complete(data, || self.render_layout_pass(&layout)).await {
+            Ok(r) => {
+                if data.missing() {
+                    self.note(RenderTrace { failed: true, ..Default::default() });
+                }
+                split_layout(&r.html, self.fonts())
+            }
+            Err(_) => {
+                self.note(RenderTrace { failed: true, ..Default::default() });
+                LayoutParts::default()
+            }
         }
     }
 }
@@ -642,8 +784,9 @@ pub struct LayoutParts {
     /// Body markup after the footer group.
     pub after_footer: String,
     pub main_attrs: IndexMap<String, String>,
-    /// Font handles the layout's `font_face`/`font_url` asked for.
-    pub fonts: Vec<String>,
+    /// Theme fonts the page's renders asked for (`font_face`/`font_url`), the layout loads them
+    /// (`google_fonts_href`).
+    pub fonts: Vec<FontDrop>,
     /// The theme's favicon (`<link rel="icon">` in its head).
     pub favicon: Option<String>,
 }
@@ -687,6 +830,35 @@ fn close_tag(html: &str, name: &str, from: usize) -> Option<usize> {
 }
 
 /// The first `<link rel="icon">` (or `shortcut icon`) in the head, as its `href`.
+/// `googleFontsHref`: a Google Fonts stylesheet for the theme's Shopify fonts (same families,
+/// served by Google); `None` when every font is a system one.
+pub fn google_fonts_href(fonts: &[FontDrop]) -> Option<String> {
+    let mut families: IndexMap<String, BTreeSet<String>> = IndexMap::new();
+    for f in fonts.iter().filter(|f| !f.system) {
+        let axis = format!("{},{}", if f.style == "italic" { 1 } else { 0 }, crate::liquid::value::num_to_string(f.weight));
+        families.entry(f.family.clone()).or_default().insert(axis);
+    }
+    if families.is_empty() {
+        return None;
+    }
+    let query: Vec<String> = families
+        .iter()
+        .map(|(family, axes)| {
+            // `[...axes].sort()`: string order, which a BTreeSet of strings already is.
+            let list: Vec<&String> = axes.iter().collect();
+            let italic = list.iter().any(|a| a.starts_with('1'));
+            let spec = if italic {
+                format!("ital,wght@{}", list.iter().map(|a| a.as_str()).collect::<Vec<_>>().join(";"))
+            } else {
+                format!("wght@{}", list.iter().map(|a| a.split(',').nth(1).unwrap_or("")).collect::<Vec<_>>().join(";"))
+            };
+            let name = crate::liquid::filters::url::encode_uri_component(family).replace("%20", "+");
+            format!("family={name}:{spec}")
+        })
+        .collect();
+    Some(format!("https://fonts.googleapis.com/css2?{}&display=swap", query.join("&")))
+}
+
 pub fn head_favicon(head: &str) -> Option<String> {
     static ICON: OnceLock<Regex> = OnceLock::new();
     let mut tag = open_tag(head, "link", 0);
@@ -760,7 +932,7 @@ fn wrapper_around(before: &str, after: &str) -> Option<(String, IndexMap<String,
 }
 
 /// Splits a rendered layout into the parts around `<main>` (the second half of `renderLiquidLayout`).
-pub fn split_layout(html: &str, fonts: Vec<String>) -> LayoutParts {
+pub fn split_layout(html: &str, fonts: Vec<FontDrop>) -> LayoutParts {
     let html_tag = open_tag(html, "html", 0);
     let head_tag = open_tag(html, "head", 0);
     let head = match &head_tag {

@@ -126,7 +126,7 @@ fn structural() {
                 );
                 o.insert("afterFooter", Value::from(p.after_footer));
                 o.insert("mainAttrs", map_json(&p.main_attrs));
-                o.insert("fonts", Value::from(Vec::<Value>::new()));
+                o.insert("fonts", Value::from(p.fonts.into_iter().map(|f| f.value()).collect::<Vec<_>>()));
                 o.insert("favicon", p.favicon.map(Value::from).unwrap_or(Value::Null));
                 (json(&Value::from(o)), json(&expected))
             }
