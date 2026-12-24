@@ -154,6 +154,31 @@ def fixtures():
         {"id": u("de-old"), "store_id": S1, "session_key": "s", "source": "search", "kind": "search", "created_at": ago(100)},
         {"id": u("de-new"), "store_id": S1, "session_key": "s", "source": "search", "kind": "search", "created_at": ago(10)},
     ]))
+    # Store credit: ledger ids must sort in write order (the app's uuidv7), so they are spelled out.
+    o = lambda n: f"00000000-0000-7000-8000-{n:012d}"
+    C1, C2, C3, C4 = u("cust-1"), u("cust-2"), u("cust-3"), u("cust-4")
+    ent = lambda n, s, c, amt, bal, kind, exp=None, target=None: {
+        "id": o(n), "store_id": s, "customer_id": c, "amount_paise": amt, "balance_after_paise": bal,
+        "kind": kind, "reason": "fixture", "expires_at": exp, "expired_entry_id": target}
+    sql.append(insert("store_credit_entry", [
+        ent(1, S1, C1, 1000, 1000, "adjustment", ago(5)),
+        ent(2, S1, C1, 500, 1500, "adjustment", ago(2)),
+        ent(3, S1, C1, 300, 1800, "refund"),
+        ent(4, S1, C1, -700, 1100, "payment"),
+        ent(5, S1, C2, 400, 400, "adjustment", ago(-5)),
+        ent(6, S1, C2, 200, 600, "adjustment", ago(40)),
+        ent(7, S1, C3, 100, 100, "adjustment", ago(10)),
+        ent(8, S1, C3, -100, 0, "expiry", None, o(7)),
+        ent(9, S1, C3, 600, 600, "adjustment", ago(1)),
+        ent(10, S2, C4, 250, 250, "adjustment", ago(3)),
+    ]))
+    sql.append(insert("customer", [{"id": c, "store_id": s} for c, s in [(C1, S1), (C2, S1), (C3, S1), (C4, S2)]]))
+    sql.append(insert("store_credit_account", [
+        {"id": u("acc-1"), "store_id": S1, "customer_id": C1, "balance_paise": 1100},
+        {"id": u("acc-2"), "store_id": S1, "customer_id": C2, "balance_paise": 600},
+        {"id": u("acc-3"), "store_id": S1, "customer_id": C3, "balance_paise": 600},
+        {"id": u("acc-4"), "store_id": S2, "customer_id": C4, "balance_paise": 250},
+    ]))
     # Fixtures skip foreign keys and triggers (replica role) so each table can be seeded alone.
     return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
 
@@ -163,6 +188,11 @@ TABLES = {
     "store-activity-prune": ["store_activity"],
     "automations-prune": ["automation_run", "automation_step_run"],
     "pixels-prune": ["pixel_event_log", "pixel_event_day", "order"],
+    # New ledger lines get app-made uuidv7 ids: compared without the id, in ledger order.
+    "store-credit-expiry": [
+        "store_credit_account",
+        ("store_credit_entry", "select store_id, customer_id, amount_paise, balance_after_paise, kind, reason, expires_at, expired_entry_id, created_at from store_credit_entry order by customer_id, id"),
+    ],
     "retention-prune": ["cart", "cart_line", "notification", "marketing_automation_run", "outbox_event", "payment_event", "shipment_webhook_event", "discovery_event"],
 }
 
@@ -176,9 +206,14 @@ TS_RE = re.compile(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?\+00")
 
 
 def dump(db, table, since=None):
+    if isinstance(table, tuple):
+        table, query = table
+    else:
+        query = f'select * from "{table}" order by 1, 2'
+
     """The table's rows; with `since`, times written during the runs (a trigger's updated_at =
     now()) read `<now>`, since the two runs happen seconds apart."""
-    text = psql(db, f"copy (select * from \"{table}\" order by 1, 2) to stdout;")
+    text = psql(db, f"copy ({query}) to stdout;")
     if since is None:
         return text
 
@@ -210,13 +245,17 @@ def main():
         rs = subprocess.run([exe, "once", sweep], env=env, capture_output=True)
         if rs.returncode:
             raise SystemExit(f"Rust {sweep} failed: {rs.stderr.decode()[-2000:]}")
+        for side, proc in (("TS", ts), ("Rust", rs)):
+            err = proc.stderr.decode().strip()
+            if err:
+                print(f"  {side} stderr: {err[-400:]}")
         ts_out = json.loads(ts.stdout.decode().strip().splitlines()[-1])
         rs_out = json.loads(rs.stdout.decode().strip().splitlines()[-1])
         same_rows, rows_compared, changed = True, 0, []
         for t in TABLES[sweep]:
             a, b = dump(DBS["ts"], t, since), dump(DBS["rs"], t, since)
             rows_compared += len(a.splitlines())
-            changed.append(f"{t} {before[t]}->{len(a.splitlines())}")
+            changed.append(f"{t if isinstance(t, str) else t[0]} {before[t]}->{len(a.splitlines())}")
             if a != b:
                 same_rows = False
                 al, bl = set(a.splitlines()), set(b.splitlines())

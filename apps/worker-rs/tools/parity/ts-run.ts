@@ -22,6 +22,8 @@ const sweeps: Record<string, () => Promise<unknown>> = {
     (await import('../../../../packages/core/src/pixels/prune.ts')).runPixelPruneJob(db, new Date(), (m) =>
       console.error(m),
     ),
+  'store-credit-expiry': async () =>
+    (await import('../../../worker/src/store-credit-expiry.ts')).createStoreCreditExpiry(db).run(),
   'retention-prune': async () =>
     (await import('../../../worker/src/retention.ts')).createRetentionPrune(db).run(),
 }

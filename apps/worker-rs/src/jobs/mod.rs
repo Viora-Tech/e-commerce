@@ -8,6 +8,7 @@ use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
 pub mod prune;
+pub mod store_credit;
 
 pub struct Ctx {
     pub pool: deadpool_postgres::Pool,
@@ -23,7 +24,7 @@ impl Ctx {
 
 /// Every sweep this build can run, by its TS sweep name.
 pub fn names() -> Vec<&'static str> {
-    vec!["api-activity-prune", "store-activity-prune", "automations-prune", "pixels-prune", "retention-prune"]
+    vec!["api-activity-prune", "store-activity-prune", "automations-prune", "pixels-prune", "retention-prune", "store-credit-expiry"]
 }
 
 pub async fn run(ctx: &Ctx, name: &str) -> anyhow::Result<Json> {
@@ -33,6 +34,7 @@ pub async fn run(ctx: &Ctx, name: &str) -> anyhow::Result<Json> {
         "automations-prune" => prune::automations(ctx).await,
         "pixels-prune" => prune::pixels(ctx).await,
         "retention-prune" => prune::retention(ctx).await,
+        "store-credit-expiry" => store_credit::run(ctx).await,
         _ => anyhow::bail!("worker-rs has no sweep {name}"),
     }
 }
