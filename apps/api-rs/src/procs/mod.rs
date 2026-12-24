@@ -18,6 +18,7 @@ mod orders_get;
 mod shipping_settings;
 mod payment_settings;
 mod shell;
+mod drafts;
 mod zodish;
 mod writes;
 
@@ -79,6 +80,11 @@ pub const PORTED: &[(&str, Spec)] = &[
     ("customers.list", read("customers.read")),
     ("customers.get", read("customers.read")),
     ("store.shell", Spec { required: None, write: false }),
+    ("orders.neighbours", read("orders.read")),
+    ("orders.draftTiles", read("drafts.read")),
+    ("orders.listDrafts", read("drafts.read")),
+    ("orders.listAbandoned", read("orders.read")),
+    ("orders.abandonedStats", read("orders.read")),
     ("orders.addNote", write("orders.write")),
     ("orders.setTags", write("orders.write")),
     ("customers.update", write("customers.write")),
@@ -124,6 +130,11 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
         "customers.list" => customers::list(ctx, In::new(input)).await,
         "customers.get" => customers::get(ctx, In::new(input)).await,
         "store.shell" => shell::shell(ctx, In::new(input)).await,
+        "orders.neighbours" => drafts::neighbours(ctx, In::new(input)).await,
+        "orders.draftTiles" => drafts::draft_tiles(ctx).await,
+        "orders.listDrafts" => drafts::list_drafts(ctx, In::new(input)).await,
+        "orders.listAbandoned" => drafts::list_abandoned(ctx, In::new(input)).await,
+        "orders.abandonedStats" => drafts::abandoned_stats(ctx, In::new(input)).await,
         "orders.addNote" => writes::add_order_note(ctx, In::new(input)).await,
         "orders.setTags" => writes::set_order_tags(ctx, In::new(input)).await,
         "customers.update" => edits::update_customer(ctx, In::new(input)).await,

@@ -1480,6 +1480,31 @@ extraSections.shell = async (who, storeId, people) => {
   await sh('[empty store, cached]', empty.who, undefined)
 }
 
+/** Orders area lists (PARITY_ONLY=ordersArea): neighbours, drafts, abandoned checkouts on real data, every role. */
+extraSections.ordersArea = async (who, storeId, people) => {
+  const all = await owner`select id from "order" where store_id = ${storeId} order by number`
+  for (const o of [all[0], all[1], all.at(-1)]) if (o) await compare(`orders.neighbours ${o.id.slice(-6)}`, 'orders.neighbours', { id: o.id }, who)
+  await compare('orders.neighbours unknown', 'orders.neighbours', { id: '01a291d0-7db4-7741-8351-91fff6736828' }, who)
+  await compare('orders.neighbours bad id (falls back)', 'orders.neighbours', { id: 'x' }, who)
+  await compare('orders.draftTiles', 'orders.draftTiles', undefined, who)
+  for (const [label, input] of [
+    ['default', {}], ['page 2', { page: 2, perPage: 3 }], ['open', { status: 'open' }], ['invoice sent', { status: 'invoice_sent' }],
+    ['checkout', { source: 'checkout' }], ['staff', { source: 'staff' }], ['search D1', { search: 'D1' }], ['search text', { search: 'ra' }],
+    ['search #6', { search: '#6' }], ['dates', { createdFrom: '2026-01-01T00:00:00Z', createdTo: '2026-12-31T00:00:00.000Z' }],
+    ['totals', { totalMinPaise: 100, totalMaxPaise: 5_000_000 }], ['bad (falls back)', { perPage: 500 }],
+  ] as [string, unknown][]) await compare(`orders.listDrafts ${label}`, 'orders.listDrafts', input, who)
+  for (const [label, input] of [
+    ['default', {}], ['90 days', { sinceDays: 90 }], ['recovered', { status: 'recovered' }], ['not recovered', { status: 'not_recovered' }],
+    ['reminder sent', { status: 'reminder_sent' }], ['search', { search: 'a' }], ['from/to', { activeFrom: '2026-01-01T00:00:00Z', activeTo: '2026-12-31T00:00:00Z' }],
+    ['value', { valueMinPaise: 1, valueMaxPaise: 10_000_000 }], ['contact both', { contact: 'both' }], ['channels', { channels: ['untracked', 'direct'] }],
+    ['page 2', { page: 2, perPage: 1 }], ['bad (falls back)', { sinceDays: 0 }],
+  ] as [string, unknown][]) await compare(`orders.listAbandoned ${label}`, 'orders.listAbandoned', input, who)
+  for (const input of [undefined, { days: 30 }, { days: 90 }]) await compare(`orders.abandonedStats ${JSON.stringify(input)}`, 'orders.abandonedStats', input, who)
+  for (const p of people.slice(1))
+    for (const path of ['orders.draftTiles', 'orders.listDrafts', 'orders.listAbandoned', 'orders.abandonedStats'])
+      await compare(`${path} [${p.label}]`, path, path.startsWith('orders.list') ? {} : undefined, p)
+}
+
 try {
   await main()
 } finally {
