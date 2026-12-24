@@ -8,6 +8,8 @@
 #![allow(dead_code)] // Settings the plain writer reads only to skip (stacked gallery, lens, ...).
 
 pub mod html;
+pub mod sanitize;
+pub mod settings;
 
 use serde::Deserialize;
 use std::collections::BTreeMap;

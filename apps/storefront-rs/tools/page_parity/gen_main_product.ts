@@ -416,6 +416,17 @@ const rich = [
   '<table><tr><td>cell</td></tr></table>',
   '<p>Line<br/>break<br />two</p>',
   '<p>Emoji 😀 and हिन्दी</p>',
+  '<p>One<p>Two</p><ul><li>a<li>b</ul><h2>Head<p>after</p>',
+  '<p><a href="">empty</a> <a href="  https://x.com/a?b=1&amp;c=2 " title="t">sp</a> <a href=relative/page>rel</a> <a href="HTTPS://UP.com">up</a> <a href="ftp://f">ftp</a></p>',
+  '<p>Stray </strong> close and </p> extra and </br> br</p>',
+  '<!-- note --><p>After comment</p><?php x ?>',
+  '<p><a href="/a" target="_blank" rel="nofollow">x</a><a target=_blank>no href</a></p>',
+  '<p><img src="relative.png" alt=""><img src="https://c.com/x.jpg" alt="" loading="eager"></p>',
+  '<p>AT&T &amp R&D 5 > 3 < 4 &#x20B9; &#169;</p>',
+  '<ol><li><p>Para in li</p></li></ol><blockquote><p>Quote <em>em</em></p></blockquote>',
+  '<p>Tab\there and\r\nCRLF lines</p>',
+  '<textarea>dropped <b>x</b></textarea><option>gone</option><p>kept</p>',
+  '<a href="https://a.com"><a href="https://b.com">nested</a></a>',
 ]
 writeFileSync(
   join(out, 'richtext-cases.json'),
