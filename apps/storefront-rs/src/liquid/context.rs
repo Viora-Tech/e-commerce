@@ -138,7 +138,10 @@ impl<'e> Context<'e> {
         match &self.globals {
             Value::Object(g) => match g.get(name) {
                 Some(v) => v.clone(),
-                None if name == "size" => Value::Num(g.len() as f64),
+                // `{{ size }}` with no such variable reads the globals object's key count
+                // (LiquidJS `readSize`); TS globals also hold `_rt`, counted by
+                // `Engine::hidden_globals`. Live themes print this (Glide's icon sizes).
+                None if name == "size" => Value::Num((g.len() + self.engine.hidden_globals) as f64),
                 None => Value::Undefined,
             },
             other => read_property(other, &Value::from(name)),

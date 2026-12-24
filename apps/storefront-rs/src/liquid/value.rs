@@ -414,7 +414,28 @@ pub fn liquid_equals(lhs: &Value, rhs: &Value) -> bool {
             _ => false,
         };
     }
+    if let (Value::Object(a), Value::Object(b)) = (&l, &r) {
+        // JavaScript compares objects by identity. Rust page data is rebuilt per request, so the
+        // same record can arrive as two copies (`variant == product.selected_variant`): equal
+        // content counts as the same object. Differs from TS only for distinct records with
+        // identical fields.
+        return Arc::ptr_eq(a, b) || deep_equal(&l, &r);
+    }
     strict_equals(&l, &r)
+}
+
+/// Same shape and values all the way down.
+pub fn deep_equal(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Object(x), Value::Object(y)) => {
+            Arc::ptr_eq(x, y)
+                || (x.len() == y.len() && x.iter().all(|(k, v)| y.get(k).map_or(false, |w| deep_equal(v, w))))
+        }
+        (Value::Array(x), Value::Array(y)) => {
+            Arc::ptr_eq(x, y) || (x.len() == y.len() && x.iter().zip(y.iter()).all(|(v, w)| deep_equal(v, w)))
+        }
+        _ => strict_equals(a, b),
+    }
 }
 
 /// JavaScript `ToPrimitive` for the relational operators.

@@ -108,6 +108,9 @@ pub struct Engine {
     /// `{% render x %}` with an unquoted name: when this returns `Some`, its HTML is printed
     /// instead of looking up a snippet (our `AppBlockRenderTag`: app blocks). TODO.md.
     pub render_value_hook: Option<Arc<RenderValueHook>>,
+    /// Keys the TypeScript engine keeps in globals that Rust does not (`_rt`): counted when a
+    /// template reads an undefined `size` (see `Context::lookup_root`). 1 for the theme engine.
+    pub hidden_globals: usize,
 }
 
 pub type RenderValueHook = dyn Fn(&mut Context, &Value) -> Option<Result<String>> + Send + Sync;
@@ -130,6 +133,7 @@ impl Engine {
             tz_offset_minutes: 0,
             tz_name: "UTC".into(),
             render_value_hook: None,
+            hidden_globals: 0,
         }
     }
 
@@ -151,6 +155,7 @@ impl Engine {
         filters::stubs::register(&mut e);
         tags::stubs::register(&mut e);
         e.partials = partials;
+        e.hidden_globals = 1;
         e
     }
 
