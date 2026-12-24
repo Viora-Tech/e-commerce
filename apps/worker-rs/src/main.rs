@@ -109,6 +109,9 @@ async fn main() -> anyhow::Result<()> {
                 custom: case.get("custom").cloned(),
                 requires: case.get("requires").and_then(Json::as_str).map(String::from),
                 resend: case.get("resend").and_then(Json::as_bool).unwrap_or(false),
+                return_id: case.get("returnId").and_then(Json::as_str).map(str::parse).transpose()?,
+                refund_id: case.get("refundId").and_then(Json::as_str).map(str::parse).transpose()?,
+                shipment_id: case.get("shipmentId").and_then(Json::as_str).map(str::parse).transpose()?,
             };
             let http = ctx.http.clone();
             let out = db::with_store(&ctx.pool, store, |tx| {

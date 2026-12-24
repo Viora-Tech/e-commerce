@@ -6,10 +6,13 @@
 //! the send from src/deliver.rs. One `notification` row per channel (upsert on order, channel,
 //! template), and channels that already sent this template are skipped unless `resend`.
 //!
+//! Also the messages with their own extra data: return and claim messages (`returnTemplateData`,
+//! `claimPageUrl`), refund issued (`refundTemplateData`), shipping update (`trackingUpdateData`,
+//! `previousWaybill`) and the COD & RTO app's confirm link (`codConfirmDelivery`).
+//!
 //! Ported subset. Everything below is refused with an error, so such a job stays on TS:
-//! - templates with their own extra data: balance asks, draft invoice, transfer requested,
-//!   shipping update, return and claim messages, refund issued, the merchant's unpaid-cancel
-//!   notice, the COD confirm link;
+//! - templates with their own extra data: balance asks, draft invoice, transfer requested, the
+//!   merchant's unpaid-cancel notice;
 //! - orders that owe a balance (deposit pre-orders, an edit that left a balance);
 //! - a UPI / bank transfer abroad with an amount (Markets presentment money);
 //! - stores with an app that adds links or files to order emails (Affiliates, GST invoices),
@@ -29,21 +32,8 @@ use uuid::Uuid;
 const IST: i64 = 330 * 60;
 const ORDER_LINK_TTL_MS: i64 = 10 * 365 * 86_400_000;
 const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const NOT_PORTED_TEMPLATES: [&str; 13] = [
-    "balance_request",
-    "balance_reminder",
-    "draft_invoice",
-    "transfer_requested",
-    "shipping_update",
-    "claim_message",
-    "refund_issued",
-    "unpaid_cancel_notice",
-    "cod_confirm",
-    "return_requested",
-    "return_received",
-    "return_approved",
-    "return_rejected",
-];
+const NOT_PORTED_TEMPLATES: [&str; 5] = ["balance_request", "balance_reminder", "draft_invoice", "transfer_requested", "unpaid_cancel_notice"];
+const COD_LINK_TTL_MS: i64 = 7 * 86_400_000;
 /// Apps whose `orderLinks` / `emailAttachments` hooks add to order emails (packages/plugin-*).
 const EMAIL_EXTRA_APPS: [&str; 2] = ["affiliates", "gst-invoices"];
 
@@ -136,15 +126,26 @@ fn truthy(s: &Option<String>) -> Option<&str> {
 
 // ---- signed links and origins ----------------------------------------------------------------
 
+/// `signOrderToken(purpose, orderId, secret, ttlMs, now)`: `<order>.<expiry ms>.<hmac>`.
+fn sign_order_token(purpose: &str, order: Uuid, secret: &str, ttl_ms: i64, now_ms: i64) -> String {
+    use base64::Engine;
+    let body = format!("{order}.{}", now_ms + ttl_ms);
+    let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("hmac key");
+    mac.update(format!("{purpose}:{body}").as_bytes());
+    let sig = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes());
+    format!("{body}.{sig}")
+}
+
 /// `thankYouUrl(orderId, number, secret, storefrontUrl, now)`.
 pub fn thank_you_url(order: Uuid, number: i32, secret: &str, storefront: &str, now_ms: i64) -> String {
-    use base64::Engine;
-    let body = format!("{order}.{}", now_ms + ORDER_LINK_TTL_MS);
-    let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("hmac key");
-    mac.update(format!("order-view:{body}").as_bytes());
-    let sig = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes());
+    let token = sign_order_token("order-view", order, secret, ORDER_LINK_TTL_MS, now_ms);
     let r = if number < 0 { format!("D{}", -(number as i64)) } else { number.to_string() };
-    format!("{}/checkout/thank-you/{r}?t={body}.{sig}", storefront.strip_suffix('/').unwrap_or(storefront))
+    format!("{}/checkout/thank-you/{r}?t={token}", storefront.strip_suffix('/').unwrap_or(storefront))
+}
+
+/// `codConfirmUrl(orderId, secret, base, now)`: `/cod/<token>` on the store's domain.
+fn cod_confirm_url(order: Uuid, secret: &str, base: &str, now_ms: i64) -> String {
+    format!("{}/cod/{}", base.strip_suffix('/').unwrap_or(base), sign_order_token("cod-confirm", order, secret, COD_LINK_TTL_MS, now_ms))
 }
 
 /// `storefrontOriginFor(tx, storeId, fallback)`.
@@ -608,6 +609,185 @@ async fn store_credit_data(tx: &Transaction<'_>, template: &str, order: Uuid, no
     Ok(Some(json!({ "change": { "kind": "used", "amountLabel": format_inr(used), "balanceLabel": format_inr(balance) } })))
 }
 
+/// `returnReasonLabel(reason)`.
+fn return_reason_label(reason: &str) -> String {
+    if let Some(custom) = reason.strip_prefix("custom:") {
+        return custom.to_string();
+    }
+    if let Some(p) = reason.strip_prefix("problem:") {
+        return match p {
+            "not_on" => "It does not turn on",
+            "clicks" => "It clicks twice or misses clicks",
+            "wireless" => "The wireless keeps dropping",
+            "other" => "Something else",
+            _ => reason,
+        }
+        .to_string();
+    }
+    match reason {
+        "damaged" => "It arrived damaged or broken",
+        "wrong_item" => "I got the wrong item",
+        "not_as_described" => "It does not match the photos or description",
+        "quality" => "The quality is not good",
+        "size" => "Wrong size",
+        "changed_mind" => "I changed my mind",
+        "other" => "Something else",
+        _ => reason,
+    }
+    .to_string()
+}
+
+/// `returnTemplateData(ctx, returnId)`: the return's own lines and details; `None` when gone.
+/// Fields TS leaves `undefined` are absent (`taxBreakdown` is removed from the order's data).
+async fn return_template_data(tx: &Transaction<'_>, id: Uuid) -> anyhow::Result<Option<Map<String, Json>>> {
+    let Some(r) = tx
+        .query_opt(
+            "select order_id, number, kind, reason, decision_note, pickup_method, pickup_waybill, refund_amount_paise, resolution from return_request where id = $1",
+            &[&id],
+        )
+        .await?
+    else {
+        return Ok(None);
+    };
+    let order: Uuid = r.get(0);
+    let lines = tx
+        .query(
+            "select l.title, l.variant_title, l.unit_price_paise, rl.quantity from return_request_line rl inner join order_line l on l.id = rl.order_line_id where rl.return_request_id = $1",
+            &[&id],
+        )
+        .await?;
+    let mut value = 0i64;
+    let mut out_lines = Vec::new();
+    for l in &lines {
+        let (title, variant, unit, qty): (Option<String>, Option<String>, i32, i32) = (l.get(0), l.get(1), l.get(2), l.get(3));
+        let line_total = qty as i64 * unit as i64;
+        value += line_total;
+        let parts: Vec<String> = [title, variant.filter(|v| v != "Default")].into_iter().flatten().filter(|s| !s.is_empty()).collect();
+        out_lines.push(json!({ "title": parts.join(" / "), "quantity": qty, "priceLabel": format_inr(line_total) }));
+    }
+    let from: Option<i32> = tx.query_opt("select number from \"order\" where id = $1", &[&order]).await?.map(|r| r.get(0));
+    let mut info = Map::new();
+    info.insert("kind".into(), json!(r.get::<_, String>(2)));
+    info.insert("label".into(), json!(format!("R-{}", r.get::<_, i32>(1))));
+    if let Some(reason) = truthy(&r.get(3)) {
+        info.insert("reasonLabel".into(), json!(return_reason_label(reason)));
+    }
+    let opt = |i: usize| r.get::<_, Option<String>>(i);
+    if let Some(v) = opt(4) {
+        info.insert("decisionNote".into(), json!(v));
+    }
+    if let Some(v) = opt(5) {
+        info.insert("pickup".into(), json!(v));
+    }
+    if let Some(v) = opt(6) {
+        info.insert("pickupWaybill".into(), json!(v));
+    }
+    if let Some(v) = r.get::<_, Option<i32>>(7) {
+        info.insert("refundLabel".into(), json!(format_inr(v as i64)));
+    }
+    match opt(8).as_deref() {
+        Some("store_credit") => {
+            info.insert("refundMethod".into(), json!("store_credit"));
+        }
+        Some("refund") => {
+            info.insert("refundMethod".into(), json!("original"));
+        }
+        _ => {}
+    }
+    if let Some(n) = from {
+        info.insert("originalOrderNumber".into(), json!(n));
+    }
+    let mut m = Map::new();
+    m.insert("lines".into(), Json::Array(out_lines));
+    m.insert("totalLabel".into(), json!(format_inr(value)));
+    m.insert("taxBreakdown".into(), Json::Null); // undefined: removed when merged
+    m.insert("returnInfo".into(), Json::Object(info));
+    Ok(Some(m))
+}
+
+/// `claimPageUrl(ctx, claimId, origin)`.
+async fn claim_page_url(tx: &Transaction<'_>, store: Uuid, claim: Uuid, origin: &str) -> anyhow::Result<Option<String>> {
+    let row = tx
+        .query_opt(
+            "select r.number, o.number from return_request r inner join \"order\" o on o.id = r.order_id where r.store_id = $1 and r.id = $2",
+            &[&store, &claim],
+        )
+        .await?;
+    Ok(row.map(|r| format!("{}/account/orders/{}/requests/{}", origin.strip_suffix('/').unwrap_or(origin), r.get::<_, i32>(1), r.get::<_, i32>(0))))
+}
+
+/// `refundTemplateData(ctx, refundId)`: `{ refund: { amountLabel, methodLabel, etaLabel? } }`.
+async fn refund_template_data(tx: &Transaction<'_>, id: Uuid) -> anyhow::Result<Option<Json>> {
+    let Some(r) = tx.query_opt("select payment_id, amount_paise, method, gift_card_id from refund where id = $1", &[&id]).await? else { return Ok(None) };
+    let payment: Uuid = r.get(0);
+    let provider: String = tx.query_opt("select provider from payment where id = $1", &[&payment]).await?.map(|p| p.get(0)).unwrap_or_default();
+    let to_balance = r.get::<_, Option<String>>(2).as_deref() == Some("store_credit") && r.get::<_, Option<Uuid>>(3).is_none();
+    let method = if to_balance {
+        "your store credit balance".to_string()
+    } else if provider == "gift_card" {
+        "your gift card".into()
+    } else if provider == "store_credit" {
+        "your store credit balance".into()
+    } else {
+        PAYMENT_LABELS.iter().find(|(k, _)| *k == provider).map(|(_, v)| v.to_string()).unwrap_or_else(|| "your original payment method".into())
+    };
+    let mut refund = Map::new();
+    refund.insert("amountLabel".into(), json!(format_inr(r.get::<_, i32>(1) as i64)));
+    refund.insert("methodLabel".into(), json!(method));
+    if !to_balance && !["gift_card", "store_credit", "cod", "manual"].contains(&provider.as_str()) {
+        refund.insert("etaLabel".into(), json!("5 to 7 working days"));
+    }
+    Ok(Some(json!({ "refund": refund })))
+}
+
+/// `trackingUpdateData(ctx, orderId, shipmentId)`: the changed shipment's details, `None` when it
+/// is gone or cancelled, or the shopper never got the shipped message.
+async fn tracking_update_data(tx: &Transaction<'_>, order: Uuid, shipment: Option<Uuid>) -> anyhow::Result<Option<Map<String, Json>>> {
+    let Some(sid) = shipment else { return Ok(None) };
+    let Some(row) = tx.query_opt("select waybill, tracking_url, carrier, provider, status from shipment where id = $1 and order_id = $2", &[&sid, &order]).await? else {
+        return Ok(None);
+    };
+    if row.get::<_, String>(4) == "cancelled" {
+        return Ok(None);
+    }
+    let told = tx.query_opt("select id from notification where order_id = $1 and template = 'order_shipped' and status = 'sent' limit 1", &[&order]).await?;
+    if told.is_none() {
+        return Ok(None);
+    }
+    let previous: Option<String> = tx
+        .query_opt("select waybill from shipment where order_id = $1 and id <> $2 order by created_at desc limit 1", &[&order, &sid])
+        .await?
+        .map(|r| r.get::<_, String>(0))
+        .filter(|w| !w.is_empty());
+    let waybill: String = row.get(0);
+    let mut m = Map::new();
+    m.insert("waybill".into(), json!(waybill));
+    if let Some(u) = row.get::<_, Option<String>>(1) {
+        m.insert("trackingUrl".into(), json!(u));
+    }
+    let carrier = row.get::<_, Option<String>>(2).map(|c| js_trim(&c).to_string()).filter(|c| !c.is_empty());
+    let provider: String = row.get(3);
+    let app_id = !provider.is_empty() && provider.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-');
+    if let Some(label) = carrier.or_else(|| (!app_id).then_some(provider)) {
+        m.insert("courierLabel".into(), json!(label));
+    }
+    if let Some(p) = previous.filter(|p| *p != waybill) {
+        m.insert("previousWaybill".into(), json!(p));
+    }
+    Ok(Some(m))
+}
+
+/// `{ ...data, ...extra }` where a JSON null in `extra` stands for a TS `undefined` (key dropped).
+fn spread(data: &mut Map<String, Json>, extra: Map<String, Json>) {
+    for (k, v) in extra {
+        if v.is_null() {
+            data.shift_remove(&k);
+        } else {
+            data.insert(k, v);
+        }
+    }
+}
+
 pub struct NotifyInput {
     pub order: Uuid,
     pub template: String,
@@ -615,12 +795,18 @@ pub struct NotifyInput {
     pub custom: Option<Json>,
     pub requires: Option<String>,
     pub resend: bool,
+    /// For return and claim messages: which return the message is about.
+    pub return_id: Option<Uuid>,
+    /// For refund_issued: which refund the message reports.
+    pub refund_id: Option<Uuid>,
+    /// For shipping_update: the shipment whose tracking changed.
+    pub shipment_id: Option<Uuid>,
 }
 
 /// `deliverNotification(ctx, { orderId, template }, opts)` for the ported templates.
 pub async fn deliver_notification(tx: &Transaction<'_>, deps: &Deps<'_>, store: Uuid, input: &NotifyInput) -> anyhow::Result<Vec<DeliveryResult>> {
     let template = input.template.as_str();
-    if NOT_PORTED_TEMPLATES.contains(&template) || template.starts_with("return_") {
+    if NOT_PORTED_TEMPLATES.contains(&template) {
         anyhow::bail!("template {template} is not ported to worker-rs");
     }
     let srow = tx.query_opt("select notifications, apps, name, contact_email from store where id = $1", &[&store]).await?;
@@ -663,12 +849,66 @@ pub async fn deliver_notification(tx: &Transaction<'_>, deps: &Deps<'_>, store: 
         "order_edited" | "order_split" if status != "open" => return Ok(vec![]),
         _ => {}
     }
+    let mut action_url: Option<String> = None;
+    let tracking = if template == "shipping_update" { tracking_update_data(tx, input.order, input.shipment_id).await? } else { None };
+    if template == "shipping_update" && tracking.is_none() {
+        return Ok(vec![]);
+    }
+    let returned = match input.return_id {
+        Some(id) => return_template_data(tx, id).await?,
+        None => None,
+    };
+    if template.starts_with("return_") && returned.is_none() {
+        return Ok(vec![]);
+    }
+    if template == "claim_message" {
+        let (Some(_), Some(id)) = (&returned, input.return_id) else { return Ok(vec![]) };
+        if let Some(origin) = &storefront {
+            if let Some(page) = claim_page_url(tx, store, id, origin).await? {
+                action_url = Some(page);
+            }
+        }
+    }
+    let refunded = match input.refund_id {
+        Some(id) => refund_template_data(tx, id).await?,
+        None => None,
+    };
+    if template == "refund_issued" && refunded.is_none() {
+        return Ok(vec![]);
+    }
     let credit = store_credit_data(tx, template, input.order, now).await?;
-    let channels = store_channels(tx, store, &store_name, notifications.as_ref(), contact).await?;
+    let mut channels = store_channels(tx, store, &store_name, notifications.as_ref(), contact).await?;
+    // `codConfirmDelivery`: the confirm link by WhatsApp when the store has it and the order a
+    // phone, email otherwise; nothing once the order no longer waits for an answer.
+    if template == "cod_confirm" {
+        let o = tx.query_opt("select status, cod_verification from \"order\" where id = $1", &[&input.order]).await?;
+        let waiting = o.as_ref().is_some_and(|o| o.get::<_, String>(0) == "open" && o.get::<_, Option<String>>(1).as_deref() == Some("pending"));
+        if !waiting {
+            return Ok(vec![]);
+        }
+        action_url = storefront.as_ref().map(|base| cod_confirm_url(input.order, secret.as_deref().unwrap_or(""), base, now_ms));
+        let phone: Vec<_> = if truthy(&built.phone).is_some() { channels.iter().filter(|c| !c.is_email()).cloned().collect() } else { vec![] };
+        channels = if phone.is_empty() { channels.into_iter().filter(|c| c.is_email()).collect() } else { phone };
+    }
     let already = tx.query("select channel, status from notification where order_id = $1 and template = $2", &[&input.order, &template]).await?;
     let mut data = built.data;
+    if let Some(u) = action_url {
+        data.insert("actionUrl".into(), json!(u));
+    }
+    if let Some(mut r) = returned {
+        if template == "return_exchanged" {
+            r = r.into_iter().filter(|(k, _)| k == "returnInfo").collect();
+        }
+        spread(&mut data, r);
+    }
+    if let Some(Json::Object(r)) = refunded {
+        spread(&mut data, r);
+    }
     if let Some(c) = credit {
         data.insert("storeCredit".into(), c);
+    }
+    if let Some(t) = tracking {
+        spread(&mut data, t);
     }
     if let Some(c) = &input.custom {
         data.insert("custom".into(), c.clone());

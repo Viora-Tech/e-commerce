@@ -117,6 +117,9 @@ async function notifyCase() {
     custom?: object
     requires?: 'email' | 'phone'
     resend?: boolean
+    returnId?: string
+    refundId?: string
+    shipmentId?: string
   }
   const platform = await fakePlatform()
   const { storeNotificationChannels } = await import('../../../../packages/core/src/sender-email/channels.ts')
@@ -129,7 +132,7 @@ async function notifyCase() {
     const channels = await storeNotificationChannels(tx, c.storeId, { registry, settingsSecret, platform })
     return deliverNotification(
       { storeId: c.storeId, tx } as never,
-      { orderId: c.orderId, template: c.template as never },
+      { orderId: c.orderId, template: c.template as never, returnId: c.returnId, refundId: c.refundId, shipmentId: c.shipmentId },
       {
         registry,
         settingsSecret,

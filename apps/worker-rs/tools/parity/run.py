@@ -233,6 +233,7 @@ def fixtures():
     sql.append(restock_fixtures())
     sql.append(outbox_fixtures())
     sql.append(rollout_fixtures())
+    sql.append(notify_extra_fixtures())
     # Fixtures skip foreign keys and triggers (replica role) so each table can be seeded alone.
     return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
 
@@ -552,6 +553,41 @@ def rollout_fixtures():
         ch("16", "10", RO2, "discount", u("ro-d-4"), {"status": "disabled"}, {"status": "active"}, ago(2)),
         ch("17", "11", RO2, "theme", u("ro-th-2d")),
         ch("18", "12", RO2, "theme", u("ro-th-2c")),
+    ]))
+    return "\n".join(sql)
+
+
+def notify_extra_fixtures():
+    """The order messages with their own data, on the notify fixtures' orders. n1 (S8): a return
+    (damaged, two lines, refund to store credit, courier pickup), an exchange, a warranty claim
+    (problem reason, merchant note), a gateway refund and a refund onto the store credit balance,
+    the shipped message already sent (so a tracking change is announced, with the old waybill).
+    COD confirm: n7 (S5, WhatsApp channel, phone) and n8 (S8, email only) wait for an answer; n9
+    already confirmed."""
+    sql = []
+    rr = lambda k, num, **kw: {"id": u(k), "store_id": S8, "order_id": u("n1"), "number": num, **kw}
+    sql.append(insert("return_request", [
+        rr("ret-1", 1, kind="return", status="requested", reason="damaged", resolution="store_credit", refund_amount_paise=429900, pickup_method="courier", pickup_waybill="RP1"),
+        rr("ret-2", 2, kind="exchange", status="approved", reason="custom:Too loud", decision_note="We will send a new one"),
+        rr("ret-3", 3, kind="warranty", status="requested", reason="problem:clicks", decision_note="Please send a video", resolution="refund"),
+    ]))
+    rl = lambda k, r, l, q: {"id": u(k), "store_id": S8, "return_request_id": u(r), "order_line_id": u(l), "quantity": q}
+    sql.append(insert("return_request_line", [rl("rl-1", "ret-1", "l1a", 1), rl("rl-2", "ret-1", "l1b", 2), rl("rl-3", "ret-2", "l1b", 1), rl("rl-4", "ret-3", "l1a", 1)]))
+    sql.append(insert("refund", [
+        {"id": u("rf-1"), "store_id": S8, "order_id": u("n1"), "payment_id": u("pay1"), "amount_paise": 50000, "status": "succeeded"},
+        {"id": u("rf-2"), "store_id": S8, "order_id": u("n1"), "payment_id": u("pay1"), "amount_paise": 12345, "status": "succeeded", "method": "store_credit"},
+    ]))
+    sql.append(insert("notification", [{"id": u("n1-shipped"), "store_id": S8, "order_id": u("n1"), "channel": "platform_email", "template": "order_shipped", "to": "asha@wrs.test", "status": "sent"}]))
+    n = iter(range(9601, 9700))
+    o = lambda k, st, **kw: {"id": u(k), "store_id": st, "number": next(n), "subtotal_paise": 100000, "total_paise": 100000, "placed_at": ago(1), "status": "open", "payment_method": "cod", **kw}
+    sql.append(insert("order", [
+        o("n7", S5, email="cod7@wrs.test", phone="9876500017", cod_verification="pending"),
+        o("n8", S8, email="cod8@wrs.test", phone="9876500018", cod_verification="pending"),
+        o("n9", S8, email="cod9@wrs.test", cod_verification="confirmed"),
+    ]))
+    sql.append(insert("order_line", [
+        {"id": u("l7"), "store_id": S5, "order_id": u("n7"), "variant_id": u("var-x"), "title": "Keycaps", "variant_title": "Blue", "quantity": 1, "unit_price_paise": 100000},
+        {"id": u("l8"), "store_id": S8, "order_id": u("n8"), "variant_id": u("var-a"), "title": "ATK A9 Mouse", "variant_title": "Blue", "quantity": 1, "unit_price_paise": 100000},
     ]))
     return "\n".join(sql)
 
@@ -974,8 +1010,22 @@ NOTIFY = {
     "notify:o12:payment_pending": (S8, {"orderId": u("n5"), "template": "payment_pending"}),
     "notify:o13:cod_pay_online": (S8, {"orderId": u("n6"), "template": "cod_pay_online"}),
     "notify:o14:out_for_delivery": (S8, {"orderId": u("n1"), "template": "out_for_delivery"}),
+    "notify:o15:return_requested": (S8, {"orderId": u("n1"), "template": "return_requested", "returnId": u("ret-1")}),
+    "notify:o16:return_approved": (S8, {"orderId": u("n1"), "template": "return_approved", "returnId": u("ret-gone")}),
+    "notify:o17:return_exchanged": (S8, {"orderId": u("n1"), "template": "return_exchanged", "returnId": u("ret-2")}),
+    "notify:o18:claim_message": (S8, {"orderId": u("n1"), "template": "claim_message", "returnId": u("ret-3")}),
+    "notify:o19:refund_issued": (S8, {"orderId": u("n1"), "template": "refund_issued", "refundId": u("rf-1")}),
+    "notify:o20:refund_issued": (S8, {"orderId": u("n1"), "template": "refund_issued", "refundId": u("rf-2"), "resend": True}),
+    "notify:o21:shipping_update": (S8, {"orderId": u("n1"), "template": "shipping_update", "shipmentId": u("sh1")}),
+    "notify:o22:shipping_update": (S6, {"orderId": u("n4"), "template": "shipping_update", "shipmentId": u("sh4")}),
+    "notify:o23:cod_confirm": (S5, {"orderId": u("n7"), "template": "cod_confirm"}),
+    "notify:o24:cod_confirm": (S8, {"orderId": u("n8"), "template": "cod_confirm"}),
+    "notify:o25:cod_confirm": (S8, {"orderId": u("n9"), "template": "cod_confirm"}),
+    "notify:o26:return_approved": (S8, {"orderId": u("n1"), "template": "return_approved", "returnId": u("ret-1")}),
 }
 ORDER_TOKEN = re.compile(r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(\d{13})\.([A-Za-z0-9_-]{43})")
+# Signed links by purpose and lifetime in years (the COD confirm link lives 7 days).
+TOKEN_PURPOSES = [("order-view", 9.9, 10.1), ("cod-confirm", 6.9 / 365, 7.1 / 365)]
 
 
 def mask_tokens(text):
@@ -986,10 +1036,12 @@ def mask_tokens(text):
 
     def one(m):
         body = f"{m.group(1)}.{m.group(2)}"
-        sig = base64.urlsafe_b64encode(hm.new(SETTINGS_SECRET.encode(), f"order-view:{body}".encode(), hashlib.sha256).digest()).decode().rstrip("=")
         years = (int(m.group(2)) / 1000 - NOW.timestamp()) / (365 * 86400)
-        ok = sig == m.group(3) and 9.9 < years < 10.1
-        return f"<order-view:{m.group(1)}>" if ok else f"<BAD TOKEN {m.group(0)}>"
+        for purpose, lo, hi in TOKEN_PURPOSES:
+            sig = base64.urlsafe_b64encode(hm.new(SETTINGS_SECRET.encode(), f"{purpose}:{body}".encode(), hashlib.sha256).digest()).decode().rstrip("=")
+            if sig == m.group(3) and lo < years < hi:
+                return f"<{purpose}:{m.group(1)}>"
+        return f"<BAD TOKEN {m.group(0)}>"
 
     return ORDER_TOKEN.sub(one, text)
 
