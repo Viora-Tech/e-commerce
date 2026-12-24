@@ -3,6 +3,12 @@ const P = (tables: string, effects: string, parity: string) => ({ tables, effect
 const R = 'read only'
 
 export const PORTED: Record<string, { tables: string; effects: string; parity: string }> = {
+  'store.shell': P('store, store_plan, app_installation, app_purchase, user, media, back_in_stock_signup, contact_message, review, invoice, invoice_settings, quantity_break_deal, discount, delivery_option, delivery_route_rule, shipment, theme, order, address, customer, fulfillment_order(+line), order_line, ai_action, inbox_conversation, store_member, draft_seen, return_request', R, 'real + 4 roles + 20 fixture states + 3 fallbacks + empty store'),
+  'orders.neighbours': P('order', R, 'first/second/last + unknown + bad id'),
+  'orders.draftTiles': P('order, notification', R, 'real + roles'),
+  'orders.listDrafts': P('order, customer, order_line, notification, payment, draft_seen', R, '12 inputs + roles'),
+  'orders.listAbandoned': P('cart, cart_line, variant, product, order', R, '12 inputs + roles'),
+  'orders.abandonedStats': P('cart, cart_line, order', R, '3 windows + roles'),
   'dashboard.summary': P('order, order_line, variant, product, inventory_level, invoice, store, customer, address (+ Redis visitor counts)', R, '4 map ranges + roles + phone app'),
   'dashboard.charts': P('order, order_line, product, refund (+ Redis visitor counts)', R, '3 ranges + bad input + roles'),
   'dashboard.analytics': P('order, order_line, refund, cart, storefront_session, imported_traffic_day', R, '10 date/compare cases'),
