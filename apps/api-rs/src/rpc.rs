@@ -3,8 +3,9 @@
 //!
 //! - request: POST body `{"json": <input>, "meta": [...]}` (GET: `?data=` the same JSON);
 //! - success: 200 `{"json": <output>, "meta": [[1, "placedAt"], [1, "items", 0, "at"]]}` where
-//!   meta type 1 marks a `Date` (ISO string with milliseconds, like `toISOString`);
-//! - error: `{"json": {"defined": false, "code", "status", "message", "data"?}, "meta": []}`
+//!   meta type 1 marks a `Date` (ISO string with milliseconds, like `toISOString`); no dates, no
+//!   `meta` key at all (like TS);
+//! - error: `{"json": {"defined": false, "code", "status", "message", "data"?}}`
 //!   with the error's HTTP status.
 //!
 //! Output values are built as [`V`], which keeps dates apart from strings so the meta list can
@@ -165,6 +166,16 @@ pub fn encode(v: &V, path: &mut Vec<Value>, meta: &mut Vec<Value>) -> Value {
     }
 }
 
+/// `{json, meta}`, with `meta` left out when empty, like `StandardRPCSerializer` (it sets an
+/// empty meta to `undefined`, which JSON drops).
+pub fn wire(json: Value, meta: Vec<Value>) -> Value {
+    if meta.is_empty() {
+        json!({ "json": json })
+    } else {
+        json!({ "json": json, "meta": meta })
+    }
+}
+
 fn respond(status: StatusCode, body: Value) -> Response {
     let mut r = Response::new(Body::from(body.to_string()));
     *r.status_mut() = status;
@@ -177,7 +188,7 @@ fn respond(status: StatusCode, body: Value) -> Response {
 pub fn ok(v: &V) -> Response {
     let mut meta = Vec::new();
     let json = encode(v, &mut Vec::new(), &mut meta);
-    respond(StatusCode::OK, json!({ "json": json, "meta": meta }))
+    respond(StatusCode::OK, wire(json, meta))
 }
 
 /// A deliberate error, shaped like an `ORPCError` the TS procedure would throw.
@@ -217,7 +228,7 @@ pub fn error(e: &RpcError) -> Response {
     }
     respond(
         StatusCode::from_u16(e.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
-        json!({ "json": body, "meta": [] }),
+        wire(body, vec![]),
     )
 }
 
@@ -244,6 +255,35 @@ pub enum Out {
 impl From<RpcError> for Out {
     fn from(e: RpcError) -> Out {
         Out::Err(e)
+    }
+}
+
+/// The answer as (status, extra headers, body) for one item of a batch response: the body is
+/// the JSON the single call would send, or the fallback text.
+pub fn parts(o: &Out) -> (u16, Vec<(&'static str, String)>, Value) {
+    match o {
+        Out::Ok(v) => {
+            let mut meta = Vec::new();
+            let json = encode(v, &mut Vec::new(), &mut meta);
+            (200, vec![], wire(json, meta))
+        }
+        Out::Err(e) => {
+            let mut body = json!({
+                "defined": false,
+                "code": e.code,
+                "status": e.status,
+                "message": e.message,
+            });
+            if let Some(d) = &e.data {
+                body["data"] = d.clone();
+            }
+            (e.status, vec![], wire(body, vec![]))
+        }
+        Out::Fallback(r) => (
+            501,
+            vec![("x-api-rs", "fallback".to_string()), ("x-api-rs-reason", r.clone())],
+            Value::String(format!("api-rs fallback: {r}")),
+        ),
     }
 }
 

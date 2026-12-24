@@ -23,6 +23,8 @@ const API_DIR = join(import.meta.dir, '../../../packages/api')
 const from = (spec: string) => import(Bun.resolveSync(spec, API_DIR))
 const { StandardRPCJsonSerializer } = await from('@orpc/client/standard')
 const { call, ORPCError } = await from('@orpc/server')
+const { RPCHandler } = await from('@orpc/server/fetch')
+const { BatchHandlerPlugin } = await from('@orpc/server/plugins')
 // One wide log event per procedure call is noise here (the API tests turn it off the same way).
 ;(await from('evlog')).initLogger({ enabled: false })
 const postgres = (await import(Bun.resolveSync('postgres', join(API_DIR, '../db')))).default
@@ -64,9 +66,10 @@ async function sessionFor(userId: string, orgId: string, label: string): Promise
   return { label, headers }
 }
 
+/** The wire body TS sends: `meta` left out when empty (StandardRPCSerializer). */
 const ser = (value: unknown) => {
   const [json, meta] = serializer.serialize(value)
-  return { json, meta }
+  return meta.length ? { json, meta } : { json }
 }
 
 async function tsCall(path: string, input: unknown, who: Who) {
@@ -80,7 +83,7 @@ async function tsCall(path: string, input: unknown, who: Who) {
     return { status: 200, body: ser(out) }
   } catch (e) {
     if (e instanceof ORPCError) {
-      return { status: e.status, body: { json: JSON.parse(JSON.stringify(e.toJSON())), meta: [] } }
+      return { status: e.status, body: { json: JSON.parse(JSON.stringify(e.toJSON())) } }
     }
     return { status: 500, body: { error: String(e) } }
   }
@@ -291,6 +294,8 @@ async function main() {
   for (const who of [...people.slice(1), noOrg, anon, forged])
     for (const p of guardPaths) await compare(`${p} [${who.label}]`, p, p.endsWith('.list') ? {} : undefined, who)
 
+  await batchChecks(ownerWho, anon, anOrder?.id as string)
+
   // The local working DB gets reads only (PARITY_SKIP_WRITES=1); writes run on the copy.
   if (!process.env.PARITY_SKIP_WRITES) await writes(ownerWho, people.find((p) => p.label === 'parity-limited') as Who, storeId)
 
@@ -301,6 +306,76 @@ async function main() {
   console.log(`\n${results.length - failed.length}/${results.length} match`)
   process.exitCode = failed.length ? 1 : 0
 }
+
+type BatchItem = { index: number; status?: number; headers?: Record<string, string>; body: unknown }
+
+/** The same batch through TS's RPCHandler + BatchHandlerPlugin and api-rs's `__batch__`. */
+async function batchSides(items: { path: string; input?: unknown; get?: boolean }[], who: Who, mode: 'buffered' | 'streaming') {
+  const body = items.map((it) => {
+    const url = `http://admin.test/api/rpc/${it.path.replaceAll('.', '/')}`
+    const payload = it.input === undefined ? {} : { json: it.input, meta: [] }
+    return it.get
+      ? { method: 'GET', url: `${url}?data=${encodeURIComponent(JSON.stringify(payload))}` }
+      : { url, body: payload }
+  })
+  const headers = { ...Object.fromEntries(who.headers), 'content-type': 'application/json', 'x-orpc-batch': mode }
+  const handler = new RPCHandler(appRouter, { plugins: [new BatchHandlerPlugin()] })
+  const req = new Request('http://admin.test/api/rpc/__batch__', { method: 'POST', headers, body: JSON.stringify(body) })
+  const { response } = await handler.handle(req, {
+    prefix: '/api/rpc',
+    context: { db, auth, headers: who.headers, notifications: { add: async () => undefined } },
+  })
+  const res = await fetch(`${RS}/api/rpc/__batch__`, { method: 'POST', headers, body: JSON.stringify(body) })
+  const read = async (r: Response): Promise<{ status: number; type: string; items: BatchItem[] }> => {
+    const type = r.headers.get('content-type') ?? ''
+    const text = await r.text()
+    const list: BatchItem[] = type.startsWith('text/event-stream')
+      ? text
+          .split('\n\n')
+          .filter((b) => b.includes('event: message'))
+          .map((b) => JSON.parse(b.split('\n').find((l) => l.startsWith('data: '))?.slice(6) ?? 'null'))
+      : JSON.parse(text)
+    return { status: r.status, type: type.split(';')[0] ?? '', items: list.sort((a, b) => a.index - b.index) }
+  }
+  return { ts: await read(response as Response), rs: await read(res) }
+}
+
+async function batchChecks(who: Who, anon: Who, orderId: string) {
+  const ported = [
+    { path: 'orders.tiles' },
+    { path: 'orders.list', input: { page: 1, perPage: 5 } },
+    { path: 'products.stats' },
+    { path: 'orders.linePeek', input: { id: orderId } },
+    { path: 'customers.tags', get: true },
+  ]
+  for (const mode of ['buffered', 'streaming'] as const) {
+    for (const [label, items, as] of [
+      ['ported reads', ported, who],
+      ['ported reads anonymous', ported, anon],
+    ] as const) {
+      const { ts, rs } = await batchSides(items, as, mode)
+      const strip = (x: { items: BatchItem[] }) => x.items.map(({ headers: _h, ...rest }) => ({ ...rest, body: normMeta(rest.body) }))
+      const d =
+        ts.status !== rs.status || ts.type !== rs.type
+          ? `outer ts=${ts.status} ${ts.type} rs=${rs.status} ${rs.type}`
+          : firstDiff(canon(strip(ts)), canon(strip(rs)))
+      results.push({ name: `batch ${mode}: ${label} (${items.length})`, ok: !d, note: d ?? '' })
+    }
+    // A mixed batch: api-rs answers the ported items and marks the others as fallbacks.
+    const mixed = [{ path: 'orders.tiles' }, { path: 'dashboard.summary' }, { path: 'orders.list', input: { perPage: 1000 } }]
+    const { ts, rs } = await batchSides(mixed, who, mode)
+    const fb = rs.items.map((i) => i.headers?.['x-api-rs'] === 'fallback')
+    const same = firstDiff(canon(normMeta(ts.items[0]?.body)), canon(normMeta(rs.items[0]?.body)))
+    results.push({
+      name: `batch ${mode}: mixed (ported + unported + refused input)`,
+      ok: !same && JSON.stringify(fb) === '[false,true,true]' && rs.items.every((i) => i.status !== undefined),
+      note: `${same ?? ''} fallbacks=${JSON.stringify(fb)}`,
+    })
+  }
+}
+
+const normMeta = (b: unknown) =>
+  b && typeof b === 'object' && 'meta' in b ? { ...(b as object), meta: sortMeta((b as { meta: unknown }).meta) } : b
 
 /** PARITY_LOAD=n: n calls of a few reads, 10 at a time, TS `call()` in-process vs api-rs over HTTP. */
 async function load(n: number, who: Who) {

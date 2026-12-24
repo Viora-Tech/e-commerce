@@ -25,6 +25,7 @@ import {
 import { ORPCError, call as orpcCall } from '@orpc/server'
 import { headers } from 'next/headers'
 import { cache } from 'react'
+import { callViaApiRs } from './api-rs/call'
 import { auth, getSession } from './auth'
 import { db, ownerDb } from './db'
 import { FORBIDDEN_DIGEST } from './forbidden'
@@ -96,6 +97,10 @@ export const serverContext = cache(async () => {
  */
 const call = (async (...args: unknown[]) => {
   try {
+    // Rust admin API (apps/api-rs): off unless API_RS_URL and API_RS_PATHS list this procedure.
+    const [procedure, input, options] = args as [object, unknown, { context?: { headers?: Headers } } | undefined]
+    const rust = await callViaApiRs(appRouter, procedure, input, options?.context?.headers)
+    if (rust) return rust.output
     return await (orpcCall as (...a: unknown[]) => Promise<unknown>)(...args)
   } catch (error) {
     if (error instanceof ORPCError && error.code === 'FORBIDDEN') {

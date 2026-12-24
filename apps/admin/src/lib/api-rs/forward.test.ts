@@ -1,61 +1,149 @@
+import { os } from '@orpc/server'
+import { RPCHandler } from '@orpc/server/fetch'
+import { BatchHandlerPlugin } from '@orpc/server/plugins'
 import { describe, expect, it } from 'vitest'
-import { apiRsEnv, procedurePath, viaApiRs } from './forward'
+import { callViaApiRs } from './call'
+import { apiRsEnv, apiRsInterceptor, procedurePath, sendBatch } from './forward'
 
 const on = apiRsEnv({ API_RS_URL: 'http://127.0.0.1:4640/', API_RS_PATHS: 'orders.list, orders.tiles' })
-const post = (path: string, body = '{"json":{}}') =>
-  new Request(`http://admin.test${path}`, {
-    method: 'POST',
-    body,
-    headers: { cookie: 'better-auth.session_token=x', 'content-type': 'application/json' },
-  })
-const reply = (status: number, header: string | null, body = '{"json":1,"meta":[]}') => {
-  const calls: { url: string; init: RequestInit }[] = []
-  const fetcher = (async (url: string, init: RequestInit) => {
-    calls.push({ url, init })
-    return new Response(body, { status, headers: header ? { 'x-api-rs': header } : {} })
-  }) as unknown as typeof fetch
-  return { calls, fetcher }
+const off = apiRsEnv({ API_RS_URL: 'http://127.0.0.1:4640' })
+
+// A tiny router standing in for appRouter: TS answers say where they came from.
+const router = {
+  orders: {
+    list: os.handler(() => ({ from: 'ts-list' })),
+    tiles: os.handler(() => ({ from: 'ts-tiles' })),
+    refund: os.handler(() => ({ from: 'ts-refund' })),
+  },
 }
 
-describe('api-rs hook', () => {
-  it('is off unless both the URL and the paths are set', async () => {
-    expect(apiRsEnv({}).url).toBeNull()
-    expect(apiRsEnv({ API_RS_URL: 'ftp://x' }).url).toBeNull()
-    const { calls, fetcher } = reply(200, '1')
-    const off = apiRsEnv({ API_RS_URL: 'http://127.0.0.1:4640' })
-    const r = await viaApiRs(post('/api/rpc/orders/list'), off, fetcher)
-    expect('request' in r).toBe(true)
-    expect(calls).toHaveLength(0)
+type Sent = { url: string; headers: Headers; body: { url: string; method: string; body: unknown }[] }
+
+/** A fake api-rs: answers each batch item with `answer(path)` (null = fallback). */
+function fakeRust(answer: (path: string) => { status?: number; body: unknown } | null) {
+  const sent: Sent[] = []
+  const fetcher = (async (url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body)) as Sent['body']
+    sent.push({ url, headers: new Headers(init.headers), body })
+    const items = body.map((it, index) => {
+      const path = new URL(it.url).pathname.replace('/api/rpc/', '').split('/').join('.')
+      const a = answer(path)
+      return a
+        ? { index, status: a.status ?? 200, body: a.body }
+        : { index, status: 501, headers: { 'x-api-rs': 'fallback' }, body: 'api-rs fallback: x' }
+    })
+    return new Response(JSON.stringify(items.reverse()), { status: 207, headers: { 'x-api-rs': '1' } })
+  }) as unknown as typeof fetch
+  return { sent, fetcher }
+}
+
+const handlerWith = (fetcher: typeof fetch, env = on) =>
+  new RPCHandler(router, { plugins: [new BatchHandlerPlugin()], rootInterceptors: [apiRsInterceptor(env, fetcher) as never] })
+
+const cookie = 'better-auth.session_token=x'
+const single = (path: string, json: unknown = {}) =>
+  new Request(`http://admin.test/api/rpc/${path}`, {
+    method: 'POST',
+    body: JSON.stringify({ json }),
+    headers: { cookie, 'content-type': 'application/json' },
+  })
+const batch = (paths: string[], mode: 'buffered' | 'streaming' = 'buffered') =>
+  new Request('http://admin.test/api/rpc/__batch__', {
+    method: 'POST',
+    body: JSON.stringify(paths.map((p) => ({ url: `http://admin.test/api/rpc/${p}`, body: { json: { p } } }))),
+    headers: { cookie, 'content-type': 'application/json', 'x-orpc-batch': mode },
   })
 
-  it('reads procedure paths and never takes the batch route', () => {
+describe('api-rs hook', () => {
+  it('reads procedure paths and never takes the batch route as a procedure', () => {
     expect(procedurePath('/api/rpc/orders/list')).toBe('orders.list')
     expect(procedurePath('/api/rpc/__batch__')).toBeNull()
     expect(procedurePath('/api/rpc/../x')).toBeNull()
     expect(procedurePath('/other/orders/list')).toBeNull()
+    expect(apiRsEnv({}).url).toBeNull()
+    expect(apiRsEnv({ API_RS_URL: 'ftp://x' }).url).toBeNull()
   })
 
-  it("uses Rust's answer, error or not, when it says x-api-rs: 1", async () => {
-    const { calls, fetcher } = reply(403, '1', '{"json":{"code":"FORBIDDEN"},"meta":[]}')
-    const r = await viaApiRs(post('/api/rpc/orders/list'), on, fetcher)
-    expect('response' in r && r.response.status).toBe(403)
-    expect(calls[0]?.url).toBe('http://127.0.0.1:4640/api/rpc/orders/list')
-    expect(new Headers(calls[0]?.init.headers).get('cookie')).toBe('better-auth.session_token=x')
+  it('is off unless both the URL and the paths are set', async () => {
+    const { sent, fetcher } = fakeRust(() => ({ body: { json: 'rust', meta: [] } }))
+    const { response } = await handlerWith(fetcher, off).handle(single('orders/list'), { prefix: '/api/rpc' })
+    expect(await response?.json()).toEqual({ json: { from: 'ts-list' } })
+    expect(sent).toHaveLength(0)
   })
 
-  it('falls back to TS with the same body on a fallback, a failure or an unlisted path', async () => {
-    for (const [status, header] of [[501, 'fallback'], [502, null]] as const) {
-      const { fetcher } = reply(status, header)
-      const r = await viaApiRs(post('/api/rpc/orders/list', '{"json":{"page":2}}'), on, fetcher)
-      expect('request' in r && (await r.request.text())).toBe('{"json":{"page":2}}')
-    }
+  it("uses Rust's answer for a single listed call, error or not, with the caller's cookie", async () => {
+    const { sent, fetcher } = fakeRust(() => ({ status: 403, body: { json: { code: 'FORBIDDEN' }, meta: [] } }))
+    const { response } = await handlerWith(fetcher).handle(single('orders/list', { page: 2 }), { prefix: '/api/rpc' })
+    expect(response?.status).toBe(403)
+    expect(await response?.json()).toEqual({ json: { code: 'FORBIDDEN' }, meta: [] })
+    expect(sent[0]?.url).toBe('http://127.0.0.1:4640/api/rpc/__batch__')
+    expect(sent[0]?.headers.get('cookie')).toBe(cookie)
+    expect(sent[0]?.headers.get('x-orpc-batch')).toBe('buffered')
+    expect(sent[0]?.body[0]?.body).toEqual({ json: { page: 2 } })
+  })
+
+  it('splits a batch: Rust answers listed items, TS the rest and the fallbacks, in one answer', async () => {
+    const { sent, fetcher } = fakeRust((p) => (p === 'orders.list' ? { body: { json: 'rust-list', meta: [] } } : null))
+    const { response } = await handlerWith(fetcher).handle(
+      batch(['orders.list', 'orders.refund', 'orders.tiles'].map((p) => p.replace('.', '/'))),
+      { prefix: '/api/rpc' },
+    )
+    expect(response?.status).toBe(207)
+    const items = ((await response?.json()) as { index: number; status?: number; body: unknown }[]).sort(
+      (a, b) => a.index - b.index,
+    )
+    expect(items.map((i) => i.body)).toEqual([
+      { json: 'rust-list', meta: [] },
+      { json: { from: 'ts-refund' } },
+      { json: { from: 'ts-tiles' } }, // Rust fell back on this one
+    ])
+    // Both listed items went to Rust in ONE request; the unlisted one never did.
+    expect(sent).toHaveLength(1)
+    expect(sent[0]?.body.map((b) => b.url)).toEqual([
+      'http://admin.test/api/rpc/orders/list',
+      'http://admin.test/api/rpc/orders/tiles',
+    ])
+  })
+
+  it('keeps the streaming batch format', async () => {
+    const { fetcher } = fakeRust(() => ({ body: { json: 'rust', meta: [] } }))
+    const { response } = await handlerWith(fetcher).handle(batch(['orders/list', 'orders/refund'], 'streaming'), {
+      prefix: '/api/rpc',
+    })
+    expect(response?.headers.get('content-type')).toContain('text/event-stream')
+    const text = await response?.text()
+    expect(text).toContain('"json":"rust"')
+    expect(text).toContain('"from":"ts-refund"')
+  })
+
+  it('falls back to TS on a network error or a non-api-rs answer', async () => {
     const boom = (async () => {
       throw new Error('down')
     }) as unknown as typeof fetch
-    const r = await viaApiRs(post('/api/rpc/orders/tiles'), on, boom)
-    expect('request' in r).toBe(true)
-    const { calls, fetcher } = reply(200, '1')
-    await viaApiRs(post('/api/rpc/orders/refund'), on, fetcher)
-    expect(calls).toHaveLength(0)
+    const r1 = await handlerWith(boom).handle(single('orders/tiles'), { prefix: '/api/rpc' })
+    expect(await r1.response?.json()).toEqual({ json: { from: 'ts-tiles' } })
+    const html = (async () => new Response('<html>', { status: 502 })) as unknown as typeof fetch
+    expect(await sendBatch([{ url: 'http://a/api/rpc/orders/list', method: 'POST', headers: {}, body: {} }], on, html)).toEqual([
+      null,
+    ])
+  })
+
+  it('server-side call: Rust output deserialised (dates), errors thrown, fallbacks undefined', async () => {
+    const headers = new Headers({ cookie })
+    const ok = fakeRust(() => ({ body: { json: { at: '2026-12-24T10:00:00.000Z' }, meta: [[1, 'at']] } }))
+    const r = await callViaApiRs(router, router.orders.list, { page: 1 }, headers, on, ok.fetcher)
+    expect(r?.output).toEqual({ at: new Date('2026-12-24T10:00:00.000Z') })
+    expect(ok.sent[0]?.body[0]?.url).toBe('http://admin.internal/api/rpc/orders/list')
+    const denied = fakeRust(() => ({ status: 403, body: { json: { defined: false, code: 'FORBIDDEN', status: 403, message: 'no' }, meta: [] } }))
+    await expect(callViaApiRs(router, router.orders.list, {}, headers, on, denied.fetcher)).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      status: 403,
+    })
+    const fb = fakeRust(() => null)
+    expect(await callViaApiRs(router, router.orders.list, {}, headers, on, fb.fetcher)).toBeUndefined()
+    // Unlisted procedure, Date input: never sent.
+    expect(await callViaApiRs(router, router.orders.refund, {}, headers, on, ok.fetcher)).toBeUndefined()
+    expect(await callViaApiRs(router, router.orders.list, { d: new Date() }, headers, on, ok.fetcher)).toBeUndefined()
+    expect(ok.sent).toHaveLength(1)
   })
 })

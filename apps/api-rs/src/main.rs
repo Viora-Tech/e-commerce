@@ -64,12 +64,11 @@ async fn rpc_get(
     Query(q): Query<HashMap<String, String>>,
     headers: HeaderMap,
 ) -> Response {
-    let data = q.get("data").map(|s| s.as_bytes().to_vec()).unwrap_or_default();
-    let input = match rpc::input_of(&data) {
-        Ok(v) => v,
-        Err(r) => return rpc::fallback(&r),
-    };
-    handle(st, rest, headers, input).await
+    // TS's StrictGetMethodPlugin refuses a single GET to a procedure not marked GET (405) and
+    // none of the ported ones is; TS answers every single GET. (Inside a batch the plugin sees the
+    // batch's POST, so a GET item runs like a POST: `rpc_batch` does the same.)
+    let _ = (st, rest, headers, q);
+    rpc::fallback("single GET (TS checks the method)")
 }
 
 async fn handle(
@@ -148,6 +147,158 @@ async fn run(st: &AppState, path: &str, headers: &HeaderMap, input: serde_json::
     }
 }
 
+/// `POST /api/rpc/__batch__` with `x-orpc-batch: streaming|buffered`: oRPC's batch format
+/// (`BatchHandlerPlugin`, at most 10 items). Each item runs like a single call (its own
+/// transaction), all at once; the answer lists them in finishing order, each with its `index`.
+/// An item api-rs cannot answer comes back as `status: 501` with the item header
+/// `x-api-rs: fallback` (nothing was done for it): the admin's hook sends exactly those items to
+/// TS. Streaming answers as an event stream (`event: message` per item), buffered as JSON; the
+/// outer status is 207 and an item's status is left out when it equals it, like oRPC.
+async fn rpc_batch(State(st): State<Arc<AppState>>, headers: HeaderMap, body: Bytes) -> Response {
+    let mode = match headers.get("x-orpc-batch").and_then(|v| v.to_str().ok()) {
+        None => return rpc::fallback("batch without x-orpc-batch"),
+        Some("buffered") => "buffered",
+        Some(_) => "streaming",
+    };
+    let bad = || {
+        text(
+            StatusCode::BAD_REQUEST,
+            "Invalid batch request, this could be caused by a malformed request body or a missing header",
+        )
+    };
+    let Ok(serde_json::Value::Array(items)) = serde_json::from_slice::<serde_json::Value>(&body) else {
+        return bad();
+    };
+    if items.len() > 10 {
+        return text(StatusCode::PAYLOAD_TOO_LARGE, "Batch request size exceeds the maximum allowed size");
+    }
+    let mut parsed = Vec::with_capacity(items.len());
+    for it in &items {
+        let Some(url) = it.get("url").and_then(|u| u.as_str()) else { return bad() };
+        let method = it.get("method").and_then(|m| m.as_str()).unwrap_or("POST").to_ascii_uppercase();
+        let mut h = headers.clone();
+        if let Some(serde_json::Value::Object(ih)) = it.get("headers") {
+            for (k, v) in ih {
+                let val = match v {
+                    serde_json::Value::String(s) => s.clone(),
+                    serde_json::Value::Array(a) => a.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(", "),
+                    _ => continue,
+                };
+                if let (Ok(name), Ok(val)) = (
+                    axum::http::HeaderName::from_bytes(k.as_bytes()),
+                    axum::http::HeaderValue::from_str(&val),
+                ) {
+                    h.insert(name, val);
+                }
+            }
+        }
+        parsed.push((url.to_string(), method, h, it.get("body").cloned()));
+    }
+    let mut set = tokio::task::JoinSet::new();
+    for (index, (url, method, h, body)) in parsed.into_iter().enumerate() {
+        let st = st.clone();
+        set.spawn(async move {
+            let started = Instant::now();
+            let (path, query) = split_url(&url);
+            let out = match path.strip_prefix("/api/rpc/") {
+                None => Out::Fallback("batch item outside /api/rpc".into()),
+                Some(rest) => {
+                    let p = rest.trim_matches('/').replace('/', ".");
+                    let input = if method == "GET" {
+                        rpc::input_of(query_param(&query, "data").unwrap_or_default().as_bytes())
+                    } else {
+                        match &body {
+                            None => Ok(serde_json::Value::Null),
+                            Some(b) => rpc::input_of(b.to_string().as_bytes()),
+                        }
+                    };
+                    match input {
+                        Err(r) => Out::Fallback(r),
+                        Ok(input) => {
+                            let o = run(&st, &p, &h, input).await;
+                            let tag = match &o {
+                                Out::Ok(_) => "ok".to_string(),
+                                Out::Err(e) => e.code.to_string(),
+                                Out::Fallback(r) => format!("fallback ({r})"),
+                            };
+                            println!("rpc {p} {tag} {:.1}ms (batch)", started.elapsed().as_secs_f64() * 1000.0);
+                            o
+                        }
+                    }
+                }
+            };
+            let (status, hs, body) = rpc::parts(&out);
+            let mut item = serde_json::Map::new();
+            item.insert("index".into(), serde_json::json!(index));
+            if status != 207 {
+                item.insert("status".into(), serde_json::json!(status));
+            }
+            if !hs.is_empty() {
+                let m: serde_json::Map<String, serde_json::Value> =
+                    hs.into_iter().map(|(k, v)| (k.to_string(), serde_json::Value::String(v))).collect();
+                item.insert("headers".into(), serde_json::Value::Object(m));
+            }
+            item.insert("body".into(), body);
+            serde_json::Value::Object(item)
+        });
+    }
+    let mut done = Vec::new();
+    while let Some(r) = set.join_next().await {
+        if let Ok(v) = r {
+            done.push(v);
+        }
+    }
+    let (ctype, payload) = if mode == "buffered" {
+        ("application/json", serde_json::Value::Array(done).to_string())
+    } else {
+        let mut s = String::from(": \n\n");
+        for v in done {
+            s.push_str("event: message\ndata: ");
+            s.push_str(&v.to_string());
+            s.push_str("\n\n");
+        }
+        ("text/event-stream", s)
+    };
+    let mut r = Response::new(axum::body::Body::from(payload));
+    *r.status_mut() = StatusCode::MULTI_STATUS;
+    r.headers_mut().insert(axum::http::header::CONTENT_TYPE, axum::http::HeaderValue::from_static(ctype));
+    r.headers_mut().insert("x-api-rs", axum::http::HeaderValue::from_static("1"));
+    r
+}
+
+fn text(status: StatusCode, body: &'static str) -> Response {
+    let mut r = Response::new(axum::body::Body::from(body));
+    *r.status_mut() = status;
+    r.headers_mut().insert("x-api-rs", axum::http::HeaderValue::from_static("1"));
+    r
+}
+
+/// `http://host/api/rpc/a/b?data=..` → (`/api/rpc/a/b`, `data=..`).
+fn split_url(url: &str) -> (String, String) {
+    let after = url.split_once("://").map(|(_, r)| r).unwrap_or(url);
+    let path_q = after.find('/').map(|i| &after[i..]).unwrap_or("/");
+    let path_q = path_q.split('#').next().unwrap_or("");
+    match path_q.split_once('?') {
+        Some((p, q)) => (p.to_string(), q.to_string()),
+        None => (path_q.to_string(), String::new()),
+    }
+}
+
+/// The last value of `key` in a query string, decoded like `URLSearchParams`.
+fn query_param(q: &str, key: &str) -> Option<String> {
+    let mut found = None;
+    for pair in q.split('&') {
+        let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
+        let dec = |s: &str| {
+            percent_encoding::percent_decode_str(&s.replace('+', " ")).decode_utf8_lossy().into_owned()
+        };
+        if dec(k) == key {
+            found = Some(dec(v));
+        }
+    }
+    found
+}
+
 async fn healthz(State(st): State<Arc<AppState>>) -> impl IntoResponse {
     match st.pool.get().await {
         Ok(c) if c.query_one("select 1", &[]).await.is_ok() => (StatusCode::OK, "ok"),
@@ -177,6 +328,7 @@ async fn main() {
     let app = Router::new()
         .route("/healthz", get(healthz))
         .route("/api/rpc-ported", get(ported))
+        .route("/api/rpc/__batch__", post(rpc_batch))
         .route("/api/rpc/{*rest}", post(rpc_post).get(rpc_get))
         .with_state(state);
     let port: u16 = std::env::var("PORT").ok().and_then(|s| s.parse().ok()).unwrap_or(4640);
