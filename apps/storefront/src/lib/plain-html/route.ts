@@ -14,19 +14,35 @@ import { PLAIN_PREFIX } from '../routing'
  */
 
 /** The page kinds the plain path draws so far. */
-type PlainKind = 'home' | 'page'
+export type PlainKind = 'home' | 'page' | 'policy'
+
+/**
+ * Kinds drawn plain only while `STOREFRONT_PLAIN_MORE=1` (off by default): new kinds wait behind
+ * it until shadow mode has shown Rust and Next agree on them (`shadow.ts`).
+ */
+const MORE_KINDS: ReadonlySet<PlainKind> = new Set(['policy'])
 
 /** Our own route under `/pages/` (`app/-s/[storeId]/pages/wishlist`), never a theme page. */
 const OWN_PAGES = new Set(['wishlist'])
 
 const PAGE = /^\/pages\/([^/]+)\/?$/
 
+/** `/policies/<type>`: a store policy from Settings › Policies (our own page, not the theme's). */
+const POLICY =
+  /^\/policies\/(refund-policy|privacy-policy|terms-of-service|shipping-policy|contact-information)\/?$/
+
 /** The kind of page `pathname` is, when the plain path can draw it; null otherwise. */
 export function plainKind(pathname: string): PlainKind | null {
   if (pathname === '/') return 'home'
   const handle = PAGE.exec(pathname)?.[1]
   if (handle && !OWN_PAGES.has(handle.toLowerCase())) return 'page'
+  if (POLICY.test(pathname)) return 'policy'
   return null
+}
+
+/** The policy type on a `/policies/<type>` path; null for any other path. */
+export function plainPolicyType(pathname: string): string | null {
+  return POLICY.exec(pathname)?.[1] ?? null
 }
 
 /** The page's handle on a `/pages/<handle>` path, decoded; null for any other path. */
@@ -63,6 +79,8 @@ export type PlainRouteInput = {
   cookie: (name: string) => string | undefined
   /** This is the route handing the page back (`PLAIN_SKIP_HEADER` verified). */
   handedBack: boolean
+  /** `STOREFRONT_PLAIN_MORE=1`: the newer page kinds (`MORE_KINDS`) go plain too. */
+  moreKinds?: boolean | undefined
 }
 
 /** Whether this request goes down the plain HTML path. */
@@ -71,7 +89,8 @@ export function wantsPlainHtml(input: PlainRouteInput): boolean {
   if (input.method !== 'GET' && input.method !== 'HEAD') return false
   if (input.rsc || input.personal || input.marketPrefix) return false
   if (input.cookie(PLAIN_OPT_OUT_COOKIE) === 'off') return false
-  return plainKind(input.pathname) !== null
+  const kind = plainKind(input.pathname)
+  return kind !== null && (input.moreKinds === true || !MORE_KINDS.has(kind))
 }
 
 /** The internal path the proxy rewrites a plain page to. */

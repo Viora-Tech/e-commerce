@@ -398,6 +398,7 @@ async function routeRequest(
       marketPrefix: headers.get(MARKET_HEADERS.prefix) ?? '',
       cookie: (name) => request.cookies.get(name)?.value,
       handedBack,
+      moreKinds: process.env.STOREFRONT_PLAIN_MORE === '1',
     })
   // A product page of a store on the Bun + Hono service (`lib/hono-island`); Next draws it on failure.
   const hono =

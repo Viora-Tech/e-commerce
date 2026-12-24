@@ -358,6 +358,14 @@ impl Document<'_> {
             Kind::Cart => Seo { title: named("Cart"), description: None, canonical: "/cart".into(), json_ld: None, noindex: true },
             Kind::Collections => Seo { title: named("Collections"), description: fallback_desc, canonical: "/collections".into(), json_ld: None, noindex: false },
             Kind::NotFound => Seo { title: named("Page not found"), description: None, canonical: "/".into(), json_ld: None, noindex: true },
+            // `policySeo` (render.ts): no store description to fall back on.
+            Kind::Policy(t) => Seo {
+                title: named(if o.seo_title.is_empty() { &o.title } else { &o.seo_title }),
+                description: meta_description(if o.seo_description.is_empty() { &body_text } else { &o.seo_description }),
+                canonical: format!("/policies/{t}"),
+                json_ld: None,
+                noindex: false,
+            },
         }
     }
 

@@ -21,6 +21,7 @@ pub mod document;
 pub mod globals;
 pub mod html;
 pub mod islands;
+pub mod policy;
 
 use crate::liquid::runtime::ThemeRuntime;
 use crate::liquid::theme::bundle::ThemeBundle;
@@ -118,6 +119,8 @@ fn page_kind_name(kind: &Kind) -> &'static str {
         Kind::Blog(_) => "blog",
         Kind::Article(..) => "article",
         Kind::NotFound => "not-found",
+        // A policy is a content page as far as embeds go (render.ts).
+        Kind::Policy(_) => "page",
     }
 }
 
@@ -238,6 +241,8 @@ pub struct Own {
     pub body: String,
     pub suffix: String,
     pub handle: String,
+    /// A policy's body (jsonb) and when it last changed.
+    pub policy: Option<(Json, chrono::DateTime<chrono::Utc>)>,
 }
 
 async fn own_row(tx: &Tx<'_>, kind: &Kind) -> Result<Option<Own>, AnyErr> {
@@ -254,6 +259,28 @@ async fn own_row(tx: &Tx<'_>, kind: &Kind) -> Result<Option<Own>, AnyErr> {
             "select a.title, a.seo_title, a.seo_description, '', a.template_suffix, a.handle from article a join blog b on b.id = a.blog_id where b.handle = $1 and a.handle = $2",
             vec![b, a],
         ),
+        Kind::Policy(t) => {
+            let rows = tx
+                .query("select title, seo_title, seo_description, body, updated_at from page where handle = $1 and published_at is not null", &[t])
+                .await?;
+            return Ok(rows.first().map(|r| {
+                let body: Option<Json> = r.get(3);
+                let body = body.unwrap_or(Json::Null);
+                Own {
+                    title: s(r, 0),
+                    seo_title: s(r, 1),
+                    seo_description: s(r, 2),
+                    body: match &body {
+                        Json::String(t) => t.clone(),
+                        Json::Null => String::new(),
+                        other => other.to_string(),
+                    },
+                    suffix: String::new(),
+                    handle: t.clone(),
+                    policy: Some((body, r.get(4))),
+                }
+            }));
+        }
         _ => return Ok(Some(Own::default())),
     };
     let params: Vec<&(dyn tokio_postgres::types::ToSql + Sync)> = args.iter().map(|a| a as &(dyn tokio_postgres::types::ToSql + Sync)).collect();
@@ -264,6 +291,7 @@ async fn own_row(tx: &Tx<'_>, kind: &Kind) -> Result<Option<Own>, AnyErr> {
         body: s(r, 3),
         suffix: s(r, 4),
         handle: s(r, 5),
+        policy: None,
     }))
 }
 
@@ -445,7 +473,9 @@ async fn render(st: &AppState, req: &PageRequest<'_>, kind: Kind) -> Result<Resu
     let started = Instant::now();
     let force = forced();
     let mut ignored: Vec<&'static str> = Vec::new();
-    let Some(template_key) = kind.template_key() else { return Ok(Err("own-section")) };
+    // A policy has no template of its own: only the header and footer groups are the theme's.
+    let policy_page = matches!(kind, Kind::Policy(_));
+    let Some(template_key) = kind.template_key().or(policy_page.then_some("page")) else { return Ok(Err("own-section")) };
     // A subfolder market is not drawn plain yet; a domain market needs Next's market headers.
     let market: Option<LiquidMarket> = match req.market {
         None => None,
@@ -550,8 +580,13 @@ async fn render_in(
     let fill = CacheFill { cache: &cache, tx };
 
     // Templates: the page's, then the header and footer groups.
+    let policy_page = matches!(kind, Kind::Policy(_));
     let mut groups: Vec<Group> = Vec::new();
     for key in [template_key, "header", "footer"] {
+        if policy_page && key == template_key {
+            groups.push(Group { key, items: vec![] });
+            continue;
+        }
         let suffix = if key == template_key { own.suffix.as_str() } else { "" };
         let Some(row) = template_row(tx, theme_id, key, suffix).await? else { return Ok(Err("own-section")) };
         let items = template_items(&row);
@@ -718,7 +753,10 @@ async fn render_in(
         fonts_href: fonts_href.as_deref(),
         theme_banner,
         page_title: g_title(&page),
-        main: draw(&main),
+        main: match &own.policy {
+            Some((body, updated)) => policy::policy_main_html(&own.title, body, updated),
+            None => draw(&main),
+        },
         header: draw(&header_html),
         footer: draw(&footer_html),
         theme_cookie: cookie(req.headers, THEME_COOKIE),

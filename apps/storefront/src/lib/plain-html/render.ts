@@ -53,8 +53,9 @@ import { chatLauncherHtml, chatModuleSpec } from './chat-launcher'
 import { PLAIN_EMBEDS } from './embeds'
 import { fallbackHomeHeading } from './home-heading'
 import { islandScript } from './islands'
+import { policyMainHtml } from './policy-page'
 import { type ReviewsTabData, reviewsTabHtml, reviewsTabProps } from './reviews-tab'
-import { plainKind, plainPageHandle } from './route'
+import { plainKind, plainPageHandle, plainPolicyType } from './route'
 import { THEME_COMPAT_CSS } from './theme-compat'
 import { ourFontsHref } from './theme-fonts'
 
@@ -122,6 +123,7 @@ function pageRow(storeId: string, handle: string) {
         seoDescription: pageTable.seoDescription,
         templateSuffix: pageTable.templateSuffix,
         publishedAt: pageTable.publishedAt,
+        updatedAt: pageTable.updatedAt,
       })
       .from(pageTable)
       .where(eq(pageTable.handle, handle))
@@ -186,7 +188,8 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
   if (
     embedOnFor(
       resolved.filter((e) => !PLAIN_EMBEDS.has(e.embed.type)),
-      kind,
+      // A policy is a content page as far as embeds go.
+      kind === 'policy' ? 'page' : kind,
     )
   ) {
     return skip('app-embed')
@@ -197,10 +200,14 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
   if (handle && policyTypeOfHandle(handle)) return skip('policy')
   const found = handle ? await pageRow(storeId, handle) : null
   if (kind === 'page' && !found?.publishedAt) return skip('not-found')
+  // `/policies/<type>`: our own page (no theme template) between the theme's header and footer.
+  const policyType = kind === 'policy' ? plainPolicyType(path) : null
+  const policy = policyType ? await pageRow(storeId, policyType) : null
+  if (kind === 'policy' && !policy?.publishedAt) return skip('not-found')
   const key: TemplateKey = kind === 'home' ? 'home' : 'page'
 
   const [content, headerContent, footerContent] = await Promise.all([
-    liquidOnly(storeId, key, found?.templateSuffix),
+    policy ? [] : liquidOnly(storeId, key, found?.templateSuffix),
     liquidOnly(storeId, 'header'),
     liquidOnly(storeId, 'footer'),
   ])
@@ -233,7 +240,9 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
       .join('')
 
   const origin = await requestOrigin()
-  const seo = await seoFor(storeId, origin, current.name, prefs, found)
+  const seo = policy
+    ? await policySeo(current.name, policyType ?? '', policy)
+    : await seoFor(storeId, origin, current.name, prefs, found)
   const images = (await storeShareImages(storeId)) ?? []
   const jar = await cookies()
   const mode = resolveThemeMode(jar.get(THEME_COOKIE)?.value, theme.darkMode)
@@ -341,7 +350,7 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
       ),
   )
 
-  const mainHtml = draw(content, main)
+  const mainHtml = policy ? policyMainHtml(policy) : draw(content, main)
   const footerHtml = draw(footerContent, footer)
   // The home page's one h1: the theme's, else the store name, hidden (`home-heading.ts`).
   const heading =
@@ -382,6 +391,24 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
     `<!DOCTYPE html><html${attrs({ lang, ...layout.htmlAttrs })}><head>${head}</head>${body}`,
   )
   return { html }
+}
+
+/** A policy page's title, description and canonical, as `policies/[type]/page.tsx` writes them. */
+async function policySeo(
+  storeName: string,
+  type: string,
+  found: NonNullable<Awaited<ReturnType<typeof pageRow>>>,
+): Promise<Seo> {
+  const canonical = await marketCanonical(`/policies/${type}`)
+  return {
+    title: `${found.seoTitle || found.title} | ${storeName}`,
+    description: metaDescription(
+      found.seoDescription || richTextToPlainText(parseRichText(found.body)),
+    ),
+    canonical,
+    ogUrl: canonical,
+    jsonLd: null,
+  }
 }
 
 /** `<main>`'s theme attributes without the id and tabindex this page sets itself. */

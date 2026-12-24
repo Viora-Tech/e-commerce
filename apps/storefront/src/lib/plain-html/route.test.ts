@@ -7,6 +7,7 @@ import {
   plainKind,
   plainPageHandle,
   plainPath,
+  plainPolicyType,
   plainSkipNonce,
   plainSkipToken,
   wantsPlainHtml,
@@ -51,6 +52,23 @@ describe('plainKind', () => {
     expect(plainPageHandle('/pages/hall%2Dof-fame')).toBe('hall-of-fame')
     expect(plainPageHandle('/pages/%E0%A4')).toBe('%E0%A4')
     expect(plainPageHandle('/')).toBeNull()
+  })
+})
+
+describe('policy pages', () => {
+  it('knows the five policy paths', () => {
+    expect(plainKind('/policies/refund-policy')).toBe('policy')
+    expect(plainKind('/policies/contact-information/')).toBe('policy')
+    expect(plainKind('/policies/other')).toBeNull()
+    expect(plainPolicyType('/policies/privacy-policy')).toBe('privacy-policy')
+    expect(plainPolicyType('/pages/privacy-policy')).toBeNull()
+  })
+
+  it('go plain only with the newer kinds switched on', () => {
+    const policy = { ...base, pathname: '/policies/shipping-policy' }
+    expect(wantsPlainHtml(policy)).toBe(false)
+    expect(wantsPlainHtml({ ...policy, moreKinds: true })).toBe(true)
+    expect(wantsPlainHtml({ ...base, moreKinds: false })).toBe(true)
   })
 })
 

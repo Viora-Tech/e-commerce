@@ -56,7 +56,7 @@ def snapshot():
     theme = json.loads(sql(f"select row_to_json(t) from (select role, settings, updated_at, published_at from theme where id='{THEME}') t")[0])
     page = sql("select coalesce(template_suffix, '<null>') from page where handle='home'")[0]
     mains = sql(f"select id from theme where store_id='{STORE}' and role='main'")
-    counts = sql(f"select (select count(*) from pixel_connection), (select count(*) from market), (select count(*) from market_region), (select count(*) from review), (select count(*) from review_media)")[0]
+    counts = sql(f"select (select count(*) from pixel_connection), (select count(*) from market), (select count(*) from market_region), (select count(*) from review), (select count(*) from review_media), (select count(*) from page)")[0]
     return {"store": store, "theme": theme, "page": page, "mains": mains, "counts": counts}
 
 
@@ -68,6 +68,7 @@ delete from pixel_connection where created_by = '{TAG}';
 delete from market_region where market_id in (select id from market where handle like '{TAG}%');
 delete from market where handle like '{TAG}%';
 delete from review where external_id like '{TAG}%';
+delete from page where id::text like '{POLICY_ID}%';
 update store set apps = {lit(s['store']['apps'])}, preferences = {lit(s['store']['preferences'])} where id = '{STORE}';
 update theme set role = 'unpublished' where store_id = '{STORE}' and role = 'main' and id <> all('{{{",".join(s['mains'])}}}'::uuid[]);
 update theme set role = '{t['role']}', settings = {lit(t['settings'])}, updated_at = '{t['updated_at']}',
@@ -158,6 +159,25 @@ insert into review (id, store_id, product_id, rating, title, body, reviewer_name
 values (gen_random_uuid(), '{STORE}', null, 5, 'Great shop', 'Fast delivery', 'Mo', 'published', 'judgeme', '{TAG}-store', '2026-11-11T11:11:11Z');
 update theme set settings = jsonb_set(settings, '{{appEmbeds,reviews/FloatingTab}}', '{tab}'::jsonb, true) where id = '{THEME}';
 """
+
+
+# Store policies (`/policies/<type>`, drawn plain only with STOREFRONT_PLAIN_MORE=1 on Next):
+# rich text, a plain-text body with SEO fields, and a hidden one (a 404 both hand back). Fixed ids
+# under POLICY_ID so the restore removes exactly these.
+POLICY_ID = "01a2ffff-0000-7000-8000-0000000001"
+RICH = {"root": {"type": "root", "children": [
+    {"type": "heading", "tag": "h2", "children": [{"type": "text", "text": "Returns & refunds", "format": 0}]},
+    {"type": "paragraph", "children": [{"type": "text", "text": "Within ", "format": 0}, {"type": "text", "text": "7 days", "format": 1}, {"type": "text", "text": " of <delivery>.", "format": 0}]},
+    {"type": "list", "listType": "bullet", "tag": "ul", "children": [{"type": "listitem", "children": [{"type": "text", "text": "Unused", "format": 0}]}]},
+    {"type": "paragraph", "children": [{"type": "link", "url": "https://example.com/a?b=1&c=2", "children": [{"type": "text", "text": "Ask us", "format": 0}]}]},
+]}}
+POLICIES = f"""
+insert into page (id, store_id, handle, title, data, body, seo_title, seo_description, published_at, updated_at)
+values ('{POLICY_ID}01', '{STORE}', 'refund-policy', 'Refund <policy>', '{{}}'::jsonb, {lit(RICH)}, null, null, now(), '2026-09-05T20:00:00Z'),
+       ('{POLICY_ID}02', '{STORE}', 'privacy-policy', 'Privacy', '{{}}'::jsonb, {lit("We keep your data safe.\r\nNever sold.  Ever & always.")}, 'Our privacy', 'How we use data', now(), '2026-01-01T00:00:00Z'),
+       ('{POLICY_ID}03', '{STORE}', 'terms-of-service', 'Terms', '{{}}'::jsonb, {lit("x")}, null, null, null, now());
+"""
+POLICY_PATHS = ["/policies/refund-policy", "/policies/privacy-policy", "/policies/terms-of-service", "/policies/shipping-policy"]
 
 
 # What `marketHeaders` (apps/storefront/src/lib/markets.ts) sends for `/` in the India market of
@@ -289,6 +309,26 @@ update page set template_suffix = {('null' if suffix is None else "'" + suffix +
                             f.write(body)
             results.append(row)
             print(f"{name:34} next {ns} {'plain' if plain else 'react:' + row['next_skip']:18} rust {rs} {row['rust_skip']:18} {'EQUAL' if row.get('equal') else ('DIFF ' + str(row.get('hunk_count'))) if 'equal' in row else '-'}", flush=True)
+        if not a.only or "polic" in a.only:
+            p = {**base_prefs, "delivery": {**(base_prefs.get("delivery") or {}), "plainHtml": True}}
+            sql(f"update store set apps = {lit(base_apps)}, preferences = {lit(p)} where id = '{STORE}'; update page set template_suffix = null where handle = 'home'; delete from page where id::text like '{POLICY_ID}%'; {POLICIES}")
+            for path in POLICY_PATHS:
+                ns, nhd, nb = fetch(NEXT, path, {})
+                rs, rhd, rb = fetch(RUST, path, {"Host": HOST, "x-consent-pending": "1"})
+                plain = nhd.get("x-storefront-render") == "plain"
+                row = {"case": f"policy {path}", "next": ns, "next_plain": plain, "next_skip": nhd.get("x-plain-skip-reason", ""), "rust": rs, "rust_skip": rhd.get("x-plain-skip-reason", "")}
+                if plain and rs == 200:
+                    x, y = norm(rb), norm(nb)
+                    row["equal"] = x == y
+                    if x != y:
+                        row["hunks"], row["hunk_count"] = hunks(x, y)
+                    if x != y or a.keep:
+                        safe = re.sub(r"[^\w.-]", "_", path)
+                        for side, body in (("rust", rb), ("next", nb)):
+                            with open(os.path.join(a.out, f"{safe}.{side}.html"), "w", encoding="utf-8") as f:
+                                f.write(body)
+                results.append(row)
+                print(f"{'policy ' + path:34} next {ns} {'plain' if plain else 'react:' + row['next_skip']:18} rust {rs} {row['rust_skip']:18} {'EQUAL' if row.get('equal') else ('DIFF ' + str(row.get('hunk_count'))) if 'equal' in row else '-'}", flush=True)
         if a.breaks_on:
             # A product page: the embed draws there, so Rust hands it back (`app-embed`); Next's
             # plain route does not draw product pages at all (`path`).

@@ -21,6 +21,9 @@ pub enum Kind {
     Search,
     Cart,
     NotFound,
+    /// `/policies/<type>`: our own policy page between the theme's header and footer
+    /// (`policy-page.ts`); no theme template.
+    Policy(String),
 }
 
 impl Kind {
@@ -31,7 +34,7 @@ impl Kind {
             Kind::Home => "home",
             Kind::Product(_) => "product",
             Kind::Collection(_) => "collection",
-            Kind::Collections => return None,
+            Kind::Collections | Kind::Policy(_) => return None,
             Kind::Page(_) => "page",
             Kind::Blog(_) => "blog",
             Kind::Article(..) => "article",
@@ -53,7 +56,7 @@ impl Kind {
             Kind::Article(..) => "article",
             Kind::Search => "search",
             Kind::Cart => "cart",
-            Kind::NotFound => "404",
+            Kind::NotFound | Kind::Policy(_) => "404",
         }
     }
 
@@ -108,6 +111,10 @@ pub fn kind_of(path: &str) -> Option<Kind> {
             _ => None,
         };
     }
+    if let Some(rest) = path.strip_prefix("/policies/") {
+        let t = rest.strip_suffix('/').unwrap_or(rest);
+        return POLICY_TYPES.contains(&t).then(|| Kind::Policy(t.to_string()));
+    }
     match path {
         "/search" => Some(Kind::Search),
         "/cart" => Some(Kind::Cart),
@@ -130,5 +137,7 @@ mod tests {
         assert_eq!(kind_of("/blogs/news/hello"), Some(Kind::Article("news".into(), "hello".into())));
         assert_eq!(kind_of("/account"), None);
         assert_eq!(kind_of("/products/a/b"), None);
+        assert_eq!(kind_of("/policies/refund-policy"), Some(Kind::Policy("refund-policy".into())));
+        assert_eq!(kind_of("/policies/other"), None);
     }
 }
