@@ -1989,6 +1989,32 @@ extraSections.shipments = async (who, storeId, people) => {
   }
 }
 
+/** analytics.reports / savedReports / getSavedReport over five fixture saved reports. */
+extraSections.reports = async (who, storeId, people) => {
+  await compare('analytics.reports', 'analytics.reports', undefined, who)
+  await compare('analytics.savedReports empty', 'analytics.savedReports', undefined, who)
+  const unavailable = (await import('../../../packages/api/src/services/analytics-reports')).REPORTS.find((r) => !r.available)?.slug ?? 'none'
+  const mk = (slug: string, name: string, mins: number, query: string | null = null) =>
+    owner`insert into saved_report (id, store_id, name, report_slug, range, query, created_by, created_at, updated_at)
+      values (gen_random_uuid(), ${storeId}, ${name}, ${slug}, ${owner.json({ key: '7d', compare: 'previous' } as never)}, ${query}, null, now() - make_interval(mins => ${mins}), now()) returning id`
+  const rows = [
+    ...(await mk('sales-over-time', 'Weekly sales', 5)),
+    ...(await mk('query', 'My query', 4, 'show orders\nfrom sales')),
+    ...(await mk('answer', 'AI table', 3, '{"columns":[],"rows":[]}')),
+    ...(await mk(unavailable, 'Gone report', 2)),
+    ...(await mk('no-such-report', 'Unknown', 1)),
+  ]
+  cleanup.push(() => owner`delete from saved_report where id = any(${rows.map((r) => r.id)})`)
+  await compare('analytics.savedReports [fixture]', 'analytics.savedReports', undefined, who)
+  for (const [n, r] of rows.entries()) await compare(`analytics.getSavedReport ${n} [fixture]`, 'analytics.getSavedReport', { id: r.id }, who)
+  await compare('analytics.getSavedReport unknown', 'analytics.getSavedReport', { id: storeId }, who)
+  await compare('analytics.getSavedReport bad id (falls back)', 'analytics.getSavedReport', { id: 'x' }, who)
+  for (const p of people.slice(1)) {
+    await compare(`analytics.reports [${p.label}]`, 'analytics.reports', undefined, p)
+    await compare(`analytics.savedReports [${p.label}]`, 'analytics.savedReports', undefined, p)
+  }
+}
+
 try {
   await main()
 } finally {
