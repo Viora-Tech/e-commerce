@@ -198,7 +198,7 @@ async function compare(name: string, path: string, input: unknown, who: Who) {
   const sameStatus = t.status === r.status
   const d = firstDiff(canon(tb.json), canon(rb.json))
   const sameMeta = JSON.stringify(sortMeta(tb.meta)) === JSON.stringify(sortMeta(rb.meta))
-  const ok = sameStatus && !d && sameMeta
+  const ok = sameStatus && !d && sameMeta && t.status < 500
   results.push({
     name,
     ok,
@@ -1604,6 +1604,154 @@ extraSections.ordersArea = async (who, storeId, people) => {
   for (const p of people.slice(1))
     for (const path of ['orders.draftTiles', 'orders.listDrafts', 'orders.listAbandoned', 'orders.abandonedStats', 'orders.getDraft', 'orders.getAbandoned'])
       await compare(`${path} [${p.label}]`, path, path.startsWith('orders.list') ? {} : path === 'orders.getDraft' ? { id: drafts[0]?.id } : path === 'orders.getAbandoned' ? { id: carts[0]?.id } : undefined, p)
+}
+
+/**
+ * orders.profit: every order on the copy, then one order dressed up step by step (fee rates,
+ * boxes, payments of every kind, parcels and consignments, an RTO, checkout's courier quotes,
+ * abroad, cancelled), each compared after its step. Every changed row is put back exactly
+ * (timestamps as text, the touch trigger skipped for the restore).
+ */
+extraSections.profit = async (who, storeId, people) => {
+  const orders = await owner`select id, number from "order" where store_id = ${storeId} and status <> 'draft' order by number`
+  for (const o of orders) await compare(`orders.profit #${o.number}`, 'orders.profit', { orderId: o.id }, who)
+  await compare('orders.profit unknown', 'orders.profit', { orderId: storeId }, who)
+  await compare('orders.profit bad id (falls back)', 'orders.profit', { orderId: 'x' }, who)
+  for (const p of people.slice(1)) await compare(`orders.profit [${p.label}]`, 'orders.profit', { orderId: orders[0]?.id }, p)
+
+  const byNo = (n: number) => orders.find((o) => o.number === n)?.id as string | undefined
+  const [A, B, C, D] = [byNo(57), byNo(69), byNo(58), byNo(60)]
+  if (!A || !B || !C || !D) return
+  const run = (label: string, id = A) => compare(`orders.profit ${label} [fixture]`, 'orders.profit', { orderId: id }, who)
+  const [st] = await owner`select apps::text as apps, shipping::text as shipping, gstin from store where id = ${storeId}`
+  const ords = await owner`select id, shipping::text as shipping, shipping_address_id, status, payment_status, fulfillment_status, updated_at::text as at from "order" where id = any(${[A, B, C, D]})`
+  const lines = await owner`select l.id, l.variant_id, l.quantity from order_line l where l.order_id = ${A} order by l.id`
+  const vars = await owner`select id, box_preset_id, updated_at::text as at from variant where id = any(${lines.map((l) => l.variant_id).filter(Boolean)})`
+  const made: { table: string; ids: string[] }[] = []
+  const track = (table: string, rows: { id: string }[]) => made.push({ table, ids: rows.map((r) => r.id) })
+  cleanup.push(async () => {
+    // Rows put back first (an order may point at a fixture address), then fixtures deleted, newest first.
+    await owner.begin(async (q) => {
+      await q`set local session_replication_role = replica`
+      await q`update store set apps = (${st.apps}::text)::jsonb, shipping = (${st.shipping}::text)::jsonb, gstin = ${st.gstin} where id = ${storeId}`
+      for (const o of ords)
+        await q`update "order" set shipping = (${o.shipping}::text)::jsonb, shipping_address_id = ${o.shipping_address_id}, status = ${o.status}, payment_status = ${o.payment_status}, fulfillment_status = ${o.fulfillment_status}, updated_at = (${o.at}::text)::timestamptz where id = ${o.id}`
+      for (const v of vars) await q`update variant set box_preset_id = ${v.box_preset_id}, updated_at = (${v.at}::text)::timestamptz where id = ${v.id}`
+    })
+    await owner`delete from shipment where store_id = ${storeId} and waybill like 'PARITY%'`
+    for (const m of [...made].reverse()) await owner.unsafe(`delete from "${m.table}" where id = any($1)`, [m.ids])
+  })
+  const nested = (path: string, value: unknown) => owner`update store set apps = jsonb_set(jsonb_set(jsonb_set(coalesce(apps, '{}'::jsonb), '{settings}', coalesce(apps->'settings', '{}'::jsonb)), '{settings,core}', coalesce(apps->'settings'->'core', '{}'::jsonb)), (${`{settings,core,${path}}`}::text)::text[], ${owner.json(value as never)}) where id = ${storeId}`
+
+  // 1. Fee rates, boxes and couriers in the store's settings.
+  await nested('profit', {
+    gatewayMethodFees: { razorpay: { credit_card: { percentBps: 190 }, international_card: { percentBps: 350, fixedPaise: 300 } }, snapmint: { all: { percentBps: 600 } } },
+    gatewayFees: { payu: { percentBps: 250 }, razorpay: { percentBps: 199 } },
+    codFee: { percentBps: 150, fixedPaise: 3000 },
+    methodFees: { upi: { percentBps: 0 }, debit_card: { percentBps: 40 } },
+    defaultDeliveryPaise: 8000,
+    messagePerShipmentPaise: 500,
+  })
+  const box = (id: string, l: number, cost: number | null, isDefault = false) => ({ id, name: id, lengthCm: l, widthCm: 10, heightCm: 10, weightGrams: 100, isDefault, costPaise: cost })
+  await owner`update store set shipping = ${owner.json({ enabled: ['delhivery', 'rapidshyp'], boxPresets: [box('box-small', 10, 1500), box('box-big', 40, 4000, true), box('box-free', 50, null)] })} where id = ${storeId}`
+  await run('rates and boxes, nothing booked')
+  if (vars[0]) await owner`update variant set box_preset_id = 'box-small' where id = ${vars[0].id}`
+  if (vars[1]) await owner`update variant set box_preset_id = 'box-free' where id = ${vars[1].id}`
+  await run('named boxes')
+
+  // 2. Payments of every kind.
+  const pay = (provider: string, status: string, amount: number, extra: { fee?: number; tax?: number; method?: unknown; currency?: string; settled?: number } = {}) =>
+    owner`insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, fee_paise, fee_tax_paise, method_detail, currency, settled_base_paise, multi_capture)
+      values (gen_random_uuid(), ${storeId}, ${A}, ${provider}, ${'parity-' + provider + amount}, ${status}, ${amount}, ${extra.fee ?? null}, ${extra.tax ?? null},
+      ${extra.method === undefined ? null : owner.json(extra.method as never)}, ${extra.currency ?? 'INR'}, ${extra.settled ?? null}, true) returning id`
+  const pays = [
+    ...(await pay('razorpay', 'captured', 50000, { method: { kind: 'card', cardType: 'credit', network: 'visa' } })),
+    ...(await pay('razorpay', 'captured', 20000, { currency: 'usd', settled: 19000, method: { kind: 'card', cardType: 'credit' } })),
+    ...(await pay('razorpay', 'captured', 9000, { currency: 'EUR', method: { kind: 'upi' } })),
+    ...(await pay('snapmint', 'captured', 30000)),
+    ...(await pay('cod', 'captured', 10000)),
+    ...(await pay('payu', 'captured', 5000)),
+    ...(await pay('phonepe', 'captured', 5000, { method: { kind: 'upi' } })),
+    ...(await pay('cashfree', 'captured', 4000, { method: { kind: 'card', cardType: 'debit', network: 'rupay' } })),
+    ...(await pay('cashfree', 'captured', 4100, { method: { kind: 'card', cardType: 'prepaid' } })),
+    ...(await pay('razorpay', 'refunded', 7000, { fee: 236, tax: 36, method: { kind: 'bogus' } })),
+    ...(await pay('store_credit', 'captured', 1000)),
+    ...(await pay('razorpay', 'failed', 99999)),
+  ]
+  track('payment', pays)
+  await run('payments')
+  const refunds = await owner`insert into refund (id, store_id, order_id, payment_id, amount_paise, status) values
+    (gen_random_uuid(), ${storeId}, ${A}, ${pays[0].id}, 12000, 'processed'), (gen_random_uuid(), ${storeId}, ${A}, ${pays[0].id}, 5000, 'failed') returning id`
+  track('refund', refunds)
+  await run('refunds')
+  await owner`update store set gstin = '06AAACW1234A1Z5' where id = ${storeId}`
+  await run('fee GST claimable (GSTIN)')
+
+  // 3. Parcels and consignments; real charges on another order feed the estimates.
+  const [loc] = await owner`select id from location where store_id = ${storeId} limit 1`
+  const fos = await owner`insert into fulfillment_order (id, store_id, order_id, location_id, position, status) values
+    (gen_random_uuid(), ${storeId}, ${A}, ${loc.id}, 0, 'open'), (gen_random_uuid(), ${storeId}, ${A}, ${loc.id}, 1, 'open'), (gen_random_uuid(), ${storeId}, ${A}, ${loc.id}, 2, 'cancelled') returning id`
+  track('fulfillment_order', fos)
+  const fols = await owner`insert into fulfillment_order_line (id, store_id, fulfillment_order_id, order_line_id, quantity) values
+    (gen_random_uuid(), ${storeId}, ${fos[0].id}, ${lines[0].id}, ${lines[0].quantity}),
+    (gen_random_uuid(), ${storeId}, ${fos[1].id}, ${(lines[1] ?? lines[0]).id}, 1),
+    (gen_random_uuid(), ${storeId}, ${fos[2].id}, ${lines[0].id}, 1) returning id`
+  track('fulfillment_order_line', fols)
+  await run('parcels, nothing booked')
+  const [addrB] = await owner`select shipping_address_id as id from "order" where id = ${B}`
+  const ship = (order: string, provider: string, status: string, x: { fo?: string | null; charge?: number | null; packing?: number | null; insurance?: number | null; age?: string }) =>
+    owner.unsafe(`insert into shipment (id, store_id, order_id, fulfillment_order_id, provider, waybill, status, courier_charge_paise, packing_cost_paise, insurance_paise, created_at)
+      values (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, $9, now() - interval '${x.age ?? '1 hour'}') returning id`,
+      [storeId, order, x.fo ?? null, provider, `PARITY${Math.random().toString(36).slice(2, 10)}`, status, x.charge ?? null, x.packing ?? null, x.insurance ?? null])
+  const ships = [
+    ...(await ship(B, 'delhivery', 'delivered', { charge: 12000 })),
+    ...(await ship(B, 'rapidshyp', 'delivered', { charge: 9900, age: '5 days' })),
+    ...(await ship(B, 'delhivery', 'cancelled', { charge: 50000 })),
+    ...(await ship(B, 'delhivery', 'delivered', { charge: 70000, age: '90 days' })),
+  ]
+  await run('estimates from real charges')
+  ships.push(...(await ship(A, 'delhivery', 'in_transit', { fo: fos[0].id, charge: null, packing: 1200, insurance: 1180, age: '3 hours' })))
+  ships.push(...(await ship(A, 'shiprocket', 'cancelled', { fo: fos[0].id, charge: 8000, packing: 900, age: '4 hours' })))
+  ships.push(...(await ship(A, 'rapidshyp', 'delivered', { fo: fos[1].id, charge: 6100, insurance: 590, age: '2 hours' })))
+  await run('booked parcels')
+  // 4. Checkout's courier quotes in the order's shipping snapshot.
+  const setShip = (id: string, v: unknown) => owner`update "order" set shipping = ${owner.json(v as never)} where id = ${id}`
+  await setShip(A, { delivery: { route: { id: 'r1' }, courierCostPaise: 9999, parcels: [{ fulfillmentOrderId: fos[0].id, courierCostPaise: 7700 }, { fulfillmentOrderId: fos[1].id, courierCostPaise: 0 }] } })
+  await run('route quotes per parcel')
+  await setShip(A, { delivery: { route: null, lateQuote: { courierCostPaise: 6000, parcels: [{ fulfillmentOrderId: fos[0].id, courierCostPaise: 2500 }, { fulfillmentOrderId: fos[0].id, courierCostPaise: 500 }] } } })
+  await run('late quote')
+  ships.push(...(await ship(A, 'delhivery', 'manifested', { fo: null, charge: null, age: '1 hour' })))
+  await run('loose consignment')
+  // 5. Abroad: a one-parcel order with the shopper's courier pick, and estimates per country.
+  const [us] = await owner`insert into address (id, store_id, name, line1, city, state_code, pincode, country, phone)
+    select gen_random_uuid(), store_id, 'Parity Abroad', '1 Main St', 'Austin', 'TX', '73301', 'US', phone from address where id = ${addrB.id} returning id`
+  if (us) {
+    track('address', [us])
+    await owner`update "order" set shipping_address_id = ${us.id} where id = ${C}`
+    await setShip(C, { courier: { appId: 'shipglobal', courierCostPaise: 250000 } })
+    await run('abroad courier pick', C)
+    await setShip(C, { courier: { appId: 'shipglobal' } })
+    await run('abroad, no quote, no charge abroad', C)
+    ships.push(...(await ship(B, 'shipglobal', 'delivered', { charge: 180000 })))
+    await owner`update "order" set shipping_address_id = ${us.id} where id = ${B}`
+    await run('abroad, estimate from a charge abroad', C)
+    ships.push(...(await ship(C, 'shipglobal', 'in_transit', { charge: null })))
+    await run('abroad, booked, no charge yet', C)
+  }
+  // 6. RTO, cancelled after shipping, and an order the courier sent back.
+  const [num] = await owner`select coalesce(max(number), 0) + 1 as n from return_request where store_id = ${storeId}`
+  const rtos = await owner`insert into return_request (id, store_id, order_id, number, kind, status, courier_cost_paise) values (gen_random_uuid(), ${storeId}, ${A}, ${num.n}, 'rto', 'received', 5500) returning id`
+  track('return_request', rtos)
+  await run('RTO')
+  await owner`update "order" set status = 'cancelled', payment_status = 'refunded' where id = ${A}`
+  await run('cancelled after shipping, fully refunded')
+  await owner`update "order" set status = 'cancelled', fulfillment_status = 'fulfilled' where id = ${D}`
+  await run('cancelled, shipped outside the app', D)
+  // 7. GST worked out for an order that saved none: composition store, then unparseable profit settings.
+  await nested('tax', { composition: true })
+  await run('composition store', D)
+  await nested('profit', { codFee: { percentBps: -1 } })
+  await run('profit settings that fail the schema')
 }
 
 try {
