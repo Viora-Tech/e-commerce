@@ -37,6 +37,10 @@ const run: Record<string, (tx: never) => Promise<unknown>> = {
     (await import('../../../packages/api/src/services/inventory.service')).listInventory(tx, {
       locationId: 'ae7abfbd-d154-4452-a9e2-223b67059660', page: 1, perPage: 25, ...(arg ? JSON.parse(arg) : {}),
     } as never),
+  analyticsLive: async (tx) =>
+    (await import('../../../packages/api/src/services/analytics.service')).analyticsLive(tx, {}),
+  bigSaleDays: async (tx) =>
+    (await import('../../../packages/api/src/services/analytics.service')).bigSaleDays(tx),
 }
 const fn = run[name ?? '']
 if (!fn) throw new Error(`unknown: ${name}; one of ${Object.keys(run).join(', ')}`)

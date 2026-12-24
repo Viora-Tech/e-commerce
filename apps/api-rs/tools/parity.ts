@@ -1066,6 +1066,64 @@ extraSections.inventory = async (who, storeId, people) => {
   await run('[fixtures]')
 }
 
+/**
+ * analytics.live and analytics.bigSaleDays (PARITY_ONLY=analytics): real data, then today's
+ * fixtures (orders with a name, only an email, nothing, a replacement, a test order, a
+ * cancelled one; carts with and without an email, one at the same instant as an order, an old
+ * open cart), every role. Removed after.
+ */
+extraSections.analytics = async (who, storeId, people) => {
+  const both = async (tag: string) => {
+    await compare(`analytics.live ${tag}`, 'analytics.live', undefined, who)
+    await compare(`analytics.bigSaleDays ${tag}`, 'analytics.bigSaleDays', undefined, who)
+  }
+  await both('[real]')
+  for (const p of people.slice(1)) {
+    await compare(`analytics.live [${p.label}]`, 'analytics.live', undefined, p)
+    await compare(`analytics.bigSaleDays [${p.label}]`, 'analytics.bigSaleDays', undefined, p)
+  }
+  const [src] = await owner`select id from "order" where store_id = ${storeId} and status <> 'draft' and customer_id is not null order by placed_at desc limit 1`
+  if (!src) return
+  const made: string[] = []
+  const carts: string[] = []
+  cleanup.push(async () => {
+    if (made.length) {
+      await owner`delete from order_line where order_id = any(${made})`
+      await owner`delete from "order" where id = any(${made})`
+    }
+    if (carts.length) await owner`delete from cart where id = any(${carts})`
+  })
+  const at = new Date(Date.now() - 10 * 60_000)
+  let n = 980000
+  const clone = async (patch: Record<string, unknown>) => {
+    n += 1
+    const [row] = await owner`insert into "order" select (jsonb_populate_record(null::"order", to_jsonb(o) || ${owner.json(patch as never)}::jsonb || jsonb_build_object('id', gen_random_uuid(), 'number', ${n}::int, 'draft_number', null))).* from "order" o where o.id = ${src.id} returning id`
+    made.push(row?.id as string)
+  }
+  await clone({ placed_at: at.toISOString(), is_test: false })
+  await clone({ placed_at: new Date(at.getTime() - 60_000).toISOString(), customer_id: null, email: 'only@parity.test', is_test: false })
+  await clone({ placed_at: new Date(at.getTime() - 120_000).toISOString(), customer_id: null, email: null, is_test: false })
+  await clone({ placed_at: new Date(at.getTime() - 180_000).toISOString(), carried_over_paise: 100000000, is_test: false })
+  await clone({ placed_at: new Date(at.getTime() - 240_000).toISOString(), carried_over_paise: 1, is_test: false })
+  await clone({ placed_at: new Date(at.getTime() - 300_000).toISOString(), is_test: true })
+  await clone({ placed_at: new Date(at.getTime() - 360_000).toISOString(), status: 'cancelled' })
+  for (const [k, c] of [
+    { email: 'cart@parity.test', created: at, updated: new Date() },
+    { email: null, created: new Date(at.getTime() - 30_000), updated: new Date(at.getTime() - 30_000) },
+    { email: 'old@parity.test', created: new Date(Date.now() - 3 * 86_400_000), updated: new Date(Date.now() - 2 * 3_600_000) },
+  ].entries()) {
+    const [row] = await owner`insert into cart (id, store_id, status, email, created_at, updated_at) values (gen_random_uuid(), ${storeId}, ${k === 2 ? 'open' : 'open'}, ${c.email}, ${c.created}, ${c.updated}) returning id`
+    carts.push(row?.id as string)
+  }
+  await both('[fixtures]')
+  // A busy day: more than 12 events.
+  for (let k = 0; k < 14; k++) {
+    const [row] = await owner`insert into cart (id, store_id, email, created_at) values (gen_random_uuid(), ${storeId}, ${`c${k}@parity.test`}, ${new Date(at.getTime() - k * 1000)}) returning id`
+    carts.push(row?.id as string)
+  }
+  await both('[busy]')
+}
+
 /** api-rs must hand this to TS (a branch kept on TS on purpose), and TS must answer it. */
 async function compareFallback(name: string, path: string, input: unknown, who: Who, reason: string) {
   const [t, r] = await Promise.all([tsCall(path, input, who), rsCall(path, input, who)])

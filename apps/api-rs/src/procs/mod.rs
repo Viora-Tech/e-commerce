@@ -1,5 +1,6 @@
 //! The ported procedures: which ones, their guard, and how a row becomes the value TS returns.
 mod customers;
+mod analytics;
 mod dashboard;
 mod edits;
 mod home;
@@ -60,6 +61,8 @@ pub const PORTED: &[(&str, Spec)] = &[
     ("products.get", read("products.read")),
     ("products.getPage", read("products.read")),
     ("inventory.locations", read("inventory.read")),
+    ("analytics.live", read("analytics.read")),
+    ("analytics.bigSaleDays", read("analytics.read")),
     ("inventory.stats", read("inventory.read")),
     ("inventory.facets", read("inventory.read")),
     ("inventory.list", read("inventory.read")),
@@ -102,6 +105,8 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
         "products.get" => products::get(ctx, In::new(input)).await,
         "products.getPage" => products::get_page(ctx, In::new(input)).await,
         "inventory.locations" => inventory::locations(ctx).await,
+        "analytics.live" => analytics::live(ctx).await,
+        "analytics.bigSaleDays" => analytics::big_sale_days(ctx).await,
         "inventory.stats" => inventory::stats(ctx, In::new(input)).await,
         "inventory.facets" => inventory::facets(ctx).await,
         "inventory.list" => inventory::list(ctx, In::new(input)).await,
