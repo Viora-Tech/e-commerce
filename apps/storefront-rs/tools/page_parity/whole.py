@@ -152,6 +152,58 @@ EMI_CASES = [
 ]
 
 
+# Reviews app cases: test reviews on one product (tagged, removed by the restore), the app installed.
+def product_reviews_sql(handle, settings=None, published=True):
+    app = json.dumps(settings or {}).replace("'", "''")
+    status = "published" if published else "pending"
+    return f"""
+update store set apps = jsonb_set(jsonb_set(apps, '{{installed}}', (apps->'installed') || '["reviews"]'::jsonb), '{{settings,reviews}}', '{app}'::jsonb, true) where id = '{STORE}';
+insert into review (id, store_id, product_id, rating, title, body, reviewer_name, status, verified_buyer, helpful_count, source, external_id, created_at)
+select gen_random_uuid(), '{STORE}', p.id, v.rating, v.title, v.body, v.name, case when v.status = 'published' then '{status}' else v.status end, v.verified, v.helpful, 'judgeme', '{TAG}-p' || v.n, v.at::timestamptz
+from (select id from product where handle = '{handle}') p,
+  (values (1, 5, 'Love it', 'Smooth & "fast" <b>glide</b>.', 'Asha R.', 'published', true, 3, '2026-09-05T10:00:00Z'),
+          (2, 4, '', 'Good pad, edges fray a bit', 'Ravi', 'published', false, 9, '2026-01-31T23:59:59Z'),
+          (3, 2, 'Meh', 'Not for me </script>', 'Kim Lee', 'published', false, 0, '2026-03-01T00:00:00Z'),
+          (4, 5, 'Pending', 'x', 'Zed', 'pending', false, 50, '2026-03-02T00:00:00Z'),
+          (5, 3, 'Okay', 'Fine', 'Mo', 'published', true, 1, '2026-04-01T00:00:00Z'),
+          (6, 5, 'Best', 'Best glass pad', 'Neha', 'published', true, 2, '2026-05-01T00:00:00Z'),
+          (7, 1, 'Broke', 'Cracked on day 2', 'Dev', 'published', false, 4, '2026-06-01T00:00:00Z'))
+  as v(n, rating, title, body, name, status, verified, helpful, at);
+"""
+
+
+# A product template holding only the buy box (the imported product template's Judge.me tab
+# leaves an app-block slot, which hands the page back): a tagged suffix, removed by the restore.
+BARE = "rs-parity"
+BARE_ID = "01a2ffff-0000-7000-8000-000000000301"
+
+
+def bare_template_sql(handle):
+    return f"""
+insert into theme_template (id, store_id, theme_id, template, suffix, sections)
+select '{BARE_ID}', store_id, theme_id, 'product', '{BARE}',
+  jsonb_set(sections, '{{content}}', (select jsonb_agg(x) from jsonb_array_elements(sections->'content') x where x->>'type' = 'MainProduct'))
+from theme_template where theme_id = '{THEME}' and template = 'product' and suffix = '';
+update product set template_suffix = '{BARE}' where handle = '{handle}';
+"""
+
+
+REVIEW_CASES = [
+    # (name, handle, payments, sql)
+    ("reviews: stars + 5 reviews", "superglide-glass-mousepad-v2", None, product_reviews_sql("superglide-glass-mousepad-v2")),
+    ("reviews: newest first", "wlmouse-chunhua-gaming-mouse-pad", None, product_reviews_sql("wlmouse-chunhua-gaming-mouse-pad", {"storefront": {"sort": "newest"}})),
+    ("reviews: stars + graph, bare template", "superglide-glass-mousepad-v2", None,
+     product_reviews_sql("superglide-glass-mousepad-v2") + bare_template_sql("superglide-glass-mousepad-v2")),
+    ("reviews: newest, bare template", "wlmouse-chunhua-gaming-mouse-pad", None,
+     product_reviews_sql("wlmouse-chunhua-gaming-mouse-pad", {"storefront": {"sort": "newest"}}) + bare_template_sql("wlmouse-chunhua-gaming-mouse-pad")),
+    ("reviews: none published", "wlmouse-chunhua-gaming-mouse-pad", None, product_reviews_sql("wlmouse-chunhua-gaming-mouse-pad", published=False)),
+    ("all three: breaks + emi + reviews", "wlmouse-chunhua-gaming-mouse-pad", EMI_BOTH,
+     emi_sql(EMI_LINE) + BREAK_CASES[0][2] + product_reviews_sql("wlmouse-chunhua-gaming-mouse-pad")),
+    ("all three, bare template", "wlmouse-chunhua-gaming-mouse-pad", EMI_BOTH,
+     emi_sql(EMI_LINE) + BREAK_CASES[0][2] + product_reviews_sql("wlmouse-chunhua-gaming-mouse-pad") + bare_template_sql("wlmouse-chunhua-gaming-mouse-pad")),
+]
+
+
 def visit_rows():
     return {t: sql(f"select coalesce(json_agg(t order by id), '[]') from {t} t")[0] for t in VISIT_TABLES}
 
@@ -192,6 +244,8 @@ delete from pixel_connection where created_by = '{TAG}';
 delete from market_region where market_id in (select id from market where handle like '{TAG}%');
 delete from market where handle like '{TAG}%';
 delete from review where external_id like '{TAG}%';
+delete from theme_template where id = '{BARE_ID}';
+update product set template_suffix = null where template_suffix = '{BARE}';
 delete from page where id::text like '{POLICY_ID}%';
 delete from discount where id::text like '{DEAL_ID}%';
 update store set apps = {lit(s['store']['apps'])}, preferences = {lit(s['store']['preferences'])}, payments = {('null' if s['store']['payments'] is None else lit(s['store']['payments']))} where id = '{STORE}';
@@ -447,7 +501,7 @@ values ('{POLICY_ID}11', '{STORE}', 'refund-policy', 'Refunds', '{{}}'::jsonb, {
             setups = [(f"product {h}", h, None, "") for h in PRODUCTS] + [
                 ("product UPI price + policy panels", PRODUCTS[0], upi, panels),
                 ("product 12 variants + UPI", PRODUCTS[1], upi, ""),
-            ] + [(name, handle, None, q) for name, handle, q in BREAK_CASES] + EMI_CASES
+            ] + [(name, handle, None, q) for name, handle, q in BREAK_CASES] + EMI_CASES + REVIEW_CASES
             for name, handle, payments, extra_sql in setups:
                 if a.only and a.only not in name:
                     continue
@@ -455,6 +509,9 @@ values ('{POLICY_ID}11', '{STORE}', 'refund-policy', 'Refunds', '{{}}'::jsonb, {
                     f"""update store set apps = {lit(base_apps)}, preferences = {lit(p)}, payments = {('null' if payments is None else lit(payments))} where id = '{STORE}';
 delete from page where id::text like '{POLICY_ID}%';
 delete from discount where id::text like '{DEAL_ID}%';
+delete from review where external_id like '{TAG}%';
+delete from theme_template where id = '{BARE_ID}';
+update product set template_suffix = null where template_suffix = '{BARE}';
 update theme set settings = {lit(before['theme']['settings'])} where id = '{THEME}';
 update variant set price_paise = null where product_id = (select id from product where handle = '{NO_PRICE}');
 {extra_sql}"""

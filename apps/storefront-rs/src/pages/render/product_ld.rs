@@ -216,6 +216,25 @@ pub fn product_graph(l: &Loaded, description: Option<&str>, policies: &Policies,
             obj(&[("@type", js("AggregateRating")), ("ratingValue", num(value)), ("reviewCount", count.to_string()), ("bestRating", "5".into()), ("worstRating", "1".into())]),
         ));
     }
+    if !l.reviews.is_empty() {
+        let list: Vec<String> = l
+            .reviews
+            .iter()
+            .map(|r| {
+                let mut pairs = vec![
+                    ("@type", js("Review")),
+                    ("author", obj(&[("@type", js("Person")), ("name", js(&r.author))])),
+                    ("reviewRating", obj(&[("@type", js("Rating")), ("ratingValue", r.rating.to_string()), ("bestRating", "5".into())])),
+                ];
+                if !r.title.is_empty() {
+                    pairs.push(("name", js(&r.title)));
+                }
+                pairs.push(("reviewBody", js(&r.body)));
+                obj(&pairs)
+            })
+            .collect();
+        node.push(("review", format!("[{}]", list.join(","))));
+    }
     let crumb = |pos: usize, name: &str, path: &str| obj(&[("@type", js("ListItem")), ("position", pos.to_string()), ("name", js(name)), ("item", js(&format!("{origin}{path}")))]);
     let mut items = vec![crumb(1, "Home", "/")];
     if let Some(c) = &p.collection {

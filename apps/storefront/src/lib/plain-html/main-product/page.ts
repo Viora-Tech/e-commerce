@@ -93,7 +93,7 @@ export async function productSeo(
       collection: loaded.input.product.collection,
       images: pictures,
       rating,
-      reviews: [],
+      reviews: loaded.reviews,
       policies,
     },
     origin,

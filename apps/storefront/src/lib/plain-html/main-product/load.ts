@@ -17,6 +17,7 @@ import { MARKET_HEADERS } from '../../markets'
 import { storeOffersEmi, storeUpiDiscount } from '../../payments'
 import { type ProductBreaks, productBreaks } from '../../quantity-breaks'
 import { policyPanels } from '../../related'
+import { productReviews } from '../../reviews'
 import { storeRead } from '../../store-cache'
 import { requestThemeSettings } from '../../store-layout'
 import { breakStyle, type PlainBreaks } from './breaks'
@@ -31,7 +32,7 @@ import type { PlainMainProductInput, PlainSettings } from './types'
  *        the box cannot be drawn plain yet (`main-product:<what>`), which hands the page back to
  *        React. Not drawn plain yet: pre-orders and launch countdowns, videos and the stacked
  *        gallery, the description, share, WhatsApp, assurance and PIN check blocks, and the
- *        Reviews, Back in stock and Cart drawer offers, a Quantity breaks deal under an A/B test (a
+ *        Back in stock and Cart drawer offers, a Quantity breaks deal under an A/B test (a
  *        deal without one draws its cards, `breaks.ts`), and EMI through Snapmint or Razorpay, a
  *        Velocity on Sandbox keys or the app's Offers card (Cashfree and Velocity draw, `emi.ts`).
  * WHY:   The Rust storefront answers the same question with the same reasons
@@ -44,6 +45,8 @@ export type MainProductLoad =
       input: PlainMainProductInput
       product: ProductDetail
       rating: { value: number; count: number } | null
+      /** The first published reviews (Reviews app), for the structured data. */
+      reviews: { author: string; rating: number; title: string; body: string }[]
       /** The Quantity breaks cards above the buttons; null without a deal shown here. */
       breaks: PlainBreaks | null
       /** The EMI & offers widget under the price; null where it does not show. */
@@ -64,7 +67,6 @@ function unsupported(s: PlainSettings): string | null {
 
 /** Apps whose parts in the box are not drawn plain yet. */
 const APPS_NOT_YET: readonly [string, string][] = [
-  ['reviews', 'main-product:reviews'],
   ['back-in-stock', 'main-product:notify'],
   ['cart-upsell', 'main-product:cart-offers'],
 ]
@@ -208,7 +210,22 @@ export async function loadMainProduct(
     return { skip: 'main-product:launch' }
   if (product.images.some((i) => i.contentType?.startsWith('video/')))
     return { skip: 'main-product:video' }
-  const rating = extras.rating
+  // The Reviews app's published figure for the stars, else the rating imported from Shopify's
+  // review app, and its first reviews for the structured data, as the React page reads them.
+  const reviews = installed.includes('reviews')
+    ? await productReviews(storeId, product, { requestToken: null, storeName: '' })
+    : undefined
+  const rating =
+    reviews && reviews.summary.count > 0
+      ? { value: reviews.summary.rating, count: reviews.summary.count }
+      : extras.rating
+  const ldReviews =
+    reviews?.widget.reviews.slice(0, 5).map((r) => ({
+      author: r.name,
+      rating: r.rating,
+      title: r.title,
+      body: r.body,
+    })) ?? []
   const settings = plainSettings(props, rating)
   const why = unsupported(settings)
   if (why) return { skip: why }
@@ -253,6 +270,7 @@ export async function loadMainProduct(
   return {
     product,
     rating,
+    reviews: ldReviews,
     breaks: plainBreaks,
     emi: plainEmi,
     input: {

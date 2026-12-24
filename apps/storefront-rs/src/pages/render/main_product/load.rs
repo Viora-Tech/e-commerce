@@ -32,6 +32,8 @@ pub struct LdVariant {
 pub struct Loaded {
     pub input: Input,
     pub rating: Option<(f64, i64)>,
+    /// The first published reviews (Reviews app), for the structured data.
+    pub reviews: Vec<super::reviews::LdReview>,
     pub product_id: Uuid,
     /// `product.description` as stored (jsonb text).
     pub description: String,
@@ -46,8 +48,7 @@ pub struct Loaded {
 }
 
 /// Apps whose parts in the box are not drawn plain yet.
-const APPS_NOT_YET: [(&str, &str); 3] = [
-    ("reviews", "main-product:reviews"),
+const APPS_NOT_YET: [(&str, &str); 2] = [
     ("back-in-stock", "main-product:notify"),
     ("cart-upsell", "main-product:cart-offers"),
 ];
@@ -476,6 +477,17 @@ pub async fn load(
         .or(collections.first())
         .map(|c| Crumb { title: c.get(1), url: format!("/collections/{}", c.get::<_, String>(0)) });
 
+    // The Reviews app's published figure for the stars, else the imported one, and its first
+    // reviews for the structured data (`productReviews`).
+    let (rating, reviews) = if installed.iter().any(|a| a == super::reviews::APP_ID) {
+        match super::reviews::load(tx, id).await? {
+            Ok((Some(r), list)) => (Some(r), list),
+            Ok((None, list)) => (rating, list),
+            Err(why) => return Ok(Err(why)),
+        }
+    } else {
+        (rating, vec![])
+    };
     let settings = match plain_settings(props, rating) {
         Ok(s) => s,
         Err(why) => return Ok(Err(why)),
@@ -599,6 +611,7 @@ pub async fn load(
             policy_panels: panels,
         },
         rating,
+        reviews,
         product_id: id,
         description: description.unwrap_or_default(),
         seo_title,

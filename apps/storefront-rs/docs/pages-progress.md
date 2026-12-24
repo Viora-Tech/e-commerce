@@ -102,7 +102,7 @@ section prop. Hand-backs: `main-product:emi-network` (Snapmint or Razorpay ready
 their real URLs), `main-product:emi-staff` (Velocity on Sandbox keys, staff only),
 `main-product:emi-offers` (the app's Offers card; Rust hands back whenever one of its switches
 is on), `main-product:rust-emi-settings` (Rust only, settings Zod might refuse).
-Parity: `whole.py --products` **14/14** (+4: Cashfree card EMI; Velocity Pay in 4 with a fee +
+Parity: `whole.py --products` **14/14** at the time, **17/17** with the reviews cases (+4: Cashfree card EMI; Velocity Pay in 4 with a fee +
 Cashfree + offers line on 12 variants; embed not under the price; EMI + quantity breaks),
 content pages **38/38**. Browser: the sheet opens, plan picks redraw, Buy posts
 `break-buy-now` with `pay: cashfree_emi`.
@@ -112,7 +112,17 @@ Left inside the box:
   `razorpay-emi-terms.ts`) at an env-overridable base so a fake server can answer, then port
   their plan reads to Rust (about 1 day per side). Waimers uses both, so its product pages still
   hand back for EMI.
-- Reviews block and stars (about 2 days).
+- Reviews: the stars and structured data are done (25 Dec, both sides). With the Reviews app
+  installed the box's stars use its published figure (else the imported one) and the structured
+  data lists its first 5 published reviews in the app's sort (`main_product/reviews.rs`, settings
+  read strictly, else `main-product:rust-reviews-settings`). Checked by whole.py on a product
+  template holding only the buy box (tagged suffix, removed after): 3 cases equal, including all
+  three apps together. Left: an imported theme with a Judge.me / Loox / Yotpo product widget
+  leaves an app-block slot (`data-commerce-app-block="reviews"`) and the page hands back
+  (`app-block`, both sides): Waimers' product tab does. Drawing `ReviewsWidget` there means the
+  summary, chips, cards with photos and photo viewer, "show more", the write form with photo
+  upload and a submit action for plain pages, the per-shopper write state (signed in / bought),
+  and its Tailwind rules as plain CSS: about 2 days per side.
 - Pre-order, launch date, video, custom markets price: still hand back on both sides.
 
 ## Store SEO quick wins (25 Dec)
@@ -135,7 +145,7 @@ React.
 
 ## Left, in order
 
-1. Reviews inside the product buy box; Snapmint/Razorpay EMI (breaks cards and Cashfree/Velocity EMI done).
+1. Reviews widget in the theme's review slot; Snapmint/Razorpay EMI (breaks cards, Cashfree/Velocity EMI and the reviews stars + structured data done).
 2. Collection page main section plain.
 3. Loyalty launcher as an island (button drawn by the server, panel in a frame like the chat
    card; 3 to 5 days per side, `docs/app-embeds.md`).
