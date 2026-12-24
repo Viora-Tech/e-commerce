@@ -15,6 +15,7 @@ import Link from '@/components/layout/link'
 import PageBody from '@/components/layout/page-body'
 import SaveBar from '@/components/layout/save-bar'
 import MarketsTopBar from '@/components/markets/markets-top-bar'
+import { ownEditorContent } from '@/data/own-editor'
 import { preferencesContent } from '@/data/preferences'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
@@ -70,6 +71,7 @@ export default function PreferencesForm({
 }: PreferencesFormProps) {
   // Hooks
   const copy = useCopy(preferencesContent)
+  const editorCopy = useCopy(ownEditorContent).preference
   const [form, setForm] = useState(initial)
   const [saved, setSaved] = useState(initial)
   const [busy, setBusy] = useState(false)
@@ -246,6 +248,16 @@ export default function PreferencesForm({
             description={copy.delivery.plainHtmlHelp}
             checked={form.delivery.plainHtml}
             onChange={(plainHtml) => patch('delivery', { plainHtml })}
+          />
+        </PreferencesSection>
+
+        <PreferencesSection title={editorCopy.heading} description={editorCopy.body}>
+          <SwitchRow
+            id="editor-own"
+            label={editorCopy.own}
+            description={editorCopy.ownHelp}
+            checked={form.editor.engine === 'own'}
+            onChange={(on) => patch('editor', { engine: on ? 'own' : 'puck' })}
           />
         </PreferencesSection>
 

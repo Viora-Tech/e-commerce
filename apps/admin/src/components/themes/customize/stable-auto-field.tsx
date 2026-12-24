@@ -1,7 +1,8 @@
 'use client'
 
 import { AutoField, type Field } from '@puckeditor/core'
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
+import { SubFieldContext } from '@/lib/own-editor/sub-field'
 
 type StableAutoFieldProps = {
   field: Field
@@ -24,11 +25,16 @@ export default function StableAutoField({
   onChange,
 }: StableAutoFieldProps) {
   // Hooks
+  // The own editor draws sub-fields with its own field registry (no Puck store around it).
+  const Custom = useContext(SubFieldContext)
   const [handleChange] = useState(() => (next: unknown) => latest.current(next))
   const latest = useRef(onChange)
   useEffect(() => {
     latest.current = onChange
   })
 
+  // Early returns
+  if (Custom)
+    return <Custom field={field} value={value} readOnly={readOnly} onChange={handleChange} />
   return <AutoField field={field} value={value} readOnly={readOnly} onChange={handleChange} />
 }

@@ -178,6 +178,7 @@ import orderRequests from './order-requests'
 import orders from './orders'
 import ordersBulk from './orders-bulk'
 import ordersBulkEdit from './orders-bulk-edit'
+import ownEditor from './own-editor'
 import paymentModes from './payment-modes'
 import paymentProviders from './payment-providers'
 import paymentRouting from './payment-routing'
@@ -370,6 +371,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...customizeThemeSettings,
   ...customizeStoreSettings,
   ...customizeTips,
+  ...ownEditor,
   ...customizeTools,
   ...customizeTree,
   ...customizeEditor,

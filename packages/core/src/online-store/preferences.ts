@@ -118,6 +118,15 @@ const FeedsSchema = z.object({
   products: z.boolean().default(false),
 })
 
+/**
+ * Which theme editor Customize opens (`docs/research/2026-12-own-editor.md`). `puck` (default):
+ * today's editor. `own`: our own editor on `@commerce/editor-core`, still being built (phase 1),
+ * so it is switched on per store for testing only.
+ */
+const EditorChoiceSchema = z.object({
+  engine: z.enum(['puck', 'own']).default('puck'),
+})
+
 export const StorePreferencesSchema = z.object({
   seo: SeoSchema.prefault({}),
   password: PasswordSchema.prefault({}),
@@ -126,6 +135,7 @@ export const StorePreferencesSchema = z.object({
   verification: VerificationSchema.prefault({}),
   delivery: DeliverySchema.prefault({}),
   feeds: FeedsSchema.prefault({}),
+  editor: EditorChoiceSchema.prefault({}),
 })
 export type StorePreferences = z.infer<typeof StorePreferencesSchema>
 

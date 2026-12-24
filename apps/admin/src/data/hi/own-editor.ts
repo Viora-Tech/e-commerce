@@ -1,0 +1,66 @@
+import { ownEditorContent } from '@/data/own-editor'
+import { translation } from '@/lib/i18n'
+
+export default [
+  translation(ownEditorContent, {
+    bar: {
+      exit: 'बाहर जाएँ',
+      desktop: 'डेस्कटॉप',
+      mobile: 'मोबाइल',
+      undo: 'पहले जैसा करें',
+      redo: 'फिर से करें',
+      save: 'सेव करें',
+      publish: 'पब्लिश करें',
+      saved: 'सेव हो गया',
+      unsaved: 'बदलाव सेव नहीं हुए',
+      draftSaving: 'ड्राफ़्ट सेव हो रहा है…',
+      draftFailed: 'ड्राफ़्ट सेव नहीं हुआ। फिर से कोशिश होगी।',
+      savedToast: 'बदलाव सेव हो गए',
+      saveFailed: 'सेव नहीं हो सका। फिर से कोशिश करें।',
+      published: 'थीम पब्लिश हो गई',
+      publishFailed: 'थीम पब्लिश नहीं हो सकी',
+      loadFailed: 'यह पेज नहीं खुल सका',
+      retry: 'फिर से कोशिश करें',
+      newEditor: 'नया एडिटर',
+    },
+    tabs: {
+      sections: 'सेक्शन',
+      theme: 'थीम सेटिंग्स',
+    },
+    layers: {
+      header: 'हेडर',
+      template: 'टेम्पलेट',
+      footer: 'फ़ुटर',
+      addSection: 'सेक्शन जोड़ें',
+      addBlock: 'ब्लॉक जोड़ें',
+      hide: 'छिपाएँ',
+      show: 'दिखाएँ',
+      duplicate: 'कॉपी बनाएँ',
+      remove: 'हटाएँ',
+      more: (name) => `${name} के और विकल्प`,
+      toggle: (name) => `${name} के ब्लॉक दिखाएँ या छिपाएँ`,
+      search: 'सेक्शन खोजें',
+      none: 'कुछ नहीं मिला',
+      drag: {
+        instructions: 'पंक्ति उठाने के लिए स्पेस, हिलाने के लिए तीर, रखने के लिए फिर स्पेस दबाएँ।',
+        handle: (title) => `${title} हिलाएँ`,
+        picked: (title) => `${title} उठाया`,
+        moved: (title, position, total) => `${title} अब ${total} में से ${position} पर`,
+        dropped: (title, position, total) => `${title} ${total} में से ${position} पर रखा`,
+        cancelled: (title) => `${title} वापस रखा`,
+      },
+    },
+    inspector: {
+      empty: 'बाईं ओर या पेज पर कोई सेक्शन या ब्लॉक चुनें, उसकी सेटिंग्स यहाँ बदलें।',
+      noSettings: 'इस हिस्से की अपनी कोई सेटिंग नहीं है।',
+      page: 'पेज सेटिंग्स',
+      notYet: 'यह सेटिंग अभी पुराने एडिटर में बदलती है।',
+    },
+    preference: {
+      heading: 'थीम एडिटर (टेस्टिंग)',
+      body: 'एक नया, तेज़ थीम एडिटर बन रहा है। इस स्टोर पर आज़माने के लिए इसे चालू करें; पुराने एडिटर पर लौटने के लिए कभी भी बंद करें। दोनों में थीम एक ही तरह सेव होती है।',
+      own: 'नया थीम एडिटर इस्तेमाल करें',
+      ownHelp: 'Customize नया एडिटर खोलेगा। पुराने एडिटर के कुछ टूल अभी इसमें नहीं हैं।',
+    },
+  }),
+]

@@ -5,6 +5,7 @@ import { headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import CustomizeEditor from '@/components/themes/customize/customize-editor'
 import ThemePacksProvider from '@/components/themes/customize/theme-packs-provider'
+import OwnEditor from '@/components/themes/own-editor/own-editor'
 import { appRouter, call, serverContext } from '@/lib/api'
 import { auth, getSession } from '@/lib/auth'
 import { routes } from '@/lib/routes'
@@ -31,7 +32,7 @@ export default async function Page({ params, searchParams }: Props) {
   const session = await getSession()
   if (!session) redirect(routes.login())
   const context = await serverContext()
-  const [theme, me, apps, themes, aiStatus, orgs, liquidInfo] = await Promise.all([
+  const [theme, me, apps, themes, aiStatus, orgs, liquidInfo, prefs] = await Promise.all([
     call(appRouter.themes.get, { id }, { context }).catch(() => null),
     call(appRouter.staff.me, {}, { context }).catch(() => null),
     call(appRouter.apps.list, undefined, { context }).catch(() => []),
@@ -43,6 +44,8 @@ export default async function Page({ params, searchParams }: Props) {
     // Imported themes: schemas and head with the page, so the canvas renders on first paint
     // instead of after the editor's own round trip (#1314). Undefined lets the editor ask.
     call(appRouter.themes.import.editor, { themeId: id }, { context }).catch(() => undefined),
+    // Online Store › Preferences: which editor this store opens (`editor.engine`, default Puck).
+    call(appRouter.store.getPreferences, undefined, { context }).catch(() => null),
   ])
 
   if (!theme) notFound()
@@ -54,6 +57,23 @@ export default async function Page({ params, searchParams }: Props) {
   const logoUrl = themes.find((t) => t.role === 'main')?.settings.brand.logo?.url ?? null
   const canPublish =
     me?.isOwner === true || (me?.permissions ?? []).includes(permissions.ONLINE_STORE_PUBLISH)
+  const template = isKind(query.template) ? query.template : 'home'
+  const suffix = query.suffix && TEMPLATE_SUFFIX.test(query.suffix) ? query.suffix : ''
+  const resource = query.resource && /^[0-9a-f-]{36}$/.test(query.resource) ? query.resource : null
+  // The new editor (phase 1), only where the store switched it on; our own themes only for now.
+  if (prefs?.editor.engine === 'own' && !theme.imported)
+    return (
+      <ThemePacksProvider themeId={theme.id} packs={theme.packs}>
+        <OwnEditor
+          theme={theme}
+          origin={origin}
+          canPublish={canPublish}
+          installedApps={apps.filter((a) => a.installed).map((a) => a.id)}
+          initial={{ template, suffix, resource }}
+          store={{ name: active?.name ?? '' }}
+        />
+      </ThemePacksProvider>
+    )
   return (
     // This theme's section packs: which pack sections (Zero Drift…) the editor offers.
     <ThemePacksProvider themeId={theme.id} packs={theme.packs}>
@@ -73,10 +93,9 @@ export default async function Page({ params, searchParams }: Props) {
         installedApps={apps.filter((a) => a.installed).map((a) => a.id)}
         preloadedLiquid={liquidInfo}
         initial={{
-          template: isKind(query.template) ? query.template : 'home',
-          suffix: query.suffix && TEMPLATE_SUFFIX.test(query.suffix) ? query.suffix : '',
-          resource:
-            query.resource && /^[0-9a-f-]{36}$/.test(query.resource) ? query.resource : null,
+          template,
+          suffix,
+          resource,
           // The store page the canvas was on: a path on the store, nothing else.
           previewPath:
             query.previewPath && /^\/(?!\/)[^\s]{0,300}$/.test(query.previewPath)
