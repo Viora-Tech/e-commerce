@@ -2150,6 +2150,7 @@ extraSections.segments = async (who, storeId, people) => {
     ['COD and RTO', { match: 'any', conditions: [c('cod_orders', 'gte', '1'), c('rto_orders', 'gte', '1')] }],
     ['Abandoned', { match: 'all', conditions: [c('abandoned_cart', 'eq', 'true')] }],
     ['Odd field and op', { match: 'whatever', conditions: [c('xyz', 'lte', '1e9'), c('spend', 'zz', '1')] }],
+    ['Number values', { match: 'any', conditions: [{ field: 'orders', op: 'gte', value: 2 }, { field: 'spent', op: 'gte', value: 100000 }, { field: 'marketing', op: 'eq', value: 1 }] }],
   ]
   const made: string[] = []
   for (const [name, rules] of segs) {
@@ -2171,8 +2172,20 @@ extraSections.segments = async (who, storeId, people) => {
  * chart bars) tied on it are put in key order on both sides before comparing.
  */
 const SORT_COLUMN: Record<string, string> = { 'cod-vs-prepaid': 'orders', 'discount-performance': 'totalSales', 'payments-by-method': 'amount', 'gross-to-net': '-', 'orders-by-status': 'orders', 'orders-by-payment-status': 'orders', 'shipping-by-courier': 'shipments', 'rto-by-state': 'rto|shipments', 'rto-by-pincode': 'rto|shipments', 'rto-by-payment': 'rto|shipments', 'refunds-by-reason': 'refunded', 'returns-by-product': 'returned', 'first-time-vs-returning': '-', 'customer-cohorts': '-', 'inventory-on-hand': 'onHand', 'sell-through': 'sold|sellThrough', 'days-of-cover': 'daysOfCover', 'abc-analysis': '-', 'low-stock': 'available|sold' }
+/**
+ * Averages of hours and days (fulfilment reports) are float sums over rows in that same arrival
+ * order, so their last digit can move between two TS calls too: fractions are compared to 12
+ * significant digits. Whole numbers (money, counts) stay exact.
+ */
+function roundFractions(v: unknown): unknown {
+  if (typeof v === 'number') return Number.isInteger(v) ? v : Number(v.toPrecision(12))
+  if (Array.isArray(v)) return v.map(roundFractions)
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, roundFractions(x)]))
+  return v
+}
 function tiesInKeyOrder(slug: string) {
-  return (json: unknown) => {
+  return (raw: unknown) => {
+    const json = roundFractions(raw)
     const j = json as { rows?: { key: string; values: Record<string, unknown> }[]; chart?: { label: string; value: number }[] } | undefined
     if (!j?.rows) return json
     const col = SORT_COLUMN[slug] ?? (j.rows[0] && 'grossSales' in j.rows[0].values ? 'grossSales' : 'totalSales')

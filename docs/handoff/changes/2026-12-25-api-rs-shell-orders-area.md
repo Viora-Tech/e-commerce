@@ -9,14 +9,17 @@ Branch `rust-move` only (not dev or main). Nothing calls api-rs unless `API_RS_U
   `orders.listAbandoned`, `orders.abandonedStats`; later the same day `orders.getDraft`,
   `orders.getAbandoned`, `orders.profit`, `customers.sheet/segment/overview`, the
   `collections` reads, `discounts.list/stats/get`, `shipments.list/counts/get`,
-  `analytics.reports/savedReports/getSavedReport`, `analytics.overview`, `analytics.report`
-  (Sales over time; other reports stay on TS). 64 procedures in all.
+  `analytics.reports/savedReports/getSavedReport`, `analytics.overview`, `customers.segments`,
+  `analytics.report` (33 of the 36 reports; the three profit reports stay on TS). 65
+  procedures in all.
+- `orders.get` no longer hands anything back: orders that ship in parts and payments in
+  another currency are answered in Rust too.
 - Fix: the list reads (orders, products, customers, collections, discounts, drafts,
   abandoned) answered a call with no input; TS refuses it (400). They now hand it back to TS.
 - Kept on TS: a store with no plan row yet (TS creates it), apps that decide "set up" from
   saved settings (Umami, Search Console, Meilisearch, Chatwoot, GrowthBook, Social), rare
   Approvals rows.
-- Parity `apps/api-rs/tools/parity.ts`: full run 1340/1340 on the `commerce_apirs` copy; every
+- Parity `apps/api-rs/tools/parity.ts`: full run 1538/1538 on the `commerce_apirs` copy; every
   fixture removed after (checked with `tools/dbcheck.ts`).
 - TS bug filed: #1912, `analytics.checkoutDropOff` is classed as a change, so every view writes
   an activity row and it could wait in Approvals. api-rs leaves it on TS for now.

@@ -183,7 +183,26 @@ fn rules_of(v: &Value) -> Option<(bool, Vec<Cond>)> {
             .map(|c| {
                 let c = c.as_object()?;
                 let s = |k: &str| c.get(k).and_then(Value::as_str).map(str::to_string);
-                Some(Cond { field: s("field")?, op: s("op")?, value: s("value")? })
+                let (field, op) = (s("field")?, s("op")?);
+                let value = match c.get("value")? {
+                    Value::String(v) => v.clone(),
+                    // A number (saved by hand): `parseFloat` reads it the same as its text, but
+                    // only where TS compares it as a number; elsewhere TS would throw.
+                    Value::Number(n) => {
+                        let as_text = matches!(field.as_str(), "state" | "tag" | "city" | "product");
+                        let flag = matches!(field.as_str(), "marketing" | "business" | "abandoned_cart");
+                        if as_text || (!flag && op == "between") {
+                            return None;
+                        }
+                        let x = n.as_f64()?;
+                        if !x.is_finite() || x.fract() != 0.0 || x.abs() > 1e15 {
+                            return None;
+                        }
+                        format!("{}", x as i64)
+                    }
+                    _ => return None,
+                };
+                Some(Cond { field, op, value })
             })
             .collect::<Option<Vec<_>>>()?,
         Some(_) => return None,
