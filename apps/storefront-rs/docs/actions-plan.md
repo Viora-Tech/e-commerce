@@ -4,9 +4,10 @@ Status 24 Dec 2026 (evening): cart writes, Quantity breaks adds, the discount en
 apply and `markDisplaced`, the attribution / visitor cookies on adds, Buy it now and checkout
 session carts, and the checkout steps before the order (contact capture, GST preview, gift card
 check, store credit balance, the checkout summary with payment fees, and the Delivery options
-engine as pure code) are ported and checked against the TypeScript core; the database side of
-the delivery quote (zone rates, cart parcels, cached courier answers, the Redis snapshot) and
-placing orders are NOT ported. Payment gateway webhooks (Razorpay incl. UPI QR, Velocity, Cashfree,
+engine as pure code) are ported and checked against the TypeScript core, and so is the
+delivery quote itself (zone rates, cart parcels, cached courier answers, the Redis snapshot)
+for one-parcel carts whose couriers have a fresh cached answer. Live courier calls inside the
+quote, split carts, the stored payment methods and placing orders are NOT ported. Payment gateway webhooks (Razorpay incl. UPI QR, Velocity, Cashfree,
 Decentro; Snapmint checked then handed over) and courier tracking webhooks are ported with their
 database effects (see "Webhooks" below). Everything here is **off**:
 nothing forwards to `/rs/actions/*`, and Next keeps answering every shopper action.
@@ -29,6 +30,8 @@ transaction). Harness: `tools/actions_parity/`.
 | `POST /rs/actions/checkout/store-credit` `{}` | checkout page `storeCreditOf(...).balancePaise` | `{balancePaise}` for the `wc_customer` session's shopper (`customerForSession`: expired, erased, no email or phone → 0) less dated credit past its day not swept yet (`spendableStoreCredit`, ledger replayed soonest-expiry first); guest 0 |
 | `POST /rs/actions/checkout/summary` `{...checkoutTotals input}` | `checkoutTotals` (storefront `lib/checkout-preview.ts`) | The summary as one answer: ways to pay in order, hidden methods, payment fee / discount per method (a rate's own COD fee replaces the store's), COD shipping price, gift cards then store credit, deposits, COD decision and note, minimum order shortfall, money text in en-IN |
 | (engine, no route yet) `actions::delivery::resolve`, `parcels::resolve_parcels`, `shown_prices` | `resolveDeliveryOptions`, `resolveParcelDeliveries`, `shownPrices` (core `shipping/delivery-options`) | Route rules and rule pool, pick strategies (forced, default route, cheapest, fastest, ties, prefer carrier, direct within), rule prices (option / free / fixed, per courier, free above, packing), insurance (Delhivery Protect, route %, courier insurance tables), COD included / separate, courier list cards, split parcels, hide express not faster, backup option, delivery dates (cut-off, time zone, working days, holidays) |
+| `POST /rs/actions/checkout/delivery-facts` `{pincode, stateCode, countryCode?}` (check route) | `activeDeliveryConfig`, `quoteCartShipping`, `toShippingPolicy`, `cartLineKeys` + `cartKeyOf`, `cartParcelFor`, `cartItemFacts` | `checkout/delivery_db.rs`, `checkout/zone.rs`, `zodish.rs` (zod v4 parsing with JS key order and `JSON.stringify` for the config `version`): options / rules / route settings / Protect / layout, zone rates by profile (state, PIN rules, rest of India, abroad, world, markets, bands, free above, COD fee, local delivery and pickup, free-shipping codes), boxes and volumetric weight |
+| `POST /rs/actions/checkout/delivery-quote` `{pincode, stateCode, insure?, quoteId?}` | `checkoutDelivery` (storefront `lib/delivery-options.ts`) | `checkout/quote.rs`: active domestic couriers (installed app or demo courier, secrets opened, `validateConfig`), fresh cached answers (`deliveryQuoteKey`, under 6 h), the engine, the snapshot `{shipping}:delivery-snapshot:<store>:<quote>` (30 min, `shown` kept on a repeat ask), hourly quote / backup counters, the answer `{zone, delivery}`. Redis client: `actions/redis.rs`. Hands back to Next where a courier must be asked live or the cart may split (see "Falls back") |
 | `POST /rs/actions/checkout/gst` `{totalPaise, reductionPaise, stateCode}` | `checkoutGstAction` → `previewCartGst` | Per-line rates (variant, product, store), untaxed and gift card lines at 0, composition scheme, CGST/SGST vs IGST from the store address state; 60 a minute per IP |
 | `POST /rs/actions/quantity-breaks/add` | `addBreakAction` (`lib/quantity-break-actions.ts`) | `tierLines`, `addTierToCart` (all lines or none, `assertTierInStock`), `addDealExtras`, the Quantity breaks refusal words |
 | `POST /rs/actions/theme/cart-add` | `theme-actions/cart-add` (imported theme's `/cart/add(.js)`) | JSON or form, numeric theme ids (`resolveThemeVariantId`), Shopify's 422 shape, 303 + `wc_cart_refused` cookie for forms |
@@ -93,6 +96,16 @@ pre-order, campaign, sale-ended price, deal mark) must be equal.
   cases from `tools/actions_parity/gen_delivery.ts`, run by the TS engine itself; seeds 20261224
   (3,000) and 7 (8,000)): 5,400+ cases with options, 4,600 courier list cards, 11,500 shown
   prices, split parcels, backup options, forced routes. A corrupted case file is caught (3/3).
+- **Delivery quote, database side: 297 steps, 0 mismatches** (`delivery.parity.test.ts`):
+  13 carts x 10 destinations on a store with 3 profiles, 8 zones, 4 locations, a Gulf market and
+  3 codes, plus no-markets / no-zones / broken settings; 151 configs (150 seeded random rounds of
+  options, rules, route settings, Protect and layout rows), 266 options, 61 rules.
+- **Whole delivery quote: 28 steps, 0 mismatches** (`delivery-quote.parity.test.ts`, the
+  storefront's own `checkoutDelivery` vs the Rust route, same faked courier answers in the local
+  Dragonfly for both): 24 answers + 24 snapshots + 24 counter steps equal (app off, 3 carts x 2
+  states, insurance tick and untick reusing the quote, a courier not serving the PIN, courier
+  list layout with a Fixed price rule and a pinned default route), 4 hand-backs checked (courier
+  not cached, stale answer, rules sharing no courier, two locations). Test keys deleted after.
 - **Checkout summary: 20,000 generated cases, 0 mismatches** (`cargo test checkout_totals`,
   cases from `gen_summary.ts` run from `apps/storefront`): all 8 COD note branches, 2,700 with a
   payment fee / discount, 2,700 with store credit, 5,000 fully covered, 11,500 switched method.
@@ -161,6 +174,10 @@ A request whose effects reach beyond what is ported answers 501 so the caller le
 - A discount limited to customer segments for a known customer (segment rules not ported).
 - A cookie value Rust cannot read exactly like Next (JSON with `\u` escapes or exponents in
   `wc_attr`, a date `new Date()` reads but RFC 3339 does not, a slice through a surrogate pair).
+- Delivery quote: a connected domestic courier with no fresh cached answer (Next asks it live),
+  an active courier Rust does not know, more than one active location or a pre-order line in
+  the cart (split by location not ported), products whose rules share no courier (`ruleGroups`
+  split), a snapshot of a split cart. No Redis configured: everything falls back.
 - Discount apply from the theme editor (`x-theme-design-mode: 1`, the editor's sample cart).
 
 Also not done by Rust after an add (Next does it with `after()` / `revalidatePath`): page cache
@@ -178,16 +195,16 @@ deal keeps.
 1. **Leftovers of the cookie work**: rollout A/B add-to-cart (`noteAbAddToCart`), Inbox chat
    cart lines (`postChatCartLine`), opening a Buy it now cart (`openBuyNow` /
    `createBuyNowCart` and the checkout hand-off), discount segments. 2-3 days.
-2. **Checkout steps left** (contact, GST, gift card, store credit, summary with payment fees and
-   the Delivery options engine are done): the database side of the delivery quote —
-   `checkoutDelivery` (`activeDeliveryConfig`, shipping policy, `cartParcelFor` /
-   `cartItemFacts` / `cartDeliveryParcels`), zone rates by profile (`quoteCartShipping`,
-   `quoteProfileLines`, local delivery / pickup, courier-calculated abroad), the courier answers
-   (`gatherProviderAnswers`: Redis cache + courier adapters, faked HTTP), and the quote snapshot
-   in Dragonfly (`{shipping}:delivery-snapshot:<store>:<quote>`, 30 min) with a route that
-   returns the quote; the stored payment methods per gateway (`storeCheckoutMethods`, needs
-   the app registry and secret decrypt) feeding the summary; `cartDiscountView` (contact-aware
-   resolve, `code_rejected`, nudges). About 1.5-2 weeks.
+2. **Checkout steps left** (contact, GST, gift card, store credit, summary with payment fees,
+   the Delivery options engine, the delivery quote's database side and the whole quote from
+   cached courier answers are done): live courier calls inside the quote (the 10 domestic
+   adapters' rate calls with faked HTTP, deadlines, the breaker and health records, writing
+   answers back to the cache) - 3-4 days; carts split by location (`cartDeliveryParcels` /
+   `previewCartParcels` routing, `quoteParcelDeliveries`) and by product rules (`ruleSplitter`)
+   - 2-3 days; the stored payment methods per gateway (`storeCheckoutMethods`:
+   `storePaymentProviders`, hidden gateways, method routing, manual rows, lender limits, abroad)
+   feeding the summary - 2 days; `cartDiscountView` (contact-aware resolve, `code_rejected`,
+   nudges) - 1-2 days. About 1.5 weeks.
 3. **placeOrder end to end** (`order/place-order*.ts` and its workflow steps: cart lock and
    replay, market enforcement, duplicate checks, COD risk, routing and stock reservation across
    locations, order and line rows, parcels, tenders, payment attempt, outbox events,
@@ -199,4 +216,4 @@ deal keeps.
    status API confirm and courier `track()` + `applyTracking` (both call partner APIs: port with
    faked HTTP), unpaid expiry. 1-2 weeks after item 3.
 
-Honest total for what is left with parity at the same bar: about 2 months of focused work.
+Honest total for what is left with parity at the same bar: about 7 weeks of focused work.
