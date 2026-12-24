@@ -2,44 +2,28 @@
 //! `inStore`: `begin`, `set_config('app.store_id')` and `app.catalog_id` (the market's catalog
 //! of chosen products, '' for none), the reads, then `rollback` (nothing here writes).
 use super::AnyErr;
+use deadpool_postgres::ClientWrapper;
 use tokio_postgres::types::ToSql;
-use std::collections::HashMap;
-use std::sync::Mutex;
-use tokio_postgres::{Client, Row, Statement};
+use tokio_postgres::Row;
 use uuid::Uuid;
 
 pub type Params<'a> = [&'a (dyn ToSql + Sync)];
 
-/// Prepared statements by SQL, kept per connection across transactions (one per pooled
-/// connection; deadpool's `prepare_cached` does the same for the server's own queries).
-pub type StatementCache = Mutex<HashMap<String, Statement>>;
-
 const SET: &str = "select set_config('app.store_id', $1, true), set_config('app.catalog_id', $2, true)";
 
 pub struct Tx<'a> {
-    c: &'a Client,
-    /// Statements prepared on this connection: the caller's cache, or one for this transaction.
-    shared: Option<&'a StatementCache>,
-    local: StatementCache,
+    /// A pooled connection (`&*pool.get().await?`): its `prepare_cached` keeps each fixed
+    /// query's prepared statement for the connection's life, across transactions.
+    c: &'a ClientWrapper,
     pub store: Uuid,
     pub catalog: Option<Uuid>,
 }
 
 impl<'a> Tx<'a> {
-    /// Opens the transaction on `c` (a pooled connection derefs to a `Client`).
-    pub async fn begin(c: &'a Client, store: Uuid, catalog: Option<Uuid>) -> Result<Tx<'a>, AnyErr> {
-        Self::begin_cached(c, None, store, catalog).await
-    }
-
-    /// `begin`, reusing `cache`'s prepared statements (it must belong to `c`'s connection).
-    pub async fn begin_cached(
-        c: &'a Client,
-        cache: Option<&'a StatementCache>,
-        store: Uuid,
-        catalog: Option<Uuid>,
-    ) -> Result<Tx<'a>, AnyErr> {
+    /// Opens the transaction on `c`.
+    pub async fn begin(c: &'a ClientWrapper, store: Uuid, catalog: Option<Uuid>) -> Result<Tx<'a>, AnyErr> {
         c.batch_execute("begin read only").await?;
-        let tx = Tx { c, shared: cache, local: Mutex::new(HashMap::new()), store, catalog };
+        let tx = Tx { c, store, catalog };
         let cat = catalog.map(|c| c.to_string()).unwrap_or_default();
         if let Err(e) = tx.query(SET, &[&store.to_string(), &cat]).await {
             let _ = c.batch_execute("rollback").await;
@@ -57,16 +41,7 @@ impl<'a> Tx<'a> {
     }
 
     pub async fn query(&self, sql: &str, p: &Params<'_>) -> Result<Vec<Row>, AnyErr> {
-        let cache = self.shared.unwrap_or(&self.local);
-        let known = cache.lock().unwrap().get(sql).cloned();
-        let st = match known {
-            Some(st) => st,
-            None => {
-                let st = self.c.prepare(sql).await?;
-                cache.lock().unwrap().insert(sql.to_string(), st.clone());
-                st
-            }
-        };
+        let st = self.c.prepare_cached(sql).await?;
         let t = trace().then(std::time::Instant::now);
         let rows = self.c.query(&st, p).await?;
         if let Some(t) = t {

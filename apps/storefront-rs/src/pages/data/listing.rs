@@ -1268,93 +1268,86 @@ async fn run_browse(
     let filters = filter_where(input.filters, keys);
     let whr = if input.unavailable == "hide" { format!("{filters} and {SELLABLE}") } else { filters };
     let offset = (input.page.max(1) - 1) * input.per_page;
-    // The five reads are independent: sent together, they share one round trip (pipelined).
-    let page_sql = format!(
-        "with b as ({base}) select b.handle, count(*) over () as total from b where {whr} order by {} limit {} offset {offset}",
-        order_by(input.sort, input.unavailable),
-        input.per_page
-    );
-    let stats_sql = format!(
-        "with b as ({base}) select count(*) filter (where in_stock), count(*) filter (where not in_stock), \
+    // One statement: the listing's product set (`b`, with its per-product price and stock
+    // subqueries) is read once, and the page, the total and the five facets come from it.
+    let sql = format!(
+        "with b as materialized ({base}), f as materialized (select * from b where {whr}) select \
+         (select coalesce(json_agg(q.handle order by q.rn), '[]'::json) from ( \
+           select b.handle, row_number() over (order by {}) as rn from f b order by rn limit {} offset {offset}) q) as page, \
+         (select count(*) from f) as total, \
+         count(*) filter (where in_stock), count(*) filter (where not in_stock), \
          count(*) filter (where is_gift_card), count(*) filter (where not is_gift_card), \
-         min(min_price)::int8, max(max_price)::int8 from b"
-    );
-    let facet_sql = format!(
-        "with b as ({base}) select 'type' as kind, product_type as value, count(*) as n from b \
-         where coalesce(product_type, '') <> '' group by product_type \
-         union all select 'vendor', vendor, count(*) from b where coalesce(vendor, '') <> '' group by vendor \
-         union all select 'tag', t, count(*) from b, unnest(b.tags) t where t <> '' group by t"
-    );
-    let option_sql = format!(
-        "with b as ({base}) select lower(po.name) as key, min(po.name) as name, pov.value, count(distinct b.id) as n, \
-         min(po.position) as opos, min(pov.position) as vpos from b \
-         join variant v on v.product_id = b.id and v.archived_at is null and v.hidden_on_store = false \
-         join variant_option_value vov on vov.variant_id = v.id \
-         join product_option_value pov on pov.id = vov.option_value_id \
-         join product_option po on po.id = pov.option_id \
-         where lower(po.name) <> 'title' group by lower(po.name), pov.value order by opos, key, vpos, pov.value"
-    );
-    let field_sql = format!(
-        "with b as ({base}) select d.namespace || '.' || d.key as field, min(d.name) as name, min(d.type) as type, \
-         v.value, count(distinct b.id) as n, min(d.position) as pos, bool_or(d.filterable) as flagged from b \
-         join metafield m on m.owner_type = 'product' and m.owner_id = b.id \
-         join metafield_definition d on d.id = m.definition_id and {} cross join {FIELD_VALUES} \
-         where v.value <> '' group by d.namespace, d.key, v.value order by pos, field, v.value",
+         min(min_price)::int8, max(max_price)::int8, \
+         (select coalesce(json_agg(json_build_array(x.kind, x.value, x.n)), '[]'::json) from ( \
+           select 'type' as kind, product_type as value, count(*) as n from b \
+           where coalesce(product_type, '') <> '' group by product_type \
+           union all select 'vendor', vendor, count(*) from b where coalesce(vendor, '') <> '' group by vendor \
+           union all select 'tag', t, count(*) from b, unnest(b.tags) t where t <> '' group by t) x) as facets, \
+         (select coalesce(json_agg(json_build_array(o.key, o.name, o.value, o.n) order by o.opos, o.key, o.vpos, o.value), '[]'::json) from ( \
+           select lower(po.name) as key, min(po.name) as name, pov.value, count(distinct b.id) as n, \
+           min(po.position) as opos, min(pov.position) as vpos from b \
+           join variant v on v.product_id = b.id and v.archived_at is null and v.hidden_on_store = false \
+           join variant_option_value vov on vov.variant_id = v.id \
+           join product_option_value pov on pov.id = vov.option_value_id \
+           join product_option po on po.id = pov.option_id \
+           where lower(po.name) <> 'title' group by lower(po.name), pov.value) o) as options, \
+         (select coalesce(json_agg(json_build_array(mf.field, mf.name, mf.type, mf.value, mf.n, mf.flagged) order by mf.pos, mf.field, mf.value), '[]'::json) from ( \
+           select d.namespace || '.' || d.key as field, min(d.name) as name, min(d.type) as type, \
+           v.value, count(distinct b.id) as n, min(d.position) as pos, bool_or(d.filterable) as flagged from b \
+           join metafield m on m.owner_type = 'product' and m.owner_id = b.id \
+           join metafield_definition d on d.id = m.definition_id and {} cross join {FIELD_VALUES} \
+           where v.value <> '' group by d.namespace, d.key, v.value) mf) as fields \
+         from b",
+        order_by(input.sort, input.unavailable),
+        input.per_page,
         filter_field(keys)
     );
-    let (page, stats, facet_rows, option_rows, field_rows) = tokio::try_join!(
-        tx.query_once(&page_sql, &[]),
-        tx.query_once(&stats_sql, &[]),
-        tx.query_once(&facet_sql, &[]),
-        tx.query_once(&option_sql, &[]),
-        tx.query_once(&field_sql, &[]),
-    )?;
-    let mut total = page.first().map(|r| num(r, 1)).unwrap_or(0);
-    if page.is_empty() && offset > 0 {
-        total = tx.query_once(&format!("with b as ({base}) select count(*) as n from b where {whr}"), &[]).await?.first().map(|r| num(r, 0)).unwrap_or(0);
-    }
-    let s = &stats[0];
+    let rows = tx.query_once(&sql, &[]).await?;
+    let s = rows.first().ok_or("listing read returned no row")?;
+    let arr = |i: usize| match s.get::<_, Option<Value>>(i) {
+        Some(Value::Array(a)) => a,
+        _ => vec![],
+    };
+    let jnum = |v: &Value| v.as_i64().or_else(|| v.as_f64().map(|f| f as i64)).unwrap_or(0);
+    let jstr = |v: &Value| v.as_str().map(String::from).unwrap_or_default();
+    let page: Vec<String> = arr(0).iter().map(jstr).collect();
+    let total = num(s, 1);
+    let facet_rows = arr(8);
     let values = |kind: &str| {
-        let mut v: Vec<(String, i64)> = facet_rows
-            .iter()
-            .filter(|r| r.get::<_, String>(0) == kind)
-            .map(|r| (r.get::<_, Option<String>>(1).unwrap_or_default(), num(r, 2)))
-            .collect();
+        let mut v: Vec<(String, i64)> =
+            facet_rows.iter().filter(|r| r[0].as_str() == Some(kind)).map(|r| (jstr(&r[1]), jnum(&r[2]))).collect();
         v.sort_by(|a, b| locale_cmp(&a.0, &b.0));
         v
     };
     let mut options: Vec<(String, String, Vec<(String, i64)>)> = vec![];
-    for r in &option_rows {
-        let key: String = r.get(0);
+    for r in &arr(9) {
+        let key = jstr(&r[0]);
         let i = match options.iter().position(|o| o.0 == key) {
             Some(i) => i,
             None => {
-                options.push((key, r.get(1), vec![]));
+                options.push((key, jstr(&r[1]), vec![]));
                 options.len() - 1
             }
         };
-        options[i].2.push((r.get(2), num(r, 3)));
+        options[i].2.push((jstr(&r[2]), jnum(&r[3])));
     }
     let facets = Facets {
-        in_stock: num(s, 0),
-        out_of_stock: num(s, 1),
-        gift_cards: num(s, 2),
-        products: num(s, 3),
-        price_min: s.get(4),
-        price_max: s.get(5),
+        in_stock: num(s, 2),
+        out_of_stock: num(s, 3),
+        gift_cards: num(s, 4),
+        products: num(s, 5),
+        price_min: s.get(6),
+        price_max: s.get(7),
         product_types: values("type"),
         vendors: values("vendor"),
         tags: values("tag"),
         options,
         metafields: metafield_facets(
-            field_rows
-                .iter()
-                .map(|r| (r.get(0), r.get(1), r.get(2), r.get(3), num(r, 4), r.get::<_, Option<bool>>(6) == Some(true)))
-                .collect(),
+            arr(10).iter().map(|r| (jstr(&r[0]), jstr(&r[1]), jstr(&r[2]), jstr(&r[3]), jnum(&r[4]), r[5].as_bool() == Some(true))).collect(),
             keys.is_some(),
         ),
     };
-    Ok((page.iter().map(|r| r.get(0)).collect(), total, facets))
+    Ok((page, total, facets))
 }
 
 /// A store this port cannot answer for yet (the search engine app): the caller uses Next.

@@ -3,7 +3,7 @@
 //! cart, theme settings, pricing), then prints the globals in passes, filling the lazy reads
 //! between passes, until nothing is missing.
 use super::cache::DataCache;
-use super::db::{StatementCache, Tx};
+use super::db::Tx;
 use super::drops;
 use super::listing::Query;
 use super::localization::{currency_symbol, liquid_localization, money_format_of, LiquidMarket};
@@ -14,7 +14,7 @@ use super::settings::{self, ThemeSettings};
 use super::source;
 use super::{AnyErr, LazyData};
 use serde_json::{json, Map, Value};
-use tokio_postgres::Client;
+use deadpool_postgres::ClientWrapper;
 use uuid::Uuid;
 
 /// What one page render is for (`LiquidRequest` plus what Next reads around it).
@@ -268,8 +268,8 @@ pub struct Prepared {
 }
 
 /// Loads [`Prepared`] for `req`'s store, theme and market.
-pub async fn prepare(client: &Client, stmts: Option<&StatementCache>, req: &PageRequest) -> Result<Prepared, AnyErr> {
-    let mut tx = Tx::begin_cached(client, stmts, req.store, None).await?;
+pub async fn prepare(client: &ClientWrapper, req: &PageRequest) -> Result<Prepared, AnyErr> {
+    let mut tx = Tx::begin(client, req.store, None).await?;
     let out = prepare_in(&mut tx, req).await;
     tx.end().await;
     out
@@ -295,8 +295,8 @@ async fn prepare_in(tx: &mut Tx<'_>, req: &PageRequest) -> Result<Prepared, AnyE
 }
 
 /// Builds a page's globals as parity JSON, in one read-only transaction on `client`.
-pub async fn build(client: &Client, stmts: Option<&StatementCache>, req: &PageRequest, prep: &Prepared) -> Result<Value, AnyErr> {
-    let tx = Tx::begin_cached(client, stmts, req.store, prep.catalog).await?;
+pub async fn build(client: &ClientWrapper, req: &PageRequest, prep: &Prepared) -> Result<Value, AnyErr> {
+    let tx = Tx::begin(client, req.store, prep.catalog).await?;
     let out = build_in(&tx, req, prep).await;
     tx.end().await;
     out

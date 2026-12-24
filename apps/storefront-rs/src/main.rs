@@ -6,6 +6,7 @@ mod feeds;
 mod liquid;
 mod llms;
 mod market;
+mod pages;
 mod platform;
 mod products;
 mod rich;

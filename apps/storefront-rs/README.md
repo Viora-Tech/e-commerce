@@ -9,6 +9,9 @@ the fallback for everything else. Off in production until switched on.
   (the local dev login from `docker-compose.yml`; never a production URL).
 - Parity: `python tools/parity.py <host>` diffs each path against Next on localhost:3100.
 - Load: `tools/load` (memory, req/s, p50/p99).
+- Page data (`src/pages/data`, compiled in but not served yet): the values a Liquid page render
+  reads, checked against Next with `tools/data_parity` (see its README). It takes a pooled
+  connection (`&*pool.get().await?`); fixed queries use deadpool's `prepare_cached`.
 
 Every query runs in a transaction that first does `set_config('app.store_id', $1, true)` as the
 `app` role, like `withStore`, so row-level security applies.

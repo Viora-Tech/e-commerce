@@ -11,7 +11,6 @@ mod rich;
 mod data;
 
 use data::context::{build, prepare, PageRequest};
-use data::db::StatementCache;
 use data::listing::listing_query;
 use data::localization::market_from_headers;
 use serde_json::Value;
@@ -73,10 +72,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     if !(url.contains("@localhost:") || url.contains("@127.0.0.1:")) {
         return Err("refusing a database that is not on this machine".into());
     }
-    let (client, conn) = tokio_postgres::connect(&url, tokio_postgres::NoTls).await?;
-    tokio::spawn(async move {
-        let _ = conn.await;
-    });
+    // One pooled connection, as the server gets one per page (its prepared statements kept).
+    let mgr = deadpool_postgres::Manager::from_config(
+        url.parse::<tokio_postgres::Config>()?,
+        tokio_postgres::NoTls,
+        deadpool_postgres::ManagerConfig { recycling_method: deadpool_postgres::RecyclingMethod::Fast },
+    );
+    let pool = deadpool_postgres::Pool::builder(mgr).max_size(1).build()?;
+    let client = pool.get().await?;
     let index: Value = serde_json::from_str(&std::fs::read_to_string(format!("{dir}/cases.json"))?)?;
     let store = uuid::Uuid::parse_str(index["storeId"].as_str().ok_or("storeId")?)?;
     let theme = uuid::Uuid::parse_str(index["themeId"].as_str().ok_or("themeId")?)?;
@@ -96,7 +99,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     // type → (cases, equal, ts ms, rust ms)
     let mut by_type: BTreeMap<String, (usize, usize, f64, f64)> = BTreeMap::new();
     let mut failures = 0;
-    let stmts = StatementCache::default();
     let mut prepared = None;
     let mut prepare_ms = 0.0;
     for c in index["cases"].as_array().ok_or("cases")? {
@@ -122,11 +124,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         // the timed part of dump.ts too: prepared once per run, like a warm server.
         if prepared.is_none() {
             let t = Instant::now();
-            prepared = Some(prepare(&client, Some(&stmts), &req).await?);
+            prepared = Some(prepare(&client, &req).await?);
             prepare_ms = t.elapsed().as_secs_f64() * 1000.0;
         }
         let t0 = Instant::now();
-        let got = build(&client, Some(&stmts), &req, prepared.as_ref().unwrap()).await;
+        let got = build(&client, &req, prepared.as_ref().unwrap()).await;
         let ms = t0.elapsed().as_secs_f64() * 1000.0;
         let file = c["file"].as_str().unwrap_or("");
         let mut want: Value = serde_json::from_str(&std::fs::read_to_string(format!("{dir}/{file}"))?)?;
