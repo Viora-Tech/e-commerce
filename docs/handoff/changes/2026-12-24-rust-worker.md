@@ -8,7 +8,11 @@
   search-console-sweep, social-due-posts, affiliate-commissions, emails-stopped. Plus the heartbeat
   queue (`heartbeat` in `RUST_WORKER_JOBS` makes the TS heartbeat worker not consume).
 - Messages: `apps/worker-rs/render/render.ts` (TS render step, React Email with store brand/design)
-  and Rust delivery on the platform SES sender (SigV4 in Rust); 7 cases same as TS byte for byte.
+  and Rust delivery on the platform SES sender (SigV4 in Rust), a store's own SES and WhatsApp
+  (secrets decrypted in Rust); 14 delivery cases same as TS byte for byte.
+- Later the same night: review-requests and home-cards sweeps (14 sweeps in all), and order
+  messages (`deliverNotification` + `buildTemplateData`, `worker-rs notify`, 14 cases same).
+  The notifications queue itself still runs on TS. Branch: `rust-move` (never dev/main).
 - Tests: `apps/worker-rs/tools/e2e.ts` (scheduler → Rust run), stalled-job cases in the queue harness.
 - TS worker: a new env `RUST_WORKER_JOBS` (comma list) moves listed sweeps to the queue
   `{system}-sweeps-rs`. Unset (the default, and on live) means no change. Tests in

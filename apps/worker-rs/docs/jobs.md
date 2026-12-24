@@ -53,15 +53,15 @@ Riskiest (money, order state, customer messages):
 | 13 | marketing-tick | 30 s | med | high | B | TS |
 | 14 | automations-tick | 30 s | low | med | A (engine) | TS (not started: needs the workflow engine, growth sweep and run start ported together) |
 | 15 | import-snapshot-cleanup | 1 h | low | low | A/D | TS |
-| 16 | review-requests | 10 min | low | med | B (enqueue only) | TS |
+| 16 | review-requests | 10 min | low | med | B (enqueue only) | **Rust ✅** (due + reminder marks, one outbox row per order; the email itself goes out from the TS outbox path) |
 | 17 | review-summaries | 15 min | med | low | D (AI) | TS |
 | 18 | cart-suggestions | 15 min | low | low | A (enqueue) | TS (not started: AI cost estimate and allowance logic decides what is enqueued) |
 | 19 | affiliate-commissions | 1 h | low | high (payouts, TDS) | A | **Rust ✅** (16-commission fixture: approve, TDS, reversals, clawback, outbox) |
-| 20 | loyalty-points | 1 h | low | high | B | TS |
+| 20 | loyalty-points | 1 h | low | high | B | TS (not started: needs the whole loyalty v2 engine, about 3-4k lines of TS) |
 | 21 | member-daily-summary | 10 min | low | med | B | TS |
 | 22 | inbox-chat-emails | 2 min | low | med | B | TS |
 | 23 | member-reports | 10 min | med | low | B | TS |
-| 24 | home-cards | 1 h | med | low | A | TS (not started: shares many SQL pieces with analytics; port with them) |
+| 24 | home-cards | 1 h | med | low | A | **Rust ✅** (all 7 card kinds, top 6, dismissals; facts SQL copied from what drizzle sends) |
 | 25 | search-console-sweep | 1 h | low | low | A (enqueue) | **Rust ✅** (only enqueues; Google is called by the TS app job) |
 | 26 | social-due-posts | 1 min | low | med | A (enqueue) | **Rust ✅** (claims targets, rolls up posts, enqueues publish; Meta is called by the TS app job) |
 | 27 | social-routines | 15 min | low | low | A/D | TS |
@@ -89,7 +89,7 @@ with the port: what each ported job does is written at the top of its Rust file 
 |---|---|---|---|---|---|
 | heartbeat | `{system}-heartbeat` (every 60 s) | low | low | A | **Rust ✅** (`heartbeat` in `RUST_WORKER_JOBS`: TS keeps the scheduler, stops consuming) |
 | outbox-relay | `{outbox}-relay` (every 5 s + nudges) | low | high (fan-out of every side effect) | A (router) | TS |
-| notifications | `{notifications}-send` | low/med | high | B | TS (keep) |
+| notifications | `{notifications}-send` | low/med | high | B | TS. The work inside is ported (`src/order_notify.rs`, `worker-rs notify`): 14 order cases same as TS. The queue consumer has not moved: it needs per-store fairness (`fairProcessor`) and a queue-level move, neither built |
 | app-events | `{apps}-events` | varies | high | C (plugin host) | TS (keep) |
 | app-jobs | `{apps}-jobs` | varies | high | C/D (plugin host) | TS (keep) |
 | domain-route | `{domains}-route` | low | high | E | TS (keep) |
@@ -139,6 +139,19 @@ exactly like `withEmailBrand`/`withEmailDesigns` and runs `renderEmail`; `whatsa
 SES bodies including the full React Email HTML, all same. Only the platform sender is ported: a
 store with its own channels (own SES, WhatsApp) makes the Rust path refuse with an error, so jobs
 for those stores stay on TS until those channels are ported. `worker-rs deliver` runs one case.
+
+**Built later on 24 Dec:**
+- Store-owned channels (`storeNotificationChannels`): a store's own SES (its keys decrypted in
+  Rust, `src/secrets.rs`, v1 and v2 blobs plus `SETTINGS_SECRET_PREVIOUS`) and WhatsApp (Graph
+  v26.0, `WHATSAPP_GRAPH_URL` overrides the base). Invalid configs and unknown app ids are dropped
+  like TS. Parity: 7 more delivery cases (d8-d14), exact SES and Graph bodies, same.
+- Order messages (`deliverNotification` + `buildTemplateData`, `src/order_notify.rs`): lines with
+  pictures, shipping, GST rows, parcels, delivered label, payment ref, bank-transfer instructions,
+  signed order link, returns link (zod policy stays in TS: render op `returnsLink`), store credit
+  used, template guards, resend/requires, one row per channel. Refused (a clear error, so TS
+  keeps them): balance payments, draft invoices, returns/refunds/shipping-update/claim/COD-confirm
+  templates, and stores with the Affiliates or GST invoices apps (their email extras run in the TS
+  plugin host). Parity: 14 order cases (o1-o14), same.
 
 ## Migrations
 
