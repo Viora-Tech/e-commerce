@@ -19,6 +19,8 @@ export const PORTED: Record<string, { tables: string; effects: string; parity: s
   'discounts.stats': P('discount, discount_usage', R, 'empty store + fixtures'),
   'discounts.get': P('discount, discount_usage, order', R, '7 fixture discounts, unknown, roles'),
   'shipments.counts': P('shipment, order', R, 'empty, 4 fixture shipments, one courier, roles'),
+  'shipments.list': P('shipment, order, address, customer, store', R, '16 inputs x 10 fixture shipments, with and without courier apps, roles'),
+  'shipments.get': P('shipment, shipment_pickup, store', R, '10 fixture shipments x 2 registries, unknown, roles'),
   'orders.neighbours': P('order', R, 'first/second/last + unknown + bad id'),
   'orders.draftTiles': P('order, notification', R, 'real + roles'),
   'orders.listDrafts': P('order, customer, order_line, notification, payment, draft_seen', R, '12 inputs + roles'),

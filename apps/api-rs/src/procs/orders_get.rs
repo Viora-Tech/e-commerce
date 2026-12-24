@@ -33,15 +33,15 @@ const STATES: &[(&str, &str)] = &[
 ];
 
 /// The store's shipping registry (`registriesForStore(...).shipping`): core + installed apps.
-struct Registry(Vec<String>);
+pub(super) struct Registry(pub(super) Vec<String>);
 impl Registry {
-    fn get(&self, id: &str) -> Option<(&'static str, &'static [&'static str])> {
+    pub(super) fn get(&self, id: &str) -> Option<(&'static str, &'static [&'static str])> {
         SHIPPING
             .iter()
             .find(|(p, plugin, _, _)| *p == id && (*plugin == "core" || self.0.iter().any(|x| x == plugin)))
             .map(|(_, _, label, caps)| (*label, *caps))
     }
-    fn has(&self, id: &str, cap: &str) -> bool {
+    pub(super) fn has(&self, id: &str, cap: &str) -> bool {
         self.get(id).map(|(_, c)| c.contains(&cap)).unwrap_or(false)
     }
 }
@@ -484,7 +484,44 @@ async fn shipment_details(ctx: &Ctx<'_>, reg: &Registry, id: uuid::Uuid) -> R<V>
     else {
         return Ok(V::Null);
     };
-    let mut f = SHIPMENT.fields(&row);
+    let mut f = describe_shipment(ctx, reg, &row).await?;
+    let sid = s(field(&f, "id")).unwrap_or("").to_string();
+    let booked_for = s(field(&f, "orderId")).map(uuid_of);
+    if booked_for != Some(id) {
+        let booked = tx
+            .query_opt(r#"select "id", "number" from "order" where "order"."id" = $1"#, &[&booked_for.unwrap_or_default()])
+            .await
+            .map_err(db_err)?;
+        put(&mut f, "canEditTracking", false);
+        put(&mut f, "canRequestPickup", false);
+        put(
+            &mut f,
+            "sameBoxAs",
+            booked.map(|r| V::obj().set("orderId", cell(&r, 0)).set("number", cell(&r, 1)).build()).unwrap_or(V::Null),
+        );
+        put(&mut f, "alsoCarries", V::A(vec![]));
+        return Ok(V::O(f));
+    }
+    let riders = tx
+        .query(
+            r#"select "order"."id", "order"."number" from "shipment_shared_order" inner join "order" on "order"."id" = "shipment_shared_order"."order_id" where "shipment_shared_order"."shipment_id" = $1 order by "order"."number""#,
+            &[&uuid_of(&sid)],
+        )
+        .await
+        .map_err(db_err)?;
+    put(&mut f, "sameBoxAs", V::Null);
+    put(
+        &mut f,
+        "alsoCarries",
+        V::A(riders.iter().map(|r| V::obj().set("orderId", cell(r, 0)).set("number", cell(r, 1)).build()).collect()),
+    );
+    Ok(V::O(f))
+}
+
+/// `describeShipment`: a shipment row with the details view's extras.
+pub(super) async fn describe_shipment(ctx: &Ctx<'_>, reg: &Registry, row: &tokio_postgres::Row) -> R<Vec<(String, V)>> {
+    let tx = ctx.tx;
+    let mut f = SHIPMENT.fields(row);
     let provider = s(field(&f, "provider")).unwrap_or("").to_string();
     let status = s(field(&f, "status")).unwrap_or("").to_string();
     let pickup_id = s(field(&f, "pickupId")).map(uuid_of);
@@ -557,34 +594,5 @@ async fn shipment_details(ctx: &Ctx<'_>, reg: &Registry, id: uuid::Uuid) -> R<V>
         "recharge",
         V::obj().set("extraPaise", extra.max(0)).set("weightUpGrams", up.max(0)).set("recharged", extra >= 100 || up > 50).build(),
     );
-    let booked_for = s(field(&f, "orderId")).map(uuid_of);
-    if booked_for != Some(id) {
-        let booked = tx
-            .query_opt(r#"select "id", "number" from "order" where "order"."id" = $1"#, &[&booked_for.unwrap_or_default()])
-            .await
-            .map_err(db_err)?;
-        put(&mut f, "canEditTracking", false);
-        put(&mut f, "canRequestPickup", false);
-        put(
-            &mut f,
-            "sameBoxAs",
-            booked.map(|r| V::obj().set("orderId", cell(&r, 0)).set("number", cell(&r, 1)).build()).unwrap_or(V::Null),
-        );
-        put(&mut f, "alsoCarries", V::A(vec![]));
-        return Ok(V::O(f));
-    }
-    let riders = tx
-        .query(
-            r#"select "order"."id", "order"."number" from "shipment_shared_order" inner join "order" on "order"."id" = "shipment_shared_order"."order_id" where "shipment_shared_order"."shipment_id" = $1 order by "order"."number""#,
-            &[&uuid_of(&sid)],
-        )
-        .await
-        .map_err(db_err)?;
-    put(&mut f, "sameBoxAs", V::Null);
-    put(
-        &mut f,
-        "alsoCarries",
-        V::A(riders.iter().map(|r| V::obj().set("orderId", cell(r, 0)).set("number", cell(r, 1)).build()).collect()),
-    );
-    Ok(V::O(f))
+    Ok(f)
 }

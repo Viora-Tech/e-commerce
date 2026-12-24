@@ -1921,6 +1921,74 @@ extraSections.shipmentCounts = async (who, storeId, people) => {
     await compare(`${proc} undefined input (falls back)`, proc, undefined, who)
 }
 
+/**
+ * shipments.list / shipments.get. The copy has no shipments: eleven are made over four orders
+ * (every tab, a pickup, tracking scans, keyed and on-demand labels, a hand-typed courier, a
+ * lost claim), first with no courier app installed, then with Delhivery, RapidShyp and
+ * Shiprocket installed (store.apps put back as it was).
+ */
+extraSections.shipments = async (who, storeId, people) => {
+  await compare('shipments.list empty', 'shipments.list', {}, who)
+  const ords = await owner`select id from "order" where store_id = ${storeId} and status <> 'draft' order by number desc limit 6`
+  const [store] = await owner`select apps::text as apps from store where id = ${storeId}`
+  const day = 86_400_000
+  const ago = (d: number) => new Date(Date.now() - d * day).toISOString()
+  const [pk] = await owner`insert into shipment_pickup (id, store_id, provider, scheduled_for, time_from) values (gen_random_uuid(), ${storeId}, 'delhivery', current_date - 1, '10:00') returning id`
+  const ev = (...at: unknown[]) => owner.json({ events: at.map((a) => ({ at: a, status: 'x' })) } as never)
+  const rows: Record<string, unknown>[] = [
+    { order_id: ords[0].id, provider: 'delhivery', waybill: 'PARITYS1', status: 'created', label_url: 'https://track.delhivery.com/api/p/packing_slip?wbns=1', created_at: ago(0.1), weight_grams: 500 },
+    { order_id: ords[0].id, provider: 'delhivery', waybill: 'PARITYS2', status: 'created', pickup_id: pk.id, created_at: ago(1), insured: true },
+    { order_id: ords[1].id, provider: 'rapidshyp', waybill: 'PARITYS3', status: 'in_transit', label_url: 'https://x.test/l.pdf', tracking: ev('2026-12-20T10:00:00Z', '2026-12-21T09:30:00.123456+05:30', null, ''), created_at: ago(9) },
+    { order_id: ords[1].id, provider: 'rapidshyp', waybill: 'PARITYS4', status: 'cancelled', label_url: 'https://x.test/c.pdf', created_at: ago(3) },
+    { order_id: ords[2].id, provider: 'shiprocket', waybill: 'PARITYS5', status: 'picked_up', pickup_id: pk.id, ndr_status: 'pending', created_at: ago(12) },
+    { order_id: ords[2].id, provider: 'Bluedart manual', waybill: 'PARITYS6', status: 'out_for_delivery', tracking: owner.json({ events: 'no' } as never), created_at: ago(2) },
+    { order_id: ords[3].id, provider: 'fake', waybill: 'PARITYS7', status: 'delivered', created_at: ago(20), ndr_status: 'resolved' },
+    { order_id: ords[3].id, provider: 'delhivery', waybill: 'PARITYS8', status: 'rto', created_at: ago(30), ndr_status: 'action_taken' },
+    { order_id: ords[4].id, provider: 'delhivery', waybill: 'PARITYS9', status: 'lost', lost_at: ago(1), claim_status: 'filed', claim_amount_paise: 99900, claim_note: 'box lost', created_at: ago(40) },
+    { order_id: ords[5].id, provider: 'shipway', waybill: 'PARITYS10', status: 'in_transit', tracking: ev(), created_at: ago(5), service_label: 'Surface' },
+  ]
+  const made: string[] = []
+  for (const r of rows) {
+    const [x] = await owner`insert into shipment ${owner({ id: crypto.randomUUID(), store_id: storeId, ...r } as never)} returning id`
+    made.push(x.id)
+  }
+  cleanup.push(async () => {
+    await owner`delete from shipment where id = any(${made}) or (store_id = ${storeId} and waybill = 'PARITYS11')`
+    await owner`delete from shipment_pickup where id = ${pk.id}`
+  })
+  cleanup.push(() =>
+    owner.begin(async (q) => {
+      await q`set local session_replication_role = replica`
+      await q`update store set apps = (${store.apps}::text)::jsonb where id = ${storeId}`
+    }),
+  )
+  const lists: [string, unknown][] = [
+    ['default', {}], ['page 2', { page: 2, perPage: 4 }], ['search awb', { search: ' parітys1 '.replace('і', 'i') }], ['search number', { search: '#72' }],
+    ['search pincode', { search: '1' }], ['status', { status: ['created', 'in_transit'] }], ['status odd', { status: ['nope'] }], ['booked tab', { status: ['created'], onPickup: false }],
+    ['pickup tab', { status: ['created'], onPickup: true }], ['ndr', { ndrStatus: ['pending', 'action_taken'] }], ['provider', { provider: 'delhivery' }],
+    ['booked window', { bookedFrom: ago(10), bookedTo: ago(0.5) }], ['cod', { paymentMethod: 'cod' }], ['prepaid', { paymentMethod: 'prepaid' }],
+    ['bad ndr (falls back)', { ndrStatus: ['x'] }], ['bad perPage (falls back)', { perPage: 0 }],
+  ]
+  const run = async (tag: string) => {
+    for (const [label, input] of lists) await compare(`shipments.list ${label} [${tag}]`, 'shipments.list', input, who)
+    for (const [n, id] of made.entries()) await compare(`shipments.get S${n + 1} [${tag}]`, 'shipments.get', { id }, who)
+  }
+  await run('no courier apps')
+  await owner`update store set apps = jsonb_set(apps, '{installed}', (apps->'installed') || '["delhivery","rapidshyp","shiprocket"]'::jsonb) where id = ${storeId}`
+  await run('courier apps')
+  /* A scan time JS reads loosely ("20 Dec 2026"): the list hands back to TS (Rust unit test), get answers. */
+  const [odd] = await owner`insert into shipment ${owner({ id: crypto.randomUUID(), store_id: storeId, order_id: ords[5].id, provider: 'delhivery', waybill: 'PARITYS11', status: 'in_transit', tracking: ev('20 Dec 2026'), created_at: ago(50) } as never)} returning id`
+  await compare('shipments.get odd scan time', 'shipments.get', { id: odd.id }, who)
+  await owner`delete from shipment where id = ${odd.id}`
+  await compare('shipments.get unknown', 'shipments.get', { id: storeId }, who)
+  await compare('shipments.get bad id (falls back)', 'shipments.get', { id: 'x' }, who)
+  await compare('shipments.list undefined input (falls back)', 'shipments.list', undefined, who)
+  for (const p of people.slice(1)) {
+    await compare(`shipments.list [${p.label}]`, 'shipments.list', {}, p)
+    await compare(`shipments.get [${p.label}]`, 'shipments.get', { id: made[0] }, p)
+  }
+}
+
 try {
   await main()
 } finally {
