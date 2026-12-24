@@ -1,0 +1,113 @@
+//! worker-rs: the Koomerce background worker in Rust (Rust plan step 3). Off by default.
+//!
+//! The TS worker (apps/worker) keeps every job unless its name is on `RUST_WORKER_JOBS`
+//! (comma list, e.g. `api-activity-prune,store-activity-prune`). The TS worker then schedules
+//! those sweeps on `{system}-sweeps-rs` instead of `{system}-sweeps`, and this process consumes
+//! that queue with the same BullMQ lifecycle (see src/bull). Commands:
+//!
+//! - `worker-rs run`               consume `{system}-sweeps-rs` (and the heartbeat if listed)
+//! - `worker-rs once <sweep>`      run one sweep now, no queue (parity harness)
+//! - `worker-rs test-queue <name>` consume a test queue with the harness processor (tools/queue)
+//! - `worker-rs list`              the sweeps this build can run
+
+mod bull;
+mod db;
+mod jobs;
+
+use bull::{Job, JobError, Processor, Worker, WorkerOpts};
+use futures_util::FutureExt;
+use serde_json::{json, Value as Json};
+use std::sync::Arc;
+use tokio::sync::watch;
+
+pub const SWEEPS_RS_QUEUE: &str = "{system}-sweeps-rs";
+
+fn env(k: &str) -> Option<String> {
+    std::env::var(k).ok().filter(|v| !v.is_empty())
+}
+
+#[tokio::main(flavor = "multi_thread", worker_threads = 2)]
+async fn main() -> anyhow::Result<()> {
+    let args: Vec<String> = std::env::args().collect();
+    let cmd = args.get(1).map(String::as_str).unwrap_or("run");
+    let redis_url = env("REDIS_URL").unwrap_or_else(|| "redis://127.0.0.1:6379".into());
+    let prefix = env("BULL_PREFIX").unwrap_or_else(|| "bull".into());
+    match cmd {
+        "list" => {
+            for name in jobs::names() {
+                println!("{name}");
+            }
+            Ok(())
+        }
+        "once" => {
+            let name = args.get(2).ok_or_else(|| anyhow::anyhow!("usage: worker-rs once <sweep>"))?;
+            let ctx = jobs::Ctx::from_env()?;
+            let out = jobs::run(&ctx, name).await?;
+            println!("{}", serde_json::to_string(&out)?);
+            Ok(())
+        }
+        "test-queue" => {
+            let queue = args.get(2).ok_or_else(|| anyhow::anyhow!("usage: worker-rs test-queue <queue>"))?;
+            let concurrency: usize = env("CONCURRENCY").and_then(|c| c.parse().ok()).unwrap_or(1);
+            let client = redis::Client::open(redis_url)?;
+            let opts = WorkerOpts { concurrency, ..Default::default() };
+            let worker = Worker::new(&client, &prefix, queue, opts, test_processor()).await?;
+            serve(worker).await
+        }
+        "run" => {
+            let ctx = Arc::new(jobs::Ctx::from_env()?);
+            let allow = jobs::allow_list(env("RUST_WORKER_JOBS").as_deref());
+            println!("worker-rs: running sweeps {:?} from {SWEEPS_RS_QUEUE}", allow);
+            let client = redis::Client::open(redis_url)?;
+            let opts = WorkerOpts { concurrency: 6, ..Default::default() };
+            let worker = Worker::new(&client, &prefix, SWEEPS_RS_QUEUE, opts, jobs::sweep_processor(ctx, allow)).await?;
+            serve(worker).await
+        }
+        other => anyhow::bail!("unknown command {other}"),
+    }
+}
+
+async fn serve(worker: Arc<Worker>) -> anyhow::Result<()> {
+    let (tx, rx) = watch::channel(false);
+    let handle = tokio::spawn(worker.run(rx));
+    shutdown_signal().await;
+    eprintln!("worker-rs: stopping, letting running jobs finish");
+    let _ = tx.send(true);
+    let _ = handle.await;
+    Ok(())
+}
+
+async fn shutdown_signal() {
+    #[cfg(unix)]
+    {
+        let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).expect("sigterm");
+        tokio::select! { _ = tokio::signal::ctrl_c() => {}, _ = term.recv() => {} }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = tokio::signal::ctrl_c().await;
+        // Also stop when the harness writes a stop file (Windows has no SIGTERM for console apps).
+    }
+}
+
+/// The queue harness processor: `data.failTimes` fails the first N attempts, `data.unrecoverable`
+/// fails without retry, `data.sleepMs` waits first, and the result echoes the job.
+fn test_processor() -> Processor {
+    Arc::new(|job: Job| {
+        async move {
+            let sleep = job.data.get("sleepMs").and_then(Json::as_u64).unwrap_or(0);
+            if sleep > 0 {
+                tokio::time::sleep(std::time::Duration::from_millis(sleep)).await;
+            }
+            if job.data.get("unrecoverable").and_then(Json::as_bool).unwrap_or(false) {
+                return Err(JobError::Unrecoverable("unrecoverable on purpose".into()));
+            }
+            let fail = job.data.get("failTimes").and_then(Json::as_i64).unwrap_or(0);
+            if job.attempts_made < fail {
+                return Err(JobError::Fail(format!("fail on purpose {}", job.attempts_made + 1)));
+            }
+            Ok(json!({ "by": "rust", "name": job.name, "attempt": job.attempts_made + 1 }))
+        }
+        .boxed()
+    })
+}
