@@ -1,12 +1,16 @@
 # Shopper actions in Rust (plan part 2)
 
-Status 24 Dec 2026: cart writes and Quantity breaks adds are ported and checked against the
-TypeScript core; checkout and placing orders are NOT ported; payment webhooks are ported only as
+Status 24 Dec 2026 (evening): cart writes, Quantity breaks adds, the discount engine with code
+apply and `markDisplaced`, the attribution / visitor cookies on adds, Buy it now and checkout
+session carts, and the first two checkout steps (contact capture, GST preview) are ported and
+checked against the TypeScript core; the delivery quote, payment fees, gift cards, store credit
+and placing orders are NOT ported; payment webhooks are ported only as
 pure signature checks plus event parsing, for Razorpay and Velocity. Everything here is **off**:
 nothing forwards to `/rs/actions/*`, and Next keeps answering every shopper action.
 
 Code: `src/actions/` (`mod.rs` routes, `cart.rs`, `deals.rs`, `preorder.rs`, `tier.rs`,
-`webhooks.rs`, `db.rs` write transaction). Harness: `tools/actions_parity/`.
+`discounts.rs`, `visitor.rs`, `checkout/` (`mod.rs`, `gst.rs`), `webhooks.rs`, `db.rs` write
+transaction). Harness: `tools/actions_parity/`.
 
 ## What is ported
 
@@ -14,7 +18,10 @@ Code: `src/actions/` (`mod.rs` routes, `cart.rs`, `deals.rs`, `preorder.rs`, `ti
 | --- | --- | --- |
 | `POST /rs/actions/cart/add-line` `{variantId, quantity}` | `addLineAction` (`lib/cart-actions.ts`) + `addToOwnCart` | `{}` or `{error}` in the shopper's words (English and Hindi via `x-market-locale`), 500 where Next throws |
 | `POST /rs/actions/cart/set-quantity` `{lineId, quantity}` | `setQuantityAction` | Deal gifts and add-ons: fixed quantity, removed gift remembered (`forgetDealGift`) |
-| `POST /rs/actions/discount/remove` | `removeDiscountAction` | |
+| `POST /rs/actions/discount/apply` `{code}` | `applyDiscountAction` (`lib/discount-actions.ts`) → `checkDiscountCode` + `setCartDiscountCode` | `{ok:true}` / `{ok:false, reason}`; 20 tries per IP and per cart in 10 minutes (in memory per process; Next counts in Dragonfly); theme editor (`x-theme-design-mode`) falls back |
+| `POST /rs/actions/discount/remove` | `removeDiscountAction` | On the checkout's cart (`checkoutCartId`: `wc_buy_now`, signed `wc_checkout`, `wc_cart`) |
+| `POST /rs/actions/checkout/contact` `{email?, phone?, name?}` | `captureContactAction` → `captureCartContact` | Trimmed, email lower-cased, blanks to null, open carts only; 500 for a field that is not text |
+| `POST /rs/actions/checkout/gst` `{totalPaise, reductionPaise, stateCode}` | `checkoutGstAction` → `previewCartGst` | Per-line rates (variant, product, store), untaxed and gift card lines at 0, composition scheme, CGST/SGST vs IGST from the store address state; 60 a minute per IP |
 | `POST /rs/actions/quantity-breaks/add` | `addBreakAction` (`lib/quantity-break-actions.ts`) | `tierLines`, `addTierToCart` (all lines or none, `assertTierInStock`), `addDealExtras`, the Quantity breaks refusal words |
 | `POST /rs/actions/theme/cart-add` | `theme-actions/cart-add` (imported theme's `/cart/add(.js)`) | JSON or form, numeric theme ids (`resolveThemeVariantId`), Shopify's 422 shape, 303 + `wc_cart_refused` cookie for forms |
 | `GET /rs/actions/theme/cart` | `theme-actions/cart` (`/cart.js`) | Count and total in the market's hundredths |
@@ -26,7 +33,20 @@ The core rules under these, in `cart.rs`/`preorder.rs`/`deals.rs`/`tier.rs`, fol
 `cart/reprice.ts` (plain, campaign and deal re-price, **written back** the way `getCart` writes
 it on every read of an open cart), `preorder/cart-line-terms.ts`, `preorder/settings.ts`
 (`enabled` and `limit`), `quantity-breaks/extras-cart.ts` (the fixed #1901 behaviour) and
-`quantity-breaks/cart.ts` / `product-deal.ts`. Ids are made in SQL with `newIdSql` (uuid v7).
+`quantity-breaks/cart.ts` / `product-deal.ts`.
+
+`discounts.rs` is the discount engine as TS uses it: `evaluateDiscount` (order, products,
+shipping, buy X get Y, combos, gift, quantity tiers incl. per-product amounts and goals),
+`combineDiscounts` (stacking, best of the rest, tiered parts), `checkDiscountCode` (status,
+dates, usage limit and per customer, first order, customers only, minimums),
+`resolveCartDiscount`, `dealArmRules`. JS number rules are kept (`Math.round`, stable sorts,
+insertion order). `deals.rs` now runs `markDisplaced` with it: a code whose outcome leaves a deal
+out drops that deal's gift, prices its add-ons at list price and does not re-add picks.
+`visitor.rs` reads `wc_attr` + `wc_ref` (`readAttribution`, kept newer ad click on merge),
+`wc_vid` with the analytics consent check (`analyticsAllowed`: region, `wc_consent`, banner
+version), writes `setCartAttribution` / `setCartVisitor` on a new cart and Search & discovery
+"added after a click" (`recordDiscoveryAdd`), and finds the checkout's cart (`checkoutCartId`,
+HMAC-checked session token). Ids are made in SQL with `newIdSql` (uuid v7).
 Every write runs in one transaction with `app.store_id` set (row-level security), committed on
 success and rolled back on any refusal, like a throw inside `inStore`.
 
@@ -49,14 +69,28 @@ pre-order, campaign, sale-ended price, deal mark) must be equal.
   campaign, price rise and drop re-price, gift card, deal gift + add-on removal, gift returning
   at its tier, discount removal, theme `/cart/add` JSON and form, tier add with gift/add-on,
   repeat, wrong counts, cart limit inside a tier, sold-out and full pre-order tiers).
-- 1 deliberate fallback checked: a discount code beside a live deal with a gift or add-on answers
-  501 (Next's `markDisplaced` asks the discount engine, not ported).
+  Now **71 steps, 394 rows**: the old "code beside a deal answers 501" step is a compared step.
+- **Discount engine, random cases: 52,395 answers, 0 mismatches** (`cargo test actions` reads
+  `discount-cases.json` made by `gen_discounts.ts` from the TS evaluator: 15,000 seeded random
+  carts, rules of every type and contexts; per rule `evaluateDiscount` and the `combineDiscounts`
+  pick. The JSON is not committed (34 MB); re-make it with `bun gen_discounts.ts [count]`, or point `DISCOUNT_CASES` at a copy elsewhere; without it the test skips).
+- **Discounts + cookies on the database: 61 steps, 346 rows, 0 mismatches**
+  (`discount.parity.test.ts`): every code kind and refusal incl. the 21st try, Buy it now cart and
+  signed checkout session (forged one refused), `markDisplaced` (displacing code, removal brings
+  the gift back, combining code keeps the deal, customer-only code for another email / the right
+  email / disabled), attribution touch / referral / paid touch newer than referral / junk / bad
+  channel, visitor id open region / said no / EU no answer / EU yes / not a UUID, discovery adds.
+- **Checkout steps: 144 steps, 287 rows, 0 mismatches** (`checkout.parity.test.ts`): contact
+  trims, blanks, non-text field, converted cart, Buy it now cart; GST with mixed rates, untaxed
+  and gift card lines, 7 state spellings, discount spread, shipping on top, rounding halves,
+  negative / junk input, 40 seeded random totals, composition on and broken, store rate 12 and 0,
+  bad store PIN, state by name, no address, empty cart, the 61st call in a minute.
 - **Webhooks: 37/37 cases** equal (`src/actions/webhooks.rs` test reads
   `tools/actions_parity/webhook-cases.json`, generated by `gen_webhooks.ts` from the TS adapters:
   23 Razorpay incl. bad/missing signature, tampered body, card fees, dollars with base amount, UPI
   QR credited/closed, refunds; 14 Velocity incl. upper-case signature, our merchant order id vs
   Velocity's, no order id, array body).
-- Rust unit tests: `cargo test actions` (7).
+- Rust unit tests: `cargo test actions` (16, incl. the discount and webhook case files).
 
 Run:
 
@@ -72,11 +106,12 @@ bun apps/storefront-rs/tools/actions_parity/gen_webhooks.ts   # re-make the webh
 
 A request whose effects reach beyond what is ported answers 501 so the caller lets Next do it:
 
-- Cookies `wc_attr`, `wc_ref` (attribution and referral copied onto a new cart), `wc_vid` (the
-  visitor id on a new cart, Search & discovery "added after a click", A/B arm for deals),
-  `wc_ab` (rollout A/B add-to-cart), `wc_chat` (Inbox's cart line messages) on adds; `wc_chat`
-  on quantity changes; `wc_buy_now`, `wc_checkout` on discount removal (`checkoutCartId`).
-- A cart with a discount code beside a live deal that has a gift or add-on.
+- `wc_ab=1` on an add (rollout A/B add-to-cart: running tests, measured visitor, bot check) and
+  `wc_chat` on adds and quantity changes (Inbox's cart line messages).
+- A discount limited to customer segments for a known customer (segment rules not ported).
+- A cookie value Rust cannot read exactly like Next (JSON with `\u` escapes or exponents in
+  `wc_attr`, a date `new Date()` reads but RFC 3339 does not, a slice through a surrogate pair).
+- Discount apply from the theme editor (`x-theme-design-mode: 1`, the editor's sample cart).
 
 Also not done by Rust after an add (Next does it with `after()` / `revalidatePath`): page cache
 revalidation is not needed for Rust, but Next's cached cart pages would need the same
@@ -90,26 +125,24 @@ deal keeps.
 
 ## Not ported (in order of what to do next)
 
-1. **Discount code apply** (`applyDiscountAction` → `checkDiscountCode`): needs the discount
-   engine (`packages/core/src/discounts`, ~1,700 lines: evaluate, tiers, combinations, customer
-   eligibility, usage limits). Same engine also unblocks the "code beside a deal" fallback.
-   Estimate 3-5 days with a parity harness over the existing discount test fixtures.
-2. **The visitor/attribution cookies** so new carts and A/B arms match Next without falling back:
-   decode `wc_attr`/`wc_ref` (`attribution-cookie.ts`), consent check (`analyticsAllowed`), and
-   the discovery / rollout writes. 1-2 days.
-3. **Checkout steps**: contact capture (`captureCartContact`), address and delivery quote
-   (Delivery options engine: rule pool, courier pick, insurance, COD fee, split parcels, quote
-   snapshot; courier rate APIs faked), totals (GST per line and per parcel, gateway fees, shipping,
-   discounts, gift cards, store credit). 2-3 weeks.
-4. **placeOrder end to end** (`order/place-order*.ts` and its workflow steps: cart lock and
+1. **Leftovers of the cookie work**: rollout A/B add-to-cart (`noteAbAddToCart`), Inbox chat
+   cart lines (`postChatCartLine`), opening a Buy it now cart (`openBuyNow` /
+   `createBuyNowCart` and the checkout hand-off), discount segments. 2-3 days.
+2. **Checkout steps left** (contact and GST preview are done): the delivery quote (Delivery
+   options engine: rule pool, courier pick, insurance, COD fee, split parcels, quote snapshot,
+   zone rates by profile; courier rate APIs faked as the TS tests fake them), payment method fees
+   and discounts, gift card and store credit redemption previews, the checkout summary as one
+   answer (`cartDiscountView` incl. contact-aware resolve and nudges). 2-3 weeks; the delivery
+   engine is most of it.
+3. **placeOrder end to end** (`order/place-order*.ts` and its workflow steps: cart lock and
    replay, market enforcement, duplicate checks, COD risk, routing and stock reservation across
    locations, order and line rows, parcels, tenders, payment attempt, outbox events,
    `recomputeOrderStatuses`). Money and stock: do it last, shadowed (Rust computes, TS writes,
    compare) before Rust writes. 3-5 weeks.
-5. **Webhook state changes** (`applyPaymentStatus`, refunds, unpaid expiry) and the webhook
+4. **Webhook state changes** (`applyPaymentStatus`, refunds, unpaid expiry) and the webhook
    route itself (store secrets are encrypted with `SETTINGS_SECRET`; event dedupe table). Then
    the other gateways' parsing: Cashfree (signature + charges), Snapmint (SHA-512 checksum with
    the order-value spellings, then the status API confirm), Decentro; and courier status
    webhooks. 2-3 weeks.
 
-Honest total for parts 3-5 with parity at the same bar: about 2-3 months of focused work.
+Honest total for what is left with parity at the same bar: about 2-2.5 months of focused work.

@@ -9,14 +9,17 @@
 //! - `GET  /rs/actions/theme/cart`: `/cart.js` (count and total in the market's hundredths).
 //! - `POST /rs/actions/cart/add-line`: `addLineAction` (`{variantId, quantity}` → `{}` or `{error}`).
 //! - `POST /rs/actions/cart/set-quantity`: `setQuantityAction` (`{lineId, quantity}`).
+//! - `POST /rs/actions/discount/apply`: `applyDiscountAction` (discount engine in discounts.rs).
 //! - `POST /rs/actions/discount/remove`: `removeDiscountAction`.
 //! - `POST /rs/actions/quantity-breaks/add`: `addBreakAction` (a tier, its gift and add-ons).
+//! - `POST /rs/actions/checkout/contact` and `checkout/gst`: see checkout/mod.rs.
 //!
+//! Adds read `wc_attr` / `wc_ref` / `wc_vid` and Buy it now / checkout-session carts (visitor.rs).
 //! Anything that needs a piece of Next not ported here answers `501` with
-//! `x-rs-fallback: <why>` so a caller hands the request to Next: cookies whose side effects are
-//! not ported (attribution, referral, visitor, A/B, chat, buy-now and checkout-session carts) and
-//! a cart whose discount code may displace a Quantity breaks deal.
+//! `x-rs-fallback: <why>` so a caller hands the request to Next: the `wc_chat` and `wc_ab=1`
+//! cookies on an add, a discount limited to customer segments, the theme editor.
 pub mod cart;
+pub mod checkout;
 pub mod db;
 pub mod deals;
 pub mod discounts;
@@ -227,6 +230,9 @@ pub async fn handle(st: Arc<AppState>, req: Request) -> (Response, Option<Uuid>)
 }
 
 async fn route(ctx: &Ctx, method: &Method, action: &str, body: &[u8]) -> Result<Response, AnyErr> {
+    if let Some(r) = checkout::route(ctx, method.as_str(), action, body).await {
+        return r;
+    }
     match (method.as_str(), action) {
         ("POST", "discount/apply") => apply_discount(ctx, body).await,
         ("POST", "theme/cart-add") => theme_cart_add(ctx, body).await,
