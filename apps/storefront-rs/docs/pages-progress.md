@@ -14,6 +14,7 @@ pages to shoppers, and the new Next page kinds wait behind `STOREFRONT_PLAIN_MOR
 | Store policies `/policies/<type>` | `policy-page.ts` (behind `STOREFRONT_PLAIN_MORE=1`) | `policy.rs`, `Kind::Policy` | 2 equal + 2 matching 404s |
 | Shadow mode (off) | `shadow.ts`, `shadow-run.ts` | n/a | `shadow.test.ts`; `shadow_report.py` |
 | Product buy box writer (`MainProduct`) | `plain-html/main-product/` (behind `STOREFRONT_PLAIN_MORE=1`) | `render/main_product/html.rs` (writer only) | 15 generated cases byte-equal (`gen_main_product.ts`) |
+| One-file `.section` themes (MiniJinja, main engine from 25 Dec) | n/a (Rust first) | `src/jinja/**`, hooks in `render/mod.rs` | `cargo test jinja::` 24 tests, bench page byte-equal to Liquid, `tools/jinja_page/run.py`; see `docs/jinja-engine.md` |
 
 The Reviews tab needs no script: the tab is the panel's `popovertarget`.
 
@@ -81,6 +82,24 @@ Left inside the box, each on both sides with its own cases: Quantity breaks card
 deal (2 to 3 days per side), EMI box and Buy with EMI sheet (2 days), reviews block and stars
 (2 days). Not checked yet: products with pre-order, launch date, video or a custom markets price
 (they hand back on both sides).
+
+## Store SEO quick wins (25 Dec)
+
+Twin of the Next change (`docs/handoff/changes/2026-12-24-seo-quick-wins.md`):
+- `render/merchant_ld.rs`: return policy (Returns shown to Google), handling days, sale price,
+  store-wide ShippingService, PostalAddress, thin-title fallback, `parse_page` / `paged_title`
+  and `<html lang>`.
+- `render/product_ld.rs`: the product graph, moved out of `main_product/seo.rs`.
+- `document.rs`: og:type product, a 404 with no canonical, OnlineStore on home, the collection
+  " – Page N" title.
+- `seo.rs`: image sitemap.
+
+Parity after the change (local DB, Next with `STOREFRONT_PLAIN_MORE=1`): pages 38/38,
+`--products` 6/6. The four new "breaks:" product cases get a Rust 500 from the work-in-progress
+`main_product/breaks.rs:421` ("error deserializing column 4"). That file belongs to the Quantity
+breaks work, not the SEO change. In cmd, set the flag as `set "STOREFRONT_PLAIN_MORE=1"`: written
+`set X=1 && …`, the value keeps a trailing space and the policy and product pages fall back to
+React.
 
 ## Left, in order
 
