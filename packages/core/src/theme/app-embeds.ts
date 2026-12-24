@@ -1,5 +1,5 @@
 /** SOURCE OF TRUTH: app embeds in a theme — WHAT: which installed apps' site-wide widgets are on in a theme, and the settings each draws with / WHY: the storefront and the theme editor's Apps panel must agree on what is on */
-import type { AppEmbedDefinition, StorefrontPageKind } from '@commerce/plugins'
+import type { AppEmbedDefinition } from '@commerce/plugins'
 import type { Theme } from './schema'
 
 /** An embed an installed app offers, with the app it belongs to. */
@@ -58,20 +58,4 @@ export function appEmbedSources(
       return { appId: p.id, appName: p.name, embed }
     })
   })
-}
-
-/** Whether the embed puts something on this kind of page (`AppEmbedDefinition.drawsOn`). */
-export function embedDrawsOn(embed: Pick<AppEmbedDefinition, 'drawsOn'>, kind: StorefrontPageKind) {
-  // A missing value (an embed typed loosely) counts as drawing everywhere: the safe side.
-  const on = embed.drawsOn ?? 'every-page'
-  return on === 'every-page' || on.includes(kind)
-}
-
-/**
- * Whether any embed that is on draws on this kind of page. The plain HTML page hands the page to
- * React only then (`app-embed`); an embed that draws nothing there (Quantity breaks on a content
- * page) does not stop it.
- */
-export function embedOnFor(embeds: readonly ResolvedAppEmbed[], kind: StorefrontPageKind) {
-  return embeds.some((e) => e.enabled && embedDrawsOn(e.embed, kind))
 }

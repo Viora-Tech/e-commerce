@@ -2,16 +2,10 @@ import { appRouter, createRequestMemo } from '@commerce/api'
 import { RPCHandler } from '@orpc/server/fetch'
 import { BatchHandlerPlugin } from '@orpc/server/plugins'
 import { apiHost, platformHost } from '@/lib/api'
-import { apiRsInterceptor } from '@/lib/api-rs/forward'
 import { isCrossOriginBrowserRequest } from '@/lib/request-site'
 
 // The admin's browser client batches calls made together (`/api/rpc/__batch__`, at most 10).
-// Rust admin API (apps/api-rs): off unless API_RS_URL and API_RS_PATHS are set. Its interceptor
-// runs after the batch plugin, so it sees each call of a batch on its own.
-const handler = new RPCHandler(appRouter, {
-  plugins: [new BatchHandlerPlugin()],
-  rootInterceptors: [apiRsInterceptor() as never],
-})
+const handler = new RPCHandler(appRouter, { plugins: [new BatchHandlerPlugin()] })
 
 async function handle(request: Request) {
   // Only the admin's own pages call this API; a form posted from a storefront on the same

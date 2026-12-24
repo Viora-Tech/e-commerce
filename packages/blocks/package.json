@@ -37,7 +37,6 @@
     "./card-tree": "./src/sections/blocks-theme-card-tree.ts",
     "./icon-set": "./src/components/blocks-theme/blocks-icon-set.ts",
     "./imported-defaults": "./src/sections/imported-defaults.ts",
-    "./plain-product": "./src/plain-product.ts",
     "./phone-input": "./src/components/store-phone-input.tsx",
     "./phone-input-lazy": "./src/components/store-phone-input-lazy.tsx"
   },

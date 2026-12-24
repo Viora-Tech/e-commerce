@@ -55,9 +55,6 @@ export const emiEmbeds: AppEmbedDefinition[] = [
     },
     defaultProps: { underPrice: true, onCards: true },
     enabledByDefault: false,
-    // The card under the price, the line on product cards and the cart's offer; nothing on home,
-    // content pages or blogs.
-    drawsOn: ['product', 'collection', 'search', 'cart'],
     render: () => null,
   },
 ]

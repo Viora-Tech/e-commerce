@@ -7,8 +7,6 @@ import {
   plainKind,
   plainPageHandle,
   plainPath,
-  plainPolicyType,
-  plainProductHandle,
   plainSkipNonce,
   plainSkipToken,
   wantsPlainHtml,
@@ -35,9 +33,7 @@ describe('plainKind', () => {
 
   it('leaves everything else to the React pages', () => {
     for (const path of [
-      '/products/x/y',
-      '/products/x.json',
-      '/products/x.js',
+      '/products/x',
       '/collections/mice',
       '/cart',
       '/checkout',
@@ -55,40 +51,6 @@ describe('plainKind', () => {
     expect(plainPageHandle('/pages/hall%2Dof-fame')).toBe('hall-of-fame')
     expect(plainPageHandle('/pages/%E0%A4')).toBe('%E0%A4')
     expect(plainPageHandle('/')).toBeNull()
-  })
-})
-
-describe('policy pages', () => {
-  it('knows the five policy paths', () => {
-    expect(plainKind('/policies/refund-policy')).toBe('policy')
-    expect(plainKind('/policies/contact-information/')).toBe('policy')
-    expect(plainKind('/policies/other')).toBeNull()
-    expect(plainPolicyType('/policies/privacy-policy')).toBe('privacy-policy')
-    expect(plainPolicyType('/pages/privacy-policy')).toBeNull()
-  })
-
-  it('go plain only with the newer kinds switched on', () => {
-    const policy = { ...base, pathname: '/policies/shipping-policy' }
-    expect(wantsPlainHtml(policy)).toBe(false)
-    expect(wantsPlainHtml({ ...policy, moreKinds: true })).toBe(true)
-    expect(wantsPlainHtml({ ...base, moreKinds: false })).toBe(true)
-  })
-})
-
-describe('product pages', () => {
-  it('knows a product page, not its JSON, JS or feed copies', () => {
-    expect(plainKind('/products/glide-pad')).toBe('product')
-    expect(plainKind('/products/glide-pad/')).toBe('product')
-    expect(plainKind('/products/glide-pad.md')).toBeNull()
-    expect(plainKind('/products/glide-pad.oembed')).toBeNull()
-    expect(plainProductHandle('/products/glide%2Dpad')).toBe('glide-pad')
-    expect(plainProductHandle('/pages/x')).toBeNull()
-  })
-
-  it('go plain only with the newer kinds switched on', () => {
-    const product = { ...base, pathname: '/products/glide-pad' }
-    expect(wantsPlainHtml(product)).toBe(false)
-    expect(wantsPlainHtml({ ...product, moreKinds: true })).toBe(true)
   })
 })
 

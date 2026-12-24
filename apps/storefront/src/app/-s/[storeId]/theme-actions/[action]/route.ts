@@ -1,6 +1,5 @@
 import type { NewsletterState } from '@commerce/blocks/puck'
 import { resolveThemeVariantId } from '@commerce/core'
-import { openBuyNow } from '@/lib/buy-now'
 import { addLineAction, cartCountAction } from '@/lib/cart-actions'
 import { requestCartWords } from '@/lib/cart-refusal'
 import { submitContact } from '@/lib/contact-actions'
@@ -111,23 +110,6 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
     return wantsJson(req)
       ? Response.json({ ok: true })
       : new Response(null, { status: 303, headers: { location: '/cart' } })
-  }
-  // Buy it now on a plain product page (`lib/plain-html/main-product/island.ts`): a cart of its
-  // own holding this line, and where its checkout opens, as the React button's action does.
-  if (action === 'buy-now') {
-    const body = (await req.json().catch(() => null)) as { id?: unknown; quantity?: unknown } | null
-    const raw = typeof body?.id === 'string' || typeof body?.id === 'number' ? String(body.id) : ''
-    const variantId = raw ? await inStore(storeId, (tx) => resolveThemeVariantId(tx, raw)) : null
-    if (!variantId) return new Response('Choose a product', { status: 422 })
-    const quantity = Math.min(99, Math.max(1, Math.floor(Number(body?.quantity)) || 1))
-    try {
-      const result = await openBuyNow(storeId, [{ variantId, quantity }])
-      if ('href' in result) return Response.json(result)
-      return Response.json({ status: 422, description: result.error }, { status: 422 })
-    } catch {
-      const failed = (await requestCartWords()).failed
-      return Response.json({ status: 422, description: failed }, { status: 422 })
-    }
   }
   if (action === 'newsletter') {
     const form = await req.formData().catch(() => null)
