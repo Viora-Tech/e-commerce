@@ -64,7 +64,7 @@ type SnapmintCall = {
   /** Override the default timeout (the visibility check gives up after 5 s). */
   timeoutMs?: number | undefined
   /**
-   * Bearer merchant token by default; `basic` is `base64(mid:merchantKey)` (Visibility V2);
+   * Bearer merchant token by default; `basic` is `base64(mid:merchantToken)` (Visibility V2);
    * false for the carts call, which Snapmint authorises by merchant id and server IP.
    */
   auth?: boolean | 'basic' | undefined
@@ -74,9 +74,12 @@ type SnapmintCall = {
 
 const HOSTS = { pay: PAY_HOSTS, api: API_HOSTS, ext: EXT_HOSTS } as const
 
-/** Visibility V2's `Authorization: Basic base64(mid:merchantSecret)`; the secret is the key. */
-const snapmintBasicAuth = (keys: Pick<SnapmintKeys, 'merchantId' | 'merchantKey'>) =>
-  `Basic ${btoa(`${keys.merchantId}:${keys.merchantKey}`)}`
+/**
+ * Visibility V2's `Authorization: Basic base64(mid:secret)`. The secret is the merchant TOKEN:
+ * tested live from our server on 24 Dec 2026, mid:token answered 200 and mid:key answered 401.
+ */
+const snapmintBasicAuth = (keys: Pick<SnapmintKeys, 'merchantId' | 'merchantToken'>) =>
+  `Basic ${btoa(`${keys.merchantId}:${keys.merchantToken}`)}`
 
 export async function snapmintRequest<T>(
   fetchImpl: typeof fetch,

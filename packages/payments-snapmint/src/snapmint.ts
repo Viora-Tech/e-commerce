@@ -43,9 +43,9 @@ import { buildSnapmintVisibility, readSnapmintVisibility } from './visibility'
 export type SnapmintConfig = {
   /** Snapmint's merchant id (MID). */
   merchantId: string
-  /** Merchant key: the checksum, and the secret in Visibility V2's Basic auth. */
+  /** Merchant key: the cart checksum. */
   merchantKey: string
-  /** Merchant token: the API's bearer token and part of the checksum. */
+  /** Merchant token: the API's bearer token, part of the checksum, and Visibility V2's Basic secret. */
   merchantToken: string
   mode: 'test' | 'live'
 }

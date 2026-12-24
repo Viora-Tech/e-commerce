@@ -352,7 +352,8 @@ describe('visibility', () => {
     expect(m.calls[0]?.url).toBe('https://apis.sandbox.snapmint.com/ext/v1/visibility')
     expect(m.calls[0]?.init.method).toBe('POST')
     const headers = (m.calls[0]?.init.headers ?? {}) as Record<string, string>
-    expect(headers.authorization).toBe(`Basic ${btoa('12345:test-merchant-key')}`)
+    // The token, not the key: live answered 401 to mid:key and 200 to mid:token (24 Dec 2026).
+    expect(headers.authorization).toBe(`Basic ${btoa('12345:test-merchant-token')}`)
     expect(headers['x-forwarded-for']).toBe('203.0.113.7')
     const body = JSON.parse(String(m.calls[0]?.init.body))
     expect(body).toMatchObject({
