@@ -275,36 +275,41 @@ merchants need control. "Merchant data" means Waimers can fix it in admin today 
 
 ### 3.1 Quick wins (1–3 days each)
 
+Status 25 Dec 2026 (code on `rust-move`, Next + Rust, not released): ✅ 2–8, 11, 12 done —
+see `docs/handoff/changes/2026-12-24-seo-quick-wins.md`. 1 and 9 are owner steps (Cloudflare
+rule, Waimers data). 14: product page pictures already carry width/height; theme blocks and
+logos are a separate job. Fix 8's "404 past the last page" was already in place.
+
 1. **Cache HTML at Cloudflare** (finding 2). Add a Cache Rule on the SaaS zone for storefront
    HTML (respect `s-maxage`, bypass when cart/customer cookies are present; the code already
    varies by those). Not code; deploy/config — the owner's step. Biggest LCP win on live today.
-2. **Return policy from the written policy, not from the Returns app switch** (finding 3).
+2. ✅ **Return policy from the written policy, not from the Returns app switch** (finding 3).
    `packages/core/src/seo/offer-policies.ts` (`productOfferPolicies`) and Rust
    `main_product/seo.rs` (`offer_policies`, `return_ld`). Add: window days, `refundType:
    StoreCreditRefund`, `returnFees`, and "faulty items only" (`itemDefectReturn…`). Admin:
    Settings › Policies gets "Returns shown to Google" (window, refund type, who pays) defaulting
    from the refund policy. Move it also to `OnlineStore.hasMerchantReturnPolicy` on the home
    page (fix 8).
-3. **Real handling + transit days** (finding 4). Add "Handling time (working days)" to
+3. ✅ **Real handling + transit days** (finding 4). Add "Handling time (working days)" to
    Settings › Shipping; `transitRange` defaults in `offer-policies.ts` and Rust
    `offer_policies` read it; merchant data: Waimers sets 2–3 handling, 4–7 transit, matching the
    policy page.
-4. **Strikethrough price** (finding 6). When a variant has compare-at > price, add
+4. ✅ **Strikethrough price** (finding 6). When a variant has compare-at > price, add
    `priceSpecification: [{UnitPriceSpecification price}, {priceType StrikethroughPrice,
    price: MRP}]`; add `validFrom/validThrough` when a scheduled sale has dates.
    `apps/storefront/src/lib/seo.ts` (`offerLd`) + `seo-variants.ts`; Rust `seo.rs`
    (`product_graph`).
-5. **`og:type=product`** on product pages, `og:url` everywhere (finding 14). Next:
+5. ✅ **`og:type=product`** on product pages, `og:url` everywhere (finding 14). Next:
    `app/-s/[storeId]/products/[handle]/page.tsx` (`openGraph` via `other`),
    `plain-html/render.ts` line ~350; Rust `document.rs` line ~608 (take the type from `Seo`).
-6. **Home `OnlineStore` markup** (finding 8): `@type: OnlineStore`, `logo` (for Liquid themes:
+6. ✅ **Home `OnlineStore` markup** (finding 8): `@type: OnlineStore`, `logo` (for Liquid themes:
    the theme's logo setting; else the store logo), `sameAs` from the theme's social settings,
    `address`, `vatID` (GSTIN from Settings › Taxes), plus store-wide `hasMerchantReturnPolicy`
    and `hasShippingService`. Next: `lib/seo.ts` (`storeGraph`, already has `logoUrl`/`sameAs`
    but Liquid themes never pass them); Rust `document.rs` `store_graph`.
-7. **No canonical on 404**, `html lang="en-IN"` from the market locale (findings 20 + Rust
+7. ✅ **No canonical on 404**, `html lang="en-IN"` from the market locale (findings 20 + Rust
    404). Rust `document.rs`; Next `plain-html/render.ts`, `app/-s/[storeId]/layout.tsx`.
-8. **Page-number titles**: "Accessories – Page 2 | Waimers" for `?page=2+`; 404 for pages
+8. ✅ **Page-number titles**: "Accessories – Page 2 | Waimers" for `?page=2+`; 404 for pages
    past the end and empty filter results (Google faceted-nav rule). Next
    `collections/[handle]/page.tsx`; Rust collection writer when it is ported.
 9. **Merchant data clean-up on Waimers** (no code): rename `pulsar-8k-dongle-copy` →
@@ -316,7 +321,7 @@ merchants need control. "Merchant data" means Waimers can fix it in admin today 
 
 ### 3.2 Medium (about a week each)
 
-11. **Variants Google understands** (findings 5, 9): every variant gets a unique id — use the
+11. ✅ **Variants Google understands** (findings 5, 9): every variant gets a unique id — use the
     SKU, else make a stable one (e.g. `WMR-<handle>-<variant>`, as the local copy already
     has) and show it; `variesBy` lists every option mapped to Google's six, and options outside
     the six (model, switch, polling rate) go into the variant `name` + `additionalProperty`
@@ -324,7 +329,7 @@ merchants need control. "Merchant data" means Waimers can fix it in admin today 
     the SEO report. Drop the group `AggregateOffer` (not used by Google for merchant listings;
     halves the 63 KB block). `seo-variants.ts` + Rust `seo.rs` (`product_graph`,
     `option_props`).
-12. **Image sitemap** (finding 18): add `<image:image><image:loc>` (first 5–10 product
+12. ✅ **Image sitemap** (finding 18): add `<image:image><image:loc>` (first 5–10 product
     pictures) to product URLs, collection image to collections. Next `lib/seo-files.ts`;
     Rust `src/seo.rs` (`sitemap_xml`, `load_store_index`). Large stores: split into a sitemap
     index at 10k URLs (both sides).
