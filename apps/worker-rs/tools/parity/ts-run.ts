@@ -174,6 +174,92 @@ async function cartFacts(storeId: string) {
   })
 }
 
+/**
+ * One restock job: the body of `createBackInStockWorker`'s processor (apps/worker/src/back-in-stock.ts)
+ * with the store's channels on the fake servers (its registry would reach real SES and Meta), the
+ * same settings, origin, message data and `sendRestockAlerts`. The minute between batches is
+ * WRS_BATCH_PAUSE_MS here as on the Rust side. WRS_CASE: { storeId, variantId }.
+ */
+async function restockCase() {
+  const c = JSON.parse(process.env.WRS_CASE ?? '{}') as { storeId: string; variantId: string }
+  setTimeout(() => {
+    console.error('restock case timed out')
+    process.exit(3)
+  }, 120_000).unref()
+  const platform = await fakePlatform()
+  const { storeNotificationChannels } = await import('../../../../packages/core/src/sender-email/channels.ts')
+  const { storefrontOriginFor } = await import('../../../../packages/core/src/domains/origin.ts')
+  const { builtInNotificationRegistry } = await import('../../../../packages/core/src/notifications/settings.ts')
+  const { withStore, product, store, variant } = await import('../../../../packages/db/src/index.ts')
+  const pkg = '../../../../packages/plugin-back-in-stock/src'
+  const bis = {
+    ...(await import(`${pkg}/notify.ts`)),
+    ...(await import(`${pkg}/settings.ts`)),
+    ...(await import(`${pkg}/stock.ts`)),
+    ...(await import(`${pkg}/messages.ts`)),
+  }
+  const { eq } = await import('drizzle-orm')
+  const registry = await fakeChannelRegistry(builtInNotificationRegistry())
+  const settingsSecret = process.env.SETTINGS_SECRET ?? ''
+  const storefrontUrl = process.env.STOREFRONT_URL || null
+  const quota = bis.loadPlatformQuota(process.env)
+  const pause = Number(process.env.WRS_BATCH_PAUSE_MS ?? '60000')
+  const { storeId, variantId } = c
+  const [settings, all, origin] = await withStore(db, storeId, async (tx) => [
+    await bis.loadStoreSettings(tx, storeId),
+    await storeNotificationChannels(tx, storeId, { registry, settingsSecret, platform }),
+    storefrontUrl ? await storefrontOriginFor(tx, storeId, storefrontUrl) : null,
+  ] as const)
+  const channels = all.filter(
+    (ch) => (ch.requires === 'email' && settings.emailEnabled) || (ch.requires === 'phone' && settings.whatsappEnabled),
+  )
+  if (channels.length === 0) return { sent: 0, skippedQuota: 0, failed: 0, stoppedForStock: false }
+  const item = await withStore(db, storeId, async (tx) => {
+    const [row] = await tx
+      .select({ productTitle: product.title, productHandle: product.handle, variantTitle: variant.title })
+      .from(variant)
+      .innerJoin(product, eq(product.id, variant.productId))
+      .where(eq(variant.id, variantId))
+    const [s] = await tx.select({ name: store.name }).from(store).where(eq(store.id, storeId))
+    return { productTitle: row?.productTitle ?? '', productHandle: row?.productHandle ?? '', variantTitle: row?.variantTitle, storeName: s?.name ?? '' }
+  })
+  return bis.sendRestockAlerts(
+    {
+      inStore: (fn) => withStore(db, storeId, fn),
+      // Issue #1910: the worker sends with channels whose brand loader holds the closed store
+      // transaction, and every email alert hangs. Compared against the intended behaviour:
+      // each send in its own store transaction with the channels built there.
+      channels: channels.map((ch) =>
+        Object.assign(Object.create(Object.getPrototypeOf(ch)), ch, {
+          send: (m: Parameters<typeof ch.send>[0]) =>
+            withStore(db, storeId, async (tx) => {
+              const fresh = await storeNotificationChannels(tx, storeId, { registry, settingsSecret, platform })
+              const same = fresh.find((f) => f.id === ch.id)
+              if (!same) throw new Error(`channel ${ch.id} gone`)
+              return same.send(m)
+            }),
+        }),
+      ),
+      quota,
+      unlimited: settings.unlimited,
+      batchSize: settings.batchSize,
+      availableStock: (vId) => withStore(db, storeId, (tx) => bis.availableStockFor(tx, vId)),
+      buildMessage: (row) => ({
+        data: {
+          customerName: '',
+          totalLabel: '',
+          lines: [],
+          paymentMethodLabel: '',
+          ...bis.alertMessageData({ ...item, origin: origin ?? '', unsubscribeToken: row.unsubscribeToken }),
+        },
+      }),
+      sleep: (_ms) => new Promise((r) => setTimeout(r, pause)),
+    },
+    storeId,
+    variantId,
+  )
+}
+
 const sweeps: Record<string, () => Promise<unknown>> = {
   'cart-suggestions': async () => {
     const require = createRequire(join(import.meta.dir, '../../../../packages/queue/package.json'))
@@ -280,7 +366,9 @@ const sweeps: Record<string, () => Promise<unknown>> = {
     (await import('../../../worker/src/retention.ts')).createRetentionPrune(db).run(),
 }
 
-const run = name?.startsWith('cart-facts:')
+const run = name?.startsWith('restock:')
+  ? restockCase
+  : name?.startsWith('cart-facts:')
   ? () => cartFacts(name.split(':')[1] ?? '')
   : name?.startsWith('deliver:')
   ? () => deliverCase(name.split(':')[2] ?? '')

@@ -98,7 +98,7 @@ with the port: what each ported job does is written at the top of its Rust file 
 | automations-step | `{automations}-step` | low | high | B/C | TS |
 | pixels-order | `{pixels}-order` | low | med | A/B | TS |
 | pixels-send | `{pixels}-send` | low | med | C | TS |
-| back-in-stock | `{back-in-stock}-restock` | low | high | B | TS |
+| back-in-stock | `{back-in-stock}-restock` | low | high | B | TS consumer; **job body in Rust ✅** (`worker-rs restock <store> <variant>`: settings with whole-object zod check, channels, quota per UTC month, stock check per batch, a minute between batches, usage + notified marks. 5 cases same: quota edge, suppressed address, WhatsApp only in 1-a-minute batches, sold out, both channels off, custom domain + encoded handle). TS bug found: every email alert hangs (#1910); compared against the intended behaviour. The consumer moves with per-store fairness (plan.md) |
 | media-process | `{media}-process` | **high** (sharp) | med | D | TS (keep) |
 | media-video | `{media}-video` | **high** (ffmpeg) | low | D | TS (keep) |
 | store-export | `{store}-export` | high | med | D | TS |

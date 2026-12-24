@@ -185,16 +185,35 @@ pub struct SendCache {
     rendered: Option<crate::render::EmailBody>,
 }
 
+impl SendCache {
+    /// The suppression list loaded now (`storeNotificationChannels` loads it with the channels),
+    /// for sends made later outside the transaction ([`send_prepared`]).
+    pub async fn with_suppressions(tx: &Transaction<'_>) -> anyhow::Result<SendCache> {
+        Ok(SendCache { suppressions: Some(active_suppressions(tx).await?), rendered: None })
+    }
+
+    /// The same suppression list, nothing rendered yet (a message with other data).
+    pub fn fresh(&self) -> SendCache {
+        SendCache { suppressions: self.suppressions.clone(), rendered: None }
+    }
+}
+
 /// `channel.send({ to, template, data })` for one ported channel, the suppression guard on email.
 #[allow(clippy::too_many_arguments)]
 pub async fn send_one(tx: &Transaction<'_>, deps: &Deps<'_>, cache: &mut SendCache, sid: &str, channel: &Channel, template: &str, data: &Json, address: &str) -> anyhow::Result<SendResult> {
+    if channel.is_email() && cache.suppressions.is_none() {
+        cache.suppressions = Some(active_suppressions(tx).await?);
+    }
+    send_prepared(deps, cache, sid, channel, template, data, address).await
+}
+
+/// [`send_one`] with the suppression list already in `cache` (no transaction needed).
+pub async fn send_prepared(deps: &Deps<'_>, cache: &mut SendCache, sid: &str, channel: &Channel, template: &str, data: &Json, address: &str) -> anyhow::Result<SendResult> {
     Ok(match channel {
         Channel::Email(cfg) => {
-            if cache.suppressions.is_none() {
-                cache.suppressions = Some(active_suppressions(tx).await?);
-            }
             let key = address.trim().to_lowercase();
-            let reason = if ALWAYS_SEND.contains(&template) { None } else { cache.suppressions.as_ref().unwrap().iter().find(|(e, _)| *e == key).map(|(_, r)| r.clone()) };
+            let list = cache.suppressions.as_ref().ok_or_else(|| anyhow::anyhow!("suppression list not loaded"))?;
+            let reason = if ALWAYS_SEND.contains(&template) { None } else { list.iter().find(|(e, _)| *e == key).map(|(_, r)| r.clone()) };
             match reason {
                 Some(reason) => SendResult::Failed(suppressed_error(&reason)),
                 None => {

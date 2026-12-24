@@ -230,6 +230,7 @@ def fixtures():
     sql.append(order_fixtures())
     sql.append(home_card_fixtures())
     sql.append(cart_fixtures())
+    sql.append(restock_fixtures())
     # Fixtures skip foreign keys and triggers (replica role) so each table can be seeded alone.
     return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
 
@@ -373,6 +374,45 @@ def cart_fixtures():
     ]))
     sql.append(insert("order", [{"id": u("cs-ord-1"), "store_id": S[1], "number": 7001, "subtotal_paise": 1, "total_paise": 1, "placed_at": ago(5), "status": "open"}]))
     sql.append(insert("order_line", [{"id": u("cs-ol-1"), "store_id": S[1], "order_id": u("cs-ord-1"), "variant_id": u("cs-v-1-new-a"), "quantity": 1, "unit_price_paise": 1}]))
+    return "\n".join(sql)
+
+
+def restock_fixtures():
+    """Back-in-stock restocks. S1 (platform email, bounced@wrs.test suppressed, free email quota 3
+    with 1 used this month): confirmed email signups e1, bounced (fails), e3, e4 (over quota), a
+    phone signup (WhatsApp off: skipped), one waiting for confirmation, one with no contact, one
+    on another variant. S1 sold-out variant: stops for stock. S5 (own SES + WhatsApp templates,
+    settings: WhatsApp only, unlimited, one a minute): two phone signups in two batches. S6 (email and WhatsApp both off):
+    nothing. S8 (custom domain; a settings row with a bad colour reads as the defaults, so email
+    is on): one signup on a "Default" variant with a handle that needs encoding."""
+    sql = []
+    month = NOW.strftime("%Y-%m")
+    prod = lambda k, store, title, handle: {"id": u(f"bis-p-{k}"), "store_id": store, "handle": handle, "title": title, "status": "active"}
+    var = lambda k, store, title: {"id": u(f"bis-v-{k}"), "store_id": store, "product_id": u(f"bis-p-{k}"), "title": title, "price_paise": 100}
+    sql.append(insert("product", [prod("1", S1, "Glass pad", "glass-pad"), prod("1x", S1, "Sold out pad", "sold-out"), prod("5", S5, "Keycaps", "keycaps"),
+                                  prod("6", S6, "Cable", "cable"), prod("8", S8, "Café mug", "café mug/2")]))
+    sql.append(insert("variant", [var("1", S1, "Black"), var("1x", S1, "Default"), var("5", S5, "Blue"), var("6", S6, "1 m"), var("8", S8, "Default")]))
+    lvl = lambda k, store, on, res=0, online=True: {"id": u(f"bis-il-{k}"), "store_id": store, "variant_id": u(f"bis-v-{k.split('-')[0]}"), "location_id": u(f"bis-loc-{k}"), "on_hand": on, "reserved": res, "fulfils_online": online}
+    sql.append(insert("inventory_level", [lvl("1", S1, 3, 1), lvl("1-b", S1, 1, 0, False), lvl("1x", S1, 2, 2), lvl("5", S5, 4), lvl("6", S6, 4), lvl("8", S8, 1)]))
+    n = iter(range(100))
+    def signup(store, k, status="confirmed", email=None, phone=None):
+        i = next(n)
+        return {"id": u(f"bis-s-{i}"), "store_id": store, "variant_id": u(f"bis-v-{k}"), "product_id": u(f"bis-p-{k}"), "email": email, "phone": phone,
+                "status": status, "unsubscribe_token": f"tok {i}/x", "created_at": ago(10, -i)}
+    sql.append(insert("back_in_stock_signup", [
+        signup(S1, "1", email="e1@wrs.test"), signup(S1, "1", email="bounced@wrs.test"), signup(S1, "1", phone="9876500020"),
+        signup(S1, "1", email="e3@wrs.test"), signup(S1, "1", status="pending_confirmation", email="wait@wrs.test"), signup(S1, "1", email=""),
+        signup(S1, "1", email="e4@wrs.test"), signup(S1, "1x", email="sold@wrs.test"),
+        signup(S5, "5", phone="9876500021"), signup(S5, "5", phone="+44 7700 900124"), signup(S5, "5", status="notified", phone="9876500022"),
+        signup(S6, "6", email="six@wrs.test", phone="9876500023"), signup(S8, "8", email="mug@wrs.test"),
+    ]))
+    sql.append(insert("back_in_stock_settings", [
+        {"id": u("bis-set-5"), "store_id": S5, "settings": {"emailEnabled": False, "whatsappEnabled": True, "unlimited": True, "batchSize": 1}},
+        {"id": u("bis-set-6"), "store_id": S6, "settings": {"emailEnabled": False}},
+        {"id": u("bis-set-8"), "store_id": S8, "settings": {"emailEnabled": False, "buttonBackground": "#00806"}},
+    ]))
+    sql.append(insert("back_in_stock_usage", [{"id": u("bis-use-1"), "store_id": S1, "period": month, "channel": "email", "sent": 1},
+                                             {"id": u("bis-use-1-old"), "store_id": S1, "period": "2020-01", "channel": "email", "sent": 50}]))
     return "\n".join(sql)
 
 
@@ -975,6 +1015,19 @@ CART_TABLES = [
     ("ai_job", "select store_id, user_id, kind, status, options, total, done, failed, error, created_at, finished_at from ai_job order by store_id, created_at, kind, status"),
     ("ai_job_item", "select i.store_id, j.user_id, j.status, i.product_id, i.position, i.status, i.suggestion from ai_job_item i join ai_job j on j.id = i.job_id order by i.store_id, j.user_id, i.position, i.product_id"),
 ]
+RESTOCK = {
+    "restock:r1": (S1, u("bis-v-1")),
+    "restock:r2": (S5, u("bis-v-5")),
+    "restock:r3": (S1, u("bis-v-1x")),
+    "restock:r4": (S6, u("bis-v-6")),
+    "restock:r5": (S8, u("bis-v-8")),
+}
+OUTGOING |= set(RESTOCK)
+RESTOCK_TABLES = [
+    ("back_in_stock_signup", "select id, status, notified_at, updated_at from back_in_stock_signup order by id"),
+    ("back_in_stock_usage", "select store_id, period, channel, sent, updated_at from back_in_stock_usage order by store_id, period, channel"),
+    NOTIFICATION_ROWS,
+]
 CART_STORES = list(range(1, 13))
 # What 3 new products cost store CS11 (and CS12, the same shop), in thousandths of a credit:
 # 3 x creditMillisFor(shared 2830 + average page 70.5 tokens in, 2000 out) = 3 x 1097.
@@ -985,6 +1038,7 @@ TABLES = {
     "cart-suggestions": CART_TABLES,
     "cart-suggestions:off": CART_TABLES,
     **{k: [] for k in CART_FACTS},
+    **{k: RESTOCK_TABLES for k in RESTOCK},
     **{k: [NOTIFICATION_ROWS] for k in DELIVER},
     **{k: [NOTIFICATION_ROWS] for k in NOTIFY},
     "emails-stopped": [("notification", "select store_id, order_id, channel, template, \"to\", status, provider_ref, error, created_at from notification order by store_id, template, \"to\"")],
@@ -1091,6 +1145,14 @@ def main():
             env["AI_UNLIMITED_STORES"] = "Wrs-CS-8, other"
             ts_name = "cart-suggestions"
             rs_cmd = [exe, "once", "cart-suggestions"]
+        if sweep in RESTOCK:
+            store, variant = RESTOCK[sweep]
+            env["WRS_CASE"] = json.dumps({"storeId": store, "variantId": variant})
+            env["STOREFRONT_URL"] = "https://shop.wrs.test/"
+            env["BACK_IN_STOCK_FREE_EMAIL_QUOTA"] = "3"
+            env["WRS_BATCH_PAUSE_MS"] = "10"
+            env.pop("BACK_IN_STOCK_FREE_WHATSAPP_QUOTA", None)
+            rs_cmd = [exe, "restock", store, variant]
         if sweep in CART_FACTS:
             ts_name = f"cart-facts:{CART_FACTS[sweep]}"
             rs_cmd = [exe, "cart-facts", CART_FACTS[sweep]]

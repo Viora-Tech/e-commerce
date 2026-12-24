@@ -45,6 +45,15 @@ async fn main() -> anyhow::Result<()> {
             }
             Ok(())
         }
+        "restock" => {
+            // One `{back-in-stock}-restock` job: worker-rs restock <storeId> <variantId>
+            let (Some(store), Some(variant)) = (args.get(2), args.get(3)) else {
+                anyhow::bail!("usage: worker-rs restock <storeId> <variantId>");
+            };
+            let ctx = jobs::Ctx::from_env().await?;
+            println!("{}", serde_json::to_string(&jobs::back_in_stock::restock(&ctx, store, variant.parse()?).await?)?);
+            Ok(())
+        }
         "cart-facts" => {
             let store = args.get(2).ok_or_else(|| anyhow::anyhow!("usage: worker-rs cart-facts <storeId>"))?;
             let ctx = jobs::Ctx::from_env().await?;

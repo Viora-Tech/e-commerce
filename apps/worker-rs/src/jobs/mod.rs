@@ -17,6 +17,7 @@ pub mod emails_stopped;
 pub mod home_cards;
 pub mod reviews;
 pub mod cart_suggestions;
+pub mod back_in_stock;
 
 /// `siteConfig.brand.name` (packages/config/src/site.ts).
 pub const BRAND_NAME: &str = "Koomerce";
