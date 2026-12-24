@@ -50,5 +50,6 @@ line per call instead), Sentry.
 | `AUTH_SECRET` | none | The admin's Better Auth secret; without it every cookie call is 401. |
 | `PORT` / `BIND` | `4640` / `127.0.0.1` | Never expose it publicly. |
 | `POOL` | `10` | Database connections. |
+| `REDIS_URL` | none | Dragonfly/Redis for the visitor counts (Home, live view). Unset: those procedures fall back to TS. |
 
 Progress, parity numbers and what is left: `docs/plan.md`.

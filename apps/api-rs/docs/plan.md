@@ -38,6 +38,24 @@ Rust plan step 4: the admin's server side in Rust. Started 24 Dec 2026. Off in p
     logged an activity row on every home page load.
   - 25 procedures ported in all.
 
+- Night of 24 Dec (Redis, order page, list pages; all on branch `rust-move`):
+  - **Redis client** (`src/redis.rs`, `REDIS_URL`): a small RESP2 client for the visitor counts
+    (`{visitors}:<store>:<minute>` and `:d:<YYYY-MM-DD>` HyperLogLogs, PFCOUNT pipelines like
+    packages/queue/src/visitors.ts: a failed element counts 0, no connection = zeros). Without
+    `REDIS_URL` the procedures that need it fall back to TS.
+  - Reads: `dashboard.summary`, `dashboard.charts`, `dashboard.analytics` (the Home page),
+    `orders.get` (the order page: lines, payments, refunds, notes, messages, addresses, market,
+    gateway events, parcels with holds, booked shipments with label/pickup/cancel/return rules
+    per courier, shared boxes, courier orders, balance, customer order count),
+    `orders.listPage`, `products.getPage` (incl. "Write with AI" switch from the AI env and
+    `ai_settings`), `inventory.stats`, `inventory.facets`, `inventory.list` (every filter, both
+    groupings), `analytics.live`, `analytics.bigSaleDays`.
+  - Generated tables: `tools/tables.ts` (order-page row shapes), `tools/registry.ts` (courier
+    labels and capabilities), `tools/order_actions.ts` (apps' order actions).
+  - `src/procs/zodish.rs` + `shipping_settings.rs`: copies of storefront-rs's zod reader for
+    the shipping settings (keep in step with apps/storefront-rs).
+  - 36 procedures ported in all.
+
 ## Parity (tools/parity.ts)
 
 | Run | Result |
@@ -63,6 +81,21 @@ What the 377 cover, on top of the first 154:
   fallback case (consent, taken email, GSTIN to check, new phone, bad email, handle change,
   rename while automatic collections exist, bad handle) checked to write nothing in Rust.
 
+Night of 24 Dec, new sections (run alone with `PARITY_ONLY=<name>`):
+
+| Section | Result | What |
+| --- | --- | --- |
+| `dashboard` | 30/30 | summary (4 map ranges), charts (3 ranges), analytics (10 date/compare cases) with seeded test HyperLogLog keys (deleted after), other roles, phone app, no session |
+| `orderGet` | 129/129 | every order of the store, 4 roles, then fixtures: pre-order with balance, refunds + gateway events + notes + messages, store credit + gift card, COD, imported, replacement, cancelled, delivered, other market + billing address, custom item, held/cancelled parcels, packed, booked shipment with courier orders and a missed pickup, shared box, the shipment in 6 states × 6 couriers; split parcels and foreign-currency payments checked to fall back |
+| `orderListPage` | 61/61 | every Orders filter set, roles, app actions under 6 store-setting variants (no apps, couriers on/off, installed or not, broken shipping/apps JSON) |
+| `productGetPage` | 98/98 | every product, Add product, unknown id, roles, saved/broken shipping boxes, AI toggle; also run with `AI_PROVIDER=mock` (98/98) |
+| `inventory` | 61/61 | stats, facets, list: every filter, sort, both groupings, paging, roles; stock fixtures |
+| `analytics` | 12/12 | live + big sale days on real data, today's order/cart fixtures, a busy day |
+| full run, `commerce_apirs` | 812/813 | everything above plus the earlier checks; the one miss is TS failing to reach Postgres (`CONNECT_TIMEOUT` on its session read) inside one batch test, twice in a row on a busy PC; the same test passed in the run before (807/813 then, the 6 misses were two harness tests still using `dashboard.summary` as the "not ported" example, fixed) |
+
+Every fixture row and setting is restored after; checked by row counts and a hash of the store
+row.
+
 Not re-run on the local `commerce` DB this evening (the new checks insert fixture customers and
 products; they run on the copy only).
 
@@ -75,20 +108,28 @@ products; they run on the copy only).
   automatic collections (re-sync), so in practice on Waimers only status, serials and same-handle
   edits are Rust's today.
 - Any call without `SETTINGS_SECRET` in api-rs for the phone-reading procedures.
+- Without `REDIS_URL`: `dashboard.summary`, `dashboard.charts`, `analytics.live`.
+- `orders.get`: an order with two or more live parcels (part shipping) and an order with a
+  captured/refunded payment in another currency (currency conversion); both rare on Waimers.
+- `orders.listPage` app actions: an app that decides "set up" itself (`setupState`): none today.
 
 ## Next, in order
 
-1. `dashboard.summary`, `dashboard.charts`, `dashboard.analytics`: they read the Redis visitor
-   counts, so api-rs needs a Redis client first (about 1 day with parity).
-2. `orders.get` (shipping registry capabilities, balances, courier orders, part shipping): 2–3 days.
-3. `orders.listPage`, `products.getPage`, inventory lists, `analytics.*` reads.
-4. More simple writes: automatic-collection re-sync in Rust (unlocks renames), handle change with
+1. Done: dashboard + Redis, `orders.get`, `orders.listPage`, `products.getPage`, inventory
+   lists, `analytics.live`/`bigSaleDays`.
+2. Next reads: `analytics.overview` / `report`, `orders.neighbours`, `orders.profit`,
+   `customers.overview`, `collections.*`, `shipments.list`/`get`, `discounts.list`, `store.shell`
+   and the drafts/abandoned lists; then `orders.get`'s two fallbacks (part shipping, currency).
+3. More simple writes: automatic-collection re-sync in Rust (unlocks renames), handle change with
    redirects, GSTIN check, consent writer.
 5. Tier 4 money writes: not started; shadow mode first (TS and Rust on fresh fixtures, rows compared).
 6. Production: Dockerfile + health, deploy wiring (owner decision), `API_RS_PATHS` rollout.
 
-Honest estimate: about 0.5–1 day per further Tier 1 read with parity. The ~30 reads behind the
-busiest pages (Orders, Products, Customers, Home): 13 of them are done; the rest about 2–3 weeks.
+Honest estimate: 36 of 1,350 procedures are in Rust, but they are the ones the busiest pages
+(Home, Orders list and page, Products list and page, Customers, Inventory) call first. The
+remaining Tier 1 reads (85 of 117) at today's pace of 5–10 a working day with parity: about 2 weeks;
+Tier 2 reads (374, mostly small settings/app reads) a further 3–5 weeks, faster where they are
+plain row reads. Simple writes about 0.5 day each.
 Simple writes about 0.5 day each; money writes weeks, in shadow first.
 
 ## Re-creating the parity copy

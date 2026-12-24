@@ -3,6 +3,17 @@ const P = (tables: string, effects: string, parity: string) => ({ tables, effect
 const R = 'read only'
 
 export const PORTED: Record<string, { tables: string; effects: string; parity: string }> = {
+  'dashboard.summary': P('order, order_line, variant, product, inventory_level, invoice, store, customer, address (+ Redis visitor counts)', R, '4 map ranges + roles + phone app'),
+  'dashboard.charts': P('order, order_line, product, refund (+ Redis visitor counts)', R, '3 ranges + bad input + roles'),
+  'dashboard.analytics': P('order, order_line, refund, cart, storefront_session, imported_traffic_day', R, '10 date/compare cases'),
+  'orders.get': P('order, order_line, variant, product, media, payment, refund, order_note, notification, customer, address, market, payment_event, fulfillment_order(+line), shipment, shipment_pickup, shipment_shared_order, courier_order, store', R, 'every order + 20 fixtures + 36 shipment state/courier cases + roles'),
+  'orders.listPage': P('as orders.list + store (apps, shipping)', R, '33 filter sets + roles + 6 app-setting variants'),
+  'products.getPage': P('as products.get + products.facets + store.shipping + ai_settings', R, 'every product + boxes + AI toggle (AI off and mock)'),
+  'inventory.stats': P('variant, product, inventory_level, store', R, 'every location, real + fixtures'),
+  'inventory.facets': P('product, collection', R, 'real + fixtures + roles'),
+  'inventory.list': P('variant, product, inventory_level, inventory_adjustment, collection_product, media, product_media, store', R, '22 inputs x real + fixtures + roles'),
+  'analytics.live': P('cart, order, customer (+ Redis visitor counts)', R, 'real + fixtures + busy day + roles'),
+  'analytics.bigSaleDays': P('order', R, 'real + fixtures + roles'),
   'orders.stats': P('order', R, '1/1 + phone app'),
   'orders.tabCounts': P('order', R, '1/1'),
   'orders.tiles': P('order', R, '1/1 + 4 roles'),
