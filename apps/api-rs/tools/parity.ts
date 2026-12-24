@@ -941,6 +941,46 @@ extraSections.orderListPage = async (who, storeId, people) => {
   }
 }
 
+/**
+ * products.getPage (PARITY_ONLY=productGetPage): every product, "Add product" (no id), an unknown
+ * id, every role, then shipping boxes (saved, broken settings) and the AI switch (store toggle
+ * off). The store row and ai_settings are restored exactly after.
+ */
+extraSections.productGetPage = async (who, storeId, people) => {
+  const all = await owner`select id from product where store_id = ${storeId} order by created_at`
+  for (const p of all) await compare(`products.getPage ${p.id.slice(-6)}`, 'products.getPage', { id: p.id }, who)
+  await compare('products.getPage add product', 'products.getPage', {}, who)
+  await compare('products.getPage unknown', 'products.getPage', { id: storeId }, who)
+  await compare('products.getPage bad id (falls back)', 'products.getPage', { id: 'x' }, who)
+  for (const p of people.slice(1)) await compare(`products.getPage [${p.label}]`, 'products.getPage', { id: all[0]?.id }, p)
+  const [before] = await owner`select shipping from store where id = ${storeId}`
+  const [aiBefore] = await owner`select to_jsonb(a) as row from ai_settings a where store_id = ${storeId}`
+  cleanup.push(async () => {
+    await owner`update store set shipping = ${before?.shipping === null ? null : owner.json(before?.shipping)} where id = ${storeId}`
+    await owner`delete from ai_settings where store_id = ${storeId}`
+    if (aiBefore) await owner`insert into ai_settings select * from jsonb_populate_record(null::ai_settings, ${owner.json(aiBefore.row)})`
+  })
+  const ship = (before?.shipping ?? {}) as Record<string, unknown>
+  const box = (id: string, name: string, extra: Record<string, unknown> = {}) => ({ id, name, lengthCm: 20, widthCm: 15.5, heightCm: 4, weightGrams: 120, ...extra })
+  const variants: [string, unknown][] = [
+    ['boxes', { ...ship, boxPresets: [box('a', 'Small'), box('b', 'Pad tube', { kind: 'soft_package', isDefault: true, costPaise: 1500, extra: 1 })] }],
+    ['broken box', { ...ship, boxPresets: [box('a', '')] }],
+  ]
+  for (const [label, sh] of variants) {
+    await owner`update store set shipping = ${owner.json(sh as never)} where id = ${storeId}`
+    await compare(`products.getPage ${label}`, 'products.getPage', {}, who)
+    for (const p of people.slice(1)) await compare(`products.getPage ${label} [${p.label}]`, 'products.getPage', {}, p)
+  }
+  for (const features of [{ productWriter: false }, { productWriter: true, askStore: false }, null]) {
+    await owner`delete from ai_settings where store_id = ${storeId}`
+    if (features) await owner`insert into ai_settings (id, store_id, features) values (gen_random_uuid(), ${storeId}, ${owner.json(features)})`
+    const t = await tsCall('products.getPage', {}, who)
+    const ai = (t.body as { json?: { aiWriter?: boolean } }).json?.aiWriter
+    await compare(`products.getPage ai ${JSON.stringify(features)} (TS ${ai})`, 'products.getPage', {}, who)
+    for (const p of people.slice(1)) await compare(`products.getPage ai ${JSON.stringify(features)} [${p.label}]`, 'products.getPage', {}, p)
+  }
+}
+
 /** api-rs must hand this to TS (a branch kept on TS on purpose), and TS must answer it. */
 async function compareFallback(name: string, path: string, input: unknown, who: Who, reason: string) {
   const [t, r] = await Promise.all([tsCall(path, input, who), rsCall(path, input, who)])

@@ -465,3 +465,83 @@ pub async fn get(ctx: &Ctx<'_>, i: super::In) -> R<V> {
     fields.push(("variants".into(), V::A(out_variants)));
     Ok(V::O(fields))
 }
+
+/// `aiProvider() !== null` from the AI env (`loadAiEnv`); `None` when a value is malformed
+/// (TS throws there, and the product page's catch turns that into "no AI button").
+fn ai_configured() -> Option<bool> {
+    let get = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
+    let provider = get("AI_PROVIDER");
+    if let Some(p) = &provider {
+        if !["gateway", "openrouter", "mock", "off"].contains(&p.as_str()) {
+            return None;
+        }
+    }
+    for k in ["AI_MODEL", "AI_MODEL_STRONG"] {
+        if get(k).map(|v| v.chars().count() < 3).unwrap_or(false) {
+            return None;
+        }
+    }
+    if let Some(v) = get("AI_MAX_STEPS") {
+        match v.trim().parse::<f64>() {
+            Ok(n) if n.fract() == 0.0 && (1.0..=20.0).contains(&n) => {}
+            _ => return None,
+        }
+    }
+    let gateway = get("AI_GATEWAY_API_KEY").is_some();
+    let openrouter = get("OPENROUTER_API_KEY").is_some();
+    Some(match provider.as_deref() {
+        Some("off") => false,
+        Some("mock") => get("NODE_ENV").as_deref() != Some("production"),
+        Some("gateway") => gateway,
+        Some("openrouter") => openrouter,
+        _ => gateway || openrouter,
+    })
+}
+
+/// `aiStatus(...).productWriter`: AI on, the store's "productWriter" toggle not false, and the
+/// member may write products. Any failure: false.
+async fn ai_writer(ctx: &Ctx<'_>) -> bool {
+    if ai_configured() != Some(true) {
+        return false;
+    }
+    let row = ctx
+        .tx
+        .query_opt(r#"select "features" from "ai_settings" where "ai_settings"."store_id" = $1"#, &[&ctx.scope.member.store_id])
+        .await;
+    let features: Option<serde_json::Value> = match row {
+        Err(_) => return false,
+        Ok(None) => None,
+        Ok(Some(r)) => r.get(0),
+    };
+    let on = match features {
+        Some(serde_json::Value::Object(m)) => m.get("productWriter") != Some(&serde_json::Value::Bool(false)),
+        _ => true,
+    };
+    on && ctx.scope.can("products.write")
+}
+
+/// `products.getPage` (`productPage`): `get` (null without an id), `facets`, the shipping boxes
+/// for a member who may read settings, and whether "Write with AI" shows.
+pub async fn get_page(ctx: &Ctx<'_>, i: super::In) -> R<V> {
+    i.object(true)?;
+    let id = i.opt_uuid("id")?;
+    let product = match id {
+        Some(id) => get(ctx, super::In::new(serde_json::json!({ "id": id }))).await?,
+        None => V::Null,
+    };
+    let facets = facets(ctx).await?;
+    let boxes = if ctx.scope.can("settings.read") {
+        let raw: Option<serde_json::Value> = ctx
+            .tx
+            .query_opt(r#"select "shipping" from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id])
+            .await
+            .map_err(db_err)?
+            .and_then(|r| r.get(0));
+        let parsed = super::shipping_settings::parse_shipping_settings(raw.as_ref());
+        V::J(parsed.get("boxPresets").map(|b| b.to_value()).unwrap_or(serde_json::Value::Array(vec![])))
+    } else {
+        V::A(vec![])
+    };
+    let ai = ai_writer(ctx).await;
+    Ok(V::obj().set("product", product).set("facets", facets).set("boxPresets", boxes).set("aiWriter", ai).build())
+}
