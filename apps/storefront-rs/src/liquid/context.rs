@@ -22,6 +22,9 @@ pub struct Context<'e> {
     pub break_called: bool,
     pub continue_called: bool,
     deadline: Option<Instant>,
+    /// Calls to `check_time` so far; the clock is read on the first and every
+    /// `CLOCK_EVERY`-th one (reading it before every node cost ~10% of a render).
+    ticks: Cell<u32>,
     memory: f64,
     pub(crate) depth: usize,
     /// Stub filters and tags (not ported yet) this render reached; the parity runner reports them.
@@ -48,6 +51,9 @@ pub struct Context<'e> {
     pub hooks: Option<Arc<dyn super::tags::sections::LiquidHooks>>,
 }
 
+/// `check_time` reads the clock on its first call and then once every this many calls.
+const CLOCK_EVERY: u32 = 32;
+
 /// Nesting cap for `render`/`include` (LiquidJS has none and overflows the stack).
 const MAX_DEPTH: usize = 64;
 
@@ -63,6 +69,7 @@ impl<'e> Context<'e> {
             break_called: false,
             continue_called: false,
             deadline: Some(Instant::now() + engine.limits.render_time),
+            ticks: Cell::new(0),
             memory: 0.0,
             depth: 0,
             stub_hits: BTreeSet::new(),
@@ -109,7 +116,15 @@ impl<'e> Context<'e> {
         self.runtime.as_ref().and_then(|r| r.downcast_ref::<T>())
     }
 
+    /// The render time limit. Same limit and error as before, but the clock is read only on the
+    /// first call and every `CLOCK_EVERY`-th call after it, so a render that runs past its
+    /// deadline stops at most `CLOCK_EVERY` nodes later.
     pub fn check_time(&self) -> Result<()> {
+        let t = self.ticks.get();
+        self.ticks.set(t.wrapping_add(1));
+        if t % CLOCK_EVERY != 0 {
+            return Ok(());
+        }
         if let Some(d) = self.deadline {
             if Instant::now() > d {
                 return Err(Error::limit("template render limit exceeded"));
@@ -154,7 +169,7 @@ impl<'e> Context<'e> {
         if self.scopes.is_empty() {
             self.scopes.push(Obj::new());
         }
-        self.scopes[0].insert(key, value);
+        self.scopes[0].set(key, value);
     }
     pub fn environments_mut(&mut self) -> &mut Obj {
         &mut self.environments
@@ -169,7 +184,7 @@ impl<'e> Context<'e> {
     /// A variable path from the scopes (`product.title` → `["product", "title"]`).
     pub fn get(&self, keys: &[Value]) -> Value {
         let Some(first) = keys.first() else { return Value::Undefined };
-        let name = key_string(first);
+        let name = key_str(first);
         let base = self.lookup_root(&name);
         let mut v = base;
         for k in &keys[1..] {
@@ -262,6 +277,9 @@ fn index_key(key: &str) -> Option<usize> {
 
 /// LiquidJS `readProperty` with `ownPropertyOnly: true`.
 pub fn read_property(obj: &Value, key: &Value) -> Value {
+    if let Value::Str(k) = key {
+        return read_property_str(obj, k);
+    }
     let key = to_value(key);
     if obj.is_nil() {
         return obj.clone();
@@ -279,14 +297,26 @@ pub fn read_property(obj: &Value, key: &Value) -> Value {
         }
         return Value::Undefined;
     }
-    let k = key_string(&key);
+    read_property_str(obj, &key_string(&key))
+}
+
+/// `read_property` with a string key (a `.name` segment): no key copy.
+pub fn read_property_str(obj: &Value, k: &str) -> Value {
+    if obj.is_nil() {
+        return obj.clone();
+    }
+    match obj {
+        Value::Drop(d) => return d.get(k),
+        Value::Lit(_) => return Value::Undefined,
+        _ => {}
+    }
     let own = match obj {
-        Value::Object(o) => o.get(&k).cloned(),
-        Value::Array(a) => match k.as_str() {
+        Value::Object(o) => o.get(k).cloned(),
+        Value::Array(a) => match k {
             "length" => Some(Value::Num(a.len() as f64)),
             _ => index_key(&k).and_then(|i| a.get(i).cloned()),
         },
-        Value::Str(s) => match k.as_str() {
+        Value::Str(s) => match k {
             "length" => Some(Value::Num(utf16_len(s) as f64)),
             _ => index_key(&k).and_then(|i| {
                 let unit = s.encode_utf16().nth(i)?;
@@ -296,7 +326,7 @@ pub fn read_property(obj: &Value, key: &Value) -> Value {
         _ => None,
     };
     let value = own.unwrap_or(Value::Undefined);
-    match k.as_str() {
+    match k {
         "size" => match obj {
             Value::Object(o) => match o.get("size") {
                 Some(v) if !matches!(v, Value::Undefined) => v.clone(),

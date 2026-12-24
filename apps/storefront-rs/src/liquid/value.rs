@@ -33,6 +33,15 @@ impl Obj {
     pub fn keys(&self) -> impl Iterator<Item = &Arc<str>> {
         self.0.keys()
     }
+    /// `obj[key] = value` for a key given as `&str`: no new key string when the key is already
+    /// there (loop variables set on every pass).
+    pub fn set(&mut self, key: &str, value: Value) {
+        if let Some(slot) = self.0.get_mut(key) {
+            *slot = value;
+            return;
+        }
+        self.insert(key, value);
+    }
     /// `obj[key] = value`, keeping JavaScript's key order.
     pub fn insert(&mut self, key: impl Into<Arc<str>>, value: Value) {
         let key: Arc<str> = key.into();
@@ -194,13 +203,55 @@ impl Value {
     }
 }
 
+/// One shared `""` so `to_value(empty)` / `to_value(blank)` do not allocate.
+pub fn empty_str() -> Value {
+    static EMPTY: std::sync::LazyLock<Arc<str>> = std::sync::LazyLock::new(|| Arc::from(""));
+    Value::Str(EMPTY.clone())
+}
+
 /// LiquidJS `toValue`: a drop becomes its `valueOf()`.
 pub fn to_value(v: &Value) -> Value {
     match v {
         Value::Lit(Literal::Nil) => Value::Null,
-        Value::Lit(_) => Value::str(""),
+        Value::Lit(_) => empty_str(),
         Value::Drop(d) => d.value_of().unwrap_or_else(|| v.clone()),
         _ => v.clone(),
+    }
+}
+
+/// `stringify(v)` appended to `out` without a temporary string for the common cases.
+pub fn stringify_into(out: &mut String, v: &Value) {
+    match v {
+        Value::Str(s) => out.push_str(s),
+        Value::Undefined | Value::Null | Value::Lit(_) => {}
+        Value::Num(n) => push_num(out, *n),
+        Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+        Value::Array(a) => {
+            for x in a.iter() {
+                stringify_into(out, x);
+            }
+        }
+        _ => out.push_str(&stringify(v)),
+    }
+}
+
+/// `num_to_string(n)` appended to `out`; whole numbers skip the general digit routine.
+fn push_num(out: &mut String, n: f64) {
+    if let Some(i) = small_int(n) {
+        use std::fmt::Write;
+        let _ = write!(out, "{i}");
+    } else {
+        out.push_str(&num_to_string(n));
+    }
+}
+
+/// `n` as an integer when JavaScript would print it as plain digits (|n| < 1e15, no fraction,
+/// not -0, which prints "0" either way).
+fn small_int(n: f64) -> Option<i64> {
+    if n.fract() == 0.0 && n.abs() < 1e15 {
+        Some(n as i64)
+    } else {
+        None
     }
 }
 
@@ -236,6 +287,9 @@ pub fn js_string(v: &Value) -> String {
 
 /// JavaScript `Number::toString(10)`.
 pub fn num_to_string(n: f64) -> String {
+    if let Some(i) = small_int(n) {
+        return i.to_string();
+    }
     if n.is_nan() {
         return "NaN".into();
     }
@@ -342,7 +396,11 @@ pub fn to_number(v: &Value) -> f64 {
 
 /// LiquidJS `isFalsy` with `jsTruthy: false`: only false, nil and undefined.
 pub fn is_falsy(v: &Value) -> bool {
-    matches!(to_value(v), Value::Bool(false) | Value::Undefined | Value::Null)
+    match v {
+        Value::Bool(false) | Value::Undefined | Value::Null | Value::Lit(Literal::Nil) => true,
+        Value::Drop(_) => matches!(to_value(v), Value::Bool(false) | Value::Undefined | Value::Null),
+        _ => false,
+    }
 }
 
 pub fn is_truthy(v: &Value) -> bool {
@@ -605,6 +663,14 @@ pub fn to_array(v: &Value) -> Vec<Value> {
 /// The object key a value names (`obj[1]` reads `"1"`).
 pub fn key_string(v: &Value) -> String {
     js_string(&to_value(v))
+}
+
+/// `key_string` borrowed when the key is already a string (almost every property read).
+pub fn key_str(v: &Value) -> std::borrow::Cow<'_, str> {
+    match v {
+        Value::Str(s) => std::borrow::Cow::Borrowed(s),
+        other => std::borrow::Cow::Owned(key_string(other)),
+    }
 }
 
 #[cfg(test)]

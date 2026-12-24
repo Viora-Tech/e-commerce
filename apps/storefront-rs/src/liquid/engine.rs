@@ -84,8 +84,11 @@ impl Emitter {
         Ok(())
     }
     pub fn write_value(&mut self, v: &Value) -> Result<()> {
-        let s = stringify(v);
-        self.write(&s)
+        stringify_into(&mut self.buf, v);
+        if self.buf.len() > self.cap {
+            return Err(Error::limit("a theme render wrote more than its output limit"));
+        }
+        Ok(())
     }
 }
 
@@ -283,7 +286,7 @@ pub fn render_nodes(nodes: &[Node], ctx: &mut Context, out: &mut Emitter) -> Res
             Node::Html(s) => out.write(s)?,
             Node::Output(v) => {
                 let val = v.eval(ctx)?;
-                out.write_value(&to_value(&val))?;
+                out.write_value(&val)?;
             }
             Node::Tag(t) => t.render(ctx, out)?,
         }

@@ -45,6 +45,20 @@ impl Expr {
     pub fn eval(&self, ctx: &mut Context) -> Result<Value> {
         match self {
             Expr::Lit { value, .. } => Ok(value.clone()),
+            Expr::Path { root: None, props, .. } if props.iter().all(|p| matches!(p, Expr::Lit { .. })) => {
+                // Fast path for `a.b.c` / `a['b']`: literal segments are read in place, with no
+                // key list or key copies (same result as the general case below).
+                let mut it = props.iter().map(|p| match p {
+                    Expr::Lit { value, .. } => value,
+                    _ => unreachable!(),
+                });
+                let Some(first) = it.next() else { return Ok(Value::Undefined) };
+                let mut v = ctx.get(std::slice::from_ref(first));
+                for k in it {
+                    v = crate::liquid::context::read_property(&v, k);
+                }
+                Ok(v)
+            }
             Expr::Path { root, props, .. } => {
                 let mut keys = Vec::with_capacity(props.len());
                 for p in props {

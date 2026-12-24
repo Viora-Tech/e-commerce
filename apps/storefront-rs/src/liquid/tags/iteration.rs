@@ -16,7 +16,7 @@ use std::sync::Arc;
 pub struct Forloop {
     pub i: usize,
     pub length: usize,
-    pub name: String,
+    pub name: Arc<str>,
     pub cols: Option<Value>,
 }
 
@@ -36,7 +36,7 @@ impl crate::liquid::value::Drop for Forloop {
             "i" | "index0" => Value::Num(i),
             "index" => Value::Num(i + 1.0),
             "length" => Value::Num(len),
-            "name" => Value::from(self.name.as_str()),
+            "name" => Value::Str(self.name.clone()),
             "first" => Value::Bool(self.i == 0),
             "last" => Value::Bool(i == len - 1.0),
             "rindex" => Value::Num(len - i),
@@ -137,13 +137,13 @@ impl TagNode for For {
             _ => Value::Num(0.0),
         };
         ctx.set_register(&continue_key, js_plus(&start, &Value::Num(items.len() as f64)));
-        let name = format!("{}-{}", self.variable, self.collection.text());
+        let name: Arc<str> = format!("{}-{}", self.variable, self.collection.text()).into();
         let length = items.len();
         ctx.push(Obj::new());
         for (i, item) in items.into_iter().enumerate() {
             let top = ctx.top_mut();
-            top.insert("forloop", Value::Drop(Arc::new(Forloop { i, length, name: name.clone(), cols: None })));
-            top.insert(self.variable.as_str(), item);
+            top.set("forloop", Value::Drop(Arc::new(Forloop { i, length, name: name.clone(), cols: None })));
+            top.set(self.variable.as_str(), item);
             ctx.continue_called = false;
             ctx.break_called = false;
             render_nodes(&self.body, ctx, out)?;
@@ -210,7 +210,7 @@ impl TagNode for Tablerow {
             Some(v) if js_truthy(v) => v.clone(),
             _ => Value::Num(items.len() as f64),
         };
-        let name = format!("{}-{}", self.variable, self.collection.text());
+        let name: Arc<str> = format!("{}-{}", self.variable, self.collection.text()).into();
         let length = items.len();
         ctx.push(Obj::new());
         for (i, item) in items.into_iter().enumerate() {

@@ -95,7 +95,7 @@ impl TagNode for Render {
             Some(f) => {
                 let items = to_enumerable(&f.value.eval(ctx)?);
                 let alias = f.alias.clone().unwrap_or_else(|| "undefined".into());
-                let loop_name = format!("{}-{}", alias, f.value.text());
+                let loop_name: Arc<str> = format!("{}-{}", alias, f.value.text()).into();
                 ctx.isolated(bottom, |c| {
                     let length = items.len();
                     for (i, item) in items.into_iter().enumerate() {
