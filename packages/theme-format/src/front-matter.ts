@@ -6,6 +6,7 @@ import {
   type FormatError,
   type ParseResult,
   type Preset,
+  OWN_SETTING_TYPES,
   SETTING_TYPES,
   type SectionSchema,
   type SelectOption,
@@ -18,7 +19,16 @@ import {
 const TOP_KEYS = ['name', 'description', 'limit', 'settings', 'blocks', 'presets'] as const
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 const COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i
-const NO_DEFAULT: ReadonlySet<SettingType> = new Set(['image', 'video', 'link'])
+const NO_DEFAULT: ReadonlySet<SettingType> = new Set([
+  'image',
+  'video',
+  'link',
+  'product_list',
+  'collection_list',
+  'blog',
+  'article',
+  'page',
+])
 const TYPE_WORDS: Record<SettingType, string> = {
   text: 'a text',
   textarea: 'a text',
@@ -34,6 +44,17 @@ const TYPE_WORDS: Record<SettingType, string> = {
   collection: 'a collection',
   menu: 'a menu',
   video: 'a video',
+  url: 'a link',
+  inline_richtext: 'a rich text',
+  html: 'an HTML',
+  color_scheme: 'a colour scheme',
+  font_picker: 'a font',
+  product_list: 'a product list',
+  collection_list: 'a collection list',
+  blog: 'a blog',
+  article: 'an article',
+  page: 'a page',
+  video_url: 'a video link',
 }
 
 const capital = (s: string) => (s[0]?.toUpperCase() ?? '') + s.slice(1)
@@ -198,13 +219,13 @@ function settingLine(text: string, line: number): SettingField {
   if (typeTok?.kind !== 'word')
     throw new LineError(
       c.col(),
-      `Expected a setting type after "${name.value}:". Use one of: ${SETTING_TYPES.join(', ')}.`,
+      `Expected a setting type after "${name.value}:". Use one of: ${OWN_SETTING_TYPES.join(', ')}.`,
     )
   c.next()
   if (!(SETTING_TYPES as readonly string[]).includes(typeTok.value))
     throw new LineError(
       typeTok.col,
-      `"${typeTok.value}" is not a setting type. Use one of: ${SETTING_TYPES.join(', ')}.`,
+      `"${typeTok.value}" is not a setting type. Use one of: ${OWN_SETTING_TYPES.join(', ')}.`,
     )
   const type = typeTok.value as SettingType
   const field: SettingField = { key: name.value, type, label: autoLabel(name.value), line }

@@ -103,6 +103,13 @@ Only `name: type` is needed. The rest is optional:
 | `menu` | menu picker | `.links` (each with `.title`, `.url`, `.links`) | `menu: menu = "main-menu"` |
 | `video` | video upload or YouTube/Vimeo link | `.url`, `.poster` | `video: video` |
 
+**Shopify's types.** A Shopify section converted to this format (`apps/storefront-rs/docs/theme-convert.md`)
+keeps its settings' own types, so these are accepted too: `url` (a link path), `inline_richtext`
+and `html` (safe HTML, like `richtext`), `color_scheme` (a scheme name; the page gives the scheme),
+`font_picker` (a font), `product_list` / `collection_list` (lists), `blog`, `article`, `page`
+(pickers) and `video_url` (a YouTube/Vimeo link). The lists and pickers take no default. Error
+messages only suggest the 14 types above; write those in new sections.
+
 A picker setting (`image`, `link`, `product`, `collection`, `menu`, `video`) that is empty is
 "false" in an `{% if %}`, so `{% if image %}` reads well.
 

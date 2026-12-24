@@ -530,13 +530,10 @@ impl PageRender {
         })
     }
 
-    /// One section's inner HTML (`renderLiquidSection`; the caller draws `section_wrapper`).
-    pub fn render_section_result(self: &Arc<Self>, section: &SectionInput) -> Result<RenderOut> {
-        let Some(def) = self.bundle.sections.get(&section.kind) else {
-            return Err(Error::render(format!("section {} is not in this theme", section.kind)));
-        };
+    /// `section_object` with the section's dynamic sources filled in (`dynamic_settings`): a
+    /// `{{ closest.product }}` setting reads the page's resource. What the section's code sees.
+    pub fn section_object_filled(&self, section: &SectionInput) -> Result<Obj> {
         let placed = self.section_object(section);
-        // A section's own dynamic sources read the page's resource (`closest.product`).
         let mut closest = Obj::new();
         for key in ["product", "collection", "article", "blog", "page"] {
             closest.insert(key, self.globals.get(key).cloned().unwrap_or_default());
@@ -550,6 +547,15 @@ impl PageRender {
         };
         let mut sec = placed;
         sec.insert("settings", Value::from(settings));
+        Ok(sec)
+    }
+
+    /// One section's inner HTML (`renderLiquidSection`; the caller draws `section_wrapper`).
+    pub fn render_section_result(self: &Arc<Self>, section: &SectionInput) -> Result<RenderOut> {
+        let Some(def) = self.bundle.sections.get(&section.kind) else {
+            return Err(Error::render(format!("section {} is not in this theme", section.kind)));
+        };
+        let sec = self.section_object_filled(section)?;
         let mut env = Obj::new();
         env.insert("section", Value::from(sec));
         self.render_top(&format!("sections/{}.liquid", section.kind), &def.source.clone(), env, false)

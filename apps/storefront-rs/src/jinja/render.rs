@@ -77,6 +77,14 @@ fn liquid_type(kind: &str) -> Option<&'static str> {
         "collection" => Some("collection"),
         "menu" => Some("link_list"),
         "video" => Some("video"),
+        // Shopify's own types (converted sections) read the same drops the Liquid path reads.
+        "font_picker" => Some("font_picker"),
+        "product_list" => Some("product_list"),
+        "collection_list" => Some("collection_list"),
+        "blog" => Some("blog"),
+        "article" => Some("article"),
+        "page" => Some("page"),
+        "color_scheme" => Some("color_scheme"),
         _ => None,
     }
 }
@@ -116,7 +124,11 @@ pub fn typed_setting(page: &PageRender, f: &SettingField, stored: Option<&LValue
         _ => f.default.as_ref().map(sv_to_l).unwrap_or(LValue::Undefined),
     };
     match f.kind.as_str() {
-        "richtext" => match &raw {
+        "url" => match raw.as_str() {
+            Some(u) if !u.is_empty() => Value::from(shopify_url_to_path(u)),
+            _ => Value::from(()),
+        },
+        "richtext" | "inline_richtext" | "html" => match &raw {
             LValue::Str(s) => Value::from_safe_string(s.to_string()),
             v if blank(v) => Value::from(""),
             other => to_mj(other),
@@ -167,7 +179,9 @@ fn block_value(page: &PageRender, theme: &SectionTheme, kind: &str, b: &BlockInp
 /// Shopify setting types, defaults, resource drops), so a converted file draws what the Liquid one
 /// drew. Each setting by name, `section`, and `blocks` with `attrs` (= `shopify_attributes`).
 fn converted_locals(page: &PageRender, section: &SectionInput, out: &mut HashMap<String, Value>) {
-    let obj = page.section_object(section);
+    // Settings with a dynamic source (`{{ closest.product }}`) read the page's resource, as the
+    // Liquid path fills them; one that cannot be read keeps the stored text.
+    let obj = page.section_object_filled(section).unwrap_or_else(|_| page.section_object(section));
     if let Some(LValue::Object(settings)) = obj.get("settings") {
         for (k, v) in settings.iter() {
             out.insert(k.to_string(), to_mj(v));

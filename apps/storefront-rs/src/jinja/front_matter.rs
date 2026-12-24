@@ -8,8 +8,14 @@ use crate::liquid::value::{num_to_string, str_to_number};
 use indexmap::IndexMap;
 use serde_json::{json, Map, Value as Json};
 
-pub const SETTING_TYPES: [&str; 14] =
-    ["text", "textarea", "richtext", "number", "range", "checkbox", "select", "color", "image", "link", "product", "collection", "menu", "video"];
+/// How many of `SETTING_TYPES` are ours (`OWN_SETTING_TYPES`).
+const OWN_TYPES: usize = 14;
+pub const SETTING_TYPES: [&str; 25] = [
+    "text", "textarea", "richtext", "number", "range", "checkbox", "select", "color", "image", "link", "product", "collection", "menu", "video",
+    // Shopify's own types (`SHOPIFY_SETTING_TYPES`), so a converted Shopify section keeps its
+    // settings as they are. Error messages suggest only the first 14 (ours).
+    "url", "inline_richtext", "html", "color_scheme", "font_picker", "product_list", "collection_list", "blog", "article", "page", "video_url",
+];
 
 /// A plain value written in the front matter: quoted text, a number, true/false or a bare word.
 #[derive(Clone, Debug, PartialEq)]
@@ -481,6 +487,17 @@ fn type_words(t: &str) -> &'static str {
         "collection" => "a collection",
         "menu" => "a menu",
         "video" => "a video",
+        "url" => "a link",
+        "inline_richtext" => "a rich text",
+        "html" => "an HTML",
+        "color_scheme" => "a colour scheme",
+        "font_picker" => "a font",
+        "product_list" => "a product list",
+        "collection_list" => "a collection list",
+        "blog" => "a blog",
+        "article" => "an article",
+        "page" => "a page",
+        "video_url" => "a video link",
         _ => "a",
     }
 }
@@ -657,7 +674,7 @@ fn range_args(c: &mut Cursor, field: &mut SettingField) -> R<()> {
 pub fn value_problem(field: &SettingField, value: &SettingValue) -> Option<String> {
     let t = field.kind.as_str();
     let kind = type_words(t);
-    if matches!(t, "image" | "video" | "link") {
+    if matches!(t, "image" | "video" | "link" | "product_list" | "collection_list" | "blog" | "article" | "page") {
         return Some(format!("{} setting cannot have a default; the merchant picks it.", capital(kind)));
     }
     if t == "checkbox" {
@@ -714,7 +731,7 @@ fn setting_line(text: &str, line: usize) -> R<SettingField> {
         return err(name_col, format!("\"{name}\" cannot be a name. Use letters, numbers and _ and start with a letter."));
     }
     c.expect_punct(":", "after the setting name")?;
-    let all = SETTING_TYPES.join(", ");
+    let all = SETTING_TYPES[..OWN_TYPES].join(", ");
     let (type_name, type_col) = match c.peek() {
         Some(Token { tok: Tok::Word(w), col, .. }) => (w.clone(), *col),
         _ => return err(c.col(), format!("Expected a setting type after \"{name}:\". Use one of: {all}.")),

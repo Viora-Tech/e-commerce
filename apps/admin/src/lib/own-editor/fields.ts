@@ -57,7 +57,23 @@ export function fieldFromSetting(s: SettingField): FieldShape {
   switch (s.type) {
     case 'text':
     case 'link':
+    case 'url':
+    case 'color_scheme':
+    case 'font_picker':
+    case 'blog':
+    case 'article':
+    case 'page':
       return { ...base, type: 'text' }
+    case 'html':
+      return { ...base, type: 'textarea' }
+    case 'inline_richtext':
+      return { ...base, type: 'richtext' }
+    case 'product_list':
+      return { ...base, type: 'text', productPicker: true }
+    case 'collection_list':
+      return { ...base, type: 'text', collectionPicker: 'pick' }
+    case 'video_url':
+      return { ...base, type: 'text', video: 'embed' }
     case 'textarea':
       return { ...base, type: 'textarea' }
     case 'richtext':

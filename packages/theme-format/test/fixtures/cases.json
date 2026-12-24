@@ -178,6 +178,96 @@
       }
     },
     {
+      "name": "shopify_types",
+      "text": "name: Converted\nsettings:\n  scheme: color_scheme = \"scheme-1\"\n  button_link: url = \"/collections/all\"\n  heading: inline_richtext = \"<em>Hi</em>\"\n  code: html\n  font: font_picker = \"assistant_n4\"\n  picks: product_list\n  lists: collection_list\n  news: blog\n  story: article\n  about: page\n  clip: video_url\n  bad: product_list = \"x\"",
+      "expected": {
+        "schema": {
+          "name": "Converted",
+          "settings": [
+            {
+              "key": "scheme",
+              "type": "color_scheme",
+              "label": "Scheme",
+              "line": 4,
+              "default": "scheme-1"
+            },
+            {
+              "key": "button_link",
+              "type": "url",
+              "label": "Button link",
+              "line": 5,
+              "default": "/collections/all"
+            },
+            {
+              "key": "heading",
+              "type": "inline_richtext",
+              "label": "Heading",
+              "line": 6,
+              "default": "<em>Hi</em>"
+            },
+            {
+              "key": "code",
+              "type": "html",
+              "label": "Code",
+              "line": 7
+            },
+            {
+              "key": "font",
+              "type": "font_picker",
+              "label": "Font",
+              "line": 8,
+              "default": "assistant_n4"
+            },
+            {
+              "key": "picks",
+              "type": "product_list",
+              "label": "Picks",
+              "line": 9
+            },
+            {
+              "key": "lists",
+              "type": "collection_list",
+              "label": "Lists",
+              "line": 10
+            },
+            {
+              "key": "news",
+              "type": "blog",
+              "label": "News",
+              "line": 11
+            },
+            {
+              "key": "story",
+              "type": "article",
+              "label": "Story",
+              "line": 12
+            },
+            {
+              "key": "about",
+              "type": "page",
+              "label": "About",
+              "line": 13
+            },
+            {
+              "key": "clip",
+              "type": "video_url",
+              "label": "Clip",
+              "line": 14
+            }
+          ],
+          "blocks": [],
+          "presets": []
+        },
+        "errors": [
+          {
+            "line": 15,
+            "column": 23,
+            "message": "A product list setting cannot have a default; the merchant picks it."
+          }
+        ]
+      }
+    },
+    {
       "name": "blocks_presets",
       "text": "name: FAQ\nsettings:\n  heading: text = \"Questions\"\nblocks: max 30\n  question: max 20, label \"Question\"\n    title: text = \"Delivery?\"\n    answer: richtext\n  contact:\n    button: link\npresets:\n  - FAQ: question, question, contact\n    heading = \"Ask us\"\n  - \"Odd: name\"",
       "expected": {

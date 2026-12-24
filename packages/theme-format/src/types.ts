@@ -1,6 +1,7 @@
 /** SOURCE OF TRUTH: the typed schema of one `.section` file (docs/theme-format.md). WHAT the shape the editor's fields panel reads. No dependencies. */
 
-export const SETTING_TYPES = [
+/** Our setting types (the ones error messages suggest). */
+export const OWN_SETTING_TYPES = [
   'text',
   'textarea',
   'richtext',
@@ -16,6 +17,21 @@ export const SETTING_TYPES = [
   'menu',
   'video',
 ] as const
+/** Shopify's own types, accepted so a converted Shopify section keeps its settings as they are. */
+export const SHOPIFY_SETTING_TYPES = [
+  'url',
+  'inline_richtext',
+  'html',
+  'color_scheme',
+  'font_picker',
+  'product_list',
+  'collection_list',
+  'blog',
+  'article',
+  'page',
+  'video_url',
+] as const
+export const SETTING_TYPES = [...OWN_SETTING_TYPES, ...SHOPIFY_SETTING_TYPES] as const
 export type SettingType = (typeof SETTING_TYPES)[number]
 
 /** A plain value written in the front matter: a quoted text, a number, true/false or a bare word. */
