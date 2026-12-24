@@ -53,30 +53,38 @@ nothing the writer lacks. Checked on the local Waimers copy: the plain page look
 React's (one 6 px gap fixed, see the handoff note), picking a variant swaps price, stock, buttons
 and gallery order, Add to cart and Buy it now work.
 
-The Rust writer matches Next byte for byte on 15 cases. The Rust page still hands product pages
-back (`own-section`), because these pieces are not ported yet, in order:
+The Rust page now draws the plain product page too (25 Dec, branch `rust-move`), byte-equal
+with Next (`STOREFRONT_PLAIN_MORE=1`):
 
-1. Loader (`load.ts` → `load.rs`): the product (`getProductByHandle`: hidden variants, sellable
-   stock, purchasable with pre-order settings, option values, variant images), its custom fields
-   as text and HTML, imported rating, breadcrumb collection, UPI discount, policy panels, the
-   same skip reasons. About 2 days.
-2. Settings (`settings.ts` → `settings.rs`) with a small HTML sanitiser that matches
-   `richtextHtml` (`generated/richtext-cases.json` holds 17 cases to start from). About 1 day.
-3. Product head and JSON-LD (`page.ts` → `seo.rs`): `productGraph` with offer policies, shipping
-   and returns, ProductGroup variants, breadcrumbs, the price meta tags, the Markdown link, the
-   share pictures. About 2 days.
-4. Hook into `render/mod.rs` (MainProduct allowed on product pages, theme product sheets, island
-   and head style from `generated/`), then whole.py product cases on an in-stock product with
-   variants (`wlmouse-chunhua-gaming-mouse-pad`, `superglide-glass-mousepad-v2`). About 1 day.
+- `main_product/load.rs`: the loader (product, hidden variants, sellable stock, pre-order
+  settings, option values, variant images, custom fields as text and HTML, imported rating,
+  breadcrumb collection, UPI discount, policy panels, the Quantity breaks deal check) with the
+  same `main-product:<why>` hand-back reasons.
+- `main_product/settings.rs` + `sanitize.rs`: settings, and a sanitiser matching
+  `richtextHtml` (28 cases in `generated/richtext-cases.json`, all equal; unsure input hands
+  back with `main-product:rust-richtext`).
+- `main_product/seo.rs`: title, description, canonical, share pictures, head style, Markdown
+  link, price meta tags, `productGraph` JSON-LD (Product / ProductGroup, offers with shipping
+  and returns, AggregateOffer, rating, breadcrumbs).
+- `render/mod.rs` + `document.rs`: first `MainProduct` allowed on the product template, theme
+  product sheets before the box, island script after the graph; the Quantity breaks and EMI
+  embeds no longer skip a product page (the box draws them or hands back).
 
-Then, inside the box, each on both sides with its own cases: Quantity breaks cards (2 to 3 days),
-EMI box and Buy with EMI sheet (2 days), reviews block and stars (2 days). Until then the Next
-loader hands such a product back (`breaks`, `emi`, `reviews`).
+Parity (`whole.py --products`, local DB, Next + Rust running): 6/6 whole documents equal:
+in stock with 4 variants, 12 variants, sold out, no price ("Price coming soon"), UPI price +
+refund/shipping policy panels, 12 variants + UPI. Content pages still 38/38. `--breaks-on`:
+Quantity breaks installed + embed on is equal (no active deal on the local copy, so no cards
+drawn); EMI on and Reviews on: both sides hand back (`main-product:emi`, `main-product:reviews`).
+Unit tests: 117 pass.
+
+Left inside the box, each on both sides with its own cases: Quantity breaks cards with a live
+deal (2 to 3 days per side), EMI box and Buy with EMI sheet (2 days), reviews block and stars
+(2 days). Not checked yet: products with pre-order, launch date, video or a custom markets price
+(they hand back on both sides).
 
 ## Left, in order
 
-1. Product page buy box in Rust (the four steps above), then Quantity breaks, EMI and Reviews
-   inside it.
+1. Quantity breaks cards (with a live deal), EMI and Reviews inside the product buy box.
 2. Collection page main section plain.
 3. Loyalty launcher as an island (button drawn by the server, panel in a frame like the chat
    card; 3 to 5 days per side, `docs/app-embeds.md`).
