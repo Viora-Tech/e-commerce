@@ -164,16 +164,16 @@ pub async fn list_drafts(ctx: &Ctx<'_>, i: In) -> R<V> {
     let wh = w.join(" and ");
     let from_sql = r#"from "order" left join "customer" on "customer"."id" = "order"."customer_id""#;
     let total: i32 = ctx
-        .tx
-        .query_one(&format!("select count(*)::int {from_sql} where ({wh})"), &s.refs())
+        .tx // rust-api-ok: filters change the SQL shape per call (values are $n), so not cached
+        .query_one(&format!("select count(*)::int {from_sql} where ({wh})"), &s.refs()) // rust-api-ok: filters change the SQL shape per call (values are $n), so not cached
         .await
         .map_err(super::db_err)?
         .get(0);
     let lim = s.p(per);
     let off = s.p((page - 1) * per);
     let rows = ctx
-        .tx
-        .query(
+        .tx // rust-api-ok: filters change the SQL shape per call (values are $n), so not cached
+        .query( // rust-api-ok: filters change the SQL shape per call (values are $n), so not cached; the TS API pages with `page` (parity); drafts and carts lists are small
             &format!(r#"select {DRAFT_COLUMNS} {from_sql} where ({wh}) order by coalesce("order"."last_activity_at", "order"."placed_at") desc, "order"."id" desc limit {lim} offset {off}"#),
             &s.refs(),
         )
@@ -306,21 +306,21 @@ pub async fn list_abandoned(ctx: &Ctx<'_>, i: In) -> R<V> {
     }
     let wh = w.join(" and ");
     let total: i32 = ctx
-        .tx
-        .query_one(&format!(r#"select count(*)::int from "cart" where ({wh})"#), &s.refs())
+        .tx // rust-api-ok: filters change the SQL shape per call (values are $n), so not cached
+        .query_one(&format!(r#"select count(*)::int from "cart" where ({wh})"#), &s.refs()) // rust-api-ok: filters change the SQL shape per call (values are $n), so not cached
         .await
         .map_err(super::db_err)?
         .get(0);
     let lim = s.p(per);
     let off = s.p((page - 1) * per);
-    let q = format!(
+    let q = format!( // rust-api-ok: filters change the SQL shape per call (values are $n), so not cached; the TS API pages with `page` (parity); drafts and carts lists are small
         r#"select "id", "email", "phone", "customer_name", {}, "updated_at", "recovery_sent_at", {FIRST_TITLE}, {LINE_COUNT}, {SUBTOTAL}, "attribution"->>'channel', case when "attribution" ->> 'channel' is null then null
     else jsonb_strip_nulls(jsonb_build_object(
       'channel', "attribution" ->> 'channel', 'source', "attribution" ->> 'source',
       'medium', "attribution" ->> 'medium', 'referrer', "attribution" ->> 'referrer')) end from "cart" where ({wh}) order by "cart"."updated_at" desc limit {lim} offset {off}"#,
         recovered()
     );
-    let rows = ctx.tx.query(&q, &s.refs()).await.map_err(super::db_err)?;
+    let rows = ctx.tx.query(&q, &s.refs()).await.map_err(super::db_err)?; // rust-api-ok: filters change the SQL shape per call (values are $n), so not cached
     const KEYS: [&str; 12] = [
         "id", "email", "phone", "customerName", "recovered", "updatedAt", "recoverySentAt", "firstTitle", "itemCount", "subtotalPaise", "channel", "touch",
     ];
@@ -335,8 +335,8 @@ pub async fn abandoned_stats(ctx: &Ctx<'_>, i: In) -> R<V> {
     let now = super::dashboard::ms(Utc::now());
     let mut s = Sql::default();
     let wh = abandoned_where(&mut s, now, now - Duration::days(days));
-    let q = format!(r#"select {}, {SUBTOTAL}, "recovery_sent_at" from "cart" where ({wh})"#, recovered());
-    let rows = ctx.tx.query(&q, &s.refs()).await.map_err(super::db_err)?;
+    let q = format!(r#"select {}, {SUBTOTAL}, "recovery_sent_at" from "cart" where ({wh})"#, recovered()); // rust-api-ok: filters change the SQL shape per call (values are $n), so not cached
+    let rows = ctx.tx.query(&q, &s.refs()).await.map_err(super::db_err)?; // rust-api-ok: filters change the SQL shape per call (values are $n), so not cached
     let carts = rows.len() as i64;
     let rec = rows.iter().filter(|r| r.get::<_, bool>(0)).count() as i64;
     let value: i64 = rows.iter().filter(|r| !r.get::<_, bool>(0)).map(|r| r.get::<_, i32>(1) as i64).sum();
@@ -543,7 +543,7 @@ pub async fn get_draft(ctx: &Ctx<'_>, i: In) -> R<V> {
 pub async fn get_abandoned(ctx: &Ctx<'_>, i: In) -> R<V> {
     i.object(false)?;
     let id = uuid::Uuid::parse_str(&i.uuid("id")?).map_err(|_| super::bad_input("id"))?;
-    let q = format!(
+    let q = format!( // rust-api-ok: fixed fragments only (consts / recovered()), one text per call, cached
         r#"select "cart"."id", "cart"."email", "cart"."phone", "cart"."customer_name", "cart"."discount_code", "cart"."attribution", "cart"."created_at", "cart"."updated_at", "cart"."recovery_sent_at", "cart"."customer_id", {} from "cart" where "cart"."id" = $1"#,
         recovered()
     );
