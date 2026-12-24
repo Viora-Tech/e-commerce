@@ -5,6 +5,7 @@ import { isAbroad } from '@commerce/core/checkout-address'
 import { parsePreorderStoreSettings } from '@commerce/core/preorder'
 import { breaksPlacement } from '@commerce/core/quantity-breaks-blocks'
 import { emiPlacement } from '@commerce/core/theme'
+import { formatCountdown, formatInZone } from '@commerce/dates'
 import { store } from '@commerce/db'
 import { eq } from 'drizzle-orm'
 import { headers } from 'next/headers'
@@ -39,6 +40,17 @@ import type { PlainMainProductInput, PlainSettings } from './types'
  *        (`main_product/load.rs`), so the two only differ where whole.py shows it.
  * WHERE: `plain-html/render.ts`.
  */
+
+/** A launch still ahead, as the buy buttons word it (`ProductView`'s `msUntil` countdown). */
+function launchOf(at: string | null | undefined): PlainMainProductInput['launch'] {
+  const ms = at ? Date.parse(at) - Date.now() : 0
+  if (!at || !(ms > 0)) return null
+  return {
+    at,
+    when: formatInZone(at, { dateStyle: 'medium', timeStyle: 'short' }),
+    countdown: formatCountdown(ms),
+  }
+}
 
 export type MainProductLoad =
   | {
@@ -206,8 +218,6 @@ export async function loadMainProduct(
   if (product.handle !== handle) return { skip: 'main-product:handle' }
   for (const [app, reason] of APPS_NOT_YET) if (installed.includes(app)) return { skip: reason }
   if (product.preorder) return { skip: 'main-product:preorder' }
-  if (product.launchAt && Date.parse(product.launchAt) > Date.now())
-    return { skip: 'main-product:launch' }
   // The Reviews app's published figure for the stars, else the rating imported from Shopify's
   // review app, and its first reviews for the structured data, as the React page reads them.
   const reviews = installed.includes('reviews')
@@ -305,6 +315,7 @@ export async function loadMainProduct(
       upiDiscount: upiDiscount ? { type: upiDiscount.type, value: upiDiscount.value } : null,
       moneyFormat: base.moneyFormat,
       policyPanels: panels,
+      launch: launchOf(product.launchAt),
     },
   }
 }

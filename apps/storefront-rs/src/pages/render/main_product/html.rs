@@ -808,8 +808,19 @@ fn buy_buttons(c: &Ctx, p: &PlainProduct, v: Option<&PlainVariant>, stock_bar_sh
     let solid = s.add_to_cart_style == "solid";
     let unpriced = v.is_some_and(|v| v.price_paise.is_none());
     let purchasable = v.is_some_and(|v| v.purchasable);
-    let buy_label = if unpriced { PRICE_COMING_SOON } else if !purchasable { SOLD_OUT } else { ADD_TO_CART };
-    let sold_out = v.is_some() && !purchasable && !unpriced;
+    let launch = c.input.launch.as_ref();
+    let launching = launch.is_some();
+    let launch_label = launch.map(|l| format!("Launching in {}", l.countdown));
+    let buy_label = if let Some(l) = launch_label.as_deref() {
+        l
+    } else if unpriced {
+        PRICE_COMING_SOON
+    } else if !purchasable {
+        SOLD_OUT
+    } else {
+        ADD_TO_CART
+    };
+    let sold_out = v.is_some() && !purchasable && !launching && !unpriced;
     let all_sold_out = sold_out && p.variants.iter().all(|x| !x.purchasable);
     let avail_n = v.map(|v| v.available).unwrap_or(0);
     let availability = match v {
@@ -820,7 +831,7 @@ fn buy_buttons(c: &Ctx, p: &PlainProduct, v: Option<&PlainVariant>, stock_bar_sh
         Some(v) => format!("Only {} left", v.available),
     };
     let low_stock = !stock_bar_shown && avail_n > 0 && avail_n <= 5;
-    let sellable = purchasable && !unpriced;
+    let sellable = purchasable && !launching && !unpriced;
     let body = if sold_out {
         format!(
             "<div class=\"product-notify product-notify--sold-out\" data-buy-buttons=\"true\"><div class=\"product-notify__head\"><span class=\"status-chip status-chip--out\"><span class=\"status-chip__dot\" aria-hidden=\"true\"></span>{}</span><p class=\"product-notify__heading h4\">{}</p><p class=\"product-notify__text text-body\">{}</p></div></div>",
@@ -844,7 +855,7 @@ fn buy_buttons(c: &Ctx, p: &PlainProduct, v: Option<&PlainVariant>, stock_bar_sh
         } else {
             String::new()
         };
-        let disabled = !purchasable || unpriced;
+        let disabled = !purchasable || unpriced || launching;
         format!(
             "<div class=\"buy-buttons\" data-buy-buttons=\"true\"><div class=\"buy-buttons__row\">{quantity}<button type=\"button\" class=\"btn {} buy-buttons__submit\"{} data-wc-add>{}<span class=\"btn__label\">{}</span></button></div>{}</div>",
             if sellable && !solid { "btn--secondary" } else { "btn--primary" },
@@ -862,7 +873,12 @@ fn buy_buttons(c: &Ctx, p: &PlainProduct, v: Option<&PlainVariant>, stock_bar_sh
             }
         )
     };
-    let avail = if v.is_some() && !availability.is_empty() {
+    // A drop not out yet: when it launches above the button (the countdown is on the button).
+    let launch_line = match launch {
+        Some(l) => format!("<p class=\"product-info__launch text-small product-info__launch--animate\" aria-live=\"polite\">Launches<!-- --> <!-- -->{}</p>", esc(&l.when)),
+        None => String::new(),
+    };
+    let avail = if !launching && v.is_some() && !availability.is_empty() {
         format!(
             "<p class=\"buy-buttons__availability text-small{}\">{}</p>",
             if low_stock { " buy-buttons__availability--low" } else { "" },
@@ -871,7 +887,7 @@ fn buy_buttons(c: &Ctx, p: &PlainProduct, v: Option<&PlainVariant>, stock_bar_sh
     } else {
         String::new()
     };
-    format!("<div class=\"product-info__buy\">{body}{avail}</div>")
+    format!("<div class=\"product-info__buy\">{launch_line}{body}{avail}</div>")
 }
 
 // ---- Under the buttons ----
@@ -1044,8 +1060,9 @@ const PART_KEYS: [&str; 9] = ["gallery", "price", "signals", "picker", "stock", 
 fn variant_parts(c: &Ctx, v: Option<&PlainVariant>, slots: &Slots) -> Vec<(&'static str, String)> {
     let p = &c.input.product;
     let s = c.s();
-    let no_dispatch = !v.is_some_and(|v| v.purchasable);
-    let stock_shown = s.show_stock_bar && v.is_some();
+    let launching = c.input.launch.is_some();
+    let no_dispatch = launching || !v.is_some_and(|v| v.purchasable);
+    let stock_shown = s.show_stock_bar && !launching && v.is_some();
     let wa = whatsapp_href(&s.whatsapp_number, &s.whatsapp_message, &p.title, &c.page_url);
     let order = gallery_for_variant(&p.images, v);
     let slide = slide_for_variant(&p.images, &order, v);
@@ -1064,7 +1081,7 @@ fn variant_parts(c: &Ctx, v: Option<&PlainVariant>, slots: &Slots) -> Vec<(&'sta
         None => String::new(),
     };
     let signals = match v {
-        Some(v) if s.show_payment_signals && v.purchasable && has_copy(&s.payment_note) => {
+        Some(v) if s.show_payment_signals && !launching && v.purchasable && has_copy(&s.payment_note) => {
             v.price_paise.map(|pp| payment_signals(c, pp)).unwrap_or_default()
         }
         _ => String::new(),
@@ -1118,7 +1135,9 @@ fn variant_data(c: &Ctx, chosen: Option<usize>, shown: &[(&'static str, String)]
             diff.join(",")
         ));
     }
-    format!("{{\"product\":{},\"v\":[{}]}}", json_str(&p.id), list.join(",")).replace('<', "\\u003c")
+    // `l`: a launch still ahead, for the island's countdown and the reload at launch.
+    let launch = c.input.launch.as_ref().map(|l| format!(",\"l\":{}", json_str(&l.at))).unwrap_or_default();
+    format!("{{\"product\":{},\"v\":[{}]{launch}}}", json_str(&p.id), list.join(",")).replace('<', "\\u003c")
 }
 
 /// `mainProductHtml`: the whole `MainProduct` section inside its `.shopify-section` box.
@@ -1179,6 +1198,7 @@ mod tests {
             upi_discount: serde_json::from_value(c["upiDiscount"].clone()).expect("upi"),
             money_format: c["moneyFormat"].as_str().map(String::from),
             policy_panels: serde_json::from_value(c["policyPanels"].clone()).expect("panels"),
+            launch: serde_json::from_value(c["launch"].clone()).expect("launch"),
         }
     }
 

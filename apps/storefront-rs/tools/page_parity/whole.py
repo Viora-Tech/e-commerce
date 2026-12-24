@@ -212,6 +212,24 @@ VIDEO_CASES = [
 ]
 
 
+# Launch dates ahead: days out, so the countdown ("3d 0h") holds between the two fetches. The local
+# copy has no launch dates of its own; the restore clears them on these products.
+LAUNCH_HANDLES = ["wlmouse-chunhua-gaming-mouse-pad", "superglide-glass-mousepad-v2"]
+
+
+def launch_sql(handle, ahead="3 days 30 minutes"):
+    return f"update product set launch_at = now() + interval '{ahead}' where handle = '{handle}';\n"
+
+
+LAUNCH_CASES = [
+    ("launch: 3 days ahead", "wlmouse-chunhua-gaming-mouse-pad", None, launch_sql("wlmouse-chunhua-gaming-mouse-pad")),
+    ("launch: 12 variants + UPI", "superglide-glass-mousepad-v2", {"enabled": ["cod", "manual"], "adjustments": {"manual": {"type": "percent", "value": -3}}},
+     launch_sql("superglide-glass-mousepad-v2", "40 days 2 hours")),
+    ("launch + breaks + emi", "wlmouse-chunhua-gaming-mouse-pad", EMI_BOTH,
+     emi_sql(EMI_LINE) + BREAK_CASES[0][2] + launch_sql("wlmouse-chunhua-gaming-mouse-pad")),
+]
+
+
 REVIEW_CASES = [
     # (name, handle, payments, sql)
     ("reviews: stars + 5 reviews", "superglide-glass-mousepad-v2", None, product_reviews_sql("superglide-glass-mousepad-v2")),
@@ -272,6 +290,7 @@ delete from theme_template where id = '{BARE_ID}';
 update product set template_suffix = null where template_suffix = '{BARE}';
 delete from product_media where id::text like '{VIDEO_ID}%';
 delete from media where id::text like '{VIDEO_ID}%';
+update product set launch_at = null where handle in ({",".join("'" + h + "'" for h in LAUNCH_HANDLES)});
 delete from page where id::text like '{POLICY_ID}%';
 delete from discount where id::text like '{DEAL_ID}%';
 update store set apps = {lit(s['store']['apps'])}, preferences = {lit(s['store']['preferences'])}, payments = {('null' if s['store']['payments'] is None else lit(s['store']['payments']))} where id = '{STORE}';
@@ -527,7 +546,7 @@ values ('{POLICY_ID}11', '{STORE}', 'refund-policy', 'Refunds', '{{}}'::jsonb, {
             setups = [(f"product {h}", h, None, "") for h in PRODUCTS] + [
                 ("product UPI price + policy panels", PRODUCTS[0], upi, panels),
                 ("product 12 variants + UPI", PRODUCTS[1], upi, ""),
-            ] + [(name, handle, None, q) for name, handle, q in BREAK_CASES] + EMI_CASES + REVIEW_CASES + VIDEO_CASES
+            ] + [(name, handle, None, q) for name, handle, q in BREAK_CASES] + EMI_CASES + REVIEW_CASES + VIDEO_CASES + LAUNCH_CASES
             for name, handle, payments, extra_sql in setups:
                 if a.only and a.only not in name:
                     continue
@@ -540,6 +559,7 @@ delete from theme_template where id = '{BARE_ID}';
 update product set template_suffix = null where template_suffix = '{BARE}';
 delete from product_media where id::text like '{VIDEO_ID}%';
 delete from media where id::text like '{VIDEO_ID}%';
+update product set launch_at = null where handle in ({",".join("'" + h + "'" for h in LAUNCH_HANDLES)});
 update theme set settings = {lit(before['theme']['settings'])} where id = '{THEME}';
 update variant set price_paise = null where product_id = (select id from product where handle = '{NO_PRICE}');
 {extra_sql}"""

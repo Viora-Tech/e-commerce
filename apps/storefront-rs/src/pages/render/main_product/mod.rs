@@ -191,4 +191,68 @@ pub struct Input {
     pub upi_discount: Option<UpiDiscount>,
     pub money_format: Option<String>,
     pub policy_panels: Vec<PolicyPanel>,
+    /// A launch date still ahead (`launch`): ISO time, its words and the countdown at load time.
+    pub launch: Option<Launch>,
+}
+
+/// `PlainMainProductInput['launch']`.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Launch {
+    pub at: String,
+    pub when: String,
+    pub countdown: String,
+}
+
+impl Launch {
+    /// `launchOf`: None once the time has come.
+    pub fn of(at: Option<chrono::DateTime<chrono::Utc>>, now: chrono::DateTime<chrono::Utc>) -> Option<Launch> {
+        let at = at?;
+        let ms = (at - now).num_milliseconds();
+        if ms <= 0 {
+            return None;
+        }
+        Some(Launch { at: at.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string(), when: when_ist(at), countdown: countdown(ms) })
+    }
+}
+
+/// `formatCountdown`.
+pub fn countdown(ms: i64) -> String {
+    let t = ms.div_euclid(1000);
+    let (d, h, m) = (t / 86400, (t % 86400) / 3600, (t % 3600) / 60);
+    if d > 0 {
+        format!("{d}d {h}h")
+    } else if h > 0 {
+        format!("{h}h {m}m")
+    } else {
+        format!("{m}m")
+    }
+}
+
+/// `formatInZone(at, { dateStyle: 'medium', timeStyle: 'short' })`: en-IN in India time, as
+/// Node's ICU writes it ("5 Jan 2027, 8:35 am", "3 Sept 2027, 12:00 pm").
+pub fn when_ist(at: chrono::DateTime<chrono::Utc>) -> String {
+    use chrono::{Datelike, Timelike};
+    const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec"];
+    let t = at + chrono::Duration::minutes(330);
+    let h = t.hour();
+    let h12 = if h % 12 == 0 { 12 } else { h % 12 };
+    format!("{} {} {}, {}:{:02} {}", t.day(), MONTHS[t.month0() as usize], t.year(), h12, t.minute(), if h < 12 { "am" } else { "pm" })
+}
+
+#[cfg(test)]
+mod launch_tests {
+    use super::{countdown, when_ist};
+    use chrono::{TimeZone, Utc};
+
+    #[test]
+    fn words_as_node_writes_them() {
+        let at = |y, mo, d, h, mi| Utc.with_ymd_and_hms(y, mo, d, h, mi, 0).unwrap();
+        assert_eq!(when_ist(at(2026, 12, 28, 12, 30)), "28 Dec 2026, 6:00 pm");
+        assert_eq!(when_ist(at(2027, 1, 5, 3, 5)), "5 Jan 2027, 8:35 am");
+        assert_eq!(when_ist(at(2026, 12, 28, 18, 45)), "29 Dec 2026, 12:15 am");
+        assert_eq!(when_ist(at(2027, 9, 3, 6, 30)), "3 Sept 2027, 12:00 pm");
+        assert_eq!(countdown(3 * 86_400_000 + 5 * 3_600_000 + 1000), "3d 5h");
+        assert_eq!(countdown(2 * 3_600_000 + 61_000), "2h 1m");
+        assert_eq!(countdown(59_999), "0m");
+    }
 }

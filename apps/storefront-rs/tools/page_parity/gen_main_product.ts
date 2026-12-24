@@ -74,6 +74,7 @@ const img = (n: number, over: Partial<PlainImage> = {}): PlainImage => ({
   contentType: 'image/jpeg',
   variants: null,
   width: null,
+  compactUrl: null,
   ...over,
 })
 const sized = (n: number, width: number | null): PlainImage =>
@@ -228,6 +229,7 @@ type Case = {
   upiDiscount: PlainMainProductInput['upiDiscount']
   moneyFormat: string | null
   policyPanels: PlainPolicyPanel[]
+  launch: PlainMainProductInput['launch']
 }
 
 const base: Omit<Case, 'name'> = {
@@ -237,6 +239,7 @@ const base: Omit<Case, 'name'> = {
   upiDiscount: null,
   moneyFormat: null,
   policyPanels: [],
+  launch: null,
 }
 
 const cases: Case[] = [
@@ -388,6 +391,39 @@ const cases: Case[] = [
     props: { id: 'main', showStockBar: false, showDispatchLine: true, deliveryText: '  ' },
     product: product({ images: [sized(5, 2000)], variants: [variant('v1', { available: 4 })] }),
   },
+  {
+    ...base,
+    name: 'launch ahead, stock bar and UPI note stand down',
+    props: { ...WAIMERS },
+    upiDiscount: { type: 'percent', value: -300 },
+    launch: { at: '2027-01-05T03:05:00.000Z', when: '5 Jan 2027, 8:35 am', countdown: '11d 3h' },
+    product: product({ variants: [variant('v1', { available: 12, purchasable: false })] }),
+  },
+  {
+    ...base,
+    name: 'videos first and last',
+    product: product({
+      images: [
+        {
+          url: 'https://cdn.test/v/a.mp4',
+          alt: null,
+          contentType: 'video/mp4',
+          variants: null,
+          width: null,
+          compactUrl: 'https://cdn.test/v/a-small.mp4',
+        },
+        sized(5, 2000),
+        {
+          url: 'https://cdn.test/v/b.mp4',
+          alt: 'B "clip"',
+          contentType: 'video/webm',
+          variants: null,
+          width: null,
+          compactUrl: null,
+        },
+      ],
+    }),
+  },
 ]
 
 const caseOut = cases.map((c) => {
@@ -397,6 +433,7 @@ const caseOut = cases.map((c) => {
     upiDiscount: c.upiDiscount,
     moneyFormat: c.moneyFormat,
     policyPanels: c.policyPanels,
+    launch: c.launch,
   }
   return { ...c, settings: input.settings, html: mainProductHtml(input) }
 })

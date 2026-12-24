@@ -452,9 +452,6 @@ pub async fn load(
     if preorder {
         return Ok(Err("main-product:preorder"));
     }
-    if launch_at.is_some_and(|t| t > Utc::now()) {
-        return Ok(Err("main-product:launch"));
-    }
 
     // `loadProductPageExtras`.
     let data = source::metafields(tx, "product", &[id]).await?;
@@ -606,6 +603,7 @@ pub async fn load(
             upi_discount: upi_discount(&pay),
             money_format,
             policy_panels: panels,
+            launch: super::Launch::of(launch_at, Utc::now()),
         },
         rating,
         reviews,

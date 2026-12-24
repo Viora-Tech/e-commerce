@@ -322,7 +322,7 @@ function stockBar(v: PlainVariant, threshold: number): string {
   return `<div class="stock-bar${pct <= 25 ? ' is-critical' : ''}"><p class="stock-bar__label text-small" role="status">${esc(before)}<span class="stock-bar__count">${v.available}</span>${esc(after)}</p><div class="stock-bar__track" aria-hidden="true"><span class="stock-bar__fill" style="--stock-pct:${pct}%"></span></div></div>`
 }
 
-// ---- Buy buttons (`ProductBuyButtons`, no pre-order or launch) ----
+// ---- Buy buttons (`ProductBuyButtons`, no pre-order) ----
 
 function buyButtons(
   c: Ctx,
@@ -331,10 +331,17 @@ function buyButtons(
   stockBarShown: boolean,
 ): string {
   const s = c.input.settings
+  const launch = c.input.launch
   const solid = s.addToCartStyle === 'solid'
   const unpriced = v != null && v.pricePaise == null
-  const buyLabel = unpriced ? ui.priceComingSoon : !v?.purchasable ? ui.soldOut : ui.addToCart
-  const soldOut = Boolean(v) && !v?.purchasable && !unpriced
+  const buyLabel = launch
+    ? ui.launchingIn(launch.countdown)
+    : unpriced
+      ? ui.priceComingSoon
+      : !v?.purchasable
+        ? ui.soldOut
+        : ui.addToCart
+  const soldOut = Boolean(v) && !v?.purchasable && !launch && !unpriced
   const allSoldOut = soldOut && p.variants.every((x) => !x.purchasable)
   const availability =
     !v || v.available <= 0
@@ -345,7 +352,7 @@ function buyButtons(
           ? ui.inStockShips
           : ui.onlyLeft(v.available)
   const lowStock = !stockBarShown && (v?.available ?? 0) > 0 && (v?.available ?? 0) <= 5
-  const sellable = Boolean(v?.purchasable) && !unpriced
+  const sellable = Boolean(v?.purchasable) && !launch && !unpriced
   let body: string
   if (soldOut) {
     body = `<div class="product-notify product-notify--sold-out" data-buy-buttons="true"><div class="product-notify__head"><span class="status-chip status-chip--out"><span class="status-chip__dot" aria-hidden="true"></span>${esc(ui.soldOut)}</span><p class="product-notify__heading h4">${esc(ui.soldOutHeading)}</p><p class="product-notify__text text-body">${esc(allSoldOut ? ui.soldOutAll : ui.soldOutOne)}</p></div></div>`
@@ -354,14 +361,18 @@ function buyButtons(
     const quantity = sellable
       ? `<div class="quantity-input buy-buttons__quantity wc-stepper" data-wc-quantity><button type="button" class="quantity-input__button" aria-label="${esc(quantityContent.decrease)}" disabled="" data-wc-step-qty="-1">${icon('minus', 16)}</button><input class="quantity-input__field" type="number" inputmode="numeric" aria-label="${esc(quantityContent.label)}" min="1"${max !== undefined ? ` max="${max}"` : ''} value="1"/><button type="button" class="quantity-input__button" aria-label="${esc(quantityContent.increase)}"${max !== undefined && 1 >= max ? ' disabled=""' : ''} data-wc-step-qty="1">${icon('plus', 16)}</button></div>`
       : ''
-    const disabled = !v?.purchasable || unpriced
+    const disabled = !v?.purchasable || unpriced || Boolean(launch)
     body = `<div class="buy-buttons" data-buy-buttons="true"><div class="buy-buttons__row">${quantity}<button type="button" class="btn ${sellable && !solid ? 'btn--secondary' : 'btn--primary'} buy-buttons__submit"${disabled ? ' disabled=""' : ''} data-wc-add>${solid ? icon('cart', 18) : ''}<span class="btn__label">${esc(buyLabel)}</span></button></div>${sellable ? `<button type="button" class="btn ${solid ? 'btn--secondary' : 'btn--primary'} buy-buttons__buy-now" data-wc-buy-now><span class="btn__label">${esc(ui.buyNow)}</span></button>` : ''}</div>`
   }
+  // A drop not out yet: when it launches above the button (the countdown is on the button).
+  const launchLine = launch
+    ? `<p class="product-info__launch text-small product-info__launch--animate" aria-live="polite">${esc(ui.launches)}<!-- --> <!-- -->${esc(launch.when)}</p>`
+    : ''
   const avail =
-    v && availability
+    !launch && v && availability
       ? `<p class="buy-buttons__availability text-small${lowStock ? ' buy-buttons__availability--low' : ''}">${esc(availability)}</p>`
       : ''
-  return `<div class="product-info__buy">${body}${avail}</div>`
+  return `<div class="product-info__buy">${launchLine}${body}${avail}</div>`
 }
 
 // ---- Under the buttons ----
@@ -472,8 +483,9 @@ function variantParts(
   slots: PlainSlots,
 ): Record<string, string> {
   const { product: p, settings: s } = c.input
-  const noDispatch = !v?.purchasable
-  const stockShown = s.showStockBar && Boolean(v)
+  const launching = c.input.launch != null
+  const noDispatch = launching || !v?.purchasable
+  const stockShown = s.showStockBar && !launching && Boolean(v)
   const wa = whatsappHref(s.whatsappNumber, s.whatsappMessage, p.title, c.pageUrl)
   const images = galleryForVariant(p.images as never, v as never) as unknown as PlainImage[]
   const slide = slideForVariant(images as never, v as never)
@@ -484,7 +496,11 @@ function variantParts(
       ? `<div class="product-info__price product-info__price--large">${price(c, v)}${s.showTaxNote ? `<p class="product-info__tax-note">${esc(ui.inclusiveOfTaxes)}</p>` : ''}${under ? `<div class="product-info__under-price">${under}</div>` : ''}</div>`
       : '',
     signals:
-      s.showPaymentSignals && v?.purchasable && v.pricePaise != null && hasCopy(s.paymentNote)
+      s.showPaymentSignals &&
+      !launching &&
+      v?.purchasable &&
+      v.pricePaise != null &&
+      hasCopy(s.paymentNote)
         ? paymentSignals(c, v.pricePaise)
         : '',
     picker: picker(p, v),
@@ -530,7 +546,12 @@ function variantData(
       p: diff,
     }
   })
-  return JSON.stringify({ product: p.id, v: list }).replace(/</g, '\\u003c')
+  // `l`: a launch still ahead, for the island's countdown and the reload at launch.
+  const launch = c.input.launch
+  return JSON.stringify({ product: p.id, v: list, ...(launch ? { l: launch.at } : {}) }).replace(
+    /</g,
+    '\\u003c',
+  )
 }
 
 /** The whole `MainProduct` section, inside the `.shopify-section` box the React page draws. */

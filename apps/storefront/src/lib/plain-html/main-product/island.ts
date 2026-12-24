@@ -21,6 +21,19 @@ export const MAIN_PRODUCT_ISLAND = `(function () {
   var data;
   try { data = JSON.parse(dataEl.textContent || '{}'); } catch (e) { return; }
   var variants = data.v || [];
+  // A drop not out yet (\`l\`): the button counts down every 30 s as React's does
+  // (\`formatCountdown\`), and the page reloads at launch to sell.
+  var launchAt = data.l ? Date.parse(data.l) : 0;
+  function launching() { return launchAt > Date.now(); }
+  if (launchAt) {
+    setInterval(function () {
+      var ms = launchAt - Date.now();
+      if (ms <= 0) { location.reload(); return; }
+      var t = Math.floor(ms / 1000), d = Math.floor(t / 86400), h = Math.floor((t % 86400) / 3600), m = Math.floor((t % 3600) / 60);
+      var text = ${JSON.stringify('Launching in ')} + (d > 0 ? d + 'd ' + h + 'h' : h > 0 ? h + 'h ' + m + 'm' : m + 'm');
+      box.querySelectorAll('[data-wc-add] .btn__label').forEach(function (el) { el.textContent = text; });
+    }, 30000);
+  }
   var parts = {};
   box.querySelectorAll('.wc-part[data-wc-part]').forEach(function (el) {
     parts[el.getAttribute('data-wc-part')] = el.innerHTML;
@@ -201,7 +214,7 @@ export const MAIN_PRODUCT_ISLAND = `(function () {
 
   // The EMI sheet's "Buy with EMI" (\`emi.ts\`): what Buy it now buys, checked out with that way to pay.
   box.wcEmi = {
-    blocked: function () { return picked && !picked.a ? 'Sold out' : null; },
+    blocked: function () { return launching() ? ${JSON.stringify('Not out yet')} : picked && !picked.a ? 'Sold out' : null; },
     buy: function (pay) {
       if (box.wcBreak && box.wcBreak.active()) return box.wcBreak.buyWith(pay);
       return fetch('/theme-actions/buy-now', {

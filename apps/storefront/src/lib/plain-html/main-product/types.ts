@@ -110,4 +110,9 @@ export type PlainMainProductInput = {
   /** The store's price format (`MoneyFormatContext`); null for the currency's own. */
   moneyFormat: string | null
   policyPanels: PlainPolicyPanel[]
+  /**
+   * A launch date still ahead: `at` as the React page has it (ISO), `when` in the store's words
+   * (`formatInZone`, medium date and short time) and `countdown` (`formatCountdown`) at load time.
+   */
+  launch: { at: string; when: string; countdown: string } | null
 }
