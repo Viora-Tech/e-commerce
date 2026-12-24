@@ -36,13 +36,14 @@ export function createSweepWorker(
   connection: IORedis,
   sweeps: readonly Sweep[],
   allow: (name: string) => boolean = () => true,
+  rustOwned: ReadonlySet<string> = new Set(),
 ) {
   const byName = new Map(sweeps.map((s) => [s.name, s]))
   const running = new Set<string>()
   const queue = new Queue(SWEEPS_QUEUE, { connection })
   const worker = new Worker(
     SWEEPS_QUEUE,
-    async (job) => runSweep(byName, running, job.name, allow),
+    async (job) => runSweep(byName, running, job.name, allow, rustOwned),
     {
       connection,
       concurrency: SWEEP_CONCURRENCY,
@@ -61,6 +62,7 @@ export async function runSweep(
   running: Set<string>,
   name: string,
   allow: (name: string) => boolean = () => true,
+  rustOwned: ReadonlySet<string> = new Set(),
 ): Promise<unknown> {
   const sweep = byName.get(name)
   if (!sweep) {
@@ -69,6 +71,8 @@ export async function runSweep(
     return { unknown: 1 }
   }
   if (running.has(name)) return { skipped: 1 }
+  // A run queued here before the sweep moved to the Rust worker: the Rust worker does it now.
+  if (rustOwned.has(name)) return { movedToRust: 1 }
   if (!allow(name)) return { deferred: 1 }
   running.add(name)
   try {
@@ -79,6 +83,21 @@ export async function runSweep(
 }
 
 type SchedulerQueue = Pick<Queue, 'upsertJobScheduler' | 'removeJobScheduler' | 'add'>
+
+/**
+ * Sweeps handed to the Rust worker (apps/worker-rs): `RUST_WORKER_JOBS`, a comma list of sweep
+ * names. Unset (the default) keeps every sweep here. A listed sweep is scheduled on
+ * `SWEEPS_RS_QUEUE` instead of the shared queue; taking it off the list moves it back on the
+ * next boot.
+ */
+export function rustWorkerJobs(raw: string | undefined): ReadonlySet<string> {
+  return new Set(
+    (raw ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+  )
+}
 type LegacyQueue = Pick<Queue, 'getJobScheduler' | 'removeJobScheduler' | 'obliterate' | 'close'>
 
 /**
@@ -95,16 +114,26 @@ type LegacyQueue = Pick<Queue, 'getJobScheduler' | 'removeJobScheduler' | 'oblit
  * to retire, so step 2 finds empty queues.
  */
 export async function scheduleSweeps(
-  queue: SchedulerQueue,
+  shared: SchedulerQueue,
   sweeps: readonly Sweep[],
   legacyQueue: (name: string) => LegacyQueue,
-  opts: { now?: () => number; retryLaterMs?: number } = {},
+  opts: {
+    now?: () => number
+    retryLaterMs?: number
+    /** The Rust worker's queue and the sweeps it owns (`rustWorkerJobs`). */
+    rust?: { queue: SchedulerQueue; names: ReadonlySet<string> } | undefined
+  } = {},
 ): Promise<void> {
   const now = opts.now ?? Date.now
   for (const sweep of sweeps) {
     const legacy = sweep.legacy
     const old = legacy ? legacyQueue(legacy.queue) : null
+    const toRust = opts.rust?.names.has(sweep.name) ?? false
+    // The queue this sweep runs on now; its schedule on the other one (if any) is removed.
+    const queue = toRust && opts.rust ? opts.rust.queue : shared
+    const other = toRust ? shared : opts.rust?.queue
     try {
+      if (other) await other.removeJobScheduler(sweep.name)
       const next = old && legacy ? (await old.getJobScheduler(legacy.scheduler))?.next : undefined
       if (sweep.enabled === false) {
         await queue.removeJobScheduler(sweep.name)

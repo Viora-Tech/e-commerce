@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { runSweep, type Sweep, scheduleSweeps } from './sweeps'
+import { runSweep, rustWorkerJobs, type Sweep, scheduleSweeps } from './sweeps'
 
 const NOW = 1_800_000_000_000
 
@@ -211,5 +211,43 @@ describe('scheduleSweeps (first boot after the move)', () => {
       now: () => NOW,
     })
     expect(q.calls).toEqual([['upsert', 'b', { every: 60_000 }, { name: 'b' }]])
+  })
+})
+
+describe('sweeps moved to the Rust worker (RUST_WORKER_JOBS)', () => {
+  it('reads the comma list, ignoring blanks', () => {
+    expect([...rustWorkerJobs(' a, b ,,')]).toEqual(['a', 'b'])
+    expect(rustWorkerJobs(undefined).size).toBe(0)
+  })
+
+  it('schedules a listed sweep on the Rust queue and takes it off the shared one', async () => {
+    const q = sharedQueue()
+    const rs = sharedQueue()
+    await scheduleSweeps(
+      q,
+      [sweep({ name: 'a', legacy: undefined }), sweep({ name: 'b', legacy: undefined })],
+      legacyQueues({}).make,
+      {
+        now: () => NOW,
+        rust: { queue: rs, names: new Set(['a']) },
+      },
+    )
+    expect(q.calls).toEqual([
+      ['remove', 'a'],
+      ['upsert', 'b', { every: 60_000 }, { name: 'b' }],
+    ])
+    expect(rs.calls).toEqual([
+      ['upsert', 'a', { every: 60_000 }, { name: 'a' }],
+      ['remove', 'b'],
+    ])
+  })
+
+  it('a run left on the shared queue for a moved sweep does nothing', async () => {
+    let ran = 0
+    const byName = new Map([['a', { run: async () => ran++ }]])
+    expect(await runSweep(byName, new Set(), 'a', () => true, new Set(['a']))).toEqual({
+      movedToRust: 1,
+    })
+    expect(ran).toBe(0)
   })
 })

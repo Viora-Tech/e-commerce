@@ -40,6 +40,7 @@ import {
   SHIPPING_TRACK_QUEUE,
   SHOPIFY_TOKEN_SWEEP_QUEUE,
   STORE_ACTIVITY_PRUNE_QUEUE,
+  SWEEPS_RS_QUEUE,
   trimFinishedJobs,
   UNPAID_EXPIRY_QUEUE,
 } from '@commerce/queue'
@@ -113,7 +114,7 @@ import { createStoreActivityPrune, STORE_ACTIVITY_PRUNE_EVERY_MS } from './store
 import { createStoreCreditExpiry, STORE_CREDIT_EXPIRY_EVERY_MS } from './store-credit-expiry'
 import { createStoreExportWorker } from './store-export'
 import { startStorefrontWarmup } from './storefront-warmup'
-import { createSweepWorker, type Sweep, scheduleSweeps } from './sweeps'
+import { createSweepWorker, rustWorkerJobs, type Sweep, scheduleSweeps } from './sweeps'
 import { createThemeScreenshotWorker } from './theme-screenshot'
 import { createWhatsappAppSync, WHATSAPP_APP_SYNC_EVERY_MS } from './whatsapp-app-sync'
 
@@ -581,7 +582,15 @@ const sweepList: Sweep[] = [
 // The memory guard holds back sweeps one job at a time (it never pauses this mixed worker):
 // payment sweeps run at every level. It starts below, so this reads `normal` until then.
 let memoryLevel = (): MemoryLevel => 'normal'
-const sweeps = createSweepWorker(redis, sweepList, (name) => sweepRuns(memoryLevel(), name))
+// Sweeps handed to the Rust worker (apps/worker-rs); unset keeps all of them here.
+const rustSweeps = rustWorkerJobs(process.env.RUST_WORKER_JOBS)
+const rustSweepQueue = new Queue(SWEEPS_RS_QUEUE, { connection: redis })
+const sweeps = createSweepWorker(
+  redis,
+  sweepList,
+  (name) => sweepRuns(memoryLevel(), name),
+  rustSweeps,
+)
 
 // Each worker reports its failures to Sentry and logs one wide event per job (docs/ops/logging.md).
 const watched = [
@@ -660,8 +669,11 @@ await outboxRelay.queue.upsertJobScheduler(
   { name: 'relay' },
 )
 // Every sweep on the shared queue; the first boot after the move retires their old queues.
-await scheduleSweeps(sweeps.queue, sweepList, (name) => new Queue(name, { connection: redis }))
-await sweeps.queue.add('fx-rates', {})
+await scheduleSweeps(sweeps.queue, sweepList, (name) => new Queue(name, { connection: redis }), {
+  rust: { queue: rustSweepQueue, names: rustSweeps },
+})
+if (rustSweeps.size) logger.info('sweeps run by the Rust worker', { names: [...rustSweeps] })
+await (rustSweeps.has('fx-rates') ? rustSweepQueue : sweeps.queue).add('fx-rates', {})
 await channelSync.queue.upsertJobScheduler(
   'channel-sync-sweep',
   { every: CHANNEL_SYNC_EVERY_MS },
@@ -719,6 +731,7 @@ const shutdown = async () => {
   memoryGuard.stop()
   await sweeps.worker.close()
   await sweeps.queue.close()
+  await rustSweepQueue.close()
   await worker.close()
   await notificationWorker.close()
   await appEventWorker.close()

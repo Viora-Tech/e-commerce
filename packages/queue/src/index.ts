@@ -54,6 +54,8 @@ export const HEARTBEAT_QUEUE = '{system}-heartbeat'
  * one-time cleanup on boot.
  */
 export const SWEEPS_QUEUE = '{system}-sweeps'
+/** Sweeps moved to the Rust worker (`RUST_WORKER_JOBS`, apps/worker-rs); empty unless that is set. */
+export const SWEEPS_RS_QUEUE = '{system}-sweeps-rs'
 /** Repeat job that polls open shipments. Braces keep every key on one slot. */
 export const SHIPPING_TRACK_QUEUE = '{shipping}-track'
 /** Repeat job that sends new orders to Shiprocket as pending orders (and takes back cancelled ones, RapidShyp too). */
