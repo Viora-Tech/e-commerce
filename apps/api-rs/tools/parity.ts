@@ -274,10 +274,34 @@ async function main() {
     ['orders.linePeek', { id: anOrder?.id }],
     ['orders.linePeek', { id: '01a291d0-7db4-7741-8351-91fff6736828' }],
     ['products.stats', undefined],
+    ['products.facets', undefined],
     ['customers.stats', undefined],
     ['customers.tags', undefined],
     ['inventory.locations', undefined],
   ]
+  // Facet fixtures: names that sort differently byte-wise and by ICU, accents, case, digits,
+  // blank and padded option names. Removed at the end.
+  const fx = [
+    ['zebra', 'Mouse pad', ['Zed', 'alpha', 'Éclair']],
+    ['Apple', 'mouse', ['éclair', 'eclair', '10']],
+    ['apple', '', ['2', 'B', 'a']],
+    ['Éclair', null, []],
+    ['10 Ten', 'Keyboard', ['_x', '-y']],
+  ] as const
+  const fxIds: string[] = []
+  for (const [i, [vendor, type, tags]] of fx.entries()) {
+    const [p] = await owner`insert into product (id, store_id, handle, title, vendor, product_type, tags)
+      values (gen_random_uuid(), ${storeId}, ${`parity-facet-${i}-${randomBytes(3).toString('hex')}`}, ${`Parity facet ${i}`}, ${vendor}, ${type}, ${tags as unknown as string[]}) returning id`
+    fxIds.push(p?.id as string)
+    const names = ['  Colour ', 'colour', ' ', 'Size'][i % 4] as string
+    const [o] = await owner`insert into product_option (id, store_id, product_id, name) values (gen_random_uuid(), ${storeId}, ${p?.id}, ${names}) returning id`
+    for (const [j, v] of [' Red', 'red', 'RED ', '', `V${i}`].entries())
+      await owner`insert into product_option_value (id, store_id, option_id, value, position) values (gen_random_uuid(), ${storeId}, ${o?.id}, ${v}, ${j})`
+  }
+  // Cleanups run last-in first: values, options, then the products.
+  cleanup.push(() => owner`delete from product where id = any(${fxIds})`)
+  cleanup.push(() => owner`delete from product_option where product_id = any(${fxIds})`)
+  cleanup.push(() => owner`delete from product_option_value where option_id in (select id from product_option where product_id = any(${fxIds}))`)
   for (const [p, input] of reads) await compare(`${p} ${JSON.stringify(input) ?? ''} [owner]`, p, input, ownerWho)
   for (const [label, input] of listInputs) {
     await compare(`orders.list ${label}`, 'orders.list', input, ownerWho)

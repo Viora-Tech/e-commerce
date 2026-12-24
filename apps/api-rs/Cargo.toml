@@ -20,6 +20,7 @@ base64 = "0.22"
 percent-encoding = "2"
 regex = "1"
 subtle = "2"
+icu_collator = "2"
 aes-gcm = "0.10"
 
 [profile.release]
