@@ -123,7 +123,9 @@ Night of 24 Dec, new sections (run alone with `PARITY_ONLY=<name>`):
 | `shipmentCounts` | 21/21 | `shipments.counts` + "missing input" checks for every list read |
 | `shipments` | 63/63 | `shipments.list` (16 inputs) and `get` over 10 fixture shipments, with and without courier apps installed |
 | `reports` | 16/16 | `analytics.reports`, `savedReports`, `getSavedReport` |
-| full run, `commerce_apirs` | **1209/1209** | everything, DB the same after (before the shipments/reports sections) |
+| `overview` | 30/30 | `analytics.overview`: 18 ranges (custom, leap year, compare year/none) on real data, then imported traffic days, imported orders with gateway names, a tracked order |
+| `report` | 22/22 | `analytics.report` Sales over time (7 ranges, unknown slug, refund fixture); other reports hand back (`(hands back)` label) |
+| full run, `commerce_apirs` | **1340/1340** | everything, DB the same after |
 
 Lessons from these runs:
 - postgres-js sends timestamps through JS `Date` and drops microseconds: restore a row's
@@ -168,6 +170,7 @@ products; they run on the copy only).
 - `shipments.list`: a tracking scan time that is not strict ISO (JS `Date.parse` reads loose
   dates like "20 Dec 2026").
 - Any list read called with no input at all (TS answers 400; Rust hands it back).
+- `analytics.report`: every report but Sales over time.
 
 ## Next, in order
 
@@ -176,14 +179,16 @@ products; they run on the copy only).
 2. Done 25 Dec: `store.shell`, neighbours, drafts/abandoned lists, `orders.profit`,
    `orders.getDraft`/`getAbandoned`, `customers.sheet`/`segment`/`overview`, `collections.*`
    reads, `discounts.list`/`stats`/`get`, `shipments.list`/`counts`/`get`, `analytics.reports`/
-   `savedReports`/`getSavedReport`. Next reads: `analytics.overview`/`report`/`checkoutDropOff`,
-   `customers.segments` (evaluateSegment), then `orders.get`'s two fallbacks.
+   `savedReports`/`getSavedReport`, `analytics.overview`, `analytics.report` (Sales over time
+   only). Next reads: the other 35 report builders (services/reports/*.ts), `customers.segments`
+   (evaluateSegment), then `orders.get`'s two fallbacks. `analytics.checkoutDropOff` waits on
+   issue #1912 (TS logs it as a change, so every view writes an activity row).
 3. More simple writes: automatic-collection re-sync in Rust (unlocks renames), handle change with
    redirects, GSTIN check, consent writer.
 5. Tier 4 money writes: not started; shadow mode first (TS and Rust on fresh fixtures, rows compared).
 6. Production: Dockerfile + health, deploy wiring (owner decision), `API_RS_PATHS` rollout.
 
-Honest estimate (24 Dec): 36 of 1,350 procedures (62 on 25 Dec) are in Rust, but they are the ones the busiest pages
+Honest estimate (24 Dec): 36 of 1,350 procedures (64 on 25 Dec) are in Rust, but they are the ones the busiest pages
 (Home, Orders list and page, Products list and page, Customers, Inventory) call first. The
 remaining Tier 1 reads (85 of 117) at today's pace of 5–10 a working day with parity: about 2 weeks;
 Tier 2 reads (374, mostly small settings/app reads) a further 3–5 weeks, faster where they are

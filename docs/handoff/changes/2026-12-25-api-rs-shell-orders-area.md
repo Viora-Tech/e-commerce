@@ -9,15 +9,17 @@ Branch `rust-move` only (not dev or main). Nothing calls api-rs unless `API_RS_U
   `orders.listAbandoned`, `orders.abandonedStats`; later the same day `orders.getDraft`,
   `orders.getAbandoned`, `orders.profit`, `customers.sheet/segment/overview`, the
   `collections` reads, `discounts.list/stats/get`, `shipments.list/counts/get`,
-  `analytics.reports/savedReports/getSavedReport`. 62 procedures in all.
+  `analytics.reports/savedReports/getSavedReport`, `analytics.overview`, `analytics.report`
+  (Sales over time; other reports stay on TS). 64 procedures in all.
 - Fix: the list reads (orders, products, customers, collections, discounts, drafts,
   abandoned) answered a call with no input; TS refuses it (400). They now hand it back to TS.
 - Kept on TS: a store with no plan row yet (TS creates it), apps that decide "set up" from
   saved settings (Umami, Search Console, Meilisearch, Chatwoot, GrowthBook, Social), rare
   Approvals rows.
-- Parity `apps/api-rs/tools/parity.ts`: full run 1209/1209 on the `commerce_apirs` copy, then
-  the new sections (shipments 63/63, reports 16/16) alone; every fixture removed after (checked
-  with `tools/dbcheck.ts`).
+- Parity `apps/api-rs/tools/parity.ts`: full run 1340/1340 on the `commerce_apirs` copy; every
+  fixture removed after (checked with `tools/dbcheck.ts`).
+- TS bug filed: #1912, `analytics.checkoutDropOff` is classed as a change, so every view writes
+  an activity row and it could wait in Approvals. api-rs leaves it on TS for now.
 - Also: the SEO handling days (`handlingMinDays`/`handlingMaxDays`) are now in api-rs's copy of
   the shipping settings schema. The storefront-rs copy (`delivery_db.rs`) still lacks them.
 - For the owner to decide: `orders.get` (TS and Rust alike) returns the whole customer row,

@@ -677,7 +677,7 @@ async function batchChecks(who: Who, anon: Who, orderId: string) {
       results.push({ name: `batch ${mode}: ${label} (${items.length})`, ok: !d, note: d ?? '' })
     }
     // A mixed batch: api-rs answers the ported items and marks the others as fallbacks.
-    const mixed = [{ path: 'orders.tiles' }, { path: 'analytics.reports' }, { path: 'orders.list', input: { perPage: 1000 } }]
+    const mixed = [{ path: 'orders.tiles' }, { path: 'customers.segments' }, { path: 'orders.list', input: { perPage: 1000 } }]
     const { ts, rs } = await batchSides(mixed, who, mode)
     const fb = rs.items.map((i) => i.headers?.['x-api-rs'] === 'fallback')
     const same = firstDiff(canon(normMeta(ts.items[0]?.body)), canon(normMeta(rs.items[0]?.body)))
@@ -704,7 +704,7 @@ async function hookChecks(who: Who, phone: Who, orderId: string) {
   const hooked = new RPCHandler(appRouter, { plugins: [new BatchHandlerPlugin()], rootInterceptors: [apiRsInterceptor(env)] })
   const items = [
     { path: 'orders.tiles' },
-    { path: 'analytics.reports' }, // not ported: TS
+    { path: 'customers.segments' }, // not ported: TS
     { path: 'orders.list', input: { perPage: 5 } },
     { path: 'customers.list', input: { perPage: 5 } },
     { path: 'orders.list', input: { perPage: 1000 } }, // refused input: Rust falls back
