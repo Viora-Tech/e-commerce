@@ -301,10 +301,36 @@ async function main() {
     for (const [j, v] of [' Red', 'red', 'RED ', '', `V${i}`].entries())
       await owner`insert into product_option_value (id, store_id, option_id, value, position) values (gen_random_uuid(), ${storeId}, ${o?.id}, ${v}, ${j})`
   }
-  // Cleanups run last-in first: values, options, then the products.
-  cleanup.push(() => owner`delete from product where id = any(${fxIds})`)
-  cleanup.push(() => owner`delete from product_option where product_id = any(${fxIds})`)
-  cleanup.push(() => owner`delete from product_option_value where option_id in (select id from product_option where product_id = any(${fxIds}))`)
+  // One cleanup, children first.
+  cleanup.push(async () => {
+    await owner`delete from variant_component where variant_id in (select id from variant where product_id = any(${fxIds}))`
+    await owner`delete from variant_option_value where variant_id in (select id from variant where product_id = any(${fxIds}))`
+    // New variants get stock rows from a trigger.
+    await owner`delete from inventory_level where variant_id in (select id from variant where product_id = any(${fxIds}))`
+    await owner`delete from variant where product_id = any(${fxIds})`
+    await owner`delete from product_option_value where option_id in (select id from product_option where product_id = any(${fxIds}))`
+    await owner`delete from product_option where product_id = any(${fxIds})`
+    await owner`delete from product where id = any(${fxIds})`
+  })
+  // Variants on the first two: a bundle made from a real variant and from the other fixture, a
+  // deleted component, a pre-order override, option links (products.get).
+  const [realVariant] = await owner`select id from variant where store_id = ${storeId} and product_id <> all(${fxIds}) limit 1`
+  const vIds: string[] = []
+  for (const [k, [pid, title, over]] of ([
+    [fxIds[0], 'Default Title', { enabled: false, limit: 3 }],
+    [fxIds[0], ' Red / XL', { limit: null }],
+    [fxIds[1], 'default', null],
+  ] as const).entries()) {
+    const [v] = await owner`insert into variant (id, store_id, product_id, title, price_paise, position, preorder_override)
+      values (gen_random_uuid(), ${storeId}, ${pid}, ${title}, ${1000 * (k + 1)}, ${k}, ${over === null ? null : owner.json(over)}) returning id`
+    vIds.push(v?.id as string)
+  }
+  const optVals = await owner`select v.id from product_option_value v join product_option o on o.id = v.option_id where o.product_id = ${fxIds[0]} order by v.position`
+  await owner`insert into variant_option_value (id, store_id, variant_id, option_value_id) values
+    (gen_random_uuid(), ${storeId}, ${vIds[1]}, ${optVals[4]?.id}), (gen_random_uuid(), ${storeId}, ${vIds[0]}, ${optVals[0]?.id})`
+  await owner`insert into variant_component (id, store_id, variant_id, component_variant_id, quantity) values
+    (gen_random_uuid(), ${storeId}, ${vIds[0]}, ${realVariant?.id}, 2), (gen_random_uuid(), ${storeId}, ${vIds[0]}, ${vIds[2]}, 1),
+    (gen_random_uuid(), ${storeId}, ${vIds[1]}, null, 3)`
   for (const [p, input] of reads) await compare(`${p} ${JSON.stringify(input) ?? ''} [owner]`, p, input, ownerWho)
   for (const [label, input] of listInputs) {
     await compare(`orders.list ${label}`, 'orders.list', input, ownerWho)
@@ -428,6 +454,9 @@ async function customerChecks(who: Who, storeId: string) {
   results.push({ name: 'customers.list phones decrypted (v2, previous key, v1, wrong key, plain)', ok: !d, note: d ?? '' })
   // customers.get: every customer of the store (fixtures included), and an unknown id.
   const all = await owner`select id from customer where store_id = ${storeId} order by created_at`
+  const prods = await owner`select id from product where store_id = ${storeId} order by created_at`
+  for (const p of prods) await compare(`products.get ${String(p.id).slice(0, 8)}`, 'products.get', { id: p.id }, who)
+  await compare('products.get unknown', 'products.get', { id: '01a291d0-7db4-7741-8351-91fff6736828' }, who)
   for (const c of all) await compare(`customers.get ${String(c.id).slice(0, 8)}`, 'customers.get', { id: c.id }, who)
   await compare('customers.get unknown', 'customers.get', { id: '01a291d0-7db4-7741-8351-91fff6736828' }, who)
   await compare('customers.get bad id (falls back)', 'customers.get', { id: 'nope' }, who)
