@@ -167,6 +167,9 @@ const READ_PATHS = new Set([
   'products.sales',
   // The Orders list's items popover (#1908): reads an order's lines, never an activity row.
   'orders.linePeek',
+  // Home's to-do settings and smart cards (#1909): read on every Home load, never a change.
+  'dashboard.todos',
+  'dashboard.cards',
   'payments.setup',
   'rollouts.holds',
   'rollouts.results',
