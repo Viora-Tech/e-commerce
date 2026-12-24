@@ -103,11 +103,10 @@ fn globals(req: &PageRequest, l: &Loaded, p: &Prepared) -> Value {
     let mut metaobjects = Map::new();
     for t in &h.metaobject_types {
         let values: Vec<Value> = data
-            .metaobject_type(t)
+            .metaobject_type(&drops::key_from_name(t))
             .unwrap_or_default()
             .iter()
-            // MetaobjectDrop's field values are not ported yet: system data only.
-            .map(|e| json!({ "system": { "type": e.kind, "handle": e.handle, "id": drops::numeric_id(&e.id.to_string()) }, "fields": {} }))
+            .map(|e| drops::metaobject(e, data))
             .collect();
         metaobjects.insert(t.clone(), json!({ "values_count": values.len(), "values": values }));
     }
@@ -138,8 +137,9 @@ fn globals(req: &PageRequest, l: &Loaded, p: &Prepared) -> Value {
         "customer_accounts_optional": true,
         "types": [],
         "vendors": [],
-        // The Reviews app's Judge.me data is not ported: a store with the app is not served.
-        "metafields": { "judgeme": null },
+        // Extra fields live on products and collections only; the shop's read blank, except
+        // the Reviews app's Judge.me data.
+        "metafields": { "judgeme": data.judgeme().map(|j| (*j).clone()).unwrap_or(Value::Null) },
         "metaobjects": metaobjects,
         "brand": { "logo": null, "colors": {}, "short_description": l.shop.description },
     });
@@ -276,10 +276,6 @@ pub async fn prepare(client: &ClientWrapper, req: &PageRequest) -> Result<Prepar
 }
 
 async fn prepare_in(tx: &mut Tx<'_>, req: &PageRequest) -> Result<Prepared, AnyErr> {
-    let installed: Option<Value> = tx.query("select apps -> 'installed' from store where id = $1", &[&tx.store]).await?.first().and_then(|r| r.get(0));
-    if installed.as_ref().and_then(Value::as_array).is_some_and(|a| a.iter().any(|x| x.as_str() == Some("reviews"))) {
-        return Err(Box::new(super::listing::Unsupported("reviews app")));
-    }
     let market = req.market.as_ref().and_then(|m| Uuid::parse_str(&m.id).ok());
     let catalog = match market {
         Some(m) => catalog_for(tx, m).await?,

@@ -155,19 +155,395 @@ fn variant(v: &VariantData, product_url: &str) -> Value {
     })
 }
 
-/// `product.metafields` / `collection.metafields` for the parity JSON: namespace → key → field.
+/// `product.metafields` / `collection.metafields` for the parity JSON: namespace → key → the
+/// field read through `metafields.<namespace>.<key>` (`MetafieldDrop`).
 fn owner_fields(owner: &str, id: &str, data: &dyn LazyData) -> Value {
     let Ok(id) = uuid::Uuid::parse_str(id) else { return json!({}) };
     let mut out = Map::new();
-    for f in data.metafields(owner, id).iter().flat_map(|l| l.iter()) {
-        let ns = out.entry(f.namespace.clone()).or_insert_with(|| json!({}));
-        // The value's Liquid form (MetafieldDrop) is not ported yet: raw value, `printed` null.
-        ns[&f.field.key] = json!({
-            "namespace": f.namespace, "key": f.field.key, "type": f.field.kind,
-            "list": f.field.list, "value": f.field.value, "printed": null,
-        });
+    let Some(list) = data.metafields(owner, id) else { return Value::Object(out) };
+    for f in list.iter() {
+        // `MetafieldNamespaceDrop`: both names as keys, the first field that matches.
+        let (ns, key) = (key_from_name(&f.namespace), key_from_name(&f.field.key));
+        let found = list.iter().find(|g| g.namespace == ns && g.field.key == key);
+        let printed = found.map(|g| metafield(&g.namespace, &g.field, data)).unwrap_or(Value::Null);
+        let slot = out.entry(f.namespace.clone()).or_insert_with(|| json!({}));
+        slot[&f.field.key] = printed;
     }
     Value::Object(out)
+}
+
+// ---- extra fields and content entries: custom-drops.ts ----
+
+/// `keyFromName` (core metaobjects/validate.ts): Shopify's keys and namespaces (which allow `-`
+/// and capitals) as our lower snake case keys.
+pub fn key_from_name(name: &str) -> String {
+    use unicode_normalization::char::is_combining_mark;
+    use unicode_normalization::UnicodeNormalization;
+    let mut base = String::new();
+    let mut gap = false;
+    for c in name.nfkd().filter(|c| !is_combining_mark(*c)) {
+        for l in c.to_lowercase() {
+            if l.is_ascii_lowercase() || l.is_ascii_digit() {
+                if gap && !base.is_empty() {
+                    base.push('_');
+                }
+                gap = false;
+                base.push(l);
+            } else {
+                gap = true;
+            }
+        }
+    }
+    let key = if base.starts_with(|c: char| c.is_ascii_lowercase()) { base } else { format!("f_{base}") };
+    let key: String = key.chars().take(64).collect();
+    let key = key.trim_end_matches('_');
+    if key.is_empty() { "field".into() } else { key.into() }
+}
+
+/// Shopify's type name for one of our field types (`list.` added for lists); None where the TS
+/// one is `undefined` (a measurement of an unknown kind).
+fn shopify_type(f: &FieldData) -> Option<String> {
+    let base = if f.kind == "measurement" {
+        match f.measure.as_deref().unwrap_or("weight") {
+            "weight" => Some("weight"),
+            "length" => Some("dimension"),
+            "volume" => Some("volume"),
+            _ => None,
+        }
+        .map(String::from)
+    } else {
+        Some(
+            match f.kind.as_str() {
+                "single_line_text" | "choice" => "single_line_text_field",
+                "multi_line_text" => "multi_line_text_field",
+                "rich_text" => "rich_text_field",
+                "file" => "file_reference",
+                "group" => "json",
+                k => k,
+            }
+            .to_string(),
+        )
+    };
+    if f.list {
+        Some(format!("list.{}", base.as_deref().unwrap_or("undefined")))
+    } else {
+        base
+    }
+}
+
+/// Shopify's resource names in `gid://shopify/<Name>/<id>`, which is how a reference prints.
+fn gid_name(kind: &str) -> &'static str {
+    match kind {
+        "file" => "MediaImage",
+        "product" => "Product",
+        "collection" => "Collection",
+        "page" => "Page",
+        "article" => "Article",
+        "variant" => "ProductVariant",
+        "metaobject" => "Metaobject",
+        _ => "undefined",
+    }
+}
+
+/// `isRef`: a resolved link (`LiquidFieldRef`).
+fn is_ref(v: &Value) -> bool {
+    v.get("kind").is_some_and(Value::is_string) && v.get("id").is_some_and(Value::is_string) && v.is_object()
+}
+
+fn text_of<'v>(v: &'v Value, key: &str) -> &'v str {
+    v.get(key).and_then(Value::as_str).unwrap_or("")
+}
+
+/// JS `Number#toString`.
+pub fn js_num_str(x: f64) -> String {
+    if x.is_nan() {
+        return "NaN".into();
+    }
+    if x.is_infinite() {
+        return if x > 0.0 { "Infinity".into() } else { "-Infinity".into() };
+    }
+    if x == 0.0 {
+        return "0".into();
+    }
+    let a = x.abs();
+    if (1e-6..1e21).contains(&a) {
+        return format!("{x}");
+    }
+    let s = format!("{x:e}");
+    match s.split_once('e') {
+        Some((m, e)) if !e.starts_with('-') => format!("{m}e+{e}"),
+        _ => s,
+    }
+}
+
+/// JS `Number(v)` for a JSON value.
+fn js_number(v: &Value) -> f64 {
+    match v {
+        Value::Null => 0.0,
+        Value::Bool(b) => f64::from(u8::from(*b)),
+        Value::Number(n) => n.as_f64().unwrap_or(f64::NAN),
+        Value::String(s) => {
+            let t = s.trim();
+            match t {
+                "" => 0.0,
+                "Infinity" | "+Infinity" => f64::INFINITY,
+                "-Infinity" => f64::NEG_INFINITY,
+                _ if t.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | 'e' | 'E' | '+' | '-')) => t.parse().unwrap_or(f64::NAN),
+                _ => f64::NAN,
+            }
+        }
+        Value::Array(a) if a.is_empty() => 0.0,
+        Value::Array(a) if a.len() == 1 => js_number(&Value::String(js_string(&a[0]))),
+        _ => f64::NAN,
+    }
+}
+
+/// JS `String(v)` for a JSON value.
+fn js_string(v: &Value) -> String {
+    match v {
+        Value::Null => "null".into(),
+        Value::Bool(b) => b.to_string(),
+        Value::Number(n) => js_num_str(n.as_f64().unwrap_or(f64::NAN)),
+        Value::String(s) => s.clone(),
+        Value::Array(a) => a.iter().map(|x| if x.is_null() { String::new() } else { js_string(x) }).collect::<Vec<_>>().join(","),
+        Value::Object(_) => "[object Object]".into(),
+    }
+}
+
+/// JS `JSON.stringify` of a stored value (numbers printed the JS way). Objects come from jsonb,
+/// which keeps keys shorter first, then by bytes: Node receives them in that order.
+pub fn js_stringify(v: &Value) -> String {
+    match v {
+        Value::Number(n) => {
+            let x = n.as_f64().unwrap_or(f64::NAN);
+            if x.is_finite() { js_num_str(x) } else { "null".into() }
+        }
+        Value::Array(a) => format!("[{}]", a.iter().map(js_stringify).collect::<Vec<_>>().join(",")),
+        Value::Object(m) => {
+            let mut keys: Vec<&String> = m.keys().collect();
+            keys.sort_by(|a, b| a.len().cmp(&b.len()).then_with(|| a.cmp(b)));
+            js_object(&keys.into_iter().map(|k| (k.as_str(), m[k].clone())).collect::<Vec<_>>())
+        }
+        other => other.to_string(),
+    }
+}
+
+/// `JSON.stringify` of an object the TS code builds, keys in its order.
+fn js_object(pairs: &[(&str, Value)]) -> String {
+    let body = pairs.iter().map(|(k, x)| format!("{}:{}", Value::String((*k).to_string()), js_stringify(x))).collect::<Vec<_>>();
+    format!("{{{}}}", body.join(","))
+}
+
+/// JS `x.toFixed(2)`.
+fn to_fixed2(x: f64) -> String {
+    if !x.is_finite() || x.abs() >= 1e21 {
+        return js_num_str(x);
+    }
+    let s = format!("{x:.2}");
+    if s == "-0.00" && x > -0.005 && x == 0.0 { "0.00".into() } else { s }
+}
+
+/// `x ?? fallback` on a JSON field: missing and null both fall back.
+fn or<'v>(v: Option<&'v Value>, fallback: &'v Value) -> &'v Value {
+    match v {
+        Some(Value::Null) | None => fallback,
+        Some(x) => x,
+    }
+}
+
+/// A file field's target: an image, or a `GenericFileDrop` (a PDF, a manual).
+fn file_drop(f: &Value) -> Value {
+    let url = text_of(f, "url");
+    let id = text_of(f, "id");
+    let image_re = regex::Regex::new(r"(?i)\.(avif|gif|jpe?g|png|svg|webp)(\?|$)").unwrap();
+    let is_image = match f.get("contentType").and_then(Value::as_str).filter(|c| !c.is_empty()) {
+        Some(t) => t.starts_with("image/"),
+        None => image_re.is_match(url),
+    };
+    let alt = f.get("alt").and_then(Value::as_str).map(String::from);
+    if is_image {
+        return image(&ImageData {
+            url: url.into(),
+            alt,
+            width: f.get("width").and_then(Value::as_i64),
+            height: f.get("height").and_then(Value::as_i64),
+            id: Some(id.into()),
+            variants: None,
+        });
+    }
+    json!({ "id": numeric_id(id), "url": url, "alt": alt.unwrap_or_default(), "media_type": "generic_file", "preview_image": null })
+}
+
+/// `refDrop`: the record a link points at, as the parity JSON prints it inside a field value
+/// (products and collections by handle); null until it is loaded, or when it is hidden.
+fn ref_drop(r: &Value, data: &dyn LazyData) -> Value {
+    match text_of(r, "kind") {
+        "file" => file_drop(r.get("file").unwrap_or(&Value::Null)),
+        "product" => data.product(text_of(r, "handle")).map(|p| json!({ "handle": p.handle })).unwrap_or(Value::Null),
+        "collection" => data.collection(text_of(r, "handle")).map(|c| json!({ "handle": c.handle })).unwrap_or(Value::Null),
+        "page" => data.page(text_of(r, "handle")).map(|p| page(&p)).unwrap_or(Value::Null),
+        "article" => data
+            .blog(text_of(r, "blogHandle"))
+            .and_then(|b| b.articles.iter().find(|a| a.handle == text_of(r, "handle")).map(article))
+            .unwrap_or(Value::Null),
+        "variant" => {
+            let id = text_of(r, "id");
+            data.product(text_of(r, "productHandle"))
+                .and_then(|p| p.variants.iter().find(|v| v.id.to_string() == id).map(|v| variant(v, &format!("/products/{}", p.handle))))
+                .unwrap_or(Value::Null)
+        }
+        "metaobject" => uuid::Uuid::parse_str(text_of(r, "id"))
+            .ok()
+            .and_then(|id| data.metaobject(id))
+            .map(|e| metaobject(&e, data))
+            .unwrap_or(Value::Null),
+        _ => Value::Null,
+    }
+}
+
+/// `itemValue`: one stored item as Liquid reads it.
+fn item_value(f: &FieldData, v: &Value, data: &dyn LazyData) -> Value {
+    if v.is_null() {
+        return Value::Null;
+    }
+    if is_ref(v) {
+        return ref_drop(v, data);
+    }
+    let r = v.as_object();
+    let get = |k: &str| r.and_then(|r| r.get(k));
+    match f.kind.as_str() {
+        "color" => v.as_str().map(color).unwrap_or(Value::Null),
+        "money" => match get("amount").and_then(Value::as_f64) {
+            Some(amount) if get("amount").is_some_and(Value::is_number) => json!({
+                "amount": num(amount / 100.0),
+                "currency": { "iso_code": js_string(or(get("currency"), &json!("INR"))) },
+            }),
+            _ => Value::Null,
+        },
+        "rating" => match get("value").filter(|x| x.is_number()) {
+            Some(value) => {
+                let max = js_number(or(get("max"), &json!(5)));
+                json!({ "rating": value, "value": value, "scale_min": 0, "scale_max": if max.is_finite() { num(max) } else { Value::Null } })
+            }
+            None => Value::Null,
+        },
+        "measurement" => match (get("value").filter(|x| x.is_number()), get("unit").and_then(Value::as_str)) {
+            (Some(value), Some(unit)) => {
+                let mut out = json!({ "value": value, "unit": unit });
+                if let Some(t) = shopify_type(f) {
+                    out["type"] = json!(t);
+                }
+                out
+            }
+            _ => Value::Null,
+        },
+        "link" => match r {
+            Some(_) => json!({ "text": get("label").and_then(Value::as_str).unwrap_or(""), "url": get("url").and_then(Value::as_str).unwrap_or("") }),
+            None => Value::Null,
+        },
+        // Rows of plain values; files picked in a row read as images.
+        "group" => match v.as_array() {
+            Some(rows) => Value::Array(
+                rows.iter()
+                    .map(|row| {
+                        let cells = row.as_object().cloned().unwrap_or_default();
+                        Value::Object(cells.into_iter().map(|(k, x)| { let x = if is_ref(&x) { ref_drop(&x, data) } else { x }; (k, x) }).collect())
+                    })
+                    .collect(),
+            ),
+            None => Value::Null,
+        },
+        _ => v.clone(),
+    }
+}
+
+/// `fieldValue`: one item, or the list with anything not loaded or hidden left out.
+fn field_value(f: &FieldData, data: &dyn LazyData) -> Value {
+    match (&f.value, f.list) {
+        (Value::Array(items), true) => Value::Array(items.iter().map(|v| item_value(f, v, data)).filter(|v| !v.is_null()).collect()),
+        (v, _) => item_value(f, v, data),
+    }
+}
+
+/// `printItem`: how Shopify prints one stored item when the metafield itself is output.
+fn print_item(f: &FieldData, v: &Value) -> Value {
+    if is_ref(v) {
+        let id = match numeric_id(text_of(v, "id")) {
+            Value::Number(n) => n.to_string(),
+            Value::String(s) => s,
+            _ => String::new(),
+        };
+        return json!(format!("gid://shopify/{}/{id}", gid_name(text_of(v, "kind"))));
+    }
+    let r = v.as_object();
+    let get = |k: &str| r.and_then(|r| r.get(k));
+    let text = |pairs: &[(&str, Value)]| Value::String(js_object(pairs));
+    match f.kind.as_str() {
+        "money" => text(&[
+            ("amount", json!(to_fixed2(js_number(or(get("amount"), &json!(0))) / 100.0))),
+            ("currency_code", or(get("currency"), &json!("INR")).clone()),
+        ]),
+        "rating" => text(&[
+            ("value", json!(js_string(or(get("value"), &json!(""))))),
+            ("scale_min", json!("0")),
+            ("scale_max", json!(js_string(or(get("max"), &json!(5))))),
+        ]),
+        // Keys left out where the stored value has none (`undefined`).
+        "measurement" => text(&["value", "unit"].iter().filter_map(|k| get(k).map(|x| (*k, x.clone()))).collect::<Vec<_>>()),
+        "link" => text(&[("text", or(get("label"), &json!("")).clone()), ("url", or(get("url"), &json!("")).clone())]),
+        "group" => {
+            fn swap(f: &FieldData, x: &Value) -> Value {
+                if is_ref(x) {
+                    return if text_of(x, "kind") == "file" { x.get("file").and_then(|f| f.get("url")).cloned().unwrap_or(Value::Null) } else { print_item(f, x) };
+                }
+                match x {
+                    Value::Array(a) => Value::Array(a.iter().map(|y| swap(f, y)).collect()),
+                    Value::Object(m) => Value::Object(m.iter().map(|(k, y)| (k.clone(), swap(f, y))).collect()),
+                    other => other.clone(),
+                }
+            }
+            Value::String(js_stringify(&swap(f, v)))
+        }
+        _ => v.clone(),
+    }
+}
+
+/// `printField`: `{{ product.metafields.custom.x }}`.
+fn print_field(f: &FieldData) -> Value {
+    match (&f.value, f.list) {
+        (Value::Array(items), true) => Value::String(js_stringify(&Value::Array(items.iter().map(|v| print_item(f, v)).collect()))),
+        (v, _) => print_item(f, v),
+    }
+}
+
+/// `MetafieldDrop` as the parity JSON prints it (`namespace`, `key`, `type`, `list`, `value`,
+/// and `printed`: what `{{ field }}` outputs).
+pub fn metafield(namespace: &str, f: &FieldData, data: &dyn LazyData) -> Value {
+    let mut out = json!({
+        "namespace": namespace, "key": f.key, "list": f.list,
+        "value": field_value(f, data), "printed": print_field(f),
+    });
+    if let Some(t) = shopify_type(f) {
+        out["type"] = json!(t);
+    }
+    out
+}
+
+/// `MetaobjectDrop`: `system`, and every field of the entry as its content type lists it,
+/// read through the entry (`entry.<key>`). Reading it loads the entry's content type, as the
+/// TS serializer does.
+pub fn metaobject(e: &MetaobjectData, data: &dyn LazyData) -> Value {
+    let system = json!({ "id": numeric_id(&e.id.to_string()), "handle": e.handle, "type": e.kind, "url": null });
+    let listed = data.metaobject_type(&e.kind).unwrap_or_default();
+    let mut fields = Map::new();
+    if let Some(entry) = listed.iter().find(|x| x.handle == e.handle) {
+        for f in &entry.fields {
+            let key = key_from_name(&f.key);
+            let own = e.fields.iter().find(|g| g.key == key);
+            fields.insert(f.key.clone(), own.map(|g| metafield(&e.kind, g, data)).unwrap_or(Value::Null));
+        }
+    }
+    json!({ "system": system, "fields": fields })
 }
 
 /// `ProductDrop`; `collections` as handles.

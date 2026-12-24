@@ -7,6 +7,7 @@ use super::listing::{browse, Query};
 use super::model::*;
 use super::pricing::MarketPricing;
 use super::products::{all_collection, collections_product_handles, products_by_handles};
+use super::reviews::{self, ReviewsApp};
 use super::source;
 use super::{AnyErr, LazyData};
 use std::collections::HashMap;
@@ -42,6 +43,10 @@ struct State {
     want_entries: Vec<Uuid>,
     types: HashMap<String, Option<Arc<Vec<Uuid>>>>,
     want_types: Vec<String>,
+    /// The Reviews app (outer None: not read yet; read once, when ratings or Judge.me are wanted).
+    reviews: Option<Option<ReviewsApp>>,
+    judgeme: Option<Option<Arc<serde_json::Value>>>,
+    want_judgeme: bool,
 }
 
 fn want<T: PartialEq + Clone>(list: &mut Vec<T>, key: &T) {
@@ -75,8 +80,9 @@ impl DataCache {
 
     /// Runs every noted load (`fill`).
     pub async fn fill(&self, tx: &Tx<'_>) -> Result<(), AnyErr> {
-        let (products, collections, handles, listings, menus, blogs, pages, images, mf, entries, types) = {
+        let (products, collections, handles, listings, menus, blogs, pages, images, mf, entries, types, judgeme, app) = {
             let mut s = self.state.lock().unwrap();
+            let judgeme = std::mem::take(&mut s.want_judgeme);
             (
                 std::mem::take(&mut s.want_products),
                 std::mem::take(&mut s.want_collections),
@@ -89,7 +95,19 @@ impl DataCache {
                 std::mem::take(&mut s.want_metafields),
                 std::mem::take(&mut s.want_entries),
                 std::mem::take(&mut s.want_types),
+                judgeme,
+                s.reviews.clone(),
             )
+        };
+        // `reviewsLiquidSource`: the app is read when product fields or Judge.me are wanted.
+        let app = match app {
+            Some(a) => a,
+            None if judgeme || !mf[0].is_empty() => {
+                let a = reviews::load(tx).await?;
+                self.state.lock().unwrap().reviews = Some(a.clone());
+                a
+            }
+            None => None,
         };
         let pricing = self.pricing.as_ref();
         // Independent batches go out together (tokio-postgres pipelines them on the connection).
@@ -154,34 +172,63 @@ impl DataCache {
                 s.images.insert(u, i);
             }
         }
-        for (i, ids) in mf.into_iter().enumerate() {
-            if ids.is_empty() {
-                continue;
+        // Extra fields, entries, content types and Judge.me also go out together.
+        let load_judgeme = async {
+            match (&app, judgeme) {
+                (Some(a), true) => Ok::<_, AnyErr>(Some(Arc::new(reviews::judgeme(tx, a).await?))),
+                _ => Ok(None),
             }
-            let data = source::metafields(tx, OWNERS[i], &ids).await?;
-            let mut s = self.state.lock().unwrap();
+        };
+        let stars = app.as_ref().is_some_and(|a| a.stars_on_cards);
+        let load_fields = |i: usize| {
+            let ids = &mf[i];
+            async move {
+                if ids.is_empty() {
+                    return Ok::<_, AnyErr>(None);
+                }
+                let mut data = source::metafields(tx, OWNERS[i], ids).await?;
+                if OWNERS[i] == "product" && stars {
+                    reviews::with_review_metafields(&mut data.metafields, &reviews::ratings(tx, ids).await?);
+                }
+                Ok(Some(data))
+            }
+        };
+        let load_entries = async {
+            if entries.is_empty() { Ok(None) } else { source::metaobjects(tx, Some(&entries), None).await.map(Some) }
+        };
+        let load_types = async {
+            let mut out = vec![];
+            for t in &types {
+                out.push(source::metaobjects(tx, None, Some(t)).await?);
+            }
+            Ok::<_, AnyErr>(out)
+        };
+        let (found_j, fields_p, fields_c, found_e, found_t) =
+            tokio::try_join!(load_judgeme, load_fields(0), load_fields(1), load_entries, load_types)?;
+        let mut s = self.state.lock().unwrap();
+        if judgeme {
+            s.judgeme = Some(found_j);
+        }
+        for (i, data) in [fields_p, fields_c].into_iter().enumerate() {
+            let Some(data) = data else { continue };
             for e in data.entries {
                 s.entries.insert(e.id, Some(Arc::new(e)));
             }
             let mut by = data.metafields;
-            for id in ids {
-                let list = by.remove(&id).unwrap_or_default();
+            for id in &mf[i] {
+                let list = by.remove(id).unwrap_or_default();
                 s.metafields.insert(format!("{}:{id}", OWNERS[i]), Arc::new(list));
             }
         }
-        if !entries.is_empty() {
-            let data = source::metaobjects(tx, Some(&entries), None).await?;
-            let mut s = self.state.lock().unwrap();
+        if let Some(data) = found_e {
             for e in data.entries {
                 s.entries.insert(e.id, Some(Arc::new(e)));
             }
-            for id in entries {
-                s.entries.entry(id).or_insert(None);
+            for id in &entries {
+                s.entries.entry(*id).or_insert(None);
             }
         }
-        for t in types {
-            let data = source::metaobjects(tx, None, Some(&t)).await?;
-            let mut s = self.state.lock().unwrap();
+        for (t, data) in types.into_iter().zip(found_t) {
             let ids: Vec<Uuid> = data.entries.iter().filter(|e| e.kind == t).map(|e| e.id).collect();
             for e in data.entries {
                 s.entries.insert(e.id, Some(Arc::new(e)));
@@ -302,9 +349,19 @@ impl LazyData for DataCache {
         None
     }
 
+    fn judgeme(&self) -> Option<Arc<serde_json::Value>> {
+        let mut s = self.state.lock().unwrap();
+        if let Some(j) = &s.judgeme {
+            return j.clone();
+        }
+        s.want_judgeme = true;
+        None
+    }
+
     fn missing(&self) -> bool {
         let s = self.state.lock().unwrap();
-        !(s.want_products.is_empty()
+        !(!s.want_judgeme
+            && s.want_products.is_empty()
             && s.want_collections.is_empty()
             && s.want_collection_handles.is_empty()
             && s.want_listings.is_empty()

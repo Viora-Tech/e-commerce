@@ -17,7 +17,27 @@ Checks that `src/pages/data` (Rust) builds the same Liquid page context as
        cargo run --release -- <dir>/default [--show 8] [--write <dir>] [--only collection]
 
    Prints the differences per case, then cases/equal and time per context by page type.
-   `PAGE_DATA_TRACE=1` prints every query's time.
+   `PAGE_DATA_TRACE=1` prints every query's time. The runner includes `src/pages/data` by
+   path (the storefront is a binary crate) and uses one deadpool connection, like the server.
 
 `gen_names.ts` regenerates `src/pages/data/names.rs` (country, language and currency names
 from Bun's ICU) when `@commerce/money` currencies change.
+
+## Extra fields, content entries and Reviews
+
+The local copy has no extra fields, content entries or reviews. `fixtures/fields-up.sql` adds
+test rows (ids starting `01a2f000-`): product and collection fields of every type (lists,
+references to products, collections, pages, variants, files, entries, hidden and missing ones),
+three content types with entries, and the Reviews app installed with reviews and a photo. Every
+case then reads them (product fields on cards and pages, `collections`, `metaobjects`,
+`shop.metafields.judgeme`).
+
+    psql ... < fixtures/fields-counts.sql > before.txt
+    psql ... < fixtures/fields-up.sql
+    bun dump.ts --out <dir>            # then cargo run --release -- <dir>/default
+    psql ... < fixtures/fields-reviews-off.sql   # optional: stars on cards and photos off, dump again
+    psql ... < fixtures/fields-down.sql
+    psql ... < fixtures/fields-counts.sql | diff before.txt -
+
+`fields-down.sql` deletes those ids and writes `store.apps` back to the local copy's value
+(20 Dec database); change that line if your copy's apps differ.

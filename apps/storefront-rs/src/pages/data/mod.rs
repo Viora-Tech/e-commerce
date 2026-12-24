@@ -13,6 +13,7 @@
 //! - `source`: shop, policies, menus, pages, blogs, Files images, extra fields, content entries,
 //!   the cart from the cookie.
 //! - `cache`: [`DataCache`](cache::DataCache), the lazy reads ([`LazyData`]) with batched fills.
+//! - `reviews`: the Reviews app's rating fields and `shop.metafields.judgeme`.
 //! - `drops`, `settings`, `localization`, `context`: the Liquid values (drops) as JSON, theme
 //!   settings, market/language, and the page's globals ([`context::build`]).
 //! - `names` (generated), `collate`: ICU names and `localeCompare` order, to match Bun.
@@ -36,7 +37,8 @@
 //! `collections` as handles; a collection's `products` as handles, except the page's own
 //! `collection` (full products); `linklists`, `blogs`, `pages` as an object of every handle in
 //! the store (null when that one is not published); `metaobjects` per definition type
-//! `{values, values_count}`; `all_products` as `"<lazy>"`; `shop.metafields` as `{judgeme}`;
+//! `{values, values_count}` (each entry `{system, fields}`); a field as `{namespace, key, type, list,
+//! value, printed}` with products and collections inside a value by handle; `all_products` as `"<lazy>"`; `shop.metafields` as `{judgeme}`;
 //! dates as ISO strings with milliseconds; non-finite numbers as null; undefined keys left out.
 //! The diff ignores key order and compares numbers as f64.
 
@@ -53,6 +55,7 @@ pub mod model;
 pub mod names;
 pub mod pricing;
 pub mod products;
+pub mod reviews;
 pub mod settings;
 pub mod source;
 
@@ -83,6 +86,10 @@ pub trait LazyData: Send + Sync {
     fn metaobject(&self, id: Uuid) -> Option<Arc<MetaobjectData>>;
     /// Every entry of a content type (first 250).
     fn metaobject_type(&self, kind: &str) -> Option<Vec<Arc<MetaobjectData>>>;
+    /// `shop.metafields.judgeme`: the Reviews app's Judge.me data; `None` without the app.
+    fn judgeme(&self) -> Option<Arc<serde_json::Value>> {
+        None
+    }
     /// Some read since the last fill missed.
     fn missing(&self) -> bool;
 }
