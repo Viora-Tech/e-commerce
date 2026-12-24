@@ -9,6 +9,7 @@ use std::sync::LazyLock;
 /// `REPORTS`, written by tools/reports.ts.
 static REPORTS: LazyLock<Value> = LazyLock::new(|| serde_json::from_str(include_str!("analytics_reports.json")).expect("analytics_reports.json"));
 
+// rust-api-ok: column list only; every use adds `where id = $1` or `limit 5001`
 const COLS: &str = r#"select "id", "store_id", "name", "report_slug", "range", "query", "created_by", "created_at", "updated_at" from "saved_report""#;
 const KEYS: [&str; 9] = ["id", "storeId", "name", "reportSlug", "range", "query", "createdBy", "createdAt", "updatedAt"];
 
