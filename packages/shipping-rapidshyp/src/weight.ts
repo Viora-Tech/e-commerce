@@ -74,6 +74,32 @@ export function itemWeights(
   return grams
 }
 
+/**
+ * The whole parcel as ONE item, filed under an SKU of its own (`ORDER-<ref>`).
+ *
+ * WHY (24 Dec 2026, order 2635): RapidShyp ignores `productWeight`. A product it has not seen is
+ * saved in its list (Settings > Product) with the whole parcel's weight, and the order weighs the
+ * sum of its products: 7 skates in a 0.5 kg box were booked at 2.6 kg (₹218.09 instead of about
+ * ₹108). One item with a fresh SKU is always a new entry, saved at the parcel's weight, so the order
+ * weighs exactly the parcel. The name still lists what is inside; the price is the items' total.
+ */
+export function parcelItem(
+  lines: ReadonlyArray<Pick<ShipmentLine, 'title' | 'quantity' | 'unitPricePaise'>>,
+  ref: string,
+  parcelGrams: number,
+) {
+  const inside = lines.map((l) => (l.quantity > 1 ? `${l.quantity} x ${l.title}` : l.title))
+  const paise = lines.reduce((sum, l) => sum + Math.round(l.unitPricePaise) * l.quantity, 0)
+  return {
+    itemName: `Order ${ref}: ${inside.join(', ')}`.slice(0, 250),
+    sku: `ORDER-${ref}`.slice(0, 200),
+    units: 1,
+    unitPrice: paise / 100,
+    tax: 0,
+    productWeight: parcelGrams,
+  }
+}
+
 /** Couriers price in steps of 500 g, so a weight inside the parcel's own step costs no more. */
 const STEP_GRAMS = 500
 /** Past the step, up to 10% over still passes: rounding, not another parcel's weight. */

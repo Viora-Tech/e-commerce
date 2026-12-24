@@ -78,7 +78,7 @@ import {
 } from './shipment-id'
 import type { FoundShipment } from './track'
 import { mentionsWallet, walletAdvice } from './wallet'
-import { bookedWeightNote, checkWeight, itemWeights, skuOf } from './weight'
+import { bookedWeightNote, checkWeight, parcelItem } from './weight'
 
 /** The adapter's own calls this flow is built from (auth, base URL and error mapping included). */
 export type BookingCalls = {
@@ -156,7 +156,6 @@ function buildOrderPayload(
   orderRef = courierOrderRef(input),
 ) {
   const parcel = packageDetails(input)
-  const weights = itemWeights(input.lines, parcel.packageWeight)
   return {
     orderId: orderRef,
     orderDate: new Date().toISOString().slice(0, 10),
@@ -170,15 +169,8 @@ function buildOrderPayload(
       pinCode: input.to.pincode,
       phone: input.to.phone,
     },
-    orderItems: input.lines.map((l, i) => ({
-      itemName: l.title.slice(0, 250),
-      ...(skuOf(l) ? { sku: skuOf(l) } : {}),
-      units: l.quantity,
-      unitPrice: Math.round(l.unitPricePaise) / 100,
-      tax: 0,
-      // Grams. Without it RapidShyp saves the whole parcel's weight on each product (#2614).
-      productWeight: weights[i],
-    })),
+    // One item at the parcel's weight: RapidShyp bills the sum of its saved products (`./weight`).
+    orderItems: [parcelItem(input.lines, orderRef, parcel.packageWeight)],
     paymentMethod: input.paymentMode === 'cod' ? 'COD' : 'PREPAID',
     // Shipping, discount and the part paid, so RapidShyp collects the amount the admin shows.
     ...orderAmounts(input),

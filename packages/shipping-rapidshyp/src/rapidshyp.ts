@@ -116,6 +116,7 @@ import {
   shipmentForAwb,
   type TrackOrderResponse,
 } from './track'
+import { parcelItem } from './weight'
 
 export const RAPIDSHYP_BASE_URL = 'https://api.rapidshyp.com'
 
@@ -802,12 +803,14 @@ export class RapidshypProvider implements ShippingProvider {
       },
       storeName: this.config.storeName,
       deliveryAddress_name: this.config.pickupAddressName,
-      orderItems: input.lines.map((l) => ({
-        itemName: l.title.slice(0, 250),
-        units: l.quantity,
-        unitPrice: Math.round(l.unitPricePaise) / 100,
-        tax: 0,
-      })),
+      // One item at the parcel's weight, as for bookings (`./weight` parcelItem).
+      orderItems: [
+        parcelItem(
+          input.lines,
+          input.reference,
+          packageDetails({ weightGrams: input.weightGrams }).packageWeight,
+        ),
+      ],
       packageDetails: packageDetails({ weightGrams: input.weightGrams }),
     })
     const shipmentId = order.shipment?.[0]?.shipment_id
