@@ -4,6 +4,7 @@ const R = 'read only'
 
 export const PORTED: Record<string, { tables: string; effects: string; parity: string }> = {
   'store.shell': P('store, store_plan, app_installation, app_purchase, user, media, back_in_stock_signup, contact_message, review, invoice, invoice_settings, quantity_break_deal, discount, delivery_option, delivery_route_rule, shipment, theme, order, address, customer, fulfillment_order(+line), order_line, ai_action, inbox_conversation, store_member, draft_seen, return_request', R, 'real + 4 roles + 20 fixture states + 3 fallbacks + empty store'),
+  'orders.getDraft': P('order, order_line, variant, product, order_note, customer, address, payment, store_activity, store_domain', R, '8 drafts, notes/creator/credit/billing, checkout pay link (two STOREFRONT_URLs), roles'),
   'orders.neighbours': P('order', R, 'first/second/last + unknown + bad id'),
   'orders.draftTiles': P('order, notification', R, 'real + roles'),
   'orders.listDrafts': P('order, customer, order_line, notification, payment, draft_seen', R, '12 inputs + roles'),

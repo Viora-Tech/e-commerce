@@ -14,7 +14,7 @@ for (const t of tables) {
   const [r] = await sql.unsafe(`select count(*)::int as n from "${t.schemaname}"."${t.tablename}"`)
   console.log(`${t.tablename} ${r?.n}`)
 }
-for (const t of ['store', 'store_member', 'store_plan', 'app_installation', 'app_purchase', 'member', 'organization', 'role', 'theme']) {
+for (const t of ['store', 'store_member', 'store_plan', 'app_installation', 'app_purchase', 'member', 'organization', 'role', 'theme', 'order', 'payment', 'order_note', 'notification', 'store_activity', 'store_domain']) {
   const [r] = await sql.unsafe(`select md5(coalesce(string_agg(x::text, '|' order by x::text), '')) as h from "${t}" x`)
   console.log(`md5 ${t} ${r?.h}`)
 }

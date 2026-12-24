@@ -364,3 +364,175 @@ mod tests {
         assert_eq!(parse_draft_search("ad12"), None);
     }
 }
+
+// ---------------------------------------------------------------- one draft
+
+/// `new URL(STOREFRONT_URL).origin` (env default `http://localhost:3100`); None when the value
+/// is not a URL TS would accept (TS would fail to start; Rust hands the call back).
+fn storefront_fallback() -> Option<(String, String)> {
+    let raw = std::env::var("STOREFRONT_URL").unwrap_or_else(|_| "http://localhost:3100".into());
+    let (scheme, rest) = raw.split_once("://")?;
+    let scheme = scheme.to_ascii_lowercase();
+    if scheme != "http" && scheme != "https" {
+        return None;
+    }
+    let host_port = rest.split(['/', '?', '#']).next()?.rsplit('@').next()?.to_ascii_lowercase();
+    if host_port.is_empty() {
+        return None;
+    }
+    let (host, port) = match host_port.rsplit_once(':') {
+        Some((h, p)) if !h.ends_with(']') || p.is_empty() => (h.to_string(), p.to_string()),
+        _ => (host_port.clone(), String::new()),
+    };
+    let default = (scheme == "http" && port == "80") || (scheme == "https" && port == "443");
+    let origin = if port.is_empty() || default { format!("{scheme}://{host}") } else { format!("{scheme}://{host}:{port}") };
+    Some((origin, host))
+}
+
+/// `storefrontOriginFor`: the live primary domain, else STOREFRONT_URL's origin.
+pub async fn storefront_origin(ctx: &Ctx<'_>) -> R<String> {
+    let (origin, host) = storefront_fallback().ok_or_else(|| super::Out::Fallback("STOREFRONT_URL is not a URL".into()))?;
+    let local = host == "localhost" || host.ends_with(".localhost");
+    let primary = query_opt_c(
+        ctx,
+        r#"select "hostname" from "store_domain" where ("store_domain"."store_id" = $1 and "store_domain"."is_primary" = true and "store_domain"."status" = 'active')"#,
+        &[&ctx.scope.member.store_id],
+    )
+    .await?
+    .map(|r| r.get::<_, String>(0));
+    Ok(match primary {
+        Some(h) if !local => format!("https://{h}"),
+        _ => origin,
+    })
+}
+
+/// `signOrderToken(purpose, id, secret, ttl)`.
+pub fn sign_order_token(purpose: &str, id: &str, secret: &str, ttl_ms: i64) -> String {
+    use base64::Engine;
+    use hmac::{Hmac, Mac};
+    let body = format!("{id}.{}", Utc::now().timestamp_millis() + ttl_ms);
+    let mut mac = Hmac::<sha2::Sha256>::new_from_slice(secret.as_bytes()).expect("hmac");
+    mac.update(format!("{purpose}:{body}").as_bytes());
+    format!("{body}.{}", base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes()))
+}
+
+/// `orders.getDraft`.
+pub async fn get_draft(ctx: &Ctx<'_>, i: In) -> R<V> {
+    use super::tables::{ADDRESS, CUSTOMER, ORDER, ORDER_NOTE};
+    i.object(false)?;
+    let id = uuid::Uuid::parse_str(&i.uuid("id")?).map_err(|_| super::bad_input("id"))?;
+    let q = format!(r#"{} where ("order"."id" = $1 and "order"."status" = 'draft')"#, ORDER.select());
+    let Some(o) = query_opt_c(ctx, &q, &[&id]).await? else { return Ok(V::Null) };
+    let mut out = ORDER.fields(&o);
+    let get = |k: &str| super::field(&out, k).clone();
+    let checkout = matches!(get("draftSource"), V::S(ref s) if s == "checkout");
+    let uuid_of = |v: V| match v {
+        V::S(s) => uuid::Uuid::parse_str(&s).ok(),
+        _ => None,
+    };
+    let (cust_id, ship_id, bill_id) = (uuid_of(get("customerId")), uuid_of(get("shippingAddressId")), uuid_of(get("billingAddressId")));
+    let number = match get("number") {
+        V::I(n) => n,
+        _ => 0,
+    };
+    let lines = query_c(
+        ctx,
+        r#"select "order_line"."id", "order_line"."variant_id", "variant"."product_id", "order_line"."title", "order_line"."variant_title", "order_line"."quantity", "order_line"."unit_price_paise", "variant"."sku", "order_line"."gst_rate_percent", "order_line"."hs_code", coalesce("product"."handle" = '__custom-item' and "product"."is_system_test", false), ("order_line"."gift_card" or coalesce("product"."is_gift_card", false)) from "order_line" left join "variant" on "variant"."id" = "order_line"."variant_id" left join "product" on "product"."id" = "variant"."product_id" where "order_line"."order_id" = $1 order by "order_line"."id" asc"#,
+        &[&id],
+    )
+    .await?;
+    const LINE_KEYS: [&str; 12] = ["id", "variantId", "productId", "title", "variantTitle", "quantity", "unitPricePaise", "sku", "gstRatePercent", "hsCode", "custom", "giftCard"];
+    let lines: Vec<V> = lines.iter().map(|r| V::O(LINE_KEYS.iter().enumerate().map(|(k, key)| (key.to_string(), cell(r, k))).collect())).collect();
+    let notes = query_c(ctx, &format!(r#"{} where "order_note"."order_id" = $1 order by "order_note"."created_at" asc"#, ORDER_NOTE.select()), &[&id]).await?;
+    let one = |t: &'static super::Table, row_id: Option<uuid::Uuid>| async move {
+        match row_id {
+            None => Ok::<V, super::Out>(V::Null),
+            Some(rid) => {
+                let q = format!(r#"{} where {}."id" = $1"#, t.select(), t.from);
+                Ok(query_opt_c(ctx, &q, &[&rid]).await?.map(|r| t.obj(&r)).unwrap_or(V::Null))
+            }
+        }
+    };
+    let cust = one(&CUSTOMER, cust_id).await?;
+    let ship = one(&ADDRESS, ship_id).await?;
+    let bill = one(&ADDRESS, bill_id).await?;
+    let attempts = if checkout {
+        let rows = query_c(
+            ctx,
+            r#"select "id", "attempt", "provider", "status", "error", "amount_paise", "refund_needed", "created_at" from "payment" where "payment"."order_id" = $1 order by "payment"."attempt" desc, "payment"."created_at" desc"#,
+            &[&id],
+        )
+        .await?;
+        const K: [&str; 8] = ["id", "attempt", "provider", "status", "error", "amountPaise", "refundNeeded", "createdAt"];
+        rows.iter().map(|r| V::O(K.iter().enumerate().map(|(k, key)| (key.to_string(), cell(r, k))).collect())).collect()
+    } else {
+        vec![]
+    };
+    let credit = if checkout {
+        0
+    } else {
+        query_opt_c(
+            ctx,
+            r#"select "amount_paise" from "payment" where ("payment"."order_id" = $1 and "payment"."provider" = 'store_credit' and "payment"."status" = 'created')"#,
+            &[&id],
+        )
+        .await?
+        .map(|r| r.get::<_, i32>(0) as i64)
+        .unwrap_or(0)
+    };
+    let mut timeline = vec![];
+    let mut note: Option<V> = None;
+    for r in &notes {
+        let f = ORDER_NOTE.fields(r);
+        let is_draft = matches!(super::field(&f, "author"), V::S(ref a) if a == "draft");
+        if is_draft {
+            if note.is_none() {
+                note = Some(super::field(&f, "body").clone());
+            }
+        } else {
+            timeline.push(
+                V::obj()
+                    .set("id", super::field(&f, "id").clone())
+                    .set("body", super::field(&f, "body").clone())
+                    .set("createdAt", super::field(&f, "createdAt").clone())
+                    .build(),
+            );
+        }
+    }
+    use super::put;
+    put(&mut out, "lines", V::A(lines));
+    put(&mut out, "attempts", V::A(attempts));
+    put(&mut out, "storeCreditPaise", V::I(credit));
+    put(&mut out, "timeline", V::A(timeline));
+    put(&mut out, "note", note.unwrap_or_else(|| V::S(String::new())));
+    put(&mut out, "customer", cust);
+    put(&mut out, "shippingAddress", ship);
+    put(&mut out, "billingAddress", bill);
+    if !checkout {
+        let creator = query_opt_c(
+            ctx,
+            r#"select "actor_name", "actor_email", "source", "created_at" from "store_activity" where ("store_activity"."store_id" = $1 and "store_activity"."resource_id" = $2 and (("store_activity"."action" = 'orders.saveDraft' and ("store_activity"."changes" -> 'input' ->> 'id') is null) or "store_activity"."action" = 'orders.duplicateOrder')) order by "store_activity"."created_at" asc limit 1"#,
+            &[&ctx.scope.member.store_id, &id.to_string()],
+        )
+        .await?;
+        put(&mut out, "payLink", V::Null);
+        let by = match creator {
+            None => V::Null,
+            Some(r) => {
+                let name: Option<String> = r.get(0);
+                let email: Option<String> = r.get(1);
+                let name = name.filter(|s| !s.is_empty()).or(email.filter(|s| !s.is_empty()));
+                V::obj().set("name", name.map(V::S).unwrap_or(V::Null)).set("source", cell(&r, 2)).set("at", cell(&r, 3)).build()
+            }
+        };
+        put(&mut out, "createdBy", by);
+    } else {
+        let secret = ctx.keys.current.clone().ok_or_else(|| super::Out::Fallback("no SETTINGS_SECRET".into()))?;
+        let origin = storefront_origin(ctx).await?;
+        let token = sign_order_token("order-view", &id.to_string(), &secret, 10 * 365 * 86_400_000);
+        let link_ref = if number < 0 { format!("D{}", -number) } else { number.to_string() };
+        put(&mut out, "payLink", V::S(format!("{}/checkout/thank-you/{link_ref}?t={token}", origin.trim_end_matches('/'))));
+        put(&mut out, "createdBy", V::Null);
+    }
+    Ok(V::O(out))
+}

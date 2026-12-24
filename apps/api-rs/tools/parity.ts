@@ -160,6 +160,24 @@ function firstDiff(a: unknown, b: unknown, at = ''): string | null {
   return `${at || '(root)'}: ts=${JSON.stringify(a)?.slice(0, 160)} rs=${JSON.stringify(b)?.slice(0, 160)}`
 }
 
+/**
+ * A signed order link (`?t=<id>.<expiry ms>.<mac>`) carries the call's own clock: each side's
+ * token is checked against SETTINGS_SECRET (purpose order-view) and replaced by `<valid>` or
+ * `<invalid>`, so the rest of the link is still compared byte for byte.
+ */
+function signedLinks(body: unknown): unknown {
+  const text = JSON.stringify(body)
+  if (!text?.includes('?t=')) return body
+  const secret = process.env.SETTINGS_SECRET ?? ''
+  return JSON.parse(
+    text.replace(/\?t=([0-9a-f-]{36})\.(\d{13})\.([A-Za-z0-9_-]{43})/g, (_, id: string, exp: string, mac: string) => {
+      const want = createHmac('sha256', secret).update(`order-view:${id}.${exp}`).digest('base64url')
+      const fresh = Number(exp) > Date.now() + 9 * 365 * 86_400_000
+      return `?t=${id}.${want === mac && fresh ? '<valid>' : '<invalid>'}`
+    }),
+  )
+}
+
 type Result = { name: string; ok: boolean; note: string }
 const results: Result[] = []
 
@@ -171,8 +189,8 @@ async function compare(name: string, path: string, input: unknown, who: Who) {
     results.push({ name, ok: expected, note: `api-rs fell back: ${r.fallback}; ts ${t.status}` })
     return
   }
-  const tb = t.body as { json?: unknown; meta?: unknown }
-  const rb = r.body as { json?: unknown; meta?: unknown }
+  const tb = signedLinks(t.body) as { json?: unknown; meta?: unknown }
+  const rb = signedLinks(r.body) as { json?: unknown; meta?: unknown }
   const sameStatus = t.status === r.status
   const d = firstDiff(canon(tb.json), canon(rb.json))
   const sameMeta = JSON.stringify(sortMeta(tb.meta)) === JSON.stringify(sortMeta(rb.meta))
@@ -1500,9 +1518,64 @@ extraSections.ordersArea = async (who, storeId, people) => {
     ['page 2', { page: 2, perPage: 1 }], ['bad (falls back)', { sinceDays: 0 }],
   ] as [string, unknown][]) await compare(`orders.listAbandoned ${label}`, 'orders.listAbandoned', input, who)
   for (const input of [undefined, { days: 30 }, { days: 90 }]) await compare(`orders.abandonedStats ${JSON.stringify(input)}`, 'orders.abandonedStats', input, who)
+  // One draft: every real draft, then notes, billing, creator, store credit and a shopper's checkout.
+  const drafts = await owner`select id, shipping_address_id, draft_source, updated_at::text as updated_at from "order" where store_id = ${storeId} and status = 'draft' order by number`
+  for (const d of drafts) await compare(`orders.getDraft ${d.id.slice(-6)}`, 'orders.getDraft', { id: d.id }, who)
+  await compare('orders.getDraft unknown', 'orders.getDraft', { id: storeId }, who)
+  await compare('orders.getDraft not a draft', 'orders.getDraft', { id: all.at(-1)?.id }, who)
+  await compare('orders.getDraft bad id (falls back)', 'orders.getDraft', { id: 'x' }, who)
+  const withAddr = drafts.find((d) => d.shipping_address_id)
+  const plain = drafts.find((d) => !d.shipping_address_id) ?? drafts[0]
+  if (withAddr && plain) {
+    const before = drafts.map((d) => ({ id: d.id, src: d.draft_source, at: d.updated_at }))
+    cleanup.push(async () => {
+      // updated_at back as it was: the touch trigger is skipped for this one transaction.
+      await owner.begin(async (q) => {
+        await q`set local session_replication_role = replica`
+        for (const b of before) await q`update "order" set draft_source = ${b.src}, billing_address_id = null, updated_at = (${b.at}::text)::timestamptz where id = ${b.id}`
+      })
+    })
+    await owner`update "order" set billing_address_id = shipping_address_id where id = ${withAddr.id}`
+    const notes = await owner`insert into order_note (id, store_id, order_id, body, author, created_at) values
+      (gen_random_uuid(), ${storeId}, ${plain.id}, 'Gift wrap please', 'draft', now() - interval '3 hours'),
+      (gen_random_uuid(), ${storeId}, ${plain.id}, 'Payment link sent', null, now() - interval '2 hours'),
+      (gen_random_uuid(), ${storeId}, ${plain.id}, 'Second draft note', 'draft', now() - interval '1 hours'),
+      (gen_random_uuid(), ${storeId}, ${plain.id}, 'Called the shopper', 'staff', now()) returning id`
+    cleanup.push(() => owner`delete from order_note where id = any(${notes.map((n) => n.id)})`)
+    const acts = await owner`insert into store_activity (id, store_id, actor_name, actor_email, source, action, area, resource_id, summary, changes, created_at) values
+      (gen_random_uuid(), ${storeId}, 'Edited later', 'e@parity.test', 'admin', 'orders.saveDraft', 'orders', ${plain.id}, 'x', ${owner.json({ input: { id: plain.id } })}, now() - interval '5 days'),
+      (gen_random_uuid(), ${storeId}, '', 'maker@parity.test', 'mcp', 'orders.saveDraft', 'orders', ${plain.id}, 'x', ${owner.json({ input: {} })}, now() - interval '4 days'),
+      (gen_random_uuid(), ${storeId}, null, null, 'assistant', 'orders.duplicateOrder', 'orders', ${withAddr.id}, 'x', null, now() - interval '1 days') returning id`
+    cleanup.push(() => owner`delete from store_activity where id = any(${acts.map((a) => a.id)})`)
+    const credit = await owner`insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise) values
+      (gen_random_uuid(), ${storeId}, ${plain.id}, 'store_credit', 'parity-credit', 'created', 12345) returning id`
+    cleanup.push(() => owner`delete from payment where id = any(${credit.map((c) => c.id)})`)
+    await compare('orders.getDraft notes, creator, credit [fixture]', 'orders.getDraft', { id: plain.id }, who)
+    await compare('orders.getDraft billing, duplicated by the assistant [fixture]', 'orders.getDraft', { id: withAddr.id }, who)
+    // A shopper's unpaid checkout: payment tries newest first and the signed pay link.
+    await owner`update "order" set draft_source = 'checkout' where id = ${withAddr.id}`
+    const tries = await owner`insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, attempt, error, refund_needed, created_at) values
+      (gen_random_uuid(), ${storeId}, ${withAddr.id}, 'razorpay', 'parity-try-1', 'failed', 99900, 1, 'Card declined', false, now() - interval '1 hours'),
+      (gen_random_uuid(), ${storeId}, ${withAddr.id}, 'razorpay', 'parity-try-2', 'captured', 99900, 2, null, true, now()) returning id`
+    cleanup.push(() => owner`delete from payment where id = any(${tries.map((x) => x.id)})`)
+    await compare('orders.getDraft checkout pay link [fixture]', 'orders.getDraft', { id: withAddr.id }, who)
+    await owner`update "order" set draft_source = 'staff' where id = ${withAddr.id}`
+    await compare('orders.getDraft staff source [fixture]', 'orders.getDraft', { id: withAddr.id }, who)
+  }
+  // A sent draft invoice (raw `invoiceSentAt` text) and a failed one.
+  const [d] = await owner`select id from "order" where store_id = ${storeId} and status = 'draft' order by placed_at desc limit 1`
+  if (d) {
+    const notes = await owner`insert into notification (id, store_id, order_id, channel, template, "to", status, created_at) values
+      (gen_random_uuid(), ${storeId}, ${d.id}, 'email', 'draft_invoice', 'a@parity.test', 'sent', now() - interval '2 hours'),
+      (gen_random_uuid(), ${storeId}, ${d.id}, 'whatsapp', 'draft_invoice', 'a@parity.test', 'failed', now()) returning id`
+    cleanup.push(() => owner`delete from notification where id = any(${notes.map((n) => n.id)})`)
+    await compare('orders.listDrafts invoice sent [fixture]', 'orders.listDrafts', {}, who)
+    await compare('orders.listDrafts invoice_sent tab [fixture]', 'orders.listDrafts', { status: 'invoice_sent' }, who)
+    await compare('orders.draftTiles [fixture]', 'orders.draftTiles', undefined, who)
+  }
   for (const p of people.slice(1))
-    for (const path of ['orders.draftTiles', 'orders.listDrafts', 'orders.listAbandoned', 'orders.abandonedStats'])
-      await compare(`${path} [${p.label}]`, path, path.startsWith('orders.list') ? {} : undefined, p)
+    for (const path of ['orders.draftTiles', 'orders.listDrafts', 'orders.listAbandoned', 'orders.abandonedStats', 'orders.getDraft'])
+      await compare(`${path} [${p.label}]`, path, path.startsWith('orders.list') ? {} : path === 'orders.getDraft' ? { id: drafts[0]?.id } : undefined, p)
 }
 
 try {
