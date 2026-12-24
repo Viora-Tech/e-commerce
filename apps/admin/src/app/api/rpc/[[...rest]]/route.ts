@@ -2,6 +2,7 @@ import { appRouter, createRequestMemo } from '@commerce/api'
 import { RPCHandler } from '@orpc/server/fetch'
 import { BatchHandlerPlugin } from '@orpc/server/plugins'
 import { apiHost, platformHost } from '@/lib/api'
+import { viaApiRs } from '@/lib/api-rs/forward'
 import { isCrossOriginBrowserRequest } from '@/lib/request-site'
 
 // The admin's browser client batches calls made together (`/api/rpc/__batch__`, at most 10).
@@ -13,7 +14,10 @@ async function handle(request: Request) {
   if (isCrossOriginBrowserRequest(request.headers)) {
     return new Response('Forbidden', { status: 403 })
   }
-  const { response } = await handler.handle(request, {
+  // Rust admin API (apps/api-rs): off unless API_RS_URL and API_RS_PATHS are set.
+  const rust = await viaApiRs(request)
+  if ('response' in rust) return rust.response
+  const { response } = await handler.handle(rust.request, {
     prefix: '/api/rpc',
     // One memo per HTTP request: every call in a batch shares one session and membership lookup.
     context: {
