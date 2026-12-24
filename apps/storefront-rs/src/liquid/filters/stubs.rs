@@ -9,14 +9,9 @@ use crate::liquid::engine::Engine;
 
 /// Every Shopify filter `registerShopifyFilters` adds that standard Liquid lacks.
 pub const SHOPIFY_FILTERS: &[&str] = &[
-    // translations and assets
-    "t", "translate", "asset_url", "asset_img_url", "inline_asset_content", "file_url", "file_img_url",
-    "global_asset_url", "shopify_asset_url", "stylesheet_tag", "script_tag", "preload_tag",
     // images and media
     "image_url", "img_url", "product_img_url", "collection_img_url", "article_img_url", "image_tag", "img_tag",
     "placeholder_svg_tag", "video_tag", "external_video_url", "external_video_tag", "media_tag", "model_viewer_tag",
-    // money
-    "money", "money_with_currency", "money_without_currency", "money_without_trailing_zeros",
     // forms, payments, customer links, metafields
     "default_errors", "structured_data", "payment_button", "payment_terms", "login_button", "metafield_tag",
     "metafield_text", "customer_login_link", "customer_logout_link", "customer_register_link",

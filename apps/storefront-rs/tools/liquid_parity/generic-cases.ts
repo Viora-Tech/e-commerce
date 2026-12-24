@@ -230,10 +230,30 @@ const raw: [string, string, Record<string, unknown>?][] = [
   ['whitespace-raw-trim', 'a {%- raw -%} {{x}} {%- endraw -%} b'],
   ['output-in-attr', '<a href="{{ "/p?a=1&b=2" }}" class="{{ nope }} x">'],
   ['assign-chain-objects', '{% assign first = products | first %}{{ first.title }} {{ first.vendor.name }}'],
+  // Shopify translations, assets, money (helper A)
+  ['money-edge', '{{ 0 | money }}|{{ -150 | money }}|{{ 123456789012 | money }}|{{ 12.5 | money }}|{{ 1.005 | money }}|{{ nope | money }}|[{{ "abc" | money }}]|{{ "2500" | money }}|{{ big | money }}|{{ -0.4 | money }}|[{{ inf | money }}]|{{ 99 | money }}|{{ -1 | money }}', { big: 1e25, inf: 'Infinity' }],
+  ['money-currency', '{{ 0 | money_with_currency }}|{{ -250050 | money_with_currency }}|{{ 12.5 | money_with_currency }}|[{{ inf | money_with_currency }}]', { inf: 'Infinity' }],
+  ['money-no-currency', '{{ 0 | money_without_currency }}|{{ -250050 | money_without_currency }}|{{ 12345678901 | money_without_currency }}|{{ 12.5 | money_without_currency }}|{{ 0.5 | money_without_currency }}|{{ -0.1 | money_without_currency }}|{{ nope | money_without_currency }}|{{ "x" | money_without_currency }}|{{ inf | money_without_currency }}|{{ ninf | money_without_currency }}|{{ big | money_without_currency }}|{{ 100.5 | money_without_currency }}', { big: 1e25, inf: 'Infinity', ninf: '-Infinity' }],
+  ['money-trailing', '{{ 0 | money_without_trailing_zeros }}|{{ 2500 | money_without_trailing_zeros }}|{{ 2550 | money_without_trailing_zeros }}|{{ -100 | money_without_trailing_zeros }}|{{ 100000000 | money_without_trailing_zeros }}'],
+  ['t-basic', "{{ 'general.hello' | t: name: 'Ada' }}|{{ 'general.hello' | t }}|{{ 'general.nested.deep.x' | translate }}|{{ 'nope.key' | t }}|{{ nope | t }}|{{ 'general.num' | t }}|{{ 'general.arr.1' | t }}|{{ 'general.nested' | t }}|{{ 'general.dotted' | t: x: 3, y: nul }}|{{ 'general.hello' | t: name: products }}"],
+  ['t-plural', "{{ 'general.cart' | t: count: 0 }}|{{ 'general.cart' | t: count: 1 }}|{{ 'general.cart' | t: count: 2 }}|{{ 'general.cart' | t: count: '1' }}|{{ 'general.cart' | t }}|{{ 'general.only_other' | t: count: 1 }}|{{ 'general.only_other' | t: count: 0 }}|{{ 'general.null_one' | t: count: 1 }}|{{ 'general.hello' | t: count: 1, name: 'B' }}|{{ 'general.cart' | t: count: nul }}|{{ 'general.cart' | t: count: 'x' }}"],
+  ['assets', "{{ 'a.css' | asset_url }}|{{ 'a.css' | asset_url | stylesheet_tag }}|{{ 'x.js' | asset_url | script_tag }}|[{{ '' | stylesheet_tag }}][{{ nope | script_tag }}][{{ '' | preload_tag }}]|{{ 'f.woff2' | asset_url | preload_tag: as: 'font' }}|{{ 'a\"b<c>&.css' | stylesheet_tag }}|[{{ 'x' | inline_asset_content }}][{{ 'x.png' | file_url }}][{{ 'x.png' | file_img_url }}][{{ 'y' | global_asset_url }}][{{ 'z' | shopify_asset_url }}]|{{ 'i.png' | asset_img_url }}|[{{ 0 | stylesheet_tag }}]|{{ 'p' | preload_tag }}|{{ 'p' | preload_tag: as: '' }}|{{ 5 | script_tag }}"],
 ]
 
 export const genericCorpus: Corpus = {
   name: 'generic',
+  locale: {
+    general: {
+      hello: 'Hello {{ name }}!',
+      cart: { zero: 'Empty', one: '{{ count }} item', other: '{{count}} items' },
+      only_other: { other: '{{ count }} things' },
+      null_one: { one: null, other: 'other {{ count }}' },
+      nested: { deep: { x: 'Deep' } },
+      num: 5,
+      arr: ['zero', 'one'],
+      dotted: 'A {{ x }} {{missing}} {{ y }} {{ x}}{{  bad name }}{{x',
+    },
+  },
   globals: { global_setting: 'from-globals', shop: { name: 'Waimers' } },
   partials: {
     show: '[secret={{ secret }}|name={{ name }}]',

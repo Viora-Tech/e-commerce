@@ -30,7 +30,27 @@ fn numbers_print_like_javascript() {
 #[test]
 fn stub_hits_are_recorded() {
     let engine = Engine::theme(None);
-    let t = engine.parse("{{ 100 | money }}").unwrap();
+    let Some(name) = crate::liquid::filters::stubs::SHOPIFY_FILTERS.first() else { return };
+    let t = engine.parse(&format!("{{{{ 100 | {name} }}}}")).unwrap();
     let r = engine.render(&t, Obj::new(), Value::from(Obj::new())).unwrap();
-    assert!(r.stub_hits.contains("filter:money"));
+    assert!(r.stub_hits.contains(&format!("filter:{name}")));
+}
+
+#[test]
+fn money_and_translations_read_the_runtime() {
+    use crate::liquid::runtime::ThemeRuntime;
+    use std::sync::Arc;
+    let engine = Engine::theme(None);
+    let t = engine.parse("{{ 249900 | money }}|{{ 249900 | money_with_currency }}|{{ 'a.b' | t: n: 2 }}|{{ 'x.css' | asset_url }}").unwrap();
+    let rt = ThemeRuntime {
+        currency: "INR".into(),
+        locale: crate::liquid::json::parse_json(r#"{"a":{"b":"n={{ n }}"}}"#).unwrap(),
+        asset_base: "/cdn/theme/1".into(),
+        asset_sums: [("x.css".to_string(), "abc".to_string())].into_iter().collect(),
+        ..Default::default()
+    };
+    let r = engine.render_with(&t, Obj::new(), Value::from(Obj::new()), Some(Arc::new(rt))).unwrap();
+    assert_eq!(r.html, "₹2,499|₹2,499 INR|n=2|/cdn/theme/1/x.css?v=abc");
+    assert!(r.stub_hits.is_empty());
+    assert!(engine.render(&t, Obj::new(), Value::from(Obj::new())).is_err());
 }

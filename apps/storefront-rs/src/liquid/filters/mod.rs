@@ -11,6 +11,8 @@ pub mod html;
 pub mod koomerce;
 pub mod math;
 pub mod misc;
+pub mod shopify_assets;
+pub mod shopify_money;
 pub mod string;
 pub mod stubs;
 pub mod url;

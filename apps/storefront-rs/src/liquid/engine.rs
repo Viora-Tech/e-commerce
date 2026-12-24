@@ -153,6 +153,8 @@ impl Engine {
         filters::koomerce::register(&mut e);
         tags::shopify::register(&mut e);
         filters::stubs::register(&mut e);
+        filters::shopify_assets::register(&mut e);
+        filters::shopify_money::register(&mut e);
         tags::stubs::register(&mut e);
         e.partials = partials;
         e.hidden_globals = 1;

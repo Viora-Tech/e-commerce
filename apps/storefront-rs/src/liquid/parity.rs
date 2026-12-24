@@ -50,6 +50,17 @@ fn first_diff(a: &str, b: &str) -> String {
     format!("at char {i}: ts={ts:?} rs={rs:?}")
 }
 
+/// `fakeRuntime` in render.ts: the fixed `_rt` both sides render with.
+fn fake_runtime(corpus: &Value) -> Arc<super::runtime::ThemeRuntime> {
+    Arc::new(super::runtime::ThemeRuntime {
+        locale: get(corpus, "locale").cloned().unwrap_or_else(|| Value::from(Obj::new())),
+        currency: "INR".into(),
+        money_format: Some("₹{{amount}}".into()),
+        asset_url_fn: Some(Arc::new(|file: &str| format!("/assets/{file}"))),
+        ..Default::default()
+    })
+}
+
 pub struct Summary {
     pub total: usize,
     pub pass: usize,
@@ -62,6 +73,7 @@ pub fn run_corpus(cases_path: &str, expected_path: &str) -> (Summary, Vec<Value>
     let expected = parse_json(&std::fs::read_to_string(expected_path).expect("expected")).expect("expected json");
     let base_partials = map_of(get(&corpus, "partials"));
     let globals = obj_of(get(&corpus, "globals"));
+    let runtime = fake_runtime(&corpus);
     let mut engines: HashMap<String, Engine> = HashMap::new();
     let mut by_id: BTreeMap<String, Value> = BTreeMap::new();
     if let Value::Array(items) = &expected {
@@ -86,7 +98,7 @@ pub fn run_corpus(cases_path: &str, expected_path: &str) -> (Summary, Vec<Value>
         });
         let env = obj_of(get(c, "env"));
         let g = Value::from(merge(globals.clone(), obj_of(get(c, "globals"))));
-        let got = engine.parse(&template).and_then(|t| engine.render(&t, env, g));
+        let got = engine.parse(&template).and_then(|t| engine.render_with(&t, env, g, Some(runtime.clone() as Arc<dyn std::any::Any + Send + Sync>)));
         let exp = by_id.get(&id);
         let exp_ok = exp.and_then(|e| get(e, "ok")).map_or(false, |v| matches!(v, Value::Bool(true)));
         let exp_html = exp.and_then(|e| get(e, "html")).and_then(|v| v.as_str()).unwrap_or("").to_string();

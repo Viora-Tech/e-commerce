@@ -16,12 +16,8 @@ and 431).
 
 | Group | Filters | TS source |
 |---|---|---|
-| Translations | `t`, `translate` | `filters.ts:66`, `:70`; `filter-values.ts:88` `translate` |
-| Assets and files | `asset_url`, `asset_img_url`, `inline_asset_content`, `file_url`, `file_img_url`, `global_asset_url`, `shopify_asset_url` | `filters.ts:72`–`103`; `filter-values.ts:359` `importedFileKey`; `imported-files.ts` |
-| HTML tags | `stylesheet_tag`, `script_tag`, `preload_tag` | `filters.ts:105`–`115` (nonce from runtime) |
 | Images | `image_url`, `img_url`, `product_img_url`, `collection_img_url`, `article_img_url`, `image_tag`, `img_tag`, `placeholder_svg_tag` | `filters.ts:122`–`130`; `filter-values.ts:164` `imageUrl`, `:193` `legacyImageUrl`, `:214` `imageTag`, `:249` `placeholderSvg`; `drops.ts:382` `ImageDrop` |
 | Media | `video_tag`, `external_video_url`, `external_video_tag`, `media_tag`, `model_viewer_tag` | `filters.ts:375`–`397`; `filter-values.ts:321` `videoTag`; `drops.ts:436` `VideoDrop` |
-| Money | `money`, `money_with_currency`, `money_without_currency`, `money_without_trailing_zeros` | `filters.ts:132`–`142`; `filter-values.ts:102` `money` (`formatWithMoneyFormat`) |
 | Forms and commerce | `default_errors`, `structured_data`, `payment_button`, `payment_terms`, `login_button`, `metafield_tag`, `metafield_text`, `customer_login_link`, `customer_logout_link`, `customer_register_link`, `payment_type_svg_tag`, `payment_type_img_url` | `filters.ts:162`–`185`; `filter-values.ts:305` `paymentIcon` |
 | Strings and links | `handle`, `handleize`, `camelize`, `pluralize`, `highlight`, `url_param_escape`, `url_escape`, `weight_with_unit`, `unit_price_with_measurement`, `link_to`, `url_for_type`, `url_for_vendor`, `link_to_type`, `link_to_vendor`, `link_to_tag`, `within`, `sort_by`, `time_tag`, `format_address` | `filters.ts:187`–`254`; `drops.ts:366` `handleize` |
 | Fonts | `font_face`, `font_url`, `font_modify` | `filters.ts:270`–`278`; `drops.ts:525` `FontDrop` (records used fonts in runtime) |
@@ -58,6 +54,13 @@ and 431).
   the page renderer in TS, same plan for Rust.
 
 ## Already done in the foundation
+
+Ported 24 Dec (helper A): `t`/`translate`, the asset filters (`asset_url`, `asset_img_url`,
+`inline_asset_content`, `file_url`, `file_img_url`, `global_asset_url`, `shopify_asset_url`),
+`stylesheet_tag`/`script_tag`/`preload_tag` (`filters/shopify_assets.rs`), and the money filters
+(`filters/shopify_money.rs`, with `formatMoney` for all 22 currencies and Shopify money formats).
+They read `ThemeRuntime` (`locale`, `asset_base` + `asset_sums`, `imported_files`, `currency`,
+`money_format`, `nonce`); without a runtime they fail the render like TS `runtimeOf`.
 
 `schema`, `doc` (skipped), `layout` (no-op), `style`, `stylesheet`, `javascript`,
 `commerce_script_nonce`, the Shopify `assign` rule (`assign-tag.ts`), and our overrides of
