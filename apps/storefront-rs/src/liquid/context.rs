@@ -34,6 +34,9 @@ pub struct Context<'e> {
     /// Font handles `font_face`/`font_url` asked for, first use first (TS `LiquidRuntime.fonts`);
     /// the layout loads them.
     pub fonts: Vec<String>,
+    /// The section renderer's callbacks for `section`, `sections`, `content_for` and app blocks
+    /// (`tags/sections.rs`); `None` prints nothing for them, like TS with no hooks in `_rt`.
+    pub hooks: Option<Arc<dyn super::tags::sections::LiquidHooks>>,
 }
 
 /// Nesting cap for `render`/`include` (LiquidJS has none and overflows the stack).
@@ -57,6 +60,30 @@ impl<'e> Context<'e> {
             runtime: None,
             clock_read: false,
             fonts: Vec::new(),
+            hooks: None,
+        }
+    }
+
+    /// A nested render's context (a static section or theme block inside this render): new
+    /// scopes, the same deadline, runtime and hooks, one level deeper (`renderBounded` nested).
+    /// Fold it back with `absorb` when it is done.
+    pub fn nested(&self, env: Obj, globals: Value) -> Context<'e> {
+        let mut c = Context::new(self.engine, env, globals);
+        c.deadline = self.deadline;
+        c.runtime = self.runtime.clone();
+        c.hooks = self.hooks.clone();
+        c.depth = self.depth + 1;
+        c
+    }
+
+    /// Takes what a nested render noted (stub hits, clock reads, fonts) into this one.
+    pub fn absorb(&mut self, child: Context<'_>) {
+        self.stub_hits.extend(child.stub_hits);
+        self.clock_read |= child.clock_read;
+        for f in child.fonts {
+            if !self.fonts.contains(&f) {
+                self.fonts.push(f);
+            }
         }
     }
 

@@ -48,6 +48,7 @@ pub mod json;
 pub mod lexer;
 pub mod runtime;
 pub mod tags;
+pub mod theme;
 pub mod value;
 
 #[cfg(test)]

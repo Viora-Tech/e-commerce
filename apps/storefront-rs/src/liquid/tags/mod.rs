@@ -12,7 +12,9 @@ pub mod iteration;
 pub mod misc;
 pub mod partials;
 pub mod shopify;
-pub mod stubs;
+pub mod form;
+pub mod paginate;
+pub mod sections;
 pub mod variables;
 
 use super::context::Context;
