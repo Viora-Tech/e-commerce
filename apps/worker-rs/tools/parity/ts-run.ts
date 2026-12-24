@@ -54,6 +54,34 @@ async function fakePlatform() {
 }
 
 /**
+ * The worker's channel apps (Amazon SES for a store's own account, WhatsApp), each built by its
+ * real factory (`validateConfig`, `create`) but sending to the fake server: SES through the
+ * client's endpoint seam, WhatsApp through its fetch seam with the Graph address swapped.
+ */
+async function fakeChannelRegistry<R extends { register(f: never): R }>(registry: R): Promise<R> {
+  const endpoint = process.env.SES_ENDPOINT
+  const fake = process.env.FAKE_HTTP_BASE
+  if (!endpoint?.startsWith('http://127.0.0.1:') || !fake?.startsWith('http://127.0.0.1:')) throw new Error('fake servers only')
+  const { sesFactory, SesChannel } = await import('../../../../packages/notifications-ses/src/ses.ts')
+  const { makeSesClient } = await import('../../../../packages/notifications-ses/src/client.ts')
+  const { whatsappFactory, WhatsappChannel, GRAPH_API } = await import('../../../../packages/notifications-whatsapp/src/whatsapp.ts')
+  const ses = {
+    ...sesFactory,
+    create: (c: Parameters<typeof sesFactory.create>[0]) =>
+      new SesChannel(c, makeSesClient({ ...c, endpoint, maxAttempts: 1 })),
+  }
+  const whatsapp = {
+    ...whatsappFactory,
+    create: (c: Parameters<typeof whatsappFactory.create>[0]) =>
+      new WhatsappChannel(c, (url, init) => {
+        if (!url.startsWith(GRAPH_API)) throw new Error(`unexpected Graph address ${url}`)
+        return fetch(`${fake}/graph/v26.0${url.slice(GRAPH_API.length)}`, init)
+      }),
+  }
+  return registry.register(ses as never).register(whatsapp as never)
+}
+
+/**
  * One message through the TS delivery path, `deliverMessageTo` with the store's channels from
  * `storeNotificationChannels` (platform account on the fake SES). WRS_CASE: { storeId, to, data }.
  */
@@ -64,7 +92,7 @@ async function deliverCase(template: string) {
   const { builtInNotificationRegistry } = await import('../../../../packages/core/src/notifications/settings.ts')
   const { deliverMessageTo } = await import('../../../../packages/core/src/notifications/deliver-email.ts')
   const { withStore } = await import('../../../../packages/db/src/index.ts')
-  const registry = builtInNotificationRegistry()
+  const registry = await fakeChannelRegistry(builtInNotificationRegistry())
   const settingsSecret = 'x'.repeat(32)
   return withStore(db, c.storeId, async (tx) => {
     const channels = await storeNotificationChannels(tx, c.storeId, { registry, settingsSecret, platform })

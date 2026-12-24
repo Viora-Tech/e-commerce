@@ -4,9 +4,16 @@
 //! email rendered by the TS render step (src/render.rs) and sent through the platform SES account
 //! (src/ses.rs) as `chooseSender` picks From / Reply-To, one `notification` row per send.
 //!
-//! Ported channel set: the platform sender only. A store with channels of its own (its own SES,
-//! WhatsApp, ... in `store.notifications.enabled`) is refused with an error, so such jobs stay on
-//! TS until those channels are ported. The development log channel is not ported either.
+//! Channels (`storeNotificationChannels`): the apps in `store.notifications.enabled`, in that
+//! order, with their settings decrypted (src/secrets.rs) and checked like each factory's
+//! `validateConfig` (a bad config drops the channel, as `resolveNotificationChannels` does):
+//! `ses` (the store's own Amazon SES account, tagged with the store) and `whatsapp` (Meta Graph
+//! API, `WhatsappChannel.send`). Then the platform sender, unless the store has its own email.
+//! The suppression list guards every email channel. The development log channels are not
+//! ported: a store that enabled one is refused with an error (it stays on TS).
+//!
+//! `WHATSAPP_GRAPH_URL` points WhatsApp elsewhere (tests: a fake server); unset it is
+//! `https://graph.facebook.com/v26.0` (GRAPH_API).
 
 use crate::render::Renderer;
 use crate::ses::{self, SendResult, SesConfig};
@@ -29,7 +36,12 @@ fn suppressed_error(reason: &str) -> String {
 
 /// `parseNotificationSettings(raw)`: (enabled, off); anything that fails the schema is the default.
 pub fn notification_settings(raw: Option<&Json>) -> (Vec<String>, Vec<String>) {
-    let default = (vec![], vec![]);
+    parse_settings(raw).unwrap_or_default()
+}
+
+/// The schema check of `parseNotificationSettings`: `None` when it fails (TS then uses the defaults).
+fn parse_settings(raw: Option<&Json>) -> Option<(Vec<String>, Vec<String>)> {
+    let default = None;
     let Some(Json::Object(o)) = raw else { return default };
     let strings = |v: Option<&Json>, max_len: usize, max_items: usize| -> Option<Vec<String>> {
         match v {
@@ -52,7 +64,7 @@ pub fn notification_settings(raw: Option<&Json>) -> (Vec<String>, Vec<String>) {
     if o.get("recoverAbandoned").is_some_and(|v| !v.is_boolean()) {
         return default;
     }
-    (enabled, off)
+    Some((enabled, off))
 }
 
 /// `chooseSender` + the platform channel's mailbox (`platformEmailFromEnv().transport.channel`).
@@ -109,7 +121,7 @@ pub async fn deliver_message_to(tx: &Transaction<'_>, deps: &Deps<'_>, store: Uu
     let contact: Option<String> = row.as_ref().and_then(|r| r.get(2));
     let to_email = to_email.filter(|e| !e.is_empty());
     let to_phone = to_phone.filter(|p| !p.is_empty());
-    let (enabled, off) = notification_settings(notifications.as_ref());
+    let (_, off) = notification_settings(notifications.as_ref());
     if to_email.is_none() && to_phone.is_none() {
         return Ok(vec![]);
     }
@@ -129,56 +141,261 @@ pub async fn deliver_message_to(tx: &Transaction<'_>, deps: &Deps<'_>, store: Uu
     full.insert("storeName".into(), json!(store_name));
     let full = Json::Object(full);
 
-    // storeNotificationChannels: only the platform sender is ported.
-    if !enabled.is_empty() {
-        anyhow::bail!("store has its own notification channels ({}); not ported to worker-rs", enabled.join(", "));
-    }
     let sid = store.to_string();
-    let Some(platform) = ses::platform_ses(&sid)? else {
-        let env = std::env::var("NODE_ENV").unwrap_or_default();
-        if env == "production" || env == "test" {
-            return Ok(vec![]);
-        }
-        anyhow::bail!("no platform email account and the development log channel is not ported");
-    };
-    let sender = tx
-        .query_opt("select display_name, email, domain, status from sender_email limit 1", &[])
-        .await?
-        .map(|r| (r.get::<_, Option<String>>(0), r.get::<_, String>(1), r.get::<_, String>(2), r.get::<_, String>(3)));
-    let channel = choose_sender(platform, &store_name, sender, contact);
+    let channels = store_channels(tx, store, &store_name, notifications.as_ref(), contact).await?;
 
     let mut results = Vec::new();
-    // The platform channel needs an email.
-    let Some(address) = to_email else { return Ok(results) };
-    let suppressed: Option<String> = if ALWAYS_SEND.contains(&template) {
-        None
-    } else {
-        let key = address.trim().to_lowercase();
-        tx.query_opt("select reason from email_suppression where cleared_at is null and email = $1 limit 1", &[&key]).await?.map(|r| r.get(0))
-    };
-    let r = match suppressed {
-        Some(reason) => SendResult::Failed(suppressed_error(&reason)),
-        None => {
-            let body = deps.render.email(&sid, template, &full).await?;
-            ses::send(deps.http, &channel, address, &body.subject, &body.text, &body.html, &[]).await
-        }
-    };
-    let (status, provider_ref, error) = match &r {
-        SendResult::Sent(id) => ("sent", Some(id.as_str()), None),
-        SendResult::Failed(e) if e.starts_with(SUPPRESSED_PREFIX) => ("skipped", None, Some(e.as_str())),
-        SendResult::Failed(e) => ("failed", None, Some(e.as_str())),
-    };
-    tx.execute(
-        "insert into notification (id, store_id, channel, template, \"to\", status, provider_ref, error) values ($1, $2, $3, $4, $5, $6, $7, $8)",
-        &[&Uuid::now_v7(), &store, &channel.channel_id, &template, &address, &status, &provider_ref, &error],
-    )
-    .await?;
-    results.push(DeliveryResult {
-        channel: channel.channel_id.clone(),
-        to: address.to_string(),
-        ok: matches!(r, SendResult::Sent(_)),
-        error: error.map(String::from),
-        skipped: status == "skipped",
-    });
+    let mut suppressions: Option<Vec<(String, String)>> = None;
+    let mut rendered: Option<crate::render::EmailBody> = None;
+    for channel in &channels {
+        let address = if channel.is_email() { to_email } else { to_phone };
+        let Some(address) = address else { continue };
+        let r = match channel {
+            Channel::Email(cfg) => {
+                // withSuppressionGuard: the store's active suppressions, loaded once.
+                if suppressions.is_none() {
+                    suppressions = Some(active_suppressions(tx).await?);
+                }
+                let key = address.trim().to_lowercase();
+                let reason = if ALWAYS_SEND.contains(&template) { None } else { suppressions.as_ref().unwrap().iter().find(|(e, _)| *e == key).map(|(_, r)| r.clone()) };
+                match reason {
+                    Some(reason) => SendResult::Failed(suppressed_error(&reason)),
+                    None => {
+                        if rendered.is_none() {
+                            rendered = Some(deps.render.email(&sid, template, &full).await?);
+                        }
+                        let body = rendered.as_ref().unwrap();
+                        ses::send(deps.http, cfg, address, &body.subject, &body.text, &body.html, &[]).await
+                    }
+                }
+            }
+            Channel::Whatsapp(w) => match whatsapp_to(address) {
+                None => SendResult::Failed("recipient has no phone".into()),
+                Some(to) => {
+                    let body = deps.render.whatsapp_body(template, &full, address, &to, w.use_text_messages, &w.template_language).await?;
+                    graph_post(deps.http, w, body).await
+                }
+            },
+        };
+        let (status, provider_ref, error) = match &r {
+            SendResult::Sent(id) => ("sent", Some(id.as_str()), None),
+            SendResult::Failed(e) if e.starts_with(SUPPRESSED_PREFIX) => ("skipped", None, Some(e.as_str())),
+            SendResult::Failed(e) => ("failed", None, Some(e.as_str())),
+        };
+        let id = channel.id();
+        tx.execute(
+            "insert into notification (id, store_id, channel, template, \"to\", status, provider_ref, error) values ($1, $2, $3, $4, $5, $6, $7, $8)",
+            &[&Uuid::now_v7(), &store, &id, &template, &address, &status, &provider_ref, &error],
+        )
+        .await?;
+        results.push(DeliveryResult { channel: id.to_string(), to: address.to_string(), ok: matches!(r, SendResult::Sent(_)), error: error.map(String::from), skipped: status == "skipped" });
+    }
     Ok(results)
+}
+
+/// `activeSuppressions(tx)`: address (lower case) and reason, for the store in the transaction.
+async fn active_suppressions(tx: &Transaction<'_>) -> anyhow::Result<Vec<(String, String)>> {
+    Ok(tx.query("select email, reason::text from email_suppression where cleared_at is null", &[]).await?.iter().map(|r| (r.get(0), r.get(1))).collect())
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct WhatsappConfig {
+    pub phone_number_id: String,
+    pub access_token: String,
+    pub template_language: String,
+    pub use_text_messages: bool,
+}
+
+#[derive(Debug, Clone)]
+pub enum Channel {
+    Email(SesConfig),
+    Whatsapp(WhatsappConfig),
+}
+
+impl Channel {
+    fn is_email(&self) -> bool {
+        matches!(self, Channel::Email(_))
+    }
+    fn id(&self) -> &str {
+        match self {
+            Channel::Email(c) => &c.channel_id,
+            Channel::Whatsapp(_) => "whatsapp",
+        }
+    }
+}
+
+fn email_ok(s: &str) -> bool {
+    regex::Regex::new(r"^[^\s@]+@[^\s@]+\.[^\s@]+$").unwrap().is_match(s)
+}
+
+/// `sesFactory.validateConfig` + `forStore(storeId)`.
+pub fn ses_config(raw: &Map<String, Json>, store: &str) -> Option<SesConfig> {
+    let get = |k: &str| raw.get(k).and_then(Json::as_str).filter(|s| !s.is_empty()).map(String::from);
+    let (region, key, secret, from) = (get("region")?, get("accessKeyId")?, get("secretAccessKey")?, get("fromEmail")?);
+    if !email_ok(&from) {
+        return None;
+    }
+    let trimmed = |k: &str| get(k).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    let set = trimmed("configurationSetName");
+    let topic = trimmed("eventsTopicArn");
+    if set.as_deref().is_some_and(|s| !regex::Regex::new(r"^[A-Za-z0-9_-]{1,64}$").unwrap().is_match(s)) {
+        return None;
+    }
+    if topic.as_deref().is_some_and(|t| !regex::Regex::new(r"^arn:aws:sns:[a-z]{2}(-[a-z]+)+-\d:\d{12}:[A-Za-z0-9_-]{1,256}$").unwrap().is_match(t)) {
+        return None;
+    }
+    if topic.is_some() && set.is_none() {
+        return None;
+    }
+    Some(SesConfig {
+        region,
+        access_key_id: key,
+        secret_access_key: secret,
+        from_email: from,
+        from_name: get("fromName"),
+        reply_to: None,
+        configuration_set: set,
+        tags: vec![("store-id".into(), store.into())],
+        channel_id: "ses".into(),
+    })
+}
+
+/// `whatsappFactory.validateConfig`.
+pub fn whatsapp_config(raw: &Map<String, Json>) -> Option<WhatsappConfig> {
+    let get = |k: &str| raw.get(k).and_then(Json::as_str).filter(|s| !s.is_empty());
+    let id = get("phoneNumberId")?;
+    if !id.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let token = get("accessToken")?;
+    Some(WhatsappConfig {
+        phone_number_id: id.into(),
+        access_token: token.into(),
+        template_language: get("templateLanguage").map(str::trim).filter(|s| !s.is_empty()).unwrap_or("en").into(),
+        use_text_messages: get("useTextMessages") == Some("true"),
+    })
+}
+
+/// `storeNotificationChannels` for the ported channel apps.
+async fn store_channels(tx: &Transaction<'_>, store: Uuid, store_name: &str, notifications: Option<&Json>, contact: Option<String>) -> anyhow::Result<Vec<Channel>> {
+    let parsed = parse_settings(notifications);
+    let providers = match parsed {
+        Some(_) => notifications.and_then(|n| n.get("providers")).and_then(Json::as_object).cloned().unwrap_or_default(),
+        None => Map::new(),
+    };
+    let enabled = parsed.map(|p| p.0).unwrap_or_default();
+    let keyring = crate::secrets::keyring_from_env();
+    let sid = store.to_string();
+    // decryptProviderSettings opens every stored secret (not only enabled ones); one that no key
+    // opens fails the whole send, as in TS.
+    let mut decrypted: Map<String, Json> = Map::new();
+    for (id, cfg) in &providers {
+        let mut out = Map::new();
+        for (k, v) in cfg.as_object().into_iter().flatten() {
+            let v = v.as_str().unwrap_or_default();
+            let v = if crate::secrets::is_encrypted(v) { crate::secrets::decrypt(v, &keyring)? } else { v.to_string() };
+            out.insert(k.clone(), json!(v));
+        }
+        decrypted.insert(id.clone(), Json::Object(out));
+    }
+    let empty = Map::new();
+    let mut channels = Vec::new();
+    for id in &enabled {
+        let cfg = decrypted.get(id).and_then(Json::as_object).unwrap_or(&empty);
+        match id.as_str() {
+            "ses" => channels.extend(ses_config(cfg, &sid).map(Channel::Email)),
+            "whatsapp" => channels.extend(whatsapp_config(cfg).map(Channel::Whatsapp)),
+            "log" | "log_sms" => anyhow::bail!("store uses the development log channel {id}; not ported to worker-rs"),
+            // An id no factory knows: resolveNotificationChannels drops it.
+            _ => {}
+        }
+    }
+    let owns_email = channels.iter().any(Channel::is_email);
+    match ses::platform_ses(&sid)? {
+        Some(platform) => {
+            if !owns_email {
+                let sender = tx
+                    .query_opt("select display_name, email, domain, status from sender_email limit 1", &[])
+                    .await?
+                    .map(|r| (r.get::<_, Option<String>>(0), r.get::<_, String>(1), r.get::<_, String>(2), r.get::<_, String>(3)));
+                channels.push(Channel::Email(choose_sender(platform, store_name, sender, contact)));
+            }
+        }
+        None => {
+            let env = std::env::var("NODE_ENV").unwrap_or_default();
+            if !owns_email && env != "production" && env != "test" {
+                anyhow::bail!("no platform email account and the development log channel is not ported");
+            }
+        }
+    }
+    Ok(channels)
+}
+
+/// `whatsappTo`: the full number with its country code, digits only.
+pub fn whatsapp_to(phone: &str) -> Option<String> {
+    let raw = phone.trim();
+    let digits: String = raw.chars().filter(char::is_ascii_digit).collect();
+    if digits.is_empty() {
+        return None;
+    }
+    if raw.starts_with('+') {
+        return Some(digits);
+    }
+    let indian = (digits.len() == 10 && matches!(digits.as_bytes()[0], b'6'..=b'9')) || (digits.len() == 11 && digits.starts_with('0') && matches!(digits.as_bytes()[1], b'6'..=b'9'));
+    if indian {
+        return Some(format!("91{}", &digits[digits.len() - 10..]));
+    }
+    Some(digits)
+}
+
+/// `WhatsappChannel.post`: one Graph call; the body is the exact `JSON.stringify` of the payload.
+async fn graph_post(http: &reqwest::Client, w: &WhatsappConfig, body: String) -> SendResult {
+    let base = std::env::var("WHATSAPP_GRAPH_URL").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "https://graph.facebook.com/v26.0".into());
+    let url = format!("{}/{}/messages", base.trim_end_matches('/'), w.phone_number_id);
+    let res = http
+        .post(url)
+        .header("authorization", format!("Bearer {}", w.access_token))
+        .header("content-type", "application/json")
+        .timeout(std::time::Duration::from_secs(15))
+        .body(body)
+        .send()
+        .await;
+    let res = match res {
+        Ok(r) => r,
+        Err(e) => return SendResult::Failed(e.to_string()),
+    };
+    let status = res.status().as_u16();
+    let parsed: Json = res.json().await.unwrap_or(json!({}));
+    if !(200..300).contains(&status) {
+        return SendResult::Failed(parsed.pointer("/error/message").and_then(Json::as_str).map(String::from).unwrap_or_else(|| format!("HTTP {status}")));
+    }
+    match parsed.pointer("/messages/0/id").and_then(Json::as_str) {
+        Some(id) if !id.is_empty() => SendResult::Sent(id.into()),
+        _ => SendResult::Failed("no message id in response".into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn whatsapp_numbers_like_ts() {
+        assert_eq!(whatsapp_to("9876543210").as_deref(), Some("919876543210"));
+        assert_eq!(whatsapp_to("09876543210").as_deref(), Some("919876543210"));
+        assert_eq!(whatsapp_to("+44 7700 900123").as_deref(), Some("447700900123"));
+        assert_eq!(whatsapp_to("12345").as_deref(), Some("12345"));
+        assert_eq!(whatsapp_to(" abc "), None);
+    }
+
+    #[test]
+    fn ses_config_like_factory() {
+        let m = |v: Json| v.as_object().unwrap().clone();
+        let ok = m(json!({"region":"eu-west-1","accessKeyId":"A","secretAccessKey":"S","fromEmail":"a@b.in","configurationSetName":" set-1 "}));
+        assert_eq!(ses_config(&ok, "s").unwrap().configuration_set.as_deref(), Some("set-1"));
+        assert!(ses_config(&m(json!({"region":"r","accessKeyId":"A","secretAccessKey":"S","fromEmail":"nope"})), "s").is_none());
+        assert!(ses_config(&m(json!({"region":"r","accessKeyId":"A","secretAccessKey":"S","fromEmail":"a@b.in","eventsTopicArn":"arn:aws:sns:ap-south-1:123456789012:t"})), "s").is_none());
+        assert!(whatsapp_config(&m(json!({"phoneNumberId":"12a","accessToken":"t"}))).is_none());
+        assert_eq!(whatsapp_config(&m(json!({"phoneNumberId":"12","accessToken":"t","useTextMessages":"true"}))).unwrap().template_language, "en");
+    }
 }

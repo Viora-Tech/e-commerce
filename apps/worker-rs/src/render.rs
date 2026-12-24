@@ -107,6 +107,15 @@ impl Renderer {
         Ok(out.get("payload").cloned().unwrap_or(Json::Null))
     }
 
+    /// `JSON.stringify(buildPayload(config, { to: { phone }, template, data }, to))`: the exact
+    /// body `WhatsappChannel.send` posts.
+    pub async fn whatsapp_body(&self, template: &str, data: &Json, phone: &str, to: &str, use_text: bool, language: &str) -> anyhow::Result<String> {
+        let out = self
+            .call(json!({ "op": "whatsapp", "template": template, "data": data, "phone": phone, "to": to, "useTextMessages": use_text, "templateLanguage": language }))
+            .await?;
+        Ok(out.get("body").and_then(Json::as_str).unwrap_or("").to_string())
+    }
+
     /// Messages a merchant can switch off (`messageSwitchable`).
     pub async fn switchable(&self) -> anyhow::Result<Vec<String>> {
         let out = self.call(json!({ "op": "switchable" })).await?;

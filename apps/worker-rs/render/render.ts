@@ -8,7 +8,7 @@
  * A long-lived child process of worker-rs (src/render.rs): one JSON request per line on stdin,
  * one JSON answer per line on stdout, matched by `id`. Requests:
  *   { id, op: 'email', storeId, template, data }    -> { id, ok, subject, html, text }
- *   { id, op: 'whatsapp', template, data, to, useTextMessages?, templateLanguage? } -> { id, ok, payload }
+ *   { id, op: 'whatsapp', template, data, to, phone?, useTextMessages?, templateLanguage? } -> { id, ok, payload, body }
  *   { id, op: 'switchable' }                         -> { id, ok, templates } (messages a store can switch off)
  * An error answers { id, ok: false, error }. Reads DATABASE_URL (the store's look and designs).
  */
@@ -33,6 +33,7 @@ type Request = {
   template?: TemplateId
   data?: TemplateData
   to?: string
+  phone?: string
   useTextMessages?: boolean
   templateLanguage?: string
 }
@@ -68,8 +69,10 @@ async function answer(req: Request): Promise<Record<string, unknown>> {
       useTextMessages: req.useTextMessages ?? false,
       templateLanguage: req.templateLanguage ?? 'en',
     } as Parameters<typeof buildPayload>[0]
-    const message = { to: { phone: req.to }, template: req.template, data: req.data }
-    return { ok: true, payload: buildPayload(config, message as never, req.to ?? '') }
+    const message = { to: { phone: req.phone ?? req.to }, template: req.template, data: req.data }
+    const payload = buildPayload(config, message as never, req.to ?? '')
+    // `body` is the exact string WhatsappChannel posts (JSON.stringify), so Rust sends the same bytes.
+    return { ok: true, payload, body: JSON.stringify(payload) }
   }
   throw new Error(`unknown op ${String(req.op)}`)
 }

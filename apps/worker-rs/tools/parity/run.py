@@ -66,6 +66,7 @@ def insert(table, rows):
 
 
 S1, S2, S3, S4 = u("store-1"), u("store-2"), u("store-3"), u("store-4")
+S5, S6, S7 = u("store-5"), u("store-6"), u("store-7")
 WF, VER = u("wf"), u("ver")
 
 
@@ -215,6 +216,7 @@ def fixtures():
     sql.append(affiliate_fixtures())
     sql.append(emails_stopped_fixtures())
     sql.append(deliver_fixtures())
+    sql.append(channel_fixtures())
     # Fixtures skip foreign keys and triggers (replica role) so each table can be seeded alone.
     return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
 
@@ -346,6 +348,44 @@ def deliver_fixtures():
     ])
 
 
+SETTINGS_SECRET = "x" * 32
+OWN_SES = {"region": "eu-west-1", "key": "AKIAWRSOWNSTORE00000", "secret": "wrs-own-store-secret-not-real"}
+
+
+def encrypt(values):
+    """Secrets as the admin stores them (encryptSecret under SETTINGS_SECRET, v2 blobs)."""
+    code = "const { encryptSecret: e } = await import('./packages/core/src/secrets.ts'); console.log(JSON.stringify(%s.map((v) => e(v, %s))))" % (json.dumps(values), json.dumps(SETTINGS_SECRET))
+    r = subprocess.run([shutil.which("bun") or "bun", "-e", code], cwd=ROOT, capture_output=True)
+    if r.returncode:
+        raise SystemExit(f"encrypt failed: {r.stderr.decode()[-800:]}")
+    return json.loads(r.stdout.decode().strip().splitlines()[-1])
+
+
+def channel_fixtures():
+    """Stores with channel apps of their own (store.notifications, secrets encrypted):
+    S5: its own Amazon SES (configuration set, encrypted secret key) then WhatsApp templates in en_US;
+    one suppressed address. S6: WhatsApp in test mode (plain text) and no email app (the platform
+    sender is added after it). S7: an SES app whose settings fail validateConfig (dropped), WhatsApp
+    with an unknown app id before it (dropped), and an old encrypted secret on a disabled app."""
+    secret, token5, token6, token7, old = encrypt([OWN_SES["secret"], "wa-token-five", "wa-token-six", "wa-token-seven", "old-value"])
+    s5 = {"enabled": ["ses", "whatsapp"], "providers": {
+        "ses": {"region": OWN_SES["region"], "accessKeyId": OWN_SES["key"], "secretAccessKey": secret, "fromEmail": "orders@five.test", "fromName": "Five Store", "configurationSetName": " five-events "},
+        "whatsapp": {"phoneNumberId": "5550001", "accessToken": token5, "templateLanguage": "en_US", "useTextMessages": "false"}}}
+    s6 = {"enabled": ["whatsapp"], "providers": {"whatsapp": {"phoneNumberId": "5550002", "accessToken": token6, "useTextMessages": "true"}}}
+    s7 = {"enabled": ["sms-gateway", "ses", "whatsapp"], "providers": {
+        "ses": {"region": "ap-south-1", "accessKeyId": "AK", "secretAccessKey": "plain", "fromEmail": "not-an-email"},
+        "whatsapp": {"phoneNumberId": "5550003", "accessToken": token7},
+        "old-app": {"apiKey": old}}}
+    return "\n".join([
+        insert("store", [
+            {"id": S5, "slug": "wrs-five", "name": "WRS Five", "notifications": s5},
+            {"id": S6, "slug": "wrs-six", "name": "WRS Six", "notifications": s6, "contact_email": "six@wrs.test"},
+            {"id": S7, "slug": "wrs-seven", "name": "WRS Seven", "notifications": s7},
+        ]),
+        insert("email_suppression", [{"id": u("sup-5"), "store_id": S5, "email": "bounced5@wrs.test", "reason": "complaint"}]),
+    ])
+
+
 # Message deliveries: (store, template, recipient, sample data from TS's sampleTemplateDataByTemplate).
 DELIVER = {
     "deliver:d1:order_placed": (S1, {"email": "buyer@wrs.test"}),
@@ -355,6 +395,14 @@ DELIVER = {
     "deliver:d5:order_placed": (S4, {"email": "fail-me@wrs.test"}),
     "deliver:d6:order_placed": (S1, {"phone": "9876543210"}),
     "deliver:d7:login_code": (S1, {"email": "bounced@wrs.test"}),
+    # Store-owned channels.
+    "deliver:d8:order_placed": (S5, {"email": "buyer5@wrs.test", "phone": "9876500001"}),
+    "deliver:d9:order_shipped": (S5, {"email": "bounced5@wrs.test", "phone": "+44 7700 900123"}),
+    "deliver:d10:login_code": (S5, {"email": "fail-own@wrs.test", "phone": "09876500002"}),
+    "deliver:d11:review_request": (S5, {"phone": "not a phone"}),
+    "deliver:d12:order_shipped": (S6, {"email": "buyer6@wrs.test", "phone": "9876500003"}),
+    "deliver:d13:order_placed": (S7, {"email": "buyer7@wrs.test", "phone": "9876500000"}),
+    "deliver:d14:affiliate_update": (S6, {"phone": "9876500004"}),
 }
 NOTIFICATION_ROWS = ("notification", "select store_id, order_id, channel, template, \"to\", status, provider_ref, error, created_at from notification order by store_id, template, \"to\", status")
 
@@ -385,10 +433,13 @@ def sigv4_ok(req):
     canonical = "\n".join([req["method"], path, canon_q, headers, signed, payload])
     scope = f"{date}/{region}/{service}/aws4_request"
     to_sign = "\n".join(["AWS4-HMAC-SHA256", req["headers"]["x-amz-date"], scope, hashlib.sha256(canonical.encode()).hexdigest()])
-    k = ("AWS4" + SES["secret"]).encode()
+    secrets = {SES["key"]: SES["secret"], OWN_SES["key"]: OWN_SES["secret"]}
+    if key not in secrets:
+        return False
+    k = ("AWS4" + secrets[key]).encode()
     for part in (date, region, service, "aws4_request"):
         k = hm.new(k, part.encode(), hashlib.sha256).digest()
-    return key == SES["key"] and hm.new(k, to_sign.encode(), hashlib.sha256).hexdigest() == sig
+    return hm.new(k, to_sign.encode(), hashlib.sha256).hexdigest() == sig
 
 
 INDEXNOW_KEY = "0123456789abcdef0123456789abcdef"
@@ -445,6 +496,20 @@ class Fake:
                     self.send_header("content-type", "application/json")
                     if status != 200:
                         self.send_header("x-amzn-errortype", "MessageRejected")
+                    self.send_header("content-length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
+                if self.path.startswith("/graph/"):
+                    # Fake Graph API: numbers ending 0000 are refused like Meta does, else a message id.
+                    to = json.loads(body).get("to", "")
+                    if to.endswith("0000"):
+                        out, status = {"error": {"message": "(#131026) Message undeliverable", "code": 131026}}, 400
+                    else:
+                        out, status = {"messaging_product": "whatsapp", "messages": [{"id": "wamid." + to}]}, 200
+                    data = json.dumps(out).encode()
+                    self.send_response(status)
+                    self.send_header("content-type", "application/json")
                     self.send_header("content-length", str(len(data)))
                     self.end_headers()
                     self.wfile.write(data)
@@ -551,6 +616,10 @@ def main():
         # recorded path shows where TS would have sent it.
         env["INDEXNOW_ENDPOINT"] = f"{fake.url}?u={INDEXNOW_REAL}"
         env["FAKE_HTTP"] = fake.url
+        env["FAKE_HTTP_BASE"] = fake.base
+        env["WHATSAPP_GRAPH_URL"] = f"{fake.base}/graph/v26.0"
+        env["SETTINGS_SECRET"] = SETTINGS_SECRET
+        env.pop("SETTINGS_SECRET_PREVIOUS", None)
         # Platform email through the fake SES (test keys, never AWS). TS gets the endpoint through
         # its SES client seam, Rust through SES_ENDPOINT.
         env.update({"SENDER_EMAIL_PROVIDER": "ses", "SENDER_EMAIL_FALLBACK": "none", "SES_REGION": SES["region"],
@@ -614,12 +683,13 @@ def main():
             same_out = ts_redis == rs_redis
             changed.append(f"redis {json.dumps(ts_redis)} {'same' if same_out else 'DIFFERENT: ' + json.dumps(rs_redis)}")
         if sweep in OUTGOING:
-            signed = [r for r in ts_sent + rs_sent if "authorization" in r["headers"]]
+            signed = [r for r in ts_sent + rs_sent if "x-amz-date" in r["headers"]]
             if signed:
                 good = sum(1 for r in signed if sigv4_ok(r))
                 changed.append(f"SigV4 valid {good}/{len(signed)}")
                 same_out = same_out and good == len(signed)
-            strip = lambda rs: [{k: v for k, v in r.items() if k != "headers"} for r in rs]
+            # Headers are not compared (the SDK adds its own), except the bearer token of unsigned calls.
+            strip = lambda rs: [{**{k: v for k, v in r.items() if k != "headers"}, **({} if "x-amz-date" in r["headers"] else {"auth": r["headers"].get("authorization")})} for r in rs]
             ts_sent, rs_sent = strip(ts_sent), strip(rs_sent)
             same_sent = ts_sent == rs_sent
             same_out = same_out and same_sent

@@ -16,6 +16,7 @@ mod jobs;
 mod ses;
 mod render;
 mod deliver;
+mod secrets;
 
 use bull::{Job, JobError, Processor, Worker, WorkerOpts};
 use futures_util::FutureExt;
