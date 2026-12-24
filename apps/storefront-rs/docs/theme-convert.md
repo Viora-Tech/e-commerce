@@ -16,7 +16,6 @@ Code: `src/theme_convert/`. It reuses our Liquid lexer (`liquid::lexer`) and exp
 | `schema.rs` | `{% schema %}` → front matter |
 | `convert.rs` | Every section and snippet of a theme; which parts a section uses; snippet leaks; `size`/`first`/`last` |
 | `check.rs` | Both renders of one case, variations, first difference |
-| `jenv.rs` | What the check adds to the engine until the engine has it (see "Asks of the engine") |
 | `pagectx.rs` | A real page's globals, runtime and data, as `pages/render/mod.rs` builds them |
 | `run.rs` | The CLI and report |
 
@@ -48,14 +47,16 @@ outputs are saved to `<out>/diffs/<section>.{liquid,jinja}.html` with the conver
 | `forloop.index/index0/first/last/length/rindex/rindex0` | `loop.index/index0/first/last/length/revindex/revindex0` |
 | `(1..n)` | `range(1, n + 1)` |
 | `render 'card', product: p` | `{% with product=p %}{% include "card" %}{% endwith %}` |
-| a snippet reading a caller variable not passed to it | that name passed as `undefined` (what Liquid's `render` shows it) |
+| a snippet reading a caller variable not passed to it | that name passed as `undefined` (what Liquid's `render` shows it); a page global the caller has a variable for (`product`, `collection`, …) is passed as `product=globals.product` (the page's value) |
 | `render 'x' for list as item` | `{% for item in list %}…include…{% endfor %}` |
 | `{% form 'product', product, id: f %}` | `{% call(form) shopify_form("product", product, id=f) %}…{% endcall %}` |
+| `{% paginate list by 12 %}` | `{% with paginate = shopify_paginate(list, 12) %}…{% endwith %}` (a size that is not a number counts as 12, as in the Liquid engine) |
 | `{% style %}` / `{% stylesheet %}` / `{% javascript %}` | literal `<style data-shopify>` / `<style>` / `<script>` |
 | `{% comment %}`, `{% doc %}`, `{% # %}` | `{# … #}` |
 | `{% raw %}` | `{% raw %}` |
 | `x \| default: y` | `(x or y)` for text; `(x if x is number or x else y)` when x may be 0 |
 | `x \| escape` at the end | dropped (autoescape prints the same bytes) |
+| `x \| escape` anywhere else, of HTML, or in an `assign` | `x \| html_escape` (Liquid's escape; the result prints as it is, `replace` keeps its `<em>`) |
 | text printed raw by Liquid | `\| safe` (not needed after HTML filters: money, image_tag, json, …) |
 | `'key' \| t` | `t("key")` |
 | `x \| slice: 1, 2`, `x \| map: 'k'`, `x \| sort: 'k'`, `x \| join` | `x[1:3]`, `x \| map(attribute="k")`, `x \| sort(attribute="k", case_sensitive=true)`, `x \| join(" ")` |
@@ -70,10 +71,8 @@ goes in a `# shopify: {…}` comment, so nothing is lost.
 
 ### Stays Liquid, with a reason code
 
-`tag:paginate`, `tag:content_for`, `tag:<other>` (tablerow, increment, cycle, section, …),
-`render-dynamic-name`, `escape-mid-chain` (`| escape | replace` — MiniJinja's escape makes HTML
-that `replace` then escapes again), `assign-escape`, `escape-of-html`,
-`part-reads-caller-variable:<part>:<name>` (the name is also a page global, so it cannot be hidden),
+`tag:content_for`, `tag:<other>` (tablerow, increment, cycle, section, …),
+`render-dynamic-name`, `part-reads-caller-variable:<part>:<name>` (through Liquid `include`),
 `reads-scope-property` / `part-reads-scope-property` (a bare `size`/`first`/`last`: LiquidJS reads
 it from the scope object), `block-setting-name` (a block setting called `type`, `id`, …),
 `forloop.<other>`, `for-offset-continue`, `default-with-options`, `unknown-filter:<x>`,
@@ -105,37 +104,41 @@ All three Shopify-style themes in the local DB are Waimers themes (Glide family)
 
 | Theme | Sections converted | Parts converted | Cases compared |
 |---|---|---|---|
-| Glide (imported) — live theme | **87 / 112 (77.7%)** | 60 / 61 | 1,326, all byte-equal |
-| Waimers native v2 | 87 / 112 (77.7%) | 70 / 71 | all byte-equal |
-| Live copy (Zero Drift) | 87 / 112 (77.7%) | 70 / 71 | all byte-equal |
+| Glide (imported) — live theme | **103 / 112 (92.0%)** | 61 / 61 | 1,573, all byte-equal |
+| Waimers native v2 | 103 / 112 (92.0%) | 71 / 71 | all byte-equal |
+| Live copy (Zero Drift) | 103 / 112 (92.0%) | 71 / 71 | all byte-equal |
 
-A whole theme takes about 6 seconds (debug build).
+A whole theme takes about 4 seconds (debug build). The first run was 87 / 112; `paginate`,
+`escape` anywhere (`html_escape`), snippets reading page globals (`globals.x`) and the engine
+items below won back 16 sections.
 
-Why the other 25 sections stay Liquid (Glide):
+Why the other 9 sections stay Liquid (Glide):
 
 | Reason | Sections |
 |---|---|
-| `tag:paginate` (collection, search, blog, article, addresses, list-collections, hall-of-fame) | 7 |
-| `escape-mid-chain` (`\| escape \| replace: '[', '<em>'` headings) | 5 |
-| `escape-of-html` (header, main-product via stock-bar) | 2 |
-| `assign-escape` (customer account pages) | 2 |
-| `part-reads-caller-variable:product-card:collection` | 2 |
-| `render-dynamic-name` (apps, product-reviews) | 2 |
+| `render-dynamic-name` (apps, product-reviews, reviews: `{% render block %}` app blocks) | 3 |
 | `tag:content_for` (custom-section, product-tabs) | 2 |
+| `blank-or-empty-value` (drops-teaser, roadmap-timeline) | 2 |
 | `part-reads-scope-property:social-links:size` (footer) | 1 |
-| `blank-or-empty-value`, `block-setting-name:type` | 1 each |
+| `block-setting-name:type` (shop-the-look) | 1 |
 
-75 of the 87 converted files have front matter the parser does not accept yet, nearly all Shopify
-setting types (`color_scheme` 71, `url` 44, `font_picker`, `product_list`, `inline_richtext`, ...).
-They still render the same, because a converted section's settings are typed from the `.liquid`
-file's `{% schema %}`. They will load cleanly once the format knows those types.
+Every converted file's front matter now parses with no problems: the format accepts Shopify's
+setting types (`color_scheme`, `url`, `font_picker`, `product_list`, `inline_richtext`, …, see
+`docs/theme-format.md`), and `@app` blocks are kept as a `# shopify: {"type":"@app"}` note.
 
-## Asks of the engine (`src/jinja`, the check adds these in `jenv.rs` until then)
+## What the engine has for converted files (`src/jinja/shopify.rs`)
 
-1. Print `true`/`false` (today `True`), print nothing for nil through `| safe` (today `None`).
-2. `split` like Liquid: trailing empty items dropped, `"" | split(",")` is empty (48 Glide sections depend on it, mostly through their parts).
+The check runs on the real engine, nothing added on the side:
+
+1. Values print as Liquid prints them: `true`/`false`, nothing for nil (also through `| safe`).
+2. `split` like Liquid: trailing empty items dropped, `"" | split(",")` is empty.
 3. `shopify_form(kind, object, attrs…)` called with `{% call(form) %}`, like Liquid's `{% form %}`.
-4. The CSP nonce after every `<script` of a converted file (as `nonce_theme_scripts` does for Liquid).
+4. The CSP nonce after every `<script` of a `.section` / `.part` (`script_nonce()`), written when
+   the theme is built, as `nonce_theme_scripts` does for Liquid.
+5. `shopify_paginate`, `html_escape`, `replace` with Liquid's meaning (plain-text arguments, safe
+   text stays safe), and `globals.x` (the page's value of a global).
+6. Converted sections read `{{ closest.product }}` settings like the Liquid path
+   (`PageRender::section_object_filled`).
 
 ## Worker job (design; not wired)
 

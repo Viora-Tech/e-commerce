@@ -255,7 +255,7 @@ async fn run_in(tx: &Tx<'_>, client: &deadpool_postgres::Client, store: Uuid, th
             "equal": out.map(|o| o.equal),
             "skipped_liquid_failed": out.map(|o| o.skipped),
             "first_diff": out.and_then(|o| o.first_diff.clone()),
-            "front_matter_problems": s.front_matter_problems.len(),
+            "front_matter_problems": s.front_matter_problems,
             "relaid_texts": s.conv.relaid,
         }));
     }

@@ -24,7 +24,7 @@ fn by_re() -> &'static Regex {
 }
 
 /// JavaScript `Number(s) || 12`.
-fn page_size(s: Option<&str>) -> f64 {
+pub fn page_size(s: Option<&str>) -> f64 {
     let n = s.map(str_to_number).unwrap_or(f64::NAN);
     if n == 0.0 || n.is_nan() {
         12.0
@@ -33,35 +33,41 @@ fn page_size(s: Option<&str>) -> f64 {
     }
 }
 
+/// The `paginate` object for `list` in pages of `size` (also the section engine's
+/// `shopify_paginate`).
+pub fn paginate_object(value: &Value, size: f64) -> Value {
+    let items = match value {
+        Value::Array(a) => a.len() as f64,
+        _ => 0.0,
+    };
+    let pages = (items / size).ceil().max(1.0);
+    let mut p = Obj::new();
+    p.insert("current_page", Value::Num(1.0));
+    p.insert("current_offset", Value::Num(0.0));
+    p.insert("items", Value::Num(items));
+    p.insert("page_size", Value::Num(size));
+    p.insert("pages", Value::Num(pages));
+    p.insert("parts", Value::from(Vec::<Value>::new()));
+    let next = if pages > 1.0 {
+        let mut n = Obj::new();
+        n.insert("title", Value::from("Next"));
+        n.insert("url", Value::from("?page=2"));
+        n.insert("is_link", Value::Bool(true));
+        Value::from(n)
+    } else {
+        Value::Null
+    };
+    p.insert("next", next);
+    p.insert("previous", Value::Null);
+    p.insert("page_param", Value::from("page"));
+    Value::from(p)
+}
+
 impl TagNode for Paginate {
     fn render(&self, ctx: &mut Context, out: &mut Emitter) -> Result<()> {
         let value = self.list.eval(ctx)?;
-        let items = match &value {
-            Value::Array(a) => a.len() as f64,
-            _ => 0.0,
-        };
-        let pages = (items / self.size).ceil().max(1.0);
-        let mut p = Obj::new();
-        p.insert("current_page", Value::Num(1.0));
-        p.insert("current_offset", Value::Num(0.0));
-        p.insert("items", Value::Num(items));
-        p.insert("page_size", Value::Num(self.size));
-        p.insert("pages", Value::Num(pages));
-        p.insert("parts", Value::from(Vec::<Value>::new()));
-        let next = if pages > 1.0 {
-            let mut n = Obj::new();
-            n.insert("title", Value::from("Next"));
-            n.insert("url", Value::from("?page=2"));
-            n.insert("is_link", Value::Bool(true));
-            Value::from(n)
-        } else {
-            Value::Null
-        };
-        p.insert("next", next);
-        p.insert("previous", Value::Null);
-        p.insert("page_param", Value::from("page"));
         let mut scope = Obj::new();
-        scope.insert("paginate", Value::from(p));
+        scope.insert("paginate", paginate_object(&value, self.size));
         ctx.push(scope);
         let inner = render_to_string(&self.body, ctx);
         ctx.pop();

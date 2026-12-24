@@ -47,8 +47,9 @@ fn raw(bundle: &ThemeBundle, path: &str) -> Option<String> {
 }
 
 /// Names every page has (`page_globals` + `resource_globals`): a snippet sees these under
-/// `render` too, so they are never hidden from it.
-const GLOBALS: [&str; 34] = [
+/// `render` too, so where the caller has a variable of that name the snippet gets
+/// `name=globals.name` (the page's value) instead of `undefined`.
+pub const GLOBALS: [&str; 34] = [
     "shop", "settings", "cart", "customer", "request", "routes", "linklists", "localization", "template", "product", "collection", "page",
     "blog", "article", "blogs", "collections", "pages", "all_products", "images", "search", "current_tags", "current_page", "canonical_url",
     "page_title", "page_description", "content_for_header", "content_for_layout", "powered_by_link", "handle", "recommendations",
@@ -167,7 +168,7 @@ fn collect_hide(parts: &BTreeMap<String, FileOut>, caller: &str, includes: &[Inc
         let Some(p) = parts.get(&inc.name) else { continue };
         if !inc.shares {
             for f in &p.conv.free {
-                if visible.contains(f) && !inc.params.contains(f) && !GLOBALS.contains(&f.as_str()) {
+                if visible.contains(f) && !inc.params.contains(f) {
                     hide.entry(caller.to_string()).or_default().entry(inc.name.clone()).or_default().insert(f.clone());
                 }
             }

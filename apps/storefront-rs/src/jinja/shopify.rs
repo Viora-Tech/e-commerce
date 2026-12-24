@@ -6,7 +6,10 @@
 //! - `script_nonce()`: the page's CSP nonce attribute. `nonce_scripts` writes it after every
 //!   `<script` of a `.section` / `.part` when the theme is built, as `nonce_theme_scripts` does
 //!   for Liquid files;
+//! - `{% with paginate = shopify_paginate(list, 12) %}`: Liquid's `{% paginate list by 12 %}`;
+//! - `html_escape`: Liquid's `escape` (escapes even safe text; the result is safe);
 //! - `split` like Liquid: trailing empty items dropped, `"" | split(",")` is empty;
+//! - `replace` like Liquid: its arguments are plain text; safe text stays safe;
 //! - `safe` prints like Liquid too (`true`, nothing for nil).
 
 use super::env::{RenderRt, RT_KEY};
@@ -170,7 +173,8 @@ impl Object for FormFn {
     }
 }
 
-/// Adds `shopify_form`, `script_nonce`, Liquid's `split` and a Liquid-printing `safe`.
+/// Adds `shopify_form`, `script_nonce`, `shopify_paginate`, `html_escape`, Liquid's `split` and
+/// `replace`, and a Liquid-printing `safe`.
 pub fn register(env: &mut Environment<'static>) {
     env.add_global("shopify_form", Value::from_object(FormFn));
     env.add_function("script_nonce", |state: &State| -> Value {
@@ -197,6 +201,30 @@ pub fn register(env: &mut Environment<'static>) {
             items.pop();
         }
         Value::from(items)
+    });
+    // `{% with paginate = shopify_paginate(collection.products, 12) %}`: Liquid's
+    // `{% paginate collection.products by 12 %}` (the `paginate` object; the list is not cut).
+    env.add_function("shopify_paginate", |list: Value, size: Option<f64>| -> Value {
+        to_mj(&crate::liquid::tags::paginate::paginate_object(&from_mj(&list), size.unwrap_or(12.0)))
+    });
+    // Liquid's `escape`: always escapes, also text already marked safe, and the result is safe
+    // (later filters work on the escaped text, as in Liquid).
+    env.add_filter("html_escape", |state: &State, v: Value| -> Result<Value, Error> {
+        let out = super::env::apply_liquid(state, "escape", &v, &[])?;
+        Ok(Value::from_safe_string(out.as_str().unwrap_or("").to_string()))
+    });
+    // Liquid's `replace`: the arguments are plain text, never escaped; safe text stays safe
+    // (`x | html_escape | replace("[", "<em>")` keeps the `<em>`). `count` replaces that many.
+    env.add_filter("replace", |state: &State, v: Value, from: Value, to: Value, count: Option<usize>| -> Result<Value, Error> {
+        let text = |x: &Value| match x.as_str() {
+            Some(s) => s.to_string(),
+            None => stringify(&from_mj(x)),
+        };
+        let out = match count {
+            None => super::env::apply_liquid(state, "replace", &Value::from(text(&v)), &[from, to])?.as_str().unwrap_or("").to_string(),
+            Some(n) => text(&v).replacen(&text(&from), &text(&to), n),
+        };
+        Ok(if v.is_safe() { Value::from_safe_string(out) } else { Value::from(out) })
     });
     env.add_filter("safe", |v: Value| -> Value {
         if v.is_safe() {
@@ -264,6 +292,18 @@ mod tests {
         env.add_template("s", "{% set v = 1 %}{% with v=undefined %}{% include 'p' %}{% endwith %}|{% set ns = namespace() %}{% for i in [1,2] %}{% set ns.a = i %}{% endfor %}{{ ns.a }}").unwrap();
         let out = env.get_template("s").unwrap().render(minijinja::context! {}).unwrap();
         assert_eq!(out, "[]nil|2");
+    }
+
+    #[test]
+    fn escape_replace_and_paginate_like_liquid() {
+        let mut env = crate::jinja::env::base().clone();
+        env.add_template(
+            "e",
+            "{{ \"<b>[x]</b>\" | html_escape | replace(\"[\", \"<em>\") | replace(\"]\", \"</em>\") }}|{{ \"a<b\" | replace(\"<\", \"-\") }}|{{ \"<i>\" | safe | html_escape }}|{% with paginate = shopify_paginate([1, 2, 3], 2) %}{{ paginate.pages }} {{ paginate.next.url }}{% endwith %}",
+        )
+        .unwrap();
+        let out = env.get_template("e").unwrap().render(minijinja::context! {}).unwrap();
+        assert_eq!(out, "&lt;b&gt;<em>x</em>&lt;/b&gt;|a-b|&lt;i&gt;|2 ?page=2");
     }
 
     #[test]

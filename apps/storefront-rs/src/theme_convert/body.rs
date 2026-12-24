@@ -37,9 +37,9 @@ const STRING_FILTERS: [&str; 22] = [
 /// Filters whose output is a number: never holds `& < > " '`.
 const NUMBER_FILTERS: [&str; 12] = ["plus", "minus", "times", "divided_by", "modulo", "ceil", "floor", "abs", "at_least", "at_most", "size", "round"];
 
-const RESERVED: [&str; 23] = [
+const RESERVED: [&str; 24] = [
     "true", "false", "none", "True", "False", "None", "and", "or", "not", "in", "is", "if", "else", "loop", "self", "super", "caller", "varargs",
-    "kwargs", "namespace", "range", "t", "script_nonce",
+    "kwargs", "namespace", "range", "t", "script_nonce", "globals",
 ];
 
 /// Block keys that are not settings (a block setting with one of these names cannot be `block.x`).
@@ -540,15 +540,15 @@ impl<'a> Conv<'a> {
             numeric = NUMBER_FILTERS.contains(&name) || (name == "default" && was_numeric);
             match name {
                 "escape" | "h" => {
-                    if class == Class::Safe {
-                        return self.fail("escape-of-html");
+                    if last && class != Class::Safe {
+                        // The engine escapes what it prints: nothing to write.
+                        escaped = true;
+                    } else {
+                        // Liquid's `escape` (also of HTML); later filters work on the escaped
+                        // text and the result prints as it is.
+                        cur = format!("{cur} | html_escape");
+                        class = Class::Safe;
                     }
-                    if !last {
-                        // MiniJinja's `escape` gives HTML that later filters treat as HTML
-                        // (`replace` escapes its arguments), unlike Liquid's text.
-                        return self.fail("escape-mid-chain");
-                    }
-                    escaped = true;
                 }
                 "default" => {
                     if f.args.iter().any(|a| matches!(a, FilterArg::Named(..))) || f.args.len() != 1 {
@@ -832,10 +832,12 @@ impl<'a> Conv<'a> {
                     ("\"\"".to_string(), Class::Inert)
                 } else {
                     let (s, c, esc) = self.filtered(&fv)?;
+                    // Escaped now, printed as it is later (Liquid keeps the escaped text).
                     if esc {
-                        return self.fail("assign-escape");
+                        (format!("{} | html_escape", paren_if_or(&s)), Class::Safe)
+                    } else {
+                        (s, c)
                     }
-                    (s, c)
                 };
                 // Blocks taken from `section.blocks` stay blocks.
                 let root = val.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).next().unwrap_or("");
@@ -928,6 +930,7 @@ impl<'a> Conv<'a> {
             }
             "render" | "include" => self.render_tag(t),
             "form" => self.form_tag(t),
+            "paginate" => self.paginate_tag(t),
             other => self.fail(format!("tag:{other}")),
         }
     }
@@ -1056,7 +1059,8 @@ impl<'a> Conv<'a> {
         if tok.name == "render" {
             for n in self.cx.hide.get(&snippet).into_iter().flatten() {
                 if !params.contains(n) && with.as_ref().is_none_or(|w| &w.0 != n) {
-                    binds.push(format!("{n}=undefined"));
+                    // A page global the caller has a variable for: the snippet reads the page's.
+                    binds.push(if super::convert::GLOBALS.contains(&n.as_str()) { format!("{n}=globals.{n}") } else { format!("{n}=undefined") });
                     params.insert(n.clone());
                 }
             }
@@ -1138,6 +1142,34 @@ impl<'a> Conv<'a> {
             c.nodes(&t.branches[0].nodes)
         })?;
         self.push_tag(Kind::Block, "endcall".into(), Some(tok));
+        Ok(())
+    }
+
+    /// `{% paginate list by 12 %}` → `{% with paginate = shopify_paginate(list, 12) %}`. A size
+    /// that is not a plain number counts as 12, as in the Liquid engine.
+    fn paginate_tag(&mut self, t: &Tag) -> R<()> {
+        let tok = &t.tok;
+        let args = tok.args();
+        let (list_src, size) = match args.trim().split_once(" by ") {
+            Some((l, s)) => (l.trim().to_string(), crate::liquid::tags::paginate::page_size(s.split_whitespace().next())),
+            None => (args.trim().to_string(), 12.0),
+        };
+        let mut tk = crate::liquid::lexer::Tokenizer::from_str(&list_src);
+        let Ok(Some(list)) = tk.read_value() else { return self.fail("paginate-syntax") };
+        tk.skip_blank();
+        if tk.p < tk.n {
+            return self.fail("paginate-syntax");
+        }
+        let list = self.expr(&list)?.0;
+        self.push_tag(Kind::Block, format!("with paginate = shopify_paginate({list}, {})", num_to_string(size)), Some(tok));
+        self.scoped(|c| {
+            c.write("paginate");
+            if let Some(e) = c.events.last_mut() {
+                e.binding = true;
+            }
+            c.nodes(&t.branches[0].nodes)
+        })?;
+        self.push_tag(Kind::Block, "endwith".into(), Some(tok));
         Ok(())
     }
 

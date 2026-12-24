@@ -33,7 +33,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 /// The section's variables over the page's globals: locals first, then globals (`menus` is
-/// `linklists`), so the globals are never copied per section.
+/// `linklists`), so the globals are never copied per section. `globals` is the page's globals.
 struct Scope {
     locals: HashMap<String, Value>,
     globals: Arc<Obj>,
@@ -45,6 +45,24 @@ impl fmt::Debug for Scope {
     }
 }
 
+/// `globals.product`: the page's own value even where the section has a variable of that name
+/// (a converted Shopify snippet reads the page's `product`, not the caller's).
+struct Globals(Arc<Obj>);
+
+impl fmt::Debug for Globals {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Globals")
+    }
+}
+
+impl Object for Globals {
+    fn get_value(self: &Arc<Self>, key: &Value) -> Option<Value> {
+        let k = key.as_str()?;
+        let g = if k == "menus" { "linklists" } else { k };
+        self.0.get(g).map(to_mj)
+    }
+}
+
 impl Object for Scope {
     fn repr(self: &Arc<Self>) -> ObjectRepr {
         ObjectRepr::Map
@@ -53,6 +71,9 @@ impl Object for Scope {
         let k = key.as_str()?;
         if let Some(v) = self.locals.get(k) {
             return Some(v.clone());
+        }
+        if k == "globals" {
+            return Some(Value::from_object(Globals(self.globals.clone())));
         }
         let g = if k == "menus" { "linklists" } else { k };
         self.globals.get(g).map(to_mj)

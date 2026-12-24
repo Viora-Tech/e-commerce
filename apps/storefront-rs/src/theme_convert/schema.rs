@@ -192,6 +192,11 @@ pub fn front_matter(schema: &Json, locale: &LValue) -> String {
         }
         for b in blocks {
             let kind = b.get("type").and_then(Json::as_str).unwrap_or("");
+            // Shopify app blocks (`@app`) are drawn by apps, not by the section: kept as a note.
+            if kind.starts_with('@') {
+                out.push(format!("  # shopify: {}", serde_json::json!({ "type": kind })));
+                continue;
+            }
             let name = b.get("name").map(|n| english(n, locale)).unwrap_or_default();
             let mut opts = Vec::new();
             if let Some(l) = b.get("limit").and_then(Json::as_f64) {
