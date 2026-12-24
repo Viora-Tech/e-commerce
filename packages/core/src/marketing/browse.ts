@@ -5,7 +5,7 @@
  * #183; the legacy Growth runner (`enrolDue`) and the Automations engine sweep (`growthSweep`)
  * read the same list, so both enrol the same shoppers. Server-only.
  */
-import { cart, customer, product, productView, type StoreTx, variant } from '@commerce/db'
+import { cart, customer, product, productView, type StoreTx } from '@commerce/db'
 import { formatMoney } from '@commerce/money'
 import { and, eq, or, type SQL, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
@@ -176,9 +176,11 @@ export async function browseProductFacts(
     .select({
       title: product.title,
       handle: product.handle,
+      // Written out in full: in a one-table select Drizzle drops the table names, so
+      // `"product_id" = "id"` compared the variant's own id and the price was always blank.
       pricePaise: sql<
         number | null
-      >`(select min(${variant.pricePaise}) from ${variant} where ${variant.productId} = ${product.id})`,
+      >`(select min(v.price_paise) from "variant" v where v.product_id = "product"."id")`,
     })
     .from(product)
     .where(eq(product.id, productId))
