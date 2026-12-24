@@ -1834,6 +1834,60 @@ extraSections.collections = async (who, storeId, people) => {
   }
 }
 
+/**
+ * discounts.list / stats / get. The copy has no discounts: seven are made (every lifecycle,
+ * type and kind, an app-managed one, odd JSON), with uses on real orders and two orders made
+ * to look imported with a code; every row is put back.
+ */
+extraSections.discounts = async (who, storeId, people) => {
+  await compare('discounts.list empty store', 'discounts.list', {}, who)
+  await compare('discounts.stats empty store', 'discounts.stats', undefined, who)
+  const day = 86_400_000
+  const at = (d: number) => new Date(Date.now() + d * day).toISOString()
+  const mk = (x: Record<string, unknown>) => owner`insert into discount ${owner({ id: crypto.randomUUID(), store_id: storeId, method: 'percent', value: 10, ...x } as never)} returning id`
+  const rows = [
+    ...(await mk({ title: 'Parity WELCOME10', kind: 'code', code: 'WELCOME10', type: 'order', used_count: 3, usage_limit: 3, created_at: at(-9) })),
+    ...(await mk({ title: 'Parity pads 15%', kind: 'automatic', type: 'products', applies_to: 'products', applies_to_ids: owner.json(['a', 'b', 'c']), product_values: owner.json({ a: 5 }), starts_at: at(2), created_at: at(-8) })),
+    ...(await mk({ title: 'Parity old sale', kind: 'code', code: 'oldsale', type: 'order', ends_at: at(-1), usage_limit: 100, used_count: 4, created_at: at(-7) })),
+    ...(await mk({ title: 'Parity off', kind: 'code', code: 'OFF', type: 'bxgy', status: 'disabled', bxgy: owner.json({ buy: 2, get: 1 }), created_at: at(-6) })),
+    ...(await mk({ title: 'Parity free ship', kind: 'automatic', type: 'shipping', method: 'free_shipping', value: 0, shipping_states: owner.json(['HR', 'DL']), max_shipping_paise: 9900, customer_eligibility: 'customers', eligible_ids: owner.json(['x']), created_at: at(-5) })),
+    ...(await mk({ title: 'Parity tiers', kind: 'automatic', type: 'products', tiers: owner.json([{ q: 2 }, { q: 3 }]), managed_by: 'quantity-breaks', starts_at: at(-3), ends_at: at(5), created_at: at(-4) })),
+    ...(await mk({ title: 'Parity combo', kind: 'code', code: 'COMBO', type: 'combo', combos: owner.json([{ items: [] }]), tiers: owner.json({ odd: true }), customer_eligibility: 'segments', eligible_ids: owner.json([]), created_at: at(-3) })),
+  ]
+  cleanup.push(() => owner`delete from discount where id = any(${rows.map((r) => r.id)})`)
+  const ords = await owner`select id, status, discount_code, imported_from, updated_at::text as at from "order" where store_id = ${storeId} and status <> 'draft' order by number desc limit 4`
+  cleanup.push(() =>
+    owner.begin(async (q) => {
+      await q`set local session_replication_role = replica`
+      for (const o of ords) await q`update "order" set discount_code = ${o.discount_code}, imported_from = ${o.imported_from}, updated_at = (${o.at}::text)::timestamptz where id = ${o.id}`
+    }),
+  )
+  const uses = await owner`insert into discount_usage (id, store_id, discount_id, order_id, amount_paise, counted, created_at) values
+    (gen_random_uuid(), ${storeId}, ${rows[0].id}, ${ords[0].id}, 1500, true, now() - interval '2 days'),
+    (gen_random_uuid(), ${storeId}, ${rows[0].id}, ${ords[1].id}, 900, true, now() - interval '40 days'),
+    (gen_random_uuid(), ${storeId}, ${rows[0].id}, ${ords[2].id}, 700, false, now()),
+    (gen_random_uuid(), ${storeId}, ${rows[2].id}, ${ords[1].id}, 300, true, now() - interval '1 days') returning id`
+  cleanup.push(() => owner`delete from discount_usage where id = any(${uses.map((u) => u.id)})`)
+  await owner`update "order" set imported_from = 'shopify', discount_code = 'welcome10, OLDSALE' where id = ${ords[3].id}`
+  await owner`update "order" set imported_from = 'shopify', discount_code = 'OLD SALE' where id = ${ords[2].id}`
+  await compare('discounts.stats [fixture]', 'discounts.stats', undefined, who)
+  for (const [label, input] of [
+    ['default', {}], ['page 2', { page: 2, perPage: 3 }], ['search', { search: ' welcome ' }], ['search code', { search: 'combo' }],
+    ['active tab', { lifecycle: 'active' }], ['scheduled tab', { lifecycle: 'scheduled' }], ['expired tab', { lifecycle: 'expired' }], ['disabled tab', { lifecycle: 'disabled' }],
+    ['lifecycles', { lifecycles: ['active', 'expired'] }], ['types', { types: ['shipping', 'bxgy'] }], ['kinds', { kinds: ['automatic'] }],
+    ['window', { activeFrom: at(0), activeTo: at(3) }], ['used', { usedMin: 1, usedMax: 3 }], ['limit reached', { limitReached: true }],
+    ['limit not reached', { limitReached: false }], ['managed', { managedBy: [' quantity-breaks '] }], ['tab + filters', { lifecycle: 'active', types: ['order', 'products'], kinds: ['code', 'automatic'] }],
+    ['bad perPage (falls back)', { perPage: 101 }], ['bad type (falls back)', { types: ['x'] }], ['bad date (falls back)', { activeFrom: '2026-01-01' }],
+  ] as [string, unknown][]) await compare(`discounts.list ${label} [fixture]`, 'discounts.list', input, who)
+  for (const r of rows) await compare(`discounts.get ${r.id.slice(-4)} [fixture]`, 'discounts.get', { id: r.id }, who)
+  await compare('discounts.get unknown', 'discounts.get', { id: storeId }, who)
+  await compare('discounts.get bad id (falls back)', 'discounts.get', { id: 'x' }, who)
+  for (const p of people.slice(1)) {
+    await compare(`discounts.list [${p.label}]`, 'discounts.list', {}, p)
+    await compare(`discounts.get [${p.label}]`, 'discounts.get', { id: rows[0].id }, p)
+  }
+}
+
 try {
   await main()
 } finally {
