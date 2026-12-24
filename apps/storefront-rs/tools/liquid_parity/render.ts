@@ -41,15 +41,6 @@ function fakeRuntime(locale: Record<string, unknown>) {
 const STUB_FILTERS = [
   'image_url', 'img_url', 'product_img_url', 'collection_img_url', 'article_img_url', 'image_tag', 'img_tag',
   'placeholder_svg_tag', 'video_tag', 'external_video_url', 'external_video_tag', 'media_tag', 'model_viewer_tag',
-  'default_errors', 'structured_data', 'payment_button', 'payment_terms', 'login_button', 'metafield_tag',
-  'metafield_text', 'customer_login_link', 'customer_logout_link', 'customer_register_link',
-  'payment_type_svg_tag', 'payment_type_img_url',
-  'handle', 'handleize', 'camelize', 'pluralize', 'highlight', 'url_param_escape', 'url_escape',
-  'weight_with_unit', 'unit_price_with_measurement', 'link_to', 'url_for_type', 'url_for_vendor',
-  'link_to_type', 'link_to_vendor', 'link_to_tag', 'within', 'sort_by', 'time_tag', 'format_address',
-  'font_face', 'font_url', 'font_modify', 'color_to_rgb', 'color_to_hex', 'color_to_hsl', 'color_lighten',
-  'color_darken', 'color_saturate', 'color_desaturate', 'color_brightness', 'color_extract', 'color_modify',
-  'color_mix', 'color_contrast', 'color_difference', 'brightness_difference',
 ]
 const STUB_BLOCK_TAGS = ['form', 'paginate']
 const STUB_INLINE_TAGS = ['section', 'sections', 'content_for']

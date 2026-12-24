@@ -93,6 +93,10 @@ impl Emitter {
 pub struct Rendered {
     pub html: String,
     pub stub_hits: BTreeSet<String>,
+    /// The render read the clock (`'now' | date`), so its output may only be cached briefly.
+    pub clock_read: bool,
+    /// Theme fonts the render asked for (`font_face`/`font_url`), by handle, first use first.
+    pub fonts: Vec<String>,
 }
 
 pub struct Engine {
@@ -153,6 +157,9 @@ impl Engine {
         filters::koomerce::register(&mut e);
         tags::shopify::register(&mut e);
         filters::stubs::register(&mut e);
+        filters::shopify_color::register(&mut e);
+        filters::shopify_font::register(&mut e);
+        filters::shopify_text::register(&mut e);
         filters::shopify_assets::register(&mut e);
         filters::shopify_money::register(&mut e);
         tags::stubs::register(&mut e);
@@ -239,7 +246,7 @@ impl Engine {
         ctx.runtime = runtime;
         let mut out = Emitter::new(self.limits.output_chars);
         render_nodes(&tpl.nodes, &mut ctx, &mut out)?;
-        Ok(Rendered { html: out.buf, stub_hits: ctx.stub_hits })
+        Ok(Rendered { html: out.buf, stub_hits: ctx.stub_hits, clock_read: ctx.clock_read, fonts: ctx.fonts })
     }
 
     /// Parse and render in one go (tests, small strings).
