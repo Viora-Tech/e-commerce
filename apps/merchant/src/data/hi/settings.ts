@@ -12,6 +12,7 @@ export const settingsHi: Overlay<typeof settingsCopy> = {
   computerMeta: 'थीम, GST',
   help: 'मदद',
   helpMeta: 'हमें लिखें',
+  privacy: 'प्राइवेसी पॉलिसी',
   onThisPhone: 'इस फ़ोन पर',
   version: 'ऐप वर्शन {v}',
 }

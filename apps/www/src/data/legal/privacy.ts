@@ -70,6 +70,18 @@ export const privacyDoc: LegalDoc = {
       ],
     },
     {
+      title: `The ${brand} phone app`,
+      plain: [
+        'The app shows the same store data as the admin.',
+        'Camera, photos and alerts only when you allow them; no tracking.',
+      ],
+      body: [
+        `The ${brand} app for Android and iPhone is a way for you and your staff to run your store from a phone. It signs in to the same ${brand} account and reads and changes the same store data as the admin; it keeps no separate copy beyond what it needs to show the screen you are on, and a sign-in token kept in the phone's secure storage.`,
+        'With your permission it uses: the camera, to scan product barcodes and take product photos; your photos, only the pictures you choose for a product; and notifications, to alert you about new orders. For notifications we store a push token for your phone with your account and send it through Expo, Apple and Google, who deliver the alert; we remove it when you sign out or turn alerts off. The app does not use your location, contacts or microphone.',
+        `The app has no advertising, does not track you across other apps or websites, and does not share data with data brokers. Crash and usage details, if collected, are used only to fix and improve the app. Deleting your ${brand} account (see Data deletion below) also removes the data linked to your phone.`,
+      ],
+    },
+    {
       title: 'Why we use it',
       plain: ['To run your store and keep it safe.', 'Marketing only if you say yes.'],
       body: [
@@ -155,7 +167,7 @@ export const privacyDoc: LegalDoc = {
       title: 'Changes to this policy',
       plain: ['We update this page when things change.', 'Big changes are emailed to you.'],
       body: [
-        'Last updated: 24 October 2026. We tell account owners by email before a material change takes effect.',
+        'Last updated: 24 December 2026. We tell account owners by email before a material change takes effect.',
       ],
     },
   ]),
