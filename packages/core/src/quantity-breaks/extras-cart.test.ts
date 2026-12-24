@@ -205,6 +205,14 @@ describe('gift and add-on lines', () => {
     expect(inv?.onHand).toBe(5)
   })
 
+  it('re-prices an add-on even when no gift was picked (the extras count was always 0)', async () => {
+    const s = await seed()
+    const { id } = await inStore(s.storeId, (ctx) => saveDeal(ctx, dealFor(s)))
+    await addTier(s, id, 2, null, [s.rest])
+    await owner.update(cartLine).set({ unitPricePaise: REST }).where(eq(cartLine.variantId, s.rest))
+    expect((await linesOf(s)).find((l) => l.variantId === s.rest)?.unitPricePaise).toBe(29_900)
+  })
+
   it('below the tier the gift leaves; back at it the gift returns; removed it stays away', async () => {
     const s = await seed()
     const { id } = await inStore(s.storeId, (ctx) => saveDeal(ctx, dealFor(s)))

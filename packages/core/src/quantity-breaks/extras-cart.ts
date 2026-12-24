@@ -92,7 +92,9 @@ export async function priceDealExtras(
       code: cart.discountCode,
       email: cart.email,
       picks: cart.dealGifts,
-      extras: sql<number>`(select count(*)::int from ${cartLine} where ${cartLine.cartId} = ${cart.id} and ${cartLine.dealExtra} is not null)`,
+      // Written out in full: in a one-table select Drizzle drops the table names, and
+      // `"cart_id" = "id"` inside the subquery then meant the line's own id, so this was always 0.
+      extras: sql<number>`(select count(*)::int from "cart_line" cl where cl.cart_id = "cart"."id" and cl.deal_extra is not null)`,
     })
     .from(cart)
     .where(eq(cart.id, cartId))
