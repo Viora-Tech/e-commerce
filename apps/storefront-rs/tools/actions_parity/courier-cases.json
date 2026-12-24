@@ -1,0 +1,4837 @@
+{
+ "configs": [
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "010001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": " 110-001 ",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "11000",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "https://api.example.com"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "http://x"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "not a url"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "   "
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "  "
+   },
+   "ok": true,
+   "webhookSecret": null
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": " padded-secret "
+   },
+   "ok": true,
+   "webhookSecret": "padded-secret"
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "abc"
+   },
+   "ok": true,
+   "webhookSecret": "abc"
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "ok": true,
+   "webhookSecret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "email": "a@b"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "email": " a@b.in "
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "email": "a@@b.in"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "email": "a@b.c.in"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "email": "x@y@z.in"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "email": "a@.in"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "email": "a@b."
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "password": "  "
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "warehouseId": "W12"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "warehouseId": " 7 "
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "returnWarehouseId": "x"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "returnReasonId": "3"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "sellerGstin": "07aaaaa0000a1z5"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "sellerGstin": "short"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": " ",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "warehouseName": " "
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "licenseKey": ""
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "sellerAddress": ""
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "https://staging-express.delhivery.com"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "delhivery",
+   "config": {
+    "apiToken": "t",
+    "clientName": "C",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "https://API.delhivery.com:443/x"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "010001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": " 110-001 ",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "11000",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "https://api.example.com"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "http://x"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "not a url"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "   "
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "  "
+   },
+   "ok": true,
+   "webhookSecret": null
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": " padded-secret "
+   },
+   "ok": true,
+   "webhookSecret": "padded-secret"
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "abc"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1",
+    "email": "a@b"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1",
+    "email": " a@b.in "
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1",
+    "email": "a@@b.in"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1",
+    "email": "a@b.c.in"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1",
+    "email": "x@y@z.in"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1",
+    "email": "a@.in"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1",
+    "email": "a@b."
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "  ",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1",
+    "apiToken": ""
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1",
+    "warehouseId": "W12"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1",
+    "warehouseId": " 7 "
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1",
+    "returnWarehouseId": "x"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1",
+    "returnReasonId": "3"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1",
+    "sellerGstin": "07aaaaa0000a1z5"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1",
+    "sellerGstin": "short"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1",
+    "clientName": " "
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1",
+    "pickupLocationName": ""
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1",
+    "warehouseName": " "
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1",
+    "licenseKey": ""
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "https://user:pw@app.ekartlogistics.in"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "ekart",
+   "config": {
+    "clientId": "c",
+    "username": "u",
+    "password": "p",
+    "originPincode": "110001",
+    "sellerName": "S",
+    "sellerAddress": "A",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "https://API.ekartlogistics.in:443/x"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "010001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": " 110-001 ",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "11000",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "https://api.example.com"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "http://x"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "not a url"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "   "
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "  "
+   },
+   "ok": true,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": " padded-secret "
+   },
+   "ok": true,
+   "webhookSecret": "padded-secret"
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "abc"
+   },
+   "ok": true,
+   "webhookSecret": "abc"
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "ok": true,
+   "webhookSecret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "email": "a@b"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "email": " a@b.in "
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "email": "a@@b.in"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "email": "a@b.c.in"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "email": "x@y@z.in"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "email": "a@.in"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "email": "a@b."
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "password": "  "
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "warehouseId": "W12"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "warehouseId": " 7 "
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "returnWarehouseId": "x"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "returnReasonId": "3"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "sellerGstin": "07aaaaa0000a1z5"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "sellerGstin": "short"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "clientName": " "
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "pickupLocationName": ""
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "warehouseName": " "
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "licenseKey": ""
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "sellerAddress": ""
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "https://dale.shadowfax.in"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shadowfax",
+   "config": {
+    "apiToken": "t",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "https://API.shadowfax.com:443/x"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "010001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": " 110-001 ",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "11000",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "https://api.example.com"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "http://x"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "not a url"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "   "
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "  "
+   },
+   "ok": true,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": " padded-secret "
+   },
+   "ok": true,
+   "webhookSecret": "padded-secret"
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "abc"
+   },
+   "ok": true,
+   "webhookSecret": "abc"
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "ok": true,
+   "webhookSecret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": " a@b.in ",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@@b.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.c.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "x@y@z.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.in",
+    "password": "  ",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "apiToken": ""
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "warehouseId": "W12"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "warehouseId": " 7 "
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "returnWarehouseId": "x"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "returnReasonId": "3"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "sellerGstin": "07aaaaa0000a1z5"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "sellerGstin": "short"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "clientName": " "
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "pickupLocationName": "",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "warehouseName": " "
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "licenseKey": ""
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "sellerAddress": ""
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "https://apiv2.shiprocket.in:8443"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shiprocket",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "pickupLocationName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "https://API.shiprocket.com:443/x"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.in",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.in",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "010001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.in",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": " 110-001 ",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.in",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "11000",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.in",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "https://api.example.com"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.in",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "http://x"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.in",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "not a url"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.in",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "   "
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.in",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": "  "
+   },
+   "ok": true,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.in",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": " padded-secret "
+   },
+   "ok": true,
+   "webhookSecret": "padded-secret"
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.in",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": "abc"
+   },
+   "ok": true,
+   "webhookSecret": "abc"
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.in",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "ok": true,
+   "webhookSecret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": " a@b.in ",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@@b.in",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.c.in",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "x@y@z.in",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@.in",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.in",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "password": "  "
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.in",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "apiToken": ""
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.in",
+    "licenseKey": "k",
+    "warehouseId": "W12",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.in",
+    "licenseKey": "k",
+    "warehouseId": " 7 ",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.in",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "returnWarehouseId": "x"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.in",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "returnReasonId": "3"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.in",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "sellerGstin": "07aaaaa0000a1z5"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.in",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "sellerGstin": "short"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.in",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "clientName": " "
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.in",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "pickupLocationName": ""
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.in",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "warehouseName": " "
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.in",
+    "licenseKey": "",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.in",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "sellerAddress": ""
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.in",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "https://app.shipway.com/api"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "shipway",
+   "config": {
+    "email": "a@b.in",
+    "licenseKey": "k",
+    "warehouseId": "12",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "https://API.shipway.com:443/x"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "010001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": " 110-001 ",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "11000",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "https://api.example.com"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "http://x"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "not a url"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "   "
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "  "
+   },
+   "ok": true,
+   "webhookSecret": null
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": " padded-secret "
+   },
+   "ok": true,
+   "webhookSecret": "padded-secret"
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "abc"
+   },
+   "ok": true,
+   "webhookSecret": "abc"
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "ok": true,
+   "webhookSecret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": " a@b.in ",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@@b.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.c.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "x@y@z.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.in",
+    "password": "  ",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "apiToken": ""
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "warehouseId": "W12"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "warehouseId": " 7 "
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "returnWarehouseId": "x"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "returnReasonId": "3"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "sellerGstin": "07aaaaa0000a1z5"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "sellerGstin": "short"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "clientName": " "
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "pickupLocationName": ""
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "warehouseName": " ",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "licenseKey": ""
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "sellerAddress": ""
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "https://shipment.xpressbees.com.evil.io"
+   },
+   "ok": false,
+   "webhookSecret": null
+  },
+  {
+   "provider": "xpressbees",
+   "config": {
+    "email": "a@b.in",
+    "password": "p",
+    "warehouseName": "W",
+    "originPincode": "110001",
+    "webhookSecret": "hook-secret-1",
+    "baseUrl": "https://API.xpressbees.com:443/x"
+   },
+   "ok": true,
+   "webhookSecret": "hook-secret-1"
+  }
+ ],
+ "hooks": [
+  {
+   "provider": "delhivery",
+   "label": "wrapped scan",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"Shipment\":{\"AWB\":\"1234567890\",\"Status\":{\"Status\":\"In Transit\",\"StatusDateTime\":\"2026-12-01T10:00:00\"},\"StatusDateTime\":\"2026-12-01T10:00:00\"}}",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "1234567890",
+      "eventId": "1234567890:2026-12-01T10:00:00"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "delhivery",
+   "label": "authorization header",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"Shipment\":{\"AWB\":\"1234567890\",\"Status\":{\"Status\":\"In Transit\",\"StatusDateTime\":\"2026-12-01T10:00:00\"},\"StatusDateTime\":\"2026-12-01T10:00:00\"}}",
+   "headers": {
+    "authorization": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "1234567890",
+      "eventId": "1234567890:2026-12-01T10:00:00"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "delhivery",
+   "label": "both headers, token wins",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"Shipment\":{\"AWB\":\"1234567890\",\"Status\":{\"Status\":\"In Transit\",\"StatusDateTime\":\"2026-12-01T10:00:00\"},\"StatusDateTime\":\"2026-12-01T10:00:00\"}}",
+   "headers": {
+    "x-webhook-token": "wrong",
+    "authorization": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "error": "auth"
+   }
+  },
+  {
+   "provider": "delhivery",
+   "label": "wrong token",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"Shipment\":{\"AWB\":\"1234567890\",\"Status\":{\"Status\":\"In Transit\",\"StatusDateTime\":\"2026-12-01T10:00:00\"},\"StatusDateTime\":\"2026-12-01T10:00:00\"}}",
+   "headers": {
+    "x-webhook-token": "nope"
+   },
+   "query": {},
+   "expected": {
+    "error": "auth"
+   }
+  },
+  {
+   "provider": "delhivery",
+   "label": "no token",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"Shipment\":{\"AWB\":\"1234567890\",\"Status\":{\"Status\":\"In Transit\",\"StatusDateTime\":\"2026-12-01T10:00:00\"},\"StatusDateTime\":\"2026-12-01T10:00:00\"}}",
+   "headers": {},
+   "query": {},
+   "expected": {
+    "error": "auth"
+   }
+  },
+  {
+   "provider": "delhivery",
+   "label": "no secret configured",
+   "secret": null,
+   "rawBody": "{\"Shipment\":{\"AWB\":\"1234567890\",\"Status\":{\"Status\":\"In Transit\",\"StatusDateTime\":\"2026-12-01T10:00:00\"},\"StatusDateTime\":\"2026-12-01T10:00:00\"}}",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "error": "auth"
+   }
+  },
+  {
+   "provider": "delhivery",
+   "label": "flat scan, status object no stamp",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awb\":\"A1\",\"Status\":{\"Status\":\"Delivered\"}}",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "A1",
+      "eventId": "A1:Delivered"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "delhivery",
+   "label": "status string",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"waybill\":\"A2\",\"Status\":\"Pending\"}",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "A2",
+      "eventId": "A2:Pending"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "delhivery",
+   "label": "StatusType only",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"shipment\":{\"waybill\":\"A3\",\"Status\":{\"StatusType\":\"UD\"}}}",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "A3",
+      "eventId": "A3:UD"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "delhivery",
+   "label": "numeric stamp",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"AWB\":\"A4\",\"StatusDateTime\":1733040000}",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "A4",
+      "eventId": "A4:1733040000"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "delhivery",
+   "label": "null stamp falls to next",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"AWB\":\"A5\",\"StatusDateTime\":null,\"statusDateTime\":\"2026-01-01\",\"Status\":\"X\"}",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "A5",
+      "eventId": "A5:2026-01-01"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "delhivery",
+   "label": "array of scans, some unusable",
+   "secret": "hook-secret-1",
+   "rawBody": "[{\"Shipment\":{\"AWB\":\"1234567890\",\"Status\":{\"Status\":\"In Transit\",\"StatusDateTime\":\"2026-12-01T10:00:00\"},\"StatusDateTime\":\"2026-12-01T10:00:00\"}},{\"AWB\":\"\"},null,5,\"x\",{\"Shipment\":{\"AWB\":9}},{\"Shipment\":\"str\",\"waybill\":\"A6\"}]",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "1234567890",
+      "eventId": "1234567890:2026-12-01T10:00:00"
+     },
+     {
+      "waybill": "A6",
+      "eventId": "A6:"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "delhivery",
+   "label": "numeric awb skipped",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"AWB\":12345}",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": []
+   }
+  },
+  {
+   "provider": "delhivery",
+   "label": "Shipment null uses shipment",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"Shipment\":null,\"shipment\":{\"AWB\":\"A7\"}}",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "A7",
+      "eventId": "A7:"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "delhivery",
+   "label": "status is a number",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"AWB\":\"A8\",\"Status\":5}",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "A8",
+      "eventId": "A8:"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "delhivery",
+   "label": "status object with object status",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"AWB\":\"A9\",\"Status\":{\"Status\":{\"a\":1}}}",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "A9",
+      "eventId": "A9:[object Object]"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "delhivery",
+   "label": "status object with false status",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"AWB\":\"A10\",\"Status\":{\"Status\":false}}",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "A10",
+      "eventId": "A10:false"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "delhivery",
+   "label": "not json",
+   "secret": "hook-secret-1",
+   "rawBody": "not json",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "error": "bad_response"
+   }
+  },
+  {
+   "provider": "delhivery",
+   "label": "empty body",
+   "secret": "hook-secret-1",
+   "rawBody": "",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "error": "bad_response"
+   }
+  },
+  {
+   "provider": "delhivery",
+   "label": "json null",
+   "secret": "hook-secret-1",
+   "rawBody": "null",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": []
+   }
+  },
+  {
+   "provider": "delhivery",
+   "label": "empty array",
+   "secret": "hook-secret-1",
+   "rawBody": "[]",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": []
+   }
+  },
+  {
+   "provider": "shiprocket",
+   "label": "x-api-key",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awb\":\"19041424751540\",\"current_status\":\"DELIVERED\",\"current_timestamp\":\"2026-12-01 10:00:00\"}",
+   "headers": {
+    "x-api-key": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "19041424751540",
+      "eventId": "19041424751540:DELIVERED:2026-12-01 10:00:00"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "shiprocket",
+   "label": "x-webhook-token",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awb\":\"19041424751540\",\"current_status\":\"DELIVERED\",\"current_timestamp\":\"2026-12-01 10:00:00\"}",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "19041424751540",
+      "eventId": "19041424751540:DELIVERED:2026-12-01 10:00:00"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "shiprocket",
+   "label": "authorization",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awb\":\"19041424751540\",\"current_status\":\"DELIVERED\",\"current_timestamp\":\"2026-12-01 10:00:00\"}",
+   "headers": {
+    "authorization": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "19041424751540",
+      "eventId": "19041424751540:DELIVERED:2026-12-01 10:00:00"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "shiprocket",
+   "label": "api key wrong though token right",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awb\":\"19041424751540\",\"current_status\":\"DELIVERED\",\"current_timestamp\":\"2026-12-01 10:00:00\"}",
+   "headers": {
+    "x-api-key": "bad",
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "error": "auth"
+   }
+  },
+  {
+   "provider": "shiprocket",
+   "label": "token with spaces is not trimmed",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awb\":\"19041424751540\",\"current_status\":\"DELIVERED\",\"current_timestamp\":\"2026-12-01 10:00:00\"}",
+   "headers": {
+    "x-api-key": " hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "error": "auth"
+   }
+  },
+  {
+   "provider": "shiprocket",
+   "label": "awb_code + status + updated_at",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awb_code\":\"S2\",\"status\":\"RTO\",\"updated_at\":17}",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "S2",
+      "eventId": "S2:RTO:17"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "shiprocket",
+   "label": "AWB, nothing else",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"AWB\":\"S3\"}",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "S3",
+      "eventId": "S3::"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "shiprocket",
+   "label": "array",
+   "secret": "hook-secret-1",
+   "rawBody": "[{\"awb\":\"19041424751540\",\"current_status\":\"DELIVERED\",\"current_timestamp\":\"2026-12-01 10:00:00\"},{\"awb\":7},{\"awb\":\"\"},{\"awb\":null,\"awb_code\":\"S4\",\"current_status\":null,\"status\":\"X\"}]",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "19041424751540",
+      "eventId": "19041424751540:DELIVERED:2026-12-01 10:00:00"
+     },
+     {
+      "waybill": "S4",
+      "eventId": "S4:X:"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "shiprocket",
+   "label": "status object",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awb\":\"S5\",\"current_status\":{\"a\":1},\"current_timestamp\":[1,null,2]}",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "S5",
+      "eventId": "S5:[object Object]:1,,2"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "shiprocket",
+   "label": "float stamp",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awb\":\"S6\",\"current_timestamp\":1.5e+21,\"current_status\":0.1}",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "S6",
+      "eventId": "S6:0.1:1.5e+21"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "shiprocket",
+   "label": "bad json",
+   "secret": "hook-secret-1",
+   "rawBody": "{",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "error": "bad_response"
+   }
+  },
+  {
+   "provider": "shiprocket",
+   "label": "no secret",
+   "secret": null,
+   "rawBody": "{\"awb\":\"19041424751540\",\"current_status\":\"DELIVERED\",\"current_timestamp\":\"2026-12-01 10:00:00\"}",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "error": "auth"
+   }
+  },
+  {
+   "provider": "shipway",
+   "label": "query token",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awbno\":\" 1490110234 \",\"current_status\":\"DEL\",\"status_time\":\"2026-12-01 10:00\"}",
+   "headers": {},
+   "query": {
+    "token": "hook-secret-1"
+   },
+   "expected": {
+    "notices": [
+     {
+      "waybill": "1490110234",
+      "eventId": "1490110234:DEL:2026-12-01 10:00"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "shipway",
+   "label": "query token padded",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awbno\":\" 1490110234 \",\"current_status\":\"DEL\",\"status_time\":\"2026-12-01 10:00\"}",
+   "headers": {},
+   "query": {
+    "token": " hook-secret-1 "
+   },
+   "expected": {
+    "notices": [
+     {
+      "waybill": "1490110234",
+      "eventId": "1490110234:DEL:2026-12-01 10:00"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "shipway",
+   "label": "header token",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awbno\":\" 1490110234 \",\"current_status\":\"DEL\",\"status_time\":\"2026-12-01 10:00\"}",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "1490110234",
+      "eventId": "1490110234:DEL:2026-12-01 10:00"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "shipway",
+   "label": "query wins over header",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awbno\":\" 1490110234 \",\"current_status\":\"DEL\",\"status_time\":\"2026-12-01 10:00\"}",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {
+    "token": "bad"
+   },
+   "expected": {
+    "error": "auth"
+   }
+  },
+  {
+   "provider": "shipway",
+   "label": "empty query token, header ignored",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awbno\":\" 1490110234 \",\"current_status\":\"DEL\",\"status_time\":\"2026-12-01 10:00\"}",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {
+    "token": ""
+   },
+   "expected": {
+    "error": "auth"
+   }
+  },
+  {
+   "provider": "shipway",
+   "label": "no token",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awbno\":\" 1490110234 \",\"current_status\":\"DEL\",\"status_time\":\"2026-12-01 10:00\"}",
+   "headers": {},
+   "query": {},
+   "expected": {
+    "error": "auth"
+   }
+  },
+  {
+   "provider": "shipway",
+   "label": "scans_ fields",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awbno\":\"W2\",\"scans_current_status\":\"RTO\",\"scans_current_status_time\":5}",
+   "headers": {},
+   "query": {
+    "token": "hook-secret-1"
+   },
+   "expected": {
+    "notices": [
+     {
+      "waybill": "W2",
+      "eventId": "W2:RTO:5"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "shipway",
+   "label": "numeric awb",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awbno\":1490110235}",
+   "headers": {},
+   "query": {
+    "token": "hook-secret-1"
+   },
+   "expected": {
+    "notices": [
+     {
+      "waybill": "1490110235",
+      "eventId": "1490110235::"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "shipway",
+   "label": "blank awb",
+   "secret": "hook-secret-1",
+   "rawBody": "[{\"awbno\":\"  \"},{\"awbno\":null},{},{\"awbno\":\" 1490110234 \",\"current_status\":\"DEL\",\"status_time\":\"2026-12-01 10:00\"}]",
+   "headers": {},
+   "query": {
+    "token": "hook-secret-1"
+   },
+   "expected": {
+    "notices": [
+     {
+      "waybill": "1490110234",
+      "eventId": "1490110234:DEL:2026-12-01 10:00"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "shipway",
+   "label": "object awb",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awbno\":{\"x\":1}}",
+   "headers": {},
+   "query": {
+    "token": "hook-secret-1"
+   },
+   "expected": {
+    "notices": [
+     {
+      "waybill": "[object Object]",
+      "eventId": "[object Object]::"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "shipway",
+   "label": "bad json",
+   "secret": "hook-secret-1",
+   "rawBody": "x",
+   "headers": {},
+   "query": {
+    "token": "hook-secret-1"
+   },
+   "expected": {
+    "error": "bad_response"
+   }
+  },
+  {
+   "provider": "ekart",
+   "label": "hex signature",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"id\":\"EK1\",\"status\":\"delivered\",\"ctime\":1733040000000}",
+   "headers": {
+    "x-ekart-signature": "89205201ec89bf06676c811398d96f567e7f9a029dcc96ea903494c604d3ce04"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "EK1",
+      "eventId": "EK1:delivered:1733040000000"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "ekart",
+   "label": "upper hex, SHA256= prefix",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"id\":\"EK1\",\"status\":\"delivered\",\"ctime\":1733040000000}",
+   "headers": {
+    "x-hmac-sha256": "SHA256=89205201EC89BF06676C811398D96F567E7F9A029DCC96EA903494C604D3CE04"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "EK1",
+      "eventId": "EK1:delivered:1733040000000"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "ekart",
+   "label": "base64 on x-signature",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"id\":\"EK1\",\"status\":\"delivered\",\"ctime\":1733040000000}",
+   "headers": {
+    "x-signature": "iSBSAeyJvwZnbIETmNlvVn5/mgKdzJbqkDSUxgTTzgQ="
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "EK1",
+      "eventId": "EK1:delivered:1733040000000"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "ekart",
+   "label": "sha256: prefix with space",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"id\":\"EK1\",\"status\":\"delivered\",\"ctime\":1733040000000}",
+   "headers": {
+    "x-ekart-webhook-signature": "sha256: 89205201ec89bf06676c811398d96f567e7f9a029dcc96ea903494c604d3ce04"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "EK1",
+      "eventId": "EK1:delivered:1733040000000"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "ekart",
+   "label": "first header blank, next used",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"id\":\"EK1\",\"status\":\"delivered\",\"ctime\":1733040000000}",
+   "headers": {
+    "x-ekart-signature": "  ",
+    "x-signature": "89205201ec89bf06676c811398d96f567e7f9a029dcc96ea903494c604d3ce04"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "EK1",
+      "eventId": "EK1:delivered:1733040000000"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "ekart",
+   "label": "first header wrong",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"id\":\"EK1\",\"status\":\"delivered\",\"ctime\":1733040000000}",
+   "headers": {
+    "x-ekart-signature": "abc",
+    "x-signature": "89205201ec89bf06676c811398d96f567e7f9a029dcc96ea903494c604d3ce04"
+   },
+   "query": {},
+   "expected": {
+    "error": "auth"
+   }
+  },
+  {
+   "provider": "ekart",
+   "label": "no signature",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"id\":\"EK1\",\"status\":\"delivered\",\"ctime\":1733040000000}",
+   "headers": {},
+   "query": {},
+   "expected": {
+    "error": "auth"
+   }
+  },
+  {
+   "provider": "ekart",
+   "label": "array",
+   "secret": "hook-secret-1",
+   "rawBody": "[{\"id\":\"EK1\",\"status\":\"delivered\",\"ctime\":1733040000000},{\"id\":5},{\"id\":\"\"},{\"id\":\"EK2\"}]",
+   "headers": {
+    "x-signature": "1eb76c217bc44ac65faa107a4b20161bdcf95dc303ea1bd12ac6563f21eb1bc0"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "EK1",
+      "eventId": "EK1:delivered:1733040000000"
+     },
+     {
+      "waybill": "EK2",
+      "eventId": "EK2::"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "ekart",
+   "label": "signed non-json",
+   "secret": "hook-secret-1",
+   "rawBody": "zz",
+   "headers": {
+    "x-signature": "cf518b69999ae2aa91b3a7cc0f9280b51253e96c8b13a25a3b3e702615ec5c75"
+   },
+   "query": {},
+   "expected": {
+    "error": "bad_response"
+   }
+  },
+  {
+   "provider": "shadowfax",
+   "label": "Token prefix",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awb_number\":\"SF1\",\"event\":\"delivered\",\"event_timestamp\":\"2026-12-01T10:00:00Z\"}",
+   "headers": {
+    "authorization": "Token hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "SF1",
+      "eventId": "SF1:delivered:2026-12-01T10:00:00Z"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "shadowfax",
+   "label": "lower token prefix, tab",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awb_number\":\"SF1\",\"event\":\"delivered\",\"event_timestamp\":\"2026-12-01T10:00:00Z\"}",
+   "headers": {
+    "authorization": "token\thook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "SF1",
+      "eventId": "SF1:delivered:2026-12-01T10:00:00Z"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "shadowfax",
+   "label": "bare key",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awb_number\":\"SF1\",\"event\":\"delivered\",\"event_timestamp\":\"2026-12-01T10:00:00Z\"}",
+   "headers": {
+    "authorization": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "SF1",
+      "eventId": "SF1:delivered:2026-12-01T10:00:00Z"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "shadowfax",
+   "label": "Tokenkey glued",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awb_number\":\"SF1\",\"event\":\"delivered\",\"event_timestamp\":\"2026-12-01T10:00:00Z\"}",
+   "headers": {
+    "authorization": "Tokenhook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "error": "auth"
+   }
+  },
+  {
+   "provider": "shadowfax",
+   "label": "wrong",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awb_number\":\"SF1\",\"event\":\"delivered\",\"event_timestamp\":\"2026-12-01T10:00:00Z\"}",
+   "headers": {
+    "authorization": "Token nope"
+   },
+   "query": {},
+   "expected": {
+    "error": "auth"
+   }
+  },
+  {
+   "provider": "shadowfax",
+   "label": "status instead of event",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awb_number\":\"SF2\",\"status\":\"rto\"}",
+   "headers": {
+    "authorization": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "SF2",
+      "eventId": "SF2:rto:"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "shadowfax",
+   "label": "array with junk",
+   "secret": "hook-secret-1",
+   "rawBody": "[{\"awb_number\":\"SF1\",\"event\":\"delivered\",\"event_timestamp\":\"2026-12-01T10:00:00Z\"},{\"awb_number\":3},true,{\"awb_number\":\"SF3\",\"event\":null,\"status\":0}]",
+   "headers": {
+    "authorization": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "SF1",
+      "eventId": "SF1:delivered:2026-12-01T10:00:00Z"
+     },
+     {
+      "waybill": "SF3",
+      "eventId": "SF3:0:"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "xpressbees",
+   "label": "base64 hmac",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awb_number\":\"XB1\",\"status_code\":\"DL\",\"event_time\":\"2026-12-01 10:00\"}",
+   "headers": {
+    "x-hmac-sha256": "M5LFyKm0mhLrj0/InbtakAIaoj+7GV0IWqjtJLiZzOo="
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "XB1",
+      "eventId": "XB1:DL:2026-12-01 10:00"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "xpressbees",
+   "label": "hex on second header",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awb_number\":\"XB1\",\"status_code\":\"DL\",\"event_time\":\"2026-12-01 10:00\"}",
+   "headers": {
+    "x-xpressbees-signature": "3392c5c8a9b49a12eb8f4fc89dbb5a90021aa23fbb195d085aa8ed24b899ccea"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "XB1",
+      "eventId": "XB1:DL:2026-12-01 10:00"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "xpressbees",
+   "label": "wrong signature, right token: refused",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awb_number\":\"XB1\",\"status_code\":\"DL\",\"event_time\":\"2026-12-01 10:00\"}",
+   "headers": {
+    "x-hmac-sha256": "bad",
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "error": "auth"
+   }
+  },
+  {
+   "provider": "xpressbees",
+   "label": "token only",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awb_number\":\"XB1\",\"status_code\":\"DL\",\"event_time\":\"2026-12-01 10:00\"}",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "XB1",
+      "eventId": "XB1:DL:2026-12-01 10:00"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "xpressbees",
+   "label": "secret header padded",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awb_number\":\"XB1\",\"status_code\":\"DL\",\"event_time\":\"2026-12-01 10:00\"}",
+   "headers": {
+    "x-webhook-secret": "  hook-secret-1 "
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "XB1",
+      "eventId": "XB1:DL:2026-12-01 10:00"
+     }
+    ]
+   }
+  },
+  {
+   "provider": "xpressbees",
+   "label": "nothing",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awb_number\":\"XB1\",\"status_code\":\"DL\",\"event_time\":\"2026-12-01 10:00\"}",
+   "headers": {},
+   "query": {},
+   "expected": {
+    "error": "auth"
+   }
+  },
+  {
+   "provider": "xpressbees",
+   "label": "awb + status + updated_at",
+   "secret": "hook-secret-1",
+   "rawBody": "{\"awb\":\"XB2\",\"status\":4,\"updated_at\":\"2026\"}",
+   "headers": {
+    "x-webhook-token": "hook-secret-1"
+   },
+   "query": {},
+   "expected": {
+    "notices": [
+     {
+      "waybill": "XB2",
+      "eventId": "XB2:4:2026"
+     }
+    ]
+   }
+  }
+ ],
+ "settings": [
+  {
+   "raw": null,
+   "enabled": []
+  },
+  {
+   "raw": "x",
+   "enabled": []
+  },
+  {
+   "raw": {},
+   "enabled": []
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    }
+   },
+   "enabled": [
+    "delhivery",
+    "shipway"
+   ]
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "inactive": [
+     "shipway"
+    ]
+   },
+   "enabled": [
+    "delhivery",
+    "shipway"
+   ]
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "inactive": null
+   },
+   "enabled": []
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     ""
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    }
+   },
+   "enabled": []
+  },
+  {
+   "raw": {
+    "enabled": null,
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    }
+   },
+   "enabled": []
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": 5
+     }
+    }
+   },
+   "enabled": []
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": null
+   },
+   "enabled": []
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "policy": {
+     "originPincode": "131001",
+     "cutoff": "14:00",
+     "timeZone": "Asia/Kolkata",
+     "workingDays": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "deliveryDays": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "holidays": [
+      "2026-12-25",
+      "01-26"
+     ],
+     "defaultMinTransitDays": 2,
+     "defaultMaxTransitDays": 6,
+     "codAllowed": true,
+     "insuranceThresholdPaise": 500000,
+     "insureByDefault": false,
+     "lowWalletBalancePaise": 50000,
+     "warehouse": {
+      "name": "W",
+      "line1": "L",
+      "line2": "",
+      "city": "C",
+      "state": "HR",
+      "phone": "9"
+     }
+    }
+   },
+   "enabled": [
+    "delhivery",
+    "shipway"
+   ]
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "policy": {
+     "originPincode": "012345",
+     "cutoff": "14:00",
+     "timeZone": "Asia/Kolkata",
+     "workingDays": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "deliveryDays": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "holidays": [
+      "2026-12-25",
+      "01-26"
+     ],
+     "defaultMinTransitDays": 2,
+     "defaultMaxTransitDays": 6,
+     "codAllowed": true,
+     "insuranceThresholdPaise": 500000,
+     "insureByDefault": false,
+     "lowWalletBalancePaise": 50000,
+     "warehouse": {
+      "name": "W",
+      "line1": "L",
+      "line2": "",
+      "city": "C",
+      "state": "HR",
+      "phone": "9"
+     }
+    }
+   },
+   "enabled": []
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "policy": {
+     "originPincode": "131001",
+     "cutoff": "2pm",
+     "timeZone": "Asia/Kolkata",
+     "workingDays": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "deliveryDays": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "holidays": [
+      "2026-12-25",
+      "01-26"
+     ],
+     "defaultMinTransitDays": 2,
+     "defaultMaxTransitDays": 6,
+     "codAllowed": true,
+     "insuranceThresholdPaise": 500000,
+     "insureByDefault": false,
+     "lowWalletBalancePaise": 50000,
+     "warehouse": {
+      "name": "W",
+      "line1": "L",
+      "line2": "",
+      "city": "C",
+      "state": "HR",
+      "phone": "9"
+     }
+    }
+   },
+   "enabled": []
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "policy": {
+     "originPincode": "131001",
+     "cutoff": "123:00",
+     "timeZone": "Asia/Kolkata",
+     "workingDays": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "deliveryDays": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "holidays": [
+      "2026-12-25",
+      "01-26"
+     ],
+     "defaultMinTransitDays": 2,
+     "defaultMaxTransitDays": 6,
+     "codAllowed": true,
+     "insuranceThresholdPaise": 500000,
+     "insureByDefault": false,
+     "lowWalletBalancePaise": 50000,
+     "warehouse": {
+      "name": "W",
+      "line1": "L",
+      "line2": "",
+      "city": "C",
+      "state": "HR",
+      "phone": "9"
+     }
+    }
+   },
+   "enabled": []
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "policy": {
+     "originPincode": "131001",
+     "cutoff": "14:00",
+     "timeZone": "Asia/Kolkata",
+     "workingDays": [],
+     "deliveryDays": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "holidays": [
+      "2026-12-25",
+      "01-26"
+     ],
+     "defaultMinTransitDays": 2,
+     "defaultMaxTransitDays": 6,
+     "codAllowed": true,
+     "insuranceThresholdPaise": 500000,
+     "insureByDefault": false,
+     "lowWalletBalancePaise": 50000,
+     "warehouse": {
+      "name": "W",
+      "line1": "L",
+      "line2": "",
+      "city": "C",
+      "state": "HR",
+      "phone": "9"
+     }
+    }
+   },
+   "enabled": []
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "policy": {
+     "originPincode": "131001",
+     "cutoff": "14:00",
+     "timeZone": "Asia/Kolkata",
+     "workingDays": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "deliveryDays": [],
+     "holidays": [
+      "2026-12-25",
+      "01-26"
+     ],
+     "defaultMinTransitDays": 2,
+     "defaultMaxTransitDays": 6,
+     "codAllowed": true,
+     "insuranceThresholdPaise": 500000,
+     "insureByDefault": false,
+     "lowWalletBalancePaise": 50000,
+     "warehouse": {
+      "name": "W",
+      "line1": "L",
+      "line2": "",
+      "city": "C",
+      "state": "HR",
+      "phone": "9"
+     }
+    }
+   },
+   "enabled": [
+    "delhivery",
+    "shipway"
+   ]
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "policy": {
+     "originPincode": "131001",
+     "cutoff": "14:00",
+     "timeZone": "Asia/Kolkata",
+     "workingDays": [
+      0
+     ],
+     "deliveryDays": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "holidays": [
+      "2026-12-25",
+      "01-26"
+     ],
+     "defaultMinTransitDays": 2,
+     "defaultMaxTransitDays": 6,
+     "codAllowed": true,
+     "insuranceThresholdPaise": 500000,
+     "insureByDefault": false,
+     "lowWalletBalancePaise": 50000,
+     "warehouse": {
+      "name": "W",
+      "line1": "L",
+      "line2": "",
+      "city": "C",
+      "state": "HR",
+      "phone": "9"
+     }
+    }
+   },
+   "enabled": []
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "policy": {
+     "originPincode": "131001",
+     "cutoff": "14:00",
+     "timeZone": "Asia/Kolkata",
+     "workingDays": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "deliveryDays": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "holidays": [
+      "2026-12-25",
+      "01-26"
+     ],
+     "defaultMinTransitDays": 2,
+     "defaultMaxTransitDays": 31,
+     "codAllowed": true,
+     "insuranceThresholdPaise": 500000,
+     "insureByDefault": false,
+     "lowWalletBalancePaise": 50000,
+     "warehouse": {
+      "name": "W",
+      "line1": "L",
+      "line2": "",
+      "city": "C",
+      "state": "HR",
+      "phone": "9"
+     }
+    }
+   },
+   "enabled": []
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "policy": {
+     "originPincode": "131001",
+     "cutoff": "14:00",
+     "timeZone": "Asia/Kolkata",
+     "workingDays": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "deliveryDays": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "holidays": [
+      "2026-12-25",
+      "01-26"
+     ],
+     "defaultMinTransitDays": 2.5,
+     "defaultMaxTransitDays": 6,
+     "codAllowed": true,
+     "insuranceThresholdPaise": 500000,
+     "insureByDefault": false,
+     "lowWalletBalancePaise": 50000,
+     "warehouse": {
+      "name": "W",
+      "line1": "L",
+      "line2": "",
+      "city": "C",
+      "state": "HR",
+      "phone": "9"
+     }
+    }
+   },
+   "enabled": []
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "policy": {
+     "originPincode": "131001",
+     "cutoff": "14:00",
+     "timeZone": "Asia/Kolkata",
+     "workingDays": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "deliveryDays": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "holidays": [
+      "2026-12-25",
+      "01-26"
+     ],
+     "defaultMinTransitDays": 2,
+     "defaultMaxTransitDays": 6,
+     "codAllowed": true,
+     "insuranceThresholdPaise": -1,
+     "insureByDefault": false,
+     "lowWalletBalancePaise": 50000,
+     "warehouse": {
+      "name": "W",
+      "line1": "L",
+      "line2": "",
+      "city": "C",
+      "state": "HR",
+      "phone": "9"
+     }
+    }
+   },
+   "enabled": []
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "policy": {
+     "originPincode": "131001",
+     "cutoff": "14:00",
+     "timeZone": "Asia/Kolkata",
+     "workingDays": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "deliveryDays": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "holidays": [
+      "2026-12-25",
+      "01-26"
+     ],
+     "defaultMinTransitDays": 2,
+     "defaultMaxTransitDays": 6,
+     "codAllowed": true,
+     "insuranceThresholdPaise": 500000,
+     "insureByDefault": false,
+     "lowWalletBalancePaise": 50000,
+     "warehouse": {
+      "name": 1
+     }
+    }
+   },
+   "enabled": []
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "policy": {
+     "originPincode": "131001",
+     "cutoff": "14:00",
+     "timeZone": "Asia/Kolkata",
+     "workingDays": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "deliveryDays": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "holidays": [
+      "2026-12-25",
+      "01-26"
+     ],
+     "defaultMinTransitDays": 2,
+     "defaultMaxTransitDays": 6,
+     "codAllowed": true,
+     "insuranceThresholdPaise": 500000,
+     "insureByDefault": false,
+     "lowWalletBalancePaise": 50000,
+     "warehouse": {
+      "name": "W",
+      "line1": "L",
+      "line2": "",
+      "city": "C",
+      "state": "HR",
+      "phone": "9"
+     },
+     "extra": "ignored"
+    }
+   },
+   "enabled": [
+    "delhivery",
+    "shipway"
+   ]
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "policy": null
+   },
+   "enabled": []
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "courierRule": {
+     "mode": "fastest"
+    }
+   },
+   "enabled": [
+    "delhivery",
+    "shipway"
+   ]
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "courierRule": {
+     "mode": "preferred",
+     "providerId": "delhivery"
+    }
+   },
+   "enabled": [
+    "delhivery",
+    "shipway"
+   ]
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "courierRule": {
+     "mode": "preferred"
+    }
+   },
+   "enabled": []
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "courierRule": {
+     "mode": "per_zone",
+     "zones": [
+      {
+       "stateCodes": [
+        " hr ",
+        "DL"
+       ],
+       "providerId": "shipway"
+      }
+     ],
+     "fallback": "fastest"
+    }
+   },
+   "enabled": [
+    "delhivery",
+    "shipway"
+   ]
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "courierRule": {
+     "mode": "per_zone",
+     "zones": [
+      {
+       "stateCodes": [],
+       "providerId": "shipway"
+      }
+     ]
+    }
+   },
+   "enabled": []
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "courierRule": {
+     "mode": "per_zone",
+     "zones": [
+      {
+       "stateCodes": [
+        "HRY"
+       ],
+       "providerId": "shipway"
+      }
+     ]
+    }
+   },
+   "enabled": []
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "courierRule": {
+     "mode": "per_zone"
+    }
+   },
+   "enabled": [
+    "delhivery",
+    "shipway"
+   ]
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "courierRule": {
+     "mode": "nope"
+    }
+   },
+   "enabled": []
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "boxPresets": [
+     {
+      "id": "b1",
+      "name": "Small",
+      "kind": "box",
+      "lengthCm": 20.5,
+      "widthCm": 15,
+      "heightCm": 5,
+      "weightGrams": 200,
+      "isDefault": true,
+      "costPaise": null
+     }
+    ]
+   },
+   "enabled": [
+    "delhivery",
+    "shipway"
+   ]
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "boxPresets": [
+     {
+      "id": "b1",
+      "name": "Small",
+      "lengthCm": 20.5,
+      "widthCm": 15,
+      "heightCm": 5,
+      "weightGrams": 200,
+      "isDefault": true,
+      "costPaise": 1200
+     }
+    ]
+   },
+   "enabled": [
+    "delhivery",
+    "shipway"
+   ]
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "boxPresets": [
+     {
+      "id": "b1",
+      "name": "",
+      "kind": "box",
+      "lengthCm": 20.5,
+      "widthCm": 15,
+      "heightCm": 5,
+      "weightGrams": 200,
+      "isDefault": true,
+      "costPaise": null
+     }
+    ]
+   },
+   "enabled": []
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "boxPresets": [
+     {
+      "id": "b1",
+      "name": "Small",
+      "kind": "box",
+      "lengthCm": 20.5,
+      "widthCm": 15,
+      "heightCm": 5,
+      "weightGrams": 0.5,
+      "isDefault": true,
+      "costPaise": null
+     }
+    ]
+   },
+   "enabled": []
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "boxPresets": [
+     {
+      "id": "b1",
+      "name": "Small",
+      "kind": "box",
+      "lengthCm": 201,
+      "widthCm": 15,
+      "heightCm": 5,
+      "weightGrams": 200,
+      "isDefault": true,
+      "costPaise": null
+     }
+    ]
+   },
+   "enabled": []
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "boxPresets": [
+     {
+      "id": "b1",
+      "name": "Small",
+      "kind": "tube",
+      "lengthCm": 20.5,
+      "widthCm": 15,
+      "heightCm": 5,
+      "weightGrams": 200,
+      "isDefault": true,
+      "costPaise": null
+     }
+    ]
+   },
+   "enabled": []
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "routing": {
+     "maxParcels": 3
+    }
+   },
+   "enabled": [
+    "delhivery",
+    "shipway"
+   ]
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "routing": {
+     "maxParcels": 6
+    }
+   },
+   "enabled": []
+  },
+  {
+   "raw": {
+    "enabled": [
+     "delhivery",
+     "shipway"
+    ],
+    "providers": {
+     "delhivery": {
+      "apiToken": "x"
+     }
+    },
+    "routing": {}
+   },
+   "enabled": [
+    "delhivery",
+    "shipway"
+   ]
+  }
+ ]
+}

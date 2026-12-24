@@ -13,6 +13,7 @@
 //! `x-rs-fallback` with NOTHING written where a step is not ported (see apply.rs; Snapmint's
 //! order status API confirm), so a caller hands the request to the worker.
 pub mod apply;
+pub mod courier;
 pub mod gw;
 pub mod providers;
 pub mod secrets;
@@ -74,26 +75,27 @@ pub fn js_money_inr(paise: f64) -> String {
     format!("{}₹{grouped}.{frac:02}", if neg { "-" } else { "" })
 }
 
+/// Payment gateway webhooks, and courier tracking webhooks (courier.rs).
 pub fn is_payment_webhook(path: &str) -> bool {
-    path.starts_with(PREFIX)
+    path.starts_with(PREFIX) || courier::is_courier_webhook(path)
 }
 
-fn json_res(status: StatusCode, v: &Value) -> Response {
+pub(super) fn json_res(status: StatusCode, v: &Value) -> Response {
     text(status, "application/json", v.to_string())
 }
 
-fn rejected() -> Response {
+pub(super) fn rejected() -> Response {
     json_res(StatusCode::BAD_REQUEST, &json!({ "ok": false }))
 }
 
-fn fallback_res(why: &str) -> Response {
+pub(super) fn fallback_res(why: &str) -> Response {
     let mut r = text(StatusCode::NOT_IMPLEMENTED, "text/plain", format!("not ported: {why}"));
     r.headers_mut().insert("x-rs-fallback", HeaderValue::from_str(why).unwrap_or(HeaderValue::from_static("other")));
     r
 }
 
 /// `isStoreId`: the canonical hyphenated form only, any case.
-fn store_id(s: &str) -> Option<Uuid> {
+pub(super) fn store_id(s: &str) -> Option<Uuid> {
     let b = s.as_bytes();
     let ok = b.len() == 36
         && b.iter().enumerate().all(|(i, c)| if matches!(i, 8 | 13 | 18 | 23) { *c == b'-' } else { c.is_ascii_hexdigit() });
@@ -112,6 +114,9 @@ fn readable(e: &AnyErr) -> String {
 
 /// Entry from main.rs for `/rs/actions/webhooks/payments/...`.
 pub async fn handle(st: Arc<AppState>, req: Request) -> (Response, Option<Uuid>) {
+    if courier::is_courier_webhook(req.uri().path()) {
+        return courier::handle(st, req).await;
+    }
     let peer = req.extensions().get::<ConnectInfo<SocketAddr>>().map(|c| c.0.ip());
     let mut headers = req.headers().clone();
     let rest = req.uri().path()[PREFIX.len()..].to_string();
