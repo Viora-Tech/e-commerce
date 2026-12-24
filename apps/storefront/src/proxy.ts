@@ -443,9 +443,10 @@ async function routeRequest(
     }
   }
   if ((plain || hono) && shared && !earlier) headers.set('x-edge-cache-control', shared)
-  // A shared copy goes to visitors from every region, so where the banner depends on the region
-  // it is drawn without one and the browser asks `/api/consent-region` (`lib/consent-cookie.ts`).
-  if (shared && lock.bannerRegions === 'consent_required') headers.set(CONSENT_PENDING_HEADER, '1')
+  // A shared copy goes to every visitor: it is drawn without the region and without the saved
+  // answer, and the browser reads its `wc_consent` cookie and asks `/api/consent-region`
+  // (`lib/consent-cookie.ts`). So a returning shopper who answered the banner still gets it.
+  if (shared) headers.set(CONSENT_PENDING_HEADER, '1')
 
   const url = request.nextUrl.clone()
   url.pathname = locked

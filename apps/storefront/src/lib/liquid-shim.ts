@@ -133,12 +133,14 @@ const SHIM = `(function () {
     analyticsProcessingAllowed: function () { return granted.analytics; },
     marketingAllowed: function () { return granted.marketing; }
   };
-  // The region, learned after the page was drawn: an asking banner shows now, else all is allowed.
-  window.__commerceConsentRegion = function (ask) {
+  // The region, learned after the page was drawn, with the answer the browser saved (a shared
+  // copy is drawn without it): an asking banner shows now, else the saved answer or everything.
+  window.__commerceConsentRegion = function (ask, saved) {
     if (!config.consentPending) return;
     config.consentPending = false;
     config.askConsent = !!ask;
-    if (!ask) granted = { analytics: true, marketing: true };
+    if (saved) granted = { analytics: saved.analytics === true, marketing: saved.marketing === true };
+    else if (!ask) granted = { analytics: true, marketing: true };
     var waiting = window.__commerceConsentReveal || [];
     window.__commerceConsentReveal = [];
     if (ask) for (var i = 0; i < waiting.length; i++) { try { waiting[i](); } catch (e) {} }

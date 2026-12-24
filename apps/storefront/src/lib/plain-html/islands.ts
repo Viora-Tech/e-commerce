@@ -362,7 +362,7 @@ const ISLANDS = `(function () {
 
   function start() {
     var current = readConsent();
-    if (window.__commerceConsentRegion) window.__commerceConsentRegion(current === null);
+    if (window.__commerceConsentRegion) window.__commerceConsentRegion(current === null, current);
     if (current === null) {
       if (c.consentBanner && !modules.consent) { c.consentBanner.config.ask = true; load('consent', c.consentBanner); }
       try {

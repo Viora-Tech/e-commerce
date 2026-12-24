@@ -15,8 +15,9 @@ import { storefrontLock } from './storefront-gate'
 
 /**
  * Set by the proxy on a page a shared cache may keep (`lib/edge-cache.ts`): that copy goes to
- * visitors from anywhere, so it is drawn without the region and the browser asks
- * `/api/consent-region`. Derived only by the proxy (`DERIVED_HEADERS`).
+ * every visitor, so it is drawn without the region and without the saved answer; the browser
+ * reads the `wc_consent` cookie and asks `/api/consent-region`. Derived only by the proxy
+ * (`DERIVED_HEADERS`).
  */
 export const CONSENT_PENDING_HEADER = 'x-consent-pending'
 
@@ -41,6 +42,18 @@ export async function requestRegion(storeId: string, h: HeaderReader): Promise<P
   return consentRegion(lock.bannerRegions, visitorCountry(h))
 }
 
+/**
+ * The saved answer a page is drawn with: none on a shared copy (`pending`), which is the same
+ * for everyone; the browser reads the cookie and applies it (`hooks/use-consent-state.ts`, the
+ * plain page's island).
+ */
+export function storedConsentOf(
+  region: PageConsentRegion,
+  raw: string | null | undefined,
+): StoredConsent | null {
+  return region === 'pending' ? null : decodeConsent(raw)
+}
+
 /** The consent that counts for a request, from its headers and the `wc_consent` cookie value. */
 export async function consentOf(
   storeId: string,
@@ -48,7 +61,7 @@ export async function consentOf(
   raw: string | null | undefined,
 ): Promise<RequestConsent> {
   const [region, lock] = await Promise.all([requestRegion(storeId, h), storefrontLock(storeId)])
-  const stored = decodeConsent(raw)
+  const stored = storedConsentOf(region, raw)
   return {
     region,
     stored,

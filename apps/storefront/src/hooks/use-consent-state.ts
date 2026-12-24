@@ -1,8 +1,10 @@
 'use client'
 
 import {
+  CONSENT_COOKIE,
   type Consent,
   type ConsentRegion,
+  decodeConsent,
   effectiveConsent,
   type PageConsentRegion,
   type StoredConsent,
@@ -13,11 +15,21 @@ import { fetchRegion, knownRegion } from '@/lib/consent-region-client'
 declare global {
   interface Window {
     /** The shim's hook for a region learned after the page was drawn (`lib/liquid-shim.ts`). */
-    __commerceConsentRegion?: (ask: boolean) => void
+    __commerceConsentRegion?: (ask: boolean, consent?: Consent | null) => void
   }
 }
 
 const SHOWN_KEY = 'wc_banner_shown'
+
+/** The saved answer, read in the browser: a shared copy of the page is drawn without it. */
+function savedConsent(): StoredConsent | null {
+  const prefix = `${CONSENT_COOKIE}=`
+  const raw = document.cookie
+    .split('; ')
+    .find((c) => c.startsWith(prefix))
+    ?.slice(prefix.length)
+  return decodeConsent(raw)
+}
 
 /** Counts the banner once per tab: `/api/consent-shown` keeps a plain daily number. */
 function reportBannerShown(): void {
@@ -51,18 +63,20 @@ export function useConsentState(input: {
   initial: StoredConsent | null
   bannerVersion: number
   region: PageConsentRegion
-  themeBanner: boolean
 }): ConsentState {
-  const { initial, bannerVersion, region: drawn, themeBanner } = input
+  const { initial, bannerVersion, region: drawn } = input
   const [chosen, setChosen] = useState<Consent | null>(null)
   const [learned, setLearned] = useState<ConsentRegion | null>(null)
+  const [saved, setSaved] = useState<StoredConsent | null>(null)
   const reported = useRef(false)
   const region: PageConsentRegion = drawn === 'pending' ? (learned ?? 'pending') : drawn
-  const consent = chosen ?? effectiveConsent(initial, bannerVersion, region)
+  const stored = drawn === 'pending' ? saved : initial
+  const consent = chosen ?? effectiveConsent(stored, bannerVersion, region)
   const unanswered = region === 'ask' && consent === null
 
   useEffect(() => {
     if (drawn !== 'pending') return
+    setSaved(savedConsent())
     const known = knownRegion()
     if (known) {
       setLearned(known)
@@ -77,11 +91,11 @@ export function useConsentState(input: {
     }
   }, [drawn])
 
-  // An imported theme's banner waits on the shim while the region is pending.
+  // An imported theme's banner and scripts wait on the shim while the region is pending.
   useEffect(() => {
-    if (!themeBanner || drawn !== 'pending' || region === 'pending') return
-    window.__commerceConsentRegion?.(unanswered)
-  }, [themeBanner, drawn, region, unanswered])
+    if (drawn !== 'pending' || region === 'pending') return
+    window.__commerceConsentRegion?.(unanswered, consent)
+  }, [drawn, region, unanswered, consent])
 
   useEffect(() => {
     window.__commerceConsent = consent
