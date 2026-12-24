@@ -10,6 +10,8 @@
 //! courier rate APIs faked as the TS tests fake them), payment fees, gift cards and store credit,
 //! then placing the order. See docs/actions-plan.md.
 pub mod gst;
+pub mod store_credit;
+pub mod summary;
 
 use super::{db::write_tx, json_res, parse_json, visitor, Ctx};
 use crate::{text, AnyErr};
@@ -23,6 +25,8 @@ pub(super) async fn route(ctx: &Ctx, method: &str, action: &str, body: &[u8]) ->
         ("POST", "checkout/contact") => contact(ctx, body).await,
         ("POST", "checkout/gst") => gst_preview(ctx, body).await,
         ("POST", "checkout/gift-card") => gift_card(ctx, body).await,
+        ("POST", "checkout/summary") => Ok(summary_route(body)),
+        ("POST", "checkout/store-credit") => store_credit_route(ctx).await,
         _ => return None,
     })
 }
@@ -59,6 +63,29 @@ async fn contact(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
     });
     r?;
     Ok(json_res(StatusCode::OK, &json!({})))
+}
+
+/// `POST checkout/summary`: `checkoutTotals` on the form's own inputs (preview only, like the
+/// browser's; `placeOrder` re-prices everything). 500 for a body that is not JSON.
+fn summary_route(body: &[u8]) -> Response {
+    match parse_json(body) {
+        Some(b) if b.is_object() => json_res(StatusCode::OK, &summary::checkout_totals(&b)),
+        _ => text(StatusCode::INTERNAL_SERVER_ERROR, "text/plain", "Internal error".into()),
+    }
+}
+
+/// `POST checkout/store-credit`: `{balancePaise}` the summary offers (0 for a guest).
+async fn store_credit_route(ctx: &Ctx) -> Result<Response, AnyErr> {
+    let token = super::cookie(&ctx.headers, "wc_customer").map(str::to_string);
+    let c = ctx.st.pool.get().await?;
+    let secret = ctx.st.secret.clone();
+    let r: Result<i64, AnyErr> = write_tx!(&c, ctx.store, ctx.catalog, |tx| async {
+        match store_credit::session_customer(tx, token.as_deref(), &secret).await? {
+            Some(id) => store_credit::spendable(tx, id).await,
+            None => Ok(0),
+        }
+    });
+    Ok(json_res(StatusCode::OK, &json!({ "balancePaise": r? })))
 }
 
 /// `GST_RULE`: 60 a minute per IP (in memory per process; Next shares it through Dragonfly).

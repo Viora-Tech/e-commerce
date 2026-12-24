@@ -630,4 +630,4 @@ pub fn js_json(v: &impl Serialize) -> Value {
 }
 
 #[cfg(test)]
-mod tests;
+pub mod tests;

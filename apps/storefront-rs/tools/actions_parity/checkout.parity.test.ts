@@ -13,15 +13,22 @@
  *   case, too short, unknown, another store's, disabled, expired, empty, used up, and the 11th
  *   check in a minute.
  *
+ * - The store credit the summary offers (checkout page: `customerForSession` then
+ *   `storeCreditOf(...).balancePaise`): guest, junk / expired session, erased shopper, no email
+ *   or phone, plain credit, dated credit before and after its day (not swept yet), spending
+ *   soonest-expiring first, an expiry line already written, a debit past every lot.
+ *
  * Run like cart.parity.test.ts (RS_BIN=<built storefront-rs>).
  */
 import { type ChildProcess, spawn } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
-import { cart, createDb, giftCard, inventoryLevel, product, store, variant, withStore } from '@commerce/db'
+import { cart, createDb, customer, customerSession, giftCard, inventoryLevel, product, store, storeCreditEntry, variant, withStore } from '@commerce/db'
 import { resetDb } from '@commerce/db/test'
 import { asc, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { customerForSession, startCustomerSession } from '../../../../packages/core/src/accounts/auth'
 import { captureCartContact } from '../../../../packages/core/src/cart/abandoned'
+import { changeStoreCredit, storeCreditOf } from '../../../../packages/core/src/customers/store-credit'
 import { addToCart, createCart } from '../../../../packages/core/src/cart/cart'
 import { createProduct } from '../../../../packages/core/src/catalog/products'
 import type { StoreContext } from '../../../../packages/core/src/context'
@@ -382,5 +389,59 @@ describe('checkout gift card check: TS checkGiftCardAction vs Rust', () => {
     for (const c of ['EMPTYCARD123', 'USEDUPCARD12', 'ONEMOREUSE12', 'ELSEWHERE123', 'NOSUCHCARD99', 'ÉGOODCARD1234', 12, null]) await check(c)
     // 11th check from one IP in a minute: refused before the code is read.
     for (let i = 0; i < 3; i++) await check('GOODCARD1234', `gift limit ${i}`)
+  })
+})
+
+/** The checkout page's store credit: the session's shopper and their spendable balance. */
+async function tsCredit(s: Seed, token: string | null) {
+  const bal = await inStore(s.storeId, async (ctx) => {
+    const me = await customerForSession(ctx, token, SECRET)
+    return me ? (await storeCreditOf(ctx, me.id, 1)).balancePaise : 0
+  })
+  return { status: 200, body: { balancePaise: bal } }
+}
+
+describe('checkout store credit: TS checkout page vs Rust', () => {
+  it('guests, sessions, dated credit and spending order', async () => {
+    const s = await seed({ timezone: 'Asia/Kolkata' })
+    const p = pair()
+    const [c] = await owner.insert(customer).values({ storeId: s.storeId, email: 'credit@x.in' }).returning()
+    const cid = c?.id as string
+    const { token } = await inStore(s.storeId, (ctx) => startCustomerSession(ctx, cid))
+    const check = (label: string, t: string | null) =>
+      step(label, p, () => tsCredit(s, t), () => rs(s, p.rs, 'checkout/store-credit', '{}', t ? [`wc_customer=${t}`] : []))
+    const change = (amountPaise: number, kind: string, expiresAt?: Date) =>
+      inStore(s.storeId, (ctx) => changeStoreCredit(ctx, { customerId: cid, amountPaise, kind: kind as never, reason: 'test', expiresAt }))
+    await check('guest', null)
+    await check('junk token', 'not a token!')
+    await check('unknown token', 'A'.repeat(43))
+    await check('no account yet', token)
+    await change(50_000, 'adjustment')
+    await check('plain credit', token)
+    const soon = await change(20_000, 'adjustment', new Date(Date.now() + 86_400_000))
+    const later = await change(10_000, 'adjustment', new Date(Date.now() + 5 * 86_400_000))
+    await check('dated credit', token)
+    await change(-25_000, 'payment')
+    await check('spent soonest first', token)
+    // The soon credit's day passes before the sweep: readers leave it out.
+    await owner.update(storeCreditEntry).set({ expiresAt: new Date(Date.now() - 60_000) }).where(eq(storeCreditEntry.id, soon.entryId))
+    await check('due, not swept', token)
+    await owner.update(storeCreditEntry).set({ expiresAt: new Date(Date.now() - 120_000) }).where(eq(storeCreditEntry.id, later.entryId))
+    await check('both due', token)
+    // A change writes the expiry lines first, then the balance reads clean.
+    await change(5_000, 'adjustment')
+    await check('expiry written by a change', token)
+    await change(-30_000, 'payment')
+    await check('spent to the last of it', token)
+    await owner.update(customer).set({ email: null, phone: null }).where(eq(customer.id, cid))
+    await check('no email or phone', token)
+    await owner.update(customer).set({ phone: '9876543210' }).where(eq(customer.id, cid))
+    await check('phone only', token)
+    await owner.update(customerSession).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(customerSession.customerId, cid))
+    await check('expired session', token)
+    const fresh = await inStore(s.storeId, (ctx) => startCustomerSession(ctx, cid))
+    await check('new session', fresh.token)
+    await owner.update(customer).set({ anonymisedAt: new Date() }).where(eq(customer.id, cid))
+    await check('erased shopper', fresh.token)
   })
 })
