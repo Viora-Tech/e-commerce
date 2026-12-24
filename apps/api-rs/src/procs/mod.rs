@@ -20,6 +20,7 @@ mod payment_settings;
 mod shell;
 mod drafts;
 mod profit;
+mod customer_reads;
 mod zodish;
 mod writes;
 
@@ -88,6 +89,9 @@ pub const PORTED: &[(&str, Spec)] = &[
     ("orders.getDraft", read("drafts.read")),
     ("orders.getAbandoned", read("orders.read")),
     ("orders.profit", read("analytics.read")),
+    ("customers.sheet", read("customers.read")),
+    ("customers.segment", read("customers.read")),
+    ("customers.overview", read("customers.read")),
     ("orders.abandonedStats", read("orders.read")),
     ("orders.addNote", write("orders.write")),
     ("orders.setTags", write("orders.write")),
@@ -141,6 +145,9 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
         "orders.getDraft" => drafts::get_draft(ctx, In::new(input)).await,
         "orders.getAbandoned" => drafts::get_abandoned(ctx, In::new(input)).await,
         "orders.profit" => profit::profit(ctx, In::new(input)).await,
+        "customers.sheet" => customer_reads::sheet(ctx, In::new(input)).await,
+        "customers.segment" => customer_reads::segment(ctx, In::new(input)).await,
+        "customers.overview" => customer_reads::overview(ctx).await,
         "orders.abandonedStats" => drafts::abandoned_stats(ctx, In::new(input)).await,
         "orders.addNote" => writes::add_order_note(ctx, In::new(input)).await,
         "orders.setTags" => writes::set_order_tags(ctx, In::new(input)).await,

@@ -1760,6 +1760,47 @@ extraSections.profit = async (who, storeId, people) => {
   await run('handling days out of range (settings fail)', C)
 }
 
+/** customers.sheet, customers.segment, customers.overview. */
+extraSections.customerReads = async (who, storeId, people) => {
+  const cs = await owner`select id from customer where store_id = ${storeId} order by created_at desc`
+  const ids = cs.map((c) => c.id as string)
+  if (ids.length) {
+    await compare('customers.sheet all', 'customers.sheet', { ids }, who)
+    await compare('customers.sheet reversed, repeats, unknown', 'customers.sheet', { ids: [...ids].reverse().concat(ids[0], storeId) }, who)
+    await compare('customers.sheet empty (falls back)', 'customers.sheet', { ids: [] }, who)
+    await compare('customers.sheet bad id (falls back)', 'customers.sheet', { ids: ['x'] }, who)
+    // A default address-book entry, an anonymised customer and a phone.
+    const [a] = await owner`insert into customer_address (id, store_id, customer_id, name, line1, line2, city, state_code, pincode, phone, is_default)
+      values (gen_random_uuid(), ${storeId}, ${ids[0]}, 'Parity Home', '1 MG Road', null, 'Gurugram', 'HR', '122001', '9999999999', true) returning id`
+    cleanup.push(() => owner`delete from customer_address where id = ${a.id}`)
+    await compare('customers.sheet default address [fixture]', 'customers.sheet', { ids: ids.slice(0, 3) }, who)
+  }
+  const segs = await owner`insert into customer_segment (id, store_id, name, rules) values
+    (gen_random_uuid(), ${storeId}, 'Parity big spenders', ${owner.json({ match: 'all', conditions: [{ field: 'spent', op: 'gte', value: 100000 }] })}),
+    (gen_random_uuid(), ${storeId}, 'Parity empty', default) returning id`
+  cleanup.push(() => owner`delete from customer_segment where id = any(${segs.map((x) => x.id)})`)
+  for (const sg of segs) await compare(`customers.segment ${sg.id.slice(-4)} [fixture]`, 'customers.segment', { id: sg.id }, who)
+  await compare('customers.segment unknown', 'customers.segment', { id: storeId }, who)
+  await compare('customers.segment bad id (falls back)', 'customers.segment', { id: 'x' }, who)
+  await compare('customers.overview', 'customers.overview', undefined, who)
+  // Visitors on days without a key yet (never changes the local counts), deleted at the end.
+  const made: string[] = []
+  cleanup.push(async () => { if (made.length) await redis.del(...made) })
+  const day = (d: number) => new Date(Date.now() + 5.5 * 3_600_000 - d * 86_400_000).toISOString().slice(0, 10)
+  for (const d of [0, 1, 2, 4, 8, 12]) {
+    const key = `{visitors}:${storeId}:d:${day(d)}`
+    if (await redis.exists(key)) continue
+    made.push(key)
+    await redis.pfadd(key, ...Array.from({ length: d * 3 + 1 }, (_, i) => `apirs-parity-c${i}`))
+    await redis.expire(key, 3600)
+  }
+  await compare('customers.overview with visitors [fixture]', 'customers.overview', undefined, who)
+  for (const p of people.slice(1)) {
+    await compare(`customers.overview [${p.label}]`, 'customers.overview', undefined, p)
+    await compare(`customers.sheet [${p.label}]`, 'customers.sheet', { ids: ids.slice(0, 2) }, p)
+  }
+}
+
 try {
   await main()
 } finally {
