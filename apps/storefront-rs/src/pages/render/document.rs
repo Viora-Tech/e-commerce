@@ -145,6 +145,8 @@ pub struct Document<'a> {
     pub apps: IslandApps,
     /// A product page's own head (`productSeo`) and buy box script.
     pub product: Option<super::main_product::seo::ProductSeo>,
+    /// The home page's store facts (`homeIdentity`): address and rupee policies.
+    pub home: Option<super::merchant_ld::StoreFacts>,
 }
 
 struct Seo {
@@ -362,7 +364,8 @@ impl Document<'_> {
             Kind::Search => Seo { title: named("Search"), description: fallback_desc, canonical: "/search".into(), json_ld: None, noindex: true },
             Kind::Cart => Seo { title: named("Cart"), description: None, canonical: "/cart".into(), json_ld: None, noindex: true },
             Kind::Collections => Seo { title: named("Collections"), description: fallback_desc, canonical: "/collections".into(), json_ld: None, noindex: false },
-            Kind::NotFound => Seo { title: named("Page not found"), description: None, canonical: "/".into(), json_ld: None, noindex: true },
+            // A 404 points nowhere: no canonical, no `og:url` (as Next's 404).
+            Kind::NotFound => Seo { title: named("Page not found"), description: None, canonical: String::new(), json_ld: None, noindex: true },
             // `policySeo` (render.ts): no store description to fall back on.
             Kind::Policy(t) => Seo {
                 title: named(if o.seo_title.is_empty() { &o.title } else { &o.seo_title }),
@@ -374,11 +377,15 @@ impl Document<'_> {
         }
     }
 
-    /// `storeGraph`, keys in the TS order.
+    /// `storeGraph` over `homeIdentity`, keys in the TS order.
     fn store_graph(&self, description: Option<&str>) -> String {
         let o = self.origin;
         let org = format!("{o}/#organization");
-        let logo = s(self.theme, "/brand/logo/url");
+        // An imported theme's header logo first, as the share picture picks it.
+        let logo = liquid_logo(self.header_items, self.bundle)
+            .or_else(|| Some(s(self.theme, "/brand/logo/url").to_string()).filter(|u| !u.is_empty()))
+            .map(|u| absolute(&u, o))
+            .unwrap_or_default();
         let same_as: Vec<String> = self
             .theme
             .pointer("/social/links")
@@ -390,9 +397,9 @@ impl Document<'_> {
                 (l.get("platform").and_then(Json::as_str) != Some("whatsapp") && !url.is_empty()).then(|| js(url))
             })
             .collect();
-        let mut first = format!("{{\"@type\":\"Organization\",\"@id\":{},\"name\":{},\"url\":{}", js(&org), js(self.store_name), js(&format!("{o}/")));
+        let mut first = format!("{{\"@type\":\"OnlineStore\",\"@id\":{},\"name\":{},\"url\":{}", js(&org), js(self.store_name), js(&format!("{o}/")));
         if !logo.is_empty() {
-            first.push_str(&format!(",\"logo\":{}", js(logo)));
+            first.push_str(&format!(",\"logo\":{}", js(&logo)));
         }
         if !same_as.is_empty() {
             first.push_str(&format!(",\"sameAs\":[{}]", same_as.join(",")));
@@ -408,6 +415,17 @@ impl Document<'_> {
                 first.push_str(&format!(",\"telephone\":{}", js(p)));
             }
             first.push('}');
+        }
+        if let Some(h) = &self.home {
+            if let Some(a) = &h.address {
+                first.push_str(&format!(",\"address\":{a}"));
+            }
+            if let Some(p) = &h.policies {
+                first.push_str(&format!(",\"hasMerchantReturnPolicy\":{}", super::merchant_ld::return_ld(p)));
+                if let Some(service) = super::merchant_ld::shipping_service_ld(&p.shipping) {
+                    first.push_str(&format!(",\"hasShippingService\":{service}"));
+                }
+            }
         }
         first.push('}');
         let mut site = format!("{{\"@type\":\"WebSite\",\"@id\":{},\"name\":{},\"url\":{}", js(&format!("{o}/#website")), js(self.store_name), js(&format!("{o}/")));
@@ -599,17 +617,17 @@ impl Document<'_> {
             format!("<style>{THEME_COMPAT_CSS}</style>"),
             format!("<title>{}</title>", escape_html(&seo.title)),
             meta("description", desc, "name"),
-            format!("<link rel=\"canonical\" href=\"{}\">", escape_html(&format!("{origin}{}", seo.canonical))),
+            if seo.canonical.is_empty() { String::new() } else { format!("<link rel=\"canonical\" href=\"{}\">", escape_html(&format!("{origin}{}", seo.canonical))) },
             if indexable { String::new() } else { meta("robots", Some("noindex, nofollow"), "name") },
             meta("google-site-verification", Some(s(p, "/verification/google")), "name"),
             meta("msvalidate.01", Some(s(p, "/verification/bing")), "name"),
             meta("facebook-domain-verification", Some(s(p, "/verification/meta")), "name"),
             meta("p:domain_verify", Some(s(p, "/verification/pinterest")), "name"),
-            meta("og:type", Some("website"), "property"),
+            meta("og:type", Some(if self.product.is_some() { "product" } else { "website" }), "property"),
             meta("og:site_name", Some(self.store_name), "property"),
             meta("og:title", Some(&seo.title), "property"),
             meta("og:description", desc, "property"),
-            meta("og:url", Some(&format!("{origin}{}", seo.canonical)), "property"),
+            if seo.canonical.is_empty() { String::new() } else { meta("og:url", Some(&format!("{origin}{}", seo.canonical)), "property") },
         ];
         for (u, alt) in &images {
             head.push(meta("og:image", Some(&absolute(u, origin)), "property"));
@@ -651,8 +669,11 @@ impl Document<'_> {
         for (k, v) in &l.html_attrs {
             html_attrs.insert(k.clone(), v.clone());
         }
+        // `themeHtmlLang`: the market's country (`en-IN`), unless the theme names its own.
+        let own = self.headers.get("x-market-own-countries").and_then(|v| v.to_str().ok());
+        let lang = super::merchant_ld::theme_html_lang(l.html_attrs.get("lang").map(String::as_str), self.lang, own);
+        html_attrs.insert("lang".into(), lang);
         let _ = &self.page_title;
-        let _ = self.headers;
         let doc = format!("<!DOCTYPE html><html{}><head>{}</head>{body}", attrs(&html_attrs), head.concat());
         if self.unbundled {
             return doc;

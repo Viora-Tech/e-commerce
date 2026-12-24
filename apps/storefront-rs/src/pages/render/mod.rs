@@ -22,7 +22,9 @@ pub mod globals;
 pub mod html;
 pub mod islands;
 pub mod main_product;
+pub mod merchant_ld;
 pub mod policy;
+pub mod product_ld;
 
 use crate::liquid::runtime::ThemeRuntime;
 use crate::liquid::theme::bundle::ThemeBundle;
@@ -806,6 +808,8 @@ async fn render_in(
         skip!("app-block");
     }
 
+    // The home page's store markup: address and the store-wide policies (`homeIdentity`).
+    let home_facts = if kind == Kind::Home { Some(merchant_ld::store_facts(tx, req.store).await?) } else { None };
     let doc = document::Document {
         kind: &kind,
         store_name: &store.name,
@@ -837,6 +841,7 @@ async fn render_in(
         unbundled: force && header_str(req.headers, "x-rs-unbundled") == Some("1"),
         apps: island_apps,
         product: product_seo,
+        home: home_facts,
     };
     let body = doc.html();
 
