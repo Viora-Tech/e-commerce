@@ -108,7 +108,7 @@ pub enum ExprPart {
 /// An expression in postfix order (LiquidJS `Expression`).
 #[derive(Clone, Debug)]
 pub struct Expression {
-    postfix: Vec<ExprPart>,
+    pub postfix: Vec<ExprPart>,
 }
 
 impl Expression {

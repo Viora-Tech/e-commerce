@@ -16,6 +16,7 @@ mod products;
 mod rich;
 mod seo;
 mod shopify_json;
+mod theme_convert;
 
 use axum::{
     body::Body,
@@ -362,6 +363,16 @@ async fn route(st: Arc<AppState>, store: Uuid, origin: String, path: String, que
 #[tokio::main]
 async fn main() {
     let env = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
+    // `storefront-rs convert-theme <store> <theme>`: Shopify theme → one-file sections, checked
+    // on the store's pages; writes to a scratch folder only (src/theme_convert).
+    if std::env::args().nth(1).as_deref() == Some("convert-theme") {
+        let args: Vec<String> = std::env::args().skip(2).collect();
+        if let Err(e) = theme_convert::run::run(&args).await {
+            eprintln!("convert-theme: {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
     // `storefront-rs healthcheck`: the image's HEALTHCHECK (no curl in distroless).
     if std::env::args().nth(1).as_deref() == Some("healthcheck") {
         let port: u16 = env("PORT").and_then(|p| p.parse().ok()).unwrap_or(4600);
