@@ -21,6 +21,7 @@ pub mod document;
 pub mod globals;
 pub mod html;
 pub mod islands;
+pub mod main_product;
 pub mod policy;
 
 use crate::liquid::runtime::ThemeRuntime;

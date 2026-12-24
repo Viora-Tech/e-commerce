@@ -12,9 +12,9 @@ import { policyTypeOfHandle } from '@commerce/core/policies'
 import { appEmbedSourcesForStore } from '@commerce/core/registries'
 import { embedOnFor, resolveAppEmbeds } from '@commerce/core/theme'
 import { APP_BLOCK_SLOT_ATTR } from '@commerce/core/theme-import'
-import { market, page as pageTable, store } from '@commerce/db'
+import { market, page as pageTable, product as productTable, store } from '@commerce/db'
 import { parseRichText, richTextToPlainText } from '@commerce/richtext'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { cookies, headers } from 'next/headers'
 import { appEmbedData } from '../app-embed-data'
 import { chatwootChatFor } from '../chatwoot'
@@ -27,6 +27,7 @@ import { liquidSplit } from '../liquid-split'
 import {
   type LiquidSectionHtml,
   liquidLayoutFor,
+  mainProductStylesheetUrls,
   renderLiquidSections,
   WHOLE_TEMPLATE,
 } from '../liquid-theme'
@@ -53,9 +54,13 @@ import { chatLauncherHtml, chatModuleSpec } from './chat-launcher'
 import { PLAIN_EMBEDS } from './embeds'
 import { fallbackHomeHeading } from './home-heading'
 import { islandScript } from './islands'
+import { mainProductHtml } from './main-product/html'
+import { MAIN_PRODUCT_ISLAND } from './main-product/island'
+import { loadMainProduct } from './main-product/load'
+import { MAIN_PRODUCT_EMBEDS, productSeo } from './main-product/page'
 import { policyMainHtml } from './policy-page'
 import { type ReviewsTabData, reviewsTabHtml, reviewsTabProps } from './reviews-tab'
-import { plainKind, plainPageHandle, plainPolicyType } from './route'
+import { plainKind, plainPageHandle, plainPolicyType, plainProductHandle } from './route'
 import { THEME_COMPAT_CSS } from './theme-compat'
 import { ourFontsHref } from './theme-fonts'
 
@@ -131,13 +136,30 @@ function pageRow(storeId: string, handle: string) {
   })
 }
 
+/** The `/products/<handle>` row's template suffix, cached per store version; null when none is live. */
+function productRow(storeId: string, handle: string) {
+  return storeRead(storeId, `plain-product-row|${handle}`, async (tx) => {
+    const [found] = await tx
+      .select({ templateSuffix: productTable.templateSuffix })
+      .from(productTable)
+      .where(and(eq(productTable.handle, handle), eq(productTable.status, 'active')))
+    return found ?? null
+  })
+}
+
 /**
  * A template's visible sections when every one is the theme's own; null when any is ours. A section
  * in an A/B test is already the shopper's variant (`templateSections`); the island reports it.
  */
 async function liquidOnly(storeId: string, key: TemplateKey, suffix?: string | null) {
   const t = await templateSections(storeId, key, { suffix })
-  if (!t.bound.content.every((item) => item.type === 'LiquidSection')) return null
+  // A product template's one `MainProduct` (our buy box) is drawn plain too (`main-product/`).
+  const ours = (item: { type: string }, i: number, all: { type: string }[]) =>
+    key === 'product' &&
+    item.type === 'MainProduct' &&
+    all.findIndex((x) => x.type === 'MainProduct') === i
+  if (!t.bound.content.every((item, i, all) => item.type === 'LiquidSection' || ours(item, i, all)))
+    return null
   return (await attachImageMedia(storeId, t.bound, false)).content
 }
 
@@ -147,6 +169,9 @@ type Seo = {
   canonical: string
   ogUrl: string | null
   jsonLd: unknown
+  /** A product's own share pictures (else the store's); its price tags and Markdown copy. */
+  images?: { url: string; alt: string }[]
+  extraHead?: string
 }
 
 /** The page, or why it goes to the React page instead (sent back as `x-plain-skip-reason`). */
@@ -187,7 +212,12 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
   // this page cannot draw itself (`embeds.ts`).
   if (
     embedOnFor(
-      resolved.filter((e) => !PLAIN_EMBEDS.has(e.embed.type)),
+      resolved.filter(
+        (e) =>
+          !PLAIN_EMBEDS.has(e.embed.type) &&
+          // On a product page these draw inside the buy box, which the page writes itself.
+          !(kind === 'product' && MAIN_PRODUCT_EMBEDS.has(e.embed.type)),
+      ),
       // A policy is a content page as far as embeds go.
       kind === 'policy' ? 'page' : kind,
     )
@@ -204,14 +234,29 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
   const policyType = kind === 'policy' ? plainPolicyType(path) : null
   const policy = policyType ? await pageRow(storeId, policyType) : null
   if (kind === 'policy' && !policy?.publishedAt) return skip('not-found')
-  const key: TemplateKey = kind === 'home' ? 'home' : 'page'
+  const productHandle = kind === 'product' ? plainProductHandle(path) : null
+  const productFound = productHandle ? await productRow(storeId, productHandle) : null
+  if (kind === 'product' && !productFound) return skip('not-found')
+  const key: TemplateKey = kind === 'home' ? 'home' : kind === 'product' ? 'product' : 'page'
 
   const [content, headerContent, footerContent] = await Promise.all([
-    policy ? [] : liquidOnly(storeId, key, found?.templateSuffix),
+    policy
+      ? []
+      : liquidOnly(
+          storeId,
+          key,
+          productFound ? productFound.templateSuffix : found?.templateSuffix,
+        ),
     liquidOnly(storeId, 'header'),
     liquidOnly(storeId, 'footer'),
   ])
   if (!content || !headerContent || !footerContent) return skip('own-section')
+  // The product page's buy box: its data, or why it is React's for now.
+  const mainItem = content.find((item) => item.type === 'MainProduct')
+  const buyBox =
+    productHandle && mainItem ? await loadMainProduct(storeId, productHandle, mainItem.props) : null
+  if (buyBox && 'skip' in buyBox) return skip(buyBox.skip)
+  const productSheets = kind === 'product' ? await mainProductStylesheetUrls(storeId, themeId) : []
   // The theme's own cookie banner asks for consent (the shim answers it); without one, ours does.
   const themeBanner = footerContent.some((item) => item.props.sectionType === 'cookie-banner')
   const layout = await liquidLayoutFor(storeId, themeId)
@@ -234,16 +279,29 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
   }
   const draw = (items: typeof content, html: Map<string, LiquidSectionHtml>) =>
     items
-      .map((item) => html.get(String(item.props.id)))
-      .filter((s): s is LiquidSectionHtml => s !== undefined)
-      .map(placed)
+      .map((item) => {
+        if (item.type === 'MainProduct') {
+          if (!buyBox || 'skip' in buyBox) return ''
+          // The theme's own product stylesheets first, as the React page links them.
+          return (
+            productSheets
+              .map((href) => `<link rel="stylesheet" href="${escapeHtml(href)}">`)
+              .join('') + mainProductHtml(buyBox.input)
+          )
+        }
+        const s = html.get(String(item.props.id))
+        return s ? placed(s) : ''
+      })
       .join('')
 
   const origin = await requestOrigin()
-  const seo = policy
-    ? await policySeo(current.name, policyType ?? '', policy)
-    : await seoFor(storeId, origin, current.name, prefs, found)
-  const images = (await storeShareImages(storeId)) ?? []
+  const seo =
+    buyBox && !('skip' in buyBox)
+      ? await productSeo(storeId, origin, current.name, buyBox)
+      : policy
+        ? await policySeo(current.name, policyType ?? '', policy)
+        : await seoFor(storeId, origin, current.name, prefs, found)
+  const images = seo.images ?? (await storeShareImages(storeId)) ?? []
   const jar = await cookies()
   const mode = resolveThemeMode(jar.get(THEME_COOKIE)?.value, theme.darkMode)
   const viewport = themeViewport(theme, mode)
@@ -291,6 +349,7 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
       meta('twitter:title', seo.title),
       meta('twitter:description', seo.description),
       ...images.map((i) => meta('twitter:image', new URL(i.url, origin).href)),
+      seo.extraHead ?? '',
       viewport.colorScheme ? meta('color-scheme', String(viewport.colorScheme)) : '',
       ...themeColors.map((t) =>
         'media' in t && t.media
@@ -372,6 +431,8 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
     // After the sections, so a theme's `main > .shopify-section:first-child` rules still match.
     heading,
     graph,
+    // The buy box's script (variant picking, gallery, Add to cart), after its markup.
+    buyBox && !('skip' in buyBox) ? `<script${n}>${MAIN_PRODUCT_ISLAND}</script>` : '',
     '</main>',
     footerHtml,
     layout.afterFooter,

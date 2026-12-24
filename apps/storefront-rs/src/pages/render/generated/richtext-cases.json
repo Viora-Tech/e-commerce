@@ -1,0 +1,70 @@
+[
+ {
+  "input": "",
+  "html": ""
+ },
+ {
+  "input": "   ",
+  "html": ""
+ },
+ {
+  "input": "Plain line",
+  "html": "<p>Plain line</p>"
+ },
+ {
+  "input": "Two\n\nparas\nwith break & <amp>",
+  "html": "Two\n\nparas\nwith break &amp; "
+ },
+ {
+  "input": "<p>Hello <strong>world</strong> &amp; <em>you</em></p>",
+  "html": "<p>Hello <strong>world</strong> &amp; <em>you</em></p>"
+ },
+ {
+  "input": "<p>Bad <script>alert(1)</script> gone <style>p{}</style>kept</p>",
+  "html": "<p>Bad  gone kept</p>"
+ },
+ {
+  "input": "<div class=\"x\"><span style=\"color:red\">Text</span> in div</div>",
+  "html": "Text in div"
+ },
+ {
+  "input": "<p><a href=\"https://example.com\" target=\"_blank\">ext</a> <a href=\"/pages/x\">rel</a> <a href=\"javascript:alert(1)\">js</a> <a href=\"//evil.com\">pr</a> <a href=\"mailto:a@b.c\" rel=\"nofollow\" target=\"_self\">mail</a></p>",
+  "html": "<p><a href=\"https://example.com\" target=\"_blank\" rel=\"noopener noreferrer\">ext</a> <a href=\"/pages/x\">rel</a> <a>js</a> <a>pr</a> <a href=\"mailto:a@b.c\" rel=\"nofollow\" target=\"_self\">mail</a></p>"
+ },
+ {
+  "input": "<ul><li>One</li><li>Two &nbsp;space</li></ul><ol><li>A</li></ol>",
+  "html": "<ul><li>One</li><li>Two  space</li></ul><ol><li>A</li></ol>"
+ },
+ {
+  "input": "<h1>Big</h1><h2>Sub</h2><h3>S3</h3><h4>S4</h4><h5>S5</h5><blockquote>Q</blockquote><hr><br>",
+  "html": "Big<h2>Sub</h2><h3>S3</h3><h4>S4</h4>S5<blockquote>Q</blockquote><hr /><br />"
+ },
+ {
+  "input": "<p><img src=\"https://cdn.example.com/a.png\" alt=\"A\"> <img src=\"data:image/png;base64,xx\"> <img src=\"/media/b.png\" width=\"10\" onerror=\"x\"></p>",
+  "html": "<p><img src=\"https://cdn.example.com/a.png\" alt=\"A\" loading=\"lazy\" decoding=\"async\" />  <img src=\"/media/b.png\" width=\"10\" loading=\"lazy\" decoding=\"async\" /></p>"
+ },
+ {
+  "input": "<P CLASS=\"y\">Upper <B>bold</B> <I>it</I> <U>u</U> <S>s</S></P>",
+  "html": "<p>Upper <b>bold</b> <i>it</i> <u>u</u> <s>s</s></p>"
+ },
+ {
+  "input": "<p>Quotes \"double\" and 'single' and &quot;ent&quot; &#39;x&#39; &lt;tag&gt; &copy; &rsquo; &mdash; &#8377;</p>",
+  "html": "<p>Quotes \"double\" and 'single' and \"ent\" 'x' &lt;tag&gt; © ’ — ₹</p>"
+ },
+ {
+  "input": "<p>Unclosed <strong>bold</p>",
+  "html": "<p>Unclosed <strong>bold</strong></p>"
+ },
+ {
+  "input": "<table><tr><td>cell</td></tr></table>",
+  "html": "cell"
+ },
+ {
+  "input": "<p>Line<br/>break<br />two</p>",
+  "html": "<p>Line<br />break<br />two</p>"
+ },
+ {
+  "input": "<p>Emoji 😀 and हिन्दी</p>",
+  "html": "<p>Emoji 😀 and हिन्दी</p>"
+ }
+]

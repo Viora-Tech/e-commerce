@@ -1,0 +1,103 @@
+{
+ "defaults": {
+  "showEmiHint": true,
+  "showTaxNote": true,
+  "showSaving": true,
+  "showUpiPrice": true,
+  "showDispatchLine": true,
+  "showDeliveryEstimate": true,
+  "galleryLayout": "rail",
+  "lensZoom": true,
+  "showVendor": true,
+  "showRating": true,
+  "showRatingInvite": false,
+  "showPreorderBadge": true,
+  "ratingValue": 0,
+  "ratingCount": 0,
+  "showPaymentSignals": false,
+  "paymentNote": "Extra 3% off on UPI & bank transfer",
+  "upiPercent": 3,
+  "offerHeading": "Extra 3% off on UPI & bank transfer",
+  "offerBody": "<p>Pay by UPI or direct bank transfer and we take another 3% off the order total.</p><ol><li>Place your order and choose <strong>UPI ID</strong> or <strong>Bank Deposit</strong> at checkout.</li><li>You will see our UPI ID and bank details on the confirmation screen and in your email.</li><li>Pay the discounted amount shown there — the 3% is already deducted.</li><li>Send us the payment screenshot and your order ships within 24-48 business hours.</li></ol>",
+  "offerSupportLabel": "Still stuck? Message us",
+  "offerSupportUrl": "",
+  "showStockBar": true,
+  "stockThreshold": 25,
+  "showPreorderLink": false,
+  "preorderLinkUrl": "/pages/preorder-updates",
+  "deliveryText": "",
+  "showSpecs": false,
+  "specFields": "",
+  "specRows": "",
+  "showDescription": true,
+  "showAccordions": false,
+  "showPolicyPanels": true,
+  "accordions": [
+   {
+    "title": "Specification",
+    "body": "",
+    "metafieldKey": "specification"
+   },
+   {
+    "title": "Package contents",
+    "body": "",
+    "metafieldKey": "package_contents"
+   },
+   {
+    "title": "Warranty & claims",
+    "body": "<p><strong>An unboxing video is mandatory.</strong> When your parcel is delivered, record a clear, uncut video while opening it, starting with the sealed package and the packing label / AWB clearly visible. This video is the proof for any claim - damage in transit, a wrong or missing item, or warranty - and it lets us process replacements quickly. Claims without it cannot be accepted, and photos alone are not enough.</p><p>Mice and keyboards carry a 1-year warranty, handled by us in India. Mousepads, skates, grip tape and other accessories have no warranty - but damage in transit is always covered with the unboxing video.</p><p>To claim, message us on WhatsApp with your order number and the video.</p>",
+    "metafieldKey": ""
+   },
+   {
+    "title": "Dimensions",
+    "body": "",
+    "metafieldKey": "dimensions"
+   }
+  ],
+  "showTrustBadges": false,
+  "trustBadges": [
+   {
+    "icon": "guaranteed",
+    "label": "1-Year Warranty"
+   },
+   {
+    "icon": "shipping",
+    "label": "Ships within 24-48 business hours"
+   },
+   {
+    "icon": "payment",
+    "label": "Secure payments"
+   },
+   {
+    "icon": "stock",
+    "label": "1.5K+ orders delivered"
+   }
+  ],
+  "trustWhatsappLabel": "Ask us about this product",
+  "showAssurance": false,
+  "assuranceReturns": "1-year warranty. 7-day return if it arrives damaged or wrong.",
+  "assuranceReturnsPreorder": "1-year warranty.",
+  "assuranceCod": "",
+  "assuranceWhatsappLabel": "Questions? WhatsApp us",
+  "showReturnsLine": false,
+  "showWhatsappAsk": false,
+  "whatsappAskLabel": "Ask us about this product",
+  "whatsappNumber": "",
+  "whatsappMessage": "Hi, I have a question about the [product]:",
+  "showShare": false,
+  "shareLabel": "Share",
+  "uppercaseTitle": false,
+  "addToCartStyle": "outline",
+  "trustBadgesLayout": "chips"
+ },
+ "imported": {
+  "showEmiHint": false,
+  "showTaxNote": false,
+  "showSaving": false,
+  "showUpiPrice": false,
+  "showDispatchLine": false,
+  "showDeliveryEstimate": false,
+  "showPreorderBadge": false,
+  "showRatingInvite": true
+ }
+}

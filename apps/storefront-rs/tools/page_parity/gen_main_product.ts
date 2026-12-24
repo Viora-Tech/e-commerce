@@ -1,0 +1,456 @@
+/**
+ * Writes the plain product buy box's fixed parts and test cases for the Rust storefront, exactly
+ * as the TypeScript storefront makes them (`apps/storefront/src/lib/plain-html/main-product/`):
+ *
+ * - `main-product-icons.json`: every `<Icon>` as its SVG pieces (view box and body);
+ * - `main-product-defaults.json`: the `MainProduct` defaults on an imported theme;
+ * - `main-product-cases.json`: saved section props + product data, and the HTML Next writes;
+ * - `richtext-cases.json`: stored body copy and the sanitised HTML (`richtextHtml`);
+ * - `main-product.css` (and the storefront's `main-product/styles.generated.ts`): the blocks
+ *   stylesheets the React box draws with, comments and spaces taken out.
+ *
+ * The Rust tests (`src/pages/render/main_product/`) must match every case byte for byte. Run
+ * again whenever one of those TS files changes:
+ *
+ *   cd apps/storefront && bun ../storefront-rs/tools/page_parity/gen_main_product.ts
+ */
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import {
+  ICON_NAMES,
+  iconSvg,
+  mainProductContent,
+  withImportedDefaults,
+} from '@commerce/blocks/plain-product'
+import { richtextHtml } from '@commerce/blocks/richtext-html'
+import { MAIN_PRODUCT_CSS } from '../../../storefront/src/lib/plain-html/main-product/css'
+import { mainProductHtml } from '../../../storefront/src/lib/plain-html/main-product/html'
+import { MAIN_PRODUCT_ISLAND } from '../../../storefront/src/lib/plain-html/main-product/island'
+import { plainSettings } from '../../../storefront/src/lib/plain-html/main-product/settings'
+import type {
+  PlainImage,
+  PlainMainProductInput,
+  PlainPolicyPanel,
+  PlainProduct,
+  PlainVariant,
+} from '../../../storefront/src/lib/plain-html/main-product/types'
+
+const out = join(import.meta.dir, '../../src/pages/render/generated')
+
+// Icons: the SVG `iconSvg` writes, split so Rust only fills in the size.
+const icons = Object.fromEntries(
+  ICON_NAMES.map((name) => {
+    const svg = iconSvg(name, 7)
+    const head = svg.slice(0, svg.indexOf('>') + 1)
+    const viewBox = /viewBox="([^"]*)"/.exec(head)?.[1] ?? ''
+    return [name, { viewBox, body: svg.slice(head.length, -'</svg>'.length) }]
+  }),
+)
+writeFileSync(join(out, 'main-product-icons.json'), `${JSON.stringify(icons, null, 1)}\n`)
+
+// The section's defaults on an imported theme: ours, with the imported ones on top.
+writeFileSync(
+  join(out, 'main-product-defaults.json'),
+  `${JSON.stringify(
+    {
+      defaults: mainProductContent.defaults,
+      imported: withImportedDefaults({ type: 'MainProduct', props: {} }).props,
+    },
+    null,
+    1,
+  )}\n`,
+)
+
+// ---- Cases ----
+
+const img = (n: number, over: Partial<PlainImage> = {}): PlainImage => ({
+  url: `https://cdn.example.com/p/${n}.jpg?v=1`,
+  alt: n % 3 === 0 ? `Pic "${n}" & <more>` : null,
+  contentType: 'image/jpeg',
+  variants: null,
+  width: null,
+  ...over,
+})
+const sized = (n: number, width: number | null): PlainImage =>
+  img(n, {
+    width,
+    variants: Object.fromEntries(
+      [320, 640, 1280].map((w) => [
+        String(w),
+        { avif: `/m/${n}-${w}.avif`, webp: `/m/${n}-${w}.webp` },
+      ]),
+    ),
+  })
+
+const variant = (id: string, over: Partial<PlainVariant> = {}): PlainVariant => ({
+  id,
+  title: `Variant ${id}`,
+  pricePaise: 249900,
+  mrpPaise: null,
+  available: 40,
+  purchasable: true,
+  optionValueIds: [],
+  imageUrl: null,
+  imageUrls: [],
+  ...over,
+})
+
+const product = (over: Partial<PlainProduct> = {}): PlainProduct => ({
+  id: '01a2-prod',
+  handle: 'glide-pad',
+  title: "Glide Pad 'XL' <Pro> & co",
+  vendor: 'Glide',
+  productType: 'Mousepads',
+  collection: { title: 'Glasspads', url: '/collections/glasspads' },
+  images: [img(1), img(2), img(3)],
+  options: [],
+  variants: [variant('v1')],
+  fields: {},
+  ...over,
+})
+
+const options = [
+  {
+    id: 'o-size',
+    name: 'Size',
+    values: [
+      { id: 's-m', value: 'M' },
+      { id: 's-l', value: 'L' },
+      { id: 's-xl', value: 'XL "wide"' },
+    ],
+  },
+  {
+    id: 'o-col',
+    name: 'Colour',
+    values: [
+      { id: 'c-b', value: 'Black' },
+      { id: 'c-w', value: 'White' },
+    ],
+  },
+]
+const grid = (
+  over: (size: string, col: string, i: number) => Partial<PlainVariant>,
+): PlainVariant[] =>
+  options[0].values.flatMap((s, i) =>
+    options[1].values.map((c, j) =>
+      variant(`v-${s.id}-${c.id}`, {
+        title: `${s.value} / ${c.value}`,
+        optionValueIds: [s.id, c.id],
+        ...over(s.id, c.id, i * 2 + j),
+      }),
+    ),
+  )
+
+const WAIMERS: Record<string, unknown> = {
+  id: 'main',
+  specRows: 'sensor | Sensor\ndpi | Max DPI\nweight | Weight\ndimensions | Dimensions',
+  offerBody:
+    '<p>Pay by UPI and we take another 3% off.</p><ol><li>Choose <strong>UPI ID</strong> at checkout.</li><li>Pay the discounted amount — done.</li></ol>',
+  showShare: false,
+  showSpecs: true,
+  accordions: [
+    { body: '', title: 'Specification', metafieldKey: 'specification' },
+    { body: '', title: 'Package contents', metafieldKey: 'package_contents' },
+    {
+      body: '<p><strong>Unboxing video</strong> is mandatory.</p><p>Message us.</p>',
+      title: 'Warranty & claims',
+      metafieldKey: '',
+    },
+  ],
+  showRating: true,
+  showVendor: false,
+  specFields:
+    '## Core\nSensor | spec_sensor | sensor\nMax DPI | spec_dpi | speed\n## Build\nWeight | spec_weight | weight\nMaterial | spec_material | none\nMissing | spec_none | check',
+  upiPercent: 3,
+  paymentNote: 'Extra 3% off on UPI & bank transfer',
+  showEmiHint: true,
+  trustBadges: [
+    { icon: 'guaranteed', label: '1-Year Warranty' },
+    { icon: 'shipping', label: 'Ships within 24-48 business hours' },
+    { icon: 'payment', label: 'Secure payments' },
+    { icon: 'nope', label: '1.5K+ orders delivered' },
+  ],
+  deliveryText: 'Ships within 24-48 business hours',
+  offerHeading: 'Extra 3% off on UPI & bank transfer',
+  showStockBar: true,
+  showAssurance: false,
+  showAccordions: true,
+  stockThreshold: 25,
+  whatsappNumber: '+91 93550 74123',
+  offerSupportUrl: '',
+  showDescription: false,
+  showReturnsLine: false,
+  showTrustBadges: true,
+  showWhatsappAsk: false,
+  whatsappMessage: 'Hi Waimers, I have a question about the [product]:',
+  showPreorderLink: true,
+  offerSupportLabel: 'Still stuck? Message us',
+  showPaymentSignals: true,
+  trustWhatsappLabel: 'Ask us about this product',
+}
+
+const fields = {
+  spec_sensor: { text: 'PAW3395', html: 'PAW3395' },
+  spec_dpi: { text: '26000', html: '26000' },
+  spec_weight: { text: '54 g', html: '54 g' },
+  spec_material: { text: 'Glass & "steel"', html: 'Glass &amp; &quot;steel&quot;' },
+  package_contents: { text: 'Pad\nCloth', html: '<ul><li>Pad</li><li>Cloth</li></ul>' },
+  sensor: { text: 'PAW3395', html: 'PAW3395' },
+  dimensions: { text: '490 x 420', html: '490 x 420' },
+}
+const specField = { text: 'Size: 490 x 420 | mm\nGlass\nEdges: Rounded', html: '<p>x</p>' }
+
+const panels: PlainPolicyPanel[] = [
+  {
+    title: 'Shipping',
+    text: 'Ships in 2 days.',
+    href: '/policies/shipping-policy',
+    linkLabel: 'Shipping policy',
+  },
+  {
+    title: 'Returns & refunds',
+    text: '7 days.',
+    href: '/policies/refund-policy',
+    linkLabel: 'Refund policy',
+  },
+]
+
+type Case = {
+  name: string
+  props: Record<string, unknown>
+  rating: { value: number; count: number } | null
+  product: PlainProduct
+  upiDiscount: PlainMainProductInput['upiDiscount']
+  moneyFormat: string | null
+  policyPanels: PlainPolicyPanel[]
+}
+
+const base: Omit<Case, 'name'> = {
+  props: { id: 'main' },
+  rating: null,
+  product: product(),
+  upiDiscount: null,
+  moneyFormat: null,
+  policyPanels: [],
+}
+
+const cases: Case[] = [
+  { ...base, name: 'one variant, imported defaults' },
+  {
+    ...base,
+    name: 'no images, no collection, product type crumb',
+    product: product({ images: [], collection: null }),
+  },
+  {
+    ...base,
+    name: 'no images, no crumb',
+    product: product({ images: [], collection: null, productType: null }),
+  },
+  {
+    ...base,
+    name: 'our defaults switched on, sale, tax note, vendor',
+    props: {
+      id: 'main',
+      showTaxNote: true,
+      showSaving: true,
+      showVendor: true,
+      showDispatchLine: true,
+      deliveryText: 'Ships today',
+    },
+    product: product({ variants: [variant('v1', { mrpPaise: 299900, available: 3 })] }),
+  },
+  {
+    ...base,
+    name: 'sale without saving, rupees and paise, Rs format',
+    props: { id: 'main', showSaving: false, showStockBar: false },
+    moneyFormat: 'Rs. {{amount}}',
+    product: product({
+      variants: [variant('v1', { pricePaise: 249950, mrpPaise: 300000, available: 2 })],
+    }),
+  },
+  {
+    ...base,
+    name: 'unpriced',
+    product: product({
+      variants: [variant('v1', { pricePaise: null, purchasable: false, available: 0 })],
+    }),
+  },
+  {
+    ...base,
+    name: 'all sold out',
+    product: product({ variants: [variant('v1', { available: 0, purchasable: false })] }),
+  },
+  {
+    ...base,
+    name: 'untracked stock, no stock bar',
+    props: { id: 'main', showStockBar: false },
+    product: product({ variants: [variant('v1', { available: 999 })] }),
+  },
+  {
+    ...base,
+    name: 'waimers settings, grid of variants, first sold out',
+    props: WAIMERS,
+    rating: { value: 4.46, count: 12 },
+    upiDiscount: { type: 'percent', value: -300 },
+    policyPanels: panels,
+    product: product({
+      options,
+      images: [sized(1, 2400), sized(2, 900), img(3), sized(4, null)],
+      fields: { ...fields, specification: specField },
+      variants: grid((s, c, i) => ({
+        available: i === 0 ? 0 : i * 4,
+        purchasable: i !== 0,
+        mrpPaise: s === 's-l' ? 349900 : null,
+        pricePaise: 249900 + i * 10000,
+        imageUrl:
+          c === 'c-w'
+            ? 'https://cdn.example.com/p/2.jpg?v=1'
+            : 'https://cdn.example.com/p/4.jpg?v=1',
+        imageUrls:
+          s === 's-xl'
+            ? ['https://cdn.example.com/p/3.jpg?v=1', 'https://cdn.example.com/p/2.jpg?v=1']
+            : [],
+      })),
+    }),
+  },
+  {
+    ...base,
+    name: 'swatches by colour, white unavailable',
+    props: { ...WAIMERS, uppercaseTitle: true, addToCartStyle: 'solid', trustBadgesLayout: 'grid' },
+    rating: { value: 3, count: 0 },
+    product: product({
+      options: [options[1]],
+      images: [sized(1, null), sized(2, null)],
+      variants: options[1].values.map((c, i) =>
+        variant(`v-${c.id}`, {
+          title: c.value,
+          optionValueIds: [c.id],
+          imageUrl: `https://cdn.example.com/p/${i + 1}.jpg?v=1`,
+          available: i === 0 ? 9 : 0,
+          purchasable: i === 0,
+        }),
+      ),
+    }),
+  },
+  {
+    ...base,
+    name: 'fixed UPI discount, support link, invite stars, returns line',
+    props: {
+      ...WAIMERS,
+      showRatingInvite: true,
+      showReturnsLine: true,
+      offerSupportUrl: 'https://wa.me/1',
+      offerBody: '',
+      whatsappNumber: '',
+      specFields: '',
+      showPolicyPanels: false,
+      accordions: [{ title: 'Specification', body: '', metafieldKey: 'specification' }],
+      specRows: 'sensor | Sensor\nweight | Weight\ndimensions | Dimensions\nspec_dpi | DPI',
+    },
+    upiDiscount: { type: 'fixed', value: -5000 },
+    product: product({ fields, variants: [variant('v1', { available: 12 })] }),
+  },
+  {
+    ...base,
+    name: 'UPI price hidden, plain note, no panel',
+    props: { ...WAIMERS, showUpiPrice: false, offerBody: '', offerSupportLabel: '', upiPercent: 0 },
+    upiDiscount: null,
+    product: product(),
+  },
+  {
+    ...base,
+    name: 'store percent without discount hides the note',
+    props: { ...WAIMERS },
+    upiDiscount: { type: 'percent', value: 200 },
+    product: product(),
+  },
+  {
+    ...base,
+    name: 'policy panels only, one already written',
+    props: {
+      id: 'main',
+      showAccordions: true,
+      accordions: [
+        { title: 'Shipping info', body: 'Plain text\n\nsecond para\nline', metafieldKey: '' },
+      ],
+    },
+    policyPanels: panels,
+    product: product(),
+  },
+  {
+    ...base,
+    name: 'one image, stacked ignored attrs, low stock no bar',
+    props: { id: 'main', showStockBar: false, showDispatchLine: true, deliveryText: '  ' },
+    product: product({ images: [sized(5, 2000)], variants: [variant('v1', { available: 4 })] }),
+  },
+]
+
+const caseOut = cases.map((c) => {
+  const input: PlainMainProductInput = {
+    product: c.product,
+    settings: plainSettings(c.props, c.rating),
+    upiDiscount: c.upiDiscount,
+    moneyFormat: c.moneyFormat,
+    policyPanels: c.policyPanels,
+  }
+  return { ...c, settings: input.settings, html: mainProductHtml(input) }
+})
+writeFileSync(join(out, 'main-product-cases.json'), `${JSON.stringify(caseOut, null, 1)}\n`)
+
+// ---- Rich copy ----
+const rich = [
+  '',
+  '   ',
+  'Plain line',
+  'Two\n\nparas\nwith break & <amp>',
+  '<p>Hello <strong>world</strong> &amp; <em>you</em></p>',
+  '<p>Bad <script>alert(1)</script> gone <style>p{}</style>kept</p>',
+  '<div class="x"><span style="color:red">Text</span> in div</div>',
+  '<p><a href="https://example.com" target="_blank">ext</a> <a href="/pages/x">rel</a> <a href="javascript:alert(1)">js</a> <a href="//evil.com">pr</a> <a href="mailto:a@b.c" rel="nofollow" target="_self">mail</a></p>',
+  '<ul><li>One</li><li>Two &nbsp;space</li></ul><ol><li>A</li></ol>',
+  '<h1>Big</h1><h2>Sub</h2><h3>S3</h3><h4>S4</h4><h5>S5</h5><blockquote>Q</blockquote><hr><br>',
+  '<p><img src="https://cdn.example.com/a.png" alt="A"> <img src="data:image/png;base64,xx"> <img src="/media/b.png" width="10" onerror="x"></p>',
+  '<P CLASS="y">Upper <B>bold</B> <I>it</I> <U>u</U> <S>s</S></P>',
+  '<p>Quotes "double" and \'single\' and &quot;ent&quot; &#39;x&#39; &lt;tag&gt; &copy; &rsquo; &mdash; &#8377;</p>',
+  '<p>Unclosed <strong>bold</p>',
+  '<table><tr><td>cell</td></tr></table>',
+  '<p>Line<br/>break<br />two</p>',
+  '<p>Emoji 😀 and हिन्दी</p>',
+]
+writeFileSync(
+  join(out, 'richtext-cases.json'),
+  `${JSON.stringify(
+    rich.map((input) => ({ input, html: richtextHtml(input) })),
+    null,
+    1,
+  )}\n`,
+)
+
+// ---- The box's stylesheet ----
+// The React page has these in its global CSS (`packages/blocks/src/styles/shared.css`); the plain
+// page carries only the files the box's classes are in.
+const STYLE_FILES = [
+  'component-breadcrumbs.css',
+  'component-gallery.css',
+  'component-price.css',
+  'component-quantity.css',
+  'component-offer-modal.css',
+  'component-stock-bar.css',
+  'section-product.css',
+]
+const stylesDir = join(import.meta.dir, '../../../../packages/blocks/src/styles')
+const css = STYLE_FILES.map((f) =>
+  readFileSync(join(stylesDir, f), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/\s*([{};,>])\s*/g, '$1'),
+).join('')
+writeFileSync(join(out, 'main-product.css'), css)
+writeFileSync(
+  join(import.meta.dir, '../../../storefront/src/lib/plain-html/main-product/styles.generated.ts'),
+  `// Written by apps/storefront-rs/tools/page_parity/gen_main_product.ts from packages/blocks/src/styles; do not edit.\nexport const MAIN_PRODUCT_STYLES = ${JSON.stringify(css)}\n`,
+)
+// The box's script and its whole style element text, as the page writes them.
+writeFileSync(join(out, 'main-product-island.js'), MAIN_PRODUCT_ISLAND)
+writeFileSync(join(out, 'main-product-head.css'), MAIN_PRODUCT_CSS)
+console.log('wrote', out, caseOut.length, 'cases', css.length, 'bytes of CSS')

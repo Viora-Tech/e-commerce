@@ -14,18 +14,21 @@ import { PLAIN_PREFIX } from '../routing'
  */
 
 /** The page kinds the plain path draws so far. */
-export type PlainKind = 'home' | 'page' | 'policy'
+export type PlainKind = 'home' | 'page' | 'policy' | 'product'
 
 /**
  * Kinds drawn plain only while `STOREFRONT_PLAIN_MORE=1` (off by default): new kinds wait behind
  * it until shadow mode has shown Rust and Next agree on them (`shadow.ts`).
  */
-const MORE_KINDS: ReadonlySet<PlainKind> = new Set(['policy'])
+const MORE_KINDS: ReadonlySet<PlainKind> = new Set(['policy', 'product'])
 
 /** Our own route under `/pages/` (`app/-s/[storeId]/pages/wishlist`), never a theme page. */
 const OWN_PAGES = new Set(['wishlist'])
 
 const PAGE = /^\/pages\/([^/]+)\/?$/
+
+/** `/products/<handle>`: a product page (the theme's template around our own buy box). */
+const PRODUCT = /^\/products\/([^/]+)\/?$/
 
 /** `/policies/<type>`: a store policy from Settings › Policies (our own page, not the theme's). */
 const POLICY =
@@ -37,7 +40,21 @@ export function plainKind(pathname: string): PlainKind | null {
   const handle = PAGE.exec(pathname)?.[1]
   if (handle && !OWN_PAGES.has(handle.toLowerCase())) return 'page'
   if (POLICY.test(pathname)) return 'policy'
+  // Not the Shopify JSON, Markdown and oEmbed copies (`/products/<h>.json`, `.js`, `.md`...).
+  if (PRODUCT.test(pathname) && !/\.(json|js|md|oembed|xml|atom)\/?$/i.test(pathname))
+    return 'product'
   return null
+}
+
+/** The product's handle on a `/products/<handle>` path, decoded; null for any other path. */
+export function plainProductHandle(pathname: string): string | null {
+  const raw = PRODUCT.exec(pathname)?.[1]
+  if (!raw) return null
+  try {
+    return decodeURIComponent(raw)
+  } catch {
+    return raw
+  }
 }
 
 /** The policy type on a `/policies/<type>` path; null for any other path. */
