@@ -1,0 +1,738 @@
+[
+ {
+  "provider": "razorpay",
+  "label": "captured (test sample)",
+  "secret": "whsec_test",
+  "rawBody": "{\"event\":\"payment.captured\",\"payload\":{\"payment\":{\"entity\":{\"id\":\"pay_123\",\"order_id\":\"order_abc\",\"amount\":269900,\"status\":\"captured\",\"notes\":{\"orderId\":\"01a0-order\",\"idempotencyKey\":\"01a0-order:1\"}}}}}",
+  "headers": {
+   "x-razorpay-signature": "e95738f0139898329d15628e200f31948c01054a3c4fadf6be2e91b949dd6ace",
+   "x-razorpay-event-id": "evt_1"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "payment.captured:pay_123",
+   "event": {
+    "type": "payment.captured",
+    "providerRef": "order_abc",
+    "providerPaymentId": "pay_123",
+    "idempotencyKey": "01a0-order:1",
+    "amountPaise": 269900,
+    "orderId": "01a0-order",
+    "charges": {
+     "feePaise": null,
+     "feeTaxPaise": null,
+     "method": null,
+     "grossPaise": 269900
+    }
+   }
+  }
+ },
+ {
+  "provider": "razorpay",
+  "label": "missing signature",
+  "secret": "whsec_test",
+  "rawBody": "{\"event\":\"payment.captured\",\"payload\":{\"payment\":{\"entity\":{\"id\":\"pay_123\",\"order_id\":\"order_abc\",\"amount\":269900,\"status\":\"captured\",\"notes\":{\"orderId\":\"01a0-order\",\"idempotencyKey\":\"01a0-order:1\"}}}}}",
+  "headers": {},
+  "expected": {
+   "ok": false,
+   "reason": "missing signature"
+  }
+ },
+ {
+  "provider": "razorpay",
+  "label": "tampered body",
+  "secret": "whsec_test",
+  "rawBody": "{\"event\":\"payment.captured\",\"payload\":{\"payment\":{\"entity\":{\"id\":\"pay_123\",\"order_id\":\"order_abc\",\"amount\":1,\"status\":\"captured\",\"notes\":{\"orderId\":\"01a0-order\",\"idempotencyKey\":\"01a0-order:1\"}}}}}",
+  "headers": {
+   "x-razorpay-signature": "e95738f0139898329d15628e200f31948c01054a3c4fadf6be2e91b949dd6ace"
+  },
+  "expected": {
+   "ok": false,
+   "reason": "bad signature"
+  }
+ },
+ {
+  "provider": "razorpay",
+  "label": "invalid json",
+  "secret": "whsec_test",
+  "rawBody": "{\"event\":",
+  "headers": {
+   "x-razorpay-signature": "c6f25d07900958731aef876c0f71e05cf721c3a880aa55f0d4105af33049cb70"
+  },
+  "expected": {
+   "ok": false,
+   "reason": "invalid json"
+  }
+ },
+ {
+  "provider": "razorpay",
+  "label": "captured card with fees",
+  "secret": "whsec_test",
+  "rawBody": "{\"event\":\"payment.captured\",\"payload\":{\"payment\":{\"entity\":{\"id\":\"pay_123\",\"order_id\":\"order_abc\",\"amount\":269900,\"status\":\"captured\",\"notes\":{\"orderId\":\"01a0-order\",\"idempotencyKey\":\"01a0-order:1\"},\"method\":\"card\",\"fee\":6372,\"tax\":972,\"card\":{\"type\":\"credit\",\"network\":\"MasterCard\",\"international\":false,\"sub_type\":\"business\"}}}}}",
+  "headers": {
+   "x-razorpay-signature": "50bf2f7aa126d2e83e9d0a4ab7ae27cf5162e73f745f813376684ad1c4cef2e0"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "payment.captured:pay_123",
+   "event": {
+    "type": "payment.captured",
+    "providerRef": "order_abc",
+    "providerPaymentId": "pay_123",
+    "idempotencyKey": "01a0-order:1",
+    "amountPaise": 269900,
+    "orderId": "01a0-order",
+    "charges": {
+     "feePaise": 6372,
+     "feeTaxPaise": 972,
+     "method": {
+      "kind": "card",
+      "cardType": "credit",
+      "network": "mastercard",
+      "international": false,
+      "corporate": true
+     },
+     "grossPaise": 269900
+    }
+   }
+  }
+ },
+ {
+  "provider": "razorpay",
+  "label": "captured upi bank",
+  "secret": "whsec_test",
+  "rawBody": "{\"event\":\"payment.captured\",\"payload\":{\"payment\":{\"entity\":{\"id\":\"pay_123\",\"order_id\":\"order_abc\",\"amount\":269900,\"status\":\"captured\",\"notes\":{\"orderId\":\"01a0-order\",\"idempotencyKey\":\"01a0-order:1\"},\"method\":\"upi\",\"fee\":0,\"tax\":0,\"bank\":\"HDFC\",\"international\":false}}}}",
+  "headers": {
+   "x-razorpay-signature": "01a413105608087cc3ecf7b1cefe2d127dfc06bcbe41a6ad7599c60db49cb5df"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "payment.captured:pay_123",
+   "event": {
+    "type": "payment.captured",
+    "providerRef": "order_abc",
+    "providerPaymentId": "pay_123",
+    "idempotencyKey": "01a0-order:1",
+    "amountPaise": 269900,
+    "orderId": "01a0-order",
+    "charges": {
+     "feePaise": 0,
+     "feeTaxPaise": 0,
+     "method": {
+      "kind": "upi",
+      "international": false,
+      "provider": "HDFC"
+     },
+     "grossPaise": 269900
+    }
+   }
+  }
+ },
+ {
+  "provider": "razorpay",
+  "label": "captured in dollars",
+  "secret": "whsec_test",
+  "rawBody": "{\"event\":\"payment.captured\",\"payload\":{\"payment\":{\"entity\":{\"id\":\"pay_123\",\"order_id\":\"order_abc\",\"amount\":2999,\"status\":\"captured\",\"notes\":{\"orderId\":\"01a0-order\",\"idempotencyKey\":\"01a0-order:1\"},\"currency\":\"usd\",\"base_amount\":251916,\"base_currency\":\"INR\",\"method\":\"card\",\"fee\":7557.6,\"tax\":1152.3,\"card\":{\"type\":\"debit\",\"network\":\"Visa\",\"international\":true}}}}}",
+  "headers": {
+   "x-razorpay-signature": "4a0f3e508fca37bf905c3f6e805363e29980aa884325f5866aa2224281379409"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "payment.captured:pay_123",
+   "event": {
+    "type": "payment.captured",
+    "providerRef": "order_abc",
+    "providerPaymentId": "pay_123",
+    "idempotencyKey": "01a0-order:1",
+    "amountPaise": 2999,
+    "currency": "USD",
+    "orderId": "01a0-order",
+    "charges": {
+     "feePaise": 7558,
+     "feeTaxPaise": 1152,
+     "method": {
+      "kind": "card",
+      "cardType": "debit",
+      "network": "visa",
+      "international": true
+     },
+     "grossPaise": 251916,
+     "settledBasePaise": 251916
+    }
+   }
+  }
+ },
+ {
+  "provider": "razorpay",
+  "label": "captured method unknown, notes []",
+  "secret": "whsec_test",
+  "rawBody": "{\"event\":\"payment.captured\",\"payload\":{\"payment\":{\"entity\":{\"id\":\"pay_123\",\"order_id\":\"order_abc\",\"amount\":269900,\"status\":\"captured\",\"notes\":[],\"method\":\"crypto\"}}}}",
+  "headers": {
+   "x-razorpay-signature": "7aed317489dbc3335790d82ba97306e27ff3a7450a5daa9bca6c9ad3c6177f8b"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "payment.captured:pay_123",
+   "event": {
+    "type": "payment.captured",
+    "providerRef": "order_abc",
+    "providerPaymentId": "pay_123",
+    "idempotencyKey": null,
+    "amountPaise": 269900,
+    "orderId": null,
+    "charges": {
+     "feePaise": null,
+     "feeTaxPaise": null,
+     "method": {
+      "kind": "other"
+     },
+     "grossPaise": 269900
+    }
+   }
+  }
+ },
+ {
+  "provider": "razorpay",
+  "label": "captured no order (rogue)",
+  "secret": "whsec_test",
+  "rawBody": "{\"event\":\"payment.captured\",\"payload\":{\"payment\":{\"entity\":{\"id\":\"pay_123\",\"order_id\":null,\"amount\":269900,\"status\":\"captured\",\"notes\":{\"orderId\":\"01a0-order\",\"idempotencyKey\":\"01a0-order:1\"}}}}}",
+  "headers": {
+   "x-razorpay-signature": "4268daae290fae658ed2ac489e5a1811f5892b9e086ae49bb9c67f871085f642"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "payment.captured:pay_123",
+   "event": {
+    "type": "ignored",
+    "eventName": "payment.captured"
+   }
+  }
+ },
+ {
+  "provider": "razorpay",
+  "label": "authorized",
+  "secret": "whsec_test",
+  "rawBody": "{\"event\":\"payment.authorized\",\"payload\":{\"payment\":{\"entity\":{\"id\":\"pay_123\",\"order_id\":\"order_abc\",\"amount\":269900,\"status\":\"authorized\",\"notes\":{\"orderId\":\"01a0-order\",\"idempotencyKey\":\"01a0-order:1\"},\"currency\":\"INR\"}}}}",
+  "headers": {
+   "x-razorpay-signature": "b57ca53575408af4f7b58c5ed4fc7cb3b0b47d2296d295b9cc9e4eadf7b5da37"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "payment.authorized:pay_123",
+   "event": {
+    "type": "payment.authorized",
+    "providerRef": "order_abc",
+    "providerPaymentId": "pay_123",
+    "idempotencyKey": "01a0-order:1",
+    "amountPaise": 269900,
+    "currency": "INR",
+    "orderId": "01a0-order"
+   }
+  }
+ },
+ {
+  "provider": "razorpay",
+  "label": "failed with reason",
+  "secret": "whsec_test",
+  "rawBody": "{\"event\":\"payment.failed\",\"payload\":{\"payment\":{\"entity\":{\"id\":\"pay_123\",\"order_id\":\"order_abc\",\"amount\":269900,\"status\":\"failed\",\"notes\":{\"orderId\":\"01a0-order\",\"idempotencyKey\":\"01a0-order:1\"},\"error_description\":\" Payment blocked as website does not match \",\"error_reason\":\"payment_risk_check_failed\",\"error_code\":\"BAD_REQUEST_ERROR\"}}}}",
+  "headers": {
+   "x-razorpay-signature": "4306a4694987c30e64e41b16b199dbc56c46c5980ffb10af5a557125ed25797c"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "payment.failed:pay_123",
+   "event": {
+    "type": "payment.failed",
+    "providerRef": "order_abc",
+    "providerPaymentId": "pay_123",
+    "idempotencyKey": "01a0-order:1",
+    "reason": "Payment blocked as website does not match (payment_risk_check_failed)",
+    "orderId": "01a0-order"
+   }
+  }
+ },
+ {
+  "provider": "razorpay",
+  "label": "failed code only",
+  "secret": "whsec_test",
+  "rawBody": "{\"event\":\"payment.failed\",\"payload\":{\"payment\":{\"entity\":{\"id\":\"pay_123\",\"order_id\":\"order_abc\",\"amount\":269900,\"status\":\"failed\",\"notes\":{\"orderId\":\"01a0-order\",\"idempotencyKey\":\"01a0-order:1\"},\"error_code\":\"GATEWAY_ERROR\"}}}}",
+  "headers": {
+   "x-razorpay-signature": "6abb0e9a2fc7091a90e34267bdc51ed29c5a4a557cd3d6e3394fc84f69067405"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "payment.failed:pay_123",
+   "event": {
+    "type": "payment.failed",
+    "providerRef": "order_abc",
+    "providerPaymentId": "pay_123",
+    "idempotencyKey": "01a0-order:1",
+    "reason": "GATEWAY_ERROR",
+    "orderId": "01a0-order"
+   }
+  }
+ },
+ {
+  "provider": "razorpay",
+  "label": "failed nothing",
+  "secret": "whsec_test",
+  "rawBody": "{\"event\":\"payment.failed\",\"payload\":{\"payment\":{\"entity\":{\"id\":\"pay_123\",\"order_id\":\"order_abc\",\"amount\":269900,\"status\":\"failed\",\"notes\":{\"orderId\":\"01a0-order\",\"idempotencyKey\":\"01a0-order:1\"}}}}}",
+  "headers": {
+   "x-razorpay-signature": "271d1995bfb2a750e7df907fe9d306a45883742b636c3bd44fd8380e6849e11e"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "payment.failed:pay_123",
+   "event": {
+    "type": "payment.failed",
+    "providerRef": "order_abc",
+    "providerPaymentId": "pay_123",
+    "idempotencyKey": "01a0-order:1",
+    "reason": "Payment failed",
+    "orderId": "01a0-order"
+   }
+  }
+ },
+ {
+  "provider": "razorpay",
+  "label": "refund processed",
+  "secret": "whsec_test",
+  "rawBody": "{\"event\":\"refund.processed\",\"payload\":{\"refund\":{\"entity\":{\"id\":\"rfnd_1\",\"amount\":1000,\"payment_id\":\"pay_123\"}},\"payment\":{\"entity\":{\"id\":\"pay_123\",\"order_id\":\"order_abc\",\"amount\":269900,\"status\":\"captured\",\"notes\":{\"orderId\":\"01a0-order\",\"idempotencyKey\":\"01a0-order:1\"},\"currency\":\"INR\"}}}}",
+  "headers": {
+   "x-razorpay-signature": "e2cdcd21b113a3a765d4fe35f5397c34ef8ba648d2a8f1447b181a0a6a433a55"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "refund.processed:pay_123",
+   "event": {
+    "type": "refund.processed",
+    "providerRef": "order_abc",
+    "providerRefundId": "rfnd_1",
+    "amountPaise": 1000,
+    "currency": "INR",
+    "orderId": "01a0-order"
+   }
+  }
+ },
+ {
+  "provider": "razorpay",
+  "label": "refund processed no payment",
+  "secret": "whsec_test",
+  "rawBody": "{\"event\":\"refund.processed\",\"payload\":{\"refund\":{\"entity\":{\"id\":\"rfnd_2\",\"amount\":500,\"payment_id\":\"pay_x\",\"currency\":\"usd\"}}}}",
+  "headers": {
+   "x-razorpay-signature": "e1339a2160975389faa449045aa80201cb4addedd025f19244097ca2106fc578"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "refund.processed:rfnd_2",
+   "event": {
+    "type": "refund.processed",
+    "providerRef": "",
+    "providerRefundId": "rfnd_2",
+    "amountPaise": 500,
+    "currency": "USD",
+    "orderId": null
+   }
+  }
+ },
+ {
+  "provider": "razorpay",
+  "label": "refund failed",
+  "secret": "whsec_test",
+  "rawBody": "{\"event\":\"refund.failed\",\"payload\":{\"refund\":{\"entity\":{\"id\":\"rfnd_3\",\"amount\":500,\"payment_id\":\"pay_x\"}},\"payment\":{\"entity\":{\"id\":\"pay_123\",\"order_id\":\"order_abc\",\"amount\":269900,\"status\":\"captured\",\"notes\":{\"orderId\":\"01a0-order\",\"idempotencyKey\":\"01a0-order:1\"}}}}}",
+  "headers": {
+   "x-razorpay-signature": "7a77337dfcb4f544a46630c502012f39fb0ba6641d2479fb54538c744027237e"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "refund.failed:pay_123",
+   "event": {
+    "type": "refund.failed",
+    "providerRef": "order_abc",
+    "providerRefundId": "rfnd_3",
+    "reason": "Razorpay could not complete the refund",
+    "orderId": "01a0-order"
+   }
+  }
+ },
+ {
+  "provider": "razorpay",
+  "label": "qr credited",
+  "secret": "whsec_test",
+  "rawBody": "{\"event\":\"qr_code.credited\",\"payload\":{\"qr_code\":{\"entity\":{\"id\":\"qr_1\",\"status\":\"active\",\"image_url\":\"https://x\",\"payment_amount\":269900,\"payments_amount_received\":0,\"close_reason\":\"on_demand\",\"notes\":{\"orderId\":\"o-qr\",\"idempotencyKey\":\"o-qr:1\"}}},\"payment\":{\"entity\":{\"id\":\"pay_123\",\"order_id\":null,\"amount\":269900,\"status\":\"captured\",\"notes\":{},\"method\":\"upi\"}}}}",
+  "headers": {
+   "x-razorpay-signature": "148d5fa2fa93c3abc9a48860c3bb60cc1d574558f95e6a6e5ae3408becd79c1d"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "qr_code.credited:pay_123",
+   "event": {
+    "type": "payment.captured",
+    "providerRef": "qr_1",
+    "providerPaymentId": "pay_123",
+    "idempotencyKey": "o-qr:1",
+    "amountPaise": 269900,
+    "orderId": "o-qr",
+    "charges": {
+     "feePaise": null,
+     "feeTaxPaise": null,
+     "method": {
+      "kind": "upi"
+     },
+     "grossPaise": 269900
+    }
+   }
+  }
+ },
+ {
+  "provider": "razorpay",
+  "label": "qr closed unpaid",
+  "secret": "whsec_test",
+  "rawBody": "{\"event\":\"qr_code.closed\",\"payload\":{\"qr_code\":{\"entity\":{\"id\":\"qr_1\",\"status\":\"closed\",\"image_url\":\"https://x\",\"payment_amount\":269900,\"payments_amount_received\":0,\"close_reason\":\"on_demand\",\"notes\":{\"orderId\":\"o-qr\",\"idempotencyKey\":\"o-qr:1\"}}}}}",
+  "headers": {
+   "x-razorpay-signature": "a45424471e1dc4ce115757d2a0fd3bbec3c591a6699a6bf3f01866256ad7e552"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "qr_code.closed:qr_1",
+   "event": {
+    "type": "payment.failed",
+    "providerRef": "qr_1",
+    "providerPaymentId": null,
+    "idempotencyKey": "o-qr:1",
+    "reason": "UPI QR closed unpaid (on_demand)",
+    "orderId": "o-qr"
+   }
+  }
+ },
+ {
+  "provider": "razorpay",
+  "label": "qr closed no reason",
+  "secret": "whsec_test",
+  "rawBody": "{\"event\":\"qr_code.closed\",\"payload\":{\"qr_code\":{\"entity\":{\"id\":\"qr_1\",\"status\":\"closed\",\"image_url\":\"https://x\",\"payment_amount\":269900,\"payments_amount_received\":0,\"close_reason\":null,\"notes\":{\"orderId\":\"o-qr\",\"idempotencyKey\":\"o-qr:1\"}}}}}",
+  "headers": {
+   "x-razorpay-signature": "f6f1ee7909ffcb7de9730bcdf8a26829f8f38673aac3cf6b0146d6b017943c98"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "qr_code.closed:qr_1",
+   "event": {
+    "type": "payment.failed",
+    "providerRef": "qr_1",
+    "providerPaymentId": null,
+    "idempotencyKey": "o-qr:1",
+    "reason": "UPI QR closed unpaid (expired)",
+    "orderId": "o-qr"
+   }
+  }
+ },
+ {
+  "provider": "razorpay",
+  "label": "qr closed paid",
+  "secret": "whsec_test",
+  "rawBody": "{\"event\":\"qr_code.closed\",\"payload\":{\"qr_code\":{\"entity\":{\"id\":\"qr_1\",\"status\":\"closed\",\"image_url\":\"https://x\",\"payment_amount\":269900,\"payments_amount_received\":269900,\"close_reason\":\"on_demand\",\"notes\":{\"orderId\":\"o-qr\",\"idempotencyKey\":\"o-qr:1\"}}}}}",
+  "headers": {
+   "x-razorpay-signature": "df5571dce7f2e15fd201790c9a5d8e6faf86267d050233a5601309474c63c6f9"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "qr_code.closed:qr_1",
+   "event": {
+    "type": "ignored",
+    "eventName": "qr_code.closed"
+   }
+  }
+ },
+ {
+  "provider": "razorpay",
+  "label": "unknown event",
+  "secret": "whsec_test",
+  "rawBody": "{\"event\":\"subscription.charged\",\"payload\":{}}",
+  "headers": {
+   "x-razorpay-signature": "6173ab8f73f0a7d76dfae673c12ab42fbb92364bfed3b7efca0b6ede927a1ebc"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "subscription.charged:unknown",
+   "event": {
+    "type": "ignored",
+    "eventName": "subscription.charged"
+   }
+  }
+ },
+ {
+  "provider": "razorpay",
+  "label": "no entity: event id header",
+  "secret": "whsec_test",
+  "rawBody": "{\"event\":\"order.paid\",\"payload\":{}}",
+  "headers": {
+   "x-razorpay-signature": "27c683bdcd2cea646d656841839bd173ce8e838f2bdd16ae99213b27cd3e3634",
+   "x-razorpay-event-id": "evt_9"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "evt_9",
+   "event": {
+    "type": "ignored",
+    "eventName": "order.paid"
+   }
+  }
+ },
+ {
+  "provider": "razorpay",
+  "label": "no entity, no header",
+  "secret": "whsec_test",
+  "rawBody": "{\"payload\":{}}",
+  "headers": {
+   "x-razorpay-signature": "fc447a604c96dd6f5c4bed55a9b77f34ca44a33ea39fb94631c9e89cc8b9d9bb"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "undefined:unknown",
+   "event": {
+    "type": "ignored",
+    "eventName": "unknown"
+   }
+  }
+ },
+ {
+  "provider": "velocity",
+  "label": "success, our id (test sample)",
+  "secret": "test-webhook-secret",
+  "rawBody": "{\"event\":\"payments.success\",\"data\":{\"payment_id\":\"pay_9\",\"order_id\":\"o1042_0f1e2d3c4b5a69788796a5b4c3d2e1f0_2_119900\",\"status\":\"success\"}}",
+  "headers": {
+   "x-velocity-signature": "7da020850d0695c23042c41be5c83c5cd7c00f780e4161e61e51b6af39312ad1"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "pay_9:payments.success",
+   "event": {
+    "providerRef": "o1042_0f1e2d3c4b5a69788796a5b4c3d2e1f0_2_119900",
+    "idempotencyKey": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0:2",
+    "orderId": null,
+    "type": "payment.captured",
+    "providerPaymentId": "pay_9",
+    "amountPaise": 119900
+   }
+  }
+ },
+ {
+  "provider": "velocity",
+  "label": "success, upper-case signature with spaces",
+  "secret": "test-webhook-secret",
+  "rawBody": "{\"event\":\"payments.success\",\"data\":{\"payment_id\":\"pay_9\",\"order_id\":\"o1042_0f1e2d3c4b5a69788796a5b4c3d2e1f0_2_119900\"}}",
+  "headers": {
+   "x-velocity-signature": " E5E664FF32723079CA964EC0F323A49F10CBFD0FD62E06A3174151DC289D6D66 "
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "pay_9:payments.success",
+   "event": {
+    "providerRef": "o1042_0f1e2d3c4b5a69788796a5b4c3d2e1f0_2_119900",
+    "idempotencyKey": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0:2",
+    "orderId": null,
+    "type": "payment.captured",
+    "providerPaymentId": "pay_9",
+    "amountPaise": 119900
+   }
+  }
+ },
+ {
+  "provider": "velocity",
+  "label": "no signature",
+  "secret": "test-webhook-secret",
+  "rawBody": "{\"event\":\"payments.success\",\"data\":{\"order_id\":\"o1042_0f1e2d3c4b5a69788796a5b4c3d2e1f0_2_119900\"}}",
+  "headers": {},
+  "expected": {
+   "ok": false,
+   "reason": "bad signature"
+  }
+ },
+ {
+  "provider": "velocity",
+  "label": "bad signature",
+  "secret": "test-webhook-secret",
+  "rawBody": "{\"event\":\"payments.success\",\"data\":{\"order_id\":\"o1042_0f1e2d3c4b5a69788796a5b4c3d2e1f0_2_119900\"}}",
+  "headers": {
+   "x-velocity-signature": "abc"
+  },
+  "expected": {
+   "ok": false,
+   "reason": "bad signature"
+  }
+ },
+ {
+  "provider": "velocity",
+  "label": "success, velocity id only",
+  "secret": "test-webhook-secret",
+  "rawBody": "{\"event\":\"payments.success\",\"data\":{\"payment_id\":\"pay_9\",\"order_id\":\"VEL-ORDER-77\"}}",
+  "headers": {
+   "x-velocity-signature": "9eb1d96d048a98ce3fff716595253062410e4f560a978bbd0605eeb094a26b62"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "pay_9:payments.success",
+   "event": {
+    "type": "ignored",
+    "eventName": "payments.success:amount-unknown"
+   }
+  }
+ },
+ {
+  "provider": "velocity",
+  "label": "success, no payment id",
+  "secret": "test-webhook-secret",
+  "rawBody": "{\"event\":\"payments.success\",\"data\":{\"order_id\":\"d_0f1e2d3c4b5a69788796a5b4c3d2e1f0_10_500\"}}",
+  "headers": {
+   "x-velocity-signature": "6e3a300607fa00edf5c7ae8cf1dc3a2d17e637f14c34f0542f57780536ec81c1"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "d_0f1e2d3c4b5a69788796a5b4c3d2e1f0_10_500:payments.success",
+   "event": {
+    "providerRef": "d_0f1e2d3c4b5a69788796a5b4c3d2e1f0_10_500",
+    "idempotencyKey": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0:10",
+    "orderId": null,
+    "type": "payment.captured",
+    "providerPaymentId": "d_0f1e2d3c4b5a69788796a5b4c3d2e1f0_10_500",
+    "amountPaise": 500
+   }
+  }
+ },
+ {
+  "provider": "velocity",
+  "label": "failed",
+  "secret": "test-webhook-secret",
+  "rawBody": "{\"event\":\"payments.failed\",\"data\":{\"payment_id\":\"pay_9\",\"order_id\":\"o1042_0f1e2d3c4b5a69788796a5b4c3d2e1f0_2_119900\"}}",
+  "headers": {
+   "x-velocity-signature": "a97fd53a4011b069e3a0fae4f280e4842842c0a1b60137d839c52362730e3dfe"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "pay_9:payments.failed",
+   "event": {
+    "providerRef": "o1042_0f1e2d3c4b5a69788796a5b4c3d2e1f0_2_119900",
+    "idempotencyKey": "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0:2",
+    "orderId": null,
+    "type": "payment.failed",
+    "providerPaymentId": "pay_9",
+    "reason": "Velocity did not approve the pay later plan"
+   }
+  }
+ },
+ {
+  "provider": "velocity",
+  "label": "failed, velocity id, no payment",
+  "secret": "test-webhook-secret",
+  "rawBody": "{\"event\":\"payments.failed\",\"data\":{\"order_id\":\"VEL-1\"}}",
+  "headers": {
+   "x-velocity-signature": "d102500bb70da192b6071f372e7cd5660b9956e76e903559c15e319250174668"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "VEL-1:payments.failed",
+   "event": {
+    "providerRef": "VEL-1",
+    "idempotencyKey": null,
+    "orderId": null,
+    "type": "payment.failed",
+    "providerPaymentId": null,
+    "reason": "Velocity did not approve the pay later plan"
+   }
+  }
+ },
+ {
+  "provider": "velocity",
+  "label": "other event",
+  "secret": "test-webhook-secret",
+  "rawBody": "{\"event\":\"payments.pending\",\"data\":{\"order_id\":\"o1042_0f1e2d3c4b5a69788796a5b4c3d2e1f0_2_119900\"}}",
+  "headers": {
+   "x-velocity-signature": "c480bfbf0cf18241864e4de0b45291fd8015f5a1e1905e6834c27292d842999f"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "o1042_0f1e2d3c4b5a69788796a5b4c3d2e1f0_2_119900:payments.pending",
+   "event": {
+    "type": "ignored",
+    "eventName": "payments.pending"
+   }
+  }
+ },
+ {
+  "provider": "velocity",
+  "label": "no event name",
+  "secret": "test-webhook-secret",
+  "rawBody": "{\"data\":{\"order_id\":\"o1042_0f1e2d3c4b5a69788796a5b4c3d2e1f0_2_119900\"}}",
+  "headers": {
+   "x-velocity-signature": "b6c48341f255151e546b79ba2f7c964c6bc8ba4a49784fdf20702f74391c8515"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "o1042_0f1e2d3c4b5a69788796a5b4c3d2e1f0_2_119900:",
+   "event": {
+    "type": "ignored",
+    "eventName": "unknown"
+   }
+  }
+ },
+ {
+  "provider": "velocity",
+  "label": "no order id",
+  "secret": "test-webhook-secret",
+  "rawBody": "{\"event\":\"payments.success\",\"data\":{\"payment_id\":\"p\"}}",
+  "headers": {
+   "x-velocity-signature": "24584ae68e68dddde6fd862a6e3d1e5d450c74407b650ba36f1b745568af0a6f"
+  },
+  "expected": {
+   "ok": false,
+   "reason": "no order id"
+  }
+ },
+ {
+  "provider": "velocity",
+  "label": "array body",
+  "secret": "test-webhook-secret",
+  "rawBody": "[1,2]",
+  "headers": {
+   "x-velocity-signature": "28f24876623949aeb2827978c9426c634d50da1f68e02e197bd4e70289747333"
+  },
+  "expected": {
+   "ok": false,
+   "reason": "invalid json"
+  }
+ },
+ {
+  "provider": "velocity",
+  "label": "invalid json",
+  "secret": "test-webhook-secret",
+  "rawBody": "nope",
+  "headers": {
+   "x-velocity-signature": "1f8a347968a2ddfe2accea8484c031586115e1d32cfc49b78fbf712344eb7af7"
+  },
+  "expected": {
+   "ok": false,
+   "reason": "invalid json"
+  }
+ },
+ {
+  "provider": "velocity",
+  "label": "numeric order id",
+  "secret": "test-webhook-secret",
+  "rawBody": "{\"event\":\"payments.failed\",\"data\":{\"order_id\":12345,\"payment_id\":9}}",
+  "headers": {
+   "x-velocity-signature": "82e06fc33bc8926cf4a53a9e750a0cdaf79e8957637621d6e6888f3389e6a554"
+  },
+  "expected": {
+   "ok": true,
+   "eventId": "9:payments.failed",
+   "event": {
+    "providerRef": "12345",
+    "idempotencyKey": null,
+    "orderId": null,
+    "type": "payment.failed",
+    "providerPaymentId": "9",
+    "reason": "Velocity did not approve the pay later plan"
+   }
+  }
+ }
+]

@@ -21,6 +21,7 @@ pub mod db;
 pub mod deals;
 pub mod preorder;
 pub mod tier;
+pub mod webhooks;
 
 use crate::platform::forward::{self, Check};
 use crate::{market, text, AnyErr, AppState};
