@@ -7,7 +7,9 @@
     "dev": "vite --port 3400 --strictPort",
     "build": "vite build",
     "preview": "vite preview --port 3400 --strictPort",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "serve": "bun scripts/serve.ts",
+    "bundle-report": "bun scripts/bundle-report.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist-mono": "5.3.1",

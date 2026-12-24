@@ -107,5 +107,5 @@ export default defineConfig({
     },
     fs: { allow: [root] },
   },
-  build: { outDir: 'dist', sourcemap: false, target: 'es2022' },
+  build: { outDir: 'dist', sourcemap: false, target: 'es2022', manifest: true },
 })
