@@ -16,7 +16,7 @@ const MAX_PAGE: i64 = 100;
 const CACHE_CONTROL: &str = "public, max-age=300, s-maxage=600, stale-while-revalidate=3600";
 
 /// JS Number.parseInt(s, 10) as far as feedPaging needs it: NaN -> None.
-fn parse_int(s: &str) -> Option<f64> {
+pub(crate) fn parse_int(s: &str) -> Option<f64> {
     let t = s.trim_start_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
     let (neg, rest) = match t.as_bytes().first() {
         Some(b'-') => (true, &t[1..]),
@@ -32,7 +32,7 @@ fn parse_int(s: &str) -> Option<f64> {
 }
 
 /// URLSearchParams.get: the first value, form-decoded.
-fn param(query: &str, name: &str) -> Option<String> {
+pub(crate) fn param(query: &str, name: &str) -> Option<String> {
     for pair in query.split('&') {
         let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
         let dec = |s: &str| {
@@ -61,12 +61,12 @@ pub fn feed_paging(query: &str) -> (i64, i64) {
 /// theme-import/numeric-id.ts numericId: the v7 UUID as a whole number, else the UUID string.
 #[derive(Serialize, Clone)]
 #[serde(untagged)]
-enum NumId {
+pub(crate) enum NumId {
     N(i64),
     S(String),
 }
 
-fn numeric_id(id: &Uuid) -> NumId {
+pub(crate) fn numeric_id(id: &Uuid) -> NumId {
     let s = id.to_string();
     let b = s.as_bytes();
     if b[14] != b'7' {
@@ -80,7 +80,7 @@ fn numeric_id(id: &Uuid) -> NumId {
     NumId::N(ms * 4096 + i64::from_str_radix(&s[15..18], 16).unwrap())
 }
 
-fn rupees(paise: i64) -> String {
+pub(crate) fn rupees(paise: i64) -> String {
     let sign = if paise < 0 { "-" } else { "" };
     let a = paise.abs();
     format!("{sign}{}.{:02}", a / 100, a % 100)
