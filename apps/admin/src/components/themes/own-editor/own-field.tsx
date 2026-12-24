@@ -20,14 +20,14 @@ export default function OwnField({ nodeId, name, field }: OwnFieldProps) {
   // Hooks
   const editor = useEditor()
   const value = useEditorValue((_, e) => e.node(nodeId)?.props[name])
-  const rule = field.visibleIf?.field
-  const other = useEditorValue((_, e) => (rule ? e.node(nodeId)?.props[rule] : undefined))
+  // Shown or not, by the one other setting its `visibleIf` names (re-renders only on that one).
+  const visible = useEditorValue((_, e) => isFieldVisible(field, e.node(nodeId)?.props ?? {}))
 
   // Event handlers
   const handleChange = (next: unknown) => editor.setSetting(nodeId, name, next)
 
   // Early returns
-  if (rule && !isFieldVisible(field, { [rule]: other })) return null
+  if (!visible) return null
 
   // Render logic
   return (

@@ -12,6 +12,7 @@ import type { OwnConfig } from '@/lib/own-editor/config'
 import type { PageRef } from '@/lib/own-editor/load'
 import { EditorContext, OwnConfigContext } from '@/lib/own-editor/use-editor'
 import { useEditorKeys } from '@/lib/own-editor/use-editor-keys'
+import { jsonUsesScheme, PageSchemeUseContext } from '@/lib/page-scheme-use'
 import { routes } from '@/lib/routes'
 import { pathForRoute } from '@/lib/storefront-route'
 import { useCustomizePreview } from '@/lib/use-customize-preview'
@@ -85,6 +86,9 @@ export default function OwnEditorBody({
     }
   }, [record.id])
 
+  // Helpers
+  const usesScheme = (schemeId: string) => jsonUsesScheme(JSON.stringify(editor.save()), schemeId)
+
   // Render logic
   const mode = settings.darkMode.enabled
     ? (modePick ?? previewDefaultMode(settings.darkMode, deviceDark))
@@ -129,15 +133,17 @@ export default function OwnEditorBody({
                 <OwnLayers className="h-full" />
               </TabsContent>
               <TabsContent value="theme" className="min-h-0 flex-1 overflow-y-auto">
-                <EditorSettingsPanel
-                  themeId={record.id}
-                  info={null}
-                  imported={imported}
-                  settings={settings}
-                  mode={mode}
-                  onChange={onSettings}
-                  onMode={setModePick}
-                />
+                <PageSchemeUseContext.Provider value={usesScheme}>
+                  <EditorSettingsPanel
+                    themeId={record.id}
+                    info={null}
+                    imported={imported}
+                    settings={settings}
+                    mode={mode}
+                    onChange={onSettings}
+                    onMode={setModePick}
+                  />
+                </PageSchemeUseContext.Provider>
               </TabsContent>
             </Tabs>
             <OwnCanvas

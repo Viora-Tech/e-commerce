@@ -10,11 +10,9 @@ const copy = customizeContent.themePanel
 
 /** The open page's tree: one section on scheme-2 when `pageScheme` says so. */
 let pageScheme = 'none'
-vi.mock('@/lib/customize-puck', () => ({
-  useCustomizePuck: (select: (s: unknown) => unknown) =>
-    select({
-      appState: { data: { content: [{ props: { style: { colorScheme: pageScheme } } }] } },
-    }),
+vi.mock('@/lib/page-scheme-use', () => ({
+  // The open page's sections use `pageScheme` (as the Puck editor's provider would say).
+  usePageUsesScheme: (schemeId: string) => schemeId === pageScheme,
 }))
 
 /** A scheme the light pages do not use, so ⋯ can offer it. */

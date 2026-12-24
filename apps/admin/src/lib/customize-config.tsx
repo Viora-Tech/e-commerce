@@ -17,6 +17,7 @@ import DynamicSourceSection from '@/components/themes/customize/dynamic-source-s
 import FieldFormatMenu from '@/components/themes/customize/field-format-menu'
 import InlineFormatMenu from '@/components/themes/customize/inline-format-menu'
 import { api } from '@/lib/api-client'
+import { catalogCards } from '@/lib/customize-catalog'
 import { loadStoreMenus } from '@/lib/customize-store-menus'
 import { APP_BLOCK_SOURCES } from '../../../../commerce.blocks.config'
 
@@ -25,35 +26,9 @@ import { APP_BLOCK_SOURCES } from '../../../../commerce.blocks.config'
  * this an image converted from old Lexical copy would vanish on the next edit. Inline, so it
  * sits in its paragraph the way `lexicalToHtml` writes it; data: URLs are refused.
  */
+export { catalogCards } from '@/lib/customize-catalog'
+
 const RICHTEXT_EXTENSIONS = [Image.configure({ inline: true, allowBase64: false })]
-
-type ListedProduct = Awaited<ReturnType<typeof api.products.list>>['items'][number]
-
-const toCard = (p: ListedProduct): CardProduct => ({
-  id: p.id,
-  handle: p.handle,
-  title: p.title,
-  vendor: p.vendor,
-  productType: p.productType,
-  pricePaise: p.minPricePaise ?? 0,
-  mrpPaise: null,
-  available: p.available,
-  images: p.imageUrl ? [{ url: p.imageUrl, alt: p.title }] : [],
-})
-
-let catalog: Promise<CardProduct[]> | null = null
-
-/** Active products as cards, fetched once per editor session; every product block reads from it. */
-export function catalogCards(): Promise<CardProduct[]> {
-  catalog ??= api.products
-    .list({ page: 1, perPage: 100, status: 'active' })
-    .then((r) => r.items.map(toCard))
-    .catch(() => {
-      catalog = null
-      return []
-    })
-  return catalog
-}
 
 async function collectionCards(handle: string, limit: number): Promise<CardProduct[]> {
   const collections = await api.collections.list()

@@ -6,7 +6,7 @@ import type { TemplateKey } from '@commerce/core/theme'
 import { notifyWidgetOf } from '@commerce/plugin-back-in-stock/settings-schema'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '@/lib/api-client'
-import { catalogCards } from './customize-config'
+import { catalogCards } from './customize-catalog'
 import type { PreviewContext, PreviewResource } from './customize-preview'
 import {
   findResource,

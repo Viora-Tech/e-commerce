@@ -71,7 +71,7 @@ export default function PreferencesForm({
 }: PreferencesFormProps) {
   // Hooks
   const copy = useCopy(preferencesContent)
-  const editorCopy = useCopy(ownEditorContent).preference
+  const editorCopy = useCopy(ownEditorContent.preference)
   const [form, setForm] = useState(initial)
   const [saved, setSaved] = useState(initial)
   const [busy, setBusy] = useState(false)

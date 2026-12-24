@@ -27,6 +27,7 @@
     "./embed": "./src/embed-sanitize.ts",
     "./canvas-html": "./src/canvas-sanitize.ts",
     "./richtext-html": "./src/richtext-html.ts",
+    "./lexical-html": "./src/lexical-html.ts",
     "./richtext-node": "./src/richtext-node.ts",
     "./slots": "./src/slots.tsx",
     "./element-style": "./src/element-style.ts",

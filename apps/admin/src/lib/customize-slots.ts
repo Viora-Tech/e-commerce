@@ -1,4 +1,4 @@
-import { richtextFromLexical } from '@commerce/blocks/puck'
+import { richtextFromLexical } from '@commerce/blocks/lexical-html'
 import type { TemplateSection } from '@commerce/core/theme'
 import { instantiateCustomSection, MAX_BLOCK_DEPTH } from '@commerce/core/theme'
 import type { PuckAction } from '@puckeditor/core'

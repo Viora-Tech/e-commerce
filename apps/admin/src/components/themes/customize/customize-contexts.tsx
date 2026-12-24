@@ -11,7 +11,11 @@ import {
   ThemePreviewContext,
 } from '@/lib/customize-theme-context'
 import { DynamicSourceContext } from '@/lib/dynamic-sources'
+import { SubFieldContext } from '@/lib/own-editor/sub-field'
 import ImportedThemeProvider from './imported-theme-provider'
+import PuckAutoField from './puck-auto-field'
+import PuckSchemeUse from './puck-scheme-use'
+import PuckSelectedBlock from './puck-selected-block'
 
 type CustomizeContextsProps = {
   /** The theme settings the preview renders with. */
@@ -54,7 +58,11 @@ export default function CustomizeContexts({
                 <OpenTemplateContext.Provider value={page.key}>
                   <OpenPageContext.Provider value={page}>
                     <InstalledAppsContext.Provider value={installedApps}>
-                      {children}
+                      <SubFieldContext.Provider value={PuckAutoField}>
+                        <PuckSchemeUse>
+                          <PuckSelectedBlock>{children}</PuckSelectedBlock>
+                        </PuckSchemeUse>
+                      </SubFieldContext.Provider>
                     </InstalledAppsContext.Provider>
                   </OpenPageContext.Provider>
                 </OpenTemplateContext.Provider>

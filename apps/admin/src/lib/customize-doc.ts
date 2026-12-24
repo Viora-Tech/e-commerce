@@ -1,6 +1,7 @@
 import { withImportedDefaults } from '@commerce/blocks/imported-defaults'
-import { migrateSectionSettings, richtextFromLexical } from '@commerce/blocks/puck'
+import { richtextFromLexical } from '@commerce/blocks/lexical-html'
 import { withItemKeys } from '@commerce/blocks/section-blocks'
+import { migrateSectionSettings } from '@commerce/blocks/section-settings'
 import type { TemplateData, TemplateSection } from '@commerce/core/theme'
 import type { Config } from '@puckeditor/core'
 

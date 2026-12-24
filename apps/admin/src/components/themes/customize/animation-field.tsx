@@ -15,8 +15,8 @@ import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { requestPlayAnimation } from '@/lib/customize-canvas-events'
 import { FIELD_CONTROL } from '@/lib/customize-field-styles'
-import { useCustomizePuck } from '@/lib/customize-puck'
 import { useThemePreview } from '@/lib/customize-theme-context'
+import { useSelectedBlockId } from '@/lib/selected-block'
 import FieldFrame from './field-frame'
 
 type AnimationFieldProps = {
@@ -36,10 +36,7 @@ export default function AnimationField({ options, value, onChange }: AnimationFi
   const copy = useCopy(customizeContent.settingsControls)
   const id = useId()
   const theme = useThemePreview()
-  const blockId = useCustomizePuck((s) => {
-    const selected = s.selectedItem?.props?.id
-    return typeof selected === 'string' ? selected : null
-  })
+  const blockId = useSelectedBlockId()
 
   // Event handlers
   const handleChange = (next: unknown) => {

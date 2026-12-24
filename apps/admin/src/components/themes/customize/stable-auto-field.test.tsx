@@ -3,6 +3,8 @@ import { render, screen } from '@testing-library/react'
 import type { ComponentType, ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { CUSTOMIZE_OVERRIDES } from '@/lib/customize-overrides'
+import { SubFieldContext } from '@/lib/own-editor/sub-field'
+import PuckAutoField from './puck-auto-field'
 import StableAutoField from './stable-auto-field'
 
 const seen: ((value: unknown) => void)[] = []
@@ -24,8 +26,13 @@ describe('StableAutoField', () => {
     seen.length = 0
     const first = vi.fn()
     const second = vi.fn()
-    const { rerender } = render(<StableAutoField field={FIELD} value="<p>a</p>" onChange={first} />)
-    rerender(<StableAutoField field={FIELD} value="<p>b</p>" onChange={second} />)
+    const inPuck = (node: ReactNode) => (
+      <SubFieldContext.Provider value={PuckAutoField}>{node}</SubFieldContext.Provider>
+    )
+    const { rerender } = render(
+      inPuck(<StableAutoField field={FIELD} value="<p>a</p>" onChange={first} />),
+    )
+    rerender(inPuck(<StableAutoField field={FIELD} value="<p>b</p>" onChange={second} />))
     expect(seen.length).toBeGreaterThanOrEqual(2)
     expect(new Set(seen).size).toBe(1)
     seen[0]?.('<p>c</p>')

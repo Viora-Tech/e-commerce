@@ -7,7 +7,7 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('@/lib/api-client', () => ({ api }))
 // The section config pulls in every block; nothing here draws one.
-vi.mock('./customize-config', () => ({ catalogCards: async () => [] }))
+vi.mock('./customize-catalog', () => ({ catalogCards: async () => [] }))
 
 const row = (id: string, status: string) => ({ id, title: id, handle: id, imageUrl: null, status })
 

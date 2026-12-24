@@ -1,6 +1,6 @@
 import type { EditorGlyph } from '@commerce/ui/icons'
-import { appBlockGlyph } from './customize-app-blocks'
-import { SECTION_ICONS } from './customize-puck'
+import { appBlockGlyph } from './customize-app-glyphs'
+import { SECTION_ICONS } from './customize-section-icons'
 
 /**
  * What kind of section a type is, for the small tinted tile its glyph sits on

@@ -7,12 +7,11 @@ import { toast } from 'sonner'
 import { ownEditorContent } from '@/data/own-editor'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
-import { sameThemeSettings } from '@/lib/customize-app-embeds'
-import { createCustomizeConfig } from '@/lib/customize-config'
 import { legacyMenuBlocks, loadStoreMenus } from '@/lib/customize-store-menus'
 import { useThemePacks } from '@/lib/customize-theme-context'
-import { ownConfig } from '@/lib/own-editor/config'
+import { type ConfigLike, type OwnConfig, ownConfig } from '@/lib/own-editor/config'
 import { draftParts, openOwnPage, type PageRef } from '@/lib/own-editor/load'
+import { loadFieldManifest } from '@/lib/own-editor/load-manifest'
 import { useOwnAutosave } from '@/lib/own-editor/use-own-autosave'
 import { useTemplateDrafts } from '@/lib/use-template-drafts'
 import EditorLoading from '../customize/editor-loading'
@@ -56,10 +55,7 @@ export default function OwnEditor({
   const [changes, setChanges] = useState(0)
   const [saving, setSaving] = useState(false)
   const [publishing, setPublishing] = useState(false)
-  const [config] = useState(() => {
-    const puck = createCustomizeConfig(new Set(installedApps), themePacks)
-    return { puck, own: ownConfig(puck as never) }
-  })
+  const [config, setConfig] = useState<{ raw: ConfigLike; own: OwnConfig } | null>(null)
   const drafts = useTemplateDrafts(record.id, () => toast.error(copy.draftFailed))
   useOwnAutosave(loaded?.editor ?? null, loaded?.ref ?? ref, drafts, setChanges)
   // biome-ignore lint/correctness/useExhaustiveDependencies: `drafts` only holds refs; a load keys on the theme, page and retry.
@@ -68,16 +64,18 @@ export default function OwnEditor({
     setFailed(false)
     const get = (template: PageRef['key'] | 'header' | 'footer', suffix = '') =>
       api.themes.templates.get({ themeId: record.id, template, suffix })
-    Promise.all([get('header'), get(ref.key, ref.suffix), get('footer'), loadStoreMenus()]).then(
-      ([header, main, footer, menus]) => {
+    Promise.all([
+      get('header'),
+      get(ref.key, ref.suffix),
+      get('footer'),
+      loadStoreMenus(),
+      loadFieldManifest(installedApps, themePacks),
+    ]).then(
+      ([header, main, footer, menus, raw]) => {
         if (!active) return
         const extras = record.imported ? {} : { footerMenus: legacyMenuBlocks(menus) }
-        const opened = openOwnPage(
-          { header, main, footer },
-          config.puck as never,
-          record.imported,
-          extras,
-        )
+        const opened = openOwnPage({ header, main, footer }, raw as never, record.imported, extras)
+        setConfig((c) => (c?.raw === raw ? c : { raw, own: ownConfig(raw) }))
         const parts = draftParts(ref, opened.parts)
         drafts.prime(parts as never, draftParts(ref, opened.saved) as never)
         setChanges(drafts.compare(parts as never).unsaved)
@@ -100,7 +98,7 @@ export default function OwnEditor({
     try {
       if (!(await drafts.flush())) throw new Error('drafts not written')
       await api.themes.code.publishAll({ themeId: record.id })
-      if (!sameThemeSettings(settings, record.settings, installedApps)) {
+      if (settings !== record.settings) {
         const next = await api.themes.update({ id: record.id, settings })
         setRecord(next)
         setSettings(next.settings)
@@ -131,7 +129,7 @@ export default function OwnEditor({
   }
 
   // Early returns
-  if (!loaded) {
+  if (!loaded || !config) {
     return (
       <EditorLoading
         storeName={store.name || record.name}
@@ -142,7 +140,7 @@ export default function OwnEditor({
   }
 
   // Render logic
-  const settingsDirty = !sameThemeSettings(settings, record.settings, installedApps)
+  const settingsDirty = settings !== record.settings
   return (
     <OwnEditorBody
       key={`${loaded.ref.key}.${loaded.ref.suffix}.${attempt}`}
