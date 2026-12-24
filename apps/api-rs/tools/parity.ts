@@ -1282,6 +1282,204 @@ extraSections.orderGet = async (who, storeId, people) => {
   await compareFallback('orders.get foreign payment (TS)', 'orders.get', { id: foreign }, who, 'foreign-currency')
 }
 
+/** Rows of `table` for this store, put back exactly (delete + re-insert from their JSON) at cleanup. */
+async function keepRows(table: string, storeId: string) {
+  const rows = await owner.unsafe(`select to_jsonb(t) as j from "${table}" t where t.store_id = $1`, [storeId])
+  cleanup.push(async () => {
+    await owner.unsafe(`delete from "${table}" where store_id = $1`, [storeId])
+    for (const r of rows) await owner.unsafe(`insert into "${table}" select * from jsonb_populate_record(null::"${table}", $1::jsonb)`, [r.j])
+  })
+}
+
+/**
+ * A second, empty store (its own organisation, owner role with every permission, the same
+ * owner user): for "empty store" cases. Everything is deleted at cleanup.
+ */
+async function emptyStore(ownerUserId: string): Promise<{ storeId: string; orgId: string; who: Who }> {
+  const tag = randomBytes(4).toString('hex')
+  const orgId = `org_parity_${tag}`
+  await owner`insert into organization (id, name, slug) values (${orgId}, 'Parity empty', ${`parity-empty-${tag}`})`
+  const [s] = await owner`insert into store (id, slug, name, organization_id) values (gen_random_uuid(), ${`parity-empty-${tag}`}, 'Parity empty', ${orgId}) returning id`
+  const storeId = s?.id as string
+  await owner`insert into member (id, organization_id, user_id, role) values (${`mem_parity_${tag}`}, ${orgId}, ${ownerUserId}, 'owner')`
+  const [role] = await owner`insert into role (id, store_id, name, slug, is_system) values (gen_random_uuid(), ${storeId}, 'Owner', 'owner', true) returning id`
+  await owner`insert into role_permission (id, store_id, role_id, permission)
+    select gen_random_uuid(), ${storeId}, ${role?.id}, rp.permission from role_permission rp join role r on r.id = rp.role_id where r.slug = 'owner' and r.store_id <> ${storeId}`
+  await owner`insert into store_member (id, store_id, user_id, role_id) values (gen_random_uuid(), ${storeId}, ${ownerUserId}, ${role?.id})`
+  cleanup.push(async () => {
+    for (const t of ['store_plan', 'store_member', 'role_permission', 'role', 'app_installation', 'store_activity'])
+      await owner.unsafe(`delete from "${t}" where store_id = $1`, [storeId])
+    await owner`delete from member where organization_id = ${orgId}`
+    await owner`delete from store where id = ${storeId}`
+    await owner`delete from organization where id = ${orgId}`
+  })
+  return { storeId, orgId, who: await sessionFor(ownerUserId, orgId, 'empty-store owner') }
+}
+
+/**
+ * store.shell (PARITY_ONLY=shell): real data for every role, then fixtures: apps installed with
+ * app bars (GST, Back in stock, Delivery options, three couriers), app history with an error and
+ * an installer, last-used reads, a stored file, couriers on/off, a notification channel and a
+ * storage connection, gateway test keys, plans and bought apps, Inbox counts, Approvals rows,
+ * drafts seen and unseen, sidebar pins, a theme logo, a warranty claim; then the fallbacks (no
+ * plan row yet, a set-up app with saved settings) and an empty second store. All restored.
+ */
+extraSections.shell = async (who, storeId, people) => {
+  const sh = (tag: string, w: Who = who, input: unknown = { freshCounts: true }) =>
+    compare(`store.shell ${tag}`, 'store.shell', input, w)
+  await sh('[owner]', who, undefined)
+  await sh('[owner, cached]', who, undefined)
+  await sh('[owner, fresh]')
+  for (const p of people.slice(1)) await sh(`[${p.label}]`, p)
+  await sh('bad input (falls back)', who, { freshCounts: 'yes' })
+
+  const [own] = await owner`select m.user_id from member m join store s on s.organization_id = m.organization_id where s.id = ${storeId} and m.role = 'owner' limit 1`
+  const ownerId = own?.user_id as string
+  const [st] = await owner`select to_jsonb(s) as j from store s where s.id = ${storeId}`
+  cleanup.push(() => owner`update store s set apps = r.apps, payments = r.payments, shipping = r.shipping, notifications = r.notifications, storage = r.storage, gstin = r.gstin
+    from jsonb_populate_record(null::store, ${st?.j}::jsonb) r where s.id = ${storeId}`)
+  for (const t of ['store_plan', 'store_member', 'app_installation', 'app_purchase']) await keepRows(t, storeId)
+  const themes = await owner`select id, role, settings from theme where store_id = ${storeId}`
+  cleanup.push(async () => {
+    for (const t of themes) await owner`update theme set role = ${t.role}, settings = ${owner.json(t.settings)} where id = ${t.id}`
+  })
+  const made: Record<string, string[]> = {}
+  const track = (table: string, id: string) => {
+    made[table] ??= []
+    made[table].push(id)
+  }
+  cleanup.push(async () => {
+    for (const t of ['ai_action', 'inbox_conversation', 'back_in_stock_signup', 'contact_message', 'review', 'media', 'shipment', 'delivery_route_rule', 'delivery_option', 'return_request', 'draft_seen_x', 'order_line', 'order'])
+      if (made[t]?.length) {
+        if (t === 'order_line') await owner`delete from order_line where order_id = any(${made.order ?? []})`
+        else if (t === 'draft_seen_x') await owner`delete from draft_seen where order_id = any(${made.order ?? []})`
+        else await owner.unsafe(`delete from "${t}" where id = any($1)`, [made[t]])
+      }
+  })
+
+  // Apps, settings and connections.
+  const apps = { installed: ['gst-invoices', 'quantity-breaks', 'back-in-stock', 'delivery-options', 'delhivery', 'rapidshyp', 'shipway', 'forms', 'reviews', 'inbox', 'r2'], settings: { core: { themePacks: ['zero-drift'] } } }
+  await owner`update store set apps = ${owner.json(apps)}, gstin = '06AAAAA0000A1Z5',
+    shipping = ${owner.json({ enabled: ['delhivery', 'shiprocket', 'rapidshyp'], inactive: ['shiprocket'] })},
+    notifications = ${owner.json({ enabled: ['whatsapp'], providers: {} })},
+    storage = ${owner.json({ enabled: ['r2'], providers: {}, migration: null })},
+    payments = ${owner.json({ enabled: ['cod', 'razorpay'], providers: { razorpay: { keyId: 'rzp_test_parity' } } })}
+    where id = ${storeId}`
+  await sh('apps + connections')
+  await owner`update store set payments = ${owner.json({ enabled: ['cod', 'razorpay'], providers: { razorpay: { keyId: 'rzp_live_parity' } }, methods: [{ id: 'upi', on: true }], adjustments: { cod: { type: 'fixed', value: 5000 } } })} where id = ${storeId}`
+  await sh('live keys')
+  await owner`update store set payments = ${owner.json({ enabled: ['razorpay'], providers: { razorpay: { keyId: 'rzp_test_parity' } }, expireUnpaidAfterMinutes: -5 })} where id = ${storeId}`
+  await sh('broken payments blob')
+  await owner`update store set payments = ${owner.json({ enabled: ['cashfree'], inactive: { cashfree: ['cashfree'] }, providers: { cashfree: { mode: 'sandbox' } } })},
+    notifications = ${owner.json({ enabled: ['whatsapp'], off: 'x' })}, storage = ${owner.json({ enabled: ['r2'], migration: { status: 'running' } })} where id = ${storeId}`
+  await sh('switched-off gateway, broken channel blobs')
+
+  // History, activity, app bar data.
+  for (const [plugin, err, by, act, at] of [
+    ['back-in-stock', 'job stalled more than allowable limit', ownerId, 'Sent 3 emails', new Date(Date.now() - 86_400_000)],
+    ['forms', null, 'usr_gone', 'Got a form message', new Date(Date.now() + 1000)],
+    ['reviews', 'Bad key', null, null, null],
+    ['delhivery', null, ownerId, 'Booked', new Date(Date.now() - 5 * 86_400_000)],
+  ] as const) {
+    await owner`delete from app_installation where store_id = ${storeId} and plugin_id = ${plugin}`
+    await owner`insert into app_installation (id, store_id, plugin_id, installed_at, installed_by, last_activity, last_activity_at, last_error)
+      values (gen_random_uuid(), ${storeId}, ${plugin}, now() - interval '10 days', ${by}, ${act}, ${at}, ${err})`
+  }
+  const [v] = await owner`select v.id, v.product_id from variant v where v.store_id = ${storeId} limit 2`
+  const vs = await owner`select v.id, v.product_id from variant v where v.store_id = ${storeId} limit 2`
+  for (const [k, x] of [vs[0], vs[0], vs[1] ?? v].entries()) {
+    const [r] = await owner`insert into back_in_stock_signup (id, store_id, variant_id, product_id, unsubscribe_token, status, email)
+      values (gen_random_uuid(), ${storeId}, ${x?.id}, ${x?.product_id}, ${`parity-${k}-${randomBytes(4).toString('hex')}`}, ${k === 2 ? 'pending_confirmation' : 'confirmed'}, ${`b${k}@parity.test`}) returning id`
+    track('back_in_stock_signup', r?.id)
+  }
+  const [cm] = await owner`insert into contact_message (id, store_id, created_at) values (gen_random_uuid(), ${storeId}, now() - interval '1 hour') returning id`
+  track('contact_message', cm?.id)
+  const [rv] = await owner`insert into review (id, store_id, rating, created_at) values (gen_random_uuid(), ${storeId}, 5, now() - interval '2 hours') returning id`
+  track('review', rv?.id)
+  const [md] = await owner`insert into media (id, store_id, url, provider, created_at) values (gen_random_uuid(), ${storeId}, 'https://x.test/a.png', 'r2', now() - interval '3 hours') returning id`
+  track('media', md?.id)
+  const [ord] = await owner`select id from "order" where store_id = ${storeId} and status <> 'draft' order by placed_at desc limit 1`
+  for (const [prov, status, age] of [['rapidshyp', 'in_transit', '1 hour'], ['rapidshyp', 'out_for_delivery', '2 hours'], ['delhivery', 'delivered', '5 days']] as const) {
+    const [r] = await owner.unsafe(`insert into shipment (id, store_id, order_id, provider, waybill, status, updated_at) values (gen_random_uuid(), $1, $2, $3, $4, $5, now() - interval '${age}') returning id`, [storeId, ord?.id, prov, `PARITY-${randomBytes(3).toString('hex')}`, status])
+    track('shipment', r?.id)
+  }
+  for (const name of ['Standard', 'Express']) {
+    const [r] = await owner`insert into delivery_option (id, store_id, name) values (gen_random_uuid(), ${storeId}, ${name}) returning id`
+    track('delivery_option', r?.id)
+  }
+  const [rr] = await owner`insert into delivery_route_rule (id, store_id, name) values (gen_random_uuid(), ${storeId}, 'Pads') returning id`
+  track('delivery_route_rule', rr?.id)
+  await sh('history, activity, app bars')
+  for (const p of people.slice(1)) await sh(`app bars [${p.label}]`, p)
+  await sh('app bars cached', who, undefined)
+
+  // Inbox, approvals, claims, drafts, pins, logo.
+  for (const [status, needs, mine, unread] of [['open', true, false, 0], ['open', false, true, 2], ['open', false, false, 0], ['closed', false, false, 1], ['blocked', false, false, 0]] as const) {
+    const [r] = await owner`insert into inbox_conversation (id, store_id, status, needs_human, assignee_user_id, unread_staff) values (gen_random_uuid(), ${storeId}, ${status}, ${needs}, ${mine ? ownerId : null}, ${unread}) returning id`
+    track('inbox_conversation', r?.id)
+  }
+  const other = `usr_parity_other_${randomBytes(3).toString('hex')}`
+  const exp = new Date(Date.now() + 3_600_000)
+  for (const a of [
+    { user: ownerId, needs: false, source: 'mcp', status: 'proposed', perm: null, raw: { a: 1 } },
+    { user: other, needs: true, source: 'admin', status: 'proposed', perm: 'orders.write', raw: { b: 1, a: [1, { d: 2, c: 3 }] } },
+    { user: other, needs: true, source: 'admin', status: 'proposed', perm: 'orders.write', raw: { a: [1, { c: 3, d: 2 }], b: 1 } },
+    { user: other, needs: true, source: 'admin', status: 'proposed', perm: 'products.write', raw: null },
+    { user: ownerId, needs: true, source: 'admin', status: 'executed', perm: 'orders.write', raw: {} },
+    { user: other, needs: true, source: 'admin', status: 'proposed', perm: 'orders.write', raw: { x: 1 }, expired: true },
+  ]) {
+    const [r] = await owner`insert into ai_action (id, store_id, user_id, tool, input, preview, summary, status, permission, needs_approver, source, expires_at)
+      values (gen_random_uuid(), ${storeId}, ${a.user}, 'orders.addNote', ${owner.json({ raw: a.raw })}, ${owner.json({})}, 'Parity', ${a.status}, ${a.perm}, ${a.needs}, ${a.source}, ${a.expired ? new Date(Date.now() - 1000) : exp}) returning id`
+    track('ai_action', r?.id)
+  }
+  const [rq] = await owner`insert into return_request (id, store_id, order_id, number, kind, status) values (gen_random_uuid(), ${storeId}, ${ord?.id}, 990001, 'warranty', 'received') returning id`
+  track('return_request', rq?.id)
+  if (themes[0]) await owner`update theme set role = 'main', settings = jsonb_set(settings, '{brand}', '{"logo": {"url": "https://x.test/logo.png"}}'::jsonb) where id = ${themes[0].id}`
+  await owner`update store_member set sidebar_pins = ${owner.json(['apps/reviews', 'apps/reviews', '', 'x'.repeat(201), 7, 'channels/social'])} where store_id = ${storeId} and user_id = ${ownerId}`
+  let n = 970000
+  for (const [k, age] of [[0, '1 hour'], [1, '3 days'], [2, '10 minutes']] as const) {
+    n += 1
+    const [r] = await owner.unsafe(`insert into "order" select (jsonb_populate_record(null::"order", to_jsonb(o) || jsonb_build_object('id', gen_random_uuid(), 'number', ${n}::int, 'status', 'draft', 'draft_number', ${n}::int, 'draft_source', 'checkout', 'draft_expired_at', null, 'last_activity_at', now() - interval '${age}'))).* from "order" o where o.id = $1 returning id`, [ord?.id])
+    track('order', r?.id)
+    if (k === 2) await owner`insert into draft_seen (store_id, user_id, order_id, seen_at) values (${storeId}, ${ownerId}, ${r?.id}, now())`
+  }
+  track('draft_seen_x', 'x')
+  track('order_line', 'x')
+  await sh('inbox, approvals, claims, drafts, pins, logo')
+  await owner`update store_member set drafts_seen_at = now() - interval '1 day' where store_id = ${storeId} and user_id = ${ownerId}`
+  await sh('drafts seen yesterday')
+  for (const p of people.slice(1)) await sh(`everything [${p.label}]`, p)
+
+  // Plans and bought apps.
+  await owner`update store_plan set plan = 'starter', status = 'active', unlimited = false where store_id = ${storeId}`
+  await owner`insert into app_purchase (id, store_id, plugin_id, sales_order_id, sales_order_number, amount_paise, period_start, period_end, status, paid_at) values
+    (gen_random_uuid(), ${storeId}, 'reviews', gen_random_uuid(), 1, 19900, now() - interval '10 days', now() + interval '20 days', 'active', now() - interval '10 days'),
+    (gen_random_uuid(), ${storeId}, 'forms', gen_random_uuid(), 2, 9900, now() - interval '32 days', now() - interval '2 days', 'cancelled', now() - interval '32 days'),
+    (gen_random_uuid(), ${storeId}, 'forms', gen_random_uuid(), 3, 9900, now() - interval '2 days', now() + interval '28 days', 'due', null),
+    (gen_random_uuid(), ${storeId}, 'social', gen_random_uuid(), 4, 19900, now() - interval '40 days', now() - interval '10 days', 'active', now() - interval '40 days')`
+  await sh('starter plan + bought apps')
+  await owner`update store_plan set plan = 'pro', status = 'trialing' where store_id = ${storeId}`
+  await sh('pro plan')
+  await owner`update store_plan set plan = 'scale', unlimited = true where store_id = ${storeId}`
+  await sh('scale, unlimited')
+
+  // Kept on TS: no plan row yet (TS creates it), a set-up app with saved settings.
+  await owner`delete from store_plan where store_id = ${storeId}`
+  await compareFallback('store.shell no plan row yet (TS)', 'store.shell', { freshCounts: true }, who, 'store_plan')
+  await owner`delete from store_plan where store_id = ${storeId}`
+  await owner`insert into store_plan (id, store_id, plan, status) values (gen_random_uuid(), ${storeId}, 'growth', 'active')`
+  await owner`update store set apps = ${owner.json({ ...apps, settings: { ...apps.settings, umami: { url: 'https://u.test' } } })} where id = ${storeId}`
+  await compareFallback('store.shell set-up app with saved settings (TS)', 'store.shell', { freshCounts: true }, who, 'decides set-up')
+
+  // An empty second store.
+  const empty = await emptyStore(ownerId)
+  await compareFallback('store.shell empty store, no plan (TS)', 'store.shell', undefined, empty.who, 'store_plan')
+  await owner`delete from store_plan where store_id = ${empty.storeId}`
+  await owner`insert into store_plan (id, store_id, plan, status) values (gen_random_uuid(), ${empty.storeId}, 'growth', 'trialing')`
+  await sh('[empty store]', empty.who)
+  await sh('[empty store, cached]', empty.who, undefined)
+}
+
 try {
   await main()
 } finally {

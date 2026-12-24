@@ -16,6 +16,8 @@ mod shipping_registry;
 mod tables;
 mod orders_get;
 mod shipping_settings;
+mod payment_settings;
+mod shell;
 mod zodish;
 mod writes;
 
@@ -76,6 +78,7 @@ pub const PORTED: &[(&str, Spec)] = &[
     ("customers.tags", read("customers.read")),
     ("customers.list", read("customers.read")),
     ("customers.get", read("customers.read")),
+    ("store.shell", Spec { required: None, write: false }),
     ("orders.addNote", write("orders.write")),
     ("orders.setTags", write("orders.write")),
     ("customers.update", write("customers.write")),
@@ -120,6 +123,7 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
         "customers.tags" => customers::tags(ctx).await,
         "customers.list" => customers::list(ctx, In::new(input)).await,
         "customers.get" => customers::get(ctx, In::new(input)).await,
+        "store.shell" => shell::shell(ctx, In::new(input)).await,
         "orders.addNote" => writes::add_order_note(ctx, In::new(input)).await,
         "orders.setTags" => writes::set_order_tags(ctx, In::new(input)).await,
         "customers.update" => edits::update_customer(ctx, In::new(input)).await,
@@ -230,4 +234,20 @@ pub fn put(fields: &mut Vec<(String, V)>, k: &str, v: impl Into<V>) {
 /// A field of a row object built by [`Table::fields`].
 pub fn field<'a>(fields: &'a [(String, V)], k: &str) -> &'a V {
     fields.iter().find(|(x, _)| x == k).map(|(_, v)| v).unwrap_or(&V::Null)
+}
+
+/// `query` through the connection's statement cache (docs/rust-api-rules.md rule 3).
+pub async fn query_c(ctx: &Ctx<'_>, sql: &str, p: &[&(dyn tokio_postgres::types::ToSql + Sync)]) -> R<Vec<Row>> {
+    let st = ctx.tx.prepare_cached(sql).await.map_err(db_err)?;
+    ctx.tx.query(&st, p).await.map_err(db_err)
+}
+/// `query_one` through the statement cache.
+pub async fn query_one_c(ctx: &Ctx<'_>, sql: &str, p: &[&(dyn tokio_postgres::types::ToSql + Sync)]) -> R<Row> {
+    let st = ctx.tx.prepare_cached(sql).await.map_err(db_err)?;
+    ctx.tx.query_one(&st, p).await.map_err(db_err)
+}
+/// `query_opt` through the statement cache.
+pub async fn query_opt_c(ctx: &Ctx<'_>, sql: &str, p: &[&(dyn tokio_postgres::types::ToSql + Sync)]) -> R<Option<Row>> {
+    let st = ctx.tx.prepare_cached(sql).await.map_err(db_err)?;
+    ctx.tx.query_opt(&st, p).await.map_err(db_err)
 }

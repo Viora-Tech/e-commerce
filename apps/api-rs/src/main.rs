@@ -45,7 +45,7 @@ pub struct AppState {
 /// What a ported procedure sees: the store transaction, the guard's scope, the session and the
 /// request headers (activity rows record the IP and browser).
 pub struct Ctx<'a> {
-    pub tx: &'a tokio_postgres::Transaction<'a>,
+    pub tx: &'a deadpool_postgres::Transaction<'a>,
     pub scope: &'a scope::Scope,
     pub session: &'a auth::Session,
     pub headers: &'a HeaderMap,
