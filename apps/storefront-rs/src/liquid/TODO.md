@@ -18,10 +18,6 @@ and 431).
 |---|---|---|
 | Images | `image_url`, `img_url`, `product_img_url`, `collection_img_url`, `article_img_url`, `image_tag`, `img_tag`, `placeholder_svg_tag` | `filters.ts:122`–`130`; `filter-values.ts:164` `imageUrl`, `:193` `legacyImageUrl`, `:214` `imageTag`, `:249` `placeholderSvg`; `drops.ts:382` `ImageDrop` |
 | Media | `video_tag`, `external_video_url`, `external_video_tag`, `media_tag`, `model_viewer_tag` | `filters.ts:375`–`397`; `filter-values.ts:321` `videoTag`; `drops.ts:436` `VideoDrop` |
-| Forms and commerce | `default_errors`, `structured_data`, `payment_button`, `payment_terms`, `login_button`, `metafield_tag`, `metafield_text`, `customer_login_link`, `customer_logout_link`, `customer_register_link`, `payment_type_svg_tag`, `payment_type_img_url` | `filters.ts:162`–`185`; `filter-values.ts:305` `paymentIcon` |
-| Strings and links | `handle`, `handleize`, `camelize`, `pluralize`, `highlight`, `url_param_escape`, `url_escape`, `weight_with_unit`, `unit_price_with_measurement`, `link_to`, `url_for_type`, `url_for_vendor`, `link_to_type`, `link_to_vendor`, `link_to_tag`, `within`, `sort_by`, `time_tag`, `format_address` | `filters.ts:187`–`254`; `drops.ts:366` `handleize` |
-| Fonts | `font_face`, `font_url`, `font_modify` | `filters.ts:270`–`278`; `drops.ts:525` `FontDrop` (records used fonts in runtime) |
-| Colours | `color_to_rgb`, `color_to_hex`, `color_to_hsl`, `color_lighten`, `color_darken`, `color_saturate`, `color_desaturate`, `color_brightness`, `color_extract`, `color_modify`, `color_mix`, `color_contrast`, `color_difference`, `brightness_difference` | `filters.ts:305`–`373`; `filter-values.ts:256`–`303`; `drops.ts:475` `ColorDrop`, `:511` `ColorSchemeDrop` |
 
 ## Shopify tags (`tags/stubs.rs`, list `SHOPIFY_TAGS`)
 
@@ -49,7 +45,8 @@ and 431).
 - **Section render pipeline**: `render.ts` `renderLiquidSection`, section/blocks objects, budgets
   (`renderBounded` `engine.ts:461`, `newRenderBudget` `:454`). Rust has the per-render limits only.
 - **Clock and customer reads**: `filter-values.ts:48` `noteClockRead`, `render.ts` `onCustomer`
-  (marks a page uncacheable). Rust `date` does not report clock reads yet.
+  (marks a page uncacheable). `date` sets `Rendered::clock_read` for `'now'`/`'today'`;
+  customer reads are not reported yet.
 - **`layout`**: parsed as a no-op (TS `NoopTag`, `engine.ts:390`); the layout wrapper is applied by
   the page renderer in TS, same plan for Rust.
 
@@ -61,6 +58,12 @@ Ported 24 Dec (helper A): `t`/`translate`, the asset filters (`asset_url`, `asse
 (`filters/shopify_money.rs`, with `formatMoney` for all 22 currencies and Shopify money formats).
 They read `ThemeRuntime` (`locale`, `asset_base` + `asset_sums`, `imported_files`, `currency`,
 `money_format`, `nonce`); without a runtime they fail the render like TS `runtimeOf`.
+
+Ported 24 Dec (helper D): every colour filter and `ColorDrop`/`ColorSchemeDrop`
+(`filters/shopify_color.rs`, `drops/color.rs`), `font_face`/`font_url`/`font_modify` and `FontDrop`
+(`filters/shopify_font.rs`, `drops/font.rs`; fonts asked for come back in `Rendered::fonts`, the
+layout loads them), and the string, link, address, form and payment-mark filters of
+`filters.ts:162`-`268` (`filters/shopify_text.rs`). `Drop::to_js_string` gives `String(drop)`.
 
 `schema`, `doc` (skipped), `layout` (no-op), `style`, `stylesheet`, `javascript`,
 `commerce_script_nonce`, the Shopify `assign` rule (`assign-tag.ts`), and our overrides of
