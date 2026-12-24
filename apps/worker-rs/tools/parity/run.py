@@ -67,6 +67,7 @@ def insert(table, rows):
 
 S1, S2, S3, S4 = u("store-1"), u("store-2"), u("store-3"), u("store-4")
 S5, S6, S7 = u("store-5"), u("store-6"), u("store-7")
+S8 = u("store-8")
 WF, VER = u("wf"), u("ver")
 
 
@@ -218,6 +219,7 @@ def fixtures():
     sql.append(deliver_fixtures())
     sql.append(channel_fixtures())
     sql.append(review_fixtures())
+    sql.append(order_fixtures())
     # Fixtures skip foreign keys and triggers (replica role) so each table can be seeded alone.
     return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
 
@@ -411,6 +413,139 @@ def review_fixtures():
     return "\n".join(sql)
 
 
+def order_fixtures():
+    """Orders for the order messages (deliverNotification). S8: platform email, a live primary
+    domain, returns on. N1 (S8): paid online, two lines (a variant picture, a product cover, a
+    Default variant, a pre-order note), shipping, CGST+SGST, a discount code, an address, one parcel
+    with an estimate (route), a delivered shipment, a captured payment, store credit used. N2 (S8):
+    UPI/bank transfer still unpaid (instructions), two parcels (one on hold, one without an
+    estimate), IGST, no customer. N3 (S5): cash on delivery with email and phone (own SES +
+    WhatsApp), its order_placed email already sent once. N4 (S6): WhatsApp text + platform email.
+    N5 (S8): an open checkout draft (#D57) waiting on an online payment. N6 (S8): paid COD."""
+    C5 = u("cust-5")
+    sql = [insert("store", [{"id": S8, "slug": "wrs-eight", "name": "WRS Eight", "returns": {"enabled": True, "windowDays": 10}}])]
+    sql.append(insert("store_domain", [{"id": u("dom-8"), "store_id": S8, "hostname": "eight.wrs.test", "kind": "custom", "status": "active", "ssl_status": "active", "is_primary": True}]))
+    sql.append(insert("customer", [{"id": C5, "store_id": S8, "name": "Asha Rao"}, {"id": u("cust-6"), "store_id": S5, "name": ""}]))
+    sql.append(insert("address", [
+        {"id": u("addr-1"), "store_id": S8, "name": "Asha Rao", "line1": "12 MG Road", "line2": "Flat 4", "city": "Bengaluru", "state_code": "KA", "pincode": "560001", "phone": "9876500010"},
+        {"id": u("addr-2"), "store_id": S8, "name": "Ravi", "line1": "5 Park St", "line2": None, "city": "Kolkata", "state_code": "WB", "pincode": "700016", "phone": "9876500011"},
+        {"id": u("addr-3"), "store_id": S5, "name": "Meera", "line1": "1 Lake View", "city": "Pune", "state_code": "MH", "pincode": "411001", "phone": "9876500012"},
+    ]))
+    sql.append(insert("location", [
+        {"id": u("loc-1"), "store_id": S8, "name": "Main warehouse", "city": "Sonipat", "state_code": " hr "},
+        {"id": u("loc-2"), "store_id": S8, "name": "Mumbai hub", "city": "", "state_code": "MH"},
+        {"id": u("loc-3"), "store_id": S5, "name": "Pune store", "city": None, "state_code": None},
+    ]))
+    sql.append(insert("media", [
+        {"id": u("m-var"), "store_id": S8, "url": "https://cdn.wrs.test/var.png", "content_type": "image/png"},
+        {"id": u("m-vid"), "store_id": S8, "url": "https://cdn.wrs.test/clip.mp4", "content_type": "video/mp4"},
+        {"id": u("m-cover"), "store_id": S8, "url": "https://cdn.wrs.test/cover.jpg", "content_type": "image/jpeg"},
+        {"id": u("m-cover0"), "store_id": S8, "url": "https://cdn.wrs.test/first.webp", "content_type": None},
+    ]))
+    sql.append(insert("product_media", [
+        {"id": u("pm-1"), "store_id": S8, "product_id": u("prod-b"), "media_id": u("m-vid"), "position": 0},
+        {"id": u("pm-2"), "store_id": S8, "product_id": u("prod-b"), "media_id": u("m-cover"), "position": 1},
+        {"id": u("pm-3"), "store_id": S8, "product_id": u("prod-c"), "media_id": u("m-cover0"), "position": 3},
+    ]))
+    sql.append(insert("variant", [
+        {"id": u("var-a"), "store_id": S8, "product_id": u("prod-a"), "title": "Blue", "media_id": u("m-var")},
+        {"id": u("var-b"), "store_id": S8, "product_id": u("prod-b"), "title": "Default", "media_id": u("m-vid")},
+        {"id": u("var-c"), "store_id": S8, "product_id": u("prod-c"), "title": "XL"},
+    ]))
+    n = iter(range(9501, 9600))
+    tax_intra = {"taxPaise": 152542, "ratePercent": 18, "cgstPaise": 76271, "sgstPaise": 76271, "igstPaise": 0, "interState": False}
+    tax_inter = {"taxPaise": 45000, "ratePercent": 5, "cgstPaise": 0, "sgstPaise": 0, "igstPaise": 45000, "interState": True}
+    def order(k, s, **kw):
+        row = {"id": u(k), "store_id": s, "number": next(n), "subtotal_paise": 1000000, "total_paise": 1000000, "placed_at": ago(2), "status": "open"}
+        row.update(kw)
+        return row
+    sql.append(insert("order", [
+        order("n1", S8, customer_id=C5, email="asha@wrs.test", phone="9876500010", payment_method="razorpay", payment_status="paid", checkout_paid_at=ago(2),
+              total_paise=1000050, subtotal_paise=1000000, shipping_paise=9900, shipping_rate_name="Bluedart Air", discount_paise=9850, discount_code="WELCOME10",
+              tax_breakdown=tax_intra, shipping_address_id=u("addr-1")),
+        order("n2", S8, email="ravi@wrs.test", payment_method="manual", total_paise=945000, tax_breakdown=tax_inter, shipping_address_id=u("addr-2"), discount_paise=500, discount_label="Festive"),
+        order("n3", S5, customer_id=u("cust-6"), email="meera@wrs.test", phone="9876500012", payment_method="cod", total_paise=349900, shipping_address_id=u("addr-3")),
+        order("n4", S6, email="buyer6@wrs.test", phone="9876500013", payment_method="razorpay", checkout_paid_at=ago(1), total_paise=129900),
+        order("n5", S8, status="draft", draft_number=57, number=-57, draft_source="checkout", email="late@wrs.test", payment_method="razorpay", cart_id=u("n5-cart")),
+        order("n6", S8, email="paid@wrs.test", payment_method="cod", checkout_paid_at=ago(1)),
+    ]))
+    line = lambda k, o, v, title, vt, qty, unit, note=None: {"id": u(k), "store_id": {"n3": S5, "n4": S6}.get(o, S8), "order_id": u(o), "variant_id": u(v), "title": title, "variant_title": vt, "quantity": qty, "unit_price_paise": unit, "preorder_note": note}
+    sql.append(insert("order_line", [
+        line("l1a", "n1", "var-a", "ATK A9 Mouse", "Blue", 1, 429900),
+        line("l1b", "n1", "var-b", "Glass pad", "Default", 2, 285000, "Ships 10 Jan"),
+        line("l2a", "n2", "var-c", "Hoodie", "XL", 1, 500000),
+        line("l2b", "n2", "var-a", "ATK A9 Mouse", "Blue", 1, 445000),
+        line("l3a", "n3", "var-x", "Keycaps", None, 1, 349900),
+        line("l4a", "n4", "var-y", "Cable", "1 m", 1, 129900),
+    ]))
+    fo = lambda k, o, loc, pos, status="open", est=None: {"id": u(k), "store_id": S8, "order_id": u(o), "location_id": u(loc), "position": pos, "status": status, "delivery_estimate": est}
+    sql.append(insert("fulfillment_order", [
+        fo("fo1", "n1", "loc-1", 1, est={"earliest": "2026-12-28", "latest": "2026-12-30"}),
+        fo("fo1x", "n1", "loc-2", 2, status="cancelled"),
+        fo("fo2a", "n2", "loc-1", 1, est={"earliest": "2026-12-29", "latest": "2026-12-29"}),
+        fo("fo2b", "n2", "loc-2", 2, status="on_hold"),
+    ]))
+    fol = lambda k, f, l, q: {"id": u(k), "store_id": S8, "fulfillment_order_id": u(f), "order_line_id": u(l), "quantity": q}
+    sql.append(insert("fulfillment_order_line", [fol("fol1", "fo1", "l1a", 1), fol("fol2", "fo1", "l1b", 2), fol("fol3", "fo2a", "l2a", 1), fol("fol4", "fo2b", "l2b", 1)]))
+    sql.append(insert("shipment", [
+        {"id": u("sh1-old"), "store_id": S8, "order_id": u("n1"), "provider": "delhivery", "waybill": "OLD111", "status": "cancelled", "created_at": ago(2)},
+        {"id": u("sh1"), "store_id": S8, "order_id": u("n1"), "provider": "delhivery", "waybill": "AWB222", "tracking_url": "https://track.wrs.test/AWB222", "status": "delivered", "delivered_at": "2026-12-22T09:05:00+00:00", "created_at": ago(1)},
+        {"id": u("sh4"), "store_id": S6, "order_id": u("n4"), "provider": "rapidshyp", "waybill": "RS444", "ndr_reason": "Customer not available", "status": "in_transit", "created_at": ago(1)},
+    ]))
+    sql.append(insert("payment", [
+        {"id": u("pay1"), "store_id": S8, "order_id": u("n1"), "provider": "razorpay", "provider_ref": "order_ABC", "provider_payment_id": "pay_XYZ", "status": "captured", "amount_paise": 950050},
+        {"id": u("pay2"), "store_id": S8, "order_id": u("n2"), "provider": "manual", "provider_ref": "WRS-9502", "status": "pending", "amount_paise": 945000, "attempt": 2,
+         "checkout_session": {"kind": "manual", "instructions": {"upi": {"id": "eight@upi", "payeeName": "WRS Eight"}, "bank": {"bankName": "HDFC", "accountNumber": "5010", "accountName": "WRS Eight Pvt", "ifsc": "HDFC0001"}, "reference": "WRS-9502", "note": " Send the screenshot \n\n on WhatsApp "}}},
+        {"id": u("pay2-old"), "store_id": S8, "order_id": u("n2"), "provider": "manual", "provider_ref": "WRS-9502-1", "status": "pending", "amount_paise": 945000, "attempt": 1, "checkout_session": {"kind": "manual", "instructions": {"reference": "OLD"}}},
+        {"id": u("pay4"), "store_id": S6, "order_id": u("n4"), "provider": "razorpay", "provider_ref": "order_44", "provider_payment_id": "", "status": "captured", "amount_paise": 129900},
+    ]))
+    sql.append(insert("store_credit_account", [{"id": u("acc-5"), "store_id": S8, "customer_id": C5, "balance_paise": 20000}]))
+    o = lambda k: f"00000000-0000-7000-8000-{k:012d}"
+    sql.append(insert("store_credit_entry", [
+        {"id": o(101), "store_id": S8, "customer_id": C5, "amount_paise": 50000, "balance_after_paise": 50000, "kind": "adjustment", "reason": "gift"},
+        {"id": o(102), "store_id": S8, "customer_id": C5, "amount_paise": 20000, "balance_after_paise": 70000, "kind": "adjustment", "reason": "promo", "expires_at": ago(1)},
+        {"id": o(103), "store_id": S8, "customer_id": C5, "amount_paise": -50000, "balance_after_paise": 20000, "kind": "payment", "reason": "order", "order_id": u("n1")},
+    ]))
+    sql.append(insert("notification", [{"id": u("n3-sent"), "store_id": S5, "order_id": u("n3"), "channel": "ses", "template": "order_placed", "to": "meera@wrs.test", "status": "sent"}]))
+    return "\n".join(sql)
+
+
+# Order messages: (store, case) through deliverNotification.
+NOTIFY = {
+    "notify:o1:order_placed": (S8, {"orderId": u("n1"), "template": "order_placed"}),
+    "notify:o2:payment_received": (S8, {"orderId": u("n1"), "template": "payment_received"}),
+    "notify:o3:order_shipped": (S8, {"orderId": u("n1"), "template": "order_shipped"}),
+    "notify:o4:delivered": (S8, {"orderId": u("n1"), "template": "delivered"}),
+    "notify:o5:order_placed": (S8, {"orderId": u("n2"), "template": "order_placed"}),
+    "notify:o6:payment_reminder": (S8, {"orderId": u("n2"), "template": "payment_reminder"}),
+    "notify:o7:order_placed": (S5, {"orderId": u("n3"), "template": "order_placed"}),
+    "notify:o8:order_placed": (S5, {"orderId": u("n3"), "template": "order_placed", "resend": True, "requires": "email"}),
+    "notify:o9:order_cancelled": (S5, {"orderId": u("n3"), "template": "order_cancelled", "requires": "phone"}),
+    "notify:o10:order_shipped": (S6, {"orderId": u("n4"), "template": "order_shipped"}),
+    "notify:o11:order_edited": (S6, {"orderId": u("n4"), "template": "order_edited", "custom": {"subject": "Your order changed", "message": "We swapped the cable for a 2 m one."}}),
+    "notify:o12:payment_pending": (S8, {"orderId": u("n5"), "template": "payment_pending"}),
+    "notify:o13:cod_pay_online": (S8, {"orderId": u("n6"), "template": "cod_pay_online"}),
+    "notify:o14:out_for_delivery": (S8, {"orderId": u("n1"), "template": "out_for_delivery"}),
+}
+ORDER_TOKEN = re.compile(r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(\d{13})\.([A-Za-z0-9_-]{43})")
+
+
+def mask_tokens(text):
+    """Signed order links carry their expiry in ms, so the two runs differ: each token is checked
+    (HMAC-SHA256 'order-view:<id>.<expiry>' under SETTINGS_SECRET, about ten years ahead) and shown
+    as <order-view:id>."""
+    import base64, hashlib, hmac as hm
+
+    def one(m):
+        body = f"{m.group(1)}.{m.group(2)}"
+        sig = base64.urlsafe_b64encode(hm.new(SETTINGS_SECRET.encode(), f"order-view:{body}".encode(), hashlib.sha256).digest()).decode().rstrip("=")
+        years = (int(m.group(2)) / 1000 - NOW.timestamp()) / (365 * 86400)
+        ok = sig == m.group(3) and 9.9 < years < 10.1
+        return f"<order-view:{m.group(1)}>" if ok else f"<BAD TOKEN {m.group(0)}>"
+
+    return ORDER_TOKEN.sub(one, text)
+
+
 # Message deliveries: (store, template, recipient, sample data from TS's sampleTemplateDataByTemplate).
 DELIVER = {
     "deliver:d1:order_placed": (S1, {"email": "buyer@wrs.test"}),
@@ -562,13 +697,14 @@ class Fake:
 # Sweeps with Redis state set before each side and read after (setup, state).
 REDIS_STATE = {"indexnow": (indexnow_setup, indexnow_state)}
 # Sweeps that make outgoing requests: both sides send to the fake server.
-OUTGOING = {"indexnow", "emails-stopped", *DELIVER}
+OUTGOING = {"indexnow", "emails-stopped", *DELIVER, *NOTIFY}
 
 # Sweeps that add jobs: the queue whose jobs are compared (TS and Rust under their own prefix).
 QUEUES = {"media-video-backfill": "{media}-video", "search-console-sweep": "{apps}-jobs", "social-due-posts": "{apps}-jobs"}
 
 TABLES = {
     **{k: [NOTIFICATION_ROWS] for k in DELIVER},
+    **{k: [NOTIFICATION_ROWS] for k in NOTIFY},
     "emails-stopped": [("notification", "select store_id, order_id, channel, template, \"to\", status, provider_ref, error, created_at from notification order by store_id, template, \"to\"")],
     # Outbox rows get app-made uuidv7 ids: compared without the id.
     "affiliate-commissions": [
@@ -663,6 +799,11 @@ def main():
             case = {"storeId": store, "to": to, "data": sample.get(sweep.split(":")[2]) or {}}
             env["WRS_CASE"] = json.dumps(case)
             rs_cmd = [exe, "deliver", store, sweep.split(":")[2], json.dumps({"to": to, "data": case["data"]})]
+        if sweep in NOTIFY:
+            store, case = NOTIFY[sweep]
+            env["WRS_CASE"] = json.dumps({"storeId": store, **case})
+            env["STOREFRONT_URL"] = "https://shop.wrs.test/"
+            rs_cmd = [exe, "notify", store, json.dumps(case)]
         hooks = REDIS_STATE.get(sweep)
         if hooks:
             hooks[0]()
@@ -718,7 +859,7 @@ def main():
                 changed.append(f"SigV4 valid {good}/{len(signed)}")
                 same_out = same_out and good == len(signed)
             # Headers are not compared (the SDK adds its own), except the bearer token of unsigned calls.
-            strip = lambda rs: [{**{k: v for k, v in r.items() if k != "headers"}, **({} if "x-amz-date" in r["headers"] else {"auth": r["headers"].get("authorization")})} for r in rs]
+            strip = lambda rs: [{**{k: (mask_tokens(v) if k == "body" else v) for k, v in r.items() if k != "headers"}, **({} if "x-amz-date" in r["headers"] else {"auth": r["headers"].get("authorization")})} for r in rs]
             ts_sent, rs_sent = strip(ts_sent), strip(rs_sent)
             same_sent = ts_sent == rs_sent
             same_out = same_out and same_sent
@@ -730,6 +871,10 @@ def main():
                         json.dump({"ts": ts_sent, "rs": rs_sent}, f, indent=1)
             elif ts_sent:
                 print(f"  request: {json.dumps(ts_sent[0])[:600]}")
+                if os.environ.get("WRS_SHOW"):
+                    for r in ts_sent:
+                        b = json.loads(r["body"])
+                        print("  text:", b.get("Content", {}).get("Simple", {}).get("Body", {}).get("Text", {}).get("Data") or r["body"])
         ok = same_rows and same_jobs and same_out and ts_out == rs_out
         failed += 0 if ok else 1
         print(f"{'SAME' if ok else 'DIFF'} {sweep}: result TS {json.dumps(ts_out)} Rust {json.dumps(rs_out)}; rows after: {', '.join(changed)}")

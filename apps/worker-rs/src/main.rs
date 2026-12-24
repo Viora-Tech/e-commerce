@@ -17,6 +17,7 @@ mod ses;
 mod render;
 mod deliver;
 mod secrets;
+mod order_notify;
 
 use bull::{Job, JobError, Processor, Worker, WorkerOpts};
 use futures_util::FutureExt;
@@ -70,6 +71,35 @@ async fn main() -> anyhow::Result<()> {
                     let phone = to.get("phone").and_then(Json::as_str);
                     let data = case.get("data").cloned().unwrap_or(json!({}));
                     deliver::deliver_message_to(tx, &deps, sid, &template, email, phone, &data).await
+                }
+                .boxed()
+            })
+            .await?;
+            println!("{}", serde_json::to_string(&out.iter().map(|r| r.to_json()).collect::<Vec<_>>())?);
+            Ok(())
+        }
+        "notify" => {
+            // One order message through the Rust path (parity harness):
+            // worker-rs notify <storeId> '{"orderId":..,"template":..,"custom"?:..,"requires"?:..,"resend"?:bool}'
+            let (Some(store), Some(case)) = (args.get(2), args.get(3)) else {
+                anyhow::bail!("usage: worker-rs notify <storeId> <case json>");
+            };
+            let case: Json = serde_json::from_str(case)?;
+            let ctx = jobs::Ctx::from_env().await?;
+            let render = render::Renderer::default();
+            let sid: uuid::Uuid = store.parse()?;
+            let input = order_notify::NotifyInput {
+                order: case.get("orderId").and_then(Json::as_str).unwrap_or_default().parse()?,
+                template: case.get("template").and_then(Json::as_str).unwrap_or_default().to_string(),
+                custom: case.get("custom").cloned(),
+                requires: case.get("requires").and_then(Json::as_str).map(String::from),
+                resend: case.get("resend").and_then(Json::as_bool).unwrap_or(false),
+            };
+            let http = ctx.http.clone();
+            let out = db::with_store(&ctx.pool, store, |tx| {
+                async move {
+                    let deps = deliver::Deps { http: &http, render: &render };
+                    order_notify::deliver_notification(tx, &deps, sid, &input).await
                 }
                 .boxed()
             })

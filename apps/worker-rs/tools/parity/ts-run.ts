@@ -104,6 +104,45 @@ async function deliverCase(template: string) {
   })
 }
 
+/**
+ * One order message through `deliverNotification` (the notifications worker's main path), the
+ * store's channels on the fake servers. WRS_CASE: { storeId, orderId, template, custom?, requires?, resend? }.
+ * No app extras: the Rust path refuses stores with apps that add them.
+ */
+async function notifyCase() {
+  const c = JSON.parse(process.env.WRS_CASE ?? '{}') as {
+    storeId: string
+    orderId: string
+    template: string
+    custom?: object
+    requires?: 'email' | 'phone'
+    resend?: boolean
+  }
+  const platform = await fakePlatform()
+  const { storeNotificationChannels } = await import('../../../../packages/core/src/sender-email/channels.ts')
+  const { builtInNotificationRegistry } = await import('../../../../packages/core/src/notifications/settings.ts')
+  const { deliverNotification } = await import('../../../../packages/core/src/notifications/deliver.ts')
+  const { withStore } = await import('../../../../packages/db/src/index.ts')
+  const registry = await fakeChannelRegistry(builtInNotificationRegistry())
+  const settingsSecret = process.env.SETTINGS_SECRET ?? ''
+  return withStore(db, c.storeId, async (tx) => {
+    const channels = await storeNotificationChannels(tx, c.storeId, { registry, settingsSecret, platform })
+    return deliverNotification(
+      { storeId: c.storeId, tx } as never,
+      { orderId: c.orderId, template: c.template as never },
+      {
+        registry,
+        settingsSecret,
+        channels,
+        storefrontUrl: process.env.STOREFRONT_URL,
+        data: c.custom ? ({ custom: c.custom } as never) : undefined,
+        requires: c.requires,
+        resend: c.resend,
+      },
+    )
+  })
+}
+
 const sweeps: Record<string, () => Promise<unknown>> = {
   'emails-stopped': async () => {
     const endpoint = process.env.SES_ENDPOINT
@@ -194,7 +233,11 @@ const sweeps: Record<string, () => Promise<unknown>> = {
     (await import('../../../worker/src/retention.ts')).createRetentionPrune(db).run(),
 }
 
-const run = name?.startsWith('deliver:') ? () => deliverCase(name.split(':')[2] ?? '') : sweeps[name ?? '']
+const run = name?.startsWith('deliver:')
+  ? () => deliverCase(name.split(':')[2] ?? '')
+  : name?.startsWith('notify:')
+    ? notifyCase
+    : sweeps[name ?? '']
 if (!run) throw new Error(`no TS runner for ${name}`)
 const out = await run()
 console.log(JSON.stringify(out))

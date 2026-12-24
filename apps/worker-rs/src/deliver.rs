@@ -67,6 +67,12 @@ fn parse_settings(raw: Option<&Json>) -> Option<(Vec<String>, Vec<String>)> {
     Some((enabled, off))
 }
 
+/// `isMessageOn(parseNotificationSettings(raw), template)`.
+pub async fn message_on(deps: &Deps<'_>, notifications: Option<&Json>, template: &str) -> anyhow::Result<bool> {
+    let (_, off) = notification_settings(notifications);
+    Ok(!(off.iter().any(|t| t == template) && deps.render.switchable().await?.iter().any(|t| t == template)))
+}
+
 /// `chooseSender` + the platform channel's mailbox (`platformEmailFromEnv().transport.channel`).
 pub fn choose_sender(mut cfg: SesConfig, store_name: &str, sender: Option<(Option<String>, String, String, String)>, contact: Option<String>) -> SesConfig {
     let platform_name = cfg.from_name.clone().unwrap_or_default();
@@ -121,11 +127,10 @@ pub async fn deliver_message_to(tx: &Transaction<'_>, deps: &Deps<'_>, store: Uu
     let contact: Option<String> = row.as_ref().and_then(|r| r.get(2));
     let to_email = to_email.filter(|e| !e.is_empty());
     let to_phone = to_phone.filter(|p| !p.is_empty());
-    let (_, off) = notification_settings(notifications.as_ref());
     if to_email.is_none() && to_phone.is_none() {
         return Ok(vec![]);
     }
-    if off.iter().any(|t| t == template) && deps.render.switchable().await?.iter().any(|t| t == template) {
+    if !message_on(deps, notifications.as_ref(), template).await? {
         return Ok(vec![]);
     }
     let mut full = Map::new();
@@ -145,43 +150,12 @@ pub async fn deliver_message_to(tx: &Transaction<'_>, deps: &Deps<'_>, store: Uu
     let channels = store_channels(tx, store, &store_name, notifications.as_ref(), contact).await?;
 
     let mut results = Vec::new();
-    let mut suppressions: Option<Vec<(String, String)>> = None;
-    let mut rendered: Option<crate::render::EmailBody> = None;
+    let mut cache = SendCache::default();
     for channel in &channels {
         let address = if channel.is_email() { to_email } else { to_phone };
         let Some(address) = address else { continue };
-        let r = match channel {
-            Channel::Email(cfg) => {
-                // withSuppressionGuard: the store's active suppressions, loaded once.
-                if suppressions.is_none() {
-                    suppressions = Some(active_suppressions(tx).await?);
-                }
-                let key = address.trim().to_lowercase();
-                let reason = if ALWAYS_SEND.contains(&template) { None } else { suppressions.as_ref().unwrap().iter().find(|(e, _)| *e == key).map(|(_, r)| r.clone()) };
-                match reason {
-                    Some(reason) => SendResult::Failed(suppressed_error(&reason)),
-                    None => {
-                        if rendered.is_none() {
-                            rendered = Some(deps.render.email(&sid, template, &full).await?);
-                        }
-                        let body = rendered.as_ref().unwrap();
-                        ses::send(deps.http, cfg, address, &body.subject, &body.text, &body.html, &[]).await
-                    }
-                }
-            }
-            Channel::Whatsapp(w) => match whatsapp_to(address) {
-                None => SendResult::Failed("recipient has no phone".into()),
-                Some(to) => {
-                    let body = deps.render.whatsapp_body(template, &full, address, &to, w.use_text_messages, &w.template_language).await?;
-                    graph_post(deps.http, w, body).await
-                }
-            },
-        };
-        let (status, provider_ref, error) = match &r {
-            SendResult::Sent(id) => ("sent", Some(id.as_str()), None),
-            SendResult::Failed(e) if e.starts_with(SUPPRESSED_PREFIX) => ("skipped", None, Some(e.as_str())),
-            SendResult::Failed(e) => ("failed", None, Some(e.as_str())),
-        };
+        let r = send_one(tx, deps, &mut cache, &sid, channel, template, &full, address).await?;
+        let (status, provider_ref, error) = r.row();
         let id = channel.id();
         tx.execute(
             "insert into notification (id, store_id, channel, template, \"to\", status, provider_ref, error) values ($1, $2, $3, $4, $5, $6, $7, $8)",
@@ -191,6 +165,55 @@ pub async fn deliver_message_to(tx: &Transaction<'_>, deps: &Deps<'_>, store: Uu
         results.push(DeliveryResult { channel: id.to_string(), to: address.to_string(), ok: matches!(r, SendResult::Sent(_)), error: error.map(String::from), skipped: status == "skipped" });
     }
     Ok(results)
+}
+
+impl SendResult {
+    /// (status, provider_ref, error) as the notification row records them (`sendStatus`).
+    pub fn row(&self) -> (&'static str, Option<&str>, Option<&str>) {
+        match self {
+            SendResult::Sent(id) => ("sent", Some(id.as_str()), None),
+            SendResult::Failed(e) if e.starts_with(SUPPRESSED_PREFIX) => ("skipped", None, Some(e.as_str())),
+            SendResult::Failed(e) => ("failed", None, Some(e.as_str())),
+        }
+    }
+}
+
+/// What one delivery loads once and reuses across its channels.
+#[derive(Default)]
+pub struct SendCache {
+    suppressions: Option<Vec<(String, String)>>,
+    rendered: Option<crate::render::EmailBody>,
+}
+
+/// `channel.send({ to, template, data })` for one ported channel, the suppression guard on email.
+#[allow(clippy::too_many_arguments)]
+pub async fn send_one(tx: &Transaction<'_>, deps: &Deps<'_>, cache: &mut SendCache, sid: &str, channel: &Channel, template: &str, data: &Json, address: &str) -> anyhow::Result<SendResult> {
+    Ok(match channel {
+        Channel::Email(cfg) => {
+            if cache.suppressions.is_none() {
+                cache.suppressions = Some(active_suppressions(tx).await?);
+            }
+            let key = address.trim().to_lowercase();
+            let reason = if ALWAYS_SEND.contains(&template) { None } else { cache.suppressions.as_ref().unwrap().iter().find(|(e, _)| *e == key).map(|(_, r)| r.clone()) };
+            match reason {
+                Some(reason) => SendResult::Failed(suppressed_error(&reason)),
+                None => {
+                    if cache.rendered.is_none() {
+                        cache.rendered = Some(deps.render.email(sid, template, data).await?);
+                    }
+                    let body = cache.rendered.as_ref().unwrap();
+                    ses::send(deps.http, cfg, address, &body.subject, &body.text, &body.html, &[]).await
+                }
+            }
+        }
+        Channel::Whatsapp(w) => match whatsapp_to(address) {
+            None => SendResult::Failed("recipient has no phone".into()),
+            Some(to) => {
+                let body = deps.render.whatsapp_body(template, data, address, &to, w.use_text_messages, &w.template_language).await?;
+                graph_post(deps.http, w, body).await
+            }
+        },
+    })
 }
 
 /// `activeSuppressions(tx)`: address (lower case) and reason, for the store in the transaction.
@@ -213,10 +236,10 @@ pub enum Channel {
 }
 
 impl Channel {
-    fn is_email(&self) -> bool {
+    pub fn is_email(&self) -> bool {
         matches!(self, Channel::Email(_))
     }
-    fn id(&self) -> &str {
+    pub fn id(&self) -> &str {
         match self {
             Channel::Email(c) => &c.channel_id,
             Channel::Whatsapp(_) => "whatsapp",
@@ -277,7 +300,7 @@ pub fn whatsapp_config(raw: &Map<String, Json>) -> Option<WhatsappConfig> {
 }
 
 /// `storeNotificationChannels` for the ported channel apps.
-async fn store_channels(tx: &Transaction<'_>, store: Uuid, store_name: &str, notifications: Option<&Json>, contact: Option<String>) -> anyhow::Result<Vec<Channel>> {
+pub async fn store_channels(tx: &Transaction<'_>, store: Uuid, store_name: &str, notifications: Option<&Json>, contact: Option<String>) -> anyhow::Result<Vec<Channel>> {
     let parsed = parse_settings(notifications);
     let providers = match parsed {
         Some(_) => notifications.and_then(|n| n.get("providers")).and_then(Json::as_object).cloned().unwrap_or_default(),

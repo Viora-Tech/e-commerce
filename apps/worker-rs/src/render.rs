@@ -116,6 +116,12 @@ impl Renderer {
         Ok(out.get("body").and_then(Json::as_str).unwrap_or("").to_string())
     }
 
+    /// `parseReturnPolicy(raw)`: `enabled && showLink !== false` (the zod schema stays in TS).
+    pub async fn returns_link(&self, raw: Option<&Json>) -> anyhow::Result<bool> {
+        let out = self.call(json!({ "op": "returnsLink", "raw": raw.cloned().unwrap_or(Json::Null) })).await?;
+        Ok(out.get("show").and_then(Json::as_bool).unwrap_or(false))
+    }
+
     /// Messages a merchant can switch off (`messageSwitchable`).
     pub async fn switchable(&self) -> anyhow::Result<Vec<String>> {
         let out = self.call(json!({ "op": "switchable" })).await?;

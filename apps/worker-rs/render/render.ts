@@ -9,6 +9,7 @@
  * one JSON answer per line on stdout, matched by `id`. Requests:
  *   { id, op: 'email', storeId, template, data }    -> { id, ok, subject, html, text }
  *   { id, op: 'whatsapp', template, data, to, phone?, useTextMessages?, templateLanguage? } -> { id, ok, payload, body }
+ *   { id, op: 'returnsLink', raw }                   -> { id, ok, show } (store.returns: show the returns link)
  *   { id, op: 'switchable' }                         -> { id, ok, templates } (messages a store can switch off)
  * An error answers { id, ok: false, error }. Reads DATABASE_URL (the store's look and designs).
  */
@@ -16,6 +17,7 @@ import { createInterface } from 'node:readline'
 import { storeEmailBrand } from '../../../packages/core/src/notifications/email-brand.ts'
 import { savedTemplateDesign } from '../../../packages/core/src/notifications/email-template-design.ts'
 import { MESSAGE_CATALOGUE, messageSwitchable } from '../../../packages/core/src/notifications/messages.ts'
+import { parseReturnPolicy } from '../../../packages/core/src/returns/policy.ts'
 import { createDb, withStore } from '../../../packages/db/src/index.ts'
 import { renderEmail } from '../../../packages/notifications/src/templates/index.ts'
 import { designableTemplate } from '../../../packages/notifications/src/templates/internal.ts'
@@ -28,7 +30,8 @@ const db = createDb(url, { max: 2 })
 
 type Request = {
   id: number
-  op: 'email' | 'whatsapp' | 'switchable'
+  op: 'email' | 'whatsapp' | 'switchable' | 'returnsLink'
+  raw?: unknown
   storeId?: string
   template?: TemplateId
   data?: TemplateData
@@ -57,6 +60,12 @@ async function email(storeId: string, template: TemplateId, data: TemplateData) 
 async function answer(req: Request): Promise<Record<string, unknown>> {
   if (req.op === 'switchable') {
     return { ok: true, templates: MESSAGE_CATALOGUE.map((m) => m.id).filter((id) => messageSwitchable(id)) }
+  }
+  // The returns policy's zod schema stays in TS (many nested rules): only whether the order
+  // emails show the "Return or claim" link (`buildTemplateData`).
+  if (req.op === 'returnsLink') {
+    const p = parseReturnPolicy(req.raw)
+    return { ok: true, show: p.enabled && p.showLink !== false }
   }
   if (!req.template || !req.data) throw new Error('template and data are required')
   if (req.op === 'email') {

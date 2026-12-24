@@ -69,7 +69,7 @@ pub fn due_lots(lots: &[Lot], now: DateTime<Utc>) -> Vec<Lot> {
     due
 }
 
-async fn open_store_credit_lots(tx: &Transaction<'_>, customer: Uuid) -> anyhow::Result<Vec<Lot>> {
+pub async fn open_store_credit_lots(tx: &Transaction<'_>, customer: Uuid) -> anyhow::Result<Vec<Lot>> {
     let has = tx
         .query_opt("select id from store_credit_entry where customer_id = $1 and expires_at is not null limit 1", &[&customer])
         .await?;
