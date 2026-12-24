@@ -13,6 +13,7 @@ pages to shoppers, and the new Next page kinds wait behind `STOREFRONT_PLAIN_MOR
 | Reviews floating tab (app embed) | `reviews-tab.ts`, `embeds.ts` | `reviews_tab.rs` | 7 generated cases + 3 whole.py cases |
 | Store policies `/policies/<type>` | `policy-page.ts` (behind `STOREFRONT_PLAIN_MORE=1`) | `policy.rs`, `Kind::Policy` | 2 equal + 2 matching 404s |
 | Shadow mode (off) | `shadow.ts`, `shadow-run.ts` | n/a | `shadow.test.ts`; `shadow_report.py` |
+| Product buy box writer (`MainProduct`) | `plain-html/main-product/` (behind `STOREFRONT_PLAIN_MORE=1`) | `render/main_product/html.rs` (writer only) | 15 generated cases byte-equal (`gen_main_product.ts`) |
 
 The Reviews tab needs no script: the tab is the panel's `popovertarget`.
 
@@ -45,9 +46,37 @@ Honest estimate: 3 to 5 weeks for product pages with the Waimers apps (both side
 then 1 to 2 weeks for `MainCollection` (grid, filters, sort, paging) and about a week for blog,
 article and 404 together.
 
+## Product page buy box: where it stands (24 Dec night)
+
+Next draws an imported product page plain when `STOREFRONT_PLAIN_MORE=1` and the product needs
+nothing the writer lacks. Checked on the local Waimers copy: the plain page looks the same as
+React's (one 6 px gap fixed, see the handoff note), picking a variant swaps price, stock, buttons
+and gallery order, Add to cart and Buy it now work.
+
+The Rust writer matches Next byte for byte on 15 cases. The Rust page still hands product pages
+back (`own-section`), because these pieces are not ported yet, in order:
+
+1. Loader (`load.ts` → `load.rs`): the product (`getProductByHandle`: hidden variants, sellable
+   stock, purchasable with pre-order settings, option values, variant images), its custom fields
+   as text and HTML, imported rating, breadcrumb collection, UPI discount, policy panels, the
+   same skip reasons. About 2 days.
+2. Settings (`settings.ts` → `settings.rs`) with a small HTML sanitiser that matches
+   `richtextHtml` (`generated/richtext-cases.json` holds 17 cases to start from). About 1 day.
+3. Product head and JSON-LD (`page.ts` → `seo.rs`): `productGraph` with offer policies, shipping
+   and returns, ProductGroup variants, breadcrumbs, the price meta tags, the Markdown link, the
+   share pictures. About 2 days.
+4. Hook into `render/mod.rs` (MainProduct allowed on product pages, theme product sheets, island
+   and head style from `generated/`), then whole.py product cases on an in-stock product with
+   variants (`wlmouse-chunhua-gaming-mouse-pad`, `superglide-glass-mousepad-v2`). About 1 day.
+
+Then, inside the box, each on both sides with its own cases: Quantity breaks cards (2 to 3 days),
+EMI box and Buy with EMI sheet (2 days), reviews block and stars (2 days). Until then the Next
+loader hands such a product back (`breaks`, `emi`, `reviews`).
+
 ## Left, in order
 
-1. Product page buy box plain (above), with Quantity breaks, EMI and Reviews inside it.
+1. Product page buy box in Rust (the four steps above), then Quantity breaks, EMI and Reviews
+   inside it.
 2. Collection page main section plain.
 3. Loyalty launcher as an island (button drawn by the server, panel in a frame like the chat
    card; 3 to 5 days per side, `docs/app-embeds.md`).
