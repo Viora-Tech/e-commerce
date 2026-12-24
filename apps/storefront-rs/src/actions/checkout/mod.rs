@@ -22,6 +22,7 @@ pub(super) async fn route(ctx: &Ctx, method: &str, action: &str, body: &[u8]) ->
     Some(match (method, action) {
         ("POST", "checkout/contact") => contact(ctx, body).await,
         ("POST", "checkout/gst") => gst_preview(ctx, body).await,
+        ("POST", "checkout/gift-card") => gift_card(ctx, body).await,
         _ => return None,
     })
 }
@@ -62,17 +63,22 @@ async fn contact(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
 
 /// `GST_RULE`: 60 a minute per IP (in memory per process; Next shares it through Dragonfly).
 fn gst_limited(ip: &str) -> bool {
+    limited(&format!("ratelimit:checkout-gst:ip:{ip}"), 60, 60_000)
+}
+
+/// A sliding-window count per key, like `rateLimited` (true once over `LIMIT` in `WINDOW` ms).
+fn limited(key: &str, limit: usize, window: u64) -> bool {
     use std::collections::{HashMap, VecDeque};
     use std::sync::{Mutex, OnceLock};
     static HITS: OnceLock<Mutex<HashMap<String, VecDeque<u64>>>> = OnceLock::new();
-    const LIMIT: usize = 60;
-    const WINDOW: u64 = 60_000;
+    #[allow(non_snake_case)]
+    let (LIMIT, WINDOW) = (limit, window);
     let now = crate::platform::now_ms();
     let mut map = HITS.get_or_init(Default::default).lock().unwrap();
     if map.len() > 50_000 {
         map.retain(|_, q| q.back().is_some_and(|t| *t > now.saturating_sub(WINDOW)));
     }
-    let q = map.entry(format!("ratelimit:checkout-gst:ip:{ip}")).or_default();
+    let q = map.entry(key.to_string()).or_default();
     while q.front().is_some_and(|t| *t <= now.saturating_sub(WINDOW)) {
         q.pop_front();
     }
@@ -111,4 +117,53 @@ async fn gst_preview(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
         write_tx!(&c, ctx.store, ctx.catalog, |tx| async { gst::preview_cart_gst(tx, cart, total, reduction, state.as_deref()).await });
     let [tax, cgst, sgst, igst] = r?;
     Ok(json_res(StatusCode::OK, &json!({ "taxPaise": tax as i64, "cgstPaise": cgst as i64, "sgstPaise": sgst as i64, "igstPaise": igst as i64 })))
+}
+
+/// `checkGiftCardAction` → `findRedeemableGiftCard`: the balance of a typed code, or why not
+/// (`not_found`, `disabled`, `expired`, `empty`, `not_allowed`, `rate_limited`: 10 a minute per IP).
+async fn gift_card(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
+    use sha2::{Digest, Sha256};
+    let b = parse_json(body).unwrap_or(Value::Null);
+    let ip = crate::platform::rate_limit::client_ip(&ctx.headers, ctx.st.trusted_proxy, None);
+    if limited(&format!("ratelimit:gift-card-check:ip:{ip}"), 10, 60_000) {
+        return Ok(json_res(StatusCode::OK, &json!({ "ok": false, "reason": "rate_limited" })));
+    }
+    let Some(raw) = b.get("code").and_then(Value::as_str).map(str::to_string) else {
+        // `rawCode.toUpperCase()` of a non-string throws in Next.
+        return Ok(text(StatusCode::INTERNAL_SERVER_ERROR, "text/plain", "Internal error".into()));
+    };
+    let refuse = |reason: &str| Ok(json_res(StatusCode::OK, &json!({ "ok": false, "reason": reason })));
+    // `normaliseGiftCardCode`: upper case, then only A-Z and 0-9.
+    let code: String = raw.to_uppercase().chars().filter(|c| c.is_ascii_uppercase() || c.is_ascii_digit()).collect();
+    if code.len() < 8 {
+        return refuse("not_found");
+    }
+    let hash: String = Sha256::digest(format!("{}:{code}", ctx.store).as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
+    let c = ctx.st.pool.get().await?;
+    let r: Result<Option<(String, i32, Option<String>, bool, Option<i32>, i32, String)>, AnyErr> =
+        write_tx!(&c, ctx.store, ctx.catalog, |tx| async {
+            let rows = tx
+                .query(
+                    "select last_characters, balance_paise, expires_on::text, disabled_at is not null, usage_limit, use_count, \
+                       (select to_char(now() at time zone coalesce(store.timezone, 'Asia/Kolkata'), 'YYYY-MM-DD') from store where store.id = $2) \
+                     from gift_card where gift_card.code_hash = $1",
+                    &[&hash, &tx.store],
+                )
+                .await?;
+            Ok(rows.first().map(|r| (r.get(0), r.get(1), r.get(2), r.get(3), r.get(4), r.get(5), r.get::<_, Option<String>>(6).unwrap_or_default())))
+        });
+    let Some((last, balance, expires, disabled, usage_limit, use_count, today)) = r? else { return refuse("not_found") };
+    if disabled {
+        return refuse("disabled");
+    }
+    if expires.as_deref().is_some_and(|e| e < today.as_str()) {
+        return refuse("expired");
+    }
+    if balance <= 0 {
+        return refuse("empty");
+    }
+    if usage_limit.is_some_and(|l| use_count >= l) {
+        return refuse("not_allowed");
+    }
+    Ok(json_res(StatusCode::OK, &json!({ "ok": true, "card": { "code": raw, "lastCharacters": last, "balancePaise": balance } })))
 }

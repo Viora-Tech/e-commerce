@@ -9,11 +9,15 @@
  *   spread over the lines, the composition scheme, a store address that does not parse, and a
  *   few hundred random totals.
  *
+ * - `checkGiftCardAction` (`findRedeemableGiftCard`): codes typed with spaces, dashes and lower
+ *   case, too short, unknown, another store's, disabled, expired, empty, used up, and the 11th
+ *   check in a minute.
+ *
  * Run like cart.parity.test.ts (RS_BIN=<built storefront-rs>).
  */
 import { type ChildProcess, spawn } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
-import { cart, createDb, inventoryLevel, product, store, variant, withStore } from '@commerce/db'
+import { cart, createDb, giftCard, inventoryLevel, product, store, variant, withStore } from '@commerce/db'
 import { resetDb } from '@commerce/db/test'
 import { asc, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -21,6 +25,7 @@ import { captureCartContact } from '../../../../packages/core/src/cart/abandoned
 import { addToCart, createCart } from '../../../../packages/core/src/cart/cart'
 import { createProduct } from '../../../../packages/core/src/catalog/products'
 import type { StoreContext } from '../../../../packages/core/src/context'
+import { findRedeemableGiftCard, GiftCardError, issueGiftCard } from '../../../../packages/core/src/gift-cards/service'
 import { previewCartGst } from '../../../../packages/core/src/tax/cart-gst'
 
 const owner = createDb(process.env.DATABASE_URL_OWNER as string)
@@ -312,5 +317,70 @@ describe('checkout GST: TS checkoutGstAction vs Rust', () => {
       const n = tries
       await step(`limit try ${n}`, p, () => model(n), () => rs(s, p.rs, 'checkout/gst', JSON.stringify({ totalPaise: 99_950, reductionPaise: 0, stateCode: 'MH' })))
     }
+  })
+})
+
+/** `checkGiftCardAction` with the TS limiter model (10 a minute per IP). */
+const giftTries = new Map<string, number>()
+async function tsGift(s: Seed, code: unknown) {
+  const n = (giftTries.get(ip) ?? 0) + 1
+  giftTries.set(ip, n)
+  if (n > 10) return { status: 200, body: { ok: false, reason: 'rate_limited' } }
+  if (typeof code !== 'string') return { status: 500, body: null }
+  try {
+    const card = await inStore(s.storeId, (ctx) => findRedeemableGiftCard(ctx, code))
+    return { status: 200, body: { ok: true, card: { code, lastCharacters: card.lastCharacters, balancePaise: card.balancePaise } } }
+  } catch (err) {
+    if (err instanceof GiftCardError) return { status: 200, body: { ok: false, reason: err.reason } }
+    throw err
+  }
+}
+
+/** A made-up key for the stored code copy (never a real secret). */
+const CARD_SECRET = 'a'.repeat(64)
+
+describe('checkout gift card check: TS checkGiftCardAction vs Rust', () => {
+  it('every reason a card is refused, and the balance of a good one', async () => {
+    const s = await seed({ timezone: 'Asia/Kolkata' })
+    const other = await owner.insert(store).values({ slug: 'other', name: 'Other' }).returning()
+    const issue = (storeId: string, code: string, fields: Record<string, unknown> = {}) =>
+      inStore(storeId, (ctx) => issueGiftCard(ctx, { valuePaise: 50_000, code, ...fields }, CARD_SECRET))
+    await issue(s.storeId, 'GOODCARD1234')
+    await issue(s.storeId, 'NEXTYEAR2027', { expiresOn: '2099-12-31' })
+    await issue(s.storeId, 'TODAYSCARD01', { expiresOn: new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10) } /* today in IST */)
+    const old = await issue(s.storeId, 'OLDCARD12345')
+    await owner.update(giftCard).set({ expiresOn: '2020-01-01' }).where(eq(giftCard.id, old?.card.id as string))
+    const yesterday = await issue(s.storeId, 'YESTERDAY123')
+    const ist = (d: number) => new Date(Date.now() + 5.5 * 3_600_000 + d).toISOString().slice(0, 10)
+    await owner.update(giftCard).set({ expiresOn: ist(-86_400_000) }).where(eq(giftCard.id, yesterday?.card.id as string))
+    const off = await issue(s.storeId, 'DISABLED1234')
+    await owner.update(giftCard).set({ disabledAt: new Date() }).where(eq(giftCard.id, off?.card.id as string))
+    const empty = await issue(s.storeId, 'EMPTYCARD123')
+    await owner.update(giftCard).set({ balancePaise: 0 }).where(eq(giftCard.id, empty?.card.id as string))
+    const used = await issue(s.storeId, 'USEDUPCARD12', { })
+    await owner.update(giftCard).set({ usageLimit: 2, useCount: 2 }).where(eq(giftCard.id, used?.card.id as string))
+    const once = await issue(s.storeId, 'ONEMOREUSE12')
+    await owner.update(giftCard).set({ usageLimit: 2, useCount: 1 }).where(eq(giftCard.id, once?.card.id as string))
+    await issue(other[0]?.id as string, 'ELSEWHERE123')
+    const p = pair()
+    const check = (code: unknown, label = `gift ${JSON.stringify(code)}`) =>
+      step(label, p, () => tsGift(s, code), () => rs(s, p.rs, 'checkout/gift-card', JSON.stringify({ code })))
+    const codes: unknown[] = [
+      'GOODCARD1234',
+      ' good-card 1234 ',
+      'goodcard1234',
+      'GOODCARD',
+      'SHORT12',
+      'NEXTYEAR2027',
+      'TODAYSCARD01',
+      'OLDCARD12345',
+      'YESTERDAY123',
+      'DISABLED1234',
+    ]
+    for (const c of codes) await check(c)
+    ip = `198.51.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`
+    for (const c of ['EMPTYCARD123', 'USEDUPCARD12', 'ONEMOREUSE12', 'ELSEWHERE123', 'NOSUCHCARD99', 'ÉGOODCARD1234', 12, null]) await check(c)
+    // 11th check from one IP in a minute: refused before the code is read.
+    for (let i = 0; i < 3; i++) await check('GOODCARD1234', `gift limit ${i}`)
   })
 })
