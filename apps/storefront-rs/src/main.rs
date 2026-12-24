@@ -2,6 +2,7 @@
 //! /products.json for one store, byte-for-byte like the Next.js storefront.
 //! axum + tokio-postgres (deadpool), every query inside a transaction that first runs
 //! `select set_config('app.store_id', $1, true)` as the `app` role, exactly like withStore.
+mod actions;
 mod feeds;
 mod liquid;
 mod llms;
@@ -219,6 +220,10 @@ async fn handle(st: Arc<AppState>, req: Request) -> (Response, Option<Uuid>) {
     let path = req.uri().path().to_string();
     let query = req.uri().query().unwrap_or("").to_string();
     let head = method == Method::HEAD;
+    // Shopper actions (cart writes): their own trust check and methods (`actions`).
+    if actions::is_action(&path) {
+        return actions::handle(st, req).await;
+    }
     if method != Method::GET && !head {
         return (text(StatusCode::METHOD_NOT_ALLOWED, "text/plain", String::new()), None);
     }
