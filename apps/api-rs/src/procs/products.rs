@@ -219,7 +219,7 @@ mod tests {
 // ---- products.get (getProduct, services/product-page.service.ts) ---------------------------
 
 /// `product` columns in schema order (`tools/cols.ts product`).
-const PRODUCT_COLS: &[(&str, &str)] = &[
+pub(super) const PRODUCT_COLS: &[(&str, &str)] = &[
     ("id", "id"), ("storeId", "store_id"), ("handle", "handle"), ("title", "title"),
     ("templateSuffix", "template_suffix"), ("description", "description"), ("vendor", "vendor"),
     ("categoryId", "category_id"), ("productType", "product_type"), ("tags", "tags"),

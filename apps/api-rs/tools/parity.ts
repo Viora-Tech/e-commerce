@@ -373,7 +373,8 @@ async function main() {
   for (const who of [...people.slice(1), noOrg, anon, forged])
     for (const p of guardPaths) await compare(`${p} [${who.label}]`, p, p.endsWith('.list') ? {} : undefined, who)
 
-  await customerChecks(ownerWho, storeId)
+  const custIds = await customerChecks(ownerWho, storeId)
+  if (!process.env.PARITY_SKIP_WRITES) await editChecks(ownerWho, people.find((p) => p.label === 'parity-limited') as Who, storeId, custIds, fxIds)
   await batchChecks(ownerWho, anon, anOrder?.id as string)
   await hookChecks(ownerWho, phone, anOrder?.id as string)
 
@@ -467,6 +468,110 @@ async function customerChecks(who: Who, storeId: string) {
   const sug = (none as { body?: { json?: { phoneSuggestion?: { takenBy?: string } } } }).body?.json?.phoneSuggestion
   results.push({ name: 'customers.get phone suggestion taken by the v2 customer', ok: sug?.takenBy === ids[0], note: JSON.stringify(sug) })
   return ids
+}
+
+/**
+ * customers.update / products.update: the same call through TS then Rust on the same row, the
+ * row put back in between; output, the row, the outbox events and the activity row compared
+ * (`updated_at` is the call's own clock, so it is masked).
+ */
+async function editChecks(who: Who, limited: Who, storeId: string, custIds: string[], prodIds: string[]) {
+  const snapshot = async (table: string, id: string) => (await owner`select row_to_json(t) as j from ${owner(table)} t where id = ${id}`)[0]?.j
+  const restore = async (table: string, id: string, j: Record<string, unknown> | undefined) => {
+    if (!j) return
+    const cols = Object.keys(j).filter((k) => k !== 'id')
+    await owner.unsafe(
+      `update "${table}" t set (${cols.map((c) => `"${c}"`).join(', ')}) = (select ${cols.map((c) => `r."${c}"`).join(', ')} from json_populate_record(null::"${table}", $1::json) r) where t.id = $2`,
+      [j as never, id],
+    )
+  }
+  const effects = async (since: Date) => ({
+    outbox: await owner`select type, payload from outbox_event where store_id = ${storeId} and created_at >= ${since} order by type`,
+    activity: await owner`select actor_user_id, actor_name, actor_email, source, action, area, resource_type, resource_id, summary, changes, ip, user_agent
+      from store_activity where store_id = ${storeId} and created_at >= ${since} and user_agent = 'api-rs-parity/1.0' order by created_at`,
+  })
+  const clear = async (since: Date) => {
+    await owner`delete from outbox_event where store_id = ${storeId} and created_at >= ${since}`
+    await owner`delete from store_activity where store_id = ${storeId} and created_at >= ${since} and user_agent = 'api-rs-parity/1.0'`
+  }
+  const mask = (b: unknown) => {
+    const j = (b as { json?: Record<string, unknown> | null } | undefined)?.json
+    return j && typeof j === 'object' ? { ...(b as object), json: { ...j, updatedAt: '<now>' } } : b
+  }
+  const maskRow = (r: Record<string, unknown> | undefined) => (r ? { ...r, updated_at: '<now>', phone: r.phone && String(r.phone).startsWith('v2.') ? '<cipher>' : r.phone } : r)
+  async function one(name: string, path: string, table: string, id: string, input: unknown, expectFallback = false) {
+    const before = await snapshot(table, id)
+    if (expectFallback) {
+      // Rust only: TS would write history that cannot be removed (the privacy audit trail is
+      // append-only), and a fallback means TS answers anyway.
+      const since0 = new Date(Date.now() - 1000)
+      const r0 = await rsCall(path, input, who)
+      const after = await snapshot(table, id)
+      const fx = await effects(since0)
+      await restore(table, id, before)
+      await clear(since0)
+      const same = JSON.stringify(after) === JSON.stringify(before) && fx.outbox.length === 0 && fx.activity.length === 0
+      results.push({ name: `${name} (falls back, nothing written)`, ok: 'fallback' in r0 && same, note: JSON.stringify(r0).slice(0, 200) })
+      return
+    }
+    let since = new Date(Date.now() - 1000)
+    const t = await tsCall(path, input, who)
+    const tRow = await snapshot(table, id)
+    const tFx = await effects(since)
+    await restore(table, id, before)
+    await clear(since)
+    since = new Date(Date.now() - 1000)
+    const r = await rsCall(path, input, who)
+    const rRow = await snapshot(table, id)
+    const rFx = await effects(since)
+    await restore(table, id, before)
+    await clear(since)
+    if ('fallback' in r) {
+      const same = JSON.stringify(rRow) === JSON.stringify(before) && rFx.outbox.length === 0 && rFx.activity.length === 0
+      results.push({ name: `${name} (falls back)`, ok: expectFallback && same, note: `rust fell back: ${r.fallback}; ts ${t.status}; nothing written: ${same}` })
+      return
+    }
+    if (expectFallback) {
+      results.push({ name, ok: false, note: `expected a fallback, rust answered ${r.status}` })
+      return
+    }
+    pushWrite(`${name} output`, mask(t.body), mask(r.body))
+    pushWrite(`${name} row`, maskRow(tRow), maskRow(rRow))
+    pushWrite(`${name} outbox events`, tFx.outbox, rFx.outbox)
+    pushWrite(`${name} activity row`, tFx.activity, rFx.activity)
+  }
+  const [c0, c1, c2] = custIds
+  await one('customers.update name, note, tags, business name', 'customers.update', 'customer', c0 as string, { id: c0, name: '  Asha K ', note: ' VIP ', tags: ['parity-cust', ' New '], businessName: '' })
+  await one('customers.update email, clear phone + gstin', 'customers.update', 'customer', c1 as string, { id: c1, email: 'Parity.New@Parity.Test', phone: null, gstin: '  ', businessName: ' Asha Traders ' })
+  await one('customers.update same tags (no tags event)', 'customers.update', 'customer', c2 as string, { id: c2, tags: ['PARITY-CUST', 'even'], name: null })
+  await one('customers.update unknown customer', 'customers.update', 'customer', '01a291d0-7db4-7741-8351-91fff6736828', { id: '01a291d0-7db4-7741-8351-91fff6736828', note: 'x' })
+  await one('customers.update marketing consent', 'customers.update', 'customer', c0 as string, { id: c0, acceptsMarketing: true }, true)
+  await one('customers.update taken email', 'customers.update', 'customer', c0 as string, { id: c0, email: 'p1@parity.test' }, true)
+  await one('customers.update real gstin', 'customers.update', 'customer', c0 as string, { id: c0, gstin: '27AAAAA0000A1Z5' }, true)
+  await one('customers.update new phone', 'customers.update', 'customer', c0 as string, { id: c0, phone: '98765 00000' }, true)
+  await one('customers.update bad email', 'customers.update', 'customer', c0 as string, { id: c0, email: 'not-an-email' }, true)
+  const [p0, p1] = prodIds
+  const [h1] = await owner`select handle from product where id = ${p1}`
+  await one('products.update status to active (published)', 'products.update', 'product', p1 as string, { id: p1, status: 'active' })
+  await one('products.update serials, same handle', 'products.update', 'product', p1 as string, { id: p1, trackSerials: true, handle: ` ${h1?.handle} ` })
+  await one('products.update archive', 'products.update', 'product', p0 as string, { id: p0, status: 'archived' })
+  await one('products.update unknown product', 'products.update', 'product', '01a291d0-7db4-7741-8351-91fff6736828', { id: '01a291d0-7db4-7741-8351-91fff6736828', status: 'draft' })
+  await one('products.update title with automatic collections', 'products.update', 'product', p0 as string, { id: p0, title: 'New title' }, true)
+  await one('products.update new handle', 'products.update', 'product', p0 as string, { id: p0, handle: 'parity-new-handle' }, true)
+  await one('products.update bad handle', 'products.update', 'product', p0 as string, { id: p0, handle: 'Bad Handle' }, true)
+  // With no automatic collections the name, vendor and type edits are Rust's too.
+  const autos = await owner`select id from collection where store_id = ${storeId} and kind = 'automatic'`
+  const autoIds = autos.map((a) => a.id as string)
+  await owner`update collection set kind = 'manual' where id = any(${autoIds})`
+  try {
+    await one('products.update title, vendor, type (no automatic collections)', 'products.update', 'product', p0 as string, { id: p0, title: '  Parity renamed ', vendor: null, productType: ' Pads ' })
+  } finally {
+    await owner`update collection set kind = 'automatic' where id = any(${autoIds})`
+  }
+  // The limited role ticks orders.write only: customers.update needs customers.write it lacks.
+  const denied = await rsCall('customers.update', { id: c0, note: 'x' }, limited)
+  const deniedTs = await tsCall('customers.update', { id: c0, note: 'x' }, limited)
+  pushWrite('customers.update [parity-limited] refused like TS', deniedTs.body, 'fallback' in denied ? denied : denied.body)
 }
 
 type BatchItem = { index: number; status?: number; headers?: Record<string, string>; body: unknown }
@@ -721,7 +826,8 @@ function pushWrite(name: string, a: unknown, b: unknown) {
     x && typeof x === 'object' && 'meta' in x ? { ...(x as object), meta: sortMeta((x as { meta: unknown }).meta) } : x
   a = norm(a)
   b = norm(b)
-  const d = firstDiff(canon(JSON.parse(JSON.stringify(a))), canon(JSON.parse(JSON.stringify(b))))
+  const plain = (x: unknown) => (x === undefined ? null : JSON.parse(JSON.stringify(x)))
+  const d = firstDiff(canon(plain(a)), canon(plain(b)))
   results.push({ name, ok: !d, note: d ?? '' })
 }
 

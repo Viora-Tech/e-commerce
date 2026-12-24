@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use tokio_postgres::types::Type;
 
 /// `newIdSql` (packages/db/src/schema.ts): a uuid v7 made in SQL, like `newId()` in TS.
-const NEW_ID_SQL: &str = "encode(set_bit(set_bit(overlay(uuid_send(gen_random_uuid()) placing substring(int8send(floor(extract(epoch from clock_timestamp()) * 1000)::bigint) from 3) from 1 for 6), 52, 1), 53, 1), 'hex')::uuid";
+pub(super) const NEW_ID_SQL: &str = "encode(set_bit(set_bit(overlay(uuid_send(gen_random_uuid()) placing substring(int8send(floor(extract(epoch from clock_timestamp()) * 1000)::bigint) from 3) from 1 for 6), 52, 1), 53, 1), 'hex')::uuid";
 
 fn camel(snake: &str) -> String {
     let mut out = String::new();
@@ -160,7 +160,7 @@ fn header(ctx: &Ctx<'_>, k: &str) -> Option<String> {
 
 /// `recordChange` for a call with no handler note: the scrubbed input as the change. Written in
 /// a savepoint; a failure never fails the change (TS reports it to Sentry; here it is logged).
-async fn record_change(ctx: &Ctx<'_>, path: &str, input: &In, output: &V) {
+pub(super) async fn record_change(ctx: &Ctx<'_>, path: &str, input: &In, output: &V) {
     let raw = input.raw();
     let out_json = encode(output, &mut Vec::new(), &mut Vec::new());
     let label = label_in(raw)

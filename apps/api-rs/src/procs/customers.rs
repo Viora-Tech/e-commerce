@@ -331,7 +331,7 @@ fn row_obj(r: &tokio_postgres::Row, keys: &[&str]) -> V {
 
 /// `customer` columns in schema order (`tools/cols.ts customer`), phone_index left out as TS
 /// drops it; phone is decrypted separately.
-const CUSTOMER_COLS: &[(&str, &str)] = &[
+pub(super) const CUSTOMER_COLS: &[(&str, &str)] = &[
     ("id", "id"),
     ("storeId", "store_id"),
     ("email", "email"),

@@ -1,5 +1,6 @@
 //! The ported procedures: which ones, their guard, and how a row becomes the value TS returns.
 mod customers;
+mod edits;
 mod home;
 mod input;
 mod inventory;
@@ -58,6 +59,8 @@ pub const PORTED: &[(&str, Spec)] = &[
     ("customers.get", read("customers.read")),
     ("orders.addNote", write("orders.write")),
     ("orders.setTags", write("orders.write")),
+    ("customers.update", write("customers.write")),
+    ("products.update", write("products.write")),
 ];
 
 pub fn spec(path: &str) -> Option<Spec> {
@@ -89,6 +92,8 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
         "customers.get" => customers::get(ctx, In::new(input)).await,
         "orders.addNote" => writes::add_order_note(ctx, In::new(input)).await,
         "orders.setTags" => writes::set_order_tags(ctx, In::new(input)).await,
+        "customers.update" => edits::update_customer(ctx, In::new(input)).await,
+        "products.update" => edits::update_product(ctx, In::new(input)).await,
         _ => return Out::Fallback("not ported".into()),
     };
     match r {
