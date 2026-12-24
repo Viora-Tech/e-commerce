@@ -33,6 +33,9 @@ impl<E: std::fmt::Display> From<E> for JobError {
     }
 }
 
+/// Return this (as a JSON string) from a processor to finish like a JS processor that returns `undefined`.
+pub const UNDEFINED: &str = "\u{0}undefined";
+
 pub type Processor = Arc<dyn Fn(Job) -> BoxFuture<'static, Result<Json, JobError>> + Send + Sync>;
 
 #[derive(Clone, Debug)]
@@ -227,7 +230,9 @@ impl Worker {
             Ok(value) => {
                 println!("{} {} {} completed {ms}ms", self.keys.name, job.name, job.id);
                 let keep = keep_jobs(job.opts.get("removeOnComplete"), &self.opts.keep_completed);
-                let value = serde_json::to_string(&value).unwrap_or_else(|_| "null".into());
+                // A JS processor that returns nothing stores `returnvalue` as "" (ioredis sends
+                // `JSON.stringify(undefined)` as an empty string); `UNDEFINED` asks for the same.
+                let value = if value.as_str() == Some(UNDEFINED) { String::new() } else { serde_json::to_string(&value).unwrap_or_else(|_| "null".into()) };
                 scripts::move_to_finished(&mut conn, &self.keys, Finish { job_id: &job.id, token: &token, target: "completed", value, keep_jobs: keep, attempts: job.attempts(), fields: None, lock: &self.lock() }).await
             }
             Err(err) => {

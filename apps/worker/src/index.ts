@@ -127,7 +127,10 @@ initLogging('worker', env)
 initSentry(env)
 const db = createDb(env.DATABASE_URL, { pooled: env.DATABASE_POOLED })
 const redis = createConnection(env.REDIS_URL)
-const { queue, worker } = createHeartbeat(redis)
+// `heartbeat` on RUST_WORKER_JOBS: the Rust worker consumes the heartbeat queue instead.
+const { queue, worker } = createHeartbeat(redis, {
+  runHere: !rustWorkerJobs(process.env.RUST_WORKER_JOBS).has('heartbeat'),
+})
 const notifications = createNotificationQueue(redis)
 const appEvents = createAppEventQueue(redis)
 // STOREFRONT_URL below is only the fallback: every job links to its store's own live primary

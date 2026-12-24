@@ -65,7 +65,7 @@ def insert(table, rows):
     return "\n".join(out)
 
 
-S1, S2 = u("store-1"), u("store-2")
+S1, S2, S3 = u("store-1"), u("store-2"), u("store-3")
 WF, VER = u("wf"), u("ver")
 
 
@@ -211,8 +211,36 @@ def fixtures():
         {"id": u("page-pub"), "store_id": S1, "handle": "about", "title": "About", "data": {}, "published_at": ago(days=9), "updated_at": ago(hours=1)},
         {"id": u("page-draft"), "store_id": S1, "handle": "secret", "title": "Secret", "data": {}, "published_at": None, "updated_at": ago(hours=1)},
     ]))
+    sql.append(apps_fixtures())
     # Fixtures skip foreign keys and triggers (replica role) so each table can be seeded alone.
     return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
+
+
+def apps_fixtures():
+    """Search Console (due on S1, tried recently on S2) and Social posting (S1 installed, S3 not)."""
+    gsc = lambda attempted: {"refreshToken": "rt", "property": "sc-domain:x.test", "attemptedAt": attempted}
+    sql = [insert("store", [{"id": S3, "slug": "wrs-three", "name": "WRS Three", "apps": {"installed": ["affiliates"]}}])]
+    sql.append(f"update store set apps = {lit({'installed': ['social', 'google-search-console', 'affiliates'], 'settings': {'google-search-console': gsc(ago(days=2))}})} where id = '{S1}';")
+    sql.append(f"update store set apps = {lit({'installed': ['google-search-console'], 'settings': {'google-search-console': gsc(ago(hours=3))}})} where id = '{S2}';")
+    post = lambda k, s, status: {"id": u(k), "store_id": s, "status": status, "caption": k, "updated_at": ago(days=1)}
+    sql.append(insert("social_post", [
+        post("sp-due", S1, "scheduled"), post("sp-stuck", S1, "publishing"), post("sp-held", S1, "scheduled"),
+        post("sp-draft", S1, "draft"), post("sp-s3", S3, "scheduled"),
+    ]))
+    tgt = lambda k, s, p, status, due, updated, code=None: {
+        "id": u(k), "store_id": s, "post_id": u(p), "account_id": u("acct-" + k), "status": status, "due_at": due,
+        "updated_at": updated, "error_code": code}
+    sql.append(insert("social_post_target", [
+        tgt("t-due", S1, "sp-due", "scheduled", ago(hours=1), ago(days=1)),
+        tgt("t-later", S1, "sp-due", "scheduled", ago(hours=-5), ago(days=1)),
+        tgt("t-due2", S1, "sp-draft", "scheduled", ago(days=1), ago(days=1)),
+        tgt("t-stuck", S1, "sp-stuck", "publishing", ago(hours=1), ago(hours=1)),
+        tgt("t-busy", S1, "sp-stuck", "publishing", ago(hours=1), (NOW - dt.timedelta(minutes=3)).isoformat()),
+        tgt("t-held-old", S1, "sp-held", "scheduled", None, ago(days=8), "token_invalid"),
+        tgt("t-held-new", S1, "sp-draft", "scheduled", None, ago(days=2), "token_invalid"),
+        tgt("t-s3", S3, "sp-s3", "scheduled", ago(hours=1), ago(days=1)),
+    ]))
+    return "\n".join(sql)
 
 
 INDEXNOW_KEY = "0123456789abcdef0123456789abcdef"
@@ -281,9 +309,11 @@ REDIS_STATE = {"indexnow": (indexnow_setup, indexnow_state)}
 OUTGOING = {"indexnow"}
 
 # Sweeps that add jobs: the queue whose jobs are compared (TS and Rust under their own prefix).
-QUEUES = {"media-video-backfill": "{media}-video"}
+QUEUES = {"media-video-backfill": "{media}-video", "search-console-sweep": "{apps}-jobs", "social-due-posts": "{apps}-jobs"}
 
 TABLES = {
+    "search-console-sweep": ["store"],
+    "social-due-posts": ["social_post", "social_post_target"],
     "indexnow": ["store", "product"],
     "media-video-backfill": ["media"],
     "api-activity-prune": ["api_activity"],

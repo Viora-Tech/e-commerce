@@ -21,6 +21,7 @@ use std::sync::Arc;
 use tokio::sync::watch;
 
 pub const SWEEPS_RS_QUEUE: &str = "{system}-sweeps-rs";
+pub const HEARTBEAT_QUEUE: &str = "{system}-heartbeat";
 
 fn env(k: &str) -> Option<String> {
     std::env::var(k).ok().filter(|v| !v.is_empty())
@@ -50,7 +51,14 @@ async fn main() -> anyhow::Result<()> {
             let queue = args.get(2).ok_or_else(|| anyhow::anyhow!("usage: worker-rs test-queue <queue>"))?;
             let concurrency: usize = env("CONCURRENCY").and_then(|c| c.parse().ok()).unwrap_or(1);
             let client = redis::Client::open(redis_url)?;
-            let opts = WorkerOpts { concurrency, ..Default::default() };
+            let mut opts = WorkerOpts { concurrency, ..Default::default() };
+            // The stalled-job test shortens these (tools/queue-harness.ts).
+            if let Some(v) = env("STALLED_INTERVAL").and_then(|v| v.parse().ok()) {
+                opts.stalled_interval = v;
+            }
+            if let Some(v) = env("MAX_STALLED_COUNT").and_then(|v| v.parse().ok()) {
+                opts.max_stalled_count = v;
+            }
             let worker = Worker::new(&client, &prefix, queue, opts, test_processor()).await?;
             serve(worker).await
         }
@@ -60,20 +68,33 @@ async fn main() -> anyhow::Result<()> {
             println!("worker-rs: running sweeps {:?} from {SWEEPS_RS_QUEUE}", allow);
             let client = redis::Client::open(redis_url)?;
             let opts = WorkerOpts { concurrency: 6, ..Default::default() };
+            let heartbeat = allow.contains("heartbeat");
             let worker = Worker::new(&client, &prefix, SWEEPS_RS_QUEUE, opts, jobs::sweep_processor(ctx, allow)).await?;
-            serve(worker).await
+            let mut workers = vec![worker];
+            if heartbeat {
+                // Like createHeartbeat: nothing to do, the finished job is the liveness signal.
+                let beat: Processor = Arc::new(|_job: Job| async { Ok(Json::String(bull::UNDEFINED.into())) }.boxed());
+                workers.push(Worker::new(&client, &prefix, HEARTBEAT_QUEUE, WorkerOpts::default(), beat).await?);
+            }
+            serve_all(workers).await
         }
         other => anyhow::bail!("unknown command {other}"),
     }
 }
 
 async fn serve(worker: Arc<Worker>) -> anyhow::Result<()> {
+    serve_all(vec![worker]).await
+}
+
+async fn serve_all(workers: Vec<Arc<Worker>>) -> anyhow::Result<()> {
     let (tx, rx) = watch::channel(false);
-    let handle = tokio::spawn(worker.run(rx));
+    let handles: Vec<_> = workers.into_iter().map(|w| tokio::spawn(w.run(rx.clone()))).collect();
     shutdown_signal().await;
     eprintln!("worker-rs: stopping, letting running jobs finish");
     let _ = tx.send(true);
-    let _ = handle.await;
+    for h in handles {
+        let _ = h.await;
+    }
     Ok(())
 }
 

@@ -12,7 +12,48 @@ const url = process.env.DATABASE_URL
 if (!url?.includes('commerce_test_wrs')) throw new Error('parity copies only (commerce_test_wrs_*)')
 const db = createDb(url, { max: 2 })
 
+/**
+ * Sweeps that make their own BullMQ queue (`createAppJobQueue(connection)`) use BullMQ's default
+ * prefix `bull`. Both bullmq builds (cjs and esm) get their key prefix swapped for the test prefix,
+ * so nothing reaches the real local queues; without a test prefix it throws.
+ */
+async function testPrefixForDefaultQueues() {
+  const prefix = process.env.BULL_PREFIX ?? ''
+  if (!prefix.startsWith('wrs')) throw new Error('test prefix only')
+  const main = Bun.resolveSync('bullmq', join(import.meta.dir, '../../../../packages/queue'))
+  const root = main.replace(/dist[\\/]cjs[\\/]index\.js$/, '')
+  for (const f of ['dist/cjs/classes/queue-keys.js', 'dist/esm/classes/queue-keys.js']) {
+    const { QueueKeys } = (await import(join(root, f))) as {
+      QueueKeys: { prototype: { prefix: string; getQueueQualifiedName(n: string): string } }
+    }
+    QueueKeys.prototype.getQueueQualifiedName = function (name: string) {
+      return `${this.prefix === 'bull' ? prefix : this.prefix}:${name}`
+    }
+  }
+  const require = createRequire(join(import.meta.dir, '../../../../packages/queue/package.json'))
+  const IORedis = require('ioredis') as typeof import('ioredis').default
+  return new IORedis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379', { maxRetriesPerRequest: null })
+}
+
 const sweeps: Record<string, () => Promise<unknown>> = {
+  'search-console-sweep': async () => {
+    const redis = await testPrefixForDefaultQueues()
+    const { createSearchConsoleSweep } = await import('../../../worker/src/search-console.ts')
+    const s = createSearchConsoleSweep(redis as never, db)
+    const out = await s.run()
+    await s.appJobs.close()
+    redis.disconnect()
+    return out
+  },
+  'social-due-posts': async () => {
+    const redis = await testPrefixForDefaultQueues()
+    const { createSocialDueSweep } = await import('../../../worker/src/social.ts')
+    const s = createSocialDueSweep(redis as never, db, { settingsSecret: 'x'.repeat(32), storefrontUrl: 'http://shop.test' })
+    const out = await s.run()
+    await s.appJobs.close()
+    redis.disconnect()
+    return out
+  },
   'api-activity-prune': async () =>
     (await import('../../../worker/src/api-activity.ts')).createApiActivityPrune(db).run(),
   'store-activity-prune': async () =>

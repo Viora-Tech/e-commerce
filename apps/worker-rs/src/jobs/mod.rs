@@ -11,6 +11,7 @@ pub mod prune;
 pub mod store_credit;
 pub mod media_video;
 pub mod indexnow;
+pub mod apps;
 
 pub struct Ctx {
     pub pool: deadpool_postgres::Pool,
@@ -33,7 +34,14 @@ impl Ctx {
 
 /// Every sweep this build can run, by its TS sweep name.
 pub fn names() -> Vec<&'static str> {
-    vec!["api-activity-prune", "store-activity-prune", "automations-prune", "pixels-prune", "retention-prune", "store-credit-expiry", "media-video-backfill", "indexnow"]
+    vec!["api-activity-prune", "store-activity-prune", "automations-prune", "pixels-prune", "retention-prune", "store-credit-expiry", "media-video-backfill", "indexnow", "search-console-sweep", "social-due-posts"]
+}
+
+/// Queue workers (not sweeps) this build can take over; listed in `RUST_WORKER_JOBS` like sweeps.
+/// `heartbeat`: the TS worker then starts its heartbeat `Worker` paused and Rust consumes
+/// `{system}-heartbeat` (the scheduler stays where TS puts it).
+pub fn queue_jobs() -> Vec<&'static str> {
+    vec!["heartbeat"]
 }
 
 pub async fn run(ctx: &Ctx, name: &str) -> anyhow::Result<Json> {
@@ -46,13 +54,15 @@ pub async fn run(ctx: &Ctx, name: &str) -> anyhow::Result<Json> {
         "store-credit-expiry" => store_credit::run(ctx).await,
         "media-video-backfill" => media_video::backfill(ctx).await,
         "indexnow" => indexnow::run(ctx).await,
+        "search-console-sweep" => apps::search_console(ctx).await,
+        "social-due-posts" => apps::social_due(ctx).await,
         _ => anyhow::bail!("worker-rs has no sweep {name}"),
     }
 }
 
 /// `RUST_WORKER_JOBS` as a set; names this build cannot run are dropped with a warning.
 pub fn allow_list(raw: Option<&str>) -> HashSet<String> {
-    let known: HashSet<&str> = names().into_iter().collect();
+    let known: HashSet<&str> = names().into_iter().chain(queue_jobs()).collect();
     raw.unwrap_or("")
         .split(',')
         .map(str::trim)
