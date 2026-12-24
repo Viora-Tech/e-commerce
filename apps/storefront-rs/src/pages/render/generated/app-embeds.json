@@ -8,25 +8,29 @@
       "collection",
       "search",
       "cart"
-    ]
+    ],
+    "plain": false
   },
   {
     "app": "reviews",
     "type": "reviews/FloatingTab",
     "enabledByDefault": false,
-    "drawsOn": "every-page"
+    "drawsOn": "every-page",
+    "plain": true
   },
   {
     "app": "loyalty",
     "type": "loyalty/Widget",
     "enabledByDefault": false,
-    "drawsOn": "every-page"
+    "drawsOn": "every-page",
+    "plain": false
   },
   {
     "app": "loyalty",
     "type": "loyalty/ReferralPopup",
     "enabledByDefault": false,
-    "drawsOn": "every-page"
+    "drawsOn": "every-page",
+    "plain": false
   },
   {
     "app": "quantity-breaks",
@@ -37,6 +41,7 @@
       "collection",
       "search",
       "cart"
-    ]
+    ],
+    "plain": false
   }
 ]

@@ -4,3 +4,7 @@
 pub mod data;
 pub mod render;
 pub mod routes;
+/// The app embeds drawn into a plain page (`render/`), kept beside `render` (its `mod.rs` lists
+/// only the page pipeline).
+#[path = "render/reviews_tab.rs"]
+pub mod reviews_tab;

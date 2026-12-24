@@ -559,6 +559,7 @@ impl Document<'_> {
             "</main>".into(),
             self.footer.clone(),
             l.after_footer.clone(),
+            self.apps.embeds.clone(),
             self.apps.launcher.clone(),
             format!("<script{n}>{}</script>", self.island(version, region, &message)),
             "</body></html>".into(),

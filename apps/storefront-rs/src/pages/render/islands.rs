@@ -505,6 +505,8 @@ pub struct IslandApps {
     pub market: Option<String>,
     /// The Inbox chat button, drawn before the island script.
     pub launcher: String,
+    /// The app embeds the page draws itself (the Reviews tab), right after the footer.
+    pub embeds: String,
 }
 
 #[cfg(test)]

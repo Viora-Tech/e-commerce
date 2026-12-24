@@ -85,6 +85,8 @@ struct AppEmbed {
     default_on: bool,
     /// None: every page (`'every-page'`, or a value we cannot read: the safe side).
     draws_on: Option<Vec<String>>,
+    /// The page draws it itself (`PLAIN_EMBEDS`, plain-html/embeds.ts): never a reason to skip.
+    plain: bool,
 }
 
 fn app_embeds() -> &'static [AppEmbed] {
@@ -97,6 +99,7 @@ fn app_embeds() -> &'static [AppEmbed] {
                 kind: e["type"].as_str().unwrap_or_default().to_string(),
                 default_on: e["enabledByDefault"].as_bool().unwrap_or(false),
                 draws_on: e["drawsOn"].as_array().map(|a| a.iter().filter_map(|k| k.as_str().map(str::to_string)).collect()),
+                plain: e["plain"].as_bool().unwrap_or(false),
             })
             .collect()
     })
@@ -121,11 +124,30 @@ fn page_kind_name(kind: &Kind) -> &'static str {
 /// `embedOnFor(resolveAppEmbeds(...), kind)`: an installed app's embed that is on (the theme's
 /// switch, else its default) and draws on this kind of page.
 fn embed_on_for(installed: &[String], theme_embeds: Option<&Json>, kind: &str) -> bool {
-    app_embeds().iter().any(|e| {
-        installed.iter().any(|a| *a == e.app)
-            && theme_embeds.and_then(|t| t.get(&e.kind)).and_then(|t| t.get("enabled")).and_then(Json::as_bool).unwrap_or(e.default_on)
-            && e.draws_on.as_ref().is_none_or(|k| k.iter().any(|k| k == kind))
-    })
+    app_embeds().iter().any(|e| !e.plain && embed_enabled(e, installed, theme_embeds) && e.draws_on.as_ref().is_none_or(|k| k.iter().any(|k| k == kind)))
+}
+
+/// An installed app's embed that is on: the theme's switch, else its default.
+fn embed_enabled(e: &AppEmbed, installed: &[String], theme_embeds: Option<&Json>) -> bool {
+    installed.iter().any(|a| *a == e.app) && theme_embeds.and_then(|t| t.get(&e.kind)).and_then(|t| t.get("enabled")).and_then(Json::as_bool).unwrap_or(e.default_on)
+}
+
+/// The embeds this page draws itself (`plainEmbeds` in render.ts), in app order, as HTML for after
+/// the footer.
+async fn plain_embeds(tx: &Tx<'_>, installed: &[String], theme_settings: &Json) -> Result<String, AnyErr> {
+    let mut out = String::new();
+    for e in app_embeds().iter().filter(|e| e.plain && embed_enabled(e, installed, theme_settings.get("appEmbeds"))) {
+        if e.kind == crate::pages::reviews_tab::FLOATING_TAB {
+            use crate::pages::reviews_tab as tab;
+            let raw = tab::resolved_props(theme_settings);
+            let data = match crate::pages::data::reviews::load(tx).await? {
+                Some(app) => tab::load(tx, &app, tab::min_rating(&raw)).await?,
+                None => None,
+            };
+            out.push_str(&tab::tab_html(&tab::tab_props(&raw), data.as_ref()));
+        }
+    }
+    Ok(out)
 }
 
 /// What one request asks for, with what `main.rs` already resolved.
@@ -629,6 +651,7 @@ async fn render_in(
         chatwoot: chatwoot.as_ref().map(islands::Chatwoot::island),
         market: market_banner.then(|| islands::market_island(lang)),
         launcher: inbox_chat.as_ref().map(islands::chat_launcher_html).unwrap_or_default(),
+        embeds: plain_embeds(tx, &store.apps, &theme_settings).await?,
     };
     let customer_value = json_value(&customer::drop(shopper.as_ref()));
     let loaded = Loaded {
@@ -789,11 +812,16 @@ mod tests {
         // Not installed: nowhere, even when the theme says on.
         let on = serde_json::json!({"reviews/FloatingTab": {"enabled": true}});
         assert!(!embed_on_for(&qb, Some(&on), "page"));
-        // An every-page embed that is on: everywhere.
+        // The Reviews tab is drawn by the page itself (`plain`): never a reason to skip.
         let reviews = vec!["reviews".to_string()];
-        assert!(embed_on_for(&reviews, Some(&on), "page"));
-        assert!(embed_on_for(&reviews, Some(&on), "home"));
-        assert!(!embed_on_for(&reviews, None, "page"));
+        assert!(!embed_on_for(&reviews, Some(&on), "page"));
+        assert!(!embed_on_for(&reviews, Some(&on), "product"));
+        // An every-page embed the page cannot draw (Loyalty) that is on: everywhere.
+        let loyalty = vec!["loyalty".to_string()];
+        let lon = serde_json::json!({"loyalty/Widget": {"enabled": true}});
+        assert!(embed_on_for(&loyalty, Some(&lon), "page"));
+        assert!(embed_on_for(&loyalty, Some(&lon), "home"));
+        assert!(!embed_on_for(&loyalty, None, "page"));
     }
 
     #[test]

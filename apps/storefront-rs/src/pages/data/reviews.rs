@@ -97,7 +97,7 @@ pub fn with_review_metafields(metafields: &mut HashMap<Uuid, Vec<MetafieldData>>
 }
 
 /// `photoCopy`: the smallest WebP copy at least `width` wide, else the largest, else the photo.
-fn photo_copy(url: &str, variants: Option<&Value>, width: f64) -> String {
+pub fn photo_copy(url: &str, variants: Option<&Value>, width: f64) -> String {
     let mut sized: Vec<(f64, String)> = variants
         .and_then(Value::as_object)
         .map(|m| {

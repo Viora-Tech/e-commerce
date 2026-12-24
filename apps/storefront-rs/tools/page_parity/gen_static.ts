@@ -155,6 +155,8 @@ writeFileSync(
 // manifests): app id, embed type, on by default, and the page kinds each draws on (`drawsOn`), for
 // the Rust `app-embed` skip.
 const { APP_BLOCK_SOURCES } = await import('../../../../commerce.blocks.config')
+// `plain`: the page draws the embed itself instead of handing the page to React (`embeds.ts`).
+const { PLAIN_EMBEDS } = await import('../../../storefront/src/lib/plain-html/embeds')
 writeFileSync(
   join(out, 'app-embeds.json'),
   `${JSON.stringify(
@@ -164,6 +166,7 @@ writeFileSync(
         type: e.type,
         enabledByDefault: e.enabledByDefault ?? false,
         drawsOn: e.drawsOn,
+        plain: PLAIN_EMBEDS.has(e.type),
       })),
     ),
     null,

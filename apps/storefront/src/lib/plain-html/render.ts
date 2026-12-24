@@ -16,6 +16,7 @@ import { market, page as pageTable, store } from '@commerce/db'
 import { parseRichText, richTextToPlainText } from '@commerce/richtext'
 import { eq } from 'drizzle-orm'
 import { cookies, headers } from 'next/headers'
+import { appEmbedData } from '../app-embed-data'
 import { chatwootChatFor } from '../chatwoot'
 import { requestRegion, shimConsentOf, storedConsentOf } from '../consent-cookie'
 import { NONCE_HEADER } from '../csp'
@@ -49,8 +50,10 @@ import { bundleThemeStylesheets } from '../theme-css'
 import { resolveThemeMode, THEME_COOKIE, themeViewport } from '../theme-mode'
 import { umamiTrackerOf } from '../umami'
 import { chatLauncherHtml, chatModuleSpec } from './chat-launcher'
+import { PLAIN_EMBEDS } from './embeds'
 import { fallbackHomeHeading } from './home-heading'
 import { islandScript } from './islands'
+import { type ReviewsTabData, reviewsTabHtml, reviewsTabProps } from './reviews-tab'
 import { plainKind, plainPageHandle } from './route'
 import { THEME_COMPAT_CSS } from './theme-compat'
 import { ourFontsHref } from './theme-fonts'
@@ -177,8 +180,17 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
     (tx) => appEmbedSourcesForStore(tx, storeId),
     { size: 4096 },
   )
-  // Only an embed that draws on this kind of page sends it to React (`drawsOn`).
-  if (embedOnFor(resolveAppEmbeds(embeds, theme.appEmbeds), kind)) return skip('app-embed')
+  const resolved = resolveAppEmbeds(embeds, theme.appEmbeds)
+  // Only an embed that draws on this kind of page sends it to React (`drawsOn`), and only one
+  // this page cannot draw itself (`embeds.ts`).
+  if (
+    embedOnFor(
+      resolved.filter((e) => !PLAIN_EMBEDS.has(e.embed.type)),
+      kind,
+    )
+  ) {
+    return skip('app-embed')
+  }
 
   // The page this path shows, as the React route finds it.
   const handle = kind === 'page' ? plainPageHandle(path) : null
@@ -317,6 +329,18 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
     locale: lang,
   })}</script>`
 
+  // The app embeds this page draws itself, after the footer like `<AppEmbeds>` on the React page.
+  const plainEmbeds = await Promise.all(
+    resolved
+      .filter((e) => e.enabled && PLAIN_EMBEDS.has(e.embed.type))
+      .map(async (e) =>
+        reviewsTabHtml(
+          reviewsTabProps(e.props),
+          (await appEmbedData(storeId, e.embed.type, e.props)) as ReviewsTabData | null,
+        ),
+      ),
+  )
+
   const mainHtml = draw(content, main)
   const footerHtml = draw(footerContent, footer)
   // The home page's one h1: the theme's, else the store name, hidden (`home-heading.ts`).
@@ -342,6 +366,7 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
     '</main>',
     footerHtml,
     layout.afterFooter,
+    plainEmbeds.join(''),
     inboxChat ? chatLauncherHtml(inboxChat) : '',
     island,
     '</body></html>',

@@ -56,7 +56,7 @@ def snapshot():
     theme = json.loads(sql(f"select row_to_json(t) from (select role, settings, updated_at, published_at from theme where id='{THEME}') t")[0])
     page = sql("select coalesce(template_suffix, '<null>') from page where handle='home'")[0]
     mains = sql(f"select id from theme where store_id='{STORE}' and role='main'")
-    counts = sql(f"select (select count(*) from pixel_connection), (select count(*) from market), (select count(*) from market_region)")[0]
+    counts = sql(f"select (select count(*) from pixel_connection), (select count(*) from market), (select count(*) from market_region), (select count(*) from review), (select count(*) from review_media)")[0]
     return {"store": store, "theme": theme, "page": page, "mains": mains, "counts": counts}
 
 
@@ -67,6 +67,7 @@ def restore(s):
 delete from pixel_connection where created_by = '{TAG}';
 delete from market_region where market_id in (select id from market where handle like '{TAG}%');
 delete from market where handle like '{TAG}%';
+delete from review where external_id like '{TAG}%';
 update store set apps = {lit(s['store']['apps'])}, preferences = {lit(s['store']['preferences'])} where id = '{STORE}';
 update theme set role = 'unpublished' where store_id = '{STORE}' and role = 'main' and id <> all('{{{",".join(s['mains'])}}}'::uuid[]);
 update theme set role = '{t['role']}', settings = {lit(t['settings'])}, updated_at = '{t['updated_at']}',
@@ -139,6 +140,26 @@ insert into market_region (id, store_id, market_id, country_code)
 values (gen_random_uuid(), '{STORE}', '01a2ffff-0000-7000-8000-000000000001', 'IN'), (gen_random_uuid(), '{STORE}', '01a2ffff-0000-7000-8000-000000000002', 'AE');
 """
 
+# The Reviews app's floating tab (drawn by the plain page itself, `reviews-tab.ts`): published
+# reviews of a live product and a store review, one pending and one 2-star (left out at
+# `minRating` 4), and the tab switched on in the theme.
+def reviews_sql(settings):
+    tab = json.dumps({"enabled": True, "settings": settings}).replace("'", "''")
+    return f"""
+insert into review (id, store_id, product_id, rating, title, body, reviewer_name, status, verified_buyer, source, external_id, featured, created_at)
+select gen_random_uuid(), '{STORE}', p.id, v.rating, v.title, v.body, v.name, v.status, v.verified, 'judgeme', '{TAG}-' || v.n, v.featured, v.at::timestamptz
+from (select id from product where status = 'active' order by handle limit 1) p,
+  (values (1, 5, 'Love it', 'Smooth & "fast" <b>glide</b>.', 'asha  rao kumar', 'published', true, false, '2026-09-05T10:00:00Z'),
+          (2, 4, '', '{'Long text. ' * 30}', 'Ravi', 'published', false, true, '2026-01-31T23:59:59Z'),
+          (3, 2, 'Meh', 'Not for me', 'Kim Lee', 'published', false, false, '2026-03-01T00:00:00Z'),
+          (4, 5, 'Pending', 'x', 'Zed', 'pending', false, false, '2026-03-02T00:00:00Z'))
+  as v(n, rating, title, body, name, status, verified, featured, at);
+insert into review (id, store_id, product_id, rating, title, body, reviewer_name, status, source, external_id, created_at)
+values (gen_random_uuid(), '{STORE}', null, 5, 'Great shop', 'Fast delivery', 'Mo', 'published', 'judgeme', '{TAG}-store', '2026-11-11T11:11:11Z');
+update theme set settings = jsonb_set(settings, '{{appEmbeds,reviews/FloatingTab}}', '{tab}'::jsonb, true) where id = '{THEME}';
+"""
+
+
 # What `marketHeaders` (apps/storefront/src/lib/markets.ts) sends for `/` in the India market of
 # MARKETS above, on localhost.
 MARKET_HEADERS = {
@@ -195,6 +216,9 @@ def case_list(suffixes):
         ("markets: pop-up", [], {}, {}, MARKETS, "", MARKET_HEADERS, None),
         ("markets: pop-up off", [], {}, {"markets": {"suggestMarket": False}}, MARKETS, "", MARKET_HEADERS, None),
         ("growthbook + marker, no consent", ["growthbook"], {}, {}, "", "wc_ab=1; wc_vid=aaaaaaaa-1111-2222-3333-444444444444", {}, None),
+        ("reviews tab default", ["reviews"], {}, {}, reviews_sql({}), "", {}, None),
+        ("reviews tab left, any rating, no product", ["reviews"], {}, {}, reviews_sql({"position": "left", "minRating": 1, "showProduct": False, "label": "Our <reviews>", "heading": "Fans"}), "", {}, None),
+        ("reviews tab, no reviews shown", ["reviews"], {}, {}, reviews_sql({"minRating": 5}).replace("'published', true, false", "'hidden', true, false").replace("'Great shop', 'Fast delivery', 'Mo', 'published'", "'Great shop', 'Fast delivery', 'Mo', 'hidden'"), "", {}, None),
         ("growthbook set up + marker + consent", ["growthbook"], {"growthbook": {"apiHost": "cdn.growthbook.io", "clientKey": "sdk-abcd1234"}}, {}, "", "wc_ab=1; wc_vid=aaaaaaaa-1111-2222-3333-444444444444; wc_consent=a1m1.v1.t1700000000", {}, None),
     ]
     return out
@@ -239,6 +263,7 @@ update theme set role = 'main', settings = jsonb_set(settings, '{{appEmbeds,quan
 delete from pixel_connection where created_by = '{TAG}';
 delete from market_region where market_id in (select id from market where handle like '{TAG}%');
 delete from market where handle like '{TAG}%';
+delete from review where external_id like '{TAG}%';
 update store set apps = {lit(apps)}, preferences = {lit(p)} where id = '{STORE}';
 update page set template_suffix = {('null' if suffix is None else "'" + suffix + "'")} where handle = 'home';
 {extra_sql}
