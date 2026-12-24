@@ -297,9 +297,21 @@ export async function listHomeCards(ctx: StoreContext): Promise<HomeCard[]> {
     .select({ data: homeCard.data })
     .from(homeCard)
     .where(isNull(homeCard.dismissedAt))
-  return rows
-    .map((r) => parseHomeCard(r.data))
-    .filter((c): c is HomeCard => c !== null)
+  const cards = rows.map((r) => parseHomeCard(r.data)).filter((c): c is HomeCard => c !== null)
+  // A collection unpublished since the daily rebuild loses its "still live" card at once.
+  const staleIds = cards.flatMap((c) => (c.kind === 'stale_collection' ? [c.collectionId] : []))
+  const live = staleIds.length
+    ? new Set(
+        (
+          await ctx.tx
+            .select({ id: collection.id })
+            .from(collection)
+            .where(and(inArray(collection.id, staleIds), eq(collection.status, 'active')))
+        ).map((r) => r.id),
+      )
+    : null
+  return cards
+    .filter((c) => c.kind !== 'stale_collection' || live?.has(c.collectionId) === true)
     .sort((a, b) => b.priority - a.priority)
 }
 
