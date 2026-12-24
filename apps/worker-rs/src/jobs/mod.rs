@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex};
 pub mod prune;
 pub mod store_credit;
 pub mod media_video;
+pub mod indexnow;
 
 pub struct Ctx {
     pub pool: deadpool_postgres::Pool,
@@ -32,7 +33,7 @@ impl Ctx {
 
 /// Every sweep this build can run, by its TS sweep name.
 pub fn names() -> Vec<&'static str> {
-    vec!["api-activity-prune", "store-activity-prune", "automations-prune", "pixels-prune", "retention-prune", "store-credit-expiry", "media-video-backfill"]
+    vec!["api-activity-prune", "store-activity-prune", "automations-prune", "pixels-prune", "retention-prune", "store-credit-expiry", "media-video-backfill", "indexnow"]
 }
 
 pub async fn run(ctx: &Ctx, name: &str) -> anyhow::Result<Json> {
@@ -44,6 +45,7 @@ pub async fn run(ctx: &Ctx, name: &str) -> anyhow::Result<Json> {
         "retention-prune" => prune::retention(ctx).await,
         "store-credit-expiry" => store_credit::run(ctx).await,
         "media-video-backfill" => media_video::backfill(ctx).await,
+        "indexnow" => indexnow::run(ctx).await,
         _ => anyhow::bail!("worker-rs has no sweep {name}"),
     }
 }

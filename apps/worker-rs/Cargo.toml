@@ -16,6 +16,7 @@ croner = "2"
 serde_json = { version = "1", features = ["preserve_order"] }
 anyhow = "1"
 futures-util = "0.3"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 
 [profile.release]
 opt-level = 3

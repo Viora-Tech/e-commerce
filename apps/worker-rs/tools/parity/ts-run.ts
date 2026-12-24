@@ -40,6 +40,20 @@ const sweeps: Record<string, () => Promise<unknown>> = {
     connection.disconnect()
     return out
   },
+  indexnow: async () => {
+    const require = createRequire(join(import.meta.dir, '../../../../packages/queue/package.json'))
+    const IORedis = require('ioredis') as typeof import('ioredis').default
+    const fake = process.env.FAKE_HTTP
+    if (!fake) throw new Error('FAKE_HTTP required: never the real IndexNow')
+    const redis = new IORedis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379')
+    // The real address goes in the query, so the fake server records where it would have gone.
+    const fetchImpl = ((url: string, init?: RequestInit) =>
+      fetch(`${fake}?u=${url}`, init)) as unknown as typeof fetch
+    const { createIndexNowSweep } = await import('../../../worker/src/indexnow.ts')
+    const out = await createIndexNowSweep(db, redis as never, fetchImpl).run()
+    redis.disconnect()
+    return out
+  },
   'retention-prune': async () =>
     (await import('../../../worker/src/retention.ts')).createRetentionPrune(db).run(),
 }

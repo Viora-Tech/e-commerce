@@ -189,14 +189,102 @@ def fixtures():
         med("img", S1, "image/png", ago(hours=5)),
         med("vid-s2", S2, "video/webm", ago(hours=1)),
     ]))
+    # IndexNow: S1 has a live custom primary domain and a key; S2 only a platform domain.
+    sql.append(insert("store_domain", [
+        {"id": u("dom-1"), "store_id": S1, "hostname": "wrs-one.test", "kind": "custom", "status": "active", "ssl_status": "active", "is_primary": True},
+        {"id": u("dom-2"), "store_id": S2, "hostname": "wrs-two.koomerce.test", "kind": "platform", "status": "active", "ssl_status": "active", "is_primary": True},
+    ]))
+    sql.append(f"update store set preferences = coalesce(preferences, '{{}}'::jsonb) || '{{\"indexNow\":{{\"key\":\"{INDEXNOW_KEY}\"}}}}'::jsonb where id = '{S1}';")
+    prod = lambda k, s, status, updated: {"id": u(k), "store_id": s, "handle": k, "title": k, "status": status, "updated_at": updated}
+    sql.append(insert("product", [
+        prod("key board é", S1, "active", ago(hours=1)),
+        prod("gone-mouse", S1, "archived", ago(hours=2)),
+        prod("draft-pad", S1, "draft", ago(hours=1)),
+        prod("old-cable", S1, "active", ago(days=5)),
+        prod("s2-mouse", S2, "active", ago(hours=1)),
+    ]))
+    sql.append(insert("collection", [
+        {"id": u("col-new"), "store_id": S1, "handle": "mice", "title": "Mice", "status": "active", "updated_at": ago(hours=1)},
+        {"id": u("col-draft"), "store_id": S1, "handle": "hidden", "title": "Hidden", "status": "draft", "updated_at": ago(hours=1)},
+    ]))
+    sql.append(insert("page", [
+        {"id": u("page-pub"), "store_id": S1, "handle": "about", "title": "About", "data": {}, "published_at": ago(days=9), "updated_at": ago(hours=1)},
+        {"id": u("page-draft"), "store_id": S1, "handle": "secret", "title": "Secret", "data": {}, "published_at": None, "updated_at": ago(hours=1)},
+    ]))
     # Fixtures skip foreign keys and triggers (replica role) so each table can be seeded alone.
     return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
 
+
+INDEXNOW_KEY = "0123456789abcdef0123456789abcdef"
+INDEXNOW_REAL = "https://api.indexnow.org/indexnow"
+
+
+def redis(*args):
+    r = subprocess.run(["docker", "exec", "-i", "main-dragonfly-1", "redis-cli", *args], capture_output=True)
+    return r.stdout.decode().strip()
+
+
+def indexnow_setup():
+    """A cursor two days back and one deleted path for S1; S2 has a stale cursor (no host: dropped)."""
+    since = (NOW - dt.timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    redis("set", f"indexnow:since:{S1}", since, "EX", "600")
+    redis("set", f"indexnow:since:{S2}", since, "EX", "600")
+    redis("del", f"indexnow:removed:{S1}")
+    redis("rpush", f"indexnow:removed:{S1}", "/products/deleted-one", "/products/key%20board%20%C3%A9")
+
+
+def indexnow_state():
+    """What the run left in Redis (cursor present, list gone), then cleared."""
+    out = {
+        "s1_cursor_set": redis("exists", f"indexnow:since:{S1}"),
+        "s2_cursor_set": redis("exists", f"indexnow:since:{S2}"),
+        "s1_removed_left": redis("llen", f"indexnow:removed:{S1}"),
+    }
+    redis("del", f"indexnow:since:{S1}", f"indexnow:since:{S2}", f"indexnow:removed:{S1}")
+    return out
+
+
+class Fake:
+    """A fake HTTP server that records each request (method, path with query, content type, body)."""
+
+    def __init__(self):
+        import http.server, threading
+        self.seen = []
+        fake = self
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers.get("content-length") or 0)).decode()
+                fake.seen.append({"method": "POST", "path": self.path, "type": self.headers.get("content-type"), "body": body})
+                self.send_response(202)
+                self.send_header("content-length", "0")
+                self.end_headers()
+
+            def log_message(self, *a):
+                pass
+
+        self.srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        self.url = f"http://127.0.0.1:{self.srv.server_address[1]}/indexnow"
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+
+    def take(self):
+        out, self.seen = self.seen, []
+        return out
+
+    def close(self):
+        self.srv.shutdown()
+
+
+# Sweeps with Redis state set before each side and read after (setup, state).
+REDIS_STATE = {"indexnow": (indexnow_setup, indexnow_state)}
+# Sweeps that make outgoing requests: both sides send to the fake server.
+OUTGOING = {"indexnow"}
 
 # Sweeps that add jobs: the queue whose jobs are compared (TS and Rust under their own prefix).
 QUEUES = {"media-video-backfill": "{media}-video"}
 
 TABLES = {
+    "indexnow": ["store", "product"],
     "media-video-backfill": ["media"],
     "api-activity-prune": ["api_activity"],
     "store-activity-prune": ["store_activity"],
@@ -244,6 +332,7 @@ def main():
     failed = 0
     fresh(BASE)
     psql(BASE, fixtures())
+    fake = Fake()
     for sweep in sweeps:
         for db in DBS.values():
             fresh(db, BASE)
@@ -253,12 +342,25 @@ def main():
         env["TZ"] = "UTC"  # the worker container's zone (setMonth in automations-prune)
         env["DATABASE_URL"] = f"postgres://app:app@localhost:5432/{DBS['ts']}"
         env["BULL_PREFIX"] = "wrsts"
+        # Both sides post to the fake server; the real address rides in the query, so the
+        # recorded path shows where TS would have sent it.
+        env["INDEXNOW_ENDPOINT"] = f"{fake.url}?u={INDEXNOW_REAL}"
+        env["FAKE_HTTP"] = fake.url
+        hooks = REDIS_STATE.get(sweep)
+        if hooks:
+            hooks[0]()
         ts = subprocess.run([shutil.which("bun") or "bun", os.path.join(HERE, "ts-run.ts"), sweep], cwd=ROOT, env=env, capture_output=True)
         if ts.returncode:
             raise SystemExit(f"TS {sweep} failed: {ts.stderr.decode()[-2000:]}")
         env["DATABASE_URL"] = f"postgres://app:app@localhost:5432/{DBS['rs']}"
+        ts_redis = hooks[1]() if hooks else None
+        ts_sent = fake.take()
         env["BULL_PREFIX"] = "wrsrs"
+        if hooks:
+            hooks[0]()
         rs = subprocess.run([exe, "once", sweep], env=env, capture_output=True)
+        rs_redis = hooks[1]() if hooks else None
+        rs_sent = fake.take()
         if rs.returncode:
             raise SystemExit(f"Rust {sweep} failed: {rs.stderr.decode()[-2000:]}")
         for side, proc in (("TS", ts), ("Rust", rs)):
@@ -288,9 +390,22 @@ def main():
                 for k in sorted(set(dumps[0]) | set(dumps[1])):
                     if dumps[0].get(k) != dumps[1].get(k):
                         print(f"  {k}: TS {json.dumps(dumps[0].get(k))[:300]} Rust {json.dumps(dumps[1].get(k))[:300]}")
-        ok = same_rows and same_jobs and ts_out == rs_out
+        same_out = True
+        if hooks:
+            same_out = ts_redis == rs_redis
+            changed.append(f"redis {json.dumps(ts_redis)} {'same' if same_out else 'DIFFERENT: ' + json.dumps(rs_redis)}")
+        if sweep in OUTGOING:
+            same_sent = ts_sent == rs_sent
+            same_out = same_out and same_sent
+            changed.append(f"requests {len(ts_sent)} TS / {len(rs_sent)} Rust {'same' if same_sent else 'DIFFERENT'}")
+            if not same_sent:
+                print(f"  TS sent {json.dumps(ts_sent)[:900]}\n  Rust sent {json.dumps(rs_sent)[:900]}")
+            elif ts_sent:
+                print(f"  request: {json.dumps(ts_sent[0])[:600]}")
+        ok = same_rows and same_jobs and same_out and ts_out == rs_out
         failed += 0 if ok else 1
         print(f"{'SAME' if ok else 'DIFF'} {sweep}: result TS {json.dumps(ts_out)} Rust {json.dumps(rs_out)}; rows after: {', '.join(changed)}")
+    fake.close()
     for db in [*DBS.values(), BASE]:
         psql("postgres", f"drop database if exists {db} with (force);")
     sys.exit(1 if failed else 0)
