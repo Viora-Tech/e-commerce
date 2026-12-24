@@ -677,7 +677,7 @@ async function batchChecks(who: Who, anon: Who, orderId: string) {
       results.push({ name: `batch ${mode}: ${label} (${items.length})`, ok: !d, note: d ?? '' })
     }
     // A mixed batch: api-rs answers the ported items and marks the others as fallbacks.
-    const mixed = [{ path: 'orders.tiles' }, { path: 'customers.segments' }, { path: 'orders.list', input: { perPage: 1000 } }]
+    const mixed = [{ path: 'orders.tiles' }, { path: 'automations.templates' }, { path: 'orders.list', input: { perPage: 1000 } }]
     const { ts, rs } = await batchSides(mixed, who, mode)
     const fb = rs.items.map((i) => i.headers?.['x-api-rs'] === 'fallback')
     const same = firstDiff(canon(normMeta(ts.items[0]?.body)), canon(normMeta(rs.items[0]?.body)))
@@ -704,7 +704,7 @@ async function hookChecks(who: Who, phone: Who, orderId: string) {
   const hooked = new RPCHandler(appRouter, { plugins: [new BatchHandlerPlugin()], rootInterceptors: [apiRsInterceptor(env)] })
   const items = [
     { path: 'orders.tiles' },
-    { path: 'customers.segments' }, // not ported: TS
+    { path: 'automations.templates' }, // not ported: TS
     { path: 'orders.list', input: { perPage: 5 } },
     { path: 'customers.list', input: { perPage: 5 } },
     { path: 'orders.list', input: { perPage: 1000 } }, // refused input: Rust falls back
@@ -2069,6 +2069,59 @@ extraSections.report = async (who, storeId, people) => {
   cleanup.push(() => owner`delete from refund where id = ${rf.id}`)
   for (const [label, input] of cases.slice(0, 7)) await compare(`analytics.report ${label} [refund fixture]`, 'analytics.report', input, who)
   for (const p of people.slice(1)) await compare(`analytics.report [${p.label}]`, 'analytics.report', { slug: 'sales-over-time' }, p)
+}
+
+/** customers.segments: no segments, then 22 fixture segments covering every field and op, any/all, odd values. */
+extraSections.segments = async (who, storeId, people) => {
+  await compare('customers.segments none', 'customers.segments', undefined, who)
+  const [bought] = await owner`select v.product_id from order_line l join "order" o on o.id = l.order_id join variant v on v.id = l.variant_id where o.store_id = ${storeId} and o.customer_id is not null and o.status not in ('draft', 'cancelled') limit 1`
+  const cs = await owner`select id, tags, accepts_marketing, gstin, updated_at::text as up from customer where store_id = ${storeId} order by created_at limit 3`
+  const [ct] = await owner`select id, status, customer_id, updated_at::text as up from cart where store_id = ${storeId} order by created_at limit 1`
+  cleanup.push(() =>
+    owner.begin(async (q) => {
+      await q`set local session_replication_role = replica`
+      for (const c of cs) await q`update customer set tags = ${c.tags}, accepts_marketing = ${c.accepts_marketing}, gstin = ${c.gstin}, updated_at = (${c.up}::text)::timestamptz where id = ${c.id}`
+      if (ct) await q`update cart set status = ${ct.status}, customer_id = ${ct.customer_id}, updated_at = (${ct.up}::text)::timestamptz where id = ${ct.id}`
+    }),
+  )
+  await owner`update customer set tags = ${['VIP ', 'demo']}, accepts_marketing = true where id = ${cs[0].id}`
+  await owner`update customer set gstin = ' 06ABCDE1234F1Z5 ' where id = ${cs[1].id}`
+  if (ct) await owner`update cart set status = 'abandoned', customer_id = ${cs[2].id}, updated_at = now() where id = ${ct.id}`
+  const c = (field: string, op: string, value: string) => ({ field, op, value })
+  const segs: [string, unknown][] = [
+    ['Everyone', { match: 'all', conditions: [] }],
+    ['Big spenders', { match: 'all', conditions: [c('spend', 'gte', '500000')] }],
+    ['Spend between', { match: 'all', conditions: [c('spend', 'between', '1000, 20000000')] }],
+    ['Spend open top', { match: 'all', conditions: [c('spend', 'between', '100000')] }],
+    ['Two orders', { match: 'all', conditions: [c('orders', 'eq', '2')] }],
+    ['Haryana or Delhi', { match: 'any', conditions: [c('state', 'eq', ' hr '), c('state', 'eq', 'DL')] }],
+    ['Not MH', { match: 'all', conditions: [c('state', 'neq', 'MH')] }],
+    ['VIP tag', { match: 'all', conditions: [c('tag', 'contains', 'vip')] }],
+    ['Not demo', { match: 'all', conditions: [c('tag', 'neq', 'demo')] }],
+    ['Blank tag', { match: 'all', conditions: [c('tag', 'neq', '  ')] }],
+    ['Recent buyers', { match: 'all', conditions: [c('last_order_days', 'lte', '30')] }],
+    ['Lapsed', { match: 'all', conditions: [c('last_order_days', 'gte', '10.5abc')] }],
+    ['Marketing', { match: 'all', conditions: [c('marketing', 'eq', 'true')] }],
+    ['Business', { match: 'all', conditions: [c('business', 'eq', 'true')] }],
+    ['AOV', { match: 'all', conditions: [c('aov', 'between', '50000,')] }],
+    ['City', { match: 'any', conditions: [c('city', 'contains', 'pur'), c('city', 'eq', 'sonipat')] }],
+    ['New customers', { match: 'all', conditions: [c('customer_days', 'lte', '60')] }],
+    ['First order', { match: 'all', conditions: [c('first_order_days', 'between', '0,40')] }],
+    ['Bought product', { match: 'all', conditions: [c('product', 'eq', ` ${bought?.product_id ?? 'none'} `)] }],
+    ['COD and RTO', { match: 'any', conditions: [c('cod_orders', 'gte', '1'), c('rto_orders', 'gte', '1')] }],
+    ['Abandoned', { match: 'all', conditions: [c('abandoned_cart', 'eq', 'true')] }],
+    ['Odd field and op', { match: 'whatever', conditions: [c('xyz', 'lte', '1e9'), c('spend', 'zz', '1')] }],
+  ]
+  const made: string[] = []
+  for (const [name, rules] of segs) {
+    const [x] = await owner`insert into customer_segment (id, store_id, name, rules) values (gen_random_uuid(), ${storeId}, ${name}, ${owner.json(rules as never)}) returning id`
+    made.push(x.id)
+  }
+  cleanup.push(() => owner`delete from customer_segment where id = any(${made})`)
+  await compare('customers.segments [fixture]', 'customers.segments', undefined, who)
+  await owner`delete from customer_segment where id = any(${made.slice(15)})`
+  await compare('customers.segments no extras [fixture]', 'customers.segments', undefined, who)
+  for (const p of people.slice(1)) await compare(`customers.segments [${p.label}]`, 'customers.segments', undefined, p)
 }
 
 try {
