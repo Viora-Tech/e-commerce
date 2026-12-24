@@ -344,10 +344,11 @@ describe('visibility', () => {
     shipping: payInput.shipping,
   }
 
-  it('posts Visibility V2 with Basic auth and the shopper IP, and reads false', async () => {
+  it('posts Visibility V2 with Basic auth and our server IP, not the shopper IP', async () => {
     const m = mockFetch(json(200, false))
-    const asked = { ...shopper, customer: { ...shopper.customer, ip: '203.0.113.7' } }
-    expect(await new SnapmintProvider(config, m.fetch).checkAvailability(asked)).toBe(false)
+    const asked = { ...shopper, customer: { ...shopper.customer, ip: '198.51.100.9' } }
+    const p = new SnapmintProvider(config, m.fetch, async () => '203.0.113.7')
+    expect(await p.checkAvailability(asked)).toBe(false)
     expect(m.calls[0]?.url).toBe('https://apis.sandbox.snapmint.com/ext/v1/visibility')
     expect(m.calls[0]?.init.method).toBe('POST')
     const headers = (m.calls[0]?.init.headers ?? {}) as Record<string, string>
@@ -365,7 +366,7 @@ describe('visibility', () => {
     })
   })
 
-  it('uses the live ext host and sends no IP header without an IP', async () => {
+  it('uses the live ext host and sends no IP header without a server IP', async () => {
     const m = mockFetch(json(200, true))
     const live = new SnapmintProvider({ ...config, mode: 'live' }, m.fetch)
     expect(await live.checkAvailability(shopper)).toBe(true)

@@ -20,7 +20,6 @@ describe('buildSnapmintVisibility', () => {
       shipping,
     })
     expect(r).toEqual({
-      ip: '203.0.113.7',
       body: {
         mobile: '9876543210',
         firstName: 'Asha Rani',
@@ -45,12 +44,11 @@ describe('buildSnapmintVisibility', () => {
     })
   })
 
-  it('leaves out addresses and the IP it does not have', () => {
+  it('leaves out addresses it does not have', () => {
     const r = buildSnapmintVisibility({
       amountPaise: 5_00_000_00,
       customer: { name: 'Asha', phone: '9876543210', ip: 'unknown' },
     })
-    expect(r?.ip).toBeNull()
     expect(r?.body).toEqual({
       mobile: '9876543210',
       firstName: 'Asha',
