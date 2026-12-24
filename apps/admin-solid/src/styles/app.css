@@ -1,0 +1,27 @@
+/*
+ * The Solid admin's styles: the same Tailwind setup and tokens as apps/admin (globals.css), so
+ * both admins draw from one @theme in @commerce/ui. Only the font faces differ: Next's
+ * next/font is replaced by Fontsource's self-hosted variable fonts (same families, OFL 1.1).
+ */
+@layer theme, base, vendor, components, utilities;
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./shadcn-variants.css";
+@import "../../../../packages/ui/src/styles.css";
+
+@source "../";
+/* Reused admin files carry class strings too (status tones, sidebar motion). */
+@source "../../../admin/src/components/status/tone.ts";
+@source "../../../admin/src/lib/sidebar-motion.ts";
+
+:root {
+  --font-primary: "Plus Jakarta Sans Variable";
+  --font-mono-code: "Geist Mono Variable";
+}
+
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+}
