@@ -16,6 +16,8 @@ import { join } from 'node:path'
 import { createMerchantAuth } from '../../../packages/auth/src/index'
 import { encryptCustomerPhone } from '../../../packages/core/src/customers/phone-crypto'
 import { encryptSecret } from '../../../packages/core/src/secrets'
+import { apiRsEnv, apiRsInterceptor } from '../../admin/src/lib/api-rs/forward'
+import { callViaApiRs } from '../../admin/src/lib/api-rs/call'
 import { createDb } from '../../../packages/db/src/client'
 import { procedureAt } from '../../../packages/api/src/mcp/action-catalogue'
 import { appRouter } from '../../../packages/api/src/routers/_app'
@@ -373,6 +375,7 @@ async function main() {
 
   await customerChecks(ownerWho, storeId)
   await batchChecks(ownerWho, anon, anOrder?.id as string)
+  await hookChecks(ownerWho, phone, anOrder?.id as string)
 
   // The local working DB gets reads only (PARITY_SKIP_WRITES=1); writes run on the copy.
   if (!process.env.PARITY_SKIP_WRITES) await writes(ownerWho, people.find((p) => p.label === 'parity-limited') as Who, storeId)
@@ -533,6 +536,84 @@ async function batchChecks(who: Who, anon: Who, orderId: string) {
   }
 }
 
+/**
+ * End to end through the admin's own pieces (without Next): the route's RPCHandler with
+ * BatchHandlerPlugin, once plain (all TS) and once with the api-rs interceptor turned on for
+ * every ported path; the same batches must give the same answers, and the ported items must
+ * really have come from Rust. Then the server-side call() wrapper against the in-process call.
+ */
+async function hookChecks(who: Who, phone: Who, orderId: string) {
+  const ported = (await (await fetch(`${RS}/api/rpc-ported`)).json()) as string[]
+  const reads = ported.filter((p) => !['orders.addNote', 'orders.setTags'].includes(p))
+  const env = apiRsEnv({ API_RS_URL: RS, API_RS_PATHS: reads.join(',') })
+  const context = (h: Headers) => ({ db, auth, headers: h, notifications: { add: async () => undefined } })
+  const plain = new RPCHandler(appRouter, { plugins: [new BatchHandlerPlugin()] })
+  const hooked = new RPCHandler(appRouter, { plugins: [new BatchHandlerPlugin()], rootInterceptors: [apiRsInterceptor(env)] })
+  const items = [
+    { path: 'orders.tiles' },
+    { path: 'dashboard.summary' }, // not ported: TS
+    { path: 'orders.list', input: { perPage: 5 } },
+    { path: 'customers.list', input: { perPage: 5 } },
+    { path: 'orders.list', input: { perPage: 1000 } }, // refused input: Rust falls back
+    { path: 'products.facets' },
+    { path: 'orders.linePeek', input: { id: orderId } },
+    { path: 'dashboard.todos' },
+  ]
+  for (const [label, as] of [['owner', who], ['phone app', phone]] as const) {
+    for (const mode of ['buffered', 'streaming'] as const) {
+      const body = JSON.stringify(
+        items.map((it) => ({ url: `http://admin.test/api/rpc/${it.path.replaceAll('.', '/')}`, body: it.input === undefined ? {} : { json: it.input } })),
+      )
+      const headers = { ...Object.fromEntries(as.headers), 'content-type': 'application/json', 'x-orpc-batch': mode }
+      const go = async (h: typeof plain) => {
+        const { response } = await h.handle(new Request('http://admin.test/api/rpc/__batch__', { method: 'POST', headers, body }), {
+          prefix: '/api/rpc',
+          context: context(as.headers),
+        })
+        const text = await (response as Response).text()
+        const list: BatchItem[] =
+          mode === 'buffered'
+            ? JSON.parse(text)
+            : text.split('\n\n').filter((b) => b.includes('event: message')).map((b) => JSON.parse(b.split('data: ')[1] ?? 'null'))
+        return { status: (response as Response).status, items: list.sort((a, b) => a.index - b.index) }
+      }
+      const [t, r] = [await go(plain), await go(hooked)]
+      const fromRust = r.items.map((i) => i.headers?.['x-api-rs'] === '1')
+      const strip = (x: { items: BatchItem[] }) => x.items.map(({ headers: _h, ...rest }) => ({ ...rest, body: normMeta(rest.body) }))
+      const d = t.status !== r.status ? `outer ${t.status} vs ${r.status}` : firstDiff(canon(strip(t)), canon(strip(r)))
+      const want = JSON.stringify([true, false, true, true, false, true, true, true])
+      results.push({
+        name: `hook end to end: ${mode} batch of ${items.length} [${label}] same answers, ported ones from Rust`,
+        ok: !d && JSON.stringify(fromRust) === want,
+        note: `${d ?? ''} fromRust=${JSON.stringify(fromRust)}`,
+      })
+    }
+    // A single (not batched) call through the hook.
+    const single = async (h: typeof plain) => {
+      const { response } = await h.handle(
+        new Request('http://admin.test/api/rpc/customers/list', {
+          method: 'POST',
+          headers: { ...Object.fromEntries(as.headers), 'content-type': 'application/json' },
+          body: JSON.stringify({ json: { perPage: 3 } }),
+        }),
+        { prefix: '/api/rpc', context: context(as.headers) },
+      )
+      return { status: (response as Response).status, rust: (response as Response).headers.get('x-api-rs'), body: await (response as Response).json() }
+    }
+    const [t, r] = [await single(plain), await single(hooked)]
+    const d = firstDiff(canon(normMeta(t.body)), canon(normMeta(r.body)))
+    results.push({ name: `hook end to end: single call [${label}]`, ok: !d && t.status === r.status && r.rust === '1', note: `${d ?? ''} x-api-rs=${r.rust}` })
+  }
+  // Server-side call(): api-rs answer deserialised (Dates back as Date) equals the in-process call.
+  for (const [path, input] of [['orders.list', { perPage: 5 }], ['customers.get', { id: (await owner`select id from customer limit 1`)[0]?.id }], ['products.facets', undefined], ['orders.tiles', undefined]] as const) {
+    const proc = procedureAt(appRouter, path) as object
+    const viaRs = await callViaApiRs(appRouter, proc, input, who.headers, env)
+    const inProc = await call(proc, input, { context: context(who.headers), path: path.split('.') } as never)
+    const d = firstDiff(canon(ser(inProc)), canon(ser(viaRs?.output)))
+    results.push({ name: `server call() via api-rs: ${path}`, ok: viaRs !== undefined && !d, note: d ?? (viaRs ? '' : 'fell back') })
+  }
+}
+
 const normMeta = (b: unknown) =>
   b && typeof b === 'object' && 'meta' in b ? { ...(b as object), meta: sortMeta((b as { meta: unknown }).meta) } : b
 
@@ -586,6 +667,7 @@ async function writes(who: Who, limited: Who, storeId: string) {
   await dropActivity(since)
   pushWrite('orders.setTags output', strip(t.body), 'fallback' in r ? r : strip(r.body))
   pushWrite('orders.setTags order row', tRows, rRows)
+  if (process.env.PARITY_DEBUG) console.log(JSON.stringify({ tAct, rAct }, null, 1))
   pushWrite('orders.setTags activity row', tAct, rAct)
 
   // addNote
