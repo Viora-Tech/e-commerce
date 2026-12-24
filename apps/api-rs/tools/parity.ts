@@ -2060,7 +2060,7 @@ extraSections.report = async (who, storeId, people) => {
     ['sales none', { slug: 'sales-over-time', range: { key: '30d', compare: 'none' } }], ['sales year', { slug: 'sales-over-time', range: { key: '30d', compare: 'year' } }],
     ['sales custom', { slug: 'sales-over-time', range: { key: 'custom', from: ist(-25), to: ist(-2) } }],
     ['unknown slug', { slug: 'no-such-report', range: { key: '7d' } }],
-    ['other report (hands back)', { slug: 'fulfilment-time' }],
+    ['other report (hands back)', { slug: 'profit-by-month' }],
     ['blank slug (falls back)', { slug: '  ' }], ['no slug (falls back)', {}], ['bad range (falls back)', { slug: 'sales-over-time', range: { key: 'x' } }],
   ]
   for (const [label, input] of cases) await compare(`analytics.report ${label}`, 'analytics.report', input, who)
@@ -2131,7 +2131,7 @@ extraSections.segments = async (who, storeId, people) => {
  * plan after five runs), so rows tied on the sort column come back in either order. Rows (and
  * chart bars) tied on it are put in key order on both sides before comparing.
  */
-const SORT_COLUMN: Record<string, string> = { 'cod-vs-prepaid': 'orders', 'discount-performance': 'totalSales', 'payments-by-method': 'amount', 'gross-to-net': '-', 'orders-by-status': 'orders', 'orders-by-payment-status': 'orders' }
+const SORT_COLUMN: Record<string, string> = { 'cod-vs-prepaid': 'orders', 'discount-performance': 'totalSales', 'payments-by-method': 'amount', 'gross-to-net': '-', 'orders-by-status': 'orders', 'orders-by-payment-status': 'orders', 'shipping-by-courier': 'shipments', 'rto-by-state': 'rto|shipments', 'rto-by-pincode': 'rto|shipments', 'rto-by-payment': 'rto|shipments', 'refunds-by-reason': 'refunded', 'returns-by-product': 'returned', 'first-time-vs-returning': '-', 'customer-cohorts': '-' }
 function tiesInKeyOrder(slug: string) {
   return (json: unknown) => {
     const j = json as { rows?: { key: string; values: Record<string, unknown> }[]; chart?: { label: string; value: number }[] } | undefined
@@ -2149,12 +2149,12 @@ function tiesInKeyOrder(slug: string) {
     }
     return {
       ...j,
-      rows: col === '-' || 'day' in (j.rows[0]?.values ?? {}) ? j.rows : runs(j.rows, (r) => r.values[col], (r) => r.key),
+      rows: col === '-' || 'day' in (j.rows[0]?.values ?? {}) ? j.rows : runs(j.rows, (r) => col.split('|').map((c) => r.values[c]).join('|'), (r) => r.key),
       chart: col === '-' || !j.chart || 'day' in (j.rows[0]?.values ?? {}) || slug === 'payments-by-method' ? j.chart : runs(j.chart, (c) => c.value, (c) => c.label),
     }
   }
 }
-const RUST_REPORTS = ['sales-over-time', 'sales-by-product', 'sales-by-variant', 'sales-by-vendor', 'sales-by-product-type', 'sales-by-state', 'sales-by-pincode', 'sales-by-payment-method', 'sales-by-channel', 'cod-vs-prepaid', 'discount-performance', 'gross-to-net', 'orders-over-time', 'aov-over-time', 'orders-by-status', 'orders-by-payment-status', 'payments-by-method']
+const RUST_REPORTS = ['sales-over-time', 'sales-by-product', 'sales-by-variant', 'sales-by-vendor', 'sales-by-product-type', 'sales-by-state', 'sales-by-pincode', 'sales-by-payment-method', 'sales-by-channel', 'cod-vs-prepaid', 'discount-performance', 'gross-to-net', 'orders-over-time', 'aov-over-time', 'orders-by-status', 'orders-by-payment-status', 'payments-by-method', 'fulfilment-time', 'shipping-by-courier', 'rto-by-state', 'rto-by-pincode', 'rto-by-payment', 'refunds-by-reason', 'returns-by-product', 'customers-over-time', 'first-time-vs-returning', 'customer-cohorts', 'top-customers']
 extraSections.reportBuilders = async (who, storeId, people) => {
   const ranges: [string, unknown][] = [['30d', { key: '30d' }], ['7d none', { key: '7d', compare: 'none' }], ['90d year', { key: '90d', compare: 'year' }], ['today', { key: 'today' }]]
   const run = async (tag: string, slugs = RUST_REPORTS) => {
@@ -2176,13 +2176,15 @@ extraSections.reportBuilders = async (who, storeId, people) => {
   const ships = await owner.unsafe(`insert into shipment (id, store_id, order_id, provider, waybill, status, tracking) values
     (gen_random_uuid(), $1, $2, 'delhivery', 'PARITYR1', 'rto', null),
     (gen_random_uuid(), $1, $3, 'delhivery', 'PARITYR2', 'delivered', '{"events":[{"status":"delivered","at":"2026-12-20T10:00:00Z"}]}'),
-    (gen_random_uuid(), $1, $4, 'delhivery', 'PARITYR3', 'delivered', null) returning id`, [storeId, ords[1].id, ords[2].id, ords[3].id])
+    (gen_random_uuid(), $1, $4, 'delhivery', 'PARITYR3', 'delivered', null),
+    (gen_random_uuid(), $1, $2, 'rapidshyp', 'PARITYR4', 'in_transit', null),
+    (gen_random_uuid(), $1, $3, 'rapidshyp', 'PARITYR5', 'rto', null) returning id`, [storeId, ords[1].id, ords[2].id, ords[3].id])
   cleanup.push(async () => {
     await owner`delete from shipment where id = any(${ships.map((x) => x.id)})`
     await owner`delete from discount_usage where id = any(${uses.map((x) => x.id)})`
     await owner`delete from discount where id = ${d.id}`
   })
-  await run(' [fixture]', ['sales-by-channel', 'cod-vs-prepaid', 'discount-performance'])
+  await run(' [fixture]', ['sales-by-channel', 'cod-vs-prepaid', 'discount-performance', 'fulfilment-time', 'shipping-by-courier', 'rto-by-state', 'rto-by-pincode', 'rto-by-payment'])
   for (const p of people.slice(1)) await compare(`analytics.report sales-by-product [${p.label}]`, 'analytics.report', { slug: 'sales-by-product' }, p, tiesInKeyOrder('sales-by-product'))
 }
 

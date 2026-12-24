@@ -206,6 +206,7 @@ struct LineFact {
     variant_id: String,
     variant_title: String,
     sku: Option<String>,
+    quantity: i64,
     net_units: i64,
     gross: i64,
 }
@@ -223,6 +224,7 @@ async fn line_facts(ctx: &Ctx<'_>, span: &Span) -> R<Vec<LineFact>> {
             variant_id: uuid_s(r, 5),
             variant_title: r.get(6),
             sku: r.get(7),
+            quantity: int(r, 8),
             net_units: int(r, 9),
             gross: int(r, 10),
         })
@@ -230,12 +232,33 @@ async fn line_facts(ctx: &Ctx<'_>, span: &Span) -> R<Vec<LineFact>> {
 }
 
 struct ShipmentFact {
+    placed_ms: i64,
     payment_method: Option<String>,
+    courier: String,
     status: String,
+    created_ms: i64,
+    delivered_ms: Option<i64>,
+    state: Option<String>,
+    pincode: Option<String>,
+    city: Option<String>,
 }
 
 async fn shipment_facts(ctx: &Ctx<'_>, span: &Span) -> R<Vec<ShipmentFact>> {
-    Ok(query_c(ctx, SHIPMENT_FACTS, &[&span.from, &span.to]).await?.iter().map(|r| ShipmentFact { payment_method: r.get(2), status: r.get(4) }).collect())
+    Ok(query_c(ctx, SHIPMENT_FACTS, &[&span.from, &span.to])
+        .await?
+        .iter()
+        .map(|r| ShipmentFact {
+            placed_ms: r.get::<_, DateTime<Utc>>(1).timestamp_millis(),
+            payment_method: r.get(2),
+            courier: r.get(3),
+            status: r.get(4),
+            created_ms: r.get::<_, DateTime<Utc>>(5).timestamp_millis(),
+            delivered_ms: r.get::<_, Option<DateTime<Utc>>>(6).map(|t| t.timestamp_millis()),
+            state: r.get(7),
+            pincode: r.get(8),
+            city: r.get(9),
+        })
+        .collect())
 }
 
 /// Refunds in the span (`refundFacts`).
@@ -435,6 +458,108 @@ const MANUAL_METHODS: &[&str] = &["upi", "bank_transfer", "cash", "cheque", "sto
 fn manual_method(session: &Option<serde_json::Value>) -> Option<String> {
     let m = session.as_ref()?.as_object()?.get("collected")?.as_object()?.get("method")?.as_str()?;
     MANUAL_METHODS.contains(&m).then(|| m.to_string())
+}
+
+/// `mean`: the JS sum from 0, then divided.
+fn mean(values: impl Iterator<Item = f64>) -> Option<f64> {
+    let (mut sum, mut n) = (0.0, 0usize);
+    for v in values {
+        sum += v;
+        n += 1;
+    }
+    (n > 0).then(|| sum / n as f64)
+}
+
+/// `speed`: hours to dispatch and days to delivery.
+fn speed(group: &[&ShipmentFact]) -> Vals {
+    let dispatch = mean(group.iter().map(|s| (s.created_ms - s.placed_ms) as f64 / 3_600_000.0));
+    let delivery = mean(group.iter().filter_map(|s| s.delivered_ms.map(|d| (d - s.placed_ms) as f64 / 86_400_000.0)));
+    vals(&[("dispatchHours", opt(dispatch)), ("deliveryDays", opt(delivery))])
+}
+
+/// `outcome`: delivered, RTO and in-transit counts.
+fn outcome(group: &[&ShipmentFact]) -> Vals {
+    let delivered = group.iter().filter(|s| s.status == "delivered").count() as i64;
+    let rto = group.iter().filter(|s| s.status == "rto").count() as i64;
+    vals(&[
+        ("shipments", V::I(group.len() as i64)),
+        ("delivered", V::I(delivered)),
+        ("rto", V::I(rto)),
+        ("inTransit", V::I(group.len() as i64 - delivered - rto)),
+        ("rtoRate", opt(ratio(rto as f64, (delivered + rto) as f64))),
+    ])
+}
+
+fn rto_report(ships: &[ShipmentFact], key_of: impl Fn(&ShipmentFact) -> String, label: impl Fn(&ShipmentFact) -> Vals, limit: Option<usize>) -> Data {
+    let all: Vec<&ShipmentFact> = ships.iter().collect();
+    let mut rows: Vec<ReportRow> = group_by(ships, key_of)
+        .into_iter()
+        .map(|(key, g)| {
+            let mut values = label(g[0]);
+            for (k, v) in outcome(&g) {
+                set(&mut values, &k, v);
+            }
+            ReportRow { key, values }
+        })
+        .collect();
+    rows.sort_by(|a, b| {
+        let d = get(&b.values, "rto") - get(&a.values, "rto");
+        let d = if d != 0.0 { d } else { get(&b.values, "shipments") - get(&a.values, "shipments") };
+        d.partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal)
+    });
+    if let Some(n) = limit {
+        rows.truncate(n);
+    }
+    Data { rows, totals: outcome(&all), series: None }
+}
+
+const RETURNED_STOCK: &str = r#"select "variant"."id", "product"."title", "variant"."title", "variant"."sku", "inventory_adjustment"."delta" from "inventory_adjustment" inner join "variant" on "variant"."id" = "inventory_adjustment"."variant_id" inner join "product" on "product"."id" = "variant"."product_id" where ("inventory_adjustment"."reason" = 'returned' and "inventory_adjustment"."created_at" >= $1 and "inventory_adjustment"."created_at" < $2)"#;
+
+/// Every counted order of the store (`buyerOrders`); TS reads the whole history too.
+// rust-api-ok: unbounded on purpose, the customer reports need every counted order (as in TS)
+const BUYER_ORDERS: &str = r#"select "order"."id", "order"."placed_at", (case when "order"."carried_over_paise" is null then "order"."total_paise" else coalesce("order"."total_paise" - round("order"."total_paise"::numeric * "order"."carried_over_paise" / nullif("order"."total_paise", 0))::int, 0) end), "order"."customer_id", "order"."email", "address"."state_code" from "order" left join "address" on "address"."id" = "order"."shipping_address_id" where (("order"."status" <> 'draft' and ("order"."is_test" = false and not ("order"."cart_id" is not null and "order"."checkout_paid_at" is null and "order"."imported_from" is null and coalesce("order"."payment_method", 'manual') not in ('cod', 'manual') and "order"."payment_status" <> 'authorized' and "order"."status" in ('open', 'cancelled')))) and "order"."status" <> 'cancelled' and ("order"."carried_over_paise" is null or "order"."carried_over_paise" < "order"."total_paise"))"#;
+
+struct BuyerOrder {
+    id: String,
+    buyer: String,
+    placed: DateTime<Utc>,
+    placed_ms: i64,
+    total: i64,
+    customer_id: Option<String>,
+    email: Option<String>,
+    state: Option<String>,
+}
+
+async fn buyer_orders(ctx: &Ctx<'_>) -> R<Vec<BuyerOrder>> {
+    let mut out = vec![];
+    for r in query_c(ctx, BUYER_ORDERS, &[]).await?.iter() {
+        let Some(placed) = r.get::<_, Option<DateTime<Utc>>>(1) else {
+            return Err(super::Out::Fallback("counted order without placed_at".into()));
+        };
+        let id = uuid_s(r, 0);
+        let customer_id = opt_uuid_s(r, 3);
+        let email: Option<String> = r.get(4);
+        let buyer = customer_id.clone().or_else(|| email.as_deref().map(|e| js_trim(e).to_lowercase())).unwrap_or_else(|| id.clone());
+        out.push(BuyerOrder { id, buyer, placed, placed_ms: placed.timestamp_millis(), total: int(r, 2), customer_id, email, state: r.get(5) });
+    }
+    out.sort_by_key(|o| o.placed_ms);
+    Ok(out)
+}
+
+fn first_orders(history: &[BuyerOrder]) -> HashMap<&str, &BuyerOrder> {
+    let mut out = HashMap::new();
+    for o in history {
+        out.entry(o.buyer.as_str()).or_insert(o);
+    }
+    out
+}
+
+fn in_span(span: &Span, o: &BuyerOrder) -> bool {
+    o.placed_ms >= span.from.timestamp_millis() && o.placed_ms < span.to.timestamp_millis()
+}
+
+fn opt_uuid_s(row: &Row, i: usize) -> Option<String> {
+    row.get::<_, Option<uuid::Uuid>>(i).map(|u| u.to_string())
 }
 
 fn refunds_of(rows: &[Row]) -> Vec<(DateTime<Utc>, i64)> {
@@ -675,6 +800,277 @@ pub(super) async fn build(ctx: &Ctx<'_>, slug: &str, span: &Span) -> R<Option<Da
                 rows,
                 totals: vals(&[("payments", V::I(facts.len() as i64)), ("amount", V::I(total))]),
                 series: Some(span.days.iter().zip(daily).map(|(d, v)| (d.clone(), v)).collect()),
+            }
+        }
+        "fulfilment-time" => {
+            let all = order_facts(ctx, span).await?;
+            let orders: Vec<&OrderFact> = all.iter().filter(|o| !o.cancelled).collect();
+            let ships = shipment_facts(ctx, span).await?;
+            let day_of_ms = |ms: i64| super::dashboard::iso_day(DateTime::<Utc>::from_timestamp_millis(ms).unwrap_or_default());
+            let mut orders_by_day: HashMap<String, i64> = HashMap::new();
+            for o in &orders {
+                let Some(at) = o.placed_at else { return Err(super::Out::Fallback("order without placed_at".into())) };
+                *orders_by_day.entry(super::dashboard::iso_day(at)).or_default() += 1;
+            }
+            let mut ships_by_day: HashMap<String, Vec<&ShipmentFact>> = HashMap::new();
+            for x in &ships {
+                ships_by_day.entry(day_of_ms(x.placed_ms)).or_default().push(x);
+            }
+            let rows = span
+                .days
+                .iter()
+                .map(|d| {
+                    let mine: &[&ShipmentFact] = ships_by_day.get(d).map(|v| v.as_slice()).unwrap_or(&[]);
+                    let mut values = vals(&[
+                        ("day", V::S(d.clone())),
+                        ("orders", V::I(orders_by_day.get(d).copied().unwrap_or(0))),
+                        ("shipments", V::I(mine.len() as i64)),
+                        ("delivered", V::I(mine.iter().filter(|s| s.status == "delivered").count() as i64)),
+                    ]);
+                    values.extend(speed(mine));
+                    ReportRow { key: d.clone(), values }
+                })
+                .collect();
+            let all_ships: Vec<&ShipmentFact> = ships.iter().collect();
+            let mut totals = vals(&[
+                ("orders", V::I(orders.len() as i64)),
+                ("shipments", V::I(ships.len() as i64)),
+                ("delivered", V::I(ships.iter().filter(|s| s.status == "delivered").count() as i64)),
+            ]);
+            totals.extend(speed(&all_ships));
+            Data { rows, totals, series: None }
+        }
+        "shipping-by-courier" => {
+            let ships = shipment_facts(ctx, span).await?;
+            let row = |g: &[&ShipmentFact]| {
+                let mut v = outcome(g);
+                v.extend(speed(g));
+                v
+            };
+            let mut rows: Vec<ReportRow> = group_by(&ships, |x| x.courier.clone())
+                .into_iter()
+                .map(|(key, g)| {
+                    let mut values = vals(&[("courier", V::S(key.clone()))]);
+                    values.extend(row(&g));
+                    ReportRow { key, values }
+                })
+                .collect();
+            by_desc(&mut rows, "shipments");
+            let all: Vec<&ShipmentFact> = ships.iter().collect();
+            Data { rows, totals: row(&all), series: None }
+        }
+        "rto-by-state" => rto_report(&shipment_facts(ctx, span).await?, |x| x.state.clone().unwrap_or_default(), |x| vals(&[("state", s(&x.state))]), None),
+        "rto-by-pincode" => rto_report(
+            &shipment_facts(ctx, span).await?,
+            |x| x.pincode.clone().unwrap_or_default(),
+            |x| vals(&[("pincode", s(&x.pincode)), ("city", s(&x.city)), ("state", s(&x.state))]),
+            Some(200),
+        ),
+        "rto-by-payment" => rto_report(&shipment_facts(ctx, span).await?, |x| x.payment_method.clone().unwrap_or_default(), |x| vals(&[("method", s(&x.payment_method))]), None),
+        "refunds-by-reason" => {
+            struct F {
+                order_id: String,
+                amount: i64,
+                reason: Option<String>,
+            }
+            let refunds: Vec<F> = query_c(ctx, REFUND_FACTS, &[&span.from, &span.to]).await?.iter().map(|r| F { order_id: uuid_s(r, 0), amount: int(r, 2), reason: r.get(3) }).collect();
+            let total: i64 = refunds.iter().map(|r| r.amount).sum();
+            let mut rows: Vec<ReportRow> = group_by(&refunds, |r| r.reason.as_deref().map(|x| js_trim(x).to_lowercase()).unwrap_or_default())
+                .into_iter()
+                .map(|(key, g)| ReportRow {
+                    key,
+                    values: vals(&[
+                        ("reason", s(&trimmed(&g[0].reason))),
+                        ("refunds", V::I(g.len() as i64)),
+                        ("orders", V::I(distinct(g.iter().map(|r| r.order_id.clone())))),
+                        ("refunded", V::I(g.iter().map(|r| r.amount).sum())),
+                    ]),
+                })
+                .collect();
+            with_share(&mut rows, "refunded", total as f64);
+            by_desc(&mut rows, "refunded");
+            let totals = vals(&[
+                ("refunds", V::I(refunds.len() as i64)),
+                ("orders", V::I(distinct(refunds.iter().map(|r| r.order_id.clone())))),
+                ("refunded", V::I(total)),
+                ("share", if refunds.is_empty() { V::Null } else { V::I(1) }),
+            ]);
+            Data { rows, totals, series: None }
+        }
+        "returns-by-product" => {
+            struct A {
+                variant_id: String,
+                title: String,
+                variant_title: String,
+                sku: Option<String>,
+                delta: i64,
+            }
+            let returned: Vec<A> = query_c(ctx, RETURNED_STOCK, &[&span.from, &span.to])
+                .await?
+                .iter()
+                .map(|r| A { variant_id: uuid_s(r, 0), title: r.get(1), variant_title: r.get(2), sku: r.get(3), delta: int(r, 4) })
+                .collect();
+            let lines = line_facts(ctx, span).await?;
+            let mut sold: HashMap<&str, i64> = HashMap::new();
+            for l in &lines {
+                *sold.entry(l.variant_id.as_str()).or_default() += l.quantity;
+            }
+            let mut rows: Vec<ReportRow> = group_by(&returned, |r| r.variant_id.clone())
+                .into_iter()
+                .map(|(key, g)| {
+                    let units: i64 = g.iter().map(|r| r.delta.max(0)).sum();
+                    let sold_n = sold.get(key.as_str()).copied().unwrap_or(0);
+                    ReportRow {
+                        values: vals(&[
+                            ("variant", V::S(variant_label(&g[0].title, &g[0].variant_title))),
+                            ("sku", s(&g[0].sku)),
+                            ("returned", V::I(units)),
+                            ("sold", V::I(sold_n)),
+                            ("returnRate", opt(ratio(units as f64, sold_n as f64))),
+                        ]),
+                        key,
+                    }
+                })
+                .collect();
+            by_desc(&mut rows, "returned");
+            let units: i64 = returned.iter().map(|r| r.delta.max(0)).sum();
+            let sold_total: i64 = lines.iter().map(|l| l.quantity).sum();
+            Data { rows, totals: vals(&[("returned", V::I(units)), ("sold", V::I(sold_total)), ("returnRate", opt(ratio(units as f64, sold_total as f64)))]), series: None }
+        }
+        "customers-over-time" => {
+            let history = buyer_orders(ctx).await?;
+            let first = first_orders(&history);
+            let orders: Vec<&BuyerOrder> = history.iter().filter(|o| in_span(span, o)).collect();
+            let is_new = |o: &BuyerOrder| first.get(o.buyer.as_str()).is_some_and(|f| f.id == o.id);
+            let tally = |g: &[&BuyerOrder]| {
+                let buyers = distinct(g.iter().map(|o| o.buyer.clone()));
+                let fresh = distinct(g.iter().filter(|o| is_new(o)).map(|o| o.buyer.clone()));
+                vals(&[("customers", V::I(buyers)), ("newCustomers", V::I(fresh)), ("returningCustomers", V::I(buyers - fresh)), ("orders", V::I(g.len() as i64))])
+            };
+            let mut by_day: HashMap<String, Vec<&BuyerOrder>> = HashMap::new();
+            for o in &orders {
+                by_day.entry(super::dashboard::iso_day(o.placed)).or_default().push(o);
+            }
+            let rows = span
+                .days
+                .iter()
+                .map(|d| {
+                    let mut values = vals(&[("day", V::S(d.clone()))]);
+                    values.extend(tally(by_day.get(d).map(|v| v.as_slice()).unwrap_or(&[])));
+                    ReportRow { key: d.clone(), values }
+                })
+                .collect();
+            Data { rows, totals: tally(&orders), series: None }
+        }
+        "first-time-vs-returning" => {
+            let history = buyer_orders(ctx).await?;
+            let first = first_orders(&history);
+            let orders: Vec<&BuyerOrder> = history.iter().filter(|o| in_span(span, o)).collect();
+            let total: i64 = orders.iter().map(|o| o.total).sum();
+            let mut rows: Vec<ReportRow> = group_by(&orders, |o| if first.get(o.buyer.as_str()).is_some_and(|f| f.id == o.id) { "new".to_string() } else { "returning".to_string() })
+                .into_iter()
+                .map(|(key, g)| {
+                    let sales: i64 = g.iter().map(|o| o.total).sum();
+                    ReportRow {
+                        values: vals(&[
+                            ("segment", V::S(key.clone())),
+                            ("customers", V::I(distinct(g.iter().map(|o| o.buyer.clone())))),
+                            ("orders", V::I(g.len() as i64)),
+                            ("totalSales", V::I(sales)),
+                            ("aov", jsn(round(sales as f64 / g.len() as f64))),
+                        ]),
+                        key,
+                    }
+                })
+                .collect();
+            rows.sort_by(|a, b| a.key.cmp(&b.key));
+            with_share(&mut rows, "totalSales", total as f64);
+            let n = orders.len();
+            let totals = vals(&[
+                ("customers", V::I(distinct(orders.iter().map(|o| o.buyer.clone())))),
+                ("orders", V::I(n as i64)),
+                ("totalSales", V::I(total)),
+                ("aov", if n > 0 { jsn(round(total as f64 / n as f64)) } else { V::Null }),
+                ("share", if n > 0 { V::I(1) } else { V::Null }),
+            ]);
+            Data { rows, totals, series: None }
+        }
+        "customer-cohorts" => {
+            let history = buyer_orders(ctx).await?;
+            // `[...firstOrders(history).values()]`: Map order is first-insert order = history order.
+            let mut seen = std::collections::HashSet::new();
+            let first: Vec<&BuyerOrder> = history.iter().filter(|o| seen.insert(o.buyer.as_str())).filter(|o| in_span(span, o)).collect();
+            let mut by_buyer: HashMap<&str, Vec<&BuyerOrder>> = HashMap::new();
+            for o in &history {
+                by_buyer.entry(o.buyer.as_str()).or_default().push(o);
+            }
+            let tally = |buyers: &[&BuyerOrder]| {
+                let lifetime: Vec<&BuyerOrder> = buyers.iter().flat_map(|b| by_buyer.get(b.buyer.as_str()).cloned().unwrap_or_default()).collect();
+                let repeat = buyers.iter().filter(|b| by_buyer.get(b.buyer.as_str()).map_or(0, |v| v.len()) > 1).count();
+                let sales: i64 = lifetime.iter().map(|o| o.total).sum();
+                let n = buyers.len();
+                vals(&[
+                    ("customers", V::I(n as i64)),
+                    ("repeatCustomers", V::I(repeat as i64)),
+                    ("repeatRate", opt(ratio(repeat as f64, n as f64))),
+                    ("orders", V::I(lifetime.len() as i64)),
+                    ("lifetimeSales", V::I(sales)),
+                    ("salesPerCustomer", if n > 0 { jsn(round(sales as f64 / n as f64)) } else { V::Null }),
+                ])
+            };
+            let rows = group_by(&first, |o| super::dashboard::iso_day(o.placed)[..7].to_string())
+                .into_iter()
+                .map(|(month, g)| {
+                    let g: Vec<&BuyerOrder> = g.into_iter().copied().collect();
+                    let mut values = vals(&[("cohort", V::S(month.clone()))]);
+                    values.extend(tally(&g));
+                    ReportRow { key: month, values }
+                })
+                .collect();
+            Data { rows, totals: tally(&first), series: None }
+        }
+        "top-customers" => {
+            let history = buyer_orders(ctx).await?;
+            let orders: Vec<&BuyerOrder> = history.iter().filter(|o| in_span(span, o)).collect();
+            let ids: Vec<uuid::Uuid> = {
+                let mut seen = std::collections::HashSet::new();
+                orders.iter().filter_map(|o| o.customer_id.as_deref()).filter(|c| seen.insert(*c)).filter_map(|c| c.parse().ok()).collect()
+            };
+            let mut names: HashMap<String, (Option<String>, Option<String>)> = HashMap::new();
+            if !ids.is_empty() {
+                // rust-api-ok: bounded by the ids of this span's buyers
+                for r in query_c(ctx, r#"select "id", "name", "email" from "customer" where "customer"."id" = any($1)"#, &[&ids]).await?.iter() {
+                    names.insert(uuid_s(r, 0), (r.get(1), r.get(2)));
+                }
+            }
+            let mut rows: Vec<ReportRow> = group_by(&orders, |o| o.buyer.clone())
+                .into_iter()
+                .map(|(key, g)| {
+                    let last = g[g.len() - 1];
+                    let known = last.customer_id.as_ref().and_then(|c| names.get(c));
+                    let sales: i64 = g.iter().map(|o| o.total).sum();
+                    ReportRow {
+                        values: vals(&[
+                            ("customer", known.map(|k| s(&k.0)).unwrap_or(V::Null)),
+                            ("email", s(&known.and_then(|k| k.1.clone()).or_else(|| last.email.clone()))),
+                            ("state", s(&last.state)),
+                            ("orders", V::I(g.len() as i64)),
+                            ("totalSales", V::I(sales)),
+                            ("aov", jsn(round(sales as f64 / g.len() as f64))),
+                            ("lastOrder", V::S(super::dashboard::iso_day(last.placed))),
+                        ]),
+                        key,
+                    }
+                })
+                .collect();
+            by_desc(&mut rows, "totalSales");
+            rows.truncate(100);
+            let total: i64 = orders.iter().map(|o| o.total).sum();
+            let n = orders.len();
+            Data {
+                rows,
+                totals: vals(&[("orders", V::I(n as i64)), ("totalSales", V::I(total)), ("aov", if n > 0 { jsn(round(total as f64 / n as f64)) } else { V::Null })]),
+                series: None,
             }
         }
         _ => return Ok(None),
