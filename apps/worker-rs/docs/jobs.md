@@ -43,7 +43,7 @@ Riskiest (money, order state, customer messages):
 | 3 | unpaid-order-expiry | 1 min | med | high (money, cancels) | C | TS |
 | 4 | preorder-balance | 1 min | low | high | C | TS |
 | 5 | store-credit-expiry | 1 h | low | high (customer ledger) | A | **Rust ✅** |
-| 6 | emails-stopped | 1 h | low | med | B | TS |
+| 6 | emails-stopped | 1 h | low | med | B | **Rust ✅** (SES from Rust, no template) |
 | 7 | payment-fees | 30 min | low | med | C | TS |
 | 8 | courier-charges | 1 h | low | med | C | TS |
 | 9 | refund-sync | 24 h | low | high | C | TS |
@@ -51,19 +51,19 @@ Riskiest (money, order state, customer messages):
 | 11 | domain-certificate | 1 min | low | high | E | TS (keep) |
 | 12 | sender-email-verify | 5 min | low | med | E | TS |
 | 13 | marketing-tick | 30 s | med | high | B | TS |
-| 14 | automations-tick | 30 s | low | med | A (engine) | TS |
+| 14 | automations-tick | 30 s | low | med | A (engine) | TS (not started: needs the workflow engine, growth sweep and run start ported together) |
 | 15 | import-snapshot-cleanup | 1 h | low | low | A/D | TS |
 | 16 | review-requests | 10 min | low | med | B (enqueue only) | TS |
 | 17 | review-summaries | 15 min | med | low | D (AI) | TS |
-| 18 | cart-suggestions | 15 min | low | low | A (enqueue) | TS |
-| 19 | affiliate-commissions | 1 h | low | high (payouts, TDS) | A | TS |
+| 18 | cart-suggestions | 15 min | low | low | A (enqueue) | TS (not started: AI cost estimate and allowance logic decides what is enqueued) |
+| 19 | affiliate-commissions | 1 h | low | high (payouts, TDS) | A | **Rust ✅** (16-commission fixture: approve, TDS, reversals, clawback, outbox) |
 | 20 | loyalty-points | 1 h | low | high | B | TS |
 | 21 | member-daily-summary | 10 min | low | med | B | TS |
 | 22 | inbox-chat-emails | 2 min | low | med | B | TS |
 | 23 | member-reports | 10 min | med | low | B | TS |
-| 24 | home-cards | 1 h | med | low | A | TS |
-| 25 | search-console-sweep | 1 h | low | low | A (enqueue) | TS |
-| 26 | social-due-posts | 1 min | low | med | A (enqueue) | TS |
+| 24 | home-cards | 1 h | med | low | A | TS (not started: shares many SQL pieces with analytics; port with them) |
+| 25 | search-console-sweep | 1 h | low | low | A (enqueue) | **Rust ✅** (only enqueues; Google is called by the TS app job) |
+| 26 | social-due-posts | 1 min | low | med | A (enqueue) | **Rust ✅** (claims targets, rolls up posts, enqueues publish; Meta is called by the TS app job) |
 | 27 | social-routines | 15 min | low | low | A/D | TS |
 | 28 | seo-weekly-email | 10 min | low | low | B | TS |
 | 29 | indexnow | 5 min, production only | low | low | C | **Rust ✅** |
@@ -87,7 +87,7 @@ with the port: what each ported job does is written at the top of its Rust file 
 
 | name | queue | weight | risk | class | status |
 |---|---|---|---|---|---|
-| heartbeat | `{system}-heartbeat` (every 60 s) | low | low | A | TS |
+| heartbeat | `{system}-heartbeat` (every 60 s) | low | low | A | **Rust ✅** (`heartbeat` in `RUST_WORKER_JOBS`: TS keeps the scheduler, stops consuming) |
 | outbox-relay | `{outbox}-relay` (every 5 s + nudges) | low | high (fan-out of every side effect) | A (router) | TS |
 | notifications | `{notifications}-send` | low/med | high | B | TS (keep) |
 | app-events | `{apps}-events` | varies | high | C (plugin host) | TS (keep) |
@@ -127,8 +127,18 @@ DB work and calls a small TS render step for the email HTML/text (a local HTTP e
 Bun child process that runs `renderEmail` with the same data), then sends the request itself.
 Reasons: there are dozens of composers and shared blocks plus per-store saved designs; a Rust copy
 would drift from the admin previews the owner checks; and rendering is not where the memory goes.
-Parity for these jobs would compare the exact SES/Graph request bodies against fake HTTP servers.
-None is ported yet, so this has not been built.
+Parity for these jobs compares the exact SES/Graph request bodies against fake HTTP servers.
+
+**Built (24 Dec):** `render/render.ts` is the render step: a Bun child process of worker-rs
+(`src/render.rs`), JSON lines on stdin/stdout. `email` applies the store's brand and saved design
+exactly like `withEmailBrand`/`withEmailDesigns` and runs `renderEmail`; `whatsapp` returns
+`buildPayload`; `switchable` lists the messages a merchant can switch off. Env `RENDER_CMD` (bun),
+`RENDER_SCRIPT`. `src/deliver.rs` is `deliverMessageTo` in Rust: switched-off check, suppression list
+(login codes still go), `chooseSender` From/Reply-To, SES v2 SendEmail signed with SigV4 in Rust
+(`src/ses.rs`, key order as the AWS SDK writes it), one `notification` row. Parity: 7 cases, exact
+SES bodies including the full React Email HTML, all same. Only the platform sender is ported: a
+store with its own channels (own SES, WhatsApp) makes the Rust path refuse with an error, so jobs
+for those stores stay on TS until those channels are ported. `worker-rs deliver` runs one case.
 
 ## Migrations
 

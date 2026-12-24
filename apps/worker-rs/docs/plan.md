@@ -30,8 +30,12 @@ Queue-level moves for the other queues (notifications etc.) are not built. The i
 - `src/db.rs`: deadpool + tokio-postgres pool and `with_store` (a transaction with
   `set_config('app.store_id', ..)` for RLS). It is the same pattern as `apps/storefront-rs`;
   move both into one shared crate later.
-- `src/jobs/`: 8 sweeps ported (see [jobs.md](jobs.md)).
-- `src/main.rs`: `worker-rs list | once <sweep> | test-queue <queue> | run`.
+- `src/jobs/`: 12 sweeps and the heartbeat queue ported (see [jobs.md](jobs.md)).
+- `src/ses.rs`, `src/render.rs`, `src/deliver.rs`, `render/render.ts`: message sending (SES with
+  SigV4, the TS render step, `deliverMessageTo`); see jobs.md "Message rendering".
+- Stalled jobs: a job whose `defa` (deferred failure) the stalled checker set is failed without
+  running, as BullMQ does.
+- `src/main.rs`: `worker-rs list | once <sweep> | deliver <store> <template> <case> | test-queue <queue> | run`.
   Env: `REDIS_URL`, `BULL_PREFIX`, `DATABASE_URL`, `POOL`, `RUST_WORKER_JOBS`.
 
 ## Tests
@@ -40,26 +44,32 @@ Queue-level moves for the other queues (notifications etc.) are not built. The i
 - `bun apps/worker-rs/tools/queue-harness.ts <worker-rs.exe>`: the same 10 jobs (plain, retries,
   exponential failure, unrecoverable, delayed, own keep settings, custom id, `every` scheduler, cron
   scheduler) run through a TS bullmq Worker and through Rust under a test prefix. The final job hashes
-  are compared with times masked. Result: identical.
+  are compared with times masked. Result: identical. Also stalled-job recovery (a worker that dies
+  mid-job, maxStalledCount 1 and 0): identical.
 - `python apps/worker-rs/tools/parity/run.py <worker-rs.exe> [sweep ...]`: builds a fixture DB from
   the migrated template `commerce_test_core`, clones it twice, runs the TS sweep on one copy and the
   Rust sweep on the other, and compares every touched table, the result object, the jobs added to
   Dragonfly (test prefixes), the Redis keys, and the outgoing HTTP requests (a fake server; the real
-  address is never called). It drops its databases at the end. Result on 24 Dec: 8 of 8 same.
+  address is never called; SES requests have their SigV4 signature checked). It drops its databases
+  at the end. Result on 24 Dec evening: 19 of 19 same (12 sweeps + 7 message deliveries).
 
-- End to end (24 Dec, by hand): `worker-rs run` with `BULL_PREFIX=wrse2e RUST_WORKER_JOBS=api-activity-prune`
-  on a throwaway copy of the test DB. A BullMQ scheduler (`upsertJobScheduler`, every 1.5 s, as
-  `scheduleSweeps` makes it) on `{system}-sweeps-rs` ran twice in Rust and completed; a job not on the
-  list answered `{unknown:1}`. Not scripted yet.
+- `bun apps/worker-rs/tools/e2e.ts <worker-rs.exe>`: the TS `scheduleSweeps` puts schedulers on
+  `{system}-sweeps-rs`, `worker-rs run` runs them, a job not on the list answers `{unknown:1}`, the
+  shared queue is untouched, and the heartbeat job hash from Rust equals the one from TS. Passes.
 
 Build with a small PC: `cargo build -j 2` and your own `CARGO_TARGET_DIR`.
 
 ## Next, in order
 
-1. Script the end-to-end `run` test, and add a stalled-job test to the queue harness.
-2. More class A: heartbeat, cart-suggestions / search-console-sweep / social-due-posts (lister +
-   enqueue), home-cards, affiliate-commissions (money + outbox, port carefully), automations-tick.
-3. One class B job with the TS render step (emails-stopped or inbox-whatsapp-send), compared on
-   the exact SES/Graph request bodies through fake servers.
-4. Class C polls (payment-fees, courier-charges, refund-sync, fx-rates) against fake gateways.
-5. Deploy: a Rust image and a compose service, only when the owner asks. Not done.
+Done on 24 Dec: steps 1-3 of the old list (e2e script, stalled test, heartbeat, search-console,
+social-due, affiliate-commissions, emails-stopped, render step + delivery).
+
+1. First templated job in Rust on top of `deliver.rs`: review-requests or loyalty-points emails
+   (small DB part), then order notifications (`buildTemplateData` is ~700 lines: big).
+2. WhatsApp channel and a store's own SES channel in `deliver.rs` (render step already returns the
+   Graph payload), with a fake Graph server in parity.
+3. home-cards, cart-suggestions, automations-tick (see the reasons in jobs.md).
+4. Class C polls (payment-fees, courier-charges, refund-sync, fx-rates, shipping-tracker) against
+   fake gateways. Then outbox-relay and rollouts-tick.
+5. Deploy: a Rust image (it also needs bun + the repo for the render step) and a compose service,
+   only when the owner asks. Not done.
