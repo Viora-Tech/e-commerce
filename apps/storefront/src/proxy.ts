@@ -86,6 +86,8 @@ import {
   readPreview,
   storefrontLock,
 } from './lib/storefront-gate'
+import { rustPath, wantsRust } from './lib/storefront-rs/route'
+import { rustEnv, rustResting } from './lib/storefront-rs/state'
 
 /*
  * The storefront's proxy: every request's store, market and route. The host lookups and the
@@ -414,9 +416,28 @@ async function routeRequest(
       handedBack,
       resting: honoResting(),
     })
+  // The SEO files, Shopify's JSON and the feeds from the Rust server (`lib/storefront-rs`), only
+  // while `STOREFRONT_RS_URL` is set and only in the primary market; Next answers on failure.
+  const rustUrl = rustEnv().url
+  const rust =
+    rustUrl !== null &&
+    !locked &&
+    !plain &&
+    !hono &&
+    wantsRust({
+      serviceUrl: rustUrl,
+      method: request.method,
+      pathname: pick.pathname,
+      searchParams: request.nextUrl.searchParams,
+      rsc: request.headers.has('rsc'),
+      personal: Boolean(preview) || posted !== null || referred,
+      primaryMarket: pick.market.isPrimary && !pick.prefix,
+      handedBack,
+      resting: rustResting(),
+    })
   // A shed request that is not a plain HTML page (whose route can serve the cached parts and
-  // answers a miss itself) or a Hono product page (another service) gets the busy page now.
-  if (shed && !plain && !hono) return busyResponse(request.method)
+  // answers a miss itself), a Hono product page or a Rust file (other services) gets the busy page now.
+  if (shed && !plain && !hono && !rust) return busyResponse(request.method)
   // Right after a sale, a shared page's copy from before it, while the new one is drawn
   // (`lib/page-copies.ts`). With none to show, this view draws the current one.
   let earlier: string | null = null
@@ -430,7 +451,7 @@ async function routeRequest(
       sectionRendering:
         request.nextUrl.searchParams.has('section_id') ||
         request.nextUrl.searchParams.has('sections'),
-      otherService: hono,
+      otherService: hono || rust,
     }) &&
     request.headers.get('user-agent') !== WARM_USER_AGENT
   ) {
@@ -455,8 +476,10 @@ async function routeRequest(
       ? plainPath(storeId, pick.pathname)
       : hono
         ? honoPath(storeId, pick.pathname)
-        : route.path
-  if (!locked) toSectionRendering(url, headers, storeId, request.method, pick.pathname)
+        : rust
+          ? rustPath(storeId, pick.pathname)
+          : route.path
+  if (!locked && !rust) toSectionRendering(url, headers, storeId, request.method, pick.pathname)
   const response = NextResponse.rewrite(url, { request: { headers } })
   return finishPageResponse(response, {
     request,

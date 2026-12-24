@@ -1,0 +1,94 @@
+import { FEED_FILES } from '@/data/product-feed'
+import { SEO_FILES } from '@/data/seo'
+import { HONO_PREFIX } from '../routing'
+
+/**
+ * Which requests the proxy sends to the Rust storefront server (`apps/storefront-rs`), and whether
+ * its answer can go to the shopper. Pure; `proxy.ts` asks once per request and the forward route
+ * (`app/-x/[storeId]/rs/[...path]/route.ts`) judges the answer.
+ *
+ * Side by side with Next, like the Hono product page (`lib/hono-island`): only the SEO files,
+ * Shopify's JSON and the product feeds, only while `STOREFRONT_RS_URL` is set, only the store's
+ * primary market without a prefix, and anything Rust cannot answer well (an error, a timeout, a
+ * 404, an unexpected status) is answered by Next's own route through the signed hand-back.
+ */
+
+/** What the Rust server answers in `x-storefront-render`; the forward route sets `next` on fallback. */
+export const RUST_RENDER = 'rust'
+export const NEXT_RENDER = 'next'
+
+/** Why Next answered a request meant for Rust (on the fallback answer, next to `x-storefront-render`). */
+export const RUST_FALLBACK_HEADER = 'x-rust-fallback'
+
+/** Shopify's JSON paths Rust answers (not `.md` or `/collections/<h>.json`: Rust has no copy yet). */
+const RUST_JSON = [
+  /^\/products\.json$/,
+  /^\/collections\.json$/,
+  /^\/collections\/[^/]+\/products\.json$/,
+  /^\/products\/[^/]+\.(json|js)$/,
+  /^\/recommendations\/products\.json$/,
+]
+
+/** The paths Rust answers. */
+export function isRustPath(pathname: string): boolean {
+  if ((SEO_FILES as readonly string[]).includes(pathname)) return true
+  if ((FEED_FILES as readonly string[]).includes(pathname)) return true
+  return RUST_JSON.some((p) => p.test(pathname))
+}
+
+export type RustRouteInput = {
+  /** `STOREFRONT_RS_URL`; unset turns Rust off everywhere. */
+  serviceUrl: string | null
+  method: string
+  pathname: string
+  searchParams: URLSearchParams
+  /** A client-side navigation's payload (`RSC: 1`): only Next can answer it. */
+  rsc: boolean
+  /** A theme preview, the password page, a form result or a referral landing. */
+  personal: boolean
+  /** The store's primary market, with no market prefix in the URL: the only one Rust prices. */
+  primaryMarket: boolean
+  /** This request was handed back to Next (`PLAIN_SKIP_HEADER` verified). */
+  handedBack: boolean
+  /** The breaker is open after repeated failures. */
+  resting: boolean
+}
+
+/** Whether this request goes to the Rust server. */
+export function wantsRust(input: RustRouteInput): boolean {
+  if (!input.serviceUrl || input.handedBack || input.resting) return false
+  if (input.method !== 'GET' && input.method !== 'HEAD') return false
+  if (input.rsc || input.personal || !input.primaryMarket) return false
+  // A section rendering request is a theme section, never one of these files.
+  if (input.searchParams.has('section_id') || input.searchParams.has('sections')) return false
+  return isRustPath(input.pathname)
+}
+
+/** The internal path the proxy rewrites a Rust request to (under the Hono prefix: never public). */
+export function rustPath(storeId: string, pathname: string): string {
+  return `${HONO_PREFIX}/${storeId}/rs${pathname}`
+}
+
+/** What came back from Rust, as far as the fallback decision needs it. */
+export type RustAnswer =
+  | { status: number; render: string | null }
+  | { error: 'timeout' | 'unreachable' }
+
+/** Use Rust's answer, or why Next answers instead (sent as `x-rust-fallback`). */
+export type RustVerdict = { use: true } | { use: false; reason: string; failure: boolean }
+
+/**
+ * Rust's answer goes to the shopper when it says it drew it (`x-storefront-render: rust`) and the
+ * status is 2xx or a redirect. A 404 falls back without counting as a failure: Rust also says
+ * 404 for a path it does not know, and Next's own route has the final word on what is missing.
+ * Errors, timeouts and anything else count toward the breaker.
+ */
+export function rustVerdict(answer: RustAnswer): RustVerdict {
+  if ('error' in answer) return { use: false, reason: answer.error, failure: true }
+  if (answer.status === 404) return { use: false, reason: 'not-found', failure: false }
+  if (answer.status < 200 || answer.status >= 400) {
+    return { use: false, reason: `status-${answer.status}`, failure: true }
+  }
+  if (answer.render !== RUST_RENDER) return { use: false, reason: 'not-rust', failure: true }
+  return { use: true }
+}

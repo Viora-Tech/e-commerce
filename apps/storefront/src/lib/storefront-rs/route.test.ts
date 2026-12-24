@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'vitest'
+import { HONO_PREFIX, routeForStore } from '../routing'
+import { isRustPath, type RustRouteInput, rustPath, rustVerdict, wantsRust } from './route'
+import { rustServiceUrl } from './state'
+
+const base: RustRouteInput = {
+  serviceUrl: 'http://storefront-rs:4600',
+  method: 'GET',
+  pathname: '/robots.txt',
+  searchParams: new URLSearchParams(),
+  rsc: false,
+  personal: false,
+  primaryMarket: true,
+  handedBack: false,
+  resting: false,
+}
+
+describe('isRustPath (which files Rust answers)', () => {
+  it('takes the SEO files, the feeds and Shopify JSON', () => {
+    for (const p of [
+      '/robots.txt',
+      '/sitemap.xml',
+      '/sitemap_products_1.xml',
+      '/sitemap_collections_1.xml',
+      '/sitemap_pages_1.xml',
+      '/sitemap_blogs_1.xml',
+      '/llms.txt',
+      '/products.json',
+      '/collections.json',
+      '/collections/keyboards/products.json',
+      '/products/blue-tee.json',
+      '/products/blue-tee.js',
+      '/recommendations/products.json',
+      '/feeds/products.xml',
+      '/feeds/products.csv',
+    ]) {
+      expect(isRustPath(p), p).toBe(true)
+    }
+  })
+
+  it('leaves pages and the files Rust has no copy of to Next', () => {
+    for (const p of [
+      '/',
+      '/products/blue-tee',
+      '/products/blue-tee.md',
+      '/collections/keyboards',
+      '/collections/keyboards.json',
+      '/collections/a/b/products.json',
+      '/products.json/extra',
+      '/cart.js',
+      '/sitemap_products_2.xml',
+      '/feeds/products.json',
+      '/robots.txt/',
+    ]) {
+      expect(isRustPath(p), p).toBe(false)
+    }
+  })
+})
+
+describe('wantsRust (when a request goes to Rust)', () => {
+  it('sends a GET or HEAD of a Rust file to Rust', () => {
+    expect(wantsRust(base)).toBe(true)
+    expect(wantsRust({ ...base, method: 'HEAD', pathname: '/products.json' })).toBe(true)
+  })
+
+  it('is off without STOREFRONT_RS_URL', () => {
+    expect(wantsRust({ ...base, serviceUrl: null })).toBe(false)
+  })
+
+  it('keeps other methods, previews, RSC payloads and hand-backs on Next', () => {
+    expect(wantsRust({ ...base, method: 'POST' })).toBe(false)
+    expect(wantsRust({ ...base, rsc: true })).toBe(false)
+    expect(wantsRust({ ...base, personal: true })).toBe(false)
+    expect(wantsRust({ ...base, handedBack: true })).toBe(false)
+  })
+
+  it('keeps other markets on Next', () => {
+    expect(wantsRust({ ...base, primaryMarket: false })).toBe(false)
+  })
+
+  it('stays on Next while the breaker rests', () => {
+    expect(wantsRust({ ...base, resting: true })).toBe(false)
+  })
+
+  it('never takes a section rendering request', () => {
+    const searchParams = new URLSearchParams('section_id=header')
+    expect(wantsRust({ ...base, pathname: '/products.json', searchParams })).toBe(false)
+  })
+
+  it('keeps a page on Next', () => {
+    expect(wantsRust({ ...base, pathname: '/products/blue-tee' })).toBe(false)
+  })
+})
+
+describe('rustPath', () => {
+  it('rewrites under the internal Hono prefix, which a visitor cannot ask for', () => {
+    expect(rustPath('s1', '/products.json')).toBe(`${HONO_PREFIX}/s1/rs/products.json`)
+    expect(routeForStore('s1', rustPath('s1', '/products.json')).kind).toBe('forbidden')
+  })
+})
+
+describe('rustVerdict (use the answer or fall back)', () => {
+  it('uses a 2xx or a redirect Rust drew', () => {
+    expect(rustVerdict({ status: 200, render: 'rust' })).toEqual({ use: true })
+    expect(rustVerdict({ status: 301, render: 'rust' })).toEqual({ use: true })
+  })
+
+  it('falls back on a 404 without counting a failure', () => {
+    expect(rustVerdict({ status: 404, render: 'rust' })).toEqual({
+      use: false,
+      reason: 'not-found',
+      failure: false,
+    })
+  })
+
+  it('falls back and counts errors, timeouts, 5xx and foreign answers', () => {
+    expect(rustVerdict({ error: 'timeout' })).toMatchObject({ use: false, failure: true })
+    expect(rustVerdict({ error: 'unreachable' })).toMatchObject({ use: false, failure: true })
+    expect(rustVerdict({ status: 500, render: 'rust' })).toMatchObject({
+      reason: 'status-500',
+      failure: true,
+    })
+    expect(rustVerdict({ status: 200, render: null })).toMatchObject({
+      reason: 'not-rust',
+      failure: true,
+    })
+  })
+})
+
+describe('rustServiceUrl (STOREFRONT_RS_URL)', () => {
+  it('reads an http(s) URL without trailing slashes', () => {
+    expect(rustServiceUrl('http://storefront-rs:4600/')).toBe('http://storefront-rs:4600')
+  })
+
+  it('treats unset, blank and bad values as off', () => {
+    expect(rustServiceUrl(undefined)).toBeNull()
+    expect(rustServiceUrl('  ')).toBeNull()
+    expect(rustServiceUrl('not a url')).toBeNull()
+    expect(rustServiceUrl('ftp://x')).toBeNull()
+  })
+})
