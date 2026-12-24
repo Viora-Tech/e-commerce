@@ -17,7 +17,9 @@
 //! `image_url`, `handleize`, `date`, `t`...) through the same Rust function the Liquid engine
 //! calls, so the output is the same. A method call `x.name(args)` that is not a built-in method
 //! runs the Liquid filter `name` with `x` as input: `product.price.money()`, `title.upcase()`.
-//! Plus `image.size(800)`, `list.first(8)` / `list.last(2)`, `t("key")` and `lines_to_br`.
+//! Plus `image.size(800)`, `list.first(8)` / `list.last(2)`, `t("key")` and `lines_to_br`,
+//! and (`shopify.rs`) `shopify_form`, `script_nonce()`, Liquid's `split`. Values print as Liquid
+//! prints them (`true`, nothing for nil).
 
 use super::values::{from_mj, print_number, to_mj, Lq};
 use crate::liquid::context::Context;
@@ -297,9 +299,10 @@ pub fn base() -> &'static Environment<'static> {
             if v.is_safe() || matches!(state.auto_escape(), AutoEscape::None) {
                 return write!(out, "{v}").map_err(Error::from);
             }
+            // Liquid's text for everything else: `true`/`false`, a list joined, a drop's value.
             match v.as_str() {
                 Some(s) => write_escaped(out, s),
-                None => write_escaped(out, &v.to_string()),
+                None => write_escaped(out, &crate::liquid::value::stringify(&from_mj(v))),
             }
             .map_err(Error::from)
         });
@@ -319,6 +322,7 @@ pub fn base() -> &'static Environment<'static> {
             let n = name.clone();
             env.add_filter(name, move |state: &State, value: Value, rest: Rest<ValueOrKwargs>| apply_liquid(state, &n, &value, &rest.into_values()));
         }
+        super::shopify::register(&mut env);
         env
     })
 }

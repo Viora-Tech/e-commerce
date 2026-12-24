@@ -1,20 +1,19 @@
-//! The MiniJinja side of the check: the section engine's own environment (`jinja::env::base`,
-//! escaping, trimming, filter bridge) plus what converted Shopify sections need that it does not
-//! have yet (asked of the engine in the handoff notes):
+//! What converted Shopify sections need from the engine, printed exactly as the Liquid path
+//! prints it (`src/theme_convert` checks this byte for byte):
 //!
-//! - `shopify_form(kind, object, attrs...)` for `{% call(form) shopify_form(...) %}` (Liquid's
-//!   `{% form %}`: same `<form>` tag, hidden inputs and inner `form` object);
-//! - `script_nonce()` printed after every `<script` in the markup (what `nonce_theme_scripts`
-//!   adds to Liquid files);
-//! - Liquid printing: `true`/`false`, nothing for nil (also through `| safe`), and Liquid's
-//!   `split` (trailing empty items dropped).
+//! - `{% call(form) shopify_form("product", product, id="x") %}…{% endcall %}`: Liquid's
+//!   `{% form %}` (same `<form>` tag, hidden inputs, and the inner `form` object);
+//! - `script_nonce()`: the page's CSP nonce attribute. `nonce_scripts` writes it after every
+//!   `<script` of a `.section` / `.part` when the theme is built, as `nonce_theme_scripts` does
+//!   for Liquid files;
+//! - `split` like Liquid: trailing empty items dropped, `"" | split(",")` is empty;
+//! - `safe` prints like Liquid too (`true`, nothing for nil).
 
-use crate::jinja::env::{RenderRt, RT_KEY};
-use crate::jinja::values::{from_mj, to_mj};
+use super::env::{RenderRt, RT_KEY};
+use super::values::{from_mj, to_mj};
 use crate::liquid::runtime::ThemeRuntime;
 use crate::liquid::tags::form::{escape_attr_value, str_liquid, CART_ADD, CONTACT, FORM_UNAVAILABLE, LOCALIZATION, NEWSLETTER};
 use crate::liquid::tags::shopify::escape_attr;
-use crate::liquid::filters::html::escape;
 use crate::liquid::value::{stringify, Obj, Value as LValue};
 use minijinja::value::{Object, Value};
 use minijinja::{Environment, Error, State};
@@ -171,25 +170,16 @@ impl Object for FormFn {
     }
 }
 
-/// Adds what converted Shopify sections need and the section engine does not have yet:
-/// `shopify_form` (Liquid's `{% form %}`) and `script_nonce()`. The `blank` / `empty` / `nil`
-/// tests are the engine's own (`jinja::env`), so the check tests what production runs.
-pub fn add_helpers(env: &mut Environment<'static>) {
-    // Liquid prints `true`/`false` and nothing for nil, also through `| safe`; the engine's
-    // formatter prints MiniJinja's `True`/`None` (asked of the engine in the handoff note).
-    env.set_formatter(|out, state, v| {
-        if v.is_undefined() || v.is_none() {
-            return Ok(());
+/// Adds `shopify_form`, `script_nonce`, Liquid's `split` and a Liquid-printing `safe`.
+pub fn register(env: &mut Environment<'static>) {
+    env.add_global("shopify_form", Value::from_object(FormFn));
+    env.add_function("script_nonce", |state: &State| -> Value {
+        let nonce = theme_rt(state).map(|r| r.nonce).unwrap_or_default();
+        if nonce.is_empty() {
+            Value::from_safe_string(String::new())
+        } else {
+            Value::from_safe_string(format!(" nonce=\"{}\"", escape_attr(&nonce)))
         }
-        if v.is_safe() {
-            return write!(out, "{v}").map_err(Error::from);
-        }
-        let text = match v.as_str() {
-            Some(s) => s.to_string(),
-            None => stringify(&from_mj(v)),
-        };
-        let shown = if matches!(state.auto_escape(), minijinja::AutoEscape::None) { text } else { escape(&text) };
-        out.write_str(&shown).map_err(Error::from)
     });
     // Liquid's `split`: trailing empty items dropped (`"" | split(",")` is empty), `""` splits
     // into characters.
@@ -217,15 +207,6 @@ pub fn add_helpers(env: &mut Environment<'static>) {
             None => stringify(&from_mj(&v)),
         };
         Value::from_safe_string(text)
-    });
-    env.add_global("shopify_form", Value::from_object(FormFn));
-    env.add_function("script_nonce", |state: &State| -> Value {
-        let nonce = theme_rt(state).map(|r| r.nonce).unwrap_or_default();
-        if nonce.is_empty() {
-            Value::from_safe_string(String::new())
-        } else {
-            Value::from_safe_string(format!(" nonce=\"{}\"", escape_attr(&nonce)))
-        }
     });
 }
 
@@ -265,20 +246,34 @@ pub fn nonce_scripts(src: &str) -> String {
     out
 }
 
+
 #[cfg(test)]
 mod tests {
     #[test]
-    fn with_undefined_hides_caller_name() {
+    fn prints_like_liquid() {
+        let mut env = crate::jinja::env::base().clone();
+        env.add_template("b", "{{ true | safe }}|{{ true }}|{{ 1.5 | safe }}|{{ none | safe }}|{{ \"a,b,,\" | split(\",\") | length }}|{{ \"\" | split(\",\") | length }}").unwrap();
+        let out = env.get_template("b").unwrap().render(minijinja::context! {}).unwrap();
+        assert_eq!(out, "true|true|1.5||2|0");
+    }
+
+    #[test]
+    fn caller_names_can_be_hidden_and_loops_share_a_namespace() {
         let mut env = crate::jinja::env::base().clone();
         env.add_template("p", "[{{ v }}]{% if v is nil %}nil{% endif %}{{ v.x }}").unwrap();
-        env.add_template("s", "{% set v = 1 %}{% with v=nothing %}{% include 'p' %}{% endwith %}|{% set ns = namespace() %}{% for i in [1,2] %}{% set ns.a = i %}{% endfor %}{{ ns.a }}").unwrap();
+        env.add_template("s", "{% set v = 1 %}{% with v=undefined %}{% include 'p' %}{% endwith %}|{% set ns = namespace() %}{% for i in [1,2] %}{% set ns.a = i %}{% endfor %}{{ ns.a }}").unwrap();
         let out = env.get_template("s").unwrap().render(minijinja::context! {}).unwrap();
         assert_eq!(out, "[]nil|2");
-        env.add_template("b", "{{ true | safe }}|{{ true }}|{{ 1.5 | safe }}|{{ none | safe }}").unwrap();
-        let out = env.get_template("b").unwrap().render(minijinja::context! {}).unwrap();
-        assert_eq!(out, "True|True|1.5|None", "the engine as it is");
-        super::add_helpers(&mut env);
-        let out = env.get_template("b").unwrap().render(minijinja::context! {}).unwrap();
-        assert_eq!(out, "true|true|1.5|");
+    }
+
+    #[test]
+    fn form_and_nonce() {
+        let mut env = crate::jinja::env::base().clone();
+        let src = super::nonce_scripts("{% call(form) shopify_form(\"contact\", none, id=\"c\", class=\"x\") %}<i>{{ form.id }}</i>{% endcall %}<script>1</script>");
+        assert!(src.contains("<script{{ script_nonce() }}>"), "{src}");
+        env.add_template_owned("f", src).unwrap();
+        let out = env.get_template("f").unwrap().render(minijinja::context! {}).unwrap();
+        assert!(out.starts_with("<form method=\"post\" action=\"/theme-actions/contact\" accept-charset=\"UTF-8\" id=\"c\" class=\"x\"><input type=\"hidden\" name=\"form_type\" value=\"contact\" />"), "{out}");
+        assert!(out.contains("<i>c</i></form><script>1</script>"), "{out}");
     }
 }

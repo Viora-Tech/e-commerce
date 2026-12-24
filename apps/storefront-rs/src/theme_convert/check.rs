@@ -4,7 +4,6 @@
 //! generated variations. Byte-equal everywhere → converted; the first difference is kept.
 
 use super::convert::ThemeConversion;
-use super::jenv;
 use super::pagectx::PageCx;
 use crate::jinja::render::section_pass;
 use crate::jinja::theme::SectionTheme;
@@ -38,36 +37,21 @@ pub struct Outcome {
     pub first_diff: Option<String>,
 }
 
-/// The section theme the check renders: every converted section and part, with the script nonce
-/// written in as the Liquid bundle does (`nonce_theme_scripts`) and the two helpers the section
-/// engine does not have yet (`shopify_form`, `script_nonce`).
+/// The section theme the check renders: every converted part and the sections tried, built
+/// exactly as the engine builds a theme (`SectionTheme::build`: includes, script nonces).
 pub fn check_theme(conv: &ThemeConversion, theme_id: &str, try_sections: &[String]) -> SectionTheme {
     let mut files: Vec<(String, String)> = Vec::new();
     for (name, p) in &conv.parts {
         if p.conv.reasons.is_empty() {
-            files.push((format!("parts/{name}.part"), jenv::nonce_scripts(&p.text)));
+            files.push((format!("parts/{name}.part"), p.text.clone()));
         }
     }
     for name in try_sections {
         if let Some(s) = conv.sections.get(name) {
-            let (fm_end, body) = split_front_matter(&s.text);
-            files.push((format!("sections/{name}.section"), format!("{fm_end}{}", jenv::nonce_scripts(body))));
+            files.push((format!("sections/{name}.section"), s.text.clone()));
         }
     }
-    let mut theme = SectionTheme::build(theme_id, "convert-check", files.iter().map(|(a, b)| (a.as_str(), b.as_str())));
-    jenv::add_helpers(&mut theme.env);
-    theme
-}
-
-fn split_front_matter(text: &str) -> (&str, &str) {
-    // "---\n...\n---\n" then the body.
-    if let Some(rest) = text.strip_prefix("---\n") {
-        if let Some(i) = rest.find("\n---\n") {
-            let end = 4 + i + 5;
-            return (&text[..end], &text[end..]);
-        }
-    }
-    ("", text)
+    SectionTheme::build(theme_id, "convert-check", files.iter().map(|(a, b)| (a.as_str(), b.as_str())))
 }
 
 /// A (Liquid, MiniJinja) pair of outputs for one case; `None` when Liquid failed.

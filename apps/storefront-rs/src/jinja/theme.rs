@@ -12,6 +12,7 @@
 use super::env::{base, rewrite_includes};
 use super::front_matter::{FormatError, SectionSchema};
 use super::section_file::{parse_section_file, scope_class, scope_css};
+use super::shopify::nonce_scripts;
 use crate::liquid::theme::bundle::ThemeBundle;
 use indexmap::IndexMap;
 use minijinja::Environment;
@@ -79,7 +80,7 @@ impl SectionTheme {
         let mut parts_text = String::new();
         for (path, text) in files {
             if let Some(name) = path.strip_prefix("parts/").and_then(|p| p.strip_suffix(".part")) {
-                let src = rewrite_includes(text.strip_prefix('\u{FEFF}').unwrap_or(text));
+                let src = nonce_scripts(&rewrite_includes(text.strip_prefix('\u{FEFF}').unwrap_or(text)));
                 parts_text.push_str(&src);
                 // A part that does not compile fails where it is included (the error names it).
                 if let Err(e) = env.add_template_owned(name.to_string(), src) {
@@ -98,7 +99,7 @@ impl SectionTheme {
             for e in &file.errors {
                 problems.push((path.clone(), e.clone()));
             }
-            let body = rewrite_includes(&file.body);
+            let body = nonce_scripts(&rewrite_includes(&file.body));
             let scope = scope_class(&path);
             let broken = env.add_template_owned(section_template(&kind), body.clone()).err().map(|e| file_error(&path, file.body_line, &e));
             sections.insert(

@@ -7,7 +7,6 @@
 //! `apps/storefront-rs/docs/theme-convert.md`.
 
 pub mod body;
-pub mod jenv;
 pub mod schema;
 pub mod tree;
 pub mod ws;

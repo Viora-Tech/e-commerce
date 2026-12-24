@@ -11,12 +11,15 @@
 //!   limits, `include "x" with y`) and the filter bridge to the Liquid filters' Rust code.
 //! - `values`: the page data the Liquid path has (drops included, still lazy) as MiniJinja values.
 //! - `render`: one section on a page: settings typed, blocks, wrapper, scoped CSS.
+//! - `shopify`: `shopify_form`, `script_nonce()` + script nonces, Liquid's `split` (converted
+//!   Shopify sections).
 //! - `store`: our own themes' files from the database (`theme_file`, marker `config/theme.json`).
 
 pub mod env;
 pub mod front_matter;
 pub mod render;
 pub mod section_file;
+pub mod shopify;
 pub mod store;
 pub mod theme;
 pub mod values;
