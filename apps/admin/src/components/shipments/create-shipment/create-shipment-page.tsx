@@ -54,6 +54,9 @@ import { useSplitPlan } from './use-split-plan'
 
 type Wallets = Awaited<ReturnType<typeof api.shipments.wallets>>
 
+/** "None: my own courier" in the courier app picker (a select item cannot have an empty value). */
+const NO_PANEL = 'none'
+
 type CreateShipmentPageProps = {
   orderId: string
   /** Back link override; the order page unless opened from Shipments. */
@@ -446,12 +449,12 @@ export default function CreateShipmentPage({
                     <ChoiceField
                       id="panel-courier"
                       label={content.courier.panelLabel}
-                      value={panel ?? ''}
+                      value={panel ?? NO_PANEL}
                       options={[
-                        { value: '', label: content.courier.panelNone },
+                        { value: NO_PANEL, label: content.courier.panelNone },
                         ...draft.couriers.map((c) => ({ value: c.id, label: c.label })),
                       ]}
-                      onChange={(v) => setPanel(v || null)}
+                      onChange={(v) => setPanel(v === NO_PANEL ? null : v)}
                     />
                   ) : null}
                   <TrackingFields value={tracking} onChange={setTracking} />
