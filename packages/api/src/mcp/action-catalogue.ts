@@ -165,6 +165,8 @@ const READ_PATHS = new Set([
   // anything, so neither may write an activity log row on each page view.
   'store.shell',
   'products.sales',
+  // The Orders list's items popover (#1908): reads an order's lines, never an activity row.
+  'orders.linePeek',
   'payments.setup',
   'rollouts.holds',
   'rollouts.results',

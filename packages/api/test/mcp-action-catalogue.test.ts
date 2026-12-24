@@ -20,6 +20,7 @@ import { appRouter } from '../src/routers/_app'
 describe('MCP action catalogue', () => {
   it('reads by verb, writes by default, and the explicit tables win', () => {
     expect(classifyAction('orders.list')).toBe('read')
+    expect(classifyAction('orders.linePeek')).toBe('read') // #1908
     expect(classifyAction('store.getGeneral')).toBe('read')
     expect(classifyAction('shipments.quote')).toBe('read')
     expect(classifyAction('shipments.label')).toBe('read')
