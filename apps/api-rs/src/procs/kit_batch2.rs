@@ -447,3 +447,49 @@ pub async fn ai_bulk_jobs(ctx: &Ctx<'_>, _i: In) -> R<V> {
     }
     Ok(V::A(out))
 }
+
+/// `themes.templates.assignments` (`templateAssignments`): alternate template use per kind.
+pub async fn template_assignments(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let mut out = V::obj();
+    for kind in ["product", "collection", "page", "blog", "article"] {
+        // rust-api-ok: one of five fixed table names; grouped by suffix (a few rows)
+        let rows = query_c(ctx, &format!(r#"select "template_suffix", count(*)::int from "{kind}" where "{kind}"."template_suffix" is not null group by "{kind}"."template_suffix" order by 1"#), &[]).await?;
+        let mut by = V::obj();
+        for r in &rows {
+            let s: Option<String> = r.get(0);
+            if let Some(s) = s.filter(|s| !s.is_empty()) {
+                by = by.set(&s, r.get::<_, i32>(1) as i64);
+            }
+        }
+        out = out.set(kind, by.build());
+    }
+    Ok(out.build())
+}
+
+/// `customerPrivacy.requests` (`listDataRequests`).
+pub async fn privacy_requests(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let status = i.opt_enum("status", &["open", "closed", "all"])?.unwrap_or_else(|| "open".into());
+    let (wh, order) = match status.as_str() {
+        "open" => (r#" and "data_request"."status" in ('open', 'in_progress')"#, r#""data_request"."due_at" asc"#),
+        "closed" => (r#" and "data_request"."status" in ('completed', 'rejected')"#, r#""data_request"."created_at" desc"#),
+        _ => ("", r#""data_request"."created_at" desc"#),
+    };
+    let cols = super::tables::DATA_REQUEST.cols.iter().map(|(k, c)| format!(r#"{c} as "{k}""#)).collect::<Vec<_>>().join(", ");
+    // rust-api-ok: generated columns + fixed fragments; at most 500 like TS
+    let sql = format!(r#"select {cols}, "customer"."name" as "customerName" from "data_request" left join "customer" on "customer"."id" = "data_request"."customer_id" where "data_request"."store_id" = $1{wh} order by {order}, "data_request"."number" desc limit 500"#);
+    kit::list(ctx, &sql, &[&ctx.scope.member.store_id]).await
+}
+
+/// `customerPrivacy.audit` (`listPrivacyEvents`): newest 200, optionally one customer's.
+pub async fn privacy_audit(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(true)?;
+    let customer = i.opt_uuid("customerId")?.map(|s| id(&s)).transpose()?;
+    let base = r#"select "id" as "id", "action" as "action", "actor_type" as "actorType", "actor_label" as "actorLabel", "data_request_id" as "dataRequestId", "customer_id" as "customerId", "detail" as "detail", "created_at" as "createdAt" from "privacy_audit_event" where "privacy_audit_event"."store_id" = $1"#;
+    match customer {
+        // rust-api-ok: fixed fragments; at most 200 like TS
+        Some(c) => kit::list(ctx, &format!(r#"{base} and "privacy_audit_event"."customer_id" = $2 order by "privacy_audit_event"."created_at" desc, "privacy_audit_event"."id" desc limit 200"#), &[&ctx.scope.member.store_id, &c]).await,
+        // rust-api-ok: fixed fragments; at most 200 like TS
+        None => kit::list(ctx, &format!(r#"{base} order by "privacy_audit_event"."created_at" desc, "privacy_audit_event"."id" desc limit 200"#), &[&ctx.scope.member.store_id]).await,
+    }
+}

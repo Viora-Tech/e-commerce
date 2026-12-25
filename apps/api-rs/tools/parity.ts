@@ -3017,6 +3017,14 @@ extraSections.sweep = async (who, storeId, people) => {
     cleanup.push(() => owner`delete from ai_job where id = ${job?.id}`)
     const [gp] = await owner`update product set is_gift_card = true where id = (select id from product order by created_at desc limit 1) and not is_gift_card returning id`
     if (gp) cleanup.push(() => owner`update product set is_gift_card = false where id = ${gp.id}`)
+    const [cu] = await owner`select id from customer order by created_at limit 1`
+    const [dr] = await owner`insert into data_request (id, store_id, number, kind, source, due_at, customer_id) values (gen_random_uuid(), ${storeId}, 9901, 'export', 'email', now() + interval '20 days', ${cu?.id ?? null}) returning id`
+    cleanup.push(() => owner`delete from data_request where id = ${dr?.id}`)
+    const [pe] = await owner`insert into privacy_audit_event (id, store_id, actor_type, action, data_request_id, customer_id, detail) values (gen_random_uuid(), ${storeId}, 'staff', 'request.created', ${dr?.id}, ${cu?.id ?? null}, ${owner.json({ note: 'parity' })}) returning id`
+    // Append only (a trigger refuses deletes): removed with triggers off.
+    cleanup.push(() => owner.begin(async (t) => { await t`set local session_replication_role = replica`; await t`delete from privacy_audit_event where id = ${pe?.id}` }))
+    const [ts] = await owner`update page set template_suffix = 'parity-alt' where id = (select id from page order by created_at limit 1) and template_suffix is null returning id`
+    if (ts) cleanup.push(() => owner`update page set template_suffix = null where id = ${ts.id}`)
     const [ar] = await owner`insert into article (id, store_id, blog_id, title, handle, tags, author) values (gen_random_uuid(), ${storeId}, ${bl?.id}, 'Parity post', 'parity-post', ${['parity', 'news']}, 'Parity Writer') returning id`
     cleanup.push(() => owner`delete from article where id = ${ar?.id}`)
   }

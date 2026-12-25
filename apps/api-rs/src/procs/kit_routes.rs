@@ -51,6 +51,9 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("inbox.quickReplies.list", read("inbox.read")),
     ("inbox.blocks.list", read("inbox.read")),
     ("ai.bulkJobs", read("products.write")),
+    ("themes.templates.assignments", read("online_store.read")),
+    ("customerPrivacy.requests", read("customers.read")),
+    ("customerPrivacy.audit", read("customers.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -95,6 +98,9 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "inbox.quickReplies.list" => b2::inbox_quick_replies(ctx, i).await,
         "inbox.blocks.list" => b2::inbox_blocks(ctx, i).await,
         "ai.bulkJobs" => b2::ai_bulk_jobs(ctx, i).await,
+        "themes.templates.assignments" => b2::template_assignments(ctx, i).await,
+        "customerPrivacy.requests" => b2::privacy_requests(ctx, i).await,
+        "customerPrivacy.audit" => b2::privacy_audit(ctx, i).await,
         _ => return None,
     })
 }
