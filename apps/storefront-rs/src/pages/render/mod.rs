@@ -22,6 +22,7 @@ pub mod globals;
 pub mod html;
 pub mod islands;
 pub mod main_product;
+pub mod own;
 pub mod merchant_ld;
 pub mod policy;
 pub mod product_ld;
@@ -235,6 +236,13 @@ fn template_items(sections: &Json) -> Vec<Json> {
         .unwrap_or_default()
 }
 
+fn item_type(item: &Json) -> &str {
+    item.get("type").and_then(Json::as_str).unwrap_or("")
+}
+
+/// Our own sections a plain page draws anywhere in a template (`OWN_SECTIONS`, render.ts).
+const OWN_SECTIONS: [&str; 1] = ["ImageBanner"];
+
 fn is_liquid(item: &Json) -> bool {
     item.get("type").and_then(Json::as_str) == Some("LiquidSection")
 }
@@ -378,7 +386,8 @@ struct Group<'a> {
 
 /// `renderLiquidSections` for one template: each Liquid section placed, rendered until its data
 /// is all there, and passed through the same steps as on Next.
-async fn render_group(page: &Arc<PageRender>, fill: &CacheFill<'_>, g: &Group<'_>, nonce: &str, cookie_label: &str, buy_box: Option<&str>) -> Vec<Placed> {
+#[allow(clippy::too_many_arguments)]
+async fn render_group(page: &Arc<PageRender>, fill: &CacheFill<'_>, g: &Group<'_>, nonce: &str, cookie_label: &str, buy_box: Option<&str>, own: &HashMap<usize, String>, base: usize) -> Vec<Placed> {
     let location = match g.key {
         "header" => "header-group",
         "footer" => "footer-group",
@@ -397,6 +406,9 @@ async fn render_group(page: &Arc<PageRender>, fill: &CacheFill<'_>, g: &Group<'_
             continue;
         }
         if !is_liquid(item) {
+            if let Some(html) = own.get(&(base + position)) {
+                out.push(Placed { tag: String::new(), id: String::new(), class: String::new(), html: html.clone(), raw: true });
+            }
             continue;
         }
         let props = json_value(item.get("props").unwrap_or(&Json::Null));
@@ -637,6 +649,14 @@ async fn render_in(
     let values: Arc<dyn SettingValues> = Arc::new(DataSettingValues::new(set.clone()));
     let fill = CacheFill { cache: &cache, tx };
 
+    // The blog page's data (`loadPlainBlog`), or why it is Next's.
+    let blog_page = match &kind {
+        Kind::Blog(handle) => match own::blog::load(tx, handle, req.query, req.origin).await? {
+            Ok(b) => Some(b),
+            Err(why) => return Ok(Err(why)),
+        },
+        _ => None,
+    };
     // Templates: the page's, then the header and footer groups.
     let policy_page = matches!(kind, Kind::Policy(_));
     let mut groups: Vec<Group> = Vec::new();
@@ -650,10 +670,53 @@ async fn render_in(
         let items = template_items(&row);
         // A product template's first `MainProduct` (our buy box) is drawn plain too.
         let first_main = if key == "product" { items.iter().position(is_main_product) } else { None };
-        if !items.iter().enumerate().all(|(i, item)| is_liquid(item) || Some(i) == first_main) {
+        // A blog template's first `MainBlog`, and our image banner anywhere (`own/`).
+        let first_blog = if key == "blog" { items.iter().position(|i| item_type(i) == "MainBlog") } else { None };
+        if !items.iter().enumerate().all(|(i, item)| is_liquid(item) || Some(i) == first_main || Some(i) == first_blog || OWN_SECTIONS.contains(&item_type(item))) {
             skip!("own-section");
         }
         groups.push(Group { key, items });
+    }
+    // Image settings gain the media library's sizes (`attachImageMedia`), for our own sections.
+    let mut urls = Vec::new();
+    for g in &groups {
+        for item in g.items.iter().filter(|i| !is_liquid(i)) {
+            own::media::collect(item, &mut urls);
+        }
+    }
+    if !urls.is_empty() {
+        let found = own::media::lookup(tx, &urls).await?;
+        for g in groups.iter_mut() {
+            for item in g.items.iter_mut().filter(|i| !is_liquid(i)) {
+                own::media::attach(item, &found);
+            }
+        }
+    }
+    // Our own sections, written now so one this port cannot draw sends the page to Next.
+    let mut own_html: HashMap<usize, String> = HashMap::new();
+    let mut own_pieces = own::Pieces::default();
+    for (gi, g) in groups.iter().enumerate() {
+        for (i, item) in g.items.iter().enumerate() {
+            let props = item.get("props").and_then(Json::as_object);
+            let drawn = match item_type(item) {
+                "ImageBanner" => {
+                    own_pieces.frame = true;
+                    own_pieces.image_banner = true;
+                    props.and_then(|p| own::image_banner::html(p, gi == 0 && i == 0))
+                }
+                "MainBlog" if gi == 0 && blog_page.is_some() => {
+                    own_pieces.blog = true;
+                    blog_page.as_ref().and_then(|b| own::blog::html(&b.blog))
+                }
+                _ => continue,
+            };
+            match drawn {
+                Some(h) => {
+                    own_html.insert(gi * 1_000_000 + i, h);
+                }
+                None => skip!(if item_type(item) == "ImageBanner" { "own:ImageBanner" } else { "own:MainBlog" }),
+            }
+        }
     }
     // The product page's buy box: its data, or why it is Next's for now.
     let mut buy_box: Option<main_product::load::Loaded> = None;
@@ -837,9 +900,9 @@ async fn render_in(
         };
         sheets + &main_product::html::main_product_html(&b.input, &slots)
     });
-    let mut main = render_group(&page, &fill, &groups[0], &nonce, cookie_label, box_html.as_deref()).await;
-    let mut header_html = render_group(&page, &fill, &groups[1], &nonce, cookie_label, None).await;
-    let mut footer_html = render_group(&page, &fill, &groups[2], &nonce, cookie_label, None).await;
+    let mut main = render_group(&page, &fill, &groups[0], &nonce, cookie_label, box_html.as_deref(), &own_html, 0).await;
+    let mut header_html = render_group(&page, &fill, &groups[1], &nonce, cookie_label, None, &own_html, 1_000_000).await;
+    let mut footer_html = render_group(&page, &fill, &groups[2], &nonce, cookie_label, None, &own_html, 2_000_000).await;
     let mut product_seo = match &buy_box {
         Some(b) => Some(main_product::seo::product_seo(tx, req.store, req.origin, &store.name, b).await?),
         None => None,
@@ -933,6 +996,8 @@ async fn render_in(
         product: product_seo,
         home: home_facts,
         page_no,
+        own_css: own::css(own_pieces),
+        blog: blog_page.map(|b| b.seo),
     };
     let body = doc.html();
 

@@ -17,7 +17,7 @@ type Params = { params: Promise<{ storeId: string; path?: string[] }> }
  */
 async function answer(req: Request, { params }: Params): Promise<Response> {
   const { storeId } = await params
-  const result = await renderPlainPage(storeId).catch((error: unknown) => {
+  const result = await renderPlainPage(storeId, new URL(req.url).search).catch((error: unknown) => {
     if (isRenderBusy(error)) return null
     throw error
   })

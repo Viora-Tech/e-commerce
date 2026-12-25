@@ -63,7 +63,17 @@ import { loadMainProduct } from './main-product/load'
 import { MAIN_PRODUCT_EMBEDS, productSeo } from './main-product/page'
 import { policyMainHtml } from './policy-page'
 import { type ReviewsTabData, reviewsTabHtml, reviewsTabProps } from './reviews-tab'
-import { plainKind, plainPageHandle, plainPolicyType, plainProductHandle } from './route'
+import { blogMainHtml } from './own/blog'
+import { ownCss } from './own/css'
+import { imageBannerHtml } from './own/image-banner'
+import { loadPlainBlog } from './own/load'
+import {
+  plainBlogHandle,
+  plainKind,
+  plainPageHandle,
+  plainPolicyType,
+  plainProductHandle,
+} from './route'
 import { THEME_COMPAT_CSS } from './theme-compat'
 import { ourFontsHref } from './theme-fonts'
 
@@ -158,9 +168,14 @@ async function liquidOnly(storeId: string, key: TemplateKey, suffix?: string | n
   const t = await templateSections(storeId, key, { suffix })
   // A product template's one `MainProduct` (our buy box) is drawn plain too (`main-product/`).
   const ours = (item: { type: string }, i: number, all: { type: string }[]) =>
-    key === 'product' &&
-    item.type === 'MainProduct' &&
-    all.findIndex((x) => x.type === 'MainProduct') === i
+    (key === 'product' &&
+      item.type === 'MainProduct' &&
+      all.findIndex((x) => x.type === 'MainProduct') === i) ||
+    // A blog template's one `MainBlog`, and our image banner anywhere (`own/`).
+    (key === 'blog' &&
+      item.type === 'MainBlog' &&
+      all.findIndex((x) => x.type === 'MainBlog') === i) ||
+    OWN_SECTIONS.has(item.type)
   if (!t.bound.content.every((item, i, all) => item.type === 'LiquidSection' || ours(item, i, all)))
     return null
   return (await attachImageMedia(storeId, t.bound, false)).content
@@ -184,7 +199,10 @@ type PlainResult = { html: string } | { skip: string }
 
 const skip = (reason: string): PlainResult => ({ skip: reason })
 
-export async function renderPlainPage(storeId: string): Promise<PlainResult> {
+/** Our own sections a plain page draws anywhere in a template (`own/`). */
+const OWN_SECTIONS: ReadonlySet<string> = new Set(['ImageBanner'])
+
+export async function renderPlainPage(storeId: string, search = ''): Promise<PlainResult> {
   const h = await headers()
   const path = h.get('x-pathname') ?? '/'
   const kind = plainKind(path)
@@ -242,7 +260,13 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
   const productHandle = kind === 'product' ? plainProductHandle(path) : null
   const productFound = productHandle ? await productRow(storeId, productHandle) : null
   if (kind === 'product' && !productFound) return skip('not-found')
-  const key: TemplateKey = kind === 'home' ? 'home' : kind === 'product' ? 'product' : 'page'
+  const blogHandle = kind === 'blog' ? plainBlogHandle(path) : null
+  const blogPage = blogHandle
+    ? await loadPlainBlog(storeId, blogHandle, new URLSearchParams(search), await requestOrigin())
+    : null
+  if (blogPage && 'skip' in blogPage) return skip(blogPage.skip)
+  const key: TemplateKey =
+    kind === 'home' ? 'home' : kind === 'product' ? 'product' : kind === 'blog' ? 'blog' : 'page'
 
   const [content, headerContent, footerContent] = await Promise.all([
     policy
@@ -250,7 +274,11 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
       : liquidOnly(
           storeId,
           key,
-          productFound ? productFound.templateSuffix : found?.templateSuffix,
+          productFound
+            ? productFound.templateSuffix
+            : blogPage
+              ? blogPage.suffix
+              : found?.templateSuffix,
         ),
     liquidOnly(storeId, 'header'),
     liquidOnly(storeId, 'footer'),
@@ -311,9 +339,33 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
   ) {
     return skip('main-product:preorder-liquid-note')
   }
+  // Our own sections, written now so one this port cannot draw sends the page to React.
+  const ownHtml = new Map<string, string>()
+  const ownPieces = new Set<'frame' | 'imageBanner' | 'blog'>()
+  for (const [i, item] of content.entries()) {
+    let drawn: string | null = null
+    if (item.type === 'ImageBanner') {
+      drawn = imageBannerHtml(item.props as Record<string, unknown>, i === 0)
+      ownPieces.add('frame').add('imageBanner')
+    } else if (item.type === 'MainBlog' && blogPage && !('skip' in blogPage)) {
+      drawn = blogMainHtml(blogPage.blog)
+      ownPieces.add('blog')
+    } else continue
+    if (drawn === null) return skip(`own:${item.type}`)
+    ownHtml.set(String(item.props.id), drawn)
+  }
+  for (const item of [...headerContent, ...footerContent]) {
+    if (item.type !== 'ImageBanner') continue
+    const drawn = imageBannerHtml(item.props as Record<string, unknown>, false)
+    if (drawn === null) return skip(`own:${item.type}`)
+    ownPieces.add('frame').add('imageBanner')
+    ownHtml.set(String(item.props.id), drawn)
+  }
   const draw = (items: typeof content, html: Map<string, LiquidSectionHtml>) =>
     items
       .map((item) => {
+        const own = ownHtml.get(String(item.props.id))
+        if (own !== undefined && item.type !== 'LiquidSection') return own
         if (item.type === 'MainProduct') {
           if (!buyBox || 'skip' in buyBox) return ''
           // The theme's own product stylesheets first, as the React page links them.
@@ -348,7 +400,13 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
       ? await productSeo(storeId, origin, current.name, buyBox)
       : policy
         ? await policySeo(current.name, policyType ?? '', policy)
-        : await seoFor(storeId, origin, current.name, prefs, found)
+        : blogPage && !('skip' in blogPage)
+          ? {
+              ...blogPage.seo,
+              title: `${blogPage.seo.title} | ${current.name}`,
+              ogUrl: blogPage.seo.canonical,
+            }
+          : await seoFor(storeId, origin, current.name, prefs, found)
   const images = seo.images ?? (await storeShareImages(storeId)) ?? []
   const jar = await cookies()
   const mode = resolveThemeMode(jar.get(THEME_COOKIE)?.value, theme.darkMode)
@@ -376,6 +434,8 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
       '<meta name="viewport" content="width=device-width, initial-scale=1">',
       // Before the theme's own CSS, where the React page has our global stylesheet.
       `<style>${THEME_COMPAT_CSS}</style>`,
+      // Our own sections' rules, where the React page has the blocks stylesheet (`own/css.ts`).
+      ownCss(ownPieces),
       `<title>${escapeHtml(seo.title)}</title>`,
       meta('description', seo.description),
       `<link rel="canonical" href="${escapeHtml(origin + seo.canonical)}">`,

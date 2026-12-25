@@ -149,6 +149,10 @@ pub struct Document<'a> {
     pub home: Option<super::merchant_ld::StoreFacts>,
     /// The listing's `?page` (`parsePage`): a collection's page 2+ title says so.
     pub page_no: i64,
+    /// Our own sections' rules (`ownCss`), right after the compat stylesheet.
+    pub own_css: String,
+    /// A blog page drawn with our `MainBlog`: its head (`loadPlainBlog`'s seo).
+    pub blog: Option<super::own::blog::Seo>,
 }
 
 struct Seo {
@@ -335,6 +339,9 @@ impl Document<'_> {
     fn seo(&self) -> Seo {
         if let Some(ps) = &self.product {
             return Seo { title: ps.title.clone(), description: ps.description.clone(), canonical: ps.canonical.clone(), json_ld: Some(ps.json_ld.clone()), noindex: false };
+        }
+        if let Some(b) = &self.blog {
+            return Seo { title: format!("{} | {}", b.title, self.store_name), description: b.description.clone(), canonical: b.canonical.clone(), json_ld: Some(b.json_ld.clone()), noindex: false };
         }
         let p = self.prefs;
         let seo_title = s(p, "/seo/title");
@@ -629,6 +636,7 @@ impl Document<'_> {
             "<meta charset=\"utf-8\">".into(),
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">".into(),
             format!("<style>{THEME_COMPAT_CSS}</style>"),
+            self.own_css.clone(),
             format!("<title>{}</title>", escape_html(&seo.title)),
             meta("description", desc, "name"),
             if seo.canonical.is_empty() { String::new() } else { format!("<link rel=\"canonical\" href=\"{}\">", escape_html(&format!("{origin}{}", seo.canonical))) },

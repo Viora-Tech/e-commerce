@@ -4,6 +4,7 @@ import { islandScript } from './islands'
 import {
   PLAIN_OPT_OUT_COOKIE,
   type PlainRouteInput,
+  plainBlogHandle,
   plainKind,
   plainPageHandle,
   plainPath,
@@ -33,6 +34,14 @@ describe('plainKind', () => {
     expect(plainKind('/pages/about/')).toBe('page')
   })
 
+  it('draws a blog\'s list of posts', () => {
+    expect(plainKind('/blogs/notes')).toBe('blog')
+    expect(plainKind('/blogs/notes/')).toBe('blog')
+    expect(plainBlogHandle('/blogs/caf%C3%A9')).toBe('café')
+    expect(plainBlogHandle('/blogs/%E0%A4')).toBe('%E0%A4')
+    expect(plainBlogHandle('/pages/x')).toBeNull()
+  })
+
   it('leaves everything else to the React pages', () => {
     for (const path of [
       '/products/x/y',
@@ -45,7 +54,8 @@ describe('plainKind', () => {
       '/search',
       '/pages/wishlist',
       '/pages/a/b',
-      '/blogs/notes',
+      '/blogs/notes/a-post',
+      '/blogs/notes.atom',
     ]) {
       expect(plainKind(path)).toBeNull()
     }

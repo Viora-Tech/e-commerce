@@ -14,13 +14,13 @@ import { PLAIN_PREFIX } from '../routing'
  */
 
 /** The page kinds the plain path draws so far. */
-export type PlainKind = 'home' | 'page' | 'policy' | 'product'
+export type PlainKind = 'home' | 'page' | 'policy' | 'product' | 'blog'
 
 /**
  * Kinds drawn plain only while `STOREFRONT_PLAIN_MORE=1` (off by default): new kinds wait behind
  * it until shadow mode has shown Rust and Next agree on them (`shadow.ts`).
  */
-const MORE_KINDS: ReadonlySet<PlainKind> = new Set(['policy', 'product'])
+const MORE_KINDS: ReadonlySet<PlainKind> = new Set(['policy', 'product', 'blog'])
 
 /** Our own route under `/pages/` (`app/-s/[storeId]/pages/wishlist`), never a theme page. */
 const OWN_PAGES = new Set(['wishlist'])
@@ -29,6 +29,9 @@ const PAGE = /^\/pages\/([^/]+)\/?$/
 
 /** `/products/<handle>`: a product page (the theme's template around our own buy box). */
 const PRODUCT = /^\/products\/([^/]+)\/?$/
+
+/** `/blogs/<handle>`: a blog's list of posts (the theme's template around our `MainBlog`). */
+const BLOG = /^\/blogs\/([^/]+)\/?$/
 
 /** `/policies/<type>`: a store policy from Settings › Policies (our own page, not the theme's). */
 const POLICY =
@@ -43,7 +46,19 @@ export function plainKind(pathname: string): PlainKind | null {
   // Not the Shopify JSON, Markdown and oEmbed copies (`/products/<h>.json`, `.js`, `.md`...).
   if (PRODUCT.test(pathname) && !/\.(json|js|md|oembed|xml|atom)\/?$/i.test(pathname))
     return 'product'
+  if (BLOG.test(pathname) && !/\.(json|js|md|oembed|xml|atom)\/?$/i.test(pathname)) return 'blog'
   return null
+}
+
+/** The blog's handle on a `/blogs/<handle>` path, decoded; null for any other path. */
+export function plainBlogHandle(pathname: string): string | null {
+  const raw = BLOG.exec(pathname)?.[1]
+  if (!raw) return null
+  try {
+    return decodeURIComponent(raw)
+  } catch {
+    return raw
+  }
 }
 
 /** The product's handle on a `/products/<handle>` path, decoded; null for any other path. */

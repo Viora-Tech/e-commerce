@@ -148,7 +148,7 @@ pub async fn pages(tx: &Tx<'_>, handles: &[String]) -> Result<HashMap<String, Pa
 
 // ---- blogs ----
 
-fn html_to_text(html: &str) -> String {
+pub(crate) fn html_to_text(html: &str) -> String {
     use regex::Regex;
     use std::sync::OnceLock;
     static RE: OnceLock<[Regex; 4]> = OnceLock::new();
