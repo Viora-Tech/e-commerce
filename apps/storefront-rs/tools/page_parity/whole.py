@@ -214,7 +214,7 @@ VIDEO_CASES = [
 
 # Launch dates ahead: days out, so the countdown ("3d 0h") holds between the two fetches. The local
 # copy has no launch dates of its own; the restore clears them on these products.
-LAUNCH_HANDLES = ["wlmouse-chunhua-gaming-mouse-pad", "superglide-glass-mousepad-v2"]
+LAUNCH_HANDLES = ["wlmouse-chunhua-gaming-mouse-pad", "superglide-glass-mousepad-v2", "dysphoria-aria-glasspad"]
 
 
 def launch_sql(handle, ahead="3 days 30 minutes"):
@@ -227,6 +227,62 @@ LAUNCH_CASES = [
      launch_sql("superglide-glass-mousepad-v2", "40 days 2 hours")),
     ("launch + breaks + emi", "wlmouse-chunhua-gaming-mouse-pad", EMI_BOTH,
      emi_sql(EMI_LINE) + BREAK_CASES[0][2] + launch_sql("wlmouse-chunhua-gaming-mouse-pad")),
+]
+
+
+# Pre-orders outside a campaign: the product's own terms, a variant's override and the store's
+# note and deposit policy. The local copy has none: the restore puts these columns, the overrides
+# and `store.preorder` back to what the snapshot holds (all defaults today). A fixed ship date
+# keeps the structured data's `availabilityStarts` the same on both sides.
+PREORDER_HANDLES = ["dysphoria-aria-glasspad", "superglide-glass-mousepad-v2", "es-saturn-pro-gaming-mousepad"]
+CAMPAIGN_ID = "01a2ffff-0000-7000-8000-000000000501"
+PREORDER_RESET = f"""
+update product set preorder_enabled = false, preorder_ship_date = null, preorder_ships_in_days = null, preorder_limit = null,
+  preorder_button_label = 'Pre-order', preorder_payment_mode = 'full', preorder_deposit_paise = null, preorder_deposit_percent = null,
+  preorder_note = null, preorder_campaign_id = null where handle in ({",".join("'" + h + "'" for h in PREORDER_HANDLES)});
+update variant set preorder_override = null where product_id in (select id from product where handle in ({",".join("'" + h + "'" for h in PREORDER_HANDLES)}));
+delete from preorder_campaign where id = '{CAMPAIGN_ID}';
+"""
+
+
+def preorder_sql(handle, **cols):
+    sets = ", ".join(f"preorder_{k} = {v}" for k, v in {"enabled": "true", **cols}.items())
+    return f"update product set {sets} where handle = '{handle}';\n"
+
+
+def sold_out_override(handle, override, nth=1):
+    # The nth sold-out variant (by position) gets `override`.
+    return f"""update variant set preorder_override = {lit(override)} where id = (
+  select v.id from variant v join product p on p.id = v.product_id
+  left join (select variant_id, sum(on_hand) oh, sum(reserved) r from inventory_level where fulfils_online group by variant_id) ss on ss.variant_id = v.id
+  where p.handle = '{handle}' and v.archived_at is null and not v.hidden_on_store and v.track_inventory and coalesce(ss.oh, 0) - coalesce(ss.r, 0) <= 0
+  order by v.position offset {nth - 1} limit 1);
+"""
+
+
+def store_preorder_sql(settings):
+    return f"update store set preorder = {lit(settings)} where id = '{STORE}';\n"
+
+
+PREORDER_CASES = [
+    ("pre-order: sold out, date + month note", "dysphoria-aria-glasspad", None,
+     preorder_sql("dysphoria-aria-glasspad", ship_date="'2027-02-14 10:00:00+00'", note="'Arrives around the end of {ship_month}. Pre-orders cannot be cancelled.'")),
+    ("pre-order: 12 variants, deposit kept", "superglide-glass-mousepad-v2", {"enabled": ["cod", "manual"], "adjustments": {"manual": {"type": "percent", "value": -3}}},
+     preorder_sql("superglide-glass-mousepad-v2", ship_date="'2027-03-01 18:45:00+00'", payment_mode="'percentage'", deposit_percent="25", limit="5")
+     + store_preorder_sql({"unpaidAction": "cancel_keep", "payWithinDays": 7, "note": "Ships by {ship_date}."})),
+    ("pre-order: 20 days, fixed, one not allowed", "es-saturn-pro-gaming-mousepad", None,
+     preorder_sql("es-saturn-pro-gaming-mousepad", ships_in_days="20", payment_mode="'fixed'", deposit_paise="50000", button_label="'Reserve yours'")
+     + sold_out_override("es-saturn-pro-gaming-mousepad", {"enabled": False}) + sold_out_override("es-saturn-pro-gaming-mousepad", {"limit": 2}, 2)),
+    ("pre-order: own label, no note", "dysphoria-aria-glasspad", None,
+     preorder_sql("dysphoria-aria-glasspad", button_label="'Pre-order now'")
+     + sold_out_override("dysphoria-aria-glasspad", {"buttonLabel": "Reserve <1>", "paymentMode": "fixed", "depositPaise": 30000, "shipDate": "2027-01-20"})),
+    ("pre-order + emi", "dysphoria-aria-glasspad", EMI_BOTH,
+     emi_sql(EMI_LINE) + preorder_sql("dysphoria-aria-glasspad", note="'Pre-orders ship in order.'")),
+    ("pre-order + launch ahead", "dysphoria-aria-glasspad", None,
+     preorder_sql("dysphoria-aria-glasspad", ship_date="'2027-02-14 10:00:00+00'", note="'Soon.'") + launch_sql("dysphoria-aria-glasspad")),
+    ("pre-order: campaign hands back", "dysphoria-aria-glasspad", None,
+     f"insert into preorder_campaign (id, store_id, name) values ('{CAMPAIGN_ID}', '{STORE}', 'rs parity');\n"
+     + preorder_sql("dysphoria-aria-glasspad", campaign_id=f"'{CAMPAIGN_ID}'")),
 ]
 
 
@@ -269,13 +325,20 @@ insert into {t} select * from json_populate_recordset(null::{t}, '{q}'::json) s 
 
 
 def snapshot():
-    store = json.loads(sql(f"select row_to_json(t) from (select apps, preferences, payments from store where id='{STORE}') t")[0])
+    store = json.loads(sql(f"select row_to_json(t) from (select apps, preferences, payments, preorder from store where id='{STORE}') t")[0])
     theme = json.loads(sql(f"select row_to_json(t) from (select role, settings, updated_at, published_at from theme where id='{THEME}') t")[0])
     page = sql("select coalesce(template_suffix, '<null>') from page where handle='home'")[0]
     mains = sql(f"select id from theme where store_id='{STORE}' and role='main'")
     counts = sql(f"select (select count(*) from pixel_connection), (select count(*) from market), (select count(*) from market_region), (select count(*) from review), (select count(*) from review_media), (select count(*) from page), (select count(*) from discount), (select count(*) from quantity_break_deal)")[0]
     prices = sql(f"select coalesce(json_agg(json_build_object('id', v.id, 'p', v.price_paise) order by v.id), '[]') from variant v join product p on p.id = v.product_id where p.handle = '{NO_PRICE}'")[0]
-    return {"store": store, "theme": theme, "page": page, "mains": mains, "counts": counts, "prices": prices, "visits": visit_rows()}
+    handles = ",".join("'" + h + "'" for h in PREORDER_HANDLES)
+    preorder = sql(
+        f"""select coalesce(json_agg(t order by t.handle), '[]') from (select p.handle, p.preorder_enabled, p.preorder_ship_date, p.preorder_ships_in_days,
+  p.preorder_limit, p.preorder_button_label, p.preorder_payment_mode, p.preorder_deposit_paise, p.preorder_deposit_percent, p.preorder_note,
+  p.preorder_campaign_id, p.launch_at, (select json_agg(v.preorder_override order by v.id) from variant v where v.product_id = p.id) overrides,
+  (select count(*) from preorder_campaign) campaigns from product p where p.handle in ({handles})) t"""
+    )[0]
+    return {"store": store, "theme": theme, "page": page, "mains": mains, "counts": counts, "prices": prices, "preorder": preorder, "visits": visit_rows()}
 
 
 def restore(s):
@@ -291,6 +354,8 @@ update product set template_suffix = null where template_suffix = '{BARE}';
 delete from product_media where id::text like '{VIDEO_ID}%';
 delete from media where id::text like '{VIDEO_ID}%';
 update product set launch_at = null where handle in ({",".join("'" + h + "'" for h in LAUNCH_HANDLES)});
+{PREORDER_RESET}
+update store set preorder = {('null' if s['store']['preorder'] is None else lit(s['store']['preorder']))} where id = '{STORE}';
 delete from page where id::text like '{POLICY_ID}%';
 delete from discount where id::text like '{DEAL_ID}%';
 update store set apps = {lit(s['store']['apps'])}, preferences = {lit(s['store']['preferences'])}, payments = {('null' if s['store']['payments'] is None else lit(s['store']['payments']))} where id = '{STORE}';
@@ -328,6 +393,8 @@ def personal(cookie):
 def norm(s):
     s = re.sub(r'nonce="[^"]*"', 'nonce="N"', s)
     s = re.sub(r"\b1[0-9]{12}\b", "TS", s)
+    # "Ships in N days" is counted from each request's own clock: the seconds differ, by design.
+    s = re.sub(r'("availabilityStarts":"\d{4}-\d\d-\d\dT\d\d:\d\d):\d\d\.\d{3}Z"', r'\1:SS"', s)
     return s
 
 
@@ -546,7 +613,7 @@ values ('{POLICY_ID}11', '{STORE}', 'refund-policy', 'Refunds', '{{}}'::jsonb, {
             setups = [(f"product {h}", h, None, "") for h in PRODUCTS] + [
                 ("product UPI price + policy panels", PRODUCTS[0], upi, panels),
                 ("product 12 variants + UPI", PRODUCTS[1], upi, ""),
-            ] + [(name, handle, None, q) for name, handle, q in BREAK_CASES] + EMI_CASES + REVIEW_CASES + VIDEO_CASES + LAUNCH_CASES
+            ] + [(name, handle, None, q) for name, handle, q in BREAK_CASES] + EMI_CASES + REVIEW_CASES + VIDEO_CASES + LAUNCH_CASES + PREORDER_CASES
             for name, handle, payments, extra_sql in setups:
                 if a.only and a.only not in name:
                     continue
@@ -560,6 +627,8 @@ update product set template_suffix = null where template_suffix = '{BARE}';
 delete from product_media where id::text like '{VIDEO_ID}%';
 delete from media where id::text like '{VIDEO_ID}%';
 update product set launch_at = null where handle in ({",".join("'" + h + "'" for h in LAUNCH_HANDLES)});
+{PREORDER_RESET}
+update store set preorder = {('null' if before['store']['preorder'] is None else lit(before['store']['preorder']))} where id = '{STORE}';
 update theme set settings = {lit(before['theme']['settings'])} where id = '{THEME}';
 update variant set price_paise = null where product_id = (select id from product where handle = '{NO_PRICE}');
 {extra_sql}"""

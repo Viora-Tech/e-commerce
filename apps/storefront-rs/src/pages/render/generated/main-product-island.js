@@ -24,6 +24,21 @@
   });
   var current = variants.filter(function (v) { return Object.keys(v.p).length === 0; })[0] || variants[0];
   var picked = current;
+  // The theme's sticky bar says "Add to cart": on a pre-order variant it says the pre-order label.
+  var bars = data.pl ? q('[data-sticky-atc-label]', document) : [];
+  var barsBefore = bars.map(function (b) { return b.getAttribute('data-add-label'); });
+  var stickyOn = false;
+  function sticky(v) {
+    var on = Boolean(v && v.po);
+    if (on === stickyOn) return;
+    stickyOn = on;
+    bars.forEach(function (bar, i) {
+      var label = on ? data.pl : barsBefore[i];
+      if (label === null) return;
+      bar.setAttribute('data-add-label', label);
+      bar.textContent = label;
+    });
+  }
   var galleryEl = box.querySelector('.product-layout__gallery');
   var baseSlides = null;
   var slide = 0;
@@ -139,6 +154,7 @@
       if (el && el.innerHTML !== next) el.innerHTML = next;
     });
     markPicker();
+    sticky(v);
     reorder(v.g || null);
     go(v.s || 0);
     try { box.dispatchEvent(new CustomEvent('wc:variant', { detail: v.id })); } catch (e) {}
@@ -148,6 +164,7 @@
       history.replaceState(history.state, '', url.pathname + url.search + url.hash);
     } catch (e) {}
   }
+  sticky(current);
   var fromUrl = new URLSearchParams(location.search).get('variant');
   if (fromUrl) pick(variants.filter(function (v) { return v.id === fromUrl; })[0]);
 

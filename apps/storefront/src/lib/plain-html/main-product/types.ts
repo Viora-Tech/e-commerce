@@ -29,6 +29,10 @@ export type PlainVariant = {
   optionValueIds: string[]
   imageUrl: string | null
   imageUrls: string[]
+  /** The variant's "Allow pre-order" switch (`preorderOf(v).enabled`). */
+  preorder: boolean
+  /** Pre-order units left under the limit, beyond stock (`preorderRoom`); null when unlimited. */
+  preorderRoom: number | null
 }
 
 export type PlainProduct = {
@@ -115,4 +119,19 @@ export type PlainMainProductInput = {
    * (`formatInZone`, medium date and short time) and `countdown` (`formatCountdown`) at load time.
    */
   launch: { at: string; when: string; countdown: string } | null
+  /** The product's pre-order terms (`ProductDetail['preorder']` outside a campaign); null when off. */
+  preorder: PlainPreorder | null
+}
+
+/**
+ * A pre-order's words under the button, as `ProductBuyButtons` shows them: the label, the
+ * expected ship date in the store's words (`formatInZone`, medium date), the note (#936), the
+ * deposit split and, where an unpaid balance forfeits it, the days to pay it.
+ */
+export type PlainPreorder = {
+  buttonLabel: string
+  shipDate: string | null
+  note: string | null
+  deposit: { payNowPaise: number; payLaterPaise: number } | null
+  nonRefundableDays: number | null
 }

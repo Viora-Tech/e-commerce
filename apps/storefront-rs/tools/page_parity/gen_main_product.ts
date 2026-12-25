@@ -98,6 +98,8 @@ const variant = (id: string, over: Partial<PlainVariant> = {}): PlainVariant => 
   optionValueIds: [],
   imageUrl: null,
   imageUrls: [],
+  preorder: true,
+  preorderRoom: null,
   ...over,
 })
 
@@ -230,6 +232,7 @@ type Case = {
   moneyFormat: string | null
   policyPanels: PlainPolicyPanel[]
   launch: PlainMainProductInput['launch']
+  preorder: PlainMainProductInput['preorder']
 }
 
 const base: Omit<Case, 'name'> = {
@@ -240,6 +243,7 @@ const base: Omit<Case, 'name'> = {
   moneyFormat: null,
   policyPanels: [],
   launch: null,
+  preorder: null,
 }
 
 const cases: Case[] = [
@@ -424,6 +428,64 @@ const cases: Case[] = [
       ],
     }),
   },
+  {
+    ...base,
+    name: 'pre-order: ship date, deposit kept, note, updates link, badge, returns line',
+    props: {
+      ...WAIMERS,
+      showReturnsLine: true,
+      showPreorderBadge: true,
+      assuranceReturnsPreorder: 'No returns on "pre-orders".',
+    },
+    upiDiscount: { type: 'percent', value: -300 },
+    preorder: {
+      buttonLabel: 'Pre-order <now>',
+      shipDate: '30 Jan 2027',
+      note: 'Ships around the end of January 2027 & cannot be cancelled.',
+      deposit: { payNowPaise: 50000, payLaterPaise: 199900 },
+      nonRefundableDays: 10,
+    },
+    product: product({
+      options: [{ ...options[0], values: options[0].values.slice(0, 2) }],
+      variants: [
+        variant('v-a', { title: 'M', optionValueIds: ['s-m'], available: 0, preorderRoom: 3 }),
+        variant('v-b', { title: 'L', optionValueIds: ['s-l'], available: 12 }),
+      ],
+    }),
+  },
+  {
+    ...base,
+    name: 'pre-order: no note or date, unlimited, one variant not allowed, solid',
+    props: { id: 'main', addToCartStyle: 'solid', showPreorderBadge: false, showStockBar: true },
+    preorder: {
+      buttonLabel: 'Reserve',
+      shipDate: null,
+      note: null,
+      deposit: { payNowPaise: 25000, payLaterPaise: 224900 },
+      nonRefundableDays: null,
+    },
+    product: product({
+      variants: [
+        variant('v1', { available: 0, purchasable: false, preorder: false }),
+        variant('v2', { available: 0 }),
+        variant('v3', { available: 0, preorderRoom: 0 }),
+      ],
+    }),
+  },
+  {
+    ...base,
+    name: 'pre-order with a launch ahead',
+    props: { ...WAIMERS },
+    launch: { at: '2027-01-05T03:05:00.000Z', when: '5 Jan 2027, 8:35 am', countdown: '11d 3h' },
+    preorder: {
+      buttonLabel: 'Pre-order',
+      shipDate: '3 Sept 2027',
+      note: 'Arrives soon.',
+      deposit: null,
+      nonRefundableDays: null,
+    },
+    product: product({ variants: [variant('v1', { available: 0, purchasable: false })] }),
+  },
 ]
 
 const caseOut = cases.map((c) => {
@@ -434,6 +496,7 @@ const caseOut = cases.map((c) => {
     moneyFormat: c.moneyFormat,
     policyPanels: c.policyPanels,
     launch: c.launch,
+    preorder: c.preorder,
   }
   return { ...c, settings: input.settings, html: mainProductHtml(input) }
 })

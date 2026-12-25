@@ -838,6 +838,12 @@ async fn render_in(
     if parts.iter().any(|p| p.iter().any(|s| s.html.contains(crate::liquid::theme::app_blocks::APP_BLOCK_SLOT_ATTR))) {
         skip!("app-block");
     }
+    // A pre-order note under a theme's own product form (`LiquidPreorderNote`) is Next's for now.
+    if buy_box.as_ref().is_some_and(|b| b.input.preorder.as_ref().is_some_and(|p| p.note.is_some()))
+        && parts.iter().any(|p| p.iter().any(|s| s.html.contains("/cart/add")))
+    {
+        skip!("main-product:preorder-liquid-note");
+    }
 
     // The home page's store markup: address and the store-wide policies (`homeIdentity`).
     let page_no = merchant_ld::parse_page(listing.as_ref().and_then(|q| q.iter().find(|(k, _)| k == "page")).and_then(|(_, v)| v.first()).map(String::as_str));

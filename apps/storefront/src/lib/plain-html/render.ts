@@ -276,6 +276,13 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
   ) {
     return skip('app-block')
   }
+  // A pre-order note under a theme's own product form (`LiquidPreorderNote`) is React's for now.
+  if (
+    buyBox?.input.preorder?.note &&
+    [main, header, footer].some((m) => [...m.values()].some((s) => s.html.includes('/cart/add')))
+  ) {
+    return skip('main-product:preorder-liquid-note')
+  }
   const draw = (items: typeof content, html: Map<string, LiquidSectionHtml>) =>
     items
       .map((item) => {

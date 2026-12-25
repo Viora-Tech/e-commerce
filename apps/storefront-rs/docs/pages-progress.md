@@ -130,12 +130,20 @@ Left inside the box:
   a disabled "Launching in 3d 0h" button, no stock bar / UPI note / breaks cards / dispatch line;
   the island counts down every 30 s and reloads at launch; EMI sheet "Not out yet". 3 whole.py
   cases (launch days out so the countdown holds between the two fetches).
-- Pre-order: still hands back (`main-product:preorder`). Needs the resolved pre-order settings
-  and campaign terms per variant, the title badge, campaign badge and button colours (Tailwind
-  classes the plain page does not ship: hand back on colours at first), pre-order price, ship
-  date, deposit lines and the non-refundable check, the quantity cap, the note / "Available for
-  pre-order" line and the updates link, and the stock bar's pre-order mode. About 1.5 days per
-  side.
+- Pre-order outside a campaign (25 Dec, both sides): the product's own terms with each variant's
+  override, from the first variant that sells on pre-order: the label on the button, "Expected to
+  ship <date>" (ship date or ships in N days, India time), "Pay X now, Y later" (fixed or percent,
+  whole rupees) with the store's non-refundable line, the note with `{ship_date}` /
+  `{ship_month}` filled in (else "Available for pre-order"), the updates link, the title badge
+  and the pre-order returns line per variant, the quantity cap (stock plus room left under the
+  limit), no Buy it now, dispatch line, breaks cards or dispatch badges; `PreOrder` and
+  `availabilityStarts` in the structured data. The island gives the theme's sticky bar the
+  pre-order label on a pre-order variant and its own back on another. 7 whole.py cases (one
+  campaign case hands back on both sides). Still handed back: a product in a pre-order campaign
+  (`main-product:preorder-campaign`: its badge, pre-order price and button / badge colours, which
+  are Tailwind classes the plain page lacks), and a pre-order note on a page whose theme sections
+  hold their own `/cart/add` product form (`main-product:preorder-liquid-note`, React's
+  `LiquidPreorderNote`). About 1 day per side for campaigns.
 - Markets price abroad: still hands back (`main-product:market`). Needs the market's rate and
   rounding for every price in the box (variants, MRP, breaks tiers and add-ons), no tax note,
   UPI or EMI abroad, and the not-sold-here state. About 1.5 days per side.

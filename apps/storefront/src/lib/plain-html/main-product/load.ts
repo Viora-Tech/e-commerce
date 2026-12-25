@@ -2,7 +2,7 @@ import 'server-only'
 import type { BreakLook, BreakProduct, QuantityBreakDeal } from '@commerce/blocks/quantity-breaks'
 import { liveDeal, loadProductPageExtras, parseAppsSettings, productDeals } from '@commerce/core'
 import { isAbroad } from '@commerce/core/checkout-address'
-import { parsePreorderStoreSettings } from '@commerce/core/preorder'
+import { depositIsNonRefundable, parsePreorderStoreSettings } from '@commerce/core/preorder'
 import { breaksPlacement } from '@commerce/core/quantity-breaks-blocks'
 import { emiPlacement } from '@commerce/core/theme'
 import { formatCountdown, formatInZone } from '@commerce/dates'
@@ -24,15 +24,15 @@ import { requestThemeSettings } from '../../store-layout'
 import { breakStyle, type PlainBreaks } from './breaks'
 import { type PlainEmi, plainEmiOf } from './emi'
 import { plainSettings, rich } from './settings'
-import type { PlainMainProductInput, PlainSettings } from './types'
+import type { PlainMainProductInput, PlainPreorder, PlainSettings } from './types'
 
 /**
  * SOURCE OF TRUTH KEYWORDS: plain MainProduct data, product page skip reasons
  * WHAT:  The product page's buy box data as the React page loads it
  *        (`products/[handle]/page.tsx`), shaped for the plain writer (`html.ts`), or the reason
  *        the box cannot be drawn plain yet (`main-product:<what>`), which hands the page back to
- *        React. Not drawn plain yet: pre-orders and launch countdowns, videos and the stacked
- *        gallery, the description, share, WhatsApp, assurance and PIN check blocks, and the
+ *        React. Not drawn plain yet: a pre-order under a campaign (its badge, price and
+ *        colours), the stacked gallery, the description, share, WhatsApp, assurance and PIN check blocks, and the
  *        Back in stock and Cart drawer offers, a Quantity breaks deal under an A/B test (a
  *        deal without one draws its cards, `breaks.ts`), and EMI through Snapmint or Razorpay, a
  *        Velocity on Sandbox keys or the app's Offers card (Cashfree and Velocity draw, `emi.ts`).
@@ -49,6 +49,24 @@ function launchOf(at: string | null | undefined): PlainMainProductInput['launch'
     at,
     when: formatInZone(at, { dateStyle: 'medium', timeStyle: 'short' }),
     countdown: formatCountdown(ms),
+  }
+}
+
+/** The pre-order's words under the button (`ProductBuyButtons`), outside a campaign. */
+function preorderOf(
+  p: NonNullable<ProductDetail['preorder']>,
+  policy: ReturnType<typeof parsePreorderStoreSettings>,
+): PlainPreorder {
+  const deposit = p.depositPreview ?? null
+  return {
+    buttonLabel: p.buttonLabel,
+    shipDate: p.shipDate ? formatInZone(p.shipDate, { dateStyle: 'medium' }) : null,
+    note: p.note ?? null,
+    deposit: deposit
+      ? { payNowPaise: deposit.payNowPaise, payLaterPaise: deposit.payLaterPaise }
+      : null,
+    // `withDepositPolicy`: a deposit the store keeps when the balance goes unpaid is said so.
+    nonRefundableDays: deposit && depositIsNonRefundable(policy) ? policy.payWithinDays : null,
   }
 }
 
@@ -198,16 +216,14 @@ export async function loadMainProduct(
       .select({ preorder: store.preorder, apps: store.apps, moneyFormat: store.moneyFormat })
       .from(store)
       .where(eq(store.id, storeId))
-    const product = await getProductByHandle(
-      tx,
-      handle,
-      parsePreorderStoreSettings(s?.preorder).note,
-    )
+    const policy = parsePreorderStoreSettings(s?.preorder)
+    const product = await getProductByHandle(tx, handle, policy.note)
     if (!product) return null
     const extras = await loadProductPageExtras(tx, product.id, product.vendor)
     return {
       product,
       extras,
+      policy,
       installed: parseAppsSettings(s?.apps).installed,
       moneyFormat: s?.moneyFormat ?? null,
     }
@@ -217,7 +233,8 @@ export async function loadMainProduct(
   // Only the exact handle: an old link's ASCII slug finds the product on the React page.
   if (product.handle !== handle) return { skip: 'main-product:handle' }
   for (const [app, reason] of APPS_NOT_YET) if (installed.includes(app)) return { skip: reason }
-  if (product.preorder) return { skip: 'main-product:preorder' }
+  // A campaign's badge, pre-order price and colours (Tailwind classes) are React's for now.
+  if (product.preorder?.colours) return { skip: 'main-product:preorder-campaign' }
   // The Reviews app's published figure for the stars, else the rating imported from Shopify's
   // review app, and its first reviews for the structured data, as the React page reads them.
   const reviews = installed.includes('reviews')
@@ -308,6 +325,8 @@ export async function loadMainProduct(
           optionValueIds: v.optionValueIds,
           imageUrl: v.imageUrl,
           imageUrls: v.imageUrls ?? [],
+          preorder: v.preorder !== false,
+          preorderRoom: v.preorderRoom ?? null,
         })),
         fields,
       },
@@ -316,6 +335,7 @@ export async function loadMainProduct(
       moneyFormat: base.moneyFormat,
       policyPanels: panels,
       launch: launchOf(product.launchAt),
+      preorder: product.preorder ? preorderOf(product.preorder, base.policy) : null,
     },
   }
 }

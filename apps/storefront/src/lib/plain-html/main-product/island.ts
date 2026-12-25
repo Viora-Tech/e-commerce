@@ -8,7 +8,9 @@
  *        buttons) and Buy it now (`/theme-actions/buy-now`, a cart of its own, then checkout).
  *        With Quantity breaks cards (`breaks.ts`) the two buttons buy the picked tier instead, and
  *        each variant pick is announced as `wc:variant` for the cards to follow. `box.wcEmi` lets
- *        the EMI sheet (`emi.ts`) buy what Buy it now would, with the way to pay picked.
+ *        the EMI sheet (`emi.ts`) buy what Buy it now would, with the way to pay picked. On a
+ *        pre-order variant the theme's sticky bar takes the pre-order label (`pl`), as React's
+ *        `useStickyPreorderLabel` does, and gets its own back on another variant.
  * WHY:   The React buy box hydrates a whole component tree for this; these few handlers are all
  *        the plain page needs. Events are delegated from the box, so swapped parts keep working.
  * WHERE: Inlined after the box by `plain-html/render.ts`; the Rust storefront writes the same
@@ -40,6 +42,21 @@ export const MAIN_PRODUCT_ISLAND = `(function () {
   });
   var current = variants.filter(function (v) { return Object.keys(v.p).length === 0; })[0] || variants[0];
   var picked = current;
+  // The theme's sticky bar says "Add to cart": on a pre-order variant it says the pre-order label.
+  var bars = data.pl ? q('[data-sticky-atc-label]', document) : [];
+  var barsBefore = bars.map(function (b) { return b.getAttribute('data-add-label'); });
+  var stickyOn = false;
+  function sticky(v) {
+    var on = Boolean(v && v.po);
+    if (on === stickyOn) return;
+    stickyOn = on;
+    bars.forEach(function (bar, i) {
+      var label = on ? data.pl : barsBefore[i];
+      if (label === null) return;
+      bar.setAttribute('data-add-label', label);
+      bar.textContent = label;
+    });
+  }
   var galleryEl = box.querySelector('.product-layout__gallery');
   var baseSlides = null;
   var slide = 0;
@@ -155,6 +172,7 @@ export const MAIN_PRODUCT_ISLAND = `(function () {
       if (el && el.innerHTML !== next) el.innerHTML = next;
     });
     markPicker();
+    sticky(v);
     reorder(v.g || null);
     go(v.s || 0);
     try { box.dispatchEvent(new CustomEvent('wc:variant', { detail: v.id })); } catch (e) {}
@@ -164,6 +182,7 @@ export const MAIN_PRODUCT_ISLAND = `(function () {
       history.replaceState(history.state, '', url.pathname + url.search + url.hash);
     } catch (e) {}
   }
+  sticky(current);
   var fromUrl = new URLSearchParams(location.search).get('variant');
   if (fromUrl) pick(variants.filter(function (v) { return v.id === fromUrl; })[0]);
 

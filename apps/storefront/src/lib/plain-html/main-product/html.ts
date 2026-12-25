@@ -61,6 +61,21 @@ function defaultVariant(product: PlainProduct): PlainVariant | undefined {
   return product.variants.find((v) => v.purchasable) ?? product.variants[0]
 }
 
+/** `variantOnPreorder`: pre-order on, the variant allows it and it is out of stock. */
+function onPreorder(c: Ctx, v: PlainVariant | undefined): boolean {
+  if (!c.input.preorder) return false
+  return !v || (v.preorder && v.available <= 0)
+}
+
+/** `quantityCap`: the stock, or on a pre-order with a limit the stock plus the room left. */
+function quantityCap(v: PlainVariant | undefined, preorder: boolean): number | undefined {
+  if (!v) return undefined
+  if (preorder) {
+    return v.preorderRoom == null ? undefined : Math.max(1, v.available + v.preorderRoom)
+  }
+  return v.available > 0 && v.available < 999 ? v.available : undefined
+}
+
 // ---- Breadcrumbs (`Breadcrumbs`) ----
 
 function breadcrumbs(p: PlainProduct): string {
@@ -322,7 +337,7 @@ function stockBar(v: PlainVariant, threshold: number): string {
   return `<div class="stock-bar${pct <= 25 ? ' is-critical' : ''}"><p class="stock-bar__label text-small" role="status">${esc(before)}<span class="stock-bar__count">${v.available}</span>${esc(after)}</p><div class="stock-bar__track" aria-hidden="true"><span class="stock-bar__fill" style="--stock-pct:${pct}%"></span></div></div>`
 }
 
-// ---- Buy buttons (`ProductBuyButtons`, no pre-order) ----
+// ---- Buy buttons (`ProductBuyButtons`; a pre-order outside a campaign) ----
 
 function buyButtons(
   c: Ctx,
@@ -332,6 +347,7 @@ function buyButtons(
 ): string {
   const s = c.input.settings
   const launch = c.input.launch
+  const pre = onPreorder(c, v) ? c.input.preorder : null
   const solid = s.addToCartStyle === 'solid'
   const unpriced = v != null && v.pricePaise == null
   const buyLabel = launch
@@ -340,39 +356,68 @@ function buyButtons(
       ? ui.priceComingSoon
       : !v?.purchasable
         ? ui.soldOut
-        : ui.addToCart
-  const soldOut = Boolean(v) && !v?.purchasable && !launch && !unpriced
+        : pre
+          ? pre.buttonLabel
+          : ui.addToCart
+  const soldOut = Boolean(v) && !v?.purchasable && !pre && !launch && !unpriced
   const allSoldOut = soldOut && p.variants.every((x) => !x.purchasable)
-  const availability =
-    !v || v.available <= 0
+  // The store's pre-order note says it all under the button; "Available for pre-order" stands
+  // in only when there is none.
+  const note = pre && !launch ? pre.note : null
+  const availability = pre
+    ? note
+      ? ''
+      : ui.availablePreorder
+    : !v || v.available <= 0
       ? ''
       : stockBarShown
         ? ''
         : v.available > 5
           ? ui.inStockShips
           : ui.onlyLeft(v.available)
-  const lowStock = !stockBarShown && (v?.available ?? 0) > 0 && (v?.available ?? 0) <= 5
+  const lowStock = !pre && !stockBarShown && (v?.available ?? 0) > 0 && (v?.available ?? 0) <= 5
   const sellable = Boolean(v?.purchasable) && !launch && !unpriced
+  // A pre-order gets the quantity but not Buy it now.
+  const buyable = sellable && !pre
+  const updates = pre && s.showPreorderLink ? safeHref(s.preorderLinkUrl) : null
   let body: string
   if (soldOut) {
     body = `<div class="product-notify product-notify--sold-out" data-buy-buttons="true"><div class="product-notify__head"><span class="status-chip status-chip--out"><span class="status-chip__dot" aria-hidden="true"></span>${esc(ui.soldOut)}</span><p class="product-notify__heading h4">${esc(ui.soldOutHeading)}</p><p class="product-notify__text text-body">${esc(allSoldOut ? ui.soldOutAll : ui.soldOutOne)}</p></div></div>`
   } else {
-    const max = v && v.available > 0 && v.available < 999 ? v.available : undefined
+    const max = quantityCap(v, Boolean(pre))
     const quantity = sellable
       ? `<div class="quantity-input buy-buttons__quantity wc-stepper" data-wc-quantity><button type="button" class="quantity-input__button" aria-label="${esc(quantityContent.decrease)}" disabled="" data-wc-step-qty="-1">${icon('minus', 16)}</button><input class="quantity-input__field" type="number" inputmode="numeric" aria-label="${esc(quantityContent.label)}" min="1"${max !== undefined ? ` max="${max}"` : ''} value="1"/><button type="button" class="quantity-input__button" aria-label="${esc(quantityContent.increase)}"${max !== undefined && 1 >= max ? ' disabled=""' : ''} data-wc-step-qty="1">${icon('plus', 16)}</button></div>`
       : ''
     const disabled = !v?.purchasable || unpriced || Boolean(launch)
-    body = `<div class="buy-buttons" data-buy-buttons="true"><div class="buy-buttons__row">${quantity}<button type="button" class="btn ${sellable && !solid ? 'btn--secondary' : 'btn--primary'} buy-buttons__submit"${disabled ? ' disabled=""' : ''} data-wc-add>${solid ? icon('cart', 18) : ''}<span class="btn__label">${esc(buyLabel)}</span></button></div>${sellable ? `<button type="button" class="btn ${solid ? 'btn--secondary' : 'btn--primary'} buy-buttons__buy-now" data-wc-buy-now><span class="btn__label">${esc(ui.buyNow)}</span></button>` : ''}</div>`
+    body = `<div class="buy-buttons" data-buy-buttons="true"><div class="buy-buttons__row">${quantity}<button type="button" class="btn ${buyable && !solid ? 'btn--secondary' : 'btn--primary'} buy-buttons__submit${pre ? ' buy-buttons__submit--preorder' : ''}"${disabled ? ' disabled=""' : ''} data-wc-add>${solid ? icon('cart', 18) : ''}<span class="btn__label">${esc(buyLabel)}</span></button></div>${buyable ? `<button type="button" class="btn ${solid ? 'btn--secondary' : 'btn--primary'} buy-buttons__buy-now" data-wc-buy-now><span class="btn__label">${esc(ui.buyNow)}</span></button>` : ''}</div>`
   }
   // A drop not out yet: when it launches above the button (the countdown is on the button).
   const launchLine = launch
     ? `<p class="product-info__launch text-small product-info__launch--animate" aria-live="polite">${esc(ui.launches)}<!-- --> <!-- -->${esc(launch.when)}</p>`
     : ''
+  // The pre-order's ship date and deposit above the buttons, its note and updates link below.
+  const terms = pre
+    ? [
+        pre.shipDate
+          ? `<p class="product-info__preorder-ship text-small">${esc(ui.expectedToShip)}<!-- --> <!-- -->${esc(pre.shipDate)}</p>`
+          : '',
+        pre.deposit
+          ? `<p class="product-info__preorder-deposit text-small">${esc(ui.deposit(c.money(pre.deposit.payNowPaise), c.money(pre.deposit.payLaterPaise)))}</p>`
+          : '',
+        pre.deposit && pre.nonRefundableDays
+          ? `<p class="product-info__preorder-deposit text-small">${esc(ui.nonRefundable(pre.nonRefundableDays))}</p>`
+          : '',
+      ].join('')
+    : ''
+  const noteHtml = note ? `<p class="product-info__preorder-note text-small">${esc(note)}</p>` : ''
   const avail =
     !launch && v && availability
       ? `<p class="buy-buttons__availability text-small${lowStock ? ' buy-buttons__availability--low' : ''}">${esc(availability)}</p>`
       : ''
-  return `<div class="product-info__buy">${launchLine}${body}${avail}</div>`
+  const link = updates
+    ? `<a href="${esc(updates)}" class="product-info__preorder-link text-small">${esc(ui.preorderUpdates)}${icon('arrow', 14)}</a>`
+    : ''
+  return `<div class="product-info__buy">${launchLine}${terms}${body}${noteHtml}${avail}${link}</div>`
 }
 
 // ---- Under the buttons ----
@@ -484,7 +529,9 @@ function variantParts(
 ): Record<string, string> {
   const { product: p, settings: s } = c.input
   const launching = c.input.launch != null
-  const noDispatch = launching || !v?.purchasable
+  const pre = onPreorder(c, v)
+  // A pre-order, a drop not out yet or a sold-out variant cannot be dispatched.
+  const noDispatch = pre || launching || !v?.purchasable
   const stockShown = s.showStockBar && !launching && Boolean(v)
   const wa = whatsappHref(s.whatsappNumber, s.whatsappMessage, p.title, c.pageUrl)
   const images = galleryForVariant(p.images as never, v as never) as unknown as PlainImage[]
@@ -509,7 +556,34 @@ function variantParts(
     buy: buyButtons(c, p, v, stockShown),
     after: noDispatch ? '' : s.showDispatchLine ? noteLine('delivery', s.deliveryText) : '',
     trust: s.showTrustBadges ? trustBadges(c, noDispatch, wa) : '',
+    // With pre-order on, the title's badge and the returns line follow the variant too.
+    ...(c.input.preorder
+      ? {
+          title: titleHtml(c, v),
+          ...(s.showReturnsLine ? { returns: returnsLine(c, v) } : {}),
+        }
+      : {}),
   }
+}
+
+/** The title, with the Pre-order badge beside it on a pre-order. */
+function titleHtml(c: Ctx, v: PlainVariant | undefined): string {
+  const s = c.input.settings
+  const badge =
+    onPreorder(c, v) && s.showPreorderBadge
+      ? `<span class="product-info__preorder-badge">${esc(ui.preorderBadge)}</span>`
+      : ''
+  return `<h1 class="product-info__title${s.uppercaseTitle ? ' h2' : ''}">${esc(c.input.product.title)}${badge}</h1>`
+}
+
+/** The returns line, in its pre-order words on a pre-order. */
+function returnsLine(c: Ctx, v: PlainVariant | undefined): string {
+  const s = c.input.settings
+  return noteLine(
+    'shield',
+    onPreorder(c, v) ? s.assuranceReturnsPreorder : s.assuranceReturns,
+    'returns-line',
+  )
 }
 
 const ORDER = ['price', 'signals', 'picker', 'stock', 'above', 'buy', 'after'] as const
@@ -543,15 +617,21 @@ function variantData(
       s: slideForVariant(images as never, v as never),
       i: variantImageUrlsOf(v).length > 0,
       ...(moved ? { g } : {}),
+      // `po`: sells on pre-order, for the theme's sticky bar label.
+      ...(onPreorder(c, v) ? { po: 1 } : {}),
       p: diff,
     }
   })
-  // `l`: a launch still ahead, for the island's countdown and the reload at launch.
+  // `l`: a launch still ahead, for the island's countdown and the reload at launch; `pl`: the
+  // pre-order button label the theme's sticky bar takes on a pre-order.
   const launch = c.input.launch
-  return JSON.stringify({ product: p.id, v: list, ...(launch ? { l: launch.at } : {}) }).replace(
-    /</g,
-    '\\u003c',
-  )
+  const pre = c.input.preorder
+  return JSON.stringify({
+    product: p.id,
+    v: list,
+    ...(launch ? { l: launch.at } : {}),
+    ...(pre ? { pl: pre.buttonLabel } : {}),
+  }).replace(/</g, '\\u003c')
 }
 
 /** The whole `MainProduct` section, inside the `.shopify-section` box the React page draws. */
@@ -566,7 +646,7 @@ export function mainProductHtml(input: PlainMainProductInput, slots: PlainSlots 
   const parts = variantParts(c, v, slots)
   const vendor =
     s.showVendor && p.vendor ? `<p class="product-info__vendor">${esc(p.vendor)}</p>` : ''
-  const title = `<h1 class="product-info__title${s.uppercaseTitle ? ' h2' : ''}">${esc(p.title)}</h1>`
+  const title = input.preorder ? part('title', parts.title ?? '') : titleHtml(c, v)
   const stars = s.showRating ? rating(s.ratingValue, s.ratingCount, s.showRatingInvite) : ''
   const accordion =
     s.showAccordions || (s.showPolicyPanels && input.policyPanels.length)
@@ -580,7 +660,11 @@ export function mainProductHtml(input: PlainMainProductInput, slots: PlainSlots 
     s.showSpecs ? specGrid(p.fields, s.specFields) : '',
     part('trust', parts.trust ?? ''),
     accordion,
-    s.showReturnsLine ? noteLine('shield', s.assuranceReturns, 'returns-line') : '',
+    s.showReturnsLine
+      ? input.preorder
+        ? part('returns', parts.returns ?? '')
+        : noteLine('shield', s.assuranceReturns, 'returns-line')
+      : '',
   ].join('')
   return [
     '<div class="shopify-section">',

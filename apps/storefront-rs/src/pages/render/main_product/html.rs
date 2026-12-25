@@ -34,6 +34,10 @@ const STOCK_COUNT: &str = "{count} in stock";
 const URGENT_UNITS: f64 = 10.0;
 const OFFER_HOW: &str = "How?";
 const CLOSE: &str = "Close";
+const PREORDER_BADGE: &str = "Pre-order";
+const EXPECTED_TO_SHIP: &str = "Expected to ship";
+const AVAILABLE_PREORDER: &str = "Available for pre-order";
+const PREORDER_UPDATES: &str = "Preorder updates";
 const G_ZOOM: &str = "Zoom in on image";
 const G_PREVIOUS: &str = "Previous image";
 const G_NEXT: &str = "Next image";
@@ -309,6 +313,20 @@ impl Ctx<'_> {
     fn s(&self) -> &Settings {
         &self.input.settings
     }
+}
+
+/// `variantOnPreorder`: pre-order on, the variant allows it and it is out of stock.
+fn on_preorder(c: &Ctx, v: Option<&PlainVariant>) -> bool {
+    c.input.preorder.is_some() && v.is_none_or(|v| v.preorder && v.available <= 0)
+}
+
+/// `quantityCap`: the stock, or on a pre-order with a limit the stock plus the room left.
+fn quantity_cap(v: Option<&PlainVariant>, preorder: bool) -> Option<i64> {
+    let v = v?;
+    if preorder {
+        return v.preorder_room.map(|room| (v.available + room).max(1));
+    }
+    (v.available > 0 && v.available < 999).then_some(v.available)
 }
 
 fn default_variant(p: &PlainProduct) -> Option<usize> {
@@ -810,6 +828,7 @@ fn buy_buttons(c: &Ctx, p: &PlainProduct, v: Option<&PlainVariant>, stock_bar_sh
     let purchasable = v.is_some_and(|v| v.purchasable);
     let launch = c.input.launch.as_ref();
     let launching = launch.is_some();
+    let pre = if on_preorder(c, v) { c.input.preorder.as_ref() } else { None };
     let launch_label = launch.map(|l| format!("Launching in {}", l.countdown));
     let buy_label = if let Some(l) = launch_label.as_deref() {
         l
@@ -817,21 +836,30 @@ fn buy_buttons(c: &Ctx, p: &PlainProduct, v: Option<&PlainVariant>, stock_bar_sh
         PRICE_COMING_SOON
     } else if !purchasable {
         SOLD_OUT
+    } else if let Some(pre) = pre {
+        pre.button_label.as_str()
     } else {
         ADD_TO_CART
     };
-    let sold_out = v.is_some() && !purchasable && !launching && !unpriced;
+    let sold_out = v.is_some() && !purchasable && pre.is_none() && !launching && !unpriced;
     let all_sold_out = sold_out && p.variants.iter().all(|x| !x.purchasable);
     let avail_n = v.map(|v| v.available).unwrap_or(0);
+    // The store's pre-order note says it all under the button; "Available for pre-order" stands
+    // in only when there is none.
+    let note = pre.filter(|_| !launching).and_then(|pre| pre.note.as_deref());
     let availability = match v {
+        _ if pre.is_some() => if note.is_some() { String::new() } else { AVAILABLE_PREORDER.to_string() },
         None => String::new(),
         Some(v) if v.available <= 0 => String::new(),
         Some(_) if stock_bar_shown => String::new(),
         Some(v) if v.available > 5 => IN_STOCK_SHIPS.to_string(),
         Some(v) => format!("Only {} left", v.available),
     };
-    let low_stock = !stock_bar_shown && avail_n > 0 && avail_n <= 5;
+    let low_stock = pre.is_none() && !stock_bar_shown && avail_n > 0 && avail_n <= 5;
     let sellable = purchasable && !launching && !unpriced;
+    // A pre-order gets the quantity but not Buy it now.
+    let buyable = sellable && pre.is_none();
+    let updates = if pre.is_some() && s.show_preorder_link { safe_href(&s.preorder_link_url) } else { None };
     let body = if sold_out {
         format!(
             "<div class=\"product-notify product-notify--sold-out\" data-buy-buttons=\"true\"><div class=\"product-notify__head\"><span class=\"status-chip status-chip--out\"><span class=\"status-chip__dot\" aria-hidden=\"true\"></span>{}</span><p class=\"product-notify__heading h4\">{}</p><p class=\"product-notify__text text-body\">{}</p></div></div>",
@@ -840,7 +868,7 @@ fn buy_buttons(c: &Ctx, p: &PlainProduct, v: Option<&PlainVariant>, stock_bar_sh
             esc(if all_sold_out { SOLD_OUT_ALL } else { SOLD_OUT_ONE })
         )
     } else {
-        let max = v.filter(|v| v.available > 0 && v.available < 999).map(|v| v.available);
+        let max = quantity_cap(v, pre.is_some());
         let quantity = if sellable {
             format!(
                 "<div class=\"quantity-input buy-buttons__quantity wc-stepper\" data-wc-quantity><button type=\"button\" class=\"quantity-input__button\" aria-label=\"{}\" disabled=\"\" data-wc-step-qty=\"-1\">{}</button><input class=\"quantity-input__field\" type=\"number\" inputmode=\"numeric\" aria-label=\"{}\" min=\"1\"{} value=\"1\"/><button type=\"button\" class=\"quantity-input__button\" aria-label=\"{}\"{} data-wc-step-qty=\"1\">{}</button></div>",
@@ -857,12 +885,13 @@ fn buy_buttons(c: &Ctx, p: &PlainProduct, v: Option<&PlainVariant>, stock_bar_sh
         };
         let disabled = !purchasable || unpriced || launching;
         format!(
-            "<div class=\"buy-buttons\" data-buy-buttons=\"true\"><div class=\"buy-buttons__row\">{quantity}<button type=\"button\" class=\"btn {} buy-buttons__submit\"{} data-wc-add>{}<span class=\"btn__label\">{}</span></button></div>{}</div>",
-            if sellable && !solid { "btn--secondary" } else { "btn--primary" },
+            "<div class=\"buy-buttons\" data-buy-buttons=\"true\"><div class=\"buy-buttons__row\">{quantity}<button type=\"button\" class=\"btn {} buy-buttons__submit{}\"{} data-wc-add>{}<span class=\"btn__label\">{}</span></button></div>{}</div>",
+            if buyable && !solid { "btn--secondary" } else { "btn--primary" },
+            if pre.is_some() { " buy-buttons__submit--preorder" } else { "" },
             if disabled { " disabled=\"\"" } else { "" },
             if solid { icon("cart", 18) } else { String::new() },
             esc(buy_label),
-            if sellable {
+            if buyable {
                 format!(
                     "<button type=\"button\" class=\"btn {} buy-buttons__buy-now\" data-wc-buy-now><span class=\"btn__label\">{}</span></button>",
                     if solid { "btn--secondary" } else { "btn--primary" },
@@ -878,6 +907,26 @@ fn buy_buttons(c: &Ctx, p: &PlainProduct, v: Option<&PlainVariant>, stock_bar_sh
         Some(l) => format!("<p class=\"product-info__launch text-small product-info__launch--animate\" aria-live=\"polite\">Launches<!-- --> <!-- -->{}</p>", esc(&l.when)),
         None => String::new(),
     };
+    // The pre-order's ship date and deposit above the buttons, its note and updates link below.
+    let mut terms = String::new();
+    if let Some(pre) = pre {
+        if let Some(d) = pre.ship_date.as_deref() {
+            terms.push_str(&format!("<p class=\"product-info__preorder-ship text-small\">{}<!-- --> <!-- -->{}</p>", esc(EXPECTED_TO_SHIP), esc(d)));
+        }
+        if let Some(d) = &pre.deposit {
+            terms.push_str(&format!(
+                "<p class=\"product-info__preorder-deposit text-small\">{}</p>",
+                esc(&format!("Pay {} now, {} later", c.money(d.pay_now_paise), c.money(d.pay_later_paise)))
+            ));
+            if let Some(days) = pre.non_refundable_days.filter(|d| *d != 0) {
+                terms.push_str(&format!(
+                    "<p class=\"product-info__preorder-deposit text-small\">{}</p>",
+                    esc(&format!("The deposit is non-refundable if the balance is not paid within {days} days of our request."))
+                ));
+            }
+        }
+    }
+    let note_html = note.map(|n| format!("<p class=\"product-info__preorder-note text-small\">{}</p>", esc(n))).unwrap_or_default();
     let avail = if !launching && v.is_some() && !availability.is_empty() {
         format!(
             "<p class=\"buy-buttons__availability text-small{}\">{}</p>",
@@ -887,7 +936,10 @@ fn buy_buttons(c: &Ctx, p: &PlainProduct, v: Option<&PlainVariant>, stock_bar_sh
     } else {
         String::new()
     };
-    format!("<div class=\"product-info__buy\">{launch_line}{body}{avail}</div>")
+    let link = updates
+        .map(|h| format!("<a href=\"{}\" class=\"product-info__preorder-link text-small\">{}{}</a>", esc(&h), esc(PREORDER_UPDATES), icon("arrow", 14)))
+        .unwrap_or_default();
+    format!("<div class=\"product-info__buy\">{launch_line}{terms}{body}{note_html}{avail}{link}</div>")
 }
 
 // ---- Under the buttons ----
@@ -1061,7 +1113,8 @@ fn variant_parts(c: &Ctx, v: Option<&PlainVariant>, slots: &Slots) -> Vec<(&'sta
     let p = &c.input.product;
     let s = c.s();
     let launching = c.input.launch.is_some();
-    let no_dispatch = launching || !v.is_some_and(|v| v.purchasable);
+    // A pre-order, a drop not out yet or a sold-out variant cannot be dispatched.
+    let no_dispatch = on_preorder(c, v) || launching || !v.is_some_and(|v| v.purchasable);
     let stock_shown = s.show_stock_bar && !launching && v.is_some();
     let wa = whatsapp_href(&s.whatsapp_number, &s.whatsapp_message, &p.title, &c.page_url);
     let order = gallery_for_variant(&p.images, v);
@@ -1086,7 +1139,7 @@ fn variant_parts(c: &Ctx, v: Option<&PlainVariant>, slots: &Slots) -> Vec<(&'sta
         }
         _ => String::new(),
     };
-    vec![
+    let mut parts = vec![
         ("gallery", gallery(&images, &p.title, slide)),
         ("price", price_part),
         ("signals", signals),
@@ -1096,7 +1149,32 @@ fn variant_parts(c: &Ctx, v: Option<&PlainVariant>, slots: &Slots) -> Vec<(&'sta
         ("buy", buy_buttons(c, p, v, stock_shown)),
         ("after", if no_dispatch || !s.show_dispatch_line { String::new() } else { note_line("delivery", &s.delivery_text, None) }),
         ("trust", if s.show_trust_badges { trust_badges(c, no_dispatch, wa.as_deref()) } else { String::new() }),
-    ]
+    ];
+    // With pre-order on, the title's badge and the returns line follow the variant too.
+    if c.input.preorder.is_some() {
+        parts.push(("title", title_html(c, v)));
+        if s.show_returns_line {
+            parts.push(("returns", returns_line(c, v)));
+        }
+    }
+    parts
+}
+
+/// The title, with the Pre-order badge beside it on a pre-order.
+fn title_html(c: &Ctx, v: Option<&PlainVariant>) -> String {
+    let s = c.s();
+    let badge = if on_preorder(c, v) && s.show_preorder_badge {
+        format!("<span class=\"product-info__preorder-badge\">{}</span>", esc(PREORDER_BADGE))
+    } else {
+        String::new()
+    };
+    format!("<h1 class=\"product-info__title{}\">{}{badge}</h1>", if s.uppercase_title { " h2" } else { "" }, esc(&c.input.product.title))
+}
+
+/// The returns line, in its pre-order words on a pre-order.
+fn returns_line(c: &Ctx, v: Option<&PlainVariant>) -> String {
+    let s = c.s();
+    note_line("shield", if on_preorder(c, v) { &s.assurance_returns_preorder } else { &s.assurance_returns }, Some("returns-line"))
 }
 
 fn get<'a>(parts: &'a [(&'static str, String)], key: &str) -> &'a str {
@@ -1125,19 +1203,23 @@ fn variant_data(c: &Ctx, chosen: Option<usize>, shown: &[(&'static str, String)]
         let moved = g.iter().enumerate().any(|(n, &x)| x != n as i64);
         let o: Vec<String> = v.option_value_ids.iter().map(|x| json_str(x)).collect();
         list.push(format!(
-            "{{\"id\":{},\"o\":[{}],\"a\":{},\"s\":{},\"i\":{},{}\"p\":{{{}}}}}",
+            "{{\"id\":{},\"o\":[{}],\"a\":{},\"s\":{},\"i\":{},{}{}\"p\":{{{}}}}}",
             json_str(&v.id),
             o.join(","),
             v.purchasable,
             slide_for_variant(&p.images, &order, Some(v)),
             !variant_image_urls(Some(v)).is_empty(),
             if moved { format!("\"g\":[{}],", g.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",")) } else { String::new() },
+            // `po`: sells on pre-order, for the theme's sticky bar label.
+            if on_preorder(c, Some(v)) { "\"po\":1," } else { "" },
             diff.join(",")
         ));
     }
     // `l`: a launch still ahead, for the island's countdown and the reload at launch.
     let launch = c.input.launch.as_ref().map(|l| format!(",\"l\":{}", json_str(&l.at))).unwrap_or_default();
-    format!("{{\"product\":{},\"v\":[{}]{launch}}}", json_str(&p.id), list.join(",")).replace('<', "\\u003c")
+    // `pl`: the pre-order button label the theme's sticky bar takes on a pre-order.
+    let label = c.input.preorder.as_ref().map(|pre| format!(",\"pl\":{}", json_str(&pre.button_label))).unwrap_or_default();
+    format!("{{\"product\":{},\"v\":[{}]{launch}{label}}}", json_str(&p.id), list.join(",")).replace('<', "\\u003c")
 }
 
 /// `mainProductHtml`: the whole `MainProduct` section inside its `.shopify-section` box.
@@ -1152,7 +1234,7 @@ pub fn main_product_html(input: &Input, slots: &Slots) -> String {
         Some(vendor) if s.show_vendor && !vendor.is_empty() => format!("<p class=\"product-info__vendor\">{}</p>", esc(vendor)),
         _ => String::new(),
     };
-    let title = format!("<h1 class=\"product-info__title{}\">{}</h1>", if s.uppercase_title { " h2" } else { "" }, esc(&p.title));
+    let title = if input.preorder.is_some() { part("title", get(&parts, "title")) } else { title_html(&c, v) };
     let stars = if s.show_rating { rating(s.rating_value, s.rating_count, s.show_rating_invite) } else { String::new() };
     let accordion = if s.show_accordions || (s.show_policy_panels && !input.policy_panels.is_empty()) {
         accordions(&c, &p.fields)
@@ -1172,7 +1254,11 @@ pub fn main_product_html(input: &Input, slots: &Slots) -> String {
     info.push_str(&part("trust", get(&parts, "trust")));
     info.push_str(&accordion);
     if s.show_returns_line {
-        info.push_str(&note_line("shield", &s.assurance_returns, Some("returns-line")));
+        if input.preorder.is_some() {
+            info.push_str(&part("returns", get(&parts, "returns")));
+        } else {
+            info.push_str(&note_line("shield", &s.assurance_returns, Some("returns-line")));
+        }
     }
     let _ = PART_KEYS;
     format!(
@@ -1199,6 +1285,7 @@ mod tests {
             money_format: c["moneyFormat"].as_str().map(String::from),
             policy_panels: serde_json::from_value(c["policyPanels"].clone()).expect("panels"),
             launch: serde_json::from_value(c["launch"].clone()).expect("launch"),
+            preorder: serde_json::from_value(c["preorder"].clone()).expect("preorder"),
         }
     }
 

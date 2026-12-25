@@ -45,6 +45,119 @@ pub struct Loaded {
     pub breaks: Option<super::breaks::Breaks>,
     /// The EMI & offers widget under the price (`emi.rs`); None where it does not show.
     pub emi: Option<super::emi::Emi>,
+    /// Pre-order on (`product.preorder`), for the offers' `PreOrder` availability.
+    pub preorder_on: bool,
+    /// The expected ship date as `toISOString` writes it, for `availabilityStarts`.
+    pub preorder_ship_iso: Option<String>,
+}
+
+/// `parsePreorderStoreSettings` as the buy box reads it: the store's note and, where an unpaid
+/// balance forfeits the deposit (`cancel_keep`), the days to pay it. A field that breaks the
+/// schema gives the defaults (no note, refundable), as zod's `safeParse` does.
+fn store_preorder(raw: Option<&Json>) -> (Option<String>, Option<i64>) {
+    let defaults = (None, None);
+    let empty = serde_json::Map::new();
+    let o = match raw {
+        None | Some(Json::Null) => &empty,
+        Some(Json::Object(o)) => o,
+        Some(_) => return defaults,
+    };
+    let int_in = |v: &Json, lo: f64, hi: f64| v.as_f64().is_some_and(|n| n.fract() == 0.0 && n >= lo && n <= hi);
+    if let Some(v) = o.get("autoRequestDaysBeforeShip") {
+        if !(v.is_null() || int_in(v, 0.0, 90.0)) {
+            return defaults;
+        }
+    }
+    if let Some(v) = o.get("reminderDays") {
+        match v.as_array() {
+            Some(a) if a.len() <= 2 && a.iter().all(|d| int_in(d, 1.0, 90.0)) => {}
+            _ => return defaults,
+        }
+    }
+    let unpaid = match o.get("unpaidAction") {
+        None => "none",
+        Some(Json::String(a)) if ["none", "cancel_refund", "cancel_keep"].contains(&a.as_str()) => a.as_str(),
+        Some(_) => return defaults,
+    };
+    let days = match o.get("payWithinDays") {
+        None => 10,
+        Some(v) if int_in(v, 1.0, 90.0) => v.as_f64().unwrap_or(10.0) as i64,
+        Some(_) => return defaults,
+    };
+    let note = match o.get("note") {
+        None | Some(Json::Null) => None,
+        Some(Json::String(n)) => {
+            let n = n.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
+            if n.encode_utf16().count() > 500 {
+                return defaults;
+            }
+            Some(n.to_string())
+        }
+        Some(_) => return defaults,
+    };
+    (note, (unpaid == "cancel_keep").then_some(days))
+}
+
+/// A variant's pre-order terms outside a campaign (`resolvePreorderSettings`): the product's,
+/// with what the variant's override sets on top.
+struct Terms {
+    enabled: bool,
+    ship_date: Option<DateTime<Utc>>,
+    ships_in_days: Option<i64>,
+    limit: Option<i64>,
+    button_label: String,
+    payment_mode: String,
+    deposit_paise: Option<i64>,
+    deposit_percent: Option<i64>,
+}
+
+/// `new Date(value)` for the override's ship date (ISO time or a plain date); None when blank or
+/// not a date.
+fn parse_date(v: &Json) -> Option<DateTime<Utc>> {
+    let t = v.as_str()?.trim();
+    if let Ok(d) = DateTime::parse_from_rfc3339(t) {
+        return Some(d.with_timezone(&Utc));
+    }
+    chrono::NaiveDate::parse_from_str(t, "%Y-%m-%d").ok().and_then(|d| d.and_hms_opt(0, 0, 0)).map(|d| d.and_utc())
+}
+
+impl Terms {
+    fn with(&self, over: Option<&Json>) -> Terms {
+        let Some(o) = over.and_then(Json::as_object) else {
+            return Terms { button_label: self.button_label.clone(), payment_mode: self.payment_mode.clone(), ..*self };
+        };
+        let int = |v: &Json| v.as_f64().map(|f| f as i64);
+        Terms {
+            enabled: self.enabled && o.get("enabled") != Some(&Json::Bool(false)),
+            ship_date: match o.get("shipDate") { Some(v) => parse_date(v), None => self.ship_date },
+            ships_in_days: match o.get("shipsInDays") { Some(v) => int(v), None => self.ships_in_days },
+            limit: o.get("limit").and_then(int).or(self.limit),
+            button_label: o.get("buttonLabel").and_then(Json::as_str).map(String::from).unwrap_or_else(|| self.button_label.clone()),
+            payment_mode: o.get("paymentMode").and_then(Json::as_str).map(String::from).unwrap_or_else(|| self.payment_mode.clone()),
+            deposit_paise: match o.get("depositPaise") { Some(v) => int(v), None => self.deposit_paise },
+            deposit_percent: match o.get("depositPercent") { Some(v) => int(v), None => self.deposit_percent },
+        }
+    }
+
+    /// `resolveShipDate`.
+    fn ship(&self, now: DateTime<Utc>) -> Option<DateTime<Utc>> {
+        self.ship_date.or_else(|| self.ships_in_days.filter(|d| *d >= 0).map(|d| now + chrono::Duration::milliseconds(d * 86_400_000)))
+    }
+
+    /// `computeDepositFromSettings` for one unit: None when it is paid in full.
+    fn deposit(&self, line: i64) -> Option<super::Deposit> {
+        let now = match self.payment_mode.as_str() {
+            "full" => return None,
+            "fixed" => self.deposit_paise.unwrap_or(0).min(line),
+            _ => {
+                // `roundToWholeUnit`: to the nearest whole rupee, halves up.
+                let x = (line as f64 * self.deposit_percent.unwrap_or(0) as f64) / 100.0;
+                let r = x.signum() * ((x.abs() / 100.0) + 0.5).floor() * 100.0;
+                (r as i64).max(0).min(line)
+            }
+        };
+        Some(super::Deposit { pay_now_paise: now, pay_later_paise: line - now })
+    }
 }
 
 /// Apps whose parts in the box are not drawn plain yet.
@@ -291,13 +404,16 @@ pub async fn load(
     if currency.is_some_and(|c| c != "INR") || abroad(Some(country.unwrap_or("IN"))) {
         return Ok(Err("main-product:market"));
     }
-    let srow = tx.query("select money_format, payments from store where id = $1", &[&store]).await?;
+    let srow = tx.query("select money_format, payments, preorder from store where id = $1", &[&store]).await?;
     let money_format: Option<String> = srow.first().and_then(|r| r.get(0));
     let pay = payments(srow.first().and_then(|r| r.get::<_, Option<Json>>(1)).as_ref());
+    let (store_note, keep_days) = store_preorder(srow.first().and_then(|r| r.get::<_, Option<Json>>(2)).as_ref());
 
     let sql = format!(
         "select p.id, p.handle, p.title, p.vendor, p.product_type, p.description::text, p.launch_at, p.preorder_enabled, p.preorder_limit, \
-         p.preorder_own, p.preorder_campaign_id, p.seo_title, p.seo_description, p.is_gift_card, {} \
+         p.preorder_own, p.preorder_campaign_id, p.seo_title, p.seo_description, p.is_gift_card, {}, \
+         p.preorder_ship_date, p.preorder_ships_in_days, p.preorder_button_label, p.preorder_payment_mode, p.preorder_deposit_paise, \
+         p.preorder_deposit_percent, p.preorder_note \
          from product p where p.handle = $1 and p.status = 'active'",
         sold_in_catalog("p.id")
     );
@@ -327,6 +443,17 @@ pub async fn load(
     let seo_description: Option<String> = p.get(12);
     let gift_card: bool = p.get(13);
     let sold_here: bool = p.get(14);
+    let own_terms = Terms {
+        enabled: pre_enabled,
+        ship_date: p.get(15),
+        ships_in_days: p.get::<_, Option<i32>>(16).map(i64::from),
+        limit: pre_limit,
+        button_label: p.get(17),
+        payment_mode: p.get(18),
+        deposit_paise: p.get::<_, Option<i32>>(19).map(i64::from),
+        deposit_percent: p.get::<_, Option<i32>>(20).map(i64::from),
+    };
+    let product_note: Option<String> = p.get(21);
     let launched = launch_at.is_none_or(|t| Utc::now() >= t);
 
     // Its pre-order campaign, when it sells on the online store now (`storefrontCampaigns`).
@@ -413,6 +540,8 @@ pub async fn load(
         available: i64,
         purchasable: bool,
         pre: bool,
+        room: Option<i64>,
+        over: Option<Json>,
         image: Option<String>,
         ld: LdVariant,
     }
@@ -431,6 +560,11 @@ pub async fn load(
                 None => true,
                 Some(l) => (reserved.unwrap_or(0) - on_hand.unwrap_or(0)).max(0) < l,
             });
+        // `preorderRoom`: units left under the limit beyond stock; None when unlimited or off.
+        let room = match limit {
+            Some(l) if track && pre => Some((l - (reserved.unwrap_or(0) - on_hand.unwrap_or(0)).max(0)).max(0)),
+            _ => None,
+        };
         list.push(V {
             id: r.get(0),
             title: r.get(1),
@@ -439,6 +573,8 @@ pub async fn load(
             available,
             purchasable: sold_here && price.is_some() && launched && beyond,
             pre,
+            room,
+            over,
             image: r.get(9),
             ld: LdVariant { sku: r.get(2), barcode: r.get(3) },
         });
@@ -449,9 +585,27 @@ pub async fn load(
         Some(v) => v.pre,
         None => pre_of(None).0,
     };
-    if preorder {
-        return Ok(Err("main-product:preorder"));
+    // A campaign's badge, pre-order price and colours (Tailwind classes) are Next's for now.
+    if preorder && campaign_limit.is_some() {
+        return Ok(Err("main-product:preorder-campaign"));
     }
+    // The pre-order's words from the first variant's terms (`getProductByHandle`).
+    let now = Utc::now();
+    let (plain_preorder, ship_iso) = if preorder {
+        let terms = own_terms.with(first.and_then(|v| v.over.as_ref()));
+        let ship = terms.ship(now);
+        let deposit = first.and_then(|v| v.price).and_then(|base| terms.deposit(base));
+        let pre = super::Preorder {
+            button_label: terms.button_label.clone(),
+            ship_date: ship.map(super::date_ist),
+            note: super::preorder_note_text(product_note.as_deref(), store_note.as_deref(), ship),
+            non_refundable_days: if deposit.is_some() { keep_days } else { None },
+            deposit,
+        };
+        (Some(pre), ship.map(|d| d.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()))
+    } else {
+        (None, None)
+    };
 
     // `loadProductPageExtras`.
     let data = source::metafields(tx, "product", &[id]).await?;
@@ -568,6 +722,8 @@ pub async fn load(
                 option_value_ids: links.iter().filter(|l| l.get::<_, Uuid>(0) == v.id).map(|l| l.get::<_, Uuid>(1).to_string()).collect(),
                 image_url: v.image.clone(),
                 image_urls: if listed.is_empty() { v.image.clone().into_iter().collect() } else { listed },
+                preorder: v.pre,
+                preorder_room: v.room,
             }
         })
         .collect();
@@ -604,6 +760,7 @@ pub async fn load(
             money_format,
             policy_panels: panels,
             launch: super::Launch::of(launch_at, Utc::now()),
+            preorder: plain_preorder,
         },
         rating,
         reviews,
@@ -614,6 +771,8 @@ pub async fn load(
         ld,
         breaks,
         emi,
+        preorder_on: preorder,
+        preorder_ship_iso: ship_iso,
     }))
 }
 
@@ -650,5 +809,34 @@ mod tests {
         let p = payments(Some(&json!({"enabled": ["manual"], "adjustments": {"manual": {"type": "percent", "value": -3.5}}})));
         assert!(upi_discount(&p).is_none());
         assert!(abroad(Some("ae")) && !abroad(Some("IN")) && !abroad(Some("xyz")));
+    }
+
+    #[test]
+    fn preorder_reads() {
+        assert_eq!(store_preorder(None), (None, None));
+        assert_eq!(store_preorder(Some(&json!({"note": "  Soon  ", "unpaidAction": "cancel_keep"}))), (Some("Soon".into()), Some(10)));
+        assert_eq!(store_preorder(Some(&json!({"note": "x", "unpaidAction": "cancel_keep", "payWithinDays": 7}))), (Some("x".into()), Some(7)));
+        // A field that breaks the schema gives the defaults.
+        assert_eq!(store_preorder(Some(&json!({"note": "x", "reminderDays": [1, 2, 3]}))), (None, None));
+        assert_eq!(store_preorder(Some(&json!({"note": "x", "payWithinDays": 0}))), (None, None));
+        let t = Terms {
+            enabled: true,
+            ship_date: None,
+            ships_in_days: Some(10),
+            limit: None,
+            button_label: "Pre-order".into(),
+            payment_mode: "percentage".into(),
+            deposit_paise: None,
+            deposit_percent: Some(25),
+        };
+        let d = t.deposit(249_900).unwrap();
+        assert_eq!((d.pay_now_paise, d.pay_later_paise), (62_500, 187_400));
+        let o = t.with(Some(&json!({"enabled": false, "buttonLabel": "Reserve", "paymentMode": "fixed", "depositPaise": 50000, "shipDate": "2027-01-30"})));
+        assert!(!o.enabled);
+        assert_eq!(o.button_label, "Reserve");
+        assert_eq!(o.deposit(249_900).map(|d| d.pay_now_paise), Some(50_000));
+        assert_eq!(o.ship(Utc::now()).map(super::super::date_ist).as_deref(), Some("30 Jan 2027"));
+        let full = t.with(Some(&json!({"paymentMode": "full"})));
+        assert!(full.deposit(100).is_none());
     }
 }

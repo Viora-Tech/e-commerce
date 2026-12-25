@@ -115,7 +115,20 @@ pub fn product_graph(l: &Loaded, description: Option<&str>, policies: &Policies,
             if let Some(spec) = strikethrough(price, v.mrp_paise) {
                 pairs.push(("priceSpecification", spec));
             }
-            pairs.push(("availability", js(if v.available > 0 { "https://schema.org/InStock" } else { "https://schema.org/OutOfStock" })));
+            pairs.push((
+                "availability",
+                js(if v.available > 0 {
+                    "https://schema.org/InStock"
+                } else if l.preorder_on && v.purchasable {
+                    "https://schema.org/PreOrder"
+                } else {
+                    "https://schema.org/OutOfStock"
+                }),
+            ));
+            // Google checks the feed's pre-order date against the page.
+            if let Some(at) = l.preorder_ship_iso.as_deref().filter(|_| v.available <= 0 && v.purchasable && l.preorder_on) {
+                pairs.push(("availabilityStarts", js(at)));
+            }
             pairs.push(("itemCondition", js("https://schema.org/NewCondition")));
             pairs.push(("priceValidUntil", js(&until)));
             pairs.push(("seller", seller.clone()));

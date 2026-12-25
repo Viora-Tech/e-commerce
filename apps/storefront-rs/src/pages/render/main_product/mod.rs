@@ -58,6 +58,12 @@ pub struct PlainVariant {
     pub option_value_ids: Vec<String>,
     pub image_url: Option<String>,
     pub image_urls: Vec<String>,
+    /// The variant's "Allow pre-order" switch (`preorderOf(v).enabled`).
+    #[serde(default)]
+    pub preorder: bool,
+    /// Pre-order units left under the limit, beyond stock (`preorderRoom`); None when unlimited.
+    #[serde(default)]
+    pub preorder_room: Option<i64>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -193,6 +199,90 @@ pub struct Input {
     pub policy_panels: Vec<PolicyPanel>,
     /// A launch date still ahead (`launch`): ISO time, its words and the countdown at load time.
     pub launch: Option<Launch>,
+    /// The product's pre-order terms outside a campaign (`preorder`); None when off.
+    pub preorder: Option<Preorder>,
+}
+
+/// `PlainPreorder`: the pre-order's words under the button.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Preorder {
+    pub button_label: String,
+    /// The expected ship date in the store's words (`date_ist`).
+    pub ship_date: Option<String>,
+    pub note: Option<String>,
+    pub deposit: Option<Deposit>,
+    pub non_refundable_days: Option<i64>,
+}
+
+/// `DepositPreview`.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Deposit {
+    pub pay_now_paise: i64,
+    pub pay_later_paise: i64,
+}
+
+const MONTHS_SHORT: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec"];
+const MONTHS_LONG: [&str; 12] =
+    ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/// `formatInZone(at, { dateStyle: 'medium' })`: en-IN in India time ("28 Dec 2026", "3 Sept 2027").
+pub fn date_ist(at: chrono::DateTime<chrono::Utc>) -> String {
+    use chrono::Datelike;
+    let t = at + chrono::Duration::minutes(330);
+    format!("{} {} {}", t.day(), MONTHS_SHORT[t.month0() as usize], t.year())
+}
+
+/// The pre-order note's `{ship_date}` ("30 November 2026") and `{ship_month}` ("November 2026"):
+/// en-GB in India time (`note.ts`).
+pub fn note_date_ist(at: chrono::DateTime<chrono::Utc>, month_only: bool) -> String {
+    use chrono::Datelike;
+    let t = at + chrono::Duration::minutes(330);
+    let month = MONTHS_LONG[t.month0() as usize];
+    if month_only {
+        format!("{month} {}", t.year())
+    } else {
+        format!("{} {month} {}", t.day(), t.year())
+    }
+}
+
+/// `preorderNoteText`: the product's note, else the store's, with the ship date filled in; None
+/// when neither has one, or it names the ship date and none is set.
+pub fn preorder_note_text(product: Option<&str>, store: Option<&str>, ship: Option<chrono::DateTime<chrono::Utc>>) -> Option<String> {
+    let note = product.map(js_trim).filter(|n| !n.is_empty()).or_else(|| store.map(js_trim).filter(|n| !n.is_empty()))?;
+    // `/\{\s*(ship_date|ship_month)\s*\}/gi`.
+    let mut out = String::new();
+    let mut needs = false;
+    let mut rest = note;
+    while let Some(open) = rest.find('{') {
+        let after = &rest[open + 1..];
+        let inner_end = after.find('}');
+        let key = inner_end.map(|e| after[..e].trim_matches(|c: char| c.is_whitespace()).to_ascii_lowercase());
+        match (inner_end, key.as_deref()) {
+            (Some(e), Some(k @ ("ship_date" | "ship_month"))) if !after[..e].trim().contains(char::is_whitespace) => {
+                needs = true;
+                out.push_str(&rest[..open]);
+                match ship {
+                    Some(d) => out.push_str(&note_date_ist(d, k == "ship_month")),
+                    None => return None,
+                }
+                rest = &after[e + 1..];
+            }
+            _ => {
+                out.push_str(&rest[..=open]);
+                rest = after;
+            }
+        }
+    }
+    out.push_str(rest);
+    let _ = needs;
+    Some(out)
+}
+
+/// JavaScript's `trim()` whitespace.
+fn js_trim(s: &str) -> &str {
+    s.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
 }
 
 /// `PlainMainProductInput['launch']`.
@@ -241,7 +331,7 @@ pub fn when_ist(at: chrono::DateTime<chrono::Utc>) -> String {
 
 #[cfg(test)]
 mod launch_tests {
-    use super::{countdown, when_ist};
+    use super::{countdown, date_ist, preorder_note_text, when_ist};
     use chrono::{TimeZone, Utc};
 
     #[test]
@@ -254,5 +344,14 @@ mod launch_tests {
         assert_eq!(countdown(3 * 86_400_000 + 5 * 3_600_000 + 1000), "3d 5h");
         assert_eq!(countdown(2 * 3_600_000 + 61_000), "2h 1m");
         assert_eq!(countdown(59_999), "0m");
+        assert_eq!(date_ist(at(2027, 9, 2, 20, 0)), "3 Sept 2027");
+        let ship = Some(at(2026, 11, 29, 20, 0));
+        assert_eq!(
+            preorder_note_text(Some("  "), Some("Arrives end of { ship_month } ({SHIP_DATE}) {x} {ship_date"), ship).as_deref(),
+            Some("Arrives end of November 2026 (30 November 2026) {x} {ship_date")
+        );
+        assert_eq!(preorder_note_text(Some("Own note"), Some("Store"), None).as_deref(), Some("Own note"));
+        assert_eq!(preorder_note_text(None, Some("By {ship_date}"), None), None);
+        assert_eq!(preorder_note_text(None, Some(" "), ship), None);
     }
 }
