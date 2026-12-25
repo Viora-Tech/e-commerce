@@ -18,6 +18,8 @@ const METAFIELD_WRITE: [&str; 6] = mv::METAFIELD_WRITE;
 const ANY_MEMBER_WRITE: Spec = Spec { required: None, any: &[], write: true };
 
 pub const ROUTES: &[(&str, Spec)] = &[
+    // Staff invitations (sign-in port, crate::ba::invites)
+    ("staff.invite", write("staff.invite")),
     ("blog.createBlog", write("content.write")),
     ("blog.updateBlog", write("content.write")),
     ("blog.create", write("content.write")),
@@ -266,13 +268,6 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("marketing.autopilot.approve", write("marketing.send")),
     ("themes.publish", write("online_store.publish")),
     ("themes.thumbnail", write("online_store.write")),
-    // content area, round 9 (kit_writes_content9: storage, design refines, runNow)
-    ("notifications.saveDesign", write("settings.manage")),
-    ("media.presign", write("content.write")),
-    ("media.confirm", write("content.write")),
-    ("media.delete", write("content.write")),
-    ("automations.runNow", write("automations.run")),
-    ("themes.webPerformance", Spec { required: Some("online_store.read"), any: &[], write: false }),
     // orders area, round 1 (kit_writes_orders1)
     ("orders.tagMany", write("orders.write")),
     ("orders.archiveMany", write("orders.write")),
@@ -636,12 +631,6 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "marketing.autopilot.approve" => super::kit_writes_content8::autopilot_approve(ctx, i).await,
         "themes.publish" => super::kit_writes_content8::themes_publish(ctx, i).await,
         "themes.thumbnail" => super::kit_writes_content8::themes_thumbnail(ctx, i).await,
-        "notifications.saveDesign" => super::kit_writes_content9::notifications_save_design(ctx, i).await,
-        "media.presign" => super::kit_writes_content9::media_presign(ctx, i).await,
-        "media.confirm" => super::kit_writes_content9::media_confirm(ctx, i).await,
-        "media.delete" => super::kit_writes_content9::media_delete(ctx, i).await,
-        "automations.runNow" => super::kit_writes_content9::automations_run_now(ctx, i).await,
-        "themes.webPerformance" => super::kit_writes_content9::themes_web_performance(ctx, i).await,
         "orders.tagMany" => super::kit_writes_orders1::orders_tag_many(ctx, i).await,
         "orders.archiveMany" => super::kit_writes_orders1::orders_archive_many(ctx, i).await,
         "returns.reject" => super::kit_writes_orders1::returns_reject(ctx, i).await,
@@ -751,6 +740,13 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "reviews.writeReply" => super::kit_writes_ai1::reviews_write_reply(ctx, i).await,
         "analytics.refineQuery" => super::kit_writes_ai1::analytics_refine_query(ctx, i).await,
         "reviews.judgeme.import" => super::kit_writes_apps7::reviews_judgeme_import(ctx, i).await,
+        "staff.invite" => {
+            let r = crate::ba::invites::staff_invite(ctx, &i).await;
+            if let Ok(v) = &r {
+                super::writes::record_change(ctx, "staff.invite", &i, v).await;
+            }
+            r
+        }
         _ => return None,
     })
 }

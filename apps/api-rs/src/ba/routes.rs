@@ -237,8 +237,10 @@ async fn need_session(db: &store::Db, cfg: &Config, req: &Req, out: &mut Reply, 
     }
 }
 
-fn unauthorized() -> Reply {
-    Reply::new().error(401, "UNAUTHORIZED", "Unauthorized")
+/// `sessionMiddleware`'s 401, keeping the cookies the session read set (a bad session cookie is
+/// cleared, like TS).
+fn unauthorized(out: Reply) -> Reply {
+    out.error(401, "UNAUTHORIZED", "Unauthorized")
 }
 
 /// `z.coerce.boolean()`: any non-empty string is true.
@@ -461,7 +463,7 @@ async fn reviewer(db: &store::Db, cfg: &Config, req: &Req, secret: &str) -> R {
 
 async fn org_list(db: &store::Db, cfg: &Config, req: &Req, secret: &str) -> R {
     let mut out = Reply::new();
-    let Some(s) = need_session(db, cfg, req, &mut out, secret).await? else { return Ok(unauthorized()) };
+    let Some(s) = need_session(db, cfg, req, &mut out, secret).await? else { return Ok(unauthorized(out)) };
     let st = db
         .prepare_cached("select o.id, o.name, o.slug, o.logo, o.created_at, o.metadata from member m join organization o on o.id = m.organization_id where m.user_id = $1 limit 1000")
         .await
@@ -497,7 +499,7 @@ async fn set_active(db: &store::Db, cfg: &Config, req: &Req, secret: &str) -> R 
         Some(_) => return Err(fallback("set-active organizationSlug type")),
     };
     let mut out = Reply::new();
-    let Some(sess) = need_session(db, cfg, req, &mut out, secret).await? else { return Ok(unauthorized()) };
+    let Some(sess) = need_session(db, cfg, req, &mut out, secret).await? else { return Ok(unauthorized(out)) };
     let now = now_ms();
     let active = sess.s("activeOrganizationId").map(str::to_string);
     let mut organization_id: Option<String> = match &org_id {
@@ -551,7 +553,7 @@ async fn set_active(db: &store::Db, cfg: &Config, req: &Req, secret: &str) -> R 
 
 async fn passkey_list(db: &store::Db, cfg: &Config, req: &Req, secret: &str) -> R {
     let mut out = Reply::new();
-    let Some(s) = need_session(db, cfg, req, &mut out, secret).await? else { return Ok(unauthorized()) };
+    let Some(s) = need_session(db, cfg, req, &mut out, secret).await? else { return Ok(unauthorized(out)) };
     // rust-api-ok: fixed column list
     let sql = format!("select {} from passkey where user_id = $1 limit 1000", store::PASSKEY_COLS);
     let st = db.prepare_cached(&sql).await.map_err(dbe)?;
@@ -584,7 +586,7 @@ async fn passkey_delete(db: &store::Db, cfg: &Config, req: &Req, secret: &str) -
         return Err(fallback("delete body has extra fields"));
     }
     let mut out = Reply::new();
-    let Some(s) = need_session(db, cfg, req, &mut out, secret).await? else { return Ok(unauthorized()) };
+    let Some(s) = need_session(db, cfg, req, &mut out, secret).await? else { return Ok(unauthorized(out)) };
     if let Err(refused) = own_passkey(db, &s, id, None).await? {
         return Ok(refused);
     }
@@ -602,7 +604,7 @@ async fn passkey_update(db: &store::Db, cfg: &Config, req: &Req, secret: &str) -
         return Err(fallback("update body has extra fields"));
     }
     let mut out = Reply::new();
-    let Some(s) = need_session(db, cfg, req, &mut out, secret).await? else { return Ok(unauthorized()) };
+    let Some(s) = need_session(db, cfg, req, &mut out, secret).await? else { return Ok(unauthorized(out)) };
     let refusal = ("YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY", "You are not allowed to register this passkey");
     if let Err(refused) = own_passkey(db, &s, id, Some(refusal)).await? {
         return Ok(refused);
@@ -691,7 +693,7 @@ async fn passkey_register_options(db: &store::Db, cfg: &Config, req: &Req, secre
     }
     let Some(rp_name) = cfg.rp_name.clone() else { return Err(fallback("PASSKEY_RP_NAME not set")) };
     let mut out = Reply::new();
-    let Some(s) = need_session(db, cfg, req, &mut out, secret).await? else { return Ok(unauthorized()) };
+    let Some(s) = need_session(db, cfg, req, &mut out, secret).await? else { return Ok(unauthorized(out)) };
     let fresh = s.created_at().map(|c| now_ms() - c < store::FRESH_AGE).unwrap_or(false);
     if !fresh {
         return Ok(out.error(403, "SESSION_NOT_FRESH", "Session is not fresh"));
@@ -733,7 +735,7 @@ async fn passkey_register_options(db: &store::Db, cfg: &Config, req: &Req, secre
 // ---- /email-otp/send-verification-otp (plugins/email-otp/routes.ts) ----
 
 /// zod 4 `z.email()` on the lowercased address; false: TS decides (it may refuse it).
-fn plain_email(e: &str) -> bool {
+pub(super) fn plain_email(e: &str) -> bool {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     let re = RE.get_or_init(|| regex::Regex::new(r"^[A-Za-z0-9_'+\-\.]*[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$").expect("email regex"));
     !e.starts_with('.') && !e.contains("..") && re.is_match(e)
@@ -811,14 +813,19 @@ async fn passkey_verify_registration(db: &store::Db, cfg: &Config, req: &Req, se
         None => return Err(fallback("registration without a response")),
     };
     let mut out = Reply::new();
-    let Some(s) = need_session(db, cfg, req, &mut out, secret).await? else { return Ok(unauthorized()) };
+    let Some(s) = need_session(db, cfg, req, &mut out, secret).await? else { return Ok(unauthorized(out)) };
     let fresh = s.created_at().map(|c| now_ms() - c < store::FRESH_AGE).unwrap_or(false);
     if !fresh {
         return Ok(out.error(403, "SESSION_NOT_FRESH", "Session is not fresh"));
     }
     let data = match take_challenge(db, cfg, req, secret, "registration").await? {
         Ok(d) => d,
-        Err(refused) => return Ok(refused),
+        Err(refused) => {
+            // The session cookies the middleware set stay on the error (better-call keeps them).
+            let mut r = refused;
+            r.cookies = std::mem::take(&mut out.cookies);
+            return Ok(r);
+        }
     };
     let want_user = data.pointer("/userData/id").and_then(|v| v.as_str()).unwrap_or("");
     if want_user != s.user_id() {
@@ -853,6 +860,13 @@ async fn passkey_verify_authentication(db: &store::Db, cfg: &Config, req: &Req, 
     if !only_keys(b, &["response"]) {
         return Err(fallback("verify body has extra fields"));
     }
+    if !matches!(b.get("response"), Some(Value::Object(_))) {
+        return Err(fallback("verify response is not an object"));
+    }
+    // The plugin looks for its challenge cookie before it reads the answer.
+    if cookies::get_signed(req, &cookies::name(cfg, cookies::PASSKEY), secret).is_none() {
+        return Ok(Reply::new().error(400, "CHALLENGE_NOT_FOUND", "Challenge not found"));
+    }
     let parsed = match b.get("response") {
         Some(r @ Value::Object(_)) => match webauthn::parse_assertion(r) {
             Ok(p) => p,
@@ -878,6 +892,10 @@ async fn passkey_verify_authentication(db: &store::Db, cfg: &Config, req: &Req, 
         Ok(c) => c,
         Err(why) => {
             eprintln!("auth: passkey sign-in failed: {why}");
+            // simplewebauthn answers `verified: false` (no throw) for a bad signature: the plugin's 401.
+            if why == "bad signature" {
+                return Ok(Reply::new().error(401, "AUTHENTICATION_FAILED", "Authentication failed"));
+            }
             return Ok(failed());
         }
     };

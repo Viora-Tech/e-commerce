@@ -16,6 +16,7 @@
 mod cbor;
 mod cookies;
 mod google;
+pub mod invites;
 mod limit;
 pub mod mail;
 mod routes;
@@ -257,8 +258,9 @@ fn parse_query(q: &str) -> Vec<(String, String)> {
 }
 
 fn into_response(r: Reply) -> Response {
+    // better-call labels every answer JSON, an empty body or a redirect too.
     let (bytes, ctype) = match &r.body {
-        None => (Vec::new(), None),
+        None => (Vec::new(), Some("application/json")),
         Some(v) => (serde_json::to_vec(v).unwrap_or_else(|_| b"null".to_vec()), Some("application/json")),
     };
     let mut res = Response::new(axum::body::Body::from(bytes));

@@ -581,64 +581,6 @@ fn workflow_ok(def: &serde_json::Map<String, Value>) -> Result<bool, ZErr> {
     Ok(true)
 }
 
-/// JS's `\s` (and `String.prototype.trim`'s set): Unicode white space plus U+FEFF.
-fn js_ws(c: char) -> bool {
-    (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}'
-}
-
-/// `isSafeLink(url)`: `fillForCheck(url.trim())` then the http(s)/mailto pattern. JS `\s` is
-/// written out (Rust's `\s` lacks U+FEFF).
-fn safe_link_ok(url: &str) -> Result<bool, ZErr> {
-    let var = regex::Regex::new(r"\{\{[\s\x{feff}]*([a-z_]+)[\s\x{feff}]*\}\}").expect("re");
-    let filled = var.replace_all(url.trim_matches(js_ws), |c: &regex::Captures| if c[1].ends_with("_url") { "https://example.com".to_string() } else { "x".to_string() });
-    let re = regex::Regex::new(r#"(?i)^(https?://[^\s\x{feff}"'<>]+|mailto:[^\s\x{feff}"'<>]+)$"#).expect("re");
-    Ok(re.is_match(&filled))
-}
-
-/// The design's superRefine: unique block ids, one intro at most, no locked slot removed
-/// (`slotLocked`: kind before `#` not text/divider), JSON under `DESIGN_LIMITS.bytes` (64000
-/// UTF-16 units). The length is counted on serde's JSON, which matches JSON.stringify for strings,
-/// whole numbers and booleans; a design with other numbers close to the limit is TS's to judge.
-fn email_design_ok(d: &serde_json::Map<String, Value>) -> Result<bool, ZErr> {
-    let blocks = d.get("blocks").and_then(Value::as_array).ok_or_else(|| ZErr::Unsupported("design blocks".into()))?;
-    let mut ids: Vec<&Value> = vec![];
-    let mut intros = 0;
-    for b in blocks {
-        let id = &b["id"];
-        if ids.contains(&id) {
-            return Ok(false);
-        }
-        ids.push(id);
-        if b["type"] == "intro" {
-            intros += 1;
-        }
-    }
-    if intros > 1 {
-        return Ok(false);
-    }
-    for key in d.get("removed").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default() {
-        let k = key.as_str().ok_or_else(|| ZErr::Unsupported("removed key".into()))?;
-        let kind = k.split('#').next().unwrap_or(k);
-        if kind != "text" && kind != "divider" {
-            return Ok(false);
-        }
-    }
-    let text = serde_json::to_string(&Value::Object(d.clone())).map_err(|_| ZErr::Unsupported("design json".into()))?;
-    let len = text.encode_utf16().count();
-    fn odd_number(v: &Value) -> bool {
-        match v {
-            Value::Number(n) => n.as_i64().is_none(),
-            Value::Array(a) => a.iter().any(odd_number),
-            Value::Object(o) => o.values().any(odd_number),
-            _ => false,
-        }
-    }
-    if (63_000..=65_000).contains(&len) && odd_number(&Value::Object(d.clone())) {
-        return Err(ZErr::Unsupported("design size near the limit with fractional numbers".into()));
-    }
-    Ok(len <= 64_000)
-}
-
 /// The checks tools/zod.ts ties to their TS source by hash; true when TS's check passes.
 fn check_hook(hook: &str, v: &Value) -> Result<bool, ZErr> {
     match (hook, v) {
@@ -716,16 +658,6 @@ fn check_hook(hook: &str, v: &Value) -> Result<bool, ZErr> {
             Ok(true)
         }
         ("workflow_definition", Value::Object(o)) => workflow_ok(o),
-        // api routers/notifications.ts designId: a designable store email (the keys of
-        // consts/email_designs.json are exactly those ids).
-        ("designable_email", Value::String(id)) => Ok(konst!("email_designs").get(id.as_str()).is_some()),
-        // notifications design/parse.ts isSafeImage.
-        ("safe_image" | "safe_link", Value::String(s)) if s.contains('\u{85}') => Err(ZErr::Unsupported("U+0085 (Rust's \\s differs)".into())),
-        ("safe_image", Value::String(src)) => Ok(regex::Regex::new(r#"(?i)^https://[^\s"'<>]+$"#).expect("re").is_match(src) || regex::Regex::new(r#"(?i)^/[a-z0-9][^\s"'<>]*$"#).expect("re").is_match(src)),
-        // notifications design/parse.ts isSafeLink: variables filled in (fillForCheck), trimmed.
-        ("safe_link", Value::String(url)) => safe_link_ok(url),
-        // core notifications/email-template-design.ts EmailTemplateDesignSchema superRefine.
-        ("email_design", Value::Object(d)) => email_design_ok(d),
         _ => Err(ZErr::Unsupported(format!("check hook {hook}"))),
     }
 }

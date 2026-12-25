@@ -983,53 +983,6 @@ Sweep section `money13` (fixture keys start with `w`): every case also compares 
 and gift card balances of every fixture customer and card on both copies, before and after.
 Gateway cases use provider `pwfake` (installed nowhere, TS refuses before any call).
 
-## Content writes, round 9: storage, design refines, runNow (unswept)
-
-- Storage layer, `src/procs/storage.rs`: the store's storage settings (`effectiveStorageSettings`:
-  saved settings when `enabled` is set, else the R2_* / S3_* env defaults), which providers the
-  store may use (`storageRegistryFor`: all on the platform bucket, else installed apps; local
-  always), every encrypted value opened with the settings keyring (`decryptProviderSettings`; a
-  value that does not open hands back), the r2/s3/local factories' `validateConfig`, and the
-  local fallback. R2/S3 sign with SigV4 (worker-rs `ses.rs`'s signer made general): an unsigned
-  presigned PUT exactly as the AWS SDK 3.1140 writes it (checked against the SDK's own URL), and
-  header-signed HEAD, DELETE and PUT. `S3_ENDPOINT_OVERRIDE` sends both sides to another address
-  with path-style URLs (TS reads it in `makeS3CompatClient`, one env-only line). Hands back on: a
-  bucket name the SDK addresses by path, us-east-1, any local-folder read, write or delete.
-- After-commit jobs: `bull_writer::after_commit` holds a job until main.rs `run` has committed the
-  call (task-local; a rolled back call drops it), as TS `context.afterCommit`.
-- Ported: `media.presign` (plan storage room on the platform bucket, pending row, presigned PUT),
-  `media.confirm` (HEAD for the real size and type; a wrong type or oversize object is deleted;
-  `{media}-process` / `{media}-video` jobs after commit), `media.delete` (galleries, variants fall
-  back to their next picture, row, then the object and the video copy), `themes.thumbnail` with a
-  picture (WebP checks, PUT, URL versioned by now), `themes.webPerformance` (a read, pure DB),
-  `notifications.saveDesign` (answer drawn through a Rust `parseEmailDesign`),
-  `automations.runNow` (`listManualWorkflows` + `pieceIssues` + the manual branch of `startRuns`,
-  step jobs queued).
-- zparse refines (tools/zod.ts ties each to its source hash): `designable_email` (the keys of
-  consts/email_designs.json), `safe_image`, `safe_link` (with `fillForCheck`), `email_design`
-  (the design superRefine). Every piece's `configSchema` is one program,
-  `zod/c9_piece_configs.json` (keys `t:<trigger>` / `a:<action>`), for `pieceIssues`.
-- Duplicate code to fold into a shared crate later: `kit_writes_content9`'s run insert, dedupe,
-  breaker, `switch_off`, `meter_run`, `note_usage`, `recent_runs` are copies of worker-rs
-  `jobs/automations/{mod,trigger}.rs`; storage.rs's SigV4 is a generalised copy of worker-rs
-  `ses.rs` `sign_request` (and of `ba/mail.rs`'s).
-- Hand back: zod refusals (TS's 400 issues), a non-ASCII file name (NFKD in `safeFilename`), a
-  missing media row (core `CommerceError`, TS answers 500), no `store_plan` row yet, an app's own
-  automation pieces, fractional dedupe minutes, Node-lenient base64 in a thumbnail.
-- Not ported this round, and why:
-  - `media.replaceFromUrl`: fetches any shopper-given URL through safe-fetch (DNS pinning,
-    redirects, byte caps); stays TS until a safe-fetch port exists.
-  - `marketing.autopilot.plan`: a detached handler (two transactions around the AI writer),
-    growth facts, new products, this week's sends, `planAutopilot`, the AI call with usage
-    accounting (`startAiCall` / `finishAiCall`), `createCampaign`, random proposal ids. A large
-    port of its own; api-rs has no AI client pattern yet (no other helper has ported an AI call).
-  - MJML, Liquid editor and import, the custom-section sanitiser: left for the owner (coordinator).
-- Parity: `PW_ONLY=content9` (only then does the harness start tools/fake_s3.ts, point R2_* and
-  `S3_ENDPOINT_OVERRIDE` at it for both sides and add the media queues). Each storage case also
-  compares the bucket requests of both sides (method, key, signature held, content type, cache
-  control, body hash); presigned URLs are masked for their clock and signature, and a separate
-  case PUTs to each side's URL.
-
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up
@@ -1242,8 +1195,9 @@ Rust sessions work on both sides. Answered: get-session, sign-out, sending the s
 organization/list, organization/set-active, passkey list/rename/delete, both passkey options
 steps and both verify steps (WebAuthn: hand-written CBOR, `ring` for ES256/RS256/EdDSA),
 "Continue with Google" (start + callback, tokens XChaCha20-Poly1305 encrypted), reviewer
-password sign-in, and the step-up procedures `reauth.status/sendOtp/passkeyOptions/verify`.
-Still TS: invites (`staff.invite`, `invitations.accept`), the `change-email` code, dev-mode email
+password sign-in, the step-up procedures `reauth.status/sendOtp/passkeyOptions/verify`, and
+staff invites (`staff.invite` with the `staff_invite` email, `invitations.accept`).
+Still TS: the `change-email` code, dev-mode email
 (the code printed for the login page), attestation formats other than `none`. Details, order and
 env: [`auth-port.md`](auth-port.md); parity: `tools/auth_parity.ts`. State: written and
-`cargo check`ed, not yet built or swept.
+built and swept with `tools/auth_parity.ts` (97 same, 0 different, 6 handed back).

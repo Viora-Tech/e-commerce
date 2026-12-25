@@ -308,11 +308,8 @@ pub async fn themes_publish(ctx: &Ctx<'_>, i: In) -> R<V> {
 pub async fn themes_thumbnail(ctx: &Ctx<'_>, i: In) -> R<V> {
     let p = parse_in(zprog!("in_c8_theme_thumbnail"), &i)?;
     let id = uuid_at(&p, "id")?;
-    if let Some(image) = p.get("image").and_then(Value::as_str) {
-        let url = super::kit_writes_content9::theme_thumbnail_upload(ctx, &id, image).await?;
-        let out = V::obj().set("url", url).build();
-        record_change(ctx, "themes.thumbnail", &i, &out).await;
-        return Ok(out);
+    if !p.get("image").is_none_or(Value::is_null) {
+        return Err(back("theme picture upload (storage)"));
     }
     // rust-api-ok: THEME_COLS is a fixed column list
     let found = query_opt_c(ctx, &format!(r#"select {THEME_COLS} from "theme" where "theme"."id" = $1"#), &[&id]).await?;

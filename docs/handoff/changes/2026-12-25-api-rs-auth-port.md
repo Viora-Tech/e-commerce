@@ -28,6 +28,21 @@ Branch `rust-move`. Off: nothing forwards `/api/auth/*` to api-rs yet.
 - `apps/api-rs/tools/render_auth_emails.ts` (new) writes `src/ba/emails/login_code.json`.
 - Docs: `apps/api-rs/docs/auth-port.md`, section in `apps/api-rs/docs/plan.md`.
 
+## Invites and parity fixes (25 Dec, later)
+
+- `apps/api-rs/src/ba/invites.rs` (new): `staff.invite` (store write through
+  `kit_routes_writes`, sends `staff_invite` via `mail.rs`, template
+  `src/ba/emails/staff_invite.json` from `tools/render_auth_emails.ts`) and `invitations.accept`
+  (hooked in `main.rs` `run()`).
+- 401s from the session middleware now clear a bad session cookie like TS; empty and redirect
+  answers carry `content-type: application/json`; passkey sign-in checks the challenge cookie
+  before reading the answer and answers 401 for a bad signature (simplewebauthn's
+  `verified: false`).
+- Parity tool: random ids/challenges/state masked and rows sorted after masking, redirects not
+  followed, the plugin's real cookie name, Rust hand-backs on `/api/rpc` replayed through TS on the
+  RS copy, invite cases and the invite email compared to TS's render. Run on a debug build:
+  97 same, 0 different, 6 handed back.
+
 ## Deliberate difference
 
 A valid cookie cache is used only if the session row still exists (one indexed read), so a
@@ -35,6 +50,5 @@ signed-out or revoked session stops at once in Rust; TS trusts the cache for up 
 
 ## Not done yet
 
-- Build + parity sweep (the coordinator runs one combined build and test), then fixes, then the
-  differential security review.
+- The differential security review.
 - Forwarding `/api/auth/*` from the admin route / SPA server to api-rs (not written).

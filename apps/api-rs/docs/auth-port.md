@@ -64,8 +64,22 @@ routes.
    write: attestation formats other than `none`, keys other than ES256/RS256/EdDSA,
    `createSession` on registration, odd shapes. Options and verify mix freely with TS (same
    cookie, same verification row, now with `"type"` first like the plugin).
-6. **Invites**: not ported yet (oRPC procedures in the store table: `staff.invite` sends the
-   `staff_invite` email and runs Better Auth's invitation rules; `invitations.accept` is next).
+6. **Invites**: done (`ba/invites.rs`). `staff.invite` is a store write (`kit_routes_writes`,
+   activity row): role checks, staff seats, then Better Auth's `createInvitation` rules (inviter
+   member and owner/admin role, already a member, already invited, 100 open invitations), the
+   invitation row, the `staff_invite` email through `mail.rs` (template rendered from TS like
+   `login_code`, title size by heading length) and `store_invitation`; a refused send gives
+   `emailSent: false` like TS. One difference: TS writes the invitation on its own connection,
+   Rust inside the store transaction. `invitations.accept` is hooked in `main.rs` `run()` (no
+   store scope yet): the service's checks and errors (`missing`, `expired`, `not_pending`,
+   `wrong_email`), the store member, Better Auth's `acceptInvitation` (recipient, 50 members,
+   accepted, member row, active organization) and `forgetInvitation`, all in one transaction.
+   Falls back before writing: no platform email sender (dev prints the link), no `store_plan`
+   row, no recorded store role (TS seeds roles), Better Auth roles other than owner/admin/member,
+   app or bearer sessions, inputs Zod would refuse.
+   401s from the session middleware keep the cookie clearing the session read set (unknown or
+   expired token → the three cookies with `Max-Age=0`), and every answer is labelled
+   `application/json`, empty or redirect included, like better-call.
 7. **Google**: done (`ba/google.rs`): database state + signed `state` cookie, PKCE, the token
    exchange (`GOOGLE_TOKEN_URL` for tests), the id token's claims, `validateMerchantUserInfo`
    (Google must say verified), linking only to a verified member, `encryptOAuthTokens`
@@ -107,7 +121,10 @@ register and sign-in with a software P-256 authenticator, Google start + callbac
 local fake token server, step-up through the TS router in process vs `/api/rpc`), and cross
 checks (TS cookie on Rust and back, cookie caches, a TS-sent code verified by Rust, Rust sign-out
 ending a TS session, the Rust email byte-equal to TS's render, a Rust-encrypted Google token
-opened by TS's `symmetricDecrypt`). Compares status, body, empty body, Set-Cookie (decoded
+opened by TS's `symmetricDecrypt`, staff invite + accept through the TS router vs `/api/rpc`
+with the invitation email compared to TS's render). The DB snapshot masks random ids,
+challenges, state values and new user ids and sorts after masking, so a random value in one
+case does not fail every later case. Compares status, body, empty body, Set-Cookie (decoded
 `session_data` included), headers (Location with random state masked) and the auth rows
 (account and `reauthenticated_at` included). `AUTH_REDIS_URL` gives api-rs Redis for the
 step-up send/verify-code cases; without it they hand back.

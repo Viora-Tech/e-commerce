@@ -1,1 +1,0 @@
-{"t":"obj","mode":"strip","keys":[["filename",{"t":"str","ops":["trim",{"min":1},{"max":255}]}],["contentType",{"t":"str","ops":["trim",{"min":1},{"max":100}]}],["size",{"t":"num","int":"safeint","gt":1,"gtIncl":true}],["width",{"t":"opt","inner":{"t":"num","int":"safeint","gt":1,"gtIncl":true}}],["height",{"t":"opt","inner":{"t":"num","int":"safeint","gt":1,"gtIncl":true}}]]}

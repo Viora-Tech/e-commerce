@@ -33,17 +33,39 @@ struct Template {
     html: String,
     text: String,
     preview: String,
+    /// The card title with placeholders, when it holds values: its size depends on its length.
+    #[serde(default)]
+    heading: Option<String>,
 }
 
-const CODE: &str = "__KCODE__";
-const NAME: &str = "__KSTORE__";
 const PREVIEW: &str = "__KPREVIEW__";
+const TITLE_STYLE: &str = "__KTITLESTYLE__";
 /// `@react-email/preview` pads the hidden preview line with these to 150 UTF-16 units.
 const PAD: &str = "\u{A0}\u{200C}\u{200B}\u{200D}\u{200E}\u{200F}\u{FEFF}";
 
-fn template() -> Option<&'static Template> {
+fn login_template() -> Option<&'static Template> {
     static T: OnceLock<Option<Template>> = OnceLock::new();
     T.get_or_init(|| serde_json::from_str(include_str!("emails/login_code.json")).ok()).as_ref()
+}
+
+fn invite_template() -> Option<&'static Template> {
+    static T: OnceLock<Option<Template>> = OnceLock::new();
+    T.get_or_init(|| serde_json::from_str(include_str!("emails/staff_invite.json")).ok()).as_ref()
+}
+
+/// Fills a template like `tools/render_auth_emails.ts` `fill`: placeholders in order, values
+/// HTML-escaped in the HTML part, the preview line cut and padded, the title sized by length
+/// (`fontSize: heading.length > 34 ? '34px' : '40px'`).
+fn fill(t: &Template, vals: &[(&str, &str)]) -> Email {
+    let sub = |s: &str| vals.iter().fold(s.to_string(), |acc, (h, v)| acc.replace(h, v));
+    let sub_html = |s: &str| vals.iter().fold(s.to_string(), |acc, (h, v)| acc.replace(h, &escape_html(v)));
+    let mut html = t.html.clone();
+    if let Some(h) = &t.heading {
+        let style = if sub(h).encode_utf16().count() > 34 { "font-size:34px;line-height:40px" } else { "font-size:40px;line-height:46px" };
+        html = html.replace(TITLE_STYLE, style);
+    }
+    let html = html.split(PREVIEW).map(sub_html).collect::<Vec<_>>().join(&preview_html(&sub(&t.preview)));
+    Email { subject: sub(&t.subject), html, text: sub(&t.text) }
 }
 
 /// React's text escaping (`escapeTextForBrowser`).
@@ -87,16 +109,31 @@ fn preview_html(raw: &str) -> String {
 
 /// The sign-in code email for `code`, from `from_name` (the platform's sender name).
 pub fn login_code(from_name: &str, code: &str) -> Option<Email> {
-    let t = template()?;
-    let sub = |s: &str| s.replace(NAME, from_name).replace(CODE, code);
-    let html_name = escape_html(from_name);
-    let html = t
-        .html
-        .split(PREVIEW)
-        .map(|part| part.replace(NAME, &html_name).replace(CODE, code))
-        .collect::<Vec<_>>()
-        .join(&preview_html(&sub(&t.preview)));
-    Some(Email { subject: sub(&t.subject), html, text: sub(&t.text) })
+    Some(fill(login_template()?, &[("__KSTORE__", from_name), ("__KCODE__", code)]))
+}
+
+/// The staff invitation (`deliverPlatformStaffInvite`): the store, the accept link, who invited,
+/// the role, and the platform's name (`transport.fromName`).
+pub fn staff_invite(platform: &str, store: &str, url: &str, inviter: &str, role: &str) -> Option<Email> {
+    Some(fill(
+        invite_template()?,
+        &[("__KSTORE__", store), ("__KURL__", url), ("__KINVITER__", inviter), ("__KROLE__", role), ("__KPLATFORM__", platform)],
+    ))
+}
+
+/// `deliverPlatformStaffInvite(...) === 'sent'`.
+pub async fn send_staff_invite(p: &Platform, to: &str, store: &str, url: &str, inviter: &str, role: &str) -> bool {
+    let Some(email) = staff_invite(&p.from_name, store, url, inviter, role) else {
+        eprintln!("auth: staff_invite template missing");
+        return false;
+    };
+    match p.sender.send(to, &email, "staff_invite").await {
+        Ok(_) => true,
+        Err((e, _)) => {
+            eprintln!("auth: invite email not sent: {e}");
+            false
+        }
+    }
 }
 
 /// `SendResult`: Ok(provider reference) or Err((message, retryable)).
@@ -378,6 +415,15 @@ mod tests {
         assert!(e.subject.contains("012345") && e.subject.contains("A & B"));
         assert!(e.html.contains("A &amp; B") && !e.html.contains("__K"));
         assert!(e.text.contains("012345"));
+    }
+
+    #[test]
+    fn fills_the_invite_and_sizes_the_title() {
+        let short = staff_invite("K", "Shop", "http://x/accept-invitation/a", "o@x.test", "Staff").expect("template");
+        assert!(short.html.contains("font-size:40px;line-height:46px") && !short.html.contains("__K"));
+        let long = staff_invite("A very long platform name", "A very long store name", "u", "o@x.test", "Staff").expect("template");
+        assert!(long.html.contains("font-size:34px;line-height:40px"));
+        assert!(long.subject.contains("A very long store name"));
     }
 
     #[test]

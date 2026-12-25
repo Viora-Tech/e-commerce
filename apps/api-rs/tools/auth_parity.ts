@@ -56,6 +56,7 @@ const { createMerchantAuth } = await import('../../../packages/auth/src/index')
 const { createDb } = await import('../../../packages/db/src/client')
 const { recordMemberSignIn } = await import('../../../packages/core/src/member-account/sign-ins')
 const { siteConfig } = await import('../../../packages/config/src/site')
+const { deliverPlatformStaffInvite } = await import('../../../packages/core/src/accounts/staff-invite-email')
 
 const codes: { email: string; otp: string; type: string }[] = []
 const GOOGLE = { clientId: 'parity-client.apps.example', clientSecret: 'parity-google-secret' }
@@ -105,8 +106,28 @@ const mkAuth = (url: string) => {
     sendOtp: async (c) => {
       codes.push(c)
     },
+    // Like apps/admin/src/lib/auth.ts: the platform account sends it (here a fake that keeps it).
+    sendInvite: async (invite) => {
+      const r = await deliverPlatformStaffInvite(
+        { email: invite.email, storeName: invite.storeName ?? invite.organizationName, inviterEmail: invite.inviterEmail, roleLabel: invite.roleLabel, acceptUrl: invite.acceptUrl },
+        {
+          transport: {
+            fromEmail: 'noreply@example.test',
+            fromName: siteConfig.brand.name,
+            channel: () => ({
+              send: async (m: { to: { email: string }; template: string; data: unknown }) => {
+                inviteMail.push({ to: m.to.email, template: m.template, data: m.data })
+                return { ok: true }
+              },
+            }),
+          },
+        } as never,
+      )
+      if (r !== 'sent') throw new Error("Couldn't send the invite email")
+    },
   })
 }
+const inviteMail: { to: string; template: string; data: unknown }[] = []
 const authTs = mkAuth(appUrl(TS_DB))
 const authRsDb = mkAuth(appUrl(RS_DB))
 
@@ -217,7 +238,7 @@ async function read(res: Response): Promise<Res> {
 }
 const tsCall = async (r: Req, onRs = false) => read(await (onRs ? authRsDb : authTs).handler(mkRequest(BASE_URL, r)))
 async function rsCall(r: Req): Promise<Res> {
-  const res = await fetch(mkRequest(RS, r))
+  const res = await fetch(mkRequest(RS, r), { redirect: 'manual' })
   if (res.headers.get('x-api-rs') === 'fallback') {
     const reason = res.headers.get('x-api-rs-reason') ?? 'fallback'
     const replay = await tsCall(r, true)
@@ -240,7 +261,7 @@ function mask(v: unknown, key = ''): unknown {
     if (ISO.test(v)) return '<date>'
     if (key === 'url' || key === 'location') return maskUrl(v)
     if (['challenge', 'token'].includes(key)) return `<${key}>`
-    if (key === 'id' && RAND32.test(v)) return '<rand-id>'
+    if ((key === 'id' || key === 'userId') && RAND32.test(v)) return '<rand-id>'
     if (key === 'id' && /^[A-Za-z0-9_-]{20,}$/.test(v) && v.length < 50 && !v.startsWith('authp')) return '<b64-id>'
     if (UUID.test(v)) return '<uuid>'
   }
@@ -267,32 +288,47 @@ function maskCookie(c: string): string {
 
 // ---- DB snapshot of the auth rows ----
 async function snap(sql: Sql) {
-  const u = await sql`select id, name, email, email_verified, image from "user" where email like '%@example.test' order by email`
-  const s = await sql`select s.user_id, s.active_organization_id, s.ip_address, s.user_agent,
+  // Random ids and challenges are masked and the rows sorted after masking, so two copies that
+  // did the same things compare equal however their random values sort.
+  const u = await sql`select case when id like 'authp%' then id else '<new>' end as id, name, email, email_verified, image from "user" where email like '%@example.test' order by email`
+  const s = await sql`select x.email as user, s.active_organization_id, s.ip_address, s.user_agent,
       s.id like 'authp%' as fixture, s.token like 'authp%' as fixed_token,
       round(extract(epoch from (s.expires_at - now())) / 60) as expires_min,
       s.updated_at > now() - interval '1 minute' as touched, s.reauthenticated_at > now() - interval '1 minute' as reauthed
     from session s join "user" x on x.id = s.user_id where x.email like '%@example.test'
-    order by s.user_id, s.id like 'authp%' desc, s.id`
+    order by x.email, s.id like 'authp%' desc, case when s.id like 'authp%' then s.id end, s.created_at`
   const v = await sql`select identifier, value, round(extract(epoch from (expires_at - now())) / 60) as expires_min
-    from verification where identifier like '%example.test%' or created_at > now() - interval '10 minutes' order by identifier`
+    from verification where identifier like '%example.test%' or created_at > now() - interval '10 minutes'`
   const p = await sql`select case when p.id like 'authp%' then p.id else '<new>' end as id, p.name, p.counter, p.credential_id, p.public_key, p.device_type, p.backed_up, p.transports, p.aaguid, u.email
-    from passkey p join "user" u on u.id = p.user_id where u.email like '%@example.test' order by p.credential_id`
+    from passkey p join "user" u on u.id = p.user_id where u.email like '%@example.test' order by p.credential_id, p.id`
   const a = await sql`select a.provider_id, a.account_id, u.email, a.access_token is not null as has_access, a.refresh_token, a.id_token is not null as has_id_token,
       a.access_token_expires_at is not null as has_expiry, a.scope
     from account a join "user" u on u.id = a.user_id where u.email like '%@example.test' order by u.email, a.provider_id`
-  const m = await sql`select user_id, session_id is not null as has_session, method, ip_masked, user_agent, city, country
-    from member_sign_in where user_id in (select id from "user" where email like '%@example.test') order by created_at, user_id`
-  const maskVerif = v.map((r: Record<string, unknown>) => {
-    const id = String(r.identifier)
-    const value = String(r.value)
-    return {
-      identifier: /^[A-Za-z0-9]{32}$/.test(id) ? '<challenge-token>' : id,
-      value: value.startsWith('{') ? mask(JSON.parse(value)) : value.replace(/^\d{6}:/, '<otp>:'),
-      expires_min: r.expires_min,
-    }
-  })
-  return { users: u, sessions: s, verification: maskVerif, passkeys: p, accounts: a, signIns: m }
+  const m = await sql`select u.email as user, session_id is not null as has_session, method, ip_masked, user_agent, city, country
+    from member_sign_in ms join "user" u on u.id = ms.user_id where u.email like '%@example.test' order by ms.created_at, u.email`
+  const inv = await sql`select i.email, i.role, i.status, iu.email as inviter, round(extract(epoch from (i.expires_at - now())) / 3600) as expires_h,
+      r.name as store_role, si.email as store_email
+    from invitation i join "user" iu on iu.id = i.inviter_id left join store_invitation si on si.invitation_id = i.id left join role r on r.id = si.role_id
+    where i.email like '%@example.test' order by i.email, i.status, i.created_at`
+  const mem = await sql`select u.email, m.organization_id, m.role from member m join "user" u on u.id = m.user_id where u.email like '%@example.test' order by u.email, m.organization_id`
+  const sm = await sql`select u.email, r.slug as role, sm.status, (sm.invited_by is not null) as invited from store_member sm join "user" u on u.id = sm.user_id join role r on r.id = sm.role_id where u.email like '%@example.test' order by u.email`
+  const maskVerif = v
+    .map((r: Record<string, unknown>) => {
+      const id = String(r.identifier)
+      const value = String(r.value)
+      const json = value.startsWith('{') ? (JSON.parse(value) as Record<string, unknown>) : null
+      if (json) {
+        for (const k of ['expectedChallenge', 'codeVerifier', 'oauthState', 'hash']) if (typeof json[k] === 'string') json[k] = `<${k}>`
+        if (typeof json.expiresAt === 'number') json.expiresAt = '<ms>'
+      }
+      return {
+        identifier: /^[A-Za-z0-9_-]{32}$/.test(id) ? '<challenge-token>' : id.replace(/^auth-state:.*/, 'auth-state:<state>'),
+        value: json ? mask(json) : value.replace(/^\d{6}:/, '<otp>:'),
+        expires_min: r.expires_min,
+      }
+    })
+    .sort((x, y) => (JSON.stringify(x) < JSON.stringify(y) ? -1 : 1))
+  return { users: u, sessions: s, verification: maskVerif, passkeys: p, accounts: a, signIns: m, invitations: inv, members: mem, storeMembers: sm }
 }
 
 // ---- cases ----
@@ -516,7 +552,7 @@ const assertion = (challenge: string, counter: number, opts: { flags?: number; o
   }
 }
 const challengeOf = (res: Res) => String((res.body as { challenge?: string } | null)?.challenge ?? '')
-const pkCookie = (res: Res) => cookieFrom(res, 'better-auth-passkey')
+const pkCookie = (res: Res) => cookieFrom(res, 'better-auth.better-auth-passkey')
 const staff = sessCookie(tok('staff'))
 
 await flow('passkey: register', async (call) => {
@@ -572,6 +608,8 @@ if (!PROBE) {
 if (!PROBE) {
   const from = (spec: string) => import(Bun.resolveSync(spec, API_DIR))
   const { call: orpcCall, ORPCError } = await from('@orpc/server')
+  // The package entry first: importing the router file alone trips an import cycle (oauthConsent).
+  await import('../../../packages/api/src/index')
   const { appRouter } = await import('../../../packages/api/src/routers/_app')
   const { procedureAt } = await import('../../../packages/api/src/mcp/action-catalogue')
   const dbTs = createDb(appUrl(TS_DB))
@@ -589,11 +627,13 @@ if (!PROBE) {
     },
   }
   const noLimit = { hit: async (_k: string, _w: number, now: number) => ({ count: 1, oldestMs: now }) }
-  const headers = new Headers({ cookie: staff, 'user-agent': 'auth-parity/1.0' })
-  const tsRpc = async (path: string, input: unknown) => {
+  const dbRs = createDb(appUrl(RS_DB))
+  // The TS router in process as `cookie`, on either copy (a Rust hand-back is replayed through TS
+  // on the RS copy, like the admin does, so the copies stay comparable).
+  const tsOn = (db: unknown, auth: unknown, cookie: string) => async (path: string, input: unknown): Promise<{ status: number; body?: unknown; fallback?: string }> => {
     try {
       const out = await orpcCall(procedureAt(appRouter, path), input, {
-        context: { db: dbTs, auth: authTs, headers, rateLimit: noLimit, platformEmail, appUrl: BASE_URL, notifications: { add: async () => undefined } },
+        context: { db, auth, headers: new Headers({ cookie, 'user-agent': 'auth-parity/1.0' }), rateLimit: noLimit, platformEmail, appUrl: BASE_URL, notifications: { add: async () => undefined } },
         path: path.split('.'),
       } as never)
       return { status: 200, body: { json: out } }
@@ -609,9 +649,10 @@ if (!PROBE) {
       body: JSON.stringify(input === undefined ? {} : { json: input, meta: [] }),
     })
     const text = await res.text()
-    if (res.headers.get('x-api-rs') === 'fallback') return { status: res.status, fallback: res.headers.get('x-api-rs-reason') ?? text }
+    if (res.headers.get('x-api-rs') === 'fallback') return { ...(await tsOn(dbRs, authRsDb, staff)(path, input)), fallback: res.headers.get('x-api-rs-reason') ?? text }
     return { status: res.status, body: JSON.parse(text) as unknown }
   }
+  const tsRpc = tsOn(dbTs, authTs, staff)
   const stepFlow = async (name: string, steps: (rpc: (p: string, i: unknown) => Promise<{ status: number; body?: unknown; fallback?: string }>) => Promise<{ status: number; body?: unknown; fallback?: string }>) => {
     const ts = await steps(tsRpc)
     const backs: string[] = []
@@ -653,6 +694,106 @@ if (!PROBE) {
   // These two need Redis on the Rust side (AUTH_REDIS_URL); without it they hand back.
   await stepFlow('step-up: send code', (rpc) => rpc('reauth.sendOtp', undefined))
   await stepFlow('step-up: wrong code', (rpc) => rpc('reauth.verify', { otp: '000000' }))
+
+  // ---- staff invitations: staff.invite (owner) then invitations.accept (the invitee) ----
+  const SID = st?.id as string
+  await both(async (sql) => {
+    await sql`insert into "user" (id, name, email, email_verified, created_at, updated_at) values
+      ('authp_inv', 'Invitee', 'invitee@example.test', true, ${T0}, ${T0}), ('authp_inv2', 'Invitee 2', 'invitee2@example.test', true, ${T0}, ${T0})`
+    await sql`insert into session (id, expires_at, token, created_at, updated_at, ip_address, user_agent, user_id, active_organization_id) values
+      ('authp_s_inv', now() + interval '7 days' - interval '1 hour', ${tok('inv')}, now() - interval '1 hour', now() - interval '1 hour', '', 'parity', 'authp_inv', null),
+      ('authp_s_inv2', now() + interval '7 days' - interval '1 hour', ${tok('inv2')}, now() - interval '1 hour', now() - interval '1 hour', '', 'parity', 'authp_inv2', null)`
+    const [own] = await sql`select id from role where store_id = ${SID} and slug = 'owner'`
+    await sql`insert into store_member (id, store_id, user_id, role_id, status) select gen_random_uuid(), ${SID}, 'authp_owner', ${own?.id ?? null}, 'active'
+      where not exists (select 1 from store_member where store_id = ${SID} and user_id = 'authp_owner')`
+    await sql`insert into store_plan (id, store_id, plan, status, unlimited) select gen_random_uuid(), ${SID}, 'growth', 'active', true where not exists (select 1 from store_plan where store_id = ${SID})`
+  })
+  const roleOf = async (slug: string) => String((await oTs`select id from role where store_id = ${SID} and slug = ${slug}`)[0]?.id ?? '00000000-0000-4000-8000-000000000000')
+  const [staffRole, ownerRole] = [await roleOf('staff'), await roleOf('owner')]
+  const rpcAs = (cookie: string) => ({
+    ts: tsOn(dbTs, authTs, cookie),
+    rs: async (path: string, input: unknown): Promise<{ status: number; body?: unknown; fallback?: string }> => {
+      const res = await fetch(`${RS}/api/rpc/${path.replaceAll('.', '/')}`, {
+        method: 'POST',
+        headers: { cookie, 'user-agent': 'auth-parity/1.0', 'content-type': 'application/json' },
+        body: JSON.stringify(input === undefined ? {} : { json: input, meta: [] }),
+      })
+      const text = await res.text()
+      if (res.headers.get('x-api-rs') === 'fallback') return { ...(await tsOn(dbRs, authRsDb, cookie)(path, input)), fallback: res.headers.get('x-api-rs-reason') ?? text }
+      return { status: res.status, body: JSON.parse(text) as unknown }
+    },
+  })
+  type Rpc = (p: string, i: unknown) => Promise<{ status: number; body?: unknown; fallback?: string }>
+  const ownerC = sessCookie(tok('fresh'))
+  const [inv1, inv2, ownerAs] = [rpcAs(sessCookie(tok('inv'))), rpcAs(sessCookie(tok('inv2'))), rpcAs(ownerC)]
+  const invFlow = async (name: string, steps: (as: (who: ReturnType<typeof rpcAs>) => Rpc) => Promise<{ status: number; body?: unknown; fallback?: string }>) => {
+    const ts = await steps((who) => who.ts)
+    const backs: string[] = []
+    const rs = await steps((who) => async (p, i) => {
+      const r = await who.rs(p, i)
+      if (r.fallback) backs.push(r.fallback)
+      return r
+    })
+    const [dbA, dbB] = [await snap(oTs), await snap(oRs)]
+    if (backs.length) {
+      back++
+      console.log(`FALLBACK ${name}: ${backs.join('; ')}`)
+      return
+    }
+    const a = { status: ts.status, body: mask(ts.body) }
+    const b = { status: rs.status, body: mask(rs.body) }
+    if (eq(a, b) && eq(dbA, dbB)) {
+      pass++
+      console.log(`ok   ${name}`)
+    } else {
+      fail++
+      fails.push(name)
+      console.log(`FAIL ${name}\n  TS: ${JSON.stringify(a)}\n  RS: ${JSON.stringify(b)}`)
+      if (!eq(dbA, dbB)) console.log('  DB TS:', JSON.stringify(dbA), '\n  DB RS:', JSON.stringify(dbB))
+    }
+  }
+  const invite = (email: string, roleId = staffRole) => (as: (w: ReturnType<typeof rpcAs>) => Rpc) => as(ownerAs)('staff.invite', { email, roleId })
+  const idOf = (r: { body?: unknown }) => String((r.body as { json?: { id?: string } })?.json?.id ?? 'none')
+  await invFlow('invite: unknown role', invite('invitee@example.test', '00000000-0000-4000-8000-000000000000'))
+  await invFlow('invite: owner role', invite('invitee@example.test', ownerRole))
+  await invFlow('invite: bad email', invite('not-an-email'))
+  await invFlow('invite: already a member', invite('staff@example.test'))
+  await invFlow('invite: by a plain member', (as) => as(rpcAs(staff))('staff.invite', { email: 'invitee@example.test', roleId: staffRole }))
+  let firstMail = ''
+  await invFlow('invite: invitee', async (as) => {
+    const r = await invite('Invitee@Example.test')(as)
+    firstMail ||= JSON.stringify(tsMail.at(-1) ?? null)
+    return r
+  })
+  await invFlow('invite: invitee again', invite('invitee@example.test'))
+  await invFlow('accept: missing invitation', (as) => as(inv1)('invitations.accept', { id: 'nope' }))
+  await invFlow('accept: wrong person, then the invitee, then again', async (as) => {
+    const [row] = await (as(inv1) === inv1.ts ? oTs : oRs)`select id from invitation where email = 'invitee@example.test' and status = 'pending'`
+    const id = String(row?.id ?? 'none')
+    const wrong = await as(inv2)('invitations.accept', { id })
+    const ok = await as(inv1)('invitations.accept', { id })
+    const again = await as(inv1)('invitations.accept', { id })
+    return { status: wrong.status * 1000000 + ok.status * 1000 + again.status, body: { wrong: wrong.body, ok: ok.body, again: again.body } }
+  })
+  await invFlow('invite + accept: second invitee', async (as) => {
+    const r = await invite('invitee2@example.test')(as)
+    return as(inv2)('invitations.accept', { id: idOf(r) })
+  })
+  void firstMail
+  // The invitation email Rust wrote to the fake sender equals TS's own render of what TS sent.
+  {
+    const { renderEmail } = await import('../../../packages/notifications/src/templates/index.ts')
+    const rsMails = readFileSync(MAIL_FILE, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l) as { to: string; template: string; subject: string; text: string; html: string })
+    const tsSent = inviteMail.find((m) => m.to === 'invitee@example.test')
+    const rsSent = rsMails.find((m) => m.to === 'invitee@example.test' && m.template === 'staff_invite')
+    const want = tsSent ? await renderEmail('staff_invite', tsSent.data as never) : null
+    const unId = (t: string) => t.replace(/accept-invitation\/[A-Za-z0-9]{32}/g, 'accept-invitation/<id>')
+    check(
+      'invite email: Rust email = TS render',
+      !!want && !!rsSent && unId(rsSent.subject) === unId(want.subject) && unId(rsSent.text) === unId(want.text) && unId(rsSent.html) === unId(want.html),
+      !want ? 'TS sent none' : !rsSent ? 'Rust sent none' : '',
+    )
+  }
 }
 
 // ---- cross: a TS session works on Rust and a Rust session works on TS (both on the RS copy) ----
