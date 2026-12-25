@@ -209,7 +209,7 @@ async fn assert_code_free(ctx: &Ctx<'_>, code: &Option<String>, except: Option<U
 }
 
 /// `assertNotManaged`: an app's discount is changed in that app (PRECONDITION_FAILED).
-async fn assert_not_managed(ctx: &Ctx<'_>, id: Uuid) -> R<()> {
+pub(super) async fn assert_not_managed(ctx: &Ctx<'_>, id: Uuid) -> R<()> {
     let managed: Option<String> = query_opt_c(ctx, r#"select "managed_by" from "discount" where "discount"."id" = $1"#, &[&id]).await?.and_then(|r| r.get(0));
     if let Some(m) = managed.filter(|m| !m.is_empty()) {
         let app = if m == "quantity-breaks" { "Quantity breaks" } else { "Cart drawer" };

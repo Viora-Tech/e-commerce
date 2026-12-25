@@ -112,7 +112,7 @@ pub async fn checkout_settings_save(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 // ---- Markets ----------------------------------------------------------------------------------
 
-fn market_error(code: &str, msg: &str) -> Out {
+pub(super) fn market_error(code: &str, msg: &str) -> Out {
     let (name, status) = match code {
         "MARKET_NOT_FOUND" => ("NOT_FOUND", 404),
         "MARKET_CONFLICT" => ("CONFLICT", 409),

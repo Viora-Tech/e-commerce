@@ -531,7 +531,7 @@ pub async fn markets_save_settings(ctx: &Ctx<'_>, i: In) -> R<V> {
 // ---- Shipping zones ---------------------------------------------------------------------------
 
 /// `getShippingZone`: the zone with its rates in order; Null when gone.
-async fn zone_with_rates(ctx: &Ctx<'_>, id: Uuid) -> R<V> {
+pub(super) async fn zone_with_rates(ctx: &Ctx<'_>, id: Uuid) -> R<V> {
     let V::O(mut z) = kit::table_one(ctx, &super::tables::SHIPPING_ZONE, r#"where "shipping_zone"."id" = $1"#, &[&id]).await? else {
         return Ok(V::Null);
     };
@@ -542,7 +542,7 @@ async fn zone_with_rates(ctx: &Ctx<'_>, id: Uuid) -> R<V> {
 }
 
 /// `zoneFields`: what the activity log compares (rates without ids or times).
-fn zone_fields(zone: &V) -> Value {
+pub(super) fn zone_fields(zone: &V) -> Value {
     let j = as_json(zone);
     let Some(o) = j.as_object() else { return json!({}) };
     let rates: Vec<Value> = o

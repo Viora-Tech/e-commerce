@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=settings8 (kit 15 round 7), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -3042,156 +3042,6 @@ if (want('orders6')) {
   await write('returns.savePolicy: bad window (zod)', 'returns.savePolicy', { enabled: true, windowDays: 0, reasons: ['damaged'], restockAutomatically: true, refundMethod: 'original' }, 'fallback')
 }
 
-if (want('orders6')) {
-  type O = { id: string; number: number; line: string | null; variant: string | null; pay: string | null }
-  const byNumber = async (n: number) =>
-    ((await oTs`select o.id, o.number, (select ol.id from order_line ol where ol.order_id = o.id order by ol.id limit 1) as line, (select ol.variant_id from order_line ol where ol.order_id = o.id order by ol.id limit 1) as variant, (select p.id from payment p where p.order_id = o.id order by p.id limit 1) as pay from "order" o where o.number = ${n}`) as O[])[0] as O
-  const [d62, d63, d64, d65, d66, d67, c11, c12, c27, c40, f53, v9, v14, v18, v20] = await Promise.all(
-    [62, 63, 64, 65, 66, 67, 11, 12, 27, 40, 53, 9, 14, 18, 20].map(byNumber),
-  )
-  const [{ id: LOC }] = (await oTs`select id from location order by is_default desc, id limit 1`) as { id: string }[]
-  await both(async (sql) => {
-    // #62 holds 1 unit of its first line's variant; #63 has a payment attempt.
-    if (d62.variant) {
-      await sql`insert into inventory_level (id, store_id, variant_id, location_id, on_hand, reserved) select ${fid('o6IL62')}, ${storeId}, ${d62.variant}, ${LOC}, 0, 0 where not exists (select 1 from inventory_level where variant_id = ${d62.variant} and location_id = ${LOC})`
-      await sql`update inventory_level set on_hand = 7, reserved = 3 where variant_id = ${d62.variant} and location_id = ${LOC}`
-      await sql`update "order" set draft_reserved = ${sql.json([{ variantId: d62.variant, locationId: LOC, quantity: 1 }] as never)} where id = ${d62.id}`
-    }
-    await sql`insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise) values (${fid('o6P63')}, ${storeId}, ${d63.id}, 'razorpay', 'o6-ref-63', 'created', 100)`
-    // #11: a cancelled parcel with one unit unpacked; #12: money refunded.
-    if (c11.line) {
-      await sql`insert into fulfillment_order (id, store_id, order_id, location_id, position, status) values (${fid('o6F11')}, ${storeId}, ${c11.id}, ${LOC}, 101, 'cancelled')`
-      await sql`insert into fulfillment_order_line (id, store_id, fulfillment_order_id, order_line_id, quantity, fulfilled_quantity) values (${fid('o6L11')}, ${storeId}, ${fid('o6F11')}, ${c11.line}, 1, 0)`
-    }
-    if (c11.variant) {
-      await sql`insert into inventory_level (id, store_id, variant_id, location_id, on_hand, reserved) select ${fid('o6IL11')}, ${storeId}, ${c11.variant}, ${LOC}, 0, 0 where not exists (select 1 from inventory_level where variant_id = ${c11.variant} and location_id = ${LOC})`
-      await sql`update inventory_level set on_hand = 5, reserved = 0 where variant_id = ${c11.variant} and location_id = ${LOC}`
-    }
-    if (c12.pay) {
-      await sql`insert into refund (id, store_id, order_id, payment_id, amount_paise, status) values (${fid('o6R12')}, ${storeId}, ${c12.id}, ${c12.pay}, 100, 'processed')`
-    }
-  })
-  await fresh()
-  // orders.deleteDraft / deleteDrafts
-  await write('orders.deleteDraft: a draft holding stock', 'orders.deleteDraft', { id: d62.id })
-  await write('orders.deleteDraft: payment attempt', 'orders.deleteDraft', { id: d63.id }, 'fallback')
-  await write('orders.deleteDraft: a placed order', 'orders.deleteDraft', { id: f53.id })
-  await write('orders.deleteDraft: unknown', 'orders.deleteDraft', { id: NOPE2 })
-  await write('orders.deleteDrafts: two drafts, a placed order, unknown', 'orders.deleteDrafts', { ids: [d64.id, d65.id.toUpperCase(), f53.id, NOPE2] })
-  await write('orders.deleteDrafts: nothing left', 'orders.deleteDrafts', { ids: [NOPE2] })
-  // orders.restore
-  await write('orders.restore: a parcel held again', 'orders.restore', { id: c11.id })
-  await write('orders.restore: nothing to hold', 'orders.restore', { id: c27.id })
-  await write('orders.restore: refunded', 'orders.restore', { id: c12.id })
-  await write('orders.restore: not cancelled', 'orders.restore', { id: f53.id })
-  await write('orders.restore: unknown', 'orders.restore', { id: NOPE2 })
-  // Replacement link
-  await write('orders.markReplacement: itself', 'orders.markReplacement', { orderId: v9.id, replacesOrderId: v9.id, itemState: 'waiting' })
-  await write('orders.markReplacement: old placed later', 'orders.markReplacement', { orderId: v20.id, replacesOrderId: v18.id, itemState: 'waiting' })
-  await write('orders.markReplacement: a draft', 'orders.markReplacement', { orderId: d66.id, replacesOrderId: v14.id, itemState: 'waiting' })
-  await write('orders.markReplacement: cancelled', 'orders.markReplacement', { orderId: c40.id, replacesOrderId: v14.id, itemState: 'waiting' })
-  await write('orders.markReplacement: unknown', 'orders.markReplacement', { orderId: NOPE2, replacesOrderId: v14.id, itemState: 'waiting' })
-  await write('orders.markReplacement: received without a day', 'orders.markReplacement', { orderId: v9.id, replacesOrderId: v14.id, itemState: 'received' }, 'fallback')
-  await write('orders.markReplacement: upper-case id', 'orders.markReplacement', { orderId: v9.id.toUpperCase(), replacesOrderId: v14.id, itemState: 'waiting' }, 'fallback')
-  await write('orders.markReplacement: #9 replaces #14', 'orders.markReplacement', { orderId: v9.id, replacesOrderId: v14.id, reason: '  Faulty switch ', supplierCreditPaise: 120000, itemState: 'waiting', itemReceivedOn: '2026-12-01' })
-  await write('orders.markReplacement: again', 'orders.markReplacement', { orderId: v9.id, replacesOrderId: v14.id, itemState: 'waiting' })
-  await write('orders.updateReplacement: item back', 'orders.updateReplacement', { orderId: v9.id, reason: '', supplierCreditPaise: null, itemState: 'received', itemReceivedOn: '2026-12-20' })
-  await write('orders.updateReplacement: bad day', 'orders.updateReplacement', { orderId: v9.id, itemState: 'received', itemReceivedOn: '2026-02-30' }, 'fallback')
-  await write('orders.updateReplacement: not a replacement', 'orders.updateReplacement', { orderId: v14.id, itemState: 'waiting' })
-  await write('orders.removeReplacement: the link', 'orders.removeReplacement', { orderId: v9.id })
-  await write('orders.removeReplacement: again', 'orders.removeReplacement', { orderId: v9.id })
-  // orders.updateContact
-  const contact = { orderId: v18.id, name: '  Asha Verma ', email: ' Asha.O6@Example.com ', phone: '+91 98765 43210', address: null }
-  await write('orders.updateContact: email, phone and name', 'orders.updateContact', contact)
-  await write('orders.updateContact: the same again', 'orders.updateContact', contact)
-  await write('orders.updateContact: cleared', 'orders.updateContact', { ...contact, email: null, phone: '' })
-  await write('orders.updateContact: with an address', 'orders.updateContact', { ...contact, address: { line1: 'A 1', city: 'Delhi', stateCode: 'DL', pincode: '110001' } }, 'fallback')
-  await write('orders.updateContact: a draft', 'orders.updateContact', { ...contact, orderId: d67.id })
-  await write('orders.updateContact: unknown', 'orders.updateContact', { ...contact, orderId: NOPE2 })
-  // returns.savePolicy
-  await write('returns.savePolicy: a few fields', 'returns.savePolicy', { enabled: true, windowDays: 14, reasons: ['damaged', 'size'], restockAutomatically: false, refundMethod: 'original' })
-  await write('returns.savePolicy: custom reasons and exchanges', 'returns.savePolicy', { enabled: false, windowDays: 30, reasons: ['other'], customReasons: [' Loose key '], restockAutomatically: true, refundMethod: 'store_credit', exchanges: true, onePerOrder: true })
-  await write('returns.savePolicy: bad window (zod)', 'returns.savePolicy', { enabled: true, windowDays: 0, reasons: ['damaged'], restockAutomatically: true, refundMethod: 'original' }, 'fallback')
-}
-
-if (want('content6')) {
-  const k = (s: string) => fid(`c6_${s}`)
-  const sec = (type: string, id: string, props: Record<string, unknown> = {}) => ({ type, props: { id, ...props } })
-  const tpl = (...content: unknown[]) => ({ root: { props: {} }, content })
-  const defaults = (await Bun.file(join(import.meta.dir, '../src/procs/consts/default_templates.json')).json()) as Record<string, unknown>
-  const ab = { split: 50, traffic: 100, marketIds: [], target: 500 }
-  await both(async (sql) => {
-    await sql`insert into theme (id, store_id, name, role, settings) values
-      (${k('T')}, ${storeId}, 'Parity c6', 'unpublished', ${sql.json({} as never)}),
-      (${k('TB')}, ${storeId}, 'Parity c6 blocks', 'unpublished', ${sql.json({ themePacks: ['blocks'] } as never)}),
-      (${k('TC')}, ${storeId}, 'Parity c6 clean', 'unpublished', ${sql.json({} as never)})`
-    await sql`insert into theme_template (id, store_id, theme_id, template, suffix, sections, draft) values
-      (${k('HM')}, ${storeId}, ${k('T')}, 'home', '', ${sql.json(tpl(sec('RichText', 'r1', { heading: 'Hi', items: [{ a: 1 }] })) as never)}, null),
-      (${k('PG')}, ${storeId}, ${k('T')}, 'page', '', ${sql.json(defaults.page as never)}, null),
-      (${k('PA')}, ${storeId}, ${k('T')}, 'product', 'alt6', ${sql.json(tpl(sec('MainProduct', 'main'), sec('RichText', 'p1')) as never)}, ${sql.json(tpl(sec('MainProduct', 'main'), sec('RichText', 'p2', { heading: 'Draft' })) as never)}),
-      (${k('BL')}, ${storeId}, ${k('T')}, 'blog', '', ${sql.json(tpl(sec('MainBlog', 'main', { x: 1 })) as never)}, ${sql.json(tpl(sec('MainBlog', 'main', { x: 1.0, resolved: { a: 1 } })) as never)})`
-    await sql`insert into rollout (id, store_id, name, kind, status, starts_at, ends_at, started_at, audience, created_at) values
-      (${k('RA')}, ${storeId}, 'Parity c6 test', 'launch', 'active', ${past}, null, ${past}, ${sql.json(ab as never)}, ${past}),
-      (${k('RT')}, ${storeId}, 'Parity c6 test ship', 'launch', 'paused', ${past}, null, ${past}, ${sql.json(ab as never)}, ${past}),
-      (${k('RE')}, ${storeId}, 'Parity c6 event', 'event', 'active', ${past}, ${future}, ${past}, null, ${past}),
-      (${k('RP')}, ${storeId}, 'Parity c6 paused', 'event', 'paused', ${past}, ${future}, ${past}, null, ${past}),
-      (${k('RV')}, ${storeId}, 'Parity c6 applied', 'event', 'active', ${past}, ${future}, ${past}, null, ${past}),
-      (${k('RD')}, ${storeId}, 'Parity c6 draft', 'launch', 'draft', null, null, null, null, ${past})`
-    await sql`insert into rollout_change (id, store_id, rollout_id, kind, target_id, value, applied_at) values
-      (${k('CE')}, ${storeId}, ${k('RE')}, 'theme', ${k('TC')}, ${sql.json({} as never)}, ${past}),
-      (${k('CP')}, ${storeId}, ${k('RP')}, 'theme', ${k('TC')}, ${sql.json({} as never)}, null),
-      (${k('CV')}, ${storeId}, ${k('RV')}, 'theme', ${k('TC')}, ${sql.json({} as never)}, ${past})`
-  })
-  lastTs = await hashes(oTs)
-  lastRs = await hashes(oRs)
-
-  // Theme editor: drafts
-  await write('saveDraft: an edit', 'themes.templates.saveDraft', { themeId: k('T'), template: 'home', data: tpl(sec('RichText', 'r1', { heading: 'Changed' })) })
-  await write('saveDraft: same as saved (normalised)', 'themes.templates.saveDraft', { themeId: k('T'), template: 'home', data: { root: { props: {} }, content: [sec('RichText', 'r1', { heading: 'Hi', items: [{ a: 1.0 }], resolved: { x: 1 }, empty: [] })], zones: {} } })
-  await write('saveDraft: no row yet', 'themes.templates.saveDraft', { themeId: k('T'), template: 'cart', data: tpl(sec('MainCart', 'main'), sec('RichText', 'c1')) })
-  await write('saveDraft: blocks theme, no row', 'themes.templates.saveDraft', { themeId: k('TB'), template: 'product', data: tpl(sec('BlocksMainProduct', 'main')) })
-  await write('saveDraft: alternate not created', 'themes.templates.saveDraft', { themeId: k('T'), template: 'page', suffix: 'nope', data: tpl() })
-  await write('saveDraft: product source on home', 'themes.templates.saveDraft', { themeId: k('T'), template: 'home', data: tpl(sec('ImageBanner', 'b1', { settings: { heading: { $source: 'product.title', kind: 'text' } } })) })
-  await write('saveDraft: unknown source and wrong type', 'themes.templates.saveDraft', { themeId: k('T'), template: 'product', suffix: 'alt6', data: { root: { props: { title: { $source: 'nope.thing', kind: 'text' } } }, content: [sec('MainProduct', 'main', { slides: [{ image: { $source: 'product.price', kind: 'image', fallback: 'x' } }] })] } })
-  await write('saveDraft: metafield and shop sources', 'themes.templates.saveDraft', { themeId: k('T'), template: 'product', suffix: 'alt6', data: tpl(sec('MainProduct', 'main', { a: { $source: 'product.metafields.custom.material', kind: 'text' }, b: { $source: 'shop.logo', kind: 'image' } })) })
-  await write('saveDraft: Custom HTML', 'themes.templates.saveDraft', { themeId: k('T'), template: 'home', data: tpl(sec('CustomHtml', 'h1', { html: '<b>x</b>' })) }, 'fallback')
-  await write('saveDraft: index key', 'themes.templates.saveDraft', { themeId: k('T'), template: 'home', data: tpl(sec('RichText', 'r1', { 1: 'x' })) }, 'fallback')
-  await write('saveDraft: unknown theme', 'themes.templates.saveDraft', { themeId: NOPE2, template: 'home', data: tpl() })
-  await write('saveDraft: bad data (zod)', 'themes.templates.saveDraft', { themeId: k('T'), template: 'home', data: { content: 'x' } }, 'fallback')
-
-  // Theme editor: new alternates
-  await write('templates.create: from an alternate with a draft', 'themes.templates.create', { themeId: k('T'), template: 'product', suffix: 'c6-new', basedOn: 'alt6' })
-  await write('templates.create: from the saved home', 'themes.templates.create', { themeId: k('T'), template: 'home', suffix: 'c6-home' })
-  await write('templates.create: no row (code default)', 'themes.templates.create', { themeId: k('T'), template: 'collection', suffix: 'c6-col' })
-  await write('templates.create: plain default row', 'themes.templates.create', { themeId: k('T'), template: 'page', suffix: 'c6-page' })
-  await write('templates.create: draft equal to saved', 'themes.templates.create', { themeId: k('T'), template: 'blog', suffix: 'c6-blog' })
-  await write('templates.create: blocks theme', 'themes.templates.create', { themeId: k('TB'), template: 'collection', suffix: 'c6-bcol' })
-  await write('templates.create: no name', 'themes.templates.create', { themeId: k('T'), template: 'page', suffix: '' })
-  await write('templates.create: name taken', 'themes.templates.create', { themeId: k('T'), template: 'product', suffix: 'alt6' })
-  await write('templates.create: unknown theme', 'themes.templates.create', { themeId: NOPE2, template: 'page', suffix: 'x' })
-
-  // Theme editor: Save
-  await write('templates.commit: nothing to save', 'themes.templates.commit', { themeId: k('TC') })
-  await write('templates.commit: drafts (screenshot queue)', 'themes.templates.commit', { themeId: k('T') }, 'fallback')
-
-  // Rollouts
-  await write('rollouts.end: test kept as Control', 'rollouts.end', { id: k('RA'), action: 'rollback' })
-  await write('rollouts.end: test shipped, no changes', 'rollouts.end', { id: k('RT'), action: 'apply' })
-  await write('rollouts.end: event kept', 'rollouts.end', { id: k('RE'), action: 'apply' })
-  await write('rollouts.end: paused event ended as is', 'rollouts.end', { id: k('RP'), action: 'rollback' })
-  await write('rollouts.end: rolls applied changes back', 'rollouts.end', { id: k('RV'), action: 'rollback' }, 'fallback')
-  await write('rollouts.end: draft', 'rollouts.end', { id: k('RD'), action: 'apply' })
-  await write('rollouts.end: unknown', 'rollouts.end', { id: NOPE2, action: 'apply' })
-
-  // Growth recommendations and the automations mode
-  await write('marketing.recommendations', 'marketing.recommendations', {})
-  await write('dismissRecommendation: campaign', 'marketing.dismissRecommendation', { id: 'campaign' })
-  await write('dismissRecommendation: campaign again', 'marketing.dismissRecommendation', { id: 'campaign' })
-  await write('dismissRecommendation: welcome', 'marketing.dismissRecommendation', { id: 'welcome' })
-  await write('dismissRecommendation: unknown id (zod)', 'marketing.dismissRecommendation', { id: 'nope' }, 'fallback')
-  await write('marketing.automations.mode', 'marketing.automations.mode', {})
-}
-
 // A last fingerprint of every table on both copies (anything the per-case diff could miss).
 const ft = await hashes(oTs)
 const fr = await hashes(oRs)
@@ -3201,6 +3051,67 @@ for (const t of tables) {
   if (JSON.stringify(await rowsOf(oTs, t)) !== JSON.stringify(await rowsOf(oRs, t))) lasting.push(t)
 }
 results.push({ name: 'every table the same at the end (masked)', path: '-', kind: 'port', answer: true, db: lasting.length === 0, touched: lasting, ok: lasting.length === 0, note: lasting.join(', ') })
+
+// PW_ONLY=settings8 (kit 15 round 7, unswept when written): settings deletes and small saves.
+if (want('settings8')) {
+  await both(async (sql) => {
+    const [o] = await sql`select id from "order" order by id limit 1`
+    const [primary] = await sql`select id from market where is_primary = true limit 1`
+    if (!primary) await sql`insert into market (id, store_id, name, handle, is_primary, currency, locale, locales) values (${fid('sMP')}, ${storeId}, 'Home', 's8-home', true, 'INR', 'en', ${[]})`
+    ids.sMPrimary = primary?.id ?? fid('sMP')
+    await sql`insert into market (id, store_id, name, handle, is_primary, currency, locale, locales) values
+      (${fid('sM1')}, ${storeId}, 'S8 Empty', 's8-empty', false, 'USD', 'en', ${[]}),
+      (${fid('sM2')}, ${storeId}, 'S8 Sold', 's8-sold', false, 'EUR', 'en', ${[]})`
+    if (o) await sql`update "order" set market_id = ${fid('sM2')} where id = ${o.id}`
+    await sql`insert into discount (id, store_id, title, method, code, status, created_at, updated_at) values
+      (${fid('sD1')}, ${storeId}, 'S8 unused', 'code', 'S8UNUSED', 'active', ${past}, ${past}),
+      (${fid('sD2')}, ${storeId}, 'S8 used', 'code', 'S8USED', 'active', ${past}, ${past})`
+    await sql`insert into discount (id, store_id, title, method, status, managed_by, created_at, updated_at) values
+      (${fid('sD3')}, ${storeId}, 'S8 managed', 'automatic', 'active', 'quantity-breaks', ${past}, ${past})`
+    if (o) await sql`insert into discount_usage (id, store_id, discount_id, order_id, amount_paise) values (${fid('sDU')}, ${storeId}, ${fid('sD2')}, ${o.id}, 5000)`
+    await sql`insert into shipping_profile (id, store_id, name, is_default, position, created_at, updated_at) values (${fid('sPC')}, ${storeId}, 'S8 Fragile', false, 9, ${past}, ${past})`
+    const [general] = await sql`select id from shipping_profile where is_default = true limit 1`
+    ids.sPGeneral = general?.id ?? NOPE
+    await sql`insert into shipping_zone (id, store_id, name, country_codes, state_codes, position, created_at, updated_at) values
+      (${fid('sZ1')}, ${storeId}, 'S8 North', ${['IN']}, ${['DL', 'HR']}, 90, ${past}, ${past})`
+    await sql`insert into shipping_rate (id, store_id, zone_id, name, position) values
+      (${fid('sZR1')}, ${storeId}, ${fid('sZ1')}, 'Standard', 0), (${fid('sZR2')}, ${storeId}, ${fid('sZ1')}, 'Express', 1)`
+    await sql`insert into saved_report (id, store_id, name, report_slug, range, created_at, updated_at) values
+      (${fid('sR1')}, ${storeId}, 'S8 sales', 'sales-over-time', ${sql.json({ key: '30d' })}, ${past}, ${past}),
+      (${fid('sR2')}, ${storeId}, 'S8 other', 'sales-over-time', ${sql.json({ key: '7d' })}, ${past}, ${past})`
+    await sql`insert into analytics_target (id, store_id, name, metric, target_value, period_start, period_end, on_dashboard, created_at, updated_at) values
+      (${fid('sT1')}, ${storeId}, 'S8 sales goal', 'gross_sales', 1000000, '2026-12-01', '2026-12-31', true, ${past}, ${past}),
+      (${fid('sT2')}, ${storeId}, 'S8 orders goal', 'orders', 50, '2026-12-01', '2026-12-31', true, ${past}, ${past})`
+  })
+  await fresh()
+  // Discounts.
+  await write('discounts.delete: unused', 'discounts.delete', { id: fid('sD1') })
+  await write('discounts.delete: used (turned off)', 'discounts.delete', { id: fid('sD2') })
+  await write('discounts.delete: app managed', 'discounts.delete', { id: fid('sD3') })
+  await write('discounts.delete: unknown', 'discounts.delete', { id: NOPE })
+  await write('discounts.delete: not a uuid', 'discounts.delete', { id: 'x' }, 'fallback')
+  // Markets.
+  await write('markets.delete: no orders', 'markets.delete', { id: fid('sM1') })
+  await write('markets.delete: with an order (disabled)', 'markets.delete', { id: fid('sM2') })
+  await write('markets.delete: primary', 'markets.delete', { id: ids.sMPrimary })
+  await write('markets.delete: unknown', 'markets.delete', { id: NOPE })
+  // Shipping.
+  await write('shipping.zones.delete: zone with rates', 'shipping.zones.delete', { id: fid('sZ1') })
+  await write('shipping.zones.delete: again (nothing)', 'shipping.zones.delete', { id: fid('sZ1') })
+  await write('shipping.profiles.delete: custom', 'shipping.profiles.delete', { id: fid('sPC') })
+  await write('shipping.profiles.delete: General kept', 'shipping.profiles.delete', { id: ids.sPGeneral })
+  await write('shipping.profiles.delete: unknown', 'shipping.profiles.delete', { id: NOPE })
+  // Analytics saved reports and targets.
+  await write('analytics.renameSavedReport', 'analytics.renameSavedReport', { id: fid('sR1'), name: '  Monthly sales  ' })
+  await write('analytics.renameSavedReport: unknown', 'analytics.renameSavedReport', { id: NOPE, name: 'X' })
+  await write('analytics.renameSavedReport: blank (zod)', 'analytics.renameSavedReport', { id: fid('sR1'), name: '   ' }, 'fallback')
+  await write('analytics.deleteSavedReport', 'analytics.deleteSavedReport', { id: fid('sR2') })
+  await write('analytics.deleteSavedReport: unknown', 'analytics.deleteSavedReport', { id: NOPE })
+  await write('analytics.targets.setOnDashboard: off', 'analytics.targets.setOnDashboard', { id: fid('sT1'), onDashboard: false })
+  await write('analytics.targets.setOnDashboard: unknown', 'analytics.targets.setOnDashboard', { id: NOPE, onDashboard: true })
+  await write('analytics.targets.delete', 'analytics.targets.delete', { id: fid('sT2') })
+  await write('analytics.targets.delete: unknown', 'analytics.targets.delete', { id: NOPE })
+}
 
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  [${r.touched.join(',')}]  ${r.ok && r.kind === 'port' ? '' : r.note.slice(0, 260)}`)
 const failed = results.filter((r) => !r.ok).length

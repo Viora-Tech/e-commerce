@@ -283,6 +283,14 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("shopifyImport.run", read("apps.manage")),
     ("themes.templates.previewContext", read("online_store.read")),
     ("themes.get", read("online_store.read")),
+    ("discounts.delete", Spec { required: Some("discounts.write"), any: &[], write: true }),
+    ("markets.delete", Spec { required: Some("settings.manage"), any: &[], write: true }),
+    ("shipping.zones.delete", Spec { required: Some("settings.manage"), any: &[], write: true }),
+    ("shipping.profiles.delete", Spec { required: Some("settings.manage"), any: &[], write: true }),
+    ("analytics.renameSavedReport", Spec { required: Some("analytics.read"), any: &[], write: true }),
+    ("analytics.deleteSavedReport", Spec { required: Some("analytics.read"), any: &[], write: true }),
+    ("analytics.targets.setOnDashboard", Spec { required: Some("analytics.read"), any: &[], write: true }),
+    ("analytics.targets.delete", Spec { required: Some("analytics.read"), any: &[], write: true }),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -552,6 +560,14 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "shopifyImport.run" => b15::shopify_import_run(ctx, i).await,
         "themes.templates.previewContext" => b15::theme_preview_context(ctx, i).await,
         "themes.get" => b15::theme_get(ctx, i).await,
+        "discounts.delete" => b15::s8_discount_delete(ctx, i).await,
+        "markets.delete" => b15::s8_market_delete(ctx, i).await,
+        "shipping.zones.delete" => b15::s8_zone_delete(ctx, i).await,
+        "shipping.profiles.delete" => b15::s8_profile_delete(ctx, i).await,
+        "analytics.renameSavedReport" => b15::s8_report_rename(ctx, i).await,
+        "analytics.deleteSavedReport" => b15::s8_report_delete(ctx, i).await,
+        "analytics.targets.setOnDashboard" => b15::s8_target_dashboard(ctx, i).await,
+        "analytics.targets.delete" => b15::s8_target_delete(ctx, i).await,
         _ => return super::kit_routes_b::call(ctx, path, i).await,
     })
 }

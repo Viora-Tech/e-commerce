@@ -1844,3 +1844,156 @@ pub async fn theme_get(ctx: &Ctx<'_>, i: In) -> R<V> {
     let secret = c3::secret_of(ctx)?;
     c3::card(&row, &facts, secret, &sid)
 }
+
+// ---- Settings writes (kit 15 round 7): deletes and small saves ------------------------------
+
+use super::writes::{record_change, record_change_noted, returning_list, row_v, Note};
+
+/// TS's step-up gate (`STEP_UP_ENFORCE`, `procedures/store.ts`) refuses a stale session on a
+/// sensitive action. api-rs has no step-up check, so with enforcement on these hand back.
+pub(super) fn step_up_gate() -> R<()> {
+    let v = std::env::var("STEP_UP_ENFORCE").unwrap_or_default();
+    let v = v.trim();
+    if v.is_empty() || v.eq_ignore_ascii_case("false") || v == "0" {
+        Ok(())
+    } else {
+        Err(hand_back("STEP_UP_ENFORCE is on: TS checks step-up for sensitive actions"))
+    }
+}
+
+fn uuid_in(input: &Value, k: &str) -> R<Uuid> {
+    input[k].as_str().and_then(|s| s.parse().ok()).ok_or_else(|| hand_back(k.to_string()))
+}
+
+fn not_found_default() -> Out {
+    Out::Err(RpcError::new("NOT_FOUND", 404, "Not Found"))
+}
+
+/// `discounts.delete` (`deleteDiscount`): a discount already used is turned off instead.
+pub async fn s8_discount_delete(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_s8_discount_delete"), &i)?;
+    step_up_gate()?;
+    let id = uuid_in(&input, "id")?;
+    super::kit_writes_g::assert_not_managed(ctx, id).await?;
+    let used = super::kit::int(ctx, r#"select count(*)::int from "discount_usage" where "discount_usage"."discount_id" = $1"#, &[&id]).await?;
+    let out = if used > 0 {
+        let n = super::exec_c(ctx, r#"update "discount" set "status" = 'disabled', "updated_at" = $1 where "discount"."id" = $2"#, &[&super::kit_writes_a::now(), &id]).await?;
+        if n > 0 { V::obj().set("outcome", "disabled").build() } else { V::Null }
+    } else {
+        let gone = query_opt_c(ctx, r#"delete from "discount" where "discount"."id" = $1 returning "id""#, &[&id]).await?;
+        if gone.is_some() { V::obj().set("outcome", "deleted").build() } else { V::Null }
+    };
+    record_change(ctx, "discounts.delete", &i, &out).await;
+    Ok(out)
+}
+
+/// `markets.delete` (`deleteMarket`): never the primary one; a market with orders is turned off.
+pub async fn s8_market_delete(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_s8_market_delete"), &i)?;
+    step_up_gate()?;
+    let id = uuid_in(&input, "id")?;
+    let sid = ctx.scope.member.store_id;
+    let row = query_opt_c(ctx, r#"select "name", "is_primary" from "market" where ("market"."id" = $1 and "market"."store_id" = $2)"#, &[&id, &sid])
+        .await?
+        .ok_or_else(|| super::kit_writes_i::market_error("MARKET_NOT_FOUND", "Market not found"))?;
+    if row.get::<_, bool>(1) {
+        let name: String = row.get(0);
+        return Err(super::kit_writes_i::market_error("MARKET_INVALID", &format!("{name} is your primary market: it can't be deleted")));
+    }
+    let with_order = query_opt_c(ctx, r#"select "id" from "order" where "order"."market_id" = $1 limit 1"#, &[&id]).await?.is_some();
+    let outcome = if with_order {
+        super::exec_c(ctx, r#"update "market" set "enabled" = false, "updated_at" = $1 where "market"."id" = $2"#, &[&super::kit_writes_a::now(), &id]).await?;
+        "disabled"
+    } else {
+        super::exec_c(ctx, r#"delete from "market" where "market"."id" = $1"#, &[&id]).await?;
+        "deleted"
+    };
+    let out = V::obj().set("outcome", outcome).build();
+    record_change(ctx, "markets.delete", &i, &out).await;
+    Ok(out)
+}
+
+/// `shipping.zones.delete`: noted with the zone's fields; nothing logged when nothing went.
+pub async fn s8_zone_delete(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_s8_zone_delete"), &i)?;
+    step_up_gate()?;
+    let id = uuid_in(&input, "id")?;
+    let before = super::kit_writes_h::zone_with_rates(ctx, id).await?;
+    let deleted = query_opt_c(ctx, r#"delete from "shipping_zone" where "shipping_zone"."id" = $1 returning "id""#, &[&id]).await?.is_some();
+    let out = V::obj().set("deleted", deleted).build();
+    if deleted && !matches!(before, V::Null) {
+        let label = match super::kit_writes_h::as_json(&before).get("name") {
+            Some(Value::String(s)) => Some(s.clone()),
+            _ => None,
+        };
+        let note = Note { before: super::kit_writes_h::zone_fields(&before), after: json!({}), label, resource_id: None };
+        record_change_noted(ctx, "shipping.zones.delete", &i, &out, Some(note)).await;
+    }
+    Ok(out)
+}
+
+/// `shipping.profiles.delete` (`deleteShippingProfile`): never the General profile.
+pub async fn s8_profile_delete(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_s8_profile_delete"), &i)?;
+    step_up_gate()?;
+    let id = uuid_in(&input, "id")?;
+    let deleted = query_opt_c(ctx, r#"delete from "shipping_profile" where ("shipping_profile"."id" = $1 and "shipping_profile"."is_default" = false) returning "id""#, &[&id]).await?.is_some();
+    let out = V::obj().set("deleted", deleted).build();
+    record_change(ctx, "shipping.profiles.delete", &i, &out).await;
+    Ok(out)
+}
+
+/// `analytics.renameSavedReport`: the whole row back, or 404.
+pub async fn s8_report_rename(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_s8_report_rename"), &i)?;
+    let id = uuid_in(&input, "id")?;
+    let name = input["name"].as_str().ok_or_else(|| hand_back("name"))?;
+    let name = super::input::js_trim(name).to_string();
+    let cols = returning_list(ctx, "saved_report").await?;
+    let row = query_opt_c(
+        ctx,
+        // rust-api-ok: the column list is built from the table
+        &format!(r#"update "saved_report" set "name" = $1, "updated_at" = $2 where "saved_report"."id" = $3 returning {cols}"#),
+        &[&name, &super::kit_writes_a::now(), &id],
+    )
+    .await?
+    .ok_or_else(not_found_default)?;
+    let out = row_v(&row);
+    record_change(ctx, "analytics.renameSavedReport", &i, &out).await;
+    Ok(out)
+}
+
+/// `analytics.deleteSavedReport`: gone (an unknown id is fine).
+pub async fn s8_report_delete(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_s8_report_delete"), &i)?;
+    step_up_gate()?;
+    let id = uuid_in(&input, "id")?;
+    super::exec_c(ctx, r#"delete from "saved_report" where "saved_report"."id" = $1"#, &[&id]).await?;
+    let out = crate::rpc::undefined();
+    record_change(ctx, "analytics.deleteSavedReport", &i, &out).await;
+    Ok(out)
+}
+
+/// `analytics.targets.setOnDashboard`: `{ id, onDashboard }`, or 404.
+pub async fn s8_target_dashboard(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_s8_target_dashboard"), &i)?;
+    let id = uuid_in(&input, "id")?;
+    let on = input["onDashboard"].as_bool().ok_or_else(|| hand_back("onDashboard"))?;
+    let row = query_opt_c(ctx, r#"update "analytics_target" set "on_dashboard" = $1, "updated_at" = $2 where "analytics_target"."id" = $3 returning "id""#, &[&on, &super::kit_writes_a::now(), &id])
+        .await?
+        .ok_or_else(not_found_default)?;
+    let out = V::obj().set("id", row.get::<_, Uuid>(0).to_string()).set("onDashboard", on).build();
+    record_change(ctx, "analytics.targets.setOnDashboard", &i, &out).await;
+    Ok(out)
+}
+
+/// `analytics.targets.delete`: `{ id }`, or 404.
+pub async fn s8_target_delete(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_s8_target_delete"), &i)?;
+    step_up_gate()?;
+    let id = uuid_in(&input, "id")?;
+    let row = query_opt_c(ctx, r#"delete from "analytics_target" where "analytics_target"."id" = $1 returning "id""#, &[&id]).await?.ok_or_else(not_found_default)?;
+    let out = V::obj().set("id", row.get::<_, Uuid>(0).to_string()).build();
+    record_change(ctx, "analytics.targets.delete", &i, &out).await;
+    Ok(out)
+}
