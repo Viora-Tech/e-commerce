@@ -3067,6 +3067,7 @@ extraSections.sweep = async (who, storeId, people) => {
     const [cu] = await owner`select id from customer order by created_at limit 1`
     const [dr] = await owner`insert into data_request (id, store_id, number, kind, source, due_at, customer_id) values (gen_random_uuid(), ${storeId}, 9901, 'export', 'email', now() + interval '20 days', ${cu?.id ?? null}) returning id`
     cleanup.push(() => owner`delete from data_request where id = ${dr?.id}`)
+    if (dr) seeded.set('customerPrivacy.request:id', [dr.id as string])
     const [pe] = await owner`insert into privacy_audit_event (id, store_id, actor_type, action, data_request_id, customer_id, detail) values (gen_random_uuid(), ${storeId}, 'staff', 'request.created', ${dr?.id}, ${cu?.id ?? null}, ${owner.json({ note: 'parity' })}) returning id`
     // Append only (a trigger refuses deletes): removed with triggers off.
     cleanup.push(() => owner.begin(async (t) => { await t`set local session_replication_role = replica`; await t`delete from privacy_audit_event where id = ${pe?.id}` }))
@@ -3256,6 +3257,17 @@ extraSections.sweep = async (who, storeId, people) => {
       sweepMore.set('storeCredit.get', scs.length ? [['limit 1', { customerId: scs[0]?.customer_id, limit: 1 }]] : [])
       const invs = await owner`select id from invoice order by id limit 3`
       seeded.set('gstInvoices.snapshot:id', invs.map((x) => x.id as string)).set('gstInvoices.get:id', invs.map((x) => x.id as string))
+      // Bulk round 25 Dec (2): the Invoices list and its "Select all" ids, theme last saved, email designs.
+      const gstCases: [string, object][] = [
+        ['number asc', { sort: { by: 'number', desc: false } }], ['total desc', { sort: { by: 'total', desc: true } }], ['date asc', { sort: { by: 'date', desc: false } }],
+        ['kinds', { kind: ['tax_invoice', 'credit_note'] }], ['no kinds', { kind: [] }], ['one kind', { kind: 'packing_slip' }], ['issued', { status: 'issued' }], ['cancelled', { status: 'cancelled' }],
+        ['q text', { q: ' inv ' }], ['q number', { q: '#1' }], ['q pct', { q: '50%_\\' }], ['no gst', { gstRegistrationId: null }], ['exports', { exportsOnly: true }], ['external', { source: 'external' }],
+        ['dates', { from: '2026-01-01', to: '2027-01-01T00:00:00Z' }], ['page 2', { page: 2, perPage: 1 }], ['per 1', { perPage: 1 }],
+      ]
+      sweepMore.set('gstInvoices.list', gstCases).set('gstInvoices.listIds', gstCases.filter(([, v]) => !('sort' in v) && !('page' in v) && !('perPage' in v)))
+      const thl = await owner`select id from theme order by id limit 2`
+      seeded.set('themes.lastSaved:id', thl.map((x) => x.id as string))
+      sweepMore.set('notifications.design', [['order placed', { id: 'order_placed' }], ['shipped', { id: 'shipment_shipped' }], ['team', { id: 'staff_invite' }], ['unknown', { id: 'nope' }]])
       const tfvs = await owner`select id, theme_id, path from theme_file_version order by id limit 2`
       if (tfvs[0]) {
         const t = tfvs[0]

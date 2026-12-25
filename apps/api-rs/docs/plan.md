@@ -209,6 +209,8 @@ Rust cannot copy that and stay a read, so each one stays on TS until its issue i
 - `shipments.productRecharges`: #1914.
 - `metaobjects.variantMetafields`: #1918, fixed on dev (3768d1930). Once that fix reaches
   rust-move, re-add the Rust port (it matched every answer; kept out of `kit_routes.rs` until then).
+- `customerPrivacy.request` and `themes.lastSaved`: #1921. Both Rust ports matched every answer
+  (`kit_batch4.rs`); route them in `kit_routes.rs` once the fix reaches rust-move.
 
 ## Next, in order
 

@@ -877,3 +877,213 @@ pub async fn quantity_breaks_overview(ctx: &Ctx<'_>, _i: In) -> R<V> {
     });
     Ok(V::obj().set("deals", V::A(deals)).set("stats", V::J(stats)).build())
 }
+
+// ---- GST invoices: the Invoices list ---------------------------------------------------
+
+const GST_DOC_KINDS: [&str; 6] = ["tax_invoice", "credit_note", "packing_slip", "order_confirmation", "receipt_voucher", "refund_voucher"];
+
+async fn gst_required(ctx: &Ctx<'_>) -> R<()> {
+    if !app_entry(ctx, "gst-invoices").await?.0 {
+        return Err(precondition("Install the GST invoices app first"));
+    }
+    Ok(())
+}
+
+/// `Filter` (gst-invoices-selection.ts) as the WHERE of `where(filter)` in reports.ts.
+fn gst_doc_filter(i: &In, s: &mut super::order_where::Sql) -> R<String> {
+    let q = i.opt_raw_str("q", 100)?;
+    let kinds: Option<Vec<String>> = match i.raw().get("kind") {
+        None => None,
+        Some(Value::Array(_)) => Some(i.opt_arr("kind", 0, 6, super::input::enum_item(&GST_DOC_KINDS))?.unwrap_or_default()),
+        Some(_) => i.opt_enum("kind", &GST_DOC_KINDS)?.map(|k| vec![k]),
+    };
+    let status = i.opt_enum("status", &["issued", "cancelled"])?;
+    if matches!(i.raw().get("from"), Some(Value::Null)) || matches!(i.raw().get("to"), Some(Value::Null)) {
+        return Err(hand_back("null date: z.coerce.date() reads it as 1970"));
+    }
+    let from = coerce_date(i, "from")?;
+    let to = coerce_date(i, "to")?;
+    let gst: Option<Option<String>> = match i.raw().get("gstRegistrationId") {
+        None => None,
+        Some(Value::Null) => Some(None),
+        Some(_) => Some(i.opt_uuid("gstRegistrationId")?),
+    };
+    let exports = i.opt_bool("exportsOnly")?.unwrap_or(false);
+    let source = i.opt_enum("source", &["koomerce", "external"])?;
+    let mut w = vec![r#""invoice"."status" <> 'draft'"#.to_string()];
+    match gst {
+        None => {}
+        Some(None) => w.push(r#""invoice"."gst_registration_id" is null"#.into()),
+        Some(Some(g)) => w.push(format!(r#""invoice"."gst_registration_id" = {}::text::uuid"#, s.p(g))),
+    }
+    if let Some(ks) = kinds.filter(|k| !k.is_empty()) {
+        w.push(format!(r#""invoice"."kind" = any({}::text[])"#, s.p(ks)));
+    }
+    if let Some(st) = status {
+        w.push(format!(r#""invoice"."status" = {}"#, s.p(st)));
+    }
+    if exports {
+        w.push(r#""invoice"."supply_type" <> 'domestic'"#.into());
+    }
+    if let Some(f) = from {
+        w.push(format!(r#""invoice"."invoice_date" >= ({}::text)::timestamptz"#, s.p(f)));
+    }
+    if let Some(t) = to {
+        w.push(format!(r#""invoice"."invoice_date" < ({}::text)::timestamptz"#, s.p(t)));
+    }
+    if let Some(src) = source {
+        w.push(format!(r#""invoice"."source" = {}"#, s.p(src)));
+    }
+    let text = q.as_deref().map(super::input::js_trim).unwrap_or("").to_string();
+    if !text.is_empty() {
+        let pattern = format!("%{}%", text.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"));
+        let num = regex::Regex::new(r"^#?[\t\n\x0B\x0C\r \u{a0}\u{feff}\u{2028}\u{2029}\u{1680}\u{2000}-\u{200a}\u{202f}\u{205f}\u{3000}]*([0-9]{1,9})$").expect("number").captures(&text).and_then(|c| c[1].parse::<i32>().ok());
+        let p = s.p(pattern);
+        let mut ors = vec![format!(r#""invoice"."number" ilike {p}"#), format!(r#""invoice"."buyer_name" ilike {p}"#), format!(r#""invoice"."buyer_gstin" ilike {p}"#), format!(r#""invoice"."snapshot"->'order'->>'name' ilike {p}"#)];
+        if let Some(n) = num {
+            ors.push(format!(r#"exists (select 1 from "order" where "order"."id" = "invoice"."order_id" and "order"."number" = {})"#, s.p(n)));
+        }
+        w.push(format!("({})", ors.join(" or ")));
+    }
+    Ok(w.join(" and "))
+}
+
+/// `gstInvoices.list` (`listDocuments`): one page of issued and cancelled documents.
+pub async fn gst_documents(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let mut s = super::order_where::Sql::default();
+    let w = gst_doc_filter(&i, &mut s)?;
+    let (by, desc) = match i.raw().get("sort") {
+        None => ("date".to_string(), true),
+        Some(Value::Object(o)) => {
+            let by = o.get("by").and_then(Value::as_str).filter(|b| ["date", "number", "total"].contains(b)).ok_or_else(|| bad_input("sort"))?;
+            let d = o.get("desc").and_then(Value::as_bool).ok_or_else(|| bad_input("sort"))?;
+            (by.to_string(), d)
+        }
+        Some(_) => return Err(bad_input("sort")),
+    };
+    let page = i.opt_int("page", 1, 1000)?.unwrap_or(1);
+    let per = i.opt_int("perPage", 1, 200)?.unwrap_or(25);
+    gst_required(ctx).await?;
+    let dir = if desc { "desc" } else { "asc" };
+    const NUMBER_KEY: &str = r#"coalesce("invoice"."fy_start_year"::bigint * 1000000 + "invoice"."seq", 0)"#;
+    const DATE_KEY: &str = r#"coalesce("invoice"."invoice_date", 'epoch'::timestamptz)"#;
+    let order = match by.as_str() {
+        "number" => format!(r#"{NUMBER_KEY} {dir}, {DATE_KEY} {dir}, "invoice"."id" {dir}"#),
+        "total" => format!(r#""invoice"."total_paise" {dir}, {DATE_KEY} {dir}, "invoice"."id" {dir}"#),
+        _ => format!(r#"{DATE_KEY} {dir}, {NUMBER_KEY} {dir}, "invoice"."id" {dir}"#),
+    };
+    // rust-api-ok: the Invoices filter (fixed fragments, values as parameters)
+    let total: i64 = query_c(ctx, &format!(r#"select count(*)::int8 from "invoice" where {w}"#), &s.refs()).await?.first().map(|r| r.get(0)).unwrap_or(0);
+    let lim = s.p(per + 1);
+    let off = s.p((page - 1) * per);
+    let rows = query_c(
+        ctx,
+        &format!(
+            // rust-api-ok: one page (200 rows at most) of the Invoices list; offset paging is TS's (page/perPage)
+            r#"select "id"::text, "order_id"::text, "kind", "number", "buyer_name", "buyer_gstin", "total_paise", "pdf_status", "source", "printed_at", "status", "reported_period", "issued_at", "invoice_date",
+                ("cgst_paise" + "sgst_paise" + "igst_paise")::int8, "snapshot", coalesce(floor(extract(epoch from "invoice_date") * 1000)::int8, 0), {NUMBER_KEY}
+              from "invoice" where {w} order by {order} limit {lim}::int8 offset {off}::int8"#
+        ),
+        &s.refs(),
+    )
+    .await?;
+    const KEYS: [&str; 14] = ["id", "orderId", "kind", "number", "buyerName", "buyerGstin", "totalPaise", "pdfStatus", "source", "printedAt", "status", "reportedPeriod", "issuedAt", "invoiceDate"];
+    let mut out = Vec::new();
+    for r in rows.iter().take(per as usize) {
+        let mut o = V::obj();
+        for (n, k) in KEYS.iter().enumerate() {
+            o = o.set(k, super::cell(r, n));
+        }
+        let raw: Value = r.get::<_, Option<Value>>(15).unwrap_or(Value::Null);
+        let name = match super::zparse::safe_parse(zprog!("document_snapshot"), &raw) {
+            Ok(Some(d)) => d.pointer("/order/name").cloned().unwrap_or(json!("")),
+            Ok(None) => json!(""),
+            Err(why) => return Err(hand_back(why)),
+        };
+        out.push(o.set("taxPaise", super::cell(r, 14)).set("orderName", V::J(name)).set("dateKey", super::cell(r, 16)).set("numberKey", super::cell(r, 17)).build());
+    }
+    Ok(V::obj().set("rows", V::A(out)).set("hasMore", rows.len() as i64 > per).set("total", total).build())
+}
+
+/// `gstInvoices.listIds` (`documentIds`, BULK_MAX): matching ids by invoice date.
+pub async fn gst_document_ids(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let mut s = super::order_where::Sql::default();
+    let w = gst_doc_filter(&i, &mut s)?;
+    gst_required(ctx).await?;
+    // rust-api-ok: at most 201 ids for "Select all" (BULK_MAX + 1 to see a tie at the edge)
+    let rows = query_c(ctx, &format!(r#"select "id"::text, coalesce("invoice_date"::text, '') from "invoice" where {w} order by "invoice"."invoice_date" limit 201"#), &s.refs()).await?;
+    no_ties(rows.iter().map(|r| r.get::<_, String>(1)), "documents by date")?;
+    Ok(V::A(rows.iter().take(200).map(|r| V::S(r.get(0))).collect()))
+}
+
+// ---- Customer privacy, contracts, email designs ----------------------------------------
+
+/// `customerPrivacy.request` (`getDataRequest` + `listPrivacyEvents({ dataRequestId })`).
+#[allow(dead_code)] // matched every answer; routed once #1921 (TS logs this read as a change) reaches rust-move
+pub async fn privacy_request(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let id = i.uuid("id")?;
+    let cols = super::tables::DATA_REQUEST.cols.iter().map(|(k, c)| format!(r#"{c} as "{k}""#)).collect::<Vec<_>>().join(", ");
+    let n = super::tables::DATA_REQUEST.cols.len();
+    // rust-api-ok: one row by id (generated columns)
+    let sql = format!(r#"select {cols}, "customer"."id", "customer"."name", "customer"."email", "customer"."anonymised_at" from "data_request" left join "customer" on "customer"."id" = "data_request"."customer_id" where "data_request"."id" = $1::text::uuid"#);
+    let Some(row) = query_opt_c(ctx, &sql, &[&id]).await? else {
+        return Err(RpcError::new("NOT_FOUND", 404, "Request not found").into());
+    };
+    let mut request = V::obj();
+    for (k, (key, _)) in super::tables::DATA_REQUEST.cols.iter().enumerate() {
+        request = request.set(key, super::cell(&row, k));
+    }
+    let customer = match super::cell(&row, n) {
+        V::Null => V::Null,
+        cid => V::obj().set("id", cid).set("name", super::cell(&row, n + 1)).set("email", super::cell(&row, n + 2)).set("anonymisedAt", super::cell(&row, n + 3)).build(),
+    };
+    let audit = super::kit::list(
+        ctx,
+        r#"select "id" as "id", "action" as "action", "actor_type" as "actorType", "actor_label" as "actorLabel", "data_request_id" as "dataRequestId", "customer_id" as "customerId", "detail" as "detail", "created_at" as "createdAt" from "privacy_audit_event" where "privacy_audit_event"."store_id" = $1 and "privacy_audit_event"."data_request_id" = $2::text::uuid order by "privacy_audit_event"."created_at" desc, "privacy_audit_event"."id" desc limit 200"#,
+        &[&ctx.scope.member.store_id, &id as &(dyn tokio_postgres::types::ToSql + Sync)],
+    )
+    .await?;
+    Ok(V::obj().set("request", request.set("customer", customer).build()).set("audit", audit).build())
+}
+
+/// `companyContracts.get`: null while contracts are off (the usual case); on hands back.
+pub async fn contracts_get(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    i.uuid("id")?;
+    let on = super::kit_batch2::contracts_settings(ctx, In::new(json!({}))).await?;
+    if matches!(&on, V::O(f) if f.iter().any(|(k, v)| k == "enabled" && matches!(v, V::Bool(true)))) {
+        return Err(hand_back("contracts on: the contract with its snapshot, signer and events"));
+    }
+    Ok(V::Null)
+}
+
+/// `notifications.design` (`templateDesignOverview`): the defaults come from
+/// consts/email_designs.json (tools/consts.ts); a saved design hands back (its schema has
+/// superRefine).
+pub async fn notifications_design(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let id = i.opt_raw_str("id", 200)?.ok_or_else(|| bad_input("id"))?;
+    let Some(entry) = konst!("email_designs").get(&id) else {
+        return Err(hand_back("not a designable email: the enum or refine error"));
+    };
+    let saved = query_opt_c(ctx, r#"select 1 from "email_template_design" where "store_id" = $1 and "template" = $2"#, &[&ctx.scope.member.store_id, &id as &(dyn tokio_postgres::types::ToSql + Sync)]).await?;
+    if saved.is_some() {
+        return Err(hand_back("saved email design"));
+    }
+    Ok(V::obj().set("design", V::Null).set("defaultDesign", V::J(entry["defaultDesign"].clone())).set("slots", V::J(entry["slots"].clone())).set("variables", V::J(entry["variables"].clone())).build())
+}
+
+/// `themes.lastSaved`: when a theme was last saved and by whom; null for no such theme.
+#[allow(dead_code)] // matched every answer; routed once #1921 (TS logs this read as a change) reaches rust-move
+pub async fn theme_last_saved(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let id = i.uuid("id")?;
+    let row = query_opt_c(ctx, r#"select "updated_at", "updated_by" from "theme" where "theme"."id" = $1::text::uuid"#, &[&id]).await?;
+    Ok(match row {
+        None => V::Null,
+        Some(r) => V::obj().set("at", super::cell(&r, 0)).set("by", super::cell(&r, 1)).build(),
+    })
+}
