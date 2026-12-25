@@ -903,3 +903,136 @@ pub async fn gift_card_get(ctx: &Ctx<'_>, i: In) -> R<V> {
     super::put(&mut f, "transactions", V::A(tx));
     Ok(V::O(f))
 }
+
+/// `themes.import.report` (`themeImportReport`).
+pub async fn theme_import_report(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let t = id(&i.uuid("id")?)?;
+    let row = query_opt_c(ctx, r#"select "file_name", coalesce("theme_info", '{}'::jsonb), "report", "created_at" from "theme_import" where "theme_import"."theme_id" = $1"#, &[&t]).await?;
+    let Some(r) = row else { return Err(kit::not_found("This theme was not imported")) };
+    Ok(V::obj().set("fileName", super::cell(&r, 0)).set("themeInfo", super::cell(&r, 1)).set("report", super::cell(&r, 2)).set("importedAt", super::cell(&r, 3)).build())
+}
+
+/// `metaobjects.definition`: the definition by id or type, its entry count and filled keys.
+pub async fn metaobject_definition(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    // z.union([{ id: uuid }, { type: string max 64 }]): the first branch that parses wins.
+    let by_id = match i.raw().get("id") {
+        Some(Value::String(s)) => uuid::Uuid::parse_str(s).ok().filter(|_| i.opt_uuid("id").is_ok()),
+        _ => None,
+    };
+    let t = &super::tables::METAOBJECT_DEFINITION;
+    let row = match by_id {
+        Some(d) => query_opt_c(ctx, &format!(r#"{} where "metaobject_definition"."id" = $1"#, t.select()), &[&d]).await?,
+        None => {
+            let ty = i.opt_raw_str("type", 64)?.ok_or_else(|| super::bad_input("type"))?;
+            // rust-api-ok: generated columns; type is unique per store
+            query_opt_c(ctx, &format!(r#"{} where "metaobject_definition"."type" = $1"#, t.select()), &[&ty]).await?
+        }
+    };
+    let Some(r) = row else { return Err(kit::not_found("This content type no longer exists. Go back to Content types and open another")) };
+    let did: uuid::Uuid = r.get(0);
+    let n: i64 = query_c(ctx, r#"select count(*)::int8 from "metaobject" where "metaobject"."definition_id" = $1"#, &[&did]).await?.first().map(|x| x.get(0)).unwrap_or(0);
+    // rust-api-ok: one row per field key of the definition
+    let filled = query_c(ctx, r#"select k.key, count(*)::int from "metaobject" inner join jsonb_object_keys("metaobject"."fields") as k(key) on true where "metaobject"."definition_id" = $1 group by k.key"#, &[&did]).await?;
+    let mut fm = serde_json::Map::new();
+    for x in &filled {
+        fm.insert(x.get::<_, String>(0), json!(x.get::<_, i32>(1)));
+    }
+    let mut f = t.fields(&r);
+    super::put(&mut f, "entries", n);
+    super::put(&mut f, "filled", V::J(Value::Object(fm)));
+    Ok(V::O(f))
+}
+
+/// `giftCards.forCustomer` (`giftCardsForCustomer`), newest first with each card's state.
+pub async fn gift_cards_for_customer(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let c = id(&i.uuid("customerId")?)?;
+    let today: String = query_c(ctx, r#"select to_char(now() at time zone coalesce("timezone", 'Asia/Kolkata'), 'YYYY-MM-DD') from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id])
+        .await?
+        .first()
+        .map(|x| x.get(0))
+        .ok_or_else(|| Out::Fallback("no store row".into()))?;
+    // rust-api-ok: one customer's cards
+    let rows = query_c(ctx, r#"select "id" as "id", "last_characters" as "lastCharacters", "balance_paise" as "balancePaise", "initial_value_paise" as "initialValuePaise", "expires_on"::text as "expiresOn", "disabled_at" as "disabledAt", "created_at"::text from "gift_card" where "gift_card"."customer_id" = $1 order by "gift_card"."created_at" desc"#, &[&c]).await?;
+    tie_or(&rows, "gift cards")?;
+    Ok(V::A(
+        rows.iter()
+            .map(|r| {
+                let disabled = r.get::<_, Option<chrono::DateTime<chrono::Utc>>>(5).is_some();
+                let expires: Option<String> = r.get(4);
+                let balance: i32 = r.get(2);
+                let state = if disabled {
+                    "disabled"
+                } else if expires.as_deref().is_some_and(|e| e < today.as_str()) {
+                    "expired"
+                } else if balance <= 0 {
+                    "empty"
+                } else {
+                    "active"
+                };
+                let mut v = strip_last(kit::obj(r));
+                if let V::O(f) = &mut v {
+                    super::put(f, "state", state);
+                }
+                v
+            })
+            .collect(),
+    ))
+}
+
+/// `rollouts.holds` (`rolloutHolds`): which unended rollout holds each theme, discount, catalog
+/// and the checkout branding (the most advanced status wins; first seen on a tie).
+pub async fn rollout_holds(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    // rust-api-ok: changes of unended rollouts (a handful)
+    let rows = query_c(ctx, r#"select "rollout"."id", "rollout"."name", "rollout"."status", "rollout_change"."kind", "rollout_change"."target_id", "rollout"."starts_at"::text from "rollout_change" inner join "rollout" on "rollout"."id" = "rollout_change"."rollout_id" where "rollout"."status" in ('draft', 'scheduled', 'active', 'paused') order by "rollout"."starts_at" asc"#, &[]).await?;
+    // Equal start times across different rollouts leave TS's order open.
+    let keys: Vec<(Option<String>, uuid::Uuid)> = rows.iter().map(|r| (r.get(5), r.get(0))).collect();
+    if keys.windows(2).any(|w| w[0].0 == w[1].0 && w[0].1 != w[1].1) {
+        return Err(Out::Fallback("two rollouts share a start time (TS order is not fixed)".into()));
+    }
+    let rank = |s: &str| match s {
+        "active" => 0,
+        "paused" => 1,
+        "scheduled" => 2,
+        "draft" => 3,
+        _ => 9,
+    };
+    type Hold = (V, String);
+    let mut maps: [Vec<(String, Hold)>; 3] = [vec![], vec![], vec![]];
+    let mut checkout: Option<Hold> = None;
+    for r in &rows {
+        let status: String = r.get(2);
+        let hold = V::obj().set("id", super::cell(r, 0)).set("name", super::cell(r, 1)).set("status", status.clone()).build();
+        let kind: String = r.get(3);
+        if kind == "checkout_branding" {
+            if checkout.as_ref().is_none_or(|(_, s)| rank(&status) < rank(s)) {
+                checkout = Some((hold, status));
+            }
+            continue;
+        }
+        let m = &mut maps[match kind.as_str() {
+            "theme" => 0,
+            "catalog" => 2,
+            _ => 1,
+        }];
+        let Some(target) = r.get::<_, Option<uuid::Uuid>>(4).map(|t| t.to_string()) else { continue };
+        match m.iter_mut().find(|(k, _)| *k == target) {
+            Some((_, now)) => {
+                if rank(&status) < rank(&now.1) {
+                    *now = (hold, status);
+                }
+            }
+            None => m.push((target, (hold, status))),
+        }
+    }
+    let obj = |m: &Vec<(String, Hold)>| {
+        let mut b = V::obj();
+        for (k, (h, _)) in m {
+            b = b.set(k, h.clone());
+        }
+        b.build()
+    };
+    Ok(V::obj().set("themes", obj(&maps[0])).set("discounts", obj(&maps[1])).set("catalogs", obj(&maps[2])).set("checkout", checkout.map(|c| c.0).unwrap_or(V::Null)).build())
+}

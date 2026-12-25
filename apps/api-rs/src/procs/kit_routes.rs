@@ -94,6 +94,10 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("metaobjects.entries", read("content.read")),
     ("marketing.campaigns.list", read("marketing.read")),
     ("giftCards.get", read("products.read")),
+    ("themes.import.report", read("online_store.read")),
+    ("metaobjects.definition", read("content.read")),
+    ("giftCards.forCustomer", read("customers.read")),
+    ("rollouts.holds", read("rollouts.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -180,6 +184,10 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "metaobjects.entries" => b3::metaobject_entries(ctx, i).await,
         "marketing.campaigns.list" => b3::marketing_campaigns(ctx, i).await,
         "giftCards.get" => b3::gift_card_get(ctx, i).await,
+        "themes.import.report" => b3::theme_import_report(ctx, i).await,
+        "metaobjects.definition" => b3::metaobject_definition(ctx, i).await,
+        "giftCards.forCustomer" => b3::gift_cards_for_customer(ctx, i).await,
+        "rollouts.holds" => b3::rollout_holds(ctx, i).await,
         _ => return None,
     })
 }

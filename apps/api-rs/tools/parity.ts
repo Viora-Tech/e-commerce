@@ -3034,6 +3034,19 @@ extraSections.sweep = async (who, storeId, people) => {
     cleanup.push(() => owner`delete from gift_card where code_hash like 'parity-hash-%'`)
     cleanup.push(() => owner`delete from gift_card_transaction where gift_card_id in ${owner(gcs.map((g) => g.id))}`)
     seeded.set('giftCards.get:id', gcs.map((g) => g.id))
+    const [gcu] = await owner`select id from customer order by id limit 1`
+    if (gcu) {
+      await owner`update gift_card set customer_id = ${gcu.id}, created_at = case when id = ${gcs[0]?.id} then '2026-12-01T00:00:00Z'::timestamptz else '2026-12-02T00:00:00Z'::timestamptz end where id in ${owner([gcs[0]?.id, gcs[1]?.id])}`
+      seeded.set('giftCards.forCustomer:customerId', [gcu.id])
+    }
+    // Rollouts holding the live theme, a catalog and the checkout branding.
+    const ros = await owner`insert into rollout (id, store_id, name, status, starts_at) values (gen_random_uuid(), ${storeId}, 'Parity draft', 'draft', '2026-12-01T00:00:00Z'), (gen_random_uuid(), ${storeId}, 'Parity live', 'active', '2026-12-05T00:00:00Z'), (gen_random_uuid(), ${storeId}, 'Parity done', 'ended', '2026-11-01T00:00:00Z') returning id`
+    const holdTarget = lth?.id ?? md?.id
+    await owner`insert into rollout_change (id, store_id, rollout_id, kind, target_id) values (gen_random_uuid(), ${storeId}, ${ros[0]?.id}, 'theme', ${holdTarget}), (gen_random_uuid(), ${storeId}, ${ros[1]?.id}, 'theme', ${holdTarget}), (gen_random_uuid(), ${storeId}, ${ros[0]?.id}, 'catalog', ${md?.id}), (gen_random_uuid(), ${storeId}, ${ros[0]?.id}, 'checkout_branding', null), (gen_random_uuid(), ${storeId}, ${ros[2]?.id}, 'discount', ${md?.id})`
+    cleanup.push(() => owner`delete from rollout where id in ${owner(ros.map((r) => r.id))}`)
+    cleanup.push(() => owner`delete from rollout_change where rollout_id in ${owner(ros.map((r) => r.id))}`)
+    const tis = await owner`select theme_id from theme_import order by id limit 2`
+    seeded.set('themes.import.report:id', [...tis.map((t) => t.theme_id), md?.id])
     seeded.set('metaobjects.entries:definitionId', [md?.id])
     const [et] = await owner`insert into marketing_email_template (id, store_id, name, design) values (gen_random_uuid(), ${storeId}, 'Parity template', '{}') returning id`
     cleanup.push(() => owner`delete from marketing_email_template where id = ${et?.id}`)
