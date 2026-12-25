@@ -81,8 +81,12 @@ Seen, not changed (they were already like this, in both editors):
   (`packages/editor`).
 - Puck's section rich text is the Tiptap field (with Rewrite). The own editor uses Lexical, as
   asked. Both save HTML.
-- Puck's Layers name blocks with their text ("Heading — The Glasspad…"); the own editor shows
-  only "Heading".
+- Puck's Layers name blocks with their text ("Heading — The Glasspad…"); the own editor showed
+  only "Heading". Fixed after the pass: `rowLabel` (`lib/own-editor/layers.ts`) uses the same
+  `customize-row-detail.ts` helpers. Sections keep just their name; blocks add their words,
+  product, menu or picture; an empty slide gets its number. Unit tested; not re-checked in a
+  browser. A row redraws when its own block changes, so a slide named by a block inside it updates
+  on the next redraw.
 
 The local DB was put back exactly as it was: Waimers prefs, the two drafts the edits wrote, the
 `updated_at` dates, the two test templates (deleted) and the test session. Servers were stopped
@@ -90,6 +94,5 @@ by PID.
 
 ## Not done yet
 
-- Give the own editor's Layers block names with their text, as Puck shows them.
 - The AI panel's page-wide edit puts each changed section back whole (new node ids); the selection
   follows its saved id.

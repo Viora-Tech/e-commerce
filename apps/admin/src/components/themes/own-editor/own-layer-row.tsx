@@ -9,6 +9,7 @@ import { Button } from '@commerce/ui/shadcn/button'
 import { DropdownMenu, DropdownMenuTrigger } from '@commerce/ui/shadcn/dropdown-menu'
 import { Input } from '@commerce/ui/shadcn/input'
 import { type ReactNode, useRef, useState } from 'react'
+import { customizeContent } from '@/data/customize'
 import { ownEditorContent } from '@/data/own-editor'
 import { useCopy } from '@/hooks/use-copy'
 import {
@@ -18,8 +19,10 @@ import {
   CHROME_ROW_SELECTED,
   CHROME_ROW_SELECTED_BUTTON,
 } from '@/lib/customize-chrome'
+import { withAllProducts } from '@/lib/customize-row-detail'
+import { useStoreMenus } from '@/lib/customize-store-menus'
 import { useLiquidBlocks } from '@/lib/customize-theme-context'
-import { rowName } from '@/lib/own-editor/layers'
+import { rowLabel } from '@/lib/own-editor/layers'
 import { useEditor, useEditorValue, useNode, useOwnConfig } from '@/lib/own-editor/use-editor'
 import CopyToPagesDialog from '../customize/copy-to-pages-dialog'
 import SectionIcon from '../customize/section-icon'
@@ -47,6 +50,8 @@ export default function OwnLayerRow({ id, depth, handle, dragging }: OwnLayerRow
   const editor = useEditor()
   const config = useOwnConfig()
   const copy = useCopy(ownEditorContent.layers)
+  const tree = useCopy(customizeContent.tree)
+  const storeMenus = useStoreMenus()
   const node = useNode(id)
   const selected = useEditorValue((s) => s.selected === id)
   const hovered = useEditorValue((s) => s.hovered === id)
@@ -97,7 +102,13 @@ export default function OwnLayerRow({ id, depth, handle, dragging }: OwnLayerRow
   if (!node) return null
 
   // Render logic
-  const name = rowName(node, config.labelOf)
+  const { name, detail } = rowLabel(
+    editor.doc,
+    id,
+    config.labelOf,
+    storeMenus?.menus,
+    withAllProducts(storeMenus?.collections, tree.allProducts),
+  )
   const hidden = isHidden(node)
   const locked = SINGLE_SECTIONS.has(node.type)
   const slots = Object.keys(node.slots)
@@ -160,7 +171,20 @@ export default function OwnLayerRow({ id, depth, handle, dragging }: OwnLayerRow
             onDoubleClick={() => setRenaming(true)}
           >
             <SectionIcon type={node.type} className="size-4 shrink-0" />
-            <span className={cn('truncate', hidden && 'line-through')}>{name}</span>
+            <span className={cn('truncate', hidden && 'line-through')}>
+              {name}
+              {detail ? (
+                <span
+                  className={cn(
+                    'font-normal italic',
+                    selected ? 'text-background/70' : 'text-muted-foreground',
+                  )}
+                >
+                  {' '}
+                  – {detail}
+                </span>
+              ) : null}
+            </span>
           </Button>
         )}
         <Button

@@ -1,6 +1,6 @@
-import type { EditorNode } from '@commerce/editor-core'
+import { createEditor, type EditorNode, loadParts } from '@commerce/editor-core'
 import { describe, expect, it } from 'vitest'
-import { movedInList, rowName } from './layers'
+import { movedInList, rowLabel, rowName } from './layers'
 
 const node = (over: Partial<EditorNode>): EditorNode => ({
   id: 'n',
@@ -60,5 +60,42 @@ describe('rowName', () => {
       rowName(node({ shape: 'liquid', type: 'slide', props: { heading: 'Big' } }), labelOf),
     ).toBe('Big')
     expect(rowName(undefined, labelOf)).toBe('')
+  })
+})
+
+describe('rowLabel', () => {
+  const editor = createEditor(
+    loadParts({
+      main: {
+        root: { props: {} },
+        content: [
+          {
+            type: 'BlocksGroup',
+            props: {
+              id: 'Group-1',
+              heading: 'Brand story',
+              content: [
+                { type: 'BlocksHeading', props: { id: 'H-1', text: 'The Glasspad Lab' } },
+                { type: 'BlocksText', props: { id: 'T-1', text: '<p>Get <b>drops</b> first</p>' } },
+                { type: 'BlocksSlide', props: { id: 'S-1', content: [] } },
+                { type: 'BlocksSlide', props: { id: 'S-2', content: [] } },
+              ],
+            },
+          },
+        ],
+      },
+    }),
+  )
+  const idOf = (sid: string) => Object.values(editor.doc.nodes).find((n) => n.sid === sid)?.id ?? ''
+  const label = (sid: string) => rowLabel(editor.doc, idOf(sid), (t) => t.replace(/^Blocks/, ''))
+
+  it('names a nested block with its own words, as the Puck editor does', () => {
+    expect(label('H-1')).toEqual({ name: 'Heading', detail: 'The Glasspad Lab' })
+    expect(label('T-1')).toEqual({ name: 'Text', detail: 'Get drops first' })
+  })
+
+  it('numbers an empty slide by its place and keeps a section to its name', () => {
+    expect(label('S-2')).toEqual({ name: 'Slide 4', detail: null })
+    expect(label('Group-1')).toEqual({ name: 'Group', detail: null })
   })
 })
