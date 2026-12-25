@@ -3142,6 +3142,12 @@ extraSections.sweep = async (who, storeId, people) => {
       results.push({ name: `sweep ${path} [${p.label}]${'fallback' in r && t.status < 400 ? ' (handed back)' : ''}`, ok, note: `ts ${t.status} rs ${'fallback' in r ? 'fallback' : r.status}` })
     }
   }
+  if (procs.some((p) => p.path === 'activityLog.list')) {
+    // z.iso.datetime({ offset: true }) takes "+05:30"; Rust reads UTC only and must hand those back.
+    const input = { from: '2026-12-01T00:00:00+05:30' }
+    const [t, r] = await Promise.all([tsCall('activityLog.list', input, who), rsCall('activityLog.list', input, who)])
+    results.push({ name: 'sweep activityLog.list date with offset (hands back)', ok: 'fallback' in r && t.status === 200, note: `ts ${t.status}; rs ${'fallback' in r ? 'fallback' : r.status}` })
+  }
   console.log(`SWEEP ${procs.length} procedures, ${handed} valid inputs handed back`)
 }
 

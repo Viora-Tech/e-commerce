@@ -26,6 +26,14 @@ pub async fn activity_list(ctx: &Ctx<'_>, i: In) -> R<V> {
     let resource = raw_len(&i, "resourceId", 1, 120)?;
     let source = i.opt_enum("source", SOURCES)?;
     let search = i.opt_str("search", 0, 200)?;
+    // The schema also takes "+05:30" offsets, which opt_iso (UTC only) refuses: hand those back.
+    for k in ["from", "to"] {
+        if let Some(serde_json::Value::String(v)) = i.raw().get(k) {
+            if !v.ends_with('Z') {
+                return Err(crate::rpc::Out::Fallback("date with an offset".into()));
+            }
+        }
+    }
     let from = i.opt_iso("from")?;
     let to = i.opt_iso("to")?;
     let limit = i.opt_int("limit", 1, 100)?.unwrap_or(50);
