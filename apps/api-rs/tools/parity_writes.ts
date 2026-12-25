@@ -87,12 +87,18 @@ process.env.API_RS_COURIER_FAKE = courierFake.url
 const fakeS3Mod = (process.env.PW_ONLY ?? '').split(',').includes('content9') ? await import('./fake_s3') : null
 const fakeS3 = fakeS3Mod ? fakeS3Mod.startFakeS3(Number(process.env.PW_FAKE_S3_PORT ?? 4673)) : null
 if (fakeS3Mod && fakeS3) {
+  // The S3 provider (not R2, which always names its own endpoint): TS reaches the fake through
+  // AWS_ENDPOINT_URL_S3 (the SDK's own setting) even on a packages/ checkout without the
+  // S3_ENDPOINT_OVERRIDE line, so nothing ever goes to a real bucket.
+  for (const k of ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET', 'R2_PUBLIC_BASE_URL']) delete process.env[k]
   Object.assign(process.env, {
-    R2_ACCOUNT_ID: '0123456789abcdef0123456789abcdef',
-    R2_ACCESS_KEY_ID: fakeS3Mod.FAKE_S3_KEYS.accessKeyId,
-    R2_SECRET_ACCESS_KEY: fakeS3Mod.FAKE_S3_KEYS.secretAccessKey,
-    R2_BUCKET: 'pw-bucket',
-    R2_PUBLIC_BASE_URL: 'https://media.pw.test/',
+    S3_ACCESS_KEY_ID: fakeS3Mod.FAKE_S3_KEYS.accessKeyId,
+    S3_SECRET_ACCESS_KEY: fakeS3Mod.FAKE_S3_KEYS.secretAccessKey,
+    S3_REGION: 'ap-south-1',
+    S3_BUCKET: 'pw-bucket',
+    S3_PUBLIC_BASE_URL: 'https://media.pw.test/',
+    S3_PATH_PREFIX: '',
+    AWS_ENDPOINT_URL_S3: fakeS3.url,
     S3_ENDPOINT_OVERRIDE: fakeS3.url,
   })
 }
@@ -3790,7 +3796,7 @@ if (want('content8')) {
 
   await write('themes.thumbnail: forget the picture', 'themes.thumbnail', { id: k('TP'), image: null })
   await write('themes.thumbnail: unknown', 'themes.thumbnail', { id: NOPE2, image: null })
-  await write('themes.thumbnail: a picture (storage)', 'themes.thumbnail', { id: k('TP'), image: 'data:image/webp;base64,AAAA' }, 'fallback')
+  await write('themes.thumbnail: a picture that is not a WebP', 'themes.thumbnail', { id: k('TP'), image: 'data:image/webp;base64,AAAA' })
   await write('themes.publish: version taken', 'themes.publish', { id: k('TP') })
   await write('themes.publish: already live', 'themes.publish', { id: k('TP') })
   await write('themes.publish: no templates', 'themes.publish', { id: k('TE') })
@@ -3847,13 +3853,13 @@ if (want('content9') && fakeS3) {
   const flow = { schemaVersion: 1, trigger: { type: 'manual.order', config: {} }, start: 'n1', nodes: { n1: { kind: 'action', id: 'n1', action: 'order.add_tags', config: { tags: ['c9-vip'] }, next: null } }, settings: {} }
   await both(async (sql) => {
     await sql`insert into media (id, store_id, url, key, provider, content_type, size, status, created_at) values
-      (${k('M1')}, ${storeId}, ${`https://media.pw.test/${media(k('M1'))}`}, ${media(k('M1'))}, 'r2', 'image/png', 99, 'pending', ${past}),
-      (${k('M2')}, ${storeId}, 'https://media.pw.test/v.mp4', ${`stores/${storeId}/media/${k('M2')}-c9.mp4`}, 'r2', 'video/mp4', 99, 'pending', ${past}),
-      (${k('M3')}, ${storeId}, 'https://media.pw.test/missing.png', ${media(k('M3'))}, 'r2', 'image/png', 99, 'pending', ${past}),
-      (${k('M4')}, ${storeId}, 'https://media.pw.test/html.png', ${media(k('M4'))}, 'r2', 'image/png', 99, 'pending', ${past}),
-      (${k('M5')}, ${storeId}, 'https://media.pw.test/used.png', ${media(k('M5'))}, 'r2', 'image/png', 8, 'ready', ${past}),
+      (${k('M1')}, ${storeId}, ${`https://media.pw.test/${media(k('M1'))}`}, ${media(k('M1'))}, 's3', 'image/png', 99, 'pending', ${past}),
+      (${k('M2')}, ${storeId}, 'https://media.pw.test/v.mp4', ${`stores/${storeId}/media/${k('M2')}-c9.mp4`}, 's3', 'video/mp4', 99, 'pending', ${past}),
+      (${k('M3')}, ${storeId}, 'https://media.pw.test/missing.png', ${media(k('M3'))}, 's3', 'image/png', 99, 'pending', ${past}),
+      (${k('M4')}, ${storeId}, 'https://media.pw.test/html.png', ${media(k('M4'))}, 's3', 'image/png', 99, 'pending', ${past}),
+      (${k('M5')}, ${storeId}, 'https://media.pw.test/used.png', ${media(k('M5'))}, 's3', 'image/png', 8, 'ready', ${past}),
       (${k('M6')}, ${storeId}, 'http://localhost:3200/uploads/old.png', 'stores/old.png', 'local', 'image/png', 8, 'ready', ${past}),
-      (${k('M7')}, ${storeId}, 'https://media.pw.test/next.png', ${media(k('M7'))}, 'r2', 'image/png', 8, 'ready', ${past})`
+      (${k('M7')}, ${storeId}, 'https://media.pw.test/next.png', ${media(k('M7'))}, 's3', 'image/png', 8, 'ready', ${past})`
     await sql`insert into product (id, store_id, title, handle, status, created_at, updated_at) values (${k('P1')}, ${storeId}, 'Parity c9', 'parity-c9', 'active', ${past}, ${past})`
     await sql`insert into variant (id, store_id, product_id, title, price_paise, position, updated_at) values (${k('V1')}, ${storeId}, ${k('P1')}, 'S', 1000, 0, ${past}), (${k('V2')}, ${storeId}, ${k('P1')}, 'M', 1000, 1, ${past})`
     await sql`insert into product_media (id, store_id, product_id, media_id, position) values (${k('PM1')}, ${storeId}, ${k('P1')}, ${k('M5')}, 0), (${k('PM2')}, ${storeId}, ${k('P1')}, ${k('M7')}, 1)`
@@ -3871,7 +3877,7 @@ if (want('content9') && fakeS3) {
     await sql`update automation_workflow set published_version_id = ${k('WV1')} where id = ${k('W1')}`
     await sql`update automation_workflow set published_version_id = ${k('WV2')} where id = ${k('W2')}`
     for (const [metric, device, value, n] of [['LCP', 'mobile', 1800, 15], ['LCP', 'desktop', 3100.5, 10], ['INP', 'mobile', 240, 25], ['CLS', 'desktop', 0.05, 5]] as const) {
-      for (let i = 0; i < n; i++) await sql`insert into web_vital (id, store_id, metric, value, device, path, created_at) values (${randomUUID()}, ${storeId}, ${metric}, ${value + i}, ${device}, '/', ${past})`
+      for (let i = 0; i < n; i++) await sql`insert into web_vital (id, store_id, metric, value, device, path, created_at) values (${k(`VIT_${metric}_${device}_${i}`)}, ${storeId}, ${metric}, ${value + i}, ${device}, '/', ${past})`
     }
   })
   lastTs = await hashes(oTs)
@@ -3911,6 +3917,7 @@ if (want('content9') && fakeS3) {
     const put = async (b: unknown) => {
       const up = (b as { json?: { upload?: { url: string; headers: Record<string, string> } } })?.json?.upload
       if (!up) return 'no upload'
+      if (!up.url.startsWith(`${s3.url}/`)) return `not the fake bucket: ${up.url.slice(0, 80)}`
       return (await fetch(up.url, { method: 'PUT', headers: { ...up.headers, 'content-length': '8' }, body: png })).status
     }
     const pt = await put(t.body)

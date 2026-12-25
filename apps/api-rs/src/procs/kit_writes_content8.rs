@@ -310,9 +310,8 @@ pub async fn themes_thumbnail(ctx: &Ctx<'_>, i: In) -> R<V> {
     let id = uuid_at(&p, "id")?;
     if let Some(image) = p.get("image").and_then(Value::as_str) {
         let url = super::kit_writes_content9::theme_thumbnail_upload(ctx, &id, image).await?;
-        let out = V::obj().set("url", url).build();
-        record_change(ctx, "themes.thumbnail", &i, &out).await;
-        return Ok(out);
+        // TS writes no activity row for a theme picture.
+        return Ok(V::obj().set("url", url).build());
     }
     // rust-api-ok: THEME_COLS is a fixed column list
     let found = query_opt_c(ctx, &format!(r#"select {THEME_COLS} from "theme" where "theme"."id" = $1"#), &[&id]).await?;
@@ -320,7 +319,6 @@ pub async fn themes_thumbnail(ctx: &Ctx<'_>, i: In) -> R<V> {
         return Err(Out::Err(RpcError::new("NOT_FOUND", 404, "Theme not found")));
     }
     exec_c(ctx, r#"update "theme" set "thumbnail_url" = null where "theme"."id" = $1"#, &[&id]).await?;
-    let out = V::obj().set("url", V::Null).build();
-    record_change(ctx, "themes.thumbnail", &i, &out).await;
-    Ok(out)
+    // TS writes no activity row for a theme picture.
+    Ok(V::obj().set("url", V::Null).build())
 }

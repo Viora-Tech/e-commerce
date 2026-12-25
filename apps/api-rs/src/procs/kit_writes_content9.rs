@@ -344,7 +344,7 @@ pub async fn media_presign(ctx: &Ctx<'_>, i: In) -> R<V> {
         .set("url", url)
         .set("upload", V::obj().set("url", upload.url).set("method", "PUT").set("headers", V::obj().set("content-type", upload.content_type).build()).set("expiresIn", upload.expires_in).build())
         .build();
-    record_change(ctx, "media.presign", &i, &out).await;
+    // `media.presign` is in TS's NOT_A_CHANGE list: no activity row.
     Ok(out)
 }
 
@@ -502,7 +502,6 @@ async fn store_thumbnail(ctx: &Ctx<'_>, theme: &Uuid, bytes: Vec<u8>) -> R<Strin
 /// `themes.webPerformance` (`webPerformance`): p75 per Core Web Vital over 28 days (20 samples
 /// at least) and page loads by device.
 pub async fn themes_web_performance(ctx: &Ctx<'_>, i: In) -> R<V> {
-    let _ = i;
     let since = chrono::Utc::now() - chrono::Duration::days(28);
     let rows = query_c(
         ctx,
@@ -522,12 +521,15 @@ pub async fn themes_web_performance(ctx: &Ctx<'_>, i: In) -> R<V> {
         metrics.push(V::obj().set("metric", metric).set("p75", p75.map(V::F).unwrap_or(V::Null)).set("rating", rating.map(|r| V::S(r.to_string())).unwrap_or(V::Null)).set("samples", samples as i64).build());
     }
     let loads = |d: &str| devices.iter().find(|r| r.get::<_, String>(0) == d).map(|r| r.get::<_, i32>(1) as i64).unwrap_or(0);
-    Ok(V::obj()
+    let out = V::obj()
         .set("windowDays", 28i64)
         .set("ready", ready)
         .set("metrics", V::A(metrics))
         .set("pageLoads", V::obj().set("mobile", loads("mobile")).set("desktop", loads("desktop")).build())
-        .build())
+        .build();
+    // The activity middleware logs it: the name reads as a change, not a get/list.
+    record_change(ctx, "themes.webPerformance", &i, &out).await;
+    Ok(out)
 }
 
 // ---- automations.runNow ----------------------------------------------------------------------

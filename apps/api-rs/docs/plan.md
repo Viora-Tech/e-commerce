@@ -1031,6 +1031,11 @@ Gateway cases use provider `pwfake` (installed nowhere, TS refuses before any ca
   control, body hash); presigned URLs are masked for their clock and signature, and a separate
   case PUTs to each side's URL.
 
+Sweep fixes (26 Dec): no activity row for `themes.thumbnail` or `media.presign` (TS NOT_A_CHANGE), one for `themes.webPerformance`;
+content9 runs on the S3 provider with `AWS_ENDPOINT_URL_S3` = the fake (R2 sets its own endpoint, so
+on a checkout without the client.ts override TS went to https R2 hosts). Rust hands back when
+`AWS_ENDPOINT_URL(_S3)` is set without `S3_ENDPOINT_OVERRIDE`.
+
 ## Writes, round 14: money 2 (unswept)
 
 `kit_writes_money2.rs` now handles these in Rust:

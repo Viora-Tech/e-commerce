@@ -429,6 +429,10 @@ fn create(id: &str, cfg: Option<&Value>) -> R<Option<Provider>> {
             if !region.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-') || region == "us-east-1" {
                 return Err(back("an S3 region whose endpoint the SDK resolves its own way"));
             }
+            // The SDK also takes its S3 address from these when no endpoint is configured.
+            if env("S3_ENDPOINT_OVERRIDE").trim().is_empty() && (!env("AWS_ENDPOINT_URL_S3").is_empty() || !env("AWS_ENDPOINT_URL").is_empty()) {
+                return Err(back("AWS_ENDPOINT_URL(_S3) set: the SDK's own endpoint rules"));
+            }
             let default_public = format!("https://{bucket}.s3.{region}.amazonaws.com");
             let public = if public.is_empty() { default_public } else { public };
             let host = format!("s3.{region}.amazonaws.com");
