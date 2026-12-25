@@ -3199,6 +3199,15 @@ extraSections.sweep = async (who, storeId, people) => {
     cleanup.push(() => owner`delete from search_pin where store_id = ${storeId} and term in ('mouse', 'keyboard', 'pad')`)
     await owner`insert into gift_card (id, store_id, code_hash, last_characters, initial_value_paise, balance_paise, source, created_by, note, recipient_email, created_at) values (gen_random_uuid(), ${storeId}, 'parity-hash-sc1', 'SC01', 5000, 5000, 'manual', 'Shopify import', 'Old refund credit', 'old@parity.test', '2026-10-01T00:00:00Z'), (gen_random_uuid(), ${storeId}, 'parity-hash-sc2', 'SC02', 7000, 3000, 'manual', 'Staff', 'Store credit refund for order #1001', null, '2026-10-02T00:00:00Z')`
     cleanup.push(() => owner`delete from gift_card where code_hash in ('parity-hash-sc1', 'parity-hash-sc2')`)
+    // A transfer with two lines (one location both ends is fine locally).
+    const [tloc] = await owner`select id from location order by id limit 1`
+    const tvs = await owner`select id from variant order by id limit 2`
+    if (tloc && tvs.length === 2) {
+      const [tr] = await owner`insert into transfer (id, store_id, number, from_location_id, to_location_id) values (gen_random_uuid(), ${storeId}, 9901, ${tloc.id}, ${tloc.id}) returning id`
+      await owner`insert into transfer_line (id, store_id, transfer_id, variant_id, quantity) values (gen_random_uuid(), ${storeId}, ${tr?.id}, ${tvs[0]?.id}, 3), (gen_random_uuid(), ${storeId}, ${tr?.id}, ${tvs[1]?.id}, 1)`
+      cleanup.push(() => owner`delete from transfer where id = ${tr?.id}`)
+      seeded.set('transfers.get:id', [tr?.id])
+    }
     const [ar] = await owner`insert into article (id, store_id, blog_id, title, handle, tags, author) values (gen_random_uuid(), ${storeId}, ${bl?.id}, 'Parity post', 'parity-post', ${['parity', 'news']}, 'Parity Writer') returning id`
     cleanup.push(() => owner`delete from article where id = ${ar?.id}`)
   }

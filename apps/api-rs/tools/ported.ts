@@ -154,6 +154,8 @@ export const PORTED: Record<string, { tables: string; effects: string; parity: s
   'storeCredit.listGiftCards': P('gift_card, customer, store', R, 'kit: sweep (seeded Shopify-import + refund-note cards)'),
   'gstInvoices.periods.list': P('store, gst_registration, invoice_period', R, 'kit: sweep (seeded periods; default / null / picked)'),
   'search.boosts.get': P('store, search_boost, search_pin, product', R, 'kit: sweep (seeded rules + pins)'),
+  'transfers.get': P('transfer, transfer_line, variant, product, product_media, media', R, 'kit: sweep (seeded); two cover pictures hand back'),
+  'automations.list': P('automation_workflow, automation_version, automation_run', R, 'kit: sweep (seeded, filters; ISO-string times); same time hands back'),
   'store.getGeneral': P('store', R, 'real + 10 address blobs (valid, partial, each refusal) + blanks + roles'),
   'customers.segments': P('customer_segment, customer, order, cart, return_request', R, 'none + 22 fixture segments (every field/op, any/all, odd values), with and without extras, roles'),
   'orders.neighbours': P('order', R, 'first/second/last + unknown + bad id'),

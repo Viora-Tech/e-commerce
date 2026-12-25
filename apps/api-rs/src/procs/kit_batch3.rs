@@ -1301,3 +1301,76 @@ pub async fn search_boosts(ctx: &Ctx<'_>, _i: In) -> R<V> {
     let pins = V::A(groups.into_iter().map(|(t, ps)| V::obj().set("term", t).set("products", V::A(ps)).build()).collect());
     Ok(V::obj().set("rules", V::A(rules)).set("pins", pins).build())
 }
+
+/// `transfers.get` (`getTransfer`): the transfer and its lines with product details; null when
+/// there is no such transfer.
+pub async fn transfer_get(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let tid = id(&i.uuid("id")?)?;
+    let t = kit::table_one(ctx, &super::tables::TRANSFER, r#"where "transfer"."id" = $1"#, &[&tid]).await?;
+    let V::O(mut f) = t else { return Ok(V::Null) };
+    let lt = &super::tables::TRANSFER_LINE;
+    let cols: Vec<&str> = lt.cols.iter().map(|(_, c)| *c).collect();
+    // rust-api-ok: one transfer's lines, with lineDetails' columns joined in
+    let lines = query_c(
+        ctx,
+        &format!(
+            r#"select {}, "product"."title", "variant"."title", "variant"."sku", (select m.url from "product_media" pm inner join "media" m on m.id = pm.media_id where pm.product_id = "product"."id" and pm.position = 0 limit 1), (select count(*) from "product_media" pm where pm.product_id = "product"."id" and pm.position = 0)::int, "variant"."id" is not null from "transfer_line" left join "variant" on "variant"."id" = "transfer_line"."variant_id" left join "product" on "product"."id" = "variant"."product_id" where "transfer_line"."transfer_id" = $1 order by "transfer_line"."id" asc"#,
+            cols.join(", ")
+        ),
+        &[&tid],
+    )
+    .await?;
+    let k = cols.len();
+    let mut out = Vec::with_capacity(lines.len());
+    for r in &lines {
+        // Two cover pictures at position 0: TS's Map keeps the last one read, in no set order.
+        if r.get::<_, i32>(k + 4) > 1 {
+            return Err(Out::Fallback("product has two position-0 pictures".into()));
+        }
+        let found: bool = r.get(k + 5);
+        let mut lf = lt.fields(r);
+        super::put(&mut lf, "productTitle", if found { super::cell(r, k) } else { V::S(String::new()) });
+        super::put(&mut lf, "variantTitle", if found { super::cell(r, k + 1) } else { V::S(String::new()) });
+        super::put(&mut lf, "sku", super::cell(r, k + 2));
+        super::put(&mut lf, "imageUrl", super::cell(r, k + 3));
+        out.push(V::O(lf));
+    }
+    super::put(&mut f, "lines", V::A(out));
+    Ok(V::O(f))
+}
+
+/// `automations.list` (`listWorkflows`): summaries, newest change first. Its times are ISO
+/// strings (`toISOString`), not dates, so the wire meta has none.
+pub async fn automations_list(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(true)?;
+    let origin = i.opt_enum("origin", &["automations", "growth"])?;
+    let status = i.opt_enum("status", &["on", "off"])?;
+    let q = i.opt_str("query", 0, 100)?.filter(|q| !q.is_empty());
+    let mut s = super::order_where::Sql::default();
+    let mut w = vec![format!(r#""automation_workflow"."store_id" = {}"#, s.p(ctx.scope.member.store_id))];
+    if let Some(o) = origin {
+        w.push(format!(r#""automation_workflow"."origin" = {}"#, s.p(o)));
+    }
+    if let Some(st) = status {
+        w.push(format!(r#""automation_workflow"."status" = {}"#, s.p(st)));
+    }
+    if let Some(q) = q {
+        w.push(format!(r#""automation_workflow"."name" ilike {}"#, s.p(format!("%{q}%"))));
+    }
+    let since = chrono::Utc::now() - chrono::Duration::days(30);
+    let sp = s.p(since);
+    let refs = s.refs();
+    // rust-api-ok: fixed fragments; the store's workflows (settings-sized)
+    let rows = query_c(
+        ctx,
+        &format!(
+            r#"select w."id" as "id", w."name" as "name", w."description" as "description", w."status" as "status", w."origin" as "origin", w."template_id" as "templateId", w."trigger_type" as "triggerType", w."draft_definition" is not null as "hasDraft", (select v."number" from "automation_version" v where v."id" = w."published_version_id") as "publishedVersion", w."problem" as "problem", (select count(*) filter (where r."started_at" >= {sp})::int from "automation_run" r where r."workflow_id" = w."id") as "runsLast30Days", (select count(*) filter (where r."started_at" >= {sp} and r."status" = 'failed')::int from "automation_run" r where r."workflow_id" = w."id") as "errorRuns30d", to_char((select max(r."started_at") from "automation_run" r where r."workflow_id" = w."id") at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "lastRunAt", to_char(w."updated_at" at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "updatedAt", w."updated_at"::text from "automation_workflow" w where {} order by w."updated_at" desc"#,
+            w.join(" and ").replace("\"automation_workflow\".", "w.")
+        ),
+        &refs,
+    )
+    .await?;
+    tie_or(&rows, "workflows")?;
+    Ok(V::A(rows.iter().map(|r| strip_last(kit::obj(r))).collect()))
+}

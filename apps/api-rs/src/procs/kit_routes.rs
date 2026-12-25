@@ -110,6 +110,8 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("storeCredit.listGiftCards", read("customers.read")),
     ("gstInvoices.periods.list", read("orders.read")),
     ("search.boosts.get", read("online_store.read")),
+    ("transfers.get", read("inventory.read")),
+    ("automations.list", read("automations.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -212,6 +214,8 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "storeCredit.listGiftCards" => b3::store_credit_gift_cards(ctx, i).await,
         "gstInvoices.periods.list" => b3::gst_periods(ctx, i).await,
         "search.boosts.get" => b3::search_boosts(ctx, i).await,
+        "transfers.get" => b3::transfer_get(ctx, i).await,
+        "automations.list" => b3::automations_list(ctx, i).await,
         _ => return None,
     })
 }
