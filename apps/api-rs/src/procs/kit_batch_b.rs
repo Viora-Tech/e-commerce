@@ -197,7 +197,8 @@ struct Filter {
 const TABS: [&str; 5] = ["all", "in_stock", "sold", "replaced", "returned"];
 
 fn read_filter(i: &In) -> R<Filter> {
-    i.object(true)?;
+    // `z.object(...)` with no `.optional()`: no input at all is refused.
+    i.object(false)?;
     Ok(Filter {
         tab: i.opt_enum("tab", &TABS)?.unwrap_or_else(|| "all".into()),
         search: i.opt_str("search", 0, 200)?,
