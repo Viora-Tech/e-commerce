@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 
 /**
  * The admin as a static single-page app. Pages and components are imported straight from
@@ -16,16 +16,49 @@ const adapter = (name: string) => path.resolve(here, 'src/adapters', name)
 // Where /api/* is answered: today's admin on 3200 unless ADMIN_API_URL points elsewhere.
 const apiTarget = process.env.ADMIN_API_URL ?? 'http://localhost:3200'
 
+/**
+ * Server-only admin modules the Next server pages read through, swapped for browser versions
+ * (src/adapters/server) wherever they are imported from, `@/lib/...` or a relative path. This is
+ * what lets a Next server page run in a route loader (src/lib/server-page.ts).
+ */
+const serverSwaps: Record<string, string> = {
+  'lib/api.ts': 'server/api.ts',
+  'lib/auth.ts': 'server/auth.ts',
+  'lib/copy-server.ts': 'server/copy-server.ts',
+  'lib/store-guard.ts': 'server/store-guard.ts',
+  'lib/shell-data.ts': 'server/shell-data.ts',
+  'lib/storefront-origin.ts': 'server/storefront-origin.ts',
+  'lib/active-store-name.ts': 'server/active-store-name.ts',
+  'lib/platform-access.ts': 'server/platform-access.ts',
+}
+
+const swapServerModules: Plugin = {
+  name: 'admin-spa:swap-server-modules',
+  enforce: 'pre',
+  async resolveId(source, importer, options) {
+    if (!importer || source.startsWith('\0')) return null
+    const resolved = await this.resolve(source, importer, { ...options, skipSelf: true })
+    if (!resolved) return null
+    const swap = serverSwaps[path.relative(admin, resolved.id).replaceAll('\\', '/')]
+    return swap ? adapter(swap) : null
+  },
+}
+
 export default defineConfig(({ mode }) => ({
   plugins: [
     // File routes in src/routes; each route's page code becomes its own chunk.
     tanstackRouter({ target: 'react', autoCodeSplitting: true }),
+    swapServerModules,
     react(),
   ],
   resolve: {
     alias: [
       { find: /^@spa\//, replacement: `${path.resolve(here, 'src')}/` },
       { find: /^@\//, replacement: `${admin}/` },
+      // The admin's own copy (this app does not list @orpc/client itself).
+      { find: /^@orpc\/client$/, replacement: path.resolve(admin, '../node_modules/@orpc/client') },
+      { find: /^@orpc\/server$/, replacement: adapter('server/orpc-server.ts') },
+      { find: /^next\/headers$/, replacement: adapter('server/next-headers.ts') },
       { find: /^next\/navigation$/, replacement: adapter('next-navigation.ts') },
       { find: /^next\/link$/, replacement: adapter('next-link.tsx') },
       { find: /^next\/image$/, replacement: adapter('next-image.tsx') },

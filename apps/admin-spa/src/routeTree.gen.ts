@@ -13,13 +13,61 @@ import { Route as AdminRouteImport } from './routes/_admin'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AdminIndexRouteImport } from './routes/_admin/index'
 import { Route as AdminSplatRouteImport } from './routes/_admin/$'
+import { Route as AdminAccountIndexRouteImport } from './routes/_admin/account/index'
+import { Route as AdminAnalyticsIndexRouteImport } from './routes/_admin/analytics/index'
+import { Route as AdminAppsIndexRouteImport } from './routes/_admin/apps/index'
+import { Route as AdminContentIndexRouteImport } from './routes/_admin/content/index'
+import { Route as AdminCustomersIndexRouteImport } from './routes/_admin/customers/index'
+import { Route as AdminDiscountsIndexRouteImport } from './routes/_admin/discounts/index'
+import { Route as AdminGrowthIndexRouteImport } from './routes/_admin/growth/index'
+import { Route as AdminMarketsIndexRouteImport } from './routes/_admin/markets/index'
+import { Route as AdminOnlineStoreIndexRouteImport } from './routes/_admin/online-store/index'
 import { Route as AdminOrdersIndexRouteImport } from './routes/_admin/orders/index'
 import { Route as AdminOrdersBulkEditRouteImport } from './routes/_admin/orders/bulk-edit'
 import { Route as AdminOrdersPackingSlipsRouteImport } from './routes/_admin/orders/packing-slips'
 import { Route as AdminProductsIndexRouteImport } from './routes/_admin/products/index'
 import { Route as AdminProductsBulkEditRouteImport } from './routes/_admin/products/bulk-edit'
 import { Route as AdminProductsNewRouteImport } from './routes/_admin/products/new'
+import { Route as AdminSelectStoreIndexRouteImport } from './routes/_admin/select-store/index'
+import { Route as AdminSettingsIndexRouteImport } from './routes/_admin/settings/index'
+import { Route as AdminStockIndexRouteImport } from './routes/_admin/stock/index'
 import { Route as AdminStockInventoryRouteImport } from './routes/_admin/stock/inventory'
+import { Route as AdminAccountAppearanceIndexRouteImport } from './routes/_admin/account/appearance/index'
+import { Route as AdminAccountLanguageIndexRouteImport } from './routes/_admin/account/language/index'
+import { Route as AdminAccountNotificationsIndexRouteImport } from './routes/_admin/account/notifications/index'
+import { Route as AdminAccountSecurityIndexRouteImport } from './routes/_admin/account/security/index'
+import { Route as AdminAccountSessionsIndexRouteImport } from './routes/_admin/account/sessions/index'
+import { Route as AdminAccountStoresIndexRouteImport } from './routes/_admin/account/stores/index'
+import { Route as AdminAnalyticsLiveIndexRouteImport } from './routes/_admin/analytics/live/index'
+import { Route as AdminAnalyticsReportsIndexRouteImport } from './routes/_admin/analytics/reports/index'
+import { Route as AdminAppsPluginIdIndexRouteImport } from './routes/_admin/apps/$pluginId/index'
+import { Route as AdminAppsPluginIdSplatRouteImport } from './routes/_admin/apps/$pluginId/$'
+import { Route as AdminAppsInstallIndexRouteImport } from './routes/_admin/apps/install/index'
+import { Route as AdminAppsStoreIndexRouteImport } from './routes/_admin/apps/store/index'
+import { Route as AdminContentBlogPostsIndexRouteImport } from './routes/_admin/content/blog-posts/index'
+import { Route as AdminContentFilesIndexRouteImport } from './routes/_admin/content/files/index'
+import { Route as AdminContentMenusIndexRouteImport } from './routes/_admin/content/menus/index'
+import { Route as AdminContentMetaobjectsIndexRouteImport } from './routes/_admin/content/metaobjects/index'
+import { Route as AdminCustomersIdIndexRouteImport } from './routes/_admin/customers/$id/index'
+import { Route as AdminCustomersBulkEditIndexRouteImport } from './routes/_admin/customers/bulk-edit/index'
+import { Route as AdminCustomersCompaniesIndexRouteImport } from './routes/_admin/customers/companies/index'
+import { Route as AdminCustomersSegmentsIndexRouteImport } from './routes/_admin/customers/segments/index'
+import { Route as AdminDevEditorIndexRouteImport } from './routes/_admin/dev/editor/index'
+import { Route as AdminDiscountsIdIndexRouteImport } from './routes/_admin/discounts/$id/index'
+import { Route as AdminDiscountsNewIndexRouteImport } from './routes/_admin/discounts/new/index'
+import { Route as AdminGrowthAttributionIndexRouteImport } from './routes/_admin/growth/attribution/index'
+import { Route as AdminGrowthAutomationsIndexRouteImport } from './routes/_admin/growth/automations/index'
+import { Route as AdminGrowthAutopilotIndexRouteImport } from './routes/_admin/growth/autopilot/index'
+import { Route as AdminGrowthCampaignsIndexRouteImport } from './routes/_admin/growth/campaigns/index'
+import { Route as AdminGrowthLinksIndexRouteImport } from './routes/_admin/growth/links/index'
+import { Route as AdminMarketsIdIndexRouteImport } from './routes/_admin/markets/$id/index'
+import { Route as AdminMarketsCatalogsIndexRouteImport } from './routes/_admin/markets/catalogs/index'
+import { Route as AdminMarketsNewIndexRouteImport } from './routes/_admin/markets/new/index'
+import { Route as AdminMarketsRolloutsIndexRouteImport } from './routes/_admin/markets/rollouts/index'
+import { Route as AdminOnlineStoreBlogIndexRouteImport } from './routes/_admin/online-store/blog/index'
+import { Route as AdminOnlineStorePagesIndexRouteImport } from './routes/_admin/online-store/pages/index'
+import { Route as AdminOnlineStorePreferencesIndexRouteImport } from './routes/_admin/online-store/preferences/index'
+import { Route as AdminOnlineStoreSeoIndexRouteImport } from './routes/_admin/online-store/seo/index'
 import { Route as AdminOrdersIdIndexRouteImport } from './routes/_admin/orders/$id/index'
 import { Route as AdminOrdersIdEditRouteImport } from './routes/_admin/orders/$id/edit'
 import { Route as AdminOrdersIdShipRouteImport } from './routes/_admin/orders/$id/ship'
@@ -38,10 +86,131 @@ import { Route as AdminOrdersShipmentsAttentionRouteImport } from './routes/_adm
 import { Route as AdminOrdersShipmentsPickupsRouteImport } from './routes/_admin/orders/shipments/pickups'
 import { Route as AdminOrdersShipmentsWeightDisputesRouteImport } from './routes/_admin/orders/shipments/weight-disputes'
 import { Route as AdminProductsIdIndexRouteImport } from './routes/_admin/products/$id/index'
+import { Route as AdminProductsBulkWriteIndexRouteImport } from './routes/_admin/products/bulk-write/index'
 import { Route as AdminProductsCollectionsIndexRouteImport } from './routes/_admin/products/collections/index'
 import { Route as AdminProductsCollectionsIdRouteImport } from './routes/_admin/products/collections/$id'
 import { Route as AdminProductsCollectionsNewRouteImport } from './routes/_admin/products/collections/new'
+import { Route as AdminProductsGiftCardsIndexRouteImport } from './routes/_admin/products/gift-cards/index'
+import { Route as AdminProductsPreordersIndexRouteImport } from './routes/_admin/products/preorders/index'
+import { Route as AdminSalesChannelsAgenticIndexRouteImport } from './routes/_admin/sales-channels/agentic/index'
+import { Route as AdminSalesChannelsInboxIndexRouteImport } from './routes/_admin/sales-channels/inbox/index'
+import { Route as AdminSalesChannelsSocialIndexRouteImport } from './routes/_admin/sales-channels/social/index'
+import { Route as AdminSettingsActivityIndexRouteImport } from './routes/_admin/settings/activity/index'
+import { Route as AdminSettingsAiIndexRouteImport } from './routes/_admin/settings/ai/index'
+import { Route as AdminSettingsAppearanceIndexRouteImport } from './routes/_admin/settings/appearance/index'
+import { Route as AdminSettingsApprovalsIndexRouteImport } from './routes/_admin/settings/approvals/index'
+import { Route as AdminSettingsBillingIndexRouteImport } from './routes/_admin/settings/billing/index'
+import { Route as AdminSettingsCheckoutIndexRouteImport } from './routes/_admin/settings/checkout/index'
+import { Route as AdminSettingsCostsIndexRouteImport } from './routes/_admin/settings/costs/index'
+import { Route as AdminSettingsCustomDataIndexRouteImport } from './routes/_admin/settings/custom-data/index'
+import { Route as AdminSettingsCustomerAccountsIndexRouteImport } from './routes/_admin/settings/customer-accounts/index'
+import { Route as AdminSettingsExpensesIndexRouteImport } from './routes/_admin/settings/expenses/index'
+import { Route as AdminSettingsLocationsIndexRouteImport } from './routes/_admin/settings/locations/index'
+import { Route as AdminSettingsNotificationsIndexRouteImport } from './routes/_admin/settings/notifications/index'
+import { Route as AdminSettingsPaymentsIndexRouteImport } from './routes/_admin/settings/payments/index'
+import { Route as AdminSettingsPlanIndexRouteImport } from './routes/_admin/settings/plan/index'
+import { Route as AdminSettingsPoliciesIndexRouteImport } from './routes/_admin/settings/policies/index'
+import { Route as AdminSettingsPrivacyIndexRouteImport } from './routes/_admin/settings/privacy/index'
+import { Route as AdminSettingsReturnsIndexRouteImport } from './routes/_admin/settings/returns/index'
+import { Route as AdminSettingsShippingIndexRouteImport } from './routes/_admin/settings/shipping/index'
+import { Route as AdminSettingsStaffIndexRouteImport } from './routes/_admin/settings/staff/index'
+import { Route as AdminSettingsStoreHealthIndexRouteImport } from './routes/_admin/settings/store-health/index'
+import { Route as AdminSettingsStoreIndexRouteImport } from './routes/_admin/settings/store/index'
+import { Route as AdminSettingsTaxesIndexRouteImport } from './routes/_admin/settings/taxes/index'
+import { Route as AdminSettingsTemplatesIndexRouteImport } from './routes/_admin/settings/templates/index'
+import { Route as AdminStockInboundShipmentsIndexRouteImport } from './routes/_admin/stock/inbound-shipments/index'
+import { Route as AdminStockPurchaseOrdersIndexRouteImport } from './routes/_admin/stock/purchase-orders/index'
+import { Route as AdminStockSerialNumbersIndexRouteImport } from './routes/_admin/stock/serial-numbers/index'
+import { Route as AdminStockSuppliersIndexRouteImport } from './routes/_admin/stock/suppliers/index'
+import { Route as AdminStockTransfersIndexRouteImport } from './routes/_admin/stock/transfers/index'
+import { Route as AdminAnalyticsReportsQueryIndexRouteImport } from './routes/_admin/analytics/reports/query/index'
+import { Route as AdminContentBlogPostsIdIndexRouteImport } from './routes/_admin/content/blog-posts/$id/index'
+import { Route as AdminContentBlogPostsBlogsIndexRouteImport } from './routes/_admin/content/blog-posts/blogs/index'
+import { Route as AdminContentBlogPostsNewIndexRouteImport } from './routes/_admin/content/blog-posts/new/index'
+import { Route as AdminContentFilesIdIndexRouteImport } from './routes/_admin/content/files/$id/index'
+import { Route as AdminContentFilesStorageIndexRouteImport } from './routes/_admin/content/files/storage/index'
+import { Route as AdminContentMenusIdIndexRouteImport } from './routes/_admin/content/menus/$id/index'
+import { Route as AdminContentMenusRedirectsIndexRouteImport } from './routes/_admin/content/menus/redirects/index'
+import { Route as AdminContentMetaobjectsTypeIndexRouteImport } from './routes/_admin/content/metaobjects/$type/index'
+import { Route as AdminContentMetaobjectsNewIndexRouteImport } from './routes/_admin/content/metaobjects/new/index'
+import { Route as AdminCustomersCompaniesIdIndexRouteImport } from './routes/_admin/customers/companies/$id/index'
+import { Route as AdminCustomersSegmentsIdIndexRouteImport } from './routes/_admin/customers/segments/$id/index'
+import { Route as AdminCustomersSegmentsNewIndexRouteImport } from './routes/_admin/customers/segments/new/index'
+import { Route as AdminGrowthAutomationsIdIndexRouteImport } from './routes/_admin/growth/automations/$id/index'
+import { Route as AdminGrowthCampaignsIdIndexRouteImport } from './routes/_admin/growth/campaigns/$id/index'
+import { Route as AdminGrowthCampaignsNewIndexRouteImport } from './routes/_admin/growth/campaigns/new/index'
+import { Route as AdminMarketsCatalogsIdIndexRouteImport } from './routes/_admin/markets/catalogs/$id/index'
+import { Route as AdminMarketsCatalogsNewIndexRouteImport } from './routes/_admin/markets/catalogs/new/index'
+import { Route as AdminMarketsRolloutsIdIndexRouteImport } from './routes/_admin/markets/rollouts/$id/index'
+import { Route as AdminMarketsRolloutsNewIndexRouteImport } from './routes/_admin/markets/rollouts/new/index'
+import { Route as AdminOnlineStorePagesIdIndexRouteImport } from './routes/_admin/online-store/pages/$id/index'
+import { Route as AdminOnlineStorePagesNewIndexRouteImport } from './routes/_admin/online-store/pages/new/index'
+import { Route as AdminOnlineStoreSeoAssistantIndexRouteImport } from './routes/_admin/online-store/seo/assistant/index'
+import { Route as AdminOnlineStoreThemesImportIndexRouteImport } from './routes/_admin/online-store/themes/import/index'
 import { Route as AdminProductsIdVariantsVariantIdRouteImport } from './routes/_admin/products/$id/variants/$variantId'
+import { Route as AdminProductsGiftCardsIdIndexRouteImport } from './routes/_admin/products/gift-cards/$id/index'
+import { Route as AdminProductsGiftCardsNewIndexRouteImport } from './routes/_admin/products/gift-cards/new/index'
+import { Route as AdminSalesChannelsAgenticControlsIndexRouteImport } from './routes/_admin/sales-channels/agentic/controls/index'
+import { Route as AdminSalesChannelsAgenticKnowledgeIndexRouteImport } from './routes/_admin/sales-channels/agentic/knowledge/index'
+import { Route as AdminSalesChannelsAgenticReadinessIndexRouteImport } from './routes/_admin/sales-channels/agentic/readiness/index'
+import { Route as AdminSalesChannelsInboxAgentIndexRouteImport } from './routes/_admin/sales-channels/inbox/agent/index'
+import { Route as AdminSalesChannelsInboxConversationsIndexRouteImport } from './routes/_admin/sales-channels/inbox/conversations/index'
+import { Route as AdminSalesChannelsInboxKnowledgeIndexRouteImport } from './routes/_admin/sales-channels/inbox/knowledge/index'
+import { Route as AdminSalesChannelsInboxQuickRepliesIndexRouteImport } from './routes/_admin/sales-channels/inbox/quick-replies/index'
+import { Route as AdminSalesChannelsInboxSettingsIndexRouteImport } from './routes/_admin/sales-channels/inbox/settings/index'
+import { Route as AdminSalesChannelsSocialChannelIndexRouteImport } from './routes/_admin/sales-channels/social/$channel/index'
+import { Route as AdminSettingsBillingPlansIndexRouteImport } from './routes/_admin/settings/billing/plans/index'
+import { Route as AdminSettingsBillingProfileIndexRouteImport } from './routes/_admin/settings/billing/profile/index'
+import { Route as AdminSettingsBillingUpcomingIndexRouteImport } from './routes/_admin/settings/billing/upcoming/index'
+import { Route as AdminSettingsCustomDataOwnerIndexRouteImport } from './routes/_admin/settings/custom-data/$owner/index'
+import { Route as AdminSettingsDomainsIdIndexRouteImport } from './routes/_admin/settings/domains/$id/index'
+import { Route as AdminSettingsLocationsIdIndexRouteImport } from './routes/_admin/settings/locations/$id/index'
+import { Route as AdminSettingsMcpActivityIndexRouteImport } from './routes/_admin/settings/mcp/activity/index'
+import { Route as AdminSettingsNotificationsMessageIdIndexRouteImport } from './routes/_admin/settings/notifications/$messageId/index'
+import { Route as AdminSettingsNotificationsBrandingIndexRouteImport } from './routes/_admin/settings/notifications/branding/index'
+import { Route as AdminSettingsPaymentsAdvancedIndexRouteImport } from './routes/_admin/settings/payments/advanced/index'
+import { Route as AdminSettingsPaymentsProvidersIndexRouteImport } from './routes/_admin/settings/payments/providers/index'
+import { Route as AdminSettingsPlanChangeIndexRouteImport } from './routes/_admin/settings/plan/change/index'
+import { Route as AdminSettingsPoliciesTypeIndexRouteImport } from './routes/_admin/settings/policies/$type/index'
+import { Route as AdminSettingsPrivacyRequestsIndexRouteImport } from './routes/_admin/settings/privacy/requests/index'
+import { Route as AdminSettingsReturnsWarrantyIndexRouteImport } from './routes/_admin/settings/returns/warranty/index'
+import { Route as AdminSettingsShippingPackagesIndexRouteImport } from './routes/_admin/settings/shipping/packages/index'
+import { Route as AdminSettingsStaffRolesIndexRouteImport } from './routes/_admin/settings/staff/roles/index'
+import { Route as AdminSettingsTemplatesKindIndexRouteImport } from './routes/_admin/settings/templates/$kind/index'
+import { Route as AdminStockInboundShipmentsIdIndexRouteImport } from './routes/_admin/stock/inbound-shipments/$id/index'
+import { Route as AdminStockInboundShipmentsNewIndexRouteImport } from './routes/_admin/stock/inbound-shipments/new/index'
+import { Route as AdminStockPurchaseOrdersIdIndexRouteImport } from './routes/_admin/stock/purchase-orders/$id/index'
+import { Route as AdminStockPurchaseOrdersNewIndexRouteImport } from './routes/_admin/stock/purchase-orders/new/index'
+import { Route as AdminStockSerialNumbersIdIndexRouteImport } from './routes/_admin/stock/serial-numbers/$id/index'
+import { Route as AdminStockSuppliersIdIndexRouteImport } from './routes/_admin/stock/suppliers/$id/index'
+import { Route as AdminStockSuppliersNewIndexRouteImport } from './routes/_admin/stock/suppliers/new/index'
+import { Route as AdminStockTransfersIdIndexRouteImport } from './routes/_admin/stock/transfers/$id/index'
+import { Route as AdminStockTransfersNewIndexRouteImport } from './routes/_admin/stock/transfers/new/index'
+import { Route as AdminContentMetaobjectsTypeIdIndexRouteImport } from './routes/_admin/content/metaobjects/$type/$id/index'
+import { Route as AdminContentMetaobjectsTypeDefinitionIndexRouteImport } from './routes/_admin/content/metaobjects/$type/definition/index'
+import { Route as AdminContentMetaobjectsTypeNewIndexRouteImport } from './routes/_admin/content/metaobjects/$type/new/index'
+import { Route as AdminContentMetaobjectsNewBlankIndexRouteImport } from './routes/_admin/content/metaobjects/new/blank/index'
+import { Route as AdminOnlineStorePagesIdContentIndexRouteImport } from './routes/_admin/online-store/pages/$id/content/index'
+import { Route as AdminOnlineStoreThemesIdImportIndexRouteImport } from './routes/_admin/online-store/themes/$id/import/index'
+import { Route as AdminOnlineStoreThemesIdUploadedIndexRouteImport } from './routes/_admin/online-store/themes/$id/uploaded/index'
+import { Route as AdminProductsGiftCardsProductsNewIndexRouteImport } from './routes/_admin/products/gift-cards/products/new/index'
+import { Route as AdminProductsPreordersCampaignsIdIndexRouteImport } from './routes/_admin/products/preorders/campaigns/$id/index'
+import { Route as AdminProductsPreordersCampaignsNewIndexRouteImport } from './routes/_admin/products/preorders/campaigns/new/index'
+import { Route as AdminSalesChannelsInboxAgentPracticeIndexRouteImport } from './routes/_admin/sales-channels/inbox/agent/practice/index'
+import { Route as AdminSalesChannelsSocialChannelAdsIndexRouteImport } from './routes/_admin/sales-channels/social/$channel/ads/index'
+import { Route as AdminSettingsNotificationsMessageIdEditIndexRouteImport } from './routes/_admin/settings/notifications/$messageId/edit/index'
+import { Route as AdminSettingsPaymentsProvidersIdIndexRouteImport } from './routes/_admin/settings/payments/providers/$id/index'
+import { Route as AdminSettingsPrivacyRequestsIdIndexRouteImport } from './routes/_admin/settings/privacy/requests/$id/index'
+import { Route as AdminSettingsShippingProfilesIdIndexRouteImport } from './routes/_admin/settings/shipping/profiles/$id/index'
+import { Route as AdminSettingsShippingProfilesNewIndexRouteImport } from './routes/_admin/settings/shipping/profiles/new/index'
+import { Route as AdminSettingsShippingZonesIdIndexRouteImport } from './routes/_admin/settings/shipping/zones/$id/index'
+import { Route as AdminSettingsShippingZonesNewIndexRouteImport } from './routes/_admin/settings/shipping/zones/new/index'
+import { Route as AdminSettingsStaffRolesIdIndexRouteImport } from './routes/_admin/settings/staff/roles/$id/index'
+import { Route as AdminSettingsStaffRolesNewIndexRouteImport } from './routes/_admin/settings/staff/roles/new/index'
+import { Route as AdminCustomersCompaniesIdContractsContractIdIndexRouteImport } from './routes/_admin/customers/companies/$id/contracts/$contractId/index'
+import { Route as AdminCustomersCompaniesIdContractsNewIndexRouteImport } from './routes/_admin/customers/companies/$id/contracts/new/index'
+import { Route as AdminSalesChannelsSocialChannelAdsCampaignsIndexRouteImport } from './routes/_admin/sales-channels/social/$channel/ads/campaigns/index'
+import { Route as AdminSalesChannelsSocialChannelAdsCampaignsCampaignIdIndexRouteImport } from './routes/_admin/sales-channels/social/$channel/ads/campaigns/$campaignId/index'
 
 const AdminRoute = AdminRouteImport.update({
   id: '/_admin',
@@ -60,6 +229,51 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
 const AdminSplatRoute = AdminSplatRouteImport.update({
   id: '/$',
   path: '/$',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAccountIndexRoute = AdminAccountIndexRouteImport.update({
+  id: '/account/',
+  path: '/account/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAnalyticsIndexRoute = AdminAnalyticsIndexRouteImport.update({
+  id: '/analytics/',
+  path: '/analytics/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAppsIndexRoute = AdminAppsIndexRouteImport.update({
+  id: '/apps/',
+  path: '/apps/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminContentIndexRoute = AdminContentIndexRouteImport.update({
+  id: '/content/',
+  path: '/content/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminCustomersIndexRoute = AdminCustomersIndexRouteImport.update({
+  id: '/customers/',
+  path: '/customers/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminDiscountsIndexRoute = AdminDiscountsIndexRouteImport.update({
+  id: '/discounts/',
+  path: '/discounts/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminGrowthIndexRoute = AdminGrowthIndexRouteImport.update({
+  id: '/growth/',
+  path: '/growth/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminMarketsIndexRoute = AdminMarketsIndexRouteImport.update({
+  id: '/markets/',
+  path: '/markets/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminOnlineStoreIndexRoute = AdminOnlineStoreIndexRouteImport.update({
+  id: '/online-store/',
+  path: '/online-store/',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminOrdersIndexRoute = AdminOrdersIndexRouteImport.update({
@@ -92,11 +306,227 @@ const AdminProductsNewRoute = AdminProductsNewRouteImport.update({
   path: '/products/new',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminSelectStoreIndexRoute = AdminSelectStoreIndexRouteImport.update({
+  id: '/select-store/',
+  path: '/select-store/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSettingsIndexRoute = AdminSettingsIndexRouteImport.update({
+  id: '/settings/',
+  path: '/settings/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminStockIndexRoute = AdminStockIndexRouteImport.update({
+  id: '/stock/',
+  path: '/stock/',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminStockInventoryRoute = AdminStockInventoryRouteImport.update({
   id: '/stock/inventory',
   path: '/stock/inventory',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminAccountAppearanceIndexRoute =
+  AdminAccountAppearanceIndexRouteImport.update({
+    id: '/account/appearance/',
+    path: '/account/appearance/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminAccountLanguageIndexRoute =
+  AdminAccountLanguageIndexRouteImport.update({
+    id: '/account/language/',
+    path: '/account/language/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminAccountNotificationsIndexRoute =
+  AdminAccountNotificationsIndexRouteImport.update({
+    id: '/account/notifications/',
+    path: '/account/notifications/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminAccountSecurityIndexRoute =
+  AdminAccountSecurityIndexRouteImport.update({
+    id: '/account/security/',
+    path: '/account/security/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminAccountSessionsIndexRoute =
+  AdminAccountSessionsIndexRouteImport.update({
+    id: '/account/sessions/',
+    path: '/account/sessions/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminAccountStoresIndexRoute = AdminAccountStoresIndexRouteImport.update({
+  id: '/account/stores/',
+  path: '/account/stores/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAnalyticsLiveIndexRoute = AdminAnalyticsLiveIndexRouteImport.update({
+  id: '/analytics/live/',
+  path: '/analytics/live/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAnalyticsReportsIndexRoute =
+  AdminAnalyticsReportsIndexRouteImport.update({
+    id: '/analytics/reports/',
+    path: '/analytics/reports/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminAppsPluginIdIndexRoute = AdminAppsPluginIdIndexRouteImport.update({
+  id: '/apps/$pluginId/',
+  path: '/apps/$pluginId/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAppsPluginIdSplatRoute = AdminAppsPluginIdSplatRouteImport.update({
+  id: '/apps/$pluginId/$',
+  path: '/apps/$pluginId/$',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAppsInstallIndexRoute = AdminAppsInstallIndexRouteImport.update({
+  id: '/apps/install/',
+  path: '/apps/install/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAppsStoreIndexRoute = AdminAppsStoreIndexRouteImport.update({
+  id: '/apps/store/',
+  path: '/apps/store/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminContentBlogPostsIndexRoute =
+  AdminContentBlogPostsIndexRouteImport.update({
+    id: '/content/blog-posts/',
+    path: '/content/blog-posts/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminContentFilesIndexRoute = AdminContentFilesIndexRouteImport.update({
+  id: '/content/files/',
+  path: '/content/files/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminContentMenusIndexRoute = AdminContentMenusIndexRouteImport.update({
+  id: '/content/menus/',
+  path: '/content/menus/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminContentMetaobjectsIndexRoute =
+  AdminContentMetaobjectsIndexRouteImport.update({
+    id: '/content/metaobjects/',
+    path: '/content/metaobjects/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminCustomersIdIndexRoute = AdminCustomersIdIndexRouteImport.update({
+  id: '/customers/$id/',
+  path: '/customers/$id/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminCustomersBulkEditIndexRoute =
+  AdminCustomersBulkEditIndexRouteImport.update({
+    id: '/customers/bulk-edit/',
+    path: '/customers/bulk-edit/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminCustomersCompaniesIndexRoute =
+  AdminCustomersCompaniesIndexRouteImport.update({
+    id: '/customers/companies/',
+    path: '/customers/companies/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminCustomersSegmentsIndexRoute =
+  AdminCustomersSegmentsIndexRouteImport.update({
+    id: '/customers/segments/',
+    path: '/customers/segments/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminDevEditorIndexRoute = AdminDevEditorIndexRouteImport.update({
+  id: '/dev/editor/',
+  path: '/dev/editor/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminDiscountsIdIndexRoute = AdminDiscountsIdIndexRouteImport.update({
+  id: '/discounts/$id/',
+  path: '/discounts/$id/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminDiscountsNewIndexRoute = AdminDiscountsNewIndexRouteImport.update({
+  id: '/discounts/new/',
+  path: '/discounts/new/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminGrowthAttributionIndexRoute =
+  AdminGrowthAttributionIndexRouteImport.update({
+    id: '/growth/attribution/',
+    path: '/growth/attribution/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminGrowthAutomationsIndexRoute =
+  AdminGrowthAutomationsIndexRouteImport.update({
+    id: '/growth/automations/',
+    path: '/growth/automations/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminGrowthAutopilotIndexRoute =
+  AdminGrowthAutopilotIndexRouteImport.update({
+    id: '/growth/autopilot/',
+    path: '/growth/autopilot/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminGrowthCampaignsIndexRoute =
+  AdminGrowthCampaignsIndexRouteImport.update({
+    id: '/growth/campaigns/',
+    path: '/growth/campaigns/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminGrowthLinksIndexRoute = AdminGrowthLinksIndexRouteImport.update({
+  id: '/growth/links/',
+  path: '/growth/links/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminMarketsIdIndexRoute = AdminMarketsIdIndexRouteImport.update({
+  id: '/markets/$id/',
+  path: '/markets/$id/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminMarketsCatalogsIndexRoute =
+  AdminMarketsCatalogsIndexRouteImport.update({
+    id: '/markets/catalogs/',
+    path: '/markets/catalogs/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminMarketsNewIndexRoute = AdminMarketsNewIndexRouteImport.update({
+  id: '/markets/new/',
+  path: '/markets/new/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminMarketsRolloutsIndexRoute =
+  AdminMarketsRolloutsIndexRouteImport.update({
+    id: '/markets/rollouts/',
+    path: '/markets/rollouts/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminOnlineStoreBlogIndexRoute =
+  AdminOnlineStoreBlogIndexRouteImport.update({
+    id: '/online-store/blog/',
+    path: '/online-store/blog/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminOnlineStorePagesIndexRoute =
+  AdminOnlineStorePagesIndexRouteImport.update({
+    id: '/online-store/pages/',
+    path: '/online-store/pages/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminOnlineStorePreferencesIndexRoute =
+  AdminOnlineStorePreferencesIndexRouteImport.update({
+    id: '/online-store/preferences/',
+    path: '/online-store/preferences/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminOnlineStoreSeoIndexRoute =
+  AdminOnlineStoreSeoIndexRouteImport.update({
+    id: '/online-store/seo/',
+    path: '/online-store/seo/',
+    getParentRoute: () => AdminRoute,
+  } as any)
 const AdminOrdersIdIndexRoute = AdminOrdersIdIndexRouteImport.update({
   id: '/orders/$id/',
   path: '/orders/$id/',
@@ -195,6 +625,12 @@ const AdminProductsIdIndexRoute = AdminProductsIdIndexRouteImport.update({
   path: '/products/$id/',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminProductsBulkWriteIndexRoute =
+  AdminProductsBulkWriteIndexRouteImport.update({
+    id: '/products/bulk-write/',
+    path: '/products/bulk-write/',
+    getParentRoute: () => AdminRoute,
+  } as any)
 const AdminProductsCollectionsIndexRoute =
   AdminProductsCollectionsIndexRouteImport.update({
     id: '/products/collections/',
@@ -213,10 +649,724 @@ const AdminProductsCollectionsNewRoute =
     path: '/products/collections/new',
     getParentRoute: () => AdminRoute,
   } as any)
+const AdminProductsGiftCardsIndexRoute =
+  AdminProductsGiftCardsIndexRouteImport.update({
+    id: '/products/gift-cards/',
+    path: '/products/gift-cards/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminProductsPreordersIndexRoute =
+  AdminProductsPreordersIndexRouteImport.update({
+    id: '/products/preorders/',
+    path: '/products/preorders/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSalesChannelsAgenticIndexRoute =
+  AdminSalesChannelsAgenticIndexRouteImport.update({
+    id: '/sales-channels/agentic/',
+    path: '/sales-channels/agentic/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSalesChannelsInboxIndexRoute =
+  AdminSalesChannelsInboxIndexRouteImport.update({
+    id: '/sales-channels/inbox/',
+    path: '/sales-channels/inbox/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSalesChannelsSocialIndexRoute =
+  AdminSalesChannelsSocialIndexRouteImport.update({
+    id: '/sales-channels/social/',
+    path: '/sales-channels/social/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsActivityIndexRoute =
+  AdminSettingsActivityIndexRouteImport.update({
+    id: '/settings/activity/',
+    path: '/settings/activity/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsAiIndexRoute = AdminSettingsAiIndexRouteImport.update({
+  id: '/settings/ai/',
+  path: '/settings/ai/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSettingsAppearanceIndexRoute =
+  AdminSettingsAppearanceIndexRouteImport.update({
+    id: '/settings/appearance/',
+    path: '/settings/appearance/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsApprovalsIndexRoute =
+  AdminSettingsApprovalsIndexRouteImport.update({
+    id: '/settings/approvals/',
+    path: '/settings/approvals/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsBillingIndexRoute =
+  AdminSettingsBillingIndexRouteImport.update({
+    id: '/settings/billing/',
+    path: '/settings/billing/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsCheckoutIndexRoute =
+  AdminSettingsCheckoutIndexRouteImport.update({
+    id: '/settings/checkout/',
+    path: '/settings/checkout/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsCostsIndexRoute = AdminSettingsCostsIndexRouteImport.update({
+  id: '/settings/costs/',
+  path: '/settings/costs/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSettingsCustomDataIndexRoute =
+  AdminSettingsCustomDataIndexRouteImport.update({
+    id: '/settings/custom-data/',
+    path: '/settings/custom-data/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsCustomerAccountsIndexRoute =
+  AdminSettingsCustomerAccountsIndexRouteImport.update({
+    id: '/settings/customer-accounts/',
+    path: '/settings/customer-accounts/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsExpensesIndexRoute =
+  AdminSettingsExpensesIndexRouteImport.update({
+    id: '/settings/expenses/',
+    path: '/settings/expenses/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsLocationsIndexRoute =
+  AdminSettingsLocationsIndexRouteImport.update({
+    id: '/settings/locations/',
+    path: '/settings/locations/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsNotificationsIndexRoute =
+  AdminSettingsNotificationsIndexRouteImport.update({
+    id: '/settings/notifications/',
+    path: '/settings/notifications/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsPaymentsIndexRoute =
+  AdminSettingsPaymentsIndexRouteImport.update({
+    id: '/settings/payments/',
+    path: '/settings/payments/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsPlanIndexRoute = AdminSettingsPlanIndexRouteImport.update({
+  id: '/settings/plan/',
+  path: '/settings/plan/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSettingsPoliciesIndexRoute =
+  AdminSettingsPoliciesIndexRouteImport.update({
+    id: '/settings/policies/',
+    path: '/settings/policies/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsPrivacyIndexRoute =
+  AdminSettingsPrivacyIndexRouteImport.update({
+    id: '/settings/privacy/',
+    path: '/settings/privacy/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsReturnsIndexRoute =
+  AdminSettingsReturnsIndexRouteImport.update({
+    id: '/settings/returns/',
+    path: '/settings/returns/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsShippingIndexRoute =
+  AdminSettingsShippingIndexRouteImport.update({
+    id: '/settings/shipping/',
+    path: '/settings/shipping/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsStaffIndexRoute = AdminSettingsStaffIndexRouteImport.update({
+  id: '/settings/staff/',
+  path: '/settings/staff/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSettingsStoreHealthIndexRoute =
+  AdminSettingsStoreHealthIndexRouteImport.update({
+    id: '/settings/store-health/',
+    path: '/settings/store-health/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsStoreIndexRoute = AdminSettingsStoreIndexRouteImport.update({
+  id: '/settings/store/',
+  path: '/settings/store/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSettingsTaxesIndexRoute = AdminSettingsTaxesIndexRouteImport.update({
+  id: '/settings/taxes/',
+  path: '/settings/taxes/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSettingsTemplatesIndexRoute =
+  AdminSettingsTemplatesIndexRouteImport.update({
+    id: '/settings/templates/',
+    path: '/settings/templates/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminStockInboundShipmentsIndexRoute =
+  AdminStockInboundShipmentsIndexRouteImport.update({
+    id: '/stock/inbound-shipments/',
+    path: '/stock/inbound-shipments/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminStockPurchaseOrdersIndexRoute =
+  AdminStockPurchaseOrdersIndexRouteImport.update({
+    id: '/stock/purchase-orders/',
+    path: '/stock/purchase-orders/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminStockSerialNumbersIndexRoute =
+  AdminStockSerialNumbersIndexRouteImport.update({
+    id: '/stock/serial-numbers/',
+    path: '/stock/serial-numbers/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminStockSuppliersIndexRoute =
+  AdminStockSuppliersIndexRouteImport.update({
+    id: '/stock/suppliers/',
+    path: '/stock/suppliers/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminStockTransfersIndexRoute =
+  AdminStockTransfersIndexRouteImport.update({
+    id: '/stock/transfers/',
+    path: '/stock/transfers/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminAnalyticsReportsQueryIndexRoute =
+  AdminAnalyticsReportsQueryIndexRouteImport.update({
+    id: '/analytics/reports/query/',
+    path: '/analytics/reports/query/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminContentBlogPostsIdIndexRoute =
+  AdminContentBlogPostsIdIndexRouteImport.update({
+    id: '/content/blog-posts/$id/',
+    path: '/content/blog-posts/$id/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminContentBlogPostsBlogsIndexRoute =
+  AdminContentBlogPostsBlogsIndexRouteImport.update({
+    id: '/content/blog-posts/blogs/',
+    path: '/content/blog-posts/blogs/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminContentBlogPostsNewIndexRoute =
+  AdminContentBlogPostsNewIndexRouteImport.update({
+    id: '/content/blog-posts/new/',
+    path: '/content/blog-posts/new/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminContentFilesIdIndexRoute =
+  AdminContentFilesIdIndexRouteImport.update({
+    id: '/content/files/$id/',
+    path: '/content/files/$id/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminContentFilesStorageIndexRoute =
+  AdminContentFilesStorageIndexRouteImport.update({
+    id: '/content/files/storage/',
+    path: '/content/files/storage/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminContentMenusIdIndexRoute =
+  AdminContentMenusIdIndexRouteImport.update({
+    id: '/content/menus/$id/',
+    path: '/content/menus/$id/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminContentMenusRedirectsIndexRoute =
+  AdminContentMenusRedirectsIndexRouteImport.update({
+    id: '/content/menus/redirects/',
+    path: '/content/menus/redirects/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminContentMetaobjectsTypeIndexRoute =
+  AdminContentMetaobjectsTypeIndexRouteImport.update({
+    id: '/content/metaobjects/$type/',
+    path: '/content/metaobjects/$type/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminContentMetaobjectsNewIndexRoute =
+  AdminContentMetaobjectsNewIndexRouteImport.update({
+    id: '/content/metaobjects/new/',
+    path: '/content/metaobjects/new/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminCustomersCompaniesIdIndexRoute =
+  AdminCustomersCompaniesIdIndexRouteImport.update({
+    id: '/customers/companies/$id/',
+    path: '/customers/companies/$id/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminCustomersSegmentsIdIndexRoute =
+  AdminCustomersSegmentsIdIndexRouteImport.update({
+    id: '/customers/segments/$id/',
+    path: '/customers/segments/$id/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminCustomersSegmentsNewIndexRoute =
+  AdminCustomersSegmentsNewIndexRouteImport.update({
+    id: '/customers/segments/new/',
+    path: '/customers/segments/new/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminGrowthAutomationsIdIndexRoute =
+  AdminGrowthAutomationsIdIndexRouteImport.update({
+    id: '/growth/automations/$id/',
+    path: '/growth/automations/$id/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminGrowthCampaignsIdIndexRoute =
+  AdminGrowthCampaignsIdIndexRouteImport.update({
+    id: '/growth/campaigns/$id/',
+    path: '/growth/campaigns/$id/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminGrowthCampaignsNewIndexRoute =
+  AdminGrowthCampaignsNewIndexRouteImport.update({
+    id: '/growth/campaigns/new/',
+    path: '/growth/campaigns/new/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminMarketsCatalogsIdIndexRoute =
+  AdminMarketsCatalogsIdIndexRouteImport.update({
+    id: '/markets/catalogs/$id/',
+    path: '/markets/catalogs/$id/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminMarketsCatalogsNewIndexRoute =
+  AdminMarketsCatalogsNewIndexRouteImport.update({
+    id: '/markets/catalogs/new/',
+    path: '/markets/catalogs/new/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminMarketsRolloutsIdIndexRoute =
+  AdminMarketsRolloutsIdIndexRouteImport.update({
+    id: '/markets/rollouts/$id/',
+    path: '/markets/rollouts/$id/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminMarketsRolloutsNewIndexRoute =
+  AdminMarketsRolloutsNewIndexRouteImport.update({
+    id: '/markets/rollouts/new/',
+    path: '/markets/rollouts/new/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminOnlineStorePagesIdIndexRoute =
+  AdminOnlineStorePagesIdIndexRouteImport.update({
+    id: '/online-store/pages/$id/',
+    path: '/online-store/pages/$id/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminOnlineStorePagesNewIndexRoute =
+  AdminOnlineStorePagesNewIndexRouteImport.update({
+    id: '/online-store/pages/new/',
+    path: '/online-store/pages/new/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminOnlineStoreSeoAssistantIndexRoute =
+  AdminOnlineStoreSeoAssistantIndexRouteImport.update({
+    id: '/online-store/seo/assistant/',
+    path: '/online-store/seo/assistant/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminOnlineStoreThemesImportIndexRoute =
+  AdminOnlineStoreThemesImportIndexRouteImport.update({
+    id: '/online-store/themes/import/',
+    path: '/online-store/themes/import/',
+    getParentRoute: () => AdminRoute,
+  } as any)
 const AdminProductsIdVariantsVariantIdRoute =
   AdminProductsIdVariantsVariantIdRouteImport.update({
     id: '/products/$id/variants/$variantId',
     path: '/products/$id/variants/$variantId',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminProductsGiftCardsIdIndexRoute =
+  AdminProductsGiftCardsIdIndexRouteImport.update({
+    id: '/products/gift-cards/$id/',
+    path: '/products/gift-cards/$id/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminProductsGiftCardsNewIndexRoute =
+  AdminProductsGiftCardsNewIndexRouteImport.update({
+    id: '/products/gift-cards/new/',
+    path: '/products/gift-cards/new/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSalesChannelsAgenticControlsIndexRoute =
+  AdminSalesChannelsAgenticControlsIndexRouteImport.update({
+    id: '/sales-channels/agentic/controls/',
+    path: '/sales-channels/agentic/controls/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSalesChannelsAgenticKnowledgeIndexRoute =
+  AdminSalesChannelsAgenticKnowledgeIndexRouteImport.update({
+    id: '/sales-channels/agentic/knowledge/',
+    path: '/sales-channels/agentic/knowledge/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSalesChannelsAgenticReadinessIndexRoute =
+  AdminSalesChannelsAgenticReadinessIndexRouteImport.update({
+    id: '/sales-channels/agentic/readiness/',
+    path: '/sales-channels/agentic/readiness/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSalesChannelsInboxAgentIndexRoute =
+  AdminSalesChannelsInboxAgentIndexRouteImport.update({
+    id: '/sales-channels/inbox/agent/',
+    path: '/sales-channels/inbox/agent/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSalesChannelsInboxConversationsIndexRoute =
+  AdminSalesChannelsInboxConversationsIndexRouteImport.update({
+    id: '/sales-channels/inbox/conversations/',
+    path: '/sales-channels/inbox/conversations/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSalesChannelsInboxKnowledgeIndexRoute =
+  AdminSalesChannelsInboxKnowledgeIndexRouteImport.update({
+    id: '/sales-channels/inbox/knowledge/',
+    path: '/sales-channels/inbox/knowledge/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSalesChannelsInboxQuickRepliesIndexRoute =
+  AdminSalesChannelsInboxQuickRepliesIndexRouteImport.update({
+    id: '/sales-channels/inbox/quick-replies/',
+    path: '/sales-channels/inbox/quick-replies/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSalesChannelsInboxSettingsIndexRoute =
+  AdminSalesChannelsInboxSettingsIndexRouteImport.update({
+    id: '/sales-channels/inbox/settings/',
+    path: '/sales-channels/inbox/settings/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSalesChannelsSocialChannelIndexRoute =
+  AdminSalesChannelsSocialChannelIndexRouteImport.update({
+    id: '/sales-channels/social/$channel/',
+    path: '/sales-channels/social/$channel/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsBillingPlansIndexRoute =
+  AdminSettingsBillingPlansIndexRouteImport.update({
+    id: '/settings/billing/plans/',
+    path: '/settings/billing/plans/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsBillingProfileIndexRoute =
+  AdminSettingsBillingProfileIndexRouteImport.update({
+    id: '/settings/billing/profile/',
+    path: '/settings/billing/profile/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsBillingUpcomingIndexRoute =
+  AdminSettingsBillingUpcomingIndexRouteImport.update({
+    id: '/settings/billing/upcoming/',
+    path: '/settings/billing/upcoming/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsCustomDataOwnerIndexRoute =
+  AdminSettingsCustomDataOwnerIndexRouteImport.update({
+    id: '/settings/custom-data/$owner/',
+    path: '/settings/custom-data/$owner/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsDomainsIdIndexRoute =
+  AdminSettingsDomainsIdIndexRouteImport.update({
+    id: '/settings/domains/$id/',
+    path: '/settings/domains/$id/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsLocationsIdIndexRoute =
+  AdminSettingsLocationsIdIndexRouteImport.update({
+    id: '/settings/locations/$id/',
+    path: '/settings/locations/$id/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsMcpActivityIndexRoute =
+  AdminSettingsMcpActivityIndexRouteImport.update({
+    id: '/settings/mcp/activity/',
+    path: '/settings/mcp/activity/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsNotificationsMessageIdIndexRoute =
+  AdminSettingsNotificationsMessageIdIndexRouteImport.update({
+    id: '/settings/notifications/$messageId/',
+    path: '/settings/notifications/$messageId/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsNotificationsBrandingIndexRoute =
+  AdminSettingsNotificationsBrandingIndexRouteImport.update({
+    id: '/settings/notifications/branding/',
+    path: '/settings/notifications/branding/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsPaymentsAdvancedIndexRoute =
+  AdminSettingsPaymentsAdvancedIndexRouteImport.update({
+    id: '/settings/payments/advanced/',
+    path: '/settings/payments/advanced/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsPaymentsProvidersIndexRoute =
+  AdminSettingsPaymentsProvidersIndexRouteImport.update({
+    id: '/settings/payments/providers/',
+    path: '/settings/payments/providers/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsPlanChangeIndexRoute =
+  AdminSettingsPlanChangeIndexRouteImport.update({
+    id: '/settings/plan/change/',
+    path: '/settings/plan/change/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsPoliciesTypeIndexRoute =
+  AdminSettingsPoliciesTypeIndexRouteImport.update({
+    id: '/settings/policies/$type/',
+    path: '/settings/policies/$type/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsPrivacyRequestsIndexRoute =
+  AdminSettingsPrivacyRequestsIndexRouteImport.update({
+    id: '/settings/privacy/requests/',
+    path: '/settings/privacy/requests/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsReturnsWarrantyIndexRoute =
+  AdminSettingsReturnsWarrantyIndexRouteImport.update({
+    id: '/settings/returns/warranty/',
+    path: '/settings/returns/warranty/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsShippingPackagesIndexRoute =
+  AdminSettingsShippingPackagesIndexRouteImport.update({
+    id: '/settings/shipping/packages/',
+    path: '/settings/shipping/packages/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsStaffRolesIndexRoute =
+  AdminSettingsStaffRolesIndexRouteImport.update({
+    id: '/settings/staff/roles/',
+    path: '/settings/staff/roles/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsTemplatesKindIndexRoute =
+  AdminSettingsTemplatesKindIndexRouteImport.update({
+    id: '/settings/templates/$kind/',
+    path: '/settings/templates/$kind/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminStockInboundShipmentsIdIndexRoute =
+  AdminStockInboundShipmentsIdIndexRouteImport.update({
+    id: '/stock/inbound-shipments/$id/',
+    path: '/stock/inbound-shipments/$id/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminStockInboundShipmentsNewIndexRoute =
+  AdminStockInboundShipmentsNewIndexRouteImport.update({
+    id: '/stock/inbound-shipments/new/',
+    path: '/stock/inbound-shipments/new/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminStockPurchaseOrdersIdIndexRoute =
+  AdminStockPurchaseOrdersIdIndexRouteImport.update({
+    id: '/stock/purchase-orders/$id/',
+    path: '/stock/purchase-orders/$id/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminStockPurchaseOrdersNewIndexRoute =
+  AdminStockPurchaseOrdersNewIndexRouteImport.update({
+    id: '/stock/purchase-orders/new/',
+    path: '/stock/purchase-orders/new/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminStockSerialNumbersIdIndexRoute =
+  AdminStockSerialNumbersIdIndexRouteImport.update({
+    id: '/stock/serial-numbers/$id/',
+    path: '/stock/serial-numbers/$id/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminStockSuppliersIdIndexRoute =
+  AdminStockSuppliersIdIndexRouteImport.update({
+    id: '/stock/suppliers/$id/',
+    path: '/stock/suppliers/$id/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminStockSuppliersNewIndexRoute =
+  AdminStockSuppliersNewIndexRouteImport.update({
+    id: '/stock/suppliers/new/',
+    path: '/stock/suppliers/new/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminStockTransfersIdIndexRoute =
+  AdminStockTransfersIdIndexRouteImport.update({
+    id: '/stock/transfers/$id/',
+    path: '/stock/transfers/$id/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminStockTransfersNewIndexRoute =
+  AdminStockTransfersNewIndexRouteImport.update({
+    id: '/stock/transfers/new/',
+    path: '/stock/transfers/new/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminContentMetaobjectsTypeIdIndexRoute =
+  AdminContentMetaobjectsTypeIdIndexRouteImport.update({
+    id: '/content/metaobjects/$type/$id/',
+    path: '/content/metaobjects/$type/$id/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminContentMetaobjectsTypeDefinitionIndexRoute =
+  AdminContentMetaobjectsTypeDefinitionIndexRouteImport.update({
+    id: '/content/metaobjects/$type/definition/',
+    path: '/content/metaobjects/$type/definition/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminContentMetaobjectsTypeNewIndexRoute =
+  AdminContentMetaobjectsTypeNewIndexRouteImport.update({
+    id: '/content/metaobjects/$type/new/',
+    path: '/content/metaobjects/$type/new/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminContentMetaobjectsNewBlankIndexRoute =
+  AdminContentMetaobjectsNewBlankIndexRouteImport.update({
+    id: '/content/metaobjects/new/blank/',
+    path: '/content/metaobjects/new/blank/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminOnlineStorePagesIdContentIndexRoute =
+  AdminOnlineStorePagesIdContentIndexRouteImport.update({
+    id: '/online-store/pages/$id/content/',
+    path: '/online-store/pages/$id/content/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminOnlineStoreThemesIdImportIndexRoute =
+  AdminOnlineStoreThemesIdImportIndexRouteImport.update({
+    id: '/online-store/themes/$id/import/',
+    path: '/online-store/themes/$id/import/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminOnlineStoreThemesIdUploadedIndexRoute =
+  AdminOnlineStoreThemesIdUploadedIndexRouteImport.update({
+    id: '/online-store/themes/$id/uploaded/',
+    path: '/online-store/themes/$id/uploaded/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminProductsGiftCardsProductsNewIndexRoute =
+  AdminProductsGiftCardsProductsNewIndexRouteImport.update({
+    id: '/products/gift-cards/products/new/',
+    path: '/products/gift-cards/products/new/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminProductsPreordersCampaignsIdIndexRoute =
+  AdminProductsPreordersCampaignsIdIndexRouteImport.update({
+    id: '/products/preorders/campaigns/$id/',
+    path: '/products/preorders/campaigns/$id/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminProductsPreordersCampaignsNewIndexRoute =
+  AdminProductsPreordersCampaignsNewIndexRouteImport.update({
+    id: '/products/preorders/campaigns/new/',
+    path: '/products/preorders/campaigns/new/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSalesChannelsInboxAgentPracticeIndexRoute =
+  AdminSalesChannelsInboxAgentPracticeIndexRouteImport.update({
+    id: '/sales-channels/inbox/agent/practice/',
+    path: '/sales-channels/inbox/agent/practice/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSalesChannelsSocialChannelAdsIndexRoute =
+  AdminSalesChannelsSocialChannelAdsIndexRouteImport.update({
+    id: '/sales-channels/social/$channel/ads/',
+    path: '/sales-channels/social/$channel/ads/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsNotificationsMessageIdEditIndexRoute =
+  AdminSettingsNotificationsMessageIdEditIndexRouteImport.update({
+    id: '/settings/notifications/$messageId/edit/',
+    path: '/settings/notifications/$messageId/edit/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsPaymentsProvidersIdIndexRoute =
+  AdminSettingsPaymentsProvidersIdIndexRouteImport.update({
+    id: '/settings/payments/providers/$id/',
+    path: '/settings/payments/providers/$id/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsPrivacyRequestsIdIndexRoute =
+  AdminSettingsPrivacyRequestsIdIndexRouteImport.update({
+    id: '/settings/privacy/requests/$id/',
+    path: '/settings/privacy/requests/$id/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsShippingProfilesIdIndexRoute =
+  AdminSettingsShippingProfilesIdIndexRouteImport.update({
+    id: '/settings/shipping/profiles/$id/',
+    path: '/settings/shipping/profiles/$id/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsShippingProfilesNewIndexRoute =
+  AdminSettingsShippingProfilesNewIndexRouteImport.update({
+    id: '/settings/shipping/profiles/new/',
+    path: '/settings/shipping/profiles/new/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsShippingZonesIdIndexRoute =
+  AdminSettingsShippingZonesIdIndexRouteImport.update({
+    id: '/settings/shipping/zones/$id/',
+    path: '/settings/shipping/zones/$id/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsShippingZonesNewIndexRoute =
+  AdminSettingsShippingZonesNewIndexRouteImport.update({
+    id: '/settings/shipping/zones/new/',
+    path: '/settings/shipping/zones/new/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsStaffRolesIdIndexRoute =
+  AdminSettingsStaffRolesIdIndexRouteImport.update({
+    id: '/settings/staff/roles/$id/',
+    path: '/settings/staff/roles/$id/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSettingsStaffRolesNewIndexRoute =
+  AdminSettingsStaffRolesNewIndexRouteImport.update({
+    id: '/settings/staff/roles/new/',
+    path: '/settings/staff/roles/new/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminCustomersCompaniesIdContractsContractIdIndexRoute =
+  AdminCustomersCompaniesIdContractsContractIdIndexRouteImport.update({
+    id: '/customers/companies/$id/contracts/$contractId/',
+    path: '/customers/companies/$id/contracts/$contractId/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminCustomersCompaniesIdContractsNewIndexRoute =
+  AdminCustomersCompaniesIdContractsNewIndexRouteImport.update({
+    id: '/customers/companies/$id/contracts/new/',
+    path: '/customers/companies/$id/contracts/new/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSalesChannelsSocialChannelAdsCampaignsIndexRoute =
+  AdminSalesChannelsSocialChannelAdsCampaignsIndexRouteImport.update({
+    id: '/sales-channels/social/$channel/ads/campaigns/',
+    path: '/sales-channels/social/$channel/ads/campaigns/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSalesChannelsSocialChannelAdsCampaignsCampaignIdIndexRoute =
+  AdminSalesChannelsSocialChannelAdsCampaignsCampaignIdIndexRouteImport.update({
+    id: '/sales-channels/social/$channel/ads/campaigns/$campaignId/',
+    path: '/sales-channels/social/$channel/ads/campaigns/$campaignId/',
     getParentRoute: () => AdminRoute,
   } as any)
 
@@ -229,8 +1379,21 @@ export interface FileRoutesByFullPath {
   '/products/bulk-edit': typeof AdminProductsBulkEditRoute
   '/products/new': typeof AdminProductsNewRoute
   '/stock/inventory': typeof AdminStockInventoryRoute
+  '/account/': typeof AdminAccountIndexRoute
+  '/analytics/': typeof AdminAnalyticsIndexRoute
+  '/apps/': typeof AdminAppsIndexRoute
+  '/content/': typeof AdminContentIndexRoute
+  '/customers/': typeof AdminCustomersIndexRoute
+  '/discounts/': typeof AdminDiscountsIndexRoute
+  '/growth/': typeof AdminGrowthIndexRoute
+  '/markets/': typeof AdminMarketsIndexRoute
+  '/online-store/': typeof AdminOnlineStoreIndexRoute
   '/orders/': typeof AdminOrdersIndexRoute
   '/products/': typeof AdminProductsIndexRoute
+  '/select-store/': typeof AdminSelectStoreIndexRoute
+  '/settings/': typeof AdminSettingsIndexRoute
+  '/stock/': typeof AdminStockIndexRoute
+  '/apps/$pluginId/$': typeof AdminAppsPluginIdSplatRoute
   '/orders/$id/edit': typeof AdminOrdersIdEditRoute
   '/orders/$id/ship': typeof AdminOrdersIdShipRoute
   '/orders/abandoned-checkouts/$id': typeof AdminOrdersAbandonedCheckoutsIdRoute
@@ -245,14 +1408,170 @@ export interface FileRoutesByFullPath {
   '/orders/shipments/weight-disputes': typeof AdminOrdersShipmentsWeightDisputesRoute
   '/products/collections/$id': typeof AdminProductsCollectionsIdRoute
   '/products/collections/new': typeof AdminProductsCollectionsNewRoute
+  '/account/appearance/': typeof AdminAccountAppearanceIndexRoute
+  '/account/language/': typeof AdminAccountLanguageIndexRoute
+  '/account/notifications/': typeof AdminAccountNotificationsIndexRoute
+  '/account/security/': typeof AdminAccountSecurityIndexRoute
+  '/account/sessions/': typeof AdminAccountSessionsIndexRoute
+  '/account/stores/': typeof AdminAccountStoresIndexRoute
+  '/analytics/live/': typeof AdminAnalyticsLiveIndexRoute
+  '/analytics/reports/': typeof AdminAnalyticsReportsIndexRoute
+  '/apps/$pluginId/': typeof AdminAppsPluginIdIndexRoute
+  '/apps/install/': typeof AdminAppsInstallIndexRoute
+  '/apps/store/': typeof AdminAppsStoreIndexRoute
+  '/content/blog-posts/': typeof AdminContentBlogPostsIndexRoute
+  '/content/files/': typeof AdminContentFilesIndexRoute
+  '/content/menus/': typeof AdminContentMenusIndexRoute
+  '/content/metaobjects/': typeof AdminContentMetaobjectsIndexRoute
+  '/customers/$id/': typeof AdminCustomersIdIndexRoute
+  '/customers/bulk-edit/': typeof AdminCustomersBulkEditIndexRoute
+  '/customers/companies/': typeof AdminCustomersCompaniesIndexRoute
+  '/customers/segments/': typeof AdminCustomersSegmentsIndexRoute
+  '/dev/editor/': typeof AdminDevEditorIndexRoute
+  '/discounts/$id/': typeof AdminDiscountsIdIndexRoute
+  '/discounts/new/': typeof AdminDiscountsNewIndexRoute
+  '/growth/attribution/': typeof AdminGrowthAttributionIndexRoute
+  '/growth/automations/': typeof AdminGrowthAutomationsIndexRoute
+  '/growth/autopilot/': typeof AdminGrowthAutopilotIndexRoute
+  '/growth/campaigns/': typeof AdminGrowthCampaignsIndexRoute
+  '/growth/links/': typeof AdminGrowthLinksIndexRoute
+  '/markets/$id/': typeof AdminMarketsIdIndexRoute
+  '/markets/catalogs/': typeof AdminMarketsCatalogsIndexRoute
+  '/markets/new/': typeof AdminMarketsNewIndexRoute
+  '/markets/rollouts/': typeof AdminMarketsRolloutsIndexRoute
+  '/online-store/blog/': typeof AdminOnlineStoreBlogIndexRoute
+  '/online-store/pages/': typeof AdminOnlineStorePagesIndexRoute
+  '/online-store/preferences/': typeof AdminOnlineStorePreferencesIndexRoute
+  '/online-store/seo/': typeof AdminOnlineStoreSeoIndexRoute
   '/orders/$id/': typeof AdminOrdersIdIndexRoute
   '/orders/abandoned-checkouts/': typeof AdminOrdersAbandonedCheckoutsIndexRoute
   '/orders/drafts/': typeof AdminOrdersDraftsIndexRoute
   '/orders/returns/': typeof AdminOrdersReturnsIndexRoute
   '/orders/shipments/': typeof AdminOrdersShipmentsIndexRoute
   '/products/$id/': typeof AdminProductsIdIndexRoute
+  '/products/bulk-write/': typeof AdminProductsBulkWriteIndexRoute
   '/products/collections/': typeof AdminProductsCollectionsIndexRoute
+  '/products/gift-cards/': typeof AdminProductsGiftCardsIndexRoute
+  '/products/preorders/': typeof AdminProductsPreordersIndexRoute
+  '/sales-channels/agentic/': typeof AdminSalesChannelsAgenticIndexRoute
+  '/sales-channels/inbox/': typeof AdminSalesChannelsInboxIndexRoute
+  '/sales-channels/social/': typeof AdminSalesChannelsSocialIndexRoute
+  '/settings/activity/': typeof AdminSettingsActivityIndexRoute
+  '/settings/ai/': typeof AdminSettingsAiIndexRoute
+  '/settings/appearance/': typeof AdminSettingsAppearanceIndexRoute
+  '/settings/approvals/': typeof AdminSettingsApprovalsIndexRoute
+  '/settings/billing/': typeof AdminSettingsBillingIndexRoute
+  '/settings/checkout/': typeof AdminSettingsCheckoutIndexRoute
+  '/settings/costs/': typeof AdminSettingsCostsIndexRoute
+  '/settings/custom-data/': typeof AdminSettingsCustomDataIndexRoute
+  '/settings/customer-accounts/': typeof AdminSettingsCustomerAccountsIndexRoute
+  '/settings/expenses/': typeof AdminSettingsExpensesIndexRoute
+  '/settings/locations/': typeof AdminSettingsLocationsIndexRoute
+  '/settings/notifications/': typeof AdminSettingsNotificationsIndexRoute
+  '/settings/payments/': typeof AdminSettingsPaymentsIndexRoute
+  '/settings/plan/': typeof AdminSettingsPlanIndexRoute
+  '/settings/policies/': typeof AdminSettingsPoliciesIndexRoute
+  '/settings/privacy/': typeof AdminSettingsPrivacyIndexRoute
+  '/settings/returns/': typeof AdminSettingsReturnsIndexRoute
+  '/settings/shipping/': typeof AdminSettingsShippingIndexRoute
+  '/settings/staff/': typeof AdminSettingsStaffIndexRoute
+  '/settings/store-health/': typeof AdminSettingsStoreHealthIndexRoute
+  '/settings/store/': typeof AdminSettingsStoreIndexRoute
+  '/settings/taxes/': typeof AdminSettingsTaxesIndexRoute
+  '/settings/templates/': typeof AdminSettingsTemplatesIndexRoute
+  '/stock/inbound-shipments/': typeof AdminStockInboundShipmentsIndexRoute
+  '/stock/purchase-orders/': typeof AdminStockPurchaseOrdersIndexRoute
+  '/stock/serial-numbers/': typeof AdminStockSerialNumbersIndexRoute
+  '/stock/suppliers/': typeof AdminStockSuppliersIndexRoute
+  '/stock/transfers/': typeof AdminStockTransfersIndexRoute
   '/products/$id/variants/$variantId': typeof AdminProductsIdVariantsVariantIdRoute
+  '/analytics/reports/query/': typeof AdminAnalyticsReportsQueryIndexRoute
+  '/content/blog-posts/$id/': typeof AdminContentBlogPostsIdIndexRoute
+  '/content/blog-posts/blogs/': typeof AdminContentBlogPostsBlogsIndexRoute
+  '/content/blog-posts/new/': typeof AdminContentBlogPostsNewIndexRoute
+  '/content/files/$id/': typeof AdminContentFilesIdIndexRoute
+  '/content/files/storage/': typeof AdminContentFilesStorageIndexRoute
+  '/content/menus/$id/': typeof AdminContentMenusIdIndexRoute
+  '/content/menus/redirects/': typeof AdminContentMenusRedirectsIndexRoute
+  '/content/metaobjects/$type/': typeof AdminContentMetaobjectsTypeIndexRoute
+  '/content/metaobjects/new/': typeof AdminContentMetaobjectsNewIndexRoute
+  '/customers/companies/$id/': typeof AdminCustomersCompaniesIdIndexRoute
+  '/customers/segments/$id/': typeof AdminCustomersSegmentsIdIndexRoute
+  '/customers/segments/new/': typeof AdminCustomersSegmentsNewIndexRoute
+  '/growth/automations/$id/': typeof AdminGrowthAutomationsIdIndexRoute
+  '/growth/campaigns/$id/': typeof AdminGrowthCampaignsIdIndexRoute
+  '/growth/campaigns/new/': typeof AdminGrowthCampaignsNewIndexRoute
+  '/markets/catalogs/$id/': typeof AdminMarketsCatalogsIdIndexRoute
+  '/markets/catalogs/new/': typeof AdminMarketsCatalogsNewIndexRoute
+  '/markets/rollouts/$id/': typeof AdminMarketsRolloutsIdIndexRoute
+  '/markets/rollouts/new/': typeof AdminMarketsRolloutsNewIndexRoute
+  '/online-store/pages/$id/': typeof AdminOnlineStorePagesIdIndexRoute
+  '/online-store/pages/new/': typeof AdminOnlineStorePagesNewIndexRoute
+  '/online-store/seo/assistant/': typeof AdminOnlineStoreSeoAssistantIndexRoute
+  '/online-store/themes/import/': typeof AdminOnlineStoreThemesImportIndexRoute
+  '/products/gift-cards/$id/': typeof AdminProductsGiftCardsIdIndexRoute
+  '/products/gift-cards/new/': typeof AdminProductsGiftCardsNewIndexRoute
+  '/sales-channels/agentic/controls/': typeof AdminSalesChannelsAgenticControlsIndexRoute
+  '/sales-channels/agentic/knowledge/': typeof AdminSalesChannelsAgenticKnowledgeIndexRoute
+  '/sales-channels/agentic/readiness/': typeof AdminSalesChannelsAgenticReadinessIndexRoute
+  '/sales-channels/inbox/agent/': typeof AdminSalesChannelsInboxAgentIndexRoute
+  '/sales-channels/inbox/conversations/': typeof AdminSalesChannelsInboxConversationsIndexRoute
+  '/sales-channels/inbox/knowledge/': typeof AdminSalesChannelsInboxKnowledgeIndexRoute
+  '/sales-channels/inbox/quick-replies/': typeof AdminSalesChannelsInboxQuickRepliesIndexRoute
+  '/sales-channels/inbox/settings/': typeof AdminSalesChannelsInboxSettingsIndexRoute
+  '/sales-channels/social/$channel/': typeof AdminSalesChannelsSocialChannelIndexRoute
+  '/settings/billing/plans/': typeof AdminSettingsBillingPlansIndexRoute
+  '/settings/billing/profile/': typeof AdminSettingsBillingProfileIndexRoute
+  '/settings/billing/upcoming/': typeof AdminSettingsBillingUpcomingIndexRoute
+  '/settings/custom-data/$owner/': typeof AdminSettingsCustomDataOwnerIndexRoute
+  '/settings/domains/$id/': typeof AdminSettingsDomainsIdIndexRoute
+  '/settings/locations/$id/': typeof AdminSettingsLocationsIdIndexRoute
+  '/settings/mcp/activity/': typeof AdminSettingsMcpActivityIndexRoute
+  '/settings/notifications/$messageId/': typeof AdminSettingsNotificationsMessageIdIndexRoute
+  '/settings/notifications/branding/': typeof AdminSettingsNotificationsBrandingIndexRoute
+  '/settings/payments/advanced/': typeof AdminSettingsPaymentsAdvancedIndexRoute
+  '/settings/payments/providers/': typeof AdminSettingsPaymentsProvidersIndexRoute
+  '/settings/plan/change/': typeof AdminSettingsPlanChangeIndexRoute
+  '/settings/policies/$type/': typeof AdminSettingsPoliciesTypeIndexRoute
+  '/settings/privacy/requests/': typeof AdminSettingsPrivacyRequestsIndexRoute
+  '/settings/returns/warranty/': typeof AdminSettingsReturnsWarrantyIndexRoute
+  '/settings/shipping/packages/': typeof AdminSettingsShippingPackagesIndexRoute
+  '/settings/staff/roles/': typeof AdminSettingsStaffRolesIndexRoute
+  '/settings/templates/$kind/': typeof AdminSettingsTemplatesKindIndexRoute
+  '/stock/inbound-shipments/$id/': typeof AdminStockInboundShipmentsIdIndexRoute
+  '/stock/inbound-shipments/new/': typeof AdminStockInboundShipmentsNewIndexRoute
+  '/stock/purchase-orders/$id/': typeof AdminStockPurchaseOrdersIdIndexRoute
+  '/stock/purchase-orders/new/': typeof AdminStockPurchaseOrdersNewIndexRoute
+  '/stock/serial-numbers/$id/': typeof AdminStockSerialNumbersIdIndexRoute
+  '/stock/suppliers/$id/': typeof AdminStockSuppliersIdIndexRoute
+  '/stock/suppliers/new/': typeof AdminStockSuppliersNewIndexRoute
+  '/stock/transfers/$id/': typeof AdminStockTransfersIdIndexRoute
+  '/stock/transfers/new/': typeof AdminStockTransfersNewIndexRoute
+  '/content/metaobjects/$type/$id/': typeof AdminContentMetaobjectsTypeIdIndexRoute
+  '/content/metaobjects/$type/definition/': typeof AdminContentMetaobjectsTypeDefinitionIndexRoute
+  '/content/metaobjects/$type/new/': typeof AdminContentMetaobjectsTypeNewIndexRoute
+  '/content/metaobjects/new/blank/': typeof AdminContentMetaobjectsNewBlankIndexRoute
+  '/online-store/pages/$id/content/': typeof AdminOnlineStorePagesIdContentIndexRoute
+  '/online-store/themes/$id/import/': typeof AdminOnlineStoreThemesIdImportIndexRoute
+  '/online-store/themes/$id/uploaded/': typeof AdminOnlineStoreThemesIdUploadedIndexRoute
+  '/products/gift-cards/products/new/': typeof AdminProductsGiftCardsProductsNewIndexRoute
+  '/products/preorders/campaigns/$id/': typeof AdminProductsPreordersCampaignsIdIndexRoute
+  '/products/preorders/campaigns/new/': typeof AdminProductsPreordersCampaignsNewIndexRoute
+  '/sales-channels/inbox/agent/practice/': typeof AdminSalesChannelsInboxAgentPracticeIndexRoute
+  '/sales-channels/social/$channel/ads/': typeof AdminSalesChannelsSocialChannelAdsIndexRoute
+  '/settings/notifications/$messageId/edit/': typeof AdminSettingsNotificationsMessageIdEditIndexRoute
+  '/settings/payments/providers/$id/': typeof AdminSettingsPaymentsProvidersIdIndexRoute
+  '/settings/privacy/requests/$id/': typeof AdminSettingsPrivacyRequestsIdIndexRoute
+  '/settings/shipping/profiles/$id/': typeof AdminSettingsShippingProfilesIdIndexRoute
+  '/settings/shipping/profiles/new/': typeof AdminSettingsShippingProfilesNewIndexRoute
+  '/settings/shipping/zones/$id/': typeof AdminSettingsShippingZonesIdIndexRoute
+  '/settings/shipping/zones/new/': typeof AdminSettingsShippingZonesNewIndexRoute
+  '/settings/staff/roles/$id/': typeof AdminSettingsStaffRolesIdIndexRoute
+  '/settings/staff/roles/new/': typeof AdminSettingsStaffRolesNewIndexRoute
+  '/customers/companies/$id/contracts/$contractId/': typeof AdminCustomersCompaniesIdContractsContractIdIndexRoute
+  '/customers/companies/$id/contracts/new/': typeof AdminCustomersCompaniesIdContractsNewIndexRoute
+  '/sales-channels/social/$channel/ads/campaigns/': typeof AdminSalesChannelsSocialChannelAdsCampaignsIndexRoute
+  '/sales-channels/social/$channel/ads/campaigns/$campaignId/': typeof AdminSalesChannelsSocialChannelAdsCampaignsCampaignIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -263,8 +1582,21 @@ export interface FileRoutesByTo {
   '/products/bulk-edit': typeof AdminProductsBulkEditRoute
   '/products/new': typeof AdminProductsNewRoute
   '/stock/inventory': typeof AdminStockInventoryRoute
+  '/account': typeof AdminAccountIndexRoute
+  '/analytics': typeof AdminAnalyticsIndexRoute
+  '/apps': typeof AdminAppsIndexRoute
+  '/content': typeof AdminContentIndexRoute
+  '/customers': typeof AdminCustomersIndexRoute
+  '/discounts': typeof AdminDiscountsIndexRoute
+  '/growth': typeof AdminGrowthIndexRoute
+  '/markets': typeof AdminMarketsIndexRoute
+  '/online-store': typeof AdminOnlineStoreIndexRoute
   '/orders': typeof AdminOrdersIndexRoute
   '/products': typeof AdminProductsIndexRoute
+  '/select-store': typeof AdminSelectStoreIndexRoute
+  '/settings': typeof AdminSettingsIndexRoute
+  '/stock': typeof AdminStockIndexRoute
+  '/apps/$pluginId/$': typeof AdminAppsPluginIdSplatRoute
   '/orders/$id/edit': typeof AdminOrdersIdEditRoute
   '/orders/$id/ship': typeof AdminOrdersIdShipRoute
   '/orders/abandoned-checkouts/$id': typeof AdminOrdersAbandonedCheckoutsIdRoute
@@ -279,14 +1611,170 @@ export interface FileRoutesByTo {
   '/orders/shipments/weight-disputes': typeof AdminOrdersShipmentsWeightDisputesRoute
   '/products/collections/$id': typeof AdminProductsCollectionsIdRoute
   '/products/collections/new': typeof AdminProductsCollectionsNewRoute
+  '/account/appearance': typeof AdminAccountAppearanceIndexRoute
+  '/account/language': typeof AdminAccountLanguageIndexRoute
+  '/account/notifications': typeof AdminAccountNotificationsIndexRoute
+  '/account/security': typeof AdminAccountSecurityIndexRoute
+  '/account/sessions': typeof AdminAccountSessionsIndexRoute
+  '/account/stores': typeof AdminAccountStoresIndexRoute
+  '/analytics/live': typeof AdminAnalyticsLiveIndexRoute
+  '/analytics/reports': typeof AdminAnalyticsReportsIndexRoute
+  '/apps/$pluginId': typeof AdminAppsPluginIdIndexRoute
+  '/apps/install': typeof AdminAppsInstallIndexRoute
+  '/apps/store': typeof AdminAppsStoreIndexRoute
+  '/content/blog-posts': typeof AdminContentBlogPostsIndexRoute
+  '/content/files': typeof AdminContentFilesIndexRoute
+  '/content/menus': typeof AdminContentMenusIndexRoute
+  '/content/metaobjects': typeof AdminContentMetaobjectsIndexRoute
+  '/customers/$id': typeof AdminCustomersIdIndexRoute
+  '/customers/bulk-edit': typeof AdminCustomersBulkEditIndexRoute
+  '/customers/companies': typeof AdminCustomersCompaniesIndexRoute
+  '/customers/segments': typeof AdminCustomersSegmentsIndexRoute
+  '/dev/editor': typeof AdminDevEditorIndexRoute
+  '/discounts/$id': typeof AdminDiscountsIdIndexRoute
+  '/discounts/new': typeof AdminDiscountsNewIndexRoute
+  '/growth/attribution': typeof AdminGrowthAttributionIndexRoute
+  '/growth/automations': typeof AdminGrowthAutomationsIndexRoute
+  '/growth/autopilot': typeof AdminGrowthAutopilotIndexRoute
+  '/growth/campaigns': typeof AdminGrowthCampaignsIndexRoute
+  '/growth/links': typeof AdminGrowthLinksIndexRoute
+  '/markets/$id': typeof AdminMarketsIdIndexRoute
+  '/markets/catalogs': typeof AdminMarketsCatalogsIndexRoute
+  '/markets/new': typeof AdminMarketsNewIndexRoute
+  '/markets/rollouts': typeof AdminMarketsRolloutsIndexRoute
+  '/online-store/blog': typeof AdminOnlineStoreBlogIndexRoute
+  '/online-store/pages': typeof AdminOnlineStorePagesIndexRoute
+  '/online-store/preferences': typeof AdminOnlineStorePreferencesIndexRoute
+  '/online-store/seo': typeof AdminOnlineStoreSeoIndexRoute
   '/orders/$id': typeof AdminOrdersIdIndexRoute
   '/orders/abandoned-checkouts': typeof AdminOrdersAbandonedCheckoutsIndexRoute
   '/orders/drafts': typeof AdminOrdersDraftsIndexRoute
   '/orders/returns': typeof AdminOrdersReturnsIndexRoute
   '/orders/shipments': typeof AdminOrdersShipmentsIndexRoute
   '/products/$id': typeof AdminProductsIdIndexRoute
+  '/products/bulk-write': typeof AdminProductsBulkWriteIndexRoute
   '/products/collections': typeof AdminProductsCollectionsIndexRoute
+  '/products/gift-cards': typeof AdminProductsGiftCardsIndexRoute
+  '/products/preorders': typeof AdminProductsPreordersIndexRoute
+  '/sales-channels/agentic': typeof AdminSalesChannelsAgenticIndexRoute
+  '/sales-channels/inbox': typeof AdminSalesChannelsInboxIndexRoute
+  '/sales-channels/social': typeof AdminSalesChannelsSocialIndexRoute
+  '/settings/activity': typeof AdminSettingsActivityIndexRoute
+  '/settings/ai': typeof AdminSettingsAiIndexRoute
+  '/settings/appearance': typeof AdminSettingsAppearanceIndexRoute
+  '/settings/approvals': typeof AdminSettingsApprovalsIndexRoute
+  '/settings/billing': typeof AdminSettingsBillingIndexRoute
+  '/settings/checkout': typeof AdminSettingsCheckoutIndexRoute
+  '/settings/costs': typeof AdminSettingsCostsIndexRoute
+  '/settings/custom-data': typeof AdminSettingsCustomDataIndexRoute
+  '/settings/customer-accounts': typeof AdminSettingsCustomerAccountsIndexRoute
+  '/settings/expenses': typeof AdminSettingsExpensesIndexRoute
+  '/settings/locations': typeof AdminSettingsLocationsIndexRoute
+  '/settings/notifications': typeof AdminSettingsNotificationsIndexRoute
+  '/settings/payments': typeof AdminSettingsPaymentsIndexRoute
+  '/settings/plan': typeof AdminSettingsPlanIndexRoute
+  '/settings/policies': typeof AdminSettingsPoliciesIndexRoute
+  '/settings/privacy': typeof AdminSettingsPrivacyIndexRoute
+  '/settings/returns': typeof AdminSettingsReturnsIndexRoute
+  '/settings/shipping': typeof AdminSettingsShippingIndexRoute
+  '/settings/staff': typeof AdminSettingsStaffIndexRoute
+  '/settings/store-health': typeof AdminSettingsStoreHealthIndexRoute
+  '/settings/store': typeof AdminSettingsStoreIndexRoute
+  '/settings/taxes': typeof AdminSettingsTaxesIndexRoute
+  '/settings/templates': typeof AdminSettingsTemplatesIndexRoute
+  '/stock/inbound-shipments': typeof AdminStockInboundShipmentsIndexRoute
+  '/stock/purchase-orders': typeof AdminStockPurchaseOrdersIndexRoute
+  '/stock/serial-numbers': typeof AdminStockSerialNumbersIndexRoute
+  '/stock/suppliers': typeof AdminStockSuppliersIndexRoute
+  '/stock/transfers': typeof AdminStockTransfersIndexRoute
   '/products/$id/variants/$variantId': typeof AdminProductsIdVariantsVariantIdRoute
+  '/analytics/reports/query': typeof AdminAnalyticsReportsQueryIndexRoute
+  '/content/blog-posts/$id': typeof AdminContentBlogPostsIdIndexRoute
+  '/content/blog-posts/blogs': typeof AdminContentBlogPostsBlogsIndexRoute
+  '/content/blog-posts/new': typeof AdminContentBlogPostsNewIndexRoute
+  '/content/files/$id': typeof AdminContentFilesIdIndexRoute
+  '/content/files/storage': typeof AdminContentFilesStorageIndexRoute
+  '/content/menus/$id': typeof AdminContentMenusIdIndexRoute
+  '/content/menus/redirects': typeof AdminContentMenusRedirectsIndexRoute
+  '/content/metaobjects/$type': typeof AdminContentMetaobjectsTypeIndexRoute
+  '/content/metaobjects/new': typeof AdminContentMetaobjectsNewIndexRoute
+  '/customers/companies/$id': typeof AdminCustomersCompaniesIdIndexRoute
+  '/customers/segments/$id': typeof AdminCustomersSegmentsIdIndexRoute
+  '/customers/segments/new': typeof AdminCustomersSegmentsNewIndexRoute
+  '/growth/automations/$id': typeof AdminGrowthAutomationsIdIndexRoute
+  '/growth/campaigns/$id': typeof AdminGrowthCampaignsIdIndexRoute
+  '/growth/campaigns/new': typeof AdminGrowthCampaignsNewIndexRoute
+  '/markets/catalogs/$id': typeof AdminMarketsCatalogsIdIndexRoute
+  '/markets/catalogs/new': typeof AdminMarketsCatalogsNewIndexRoute
+  '/markets/rollouts/$id': typeof AdminMarketsRolloutsIdIndexRoute
+  '/markets/rollouts/new': typeof AdminMarketsRolloutsNewIndexRoute
+  '/online-store/pages/$id': typeof AdminOnlineStorePagesIdIndexRoute
+  '/online-store/pages/new': typeof AdminOnlineStorePagesNewIndexRoute
+  '/online-store/seo/assistant': typeof AdminOnlineStoreSeoAssistantIndexRoute
+  '/online-store/themes/import': typeof AdminOnlineStoreThemesImportIndexRoute
+  '/products/gift-cards/$id': typeof AdminProductsGiftCardsIdIndexRoute
+  '/products/gift-cards/new': typeof AdminProductsGiftCardsNewIndexRoute
+  '/sales-channels/agentic/controls': typeof AdminSalesChannelsAgenticControlsIndexRoute
+  '/sales-channels/agentic/knowledge': typeof AdminSalesChannelsAgenticKnowledgeIndexRoute
+  '/sales-channels/agentic/readiness': typeof AdminSalesChannelsAgenticReadinessIndexRoute
+  '/sales-channels/inbox/agent': typeof AdminSalesChannelsInboxAgentIndexRoute
+  '/sales-channels/inbox/conversations': typeof AdminSalesChannelsInboxConversationsIndexRoute
+  '/sales-channels/inbox/knowledge': typeof AdminSalesChannelsInboxKnowledgeIndexRoute
+  '/sales-channels/inbox/quick-replies': typeof AdminSalesChannelsInboxQuickRepliesIndexRoute
+  '/sales-channels/inbox/settings': typeof AdminSalesChannelsInboxSettingsIndexRoute
+  '/sales-channels/social/$channel': typeof AdminSalesChannelsSocialChannelIndexRoute
+  '/settings/billing/plans': typeof AdminSettingsBillingPlansIndexRoute
+  '/settings/billing/profile': typeof AdminSettingsBillingProfileIndexRoute
+  '/settings/billing/upcoming': typeof AdminSettingsBillingUpcomingIndexRoute
+  '/settings/custom-data/$owner': typeof AdminSettingsCustomDataOwnerIndexRoute
+  '/settings/domains/$id': typeof AdminSettingsDomainsIdIndexRoute
+  '/settings/locations/$id': typeof AdminSettingsLocationsIdIndexRoute
+  '/settings/mcp/activity': typeof AdminSettingsMcpActivityIndexRoute
+  '/settings/notifications/$messageId': typeof AdminSettingsNotificationsMessageIdIndexRoute
+  '/settings/notifications/branding': typeof AdminSettingsNotificationsBrandingIndexRoute
+  '/settings/payments/advanced': typeof AdminSettingsPaymentsAdvancedIndexRoute
+  '/settings/payments/providers': typeof AdminSettingsPaymentsProvidersIndexRoute
+  '/settings/plan/change': typeof AdminSettingsPlanChangeIndexRoute
+  '/settings/policies/$type': typeof AdminSettingsPoliciesTypeIndexRoute
+  '/settings/privacy/requests': typeof AdminSettingsPrivacyRequestsIndexRoute
+  '/settings/returns/warranty': typeof AdminSettingsReturnsWarrantyIndexRoute
+  '/settings/shipping/packages': typeof AdminSettingsShippingPackagesIndexRoute
+  '/settings/staff/roles': typeof AdminSettingsStaffRolesIndexRoute
+  '/settings/templates/$kind': typeof AdminSettingsTemplatesKindIndexRoute
+  '/stock/inbound-shipments/$id': typeof AdminStockInboundShipmentsIdIndexRoute
+  '/stock/inbound-shipments/new': typeof AdminStockInboundShipmentsNewIndexRoute
+  '/stock/purchase-orders/$id': typeof AdminStockPurchaseOrdersIdIndexRoute
+  '/stock/purchase-orders/new': typeof AdminStockPurchaseOrdersNewIndexRoute
+  '/stock/serial-numbers/$id': typeof AdminStockSerialNumbersIdIndexRoute
+  '/stock/suppliers/$id': typeof AdminStockSuppliersIdIndexRoute
+  '/stock/suppliers/new': typeof AdminStockSuppliersNewIndexRoute
+  '/stock/transfers/$id': typeof AdminStockTransfersIdIndexRoute
+  '/stock/transfers/new': typeof AdminStockTransfersNewIndexRoute
+  '/content/metaobjects/$type/$id': typeof AdminContentMetaobjectsTypeIdIndexRoute
+  '/content/metaobjects/$type/definition': typeof AdminContentMetaobjectsTypeDefinitionIndexRoute
+  '/content/metaobjects/$type/new': typeof AdminContentMetaobjectsTypeNewIndexRoute
+  '/content/metaobjects/new/blank': typeof AdminContentMetaobjectsNewBlankIndexRoute
+  '/online-store/pages/$id/content': typeof AdminOnlineStorePagesIdContentIndexRoute
+  '/online-store/themes/$id/import': typeof AdminOnlineStoreThemesIdImportIndexRoute
+  '/online-store/themes/$id/uploaded': typeof AdminOnlineStoreThemesIdUploadedIndexRoute
+  '/products/gift-cards/products/new': typeof AdminProductsGiftCardsProductsNewIndexRoute
+  '/products/preorders/campaigns/$id': typeof AdminProductsPreordersCampaignsIdIndexRoute
+  '/products/preorders/campaigns/new': typeof AdminProductsPreordersCampaignsNewIndexRoute
+  '/sales-channels/inbox/agent/practice': typeof AdminSalesChannelsInboxAgentPracticeIndexRoute
+  '/sales-channels/social/$channel/ads': typeof AdminSalesChannelsSocialChannelAdsIndexRoute
+  '/settings/notifications/$messageId/edit': typeof AdminSettingsNotificationsMessageIdEditIndexRoute
+  '/settings/payments/providers/$id': typeof AdminSettingsPaymentsProvidersIdIndexRoute
+  '/settings/privacy/requests/$id': typeof AdminSettingsPrivacyRequestsIdIndexRoute
+  '/settings/shipping/profiles/$id': typeof AdminSettingsShippingProfilesIdIndexRoute
+  '/settings/shipping/profiles/new': typeof AdminSettingsShippingProfilesNewIndexRoute
+  '/settings/shipping/zones/$id': typeof AdminSettingsShippingZonesIdIndexRoute
+  '/settings/shipping/zones/new': typeof AdminSettingsShippingZonesNewIndexRoute
+  '/settings/staff/roles/$id': typeof AdminSettingsStaffRolesIdIndexRoute
+  '/settings/staff/roles/new': typeof AdminSettingsStaffRolesNewIndexRoute
+  '/customers/companies/$id/contracts/$contractId': typeof AdminCustomersCompaniesIdContractsContractIdIndexRoute
+  '/customers/companies/$id/contracts/new': typeof AdminCustomersCompaniesIdContractsNewIndexRoute
+  '/sales-channels/social/$channel/ads/campaigns': typeof AdminSalesChannelsSocialChannelAdsCampaignsIndexRoute
+  '/sales-channels/social/$channel/ads/campaigns/$campaignId': typeof AdminSalesChannelsSocialChannelAdsCampaignsCampaignIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -299,8 +1787,21 @@ export interface FileRoutesById {
   '/_admin/products/bulk-edit': typeof AdminProductsBulkEditRoute
   '/_admin/products/new': typeof AdminProductsNewRoute
   '/_admin/stock/inventory': typeof AdminStockInventoryRoute
+  '/_admin/account/': typeof AdminAccountIndexRoute
+  '/_admin/analytics/': typeof AdminAnalyticsIndexRoute
+  '/_admin/apps/': typeof AdminAppsIndexRoute
+  '/_admin/content/': typeof AdminContentIndexRoute
+  '/_admin/customers/': typeof AdminCustomersIndexRoute
+  '/_admin/discounts/': typeof AdminDiscountsIndexRoute
+  '/_admin/growth/': typeof AdminGrowthIndexRoute
+  '/_admin/markets/': typeof AdminMarketsIndexRoute
+  '/_admin/online-store/': typeof AdminOnlineStoreIndexRoute
   '/_admin/orders/': typeof AdminOrdersIndexRoute
   '/_admin/products/': typeof AdminProductsIndexRoute
+  '/_admin/select-store/': typeof AdminSelectStoreIndexRoute
+  '/_admin/settings/': typeof AdminSettingsIndexRoute
+  '/_admin/stock/': typeof AdminStockIndexRoute
+  '/_admin/apps/$pluginId/$': typeof AdminAppsPluginIdSplatRoute
   '/_admin/orders/$id/edit': typeof AdminOrdersIdEditRoute
   '/_admin/orders/$id/ship': typeof AdminOrdersIdShipRoute
   '/_admin/orders/abandoned-checkouts/$id': typeof AdminOrdersAbandonedCheckoutsIdRoute
@@ -315,14 +1816,170 @@ export interface FileRoutesById {
   '/_admin/orders/shipments/weight-disputes': typeof AdminOrdersShipmentsWeightDisputesRoute
   '/_admin/products/collections/$id': typeof AdminProductsCollectionsIdRoute
   '/_admin/products/collections/new': typeof AdminProductsCollectionsNewRoute
+  '/_admin/account/appearance/': typeof AdminAccountAppearanceIndexRoute
+  '/_admin/account/language/': typeof AdminAccountLanguageIndexRoute
+  '/_admin/account/notifications/': typeof AdminAccountNotificationsIndexRoute
+  '/_admin/account/security/': typeof AdminAccountSecurityIndexRoute
+  '/_admin/account/sessions/': typeof AdminAccountSessionsIndexRoute
+  '/_admin/account/stores/': typeof AdminAccountStoresIndexRoute
+  '/_admin/analytics/live/': typeof AdminAnalyticsLiveIndexRoute
+  '/_admin/analytics/reports/': typeof AdminAnalyticsReportsIndexRoute
+  '/_admin/apps/$pluginId/': typeof AdminAppsPluginIdIndexRoute
+  '/_admin/apps/install/': typeof AdminAppsInstallIndexRoute
+  '/_admin/apps/store/': typeof AdminAppsStoreIndexRoute
+  '/_admin/content/blog-posts/': typeof AdminContentBlogPostsIndexRoute
+  '/_admin/content/files/': typeof AdminContentFilesIndexRoute
+  '/_admin/content/menus/': typeof AdminContentMenusIndexRoute
+  '/_admin/content/metaobjects/': typeof AdminContentMetaobjectsIndexRoute
+  '/_admin/customers/$id/': typeof AdminCustomersIdIndexRoute
+  '/_admin/customers/bulk-edit/': typeof AdminCustomersBulkEditIndexRoute
+  '/_admin/customers/companies/': typeof AdminCustomersCompaniesIndexRoute
+  '/_admin/customers/segments/': typeof AdminCustomersSegmentsIndexRoute
+  '/_admin/dev/editor/': typeof AdminDevEditorIndexRoute
+  '/_admin/discounts/$id/': typeof AdminDiscountsIdIndexRoute
+  '/_admin/discounts/new/': typeof AdminDiscountsNewIndexRoute
+  '/_admin/growth/attribution/': typeof AdminGrowthAttributionIndexRoute
+  '/_admin/growth/automations/': typeof AdminGrowthAutomationsIndexRoute
+  '/_admin/growth/autopilot/': typeof AdminGrowthAutopilotIndexRoute
+  '/_admin/growth/campaigns/': typeof AdminGrowthCampaignsIndexRoute
+  '/_admin/growth/links/': typeof AdminGrowthLinksIndexRoute
+  '/_admin/markets/$id/': typeof AdminMarketsIdIndexRoute
+  '/_admin/markets/catalogs/': typeof AdminMarketsCatalogsIndexRoute
+  '/_admin/markets/new/': typeof AdminMarketsNewIndexRoute
+  '/_admin/markets/rollouts/': typeof AdminMarketsRolloutsIndexRoute
+  '/_admin/online-store/blog/': typeof AdminOnlineStoreBlogIndexRoute
+  '/_admin/online-store/pages/': typeof AdminOnlineStorePagesIndexRoute
+  '/_admin/online-store/preferences/': typeof AdminOnlineStorePreferencesIndexRoute
+  '/_admin/online-store/seo/': typeof AdminOnlineStoreSeoIndexRoute
   '/_admin/orders/$id/': typeof AdminOrdersIdIndexRoute
   '/_admin/orders/abandoned-checkouts/': typeof AdminOrdersAbandonedCheckoutsIndexRoute
   '/_admin/orders/drafts/': typeof AdminOrdersDraftsIndexRoute
   '/_admin/orders/returns/': typeof AdminOrdersReturnsIndexRoute
   '/_admin/orders/shipments/': typeof AdminOrdersShipmentsIndexRoute
   '/_admin/products/$id/': typeof AdminProductsIdIndexRoute
+  '/_admin/products/bulk-write/': typeof AdminProductsBulkWriteIndexRoute
   '/_admin/products/collections/': typeof AdminProductsCollectionsIndexRoute
+  '/_admin/products/gift-cards/': typeof AdminProductsGiftCardsIndexRoute
+  '/_admin/products/preorders/': typeof AdminProductsPreordersIndexRoute
+  '/_admin/sales-channels/agentic/': typeof AdminSalesChannelsAgenticIndexRoute
+  '/_admin/sales-channels/inbox/': typeof AdminSalesChannelsInboxIndexRoute
+  '/_admin/sales-channels/social/': typeof AdminSalesChannelsSocialIndexRoute
+  '/_admin/settings/activity/': typeof AdminSettingsActivityIndexRoute
+  '/_admin/settings/ai/': typeof AdminSettingsAiIndexRoute
+  '/_admin/settings/appearance/': typeof AdminSettingsAppearanceIndexRoute
+  '/_admin/settings/approvals/': typeof AdminSettingsApprovalsIndexRoute
+  '/_admin/settings/billing/': typeof AdminSettingsBillingIndexRoute
+  '/_admin/settings/checkout/': typeof AdminSettingsCheckoutIndexRoute
+  '/_admin/settings/costs/': typeof AdminSettingsCostsIndexRoute
+  '/_admin/settings/custom-data/': typeof AdminSettingsCustomDataIndexRoute
+  '/_admin/settings/customer-accounts/': typeof AdminSettingsCustomerAccountsIndexRoute
+  '/_admin/settings/expenses/': typeof AdminSettingsExpensesIndexRoute
+  '/_admin/settings/locations/': typeof AdminSettingsLocationsIndexRoute
+  '/_admin/settings/notifications/': typeof AdminSettingsNotificationsIndexRoute
+  '/_admin/settings/payments/': typeof AdminSettingsPaymentsIndexRoute
+  '/_admin/settings/plan/': typeof AdminSettingsPlanIndexRoute
+  '/_admin/settings/policies/': typeof AdminSettingsPoliciesIndexRoute
+  '/_admin/settings/privacy/': typeof AdminSettingsPrivacyIndexRoute
+  '/_admin/settings/returns/': typeof AdminSettingsReturnsIndexRoute
+  '/_admin/settings/shipping/': typeof AdminSettingsShippingIndexRoute
+  '/_admin/settings/staff/': typeof AdminSettingsStaffIndexRoute
+  '/_admin/settings/store-health/': typeof AdminSettingsStoreHealthIndexRoute
+  '/_admin/settings/store/': typeof AdminSettingsStoreIndexRoute
+  '/_admin/settings/taxes/': typeof AdminSettingsTaxesIndexRoute
+  '/_admin/settings/templates/': typeof AdminSettingsTemplatesIndexRoute
+  '/_admin/stock/inbound-shipments/': typeof AdminStockInboundShipmentsIndexRoute
+  '/_admin/stock/purchase-orders/': typeof AdminStockPurchaseOrdersIndexRoute
+  '/_admin/stock/serial-numbers/': typeof AdminStockSerialNumbersIndexRoute
+  '/_admin/stock/suppliers/': typeof AdminStockSuppliersIndexRoute
+  '/_admin/stock/transfers/': typeof AdminStockTransfersIndexRoute
   '/_admin/products/$id/variants/$variantId': typeof AdminProductsIdVariantsVariantIdRoute
+  '/_admin/analytics/reports/query/': typeof AdminAnalyticsReportsQueryIndexRoute
+  '/_admin/content/blog-posts/$id/': typeof AdminContentBlogPostsIdIndexRoute
+  '/_admin/content/blog-posts/blogs/': typeof AdminContentBlogPostsBlogsIndexRoute
+  '/_admin/content/blog-posts/new/': typeof AdminContentBlogPostsNewIndexRoute
+  '/_admin/content/files/$id/': typeof AdminContentFilesIdIndexRoute
+  '/_admin/content/files/storage/': typeof AdminContentFilesStorageIndexRoute
+  '/_admin/content/menus/$id/': typeof AdminContentMenusIdIndexRoute
+  '/_admin/content/menus/redirects/': typeof AdminContentMenusRedirectsIndexRoute
+  '/_admin/content/metaobjects/$type/': typeof AdminContentMetaobjectsTypeIndexRoute
+  '/_admin/content/metaobjects/new/': typeof AdminContentMetaobjectsNewIndexRoute
+  '/_admin/customers/companies/$id/': typeof AdminCustomersCompaniesIdIndexRoute
+  '/_admin/customers/segments/$id/': typeof AdminCustomersSegmentsIdIndexRoute
+  '/_admin/customers/segments/new/': typeof AdminCustomersSegmentsNewIndexRoute
+  '/_admin/growth/automations/$id/': typeof AdminGrowthAutomationsIdIndexRoute
+  '/_admin/growth/campaigns/$id/': typeof AdminGrowthCampaignsIdIndexRoute
+  '/_admin/growth/campaigns/new/': typeof AdminGrowthCampaignsNewIndexRoute
+  '/_admin/markets/catalogs/$id/': typeof AdminMarketsCatalogsIdIndexRoute
+  '/_admin/markets/catalogs/new/': typeof AdminMarketsCatalogsNewIndexRoute
+  '/_admin/markets/rollouts/$id/': typeof AdminMarketsRolloutsIdIndexRoute
+  '/_admin/markets/rollouts/new/': typeof AdminMarketsRolloutsNewIndexRoute
+  '/_admin/online-store/pages/$id/': typeof AdminOnlineStorePagesIdIndexRoute
+  '/_admin/online-store/pages/new/': typeof AdminOnlineStorePagesNewIndexRoute
+  '/_admin/online-store/seo/assistant/': typeof AdminOnlineStoreSeoAssistantIndexRoute
+  '/_admin/online-store/themes/import/': typeof AdminOnlineStoreThemesImportIndexRoute
+  '/_admin/products/gift-cards/$id/': typeof AdminProductsGiftCardsIdIndexRoute
+  '/_admin/products/gift-cards/new/': typeof AdminProductsGiftCardsNewIndexRoute
+  '/_admin/sales-channels/agentic/controls/': typeof AdminSalesChannelsAgenticControlsIndexRoute
+  '/_admin/sales-channels/agentic/knowledge/': typeof AdminSalesChannelsAgenticKnowledgeIndexRoute
+  '/_admin/sales-channels/agentic/readiness/': typeof AdminSalesChannelsAgenticReadinessIndexRoute
+  '/_admin/sales-channels/inbox/agent/': typeof AdminSalesChannelsInboxAgentIndexRoute
+  '/_admin/sales-channels/inbox/conversations/': typeof AdminSalesChannelsInboxConversationsIndexRoute
+  '/_admin/sales-channels/inbox/knowledge/': typeof AdminSalesChannelsInboxKnowledgeIndexRoute
+  '/_admin/sales-channels/inbox/quick-replies/': typeof AdminSalesChannelsInboxQuickRepliesIndexRoute
+  '/_admin/sales-channels/inbox/settings/': typeof AdminSalesChannelsInboxSettingsIndexRoute
+  '/_admin/sales-channels/social/$channel/': typeof AdminSalesChannelsSocialChannelIndexRoute
+  '/_admin/settings/billing/plans/': typeof AdminSettingsBillingPlansIndexRoute
+  '/_admin/settings/billing/profile/': typeof AdminSettingsBillingProfileIndexRoute
+  '/_admin/settings/billing/upcoming/': typeof AdminSettingsBillingUpcomingIndexRoute
+  '/_admin/settings/custom-data/$owner/': typeof AdminSettingsCustomDataOwnerIndexRoute
+  '/_admin/settings/domains/$id/': typeof AdminSettingsDomainsIdIndexRoute
+  '/_admin/settings/locations/$id/': typeof AdminSettingsLocationsIdIndexRoute
+  '/_admin/settings/mcp/activity/': typeof AdminSettingsMcpActivityIndexRoute
+  '/_admin/settings/notifications/$messageId/': typeof AdminSettingsNotificationsMessageIdIndexRoute
+  '/_admin/settings/notifications/branding/': typeof AdminSettingsNotificationsBrandingIndexRoute
+  '/_admin/settings/payments/advanced/': typeof AdminSettingsPaymentsAdvancedIndexRoute
+  '/_admin/settings/payments/providers/': typeof AdminSettingsPaymentsProvidersIndexRoute
+  '/_admin/settings/plan/change/': typeof AdminSettingsPlanChangeIndexRoute
+  '/_admin/settings/policies/$type/': typeof AdminSettingsPoliciesTypeIndexRoute
+  '/_admin/settings/privacy/requests/': typeof AdminSettingsPrivacyRequestsIndexRoute
+  '/_admin/settings/returns/warranty/': typeof AdminSettingsReturnsWarrantyIndexRoute
+  '/_admin/settings/shipping/packages/': typeof AdminSettingsShippingPackagesIndexRoute
+  '/_admin/settings/staff/roles/': typeof AdminSettingsStaffRolesIndexRoute
+  '/_admin/settings/templates/$kind/': typeof AdminSettingsTemplatesKindIndexRoute
+  '/_admin/stock/inbound-shipments/$id/': typeof AdminStockInboundShipmentsIdIndexRoute
+  '/_admin/stock/inbound-shipments/new/': typeof AdminStockInboundShipmentsNewIndexRoute
+  '/_admin/stock/purchase-orders/$id/': typeof AdminStockPurchaseOrdersIdIndexRoute
+  '/_admin/stock/purchase-orders/new/': typeof AdminStockPurchaseOrdersNewIndexRoute
+  '/_admin/stock/serial-numbers/$id/': typeof AdminStockSerialNumbersIdIndexRoute
+  '/_admin/stock/suppliers/$id/': typeof AdminStockSuppliersIdIndexRoute
+  '/_admin/stock/suppliers/new/': typeof AdminStockSuppliersNewIndexRoute
+  '/_admin/stock/transfers/$id/': typeof AdminStockTransfersIdIndexRoute
+  '/_admin/stock/transfers/new/': typeof AdminStockTransfersNewIndexRoute
+  '/_admin/content/metaobjects/$type/$id/': typeof AdminContentMetaobjectsTypeIdIndexRoute
+  '/_admin/content/metaobjects/$type/definition/': typeof AdminContentMetaobjectsTypeDefinitionIndexRoute
+  '/_admin/content/metaobjects/$type/new/': typeof AdminContentMetaobjectsTypeNewIndexRoute
+  '/_admin/content/metaobjects/new/blank/': typeof AdminContentMetaobjectsNewBlankIndexRoute
+  '/_admin/online-store/pages/$id/content/': typeof AdminOnlineStorePagesIdContentIndexRoute
+  '/_admin/online-store/themes/$id/import/': typeof AdminOnlineStoreThemesIdImportIndexRoute
+  '/_admin/online-store/themes/$id/uploaded/': typeof AdminOnlineStoreThemesIdUploadedIndexRoute
+  '/_admin/products/gift-cards/products/new/': typeof AdminProductsGiftCardsProductsNewIndexRoute
+  '/_admin/products/preorders/campaigns/$id/': typeof AdminProductsPreordersCampaignsIdIndexRoute
+  '/_admin/products/preorders/campaigns/new/': typeof AdminProductsPreordersCampaignsNewIndexRoute
+  '/_admin/sales-channels/inbox/agent/practice/': typeof AdminSalesChannelsInboxAgentPracticeIndexRoute
+  '/_admin/sales-channels/social/$channel/ads/': typeof AdminSalesChannelsSocialChannelAdsIndexRoute
+  '/_admin/settings/notifications/$messageId/edit/': typeof AdminSettingsNotificationsMessageIdEditIndexRoute
+  '/_admin/settings/payments/providers/$id/': typeof AdminSettingsPaymentsProvidersIdIndexRoute
+  '/_admin/settings/privacy/requests/$id/': typeof AdminSettingsPrivacyRequestsIdIndexRoute
+  '/_admin/settings/shipping/profiles/$id/': typeof AdminSettingsShippingProfilesIdIndexRoute
+  '/_admin/settings/shipping/profiles/new/': typeof AdminSettingsShippingProfilesNewIndexRoute
+  '/_admin/settings/shipping/zones/$id/': typeof AdminSettingsShippingZonesIdIndexRoute
+  '/_admin/settings/shipping/zones/new/': typeof AdminSettingsShippingZonesNewIndexRoute
+  '/_admin/settings/staff/roles/$id/': typeof AdminSettingsStaffRolesIdIndexRoute
+  '/_admin/settings/staff/roles/new/': typeof AdminSettingsStaffRolesNewIndexRoute
+  '/_admin/customers/companies/$id/contracts/$contractId/': typeof AdminCustomersCompaniesIdContractsContractIdIndexRoute
+  '/_admin/customers/companies/$id/contracts/new/': typeof AdminCustomersCompaniesIdContractsNewIndexRoute
+  '/_admin/sales-channels/social/$channel/ads/campaigns/': typeof AdminSalesChannelsSocialChannelAdsCampaignsIndexRoute
+  '/_admin/sales-channels/social/$channel/ads/campaigns/$campaignId/': typeof AdminSalesChannelsSocialChannelAdsCampaignsCampaignIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -335,8 +1992,21 @@ export interface FileRouteTypes {
     | '/products/bulk-edit'
     | '/products/new'
     | '/stock/inventory'
+    | '/account/'
+    | '/analytics/'
+    | '/apps/'
+    | '/content/'
+    | '/customers/'
+    | '/discounts/'
+    | '/growth/'
+    | '/markets/'
+    | '/online-store/'
     | '/orders/'
     | '/products/'
+    | '/select-store/'
+    | '/settings/'
+    | '/stock/'
+    | '/apps/$pluginId/$'
     | '/orders/$id/edit'
     | '/orders/$id/ship'
     | '/orders/abandoned-checkouts/$id'
@@ -351,14 +2021,170 @@ export interface FileRouteTypes {
     | '/orders/shipments/weight-disputes'
     | '/products/collections/$id'
     | '/products/collections/new'
+    | '/account/appearance/'
+    | '/account/language/'
+    | '/account/notifications/'
+    | '/account/security/'
+    | '/account/sessions/'
+    | '/account/stores/'
+    | '/analytics/live/'
+    | '/analytics/reports/'
+    | '/apps/$pluginId/'
+    | '/apps/install/'
+    | '/apps/store/'
+    | '/content/blog-posts/'
+    | '/content/files/'
+    | '/content/menus/'
+    | '/content/metaobjects/'
+    | '/customers/$id/'
+    | '/customers/bulk-edit/'
+    | '/customers/companies/'
+    | '/customers/segments/'
+    | '/dev/editor/'
+    | '/discounts/$id/'
+    | '/discounts/new/'
+    | '/growth/attribution/'
+    | '/growth/automations/'
+    | '/growth/autopilot/'
+    | '/growth/campaigns/'
+    | '/growth/links/'
+    | '/markets/$id/'
+    | '/markets/catalogs/'
+    | '/markets/new/'
+    | '/markets/rollouts/'
+    | '/online-store/blog/'
+    | '/online-store/pages/'
+    | '/online-store/preferences/'
+    | '/online-store/seo/'
     | '/orders/$id/'
     | '/orders/abandoned-checkouts/'
     | '/orders/drafts/'
     | '/orders/returns/'
     | '/orders/shipments/'
     | '/products/$id/'
+    | '/products/bulk-write/'
     | '/products/collections/'
+    | '/products/gift-cards/'
+    | '/products/preorders/'
+    | '/sales-channels/agentic/'
+    | '/sales-channels/inbox/'
+    | '/sales-channels/social/'
+    | '/settings/activity/'
+    | '/settings/ai/'
+    | '/settings/appearance/'
+    | '/settings/approvals/'
+    | '/settings/billing/'
+    | '/settings/checkout/'
+    | '/settings/costs/'
+    | '/settings/custom-data/'
+    | '/settings/customer-accounts/'
+    | '/settings/expenses/'
+    | '/settings/locations/'
+    | '/settings/notifications/'
+    | '/settings/payments/'
+    | '/settings/plan/'
+    | '/settings/policies/'
+    | '/settings/privacy/'
+    | '/settings/returns/'
+    | '/settings/shipping/'
+    | '/settings/staff/'
+    | '/settings/store-health/'
+    | '/settings/store/'
+    | '/settings/taxes/'
+    | '/settings/templates/'
+    | '/stock/inbound-shipments/'
+    | '/stock/purchase-orders/'
+    | '/stock/serial-numbers/'
+    | '/stock/suppliers/'
+    | '/stock/transfers/'
     | '/products/$id/variants/$variantId'
+    | '/analytics/reports/query/'
+    | '/content/blog-posts/$id/'
+    | '/content/blog-posts/blogs/'
+    | '/content/blog-posts/new/'
+    | '/content/files/$id/'
+    | '/content/files/storage/'
+    | '/content/menus/$id/'
+    | '/content/menus/redirects/'
+    | '/content/metaobjects/$type/'
+    | '/content/metaobjects/new/'
+    | '/customers/companies/$id/'
+    | '/customers/segments/$id/'
+    | '/customers/segments/new/'
+    | '/growth/automations/$id/'
+    | '/growth/campaigns/$id/'
+    | '/growth/campaigns/new/'
+    | '/markets/catalogs/$id/'
+    | '/markets/catalogs/new/'
+    | '/markets/rollouts/$id/'
+    | '/markets/rollouts/new/'
+    | '/online-store/pages/$id/'
+    | '/online-store/pages/new/'
+    | '/online-store/seo/assistant/'
+    | '/online-store/themes/import/'
+    | '/products/gift-cards/$id/'
+    | '/products/gift-cards/new/'
+    | '/sales-channels/agentic/controls/'
+    | '/sales-channels/agentic/knowledge/'
+    | '/sales-channels/agentic/readiness/'
+    | '/sales-channels/inbox/agent/'
+    | '/sales-channels/inbox/conversations/'
+    | '/sales-channels/inbox/knowledge/'
+    | '/sales-channels/inbox/quick-replies/'
+    | '/sales-channels/inbox/settings/'
+    | '/sales-channels/social/$channel/'
+    | '/settings/billing/plans/'
+    | '/settings/billing/profile/'
+    | '/settings/billing/upcoming/'
+    | '/settings/custom-data/$owner/'
+    | '/settings/domains/$id/'
+    | '/settings/locations/$id/'
+    | '/settings/mcp/activity/'
+    | '/settings/notifications/$messageId/'
+    | '/settings/notifications/branding/'
+    | '/settings/payments/advanced/'
+    | '/settings/payments/providers/'
+    | '/settings/plan/change/'
+    | '/settings/policies/$type/'
+    | '/settings/privacy/requests/'
+    | '/settings/returns/warranty/'
+    | '/settings/shipping/packages/'
+    | '/settings/staff/roles/'
+    | '/settings/templates/$kind/'
+    | '/stock/inbound-shipments/$id/'
+    | '/stock/inbound-shipments/new/'
+    | '/stock/purchase-orders/$id/'
+    | '/stock/purchase-orders/new/'
+    | '/stock/serial-numbers/$id/'
+    | '/stock/suppliers/$id/'
+    | '/stock/suppliers/new/'
+    | '/stock/transfers/$id/'
+    | '/stock/transfers/new/'
+    | '/content/metaobjects/$type/$id/'
+    | '/content/metaobjects/$type/definition/'
+    | '/content/metaobjects/$type/new/'
+    | '/content/metaobjects/new/blank/'
+    | '/online-store/pages/$id/content/'
+    | '/online-store/themes/$id/import/'
+    | '/online-store/themes/$id/uploaded/'
+    | '/products/gift-cards/products/new/'
+    | '/products/preorders/campaigns/$id/'
+    | '/products/preorders/campaigns/new/'
+    | '/sales-channels/inbox/agent/practice/'
+    | '/sales-channels/social/$channel/ads/'
+    | '/settings/notifications/$messageId/edit/'
+    | '/settings/payments/providers/$id/'
+    | '/settings/privacy/requests/$id/'
+    | '/settings/shipping/profiles/$id/'
+    | '/settings/shipping/profiles/new/'
+    | '/settings/shipping/zones/$id/'
+    | '/settings/shipping/zones/new/'
+    | '/settings/staff/roles/$id/'
+    | '/settings/staff/roles/new/'
+    | '/customers/companies/$id/contracts/$contractId/'
+    | '/customers/companies/$id/contracts/new/'
+    | '/sales-channels/social/$channel/ads/campaigns/'
+    | '/sales-channels/social/$channel/ads/campaigns/$campaignId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -369,8 +2195,21 @@ export interface FileRouteTypes {
     | '/products/bulk-edit'
     | '/products/new'
     | '/stock/inventory'
+    | '/account'
+    | '/analytics'
+    | '/apps'
+    | '/content'
+    | '/customers'
+    | '/discounts'
+    | '/growth'
+    | '/markets'
+    | '/online-store'
     | '/orders'
     | '/products'
+    | '/select-store'
+    | '/settings'
+    | '/stock'
+    | '/apps/$pluginId/$'
     | '/orders/$id/edit'
     | '/orders/$id/ship'
     | '/orders/abandoned-checkouts/$id'
@@ -385,14 +2224,170 @@ export interface FileRouteTypes {
     | '/orders/shipments/weight-disputes'
     | '/products/collections/$id'
     | '/products/collections/new'
+    | '/account/appearance'
+    | '/account/language'
+    | '/account/notifications'
+    | '/account/security'
+    | '/account/sessions'
+    | '/account/stores'
+    | '/analytics/live'
+    | '/analytics/reports'
+    | '/apps/$pluginId'
+    | '/apps/install'
+    | '/apps/store'
+    | '/content/blog-posts'
+    | '/content/files'
+    | '/content/menus'
+    | '/content/metaobjects'
+    | '/customers/$id'
+    | '/customers/bulk-edit'
+    | '/customers/companies'
+    | '/customers/segments'
+    | '/dev/editor'
+    | '/discounts/$id'
+    | '/discounts/new'
+    | '/growth/attribution'
+    | '/growth/automations'
+    | '/growth/autopilot'
+    | '/growth/campaigns'
+    | '/growth/links'
+    | '/markets/$id'
+    | '/markets/catalogs'
+    | '/markets/new'
+    | '/markets/rollouts'
+    | '/online-store/blog'
+    | '/online-store/pages'
+    | '/online-store/preferences'
+    | '/online-store/seo'
     | '/orders/$id'
     | '/orders/abandoned-checkouts'
     | '/orders/drafts'
     | '/orders/returns'
     | '/orders/shipments'
     | '/products/$id'
+    | '/products/bulk-write'
     | '/products/collections'
+    | '/products/gift-cards'
+    | '/products/preorders'
+    | '/sales-channels/agentic'
+    | '/sales-channels/inbox'
+    | '/sales-channels/social'
+    | '/settings/activity'
+    | '/settings/ai'
+    | '/settings/appearance'
+    | '/settings/approvals'
+    | '/settings/billing'
+    | '/settings/checkout'
+    | '/settings/costs'
+    | '/settings/custom-data'
+    | '/settings/customer-accounts'
+    | '/settings/expenses'
+    | '/settings/locations'
+    | '/settings/notifications'
+    | '/settings/payments'
+    | '/settings/plan'
+    | '/settings/policies'
+    | '/settings/privacy'
+    | '/settings/returns'
+    | '/settings/shipping'
+    | '/settings/staff'
+    | '/settings/store-health'
+    | '/settings/store'
+    | '/settings/taxes'
+    | '/settings/templates'
+    | '/stock/inbound-shipments'
+    | '/stock/purchase-orders'
+    | '/stock/serial-numbers'
+    | '/stock/suppliers'
+    | '/stock/transfers'
     | '/products/$id/variants/$variantId'
+    | '/analytics/reports/query'
+    | '/content/blog-posts/$id'
+    | '/content/blog-posts/blogs'
+    | '/content/blog-posts/new'
+    | '/content/files/$id'
+    | '/content/files/storage'
+    | '/content/menus/$id'
+    | '/content/menus/redirects'
+    | '/content/metaobjects/$type'
+    | '/content/metaobjects/new'
+    | '/customers/companies/$id'
+    | '/customers/segments/$id'
+    | '/customers/segments/new'
+    | '/growth/automations/$id'
+    | '/growth/campaigns/$id'
+    | '/growth/campaigns/new'
+    | '/markets/catalogs/$id'
+    | '/markets/catalogs/new'
+    | '/markets/rollouts/$id'
+    | '/markets/rollouts/new'
+    | '/online-store/pages/$id'
+    | '/online-store/pages/new'
+    | '/online-store/seo/assistant'
+    | '/online-store/themes/import'
+    | '/products/gift-cards/$id'
+    | '/products/gift-cards/new'
+    | '/sales-channels/agentic/controls'
+    | '/sales-channels/agentic/knowledge'
+    | '/sales-channels/agentic/readiness'
+    | '/sales-channels/inbox/agent'
+    | '/sales-channels/inbox/conversations'
+    | '/sales-channels/inbox/knowledge'
+    | '/sales-channels/inbox/quick-replies'
+    | '/sales-channels/inbox/settings'
+    | '/sales-channels/social/$channel'
+    | '/settings/billing/plans'
+    | '/settings/billing/profile'
+    | '/settings/billing/upcoming'
+    | '/settings/custom-data/$owner'
+    | '/settings/domains/$id'
+    | '/settings/locations/$id'
+    | '/settings/mcp/activity'
+    | '/settings/notifications/$messageId'
+    | '/settings/notifications/branding'
+    | '/settings/payments/advanced'
+    | '/settings/payments/providers'
+    | '/settings/plan/change'
+    | '/settings/policies/$type'
+    | '/settings/privacy/requests'
+    | '/settings/returns/warranty'
+    | '/settings/shipping/packages'
+    | '/settings/staff/roles'
+    | '/settings/templates/$kind'
+    | '/stock/inbound-shipments/$id'
+    | '/stock/inbound-shipments/new'
+    | '/stock/purchase-orders/$id'
+    | '/stock/purchase-orders/new'
+    | '/stock/serial-numbers/$id'
+    | '/stock/suppliers/$id'
+    | '/stock/suppliers/new'
+    | '/stock/transfers/$id'
+    | '/stock/transfers/new'
+    | '/content/metaobjects/$type/$id'
+    | '/content/metaobjects/$type/definition'
+    | '/content/metaobjects/$type/new'
+    | '/content/metaobjects/new/blank'
+    | '/online-store/pages/$id/content'
+    | '/online-store/themes/$id/import'
+    | '/online-store/themes/$id/uploaded'
+    | '/products/gift-cards/products/new'
+    | '/products/preorders/campaigns/$id'
+    | '/products/preorders/campaigns/new'
+    | '/sales-channels/inbox/agent/practice'
+    | '/sales-channels/social/$channel/ads'
+    | '/settings/notifications/$messageId/edit'
+    | '/settings/payments/providers/$id'
+    | '/settings/privacy/requests/$id'
+    | '/settings/shipping/profiles/$id'
+    | '/settings/shipping/profiles/new'
+    | '/settings/shipping/zones/$id'
+    | '/settings/shipping/zones/new'
+    | '/settings/staff/roles/$id'
+    | '/settings/staff/roles/new'
+    | '/customers/companies/$id/contracts/$contractId'
+    | '/customers/companies/$id/contracts/new'
+    | '/sales-channels/social/$channel/ads/campaigns'
+    | '/sales-channels/social/$channel/ads/campaigns/$campaignId'
   id:
     | '__root__'
     | '/_admin'
@@ -404,8 +2399,21 @@ export interface FileRouteTypes {
     | '/_admin/products/bulk-edit'
     | '/_admin/products/new'
     | '/_admin/stock/inventory'
+    | '/_admin/account/'
+    | '/_admin/analytics/'
+    | '/_admin/apps/'
+    | '/_admin/content/'
+    | '/_admin/customers/'
+    | '/_admin/discounts/'
+    | '/_admin/growth/'
+    | '/_admin/markets/'
+    | '/_admin/online-store/'
     | '/_admin/orders/'
     | '/_admin/products/'
+    | '/_admin/select-store/'
+    | '/_admin/settings/'
+    | '/_admin/stock/'
+    | '/_admin/apps/$pluginId/$'
     | '/_admin/orders/$id/edit'
     | '/_admin/orders/$id/ship'
     | '/_admin/orders/abandoned-checkouts/$id'
@@ -420,14 +2428,170 @@ export interface FileRouteTypes {
     | '/_admin/orders/shipments/weight-disputes'
     | '/_admin/products/collections/$id'
     | '/_admin/products/collections/new'
+    | '/_admin/account/appearance/'
+    | '/_admin/account/language/'
+    | '/_admin/account/notifications/'
+    | '/_admin/account/security/'
+    | '/_admin/account/sessions/'
+    | '/_admin/account/stores/'
+    | '/_admin/analytics/live/'
+    | '/_admin/analytics/reports/'
+    | '/_admin/apps/$pluginId/'
+    | '/_admin/apps/install/'
+    | '/_admin/apps/store/'
+    | '/_admin/content/blog-posts/'
+    | '/_admin/content/files/'
+    | '/_admin/content/menus/'
+    | '/_admin/content/metaobjects/'
+    | '/_admin/customers/$id/'
+    | '/_admin/customers/bulk-edit/'
+    | '/_admin/customers/companies/'
+    | '/_admin/customers/segments/'
+    | '/_admin/dev/editor/'
+    | '/_admin/discounts/$id/'
+    | '/_admin/discounts/new/'
+    | '/_admin/growth/attribution/'
+    | '/_admin/growth/automations/'
+    | '/_admin/growth/autopilot/'
+    | '/_admin/growth/campaigns/'
+    | '/_admin/growth/links/'
+    | '/_admin/markets/$id/'
+    | '/_admin/markets/catalogs/'
+    | '/_admin/markets/new/'
+    | '/_admin/markets/rollouts/'
+    | '/_admin/online-store/blog/'
+    | '/_admin/online-store/pages/'
+    | '/_admin/online-store/preferences/'
+    | '/_admin/online-store/seo/'
     | '/_admin/orders/$id/'
     | '/_admin/orders/abandoned-checkouts/'
     | '/_admin/orders/drafts/'
     | '/_admin/orders/returns/'
     | '/_admin/orders/shipments/'
     | '/_admin/products/$id/'
+    | '/_admin/products/bulk-write/'
     | '/_admin/products/collections/'
+    | '/_admin/products/gift-cards/'
+    | '/_admin/products/preorders/'
+    | '/_admin/sales-channels/agentic/'
+    | '/_admin/sales-channels/inbox/'
+    | '/_admin/sales-channels/social/'
+    | '/_admin/settings/activity/'
+    | '/_admin/settings/ai/'
+    | '/_admin/settings/appearance/'
+    | '/_admin/settings/approvals/'
+    | '/_admin/settings/billing/'
+    | '/_admin/settings/checkout/'
+    | '/_admin/settings/costs/'
+    | '/_admin/settings/custom-data/'
+    | '/_admin/settings/customer-accounts/'
+    | '/_admin/settings/expenses/'
+    | '/_admin/settings/locations/'
+    | '/_admin/settings/notifications/'
+    | '/_admin/settings/payments/'
+    | '/_admin/settings/plan/'
+    | '/_admin/settings/policies/'
+    | '/_admin/settings/privacy/'
+    | '/_admin/settings/returns/'
+    | '/_admin/settings/shipping/'
+    | '/_admin/settings/staff/'
+    | '/_admin/settings/store-health/'
+    | '/_admin/settings/store/'
+    | '/_admin/settings/taxes/'
+    | '/_admin/settings/templates/'
+    | '/_admin/stock/inbound-shipments/'
+    | '/_admin/stock/purchase-orders/'
+    | '/_admin/stock/serial-numbers/'
+    | '/_admin/stock/suppliers/'
+    | '/_admin/stock/transfers/'
     | '/_admin/products/$id/variants/$variantId'
+    | '/_admin/analytics/reports/query/'
+    | '/_admin/content/blog-posts/$id/'
+    | '/_admin/content/blog-posts/blogs/'
+    | '/_admin/content/blog-posts/new/'
+    | '/_admin/content/files/$id/'
+    | '/_admin/content/files/storage/'
+    | '/_admin/content/menus/$id/'
+    | '/_admin/content/menus/redirects/'
+    | '/_admin/content/metaobjects/$type/'
+    | '/_admin/content/metaobjects/new/'
+    | '/_admin/customers/companies/$id/'
+    | '/_admin/customers/segments/$id/'
+    | '/_admin/customers/segments/new/'
+    | '/_admin/growth/automations/$id/'
+    | '/_admin/growth/campaigns/$id/'
+    | '/_admin/growth/campaigns/new/'
+    | '/_admin/markets/catalogs/$id/'
+    | '/_admin/markets/catalogs/new/'
+    | '/_admin/markets/rollouts/$id/'
+    | '/_admin/markets/rollouts/new/'
+    | '/_admin/online-store/pages/$id/'
+    | '/_admin/online-store/pages/new/'
+    | '/_admin/online-store/seo/assistant/'
+    | '/_admin/online-store/themes/import/'
+    | '/_admin/products/gift-cards/$id/'
+    | '/_admin/products/gift-cards/new/'
+    | '/_admin/sales-channels/agentic/controls/'
+    | '/_admin/sales-channels/agentic/knowledge/'
+    | '/_admin/sales-channels/agentic/readiness/'
+    | '/_admin/sales-channels/inbox/agent/'
+    | '/_admin/sales-channels/inbox/conversations/'
+    | '/_admin/sales-channels/inbox/knowledge/'
+    | '/_admin/sales-channels/inbox/quick-replies/'
+    | '/_admin/sales-channels/inbox/settings/'
+    | '/_admin/sales-channels/social/$channel/'
+    | '/_admin/settings/billing/plans/'
+    | '/_admin/settings/billing/profile/'
+    | '/_admin/settings/billing/upcoming/'
+    | '/_admin/settings/custom-data/$owner/'
+    | '/_admin/settings/domains/$id/'
+    | '/_admin/settings/locations/$id/'
+    | '/_admin/settings/mcp/activity/'
+    | '/_admin/settings/notifications/$messageId/'
+    | '/_admin/settings/notifications/branding/'
+    | '/_admin/settings/payments/advanced/'
+    | '/_admin/settings/payments/providers/'
+    | '/_admin/settings/plan/change/'
+    | '/_admin/settings/policies/$type/'
+    | '/_admin/settings/privacy/requests/'
+    | '/_admin/settings/returns/warranty/'
+    | '/_admin/settings/shipping/packages/'
+    | '/_admin/settings/staff/roles/'
+    | '/_admin/settings/templates/$kind/'
+    | '/_admin/stock/inbound-shipments/$id/'
+    | '/_admin/stock/inbound-shipments/new/'
+    | '/_admin/stock/purchase-orders/$id/'
+    | '/_admin/stock/purchase-orders/new/'
+    | '/_admin/stock/serial-numbers/$id/'
+    | '/_admin/stock/suppliers/$id/'
+    | '/_admin/stock/suppliers/new/'
+    | '/_admin/stock/transfers/$id/'
+    | '/_admin/stock/transfers/new/'
+    | '/_admin/content/metaobjects/$type/$id/'
+    | '/_admin/content/metaobjects/$type/definition/'
+    | '/_admin/content/metaobjects/$type/new/'
+    | '/_admin/content/metaobjects/new/blank/'
+    | '/_admin/online-store/pages/$id/content/'
+    | '/_admin/online-store/themes/$id/import/'
+    | '/_admin/online-store/themes/$id/uploaded/'
+    | '/_admin/products/gift-cards/products/new/'
+    | '/_admin/products/preorders/campaigns/$id/'
+    | '/_admin/products/preorders/campaigns/new/'
+    | '/_admin/sales-channels/inbox/agent/practice/'
+    | '/_admin/sales-channels/social/$channel/ads/'
+    | '/_admin/settings/notifications/$messageId/edit/'
+    | '/_admin/settings/payments/providers/$id/'
+    | '/_admin/settings/privacy/requests/$id/'
+    | '/_admin/settings/shipping/profiles/$id/'
+    | '/_admin/settings/shipping/profiles/new/'
+    | '/_admin/settings/shipping/zones/$id/'
+    | '/_admin/settings/shipping/zones/new/'
+    | '/_admin/settings/staff/roles/$id/'
+    | '/_admin/settings/staff/roles/new/'
+    | '/_admin/customers/companies/$id/contracts/$contractId/'
+    | '/_admin/customers/companies/$id/contracts/new/'
+    | '/_admin/sales-channels/social/$channel/ads/campaigns/'
+    | '/_admin/sales-channels/social/$channel/ads/campaigns/$campaignId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -463,6 +2627,69 @@ declare module '@tanstack/react-router' {
       path: '/$'
       fullPath: '/$'
       preLoaderRoute: typeof AdminSplatRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/account/': {
+      id: '/_admin/account/'
+      path: '/account'
+      fullPath: '/account/'
+      preLoaderRoute: typeof AdminAccountIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/analytics/': {
+      id: '/_admin/analytics/'
+      path: '/analytics'
+      fullPath: '/analytics/'
+      preLoaderRoute: typeof AdminAnalyticsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/apps/': {
+      id: '/_admin/apps/'
+      path: '/apps'
+      fullPath: '/apps/'
+      preLoaderRoute: typeof AdminAppsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/content/': {
+      id: '/_admin/content/'
+      path: '/content'
+      fullPath: '/content/'
+      preLoaderRoute: typeof AdminContentIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/customers/': {
+      id: '/_admin/customers/'
+      path: '/customers'
+      fullPath: '/customers/'
+      preLoaderRoute: typeof AdminCustomersIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/discounts/': {
+      id: '/_admin/discounts/'
+      path: '/discounts'
+      fullPath: '/discounts/'
+      preLoaderRoute: typeof AdminDiscountsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/growth/': {
+      id: '/_admin/growth/'
+      path: '/growth'
+      fullPath: '/growth/'
+      preLoaderRoute: typeof AdminGrowthIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/markets/': {
+      id: '/_admin/markets/'
+      path: '/markets'
+      fullPath: '/markets/'
+      preLoaderRoute: typeof AdminMarketsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/online-store/': {
+      id: '/_admin/online-store/'
+      path: '/online-store'
+      fullPath: '/online-store/'
+      preLoaderRoute: typeof AdminOnlineStoreIndexRouteImport
       parentRoute: typeof AdminRoute
     }
     '/_admin/orders/': {
@@ -507,11 +2734,284 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminProductsNewRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/_admin/select-store/': {
+      id: '/_admin/select-store/'
+      path: '/select-store'
+      fullPath: '/select-store/'
+      preLoaderRoute: typeof AdminSelectStoreIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/': {
+      id: '/_admin/settings/'
+      path: '/settings'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof AdminSettingsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/stock/': {
+      id: '/_admin/stock/'
+      path: '/stock'
+      fullPath: '/stock/'
+      preLoaderRoute: typeof AdminStockIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/_admin/stock/inventory': {
       id: '/_admin/stock/inventory'
       path: '/stock/inventory'
       fullPath: '/stock/inventory'
       preLoaderRoute: typeof AdminStockInventoryRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/account/appearance/': {
+      id: '/_admin/account/appearance/'
+      path: '/account/appearance'
+      fullPath: '/account/appearance/'
+      preLoaderRoute: typeof AdminAccountAppearanceIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/account/language/': {
+      id: '/_admin/account/language/'
+      path: '/account/language'
+      fullPath: '/account/language/'
+      preLoaderRoute: typeof AdminAccountLanguageIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/account/notifications/': {
+      id: '/_admin/account/notifications/'
+      path: '/account/notifications'
+      fullPath: '/account/notifications/'
+      preLoaderRoute: typeof AdminAccountNotificationsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/account/security/': {
+      id: '/_admin/account/security/'
+      path: '/account/security'
+      fullPath: '/account/security/'
+      preLoaderRoute: typeof AdminAccountSecurityIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/account/sessions/': {
+      id: '/_admin/account/sessions/'
+      path: '/account/sessions'
+      fullPath: '/account/sessions/'
+      preLoaderRoute: typeof AdminAccountSessionsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/account/stores/': {
+      id: '/_admin/account/stores/'
+      path: '/account/stores'
+      fullPath: '/account/stores/'
+      preLoaderRoute: typeof AdminAccountStoresIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/analytics/live/': {
+      id: '/_admin/analytics/live/'
+      path: '/analytics/live'
+      fullPath: '/analytics/live/'
+      preLoaderRoute: typeof AdminAnalyticsLiveIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/analytics/reports/': {
+      id: '/_admin/analytics/reports/'
+      path: '/analytics/reports'
+      fullPath: '/analytics/reports/'
+      preLoaderRoute: typeof AdminAnalyticsReportsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/apps/$pluginId/': {
+      id: '/_admin/apps/$pluginId/'
+      path: '/apps/$pluginId'
+      fullPath: '/apps/$pluginId/'
+      preLoaderRoute: typeof AdminAppsPluginIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/apps/$pluginId/$': {
+      id: '/_admin/apps/$pluginId/$'
+      path: '/apps/$pluginId/$'
+      fullPath: '/apps/$pluginId/$'
+      preLoaderRoute: typeof AdminAppsPluginIdSplatRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/apps/install/': {
+      id: '/_admin/apps/install/'
+      path: '/apps/install'
+      fullPath: '/apps/install/'
+      preLoaderRoute: typeof AdminAppsInstallIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/apps/store/': {
+      id: '/_admin/apps/store/'
+      path: '/apps/store'
+      fullPath: '/apps/store/'
+      preLoaderRoute: typeof AdminAppsStoreIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/content/blog-posts/': {
+      id: '/_admin/content/blog-posts/'
+      path: '/content/blog-posts'
+      fullPath: '/content/blog-posts/'
+      preLoaderRoute: typeof AdminContentBlogPostsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/content/files/': {
+      id: '/_admin/content/files/'
+      path: '/content/files'
+      fullPath: '/content/files/'
+      preLoaderRoute: typeof AdminContentFilesIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/content/menus/': {
+      id: '/_admin/content/menus/'
+      path: '/content/menus'
+      fullPath: '/content/menus/'
+      preLoaderRoute: typeof AdminContentMenusIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/content/metaobjects/': {
+      id: '/_admin/content/metaobjects/'
+      path: '/content/metaobjects'
+      fullPath: '/content/metaobjects/'
+      preLoaderRoute: typeof AdminContentMetaobjectsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/customers/$id/': {
+      id: '/_admin/customers/$id/'
+      path: '/customers/$id'
+      fullPath: '/customers/$id/'
+      preLoaderRoute: typeof AdminCustomersIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/customers/bulk-edit/': {
+      id: '/_admin/customers/bulk-edit/'
+      path: '/customers/bulk-edit'
+      fullPath: '/customers/bulk-edit/'
+      preLoaderRoute: typeof AdminCustomersBulkEditIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/customers/companies/': {
+      id: '/_admin/customers/companies/'
+      path: '/customers/companies'
+      fullPath: '/customers/companies/'
+      preLoaderRoute: typeof AdminCustomersCompaniesIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/customers/segments/': {
+      id: '/_admin/customers/segments/'
+      path: '/customers/segments'
+      fullPath: '/customers/segments/'
+      preLoaderRoute: typeof AdminCustomersSegmentsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/dev/editor/': {
+      id: '/_admin/dev/editor/'
+      path: '/dev/editor'
+      fullPath: '/dev/editor/'
+      preLoaderRoute: typeof AdminDevEditorIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/discounts/$id/': {
+      id: '/_admin/discounts/$id/'
+      path: '/discounts/$id'
+      fullPath: '/discounts/$id/'
+      preLoaderRoute: typeof AdminDiscountsIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/discounts/new/': {
+      id: '/_admin/discounts/new/'
+      path: '/discounts/new'
+      fullPath: '/discounts/new/'
+      preLoaderRoute: typeof AdminDiscountsNewIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/growth/attribution/': {
+      id: '/_admin/growth/attribution/'
+      path: '/growth/attribution'
+      fullPath: '/growth/attribution/'
+      preLoaderRoute: typeof AdminGrowthAttributionIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/growth/automations/': {
+      id: '/_admin/growth/automations/'
+      path: '/growth/automations'
+      fullPath: '/growth/automations/'
+      preLoaderRoute: typeof AdminGrowthAutomationsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/growth/autopilot/': {
+      id: '/_admin/growth/autopilot/'
+      path: '/growth/autopilot'
+      fullPath: '/growth/autopilot/'
+      preLoaderRoute: typeof AdminGrowthAutopilotIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/growth/campaigns/': {
+      id: '/_admin/growth/campaigns/'
+      path: '/growth/campaigns'
+      fullPath: '/growth/campaigns/'
+      preLoaderRoute: typeof AdminGrowthCampaignsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/growth/links/': {
+      id: '/_admin/growth/links/'
+      path: '/growth/links'
+      fullPath: '/growth/links/'
+      preLoaderRoute: typeof AdminGrowthLinksIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/markets/$id/': {
+      id: '/_admin/markets/$id/'
+      path: '/markets/$id'
+      fullPath: '/markets/$id/'
+      preLoaderRoute: typeof AdminMarketsIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/markets/catalogs/': {
+      id: '/_admin/markets/catalogs/'
+      path: '/markets/catalogs'
+      fullPath: '/markets/catalogs/'
+      preLoaderRoute: typeof AdminMarketsCatalogsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/markets/new/': {
+      id: '/_admin/markets/new/'
+      path: '/markets/new'
+      fullPath: '/markets/new/'
+      preLoaderRoute: typeof AdminMarketsNewIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/markets/rollouts/': {
+      id: '/_admin/markets/rollouts/'
+      path: '/markets/rollouts'
+      fullPath: '/markets/rollouts/'
+      preLoaderRoute: typeof AdminMarketsRolloutsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/online-store/blog/': {
+      id: '/_admin/online-store/blog/'
+      path: '/online-store/blog'
+      fullPath: '/online-store/blog/'
+      preLoaderRoute: typeof AdminOnlineStoreBlogIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/online-store/pages/': {
+      id: '/_admin/online-store/pages/'
+      path: '/online-store/pages'
+      fullPath: '/online-store/pages/'
+      preLoaderRoute: typeof AdminOnlineStorePagesIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/online-store/preferences/': {
+      id: '/_admin/online-store/preferences/'
+      path: '/online-store/preferences'
+      fullPath: '/online-store/preferences/'
+      preLoaderRoute: typeof AdminOnlineStorePreferencesIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/online-store/seo/': {
+      id: '/_admin/online-store/seo/'
+      path: '/online-store/seo'
+      fullPath: '/online-store/seo/'
+      preLoaderRoute: typeof AdminOnlineStoreSeoIndexRouteImport
       parentRoute: typeof AdminRoute
     }
     '/_admin/orders/$id/': {
@@ -640,6 +3140,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminProductsIdIndexRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/_admin/products/bulk-write/': {
+      id: '/_admin/products/bulk-write/'
+      path: '/products/bulk-write'
+      fullPath: '/products/bulk-write/'
+      preLoaderRoute: typeof AdminProductsBulkWriteIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/_admin/products/collections/': {
       id: '/_admin/products/collections/'
       path: '/products/collections'
@@ -661,11 +3168,851 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminProductsCollectionsNewRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/_admin/products/gift-cards/': {
+      id: '/_admin/products/gift-cards/'
+      path: '/products/gift-cards'
+      fullPath: '/products/gift-cards/'
+      preLoaderRoute: typeof AdminProductsGiftCardsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/products/preorders/': {
+      id: '/_admin/products/preorders/'
+      path: '/products/preorders'
+      fullPath: '/products/preorders/'
+      preLoaderRoute: typeof AdminProductsPreordersIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/sales-channels/agentic/': {
+      id: '/_admin/sales-channels/agentic/'
+      path: '/sales-channels/agentic'
+      fullPath: '/sales-channels/agentic/'
+      preLoaderRoute: typeof AdminSalesChannelsAgenticIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/sales-channels/inbox/': {
+      id: '/_admin/sales-channels/inbox/'
+      path: '/sales-channels/inbox'
+      fullPath: '/sales-channels/inbox/'
+      preLoaderRoute: typeof AdminSalesChannelsInboxIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/sales-channels/social/': {
+      id: '/_admin/sales-channels/social/'
+      path: '/sales-channels/social'
+      fullPath: '/sales-channels/social/'
+      preLoaderRoute: typeof AdminSalesChannelsSocialIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/activity/': {
+      id: '/_admin/settings/activity/'
+      path: '/settings/activity'
+      fullPath: '/settings/activity/'
+      preLoaderRoute: typeof AdminSettingsActivityIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/ai/': {
+      id: '/_admin/settings/ai/'
+      path: '/settings/ai'
+      fullPath: '/settings/ai/'
+      preLoaderRoute: typeof AdminSettingsAiIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/appearance/': {
+      id: '/_admin/settings/appearance/'
+      path: '/settings/appearance'
+      fullPath: '/settings/appearance/'
+      preLoaderRoute: typeof AdminSettingsAppearanceIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/approvals/': {
+      id: '/_admin/settings/approvals/'
+      path: '/settings/approvals'
+      fullPath: '/settings/approvals/'
+      preLoaderRoute: typeof AdminSettingsApprovalsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/billing/': {
+      id: '/_admin/settings/billing/'
+      path: '/settings/billing'
+      fullPath: '/settings/billing/'
+      preLoaderRoute: typeof AdminSettingsBillingIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/checkout/': {
+      id: '/_admin/settings/checkout/'
+      path: '/settings/checkout'
+      fullPath: '/settings/checkout/'
+      preLoaderRoute: typeof AdminSettingsCheckoutIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/costs/': {
+      id: '/_admin/settings/costs/'
+      path: '/settings/costs'
+      fullPath: '/settings/costs/'
+      preLoaderRoute: typeof AdminSettingsCostsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/custom-data/': {
+      id: '/_admin/settings/custom-data/'
+      path: '/settings/custom-data'
+      fullPath: '/settings/custom-data/'
+      preLoaderRoute: typeof AdminSettingsCustomDataIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/customer-accounts/': {
+      id: '/_admin/settings/customer-accounts/'
+      path: '/settings/customer-accounts'
+      fullPath: '/settings/customer-accounts/'
+      preLoaderRoute: typeof AdminSettingsCustomerAccountsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/expenses/': {
+      id: '/_admin/settings/expenses/'
+      path: '/settings/expenses'
+      fullPath: '/settings/expenses/'
+      preLoaderRoute: typeof AdminSettingsExpensesIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/locations/': {
+      id: '/_admin/settings/locations/'
+      path: '/settings/locations'
+      fullPath: '/settings/locations/'
+      preLoaderRoute: typeof AdminSettingsLocationsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/notifications/': {
+      id: '/_admin/settings/notifications/'
+      path: '/settings/notifications'
+      fullPath: '/settings/notifications/'
+      preLoaderRoute: typeof AdminSettingsNotificationsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/payments/': {
+      id: '/_admin/settings/payments/'
+      path: '/settings/payments'
+      fullPath: '/settings/payments/'
+      preLoaderRoute: typeof AdminSettingsPaymentsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/plan/': {
+      id: '/_admin/settings/plan/'
+      path: '/settings/plan'
+      fullPath: '/settings/plan/'
+      preLoaderRoute: typeof AdminSettingsPlanIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/policies/': {
+      id: '/_admin/settings/policies/'
+      path: '/settings/policies'
+      fullPath: '/settings/policies/'
+      preLoaderRoute: typeof AdminSettingsPoliciesIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/privacy/': {
+      id: '/_admin/settings/privacy/'
+      path: '/settings/privacy'
+      fullPath: '/settings/privacy/'
+      preLoaderRoute: typeof AdminSettingsPrivacyIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/returns/': {
+      id: '/_admin/settings/returns/'
+      path: '/settings/returns'
+      fullPath: '/settings/returns/'
+      preLoaderRoute: typeof AdminSettingsReturnsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/shipping/': {
+      id: '/_admin/settings/shipping/'
+      path: '/settings/shipping'
+      fullPath: '/settings/shipping/'
+      preLoaderRoute: typeof AdminSettingsShippingIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/staff/': {
+      id: '/_admin/settings/staff/'
+      path: '/settings/staff'
+      fullPath: '/settings/staff/'
+      preLoaderRoute: typeof AdminSettingsStaffIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/store-health/': {
+      id: '/_admin/settings/store-health/'
+      path: '/settings/store-health'
+      fullPath: '/settings/store-health/'
+      preLoaderRoute: typeof AdminSettingsStoreHealthIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/store/': {
+      id: '/_admin/settings/store/'
+      path: '/settings/store'
+      fullPath: '/settings/store/'
+      preLoaderRoute: typeof AdminSettingsStoreIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/taxes/': {
+      id: '/_admin/settings/taxes/'
+      path: '/settings/taxes'
+      fullPath: '/settings/taxes/'
+      preLoaderRoute: typeof AdminSettingsTaxesIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/templates/': {
+      id: '/_admin/settings/templates/'
+      path: '/settings/templates'
+      fullPath: '/settings/templates/'
+      preLoaderRoute: typeof AdminSettingsTemplatesIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/stock/inbound-shipments/': {
+      id: '/_admin/stock/inbound-shipments/'
+      path: '/stock/inbound-shipments'
+      fullPath: '/stock/inbound-shipments/'
+      preLoaderRoute: typeof AdminStockInboundShipmentsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/stock/purchase-orders/': {
+      id: '/_admin/stock/purchase-orders/'
+      path: '/stock/purchase-orders'
+      fullPath: '/stock/purchase-orders/'
+      preLoaderRoute: typeof AdminStockPurchaseOrdersIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/stock/serial-numbers/': {
+      id: '/_admin/stock/serial-numbers/'
+      path: '/stock/serial-numbers'
+      fullPath: '/stock/serial-numbers/'
+      preLoaderRoute: typeof AdminStockSerialNumbersIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/stock/suppliers/': {
+      id: '/_admin/stock/suppliers/'
+      path: '/stock/suppliers'
+      fullPath: '/stock/suppliers/'
+      preLoaderRoute: typeof AdminStockSuppliersIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/stock/transfers/': {
+      id: '/_admin/stock/transfers/'
+      path: '/stock/transfers'
+      fullPath: '/stock/transfers/'
+      preLoaderRoute: typeof AdminStockTransfersIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/analytics/reports/query/': {
+      id: '/_admin/analytics/reports/query/'
+      path: '/analytics/reports/query'
+      fullPath: '/analytics/reports/query/'
+      preLoaderRoute: typeof AdminAnalyticsReportsQueryIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/content/blog-posts/$id/': {
+      id: '/_admin/content/blog-posts/$id/'
+      path: '/content/blog-posts/$id'
+      fullPath: '/content/blog-posts/$id/'
+      preLoaderRoute: typeof AdminContentBlogPostsIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/content/blog-posts/blogs/': {
+      id: '/_admin/content/blog-posts/blogs/'
+      path: '/content/blog-posts/blogs'
+      fullPath: '/content/blog-posts/blogs/'
+      preLoaderRoute: typeof AdminContentBlogPostsBlogsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/content/blog-posts/new/': {
+      id: '/_admin/content/blog-posts/new/'
+      path: '/content/blog-posts/new'
+      fullPath: '/content/blog-posts/new/'
+      preLoaderRoute: typeof AdminContentBlogPostsNewIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/content/files/$id/': {
+      id: '/_admin/content/files/$id/'
+      path: '/content/files/$id'
+      fullPath: '/content/files/$id/'
+      preLoaderRoute: typeof AdminContentFilesIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/content/files/storage/': {
+      id: '/_admin/content/files/storage/'
+      path: '/content/files/storage'
+      fullPath: '/content/files/storage/'
+      preLoaderRoute: typeof AdminContentFilesStorageIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/content/menus/$id/': {
+      id: '/_admin/content/menus/$id/'
+      path: '/content/menus/$id'
+      fullPath: '/content/menus/$id/'
+      preLoaderRoute: typeof AdminContentMenusIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/content/menus/redirects/': {
+      id: '/_admin/content/menus/redirects/'
+      path: '/content/menus/redirects'
+      fullPath: '/content/menus/redirects/'
+      preLoaderRoute: typeof AdminContentMenusRedirectsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/content/metaobjects/$type/': {
+      id: '/_admin/content/metaobjects/$type/'
+      path: '/content/metaobjects/$type'
+      fullPath: '/content/metaobjects/$type/'
+      preLoaderRoute: typeof AdminContentMetaobjectsTypeIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/content/metaobjects/new/': {
+      id: '/_admin/content/metaobjects/new/'
+      path: '/content/metaobjects/new'
+      fullPath: '/content/metaobjects/new/'
+      preLoaderRoute: typeof AdminContentMetaobjectsNewIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/customers/companies/$id/': {
+      id: '/_admin/customers/companies/$id/'
+      path: '/customers/companies/$id'
+      fullPath: '/customers/companies/$id/'
+      preLoaderRoute: typeof AdminCustomersCompaniesIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/customers/segments/$id/': {
+      id: '/_admin/customers/segments/$id/'
+      path: '/customers/segments/$id'
+      fullPath: '/customers/segments/$id/'
+      preLoaderRoute: typeof AdminCustomersSegmentsIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/customers/segments/new/': {
+      id: '/_admin/customers/segments/new/'
+      path: '/customers/segments/new'
+      fullPath: '/customers/segments/new/'
+      preLoaderRoute: typeof AdminCustomersSegmentsNewIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/growth/automations/$id/': {
+      id: '/_admin/growth/automations/$id/'
+      path: '/growth/automations/$id'
+      fullPath: '/growth/automations/$id/'
+      preLoaderRoute: typeof AdminGrowthAutomationsIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/growth/campaigns/$id/': {
+      id: '/_admin/growth/campaigns/$id/'
+      path: '/growth/campaigns/$id'
+      fullPath: '/growth/campaigns/$id/'
+      preLoaderRoute: typeof AdminGrowthCampaignsIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/growth/campaigns/new/': {
+      id: '/_admin/growth/campaigns/new/'
+      path: '/growth/campaigns/new'
+      fullPath: '/growth/campaigns/new/'
+      preLoaderRoute: typeof AdminGrowthCampaignsNewIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/markets/catalogs/$id/': {
+      id: '/_admin/markets/catalogs/$id/'
+      path: '/markets/catalogs/$id'
+      fullPath: '/markets/catalogs/$id/'
+      preLoaderRoute: typeof AdminMarketsCatalogsIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/markets/catalogs/new/': {
+      id: '/_admin/markets/catalogs/new/'
+      path: '/markets/catalogs/new'
+      fullPath: '/markets/catalogs/new/'
+      preLoaderRoute: typeof AdminMarketsCatalogsNewIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/markets/rollouts/$id/': {
+      id: '/_admin/markets/rollouts/$id/'
+      path: '/markets/rollouts/$id'
+      fullPath: '/markets/rollouts/$id/'
+      preLoaderRoute: typeof AdminMarketsRolloutsIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/markets/rollouts/new/': {
+      id: '/_admin/markets/rollouts/new/'
+      path: '/markets/rollouts/new'
+      fullPath: '/markets/rollouts/new/'
+      preLoaderRoute: typeof AdminMarketsRolloutsNewIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/online-store/pages/$id/': {
+      id: '/_admin/online-store/pages/$id/'
+      path: '/online-store/pages/$id'
+      fullPath: '/online-store/pages/$id/'
+      preLoaderRoute: typeof AdminOnlineStorePagesIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/online-store/pages/new/': {
+      id: '/_admin/online-store/pages/new/'
+      path: '/online-store/pages/new'
+      fullPath: '/online-store/pages/new/'
+      preLoaderRoute: typeof AdminOnlineStorePagesNewIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/online-store/seo/assistant/': {
+      id: '/_admin/online-store/seo/assistant/'
+      path: '/online-store/seo/assistant'
+      fullPath: '/online-store/seo/assistant/'
+      preLoaderRoute: typeof AdminOnlineStoreSeoAssistantIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/online-store/themes/import/': {
+      id: '/_admin/online-store/themes/import/'
+      path: '/online-store/themes/import'
+      fullPath: '/online-store/themes/import/'
+      preLoaderRoute: typeof AdminOnlineStoreThemesImportIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/_admin/products/$id/variants/$variantId': {
       id: '/_admin/products/$id/variants/$variantId'
       path: '/products/$id/variants/$variantId'
       fullPath: '/products/$id/variants/$variantId'
       preLoaderRoute: typeof AdminProductsIdVariantsVariantIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/products/gift-cards/$id/': {
+      id: '/_admin/products/gift-cards/$id/'
+      path: '/products/gift-cards/$id'
+      fullPath: '/products/gift-cards/$id/'
+      preLoaderRoute: typeof AdminProductsGiftCardsIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/products/gift-cards/new/': {
+      id: '/_admin/products/gift-cards/new/'
+      path: '/products/gift-cards/new'
+      fullPath: '/products/gift-cards/new/'
+      preLoaderRoute: typeof AdminProductsGiftCardsNewIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/sales-channels/agentic/controls/': {
+      id: '/_admin/sales-channels/agentic/controls/'
+      path: '/sales-channels/agentic/controls'
+      fullPath: '/sales-channels/agentic/controls/'
+      preLoaderRoute: typeof AdminSalesChannelsAgenticControlsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/sales-channels/agentic/knowledge/': {
+      id: '/_admin/sales-channels/agentic/knowledge/'
+      path: '/sales-channels/agentic/knowledge'
+      fullPath: '/sales-channels/agentic/knowledge/'
+      preLoaderRoute: typeof AdminSalesChannelsAgenticKnowledgeIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/sales-channels/agentic/readiness/': {
+      id: '/_admin/sales-channels/agentic/readiness/'
+      path: '/sales-channels/agentic/readiness'
+      fullPath: '/sales-channels/agentic/readiness/'
+      preLoaderRoute: typeof AdminSalesChannelsAgenticReadinessIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/sales-channels/inbox/agent/': {
+      id: '/_admin/sales-channels/inbox/agent/'
+      path: '/sales-channels/inbox/agent'
+      fullPath: '/sales-channels/inbox/agent/'
+      preLoaderRoute: typeof AdminSalesChannelsInboxAgentIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/sales-channels/inbox/conversations/': {
+      id: '/_admin/sales-channels/inbox/conversations/'
+      path: '/sales-channels/inbox/conversations'
+      fullPath: '/sales-channels/inbox/conversations/'
+      preLoaderRoute: typeof AdminSalesChannelsInboxConversationsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/sales-channels/inbox/knowledge/': {
+      id: '/_admin/sales-channels/inbox/knowledge/'
+      path: '/sales-channels/inbox/knowledge'
+      fullPath: '/sales-channels/inbox/knowledge/'
+      preLoaderRoute: typeof AdminSalesChannelsInboxKnowledgeIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/sales-channels/inbox/quick-replies/': {
+      id: '/_admin/sales-channels/inbox/quick-replies/'
+      path: '/sales-channels/inbox/quick-replies'
+      fullPath: '/sales-channels/inbox/quick-replies/'
+      preLoaderRoute: typeof AdminSalesChannelsInboxQuickRepliesIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/sales-channels/inbox/settings/': {
+      id: '/_admin/sales-channels/inbox/settings/'
+      path: '/sales-channels/inbox/settings'
+      fullPath: '/sales-channels/inbox/settings/'
+      preLoaderRoute: typeof AdminSalesChannelsInboxSettingsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/sales-channels/social/$channel/': {
+      id: '/_admin/sales-channels/social/$channel/'
+      path: '/sales-channels/social/$channel'
+      fullPath: '/sales-channels/social/$channel/'
+      preLoaderRoute: typeof AdminSalesChannelsSocialChannelIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/billing/plans/': {
+      id: '/_admin/settings/billing/plans/'
+      path: '/settings/billing/plans'
+      fullPath: '/settings/billing/plans/'
+      preLoaderRoute: typeof AdminSettingsBillingPlansIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/billing/profile/': {
+      id: '/_admin/settings/billing/profile/'
+      path: '/settings/billing/profile'
+      fullPath: '/settings/billing/profile/'
+      preLoaderRoute: typeof AdminSettingsBillingProfileIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/billing/upcoming/': {
+      id: '/_admin/settings/billing/upcoming/'
+      path: '/settings/billing/upcoming'
+      fullPath: '/settings/billing/upcoming/'
+      preLoaderRoute: typeof AdminSettingsBillingUpcomingIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/custom-data/$owner/': {
+      id: '/_admin/settings/custom-data/$owner/'
+      path: '/settings/custom-data/$owner'
+      fullPath: '/settings/custom-data/$owner/'
+      preLoaderRoute: typeof AdminSettingsCustomDataOwnerIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/domains/$id/': {
+      id: '/_admin/settings/domains/$id/'
+      path: '/settings/domains/$id'
+      fullPath: '/settings/domains/$id/'
+      preLoaderRoute: typeof AdminSettingsDomainsIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/locations/$id/': {
+      id: '/_admin/settings/locations/$id/'
+      path: '/settings/locations/$id'
+      fullPath: '/settings/locations/$id/'
+      preLoaderRoute: typeof AdminSettingsLocationsIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/mcp/activity/': {
+      id: '/_admin/settings/mcp/activity/'
+      path: '/settings/mcp/activity'
+      fullPath: '/settings/mcp/activity/'
+      preLoaderRoute: typeof AdminSettingsMcpActivityIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/notifications/$messageId/': {
+      id: '/_admin/settings/notifications/$messageId/'
+      path: '/settings/notifications/$messageId'
+      fullPath: '/settings/notifications/$messageId/'
+      preLoaderRoute: typeof AdminSettingsNotificationsMessageIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/notifications/branding/': {
+      id: '/_admin/settings/notifications/branding/'
+      path: '/settings/notifications/branding'
+      fullPath: '/settings/notifications/branding/'
+      preLoaderRoute: typeof AdminSettingsNotificationsBrandingIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/payments/advanced/': {
+      id: '/_admin/settings/payments/advanced/'
+      path: '/settings/payments/advanced'
+      fullPath: '/settings/payments/advanced/'
+      preLoaderRoute: typeof AdminSettingsPaymentsAdvancedIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/payments/providers/': {
+      id: '/_admin/settings/payments/providers/'
+      path: '/settings/payments/providers'
+      fullPath: '/settings/payments/providers/'
+      preLoaderRoute: typeof AdminSettingsPaymentsProvidersIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/plan/change/': {
+      id: '/_admin/settings/plan/change/'
+      path: '/settings/plan/change'
+      fullPath: '/settings/plan/change/'
+      preLoaderRoute: typeof AdminSettingsPlanChangeIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/policies/$type/': {
+      id: '/_admin/settings/policies/$type/'
+      path: '/settings/policies/$type'
+      fullPath: '/settings/policies/$type/'
+      preLoaderRoute: typeof AdminSettingsPoliciesTypeIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/privacy/requests/': {
+      id: '/_admin/settings/privacy/requests/'
+      path: '/settings/privacy/requests'
+      fullPath: '/settings/privacy/requests/'
+      preLoaderRoute: typeof AdminSettingsPrivacyRequestsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/returns/warranty/': {
+      id: '/_admin/settings/returns/warranty/'
+      path: '/settings/returns/warranty'
+      fullPath: '/settings/returns/warranty/'
+      preLoaderRoute: typeof AdminSettingsReturnsWarrantyIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/shipping/packages/': {
+      id: '/_admin/settings/shipping/packages/'
+      path: '/settings/shipping/packages'
+      fullPath: '/settings/shipping/packages/'
+      preLoaderRoute: typeof AdminSettingsShippingPackagesIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/staff/roles/': {
+      id: '/_admin/settings/staff/roles/'
+      path: '/settings/staff/roles'
+      fullPath: '/settings/staff/roles/'
+      preLoaderRoute: typeof AdminSettingsStaffRolesIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/templates/$kind/': {
+      id: '/_admin/settings/templates/$kind/'
+      path: '/settings/templates/$kind'
+      fullPath: '/settings/templates/$kind/'
+      preLoaderRoute: typeof AdminSettingsTemplatesKindIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/stock/inbound-shipments/$id/': {
+      id: '/_admin/stock/inbound-shipments/$id/'
+      path: '/stock/inbound-shipments/$id'
+      fullPath: '/stock/inbound-shipments/$id/'
+      preLoaderRoute: typeof AdminStockInboundShipmentsIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/stock/inbound-shipments/new/': {
+      id: '/_admin/stock/inbound-shipments/new/'
+      path: '/stock/inbound-shipments/new'
+      fullPath: '/stock/inbound-shipments/new/'
+      preLoaderRoute: typeof AdminStockInboundShipmentsNewIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/stock/purchase-orders/$id/': {
+      id: '/_admin/stock/purchase-orders/$id/'
+      path: '/stock/purchase-orders/$id'
+      fullPath: '/stock/purchase-orders/$id/'
+      preLoaderRoute: typeof AdminStockPurchaseOrdersIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/stock/purchase-orders/new/': {
+      id: '/_admin/stock/purchase-orders/new/'
+      path: '/stock/purchase-orders/new'
+      fullPath: '/stock/purchase-orders/new/'
+      preLoaderRoute: typeof AdminStockPurchaseOrdersNewIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/stock/serial-numbers/$id/': {
+      id: '/_admin/stock/serial-numbers/$id/'
+      path: '/stock/serial-numbers/$id'
+      fullPath: '/stock/serial-numbers/$id/'
+      preLoaderRoute: typeof AdminStockSerialNumbersIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/stock/suppliers/$id/': {
+      id: '/_admin/stock/suppliers/$id/'
+      path: '/stock/suppliers/$id'
+      fullPath: '/stock/suppliers/$id/'
+      preLoaderRoute: typeof AdminStockSuppliersIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/stock/suppliers/new/': {
+      id: '/_admin/stock/suppliers/new/'
+      path: '/stock/suppliers/new'
+      fullPath: '/stock/suppliers/new/'
+      preLoaderRoute: typeof AdminStockSuppliersNewIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/stock/transfers/$id/': {
+      id: '/_admin/stock/transfers/$id/'
+      path: '/stock/transfers/$id'
+      fullPath: '/stock/transfers/$id/'
+      preLoaderRoute: typeof AdminStockTransfersIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/stock/transfers/new/': {
+      id: '/_admin/stock/transfers/new/'
+      path: '/stock/transfers/new'
+      fullPath: '/stock/transfers/new/'
+      preLoaderRoute: typeof AdminStockTransfersNewIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/content/metaobjects/$type/$id/': {
+      id: '/_admin/content/metaobjects/$type/$id/'
+      path: '/content/metaobjects/$type/$id'
+      fullPath: '/content/metaobjects/$type/$id/'
+      preLoaderRoute: typeof AdminContentMetaobjectsTypeIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/content/metaobjects/$type/definition/': {
+      id: '/_admin/content/metaobjects/$type/definition/'
+      path: '/content/metaobjects/$type/definition'
+      fullPath: '/content/metaobjects/$type/definition/'
+      preLoaderRoute: typeof AdminContentMetaobjectsTypeDefinitionIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/content/metaobjects/$type/new/': {
+      id: '/_admin/content/metaobjects/$type/new/'
+      path: '/content/metaobjects/$type/new'
+      fullPath: '/content/metaobjects/$type/new/'
+      preLoaderRoute: typeof AdminContentMetaobjectsTypeNewIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/content/metaobjects/new/blank/': {
+      id: '/_admin/content/metaobjects/new/blank/'
+      path: '/content/metaobjects/new/blank'
+      fullPath: '/content/metaobjects/new/blank/'
+      preLoaderRoute: typeof AdminContentMetaobjectsNewBlankIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/online-store/pages/$id/content/': {
+      id: '/_admin/online-store/pages/$id/content/'
+      path: '/online-store/pages/$id/content'
+      fullPath: '/online-store/pages/$id/content/'
+      preLoaderRoute: typeof AdminOnlineStorePagesIdContentIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/online-store/themes/$id/import/': {
+      id: '/_admin/online-store/themes/$id/import/'
+      path: '/online-store/themes/$id/import'
+      fullPath: '/online-store/themes/$id/import/'
+      preLoaderRoute: typeof AdminOnlineStoreThemesIdImportIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/online-store/themes/$id/uploaded/': {
+      id: '/_admin/online-store/themes/$id/uploaded/'
+      path: '/online-store/themes/$id/uploaded'
+      fullPath: '/online-store/themes/$id/uploaded/'
+      preLoaderRoute: typeof AdminOnlineStoreThemesIdUploadedIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/products/gift-cards/products/new/': {
+      id: '/_admin/products/gift-cards/products/new/'
+      path: '/products/gift-cards/products/new'
+      fullPath: '/products/gift-cards/products/new/'
+      preLoaderRoute: typeof AdminProductsGiftCardsProductsNewIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/products/preorders/campaigns/$id/': {
+      id: '/_admin/products/preorders/campaigns/$id/'
+      path: '/products/preorders/campaigns/$id'
+      fullPath: '/products/preorders/campaigns/$id/'
+      preLoaderRoute: typeof AdminProductsPreordersCampaignsIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/products/preorders/campaigns/new/': {
+      id: '/_admin/products/preorders/campaigns/new/'
+      path: '/products/preorders/campaigns/new'
+      fullPath: '/products/preorders/campaigns/new/'
+      preLoaderRoute: typeof AdminProductsPreordersCampaignsNewIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/sales-channels/inbox/agent/practice/': {
+      id: '/_admin/sales-channels/inbox/agent/practice/'
+      path: '/sales-channels/inbox/agent/practice'
+      fullPath: '/sales-channels/inbox/agent/practice/'
+      preLoaderRoute: typeof AdminSalesChannelsInboxAgentPracticeIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/sales-channels/social/$channel/ads/': {
+      id: '/_admin/sales-channels/social/$channel/ads/'
+      path: '/sales-channels/social/$channel/ads'
+      fullPath: '/sales-channels/social/$channel/ads/'
+      preLoaderRoute: typeof AdminSalesChannelsSocialChannelAdsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/notifications/$messageId/edit/': {
+      id: '/_admin/settings/notifications/$messageId/edit/'
+      path: '/settings/notifications/$messageId/edit'
+      fullPath: '/settings/notifications/$messageId/edit/'
+      preLoaderRoute: typeof AdminSettingsNotificationsMessageIdEditIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/payments/providers/$id/': {
+      id: '/_admin/settings/payments/providers/$id/'
+      path: '/settings/payments/providers/$id'
+      fullPath: '/settings/payments/providers/$id/'
+      preLoaderRoute: typeof AdminSettingsPaymentsProvidersIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/privacy/requests/$id/': {
+      id: '/_admin/settings/privacy/requests/$id/'
+      path: '/settings/privacy/requests/$id'
+      fullPath: '/settings/privacy/requests/$id/'
+      preLoaderRoute: typeof AdminSettingsPrivacyRequestsIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/shipping/profiles/$id/': {
+      id: '/_admin/settings/shipping/profiles/$id/'
+      path: '/settings/shipping/profiles/$id'
+      fullPath: '/settings/shipping/profiles/$id/'
+      preLoaderRoute: typeof AdminSettingsShippingProfilesIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/shipping/profiles/new/': {
+      id: '/_admin/settings/shipping/profiles/new/'
+      path: '/settings/shipping/profiles/new'
+      fullPath: '/settings/shipping/profiles/new/'
+      preLoaderRoute: typeof AdminSettingsShippingProfilesNewIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/shipping/zones/$id/': {
+      id: '/_admin/settings/shipping/zones/$id/'
+      path: '/settings/shipping/zones/$id'
+      fullPath: '/settings/shipping/zones/$id/'
+      preLoaderRoute: typeof AdminSettingsShippingZonesIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/shipping/zones/new/': {
+      id: '/_admin/settings/shipping/zones/new/'
+      path: '/settings/shipping/zones/new'
+      fullPath: '/settings/shipping/zones/new/'
+      preLoaderRoute: typeof AdminSettingsShippingZonesNewIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/staff/roles/$id/': {
+      id: '/_admin/settings/staff/roles/$id/'
+      path: '/settings/staff/roles/$id'
+      fullPath: '/settings/staff/roles/$id/'
+      preLoaderRoute: typeof AdminSettingsStaffRolesIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/staff/roles/new/': {
+      id: '/_admin/settings/staff/roles/new/'
+      path: '/settings/staff/roles/new'
+      fullPath: '/settings/staff/roles/new/'
+      preLoaderRoute: typeof AdminSettingsStaffRolesNewIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/customers/companies/$id/contracts/$contractId/': {
+      id: '/_admin/customers/companies/$id/contracts/$contractId/'
+      path: '/customers/companies/$id/contracts/$contractId'
+      fullPath: '/customers/companies/$id/contracts/$contractId/'
+      preLoaderRoute: typeof AdminCustomersCompaniesIdContractsContractIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/customers/companies/$id/contracts/new/': {
+      id: '/_admin/customers/companies/$id/contracts/new/'
+      path: '/customers/companies/$id/contracts/new'
+      fullPath: '/customers/companies/$id/contracts/new/'
+      preLoaderRoute: typeof AdminCustomersCompaniesIdContractsNewIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/sales-channels/social/$channel/ads/campaigns/': {
+      id: '/_admin/sales-channels/social/$channel/ads/campaigns/'
+      path: '/sales-channels/social/$channel/ads/campaigns'
+      fullPath: '/sales-channels/social/$channel/ads/campaigns/'
+      preLoaderRoute: typeof AdminSalesChannelsSocialChannelAdsCampaignsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/sales-channels/social/$channel/ads/campaigns/$campaignId/': {
+      id: '/_admin/sales-channels/social/$channel/ads/campaigns/$campaignId/'
+      path: '/sales-channels/social/$channel/ads/campaigns/$campaignId'
+      fullPath: '/sales-channels/social/$channel/ads/campaigns/$campaignId/'
+      preLoaderRoute: typeof AdminSalesChannelsSocialChannelAdsCampaignsCampaignIdIndexRouteImport
       parentRoute: typeof AdminRoute
     }
   }
@@ -679,8 +4026,21 @@ interface AdminRouteChildren {
   AdminProductsBulkEditRoute: typeof AdminProductsBulkEditRoute
   AdminProductsNewRoute: typeof AdminProductsNewRoute
   AdminStockInventoryRoute: typeof AdminStockInventoryRoute
+  AdminAccountIndexRoute: typeof AdminAccountIndexRoute
+  AdminAnalyticsIndexRoute: typeof AdminAnalyticsIndexRoute
+  AdminAppsIndexRoute: typeof AdminAppsIndexRoute
+  AdminContentIndexRoute: typeof AdminContentIndexRoute
+  AdminCustomersIndexRoute: typeof AdminCustomersIndexRoute
+  AdminDiscountsIndexRoute: typeof AdminDiscountsIndexRoute
+  AdminGrowthIndexRoute: typeof AdminGrowthIndexRoute
+  AdminMarketsIndexRoute: typeof AdminMarketsIndexRoute
+  AdminOnlineStoreIndexRoute: typeof AdminOnlineStoreIndexRoute
   AdminOrdersIndexRoute: typeof AdminOrdersIndexRoute
   AdminProductsIndexRoute: typeof AdminProductsIndexRoute
+  AdminSelectStoreIndexRoute: typeof AdminSelectStoreIndexRoute
+  AdminSettingsIndexRoute: typeof AdminSettingsIndexRoute
+  AdminStockIndexRoute: typeof AdminStockIndexRoute
+  AdminAppsPluginIdSplatRoute: typeof AdminAppsPluginIdSplatRoute
   AdminOrdersIdEditRoute: typeof AdminOrdersIdEditRoute
   AdminOrdersIdShipRoute: typeof AdminOrdersIdShipRoute
   AdminOrdersAbandonedCheckoutsIdRoute: typeof AdminOrdersAbandonedCheckoutsIdRoute
@@ -695,14 +4055,170 @@ interface AdminRouteChildren {
   AdminOrdersShipmentsWeightDisputesRoute: typeof AdminOrdersShipmentsWeightDisputesRoute
   AdminProductsCollectionsIdRoute: typeof AdminProductsCollectionsIdRoute
   AdminProductsCollectionsNewRoute: typeof AdminProductsCollectionsNewRoute
+  AdminAccountAppearanceIndexRoute: typeof AdminAccountAppearanceIndexRoute
+  AdminAccountLanguageIndexRoute: typeof AdminAccountLanguageIndexRoute
+  AdminAccountNotificationsIndexRoute: typeof AdminAccountNotificationsIndexRoute
+  AdminAccountSecurityIndexRoute: typeof AdminAccountSecurityIndexRoute
+  AdminAccountSessionsIndexRoute: typeof AdminAccountSessionsIndexRoute
+  AdminAccountStoresIndexRoute: typeof AdminAccountStoresIndexRoute
+  AdminAnalyticsLiveIndexRoute: typeof AdminAnalyticsLiveIndexRoute
+  AdminAnalyticsReportsIndexRoute: typeof AdminAnalyticsReportsIndexRoute
+  AdminAppsPluginIdIndexRoute: typeof AdminAppsPluginIdIndexRoute
+  AdminAppsInstallIndexRoute: typeof AdminAppsInstallIndexRoute
+  AdminAppsStoreIndexRoute: typeof AdminAppsStoreIndexRoute
+  AdminContentBlogPostsIndexRoute: typeof AdminContentBlogPostsIndexRoute
+  AdminContentFilesIndexRoute: typeof AdminContentFilesIndexRoute
+  AdminContentMenusIndexRoute: typeof AdminContentMenusIndexRoute
+  AdminContentMetaobjectsIndexRoute: typeof AdminContentMetaobjectsIndexRoute
+  AdminCustomersIdIndexRoute: typeof AdminCustomersIdIndexRoute
+  AdminCustomersBulkEditIndexRoute: typeof AdminCustomersBulkEditIndexRoute
+  AdminCustomersCompaniesIndexRoute: typeof AdminCustomersCompaniesIndexRoute
+  AdminCustomersSegmentsIndexRoute: typeof AdminCustomersSegmentsIndexRoute
+  AdminDevEditorIndexRoute: typeof AdminDevEditorIndexRoute
+  AdminDiscountsIdIndexRoute: typeof AdminDiscountsIdIndexRoute
+  AdminDiscountsNewIndexRoute: typeof AdminDiscountsNewIndexRoute
+  AdminGrowthAttributionIndexRoute: typeof AdminGrowthAttributionIndexRoute
+  AdminGrowthAutomationsIndexRoute: typeof AdminGrowthAutomationsIndexRoute
+  AdminGrowthAutopilotIndexRoute: typeof AdminGrowthAutopilotIndexRoute
+  AdminGrowthCampaignsIndexRoute: typeof AdminGrowthCampaignsIndexRoute
+  AdminGrowthLinksIndexRoute: typeof AdminGrowthLinksIndexRoute
+  AdminMarketsIdIndexRoute: typeof AdminMarketsIdIndexRoute
+  AdminMarketsCatalogsIndexRoute: typeof AdminMarketsCatalogsIndexRoute
+  AdminMarketsNewIndexRoute: typeof AdminMarketsNewIndexRoute
+  AdminMarketsRolloutsIndexRoute: typeof AdminMarketsRolloutsIndexRoute
+  AdminOnlineStoreBlogIndexRoute: typeof AdminOnlineStoreBlogIndexRoute
+  AdminOnlineStorePagesIndexRoute: typeof AdminOnlineStorePagesIndexRoute
+  AdminOnlineStorePreferencesIndexRoute: typeof AdminOnlineStorePreferencesIndexRoute
+  AdminOnlineStoreSeoIndexRoute: typeof AdminOnlineStoreSeoIndexRoute
   AdminOrdersIdIndexRoute: typeof AdminOrdersIdIndexRoute
   AdminOrdersAbandonedCheckoutsIndexRoute: typeof AdminOrdersAbandonedCheckoutsIndexRoute
   AdminOrdersDraftsIndexRoute: typeof AdminOrdersDraftsIndexRoute
   AdminOrdersReturnsIndexRoute: typeof AdminOrdersReturnsIndexRoute
   AdminOrdersShipmentsIndexRoute: typeof AdminOrdersShipmentsIndexRoute
   AdminProductsIdIndexRoute: typeof AdminProductsIdIndexRoute
+  AdminProductsBulkWriteIndexRoute: typeof AdminProductsBulkWriteIndexRoute
   AdminProductsCollectionsIndexRoute: typeof AdminProductsCollectionsIndexRoute
+  AdminProductsGiftCardsIndexRoute: typeof AdminProductsGiftCardsIndexRoute
+  AdminProductsPreordersIndexRoute: typeof AdminProductsPreordersIndexRoute
+  AdminSalesChannelsAgenticIndexRoute: typeof AdminSalesChannelsAgenticIndexRoute
+  AdminSalesChannelsInboxIndexRoute: typeof AdminSalesChannelsInboxIndexRoute
+  AdminSalesChannelsSocialIndexRoute: typeof AdminSalesChannelsSocialIndexRoute
+  AdminSettingsActivityIndexRoute: typeof AdminSettingsActivityIndexRoute
+  AdminSettingsAiIndexRoute: typeof AdminSettingsAiIndexRoute
+  AdminSettingsAppearanceIndexRoute: typeof AdminSettingsAppearanceIndexRoute
+  AdminSettingsApprovalsIndexRoute: typeof AdminSettingsApprovalsIndexRoute
+  AdminSettingsBillingIndexRoute: typeof AdminSettingsBillingIndexRoute
+  AdminSettingsCheckoutIndexRoute: typeof AdminSettingsCheckoutIndexRoute
+  AdminSettingsCostsIndexRoute: typeof AdminSettingsCostsIndexRoute
+  AdminSettingsCustomDataIndexRoute: typeof AdminSettingsCustomDataIndexRoute
+  AdminSettingsCustomerAccountsIndexRoute: typeof AdminSettingsCustomerAccountsIndexRoute
+  AdminSettingsExpensesIndexRoute: typeof AdminSettingsExpensesIndexRoute
+  AdminSettingsLocationsIndexRoute: typeof AdminSettingsLocationsIndexRoute
+  AdminSettingsNotificationsIndexRoute: typeof AdminSettingsNotificationsIndexRoute
+  AdminSettingsPaymentsIndexRoute: typeof AdminSettingsPaymentsIndexRoute
+  AdminSettingsPlanIndexRoute: typeof AdminSettingsPlanIndexRoute
+  AdminSettingsPoliciesIndexRoute: typeof AdminSettingsPoliciesIndexRoute
+  AdminSettingsPrivacyIndexRoute: typeof AdminSettingsPrivacyIndexRoute
+  AdminSettingsReturnsIndexRoute: typeof AdminSettingsReturnsIndexRoute
+  AdminSettingsShippingIndexRoute: typeof AdminSettingsShippingIndexRoute
+  AdminSettingsStaffIndexRoute: typeof AdminSettingsStaffIndexRoute
+  AdminSettingsStoreHealthIndexRoute: typeof AdminSettingsStoreHealthIndexRoute
+  AdminSettingsStoreIndexRoute: typeof AdminSettingsStoreIndexRoute
+  AdminSettingsTaxesIndexRoute: typeof AdminSettingsTaxesIndexRoute
+  AdminSettingsTemplatesIndexRoute: typeof AdminSettingsTemplatesIndexRoute
+  AdminStockInboundShipmentsIndexRoute: typeof AdminStockInboundShipmentsIndexRoute
+  AdminStockPurchaseOrdersIndexRoute: typeof AdminStockPurchaseOrdersIndexRoute
+  AdminStockSerialNumbersIndexRoute: typeof AdminStockSerialNumbersIndexRoute
+  AdminStockSuppliersIndexRoute: typeof AdminStockSuppliersIndexRoute
+  AdminStockTransfersIndexRoute: typeof AdminStockTransfersIndexRoute
   AdminProductsIdVariantsVariantIdRoute: typeof AdminProductsIdVariantsVariantIdRoute
+  AdminAnalyticsReportsQueryIndexRoute: typeof AdminAnalyticsReportsQueryIndexRoute
+  AdminContentBlogPostsIdIndexRoute: typeof AdminContentBlogPostsIdIndexRoute
+  AdminContentBlogPostsBlogsIndexRoute: typeof AdminContentBlogPostsBlogsIndexRoute
+  AdminContentBlogPostsNewIndexRoute: typeof AdminContentBlogPostsNewIndexRoute
+  AdminContentFilesIdIndexRoute: typeof AdminContentFilesIdIndexRoute
+  AdminContentFilesStorageIndexRoute: typeof AdminContentFilesStorageIndexRoute
+  AdminContentMenusIdIndexRoute: typeof AdminContentMenusIdIndexRoute
+  AdminContentMenusRedirectsIndexRoute: typeof AdminContentMenusRedirectsIndexRoute
+  AdminContentMetaobjectsTypeIndexRoute: typeof AdminContentMetaobjectsTypeIndexRoute
+  AdminContentMetaobjectsNewIndexRoute: typeof AdminContentMetaobjectsNewIndexRoute
+  AdminCustomersCompaniesIdIndexRoute: typeof AdminCustomersCompaniesIdIndexRoute
+  AdminCustomersSegmentsIdIndexRoute: typeof AdminCustomersSegmentsIdIndexRoute
+  AdminCustomersSegmentsNewIndexRoute: typeof AdminCustomersSegmentsNewIndexRoute
+  AdminGrowthAutomationsIdIndexRoute: typeof AdminGrowthAutomationsIdIndexRoute
+  AdminGrowthCampaignsIdIndexRoute: typeof AdminGrowthCampaignsIdIndexRoute
+  AdminGrowthCampaignsNewIndexRoute: typeof AdminGrowthCampaignsNewIndexRoute
+  AdminMarketsCatalogsIdIndexRoute: typeof AdminMarketsCatalogsIdIndexRoute
+  AdminMarketsCatalogsNewIndexRoute: typeof AdminMarketsCatalogsNewIndexRoute
+  AdminMarketsRolloutsIdIndexRoute: typeof AdminMarketsRolloutsIdIndexRoute
+  AdminMarketsRolloutsNewIndexRoute: typeof AdminMarketsRolloutsNewIndexRoute
+  AdminOnlineStorePagesIdIndexRoute: typeof AdminOnlineStorePagesIdIndexRoute
+  AdminOnlineStorePagesNewIndexRoute: typeof AdminOnlineStorePagesNewIndexRoute
+  AdminOnlineStoreSeoAssistantIndexRoute: typeof AdminOnlineStoreSeoAssistantIndexRoute
+  AdminOnlineStoreThemesImportIndexRoute: typeof AdminOnlineStoreThemesImportIndexRoute
+  AdminProductsGiftCardsIdIndexRoute: typeof AdminProductsGiftCardsIdIndexRoute
+  AdminProductsGiftCardsNewIndexRoute: typeof AdminProductsGiftCardsNewIndexRoute
+  AdminSalesChannelsAgenticControlsIndexRoute: typeof AdminSalesChannelsAgenticControlsIndexRoute
+  AdminSalesChannelsAgenticKnowledgeIndexRoute: typeof AdminSalesChannelsAgenticKnowledgeIndexRoute
+  AdminSalesChannelsAgenticReadinessIndexRoute: typeof AdminSalesChannelsAgenticReadinessIndexRoute
+  AdminSalesChannelsInboxAgentIndexRoute: typeof AdminSalesChannelsInboxAgentIndexRoute
+  AdminSalesChannelsInboxConversationsIndexRoute: typeof AdminSalesChannelsInboxConversationsIndexRoute
+  AdminSalesChannelsInboxKnowledgeIndexRoute: typeof AdminSalesChannelsInboxKnowledgeIndexRoute
+  AdminSalesChannelsInboxQuickRepliesIndexRoute: typeof AdminSalesChannelsInboxQuickRepliesIndexRoute
+  AdminSalesChannelsInboxSettingsIndexRoute: typeof AdminSalesChannelsInboxSettingsIndexRoute
+  AdminSalesChannelsSocialChannelIndexRoute: typeof AdminSalesChannelsSocialChannelIndexRoute
+  AdminSettingsBillingPlansIndexRoute: typeof AdminSettingsBillingPlansIndexRoute
+  AdminSettingsBillingProfileIndexRoute: typeof AdminSettingsBillingProfileIndexRoute
+  AdminSettingsBillingUpcomingIndexRoute: typeof AdminSettingsBillingUpcomingIndexRoute
+  AdminSettingsCustomDataOwnerIndexRoute: typeof AdminSettingsCustomDataOwnerIndexRoute
+  AdminSettingsDomainsIdIndexRoute: typeof AdminSettingsDomainsIdIndexRoute
+  AdminSettingsLocationsIdIndexRoute: typeof AdminSettingsLocationsIdIndexRoute
+  AdminSettingsMcpActivityIndexRoute: typeof AdminSettingsMcpActivityIndexRoute
+  AdminSettingsNotificationsMessageIdIndexRoute: typeof AdminSettingsNotificationsMessageIdIndexRoute
+  AdminSettingsNotificationsBrandingIndexRoute: typeof AdminSettingsNotificationsBrandingIndexRoute
+  AdminSettingsPaymentsAdvancedIndexRoute: typeof AdminSettingsPaymentsAdvancedIndexRoute
+  AdminSettingsPaymentsProvidersIndexRoute: typeof AdminSettingsPaymentsProvidersIndexRoute
+  AdminSettingsPlanChangeIndexRoute: typeof AdminSettingsPlanChangeIndexRoute
+  AdminSettingsPoliciesTypeIndexRoute: typeof AdminSettingsPoliciesTypeIndexRoute
+  AdminSettingsPrivacyRequestsIndexRoute: typeof AdminSettingsPrivacyRequestsIndexRoute
+  AdminSettingsReturnsWarrantyIndexRoute: typeof AdminSettingsReturnsWarrantyIndexRoute
+  AdminSettingsShippingPackagesIndexRoute: typeof AdminSettingsShippingPackagesIndexRoute
+  AdminSettingsStaffRolesIndexRoute: typeof AdminSettingsStaffRolesIndexRoute
+  AdminSettingsTemplatesKindIndexRoute: typeof AdminSettingsTemplatesKindIndexRoute
+  AdminStockInboundShipmentsIdIndexRoute: typeof AdminStockInboundShipmentsIdIndexRoute
+  AdminStockInboundShipmentsNewIndexRoute: typeof AdminStockInboundShipmentsNewIndexRoute
+  AdminStockPurchaseOrdersIdIndexRoute: typeof AdminStockPurchaseOrdersIdIndexRoute
+  AdminStockPurchaseOrdersNewIndexRoute: typeof AdminStockPurchaseOrdersNewIndexRoute
+  AdminStockSerialNumbersIdIndexRoute: typeof AdminStockSerialNumbersIdIndexRoute
+  AdminStockSuppliersIdIndexRoute: typeof AdminStockSuppliersIdIndexRoute
+  AdminStockSuppliersNewIndexRoute: typeof AdminStockSuppliersNewIndexRoute
+  AdminStockTransfersIdIndexRoute: typeof AdminStockTransfersIdIndexRoute
+  AdminStockTransfersNewIndexRoute: typeof AdminStockTransfersNewIndexRoute
+  AdminContentMetaobjectsTypeIdIndexRoute: typeof AdminContentMetaobjectsTypeIdIndexRoute
+  AdminContentMetaobjectsTypeDefinitionIndexRoute: typeof AdminContentMetaobjectsTypeDefinitionIndexRoute
+  AdminContentMetaobjectsTypeNewIndexRoute: typeof AdminContentMetaobjectsTypeNewIndexRoute
+  AdminContentMetaobjectsNewBlankIndexRoute: typeof AdminContentMetaobjectsNewBlankIndexRoute
+  AdminOnlineStorePagesIdContentIndexRoute: typeof AdminOnlineStorePagesIdContentIndexRoute
+  AdminOnlineStoreThemesIdImportIndexRoute: typeof AdminOnlineStoreThemesIdImportIndexRoute
+  AdminOnlineStoreThemesIdUploadedIndexRoute: typeof AdminOnlineStoreThemesIdUploadedIndexRoute
+  AdminProductsGiftCardsProductsNewIndexRoute: typeof AdminProductsGiftCardsProductsNewIndexRoute
+  AdminProductsPreordersCampaignsIdIndexRoute: typeof AdminProductsPreordersCampaignsIdIndexRoute
+  AdminProductsPreordersCampaignsNewIndexRoute: typeof AdminProductsPreordersCampaignsNewIndexRoute
+  AdminSalesChannelsInboxAgentPracticeIndexRoute: typeof AdminSalesChannelsInboxAgentPracticeIndexRoute
+  AdminSalesChannelsSocialChannelAdsIndexRoute: typeof AdminSalesChannelsSocialChannelAdsIndexRoute
+  AdminSettingsNotificationsMessageIdEditIndexRoute: typeof AdminSettingsNotificationsMessageIdEditIndexRoute
+  AdminSettingsPaymentsProvidersIdIndexRoute: typeof AdminSettingsPaymentsProvidersIdIndexRoute
+  AdminSettingsPrivacyRequestsIdIndexRoute: typeof AdminSettingsPrivacyRequestsIdIndexRoute
+  AdminSettingsShippingProfilesIdIndexRoute: typeof AdminSettingsShippingProfilesIdIndexRoute
+  AdminSettingsShippingProfilesNewIndexRoute: typeof AdminSettingsShippingProfilesNewIndexRoute
+  AdminSettingsShippingZonesIdIndexRoute: typeof AdminSettingsShippingZonesIdIndexRoute
+  AdminSettingsShippingZonesNewIndexRoute: typeof AdminSettingsShippingZonesNewIndexRoute
+  AdminSettingsStaffRolesIdIndexRoute: typeof AdminSettingsStaffRolesIdIndexRoute
+  AdminSettingsStaffRolesNewIndexRoute: typeof AdminSettingsStaffRolesNewIndexRoute
+  AdminCustomersCompaniesIdContractsContractIdIndexRoute: typeof AdminCustomersCompaniesIdContractsContractIdIndexRoute
+  AdminCustomersCompaniesIdContractsNewIndexRoute: typeof AdminCustomersCompaniesIdContractsNewIndexRoute
+  AdminSalesChannelsSocialChannelAdsCampaignsIndexRoute: typeof AdminSalesChannelsSocialChannelAdsCampaignsIndexRoute
+  AdminSalesChannelsSocialChannelAdsCampaignsCampaignIdIndexRoute: typeof AdminSalesChannelsSocialChannelAdsCampaignsCampaignIdIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
@@ -713,8 +4229,21 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminProductsBulkEditRoute: AdminProductsBulkEditRoute,
   AdminProductsNewRoute: AdminProductsNewRoute,
   AdminStockInventoryRoute: AdminStockInventoryRoute,
+  AdminAccountIndexRoute: AdminAccountIndexRoute,
+  AdminAnalyticsIndexRoute: AdminAnalyticsIndexRoute,
+  AdminAppsIndexRoute: AdminAppsIndexRoute,
+  AdminContentIndexRoute: AdminContentIndexRoute,
+  AdminCustomersIndexRoute: AdminCustomersIndexRoute,
+  AdminDiscountsIndexRoute: AdminDiscountsIndexRoute,
+  AdminGrowthIndexRoute: AdminGrowthIndexRoute,
+  AdminMarketsIndexRoute: AdminMarketsIndexRoute,
+  AdminOnlineStoreIndexRoute: AdminOnlineStoreIndexRoute,
   AdminOrdersIndexRoute: AdminOrdersIndexRoute,
   AdminProductsIndexRoute: AdminProductsIndexRoute,
+  AdminSelectStoreIndexRoute: AdminSelectStoreIndexRoute,
+  AdminSettingsIndexRoute: AdminSettingsIndexRoute,
+  AdminStockIndexRoute: AdminStockIndexRoute,
+  AdminAppsPluginIdSplatRoute: AdminAppsPluginIdSplatRoute,
   AdminOrdersIdEditRoute: AdminOrdersIdEditRoute,
   AdminOrdersIdShipRoute: AdminOrdersIdShipRoute,
   AdminOrdersAbandonedCheckoutsIdRoute: AdminOrdersAbandonedCheckoutsIdRoute,
@@ -730,6 +4259,41 @@ const AdminRouteChildren: AdminRouteChildren = {
     AdminOrdersShipmentsWeightDisputesRoute,
   AdminProductsCollectionsIdRoute: AdminProductsCollectionsIdRoute,
   AdminProductsCollectionsNewRoute: AdminProductsCollectionsNewRoute,
+  AdminAccountAppearanceIndexRoute: AdminAccountAppearanceIndexRoute,
+  AdminAccountLanguageIndexRoute: AdminAccountLanguageIndexRoute,
+  AdminAccountNotificationsIndexRoute: AdminAccountNotificationsIndexRoute,
+  AdminAccountSecurityIndexRoute: AdminAccountSecurityIndexRoute,
+  AdminAccountSessionsIndexRoute: AdminAccountSessionsIndexRoute,
+  AdminAccountStoresIndexRoute: AdminAccountStoresIndexRoute,
+  AdminAnalyticsLiveIndexRoute: AdminAnalyticsLiveIndexRoute,
+  AdminAnalyticsReportsIndexRoute: AdminAnalyticsReportsIndexRoute,
+  AdminAppsPluginIdIndexRoute: AdminAppsPluginIdIndexRoute,
+  AdminAppsInstallIndexRoute: AdminAppsInstallIndexRoute,
+  AdminAppsStoreIndexRoute: AdminAppsStoreIndexRoute,
+  AdminContentBlogPostsIndexRoute: AdminContentBlogPostsIndexRoute,
+  AdminContentFilesIndexRoute: AdminContentFilesIndexRoute,
+  AdminContentMenusIndexRoute: AdminContentMenusIndexRoute,
+  AdminContentMetaobjectsIndexRoute: AdminContentMetaobjectsIndexRoute,
+  AdminCustomersIdIndexRoute: AdminCustomersIdIndexRoute,
+  AdminCustomersBulkEditIndexRoute: AdminCustomersBulkEditIndexRoute,
+  AdminCustomersCompaniesIndexRoute: AdminCustomersCompaniesIndexRoute,
+  AdminCustomersSegmentsIndexRoute: AdminCustomersSegmentsIndexRoute,
+  AdminDevEditorIndexRoute: AdminDevEditorIndexRoute,
+  AdminDiscountsIdIndexRoute: AdminDiscountsIdIndexRoute,
+  AdminDiscountsNewIndexRoute: AdminDiscountsNewIndexRoute,
+  AdminGrowthAttributionIndexRoute: AdminGrowthAttributionIndexRoute,
+  AdminGrowthAutomationsIndexRoute: AdminGrowthAutomationsIndexRoute,
+  AdminGrowthAutopilotIndexRoute: AdminGrowthAutopilotIndexRoute,
+  AdminGrowthCampaignsIndexRoute: AdminGrowthCampaignsIndexRoute,
+  AdminGrowthLinksIndexRoute: AdminGrowthLinksIndexRoute,
+  AdminMarketsIdIndexRoute: AdminMarketsIdIndexRoute,
+  AdminMarketsCatalogsIndexRoute: AdminMarketsCatalogsIndexRoute,
+  AdminMarketsNewIndexRoute: AdminMarketsNewIndexRoute,
+  AdminMarketsRolloutsIndexRoute: AdminMarketsRolloutsIndexRoute,
+  AdminOnlineStoreBlogIndexRoute: AdminOnlineStoreBlogIndexRoute,
+  AdminOnlineStorePagesIndexRoute: AdminOnlineStorePagesIndexRoute,
+  AdminOnlineStorePreferencesIndexRoute: AdminOnlineStorePreferencesIndexRoute,
+  AdminOnlineStoreSeoIndexRoute: AdminOnlineStoreSeoIndexRoute,
   AdminOrdersIdIndexRoute: AdminOrdersIdIndexRoute,
   AdminOrdersAbandonedCheckoutsIndexRoute:
     AdminOrdersAbandonedCheckoutsIndexRoute,
@@ -737,8 +4301,175 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminOrdersReturnsIndexRoute: AdminOrdersReturnsIndexRoute,
   AdminOrdersShipmentsIndexRoute: AdminOrdersShipmentsIndexRoute,
   AdminProductsIdIndexRoute: AdminProductsIdIndexRoute,
+  AdminProductsBulkWriteIndexRoute: AdminProductsBulkWriteIndexRoute,
   AdminProductsCollectionsIndexRoute: AdminProductsCollectionsIndexRoute,
+  AdminProductsGiftCardsIndexRoute: AdminProductsGiftCardsIndexRoute,
+  AdminProductsPreordersIndexRoute: AdminProductsPreordersIndexRoute,
+  AdminSalesChannelsAgenticIndexRoute: AdminSalesChannelsAgenticIndexRoute,
+  AdminSalesChannelsInboxIndexRoute: AdminSalesChannelsInboxIndexRoute,
+  AdminSalesChannelsSocialIndexRoute: AdminSalesChannelsSocialIndexRoute,
+  AdminSettingsActivityIndexRoute: AdminSettingsActivityIndexRoute,
+  AdminSettingsAiIndexRoute: AdminSettingsAiIndexRoute,
+  AdminSettingsAppearanceIndexRoute: AdminSettingsAppearanceIndexRoute,
+  AdminSettingsApprovalsIndexRoute: AdminSettingsApprovalsIndexRoute,
+  AdminSettingsBillingIndexRoute: AdminSettingsBillingIndexRoute,
+  AdminSettingsCheckoutIndexRoute: AdminSettingsCheckoutIndexRoute,
+  AdminSettingsCostsIndexRoute: AdminSettingsCostsIndexRoute,
+  AdminSettingsCustomDataIndexRoute: AdminSettingsCustomDataIndexRoute,
+  AdminSettingsCustomerAccountsIndexRoute:
+    AdminSettingsCustomerAccountsIndexRoute,
+  AdminSettingsExpensesIndexRoute: AdminSettingsExpensesIndexRoute,
+  AdminSettingsLocationsIndexRoute: AdminSettingsLocationsIndexRoute,
+  AdminSettingsNotificationsIndexRoute: AdminSettingsNotificationsIndexRoute,
+  AdminSettingsPaymentsIndexRoute: AdminSettingsPaymentsIndexRoute,
+  AdminSettingsPlanIndexRoute: AdminSettingsPlanIndexRoute,
+  AdminSettingsPoliciesIndexRoute: AdminSettingsPoliciesIndexRoute,
+  AdminSettingsPrivacyIndexRoute: AdminSettingsPrivacyIndexRoute,
+  AdminSettingsReturnsIndexRoute: AdminSettingsReturnsIndexRoute,
+  AdminSettingsShippingIndexRoute: AdminSettingsShippingIndexRoute,
+  AdminSettingsStaffIndexRoute: AdminSettingsStaffIndexRoute,
+  AdminSettingsStoreHealthIndexRoute: AdminSettingsStoreHealthIndexRoute,
+  AdminSettingsStoreIndexRoute: AdminSettingsStoreIndexRoute,
+  AdminSettingsTaxesIndexRoute: AdminSettingsTaxesIndexRoute,
+  AdminSettingsTemplatesIndexRoute: AdminSettingsTemplatesIndexRoute,
+  AdminStockInboundShipmentsIndexRoute: AdminStockInboundShipmentsIndexRoute,
+  AdminStockPurchaseOrdersIndexRoute: AdminStockPurchaseOrdersIndexRoute,
+  AdminStockSerialNumbersIndexRoute: AdminStockSerialNumbersIndexRoute,
+  AdminStockSuppliersIndexRoute: AdminStockSuppliersIndexRoute,
+  AdminStockTransfersIndexRoute: AdminStockTransfersIndexRoute,
   AdminProductsIdVariantsVariantIdRoute: AdminProductsIdVariantsVariantIdRoute,
+  AdminAnalyticsReportsQueryIndexRoute: AdminAnalyticsReportsQueryIndexRoute,
+  AdminContentBlogPostsIdIndexRoute: AdminContentBlogPostsIdIndexRoute,
+  AdminContentBlogPostsBlogsIndexRoute: AdminContentBlogPostsBlogsIndexRoute,
+  AdminContentBlogPostsNewIndexRoute: AdminContentBlogPostsNewIndexRoute,
+  AdminContentFilesIdIndexRoute: AdminContentFilesIdIndexRoute,
+  AdminContentFilesStorageIndexRoute: AdminContentFilesStorageIndexRoute,
+  AdminContentMenusIdIndexRoute: AdminContentMenusIdIndexRoute,
+  AdminContentMenusRedirectsIndexRoute: AdminContentMenusRedirectsIndexRoute,
+  AdminContentMetaobjectsTypeIndexRoute: AdminContentMetaobjectsTypeIndexRoute,
+  AdminContentMetaobjectsNewIndexRoute: AdminContentMetaobjectsNewIndexRoute,
+  AdminCustomersCompaniesIdIndexRoute: AdminCustomersCompaniesIdIndexRoute,
+  AdminCustomersSegmentsIdIndexRoute: AdminCustomersSegmentsIdIndexRoute,
+  AdminCustomersSegmentsNewIndexRoute: AdminCustomersSegmentsNewIndexRoute,
+  AdminGrowthAutomationsIdIndexRoute: AdminGrowthAutomationsIdIndexRoute,
+  AdminGrowthCampaignsIdIndexRoute: AdminGrowthCampaignsIdIndexRoute,
+  AdminGrowthCampaignsNewIndexRoute: AdminGrowthCampaignsNewIndexRoute,
+  AdminMarketsCatalogsIdIndexRoute: AdminMarketsCatalogsIdIndexRoute,
+  AdminMarketsCatalogsNewIndexRoute: AdminMarketsCatalogsNewIndexRoute,
+  AdminMarketsRolloutsIdIndexRoute: AdminMarketsRolloutsIdIndexRoute,
+  AdminMarketsRolloutsNewIndexRoute: AdminMarketsRolloutsNewIndexRoute,
+  AdminOnlineStorePagesIdIndexRoute: AdminOnlineStorePagesIdIndexRoute,
+  AdminOnlineStorePagesNewIndexRoute: AdminOnlineStorePagesNewIndexRoute,
+  AdminOnlineStoreSeoAssistantIndexRoute:
+    AdminOnlineStoreSeoAssistantIndexRoute,
+  AdminOnlineStoreThemesImportIndexRoute:
+    AdminOnlineStoreThemesImportIndexRoute,
+  AdminProductsGiftCardsIdIndexRoute: AdminProductsGiftCardsIdIndexRoute,
+  AdminProductsGiftCardsNewIndexRoute: AdminProductsGiftCardsNewIndexRoute,
+  AdminSalesChannelsAgenticControlsIndexRoute:
+    AdminSalesChannelsAgenticControlsIndexRoute,
+  AdminSalesChannelsAgenticKnowledgeIndexRoute:
+    AdminSalesChannelsAgenticKnowledgeIndexRoute,
+  AdminSalesChannelsAgenticReadinessIndexRoute:
+    AdminSalesChannelsAgenticReadinessIndexRoute,
+  AdminSalesChannelsInboxAgentIndexRoute:
+    AdminSalesChannelsInboxAgentIndexRoute,
+  AdminSalesChannelsInboxConversationsIndexRoute:
+    AdminSalesChannelsInboxConversationsIndexRoute,
+  AdminSalesChannelsInboxKnowledgeIndexRoute:
+    AdminSalesChannelsInboxKnowledgeIndexRoute,
+  AdminSalesChannelsInboxQuickRepliesIndexRoute:
+    AdminSalesChannelsInboxQuickRepliesIndexRoute,
+  AdminSalesChannelsInboxSettingsIndexRoute:
+    AdminSalesChannelsInboxSettingsIndexRoute,
+  AdminSalesChannelsSocialChannelIndexRoute:
+    AdminSalesChannelsSocialChannelIndexRoute,
+  AdminSettingsBillingPlansIndexRoute: AdminSettingsBillingPlansIndexRoute,
+  AdminSettingsBillingProfileIndexRoute: AdminSettingsBillingProfileIndexRoute,
+  AdminSettingsBillingUpcomingIndexRoute:
+    AdminSettingsBillingUpcomingIndexRoute,
+  AdminSettingsCustomDataOwnerIndexRoute:
+    AdminSettingsCustomDataOwnerIndexRoute,
+  AdminSettingsDomainsIdIndexRoute: AdminSettingsDomainsIdIndexRoute,
+  AdminSettingsLocationsIdIndexRoute: AdminSettingsLocationsIdIndexRoute,
+  AdminSettingsMcpActivityIndexRoute: AdminSettingsMcpActivityIndexRoute,
+  AdminSettingsNotificationsMessageIdIndexRoute:
+    AdminSettingsNotificationsMessageIdIndexRoute,
+  AdminSettingsNotificationsBrandingIndexRoute:
+    AdminSettingsNotificationsBrandingIndexRoute,
+  AdminSettingsPaymentsAdvancedIndexRoute:
+    AdminSettingsPaymentsAdvancedIndexRoute,
+  AdminSettingsPaymentsProvidersIndexRoute:
+    AdminSettingsPaymentsProvidersIndexRoute,
+  AdminSettingsPlanChangeIndexRoute: AdminSettingsPlanChangeIndexRoute,
+  AdminSettingsPoliciesTypeIndexRoute: AdminSettingsPoliciesTypeIndexRoute,
+  AdminSettingsPrivacyRequestsIndexRoute:
+    AdminSettingsPrivacyRequestsIndexRoute,
+  AdminSettingsReturnsWarrantyIndexRoute:
+    AdminSettingsReturnsWarrantyIndexRoute,
+  AdminSettingsShippingPackagesIndexRoute:
+    AdminSettingsShippingPackagesIndexRoute,
+  AdminSettingsStaffRolesIndexRoute: AdminSettingsStaffRolesIndexRoute,
+  AdminSettingsTemplatesKindIndexRoute: AdminSettingsTemplatesKindIndexRoute,
+  AdminStockInboundShipmentsIdIndexRoute:
+    AdminStockInboundShipmentsIdIndexRoute,
+  AdminStockInboundShipmentsNewIndexRoute:
+    AdminStockInboundShipmentsNewIndexRoute,
+  AdminStockPurchaseOrdersIdIndexRoute: AdminStockPurchaseOrdersIdIndexRoute,
+  AdminStockPurchaseOrdersNewIndexRoute: AdminStockPurchaseOrdersNewIndexRoute,
+  AdminStockSerialNumbersIdIndexRoute: AdminStockSerialNumbersIdIndexRoute,
+  AdminStockSuppliersIdIndexRoute: AdminStockSuppliersIdIndexRoute,
+  AdminStockSuppliersNewIndexRoute: AdminStockSuppliersNewIndexRoute,
+  AdminStockTransfersIdIndexRoute: AdminStockTransfersIdIndexRoute,
+  AdminStockTransfersNewIndexRoute: AdminStockTransfersNewIndexRoute,
+  AdminContentMetaobjectsTypeIdIndexRoute:
+    AdminContentMetaobjectsTypeIdIndexRoute,
+  AdminContentMetaobjectsTypeDefinitionIndexRoute:
+    AdminContentMetaobjectsTypeDefinitionIndexRoute,
+  AdminContentMetaobjectsTypeNewIndexRoute:
+    AdminContentMetaobjectsTypeNewIndexRoute,
+  AdminContentMetaobjectsNewBlankIndexRoute:
+    AdminContentMetaobjectsNewBlankIndexRoute,
+  AdminOnlineStorePagesIdContentIndexRoute:
+    AdminOnlineStorePagesIdContentIndexRoute,
+  AdminOnlineStoreThemesIdImportIndexRoute:
+    AdminOnlineStoreThemesIdImportIndexRoute,
+  AdminOnlineStoreThemesIdUploadedIndexRoute:
+    AdminOnlineStoreThemesIdUploadedIndexRoute,
+  AdminProductsGiftCardsProductsNewIndexRoute:
+    AdminProductsGiftCardsProductsNewIndexRoute,
+  AdminProductsPreordersCampaignsIdIndexRoute:
+    AdminProductsPreordersCampaignsIdIndexRoute,
+  AdminProductsPreordersCampaignsNewIndexRoute:
+    AdminProductsPreordersCampaignsNewIndexRoute,
+  AdminSalesChannelsInboxAgentPracticeIndexRoute:
+    AdminSalesChannelsInboxAgentPracticeIndexRoute,
+  AdminSalesChannelsSocialChannelAdsIndexRoute:
+    AdminSalesChannelsSocialChannelAdsIndexRoute,
+  AdminSettingsNotificationsMessageIdEditIndexRoute:
+    AdminSettingsNotificationsMessageIdEditIndexRoute,
+  AdminSettingsPaymentsProvidersIdIndexRoute:
+    AdminSettingsPaymentsProvidersIdIndexRoute,
+  AdminSettingsPrivacyRequestsIdIndexRoute:
+    AdminSettingsPrivacyRequestsIdIndexRoute,
+  AdminSettingsShippingProfilesIdIndexRoute:
+    AdminSettingsShippingProfilesIdIndexRoute,
+  AdminSettingsShippingProfilesNewIndexRoute:
+    AdminSettingsShippingProfilesNewIndexRoute,
+  AdminSettingsShippingZonesIdIndexRoute:
+    AdminSettingsShippingZonesIdIndexRoute,
+  AdminSettingsShippingZonesNewIndexRoute:
+    AdminSettingsShippingZonesNewIndexRoute,
+  AdminSettingsStaffRolesIdIndexRoute: AdminSettingsStaffRolesIdIndexRoute,
+  AdminSettingsStaffRolesNewIndexRoute: AdminSettingsStaffRolesNewIndexRoute,
+  AdminCustomersCompaniesIdContractsContractIdIndexRoute:
+    AdminCustomersCompaniesIdContractsContractIdIndexRoute,
+  AdminCustomersCompaniesIdContractsNewIndexRoute:
+    AdminCustomersCompaniesIdContractsNewIndexRoute,
+  AdminSalesChannelsSocialChannelAdsCampaignsIndexRoute:
+    AdminSalesChannelsSocialChannelAdsCampaignsIndexRoute,
+  AdminSalesChannelsSocialChannelAdsCampaignsCampaignIdIndexRoute:
+    AdminSalesChannelsSocialChannelAdsCampaignsCampaignIdIndexRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
