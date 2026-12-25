@@ -212,6 +212,38 @@ breaks work, not the SEO change. In cmd, set the flag as `set "STOREFRONT_PLAIN_
 `set X=1 && …`, the value keeps a trailing space and the policy and product pages fall back to
 React.
 
+## Waimers hand-backs and own sections (25 Dec)
+
+Sweep of every page of the local Waimers copy (Next with `STOREFRONT_PLAIN_MORE=1`):
+
+| Page | Before | Now |
+| --- | --- | --- |
+| Home | `own-section` (our ImageBanner in the home template) | plain on both sides, equal (outside the theme's perfect-match section, which picks products by the current second) |
+| `/blogs/news` | `own-section` (MainBlog) | plain on both sides, equal; 10 URLs checked with 15 test posts (tags, pages, bad page numbers) |
+| Products (72) | drawn | drawn |
+| `/pages/*` | drawn | drawn |
+| `/collections/<handle>` (7) | `app-embed`, then MainCollection | still React |
+| `/collections`, `/search`, `/cart` | `app-embed` / Next's own pages | still React |
+| Articles, 404 | Next's own pages | still React |
+| Policies | not published locally | - |
+
+Our own sections now drawn plain (`render/own/`, Next `lib/plain-html/own/`): ImageBanner
+anywhere (frame settings this port does not cover hand back as `own:ImageBanner`), and the blog
+template's first MainBlog. CSS comes from packages/blocks via
+`tools/page_parity/gen_own_sections.ts`. The blog list reads up to page 100 (`MAX_PAGE`); the rule
+checker refuses `offset`, so the rows before the page are read and dropped in Rust, the same
+work as Next's `offset`.
+
+Collection page, what it needs (next):
+- The quantity-breaks embed lists `collection` in `drawsOn` but draws nothing there; the page
+  can only go plain once that is settled (manifest or a plain no-op).
+- `MainCollection` (`components/collections/main-collection.tsx`, `browse-results.tsx`):
+  breadcrumbs, header, the theme's own cards (Rust has `theme_cards.rs`), pagination, the
+  collection graph. Three client parts need a small script instead of React: the sort menu
+  (`sort-select.tsx`), the filter form that submits on change (`filter-form.tsx`) and the
+  drawer close (`drawer-close.tsx`). Without a script both already work as GET forms.
+- Then `/collections`, `/search` and `/cart` reuse the same card writer.
+
 ## Left, in order
 
 1. Reviews widget in the theme's review slot; Snapmint/Razorpay EMI (breaks cards, Cashfree/Velocity EMI and the reviews stars + structured data done).
@@ -221,6 +253,6 @@ React.
 4. Reviews carousel in a theme app block slot (`app-block` skip; about 2 days per side).
 5. `/collections` index, search results, wishlist, `/cart` without theme templates: each is our
    own React page with product cards; plain versions need the same card writer as step 2.
-6. Blog, article, 404 main sections.
+6. Article and 404 main sections (blog done 25 Dec).
 7. Turn on shadow mode on one server at a low share and read `shadow_report.py` before any page
    goes to Rust for real.
