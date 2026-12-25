@@ -15,12 +15,12 @@ use tokio_postgres::types::ToSql;
 
 type Param = Box<dyn ToSql + Sync + Send>;
 
-fn back(why: impl Into<String>) -> Out {
+pub(super) fn back(why: impl Into<String>) -> Out {
     Out::Fallback(why.into())
 }
 
 /// The procedure's input after its Zod program, or a hand-back (TS answers Zod's own 400).
-fn parse_in(prog: &Value, i: &In) -> R<Value> {
+pub(super) fn parse_in(prog: &Value, i: &In) -> R<Value> {
     match safe_parse(prog, i.raw()) {
         Ok(Some(v)) => Ok(v),
         Ok(None) => Err(back("input: zod refuses (TS answers)")),
@@ -28,7 +28,7 @@ fn parse_in(prog: &Value, i: &In) -> R<Value> {
     }
 }
 
-fn is_uuid(s: &str) -> bool {
+pub(super) fn is_uuid(s: &str) -> bool {
     static RE: OnceLock<regex::Regex> = OnceLock::new();
     RE.get_or_init(|| {
         regex::Regex::new(r"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$").expect("uuid re")
@@ -37,21 +37,21 @@ fn is_uuid(s: &str) -> bool {
 }
 
 /// A `z.uuid()` field (the Zod program checks it is a string; the format is checked here).
-fn uuid_at(v: &Value, k: &str) -> R<uuid::Uuid> {
+pub(super) fn uuid_at(v: &Value, k: &str) -> R<uuid::Uuid> {
     match v.get(k).and_then(Value::as_str) {
         Some(s) if is_uuid(s) => s.parse().map_err(|_| back(format!("input: {k}"))),
         _ => Err(back(format!("input: {k} not a uuid"))),
     }
 }
 
-fn opt_uuid_at(v: &Value, k: &str) -> R<Option<uuid::Uuid>> {
+pub(super) fn opt_uuid_at(v: &Value, k: &str) -> R<Option<uuid::Uuid>> {
     match v.get(k) {
         None | Some(Value::Null) => Ok(None),
         Some(_) => uuid_at(v, k).map(Some),
     }
 }
 
-fn uuids_at(v: &Value, k: &str) -> R<Vec<uuid::Uuid>> {
+pub(super) fn uuids_at(v: &Value, k: &str) -> R<Vec<uuid::Uuid>> {
     let a = v.get(k).and_then(Value::as_array).ok_or_else(|| back(format!("input: {k}")))?;
     a.iter()
         .map(|x| match x.as_str() {
@@ -61,28 +61,28 @@ fn uuids_at(v: &Value, k: &str) -> R<Vec<uuid::Uuid>> {
         .collect()
 }
 
-fn s_at<'a>(v: &'a Value, k: &str) -> Option<&'a str> {
+pub(super) fn s_at<'a>(v: &'a Value, k: &str) -> Option<&'a str> {
     v.get(k).and_then(Value::as_str)
 }
 
 /// JS `x || null` on an optional string.
-fn or_null(v: &Value, k: &str) -> Option<String> {
+pub(super) fn or_null(v: &Value, k: &str) -> Option<String> {
     s_at(v, k).filter(|s| !s.is_empty()).map(String::from)
 }
 
-fn bad_request(msg: impl Into<String>) -> Out {
+pub(super) fn bad_request(msg: impl Into<String>) -> Out {
     Out::Err(RpcError::new("BAD_REQUEST", 400, msg))
 }
 
-fn ok_true() -> V {
+pub(super) fn ok_true() -> V {
     V::obj().set("ok", true).build()
 }
 
-fn to_json(v: &V) -> Value {
+pub(super) fn to_json(v: &V) -> Value {
     encode(v, &mut Vec::new(), &mut Vec::new())
 }
 
-fn now() -> chrono::DateTime<chrono::Utc> {
+pub(super) fn now() -> chrono::DateTime<chrono::Utc> {
     super::edits::now_ms()
 }
 
@@ -455,18 +455,18 @@ pub async fn pages_update(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 // ---------------------------------------------------------------- redirects
 
-fn js_space_ascii(c: char) -> bool {
+pub(super) fn js_space_ascii(c: char) -> bool {
     matches!(c, ' ' | '\t' | '\n' | '\u{b}' | '\u{c}' | '\r')
 }
 
-fn is_http(s: &str) -> bool {
+pub(super) fn is_http(s: &str) -> bool {
     let l = s.to_ascii_lowercase();
     l.starts_with("http://") || l.starts_with("https://")
 }
 
 /// `normaliseRedirectPath` for plain ASCII paths without escapes or absolute URLs; None hands
 /// back (TS's `new URL` / `decodeURI` rules).
-fn norm_path(input: &str) -> Option<String> {
+pub(super) fn norm_path(input: &str) -> Option<String> {
     if !input.is_ascii() {
         return None;
     }
@@ -488,7 +488,7 @@ fn norm_path(input: &str) -> Option<String> {
     Some(s.to_ascii_lowercase())
 }
 
-fn path_error(p: &str) -> Option<&'static str> {
+pub(super) fn path_error(p: &str) -> Option<&'static str> {
     if p.is_empty() || p == "/" {
         return Some("Enter the old path, for example /products/old-name");
     }

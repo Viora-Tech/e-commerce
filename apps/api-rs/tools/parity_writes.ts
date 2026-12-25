@@ -12,7 +12,8 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=blog,pages,redirects,menus,policies,messages,preorder,accent picks sections.
+ * PW_ONLY=blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * content-types,themes,emails,menu-save,prefs,csv (group B) picks sections.
  */
 import { createHmac, randomBytes, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
@@ -365,6 +366,135 @@ if (want('accent')) {
   await write('appearance.setMine: clear', 'appearance.setMine', { accent: null })
   await write('appearance.setMine: not a colour (zod)', 'appearance.setMine', { accent: 'zzz' }, 'fallback')
   await write('appearance.setStoreDefault: clear', 'appearance.setStoreDefault', { accent: null })
+}
+
+// ---- group B ----
+const T1 = '01a27a8a-fb5c-77f0-8622-bceba690dd4f' // imported theme with code files
+if (want('content-types')) {
+  await both(async (sql) => {
+    await sql`insert into metaobject_definition (id, store_id, type, name, fields, created_at, updated_at) values
+      (${fid('D1')}, ${storeId}, 'parity_faq', 'Parity FAQ', ${sql.json([{ key: 'q', name: 'Question', type: 'single_line_text', list: false, required: false }, { key: 'n', name: 'Count', type: 'number_integer', list: false, required: false }] as never)}, ${past}, ${past}),
+      (${fid('D2')}, ${storeId}, 'parity_empty', 'Parity empty', '[]', ${past}, ${past})`
+    await sql`insert into metaobject (id, store_id, definition_id, handle, fields, created_at, updated_at) values
+      (${fid('E1')}, ${storeId}, ${fid('D1')}, 'one', ${sql.json({ q: 'Why?', old: 'kept' } as never)}, ${past}, ${past})`
+    await sql`insert into metafield_definition (id, store_id, owner_type, namespace, key, name, type, position, created_at, updated_at) values
+      (${fid('F1')}, ${storeId}, 'product', 'custom', 'parity_colour', 'Colour', 'single_line_text', 0, ${past}, ${past}),
+      (${fid('F2')}, ${storeId}, 'product', 'custom', 'parity_size', 'Size', 'choice', 1, ${past}, ${past})`
+  })
+  lastTs = await hashes(oTs)
+  lastRs = await hashes(oRs)
+  const field = (key: string, name: string, type: string, extra: object = {}) => ({ key, name, type, ...extra })
+  await write('createDefinition: name only', 'metaobjects.createDefinition', { name: 'Size guide', fields: [field('title', 'Title', 'single_line_text')] })
+  await write('createDefinition: same name (_2)', 'metaobjects.createDefinition', { name: 'Size guide', fields: [] })
+  await write('createDefinition: own handle + rules', 'metaobjects.createDefinition', { name: ' Team ', type: 'team', description: '', displayNameKey: null, storefrontAccess: false, fields: [field('rows', 'Rows', 'group', { validations: { subfields: [{ key: 'a', name: 'A', type: 'number_integer', validations: { min: 1, max: 5 } }] } }), field('pick', 'Pick', 'choice', { validations: { choices: ['x', ' y '] } }), field('link', 'Link', 'metaobject_reference', { validations: { metaobjectDefinitionId: fid('D1') } })] })
+  await write('createDefinition: taken handle', 'metaobjects.createDefinition', { name: 'X', type: 'parity_faq', fields: [] })
+  await write('createDefinition: reserved handle', 'metaobjects.createDefinition', { name: 'X', type: 'new', fields: [] })
+  await write('createDefinition: every rule problem', 'metaobjects.createDefinition', { name: 'Bad', displayNameKey: 'zz', fields: [field('a', 'A', 'boolean', { list: true }), field('a', 'A2', 'number_integer', { validations: { min: '1', max: 'x' } }), field('d', 'D', 'date', { validations: { min: '2023-02-29', max: 5 } }), field('c', 'C', 'choice', { validations: { choices: ['p', 'p'], currency: 'USD' } }), field('r', 'R', 'metaobject_reference', { validations: { metaobjectDefinitionId: NOPE } }), field('m', 'M', 'measurement', { validations: { ratingMax: 3, minLength: 5, maxLength: 2 } }), field('g', 'G', 'group', { validations: { subfields: [] } }), field('t', 'T', 'single_line_text', { validations: { subfields: [], min: 3, max: 1 } })] })
+  await write('createDefinition: rule content type not a uuid (zod)', 'metaobjects.createDefinition', { name: 'X', fields: [field('r', 'R', 'metaobject_reference', { validations: { metaobjectDefinitionId: 'not-a-uuid' } })] }, 'fallback')
+  await write('createDefinition: non-ASCII name', 'metaobjects.createDefinition', { name: 'Café', fields: [] }, 'fallback')
+  await write('createDefinition: bad key (zod)', 'metaobjects.createDefinition', { name: 'X', fields: [field('Bad Key', 'A', 'single_line_text')] }, 'fallback')
+  await write('fromPreset: faq', 'metaobjects.fromPreset', { preset: 'faq' })
+  await write('fromPreset: size guide, own name', 'metaobjects.fromPreset', { preset: 'size_guide', name: ' Parity sizes ' })
+  await write('fromPreset: Hindi name', 'metaobjects.fromPreset', { preset: 'lookbook', name: 'लुकबुक' })
+  await write('fromPreset: unknown (zod)', 'metaobjects.fromPreset', { preset: 'nope' }, 'fallback')
+  await write('updateDefinition: add a field', 'metaobjects.updateDefinition', { id: fid('D1'), write: { name: 'Parity FAQ', fields: [field('q', 'Question', 'single_line_text'), field('n', 'Count', 'number_integer'), field('a', 'Answer', 'multi_line_text')] } })
+  await write('updateDefinition: filled field changes type', 'metaobjects.updateDefinition', { id: fid('D1'), write: { name: 'Parity FAQ', fields: [field('q', 'Question', 'multi_line_text')] } })
+  await write('updateDefinition: handle with entries', 'metaobjects.updateDefinition', { id: fid('D1'), write: { name: 'Parity FAQ', type: 'parity_faq_2', fields: [field('q', 'Question', 'single_line_text')] } })
+  await write('updateDefinition: handle, no entries', 'metaobjects.updateDefinition', { id: fid('D2'), write: { name: 'Renamed', type: 'parity_empty_2', description: 'd', displayNameKey: 'x', fields: [field('x', 'X', 'url')] } })
+  await write('updateDefinition: taken handle', 'metaobjects.updateDefinition', { id: fid('D2'), write: { name: 'Renamed', type: 'parity_faq', fields: [] } })
+  await write('updateDefinition: unknown id', 'metaobjects.updateDefinition', { id: NOPE, write: { name: 'X', fields: [] } })
+  await write('updateDefinition: id not a uuid (zod)', 'metaobjects.updateDefinition', { id: 'abc', write: { name: 'X', fields: [] } }, 'fallback')
+  await write('updateDefinition: re-added key with values', 'metaobjects.updateDefinition', { id: fid('D1'), write: { name: 'Parity FAQ', fields: [field('q', 'Question', 'single_line_text'), field('old', 'Old', 'single_line_text')] } }, 'fallback')
+  await write('createMetafieldDefinition: product filter', 'metaobjects.createMetafieldDefinition', { ownerType: 'product', name: 'Material', type: 'single_line_text', filterable: true })
+  await write('createMetafieldDefinition: customer (private)', 'metaobjects.createMetafieldDefinition', { ownerType: 'customer', name: 'Birthday', type: 'date', key: 'bday', namespace: 'parity', description: ' d ', filterable: true })
+  await write('createMetafieldDefinition: taken key', 'metaobjects.createMetafieldDefinition', { ownerType: 'product', name: 'Colour', key: 'parity_colour', type: 'single_line_text' })
+  await write('createMetafieldDefinition: list of booleans', 'metaobjects.createMetafieldDefinition', { ownerType: 'page', name: 'Flags', type: 'boolean', list: true })
+  await write('createMetafieldDefinition: unknown content type', 'metaobjects.createMetafieldDefinition', { ownerType: 'page', name: 'Ref', type: 'metaobject_reference', validations: { metaobjectDefinitionId: NOPE } })
+  await write('updateMetafieldDefinition: rules + filter', 'metaobjects.updateMetafieldDefinition', { id: fid('F2'), write: { ownerType: 'product', name: 'Size', type: 'choice', validations: { choices: ['S', 'M'] }, filterable: true, description: '' } })
+  await write('updateMetafieldDefinition: filter kept', 'metaobjects.updateMetafieldDefinition', { id: fid('F2'), write: { ownerType: 'product', name: 'Size!', type: 'choice', validations: { choices: ['S'] } } })
+  await write('updateMetafieldDefinition: type change', 'metaobjects.updateMetafieldDefinition', { id: fid('F1'), write: { ownerType: 'product', name: 'Colour', type: 'color' } })
+  await write('updateMetafieldDefinition: unknown', 'metaobjects.updateMetafieldDefinition', { id: NOPE, write: { ownerType: 'product', name: 'X', type: 'color' } })
+  await write('reorderMetafieldDefinitions', 'metaobjects.reorderMetafieldDefinitions', { ownerType: 'product', ids: [fid('F2'), NOPE, fid('F1')] })
+  await write('reorderMetafieldDefinitions: not uuids (zod)', 'metaobjects.reorderMetafieldDefinitions', { ownerType: 'product', ids: ['x'] }, 'fallback')
+}
+
+if (want('themes')) {
+  await both(async (sql) => {
+    await sql`insert into theme (id, store_id, name, settings, created_at, updated_at) values (${fid('TN')}, ${storeId}, 'Parity native', '{}', ${past}, ${past})`
+    await sql`update theme_file set draft_body = 'draft!' where id in (select id from theme_file where theme_id = ${T1} order by path limit 2)`
+    await sql`update theme_template set draft = ${sql.json({ root: {}, content: [] } as never)} where theme_id = ${T1} and template in ('home', 'footer')`
+    await sql`update store set preferences = jsonb_set(coalesce(preferences, '{}'), '{customSections}', ${sql.json([{ id: fid('CS1'), name: 'Hero', block: { type: 'Hero', props: { id: 'h' } }, extra: 1 }, { id: 'broken', name: 'x' }, { id: fid('CS2'), name: 'Other', block: { type: 'X', props: { id: 'y' } } }] as never)}, true) where id = ${storeId}`
+    await sql`update page set template_suffix = 'faq' where id = ${fid('P1')}`
+  })
+  lastTs = await hashes(oTs)
+  lastRs = await hashes(oRs)
+  await write('setPacks', 'themes.setPacks', { id: T1, packs: ['blocks', 'zero-drift'] })
+  await write('setPacks: same pack twice', 'themes.setPacks', { id: T1, packs: ['blocks', 'blocks'] })
+  await write('setPacks: three (zod max 2)', 'themes.setPacks', { id: T1, packs: ['blocks', 'zero-drift', 'blocks'] }, 'fallback')
+  await write('setPacks: none', 'themes.setPacks', { id: T1, packs: [] })
+  await write('setPacks: unknown theme', 'themes.setPacks', { id: NOPE, packs: [] })
+  await write('setPacks: id not a uuid (zod)', 'themes.setPacks', { id: 'x', packs: [] }, 'fallback')
+  await write('setPacks: unknown pack (zod)', 'themes.setPacks', { id: T1, packs: ['x'] }, 'fallback')
+  await write('customSections.rename', 'themes.customSections.rename', { id: fid('CS1'), name: `  ${'Long name '.repeat(8)} ` })
+  await write('customSections.rename: blank', 'themes.customSections.rename', { id: fid('CS1'), name: '   ' })
+  await write('customSections.rename: unknown', 'themes.customSections.rename', { id: NOPE, name: 'X' })
+  await write('templates.rename: page faq', 'themes.templates.rename', { themeId: T1, template: 'page', from: 'faq', to: 'faq-2' })
+  await write('templates.rename: to a taken name', 'themes.templates.rename', { themeId: T1, template: 'page', from: 'about', to: 'contact' })
+  await write('templates.rename: same name', 'themes.templates.rename', { themeId: T1, template: 'page', from: 'about', to: 'about' })
+  await write('templates.rename: default', 'themes.templates.rename', { themeId: T1, template: 'page', from: '', to: 'x' })
+  await write('templates.rename: blank new name', 'themes.templates.rename', { themeId: T1, template: 'page', from: 'about', to: '' })
+  await write('templates.rename: gone', 'themes.templates.rename', { themeId: T1, template: 'product', from: 'nope', to: 'x' })
+  await write('templates.discard', 'themes.templates.discard', { themeId: T1 })
+  await write('versions.putBack', 'themes.versions.putBack', { themeId: T1, replaced: [{ template: 'home', suffix: '', draft: { root: [], content: [{ type: 'A', props: { id: 'a' } }, { type: 1 }], zones: {} }, created: false }, { template: 'footer', suffix: '', draft: null, created: false }, { template: 'page', suffix: 'faq-2', draft: 'x', created: false }, { template: 'page', suffix: 'contact', draft: null, created: true }] })
+  await write('code.discard: one path', 'themes.code.discard', { themeId: T1, path: 'nope.liquid' })
+  await write('code.discard: all', 'themes.code.discard', { themeId: T1 })
+  await write('code.discard: native theme', 'themes.code.discard', { themeId: fid('TN') })
+  await write('code.discard: unknown theme', 'themes.code.discard', { themeId: NOPE })
+}
+
+if (want('emails')) {
+  const designs = (await Bun.file(join(import.meta.dir, '../src/procs/consts/email_designs.json')).json()) as Record<string, unknown>
+  const designId = Object.keys(designs)[0] as string
+  await both(async (sql) => {
+    await sql`insert into email_template_design (id, store_id, template, design, created_at, updated_at) values (${fid('ED')}, ${storeId}, ${designId}, '{}', ${past}, ${past})`
+    await sql`insert into email_suppression (id, store_id, email, reason, suppressed_at) values (${fid('ES')}, ${storeId}, 'blocked@example.com', 'hard_bounce', ${past})`
+  })
+  lastTs = await hashes(oTs)
+  lastRs = await hashes(oRs)
+  await write('resetDesign', 'notifications.resetDesign', { id: designId })
+  await write('resetDesign: nothing saved', 'notifications.resetDesign', { id: designId })
+  await write('resetDesign: not designable (zod)', 'notifications.resetDesign', { id: 'nope' }, 'fallback')
+  await write('allowSuppressedEmail', 'notifications.allowSuppressedEmail', { email: '  Blocked@Example.com ' })
+  await write('allowSuppressedEmail: again', 'notifications.allowSuppressedEmail', { email: 'blocked@example.com' })
+  await write('allowSuppressedEmail: too short (zod)', 'notifications.allowSuppressedEmail', { email: ' a ' }, 'fallback')
+}
+
+if (want('menu-save')) {
+  const items = [{ id: 'a', title: ' Home ', type: 'home', extra: 1 }, { id: 'b', title: 'Shop', type: 'collection', value: ' all ', children: [{ id: 'c', title: 'Post', type: 'article', value: 'news/first', children: [{ id: 'd', title: 'Terms', type: 'policy', value: 'terms-of-service' }] }] }, { id: 'e', title: 'Out', type: 'url', value: 'https://example.com' }]
+  await write('navigation.save: new menu', 'navigation.save', { title: ' Parity main ', handle: 'parity-main', items })
+  await write('navigation.save: edit', 'navigation.save', { id: fid('M1'), title: 'Parity pages', handle: 'parity-pages', items: [] })
+  await write('navigation.save: unknown id', 'navigation.save', { id: NOPE, title: 'X', handle: 'x', items: [] })
+  await write('navigation.save: id not a uuid (zod)', 'navigation.save', { id: 'x', title: 'X', handle: 'x', items: [] }, 'fallback')
+  await write('navigation.save: four levels (zod)', 'navigation.save', { title: 'X', handle: 'x', items: [{ id: 'a', title: 'A', type: 'home', children: [{ id: 'b', title: 'B', type: 'home', children: [{ id: 'c', title: 'C', type: 'home', children: [{ id: 'd', title: 'D', type: 'home' }] }] }] }] }, 'fallback')
+  await write('navigation.save: same id twice (zod)', 'navigation.save', { title: 'X', handle: 'x', items: [{ id: 'a', title: 'A', type: 'home' }, { id: 'a', title: 'B', type: 'home' }] }, 'fallback')
+  await write('navigation.save: script url (zod)', 'navigation.save', { title: 'X', handle: 'x', items: [{ id: 'a', title: 'A', type: 'url', value: ' JavaScript:alert(1)' }] }, 'fallback')
+  await write('navigation.save: missing value (zod)', 'navigation.save', { title: 'X', handle: 'x', items: [{ id: 'a', title: 'A', type: 'page' }] }, 'fallback')
+}
+
+if (want('prefs')) {
+  await write('updatePreferences: some parts', 'store.updatePreferences', { seo: { title: ' Parity ', description: 'd' }, indexing: { aiCrawlers: false }, delivery: { honoProduct: true }, editor: { engine: 'own' }, junk: 1 })
+  await write('updatePreferences: empty', 'store.updatePreferences', {})
+  await write('updatePreferences: bad engine (zod)', 'store.updatePreferences', { editor: { engine: 'x' } }, 'fallback')
+  await write('updatePreferences: short password (zod)', 'store.updatePreferences', { password: { enabled: true, password: 'ab' } }, 'fallback')
+}
+
+if (want('csv')) {
+  const csv = 'Redirect from,Redirect to\r\n/parity-x,/parity-y\n"/parity-q","/parity-r"\n/old-faq,/pages/new-faq\n/parity-a,/parity-b\n/api/x,/y\n/self,/self\nlonely\n,\n/parity-x,/parity-z\n/parity-c,/parity-a\n'
+  await write('importCsv: dry run', 'redirects.importCsv', { csv, dryRun: true })
+  await write('importCsv: write', 'redirects.importCsv', { csv })
+  await write('importCsv: again (unchanged)', 'redirects.importCsv', { csv: '/parity-q,/parity-r\n' })
+  await write('importCsv: no header, empty', 'redirects.importCsv', { csv: '' })
+  await write('importCsv: absolute target', 'redirects.importCsv', { csv: '/a,https://example.com' }, 'fallback')
 }
 
 // A last fingerprint of every table on both copies (anything the per-case diff could miss).

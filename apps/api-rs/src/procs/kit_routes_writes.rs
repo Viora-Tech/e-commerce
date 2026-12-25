@@ -1,7 +1,8 @@
-//! Guards and dispatch for the ported writes (group A: settings, content, SEO), chained after
+//! Guards and dispatch for the ported writes (group A: settings, content, SEO; group B: content
+//! types, theme odds and ends, email settings, menus, preferences, redirects CSV), chained after
 //! kit_routes_b. Each guard copies the TS procedure's `can(...)`; `write: true` turns on the
 //! approval check (a role that ticks "Needs approval" hands the call back so TS queues it).
-use super::{kit_writes_a as w, In, Spec, R};
+use super::{kit_writes_a as w, kit_writes_b as b, In, Spec, R};
 use crate::rpc::V;
 use crate::Ctx;
 
@@ -30,6 +31,24 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("store.updatePreorderNote", write("settings.manage")),
     ("appearance.setMine", ANY_MEMBER_WRITE),
     ("appearance.setStoreDefault", ANY_MEMBER_WRITE),
+    // group B
+    ("metaobjects.createDefinition", write("content.manage_types")),
+    ("metaobjects.fromPreset", write("content.manage_types")),
+    ("metaobjects.updateDefinition", write("content.manage_types")),
+    ("metaobjects.createMetafieldDefinition", write("content.manage_types")),
+    ("metaobjects.updateMetafieldDefinition", write("content.manage_types")),
+    ("metaobjects.reorderMetafieldDefinitions", write("content.manage_types")),
+    ("themes.setPacks", write("settings.manage")),
+    ("themes.customSections.rename", write("online_store.write")),
+    ("themes.templates.rename", write("online_store.write")),
+    ("themes.templates.discard", write("online_store.write")),
+    ("themes.versions.putBack", write("online_store.write")),
+    ("themes.code.discard", write("online_store.write")),
+    ("notifications.resetDesign", write("settings.manage")),
+    ("notifications.allowSuppressedEmail", write("settings.manage")),
+    ("navigation.save", write("online_store.write")),
+    ("store.updatePreferences", write("online_store.write")),
+    ("redirects.importCsv", write("online_store.write")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
@@ -52,6 +71,23 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "store.updatePreorderNote" => w::store_preorder_note(ctx, i).await,
         "appearance.setMine" => w::appearance_set_mine(ctx, i).await,
         "appearance.setStoreDefault" => w::appearance_set_store_default(ctx, i).await,
+        "metaobjects.createDefinition" => b::mo_create_definition(ctx, i).await,
+        "metaobjects.fromPreset" => b::mo_from_preset(ctx, i).await,
+        "metaobjects.updateDefinition" => b::mo_update_definition(ctx, i).await,
+        "metaobjects.createMetafieldDefinition" => b::mo_create_metafield_definition(ctx, i).await,
+        "metaobjects.updateMetafieldDefinition" => b::mo_update_metafield_definition(ctx, i).await,
+        "metaobjects.reorderMetafieldDefinitions" => b::mo_reorder(ctx, i).await,
+        "themes.setPacks" => b::themes_set_packs(ctx, i).await,
+        "themes.customSections.rename" => b::themes_section_rename(ctx, i).await,
+        "themes.templates.rename" => b::themes_template_rename(ctx, i).await,
+        "themes.templates.discard" => b::themes_templates_discard(ctx, i).await,
+        "themes.versions.putBack" => b::themes_put_back(ctx, i).await,
+        "themes.code.discard" => b::themes_code_discard(ctx, i).await,
+        "notifications.resetDesign" => b::notifications_reset_design(ctx, i).await,
+        "notifications.allowSuppressedEmail" => b::notifications_allow_email(ctx, i).await,
+        "navigation.save" => b::navigation_save(ctx, i).await,
+        "store.updatePreferences" => b::store_update_preferences(ctx, i).await,
+        "redirects.importCsv" => b::redirects_import_csv(ctx, i).await,
         _ => return None,
     })
 }

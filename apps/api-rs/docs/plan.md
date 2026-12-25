@@ -210,6 +210,44 @@ Not ported in this group (stay on TS): `navigation.save` (MenuItemsSchema superR
 all `themes.*` writes, all `metaobjects.*` writes, `seo.assistantApply`
 (`also` grants), every delete (sensitive, step-up).
 
+## Writes, group B: content types, theme odds and ends, email settings, menus (25 Dec)
+
+`src/procs/kit_writes_b.rs`, guards added to `kit_routes_writes.rs`. The in_*.json programs were
+all written again after zod.ts started keeping the z.uuid()/z.email()/z.url() formats (9969e2c18);
+the hand uuid checks stay as a second guard.
+
+Ported (17): `metaobjects.createDefinition`, `fromPreset`, `updateDefinition`,
+`createMetafieldDefinition`, `updateMetafieldDefinition`, `reorderMetafieldDefinitions` (the field
+rules `definitionProblems`/`ruleProblems`/`groupProblems`, `fieldChangeProblems`, handles from
+`keyFromName`; presets and kind lists from consts/metaobject_presets.json and metaobject_kinds.json);
+`themes.setPacks`, `themes.customSections.rename`, `themes.templates.rename` (moves the five
+resource tables' `template_suffix`), `themes.templates.discard`, `themes.versions.putBack`
+(`parseTemplateData`), `themes.code.discard`; `notifications.resetDesign` (the overview from
+consts/email_designs.json, whose keys are exactly the ids `designId` lets through),
+`notifications.allowSuppressedEmail`; `navigation.save` (MenuItemsSchema checked by hand in Rust:
+fields, nesting, unique ids, item value rules; any refusal hands back, so no zod.ts hook was
+needed); `store.updatePreferences` (`store_prefs::preferences_input`: every part must parse, the
+owner-only `delivery.honoProduct` kept for anyone else); `redirects.importCsv` (csvRows,
+parseRedirectsCsv, the loop check and the import; `heavy('import')` through `heavy.rs`).
+
+Hand-backs kept on purpose: a handle from a non-ASCII name (NFKD), an update that re-adds a field
+key entries still hold values under (needs the field value rules), stored field rules TS reads
+through JSON.stringify differently, a non-ASCII email or CSV, a CSV row with Zod's own length
+message or an absolute URL / `%` escape, no Redis for the heavy budget.
+
+Sweep `tools/parity_writes.ts` with the group B sections (content-types, themes, emails,
+menu-save, prefs, csv): **164/164** (group A 87 + group B 77), answers 121/121, DB diff 164/164,
+every table the same at the end; non-uuid inputs are cases in every section that takes an id.
+
+Not ported (stay on TS): `metaobjects.createEntry`/`updateEntry`/`setMetafields` (field value
+rules, rich text), `themes.create*`/`update`/`rename`/`duplicate` (answers carry a signed preview
+token with a clock-based expiry, covers and draft facts), `themes.publish`/`thumbnail`/`shopify`/
+`proposeSection`/`restore`/`saveSettings`, `themes.templates.saveDraft`/`commit`/`create`,
+`themes.customSections.save`, `themes.code.save`/`publish`/`publishAll`/`create` (template
+sanitising, snapshots, screenshot/convert queues), `notifications.saveDesign` (design schema
+superRefine and safe-link refines) and `saveBranding`/`resetBranding` (overview reads the live
+theme's email brand and logo); every delete.
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up

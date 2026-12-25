@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["preset",{"t":"enum","vals":["size_guide","faq","team_member","store_location","testimonial","lookbook"]}],["name",{"t":"opt","inner":{"t":"str","ops":["trim",{"max":100}]}}]]}

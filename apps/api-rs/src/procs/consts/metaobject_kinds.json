@@ -1,0 +1,1 @@
+{"noList":["boolean","rich_text","multi_line_text","group"],"group":["single_line_text","multi_line_text","number_integer","number_decimal","boolean","date","date_time","url","color","money","choice","link","rating","measurement","file"],"private":["customer","order"],"filterable":["single_line_text","choice","number_integer","number_decimal","boolean"]}

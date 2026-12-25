@@ -282,6 +282,53 @@ pub async fn get_preferences(ctx: &Ctx<'_>, _i: In) -> R<V> {
     Ok(preferences(raw.as_ref()))
 }
 
+/// `parsePreferences` for other modules (writes, group B).
+pub(super) fn preferences_of(raw: Option<&Value>) -> V {
+    preferences(raw)
+}
+
+/// `StorePreferencesSchema.parse(input)` for a save: every part must parse (a part that fails is
+/// Zod's 400 in TS), None otherwise. Unknown top-level keys are dropped like `z.object`.
+pub(super) fn preferences_input(raw: &Value) -> Option<V> {
+    let Value::Object(o) = raw else { return None };
+    let get = |k: &str| o.get(k);
+    let indexing = |o: &Map<String, Value>| -> Result<V, ()> {
+        Ok(V::obj().set("searchEngines", boolean(o, "searchEngines", true)?).set("aiCrawlers", boolean(o, "aiCrawlers", true)?).build())
+    };
+    let verif = |o: &Map<String, Value>| -> Result<V, ()> {
+        Ok(V::obj()
+            .set("google", verification(o, "google")?)
+            .set("bing", verification(o, "bing")?)
+            .set("meta", verification(o, "meta")?)
+            .set("pinterest", verification(o, "pinterest")?)
+            .build())
+    };
+    let delivery = |o: &Map<String, Value>| -> Result<V, ()> {
+        Ok(V::obj().set("plainHtml", boolean(o, "plainHtml", false)?).set("honoProduct", boolean(o, "honoProduct", false)?).build())
+    };
+    let feeds = |o: &Map<String, Value>| -> Result<V, ()> { Ok(V::obj().set("products", boolean(o, "products", false)?).build()) };
+    let editor = |o: &Map<String, Value>| -> Result<V, ()> {
+        let engine = match key(o, "engine") {
+            None => "puck".to_string(),
+            Some(Value::String(s)) if s == "puck" || s == "own" => s.clone(),
+            Some(_) => return Err(()),
+        };
+        Ok(V::obj().set("engine", engine).build())
+    };
+    Some(
+        V::obj()
+            .set("seo", part(get("seo"), seo).ok()?)
+            .set("password", part(get("password"), password).ok()?)
+            .set("tracking", part(get("tracking"), tracking).ok()?)
+            .set("indexing", part(get("indexing"), indexing).ok()?)
+            .set("verification", part(get("verification"), verif).ok()?)
+            .set("delivery", part(get("delivery"), delivery).ok()?)
+            .set("feeds", part(get("feeds"), feeds).ok()?)
+            .set("editor", part(get("editor"), editor).ok()?)
+            .build(),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
