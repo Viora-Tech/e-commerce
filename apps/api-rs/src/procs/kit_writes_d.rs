@@ -3,8 +3,8 @@
 //! setLineWeight. No email and no PDF is ever sent by these procedures (`purchaseOrders.email`
 //! and `.pdf` stay in TS). Costing is ported for the plain case only: an order on an inbound
 //! shipment, or one whose costing group holds a charge, hands back (TS splits the charges);
-//! receiving serial numbers hands back; any variant that is a bundle or a bundle's component
-//! hands back (TS routes its stock through the components). Uppercase uuids hand back too: TS
+//! receiving serial numbers hands back; a bundle's stock and incoming count route through its
+//! components (`adjust_stock_routed`, `adjust_incoming`). Uppercase uuids hand back too: TS
 //! compares the raw strings with the stored ids. `InventoryError`s answer 400 with `data.code`,
 //! as the routers' `friendly` does. Every success writes the activity row.
 use super::kit_writes_a::{back, is_uuid, now, parse_in, s_at};
@@ -40,23 +40,6 @@ fn or_null(v: &Value, k: &str) -> Option<String> {
     s_at(v, k).filter(|s| !s.is_empty()).map(String::from)
 }
 
-/// Hands back when a variant is a bundle or some bundle is made from it.
-pub(super) async fn no_bundles(ctx: &Ctx<'_>, ids: &[Uuid]) -> R<()> {
-    if ids.is_empty() {
-        return Ok(());
-    }
-    let hit = query_opt_c(
-        ctx,
-        r#"select 1 from "variant_component" where "variant_component"."variant_id" = any($1) or "variant_component"."component_variant_id" = any($1) limit 1"#,
-        &[&ids],
-    )
-    .await?;
-    if hit.is_some() {
-        return Err(back("a bundle or a bundle's component (TS routes its stock)"));
-    }
-    Ok(())
-}
-
 /// `assertLocations`.
 async fn assert_locations(ctx: &Ctx<'_>, ids: &[Uuid]) -> R<()> {
     let mut wanted = ids.to_vec();
@@ -84,14 +67,21 @@ async fn assert_variants(ctx: &Ctx<'_>, ids: &[Uuid]) -> R<()> {
     Ok(())
 }
 
-/// `adjustIncoming` for a variant with its own stock (bundles hand back before this).
+/// `adjustIncoming`: never below zero; a bundle's count lands on its components.
 pub(super) async fn adjust_incoming(ctx: &Ctx<'_>, variant: &Uuid, location: &Uuid, delta: i64) -> R<()> {
     if delta == 0 {
         return Ok(());
     }
-    let level = level_for(ctx, variant, location).await?;
-    let d = i32::try_from(delta).map_err(|_| back("incoming outside int"))?;
-    exec_c(ctx, r#"update "inventory_level" set "incoming" = greatest(0, "inventory_level"."incoming" + $1) where "inventory_level"."id" = $2"#, &[&d, &level.id]).await?;
+    // `routeStockMove`: bundles on order arrive as their components.
+    let moves: Vec<(Uuid, i64)> = match super::kit_writes_orders4::bundle_of(ctx, *variant).await? {
+        None => vec![(*variant, delta)],
+        Some(b) => b.components.iter().map(|(c, per)| (*c, delta * i64::from(*per))).collect(),
+    };
+    for (v, n) in &moves {
+        let level = level_for(ctx, v, location).await?;
+        let d = i32::try_from(*n).map_err(|_| back("incoming outside int"))?;
+        exec_c(ctx, r#"update "inventory_level" set "incoming" = greatest(0, "inventory_level"."incoming" + $1) where "inventory_level"."id" = $2"#, &[&d, &level.id]).await?;
+    }
     Ok(())
 }
 
@@ -260,7 +250,6 @@ pub async fn transfers_ship(ctx: &Ctx<'_>, i: In) -> R<V> {
     if t.status != "draft" {
         return Err(inventory_error("TRANSFER_NOT_DRAFT", "This transfer has already shipped"));
     }
-    no_bundles(ctx, &lines.iter().map(|l| l.variant).collect::<Vec<_>>()).await?;
     let note = format!("Transfer #{} out", t.number);
     for l in &lines {
         adjust_stock(ctx, &l.variant, &t.from, -l.quantity, "transfer", Some(&note)).await?;
@@ -280,7 +269,6 @@ pub async fn transfers_receive(ctx: &Ctx<'_>, i: In) -> R<V> {
     if t.status != "in_transit" {
         return Err(inventory_error("TRANSFER_NOT_IN_TRANSIT", "Only a shipped transfer can be received"));
     }
-    no_bundles(ctx, &lines.iter().map(|l| l.variant).collect::<Vec<_>>()).await?;
     let note = format!("Transfer #{} in", t.number);
     for l in &lines {
         adjust_incoming(ctx, &l.variant, &t.to, -l.quantity).await?;
@@ -749,7 +737,6 @@ async fn mark_ordered(ctx: &Ctx<'_>, id: &Uuid) -> R<()> {
     if lines.is_empty() {
         return Err(inventory_error("PO_EMPTY", "Add at least one product first"));
     }
-    no_bundles(ctx, &lines.iter().map(|l| l.variant).collect::<Vec<_>>()).await?;
     for l in &lines {
         adjust_incoming(ctx, &l.variant, &po.location, l.quantity).await?;
     }
@@ -766,7 +753,6 @@ async fn save_po(ctx: &Ctx<'_>, g: &PoInput) -> R<Uuid> {
     assert_locations(ctx, &[g.location]).await?;
     let variants: Vec<Uuid> = g.lines.iter().map(|l| l.0).collect();
     assert_variants(ctx, &variants).await?;
-    no_bundles(ctx, &variants).await?;
     if let Some(s) = &g.supplier_id {
         if query_opt_c(ctx, r#"select "id" from "supplier" where "supplier"."id" = $1"#, &[s]).await?.is_none() {
             return Err(inventory_error("SUPPLIER_NOT_FOUND", "Supplier not found"));
@@ -849,7 +835,6 @@ pub async fn po_close(ctx: &Ctx<'_>, i: In) -> R<V> {
     if matches!(po.status.as_str(), "draft" | "closed" | "cancelled") {
         return Err(inventory_error("PO_NOT_OPEN", "Only an ordered purchase order can be closed"));
     }
-    no_bundles(ctx, &lines.iter().map(|l| l.variant).collect::<Vec<_>>()).await?;
     for l in &lines {
         adjust_incoming(ctx, &l.variant, &po.location, -l.remaining()).await?;
     }
@@ -869,7 +854,6 @@ pub async fn po_cancel(ctx: &Ctx<'_>, i: In) -> R<V> {
         return Err(inventory_error("PO_NOT_CANCELLABLE", "Only a draft or an order with nothing received can be cancelled; close it instead"));
     }
     if po.status == "ordered" {
-        no_bundles(ctx, &lines.iter().map(|l| l.variant).collect::<Vec<_>>()).await?;
         for l in &lines {
             adjust_incoming(ctx, &l.variant, &po.location, -l.remaining()).await?;
         }
@@ -898,7 +882,6 @@ pub async fn po_reopen(ctx: &Ctx<'_>, i: In) -> R<V> {
         return Err(inventory_error("PO_NOT_REOPENABLE", "Only a closed or cancelled order can be reopened"));
     };
     if status != "draft" {
-        no_bundles(ctx, &lines.iter().map(|l| l.variant).collect::<Vec<_>>()).await?;
         for l in &lines {
             adjust_incoming(ctx, &l.variant, &po.location, l.remaining()).await?;
         }
@@ -1049,7 +1032,6 @@ pub(super) async fn receive_core(ctx: &Ctx<'_>, id: &Uuid, wanted: &[(Uuid, i64,
     if po.status != "ordered" && po.status != "partially_received" {
         return Err(inventory_error("PO_NOT_RECEIVABLE", "Nothing is outstanding on this order"));
     }
-    no_bundles(ctx, &lines.iter().map(|l| l.variant).collect::<Vec<_>>()).await?;
     let landed = recost(ctx, &group).await?;
     let mut by_id = lines.clone();
     let note = format!("Purchase order #{}", po.number);

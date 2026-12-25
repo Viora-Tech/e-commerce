@@ -9,6 +9,7 @@ use super::kit_writes_a::{back, now, parse_in, s_at};
 use super::kit_writes_c::{inventory_error, outbox};
 use super::kit_writes_d::{fill_missing_sale_cost, uid_at};
 use super::kit_writes_f::not_found;
+use super::mo_values::js_trim;
 use super::writes::{record_change, record_change_noted, Note, NEW_ID_SQL};
 use super::{exec_c, query_c, query_opt_c, In, Out, R};
 use crate::rpc::V;
@@ -1493,5 +1494,428 @@ pub async fn privacy_ask_again(ctx: &Ctx<'_>, i: In) -> R<V> {
     super::kit_writes_f::privacy_event(ctx, None, None, "settings.saved", json!({ "bannerVersion": version }), now()).await?;
     let out = V::J(next);
     record_change(ctx, "customerPrivacy.askConsentAgain", &i, &out).await;
+    Ok(out)
+}
+
+// ---- products.import: the Shopify product CSV (import-csv.ts + bulk.ts) ---------------------
+
+const MAX_OPTIONS: usize = 3;
+const MAX_VARIANTS: usize = 100;
+
+/// `parseCsv`: RFC 4180 split (quoted fields hold commas, newlines and doubled quotes); rows of
+/// blank cells only are dropped.
+fn parse_csv(text: &str) -> Vec<Vec<String>> {
+    let source = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let chars: Vec<char> = source.chars().collect();
+    let (mut rows, mut row, mut field, mut quoted) = (Vec::new(), Vec::new(), String::new(), false);
+    let mut i = 0;
+    while i < chars.len() {
+        let ch = chars[i];
+        if quoted {
+            if ch == '"' {
+                if chars.get(i + 1) == Some(&'"') {
+                    field.push('"');
+                    i += 1;
+                } else {
+                    quoted = false;
+                }
+            } else {
+                field.push(ch);
+            }
+        } else if ch == '"' {
+            quoted = true;
+        } else if ch == ',' {
+            row.push(std::mem::take(&mut field));
+        } else if ch == '\n' || ch == '\r' {
+            if ch == '\r' && chars.get(i + 1) == Some(&'\n') {
+                i += 1;
+            }
+            row.push(std::mem::take(&mut field));
+            rows.push(std::mem::take(&mut row));
+        } else {
+            field.push(ch);
+        }
+        i += 1;
+    }
+    if !field.is_empty() || !row.is_empty() {
+        row.push(field);
+        rows.push(row);
+    }
+    rows.into_iter().filter(|r: &Vec<String>| r.iter().any(|c| !js_trim(c).is_empty())).collect()
+}
+
+/// `value.replace(/[^0-9.-]/g, '')`.
+fn number_chars(s: &str) -> String {
+    s.chars().filter(|c| c.is_ascii_digit() || *c == '.' || *c == '-').collect()
+}
+
+/// `Math.round`: halves go up.
+fn js_round(x: f64) -> f64 {
+    let f = x.floor();
+    if x - f >= 0.5 {
+        f + 1.0
+    } else {
+        f
+    }
+}
+
+/// `Number(s)` for digits, dots and minus signs only; None is NaN.
+fn js_number(s: &str) -> Option<f64> {
+    if s.is_empty() {
+        return Some(0.0);
+    }
+    let b = s.strip_prefix('-').unwrap_or(s);
+    let ok = match b.split_once('.') {
+        Some((w, f)) => (!w.is_empty() || !f.is_empty()) && w.bytes().all(|c| c.is_ascii_digit()) && f.bytes().all(|c| c.is_ascii_digit()),
+        None => !b.is_empty() && b.bytes().all(|c| c.is_ascii_digit()),
+    };
+    if !ok {
+        return None;
+    }
+    s.parse::<f64>().ok().filter(|n| n.is_finite())
+}
+
+/// `parseRupees`: plain rupees text → paise (None when it is not one).
+fn parse_rupees(text: &str) -> Option<i64> {
+    let t = js_trim(text);
+    let ok = match t.split_once('.') {
+        Some((w, f)) => (!w.is_empty() || !f.is_empty()) && w.bytes().all(|c| c.is_ascii_digit()) && f.bytes().all(|c| c.is_ascii_digit()),
+        None => !t.is_empty() && t.bytes().all(|c| c.is_ascii_digit()),
+    };
+    if !ok {
+        return None;
+    }
+    let body = t.strip_suffix('.').unwrap_or(t);
+    let n = format!("{body}e2").parse::<f64>().ok().filter(|n| n.is_finite())?;
+    let paise = js_round(n);
+    (paise.abs() <= 9_007_199_254_740_991.0).then_some(paise as i64)
+}
+
+/// `csvPaise`: "₹1,299.00" → 129900.
+fn csv_paise(v: &str) -> Option<i64> {
+    parse_rupees(&number_chars(v))
+}
+
+/// `toInt`.
+fn to_int(v: &str) -> Option<i64> {
+    if js_trim(v).is_empty() {
+        return None;
+    }
+    js_number(&number_chars(v)).map(|n| js_round(n) as i64)
+}
+
+/// `toBool`.
+fn to_bool(v: &str, fallback: bool) -> bool {
+    let v = js_trim(v).to_lowercase();
+    if v.is_empty() {
+        return fallback;
+    }
+    matches!(v.as_str(), "true" | "yes" | "1" | "active")
+}
+
+/// `toStatus`.
+fn to_status(published: &str, status: &str) -> &'static str {
+    match js_trim(status).to_lowercase().as_str() {
+        "active" => return "active",
+        "draft" => return "draft",
+        "archived" => return "archived",
+        _ => {}
+    }
+    if js_trim(published).is_empty() {
+        return "draft";
+    }
+    if to_bool(published, false) {
+        "active"
+    } else {
+        "draft"
+    }
+}
+
+/// `splitTags`.
+fn split_tags(v: &str) -> Vec<String> {
+    let mut seen: Vec<String> = Vec::new();
+    let mut out = Vec::new();
+    for raw in v.split(',') {
+        let tag = js_trim(raw);
+        let key = tag.to_lowercase();
+        if tag.is_empty() || seen.contains(&key) {
+            continue;
+        }
+        seen.push(key);
+        out.push(tag.to_string());
+    }
+    out
+}
+
+/// `variantTitle`.
+fn import_variant_title(values: &[String]) -> String {
+    let parts: Vec<&str> = values.iter().map(|v| js_trim(v)).filter(|v| !v.is_empty()).collect();
+    if parts.is_empty() {
+        "Default".into()
+    } else {
+        parts.join(" / ")
+    }
+}
+
+struct CsvRow<'a> {
+    columns: &'a [String],
+    cells: &'a [String],
+}
+
+impl CsvRow<'_> {
+    fn get(&self, column: &str) -> &str {
+        match self.columns.iter().position(|c| c == column) {
+            Some(at) => self.cells.get(at).map_or("", String::as_str),
+            None => "",
+        }
+    }
+    /// `a || b` on the raw cells.
+    fn either(&self, a: &str, b: &str) -> &str {
+        let first = self.get(a);
+        if first.is_empty() {
+            self.get(b)
+        } else {
+            first
+        }
+    }
+}
+
+struct ImportVariant {
+    option_values: Vec<String>,
+    sku: Option<String>,
+    barcode: Option<String>,
+    price: i64,
+    mrp: Option<i64>,
+    cost: Option<i64>,
+    taxable: bool,
+    track: bool,
+    requires_shipping: Option<bool>,
+    grams: Option<i64>,
+    on_hand: i64,
+}
+
+struct ImportProduct {
+    handle: String,
+    title: String,
+    description_html: Option<String>,
+    vendor: Option<String>,
+    product_type: Option<String>,
+    tags: Vec<String>,
+    status: &'static str,
+    seo_title: Option<String>,
+    seo_description: Option<String>,
+    option_names: Vec<String>,
+    variants: Vec<ImportVariant>,
+}
+
+fn non_blank(s: &str) -> Option<String> {
+    let t = js_trim(s);
+    (!t.is_empty()).then(|| t.to_string())
+}
+
+fn import_option_names(row: &CsvRow) -> Vec<String> {
+    let mut names = Vec::new();
+    for n in 1..=MAX_OPTIONS {
+        let name = js_trim(row.get(&format!("option{n} name")));
+        if name.is_empty() || name.to_lowercase() == "title" {
+            break;
+        }
+        names.push(name.to_string());
+    }
+    names
+}
+
+fn import_option_values(row: &CsvRow, count: usize) -> Vec<String> {
+    let mut values = Vec::new();
+    for n in 1..=count {
+        let value = js_trim(row.get(&format!("option{n} value")));
+        if value.is_empty() || value.to_lowercase() == "default title" {
+            break;
+        }
+        values.push(value.to_string());
+    }
+    values
+}
+
+fn read_variant(row: &CsvRow, names: usize) -> ImportVariant {
+    let shipping = row.get("variant requires shipping");
+    ImportVariant {
+        option_values: import_option_values(row, names),
+        sku: non_blank(row.get("variant sku")),
+        barcode: non_blank(row.get("variant barcode")),
+        price: csv_paise(row.get("variant price")).unwrap_or(0),
+        mrp: csv_paise(row.get("variant compare at price")),
+        cost: csv_paise(row.either("variant cost", "cost per item")),
+        taxable: to_bool(row.get("variant taxable"), true),
+        requires_shipping: (!js_trim(shipping).is_empty()).then(|| to_bool(shipping, true)),
+        track: js_trim(row.get("variant inventory tracker")).to_lowercase() != "not tracked",
+        grams: to_int(row.get("variant grams")),
+        on_hand: to_int(row.get("variant inventory qty")).unwrap_or(0).max(0),
+    }
+}
+
+/// `parseProductCsv`, products only (the issues and ignored columns are the preview's).
+fn parse_product_csv(text: &str) -> Vec<ImportProduct> {
+    let rows = parse_csv(text);
+    let Some(header) = rows.first() else { return vec![] };
+    let columns: Vec<String> = header.iter().map(|h| js_trim(h).to_lowercase()).collect();
+    if !columns.iter().any(|c| c == "handle") {
+        return vec![];
+    }
+    let mut products: Vec<ImportProduct> = Vec::new();
+    for cells in rows.iter().skip(1) {
+        let row = CsvRow { columns: &columns, cells };
+        let handle = js_trim(row.get("handle")).to_string();
+        if handle.is_empty() {
+            continue;
+        }
+        let title = js_trim(row.get("title")).to_string();
+        let Some(at) = products.iter().position(|p| p.handle == handle) else {
+            if title.is_empty() {
+                continue;
+            }
+            let names = import_option_names(&row);
+            let first = read_variant(&row, names.len());
+            products.push(ImportProduct {
+                handle,
+                title,
+                description_html: non_blank(row.either("body (html)", "body")),
+                vendor: non_blank(row.get("vendor")),
+                product_type: non_blank(row.either("type", "product type")),
+                tags: split_tags(row.get("tags")),
+                status: to_status(row.get("published"), row.get("status")),
+                seo_title: non_blank(row.get("seo title")),
+                seo_description: non_blank(row.get("seo description")),
+                option_names: names,
+                variants: vec![first],
+            });
+            continue;
+        };
+        let existing = &mut products[at];
+        let values = import_option_values(&row, existing.option_names.len());
+        // An image-only row repeats the handle and nothing else; it adds no variant.
+        let has_variant = !js_trim(row.get("variant price")).is_empty() || !js_trim(row.get("variant sku")).is_empty() || !values.is_empty();
+        if !has_variant || existing.variants.len() >= MAX_VARIANTS {
+            continue;
+        }
+        let next = read_variant(&row, existing.option_names.len());
+        let title = import_variant_title(&next.option_values);
+        if existing.variants.iter().any(|v| import_variant_title(&v.option_values) == title) {
+            continue;
+        }
+        existing.variants.push(next);
+    }
+    products.retain(|p| p.option_names.is_empty() || p.variants.iter().all(|v| v.option_values.len() == p.option_names.len()));
+    products
+}
+
+/// `descriptionFromHtml`: Shopify's HTML body as plain Lexical paragraphs.
+fn description_from_html(html: Option<&str>) -> Value {
+    let Some(html) = html else { return Value::Null };
+    // JS `\s`.
+    let ws = r"[\t\n\x0B\x0C\r \u{a0}\u{1680}\u{2000}-\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}\u{feff}]";
+    let br = regex::Regex::new(&format!(r"(?i)<br{ws}*/?>")).expect("br regex");
+    let p = regex::Regex::new(r"(?i)</p>").expect("p regex");
+    let tag = regex::Regex::new(r"<[^>]+>").expect("tag regex");
+    let text = br.replace_all(html, "\n");
+    let text = p.replace_all(&text, "\n\n");
+    let text = tag.replace_all(&text, "");
+    let text = text.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">");
+    let text = js_trim(&text);
+    if text.is_empty() {
+        return Value::Null;
+    }
+    let split = regex::Regex::new(r"\n{2,}").expect("split regex");
+    let children: Vec<Value> = split
+        .split(text)
+        .map(|paragraph| {
+            json!({
+                "type": "paragraph", "format": "", "indent": 0, "version": 1, "direction": "ltr",
+                "children": [{ "type": "text", "text": paragraph, "format": 0, "style": "", "mode": "normal", "detail": 0, "version": 1 }],
+            })
+        })
+        .collect();
+    json!({ "root": { "type": "root", "format": "", "indent": 0, "version": 1, "direction": "ltr", "children": children } })
+}
+
+/// `importToWrite`.
+fn import_to_write(p: &ImportProduct) -> Value {
+    let options: Vec<Value> = p
+        .option_names
+        .iter()
+        .enumerate()
+        .map(|(i, name)| {
+            let mut values: Vec<String> = Vec::new();
+            for v in &p.variants {
+                let value = v.option_values.get(i).cloned().unwrap_or_default();
+                if !value.is_empty() && !values.contains(&value) {
+                    values.push(value);
+                }
+            }
+            json!({ "name": name, "values": values.iter().map(|v| json!({ "value": v })).collect::<Vec<_>>() })
+        })
+        .collect();
+    let variants: Vec<Value> = p
+        .variants
+        .iter()
+        .map(|v| {
+            let mut o = json!({
+                "optionValues": v.option_values, "sku": v.sku, "barcode": v.barcode, "pricePaise": v.price,
+                "mrpPaise": v.mrp, "costPaise": v.cost, "taxable": v.taxable, "trackInventory": v.track,
+                "weightGrams": v.grams, "onHand": v.on_hand,
+            });
+            if let Some(b) = v.requires_shipping {
+                o["requiresShipping"] = json!(b);
+            }
+            o
+        })
+        .collect();
+    json!({
+        "title": p.title, "handle": p.handle, "description": description_from_html(p.description_html.as_deref()),
+        "vendor": p.vendor, "productType": p.product_type, "tags": p.tags, "seoTitle": p.seo_title,
+        "seoDescription": p.seo_description, "status": p.status, "inventoryReason": "correction",
+        "options": options, "variants": variants,
+    })
+}
+
+/// `products.import` (`importProducts` + `syncAutomaticCollections`): an existing handle is
+/// updated in place, a new one created; a product the rules refuse is listed as failed.
+pub async fn products_import(ctx: &Ctx<'_>, i: In) -> R<V> {
+    super::heavy::heavy(ctx, "import").await?;
+    let input = parse_in(zprog!("in_products_import"), &i)?;
+    let csv = s_at(&input, "csv").unwrap_or_default().to_string();
+    let parsed = parse_product_csv(&csv);
+    let handles: Vec<String> = parsed.iter().map(|p| p.handle.clone()).collect();
+    let existing: Vec<(Uuid, String)> = if handles.is_empty() {
+        vec![]
+    } else {
+        query_c(ctx, r#"select "id", "handle" from "product" where "product"."handle" = any($1)"#, &[&handles]).await?.iter().map(|r| (r.get(0), r.get(1))).collect()
+    };
+    let (mut created, mut updated, mut failed) = (0i64, 0i64, Vec::new());
+    for p in &parsed {
+        let write = import_to_write(p);
+        let options = write.get("options").and_then(Value::as_array).cloned().unwrap_or_default();
+        let variants = write.get("variants").and_then(Value::as_array).cloned().unwrap_or_default();
+        // `InvalidProduct` is thrown before any write, so TS lists it and goes on.
+        let errors = super::kit_writes_e::write_errors(&write, &options, &variants)?;
+        if !errors.is_empty() {
+            failed.push(V::obj().set("handle", p.handle.clone()).set("message", errors.join("; ")).build());
+            continue;
+        }
+        // The last row of a handle wins, as in a Map.
+        let id = existing.iter().rev().find(|e| e.1 == p.handle).map(|e| e.0);
+        // Anything else fails a statement, which leaves TS's transaction aborted: hand back.
+        let written = super::kit_writes_e::write_product(ctx, id, &write, true).await;
+        match written {
+            Ok(_) if id.is_some() => updated += 1,
+            Ok(_) => created += 1,
+            Err(Out::Fallback(why)) => return Err(Out::Fallback(why)),
+            Err(_) => return Err(back("a product write failed (TS's transaction aborts)")),
+        }
+    }
+    let rules = super::collection_sync::load_rules(ctx).await?;
+    super::collection_sync::sync(ctx, &rules).await?;
+    let out = V::obj().set("created", created).set("updated", updated).set("failed", V::A(failed)).build();
+    record_change(ctx, "products.import", &i, &out).await;
     Ok(out)
 }

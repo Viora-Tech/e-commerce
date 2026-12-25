@@ -805,6 +805,14 @@ refusal (`findDealConflict`, CONFLICT with `data.conflict`), the A/B test JSON. 
 hands back. Sweep section `apps4`. The rest of the apps area stays on TS (coupons, money, sends,
 outside calls, reward codes; see `docs/handoff/changes/2026-12-25-api-rs-writes-apps4.md`).
 
+## Writes, round 12: products.import, bundle stock in POs, transfers and saves (25 Dec, unswept)
+
+`products.import` in `src/procs/kit_writes_k.rs` (CSV parser and `importProducts`, through
+`kit_writes_e::write_product(.., imported = true)`). `kit_writes_d::adjust_incoming` routes bundles
+to their parts; the `no_bundles` hand-backs in `kit_writes_d.rs` and `products.save` are gone.
+`products.updateVariant` onHand: a bundle moves nothing, a bundle's part still hands back. Sweep
+section `catalog12` (fixture keys start with `q`).
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up

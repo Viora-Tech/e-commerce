@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=settings8 (kit 15 round 7), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=settings8 (kit 15 round 7), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -2199,6 +2199,78 @@ if (want('catalog11')) {
   await write('inboundShipments.receive: already in', 'inboundShipments.receive', { id: fid('nIS5') })
   await write('inboundShipments.receive', 'inboundShipments.receive', { id: fid('nIS1') })
   await write('inboundShipments.receive: again', 'inboundShipments.receive', { id: fid('nIS1') })
+}
+
+// ---- round 12 (kit_writes_k/c/d/e): products.import, bundle stock through POs, transfers, product saves ----
+if (want('catalog12')) {
+  const loc = ((await oTs`select id from location where is_default limit 1`) as { id: string }[])[0]?.id as string
+  await both(async (sql) => {
+    await sql`insert into location (id, store_id, name, created_at) values (${fid('qL2')}, ${storeId}, 'Parity Q shop', ${past})`
+    await sql`insert into product (id, store_id, handle, title, status, created_at, updated_at) values
+      (${fid('qP1')}, ${storeId}, 'parity-q-existing', 'Parity Q existing', 'active', ${new Date(past.getTime() + 31 * 1000)}, ${past}),
+      (${fid('qP2')}, ${storeId}, 'parity-q-parts', 'Parity Q parts', 'active', ${new Date(past.getTime() + 32 * 1000)}, ${past}),
+      (${fid('qPB')}, ${storeId}, 'parity-q-bundle', 'Parity Q bundle', 'active', ${new Date(past.getTime() + 33 * 1000)}, ${past})`
+    await sql`insert into variant (id, store_id, product_id, title, price_paise, position, updated_at) values
+      (${fid('qV1')}, ${storeId}, ${fid('qP1')}, 'Default', 500, 0, ${past}),
+      (${fid('qV2')}, ${storeId}, ${fid('qP2')}, 'A', 1000, 0, ${past}), (${fid('qV3')}, ${storeId}, ${fid('qP2')}, 'B', 800, 1, ${past}),
+      (${fid('qVB')}, ${storeId}, ${fid('qPB')}, 'Default', 2500, 0, ${past})`
+    await sql`insert into variant_component (id, store_id, variant_id, component_variant_id, quantity) values
+      (${fid('qVC1')}, ${storeId}, ${fid('qVB')}, ${fid('qV2')}, 2), (${fid('qVC2')}, ${storeId}, ${fid('qVB')}, ${fid('qV3')}, 1)`
+    await sql`insert into inventory_level (id, store_id, variant_id, location_id, on_hand) values
+      (${fid('qIL1')}, ${storeId}, ${fid('qV1')}, ${loc}, 4), (${fid('qIL2')}, ${storeId}, ${fid('qV2')}, ${loc}, 10),
+      (${fid('qIL3')}, ${storeId}, ${fid('qV3')}, ${loc}, 10), (${fid('qIL4')}, ${storeId}, ${fid('qVB')}, ${loc}, 5)`
+    await sql`insert into purchase_order (id, store_id, number, supplier_name, location_id, status, ordered_at, created_at, updated_at) values
+      (${fid('qPO1')}, ${storeId}, 9971, 'Parity Q', ${loc}, 'draft', null, ${past}, ${past}),
+      (${fid('qPO2')}, ${storeId}, 9972, 'Parity Q', ${loc}, 'draft', null, ${past}, ${past})`
+    await sql`insert into purchase_order_line (id, store_id, purchase_order_id, variant_id, quantity, received, unit_price_minor) values
+      (${fid('qPL1')}, ${storeId}, ${fid('qPO1')}, ${fid('qVB')}, 3, 0, 2000), (${fid('qPL2')}, ${storeId}, ${fid('qPO1')}, ${fid('qV3')}, 2, 0, 600),
+      (${fid('qPL3')}, ${storeId}, ${fid('qPO2')}, ${fid('qVB')}, 1, 0, 2000)`
+    await sql`insert into transfer (id, store_id, number, from_location_id, to_location_id, status, created_at) values
+      (${fid('qT1')}, ${storeId}, 9971, ${loc}, ${fid('qL2')}, 'draft', ${past})`
+    await sql`insert into transfer_line (id, store_id, transfer_id, variant_id, quantity) values (${fid('qTL1')}, ${storeId}, ${fid('qT1')}, ${fid('qVB')}, 1)`
+  })
+  await fresh()
+  // Purchase orders and transfers with a bundle line: the counts land on its parts.
+  await write('po.markOrdered: bundle line', 'purchaseOrders.markOrdered', { id: fid('qPO1') })
+  await write('po.receive: bundle line', 'purchaseOrders.receive', { id: fid('qPO1'), receipts: [{ lineId: fid('qPL1'), accepted: 1, rejected: 1 }, { lineId: fid('qPL2'), accepted: 2 }] })
+  await write('po.close: bundle line', 'purchaseOrders.close', { id: fid('qPO1') })
+  await write('po.reopen: bundle line', 'purchaseOrders.reopen', { id: fid('qPO1') })
+  await write('po.markOrdered: bundle only', 'purchaseOrders.markOrdered', { id: fid('qPO2') })
+  await write('po.cancel: bundle only', 'purchaseOrders.cancel', { id: fid('qPO2') })
+  await write('po.reopen: cancelled bundle', 'purchaseOrders.reopen', { id: fid('qPO2') })
+  await write('po.save: bundle line', 'purchaseOrders.save', { id: fid('qPO2'), supplierName: 'Parity Q', locationId: loc, lines: [{ variantId: fid('qVB'), quantity: 2, unitPriceMinor: 2100 }] })
+  await write('transfers.ship: bundle', 'transfers.ship', { id: fid('qT1') })
+  await write('transfers.receive: bundle', 'transfers.receive', { id: fid('qT1') })
+  // A bundle's stock in the product editor and the variant row.
+  await write('updateVariant: bundle stock (nothing moves)', 'products.updateVariant', { id: fid('qVB'), onHand: 7, pricePaise: 2600 })
+  await write('updateVariant: bundle stock only', 'products.updateVariant', { id: fid('qVB'), onHand: 1 })
+  await write('updateVariant: part stock', 'products.updateVariant', { id: fid('qV2'), onHand: 3 }, 'fallback')
+  await write('products.save: bundle, set to', 'products.save', { id: fid('qPB'), title: 'Parity Q bundle', status: 'active', variants: [{ id: fid('qVB'), optionValues: [], pricePaise: 2500, onHand: 9 }] })
+  await write('products.save: bundle, stock delta', 'products.save', { id: fid('qPB'), title: 'Parity Q bundle', status: 'active', variants: [{ id: fid('qVB'), optionValues: [], pricePaise: 2500, stockDelta: 2 }] })
+  await write('products.save: parts, set to', 'products.save', { id: fid('qP2'), title: 'Parity Q parts', status: 'active', options: [{ name: 'Kind', values: [{ value: 'A' }, { value: 'B' }] }], variants: [{ id: fid('qV2'), optionValues: ['A'], pricePaise: 1000, onHand: 12 }, { id: fid('qV3'), optionValues: ['B'], pricePaise: 800, stockDelta: -1 }] })
+  // products.import: a Shopify CSV (BOM, quoted commas and newlines, rupee prices, image rows).
+  const cell = (c: string) => (/[",\r\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)
+  const header = ['Handle', 'Title', 'Body (HTML)', 'Vendor', 'Type', 'Tags', 'Published', 'Option1 Name', 'Option1 Value', 'Option2 Name', 'Option2 Value', 'Variant SKU', 'Variant Grams', 'Variant Inventory Qty', 'Variant Price', 'Variant Compare At Price', 'Variant Requires Shipping', 'Variant Taxable', 'Image Src', 'Cost per item', 'Extra Col']
+  const row = (o: Record<number, string>) => header.map((_, k) => o[k] ?? '')
+  const rows = [
+    header,
+    row({ 0: 'parity-q-new', 1: 'Parity Q, new', 2: '<p>Hello <b>there</b></p><P>Line&nbsp;two<BR />three &amp; "more"\nstill</p>', 3: 'Parity', 4: 'Mouse', 5: 'Gaming, gaming , Wireless', 6: 'TRUE', 7: 'Colour', 8: 'Black', 9: 'Size', 10: 'M', 11: 'PQ-BLK-M', 12: '85', 13: '5', 14: '₹1,299.00', 15: '1499', 17: 'TRUE', 18: 'https://x.test/a.jpg', 19: '700', 20: 'zzz' }),
+    row({ 0: 'parity-q-new', 8: 'White', 10: 'M', 11: 'PQ-WHT-M', 12: '85.5', 13: '-3', 14: '1299.5', 16: 'false' }),
+    row({ 0: 'parity-q-new', 18: 'https://x.test/b.jpg' }),
+    row({ 0: 'parity-q-new', 8: 'Black', 10: 'M', 11: 'PQ-DUP', 14: '1' }),
+    row({ 1: 'orphan' }),
+    row({ 0: 'parity-q-notitle' }),
+    row({ 0: 'parity-q-existing', 1: 'Parity Q existing', 6: 'draft', 7: 'Title', 8: 'Default Title', 11: 'PQ-EX', 13: '12', 14: '250', 16: 'yes' }),
+    row({ 0: 'parity-q-bad', 1: 'Parity Q bad', 7: 'Size', 8: 'S', 9: 'size', 10: 'S', 14: '10' }),
+    row({ 0: 'parity-q-short', 1: 'Parity Q short', 7: 'Colour', 8: 'Red', 9: 'Size', 14: '10' }),
+    row({ 0: 'parity-q-plain', 1: 'Parity Q plain', 2: '   ', 6: 'false', 13: '2', 14: 'abc', 19: '1.2.3' }),
+  ]
+  const csv = `\uFEFF${rows.map((r) => r.map(cell).join(',')).join('\r\n')}\n,,\n`
+  await write('products.import', 'products.import', { csv })
+  await write('products.import: same file again', 'products.import', { csv })
+  await write('products.import: no handle column', 'products.import', { csv: 'Title,Price\nMug,10' })
+  await write('products.import: header only', 'products.import', { csv: 'Handle,Title\n' })
+  await write('products.import: empty (zod)', 'products.import', { csv: '' }, 'fallback')
 }
 
 if (want('content2')) {

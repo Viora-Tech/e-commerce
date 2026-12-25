@@ -1,14 +1,14 @@
 //! Writes, group E (the product writer, pure database): products.save, duplicate,
 //! updateVariant, removeVariants and setComponents. Images are out: a save that names any image,
 //! a product (or any of its variants) that already has one, and a duplicate of a product with
-//! photos hand back, since TS's gallery code owns those rows. Stock through bundles hands back
-//! too (a variant that is a bundle or that a bundle is made from), and so do the date fields
+//! photos hand back, since TS's gallery code owns those rows. Stock on bundles and their parts
+//! routes through `adjust_stock_routed` (updateVariant on a part hands back), and the date fields
 //! (sale window, pre-order ship date, launch), non-ASCII handles and option text, and a missing
 //! product. `InvalidProduct` answers 400 with the joined messages, as `invalidToBadRequest` does;
 //! bundle rule breaks answer 400 with `data.code`. Every success writes the activity row.
 use super::kit_writes_a::{back, bad_request, parse_in, s_at, slugify};
 use super::kit_writes_c::{adjust_stock, outbox, set_stock};
-use super::kit_writes_d::{fill_missing_sale_cost, no_bundles, uid, uid_at};
+use super::kit_writes_d::{fill_missing_sale_cost, uid, uid_at};
 use super::mo_values::js_trim;
 use super::writes::{record_change, returning_list, row_v, NEW_ID_SQL};
 use super::{exec_c, query_c, query_one_c, query_opt_c, In, R};
@@ -89,7 +89,7 @@ fn invalid(errors: &[String]) -> super::Out {
 }
 
 /// `variantErrors` + `preorderErrors`.
-fn write_errors(w: &Value, options: &[Value], variants: &[Value]) -> R<Vec<String>> {
+pub(super) fn write_errors(w: &Value, options: &[Value], variants: &[Value]) -> R<Vec<String>> {
     let mut errors = Vec::new();
     let names: Vec<String> = options.iter().map(|o| js_trim(s_at(o, "name").unwrap_or_default()).to_string()).collect();
     for n in &names {
@@ -562,7 +562,8 @@ async fn set_options_and_variants(ctx: &Ctx<'_>, product: &Uuid, options: &[Valu
             }
             if has(v, "stockDelta") {
                 let d = v.get("stockDelta").and_then(Value::as_i64).unwrap_or(0);
-                if d != 0 {
+                // A bundle has no count of its own: a change to the number it mirrors moves nothing.
+                if d != 0 && super::kit_writes_orders4::bundle_of(ctx, *id).await?.is_none() {
                     adjust_stock(ctx, id, &location, d, reason, None).await?;
                 }
             } else if let Some(on) = v.get("onHand").and_then(Value::as_i64) {
@@ -627,8 +628,9 @@ fn goes_live(before: Option<&str>, after: &str) -> bool {
     after == "active" && matches!(before, None | Some("draft"))
 }
 
-/// `createProduct` / `updateProduct`: answers the product id.
-async fn write_product(ctx: &Ctx<'_>, id: Option<Uuid>, w: &Value) -> R<Uuid> {
+/// `createProduct` / `updateProduct`: answers the product id. `imported` is `{ imported: true }`
+/// (the CSV import): no product created / updated / published events.
+pub(super) async fn write_product(ctx: &Ctx<'_>, id: Option<Uuid>, w: &Value, imported: bool) -> R<Uuid> {
     let options = w.get("options").and_then(Value::as_array).cloned().unwrap_or_default();
     let variants = w.get("variants").and_then(Value::as_array).cloned().unwrap_or_default();
     let errors = write_errors(w, &options, &variants)?;
@@ -671,8 +673,6 @@ async fn write_product(ctx: &Ctx<'_>, id: Option<Uuid>, w: &Value) -> R<Uuid> {
                 .await?
                 .ok_or_else(|| back("product missing (TS answers NOT_FOUND)"))?;
             let (old_handle, old_status): (String, String) = (ex.get(0), ex.get(1));
-            let ids: Vec<Uuid> = query_c(ctx, r#"select "id" from "variant" where "variant"."product_id" = $1"#, &[&pid]).await?.iter().map(|r| r.get(0)).collect();
-            no_bundles(ctx, &ids).await?;
             let handle = match s_at(&w, "handle").filter(|h| !h.is_empty()) {
                 Some(h) => Some(unique_handle(ctx, h, Some(&pid)).await?),
                 None => None,
@@ -700,8 +700,10 @@ async fn write_product(ctx: &Ctx<'_>, id: Option<Uuid>, w: &Value) -> R<Uuid> {
     }
     let p = pid.to_string();
     outbox(ctx, "catalog.products_changed", json!({ "productIds": [p] })).await?;
-    outbox(ctx, if created { "product.created" } else { "product.updated" }, json!({ "productId": p })).await?;
-    if goes_live(before.as_deref(), &status) {
+    if !imported {
+        outbox(ctx, if created { "product.created" } else { "product.updated" }, json!({ "productId": p })).await?;
+    }
+    if !imported && goes_live(before.as_deref(), &status) {
         outbox(ctx, "product.published", json!({ "productId": p })).await?;
     }
     Ok(pid)
@@ -726,7 +728,7 @@ pub async fn products_save(ctx: &Ctx<'_>, i: In) -> R<V> {
         Some(_) => Some(uid_at(&input, "id")?),
         None => None,
     };
-    let pid = write_product(ctx, id, &input).await?;
+    let pid = write_product(ctx, id, &input, false).await?;
     sync_collections(ctx).await?;
     let out = super::products::get(ctx, In::new(json!({ "id": pid.to_string() }))).await?;
     record_change(ctx, "products.save", &i, &out).await;
@@ -858,7 +860,7 @@ pub async fn products_duplicate(ctx: &Ctx<'_>, i: In) -> R<V> {
         "options": options,
         "variants": vs,
     });
-    let pid = write_product(ctx, None, &w).await?;
+    let pid = write_product(ctx, None, &w, false).await?;
     let out = V::obj().set("id", pid.to_string()).build();
     record_change(ctx, "products.duplicate", &i, &out).await;
     Ok(out)
@@ -893,8 +895,13 @@ pub async fn products_update_variant(ctx: &Ctx<'_>, i: In) -> R<V> {
         // rust-api-ok: fixed column names; values are bound
         exec_c(ctx, &format!(r#"update "variant" set {} where "variant"."id" = ${last}"#, sets.join(", ")), &params(&p)).await?;
     }
-    if let Some(on) = input.get("onHand").and_then(Value::as_i64) {
-        no_bundles(ctx, &[id]).await?;
+    // A bundle has no count of its own (made from other items, 0290): onHand moves nothing.
+    let bundle = super::kit_writes_orders4::bundle_of(ctx, id).await?.is_some();
+    if let Some(on) = input.get("onHand").and_then(Value::as_i64).filter(|_| !bundle) {
+        // A part of a bundle: TS watches crossings over the whole family (bundles made from it).
+        if query_opt_c(ctx, r#"select 1 from "variant_component" where "variant_component"."component_variant_id" = $1 limit 1"#, &[&id]).await?.is_some() {
+            return Err(back("stock of a bundle's part (TS watches the bundles' crossings)"));
+        }
         let current = query_opt_c(
             ctx,
             r#"select sum("on_hand")::int from "inventory_level" where ("inventory_level"."fulfils_online" = true and "inventory_level"."variant_id" = $1) group by "inventory_level"."variant_id""#,
