@@ -131,6 +131,13 @@ impl Renderer {
         Ok(out.get("alert").and_then(Json::as_bool).unwrap_or(false))
     }
 
+    /// TS walks the old (pre-engine) automations' due runs of one store and sends their messages
+    /// (`processDueRuns` with the marketing worker's deps): how many runs it processed.
+    pub async fn marketing_runs(&self, store: &str) -> anyhow::Result<i64> {
+        let out = self.call_for(json!({ "op": "marketingRuns", "storeId": store }), 600).await?;
+        Ok(out.get("processed").and_then(Json::as_i64).unwrap_or(0))
+    }
+
     /// The WhatsApp Graph payload for one template message.
     #[allow(dead_code)]
     pub async fn whatsapp(&self, template: &str, data: &Json, to: &str, use_text: bool, language: &str) -> anyhow::Result<Json> {

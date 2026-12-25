@@ -24,6 +24,8 @@
  *     parked = { status, nextAt (ms) | null } or null. worker-rs hands over what it does not run itself)
  *   { id, op: 'automationAlert', storeId, outboxId } -> { id, ok, alert } (an owner, gateway or
  *     contract alert row emailed, as the TS trigger worker does first)
+ *   { id, op: 'marketingRuns', storeId }            -> { id, ok, processed } (`processDueRuns`: the old
+ *     automations' due runs of one store walked and their messages sent, as the marketing tick does)
  * An error answers { id, ok: false, error }. Reads DATABASE_URL (the store's look and designs).
  */
 import { createInterface } from 'node:readline'
@@ -60,7 +62,7 @@ const db = createDb(url, { max: 2 })
 
 type Request = {
   id: number
-  op: 'email' | 'whatsapp' | 'switchable' | 'returnsLink' | 'emailExtras' | 'appJob' | 'composeReport' | 'automationStep' | 'automationAlert'
+  op: 'email' | 'whatsapp' | 'switchable' | 'returnsLink' | 'emailExtras' | 'appJob' | 'composeReport' | 'automationStep' | 'automationAlert' | 'marketingRuns'
   runId?: string
   outboxId?: string
   period?: unknown
@@ -192,6 +194,56 @@ async function automationAlert(req: Request) {
   return { ok: true, alert: false }
 }
 
+/**
+ * `processDueRuns` for one store with the deps `createMarketingWorker` builds (the store's channels,
+ * its storefront origin). The parity harness only (WRS_FAKE_CHANNELS=1, loopback fakes): the
+ * built-in SES and WhatsApp channels sending to the fake server, as tools/parity/ts-run.ts makes them.
+ */
+async function marketingRuns(req: Request) {
+  if (!req.storeId) throw new Error('storeId is required')
+  const storeId = req.storeId
+  const { processDueRuns } = await import('../../../packages/core/src/marketing/automations.ts')
+  const { storefrontOriginFor } = await import('../../../packages/core/src/domains/origin.ts')
+  const { registriesForStore } = await import('../../../packages/core/src/plugins/registries.ts')
+  const settingsSecret = process.env.SETTINGS_SECRET ?? ''
+  const fallback = process.env.STOREFRONT_URL ?? ''
+  const fake = process.env.WRS_FAKE_CHANNELS === '1' ? await fakeChannels() : null
+  const r = await withStore(db, storeId as never, async (tx) =>
+    processDueRuns(tx as never, storeId, {
+      registry: fake ?? (await registriesForStore(tx as never, storeId)).notifications,
+      settingsSecret,
+      storefrontUrl: await storefrontOriginFor(tx as never, storeId, fallback),
+    }),
+  )
+  return { ok: true, processed: r.processed }
+}
+
+/** The parity harness's channels: SES and WhatsApp on the loopback fake server, never AWS or Meta. */
+async function fakeChannels() {
+  const endpoint = process.env.SES_ENDPOINT
+  const fake = process.env.FAKE_HTTP_BASE
+  if (!endpoint?.startsWith('http://127.0.0.1:') || !fake?.startsWith('http://127.0.0.1:')) throw new Error('fake servers only')
+  const { builtInNotificationRegistry } = await import('../../../packages/core/src/notifications/settings.ts')
+  const { sesFactory, SesChannel } = await import('../../../packages/notifications-ses/src/ses.ts')
+  const { makeSesClient } = await import('../../../packages/notifications-ses/src/client.ts')
+  const { whatsappFactory, WhatsappChannel, GRAPH_API } = await import('../../../packages/notifications-whatsapp/src/whatsapp.ts')
+  const ses = {
+    ...sesFactory,
+    create: (c: Parameters<typeof sesFactory.create>[0]) => new SesChannel(c, makeSesClient({ ...c, endpoint, maxAttempts: 1 })),
+  }
+  const whatsapp = {
+    ...whatsappFactory,
+    create: (c: Parameters<typeof whatsappFactory.create>[0]) =>
+      new WhatsappChannel(c, (url, init) => {
+        if (!url.startsWith(GRAPH_API)) throw new Error(`unexpected Graph address ${url}`)
+        return fetch(`${fake}/graph/v26.0${url.slice(GRAPH_API.length)}`, init)
+      }),
+  }
+  return builtInNotificationRegistry()
+    .register(ses as never)
+    .register(whatsapp as never)
+}
+
 async function composeReportOp(req: Request) {
   const { composeReport } = await import('../../../packages/core/src/member-account/report-compose.ts')
   return { ok: true, report: composeReport(req.period as never, req.figures as never, req.adminUrl ?? '') }
@@ -203,6 +255,7 @@ async function answer(req: Request): Promise<Record<string, unknown>> {
   if (req.op === 'appJob') return appJob(req)
   if (req.op === 'automationStep') return automationStep(req)
   if (req.op === 'automationAlert') return automationAlert(req)
+  if (req.op === 'marketingRuns') return marketingRuns(req)
   if (req.op === 'switchable') {
     return { ok: true, templates: MESSAGE_CATALOGUE.map((m) => m.id).filter((id) => messageSwitchable(id)) }
   }

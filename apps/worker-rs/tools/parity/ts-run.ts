@@ -346,6 +346,85 @@ async function memberCase(kind: 'daily' | 'reports' | 'inbox' | 'seo') {
  * (fetch seam, a made-up token), the reporter's email on the fake SES platform account, WhatsApp
  * through the store's channels on the fake Graph, the clock at WRS_NOW.
  */
+/** Date frozen at WRS_NOW, before the sweep's code loads (as worker-rs reads its clock). */
+function freezeDate() {
+  const frozen = Date.parse(process.env.WRS_NOW ?? '')
+  if (Number.isNaN(frozen)) throw new Error('WRS_NOW needed')
+  const RealDate = Date
+  class FrozenDate extends RealDate {
+    constructor(...args: unknown[]) {
+      if (args.length === 0) super(frozen)
+      else super(...(args as [string]))
+    }
+    static override now() {
+      return frozen
+    }
+  }
+  globalThis.Date = FrozenDate as DateConstructor
+}
+
+/**
+ * `createMarketingWorker().tick` (apps/worker/src/marketing.ts) step for step, its send queue under
+ * the test prefix and `depsFor` with the built-in channels on the fake SES and WhatsApp (never AWS
+ * or Meta) in place of `registriesForStore`.
+ */
+async function marketingTickCase() {
+  freezeDate()
+  const require = createRequire(join(import.meta.dir, '../../../../packages/queue/package.json'))
+  const { Queue } = require('bullmq') as typeof import('bullmq')
+  const IORedis = require('ioredis') as typeof import('ioredis').default
+  const prefix = process.env.BULL_PREFIX ?? ''
+  if (!prefix.startsWith('wrs')) throw new Error('test prefix only')
+  const connection = new IORedis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379', { maxRetriesPerRequest: null })
+  const sendQueue = new Queue('{marketing}-send', { connection, prefix })
+  const { enrolDue, processDueRuns } = await import('../../../../packages/core/src/marketing/automations.ts')
+  const { startDueCampaigns } = await import('../../../../packages/core/src/marketing/campaigns.ts')
+  const { storefrontOriginFor } = await import('../../../../packages/core/src/domains/origin.ts')
+  const { builtInNotificationRegistry } = await import('../../../../packages/core/src/notifications/settings.ts')
+  const { storesWithMarketingWork, withStore } = await import('../../../../packages/db/src/index.ts')
+  const registry = await fakeChannelRegistry(builtInNotificationRegistry())
+  const settingsSecret = process.env.SETTINGS_SECRET ?? ''
+  const storefrontUrl = process.env.STOREFRONT_URL ?? ''
+  const storeIds = await storesWithMarketingWork(db)
+  let queued = 0
+  let enrolled = 0
+  let steps = 0
+  for (const storeId of storeIds) {
+    try {
+      const sending = await withStore(db, storeId, (tx) => startDueCampaigns(tx, storeId, settingsSecret))
+      for (const campaignId of sending) {
+        await sendQueue.add('batch', { storeId, campaignId }, { jobId: `campaign-${campaignId}`, removeOnComplete: true, removeOnFail: true })
+        queued += 1
+      }
+      enrolled += await withStore(db, storeId, (tx) => enrolDue(tx, storeId, settingsSecret))
+      const r = await withStore(db, storeId, async (tx) =>
+        processDueRuns(tx, storeId, { registry, settingsSecret, storefrontUrl: await storefrontOriginFor(tx, storeId, storefrontUrl) } as never),
+      )
+      steps += r.processed
+    } catch (err) {
+      console.error('marketing tick failed', storeId, err)
+    }
+  }
+  await sendQueue.close()
+  connection.disconnect()
+  return { stores: storeIds.length, queued, enrolled, steps }
+}
+
+/** `createSocialDueSweep().runRoutines` as the worker builds it; Date at WRS_NOW, Math.random at WRS_RAND. */
+async function socialRoutinesCase() {
+  freezeDate()
+  const r = Number(process.env.WRS_RAND)
+  if (Number.isNaN(r)) throw new Error('WRS_RAND needed')
+  Math.random = () => r
+  const redis = await testPrefixForDefaultQueues()
+  const { createSocialDueSweep } = await import('../../../worker/src/social.ts')
+  const s = createSocialDueSweep(redis as never, db, { settingsSecret: process.env.SETTINGS_SECRET ?? '', storefrontUrl: process.env.STOREFRONT_URL ?? '' })
+  const out = await s.runRoutines()
+  await s.appJobs.close()
+  redis.disconnect()
+  return out
+}
+
 async function bugReportSyncCase() {
   const token = process.env.GITHUB_ISSUES_TOKEN
   if (!token) return { skipped: 1 }
@@ -523,6 +602,8 @@ const sweeps: Record<string, () => Promise<unknown>> = {
   'automations-trigger': () => automationJobs('trigger'),
   'whatsapp-app-sync': whatsappSyncCase,
   'bug-report-sync': bugReportSyncCase,
+  'marketing-tick': marketingTickCase,
+  'social-routines': socialRoutinesCase,
   'whatsapp-app-sync:nosecret': whatsappSyncCase,
   'outbox-relay': async () => {
     // The relay worker's processor (apps/worker/src/outbox-relay.ts) with every queue under the

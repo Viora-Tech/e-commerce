@@ -587,6 +587,8 @@ ECB_FILES = {"ok": ECB_OK, "noinr": ECB_OK.replace("<Cube currency='INR' rate='8
 CASE_SQL = {
     "bug-report-sync": lambda: bug_fixtures(),
     "bug-report-sync:notoken": lambda: bug_fixtures(),
+    "marketing-tick": lambda: mk_fixtures(),
+    "social-routines": lambda: sr_fixtures(),
     "shipping-tracker": lambda: shipping_fixtures(),
     "seo-weekly-email": lambda: seo_fixtures(),
     "automations-tick": lambda: automation_fixtures(),
@@ -2243,6 +2245,220 @@ class Fake:
 REDIS_STATE = {"import-snapshot-cleanup": (import_setup, import_state), "shopify-token-sweep": (lambda: None, shopify_state), "indexnow": (indexnow_setup, indexnow_state), "outbox-relay": (lambda: redis("del", f"indexnow:removed:{OR1}"), lambda db=None: outbox_redis_state())}
 
 
+MK, MK2 = u("store-mk"), u("store-mk2")
+SR, SR2, SR3 = u("store-sr"), u("store-sr2"), u("store-sr3")
+
+
+def mk_fixtures():
+    """Marketing (`marketing-tick`). MK is on the old automations with WhatsApp set up: customers
+    for every audience rule (consent, unsubscribed, the same email twice in other case, encrypted
+    and plain phones, a bad phone, COD and RTO orders, an abandoned cart, a city), segments by tag,
+    by the newer facts (city / COD / abandoned cart), by days and spend, by a product bought, a
+    deleted one; campaigns due with each, one with nobody, one not due, one already sending, a
+    draft, a WhatsApp one. Old automations: quiet checkouts (one enrols, one too fresh, one
+    already reminded, one empty, one too old, one bought elsewhere, a guest matched by email), a
+    signed-in quiet basket, product views (due, too fresh, unsubscribed, nudged lately, bought
+    since), lapsed customers (due, imported, recent, too old), a paused automation, bad settings
+    (the defaults apply). Due runs: a COD confirmation on WhatsApp and a wait. MK2 is on the
+    engine: its old automations and runs are left alone, its due campaign still starts."""
+    phones = encrypt(["98765 43210", "+91 98220 00001"])
+    (wa_token,) = encrypt(["wa-token-mk"])
+    sql = [insert("store", [
+        {"id": MK, "slug": "wrs-mk", "name": "WRS Marketing", "notifications": {"enabled": ["whatsapp"], "providers": {"whatsapp": {"phoneNumberId": "5550077", "accessToken": wa_token}}}},
+        {"id": MK2, "slug": "wrs-mk2", "name": "WRS Marketing Engine", "preferences": {"automationsEngine": "engine"}},
+    ])]
+    C = lambda k: u("mk-cu-" + k)
+
+    def cu(k, store=MK, **kw):
+        return {"id": C(k), "store_id": store, "name": k.title(), "created_at": mins(60 * 24 * 50), **kw}
+    sql.append(insert("customer", [
+        cu("vip", email="Vip@WRS-mk.test ", accepts_marketing=True, tags=pg_arr(["VIP", "pune"]), default_address={"stateCode": "MH", "city": "Pune"}, phone=phones[1]),
+        cu("plain", email="plain@wrs-mk.test", accepts_marketing=True, tags=pg_arr([])),
+        cu("dupe", email="vip@wrs-mk.test", accepts_marketing=True, tags=pg_arr(["vip"])),
+        cu("unsub", email="unsub@wrs-mk.test", accepts_marketing=True, unsubscribed_at=mins(100)),
+        cu("noconsent", email="no@wrs-mk.test", accepts_marketing=False),
+        cu("wa", phone=phones[0], accepts_whatsapp=True, accepts_marketing=True, email="wa@wrs-mk.test"),
+        cu("waplain", phone="09876500001", accepts_whatsapp=True),
+        cu("wabad", phone="123", accepts_whatsapp=True),
+        cu("cod", email="cod@wrs-mk.test", accepts_marketing=True, gstin=" 27ABCDE1234F1Z5 ", created_at=mins(60 * 24 * 3)),
+        cu("lapsed", email="lapsed@wrs-mk.test", accepts_marketing=True),
+        cu("imported", email="imp@wrs-mk.test"),
+        cu("recent", email="recent@wrs-mk.test"),
+        cu("old", email="old@wrs-mk.test"),
+        cu("guest", email="guest@wrs-mk.test"),
+        cu("e2", store=MK2, email="e2@wrs-mk2.test", accepts_marketing=True),
+    ]))
+    sql.append(insert("product", [
+        {"id": u("mk-p1"), "store_id": MK, "handle": "mk-pad", "title": "Pad", "status": "active"},
+        {"id": u("mk-p2"), "store_id": MK, "handle": "mk-mouse", "title": "Mouse", "status": "active"},
+    ]))
+    sql.append(insert("variant", [
+        {"id": u("mk-v1"), "store_id": MK, "product_id": u("mk-p1"), "title": "Default", "price_paise": 99900},
+        {"id": u("mk-v2"), "store_id": MK, "product_id": u("mk-p2"), "title": "Default", "price_paise": 49900},
+    ]))
+    orders, lines = [], []
+
+    def order(k, customer, placed_min, store=MK, items=(("mk-v1", 1, 99900),), **kw):
+        orders.append({"id": u("mk-o-" + k), "store_id": store, "number": 8100 + len(orders), "subtotal_paise": 99900, "total_paise": 99900,
+                       "placed_at": mins(placed_min), "customer_id": customer, "payment_status": "paid", **kw})
+        for j, (v, q, p) in enumerate(items):
+            lines.append({"id": u(f"mk-ol-{k}-{j}"), "store_id": store, "order_id": u("mk-o-" + k), "variant_id": u(v), "quantity": q, "unit_price_paise": p})
+    order("vip1", C("vip"), 60 * 24 * 5)
+    order("vip2", C("vip"), 60 * 24 * 12, items=(("mk-v2", 2, 49900),))
+    order("cod1", C("cod"), 60 * 24 * 2, payment_method="cod", payment_status="unpaid")
+    order("cod2", C("cod"), 60 * 24 * 20, payment_method="cod")
+    order("lapsed", C("lapsed"), 60 * 24 * 33)
+    order("imported", C("imported"), 60 * 24 * 33, imported_from="shopify")
+    order("recent", C("recent"), 60 * 24 * 10)
+    order("old", C("old"), 60 * 24 * 45)
+    order("elsewhere", None, 30, email="Elsewhere@wrs-mk.test", payment_method="cod", payment_status="unpaid")
+    order("browsebought", C("plain"), 60, items=(("mk-v2", 1, 49900),))
+    sql.append(insert("order", orders))
+    sql.append(insert("order_line", lines))
+    sql.append(insert("return_request", [{"id": u("mk-rto"), "store_id": MK, "order_id": u("mk-o-cod2"), "number": 1, "status": "approved", "kind": "rto"}]))
+    carts, cl = [], []
+
+    def cart(k, quiet_min, store=MK, line=True, **kw):
+        carts.append({"id": u("mk-c-" + k), "store_id": store, "status": "open", "created_at": mins(quiet_min + 5), "updated_at": mins(quiet_min), **kw})
+        if line:
+            cl.append({"id": u("mk-cl-" + k), "store_id": store, "cart_id": u("mk-c-" + k), "variant_id": u("mk-v1"), "quantity": 1, "unit_price_paise": 99900})
+    cart("checkout", 90, email="Guest@WRS-mk.test", customer_name="Guest")
+    cart("fresh", 10, email="fresh@wrs-mk.test")
+    cart("reminded", 90, email="rem@wrs-mk.test", recovery_sent_at=mins(30))
+    cart("empty", 90, email="empty@wrs-mk.test", line=False)
+    cart("tooold", 60 * 24 * 8, email="tooold@wrs-mk.test")
+    cart("elsewhere", 60, email="elsewhere@wrs-mk.test")
+    cart("phone", 90, phone="9876500002")
+    cart("signedin", 60 * 3, customer_id=C("wa"))
+    cart("codabandoned", 60 * 24, customer_id=C("cod"), line=False)
+    carts[-1]["status"] = "abandoned"
+    cart("mk2", 90, store=MK2, email="e2@wrs-mk2.test", line=False)
+    sql.append(insert("cart", carts))
+    sql.append(insert("cart_line", cl))
+    sql.append(insert("product_view", [
+        {"id": u("mk-pv-due"), "store_id": MK, "customer_id": C("vip"), "product_id": u("mk-p1"), "viewed_at": mins(120)},
+        {"id": u("mk-pv-fresh"), "store_id": MK, "customer_id": C("dupe"), "product_id": u("mk-p1"), "viewed_at": mins(20)},
+        {"id": u("mk-pv-unsub"), "store_id": MK, "customer_id": C("unsub"), "product_id": u("mk-p1"), "viewed_at": mins(120)},
+        {"id": u("mk-pv-nudged"), "store_id": MK, "customer_id": C("wa"), "product_id": u("mk-p1"), "viewed_at": mins(150)},
+        {"id": u("mk-pv-bought"), "store_id": MK, "customer_id": C("plain"), "product_id": u("mk-p2"), "viewed_at": mins(180)},
+    ]))
+    seg = lambda k, rules, store=MK: {"id": u("mk-seg-" + k), "store_id": store, "name": k, "rules": rules}
+    sql.append(insert("customer_segment", [
+        seg("vip", {"match": "all", "conditions": [{"field": "tag", "op": "eq", "value": " vip "}]}),
+        seg("extras", {"match": "any", "conditions": [{"field": "city", "op": "eq", "value": "pune"}, {"field": "cod_orders", "op": "gte", "value": "1"}, {"field": "abandoned_cart", "op": "eq", "value": "true"}]}),
+        seg("days", {"match": "all", "conditions": [{"field": "last_order_days", "op": "lte", "value": "30"}, {"field": "spend", "op": "between", "value": "100000,"}, {"field": "business", "op": "eq", "value": "false"}]}),
+        seg("product", {"match": "all", "conditions": [{"field": "product", "op": "eq", "value": u("mk-p2")}, {"field": "aov", "op": "gte", "value": "50000"}]}),
+        seg("new", {"match": "all", "conditions": [{"field": "customer_days", "op": "lte", "value": "7"}, {"field": "rto_orders", "op": "eq", "value": "1"}]}),
+    ]))
+    camp = lambda k, kind, status, store=MK, **kw: {"id": u("mk-k-" + k), "store_id": store, "kind": kind, "name": k, "status": status, "created_at": mins(600), "updated_at": mins(600), **kw}
+    sql.append(insert("marketing_campaign", [
+        camp("all", "email", "scheduled", scheduled_at=mins(5)),
+        camp("vip", "email", "scheduled", scheduled_at=mins(5), segment_id=u("mk-seg-vip")),
+        camp("extras", "email", "scheduled", scheduled_at=mins(1), segment_id=u("mk-seg-extras")),
+        camp("days", "email", "scheduled", scheduled_at=mins(1), segment_id=u("mk-seg-days")),
+        camp("product", "email", "scheduled", scheduled_at=mins(1), segment_id=u("mk-seg-product")),
+        camp("new", "email", "scheduled", scheduled_at=mins(1), segment_id=u("mk-seg-new")),
+        camp("gone", "email", "scheduled", scheduled_at=mins(1), segment_id=u("mk-seg-deleted")),
+        camp("wa", "whatsapp", "scheduled", scheduled_at=mins(2)),
+        camp("later", "email", "scheduled", scheduled_at=mins(-60)),
+        camp("sending", "email", "sending", started_at=mins(10)),
+        camp("draft", "email", "draft"),
+        camp("mk2", "email", "scheduled", store=MK2, scheduled_at=mins(3)),
+    ]))
+    sql.append(insert("marketing_message", [{"id": u("mk-msg-sending"), "store_id": MK, "campaign_id": u("mk-k-sending"), "customer_id": C("plain"), "channel": "email", "to": "plain@wrs-mk.test"}]))
+    auto = lambda k, trigger, store=MK, status="active", settings=None, steps=None: {"id": u("mk-a-" + k), "store_id": store, "template": k, "trigger": trigger, "name": f"Auto {k}", "status": status, "settings": settings or {}, "steps": steps or []}
+    wa_step = {"id": "s1", "type": "whatsapp", "template": {"name": "cod_confirm", "language": "en", "variables": ["{first_name}", "{order_number}"]}}
+    sql.append(insert("marketing_automation", [
+        auto("checkout", "checkout_abandoned", settings={"afterMinutes": 30}),
+        auto("badsettings", "checkout_abandoned", settings={"afterMinutes": 30, "lapsedDays": 2}),
+        auto("cart", "cart_abandoned"),
+        auto("browse", "browse_abandoned", settings={"afterMinutes": 60}),
+        auto("lapsed", "customer_lapsed", settings={"lapsedDays": 30}),
+        auto("paused", "checkout_abandoned", status="paused"),
+        auto("cod", "cod_order_placed", steps=[wa_step]),
+        auto("wait", "first_order", steps=[{"id": "w", "type": "wait", "minutes": 90}, wa_step]),
+        auto("mk2", "checkout_abandoned", store=MK2),
+    ]))
+    run = lambda k, a, key, store=MK, **kw: {"id": u("mk-r-" + k), "store_id": store, "automation_id": u("mk-a-" + a), "trigger_key": key, "status": "active", "started_at": mins(20), "next_at": mins(10), **kw}
+    sql.append(insert("marketing_automation_run", [
+        run("nudged", "browse", f"browse:{C('wa')}:{u('mk-p1')}:1", started_at=mins(60 * 24 * 2), status="completed"),
+        run("cod", "cod", "order:" + u("mk-o-cod1"), customer_id=C("cod"), order_id=u("mk-o-cod1"), phone="+91 98220 00009", name="Cod Buyer"),
+        run("wait", "wait", "order:" + u("mk-o-vip1"), customer_id=C("vip"), order_id=u("mk-o-vip1")),
+        run("later", "wait", "order:" + u("mk-o-vip2"), customer_id=C("vip"), next_at=mins(-30)),
+        run("mk2", "mk2", "cart:x", store=MK2),
+    ]))
+    return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
+
+
+def sr_zone():
+    """A whole-hour zone where it is about 06:00 now, so today's best slots are all still ahead."""
+    off = ((6 - LIVE_NOW.hour + 12) % 24) - 12
+    return "Etc/GMT" if off == 0 else f"Etc/GMT{'-' if off > 0 else '+'}{abs(off)}"
+
+
+def sr_fixtures():
+    """Social routines (`social-routines`). SR (Social app on, links tagged, about 06:00 there):
+    Facebook, Instagram and YouTube accounts connected, X needing a reconnect; products: newest with a video only
+    (no account can take it), one sold out, one without pictures, one posted lately, a draft, two
+    postable, one with stock only on a hidden variant but on pre-order. Routines: all days on
+    Facebook + Instagram, three a day; one Instagram account from a collection; one that already
+    made today's posts (random order); one with no days; a disabled one; one not due. SR2 (India
+    time, links untagged): a weekend-only routine on X. SR3: a due routine but no Social app."""
+    sql = [insert("store", [
+        {"id": SR, "slug": "wrs-sr", "name": "WRS Social", "timezone": sr_zone(), "apps": {"installed": ["social"], "settings": {"social": {"utm": True}}}},
+        {"id": SR2, "slug": "wrs-sr2", "name": "WRS Social Two", "timezone": "Asia/Kolkata", "apps": {"installed": ["social"], "settings": {"social": {"utm": False}}}},
+        {"id": SR3, "slug": "wrs-sr3", "name": "WRS Social Three", "apps": {"installed": []}},
+    ])]
+    acct = lambda k, store, network, status="connected": {"id": u("sr-acc-" + k), "store_id": store, "network": network, "external_id": k, "token_enc": "x", "status": status}
+    sql.append(insert("social_account", [
+        acct("fb", SR, "facebook"), acct("ig", SR, "instagram"), acct("yt", SR, "youtube"), acct("x", SR, "x", "needs_reconnect"),
+        acct("x2", SR2, "x"),
+    ]))
+    prods, vars_, media, pm, levels = [], [], [], [], []
+
+    def prod(k, store, age_min, status="active", pic="image/jpeg", stock=5, track=True, **kw):
+        prods.append({"id": u("sr-p-" + k), "store_id": store, "handle": f"sr-{k}", "title": k, "status": status, "created_at": mins(age_min), **kw})
+        vars_.append({"id": u("sr-v-" + k), "store_id": store, "product_id": u("sr-p-" + k), "title": "Default", "track_inventory": track})
+        levels.append({"id": u("sr-l-" + k), "store_id": store, "variant_id": u("sr-v-" + k), "location_id": u("sr-loc-" + store), "on_hand": stock, "reserved": 0})
+        if pic:
+            media.append({"id": u("sr-m-" + k), "store_id": store, "url": f"https://img.test/{k}", "key": k, "content_type": pic})
+            pm.append({"id": u("sr-pm-" + k), "store_id": store, "product_id": u("sr-p-" + k), "media_id": u("sr-m-" + k), "position": 0})
+    prod("video", SR, 10, pic="video/mp4")
+    prod("soldout", SR, 20, stock=0)
+    prod("nopic", SR, 30, pic=None)
+    prod("posted", SR, 40)
+    prod("draft", SR, 50, status="draft")
+    prod("good", SR, 60)
+    prod("untracked", SR, 70, track=False, stock=0)
+    prod("preorder", SR, 80, stock=0, preorder_enabled=True)
+    prod("india", SR2, 10)
+    sql.append(insert("location", [{"id": u("sr-loc-" + s), "store_id": s, "name": "WH"} for s in (SR, SR2)]))
+    sql.append(insert("product", prods))
+    sql.append(insert("variant", vars_))
+    sql.append(insert("inventory_level", levels))
+    sql.append(insert("media", media))
+    sql.append(insert("product_media", pm))
+    sql.append(insert("collection", [{"id": u("sr-col"), "store_id": SR, "handle": "sr-col", "title": "Picks", "status": "active"}]))
+    sql.append(insert("collection_product", [{"id": u("sr-cp"), "store_id": SR, "collection_id": u("sr-col"), "product_id": u("sr-p-preorder")}]))
+    routine = lambda k, store, **kw: {"id": u("sr-r-" + k), "store_id": store, "kind": "routine", "enabled": True, "updated_at": mins(600), "days": "{0,1,2,3,4,5,6}", "window_from": "00:00", "window_to": "23:59", **kw}
+    sql.append(insert("social_automation", [
+        routine("main", SR, networks="{facebook,instagram}", posts_per_day=3),
+        routine("collection", SR, account_ids="{" + u("sr-acc-ig") + "}", product_source="collection", collection_id=u("sr-col"), posts_per_day=1, next_run_at=mins(5)),
+        routine("done", SR, networks="{facebook}", product_source="random", posts_per_day=1),
+        routine("nodays", SR, networks="{facebook}", days="{}"),
+        routine("off", SR, networks="{facebook}", enabled=False),
+        routine("later", SR, networks="{facebook}", next_run_at=mins(-60)),
+        routine("india", SR2, networks="{x}", days="{0,6}", window_from="10:00", window_to="22:00"),
+        routine("noapp", SR3, networks="{facebook}"),
+        {"id": u("sr-np"), "store_id": SR, "kind": "new_product", "enabled": True, "updated_at": mins(600)},
+    ]))
+    sql.append(insert("social_post", [
+        {"id": u("sr-post-posted"), "store_id": SR, "product_id": u("sr-p-posted"), "source": "manual", "status": "published", "created_at": mins(60 * 24 * 2)},
+        {"id": u("sr-post-done"), "store_id": SR, "product_id": None, "source": "routine", "automation_id": u("sr-r-done"), "status": "draft", "created_at": mins(1)},
+    ]))
+    return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
+
+
 def outbox_redis_state():
     """IndexNow's removed paths for OR1 (with a 24 h expiry set), then cleared."""
     out = {"or1_removed": redis("lrange", f"indexnow:removed:{OR1}", "0", "-1"), "or1_expires": int(redis("ttl", f"indexnow:removed:{OR1}") or 0) > 86000}
@@ -2747,7 +2963,7 @@ OUTGOING = {"indexnow", "emails-stopped", *DELIVER, *NOTIFY, *MEMBER_NOW, "inbox
 
 # Sweeps that add jobs: the queue whose jobs are compared (TS and Rust under their own prefix).
 OUTBOX_QUEUES = ["{notifications}-send", "{apps}-events", "{apps}-jobs", "{push}-send", "{push}-mobile", "{inbox}-whatsapp-send", "{domains}-route", "{automations}-trigger", "{pixels}-order", "{back-in-stock}-restock"]
-QUEUES = {"outbox-relay": OUTBOX_QUEUES, "cart-suggestions": "{ai}-bulk-write", "cart-suggestions:off": "{ai}-bulk-write", "media-video-backfill": "{media}-video", "search-console-sweep": "{apps}-jobs", "social-due-posts": "{apps}-jobs", "automations-tick": "{automations}-step", "automations-trigger": "{automations}-step", "automations-step": "{automations}-step"}
+QUEUES = {"outbox-relay": OUTBOX_QUEUES, "cart-suggestions": "{ai}-bulk-write", "cart-suggestions:off": "{ai}-bulk-write", "media-video-backfill": "{media}-video", "search-console-sweep": "{apps}-jobs", "social-due-posts": "{apps}-jobs", "automations-tick": "{automations}-step", "automations-trigger": "{automations}-step", "automations-step": "{automations}-step", "marketing-tick": "{marketing}-send", "social-routines": "{apps}-jobs"}
 
 # Cart suggestions: runs and items get app-made uuidv7 ids, compared without them.
 CART_TABLES = [
@@ -2762,7 +2978,7 @@ RESTOCK = {
     "restock:r5": (S8, u("bis-v-8")),
 }
 OUTGOING |= set(RESTOCK)
-OUTGOING |= {"bug-report-sync", "shopify-token-sweep", "sender-email-verify", "fx-rates", "fx-rates:again", "fx-rates:noinr", "fx-rates:html", "fx-rates:down"}
+OUTGOING |= {"marketing-tick", "bug-report-sync", "shopify-token-sweep", "sender-email-verify", "fx-rates", "fx-rates:again", "fx-rates:noinr", "fx-rates:html", "fx-rates:down"}
 RESTOCK_TABLES = [
     ("back_in_stock_signup", "select id, status, notified_at, updated_at from back_in_stock_signup order by id"),
     ("back_in_stock_usage", "select store_id, period, channel, sent, updated_at from back_in_stock_usage order by store_id, period, channel"),
@@ -2829,6 +3045,17 @@ TABLES = {
     "inbox-chat-emails": [NOTIFICATION_ROWS, ("inbox_conversation", "select id, shopper_emailed_at, unanswered_alerted_at from inbox_conversation order by id")],
     "bug-report-sync": [("bug_report", "select id, status, staff_reply, staff_reply_at, staff_reply_comment_id, fix_commit_sha, closed_at, live_at, status_changed_at, synced_at, updated_at from bug_report order by id"), NOTIFICATION_ROWS],
     "bug-report-sync:notoken": [("bug_report", "select id, status, synced_at from bug_report order by id")],
+    "marketing-tick": [
+        ("marketing_campaign", "select id, status, started_at, finished_at, audience_count, updated_at from marketing_campaign order by id"),
+        ("marketing_message", 'select store_id, campaign_id, automation_id, run_id, step_index, customer_id, channel, "to", status, provider_ref, error, sent_at from marketing_message order by store_id, campaign_id, run_id, "to"'),
+        ("marketing_automation_run", "select store_id, automation_id, trigger_key, customer_id, cart_id, order_id, product_id, email, phone, name, status, step_index, next_at, stop_reason, converted_order_id, started_at, finished_at from marketing_automation_run order by automation_id, trigger_key"),
+        ("cart", "select id, status, recovery_sent_at from cart order by id"),
+    ],
+    "social-routines": [
+        ("social_post", "select store_id, product_id, source, automation_id, media, replace(coalesce(link_url, ''), id::text, '<post>'), scheduled_at, status, created_by, created_at from social_post order by store_id, automation_id, product_id, scheduled_at"),
+        ("social_post_target", "select t.store_id, p.product_id, t.account_id, t.status, t.due_at, t.error_code, t.error_message from social_post_target t join social_post p on p.id = t.post_id order by 1, 2, 3"),
+        ("social_automation", "select id, next_run_at, updated_at from social_automation order by id"),
+    ],
     "whatsapp-app-sync": [("platform_account", "select store_id, detail, updated_at from platform_account order by store_id")],
     "whatsapp-app-sync:nosecret": [("platform_account", "select store_id, detail, updated_at from platform_account order by store_id")],
     "shipping-tracker": [
@@ -3023,6 +3250,20 @@ def main():
                 env["GITHUB_ISSUES_TOKEN"] = "wrs-gh-token"
             ts_name = "bug-report-sync"
             rs_cmd = [exe, "once", "bug-report-sync"]
+        env.pop("WRS_FAKE_CHANNELS", None)
+        env.pop("WRS_RAND", None)
+        if sweep == "marketing-tick":
+            # One clock on the TS side, in Rust and in the render step Rust hands the old automations'
+            # runs to; that step sends through the fake SES and WhatsApp only.
+            env["WRS_NOW"] = LIVE_NOW_ISO
+            env["WRS_FREEZE_DATE"] = "1"
+            env["WRS_FAKE_CHANNELS"] = "1"
+            env["STOREFRONT_URL"] = "https://shop.wrs.test/"
+        if sweep == "social-routines":
+            # Math.random stands at WRS_RAND on both sides.
+            env["WRS_NOW"] = LIVE_NOW_ISO
+            env["WRS_RAND"] = "0.37"
+            env["STOREFRONT_URL"] = "https://shop.wrs.test/"
         if sweep.startswith("whatsapp-app-sync"):
             env["WRS_NOW"] = LIVE_NOW_ISO
             if not sweep.endswith(":nosecret"):
@@ -3079,6 +3320,12 @@ def main():
                     for line in psql(db, "copy (select id, store_id from ai_job where user_id = 'system') to stdout;").splitlines():
                         jid, sid = line.split("\t")
                         text_ = text_.replace(jid, f"run-of-{sid}")
+                if sweep == "social-routines":
+                    # New posts get app-made uuidv7 ids: named by their routine and product instead.
+                    db = DBS["ts"] if prefix == "wrsts" else DBS["rs"]
+                    for line in psql(db, "copy (select id, automation_id, product_id from social_post where created_by = 'automation') to stdout;").splitlines():
+                        pid, aid, prod = line.split("\t")
+                        text_ = text_.replace(pid, f"post-of-{aid}-{prod}")
                 if sweep in ("automations-tick", "automations-trigger", "automations-step"):
                     # New runs get app-made uuidv7 ids: named by workflow and trigger key instead.
                     db = DBS["ts"] if prefix == "wrsts" else DBS["rs"]
