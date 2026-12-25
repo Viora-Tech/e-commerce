@@ -71,10 +71,11 @@ goes in a `# shopify: {…}` comment, so nothing is lost.
 
 ### Stays Liquid, with a reason code
 
-`tag:content_for`, `tag:<other>` (tablerow, increment, cycle, section, …),
-`render-dynamic-name`, `part-reads-caller-variable:<part>:<name>` (through Liquid `include`),
+`tag:<other>` (tablerow, increment, cycle, section, …; `content_for` outside a section),
+`render-dynamic-name` (a snippet name from a variable, other than a bare `{% render block %}`),
+`part-reads-caller-variable:<part>:<name>` (through Liquid `include`),
 `reads-scope-property` / `part-reads-scope-property` (a bare `size`/`first`/`last`: LiquidJS reads
-it from the scope object), `block-setting-name` (no longer used: a block setting called `type`
+it from the scope object; a `render`ed snippet's bare `size` converts, see below), `block-setting-name` (no longer used: a block setting called `type`
 or `id` is read as `block.settings["type"]`),
 `forloop.<other>`, `for-offset-continue`, `default-with-options`, `unknown-filter:<x>`,
 `filter-clash:<x>` (a MiniJinja built-in with another meaning), `set-escapes-scope` (should not
@@ -105,27 +106,25 @@ All three Shopify-style themes in the local DB are Waimers themes (Glide family)
 
 | Theme | Sections converted | Parts converted | Cases compared |
 |---|---|---|---|
-| Glide (imported) — live theme | **106 / 112 (94.6%)** | 61 / 61 | 1,573, all byte-equal |
-| Waimers native v2 | 106 / 112 (94.6%) | 71 / 71 | all byte-equal |
-| Live copy (Zero Drift) | 106 / 112 (94.6%) | 71 / 71 | all byte-equal |
+| Glide (imported) — live theme | **112 / 112 (100%)** | 61 / 61 | 1,681, all byte-equal |
+| Waimers native v2 | 112 / 112 (100%) | 71 / 71 | 1,658, all byte-equal |
+| Live copy (Zero Drift) | 112 / 112 (100%) | 71 / 71 | 1,681, all byte-equal |
 
 A whole theme takes about 4 seconds (debug build). The first run was 87 / 112; `paginate`,
 `escape` anywhere (`html_escape`), snippets reading page globals (`globals.x`) and the engine
 items below won back 16 sections; `blank`/`empty` used as a value (printed as `""`) and block
-settings called `type` won back 3 more (25 Dec).
+settings called `type` won back 3 more (25 Dec); the last 6 converted the same evening:
 
-Why the other 6 sections stay Liquid (same on all three themes):
-
-| Reason | Sections |
-|---|---|
-| `render-dynamic-name` (apps, product-reviews, reviews: `{% render block %}` app blocks) | 3 |
-| `tag:content_for` (custom-section, product-tabs) | 2 |
-| `part-reads-scope-property:social-links:size` (footer) | 1 |
-
-The footer one is a theme bug, not a converter gap: `footer` renders `social-links` without
-`size`, and the snippet's `size | default: 20` then reads LiquidJS's "number of keys" of the scope
-object, so the icon size depends on how many page globals exist. Passing `size: 20` in the theme's
-footer would fix it and let it convert.
+- `{% render block %}` (apps, product-reviews, reviews) → `{{ shopify_app_block(block) }}`: the
+  app block's slot, printed by the same `app_block_html` the Liquid render hook calls (nothing for
+  a block that is not an app block).
+- `{% content_for 'blocks' %}` / `'block', id: …` (custom-section, product-tabs) →
+  `{{ shopify_content_for("blocks", [[name, value], ...]) }}`: the Liquid tag itself runs on the
+  page's hooks with the section's own object (`__koomerce_section`), so theme blocks, which stay
+  Liquid files, draw exactly as on the Liquid path (`PageRender::render_liquid_fragment`).
+- footer: it renders `social-links` without `size`, and the snippet's `size | default: 20` reads
+  the page globals' key count in Liquid (`Context::lookup_root`). The converted include passes
+  `size=shopify_globals_size()`, the same number. The theme is not changed.
 
 Every converted file's front matter now parses with no problems: the format accepts Shopify's
 setting types (`color_scheme`, `url`, `font_picker`, `product_list`, `inline_richtext`, …, see

@@ -86,6 +86,12 @@ impl Object for LqList {
         Enumerator::Seq(self.items.len())
     }
 
+    // The engine's methods (`.first(8)`, `.money()`...) answered here: MiniJinja would otherwise
+    // build an "unknown method" error first and then ask the same callback.
+    fn call_method(self: &Arc<Self>, state: &mut minijinja::State<'_, '_>, method: &str, args: &[Value]) -> Result<Value, minijinja::Error> {
+        super::env::unknown_method(state, &Value::from_dyn_object(self.clone()), method, args)
+    }
+
     fn render(self: &Arc<Self>, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&stringify(&self.drop))
     }
@@ -134,6 +140,12 @@ impl Object for Lq {
     }
 
     fn get_value(self: &Arc<Self>, key: &Value) -> Option<Value> {
+        // A list item by position (every `for` step): the item straight from the list, as
+        // `read_property` gives it (a negative position counts from the end).
+        if let (LValue::Array(a), Some(i)) = (&self.0, key.as_i64()) {
+            let i = if i < 0 { a.len() as i64 + i } else { i };
+            return usize::try_from(i).ok().and_then(|i| a.get(i)).filter(|v| !matches!(v, LValue::Undefined)).map(to_mj);
+        }
         // A name reads without copying the key (the hot path: `product.title`).
         let found = match key.as_str() {
             Some(s) => crate::liquid::context::read_property_str(&self.0, s),
@@ -162,6 +174,11 @@ impl Object for Lq {
             LValue::Array(a) => !a.is_empty(),
             _ => true,
         }
+    }
+
+    // As `LqList::call_method`: `image.size(600)` without an error built first.
+    fn call_method(self: &Arc<Self>, state: &mut minijinja::State<'_, '_>, method: &str, args: &[Value]) -> Result<Value, minijinja::Error> {
+        super::env::unknown_method(state, &Value::from_dyn_object(self.clone()), method, args)
     }
 
     fn render(self: &Arc<Self>, f: &mut fmt::Formatter<'_>) -> fmt::Result {

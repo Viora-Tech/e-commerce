@@ -216,36 +216,81 @@ fn converted_locals(page: &PageRender, section: &SectionInput, out: &mut Locals)
         _ => Vec::new(),
     };
     let mut sec = obj.clone();
+    out.insert(super::shopify::SECTION_KEY.into(), to_mj(&LValue::from(obj)));
     sec.insert("type", LValue::from(section.kind.as_str()));
     out.insert("section".into(), to_mj(&LValue::from(sec)));
     out.insert("blocks".into(), Value::from(blocks));
 }
 
 /// A Liquid block object (`section_blocks`) as the template's block: its settings by name next to
-/// `id`, `type`, `settings`, `attrs` and its own `blocks`.
+/// `id`, `type`, `settings`, `attrs` and its own `blocks`. Read on demand (no map built per block):
+/// `attrs` first, then the block's own keys, then its settings, the order a map of all three in
+/// that order would answer; keys listed sorted, as that map listed them.
 fn converted_block(b: &LValue) -> Value {
-    let mut pairs: Vec<(String, Value)> = Vec::new();
-    if let Some(LValue::Object(settings)) = field(b, "settings") {
-        for (k, v) in settings.iter() {
-            pairs.push((k.to_string(), to_mj(v)));
-        }
-    }
-    if let LValue::Object(o) = b {
-        for (k, v) in o.iter() {
-            if k.as_ref() == "blocks" {
-                let inner: Vec<Value> = match v {
-                    LValue::Array(list) => list.iter().map(converted_block).collect(),
-                    _ => Vec::new(),
-                };
-                pairs.push(("blocks".into(), Value::from(inner)));
-            } else {
-                pairs.push((k.to_string(), to_mj(v)));
-            }
-        }
-    }
     let attrs = field(b, "shopify_attributes").and_then(|v| v.as_str()).unwrap_or("").to_string();
-    pairs.push(("attrs".into(), Value::from_safe_string(attrs)));
-    map(pairs)
+    Value::from_object(ConvertedBlock { block: b.clone(), attrs, children: std::sync::OnceLock::new() })
+}
+
+struct ConvertedBlock {
+    block: LValue,
+    attrs: String,
+    children: std::sync::OnceLock<Value>,
+}
+
+impl fmt::Debug for ConvertedBlock {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ConvertedBlock")
+    }
+}
+
+impl ConvertedBlock {
+    fn own(&self) -> Option<&Obj> {
+        match &self.block {
+            LValue::Object(o) => Some(o),
+            _ => None,
+        }
+    }
+    fn settings(&self) -> Option<&Obj> {
+        match field(&self.block, "settings") {
+            Some(LValue::Object(o)) => Some(o),
+            _ => None,
+        }
+    }
+}
+
+impl Object for ConvertedBlock {
+    fn get_value(self: &Arc<Self>, key: &Value) -> Option<Value> {
+        let k = key.as_str()?;
+        if k == "attrs" {
+            return Some(Value::from_safe_string(self.attrs.clone()));
+        }
+        if let Some(v) = self.own().and_then(|o| o.get(k)) {
+            if k == "blocks" {
+                return Some(
+                    self.children
+                        .get_or_init(|| {
+                            let inner: Vec<Value> = match v {
+                                LValue::Array(list) => list.iter().map(converted_block).collect(),
+                                _ => Vec::new(),
+                            };
+                            Value::from(inner)
+                        })
+                        .clone(),
+                );
+            }
+            return Some(to_mj(v));
+        }
+        self.settings().and_then(|s| s.get(k)).map(to_mj)
+    }
+
+    fn enumerate(self: &Arc<Self>) -> Enumerator {
+        let mut keys: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+        for o in [self.settings(), self.own()].into_iter().flatten() {
+            keys.extend(o.keys().map(|k| k.to_string()));
+        }
+        keys.insert("attrs".into());
+        Enumerator::Values(keys.into_iter().map(Value::from).collect())
+    }
 }
 
 /// The section's variables (settings by name, `blocks`, `section`, the runtime handle).
@@ -290,7 +335,8 @@ pub fn section_pass(page: &Arc<PageRender>, theme: &SectionTheme, section: &Sect
     }
     let engine_limits = crate::liquid::engine::Limits::default();
     let (started, deadline) = page.budget.start(engine_limits.render_time)?;
-    let rt = Arc::new(RenderRt::new(page.runtime.clone()));
+    let rt = Arc::new(RenderRt::for_page(page.clone()));
+    let _current = super::env::enter_rt(rt.clone());
     let scope = Scope { locals: locals(page, theme, section, props, &rt), globals: page.shared_globals() };
     let result = theme
         .env

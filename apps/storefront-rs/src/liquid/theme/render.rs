@@ -425,6 +425,31 @@ impl PageRender {
         }
     }
 
+    /// A bit of Liquid run for the section engine (`content_for` in a converted section): the
+    /// page's hooks, runtime and globals, `env` as its variables, with what it read noted on the
+    /// page as `render_top` notes it. Not timed on the page budget: the calling section already is.
+    pub fn render_liquid_fragment(self: &Arc<Self>, source: &str, env: Obj) -> Result<String> {
+        let tpl = self.entry.parsed(&format!("jinja-fragment:{source}"), source)?;
+        let engine = &self.entry.engine;
+        let mut ctx = Context::new(engine, env, self.globals_value());
+        ctx.runtime = self.runtime.clone();
+        ctx.hooks = Some(Arc::new(Hooks { page: self.clone(), groups: false }));
+        let mut out = tpl.emitter(engine.limits.output_chars);
+        let rendered = render_nodes(&tpl.nodes, &mut ctx, &mut out);
+        tpl.note_output(&out);
+        self.note(RenderTrace { cart: ctx.cart_read.get(), customer: ctx.customer_read.get(), clock: ctx.clock_read, failed: false });
+        {
+            let mut fonts = self.fonts.lock().unwrap_or_else(|e| e.into_inner());
+            for f in &ctx.fonts {
+                if !fonts.contains(f) {
+                    fonts.push(f.clone());
+                }
+            }
+        }
+        rendered?;
+        Ok(out.buf)
+    }
+
     /// The page's globals, shared (copied once per page, not once per section).
     pub fn shared_globals(&self) -> Arc<Obj> {
         self.shared_globals.get_or_init(|| Arc::new(self.globals.clone())).clone()
