@@ -130,7 +130,9 @@ Night of 24 Dec, new sections (run alone with `PARITY_ONLY=<name>`):
 | `orderGet` | 143/143 | now also 8 split-parcel orders (Ship together, pre-order and short stock, customer told, one shipped, different couriers) and 8 foreign-currency payments (settled, actual fee with/without GST, rate card, COD, failed) |
 | `productReads` | 79/79 | `products.adjustments/sales/searchVariants/pick`, `collections.forProduct`, `inventory.history/searchVariants/findByCode`; fixtures: stock movements, refunds + a discount, a bundle |
 | `storeReads` | 18/18 | `store.origin`, `store.getGeneral` with 10 address blobs |
-| full run, `commerce_apirs` | **1661/1661** | everything, DB the same after (with the new report, part-shipping, foreign-payment and segment cases, two refused-GSTIN cases, product and store reads) |
+| `tier1` | 71/71 | `products.exportRows`, `inventory.exportRows` (Redis budget reset per case; a 31st export answers 429), `orders.sheet`, `orders.findEmailOwner` (a role without customers.read hands back), `customers.lookupPincode`, `dashboard.cards` (seeded cards), `analytics.targets.list` (seeded targets) |
+| `tier2` | 33/33 | `store.getPayments/getShipping/getNotifications`: seeded secrets (encrypted under the current and an old key, plain, emoji tail, waiting key set) under 4 app sets, failing blobs, roles; an undecryptable secret hands back; a final check that no seeded secret or ciphertext appears in any TS or Rust answer |
+| full run, `commerce_apirs` | **1765/1765** | everything, DB the same after (with the new report, part-shipping, foreign-payment and segment cases, two refused-GSTIN cases, product and store reads, Tier 1 and settings reads) |
 | `write_parity.ts` (two copies) | **34/34** | the simple writes below, TS on one copy and Rust on another, rows of every touched table + answers compared, other tables fingerprinted, both copies dropped |
 
 Simple writes, 25 Dec (`tools/write_parity.ts`): `CREATE DATABASE … TEMPLATE commerce_apirs`
@@ -218,12 +220,21 @@ products; they run on the copy only).
    (`product_reads.rs`, `store_reads.rs`). Left on TS on purpose: `shipments.productRecharges`
    (TS logs every view as a change, #1914), `store.current` (needs the whole theme schema,
    `parseTheme`), `searchConsole.product` (Google API).
+2c. Done 25 Dec (night): `products.exportRows`, `inventory.exportRows` (with the `heavy('export')`
+   budget in Redis, `heavy.rs`, same sliding window as core `checkRateLimit`), `orders.sheet`,
+   `orders.findEmailOwner`, `customers.lookupPincode` (reads the PIN code file; no file here hands
+   back), `dashboard.cards`, `analytics.targets.list` (`misc_reads.rs`, `targets.rs`), and the
+   settings reads `store.getPayments`, `store.getShipping`, `store.getNotifications`
+   (`settings_reads.rs`: decrypt then mask like `presentProviderSettings`; provider fields from
+   `providers.json`, written by `tools/providers.ts`). TS bug #1915: a secret field of an app the
+   store uninstalled is shown in clear (Rust copies TS for now). Left on TS: `store.getStorage`
+   (its defaults come from the server's R2/S3 env, including the platform secret).
 3. Done 25 Dec: simple writes (automatic-collection re-sync, handle change with redirects and
    menus, GSTIN check, consent writer), checked on two DB copies by `tools/write_parity.ts`.
 5. Tier 4 money writes: not started; shadow mode first (TS and Rust on fresh fixtures, rows compared).
 6. Production: Dockerfile + health, deploy wiring (owner decision), `API_RS_PATHS` rollout.
 
-Honest estimate (24 Dec): 36 of 1,350 procedures (75 on 25 Dec, with all 36 Analytics reports inside `analytics.report`) are in Rust, but they are the ones the busiest pages
+Honest estimate (24 Dec): 36 of 1,350 procedures (85 on 25 Dec, with all 36 Analytics reports inside `analytics.report`) are in Rust, but they are the ones the busiest pages
 (Home, Orders list and page, Products list and page, Customers, Inventory) call first. The
 remaining Tier 1 reads (85 of 117) at today's pace of 5–10 a working day with parity: about 2 weeks;
 Tier 2 reads (374, mostly small settings/app reads) a further 3–5 weeks, faster where they are

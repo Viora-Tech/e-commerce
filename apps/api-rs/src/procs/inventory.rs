@@ -133,7 +133,7 @@ struct InvQuery {
     per: i64,
 }
 
-fn inv_query(i: &In) -> R<InvQuery> {
+fn inv_query(i: &In, paged: bool) -> R<InvQuery> {
     i.object(false)?;
     Ok(InvQuery {
         loc: loc_id(i)?,
@@ -149,8 +149,9 @@ fn inv_query(i: &In) -> R<InvQuery> {
         changed: i.opt_enum("changed", &["1d", "7d", "30d", "90d", "stale"])?,
         group: i.opt_enum("group", &["variant", "product"])?,
         sort: i.opt_enum("sort", &["product", "available_asc", "available_desc"])?,
-        page: i.opt_int("page", 1, i64::MAX)?.unwrap_or(1),
-        per: i.opt_int("perPage", 1, 250)?.unwrap_or(25),
+        // `exportRows` omits page/perPage (Zod strips them) and reads 5000 lines by SKU.
+        page: if paged { i.opt_int("page", 1, i64::MAX)?.unwrap_or(1) } else { 1 },
+        per: if paged { i.opt_int("perPage", 1, 250)?.unwrap_or(25) } else { 5000 },
     })
 }
 
@@ -311,7 +312,22 @@ async fn rows_out(ctx: &Ctx<'_>, found: &[tokio_postgres::Row]) -> R<Vec<V>> {
 
 /// `inventory.list` (`listInventory`).
 pub async fn list(ctx: &Ctx<'_>, i: In) -> R<V> {
-    let q = inv_query(&i)?;
+    list_q(ctx, inv_query(&i, true)?).await
+}
+
+/// `inventory.exportRows`: `listInventory({ ...input, group: 'variant', page: 1, perPage: 5000 }).rows`.
+pub async fn export_rows(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let mut q = inv_query(&i, false)?;
+    q.group = Some("variant".into());
+    super::heavy::heavy(ctx, "export").await?;
+    let out = list_q(ctx, q).await?;
+    match out {
+        V::O(fields) => Ok(fields.into_iter().find(|(k, _)| k == "rows").map(|(_, v)| v).unwrap_or(V::A(vec![]))),
+        other => Ok(other),
+    }
+}
+
+async fn list_q(ctx: &Ctx<'_>, q: InvQuery) -> R<V> {
     let low = threshold(ctx).await?;
     let mut s = Sql::default();
     s.p(q.loc);

@@ -28,8 +28,14 @@ Branch `rust-move` only (not dev or main). Nothing calls api-rs unless `API_RS_U
 - More reads in Rust (late 25 Dec): the product page's Stock history and Sales cards, its
   collections, the variant and product pickers (`products.searchVariants`, `products.pick`),
   `inventory.history`, `inventory.searchVariants`, `inventory.findByCode` (merchant app scan),
-  `store.origin` and `store.getGeneral`. 75 procedures in all.
-- Parity `apps/api-rs/tools/parity.ts`: full run 1661/1661 on the `commerce_apirs` copy; every
+  `store.origin` and `store.getGeneral`.
+- Then (night of 25 Dec): exports (`products.exportRows`, `inventory.exportRows`, with the same
+  30-per-10-minutes export budget in Redis), `orders.sheet`, `orders.findEmailOwner`,
+  `customers.lookupPincode`, `dashboard.cards`, `analytics.targets.list`, and Settings ›
+  Payments / Shipping / Notifications reads with secrets masked exactly as TS does (parity
+  checks no seeded secret appears in any answer). 85 procedures in all.
+- TS bug filed: #1915, a saved secret of an uninstalled app shows in clear in the settings reads.
+- Parity `apps/api-rs/tools/parity.ts`: full run 1765/1765 on the `commerce_apirs` copy; every
   fixture removed after (checked with `tools/dbcheck.ts`).
 - TS bug filed: #1914, `shipments.productRecharges` (product page warning) is classed as a
   change, so every product page view writes an activity row. Left on TS.

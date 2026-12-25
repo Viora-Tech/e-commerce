@@ -107,12 +107,16 @@ const ser = (value: unknown) => {
   return meta.length ? { json, meta } : { json }
 }
 
+const noLimit = { hit: async (_k: string, _w: number, now: number) => ({ count: 1, oldestMs: now }) }
+
 async function tsCall(path: string, input: unknown, who: Who) {
   const proc = procedureAt(appRouter, path)
   if (!proc) throw new Error(`no procedure ${path}`)
   try {
     const out = await call(proc, input, {
-      context: { db, auth, headers: who.headers, visitors, notifications: { add: async () => undefined } },
+      // `heavy()` budgets: TS's in-process store would refuse after 30 exports; Rust's Redis
+      // budget is reset per case by the sections that call those procedures.
+      context: { db, auth, headers: who.headers, visitors, notifications: { add: async () => undefined }, rateLimit: noLimit },
       path: path.split('.'),
     } as never)
     return { status: 200, body: ser(out) }
@@ -2431,6 +2435,288 @@ extraSections.storeReads = async (who, storeId, people) => {
     await compare(`store.getGeneral [${p.label}]`, 'store.getGeneral', undefined, p)
     await compare(`store.origin [${p.label}]`, 'store.origin', undefined, p)
   }
+}
+
+extraSections.tier1 = async (who, storeId, people) => {
+  const exportKey = `ratelimit:heavy:export:${storeId}`
+  cleanup.push(() => redis.del(exportKey))
+  const exp = async (name: string, path: string, input: unknown, w: Who = who) => {
+    await redis.del(exportKey)
+    await compare(name, path, input, w)
+  }
+  // products.exportRows / inventory.exportRows
+  const [locRow] = await owner`select id::text from location limit 1`
+  const loc = locRow?.id as string
+  for (const [label, input] of [
+    ['all', {}],
+    ['active', { status: 'active' }],
+    ['search', { search: 'mouse' }],
+    ['stock out', { stock: 'out' }],
+    ['stock low', { stock: 'low' }],
+    ['ids', { ids: [] }],
+    ['page keys stripped', { page: 3, perPage: 500, status: 'draft' }],
+    ['price range', { priceMinPaise: 100000, priceMaxPaise: 900000 }],
+  ] as [string, unknown][]) {
+    await exp(`products.exportRows ${label}`, 'products.exportRows', input)
+  }
+  await exp('products.exportRows bad status (falls back)', 'products.exportRows', { status: 'gone' })
+  await exp('products.exportRows no input (falls back)', 'products.exportRows', undefined)
+  for (const [label, input] of [
+    ['all', {}],
+    ['search', { search: 'pad' }],
+    ['low', { stock: 'low' }],
+    ['out', { stock: 'out' }],
+    ['sort available', { sort: 'available_desc' }],
+    ['group product ignored', { group: 'product', page: 2, perPage: 1 }],
+    ['active only', { productStatus: ['active'] }],
+  ] as [string, unknown][]) {
+    await exp(`inventory.exportRows ${label}`, 'inventory.exportRows', { locationId: loc, ...(input as object) })
+  }
+  await exp('inventory.exportRows bad stock (falls back)', 'inventory.exportRows', { locationId: loc, stock: 'none' })
+  await exp('inventory.exportRows no location (falls back)', 'inventory.exportRows', {})
+  for (const p of people.slice(1)) {
+    await exp(`products.exportRows [${p.label}]`, 'products.exportRows', { status: 'active' }, p)
+    await exp(`inventory.exportRows [${p.label}]`, 'inventory.exportRows', { locationId: loc }, p)
+  }
+  // The budget: 30 exports in 10 minutes, then TOO_MANY_REQUESTS (Rust's Redis store).
+  await redis.del(exportKey)
+  const now = Date.now()
+  for (let n = 0; n < 30; n++) await redis.zadd(exportKey, now - 60_000 + n, `${now}-p${n}`)
+  const limited = await rsCall('products.exportRows', {}, who)
+  const lj = 'body' in limited ? (limited.body as { json?: { code?: string; status?: number; message?: string; data?: { action?: string; retryAfterSeconds?: number } } }).json : undefined
+  results.push({
+    name: 'products.exportRows over budget is 429',
+    ok: limited.status === 429 && lj?.code === 'TOO_MANY_REQUESTS' && lj?.data?.action === 'export' && (lj?.data?.retryAfterSeconds ?? 0) > 480 && lj?.message === 'Your store has done this a lot in a short time. Try again in about 9 minute(s).',
+    note: JSON.stringify(lj).slice(0, 300),
+  })
+  await redis.del(exportKey)
+
+  // orders.sheet
+  const orders = await owner`select id::text, status from "order" order by placed_at desc nulls last`
+  const live = orders.filter((o) => o.status !== 'draft').map((o) => o.id as string)
+  const draft = orders.find((o) => o.status === 'draft')?.id as string | undefined
+  await compare('orders.sheet some', 'orders.sheet', { ids: live.slice(0, 5) }, who)
+  await compare('orders.sheet all', 'orders.sheet', { ids: orders.map((o) => o.id) }, who)
+  await compare('orders.sheet repeats + unknown + draft', 'orders.sheet', { ids: [live[0], '01a291d0-0000-7000-8000-000000000000', live[0], ...(draft ? [draft] : []), live[1]] }, who)
+  await compare('orders.sheet upper-case id is skipped', 'orders.sheet', { ids: [String(live[2]).toUpperCase(), live[3]] }, who)
+  await compare('orders.sheet empty (falls back)', 'orders.sheet', { ids: [] }, who)
+  await compare('orders.sheet bad id (falls back)', 'orders.sheet', { ids: ['nope'] }, who)
+  // An order with no shipping address (address.name is NOT NULL, so the name always comes from it).
+  const [withAddr] = await owner`select o.id::text, o.shipping_address_id::text a from "order" o join address ad on ad.id = o.shipping_address_id where o.status <> 'draft' and o.customer_id is not null limit 1`
+  if (withAddr) {
+    // Triggers off (touch_updated_at), so the order's updated_at stays as it was.
+    const setAddr = (a: string | null) =>
+      owner.begin(async (q) => {
+        await q`set local session_replication_role = replica`
+        await q`update "order" set shipping_address_id = ${a}::uuid where id = ${withAddr.id}::uuid`
+      })
+    cleanup.push(() => setAddr(withAddr.a))
+    await setAddr(null)
+    await compare('orders.sheet no address', 'orders.sheet', { ids: [withAddr.id] }, who)
+    await setAddr(withAddr.a)
+  }
+  for (const p of people.slice(1)) await compare(`orders.sheet [${p.label}]`, 'orders.sheet', { ids: live.slice(0, 3) }, p)
+
+  // orders.findEmailOwner
+  const [o1] = await owner`select o.id::text, c.email from "order" o join customer c on c.id = o.customer_id where c.email is not null and o.status <> 'draft' limit 1`
+  const [other] = await owner`select email from customer where email is not null and anonymised_at is null and merged_into_id is null and email <> ${o1?.email} limit 1`
+  const oid = o1?.id as string
+  await compare('orders.findEmailOwner other customer', 'orders.findEmailOwner', { orderId: oid, email: other?.email }, who)
+  await compare('orders.findEmailOwner other customer, spaces + upper case', 'orders.findEmailOwner', { orderId: oid, email: `  ${String(other?.email).toUpperCase()} ` }, who)
+  await compare('orders.findEmailOwner own email', 'orders.findEmailOwner', { orderId: oid, email: o1?.email }, who)
+  await compare('orders.findEmailOwner nobody', 'orders.findEmailOwner', { orderId: oid, email: 'nobody@parity.test' }, who)
+  await compare('orders.findEmailOwner blank', 'orders.findEmailOwner', { orderId: oid, email: '   ' }, who)
+  await compare('orders.findEmailOwner unknown order', 'orders.findEmailOwner', { orderId: '01a291d0-0000-7000-8000-000000000000', email: other?.email }, who)
+  await compare('orders.findEmailOwner bad id (falls back)', 'orders.findEmailOwner', { orderId: 'x', email: 'a@b.c' }, who)
+  await compare('orders.findEmailOwner long email (falls back)', 'orders.findEmailOwner', { orderId: oid, email: 'a'.repeat(201) }, who)
+  for (const p of people.slice(1)) await compare(`orders.findEmailOwner [${p.label}]`, 'orders.findEmailOwner', { orderId: oid, email: other?.email }, p)
+  // A role with orders.read but not customers.read: TS refuses (Rust hands it back).
+  const [ordersOnly] = await owner`insert into role (id, store_id, name, slug, is_system) values (gen_random_uuid(), ${storeId}, 'Parity orders only', 'parity-orders-only', false) returning id`
+  cleanup.push(() => owner`delete from role where id = ${ordersOnly?.id}`)
+  await owner`insert into role_permission (id, store_id, role_id, permission) values (gen_random_uuid(), ${storeId}, ${ordersOnly?.id}, 'orders.read')`
+  cleanup.push(() => owner`delete from role_permission where role_id = ${ordersOnly?.id}`)
+  const [org] = await owner`select organization_id from store where id = ${storeId}`
+  const uid = `usr_parity_ordersonly_${randomBytes(4).toString('hex')}`
+  await owner`insert into "user" (id, name, email, email_verified) values (${uid}, 'Parity orders only', ${`${uid}@parity.test`}, true)`
+  await owner`insert into member (id, organization_id, user_id, role) values (${`mem_${uid}`}, ${org?.organization_id}, ${uid}, 'member')`
+  await owner`insert into store_member (id, store_id, user_id, role_id) values (gen_random_uuid(), ${storeId}, ${uid}, ${ordersOnly?.id})`
+  cleanup.push(() => owner`delete from "user" where id = ${uid}`)
+  cleanup.push(() => owner`delete from member where user_id = ${uid}`)
+  cleanup.push(() => owner`delete from store_member where user_id = ${uid}`)
+  const oo = await sessionFor(uid, org?.organization_id as string, 'orders-only')
+  {
+    const t = await tsCall('orders.findEmailOwner', { orderId: oid, email: other?.email }, oo)
+    const r = await rsCall('orders.findEmailOwner', { orderId: oid, email: other?.email }, oo)
+    results.push({ name: 'orders.findEmailOwner without customers.read (hands back)', ok: 'fallback' in r && t.status === 403, note: `ts ${t.status}; rs ${'fallback' in r ? 'fallback' : r.status}` })
+  }
+  await compare('orders.sheet [orders-only]', 'orders.sheet', { ids: live.slice(0, 2) }, oo)
+
+  // customers.lookupPincode
+  for (const pin of ['110001', ' 131001 ', '400001', '999999', '560001']) {
+    await compare(`customers.lookupPincode ${JSON.stringify(pin)}`, 'customers.lookupPincode', { pincode: pin }, who)
+  }
+  await compare('customers.lookupPincode leading zero (falls back)', 'customers.lookupPincode', { pincode: '012345' }, who)
+  await compare('customers.lookupPincode hyphen (falls back)', 'customers.lookupPincode', { pincode: '110-001' }, who)
+  await compare('customers.lookupPincode missing (falls back)', 'customers.lookupPincode', {}, who)
+  for (const p of people.slice(1)) await compare(`customers.lookupPincode [${p.label}]`, 'customers.lookupPincode', { pincode: '110001' }, p)
+
+  // dashboard.cards: stored cards (none on this copy), seeded and removed again.
+  await compare('dashboard.cards none', 'dashboard.cards', undefined, who)
+  const [col] = await owner`select id::text from collection where status = 'active' limit 1`
+  const cards: [string, unknown, boolean][] = [
+    ['old_unfulfilled', { key: 'old_unfulfilled', priority: 100, kind: 'old_unfulfilled', orders: 4, oldestDays: 6 }, false],
+    ['restock_bestseller:a', { key: 'restock_bestseller:a', priority: 90, kind: 'restock_bestseller', productId: 'a', title: 'Mouse', imageUrl: null, available: 2, unitsSold: 12, daysLeft: 5.0 }, false],
+    ['restock_bestseller:b', { key: 'restock_bestseller:b', priority: 90, kind: 'restock_bestseller', productId: 'b', title: 'Pad', imageUrl: 'https://x/y.png', available: 0, unitsSold: 7, daysLeft: 0 }, false],
+    [`stale_collection:${col?.id}`, { key: `stale_collection:${col?.id}`, priority: 70, kind: 'stale_collection', collectionId: col?.id, title: 'Diwali 2025', imageUrl: null, reason: 'year' }, false],
+    ['stale_collection:gone', { key: 'stale_collection:gone', priority: 70, kind: 'stale_collection', collectionId: '01a291d0-0000-7000-8000-00000000c011', title: 'Holi', imageUrl: null, reason: 'season' }, false],
+    ['repeat_buyers', { key: 'repeat_buyers', priority: 40.5, kind: 'repeat_buyers', customers: 12 }, false],
+    ['abandoned_checkouts', { key: 'abandoned_checkouts', priority: 60, kind: 'abandoned_checkouts', carts: 3, valuePaise: 1234500 }, true],
+    ['old_kind', { key: 'old_kind', priority: 99, kind: 'retired_kind' }, false],
+    ['no_key', { priority: 99, kind: 'repeat_buyers' }, false],
+  ]
+  cleanup.push(() => owner`delete from home_card where store_id = ${storeId} and key = any(${cards.map((c) => c[0])})`)
+  for (const [key, data, dismissed] of cards) {
+    await owner`insert into home_card (id, store_id, key, data, dismissed_at) values (gen_random_uuid(), ${storeId}, ${key}, ${owner.json(data as never)}, ${dismissed ? new Date('2026-12-20T00:00:00Z') : null})`
+  }
+  await compare('dashboard.cards seeded', 'dashboard.cards', undefined, who)
+  for (const p of people.slice(1)) await compare(`dashboard.cards [${p.label}]`, 'dashboard.cards', undefined, p)
+  await owner`insert into home_card (id, store_id, key, data) values (gen_random_uuid(), ${storeId}, 'parity_nopri', ${owner.json({ key: 'parity_nopri', kind: 'repeat_buyers', customers: 1 } as never)})`
+  cleanup.push(() => owner`delete from home_card where store_id = ${storeId} and key = 'parity_nopri'`)
+  await compare('dashboard.cards card without a priority (hands back)', 'dashboard.cards', undefined, who)
+  await owner`delete from home_card where store_id = ${storeId} and key = 'parity_nopri'`
+  await owner`delete from home_card where store_id = ${storeId} and key = any(${cards.map((c) => c[0])})`
+
+  // analytics.targets.list: none, then targets over past, current and future periods.
+  await compare('analytics.targets.list none', 'analytics.targets.list', undefined, who)
+  const ist = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10)
+  const [y, m] = ist.split('-').map(Number) as [number, number]
+  const mm = String(m).padStart(2, '0')
+  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate()
+  const targets: [string, string, number, string, string][] = [
+    ['Gross this month', 'gross', 500000, `${y}-${mm}-01`, `${y}-${mm}-${lastDay}`],
+    ['AOV this month', 'aov', 2500.5, `${y}-${mm}-01`, `${y}-${mm}-${lastDay}`],
+    ['Orders this month', 'orders', 3, `${y}-${mm}-01`, `${y}-${mm}-${lastDay}`],
+    ['Conversion', 'conversion', 2, `${y}-${mm}-01`, `${y}-${mm}-${lastDay}`],
+    ['Zero target', 'sessions', 0, `${y}-${mm}-01`, `${y}-${mm}-${lastDay}`],
+    ['Last year', 'sales', 100, '2025-01-01', '2025-12-31'],
+    ['Nov', 'orders', 1000, '2026-11-01', '2026-11-30'],
+    ['Future', 'visitors', 50, '2027-03-01', '2027-03-31'],
+    ['COD share', 'codShare', 10, '2026-12-01', '2026-12-31'],
+  ]
+  cleanup.push(() => owner`delete from analytics_target where store_id = ${storeId} and name like 'Parity %'`)
+  let n = 0
+  for (const [name, metric, value, start, end] of targets) {
+    await owner`insert into analytics_target (id, store_id, name, metric, target_value, period_start, period_end, created_at)
+      values (gen_random_uuid(), ${storeId}, ${`Parity ${name}`}, ${metric}, ${value}, ${start}, ${end}, ${new Date(Date.UTC(2026, 11, 1, 0, n++))})`
+  }
+  await compare('analytics.targets.list seeded', 'analytics.targets.list', undefined, who)
+  for (const p of people.slice(1)) await compare(`analytics.targets.list [${p.label}]`, 'analytics.targets.list', undefined, p)
+  await owner`delete from analytics_target where store_id = ${storeId} and name like 'Parity %'`
+}
+
+extraSections.tier2 = async (who, storeId, people) => {
+  const secret = process.env.SETTINGS_SECRET as string
+  const prev = process.env.SETTINGS_SECRET_PREVIOUS as string
+  const [st] = await owner`select apps::text as apps, payments::text as payments, shipping::text as shipping, notifications::text as notifications from store where id = ${storeId}`
+  cleanup.push(() => owner`update store set apps = (${st?.apps}::text)::jsonb, payments = (${st?.payments}::text)::jsonb, shipping = (${st?.shipping}::text)::jsonb, notifications = (${st?.notifications}::text)::jsonb where id = ${storeId}`)
+  const set = (col: 'apps' | 'payments' | 'shipping' | 'notifications', v: unknown) =>
+    v === null ? owner`update store set ${owner(col)} = null where id = ${storeId}` : owner`update store set ${owner(col)} = ${owner.json(v as never)} where id = ${storeId}`
+  // Every plaintext secret seeded below; none may appear in any answer, from TS or Rust.
+  const plain = {
+    rzpSecret: 'rzp_secret_PARITY_9f3k',
+    rzpWebhook: 'whsec_parity_PLAIN_7q2w',
+    rzpLiveSecret: 'rzp_live_secret_PARITY_x8',
+    oldKey: 'oldkey_secret_PARITY_m4',
+    velocityToken: 'vel_token_PARITY_k1',
+    snapPass: 'snap_password_PARITY_z0',
+    delhiveryToken: 'dlv_token_PARITY_h5',
+    shiprocketPass: 'sr_password_PARITY_t6',
+    sesKey: 'ses_secret_access_PARITY_b2',
+    waToken: 'wa_access_token_PARITY_c3',
+    emoji: 'emoji_secret_PARITY_🔑🔑',
+  }
+  const enc = (v: string) => encryptSecret(v, secret)
+  const encOld = (v: string) => encryptSecret(v, prev)
+  const blobs: string[] = []
+  const e = (v: string) => { const b = enc(v); blobs.push(b); return b }
+  const eo = (v: string) => { const b = encOld(v); blobs.push(b); return b }
+  const leaks: string[] = []
+  const check = async (name: string, path: string, w: Who = who) => {
+    await compare(name, path, undefined, w)
+    const [t, r] = await Promise.all([tsCall(path, undefined, w), rsCall(path, undefined, w)])
+    for (const [side, body] of [['ts', JSON.stringify(t.body)], ['rs', 'fallback' in r ? '' : JSON.stringify(r.body)]] as const) {
+      for (const v of [...Object.values(plain), ...blobs]) if (body.includes(v)) leaks.push(`${name} ${side}: ${v.slice(0, 24)}`)
+    }
+  }
+  const all = ['store.getPayments', 'store.getShipping', 'store.getNotifications']
+  for (const path of all) await check(`${path} as stored`, path)
+
+  const payments = {
+    enabled: ['cod', 'razorpay', 'manual'],
+    providers: {
+      razorpay: { keyId: 'rzp_test_PARITY01', keySecret: e(plain.rzpSecret), webhookSecret: plain.rzpWebhook, displayName: 'Waimers', empty: '' },
+      'razorpay~live': { keyId: 'rzp_live_PARITY02', keySecret: e(plain.rzpLiveSecret), webhookSecret: eo(plain.oldKey) },
+      velocity: { merchantId: 'm-1', apiToken: plain.velocityToken, apiKey: 'visible-not-secret-name' },
+      snapmint: { merchantKey: 'mk', password: e(plain.snapPass) },
+      manual: { upiId: 'waimers@hdfcbank', payeeName: 'Waimers', note: e('a note that was encrypted') },
+      emoji: { anySecret: plain.emoji },
+      '2': { token: 'idx_token_PARITY_ab' },
+    },
+    adjustments: {},
+    expireUnpaidAfterMinutes: 45,
+  }
+  const shipping = {
+    enabled: ['delhivery', 'shiprocket'],
+    providers: {
+      delhivery: { token: e(plain.delhiveryToken), baseUrl: 'https://track.delhivery.com', clientName: 'WAIMERS' },
+      shiprocket: { email: 'ops@waimers.in', password: plain.shiprocketPass },
+    },
+    policy: { originPincode: '131001' },
+  }
+  const notifications = {
+    enabled: ['ses', 'whatsapp'],
+    providers: {
+      ses: { accessKeyId: 'AKIAPARITY', secretAccessKey: e(plain.sesKey), region: 'ap-south-1', from: 'hi@waimers.in' },
+      whatsapp: { phoneNumberId: '123', accessToken: e(plain.waToken) },
+    },
+    recoverAbandoned: true,
+    off: ['order_shipped'],
+  }
+  await set('payments', payments)
+  await set('shipping', shipping)
+  await set('notifications', notifications)
+  for (const [label, apps] of [
+    ['apps as stored', st?.apps ? JSON.parse(st.apps) : null],
+    ['no apps', null],
+    ['payment + courier + mail apps', { installed: ['razorpay', 'velocity', 'snapmint', 'delhivery', 'shiprocket', 'ses', 'whatsapp'] }],
+    ['broken apps blob', { installed: [''] }],
+  ] as [string, unknown][]) {
+    await set('apps', apps)
+    for (const path of all) await check(`${path} secrets, ${label}`, path)
+  }
+  await set('apps', { installed: ['razorpay', 'delhivery', 'ses'] })
+  for (const p of people.slice(1)) for (const path of all) await check(`${path} [${p.label}]`, path, p)
+  // Shipping with no saved origin (the parser's 110001 is not "saved"), then failing blobs.
+  await set('shipping', { ...shipping, policy: {} })
+  await check('store.getShipping no saved origin', 'store.getShipping')
+  await set('payments', { enabled: 'razorpay', providers: { razorpay: { keySecret: plain.rzpSecret } } })
+  await set('shipping', { enabled: [1] })
+  await set('notifications', { off: Array.from({ length: 65 }, (_, i) => `t${i}`) })
+  for (const path of all) await check(`${path} failing blob reads as defaults`, path)
+  await set('payments', [1, 2])
+  await set('notifications', 'x')
+  for (const path of all) await check(`${path} non-object blob`, path)
+  // A secret no key opens: TS fails (500); Rust hands it back rather than guess.
+  const foreign = encryptSecret('cannot-open-this', 'some-other-deployment-key')
+  blobs.push(foreign)
+  await set('payments', { enabled: ['cod'], providers: { razorpay: { keySecret: foreign } } })
+  {
+    const t = await tsCall('store.getPayments', undefined, who)
+    const r = await rsCall('store.getPayments', undefined, who)
+    results.push({ name: 'store.getPayments undecryptable secret (hands back)', ok: 'fallback' in r && t.status === 500, note: `ts ${t.status}; rs ${'fallback' in r ? 'fallback' : r.status}` })
+  }
+  results.push({ name: 'no secret value appears in any settings answer', ok: leaks.length === 0, note: leaks.slice(0, 5).join('; ') || `${Object.keys(plain).length} secrets, ${blobs.length} blobs checked` })
+  await owner`update store set apps = (${st?.apps}::text)::jsonb, payments = (${st?.payments}::text)::jsonb, shipping = (${st?.shipping}::text)::jsonb, notifications = (${st?.notifications}::text)::jsonb where id = ${storeId}`
 }
 
 try {

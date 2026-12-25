@@ -47,7 +47,7 @@ fn js_date(s: &str) -> Option<DateTime<Utc>> {
     d.with_nanosecond(d.timestamp_subsec_millis() * 1_000_000)
 }
 
-fn read(i: &In) -> R<ListInput> {
+fn read(i: &In, paged: bool) -> R<ListInput> {
     i.object(false)?;
     let uuids = |v: Vec<String>| v.into_iter().filter_map(|s| s.parse().ok()).collect::<Vec<uuid::Uuid>>();
     let date = |k: &str| -> R<Option<DateTime<Utc>>> {
@@ -57,8 +57,9 @@ fn read(i: &In) -> R<ListInput> {
         }
     };
     Ok(ListInput {
-        page: i.opt_int("page", 1, i64::MAX)?.unwrap_or(1),
-        per: i.opt_int("perPage", 1, 100)?.unwrap_or(25),
+        // `exportRows` takes ListFiltersSchema alone: Zod strips page/perPage there.
+        page: if paged { i.opt_int("page", 1, i64::MAX)?.unwrap_or(1) } else { 1 },
+        per: if paged { i.opt_int("perPage", 1, 100)?.unwrap_or(25) } else { 1 },
         search: truthy(i.opt_str("search", 0, 200)?),
         status: i.opt_enum("status", STATUSES)?,
         vendor: truthy(i.opt_str("vendor", 0, 100)?),
@@ -170,7 +171,7 @@ fn list_where(s: &mut Sql, f: &ListInput, low: i32) -> String {
 }
 
 pub async fn list(ctx: &Ctx<'_>, i: In) -> R<V> {
-    let f = read(&i)?;
+    let f = read(&i, true)?;
     let low: i32 = ctx
         .tx
         .query_opt(r#"select "low_stock_threshold" from "store" limit 1"#, &[])
@@ -284,6 +285,67 @@ pub async fn list(ctx: &Ctx<'_>, i: In) -> R<V> {
         })
         .collect();
     Ok(V::obj().set("total", total).set("items", V::A(items)).build())
+}
+
+/// `products.exportRows` (core `exportRows(listProductIds(filters))`): one row per variant,
+/// products in title order, each product's variants in position order.
+pub async fn export_rows(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let f = read(&i, false)?;
+    super::heavy::heavy(ctx, "export").await?;
+    let low: i32 = super::query_opt_c(ctx, r#"select "low_stock_threshold" from "store" limit 1"#, &[])
+        .await?
+        .and_then(|r| r.get::<_, Option<i32>>(0))
+        .unwrap_or(LOW_STOCK_THRESHOLD);
+    let mut s = Sql::default();
+    let w = list_where(&mut s, &f, low);
+    // rust-api-ok: the filter is built from fixed fragments with placeholders, like products.list.
+    let id_rows = ctx.tx.query(&format!(r#"select "id" from "product" where {w} order by "product"."created_at" desc"#), &s.refs()).await.map_err(db_err)?;
+    let ids: Vec<uuid::Uuid> = id_rows.iter().map(|r| r.get(0)).collect();
+    if ids.is_empty() {
+        return Ok(V::A(vec![]));
+    }
+    let products = super::query_c(
+        ctx,
+        r#"select "id", "handle", "title", "vendor", "product_type", "tags", "status" from "product" where "product"."id" = any($1) order by "product"."title" asc"#,
+        &[&ids],
+    )
+    .await?;
+    let variants = super::query_c(
+        ctx,
+        r#"select "variant"."product_id", "variant"."title", "variant"."sku", "variant"."barcode", "variant"."price_paise", "variant"."mrp_paise", "variant"."cost_paise", "variant"."weight_grams", "variant"."requires_shipping", "on_hand" from "variant" left join (select "variant_id", sum("on_hand")::int as "on_hand", sum("reserved")::int as "reserved" from "inventory_level" where "inventory_level"."fulfils_online" = true group by "inventory_level"."variant_id") "sellable_stock" on "sellable_stock"."variant_id" = "variant"."id" where "variant"."product_id" = any($1) order by "variant"."position" asc"#,
+        &[&ids],
+    )
+    .await?;
+    let mut by: HashMap<uuid::Uuid, Vec<&tokio_postgres::Row>> = HashMap::new();
+    for v in &variants {
+        by.entry(v.get(0)).or_default().push(v);
+    }
+    let mut out = Vec::with_capacity(variants.len());
+    for p in &products {
+        let id: uuid::Uuid = p.get(0);
+        for v in by.get(&id).map(|x| x.as_slice()).unwrap_or(&[]) {
+            out.push(
+                V::obj()
+                    .set("handle", cell(p, 1))
+                    .set("title", cell(p, 2))
+                    .set("vendor", cell(p, 3))
+                    .set("productType", cell(p, 4))
+                    .set("tags", cell(p, 5))
+                    .set("status", cell(p, 6))
+                    .set("variantTitle", cell(v, 1))
+                    .set("sku", cell(v, 2))
+                    .set("barcode", cell(v, 3))
+                    .set("pricePaise", cell(v, 4))
+                    .set("mrpPaise", cell(v, 5))
+                    .set("costPaise", cell(v, 6))
+                    .set("weightGrams", cell(v, 7))
+                    .set("requiresShipping", cell(v, 8))
+                    .set("onHand", v.get::<_, Option<i32>>(9).unwrap_or(0) as i64)
+                    .build(),
+            );
+        }
+    }
+    Ok(V::A(out))
 }
 
 #[allow(dead_code)]

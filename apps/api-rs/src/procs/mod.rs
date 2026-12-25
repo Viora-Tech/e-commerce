@@ -36,6 +36,10 @@ mod collection_sync;
 mod handle_change;
 mod product_reads;
 mod store_reads;
+mod heavy;
+mod misc_reads;
+mod targets;
+mod settings_reads;
 
 use crate::rpc::{Out, RpcError, V};
 use crate::Ctx;
@@ -137,6 +141,16 @@ pub const PORTED: &[(&str, Spec)] = &[
     ("inventory.findByCode", read("inventory.read")),
     ("store.origin", Spec { required: None, write: false }),
     ("store.getGeneral", read("settings.read")),
+    ("products.exportRows", read("products.read")),
+    ("inventory.exportRows", read("inventory.read")),
+    ("orders.sheet", read("orders.read")),
+    ("orders.findEmailOwner", read("orders.read")),
+    ("customers.lookupPincode", Spec { required: None, write: false }),
+    ("dashboard.cards", read("analytics.read")),
+    ("analytics.targets.list", read("analytics.read")),
+    ("store.getPayments", read("settings.read")),
+    ("store.getShipping", read("settings.read")),
+    ("store.getNotifications", read("settings.read")),
 ];
 
 pub fn spec(path: &str) -> Option<Spec> {
@@ -220,6 +234,16 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
         "inventory.findByCode" => product_reads::find_by_code(ctx, In::new(input)).await,
         "store.origin" => store_reads::origin(ctx, In::new(input)).await,
         "store.getGeneral" => store_reads::general(ctx, In::new(input)).await,
+        "products.exportRows" => product_list::export_rows(ctx, In::new(input)).await,
+        "inventory.exportRows" => inventory::export_rows(ctx, In::new(input)).await,
+        "orders.sheet" => misc_reads::order_sheet(ctx, In::new(input)).await,
+        "orders.findEmailOwner" => misc_reads::find_email_owner(ctx, In::new(input)).await,
+        "customers.lookupPincode" => misc_reads::lookup_pincode(ctx, In::new(input)).await,
+        "dashboard.cards" => misc_reads::home_cards(ctx, In::new(input)).await,
+        "analytics.targets.list" => targets::list(ctx, In::new(input)).await,
+        "store.getPayments" => settings_reads::payments(ctx, In::new(input)).await,
+        "store.getShipping" => settings_reads::shipping(ctx, In::new(input)).await,
+        "store.getNotifications" => settings_reads::notifications(ctx, In::new(input)).await,
         _ => return Out::Fallback("not ported".into()),
     };
     match r {

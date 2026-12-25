@@ -132,6 +132,22 @@ fn parsed(raw: Option<&Value>) -> Option<J> {
     Some(out)
 }
 
+/// `parsePaymentSettings`: the parsed settings, or `defaultPaymentSettings` when the stored blob
+/// fails the schema (or is missing).
+pub fn parse_payment_settings(raw: Option<&Value>) -> J {
+    parsed(raw).unwrap_or_else(|| {
+        J::Obj(vec![
+            ("enabled".into(), J::Arr(vec![J::Str("cod".into())])),
+            ("providers".into(), J::obj()),
+            ("adjustments".into(), J::obj()),
+            ("expireUnpaidAfterMinutes".into(), J::Num(30.0)),
+            ("manualCancelAfterHours".into(), J::Num(0.0)),
+            ("duplicateCheckoutHours".into(), J::Num(24.0)),
+            ("unpaidCheckoutsPerHour".into(), J::Num(5.0)),
+        ])
+    })
+}
+
 fn strings(j: Option<&J>) -> Vec<String> {
     match j {
         Some(J::Arr(a)) => a.iter().filter_map(|x| x.as_str().map(String::from)).collect(),
