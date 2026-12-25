@@ -924,6 +924,35 @@ compares answers, rows and the requests each side sent the courier.
 - Next: Delhivery booking (`createShipment`, waybill reserve, payload), labels, pickups, rates;
   then Shiprocket, RapidShyp, Shipway adapters; RTO task (`recordRtoForShipment`).
 
+## Writes, round 13: money (25 Dec, unswept)
+
+`src/procs/kit_writes_money.rs`. Ported: `storeCredit.adjust`, `storeCredit.moveGiftCards`
+(one savepoint per card), `giftCards.issue` (with a code; `send` hands back), `giftCards.update`,
+`giftCards.setDisabled`, `giftCards.adjust`, `giftCards.createProduct`, `giftCards.saveSettings`,
+`orders.refund` (gift card, store credit, cash on delivery and money recorded by hand; the refund
+row, gift card or store credit lines, payment `refunded`, `recompute`, `refund.created`),
+`orders.capture` (refusals only), `customers.merge` (store credit moved with its expiry dates,
+sign-ins ended, every customer table moved), `customerPrivacy.anonymise`.
+
+Shared helpers (pub(super)) for other helpers: `change_store_credit` (`changeStoreCredit`, with
+the expiry replay `open_lots` / `expire_due`), `lock_balance`, `spent_return`
+(`spentStoreCreditReturn`), `refund_to_store_credit`, `pay_order_with_store_credit`,
+`gift_card_balance` (`changeGiftCardBalance`), `credit_expiry_at`, `format_inr`. The store credit
+hand-backs in orders5 (replacement), orders8 (drafts) and order_recompute can call these.
+
+Hands back (TS answers): any refund or capture that asks a payment gateway (TS's Razorpay adapter
+is the razorpay SDK with a fixed base URL, so neither side can be pointed at a fake; it stays on
+TS); a gift card issued with `send` and `giftCards.resend` (not routed); store credit whose holder
+would be a new customer made from an email or phone (`createCustomer`); an erasure with return
+photos or videos (storage deletes) or one answering a data request; a merge where both customers
+have loyalty point entries; non-ASCII text where JS case folding matters. Still TS:
+`orders.collectPayment`, `orders.markImportedPaid`, `orders.setStatus` (paid): they need
+`applyPaymentStatus` ported to api-rs (storefront-rs has one).
+
+Sweep section `money13` (fixture keys start with `w`): every case also compares the store credit
+and gift card balances of every fixture customer and card on both copies, before and after.
+Gateway cases use provider `pwfake` (installed nowhere, TS refuses before any call).
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up

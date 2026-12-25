@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=money13 (round 13, money, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -3969,6 +3969,167 @@ if (want('couriers1')) {
     await sql`update store set apps = ${appsBefore === null ? null : sql.json(appsBefore as never)}, shipping = ${shippingBefore === null ? null : sql.json(shippingBefore as never)} where id = ${storeId}`
   })
   await fresh()
+}
+// PW_ONLY=money13 (round 13, money, unswept when written): store credit, gift cards, refunds that
+// never reach a gateway, capture refusals, customers.merge, customerPrivacy.anonymise. Besides the
+// full-table diff, every case compares the store credit and gift card balances of every fixture
+// customer and card on both copies, before and after. Nothing here reaches a gateway, storage or
+// a sender, on either side or in a replay: gateway cases use a provider no store has installed
+// ('pwfake', TS refuses before any call), and gift cards are never issued with `send`. Cases left
+// out on purpose: Razorpay refund/capture (TS's replay would call Razorpay), an erasure with
+// return photos (TS deletes through the store's storage), an issue without a code (random code).
+if (want('money13')) {
+  const [{ n: wn }] = (await oTs`select coalesce(max(number), 0)::int + 500 as n from "order"`) as { n: number }[]
+  // Ledger ids are time-ordered like uuidv7 (the replay reads them in id order); old timestamps.
+  const lidRun = randomUUID().slice(24)
+  const lid = (k: number) => `01900000-${String(k).padStart(4, '0')}-7000-8000-${lidRun}`
+  const longAgo = new Date(runStart - 9 * 365 * 86_400_000)
+  const day = (d: Date) => d.toISOString().slice(0, 10)
+  const soon = new Date(runStart + 40 * 86_400_000)
+  await both(async (sql) => {
+    await sql`insert into customer (id, store_id, email, phone, name, tags, note, created_at, updated_at) values
+      (${fid('wC1')}, ${storeId}, 'w1@parity.test', null, 'Parity W1', ${[]}, null, ${past}, ${past}),
+      (${fid('wC2')}, ${storeId}, 'w2@parity.test', null, 'Parity W2', ${[]}, null, ${past}, ${past}),
+      (${fid('wC3')}, ${storeId}, 'w3@parity.test', null, 'Parity W3', ${['vip', 'Blue']}, 'keeps', ${past}, ${past}),
+      (${fid('wC4')}, ${storeId}, 'w4@parity.test', '9876500004', ' Parity W4 ', ${['blue', 'new']}, 'merged note', ${past}, ${past}),
+      (${fid('wC5')}, ${storeId}, 'w5@parity.test', '+91 98765 00005', 'Parity W5', ${['erase']}, 'gone soon', ${past}, ${past})`
+    await sql`insert into customer_address (id, store_id, customer_id, name, line1, city, state_code, pincode, phone, is_default, created_at, updated_at) values
+      (${fid('wCA3')}, ${storeId}, ${fid('wC3')}, 'W3', '3 Road', 'Pune', 'MH', '411001', '9876500003', true, ${past}, ${past}),
+      (${fid('wCA4')}, ${storeId}, ${fid('wC4')}, 'W4', '4 Road', 'Pune', 'MH', '411001', '9876500004', true, ${past}, ${past}),
+      (${fid('wCA5')}, ${storeId}, ${fid('wC5')}, 'W5', '5 Road', 'Pune', 'MH', '411001', '9876500005', true, ${past}, ${past})`
+    // W1: 3000 never expiring, 2000 that expired yesterday (due: the next change writes its line),
+    // then 800 spent on order wO1. Balance 4200. W4: 1000 never + 500 expiring in 40 days.
+    await sql`insert into store_credit_account (id, store_id, customer_id, balance_paise, created_at, updated_at) values
+      (${fid('wA1')}, ${storeId}, ${fid('wC1')}, 4200, ${past}, ${past}),
+      (${fid('wA4')}, ${storeId}, ${fid('wC4')}, 1500, ${past}, ${past})`
+    await sql`insert into "order" (id, store_id, number, status, payment_status, is_test, subtotal_paise, total_paise, placed_at, customer_id, email, phone, imported_from) values
+      (${fid('wO1')}, ${storeId}, ${wn + 1}, 'open', 'paid', false, 4000, 4000, ${past}, ${fid('wC1')}, 'w1@parity.test', null, null),
+      (${fid('wO2')}, ${storeId}, ${wn + 2}, 'open', 'paid', false, 500, 500, ${past}, null, null, null, null),
+      (${fid('wO3')}, ${storeId}, ${wn + 3}, 'open', 'paid', false, 500, 500, ${past}, null, 'w-guest@parity.test', null, null),
+      (${fid('wO4')}, ${storeId}, ${wn + 4}, 'open', 'paid', false, 900, 900, ${past}, ${fid('wC2')}, null, null, 'shopify'),
+      (${fid('wO5')}, ${storeId}, ${wn + 5}, 'open', 'paid', false, 600, 600, ${past}, ${fid('wC4')}, 'w4@parity.test', null, null),
+      (${fid('wO6')}, ${storeId}, ${wn + 6}, 'open', 'paid', false, 700, 700, ${past}, ${fid('wC5')}, 'w5@parity.test', '9876500005', null),
+      (${fid('wO7')}, ${storeId}, ${wn + 7}, 'open', 'paid', false, 700, 700, ${longAgo}, ${fid('wC5')}, 'w5@parity.test', '9876500005', null)`
+    await sql`insert into store_credit_entry (id, store_id, customer_id, amount_paise, balance_after_paise, kind, reason, expires_at, order_id, created_at) values
+      (${lid(1)}, ${storeId}, ${fid('wC1')}, 3000, 3000, 'adjustment', 'Opening', null, null, ${past}),
+      (${lid(2)}, ${storeId}, ${fid('wC1')}, 2000, 5000, 'adjustment', 'Dated', ${new Date(runStart - 86_400_000)}, null, ${past}),
+      (${lid(3)}, ${storeId}, ${fid('wC1')}, -800, 4200, 'payment', 'Paid order', null, ${fid('wO1')}, ${past}),
+      (${lid(4)}, ${storeId}, ${fid('wC4')}, 1000, 1000, 'adjustment', 'Opening', null, null, ${past}),
+      (${lid(5)}, ${storeId}, ${fid('wC4')}, 500, 1500, 'adjustment', 'Dated', ${soon}, null, ${past})`
+    await sql`insert into gift_card (id, store_id, code_hash, code_cipher, last_characters, initial_value_paise, balance_paise, expires_on, disabled_at, customer_id, recipient_email, recipient_name, note, source, created_by, created_at, updated_at) values
+      (${fid('wG1')}, ${storeId}, 'pw-w-hash-1', null, 'WG01', 2000, 1500, null, null, ${fid('wC1')}, null, null, null, 'manual', 'staff@parity.test', ${past}, ${past}),
+      (${fid('wG2')}, ${storeId}, 'pw-w-hash-2', null, 'WG02', 700, 700, ${day(soon)}, null, ${fid('wC1')}, null, null, 'Store credit refund for order #12', 'manual', null, ${past}, ${past}),
+      (${fid('wG3')}, ${storeId}, 'pw-w-hash-3', null, 'WG03', 400, 400, null, null, null, 'w-new@parity.test', 'New', 'Store credit refund for order #13', 'manual', null, ${past}, ${past}),
+      (${fid('wG4')}, ${storeId}, 'pw-w-hash-4', null, 'WG04', 400, 400, null, ${past}, ${fid('wC1')}, null, null, null, 'manual', null, ${past}, ${past}),
+      (${fid('wG5')}, ${storeId}, 'pw-w-hash-5', null, 'WG05', 400, 400, '2020-01-01', null, ${fid('wC1')}, null, null, null, 'manual', null, ${past}, ${past}),
+      (${fid('wG6')}, ${storeId}, 'pw-w-hash-6', null, 'WG06', 20000000, 20000000, null, null, ${fid('wC1')}, null, null, null, 'manual', 'Shopify import', ${past}, ${past}),
+      (${fid('wG7')}, ${storeId}, 'pw-w-hash-7', null, 'WG07', 900, 900, null, null, ${fid('wC5')}, 'w5@parity.test', 'W5', null, 'manual', null, ${past}, ${past})`
+    await sql`insert into payment (id, store_id, order_id, provider, provider_ref, provider_payment_id, status, amount_paise) values
+      (${fid('wPcod')}, ${storeId}, ${fid('wO1')}, 'cod', 'pw-w-cod', null, 'captured', 1000),
+      (${fid('wPgc')}, ${storeId}, ${fid('wO1')}, 'gift_card', 'pw-w-gc', ${fid('wG1')}, 'captured', 500),
+      (${fid('wPsc')}, ${storeId}, ${fid('wO1')}, 'store_credit', 'pw-w-sc', null, 'captured', 800),
+      (${fid('wPman')}, ${storeId}, ${fid('wO1')}, 'manual', 'pw-w-man', null, 'captured', 700),
+      (${fid('wPfake')}, ${storeId}, ${fid('wO1')}, 'pwfake', 'pw-w-fake', 'pay_pw_fake', 'captured', 300),
+      (${fid('wPauth')}, ${storeId}, ${fid('wO1')}, 'pwfake', 'pw-w-auth', 'pay_pw_auth', 'authorized', 200),
+      (${fid('wPpend')}, ${storeId}, ${fid('wO1')}, 'cod', 'pw-w-pend', null, 'pending', 500),
+      (${fid('wPo2')}, ${storeId}, ${fid('wO2')}, 'cod', 'pw-w-o2', null, 'captured', 500),
+      (${fid('wPo3')}, ${storeId}, ${fid('wO3')}, 'cod', 'pw-w-o3', null, 'captured', 500),
+      (${fid('wPo4')}, ${storeId}, ${fid('wO4')}, 'cod', 'pw-w-o4', null, 'captured', 900)`
+    await sql`insert into address (id, store_id, name, line1, city, state_code, pincode, country, phone) values
+      (${fid('wAD6')}, ${storeId}, 'W5', '5 Road', 'Pune', 'MH', '411001', 'IN', '9876500005'),
+      (${fid('wAD7')}, ${storeId}, 'W5', '5 Old Road', 'Pune', 'MH', '411001', 'IN', '9876500005')`
+    await sql`update "order" set shipping_address_id = ${fid('wAD6')}, buyer_gstin = '27AAAAA0000A1Z5' where id = ${fid('wO6')}`
+    await sql`update "order" set shipping_address_id = ${fid('wAD7')}, buyer_gstin = '27AAAAA0000A1Z5' where id = ${fid('wO7')}`
+    await sql`insert into cart (id, store_id, email, created_at) values (${fid('wCART')}, ${storeId}, 'w5@parity.test', ${past})`
+    await sql`insert into order_note (id, store_id, order_id, body, author, created_at) values
+      (${fid('wON1')}, ${storeId}, ${fid('wO6')}, 'Email changed from a@b.c to w5@parity.test', 'staff@parity.test', ${past}),
+      (${fid('wON2')}, ${storeId}, ${fid('wO6')}, 'Packed', 'staff@parity.test', ${past})`
+    await sql`insert into marketing_consent_event (id, store_id, customer_id, channel, granted, source, created_at) values
+      (${fid('wME1')}, ${storeId}, ${fid('wC4')}, 'email', true, 'checkout', ${past})`
+  })
+  await fresh()
+  const custIds = ['wC1', 'wC2', 'wC3', 'wC4', 'wC5'].map(fid)
+  const cardIds = ['wG1', 'wG2', 'wG3', 'wG4', 'wG5', 'wG6', 'wG7'].map(fid)
+  const balances = async (sql: Sql) => {
+    const c = (await sql`select customer_id, balance_paise from store_credit_account where customer_id = any(${custIds}) order by customer_id`) as { customer_id: string; balance_paise: number }[]
+    const g = (await sql`select id, balance_paise, disabled_at is not null as off from gift_card where id = any(${cardIds}) or created_by = 'owner-parity' order by id`) as { id: string; balance_paise: number; off: boolean }[]
+    return JSON.stringify({ c, g })
+  }
+  /** `write`, then the balances of every fixture customer and card must agree on both copies. */
+  const mwrite = async (name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port') => {
+    const before = [await balances(oTs), await balances(oRs)]
+    await write(name, path, input, expect)
+    const after = [await balances(oTs), await balances(oRs)]
+    const same = before[0] === before[1] && after[0] === after[1]
+    if (!same) results.push({ name: `${name}: balances`, path, kind: 'port', answer: false, db: false, touched: [], ok: false, note: `before ts ${before[0]} rs ${before[1]}; after ts ${after[0]} rs ${after[1]}`.slice(0, 600) })
+    else if (before[0] !== after[0]) console.log(`  balances moved (${name}): ${before[0].slice(0, 200)} -> ${after[0].slice(0, 200)}`)
+  }
+  // Store credit.
+  await mwrite('storeCredit.adjust: add (expired credit leaves first)', 'storeCredit.adjust', { customerId: fid('wC1'), amountPaise: 1000, reason: '  Goodwill ' })
+  await mwrite('storeCredit.adjust: too low', 'storeCredit.adjust', { customerId: fid('wC1'), amountPaise: -99_999_999, reason: 'Remove' })
+  await mwrite('storeCredit.adjust: with an expiry day', 'storeCredit.adjust', { customerId: fid('wC2'), amountPaise: 2500, reason: 'Promo', expiresOn: day(soon) })
+  await mwrite('storeCredit.adjust: expiry in the past', 'storeCredit.adjust', { customerId: fid('wC2'), amountPaise: 100, reason: 'Late', expiresOn: '2020-01-01' })
+  await mwrite('storeCredit.adjust: removal with expiry', 'storeCredit.adjust', { customerId: fid('wC2'), amountPaise: -100, reason: 'No', expiresOn: day(soon) })
+  await mwrite('storeCredit.adjust: remove', 'storeCredit.adjust', { customerId: fid('wC2'), amountPaise: -500, reason: 'Used in store' })
+  await mwrite('storeCredit.adjust: above the most', 'storeCredit.adjust', { customerId: fid('wC2'), amountPaise: 19_999_000, reason: 'Too much' })
+  await mwrite('storeCredit.adjust: unknown customer', 'storeCredit.adjust', { customerId: NOPE2, amountPaise: 100, reason: 'X' })
+  await mwrite('storeCredit.adjust: zero (zod refine)', 'storeCredit.adjust', { customerId: fid('wC2'), amountPaise: 0, reason: 'X' }, 'fallback')
+  await mwrite('storeCredit.moveGiftCards: moved, disabled, expired, unknown, duplicate', 'storeCredit.moveGiftCards', { giftCardIds: [fid('wG2'), fid('wG4'), fid('wG5'), NOPE2, fid('wG2')] })
+  await mwrite('storeCredit.moveGiftCards: already moved', 'storeCredit.moveGiftCards', { giftCardIds: [fid('wG2')] })
+  await mwrite('storeCredit.moveGiftCards: over the most (refused, card kept)', 'storeCredit.moveGiftCards', { giftCardIds: [fid('wG6')] })
+  await mwrite('storeCredit.moveGiftCards: holder from email (hands back)', 'storeCredit.moveGiftCards', { giftCardIds: [fid('wG3')] }, 'fallback')
+  // Gift cards.
+  await mwrite('giftCards.issue: own code', 'giftCards.issue', { valuePaise: 2500, code: ' pw-w-code-01 ', customerId: fid('wC2'), recipientEmail: 'W2@Parity.Test', recipientName: ' W2 ', message: ' Enjoy ', note: '' })
+  await mwrite('giftCards.issue: code taken', 'giftCards.issue', { valuePaise: 100, code: 'PWWCODE01' })
+  await mwrite('giftCards.issue: short code', 'giftCards.issue', { valuePaise: 100, code: 'ab-12' })
+  await mwrite('giftCards.issue: over the most', 'giftCards.issue', { valuePaise: 30_000_000, code: 'PWWCODE02' })
+  await mwrite('giftCards.issue: expiry in the past', 'giftCards.issue', { valuePaise: 100, code: 'PWWCODE03', expiresOn: '2020-01-01' })
+  await mwrite('giftCards.issue: unknown customer', 'giftCards.issue', { valuePaise: 100, code: 'PWWCODE04', customerId: NOPE2 })
+  await mwrite('giftCards.update: fields', 'giftCards.update', { id: fid('wG1'), note: ' Kept ', usageLimit: 3, expiresOn: day(soon), recipientEmail: 'X@Parity.Test' })
+  await mwrite('giftCards.update: clear', 'giftCards.update', { id: fid('wG1'), note: null, usageLimit: null, expiresOn: null, customerId: null, recipientName: null })
+  await mwrite('giftCards.update: unknown', 'giftCards.update', { id: NOPE2, note: 'x' })
+  await mwrite('giftCards.update: unknown customer (TS 500)', 'giftCards.update', { id: fid('wG1'), customerId: NOPE2 }, 'fallback')
+  await mwrite('giftCards.setDisabled: off', 'giftCards.setDisabled', { id: fid('wG7'), disabled: true })
+  await mwrite('giftCards.setDisabled: on', 'giftCards.setDisabled', { id: fid('wG7'), disabled: false })
+  await mwrite('giftCards.setDisabled: unknown', 'giftCards.setDisabled', { id: NOPE2, disabled: true })
+  await mwrite('giftCards.adjust: add', 'giftCards.adjust', { id: fid('wG7'), amountPaise: 500, note: ' Top up ' })
+  await mwrite('giftCards.adjust: below zero', 'giftCards.adjust', { id: fid('wG7'), amountPaise: -100_000, note: 'Take' })
+  await mwrite('giftCards.adjust: unknown', 'giftCards.adjust', { id: NOPE2, amountPaise: 100, note: 'X' })
+  await mwrite('giftCards.adjust: zero (zod refine)', 'giftCards.adjust', { id: fid('wG7'), amountPaise: 0, note: 'X' }, 'fallback')
+  await mwrite('giftCards.createProduct', 'giftCards.createProduct', { title: ' Parity W Gift Card! ', denominationsPaise: [100000, 50000, 100000, 25050] })
+  await mwrite('giftCards.createProduct: same title again', 'giftCards.createProduct', { title: 'Parity W Gift Card!', denominationsPaise: [50000] })
+  await mwrite('giftCards.createProduct: over the most', 'giftCards.createProduct', { title: 'Big', denominationsPaise: [30_000_000] })
+  await mwrite('giftCards.saveSettings: 24 months', 'giftCards.saveSettings', { expiryMonths: 24 })
+  await mwrite('giftCards.saveSettings: never', 'giftCards.saveSettings', {})
+  // Refunds (no gateway) and capture refusals.
+  await mwrite('orders.refund: cash on delivery, part', 'orders.refund', { paymentId: fid('wPcod'), amountPaise: 400, method: 'cash', reason: ' Damaged ' })
+  await mwrite('orders.refund: more than is left', 'orders.refund', { paymentId: fid('wPcod'), amountPaise: 700 })
+  await mwrite('orders.refund: the rest (payment refunded)', 'orders.refund', { paymentId: fid('wPcod'), amountPaise: 600 })
+  await mwrite('orders.refund: gift card back onto its card', 'orders.refund', { paymentId: fid('wPgc'), amountPaise: 500, reason: 'Returned' })
+  await mwrite('orders.refund: spent store credit comes back', 'orders.refund', { paymentId: fid('wPsc'), amountPaise: 300 })
+  await mwrite('orders.refund: by hand to store credit with a day', 'orders.refund', { paymentId: fid('wPman'), amountPaise: 200, manual: true, method: 'store_credit', storeCreditExpiresOn: day(soon) })
+  await mwrite('orders.refund: by hand, UPI', 'orders.refund', { paymentId: fid('wPman'), amountPaise: 100, manual: true, method: 'upi' })
+  await mwrite('orders.refund: gateway (hands back; not installed on TS)', 'orders.refund', { paymentId: fid('wPfake'), amountPaise: 100 }, 'fallback')
+  await mwrite('orders.refund: gateway payment recorded by hand', 'orders.refund', { paymentId: fid('wPfake'), amountPaise: 100, manual: true, method: 'bank_transfer' })
+  await mwrite('orders.refund: not captured', 'orders.refund', { paymentId: fid('wPpend'), amountPaise: 100 })
+  await mwrite('orders.refund: unknown payment', 'orders.refund', { paymentId: NOPE2, amountPaise: 100 })
+  await mwrite('orders.refund: store credit, nobody to hold it', 'orders.refund', { paymentId: fid('wPo2'), amountPaise: 100, method: 'store_credit' })
+  await mwrite('orders.refund: store credit, guest email (hands back)', 'orders.refund', { paymentId: fid('wPo3'), amountPaise: 100, method: 'store_credit' }, 'fallback')
+  await mwrite('orders.refund: imported order', 'orders.refund', { paymentId: fid('wPo4'), amountPaise: 100 })
+  await mwrite('orders.refund: imported order, by hand', 'orders.refund', { paymentId: fid('wPo4'), amountPaise: 100, manual: true, method: 'cash' })
+  await mwrite('orders.capture: provider cannot capture', 'orders.capture', { paymentId: fid('wPauth') })
+  await mwrite('orders.capture: not authorised', 'orders.capture', { paymentId: fid('wPman') })
+  await mwrite('orders.capture: unknown', 'orders.capture', { paymentId: NOPE2 })
+  // Merge.
+  await mwrite('customers.merge: same customer', 'customers.merge', { keepId: fid('wC3'), mergeId: fid('wC3') })
+  await mwrite('customers.merge: unknown', 'customers.merge', { keepId: fid('wC3'), mergeId: NOPE2 })
+  await mwrite('customers.merge: credit, tags, note, address, order move', 'customers.merge', { keepId: fid('wC3'), mergeId: fid('wC4'), keep: { email: 'merged', name: 'kept' } })
+  await mwrite('customers.merge: already merged', 'customers.merge', { keepId: fid('wC3'), mergeId: fid('wC4') })
+  // Erasure.
+  await mwrite('customerPrivacy.anonymise: request (hands back)', 'customerPrivacy.anonymise', { customerId: fid('wC5'), dataRequestId: NOPE2 }, 'fallback')
+  await mwrite('customerPrivacy.anonymise', 'customerPrivacy.anonymise', { customerId: fid('wC5') })
+  await mwrite('customerPrivacy.anonymise: again', 'customerPrivacy.anonymise', { customerId: fid('wC5') })
+  await mwrite('customerPrivacy.anonymise: unknown', 'customerPrivacy.anonymise', { customerId: NOPE2 })
 }
 // PW_ONLY=settings9-stepup (kit 15 round 12, unswept when written): run it ALONE. STEP_UP_ENFORCE=1 on
 // both sides; the parity session never re-verified, so TS refuses sensitive calls (STEP_UP_REQUIRED)
