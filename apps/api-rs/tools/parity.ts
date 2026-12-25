@@ -3791,6 +3791,45 @@ extraSections.sweep = async (who, storeId, people) => {
         }
         seeded.set('gstInvoices.challans.plan:orderId', [...fo.map((x) => x.id as string), ...paidOrder.map((x) => x.id as string), ...draftOrder.map((x) => x.id as string), storeId])
       }
+      // Bulk round 4, 25 Dec (kit 15): shared-service reads.
+      {
+        const em = await owner`select email from customer where email is not null order by id limit 2`
+        const e1 = em[0]?.email ?? 'a@x.in'
+        const e2 = em[1]?.email ?? 'b@x.in'
+        sweepMore.set('loyalty.insights.previewImport', [
+          ['basic', { csv: `email,points\n${e1},10\n${e2.toUpperCase()},5\nnobody@parity.test,3\n` }],
+          ['quoted crlf bom', { csv: `\ufeff"Email","Points"\r\n"${e1}","7"\r\n\r\n  ${e2} , 0 \r\n` }],
+          ['errors', { csv: 'points,email\n5,\n-1,x@y.in\n1.5,z@y.in\nabc,w@y.in\n,v@y.in\n-0,u@y.in' }],
+          ['short row', { csv: 'email,name,points\nq@y.in,Q' }],
+          ['no columns', { csv: 'name,score\na,1' }],
+          ['empty', { csv: '' }],
+          ['exponent', { csv: 'email,points\nk@y.in,1e3' }],
+          ['dupes', { csv: `email,points\n${e1},1\n${e1},2` }],
+        ])
+        const qbp = await owner`select id from product where status = 'active' order by created_at limit 2`
+        const qbc = await owner`select collection_id as id from collection_product limit 1`
+        sweepMore.set('quantityBreaks.preview', [['all', { appliesTo: 'all' }], ['products', { appliesTo: 'products', appliesToIds: qbp.map((x) => x.id) }], ['collections', { appliesTo: 'collections', appliesToIds: qbc.map((x) => x.id) }], ['products none', { appliesTo: 'products' }], ['unknown product', { appliesTo: 'products', appliesToIds: [storeId] }]])
+        const np = await owner`select handle, status from product order by status, id limit 3`
+        const pg = await owner`select handle from page order by id limit 1`
+        const bl = await owner`select b.handle as blog, a.handle as post from article a join blog b on b.id = a.blog_id order by a.id limit 1`
+        const item = (id: string, type: string, value?: string, children?: unknown[]) => ({ id, title: ` Item ${id} `, type, ...(value === undefined ? {} : { value }), ...(children ? { children } : {}) })
+        sweepMore.set('navigation.checkLinks', [
+          ['mixed', { items: [
+            item('1', 'home'), item('2', 'product', np[0]?.handle ?? 'p'), item('3', 'product', 'no-such-product-zz'), item('4', 'product', np[2]?.handle ?? 'q'),
+            item('5', 'collection', 'no-such-collection'), item('6', 'url', '/collections/all'), item('7', 'url', '/products/no-such-product-zz?x=1', [item('7a', 'url', 'https://example.com'), item('7b', 'policy', 'refund-policy', [item('7c', 'page', pg[0]?.handle ?? 'about')])]),
+            item('8', 'blog', bl[0]?.blog ?? 'news'), item('9', 'article', `${bl[0]?.blog ?? 'news'}/${bl[0]?.post ?? 'post'}`), item('10', 'article', `${bl[0]?.blog ?? 'news'}/missing-post`), item('11', 'url', '/Pages//No-Such-Page/'), item('12', 'search'), item('13', 'collections'),
+          ] }],
+          ['empty', { items: [] }],
+          ['dupe ids', { items: [item('1', 'home'), item('1', 'search')] }],
+          ['too deep', { items: [item('1', 'home', undefined, [item('2', 'home', undefined, [item('3', 'home', undefined, [item('4', 'home')])])])] }],
+          ['bad policy', { items: [item('1', 'policy', 'made-up')] }],
+          ['script', { items: [item('1', 'url', 'javascript:alert(1)')] }],
+        ])
+        const [msg] = await owner`select id from inbox_message order by id desc limit 1`
+        sweepMore.set('inbox.sync', [['none', {}], ['null', { since: null }], ['latest', { since: msg?.id ?? null }], ['v4', { since: storeId }], ['old v7', { since: '01890000-0000-7000-8000-000000000000' }]])
+        const cats = await owner`select id from catalog order by id limit 3`
+        seeded.set('catalogs.exportPrices:id', [...cats.map((x) => x.id as string), storeId])
+      }
       const sup7 = await owner`select id from supplier where name = 'Parity Supply' limit 1`
       sweepMore.set('purchaseOrders.list', [
         ['draft', { status: 'draft' }], ['number', { search: 'PO 9901' }], ['hash number', { search: '#9903' }], ['name', { search: 'supply' }], ['po name', { search: 'restock' }],

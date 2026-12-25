@@ -1,6 +1,6 @@
 //! The procedures ported with the kit (bulk rounds): their guards and dispatch, kept apart from
 //! the hand-written list in mod.rs. Each area's procedures sit together.
-use super::{content, kit_batch2 as b2, kit_batch3 as b3, kit_batch4 as b4, kit_batch5 as b5, kit_batch6 as b6, kit_batch7 as b7, kit_batch8 as b8, kit_batch9 as b9, kit_batch10 as b10, kit_batch11 as b11, kit_batch12 as b12, kit_batch13 as b13, kit_batch14 as b14, landed_cost as lc, analytics_query as aq, In, Out, Spec, R};
+use super::{content, kit_batch2 as b2, kit_batch3 as b3, kit_batch4 as b4, kit_batch5 as b5, kit_batch6 as b6, kit_batch7 as b7, kit_batch8 as b8, kit_batch9 as b9, kit_batch10 as b10, kit_batch11 as b11, kit_batch12 as b12, kit_batch13 as b13, kit_batch14 as b14, kit_batch15 as b15, landed_cost as lc, analytics_query as aq, In, Out, Spec, R};
 use crate::rpc::V;
 use crate::Ctx;
 
@@ -259,6 +259,15 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("gstInvoices.challans.plan", read("orders.read")),
     ("cartUpsell.listSuggestions", read("discounts.read")),
     ("cartUpsell.getSuggestion", read("discounts.read")),
+    ("companyContracts.options", read("customers.read")),
+    ("companyContracts.draftTerms", read("drafts.write")),
+    ("companyContracts.preview", read("customers.read")),
+    ("loyalty.insights.previewImport", read("customers.read")),
+    ("loyalty.members.export", read("customers.read")),
+    ("quantityBreaks.preview", read("discounts.read")),
+    ("navigation.checkLinks", read("online_store.read")),
+    ("inbox.sync", read("inbox.read")),
+    ("catalogs.exportPrices", read("settings.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -504,6 +513,15 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "gstInvoices.challans.plan" => b14::challans_plan(ctx, i).await,
         "cartUpsell.listSuggestions" => b14::cart_list_suggestions(ctx, i).await,
         "cartUpsell.getSuggestion" => b14::cart_get_suggestion(ctx, i).await,
+        "companyContracts.options" => b15::contracts_options(ctx, i).await,
+        "companyContracts.draftTerms" => b15::contracts_draft_terms(ctx, i).await,
+        "companyContracts.preview" => b15::contracts_preview(ctx, i).await,
+        "loyalty.insights.previewImport" => b15::loyalty_preview_import(ctx, i).await,
+        "loyalty.members.export" => b15::loyalty_members_export(ctx, i).await,
+        "quantityBreaks.preview" => b15::qb_preview(ctx, i).await,
+        "navigation.checkLinks" => b15::nav_check_links(ctx, i).await,
+        "inbox.sync" => b15::inbox_sync(ctx, i).await,
+        "catalogs.exportPrices" => b15::catalog_export_prices(ctx, i).await,
         _ => return super::kit_routes_b::call(ctx, path, i).await,
     })
 }

@@ -547,6 +547,23 @@ Rust cannot copy that and stay a read, so each one stays on TS until its issue i
    settings), `purchaseDocuments.download` and `redirects.exportCsv` (they answer a File, which
    the Rust wire has no form for). Not ported from the GST builder: the tax columns, parties and
    totals (only PDFs and the LLM-backed preview print them).
+2h. Done 25 Dec (kit 15, `kit_batch15.rs`; sweep 109/109, parity DB the same): 9 shared-service
+   reads. `companyContracts.options`, `.draftTerms`, `.preview` (null / CONTRACTS_OFF while
+   contracts are off; on hands back), `loyalty.insights.previewImport` (parsePointsCsv with JS
+   Number() rules; non-ASCII files and hex/exponent spellings hand back), `loyalty.members.export`
+   (through the ported members list), `quantityBreaks.preview`, `navigation.checkLinks` (the
+   menu schema checked by hand: any input TS would refuse, escapes and full URLs hand back),
+   `inbox.sync`, `catalogs.exportPrices`. Left from the shared-service bucket, with why:
+   File answers (`gstInvoices.returns.gstr1Csv`, `.gstr1Json`, `themes.download`,
+   `companyContracts.pdf`); signed preview tokens from the settings secret (`themes.get`); the AI
+   token model (`cartUpsell.estimateSuggestions`); the storefront product cards
+   (`cartUpsell.previewProducts`); date inputs the zod copy cannot read yet
+   (`rollouts.checkConflicts`); not started for time: `aftercare.getClaimOrder` (warrantyState),
+   `gstInvoices.gstr1`, `gstInvoices.returns.summary`, `inbox.cards`, `metaAds.report`,
+   `purchaseDocuments.review`, `reviews.judgeme.preview`, `themes.checkNeeds`,
+   `themes.import.render` (Liquid), `themes.templates.loopValues`, `.sourceValues`. The rest of
+   the GST document (tax columns, parties, totals, words) is not ported: no read left outside
+   PDFs and LLM-guarded previews shows it, so a sweep could not check it.
 3. Done 25 Dec: simple writes (automatic-collection re-sync, handle change with redirects and
    menus, GSTIN check, consent writer), checked on two DB copies by `tools/write_parity.ts`.
 5. Tier 4 money writes: not started; shadow mode first (TS and Rust on fresh fixtures, rows compared).
