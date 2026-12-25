@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=apps (apps group 1), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -1566,7 +1566,8 @@ if (want('apps')) {
     await sql`insert into review_question (id, store_id, product_id, question, asker_email, status, answer, published_at, created_at, updated_at) values
       (${ap('Q1')}, ${storeId}, ${P1}, 'Does it glide?', null, 'pending', null, null, ${past}, ${past}),
       (${ap('Q2')}, ${storeId}, ${P1}, 'Size?', 'q@example.com', 'pending', 'Large', null, ${past}, ${past}),
-      (${ap('Q3')}, ${storeId}, ${P2}, 'Colour?', null, 'published', 'Black', ${past}, ${past}, ${past})`
+      (${ap('Q3')}, ${storeId}, ${P2}, 'Colour?', null, 'published', 'Black', ${past}, ${past}, ${past}),
+      (${ap('Q4')}, ${storeId}, ${P2}, 'Weight?', 'w@example.com', 'pending', '60 g', null, ${past}, ${past})`
     await sql`insert into warranty_rule (id, store_id, kind, brand, length, unit, created_at, updated_at) values (${ap('W1')}, ${storeId}, 'brand', 'Logitech', 1, 'years', ${past}, ${past})`
   })
   await fresh()
@@ -1614,7 +1615,8 @@ if (want('apps')) {
   await write('loyalty.settings.save: defaults', 'loyalty.settings.save', {})
   await write('loyalty.settings.save: 101 points (zod)', 'loyalty.settings.save', { pointsPer100: 101 }, 'fallback')
   if (CUST) {
-    await write('loyalty.setBirthday: full date', 'loyalty.setBirthday', { customerId: CUST, birthday: ' 1992-02-29 ' })
+    await write('loyalty.setBirthday: full date', 'loyalty.setBirthday', { customerId: CUST, birthday: '1992-02-29' })
+    await write('loyalty.setBirthday: 11 characters (zod)', 'loyalty.setBirthday', { customerId: CUST, birthday: ' 1992-02-29' }, 'fallback')
     await write('loyalty.setBirthday: clear', 'loyalty.setBirthday', { customerId: CUST, birthday: null })
     await write('loyalty.setBirthday: 31 April', 'loyalty.setBirthday', { customerId: CUST, birthday: '04-31' })
     await write('loyalty.setBirthday: MM-DD', 'loyalty.setBirthday', { customerId: CUST, birthday: '12-25' })
@@ -1641,7 +1643,9 @@ if (want('apps')) {
   await write('reviews.questions.answer: unknown', 'reviews.questions.answer', { id: NOPE2, answer: 'x', publish: false })
   await write('reviews.questions.setStatus: hide', 'reviews.questions.setStatus', { ids: [ap('Q2'), ap('Q3')], status: 'hidden' })
   await write('reviews.questions.setStatus: publish (no answer skipped)', 'reviews.questions.setStatus', { ids: [ap('Q1'), ap('Q3')], status: 'published' })
-  await write('reviews.questions.setStatus: publish emails', 'reviews.questions.setStatus', { ids: [ap('Q2')], status: 'published' }, 'fallback')
+  // Q2 went live through the TS replay of the hand-back above, so it no longer emails.
+  await write('reviews.questions.setStatus: publish, already live once', 'reviews.questions.setStatus', { ids: [ap('Q2')], status: 'published' })
+  await write('reviews.questions.setStatus: publish emails', 'reviews.questions.setStatus', { ids: [ap('Q4')], status: 'published' }, 'fallback')
   await write('reviews.settings.save', 'reviews.settings.save', {})
   await write('reviews.settings.save: two fields', 'reviews.settings.save', { maxPerDay: 5, holdPhotos: false })
   await write('reviews.settings.save: 0 a day (zod)', 'reviews.settings.save', { maxPerDay: 0 }, 'fallback')

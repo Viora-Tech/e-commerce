@@ -543,6 +543,40 @@ change. `purchaseOrders.soldLines` is a read and stays with the reads.
 
 Sweep `tools/parity_writes.ts`: the section `catalog9` (fixture keys start with `k`).
 
+## Writes, apps group 1: Cart drawer, Affiliates, Loyalty, Reviews, Quantity breaks, Aftercare (25 Dec)
+
+`src/procs/kit_writes_apps1.rs`; guards in `kit_routes_writes.rs`. Ported (27), none of them
+sends a message, calls anyone or makes a coupon:
+- `cartUpsell.saveStickyCart`, `saveDrawerColours`, `saveSuggestionSettings`, `saveCombinations`
+  (`saveCartUpsellSettings` under the apps lock; combinations also written onto every app
+  discount), `renameCart`, `setTraffic`, `endTest` (not keeping B), `setDiscountLive`,
+  `keepApprovedSuggestion`, `saveNeverSuggest`.
+- `affiliates.settings.save`, `programs.restore`, `setStatus` (suspend), `creatives.save`,
+  `creatives.archive`.
+- `loyalty.settings.save` (with `syncV1RuleNumbers`), `loyalty.setBirthday`.
+- `reviews.setStatus`, `setFeatured`, `reply`, `refreshSummary` (`markSummariesStale`),
+  `questions.answer`, `questions.setStatus`, `settings.save`.
+- `quantityBreaks.saveSettings`; `aftercare.blockClaims`, `aftercare.saveWarrantyRule`.
+
+Hand-backs kept on purpose: rejecting an affiliate, a first review reply to a customer with an
+email, a question's first publish with an asker email (each queues an emailing outbox event);
+publishing reviews while photo rewards are on (reward codes); `endTest` keeping B while a test
+runs (config merge); a creative with an unknown picture or program (TS foreign-key 500); a
+non-ASCII warranty brand; uppercase uuids; every Zod refusal. Not ported: deletes, drawer
+publish/unpublish/saveDraft/carts that write discounts, `saveDiscount`, suggestion approvals and
+AI runs, affiliate programs/coupons/payouts/commissions, loyalty points/redemptions/imports,
+`reviews.ask*`/`judgeme`, quantity-break deals and tests, every aftercare claim step.
+
+Zod programs: `in_cu_colours` written by hand (Hex as trim + ASCII regex + lower);
+`cart_upsell_settings` from a copy of core's private `CartUpsellSettingsSchema` without
+`colours`; `in_ac_warranty_rule` is the schema's object without its two refines (Rust checks
+them).
+
+Sweep `tools/parity_writes.ts` section `apps` (89 cases, 20 expected hand-backs): the
+coordinator's full sweep with this code had 2 misses, both harness inputs (a 12-character
+birthday Zod refuses; a question the TS replay had already published), fixed; the `apps`
+section has not been re-run since (build lock held).
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up
