@@ -662,6 +662,21 @@ Rust cannot copy that and stay a read, so each one stays on TS until its issue i
    parity DB has no documents; `themes.checkNeeds` reads Liquid section schemas, theme
    imports and media; `themes.templates.sourceValues` needs metafields, metaobject entries and
    the product taxonomy.
+2j. Done 25 Dec (kit 15 round 3; sweep 32/32, parity DB the same): `gstInvoices.returns.summary`
+   (new `gst_returns.rs`: the GSTR-1 tables, their totals, Table 13, the GSTR-3B outward tables
+   with state names and the return checks, all in integer paise from the stored snapshots;
+   fixtures in Feb 2027 cover B2B, B2CL, B2CS, both export kinds, nil, composition, cancelled
+   before and after filing, B2B/B2CL/export/B2CS/orphan credit notes, a bad GSTIN, number and
+   rate, and an outside-Koomerce series). It hands back on an unreadable snapshot, two documents
+   at one date and number, a credit note whose invoice TS picks by row order, a non-ASCII GSTIN
+   and a store with no saved invoice settings. `themes.templates.sourceValues` (product,
+   collection and shop fields; metafields, the shop logo, taxonomy names, storefront metaobject
+   entries and position ties hand back). Left: `themes.checkNeeds` (Liquid section schemas,
+   template bindings, theme imports, the app catalogue: its own round); the GST document parts
+   (tax columns, parties, amount in words) serve the invoice writes and PDFs, none of the
+   reads left, so they wait for the write rounds; `gstInvoices.gstr1` and
+   `returns.gstr1Json`/`gstr1Csv`/`gstr3b` are files (zip, JSON, CSV) and stay on TS for now,
+   though `gst_returns.rs` already computes their numbers.
 3. Done 25 Dec: simple writes (automatic-collection re-sync, handle change with redirects and
    menus, GSTIN check, consent writer), checked on two DB copies by `tools/write_parity.ts`.
 5. Tier 4 money writes: not started; shadow mode first (TS and Rust on fresh fixtures, rows compared).

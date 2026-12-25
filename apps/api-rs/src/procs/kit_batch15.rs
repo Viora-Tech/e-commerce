@@ -1372,3 +1372,225 @@ async fn loop_collection_rows(ctx: &Ctx<'_>, handle: &str, limit: i64) -> R<Vec<
     }
     Ok(out)
 }
+
+// ---- Online store › Customize › connected settings (core dynamic-sources/service.ts) ------------
+
+const PRODUCT_SOURCE_FIELDS: [(&str, &str); 12] = [
+    ("title", "single_line_text"),
+    ("price", "money"),
+    ("compare_at_price", "money"),
+    ("vendor", "single_line_text"),
+    ("type", "single_line_text"),
+    ("category", "single_line_text"),
+    ("description", "rich_text"),
+    ("featured_image", "file"),
+    ("images.1", "file"),
+    ("images.2", "file"),
+    ("images.3", "file"),
+    ("url", "url"),
+];
+const COLLECTION_SOURCE_FIELDS: [(&str, &str); 4] = [("title", "single_line_text"), ("description", "rich_text"), ("image", "file"), ("url", "url")];
+const SHOP_SOURCE_FIELDS: [(&str, &str); 5] = [("name", "single_line_text"), ("logo", "file"), ("email", "single_line_text"), ("phone", "single_line_text"), ("address", "multi_line_text")];
+
+enum SourcePath {
+    Fixed(&'static str, &'static str, &'static str),
+    Metafield(&'static str),
+    Metaobject(String),
+}
+
+/// `parseSourcePath`: (scope, field, type) for fixed fields.
+fn parse_source_path(path: &str) -> Option<SourcePath> {
+    if path.encode_utf16().count() > 300 {
+        return None;
+    }
+    let key = regex::Regex::new(r"^[a-z][a-z0-9_]{0,63}$").expect("key");
+    let handle = regex::Regex::new(r"^[a-z0-9][a-z0-9-]{0,199}$").expect("handle");
+    let parts: Vec<&str> = path.split('.').collect();
+    let (head, rest) = parts.split_first()?;
+    let find = |table: &[(&'static str, &'static str)], f: &str| table.iter().find(|x| x.0 == f).copied();
+    match *head {
+        "product" | "collection" => {
+            let scope: &'static str = if *head == "product" { "product" } else { "collection" };
+            if rest.first() == Some(&"metafields") {
+                return (rest.len() == 3 && key.is_match(rest[1]) && key.is_match(rest[2])).then_some(SourcePath::Metafield(scope));
+            }
+            let field = rest.join(".");
+            let table: &[(&'static str, &'static str)] = if scope == "product" { &PRODUCT_SOURCE_FIELDS } else { &COLLECTION_SOURCE_FIELDS };
+            find(table, &field).map(|(f, t)| SourcePath::Fixed(scope, f, t))
+        }
+        "shop" => find(&SHOP_SOURCE_FIELDS, &rest.join(".")).map(|(f, t)| SourcePath::Fixed("shop", f, t)),
+        "metaobjects" => (rest.len() == 3 && key.is_match(rest[0]) && handle.is_match(rest[1]) && key.is_match(rest[2])).then(|| SourcePath::Metaobject(rest[0].to_string())),
+        _ => None,
+    }
+}
+
+/// `addressText`.
+fn address_text(raw: &Value) -> Option<String> {
+    let line = |keys: &[&str]| keys.iter().filter_map(|k| raw.get(*k).and_then(Value::as_str)).filter(|s| !super::input::js_trim(s).is_empty()).collect::<Vec<_>>().join(", ");
+    let lines: Vec<String> = [line(&["line1"]), line(&["line2"]), line(&["city", "state", "pincode"])].into_iter().filter(|l| !l.is_empty()).collect();
+    (!lines.is_empty()).then(|| lines.join("\n"))
+}
+
+/// `themes.templates.sourceValues`.
+pub async fn theme_source_values(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_theme_source_values"), &i)?;
+    let sid = ctx.scope.member.store_id;
+    let uuid_of = |k: &str| -> R<Option<uuid::Uuid>> {
+        match input.get(k) {
+            Some(Value::String(s)) if !s.is_empty() => Ok(Some(s.parse().map_err(|_| hand_back(k.to_string()))?)),
+            _ => Ok(None),
+        }
+    };
+    let product_id = uuid_of("productId")?;
+    let collection_id = uuid_of("collectionId")?;
+    let paths: Vec<String> = input["paths"].as_array().into_iter().flatten().filter_map(|p| p.as_str().map(String::from)).collect();
+    let parsed: Vec<(String, SourcePath)> = paths.iter().filter_map(|p| parse_source_path(p).map(|x| (p.clone(), x))).collect();
+    let mut values = serde_json::Map::new();
+    if parsed.is_empty() {
+        return Ok(V::J(Value::Object(values)));
+    }
+    let fixed = |scope: &str| -> Vec<(&String, &'static str, &'static str)> {
+        parsed.iter().filter_map(|(p, x)| match x { SourcePath::Fixed(s, f, t) if *s == scope => Some((p, *f, *t)), _ => None }).collect()
+    };
+    let wants_meta = |scope: &str| parsed.iter().any(|(_, x)| matches!(x, SourcePath::Metafield(s) if *s == scope));
+    let set = |values: &mut serde_json::Map<String, Value>, list: &[(&String, &'static str, &'static str)], loaded: &serde_json::Map<String, Value>| {
+        for (path, field, ty) in list {
+            if let Some(v) = loaded.get(*field) {
+                values.insert((*path).clone(), json!({ "type": ty, "value": v }));
+            }
+        }
+    };
+    let product_fields = fixed("product");
+    if let Some(pid) = product_id {
+        if wants_meta("product") {
+            return Err(hand_back("product metafields (typed values in TS)"));
+        }
+        if !product_fields.is_empty() {
+            let asked = |f: &str| product_fields.iter().any(|x| x.1 == f);
+            let mut out = serde_json::Map::new();
+            if let Some(r) = query_opt_c(
+                ctx,
+                r#"select "title", "vendor", "product_type", "description", "handle", "category_id", "sale_starts_at", "sale_ends_at" from "product" where ("product"."id" = $1 and "product"."store_id" = $2)"#,
+                &[&pid, &sid],
+            )
+            .await?
+            {
+                let title: String = r.get(0);
+                out.insert("title".into(), json!(title));
+                out.insert("vendor".into(), json!(r.get::<_, Option<String>>(1)));
+                out.insert("type".into(), json!(r.get::<_, Option<String>>(2)));
+                out.insert("description".into(), r.get::<_, Option<Value>>(3).unwrap_or(Value::Null));
+                out.insert("url".into(), json!(format!("/products/{}", r.get::<_, String>(4))));
+                if asked("category") {
+                    if r.get::<_, Option<String>>(5).is_some_and(|c| !c.is_empty()) {
+                        return Err(hand_back("a product category (taxonomy names in TS)"));
+                    }
+                    out.insert("category".into(), Value::Null);
+                }
+                if asked("price") || asked("compare_at_price") {
+                    let vs = query_c(
+                        ctx,
+                        r#"select "price_paise", "mrp_paise", "position" from "variant" where ("variant"."product_id" = $1 and "variant"."archived_at" is null and "variant"."hidden_on_store" = false) order by "variant"."position" asc"#,
+                        &[&pid],
+                    )
+                    .await?;
+                    let mut best: Option<(i32, Option<i32>, i32)> = None;
+                    for v in &vs {
+                        let Some(p) = v.get::<_, Option<i32>>(0) else { continue };
+                        let pos: i32 = v.get(2);
+                        let mrp: Option<i32> = v.get(1);
+                        match best {
+                            Some(b) if b.0 == p && b.2 == pos && b.1 != mrp => return Err(hand_back("two cheapest variants at one position")),
+                            Some(b) if p >= b.0 => {}
+                            _ => best = Some((p, mrp, pos)),
+                        }
+                    }
+                    let now = chrono::Utc::now().timestamp_millis();
+                    let starts: Option<chrono::DateTime<chrono::Utc>> = r.get(6);
+                    let ends: Option<chrono::DateTime<chrono::Utc>> = r.get(7);
+                    let on_sale = starts.is_none_or(|s| s.timestamp_millis() <= now) && ends.is_none_or(|e| e.timestamp_millis() > now);
+                    out.insert("price".into(), best.map(|b| json!(b.0)).unwrap_or(Value::Null));
+                    let compare = best.and_then(|b| b.1.filter(|m| *m != 0 && *m > b.0 && on_sale));
+                    out.insert("compare_at_price".into(), compare.map(|m| json!(m)).unwrap_or(Value::Null));
+                }
+                if product_fields.iter().any(|x| x.1 == "featured_image" || x.1.starts_with("images.")) {
+                    let imgs = query_c(
+                        ctx,
+                        r#"select "media"."url", "media"."alt", "product_media"."position" from "product_media" inner join "media" on "media"."id" = "product_media"."media_id" where "product_media"."product_id" = $1 order by "product_media"."position" asc"#,
+                        &[&pid],
+                    )
+                    .await?;
+                    for w in imgs.iter().take(5).collect::<Vec<_>>().windows(2) {
+                        if w[0].get::<_, i32>(2) == w[1].get::<_, i32>(2) && (w[0].get::<_, String>(0), w[0].get::<_, Option<String>>(1)) != (w[1].get::<_, String>(0), w[1].get::<_, Option<String>>(1)) {
+                            return Err(hand_back("two pictures at one position"));
+                        }
+                    }
+                    let image = |k: usize| imgs.get(k).map(|m| json!({ "url": m.get::<_, String>(0), "alt": m.get::<_, Option<String>>(1).unwrap_or_else(|| title.clone()) })).unwrap_or(Value::Null);
+                    out.insert("featured_image".into(), image(0));
+                    for k in 1..=3 {
+                        out.insert(format!("images.{k}"), image(k));
+                    }
+                }
+            }
+            set(&mut values, &product_fields, &out);
+        }
+    }
+    let collection_fields = fixed("collection");
+    if let Some(cid) = collection_id {
+        if !collection_fields.is_empty() {
+            let mut out = serde_json::Map::new();
+            if let Some(r) = query_opt_c(
+                ctx,
+                r#"select "collection"."handle", "collection"."title", "collection"."description", "media"."url", "media"."alt" from "collection" left join "media" on "media"."id" = "collection"."image_media_id" where ("collection"."id" = $1 and "collection"."store_id" = $2)"#,
+                &[&cid, &sid],
+            )
+            .await?
+            {
+                let title: String = r.get(1);
+                out.insert("title".into(), json!(title));
+                out.insert("description".into(), r.get::<_, Option<Value>>(2).unwrap_or(Value::Null));
+                out.insert("url".into(), json!(format!("/collections/{}", r.get::<_, String>(0))));
+                let url: Option<String> = r.get(3);
+                out.insert(
+                    "image".into(),
+                    url.filter(|u| !u.is_empty()).map(|u| json!({ "url": u, "alt": r.get::<_, Option<String>>(4).unwrap_or_else(|| title.clone()) })).unwrap_or(Value::Null),
+                );
+            }
+            set(&mut values, &collection_fields, &out);
+        }
+        if wants_meta("collection") {
+            return Err(hand_back("collection metafields (typed values in TS)"));
+        }
+    }
+    let shop_fields = fixed("shop");
+    if !shop_fields.is_empty() {
+        if shop_fields.iter().any(|x| x.1 == "logo") {
+            return Err(hand_back("the shop logo (live theme settings in TS)"));
+        }
+        let mut out = serde_json::Map::new();
+        if let Some(r) = query_opt_c(ctx, r#"select "name", "contact_email", "contact_phone", "address" from "store" where "store"."id" = $1"#, &[&sid]).await? {
+            out.insert("name".into(), json!(r.get::<_, String>(0)));
+            out.insert("email".into(), json!(r.get::<_, Option<String>>(1)));
+            out.insert("phone".into(), json!(r.get::<_, Option<String>>(2)));
+            out.insert("address".into(), json!(address_text(&r.get::<_, Option<Value>>(3).unwrap_or(Value::Null))));
+        }
+        set(&mut values, &shop_fields, &out);
+    }
+    let types: Vec<String> = {
+        let mut t: Vec<String> = vec![];
+        for (_, x) in &parsed {
+            if let SourcePath::Metaobject(ty) = x {
+                if !t.contains(ty) {
+                    t.push(ty.clone());
+                }
+            }
+        }
+        t
+    };
+    if !types.is_empty()
+        && !query_c(ctx, r#"select "type" from "metaobject_definition" where ("metaobject_definition"."type" = any($1) and "metaobject_definition"."storefront_access" = true)"#, &[&types]).await?.is_empty()
+    {
+        return Err(hand_back("metaobject fields (entries resolve in TS)"));
+    }
+    Ok(V::J(Value::Object(values)))
+}

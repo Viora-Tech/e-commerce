@@ -102,6 +102,8 @@ export const PORTED: Record<string, { tables: string; effects: string; parity: s
   'aftercare.getClaimOrder': P('order, customer, address, return_request, return_request_line, shipment, warranty_rule, order_line, variant, media, product_media, product, collection_product, store', R, 'kit 15: sweep (store time zones other than India/UTC hand back)'),
   'rollouts.checkConflicts': P('rollout, rollout_change, theme, discount, catalog', R, 'kit 15: sweep (local or legacy date text, catalog price changes, clashes with two rollouts hand back)'),
   'themes.templates.loopValues': P('collection, collection_product, product, variant, product_media, media, metaobject_definition', R, 'kit 15: sweep (storefront-visible content-type loops hand back)'),
+  'gstInvoices.returns.summary': P('invoice, invoice_period, invoice_settings, gst_registration, business, store, order', R, 'kit 15: sweep (unreadable snapshots, date+number ties, a credit note with two possible invoices hand back)'),
+  'themes.templates.sourceValues': P('product, variant, product_media, media, collection, store, metaobject_definition', R, 'kit 15: sweep (metafields, the shop logo, taxonomy names, storefront metaobjects and position ties hand back)'),
   'orders.estimateDraftGst': P('order, order_line, variant, product, store', R, 'batch B (kit_routes_b.rs): sweep'),
   'products.generateHandle': P('product', R, 'batch B: sweep'),
   'returns.forOrder': P('return_request, order, order_line', R, 'batch B: sweep'),

@@ -477,7 +477,7 @@ async fn invoice_settings(ctx: &Ctx<'_>) -> R<Value> {
 }
 
 /// `Gst` input (`z.uuid().nullable().optional()` in an optional object): None = undefined.
-fn gst_input(i: &In) -> R<Option<Option<String>>> {
+pub(super) fn gst_input(i: &In) -> R<Option<Option<String>>> {
     match i.raw() {
         Value::Null => return Ok(None),
         Value::Object(_) => {}
@@ -491,7 +491,7 @@ fn gst_input(i: &In) -> R<Option<Option<String>>> {
 }
 
 /// `gstScope` (`registrationScope`): the picked GSTIN or NOT_FOUND; the default when none picked.
-async fn gst_scope(ctx: &Ctx<'_>, picked: &Option<Option<String>>) -> R<Option<uuid::Uuid>> {
+pub(super) async fn gst_scope(ctx: &Ctx<'_>, picked: &Option<Option<String>>) -> R<Option<uuid::Uuid>> {
     match picked {
         Some(None) => Ok(None),
         Some(Some(g)) => {

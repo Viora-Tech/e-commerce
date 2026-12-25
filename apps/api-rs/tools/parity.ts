@@ -3889,6 +3889,98 @@ extraSections.sweep = async (who, storeId, people) => {
           ['none', { loops: [] }],
         ])
       }
+      // Bulk round 6, 25 Dec (kit 15c): GST return fixtures in February 2027.
+      {
+        const [base] = await owner`select * from invoice where kind = 'tax_invoice' order by invoice_date, seq limit 1`
+        const free = await owner`select id from "order" o where not exists (select 1 from invoice i where i.order_id = o.id) order by id limit 9`
+        if (base && free.length >= 9) {
+          const snap0 = base.snapshot as Record<string, unknown>
+          const MH = { code: 'MH', gstCode: '27', name: 'Maharashtra' }
+          const tax = (rate: number, taxable: number, inter: boolean) => ({ ratePercent: rate, taxablePaise: taxable, cgstPaise: inter ? 0 : Math.round((taxable * rate) / 200), sgstPaise: inter ? 0 : Math.round((taxable * rate) / 200), igstPaise: inter ? Math.round((taxable * rate) / 100) : 0 })
+          const line = (hsn: string, qty: number, t: ReturnType<typeof tax>, charge = false) => ({ description: `Parity ${hsn}`, sku: null, hsn, quantity: qty, unit: 'NOS', unitPricePaise: t.taxablePaise, grossPaise: t.taxablePaise, discountPaise: 0, taxablePaise: t.taxablePaise, ratePercent: t.ratePercent, cgstPaise: t.cgstPaise, sgstPaise: t.sgstPaise, igstPaise: t.igstPaise, totalPaise: t.taxablePaise + t.cgstPaise + t.sgstPaise + t.igstPaise, charge })
+          const doc = (number: string, o: { gstin?: string | null; pos?: unknown; inter: boolean; rows: ReturnType<typeof tax>[]; lines: unknown[]; total: number; exp?: unknown; composition?: boolean; original?: string; kind?: string }) => ({
+            ...snap0,
+            kind: o.kind ?? 'tax_invoice',
+            number,
+            buyer: { ...(snap0.buyer as object), gstin: o.gstin ?? null },
+            placeOfSupply: o.pos ?? null,
+            interState: o.inter,
+            taxSummary: o.rows,
+            hsnSummary: [],
+            lines: o.lines,
+            totals: { ...(snap0.totals as object), totalPaise: o.total },
+            exportSupply: o.exp ?? null,
+            composition: o.composition ?? false,
+            original: o.original ? { number: o.original, issuedAt: '2027-02-05T10:00:00.000Z' } : null,
+          })
+          const when = (d: number) => new Date(Date.UTC(2027, 1, d, 6, 0, 0))
+          const added: string[] = []
+          const put = async (x: Record<string, unknown>) => {
+            const id = crypto.randomUUID()
+            added.push(id)
+            await owner`insert into invoice ${owner({ ...base, id, refund_id: null, fulfillment_order_id: null, fy_start_year: 2026, status: 'issued', series_id: 'inv', source: 'koomerce', cancelled_at: null, pdf_key: null, ...x } as never)}`
+          }
+          const t18 = tax(18, 100000, false)
+          const exp = (mode: string) => ({ mode, country: 'US', countryName: 'United States', lutNumber: mode === 'lut' ? 'AD27LUT1' : null, endorsement: 'x', portCode: 'INBOM4', shippingBillNumber: '1234567', shippingBillDate: '2027-02-10', currency: null, exchangeRate: null })
+          const OUT = { code: 'OT', gstCode: '96', name: 'Outside India' }
+          const A = doc('FX/0001', { gstin: '27AAPFU0939F1ZV', pos: MH, inter: false, rows: [t18, tax(0, 5000, false)], lines: [line('8471', 2, t18), line('9965', 1, tax(18, 2000, false), true), line('4901', 1, tax(0, 5000, false))], total: 123000 })
+          await put({ order_id: free[0].id, number: 'FX/0001', seq: 101, invoice_date: when(5), snapshot: A })
+          await put({ order_id: free[1].id, number: 'FX#0002', seq: 102, invoice_date: when(6), snapshot: doc('FX#0002', { gstin: '27aapfu0939f1zx', pos: MH, inter: false, rows: [tax(13, 40000, false)], lines: [line('12', 1, tax(13, 40000, false))], total: 45200 }) })
+          const big = tax(18, 12711864, true)
+          await put({ order_id: free[2].id, number: 'FX/0003', seq: 103, invoice_date: when(7), snapshot: doc('FX/0003', { pos: { code: 'KA', gstCode: '29', name: 'Karnataka' }, inter: true, rows: [big], lines: [line('8471', 1, big)], total: 15000000 }) })
+          const small = tax(18, 42373, true)
+          await put({ order_id: free[3].id, number: 'FX/0004', seq: 104, invoice_date: when(8), snapshot: doc('FX/0004', { pos: { code: 'GJ', gstCode: '24', name: 'Gujarat' }, inter: true, rows: [small, tax(5, 1000, true)], lines: [line('8471', 1, small), line('6109', 3, tax(5, 1000, true))], total: 51000 }) })
+          const ex = tax(18, 300000, true)
+          await put({ order_id: free[4].id, number: 'FX/0005', seq: 105, invoice_date: when(9), supply_type: 'export_igst', snapshot: doc('FX/0005', { pos: OUT, inter: true, rows: [ex], lines: [line('8471', 4, ex)], total: 354000, exp: exp('igst') }) })
+          await put({ order_id: free[5].id, number: 'FX/0006', seq: 106, invoice_date: when(10), supply_type: 'export_lut', snapshot: doc('FX/0006', { pos: OUT, inter: true, rows: [tax(0, 250000, true)], lines: [line('8471', 2, tax(0, 250000, true))], total: 250000, exp: exp('lut') }) })
+          await put({ order_id: free[6].id, number: 'FX/0007', seq: 107, invoice_date: when(11), snapshot: doc('FX/0007', { pos: MH, inter: false, rows: [tax(0, 7000, false)], lines: [line('4901', 7, tax(0, 7000, false))], total: 7000, composition: true }) })
+          await put({ order_id: free[0].id, number: 'FX/0008', seq: 108, invoice_date: when(12), status: 'cancelled', cancelled_at: when(20), snapshot: doc('FX/0008', { pos: MH, inter: false, rows: [t18], lines: [line('8471', 1, t18)], total: 118000 }) })
+          await put({ order_id: free[1].id, number: 'FX/0009', seq: 109, invoice_date: when(13), status: 'cancelled', cancelled_at: when(13), snapshot: doc('FX/0009', { pos: MH, inter: false, rows: [t18], lines: [line('8471', 1, t18)], total: 118000 }) })
+          const cn = (n: string, seq: number, order: unknown, d: number, o: Parameters<typeof doc>[1]) => put({ kind: 'credit_note', series_id: 'cn', order_id: order, number: n, seq, invoice_date: when(d), snapshot: doc(n, { ...o, kind: 'credit_note' }) })
+          const c1 = tax(18, 50000, false)
+          await cn('FXC/0001', 201, free[0].id, 14, { gstin: '27AAPFU0939F1ZV', pos: MH, inter: false, rows: [c1], lines: [line('8471', 3, c1)], total: 59000, original: 'FX/0001' })
+          const c2 = tax(18, 1000000, true)
+          await cn('FXC/0002', 202, free[2].id, 15, { pos: { code: 'KA', gstCode: '29', name: 'Karnataka' }, inter: true, rows: [c2], lines: [line('8471', 1, c2)], total: 1180000, original: 'FX/0003' })
+          const c3 = tax(18, 100000, true)
+          await cn('FXC/0003', 203, free[4].id, 16, { pos: OUT, inter: true, rows: [c3], lines: [line('8471', 1, c3)], total: 118000 })
+          const c4 = tax(18, 80000, true)
+          await cn('FXC/0004', 204, free[3].id, 17, { pos: { code: 'GJ', gstCode: '24', name: 'Gujarat' }, inter: true, rows: [c4, tax(0, 300, true)], lines: [line('8471', 2, c4)], total: 94400 })
+          await cn('FXC/0005', 205, free[7].id, 18, { pos: MH, inter: false, rows: [c1], lines: [line('8471', 1, c1)], total: 59000 })
+          await put({ kind: 'receipt_voucher', source: 'external', series_id: null, order_id: free[8].id, number: 'EXT-0042', seq: 1, invoice_date: when(19), snapshot: doc('EXT-0042', { pos: MH, inter: false, rows: [], lines: [], total: 0, kind: 'receipt_voucher' }) })
+          const pid = crypto.randomUUID()
+          await owner`insert into invoice_period ${owner({ id: pid, store_id: storeId, period: '2027-02', gstr1_filed_at: when(15) } as never)}`
+          cleanup.push(async () => {
+            await owner`delete from invoice_period where id = ${pid}`
+            await owner`delete from invoice where id in ${owner(added)}`
+          })
+        }
+        sweepMore.set('gstInvoices.returns.summary', [
+          ['feb 2027', { period: '2027-02' }],
+          ['feb 2027 no gst', { period: '2027-02', gstRegistrationId: null }],
+          ['dec 2026', { period: '2026-12' }],
+          ['nov 2026 empty', { period: '2026-11' }],
+          ['unknown gst', { period: '2027-02', gstRegistrationId: storeId }],
+          ['bad period', { period: '2027-13' }],
+        ])
+      }
+      // Bulk round 6 (kit 15c): connected setting values for the Customize preview.
+      {
+        const [withImages] = await owner`select p.id from product p where p.store_id = ${storeId} and exists (select 1 from product_media pm where pm.product_id = p.id) and (p.category_id is null or p.category_id = '') order by p.id limit 1`
+        const [anyProduct] = await owner`select id from product where store_id = ${storeId} order by id desc limit 1`
+        const [coll] = await owner`select id from collection where store_id = ${storeId} order by id limit 1`
+        const fixed = ['product.title', 'product.price', 'product.compare_at_price', 'product.vendor', 'product.type', 'product.description', 'product.featured_image', 'product.images.1', 'product.images.3', 'product.url', 'collection.title', 'collection.description', 'collection.image', 'collection.url', 'shop.name', 'shop.email', 'shop.phone', 'shop.address', 'nope.x', 'product.images.9', 'product.metafields.Bad.key']
+        sweepMore.set('themes.templates.sourceValues', [
+          ['all fixed', { paths: fixed, productId: withImages?.id ?? null, collectionId: coll?.id ?? null }],
+          ['other product', { paths: ['product.title', 'product.price', 'product.featured_image', 'product.url'], productId: anyProduct?.id }],
+          ['no scope', { paths: fixed }],
+          ['empty', { paths: [] }],
+          ['unknown ids', { paths: ['product.title', 'collection.title'], productId: storeId, collectionId: storeId }],
+          ['metafield', { paths: ['product.metafields.custom.size'], productId: anyProduct?.id }],
+          ['logo', { paths: ['shop.logo'] }],
+          ['metaobject', { paths: ['metaobjects.faq.shipping.answer'] }],
+          ['bad id', { paths: ['product.title'], productId: 'x' }],
+        ])
+      }
       const sup7 = await owner`select id from supplier where name = 'Parity Supply' limit 1`
       sweepMore.set('purchaseOrders.list', [
         ['draft', { status: 'draft' }], ['number', { search: 'PO 9901' }], ['hash number', { search: '#9903' }], ['name', { search: 'supply' }], ['po name', { search: 'restock' }],

@@ -1,6 +1,6 @@
 //! The procedures ported with the kit (bulk rounds): their guards and dispatch, kept apart from
 //! the hand-written list in mod.rs. Each area's procedures sit together.
-use super::{content, kit_batch2 as b2, kit_batch3 as b3, kit_batch4 as b4, kit_batch5 as b5, kit_batch6 as b6, kit_batch7 as b7, kit_batch8 as b8, kit_batch9 as b9, kit_batch10 as b10, kit_batch11 as b11, kit_batch12 as b12, kit_batch13 as b13, kit_batch14 as b14, kit_batch15 as b15, landed_cost as lc, analytics_query as aq, In, Out, Spec, R};
+use super::{content, kit_batch2 as b2, kit_batch3 as b3, kit_batch4 as b4, kit_batch5 as b5, kit_batch6 as b6, kit_batch7 as b7, kit_batch8 as b8, kit_batch9 as b9, kit_batch10 as b10, kit_batch11 as b11, kit_batch12 as b12, kit_batch13 as b13, kit_batch14 as b14, kit_batch15 as b15, gst_returns as gr, landed_cost as lc, analytics_query as aq, In, Out, Spec, R};
 use crate::rpc::V;
 use crate::Ctx;
 
@@ -272,6 +272,8 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("aftercare.getClaimOrder", read("orders.read")),
     ("rollouts.checkConflicts", read("rollouts.read")),
     ("themes.templates.loopValues", read("online_store.read")),
+    ("gstInvoices.returns.summary", read("orders.read")),
+    ("themes.templates.sourceValues", read("online_store.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -530,6 +532,8 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "aftercare.getClaimOrder" => b15::aftercare_claim_order(ctx, i).await,
         "rollouts.checkConflicts" => b15::rollout_check_conflicts(ctx, i).await,
         "themes.templates.loopValues" => b15::theme_loop_values(ctx, i).await,
+        "gstInvoices.returns.summary" => gr::gst_returns_summary(ctx, i).await,
+        "themes.templates.sourceValues" => b15::theme_source_values(ctx, i).await,
         _ => return super::kit_routes_b::call(ctx, path, i).await,
     })
 }
