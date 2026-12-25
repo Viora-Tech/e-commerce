@@ -449,6 +449,50 @@ const sweeps: Record<string, () => Promise<unknown>> = {
     const platform = platformEmailFromEnv(env)
     return pollSenderEmails(db, { identities, reservedDomains: platform.reservedDomains, log: (m) => console.error(m) })
   },
+  // The token sweep, as `createShopifyTokenSweep` runs it, with Shopify's token exchange sent to
+  // the fake server (`migrateSavedAppToken`'s fetch seam).
+  'shopify-token-sweep': async () => {
+    const base = process.env.SHOPIFY_OAUTH_BASE
+    if (!base?.startsWith('http://127.0.0.1:')) throw new Error('fake Shopify only')
+    const { migrateSavedAppToken } = await import('../../../../packages/plugin-shopify-import/src/connection.ts')
+    const { storesWithShopifyConnections, withStore } = await import('../../../../packages/db/src/index.ts')
+    const fakeFetch = ((u: string, init?: RequestInit) => {
+      const m = /^https:\/\/([^/]+)(\/admin\/oauth\/access_token)$/.exec(u)
+      if (!m) throw new Error(`unexpected fetch ${u}`)
+      return fetch(`${base}/${m[1]}${m[2]}`, init)
+    }) as typeof fetch
+    const { shopifyAppFromEnv } = await import('../../../../packages/plugin-shopify-import/src/app-install.ts')
+    let migrated = 0
+    let failed = 0
+    for (const storeId of await storesWithShopifyConnections(db)) {
+      const result = await withStore(db, storeId, (tx) =>
+        migrateSavedAppToken(tx, process.env.SETTINGS_SECRET ?? '', shopifyAppFromEnv(process.env), fakeFetch),
+      ).catch(() => 'failed' as const)
+      if (result === 'migrated') migrated++
+      if (result === 'failed') failed++
+    }
+    return { migrated, failed }
+  },
+  // Harness helper, not a sweep: the connections' credentials opened (rows from run.py), fresh
+  // token times as minutes from now.
+  'shopify-state': async () => {
+    const { decryptSecret } = await import('../../../../packages/core/src/secrets.ts')
+    const rows = JSON.parse(process.env.WRS_ROWS ?? '[]') as [string, string, string][]
+    const rel = (t: string) => `+${Math.round((Date.parse(t) - Date.now()) / 60000)}min`
+    return rows.map(([shop, blob, age]) => {
+      let cred: unknown
+      try {
+        cred = JSON.parse(decryptSecret(blob, process.env.SETTINGS_SECRET ?? ''))
+      } catch {
+        cred = 'unopenable'
+      }
+      if (cred && typeof cred === 'object' && String((cred as { accessToken?: unknown }).accessToken).startsWith('new')) {
+        const c = cred as Record<string, unknown>
+        for (const k of ['expiresAt', 'refreshExpiresAt']) if (typeof c[k] === 'string') c[k] = rel(c[k] as string)
+      }
+      return [shop, JSON.stringify(cred), Number(age) < 120 ? 'updated now' : 'unchanged']
+    })
+  },
   'rollouts-tick': async () => (await import('../../../worker/src/rollouts.ts')).createRolloutsTick(db).run(),
   'retention-prune': async () =>
     (await import('../../../worker/src/retention.ts')).createRetentionPrune(db).run(),

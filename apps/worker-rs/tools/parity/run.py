@@ -77,6 +77,7 @@ S8 = u("store-8")
 S9 = u("store-9")
 S10 = u("store-10")
 S11, S12 = u("store-11"), u("store-12")
+SH = {k: u("store-sh-" + k) for k in ("old", "expiring", "legacy", "refused", "norefresh", "otherkey", "down")}
 SE = {k: u("store-se-" + k) for k in ("pending", "ok", "mfok", "gone", "boom", "mfrefused", "fresh", "theirs")}
 WF, VER = u("wf"), u("ver")
 
@@ -238,6 +239,7 @@ def fixtures():
     sql.append(notify_extra_fixtures())
     sql.append(app_extras_fixtures())
     sql.append(sender_fixtures())
+    sql.append(shopify_fixtures())
     # Fixtures skip foreign keys and triggers (replica role) so each table can be seeded alone.
     return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
 
@@ -599,6 +601,46 @@ def sender_fixtures():
     return "\n".join(sql)
 
 
+def shopify_fixtures():
+    """Shopify app connections for `shopify-token-sweep`, by the shop's first label: old (a
+    non-expiring app token: swapped), expiring (already expiring), legacy (a raw token), refused
+    (Shopify answers 401), norefresh (no refresh token back), otherkey (sealed with another key),
+    down (Shopify answers 500)."""
+    creds = {
+        "old": {"mode": "app", "accessToken": "shpat_old", "expiresAt": None, "refreshToken": None, "refreshExpiresAt": None},
+        "expiring": {"mode": "app", "accessToken": "shpat_exp", "expiresAt": "2027-01-01T00:00:00.000Z", "refreshToken": "r", "refreshExpiresAt": None},
+        "refused": {"mode": "app", "accessToken": "shpat_refused"},
+        "norefresh": {"mode": "app", "accessToken": "shpat_nr", "expiresAt": None},
+        "otherkey": {"mode": "app", "accessToken": "shpat_ok"},
+        "down": {"mode": "app", "accessToken": "shpat_down"},
+    }
+    plain = [json.dumps(creds[k]) if k in creds else "shpat_legacy_raw" for k in SH]
+    sealed = encrypt(plain)
+    other = encrypt_with([json.dumps(creds["otherkey"])], "z" * 40)[0]
+    sql = [insert("store", [{"id": SH[k], "slug": f"wrs-sh-{k}", "name": f"WRS SH {k}"} for k in SH])]
+    sql.append(insert("shopify_import_connection", [
+        {"id": u("shc-" + k), "store_id": SH[k], "shop_domain": f"{k}.myshopify.test", "access_token": other if k == "otherkey" else sealed[i], "created_at": ago(9), "updated_at": ago(9)}
+        for i, k in enumerate(SH)
+    ]))
+    return "\n".join(sql)
+
+
+def shopify_state(db):
+    """The connections with their credentials opened (fresh ivs differ), times as seconds from now."""
+    rows = [l.split("\t") for l in psql(db, "copy (select shop_domain, access_token, extract(epoch from now() - updated_at) from shopify_import_connection order by shop_domain) to stdout;").splitlines()]
+    env = {**os.environ, "WRS_ROWS": json.dumps(rows), "SETTINGS_SECRET": SETTINGS_SECRET, "DATABASE_URL": f"postgres://app:app@localhost:5432/{db}"}
+    r = subprocess.run([shutil.which("bun") or "bun", "--no-env-file", os.path.join(HERE, "ts-run.ts"), "shopify-state"], cwd=ROOT, env=env, capture_output=True)
+    if r.returncode:
+        raise SystemExit(f"shopify state failed: {r.stderr.decode()[-800:]}")
+    lines = r.stdout.decode().strip().splitlines()
+    if not lines:
+        raise SystemExit(f"shopify state printed nothing: {r.stderr.decode()[-800:]}")
+    try:
+        return json.loads(lines[-1])
+    except ValueError:
+        raise SystemExit(f"shopify state: {lines[-3:]} {r.stderr.decode()[-400:]}")
+
+
 def local_storage_dir():
     """A scratch folder as local storage, with the two stored invoice PDFs (small fixed bytes)."""
     import tempfile
@@ -830,7 +872,11 @@ OWN_SES = {"region": "eu-west-1", "key": "AKIAWRSOWNSTORE00000", "secret": "wrs-
 
 def encrypt(values):
     """Secrets as the admin stores them (encryptSecret under SETTINGS_SECRET, v2 blobs)."""
-    code = "const { encryptSecret: e } = await import('./packages/core/src/secrets.ts'); console.log(JSON.stringify(%s.map((v) => e(v, %s))))" % (json.dumps(values), json.dumps(SETTINGS_SECRET))
+    return encrypt_with(values, SETTINGS_SECRET)
+
+
+def encrypt_with(values, secret):
+    code = "const { encryptSecret: e } = await import('./packages/core/src/secrets.ts'); console.log(JSON.stringify(%s.map((v) => e(v, %s))))" % (json.dumps(values), json.dumps(secret))
     r = subprocess.run([shutil.which("bun") or "bun", "--no-env-file", "-e", code], cwd=ROOT, capture_output=True)
     if r.returncode:
         raise SystemExit(f"encrypt failed: {r.stderr.decode()[-800:]}")
@@ -1285,7 +1331,7 @@ def indexnow_setup():
     redis("rpush", f"indexnow:removed:{S1}", "/products/deleted-one", "/products/key%20board%20%C3%A9")
 
 
-def indexnow_state():
+def indexnow_state(db=None):
     """What the run left in Redis (cursor present, list gone), then cleared."""
     out = {
         "s1_cursor_set": redis("exists", f"indexnow:since:{S1}"),
@@ -1332,6 +1378,17 @@ class Fake:
                         return fake.reply(self, 400, {"message": "already exists"}, "AlreadyExistsException")
                     fake.created.add(domain)
                     return fake.reply(self, 200, {"IdentityType": "DOMAIN", "VerifiedForSendingStatus": False})
+                if self.path.startswith("/shopify/"):
+                    # Fake Shopify token exchange, by the shop's first label.
+                    label = self.path.split("/")[2].split(".")[0]
+                    if label == "refused":
+                        return fake.reply(self, 401, {"errors": "invalid"})
+                    if label == "down":
+                        return fake.reply(self, 500, {"errors": "busy"})
+                    out = {"access_token": "new_" + label, "scope": "read_products", "expires_in": 86399, "refresh_token_expires_in": 7776000}
+                    if label != "norefresh":
+                        out["refresh_token"] = "refresh_" + label
+                    return fake.reply(self, 200, out)
                 if self.path.startswith("/graph/"):
                     # Fake Graph API: numbers ending 0000 are refused like Meta does, else a message id.
                     to = json.loads(body).get("to", "")
@@ -1426,7 +1483,7 @@ class Fake:
 
 
 # Sweeps with Redis state set before each side and read after (setup, state).
-REDIS_STATE = {"indexnow": (indexnow_setup, indexnow_state), "outbox-relay": (lambda: redis("del", f"indexnow:removed:{OR1}"), lambda: outbox_redis_state())}
+REDIS_STATE = {"shopify-token-sweep": (lambda: None, shopify_state), "indexnow": (indexnow_setup, indexnow_state), "outbox-relay": (lambda: redis("del", f"indexnow:removed:{OR1}"), lambda db=None: outbox_redis_state())}
 
 
 def outbox_redis_state():
@@ -1454,7 +1511,7 @@ RESTOCK = {
     "restock:r5": (S8, u("bis-v-8")),
 }
 OUTGOING |= set(RESTOCK)
-OUTGOING |= {"sender-email-verify", "fx-rates", "fx-rates:again", "fx-rates:noinr", "fx-rates:html", "fx-rates:down"}
+OUTGOING |= {"shopify-token-sweep", "sender-email-verify", "fx-rates", "fx-rates:again", "fx-rates:noinr", "fx-rates:html", "fx-rates:down"}
 RESTOCK_TABLES = [
     ("back_in_stock_signup", "select id, status, notified_at, updated_at from back_in_stock_signup order by id"),
     ("back_in_stock_usage", "select store_id, period, channel, sent, updated_at from back_in_stock_usage order by store_id, period, channel"),
@@ -1479,6 +1536,7 @@ TABLES = {
     "outbox-routes": [],
     "queue-limits": [],
     **{c: [("exchange_rate", "select base, quote, rate, as_of, source from exchange_rate order by quote, as_of")] for c in ("fx-rates", "fx-rates:again", "fx-rates:noinr", "fx-rates:html", "fx-rates:down")},
+    "shopify-token-sweep": [("shopify_import_connection", "select store_id, shop_domain, created_at from shopify_import_connection order by shop_domain")],
     "sender-email-verify": [("sender_email", "select store_id, email, domain, status, error, provider, dkim_tokens, dkim_hosted_zone, mail_from_domain, mail_from_status, last_checked_at, verified_at, created_at, updated_at from sender_email order by domain")],
     "outbox-relay": [("outbox_event", "select id, store_id, type, dispatched_at, attempts, last_error from outbox_event order by id")],
     "cart-suggestions": CART_TABLES,
@@ -1622,6 +1680,10 @@ def main():
             env["FX_ECB_URL"] = f"{fake.base}/ecb/{variant}?u={ECB_REAL}"
             ts_name = "fx-rates"
             rs_cmd = [exe, "once", "fx-rates"]
+        if sweep == "shopify-token-sweep":
+            env["SHOPIFY_OAUTH_BASE"] = f"{fake.base}/shopify"
+            env["SHOPIFY_APP_CLIENT_ID"] = " wrs-client "
+            env["SHOPIFY_APP_CLIENT_SECRET"] = "wrs secret/+"
         if sweep == "outbox-relay":
             env["VAPID_PUBLIC_KEY"] = "wrs-public"
             env["VAPID_PRIVATE_KEY"] = "wrs-private"
@@ -1654,13 +1716,13 @@ def main():
         if ts.returncode:
             raise SystemExit(f"TS {sweep} failed: {ts.stderr.decode()[-2000:]}")
         env["DATABASE_URL"] = f"postgres://app:app@localhost:5432/{DBS['rs']}"
-        ts_redis = hooks[1]() if hooks else None
+        ts_redis = hooks[1](DBS["ts"]) if hooks else None
         ts_sent = fake.take()
         env["BULL_PREFIX"] = "wrsrs"
         if hooks:
             hooks[0]()
         rs = subprocess.run(rs_cmd, env=env, capture_output=True, cwd=ROOT)
-        rs_redis = hooks[1]() if hooks else None
+        rs_redis = hooks[1](DBS["rs"]) if hooks else None
         rs_sent = fake.take()
         if rs.returncode:
             raise SystemExit(f"Rust {sweep} failed: {rs.stderr.decode()[-2000:]}")

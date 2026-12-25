@@ -72,7 +72,7 @@ Riskiest (money, order state, customer messages):
 | 32 | pixels-prune | 24 h | low | low | A | **Rust ✅** |
 | 33 | api-activity-prune | 24 h | low | low | A | **Rust ✅** |
 | 34 | store-activity-prune | 24 h | low | low | A | **Rust ✅** |
-| 35 | shopify-token-sweep | 24 h | low | med | C | TS |
+| 35 | shopify-token-sweep | 24 h | low | med | C | TS. Ported (`src/jobs/shopify_tokens.rs`): same as TS against a fake Shopify (swapped, already expiring, legacy token, 401, no refresh token, sealed with another key, 500): counts, opened credentials and the 4 token-exchange requests identical. |
 | 36 | whatsapp-app-sync | 10 min | low | med | C | TS |
 | 37 | retention-prune | cron `30 3 * * *` Asia/Kolkata | low | med (deletes carts) | A | **Rust ✅** |
 | 38 | rollouts-tick | 1 min | low | high (live prices/themes) | A (complex) | **Rust ✅** (start/end/fail with theme publish + Version history snapshot, checkout branding parsed like the zod schema, discount status, catalog settings with the rupee rule; each in its own transaction. 12 rollouts over 2 stores: 3 started, 3 ended, 5 refused/failed, all tables same) |

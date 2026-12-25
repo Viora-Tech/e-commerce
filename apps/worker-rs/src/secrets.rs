@@ -1,7 +1,7 @@
 //! Secrets at rest, the read side of packages/core/src/secrets.ts: AES-256-GCM with the key
 //! sha256(passphrase), blobs `v1.<iv>.<tag>.<ct>` or `v2.<keyId>.<iv>.<tag>.<ct>` (base64url,
 //! keyId = first 8 hex of sha256(key)). Keys: `SETTINGS_SECRET`, then `SETTINGS_SECRET_PREVIOUS`
-//! (comma list). Only decrypting is ported; the worker never writes a secret.
+//! (comma list). `encrypt` writes a `v2` blob with the current key (`encryptSecret`).
 
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};
@@ -54,6 +54,17 @@ fn open(secret: &str, iv: &str, tag: &str, ct: &str) -> anyhow::Result<String> {
     Ok(String::from_utf8_lossy(&plain).into_owned())
 }
 
+/// `encryptSecret(plain, secret)`: `v2.<keyId>.<iv>.<tag>.<ct>`, a fresh random 12-byte iv.
+pub fn encrypt(plain: &str, secret: &str) -> anyhow::Result<String> {
+    use aes_gcm::aead::{AeadCore, OsRng};
+    let cipher = Aes256Gcm::new_from_slice(&derive(secret)).map_err(|_| anyhow::anyhow!("bad key"))?;
+    let iv = Aes256Gcm::generate_nonce(&mut OsRng);
+    let mut out = cipher.encrypt(&iv, Payload { msg: plain.as_bytes(), aad: b"" }).map_err(|_| anyhow::anyhow!("encrypt failed"))?;
+    let tag = out.split_off(out.len() - 16);
+    let e = |b: &[u8]| base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(b);
+    Ok(format!("v2.{}.{}.{}.{}", key_id(secret), e(&iv), e(&tag), e(&out)))
+}
+
 /// `decryptSecret(blob, keyring[0], keyring[1..])`.
 pub fn decrypt(blob: &str, keyring: &[String]) -> anyhow::Result<String> {
     let parts: Vec<&str> = blob.split('.').collect();
@@ -94,6 +105,14 @@ pub fn decrypt(blob: &str, keyring: &[String]) -> anyhow::Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn round_trip() {
+        let k = vec!["k".repeat(32)];
+        let blob = encrypt("{\"a\":1}", &k[0]).unwrap();
+        assert!(blob.starts_with(&format!("v2.{}.", key_id(&k[0]))));
+        assert_eq!(decrypt(&blob, &k).unwrap(), "{\"a\":1}");
+    }
 
     #[test]
     fn opens_a_ts_blob() {
