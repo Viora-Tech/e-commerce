@@ -1036,3 +1036,57 @@ pub async fn rollout_holds(ctx: &Ctx<'_>, _i: In) -> R<V> {
     };
     Ok(V::obj().set("themes", obj(&maps[0])).set("discounts", obj(&maps[1])).set("catalogs", obj(&maps[2])).set("checkout", checkout.map(|c| c.0).unwrap_or(V::Null)).build())
 }
+
+/// `purchaseOrders.counts` (`purchaseOrderCounts`).
+pub async fn purchase_order_counts(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    // rust-api-ok: grouped by status (a handful of rows)
+    let by = query_c(ctx, r#"select "status", count(*)::int8 from "purchase_order" group by "purchase_order"."status""#, &[]).await?;
+    let n = |s: &str| by.iter().find(|r| r.get::<_, String>(0) == s).map(|r| r.get::<_, i64>(1)).unwrap_or(0);
+    let units: i64 = query_c(ctx, r#"select coalesce(sum(greatest(0, "purchase_order_line"."quantity" - "purchase_order_line"."received" - "purchase_order_line"."rejected")), 0)::int8 from "purchase_order_line" inner join "purchase_order" on "purchase_order"."id" = "purchase_order_line"."purchase_order_id" where "purchase_order"."status" in ('ordered', 'partially_received')"#, &[])
+        .await?
+        .first()
+        .map(|r| r.get(0))
+        .unwrap_or(0);
+    Ok(V::obj()
+        .set("draft", n("draft"))
+        .set("open", n("ordered") + n("partially_received"))
+        .set("received", n("received"))
+        .set("closed", n("closed"))
+        .set("cancelled", n("cancelled"))
+        .set("incomingUnits", units)
+        .build())
+}
+
+/// `suppliers.facets` (`supplierFacets`): distinct countries and currencies.
+pub async fn supplier_facets(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    // rust-api-ok: distinct values (a handful)
+    let c = query_c(ctx, r#"select distinct "country" from "supplier" order by "supplier"."country" asc"#, &[]).await?;
+    // rust-api-ok: distinct values (a handful)
+    let k = query_c(ctx, r#"select distinct "currency" from "supplier" order by "supplier"."currency" asc"#, &[]).await?;
+    let col = |rows: &Vec<tokio_postgres::Row>| V::A(rows.iter().map(|r| super::cell(r, 0)).collect());
+    Ok(V::obj().set("countries", col(&c)).set("currencies", col(&k)).build())
+}
+
+/// `suppliers.get` (`getSupplier`): the row and its 20 latest purchase orders.
+pub async fn supplier_get(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let sid = id(&i.uuid("id")?)?;
+    let t = &super::tables::SUPPLIER;
+    let row = kit::table_one(ctx, t, r#"where "supplier"."id" = $1"#, &[&sid]).await?;
+    let V::O(mut f) = row else { return Err(kit::not_found("This supplier was not found")) };
+    let orders = kit::rows(ctx, r#"select "id" as "id", "number" as "number", "status" as "status", "currency" as "currency", "created_at" as "createdAt" from "purchase_order" where "purchase_order"."supplier_id" = $1 order by "purchase_order"."number" desc limit 20"#, &[&sid]).await?;
+    super::put(&mut f, "orders", V::A(orders));
+    Ok(V::O(f))
+}
+
+/// `inboundShipments.get` (`getInboundShipment`): the row and its purchase orders with units.
+pub async fn inbound_shipment_get(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let sid = id(&i.uuid("id")?)?;
+    let row = kit::table_one(ctx, &super::tables::INBOUND_SHIPMENT, r#"where "inbound_shipment"."id" = $1"#, &[&sid]).await?;
+    let V::O(mut f) = row else { return Err(kit::not_found("This inbound shipment was not found")) };
+    // rust-api-ok: one shipment's purchase orders
+    let orders = query_c(ctx, r#"select "id" as "id", "number" as "number", "supplier_name" as "supplierName", "status" as "status", "currency" as "currency", (select coalesce(sum(l."quantity"), 0)::int8 from "purchase_order_line" l where l."purchase_order_id" = "purchase_order"."id") as "units" from "purchase_order" where "purchase_order"."inbound_shipment_id" = $1 order by "purchase_order"."number" asc"#, &[&sid]).await?;
+    super::put(&mut f, "orders", V::A(orders.iter().map(kit::obj).collect()));
+    Ok(V::O(f))
+}

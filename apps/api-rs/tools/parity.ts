@@ -3165,6 +3165,18 @@ extraSections.sweep = async (who, storeId, people) => {
     cleanup.push(() => owner`delete from affiliate_blocklist where value_index in ('idx1', 'idx2')`)
     cleanup.push(() => owner`delete from affiliate_commission where affiliate_id in ${owner(affs.map((x) => x.id))}`)
     seeded.set('affiliates.programs.get:id', [ap?.id, ap2?.id])
+    // Purchasing: suppliers, an inbound shipment and purchase orders with lines.
+    const sups = await owner`insert into supplier (id, store_id, name, country, currency) values (gen_random_uuid(), ${storeId}, 'Parity Supply', 'CN', 'USD'), (gen_random_uuid(), ${storeId}, 'Parity Local', 'IN', 'INR') returning id`
+    const [ish] = await owner`insert into inbound_shipment (id, store_id, number, status) values (gen_random_uuid(), ${storeId}, 9901, 'in_transit') returning id`
+    const [ploc] = await owner`select id from location order by id limit 1`
+    const [pv] = await owner`select id from variant order by id limit 1`
+    const pos = ploc && pv ? await owner`insert into purchase_order (id, store_id, number, supplier_name, location_id, supplier_id, status, currency, inbound_shipment_id) values (gen_random_uuid(), ${storeId}, 9901, 'Parity Supply', ${ploc.id}, ${sups[0]?.id}, 'ordered', 'USD', ${ish?.id}), (gen_random_uuid(), ${storeId}, 9902, 'Parity Supply', ${ploc.id}, ${sups[0]?.id}, 'draft', 'USD', ${ish?.id}), (gen_random_uuid(), ${storeId}, 9903, 'Parity Local', ${ploc.id}, ${sups[1]?.id}, 'partially_received', 'INR', null) returning id` : []
+    if (pos.length && pv) await owner`insert into purchase_order_line (id, store_id, purchase_order_id, variant_id, quantity, received, rejected) values (gen_random_uuid(), ${storeId}, ${pos[0]?.id}, ${pv.id}, 10, 3, 1), (gen_random_uuid(), ${storeId}, ${pos[2]?.id}, ${pv.id}, 5, 6, 0), (gen_random_uuid(), ${storeId}, ${pos[1]?.id}, ${pv.id}, 4, 0, 0)`
+    cleanup.push(() => owner`delete from supplier where id in ${owner(sups.map((x) => x.id))}`)
+    cleanup.push(() => owner`delete from inbound_shipment where id = ${ish?.id}`)
+    cleanup.push(() => owner`delete from purchase_order where number in (9901, 9902, 9903) and supplier_name in ('Parity Supply', 'Parity Local')`)
+    cleanup.push(() => owner`delete from purchase_order_line where purchase_order_id in ${owner(pos.length ? pos.map((x) => x.id) : [storeId])}`)
+    seeded.set('suppliers.get:id', sups.map((x) => x.id)).set('inboundShipments.get:id', [ish?.id])
     const [ar] = await owner`insert into article (id, store_id, blog_id, title, handle, tags, author) values (gen_random_uuid(), ${storeId}, ${bl?.id}, 'Parity post', 'parity-post', ${['parity', 'news']}, 'Parity Writer') returning id`
     cleanup.push(() => owner`delete from article where id = ${ar?.id}`)
   }
