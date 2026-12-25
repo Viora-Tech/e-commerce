@@ -156,10 +156,14 @@ async fn run(st: &AppState, path: &str, headers: &HeaderMap, input: serde_json::
         }
     }
     let ctx = Ctx { tx: &tx, scope: &scope, session: &session, headers, keys: &st.keys, redis: st.redis.as_ref() };
-    let out = procs::call(&ctx, path, input).await;
+    // Jobs a call queues with `afterCommit` are added once its transaction has committed.
+    let (out, jobs) = procs::run_with_after_commit(procs::call(&ctx, path, input)).await;
     match out {
         Out::Ok(v) => match tx.commit().await {
-            Ok(()) => Out::Ok(v),
+            Ok(()) => {
+                procs::flush_after_commit(jobs).await;
+                Out::Ok(v)
+            }
             Err(e) => Out::Err(rpc::RpcError::new("INTERNAL_SERVER_ERROR", 500, format!("{e}"))),
         },
         other => other, // dropped transaction rolls back

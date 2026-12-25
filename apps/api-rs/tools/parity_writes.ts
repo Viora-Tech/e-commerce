@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=money13 (round 13, money, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=money13 (round 13, money, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -81,6 +81,21 @@ const { startCourierFake, sentBy } = await import('./courier_fake')
 const courierFake = await startCourierFake()
 process.env.API_RS_COURIER_FAKE = courierFake.url
 ;(await import('./courier_fetch_shim')).installCourierFetchShim(courierFake.url, courierFake.hosts)
+// content9: the deployment's bucket is a local fake S3 (never a real one) for both sides, TS through
+// S3_ENDPOINT_OVERRIDE in makeS3CompatClient, api-rs through the same env. Only when PW_ONLY names
+// content9, so no other section's storage changes.
+const fakeS3Mod = (process.env.PW_ONLY ?? '').split(',').includes('content9') ? await import('./fake_s3') : null
+const fakeS3 = fakeS3Mod ? fakeS3Mod.startFakeS3(Number(process.env.PW_FAKE_S3_PORT ?? 4673)) : null
+if (fakeS3Mod && fakeS3) {
+  Object.assign(process.env, {
+    R2_ACCOUNT_ID: '0123456789abcdef0123456789abcdef',
+    R2_ACCESS_KEY_ID: fakeS3Mod.FAKE_S3_KEYS.accessKeyId,
+    R2_SECRET_ACCESS_KEY: fakeS3Mod.FAKE_S3_KEYS.secretAccessKey,
+    R2_BUCKET: 'pw-bucket',
+    R2_PUBLIC_BASE_URL: 'https://media.pw.test/',
+    S3_ENDPOINT_OVERRIDE: fakeS3.url,
+  })
+}
 let rsProc: ReturnType<typeof Bun.spawn> | null = null
 if (process.env.API_RS_BIN) {
   rsProc = Bun.spawn([process.env.API_RS_BIN], {
@@ -143,6 +158,8 @@ await bullRs.flushdb()
 const queuesOn = (url: string) => ({
   themeScreenshots: new Queue(THEME_SCREENSHOT_QUEUE, { connection: createConnection(url) }),
   automationSteps: new Queue(AUTOMATION_STEP_QUEUE, { connection: createConnection(url) }),
+  // content9: the upload pipeline and video copy queues (@commerce/queue MEDIA_PROCESS_QUEUE / MEDIA_VIDEO_QUEUE).
+  ...(fakeS3 ? { mediaProcess: new Queue('{media}-process', { connection: createConnection(url) }), mediaVideo: new Queue('{media}-video', { connection: createConnection(url) }) } : {}),
 })
 const queuesTs = queuesOn(BULL_TS)
 const queuesRs = queuesOn(BULL_RS)
@@ -264,6 +281,14 @@ const mask = (v: unknown): unknown => {
       return `<preview ${newId(pt[2] as string) ? '<newid>' : pt[2]} ${want === pt[3] && fresh ? 'valid' : 'invalid'}>`
     }
     if (ISO.test(v) && Date.parse(v.replace(' ', 'T')) >= runStart) return '<new>'
+    // content9: a presigned URL signs the call's own clock; a picture URL is versioned by it.
+    if (/X-Amz-Signature=|[?&]v=\d{13}/.test(v)) {
+      v = v
+        .replace(/X-Amz-Date=\d{8}T\d{6}Z/g, 'X-Amz-Date=<amzdate>')
+        .replace(/X-Amz-Credential=([^&]*?)%2F\d{8}%2F/g, 'X-Amz-Credential=$1%2F<day>%2F')
+        .replace(/X-Amz-Signature=[0-9a-f]{64}/g, 'X-Amz-Signature=<sig>')
+        .replace(/([?&]v=)(\d{13})/g, (m, p, ms) => (Number(ms) >= runStart ? `${p}<ms>` : m))
+    }
     // A new id inside text (activity resource ids are plain; summaries are not).
     return v.replace(/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/gi, (m) => (newId(m) ? '<newid>' : m))
   }
@@ -3754,6 +3779,152 @@ if (want('content8')) {
   lastRs = await hashes(oRs)
 }
 
+if (want('content9') && fakeS3) {
+  // Round 9: file storage against the fake S3 (requests compared side by side: method, key,
+  // signature held, type, cache control, body hash), the design save with its refines, the web
+  // performance strip, and "Run automation" (its step jobs compared on Redis).
+  const k = (s: string) => fid(`c9_${s}`)
+  const s3 = fakeS3
+  type S3Prep = (() => void) | undefined
+  const media = (id: string) => `stores/${storeId}/media/${id}-c9.png`
+  const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])
+  /** `write`, with the fake S3's requests of each side taken and compared; `prep` runs before each side (both start from the same objects). */
+  async function s3write(name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port', prep?: S3Prep) {
+    await s3.take()
+    prep?.()
+    const t = await tsCall(path, input)
+    const ts3 = await s3.take()
+    prep?.()
+    const r = await rsCall(path, input)
+    const rs3 = await s3.take()
+    if ('fallback' in r) {
+      prep?.()
+      const replay = await tsCall(path, input, true)
+      await s3.take()
+      const { diff, touched } = await dbDiff()
+      const bq = await bullDiff()
+      const answer = t.status === 500 ? replay.status === 500 : JSON.stringify(mask(t.body)) === JSON.stringify(mask(replay.body))
+      const early = rs3.length ? `rust called the bucket before handing back: ${JSON.stringify(rs3).slice(0, 200)}` : ''
+      results.push({ name: `${name} (falls back)`, path, kind: 'fallback', answer, db: !diff, touched, ok: expect === 'fallback' && answer && !diff && !bq && !early, note: `rust: ${r.fallback}; ${early} ${diff ?? 'rows same after TS replay'}; ${bq ?? ''} ts ${JSON.stringify(t.body).slice(0, 200)}` })
+      return
+    }
+    const { diff, touched } = await dbDiff()
+    const bq = await bullDiff()
+    const ad = t.status === r.status ? firstDiff(sortMeta(mask(t.body)), sortMeta(mask(r.body))) : `status ts ${t.status} rs ${r.status}: ${JSON.stringify(t.body).slice(0, 300)} | ${JSON.stringify(r.body).slice(0, 300)}`
+    const sd = JSON.stringify(ts3) === JSON.stringify(rs3) ? null : `bucket: ts ${JSON.stringify(ts3).slice(0, 300)} | rs ${JSON.stringify(rs3).slice(0, 300)}`
+    results.push({ name, path, kind: 'port', answer: !ad, db: !diff, touched, ok: expect === 'port' && !diff && !ad && !bq && !sd && t.status < 500, note: `${ad ?? ''} ${diff ?? ''} ${bq ?? ''} ${sd ?? ''}`.trim() })
+  }
+
+  const [{ n: orderNo }] = (await oTs`select coalesce(max(number), 0)::int + 7000 as n from "order" where store_id = ${storeId}`) as { n: number }[]
+  const flow = { schemaVersion: 1, trigger: { type: 'manual.order', config: {} }, start: 'n1', nodes: { n1: { kind: 'action', id: 'n1', action: 'order.add_tags', config: { tags: ['c9-vip'] }, next: null } }, settings: {} }
+  await both(async (sql) => {
+    await sql`insert into media (id, store_id, url, key, provider, content_type, size, status, created_at) values
+      (${k('M1')}, ${storeId}, ${`https://media.pw.test/${media(k('M1'))}`}, ${media(k('M1'))}, 'r2', 'image/png', 99, 'pending', ${past}),
+      (${k('M2')}, ${storeId}, 'https://media.pw.test/v.mp4', ${`stores/${storeId}/media/${k('M2')}-c9.mp4`}, 'r2', 'video/mp4', 99, 'pending', ${past}),
+      (${k('M3')}, ${storeId}, 'https://media.pw.test/missing.png', ${media(k('M3'))}, 'r2', 'image/png', 99, 'pending', ${past}),
+      (${k('M4')}, ${storeId}, 'https://media.pw.test/html.png', ${media(k('M4'))}, 'r2', 'image/png', 99, 'pending', ${past}),
+      (${k('M5')}, ${storeId}, 'https://media.pw.test/used.png', ${media(k('M5'))}, 'r2', 'image/png', 8, 'ready', ${past}),
+      (${k('M6')}, ${storeId}, 'http://localhost:3200/uploads/old.png', 'stores/old.png', 'local', 'image/png', 8, 'ready', ${past}),
+      (${k('M7')}, ${storeId}, 'https://media.pw.test/next.png', ${media(k('M7'))}, 'r2', 'image/png', 8, 'ready', ${past})`
+    await sql`insert into product (id, store_id, title, handle, status, created_at, updated_at) values (${k('P1')}, ${storeId}, 'Parity c9', 'parity-c9', 'active', ${past}, ${past})`
+    await sql`insert into variant (id, store_id, product_id, title, price_paise, position, updated_at) values (${k('V1')}, ${storeId}, ${k('P1')}, 'S', 1000, 0, ${past}), (${k('V2')}, ${storeId}, ${k('P1')}, 'M', 1000, 1, ${past})`
+    await sql`insert into product_media (id, store_id, product_id, media_id, position) values (${k('PM1')}, ${storeId}, ${k('P1')}, ${k('M5')}, 0), (${k('PM2')}, ${storeId}, ${k('P1')}, ${k('M7')}, 1)`
+    await sql`insert into variant_media (id, variant_id, store_id, media_id, position) values (${k('VM1')}, ${k('V1')}, ${storeId}, ${k('M5')}, 0), (${k('VM2')}, ${k('V1')}, ${storeId}, ${k('M7')}, 1)`
+    await sql`update variant set media_id = ${k('M5')} where id in (${k('V1')}, ${k('V2')})`
+    await sql`insert into theme (id, store_id, name, role, settings) values (${k('TH')}, ${storeId}, 'Parity c9 theme', 'unpublished', ${sql.json({} as never)})`
+    await sql`insert into "order" (id, store_id, number, status, payment_status, is_test, subtotal_paise, total_paise, placed_at, email) values
+      (${k('O1')}, ${storeId}, ${orderNo + 1}, 'open', 'paid', false, 2000, 2000, ${past}, 'c9@parity.test'),
+      (${k('O2')}, ${storeId}, ${orderNo + 2}, 'open', 'paid', true, 1000, 1000, ${past}, null)`
+    await sql`insert into automation_workflow (id, store_id, name, status, origin, trigger_type, draft_definition, created_at, updated_at) values
+      (${k('W1')}, ${storeId}, 'Parity c9 manual', 'on', 'automations', 'manual.order', ${sql.json(flow as never)}, ${past}, ${past}),
+      (${k('W2')}, ${storeId}, 'Parity c9 off', 'off', 'automations', 'manual.order', ${sql.json(flow as never)}, ${past}, ${past})`
+    await sql`insert into automation_version (id, store_id, workflow_id, number, definition, published_at) values
+      (${k('WV1')}, ${storeId}, ${k('W1')}, 1, ${sql.json(flow as never)}, ${past}), (${k('WV2')}, ${storeId}, ${k('W2')}, 1, ${sql.json(flow as never)}, ${past})`
+    await sql`update automation_workflow set published_version_id = ${k('WV1')} where id = ${k('W1')}`
+    await sql`update automation_workflow set published_version_id = ${k('WV2')} where id = ${k('W2')}`
+    for (const [metric, device, value, n] of [['LCP', 'mobile', 1800, 15], ['LCP', 'desktop', 3100.5, 10], ['INP', 'mobile', 240, 25], ['CLS', 'desktop', 0.05, 5]] as const) {
+      for (let i = 0; i < n; i++) await sql`insert into web_vital (id, store_id, metric, value, device, path, created_at) values (${randomUUID()}, ${storeId}, ${metric}, ${value + i}, ${device}, '/', ${past})`
+    }
+  })
+  lastTs = await hashes(oTs)
+  lastRs = await hashes(oRs)
+
+  // ---- notifications.saveDesign ----
+  const design = {
+    version: 1,
+    subject: '  Thanks, {{customer_name}}  ',
+    blocks: [
+      { id: 'b1', type: 'intro', heading: 'Hello', extra: 'dropped' },
+      { id: 'b2', type: 'heading', text: 'Your order', size: 'small' },
+      { id: 'b3', type: 'button', label: 'Shop the sale', url: ' {{shop_url}}/sale ' },
+      { id: 'b4', type: 'image', src: '/media/x.png', alt: 'x', href: 'mailto:hi@parity.test', width: 60 },
+      { id: 'b5', type: 'slot', slot: 'items#0' },
+      { id: 'b6', type: 'spacer', size: 'large' },
+    ],
+    removed: ['text#0', 'divider#1'],
+  }
+  await write('saveDesign: a new design', 'notifications.saveDesign', { id: 'order_placed', design })
+  await write('saveDesign: saved again (update)', 'notifications.saveDesign', { id: 'order_placed', design: { version: 1, blocks: [] } })
+  await write('saveDesign: duplicate block ids (zod)', 'notifications.saveDesign', { id: 'order_placed', design: { version: 1, blocks: [design.blocks[1], design.blocks[1]] } }, 'fallback')
+  await write('saveDesign: a javascript: link (zod)', 'notifications.saveDesign', { id: 'order_placed', design: { version: 1, blocks: [{ id: 'x', type: 'button', label: 'x', url: 'javascript:alert(1)' }] } }, 'fallback')
+  await write('saveDesign: a locked slot removed (zod)', 'notifications.saveDesign', { id: 'order_placed', design: { version: 1, blocks: [], removed: ['items#0'] } }, 'fallback')
+  await write('saveDesign: a team report (zod)', 'notifications.saveDesign', { id: 'staff_daily_summary', design: { version: 1, blocks: [] } }, 'fallback')
+  await write('saveDesign: an http image (zod)', 'notifications.saveDesign', { id: 'order_placed', design: { version: 1, blocks: [{ id: 'i', type: 'image', src: 'http://x.test/a.png', alt: '', width: 50 }] } }, 'fallback')
+
+  // ---- themes.webPerformance ----
+  await write('webPerformance: p75 per metric, loads per device', 'themes.webPerformance', undefined)
+
+  // ---- media.presign: answers, then each side's URL must take the browser's PUT ----
+  await s3write('presign: a photo', 'media.presign', { filename: '  Summer Sale_01 (final).PNG ', contentType: 'image/png', size: 8, width: 800, height: 600 })
+  {
+    const input = { filename: 'clip.mp4', contentType: 'video/mp4', size: 8 }
+    const t = await tsCall('media.presign', input)
+    const r = await rsCall('media.presign', input)
+    const put = async (b: unknown) => {
+      const up = (b as { json?: { upload?: { url: string; headers: Record<string, string> } } })?.json?.upload
+      if (!up) return 'no upload'
+      return (await fetch(up.url, { method: 'PUT', headers: { ...up.headers, 'content-length': '8' }, body: png })).status
+    }
+    const pt = await put(t.body)
+    const pr = 'fallback' in r ? 'fallback' : await put(r.body)
+    const { diff, touched } = await dbDiff()
+    await s3.take()
+    results.push({ name: 'presign: each side\'s URL takes the upload', path: 'media.presign', kind: 'port', answer: pt === 200 && pr === 200, db: !diff, touched, ok: pt === 200 && pr === 200 && !diff, note: `ts PUT ${pt}, rs PUT ${pr} ${diff ?? ''}` })
+  }
+  await s3write('presign: not an image or mp4', 'media.presign', { filename: 'a.html', contentType: 'text/html', size: 8 })
+  await s3write('presign: a photo over 10 MB', 'media.presign', { filename: 'big.jpg', contentType: 'IMAGE/JPEG', size: 11 * 1024 * 1024 })
+  await s3write('presign: a non-ASCII name', 'media.presign', { filename: 'café.png', contentType: 'image/png', size: 8 }, 'fallback')
+
+  // ---- media.confirm ----
+  const seed = (key: string, type: string, body = png) => () => s3.seed(key, body, type)
+  await s3write('confirm: a photo (HEAD, processing, pipeline job after commit)', 'media.confirm', { id: k('M1'), width: 640 }, 'port', seed(media(k('M1')), 'image/png'))
+  await s3write('confirm: a video (ready, video copy job)', 'media.confirm', { id: k('M2') }, 'port', seed(`stores/${storeId}/media/${k('M2')}-c9.mp4`, 'video/mp4'))
+  await s3write('confirm: the object is missing', 'media.confirm', { id: k('M3') })
+  await s3write('confirm: another type was uploaded (object deleted)', 'media.confirm', { id: k('M4') }, 'port', seed(media(k('M4')), 'text/html; charset=utf-8'))
+  await s3write('confirm: no such file (TS 500)', 'media.confirm', { id: NOPE }, 'fallback')
+
+  // ---- media.delete ----
+  await s3write('delete: a used photo (galleries, variants fall back, object)', 'media.delete', { id: k('M5') }, 'port', seed(media(k('M5')), 'image/png'))
+  await s3write('delete: a file on another provider (no bucket call)', 'media.delete', { id: k('M6') })
+  await s3write('delete: no such file (TS 500)', 'media.delete', { id: NOPE }, 'fallback')
+
+  // ---- themes.thumbnail with a picture ----
+  const webp = Buffer.from([...Buffer.from('RIFF'), 26, 0, 0, 0, ...Buffer.from('WEBPVP8L'), 13, 0, 0, 0, 47, 0, 0, 0, 16, 7, 16, 17, 17, 136, 136, 254, 7, 0]).toString('base64')
+  await s3write('thumbnail: a WebP picture (PUT, versioned URL)', 'themes.thumbnail', { id: k('TH'), image: `data:image/webp;base64,${webp}` })
+  await s3write('thumbnail: not a WebP', 'themes.thumbnail', { id: k('TH'), image: `data:image/webp;base64,${Buffer.from('GIF89a-not-webp').toString('base64')}` })
+  await s3write('thumbnail: no such theme', 'themes.thumbnail', { id: NOPE, image: `data:image/webp;base64,${webp}` })
+
+  // ---- automations.runNow ----
+  const req = () => randomUUID()
+  const r1 = req()
+  await write('runNow: two orders (runs, records, metering, step jobs)', 'automations.runNow', { workflowId: k('W1'), subjectType: 'order', ids: [k('O1'), k('O2')], requestId: r1 })
+  await write('runNow: the same request again (nothing new)', 'automations.runNow', { workflowId: k('W1'), subjectType: 'order', ids: [k('O1')], requestId: r1 })
+  await write('runNow: an order that is not there', 'automations.runNow', { workflowId: k('W1'), subjectType: 'order', ids: [NOPE], requestId: req() })
+  await write('runNow: a workflow that is off', 'automations.runNow', { workflowId: k('W2'), subjectType: 'order', ids: [k('O1')], requestId: req() })
+  await write('runNow: wrong record type', 'automations.runNow', { workflowId: k('W1'), subjectType: 'customer', ids: [k('O1')], requestId: req() })
+  await write('runNow: upper-case workflow id', 'automations.runNow', { workflowId: k('W1').toUpperCase(), subjectType: 'order', ids: [k('O1')], requestId: req() })
+}
+
 // A last fingerprint of every table on both copies (anything the per-case diff could miss).
 const ft = await hashes(oTs)
 const fr = await hashes(oRs)
@@ -4370,6 +4541,7 @@ await Promise.all([oTs.end(), oRs.end(), tsDb.$client?.end?.(), rsDb.$client?.en
 rsProc?.kill()
 fakes?.stop()
 courierFake.stop()
+fakeS3?.stop()
 for (const q of [...Object.values(queuesTs), ...Object.values(queuesRs)]) await q.close()
 bullTs.disconnect()
 bullRs.disconnect()

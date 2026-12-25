@@ -59,6 +59,8 @@ export function makeS3CompatClient(config: S3CompatClientConfig): S3Client {
     ...(config.endpoint ? { endpoint: config.endpoint } : {}),
     ...(config.forcePathStyle ? { forcePathStyle: true } : {}),
     ...(config.maxAttempts ? { maxAttempts: config.maxAttempts } : {}),
+    // Tests only (api-rs parity sweep): every bucket call goes to a local fake S3, path style.
+    ...(process.env.S3_ENDPOINT_OVERRIDE ? { endpoint: process.env.S3_ENDPOINT_OVERRIDE, forcePathStyle: true } : {}),
     requestHandler: {
       ...S3_COMPAT_TIMEOUTS,
       ...config.timeouts,
