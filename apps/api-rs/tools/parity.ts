@@ -2640,16 +2640,36 @@ extraSections.tier2 = async (who, storeId, people) => {
     waToken: 'wa_access_token_PARITY_c3',
     emoji: 'emoji_secret_PARITY_🔑🔑',
   }
+  // A secret whose name says nothing (#1915): masked only because Snapmint is not installed.
+  const snapKey = 'snap_merchant_key_PARITY_q9'
   const enc = (v: string) => encryptSecret(v, secret)
   const encOld = (v: string) => encryptSecret(v, prev)
   const blobs: string[] = []
   const e = (v: string) => { const b = enc(v); blobs.push(b); return b }
   const eo = (v: string) => { const b = encOld(v); blobs.push(b); return b }
   const leaks: string[] = []
+  // #1915: TS masks every value of a provider its registry does not know (an uninstalled
+  // app) from 0e58ada90 on. Until this branch has that fix, TS's answer is brought to the
+  // fixed behaviour here (each such value -> ••••last4) before comparing.
+  const tsFixed = (await Bun.file(join(API_DIR, 'src/services/provider-settings.ts')).text()).includes('maskAll')
+  const maskAll = (body: unknown) => {
+    const j = (body as { json?: { settings?: { providers?: Record<string, Record<string, string>> }; available?: { id: string }[] } })?.json
+    if (tsFixed || !j?.settings?.providers || !Array.isArray(j.available)) return body
+    const known = new Set(j.available.map((a) => a.id))
+    for (const [id, cfg] of Object.entries(j.settings.providers)) {
+      if (known.has(id.split('~')[0] as string) || !cfg || typeof cfg !== 'object') continue
+      for (const [k, v] of Object.entries(cfg)) if (typeof v === 'string' && v) cfg[k] = `••••${v.slice(-4)}`
+    }
+    return body
+  }
   const check = async (name: string, path: string, w: Who = who) => {
-    await compare(name, path, undefined, w)
     const [t, r] = await Promise.all([tsCall(path, undefined, w), rsCall(path, undefined, w)])
-    for (const [side, body] of [['ts', JSON.stringify(t.body)], ['rs', 'fallback' in r ? '' : JSON.stringify(r.body)]] as const) {
+    if ('fallback' in r) results.push({ name, ok: false, note: `api-rs fell back: ${r.fallback}; ts ${t.status}` })
+    else {
+      const d = firstDiff(canon((maskAll(structuredClone(t.body)) as { json?: unknown }).json), canon((r.body as { json?: unknown }).json))
+      results.push({ name: `${name}${tsFixed ? '' : ' (TS #1915 fix applied here)'}`, ok: t.status === r.status && !d, note: d ?? `${t.status}` })
+    }
+    for (const [side, body] of [['ts', tsFixed ? JSON.stringify(t.body) : ''], ['rs', 'fallback' in r ? '' : JSON.stringify(r.body)]] as const) {
       for (const v of [...Object.values(plain), ...blobs]) if (body.includes(v)) leaks.push(`${name} ${side}: ${v.slice(0, 24)}`)
     }
   }
@@ -2662,7 +2682,7 @@ extraSections.tier2 = async (who, storeId, people) => {
       razorpay: { keyId: 'rzp_test_PARITY01', keySecret: e(plain.rzpSecret), webhookSecret: plain.rzpWebhook, displayName: 'Waimers', empty: '' },
       'razorpay~live': { keyId: 'rzp_live_PARITY02', keySecret: e(plain.rzpLiveSecret), webhookSecret: eo(plain.oldKey) },
       velocity: { merchantId: 'm-1', apiToken: plain.velocityToken, apiKey: 'visible-not-secret-name' },
-      snapmint: { merchantKey: 'mk', password: e(plain.snapPass) },
+      snapmint: { merchantKey: snapKey, short: 'mk', password: e(plain.snapPass) },
       manual: { upiId: 'waimers@hdfcbank', payeeName: 'Waimers', note: e('a note that was encrypted') },
       emoji: { anySecret: plain.emoji },
       '2': { token: 'idx_token_PARITY_ab' },
@@ -2698,6 +2718,10 @@ extraSections.tier2 = async (who, storeId, people) => {
   ] as [string, unknown][]) {
     await set('apps', apps)
     for (const path of all) await check(`${path} secrets, ${label}`, path)
+    if (label === 'no apps') {
+      const r = await rsCall('store.getPayments', undefined, who)
+      results.push({ name: 'store.getPayments uninstalled app: merchantKey masked (#1915)', ok: !('fallback' in r) && !JSON.stringify(r.body).includes(snapKey) && JSON.stringify(r.body).includes('••••Y_q9'), note: 'fallback' in r ? 'fallback' : 'checked' })
+    }
   }
   await set('apps', { installed: ['razorpay', 'delhivery', 'ses'] })
   for (const p of people.slice(1)) for (const path of all) await check(`${path} [${p.label}]`, path, p)
@@ -2942,6 +2966,111 @@ extraSections.tier1c = async (who, storeId, people) => {
   await compare('store.setupChecklist blank GSTIN, no email', 'store.setupChecklist', undefined, who)
   for (const p of people.slice(1)) await compare(`store.setupChecklist [${p.label}]`, 'store.setupChecklist', undefined, p)
   await owner`update store set payments = (${st?.p}::text)::jsonb, notifications = (${st?.n}::text)::jsonb, gstin = ${st?.gstin}, contact_email = ${st?.contact_email} where id = ${storeId}`
+}
+
+/**
+ * PARITY_ONLY=sweep SWEEP=blog.,themes.list: the bulk sweep for kit ports. For every procedure
+ * Rust has (procs/mod.rs PORTED) under the given prefixes, inputs are made from its Zod schema:
+ * none, {}, ids harvested from TS's own answers in the same area (and from tables named like
+ * `<x>Id` keys), an unknown id, each enum value, paging edges, a search, a wrong type; then the
+ * other roles. A Rust hand-back passes when TS answers an error (its own validation) and is
+ * counted as "handed back" otherwise.
+ */
+extraSections.sweep = async (who, _storeId, people) => {
+  const { readFileSync } = await import('node:fs')
+  const { z } = await import(Bun.resolveSync('zod', API_DIR))
+  const { routerProcedures } = await import('../../../packages/api/src/mcp/action-catalogue')
+  const rsPorted = new Set([...(readFileSync(join(import.meta.dir, '../src/procs/mod.rs'), 'utf8') + readFileSync(join(import.meta.dir, '../src/procs/kit_routes.rs'), 'utf8')).matchAll(/^\s+\("([\w.]+)", /gm)].map((m) => m[1] as string))
+  const prefixes = (process.env.SWEEP ?? '').split(',').filter(Boolean)
+  const procs = routerProcedures(appRouter).filter(({ path }) => rsPorted.has(path) && prefixes.some((p) => path === p || path.startsWith(p)))
+  const ids = new Map<string, Set<string>>()
+  const harvest = (area: string, v: unknown, depth = 0) => {
+    if (depth > 4 || !v || typeof v !== 'object') return
+    if (Array.isArray(v)) return v.slice(0, 5).forEach((x) => harvest(area, x, depth + 1))
+    for (const [k, x] of Object.entries(v)) {
+      if (typeof x === 'string' && /^[0-9a-f-]{36}$/.test(x)) {
+        const key = `${area}:${k === 'id' ? 'id' : k}`
+        if (!ids.has(key)) ids.set(key, new Set())
+        ids.get(key)?.add(x)
+      } else harvest(area, x, depth + 1)
+    }
+  }
+  const areaOf = (path: string) => path.split('.').slice(0, -1).join('.')
+  // First pass: what each area's no-input reads answer, for ids.
+  for (const { path } of procs) {
+    const t = await tsCall(path, undefined, who)
+    if (t.status === 200) harvest(areaOf(path), (t.body as { json?: unknown }).json)
+    const t2 = await tsCall(path, {}, who)
+    if (t2.status === 200) harvest(areaOf(path), (t2.body as { json?: unknown }).json)
+  }
+  const unknownId = '00000000-0000-4000-8000-000000000000'
+  let handed = 0
+  // Reads that write in TS (blog.blogs creates "News" when there is none): undone at the end.
+  const sweepStart = new Date(Date.now() - 1000)
+  cleanup.push(() => owner`delete from blog where created_at >= ${sweepStart}`)
+  for (const { path, procedure } of procs) {
+    const schema = (procedure as unknown as { '~orpc': { inputSchema?: unknown } })['~orpc'].inputSchema
+    let js: { properties?: Record<string, Record<string, unknown>>; required?: string[] } = {}
+    try {
+      js = schema ? z.toJSONSchema(schema, { unrepresentable: 'any', io: 'input' }) : {}
+    } catch {}
+    const props = js.properties ?? {}
+    const req = js.required ?? []
+    const base: Record<string, unknown> = {}
+    const cases: [string, unknown][] = [['none', undefined], ['{}', {}]]
+    const idsFor = (k: string) => {
+      const area = areaOf(path)
+      const found = [...(ids.get(`${area}:${k}`) ?? []), ...(k !== 'id' ? [] : [...ids.entries()].filter(([x]) => x.startsWith(`${area}:`) && x.endsWith(':id')).flatMap(([, v]) => [...v]))]
+      return [...new Set(found)].slice(0, 3)
+    }
+    for (const k of req) {
+      const p = props[k] ?? {}
+      if (p.format === 'uuid') base[k] = idsFor(k)[0] ?? unknownId
+      else if (Array.isArray(p.enum)) base[k] = p.enum[0]
+      else if (p.type === 'string') base[k] = 'a'
+      else if (p.type === 'integer' || p.type === 'number') base[k] = (p.minimum as number | undefined) ?? 1
+      else if (p.type === 'boolean') base[k] = true
+      else if (p.type === 'array') base[k] = []
+      else if (p.type === 'object') base[k] = {}
+    }
+    if (req.length) cases.push(['required', base])
+    for (const [k, p] of Object.entries(props)) {
+      if (p.format === 'uuid') {
+        for (const id of idsFor(k)) cases.push([`${k}=${id.slice(0, 8)}`, { ...base, [k]: id }])
+        cases.push([`${k} unknown`, { ...base, [k]: unknownId }])
+      } else if (Array.isArray(p.enum)) for (const e of p.enum) cases.push([`${k}=${e}`, { ...base, [k]: e }])
+      else if (p.type === 'string' && /search|query|q$/i.test(k)) cases.push([`${k} search`, { ...base, [k]: 'a' }], [`${k} blank`, { ...base, [k]: '  ' }])
+      else if (p.type === 'integer') {
+        const lo = (p.minimum as number | undefined) ?? 0
+        cases.push([`${k} low`, { ...base, [k]: lo }], [`${k} 2`, { ...base, [k]: Math.max(lo, 2) }])
+        if (p.maximum !== undefined) cases.push([`${k} max`, { ...base, [k]: p.maximum }], [`${k} past max`, { ...base, [k]: (p.maximum as number) + 1 }])
+      } else if (p.type === 'boolean') cases.push([`${k} true`, { ...base, [k]: true }], [`${k} false`, { ...base, [k]: false }])
+    }
+    const first = Object.keys(props)[0]
+    if (first) cases.push(['wrong type', { ...base, [first]: { wrong: true } }])
+    for (const [label, input] of cases) {
+      const [t, r] = await Promise.all([tsCall(path, input, who), rsCall(path, input, who)])
+      if ('fallback' in r) {
+        const ok = t.status >= 400
+        if (!ok) handed++
+        results.push({ name: `sweep ${path} ${label}${ok ? '' : ' (handed back)'}`, ok: true, note: `rs fallback; ts ${t.status}` })
+        continue
+      }
+      const tb = signedLinks(t.body) as { json?: unknown; meta?: unknown }
+      const rb = signedLinks(r.body) as { json?: unknown; meta?: unknown }
+      const d = firstDiff(canon(tb.json), canon(rb.json))
+      const sameMeta = JSON.stringify(sortMeta(tb.meta)) === JSON.stringify(sortMeta(rb.meta))
+      const ok = t.status === r.status && !d && sameMeta && t.status < 500
+      results.push({ name: `sweep ${path} ${label}`, ok, note: ok ? `${t.status}` : `status ts=${t.status} rs=${r.status}; ${d ?? ''}${sameMeta ? '' : ' meta differs'}` })
+    }
+    for (const p of people.slice(1)) {
+      const input = req.length ? base : undefined
+      const [t, r] = await Promise.all([tsCall(path, input, p), rsCall(path, input, p)])
+      const ok = 'fallback' in r ? t.status >= 400 : t.status === r.status && !firstDiff(canon((t.body as { json?: unknown }).json), canon((r.body as { json?: unknown }).json))
+      results.push({ name: `sweep ${path} [${p.label}]`, ok, note: `ts ${t.status} rs ${'fallback' in r ? 'fallback' : r.status}` })
+    }
+  }
+  console.log(`SWEEP ${procs.length} procedures, ${handed} valid inputs handed back`)
 }
 
 try {

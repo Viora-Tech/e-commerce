@@ -63,6 +63,19 @@ fn is_secret(reg: &[&Value], provider: &str, key: &str) -> bool {
     flagged || secret_name(key)
 }
 
+/// `••••` + the last 4 UTF-16 units (JS `v.slice(-4)`).
+fn mask(v: &str) -> R<String> {
+    let units: Vec<u16> = v.encode_utf16().collect();
+    let tail = String::from_utf16(&units[units.len().saturating_sub(4)..]).map_err(|_| Out::Fallback("secret tail splits a character".into()))?;
+    Ok(format!("••••{tail}"))
+}
+
+/// `registry.get(baseProviderId(id))` exists.
+fn known(reg: &[&Value], provider: &str) -> bool {
+    let base = provider.split('~').next().unwrap_or(provider);
+    reg.iter().any(|f| f["id"] == base)
+}
+
 /// `presentProviderSettings(s, settingsSecret(), registry, previousSecrets())`.
 fn present(ctx: &Ctx<'_>, mut s: J, reg: &[&Value]) -> R<J> {
     if ctx.keys.current.is_none() {
@@ -83,13 +96,10 @@ fn present(ctx: &Ctx<'_>, mut s: J, reg: &[&Value]) -> R<J> {
             } else {
                 v
             };
-            let shown = if !plain.is_empty() && is_secret(reg, &id, &k) {
-                let units: Vec<u16> = plain.encode_utf16().collect();
-                let tail = String::from_utf16(&units[units.len().saturating_sub(4)..]).map_err(|_| Out::Fallback("secret tail splits a character".into()))?;
-                format!("••••{tail}")
-            } else {
-                plain
-            };
+            let shown = if !plain.is_empty() && is_secret(reg, &id, &k) { mask(&plain)? } else { plain };
+            // A provider the registry does not know (an uninstalled app) has every value
+            // masked, on top of the secret masking above (TS `maskAll`, #1915).
+            let shown = if known(reg, &id) || shown.is_empty() { shown } else { mask(&shown)? };
             masked.push((k, J::Str(shown)));
         }
         out.push((id, J::Obj(masked)));
@@ -180,5 +190,19 @@ mod tests {
         assert_eq!(ids, vec!["cod", "manual", "razorpay", "razorpay_upi"]);
         assert!(is_secret(&reg, "razorpay~live", "keySecret"));
         assert!(!is_secret(&reg, "razorpay", "keyId"));
+    }
+
+    #[test]
+    fn unknown_provider_masks_every_value() {
+        let reg = registry("payments", &[]);
+        assert!(known(&reg, "cod"));
+        assert!(!known(&reg, "snapmint"));
+        assert!(!known(&reg, "razorpay~live"));
+        // A plain value of an unknown app: masked once.
+        assert_eq!(mask("mk_live_12345678").ok().as_deref(), Some("••••5678"));
+        // A secret already masked, masked again: JS slice(-4) of "••••5678" is "5678".
+        assert_eq!(mask(&mask("sk_abcd5678").unwrap_or_default()).ok().as_deref(), Some("••••5678"));
+        // Short secrets: "ab" -> "••••ab" -> "••••••ab" (slice(-4) of "••••ab" is "••ab").
+        assert_eq!(mask(&mask("ab").unwrap_or_default()).ok().as_deref(), Some("••••••ab"));
     }
 }

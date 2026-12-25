@@ -44,6 +44,9 @@ mod shipment_reads;
 mod store_prefs;
 mod ready_to_ship;
 mod merge_preview;
+mod kit;
+pub mod kit_routes;
+mod content;
 
 use crate::rpc::{Out, RpcError, V};
 use crate::Ctx;
@@ -170,7 +173,7 @@ pub const PORTED: &[(&str, Spec)] = &[
 ];
 
 pub fn spec(path: &str) -> Option<Spec> {
-    PORTED.iter().find(|(p, _)| *p == path).map(|(_, s)| *s)
+    PORTED.iter().chain(kit_routes::ROUTES).find(|(p, _)| *p == path).map(|(_, s)| *s)
 }
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
@@ -272,7 +275,10 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
         "store.getPreorder" => store_prefs::get_preorder(ctx, In::new(input)).await,
         "store.getPreferences" => store_prefs::get_preferences(ctx, In::new(input)).await,
         "shipments.readyToShip" => ready_to_ship::list(ctx, In::new(input)).await,
-        _ => return Out::Fallback("not ported".into()),
+        _ => match kit_routes::call(ctx, path, input).await {
+            Some(r) => r,
+            None => return Out::Fallback("not ported".into()),
+        },
     };
     match r {
         Ok(v) => Out::Ok(v),
