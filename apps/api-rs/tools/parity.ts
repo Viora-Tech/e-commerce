@@ -3296,6 +3296,31 @@ extraSections.sweep = async (who, storeId, people) => {
       }
       sweepMore.set('blog.recent', [['tag', { limit: 3, tag: 'parity' }], ['handle', { limit: 12, blogHandle: 'news' }], ['empty strings', { limit: 2, tag: '', blogHandle: '' }]])
       sweepMore.set('inbox.metrics', [['7', { days: 7 }], ['366', { days: 366 }], ['0', { days: 0 }]])
+      const [tf] = await owner`select f.theme_id, f.path from theme_file f where f.encoding = 'utf8' order by f.path limit 1`
+      const [tb] = await owner`select f.theme_id, f.path from theme_file f where f.encoding <> 'utf8' order by f.path limit 1`
+      const [nt] = await owner`select t.id from theme t where not exists (select 1 from theme_import i where i.theme_id = t.id) limit 1`
+      if (tf) {
+        seeded.set('themes.code.files:themeId', [tf.theme_id as string, ...(nt ? [nt.id as string] : [])])
+        sweepMore.set('themes.code.read', [['text', { themeId: tf.theme_id, path: tf.path }], ['settings data', { themeId: tf.theme_id, path: 'config/settings_data.json' }], ['missing', { themeId: tf.theme_id, path: 'x/none.liquid' }], ...(tb ? [['binary', { themeId: tb.theme_id, path: tb.path }] as [string, unknown]] : []), ...(nt ? [['native', { themeId: nt.id, path: 'templates/index.json' }] as [string, unknown]] : [])])
+      }
+      const mcn = await owner`insert into marketing_campaign (id, store_id, kind, name, status, subject, created_at) values (gen_random_uuid(), ${storeId}, 'email', 'Parity draft', 'draft', 'Hi', '2026-12-03T00:00:00Z'), (gen_random_uuid(), ${storeId}, 'whatsapp', 'Parity sent', 'sent', '', '2026-12-04T00:00:00Z') returning id`
+      await owner`update marketing_campaign set started_at = '2026-12-04T01:00:00Z' where id = ${mcn[1]?.id}`
+      cleanup.push(() => owner`delete from marketing_campaign where id in ${owner(mcn.map((x) => x.id))}`)
+      const [qp] = await owner`select id from product order by id limit 1`
+      const [qo] = await owner`select id from "order" where status in ('open', 'completed') and not is_test order by placed_at desc nulls last limit 1`
+      if (qp && qo) {
+        const [qd] = await owner`insert into discount (id, store_id, title, kind, method, value, type, applies_to, applies_to_ids, managed_by, tiers, tier_count_mode, status) values (gen_random_uuid(), ${storeId}, 'Parity breaks', 'automatic', 'percent', 0, 'products', 'products', ${owner.json([qp.id])}, 'quantity-breaks', ${owner.json([{ quantity: 2, method: 'percent', value: 10 }, { quantity: 3, method: 'percent', value: 15 }])}, 'together', 'active') returning id`
+        const [qq] = await owner`insert into quantity_break_deal (id, store_id, discount_id, name, tier_texts, default_quantity, created_at) values (gen_random_uuid(), ${storeId}, ${qd?.id}, 'Parity deal', ${owner.json([{ quantity: 3, name: 'Three', label: 'Most popular', badge: 'Best' }, { quantity: 2, name: 'Two', label: '', badge: '' }])}, 2, '2026-12-05T00:00:00Z') returning id`
+        const [qu] = await owner`insert into discount_usage (id, store_id, discount_id, order_id, amount_paise, counted, tiers) values (gen_random_uuid(), ${storeId}, ${qd?.id}, ${qo.id}, 333, true, ${owner.json([{ items: 3, grossPaise: 3001, amountPaise: 450 }])}) returning id`
+        cleanup.push(() => owner`delete from discount where id = ${qd?.id}`)
+        cleanup.push(() => owner`delete from quantity_break_deal where id = ${qq?.id}`)
+        cleanup.push(() => owner`delete from discount_usage where id = ${qu?.id}`)
+      }
+      const mcs = await owner`select id from marketing_campaign order by created_at desc limit 3`
+      seeded.set('marketing.campaigns.get:id', mcs.map((x) => x.id as string))
+      const qbs = await owner`select id from quantity_break_deal order by created_at desc limit 3`
+      seeded.set('quantityBreaks.get:id', qbs.map((x) => x.id as string))
+      seeded.set('preorders.campaigns.get:id', pcs.map((x) => x.id as string))
       sweepMore.set('loyalty.activity', [['before', { before: '2026-12-24T00:00:00.000Z' }], ['limit 2', { limit: 2 }], ['date only (hands back)', { before: '2026-12-24' }], ['null before', { before: null }]])
     }
     const [ar] = await owner`insert into article (id, store_id, blog_id, title, handle, tags, author) values (gen_random_uuid(), ${storeId}, ${bl?.id}, 'Parity post', 'parity-post', ${['parity', 'news']}, 'Parity Writer') returning id`

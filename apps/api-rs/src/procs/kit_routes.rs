@@ -157,6 +157,12 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("search.recommendations.get", read("products.read")),
     ("rollouts.get", read("rollouts.read")),
     ("catalogs.get", read("settings.read")),
+    ("preorders.campaigns.get", read("products.read")),
+    ("marketing.campaigns.get", read("marketing.read")),
+    ("quantityBreaks.get", read("discounts.read")),
+    ("quantityBreaks.overview", read("discounts.read")),
+    ("themes.code.files", read("online_store.read")),
+    ("themes.code.read", read("online_store.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -300,6 +306,12 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "search.recommendations.get" => b4::recommendations_get(ctx, i).await,
         "rollouts.get" => b3::rollout_get(ctx, i).await,
         "catalogs.get" => b3::catalog_get(ctx, i).await,
+        "preorders.campaigns.get" => b4::preorder_campaign_get(ctx, i).await,
+        "marketing.campaigns.get" => b3::marketing_campaign_get(ctx, i).await,
+        "quantityBreaks.get" => b4::quantity_break_get(ctx, i).await,
+        "quantityBreaks.overview" => b4::quantity_breaks_overview(ctx, i).await,
+        "themes.code.files" => b3::theme_code_files(ctx, i).await,
+        "themes.code.read" => b3::theme_code_read(ctx, i).await,
         _ => return super::kit_routes_b::call(ctx, path, i).await,
     })
 }

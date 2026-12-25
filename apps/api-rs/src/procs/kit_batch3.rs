@@ -818,11 +818,70 @@ pub async fn metaobject_entries(ctx: &Ctx<'_>, i: In) -> R<V> {
 pub async fn marketing_campaigns(ctx: &Ctx<'_>, i: In) -> R<V> {
     i.object(true)?;
     let kind = i.opt_enum("kind", &["email", "whatsapp"])?;
+    let rows = campaign_rows(ctx, kind, None).await?;
+    Ok(V::A(
+        rows.into_iter()
+            .map(|(mut f, seg, stats)| {
+                super::put(&mut f, "segmentName", seg);
+                super::put(&mut f, "stats", stats);
+                V::O(f)
+            })
+            .collect(),
+    ))
+}
+
+/// `marketing.campaigns.get` (`campaignDetail`): a campaign that never started (a started one
+/// has a report, which stays on TS), its stats, segment and latest orders; null when unknown.
+pub async fn marketing_campaign_get(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let cid = id(&i.uuid("id")?)?;
+    let Some((mut f, seg, stats)) = campaign_rows(ctx, None, Some(cid)).await?.pop() else { return Ok(V::Null) };
+    if !matches!(f.iter().find(|(k, _)| k == "startedAt").map(|x| &x.1), Some(V::Null)) {
+        return Err(hand_back("started campaign: its report stays on TS".into()));
+    }
+    let cs = cid.to_string();
+    // rust-api-ok: the campaign's five latest orders
+    let orders = query_c(ctx, r#"select o."id"::text, o."number", a."name", o."email", o."total_paise", o."placed_at" from "order" o left join "address" a on a."id" = o."shipping_address_id" where o."attribution" ->> 'campaignId' = $1 and o."status" not in ('draft', 'cancelled') and o."is_test" = false order by o."placed_at" desc limit 6"#, &[&cs]).await?;
+    let keys: Vec<String> = orders.iter().map(|r| format!("{:?}", r.get::<_, Option<chrono::DateTime<chrono::Utc>>>(5))).collect();
+    if keys.windows(2).any(|w| w[0] == w[1]) {
+        return Err(hand_back("campaign orders share a placed time".into()));
+    }
+    let recent: Vec<V> = orders
+        .iter()
+        .take(5)
+        .map(|r| {
+            let customer = match super::cell(r, 2) {
+                V::Null => super::cell(r, 3),
+                v => v,
+            };
+            V::obj().set("id", super::cell(r, 0)).set("number", super::cell(r, 1)).set("totalPaise", super::cell(r, 4)).set("placedAt", super::cell(r, 5)).set("customer", customer).build()
+        })
+        .collect();
+    super::put(&mut f, "stats", stats);
+    super::put(&mut f, "segmentName", seg);
+    super::put(&mut f, "recentOrders", V::A(recent));
+    super::put(&mut f, "report", V::Null);
+    Ok(V::O(f))
+}
+
+type CampaignRow = (Vec<(String, V)>, V, V);
+
+/// The campaigns as `listCampaigns` reads them, each with its segment name and stats.
+async fn campaign_rows(ctx: &Ctx<'_>, kind: Option<String>, one: Option<uuid::Uuid>) -> R<Vec<CampaignRow>> {
     let t = &super::tables::MARKETING_CAMPAIGN;
     let cols: Vec<&str> = t.cols.iter().map(|(_, c)| *c).collect();
-    let wh = if kind.is_some() { r#" where "marketing_campaign"."kind" = $1"# } else { "" };
-    let k = kind.unwrap_or_default();
-    let p: Vec<&(dyn tokio_postgres::types::ToSql + Sync)> = if wh.is_empty() { vec![] } else { vec![&k] };
+    let k = kind.clone().unwrap_or_default();
+    let mut p: Vec<&(dyn tokio_postgres::types::ToSql + Sync)> = Vec::new();
+    let mut conds: Vec<String> = Vec::new();
+    if kind.is_some() {
+        p.push(&k);
+        conds.push(format!(r#""marketing_campaign"."kind" = ${}"#, p.len()));
+    }
+    if let Some(u) = one.as_ref() {
+        p.push(u);
+        conds.push(format!(r#""marketing_campaign"."id" = ${}"#, p.len()));
+    }
+    let wh = if conds.is_empty() { String::new() } else { format!(" where {}", conds.join(" and ")) };
     // rust-api-ok: generated columns; the store's campaigns (marketing-sized), as listCampaigns reads them
     let rows = query_c(ctx, &format!(r#"select {}, "customer_segment"."name", "marketing_campaign"."created_at"::text from "marketing_campaign" left join "customer_segment" on "customer_segment"."id" = "marketing_campaign"."segment_id"{wh} order by "marketing_campaign"."created_at" desc"#, cols.join(", ")), &p).await?;
     tie_or(&rows, "campaigns")?;
@@ -851,13 +910,10 @@ pub async fn marketing_campaigns(ctx: &Ctx<'_>, i: In) -> R<V> {
                 .set("orders", o.map(|o| o.get::<_, i32>(1) as i64).unwrap_or(0))
                 .set("revenuePaise", o.map(|o| o.get::<_, i32>(2) as i64).unwrap_or(0))
                 .build();
-            let mut f = t.fields(r);
-            super::put(&mut f, "segmentName", super::cell(r, kc));
-            super::put(&mut f, "stats", stats);
-            V::O(f)
+            (t.fields(r), super::cell(r, kc), stats)
         })
         .collect();
-    Ok(V::A(items))
+    Ok(items)
 }
 
 /// `giftCards.get` (`getGiftCard`): the card, its sale order number, today in the store's zone,
@@ -2308,5 +2364,69 @@ pub async fn sales_channel_controls(ctx: &Ctx<'_>, _i: In) -> R<V> {
         .set("controls", V::J(agents))
         .set("agents", V::A(list))
         .set("products", V::obj().set("active", n(0)).set("visible", n(1)).set("hiddenByTag", n(2)).build())
+        .build())
+}
+
+/// `IMPORT_ONLY` in theme-code/files.ts: shown in Edit code, never saved there.
+fn import_only(path: &str) -> bool {
+    let re = regex::Regex::new(r"^(templates/.+\.json|sections/(?:header|footer)-group\.json|config/settings_data\.json)$").expect("import-only");
+    re.is_match(path)
+}
+
+/// `themes.code.files` (`listCodeFiles`): an imported theme's files; a native theme hands back.
+pub async fn theme_code_files(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let tid = i.uuid("themeId")?;
+    let id = uuid::Uuid::parse_str(&tid).map_err(|_| super::bad_input("themeId"))?;
+    let row = query_opt_c(ctx, r#"select exists (select 1 from "theme_import" where "theme_import"."theme_id" = "theme"."id") from "theme" where "theme"."id" = $1"#, &[&id]).await?;
+    let Some(row) = row else {
+        return Err(Out::Err(crate::rpc::RpcError::new("NOT_FOUND", 404, format!("No theme {tid}"))));
+    };
+    if !row.get::<_, bool>(0) {
+        return Err(hand_back("native theme files (template rendering stays on TS)".into()));
+    }
+    // rust-api-ok: one theme's files (a Shopify theme: a few hundred)
+    let rows = query_c(ctx, r#"select "path", "size", "encoding", "draft_body" is not null from "theme_file" where "theme_file"."theme_id" = $1 order by "theme_file"."path""#, &[&id]).await?;
+    let mut drafts = 0i64;
+    let files: Vec<V> = rows
+        .iter()
+        .map(|r| {
+            let path: String = r.get(0);
+            let binary = r.get::<_, String>(2) != "utf8";
+            let draft: bool = r.get(3);
+            if draft {
+                drafts += 1;
+            }
+            let reason = if binary { V::S("binary".into()) } else if import_only(&path) { V::S("import-source".into()) } else { V::Null };
+            let editable = matches!(reason, V::Null);
+            V::obj().set("path", path).set("size", super::cell(r, 1)).set("binary", binary).set("editable", editable).set("readOnlyReason", reason).set("draft", draft).build()
+        })
+        .collect();
+    Ok(V::obj().set("kind", "imported").set("drafts", drafts).set("libraryUse", V::J(json!({}))).set("files", V::A(files)).build())
+}
+
+/// `themes.code.read` (`readCodeFile`): an imported theme's file with its unpublished save.
+pub async fn theme_code_read(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let (id, path, imported) = code_file_ref(ctx, &i).await?;
+    if !imported {
+        return Err(hand_back("native theme file (template rendering stays on TS)".into()));
+    }
+    let row = query_opt_c(ctx, r#"select "encoding", "size", "body", "draft_body" from "theme_file" where "theme_file"."theme_id" = $1 and "theme_file"."path" = $2"#, &[&id, &path]).await?;
+    let Some(r) = row else {
+        return Err(Out::Err(crate::rpc::RpcError::new("NOT_FOUND", 404, format!("No file {path}"))));
+    };
+    let binary = r.get::<_, String>(0) != "utf8";
+    let draft: Option<String> = r.get(3);
+    let body: String = draft.clone().unwrap_or_else(|| r.get::<_, Option<String>>(2).unwrap_or_default());
+    let reason = if binary { V::S("binary".into()) } else if import_only(&path) { V::S("import-source".into()) } else { V::Null };
+    let editable = matches!(reason, V::Null);
+    Ok(V::obj()
+        .set("path", path)
+        .set("size", if binary { super::cell(&r, 1) } else { V::I(body.len() as i64) })
+        .set("binary", binary)
+        .set("editable", editable)
+        .set("readOnlyReason", reason)
+        .set("draft", draft.is_some())
+        .set("body", if binary { String::new() } else { body })
         .build())
 }

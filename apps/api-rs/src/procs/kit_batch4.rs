@@ -317,6 +317,39 @@ pub async fn loop_sources(ctx: &Ctx<'_>, _i: In) -> R<V> {
 /// `preorders.campaigns.list` (`campaignSummaries`): every campaign, newest first, with its
 /// product count and counted orders / revenue.
 pub async fn preorder_campaigns(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    Ok(V::A(preorder_summaries(ctx, None).await?))
+}
+
+/// `preorders.campaigns.get` (`getPreorderCampaign`): the summary, its products and members.
+pub async fn preorder_campaign_get(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let id = i.uuid("id")?;
+    let Some(V::O(mut fields)) = preorder_summaries(ctx, Some(id.clone())).await?.pop() else {
+        return Err(Out::Err(RpcError::new("NOT_FOUND", 404, "Campaign not found")));
+    };
+    // rust-api-ok: one campaign's products
+    let rows = query_c(ctx, r#"select "id"::text, 'limit' = any("preorder_own"), "preorder_limit"::int8, "title" from "product" where "product"."preorder_campaign_id" = $1::text::uuid order by "product"."title" asc"#, &[&id]).await?;
+    no_ties(rows.iter().map(|r| r.get::<_, String>(3)), "campaign products")?;
+    let pids: Vec<String> = rows.iter().map(|r| r.get(0)).collect();
+    // rust-api-ok: those products' live variants
+    let vars = query_c(ctx, r#"select "id"::text, "product_id"::text, coalesce(("preorder_override"->'enabled') = 'false'::jsonb, false) from "variant" where "variant"."product_id" = any($1::text[]::uuid[]) and "variant"."archived_at" is null"#, &[&pids]).await?;
+    let mut members = Vec::new();
+    for r in &rows {
+        let pid: String = r.get(0);
+        let own: Vec<&tokio_postgres::Row> = vars.iter().filter(|v| v.get::<_, String>(1) == pid).collect();
+        let on: Vec<String> = own.iter().filter(|v| !v.get::<_, bool>(2)).map(|v| v.get(0)).collect();
+        if on.len() > 1 && on.len() < own.len() {
+            return Err(hand_back("some variants off: TS lists them in table order"));
+        }
+        let limit = if r.get::<_, bool>(1) { super::cell(r, 2) } else { V::Null };
+        members.push(V::obj().set("productId", pid).set("variantIds", if on.len() == own.len() { V::Null } else { V::A(on.into_iter().map(V::S).collect()) }).set("limit", limit).build());
+    }
+    fields.push(("productIds".into(), V::A(pids.into_iter().map(V::S).collect())));
+    fields.push(("members".into(), V::A(members)));
+    Ok(V::O(fields))
+}
+
+async fn preorder_summaries(ctx: &Ctx<'_>, one: Option<String>) -> R<Vec<V>> {
     // rust-api-ok: the store's pre-order campaigns (a few), each with two grouped counts
     let rows = query_c(
         ctx,
@@ -325,8 +358,8 @@ pub async fn preorder_campaigns(ctx: &Ctx<'_>, _i: In) -> R<V> {
             (select count(distinct l."order_id")::int8 from "order_line" l inner join "order" o on o."id" = l."order_id" where l."preorder_campaign_id" = c."id" and o."is_test" = false and o."status" <> 'cancelled' and o."status" <> 'draft'),
             (select coalesce(sum(l."quantity" * l."unit_price_paise"), 0)::int8 from "order_line" l inner join "order" o on o."id" = l."order_id" where l."preorder_campaign_id" = c."id" and o."is_test" = false and o."status" <> 'cancelled' and o."status" <> 'draft'),
             c."created_at"::text
-          from "preorder_campaign" c order by c."created_at" desc"#,
-        &[],
+          from "preorder_campaign" c where ($1::text is null or c."id" = $1::text::uuid) order by c."created_at" desc"#,
+        &[&one],
     )
     .await?;
     no_ties(rows.iter().map(|r| r.get::<_, String>(22)), "pre-order campaigns")?;
@@ -339,7 +372,7 @@ pub async fn preorder_campaigns(ctx: &Ctx<'_>, _i: In) -> R<V> {
         }
         out.push(o.build());
     }
-    Ok(V::A(out))
+    Ok(out)
 }
 
 // ---- Inbox numbers and knowledge base ----------------------------------------------------
@@ -592,4 +625,255 @@ pub async fn recommendations_get(ctx: &Ctx<'_>, i: In) -> R<V> {
         .set("product", V::obj().set("id", super::cell(&p, 0)).set("title", super::cell(&p, 1)).set("handle", super::cell(&p, 2)).set("status", super::cell(&p, 3)).build())
         .set("picks", V::obj().set("related", V::A(related)).set("complementary", V::A(complementary)).build())
         .build())
+}
+
+// ---- Quantity breaks ---------------------------------------------------------------------
+
+async fn quantity_breaks_required(ctx: &Ctx<'_>) -> R<()> {
+    if !app_entry(ctx, "quantity-breaks").await?.0 {
+        return Err(precondition("Install the Quantity breaks app first"));
+    }
+    Ok(())
+}
+
+/// `Math.round` (halves up).
+fn js_round(x: f64) -> i64 {
+    (x + 0.5).floor() as i64
+}
+
+fn num(v: Option<&Value>) -> f64 {
+    v.and_then(Value::as_f64).filter(|x| x.is_finite()).unwrap_or(0.0)
+}
+
+/// `dealTiers(tiers, texts)`: the stored tiers in the texts' order, each with its words.
+fn deal_tiers(tiers: &Value, texts: &Value) -> R<Value> {
+    let texts = texts.as_array().cloned().unwrap_or_default();
+    let at = |q: &Value| texts.iter().position(|t| t.get("quantity") == Some(q)).map(|p| p as i64).unwrap_or(-1);
+    let mut ts: Vec<Value> = match tiers {
+        Value::Null => vec![],
+        Value::Array(xs) => xs.clone(),
+        _ => return Err(hand_back("deal tiers not a list")),
+    };
+    ts.sort_by_key(|t| at(t.get("quantity").unwrap_or(&Value::Null)));
+    let mut out = Vec::new();
+    for t in ts {
+        let Value::Object(mut o) = t else { return Err(hand_back("deal tier not an object")) };
+        let w = usize::try_from(at(o.get("quantity").unwrap_or(&Value::Null))).ok().and_then(|i| texts.get(i));
+        for k in ["name", "label", "badge"] {
+            let v = w.and_then(|w| w.get(k)).filter(|v| !v.is_null()).cloned().unwrap_or(json!(""));
+            o.insert(k.into(), v);
+        }
+        out.push(Value::Object(o));
+    }
+    Ok(Value::Array(out))
+}
+
+/// The deals as `toRecord` shows them, newest first (or the one `one`).
+async fn deal_records(ctx: &Ctx<'_>, one: Option<String>) -> R<Vec<V>> {
+    // rust-api-ok: the store's quantity break deals (a few)
+    let rows = query_c(
+        ctx,
+        r#"select q."id"::text, d."id"::text, q."name", d."title", d."applies_to", d."applies_to_ids", d."tier_count_mode" = 'together', d."tiers", q."tier_texts", q."default_quantity"::int8, d."starts_at", d."ends_at",
+            case when d."status" <> 'active' then 'paused' when d."ends_at" is not null and d."ends_at" <= now() then 'ended' when d."starts_at" is not null and d."starts_at" > now() then 'scheduled' else 'active' end,
+            q."gift", q."addon", q."ab_test", q."created_at", q."updated_at", q."created_at"::text
+          from "quantity_break_deal" q inner join "discount" d on d."id" = q."discount_id"
+          where ($1::text is null or q."id" = $1::text::uuid) order by q."created_at" desc"#,
+        &[&one],
+    )
+    .await?;
+    if one.is_none() {
+        no_ties(rows.iter().map(|r| r.get::<_, String>(18)), "deals")?;
+    }
+    let ids_of = |scope: &str| -> Vec<String> {
+        let mut v: Vec<String> = Vec::new();
+        for r in rows.iter().filter(|r| r.get::<_, String>(4) == scope) {
+            for x in r.get::<_, Value>(5).as_array().into_iter().flatten() {
+                if let Some(s) = x.as_str() {
+                    if !v.iter().any(|y| y == s) {
+                        v.push(s.to_string());
+                    }
+                }
+            }
+        }
+        v
+    };
+    let (pids, cids) = (ids_of("products"), ids_of("collections"));
+    let mut titles: std::collections::HashMap<String, String> = Default::default();
+    if !pids.is_empty() {
+        // rust-api-ok: titles of the deals' products
+        for r in query_c(ctx, r#"select "id"::text, "title" from "product" where "product"."id"::text = any($1)"#, &[&pids]).await? {
+            titles.insert(r.get(0), r.get(1));
+        }
+    }
+    if !cids.is_empty() {
+        // rust-api-ok: titles of the deals' collections
+        for r in query_c(ctx, r#"select "id"::text, "title" from "collection" where "collection"."id"::text = any($1)"#, &[&cids]).await? {
+            titles.insert(r.get(0), r.get(1));
+        }
+    }
+    let mut out = Vec::new();
+    for r in &rows {
+        let ids: Value = r.get(5);
+        let targets: Vec<Value> = ids.as_array().into_iter().flatten().filter_map(|x| x.as_str().and_then(|s| titles.get(s).map(|t| json!({ "id": s, "title": t })))).collect();
+        out.push(
+            V::obj()
+                .set("id", super::cell(r, 0))
+                .set("discountId", super::cell(r, 1))
+                .set("name", super::cell(r, 2))
+                .set("title", super::cell(r, 3))
+                .set("appliesTo", super::cell(r, 4))
+                .set("appliesToIds", V::J(ids.clone()))
+                .set("targets", V::J(Value::Array(targets)))
+                .set("together", super::cell(r, 6))
+                .set("tiers", V::J(deal_tiers(&r.get::<_, Option<Value>>(7).unwrap_or(Value::Null), &r.get::<_, Value>(8))?))
+                .set("defaultQuantity", super::cell(r, 9))
+                .set("startsAt", super::cell(r, 10))
+                .set("endsAt", super::cell(r, 11))
+                .set("state", super::cell(r, 12))
+                .set("gift", super::cell(r, 13))
+                .set("addon", super::cell(r, 14))
+                .set("abTest", super::cell(r, 15))
+                .set("createdAt", super::cell(r, 16))
+                .set("updatedAt", super::cell(r, 17))
+                .build(),
+        );
+    }
+    Ok(out)
+}
+
+/// Rows of `uses(from, to)`: (order id, deal id, tiers, amount, total). `from_ms` None = epoch.
+async fn deal_uses(ctx: &Ctx<'_>, from_ms: Option<i64>, to_ms: i64) -> R<Vec<(String, Option<String>, Value, f64, f64)>> {
+    // rust-api-ok: the store's counted quantity-break uses in the window
+    let rows = query_c(
+        ctx,
+        r#"select u.order_id::text, q.id::text, coalesce(u.tiers, 'null'::jsonb), u.amount_paise::float8, o.total_paise::float8
+          from discount_usage u
+          join discount d on d.id = u.discount_id and d.managed_by = 'quantity-breaks'
+          join "order" o on o.id = u.order_id and o.status in ('open', 'completed') and not o.is_test
+          left join quantity_break_deal q on q.discount_id = d.id
+          where u.store_id = $1 and u.counted and jsonb_array_length(coalesce(u.tiers, '[]'::jsonb)) > 0
+            and o.placed_at >= to_timestamp($2::float8 / 1000) and o.placed_at < to_timestamp($3::float8 / 1000)"#,
+        &[&ctx.scope.member.store_id, &(from_ms.unwrap_or(0) as f64), &(to_ms as f64)],
+    )
+    .await?;
+    Ok(rows.iter().map(|r| (r.get(0), r.get(1), r.get(2), r.get::<_, Option<f64>>(3).unwrap_or(0.0), r.get::<_, Option<f64>>(4).unwrap_or(0.0))).collect())
+}
+
+fn added_revenue(tiers: &Value) -> i64 {
+    tiers.as_array().into_iter().flatten().fold(0i64, |sum, t| {
+        let items = num(t.get("items"));
+        if items > 1.0 {
+            sum + js_round(((num(t.get("grossPaise")) - num(t.get("amountPaise"))) * (items - 1.0)) / items)
+        } else {
+            sum
+        }
+    })
+}
+
+/// `perDeal(rows)`, keyed by deal id in first-seen order.
+fn per_deal(rows: &[(String, Option<String>, Value, f64, f64)]) -> serde_json::Map<String, Value> {
+    let mut out = serde_json::Map::new();
+    for (_, deal, tiers, amount, _) in rows {
+        let Some(d) = deal else { continue };
+        let cur = out.get(d).cloned().unwrap_or(json!({ "orders": 0, "addedPaise": 0, "savedPaise": 0 }));
+        let saved = num(cur.get("savedPaise")) + amount;
+        out.insert(d.clone(), json!({ "orders": cur["orders"].as_i64().unwrap_or(0) + 1, "addedPaise": cur["addedPaise"].as_i64().unwrap_or(0) + added_revenue(tiers), "savedPaise": js_num(saved) }));
+    }
+    out
+}
+
+/// A JS number as JSON (whole numbers without `.0`).
+fn js_num(x: f64) -> Value {
+    if x.fract() == 0.0 && x.abs() < 9.0e15 {
+        json!(x as i64)
+    } else {
+        json!(x)
+    }
+}
+
+fn now_ms() -> i64 {
+    chrono::Utc::now().timestamp_millis()
+}
+
+/// `quantityBreaks.get`: one deal and its numbers since it began.
+pub async fn quantity_break_get(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let id = i.uuid("id")?;
+    quantity_breaks_required(ctx).await?;
+    let Some(deal) = deal_records(ctx, Some(id.clone())).await?.pop() else {
+        return Err(Out::Err(RpcError::new("NOT_FOUND", 404, "Deal not found")));
+    };
+    let uses = deal_uses(ctx, None, now_ms()).await?;
+    let numbers = per_deal(&uses).get(&id).cloned().unwrap_or(json!({ "orders": 0, "addedPaise": 0, "savedPaise": 0 }));
+    Ok(V::obj().set("deal", deal).set("numbers", V::J(numbers)).build())
+}
+
+/// `totals(from, to, rows)` of `quantityBreakStats`.
+async fn break_totals(ctx: &Ctx<'_>, from_ms: i64, to_ms: i64, rows: &[(String, Option<String>, Value, f64, f64)]) -> R<Value> {
+    let r = query_c(
+        ctx,
+        r#"with o as (
+            select id, total_paise, placed_at from "order"
+            where store_id = $1 and status in ('open', 'completed') and not is_test
+              and placed_at >= to_timestamp($2::float8 / 1000) and placed_at < to_timestamp($3::float8 / 1000)
+          ), deals as (
+            select d.applies_to, d.applies_to_ids, d.ends_at, coalesce(d.starts_at, q.created_at) as since
+            from quantity_break_deal q join discount d on d.id = q.discount_id
+            where d.status = 'active'
+          )
+          select count(*)::float8, coalesce(sum(o.total_paise), 0)::float8,
+            (count(*) filter (where exists (
+              select 1 from order_line l join variant v on v.id = l.variant_id
+              join deals on o.placed_at >= deals.since and (deals.ends_at is null or o.placed_at < deals.ends_at)
+                and (deals.applies_to = 'all'
+                  or (deals.applies_to = 'products' and deals.applies_to_ids ? v.product_id::text)
+                  or (deals.applies_to = 'collections' and exists (
+                    select 1 from collection_product cp
+                    where cp.product_id = v.product_id and deals.applies_to_ids ? cp.collection_id::text)))
+              where l.order_id = o.id and not l.gift_card
+            )))::float8
+          from o"#,
+        &[&ctx.scope.member.store_id, &(from_ms as f64), &(to_ms as f64)],
+    )
+    .await?;
+    let r = r.first().ok_or_else(|| hand_back("no totals row"))?;
+    let (orders, total, eligible_all): (f64, f64, f64) = (r.get(0), r.get(1), r.get(2));
+    let mut paid: Vec<(String, f64)> = Vec::new();
+    for (oid, _, _, _, t) in rows {
+        match paid.iter_mut().find(|(o, _)| o == oid) {
+            Some(e) => e.1 = *t,
+            None => paid.push((oid.clone(), *t)),
+        }
+    }
+    let with_tier: f64 = paid.iter().map(|x| x.1).sum();
+    let size = paid.len() as f64;
+    let without = orders - size;
+    let average = |sum: f64, count: f64| if count > 0.0 { json!(js_round(sum / count)) } else { Value::Null };
+    let eligible = eligible_all.max(size);
+    Ok(json!({
+        "orders": js_num(orders),
+        "tierOrders": paid.len(),
+        "addedPaise": rows.iter().map(|r| added_revenue(&r.2)).sum::<i64>(),
+        "savedPaise": js_num(rows.iter().map(|r| r.3).sum::<f64>()),
+        "averageWithPaise": average(with_tier, size),
+        "averageWithoutPaise": average(total - with_tier, without),
+        "eligibleOrders": js_num(eligible),
+        "takeRate": if eligible > 0.0 { js_num(size / eligible) } else { Value::Null },
+    }))
+}
+
+/// `quantityBreaks.overview`: every deal and the last 30 days against the 30 before.
+pub async fn quantity_breaks_overview(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    quantity_breaks_required(ctx).await?;
+    let deals = deal_records(ctx, None).await?;
+    let now = now_ms();
+    let back = |d: i64| now - d * 86_400_000;
+    let current = deal_uses(ctx, Some(back(30)), now).await?;
+    let previous = deal_uses(ctx, Some(back(60)), back(30)).await?;
+    let stats = json!({
+        "current": break_totals(ctx, back(30), now, &current).await?,
+        "previous": break_totals(ctx, back(60), back(30), &previous).await?,
+        "byDeal": per_deal(&current),
+    });
+    Ok(V::obj().set("deals", V::A(deals)).set("stats", V::J(stats)).build())
 }
