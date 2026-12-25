@@ -193,6 +193,8 @@ export const PORTED: Record<string, { tables: string; effects: string; parity: s
   'gstInvoices.gstNumbers': P('gst_registration, store', R, 'kit: sweep'),
   'search.recommendations.list': P('product_recommendation, product, store', R, 'kit: sweep (seeded picks)'),
   'search.recommendations.get': P('product_recommendation, product, store', R, 'kit: sweep (seeded picks)'),
+  'rollouts.get': P('rollout, rollout_change, theme, discount, catalog', R, 'kit: sweep (seeded rollouts, shares the list view)'),
+  'catalogs.get': P('catalog, catalog_product, catalog_collection, catalog_price, variant, product, market', R, 'kit: sweep (parity catalog)'),
   'store.getGeneral': P('store', R, 'real + 10 address blobs (valid, partial, each refusal) + blanks + roles'),
   'customers.segments': P('customer_segment, customer, order, cart, return_request', R, 'none + 22 fixture segments (every field/op, any/all, odd values), with and without extras, roles'),
   'orders.neighbours': P('order', R, 'first/second/last + unknown + bad id'),

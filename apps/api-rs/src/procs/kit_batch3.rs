@@ -1999,9 +1999,25 @@ pub async fn rollouts_list(ctx: &Ctx<'_>, i: In) -> R<V> {
     const ST: &[&str] = &["draft", "scheduled", "active", "paused", "ended", "archived"];
     i.object(true)?;
     let statuses = i.opt_arr("statuses", 0, ST.len(), super::input::enum_item(ST))?.unwrap_or_default();
+    Ok(V::A(rollout_views(ctx, statuses, None).await?))
+}
+
+/// `rollouts.get` (`getRollout`): one rollout's view, as the list shows it.
+pub async fn rollout_get(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let id = i.uuid("id")?;
+    let mut views = rollout_views(ctx, Vec::new(), Some(id)).await?;
+    match views.pop() {
+        Some(v) => Ok(v),
+        None => Err(Out::Err(crate::rpc::RpcError::new("NOT_FOUND", 404, "Rollout not found"))),
+    }
+}
+
+/// `listRollouts` / `getRollout`: the rollouts' views with their changes and labels.
+async fn rollout_views(ctx: &Ctx<'_>, statuses: Vec<String>, one: Option<String>) -> R<Vec<V>> {
     let all = statuses.is_empty();
     // rust-api-ok: a store's rollouts (a handful of events and tests)
-    let rows = query_c(ctx, r#"select "id", "name", "kind", "status", "starts_at", "ends_at", "end_action", "started_at", "ended_at", "error", "notes", "audience", "ab_outcome", "created_at", "created_at"::text from "rollout" where ($1 or "rollout"."status" = any($2)) order by "rollout"."created_at" desc"#, &[&all, &statuses]).await?;
+    let rows = query_c(ctx, r#"select "id", "name", "kind", "status", "starts_at", "ends_at", "end_action", "started_at", "ended_at", "error", "notes", "audience", "ab_outcome", "created_at", "created_at"::text from "rollout" where ($1 or "rollout"."status" = any($2)) and ($3::text is null or "rollout"."id" = $3::text::uuid) order by "rollout"."created_at" desc"#, &[&all, &statuses, &one]).await?;
     tie_or(&rows, "rollouts")?;
     let ids: Vec<uuid::Uuid> = rows.iter().map(|r| r.get(0)).collect();
     // rust-api-ok: the listed rollouts' changes (a few each)
@@ -2060,7 +2076,7 @@ pub async fn rollouts_list(ctx: &Ctx<'_>, i: In) -> R<V> {
                 .build()
         })
         .collect();
-    Ok(V::A(out))
+    Ok(out)
 }
 
 /// Whether `localeCompare` orders these ISO strings like a byte compare: every string has the
@@ -2198,10 +2214,38 @@ pub async fn activity_feed(ctx: &Ctx<'_>, _i: In) -> R<V> {
 /// `catalogs.list` (`listCatalogs`): every catalog A–Z with its product count, fixed prices and
 /// the markets that use it.
 pub async fn catalogs_list(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    Ok(V::A(catalog_summaries(ctx, None).await?))
+}
+
+/// `catalogs.get` (`getCatalog`): the summary, its products and collections, fixed prices.
+pub async fn catalog_get(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let id = i.uuid("id")?;
+    let Some(V::O(mut fields)) = catalog_summaries(ctx, Some(id.clone())).await?.pop() else {
+        return Err(Out::Err(crate::rpc::RpcError::new("NOT_FOUND", 404, "Catalog not found")));
+    };
+    // rust-api-ok: one catalog's chosen products
+    let ps = query_c(ctx, r#"select "product_id"::text from "catalog_product" where "catalog_product"."catalog_id" = $1::text::uuid order by "catalog_product"."created_at" asc, "catalog_product"."id" asc"#, &[&id]).await?;
+    // rust-api-ok: one catalog's chosen collections
+    let cs = query_c(ctx, r#"select "collection_id"::text from "catalog_collection" where "catalog_collection"."catalog_id" = $1::text::uuid order by "catalog_collection"."created_at" asc, "catalog_collection"."id" asc"#, &[&id]).await?;
+    // rust-api-ok: one catalog's fixed prices
+    let prices = query_c(ctx, r#"select k."variant_id"::text, p."id"::text, p."title", v."title", k."currency", k."amount_minor"::int8, k."compare_at_minor"::int8, v."price_paise"::int8 from "catalog_price" k inner join "variant" v on v."id" = k."variant_id" inner join "product" p on p."id" = v."product_id" where k."catalog_id" = $1::text::uuid order by p."title" asc, v."position" asc, k."variant_id" asc, k."currency" asc"#, &[&id]).await?;
+    fields.push(("productIds".into(), V::A(ps.iter().map(|r| V::S(r.get(0))).collect())));
+    fields.push(("collectionIds".into(), V::A(cs.iter().map(|r| V::S(r.get(0))).collect())));
+    const PK: [&str; 8] = ["variantId", "productId", "title", "variantTitle", "currency", "amountMinor", "compareAtMinor", "pricePaise"];
+    fields.push((
+        "prices".into(),
+        V::A(prices.iter().map(|r| PK.iter().enumerate().fold(V::obj(), |o, (n, k)| o.set(k, super::cell(r, n))).build()).collect()),
+    ));
+    Ok(V::O(fields))
+}
+
+/// `summaries(tx, id?)`: catalogs by name, each with its product count and markets.
+async fn catalog_summaries(ctx: &Ctx<'_>, one: Option<String>) -> R<Vec<V>> {
     // rust-api-ok: a store's catalogs (a handful, one per market group)
-    let rows = query_c(ctx, r#"select c."id", c."name", c."status", c."scope", c."price_adjustment_bp", c."include_compare_at", case when c."scope" = 'chosen' then (select count(*) from "product" p where p."status" = 'active' and p."is_system_test" = false and p."id" in (select cp.product_id from "catalog_product" cp where cp.catalog_id = c."id" union select col.product_id from "catalog_collection" cc join "collection_product" col on col.collection_id = cc.collection_id where cc.catalog_id = c."id")) end, (select count(*) from "catalog_price" k where k."catalog_id" = c."id") from "catalog" c order by c."name" asc, c."id" asc"#, &[]).await?;
+    let rows = query_c(ctx, r#"select c."id", c."name", c."status", c."scope", c."price_adjustment_bp", c."include_compare_at", case when c."scope" = 'chosen' then (select count(*) from "product" p where p."status" = 'active' and p."is_system_test" = false and p."id" in (select cp.product_id from "catalog_product" cp where cp.catalog_id = c."id" union select col.product_id from "catalog_collection" cc join "collection_product" col on col.collection_id = cc.collection_id where cc.catalog_id = c."id")) end, (select count(*) from "catalog_price" k where k."catalog_id" = c."id") from "catalog" c where ($1::text is null or c."id" = $1::text::uuid) order by c."name" asc, c."id" asc"#, &[&one]).await?;
     if rows.is_empty() {
-        return Ok(V::A(vec![]));
+        return Ok(vec![]);
     }
     let all: i64 = query_c(ctx, r#"select count(*) from "product" where ("product"."status" = 'active' and "product"."is_system_test" = false)"#, &[]).await?.first().map(|r| r.get(0)).unwrap_or(0);
     let ids: Vec<uuid::Uuid> = rows.iter().map(|r| r.get(0)).collect();
@@ -2230,7 +2274,7 @@ pub async fn catalogs_list(ctx: &Ctx<'_>, _i: In) -> R<V> {
                 .build(),
         );
     }
-    Ok(V::A(out))
+    Ok(out)
 }
 
 /// `salesChannels.controls` (`loadAgentControls`): what AI agents may show, each agent's

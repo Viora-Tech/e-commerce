@@ -155,6 +155,8 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("gstInvoices.gstNumbers", read("orders.read")),
     ("search.recommendations.list", read("products.read")),
     ("search.recommendations.get", read("products.read")),
+    ("rollouts.get", read("rollouts.read")),
+    ("catalogs.get", read("settings.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -296,6 +298,8 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "gstInvoices.gstNumbers" => b4::gst_numbers(ctx, i).await,
         "search.recommendations.list" => b4::recommendations_list(ctx, i).await,
         "search.recommendations.get" => b4::recommendations_get(ctx, i).await,
+        "rollouts.get" => b3::rollout_get(ctx, i).await,
+        "catalogs.get" => b3::catalog_get(ctx, i).await,
         _ => return super::kit_routes_b::call(ctx, path, i).await,
     })
 }
