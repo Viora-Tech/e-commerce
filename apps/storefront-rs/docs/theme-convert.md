@@ -197,7 +197,8 @@ frees the memory immediately.
 **Hot filters**: bridged Liquid filters are looked up once when the environment is built;
 `html_escape` runs in place. `jinja::shopify::tests::hot_filters_bench` (release, `--ignored`):
 `money` + `escape` 2.11 → 1.64 µs per item. The editor-bench page is slower in MiniJinja than in
-Liquid on 25 Dec (×0.72 to ×0.77), see `docs/handoff/changes/2026-12-25-theme-convert-followups.md`.
+Liquid on 25 Dec because the Liquid engine got 2.2× faster; see
+`docs/handoff/changes/2026-12-25-minijinja-speed.md` for the A/B, where the time goes and the fixes.
 
 **Not done yet** (each needs the owner):
 

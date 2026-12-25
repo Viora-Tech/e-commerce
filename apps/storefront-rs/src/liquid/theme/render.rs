@@ -351,6 +351,9 @@ pub struct PageRender {
     trace: Mutex<RenderTrace>,
     /// Theme fonts any render of this page asked for (`ctx.runtime.fonts`), first use first.
     fonts: Mutex<Vec<String>>,
+    /// `globals` shared, made on first use (the section engine reads it in every section instead
+    /// of copying the map). Pages do not change their globals once rendering starts.
+    shared_globals: std::sync::OnceLock<Arc<Obj>>,
 }
 
 /// One render's output and what it noted.
@@ -418,7 +421,13 @@ impl PageRender {
             budget: RenderBudget::new(),
             trace: Mutex::new(RenderTrace::default()),
             fonts: Mutex::new(Vec::new()),
+            shared_globals: std::sync::OnceLock::new(),
         }
+    }
+
+    /// The page's globals, shared (copied once per page, not once per section).
+    pub fn shared_globals(&self) -> Arc<Obj> {
+        self.shared_globals.get_or_init(|| Arc::new(self.globals.clone())).clone()
     }
 
     /// What every render of this page read so far (for the page cache: `keepable`, `ttl`).

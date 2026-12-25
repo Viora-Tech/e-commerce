@@ -176,6 +176,17 @@ impl Object for FormFn {
 /// Adds `shopify_form`, `script_nonce`, `shopify_paginate`, `html_escape`, Liquid's `split` and
 /// `replace`, and a Liquid-printing `safe`.
 pub fn register(env: &mut Environment<'static>) {
+    // `money`, the most used filter on a product grid, straight to the Liquid money code: the same
+    // function the bridge ends in, without building a Liquid context per price.
+    env.add_filter("money", |state: &State, v: Value, _rest: minijinja::value::Rest<minijinja::value::ValueOrKwargs>| -> Result<Value, Error> {
+        let rt = rt_runtime(state);
+        let text = match rt.as_ref().and_then(|r| r.downcast_ref::<ThemeRuntime>()) {
+            Some(theme) => crate::liquid::filters::shopify_money::money(theme, &from_mj(&v)),
+            None => Err(crate::liquid::error::Error::render("Liquid render without a runtime")),
+        }
+        .map_err(|e| Error::new(minijinja::ErrorKind::InvalidOperation, format!("money: {e}")))?;
+        Ok(Value::from_safe_string(text))
+    });
     env.add_global("shopify_form", Value::from_object(FormFn));
     env.add_function("script_nonce", |state: &State| -> Value {
         let nonce = theme_rt(state).map(|r| r.nonce).unwrap_or_default();

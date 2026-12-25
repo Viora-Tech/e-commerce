@@ -211,11 +211,18 @@ fn translate_fn(state: &State, key: &str, args: &[Value]) -> Value {
         .unwrap_or(LValue::Undefined);
     let mut node = locale.clone();
     for part in key.split('.') {
-        node = crate::liquid::context::read_property(&node, &LValue::from(part));
+        node = crate::liquid::context::read_property_str(&node, part);
     }
     let present = matches!(node, LValue::Str(_)) || matches!(node, LValue::Object(_) | LValue::Drop(_));
     if !present {
         return Value::from(key);
+    }
+    // A plain text (no `{{ }}`, no plural forms) prints as it is: the locale's own string, no copy
+    // (what Liquid's `t` does).
+    if let LValue::Str(text) = &node {
+        if !text.contains("{{") && !text.starts_with("Translation missing:") {
+            return if key.ends_with("_html") || key.ends_with(".html") { Value::from_safe_string(text.to_string()) } else { Value::from(text.clone()) };
+        }
     }
     let vars: Vec<(String, LValue)> = liquid_args(args).items.into_iter().filter_map(|a| a.name.map(|n| (n.to_string(), a.value))).collect();
     let text = translate(&locale, key, &vars);

@@ -72,7 +72,7 @@ impl Object for LqList {
 
     fn get_value(self: &Arc<Self>, key: &Value) -> Option<Value> {
         if let Some(name) = key.as_str() {
-            return match read_property(&self.drop, &LValue::from(name)) {
+            return match crate::liquid::context::read_property_str(&self.drop, name) {
                 LValue::Undefined => None,
                 other => Some(to_mj(&other)),
             };
@@ -134,14 +134,15 @@ impl Object for Lq {
     }
 
     fn get_value(self: &Arc<Self>, key: &Value) -> Option<Value> {
-        let k = match key.as_str() {
-            Some(s) => LValue::from(s),
+        // A name reads without copying the key (the hot path: `product.title`).
+        let found = match key.as_str() {
+            Some(s) => crate::liquid::context::read_property_str(&self.0, s),
             None => match i64::try_from(key.clone()) {
-                Ok(i) => LValue::Num(i as f64),
+                Ok(i) => read_property(&self.0, &LValue::Num(i as f64)),
                 Err(_) => return None,
             },
         };
-        match read_property(&self.0, &k) {
+        match found {
             LValue::Undefined => None,
             other => Some(to_mj(&other)),
         }

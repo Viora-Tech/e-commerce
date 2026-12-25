@@ -34,8 +34,11 @@ use std::time::Instant;
 
 /// The section's variables over the page's globals: locals first, then globals (`menus` is
 /// `linklists`), so the globals are never copied per section. `globals` is the page's globals.
+/// A section's variables by name (foldhash: every name a template reads is looked up here first).
+type Locals = HashMap<String, Value, foldhash::fast::RandomState>;
+
 struct Scope {
-    locals: HashMap<String, Value>,
+    locals: Locals,
     globals: Arc<Obj>,
 }
 
@@ -199,7 +202,7 @@ fn block_value(page: &PageRender, theme: &SectionTheme, kind: &str, b: &BlockInp
 /// theme): settings and blocks typed exactly as the Liquid path types them (`section_object`:
 /// Shopify setting types, defaults, resource drops), so a converted file draws what the Liquid one
 /// drew. Each setting by name, `section`, and `blocks` with `attrs` (= `shopify_attributes`).
-fn converted_locals(page: &PageRender, section: &SectionInput, out: &mut HashMap<String, Value>) {
+fn converted_locals(page: &PageRender, section: &SectionInput, out: &mut Locals) {
     // Settings with a dynamic source (`{{ closest.product }}`) read the page's resource, as the
     // Liquid path fills them; one that cannot be read keeps the stored text.
     let obj = page.section_object_filled(section).unwrap_or_else(|_| page.section_object(section));
@@ -246,8 +249,8 @@ fn converted_block(b: &LValue) -> Value {
 }
 
 /// The section's variables (settings by name, `blocks`, `section`, the runtime handle).
-fn locals(page: &PageRender, theme: &SectionTheme, section: &SectionInput, props: &LValue, rt: &Arc<RenderRt>) -> HashMap<String, Value> {
-    let mut out: HashMap<String, Value> = HashMap::new();
+fn locals(page: &PageRender, theme: &SectionTheme, section: &SectionInput, props: &LValue, rt: &Arc<RenderRt>) -> Locals {
+    let mut out = Locals::default();
     out.insert(RT_KEY.into(), Value::from_dyn_object(rt.clone()));
     if page.bundle.sections.contains_key(&section.kind) {
         converted_locals(page, section, &mut out);
@@ -288,7 +291,7 @@ pub fn section_pass(page: &Arc<PageRender>, theme: &SectionTheme, section: &Sect
     let engine_limits = crate::liquid::engine::Limits::default();
     let (started, deadline) = page.budget.start(engine_limits.render_time)?;
     let rt = Arc::new(RenderRt::new(page.runtime.clone()));
-    let scope = Scope { locals: locals(page, theme, section, props, &rt), globals: Arc::new(page.globals.clone()) };
+    let scope = Scope { locals: locals(page, theme, section, props, &rt), globals: page.shared_globals() };
     let result = theme
         .env
         .get_template(&section_template(&section.kind))
@@ -304,7 +307,16 @@ pub fn section_pass(page: &Arc<PageRender>, theme: &SectionTheme, section: &Sect
     if html.len() > engine_limits.output_chars {
         return Err(Error::limit(format!("{}: the section wrote more than its output limit", def.path)));
     }
+    // Most sections have no `srcset`: hand the text back as it is (no lowercase copy, no copy).
+    if !has_srcset(&html) {
+        return Ok(html);
+    }
     Ok(honest_srcsets(&html))
+}
+
+/// `html` mentions `srcset` in any case (what `honest_srcsets` checks first).
+fn has_srcset(html: &str) -> bool {
+    html.as_bytes().windows(6).any(|w| w.eq_ignore_ascii_case(b"srcset"))
 }
 
 /// The comment a section that cannot draw leaves on the page (its file, line and reason; never

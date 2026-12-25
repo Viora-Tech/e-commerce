@@ -515,3 +515,80 @@ fn list_drops_are_lists() {
     let p = Arc::new(PageRender::new(p.bundle.clone(), g, p.runtime.clone(), Arc::new(Values)));
     assert_eq!(render(&p, json!({"sectionType": "l"})), "AB|123|3|Glass pads|C");
 }
+
+// Where MiniJinja spends its time: each editor-bench section alone, then one operation at a time
+// (a property read, `money`, `t`, `image.size`) over the 12 products, in both engines.
+//   cargo test --release --bin storefront-rs jinja::sample_tests::bench_parts -- --ignored --nocapture
+#[test]
+#[ignore]
+fn bench_parts() {
+    let n: usize = std::env::var("BENCH_N").ok().and_then(|v| v.parse().ok()).unwrap_or(2000);
+    let (page, sections) = bench_page();
+    let theme = theme_of(&page);
+    for (s, p) in &sections {
+        let (l, _) = median_us(n, &|| {
+            std::hint::black_box(page.render_section_result(s).unwrap());
+        });
+        let (j, _) = median_us(n, &|| {
+            std::hint::black_box(section_pass(&page, &theme, s, p).unwrap());
+        });
+        println!("section {:<16} liquid {l:>7.1}  minijinja {j:>7.1}  x{:.2}", s.kind, l / j);
+        let (so, _) = median_us(n, &|| {
+            std::hint::black_box(page.section_object(s));
+        });
+        let (sf, _) = median_us(n, &|| {
+            std::hint::black_box(page.section_object_filled(s).unwrap());
+        });
+        let (sg, _) = median_us(n, &|| {
+            std::hint::black_box(page.shared_globals());
+        });
+        println!("   section_object {so:.1}  filled {sf:.1}  globals {sg:.2}");
+    }
+    let ops: [(&str, &str, &str); 11] = [
+        ("nothing", "x", "x"),
+        ("include x12", "{% for product in products %}{% render 'c' %}{% endfor %}", "{% for product in products %}{% include \"c\" %}{% endfor %}"),
+        ("include+prop x12", "{% for product in products %}{% render 'd', product: product %}{% endfor %}", "{% for product in products %}{% include \"d\" %}{% endfor %}"),
+        ("empty loop", "{% for product in products %}.{% endfor %}", "{% for product in products %}.{% endfor %}"),
+        ("product.title", "{% for product in products %}{{ product.title }}{% endfor %}", "{% for product in products %}{{ product.title }}{% endfor %}"),
+        ("product.handle x5", "{% for product in products %}{{ product.handle }}{{ product.handle }}{{ product.handle }}{{ product.handle }}{{ product.handle }}{% endfor %}", "{% for product in products %}{{ product.handle }}{{ product.handle }}{{ product.handle }}{{ product.handle }}{{ product.handle }}{% endfor %}"),
+        ("if compare > price", "{% for product in products %}{% if product.compare_at_price > product.price %}x{% endif %}{% endfor %}", "{% for product in products %}{% if product.compare_at_price > product.price %}x{% endif %}{% endfor %}"),
+        ("money", "{% for product in products %}{{ product.price | money }}{% endfor %}", "{% for product in products %}{{ product.price | money }}{% endfor %}"),
+        ("t", "{% for product in products %}{{ 'products.product.sale' | t }}{% endfor %}", "{% for product in products %}{{ t(\"products.product.sale\") }}{% endfor %}"),
+        ("image size", "{% for product in products %}{{ product.image | image_url: width: 600 }}{% endfor %}", "{% for product in products %}{{ product.image.size(600) }}{% endfor %}"),
+        ("include card", "", ""),
+    ];
+    for (name, lsrc, jsrc) in ops {
+        if lsrc.is_empty() {
+            continue;
+        }
+        let mut lfiles: Vec<(String, String)> = page.bundle.text_files().map(|(p, t)| (p.to_string(), t.to_string())).filter(|(p, _)| p.starts_with("locales/") || p.starts_with("config/") || p.starts_with("layout/")).collect();
+        let mut jfiles = lfiles.clone();
+        lfiles.push(("snippets/c.liquid".into(), ".".into()));
+        lfiles.push(("snippets/d.liquid".into(), "{{ product.title }}".into()));
+        jfiles.push(("parts/c.part".into(), ".".into()));
+        jfiles.push(("parts/d.part".into(), "{{ product.title }}".into()));
+        lfiles.push(("sections/op.liquid".into(), format!("{lsrc}{{% schema %}}{{\"name\":\"op\"}}{{% endschema %}}")));
+        jfiles.push(("sections/op.section".into(), format!("---\nname: op\n---\n{jsrc}")));
+        let lp = Arc::new(PageRender::new(Arc::new(bundle_of(lfiles)), page.globals.clone(), page.runtime.clone(), Arc::new(Values)));
+        let jp = Arc::new(PageRender::new(Arc::new(bundle_of(jfiles)), page.globals.clone(), page.runtime.clone(), Arc::new(Values)));
+        let props = LValue::from({
+            let mut o = Obj::new();
+            o.insert("sectionType", LValue::from("op"));
+            o.insert("id", LValue::from("op-1"));
+            o
+        });
+        let ls = liquid_placement(&lp.bundle, &props, "template", 0);
+        let js = liquid_placement(&jp.bundle, &props, "template", 0);
+        let jt = theme_of(&jp);
+        let lout = lp.render_section_result(&ls).unwrap().html;
+        let jout = section_pass(&jp, &jt, &js, &props).unwrap();
+        assert_eq!(jout.trim(), lout.trim(), "{name}");
+        let (l, _) = median_us(n, &|| {
+            std::hint::black_box(lp.render_section_result(&ls).unwrap());
+        });
+        let (j, _) = median_us(n, &|| {
+            std::hint::black_box(section_pass(&jp, &jt, &js, &props).unwrap());
+        });
+        println!("op {name:<20} liquid {l:>7.1}  minijinja {j:>7.1}  x{:.2}", l / j);
+    }
+}
