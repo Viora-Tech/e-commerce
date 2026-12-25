@@ -439,6 +439,7 @@ async function main() {
 
 /** Sections added after the first runs (orders.get, ...), keyed for PARITY_ONLY. */
 const extraSections: Record<string, (who: Who, storeId: string, people: Who[]) => Promise<void>> = {}
+Object.assign(extraSections, (await import('./parity_b')).sectionsB({ owner, cleanup, compare, redis }))
 
 function report() {
   const failed = results.filter((r) => !r.ok)
@@ -3263,13 +3264,47 @@ extraSections.sweep = async (who, storeId, people) => {
         sweepMore.set('themes.code.version', [['file', { themeId: t.theme_id, path: t.path, versionId: t.id }], ['wrong path', { themeId: t.theme_id, path: 'layout/none.liquid', versionId: t.id }], ['gone version', { themeId: t.theme_id, path: t.path, versionId: '00000000-0000-4000-8000-000000000000' }], ['bad version, gone theme', { themeId: '00000000-0000-4000-8000-000000000000', path: 'x', versionId: 'nope' }]])
       }
     }
+    {
+      // Bulk round 25 Dec (kit_batch4): apps installed with settings, and rows for each read.
+      const [sa] = await owner`select apps::text as a from store where id = ${storeId}`
+      cleanup.push(() => owner`update store set apps = (${sa?.a ?? null}::text)::jsonb where id = ${storeId}`)
+      await owner`update store set apps = jsonb_set(jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}', coalesce(apps->'installed', '[]'::jsonb) || '["inbox","chatwoot","growthbook","umami","social","loyalty","search"]'::jsonb), '{settings}', coalesce(apps->'settings', '{}'::jsonb) || ${owner.json({ inbox: { greeting: 5, sound: false, training: { examples: [{ category: 'sales', question: 'Price?', answer: 'Rs 10', source: 'a', at: '2026-12-01' }, { category: 'support', question: 'Where?', answer: 'Here', source: 'written', at: '2026-12-02' }] } }, chatwoot: { accountId: '12', apiToken: 'blob', consent: 'analytics' }, growthbook: { clientKey: 'sdk-abcd' }, umami: { websiteId: 'w', apiKey: 'k', waitForConsent: false } })}::jsonb) where id = ${storeId}`
+      const kns = await owner`insert into inbox_knowledge (id, store_id, title, answer, published, position) values (gen_random_uuid(), ${storeId}, 'Shipping', 'Two days', true, 0), (gen_random_uuid(), ${storeId}, 'Returns', 'Seven days', false, 1) returning id`
+      cleanup.push(() => owner`delete from inbox_knowledge where id in ${owner(kns.map((x) => x.id))}`)
+      await owner`insert into document_template (id, store_id, kind, html, updated_at) values (gen_random_uuid(), ${storeId}, 'pick_list', '<p>Parity pick list</p>', '2026-12-05T10:00:00Z')`
+      cleanup.push(() => owner`delete from document_template where store_id = ${storeId} and html = '<p>Parity pick list</p>'`)
+      const prs = await owner`select id from product order by id limit 3`
+      if (prs.length >= 3) {
+        const [job] = await owner`insert into ai_job (id, store_id, user_id, kind, status, options, total, done, created_at) values (gen_random_uuid(), ${storeId}, 'parity', 'productCopy', 'running', ${owner.json({ fields: ['seo'], language: 'en' })}, 2, 1, '2026-12-10T00:00:00Z') returning id`
+        await owner`insert into ai_job_item (id, store_id, job_id, product_id, position, status) values (gen_random_uuid(), ${storeId}, ${job?.id}, ${prs[0]?.id}, 0, 'pending'), (gen_random_uuid(), ${storeId}, ${job?.id}, ${prs[1]?.id}, 1, 'failed')`
+        const [job2] = await owner`insert into ai_job (id, store_id, user_id, kind, status, options, total, created_at) values (gen_random_uuid(), ${storeId}, 'parity', 'productCopy', 'done', ${owner.json({ fields: ['tags'] })}, 1, '2026-12-11T00:00:00Z') returning id`
+        await owner`insert into ai_job_item (id, store_id, job_id, product_id, position, status, suggestion) values (gen_random_uuid(), ${storeId}, ${job2?.id}, ${prs[2]?.id}, 0, 'ready', ${owner.json({ seoTitle: 'x' })})`
+        cleanup.push(() => owner`delete from ai_job where id in (${job?.id}, ${job2?.id})`)
+        seeded.set('ai.bulkJob:id', [job?.id as string, job2?.id as string])
+        const recs = await owner`insert into product_recommendation (id, store_id, product_id, recommended_id, intent, position) values (gen_random_uuid(), ${storeId}, ${prs[0]?.id}, ${prs[1]?.id}, 'related', 0), (gen_random_uuid(), ${storeId}, ${prs[0]?.id}, ${prs[2]?.id}, 'complementary', 0), (gen_random_uuid(), ${storeId}, ${prs[1]?.id}, ${prs[2]?.id}, 'related', 0) returning id`
+        cleanup.push(() => owner`delete from product_recommendation where id in ${owner(recs.map((x) => x.id))}`)
+        seeded.set('search.recommendations.get:productId', [prs[0]?.id as string, prs[2]?.id as string])
+      }
+      const pcs = await owner`insert into preorder_campaign (id, store_id, name, status, ship_date, ships_in_days, payment_mode, deposit_percent, discount_type, discount_value, created_at) values (gen_random_uuid(), ${storeId}, 'Parity wave 1', 'active', '2027-01-15T00:00:00Z', null, 'percentage', 20, 'percentage', 5, '2026-12-01T00:00:00Z'), (gen_random_uuid(), ${storeId}, 'Parity wave 2', 'paused', null, 14, 'full', null, 'none', null, '2026-12-02T00:00:00Z') returning id`
+      cleanup.push(() => owner`delete from preorder_campaign where id in ${owner(pcs.map((x) => x.id))}`)
+      const [tcu] = await owner`select id from customer order by id limit 1`
+      if (tcu) {
+        const tts = await owner`insert into loyalty_tier (id, store_id, name, position) values (gen_random_uuid(), ${storeId}, 'Parity Silver', 90), (gen_random_uuid(), ${storeId}, 'Parity Gold', 91) returning id`
+        const tcs = await owner`insert into loyalty_tier_change (id, store_id, customer_id, from_tier_id, to_tier_id, created_at) values (gen_random_uuid(), ${storeId}, ${tcu.id}, null, ${tts[0]?.id}, now() - interval '5 days'), (gen_random_uuid(), ${storeId}, ${tcu.id}, ${tts[0]?.id}, ${tts[1]?.id}, now() - interval '1 hour') returning id`
+        cleanup.push(() => owner`delete from loyalty_tier where id in ${owner(tts.map((x) => x.id))}`)
+        cleanup.push(() => owner`delete from loyalty_tier_change where id in ${owner(tcs.map((x) => x.id))}`)
+      }
+      sweepMore.set('blog.recent', [['tag', { limit: 3, tag: 'parity' }], ['handle', { limit: 12, blogHandle: 'news' }], ['empty strings', { limit: 2, tag: '', blogHandle: '' }]])
+      sweepMore.set('inbox.metrics', [['7', { days: 7 }], ['366', { days: 366 }], ['0', { days: 0 }]])
+      sweepMore.set('loyalty.activity', [['before', { before: '2026-12-24T00:00:00.000Z' }], ['limit 2', { limit: 2 }], ['date only (hands back)', { before: '2026-12-24' }], ['null before', { before: null }]])
+    }
     const [ar] = await owner`insert into article (id, store_id, blog_id, title, handle, tags, author) values (gen_random_uuid(), ${storeId}, ${bl?.id}, 'Parity post', 'parity-post', ${['parity', 'news']}, 'Parity Writer') returning id`
     cleanup.push(() => owner`delete from article where id = ${ar?.id}`)
   }
   const { readFileSync } = await import('node:fs')
   const { z } = await import(Bun.resolveSync('zod', API_DIR))
   const { routerProcedures } = await import('../../../packages/api/src/mcp/action-catalogue')
-  const rsPorted = new Set([...(readFileSync(join(import.meta.dir, '../src/procs/mod.rs'), 'utf8') + readFileSync(join(import.meta.dir, '../src/procs/kit_routes.rs'), 'utf8')).matchAll(/^\s+\("([\w.]+)", /gm)].map((m) => m[1] as string))
+  const rsPorted = new Set([...(readFileSync(join(import.meta.dir, '../src/procs/mod.rs'), 'utf8') + readFileSync(join(import.meta.dir, '../src/procs/kit_routes.rs'), 'utf8') + readFileSync(join(import.meta.dir, '../src/procs/kit_routes_b.rs'), 'utf8')).matchAll(/^\s+\("([\w.]+)", /gm)].map((m) => m[1] as string))
   const prefixes = (process.env.SWEEP ?? '').split(',').filter(Boolean)
   const procs = routerProcedures(appRouter).filter(({ path }) => rsPorted.has(path) && prefixes.some((p) => path === p || path.startsWith(p)))
   const ids = new Map<string, Set<string>>()
