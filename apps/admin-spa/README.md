@@ -57,6 +57,28 @@ browser ──▶ static files (index.html + hashed /assets/*)       ← any sta
   component reads the same query with `useSuspenseQuery`. List pages keep the Next behaviour of
   reading the first page once for the address they opened on (`useOpenedSearch`,
   `shouldReload: false`); after that the list fetches its own rows as tabs and filters change.
+- **Every other page runs its own Next server page in the loader.** Orders and Products were
+  moved by hand (above). For the rest, `scripts/gen-server-routes.ts` writes one route per Next
+  `(admin)` page whose loader calls the page function itself (`src/lib/server-page.ts`) with the
+  `params`/`searchParams` Next would pass, wraps it in the page's own Next layouts (Settings,
+  Account), and renders the React tree it returns (`src/shell/server-page-view.tsx`). The page's
+  `loading.tsx` is the pending screen, its `not-found.tsx` the not-found screen, and its
+  `metadata`/`generateMetadata` the tab title. Its server reads go through browser versions of the
+  server modules, swapped in by the `admin-spa:swap-server-modules` plugin in `vite.config.ts`
+  wherever they are imported from (`src/adapters/server/`):
+  | Server module | In the SPA |
+  | --- | --- |
+  | `@/lib/api` | `call(appRouter.x.y, input)` → the same procedure over `/api/rpc` (the admin's oRPC client); `appRouter` only records the path |
+  | `@/lib/shell-data`, `storefront-origin`, `active-store-name` | from the shell query the layout already made |
+  | `@/lib/auth` | `getSession` and the store list from Better Auth's routes |
+  | `@/lib/copy-server`, `next/headers` | the browser's cookies (language, region) |
+  | `@/lib/store-guard`, `@orpc/server` | same rules, matched on the browser client's error |
+  | `@/lib/platform-access` | `platform.whoami` through the client |
+  Pages that import something the browser cannot run (the API router, the `@commerce/core`
+  barrel, server env, the database) are not generated; they are listed with the reason in
+  `docs/generated-routes.json` and the checklist, and the SPA's catch-all links them to Next.
+  Re-run `bun scripts/gen-server-routes.ts` after adding pages in `apps/admin` (it replaces only
+  the files it wrote; hand-written routes always win), then `bun scripts/checklist.ts`.
 - **The shell** (`src/shell/admin-layout.tsx`) is `(admin)/layout.tsx` + `template.tsx`: one
   query (`src/lib/shell-queries.ts`) reads the session and stores from Better Auth and
   `store.shell` + `store.origin` over oRPC, then `src/lib/shell.ts` builds AdminFrame's props
@@ -79,6 +101,10 @@ browser ──▶ static files (index.html + hashed /assets/*)       ← any sta
 
 ## Add a page
 
+Most pages need nothing: `bun scripts/gen-server-routes.ts` gives every new Next page a route
+that runs its server page. Move one by hand (below) when it should read through TanStack Query
+(cached between visits, list pages that refetch themselves), as Orders and Products do.
+
 1. Find the Next page: `apps/admin/src/app/(admin)/<path>/page.tsx`.
 2. If it reads data on the server, add query options next to the others
    (`src/lib/<area>-queries.ts`) making the same calls through `api.*` from `@/lib/api-client`.
@@ -89,9 +115,11 @@ browser ──▶ static files (index.html + hashed /assets/*)       ← any sta
    `createFileRoute('/_admin/<path>')({ loader, head: () => ({ meta: [{ title }] }), component })`.
    `$id` folders are path params; `index.ts` is the folder's own page. The router plugin rewrites
    `src/routeTree.gen.ts` on `vite dev`/`vite build` (commit it).
-5. Mark the page "Moved" in `docs/migration-checklist.md`.
+5. Re-run `bun scripts/gen-server-routes.ts` (it drops its own route for that page) and add the
+   page to the hand-moved list in `scripts/checklist.ts`, then `bun scripts/checklist.ts`.
 6. Check: `bun run typecheck`, `bunx biome check apps/admin-spa`, `bun run lint:components`,
-   `bun run lint:shadcn` (from the repo root), then compare the page with the Next admin.
+   `bun run lint:shadcn` (from the repo root), then compare the page with the Next admin:
+   `bun scripts/route-sweep.ts <out> --only <regex>` (headless; see the script's header).
 
 If a moved component imports something Next-only that has no adapter yet, add one file in
 `src/adapters/` and an alias line; never edit the shared component for the SPA's sake.
