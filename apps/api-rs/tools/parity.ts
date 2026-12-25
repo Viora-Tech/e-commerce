@@ -3005,7 +3005,36 @@ extraSections.sweep = async (who, storeId, people) => {
     cleanup.push(() => owner`delete from review where id = ${rv?.id}`)
     const [md] = await owner`insert into metaobject_definition (id, store_id, type, name, fields) values (gen_random_uuid(), ${storeId}, 'parity_type', 'Parity type', '[]') returning id`
     cleanup.push(() => owner`delete from metaobject_definition where id = ${md?.id}`)
-    await owner`insert into metaobject (id, store_id, handle, definition_id) values (gen_random_uuid(), ${storeId}, 'parity-entry', ${md?.id})`
+    await owner`update metaobject_definition set display_name_key = 'title' where id = ${md?.id}`
+    await owner`insert into metaobject (id, store_id, handle, definition_id, updated_at) values (gen_random_uuid(), ${storeId}, 'parity-entry', ${md?.id}, '2026-12-01T00:00:00Z')`
+    await owner`insert into metaobject (id, store_id, handle, definition_id, fields, updated_at) values (gen_random_uuid(), ${storeId}, 'parity-two', ${md?.id}, ${owner.json({ title: '  Hello  ' })}, '2026-12-02T00:00:00Z'), (gen_random_uuid(), ${storeId}, 'parity-three', ${md?.id}, ${owner.json({ title: 42.5 })}, '2026-12-03T00:00:00Z'), (gen_random_uuid(), ${storeId}, 'parity-four', ${md?.id}, ${owner.json({ title: '   ' })}, '2026-12-04T00:00:00Z')`
+    // A live theme (one of the local unpublished ones, put back after).
+    const [lth] = await owner`select id, role from theme order by id limit 1`
+    if (lth) {
+      await owner`update theme set role = 'main' where id = ${lth.id}`
+      cleanup.push(() => owner`update theme set role = ${lth.role} where id = ${lth.id}`)
+    }
+    // A marketing campaign with messages and an attributed order; a gift card with transactions.
+    const [mc] = await owner`insert into marketing_campaign (id, store_id, kind, name, status) values (gen_random_uuid(), ${storeId}, 'email', 'Parity blast', 'sent') returning id`
+    await owner`insert into marketing_campaign (id, store_id, kind, name, created_at) values (gen_random_uuid(), ${storeId}, 'whatsapp', 'Parity WA', '2026-11-01T00:00:00Z')`
+    await owner`insert into marketing_message (id, store_id, campaign_id, channel, "to", status, opened_at) values (gen_random_uuid(), ${storeId}, ${mc?.id}, 'email', 'a@parity.test', 'sent', now()), (gen_random_uuid(), ${storeId}, ${mc?.id}, 'email', 'b@parity.test', 'failed', null)`
+    cleanup.push(() => owner`delete from marketing_message where campaign_id = ${mc?.id}`)
+    cleanup.push(() => owner`delete from marketing_campaign where name in ('Parity blast', 'Parity WA')`)
+    const [mo] = await owner`select id, attribution from "order" where status not in ('draft', 'cancelled') and not is_test order by id desc limit 1`
+    const setMo = (v: unknown) => owner.begin(async (t) => {
+      await t`set local session_replication_role = replica`
+      await t`update "order" set attribution = ${v === null || v === undefined ? null : t.json(v as never)} where id = ${mo?.id}`
+    })
+    if (mo) {
+      await setMo({ ...((mo.attribution as object | null) ?? {}), campaignId: mc?.id })
+      cleanup.push(() => setMo(mo.attribution))
+    }
+    const gcs = await owner`insert into gift_card (id, store_id, code_hash, last_characters, initial_value_paise, balance_paise, expires_on, source, order_id) values (gen_random_uuid(), ${storeId}, 'parity-hash-1', 'AB12', 50000, 20000, '2027-01-31', 'purchase', ${mo?.id ?? null}), (gen_random_uuid(), ${storeId}, 'parity-hash-2', 'CD34', 10000, 10000, '2026-01-01', 'manual', null), (gen_random_uuid(), ${storeId}, 'parity-hash-3', 'EF56', 10000, 0, null, 'manual', null) returning id`
+    await owner`insert into gift_card_transaction (id, store_id, gift_card_id, kind, amount_paise, balance_after_paise, created_at) values (gen_random_uuid(), ${storeId}, ${gcs[0]?.id}, 'issue', 50000, 50000, '2026-12-01T00:00:00Z'), (gen_random_uuid(), ${storeId}, ${gcs[0]?.id}, 'debit', -30000, 20000, '2026-12-05T00:00:00Z')`
+    cleanup.push(() => owner`delete from gift_card where code_hash like 'parity-hash-%'`)
+    cleanup.push(() => owner`delete from gift_card_transaction where gift_card_id in ${owner(gcs.map((g) => g.id))}`)
+    seeded.set('giftCards.get:id', gcs.map((g) => g.id))
+    seeded.set('metaobjects.entries:definitionId', [md?.id])
     const [et] = await owner`insert into marketing_email_template (id, store_id, name, design) values (gen_random_uuid(), ${storeId}, 'Parity template', '{}') returning id`
     cleanup.push(() => owner`delete from marketing_email_template where id = ${et?.id}`)
     const [bl] = await owner`insert into blog (id, store_id, title, handle) values (gen_random_uuid(), ${storeId}, 'Parity blog', 'parity-blog') returning id`

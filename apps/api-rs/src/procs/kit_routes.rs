@@ -90,6 +90,10 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("affiliates.creatives.list", read("marketing.read")),
     ("affiliates.payouts.list", read("marketing.read")),
     ("affiliates.commissions.list", read("marketing.read")),
+    ("themes.templates.live", read("online_store.read")),
+    ("metaobjects.entries", read("content.read")),
+    ("marketing.campaigns.list", read("marketing.read")),
+    ("giftCards.get", read("products.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -172,6 +176,10 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "affiliates.creatives.list" => b3::affiliates_creatives(ctx, i).await,
         "affiliates.payouts.list" => b3::affiliates_payouts(ctx, i).await,
         "affiliates.commissions.list" => b3::affiliates_commissions(ctx, i).await,
+        "themes.templates.live" => b3::theme_templates_live(ctx, i).await,
+        "metaobjects.entries" => b3::metaobject_entries(ctx, i).await,
+        "marketing.campaigns.list" => b3::marketing_campaigns(ctx, i).await,
+        "giftCards.get" => b3::gift_card_get(ctx, i).await,
         _ => return None,
     })
 }

@@ -732,3 +732,174 @@ pub async fn affiliates_commissions(ctx: &Ctx<'_>, i: In) -> R<V> {
     tie_or(&rows, "commissions")?;
     Ok(V::A(rows.iter().map(|r| strip_last(kit::obj(r))).collect()))
 }
+
+/// `themes.templates.live`: the live theme's templates, or none without a live theme.
+pub async fn theme_templates_live(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    // rust-api-ok: one row (the store's live theme)
+    let live = query_c(ctx, r#"select "id" from "theme" where "theme"."role" = 'main'"#, &[]).await?;
+    let Some(t) = live.first().map(|r| r.get::<_, uuid::Uuid>(0)) else { return Ok(V::A(vec![])) };
+    kit::list(
+        ctx,
+        r#"select "template" as "template", "suffix" as "suffix", "draft" is not null as "hasDraft", "updated_at" as "updatedAt" from "theme_template" where "theme_template"."theme_id" = $1 order by "theme_template"."template", "theme_template"."suffix""#,
+        &[&t],
+    )
+    .await
+}
+
+/// JS `String(n)` for a JSON number; `None` where Rust and JS could print it differently.
+fn js_string_of(n: &serde_json::Number) -> Option<String> {
+    if let Some(i) = n.as_i64() {
+        return Some(i.to_string());
+    }
+    let f = n.as_f64()?;
+    if f.fract() == 0.0 && f.abs() < 1e21 {
+        return Some(format!("{f:.0}"));
+    }
+    (f.is_finite() && f.abs() >= 1e-6 && f.abs() < 1e21).then(|| format!("{f}"))
+}
+
+/// core `entryDisplayName`; `None` for a number JS may print differently.
+fn entry_display_name(key: Option<&str>, fields: &Value, handle: &str) -> Option<String> {
+    let v = key.and_then(|k| fields.get(k));
+    match v {
+        Some(Value::String(s)) if !super::input::js_trim(s).is_empty() => Some(super::input::js_trim(s).to_string()),
+        Some(Value::Number(n)) => js_string_of(n),
+        _ => Some(handle.to_string()),
+    }
+}
+
+/// `metaobjects.entries` (`listEntries`).
+pub async fn metaobject_entries(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let def = id(&i.uuid("definitionId")?)?;
+    let page = i.opt_int("page", 1, 10_000)?.unwrap_or(1);
+    let per = i.opt_int("perPage", 1, 100)?.unwrap_or(25);
+    let q = i.opt_str("query", 0, 200)?.filter(|q| !q.is_empty());
+    let d = query_opt_c(ctx, r#"select "display_name_key" from "metaobject_definition" where "metaobject_definition"."id" = $1"#, &[&def]).await?;
+    let Some(d) = d else { return Ok(V::obj().set("rows", V::A(vec![])).set("total", 0i64).build()) };
+    let key: Option<String> = d.get(0);
+    let mut s = super::order_where::Sql::default();
+    let me = s.p(def);
+    let mut wh = format!(r#""metaobject"."definition_id" = {me}"#);
+    if let Some(q) = q {
+        let like = format!("%{q}%");
+        let (a, b) = (s.p(like.clone()), s.p(like));
+        wh.push_str(&format!(r#" and ("metaobject"."handle" ilike {a} or "metaobject"."fields"::text ilike {b})"#));
+    }
+    let n = s.refs().len();
+    let lim = s.p(per);
+    let off = s.p((page - 1) * per);
+    let refs = s.refs();
+    // rust-api-ok: fixed fragments; one page (perPage <= 100)
+    let rows = query_c(ctx, &format!(r#"select "id", "handle", "status", "fields", "updated_at", "updated_at"::text from "metaobject" where {wh} order by "metaobject"."updated_at" desc limit {lim} offset {off}"#), &refs).await?;
+    tie_or(&rows, "entries")?;
+    // rust-api-ok: the count shares the filter's placeholders (the first n)
+    let total = query_c(ctx, &format!(r#"select count(*)::int8 from "metaobject" where {wh}"#), &refs[..n]).await?.first().map(|r| r.get::<_, i64>(0)).unwrap_or(0);
+    let mut items = Vec::with_capacity(rows.len());
+    for r in &rows {
+        let handle: String = r.get(1);
+        let fields: Value = r.get::<_, Option<Value>>(3).unwrap_or(Value::Null);
+        let name = entry_display_name(key.as_deref(), &fields, &handle).ok_or_else(|| Out::Fallback("display name number JS prints differently".into()))?;
+        items.push(
+            V::obj()
+                .set("id", super::cell(r, 0))
+                .set("handle", handle)
+                .set("status", super::cell(r, 2))
+                .set("displayName", name)
+                .set("fields", V::J(fields))
+                .set("updatedAt", super::cell(r, 4))
+                .build(),
+        );
+    }
+    Ok(V::obj().set("rows", V::A(items)).set("total", total).build())
+}
+
+/// `marketing.campaigns.list` (`listCampaigns`): newest first with segment name and stats.
+pub async fn marketing_campaigns(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(true)?;
+    let kind = i.opt_enum("kind", &["email", "whatsapp"])?;
+    let t = &super::tables::MARKETING_CAMPAIGN;
+    let cols: Vec<&str> = t.cols.iter().map(|(_, c)| *c).collect();
+    let wh = if kind.is_some() { r#" where "marketing_campaign"."kind" = $1"# } else { "" };
+    let k = kind.unwrap_or_default();
+    let p: Vec<&(dyn tokio_postgres::types::ToSql + Sync)> = if wh.is_empty() { vec![] } else { vec![&k] };
+    // rust-api-ok: generated columns; the store's campaigns (marketing-sized), as listCampaigns reads them
+    let rows = query_c(ctx, &format!(r#"select {}, "customer_segment"."name", "marketing_campaign"."created_at"::text from "marketing_campaign" left join "customer_segment" on "customer_segment"."id" = "marketing_campaign"."segment_id"{wh} order by "marketing_campaign"."created_at" desc"#, cols.join(", ")), &p).await?;
+    tie_or(&rows, "campaigns")?;
+    let ids: Vec<uuid::Uuid> = rows.iter().map(|r| r.get::<_, uuid::Uuid>(0)).collect();
+    let texts: Vec<String> = ids.iter().map(|u| u.to_string()).collect();
+    // rust-api-ok: one row per campaign listed
+    let msgs = query_c(ctx, r#"select "campaign_id", count(*)::int, count(*) filter (where "marketing_message"."status" = 'sent')::int, count(*) filter (where "marketing_message"."status" = 'failed')::int, count(*) filter (where "marketing_message"."status" = 'queued')::int, count("marketing_message"."opened_at")::int, count("marketing_message"."clicked_at")::int from "marketing_message" where "marketing_message"."campaign_id" = any($1) group by "marketing_message"."campaign_id""#, &[&ids]).await?;
+    // rust-api-ok: fixed fragments (core SQL); one row per campaign listed
+    let orders = query_c(ctx, &format!(r#"select "order"."attribution" ->> 'campaignId', count(*)::int, coalesce(sum({NEW_MONEY_TOTAL}), 0)::int from "order" where ("order"."attribution" ->> 'campaignId' = any($1) and "order"."status" not in ('draft', 'cancelled') and "order"."is_test" = false and {}) group by "order"."attribution" ->> 'campaignId'"#, COUNTS_AS_ORDER.trim()), &[&texts]).await?;
+    let kc = cols.len();
+    let items = rows
+        .iter()
+        .map(|r| {
+            let cid: uuid::Uuid = r.get(0);
+            let cs = cid.to_string();
+            let m = msgs.iter().find(|m| m.get::<_, Option<uuid::Uuid>>(0) == Some(cid));
+            let o = orders.iter().find(|o| o.get::<_, Option<String>>(0).as_deref() == Some(cs.as_str()));
+            let g = |j: usize| m.map(|m| m.get::<_, i32>(j) as i64).unwrap_or(0);
+            let stats = V::obj()
+                .set("recipients", g(1))
+                .set("sent", g(2))
+                .set("failed", g(3))
+                .set("queued", g(4))
+                .set("opened", g(5))
+                .set("clicked", g(6))
+                .set("orders", o.map(|o| o.get::<_, i32>(1) as i64).unwrap_or(0))
+                .set("revenuePaise", o.map(|o| o.get::<_, i32>(2) as i64).unwrap_or(0))
+                .build();
+            let mut f = t.fields(r);
+            super::put(&mut f, "segmentName", super::cell(r, kc));
+            super::put(&mut f, "stats", stats);
+            V::O(f)
+        })
+        .collect();
+    Ok(V::A(items))
+}
+
+/// `giftCards.get` (`getGiftCard`): the card, its sale order number, today in the store's zone,
+/// its state and transactions; null when there is no such card.
+pub async fn gift_card_get(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let gid = id(&i.uuid("id")?)?;
+    let row = query_opt_c(
+        ctx,
+        r#"select "gift_card"."id" as "id", "gift_card"."last_characters" as "lastCharacters", "gift_card"."initial_value_paise" as "initialValuePaise", "gift_card"."balance_paise" as "balancePaise", "gift_card"."expires_on"::text as "expiresOn", "gift_card"."disabled_at" as "disabledAt", "gift_card"."source" as "source", "gift_card"."recipient_email" as "recipientEmail", "gift_card"."recipient_name" as "recipientName", "gift_card"."created_at" as "createdAt", "gift_card"."customer_id" as "customerId", "customer"."name" as "customerName", "customer"."email" as "customerEmail", "gift_card"."order_id" as "orderId", "gift_card"."note" as "note", "gift_card"."message" as "message", "gift_card"."delivered_at" as "deliveredAt", "gift_card"."created_by" as "createdBy", "gift_card"."code_cipher" is not null as "canResend", "gift_card"."usage_limit" as "usageLimit", "gift_card"."use_count" as "useCount" from "gift_card" left join "customer" on "customer"."id" = "gift_card"."customer_id" where "gift_card"."id" = $1"#,
+        &[&gid],
+    )
+    .await?;
+    let Some(r) = row else { return Ok(V::Null) };
+    let today: String = query_c(ctx, r#"select to_char(now() at time zone coalesce("timezone", 'Asia/Kolkata'), 'YYYY-MM-DD') from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id])
+        .await?
+        .first()
+        .map(|x| x.get(0))
+        .ok_or_else(|| Out::Fallback("no store row".into()))?;
+    // rust-api-ok: one card's transactions
+    let tx = kit::rows(ctx, r#"select "gift_card_transaction"."id" as "id", "gift_card_transaction"."kind" as "kind", "gift_card_transaction"."amount_paise" as "amountPaise", "gift_card_transaction"."balance_after_paise" as "balanceAfterPaise", "gift_card_transaction"."note" as "note", "gift_card_transaction"."author" as "author", "gift_card_transaction"."created_at" as "createdAt", "gift_card_transaction"."order_id" as "orderId", "order"."number" as "orderNumber" from "gift_card_transaction" left join "order" on "order"."id" = "gift_card_transaction"."order_id" where "gift_card_transaction"."gift_card_id" = $1 order by "gift_card_transaction"."created_at" desc, "gift_card_transaction"."id" desc"#, &[&gid]).await?;
+    let order_id: Option<uuid::Uuid> = r.get("orderId");
+    let sold = match order_id {
+        Some(o) => query_opt_c(ctx, r#"select "number" from "order" where "order"."id" = $1"#, &[&o]).await?.map(|x| super::cell(&x, 0)).unwrap_or(V::Null),
+        None => V::Null,
+    };
+    let disabled = r.get::<_, Option<chrono::DateTime<chrono::Utc>>>("disabledAt").is_some();
+    let expires: Option<String> = r.get("expiresOn");
+    let balance: i32 = r.get("balancePaise");
+    let state = if disabled {
+        "disabled"
+    } else if expires.as_deref().is_some_and(|e| e < today.as_str()) {
+        "expired"
+    } else if balance <= 0 {
+        "empty"
+    } else {
+        "active"
+    };
+    let V::O(mut f) = kit::obj(&r) else { return Ok(V::Null) };
+    super::put(&mut f, "orderNumber", sold);
+    super::put(&mut f, "today", today);
+    super::put(&mut f, "state", state);
+    super::put(&mut f, "transactions", V::A(tx));
+    Ok(V::O(f))
+}
