@@ -204,9 +204,16 @@ export function sectionsB(c: Ctx): Record<string, (who: Who, storeId: string, pe
           values (gen_random_uuid(), ${storeId}, ${ids.O2}, ${provider}, ${`par_${randomBytes(4).toString('hex')}`}, ${amount}, ${status}, ${needed}) returning id`
         return p.id as string
       }
+      // One capture per order (unique index): the others are refunded ones, still counted.
+      const pays: string[] = []
+      cleanup.push(async () => {
+        await owner`delete from refund where payment_id = any(${pays})`
+        await owner`delete from payment where id = any(${pays})`
+      })
       const p1 = await pay(200000, 'captured', false)
-      const p2 = await pay(100000, 'captured', false, 'cod')
-      const p3 = await pay(50000, 'captured', true)
+      pays.push(p1)
+      pays.push(await pay(100000, 'refunded', false, 'cod'))
+      pays.push(await pay(50000, 'refunded', true))
       await owner`insert into refund (id, store_id, order_id, payment_id, amount_paise, status) values
         (gen_random_uuid(), ${storeId}, ${ids.O2}, ${p1}, 30000, 'processed'), (gen_random_uuid(), ${storeId}, ${ids.O2}, ${p1}, 99999, 'failed')`
       const [{ rn }] = await owner`select coalesce(max(number), 0)::int + 1 as rn from return_request where store_id = ${storeId}`
@@ -219,8 +226,6 @@ export function sectionsB(c: Ctx): Record<string, (who: Who, storeId: string, pe
       cleanup.push(async () => {
         await owner`delete from return_request_line where return_request_id = any(${[rto.id, ex.id]})`
         await owner`delete from return_request where id = any(${[rto.id, ex.id]})`
-        await owner`delete from refund where payment_id = any(${[p1, p2, p3]})`
-        await owner`delete from payment where id = any(${[p1, p2, p3]})`
       })
       const [st] = await owner`select returns::text as r, shipping::text as s, timezone from store where id = ${storeId}`
       cleanup.push(() => owner`update store set returns = (${st.r}::text)::jsonb, shipping = (${st.s}::text)::jsonb where id = ${storeId}`)
