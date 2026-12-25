@@ -1700,3 +1700,83 @@ pub async fn suppliers_list(ctx: &Ctx<'_>, i: In) -> R<V> {
     let total: i64 = query_c(ctx, &format!(r#"select count(*) from "supplier"{wh}"#), &refs[..n]).await?.first().map(|r| r.get(0)).unwrap_or(0);
     Ok(V::obj().set("rows", V::A(rows.iter().map(kit::obj).collect())).set("total", total).build())
 }
+
+/// `inboundShipments.list` (`listInboundShipments`): a page of shipments, newest number first,
+/// with their purchase order and charge counts.
+pub async fn inbound_shipments_list(ctx: &Ctx<'_>, i: In) -> R<V> {
+    const ST: &[&str] = &["planned", "in_transit", "at_port", "cleared", "delivered", "cancelled"];
+    i.object(false)?;
+    let status = i.opt_enum("status", &["all", "planned", "in_transit", "at_port", "cleared", "delivered", "cancelled"])?;
+    let search = i.opt_str("search", 0, 200)?.filter(|x| !x.is_empty());
+    let page = i.opt_int("page", 1, 9_007_199_254_740_991)?.unwrap_or(1);
+    let per = i.opt_int("perPage", 1, 100)?.unwrap_or(25);
+    let statuses = i.opt_arr("statuses", 0, ST.len(), super::input::enum_item(ST))?;
+    let ef = i.opt_iso("expectedFrom")?;
+    let et = i.opt_iso("expectedTo")?;
+    let af = i.opt_iso("arrivedFrom")?;
+    let at = i.opt_iso("arrivedTo")?;
+    let boe = i.opt_bool("hasBillOfEntry")?;
+    let mut s = super::order_where::Sql::default();
+    let mut w: Vec<String> = Vec::new();
+    if let Some(st) = status.filter(|x| x != "all") {
+        w.push(format!(r#""inbound_shipment"."status"::text = {}"#, s.p(st)));
+    }
+    if let Some(xs) = statuses.filter(|x| !x.is_empty()) {
+        w.push(format!(r#""inbound_shipment"."status"::text = any({})"#, s.p(xs)));
+    }
+    let day = r#"("inbound_shipment"."expected_at"::timestamp at time zone 'Asia/Kolkata')"#;
+    if let Some(d) = ef {
+        w.push(format!(r#"{day} >= ({}::text)::timestamptz"#, s.p(d)));
+    }
+    if let Some(d) = et {
+        w.push(format!(r#"{day} < ({}::text)::timestamptz"#, s.p(d)));
+    }
+    if let Some(d) = af {
+        let p = iso_param(&mut s, &d)?;
+        w.push(format!(r#""inbound_shipment"."arrived_at" >= {p}"#));
+    }
+    if let Some(d) = at {
+        let p = iso_param(&mut s, &d)?;
+        w.push(format!(r#""inbound_shipment"."arrived_at" < {p}"#));
+    }
+    let has = r#"coalesce("inbound_shipment"."bill_of_entry_no", '') <> ''"#;
+    match boe {
+        Some(true) => w.push(has.to_string()),
+        Some(false) => w.push(format!("not {has}")),
+        None => {}
+    }
+    if let Some(t) = search {
+        let like = format!("%{t}%");
+        let (a, b, c) = (s.p(like.clone()), s.p(like.clone()), s.p(like));
+        w.push(format!(r#"("inbound_shipment"."reference" ilike {a} or "inbound_shipment"."bill_of_entry_no" ilike {b} or "inbound_shipment"."port" ilike {c})"#));
+    }
+    let wh = if w.is_empty() { String::new() } else { format!(" where {}", w.join(" and ")) };
+    let n = s.params.len();
+    let lim = s.p(per);
+    let off = s.p((page - 1).saturating_mul(per));
+    let refs = s.refs();
+    // rust-api-ok: fixed fragments with placeholders; one page (perPage <= 100)
+    let rows = query_c(ctx, &format!(r#"select "inbound_shipment"."id" as "id", "inbound_shipment"."number" as "number", "inbound_shipment"."reference" as "reference", "inbound_shipment"."bill_of_entry_no" as "billOfEntryNo", "inbound_shipment"."port" as "port", "inbound_shipment"."status"::text as "status", "inbound_shipment"."arrived_at" as "arrivedAt", "inbound_shipment"."created_at" as "createdAt", (select count(*) from "purchase_order" where "purchase_order"."inbound_shipment_id" = "inbound_shipment"."id") as "orders", (select count(*) from "purchase_charge" where "purchase_charge"."inbound_shipment_id" = "inbound_shipment"."id") as "charges" from "inbound_shipment"{wh} order by "inbound_shipment"."number" desc limit {lim} offset {off}"#), &refs).await?;
+    // rust-api-ok: the count shares the filter's placeholders (the first n)
+    let total: i64 = query_c(ctx, &format!(r#"select count(*) from "inbound_shipment"{wh}"#), &refs[..n]).await?.first().map(|r| r.get(0)).unwrap_or(0);
+    Ok(V::obj().set("rows", V::A(rows.iter().map(kit::obj).collect())).set("total", total).build())
+}
+
+/// `purchaseDocuments.list` (`listPurchaseDocuments`): a purchase order's or inbound
+/// shipment's documents, newest first (the first union branch wins, like `z.union`).
+pub async fn purchase_documents_list(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let po = i.opt_uuid("purchaseOrderId").ok().flatten();
+    let (col, id) = match po {
+        Some(x) => ("purchase_order_id", x),
+        None => match i.opt_uuid("inboundShipmentId").ok().flatten() {
+            Some(x) => ("inbound_shipment_id", x),
+            None => return Err(super::bad_input("purchaseOrderId")),
+        },
+    };
+    let id = uuid::Uuid::parse_str(&id).map_err(|_| super::bad_input(col))?;
+    // rust-api-ok: one record's documents (a handful)
+    let rows = query_c(ctx, &format!(r#"select "id" as "id", "kind"::text as "kind", "file_name" as "fileName", "mime_type" as "mimeType", "size_bytes" as "sizeBytes", "status"::text as "status", "error" as "error", "applied_at" as "appliedAt", "created_at" as "createdAt", "created_at"::text from "purchase_document" where "purchase_document"."{col}" = $1 order by "purchase_document"."created_at" desc"#), &[&id]).await?;
+    tie_or(&rows, "documents")?;
+    Ok(V::A(rows.iter().map(|r| strip_last(kit::obj(r))).collect()))
+}

@@ -162,6 +162,8 @@ export const PORTED: Record<string, { tables: string; effects: string; parity: s
   'appearance.get': P('store, store_member', R, 'kit: sweep (accent unset)'),
   'transfers.list': P('transfer, transfer_line, location', R, 'kit: sweep (seeded transfer, #T search, filters)'),
   'suppliers.list': P('supplier, purchase_order', R, 'kit: sweep (seeded suppliers, filters)'),
+  'inboundShipments.list': P('inbound_shipment, purchase_order, purchase_charge', R, 'kit: sweep (seeded shipment, every status, filters, search)'),
+  'purchaseDocuments.list': P('purchase_document', R, 'kit: sweep (seeded documents on a shipment and an order; union branches)'),
   'store.getGeneral': P('store', R, 'real + 10 address blobs (valid, partial, each refusal) + blanks + roles'),
   'customers.segments': P('customer_segment, customer, order, cart, return_request', R, 'none + 22 fixture segments (every field/op, any/all, odd values), with and without extras, roles'),
   'orders.neighbours': P('order', R, 'first/second/last + unknown + bad id'),

@@ -3179,6 +3179,11 @@ extraSections.sweep = async (who, storeId, people) => {
     cleanup.push(() => owner`delete from purchase_order where number in (9901, 9902, 9903) and supplier_name in ('Parity Supply', 'Parity Local')`)
     cleanup.push(() => owner`delete from purchase_order_line where purchase_order_id in ${owner(pos.length ? pos.map((x) => x.id) : [storeId])}`)
     seeded.set('suppliers.get:id', sups.map((x) => x.id)).set('inboundShipments.get:id', [ish?.id])
+    const pdocs = await owner`insert into purchase_document (id, store_id, kind, file_key, file_name, mime_type, size_bytes, status, inbound_shipment_id, purchase_order_id, created_at) values (gen_random_uuid(), ${storeId}, 'supplier_invoice', 'parity/a.pdf', 'a.pdf', 'application/pdf', 1200, 'pending', ${ish?.id}, null, '2026-12-01T00:00:00Z'), (gen_random_uuid(), ${storeId}, 'bill_of_entry', 'parity/b.pdf', 'b.pdf', 'application/pdf', 3400, 'ready', ${ish?.id}, null, '2026-12-02T00:00:00Z'), (gen_random_uuid(), ${storeId}, 'other', 'parity/c.pdf', 'c.pdf', 'application/pdf', 99, 'failed', ${pos.length ? null : ish?.id}, ${pos[0]?.id ?? null}, '2026-12-03T00:00:00Z') returning id`
+    cleanup.push(() => owner`delete from purchase_document where id in ${owner(pdocs.map((x) => x.id))}`)
+    seeded.set('purchaseDocuments.list:inboundShipmentId', [ish?.id]).set('purchaseDocuments.list:purchaseOrderId', pos.length ? [pos[0]?.id] : [])
+    sweepMore.set('purchaseDocuments.list', [['shipment', { inboundShipmentId: ish?.id }], ['order', { purchaseOrderId: pos[0]?.id }], ['both', { purchaseOrderId: pos[0]?.id, inboundShipmentId: ish?.id }], ['bad order id', { purchaseOrderId: 'x', inboundShipmentId: ish?.id }]])
+    sweepMore.set('inboundShipments.list', [['filters', { statuses: ['in_transit'], hasBillOfEntry: false, expectedFrom: '2026-01-01T00:00:00Z', arrivedTo: '2027-01-01T00:00:00Z' }], ['search', { search: 'zz' }]])
     // Policy pages (one published), and an RTO with a shipment in the window.
     const pps = await owner`insert into page (id, store_id, handle, title, data, body, published_at) values (gen_random_uuid(), ${storeId}, 'refund-policy', 'Returns', '{}', '"Ten days"', now()), (gen_random_uuid(), ${storeId}, 'shipping-policy', 'Delivery', '{}', null, null) returning id`
     cleanup.push(() => owner`delete from page where id in ${owner(pps.map((x) => x.id))}`)

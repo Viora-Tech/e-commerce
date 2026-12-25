@@ -124,6 +124,8 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("appearance.get", Spec { required: None, any: &[], write: false }),
     ("transfers.list", read("inventory.read")),
     ("suppliers.list", read("inventory.read")),
+    ("inboundShipments.list", read("inventory.read")),
+    ("purchaseDocuments.list", read("inventory.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -234,6 +236,8 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "appearance.get" => b3::appearance(ctx, i).await,
         "transfers.list" => b3::transfers_list(ctx, i).await,
         "suppliers.list" => b3::suppliers_list(ctx, i).await,
+        "inboundShipments.list" => b3::inbound_shipments_list(ctx, i).await,
+        "purchaseDocuments.list" => b3::purchase_documents_list(ctx, i).await,
         _ => return None,
     })
 }
