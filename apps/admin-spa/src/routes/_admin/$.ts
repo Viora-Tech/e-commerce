@@ -1,7 +1,11 @@
-import NotMovedPage from '@spa/pages/not-moved-page'
+import NotFoundPage from '@spa/pages/not-found-page'
 import { createFileRoute } from '@tanstack/react-router'
 
-/** Any admin page not moved yet: says so and links to it in the Next admin. */
+/**
+ * Any admin address no page matches: "Page not found" inside the shell, like the Next admin's
+ * `(admin)/[...missing]` page. Every Next admin page now has its own route here.
+ */
 export const Route = createFileRoute('/_admin/$')({
-  component: NotMovedPage,
+  head: () => ({ meta: [{ title: 'Page not found' }] }),
+  component: NotFoundPage,
 })

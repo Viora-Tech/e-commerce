@@ -3,13 +3,13 @@
 Every page of the Next admin (`apps/admin/src/app/**/page.tsx`, 219 pages) and where it stands in the SPA.
 "server reads → loader" means the Next page reads data on the server, which becomes a route loader + query in the SPA; "client only" pages mostly need just a route file.
 
-Moved: 214. Generated 25 Dec 2026; update the Status column as pages move.
+Moved: 219. Generated 25 Dec 2026; update the Status column as pages move.
 
 ## [...missing] (1)
 
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
-| `/[...missing]` | `(admin)/[...missing]/page.tsx` | client only | To do |
+| `/[...missing]` | `(admin)/[...missing]/page.tsx` | client only | Moved (SPA not-found page) |
 
 ## account (8)
 
@@ -87,8 +87,8 @@ Moved: 214. Generated 25 Dec 2026; update the Status column as pages move.
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
 | `/dev/editor` | `(admin)/dev/editor/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/dev/emails/[template]` | `(admin)/dev/emails/[template]/page.tsx` | client only | Linked to Next: reads server env (loadEnv) |
-| `/dev/emails` | `(admin)/dev/emails/page.tsx` | client only | Linked to Next: renders emails on the server |
+| `/dev/emails/[template]` | `(admin)/dev/emails/[template]/page.tsx` | client only | Moved |
+| `/dev/emails` | `(admin)/dev/emails/page.tsx` | client only | Moved |
 
 ## discounts (3)
 
@@ -309,7 +309,7 @@ Moved: 214. Generated 25 Dec 2026; update the Status column as pages move.
 
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
-| `/login` | `(auth)/login/page.tsx` | server reads → loader | Moved (email code only; Google and reviewer sign-in still Next) |
+| `/login` | `(auth)/login/page.tsx` | server reads → loader | Moved |
 
 ## platform (5)
 
@@ -331,11 +331,11 @@ Moved: 214. Generated 25 Dec 2026; update the Status column as pages move.
 
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
-| `/oauth/authorize` | `oauth/authorize/page.tsx` | server reads → loader | Linked to Next: OAuth consent reads the database on the server |
+| `/oauth/authorize` | `oauth/authorize/page.tsx` | server reads → loader | Moved |
 
 ## onboarding (1)
 
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
-| `/onboarding` | `onboarding/page.tsx` | server reads → loader | Linked to Next: reads the database directly (sign-up gate, unfinished store) |
+| `/onboarding` | `onboarding/page.tsx` | server reads → loader | Moved |
 

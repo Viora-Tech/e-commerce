@@ -1,3 +1,4 @@
+import { signInOptionsQuery } from '@spa/lib/entry-queries'
 import { fetchSession } from '@spa/lib/session'
 import LoginPage from '@spa/pages/login-page'
 import { createFileRoute, redirect } from '@tanstack/react-router'
@@ -13,6 +14,11 @@ export const Route = createFileRoute('/login')({
     if (await fetchSession().catch(() => null))
       throw redirect({ href: safeNext(search.next) ?? '/' })
   },
+  // Google and the app-store reviewer switches; without them the email code still works.
+  loader: ({ context }) =>
+    context.queryClient
+      .ensureQueryData(signInOptionsQuery())
+      .catch(() => ({ google: false, reviewerHash: null })),
   head: () => ({ meta: [{ title: 'Log in' }] }),
   component: LoginPage,
 })

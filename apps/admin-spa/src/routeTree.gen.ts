@@ -12,8 +12,10 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AdminRouteImport } from './routes/_admin'
 import { Route as EditorRouteImport } from './routes/_editor'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as AdminIndexRouteImport } from './routes/_admin/index'
 import { Route as AdminSplatRouteImport } from './routes/_admin/$'
+import { Route as OauthAuthorizeRouteImport } from './routes/oauth/authorize'
 import { Route as PlatformIndexRouteImport } from './routes/platform/index'
 import { Route as AdminAccountIndexRouteImport } from './routes/_admin/account/index'
 import { Route as AdminAnalyticsIndexRouteImport } from './routes/_admin/analytics/index'
@@ -60,6 +62,8 @@ import { Route as AdminCustomersBulkEditIndexRouteImport } from './routes/_admin
 import { Route as AdminCustomersCompaniesIndexRouteImport } from './routes/_admin/customers/companies/index'
 import { Route as AdminCustomersSegmentsIndexRouteImport } from './routes/_admin/customers/segments/index'
 import { Route as AdminDevEditorIndexRouteImport } from './routes/_admin/dev/editor/index'
+import { Route as AdminDevEmailsIndexRouteImport } from './routes/_admin/dev/emails/index'
+import { Route as AdminDevEmailsTemplateRouteImport } from './routes/_admin/dev/emails/$template'
 import { Route as AdminDiscountsIdIndexRouteImport } from './routes/_admin/discounts/$id/index'
 import { Route as AdminDiscountsNewIndexRouteImport } from './routes/_admin/discounts/new/index'
 import { Route as AdminGrowthAttributionIndexRouteImport } from './routes/_admin/growth/attribution/index'
@@ -241,6 +245,11 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OnboardingRoute = OnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -250,6 +259,11 @@ const AdminSplatRoute = AdminSplatRouteImport.update({
   id: '/$',
   path: '/$',
   getParentRoute: () => AdminRoute,
+} as any)
+const OauthAuthorizeRoute = OauthAuthorizeRouteImport.update({
+  id: '/oauth/authorize',
+  path: '/oauth/authorize',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const PlatformIndexRoute = PlatformIndexRouteImport.update({
   id: '/platform/',
@@ -491,6 +505,16 @@ const AdminCustomersSegmentsIndexRoute =
 const AdminDevEditorIndexRoute = AdminDevEditorIndexRouteImport.update({
   id: '/dev/editor/',
   path: '/dev/editor/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminDevEmailsIndexRoute = AdminDevEmailsIndexRouteImport.update({
+  id: '/dev/emails/',
+  path: '/dev/emails/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminDevEmailsTemplateRoute = AdminDevEmailsTemplateRouteImport.update({
+  id: '/dev/emails/$template',
+  path: '/dev/emails/$template',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminDiscountsIdIndexRoute = AdminDiscountsIdIndexRouteImport.update({
@@ -1476,7 +1500,9 @@ const AdminSalesChannelsSocialChannelAdsCampaignsCampaignIdIndexRoute =
 export interface FileRoutesByFullPath {
   '/': typeof AdminIndexRoute
   '/login': typeof LoginRoute
+  '/onboarding': typeof OnboardingRoute
   '/$': typeof AdminSplatRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
   '/platform/': typeof PlatformIndexRoute
   '/orders/bulk-edit': typeof AdminOrdersBulkEditRoute
   '/orders/packing-slips': typeof AdminOrdersPackingSlipsRoute
@@ -1502,6 +1528,7 @@ export interface FileRoutesByFullPath {
   '/platform/stores/': typeof PlatformStoresIndexRoute
   '/platform/users/': typeof PlatformUsersIndexRoute
   '/apps/$pluginId/$': typeof AdminAppsPluginIdSplatRoute
+  '/dev/emails/$template': typeof AdminDevEmailsTemplateRoute
   '/orders/$id/edit': typeof AdminOrdersIdEditRoute
   '/orders/$id/ship': typeof AdminOrdersIdShipRoute
   '/orders/abandoned-checkouts/$id': typeof AdminOrdersAbandonedCheckoutsIdRoute
@@ -1537,6 +1564,7 @@ export interface FileRoutesByFullPath {
   '/customers/companies/': typeof AdminCustomersCompaniesIndexRoute
   '/customers/segments/': typeof AdminCustomersSegmentsIndexRoute
   '/dev/editor/': typeof AdminDevEditorIndexRoute
+  '/dev/emails/': typeof AdminDevEmailsIndexRoute
   '/discounts/$id/': typeof AdminDiscountsIdIndexRoute
   '/discounts/new/': typeof AdminDiscountsNewIndexRoute
   '/growth/attribution/': typeof AdminGrowthAttributionIndexRoute
@@ -1694,7 +1722,9 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof AdminIndexRoute
   '/login': typeof LoginRoute
+  '/onboarding': typeof OnboardingRoute
   '/$': typeof AdminSplatRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
   '/platform': typeof PlatformIndexRoute
   '/orders/bulk-edit': typeof AdminOrdersBulkEditRoute
   '/orders/packing-slips': typeof AdminOrdersPackingSlipsRoute
@@ -1720,6 +1750,7 @@ export interface FileRoutesByTo {
   '/platform/stores': typeof PlatformStoresIndexRoute
   '/platform/users': typeof PlatformUsersIndexRoute
   '/apps/$pluginId/$': typeof AdminAppsPluginIdSplatRoute
+  '/dev/emails/$template': typeof AdminDevEmailsTemplateRoute
   '/orders/$id/edit': typeof AdminOrdersIdEditRoute
   '/orders/$id/ship': typeof AdminOrdersIdShipRoute
   '/orders/abandoned-checkouts/$id': typeof AdminOrdersAbandonedCheckoutsIdRoute
@@ -1755,6 +1786,7 @@ export interface FileRoutesByTo {
   '/customers/companies': typeof AdminCustomersCompaniesIndexRoute
   '/customers/segments': typeof AdminCustomersSegmentsIndexRoute
   '/dev/editor': typeof AdminDevEditorIndexRoute
+  '/dev/emails': typeof AdminDevEmailsIndexRoute
   '/discounts/$id': typeof AdminDiscountsIdIndexRoute
   '/discounts/new': typeof AdminDiscountsNewIndexRoute
   '/growth/attribution': typeof AdminGrowthAttributionIndexRoute
@@ -1914,7 +1946,9 @@ export interface FileRoutesById {
   '/_admin': typeof AdminRouteWithChildren
   '/_editor': typeof EditorRouteWithChildren
   '/login': typeof LoginRoute
+  '/onboarding': typeof OnboardingRoute
   '/_admin/$': typeof AdminSplatRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
   '/_admin/': typeof AdminIndexRoute
   '/platform/': typeof PlatformIndexRoute
   '/_admin/orders/bulk-edit': typeof AdminOrdersBulkEditRoute
@@ -1941,6 +1975,7 @@ export interface FileRoutesById {
   '/platform/stores/': typeof PlatformStoresIndexRoute
   '/platform/users/': typeof PlatformUsersIndexRoute
   '/_admin/apps/$pluginId/$': typeof AdminAppsPluginIdSplatRoute
+  '/_admin/dev/emails/$template': typeof AdminDevEmailsTemplateRoute
   '/_admin/orders/$id/edit': typeof AdminOrdersIdEditRoute
   '/_admin/orders/$id/ship': typeof AdminOrdersIdShipRoute
   '/_admin/orders/abandoned-checkouts/$id': typeof AdminOrdersAbandonedCheckoutsIdRoute
@@ -1976,6 +2011,7 @@ export interface FileRoutesById {
   '/_admin/customers/companies/': typeof AdminCustomersCompaniesIndexRoute
   '/_admin/customers/segments/': typeof AdminCustomersSegmentsIndexRoute
   '/_admin/dev/editor/': typeof AdminDevEditorIndexRoute
+  '/_admin/dev/emails/': typeof AdminDevEmailsIndexRoute
   '/_admin/discounts/$id/': typeof AdminDiscountsIdIndexRoute
   '/_admin/discounts/new/': typeof AdminDiscountsNewIndexRoute
   '/_admin/growth/attribution/': typeof AdminGrowthAttributionIndexRoute
@@ -2135,7 +2171,9 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/login'
+    | '/onboarding'
     | '/$'
+    | '/oauth/authorize'
     | '/platform/'
     | '/orders/bulk-edit'
     | '/orders/packing-slips'
@@ -2161,6 +2199,7 @@ export interface FileRouteTypes {
     | '/platform/stores/'
     | '/platform/users/'
     | '/apps/$pluginId/$'
+    | '/dev/emails/$template'
     | '/orders/$id/edit'
     | '/orders/$id/ship'
     | '/orders/abandoned-checkouts/$id'
@@ -2196,6 +2235,7 @@ export interface FileRouteTypes {
     | '/customers/companies/'
     | '/customers/segments/'
     | '/dev/editor/'
+    | '/dev/emails/'
     | '/discounts/$id/'
     | '/discounts/new/'
     | '/growth/attribution/'
@@ -2353,7 +2393,9 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/login'
+    | '/onboarding'
     | '/$'
+    | '/oauth/authorize'
     | '/platform'
     | '/orders/bulk-edit'
     | '/orders/packing-slips'
@@ -2379,6 +2421,7 @@ export interface FileRouteTypes {
     | '/platform/stores'
     | '/platform/users'
     | '/apps/$pluginId/$'
+    | '/dev/emails/$template'
     | '/orders/$id/edit'
     | '/orders/$id/ship'
     | '/orders/abandoned-checkouts/$id'
@@ -2414,6 +2457,7 @@ export interface FileRouteTypes {
     | '/customers/companies'
     | '/customers/segments'
     | '/dev/editor'
+    | '/dev/emails'
     | '/discounts/$id'
     | '/discounts/new'
     | '/growth/attribution'
@@ -2572,7 +2616,9 @@ export interface FileRouteTypes {
     | '/_admin'
     | '/_editor'
     | '/login'
+    | '/onboarding'
     | '/_admin/$'
+    | '/oauth/authorize'
     | '/_admin/'
     | '/platform/'
     | '/_admin/orders/bulk-edit'
@@ -2599,6 +2645,7 @@ export interface FileRouteTypes {
     | '/platform/stores/'
     | '/platform/users/'
     | '/_admin/apps/$pluginId/$'
+    | '/_admin/dev/emails/$template'
     | '/_admin/orders/$id/edit'
     | '/_admin/orders/$id/ship'
     | '/_admin/orders/abandoned-checkouts/$id'
@@ -2634,6 +2681,7 @@ export interface FileRouteTypes {
     | '/_admin/customers/companies/'
     | '/_admin/customers/segments/'
     | '/_admin/dev/editor/'
+    | '/_admin/dev/emails/'
     | '/_admin/discounts/$id/'
     | '/_admin/discounts/new/'
     | '/_admin/growth/attribution/'
@@ -2793,6 +2841,8 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren
   EditorRoute: typeof EditorRouteWithChildren
   LoginRoute: typeof LoginRoute
+  OnboardingRoute: typeof OnboardingRoute
+  OauthAuthorizeRoute: typeof OauthAuthorizeRoute
   PlatformIndexRoute: typeof PlatformIndexRoute
   AcceptInvitationIdIndexRoute: typeof AcceptInvitationIdIndexRoute
   PlatformAuditIndexRoute: typeof PlatformAuditIndexRoute
@@ -2824,6 +2874,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/onboarding': {
+      id: '/onboarding'
+      path: '/onboarding'
+      fullPath: '/onboarding'
+      preLoaderRoute: typeof OnboardingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_admin/': {
       id: '/_admin/'
       path: '/'
@@ -2837,6 +2894,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/$'
       preLoaderRoute: typeof AdminSplatRouteImport
       parentRoute: typeof AdminRoute
+    }
+    '/oauth/authorize': {
+      id: '/oauth/authorize'
+      path: '/oauth/authorize'
+      fullPath: '/oauth/authorize'
+      preLoaderRoute: typeof OauthAuthorizeRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/platform/': {
       id: '/platform/'
@@ -3158,6 +3222,20 @@ declare module '@tanstack/react-router' {
       path: '/dev/editor'
       fullPath: '/dev/editor/'
       preLoaderRoute: typeof AdminDevEditorIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/dev/emails/': {
+      id: '/_admin/dev/emails/'
+      path: '/dev/emails'
+      fullPath: '/dev/emails/'
+      preLoaderRoute: typeof AdminDevEmailsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/dev/emails/$template': {
+      id: '/_admin/dev/emails/$template'
+      path: '/dev/emails/$template'
+      fullPath: '/dev/emails/$template'
+      preLoaderRoute: typeof AdminDevEmailsTemplateRouteImport
       parentRoute: typeof AdminRoute
     }
     '/_admin/discounts/$id/': {
@@ -4355,6 +4433,7 @@ interface AdminRouteChildren {
   AdminSettingsIndexRoute: typeof AdminSettingsIndexRoute
   AdminStockIndexRoute: typeof AdminStockIndexRoute
   AdminAppsPluginIdSplatRoute: typeof AdminAppsPluginIdSplatRoute
+  AdminDevEmailsTemplateRoute: typeof AdminDevEmailsTemplateRoute
   AdminOrdersIdEditRoute: typeof AdminOrdersIdEditRoute
   AdminOrdersIdShipRoute: typeof AdminOrdersIdShipRoute
   AdminOrdersAbandonedCheckoutsIdRoute: typeof AdminOrdersAbandonedCheckoutsIdRoute
@@ -4390,6 +4469,7 @@ interface AdminRouteChildren {
   AdminCustomersCompaniesIndexRoute: typeof AdminCustomersCompaniesIndexRoute
   AdminCustomersSegmentsIndexRoute: typeof AdminCustomersSegmentsIndexRoute
   AdminDevEditorIndexRoute: typeof AdminDevEditorIndexRoute
+  AdminDevEmailsIndexRoute: typeof AdminDevEmailsIndexRoute
   AdminDiscountsIdIndexRoute: typeof AdminDiscountsIdIndexRoute
   AdminDiscountsNewIndexRoute: typeof AdminDiscountsNewIndexRoute
   AdminGrowthAttributionIndexRoute: typeof AdminGrowthAttributionIndexRoute
@@ -4564,6 +4644,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminSettingsIndexRoute: AdminSettingsIndexRoute,
   AdminStockIndexRoute: AdminStockIndexRoute,
   AdminAppsPluginIdSplatRoute: AdminAppsPluginIdSplatRoute,
+  AdminDevEmailsTemplateRoute: AdminDevEmailsTemplateRoute,
   AdminOrdersIdEditRoute: AdminOrdersIdEditRoute,
   AdminOrdersIdShipRoute: AdminOrdersIdShipRoute,
   AdminOrdersAbandonedCheckoutsIdRoute: AdminOrdersAbandonedCheckoutsIdRoute,
@@ -4600,6 +4681,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminCustomersCompaniesIndexRoute: AdminCustomersCompaniesIndexRoute,
   AdminCustomersSegmentsIndexRoute: AdminCustomersSegmentsIndexRoute,
   AdminDevEditorIndexRoute: AdminDevEditorIndexRoute,
+  AdminDevEmailsIndexRoute: AdminDevEmailsIndexRoute,
   AdminDiscountsIdIndexRoute: AdminDiscountsIdIndexRoute,
   AdminDiscountsNewIndexRoute: AdminDiscountsNewIndexRoute,
   AdminGrowthAttributionIndexRoute: AdminGrowthAttributionIndexRoute,
@@ -4822,6 +4904,8 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   EditorRoute: EditorRouteWithChildren,
   LoginRoute: LoginRoute,
+  OnboardingRoute: OnboardingRoute,
+  OauthAuthorizeRoute: OauthAuthorizeRoute,
   PlatformIndexRoute: PlatformIndexRoute,
   AcceptInvitationIdIndexRoute: AcceptInvitationIdIndexRoute,
   PlatformAuditIndexRoute: PlatformAuditIndexRoute,

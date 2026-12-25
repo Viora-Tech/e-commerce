@@ -718,6 +718,14 @@ export const ACTION_DOCS: Record<string, string> = {
   'meilisearch.reindex': "Queues a full rebuild of the store's search index in the worker.",
   'meilisearch.test':
     'Checks the address and admin key, then prepares the index and a search-only key.',
+  'metaAds.connect': '"Allow in Facebook": where to sign in to give ads_read.',
+  'metaAds.pickAccount':
+    "Step 3: the ad account that runs the shop's ads; its first sync starts straight away.",
+  'metaAds.report': "The overview and the campaign list for a range of the shop's days.",
+  'metaAds.state':
+    'Which screen the page shows: waiting for Meta, connect, pick an account, or ready.',
+  'metaAds.syncNow':
+    '"Sync now": the ad account\'s last week (or first 90 days) again within a minute.',
   'metaobjects.fromPreset':
     'A ready-made content type (Size guide, FAQ, ...) from METAOBJECT_PRESETS.',
   'metaobjects.references':
@@ -787,6 +795,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'onboarding.joinWaitlist':
     'Invite mode: leave your details so the platform can invite you later.',
   'onboarding.slugAvailability': 'Live check while typing the store address.',
+  'onboarding.start':
+    "What the onboarding page opens with (the browser-only admin reads this instead of the database): whether this person may create a store, the platform's store domain, and the unfinished store to resum…",
   'orders.abandonedStats':
     'Abandoned checkouts in a period: how many, their value, and how many were recovered.',
   'orders.addNote': "Add a staff note to the order's timeline.",
@@ -1060,6 +1070,10 @@ export const ACTION_DOCS: Record<string, string> = {
   'purchaseOrders.updatePastOrderCosts':
     '"Also update the cost on orders already sold": after a save, receipt, charge or document on this order (or shipment), sold lines with no cost or an estimated one take the landed cost.',
   'quantityBreaks.duplicate': 'A paused copy of a deal.',
+  'quantityBreaks.endTest':
+    'End the test keeping A, or B for everyone: only the merchant ever picks.',
+  'quantityBreaks.extraProducts':
+    "The gift and add-on products' names, prices and stock, for the deal's Gift and Add-on tabs.",
   'quantityBreaks.get': 'One deal and what it brought in since it began.',
   'quantityBreaks.overview':
     'Every deal with its last 30 days, and the totals against the 30 days before.',
@@ -1069,6 +1083,10 @@ export const ACTION_DOCS: Record<string, string> = {
     'Create (no id) or save a deal; refused when one of its products is in another live deal.',
   'quantityBreaks.setLive': 'Pause a deal, or put it live again.',
   'quantityBreaks.settings': 'What the cart shows about a deal.',
+  'quantityBreaks.startTest':
+    'Start a 50/50 test of the deal against version B (other tiers, or no deal).',
+  'quantityBreaks.testResults':
+    "Each version's visitors, orders and revenue, and who leads; null before any test.",
   'reauth.passkeyOptions':
     'WebAuthn options for a passkey step-up; the challenge is kept server-side on the session.',
   'reauth.sendOtp': "Mail a fresh step-up code to the member's own address.",
@@ -1359,6 +1377,8 @@ export const ACTION_DOCS: Record<string, string> = {
     '"Move existing files to <connection>": queues the worker job; see packages/core/src/media/migrate.ts.',
   'store.origin':
     'The store\'s public web address (https://<live primary domain>, STOREFRONT_URL only when it has none): every admin "View store", preview and share link starts here.',
+  'store.serverConfig':
+    "The few server settings admin pages show, read here so a browser-only admin never needs the server's environment.",
   'store.setCourierActive': 'Switch a connected courier app off or on.',
   'store.setupChecklist': "The Settings home's setup checklist: what is done, from real data.",
   'store.shell':

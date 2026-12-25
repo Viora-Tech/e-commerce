@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview --port 3300 --strictPort",
     "serve": "bun run scripts/serve.ts",
+    "sweep:all": "bun scripts/sweep-all.ts",
     "typecheck": "bun ../../scripts/typecheck.ts"
   },
   "dependencies": {

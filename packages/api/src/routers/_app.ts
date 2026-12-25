@@ -30,6 +30,7 @@ import { customerPrivacyRouter } from './customer-privacy'
 import { customersRouter } from './customers'
 import { dashboardRouter } from './dashboard'
 import { deliveryOptionsRouter } from './delivery-options'
+import { devEmailsRouter } from './dev-emails'
 import { discountsRouter } from './discounts'
 import { documentsRouter } from './documents'
 import { domainsRouter } from './domains'
@@ -54,6 +55,7 @@ import { mobileAuthRouter } from './mobile-auth'
 import { monthlyExpensesRouter } from './monthly-expenses'
 import { navigationRouter } from './navigation'
 import { notificationsRouter } from './notifications'
+import { oauthConsentRouter } from './oauth-consent'
 import { onboardingRouter } from './onboarding'
 import { ordersRouter } from './orders'
 import { pagesRouter } from './pages'
@@ -82,6 +84,7 @@ import { shipmentsRouter } from './shipments'
 import { shippingRouter } from './shipping'
 import { shopifyImportRouter } from './shopify-import'
 import { shortLinksRouter } from './short-links'
+import { signInPageRouter } from './sign-in-page'
 import { socialRouter } from './social'
 import { staffRouter } from './staff'
 import { storeRouter } from './store'
@@ -188,6 +191,9 @@ export const appRouter = {
   onboarding: onboardingRouter,
   bugReports: bugReportsRouter,
   platform: platformRouter,
+  signInPage: signInPageRouter,
+  oauthConsent: oauthConsentRouter,
+  devEmails: devEmailsRouter,
 }
 
 export type AppRouter = typeof appRouter

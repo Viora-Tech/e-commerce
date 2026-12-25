@@ -1,22 +1,22 @@
-import { useSearch } from '@tanstack/react-router'
+import { useLoaderData, useSearch } from '@tanstack/react-router'
 import LoginScreen from '@/components/auth/login-screen'
 import { safeNext } from '@/lib/routes'
 
 /**
  * Sign in: the Next admin's LoginScreen, unchanged, posting to the same Better Auth routes.
- * Google and the app-store reviewer sign-in depend on server env, so they stay in the Next
- * admin until the API tells the SPA about them.
+ * Google and the reviewer sign-in come from `signInPage.options` (the Next page reads the env).
  */
 export default function LoginPage() {
   // Hooks
   const { next, error } = useSearch({ from: '/login' })
+  const { google, reviewerHash } = useLoaderData({ from: '/login' })
 
   // Render logic
   return (
     <LoginScreen
-      google={false}
+      google={google}
       googleError={error ?? null}
-      reviewerHash={null}
+      reviewerHash={reviewerHash}
       next={safeNext(next) ?? null}
     />
   )

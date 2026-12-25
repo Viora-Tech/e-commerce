@@ -30,6 +30,7 @@ const serverSwaps: Record<string, string> = {
   'lib/storefront-origin.ts': 'server/storefront-origin.ts',
   'lib/active-store-name.ts': 'server/active-store-name.ts',
   'lib/platform-access.ts': 'server/platform-access.ts',
+  'app/oauth/authorize/actions.ts': 'server/oauth-consent-actions.ts',
 }
 
 /**

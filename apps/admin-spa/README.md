@@ -5,8 +5,11 @@ TanStack Query**, built to plain files in `dist/`. It runs beside today's Next a
 (`apps/admin`) while pages move over one area at a time. Branch `rust-move` only; nothing here is
 deployed and the live admin is unchanged.
 
-Status (25 Dec 2026): the whole **Orders** area is moved (24 pages incl. sign-in), everything
-else shows "This page has not moved yet" with a link to the same page in the Next admin.
+Status (25 Dec 2026): all 219 Next admin pages have a route here. Orders and Products are
+moved by hand; most others run their Next server page in the route loader (see below); login,
+onboarding, OAuth consent and the dev email previews read small API procedures
+(`signInPage.options`, `onboarding.start`, `oauthConsent.request`, `devEmails.*`). Unknown
+addresses show "Page not found" inside the shell.
 Checklist of all 219 Next pages: [docs/migration-checklist.md](docs/migration-checklist.md).
 
 ## Run it
@@ -26,7 +29,7 @@ Open http://localhost:3300/orders. Sign-in is the same cookie as the Next admin 
 `localhost`, so signing in on either signs in both). `/login` shows the same email-code screen.
 
 `ADMIN_API_URL` points `/api/*` somewhere other than `http://localhost:3200` (dev server and
-`scripts/serve.ts` both read it). `VITE_NEXT_ADMIN_URL` is where "not moved yet" links go.
+`scripts/serve.ts` both read it).
 
 ## How it works
 
@@ -74,6 +77,7 @@ browser ──▶ static files (index.html + hashed /assets/*)       ← any sta
   | `@/lib/copy-server`, `next/headers` | the browser's cookies (language, region) |
   | `@/lib/store-guard`, `@orpc/server` | same rules, matched on the browser client's error |
   | `@/lib/platform-access` | `platform.whoami` through the client |
+  | `@/app/oauth/authorize/actions` | `oauthConsent.decide` (the consent page's Allow / Deny) |
   Pages that import something the browser cannot run (the API router, the `@commerce/core`
   barrel, server env, the database) are not generated; they are listed with the reason in
   `docs/generated-routes.json` and the checklist, and the SPA's catch-all links them to Next.
@@ -123,6 +127,19 @@ that runs its server page. Move one by hand (below) when it should read through 
 
 If a moved component imports something Next-only that has no adapter yet, add one file in
 `src/adapters/` and an alias line; never edit the shared component for the SPA's sake.
+
+## Full browser sweep (one command)
+
+`cd apps/admin-spa && bun run sweep:all` (scripts/sweep-all.ts). It refuses to start unless
+ports 3100/3200/3300 are free and 3 GB of memory is; builds the SPA (`--no-build` skips it);
+starts the Next admin (3200) and the SPA (3300) in visible windows; opens a visible Chrome on
+`localhost:3200/login` with a fresh temporary profile where **you sign in yourself** (the script
+never types an email or code); then takes that window's session cookie (memory only), adds
+test records to the local database for `$id` pages with empty lists (scripts/sweep-fixtures.ts,
+fixed ids `eeeeeeee-0000-4000-8000-…`), and runs scripts/route-sweep.ts on every route. Always
+afterwards, even on Ctrl+C: removes the test records, signs that session out, deletes the
+profile and stops both servers. Results: `~/koomerce-sweeps/<date-time>/sweep.md` (+ json and
+SPA/Next screenshots). Partner pages (Meta, Google, WhatsApp, couriers, payments) are skipped.
 
 ## Measurements (25 Dec 2026, this PC, local DB)
 

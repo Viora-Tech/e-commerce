@@ -16,9 +16,7 @@ function walk(d: string) {
   }
 }
 walk(appDir)
-const done: Record<string, string> = {
-  '(auth)/login/page.tsx': 'Moved (email code only; Google and reviewer sign-in still Next)',
-}
+const done: Record<string, string> = {}
 /* Pages the SPA runs through their Next server page (scripts/gen-server-routes.ts). */
 const generated = JSON.parse(
   readFileSync(path.join(import.meta.dir, '../docs/generated-routes.json'), 'utf8'),
@@ -28,10 +26,17 @@ const generated = JSON.parse(
 }
 for (const f of generated.moved) done[f] = 'Moved (Next server page run in the loader)'
 for (const l of generated.linked) done[l.page] = `Linked to Next: ${l.reason}`
-/* Sign-up and the MCP sign-in consent read the database on the server. */
-done['onboarding/page.tsx'] =
-  'Linked to Next: reads the database directly (sign-up gate, unfinished store)'
-done['oauth/authorize/page.tsx'] = 'Linked to Next: OAuth consent reads the database on the server'
+/* Moved by hand onto API reads (signInPage, onboarding.start, oauthConsent, devEmails). */
+for (const f of [
+  '(auth)/login/page.tsx',
+  'onboarding/page.tsx',
+  'oauth/authorize/page.tsx',
+  '(admin)/dev/emails/page.tsx',
+  '(admin)/dev/emails/[template]/page.tsx',
+])
+  done[f] = 'Moved'
+/* Unknown addresses: the SPA's own not-found page (`notFoundComponent` on the root route). */
+done['(admin)/[...missing]/page.tsx'] = 'Moved (SPA not-found page)'
 for (const f of pages) if (f.startsWith('(admin)/orders/')) done[f] = 'Moved'
 for (const f of [
   '(admin)/products/page.tsx',
