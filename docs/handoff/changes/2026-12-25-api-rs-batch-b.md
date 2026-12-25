@@ -40,3 +40,15 @@ Left in TS:
 - orders.draftMarket: market pricing.
 - analytics.targets.suggestions: home analytics with visitors.
 - Labels, quotes, wallets, the NDR queue and pickup options: these call couriers or use secrets.
+
+## Wave 3: returns.forOrder and returns.get
+
+Both are now served by api-rs. `PARITY_ONLY=returnsB,sweep` passed 60/60 with DB-SAME (run with `SWEEP_SEED=0`, because the shared sweep seed currently fails on `review_held_reason_check`).
+
+returns.get hands back to TS when the store has an active courier that collects returns. Listing those couriers means building each one with its decrypted login.
+
+Left in TS, with the reason for each:
+
+- orders.checkDraftDiscount: the whole discount engine (`evaluateDiscount` and the rule types).
+- orders.draftMarket and analytics.targets.suggestions: TS's activity log still records them as changes.
+- analytics.checkoutDropOff and shipments.productRecharges: the #1922 fix on dev does not cover them.
