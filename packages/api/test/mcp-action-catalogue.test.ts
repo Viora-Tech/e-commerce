@@ -23,6 +23,10 @@ describe('MCP action catalogue', () => {
     expect(classifyAction('orders.linePeek')).toBe('read') // #1908
     expect(classifyAction('dashboard.todos')).toBe('read') // #1909
     expect(classifyAction('dashboard.cards')).toBe('read') // #1909
+    expect(classifyAction('analytics.checkoutDropOff')).toBe('read') // #1912
+    expect(classifyAction('shipments.productRecharges')).toBe('read') // #1914
+    expect(isReadPath('analytics.checkoutDropOff')).toBe(true)
+    expect(isReadPath('shipments.productRecharges')).toBe(true)
     expect(classifyAction('dashboard.setTodos')).toBe('write')
     expect(classifyAction('store.getGeneral')).toBe('read')
     expect(classifyAction('shipments.quote')).toBe('read')

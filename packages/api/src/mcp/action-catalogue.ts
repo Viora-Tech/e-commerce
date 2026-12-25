@@ -170,6 +170,10 @@ const READ_PATHS = new Set([
   // Home's to-do settings and smart cards (#1909): read on every Home load, never a change.
   'dashboard.todos',
   'dashboard.cards',
+  // The Analytics checkout funnel (#1912) and the product page's re-charged parcels warning
+  // (#1914): read on every view, so neither may log an activity row or wait in Approvals.
+  'analytics.checkoutDropOff',
+  'shipments.productRecharges',
   'payments.setup',
   'rollouts.holds',
   'rollouts.results',
