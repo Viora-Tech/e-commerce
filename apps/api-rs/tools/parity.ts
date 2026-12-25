@@ -4053,6 +4053,24 @@ extraSections.sweep = async (who, storeId, people) => {
           await redis.del(`ratelimit:heavy:export:${storeId}`)
         })
       }
+      // Round 8 (kit 15).
+      // shopifyImport.runs / run: pages and the seeded runs.
+      const runs8 = await owner`select id from shopify_import_run order by created_at desc, id desc limit 2`
+      sweepMore.set('shopifyImport.runs', [['page 2', { page: 2, perPage: 1 }], ['big page', { perPage: 100 }], ['past the end', { page: 50, perPage: 50 }]])
+      sweepMore.set('shopifyImport.run', [...runs8.map((r, k) => [`run ${k}`, { id: r.id }] as [string, unknown]), ['unknown', { id: '00000000-0000-4000-8000-000000000000' }]])
+      // themes.templates.previewContext: header menu (trimmed handle, a dropped script link, a
+      // nested item), footer menus (nested with loose links, flat, missing handle).
+      const [nav8] = await owner`select navigation from store where id = ${storeId}`
+      const it = (id: string, title: string, type: string, value?: string | null, children?: unknown[]) => ({ id, title, type, ...(value !== undefined ? { value } : {}), ...(children ? { children } : {}) })
+      const menus8 = await owner`insert into navigation_menu ${owner([
+        { id: crypto.randomUUID(), store_id: storeId, title: 'Parity Main', handle: 'parity-main', items: owner.json([it('m1', 'Home', 'home'), it('m2', 'Bad', 'url', 'java\tscript:alert(1)', [it('m2a', 'Kid', 'home')]), it('m3', 'Shop', 'collections', null, [it('m3a', 'Mice', 'collection', ' mice '), it('m3b', 'Empty', 'page', '  '), it('m3c', 'Blog post', 'article', 'news/hello', [it('m3c1', 'Deep', 'search')])]), it('m4', 'Policy', 'policy', 'refund-policy')] as never) },
+        { id: crypto.randomUUID(), store_id: storeId, title: 'Parity Foot', handle: 'parity-foot', items: owner.json([it('f1', 'About', 'page', 'about'), it('f2', 'Help', 'url', 'https://help.example', [it('f2a', 'FAQ', 'page', 'faq', [it('f2a1', 'Deeper', 'home')]), it('f2b', 'Track', 'url', '/track')]), it('f3', 'Search', 'search'), it('f4', 'Shop', 'collections', undefined, [it('f4a', 'All', 'product', 'x')])] as never) },
+        { id: crypto.randomUUID(), store_id: storeId, title: 'Parity Flat', handle: 'parity-flat', items: owner.json([it('g1', 'Contact', 'page', 'contact'), it('g2', 'Blog', 'blog', 'news')] as never) },
+        { id: crypto.randomUUID(), store_id: storeId, title: 'Parity Empty', handle: 'parity-empty', items: owner.json([] as never) },
+      ] as never)} returning id`
+      cleanup.push(() => owner`delete from navigation_menu where id in ${owner(menus8.map((m) => m.id))}`)
+      await owner`update store set navigation = ${owner.json({ main: ' parity-main ', footer: ['parity-foot', 'parity-empty', 'parity-flat', 'missing'] } as never)} where id = ${storeId}`
+      cleanup.push(() => owner`update store set navigation = ${nav8?.navigation === null || nav8?.navigation === undefined ? null : owner.json(nav8.navigation as never)} where id = ${storeId}`)
       const sup7 = await owner`select id from supplier where name = 'Parity Supply' limit 1`
       sweepMore.set('purchaseOrders.list', [
         ['draft', { status: 'draft' }], ['number', { search: 'PO 9901' }], ['hash number', { search: '#9903' }], ['name', { search: 'supply' }], ['po name', { search: 'restock' }],

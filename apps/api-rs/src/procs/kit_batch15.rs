@@ -8,6 +8,7 @@ use crate::rpc::{Out, RpcError, V};
 use crate::{zprog, Ctx};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
+use uuid::Uuid;
 
 fn hand_back(why: impl Into<String>) -> Out {
     Out::Fallback(why.into())
@@ -1666,4 +1667,247 @@ pub async fn back_in_stock_export(ctx: &Ctx<'_>, i: In) -> R<V> {
         })
         .collect();
     Ok(V::A(out))
+}
+
+/// `landedCostByVariant`: the unit-weighted average landed cost per variant (`divRound`).
+fn landed_by_variant(lines: &[(Uuid, i64, i64, Option<i64>)]) -> HashMap<Uuid, i64> {
+    let mut sums: HashMap<Uuid, (i128, i128)> = HashMap::new();
+    for (variant, quantity, received, landed) in lines {
+        let Some(cost) = landed else { continue };
+        let units = i128::from(if *received > 0 { *received } else { *quantity });
+        if units <= 0 {
+            continue;
+        }
+        let s = sums.entry(*variant).or_insert((0, 0));
+        s.0 += units * i128::from(*cost);
+        s.1 += units;
+    }
+    sums.into_iter()
+        .map(|(v, (value, units))| {
+            let r = if value >= 0 { (2 * value + units) / (2 * units) } else { -((-2 * value + units) / (2 * units)) };
+            (v, r as i64)
+        })
+        .collect()
+}
+
+const SOLD_LINES_MAX: i64 = 500;
+
+/// `purchaseOrders.soldLines` (`soldLinesForPurchaseOrder`): the sold order lines of this
+/// order's variants, newest first, with their cost now and the cost this order would give.
+// Not routed: TS logs every soldLines view in store_activity (plan.md "TS reads logged as a change").
+#[allow(dead_code)]
+pub async fn po_sold_lines(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_po_sold_lines"), &i)?;
+    let po_id: Uuid = input["id"].as_str().and_then(|s| s.parse().ok()).ok_or_else(|| hand_back("id"))?;
+    let sid = ctx.scope.member.store_id;
+    let err = super::kit_writes_c::inventory_error;
+    let po = query_opt_c(ctx, r#"select "number", "status" from "purchase_order" where ("purchase_order"."id" = $1 and "purchase_order"."store_id" = $2)"#, &[&po_id, &sid])
+        .await?
+        .ok_or_else(|| err("PO_NOT_FOUND", "Purchase order not found"))?;
+    let number = super::cell(&po, 0);
+    let costed = ["ordered", "partially_received", "received", "closed"];
+    if !costed.contains(&po.get::<_, String>(1).as_str()) {
+        return Err(err("PO_NOT_COSTED", "Only an ordered or received purchase order can give its cost to sold orders"));
+    }
+    let group = super::landed_cost::costing_group(ctx, Some(po_id), None).await?.orders;
+    let statuses: Vec<String> = costed.iter().map(|s| s.to_string()).collect();
+    let rows = query_c(
+        ctx,
+        r#"select l."purchase_order_id", l."variant_id", l."quantity", l."received", l."landed_unit_cost_paise" from "purchase_order_line" l inner join "purchase_order" p on p."id" = l."purchase_order_id" where (p."store_id" = $1 and l."purchase_order_id" = any($2) and p."status" = any($3))"#,
+        &[&sid, &group, &statuses],
+    )
+    .await?;
+    let lines: Vec<(Uuid, i64, i64, Option<i64>)> = rows
+        .iter()
+        .map(|r| (r.get(1), i64::from(r.get::<_, i32>(2)), i64::from(r.get::<_, i32>(3)), r.get::<_, Option<i32>>(4).map(i64::from)))
+        .collect();
+    let mut variant_ids: Vec<Uuid> = vec![];
+    for r in &rows {
+        let v: Uuid = r.get(1);
+        if r.get::<_, Uuid>(0) == po_id && !variant_ids.contains(&v) {
+            variant_ids.push(v);
+        }
+    }
+    let empty = |n: V| V::obj().set("purchaseOrderNumber", n).set("lines", V::A(vec![])).set("capped", false).build();
+    if variant_ids.is_empty() {
+        return Ok(empty(number));
+    }
+    let costs = landed_by_variant(&lines);
+    let sold = query_c(
+        ctx,
+        r#"select ol."id" as "lineId", o."id" as "orderId", o."number" as "orderNumber", o."placed_at" as "placedAt", ol."title" as "title", ol."variant_title" as "variantTitle", ol."quantity" as "quantity", o."fulfillment_status" as "fulfillmentStatus", ol."cost_at_sale_paise" as "costAtSalePaise", ol."cost_estimated" as "costEstimated", ol."cost_purchase_order_id" as "costPurchaseOrderId", ol."variant_id" from "order_line" ol inner join "order" o on o."id" = ol."order_id" where (o."store_id" = $1 and o."is_test" = false and o."status" not in ('draft', 'cancelled') and o."payment_status" <> 'refunded' and ol."store_id" = $1 and ol."gift_card" = false and ol."variant_id" = any($2)) order by o."placed_at" desc, o."number" desc limit $3"#,
+        &[&sid, &variant_ids, &SOLD_LINES_MAX],
+    )
+    .await?;
+    let mut sources: Vec<Uuid> = vec![];
+    for r in &sold {
+        if let Some(s) = r.get::<_, Option<Uuid>>(10) {
+            if !sources.contains(&s) {
+                sources.push(s);
+            }
+        }
+    }
+    let mut numbers: HashMap<Uuid, V> = HashMap::new();
+    if !sources.is_empty() {
+        for r in query_c(ctx, r#"select "id", "number" from "purchase_order" where ("purchase_order"."store_id" = $1 and "purchase_order"."id" = any($2))"#, &[&sid, &sources]).await? {
+            numbers.insert(r.get(0), super::cell(&r, 1));
+        }
+    }
+    let capped = sold.len() as i64 == SOLD_LINES_MAX;
+    let mut out = vec![];
+    for r in &sold {
+        let mut o: Vec<(String, V)> = r.columns().iter().take(11).enumerate().map(|(k, c)| (c.name().to_string(), super::cell(r, k))).collect();
+        let source: Option<Uuid> = r.get(10);
+        let variant: Uuid = r.get(11);
+        let estimated: bool = r.get(9);
+        o.push(("costPurchaseOrderNumber".into(), source.and_then(|s| numbers.get(&s).cloned()).unwrap_or(V::Null)));
+        o.push(("newCostPaise".into(), costs.get(&variant).map(|c| V::I(*c)).unwrap_or(V::Null)));
+        o.push(("linked".into(), V::Bool(estimated && source.is_some_and(|s| group.contains(&s)))));
+        out.push(V::O(o));
+    }
+    Ok(V::obj().set("purchaseOrderNumber", number).set("lines", V::A(out)).set("capped", capped).build())
+}
+
+/// `failStaleRuns` writes when a run is stuck: hand those reads back so TS marks them.
+async fn import_runs_stale(ctx: &Ctx<'_>) -> R<()> {
+    let n = super::kit::int(
+        ctx,
+        r#"select count(*)::int from "shopify_import_run" where ("shopify_import_run"."store_id" = $1 and "shopify_import_run"."status" = 'running' and ("shopify_import_run"."stop_requested_at" < now() - interval '50 seconds' or "shopify_import_run"."updated_at" < now() - interval '590 seconds'))"#,
+        &[&ctx.scope.member.store_id],
+    )
+    .await?;
+    if n > 0 {
+        return Err(hand_back("a stale import run: failStaleRuns writes (TS answers)"));
+    }
+    Ok(())
+}
+
+/// `shopifyImport.runs` (`listRuns`): the store's import runs, newest first, a page at a time.
+pub async fn shopify_import_runs(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_shopify_import_runs"), &i)?;
+    let page = input["page"].as_i64().ok_or_else(|| hand_back("page"))?;
+    let per = input["perPage"].as_i64().ok_or_else(|| hand_back("perPage"))?;
+    super::kit::require_app(ctx, "shopify-import", "Install the Shopify importer first").await?;
+    import_runs_stale(ctx).await?;
+    let sid = ctx.scope.member.store_id;
+    let total = super::kit::int(ctx, r#"select count(*)::int from "shopify_import_run" where "shopify_import_run"."store_id" = $1"#, &[&sid]).await?;
+    let off = (page - 1) * per;
+    // rust-api-ok: one page (perPage <= the router's PAGE_SIZE_MAX)
+    let items = super::kit::rows(ctx, r#"select "id" as "id", "mode" as "mode", "resources" as "resources", "dry_run" as "dryRun", "status" as "status", "file_name" as "fileName", "progress" as "progress", "error" as "error", "created_by" as "createdBy", "stopped_by" as "stoppedBy", "created_at" as "createdAt", "finished_at" as "finishedAt" from "shopify_import_run" where "shopify_import_run"."store_id" = $1 order by "shopify_import_run"."created_at" desc, "shopify_import_run"."id" desc limit $2 offset $3"#, &[&sid, &per, &off]).await?;
+    Ok(super::kit::page(items, total))
+}
+
+/// `shopifyImport.run` (`getRun`): the run with its problem counts, or null.
+pub async fn shopify_import_run(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_shopify_import_run"), &i)?;
+    let run: Uuid = input["id"].as_str().and_then(|s| s.parse().ok()).ok_or_else(|| hand_back("id"))?;
+    super::kit::require_app(ctx, "shopify-import", "Install the Shopify importer first").await?;
+    import_runs_stale(ctx).await?;
+    let sid = ctx.scope.member.store_id;
+    let row = super::kit::table_one(ctx, &super::tables::IMPORT_RUN, r#"where ("shopify_import_run"."id" = $1 and "shopify_import_run"."store_id" = $2)"#, &[&run, &sid]).await?;
+    let V::O(mut o) = row else { return Ok(V::Null) };
+    let counts = query_opt_c(
+        ctx,
+        r#"select count(*)::int, (count(distinct ("shopify_import_issue"."resource", "shopify_import_issue"."source_id")) filter (where "shopify_import_issue"."source_id" is not null))::int from "shopify_import_issue" where ("shopify_import_issue"."run_id" = $1 and "shopify_import_issue"."store_id" = $2)"#,
+        &[&run, &sid],
+    )
+    .await?;
+    let (n, retry) = counts.map(|r| (r.get::<_, i32>(0), r.get::<_, i32>(1))).unwrap_or((0, 0));
+    o.push(("issueCount".into(), V::I(i64::from(n))));
+    o.push(("retryable".into(), V::I(i64::from(retry))));
+    Ok(V::O(o))
+}
+
+/// `toNavLinks` over stored menu items; data the copy is not sure of hands back.
+fn preview_links(items: &Value) -> R<Vec<V>> {
+    let list = match items {
+        Value::Null => return Ok(vec![]),
+        Value::Array(a) => a,
+        _ => return Err(hand_back("menu items that are not a list")),
+    };
+    let mut out = vec![];
+    for item in list {
+        let Value::Object(o) = item else { return Err(hand_back("a menu item that is not an object")) };
+        let kind = o.get("type").and_then(Value::as_str).ok_or_else(|| hand_back("menu item type"))?;
+        if !["home", "search", "collections", "url", "product", "collection", "page", "blog", "article", "policy"].contains(&kind) {
+            return Err(hand_back("unknown menu item type"));
+        }
+        let value = match o.get("value") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(s)) => Some(s.as_str()),
+            _ => return Err(hand_back("menu item value")),
+        };
+        let Some(href) = item_path(kind, value) else { continue };
+        let (Some(id), Some(title)) = (o.get("id"), o.get("title")) else { return Err(hand_back("menu item id or title")) };
+        let children = match o.get("children") {
+            None => vec![],
+            Some(c) => preview_links(c)?,
+        };
+        let mut link = V::obj().set("id", V::J(id.clone())).set("label", V::J(title.clone())).set("href", href);
+        if !children.is_empty() {
+            link = link.set("children", V::A(children));
+        }
+        out.push(link.build());
+    }
+    Ok(out)
+}
+
+fn link_children(l: &V) -> Option<&Vec<V>> {
+    let V::O(o) = l else { return None };
+    o.iter().find(|(k, _)| k == "children").and_then(|(_, v)| if let V::A(a) = v { Some(a) } else { None })
+}
+
+fn link_field(l: &V, key: &str) -> V {
+    let V::O(o) = l else { return V::Null };
+    o.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone()).unwrap_or(V::Null)
+}
+
+/// `themes.templates.previewContext` (`themePreviewContext`): store name, header links, footer columns.
+pub async fn theme_preview_context(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let sid = ctx.scope.member.store_id;
+    let name: String = query_opt_c(ctx, r#"select "name" from "store" where "store"."id" = $1"#, &[&sid]).await?.and_then(|r| r.get::<_, Option<String>>(0)).unwrap_or_default();
+    let settings = super::content::nav_settings(ctx, i).await?;
+    let main = match link_field(&settings, "main") {
+        V::S(s) => Some(s),
+        _ => None,
+    };
+    let footer: Vec<String> = match link_field(&settings, "footer") {
+        V::A(a) => a.into_iter().filter_map(|v| if let V::S(s) = v { Some(s) } else { None }).collect(),
+        _ => vec![],
+    };
+    let menus = query_c(ctx, r#"select "id", "handle", "title", "items" from "navigation_menu" where "navigation_menu"."store_id" = $1"#, &[&sid]).await?;
+    let mut by_handle: HashMap<String, &tokio_postgres::Row> = HashMap::new();
+    for m in &menus {
+        by_handle.insert(m.get(1), m);
+    }
+    let nav_links = match main.as_ref().and_then(|h| by_handle.get(h)) {
+        Some(m) => preview_links(&m.get::<_, Option<Value>>(3).unwrap_or(Value::Null))?,
+        None => vec![],
+    };
+    let mut columns = vec![];
+    for handle in &footer {
+        let Some(m) = by_handle.get(handle) else { continue };
+        let menu_id = super::cell(m, 0);
+        let menu_title = super::cell(m, 2);
+        let links = preview_links(&m.get::<_, Option<Value>>(3).unwrap_or(Value::Null))?;
+        let has_kids = |l: &V| link_children(l).is_some_and(|c| !c.is_empty());
+        let grouped: Vec<&V> = links.iter().filter(|l| has_kids(l)).collect();
+        if grouped.is_empty() {
+            if !links.is_empty() {
+                columns.push(V::obj().set("id", menu_id).set("heading", menu_title).set("links", V::A(links.clone())).build());
+            }
+            continue;
+        }
+        let loose: Vec<V> = links.iter().filter(|l| !has_kids(l)).cloned().collect();
+        if !loose.is_empty() {
+            columns.push(V::obj().set("id", menu_id).set("heading", menu_title).set("links", V::A(loose)).build());
+        }
+        for l in grouped {
+            let kids: Vec<V> = link_children(l)
+                .map(|c| c.iter().map(|k| V::obj().set("id", link_field(k, "id")).set("label", link_field(k, "label")).set("href", link_field(k, "href")).build()).collect())
+                .unwrap_or_default();
+            columns.push(V::obj().set("id", link_field(l, "id")).set("heading", link_field(l, "label")).set("links", V::A(kids)).build());
+        }
+    }
+    Ok(V::obj().set("storeName", name).set("navLinks", V::A(nav_links)).set("footerColumns", V::A(columns)).build())
 }

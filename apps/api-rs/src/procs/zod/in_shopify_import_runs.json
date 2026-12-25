@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["page",{"t":"def","inner":{"t":"num","int":"safeint","gt":1,"gtIncl":true,"lt":10000,"ltIncl":true},"val":1}],["perPage",{"t":"def","inner":{"t":"num","int":"safeint","gt":1,"gtIncl":true,"lt":100,"ltIncl":true},"val":20}]]}

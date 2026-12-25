@@ -743,6 +743,9 @@ Rust cannot copy that and stay a read, so each one stays on TS until its issue i
   `emailBrandingOverview` is ported in `kit_writes_content3.rs`, so routing it is one line once fixed.
 - `customerPrivacy.request` and `themes.lastSaved`: #1921. Both Rust ports matched every answer
   (`kit_batch4.rs`); route them in `kit_routes.rs` once the fix reaches rust-move.
+- `purchaseOrders.soldLines`: each view writes an activity row (seen in the kit 15 round 8 sweep:
+  6 rows). The Rust port (`po_sold_lines` in `kit_batch15.rs`) matched every answer; route it
+  in `kit_routes.rs` once TS treats it as a read.
 
 ## Next, in order
 
@@ -875,6 +878,15 @@ Rust cannot copy that and stay a read, so each one stays on TS until its issue i
    `gstr1ForPeriod`'s CSVs), `salesRegister` (xlsx), the PDFs and storage downloads;
    `notifications.branding` (TS logs every view as a change, see below; the parity theme also
    hands back as imported); `themes.checkNeeds` (not started).
+2l. Done 25 Dec (kit 15 round 5; sweep 51/51, parity DB the same): `shopifyImport.runs` and
+   `shopifyImport.run` (a stale run hands back, since `failStaleRuns` writes on every read) and
+   `themes.templates.previewContext` (header links and footer columns from the store's menus;
+   stored items the copy is not sure of hand back). `purchaseOrders.soldLines` was ported and
+   matched, but TS logs each view as a change, so it is not routed (see below). The rest of the
+   read buckets is AI, partner calls, PDFs/zips, Better Auth (`staff.invitations`), app
+   registries (`shipping.zones.couriers`, delivery, payments) or theme library code
+   (`themes.get`, `themes.checkNeeds`); `themes.get` could reuse `card` in
+   `kit_writes_content3.rs` once the content helper commits it as `pub(super)`.
 3. Done 25 Dec: simple writes (automatic-collection re-sync, handle change with redirects and
    menus, GSTIN check, consent writer), checked on two DB copies by `tools/write_parity.ts`.
 5. Tier 4 money writes: not started; shadow mode first (TS and Rust on fresh fixtures, rows compared).

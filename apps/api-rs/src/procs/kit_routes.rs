@@ -279,6 +279,9 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("gstInvoices.returns.gstr3b", read("orders.read")),
     ("redirects.exportCsv", read("online_store.read")),
     ("backInStock.signups.export", read("settings.manage")),
+    ("shopifyImport.runs", read("apps.manage")),
+    ("shopifyImport.run", read("apps.manage")),
+    ("themes.templates.previewContext", read("online_store.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -544,6 +547,9 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "gstInvoices.returns.gstr3b" => gr::gst_returns_gstr3b(ctx, i).await,
         "redirects.exportCsv" => b15::redirects_export_csv(ctx, i).await,
         "backInStock.signups.export" => b15::back_in_stock_export(ctx, i).await,
+        "shopifyImport.runs" => b15::shopify_import_runs(ctx, i).await,
+        "shopifyImport.run" => b15::shopify_import_run(ctx, i).await,
+        "themes.templates.previewContext" => b15::theme_preview_context(ctx, i).await,
         _ => return super::kit_routes_b::call(ctx, path, i).await,
     })
 }
