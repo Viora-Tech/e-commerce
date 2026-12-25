@@ -822,6 +822,18 @@ refusal (`findDealConflict`, CONFLICT with `data.conflict`), the A/B test JSON. 
 hands back. Sweep section `apps4`. The rest of the apps area stays on TS (coupons, money, sends,
 outside calls, reward codes; see `docs/handoff/changes/2026-12-25-api-rs-writes-apps4.md`).
 
+## Writes, apps group 5 (unswept): owned discounts, affiliate codes, loyalty recalc (25 Dec)
+
+`src/procs/kit_writes_apps5.rs`, compiled (`cargo check`) but not built or swept; not in
+`ported.ts`. `owned_plan` / `write_owned` port `writeOwnedDiscounts` (tier, upsell, bundle and
+break inputs, `DiscountInputSchema`'s rules checked before any write), so `cartUpsell.activateCart`
+in group 3 publishes every draft. Affiliates: `programs.create`, `programs.save`, `setProgram`,
+`add`, `approve`, `rotateCoupon`, `decideCode`, and `programs.archive` now moves affiliates
+(`move_affiliate` = `setAffiliateProgram`). `loyalty.tiers.recalc` for points tiers when the
+member stays or moves down. Hand-backs: no default program yet, `add` with blocklist rows (settings
+secret), a tier move up (email, reward code), spend tiers, no member row. Sweep section `apps5`;
+the `apps3` cases for Activate with discounts and archive with affiliates now expect a port.
+
 ## Writes, round 12: products.import, bundle stock in POs, transfers and saves (25 Dec, unswept)
 
 `products.import` in `src/procs/kit_writes_k.rs` (CSV parser and `importProducts`, through

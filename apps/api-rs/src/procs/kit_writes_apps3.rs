@@ -4,8 +4,8 @@
 //! They all parse a stored or sent drawer config like core's `CartDrawerConfigSchema` does:
 //! the `cart_drawer_config` program is the schema without its two `superRefine`s (checked here
 //! after the parse), then `normaliseSections`. Hand-backs: Custom HTML on a saved draft (TS runs
-//! `sanitize-html` on it), and an Activate that would write any discount (a reward tier, an
-//! upsell discount, a bundle or a quantity break): Rust only publishes drafts that write none.
+//! `sanitize-html` on it). Activate writes the draft's own discounts (reward tiers, the upsell
+//! discount, bundles, quantity breaks) through group 5's `owned_plan` / `write_owned`.
 use super::kit_writes_a::{back, now, parse_in, s_at};
 use super::kit_writes_apps1::{cart_required, precondition};
 use super::kit_writes_d::uid_at;
@@ -459,14 +459,6 @@ pub async fn cu_create_test(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 // ---- activateCart -----------------------------------------------------------------------------
 
-/// Whether publishing this draft writes any discount (TS writes them; Rust hands back).
-fn writes_discounts(d: &Value) -> bool {
-    let on = |k: &str| arr(d, &["sections"]).iter().any(|s| s.get("key").and_then(Value::as_str) == Some(k) && s.get("enabled").and_then(Value::as_bool) == Some(true));
-    let u = d.get("upsells").cloned().unwrap_or(Value::Null);
-    let upsell = !u.get("discount").map_or(true, Value::is_null) && u.get("mode").and_then(Value::as_str) == Some("manual") && !arr(&u, &["productIds"]).is_empty();
-    !arr(d, &["rewards", "tiers"]).is_empty() || (upsell && on("upsells")) || !arr(d, &["productOffers", "bundles"]).is_empty() || !arr(d, &["productOffers", "breaks"]).is_empty()
-}
-
 /// `cartUpsell.activateCart`: the cart becomes the main cart (taking the old one's offers) and
 /// its draft goes live; only when that writes no discount.
 pub async fn cu_activate_cart(ctx: &Ctx<'_>, i: In) -> R<V> {
@@ -493,9 +485,7 @@ pub async fn cu_activate_cart(ctx: &Ctx<'_>, i: In) -> R<V> {
     // What publish('a') reads back: the moved draft parsed again.
     let publish = if moving { config_of(&draft)? } else { draft.clone() };
     check_complete(&publish)?;
-    if writes_discounts(&publish) {
-        return Err(back("publishing writes the drawer's discounts (TS)"));
-    }
+    let plan = super::kit_writes_apps5::owned_plan(&publish)?;
     let b_draft = match b.as_ref().filter(|b| b.live.is_some()) {
         Some(b) => Some(config_of(&b.draft)?),
         None => None,
@@ -507,15 +497,19 @@ pub async fn cu_activate_cart(ctx: &Ctx<'_>, i: In) -> R<V> {
         }
         exec_c(ctx, r#"update "cart_drawer" set "role" = 'a', "traffic_percent" = null, "draft" = $1, "updated_at" = $2 where "cart_drawer"."id" = $3"#, &[&draft, &at, &row.id]).await?;
     }
-    // disableOwnedExcept(ctx, {}): nothing written, so every live drawer discount stops.
-    let on: Vec<Uuid> = query_c(ctx, r#"select "id" from "discount" where ("discount"."managed_by" = $1 and "discount"."status" = 'active')"#, &[&DRAWER_MANAGER]).await?.iter().map(|r| r.get(0)).collect();
-    for d in on {
+    let (live, keep) = super::kit_writes_apps5::write_owned(ctx, &publish, plan).await?;
+    // disableOwnedExcept(ctx, keep)
+    let on: Vec<(Uuid, String)> = query_c(ctx, r#"select "id", "id"::text from "discount" where ("discount"."managed_by" = $1 and "discount"."status" = 'active')"#, &[&DRAWER_MANAGER]).await?.iter().map(|r| (r.get(0), r.get(1))).collect();
+    for (d, text) in on {
+        if keep.contains(&text) {
+            continue;
+        }
         exec_c(ctx, r#"update "discount" set "status" = 'disabled', "updated_at" = $1 where "discount"."id" = $2"#, &[&now(), &d]).await?;
     }
     let at = now();
-    exec_c(ctx, r#"update "cart_drawer" set "draft" = $1, "live" = $1, "published_at" = $2, "updated_at" = $2 where "cart_drawer"."id" = $3"#, &[&publish, &at, &row.id]).await?;
+    exec_c(ctx, r#"update "cart_drawer" set "draft" = $1, "live" = $1, "published_at" = $2, "updated_at" = $2 where "cart_drawer"."id" = $3"#, &[&live, &at, &row.id]).await?;
     if let (Some(b), Some(bd)) = (b.as_ref(), b_draft) {
-        exec_c(ctx, r#"update "cart_drawer" set "live" = $1, "updated_at" = $2 where "cart_drawer"."id" = $3"#, &[&version_b_live(&bd, &publish), &at, &b.id]).await?;
+        exec_c(ctx, r#"update "cart_drawer" set "live" = $1, "updated_at" = $2 where "cart_drawer"."id" = $3"#, &[&version_b_live(&bd, &live), &at, &b.id]).await?;
     }
     let out = V::obj().set("ok", true).build();
     record_change(ctx, "cartUpsell.activateCart", &i, &out).await;
@@ -524,8 +518,8 @@ pub async fn cu_activate_cart(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 // ---- Affiliates -------------------------------------------------------------------------------
 
-/// `affiliates.programs.archive` (`archiveProgram`) of a program nobody is in; moving its
-/// affiliates re-syncs their coupons (TS).
+/// `affiliates.programs.archive` (`archiveProgram`): its affiliates move to `moveTo` (codes
+/// re-synced by group 5's `move_affiliate`), then it is archived.
 pub async fn aff_program_archive(ctx: &Ctx<'_>, i: In) -> R<V> {
     let input = parse_in(zprog!("in_aff_program_archive"), &i)?;
     super::kit_batch3::affiliates_program(ctx).await?;
@@ -545,13 +539,14 @@ pub async fn aff_program_archive(ctx: &Ctx<'_>, i: In) -> R<V> {
     if target.map_or(true, |t| t.get::<_, bool>(0)) {
         return Err(super::kit_writes_f::not_found("Program not found"));
     }
-    let members = query_one_c(ctx, r#"select count(*) from "affiliate" where "affiliate"."program_id" = $1"#, &[&id]).await?.get::<_, i64>(0);
-    if members > 0 {
-        return Err(back("moving affiliates re-syncs their coupons (TS)"));
+    // rust-api-ok: the program's affiliates, as archiveProgram reads them
+    let members: Vec<Uuid> = query_c(ctx, r#"select "id" from "affiliate" where "affiliate"."program_id" = $1"#, &[&id]).await?.iter().map(|r| r.get(0)).collect();
+    for m in &members {
+        super::kit_writes_apps5::move_affiliate(ctx, m, &move_to).await?;
     }
     let at = now();
     exec_c(ctx, r#"update "affiliate_program" set "archived_at" = $1, "updated_at" = $1 where "affiliate_program"."id" = $2"#, &[&at, &id]).await?;
-    let out = V::obj().set("moved", 0i64).build();
+    let out = V::obj().set("moved", members.len() as i64).build();
     record_change(ctx, "affiliates.programs.archive", &i, &out).await;
     Ok(out)
 }

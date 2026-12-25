@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -1899,7 +1899,7 @@ if (want('apps3')) {
   await write('cartUpsell.endTest (for the next cases)', 'cartUpsell.endTest', { keep: false })
   await write('cartUpsell.activateCart: unknown', 'cartUpsell.activateCart', { id: NOPE2 })
   await write('cartUpsell.activateCart: unfinished', 'cartUpsell.activateCart', { id: ar('CE') })
-  await write('cartUpsell.activateCart: writes discounts', 'cartUpsell.activateCart', { id: ar('CF') }, 'fallback')
+  await write('cartUpsell.activateCart: writes discounts', 'cartUpsell.activateCart', { id: ar('CF') })
   await write('cartUpsell.activateCart: switch the main cart', 'cartUpsell.activateCart', { id: ar('CC') })
   await write('cartUpsell.createTest: copy of the main cart', 'cartUpsell.createTest', { percent: 50 })
   // Affiliates
@@ -1907,7 +1907,7 @@ if (want('apps3')) {
   await write('affiliates.programs.archive: same program', 'affiliates.programs.archive', { id: ar('PD'), moveTo: ar('PD') })
   await write('affiliates.programs.archive: into an archived one', 'affiliates.programs.archive', { id: ar('PD'), moveTo: ar('P2') })
   await write('affiliates.programs.archive: unknown', 'affiliates.programs.archive', { id: NOPE2, moveTo: ar('PD') })
-  await write('affiliates.programs.archive: with affiliates (coupons)', 'affiliates.programs.archive', { id: ar('P3'), moveTo: ar('PD') }, 'fallback')
+  await write('affiliates.programs.archive: with affiliates (coupons)', 'affiliates.programs.archive', { id: ar('P3'), moveTo: ar('PD') })
 }
 
 // ---- apps group 4 (unswept): Quantity breaks deals saved, paused, copied, A/B tested ----
@@ -1952,6 +1952,126 @@ if (want('apps4')) {
   await write('quantityBreaks.endTest: keep B (no deal)', 'quantityBreaks.endTest', { id: as('QA'), keep: 'b' })
   await write('quantityBreaks.endTest: keep B (other tiers)', 'quantityBreaks.endTest', { id: as('QT'), keep: 'b' })
   await write('quantityBreaks.endTest: none running', 'quantityBreaks.endTest', { id: as('QB'), keep: 'a' })
+}
+
+// ---- apps group 5 (unswept): owned discounts on Activate, affiliate codes, loyalty recalc ----
+// Fixtures (keys start with `at`): a live main cart with a bundle and a quantity break, a draft
+// with three reward tiers and an upsell discount, a draft with rewards switched off; affiliate
+// programs (default, products code, code off, archived) and affiliates in each state; two
+// loyalty tiers, a member on the higher one with no points and a member on none.
+if (want('apps5')) {
+  const at = (k: string) => fid(`at${k}`)
+  const [C1, C2] = ((await oTs`select id from customer order by id limit 2`) as { id: string }[]).map((r) => r.id)
+  const offers = { productOffers: {
+    bundles: [{ id: 'bund1', productId: P1, itemIds: [P2], title: 'Pair', discount: { method: 'percent', value: 1000 } }],
+    breaks: [{ id: 'brk1', productIds: [P1], tiers: [{ quantity: 1, percent: 0, label: 'Buy 1' }, { quantity: 3, percent: 1500, label: 'Buy 3' }, { quantity: 2, percent: 1000, label: 'Buy 2' }] }],
+  } }
+  const rewards = { stacking: 'highest', tiers: [
+    { id: 'tier1', goal: 50_000, label: '10% off', reward: { kind: 'percent', value: 1000 } },
+    { id: 'tier2', goal: 100_000, label: 'Free delivery', reward: { kind: 'free_shipping' } },
+    { id: 'tier3', goal: 200_000, label: 'Free gift', reward: { kind: 'gift', productId: P2, variantId: at('V1') } },
+  ] }
+  const upsells = { mode: 'manual', productIds: [P2], trigger: 'products', triggerIds: [P1], title: '', discount: { method: 'percent', value: 500 } }
+  const off = { rewards: { tiers: [{ id: 'tier9', goal: 3, label: 'Three', reward: { kind: 'fixed', paise: 5000 } }], goal: 'quantity' }, sections: [{ key: 'rewards', enabled: false }] }
+  const products = { coupon: { enabled: true, bp: 1000, appliesTo: 'products', targets: [{ target: 'product', id: P1, bp: 1500 }, { target: 'collection', id: at('CO'), bp: 3000 }, { target: 'product', id: P2, bp: 500 }] } }
+  const req = (code: string, status: string) => ({ code, at: past.toISOString(), status })
+  await both(async (sql) => {
+    await sql`update store set apps = jsonb_set(jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}',
+      (select coalesce(jsonb_agg(distinct x), '[]'::jsonb) from jsonb_array_elements_text(coalesce(apps->'installed', '[]'::jsonb) || '["cart-upsell","affiliates","loyalty"]'::jsonb) x)),
+      '{settings}', coalesce(apps->'settings', '{}'::jsonb) || '{"loyalty":{}}'::jsonb)
+      where id = ${storeId}`
+    // Cart drawer
+    await sql`delete from cart_drawer where store_id = ${storeId}`
+    await sql`insert into cart_drawer (id, store_id, name, draft, live, role, created_at, updated_at) values
+      (${at('CA')}, ${storeId}, 'Main cart', ${sql.json(offers as never)}, '{}'::jsonb, 'a', ${past}, ${past}),
+      (${at('CG')}, ${storeId}, 'Rewards cart', ${sql.json({ rewards, upsells } as never)}, null, null, ${past}, ${past}),
+      (${at('CH')}, ${storeId}, 'Rewards off', ${sql.json(off as never)}, null, null, ${past}, ${past})`
+    await sql`insert into discount (id, store_id, title, method, status, managed_by, created_at, updated_at) values
+      (${at('D9')}, ${storeId}, 'Old drawer reward', 'percent', 'active', 'cart-upsell', ${past}, ${past})`
+    // Affiliates
+    await sql`delete from affiliate_blocklist where store_id = ${storeId}`
+    await sql`update affiliate_program set is_default = false where store_id = ${storeId}`
+    await sql`insert into affiliate_program (id, store_id, name, slug, is_default, rules, archived_at, created_at, updated_at) values
+      (${at('PD')}, ${storeId}, 'Default at', 'default-at', true, '{}'::jsonb, null, ${past}, ${past}),
+      (${at('PP')}, ${storeId}, 'Products at', 'products-at', false, ${sql.json(products as never)}, null, ${past}, ${past}),
+      (${at('PO')}, ${storeId}, 'No code at', 'no-code-at', false, ${sql.json({ coupon: { enabled: false } } as never)}, null, ${past}, ${past}),
+      (${at('PX')}, ${storeId}, 'Archived at', 'archived-at', false, '{}'::jsonb, ${past}, ${past}, ${past})`
+    await sql`insert into discount (id, store_id, title, kind, code, method, value, status, created_at, updated_at) values
+      (${at('D2')}, ${storeId}, 'Affiliate: Aff Two', 'code', 'ATTWO', 'percent', 1000, 'active', ${past}, ${past})`
+    await sql`insert into affiliate (id, store_id, code, name, status, program_id, discount_id, coupon_code, code_request, created_at, updated_at) values
+      (${at('A1')}, ${storeId}, 'atone', 'Aff One', 'pending', ${at('PD')}, null, null, null, ${past}, ${past}),
+      (${at('A2')}, ${storeId}, 'attwo', 'Aff Two', 'approved', ${at('PD')}, ${at('D2')}, 'ATTWO', null, ${past}, ${past}),
+      (${at('A3')}, ${storeId}, 'atthree', 'Aff Three', 'pending', ${at('PD')}, null, null, null, ${past}, ${past}),
+      (${at('A4')}, ${storeId}, 'atfour', '', 'approved', ${at('PD')}, null, null, ${sql.json(req('atfour-new', 'pending') as never)}, ${past}, ${past}),
+      (${at('A5')}, ${storeId}, 'atfive', 'Aff Five', 'approved', ${at('PD')}, null, null, ${sql.json(req('atfive-new', 'pending') as never)}, ${past}, ${past}),
+      (${at('A6')}, ${storeId}, 'atsix', 'Aff Six', 'approved', ${at('PD')}, null, null, ${sql.json(req('atsix-new', 'approved') as never)}, ${past}, ${past}),
+      (${at('A7')}, ${storeId}, 'atseven', 'Aff Seven', 'approved', ${at('PD')}, null, null, ${sql.json(req('atone', 'pending') as never)}, ${past}, ${past}),
+      (${at('A8')}, ${storeId}, 'ateight', 'Aff Eight', 'approved', ${at('PO')}, null, null, null, ${past}, ${past})`
+    await sql`insert into affiliate_code (id, store_id, affiliate_id, kind, code, discount_id, created_at) values
+      (${at('K2')}, ${storeId}, ${at('A2')}, 'coupon', 'ATTWO', ${at('D2')}, ${past}),
+      (${at('K4')}, ${storeId}, ${at('A4')}, 'link', 'atfour', null, ${past})`
+    // Loyalty
+    await sql`delete from loyalty_tier where store_id = ${storeId}`
+    await sql`delete from loyalty_entry where customer_id in (${C1}, ${C2})`
+    await sql`delete from loyalty_member where customer_id in (${C1}, ${C2})`
+    await sql`insert into loyalty_tier (id, store_id, name, threshold, position, customer_tag, created_at, updated_at) values
+      (${at('T0')}, ${storeId}, 'Member', 0, 0, 'AT Member', ${past}, ${past}),
+      (${at('T1')}, ${storeId}, 'Gold', 500, 1, 'AT Gold', ${past}, ${past})`
+    await sql`insert into loyalty_member (id, store_id, customer_id, tier_id, referral_code, created_at) values
+      (${at('M1')}, ${storeId}, ${C1}, ${at('T1')}, 'ATREF001', ${past}),
+      (${at('M2')}, ${storeId}, ${C2}, null, 'ATREF002', ${past})`
+    await sql`update customer set tags = ${['AT Gold', 'keep']} where id = ${C1}`
+  })
+  await fresh()
+  // Cart drawer: Activate writes every owned discount
+  await write('cartUpsell.activateCart: tiers, upsell, bundle, breaks', 'cartUpsell.activateCart', { id: at('CG') })
+  await write('cartUpsell.activateCart: again (owned rows updated)', 'cartUpsell.activateCart', { id: at('CG') })
+  await write('cartUpsell.createTest: copy over the written offers', 'cartUpsell.createTest', { percent: 40 })
+  await write('cartUpsell.endTest (for the next case)', 'cartUpsell.endTest', { keep: false })
+  await write('cartUpsell.activateCart: rewards section off (disabled rows)', 'cartUpsell.activateCart', { id: at('CH') })
+  // Affiliates: approve, programs, codes
+  await write('affiliates.approve', 'affiliates.approve', { id: at('A1') })
+  await write('affiliates.approve: already approved', 'affiliates.approve', { id: at('A1') })
+  await write('affiliates.approve: unknown', 'affiliates.approve', { id: NOPE2 })
+  await write('affiliates.setProgram: products code', 'affiliates.setProgram', { id: at('A2'), programId: at('PP') })
+  await write('affiliates.setProgram: code off', 'affiliates.setProgram', { id: at('A2'), programId: at('PO') })
+  await write('affiliates.setProgram: code back on', 'affiliates.setProgram', { id: at('A2'), programId: at('PD') })
+  await write('affiliates.setProgram: archived program', 'affiliates.setProgram', { id: at('A2'), programId: at('PX') })
+  await write('affiliates.setProgram: unknown affiliate', 'affiliates.setProgram', { id: NOPE2, programId: at('PD') })
+  await write('affiliates.rotateCoupon', 'affiliates.rotateCoupon', { id: at('A2') })
+  await write('affiliates.rotateCoupon: not approved', 'affiliates.rotateCoupon', { id: at('A3') })
+  await write('affiliates.rotateCoupon: unknown', 'affiliates.rotateCoupon', { id: NOPE2 })
+  await write('affiliates.decideCode: approve', 'affiliates.decideCode', { id: at('A4'), decision: 'approve' })
+  await write('affiliates.decideCode: decline', 'affiliates.decideCode', { id: at('A5'), decision: 'decline' })
+  await write('affiliates.decideCode: nothing waiting', 'affiliates.decideCode', { id: at('A6'), decision: 'approve' })
+  await write('affiliates.decideCode: code taken', 'affiliates.decideCode', { id: at('A7'), decision: 'approve' })
+  await write('affiliates.add: approved at once', 'affiliates.add', { name: 'New Partner', email: 'NEW.partner@example.com', social: ' @np ' })
+  await write('affiliates.add: same name', 'affiliates.add', { name: 'New Partner', email: 'np2@example.com' })
+  await write('affiliates.add: waiting, products program', 'affiliates.add', { name: 'Al', email: 'al@example.com', approve: false, programId: at('PP') })
+  await write('affiliates.add: archived program', 'affiliates.add', { name: 'X', email: 'x@example.com', programId: at('PX') })
+  await write('affiliates.add: unknown program', 'affiliates.add', { name: 'X', email: 'x@example.com', programId: NOPE2 })
+  await write('affiliates.add: blank name (zod)', 'affiliates.add', { name: '  ', email: 'x@example.com' }, 'fallback')
+  await write('affiliates.programs.create', 'affiliates.programs.create', { name: 'Creators', rules: {} })
+  await write('affiliates.programs.create: same name', 'affiliates.programs.create', { name: 'Creators', rules: { commission: { type: 'percent', bp: 1500 } } })
+  await write('affiliates.programs.create: own slug', 'affiliates.programs.create', { name: 'Shop team', slug: 'Team-AT', rules: {} })
+  await write('affiliates.programs.create: products code, none picked', 'affiliates.programs.create', { name: 'Empty', rules: { coupon: { appliesTo: 'products' } } })
+  await write('affiliates.programs.create: bad slug (zod)', 'affiliates.programs.create', { name: 'Bad', slug: 'at spare', rules: {} }, 'fallback')
+  await write('affiliates.programs.save: new code values', 'affiliates.programs.save', { id: at('PP'), name: ' Products 2 ', slug: 'products-at', rules: { coupon: { bp: 2000, appliesTo: 'products', targets: [{ target: 'product', id: P1, bp: 1200 }] } } })
+  await write('affiliates.programs.save: default, codes off', 'affiliates.programs.save', { id: at('PD'), name: 'Default at', rules: { coupon: { enabled: false } } })
+  await write('affiliates.programs.save: default, codes on', 'affiliates.programs.save', { id: at('PD'), name: 'Default at', rules: {} })
+  await write('affiliates.programs.save: link taken', 'affiliates.programs.save', { id: at('PD'), name: 'Default at', slug: 'products-at', rules: {} })
+  await write('affiliates.programs.save: unknown', 'affiliates.programs.save', { id: NOPE2, name: 'X', rules: {} })
+  await write('affiliates.programs.archive: moves affiliates', 'affiliates.programs.archive', { id: at('PO'), moveTo: at('PD') })
+  // Loyalty
+  await write('loyalty.tiers.recalc: moves down (tags swapped)', 'loyalty.tiers.recalc', { customerId: C1 })
+  await write('loyalty.tiers.recalc: stays', 'loyalty.tiers.recalc', { customerId: C1 })
+  await write('loyalty.tiers.recalc: moves up (email, reward)', 'loyalty.tiers.recalc', { customerId: C2 }, 'fallback')
+  await write('loyalty.tiers.recalc: no member row', 'loyalty.tiers.recalc', { customerId: NOPE2 }, 'fallback')
+  await both(async (sql) => {
+    await sql`update store set apps = jsonb_set(apps, '{settings,loyalty}', '{"tierBasis":"spend"}'::jsonb) where id = ${storeId}`
+  })
+  await fresh()
+  await write('loyalty.tiers.recalc: spend tiers', 'loyalty.tiers.recalc', { customerId: C1 }, 'fallback')
 }
 
 if (want('catalog8')) {

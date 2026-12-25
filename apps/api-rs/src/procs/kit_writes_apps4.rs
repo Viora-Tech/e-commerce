@@ -394,7 +394,7 @@ pub async fn qb_set_live(ctx: &Ctx<'_>, i: In) -> R<V> {
 }
 
 /// `name.slice(0, 73)` in UTF-16 units; None when the cut splits a surrogate pair.
-fn js_slice(s: &str, max: usize) -> Option<String> {
+pub(super) fn js_slice(s: &str, max: usize) -> Option<String> {
     let mut units = 0usize;
     let mut out = String::new();
     for ch in s.chars() {

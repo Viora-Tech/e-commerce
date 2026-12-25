@@ -100,6 +100,7 @@ mod kit_writes_apps1;
 mod kit_writes_apps2;
 mod kit_writes_apps3;
 mod kit_writes_apps4;
+mod kit_writes_apps5;
 mod mo_values;
 pub mod kit_routes_writes;
 

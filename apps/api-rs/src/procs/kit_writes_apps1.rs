@@ -344,7 +344,7 @@ pub async fn aff_program_restore(ctx: &Ctx<'_>, i: In) -> R<V> {
 }
 
 /// `publicAffiliate(row)` columns, in the router's order.
-const PUBLIC_AFFILIATE: &str = r#""id", "customer_id" as "customerId", "code", "name", "email", "status", "program_id" as "programId", "rate_override" as "rateOverride", "social", "message", "note", "coupon_code" as "couponCode", "discount_id" as "discountId", "payout_method" as "payoutMethod", "payout_hint" as "payoutHint", "has_pan" as "hasPan", "gst_registered" as "gstRegistered", "review_reasons" as "reviewReasons", "code_request" as "codeRequest", "answers", "reject_reason" as "rejectReason", "source", "clicks", "approved_at" as "approvedAt", "created_at" as "createdAt""#;
+pub(super) const PUBLIC_AFFILIATE: &str = r#""id", "customer_id" as "customerId", "code", "name", "email", "status", "program_id" as "programId", "rate_override" as "rateOverride", "social", "message", "note", "coupon_code" as "couponCode", "discount_id" as "discountId", "payout_method" as "payoutMethod", "payout_hint" as "payoutHint", "has_pan" as "hasPan", "gst_registered" as "gstRegistered", "review_reasons" as "reviewReasons", "code_request" as "codeRequest", "answers", "reject_reason" as "rejectReason", "source", "clicks", "approved_at" as "approvedAt", "created_at" as "createdAt""#;
 
 /// `affiliates.setStatus`: suspending only (a rejection queues the email that tells them).
 pub async fn aff_set_status(ctx: &Ctx<'_>, i: In) -> R<V> {

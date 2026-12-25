@@ -342,6 +342,15 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("quantityBreaks.duplicate", write("discounts.write")),
     ("quantityBreaks.startTest", write("discounts.write")),
     ("quantityBreaks.endTest", write("discounts.write")),
+    // apps group 5 (kit_writes_apps5, unswept)
+    ("affiliates.programs.create", write("marketing.write")),
+    ("affiliates.programs.save", write("marketing.write")),
+    ("affiliates.setProgram", write("marketing.write")),
+    ("affiliates.add", write("marketing.write")),
+    ("affiliates.approve", write("marketing.write")),
+    ("affiliates.rotateCoupon", write("marketing.write")),
+    ("affiliates.decideCode", write("marketing.write")),
+    ("loyalty.tiers.recalc", write("customers.write")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
@@ -656,6 +665,14 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "quantityBreaks.duplicate" => super::kit_writes_apps4::qb_duplicate(ctx, i).await,
         "quantityBreaks.startTest" => super::kit_writes_apps4::qb_start_test(ctx, i).await,
         "quantityBreaks.endTest" => super::kit_writes_apps4::qb_end_test(ctx, i).await,
+        "affiliates.programs.create" => super::kit_writes_apps5::aff_program_create(ctx, i).await,
+        "affiliates.programs.save" => super::kit_writes_apps5::aff_program_save(ctx, i).await,
+        "affiliates.setProgram" => super::kit_writes_apps5::aff_set_program(ctx, i).await,
+        "affiliates.add" => super::kit_writes_apps5::aff_add(ctx, i).await,
+        "affiliates.approve" => super::kit_writes_apps5::aff_approve(ctx, i).await,
+        "affiliates.rotateCoupon" => super::kit_writes_apps5::aff_rotate_coupon(ctx, i).await,
+        "affiliates.decideCode" => super::kit_writes_apps5::aff_decide_code(ctx, i).await,
+        "loyalty.tiers.recalc" => super::kit_writes_apps5::loyalty_tiers_recalc(ctx, i).await,
         _ => return None,
     })
 }
