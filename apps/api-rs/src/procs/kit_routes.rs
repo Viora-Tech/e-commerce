@@ -268,6 +268,10 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("navigation.checkLinks", read("online_store.read")),
     ("inbox.sync", read("inbox.read")),
     ("catalogs.exportPrices", read("settings.read")),
+    ("inbox.cards", read("inbox.read")),
+    ("aftercare.getClaimOrder", read("orders.read")),
+    ("rollouts.checkConflicts", read("rollouts.read")),
+    ("themes.templates.loopValues", read("online_store.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -522,6 +526,10 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "navigation.checkLinks" => b15::nav_check_links(ctx, i).await,
         "inbox.sync" => b15::inbox_sync(ctx, i).await,
         "catalogs.exportPrices" => b15::catalog_export_prices(ctx, i).await,
+        "inbox.cards" => b15::inbox_cards(ctx, i).await,
+        "aftercare.getClaimOrder" => b15::aftercare_claim_order(ctx, i).await,
+        "rollouts.checkConflicts" => b15::rollout_check_conflicts(ctx, i).await,
+        "themes.templates.loopValues" => b15::theme_loop_values(ctx, i).await,
         _ => return super::kit_routes_b::call(ctx, path, i).await,
     })
 }

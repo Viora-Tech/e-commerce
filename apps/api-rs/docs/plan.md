@@ -591,6 +591,16 @@ Rust cannot copy that and stay a read, so each one stays on TS until its issue i
    `themes.import.render` (Liquid), `themes.templates.loopValues`, `.sourceValues`. The rest of
    the GST document (tax columns, parties, totals, words) is not ported: no read left outside
    PDFs and LLM-guarded previews shows it, so a sweep could not check it.
+2i. Done 25 Dec (kit 15 round 2, same file): `inbox.cards`, `aftercare.getClaimOrder` (batch B's
+   cover helpers made shared), `rollouts.checkConflicts` (`z.coerce.date()` taught to
+   `tools/zod.ts` and `zparse.rs`: ISO text with Z or an offset, date-only text, numbers; local
+   or legacy date text hands back), `themes.templates.loopValues` (collection loops; a
+   storefront-visible content-type loop hands back). Left, with why: `gstInvoices.gstr1` is a
+   zip; `gstInvoices.returns.summary` is the whole GSTR-1/3B builder over stored invoice
+   snapshots (its own round); `purchaseDocuments.review` reads the AI-extracted shape and the
+   parity DB has no documents; `themes.checkNeeds` reads Liquid section schemas, theme
+   imports and media; `themes.templates.sourceValues` needs metafields, metaobject entries and
+   the product taxonomy.
 3. Done 25 Dec: simple writes (automatic-collection re-sync, handle change with redirects and
    menus, GSTIN check, consent writer), checked on two DB copies by `tools/write_parity.ts`.
 5. Tier 4 money writes: not started; shadow mode first (TS and Rust on fresh fixtures, rows compared).

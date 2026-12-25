@@ -377,6 +377,9 @@ function walk(x: { _zod: { def: Record<string, unknown> } }): Node {
       return { t: 'any' }
     case 'null':
       return { t: 'enum', vals: [null] }
+    case 'date':
+      // `z.coerce.date()` only: `new Date(value)` read by the Rust side (ISO text, numbers).
+      return def.coerce && !checks?.length ? { t: 'date' } : unsupported('date without coerce or with checks')
     case 'array': {
       const out: Node = { t: 'arr', el: walk(def.element as never) }
       for (const c of (checks as { _zod: { def: Record<string, unknown> } }[] | undefined) ?? []) {

@@ -279,7 +279,7 @@ async fn units_where(ctx: &Ctx<'_>, s: &Sql, tail: &str) -> R<Vec<Unit>> {
 // ---------------------------------------------------------------- warranty
 
 /// Store time zones the copy can do day math in: a fixed offset (minutes). Others hand back.
-fn zone_offset(tz: &str) -> Option<i64> {
+pub(super) fn zone_offset(tz: &str) -> Option<i64> {
     match tz {
         "" | "Asia/Kolkata" | "Asia/Calcutta" => Some(330),
         "UTC" | "Etc/UTC" => Some(0),
@@ -288,7 +288,7 @@ fn zone_offset(tz: &str) -> Option<i64> {
 }
 
 /// JS Date precision.
-fn ms(d: DateTime<Utc>) -> DateTime<Utc> {
+pub(super) fn ms(d: DateTime<Utc>) -> DateTime<Utc> {
     Utc.timestamp_millis_opt(d.timestamp_millis()).single().unwrap_or(d)
 }
 
@@ -297,7 +297,7 @@ fn local_day(at: DateTime<Utc>, off: i64) -> NaiveDate {
 }
 
 /// `warrantyEndsAt`: the end of the day `term` after the start day, in the shop's zone.
-fn warranty_ends(start: DateTime<Utc>, length: i64, unit: &str, off: i64) -> Option<DateTime<Utc>> {
+pub(super) fn warranty_ends(start: DateTime<Utc>, length: i64, unit: &str, off: i64) -> Option<DateTime<Utc>> {
     let from = local_day(start, off);
     let day = match unit {
         "days" => from.checked_add_signed(Duration::days(length))?,
@@ -360,7 +360,7 @@ fn warranty_for(
 }
 
 /// `firstOrderOf`: the order an exchange or claim chain started from.
-async fn first_order_of(ctx: &Ctx<'_>, order_id: Uuid) -> R<Uuid> {
+pub(super) async fn first_order_of(ctx: &Ctx<'_>, order_id: Uuid) -> R<Uuid> {
     let mut seen = HashSet::from([order_id]);
     let mut at = order_id;
     for _ in 0..10 {
@@ -405,7 +405,7 @@ fn scan_time(at: Option<&Value>) -> R<Option<DateTime<Utc>>> {
 }
 
 /// `deliveredAtFor`.
-async fn delivered_at_for(ctx: &Ctx<'_>, id: Uuid, delivered: Option<DateTime<Utc>>) -> R<Option<DateTime<Utc>>> {
+pub(super) async fn delivered_at_for(ctx: &Ctx<'_>, id: Uuid, delivered: Option<DateTime<Utc>>) -> R<Option<DateTime<Utc>>> {
     if let Some(d) = delivered {
         return Ok(Some(d));
     }
@@ -2455,7 +2455,7 @@ fn vint(v: Option<&V>) -> i64 {
 }
 
 /// `loadReturnPolicy`.
-async fn return_policy(ctx: &Ctx<'_>) -> R<Value> {
+pub(super) async fn return_policy(ctx: &Ctx<'_>) -> R<Value> {
     let raw: Value = query_opt_c(ctx, r#"select "returns" from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id])
         .await?
         .and_then(|r| r.get::<_, Option<Value>>(0))
@@ -2463,16 +2463,16 @@ async fn return_policy(ctx: &Ctx<'_>) -> R<Value> {
     parse_or(zprog!("return_policy"), &raw, &json!({})).map_err(|e| back(&format!("return policy: {e}")))
 }
 
-struct LineView {
-    id: Uuid,
-    quantity: i64,
-    fulfilled: i64,
-    gift: bool,
-    v: V,
+pub(super) struct LineView {
+    pub(super) id: Uuid,
+    pub(super) quantity: i64,
+    pub(super) fulfilled: i64,
+    pub(super) gift: bool,
+    pub(super) v: V,
 }
 
 /// `orderLinesWithImages`, every field.
-async fn line_views(ctx: &Ctx<'_>, order_id: Uuid) -> R<Vec<LineView>> {
+pub(super) async fn line_views(ctx: &Ctx<'_>, order_id: Uuid) -> R<Vec<LineView>> {
     let lines = query_c(
         ctx,
         r#"select "order_line"."id", "order_line"."variant_id", "order_line"."title", "order_line"."variant_title", "order_line"."quantity", "order_line"."fulfilled_quantity", "order_line"."unit_price_paise", "order_line"."gift_card", "variant"."product_id", "media"."url" from "order_line" inner join "variant" on "variant"."id" = "order_line"."variant_id" left join "media" on "media"."id" = "variant"."media_id" where "order_line"."order_id" = $1 order by "order_line"."id" asc"#,

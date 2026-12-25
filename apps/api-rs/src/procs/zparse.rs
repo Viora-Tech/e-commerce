@@ -61,6 +61,36 @@ pub fn parse_or(prog: &Value, raw: &Value, fallback: &Value) -> Result<Value, St
     }
 }
 
+/// `Date.parse` for the ISO forms every engine reads the same way: `YYYY-MM-DD` (UTC midnight)
+/// and a date and time with `Z` or an offset. Anything else (local times, the legacy formats V8
+/// guesses at, out-of-range parts) is unsupported, so TS answers.
+fn js_date_ms(t: &str) -> Result<f64, ZErr> {
+    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let re = RE.get_or_init(|| {
+        regex::Regex::new(r"^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(Z|[+-]\d{2}:\d{2}))?$").expect("iso date")
+    });
+    let no = || ZErr::Unsupported(format!("date text {t:?} (JS Date.parse)"));
+    let c = re.captures(t).ok_or_else(no)?;
+    let n = |i: usize| c.get(i).map(|m| m.as_str().parse::<u32>().unwrap_or(99)).unwrap_or(0);
+    let date = chrono::NaiveDate::from_ymd_opt(n(1) as i32, n(2), n(3)).ok_or_else(no)?;
+    if c.get(4).is_none() {
+        return Ok(date.and_hms_opt(0, 0, 0).ok_or_else(no)?.and_utc().timestamp_millis() as f64);
+    }
+    let frac = c.get(7).map(|m| format!("{:0<3}", m.as_str()).parse::<u32>().unwrap_or(0)).unwrap_or(0);
+    let time = chrono::NaiveTime::from_hms_milli_opt(n(4), n(5), n(6), frac).ok_or_else(no)?;
+    let mut ms = date.and_time(time).and_utc().timestamp_millis();
+    let zone = c.get(8).map(|m| m.as_str()).unwrap_or("Z");
+    if zone != "Z" {
+        let sign = if zone.starts_with('-') { -1 } else { 1 };
+        let (h, m): (i64, i64) = (zone[1..3].parse().unwrap_or(99), zone[4..6].parse().unwrap_or(99));
+        if h > 23 || m > 59 {
+            return Err(no());
+        }
+        ms -= sign * (h * 60 + m) * 60_000;
+    }
+    Ok(ms as f64)
+}
+
 fn js_space(c: char) -> bool {
     c.is_whitespace() || c == '\u{feff}'
 }
@@ -104,6 +134,26 @@ pub fn parse(node: &Value, input: Option<&Value>) -> Z {
             other => other,
         },
         "any" => Ok(input.cloned()),
+        // `z.coerce.date()`: `new Date(value)`, kept as its `toISOString()` text.
+        "date" => {
+            let ms = match input {
+                None => return Err(ZErr::Invalid),
+                Some(Value::Null) => 0.0,
+                Some(Value::Bool(b)) => f64::from(u8::from(*b)),
+                Some(Value::Number(n)) => n.as_f64().ok_or(ZErr::Invalid)?,
+                Some(Value::String(t)) => js_date_ms(t)?,
+                Some(_) => return Err(ZErr::Unsupported("date from an array or object".into())),
+            };
+            if !ms.is_finite() || ms.abs() > 8.64e15 {
+                return Err(ZErr::Invalid);
+            }
+            let ms = ms.trunc() as i64;
+            let at = chrono::DateTime::<chrono::Utc>::from_timestamp_millis(ms).ok_or(ZErr::Invalid)?;
+            if !(0..=9999).contains(&chrono::Datelike::year(&at)) {
+                return Err(ZErr::Unsupported("a date outside years 0-9999 (JS prints +YYYYYY)".into()));
+            }
+            Ok(Some(Value::String(at.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string())))
+        }
         "bool" => match input {
             Some(Value::Bool(b)) => Ok(Some(Value::Bool(*b))),
             _ => Err(ZErr::Invalid),

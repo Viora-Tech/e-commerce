@@ -3830,6 +3830,65 @@ extraSections.sweep = async (who, storeId, people) => {
         const cats = await owner`select id from catalog order by id limit 3`
         seeded.set('catalogs.exportPrices:id', [...cats.map((x) => x.id as string), storeId])
       }
+      // Bulk round 5, 25 Dec (kit 15b).
+      {
+        const pr = await owner`select id from product order by (status = 'active') desc, id limit 6`
+        const pre = await owner`select id from product where preorder_enabled or preorder_campaign_id is not null limit 2`
+        const ds = await owner`select id from discount order by id limit 4`
+        const pids = [...pr, ...pre].map((x) => x.id as string)
+        sweepMore.set('inbox.cards', [
+          ['products and codes', { messages: [{ kind: 'product', payload: { productIds: pids } }, { kind: 'discount', payload: { discountId: ds[0]?.id ?? storeId } }, { kind: 'discount', payload: { discountId: ds.map((d) => d.id) } }, { kind: 'text', payload: { productIds: [pids[0]] } }] }],
+          ['one product string', { messages: [{ kind: 'product', payload: { productIds: pids[1] ?? storeId } }] }],
+          ['none', { messages: [] }],
+          ['bad id', { messages: [{ kind: 'product', payload: { productIds: ['nope'] } }] }],
+          ['unknown ids', { messages: [{ kind: 'product', payload: { productIds: [storeId] } }, { kind: 'discount', payload: { discountId: storeId } }] }],
+          ['null payload', { messages: [{ kind: 'product', payload: null }] }],
+        ])
+        const ords = await owner`select id from "order" order by (delivered_at is not null) desc, (imported_from is not null) desc, id limit 10`
+        sweepMore.set('aftercare.getClaimOrder', [...ords.map((o, k) => [`order ${k}`, { orderId: o.id }] as [string, unknown]), ['unknown', { orderId: storeId }]])
+        const [th] = await owner`select id from theme order by id limit 1`
+        const [cat] = await owner`select id from catalog order by id limit 1`
+        const day = 86_400_000
+        const at = (d: number) => new Date(Date.now() + d * day)
+        const ra = crypto.randomUUID()
+        const rb = crypto.randomUUID()
+        await owner`insert into rollout ${owner({ id: ra, store_id: storeId, name: 'Parity launch A', kind: 'launch', status: 'scheduled', starts_at: at(3) } as never)}`
+        await owner`insert into rollout ${owner({ id: rb, store_id: storeId, name: 'Parity event B', kind: 'event', status: 'draft', starts_at: at(2), ends_at: at(6) } as never)}`
+        await owner`insert into rollout_change ${owner([
+          { id: crypto.randomUUID(), store_id: storeId, rollout_id: ra, kind: 'discount', target_id: ds[0]?.id ?? null, value: { status: 'active' } },
+          { id: crypto.randomUUID(), store_id: storeId, rollout_id: ra, kind: 'theme', target_id: th?.id ?? null, value: {} },
+          { id: crypto.randomUUID(), store_id: storeId, rollout_id: rb, kind: 'catalog', target_id: cat?.id ?? null, value: { status: 'active', priceAdjustmentBp: 0, includeCompareAt: true } },
+        ] as never)}`
+        cleanup.push(async () => { await owner`delete from rollout where id in (${ra}, ${rb})` })
+        const iso = (d: number) => at(d).toISOString()
+        const base = { name: 'Check' }
+        sweepMore.set('rollouts.checkConflicts', [
+          ['empty', base],
+          ['discount clash', { ...base, changes: [{ kind: 'discount', discountId: ds[0]?.id, status: 'active' }] }],
+          ['discount clash self', { ...base, id: ra, changes: [{ kind: 'discount', discountId: ds[0]?.id, status: 'active' }] }],
+          ['theme same day', { ...base, startsAt: iso(3), changes: [{ kind: 'theme', themeId: th?.id }] }],
+          ['theme other day', { ...base, startsAt: iso(4), changes: [{ kind: 'theme', themeId: th?.id }] }],
+          ['theme gone', { ...base, startsAt: iso(9), changes: [{ kind: 'theme', themeId: storeId }] }],
+          ['event over A', { ...base, kind: 'event', startsAt: iso(1), endsAt: iso(5), changes: [{ kind: 'theme', themeId: th?.id }] }],
+          ['catalog in B window', { ...base, startsAt: `${at(4).toISOString().slice(0, 10)}`, changes: [{ kind: 'catalog', catalogId: cat?.id, status: 'active', priceAdjustmentBp: 0, includeCompareAt: true }] }],
+          ['catalog outside', { ...base, startsAt: iso(20), changes: [{ kind: 'catalog', catalogId: cat?.id, status: 'active', priceAdjustmentBp: 0, includeCompareAt: true }] }],
+          ['catalog price', { ...base, changes: [{ kind: 'catalog', catalogId: cat?.id, status: 'active', priceAdjustmentBp: 500, includeCompareAt: true }] }],
+          ['unknown discount', { ...base, changes: [{ kind: 'discount', discountId: storeId, status: 'active' }] }],
+          ['unknown catalog', { ...base, changes: [{ kind: 'catalog', catalogId: storeId, status: 'active', priceAdjustmentBp: 0, includeCompareAt: true }] }],
+          ['offset date', { ...base, startsAt: '2027-01-05T10:00:00+05:30', changes: [{ kind: 'theme', themeId: th?.id }] }],
+          ['ms date', { ...base, startsAt: at(3).getTime(), changes: [{ kind: 'theme', themeId: th?.id }] }],
+          ['local date', { ...base, startsAt: '2027-01-05T10:00', changes: [] }],
+          ['bad date', { ...base, startsAt: 'soon' }],
+          ['audience', { ...base, startsAt: iso(5), audience: { split: 50 }, changes: [{ kind: 'theme', themeId: th?.id }] }],
+        ])
+        const colls = await owner`select handle from collection order by id limit 2`
+        sweepMore.set('themes.templates.loopValues', [
+          ['collections', { loops: [...colls.map((c) => ({ source: `collection:${c.handle}.products`, limit: 4, map: {} })), { source: `collection:${colls[0]?.handle}.products`, limit: 2, map: {} }, { source: 'collection:no-such.products', limit: 3, map: {} }] }],
+          ['bad sources', { loops: [{ source: 'collection:Bad Handle.products', limit: 3, map: {} }, { source: 'metaobject:Nope!', limit: 2, map: {} }, { source: 'other', limit: 1, map: {} }] }],
+          ['hidden type', { loops: [{ source: 'metaobject:zz_parity_none', limit: 2, map: {} }] }],
+          ['none', { loops: [] }],
+        ])
+      }
       const sup7 = await owner`select id from supplier where name = 'Parity Supply' limit 1`
       sweepMore.set('purchaseOrders.list', [
         ['draft', { status: 'draft' }], ['number', { search: 'PO 9901' }], ['hash number', { search: '#9903' }], ['name', { search: 'supply' }], ['po name', { search: 'restock' }],

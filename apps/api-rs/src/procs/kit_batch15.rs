@@ -500,7 +500,7 @@ pub async fn nav_check_links(ctx: &Ctx<'_>, i: In) -> R<V> {
     }
     let store = &ctx.scope.member.store_id;
     let mut live: HashMap<String, bool> = HashMap::new();
-    let mut set = |live: &mut HashMap<String, bool>, key: String, v: bool| -> R<()> {
+    let set = |live: &mut HashMap<String, bool>, key: String, v: bool| -> R<()> {
         if live.insert(key, v).is_some_and(|old| old != v) {
             return Err(hand_back("two rows for one handle in different cases"));
         }
@@ -751,4 +751,624 @@ pub async fn catalog_export_prices(ctx: &Ctx<'_>, i: In) -> R<V> {
         }
     }
     Ok(V::A(out))
+}
+
+// ---- Inbox › message cards (core inbox/panel.ts `messageCards`) --------------------------------
+
+fn card_ids(payload: &Value, key: &str) -> Vec<String> {
+    match payload.get(key) {
+        Some(Value::Array(xs)) => xs.iter().filter_map(|x| x.as_str().map(String::from)).collect(),
+        Some(Value::String(s)) => vec![s.clone()],
+        _ => vec![],
+    }
+}
+
+fn uniq_ids(xs: impl Iterator<Item = String>) -> R<Vec<uuid::Uuid>> {
+    let mut seen = HashSet::new();
+    let mut out = vec![];
+    for x in xs {
+        if !seen.insert(x.clone()) {
+            continue;
+        }
+        if !super::kit_writes_a::is_uuid(&x) {
+            return Err(hand_back("a card id that is not a uuid (Postgres refuses it in TS)"));
+        }
+        let u: uuid::Uuid = x.parse().map_err(|_| hand_back("card id"))?;
+        out.push(u);
+    }
+    Ok(out)
+}
+
+/// `productCards`: title, first picture, lowest price and the variant "Add to cart" adds.
+async fn inbox_product_cards(ctx: &Ctx<'_>, ids: &[uuid::Uuid]) -> R<serde_json::Map<String, Value>> {
+    let mut out = serde_json::Map::new();
+    if ids.is_empty() {
+        return Ok(out);
+    }
+    let rows = query_c(
+        ctx,
+        r#"select "id", "title", "handle", "status", "preorder_campaign_id", "preorder_enabled", "preorder_limit", "preorder_own" from "product" where "product"."id" = any($1)"#,
+        &[&ids],
+    )
+    .await?;
+    let sql = format!( // rust-api-ok: the shared sellable-stock subquery
+        r#"select "variant"."id", "variant"."product_id", "variant"."price_paise", "variant"."track_inventory", "sellable_stock"."on_hand", "sellable_stock"."reserved", "variant"."preorder_override" from "variant" left join {} on "sellable_stock"."variant_id" = "variant"."id" where ("variant"."product_id" = any($1) and "variant"."archived_at" is null) order by "variant"."price_paise" asc"#,
+        super::dashboard::SELLABLE_STOCK
+    );
+    let variants = query_c(ctx, &sql, &[&ids]).await?;
+    let images = query_c(
+        ctx,
+        r#"select "product_media"."product_id", "media"."url", "product_media"."position" from "product_media" inner join "media" on "media"."id" = "product_media"."media_id" where "product_media"."product_id" = any($1) order by "product_media"."position" asc"#,
+        &[&ids],
+    )
+    .await?;
+    let campaign_ids: Vec<uuid::Uuid> = rows.iter().filter_map(|r| r.get::<_, Option<uuid::Uuid>>(4)).collect();
+    // id → (status, channels, market_ids empty?, limit)
+    let mut campaigns: HashMap<uuid::Uuid, (String, Vec<String>, Option<i32>)> = HashMap::new();
+    if !campaign_ids.is_empty() {
+        for c in query_c(ctx, r#"select "id", "status", "channels", "limit" from "preorder_campaign" where "preorder_campaign"."id" = any($1)"#, &[&campaign_ids]).await? {
+            campaigns.insert(c.get(0), (c.get(1), c.get(2), c.get(3)));
+        }
+    }
+    for r in &rows {
+        let pid: uuid::Uuid = r.get(0);
+        let own: Vec<&tokio_postgres::Row> = variants.iter().filter(|v| v.get::<_, uuid::Uuid>(1) == pid).collect();
+        // `campaignApplies` with no market: active and selling on the online store.
+        let campaign = r
+            .get::<_, Option<uuid::Uuid>>(4)
+            .and_then(|c| campaigns.get(&c))
+            .filter(|c| c.0 == "active" && c.1.iter().any(|ch| ch == "online_store"));
+        let own_fields: Vec<String> = r.get(7);
+        let (base_on, base_limit) = match campaign {
+            Some(c) => (true, if own_fields.iter().any(|f| f == "limit") { r.get::<_, Option<i32>>(6) } else { c.2 }),
+            None => (r.get::<_, bool>(5), r.get::<_, Option<i32>>(6)),
+        };
+        let free = |v: &tokio_postgres::Row| v.get::<_, Option<i32>>(4).unwrap_or(0) as i64 - v.get::<_, Option<i32>>(5).unwrap_or(0) as i64;
+        let in_stock = |v: &tokio_postgres::Row| -> R<bool> { Ok(!v.get::<_, bool>(3) || free(v) > 0) };
+        let preorderable = |v: &tokio_postgres::Row| -> R<bool> {
+            let o: Option<Value> = v.get(6);
+            let (on, limit) = match o {
+                None | Some(Value::Null) => (base_on, base_limit.map(i64::from)),
+                Some(Value::Object(m)) => {
+                    let on = base_on && m.get("enabled") != Some(&Value::Bool(false));
+                    let limit = match m.get("limit") {
+                        None | Some(Value::Null) => base_limit.map(i64::from),
+                        Some(Value::Number(n)) if n.is_i64() => n.as_i64(),
+                        Some(_) => return Err(hand_back("a pre-order override limit that is not a whole number")),
+                    };
+                    (on, limit)
+                }
+                Some(_) => return Err(hand_back("a pre-order override that is not an object")),
+            };
+            if !on || v.get::<_, Option<i32>>(2).is_none() {
+                return Ok(false);
+            }
+            Ok(limit.is_none_or(|l| (-free(v)).max(0) < l))
+        };
+        // The first match in price order; a tie on price between two that match hands back.
+        let pick = |test: &dyn Fn(&tokio_postgres::Row) -> R<bool>| -> R<Option<usize>> {
+            let mut hit: Option<usize> = None;
+            for (k, v) in own.iter().enumerate() {
+                if test(v)? {
+                    match hit {
+                        None => hit = Some(k),
+                        Some(h) if own[h].get::<_, Option<i32>>(2) == v.get::<_, Option<i32>>(2) => {
+                            return Err(hand_back("two variants at one price both buyable"))
+                        }
+                        Some(_) => {}
+                    }
+                }
+            }
+            Ok(hit)
+        };
+        let buyable = match pick(&in_stock)? {
+            Some(k) => Some(k),
+            None => pick(&preorderable)?,
+        };
+        let mine: Vec<&tokio_postgres::Row> = images.iter().filter(|i| i.get::<_, uuid::Uuid>(0) == pid).collect();
+        if mine.len() > 1 && mine[0].get::<_, i32>(2) == mine[1].get::<_, i32>(2) && mine[0].get::<_, String>(1) != mine[1].get::<_, String>(1) {
+            return Err(hand_back("two pictures at the first position"));
+        }
+        let active = r.get::<_, String>(3) == "active";
+        let mut card = serde_json::Map::new();
+        card.insert("id".into(), Value::String(pid.to_string()));
+        card.insert("title".into(), Value::String(r.get(1)));
+        card.insert("handle".into(), Value::String(r.get(2)));
+        card.insert("imageUrl".into(), mine.first().map(|i| Value::String(i.get(1))).unwrap_or(Value::Null));
+        card.insert("minPricePaise".into(), own.first().and_then(|v| v.get::<_, Option<i32>>(2)).map(Value::from).unwrap_or(Value::Null));
+        card.insert("active".into(), Value::Bool(active));
+        card.insert("variantId".into(), buyable.map(|k| Value::String(own[k].get::<_, uuid::Uuid>(0).to_string())).unwrap_or(Value::Null));
+        card.insert("available".into(), Value::Bool(active && buyable.is_some()));
+        out.insert(pid.to_string(), Value::Object(card));
+    }
+    Ok(out)
+}
+
+/// `inbox.cards`.
+pub async fn inbox_cards(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_inbox_cards"), &i)?;
+    super::kit::require_app(ctx, "inbox", "Install the Inbox app first").await?;
+    let messages = input["messages"].as_array().cloned().unwrap_or_default();
+    let of = |kind: &str, key: &str| messages.iter().filter(|m| m["kind"] == kind).flat_map(|m| card_ids(&m["payload"], key)).collect::<Vec<_>>();
+    let product_ids = uniq_ids(of("product", "productIds").into_iter())?;
+    let discount_ids = uniq_ids(of("discount", "discountId").into_iter())?;
+    let products = inbox_product_cards(ctx, &product_ids).await?;
+    let mut discounts = serde_json::Map::new();
+    if !discount_ids.is_empty() {
+        let now = chrono::Utc::now();
+        for d in query_c(ctx, r#"select "id", "code", "title", "kind", "status", "starts_at", "ends_at" from "discount" where "discount"."id" = any($1)"#, &[&discount_ids]).await? {
+            let code: Option<String> = d.get(1);
+            let starts: Option<chrono::DateTime<chrono::Utc>> = d.get(5);
+            let ends: Option<chrono::DateTime<chrono::Utc>> = d.get(6);
+            let active = d.get::<_, String>(3) == "code"
+                && code.as_deref().is_some_and(|c| !c.is_empty())
+                && d.get::<_, String>(4) == "active"
+                && starts.is_none_or(|s| s <= now)
+                && ends.is_none_or(|e| e > now);
+            let id: uuid::Uuid = d.get(0);
+            discounts.insert(
+                id.to_string(),
+                serde_json::json!({ "id": id.to_string(), "code": code, "title": d.get::<_, String>(2), "active": active }),
+            );
+        }
+    }
+    Ok(V::J(serde_json::json!({ "products": products, "discounts": discounts })))
+}
+
+// ---- Markets › Rollouts › clash check (core rollouts/service.ts `rolloutConflicts`) -------------
+
+/// `windowOf` in ms; None without a start.
+fn rollout_window(kind: &str, starts: Option<i64>, ends: Option<i64>, audience: bool) -> Option<(i64, i64)> {
+    let start = starts?;
+    let end = if kind == "event" || audience { (if kind == "event" { ends } else { None }).unwrap_or(8_640_000_000_000_000) } else { start };
+    Some((start, end))
+}
+
+fn overlaps(a: Option<(i64, i64)>, b: Option<(i64, i64)>) -> bool {
+    matches!((a, b), (Some(a), Some(b)) if a.0 <= b.1 && b.0 <= a.1)
+}
+
+fn iso_ms(v: &Value) -> R<Option<i64>> {
+    match v {
+        Value::Null => Ok(None),
+        Value::String(s) => chrono::DateTime::parse_from_rfc3339(s).map(|d| Some(d.timestamp_millis())).map_err(|_| hand_back("parsed date")),
+        _ => Err(hand_back("parsed date")),
+    }
+}
+
+fn rollout_invalid(msg: &str) -> Out {
+    Out::Err(RpcError::new("BAD_REQUEST", 400, msg))
+}
+
+/// `rollouts.checkConflicts`.
+pub async fn rollout_check_conflicts(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let p = parse_in(zprog!("in_rollout_check_conflicts"), &i)?;
+    let self_id: Option<uuid::Uuid> = match &p["id"] {
+        Value::String(s) => Some(s.parse().map_err(|_| hand_back("id"))?),
+        _ => None,
+    };
+    let changes = p["changes"].as_array().cloned().unwrap_or_default();
+    let kind = p["kind"].as_str().unwrap_or("launch").to_string();
+    let mine = rollout_window(&kind, iso_ms(&p["startsAt"])?, iso_ms(&p["endsAt"])?, !p["audience"].is_null());
+    let others = query_c(
+        ctx,
+        r#"select "id", "name", "kind", "starts_at", "ends_at", "audience" from "rollout" where ("rollout"."status" in ('draft', 'scheduled', 'active', 'paused') and ($1::uuid is null or "rollout"."id" <> $1))"#,
+        &[&self_id],
+    )
+    .await?;
+    let ids: Vec<uuid::Uuid> = others.iter().map(|o| o.get(0)).collect();
+    let theirs_all = if ids.is_empty() {
+        vec![]
+    } else {
+        query_c(ctx, r#"select "rollout_id", "kind", "target_id" from "rollout_change" where "rollout_change"."rollout_id" = any($1) order by "rollout_change"."created_at" asc, "rollout_change"."id" asc"#, &[&ids]).await?
+    };
+    let target = |c: &Value, k: &str| c[k].as_str().map(|s| s.to_lowercase());
+    let mut out: Vec<(String, String, String, String)> = vec![];
+    for o in &others {
+        let oid: uuid::Uuid = o.get(0);
+        let name: String = o.get(1);
+        let okind: String = o.get(2);
+        let audience: Option<Value> = o.get(5);
+        let theirs: Vec<(String, Option<String>)> = theirs_all
+            .iter()
+            .filter(|t| t.get::<_, uuid::Uuid>(0) == oid)
+            .map(|t| (t.get::<_, String>(1), t.get::<_, Option<uuid::Uuid>>(2).map(|u| u.to_string())))
+            .collect();
+        let when = rollout_window(
+            &okind,
+            o.get::<_, Option<chrono::DateTime<chrono::Utc>>>(3).map(|d| d.timestamp_millis()),
+            o.get::<_, Option<chrono::DateTime<chrono::Utc>>>(4).map(|d| d.timestamp_millis()),
+            audience.is_some_and(|a| !a.is_null()),
+        );
+        let has = |k: &str, id: Option<String>| theirs.iter().any(|t| t.0 == k && (id.is_none() || t.1 == id));
+        for c in &changes {
+            let ck = c["kind"].as_str().unwrap_or("");
+            let id_str = |k: &str| -> R<Option<String>> {
+                let raw = c[k].as_str().unwrap_or("");
+                // TS compares the text as sent with the lower-case id Postgres returns.
+                if raw != raw.to_lowercase() {
+                    return Err(hand_back("an upper-case id in a rollout change"));
+                }
+                Ok(target(c, k))
+            };
+            let mut push = |msg: String| out.push(("block".into(), oid.to_string(), name.clone(), msg));
+            if ck == "discount" && has("discount", id_str("discountId")?) {
+                push(format!("A discount here is already in “{name}”."));
+            }
+            if ck == "catalog" && has("catalog", id_str("catalogId")?) && overlaps(mine, when) {
+                push(format!("“{name}” changes a catalog here at the same time."));
+            }
+            if (ck == "theme" || ck == "checkout_branding") && theirs.iter().any(|t| t.0 == ck) && overlaps(mine, when) {
+                push(if ck == "theme" { format!("“{name}” changes the theme at the same time.") } else { format!("“{name}” changes the checkout at the same time.") });
+            }
+        }
+    }
+    let clashing: HashSet<&String> = out.iter().map(|c| &c.1).collect();
+    if clashing.len() > 1 {
+        return Err(hand_back("clashes with two rollouts (TS reads them in no set order)"));
+    }
+    if let Some(t) = changes.iter().find(|c| c["kind"] == "theme") {
+        let tid: uuid::Uuid = t["themeId"].as_str().and_then(|s| s.parse().ok()).ok_or_else(|| hand_back("themeId"))?;
+        if query_opt_c(ctx, r#"select "id" from "theme" where "theme"."id" = $1"#, &[&tid]).await?.is_none() {
+            out.push(("warn".into(), String::new(), String::new(), "The theme to publish no longer exists.".into()));
+        }
+    }
+    let discount_ids: Vec<String> = changes.iter().filter(|c| c["kind"] == "discount").filter_map(|c| c["discountId"].as_str().map(String::from)).collect();
+    if !discount_ids.is_empty() {
+        let distinct: HashSet<&String> = discount_ids.iter().collect();
+        let uuids: Vec<uuid::Uuid> = discount_ids.iter().filter_map(|s| s.parse().ok()).collect();
+        let found = query_c(ctx, r#"select "id" from "discount" where "discount"."id" = any($1)"#, &[&uuids]).await?;
+        if found.len() != distinct.len() {
+            return Err(rollout_invalid("A discount in this rollout does not exist"));
+        }
+    }
+    let mut catalog_ids: Vec<String> = vec![];
+    for c in changes.iter().filter(|c| c["kind"] == "catalog") {
+        let id = c["catalogId"].as_str().unwrap_or("").to_string();
+        if !catalog_ids.contains(&id) {
+            catalog_ids.push(id);
+        }
+    }
+    if !catalog_ids.is_empty() {
+        let uuids: Vec<uuid::Uuid> = catalog_ids.iter().filter_map(|s| s.parse().ok()).collect();
+        let found = query_c(ctx, r#"select "id" from "catalog" where "catalog"."id" = any($1)"#, &[&uuids]).await?;
+        if found.len() != catalog_ids.len() {
+            return Err(rollout_invalid("A catalog in this rollout does not exist"));
+        }
+        for c in changes.iter().filter(|c| c["kind"] == "catalog") {
+            if c["priceAdjustmentBp"].as_i64() != Some(0) || c["includeCompareAt"] != Value::Bool(true) {
+                return Err(hand_back("a catalog price change (problemWith reads the markets)"));
+            }
+        }
+    }
+    let mut seen = HashSet::new();
+    let list: Vec<V> = out
+        .into_iter()
+        .filter(|c| seen.insert((c.1.clone(), c.3.clone())))
+        .map(|(level, id, name, message)| V::J(serde_json::json!({ "level": level, "rolloutId": id, "rolloutName": name, "message": message })))
+        .collect();
+    Ok(V::A(list))
+}
+
+// ---- Returns › Create claim (api aftercare.service.ts `claimOrder` + core `warrantyState`) -------
+
+/// `aftercare.getClaimOrder`: the order, and each item's cover.
+pub async fn aftercare_claim_order(ctx: &Ctx<'_>, i: In) -> R<V> {
+    use super::kit_batch_b as b;
+    let input = parse_in(zprog!("in_aftercare_claim_order"), &i)?;
+    let order_id: uuid::Uuid = input["orderId"].as_str().and_then(|s| s.parse().ok()).ok_or_else(|| hand_back("orderId"))?;
+    let sid = ctx.scope.member.store_id;
+    let Some(o) = query_opt_c(
+        ctx,
+        r#"select "order"."id", "order"."number", "order"."placed_at", "order"."status", "order"."imported_from", "order"."customer_id", "customer"."name", "order"."email", "order"."phone", "order"."total_paise", "address"."line1", "address"."line2", "address"."city", "address"."pincode", "order"."delivered_at", "order"."import_meta" from "order" left join "customer" on "customer"."id" = "order"."customer_id" left join "address" on "address"."id" = "order"."shipping_address_id" where ("order"."id" = $1 and "order"."store_id" = $2)"#,
+        &[&order_id, &sid],
+    )
+    .await?
+    else {
+        return Ok(V::Null);
+    };
+    let placed: chrono::DateTime<chrono::Utc> = o.get(2);
+    let delivered: Option<chrono::DateTime<chrono::Utc>> = o.get(14);
+    // `coverStart`.
+    let first = b::first_order_of(ctx, order_id).await?;
+    let (start_id, start_delivered, start_placed) = if first == order_id {
+        (order_id, delivered, placed)
+    } else {
+        match query_opt_c(ctx, r#"select "id", "delivered_at", "placed_at" from "order" where "order"."id" = $1"#, &[&first]).await? {
+            Some(r) => (r.get(0), r.get(1), r.get(2)),
+            None => (order_id, delivered, placed),
+        }
+    };
+    let inherited = first != order_id;
+    let start_delivered_at = b::delivered_at_for(ctx, start_id, start_delivered).await?;
+    let (starts_at, start_from) = match start_delivered_at {
+        Some(d) => (d, "delivered"),
+        None => (start_placed, "ordered"),
+    };
+    let policy = b::return_policy(ctx).await?;
+    let w = policy.get("warranty").cloned().unwrap_or(Value::Null);
+    struct WRule {
+        kind: String,
+        brand: Option<String>,
+        product: Option<uuid::Uuid>,
+        collection: Option<uuid::Uuid>,
+        length: Option<i32>,
+        unit: Option<String>,
+        ask_serial: bool,
+    }
+    let rules: Vec<WRule> = query_c(
+        ctx,
+        r#"select "kind", "brand", "product_id", "collection_id", "length", "unit", "ask_serial" from "warranty_rule" where "warranty_rule"."store_id" = $1 order by "warranty_rule"."created_at" asc, "warranty_rule"."id" asc"#,
+        &[&sid],
+    )
+    .await?
+    .iter()
+    .map(|r| WRule { kind: r.get(0), brand: r.get(1), product: r.get(2), collection: r.get(3), length: r.get(4), unit: r.get(5), ask_serial: r.get(6) })
+    .collect();
+    let lines = b::line_views(ctx, order_id).await?;
+    let mut returning: HashMap<uuid::Uuid, i64> = HashMap::new();
+    for r in query_c(
+        ctx,
+        r#"select "return_request_line"."order_line_id", "return_request_line"."quantity" from "return_request_line" inner join "return_request" on "return_request"."id" = "return_request_line"."return_request_id" where ("return_request"."order_id" = $1 and "return_request"."kind" in ('return', 'exchange', 'warranty') and "return_request"."status" in ('requested', 'approved', 'in_transit', 'received', 'resolved') and ("return_request"."kind" not in ('warranty') or "return_request"."status" not in ('resolved') or "return_request"."resolution" in ('refund', 'store_credit', 'exchange')))"#,
+        &[&order_id],
+    )
+    .await?
+    {
+        *returning.entry(r.get(0)).or_default() += r.get::<_, i32>(1) as i64;
+    }
+    let reached = if inherited { b::delivered_at_for(ctx, order_id, delivered).await? } else { None };
+    let tz: Option<String> = query_opt_c(ctx, r#"select "timezone" from "store" where "store"."id" = $1"#, &[&sid]).await?.and_then(|r| r.get(0));
+    let off = b::zone_offset(tz.as_deref().unwrap_or("")).ok_or_else(|| hand_back("a store time zone the copy cannot do day math in"))?;
+    let mut product_ids: Vec<uuid::Uuid> = vec![];
+    for l in &lines {
+        if let Some(p) = vget_str(&l.v, "productId").and_then(|s| s.parse().ok()) {
+            if !product_ids.contains(&p) {
+                product_ids.push(p);
+            }
+        }
+    }
+    let brands: HashMap<uuid::Uuid, Option<String>> = if product_ids.is_empty() {
+        HashMap::new()
+    } else {
+        query_c(ctx, r#"select "id", "vendor" from "product" where "product"."id" = any($1)"#, &[&product_ids]).await?.iter().map(|r| (r.get(0), r.get(1))).collect()
+    };
+    let mut collections: HashMap<uuid::Uuid, Vec<uuid::Uuid>> = HashMap::new();
+    if rules.iter().any(|r| r.kind == "collection") && !product_ids.is_empty() {
+        for r in query_c(
+            ctx,
+            r#"select "product_id", "collection_id" from "collection_product" where ("collection_product"."store_id" = $1 and "collection_product"."product_id" = any($2))"#,
+            &[&sid, &product_ids],
+        )
+        .await?
+        {
+            collections.entry(r.get(0)).or_default().push(r.get(1));
+        }
+    }
+    let imported_from: Option<String> = o.get(4);
+    let imported = imported_from.is_some();
+    let now = chrono::Utc::now();
+    let term_of = |len: Option<i64>, unit: Option<&str>| match (len, unit) {
+        (Some(l), Some(u)) if l > 0 && !u.is_empty() => Some((l, u.to_string())),
+        _ => None,
+    };
+    let mut views = vec![];
+    let mut any_open = false;
+    for l in lines.iter().filter(|l| !l.gift) {
+        let pid: Option<uuid::Uuid> = vget_str(&l.v, "productId").and_then(|s| s.parse().ok());
+        let brand = pid.and_then(|p| brands.get(&p).cloned().flatten()).filter(|b| !b.is_empty());
+        let key = brand.as_deref().map(|b| super::input::js_trim(b).to_lowercase()).filter(|b| !b.is_empty());
+        let cols = pid.and_then(|p| collections.get(&p));
+        let rule = rules
+            .iter()
+            .find(|r| r.kind == "product" && r.product.is_some() && r.product == pid)
+            .or_else(|| rules.iter().find(|r| r.kind == "collection" && r.collection.is_some_and(|c| cols.is_some_and(|cs| cs.contains(&c)))))
+            .or_else(|| key.as_ref().and_then(|k| rules.iter().find(|r| r.kind == "brand" && r.brand.as_deref().map(|x| super::input::js_trim(x).to_lowercase()).as_ref() == Some(k))));
+        let (term, ask_serial, from) = match rule {
+            Some(r) => (term_of(r.length.map(i64::from), r.unit.as_deref()), r.ask_serial, r.kind.clone()),
+            None => (
+                term_of(w.get("length").and_then(Value::as_i64), w.get("unit").and_then(Value::as_str)),
+                w.get("askSerial").and_then(Value::as_bool).unwrap_or(false),
+                "usual".to_string(),
+            ),
+        };
+        let ends = match &term {
+            Some((len, unit)) => Some(b::warranty_ends(starts_at, *len, unit, off).ok_or_else(|| hand_back("warranty end"))?),
+            None => None,
+        };
+        let sent = if imported { l.quantity } else { l.fulfilled.min(l.quantity) };
+        let covered = ends.is_some_and(|e| now.timestamp_millis() <= e.timestamp_millis());
+        let claimable = (sent - returning.get(&l.id).copied().unwrap_or(0)).max(0);
+        any_open |= covered && claimable > 0;
+        let V::O(mut f) = l.v.clone() else { return Err(hand_back("line view")) };
+        super::put(&mut f, "brand", V::from(brand));
+        super::put(
+            &mut f,
+            "term",
+            term.map(|(len, unit)| V::obj().set("length", len).set("unit", unit).build()).unwrap_or(V::Null),
+        );
+        super::put(&mut f, "termFrom", from);
+        super::put(&mut f, "endsAt", ends.map(b::ms));
+        super::put(&mut f, "covered", covered);
+        super::put(&mut f, "askSerial", ask_serial);
+        super::put(&mut f, "claimable", claimable);
+        super::put(&mut f, "notSent", sent < 1);
+        views.push(V::O(f));
+    }
+    let status: String = o.get(3);
+    let live = status != "cancelled" && status != "draft";
+    let arrived = if inherited { reached.is_some() } else { start_from == "delivered" };
+    let imported_delivered = || -> R<bool> {
+        let meta: Option<Value> = o.get(15);
+        let Some(Value::Object(m)) = meta else { return Ok(false) };
+        let statuses = match m.get("deliveryStatuses") {
+            None | Some(Value::Null) => false,
+            Some(Value::Array(a)) => a.iter().any(|x| x == "delivered"),
+            Some(_) => return Err(hand_back("import deliveryStatuses not a list")),
+        };
+        let fulfilled = match m.get("fulfillmentStatus") {
+            None | Some(Value::Null) => false,
+            Some(Value::String(s)) if s.is_ascii() => s.to_lowercase() == "fulfilled",
+            Some(_) => return Err(hand_back("import fulfillmentStatus")),
+        };
+        Ok(statuses || fulfilled)
+    };
+    let enabled = w.get("enabled").and_then(Value::as_bool).unwrap_or(false);
+    let open = enabled && live && (arrived || (imported && imported_delivered()?)) && any_open;
+    let order = V::obj()
+        .set("id", super::cell(&o, 0))
+        .set("number", super::cell(&o, 1))
+        .set("placedAt", super::cell(&o, 2))
+        .set("status", super::cell(&o, 3))
+        .set("importedFrom", super::cell(&o, 4))
+        .set("customerId", super::cell(&o, 5))
+        .set("name", super::cell(&o, 6))
+        .set("email", super::cell(&o, 7))
+        .set("phone", super::cell(&o, 8))
+        .set("totalPaise", super::cell(&o, 9))
+        .set("line1", super::cell(&o, 10))
+        .set("line2", super::cell(&o, 11))
+        .set("city", super::cell(&o, 12))
+        .set("pincode", super::cell(&o, 13))
+        .build();
+    Ok(V::obj()
+        .set("order", order)
+        .set("startsAt", b::ms(starts_at))
+        .set("startFrom", start_from)
+        .set("inherited", inherited)
+        .set("open", open)
+        .set("lines", V::A(views))
+        .build())
+}
+
+fn vget_str<'a>(v: &'a V, k: &str) -> Option<&'a str> {
+    match v {
+        V::O(f) => f.iter().find(|(key, _)| key == k).and_then(|(_, x)| match x {
+            V::S(s) => Some(s.as_str()),
+            _ => None,
+        }),
+        _ => None,
+    }
+}
+
+// ---- Online store › Customize › list bindings (core dynamic-sources/loop-service.ts) ------------
+
+/// `themes.templates.loopValues` for collection-product loops; a content-type loop whose type the
+/// storefront can see hands back (entries resolve references in TS).
+pub async fn theme_loop_values(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_theme_loop_values"), &i)?;
+    let key_re = regex::Regex::new(r"^[a-z][a-z0-9_]{0,63}$").expect("key");
+    let handle_re = regex::Regex::new(r"^collection:(.+)\.products$").expect("source");
+    let ok_handle = regex::Regex::new(r"^[a-z0-9][a-z0-9-]{0,199}$").expect("handle");
+    let mut types: Vec<String> = vec![];
+    let mut collections: Vec<(String, String, i64)> = vec![];
+    for spec in input["loops"].as_array().into_iter().flatten() {
+        let source = spec["source"].as_str().unwrap_or("");
+        let limit = spec["limit"].as_i64().unwrap_or(50).clamp(1, 50);
+        let key = format!("{source}#{limit}");
+        if source.encode_utf16().count() > 260 {
+            continue;
+        }
+        if let Some(t) = source.strip_prefix("metaobject:") {
+            if key_re.is_match(t) && !types.iter().any(|x| x == t) {
+                types.push(t.to_string());
+            }
+            continue;
+        }
+        if let Some(m) = handle_re.captures(source) {
+            let h = &m[1];
+            if ok_handle.is_match(h) {
+                collections.push((key, h.to_string(), limit));
+            }
+        }
+    }
+    if !types.is_empty() {
+        let visible = query_c(ctx, r#"select "type" from "metaobject_definition" where ("metaobject_definition"."type" = any($1) and "metaobject_definition"."storefront_access" = true)"#, &[&types]).await?;
+        if !visible.is_empty() {
+            return Err(hand_back("a content-type loop (entries resolve references in TS)"));
+        }
+    }
+    let mut out = serde_json::Map::new();
+    let mut handles: Vec<String> = vec![];
+    for c in &collections {
+        if !handles.contains(&c.1) {
+            handles.push(c.1.clone());
+        }
+    }
+    for handle in handles {
+        let wanted: Vec<&(String, String, i64)> = collections.iter().filter(|c| c.1 == handle).collect();
+        let most = wanted.iter().map(|c| c.2).max().unwrap_or(1);
+        let rows = loop_collection_rows(ctx, &handle, most).await?;
+        for c in wanted {
+            out.insert(c.0.clone(), Value::Array(rows.iter().take(c.2 as usize).cloned().collect()));
+        }
+    }
+    Ok(V::J(Value::Object(out)))
+}
+
+/// `previewCollectionProducts` + `productRow`.
+async fn loop_collection_rows(ctx: &Ctx<'_>, handle: &str, limit: i64) -> R<Vec<Value>> {
+    let sid = ctx.scope.member.store_id;
+    let Some(found) = query_opt_c(ctx, r#"select "id" from "collection" where ("collection"."handle" = $1 and "collection"."store_id" = $2)"#, &[&handle, &sid]).await? else {
+        return Ok(vec![]);
+    };
+    let cid: uuid::Uuid = found.get(0);
+    let lim = limit.min(50);
+    let rows = query_c(
+        ctx,
+        r#"select "product"."id", "product"."handle", "product"."title", "product"."vendor", "product"."product_type" from "collection_product" inner join "product" on "product"."id" = "collection_product"."product_id" where ("collection_product"."collection_id" = $1 and "product"."status" = 'active') order by "collection_product"."position" asc, "product"."title" asc, "product"."id" asc limit $2"#,
+        &[&cid, &lim],
+    )
+    .await?;
+    if rows.is_empty() {
+        return Ok(vec![]);
+    }
+    let ids: Vec<uuid::Uuid> = rows.iter().map(|r| r.get(0)).collect();
+    let prices: HashMap<uuid::Uuid, (Option<i32>, Option<i32>)> = query_c(
+        ctx,
+        r#"select "product_id", min("price_paise"), min("mrp_paise") from "variant" where ("variant"."product_id" = any($1) and "variant"."archived_at" is null and "variant"."hidden_on_store" = false) group by "variant"."product_id""#,
+        &[&ids],
+    )
+    .await?
+    .iter()
+    .map(|r| (r.get(0), (r.get(1), r.get(2))))
+    .collect();
+    let images = query_c(
+        ctx,
+        r#"select "product_media"."product_id", "media"."url", "media"."alt", "product_media"."position" from "product_media" inner join "media" on "media"."id" = "product_media"."media_id" where "product_media"."product_id" = any($1) order by "product_media"."position" asc"#,
+        &[&ids],
+    )
+    .await?;
+    let mut out = vec![];
+    for r in &rows {
+        let pid: uuid::Uuid = r.get(0);
+        let title: String = r.get(2);
+        let handle: String = r.get(1);
+        let mine: Vec<&tokio_postgres::Row> = images.iter().filter(|x| x.get::<_, uuid::Uuid>(0) == pid).collect();
+        if mine.len() > 1
+            && mine[0].get::<_, i32>(3) == mine[1].get::<_, i32>(3)
+            && (mine[0].get::<_, String>(1) != mine[1].get::<_, String>(1) || mine[0].get::<_, Option<String>>(2) != mine[1].get::<_, Option<String>>(2))
+        {
+            return Err(hand_back("two pictures at the first position"));
+        }
+        let (price, mrp) = prices.get(&pid).copied().unwrap_or((None, None));
+        let compare = match (price, mrp) {
+            (Some(p), Some(m)) if m != 0 && m > p => Value::from(m),
+            _ => Value::Null,
+        };
+        let featured = mine
+            .first()
+            .map(|x| serde_json::json!({ "url": x.get::<_, String>(1), "alt": x.get::<_, Option<String>>(2).unwrap_or_else(|| title.clone()) }))
+            .unwrap_or(Value::Null);
+        let f = |t: &str, v: Value| serde_json::json!({ "type": t, "value": v });
+        let mut row = serde_json::Map::new();
+        row.insert("title".into(), f("single_line_text", Value::String(title.clone())));
+        row.insert("price".into(), f("money", price.map(Value::from).unwrap_or(Value::Null)));
+        row.insert("compare_at_price".into(), f("money", compare));
+        row.insert("vendor".into(), f("single_line_text", r.get::<_, Option<String>>(3).map(Value::String).unwrap_or(Value::Null)));
+        row.insert("type".into(), f("single_line_text", r.get::<_, Option<String>>(4).map(Value::String).unwrap_or(Value::Null)));
+        row.insert("featured_image".into(), f("file", featured));
+        row.insert("url".into(), f("url", Value::String(format!("/products/{handle}"))));
+        out.push(Value::Object(row));
+    }
+    Ok(out)
 }
