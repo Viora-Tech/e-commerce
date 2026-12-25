@@ -22,6 +22,27 @@ macro_rules! zprog {
     }};
 }
 
+/// A constant from `consts/<name>.json` (written by `tools/consts.ts`), parsed once.
+#[macro_export]
+macro_rules! konst {
+    ($name:literal) => {{
+        static C: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
+        C.get_or_init(|| serde_json::from_str(include_str!(concat!("consts/", $name, ".json"))).expect("constant"))
+    }};
+}
+
+/// A lenient parser (`parseX(raw)`): the whole `prog` parse, else `default` with each field
+/// that parses on its own kept (`fieldwise`), like `parseInboxSettings`.
+pub fn parse_fieldwise(prog: &Value, raw: &Value, default: &Value) -> Result<Value, String> {
+    let node = serde_json::json!({ "t": "fieldwise", "schema": prog, "default": default });
+    match parse(&node, Some(raw)) {
+        Ok(Some(v)) => Ok(v),
+        Ok(None) => Err("fieldwise gave nothing".into()),
+        Err(ZErr::Invalid) => Err("fieldwise invalid".into()),
+        Err(ZErr::Unsupported(w)) => Err(w),
+    }
+}
+
 /// `Schema.safeParse(raw)`: `Ok(Some(data))`, `Ok(None)` when it fails, `Err` to hand back.
 pub fn safe_parse(prog: &Value, raw: &Value) -> Result<Option<Value>, String> {
     match parse(prog, Some(raw)) {
@@ -237,6 +258,7 @@ pub fn parse(node: &Value, input: Option<&Value>) -> Z {
                     let list = tx["list"].as_array().ok_or_else(|| ZErr::Unsupported("keep_order".into()))?;
                     Ok(Some(Value::Array(list.iter().filter(|c| xs.contains(c)).cloned().collect())))
                 }
+                (Some("filter_truthy"), Some(Value::Array(xs))) => Ok(Some(Value::Array(xs.into_iter().filter(|x| truthy(x)).collect()))),
                 (Some("dedupe"), Some(Value::Array(xs))) => {
                     let mut out: Vec<Value> = Vec::new();
                     for x in xs {
@@ -247,6 +269,40 @@ pub fn parse(node: &Value, input: Option<&Value>) -> Z {
                     Ok(Some(Value::Array(out)))
                 }
                 _ => Err(ZErr::Unsupported(tx.get("why").and_then(Value::as_str).unwrap_or("transform").to_string())),
+            }
+        }
+        // A lenient parser run first (`z.preprocess(parseX, S)`): `S.safeParse(raw ?? {})`, else
+        // its fixed default (`or_default`) or the default with each field that parses alone kept.
+        "or_default" | "fieldwise" => {
+            let raw = match input {
+                None | Some(Value::Null) => Value::Object(Default::default()),
+                Some(v) => v.clone(),
+            };
+            match parse(&node["schema"], Some(&raw)) {
+                Ok(v) => Ok(v),
+                Err(ZErr::Unsupported(w)) => Err(ZErr::Unsupported(w)),
+                Err(ZErr::Invalid) => {
+                    let mut out = node["default"].clone();
+                    if node["t"] == "fieldwise" {
+                        if let (Value::Object(raw), Some(Value::Object(o))) = (&raw, Some(&mut out)) {
+                            let keys = node["schema"]["keys"].as_array().ok_or_else(|| ZErr::Unsupported("fieldwise keys".into()))?;
+                            for (k, v) in raw {
+                                let Some(field) = keys.iter().find(|e| e[0].as_str() == Some(k.as_str())) else { continue };
+                                match parse(&field[1], Some(v)) {
+                                    Ok(Some(x)) => {
+                                        o.insert(k.clone(), x);
+                                    }
+                                    Ok(None) => {
+                                        o.shift_remove(k);
+                                    }
+                                    Err(ZErr::Invalid) => {}
+                                    Err(e) => return Err(e),
+                                }
+                            }
+                        }
+                    }
+                    Ok(Some(out))
+                }
             }
         }
         "refine" => {
@@ -384,5 +440,18 @@ mod tests {
         assert_eq!(safe_parse(&phone, &json!(" +91 98765 43210 ")).ok().flatten(), Some(json!("+91 98765 43210")));
         assert_eq!(safe_parse(&phone, &json!("  ")).ok().flatten(), Some(json!("")));
         assert!(matches!(safe_parse(&phone, &json!("call me")), Ok(None)));
+    }
+    #[test]
+    fn filter_truthy_and_lenient_parsers() {
+        let qs = json!({"t":"pipe","in":{"t":"arr","el":{"t":"str","ops":["trim"]}},"tx":{"t":"tx","hook":"filter_truthy"}});
+        assert_eq!(parse(&qs, Some(&json!([" a ", "  ", "b"]))).ok().flatten(), Some(json!(["a", "b"])));
+        let obj = json!({"t":"obj","mode":"strip","keys":[["a",{"t":"def","inner":{"t":"num","ops":[]},"val":1}],["b",{"t":"def","inner":{"t":"str","ops":[]},"val":"x"}]]});
+        let fw = json!({"t":"fieldwise","schema":obj,"default":{"a":1,"b":"x"}});
+        // One bad field keeps the default for it and the good field's value.
+        assert_eq!(parse(&fw, Some(&json!({"a":"bad","b":"y","c":3}))).ok().flatten(), Some(json!({"a":1,"b":"y"})));
+        assert_eq!(parse(&fw, None).ok().flatten(), Some(json!({"a":1,"b":"x"})));
+        let od = json!({"t":"or_default","schema":obj,"default":{"z":[]}});
+        assert_eq!(parse(&od, Some(&json!({"a":"bad"}))).ok().flatten(), Some(json!({"z":[]})));
+        assert_eq!(parse(&od, Some(&json!({"a":5}))).ok().flatten(), Some(json!({"a":5,"b":"x"})));
     }
 }

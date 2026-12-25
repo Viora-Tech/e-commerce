@@ -65,6 +65,39 @@ const unsupported = (why: string): Node => {
   return { t: 'unsupported', why }
 }
 
+/** The module in packages/ that exports `name` (`export function|const name`), loaded. */
+async function exportedFrom(name: string): Promise<Record<string, unknown> | undefined> {
+  const root = join(import.meta.dir, '../../../packages')
+  for (const f of new Bun.Glob('**/src/**/*.ts').scanSync(root)) {
+    if (f.includes('node_modules') || f.endsWith('.test.ts')) continue
+    const src = readFileSync(join(root, f), 'utf8')
+    if (new RegExp(`^export (?:async )?(?:function|const) ${name}\\b`, 'm').test(src)) return (await import(join(root, f))) as Record<string, unknown>
+  }
+  return undefined
+}
+
+/**
+ * `z.preprocess((v) => parseX(v), S)`: `parseX` must be one of the two lenient parser shapes,
+ * read from its source: `S.safeParse(raw ?? {})` else a fixed default (`or_default`), or else the
+ * default with each field that parses on its own kept (`fieldwise`). The default is what
+ * `parseX` returns for a value that can never parse (42), so it is the real one.
+ */
+function preprocess(src: string): Node {
+  const s = src.replace(/\s+/g, ' ').trim()
+  const m = s.match(/^\(?(\w+)\)? => (\w+)\(\1\)$/)
+  const fn = m ? (constant(m[2] as string) ?? preloaded.get(m[2] as string)?.[m[2] as string]) : undefined
+  if (typeof fn !== 'function') return unsupported(`preprocess ${s.slice(0, 120)}`)
+  const body = String(fn).replace(/\s+/g, ' ')
+  const lenient = body.match(/const (\w+) = (\w+)\.safeParse\((\w+) \?\? \{\}\);? (?:if \(\1\.success\) return \1\.data|return \1\.success \? \1\.data :)/)
+  const home = m ? preloaded.get(m[2] as string) : undefined
+  const schema = lenient ? (constant(lenient[2] as string) ?? home?.[lenient[2] as string]) : undefined
+  if (!lenient || !(schema as { _zod?: unknown })?._zod) return unsupported(`preprocess ${m?.[2]} shape`)
+  const fallback = JSON.parse(JSON.stringify((fn as (v: unknown) => unknown)(42)))
+  const fieldwise = /\.shape\b/.test(body) && /field\?\.safeParse\(value\)/.test(body)
+  if (fieldwise && !/if \(\w+\.success\) return \w+\.data/.test(body)) return unsupported(`preprocess ${m?.[2]} shape`)
+  return { t: fieldwise ? 'fieldwise' : 'or_default', schema: walk(schema as never), default: fallback }
+}
+
 /** Known transform shapes, by their source text. */
 function transform(src: string): Node {
   const s = src.replace(/\s+/g, ' ').trim()
@@ -77,6 +110,9 @@ function transform(src: string): Node {
   // `(r) => [...new Set(r)]`: first-seen order, no repeats.
   m = s.match(/^\(?(\w+)\)? => \[\.\.\.new Set\(\1\)\]$/)
   if (m) return { t: 'tx', hook: 'dedupe' }
+  // `(qs) => qs.filter(Boolean)`: drop the falsy items (blank strings, 0, false, null).
+  m = s.match(/^\(?(\w+)\)? => \1\.filter\(Boolean\)$/)
+  if (m) return { t: 'tx', hook: 'filter_truthy' }
   return unsupported(`transform ${s.slice(0, 160)}`)
 }
 
@@ -283,6 +319,8 @@ function walk(x: { _zod: { def: Record<string, unknown> } }): Node {
     case 'pipe': {
       const outDef = (def.out as { _zod: { def: Record<string, unknown> } })._zod.def
       if (outDef.type === 'transform') return { t: 'pipe', in: walk(def.in as never), tx: transform(String(outDef.transform)) }
+      const inDef = (def.in as { _zod: { def: Record<string, unknown> } })._zod.def
+      if (inDef.type === 'transform') return { t: 'seq', in: preprocess(String(inDef.transform)), out: walk(def.out as never) }
       return { t: 'seq', in: walk(def.in as never), out: walk(def.out as never) }
     }
     case 'union': {
@@ -294,6 +332,24 @@ function walk(x: { _zod: { def: Record<string, unknown> } }): Node {
   }
 }
 
+/** The modules of the parsers `z.preprocess` names, loaded before the (sync) walk. */
+const preloaded = new Map<string, Record<string, unknown>>()
+const seen = new Set<unknown>()
+async function preload(x: unknown): Promise<void> {
+  if (!x || typeof x !== 'object' || seen.has(x)) return
+  seen.add(x)
+  const def = (x as { _zod?: { def?: Record<string, unknown> } })._zod?.def
+  if (def?.type === 'pipe') {
+    const inDef = (def.in as { _zod: { def: Record<string, unknown> } })._zod.def
+    const name = inDef.type === 'transform' ? String(inDef.transform).replace(/\s+/g, ' ').match(/=> (\w+)\(/)?.[1] : undefined
+    if (name && !constant(name) && !preloaded.has(name)) {
+      const home = await exportedFrom(name)
+      if (home) preloaded.set(name, home)
+    }
+  }
+  for (const v of Object.values(def ?? (x as Record<string, unknown>))) await preload(v)
+}
+await preload(schema)
 const program = walk(schema)
 const dir = join(import.meta.dir, '../src/procs/zod')
 mkdirSync(dir, { recursive: true })
