@@ -222,6 +222,8 @@ fn area_of(ns: &str) -> String {
         "themes" | "pages" | "blog" | "navigation" | "redirects" | "policies" | "search" => "online_store".into(),
         "store" | "storeData" | "appearance" | "notifications" | "shipping" | "checkoutSettings" => "settings".into(),
         "metaobjects" | "media" => "content".into(),
+        "collections" | "preorders" | "reviews" | "gstInvoicesProducts" => "products".into(),
+        "purchaseOrders" | "transfers" | "suppliers" | "inboundShipments" | "purchaseCharges" | "purchaseDocuments" | "serials" => "inventory".into(),
         other => other.into(),
     }
 }

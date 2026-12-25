@@ -13,7 +13,8 @@
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
  * PW_ONLY=blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
- * content-types,themes,emails,menu-save,prefs,csv (group B) picks sections.
+ * content-types,themes,emails,menu-save,prefs,csv (group B) and
+ * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
 import { createHmac, randomBytes, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
@@ -83,6 +84,14 @@ const ser = (value: unknown) => {
 
 const [st] = await oTs`select id, organization_id from store where slug = ${process.env.STORE_SLUG ?? 'waimers'}`
 const storeId = st?.id as string
+// Both sides spend the same local Redis heavy budget (TS first, then Rust); start each run with a
+// fresh one so back-to-back sweeps do not hit 429 halfway (local Redis only).
+{
+  const { RedisClient } = await import('bun')
+  const rd = new RedisClient(process.env.REDIS_URL)
+  for (const a of ['import', 'bulk', 'export']) await rd.del(`ratelimit:heavy:${a}:${storeId}`)
+  rd.close()
+}
 const [own] = await oTs`select user_id from member where organization_id = ${st?.organization_id} and role = 'owner' limit 1`
 const token = randomBytes(24).toString('base64url')
 await both((sql) => sql`insert into session (id, expires_at, token, user_id, active_organization_id)
@@ -495,6 +504,203 @@ if (want('csv')) {
   await write('importCsv: again (unchanged)', 'redirects.importCsv', { csv: '/parity-q,/parity-r\n' })
   await write('importCsv: no header, empty', 'redirects.importCsv', { csv: '' })
   await write('importCsv: absolute target', 'redirects.importCsv', { csv: '/a,https://example.com' }, 'fallback')
+}
+
+// ---- group C ----
+const NOPE2 = '01a291d0-7db4-7741-8351-91fff6736829'
+const [P1, P2] = ((await oTs`select id from product order by created_at, id limit 2`) as { id: string }[]).map((r) => r.id)
+const [V1, V2] = ((await oTs`select v.id from variant v where v.track_inventory and v.archived_at is null and not exists (select 1 from variant_component c where c.variant_id = v.id or c.component_variant_id = v.id) order by v.id limit 2`) as { id: string }[]).map((r) => r.id)
+const [BUNDLE] = ((await oTs`select variant_id as id from variant_component order by variant_id limit 1`) as { id: string }[]).map((r) => r.id)
+const [LOC] = ((await oTs`select id from location where is_default order by id limit 1`) as { id: string }[]).map((r) => r.id)
+const [CUST] = ((await oTs`select id from customer order by id limit 1`) as { id: string }[]).map((r) => r.id)
+const [MEDIA] = ((await oTs`select id from media order by id limit 1`) as { id: string }[]).map((r) => r.id)
+const fresh = async () => {
+  lastTs = await hashes(oTs)
+  lastRs = await hashes(oRs)
+}
+
+if (want('entries') || want('metafields')) {
+  const f = (key: string, name: string, type: string, extra: object = {}) => ({ key, name, type, list: false, required: false, ...extra })
+  const fields = [
+    f('q', 'Question', 'single_line_text', { required: true, validations: { maxLength: 40 } }),
+    f('n', 'Count', 'number_integer', { validations: { min: 1, max: 10 } }),
+    f('dec', 'Weight', 'number_decimal', { validations: { max: 2.5 } }),
+    f('b', 'Yes', 'boolean'),
+    f('day', 'Day', 'date', { validations: { min: '2026-01-01' } }),
+    f('u', 'Site', 'url'),
+    f('c', 'Colour', 'color'),
+    f('at', 'When', 'date_time'),
+    f('price', 'Price', 'money'),
+    f('pick', 'Pick', 'choice', { validations: { choices: ['S', 'M'] } }),
+    f('lnk', 'Link', 'link'),
+    f('stars', 'Stars', 'rating'),
+    f('w', 'Weight 2', 'measurement', { validations: { measure: 'weight' } }),
+    f('prod', 'Product', 'product_reference'),
+    f('tags', 'Tags', 'single_line_text', { list: true, validations: { maxItems: 2 } }),
+    f('rows', 'Rows', 'group', { validations: { subfields: [{ key: 'name', name: 'Name', type: 'single_line_text', required: true }, { key: 'img', name: 'Image', type: 'file' }] } }),
+    f('entry', 'Entry', 'metaobject_reference', { validations: { metaobjectDefinitionId: fid('D1') } }),
+    f('ml', 'Notes', 'multi_line_text', { validations: { maxLength: 10 } }),
+    f('rt', 'Body', 'rich_text'),
+  ]
+  await both(async (sql) => {
+    await sql`insert into metaobject_definition (id, store_id, type, name, display_name_key, fields, created_at, updated_at) values
+      (${fid('D3')}, ${storeId}, 'parity_all', 'Parity all', 'q', ${sql.json(fields as never)}, ${past}, ${past})
+      on conflict do nothing`
+    await sql`insert into metaobject_definition (id, store_id, type, name, fields, created_at, updated_at) values
+      (${fid('D1')}, ${storeId}, 'parity_faq', 'Parity FAQ', ${sql.json([f('q', 'Question', 'single_line_text')] as never)}, ${past}, ${past})
+      on conflict do nothing`
+    await sql`insert into metaobject (id, store_id, definition_id, handle, fields, created_at, updated_at) values
+      (${fid('E1')}, ${storeId}, ${fid('D1')}, 'one', ${sql.json({ q: 'Why?' } as never)}, ${past}, ${past}),
+      (${fid('E2')}, ${storeId}, ${fid('D3')}, 'alpha', ${sql.json({ q: 'Alpha' } as never)}, ${past}, ${past}),
+      (${fid('E3')}, ${storeId}, ${fid('D3')}, 'alpha-2', ${sql.json({ q: 'Alpha 2' } as never)}, ${past}, ${past})
+      on conflict do nothing`
+    await sql`insert into metafield_definition (id, store_id, owner_type, namespace, key, name, type, list, validations, position, created_at, updated_at) values
+      (${fid('F1')}, ${storeId}, 'product', 'custom', 'parity_colour', 'Colour', 'single_line_text', false, '{}', 0, ${past}, ${past}),
+      (${fid('F2')}, ${storeId}, 'product', 'custom', 'parity_size', 'Size', 'choice', false, '{}', 1, ${past}, ${past}),
+      (${fid('F3')}, ${storeId}, 'product', 'custom', 'parity_hex', 'Hex', 'color', false, '{}', 2, ${past}, ${past}),
+      (${fid('F4')}, ${storeId}, 'product', 'custom', 'parity_related', 'Related', 'product_reference', true, '{}', 3, ${past}, ${past}),
+      (${fid('F7')}, ${storeId}, 'product', 'custom', 'parity_mrp', 'List price', 'money', false, ${sql.json({ currency: 'INR' } as never)}, 4, ${past}, ${past}),
+      (${fid('F5')}, ${storeId}, 'customer', 'custom', 'parity_nick', 'Nickname', 'single_line_text', false, '{}', 0, ${past}, ${past}),
+      (${fid('F6')}, ${storeId}, 'shop', 'custom', 'parity_whatsapp', 'WhatsApp', 'single_line_text', false, '{}', 0, ${past}, ${past})
+      on conflict do nothing`
+  })
+  await fresh()
+}
+
+if (want('entries')) {
+  const good = {
+    q: ' Hello there ', n: '7', dec: 2.25, b: 'true', day: '2026-03-04', u: ' https://example.com/a ', c: '#ABC', at: '2026-10-02T10:00+05:30',
+    price: { amount: '499' }, pick: ' M ', lnk: { url: '/pages/about', label: ' About ' }, stars: 4.5, w: { value: '1.5', unit: 'kg' },
+    prod: P1, tags: ['a', ' ', 'b'], rows: [{ name: ' Row ', img: MEDIA ?? null, junk: 1 }, { name: ' ' }], entry: fid('E1'), ml: 'a\r\nb', rt: { root: { children: [] } }, extra: 'dropped',
+  }
+  await write('createEntry: every type', 'metaobjects.createEntry', { definitionId: fid('D3'), fields: good })
+  await write('createEntry: same display name (-2)', 'metaobjects.createEntry', { definitionId: fid('D3'), fields: { q: 'Hello there' } })
+  await write('createEntry: own handle taken', 'metaobjects.createEntry', { definitionId: fid('D3'), handle: ' Alpha ', status: 'draft', fields: { q: 'x' } })
+  await write('createEntry: every value problem', 'metaobjects.createEntry', {
+    definitionId: fid('D3'),
+    fields: { q: 'a\nb', n: 11, dec: 'x', b: 'yes', day: '2025-12-31', u: 'ftp://x.com', c: 'red', at: 'soon', price: { amount: 1, currency: 'USD' }, pick: 'L', lnk: { url: '//evil.com' }, stars: 4.2, w: { value: 1, unit: 'cm' }, prod: 'x', tags: ['a', 'b', 'c'], rows: [{ img: MEDIA ?? null }], entry: 5, ml: 'way more than ten', rt: 'text' },
+  })
+  await write('createEntry: required missing', 'metaobjects.createEntry', { definitionId: fid('D3'), fields: { q: '  ', n: [1] } })
+  await write('createEntry: references gone', 'metaobjects.createEntry', { definitionId: fid('D3'), fields: { q: 'refs', prod: NOPE2, entry: fid('E2'), rows: [{ name: 'r', img: NOPE2 }] } })
+  await write('createEntry: unknown content type', 'metaobjects.createEntry', { definitionId: NOPE2, fields: {} })
+  await write('createEntry: more value problems', 'metaobjects.createEntry', { definitionId: fid('D3'), fields: { q: 'x'.repeat(41), stars: 6, w: { value: -1, unit: 'kg' }, lnk: { url: '/a', label: 'x'.repeat(201) }, price: { amount: -5 }, tags: 'notalist', rows: 'x', n: '1.5', u: 'nope' } })
+  await write('createEntry: second problem set', 'metaobjects.createEntry', { definitionId: fid('D3'), fields: { q: 'ok', rows: [{ name: 'a' }, 'x'], tags: [5], dec: '1e3', at: '2026-10-02T10:00:05.5Z', c: ' #A1B2C3 ' } })
+  await write('createEntry: non-ASCII handle', 'metaobjects.createEntry', { definitionId: fid('D3'), handle: 'Café', fields: { q: 'x' } }, 'fallback')
+  await write('createEntry: definition not a uuid (zod)', 'metaobjects.createEntry', { definitionId: 'x', fields: {} }, 'fallback')
+  await write('createEntry: 30 February', 'metaobjects.createEntry', { definitionId: fid('D3'), fields: { q: 'x', at: '2026-02-30T10:00Z' } }, 'fallback')
+  await write('createEntry: non-ASCII link', 'metaobjects.createEntry', { definitionId: fid('D3'), fields: { q: 'x', u: 'https://bücher.de' } }, 'fallback')
+  await write('updateEntry: values, same handle', 'metaobjects.updateEntry', { id: fid('E2'), write: { definitionId: fid('D3'), handle: 'alpha', fields: { q: 'Alpha new', n: 3 } } })
+  await write('updateEntry: new handle', 'metaobjects.updateEntry', { id: fid('E2'), write: { definitionId: fid('D3'), handle: 'Alpha 2', status: 'draft', fields: { q: 'Alpha' } } })
+  await write('updateEntry: no handle keeps', 'metaobjects.updateEntry', { id: fid('E3'), write: { definitionId: fid('D3'), fields: { q: 'Three' } } })
+  await write('updateEntry: upper-case id, new handle', 'metaobjects.updateEntry', { id: fid('E3').toUpperCase(), write: { definitionId: fid('D3'), handle: 'alpha-2-x', fields: { q: 'Three' } } })
+  await write('updateEntry: other content type', 'metaobjects.updateEntry', { id: fid('E2'), write: { definitionId: fid('D1'), fields: {} } })
+  await write('updateEntry: unknown entry', 'metaobjects.updateEntry', { id: NOPE2, write: { definitionId: fid('D3'), fields: {} } })
+  await write('updateEntry: bad value', 'metaobjects.updateEntry', { id: fid('E2'), write: { definitionId: fid('D3'), fields: { q: '' } } })
+}
+
+if (want('metafields')) {
+  await write('setMetafields: product values', 'metaobjects.setMetafields', { ownerType: 'product', ownerId: P1, values: { [fid('F1')]: ' Red ', [fid('F3')]: '#ABC', [fid('F4')]: [P2, ' '], [fid('F7')]: { amount: 100 } } })
+  await write('setMetafields: change + clear', 'metaobjects.setMetafields', { ownerType: 'product', ownerId: P1, values: { [fid('F1')]: '', [fid('F3')]: '#00ff00' } })
+  await write('setMetafields: unknown field + bad values', 'metaobjects.setMetafields', { ownerType: 'product', ownerId: P1, values: { [NOPE2]: 'x', [fid('F3')]: 'red', [fid('F2')]: 'L', [fid('F4')]: 'notalist' } })
+  await write('setMetafields: reference gone', 'metaobjects.setMetafields', { ownerType: 'product', ownerId: P1, values: { [fid('F4')]: [NOPE2] } })
+  await write('setMetafields: record gone', 'metaobjects.setMetafields', { ownerType: 'product', ownerId: NOPE2, values: { [fid('F1')]: 'x' } })
+  await write('setMetafields: customer', 'metaobjects.setMetafields', { ownerType: 'customer', ownerId: CUST, values: { [fid('F5')]: ' Kd ' } })
+  await write('setMetafields: shop (id ignored)', 'metaobjects.setMetafields', { ownerType: 'shop', ownerId: P1, values: { [fid('F6')]: '+91 99999 00000' } })
+  await write('setMetafields: other type field', 'metaobjects.setMetafields', { ownerType: 'customer', ownerId: CUST, values: { [fid('F1')]: 'x' } })
+  await write('setMetafields: key not a uuid', 'metaobjects.setMetafields', { ownerType: 'product', ownerId: P1, values: { x: 1 } }, 'fallback')
+  await write('setMetafields: no owner id (refine)', 'metaobjects.setMetafields', { ownerType: 'product', values: {} }, 'fallback')
+}
+
+if (want('collections')) {
+  await both(async (sql) => {
+    await sql`insert into collection (id, store_id, handle, title, kind, rules, created_at, updated_at) values
+      (${fid('CM')}, ${storeId}, 'parity-manual', 'Parity manual', 'manual', ${sql.json({ match: 'all', conditions: [] } as never)}, ${past}, ${past}),
+      (${fid('CA')}, ${storeId}, 'parity-auto', 'Parity auto', 'automatic', ${sql.json({ match: 'all', conditions: [{ field: 'title', op: 'contains', value: 'a' }] } as never)}, ${past}, ${past}),
+      (${fid('CS')}, ${storeId}, 'parity-stock', 'Parity stock', 'automatic', ${sql.json({ match: 'all', conditions: [{ field: 'stock', op: 'gt', value: '0' }] } as never)}, ${past}, ${past})`
+    await sql`insert into collection_product (id, store_id, collection_id, product_id, position) values
+      (${fid('CP1')}, ${storeId}, ${fid('CM')}, ${P1}, 0), (${fid('CP2')}, ${storeId}, ${fid('CM')}, ${P2}, 1)`
+  })
+  await fresh()
+  await write('collections.create: manual with products', 'collections.create', { title: ' Parity new ', kind: 'manual', description: 'plain text', seoTitle: '', productIds: [P2, P1], templateSuffix: '' })
+  await write('collections.create: same title (-2)', 'collections.create', { title: 'Parity new', kind: 'manual', status: 'draft', sortOrder: 'manual' })
+  await write('collections.create: automatic', 'collections.create', { title: 'Parity auto 2', handle: 'parity-auto', kind: 'automatic', rules: { match: 'any', conditions: [{ field: 'title', op: 'contains', value: ' e ' }] }, description: { root: { children: [] } } })
+  await write('collections.create: automatic, no condition', 'collections.create', { title: 'X', kind: 'automatic' })
+  await write('collections.create: product missing', 'collections.create', { title: 'X', kind: 'manual', productIds: [NOPE2] }, 'fallback')
+  await write('collections.create: product twice', 'collections.create', { title: 'X', kind: 'manual', productIds: [P1, P1] }, 'fallback')
+  await write('collections.create: non-ASCII title', 'collections.create', { title: 'Café', kind: 'manual' }, 'fallback')
+  await write('collections.update: title + members', 'collections.update', { id: fid('CM'), write: { title: 'Parity manual 2', productIds: [P2], seoDescription: null } })
+  await write('collections.update: new handle', 'collections.update', { id: fid('CM'), write: { handle: 'parity-manual-new' } })
+  await write('collections.update: auto to manual', 'collections.update', { id: fid('CA'), write: { kind: 'manual', productIds: [P1] } })
+  await write('collections.update: unknown', 'collections.update', { id: NOPE2, write: { title: 'X' } })
+  await write('collections.update: automatic, no rules', 'collections.update', { id: fid('CM'), write: { kind: 'automatic' } })
+  await write('collections.update: stock rules', 'collections.update', { id: fid('CS'), write: { rules: { match: 'all', conditions: [{ field: 'stock', op: 'gt', value: '1' }] }, status: 'draft' } })
+  await write('collections.reorder', 'collections.reorder', { id: fid('CM'), productIds: [P1, P2, P1] })
+  await write('collections.setForProduct: one', 'collections.setForProduct', { productId: P1, collectionIds: [fid('CM'), fid('CA'), NOPE2] })
+  await write('collections.setForProduct: none', 'collections.setForProduct', { productId: P2, collectionIds: [] })
+  await write('collections.setForProduct: product missing', 'collections.setForProduct', { productId: NOPE2, collectionIds: [fid('CM')] }, 'fallback')
+}
+
+if (want('locations')) {
+  await write('createLocation', 'inventory.createLocation', { name: ' Parity WH ', city: 'Delhi', stateCode: 'dl', line2: '', pincode: '110001' })
+  await write('updateLocation: state + billing', 'inventory.updateLocation', { id: LOC, name: 'Main', stateCode: ' hr ', line1: 'Road 1', phone: '' })
+  await write('updateLocation: line2 sent', 'inventory.updateLocation', { id: LOC, name: 'Main', line2: 'Block B' })
+  await write('updateLocation: bad state', 'inventory.updateLocation', { id: LOC, name: 'Main', stateCode: 'ZZ' })
+  await write('updateLocation: unknown', 'inventory.updateLocation', { id: NOPE2, name: 'Main' })
+  await write('updateLocation: non-ASCII state', 'inventory.updateLocation', { id: LOC, name: 'Main', stateCode: 'é' }, 'fallback')
+}
+
+if (want('stock') && V1 && V2 && LOC) {
+  await both((sql) => sql`insert into location (id, store_id, name, created_at) values (${fid('L2')}, ${storeId}, 'Parity shop 2', ${past})`)
+  await fresh()
+  await write('inventory.edit: adjust +5', 'inventory.edit', { variantId: V1, locationId: LOC, mode: 'adjust', value: 5, reason: 'received', note: ' box 1 ' })
+  await write('inventory.edit: set 2', 'inventory.edit', { variantId: V1, locationId: LOC, mode: 'set', value: 2, reason: 'correction' })
+  await write('inventory.edit: below zero', 'inventory.edit', { variantId: V1, locationId: LOC, mode: 'adjust', value: -100, reason: 'damaged' })
+  await write('inventory.edit: 0 at a new location', 'inventory.edit', { variantId: V2, locationId: fid('L2'), mode: 'adjust', value: 0, reason: 'correction' })
+  await write('inventory.edit: set 0 (out of stock)', 'inventory.edit', { variantId: V1, locationId: LOC, mode: 'set', value: 0, reason: 'theft' })
+  await write('inventory.edit: back in stock', 'inventory.edit', { variantId: V1, locationId: LOC, mode: 'adjust', value: 3, reason: 'returned' })
+  await write('bulkEdit: adjust +3', 'inventory.bulkEdit', { variantIds: [V1, V2, V1], locationId: LOC, mode: 'adjust', value: 3, reason: 'received' })
+  await write('bulkEdit: below zero', 'inventory.bulkEdit', { variantIds: [V1, V2], locationId: LOC, mode: 'adjust', value: -1000, reason: 'damaged' })
+  await write('bulkEdit: set 7', 'inventory.bulkEdit', { variantIds: [V1, V2, V1], locationId: LOC, mode: 'set', value: 7, reason: 'correction' })
+  if (BUNDLE) await write('inventory.edit: bundle', 'inventory.edit', { variantId: BUNDLE, locationId: LOC, mode: 'adjust', value: 1, reason: 'received' }, 'fallback')
+  await write('inventory.edit: unknown location', 'inventory.edit', { variantId: V1, locationId: NOPE2, mode: 'adjust', value: 1, reason: 'received' }, 'fallback')
+  await write('inventory.edit: bad reason (zod)', 'inventory.edit', { variantId: V1, locationId: LOC, mode: 'adjust', value: 1, reason: 'sale' }, 'fallback')
+}
+
+if (want('pbulk') && P1 && P2) {
+  await write('products.bulk: draft', 'products.bulk', { ids: [P1, P2], action: { kind: 'status', status: 'draft' } })
+  await write('products.bulk: active (published)', 'products.bulk', { ids: [P1, P2, P1], action: { kind: 'status', status: 'active' } })
+  await write('products.bulk: add tag', 'products.bulk', { ids: [P1, P2], action: { kind: 'addTag', tag: ' Parity ' } })
+  await write('products.bulk: add tag again', 'products.bulk', { ids: [P1], action: { kind: 'addTag', tag: 'parity' } })
+  await write('products.bulk: remove tag', 'products.bulk', { ids: [P1, P2], action: { kind: 'removeTag', tag: 'PARITY' } })
+  await write('products.bulk: delete', 'products.bulk', { ids: [NOPE2], action: { kind: 'delete' } }, 'fallback')
+  await write('products.bulk: shipping', 'products.bulk', { ids: [P1], action: { kind: 'shipping', weightGrams: 100 } }, 'fallback')
+}
+
+if (want('members')) {
+  // A non-owner: role "Parity editor" with store, products and inventory grants; inventory ticks approval.
+  const edUser = 'usr_parity_editor'
+  const edToken = randomBytes(24).toString('base64url')
+  await both(async (sql) => {
+    await sql`insert into "user" (id, name, email, email_verified) values (${edUser}, 'Parity Editor', 'editor@parity.test', true)`
+    await sql`insert into member (id, organization_id, user_id, role) values (${'mem_parity_editor'}, ${st?.organization_id}, ${edUser}, 'member')`
+    await sql`insert into role (id, store_id, name, slug) values (${fid('RL')}, ${storeId}, 'Parity editor', 'parity-editor')`
+    for (const p of ['online_store.read', 'online_store.write', 'products.read', 'products.write', 'inventory.read', 'inventory.write', 'content.read'])
+      await sql`insert into role_permission (id, store_id, role_id, permission) values (${fid(`RP_${p}`)}, ${storeId}, ${fid('RL')}, ${p})`
+    await sql`insert into role_approval (id, store_id, role_id, permission) values (${fid('RA')}, ${storeId}, ${fid('RL')}, 'inventory.write')`
+    await sql`insert into store_member (id, store_id, user_id, role_id) values (${fid('SM')}, ${storeId}, ${edUser}, ${fid('RL')})`
+    await sql`insert into session (id, expires_at, token, user_id, active_organization_id)
+      values (${'pwparity_editor'}, now() + interval '7 days' - interval '1 hour', ${edToken}, ${edUser}, ${st?.organization_id})`
+  })
+  await fresh()
+  const ownerCookie = headers.get('cookie') as string
+  headers.set('cookie', `better-auth.session_token=${encodeURIComponent(`${edToken}.${createHmac('sha256', SECRET).update(edToken).digest('base64')}`)}`)
+  await write('non-owner: updatePreferences', 'store.updatePreferences', { seo: { title: 'Editor title' }, indexing: { aiCrawlers: true } })
+  await write('non-owner: updatePreferences, password part', 'store.updatePreferences', { password: { enabled: false } })
+  await write('non-owner: product extra field', 'metaobjects.setMetafields', { ownerType: 'product', ownerId: P1, values: { [fid('F1')]: 'Blue' } })
+  await write('non-owner: customer extra field (no grant)', 'metaobjects.setMetafields', { ownerType: 'customer', ownerId: CUST, values: { [fid('F5')]: 'x' } }, 'fallback')
+  await write('non-owner: stock edit (needs approval)', 'inventory.edit', { variantId: V1, locationId: LOC, mode: 'adjust', value: 1, reason: 'received' }, 'fallback')
+  await write('non-owner: collections.reorder', 'collections.reorder', { id: fid('CM'), productIds: [P2, P1] })
+  headers.set('cookie', ownerCookie)
 }
 
 // A last fingerprint of every table on both copies (anything the per-case diff could miss).

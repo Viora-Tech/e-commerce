@@ -313,3 +313,14 @@ pub async fn preview(ctx: &Ctx<'_>, i: super::In) -> R<crate::rpc::V> {
     let products = rule_products(ctx).await?;
     Ok(crate::rpc::V::I(products.iter().filter(|p| belongs(p, &rules)).count() as i64))
 }
+
+/// For the ported writes (kit_writes_c): which collection these rules belong to, and whether a
+/// condition reads stock (`syncStockCollections` re-syncs only those).
+impl Rules {
+    pub(super) fn id(&self) -> uuid::Uuid {
+        self.id
+    }
+    pub(super) fn reads_stock(&self) -> bool {
+        self.conds.iter().any(|c| c.field == "stock")
+    }
+}

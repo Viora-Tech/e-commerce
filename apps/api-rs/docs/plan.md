@@ -239,14 +239,56 @@ Sweep `tools/parity_writes.ts` with the group B sections (content-types, themes,
 menu-save, prefs, csv): **164/164** (group A 87 + group B 77), answers 121/121, DB diff 164/164,
 every table the same at the end; non-uuid inputs are cases in every section that takes an id.
 
-Not ported (stay on TS): `metaobjects.createEntry`/`updateEntry`/`setMetafields` (field value
-rules, rich text), `themes.create*`/`update`/`rename`/`duplicate` (answers carry a signed preview
+Not ported (stay on TS): `themes.create*`/`update`/`rename`/`duplicate` (answers carry a signed preview
 token with a clock-based expiry, covers and draft facts), `themes.publish`/`thumbnail`/`shopify`/
 `proposeSection`/`restore`/`saveSettings`, `themes.templates.saveDraft`/`commit`/`create`,
 `themes.customSections.save`, `themes.code.save`/`publish`/`publishAll`/`create` (template
 sanitising, snapshots, screenshot/convert queues), `notifications.saveDesign` (design schema
 superRefine and safe-link refines) and `saveBranding`/`resetBranding` (overview reads the live
 theme's email brand and logo); every delete.
+
+## Writes, group C: entry and extra field values, collections, locations, stock, products bulk (25 Dec)
+
+`src/procs/mo_values.rs` (the content field value checker, ported once) and
+`src/procs/kit_writes_c.rs`; guards in `kit_routes_writes.rs`. Small shared hunks: `slugify` in
+kit_writes_a is `pub(super)`, `collection_sync::Rules` gained `id()` / `reads_stock()`, and
+`writes::area_of` maps the products and inventory namespaces like `NAMESPACE_AREA`
+(collections → products, purchaseOrders/transfers/… → inventory).
+
+Ported (12):
+- `metaobjects.createEntry`, `updateEntry`, `setMetafields` on the value checker: validate.ts
+  validateItem / validateGroup / validateFieldValue / validateFields / collectReferences,
+  field-values.ts validateRichItem (color, date_time, money, choice, link, rating, measurement),
+  references.ts referenceProblems, uniqueEntryHandle, entryDisplayName, ownerExists. Per-field
+  errors come back as `data.fieldErrors` in TS's key order. `setMetafields` keeps
+  `canAny(METAFIELD_WRITE_PERMISSIONS)` and checks the record's own grant (and any approval tick)
+  in the handler; its OwnerInput.and(...) input is read by hand.
+- `collections.create`, `update` (handle change through `handle_change::plan_kind`, members or
+  the automatic re-sync), `reorder`, `setForProduct` (`appendToCollections`).
+- `inventory.createLocation`, `updateLocation` ("Bills under" from the GSTIN state).
+- `inventory.edit`, `inventory.bulkEdit` (levelFor, changeStock, the restocked / low / out events,
+  the below-zero list, then `syncStockCollections`), for variants with their own stock.
+- `products.bulk` status / addTag / removeTag (with `heavy('bulk')`).
+
+Hand-backs kept on purpose: a non-ASCII slug or state code; a non-ASCII link (`new URL`); a date
+and time chrono refuses (31 Feb, hour 24; V8's own reading not copied); a rule of an odd type or a
+field key JS would find on the object prototype; a missing product / media / location or a
+duplicate member (TS answers the database error); a bundle or a variant a bundle is made from
+(stock routed through components); `products.bulk` delete and shipping; the OwnerInput refine.
+
+Sweep `tools/parity_writes.ts` with the group C sections (entries, metafields, collections,
+locations, stock, pbulk, members): **241/241** (groups A and B 164 + group C 77), answers
+181/181, DB diff 241/241, every table the same at the end. The harness now clears the store's
+local Redis heavy budget at the start (both sides spend it). The `members` section signs in a
+non-owner ("Parity editor" role, approval ticked on inventory.write) for `store.updatePreferences`,
+extra fields with and without the record's grant, an approval-queued stock edit and a reorder.
+`cargo test --release -- kit_writes_a kit_writes_b mo_values`: 7/7.
+
+Not ported in this group (stay on TS): `products.save`/`duplicate`/`import`/`bulkEdit`/
+`removeVariants` (the full product writer, prices, media), `products.updateVariant` (prices and
+the whole variant row), `products.setComponents`, `addImages`/`setVariantImages` (media),
+`inventory.saveScannedCode`, purchase orders and transfers (money, emails, PDFs, serials), every
+delete.
 
 ## Fallbacks kept on purpose (TS answers)
 

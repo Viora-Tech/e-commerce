@@ -87,7 +87,7 @@ pub(super) fn now() -> chrono::DateTime<chrono::Utc> {
 }
 
 /// core `slugify` for ASCII text (NFKD and mark stripping change nothing there); None hands back.
-fn slugify(input: &str) -> Option<String> {
+pub(super) fn slugify(input: &str) -> Option<String> {
     if !input.is_ascii() {
         return None;
     }
