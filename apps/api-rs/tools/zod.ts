@@ -238,6 +238,7 @@ const SUPER_REFINES: { hook: string; file: string; hash: string; exports: string
   { hook: 'invoice_settings', file: 'invoices/src/settings.ts', hash: 'deb90adb34e8', exports: ['InvoiceSettingsSchema'], find: (r) => r.checks?.at(-1) },
   { hook: 'workflow_definition', file: 'core/src/automations/definition.ts', hash: 'e53c2a2f9865', exports: ['WorkflowDefinitionSchema'], find: (r) => r.checks?.at(-1) },
   { hook: 'gstin', file: 'invoices/src/settings.ts', hash: '2d9e1dfb1281', exports: ['InvoiceSettingsSchema'], find: (r) => dig(r, 'seller', '>', 'gstin')?.checks?.[0] },
+  { hook: 'email_design', file: 'core/src/notifications/email-template-design.ts', hash: '6f6b9013333d', exports: ['SaveDesignInput'], find: (r) => dig(r, 'design')?.checks?.at(-1) },
 ]
 function superRefineHashes(file: string): string[] {
   const src = readFileSync(join(import.meta.dir, '../../../packages', file), 'utf8')
@@ -258,7 +259,7 @@ function superRefineHashes(file: string): string[] {
  * Named-function `.refine`s Rust copies by hand (`check_hook`), tied to the function's source:
  * `hash` is the SHA-1 (12 hex) of String(fn) without whitespace. A changed function is unsupported.
  */
-const FN_REFINES: Record<string, string> = { 'series_pattern': 'c88bb9d13450', 'filter_group': '2c947d424587', 'pincode': '37c2abf0785b' }
+const FN_REFINES: Record<string, string> = { 'series_pattern': 'c88bb9d13450', 'filter_group': '2c947d424587', 'pincode': '37c2abf0785b', 'designable_email': '15cb39264123', 'safe_image': '9d8e120ad049', 'safe_link': 'e7e6f23ca1c2' }
 const fnHash = (fn: unknown) => new Bun.CryptoHasher('sha1').update(String(fn).replace(/\s+/g, '')).digest('hex').slice(0, 12)
 const fnHook = (fn: unknown): string | undefined => {
   if (process.env.ZOD_HASHES) console.log(`refine ${String(fn).slice(0, 40)}: ${fnHash(fn)}`)

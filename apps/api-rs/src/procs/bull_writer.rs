@@ -275,3 +275,46 @@ pub(super) async fn enqueue_run_step(store_id: &str, run_id: &str, next_at_ms: i
     let data_json = serde_json::json!({ "storeId": store_id, "runId": run_id }).to_string();
     add(Job { queue: "{automations}-step", name: "step", data_json, job_id, delay: delay.max(0), opts }).await;
 }
+
+/// A job to add once the call's transaction has committed (TS `context.afterCommit`): a worker
+/// that picks it up at once must find the saved rows.
+pub struct OwnedJob {
+    pub(super) queue: &'static str,
+    pub(super) name: &'static str,
+    pub(super) data_json: String,
+    pub(super) job_id: String,
+    pub(super) delay: i64,
+    pub(super) opts: Vec<(&'static str, P)>,
+}
+
+tokio::task_local! {
+    static AFTER_COMMIT: std::cell::RefCell<Vec<OwnedJob>>;
+}
+
+/// Holds `job` until the call commits (main.rs `run` adds it then; a rolled back call drops it).
+pub(super) fn after_commit(job: OwnedJob) {
+    let mut job = Some(job);
+    if AFTER_COMMIT.try_with(|a| a.borrow_mut().extend(job.take())).is_err() {
+        if let Some(j) = job {
+            eprintln!("[bull] {} queued outside a call; added now", j.job_id);
+            tokio::spawn(flush_after_commit(vec![j]));
+        }
+    }
+}
+
+/// Runs one call with room for after-commit jobs; returns its answer and the jobs it left.
+pub async fn run_with_after_commit<F: std::future::Future>(f: F) -> (F::Output, Vec<OwnedJob>) {
+    AFTER_COMMIT
+        .scope(std::cell::RefCell::new(Vec::new()), async {
+            let out = f.await;
+            (out, AFTER_COMMIT.with(|a| a.take()))
+        })
+        .await
+}
+
+/// Adds the jobs a committed call left, in order.
+pub async fn flush_after_commit(jobs: Vec<OwnedJob>) {
+    for j in jobs {
+        add(Job { queue: j.queue, name: j.name, data_json: j.data_json, job_id: j.job_id, delay: j.delay, opts: j.opts }).await;
+    }
+}
