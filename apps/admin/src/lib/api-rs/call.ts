@@ -6,10 +6,12 @@
  * the same `ORPCError`. Anything Rust does not answer itself (fallback, network error, timeout,
  * an input with Dates or files) returns `undefined` and the caller runs the TS procedure.
  */
+
+import { isReadPath } from '@commerce/api'
 import { ORPCError } from '@orpc/client'
 import { StandardRPCJsonSerializer } from '@orpc/client/standard'
 import { isProcedure } from '@orpc/server'
-import { apiRsEnv, passHeaders, sendBatch } from './forward'
+import { apiRsEnv, passHeaders, sendBatch, UNSURE, UNSURE_MESSAGE } from './forward'
 
 type Env = ReturnType<typeof apiRsEnv>
 const serializer = new StandardRPCJsonSerializer()
@@ -38,7 +40,7 @@ export async function callViaApiRs(
   procedure: object,
   input: unknown,
   headers: Headers | undefined,
-  env: Env = apiRsEnv(),
+  env: Env = apiRsEnv(process.env, isReadPath),
   fetcher: typeof fetch = fetch,
 ): Promise<RustCall> {
   if (!env.url || env.paths.size === 0 || !headers) return undefined
@@ -46,6 +48,7 @@ export async function callViaApiRs(
   if (!path || !env.paths.has(path)) return undefined
   const [json, meta, , blobs] = serializer.serialize(input)
   if (meta.length > 0 || blobs.length > 0) return undefined
+  const write = !env.isRead(path)
   const [answer] = await sendBatch(
     [
       {
@@ -57,7 +60,13 @@ export async function callViaApiRs(
     ],
     env,
     fetcher,
+    write ? env.writeTimeoutMs : env.timeoutMs,
   )
+  // A change that may have reached Rust is never run again in TS (it may have saved or moved money).
+  if (answer === UNSURE) {
+    if (write) throw new ORPCError('SERVICE_UNAVAILABLE', { status: 503, message: UNSURE_MESSAGE })
+    return undefined
+  }
   if (!answer) return undefined
   const body = answer.body as { json?: unknown; meta?: unknown } | null
   if (!body || typeof body !== 'object' || !('json' in body)) return undefined

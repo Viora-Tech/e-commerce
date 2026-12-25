@@ -5,7 +5,7 @@ export type {
   QueueHealth,
   VisitorSource,
 } from './context'
-export { apiTokenRefusal } from './mcp/action-catalogue'
+export { apiTokenRefusal, isReadPath } from './mcp/action-catalogue'
 export { handleMcpDownload } from './mcp/download-link'
 export {
   type AuthorizeParams,

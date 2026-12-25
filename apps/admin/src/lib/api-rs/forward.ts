@@ -11,14 +11,25 @@
  * every call on its own: a single call, or each item of a batch (`/api/rpc/__batch__`). Listed
  * calls made in the same tick go to api-rs together as one buffered batch; an item Rust answered
  * (`x-api-rs: 1`, an error included) is used as is, an item it marks `x-api-rs: fallback`, any
- * other status, a network error or `API_RS_TIMEOUT_MS` (default 1500) runs the TS procedure. oRPC
+ * other status, a network error or `API_RS_TIMEOUT_MS` (default 1500) runs the TS procedure, but
+ * only for reads. A change (any path the action catalogue does not call a read) is never run again
+ * in TS after it may have reached Rust: on a timeout or a network error the caller gets a 503 to
+ * retry, since Rust may already have saved it or moved money. Changes wait longer for Rust
+ * (`API_RS_WRITE_TIMEOUT_MS`, default 70000, past the 60 s gateway timeout). oRPC
  * itself then writes the answer, in the client's batch mode and with each call's own index, so a
  * batch that mixes Rust and TS answers looks exactly like an all-TS one. Rust checks the session
  * cookie and the member's permissions itself, so nothing extra is trusted here. Procedures that
  * answer a file (`FILE_PATHS`) go to api-rs as single calls instead, since a batch cannot carry one.
  */
 
-type Env = { url: string | null; paths: ReadonlySet<string>; timeoutMs: number }
+type Env = {
+  url: string | null
+  paths: ReadonlySet<string>
+  timeoutMs: number
+  writeTimeoutMs: number
+  /** True for a read: safe to run again in TS. Unknown paths count as changes. */
+  isRead: (path: string) => boolean
+}
 type Headers0 = Record<string, string | string[] | undefined>
 /** What a root interceptor sees (oRPC's standard lazy request), the parts used here. */
 type RootOptions = {
@@ -26,18 +37,31 @@ type RootOptions = {
   next: (options?: unknown) => Promise<unknown>
 }
 type Item = { url: string; method: string; headers: Record<string, string>; body: unknown }
-type Answer = { status: number; body: unknown } | null
+/** Rust's answer; null where TS must answer; UNSURE when the call may have reached Rust. */
+type Answer = { status: number; body: unknown } | null | typeof UNSURE
+export const UNSURE = 'unsure' as const
 
 const DEFAULT_TIMEOUT_MS = 1500
+const DEFAULT_WRITE_TIMEOUT_MS = 70_000
 const MAX_BATCH = 10
 /** Headers Rust needs: who is calling, and what the activity log records. */
-export const PASS = ['cookie', 'authorization', 'user-agent', 'x-forwarded-for', 'cf-connecting-ip', 'x-real-ip']
+export const PASS = [
+  'cookie',
+  'authorization',
+  'user-agent',
+  'x-forwarded-for',
+  'cf-connecting-ip',
+  'x-real-ip',
+]
 
 let cached: Env | null = null
 
 /** Reads the three variables once per process (tests pass their own). */
-export function apiRsEnv(source: Record<string, string | undefined> = process.env): Env {
-  if (cached && source === process.env) return cached
+export function apiRsEnv(
+  source: Record<string, string | undefined> = process.env,
+  isRead: (path: string) => boolean = () => false,
+): Env {
+  if (cached && source === process.env && cached.isRead === isRead) return cached
   const raw = source.API_RS_URL?.trim()
   let url: string | null = null
   if (raw) {
@@ -55,7 +79,14 @@ export function apiRsEnv(source: Record<string, string | undefined> = process.en
       .filter(Boolean),
   )
   const t = Number(source.API_RS_TIMEOUT_MS)
-  const env = { url, paths, timeoutMs: Number.isFinite(t) && t > 0 ? t : DEFAULT_TIMEOUT_MS }
+  const w = Number(source.API_RS_WRITE_TIMEOUT_MS)
+  const env = {
+    url,
+    paths,
+    timeoutMs: Number.isFinite(t) && t > 0 ? t : DEFAULT_TIMEOUT_MS,
+    writeTimeoutMs: Number.isFinite(w) && w > 0 ? w : DEFAULT_WRITE_TIMEOUT_MS,
+    isRead,
+  }
   if (source === process.env) cached = env
   return env
 }
@@ -83,30 +114,45 @@ export function passHeaders(source: Headers0 | Headers): Record<string, string> 
 /**
  * Sends `items` to api-rs as one buffered batch; one answer per item, null where TS must answer.
  */
-export async function sendBatch(items: Item[], env: Env, fetcher: typeof fetch): Promise<Answer[]> {
+export async function sendBatch(
+  items: Item[],
+  env: Env,
+  fetcher: typeof fetch,
+  timeoutMs: number = env.timeoutMs,
+): Promise<Answer[]> {
   const none = items.map((): Answer => null)
   if (!env.url || items.length === 0) return none
   try {
     const res = await fetcher(`${env.url}/api/rpc/__batch__`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-orpc-batch': 'buffered', ...items[0]?.headers },
+      headers: {
+        'content-type': 'application/json',
+        'x-orpc-batch': 'buffered',
+        ...items[0]?.headers,
+      },
       // Same caller for every item (the coalescer groups by headers): sent once, outside.
       body: JSON.stringify(items.map(({ url, method, body }) => ({ url, method, body }))),
-      signal: AbortSignal.timeout(env.timeoutMs),
+      signal: AbortSignal.timeout(timeoutMs),
     })
     if (res.headers.get('x-api-rs') !== '1' || res.status !== 207) return none
     const list = (await res.json()) as unknown
     if (!Array.isArray(list)) return none
     const out = [...none]
     for (const raw of list) {
-      const it = raw as { index?: unknown; status?: number; headers?: Record<string, string>; body?: unknown }
+      const it = raw as {
+        index?: unknown
+        status?: number
+        headers?: Record<string, string>
+        body?: unknown
+      }
       if (typeof it.index !== 'number' || it.index < 0 || it.index >= items.length) continue
       if (it.headers?.['x-api-rs'] === 'fallback') continue
       out[it.index] = { status: it.status ?? res.status, body: it.body }
     }
     return out
   } catch {
-    return none
+    // Timed out or cut off: Rust may have run these calls. Callers decide per call.
+    return items.map((): Answer => UNSURE)
   }
 }
 
@@ -130,7 +176,12 @@ const FILE_TIMEOUT_FACTOR = 4
  * Sends one call to api-rs on its own (`POST /api/rpc/<path>`); null where TS must answer
  * (`x-api-rs: fallback`, any non-api-rs answer, a network error or the timeout).
  */
-export async function sendSingle(path: string, item: Item, env: Env, fetcher: typeof fetch): Promise<Answer> {
+export async function sendSingle(
+  path: string,
+  item: Item,
+  env: Env,
+  fetcher: typeof fetch,
+): Promise<Answer> {
   if (!env.url) return null
   try {
     const res = await fetcher(`${env.url}/api/rpc/${path.split('.').join('/')}`, {
@@ -141,15 +192,16 @@ export async function sendSingle(path: string, item: Item, env: Env, fetcher: ty
     })
     if (res.headers.get('x-api-rs') !== '1') return null
     const type = res.headers.get('content-type') ?? ''
-    if (type.startsWith('multipart/form-data')) return { status: res.status, body: await res.formData() }
+    if (type.startsWith('multipart/form-data'))
+      return { status: res.status, body: await res.formData() }
     if (type.includes('json')) return { status: res.status, body: await res.json() }
     return null
   } catch {
-    return null
+    return UNSURE
   }
 }
 
-type Waiting = { item: Item; resolve: (a: Answer) => void }
+type Waiting = { item: Item; write: boolean; resolve: (a: Answer) => void }
 
 /** Listed calls made in the same tick with the same caller, sent to api-rs as one batch. */
 function coalescer(env: Env, fetcher: typeof fetch) {
@@ -159,19 +211,22 @@ function coalescer(env: Env, fetcher: typeof fetch) {
     queues.delete(key)
     for (let i = 0; i < all.length; i += MAX_BATCH) {
       const chunk = all.slice(i, i + MAX_BATCH)
+      const write = chunk[0]?.write ?? true
       void sendBatch(
         chunk.map((w) => w.item),
         env,
         fetcher,
+        write ? env.writeTimeoutMs : env.timeoutMs,
       ).then((answers) => chunk.forEach((w, j) => w.resolve(answers[j] ?? null)))
     }
   }
-  return (item: Item) =>
+  return (item: Item, write: boolean) =>
     new Promise<Answer>((resolve) => {
-      const key = JSON.stringify(item.headers)
+      // Reads and changes go in separate batches: they wait for Rust for different times.
+      const key = `${write ? 'w' : 'r'}${JSON.stringify(item.headers)}`
       const q = queues.get(key)
-      if (q) return void q.push({ item, resolve })
-      queues.set(key, [{ item, resolve }])
+      if (q) return void q.push({ item, write, resolve })
+      queues.set(key, [{ item, write, resolve }])
       setTimeout(() => flush(key), 0)
     })
 }
@@ -190,11 +245,40 @@ export function apiRsInterceptor(env: Env = apiRsEnv(), fetcher: typeof fetch = 
     if (!path || !env.paths.has(path)) return options.next()
     const body = request.method === 'GET' ? undefined : await request.body()
     // The TS procedure may still need the body: hand it a request that reads the same value.
-    const again = () => options.next({ ...options, request: { ...request, body: () => Promise.resolve(body) } })
-    const item = { url: request.url.href, method: request.method, headers: passHeaders(request.headers), body }
+    const again = () =>
+      options.next({ ...options, request: { ...request, body: () => Promise.resolve(body) } })
+    const item = {
+      url: request.url.href,
+      method: request.method,
+      headers: passHeaders(request.headers),
+      body,
+    }
+    const write = !env.isRead(path)
     const answer =
-      request.method === 'POST' && FILE_PATHS.has(path) ? await sendSingle(path, item, env, fetcher) : await enqueue(item)
+      request.method === 'POST' && FILE_PATHS.has(path)
+        ? await sendSingle(path, item, env, fetcher)
+        : await enqueue(item, write)
+    if (answer === UNSURE) return write ? { matched: true, response: unsure() } : again()
     if (!answer) return again()
-    return { matched: true, response: { status: answer.status, headers: { 'x-api-rs': '1' }, body: answer.body } }
+    return {
+      matched: true,
+      response: { status: answer.status, headers: { 'x-api-rs': '1' }, body: answer.body },
+    }
+  }
+}
+
+/** The message a change gets when it may have reached Rust but no answer came back. */
+export const UNSURE_MESSAGE =
+  'The server took too long to answer. Check whether the change was saved before trying again.'
+
+/** The oRPC error answer for an unsure change: never run it again in TS. */
+function unsure() {
+  return {
+    status: 503,
+    headers: { 'x-api-rs': 'unsure' },
+    body: {
+      json: { defined: false, code: 'SERVICE_UNAVAILABLE', status: 503, message: UNSURE_MESSAGE },
+      meta: [],
+    },
   }
 }
