@@ -661,7 +661,7 @@ async fn installed_app_bars(ctx: &Ctx<'_>, installed: &[String], fresh: bool, no
 // ---------------------------------------------------------------- small parts
 
 /// `approvalCounts`.
-async fn approval_counts(ctx: &Ctx<'_>, now: DateTime<Utc>) -> R<V> {
+pub(super) async fn approval_counts(ctx: &Ctx<'_>, now: DateTime<Utc>) -> R<V> {
     let user = &ctx.scope.member.user_id;
     let since = now - Duration::days(30);
     let rows = super::query_c(ctx, 

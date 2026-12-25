@@ -1,7 +1,7 @@
 //! Kit batch 8 (bulk round, 26 Dec): loyalty people and figures, the Affiliates lists, the
 //! claim thread, the GST Products tab, catalog readiness, the pre-order overview and the
-//! legacy Growth automations. Balances are worked out here only when they need no store credit
-//! (a customer with a store credit account hands back); reads whose TS writes first hand back.
+//! legacy Growth automations. Balances count the store-credit side through kit_batch9; reads
+//! whose TS writes first hand back.
 use super::kit::{self, id};
 use super::tables::{AFFILIATE, LOYALTY_REDEMPTION, LOYALTY_TIER, MARKETING_AUTOMATION};
 use super::{query_c, query_opt_c, In, R};
@@ -21,23 +21,23 @@ const PAGE_MAX: i64 = 10_000;
 const PAGE_SIZE_MAX: i64 = 100;
 const SEARCH_MAX: usize = 200;
 
-fn ms(d: &DateTime<Utc>) -> i64 {
+pub(super) fn ms(d: &DateTime<Utc>) -> i64 {
     d.timestamp_millis()
 }
 
 /// `dayKey(d)` in Asia/Kolkata (UTC+5:30, no daylight saving).
-fn day_key_ist(ms: i64) -> String {
+pub(super) fn day_key_ist(ms: i64) -> String {
     let d = DateTime::<Utc>::from_timestamp_millis(ms + 330 * 60_000).unwrap_or_default();
     d.format("%Y-%m-%d").to_string()
 }
 
 /// JS `Math.round`.
-fn js_round(x: f64) -> i64 {
+pub(super) fn js_round(x: f64) -> i64 {
     (x + 0.5).floor() as i64
 }
 
 /// Hand back when the last column (a text sort key) repeats next to itself.
-fn ties(rows: &[Row], col: usize, what: &str) -> R<()> {
+pub(super) fn ties(rows: &[Row], col: usize, what: &str) -> R<()> {
     let keys: Vec<Option<String>> = rows.iter().map(|r| r.get::<_, Option<String>>(col)).collect();
     if keys.windows(2).any(|w| w[0] == w[1]) {
         return Err(hand_back(format!("two {what} sort the same (TS order is not fixed)")));
@@ -45,13 +45,13 @@ fn ties(rows: &[Row], col: usize, what: &str) -> R<()> {
     Ok(())
 }
 
-fn obj_without_last(r: &Row) -> Vec<(String, V)> {
+pub(super) fn obj_without_last(r: &Row) -> Vec<(String, V)> {
     let n = r.len() - 1;
     r.columns().iter().take(n).enumerate().map(|(i, c)| (c.name().to_string(), super::cell(r, i))).collect()
 }
 
 /// The store's time zone for store-credit days; only Asia/Kolkata is worked out here.
-async fn ist_only(ctx: &Ctx<'_>) -> R<()> {
+pub(super) async fn ist_only(ctx: &Ctx<'_>) -> R<()> {
     let row = query_opt_c(ctx, r#"select "timezone" from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id]).await?;
     let tz: Option<String> = row.and_then(|r| r.get(0));
     match tz.as_deref() {
@@ -70,13 +70,11 @@ async fn loyalty_cfg(ctx: &Ctx<'_>) -> R<Value> {
     }
 }
 
-/// `pointsSummary(ctx, customerId, soonDays)` for a customer without a store credit account
-/// (the store-credit side is then zero); anyone with one hands back.
+/// `pointsSummary(ctx, customerId, soonDays)`: the store-credit part (`backedPointsSummary`,
+/// kit_batch9) plus points held only in the ledger.
 async fn points_summary(ctx: &Ctx<'_>, customer: &uuid::Uuid, soon_days: i64) -> R<(i64, V, i64)> {
-    if query_opt_c(ctx, r#"select 1 from "store_credit_account" where "store_credit_account"."customer_id" = $1"#, &[customer]).await?.is_some() {
-        return Err(hand_back("store credit account (points backed by store credit)"));
-    }
     let now = Utc::now().timestamp_millis();
+    let backed = super::kit_batch9::backed_points(ctx, customer, soon_days, now).await?;
     let pending = query_c(ctx, r#"select coalesce(sum("points"), 0)::int8 from "loyalty_entry" where ("loyalty_entry"."customer_id" = $1 and "loyalty_entry"."status" = 'pending')"#, &[customer]).await?;
     let pending: i64 = pending.first().map(|r| r.get(0)).unwrap_or(0);
     let lines = query_c(
@@ -138,10 +136,11 @@ async fn points_summary(ctx: &Ctx<'_>, customer: &uuid::Uuid, soon_days: i64) ->
         }
     }
     let lots: Vec<Lot> = lots.into_iter().filter(|l| l.remaining > 0 && l.expires.is_none_or(|e| e > now)).collect();
+    let soon_of = |x: &Option<(i64, String)>| x.as_ref().map(|(p, d)| V::obj().set("points", *p).set("lastDay", d.clone()).build()).unwrap_or(V::Null);
     if lots.is_empty() {
-        return Ok((0, V::Null, pending));
+        return Ok((backed.0, soon_of(&backed.1), pending));
     }
-    let points: i64 = lots.iter().map(|l| l.remaining).sum();
+    let points: i64 = backed.0 + lots.iter().map(|l| l.remaining).sum::<i64>();
     let soon_by = now + soon_days * DAY_MS;
     let mut by_day: Vec<(String, i64)> = vec![];
     let mut tz_checked = false;
@@ -155,6 +154,12 @@ async fn points_summary(ctx: &Ctx<'_>, customer: &uuid::Uuid, soon_days: i64) ->
         match by_day.iter_mut().find(|(d, _)| *d == day) {
             Some(x) => x.1 += l.remaining,
             None => by_day.push((day, l.remaining)),
+        }
+    }
+    if let Some((p, d)) = &backed.1 {
+        match by_day.iter_mut().find(|(x, _)| x == d) {
+            Some(x) => x.1 += *p,
+            None => by_day.push((d.clone(), *p)),
         }
     }
     by_day.sort_by(|a, b| a.0.cmp(&b.0));
@@ -299,7 +304,7 @@ pub async fn members_list(ctx: &Ctx<'_>, i: In) -> R<V> {
 }
 
 /// `z.coerce.date()` for an ISO string (`YYYY-MM-DD` or a full date-time); other values hand back.
-fn coerce_date(i: &In, k: &str) -> R<DateTime<Utc>> {
+pub(super) fn coerce_date(i: &In, k: &str) -> R<DateTime<Utc>> {
     let Some(Value::String(s)) = i.raw().get(k) else { return Err(hand_back(format!("{k}: not a date string"))) };
     let d = if s.len() == 10 {
         chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok().and_then(|d| d.and_hms_opt(0, 0, 0)).map(|d| d.and_utc())

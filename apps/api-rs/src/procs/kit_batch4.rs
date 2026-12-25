@@ -882,7 +882,7 @@ pub async fn quantity_breaks_overview(ctx: &Ctx<'_>, _i: In) -> R<V> {
 
 const GST_DOC_KINDS: [&str; 6] = ["tax_invoice", "credit_note", "packing_slip", "order_confirmation", "receipt_voucher", "refund_voucher"];
 
-async fn gst_required(ctx: &Ctx<'_>) -> R<()> {
+pub(super) async fn gst_required(ctx: &Ctx<'_>) -> R<()> {
     if !app_entry(ctx, "gst-invoices").await?.0 {
         return Err(precondition("Install the GST invoices app first"));
     }

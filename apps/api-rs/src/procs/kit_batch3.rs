@@ -123,7 +123,7 @@ async fn app_state(ctx: &Ctx<'_>, app: &str) -> R<(bool, Option<Value>)> {
 
 /// An app's settings as its parser gives them (`Schema.safeParse(raw ?? {})`, defaults when
 /// invalid), after its install check.
-async fn app_settings(ctx: &Ctx<'_>, app: &str, refuse: &'static str, prog: &Value) -> R<Value> {
+pub(super) async fn app_settings(ctx: &Ctx<'_>, app: &str, refuse: &'static str, prog: &Value) -> R<Value> {
     let (installed, raw) = app_state(ctx, app).await?;
     if !installed {
         return Err(Out::Err(crate::rpc::RpcError::new("PRECONDITION_FAILED", 412, refuse)));

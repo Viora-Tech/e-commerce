@@ -196,6 +196,7 @@ const results: Result[] = []
 const nowish = (v: unknown) => typeof v === 'string' && Math.abs(Date.parse(v) - Date.now()) < 60_000
 const sweepClock = new Map<string, (j: unknown) => unknown>([
   ['seo.health', (j) => (j && typeof j === 'object' && nowish((j as { checkedAt?: unknown }).checkedAt) ? { ...j, checkedAt: '<now>' } : j)],
+  ['store.health', (j) => (j && typeof j === 'object' && nowish((j as { checkedAt?: unknown }).checkedAt) ? { ...j, checkedAt: '<now>' } : j)],
   [
     'gstInvoices.queue.list',
     (j) => {
@@ -3538,6 +3539,86 @@ extraSections.sweep = async (who, storeId, people) => {
         for (const a of props) await owner`update ai_action set status = ${a.status}, updated_at = (${a.u}::text)::timestamptz where id = ${a.id}`
         for (const a of acts) await owner`update ai_action set created_at = (${a.t}::text)::timestamptz where id = ${a.id}`
       }
+    }
+    {
+      // Bulk round 26 Dec (6) (kit_batch9): Pixels installed with pixels, log and day rows;
+      // back-in-stock signups; bug reports; two markets; two overlapping zones with no rates;
+      // a waiting approval; runs on the legacy Growth automation. All taken out again.
+      const del: [string, string[]][] = []
+      const keep = (table: string, rows: { id: string }[]) => del.push([table, rows.map((r) => r.id)])
+      cleanup.push(async () => {
+        for (const [t, ids] of [...del].reverse()) if (ids.length) await owner`delete from ${owner(t)} where id in ${owner(ids)}`
+      })
+      const [sa] = await owner`select apps::text as a from store where id = ${storeId}`
+      cleanup.push(() => owner`update store set apps = (${sa?.a ?? null}::text)::jsonb where id = ${storeId}`)
+      await owner`update store set apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}', (select coalesce(jsonb_agg(x order by o), '[]'::jsonb) from (select x, min(o) o from jsonb_array_elements_text(coalesce(apps->'installed', '[]'::jsonb) || '["pixels","cod-rto","back-in-stock","gst-invoices"]'::jsonb) with ordinality t(x, o) group by x) u)) where id = ${storeId}`
+      const pxs = await owner`insert into pixel_connection (id, store_id, pixel_id, name, token_enc, token_hint, test_event_code, events, purchase_trigger, created_at) values
+        (gen_random_uuid(), ${storeId}, '123456789012', 'Main pixel', 'enc:parity', '…rity', null, '{PageView,Purchase}', 'paid', '2026-12-01T10:00:00Z'),
+        (gen_random_uuid(), ${storeId}, '210987654321', 'Second', null, null, 'TEST77', '{PageView}', 'placed', '2026-12-02T10:00:00Z') returning id`
+      keep('pixel_connection', pxs as unknown as { id: string }[])
+      const c1 = pxs[0]?.id as string
+      const hr = (h: number) => new Date(Date.now() - h * 3_600_000)
+      const logs = await owner`insert into pixel_event_log (id, store_id, connection_id, event_id, event_name, origin, status, skip_reason, error, http_status, attempts, value_paise, created_at) values
+        (gen_random_uuid(), ${storeId}, ${c1}, 'pe1', 'Purchase', 'order', 'skipped', null, 'replacement', null, 0, 129900, ${hr(1)}),
+        (gen_random_uuid(), ${storeId}, ${c1}, 'pe2', 'PageView', 'storefront', 'sent', null, null, 200, 1, null, ${hr(2)}),
+        (gen_random_uuid(), ${storeId}, ${c1}, 'pe3', 'Purchase', 'order', 'failed', null, 'Boom', 400, 3, 5000, ${hr(3)}),
+        (gen_random_uuid(), ${storeId}, ${c1}, 'pe4', 'AddToCart', 'storefront', 'skipped', 'no_consent', null, null, 0, null, ${hr(4)}) returning id`
+      keep('pixel_event_log', logs as unknown as { id: string }[])
+      const dayAgo = (d: number) => new Date(Date.now() + 330 * 60_000 - d * 86_400_000).toISOString().slice(0, 10)
+      await owner`insert into pixel_event_day (store_id, connection_id, day, event_name, origin, sent, failed, skipped) values
+        (${storeId}, ${c1}, ${dayAgo(1)}, 'Purchase', 'order', 3, 1, 0), (${storeId}, ${c1}, ${dayAgo(2)}, 'PageView', 'storefront', 10, 0, 2), (${storeId}, ${c1}, ${dayAgo(20)}, 'PageView', 'storefront', 99, 0, 0)`
+      cleanup.push(() => owner`delete from pixel_event_day where connection_id = ${c1}`)
+      seeded.set('pixels.get:id', pxs.map((x) => x.id as string))
+      seeded.set('pixels.log.get:id', logs.map((x) => x.id as string))
+      sweepMore.set('pixels.log.list', [['skipped', { status: 'skipped' }], ['purchase', { eventName: 'Purchase' }], ['order', { origin: 'order' }], ['connection', { connectionId: c1 }], ['from', { from: hr(2.5).toISOString() }], ['to', { to: hr(1.5).toISOString() }], ['date only', { from: '2026-12-01' }], ['page 2', { limit: 1, offset: 1 }], ['offset past', { offset: 50 }], ['number date (hands back)', { from: 5 }]])
+      // Back in stock signups.
+      const [bv] = await owner`select v.id, v.product_id from variant v order by v.id limit 1`
+      if (bv) {
+        keep('back_in_stock_signup', await owner`insert into back_in_stock_signup (id, store_id, variant_id, product_id, email, phone, status, unsubscribe_token, created_at) values
+          (gen_random_uuid(), ${storeId}, ${bv.id}, ${bv.product_id}, 'asha@example.com', null, 'confirmed', 'parity-u1', '2026-12-01T10:00:00Z'),
+          (gen_random_uuid(), ${storeId}, ${bv.id}, ${bv.product_id}, null, '+919876543210', 'pending_confirmation', 'parity-u2', '2026-12-02T10:00:00Z'),
+          (gen_random_uuid(), ${storeId}, ${bv.id}, ${bv.product_id}, '', '1234', 'notified', 'parity-u3', '2026-12-03T10:00:00Z') returning id`)
+        sweepMore.set('backInStock.signups.list', [['confirmed', { status: 'confirmed' }], ['variant', { variantId: bv.id }], ['unknown variant', { variantId: '00000000-0000-4000-8000-000000000000' }]])
+      }
+      // Bug reports: the owner's (one changed since they looked) and another member's.
+      const [ow] = await owner`select m.user_id from member m join store s on s.organization_id = m.organization_id where s.id = ${storeId} and m.role = 'owner' limit 1`
+      keep('bug_report', await owner`insert into bug_report (id, store_id, reporter_user_id, reporter_email, reporter_name, title, description, page, status, staff_reply, staff_reply_at, github_issue_number, status_changed_at, created_at, reporter_seen_at) values
+        (gen_random_uuid(), ${storeId}, ${ow?.user_id ?? 'nobody'}, 'owner@example.com', 'Owner', 'Button broken', 'It does nothing', '/orders', 'fixed', 'Fixed now', '2026-12-05T10:00:00Z', 1234, '2026-12-05T10:00:00Z', '2026-12-01T10:00:00Z', '2026-12-02T10:00:00Z'),
+        (gen_random_uuid(), ${storeId}, ${ow?.user_id ?? 'nobody'}, 'owner@example.com', 'Owner', 'Slow page', '', '/products', 'received', null, null, null, '2026-12-03T10:00:00Z', '2026-12-03T10:00:00Z', null),
+        (gen_random_uuid(), ${storeId}, 'usr_parity_other', 'other@example.com', 'Other', 'Typo', '', '/', 'received', null, null, null, '2026-12-04T10:00:00Z', '2026-12-04T10:00:00Z', null) returning id`)
+      sweepMore.set('bugReports.list', [['store', { scope: 'store' }], ['mine', { scope: 'mine' }]])
+      // Two markets with countries (one the zone covers, others not).
+      const mks = await owner`insert into market (id, store_id, handle, name, currency, created_at) values
+        (gen_random_uuid(), ${storeId}, 'parity-west', 'Parity West', 'USD', '2026-12-01T10:00:00Z'),
+        (gen_random_uuid(), ${storeId}, 'parity-home', 'Parity Home', 'INR', '2026-12-02T10:00:00Z') returning id`
+      keep('market', mks as unknown as { id: string }[])
+      keep('market_region', await owner`insert into market_region (id, store_id, market_id, country_code) values
+        (gen_random_uuid(), ${storeId}, ${mks[0]?.id}, 'ZA'), (gen_random_uuid(), ${storeId}, ${mks[0]?.id}, 'IS'),
+        (gen_random_uuid(), ${storeId}, ${mks[1]?.id}, 'NP'), (gen_random_uuid(), ${storeId}, ${mks[1]?.id}, 'BT') returning id`)
+      // Two zones covering the same states, with no rates (zone_no_rates, zones_overlap).
+      keep('shipping_zone', await owner`insert into shipping_zone (id, store_id, name, state_codes, country_codes, position) values
+        (gen_random_uuid(), ${storeId}, 'Parity South', '{KA,KL,TN,AP}', '{IN}', 90), (gen_random_uuid(), ${storeId}, 'Parity South', '{ap,tn,kl,ka}', '{IN}', 91) returning id`)
+      // One request waiting for the owner's approval.
+      keep('ai_action', await owner`insert into ai_action (id, store_id, user_id, tool, input, preview, summary, status, permission, needs_approver, source, expires_at) values
+        (gen_random_uuid(), ${storeId}, 'usr_parity_other', 'orders.addNote', ${owner.json({ raw: { note: 'n', b: [1, { d: 1, c: 2 }] } })}, ${owner.json({})}, 'Parity', 'proposed', 'orders.write', true, 'admin', ${hr(-5)}) returning id`)
+      // Runs on the legacy Growth automation from block (5).
+      const [ma] = await owner`select id from marketing_automation order by created_at desc limit 1`
+      if (ma) {
+        keep('marketing_automation_run', await owner`insert into marketing_automation_run (id, store_id, automation_id, trigger_key, email, status, started_at) values
+          (gen_random_uuid(), ${storeId}, ${ma.id}, 'parity-1', 'a@example.com', 'active', '2026-12-01T10:00:00Z'),
+          (gen_random_uuid(), ${storeId}, ${ma.id}, 'parity-2', 'b@example.com', 'converted', '2026-12-02T10:00:00Z') returning id`)
+        seeded.set('marketing.automations.get:id', [ma.id as string])
+      }
+      const scOrders = await owner`select distinct order_id from store_credit_entry where kind = 'payment' and order_id is not null limit 2`
+      const anyOrder = await owner`select id from "order" where status <> 'draft' order by placed_at desc nulls last limit 2`
+      seeded.set('storeCredit.getOrderExpiry:orderId', [...scOrders.map((x) => x.order_id as string), ...anyOrder.map((x) => x.id as string)])
+      const invOrders = await owner`select distinct order_id from invoice where order_id is not null limit 3`
+      seeded.set('gstInvoices.forOrder:orderId', invOrders.map((x) => x.order_id as string))
+      const codOrders = await owner`select id from "order" where payment_method = 'cod' order by placed_at desc nulls last limit 2`
+      seeded.set('codRto.forOrder:orderId', [...codOrders.map((x) => x.id as string), ...anyOrder.map((x) => x.id as string)])
+      const cos2 = await owner`select id from company order by id limit 2`
+      seeded.set('companies.get:id', cos2.map((x) => x.id as string))
+      sweepMore.set('codRto.overview', [['7', { days: 7 }], ['90', { days: 90 }], ['15 (falls back)', { days: 15 }]])
     }
     {
       // Bulk round 25 Dec (kit_batch4): apps installed with settings, and rows for each read.

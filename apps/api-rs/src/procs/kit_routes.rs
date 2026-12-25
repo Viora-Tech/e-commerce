@@ -1,6 +1,6 @@
 //! The procedures ported with the kit (bulk rounds): their guards and dispatch, kept apart from
 //! the hand-written list in mod.rs. Each area's procedures sit together.
-use super::{content, kit_batch2 as b2, kit_batch3 as b3, kit_batch4 as b4, kit_batch5 as b5, kit_batch6 as b6, kit_batch7 as b7, kit_batch8 as b8, In, Out, Spec, R};
+use super::{content, kit_batch2 as b2, kit_batch3 as b3, kit_batch4 as b4, kit_batch5 as b5, kit_batch6 as b6, kit_batch7 as b7, kit_batch8 as b8, kit_batch9 as b9, In, Out, Spec, R};
 use crate::rpc::V;
 use crate::Ctx;
 
@@ -204,6 +204,22 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("salesChannels.readiness", read("online_store.read")),
     ("preorders.overview", read("products.read")),
     ("marketing.automations.list", read("marketing.read")),
+    ("storeCredit.getOrderExpiry", read("orders.read")),
+    ("store.health", read("settings.read")),
+    ("pixels.list", read("marketing.read")),
+    ("pixels.get", read("marketing.read")),
+    ("pixels.stats", read("marketing.read")),
+    ("pixels.log.list", read("marketing.read")),
+    ("pixels.log.get", read("marketing.read")),
+    ("codRto.forOrder", read("orders.read")),
+    ("codRto.overview", read("orders.read")),
+    ("companies.get", read("customers.read")),
+    ("backInStock.signups.list", read("settings.read")),
+    ("approvals.counts", Spec { required: None, any: &[], write: false }),
+    ("gstInvoices.forOrder", read("orders.read")),
+    ("bugReports.list", Spec { required: None, any: &[], write: false }),
+    ("markets.listShipping", read("settings.read")),
+    ("marketing.automations.get", read("marketing.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -394,6 +410,22 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "salesChannels.readiness" => b8::readiness(ctx, i).await,
         "preorders.overview" => b8::preorder_overview(ctx, i).await,
         "marketing.automations.list" => b8::growth_automations(ctx, i).await,
+        "storeCredit.getOrderExpiry" => b9::store_credit_order_expiry(ctx, i).await,
+        "store.health" => b9::store_health(ctx, i).await,
+        "pixels.list" => b9::pixels_list(ctx, i).await,
+        "pixels.get" => b9::pixels_get(ctx, i).await,
+        "pixels.stats" => b9::pixels_stats(ctx, i).await,
+        "pixels.log.list" => b9::pixels_log_list(ctx, i).await,
+        "pixels.log.get" => b9::pixels_log_get(ctx, i).await,
+        "codRto.forOrder" => b9::cod_rto_for_order(ctx, i).await,
+        "codRto.overview" => b9::cod_rto_overview(ctx, i).await,
+        "companies.get" => b9::company_get(ctx, i).await,
+        "backInStock.signups.list" => b9::back_in_stock_signups(ctx, i).await,
+        "approvals.counts" => b9::approvals_counts(ctx, i).await,
+        "gstInvoices.forOrder" => b9::gst_for_order(ctx, i).await,
+        "bugReports.list" => b9::bug_reports_list(ctx, i).await,
+        "markets.listShipping" => b9::markets_list_shipping(ctx, i).await,
+        "marketing.automations.get" => b9::marketing_automation_get(ctx, i).await,
         _ => return super::kit_routes_b::call(ctx, path, i).await,
     })
 }
