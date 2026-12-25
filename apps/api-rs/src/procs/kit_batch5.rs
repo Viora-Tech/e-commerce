@@ -398,35 +398,23 @@ enum Target {
     Other,
 }
 
-/// `linkTarget` without a full WHATWG URL parser: plain http(s) URLs are read here, any other
-/// http(s) shape hands back; strings that are not http(s) URLs are "other" either way.
+/// `linkTarget`: `new URL(raw)` is the url crate's WHATWG parser. Non-ASCII links (IDNA,
+/// percent-encoding of other scripts) are where two parsers can still drift: those hand back.
 fn link_target(url: &str, hosts: &HashSet<String>) -> Result<Target, Out> {
     let raw = js_trim(url);
     if raw.starts_with('/') && !raw.starts_with("//") {
         return Ok(Target::Internal(store_path(raw)));
     }
-    let lower = raw.to_ascii_lowercase();
-    if !(lower.starts_with("http:") || lower.starts_with("https:")) {
-        // Not a special scheme: either `new URL` throws, or the protocol is not http(s).
-        if raw.chars().any(|c| c.is_control()) || lower.starts_with("ws") || lower.starts_with("ftp") || lower.starts_with("file") {
-            return Err(hand_back("URL of another special scheme"));
-        }
+    if !raw.is_ascii() {
+        return Err(hand_back("non-ASCII link (URL parsers may differ)"));
+    }
+    let Ok(parsed) = url::Url::parse(raw) else { return Ok(Target::Other) };
+    if parsed.scheme() != "http" && parsed.scheme() != "https" {
         return Ok(Target::Other);
     }
-    let re = regex::Regex::new(r"^(?i:https?)://([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)(?::[0-9]{1,5})?(/[A-Za-z0-9/_~!$&'()*+,;=:@-]*)?(?:[?#][^\s]*)?$").expect("url");
-    let Some(c) = re.captures(raw) else {
-        return Err(hand_back("http(s) link the simple reader cannot be sure of"));
-    };
-    let host = c[1].to_lowercase();
-    if host.split('.').next_back().is_some_and(|l| l.chars().all(|x| x.is_ascii_digit() || x == 'x')) {
-        return Err(hand_back("numeric host (IPv4 rules)"));
-    }
+    let host = parsed.host_str().unwrap_or("").to_lowercase();
     let host = host.strip_prefix("www.").unwrap_or(&host).to_string();
-    let path = c.get(2).map(|m| m.as_str()).unwrap_or("/");
-    let path = if path.is_empty() { "/" } else { path };
-    if path.split('/').any(|seg| seg == "." || seg == "..") {
-        return Err(hand_back("dot segments in a link path"));
-    }
+    let path = parsed.path();
     if host.ends_with(".myshopify.com") {
         return Ok(Target::OldStore(format!("{host}{path}")));
     }

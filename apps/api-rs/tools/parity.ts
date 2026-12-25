@@ -3352,6 +3352,63 @@ extraSections.sweep = async (who, storeId, people) => {
       }
     }
     {
+      // Bulk round 26 Dec (3) (kit_batch6): a live theme for store.current (EMI carried from the
+      // cards switch, a logo URL for z.url()), a theme without its own packs, "My sections", a
+      // Shopify import run with problems, AI actions in each state and a default affiliate program.
+      const ths = await owner`select id, role, settings::text as s from theme order by id`
+      cleanup.push(async () => {
+        for (const t of ths) await owner`update theme set role = ${t.role}, settings = (${t.s}::text)::jsonb where id = ${t.id}`
+      })
+      if (ths.length >= 2) {
+        await owner`update theme set role = 'main', settings = jsonb_set(jsonb_set(settings - 'appEmbeds' || '{"appEmbeds":{}}'::jsonb, '{cards,showEmi}', 'true'::jsonb, true), '{brand,logo}', ${owner.json({ url: '  https://cdn.example.com/logo.png  ', alt: 'Logo' })}, true) where id = ${ths[0]?.id}`
+        await owner`update theme set settings = settings - 'themePacks' where id = ${ths[1]?.id}`
+        seeded.set('themes.packs:id', ths.map((t) => t.id as string)).set('themes.customSections.list:themeId', ths.map((t) => t.id as string))
+      }
+      const [pref] = await owner`select preferences::text as p from store where id = ${storeId}`
+      cleanup.push(() => owner`update store set preferences = (${pref?.p ?? null}::text)::jsonb where id = ${storeId}`)
+      const liquid = { type: 'LiquidSection', props: { id: 'l1', file: 'hero' } }
+      const sections = [
+        { id: 's1', name: 'Plain', block: { type: 'Hero', props: { id: 'h1' } }, createdAt: '2026-12-01T00:00:00.000Z' },
+        { id: 's2', name: 'Liquid, own theme', block: { type: 'Group', props: { id: 'g1', content: [liquid] } }, themeId: ths[0]?.id ?? null, createdAt: '2026-12-02T00:00:00.000Z' },
+        { id: 's3', name: 'Liquid, no theme', block: liquid, createdAt: '2026-12-03T00:00:00.000Z' },
+        { id: 's4', name: 'Liquid, other theme', block: liquid, themeId: '00000000-0000-4000-8000-000000000000' },
+        { id: 5, name: 'Bad id', block: liquid },
+        { id: 's6', name: 'Bad block', block: { type: 'Hero', props: [] } },
+      ]
+      await owner`update store set preferences = jsonb_set(coalesce(preferences, '{}'::jsonb), '{customSections}', ${owner.json(sections)}, true) where id = ${storeId}`
+      const [run] = await owner`insert into shopify_import_run (id, store_id, mode, resources) values (gen_random_uuid(), ${storeId}, 'api', '{products}'::text[]) returning id`
+      cleanup.push(() => owner`delete from shopify_import_run where id = ${run?.id}`)
+      const issue = (resource: string, message: string, kind: string | null, sourceId: string | null) => ({ id: crypto.randomUUID(), store_id: storeId, run_id: run?.id, resource, message, kind, source_id: sourceId })
+      const iss = await owner`insert into shopify_import_issue ${owner([
+        issue('products', 'Image 3 was not copied: timeout', 'media', 'p1'),
+        issue('products', 'Image 4 not copied', null, 'p1'),
+        issue('products', 'Image was not copied', null, 'p2'),
+        issue('customers', 'Permission Denied writing /data', null, null),
+        issue('products', 'EACCES: storage', 'file', 'p3'),
+        issue('orders', 'Shopify did not allow reading this (read_orders)', null, null),
+        issue('orders', '#1001 already belongs to an order placed in this store', null, 'o1'),
+        issue('files', 'Could not fetch file', 'file', 'f1'),
+        issue('products', 'Bad price', null, 'p4'),
+        issue('products', 'Bad price again', null, 'p4'),
+        issue('products', 'Note only', null, ''),
+        issue('pages', 'x'.repeat(298) + '😀 long', null, null),
+      ])} returning id`
+      cleanup.push(() => owner`delete from shopify_import_issue where id in ${owner(iss.map((x) => x.id))}`)
+      seeded.set('shopifyImport.issueGroups:runId', [run?.id as string])
+      const future = new Date(Date.now() + 86400000)
+      const past = new Date(Date.now() - 86400000)
+      const acts = await owner`insert into ai_action (id, store_id, user_id, tool, input, preview, summary, status, permission, needs_approver, source, expires_at, result, undo, error, executed_at) values
+        (gen_random_uuid(), ${storeId}, 'parity-nobody', 'orders.addNote', ${owner.json({ raw: { note: 'x' } })}, ${owner.json({ lines: ['a'] })}, 'Executed', 'executed', 'orders.write', false, 'admin', ${future}, ${owner.json({ message: 'Done', href: '/orders', by: 'a@b.c', confirmedAi: true, undoMessage: 'Undone' })}, ${owner.json({ k: 1 })}, null, ${past}),
+        (gen_random_uuid(), ${storeId}, 'parity-nobody', 'orders.addNote', ${owner.json({ raw: { note: 'y' } })}, ${owner.json({})}, 'Expired', 'proposed', null, true, 'mcp', ${past}, null, null, null, null),
+        (gen_random_uuid(), ${storeId}, 'parity-nobody', 'orders.addNote', ${owner.json({ raw: { note: 'z' } })}, ${owner.json({})}, 'Open', 'proposed', 'orders.write', false, 'admin', ${future}, null, null, null, null),
+        (gen_random_uuid(), ${storeId}, 'parity-nobody', 'products.update', ${owner.json({})}, ${owner.json([])}, 'Failed', 'failed', 'products.write', false, 'admin', ${future}, ${owner.json('text result')}, null, 'Boom', null)
+        returning id`
+      cleanup.push(() => owner`delete from ai_action where id in ${owner(acts.map((x) => x.id))}`)
+      seeded.set('ai.action:id', acts.map((x) => x.id as string))
+      const [dp] = await owner`insert into affiliate_program (id, store_id, name, slug, is_default, rules) values (gen_random_uuid(), ${storeId}, 'Default', 'parity-default', true, ${owner.json({ commission: { type: 'percent', bp: 500 } })}) returning id`
+      cleanup.push(() => owner`delete from affiliate_program where id = ${dp?.id}`)
+    }
+    {
       // Bulk round 25 Dec (kit_batch4): apps installed with settings, and rows for each read.
       const [sa] = await owner`select apps::text as a from store where id = ${storeId}`
       cleanup.push(() => owner`update store set apps = (${sa?.a ?? null}::text)::jsonb where id = ${storeId}`)

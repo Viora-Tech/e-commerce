@@ -132,6 +132,16 @@ pub fn parse(node: &Value, input: Option<&Value>) -> Z {
                     Value::String(o) if o == "trim" => cur = cur.trim_matches(js_space).to_string(),
                     Value::String(o) if o == "lower" => cur = cur.to_lowercase(),
                     Value::String(o) if o == "upper" => cur = cur.to_uppercase(),
+                    // z.url(): WHATWG `URL.canParse`; non-ASCII (IDNA) is where parsers drift: TS decides.
+                    Value::String(o) if o == "url" => {
+                        if !cur.is_ascii() {
+                            return Err(ZErr::Unsupported("url with non-ASCII".into()));
+                        }
+                        if url::Url::parse(&cur).is_err() {
+                            return Err(ZErr::Invalid);
+                        }
+                        cur.retain(|c| !matches!(c, '\t' | '\n' | '\r'));
+                    }
                     Value::Object(o) => {
                         let n = cur.encode_utf16().count() as u64;
                         if let Some(m) = o.get("min").and_then(Value::as_u64) {

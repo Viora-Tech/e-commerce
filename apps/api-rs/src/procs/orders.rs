@@ -402,7 +402,7 @@ const ORDER_ACTION_APPS: &str = include_str!("order_actions.json");
 /// actions the member may use; a courier's Create shipment needs its courier switched on.
 /// Every app with actions is a courier connection or a built-in-kind app with no setupState,
 /// so `connected` is "has credentials" (courier in shipping `enabled`) or "installed".
-async fn store_order_actions(ctx: &Ctx<'_>) -> R<V> {
+pub(super) async fn store_order_actions(ctx: &Ctx<'_>) -> R<V> {
     let row = ctx
         .tx
         .query_opt(

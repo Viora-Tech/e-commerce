@@ -309,7 +309,11 @@ function str(def: Record<string, unknown>): Node {
     } else if (d.check === 'min_length') (out.ops as unknown[]).push({ min: d.minimum })
     else if (d.check === 'max_length') (out.ops as unknown[]).push({ max: d.maximum })
     else if (d.check === 'length_equals') (out.ops as unknown[]).push({ min: d.length }, { max: d.length })
-    else if (d.check === 'string_format') {
+    else if (d.check === 'string_format' && d.format === 'url') {
+      // Plain z.url(): URL.canParse(trimmed), value = trimmed minus tabs/newlines (zod 4.6 $ZodURL).
+      if ('normalize' in d || 'hostname' in d || 'protocol' in d) return unsupported('string format url with options')
+      ;(out.ops as unknown[]).push('url')
+    } else if (d.check === 'string_format') {
       const p = d.pattern as RegExp | undefined
       if (!p || p.flags.replace('u', '') !== '') return unsupported(`string format ${String(d.format)}`)
       ;(out.ops as unknown[]).push({ re: p.source })

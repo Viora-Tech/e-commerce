@@ -569,7 +569,7 @@ pub async fn loyalty_referrals(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 /// The Affiliates app's `program(context)`: its settings (parsed like `parseAffiliateSettings`)
 /// after the install check.
-async fn affiliates_program(ctx: &Ctx<'_>) -> R<Value> {
+pub(super) async fn affiliates_program(ctx: &Ctx<'_>) -> R<Value> {
     app_settings(ctx, "affiliates", "Install the Affiliates app first", zprog!("affiliate_settings")).await
 }
 

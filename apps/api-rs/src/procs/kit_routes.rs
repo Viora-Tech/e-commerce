@@ -1,6 +1,6 @@
 //! The procedures ported with the kit (bulk rounds): their guards and dispatch, kept apart from
 //! the hand-written list in mod.rs. Each area's procedures sit together.
-use super::{content, kit_batch2 as b2, kit_batch3 as b3, kit_batch4 as b4, kit_batch5 as b5, In, Out, Spec, R};
+use super::{content, kit_batch2 as b2, kit_batch3 as b3, kit_batch4 as b4, kit_batch5 as b5, kit_batch6 as b6, In, Out, Spec, R};
 use crate::rpc::V;
 use crate::Ctx;
 
@@ -173,6 +173,13 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("seo.report", read("online_store.read")),
     ("gstInvoices.queue.list", read("orders.read")),
     ("automations.get", read("automations.read")),
+    ("store.current", read("settings.read")),
+    ("themes.packs", read("online_store.read")),
+    ("themes.customSections.list", read("online_store.read")),
+    ("shopifyImport.issueGroups", read("apps.manage")),
+    ("ai.action", read_any(&["discounts.write", "products.write", "orders.write"])),
+    ("affiliates.programs.list", read("marketing.read")),
+    ("apps.orderActions", read("orders.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -332,6 +339,13 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "seo.report" => b5::seo_report(ctx, i).await,
         "gstInvoices.queue.list" => b4::gst_queue(ctx, i).await,
         "automations.get" => b5::automation_get(ctx, i).await,
+        "store.current" => b6::store_current(ctx, i).await,
+        "themes.packs" => b6::theme_packs(ctx, i).await,
+        "themes.customSections.list" => b6::custom_sections_list(ctx, i).await,
+        "shopifyImport.issueGroups" => b6::shopify_issue_groups(ctx, i).await,
+        "ai.action" => b6::ai_action(ctx, i).await,
+        "affiliates.programs.list" => b6::affiliate_programs(ctx, i).await,
+        "apps.orderActions" => b6::order_actions(ctx, i).await,
         _ => return super::kit_routes_b::call(ctx, path, i).await,
     })
 }

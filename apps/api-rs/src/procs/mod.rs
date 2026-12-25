@@ -53,6 +53,7 @@ mod kit_batch_b;
 pub mod kit_routes_b;
 mod kit_batch4;
 mod kit_batch5;
+mod kit_batch6;
 pub mod zparse;
 mod kit_writes_a;
 pub mod kit_routes_writes;
