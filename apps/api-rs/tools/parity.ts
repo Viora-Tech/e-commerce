@@ -2977,6 +2977,8 @@ extraSections.tier1c = async (who, storeId, people) => {
  * counted as "handed back" otherwise.
  */
 extraSections.sweep = async (who, storeId, people) => {
+  /** Ids of seeded rows by input key (runId, productId, ...), tried before harvested ones. */
+  const seeded = new Map<string, string[]>()
   // Seed one row in tables the local copy has empty, so reads are compared on data, not only on [].
   // Every row is deleted again (cleanup runs in reverse: children first); store.apps is restored.
   if (process.env.SWEEP_SEED !== '0') {
@@ -2986,7 +2988,7 @@ extraSections.sweep = async (who, storeId, people) => {
     const oldApps = st?.apps ?? null
     // owner.json: a plain string parameter would be stored as a JSON string.
     cleanup.push(() => owner`update store set apps = ${oldApps === null ? null : owner.json(oldApps)} where id = ${storeId}`)
-    await owner`update store set apps = ${owner.json({ ...(apps ?? {}), installed: [...new Set([...(apps?.installed ?? []), 'reviews', 'inbox'])] })} where id = ${storeId}`
+    await owner`update store set apps = ${owner.json({ ...(apps ?? {}), installed: [...new Set([...(apps?.installed ?? []), 'reviews', 'inbox', 'forms', 'search', 'shopify-import'])] })} where id = ${storeId}`
     const [cat] = await owner`insert into catalog (id, store_id, name) values (gen_random_uuid(), ${storeId}, 'Parity catalog') returning id`
     cleanup.push(() => owner`delete from catalog where id = ${cat?.id}`)
     const [mk] = await owner`insert into market (id, store_id, name, currency, handle, catalog_id, enabled) values (gen_random_uuid(), ${storeId}, 'Parity market', 'INR', 'parity-market', ${cat?.id}, true) returning id`
@@ -3027,6 +3029,21 @@ extraSections.sweep = async (who, storeId, people) => {
     if (ts) cleanup.push(() => owner`update page set template_suffix = null where id = ${ts.id}`)
     const [rq] = await owner`insert into review_question (id, store_id, question, product_id, asker_name) values (gen_random_uuid(), ${storeId}, 'Does it fit?', ${prod?.id}, 'Parity Asker') returning id`
     cleanup.push(() => owner`delete from review_question where id = ${rq?.id}`)
+    const [conv] = await owner`insert into inbox_conversation (id, store_id, status, channel, contact_name, contact_email, unread_staff) values (gen_random_uuid(), ${storeId}, 'open', 'web', 'Parity Shopper', 'shopper@parity.test', 2) returning id`
+    cleanup.push(() => owner`delete from inbox_conversation where id = ${conv?.id}`)
+    const [irun] = await owner`insert into shopify_import_run (id, store_id, mode, resources) values (gen_random_uuid(), ${storeId}, 'csv', ${['products']}) returning id`
+    cleanup.push(() => owner`delete from shopify_import_run where id = ${irun?.id}`)
+    for (const [n, res] of [[1, 'products'], [2, 'customers'], [3, 'products']] as const) {
+      await owner`insert into shopify_import_issue (id, store_id, run_id, resource, message, row, ref) values (gen_random_uuid(), ${storeId}, ${irun?.id}, ${res}, ${`Parity issue ${n}`}, ${n}, ${`ref-${n}`})`
+    }
+    cleanup.push(() => owner`delete from shopify_import_issue where run_id = ${irun?.id}`)
+    seeded.set('runId', [irun?.id]).set('productId', [prod?.id]).set('customerId', cu?.id ? [cu.id] : [])
+    const [cm] = await owner`insert into contact_message (id, store_id, name, email, body, fields, path) values (gen_random_uuid(), ${storeId}, 'Parity Visitor', 'v@parity.test', 'Hello there', ${JSON.stringify({ order: '#1001', topic: 'Delivery', n: 5 })}, '/pages/contact') returning id`
+    cleanup.push(() => owner`delete from contact_message where id = ${cm?.id}`)
+    const [pr] = await owner`select preferences from store where id = ${storeId}`
+    const oldPrefs = pr?.preferences ?? null
+    cleanup.push(() => owner`update store set preferences = ${oldPrefs === null ? null : owner.json(oldPrefs)} where id = ${storeId}`)
+    await owner`update store set preferences = ${owner.json({ ...(oldPrefs ?? {}), searchSynonyms: [['Mouse Pad', 'mousepad', ' mouse  pad '], ['kb'], ['Glass\u00a0Pad', 'glasspad']] })} where id = ${storeId}`
     const [ar] = await owner`insert into article (id, store_id, blog_id, title, handle, tags, author) values (gen_random_uuid(), ${storeId}, ${bl?.id}, 'Parity post', 'parity-post', ${['parity', 'news']}, 'Parity Writer') returning id`
     cleanup.push(() => owner`delete from article where id = ${ar?.id}`)
   }
@@ -3073,7 +3090,7 @@ extraSections.sweep = async (who, storeId, people) => {
     const cases: [string, unknown][] = [['none', undefined], ['{}', {}]]
     const idsFor = (k: string) => {
       const area = areaOf(path)
-      const found = [...(ids.get(`${area}:${k}`) ?? []), ...(k !== 'id' ? [] : [...ids.entries()].filter(([x]) => x.startsWith(`${area}:`) && x.endsWith(':id')).flatMap(([, v]) => [...v]))]
+      const found = [...(seeded.get(k) ?? []), ...(ids.get(`${area}:${k}`) ?? []), ...(k !== 'id' ? [] : [...ids.entries()].filter(([x]) => x.startsWith(`${area}:`) && x.endsWith(':id')).flatMap(([, v]) => [...v]))]
       return [...new Set(found)].slice(0, 3)
     }
     for (const k of req) {

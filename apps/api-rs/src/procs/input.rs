@@ -15,7 +15,7 @@ fn is_uuid(s: &str) -> bool {
 }
 
 /// JS `String.prototype.trim` whitespace (close enough: Unicode White_Space + BOM).
-fn js_trim(s: &str) -> &str {
+pub fn js_trim(s: &str) -> &str {
     s.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
 }
 

@@ -56,6 +56,10 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("customerPrivacy.audit", read("customers.read")),
     ("reviews.list", read("products.read")),
     ("reviews.questions.list", read("products.read")),
+    ("inbox.counts", read("inbox.read")),
+    ("shopifyImport.issues", read("apps.manage")),
+    ("forms.submissions.list", read("customers.read")),
+    ("search.synonyms.get", read("online_store.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -105,6 +109,10 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "customerPrivacy.audit" => b2::privacy_audit(ctx, i).await,
         "reviews.list" => b2::reviews_list(ctx, i).await,
         "reviews.questions.list" => b2::review_questions(ctx, i).await,
+        "inbox.counts" => b2::inbox_counts(ctx, i).await,
+        "shopifyImport.issues" => b2::import_issues(ctx, i).await,
+        "forms.submissions.list" => b2::form_submissions(ctx, i).await,
+        "search.synonyms.get" => b2::search_synonyms(ctx, i).await,
         _ => return None,
     })
 }

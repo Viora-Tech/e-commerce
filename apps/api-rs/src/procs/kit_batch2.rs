@@ -680,3 +680,143 @@ pub async fn review_questions(ctx: &Ctx<'_>, i: In) -> R<V> {
     }
     Ok(V::obj().set("rows", V::A(rows.iter().map(kit::obj).collect())).set("total", total).set("counts", c.build()).set("unanswered", open).build())
 }
+
+/// `inbox.counts` (`inboxCounts`): one number per Inbox view, "mine" for the signed-in member.
+pub async fn inbox_counts(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    kit::require_app(ctx, "inbox", "Install the Inbox app first").await?;
+    let me = ctx.session.user_id.clone();
+    kit::one(
+        ctx,
+        r#"select count(*) filter (where "status" = 'open')::int as "open", count(*) filter (where "status" = 'open' and "needs_human")::int as "needs_person", count(*) filter (where "status" = 'open' and "assignee_user_id" = $1)::int as "mine", count(*) filter (where "status" = 'open' and "assignee_user_id" is null)::int as "unassigned", count(*) filter (where "status" = 'closed')::int as "closed", count(*) filter (where "status" in ('open', 'closed'))::int as "all", count(*) filter (where "status" = 'blocked')::int as "blocked", count(*) filter (where "status" = 'open' and "unread_staff" > 0)::int as "unread" from "inbox_conversation""#,
+        &[&me],
+    )
+    .await
+}
+
+const IMPORT_RESOURCES: &[&str] = &[
+    "products", "collections", "customers", "orders", "pages", "articles", "menus", "redirects", "files", "metaobjects", "metafields", "discounts", "gift_cards", "store_credit",
+];
+
+/// `shopifyImport.issues` (`listIssues`): one run's problems, a page at a time.
+pub async fn import_issues(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let run = id(&i.uuid("runId")?)?;
+    let page = i.opt_int("page", 1, 10_000)?.unwrap_or(1);
+    let per = i.opt_int("perPage", 1, 100)?.unwrap_or(50);
+    let resource = i.opt_enum("resource", IMPORT_RESOURCES)?;
+    kit::require_app(ctx, "shopify-import", "Install the Shopify importer first").await?;
+    let off = (page - 1) * per;
+    let (total, rows) = match resource {
+        Some(r) => (
+            kit::int(ctx, r#"select count(*)::int from "shopify_import_issue" where ("shopify_import_issue"."run_id" = $1 and "shopify_import_issue"."resource" = $2)"#, &[&run, &r]).await?,
+            // rust-api-ok: one page (perPage <= 100)
+            kit::rows(ctx, r#"select "id" as "id", "resource" as "resource", "row" as "row", "ref" as "ref", "message" as "message" from "shopify_import_issue" where ("shopify_import_issue"."run_id" = $1 and "shopify_import_issue"."resource" = $2) order by "shopify_import_issue"."row" asc, "shopify_import_issue"."created_at" asc, "shopify_import_issue"."id" asc limit $3 offset $4"#, &[&run, &r, &per, &off]).await?,
+        ),
+        None => (
+            kit::int(ctx, r#"select count(*)::int from "shopify_import_issue" where "shopify_import_issue"."run_id" = $1"#, &[&run]).await?,
+            // rust-api-ok: one page (perPage <= 100)
+            kit::rows(ctx, r#"select "id" as "id", "resource" as "resource", "row" as "row", "ref" as "ref", "message" as "message" from "shopify_import_issue" where "shopify_import_issue"."run_id" = $1 order by "shopify_import_issue"."row" asc, "shopify_import_issue"."created_at" asc, "shopify_import_issue"."id" asc limit $2 offset $3"#, &[&run, &per, &off]).await?,
+        ),
+    };
+    Ok(kit::page(rows, total))
+}
+
+/// `forms.submissions.list`: the latest 200 contact form messages, extra fields in the text.
+pub async fn form_submissions(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    kit::require_app(ctx, "forms", "Install the Forms app first").await?;
+    let rows = query_c(ctx, r#"select "id", "name", "email", "phone", "body", "fields", "path", "created_at" from "contact_message" order by "contact_message"."created_at" desc limit 200"#, &[]).await?;
+    let mut out = Vec::new();
+    for r in &rows {
+        let body: String = r.get("body");
+        let fields: String = r.get("fields");
+        let mut parts: Vec<String> = vec![];
+        if !body.is_empty() {
+            parts.push(body);
+        }
+        if let Ok(serde_json::Value::Object(o)) = serde_json::from_str::<serde_json::Value>(&fields) {
+            for (k, v) in o {
+                // JS lists integer-like keys first: hand back rather than reorder.
+                if !k.is_empty() && k.chars().all(|c| c.is_ascii_digit()) {
+                    return Err(crate::rpc::Out::Fallback("form field with a number key".into()));
+                }
+                if let serde_json::Value::String(s) = v {
+                    let line = format!("{k}: {s}");
+                    parts.push(line);
+                }
+            }
+        } else if serde_json::from_str::<serde_json::Value>(&fields).is_err() {
+            // JSON.parse and serde differ on edge cases (big numbers, lone surrogates): only plain failures are equal.
+            if !fields.trim().is_empty() && fields.trim_start().starts_with('{') {
+                return Err(crate::rpc::Out::Fallback("form fields TS may read differently".into()));
+            }
+        }
+        out.push(
+            V::obj()
+                .set("id", cell(r, 0))
+                .set("name", cell(r, 1))
+                .set("email", cell(r, 2))
+                .set("phone", cell(r, 3))
+                .set("text", parts.join("\n"))
+                .set("path", cell(r, 6))
+                .set("createdAt", cell(r, 7))
+                .build(),
+        );
+    }
+    Ok(V::A(out))
+}
+
+/// `search.synonyms.get` (`getSearchSynonyms` + `cleanSynonymGroups`).
+pub async fn search_synonyms(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    kit::require_app(ctx, "search", "Install the Search & discovery app first").await?;
+    let row = super::query_opt_c(ctx, r#"select "preferences" -> 'searchSynonyms' from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id]).await?;
+    let raw: Option<serde_json::Value> = row.and_then(|r| r.get(0));
+    let trim = super::input::js_trim;
+    let groups: Option<Vec<Vec<String>>> = match raw.unwrap_or(serde_json::json!([])) {
+        serde_json::Value::Array(gs) if gs.len() <= 200 => gs
+            .iter()
+            .map(|g| match g {
+                serde_json::Value::Array(ws) if ws.len() <= 20 => ws
+                    .iter()
+                    .map(|w| match w {
+                        serde_json::Value::String(s) => {
+                            let t = trim(s);
+                            let n = t.encode_utf16().count();
+                            (1..=60).contains(&n).then(|| t.to_string())
+                        }
+                        _ => None,
+                    })
+                    .collect::<Option<Vec<String>>>(),
+                _ => None,
+            })
+            .collect(),
+        _ => None,
+    };
+    let js_space = |c: char| c.is_whitespace() || c == '\u{feff}';
+    let mut out = Vec::new();
+    for g in groups.unwrap_or_default() {
+        let mut words: Vec<String> = Vec::new();
+        for w in g {
+            let lower = trim(&w).to_lowercase();
+            let mut norm = String::new();
+            let mut in_space = false;
+            for c in lower.chars() {
+                if js_space(c) {
+                    if !in_space {
+                        norm.push(' ');
+                    }
+                    in_space = true;
+                } else {
+                    norm.push(c);
+                    in_space = false;
+                }
+            }
+            if !norm.is_empty() && !words.contains(&norm) {
+                words.push(norm);
+            }
+        }
+        if words.len() >= 2 {
+            out.push(V::A(words.into_iter().map(V::S).collect()));
+        }
+    }
+    Ok(V::A(out))
+}
