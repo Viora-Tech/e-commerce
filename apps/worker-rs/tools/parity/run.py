@@ -585,6 +585,8 @@ ECB_OK = """<?xml version="1.0" encoding="UTF-8"?>
 ECB_FILES = {"ok": ECB_OK, "noinr": ECB_OK.replace("<Cube currency='INR' rate='88.7765'/>", "")}
 # Per-case setup run on both copies after they are made.
 CASE_SQL = {
+    "bug-report-sync": lambda: bug_fixtures(),
+    "bug-report-sync:notoken": lambda: bug_fixtures(),
     "shipping-tracker": lambda: shipping_fixtures(),
     "seo-weekly-email": lambda: seo_fixtures(),
     "automations-tick": lambda: automation_fixtures(),
@@ -1972,6 +1974,106 @@ def courier_answer(fake, method, path, body, headers):
     return 404, {}
 
 
+BR, BR2 = u("store-br"), u("store-br2")
+
+
+def bug_fixtures():
+    """Bug reports for `bug-report-sync`, by their fake GitHub issue (github_answer): received and
+    still open with a team reply (internal and outside comments skipped), labelled in progress,
+    closed with a fix not in main yet (fixed, owner told by email and WhatsApp), closed with the
+    fix in main (live), closed as not planned, labelled wontfix, a fixed report whose fix reached
+    main, a reopened one losing its close, a reply edited, a reply deleted, secrets scrubbed and a
+    long reply cut, issues answering 404 and 500, one synced 5 minutes ago (skipped), one with no
+    issue, a closed one already live (not polled), a reporter who left the store, a staff reporter
+    with bug alerts off, an issue answering 401 polled last (the run stops), a second store with
+    only a live report (not polled)."""
+    (token,) = encrypt(["wa-token-br"])
+    sql = [insert("store", [
+        {"id": BR, "slug": "wrs-br", "name": "WRS Bugs", "notifications": {"enabled": ["whatsapp"], "providers": {"whatsapp": {"phoneNumberId": "5550088", "accessToken": token, "useTextMessages": "true"}}}},
+        {"id": BR2, "slug": "wrs-br2", "name": "WRS Bugs Two"},
+    ])]
+    on = {"bugReports": {"email": True, "whatsapp": True}}
+    sql += member_rows(BR, [
+        ("br-owner", "owner", [], full_prefs(**on), "active", "owner@wrs-br.test", "+919822200000"),
+        ("br-staff", "staff", [], full_prefs(bugReports={"email": False, "whatsapp": False}), "active", "staff@wrs-br.test", None),
+        ("br-mail", "staff", [], {}, "active", "mail@wrs-br.test", "+919822200009"),
+    ])
+    sql += member_rows(BR2, [("br2-owner", "owner", [], {}, "active", "owner@wrs-br2.test", None)])
+    rows = []
+
+    def rep_(k, issue, status="received", store=BR, user="br-owner", created=600, **kw):
+        rows.append({"id": u("br-" + k), "store_id": store, "reporter_user_id": f"user-{user}", "reporter_email": f"{user}@wrs-br.test", "title": f"Bug {k}",
+                     "github_issue_number": issue, "status": status, "created_at": mins(created), "status_changed_at": mins(created), "updated_at": mins(created), **kw})
+    rep_("reply", 101, created=700)
+    rep_("progress", 102, user="br-mail")
+    rep_("fixed", 103, status="in_progress")
+    rep_("live", 104, user="br-mail")
+    rep_("notplanned", 105)
+    rep_("wontfix", 106, status="in_progress")
+    rep_("tomain", 107, status="fixed", fix_commit_sha="aaa107", closed_at=mins(300))
+    rep_("reopened", 108, status="fixed", fix_commit_sha="bbb108", closed_at=mins(300), synced_at=mins(30))
+    rep_("edited", 109, staff_reply="old words", staff_reply_at=mins(200), staff_reply_comment_id="9001")
+    rep_("deleted", 110, staff_reply="gone soon", staff_reply_at=mins(200), staff_reply_comment_id="9002")
+    rep_("secret", 111)
+    rep_("missing", 112)
+    rep_("down", 113)
+    rep_("recent", 114, synced_at=mins(5))
+    rep_("noissue", None)
+    rep_("done", 115, status="live")
+    rep_("left", 116, user="br-gone")
+    rep_("staffoff", 117, user="br-staff")
+    # Polled last (synced longest ago after the never-synced ones): GitHub answers 401, the run stops.
+    rep_("stop", 118, synced_at=mins(20))
+    rep_("other-store", 101, status="live", store=BR2, user="br2-owner")
+    sql.append(insert("bug_report", rows))
+    return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
+
+
+def github_answer(path):
+    """Fake GitHub (repos wrs-org/issues and wrs-org/code) for `bug-report-sync`."""
+    import re as re_
+    m = re_.match(r"^/github/repos/wrs-org/issues/issues/(\d+)(/comments|/events)?(\?.*)?$", path)
+    if not m:
+        c = re_.match(r"^/github/repos/wrs-org/code/compare/([^.]+)\.\.\.main$", path)
+        if c:
+            return 200, {"status": {"ccc103": "behind", "ddd104": "ahead", "aaa107": "identical"}.get(c.group(1), "diverged")}
+        return 404, {"message": "Not Found"}
+    n, sub = int(m.group(1)), m.group(2)
+    if n == 112:
+        return 404, {"message": "Not Found"}
+    if n == 113:
+        return 500, {"message": "busy"}
+    if n == 118:
+        return 401, {"message": "Bad credentials"}
+    closed = {103: ("closed", "completed", "2026-12-20T10:00:00Z"), 104: ("closed", "completed", None), 105: ("closed", "not_planned", "2026-12-21T09:30:00Z"), 107: ("closed", "completed", "2026-12-19T08:00:00Z")}
+    labels = {102: [{"name": "In-Progress"}, "bug"], 106: [{"name": "wontfix"}], 108: [{"name": "in-progress"}], 101: [{"name": "bug"}, {}]}
+    if sub == "/events":
+        commits = {103: "ccc103", 104: "ddd104"}
+        ev = [{"event": "labeled"}, {"event": "closed", "commit_id": None}]
+        if n in commits:
+            ev.append({"event": "closed", "commit_id": commits[n]})
+        return 200, ev
+    if sub == "/comments":
+        long_ = "Thanks for the report. " * 200
+        c = {
+            101: [{"id": 5001, "body": "First look", "author_association": "OWNER", "created_at": "2026-12-20T08:00:00Z", "updated_at": "x"},
+                  {"id": 5002, "body": "internal: ask the courier", "author_association": "MEMBER", "created_at": "2026-12-21T08:00:00Z", "updated_at": "x"},
+                  {"id": 5003, "body": "Me too", "author_association": "NONE", "created_at": "2026-12-22T08:00:00Z", "updated_at": "x"},
+                  {"id": 5004, "body": "  Found it, fixing today.  ", "author_association": "COLLABORATOR", "created_at": "2026-12-21T09:00:00Z", "updated_at": "x"}],
+            109: [{"id": 9001, "body": "new words", "author_association": "OWNER", "created_at": "2026-12-20T08:00:00Z", "updated_at": "x"}],
+            111: [{"id": 7001, "body": "Use token=ghp_abcdefghijklmnopqrstuvwxyz1234 and code 123456. " + long_, "author_association": "MEMBER", "created_at": "2026-12-22T10:00:00Z", "updated_at": "x"},
+                  {"id": 7000, "body": None, "author_association": "OWNER", "created_at": "2026-12-23T10:00:00Z", "updated_at": "x"}],
+        }
+        return 200, c.get(n, [])
+    state, reason, closed_at = closed.get(n, ("open", None, None))
+    out = {"number": n, "state": state, "labels": labels.get(n, [])}
+    if reason:
+        out["state_reason"] = reason
+    if closed_at:
+        out["closed_at"] = closed_at
+    return 200, out
+
+
 class Fake:
     """A fake HTTP server that records each request (method, path with query, content type, body)."""
 
@@ -2085,6 +2187,8 @@ class Fake:
                         "gone": {"DkimAttributes": {"Status": "PENDING", "Tokens": tokens}, "Tags": ours},
                     }
                     return fake.reply(self, 200, states.get(label, {"VerificationStatus": "FAILED"}))
+                if self.path.startswith("/github/"):
+                    return fake.reply(self, *github_answer(self.path))
                 status, ctype, data = 404, "text/plain", b"not found"
                 if self.path.startswith("/ecb/"):
                     # Fake ECB daily file, by variant: ok, noinr, html, down (503).
@@ -2658,7 +2762,7 @@ RESTOCK = {
     "restock:r5": (S8, u("bis-v-8")),
 }
 OUTGOING |= set(RESTOCK)
-OUTGOING |= {"shopify-token-sweep", "sender-email-verify", "fx-rates", "fx-rates:again", "fx-rates:noinr", "fx-rates:html", "fx-rates:down"}
+OUTGOING |= {"bug-report-sync", "shopify-token-sweep", "sender-email-verify", "fx-rates", "fx-rates:again", "fx-rates:noinr", "fx-rates:html", "fx-rates:down"}
 RESTOCK_TABLES = [
     ("back_in_stock_signup", "select id, status, notified_at, updated_at from back_in_stock_signup order by id"),
     ("back_in_stock_usage", "select store_id, period, channel, sent, updated_at from back_in_stock_usage order by store_id, period, channel"),
@@ -2723,6 +2827,8 @@ TABLES = {
     ],
     **{k: [NOTIFICATION_ROWS, ("store_member", "select store_id, user_id, notification_prefs from store_member order by store_id, user_id")] for k in MEMBER_NOW},
     "inbox-chat-emails": [NOTIFICATION_ROWS, ("inbox_conversation", "select id, shopper_emailed_at, unanswered_alerted_at from inbox_conversation order by id")],
+    "bug-report-sync": [("bug_report", "select id, status, staff_reply, staff_reply_at, staff_reply_comment_id, fix_commit_sha, closed_at, live_at, status_changed_at, synced_at, updated_at from bug_report order by id"), NOTIFICATION_ROWS],
+    "bug-report-sync:notoken": [("bug_report", "select id, status, synced_at from bug_report order by id")],
     "whatsapp-app-sync": [("platform_account", "select store_id, detail, updated_at from platform_account order by store_id")],
     "whatsapp-app-sync:nosecret": [("platform_account", "select store_id, detail, updated_at from platform_account order by store_id")],
     "shipping-tracker": [
@@ -2905,6 +3011,18 @@ def main():
             kind = sweep.split("-")[1]
             env["WRS_CASE"] = json.dumps(AQ_STEP_JOBS if kind == "step" else AQ_TRIGGER_JOBS)
             rs_cmd = [exe, "automation-jobs", kind]
+        for k in ("GITHUB_ISSUES_TOKEN", "GITHUB_API_URL", "GITHUB_ISSUES_REPO", "GITHUB_CODE_REPO"):
+            env.pop(k, None)
+        if sweep.startswith("bug-report-sync"):
+            # Only the fake GitHub: a made-up token, the API address swapped on both sides.
+            env["WRS_NOW"] = LIVE_NOW_ISO
+            env["GITHUB_API_URL"] = f"{fake.base}/github"
+            env["GITHUB_ISSUES_REPO"] = "wrs-org/issues"
+            env["GITHUB_CODE_REPO"] = "wrs-org/code"
+            if not sweep.endswith(":notoken"):
+                env["GITHUB_ISSUES_TOKEN"] = "wrs-gh-token"
+            ts_name = "bug-report-sync"
+            rs_cmd = [exe, "once", "bug-report-sync"]
         if sweep.startswith("whatsapp-app-sync"):
             env["WRS_NOW"] = LIVE_NOW_ISO
             if not sweep.endswith(":nosecret"):

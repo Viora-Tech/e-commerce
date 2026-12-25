@@ -105,6 +105,13 @@ impl Renderer {
         Ok(EmailBody { subject: s("subject"), html: s("html"), text: s("text") })
     }
 
+    /// The email as a platform channel renders it (`SesChannel.send`): no store brand or design.
+    pub async fn email_plain(&self, template: &str, data: &Json) -> anyhow::Result<EmailBody> {
+        let out = self.call(json!({ "op": "emailPlain", "template": template, "data": data })).await?;
+        let s = |k: &str| out.get(k).and_then(Json::as_str).unwrap_or("").to_string();
+        Ok(EmailBody { subject: s("subject"), html: s("html"), text: s("text") })
+    }
+
     /// TS walks an automation run from the node it stands on (`advanceRun` with the worker's
     /// engine deps): the nodes walked and where the run was parked (status, due time in ms).
     /// Up to 60 nodes, each maybe an outside call, so it gets far longer than a render.

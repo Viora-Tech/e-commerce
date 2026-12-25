@@ -99,6 +99,8 @@ rollouts-tick, return / claim / refund / shipping-update / COD-confirm order mes
    render step's `emailExtras`. Parity runs bun with `--no-env-file` (`RENDER_ARGS` for the
    render step) so the repo's .env never reaches a test.
 4. loyalty-points (the v2 engine, 3-4k lines of TS).
+   Done 25 Dec: bug-report-sync (fake GitHub in parity). Held on the owner's word: refund-sync,
+   preorder-balance, payment-fees, courier-charges, unpaid-order-expiry (money jobs).
 5. Class C polls (payment-fees, courier-charges, refund-sync, shipping-tracker) against
    fake gateways. fx-rates, whatsapp-app-sync and shipping-tracker (all 12 tracked couriers +
    applyTracking) are done (25 Dec). Left in shipping-tracker: a replacement paid with store credit.

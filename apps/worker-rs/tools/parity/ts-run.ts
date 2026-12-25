@@ -341,6 +341,45 @@ async function memberCase(kind: 'daily' | 'reports' | 'inbox' | 'seo') {
   return { stores: storeIds.length, sent }
 }
 
+/**
+ * `createBugReportSync(...).run` (apps/worker/src/bug-report-sync.ts): GitHub on the fake server
+ * (fetch seam, a made-up token), the reporter's email on the fake SES platform account, WhatsApp
+ * through the store's channels on the fake Graph, the clock at WRS_NOW.
+ */
+async function bugReportSyncCase() {
+  const token = process.env.GITHUB_ISSUES_TOKEN
+  if (!token) return { skipped: 1 }
+  const fake = process.env.FAKE_HTTP_BASE
+  if (!fake?.startsWith('http://127.0.0.1:')) throw new Error('fake servers only')
+  const now = new Date(process.env.WRS_NOW ?? '')
+  if (Number.isNaN(now.getTime())) throw new Error('WRS_NOW needed')
+  const { bugReportSyncDeps, pollBugReports } = await import('../../../../packages/core/src/bug-reports/github-sync.ts')
+  const { storeNotificationChannels } = await import('../../../../packages/core/src/sender-email/channels.ts')
+  const { builtInNotificationRegistry } = await import('../../../../packages/core/src/notifications/settings.ts')
+  const platform = await fakePlatform()
+  const registry = await fakeChannelRegistry(builtInNotificationRegistry())
+  const settingsSecret = process.env.SETTINGS_SECRET ?? ''
+  const github = 'https://api.github.com/'
+  const fetchImpl = ((url: string, init?: RequestInit) => {
+    if (!url.startsWith(github)) throw new Error(`unexpected address ${url}`)
+    return fetch(`${fake}/github/${url.slice(github.length)}`, init)
+  }) as typeof fetch
+  const deps = bugReportSyncDeps({
+    token,
+    repo: process.env.GITHUB_ISSUES_REPO ?? '',
+    codeRepo: process.env.GITHUB_CODE_REPO,
+    adminUrl: process.env.ADMIN_URL,
+    storeChannels: async (tx, storeId) => storeNotificationChannels(tx, storeId, { registry, settingsSecret, platform }),
+    fetch: fetchImpl,
+  })
+  if (!deps.github || !deps.notify) throw new Error('bug report deps missing')
+  return pollBugReports(
+    db,
+    { ...deps, github: deps.github, notify: { ...deps.notify, platform }, now: () => now },
+    { budget: 40, minAgeMs: 10 * 60_000 },
+  )
+}
+
 /** `createWhatsappAppSync(...).run` with Graph on the fake server and the clock at WRS_NOW. */
 async function whatsappSyncCase() {
   const appSecret = process.env.META_APP_SECRET
@@ -483,6 +522,7 @@ const sweeps: Record<string, () => Promise<unknown>> = {
   'automations-step': () => automationJobs('step'),
   'automations-trigger': () => automationJobs('trigger'),
   'whatsapp-app-sync': whatsappSyncCase,
+  'bug-report-sync': bugReportSyncCase,
   'whatsapp-app-sync:nosecret': whatsappSyncCase,
   'outbox-relay': async () => {
     // The relay worker's processor (apps/worker/src/outbox-relay.ts) with every queue under the

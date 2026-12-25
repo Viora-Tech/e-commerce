@@ -213,6 +213,11 @@ async function answer(req: Request): Promise<Record<string, unknown>> {
     return { ok: true, show: p.enabled && p.showLink !== false }
   }
   if (!req.template || !req.data) throw new Error('template and data are required')
+  // A platform channel's own send (`SesChannel.send`): the template as is, no store brand or design.
+  if (req.op === 'emailPlain') {
+    const body = await renderEmail(req.template, req.data)
+    return { ok: true, subject: body.subject, html: body.html, text: body.text }
+  }
   if (req.op === 'email') {
     if (!req.storeId) throw new Error('storeId is required')
     const body = await email(req.storeId, req.template, req.data)
