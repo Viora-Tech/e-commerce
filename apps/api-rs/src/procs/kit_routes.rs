@@ -102,6 +102,9 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("suppliers.facets", read("inventory.read")),
     ("suppliers.get", read("inventory.read")),
     ("inboundShipments.get", read("inventory.read")),
+    ("returns.rtoSummary", read("orders.read")),
+    ("serials.totals", read("inventory.read")),
+    ("policies.list", read("settings.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -196,6 +199,9 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "suppliers.facets" => b3::supplier_facets(ctx, i).await,
         "suppliers.get" => b3::supplier_get(ctx, i).await,
         "inboundShipments.get" => b3::inbound_shipment_get(ctx, i).await,
+        "returns.rtoSummary" => b3::rto_summary(ctx, i).await,
+        "serials.totals" => b3::serial_totals(ctx, i).await,
+        "policies.list" => b3::policies_list(ctx, i).await,
         _ => return None,
     })
 }

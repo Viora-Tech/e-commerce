@@ -1090,3 +1090,85 @@ pub async fn inbound_shipment_get(ctx: &Ctx<'_>, i: In) -> R<V> {
     super::put(&mut f, "orders", V::A(orders.iter().map(kit::obj).collect()));
     Ok(V::O(f))
 }
+
+/// `returns.rtoSummary` (`rtoSummary`): RTOs in the window, their value and the rate per shipment.
+pub async fn rto_summary(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let days = i.opt_int("sinceDays", 1, 365)?.unwrap_or(30);
+    let since = chrono::Utc::now() - chrono::Duration::days(days);
+    let sid = ctx.scope.member.store_id;
+    let rto = query_c(ctx, r#"select count(*)::int8, coalesce(sum("order"."total_paise"), 0)::int, coalesce(sum("return_request"."courier_cost_paise"), 0)::int, count(*) filter (where "return_request"."courier_cost_paise" is null)::int from "return_request" inner join "order" on "order"."id" = "return_request"."order_id" where ("return_request"."store_id" = $1 and "return_request"."kind" = 'rto' and "return_request"."requested_at" >= $2)"#, &[&sid, &since]).await?;
+    let shipped: i64 = query_c(ctx, r#"select count(*)::int8 from "shipment" where ("shipment"."store_id" = $1 and "shipment"."created_at" >= $2)"#, &[&sid, &since]).await?.first().map(|r| r.get(0)).unwrap_or(0);
+    let open: i64 = query_c(ctx, r#"select count(*)::int8 from "return_request" where ("return_request"."store_id" = $1 and "return_request"."kind" = 'rto' and "return_request"."status" = 'received')"#, &[&sid]).await?.first().map(|r| r.get(0)).unwrap_or(0);
+    let r = rto.first();
+    let count: i64 = r.map(|r| r.get(0)).unwrap_or(0);
+    let g = |j: usize| r.map(|r| r.get::<_, i32>(j) as i64).unwrap_or(0);
+    let rate = if shipped > 0 { ((count as f64 / shipped as f64) * 1000.0 + 0.5).floor() / 10.0 } else { 0.0 };
+    Ok(V::obj()
+        .set("sinceDays", days)
+        .set("count", count)
+        .set("shipments", shipped)
+        .set("ratePercent", V::F(rate))
+        .set("goodsPaise", g(1))
+        .set("courierPaise", g(2))
+        .set("missingCost", g(3))
+        .set("open", open)
+        .build())
+}
+
+/// `serials.totals` (`serialTotals`): units by status and units missing from the shelf.
+pub async fn serial_totals(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let sid = ctx.scope.member.store_id;
+    let u = query_c(ctx, r#"select count(*) filter (where "serial_unit"."status" = 'in_stock')::int, count(*) filter (where "serial_unit"."status" = 'sold')::int, min("serial_unit"."sold_at") filter (where "serial_unit"."status" = 'sold'), count(*) filter (where "serial_unit"."status" = 'replaced')::int, count(*) filter (where "serial_unit"."status" = 'replaced' and exists (select 1 from brand_claim b where b.return_request_id = "serial_unit"."return_request_id" and b.status = 'waiting'))::int, count(*) filter (where "serial_unit"."status" = 'returned')::int, count(*) filter (where "serial_unit"."status" = 'written_off')::int from "serial_unit" where "serial_unit"."store_id" = $1"#, &[&sid]).await?;
+    // core `trackedSql` without its numbering column (unused by the totals).
+    let shelf = query_c(ctx, r#"select coalesce(sum(greatest(0, t.on_hand - t.in_stock)), 0)::int as missing, count(distinct t.product_id)::int as products from (select v.id as variant_id, p.id as product_id, greatest(0, coalesce((select sum(l.on_hand) from inventory_level l where l.variant_id = v.id), 0))::int as on_hand, (select count(*) from serial_unit u where u.variant_id = v.id and u.status = 'in_stock')::int as in_stock from variant v join product p on p.id = v.product_id where v.store_id = $1 and p.track_serials and not p.is_system_test and v.archived_at is null and not exists (select 1 from variant_component c where c.variant_id = v.id) and true) t"#, &[&sid]).await?;
+    let r = u.first();
+    let g = |j: usize| r.map(|r| r.get::<_, i32>(j) as i64).unwrap_or(0);
+    let since = r.map(|r| super::cell(r, 2)).unwrap_or(V::Null);
+    let s = shelf.first();
+    Ok(V::obj()
+        .set("inStock", g(0))
+        .set("withCustomers", g(1))
+        .set("soldSince", since)
+        .set("replaced", g(3))
+        .set("waitingForBrand", g(4))
+        .set("returned", g(5))
+        .set("writtenOff", g(6))
+        .set("missing", s.map(|s| s.get::<_, i32>(0) as i64).unwrap_or(0))
+        .set("trackedProducts", s.map(|s| s.get::<_, i32>(1) as i64).unwrap_or(0))
+        .build())
+}
+
+/// `policies.list`: the five policies (page or default title) and the policy settings.
+pub async fn policies_list(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    const TYPES: [(&str, &str); 5] = [
+        ("refund-policy", "Refund and returns policy"),
+        ("privacy-policy", "Privacy policy"),
+        ("terms-of-service", "Terms of service"),
+        ("shipping-policy", "Shipping policy"),
+        ("contact-information", "Contact information"),
+    ];
+    let handles: Vec<&str> = TYPES.iter().map(|t| t.0).collect();
+    // rust-api-ok: five handles at most
+    let rows = query_c(ctx, r#"select "id", "handle", "title", "body", "published_at", "updated_at" from "page" where ("page"."store_id" = $1 and "page"."handle" = any($2))"#, &[&ctx.scope.member.store_id, &handles]).await?;
+    let policies = TYPES
+        .iter()
+        .map(|(ty, title)| {
+            let row = rows.iter().find(|r| r.get::<_, String>(1) == *ty);
+            V::obj()
+                .set("type", *ty)
+                .set("title", row.map(|r| super::cell(r, 2)).unwrap_or(V::S(title.to_string())))
+                .set("pageId", row.map(|r| super::cell(r, 0)).unwrap_or(V::Null))
+                .set("published", row.is_some_and(|r| r.get::<_, Option<chrono::DateTime<chrono::Utc>>>(4).is_some()))
+                .set("body", row.map(|r| super::cell(r, 3)).unwrap_or(V::Null))
+                .set("updatedAt", row.map(|r| super::cell(r, 5)).unwrap_or(V::Null))
+                .build()
+        })
+        .collect();
+    if rows.iter().map(|r| r.get::<_, String>(1)).collect::<std::collections::HashSet<_>>().len() != rows.len() {
+        return Err(Out::Fallback("two pages share a policy handle".into()));
+    }
+    let raw = store_json(ctx, r#""preferences" -> 'policies'"#).await?.filter(|v| !v.is_null()).unwrap_or(json!({}));
+    let settings = parse_or(zprog!("policy_settings"), &raw, &json!({})).map_err(hand_back)?;
+    Ok(V::obj().set("policies", V::A(policies)).set("settings", V::J(settings)).build())
+}

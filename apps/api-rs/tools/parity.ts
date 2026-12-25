@@ -3085,7 +3085,7 @@ extraSections.sweep = async (who, storeId, people) => {
     const [pr] = await owner`select preferences from store where id = ${storeId}`
     const oldPrefs = pr?.preferences ?? null
     cleanup.push(() => owner`update store set preferences = ${oldPrefs === null ? null : owner.json(oldPrefs)} where id = ${storeId}`)
-    await owner`update store set preferences = ${owner.json({ ...(oldPrefs ?? {}), searchSynonyms: [['Mouse Pad', 'mousepad', ' mouse  pad '], ['kb'], ['Glass\u00a0Pad', 'glasspad']] })} where id = ${storeId}`
+    await owner`update store set preferences = ${owner.json({ ...(oldPrefs ?? {}), searchSynonyms: [['Mouse Pad', 'mousepad', ' mouse  pad '], ['kb'], ['Glass\u00a0Pad', 'glasspad']], policies: { legalName: '  Parity Pvt Ltd ', grievanceOfficer: { name: 'Asha', designation: 'Support' }, extra: 1 } })} where id = ${storeId}`
     // Primary market with two countries, a review summary, saved boxes and variants that use them.
     await owner`update market set is_primary = true where id = ${mk?.id}`
     cleanup.push(() => owner`delete from market_region where market_id = ${mk?.id}`)
@@ -3177,6 +3177,9 @@ extraSections.sweep = async (who, storeId, people) => {
     cleanup.push(() => owner`delete from purchase_order where number in (9901, 9902, 9903) and supplier_name in ('Parity Supply', 'Parity Local')`)
     cleanup.push(() => owner`delete from purchase_order_line where purchase_order_id in ${owner(pos.length ? pos.map((x) => x.id) : [storeId])}`)
     seeded.set('suppliers.get:id', sups.map((x) => x.id)).set('inboundShipments.get:id', [ish?.id])
+    // Policy pages (one published), and an RTO with a shipment in the window.
+    const pps = await owner`insert into page (id, store_id, handle, title, data, body, published_at) values (gen_random_uuid(), ${storeId}, 'refund-policy', 'Returns', '{}', '"Ten days"', now()), (gen_random_uuid(), ${storeId}, 'shipping-policy', 'Delivery', '{}', null, null) returning id`
+    cleanup.push(() => owner`delete from page where id in ${owner(pps.map((x) => x.id))}`)
     const [ar] = await owner`insert into article (id, store_id, blog_id, title, handle, tags, author) values (gen_random_uuid(), ${storeId}, ${bl?.id}, 'Parity post', 'parity-post', ${['parity', 'news']}, 'Parity Writer') returning id`
     cleanup.push(() => owner`delete from article where id = ${ar?.id}`)
   }
