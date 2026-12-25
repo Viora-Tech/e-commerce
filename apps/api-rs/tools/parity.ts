@@ -2976,7 +2976,41 @@ extraSections.tier1c = async (who, storeId, people) => {
  * other roles. A Rust hand-back passes when TS answers an error (its own validation) and is
  * counted as "handed back" otherwise.
  */
-extraSections.sweep = async (who, _storeId, people) => {
+extraSections.sweep = async (who, storeId, people) => {
+  // Seed one row in tables the local copy has empty, so reads are compared on data, not only on [].
+  // Every row is deleted again (cleanup runs in reverse: children first); store.apps is restored.
+  if (process.env.SWEEP_SEED !== '0') {
+    const [prod] = await owner`select id from product order by created_at limit 1`
+    const [st] = await owner`select apps from store where id = ${storeId}`
+    const apps = st?.apps as { installed?: string[] } | null
+    const oldApps = st?.apps ?? null
+    // owner.json: a plain string parameter would be stored as a JSON string.
+    cleanup.push(() => owner`update store set apps = ${oldApps === null ? null : owner.json(oldApps)} where id = ${storeId}`)
+    await owner`update store set apps = ${owner.json({ ...(apps ?? {}), installed: [...new Set([...(apps?.installed ?? []), 'reviews'])] })} where id = ${storeId}`
+    const [cat] = await owner`insert into catalog (id, store_id, name) values (gen_random_uuid(), ${storeId}, 'Parity catalog') returning id`
+    cleanup.push(() => owner`delete from catalog where id = ${cat?.id}`)
+    const [mk] = await owner`insert into market (id, store_id, name, currency, handle, catalog_id, enabled) values (gen_random_uuid(), ${storeId}, 'Parity market', 'INR', 'parity-market', ${cat?.id}, true) returning id`
+    cleanup.push(() => owner`delete from market where id = ${mk?.id}`)
+    const [dc] = await owner`insert into discount (id, store_id, title, method, code) values (gen_random_uuid(), ${storeId}, 'Parity 10% off', 'code', 'PARITY10') returning id`
+    cleanup.push(() => owner`delete from discount where id = ${dc?.id}`)
+    const [wf] = await owner`insert into automation_workflow (id, store_id, name, trigger_type) values (gen_random_uuid(), ${storeId}, 'Parity flow', 'order.created') returning id`
+    cleanup.push(() => owner`delete from automation_workflow where id = ${wf?.id}`)
+    const [ver] = await owner`insert into automation_version (id, store_id, workflow_id, number, definition) values (gen_random_uuid(), ${storeId}, ${wf?.id}, 1, '{}') returning id`
+    const [run] = await owner`insert into automation_run (id, store_id, workflow_id, version_id, trigger_type, trigger_key, subject_type) values (gen_random_uuid(), ${storeId}, ${wf?.id}, ${ver?.id}, 'order.created', 'parity', 'order') returning id`
+    cleanup.push(() => owner`delete from automation_run_record where run_id = ${run?.id}`)
+    await owner`insert into automation_run_record (store_id, role, record_id, record_type, run_id) values (${storeId}, 'subject', ${prod?.id}, 'product', ${run?.id})`
+    const [rv] = await owner`insert into review (id, store_id, rating, product_id, title, body, reviewer_name, reviewer_email, status) values (gen_random_uuid(), ${storeId}, 4, ${prod?.id}, 'Parity review', 'Good', 'Parity Buyer', 'buyer@parity.test', 'published') returning id`
+    cleanup.push(() => owner`delete from review where id = ${rv?.id}`)
+    const [md] = await owner`insert into metaobject_definition (id, store_id, type, name, fields) values (gen_random_uuid(), ${storeId}, 'parity_type', 'Parity type', '[]') returning id`
+    cleanup.push(() => owner`delete from metaobject_definition where id = ${md?.id}`)
+    await owner`insert into metaobject (id, store_id, handle, definition_id) values (gen_random_uuid(), ${storeId}, 'parity-entry', ${md?.id})`
+    const [et] = await owner`insert into marketing_email_template (id, store_id, name, design) values (gen_random_uuid(), ${storeId}, 'Parity template', '{}') returning id`
+    cleanup.push(() => owner`delete from marketing_email_template where id = ${et?.id}`)
+    const [bl] = await owner`insert into blog (id, store_id, title, handle) values (gen_random_uuid(), ${storeId}, 'Parity blog', 'parity-blog') returning id`
+    cleanup.push(() => owner`delete from blog where id = ${bl?.id}`)
+    const [ar] = await owner`insert into article (id, store_id, blog_id, title, handle, tags, author) values (gen_random_uuid(), ${storeId}, ${bl?.id}, 'Parity post', 'parity-post', ${['parity', 'news']}, 'Parity Writer') returning id`
+    cleanup.push(() => owner`delete from article where id = ${ar?.id}`)
+  }
   const { readFileSync } = await import('node:fs')
   const { z } = await import(Bun.resolveSync('zod', API_DIR))
   const { routerProcedures } = await import('../../../packages/api/src/mcp/action-catalogue')
@@ -3007,7 +3041,7 @@ extraSections.sweep = async (who, _storeId, people) => {
   let handed = 0
   // Reads that write in TS (blog.blogs creates "News" when there is none): undone at the end.
   const sweepStart = new Date(Date.now() - 1000)
-  cleanup.push(() => owner`delete from blog where created_at >= ${sweepStart}`)
+  cleanup.push(() => owner`delete from blog b where b.created_at >= ${sweepStart} and not exists (select 1 from article a where a.blog_id = b.id)`)
   for (const { path, procedure } of procs) {
     const schema = (procedure as unknown as { '~orpc': { inputSchema?: unknown } })['~orpc'].inputSchema
     let js: { properties?: Record<string, Record<string, unknown>>; required?: string[] } = {}

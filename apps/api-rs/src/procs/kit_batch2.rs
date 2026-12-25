@@ -290,3 +290,80 @@ const ORDER_NET_PAID: &str = r#"greatest(0,
   - coalesce((o.import_meta ->> 'refundedPaise')::int, 0)
   - (select coalesce(sum(r.amount_paise), 0) from "refund" r
      where r.order_id = o.id and r.status in ('processed', 'manual')))"#;
+
+/// `rollouts.listThemes` (`rolloutThemeOptions`): the live theme first, then newest.
+pub async fn rollout_themes(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    // rust-api-ok: every theme of the store (a handful)
+    kit::list(ctx, r#"select "id" as "id", "name" as "name", "role" = 'main' as "live" from "theme" order by case when "theme"."role" = 'main' then 0 else 1 end, "theme"."updated_at" desc"#, &[]).await
+}
+
+/// `rollouts.listMarkets` (`rolloutMarketOptions`): enabled markets, primary first.
+pub async fn rollout_markets(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    // rust-api-ok: the store's markets (settings-sized)
+    kit::list(ctx, r#"select "id" as "id", "name" as "name" from "market" where "market"."enabled" = true order by "market"."is_primary" desc, "market"."name" asc"#, &[]).await
+}
+
+/// `rollouts.listCatalogs` (`rolloutCatalogOptions`): each catalog with its markets' names.
+pub async fn rollout_catalogs(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    // rust-api-ok: the store's catalogs with their markets (settings-sized)
+    kit::list(
+        ctx,
+        r#"select c."id" as "id", c."name" as "name", c."status" as "status", c."price_adjustment_bp" as "priceAdjustmentBp", c."include_compare_at" as "includeCompareAt",
+             coalesce((select json_agg(m."name" order by m."name" asc) from "market" m where m."catalog_id" = c."id"), '[]'::json) as "markets",
+             exists (select 1 from "market" m where m."catalog_id" = c."id" and m."currency" = 'INR') as "rupee"
+           from "catalog" c order by c."name" asc, c."id" asc"#,
+        &[],
+    )
+    .await
+}
+
+/// `rollouts.listDiscounts` (`rolloutDiscountOptions`): by title, a page at a time.
+pub async fn rollout_discounts(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let page = i.opt_int("page", 1, 9_007_199_254_740_991)?.unwrap_or(1);
+    let per = i.opt_int("perPage", 1, 100)?.unwrap_or(30);
+    let search = i.opt_str("search", 0, 200)?.filter(|s| !s.is_empty());
+    let mut s = Sql::default();
+    let wh = match search {
+        Some(t) => {
+            let like = format!("%{t}%");
+            format!(r#" where ("discount"."title" ilike {} or "discount"."code" ilike {})"#, s.p(like.clone()), s.p(like))
+        }
+        None => String::new(),
+    };
+    let n = s.refs().len();
+    let lim = s.p(per);
+    let off = s.p((page - 1).saturating_mul(per));
+    let refs = s.refs();
+    // rust-api-ok: fixed fragments with placeholders; one page (perPage <= 100)
+    let rows = query_c(ctx, &format!(r#"select "id" as "id", "title" as "title", "code" as "code", "status" as "status" from "discount"{wh} order by "discount"."title" asc limit {lim} offset {off}"#), &refs).await?;
+    // rust-api-ok: the count shares the filter's placeholders (the first n)
+    let total: i64 = query_c(ctx, &format!(r#"select count(*)::int8 from "discount"{wh}"#), &refs[..n]).await?.first().map(|r| r.get(0)).unwrap_or(0);
+    Ok(kit::page(rows.iter().map(kit::obj).collect(), total))
+}
+
+/// `automations.history` (`recordHistory`): runs that touched one record, newest first.
+pub async fn automation_history(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let kind = i.opt_str("type", 1, 60)?.ok_or_else(|| super::bad_input("type"))?;
+    let rec = id(&i.uuid("id")?)?;
+    let limit = i.opt_int("limit", 1, 100)?.unwrap_or(20);
+    kit::list(
+        ctx,
+        r#"select "automation_run"."id" as "runId", "automation_run"."workflow_id" as "workflowId", "automation_workflow"."name" as "workflowName", "automation_run"."status" as "status", "automation_run_record"."role" as "role",
+             to_char("automation_run"."started_at" at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "startedAt"
+           from "automation_run_record"
+           inner join "automation_run" on "automation_run"."id" = "automation_run_record"."run_id"
+           inner join "automation_workflow" on "automation_workflow"."id" = "automation_run"."workflow_id"
+           where ("automation_run_record"."record_type" = $1 and "automation_run_record"."record_id" = $2)
+           order by "automation_run"."started_at" desc limit $3"#,
+        &[&kind, &rec, &limit],
+    )
+    .await
+}
+
+/// `reviews.products` (`reviewedProducts`): products with a review, by title, at most 300.
+pub async fn reviewed_products(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    kit::require_app(ctx, "reviews", "Install the Reviews app first").await?;
+    kit::list(ctx, r#"select distinct "product"."id" as "id", "product"."title" as "title" from "review" inner join "product" on "product"."id" = "review"."product_id" order by "product"."title" limit 300"#, &[]).await
+}

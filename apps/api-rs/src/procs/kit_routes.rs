@@ -40,6 +40,12 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("marketing.emailTemplates.get", read("marketing.read")),
     ("giftCards.settings", read("products.read")),
     ("companies.list", read("customers.read")),
+    ("rollouts.listThemes", read("rollouts.read")),
+    ("rollouts.listMarkets", read("rollouts.read")),
+    ("rollouts.listCatalogs", read("rollouts.read")),
+    ("rollouts.listDiscounts", read("rollouts.read")),
+    ("automations.history", read("automations.read")),
+    ("reviews.products", read("products.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -73,6 +79,12 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "marketing.emailTemplates.get" => b2::email_template(ctx, i).await,
         "giftCards.settings" => b2::gift_card_settings(ctx, i).await,
         "companies.list" => b2::companies(ctx, i).await,
+        "rollouts.listThemes" => b2::rollout_themes(ctx, i).await,
+        "rollouts.listMarkets" => b2::rollout_markets(ctx, i).await,
+        "rollouts.listCatalogs" => b2::rollout_catalogs(ctx, i).await,
+        "rollouts.listDiscounts" => b2::rollout_discounts(ctx, i).await,
+        "automations.history" => b2::automation_history(ctx, i).await,
+        "reviews.products" => b2::reviewed_products(ctx, i).await,
         _ => return None,
     })
 }
