@@ -707,6 +707,28 @@ back), `marketing.automations.create`/`update`/`setStatus`/`delete` on the legac
 (engine stores hand back), `marketing.emailTemplates.create` without MJML, `automations.setStatus`
 (turning a non-Growth workflow on from off hands back: plan room).
 
+## Writes, orders area round 4: stock made from other items, order undo writes (25 Dec)
+
+`src/procs/kit_writes_orders4.rs`. Zod programs `zod/in_ord4_mark_not_shipped`,
+`in_ord4_mark_line_not_shipped`, `in_ord4_mark_not_delivered`.
+
+- `adjust_stock_routed` is `adjustStock` for every variant: a bundle's change lands on each
+  component (delta × per-unit quantity, `bundleNote` naming the bundle), the low / out of stock
+  events over the stock family (`watchStockCrossings` + `stockFamilyIds`), `inventory.restocked`
+  for bundles made from the components (`watchBundleRestock`), and a bundle answers its mirrored
+  count (`mirrorOnHand`; the `inventory_level_stock_link_*` triggers keep the mirror).
+  `returns.restock` / `returns.receive` now use it, so bundles and bundle components no longer
+  hand back there. `unship_stock` is `unshipCommittedStock` through the recipe, so the label
+  cancel's unpack runs for bundles too. Other stock edits (kit_writes_c) can switch to it.
+- Ported (3): `orders.markNotShipped` (`undoPacked`, with `alignLinesToParcels`, closing
+  hand-typed tracking, freeing shared boxes, `leaveSharedBoxes`), `orders.markLineNotShipped`
+  (`undoPackedLine`), `orders.markNotDelivered` (`undoDelivered`); `assertNotImported` first.
+- Hand back: an upper-case line id on markLineNotShipped (TS compares the string while
+  unpacking and refuses with "Nothing on this order is packed.").
+
+Sweep `PW_ONLY=orders3,orders4,orders5`: 128/128 match, answers 100/100, DB diff 128/128,
+every table the same at the end; no fix rounds.
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up

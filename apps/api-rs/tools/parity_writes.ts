@@ -2739,6 +2739,105 @@ if (want('orders4')) {
   })
 }
 
+if (want('orders5')) {
+  type L = { id: string; variant_id: string; order_id: string }
+  const linesOf = async (n: number) =>
+    (await oTs`select ol.id, ol.variant_id, ol.order_id from order_line ol join "order" o on o.id = ol.order_id where o.number = ${n} order by ol.id`) as L[]
+  const [[r13], [r1], [c5], [u43], [u46], [d8], [x6], [x61], [w25a, w25b], [w50], [m52]] = await Promise.all([13, 1, 5, 43, 46, 8, 6, 61, 25, 50, 52].map(linesOf)) as L[][]
+  const [{ id: LOC }] = (await oTs`select id from location order by is_default desc, id limit 1`) as { id: string }[]
+  const used = [r13, r1, c5, u43, u46, d8, w25a, w25b, w50, m52].map((l) => l.variant_id)
+  const pick = (await oTs`select v.id from variant v join product p on p.id = v.product_id where v.track_inventory and not p.track_serials and v.archived_at is null and p.status <> 'archived' and not (v.id = any(${used}::uuid[])) and not exists (select 1 from variant_component c where c.variant_id = v.id or c.component_variant_id = v.id) order by v.id offset 20 limit 4`) as { id: string }[]
+  const [VC1, VC2, VB, VX] = pick.map((p) => p.id) as [string, string, string, string]
+  const [{ n: rn5 }] = (await oTs`select coalesce(max(number), 0)::int + 500 as n from return_request where store_id = ${storeId}`) as { n: number }[]
+  await both(async (sql) => {
+    // Levels: VC1 has nothing free (on hand = committed), VC2 some; #1's variant nothing free.
+    for (const [v, onHand, reserved] of [[VC1, 4, 4], [VC2, 9, 1], [r1.variant_id, 2, 2]] as [string, number, number][]) {
+      await sql`insert into inventory_level (id, store_id, variant_id, location_id, on_hand, reserved) select ${fid(`o5IL${v}`)}, ${storeId}, ${v}, ${LOC}, 0, 0 where not exists (select 1 from inventory_level where variant_id = ${v} and location_id = ${LOC})`
+      await sql`update inventory_level set on_hand = ${onHand}, reserved = ${reserved}, fulfils_online = true where variant_id = ${v} and location_id = ${LOC}`
+    }
+    // VB is made from 2 × VC1 and 1 × VC2; VX from #1's variant.
+    await sql`insert into variant_component (id, store_id, variant_id, component_variant_id, quantity) values
+      (${fid('o5VC1')}, ${storeId}, ${VB}, ${VC1}, 2),
+      (${fid('o5VC2')}, ${storeId}, ${VB}, ${VC2}, 1),
+      (${fid('o5VC3')}, ${storeId}, ${VX}, ${r1.variant_id}, 1)`
+    await sql`update order_line set variant_id = ${VB} where id in (${r13.id}, ${c5.id})`
+    // Returns to restock: #13 (the bundle), #1 (a component of VX).
+    await sql`insert into fulfillment_order (id, store_id, order_id, location_id, position, status) values
+      (${fid('o5F13')}, ${storeId}, ${r13.order_id}, ${LOC}, 101, 'open'),
+      (${fid('o5F1')}, ${storeId}, ${r1.order_id}, ${LOC}, 101, 'open'),
+      (${fid('o5F5')}, ${storeId}, ${c5.order_id}, ${LOC}, 101, 'fulfilled'),
+      (${fid('o5F43')}, ${storeId}, ${u43.order_id}, ${LOC}, 101, 'fulfilled'),
+      (${fid('o5F46')}, ${storeId}, ${u46.order_id}, ${LOC}, 101, 'fulfilled'),
+      (${fid('o5F25')}, ${storeId}, ${w25a.order_id}, ${LOC}, 101, 'fulfilled'),
+      (${fid('o5F50')}, ${storeId}, ${w50.order_id}, ${LOC}, 101, 'fulfilled'),
+      (${fid('o5F52')}, ${storeId}, ${m52.order_id}, ${LOC}, 101, 'fulfilled')`
+    await sql`insert into fulfillment_order_line (id, store_id, fulfillment_order_id, order_line_id, quantity, fulfilled_quantity) values
+      (${fid('o5L13')}, ${storeId}, ${fid('o5F13')}, ${r13.id}, 1, 0),
+      (${fid('o5L1')}, ${storeId}, ${fid('o5F1')}, ${r1.id}, 1, 0),
+      (${fid('o5L5')}, ${storeId}, ${fid('o5F5')}, ${c5.id}, 2, 2),
+      (${fid('o5L43')}, ${storeId}, ${fid('o5F43')}, ${u43.id}, 1, 1),
+      (${fid('o5L46')}, ${storeId}, ${fid('o5F46')}, ${u46.id}, 1, 1),
+      (${fid('o5L25a')}, ${storeId}, ${fid('o5F25')}, ${w25a.id}, 1, 1),
+      (${fid('o5L25b')}, ${storeId}, ${fid('o5F25')}, ${w25b.id}, 1, 1),
+      (${fid('o5L50')}, ${storeId}, ${fid('o5F50')}, ${w50.id}, 1, 1),
+      (${fid('o5L52')}, ${storeId}, ${fid('o5F52')}, ${m52.id}, 1, 1)`
+    // #43: the line says 2 packed though its parcel holds 1 (drift).
+    await sql`update order_line set fulfilled_quantity = 2 where id = ${u43.id}`
+    await sql`update order_line set fulfilled_quantity = 2 where id = ${c5.id}`
+    await sql`update "order" set imported_from = 'shopify' where id = ${m52.order_id}`
+    await sql`insert into return_request (id, store_id, order_id, number, kind, status, reason, created_at, updated_at, requested_at) values
+      (${fid('o5R13')}, ${storeId}, ${r13.order_id}, ${rn5 + 1}, 'return', 'received', 'damaged', ${past}, ${past}, ${past}),
+      (${fid('o5R1')}, ${storeId}, ${r1.order_id}, ${rn5 + 2}, 'return', 'received', 'damaged', ${past}, ${past}, ${past})`
+    await sql`insert into return_request_line (id, store_id, return_request_id, order_line_id, quantity, restocked_quantity) values
+      (${fid('o5RL13')}, ${storeId}, ${fid('o5R13')}, ${r13.id}, 2, 0),
+      (${fid('o5RL1')}, ${storeId}, ${fid('o5R1')}, ${r1.id}, 1, 0)`
+    await sql`insert into shipment (id, store_id, order_id, provider, waybill, status, label_url, tracking, fulfillment_order_id, created_at, updated_at) values
+      (${fid('o5H5')}, ${storeId}, ${c5.order_id}, 'fake', 'P5-AWB-5', 'created', null, null, ${fid('o5F5')}, ${past}, ${past}),
+      (${fid('o5H43')}, ${storeId}, ${u43.order_id}, 'manual', 'P5-AWB-43', 'created', null, null, ${fid('o5F43')}, ${past}, ${past}),
+      (${fid('o5H46')}, ${storeId}, ${u46.order_id}, 'fake', 'P5-AWB-46', 'created', 'https://example.com/l.pdf', null, ${fid('o5F46')}, ${past}, ${past}),
+      (${fid('o5H25')}, ${storeId}, ${w25a.order_id}, 'manual', 'P5-AWB-25', 'created', null, null, ${fid('o5F25')}, ${past}, ${past}),
+      (${fid('o5H50')}, ${storeId}, ${w50.order_id}, 'fake', 'P5-AWB-50', 'created', 'https://example.com/l.pdf', null, ${fid('o5F50')}, ${past}, ${past}),
+      (${fid('o5H8a')}, ${storeId}, ${d8.order_id}, 'fake', 'P5-AWB-8A', 'delivered', null, ${sql.json({ status: 'in_transit' } as never)}, null, ${past}, ${past}),
+      (${fid('o5H8b')}, ${storeId}, ${d8.order_id}, 'fake', 'P5-AWB-8B', 'delivered', null, ${sql.json({ status: 'delivered' } as never)}, null, ${past}, ${past}),
+      (${fid('o5H8c')}, ${storeId}, ${d8.order_id}, 'fake', 'P5-AWB-8C', 'delivered', null, null, null, ${past}, ${past})`
+    // #43's box also carries #46.
+    await sql`insert into shipment_shared_order (id, store_id, shipment_id, order_id, fulfillment_order_id) values (${fid('o5SS')}, ${storeId}, ${fid('o5H43')}, ${u46.order_id}, ${fid('o5F46')})`
+  })
+  await fresh()
+  // Bundle stock through returns.restock and the label cancel.
+  await write('returns.restock: a bundle, onto its components', 'returns.restock', { id: fid('o5R13') })
+  await write('returns.restock: a component of a bundle', 'returns.restock', { id: fid('o5R1') })
+  await write('orders.markShipmentCancelled: a bundle unpacked', 'orders.markShipmentCancelled', { shipmentId: fid('o5H5') })
+  // orders.markNotShipped
+  await write('orders.markNotShipped: label live', 'orders.markNotShipped', { id: u46.order_id })
+  await write('orders.markNotShipped: hand-typed tracking, drift, shared box', 'orders.markNotShipped', { id: u43.order_id })
+  await write('orders.markNotShipped: again, nothing packed', 'orders.markNotShipped', { id: u43.order_id })
+  await write('orders.markNotShipped: delivered', 'orders.markNotShipped', { id: d8.order_id })
+  await write('orders.markNotShipped: cancelled', 'orders.markNotShipped', { id: x6.order_id })
+  await write('orders.markNotShipped: imported', 'orders.markNotShipped', { id: m52.order_id })
+  await write('orders.markNotShipped: unknown', 'orders.markNotShipped', { id: NOPE2 })
+  await write('orders.markNotShipped: bad id (zod)', 'orders.markNotShipped', { id: 'x' }, 'fallback')
+  // orders.markLineNotShipped
+  await write('orders.markLineNotShipped: one of two lines', 'orders.markLineNotShipped', { id: w25a.order_id, lineId: w25a.id })
+  await write('orders.markLineNotShipped: upper-case line id', 'orders.markLineNotShipped', { id: w25a.order_id, lineId: w25b.id.toUpperCase() }, 'fallback')
+  await write('orders.markLineNotShipped: the last line closes the tracking', 'orders.markLineNotShipped', { id: w25a.order_id, lineId: w25b.id })
+  await write('orders.markLineNotShipped: again', 'orders.markLineNotShipped', { id: w25a.order_id, lineId: w25b.id })
+  await write('orders.markLineNotShipped: label live', 'orders.markLineNotShipped', { id: w50.order_id, lineId: w50.id })
+  await write('orders.markLineNotShipped: imported', 'orders.markLineNotShipped', { id: m52.order_id, lineId: m52.id })
+  await write('orders.markLineNotShipped: delivered', 'orders.markLineNotShipped', { id: d8.order_id, lineId: d8.id })
+  await write('orders.markLineNotShipped: bad line (zod)', 'orders.markLineNotShipped', { id: w50.order_id, lineId: 'nope' }, 'fallback')
+  // orders.markNotDelivered
+  await write('orders.markNotDelivered: delivered by mistake', 'orders.markNotDelivered', { id: d8.order_id })
+  await write('orders.markNotDelivered: again', 'orders.markNotDelivered', { id: d8.order_id })
+  await write('orders.markNotDelivered: cancelled', 'orders.markNotDelivered', { id: x6.order_id })
+  await write('orders.markNotDelivered: draft', 'orders.markNotDelivered', { id: x61.order_id })
+  await write('orders.markNotDelivered: imported', 'orders.markNotDelivered', { id: m52.order_id })
+  await write('orders.markNotDelivered: unknown', 'orders.markNotDelivered', { id: NOPE2 })
+  await both(async (sql) => {
+    await sql`delete from variant_component where id in (${fid('o5VC1')}, ${fid('o5VC2')}, ${fid('o5VC3')})`
+  })
+}
+
 // A last fingerprint of every table on both copies (anything the per-case diff could miss).
 const ft = await hashes(oTs)
 const fr = await hashes(oRs)

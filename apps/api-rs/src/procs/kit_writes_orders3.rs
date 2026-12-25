@@ -4,7 +4,7 @@
 //! `orders.returnShipmentToBooked` and `orders.markShipmentCancelled` (shipping/shipment-cancel.ts:
 //! records only, nothing is sent to the courier; the cancelled label's units are unpacked back to
 //! stock as `unpackFulfillmentOrder` does).
-//! Hands back to TS: bundles (their stock is routed through the recipe), refused splits (TS throws a
+//! Hands back to TS: refused splits (TS throws a
 //! bare `CommerceError`), upper-case ids (TS locks and hashes the strings), non-ASCII serials or
 //! prefixes, a replacement paid with store credit during the recompute.
 use super::kit_writes_a::{back, now, parse_in, s_at, to_json};
@@ -634,7 +634,7 @@ async fn leave_pickup(ctx: &Ctx<'_>, s: &Ship) -> R<bool> {
     Ok(s.pickup_id.is_some() || !manifests.is_empty())
 }
 
-async fn order_note(ctx: &Ctx<'_>, order: Uuid, body: &str, author: Option<&str>) -> R<()> {
+pub(super) async fn order_note(ctx: &Ctx<'_>, order: Uuid, body: &str, author: Option<&str>) -> R<()> {
     exec_c(
         ctx,
         // rust-api-ok: NEW_ID_SQL is a fixed fragment
@@ -672,7 +672,9 @@ pub async fn orders_return_shipment_to_booked(ctx: &Ctx<'_>, i: In) -> R<V> {
 }
 
 /// `unpackFulfillmentOrder(ctx, orderId, parcel)`: packed units back on the shelf.
-async fn unpack(ctx: &Ctx<'_>, order: Uuid, parcel: Option<Uuid>) -> R<()> {
+/// Only this order line's units when `line` is given (Mark as unfulfilled on one line); answers
+/// how many units came back.
+pub(super) async fn unpack(ctx: &Ctx<'_>, order: Uuid, parcel: Option<Uuid>, line: Option<Uuid>) -> R<i64> {
     let store = ctx.scope.member.store_id;
     let rows = query_c(
         ctx,
@@ -690,7 +692,7 @@ async fn unpack(ctx: &Ctx<'_>, order: Uuid, parcel: Option<Uuid>) -> R<()> {
     }
     let rows: Vec<Row> = rows
         .iter()
-        .filter(|r| r.get::<_, i32>(4) > 0 && r.get::<_, String>(6) != "cancelled" && parcel.map_or(true, |p| r.get::<_, Uuid>(1) == p))
+        .filter(|r| r.get::<_, i32>(4) > 0 && r.get::<_, String>(6) != "cancelled" && parcel.map_or(true, |p| r.get::<_, Uuid>(1) == p) && line.map_or(true, |l| r.get::<_, Uuid>(2) == l))
         .map(|r| Row { id: r.get(0), parcel: r.get(1), order_line: r.get(2), variant: r.get(3), n: r.get(4), location: r.get(5) })
         .collect();
     if rows.iter().any(|r| r.location.is_none()) {
@@ -700,30 +702,8 @@ async fn unpack(ctx: &Ctx<'_>, order: Uuid, parcel: Option<Uuid>) -> R<()> {
         exec_c(ctx, r#"update "fulfillment_order_line" set "fulfilled_quantity" = 0 where "fulfillment_order_line"."id" = $1"#, &[&r.id]).await?;
         exec_c(ctx, r#"update "order_line" set "fulfilled_quantity" = greatest(0, "order_line"."fulfilled_quantity" - $1) where "order_line"."id" = $2"#, &[&r.n, &r.order_line]).await?;
         // `unshipCommittedStock`.
-        let Some(v) = r.variant else { continue };
-        let tracked = query_opt_c(ctx, r#"select "track_inventory" from "variant" where "variant"."id" = $1"#, &[&v]).await?.and_then(|x| x.get::<_, Option<bool>>(0)).unwrap_or(false);
-        if !tracked {
-            continue;
-        }
-        if query_opt_c(ctx, r#"select 1 from "variant_component" where "variant_component"."variant_id" = $1 limit 1"#, &[&v]).await?.is_some() {
-            return Err(back("unpacking a bundle (TS routes its stock through the recipe)"));
-        }
-        let level = query_opt_c(
-            ctx,
-            r#"update "inventory_level" set "on_hand" = "inventory_level"."on_hand" + $1, "reserved" = "inventory_level"."reserved" + $1 where ("inventory_level"."variant_id" = $2 and "inventory_level"."location_id" = $3) returning "location_id""#,
-            &[&r.n, &v, &r.location],
-        )
-        .await?;
-        if let Some(l) = level {
-            let loc: Uuid = l.get(0);
-            exec_c(
-                ctx,
-                // rust-api-ok: NEW_ID_SQL is a fixed fragment
-                &format!(r#"insert into "inventory_adjustment" ("id", "store_id", "variant_id", "location_id", "delta", "reason", "note") values ({NEW_ID_SQL}, $1, $2, $3, $4, 'other', 'Label cancelled: unpacked')"#),
-                &[&store, &v, &loc, &r.n],
-            )
-            .await?;
-        }
+        let (Some(v), Some(loc)) = (r.variant, r.location) else { continue };
+        super::kit_writes_orders4::unship_stock(ctx, v, r.n, loc).await?;
     }
     // `freeUnpackedSerials`.
     for r in &rows {
@@ -758,6 +738,35 @@ async fn unpack(ctx: &Ctx<'_>, order: Uuid, parcel: Option<Uuid>) -> R<()> {
             &[&now(), &parcels],
         )
         .await?;
+    }
+    Ok(rows.iter().map(|r| i64::from(r.n)).sum())
+}
+
+/// `releaseSharedOrders`: the orders riding in these boxes come out, back to To ship and in stock.
+pub(super) async fn release_shared(ctx: &Ctx<'_>, boxes: &[Uuid], author: &str) -> R<()> {
+    if boxes.is_empty() {
+        return Ok(());
+    }
+    let riders = query_c(
+        ctx,
+        r#"delete from "shipment_shared_order" where "shipment_shared_order"."shipment_id" = any($1) returning "order_id", "fulfillment_order_id", "shipment_id""#,
+        &[&boxes],
+    )
+    .await?;
+    for r in &riders {
+        let rider: Uuid = r.get(0);
+        let parcel: Option<Uuid> = r.get(1);
+        let box_id: Uuid = r.get(2);
+        let wb: Option<String> = query_opt_c(ctx, r#"select "waybill" from "shipment" where "shipment"."id" = $1"#, &[&box_id]).await?.and_then(|x| x.get(0));
+        unpack(ctx, rider, parcel, None).await?;
+        order_note(
+            ctx,
+            rider,
+            &format!("The shared box (AWB {}) was cancelled. This order's items are back to To ship.", wb.unwrap_or_default()),
+            Some(author),
+        )
+        .await?;
+        super::order_recompute::recompute(ctx, rider).await?;
     }
     Ok(())
 }
@@ -797,31 +806,10 @@ pub async fn orders_mark_shipment_cancelled(ctx: &Ctx<'_>, i: In) -> R<V> {
                 st != "cancelled" && st != "rto"
             });
     if !others_live {
-        unpack(ctx, s.order_id, s.parcel).await?;
+        unpack(ctx, s.order_id, s.parcel, None).await?;
     }
     super::order_recompute::recompute(ctx, s.order_id).await?;
-    // `releaseSharedOrders`.
-    let riders = query_c(
-        ctx,
-        r#"delete from "shipment_shared_order" where "shipment_shared_order"."shipment_id" = any($1) returning "order_id", "fulfillment_order_id", "shipment_id""#,
-        &[&vec![id]],
-    )
-    .await?;
-    for r in &riders {
-        let rider: Uuid = r.get(0);
-        let parcel: Option<Uuid> = r.get(1);
-        let box_id: Uuid = r.get(2);
-        let wb: Option<String> = query_opt_c(ctx, r#"select "waybill" from "shipment" where "shipment"."id" = $1"#, &[&box_id]).await?.and_then(|x| x.get(0));
-        unpack(ctx, rider, parcel).await?;
-        order_note(
-            ctx,
-            rider,
-            &format!("The shared box (AWB {}) was cancelled. This order's items are back to To ship.", wb.unwrap_or_default()),
-            Some(author.as_str()),
-        )
-        .await?;
-        super::order_recompute::recompute(ctx, rider).await?;
-    }
+    release_shared(ctx, &[id], &author).await?;
     let out = shipment_row(ctx, id).await?;
     record_change(ctx, "orders.markShipmentCancelled", &i, &out).await;
     Ok(out)

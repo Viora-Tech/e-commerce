@@ -2,12 +2,13 @@
 //! `returns.restock`, `returns.receive` (core returns/service.ts, with the serial side in
 //! serials/returned.ts and `recomputeOrderStatuses` in order_recompute.rs), `serials.add`,
 //! `serials.importRows` (serials/add.ts) and `shipments.joinParcels` (order/parcel-join.ts).
-//! Hands back to TS: stock of a bundle or a bundle's component, an exchange whose new item already
+//! Stock goes through `kit_writes_orders4::adjust_stock_routed` (bundles included).
+//! Hands back to TS: an exchange whose new item already
 //! went out (receive resolves it and marks the old item back), a held exchange item released on a
 //! closed return, a GST invoice draft on the order (joinParcels rebuilds it), parcel money shares
 //! that need GST merged, every refused join (TS throws it unmapped), and non-ASCII serials.
 use super::kit_writes_a::{back, now, parse_in, s_at};
-use super::kit_writes_c::{adjust_stock, outbox};
+use super::kit_writes_c::outbox;
 use super::kit_writes_d::{uid, uid_at};
 use super::kit_writes_orders1::{
     bad, clean_serial, expect, guard_hold, lock_return, not_in_stock_message, return_row, serial_err, serial_key, ReturnRow, SERIAL_LENGTH_MAX,
@@ -65,20 +66,6 @@ pub(super) async fn default_location(ctx: &Ctx<'_>) -> R<Uuid> {
         .await?
         .get::<_, Option<Uuid>>(0)
         .ok_or_else(|| back("no default location (TS answers)"))
-}
-
-/// Stock that `adjustStock` routes through a bundle's recipe stays with TS.
-async fn plain_variant(ctx: &Ctx<'_>, variant: Uuid) -> R<()> {
-    let bundled = query_opt_c(
-        ctx,
-        r#"select 1 from "variant_component" where "variant_component"."variant_id" = $1 or "variant_component"."component_variant_id" = $1 limit 1"#,
-        &[&variant],
-    )
-    .await?;
-    if bundled.is_some() {
-        return Err(back("stock of a bundle or a bundle's component (TS routes it)"));
-    }
-    Ok(())
 }
 
 // ---- Serial units on a return (serials/returned.ts) -------------------------------------------
@@ -291,7 +278,6 @@ async fn restock_return(ctx: &Ctx<'_>, id: Uuid, serials: &[String], by: Option<
         let Some(variant) = l.get::<_, Option<Uuid>>(4) else {
             return Err(back("a returned line without a variant (TS answers)"));
         };
-        plain_variant(ctx, variant).await?;
         let location = match line_location(ctx, order_line).await? {
             Some(x) => x,
             None => match selling_location(ctx, variant).await? {
@@ -299,7 +285,7 @@ async fn restock_return(ctx: &Ctx<'_>, id: Uuid, serials: &[String], by: Option<
                 None => default_location(ctx).await?,
             },
         };
-        adjust_stock(ctx, &variant, &location, remaining, "returned", Some(&label)).await?;
+        super::kit_writes_orders4::adjust_stock_routed(ctx, &variant, &location, remaining, "returned", Some(&label)).await?;
         exec_c(ctx, r#"update "return_request_line" set "restocked_quantity" = $1 where "return_request_line"."id" = $2"#, &[&(quantity as i32), &line_id]).await?;
         moved += remaining;
     }
