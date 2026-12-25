@@ -39,6 +39,7 @@ import { Route as PlatformAuditIndexRouteImport } from './routes/platform/audit/
 import { Route as PlatformStoresIndexRouteImport } from './routes/platform/stores/index'
 import { Route as PlatformUsersIndexRouteImport } from './routes/platform/users/index'
 import { Route as AdminAccountAppearanceIndexRouteImport } from './routes/_admin/account/appearance/index'
+import { Route as AdminAccountBugReportsIndexRouteImport } from './routes/_admin/account/bug-reports/index'
 import { Route as AdminAccountLanguageIndexRouteImport } from './routes/_admin/account/language/index'
 import { Route as AdminAccountNotificationsIndexRouteImport } from './routes/_admin/account/notifications/index'
 import { Route as AdminAccountSecurityIndexRouteImport } from './routes/_admin/account/security/index'
@@ -111,8 +112,10 @@ import { Route as AdminSettingsCheckoutIndexRouteImport } from './routes/_admin/
 import { Route as AdminSettingsCostsIndexRouteImport } from './routes/_admin/settings/costs/index'
 import { Route as AdminSettingsCustomDataIndexRouteImport } from './routes/_admin/settings/custom-data/index'
 import { Route as AdminSettingsCustomerAccountsIndexRouteImport } from './routes/_admin/settings/customer-accounts/index'
+import { Route as AdminSettingsDomainsIndexRouteImport } from './routes/_admin/settings/domains/index'
 import { Route as AdminSettingsExpensesIndexRouteImport } from './routes/_admin/settings/expenses/index'
 import { Route as AdminSettingsLocationsIndexRouteImport } from './routes/_admin/settings/locations/index'
+import { Route as AdminSettingsMcpIndexRouteImport } from './routes/_admin/settings/mcp/index'
 import { Route as AdminSettingsNotificationsIndexRouteImport } from './routes/_admin/settings/notifications/index'
 import { Route as AdminSettingsPaymentsIndexRouteImport } from './routes/_admin/settings/payments/index'
 import { Route as AdminSettingsPlanIndexRouteImport } from './routes/_admin/settings/plan/index'
@@ -372,6 +375,12 @@ const AdminAccountAppearanceIndexRoute =
   AdminAccountAppearanceIndexRouteImport.update({
     id: '/account/appearance/',
     path: '/account/appearance/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminAccountBugReportsIndexRoute =
+  AdminAccountBugReportsIndexRouteImport.update({
+    id: '/account/bug-reports/',
+    path: '/account/bug-reports/',
     getParentRoute: () => AdminRoute,
   } as any)
 const AdminAccountLanguageIndexRoute =
@@ -779,6 +788,12 @@ const AdminSettingsCustomerAccountsIndexRoute =
     path: '/settings/customer-accounts/',
     getParentRoute: () => AdminRoute,
   } as any)
+const AdminSettingsDomainsIndexRoute =
+  AdminSettingsDomainsIndexRouteImport.update({
+    id: '/settings/domains/',
+    path: '/settings/domains/',
+    getParentRoute: () => AdminRoute,
+  } as any)
 const AdminSettingsExpensesIndexRoute =
   AdminSettingsExpensesIndexRouteImport.update({
     id: '/settings/expenses/',
@@ -791,6 +806,11 @@ const AdminSettingsLocationsIndexRoute =
     path: '/settings/locations/',
     getParentRoute: () => AdminRoute,
   } as any)
+const AdminSettingsMcpIndexRoute = AdminSettingsMcpIndexRouteImport.update({
+  id: '/settings/mcp/',
+  path: '/settings/mcp/',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminSettingsNotificationsIndexRoute =
   AdminSettingsNotificationsIndexRouteImport.update({
     id: '/settings/notifications/',
@@ -1497,6 +1517,7 @@ export interface FileRoutesByFullPath {
   '/products/collections/$id': typeof AdminProductsCollectionsIdRoute
   '/products/collections/new': typeof AdminProductsCollectionsNewRoute
   '/account/appearance/': typeof AdminAccountAppearanceIndexRoute
+  '/account/bug-reports/': typeof AdminAccountBugReportsIndexRoute
   '/account/language/': typeof AdminAccountLanguageIndexRoute
   '/account/notifications/': typeof AdminAccountNotificationsIndexRoute
   '/account/security/': typeof AdminAccountSecurityIndexRoute
@@ -1554,8 +1575,10 @@ export interface FileRoutesByFullPath {
   '/settings/costs/': typeof AdminSettingsCostsIndexRoute
   '/settings/custom-data/': typeof AdminSettingsCustomDataIndexRoute
   '/settings/customer-accounts/': typeof AdminSettingsCustomerAccountsIndexRoute
+  '/settings/domains/': typeof AdminSettingsDomainsIndexRoute
   '/settings/expenses/': typeof AdminSettingsExpensesIndexRoute
   '/settings/locations/': typeof AdminSettingsLocationsIndexRoute
+  '/settings/mcp/': typeof AdminSettingsMcpIndexRoute
   '/settings/notifications/': typeof AdminSettingsNotificationsIndexRoute
   '/settings/payments/': typeof AdminSettingsPaymentsIndexRoute
   '/settings/plan/': typeof AdminSettingsPlanIndexRoute
@@ -1712,6 +1735,7 @@ export interface FileRoutesByTo {
   '/products/collections/$id': typeof AdminProductsCollectionsIdRoute
   '/products/collections/new': typeof AdminProductsCollectionsNewRoute
   '/account/appearance': typeof AdminAccountAppearanceIndexRoute
+  '/account/bug-reports': typeof AdminAccountBugReportsIndexRoute
   '/account/language': typeof AdminAccountLanguageIndexRoute
   '/account/notifications': typeof AdminAccountNotificationsIndexRoute
   '/account/security': typeof AdminAccountSecurityIndexRoute
@@ -1769,8 +1793,10 @@ export interface FileRoutesByTo {
   '/settings/costs': typeof AdminSettingsCostsIndexRoute
   '/settings/custom-data': typeof AdminSettingsCustomDataIndexRoute
   '/settings/customer-accounts': typeof AdminSettingsCustomerAccountsIndexRoute
+  '/settings/domains': typeof AdminSettingsDomainsIndexRoute
   '/settings/expenses': typeof AdminSettingsExpensesIndexRoute
   '/settings/locations': typeof AdminSettingsLocationsIndexRoute
+  '/settings/mcp': typeof AdminSettingsMcpIndexRoute
   '/settings/notifications': typeof AdminSettingsNotificationsIndexRoute
   '/settings/payments': typeof AdminSettingsPaymentsIndexRoute
   '/settings/plan': typeof AdminSettingsPlanIndexRoute
@@ -1930,6 +1956,7 @@ export interface FileRoutesById {
   '/_admin/products/collections/$id': typeof AdminProductsCollectionsIdRoute
   '/_admin/products/collections/new': typeof AdminProductsCollectionsNewRoute
   '/_admin/account/appearance/': typeof AdminAccountAppearanceIndexRoute
+  '/_admin/account/bug-reports/': typeof AdminAccountBugReportsIndexRoute
   '/_admin/account/language/': typeof AdminAccountLanguageIndexRoute
   '/_admin/account/notifications/': typeof AdminAccountNotificationsIndexRoute
   '/_admin/account/security/': typeof AdminAccountSecurityIndexRoute
@@ -1987,8 +2014,10 @@ export interface FileRoutesById {
   '/_admin/settings/costs/': typeof AdminSettingsCostsIndexRoute
   '/_admin/settings/custom-data/': typeof AdminSettingsCustomDataIndexRoute
   '/_admin/settings/customer-accounts/': typeof AdminSettingsCustomerAccountsIndexRoute
+  '/_admin/settings/domains/': typeof AdminSettingsDomainsIndexRoute
   '/_admin/settings/expenses/': typeof AdminSettingsExpensesIndexRoute
   '/_admin/settings/locations/': typeof AdminSettingsLocationsIndexRoute
+  '/_admin/settings/mcp/': typeof AdminSettingsMcpIndexRoute
   '/_admin/settings/notifications/': typeof AdminSettingsNotificationsIndexRoute
   '/_admin/settings/payments/': typeof AdminSettingsPaymentsIndexRoute
   '/_admin/settings/plan/': typeof AdminSettingsPlanIndexRoute
@@ -2147,6 +2176,7 @@ export interface FileRouteTypes {
     | '/products/collections/$id'
     | '/products/collections/new'
     | '/account/appearance/'
+    | '/account/bug-reports/'
     | '/account/language/'
     | '/account/notifications/'
     | '/account/security/'
@@ -2204,8 +2234,10 @@ export interface FileRouteTypes {
     | '/settings/costs/'
     | '/settings/custom-data/'
     | '/settings/customer-accounts/'
+    | '/settings/domains/'
     | '/settings/expenses/'
     | '/settings/locations/'
+    | '/settings/mcp/'
     | '/settings/notifications/'
     | '/settings/payments/'
     | '/settings/plan/'
@@ -2362,6 +2394,7 @@ export interface FileRouteTypes {
     | '/products/collections/$id'
     | '/products/collections/new'
     | '/account/appearance'
+    | '/account/bug-reports'
     | '/account/language'
     | '/account/notifications'
     | '/account/security'
@@ -2419,8 +2452,10 @@ export interface FileRouteTypes {
     | '/settings/costs'
     | '/settings/custom-data'
     | '/settings/customer-accounts'
+    | '/settings/domains'
     | '/settings/expenses'
     | '/settings/locations'
+    | '/settings/mcp'
     | '/settings/notifications'
     | '/settings/payments'
     | '/settings/plan'
@@ -2579,6 +2614,7 @@ export interface FileRouteTypes {
     | '/_admin/products/collections/$id'
     | '/_admin/products/collections/new'
     | '/_admin/account/appearance/'
+    | '/_admin/account/bug-reports/'
     | '/_admin/account/language/'
     | '/_admin/account/notifications/'
     | '/_admin/account/security/'
@@ -2636,8 +2672,10 @@ export interface FileRouteTypes {
     | '/_admin/settings/costs/'
     | '/_admin/settings/custom-data/'
     | '/_admin/settings/customer-accounts/'
+    | '/_admin/settings/domains/'
     | '/_admin/settings/expenses/'
     | '/_admin/settings/locations/'
+    | '/_admin/settings/mcp/'
     | '/_admin/settings/notifications/'
     | '/_admin/settings/payments/'
     | '/_admin/settings/plan/'
@@ -2973,6 +3011,13 @@ declare module '@tanstack/react-router' {
       path: '/account/appearance'
       fullPath: '/account/appearance/'
       preLoaderRoute: typeof AdminAccountAppearanceIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/account/bug-reports/': {
+      id: '/_admin/account/bug-reports/'
+      path: '/account/bug-reports'
+      fullPath: '/account/bug-reports/'
+      preLoaderRoute: typeof AdminAccountBugReportsIndexRouteImport
       parentRoute: typeof AdminRoute
     }
     '/_admin/account/language/': {
@@ -3479,6 +3524,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSettingsCustomerAccountsIndexRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/_admin/settings/domains/': {
+      id: '/_admin/settings/domains/'
+      path: '/settings/domains'
+      fullPath: '/settings/domains/'
+      preLoaderRoute: typeof AdminSettingsDomainsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/_admin/settings/expenses/': {
       id: '/_admin/settings/expenses/'
       path: '/settings/expenses'
@@ -3491,6 +3543,13 @@ declare module '@tanstack/react-router' {
       path: '/settings/locations'
       fullPath: '/settings/locations/'
       preLoaderRoute: typeof AdminSettingsLocationsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/mcp/': {
+      id: '/_admin/settings/mcp/'
+      path: '/settings/mcp'
+      fullPath: '/settings/mcp/'
+      preLoaderRoute: typeof AdminSettingsMcpIndexRouteImport
       parentRoute: typeof AdminRoute
     }
     '/_admin/settings/notifications/': {
@@ -4311,6 +4370,7 @@ interface AdminRouteChildren {
   AdminProductsCollectionsIdRoute: typeof AdminProductsCollectionsIdRoute
   AdminProductsCollectionsNewRoute: typeof AdminProductsCollectionsNewRoute
   AdminAccountAppearanceIndexRoute: typeof AdminAccountAppearanceIndexRoute
+  AdminAccountBugReportsIndexRoute: typeof AdminAccountBugReportsIndexRoute
   AdminAccountLanguageIndexRoute: typeof AdminAccountLanguageIndexRoute
   AdminAccountNotificationsIndexRoute: typeof AdminAccountNotificationsIndexRoute
   AdminAccountSecurityIndexRoute: typeof AdminAccountSecurityIndexRoute
@@ -4368,8 +4428,10 @@ interface AdminRouteChildren {
   AdminSettingsCostsIndexRoute: typeof AdminSettingsCostsIndexRoute
   AdminSettingsCustomDataIndexRoute: typeof AdminSettingsCustomDataIndexRoute
   AdminSettingsCustomerAccountsIndexRoute: typeof AdminSettingsCustomerAccountsIndexRoute
+  AdminSettingsDomainsIndexRoute: typeof AdminSettingsDomainsIndexRoute
   AdminSettingsExpensesIndexRoute: typeof AdminSettingsExpensesIndexRoute
   AdminSettingsLocationsIndexRoute: typeof AdminSettingsLocationsIndexRoute
+  AdminSettingsMcpIndexRoute: typeof AdminSettingsMcpIndexRoute
   AdminSettingsNotificationsIndexRoute: typeof AdminSettingsNotificationsIndexRoute
   AdminSettingsPaymentsIndexRoute: typeof AdminSettingsPaymentsIndexRoute
   AdminSettingsPlanIndexRoute: typeof AdminSettingsPlanIndexRoute
@@ -4518,6 +4580,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminProductsCollectionsIdRoute: AdminProductsCollectionsIdRoute,
   AdminProductsCollectionsNewRoute: AdminProductsCollectionsNewRoute,
   AdminAccountAppearanceIndexRoute: AdminAccountAppearanceIndexRoute,
+  AdminAccountBugReportsIndexRoute: AdminAccountBugReportsIndexRoute,
   AdminAccountLanguageIndexRoute: AdminAccountLanguageIndexRoute,
   AdminAccountNotificationsIndexRoute: AdminAccountNotificationsIndexRoute,
   AdminAccountSecurityIndexRoute: AdminAccountSecurityIndexRoute,
@@ -4577,8 +4640,10 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminSettingsCustomDataIndexRoute: AdminSettingsCustomDataIndexRoute,
   AdminSettingsCustomerAccountsIndexRoute:
     AdminSettingsCustomerAccountsIndexRoute,
+  AdminSettingsDomainsIndexRoute: AdminSettingsDomainsIndexRoute,
   AdminSettingsExpensesIndexRoute: AdminSettingsExpensesIndexRoute,
   AdminSettingsLocationsIndexRoute: AdminSettingsLocationsIndexRoute,
+  AdminSettingsMcpIndexRoute: AdminSettingsMcpIndexRoute,
   AdminSettingsNotificationsIndexRoute: AdminSettingsNotificationsIndexRoute,
   AdminSettingsPaymentsIndexRoute: AdminSettingsPaymentsIndexRoute,
   AdminSettingsPlanIndexRoute: AdminSettingsPlanIndexRoute,

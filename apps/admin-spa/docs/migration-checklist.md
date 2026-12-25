@@ -3,7 +3,7 @@
 Every page of the Next admin (`apps/admin/src/app/**/page.tsx`, 219 pages) and where it stands in the SPA.
 "server reads → loader" means the Next page reads data on the server, which becomes a route loader + query in the SPA; "client only" pages mostly need just a route file.
 
-Moved: 211. Generated 25 Dec 2026; update the Status column as pages move.
+Moved: 214. Generated 25 Dec 2026; update the Status column as pages move.
 
 ## [...missing] (1)
 
@@ -16,7 +16,7 @@ Moved: 211. Generated 25 Dec 2026; update the Status column as pages move.
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
 | `/account/appearance` | `(admin)/account/appearance/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/account/bug-reports` | `(admin)/account/bug-reports/page.tsx` | client only | Linked to Next: reads server env (loadEnv) |
+| `/account/bug-reports` | `(admin)/account/bug-reports/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
 | `/account/language` | `(admin)/account/language/page.tsx` | client only | Moved (Next server page run in the loader) |
 | `/account/notifications` | `(admin)/account/notifications/page.tsx` | client only | Moved (Next server page run in the loader) |
 | `/account` | `(admin)/account/page.tsx` | client only | Moved (Next server page run in the loader) |
@@ -243,12 +243,12 @@ Moved: 211. Generated 25 Dec 2026; update the Status column as pages move.
 | `/settings/custom-data` | `(admin)/settings/custom-data/page.tsx` | client only | Moved (Next server page run in the loader) |
 | `/settings/customer-accounts` | `(admin)/settings/customer-accounts/page.tsx` | client only | Moved (Next server page run in the loader) |
 | `/settings/domains/[id]` | `(admin)/settings/domains/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/settings/domains` | `(admin)/settings/domains/page.tsx` | server reads → loader | Linked to Next: imports the core barrel (@commerce/core) |
+| `/settings/domains` | `(admin)/settings/domains/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
 | `/settings/expenses` | `(admin)/settings/expenses/page.tsx` | client only | Moved (Next server page run in the loader) |
 | `/settings/locations/[id]` | `(admin)/settings/locations/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
 | `/settings/locations` | `(admin)/settings/locations/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
 | `/settings/mcp/activity` | `(admin)/settings/mcp/activity/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/settings/mcp` | `(admin)/settings/mcp/page.tsx` | server reads → loader | Linked to Next: reads server env (loadEnv) |
+| `/settings/mcp` | `(admin)/settings/mcp/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
 | `/settings/notifications/[messageId]/edit` | `(admin)/settings/notifications/[messageId]/edit/page.tsx` | client only | Moved (Next server page run in the loader) |
 | `/settings/notifications/[messageId]` | `(admin)/settings/notifications/[messageId]/page.tsx` | client only | Moved (Next server page run in the loader) |
 | `/settings/notifications/branding` | `(admin)/settings/notifications/branding/page.tsx` | client only | Moved (Next server page run in the loader) |

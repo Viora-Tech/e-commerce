@@ -1,6 +1,7 @@
 {
   "moved": [
     "(admin)/account/appearance/page.tsx",
+    "(admin)/account/bug-reports/page.tsx",
     "(admin)/account/language/page.tsx",
     "(admin)/account/notifications/page.tsx",
     "(admin)/account/page.tsx",
@@ -120,10 +121,12 @@
     "(admin)/settings/custom-data/page.tsx",
     "(admin)/settings/customer-accounts/page.tsx",
     "(admin)/settings/domains/[id]/page.tsx",
+    "(admin)/settings/domains/page.tsx",
     "(admin)/settings/expenses/page.tsx",
     "(admin)/settings/locations/[id]/page.tsx",
     "(admin)/settings/locations/page.tsx",
     "(admin)/settings/mcp/activity/page.tsx",
+    "(admin)/settings/mcp/page.tsx",
     "(admin)/settings/notifications/[messageId]/edit/page.tsx",
     "(admin)/settings/notifications/[messageId]/page.tsx",
     "(admin)/settings/notifications/branding/page.tsx",
@@ -184,23 +187,11 @@
   ],
   "linked": [
     {
-      "page": "(admin)/account/bug-reports/page.tsx",
-      "reason": "reads server env (loadEnv)"
-    },
-    {
       "page": "(admin)/dev/emails/page.tsx",
       "reason": "renders emails on the server"
     },
     {
       "page": "(admin)/dev/emails/[template]/page.tsx",
-      "reason": "reads server env (loadEnv)"
-    },
-    {
-      "page": "(admin)/settings/domains/page.tsx",
-      "reason": "imports the core barrel (@commerce/core)"
-    },
-    {
-      "page": "(admin)/settings/mcp/page.tsx",
       "reason": "reads server env (loadEnv)"
     }
   ]

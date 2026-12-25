@@ -39,6 +39,7 @@ import { ORPCError } from '@orpc/server'
 import { z } from 'zod'
 import { can, storeProcedure } from '../procedures'
 import { storeRegistries } from '../services/apps.service'
+import { domainRedirectOnly, domainTargets } from '../services/domains.service'
 import {
   loadStorageSettings,
   testStorageConnection,
@@ -139,6 +140,24 @@ export const storeRouter = {
   origin: storeProcedure.handler(({ context }) =>
     storefrontOriginFor(context.tx, context.scope.storeId, loadEnv(process.env).STOREFRONT_URL),
   ),
+
+  /**
+   * The few server settings admin pages show, read here so a browser-only admin never needs
+   * the server's environment. Public values only, never a key, token or secret: the bug-report
+   * switch for every member (as `account.notifications`), and, for `settings.read` holders
+   * only, the admin address (MCP server link) and the DNS records a custom domain points at.
+   */
+  serverConfig: storeProcedure.handler(({ context }) => {
+    const env = loadEnv(process.env)
+    const settings = context.scope.can(permissions.SETTINGS_READ)
+    return {
+      bugReports: env.BUG_REPORTS_ENABLED,
+      adminUrl: settings ? env.ADMIN_URL : null,
+      domains: settings
+        ? { apexRedirectOnly: domainRedirectOnly(), targets: domainTargets() }
+        : null,
+    }
+  }),
 
   /** The Settings home's setup checklist: what is done, from real data. */
   setupChecklist: can(permissions.SETTINGS_READ)
