@@ -4,13 +4,14 @@ import 'server-only'
  * SOURCE OF TRUTH: the own editor's fields-only section config, built on the SERVER. WHAT
  * `fieldManifest(apps, packs)` runs today's section configs (`createBlocksConfig`, the same one
  * Customize uses) and keeps only what the editor reads: each type's `label`, `fields` and
- * `defaultProps`, and the Add picker's `categories`. Functions (renders, `resolveData`, array
- * `getItemSummary`) are dropped, so the browser loads plain JSON instead of every section's
+ * `defaultProps`, and the Add picker's `categories`. Functions (renders, `resolveData`) are
+ * dropped; a list's `getItemSummary` becomes a recipe (`item-summary.ts`), so the browser loads plain JSON instead of every section's
  * React code and Puck (`/api/own-editor/fields`). Cached per apps + packs.
  */
 import { createBlocksConfig } from '@commerce/blocks/puck'
 import { APP_BLOCK_SOURCES } from '../../../../../commerce.blocks.config'
 import type { ConfigLike } from './config'
+import { recipesIn } from './item-summary'
 
 const cache = new Map<string, string>()
 
@@ -43,7 +44,7 @@ export function fieldManifest(apps: readonly string[], packs: readonly string[])
     components: Object.fromEntries(
       Object.entries(config.components as Record<string, Component>).map(([type, c]) => [
         type,
-        plain({ label: c.label, fields: c.fields, defaultProps: c.defaultProps }),
+        plain({ label: c.label, fields: recipesIn(c.fields), defaultProps: c.defaultProps }),
       ]),
     ),
   }

@@ -22,10 +22,15 @@ export const ownEditorContent = {
     loadFailed: 'Could not open this page',
     retry: 'Try again',
     newEditor: 'New editor',
+    history: 'Version history',
+    closeHistory: 'Close version history',
+    ai: 'Build with AI',
+    closeAi: 'Close AI',
   },
   tabs: {
     sections: 'Sections',
     theme: 'Theme settings',
+    apps: 'App embeds',
   },
   layers: {
     header: 'Header',

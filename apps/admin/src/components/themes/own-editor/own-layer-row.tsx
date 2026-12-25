@@ -1,7 +1,8 @@
 'use client'
 
-import { SINGLE_SECTIONS } from '@commerce/core/theme'
-import { ancestors, isHidden, type NodeId } from '@commerce/editor-core'
+import { blockListKeys } from '@commerce/blocks/section-blocks'
+import { SINGLE_SECTIONS, type TemplateSection } from '@commerce/core/theme'
+import { ancestors, isHidden, type NodeId, storedOf } from '@commerce/editor-core'
 import { ChevronDown, ChevronRight, Eye, EyeOff, MoreHorizontal } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
@@ -17,11 +18,14 @@ import {
   CHROME_ROW_SELECTED,
   CHROME_ROW_SELECTED_BUTTON,
 } from '@/lib/customize-chrome'
+import { useLiquidBlocks } from '@/lib/customize-theme-context'
 import { rowName } from '@/lib/own-editor/layers'
 import { useEditor, useEditorValue, useNode, useOwnConfig } from '@/lib/own-editor/use-editor'
+import CopyToPagesDialog from '../customize/copy-to-pages-dialog'
 import SectionIcon from '../customize/section-icon'
 import SectionRowMenu from '../customize/section-row-menu'
 import OwnAddMenu from './own-add-menu'
+import OwnItemRows from './own-item-rows'
 import OwnLayerList from './own-layer-list'
 
 type OwnLayerRowProps = {
@@ -50,8 +54,16 @@ export default function OwnLayerRow({ id, depth, handle, dragging }: OwnLayerRow
   const holdsSelection = useEditorValue(
     (s, e) => s.selected !== null && s.selected !== id && ancestors(e.doc, s.selected).includes(id),
   )
+  const { setFocus } = useLiquidBlocks()
   const [open, setOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
+  const [copying, setCopying] = useState(false)
+  // Its place among its neighbours, for Move up / Move down.
+  const place = useEditorValue((_, e) => {
+    const n = e.node(id)
+    const list = n ? (e.node(n.parent)?.slots[n.slot] ?? []) : []
+    return `${list.indexOf(id)}/${list.length}`
+  })
   const nameInput = useRef<HTMLInputElement>(null)
 
   // Event handlers
@@ -64,6 +76,15 @@ export default function OwnLayerRow({ id, depth, handle, dragging }: OwnLayerRow
       { _name: next && next !== label ? next : undefined },
       { label: 'rename' },
     )
+  }
+  const handleSelect = () => {
+    editor.select(id)
+    setFocus(null)
+  }
+  const handleMove = (by: number) => {
+    const n = editor.node(id)
+    const list = n ? (editor.node(n.parent)?.slots[n.slot] ?? []) : []
+    if (n) editor.move(id, n.parent, n.slot, list.indexOf(id) + by)
   }
   const handleAdd = (slot: string, type: string) => {
     const at = editor.node(id)?.slots[slot]?.length ?? 0
@@ -80,8 +101,12 @@ export default function OwnLayerRow({ id, depth, handle, dragging }: OwnLayerRow
   const hidden = isHidden(node)
   const locked = SINGLE_SECTIONS.has(node.type)
   const slots = Object.keys(node.slots)
-  const foldable = slots.length > 0
+  const lists = node.shape === 'puck' ? blockListKeys(config.puckFieldsOf(node.type)) : []
+  const foldable = slots.length > 0 || lists.length > 0
   const expanded = open || holdsSelection
+  const [at, count] = place.split('/').map(Number) as [number, number]
+  // A page section (not a header or footer one) can be copied to the theme's other pages.
+  const onPage = node.shape === 'puck' && editor.doc.parts.main === node.parent
   return (
     <div className={cn(dragging && 'opacity-60')}>
       <div
@@ -131,7 +156,7 @@ export default function OwnLayerRow({ id, depth, handle, dragging }: OwnLayerRow
               'h-8 min-w-0 flex-1 justify-start gap-2 px-1 font-normal hover:bg-transparent',
               selected && 'text-background hover:text-background',
             )}
-            onClick={() => editor.select(id)}
+            onClick={handleSelect}
             onDoubleClick={() => setRenaming(true)}
           >
             <SectionIcon type={node.type} className="size-4 shrink-0" />
@@ -172,12 +197,23 @@ export default function OwnLayerRow({ id, depth, handle, dragging }: OwnLayerRow
             onRename={() => setRenaming(true)}
             onToggleHidden={() => editor.toggleHidden(id)}
             onDuplicate={locked ? undefined : () => editor.select(editor.duplicate(id))}
+            onMoveUp={at > 0 ? () => handleMove(-1) : undefined}
+            onMoveDown={at < count - 1 ? () => handleMove(1) : undefined}
+            onCopyToPages={onPage && !locked ? () => setCopying(true) : undefined}
             onRemove={locked ? undefined : () => editor.remove(id)}
           />
         </DropdownMenu>
       </div>
+      {copying ? (
+        <CopyToPagesDialog
+          section={storedOf(editor.doc, id) as unknown as TemplateSection}
+          name={name}
+          onClose={() => setCopying(false)}
+        />
+      ) : null}
       {foldable && expanded ? (
         <div className="flex flex-col gap-0.5 pt-0.5">
+          {lists.length > 0 ? <OwnItemRows id={id} /> : null}
           {slots.map((slot) => (
             <div key={slot}>
               <OwnLayerList parent={id} slot={slot} depth={depth + 1} />

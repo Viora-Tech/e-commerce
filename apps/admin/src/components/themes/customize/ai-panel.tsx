@@ -3,7 +3,6 @@
 import { pageContextFor } from '@commerce/ai/client'
 import { AiIcon, editorGlyphs, Plus, X } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import { useGetPuck } from '@puckeditor/core'
 import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import AssistantComposer from '@/components/assistant/assistant-composer'
@@ -12,10 +11,9 @@ import Link from '@/components/layout/link'
 import { customizeContent } from '@/data/customize'
 import { useAssistant } from '@/hooks/use-assistant'
 import { useCopy, useLocale } from '@/hooks/use-copy'
-import type { CustomizeDoc } from '@/lib/customize-doc'
-import { useCustomizePuck } from '@/lib/customize-puck'
 import { useImportedTheme } from '@/lib/customize-theme-context'
 import { routes } from '@/lib/routes'
+import { useSelectedBlock } from '@/lib/selected-block'
 import { buildThemeOutline, type OutlineComponent } from '@/lib/theme-outline'
 import PanelTitle from './panel-title'
 import SectionProposer from './section-proposer'
@@ -56,8 +54,7 @@ export default function AiPanel({ storeId, enabled, page, theme, target }: AiPan
   const pathname = usePathname()
   const locale = useLocale()
   const assistant = useAssistant(storeId)
-  const getPuck = useGetPuck()
-  const selectedId = useCustomizePuck((s) => s.selectedItem?.props.id)
+  const block = useSelectedBlock()
   const imported = useImportedTheme()
   const scroller = useRef<HTMLDivElement>(null)
   // The last request whose quick ask went out, so each Rewrite click sends once.
@@ -82,11 +79,10 @@ export default function AiPanel({ storeId, enabled, page, theme, target }: AiPan
   // Helpers
   /** The open page as it is on screen now, unsaved edits included. */
   const outline = () => {
-    const puck = getPuck()
-    const selected = puck.selectedItem?.props.id
+    const selected = block.selected?.props.id
     return buildThemeOutline({
-      doc: puck.appState.data as unknown as CustomizeDoc,
-      components: puck.config.components as Record<string, OutlineComponent>,
+      doc: block.data,
+      components: block.components as Record<string, OutlineComponent>,
       imported,
       theme: { name: theme.name, published: theme.live },
       templateLabel: page,
@@ -147,7 +143,9 @@ export default function AiPanel({ storeId, enabled, page, theme, target }: AiPan
   // Render logic
   // Quick actions only while the block Ask AI aimed at is still the selected one.
   const aimed =
-    target && target.blockId === selectedId && target.blockId !== setAside ? target : null
+    target && target.blockId === block.selected?.props.id && target.blockId !== setAside
+      ? target
+      : null
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {head}

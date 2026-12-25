@@ -24,7 +24,11 @@ type OwnEditorProps = {
   canPublish: boolean
   installedApps: string[]
   initial: { template: PageRef['key']; suffix: string; resource: string | null }
-  store: { name: string }
+  store: { id: string | null; name: string }
+  /** The store's AI assistant is set up and this member may use it. */
+  aiEnabled: boolean
+  /** The member editing (name, else email), for version history. */
+  me: string
 }
 
 type Loaded = { ref: PageRef; editor: Editor }
@@ -42,6 +46,8 @@ export default function OwnEditor({
   installedApps,
   initial,
   store,
+  aiEnabled,
+  me,
 }: OwnEditorProps) {
   // Hooks
   const copy = useCopy(ownEditorContent.bar)
@@ -89,9 +95,10 @@ export default function OwnEditor({
   }, [record.id, ref, attempt])
 
   // Event handlers
-  const handlePage = async (next: PageRef) => {
+  // `moved`: the open alternate was renamed or deleted, so its drafts are not written again.
+  const handlePage = async (next: PageRef, moved = false) => {
     if (next.key === ref.key && next.suffix === ref.suffix) return
-    if (await drafts.flush()) setRef(next)
+    if (moved || (await drafts.flush())) setRef(next)
   }
   const handleSave = async (): Promise<boolean> => {
     setSaving(true)
@@ -157,7 +164,12 @@ export default function OwnEditor({
       publishing={publishing}
       onSave={() => void handleSave()}
       onPublish={canPublish && record.role !== 'main' ? () => void handlePublish() : undefined}
-      onPage={(next) => void handlePage(next)}
+      onPage={(next, moved) => void handlePage(next, moved)}
+      onFlush={drafts.flush}
+      installedApps={installedApps}
+      me={me}
+      onReload={() => setAttempt((n) => n + 1)}
+      ai={{ storeId: store.id, enabled: aiEnabled }}
     />
   )
 }

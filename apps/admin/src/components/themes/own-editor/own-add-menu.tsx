@@ -2,21 +2,11 @@
 
 import { Plus } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@commerce/ui/shadcn/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@commerce/ui/shadcn/popover'
 import { useState } from 'react'
-import { ownEditorContent } from '@/data/own-editor'
-import { useCopy } from '@/hooks/use-copy'
 import { CHROME_FOCUS } from '@/lib/customize-chrome'
 import type { AddChoice } from '@/lib/own-editor/config'
-import SectionIcon from '../customize/section-icon'
+import OwnAddList from './own-add-list'
 
 type OwnAddMenuProps = {
   label: string
@@ -26,20 +16,12 @@ type OwnAddMenuProps = {
   depth?: number | undefined
 }
 
-/** Choices by category, in the order they first appear. */
-function grouped(choices: AddChoice[]): [string, AddChoice[]][] {
-  const map = new Map<string, AddChoice[]>()
-  for (const c of choices) map.set(c.category, [...(map.get(c.category) ?? []), c])
-  return [...map]
-}
-
 /**
  * Layers' "Add section" / "Add block" row: a searchable list of what this place can take
  * (the section configs' categories, a slot's `allow` list), as the Puck editor's picker offers.
  */
 export default function OwnAddMenu({ label, choices, onPick, depth = 0 }: OwnAddMenuProps) {
   // Hooks
-  const copy = useCopy(ownEditorContent.layers)
   const [open, setOpen] = useState(false)
 
   // Event handlers
@@ -65,27 +47,7 @@ export default function OwnAddMenu({ label, choices, onPick, depth = 0 }: OwnAdd
         {label}
       </PopoverTrigger>
       <PopoverContent align="start" side="right" className="w-72 gap-0 p-0">
-        <Command>
-          <CommandInput placeholder={copy.search} aria-label={copy.search} />
-          <CommandList className="max-h-96">
-            <CommandEmpty>{copy.none}</CommandEmpty>
-            {grouped(choices).map(([category, items]) => (
-              <CommandGroup key={category || 'all'} heading={category || undefined}>
-                {items.map((c) => (
-                  <CommandItem
-                    key={c.type}
-                    value={c.type}
-                    keywords={[c.label, category]}
-                    onSelect={() => handlePick(c.type)}
-                  >
-                    <SectionIcon type={c.type} className="size-4 text-muted-foreground" />
-                    <span className="truncate">{c.label}</span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            ))}
-          </CommandList>
-        </Command>
+        <OwnAddList choices={choices} onPick={handlePick} />
       </PopoverContent>
     </Popover>
   )

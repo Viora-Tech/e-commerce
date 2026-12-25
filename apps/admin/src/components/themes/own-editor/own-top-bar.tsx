@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowLeft, Monitor, Redo, Smartphone, Undo } from '@commerce/ui/icons'
+import { AiIcon, ArrowLeft, History, Monitor, Redo, Smartphone, Undo } from '@commerce/ui/icons'
 import { Badge } from '@commerce/ui/shadcn/badge'
 import { Button } from '@commerce/ui/shadcn/button'
 import { ToggleGroup, ToggleGroupItem } from '@commerce/ui/shadcn/toggle-group'
@@ -24,7 +24,12 @@ type OwnTopBarProps = {
   onPublish?: (() => void) | undefined
   publishing: boolean
   onSave: () => void
+  /** What the right panel shows: the selected part's settings, version history or AI. */
+  side: OwnSide
+  onSide: (side: OwnSide) => void
 }
+
+export type OwnSide = 'inspector' | 'history' | 'ai'
 
 /**
  * The own editor's top bar (Shopify's layout, Figma "Editor sidebars"): Exit and the theme name
@@ -42,6 +47,8 @@ export default function OwnTopBar({
   onPublish,
   publishing,
   onSave,
+  side,
+  onSide,
 }: OwnTopBarProps) {
   // Hooks
   const copy = useCopy(ownEditorContent.bar)
@@ -98,6 +105,26 @@ export default function OwnTopBar({
           onClick={() => redo()}
         >
           <Redo aria-hidden />
+        </Button>
+        <Button
+          variant={side === 'ai' ? 'secondary' : 'ghost'}
+          size="icon-sm"
+          aria-pressed={side === 'ai'}
+          aria-label={side === 'ai' ? copy.closeAi : copy.ai}
+          title={side === 'ai' ? copy.closeAi : copy.ai}
+          onClick={() => onSide(side === 'ai' ? 'inspector' : 'ai')}
+        >
+          <AiIcon aria-hidden />
+        </Button>
+        <Button
+          variant={side === 'history' ? 'secondary' : 'ghost'}
+          size="icon-sm"
+          aria-pressed={side === 'history'}
+          aria-label={side === 'history' ? copy.closeHistory : copy.history}
+          title={side === 'history' ? copy.closeHistory : copy.history}
+          onClick={() => onSide(side === 'history' ? 'inspector' : 'history')}
+        >
+          <History aria-hidden />
         </Button>
         <span className="px-2 text-caption text-muted-foreground" aria-live="polite">
           {dirty ? copy.unsaved : copy.saved}

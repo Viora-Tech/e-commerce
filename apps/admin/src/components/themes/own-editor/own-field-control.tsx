@@ -11,6 +11,7 @@ import CustomizeRadioField from '../customize/customize-radio-field'
 import CustomizeSelectField from '../customize/customize-select-field'
 import CustomizeTextField from '../customize/customize-text-field'
 import FieldFrame from '../customize/field-frame'
+import OwnRichTextField from './own-richtext-field'
 
 type OwnFieldControlProps = {
   field: unknown
@@ -63,9 +64,10 @@ export default function OwnFieldControl({
       break
     case 'richtext':
       control = (
-        <CustomizeTextField
-          {...(common as ComponentProps<typeof CustomizeTextField>)}
-          field={{ ...(field as object), type: 'textarea' } as never}
+        <OwnRichTextField
+          label={field.label ?? name}
+          value={value}
+          onChange={onChange as (html: string) => void}
         />
       )
       break

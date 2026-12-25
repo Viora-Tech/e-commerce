@@ -22,10 +22,15 @@ export default [
       loadFailed: 'यह पेज नहीं खुल सका',
       retry: 'फिर से कोशिश करें',
       newEditor: 'नया एडिटर',
+      history: 'वर्शन हिस्ट्री',
+      closeHistory: 'वर्शन हिस्ट्री बंद करें',
+      ai: 'AI से बनाएँ',
+      closeAi: 'AI बंद करें',
     },
     tabs: {
       sections: 'सेक्शन',
       theme: 'थीम सेटिंग्स',
+      apps: 'ऐप एम्बेड',
     },
     layers: {
       header: 'हेडर',

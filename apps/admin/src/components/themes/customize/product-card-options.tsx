@@ -5,9 +5,7 @@ import { useId } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { type CardOption, cardOptions, withCardOption } from '@/lib/customize-card-options'
-import type { CustomizeDoc } from '@/lib/customize-doc'
-import { useCustomizePuck } from '@/lib/customize-puck'
-import { locateBlock } from '@/lib/customize-slots'
+import { useSelectedBlock } from '@/lib/selected-block'
 import FieldFrame from './field-frame'
 
 /**
@@ -19,21 +17,13 @@ export default function ProductCardOptions() {
   // Hooks
   const copy = useCopy(customizeContent.inspector)
   const id = useId()
-  const selected = useCustomizePuck((s) => s.selectedItem)
-  const data = useCustomizePuck((s) => s.appState.data as unknown as CustomizeDoc)
-  const dispatch = useCustomizePuck((s) => s.dispatch)
+  const { selected, replaceSelected } = useSelectedBlock()
 
   // Event handlers
   const handleChange = (option: CardOption, on: boolean) => {
-    const at = selected ? locateBlock(data, String(selected.props.id)) : null
-    if (!selected || !at) return
+    if (!selected) return
     const content = withCardOption(selected.props.content, option, on)
-    dispatch({
-      type: 'replace',
-      destinationIndex: at.index,
-      destinationZone: at.zone,
-      data: { ...selected, props: { ...selected.props, content } },
-    })
+    replaceSelected({ ...selected, props: { ...selected.props, content } })
   }
 
   // Render logic

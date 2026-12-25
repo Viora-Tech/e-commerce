@@ -38,7 +38,7 @@ const idOf = (editor: ReturnType<typeof page>, sid: string) =>
   Object.values(editor.doc.nodes).find((n) => n.sid === sid)?.id ?? ''
 
 describe('keyAction', () => {
-  it('Ctrl/Cmd+Z undoes, with Shift (or Y) redoes, S saves', () => {
+  it('Ctrl/Cmd+Z undoes, with Shift (or Y) redoes, S saves, K opens the command bar', () => {
     const editor = page()
     const text = idOf(editor, 'Text-1')
     editor.setSetting(text, 'text', 'Hello')
@@ -50,7 +50,8 @@ describe('keyAction', () => {
     expect(editor.node(text)?.props.text).toBe('Hello')
     expect(typeof keyAction(press('y', { ctrl: true }), editor)).toBe('function')
     expect(keyAction(press('s', { meta: true }), editor)).toBe('save')
-    expect(keyAction(press('k', { ctrl: true }), editor)).toBeNull()
+    expect(keyAction(press('k', { ctrl: true }), editor)).toBe('command')
+    expect(keyAction(press('j', { ctrl: true }), editor)).toBeNull()
   })
 
   it('Delete removes the selected block, never a one-of-a-kind section', () => {

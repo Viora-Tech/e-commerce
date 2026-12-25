@@ -30,9 +30,9 @@ const puck = {
     },
   },
 }
-vi.mock('@/lib/customize-puck', async (original) => ({
-  ...(await original<typeof import('@/lib/customize-puck')>()),
-  useCustomizePuck: (select: (s: typeof puck) => unknown) => select(puck),
+vi.mock('@/lib/selected-block', async (original) => ({
+  ...(await original<typeof import('@/lib/selected-block')>()),
+  useSelectedBlock: () => ({ selected: puck.selectedItem, components: puck.config.components }),
 }))
 
 vi.mock('./panels/block-panel', () => ({

@@ -4,16 +4,13 @@ import type { TemplateSection } from '@commerce/core/theme'
 import { AiIcon, Plus, RefreshCw } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Textarea } from '@commerce/ui/shadcn/textarea'
-import { useGetPuck } from '@puckeditor/core'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
-import { type CustomizeDoc, MAIN_ZONE } from '@/lib/customize-doc'
-import { useCustomizePuck } from '@/lib/customize-puck'
-import { insertCopyActions, zoneItems } from '@/lib/customize-slots'
+import { useSelectedBlock } from '@/lib/selected-block'
 
 type Proposal = Awaited<ReturnType<typeof api.themes.proposeSection>>
 
@@ -40,8 +37,7 @@ function previewLines(props: Record<string, unknown>): string[] {
 export default function SectionProposer({ page }: SectionProposerProps) {
   // Hooks
   const ai = useCopy(customizeContent.ai)
-  const getPuck = useGetPuck()
-  const dispatch = useCustomizePuck((s) => s.dispatch)
+  const { components, addSection } = useSelectedBlock()
   const [request, setRequest] = useState('')
   const [busy, setBusy] = useState(false)
   const [proposal, setProposal] = useState<Proposal | null>(null)
@@ -61,21 +57,13 @@ export default function SectionProposer({ page }: SectionProposerProps) {
 
   const handleAdd = () => {
     if (!proposal) return
-    const puck = getPuck()
-    const defaults = puck.config.components[proposal.type]?.defaultProps ?? {}
-    const block = {
+    const defaults =
+      (components[proposal.type] as { defaultProps?: Record<string, unknown> } | undefined)
+        ?.defaultProps ?? {}
+    addSection({
       type: proposal.type,
       props: { ...defaults, ...proposal.props, id: proposal.type },
-    } as TemplateSection
-    const data = puck.appState.data as unknown as CustomizeDoc
-    const selector = puck.appState.ui.itemSelector
-    // After the selected section when it is in the page body; header and footer take their own.
-    const target =
-      selector && (selector.zone ?? MAIN_ZONE) === MAIN_ZONE
-        ? { zone: MAIN_ZONE, index: selector.index + 1 }
-        : { zone: MAIN_ZONE, index: zoneItems(data, MAIN_ZONE).length }
-    const count = zoneItems(data, MAIN_ZONE).length
-    for (const action of insertCopyActions(target, block, count)) dispatch(action)
+    } as TemplateSection)
     toast.success(ai.builder.added(ai.builder.types[proposal.type]))
     setProposal(null)
     setRequest('')

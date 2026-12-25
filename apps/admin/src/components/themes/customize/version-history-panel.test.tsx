@@ -12,9 +12,8 @@ const versions = vi.hoisted(() => ({ list: vi.fn(), restore: vi.fn(), putBack: v
 vi.mock('@/lib/api-client', () => ({ api: { themes: { versions } } }))
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock('sonner', () => ({ toast }))
-vi.mock('@/lib/customize-puck', () => ({
-  useCustomizePuck: (select: (s: unknown) => unknown) =>
-    select({ config: { components: { CategoryPanels: { label: 'Category panels' } } } }),
+vi.mock('@/lib/selected-block', () => ({
+  useSelectedBlock: () => ({ components: { CategoryPanels: { label: 'Category panels' } } }),
 }))
 
 const batch = {

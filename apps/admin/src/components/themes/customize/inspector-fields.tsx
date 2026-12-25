@@ -12,8 +12,8 @@ import { cardOptions } from '@/lib/customize-card-options'
 import { sectionOf, sectionRuns } from '@/lib/customize-field-sections'
 import { isElementStyleField, isSectionSettingsField } from '@/lib/customize-field-shape'
 import { useClosedGroups } from '@/lib/customize-folds'
-import { useCustomizePuck } from '@/lib/customize-puck'
 import { boxOf } from '@/lib/customize-section-box'
+import { useSelectedBlock } from '@/lib/selected-block'
 import FoldedGroup from './folded-group'
 import BlockPanel from './panels/block-panel'
 import ProductCardOptions from './product-card-options'
@@ -21,7 +21,7 @@ import SectionBoxField from './section-box-field'
 import SettingsGroup from './settings-group'
 
 type InspectorFieldsProps = {
-  /** Puck's rendered fields, keyed by field name (the `fields` override's `fields` prop, 0.24+). */
+  /** The block's rendered fields, keyed by field name (Puck's `fields` override, or the own editor). */
   fields: Partial<Record<string, ReactNode>>
 }
 
@@ -75,9 +75,7 @@ function showField(request: FieldFocusRequest, reducedMotion: boolean): void {
  */
 export default function InspectorFields({ fields }: InspectorFieldsProps) {
   // Hooks
-  const selected = useCustomizePuck((s) => s.selectedItem)
-  const components = useCustomizePuck((s) => s.config.components)
-  const selectedId = useCustomizePuck((s) => s.selectedItem?.props.id)
+  const { selected, components } = useSelectedBlock()
   const copy = useCopy(customizeContent.inspector)
   const panelCopy = useCopy(blockPanelsContent.shared)
   const { closed, set: setGroup, open: openGroup } = useClosedGroups(selected?.type ?? '')
@@ -86,7 +84,7 @@ export default function InspectorFields({ fields }: InspectorFieldsProps) {
   useEffect(
     () =>
       onFieldFocus((request) => {
-        if (request.blockId !== selectedId) return
+        if (request.blockId !== selected?.props.id) return
         const fieldsOf = components[selected?.type ?? '']?.fields as
           | Record<string, unknown>
           | undefined
@@ -97,7 +95,7 @@ export default function InspectorFields({ fields }: InspectorFieldsProps) {
         // After the group has drawn its fields.
         requestAnimationFrame(() => showField(request, calm))
       }),
-    [selectedId, components, selected?.type, openGroup],
+    [selected?.props.id, components, selected?.type, openGroup],
   )
 
   // Render logic

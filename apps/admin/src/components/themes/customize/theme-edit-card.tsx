@@ -3,13 +3,11 @@
 import type { ThemeEditChange } from '@commerce/ai/client'
 import { CircleCheck, FileEdit, TriangleAlert } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import { type Data, useGetPuck } from '@puckeditor/core'
 import { toast } from 'sonner'
 import { customizeAiContent } from '@/data/customize-ai'
 import type { ThemeEditCard as ThemeEditCardView } from '@/hooks/use-assistant'
 import { useCopy } from '@/hooks/use-copy'
-import type { CustomizeDoc } from '@/lib/customize-doc'
-import { useCustomizePuck } from '@/lib/customize-puck'
+import { useSelectedBlock } from '@/lib/selected-block'
 import { applyThemeEdits } from '@/lib/theme-edit-apply'
 
 type ThemeEditCardProps = {
@@ -37,25 +35,18 @@ function shown(value: ThemeEditChange['before'], copy: CardCopy): string {
 export default function ThemeEditCard({ edit, live, onStatus }: ThemeEditCardProps) {
   // Hooks
   const copy = useCopy(customizeAiContent.card)
-  const getPuck = useGetPuck()
-  const dispatch = useCustomizePuck((s) => s.dispatch)
+  const { data, setDoc } = useSelectedBlock()
 
   // Event handlers
   const handleApply = () => {
-    const current = getPuck().appState.data as unknown as CustomizeDoc
-    const check = applyThemeEdits(current, edit.changes)
+    const check = applyThemeEdits(data, edit.changes)
     if (check.applied === 0) {
       toast.error(copy.gone)
       return
     }
-    // One history entry for the whole edit, so Undo takes it all back; Puck's onChange then
+    // One history entry for the whole edit, so Undo takes it all back; the editor then
     // schedules the draft save like a typed edit.
-    dispatch({
-      type: 'setData',
-      data: (prev) =>
-        applyThemeEdits(prev as unknown as CustomizeDoc, edit.changes).doc as unknown as Data,
-      recordHistory: true,
-    })
+    setDoc((prev) => applyThemeEdits(prev, edit.changes).doc)
     if (check.missing.length) toast.warning(copy.partly(check.missing.length))
     onStatus(edit.id, 'applied')
   }

@@ -27,6 +27,8 @@ export type ConfigLike = {
 export type AddChoice = { type: string; label: string; category: string }
 
 export type OwnConfig = {
+  /** Every type's config as loaded (label, fields, defaults), for the shared block panels. */
+  components: Record<string, { label?: string; fields?: Record<string, unknown> } | undefined>
   labelOf(type: string): string
   fieldsOf(type: string): OwnField[]
   /** Raw Puck fields (block signatures and slots read them). */
@@ -62,6 +64,7 @@ export function ownConfig(
     choices.push({ type, label: schema.name, category: 'Sections' })
   const listed = new Set(choices.map((c) => c.type))
   return {
+    components: config.components as OwnConfig['components'],
     labelOf: (type) => schemas[type]?.name ?? component(type)?.label ?? type,
     fieldsOf(type) {
       let list = fieldMap.get(type)

@@ -3,11 +3,20 @@
 import type { Theme } from '@commerce/core/theme'
 import type { Editor } from '@commerce/editor-core'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@commerce/ui/shadcn/tabs'
+import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
+import { customizeContent } from '@/data/customize'
 import { ownEditorContent } from '@/data/own-editor'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { previewDefaultMode, useDeviceDark } from '@/lib/customize-preview-root'
+import {
+  EditingThemeIdContext,
+  type LiquidBlockFocus,
+  LiquidBlocksContext,
+  OpenPageContext,
+} from '@/lib/customize-theme-context'
+import { type AddTarget, addTarget } from '@/lib/own-editor/add-target'
 import type { OwnConfig } from '@/lib/own-editor/config'
 import type { PageRef } from '@/lib/own-editor/load'
 import { EditorContext, OwnConfigContext } from '@/lib/own-editor/use-editor'
@@ -17,13 +26,23 @@ import { routes } from '@/lib/routes'
 import { pathForRoute } from '@/lib/storefront-route'
 import { useCustomizePreview } from '@/lib/use-customize-preview'
 import { useImportedThemeSettings } from '@/lib/use-imported-theme-settings'
+import { refAfterChange, type TemplateChange } from '@/lib/use-template-manager'
 import EditorSettingsPanel from '../customize/editor-settings-panel'
-import TemplatePicker from '../customize/template-picker'
-import type { ThemeItem } from '../theme-types'
+import TemplatePicker, { templateLabel } from '../customize/template-picker'
+import { useCreateTemplate } from '../customize/use-create-template'
+import { useEditorMessages } from '../customize/use-editor-messages'
+import { previewUrl, type ThemeItem } from '../theme-types'
+import OwnAddDialog from './own-add-dialog'
 import OwnCanvas from './own-canvas'
-import OwnInspector from './own-inspector'
 import OwnLayers from './own-layers'
-import OwnTopBar from './own-top-bar'
+import OwnSelectedBlock from './own-selected-block'
+import OwnSidePanel from './own-side-panel'
+import OwnTopBar, { type OwnSide } from './own-top-bar'
+
+// App embeds and the command bar read every app's blocks (and the Puck field kit): loaded when
+// first opened, so the editor itself stays small.
+const AppsPanel = dynamic(() => import('../customize/apps-panel'))
+const OwnCommandBar = dynamic(() => import('./own-command-bar'))
 
 type OwnEditorBodyProps = {
   editor: Editor
@@ -40,10 +59,18 @@ type OwnEditorBodyProps = {
   publishing: boolean
   onSave: () => void
   onPublish?: (() => void) | undefined
-  onPage: (next: PageRef) => void
+  onPage: (next: PageRef, moved?: boolean) => void
+  /** The store's installed apps: their app embeds are listed. */
+  installedApps: string[]
+  /** The member editing, for version history's "Now" row. */
+  me: string
+  /** A version was restored: the page loads again. */
+  onReload: () => void
+  /** Writes the edits still waiting (before a template is copied). */
+  onFlush: () => Promise<unknown>
+  /** The store's AI assistant, for Build with AI. */
+  ai: { storeId: string | null; enabled: boolean }
 }
-
-const NOOP = () => undefined
 
 /**
  * The own editor's screen for one open page: top bar; on the left Sections (Layers) and Theme
@@ -65,16 +92,37 @@ export default function OwnEditorBody({
   onSave,
   onPublish,
   onPage,
+  onFlush,
+  installedApps,
+  me,
+  onReload,
+  ai,
 }: OwnEditorBodyProps) {
   // Hooks
   const copy = useCopy(ownEditorContent.tabs)
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop')
   const [modePick, setModePick] = useState<'light' | 'dark' | null>(null)
+  // A list item picked in Layers (an announcement, a slide): the inspector shows it alone.
+  const [itemFocus, setItemFocus] = useState<LiquidBlockFocus | null>(null)
+  const [adding, setAdding] = useState<AddTarget | null>(null)
+  const [side, setSide] = useState<OwnSide>('inspector')
+  const [tab, setTab] = useState<'sections' | 'theme' | 'apps'>('sections')
+  const [commandOpen, setCommandOpen] = useState(false)
   const [alternates, setAlternates] = useState<{ template: string; suffix: string }[]>([])
   const preview = useCustomizePreview(page.key, resource)
   const deviceDark = useDeviceDark()
   const imported = useImportedThemeSettings(record.id, null)
-  useEditorKeys(editor, onSave)
+  const messages = useEditorMessages()
+  const createTemplate = useCreateTemplate({
+    themeId: record.id,
+    current: page,
+    alternates,
+    messages,
+    flush: onFlush,
+    onCreated: (next) => onPage(next),
+  })
+  const templates = useCopy(customizeContent.templates)
+  useEditorKeys(editor, onSave, () => setCommandOpen(true))
   useEffect(() => {
     let active = true
     api.themes.templates.list({ themeId: record.id }).then(
@@ -85,6 +133,15 @@ export default function OwnEditorBody({
       active = false
     }
   }, [record.id])
+
+  // Event handlers
+  const loadAlternates = () =>
+    api.themes.templates.list({ themeId: record.id }).then(setAlternates, () => undefined)
+  const handleManaged = (change: TemplateChange) => {
+    void loadAlternates()
+    const next = refAfterChange(page, change)
+    if (next) onPage(next, true)
+  }
 
   // Helpers
   const usesScheme = (schemeId: string) => jsonUsesScheme(JSON.stringify(editor.save()), schemeId)
@@ -98,65 +155,120 @@ export default function OwnEditorBody({
   return (
     <EditorContext.Provider value={editor}>
       <OwnConfigContext.Provider value={config}>
-        <div className="flex h-dvh flex-col bg-background">
-          <OwnTopBar
-            exitHref={routes.onlineStore.themes()}
-            themeName={record.name}
-            picker={
-              <TemplatePicker
-                themeId={record.id}
-                value={page}
-                alternates={alternates}
-                onChange={onPage}
-                onCreate={NOOP}
-                onManaged={NOOP}
-              />
-            }
-            device={device}
-            onDevice={setDevice}
-            changes={changes}
-            saving={saving}
-            publishing={publishing}
-            onPublish={onPublish}
-            onSave={onSave}
-          />
-          <div className="flex min-h-0 flex-1">
-            <Tabs
-              defaultValue="sections"
-              className="flex w-72 shrink-0 flex-col gap-0 border-r bg-card"
-            >
-              <TabsList className="m-2 grid grid-cols-2">
-                <TabsTrigger value="sections">{copy.sections}</TabsTrigger>
-                <TabsTrigger value="theme">{copy.theme}</TabsTrigger>
-              </TabsList>
-              <TabsContent value="sections" className="min-h-0 flex-1">
-                <OwnLayers className="h-full" />
-              </TabsContent>
-              <TabsContent value="theme" className="min-h-0 flex-1 overflow-y-auto">
-                <PageSchemeUseContext.Provider value={usesScheme}>
-                  <EditorSettingsPanel
-                    themeId={record.id}
-                    info={null}
-                    imported={imported}
-                    settings={settings}
-                    mode={mode}
-                    onChange={onSettings}
-                    onMode={setModePick}
+        <LiquidBlocksContext.Provider
+          value={{ fields: null, focus: itemFocus, setFocus: setItemFocus }}
+        >
+          <EditingThemeIdContext.Provider value={record.id}>
+            <OpenPageContext.Provider value={page}>
+              <OwnSelectedBlock>
+                <div className="flex h-dvh flex-col bg-background">
+                  <OwnTopBar
+                    exitHref={routes.onlineStore.themes()}
+                    themeName={record.name}
+                    picker={
+                      <TemplatePicker
+                        themeId={record.id}
+                        value={page}
+                        alternates={alternates}
+                        onChange={onPage}
+                        onCreate={createTemplate.open}
+                        onManaged={handleManaged}
+                      />
+                    }
+                    device={device}
+                    onDevice={setDevice}
+                    changes={changes}
+                    saving={saving}
+                    publishing={publishing}
+                    onPublish={onPublish}
+                    onSave={onSave}
+                    side={side}
+                    onSide={setSide}
                   />
-                </PageSchemeUseContext.Provider>
-              </TabsContent>
-            </Tabs>
-            <OwnCanvas
-              origin={origin}
-              token={record.previewToken}
-              path={path}
-              template={page.key}
-              device={device}
-              theme={{ settings, mode }}
-            />
-            <OwnInspector className="w-80 shrink-0 border-l bg-card" />
-          </div>
-        </div>
+                  <div className="flex min-h-0 flex-1">
+                    <Tabs
+                      value={tab}
+                      onValueChange={(next) => setTab(next as typeof tab)}
+                      className="flex w-72 shrink-0 flex-col gap-0 border-r bg-card"
+                    >
+                      <TabsList className="m-2 grid grid-cols-3">
+                        <TabsTrigger value="sections">{copy.sections}</TabsTrigger>
+                        <TabsTrigger value="theme">{copy.theme}</TabsTrigger>
+                        <TabsTrigger value="apps">{copy.apps}</TabsTrigger>
+                      </TabsList>
+                      <TabsContent value="sections" className="min-h-0 flex-1">
+                        <OwnLayers className="h-full" />
+                      </TabsContent>
+                      <TabsContent value="theme" className="min-h-0 flex-1 overflow-y-auto">
+                        <PageSchemeUseContext.Provider value={usesScheme}>
+                          <EditorSettingsPanel
+                            themeId={record.id}
+                            info={null}
+                            imported={imported}
+                            settings={settings}
+                            mode={mode}
+                            onChange={onSettings}
+                            onMode={setModePick}
+                          />
+                        </PageSchemeUseContext.Provider>
+                      </TabsContent>
+                      <TabsContent value="apps" className="min-h-0 flex-1 overflow-y-auto">
+                        <AppsPanel
+                          installed={installedApps}
+                          theme={settings}
+                          onChange={onSettings}
+                        />
+                      </TabsContent>
+                    </Tabs>
+                    <OwnCanvas
+                      origin={origin}
+                      token={record.previewToken}
+                      path={path}
+                      template={page.key}
+                      device={device}
+                      theme={{ settings, mode }}
+                      onAdd={(section, before) => setAdding(addTarget(editor.doc, section, before))}
+                    />
+                    <OwnSidePanel
+                      side={side}
+                      record={record}
+                      pageLabel={templateLabel(page, templates)}
+                      ai={ai}
+                      me={me}
+                      dirty={changes > 0}
+                      onRestored={onReload}
+                    />
+                  </div>
+                  <OwnAddDialog target={adding} onClose={() => setAdding(null)} />
+                  {createTemplate.dialog}
+                  {commandOpen ? (
+                    <OwnCommandBar
+                      open={commandOpen}
+                      onOpenChange={setCommandOpen}
+                      alternates={alternates}
+                      onPage={onPage}
+                      settings={settings}
+                      onSettings={onSettings}
+                      installedApps={installedApps}
+                      onTab={setTab}
+                      onAi={() => setSide('ai')}
+                      onHistory={() => setSide('history')}
+                      onAdd={() =>
+                        setAdding(addTarget(editor.doc, editor.store.get().selected, false))
+                      }
+                      onDevice={setDevice}
+                      onSave={onSave}
+                      onPublish={onPublish}
+                      previewHref={previewUrl(origin, record.previewToken, path)}
+                      dirty={changes > 0}
+                      live={record.role === 'main'}
+                    />
+                  ) : null}
+                </div>
+              </OwnSelectedBlock>
+            </OpenPageContext.Provider>
+          </EditingThemeIdContext.Provider>
+        </LiquidBlocksContext.Provider>
       </OwnConfigContext.Provider>
     </EditorContext.Provider>
   )

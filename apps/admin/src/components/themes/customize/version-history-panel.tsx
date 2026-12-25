@@ -10,10 +10,10 @@ import { customizeToolsContent } from '@/data/customize-tools'
 import { useCopy, useLocale } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { CHROME_FOCUS } from '@/lib/customize-chrome'
-import { useCustomizePuck } from '@/lib/customize-puck'
 import { displayThemeName } from '@/lib/customize-theme-name'
 import { useEditorTools, type VersionBatch, versionSummary } from '@/lib/customize-tools'
 import { dayKey, formatDay, formatTime, formatWhen } from '@/lib/format-date'
+import { useSelectedBlock } from '@/lib/selected-block'
 import { useVersionRestore } from '@/lib/use-version-restore'
 import PanelTitle from './panel-title'
 
@@ -44,7 +44,7 @@ export default function VersionHistoryPanel({
   const copy = useCopy(customizeToolsContent.versions)
   const locale = useLocale()
   const tools = useEditorTools()
-  const components = useCustomizePuck((s) => s.config.components)
+  const { components } = useSelectedBlock()
   const [batches, setBatches] = useState<VersionBatch[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [picked, setPicked] = useState<string | null>(null)

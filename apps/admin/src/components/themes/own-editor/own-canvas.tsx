@@ -2,6 +2,7 @@
 
 import type { Theme } from '@commerce/core/theme'
 import { designModeUrl } from '@commerce/core/theme-design-mode'
+import type { NodeId } from '@commerce/editor-core'
 import { cn } from '@commerce/ui/lib/utils'
 import { useEffect, useRef } from 'react'
 import { themeEditorAppsContent } from '@/data/theme-editor-apps'
@@ -20,6 +21,8 @@ type OwnCanvasProps = {
   device: 'desktop' | 'mobile'
   /** Theme settings painted live before they are saved. */
   theme: { settings: Theme; mode: 'light' | 'dark' }
+  /** The page's "+" between sections: add after (or before) that section, or at the page's end. */
+  onAdd?: ((section: NodeId | null, before: boolean) => void) | undefined
 }
 
 /**
@@ -33,16 +36,17 @@ export default function OwnCanvas({
   template,
   device,
   theme,
+  onAdd,
 }: OwnCanvasProps) {
   // Hooks
   const copy = useCopy(themeEditorAppsContent)
   const editor = useEditor()
   const config = useOwnConfig()
   const frame = useRef<HTMLIFrameElement>(null)
-  const latest = useRef({ template, theme })
+  const latest = useRef({ template, theme, onAdd })
   const wired = useRef<ReturnType<typeof wireOwnCanvas> | null>(null)
   useEffect(() => {
-    latest.current = { template, theme }
+    latest.current = { template, theme, onAdd }
   })
   useEffect(() => {
     const wiring = wireOwnCanvas(editor, {
@@ -52,6 +56,7 @@ export default function OwnCanvas({
       labelOf: config.labelOf,
       fieldsOf: config.puckFieldsOf,
       theme: () => latest.current.theme,
+      onAdd: (section, before) => latest.current.onAdd?.(section, before),
       onTiming: (kind, ms) => console.info(`[own-editor] canvas ${kind} ${Math.round(ms)} ms`),
     })
     wired.current = wiring

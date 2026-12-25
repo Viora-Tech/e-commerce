@@ -71,7 +71,9 @@ export default async function Page({ params, searchParams }: Props) {
           canPublish={canPublish}
           installedApps={apps.filter((a) => a.installed).map((a) => a.id)}
           initial={{ template, suffix, resource }}
-          store={{ name: active?.name ?? '' }}
+          store={{ id: active?.id ?? null, name: active?.name ?? '' }}
+          aiEnabled={aiStatus?.assistant === true}
+          me={session.user.name || session.user.email}
         />
       </ThemePacksProvider>
     )
