@@ -5,7 +5,7 @@
 //! ASCII subset of TS's text rules hands the call back before a row is written. Every success
 //! writes the `store_activity` row `recordChange` writes.
 use super::writes::{record_change, returning_list, row_v, NEW_ID_SQL};
-use super::{db_err, exec_c, query_c, query_opt_c, In, Out, R};
+use super::{exec_c, query_c, query_opt_c, In, Out, R};
 use crate::rpc::{encode, RpcError, V};
 use super::zparse::safe_parse;
 use crate::{konst, zprog, Ctx};
@@ -209,7 +209,7 @@ async fn update_where(ctx: &Ctx<'_>, table: &str, sets: Vec<(&str, Param)>, id: 
     let sql = format!(r#"update "{table}" set {} where "{table}"."id" = ${}"#, cols.join(", "), sets.len() + 1);
     let mut params: Vec<&(dyn ToSql + Sync)> = sets.iter().map(|(_, p)| p.as_ref() as &(dyn ToSql + Sync)).collect();
     params.push(&id);
-    ctx.tx.execute(&sql, &params).await.map_err(db_err)
+    exec_c(ctx, &sql, &params).await
 }
 
 /// core `normaliseTags`: trimmed, inner whitespace one space, case-insensitive duplicates dropped.
@@ -306,15 +306,15 @@ pub async fn blog_create(ctx: &Ctx<'_>, i: In) -> R<V> {
     sets.insert(0, ("handle", Box::new(handle)));
     let cols: Vec<String> = sets.iter().map(|(c, _)| format!(r#""{c}""#)).collect();
     let marks: Vec<String> = (0..sets.len()).map(|n| format!("${}", n + 2)).collect();
-    // rust-api-ok: column names are fixed literals of this file
     let sql = format!(
+        // rust-api-ok: column names are fixed literals of this file
         r#"insert into "article" ("id", "store_id", {}) values ({NEW_ID_SQL}, $1, {}) returning "id""#,
         cols.join(", "),
         marks.join(", ")
     );
     let mut params: Vec<&(dyn ToSql + Sync)> = vec![&ctx.scope.member.store_id];
     params.extend(sets.iter().map(|(_, p)| p.as_ref() as &(dyn ToSql + Sync)));
-    let row = ctx.tx.query_one(&sql, &params).await.map_err(db_err)?;
+    let row = super::query_one_c(ctx, &sql, &params).await?;
     let id: uuid::Uuid = row.get(0);
     let out = V::obj().set("id", id.to_string()).build();
     record_change(ctx, "blog.create", &i, &out).await;
@@ -385,15 +385,13 @@ pub async fn pages_create(ctx: &Ctx<'_>, i: In) -> R<V> {
     }
     let layout: Value = serde_json::from_str(EMPTY_LAYOUT).expect("layout");
     let cols = returning_list(ctx, "page").await?;
-    let row = ctx
-        .tx
-        .query_one(
-            // rust-api-ok: NEW_ID_SQL and the returning list are fixed fragments
-            &format!(r#"insert into "page" ("id", "store_id", "handle", "title", "template_suffix", "data") values ({NEW_ID_SQL}, $1, $2, $3, $4, $5) returning {cols}"#),
-            &[&ctx.scope.member.store_id, &handle, &s_at(&w, "title").unwrap_or_default(), &or_null(&w, "templateSuffix"), &layout],
-        )
-        .await
-        .map_err(db_err)?;
+    let row = super::query_one_c(
+        ctx,
+        // rust-api-ok: NEW_ID_SQL and the returning list are fixed fragments
+        &format!(r#"insert into "page" ("id", "store_id", "handle", "title", "template_suffix", "data") values ({NEW_ID_SQL}, $1, $2, $3, $4, $5) returning {cols}"#),
+        &[&ctx.scope.member.store_id, &handle, &s_at(&w, "title").unwrap_or_default(), &or_null(&w, "templateSuffix"), &layout],
+    )
+    .await?;
     let out = row_v(&row);
     record_change(ctx, "pages.create", &i, &out).await;
     Ok(out)
@@ -441,7 +439,7 @@ pub async fn pages_update(ctx: &Ctx<'_>, i: In) -> R<V> {
     let sql = format!(r#"update "page" set {} where "page"."id" = ${} returning {cols}"#, names.join(", "), sets.len() + 1);
     let mut params: Vec<&(dyn ToSql + Sync)> = sets.iter().map(|(_, p)| p.as_ref() as &(dyn ToSql + Sync)).collect();
     params.push(&id);
-    let row = ctx.tx.query_opt(&sql, &params).await.map_err(db_err)?;
+    let row = query_opt_c(ctx, &sql, &params).await?;
     let out = match row {
         Some(r) => {
             if let Some(p) = &plan {
@@ -579,8 +577,9 @@ pub async fn redirects_save(ctx: &Ctx<'_>, i: In) -> R<V> {
     let cols = returning_list(ctx, "url_redirect").await?;
     let row = match id {
         Some(id) => {
+            // rust-api-ok: the returning list is a fixed fragment
             let q = format!(r#"update "url_redirect" set "path" = $1, "target" = $2, "updated_at" = $3 where "url_redirect"."id" = $4 returning {cols}"#);
-            match ctx.tx.query_opt(&q, &[&path, &target, &now(), &id]).await.map_err(db_err)? {
+            match query_opt_c(ctx, &q, &[&path, &target, &now(), &id]).await? {
                 Some(r) => r,
                 None => return Err(back("redirect not found (TS throws a CommerceError)")),
             }
@@ -588,7 +587,7 @@ pub async fn redirects_save(ctx: &Ctx<'_>, i: In) -> R<V> {
         None => {
             // rust-api-ok: NEW_ID_SQL and the returning list are fixed fragments
             let q = format!(r#"insert into "url_redirect" ("id", "store_id", "path", "target", "source") values ({NEW_ID_SQL}, $1, $2, $3, 'manual') returning {cols}"#);
-            ctx.tx.query_one(&q, &[&ctx.scope.member.store_id, &path, &target]).await.map_err(db_err)?
+            super::query_one_c(ctx, &q, &[&ctx.scope.member.store_id, &path, &target]).await?
         }
     };
     let out = row_v(&row);
