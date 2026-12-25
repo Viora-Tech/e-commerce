@@ -2988,7 +2988,7 @@ extraSections.sweep = async (who, storeId, people) => {
     const oldApps = st?.apps ?? null
     // owner.json: a plain string parameter would be stored as a JSON string.
     cleanup.push(() => owner`update store set apps = ${oldApps === null ? null : owner.json(oldApps)} where id = ${storeId}`)
-    await owner`update store set apps = ${owner.json({ ...(apps ?? {}), installed: [...new Set([...(apps?.installed ?? []), 'reviews', 'inbox', 'forms', 'search', 'shopify-import'])] })} where id = ${storeId}`
+    await owner`update store set apps = ${owner.json({ ...(apps ?? {}), installed: [...new Set([...(apps?.installed ?? []), 'reviews', 'inbox', 'forms', 'search', 'shopify-import', 'loyalty', 'cod-rto', 'back-in-stock'])], settings: { ...((apps as { settings?: object } | null)?.settings ?? {}), reviews: { publishing: 'all', aiSummary: { enabled: true }, extra: 1 }, loyalty: { pointsPer100: 2, referrals: { enabled: true, friendReward: { kind: 'percent', value: 95 } } }, 'cod-rto': { risk: { highAt: 10, mediumAt: 50 } } } })} where id = ${storeId}`
     const [cat] = await owner`insert into catalog (id, store_id, name) values (gen_random_uuid(), ${storeId}, 'Parity catalog') returning id`
     cleanup.push(() => owner`delete from catalog where id = ${cat?.id}`)
     const [mk] = await owner`insert into market (id, store_id, name, currency, handle, catalog_id, enabled) values (gen_random_uuid(), ${storeId}, 'Parity market', 'INR', 'parity-market', ${cat?.id}, true) returning id`
@@ -3044,6 +3044,31 @@ extraSections.sweep = async (who, storeId, people) => {
     const oldPrefs = pr?.preferences ?? null
     cleanup.push(() => owner`update store set preferences = ${oldPrefs === null ? null : owner.json(oldPrefs)} where id = ${storeId}`)
     await owner`update store set preferences = ${owner.json({ ...(oldPrefs ?? {}), searchSynonyms: [['Mouse Pad', 'mousepad', ' mouse  pad '], ['kb'], ['Glass\u00a0Pad', 'glasspad']] })} where id = ${storeId}`
+    // Primary market with two countries, a review summary, saved boxes and variants that use them.
+    await owner`update market set is_primary = true where id = ${mk?.id}`
+    cleanup.push(() => owner`delete from market_region where market_id = ${mk?.id}`)
+    await owner`insert into market_region (id, store_id, market_id, country_code) values (gen_random_uuid(), ${storeId}, ${mk?.id}, 'IN'), (gen_random_uuid(), ${storeId}, ${mk?.id}, 'AE')`
+    const [rs] = await owner`insert into review_summary (id, store_id, product_id, summary, review_count) values (gen_random_uuid(), ${storeId}, ${prod?.id}, 'Buyers like it', 1) returning id`
+    cleanup.push(() => owner`delete from review_summary where id = ${rs?.id}`)
+    const [sh] = await owner`select shipping, returns from store where id = ${storeId}`
+    const oldShip = sh?.shipping ?? null
+    const oldReturns = sh?.returns ?? null
+    cleanup.push(() => owner`update store set shipping = ${oldShip === null ? null : owner.json(oldShip)}, returns = ${oldReturns === null ? null : owner.json(oldReturns)} where id = ${storeId}`)
+    const boxes = [
+      { id: 'box-a', name: 'Small box', lengthCm: 20, widthCm: 15, heightCm: 5, weightGrams: 120 },
+      { id: 'box-b', name: 'Big box', kind: 'box', lengthCm: 50.5, widthCm: 40, heightCm: 10, weightGrams: 400, isDefault: true, costPaise: 2500 },
+    ]
+    await owner`update store set shipping = ${owner.json({ ...((oldShip as object | null) ?? {}), boxPresets: boxes })} where id = ${storeId}`
+    const vs = await owner`select id, box_preset_id from variant where archived_at is null order by id limit 3`
+    for (const [k, v] of vs.entries()) {
+      // Triggers off: touch_updated_at would move updated_at, which is not put back.
+      const setBox = (box: unknown) => owner.begin(async (t) => {
+        await t`set local session_replication_role = replica`
+        await t`update variant set box_preset_id = ${box as string | null} where id = ${v.id}`
+      })
+      await setBox(['box-a', 'box-b', 'gone-box'][k] ?? null)
+      cleanup.push(() => setBox(v.box_preset_id))
+    }
     const [ar] = await owner`insert into article (id, store_id, blog_id, title, handle, tags, author) values (gen_random_uuid(), ${storeId}, ${bl?.id}, 'Parity post', 'parity-post', ${['parity', 'news']}, 'Parity Writer') returning id`
     cleanup.push(() => owner`delete from article where id = ${ar?.id}`)
   }

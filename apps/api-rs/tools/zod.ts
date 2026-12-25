@@ -1,0 +1,250 @@
+/**
+ * Turns a Zod schema into a small JSON program that `src/procs/zparse.rs` runs, so a Rust read
+ * can parse saved settings exactly like `Schema.safeParse(raw)` does in TS.
+ *
+ *   cd packages/api && bun ../../apps/api-rs/tools/zod.ts <module> <export> <name>
+ *   e.g. bun ../../apps/api-rs/tools/zod.ts @commerce/core ReturnPolicySchema return_policy
+ *
+ * Writes `src/procs/zod/<name>.json` and prints the default (`Schema.parse({})` when that works).
+ * Anything the program cannot express exactly (an unknown transform, refine, regex Rust can't
+ * compile, ...) becomes `{ "t": "unsupported" }`: the Rust side then hands the call back to TS.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+type Node = Record<string, unknown>
+const [modName, exportName, outName] = process.argv.slice(2)
+if (!modName || !exportName || !outName) throw new Error('usage: zod.ts <module> <export> <name>')
+
+const API_DIR = join(import.meta.dir, '../../../packages/api/')
+// Load the router first: plugin packages import each other through commerce.config in that order.
+await import('../../../packages/api/src/routers/_app')
+const mod = (await import(Bun.resolveSync(modName, API_DIR))) as Record<string, unknown>
+const schema = mod[exportName] as { _zod: { def: Record<string, unknown> }; safeParse: (v: unknown) => { success: boolean; data?: unknown } }
+if (!schema?._zod) throw new Error(`${exportName} is not a Zod schema in ${modName}`)
+
+/** Constants a transform may name, looked up in the same module (and @commerce/core). */
+const core = (await import(Bun.resolveSync('@commerce/core', API_DIR))) as Record<string, unknown>
+const constant = (name: string): unknown => mod[name] ?? core[name]
+
+const gaps: string[] = []
+const unsupported = (why: string): Node => {
+  gaps.push(why)
+  return { t: 'unsupported', why }
+}
+
+/** Known transform shapes, by their source text. */
+function transform(src: string): Node {
+  const s = src.replace(/\s+/g, ' ').trim()
+  // `(r) => LIST.filter((code) => r.includes(code))`: keep LIST's order, only the codes given.
+  let m = s.match(/^\(?(\w+)\)? => (\w+)\.filter\(\(?(\w+)\)? => \1\.includes\(\3\)\)$/)
+  if (m) {
+    const list = constant(m[2] as string)
+    if (Array.isArray(list)) return { t: 'tx', hook: 'keep_order', list }
+  }
+  // `(r) => [...new Set(r)]`: first-seen order, no repeats.
+  m = s.match(/^\(?(\w+)\)? => \[\.\.\.new Set\(\1\)\]$/)
+  if (m) return { t: 'tx', hook: 'dedupe' }
+  return unsupported(`transform ${s.slice(0, 160)}`)
+}
+
+/**
+ * A refine's predicate as a small expression tree: `(s) => s.a.b > s.c || s.kind !== 'x'`.
+ * Paths on the parameter, number / string / boolean / null literals, === !== > >= < <=, && || !
+ * and parentheses. Anything else is unsupported.
+ */
+function predicate(src: string): Node | null {
+  const m = src.replace(/\s+/g, ' ').trim().match(/^\(?(\w+)\)? => (.+)$/)
+  if (!m) return null
+  const param = m[1] as string
+  const toks = (m[2] as string).match(/'[^']*'|"[^"]*"|===|!==|>=|<=|&&|\|\||[()!<>]|[\w.$]+/g) ?? []
+  if (toks.join('').replace(/\s/g, '') !== (m[2] as string).replace(/\s/g, '')) return null
+  let i = 0
+  const peek = () => toks[i]
+  const atom = (): Node | null => {
+    const t = toks[i++]
+    if (t === undefined) return null
+    if (t === '(') {
+      const e = or()
+      if (toks[i++] !== ')') return null
+      return e
+    }
+    if (t === '!') {
+      const a = atom()
+      return a ? { op: 'not', a } : null
+    }
+    if (/^'.*'$|^".*"$/.test(t)) return { lit: t.slice(1, -1) }
+    if (/^-?\d+(\.\d+)?$/.test(t.replace(/_/g, ''))) return { lit: Number(t.replace(/_/g, '')) }
+    if (t === 'true' || t === 'false') return { lit: t === 'true' }
+    if (t === 'null') return { lit: null }
+    if (t === param) return { path: [] }
+    if (t.startsWith(`${param}.`)) return { path: t.slice(param.length + 1).split('.') }
+    // A named constant from the module (e.g. MAX_PAISE).
+    const c = constant(t)
+    if (typeof c === 'number' || typeof c === 'string') return { lit: c }
+    return null
+  }
+  const cmp = (): Node | null => {
+    const a = atom()
+    const o = peek()
+    if (a && o && ['===', '!==', '>', '>=', '<', '<='].includes(o)) {
+      i++
+      const b = atom()
+      return b ? { op: 'cmp', cmp: o, a, b } : null
+    }
+    return a
+  }
+  const and = (): Node | null => {
+    let a = cmp()
+    while (a && peek() === '&&') {
+      i++
+      const b = cmp()
+      a = b ? { op: 'and', a, b } : null
+    }
+    return a
+  }
+  function or(): Node | null {
+    let a = and()
+    while (a && peek() === '||') {
+      i++
+      const b = and()
+      a = b ? { op: 'or', a, b } : null
+    }
+    return a
+  }
+  const e = or()
+  return e && i === toks.length ? e : null
+}
+
+/** An object's `.refine` checks around its program; superRefine and unknown shapes are unsupported. */
+function refined(inner: Node, checks: { _zod: { def: Record<string, unknown> } }[]): Node {
+  let out = inner
+  for (const c of checks) {
+    const d = c._zod.def
+    if (d.check !== 'custom') return unsupported(`check ${String(d.check)}`)
+    const e = predicate(String(d.fn))
+    if (!e) return unsupported(`refine ${String(d.fn).replace(/\s+/g, ' ').slice(0, 120)}`)
+    out = { t: 'refine', inner: out, expr: e }
+  }
+  return out
+}
+
+function str(def: Record<string, unknown>): Node {
+  const out: Node = { t: 'str', ops: [] as unknown[] }
+  for (const c of (def.checks as { _zod: { def: Record<string, unknown> } }[] | undefined) ?? []) {
+    const d = c._zod.def
+    if (d.check === 'overwrite') {
+      const tx = String(d.tx).replace(/\s+/g, ' ')
+      if (/=> \w+\.trim\(\)$/.test(tx)) (out.ops as unknown[]).push('trim')
+      else if (/=> \w+\.toLowerCase\(\)$/.test(tx)) (out.ops as unknown[]).push('lower')
+      else if (/=> \w+\.toUpperCase\(\)$/.test(tx)) (out.ops as unknown[]).push('upper')
+      else return unsupported(`string overwrite ${tx}`)
+    } else if (d.check === 'min_length') (out.ops as unknown[]).push({ min: d.minimum })
+    else if (d.check === 'max_length') (out.ops as unknown[]).push({ max: d.maximum })
+    else if (d.check === 'length_equals') (out.ops as unknown[]).push({ min: d.length }, { max: d.length })
+    else if (d.check === 'string_format') {
+      const p = d.pattern as RegExp | undefined
+      if (!p || p.flags.replace('u', '') !== '') return unsupported(`string format ${String(d.format)}`)
+      ;(out.ops as unknown[]).push({ re: p.source })
+    } else return unsupported(`string check ${String(d.check)}`)
+  }
+  return out
+}
+
+function num(def: Record<string, unknown>): Node {
+  const out: Node = { t: 'num' }
+  for (const c of (def.checks as { _zod: { def: Record<string, unknown> } }[] | undefined) ?? []) {
+    const d = c._zod.def
+    if (d.check === 'number_format' && (d.format === 'safeint' || d.format === 'int32')) out.int = d.format
+    else if (d.check === 'greater_than') Object.assign(out, { gt: d.value, gtIncl: d.inclusive })
+    else if (d.check === 'less_than') Object.assign(out, { lt: d.value, ltIncl: d.inclusive })
+    else if (d.check === 'multiple_of') out.step = d.value
+    else return unsupported(`number check ${String(d.check)}`)
+  }
+  return out
+}
+
+function walk(x: { _zod: { def: Record<string, unknown> } }): Node {
+  const def = x._zod.def
+  const checks = def.checks as unknown[] | undefined
+  switch (def.type) {
+    case 'string':
+      return str(def)
+    case 'number':
+      return num(def)
+    case 'boolean':
+      return checks?.length ? unsupported('boolean check') : { t: 'bool' }
+    case 'enum':
+      return { t: 'enum', vals: Object.values(def.entries as Record<string, unknown>) }
+    case 'literal':
+      return { t: 'enum', vals: def.values as unknown[] }
+    case 'unknown':
+    case 'any':
+      return { t: 'any' }
+    case 'null':
+      return { t: 'enum', vals: [null] }
+    case 'array': {
+      const out: Node = { t: 'arr', el: walk(def.element as never) }
+      for (const c of (checks as { _zod: { def: Record<string, unknown> } }[] | undefined) ?? []) {
+        const d = c._zod.def
+        if (d.check === 'min_length') out.min = d.minimum
+        else if (d.check === 'max_length') out.max = d.maximum
+        else if (d.check === 'length_equals') Object.assign(out, { min: d.length, max: d.length })
+        else return unsupported(`array check ${String(d.check)}`)
+      }
+      return out
+    }
+    case 'object': {
+      const catchall = def.catchall as { _zod: { def: { type: string } } } | undefined
+      const mode = !catchall ? 'strip' : catchall._zod.def.type === 'never' ? 'strict' : catchall._zod.def.type === 'unknown' ? 'loose' : null
+      if (!mode) return unsupported('object catchall')
+      const shape = def.shape as Record<string, never>
+      const obj: Node = { t: 'obj', mode, keys: Object.entries(shape).map(([k, v]) => [k, walk(v)]) }
+      return checks?.length ? refined(obj, checks as never) : obj
+    }
+    case 'record': {
+      const key = walk(def.keyType as never)
+      if (key.t !== 'str' && key.t !== 'enum') return unsupported('record key')
+      return { t: 'rec', key, val: walk(def.valueType as never) }
+    }
+    case 'default':
+      return { t: 'def', inner: walk(def.innerType as never), val: def.defaultValue }
+    case 'prefault':
+      return { t: 'pre', inner: walk(def.innerType as never), val: def.defaultValue }
+    case 'catch': {
+      // `.catch(v)` gives v for any failure; only a constant value is expressible.
+      const cv = def.catchValue as (ctx: unknown) => unknown
+      let val: unknown
+      try {
+        val = cv({ error: { issues: [] }, input: undefined, value: undefined })
+      } catch {
+        return unsupported('catch value')
+      }
+      return { t: 'catch', inner: walk(def.innerType as never), val }
+    }
+    case 'optional':
+      return { t: 'opt', inner: walk(def.innerType as never) }
+    case 'nullable':
+      return { t: 'nullable', inner: walk(def.innerType as never) }
+    case 'pipe': {
+      const outDef = (def.out as { _zod: { def: Record<string, unknown> } })._zod.def
+      if (outDef.type === 'transform') return { t: 'pipe', in: walk(def.in as never), tx: transform(String(outDef.transform)) }
+      return { t: 'seq', in: walk(def.in as never), out: walk(def.out as never) }
+    }
+    case 'union': {
+      const opts = (def.options as never[]).map(walk)
+      return { t: 'union', opts }
+    }
+    default:
+      return unsupported(`type ${String(def.type)}`)
+  }
+}
+
+const program = walk(schema)
+const dir = join(import.meta.dir, '../src/procs/zod')
+mkdirSync(dir, { recursive: true })
+writeFileSync(join(dir, `${outName}.json`), `${JSON.stringify(program)}\n`)
+const empty = schema.safeParse({})
+console.log(`wrote src/procs/zod/${outName}.json`)
+console.log(`default: ${empty.success ? JSON.stringify(empty.data) : '(parse({}) fails)'}`)
+if (gaps.length) console.log(`UNSUPPORTED (Rust hands back when reached):\n  ${gaps.join('\n  ')}`)

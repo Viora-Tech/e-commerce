@@ -1,6 +1,6 @@
 //! The procedures ported with the kit (bulk rounds): their guards and dispatch, kept apart from
 //! the hand-written list in mod.rs. Each area's procedures sit together.
-use super::{content, kit_batch2 as b2, In, Out, Spec, R};
+use super::{content, kit_batch2 as b2, kit_batch3 as b3, In, Out, Spec, R};
 use crate::rpc::V;
 use crate::Ctx;
 
@@ -60,6 +60,18 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("shopifyImport.issues", read("apps.manage")),
     ("forms.submissions.list", read("customers.read")),
     ("search.synonyms.get", read("online_store.read")),
+    // Saved settings parsed by their Zod schema (zparse), markets, packages
+    ("returns.policy", read("settings.read")),
+    ("markets.settings", read("settings.read")),
+    ("markets.list", read("settings.read")),
+    ("markets.get", read("settings.read")),
+    ("shipping.packages.list", read("settings.read")),
+    ("reviews.settings.get", read("products.read")),
+    ("reviews.summary", read("products.read")),
+    ("loyalty.settings.get", read("settings.read")),
+    ("codRto.settings.get", read("settings.read")),
+    ("quantityBreaks.settings", read("discounts.read")),
+    ("backInStock.settings.get", read("settings.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -113,6 +125,17 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "shopifyImport.issues" => b2::import_issues(ctx, i).await,
         "forms.submissions.list" => b2::form_submissions(ctx, i).await,
         "search.synonyms.get" => b2::search_synonyms(ctx, i).await,
+        "returns.policy" => b3::return_policy(ctx, i).await,
+        "markets.settings" => b3::market_settings(ctx, i).await,
+        "markets.list" => b3::markets_list(ctx, i).await,
+        "markets.get" => b3::market_get(ctx, i).await,
+        "shipping.packages.list" => b3::packages(ctx, i).await,
+        "reviews.settings.get" => b3::reviews_settings(ctx, i).await,
+        "reviews.summary" => b3::reviews_summary(ctx, i).await,
+        "loyalty.settings.get" => b3::loyalty_settings(ctx, i).await,
+        "codRto.settings.get" => b3::cod_rto_settings(ctx, i).await,
+        "quantityBreaks.settings" => b3::quantity_breaks_settings(ctx, i).await,
+        "backInStock.settings.get" => b3::back_in_stock_settings(ctx, i).await,
         _ => return None,
     })
 }

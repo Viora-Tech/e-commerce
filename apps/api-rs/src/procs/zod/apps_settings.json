@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["installed",{"t":"def","inner":{"t":"arr","el":{"t":"str","ops":[{"min":1}]}},"val":[]}],["settings",{"t":"opt","inner":{"t":"rec","key":{"t":"str","ops":[]},"val":{"t":"any"}}}]]}
