@@ -18,13 +18,38 @@ import { EMI_STYLES } from './emi-styles.generated'
  */
 
 /** A provider the plain box draws: Velocity's parts and limits, or Cashfree (all null). */
-export type PlainEmiProvider = {
+export type PlainEmiCardProvider = {
   id: 'cashfree' | 'velocity'
   parts: number | null
   min: number | null
   max: number | null
   fee: boolean
 }
+
+/**
+ * Snapmint: its least order (`min`), a checkout fee (`fee`: no plan is No Cost) and the
+ * merchant's plans read from Snapmint (`terms`: months, down payment %, instalment %, least and
+ * most rupees); null when they could not be read (the page then estimates, as React's does).
+ */
+export type PlainEmiSnapmint = {
+  id: 'snapmint'
+  min: number
+  fee: boolean
+  terms: [number, number, number, number, number][] | null
+}
+
+/**
+ * Razorpay card EMI: its least order, the public key id and the merchant's banks read from
+ * Razorpay's Methods API (code, least amount in paise, [months, yearly rate %] each).
+ */
+export type PlainEmiRazorpay = {
+  id: 'razorpay'
+  min: number
+  key: string | null
+  banks: [string, number, [number, number][]][]
+}
+
+export type PlainEmiProvider = PlainEmiCardProvider | PlainEmiSnapmint | PlainEmiRazorpay
 
 export type PlainEmi = {
   /** The product's name, for the sheet's header. */
@@ -37,19 +62,50 @@ export type PlainEmi = {
     securedBy: boolean
     showDownPayment: boolean
     laterAtPayment: boolean
+    /** Razorpay tenures shown as No Cost EMI, and the card kinds shoppers can use. */
+    noCostMonths: number[]
+    credit: boolean
+    debit: boolean
   }
 }
 
 /**
  * The config as the plain box's data, keys in one fixed order (Rust writes the same JSON), or
- * why the plain box cannot draw it: Snapmint and Razorpay read their plans over the network,
- * and Velocity on Sandbox keys shows to the store's staff only.
+ * why the plain box cannot draw it: Razorpay without its banks shows Razorpay's own widget, and
+ * Velocity on Sandbox keys shows to the store's staff only. Snapmint's plans and Razorpay's
+ * banks come in `config` already (`withEmiPlans`, the same cached reads React's page makes).
  */
 export function plainEmiOf(config: EmiOffersConfig, title: string): PlainEmi | string {
   const p: PlainEmiProvider[] = []
   for (const x of config.providers) {
-    if (x.id === 'snapmint' || x.id === 'razorpay') return 'main-product:emi-network'
-    if (x.id === 'velocity') {
+    if (x.id === 'razorpay') {
+      if (!x.banks) return 'main-product:emi-razorpay-widget'
+      p.push({
+        id: 'razorpay',
+        min: x.minPaise ?? 0,
+        key: x.razorpayKeyId,
+        banks: x.banks.map((b) => [
+          b.code,
+          b.minAmountPaise,
+          b.plans.map((q): [number, number] => [q.months, q.ratePct]),
+        ]),
+      })
+    } else if (x.id === 'snapmint') {
+      p.push({
+        id: 'snapmint',
+        min: x.minPaise ?? 0,
+        fee: x.fee === true,
+        terms: x.terms
+          ? x.terms.map((t): [number, number, number, number, number] => [
+              t.months,
+              t.downPaymentPercent,
+              t.instalmentPercent,
+              t.minRupees,
+              t.maxRupees,
+            ])
+          : null,
+      })
+    } else if (x.id === 'velocity') {
       if (x.staffOnly) return 'main-product:emi-staff'
       p.push({
         id: 'velocity',
@@ -70,6 +126,9 @@ export function plainEmiOf(config: EmiOffersConfig, title: string): PlainEmi | s
       securedBy: d?.securedBy ?? true,
       showDownPayment: d?.showDownPayment ?? true,
       laterAtPayment: d?.laterAtPayment ?? false,
+      noCostMonths: d?.noCostMonths ?? [],
+      credit: d?.cardKinds.credit ?? true,
+      debit: d?.cardKinds.debit ?? true,
     },
   }
 }
@@ -141,17 +200,26 @@ export const EMI_ISLAND = `(function () {
     setTimeout(finish, 260);
   }
   box.addEventListener('click', function (e) {
-    var t = e.target && e.target.closest ? e.target.closest('[data-emi-open], [data-emi-close], [data-emi-buy]') : null;
+    var t = e.target && e.target.closest ? e.target.closest('[data-emi-open], [data-emi-close], [data-emi-buy], [data-emi-more]') : null;
     var dialog;
     if (!t) return;
     if (t.hasAttribute('data-emi-close')) { close(t.closest('dialog')); return; }
+    // "Show N more banks": the section lists every bank (React's \`showAll\`).
+    if (t.hasAttribute('data-emi-more') && open) {
+      open.st.all[t.getAttribute('data-emi-more')] = true;
+      var keep = [];
+      open.dialog.querySelectorAll('details.emi-row').forEach(function (d) { keep.push(d.open); });
+      draw();
+      open.dialog.querySelectorAll('details.emi-row').forEach(function (d, i) { if (i < keep.length) d.open = Boolean(keep[i]); });
+      return;
+    }
     if (t.hasAttribute('data-emi-open')) {
       var root = t.closest('.emi-offers');
       dialog = root && root.querySelector('dialog.emi-sheet');
       var offer = root && emOffer(emi, Number(root.getAttribute('data-emi-amount')));
       if (!dialog || !offer) return;
       var blocked = box.wcEmi ? box.wcEmi.blocked() : null;
-      open = { dialog: dialog, offer: offer, st: { pick: emDefaultPick(offer, emTabFor(offer, t.getAttribute('data-emi-open'))), canBuy: Boolean(box.wcEmi) && !blocked, blocked: blocked, busy: false, failed: false } };
+      open = { dialog: dialog, offer: offer, st: { pick: emDefaultPick(offer, emTabFor(offer, t.getAttribute('data-emi-open'))), canBuy: Boolean(box.wcEmi) && !blocked, blocked: blocked, busy: false, failed: false, all: {} } };
       draw();
       dialog.showModal();
       var focus = emTabFor(offer, t.getAttribute('data-emi-open'));

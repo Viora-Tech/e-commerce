@@ -108,11 +108,20 @@ content pages **38/38**. Browser: the sheet opens, plan picks redraw, Buy posts
 `break-buy-now` with `pay: cashfree_emi`.
 
 Left inside the box:
-- Snapmint / Razorpay EMI: point their two plan URLs (`snapmint-script.ts`,
-  `razorpay-emi-terms.ts`) at an env-overridable base so a fake server can answer, then port
-  their plan reads to Rust (about 1 day per side). Waimers uses both, so its product pages still
-  hand back for EMI.
-- Reviews: the stars and structured data are done (25 Dec, both sides). With the Reviews app
+- Snapmint / Razorpay EMI: done (25 Dec, both sides). Their plan URLs take an env base
+  (`SNAPMINT_SCRIPT_BASE`, `RAZORPAY_API_BASE`; unset = the real ones) so a local fake answers.
+  Next reads them in `load.ts` (`withEmiPlans`); Rust in `main_product/emi_plans.rs` (same
+  regex, the same JS key order for Razorpay's banks, 6 h cache / 10 min after a failure, 1.5 s
+  wait). One JS renderer (`emi-draw.ts`) draws the Snapmint "Recommended" UPI banner (plans or
+  the [3, 6] estimate, the fee, "Pay X now"), Razorpay's credit-card banner or card line with
+  bank logos and "+N", "Secured by Razorpay", and the sheet's bank rows (no-cost months, credit /
+  debit switches, "Show N more banks", Pay later); `emi.rs` writes the same bytes. Razorpay
+  without any bank plan hands back (`main-product:emi-razorpay-widget`). Checked by 77 generated
+  card cases (11 provider mixes x 7 prices, `main-product-emi-cases.json`, Rust test
+  `matches_next_cards`) and 8 whole.py cases (`--emi-net`, which starts the fake on port 4697;
+  Next and Rust must run with `fake_emi_env()`). Browser: the plain sheet's text, after "Show
+  more banks", is the same as React's on the same data.
+- Reviews (the one piece left for Waimers): the stars and structured data are done (25 Dec, both sides). With the Reviews app
   installed the box's stars use its published figure (else the imported one) and the structured
   data lists its first 5 published reviews in the app's sort (`main_product/reviews.rs`, settings
   read strictly, else `main-product:rust-reviews-settings`). Checked by whole.py on a product

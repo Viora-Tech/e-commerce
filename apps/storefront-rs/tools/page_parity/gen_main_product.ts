@@ -28,7 +28,12 @@ import {
   BREAKS_ISLAND,
 } from '../../../storefront/src/lib/plain-html/main-product/breaks'
 import { MAIN_PRODUCT_CSS } from '../../../storefront/src/lib/plain-html/main-product/css'
-import { EMI_ISLAND } from '../../../storefront/src/lib/plain-html/main-product/emi'
+import {
+  EMI_ISLAND,
+  emiCardsHtml,
+  emiDataScript,
+  type PlainEmi,
+} from '../../../storefront/src/lib/plain-html/main-product/emi'
 import { mainProductHtml } from '../../../storefront/src/lib/plain-html/main-product/html'
 import { MAIN_PRODUCT_ISLAND } from '../../../storefront/src/lib/plain-html/main-product/island'
 import { plainSettings } from '../../../storefront/src/lib/plain-html/main-product/settings'
@@ -649,4 +654,78 @@ writeFileSync(
 )
 writeFileSync(join(out, 'main-product-emi.css'), emiCss)
 writeFileSync(join(out, 'main-product-emi-island.js'), EMI_ISLAND)
+
+// The EMI widget's cards for each provider mix and price (`emi.rs` must write the same bytes).
+const emiD = (o: Partial<PlainEmi['d']> = {}): PlainEmi['d'] => ({
+  offersText: null,
+  securedBy: true,
+  showDownPayment: true,
+  laterAtPayment: false,
+  noCostMonths: [],
+  credit: true,
+  debit: true,
+  ...o,
+})
+const SNAP: PlainEmi['p'][number] = {
+  id: 'snapmint',
+  min: 150000,
+  fee: false,
+  terms: [
+    [3, 25, 25, 1500, 200000],
+    [6, 0, 17.5, 1000, 200000],
+    [9, 10, 10.25, 5000, 150000],
+  ],
+}
+const RZP: PlainEmi['p'][number] = {
+  id: 'razorpay',
+  min: 300000,
+  key: 'rzp_live_ABCDEF123',
+  banks: [
+    ['YESB', 0, [[3, 16], [6, 16], [9, 16]]],
+    ['HDFC', 300000, [[3, 15], [6, 15], [12, 15.5]]],
+    ['HDFC_DC', 500000, [[3, 14], [6, 14]]],
+    ['ICIC', 0, [[3, 13.5], [6, 0]]],
+    ['INDB', 0, [[6, 15]]],
+    ['BARB', 0, [[3, 14]]],
+    ['KKBK', 250000, [[3, 15.99]]],
+    ['AMEX', 0, [[3, 12], [6, 12]]],
+    ['ZETA', 0, [[3, 18]]],
+  ],
+}
+const VEL: PlainEmi['p'][number] = { id: 'velocity', parts: 3, min: null, max: null, fee: false }
+const CF: PlainEmi['p'][number] = { id: 'cashfree', parts: null, min: null, max: null, fee: false }
+const emiCase = (name: string, p: PlainEmi['p'], d = emiD(), min = 100000) => ({
+  name,
+  emi: { t: 'Glass pad', min, p, d } satisfies PlainEmi,
+})
+const emiCases = [
+  emiCase('snapmint plans', [SNAP]),
+  emiCase('snapmint estimate', [{ ...SNAP, terms: null }]),
+  emiCase('snapmint fee, no down payment shown', [{ ...SNAP, fee: true }], emiD({ showDownPayment: false })),
+  emiCase('razorpay banks', [RZP]),
+  emiCase('razorpay no-cost 6, debit off, offers line', [RZP], emiD({ noCostMonths: [3, 6], debit: false, offersText: '10% off with HDFC' })),
+  emiCase('razorpay credit off, secured off', [RZP], emiD({ credit: false, securedBy: false })),
+  emiCase('razorpay + snapmint', [RZP, SNAP]),
+  emiCase('razorpay + snapmint + velocity + cashfree', [RZP, SNAP, VEL, CF], emiD({ laterAtPayment: true })),
+  emiCase('snapmint + velocity', [SNAP, VEL]),
+  emiCase('velocity + razorpay', [VEL, RZP]),
+  emiCase('razorpay no banks left', [{ ...RZP, banks: [] }, CF]),
+]
+const emiPrices = [99900, 149900, 199900, 349900, 649900, 1299900, 25000000]
+writeFileSync(
+  join(out, 'main-product-emi-cases.json'),
+  `${JSON.stringify(
+    emiCases.flatMap((c) =>
+      emiPrices.map((price) => ({
+        name: `${c.name} @ ${price}`,
+        emi: c.emi,
+        price,
+        html: emiCardsHtml(c.emi, price),
+        data: emiDataScript(c.emi),
+      })),
+    ),
+    null,
+    1,
+  )}\n`,
+)
 console.log('wrote', out, caseOut.length, 'cases', css.length, 'bytes of CSS')

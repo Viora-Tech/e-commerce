@@ -12,7 +12,7 @@ import { headers } from 'next/headers'
 import { productCartOffers } from '../../cart-offers'
 import { getProductByHandle, type ProductDetail } from '../../catalog'
 import { productEmiDeals } from '../../emi-deals'
-import { storeEmiOffers } from '../../emi-offers'
+import { storeEmiOffers, withEmiPlans } from '../../emi-offers'
 import { emiConfigWhere } from '../../emi-tiles'
 import { marketPricingFor } from '../../market-pricing'
 import { MARKET_HEADERS } from '../../markets'
@@ -263,7 +263,8 @@ export async function loadMainProduct(
   const [upiDiscount, legacyEmi, emiApp, panels, breaks, offers, shownTheme] = await Promise.all([
     storeRead(storeId, 'upi-discount', (tx) => storeUpiDiscount(tx, storeId)),
     storeRead(storeId, 'legacy-emi', (tx) => storeOffersEmi(tx, storeId)),
-    storeRead(storeId, 'emi-offers', (tx) => storeEmiOffers(tx, storeId)),
+    // Snapmint's plans and Razorpay's banks: the same cached reads (at most 1.5 s) as React's.
+    storeRead(storeId, 'emi-offers', (tx) => storeEmiOffers(tx, storeId)).then(withEmiPlans),
     storeRead(storeId, 'policy-panels', (tx) => policyPanels(tx)),
     // A deal under a running A/B test notes each visit: React's page for now.
     breaksOrTest(storeId, product),

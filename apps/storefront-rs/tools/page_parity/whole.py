@@ -124,8 +124,9 @@ BREAK_CASES = [
 
 
 # EMI & offers cases: the app installed with test settings and made-up provider fields on the
-# LOCAL store only (Cashfree and Velocity need no network read; Snapmint and Razorpay would make
-# the React page call the real providers, so they have no case).
+# LOCAL store only. Snapmint's plans and Razorpay's banks come from a local fake (FAKE_EMI below):
+# start Next and Rust with SNAPMINT_SCRIPT_BASE / RAZORPAY_API_BASE pointing at it (see
+# `fake_emi_env`); without them those cases would call the real providers, so they are skipped.
 def emi_sql(settings, embed=None):
     app = json.dumps(settings).replace("'", "''")
     state = json.dumps({"enabled": True, "settings": embed or {}}).replace("'", "''")
@@ -143,6 +144,102 @@ EMI_BOTH = {
     "adjustments": {"velocity": {"type": "percent", "value": 2}},
 }
 EMI_LINE = {"providers": ["velocity", "cashfree"], "minPricePaise": 50000, "offersText": "Extra bank offers at checkout", "placements": {"offersLine": True}}
+# The fake's answers: Snapmint's merchant script per merchant id, Razorpay's Methods per key id.
+FAKE_EMI_PORT = 4697
+SNAP_TERMS = [
+    {"tenure": 3, "dpPercent": 25, "emiPercent": 25, "minAmount": 1500, "maxAmount": 200000},
+    {"tenure": 6, "dpPercent": "0", "emiPercent": 17.5, "minAmount": 1000, "maxAmount": 200000},
+    {"tenure": 9, "dpPercent": 10, "emiPercent": 10.25, "minAmount": 5000, "maxAmount": 150000},
+]
+FAKE_SNAPMINT = {"wcplans1": SNAP_TERMS, "wcplans2": SNAP_TERMS[:1]}
+RZP_PLANS = {
+    "HDFC": {"plans": {"3": 15, "6": 15, "12": 15.5}, "min_amount": 300000},
+    "ICIC": {"plans": {"3": 13.5, "6": 0}},
+    "HDFC_DC": {"plans": [{"duration": 3, "interest": 14}, {"duration": 6, "interest": 14}], "min_amount": 500000},
+    "YESB": {"plans": {"3": 16, "6": 16, "9": 16}},
+    "INDB": {"plans": {"6": 15}},
+    "BARB": {"plans": {"3": 14}},
+    "KKBK": {"plans": {"3": 15.99}, "min_amount": 250000},
+    "AMEX": {"plans": {"3": 12, "6": 12}},
+    "ZETA": {"plans": {"3": 18}},
+}
+FAKE_RAZORPAY = {"rzp_test_WCFAKE01": {"emi_plans": RZP_PLANS}, "rzp_test_WCFAKE02": {"emi_plans": {"SBIN": {"plans": {"3": 14, "6": 14}}}}}
+
+
+def fake_emi_env():
+    return {
+        "SNAPMINT_SCRIPT_BASE": f"http://127.0.0.1:{FAKE_EMI_PORT}/snapmint/",
+        "RAZORPAY_API_BASE": f"http://127.0.0.1:{FAKE_EMI_PORT}/razorpay/",
+    }
+
+
+def start_fake_emi():
+    """The local fake Snapmint and Razorpay answer on FAKE_EMI_PORT for this run."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from urllib.parse import parse_qs, urlparse
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_GET(self):
+            u = urlparse(self.path)
+            body, kind = None, "text/plain"
+            if u.path.startswith("/snapmint/") and u.path[10:] in FAKE_SNAPMINT:
+                plans = json.dumps(FAKE_SNAPMINT[u.path[10:]]).replace("\\", "\\\\").replace('"', '\\"')
+                body, kind = f"window.SnapmintMerchant = {{ id: 1, plans: JSON.parse('{plans}') }};", "application/javascript"
+            elif u.path == "/razorpay/methods":
+                key = (parse_qs(u.query).get("key_id") or [""])[0]
+                if key in FAKE_RAZORPAY:
+                    body, kind = json.dumps(FAKE_RAZORPAY[key]), "application/json"
+            if body is None:
+                self.send_response(404)
+                self.end_headers()
+                return
+            data = body.encode()
+            self.send_response(200)
+            self.send_header("content-type", kind)
+            self.send_header("content-length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+    try:
+        srv = ThreadingHTTPServer(("127.0.0.1", FAKE_EMI_PORT), H)
+    except OSError:
+        return None
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+EMI_SNAP = {
+    "enabled": ["cod", "snapmint"],
+    "providers": {"snapmint": {"merchantId": " wcplans1 "}},
+}
+EMI_RZP = {
+    "enabled": ["cod", "razorpay"],
+    "methods": [{"id": "emi", "on": True}],
+    "providers": {"razorpay": {"keyId": "rzp_test_WCFAKE01"}},
+}
+EMI_ALL = {
+    "enabled": ["cod", "razorpay", "snapmint", "velocity", "cashfree"],
+    "methods": [{"id": "emi", "on": True}],
+    "providers": {
+        "razorpay": {"keyId": "rzp_test_WCFAKE01"},
+        "snapmint": {"merchantId": "wcplans1"},
+        "cashfree": {"appId": "test-app-id"},
+        "velocity": {"merchantId": "test-merchant", "mode": "live", "emiType": "pay_in_3"},
+    },
+    "adjustments": {"snapmint": {"type": "percent", "value": 2}},
+}
+EMI_NET_CASES = [
+    ("emi: snapmint plans", "superglide-glass-mousepad-v2", EMI_SNAP, emi_sql({"providers": ["snapmint"], "minPricePaise": 50000, "snapmint": {"minOrderPaise": 50000}})),
+    ("emi: snapmint estimate (no plans)", "superglide-glass-mousepad-v2", {**EMI_SNAP, "providers": {"snapmint": {"merchantId": "wcnoplans"}}}, emi_sql({"providers": ["snapmint"], "minPricePaise": 50000, "snapmint": {"minOrderPaise": 50000, "showDownPayment": False}})),
+    ("emi: razorpay banks", "superglide-glass-mousepad-v2", EMI_RZP, emi_sql({"providers": ["razorpay"], "minPricePaise": 50000, "razorpay": {"minOrderPaise": 50000, "noCostMonths": [6, 3], "debit": False}})),
+    ("emi: razorpay no banks (widget)", "superglide-glass-mousepad-v2", {**EMI_RZP, "providers": {"razorpay": {"keyId": "rzp_test_WCNOBANKS"}}}, emi_sql({"providers": ["razorpay"]})),
+    ("emi: all four, fee, offers line", "wlmouse-chunhua-gaming-mouse-pad", EMI_ALL, emi_sql({"providers": ["cashfree", "velocity", "snapmint", "razorpay"], "minPricePaise": 50000, "snapmint": {"minOrderPaise": 50000}, "razorpay": {"minOrderPaise": 50000, "payLater": True}, "offersText": "Bank offers at checkout", "placements": {"offersLine": True}})),
+    ("emi: snapmint + breaks", "wlmouse-chunhua-gaming-mouse-pad", EMI_SNAP, emi_sql({"providers": ["snapmint"], "minPricePaise": 50000, "snapmint": {"minOrderPaise": 50000}}) + BREAK_CASES[0][2]),
+]
 EMI_CASES = [
     # (name, handle, payments, sql)
     ("emi: cashfree card EMI", "wlmouse-chunhua-gaming-mouse-pad", EMI_CASHFREE, emi_sql({"providers": ["cashfree"]})),
@@ -565,6 +662,13 @@ MARKET_CASES = [
      market_sql(currency="INR", rate="null", rounding="none", bp=1000, country="IN") + EMI_CASES[1][3], market_headers("INR", "IN")),
     ("market: AED, breaks hand back", BREAK_CASES[0][1], None, market_sql() + BREAK_CASES[0][2], market_headers("AED")),
 ]
+EMI_NET_CASES += [
+    ("emi: snapmint + pre-order deposit", "es-saturn-pro-gaming-mousepad", EMI_SNAP,
+     emi_sql({"providers": ["snapmint"], "minPricePaise": 50000, "snapmint": {"minOrderPaise": 50000}})
+     + preorder_sql("es-saturn-pro-gaming-mousepad", ships_in_days="20", payment_mode="'fixed'", deposit_paise="50000")),
+    ("emi: snapmint abroad (hidden)", "superglide-glass-mousepad-v2", EMI_SNAP,
+     emi_sql({"providers": ["snapmint"], "minPricePaise": 50000}) + market_sql()),
+]
 
 
 def case_list(suffixes):
@@ -624,6 +728,7 @@ def main():
     ap.add_argument("--keep", action="store_true", help="write every pair, equal ones too")
     ap.add_argument("--breaks-on", action="store_true", help="leave the quantity-breaks embed on (Waimers)")
     ap.add_argument("--products", action="store_true", help="product page cases only (Next with STOREFRONT_PLAIN_MORE=1)")
+    ap.add_argument("--emi-net", action="store_true", help="add Snapmint/Razorpay cases: starts the fake; Next and Rust must run with fake_emi_env()")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     before = snapshot()
@@ -692,8 +797,12 @@ values ('{POLICY_ID}11', '{STORE}', 'refund-policy', 'Refunds', '{{}}'::jsonb, {
             setups = [(f"product {h}", h, None, "") for h in PRODUCTS] + [
                 ("product UPI price + policy panels", PRODUCTS[0], upi, panels),
                 ("product 12 variants + UPI", PRODUCTS[1], upi, ""),
-            ] + [(name, handle, None, q) for name, handle, q in BREAK_CASES] + EMI_CASES + REVIEW_CASES + VIDEO_CASES + LAUNCH_CASES + PREORDER_CASES + [c[:4] for c in MARKET_CASES]
+            ] + [(name, handle, None, q) for name, handle, q in BREAK_CASES] + EMI_CASES + REVIEW_CASES + VIDEO_CASES + LAUNCH_CASES + PREORDER_CASES + [c[:4] for c in MARKET_CASES] + (EMI_NET_CASES if a.emi_net else [])
+            fake = start_fake_emi() if a.emi_net else None
+            if a.emi_net and fake is None:
+                print("fake EMI port busy: is another run going?", flush=True)
             rust_headers = {c[0]: c[4] for c in MARKET_CASES}
+            rust_headers["emi: snapmint abroad (hidden)"] = market_headers("AED")
             for name, handle, payments, extra_sql in setups:
                 if a.only and a.only not in name:
                     continue

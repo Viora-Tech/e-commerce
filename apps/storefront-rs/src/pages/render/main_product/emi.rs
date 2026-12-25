@@ -2,8 +2,9 @@
 //! `apps/storefront/src/lib/plain-html/main-product/emi.ts` and `emi-draw.ts`.
 //!
 //! - `load`: `storeEmiOffers` (`parseEmiWidgetSettings`, `emiOffersConfig`), `emiConfigWhere`
-//!   (product page) and `plainEmiOf` for a store with the app installed. Snapmint and Razorpay
-//!   read their plans over the network (`main-product:emi-network`), Velocity on Sandbox keys
+//!   (product page) and `plainEmiOf` for a store with the app installed. Snapmint's plans and
+//!   Razorpay's banks are read as Next reads them (`emi_plans.rs`); Razorpay without its banks
+//!   shows Razorpay's own widget (`main-product:emi-razorpay-widget`), Velocity on Sandbox keys
 //!   shows to staff only (`main-product:emi-staff`), and the app's Offers card is Next's
 //!   (`main-product:emi-offers`: Rust hands back whenever one of its switches is on).
 //! - `cards`: `emCards` for a variant's price; `json`: the island's data in Next's key order.
@@ -13,7 +14,8 @@
 
 use super::html::{esc, icon, js_trim};
 use super::load::{emi_method_on, Payments};
-use crate::liquid::filters::shopify_money::{currency_style, format_money};
+use super::emi_plans::{self, RazorpayBank, SnapmintTerms};
+use crate::liquid::filters::shopify_money::{currency_style, format_money, js_round};
 use crate::pages::data::db::Tx;
 use crate::AnyErr;
 use serde_json::{Map, Value as Json};
@@ -23,14 +25,19 @@ pub const APP_ID: &str = "emi-pay-later";
 const EMBED: &str = "emi-pay-later/Offers";
 const PROVIDERS: [&str; 4] = ["razorpay", "snapmint", "velocity", "cashfree"];
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Provider {
-    /// `cashfree` or `velocity`.
+    /// `cashfree`, `velocity`, `snapmint` or `razorpay`.
     pub id: &'static str,
     pub parts: Option<i64>,
     pub min: Option<i64>,
     pub max: Option<i64>,
     pub fee: bool,
+    /// Snapmint: the merchant's plans; None when they could not be read (an estimate).
+    pub terms: Option<Vec<SnapmintTerms>>,
+    /// Razorpay: the public key id and the merchant's banks.
+    pub key: Option<String>,
+    pub banks: Option<Vec<RazorpayBank>>,
 }
 
 /// `PlainEmi`.
@@ -43,6 +50,10 @@ pub struct Emi {
     pub secured_by: bool,
     pub show_down_payment: bool,
     pub later_at_payment: bool,
+    /// Razorpay tenures shown as No Cost EMI, and the card kinds shoppers can use.
+    pub no_cost_months: Vec<i64>,
+    pub credit: bool,
+    pub debit: bool,
 }
 
 /// The parts of `EmiWidgetSettings` the widget reads, after Zod's defaults.
@@ -59,6 +70,11 @@ struct Settings {
     secured_by: bool,
     offers_text: String,
     deals_on: bool,
+    rz_min: i64,
+    no_cost_months: Vec<i64>,
+    credit: bool,
+    debit: bool,
+    sm_min: i64,
 }
 
 type Unsure = &'static str;
@@ -128,17 +144,20 @@ fn settings(raw: Option<&Json>) -> Result<Settings, Unsure> {
         },
     };
     let rz = object(o, "razorpay")?.unwrap_or(&empty);
-    for k in ["credit", "debit"] {
-        flag(rz, k, true)?;
-    }
-    price(rz, "minOrderPaise", 300_000)?;
-    match rz.get("noCostMonths") {
-        None => {}
-        Some(Json::Array(a)) if a.len() <= 8 && a.iter().all(|m| int_in(m, 3.0, 12.0).is_some_and(|n| [3, 6, 9, 12].contains(&n))) => {}
+    let credit = flag(rz, "credit", true)?;
+    let debit = flag(rz, "debit", true)?;
+    let rz_min = price(rz, "minOrderPaise", 300_000)?;
+    // `noCostList`: the listed tenures, each once, in [3, 6, 9, 12] order.
+    let no_cost_months: Vec<i64> = match rz.get("noCostMonths") {
+        None => vec![],
+        Some(Json::Array(a)) if a.len() <= 8 && a.iter().all(|m| int_in(m, 3.0, 12.0).is_some_and(|n| [3, 6, 9, 12].contains(&n))) => {
+            let given: Vec<i64> = a.iter().filter_map(|m| int_in(m, 3.0, 12.0)).collect();
+            [3, 6, 9, 12].into_iter().filter(|m| given.contains(m)).collect()
+        }
         _ => return Err(UNSURE),
-    }
+    };
     let sm = object(o, "snapmint")?.unwrap_or(&empty);
-    price(sm, "minOrderPaise", 150_000)?;
+    let sm_min = price(sm, "minOrderPaise", 150_000)?;
     let pl = object(o, "placements")?.unwrap_or(&empty);
     for (k, d) in [("cart", true), ("checkout", true), ("tiles", false)] {
         flag(pl, k, d)?;
@@ -178,13 +197,15 @@ fn settings(raw: Option<&Json>) -> Result<Settings, Unsure> {
             Some(v) => text_max(v, 120)?,
         },
         deals_on,
+        rz_min,
+        no_cost_months,
+        credit,
+        debit,
+        sm_min,
     })
 }
 
-/// `isSnapmintMerchantId`.
-fn snapmint_id(v: &str) -> bool {
-    !v.is_empty() && v.len() <= 40 && v.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
-}
+use emi_plans::snapmint_id;
 
 fn field<'a>(p: &'a Payments, provider: &str, k: &str) -> Option<&'a str> {
     p.providers.get(provider).and_then(|o| o.get(k)).and_then(Json::as_str)
@@ -248,10 +269,38 @@ pub(super) async fn load(tx: &Tx<'_>, title: &str, payments: &Payments) -> Resul
     if on.is_empty() {
         return Ok(Ok(None));
     }
+    // `withEmiPlans`: Snapmint's plans and Razorpay's banks, read side by side (each cached).
+    let merchant = field(payments, "snapmint", "merchantId").map(js_trim).filter(|_| on.contains(&"snapmint"));
+    let key = field(payments, "razorpay", "keyId").filter(|k| k.starts_with("rzp_") && s.providers.contains(&"razorpay"));
+    let (terms, banks) = tokio::join!(
+        async {
+            match merchant {
+                Some(m) => emi_plans::snapmint_terms(m).await,
+                None => None,
+            }
+        },
+        async {
+            if on.contains(&"razorpay") {
+                emi_plans::razorpay_banks(key).await
+            } else {
+                None
+            }
+        }
+    );
     let mut providers = vec![];
     for id in on {
         match id {
-            "snapmint" | "razorpay" => return Ok(Err("main-product:emi-network")),
+            "razorpay" => {
+                let Some(banks) = banks.clone() else { return Ok(Err("main-product:emi-razorpay-widget")) };
+                providers.push(Provider { id: "razorpay", min: Some(s.rz_min), key: key.map(str::to_string), banks: Some(banks), ..Default::default() });
+            }
+            "snapmint" => providers.push(Provider {
+                id: "snapmint",
+                min: Some(s.sm_min),
+                fee: payments.fees.iter().any(|(k, v)| k == "snapmint" && *v > 0.0),
+                terms: terms.clone(),
+                ..Default::default()
+            }),
             "velocity" => {
                 if field(payments, "velocity", "mode") != Some("live") {
                     return Ok(Err("main-product:emi-staff"));
@@ -264,9 +313,10 @@ pub(super) async fn load(tx: &Tx<'_>, title: &str, payments: &Payments) -> Resul
                     min: rupees_field(field(payments, "velocity", "minOrderRupees")),
                     max: rupees_field(field(payments, "velocity", "maxOrderRupees")),
                     fee: payments.fees.iter().any(|(k, v)| k == "velocity" && *v > 0.0),
+                    ..Default::default()
                 });
             }
-            _ => providers.push(Provider { id: "cashfree", parts: None, min: None, max: None, fee: false }),
+            _ => providers.push(Provider { id: "cashfree", ..Default::default() }),
         }
     }
     if s.deals_on {
@@ -281,21 +331,32 @@ pub(super) async fn load(tx: &Tx<'_>, title: &str, payments: &Payments) -> Resul
         secured_by: s.secured_by,
         show_down_payment: s.show_down_payment,
         later_at_payment: s.cardless || s.pay_later,
+        no_cost_months: s.no_cost_months.clone(),
+        credit: s.credit,
+        debit: s.debit,
     })))
 }
 
 // ---- Drawing (`emCards`) ----
 
+#[derive(Clone)]
 struct Plan {
     months: i64,
     monthly: i64,
+    down: Option<i64>,
     no_cost: Option<bool>,
+}
+
+struct BankOffer {
+    code: String,
+    plans: Vec<Plan>,
 }
 
 struct Offer {
     id: &'static str,
     monthly: i64,
     plans: Vec<Plan>,
+    banks: Option<Vec<BankOffer>>,
 }
 
 /// `formatRupees`: whole rupees.
@@ -308,7 +369,98 @@ fn ceil_div(a: i64, b: i64) -> i64 {
     (a + b - 1).div_euclid(b)
 }
 
-fn plan_for(price: i64, p: &Provider) -> Option<Offer> {
+/// `rupeesOf`: paise rounded to whole rupees.
+fn rupee(p: f64) -> i64 {
+    (js_round(p / 100.0) * 100.0) as i64
+}
+
+fn min_monthly(plans: &[Plan]) -> i64 {
+    plans.iter().map(|p| p.monthly).min().unwrap_or(0)
+}
+
+/// `snapmintPlansFor`.
+fn snapmint_plans(price: i64, terms: &[SnapmintTerms]) -> Vec<Plan> {
+    if price <= 0 {
+        return vec![];
+    }
+    let paise = price as f64;
+    let rupees = paise / 100.0;
+    let mut by: Vec<Plan> = vec![];
+    for t in terms {
+        if rupees < t[3] || rupees > t[4] {
+            continue;
+        }
+        let monthly = rupee(paise * t[2] / 100.0);
+        if monthly <= 0 {
+            continue;
+        }
+        let total = t[1] + t[2] * t[0];
+        let no_cost = total <= 100.0 + 0.01;
+        let plan = Plan { months: t[0] as i64, monthly, down: (t[1] > 0.0).then(|| rupee(paise * t[1] / 100.0)), no_cost: Some(no_cost) };
+        match by.iter_mut().find(|p| p.months == plan.months) {
+            Some(p) => *p = plan,
+            None => by.push(plan),
+        }
+    }
+    by.sort_by_key(|p| p.months);
+    by
+}
+
+/// `razorpayMonthlyPaise`.
+fn razorpay_monthly(price: i64, rate: f64, months: i64) -> i64 {
+    if rate <= 0.0 {
+        return ceil_div(price, months);
+    }
+    let r = rate / 1200.0;
+    let grow = (1.0 + r).powf(months as f64);
+    js_round(price as f64 * r * grow / (grow - 1.0)) as i64
+}
+
+/// `noCostPlan`.
+fn no_cost_plan(p: &Plan, price: i64) -> Plan {
+    Plan { monthly: ceil_div(price, p.months), no_cost: Some(true), ..p.clone() }
+}
+
+/// `razorpayBanksFor`, then `shownBanks`.
+fn razorpay_banks(price: i64, banks: &[RazorpayBank], e: &Emi) -> Vec<BankOffer> {
+    banks
+        .iter()
+        .filter(|b| price as f64 >= b.1)
+        .filter(|b| if b.0.to_uppercase().ends_with("_DC") { e.debit } else { e.credit })
+        .map(|b| {
+            let plans = b
+                .2
+                .iter()
+                .map(|&(m, rate)| {
+                    let p = Plan { months: m, monthly: razorpay_monthly(price, rate, m), down: None, no_cost: Some(rate == 0.0) };
+                    if e.no_cost_months.contains(&m) {
+                        no_cost_plan(&p, price)
+                    } else {
+                        p
+                    }
+                })
+                .collect();
+            BankOffer { code: b.0.clone(), plans }
+        })
+        .collect()
+}
+
+/// `bestPlanPerTenure`.
+fn best_per_tenure(banks: &[BankOffer]) -> Vec<Plan> {
+    let mut best: Vec<Plan> = vec![];
+    for plan in banks.iter().flat_map(|b| b.plans.iter()) {
+        match best.iter_mut().find(|p| p.months == plan.months) {
+            Some(kept) if plan.monthly < kept.monthly => *kept = plan.clone(),
+            Some(_) => {}
+            None => best.push(plan.clone()),
+        }
+    }
+    best.sort_by_key(|p| p.months);
+    best
+}
+
+/// `providerOfferFor`.
+fn plan_for(price: i64, p: &Provider, e: &Emi) -> Option<Offer> {
     if p.min.is_some_and(|m| m > 0 && price < m) {
         return None;
     }
@@ -318,21 +470,186 @@ fn plan_for(price: i64, p: &Provider) -> Option<Offer> {
         }
         let parts = p.parts.unwrap_or(3);
         let part = ceil_div(price, parts * 100) * 100;
-        return Some(Offer { id: "velocity", monthly: part, plans: vec![Plan { months: parts, monthly: part, no_cost: Some(!p.fee) }] });
+        return Some(Offer { id: "velocity", monthly: part, plans: vec![Plan { months: parts, monthly: part, down: None, no_cost: Some(!p.fee) }], banks: None });
     }
-    let plans: Vec<Plan> = [3, 6, 9, 12].iter().map(|&m| Plan { months: m, monthly: ceil_div(price, m), no_cost: None }).collect();
-    let low = plans.iter().map(|x| x.monthly).min().unwrap_or(0);
-    Some(Offer { id: p.id, monthly: low, plans })
+    if let (true, Some(banks)) = (p.id == "razorpay", &p.banks) {
+        let banks = razorpay_banks(price, banks, e);
+        let plans = best_per_tenure(&banks);
+        if plans.is_empty() {
+            return None;
+        }
+        return Some(Offer { id: "razorpay", monthly: min_monthly(&plans), plans, banks: Some(banks) });
+    }
+    let own = if p.id == "snapmint" { p.terms.as_deref() } else { None };
+    let tenures: &[i64] = if p.id == "snapmint" { &[3, 6] } else { &[3, 6, 9, 12] };
+    let plans: Vec<Plan> = match own {
+        Some(t) => snapmint_plans(price, t),
+        None => tenures.iter().map(|&m| Plan { months: m, monthly: ceil_div(price, m), down: None, no_cost: None }).collect(),
+    }
+    .into_iter()
+    .map(|q| if p.id == "razorpay" && e.no_cost_months.contains(&q.months) { no_cost_plan(&q, price) } else { q })
+    .map(|q| if p.id == "snapmint" && p.fee && q.no_cost == Some(true) { Plan { no_cost: Some(false), ..q } } else { q })
+    .collect();
+    if plans.is_empty() {
+        return None;
+    }
+    Some(Offer { id: p.id, monthly: min_monthly(&plans), plans, banks: None })
 }
 
-fn lead(list: &[&Offer]) -> (i64, Option<i64>, bool) {
+/// `leadPlan`: the lowest monthly amount, and the first plan with it.
+struct Lead {
+    monthly: i64,
+    months: Option<i64>,
+    down: Option<i64>,
+    zero: bool,
+}
+
+fn lead(list: &[&Offer]) -> Lead {
     let monthly = list.iter().map(|p| p.monthly).min().unwrap_or(0);
-    let plan = list.iter().flat_map(|p| p.plans.iter()).find(|x| x.monthly == monthly);
-    (monthly, plan.map(|p| p.months), plan.is_some_and(|p| p.no_cost == Some(true)))
+    let plan = list
+        .iter()
+        .flat_map(|p| p.plans.iter().chain(p.banks.iter().flatten().flat_map(|b| b.plans.iter())))
+        .find(|x| x.monthly == monthly);
+    Lead { monthly, months: plan.map(|p| p.months), down: plan.and_then(|p| p.down), zero: plan.is_some_and(|p| p.no_cost == Some(true)) }
+}
+
+const FEATURED: [&str; 4] = ["HDFC", "ICIC", "SBIN", "UTIB"];
+const POPULAR: [&str; 5] = ["HDFC", "ICIC", "SBIN", "UTIB", "KKBK"];
+const MARKS: [(&str, &str); 10] = [
+    ("AMEX", "AMEX.svg"),
+    ("HDFC", "HDFC.png"),
+    ("ICIC", "ICIC.png"),
+    ("SBIN", "SBIN.png"),
+    ("UTIB", "UTIB.png"),
+    ("KKBK", "KKBK.png"),
+    ("INDB", "INDB.png"),
+    ("BARB", "BARB.png"),
+    ("FDRL", "FDRL.png"),
+    ("CITI", "CITI.svg"),
+];
+const WORDMARKS: [&str; 25] = [
+    "AMEX", "AUBL", "BARB", "CITI", "CNRB", "FDRL", "HDFC", "ICIC", "IDFB", "IDIB", "INDB", "IOBA", "KARB", "KKBK", "MAHB", "PSIB", "PUNB", "RATN",
+    "SBIN", "SCBL", "SIBL", "UBIN", "UCBA", "UTIB", "YESB",
+];
+/// `emiOffersContent.banks`.
+const BANK_NAMES: [(&str, &str); 31] = [
+    ("HDFC", "HDFC Bank"),
+    ("ICIC", "ICICI Bank"),
+    ("UTIB", "Axis Bank"),
+    ("SBIN", "SBI"),
+    ("KKBK", "Kotak Mahindra Bank"),
+    ("INDB", "IndusInd Bank"),
+    ("RATN", "RBL Bank"),
+    ("YESB", "Yes Bank"),
+    ("BARB", "Bank of Baroda"),
+    ("SCBL", "Standard Chartered"),
+    ("CITI", "Citibank"),
+    ("HSBC", "HSBC"),
+    ("AMEX", "American Express"),
+    ("IDFB", "IDFC FIRST Bank"),
+    ("FDRL", "Federal Bank"),
+    ("AUBL", "AU Small Finance Bank"),
+    ("BKID", "Bank of India"),
+    ("PUNB", "Punjab National Bank"),
+    ("DBSS", "DBS Bank"),
+    ("JAKA", "J&K Bank"),
+    ("BAJAJ", "Bajaj Finserv"),
+    ("ONECARD", "OneCard"),
+    ("CNRB", "Canara Bank"),
+    ("IDIB", "Indian Bank"),
+    ("IOBA", "Indian Overseas Bank"),
+    ("KARB", "Karnataka Bank"),
+    ("MAHB", "Bank of Maharashtra"),
+    ("PSIB", "Punjab & Sind Bank"),
+    ("SIBL", "South Indian Bank"),
+    ("UBIN", "Union Bank of India"),
+    ("UCBA", "UCO Bank"),
+];
+
+fn base_code(code: &str) -> String {
+    let up = code.to_uppercase();
+    up.strip_suffix("_DC").map(str::to_string).unwrap_or(up)
+}
+
+/// `bankLogo`: the mark (square) or wordmark (wide) of a bank.
+fn bank_logo(code: &str) -> Option<(String, bool)> {
+    let b = base_code(code);
+    if let Some((_, f)) = MARKS.iter().find(|(c, _)| *c == b) {
+        return Some((format!("/emi-logos/marks/{f}"), false));
+    }
+    WORDMARKS.contains(&b.as_str()).then(|| (format!("/emi-logos/banks/{b}.svg"), true))
+}
+
+fn bank_name(code: &str) -> String {
+    let b = base_code(code);
+    BANK_NAMES.iter().find(|(c, _)| *c == b).map_or_else(|| code.to_string(), |(_, n)| n.to_string())
+}
+
+fn bank_tier(code: &str) -> usize {
+    let b = base_code(code);
+    match POPULAR.iter().position(|c| *c == b) {
+        Some(i) => i,
+        None if b == "AMEX" => 1000,
+        None => 100,
+    }
+}
+
+/// `compareBanks`: popular banks first, AMEX last, the rest by name (`localeCompare`, close
+/// enough for bank names: case and then code points).
+fn compare_banks(a: &str, b: &str) -> std::cmp::Ordering {
+    bank_tier(a).cmp(&bank_tier(b)).then_with(|| {
+        let (x, y) = (bank_name(a), bank_name(b));
+        x.to_lowercase().cmp(&y.to_lowercase()).then_with(|| y.cmp(&x))
+    })
+}
+
+/// `cardBankTiles`: up to four bank marks for the card line, and how many more banks.
+fn bank_tiles(offers: &[Offer]) -> (Vec<String>, Option<usize>) {
+    let Some(banks) = offers.iter().find(|o| o.id == "razorpay").and_then(|o| o.banks.as_ref()) else {
+        return (FEATURED.iter().map(|c| c.to_string()).collect(), None);
+    };
+    let mut codes: Vec<String> = vec![];
+    for b in banks {
+        let c = base_code(&b.code);
+        if !codes.contains(&c) {
+            codes.push(c);
+        }
+    }
+    codes.sort_by(|a, b| compare_banks(a, b));
+    let marked = codes.iter().filter(|c| bank_logo(c).is_some_and(|l| !l.1));
+    let shown: Vec<String> = FEATURED
+        .iter()
+        .filter(|c| codes.iter().any(|x| x == *c))
+        .map(|c| c.to_string())
+        .chain(marked.filter(|c| !FEATURED.contains(&c.as_str())).cloned())
+        .take(4)
+        .collect();
+    let more = codes.len() - shown.len();
+    (shown, (more > 0).then_some(more))
+}
+
+/// `EmiLogo`'s initials when a bank has no logo.
+fn initials(name: &str) -> String {
+    name.split_whitespace()
+        .filter(|w| w.starts_with(|c: char| c.is_ascii_alphabetic()) && !["bank", "of", "the", "and", "&"].contains(&w.to_lowercase().as_str()))
+        .take(2)
+        .filter_map(|w| w.chars().next())
+        .map(|c| c.to_ascii_uppercase())
+        .collect()
 }
 
 fn logo(src: &str, size: &str) -> String {
     format!("<span class=\"emi-logo emi-logo--{size}\" aria-hidden=\"true\"><img src=\"{}\" alt=\"\" loading=\"lazy\" decoding=\"async\"/></span>", esc(src))
+}
+
+fn bank_marks(codes: &[String]) -> String {
+    codes
+        .iter()
+        .map(|c| match bank_logo(c) {
+            Some((src, _)) => logo(&src, "xs"),
+            None => format!("<span class=\"emi-logo emi-logo--xs\" aria-hidden=\"true\"><span class=\"emi-logo__name\">{}</span></span>", esc(&initials(&bank_name(c)))),
+        })
+        .collect()
 }
 
 fn mark(text: &str, tag: Option<&str>) -> String {
@@ -355,84 +672,118 @@ pub fn cards(e: &Emi, price: i64) -> String {
     if price <= 0 || price < e.min {
         return String::new();
     }
-    let offers: Vec<Offer> = e.providers.iter().filter_map(|p| plan_for(price, p)).collect();
+    let offers: Vec<Offer> = e.providers.iter().filter_map(|p| plan_for(price, p, e)).collect();
     if offers.is_empty() {
         return String::new();
     }
-    let card: Vec<&Offer> = offers.iter().filter(|o| o.id != "velocity" && o.id != "snapmint").collect();
-    let card = (!card.is_empty()).then(|| {
-        let (monthly, months, zero) = lead(&card);
-        let no_cost = card.iter().any(|p| p.plans.iter().any(|x| x.no_cost == Some(true)));
-        (monthly, months, zero, no_cost)
-    });
-    let parts = offers.iter().find(|o| o.id == "velocity").map(|v| lead(&[v]));
-    let (lead_monthly, lead_months, lead_zero) = match (parts, card) {
-        (Some(p), _) => p,
-        (None, Some((m, n, z, _))) => (m, n, z),
-        (None, None) => return String::new(),
-    };
-    let parts_text = parts.and_then(|(m, n, z)| {
-        n.map(|n| {
+    let card_list: Vec<&Offer> = offers.iter().filter(|o| o.id != "velocity" && o.id != "snapmint").collect();
+    let card = (!card_list.is_empty()).then(|| (lead(&card_list), card_list.iter().any(|p| p.plans.iter().any(|x| x.no_cost == Some(true)))));
+    let upi = offers.iter().find(|o| o.id == "snapmint").map(|v| lead(&[v]));
+    let parts = if upi.is_some() { None } else { offers.iter().find(|o| o.id == "velocity").map(|v| lead(&[v])) };
+    let (tiles, more) = bank_tiles(&offers);
+    let razorpay = offers.iter().any(|o| o.id == "razorpay");
+    let Some(lead) = upi.as_ref().or(parts.as_ref()).or(card.as_ref().map(|c| &c.0)) else { return String::new() };
+    let parts_text = parts.as_ref().and_then(|p| {
+        p.months.map(|n| {
             (
-                format!("Pay in {n} of {} with Velocity. View plans", rupees(m)),
+                format!("Pay in {n} of {} with Velocity. View plans", rupees(p.monthly)),
                 format!("Pay in {n} of"),
-                ["with Velocity", if z { "No cost" } else { "" }].iter().filter(|x| !x.is_empty()).copied().collect::<Vec<_>>().join(" \u{b7} "),
+                ["with Velocity", if p.zero { "No cost" } else { "" }].iter().filter(|x| !x.is_empty()).copied().collect::<Vec<_>>().join(" \u{b7} "),
             )
         })
     });
-    let kind = if card.is_some_and(|c| c.3) { "No Cost EMI" } else { "EMI on cards" };
-    let tab = if parts_text.is_some() {
+    let kind = if upi.is_some() {
+        "EMI on UPI"
+    } else if card.as_ref().is_some_and(|c| c.1) {
+        "No Cost EMI"
+    } else {
+        "EMI on cards"
+    };
+    let tab = if upi.is_some() {
+        "Recommended"
+    } else if parts_text.is_some() {
         "Pay later"
-    } else if card.is_some_and(|c| c.2) {
+    } else if card.as_ref().is_some_and(|c| c.0.zero) {
         "No Cost EMI"
     } else {
         "Easy EMI"
     };
     let label = match &parts_text {
         Some(t) => t.0.clone(),
-        None => format!("{kind}, from {} a month. View plans", rupees(lead_monthly)),
+        None => format!("{kind}, from {} a month. View plans", rupees(lead.monthly)),
     };
+    let pay_now = upi.as_ref().and_then(|u| u.down.filter(|d| *d != 0)).filter(|_| e.show_down_payment).map(|d| format!("Pay {} now", rupees(d)));
     let mut h = format!("<div class=\"emi-offers emi-offers--cards\" data-emi-amount=\"{price}\"><div class=\"emi-widget\">");
     h += &format!(
-        "<button type=\"button\" class=\"emi-banner\" aria-haspopup=\"dialog\" aria-label=\"{}\" data-emi-open=\"{}\">",
+        "<button type=\"button\" class=\"emi-banner{}\" aria-haspopup=\"dialog\" aria-label=\"{}\" data-emi-open=\"{}\">",
+        if upi.is_some() { " emi-banner--upi" } else { "" },
         esc(&label),
-        if parts.is_some() { "parts" } else { "card" }
+        if upi.is_some() {
+            "cardless"
+        } else if parts.is_some() {
+            "parts"
+        } else {
+            "card"
+        }
     );
     h += &format!("<span class=\"emi-banner__tab\">{}</span>", esc(tab));
-    h += &match (parts, lead_zero) {
-        (Some((_, Some(n), _)), _) => mark(&format!("{n}x"), None),
-        (_, true) => mark("0%", Some("EMI")),
+    h += &match (parts.as_ref().and_then(|p| p.months), lead.zero) {
+        (Some(n), _) => mark(&format!("{n}x"), None),
+        (None, true) => mark("0%", Some("EMI")),
         _ => mark("EMI", None),
     };
     h += &format!("<span class=\"emi-banner__text\"><span class=\"emi-banner__from\">{}</span>", esc(parts_text.as_ref().map_or("From", |t| t.1.as_str())));
-    h += &format!("<span class=\"emi-banner__amount\"><strong>{}{}</strong> ", esc(&rupees(lead_monthly)), if parts_text.is_some() { "" } else { "/month" });
-    if let (Some(m), None) = (lead_months.filter(|m| *m != 0), &parts_text) {
+    h += &format!("<span class=\"emi-banner__amount\"><strong>{}{}</strong> ", esc(&rupees(lead.monthly)), if parts_text.is_some() { "" } else { "/month" });
+    if let (Some(m), None) = (lead.months.filter(|m| *m != 0), &parts_text) {
         h += &format!("<span class=\"emi-banner__months\">({m} months)</span>");
     }
     h += "</span><span class=\"emi-banner__sub\">";
-    h += &match &parts_text {
-        Some(t) => logo("/emi-logos/velocity-mark.svg", "xs") + &format!("<span>{}</span>", esc(&t.2)),
-        None => logo("/emi-logos/cashfree-mark.png", "xs") + "<span>Credit and debit cards</span>",
+    h += &if upi.is_some() {
+        let words: Vec<&str> = [pay_now.as_deref(), Some("No credit card")].into_iter().flatten().collect();
+        logo("/emi-logos/snapmint-mark.png", "xs") + &format!("<span>{}</span>", esc(&words.join(" \u{b7} ")))
+    } else if let Some(t) = &parts_text {
+        logo("/emi-logos/velocity-mark.svg", "xs") + &format!("<span>{}</span>", esc(&t.2))
+    } else if razorpay {
+        let four: Vec<String> = tiles.iter().take(4).cloned().collect();
+        format!("<span>Credit cards</span><span class=\"emi-banner__banks\">{}</span>", bank_marks(&four))
+    } else {
+        logo("/emi-logos/cashfree-mark.png", "xs") + "<span>Credit and debit cards</span>"
     };
     h += &format!(
         "</span></span><span class=\"emi-banner__cta\"><span>{}</span>{}</span></button>",
-        if parts_text.is_some() { "Buy with Velocity" } else { "View EMI plans" },
+        if upi.is_some() {
+            "Buy on EMI with Snapmint"
+        } else if parts_text.is_some() {
+            "Buy with Velocity"
+        } else {
+            "View EMI plans"
+        },
         icon("arrow-right", 16)
     );
-    if let (Some(_), Some(c)) = (parts, card) {
-        let m = rupees(c.0);
+    if let (true, Some((c, no_cost))) = (upi.is_some() || parts.is_some(), &card) {
+        let m = rupees(c.monthly);
         h += &format!(
             "<button type=\"button\" class=\"emi-card-line\" aria-haspopup=\"dialog\" aria-label=\"{}\" data-emi-open=\"card\">",
             esc(&format!("Card EMI from {m} a month. View plans"))
         );
         h += &format!("<span class=\"emi-card-line__body\"><span class=\"emi-card-line__text\">Card EMI from <strong>{}/month</strong></span>", esc(&m));
-        if c.3 {
+        if *no_cost {
             h += "<span class=\"emi-badge emi-badge--good\">No cost</span>";
+        }
+        if razorpay {
+            h += &format!(
+                "<span class=\"emi-card__logos\">{}{}</span>",
+                bank_marks(&tiles),
+                more.map_or(String::new(), |n| format!("<span class=\"emi-card__more\">+{n}</span>"))
+            );
         }
         h += "</span><span class=\"emi-card-line__key\">View plans</span></button>";
     }
     if let Some(t) = &e.offers_text {
         h += &format!("<p class=\"emi-offers-line\"><span class=\"emi-offers-line__icon\" aria-hidden=\"true\">%</span><span>{}</span></p>", esc(t));
+    }
+    if e.secured_by && razorpay {
+        h += "<p class=\"emi-secured\">Secured by<img src=\"/emi-logos/razorpay-mark.svg\" alt=\"\" class=\"emi-secured__mark\"/><strong>Razorpay</strong><span aria-hidden=\"true\">\u{b7}</span><span>Your bank sets the final plan at payment</span></p>";
     }
     h += "</div><dialog class=\"emi-sheet\" aria-label=\"EMI options\"><div class=\"emi-sheet__panel\"><div class=\"emi-sheet__head\"><div class=\"emi-sheet__titles\"><h2 class=\"emi-sheet__title\">EMI options</h2>";
     let subtitle = if e.title.is_empty() { rupees(price) } else { format!("{} \u{b7} {}", e.title, rupees(price)) };
@@ -449,24 +800,108 @@ fn num(v: Option<i64>) -> String {
     v.map_or("null".into(), |n| n.to_string())
 }
 
+/// A number as `JSON.stringify` writes it.
+fn jsnum(f: f64) -> String {
+    if f.fract() == 0.0 && f.abs() < 1e21 {
+        format!("{}", f as i64)
+    } else {
+        format!("{f}")
+    }
+}
+
+fn provider_json(p: &Provider) -> String {
+    match p.id {
+        "snapmint" => format!(
+            "{{\"id\":\"snapmint\",\"min\":{},\"fee\":{},\"terms\":{}}}",
+            p.min.unwrap_or(0),
+            p.fee,
+            p.terms.as_ref().map_or("null".into(), |t| format!(
+                "[{}]",
+                t.iter().map(|x| format!("[{}]", x.iter().map(|v| jsnum(*v)).collect::<Vec<_>>().join(","))).collect::<Vec<_>>().join(",")
+            ))
+        ),
+        "razorpay" => format!(
+            "{{\"id\":\"razorpay\",\"min\":{},\"key\":{},\"banks\":[{}]}}",
+            p.min.unwrap_or(0),
+            p.key.as_deref().map_or("null".into(), js),
+            p.banks
+                .iter()
+                .flatten()
+                .map(|(c, min, plans)| format!(
+                    "[{},{},[{}]]",
+                    js(c),
+                    jsnum(*min),
+                    plans.iter().map(|(m, r)| format!("[{m},{}]", jsnum(*r))).collect::<Vec<_>>().join(",")
+                ))
+                .collect::<Vec<_>>()
+                .join(",")
+        ),
+        _ => format!("{{\"id\":{},\"parts\":{},\"min\":{},\"max\":{},\"fee\":{}}}", js(p.id), num(p.parts), num(p.min), num(p.max), p.fee),
+    }
+}
+
 /// `emiDataScript`: the island's data, keys in Next's order.
 pub fn data_script(e: &Emi) -> String {
-    let p: Vec<String> = e
-        .providers
-        .iter()
-        .map(|p| format!("{{\"id\":{},\"parts\":{},\"min\":{},\"max\":{},\"fee\":{}}}", js(p.id), num(p.parts), num(p.min), num(p.max), p.fee))
-        .collect();
+    let p: Vec<String> = e.providers.iter().map(provider_json).collect();
     let json = format!(
-        "{{\"t\":{},\"min\":{},\"p\":[{}],\"d\":{{\"offersText\":{},\"securedBy\":{},\"showDownPayment\":{},\"laterAtPayment\":{}}}}}",
+        "{{\"t\":{},\"min\":{},\"p\":[{}],\"d\":{{\"offersText\":{},\"securedBy\":{},\"showDownPayment\":{},\"laterAtPayment\":{},\"noCostMonths\":[{}],\"credit\":{},\"debit\":{}}}}}",
         js(&e.title),
         e.min,
         p.join(","),
         e.offers_text.as_deref().map_or("null".into(), js),
         e.secured_by,
         e.show_down_payment,
-        e.later_at_payment
+        e.later_at_payment,
+        e.no_cost_months.iter().map(|m| m.to_string()).collect::<Vec<_>>().join(","),
+        e.credit,
+        e.debit
     );
     format!("<script type=\"application/json\" data-emi-data>{}</script>", json.replace('<', "\\u003c"))
+}
+
+/// `PlainEmi` from the JSON Next writes (the generated cases).
+pub fn from_json(v: &Json) -> Emi {
+    let f = |x: &Json| x.as_f64().unwrap_or(0.0);
+    let providers = v["p"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|p| {
+            let id = PROVIDERS.iter().chain(["cashfree"].iter()).find(|x| p["id"].as_str() == Some(**x)).copied().unwrap_or("cashfree");
+            Provider {
+                id,
+                parts: p["parts"].as_i64(),
+                min: p["min"].as_i64(),
+                max: p["max"].as_i64(),
+                fee: p["fee"].as_bool().unwrap_or(false),
+                terms: p["terms"].as_array().map(|t| {
+                    t.iter().map(|x| { let a = x.as_array().cloned().unwrap_or_default(); [f(&a[0]), f(&a[1]), f(&a[2]), f(&a[3]), f(&a[4])] }).collect()
+                }),
+                key: p["key"].as_str().map(str::to_string),
+                banks: p["banks"].as_array().map(|b| {
+                    b.iter()
+                        .map(|x| {
+                            let plans = x[2].as_array().into_iter().flatten().map(|q| (q[0].as_i64().unwrap_or(0), f(&q[1]))).collect();
+                            (x[0].as_str().unwrap_or("").to_string(), f(&x[1]), plans)
+                        })
+                        .collect()
+                }),
+            }
+        })
+        .collect();
+    let d = &v["d"];
+    Emi {
+        title: v["t"].as_str().unwrap_or("").to_string(),
+        min: v["min"].as_i64().unwrap_or(0),
+        providers,
+        offers_text: d["offersText"].as_str().map(str::to_string),
+        secured_by: d["securedBy"].as_bool().unwrap_or(true),
+        show_down_payment: d["showDownPayment"].as_bool().unwrap_or(true),
+        later_at_payment: d["laterAtPayment"].as_bool().unwrap_or(false),
+        no_cost_months: d["noCostMonths"].as_array().into_iter().flatten().filter_map(Json::as_i64).collect(),
+        credit: d["credit"].as_bool().unwrap_or(true),
+        debit: d["debit"].as_bool().unwrap_or(true),
+    }
 }
 
 #[cfg(test)]
@@ -487,13 +922,31 @@ mod tests {
     }
 
     #[test]
+    fn matches_next_cards() {
+        let cases: Json = serde_json::from_str(include_str!("../generated/main-product-emi-cases.json")).expect("cases");
+        let mut bad = vec![];
+        for c in cases.as_array().unwrap() {
+            let e = from_json(&c["emi"]);
+            let price = c["price"].as_i64().unwrap();
+            if cards(&e, price) != c["html"].as_str().unwrap() {
+                bad.push(format!("{}\n rust: {}\n next: {}", c["name"], cards(&e, price), c["html"].as_str().unwrap()));
+            }
+            if data_script(&e) != c["data"].as_str().unwrap() {
+                bad.push(format!("{} (data)\n rust: {}\n next: {}", c["name"], data_script(&e), c["data"].as_str().unwrap()));
+            }
+        }
+        assert!(bad.is_empty(), "{} of {} differ:\n{}", bad.len(), cases.as_array().unwrap().len(), bad.join("\n\n"));
+    }
+
+    #[test]
     fn rupees_and_plans() {
         assert_eq!(rupees(399_950), "₹4,000");
         assert_eq!(rupees(133_300), "₹1,333");
         assert_eq!(rupees_field(Some("₹ 1,500")), Some(150_000));
-        let v = Provider { id: "velocity", parts: Some(3), min: None, max: None, fee: false };
-        assert_eq!(plan_for(1_000_000, &v).unwrap().monthly, 333_400);
-        let c = Provider { id: "cashfree", parts: None, min: None, max: None, fee: false };
-        assert_eq!(plan_for(1_000_000, &c).unwrap().monthly, 83_334);
+        let e = from_json(&json!({"t": "", "min": 0, "p": [], "d": {}}));
+        let v = Provider { id: "velocity", parts: Some(3), ..Default::default() };
+        assert_eq!(plan_for(1_000_000, &v, &e).unwrap().monthly, 333_400);
+        let c = Provider { id: "cashfree", ..Default::default() };
+        assert_eq!(plan_for(1_000_000, &c, &e).unwrap().monthly, 83_334);
     }
 }

@@ -9,6 +9,7 @@
 
 pub mod breaks;
 pub mod emi;
+pub mod emi_plans;
 pub mod reviews;
 pub mod html;
 pub mod load;

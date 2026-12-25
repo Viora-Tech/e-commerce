@@ -25,6 +25,15 @@ const WAIT_MS = 1_500
 /** How long the read itself may take before it counts as failed. */
 const READ_TIMEOUT_MS = 10_000
 
+/**
+ * Where the plans are read: Snapmint's own server, or `SNAPMINT_SCRIPT_BASE` (the merchant id is
+ * added to it) so tests and parity runs read a local fake instead.
+ */
+function scriptUrl(merchantId: string): string {
+  const base = process.env.SNAPMINT_SCRIPT_BASE
+  return base ? `${base}${encodeURIComponent(merchantId)}` : snapmintMerchantScriptUrl(merchantId)
+}
+
 type Kept = { at: number; terms: SnapmintPlanTerms[] | null; ok: boolean }
 
 const kept = new Map<string, Kept>()
@@ -32,7 +41,7 @@ const pending = new Map<string, Promise<SnapmintPlanTerms[] | null>>()
 
 async function readTerms(merchantId: string): Promise<SnapmintPlanTerms[] | null> {
   try {
-    const res = await fetch(snapmintMerchantScriptUrl(merchantId), {
+    const res = await fetch(scriptUrl(merchantId), {
       signal: AbortSignal.timeout(READ_TIMEOUT_MS),
       cache: 'no-store',
     })

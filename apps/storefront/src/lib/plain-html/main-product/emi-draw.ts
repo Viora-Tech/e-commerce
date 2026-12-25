@@ -2,16 +2,18 @@
  * SOURCE OF TRUTH KEYWORDS: plain EMI offers, emDraw, EMI cards and sheet without React
  * WHAT:  The EMI & offers app under the plain buy box's price (`EmiOffers` → `EmiOffersBlock` →
  *        `EmiOfferCards`, and the sheet `EmiSheet` / `EmiPlansSection` / `EmiRow`), as one plain
- *        JavaScript source, for the providers whose plans need no network read: Cashfree (card
- *        EMI worked out from the price) and Velocity (Pay in 3, 4 or 6). `emOffer(config, price)`
+ *        JavaScript source, for every provider: Cashfree (card EMI worked out from the price),
+ *        Velocity (Pay in 3, 4 or 6), Snapmint (EMI on UPI, from the merchant's plans or an
+ *        estimate) and Razorpay (card EMI per bank, from its Methods API). `emOffer(config, price)`
  *        is `emiOfferFor`; `emCards(config, price, I)` the widget as the page opens (the sheet's
  *        dialog empty until opened); `emSheet(offer, state, I)` the sheet's inside for a state.
  * WHY:   The server writes each variant's cards with it (`emi.ts`, run once through
  *        `new Function`) and the island draws the sheet with the very same code. The Rust
- *        storefront writes the same bytes for the cards (`render/main_product/emi.rs`). Snapmint
- *        and Razorpay read their plans from the providers' own servers: those hand back
- *        (`main-product:emi-network`) until both sides can read them from a fake in tests.
- * WHERE: `emi.ts` (server), `EMI_ISLAND` (browser). Copy: `packages/blocks/src/data/emi-offers.ts`.
+ *        storefront writes the same bytes for the cards (`render/main_product/emi.rs`). Snapmint's
+ *        plans and Razorpay's banks are read by the server (`withEmiPlans`; tests point both at
+ *        a local fake with `SNAPMINT_SCRIPT_BASE` / `RAZORPAY_API_BASE`) and sent in the data.
+ * WHERE: `emi.ts` (server), `EMI_ISLAND` (browser). Copy: `packages/blocks/src/data/emi-offers.ts`,
+ *        bank logos `emi-logos.ts`, rows and tabs `emi-sheet-view.ts`.
  */
 export const EMI_DRAW = `function emEsc(v) {
   return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;');
@@ -20,7 +22,76 @@ var EM_LOGOS = { razorpay: '/emi-logos/razorpay-mark.svg', snapmint: '/emi-logos
 var EM_GATEWAYS = { razorpay: 'Razorpay', snapmint: 'Snapmint', velocity: 'Velocity', cashfree: 'Cashfree' };
 var EM_PROVIDERS = { razorpay: 'Razorpay EMI', snapmint: 'Snapmint', velocity: 'Velocity', cashfree: 'Cashfree EMI' };
 var EM_TENURES = [3, 6, 9, 12];
-function emPlan(price, p) {
+var EM_MARKS = { AMEX: 'AMEX.svg', HDFC: 'HDFC.png', ICIC: 'ICIC.png', SBIN: 'SBIN.png', UTIB: 'UTIB.png', KKBK: 'KKBK.png', INDB: 'INDB.png', BARB: 'BARB.png', FDRL: 'FDRL.png', CITI: 'CITI.svg' };
+var EM_WORDS = ['AMEX', 'AUBL', 'BARB', 'CITI', 'CNRB', 'FDRL', 'HDFC', 'ICIC', 'IDFB', 'IDIB', 'INDB', 'IOBA', 'KARB', 'KKBK', 'MAHB', 'PSIB', 'PUNB', 'RATN', 'SBIN', 'SCBL', 'SIBL', 'UBIN', 'UCBA', 'UTIB', 'YESB'];
+var EM_FEATURED = ['HDFC', 'ICIC', 'SBIN', 'UTIB'];
+var EM_POPULAR = ['HDFC', 'ICIC', 'SBIN', 'UTIB', 'KKBK'];
+var EM_BANKS = { HDFC: 'HDFC Bank', ICIC: 'ICICI Bank', UTIB: 'Axis Bank', SBIN: 'SBI', KKBK: 'Kotak Mahindra Bank', INDB: 'IndusInd Bank', RATN: 'RBL Bank', YESB: 'Yes Bank', BARB: 'Bank of Baroda', SCBL: 'Standard Chartered', CITI: 'Citibank', HSBC: 'HSBC', AMEX: 'American Express', IDFB: 'IDFC FIRST Bank', FDRL: 'Federal Bank', AUBL: 'AU Small Finance Bank', BKID: 'Bank of India', PUNB: 'Punjab National Bank', DBSS: 'DBS Bank', JAKA: 'J&K Bank', BAJAJ: 'Bajaj Finserv', ONECARD: 'OneCard', CNRB: 'Canara Bank', IDIB: 'Indian Bank', IOBA: 'Indian Overseas Bank', KARB: 'Karnataka Bank', MAHB: 'Bank of Maharashtra', PSIB: 'Punjab & Sind Bank', SIBL: 'South Indian Bank', UBIN: 'Union Bank of India', UCBA: 'UCO Bank' };
+function emBase(code) { return code.replace(/_DC$/i, '').toUpperCase(); }
+function emBankLogo(code) {
+  var b = emBase(code);
+  if (Object.prototype.hasOwnProperty.call(EM_MARKS, b)) return { src: '/emi-logos/marks/' + EM_MARKS[b], wide: false };
+  if (EM_WORDS.indexOf(b) >= 0) return { src: '/emi-logos/banks/' + b + '.svg', wide: true };
+  return null;
+}
+function emBankName(code) { var b = emBase(code); return Object.prototype.hasOwnProperty.call(EM_BANKS, b) ? EM_BANKS[b] : code; }
+function emTier(code) { var b = emBase(code), i = EM_POPULAR.indexOf(b); return i >= 0 ? i : b === 'AMEX' ? 1000 : 100; }
+function emCmpBanks(a, b) { return emTier(a) - emTier(b) || emBankName(a).localeCompare(emBankName(b), 'en'); }
+function emMin(list) { return Math.min.apply(null, list.map(function (x) { return x.monthlyPaise; })); }
+function emRupee(p) { return Math.round(p / 100) * 100; }
+function emSnapPlans(price, terms) {
+  if (!isFinite(price) || price <= 0) return [];
+  var rupees = price / 100, by = {}, order = [];
+  terms.forEach(function (t) {
+    if (rupees < t[3] || rupees > t[4]) return;
+    var monthly = emRupee((price * t[2]) / 100);
+    if (monthly <= 0) return;
+    var total = t[1] + t[2] * t[0];
+    var noCost = total <= 100 + 0.01;
+    var extra = noCost ? null : emRupee((price * (total - 100)) / 100);
+    if (order.indexOf(t[0]) < 0) order.push(t[0]);
+    by[t[0]] = { months: t[0], monthlyPaise: monthly, downPaymentPaise: t[1] > 0 ? emRupee((price * t[1]) / 100) : null, noCost: noCost, extraPaise: extra && extra > 0 ? extra : null };
+  });
+  return order.sort(function (a, b) { return a - b; }).map(function (m) { return by[m]; });
+}
+function emRzMonthly(price, rate, months) {
+  if (rate <= 0) return Math.ceil(price / months);
+  var r = rate / 1200, grow = Math.pow(1 + r, months);
+  return Math.round((price * r * grow) / (grow - 1));
+}
+function emRzBanks(price, banks) {
+  return banks.filter(function (b) { return price >= b[1]; }).map(function (b) {
+    var plans = b[2].map(function (q) {
+      var monthly = emRzMonthly(price, q[1], q[0]);
+      return { months: q[0], monthlyPaise: monthly, downPaymentPaise: null, noCost: q[1] === 0, extraPaise: q[1] === 0 ? null : Math.max(0, monthly * q[0] - price), ratePct: q[1] };
+    });
+    return { code: b[0], debit: /_DC$/.test(b[0].toUpperCase()), monthlyPaise: emMin(plans), plans: plans };
+  });
+}
+function emNoCost(plan, price) {
+  var o = {};
+  for (var k in plan) o[k] = plan[k];
+  o.monthlyPaise = Math.ceil(price / plan.months);
+  o.noCost = true;
+  o.extraPaise = null;
+  return o;
+}
+function emShownBanks(banks, price, d) {
+  return banks.filter(function (b) { return b.debit ? d.debit : d.credit; }).map(function (b) {
+    var plans = b.plans.map(function (q) { return d.noCostMonths.indexOf(q.months) >= 0 ? emNoCost(q, price) : q; });
+    return { code: b.code, debit: b.debit, plans: plans, monthlyPaise: emMin(plans) };
+  });
+}
+function emBest(banks) {
+  var best = {}, order = [];
+  banks.forEach(function (b) { b.plans.forEach(function (q) {
+    var kept = best[q.months];
+    if (!kept) order.push(q.months);
+    if (!kept || q.monthlyPaise < kept.monthlyPaise) best[q.months] = q;
+  }); });
+  return order.sort(function (a, b) { return a - b; }).map(function (m) { return best[m]; });
+}
+function emPlan(price, p, d) {
   if (p.min && price < p.min) return null;
   if (p.id === 'velocity') {
     if (p.max !== null && price > p.max) return null;
@@ -28,13 +99,23 @@ function emPlan(price, p) {
     var v = [{ months: p.parts, monthlyPaise: part, downPaymentPaise: null, noCost: !p.fee, extraPaise: null }];
     return { id: 'velocity', monthlyPaise: part, estimate: false, plans: v, razorpayKeyId: null };
   }
-  var plans = EM_TENURES.map(function (m) { return { months: m, monthlyPaise: Math.ceil(price / m), downPaymentPaise: null, noCost: null, extraPaise: null }; });
-  var low = Math.min.apply(null, plans.map(function (x) { return x.monthlyPaise; }));
-  return { id: p.id, monthlyPaise: low, estimate: true, plans: plans, razorpayKeyId: null };
+  if (p.id === 'razorpay' && p.banks) {
+    var banks = emShownBanks(emRzBanks(price, p.banks), price, d);
+    var best = emBest(banks);
+    if (best.length === 0) return null;
+    return { id: 'razorpay', monthlyPaise: emMin(best), estimate: false, plans: best, razorpayKeyId: p.key, banks: banks };
+  }
+  var own = p.id === 'snapmint' && p.terms;
+  var months = p.id === 'razorpay' ? d.noCostMonths : [];
+  var plans = (own ? emSnapPlans(price, p.terms) : (p.id === 'snapmint' ? [3, 6] : EM_TENURES).map(function (m) { return { months: m, monthlyPaise: Math.ceil(price / m), downPaymentPaise: null, noCost: null, extraPaise: null }; }))
+    .map(function (q) { return months.indexOf(q.months) >= 0 ? emNoCost(q, price) : q; })
+    .map(function (q) { if (p.id !== 'snapmint' || !p.fee || !q.noCost) return q; var o = {}; for (var k in q) o[k] = q[k]; o.noCost = false; return o; });
+  if (plans.length === 0) return null;
+  return { id: p.id, monthlyPaise: emMin(plans), estimate: !own, plans: plans, razorpayKeyId: p.id === 'razorpay' ? p.key : null };
 }
 function emOffer(config, price) {
   if (!config || price <= 0 || price < config.min) return null;
-  var providers = config.p.map(function (p) { return emPlan(price, p); }).filter(function (o) { return o !== null; });
+  var providers = config.p.map(function (p) { return emPlan(price, p, config.d); }).filter(function (o) { return o !== null; });
   var monthly = providers.filter(function (o) { return o.id !== 'velocity'; });
   var best = null;
   (monthly.length > 0 ? monthly : providers).forEach(function (o) {
@@ -44,23 +125,45 @@ function emOffer(config, price) {
   return { amountPaise: price, monthlyPaise: best.monthlyPaise, cheapest: best.id, providers: providers, display: config.d };
 }
 function emLead(list) {
-  var monthly = Math.min.apply(null, list.map(function (p) { return p.monthlyPaise; }));
+  var monthly = emMin(list);
   var plan = null;
-  list.forEach(function (p) { p.plans.forEach(function (x) { if (!plan && x.monthlyPaise === monthly) plan = x; }); });
+  list.forEach(function (p) {
+    var all = p.plans.slice();
+    (p.banks || []).forEach(function (b) { all = all.concat(b.plans); });
+    all.forEach(function (x) { if (!plan && x.monthlyPaise === monthly) plan = x; });
+  });
   return { monthlyPaise: monthly, months: plan ? plan.months : null, downPaymentPaise: plan ? plan.downPaymentPaise : null, zeroCost: Boolean(plan && plan.noCost === true) };
 }
 function emCardsOf(offer) {
   var card = offer.providers.filter(function (p) { return p.id !== 'snapmint' && p.id !== 'velocity'; });
+  var snapmint = offer.providers.filter(function (p) { return p.id === 'snapmint'; })[0];
   var velocity = offer.providers.filter(function (p) { return p.id === 'velocity'; })[0];
   var c = null;
   if (card.length > 0) {
     c = emLead(card);
     c.noCost = card.some(function (p) { return p.plans.some(function (x) { return x.noCost === true; }); });
   }
-  return { card: c, parts: velocity ? emLead([velocity]) : null };
+  return { card: c, cardless: snapmint ? emLead([snapmint]) : null, parts: velocity ? emLead([velocity]) : null };
 }
-function emLogo(src, name, size) {
-  return '<span class="emi-logo emi-logo--' + size + '" aria-hidden="true"><img src="' + emEsc(src) + '" alt="" loading="lazy" decoding="async"/></span>';
+function emTiles(offer) {
+  var rz = offer.providers.filter(function (p) { return p.id === 'razorpay'; })[0];
+  if (!rz || !rz.banks) return { codes: EM_FEATURED.slice(), more: null };
+  var codes = [];
+  rz.banks.forEach(function (b) { var c = emBase(b.code); if (codes.indexOf(c) < 0) codes.push(c); });
+  codes.sort(emCmpBanks);
+  var marked = codes.filter(function (c) { var l = emBankLogo(c); return Boolean(l) && l.wide === false; });
+  var shown = EM_FEATURED.filter(function (c) { return codes.indexOf(c) >= 0; }).concat(marked.filter(function (c) { return EM_FEATURED.indexOf(c) < 0; })).slice(0, 4);
+  var more = codes.length - shown.length;
+  return { codes: shown, more: more > 0 ? more : null };
+}
+function emInitials(name) {
+  return name.split(/\\s+/).filter(function (w) { return /^[A-Za-z]/.test(w) && !/^(bank|of|the|and|&)$/i.test(w); }).slice(0, 2).map(function (w) { return w[0].toUpperCase(); }).join('');
+}
+function emLogo(src, name, size, wide) {
+  return '<span class="emi-logo emi-logo--' + size + (wide ? ' emi-logo--wide' : '') + '" aria-hidden="true">' + (src ? '<img src="' + emEsc(src) + '" alt="" loading="lazy" decoding="async"/>' : '<span class="emi-logo__name">' + emEsc(emInitials(name)) + '</span>') + '</span>';
+}
+function emBankMarks(codes) {
+  return codes.map(function (c) { var l = emBankLogo(c); return emLogo(l ? l.src : null, emBankName(c), 'xs'); }).join('');
 }
 function emMark(text, tag) {
   var size = text.length > 2 ? 34 : 42, h = '';
@@ -76,53 +179,68 @@ function emCards(config, price, I, R) {
   var offer = emOffer(config, price);
   if (!offer || offer.providers.length === 0) return '';
   var cards = emCardsOf(offer);
+  var tiles = emTiles(offer);
   var display = offer.display;
-  var parts = cards.parts;
-  var lead = parts || cards.card;
+  var razorpay = offer.providers.some(function (p) { return p.id === 'razorpay'; });
+  var upi = cards.cardless;
+  var parts = upi ? null : cards.parts;
+  var lead = upi || parts || cards.card;
   var partsText = parts && parts.months != null ? {
     tab: 'Pay later',
     label: 'Pay in ' + parts.months + ' of ' + R(parts.monthlyPaise) + ' with Velocity. View plans',
     from: 'Pay in ' + parts.months + ' of',
-    sub: ['with Velocity', parts.zeroCost ? 'No cost' : null].filter(Boolean).join(' \u00b7 ')
+    sub: ['with Velocity', parts.zeroCost ? 'No cost' : null].filter(Boolean).join(' \\u00b7 ')
   } : null;
-  var kind = cards.card && cards.card.noCost ? 'No Cost EMI' : 'EMI on cards';
-  var tab = partsText ? partsText.tab : cards.card && cards.card.zeroCost ? 'No Cost EMI' : 'Easy EMI';
+  var kind = upi ? 'EMI on UPI' : cards.card && cards.card.noCost ? 'No Cost EMI' : 'EMI on cards';
+  var tab = upi ? 'Recommended' : partsText ? partsText.tab : cards.card && cards.card.zeroCost ? 'No Cost EMI' : 'Easy EMI';
   var label = partsText ? partsText.label : lead ? kind + ', from ' + R(lead.monthlyPaise) + ' a month. View plans' : '';
+  var payNow = upi && upi.downPaymentPaise && display.showDownPayment !== false ? 'Pay ' + R(upi.downPaymentPaise) + ' now' : null;
   var h = '<div class="emi-offers emi-offers--cards" data-emi-amount="' + price + '"><div class="emi-widget">';
   if (lead) {
-    h += '<button type="button" class="emi-banner" aria-haspopup="dialog" aria-label="' + emEsc(label) + '" data-emi-open="' + (parts ? 'parts' : 'card') + '">';
+    h += '<button type="button" class="emi-banner' + (upi ? ' emi-banner--upi' : '') + '" aria-haspopup="dialog" aria-label="' + emEsc(label) + '" data-emi-open="' + (upi ? 'cardless' : parts ? 'parts' : 'card') + '">';
     h += '<span class="emi-banner__tab">' + emEsc(tab) + '</span>';
     h += parts && parts.months != null ? emMark(parts.months + 'x') : lead.zeroCost ? emMark('0%', 'EMI') : emMark('EMI');
     h += '<span class="emi-banner__text"><span class="emi-banner__from">' + emEsc(partsText ? partsText.from : 'From') + '</span>';
     h += '<span class="emi-banner__amount"><strong>' + emEsc(R(lead.monthlyPaise)) + (partsText ? '' : '/month') + '</strong> ';
     if (lead.months && !partsText) h += '<span class="emi-banner__months">(' + lead.months + ' months)</span>';
     h += '</span><span class="emi-banner__sub">';
-    h += partsText
-      ? emLogo(EM_LOGOS.velocity, 'Velocity', 'xs') + '<span>' + emEsc(partsText.sub) + '</span>'
-      : emLogo(EM_LOGOS.cashfree, 'Cashfree', 'xs') + '<span>Credit and debit cards</span>';
-    h += '</span></span><span class="emi-banner__cta"><span>' + (partsText ? 'Buy with Velocity' : 'View EMI plans') + '</span>' + I.arrow16 + '</span></button>';
+    if (upi) h += emLogo(EM_LOGOS.snapmint, 'Snapmint', 'xs') + '<span>' + emEsc([payNow, 'No credit card'].filter(Boolean).join(' \\u00b7 ')) + '</span>';
+    else if (partsText) h += emLogo(EM_LOGOS.velocity, 'Velocity', 'xs') + '<span>' + emEsc(partsText.sub) + '</span>';
+    else if (razorpay) h += '<span>Credit cards</span><span class="emi-banner__banks">' + emBankMarks(tiles.codes.slice(0, 4)) + '</span>';
+    else h += emLogo(EM_LOGOS.cashfree, 'Cashfree', 'xs') + '<span>Credit and debit cards</span>';
+    h += '</span></span><span class="emi-banner__cta"><span>' + (upi ? 'Buy on EMI with Snapmint' : partsText ? 'Buy with Velocity' : 'View EMI plans') + '</span>' + I.arrow16 + '</span></button>';
   }
-  if (parts && cards.card) {
+  if ((upi || parts) && cards.card) {
     var m = R(cards.card.monthlyPaise);
     h += '<button type="button" class="emi-card-line" aria-haspopup="dialog" aria-label="' + emEsc('Card EMI from ' + m + ' a month. View plans') + '" data-emi-open="card">';
     h += '<span class="emi-card-line__body"><span class="emi-card-line__text">Card EMI from <strong>' + emEsc(m) + '/month</strong></span>';
     if (cards.card.noCost) h += '<span class="emi-badge emi-badge--good">No cost</span>';
+    if (razorpay) h += '<span class="emi-card__logos">' + emBankMarks(tiles.codes) + (tiles.more ? '<span class="emi-card__more">+' + tiles.more + '</span>' : '') + '</span>';
     h += '</span><span class="emi-card-line__key">View plans</span></button>';
   }
   if (display && display.offersText) h += '<p class="emi-offers-line"><span class="emi-offers-line__icon" aria-hidden="true">%</span><span>' + emEsc(display.offersText) + '</span></p>';
+  if (display.securedBy !== false && razorpay) h += '<p class="emi-secured">Secured by<img src="' + EM_LOGOS.razorpay + '" alt="" class="emi-secured__mark"/><strong>Razorpay</strong><span aria-hidden="true">\\u00b7</span><span>Your bank sets the final plan at payment</span></p>';
   h += '</div><dialog class="emi-sheet" aria-label="EMI options"><div class="emi-sheet__panel"><div class="emi-sheet__head"><div class="emi-sheet__titles"><h2 class="emi-sheet__title">EMI options</h2>';
-  h += '<p class="emi-sheet__subtitle">' + emEsc(config.t ? config.t + ' \u00b7 ' + R(price) : R(price)) + '</p></div>';
+  h += '<p class="emi-sheet__subtitle">' + emEsc(config.t ? config.t + ' \\u00b7 ' + R(price) : R(price)) + '</p></div>';
   h += '<button type="button" class="emi-sheet__close" aria-label="Close" data-emi-close>' + I.close18 + '</button></div></div></dialog></div>';
   return h;
 }
 var EM_ORDER = ['cardless', 'parts', 'credit', 'debit'];
+function emRowsIn(tab, p) {
+  if (p.id === 'snapmint') return tab === 'cardless' ? [{ key: p.id, provider: p, bank: null, plans: p.plans, monthlyPaise: p.monthlyPaise }] : [];
+  if (p.id === 'velocity') return tab === 'parts' ? [{ key: p.id, provider: p, bank: null, plans: p.plans, monthlyPaise: p.monthlyPaise }] : [];
+  if (tab === 'cardless' || tab === 'parts') return [];
+  if (p.id === 'razorpay' && p.banks && p.banks.length > 0) {
+    return p.banks.filter(function (b) { return b.debit === (tab === 'debit'); })
+      .sort(function (a, b) { return emCmpBanks(a.code, b.code); })
+      .map(function (b) { return { key: p.id + ':' + b.code, provider: p, bank: b, plans: b.plans, monthlyPaise: b.monthlyPaise }; });
+  }
+  return tab === 'credit' ? [{ key: p.id, provider: p, bank: null, plans: p.plans, monthlyPaise: p.monthlyPaise }] : [];
+}
 function emTabs(offer) {
   return EM_ORDER.map(function (id) {
     var rows = [];
-    offer.providers.forEach(function (p) {
-      var ok = p.id === 'velocity' ? id === 'parts' : p.id === 'snapmint' ? id === 'cardless' : id === 'credit';
-      if (ok) rows.push({ key: p.id, provider: p, plans: p.plans, monthlyPaise: p.monthlyPaise });
-    });
+    offer.providers.forEach(function (p) { rows = rows.concat(emRowsIn(id, p)); });
     return { id: id, rows: rows };
   }).filter(function (t) { return t.rows.length > 0; });
 }
@@ -134,6 +252,9 @@ function emTabFor(offer, kind) {
   return tabs[0] || 'credit';
 }
 function emDefaultMonths(row) {
+  if (row.provider.id === 'snapmint' && row.plans.length > 0) {
+    return row.plans.reduce(function (a, b) { return b.monthlyPaise < a.monthlyPaise ? b : a; }).months;
+  }
   var free = row.plans.filter(function (p) { return p.noCost === true; });
   if (free.length > 0) return Math.max.apply(null, free.map(function (p) { return p.months; }));
   return row.plans[0] ? row.plans[0].months : 0;
@@ -159,6 +280,7 @@ function emTotal(plan, price) {
 function emInterest(plan, estimate) {
   if (estimate && plan.noCost !== true) return null;
   if (plan.noCost === true) return 0;
+  if (plan.ratePct != null) return plan.extraPaise == null ? 0 : plan.extraPaise;
   return plan.extraPaise;
 }
 function emSubline(row, R) {
@@ -170,26 +292,37 @@ function emSubline(row, R) {
   var from = 'from ' + R(row.monthlyPaise) + '/month';
   var lowest = null;
   row.plans.forEach(function (b) { if (lowest === null || b.monthlyPaise < lowest.monthlyPaise) lowest = b; });
-  return lowest && lowest.noCost === true ? from + ' \u00b7 No cost' : from;
+  if (lowest && lowest.noCost === true) return from + ' \u00b7 No cost';
+  var rates = row.plans.map(function (p) { return p.ratePct; }).filter(function (r) { return r != null && r > 0; });
+  if (rates.length === 0) return from;
+  var low = Math.min.apply(null, rates);
+  return from + ' \u00b7 ' + (low % 1 === 0 ? String(low) : low.toFixed(1)) + '% a year';
 }
+function emRowName(row) { return row.bank ? emBankName(row.bank.code) : EM_PROVIDERS[row.provider.id]; }
 var EM_SECTIONS = { cardless: 'EMI on UPI', credit: 'Credit card EMI', debit: 'Debit card EMI', parts: 'Pay in parts' };
-function emRow(row, price, open, group, pick, I, R) {
-  var id = row.provider.id, name = EM_PROVIDERS[id], gw = EM_GATEWAYS[id];
+function emRow(row, price, open, group, pick, showDown, I, R) {
+  var id = row.provider.id, name = emRowName(row), gw = EM_GATEWAYS[id];
+  var logo = row.bank ? emBankLogo(row.bank.code) : { src: EM_LOGOS[id], wide: false };
   var parts = id === 'velocity', estimate = row.provider.estimate;
-  var h = '<details class="emi-row" name="' + group + '"' + (open ? ' open=""' : '') + '><summary class="emi-row__head">' + emLogo(EM_LOGOS[id], name, 'md');
-  h += '<span class="emi-row__titles"><span class="emi-row__name">' + emEsc(name) + '</span><span class="emi-row__sub">' + emEsc(emSubline(row, R)) + '</span></span>';
-  h += '<span class="emi-gateway"><img src="' + EM_LOGOS[id] + '" alt="" class="emi-gateway__mark"/>via ' + gw + '</span>' + I.chevron16 + '</summary>';
+  var down = null;
+  row.plans.forEach(function (p) { if (down === null && p.downPaymentPaise) down = p.downPaymentPaise; });
+  var payNow = showDown && !estimate && down ? 'Pay ' + R(down) + ' now, rest monthly' : null;
+  var h = '<details class="emi-row" name="' + group + '"' + (open ? ' open=""' : '') + '><summary class="emi-row__head">' + emLogo(logo ? logo.src : null, name, 'md', logo && logo.wide);
+  h += '<span class="emi-row__titles"><span class="emi-row__name">' + emEsc(name) + '</span><span class="emi-row__sub">' + emEsc(emSubline(row, R)) + '</span>';
+  if (payNow) h += '<span class="emi-row__sub">' + emEsc(payNow) + '</span>';
+  h += '</span><span class="emi-gateway"><img src="' + EM_LOGOS[id] + '" alt="" class="emi-gateway__mark"/>via ' + gw + '</span>' + I.chevron16 + '</summary>';
   h += '<div class="emi-table" role="radiogroup" aria-label="' + emEsc(name + ', via ' + gw) + '"><div class="emi-table__head" aria-hidden="true"><span>' + (parts ? 'Plan' : 'Months') + '</span><span>' + (parts ? 'Each part' : 'Monthly') + '</span><span>Interest</span><span>Total</span></div>';
   row.plans.forEach(function (plan) {
     var picked = pick && pick.key === row.key && pick.months === plan.months;
     var interest = emInterest(plan, estimate);
     var total = estimate && plan.noCost !== true ? null : emTotal(plan, price);
-    h += '<label class="emi-table__row' + (picked ? ' is-picked' : '') + '"><span class="emi-table__tenure"><input type="radio" name="wc-emi-plan"' + (picked ? ' checked=""' : '') + ' data-emi-pick="' + row.key + '|' + plan.months + '"/>' + (parts ? 'Pay in ' + plan.months : plan.months + ' months') + '</span>';
+    h += '<label class="emi-table__row' + (picked ? ' is-picked' : '') + '"><span class="emi-table__tenure"><input type="radio" name="wc-emi-plan"' + (picked ? ' checked=""' : '') + ' data-emi-pick="' + emEsc(row.key) + '|' + plan.months + '"/>' + (parts ? 'Pay in ' + plan.months : plan.months + ' months') + '</span>';
     h += '<span class="emi-table__monthly">' + emEsc(R(plan.monthlyPaise)) + '<span class="emi-table__per">' + (parts ? '/part' : '/mo') + '</span></span>';
     h += '<span class="emi-table__interest" data-label="Interest">' + (interest === 0 ? '<span class="emi-badge emi-badge--good">No cost</span>' : interest === null ? '\u2013' : '+' + emEsc(R(interest))) + '</span>';
     h += '<span class="emi-table__total">' + (total === null ? '\u2013' : emEsc(R(total))) + '</span></label>';
   });
   if (estimate) h += '<p class="emi-table__note">Worked out from the price. The lender sets the real amount.</p>';
+  if (id === 'snapmint' && !estimate) h += '<p class="emi-table__note">Snapmint checks if you can use it in about 30 seconds. No paperwork.</p>';
   if (parts) h += '<p class="emi-table__note">Velocity decides if you can use it, and you finish on its page.</p>';
   return h + '</div></details>';
 }
@@ -197,10 +330,14 @@ function emJoin(names) { return names.length < 2 ? names.join('') : names.slice(
 function emSheet(offer, st, I, R) {
   var sections = emTabs(offer);
   if (sections.length === 0) return '';
+  var display = offer.display || {};
+  var showDown = display.showDownPayment !== false;
   var chosen = emPicked(sections, st.pick);
   var buyShown = st.canBuy || st.blocked != null;
-  var hasCard = sections.some(function (s) { return s.id === 'credit' || s.id === 'debit'; });
-  var cardFree = sections.some(function (s) { return (s.id === 'credit' || s.id === 'debit') && s.rows.some(function (r) { return r.plans.some(function (p) { return p.noCost === true; }); }); });
+  var razorpay = offer.providers.some(function (p) { return p.id === 'razorpay'; });
+  var isCard = function (id) { return id === 'credit' || id === 'debit'; };
+  var hasCard = sections.some(function (s) { return isCard(s.id); });
+  var cardFree = sections.some(function (s) { return isCard(s.id) && s.rows.some(function (r) { return r.plans.some(function (p) { return p.noCost === true; }); }); });
   var names = [];
   offer.providers.forEach(function (p) { if (names.indexOf(EM_GATEWAYS[p.id]) < 0) names.push(EM_GATEWAYS[p.id]); });
   var fine = [
@@ -212,18 +349,26 @@ function emSheet(offer, st, I, R) {
   var h = '<div id="wc-emi-panel" class="emi-sheet__body">';
   sections.forEach(function (section, i) {
     var intro = section.id === 'cardless' ? 'Pay the first part now by UPI, the rest each month by UPI AutoPay. Approval in about 30 seconds with your PAN.' : section.id === 'parts' ? 'Split the price into equal parts with Velocity. Velocity checks if you can use it.' : section.id === 'debit' ? 'For pre-approved debit cards.' : null;
-    h += '<section id="wc-emi-' + section.id + '" class="emi-section" aria-label="' + EM_SECTIONS[section.id] + '"><div class="emi-section__head"><h3 class="emi-section__title">' + EM_SECTIONS[section.id] + '</h3>';
+    h += '<section id="wc-emi-' + section.id + '" class="emi-section" aria-label="' + EM_SECTIONS[section.id] + '"><div class="emi-section__head"><h3 class="emi-section__title">' + EM_SECTIONS[section.id];
+    if (section.id === 'cardless') h += '<span class="emi-badge emi-badge--later">No credit card needed</span>';
+    h += '</h3>';
     if (intro) h += '<p class="emi-section__intro">' + intro + '</p>';
     h += '</div>';
-    section.rows.slice(0, 4).forEach(function (row, n) { h += emRow(row, offer.amountPaise, i < 2 && n === 0, 'wc-emi-' + section.id + '-rows', st.pick, I, R); });
+    var all = st.all && st.all[section.id];
+    var rows = all ? section.rows : section.rows.slice(0, 4);
+    rows.forEach(function (row, n) { h += emRow(row, offer.amountPaise, i < 2 && n === 0, 'wc-emi-' + section.id + '-rows', st.pick, showDown, I, R); });
+    var hidden = section.rows.length - rows.length;
+    if (hidden > 0) h += '<button type="button" class="emi-sheet__more" data-emi-more="' + section.id + '">Show ' + hidden + ' more banks</button>';
     h += '</section>';
   });
+  if (razorpay && display.laterAtPayment) h += '<section class="emi-section" aria-label="Pay later"><h3 class="emi-section__title">Pay later</h3><p class="emi-later"><span>More EMI on UPI and pay later options show at payment.</span><span class="emi-gateway"><img src="' + EM_LOGOS.razorpay + '" alt="" class="emi-gateway__mark"/>via Razorpay</span></p></section>';
   fine.forEach(function (line) { h += '<p class="emi-sheet__note">' + emEsc(line) + '</p>'; });
   h += '</div><div class="emi-sheet__foot">';
   if (chosen && buyShown) {
-    var cid = chosen.row.provider.id, partsPick = cid === 'velocity', name = EM_PROVIDERS[cid];
+    var cid = chosen.row.provider.id, partsPick = cid === 'velocity', name = emRowName(chosen.row);
+    var down = showDown ? chosen.plan.downPaymentPaise : null;
     h += '<div class="emi-pick"><span class="emi-pick__name">' + emEsc(partsPick ? name + ' \u00b7 Pay in ' + chosen.plan.months : name + ' \u00b7 ' + chosen.plan.months + ' months') + emLogo(EM_LOGOS[cid], EM_GATEWAYS[cid], 'xs') + '</span>';
-    h += '<span class="emi-pick__amount">' + emEsc(partsPick ? R(chosen.plan.monthlyPaise) + ' a part' : R(chosen.plan.monthlyPaise) + '/month') + '</span></div>';
+    h += '<span class="emi-pick__amount">' + emEsc(partsPick ? R(chosen.plan.monthlyPaise) + ' a part' : down ? R(down) + ' now + ' + R(chosen.plan.monthlyPaise) + '/month' : R(chosen.plan.monthlyPaise) + '/month') + '</span></div>';
   }
   if (buyShown) {
     h += '<button type="button" class="emi-pick__buy"' + (st.busy ? ' aria-busy="true"' : '') + (st.blocked ? ' aria-describedby="wc-emi-blocked"' : '') + (st.busy || !st.canBuy || st.blocked ? ' disabled=""' : '') + ' data-emi-buy>' + (st.busy ? 'Opening checkout\u2026' : 'Buy with EMI') + '</button>';

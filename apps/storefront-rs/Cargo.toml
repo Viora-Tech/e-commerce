@@ -21,6 +21,7 @@ sha2 = "0.10"
 base64 = "0.22"
 aes-gcm = "0.10"
 regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 indexmap = "2"
 # Faster seeded hash for Liquid objects (src/liquid/value.rs `Obj`).
 foldhash = "0.2"
