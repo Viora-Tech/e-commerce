@@ -423,6 +423,7 @@ async fn main() {
         Event::Live => {
             // Anything before now may have been missed.
             st.forget_all();
+            jinja::theme::invalidate_all();
             st.listening.store(true, Ordering::Relaxed);
             eprintln!("store-changes: listening");
         }
@@ -435,6 +436,9 @@ async fn main() {
         Event::Change(store, kind) => {
             eprintln!("store-changes: {store} {kind:?}");
             st.store_changed(store);
+            if kind == store_changes::Kind::Hard {
+                jinja::theme::invalidate_store(store);
+            }
         }
     }));
     let app = Router::new().fallback(dispatch).with_state(state);

@@ -178,7 +178,7 @@ describe('parseFrontMatter', () => {
 })
 
 describe('the examples in docs/theme-format.md', () => {
-  const doc = readFileSync(new URL('../../../docs/theme-format.md', import.meta.url), 'utf8')
+  const doc = readFileSync(new URL('../../../docs/theme-format.md', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
   const files = [...doc.matchAll(/```html\n(---\n[\s\S]*?)```/g)].map((m) => m[1] as string)
 
   it('has the first look plus three full examples', () => {

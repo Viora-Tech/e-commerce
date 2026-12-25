@@ -74,7 +74,8 @@ goes in a `# shopify: {…}` comment, so nothing is lost.
 `tag:content_for`, `tag:<other>` (tablerow, increment, cycle, section, …),
 `render-dynamic-name`, `part-reads-caller-variable:<part>:<name>` (through Liquid `include`),
 `reads-scope-property` / `part-reads-scope-property` (a bare `size`/`first`/`last`: LiquidJS reads
-it from the scope object), `block-setting-name` (a block setting called `type`, `id`, …),
+it from the scope object), `block-setting-name` (no longer used: a block setting called `type`
+or `id` is read as `block.settings["type"]`),
 `forloop.<other>`, `for-offset-continue`, `default-with-options`, `unknown-filter:<x>`,
 `filter-clash:<x>` (a MiniJinja built-in with another meaning), `set-escapes-scope` (should not
 happen any more: `namespace()` handles it), `part:<name>:<reason>` (a part it uses stays Liquid),
@@ -104,23 +105,27 @@ All three Shopify-style themes in the local DB are Waimers themes (Glide family)
 
 | Theme | Sections converted | Parts converted | Cases compared |
 |---|---|---|---|
-| Glide (imported) — live theme | **103 / 112 (92.0%)** | 61 / 61 | 1,573, all byte-equal |
-| Waimers native v2 | 103 / 112 (92.0%) | 71 / 71 | all byte-equal |
-| Live copy (Zero Drift) | 103 / 112 (92.0%) | 71 / 71 | all byte-equal |
+| Glide (imported) — live theme | **106 / 112 (94.6%)** | 61 / 61 | 1,573, all byte-equal |
+| Waimers native v2 | 106 / 112 (94.6%) | 71 / 71 | all byte-equal |
+| Live copy (Zero Drift) | 106 / 112 (94.6%) | 71 / 71 | all byte-equal |
 
 A whole theme takes about 4 seconds (debug build). The first run was 87 / 112; `paginate`,
 `escape` anywhere (`html_escape`), snippets reading page globals (`globals.x`) and the engine
-items below won back 16 sections.
+items below won back 16 sections; `blank`/`empty` used as a value (printed as `""`) and block
+settings called `type` won back 3 more (25 Dec).
 
-Why the other 9 sections stay Liquid (Glide):
+Why the other 6 sections stay Liquid (same on all three themes):
 
 | Reason | Sections |
 |---|---|
 | `render-dynamic-name` (apps, product-reviews, reviews: `{% render block %}` app blocks) | 3 |
 | `tag:content_for` (custom-section, product-tabs) | 2 |
-| `blank-or-empty-value` (drops-teaser, roadmap-timeline) | 2 |
 | `part-reads-scope-property:social-links:size` (footer) | 1 |
-| `block-setting-name:type` (shop-the-look) | 1 |
+
+The footer one is a theme bug, not a converter gap: `footer` renders `social-links` without
+`size`, and the snippet's `size | default: 20` then reads LiquidJS's "number of keys" of the scope
+object, so the icon size depends on how many page globals exist. Passing `size: 20` in the theme's
+footer would fix it and let it convert.
 
 Every converted file's front matter now parses with no problems: the format accepts Shopify's
 setting types (`color_scheme`, `url`, `font_picker`, `product_list`, `inline_richtext`, …, see
@@ -179,11 +184,23 @@ parts), a second run writes nothing, a plan from an old version writes nothing, 
 kept, a section that stops passing is removed, a rolled-back section stays Liquid. The worker-rs
 command did the same on the Live copy theme.
 
+**Who adds jobs**: `queueThemeConvert` (packages/core `theme/convert-job.ts`) after a Shopify
+theme import (`themes.import`) and after Edit code Publish (`themeCode.publish`, `publishAll`):
+`jobId = themeId`, 10-minute delay (a burst of publishes runs once), our own themes skipped,
+never fails the request. The admin's queue is `themeConvertQueue` (packages/queue).
+
+**Storefront reload**: the store-changes listener (`main.rs`) drops a store's compiled sections at
+once on a hard change (`jinja::theme::invalidate_store`; a theme publish or the job's version bump
+is one), and all of them when the listener reconnects. Versions already kept pages right; this
+frees the memory immediately.
+
+**Hot filters**: bridged Liquid filters are looked up once when the environment is built;
+`html_escape` runs in place. `jinja::shopify::tests::hot_filters_bench` (release, `--ignored`):
+`money` + `escape` 2.11 → 1.64 µs per item. The editor-bench page is slower in MiniJinja than in
+Liquid on 25 Dec (×0.72 to ×0.77), see `docs/handoff/changes/2026-12-25-theme-convert-followups.md`.
+
 **Not done yet** (each needs the owner):
 
-- Nothing adds `theme.convert` jobs yet. The theme import and Edit code saves (packages/core
-  `theme-import`, `theme-code/files.ts`) should add one with `jobId = themeId` and a ~10-minute
-  delay, so a burst of saves runs once.
 - The worker image must carry the `storefront-rs` binary (or the job must move into a process
   that has both); no Dockerfile was changed.
 - The editor does not read `config/koomerce-convert.json` yet (a "converted / kept and why" list

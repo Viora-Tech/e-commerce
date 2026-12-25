@@ -152,10 +152,40 @@ pub fn theme_for<'a>(theme_id: &str, version: &str, files: impl FnOnce() -> Vec<
 }
 
 /// Drops a theme's compiled sections now (the next page rebuilds them).
-#[allow(dead_code)] // for a publish hook
 pub fn invalidate(theme_id: &str) {
     if let Ok(mut map) = themes().lock() {
         map.shift_remove(theme_id);
+    }
+}
+
+/// Which store each loaded theme belongs to (`jinja::store` notes it), so a store change can drop
+/// that store's compiled themes.
+fn owners() -> &'static Mutex<HashMap<String, uuid::Uuid>> {
+    static O: OnceLock<Mutex<HashMap<String, uuid::Uuid>>> = OnceLock::new();
+    O.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Notes that `theme_id` belongs to `store`.
+pub fn note_owner(theme_id: &str, store: uuid::Uuid) {
+    if let Ok(mut m) = owners().lock() {
+        m.insert(theme_id.to_string(), store);
+    }
+}
+
+/// A store changed (the store-changes listener, e.g. a theme published): its compiled themes go
+/// now instead of waiting to fall out of the cache. Versions already keep pages right; this
+/// frees the memory at once.
+pub fn invalidate_store(store: uuid::Uuid) {
+    let ids: Vec<String> = owners().lock().map(|m| m.iter().filter(|(_, s)| **s == store).map(|(t, _)| t.clone()).collect()).unwrap_or_default();
+    for id in &ids {
+        invalidate(id);
+    }
+}
+
+/// Changes may have been missed (listener down): drop every compiled theme.
+pub fn invalidate_all() {
+    if let Ok(mut map) = themes().lock() {
+        map.clear();
     }
 }
 

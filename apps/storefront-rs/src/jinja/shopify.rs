@@ -209,9 +209,17 @@ pub fn register(env: &mut Environment<'static>) {
     });
     // Liquid's `escape`: always escapes, also text already marked safe, and the result is safe
     // (later filters work on the escaped text, as in Liquid).
-    env.add_filter("html_escape", |state: &State, v: Value| -> Result<Value, Error> {
-        let out = super::env::apply_liquid(state, "escape", &v, &[])?;
-        Ok(Value::from_safe_string(out.as_str().unwrap_or("").to_string()))
+    // Done here, not through the bridge (a hot filter): the same bytes as Liquid's `escape`.
+    env.add_filter("html_escape", |v: Value| -> Value {
+        let text = match v.as_str() {
+            Some(s) => s.to_string(),
+            None if v.is_undefined() || v.is_none() => String::new(),
+            None => stringify(&from_mj(&v)),
+        };
+        if !text.bytes().any(|b| matches!(b, b'&' | b'<' | b'>' | b'"' | b'\'')) {
+            return Value::from_safe_string(text);
+        }
+        Value::from_safe_string(crate::liquid::filters::html::escape(&text))
     });
     // Liquid's `replace`: the arguments are plain text, never escaped; safe text stays safe
     // (`x | html_escape | replace("[", "<em>")` keeps the `<em>`). `count` replaces that many.
@@ -277,6 +285,62 @@ pub fn nonce_scripts(src: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use minijinja::{Error, State, Value};
+
+    /// Hot filters, new path against the old one, same binary:
+    ///   cargo test --release --bin storefront-rs jinja::shopify::tests::hot_filters_bench -- --ignored --nocapture
+    /// `money` (looked up once in `base()`) against the old per-call name lookups, and
+    /// `html_escape` (done in place) against `escape` through the bridge. Same bytes asserted.
+    #[test]
+    #[ignore]
+    fn hot_filters_bench() {
+        let mut env = crate::jinja::env::base().clone();
+        env.add_filter("old_money", |state: &State, v: Value| crate::jinja::env::apply_liquid(state, "money", &v, &[]));
+        env.add_filter("old_escape", |state: &State, v: Value| -> Result<Value, Error> {
+            let out = crate::jinja::env::apply_liquid(state, "escape", &v, &[])?;
+            Ok(Value::from_safe_string(out.as_str().unwrap_or("").to_string()))
+        });
+        env.add_template("fast", "{% for p in prices %}{{ p | money }}{{ t | html_escape }}{% endfor %}").unwrap();
+        env.add_template("old", "{% for p in prices %}{{ p | old_money }}{{ t | old_escape }}{% endfor %}").unwrap();
+        let prices: Vec<i64> = (0..2000).map(|i| 1999 + i * 7).collect();
+        let rt: std::sync::Arc<dyn std::any::Any + Send + Sync> = std::sync::Arc::new(crate::liquid::runtime::ThemeRuntime { currency: "INR".into(), ..Default::default() });
+        let rt = Value::from_dyn_object(std::sync::Arc::new(super::RenderRt::new(Some(rt))));
+        let ctx = minijinja::context! { prices => prices, t => "A & B <b>\"Glass\" pad</b>", __koomerce_rt => rt };
+        let fast = env.get_template("fast").unwrap();
+        let old = env.get_template("old").unwrap();
+        assert_eq!(fast.render(&ctx).unwrap(), old.render(&ctx).unwrap(), "same bytes");
+        let time = |t: &minijinja::Template| {
+            let mut runs: Vec<f64> = (0..60)
+                .map(|_| {
+                    let s = std::time::Instant::now();
+                    std::hint::black_box(t.render(&ctx).unwrap());
+                    s.elapsed().as_secs_f64() * 1e6 / 2000.0
+                })
+                .collect();
+            runs.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            runs[30]
+        };
+        let (o, f) = (time(&old), time(&fast));
+        println!("hot filters per item (money + escape): old {o:.3} us, new {f:.3} us, {:.2}x", o / f);
+    }
+
+    #[test]
+    fn html_escape_matches_liquid_escape() {
+        let mut env = crate::jinja::env::base().clone();
+        env.add_filter("old_escape", |state: &State, v: Value| -> Result<Value, Error> {
+            let out = crate::jinja::env::apply_liquid(state, "escape", &v, &[])?;
+            Ok(Value::from_safe_string(out.as_str().unwrap_or("").to_string()))
+        });
+        env.add_template("t", "{% for v in vals %}[{{ v | html_escape }}|{{ v | old_escape }}]{% endfor %}{{ nope | html_escape }}|{{ nope | old_escape }}").unwrap();
+        let ctx = minijinja::context! { vals => vec![Value::from("a<b>&\"'"), Value::from("plain"), Value::from(12), Value::from(1.5), Value::from(true), Value::from(()), Value::from(vec![1, 2])] };
+        let out = env.get_template("t").unwrap().render(ctx).unwrap();
+        for part in out.split(']').filter(|p| p.starts_with('[')) {
+            let (a, b) = part[1..].split_once('|').unwrap();
+            assert_eq!(a, b, "{out}");
+        }
+        assert!(out.ends_with('|'), "{out}");
+    }
+
     #[test]
     fn prints_like_liquid() {
         let mut env = crate::jinja::env::base().clone();

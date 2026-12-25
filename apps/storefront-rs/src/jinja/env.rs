@@ -134,10 +134,16 @@ fn liquid_args(args: &[Value]) -> Args {
 
 /// Runs the Liquid filter `name` on `input` (the bridge).
 pub fn apply_liquid(state: &State, name: &str, input: &Value, args: &[Value]) -> Result<Value, Error> {
-    let engine = liquid();
-    let Some(f) = engine.filter(name) else {
+    let Some(f) = liquid().filter(name) else {
         return Err(Error::new(ErrorKind::UnknownFilter, format!("there is no filter called \"{name}\"")));
     };
+    run_liquid(state, name, &*f, SAFE_FILTERS.contains(&name), input, args)
+}
+
+/// The bridge with the filter already looked up (`base()` looks each one up once, so a hot
+/// filter like `money` or `image_url` skips the name lookups on every call).
+fn run_liquid(state: &State, name: &str, f: &crate::liquid::filters::FilterFn, safe: bool, input: &Value, args: &[Value]) -> Result<Value, Error> {
+    let engine = liquid();
     let rt_value = rt_of(state);
     let rt = rt_value.as_ref().and_then(|v| v.downcast_object_ref::<RenderRt>());
     let mut ctx = Context::new(engine, Obj::new(), LValue::Undefined);
@@ -155,13 +161,12 @@ pub fn apply_liquid(state: &State, name: &str, input: &Value, args: &[Value]) ->
             n.stub_hits.extend(std::mem::take(&mut ctx.stub_hits));
         }
     }
-    let v = to_mj(&out);
-    if SAFE_FILTERS.contains(&name) {
-        if let Some(s) = v.as_str() {
+    if safe {
+        if let LValue::Str(s) = &out {
             return Ok(Value::from_safe_string(s.to_string()));
         }
     }
-    Ok(v)
+    Ok(to_mj(&out))
 }
 
 /// `image.size(800)`: the image's URL for that width (Liquid `image_url: width: 800`). Any value
@@ -320,7 +325,9 @@ pub fn base() -> &'static Environment<'static> {
                 continue;
             }
             let n = name.clone();
-            env.add_filter(name, move |state: &State, value: Value, rest: Rest<ValueOrKwargs>| apply_liquid(state, &n, &value, &rest.into_values()));
+            let Some(f) = liquid().filter(&name) else { continue };
+            let safe = SAFE_FILTERS.contains(&name.as_str());
+            env.add_filter(name, move |state: &State, value: Value, rest: Rest<ValueOrKwargs>| run_liquid(state, &n, &*f, safe, &value, &rest.into_values()));
         }
         super::shopify::register(&mut env);
         env

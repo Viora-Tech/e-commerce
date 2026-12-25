@@ -249,7 +249,9 @@ impl<'a> Conv<'a> {
             LValue::Null | LValue::Undefined | LValue::Lit(Literal::Nil) => ("none".into(), Class::Inert),
             LValue::Num(n) => (num_to_string(*n), Class::Inert),
             LValue::Str(s) => (quote(s), if inert_text(s) { Class::Inert } else { Class::Plain }),
-            LValue::Lit(_) => return self.fail("blank-or-empty-value"),
+            // `blank` / `empty` as a value (`assign x = blank`, `image: blank`): the empty text,
+            // which is blank, empty and prints nothing. The check proves each file.
+            LValue::Lit(_) => ("\"\"".into(), Class::Inert),
             _ => return self.fail("literal"),
         })
     }
@@ -329,11 +331,14 @@ impl<'a> Conv<'a> {
                     ("section.id".into(), Class::Inert, &props[2..])
                 } else if self.block_vars.contains(&name) && key(1).as_deref() == Some("settings") && key(2).is_some() {
                     let k = key(2).unwrap_or_default();
-                    if BLOCK_KEYS.contains(&k.as_str()) || !ident_ok(&k) {
-                        return self.fail(format!("block-setting-name:{k}"));
-                    }
                     self.read(&name);
-                    (format!("{name}.{k}"), Class::Plain, &props[3..])
+                    if BLOCK_KEYS.contains(&k.as_str()) || !ident_ok(&k) {
+                        // `block.type` is the block's own type: a setting called `type` (or not a
+                        // plain name) is read from the block's `settings` map.
+                        (format!("{name}.settings[{}]", quote(&k)), Class::Plain, &props[3..])
+                    } else {
+                        (format!("{name}.{k}"), Class::Plain, &props[3..])
+                    }
                 } else if self.block_vars.contains(&name) && key(1).as_deref() == Some("shopify_attributes") {
                     self.read(&name);
                     // Straight from `blocks` it is marked safe; through a Liquid filter it is text.

@@ -188,7 +188,7 @@ export const sectionFiles: Record<string, string> = {
 
 /** The section files in docs/theme-format.md (first look + three examples). */
 export function docExamples(): Record<string, string> {
-  const doc = readFileSync(new URL('../../../../docs/theme-format.md', import.meta.url), 'utf8')
+  const doc = readFileSync(new URL('../../../../docs/theme-format.md', import.meta.url), 'utf8').replace(/\r\n/g, '\n') // a Windows checkout has CRLF
   const files = [...doc.matchAll(/```html\n(---\n[\s\S]*?)```/g)].map((m) => m[1] as string)
   return Object.fromEntries(files.map((f, i) => [`doc_example_${i}`, f]))
 }

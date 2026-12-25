@@ -89,7 +89,7 @@ pub async fn load_section_bundle<C: GenericClient>(tx: &C, theme_id: Uuid) -> Re
     }
     let Some(theme) = tx
         .query(
-            "select to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"'), settings from theme where id = $1",
+            "select to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"'), settings, store_id from theme where id = $1",
             &[&theme_id],
         )
         .await?
@@ -99,6 +99,7 @@ pub async fn load_section_bundle<C: GenericClient>(tx: &C, theme_id: Uuid) -> Re
         return Ok(None);
     };
     let updated: String = theme.get(0);
+    super::theme::note_owner(&theme_id.to_string(), theme.get::<_, Uuid>(2));
     let sums: Vec<(String, String)> = tx
         .query("select path, checksum from theme_file where theme_id = $1", &[&theme_id])
         .await?
