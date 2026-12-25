@@ -18,8 +18,16 @@ its name is in `RUST_WORKER_JOBS` on both workers, and deploy does not set it.
 - **Order messages** with their own data: return / exchange / claim messages, refund issued,
   shipping update (with the old waybill), COD confirm link (WhatsApp first, else email), balance
   asks (deposit and edit balances, pay-by date), draft invoices (reminder flag), transfer
-  requested, and the merchant's unpaid-cancel notice. Every order template is now ported; only
-  stores with the Affiliates or GST invoices app are refused (plugin-host extras).
+  requested, and the merchant's unpaid-cancel notice. Every order template is now ported,
+  including the apps' extras (Affiliates invite, GST invoices links and attached PDFs), which
+  come from the TS render step's `emailExtras` and go out as SES attachments.
+- **More sweeps (25 Dec)**: fx-rates (ECB file, own queue, `once fx-rates`),
+  sender-email-verify (SES identities), shopify-token-sweep (token exchange, re-sealed
+  credential), import-snapshot-cleanup (the importer's job runs in the TS plugin host through
+  the new render-step op `appJob`).
+- **Harness safety**: bun now runs with `--no-env-file` everywhere in parity (`RENDER_ARGS` for
+  the render step). Before this, bun loaded the repo's .env and one TS run tried to read a GST
+  PDF from the real R2 bucket (refused, 401; nothing written).
 - **Per-store fairness** in the Rust BullMQ worker (`src/bull/fair.rs`): the same
   `fair:<queue>:<storeId>` leases as `fairProcessor`, put-back without using an attempt, lease
   renewal, `QUEUE_LIMITS` copied as `queue_limits.json` with a drift check. Tested with
@@ -27,6 +35,10 @@ its name is in `RUST_WORKER_JOBS` on both workers, and deploy does not set it.
   cap). No queue consumer is switched over.
 
 ## Parity
+Full run on 25 Dec evening: 102 cases, all same, none different (everything below plus 4 app-extras
+order messages, 5 fx-rates cases, sender-email-verify, shopify-token-sweep,
+import-snapshot-cleanup).
+
 Notify cases: 39, all same (13 more after the full run below: balance, draft invoice, transfer,
 unpaid-cancel notice). `queue-limits` case: same. Full run on 25 Dec: 76 cases, all same (sweeps, 14 deliveries, 26 order messages, 5 restocks, the
 cart-suggestions cases, outbox relay + routes, rollouts-tick). The `indexnow` case once showed a
@@ -40,6 +52,5 @@ emails hang. Not fixed in TS; the harness compares against the intended behaviou
 ## Still TS / left
 - The queue-level move, so the notifications and back-in-stock consumers can run in Rust (about
   a day; fairness is ready).
-- Affiliates / GST invoices email extras on order messages (a day or more).
 - Outbox relay for the platform sales store (billing side effects; half a day to a day).
 - automations-tick, loyalty-points, class C polls: see plan.md.
