@@ -667,7 +667,7 @@ pub async fn seo_report(ctx: &Ctx<'_>, i: In) -> R<V> {
 }
 
 /// Integer-like keys come first in a JS object, so a record keyed by them is not in JSON order.
-fn js_index_key(k: &str) -> bool {
+pub(super) fn js_index_key(k: &str) -> bool {
     !k.is_empty() && k.bytes().all(|c| c.is_ascii_digit()) && (k == "0" || !k.starts_with('0')) && k.len() < 10
 }
 

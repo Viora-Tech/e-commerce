@@ -197,6 +197,7 @@ const nowish = (v: unknown) => typeof v === 'string' && Math.abs(Date.parse(v) -
 const sweepClock = new Map<string, (j: unknown) => unknown>([
   ['seo.health', (j) => (j && typeof j === 'object' && nowish((j as { checkedAt?: unknown }).checkedAt) ? { ...j, checkedAt: '<now>' } : j)],
   ['store.health', (j) => (j && typeof j === 'object' && nowish((j as { checkedAt?: unknown }).checkedAt) ? { ...j, checkedAt: '<now>' } : j)],
+  ['analytics.query', (j) => (j && typeof j === 'object' && typeof (j as { ms?: unknown }).ms === 'number' ? { ...j, ms: 0 } : j)],
   [
     'gstInvoices.queue.list',
     (j) => {
@@ -3619,6 +3620,90 @@ extraSections.sweep = async (who, storeId, people) => {
       const cos2 = await owner`select id from company order by id limit 2`
       seeded.set('companies.get:id', cos2.map((x) => x.id as string))
       sweepMore.set('codRto.overview', [['7', { days: 7 }], ['90', { days: 90 }], ['15 (falls back)', { days: 15 }]])
+    }
+    {
+      // Bulk round 26 Dec (7) (kit_batch10, analytics_query): charges and prices on the purchase
+      // orders from the purchasing fixtures (USD at a rate, INR), runs with steps on the
+      // automations fixtures, and custom analytics queries (good ones and each kind of mistake).
+      const del: [string, string[]][] = []
+      const keep = (table: string, rows: { id: string }[]) => del.push([table, rows.map((r) => r.id)])
+      cleanup.push(async () => {
+        for (const [t, ids] of [...del].reverse()) if (ids.length) await owner`delete from ${owner(t)} where id in ${owner(ids)}`
+      })
+      const pos7 = await owner`select id, number from purchase_order where number in (9901, 9902, 9903) and supplier_name in ('Parity Supply', 'Parity Local') order by number`
+      if (pos7.length === 3) {
+        await owner`update purchase_order set fx_rate = '83.25', expected_at = '2026-12-20T00:00:00Z', name = 'Mice restock' where id = ${pos7[0]?.id}`
+        await owner`update purchase_order set fx_rate = '0.5' where id = ${pos7[1]?.id}`
+        await owner`update purchase_order_line set unit_price_minor = 1999 where purchase_order_id in ${owner(pos7.map((x) => x.id))}`
+        keep('purchase_charge', await owner`insert into purchase_charge (id, store_id, purchase_order_id, kind, split_method, amount_minor, currency, fx_rate, gst_paise) values
+          (gen_random_uuid(), ${storeId}, ${pos7[0]?.id}, 'freight_insurance', 'by_value', 12345, 'USD', '83.25', 500),
+          (gen_random_uuid(), ${storeId}, ${pos7[0]?.id}, 'other', 'equally', 9999, 'JPY', '0.57', 0),
+          (gen_random_uuid(), ${storeId}, ${pos7[2]?.id}, 'freight_local', 'by_weight', 50000, 'INR', '1', 9000) returning id`)
+      }
+      seeded.set('purchaseOrders.get:id', pos7.map((x) => x.id as string))
+      const sup7 = await owner`select id from supplier where name = 'Parity Supply' limit 1`
+      sweepMore.set('purchaseOrders.list', [
+        ['draft', { status: 'draft' }], ['number', { search: 'PO 9901' }], ['hash number', { search: '#9903' }], ['name', { search: 'supply' }], ['po name', { search: 'restock' }],
+        ['statuses page', { statuses: ['ordered', 'draft'], page: 1, perPage: 2 }], ['page 2', { page: 2, perPage: 1 }], ['expected', { expectedFrom: '2026-12-01T00:00:00Z', expectedTo: '2027-01-01T00:00Z' }],
+        ['created', { createdFrom: '2020-01-01T00:00:00.000Z', createdTo: '2030-01-01T00:00:00Z' }], ['supplier', { supplierIds: sup7.map((x) => x.id) }], ['bad date', { createdFrom: '2026-01-01' }], ['no seconds', { createdFrom: '2026-01-01T00:00Z' }], ['day 30 feb', { createdTo: '2026-02-30T00:00:00Z' }],
+      ])
+      // Runs: on the live and the broken workflow of the "Parity live" fixtures.
+      const wf7 = await owner`select w.id, w.published_version_id as v from automation_workflow w where w.name in ('Parity live', 'Parity broken') order by w.name desc`
+      const [cu7] = await owner`select id from customer order by id limit 1`
+      const [or7] = await owner`select id from "order" where status <> 'draft' order by id limit 1`
+      const [pr7] = await owner`select id from product order by id limit 1`
+      if (wf7.length === 2 && wf7[0]?.v && wf7[1]?.v && cu7 && or7 && pr7) {
+        const live = wf7[0]
+        const broken = wf7[1]
+        const runs7 = await owner`insert into automation_run (id, store_id, workflow_id, version_id, trigger_type, trigger_key, subject_type, subject_id, status, started_at, finished_at, next_at, is_test, requested_by, error, stop_reason) values
+          (gen_random_uuid(), ${storeId}, ${live.id}, ${live.v}, 'order.created', 'p7-1', 'order', ${or7.id}, 'completed', '2026-12-10T10:00:00.123Z', '2026-12-10T10:01:00Z', '2026-12-10T10:00:00Z', false, null, null, null),
+          (gen_random_uuid(), ${storeId}, ${live.id}, ${live.v}, 'order.created', 'p7-2', 'customer', ${cu7.id}, 'waiting', '2026-12-11T10:00:00Z', null, '2026-12-11T11:00:00Z', false, null, null, null),
+          (gen_random_uuid(), ${storeId}, ${live.id}, ${live.v}, 'order.created', 'p7-3', 'product', ${'00000000-0000-4000-8000-0000000000aa'}, 'failed', '2026-12-12T10:00:00Z', '2026-12-12T10:00:05Z', '2026-12-12T10:00:00Z', false, 'usr_parity', 'Boom', null),
+          (gen_random_uuid(), ${storeId}, ${broken.id}, ${broken.v}, 'order.paid', 'p7-4', 'product', ${pr7.id}, 'stopped', '2026-12-12T10:00:00Z', '2026-12-12T10:00:01Z', '2026-12-12T10:00:00Z', false, null, null, 'loop'),
+          (gen_random_uuid(), ${storeId}, ${live.id}, ${live.v}, 'order.created', 'p7-5', 'order', null, 'queued', '2026-12-13T10:00:00Z', null, '2026-12-13T10:00:00Z', true, null, null, null) returning id`
+        keep('automation_run', runs7 as unknown as { id: string }[])
+        keep('automation_step_run', await owner`insert into automation_step_run (id, store_id, run_id, node_id, kind, status, input, output, summary, error, started_at, finished_at, approval_expires_at, decided_by, decided_at) values
+          (gen_random_uuid(), ${storeId}, ${runs7[2]?.id}, 'w1', 'wait', 'succeeded', ${owner.json({ minutes: 60, who: { name: 'A' } })}, ${owner.json({ ok: true })}, 'Waited', null, '2026-12-12T10:00:01Z', '2026-12-12T10:00:02Z', null, null, null),
+          (gen_random_uuid(), ${storeId}, ${runs7[2]?.id}, 'a1', 'action', 'failed', null, null, null, 'Boom', '2026-12-12T10:00:03Z', '2026-12-12T10:00:04Z', '2026-12-13T10:00:00Z', 'usr_parity', '2026-12-12T10:00:04Z'),
+          (gen_random_uuid(), ${storeId}, ${runs7[1]?.id}, 'w1', 'wait', 'running', null, null, null, null, '2026-12-11T10:00:01Z', null, null, null, null),
+          (gen_random_uuid(), ${storeId}, ${runs7[1]?.id}, 'w2', 'wait', 'running', null, null, null, null, '2026-12-11T10:00:01Z', null, null, null, null) returning id`)
+        seeded.set('automations.runs.get:id', runs7.map((x) => x.id as string))
+        sweepMore.set('automations.runs.list', [
+          ['limit 2', { limit: 2 }], ['failed', { status: 'failed' }], ['waiting', { status: 'waiting' }], ['workflow', { workflowId: live.id }], ['record', { record: { type: ' product ', id: pr7.id } }],
+          ['cursor', { limit: 2, cursor: `2026-12-12T10:00:00.000Z|${runs7[2]?.id}` }], ['cursor no id', { cursor: '2026-12-12T10:00:00.000Z' }], ['cursor bad id', { cursor: '2026-12-12T10:00:00.000Z|nope' }],
+          ['bad record', { record: { type: '', id: pr7.id } }],
+        ])
+      }
+      const aq = (label: string, source: string): [string, unknown] => [label, { source }]
+      sweepMore.set('analytics.query', [
+        aq('starter', 'FROM sales\n  SHOW net_sales, orders, average_order_value\n  GROUP BY state\n  SINCE -30d UNTIL today\n  COMPARE TO previous_period\n  ORDER BY net_sales DESC\n  LIMIT 10'),
+        aq('all time', 'FROM sales SHOW net_sales, orders, total_sales DURING all_time'),
+        aq('by month', 'FROM sales SHOW orders, cancel_rate, cancelled_sales GROUP BY month DURING last_year COMPARE TO previous_year'),
+        aq('products', "FROM products SHOW net_quantity, gross_profit, sales_with_cost, products_without_cost GROUP BY product_title, sku WHERE vendor CONTAINS 'a' SINCE -2y ORDER BY net_quantity ASC LIMIT 5"),
+        aq('state having', "FROM sales SHOW net_sales, orders WHERE state IN ('Maharashtra', 'KA', 'delhi') AND NOT payment_method = 'cod' GROUP BY state HAVING net_sales > 100.5 OR orders >= 2 SINCE -3y"),
+        aq('refunds', 'FROM refunds SHOW amount_refunded, refunds, orders GROUP BY refund_method, channel DURING this_financial_year'),
+        aq('filter not', "FROM sales SHOW orders WHERE product_title != 'x' AND sku NOT CONTAINS 'zz' GROUP BY day SINCE -2w UNTIL yesterday"),
+        aq('collections', "FROM products SHOW orders, return_rate WHERE collection STARTS WITH 'k' OR product_tag ENDS WITH 'x' GROUP BY week SINCE -3m"),
+        aq('customers', 'FROM sales SHOW customers, new_customers, returning_customers GROUP BY customer_name, year SINCE -1y LIMIT 20'),
+        aq('percent having', 'FROM sales SHOW cancel_rate GROUP BY channel HAVING cancel_rate >= 0 SINCE -5y'),
+        aq('comments', '-- comment\nFROM sales\n  SHOW orders -- n\n  DURING this_week'),
+        aq('lower case', 'from sales show orders compare to previous_period during yesterday'),
+        aq('limit 1e2', 'FROM sales SHOW orders GROUP BY city LIMIT 1e2 DURING last_quarter'),
+        aq('quarters', 'FROM sales SHOW orders DURING this_quarter COMPARE TO previous_year'),
+        aq('statuses', "FROM sales SHOW orders WHERE payment_status IN ('paid', 'UNPAID') AND fulfillment_status <> 'delivered' GROUP BY payment_status, fulfillment_status DURING this_year"),
+        aq('dates', "FROM sales SHOW net_sales WHERE city > '2026-01' SINCE 2026-01-01 UNTIL 2026-12-31"),
+        aq('empty', ''), aq('select', 'SELECT x'), aq('typo table', 'FROM salez SHOW x'), aq('dimension in show', 'FROM sales SHOW state'),
+        aq('metric in where', 'FROM sales SHOW net_sales WHERE net_sales > 1'), aq('cancelled status', "FROM sales SHOW net_sales WHERE payment_status = 'cancelled'"),
+        aq('unknown status', "FROM sales SHOW net_sales WHERE fulfillment_status IN ('shipped', 'deliverd')"),
+        aq('having no group', 'FROM sales SHOW net_sales HAVING orders > 1'), aq('backwards', 'FROM sales SHOW net_sales SINCE 2026-12-20 UNTIL 2026-12-01'),
+        aq('too long', 'FROM sales SHOW net_sales SINCE -30y'), aq('limit 0', 'FROM sales SHOW net_sales LIMIT 0'), aq('open quote', "FROM sales SHOW net_sales WHERE city = 'Pune"),
+        aq('order not shown', 'FROM sales SHOW net_sales ORDER BY orders'), aq('during and since', 'FROM sales SHOW net_sales DURING last_month SINCE -3d'),
+        aq('group by end', 'FROM sales SHOW net_sales GROUP BY'), aq('unquoted', 'FROM sales SHOW net_sales WHERE city = Pune'), aq('no join', "FROM sales SHOW net_sales WHERE state = 'MH' state = 'KA'"),
+        aq('typo field', 'FROM sales SHOW net_salse'), aq('period in since', 'FROM sales SHOW net_sales SINCE this_month'), aq('rolled date', 'FROM sales SHOW net_sales SINCE 2026-02-30'),
+        aq('twice', 'FROM sales SHOW orders LIMIT 5 LIMIT 6'), aq('typo clause', 'FROM sales SHOW orders WERE x'), aq('having text', "FROM sales SHOW orders GROUP BY state HAVING orders > 'a'"),
+        aq('in no bracket', "FROM sales SHOW orders WHERE state IN 'MH'"), aq('filter group', 'FROM sales SHOW orders GROUP BY sku'), aq('blank contains', "FROM sales SHOW orders WHERE city CONTAINS ''"),
+        aq('bang', 'FROM sales SHOW orders WHERE city ! x'), aq('having contains', "FROM sales SHOW orders GROUP BY city HAVING orders CONTAINS 1"),
+      ])
     }
     {
       // Bulk round 25 Dec (kit_batch4): apps installed with settings, and rows for each read.

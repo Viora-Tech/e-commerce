@@ -1,6 +1,6 @@
 //! The procedures ported with the kit (bulk rounds): their guards and dispatch, kept apart from
 //! the hand-written list in mod.rs. Each area's procedures sit together.
-use super::{content, kit_batch2 as b2, kit_batch3 as b3, kit_batch4 as b4, kit_batch5 as b5, kit_batch6 as b6, kit_batch7 as b7, kit_batch8 as b8, kit_batch9 as b9, In, Out, Spec, R};
+use super::{content, kit_batch2 as b2, kit_batch3 as b3, kit_batch4 as b4, kit_batch5 as b5, kit_batch6 as b6, kit_batch7 as b7, kit_batch8 as b8, kit_batch9 as b9, kit_batch10 as b10, analytics_query as aq, In, Out, Spec, R};
 use crate::rpc::V;
 use crate::Ctx;
 
@@ -220,6 +220,11 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("bugReports.list", Spec { required: None, any: &[], write: false }),
     ("markets.listShipping", read("settings.read")),
     ("marketing.automations.get", read("marketing.read")),
+    ("purchaseOrders.list", read("inventory.read")),
+    ("purchaseOrders.get", read("inventory.read")),
+    ("automations.runs.list", read("automations.read")),
+    ("automations.runs.get", read("automations.read")),
+    ("analytics.query", read("analytics.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -426,6 +431,11 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "bugReports.list" => b9::bug_reports_list(ctx, i).await,
         "markets.listShipping" => b9::markets_list_shipping(ctx, i).await,
         "marketing.automations.get" => b9::marketing_automation_get(ctx, i).await,
+        "purchaseOrders.list" => b10::purchase_orders_list(ctx, i).await,
+        "purchaseOrders.get" => b10::purchase_order_get(ctx, i).await,
+        "automations.runs.list" => b10::automation_runs_list(ctx, i).await,
+        "automations.runs.get" => b10::automation_run_get(ctx, i).await,
+        "analytics.query" => aq::analytics_query(ctx, i).await,
         _ => return super::kit_routes_b::call(ctx, path, i).await,
     })
 }

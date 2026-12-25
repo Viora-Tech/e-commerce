@@ -160,15 +160,20 @@ impl In {
         }
     }
 
-    /// `z.iso.datetime()` (UTC `Z`, optional fraction), optional.
+    /// `z.iso.datetime()` (UTC `Z`, seconds required, optional fraction, a real calendar day
+    /// and time), optional.
     pub fn opt_iso(&self, k: &str) -> R<Option<String>> {
-        let re = regex::Regex::new(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z$").expect("iso");
+        let re = regex::Regex::new(r"^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(\.[0-9]+)?Z$").expect("iso");
+        let valid = |s: &str| {
+            re.captures(s).is_some_and(|c| {
+                let n = |i: usize| c[i].parse::<u32>().unwrap_or(99);
+                chrono::NaiveDate::from_ymd_opt(c[1].parse().unwrap_or(0), n(2), n(3)).is_some() && n(4) < 24 && n(5) < 60 && n(6) < 60
+            })
+        };
         match self.opt_str(k, 0, usize::MAX)? {
             None => Ok(None),
             // `opt_str` trimmed; z.iso.datetime() has no trim, so compare with the raw value.
-            Some(s) if re.is_match(&s) && self.get(k).and_then(|v| v.as_str()) == Some(s.as_str()) => {
-                Ok(Some(s))
-            }
+            Some(s) if valid(&s) && self.get(k).and_then(|v| v.as_str()) == Some(s.as_str()) => Ok(Some(s)),
             _ => Err(bad_input(k)),
         }
     }
