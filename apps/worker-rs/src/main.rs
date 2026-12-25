@@ -197,7 +197,27 @@ async fn main() -> anyhow::Result<()> {
                     workers.push(Worker::new(&client, &prefix, queue, opts, jobs::automations::queue_processor(ctx.clone(), render.clone(), step)).await?);
                 }
             }
+            // The campaign send queue (apps/worker/src/marketing.ts `send`), fair per store.
+            if allow.contains("marketing-send") {
+                let render = Arc::new(render::Renderer::default());
+                let (concurrency, per_store) = bull::fair::queue_limits("marketingSend").unwrap_or((2, 1));
+                let opts = WorkerOpts { concurrency, fair: Some(bull::fair::FairOpts::per_store(per_store)), ..Default::default() };
+                workers.push(Worker::new(&client, &prefix, jobs::marketing::SEND_QUEUE, opts, jobs::marketing::send::queue_processor(ctx.clone(), render)).await?);
+            }
             serve_all(workers).await
+        }
+        "marketing-send-jobs" => {
+            // The parity harness: worker-rs marketing-send-jobs, WRS_CASE = [job data, ...], each
+            // job run in turn as the queue worker would; prints the results.
+            let jobs_in: Vec<Json> = serde_json::from_str(&env("WRS_CASE").unwrap_or_else(|| "[]".into()))?;
+            let ctx = jobs::Ctx::from_env().await?;
+            let render = Arc::new(render::Renderer::default());
+            let mut out = vec![];
+            for data in &jobs_in {
+                out.push(jobs::marketing::send::run_job(&ctx, &render, data).await.unwrap_or_else(|e| json!({ "error": format!("{e:#}") })));
+            }
+            println!("{}", serde_json::to_string(&out)?);
+            Ok(())
         }
         "automation-jobs" => {
             // The parity harness: worker-rs automation-jobs <trigger|step>, WRS_CASE = [job data, ...],

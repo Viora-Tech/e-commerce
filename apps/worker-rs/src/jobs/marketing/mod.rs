@@ -5,16 +5,18 @@
 //! 1. `startDueCampaigns`: scheduled campaigns that are due get their audience written as queued
 //!    messages (one per address, `segments::audience`) and turn `sending` (or `sent` when nobody
 //!    matched); every `sending` campaign gets one `batch` job on `{marketing}-send` (job id
-//!    `campaign-<id>`). The send worker that sends them stays TS.
+//!    `campaign-<id>`), which the send worker (send.rs, `marketing-send`) sends.
 //! 2. `enrolDue` (enrol.rs): the old automations' sweep triggers.
-//! 3. `processDueRuns`: the old automations' due runs walked on and their emails and WhatsApp
-//!    messages sent. That part is handed to TS through the render step (`marketingRuns`), only for
-//!    a store still on the old automations with a run due; the messages, codes and links stay in TS.
+//! 3. `processDueRuns` (runs.rs): the old automations' due runs walked on and their emails and
+//!    WhatsApp messages sent, for a store still on the old automations with a run due; the render
+//!    step builds the messages, Rust checks consent, makes personal codes, writes rows and sends.
 //!
 //! A store that fails is logged and skipped. Result: `{ stores, queued, enrolled, steps }`.
 
 pub mod enrol;
+pub mod runs;
 pub mod segments;
+pub mod send;
 
 use super::member_alerts::{at, now_ms};
 use super::Ctx;
@@ -95,7 +97,8 @@ pub async fn run(ctx: &Ctx) -> anyhow::Result<Json> {
     scripts::set_queue_meta(&mut ctx.redis.clone(), &Keys::new(&ctx.prefix, SEND_QUEUE)).await?;
     let stores = store_ids(&ctx.pool, "select stores_with_marketing_work() as id", &[]).await?;
     let keyring = crate::secrets::keyring_from_env();
-    let render = crate::render::Renderer::default();
+    let render = std::sync::Arc::new(crate::render::Renderer::default());
+    let fallback = std::env::var("STOREFRONT_URL").unwrap_or_default();
     let (mut queued, mut enrolled, mut steps) = (0i64, 0i64, 0i64);
     for store in &stores {
         let out: anyhow::Result<()> = async {
@@ -110,7 +113,8 @@ pub async fn run(ctx: &Ctx) -> anyhow::Result<Json> {
             let kr = keyring.clone();
             enrolled += with_store(&ctx.pool, store, move |tx| async move { enrol::enrol_due(tx, sid, now, &kr).await }.boxed()).await?;
             if with_store(&ctx.pool, store, move |tx| legacy_runs_due(tx, sid, now).boxed()).await? {
-                steps += render.marketing_runs(store).await?;
+                let (kr, r, http, fb) = (keyring.clone(), render.clone(), ctx.http.clone(), fallback.clone());
+                steps += with_store(&ctx.pool, store, move |tx| async move { runs::process_due_runs(tx, &r, &http, sid, &fb, now, &kr).await.map(|o| o.0) }.boxed()).await?;
             }
             Ok(())
         }

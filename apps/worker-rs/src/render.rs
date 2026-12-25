@@ -131,11 +131,38 @@ impl Renderer {
         Ok(out.get("alert").and_then(Json::as_bool).unwrap_or(false))
     }
 
-    /// TS walks the old (pre-engine) automations' due runs of one store and sends their messages
-    /// (`processDueRuns` with the marketing worker's deps): how many runs it processed.
-    pub async fn marketing_runs(&self, store: &str) -> anyhow::Result<i64> {
-        let out = self.call_for(json!({ "op": "marketingRuns", "storeId": store }), 600).await?;
-        Ok(out.get("processed").and_then(Json::as_i64).unwrap_or(0))
+    /// An old automation's steps as `parseAutomationSteps` reads them (defaults filled; none when
+    /// they do not parse).
+    pub async fn automation_steps(&self, raw: &Json) -> anyhow::Result<Vec<Json>> {
+        let out = self.call(json!({ "op": "automationSteps", "steps": raw })).await?;
+        Ok(out.get("steps").and_then(Json::as_array).cloned().unwrap_or_default())
+    }
+
+    /// One due run's merge values with its cart, order and product facts (`automationFacts`).
+    pub async fn automation_facts(&self, req: Json) -> anyhow::Result<Json> {
+        let mut req = req;
+        req["op"] = json!("automationFacts");
+        self.call(req).await
+    }
+
+    /// One automation email built (`marketingEmail`): subject, html, text, headers.
+    pub async fn marketing_email(&self, req: Json) -> anyhow::Result<Json> {
+        let mut req = req;
+        req["op"] = json!("marketingEmail");
+        self.call_for(req, 60).await
+    }
+
+    /// One automation WhatsApp template body (`marketingWhatsapp`), the exact string to post.
+    pub async fn marketing_whatsapp(&self, req: Json) -> anyhow::Result<String> {
+        let mut req = req;
+        req["op"] = json!("marketingWhatsapp");
+        let out = self.call(req).await?;
+        Ok(out.get("body").and_then(Json::as_str).unwrap_or("").to_string())
+    }
+
+    /// One campaign message built (`marketingMessage`): the email parts, the WhatsApp body, or a skip.
+    pub async fn marketing_message(&self, req: Json) -> anyhow::Result<Json> {
+        self.call_for(req, 60).await
     }
 
     /// The WhatsApp Graph payload for one template message.

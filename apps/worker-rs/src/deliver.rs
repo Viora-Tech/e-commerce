@@ -22,10 +22,10 @@ use deadpool_postgres::Transaction;
 use serde_json::{json, Map, Value as Json};
 use uuid::Uuid;
 
-const SUPPRESSED_PREFIX: &str = "suppressed:";
+pub const SUPPRESSED_PREFIX: &str = "suppressed:";
 const ALWAYS_SEND: [&str; 2] = ["login_code", "login_link"];
 
-fn suppressed_error(reason: &str) -> String {
+pub fn suppressed_error(reason: &str) -> String {
     let why = match reason {
         "hard_bounce" => "this address bounced",
         "soft_bounces" => "this address kept bouncing",
@@ -292,7 +292,7 @@ pub async fn send_prepared(deps: &Deps<'_>, cache: &mut SendCache, sid: &str, ch
 }
 
 /// `activeSuppressions(tx)`: address (lower case) and reason, for the store in the transaction.
-async fn active_suppressions(tx: &Transaction<'_>) -> anyhow::Result<Vec<(String, String)>> {
+pub async fn active_suppressions(tx: &Transaction<'_>) -> anyhow::Result<Vec<(String, String)>> {
     Ok(tx.q("select email, reason::text from email_suppression where cleared_at is null", &[]).await?.iter().map(|r| (r.get(0), r.get(1))).collect())
 }
 
@@ -447,7 +447,7 @@ pub fn whatsapp_to(phone: &str) -> Option<String> {
 }
 
 /// `WhatsappChannel.post`: one Graph call; the body is the exact `JSON.stringify` of the payload.
-async fn graph_post(http: &reqwest::Client, w: &WhatsappConfig, body: String) -> SendResult {
+pub async fn graph_post(http: &reqwest::Client, w: &WhatsappConfig, body: String) -> SendResult {
     let base = std::env::var("WHATSAPP_GRAPH_URL").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "https://graph.facebook.com/v26.0".into());
     let url = format!("{}/{}/messages", base.trim_end_matches('/'), w.phone_number_id);
     let res = http

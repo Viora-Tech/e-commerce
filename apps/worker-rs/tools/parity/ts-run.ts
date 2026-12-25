@@ -382,7 +382,9 @@ async function marketingTickCase() {
   const { storefrontOriginFor } = await import('../../../../packages/core/src/domains/origin.ts')
   const { builtInNotificationRegistry } = await import('../../../../packages/core/src/notifications/settings.ts')
   const { storesWithMarketingWork, withStore } = await import('../../../../packages/db/src/index.ts')
+  const { storeNotificationChannels } = await import('../../../../packages/core/src/sender-email/channels.ts')
   const registry = await fakeChannelRegistry(builtInNotificationRegistry())
+  const platform = await fakePlatform()
   const settingsSecret = process.env.SETTINGS_SECRET ?? ''
   const storefrontUrl = process.env.STOREFRONT_URL ?? ''
   const storeIds = await storesWithMarketingWork(db)
@@ -398,7 +400,13 @@ async function marketingTickCase() {
       }
       enrolled += await withStore(db, storeId, (tx) => enrolDue(tx, storeId, settingsSecret))
       const r = await withStore(db, storeId, async (tx) =>
-        processDueRuns(tx, storeId, { registry, settingsSecret, storefrontUrl: await storefrontOriginFor(tx, storeId, storefrontUrl) } as never),
+        processDueRuns(tx, storeId, {
+          registry,
+          settingsSecret,
+          storefrontUrl: await storefrontOriginFor(tx, storeId, storefrontUrl),
+          // The store's channels as the worker resolves them, the platform account on the fake SES.
+          channels: await storeNotificationChannels(tx, storeId, { registry, settingsSecret, platform } as never),
+        } as never),
       )
       steps += r.processed
     } catch (err) {
@@ -408,6 +416,49 @@ async function marketingTickCase() {
   await sendQueue.close()
   connection.disconnect()
   return { stores: storeIds.length, queued, enrolled, steps }
+}
+
+/**
+ * The `{marketing}-send` Worker's processor for each job of WRS_CASE in turn: up to 10
+ * `sendCampaignBatch` calls, the store's channels (own WhatsApp, platform email) on the fakes.
+ */
+async function marketingSendCase() {
+  freezeDate()
+  const jobs = JSON.parse(process.env.WRS_CASE ?? '[]') as { storeId: string; campaignId: string }[]
+  const { sendCampaignBatch } = await import('../../../../packages/core/src/marketing/campaigns.ts')
+  const { storefrontOriginFor } = await import('../../../../packages/core/src/domains/origin.ts')
+  const { builtInNotificationRegistry } = await import('../../../../packages/core/src/notifications/settings.ts')
+  const { storeNotificationChannels } = await import('../../../../packages/core/src/sender-email/channels.ts')
+  const { withStore } = await import('../../../../packages/db/src/index.ts')
+  const registry = await fakeChannelRegistry(builtInNotificationRegistry())
+  const platform = await fakePlatform()
+  const settingsSecret = process.env.SETTINGS_SECRET ?? ''
+  const storefrontUrl = process.env.STOREFRONT_URL ?? ''
+  const out = []
+  for (const { storeId, campaignId } of jobs) {
+    let sent = 0
+    let failed = 0
+    for (let i = 0; i < 10; i++) {
+      const r = await withStore(db, storeId, async (tx) =>
+        sendCampaignBatch(
+          tx,
+          storeId,
+          {
+            registry,
+            settingsSecret,
+            storefrontUrl: await storefrontOriginFor(tx, storeId, storefrontUrl),
+            channels: await storeNotificationChannels(tx, storeId, { registry, settingsSecret, platform } as never),
+          } as never,
+          campaignId,
+        ),
+      )
+      sent += r.sent
+      failed += r.failed
+      if (r.done) break
+    }
+    out.push({ sent, failed })
+  }
+  return out
 }
 
 /** `createSocialDueSweep().runRoutines` as the worker builds it; Date at WRS_NOW, Math.random at WRS_RAND. */
@@ -603,6 +654,7 @@ const sweeps: Record<string, () => Promise<unknown>> = {
   'whatsapp-app-sync': whatsappSyncCase,
   'bug-report-sync': bugReportSyncCase,
   'marketing-tick': marketingTickCase,
+  'marketing-send': marketingSendCase,
   'social-routines': socialRoutinesCase,
   'whatsapp-app-sync:nosecret': whatsappSyncCase,
   'outbox-relay': async () => {

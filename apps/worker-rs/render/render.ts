@@ -24,8 +24,16 @@
  *     parked = { status, nextAt (ms) | null } or null. worker-rs hands over what it does not run itself)
  *   { id, op: 'automationAlert', storeId, outboxId } -> { id, ok, alert } (an owner, gateway or
  *     contract alert row emailed, as the TS trigger worker does first)
- *   { id, op: 'marketingRuns', storeId }            -> { id, ok, processed } (`processDueRuns`: the old
- *     automations' due runs of one store walked and their messages sent, as the marketing tick does)
+ *   { id, op: 'automationSteps', steps }            -> { id, ok, steps } (an old automation's steps parsed)
+ *   { id, op: 'automationFacts', storeId, cartId?, orderId?, productId?, name, storefrontUrl }
+ *     -> { id, ok, merge, cart: { status, totalPaise, lines, totalLabel } | null, orderTotalPaise }
+ *   { id, op: 'marketingEmail', storeId, messageId, to, customerId, subject, previewText, blocks, merge,
+ *     cart?, utmCampaign, storefrontUrl } -> { id, ok, kind: 'email', subject, html, text, headers }
+ *   { id, op: 'marketingWhatsapp', template, merge, phoneTo, useTextMessages, templateLanguage }
+ *     -> { id, ok, body } (the old automations' messages built; worker-rs sends them)
+ *   { id, op: 'marketingMessage', storeId, campaignId, messageId, to, customerId, name, storefrontUrl,
+ *     phoneTo?, useTextMessages?, templateLanguage? } -> { id, ok, kind: 'email', subject, html, text,
+ *     headers } | { kind: 'whatsapp', body } | { kind: 'skipped', error } (one campaign message built)
  * An error answers { id, ok: false, error }. Reads DATABASE_URL (the store's look and designs).
  */
 import { createInterface } from 'node:readline'
@@ -62,7 +70,7 @@ const db = createDb(url, { max: 2 })
 
 type Request = {
   id: number
-  op: 'email' | 'whatsapp' | 'switchable' | 'returnsLink' | 'emailExtras' | 'appJob' | 'composeReport' | 'automationStep' | 'automationAlert' | 'marketingRuns'
+  op: 'email' | 'whatsapp' | 'switchable' | 'returnsLink' | 'emailExtras' | 'appJob' | 'composeReport' | 'automationStep' | 'automationAlert' | 'marketingMessage' | 'automationSteps' | 'automationFacts' | 'marketingEmail' | 'marketingWhatsapp'
   runId?: string
   outboxId?: string
   period?: unknown
@@ -194,54 +202,161 @@ async function automationAlert(req: Request) {
   return { ok: true, alert: false }
 }
 
-/**
- * `processDueRuns` for one store with the deps `createMarketingWorker` builds (the store's channels,
- * its storefront origin). The parity harness only (WRS_FAKE_CHANNELS=1, loopback fakes): the
- * built-in SES and WhatsApp channels sending to the fake server, as tools/parity/ts-run.ts makes them.
- */
-async function marketingRuns(req: Request) {
-  if (!req.storeId) throw new Error('storeId is required')
-  const storeId = req.storeId
-  const { processDueRuns } = await import('../../../packages/core/src/marketing/automations.ts')
-  const { storefrontOriginFor } = await import('../../../packages/core/src/domains/origin.ts')
-  const { registriesForStore } = await import('../../../packages/core/src/plugins/registries.ts')
-  const settingsSecret = process.env.SETTINGS_SECRET ?? ''
-  const fallback = process.env.STOREFRONT_URL ?? ''
-  const fake = process.env.WRS_FAKE_CHANNELS === '1' ? await fakeChannels() : null
-  const r = await withStore(db, storeId as never, async (tx) =>
-    processDueRuns(tx as never, storeId, {
-      registry: fake ?? (await registriesForStore(tx as never, storeId)).notifications,
-      settingsSecret,
-      storefrontUrl: await storefrontOriginFor(tx as never, storeId, fallback),
-    }),
-  )
-  return { ok: true, processed: r.processed }
+/** `parseAutomationSteps`: the old automation's steps as zod reads them, defaults filled. */
+async function automationSteps(req: Request & Record<string, unknown>) {
+  const { parseAutomationSteps } = await import('../../../packages/core/src/marketing/automation-steps.ts')
+  return { ok: true, steps: parseAutomationSteps(req.steps) }
 }
 
-/** The parity harness's channels: SES and WhatsApp on the loopback fake server, never AWS or Meta. */
-async function fakeChannels() {
-  const endpoint = process.env.SES_ENDPOINT
-  const fake = process.env.FAKE_HTTP_BASE
-  if (!endpoint?.startsWith('http://127.0.0.1:') || !fake?.startsWith('http://127.0.0.1:')) throw new Error('fake servers only')
-  const { builtInNotificationRegistry } = await import('../../../packages/core/src/notifications/settings.ts')
-  const { sesFactory, SesChannel } = await import('../../../packages/notifications-ses/src/ses.ts')
-  const { makeSesClient } = await import('../../../packages/notifications-ses/src/client.ts')
-  const { whatsappFactory, WhatsappChannel, GRAPH_API } = await import('../../../packages/notifications-whatsapp/src/whatsapp.ts')
-  const ses = {
-    ...sesFactory,
-    create: (c: Parameters<typeof sesFactory.create>[0]) => new SesChannel(c, makeSesClient({ ...c, endpoint, maxAttempts: 1 })),
-  }
-  const whatsapp = {
-    ...whatsappFactory,
-    create: (c: Parameters<typeof whatsappFactory.create>[0]) =>
-      new WhatsappChannel(c, (url, init) => {
-        if (!url.startsWith(GRAPH_API)) throw new Error(`unexpected Graph address ${url}`)
-        return fetch(`${fake}/graph/v26.0${url.slice(GRAPH_API.length)}`, init)
-      }),
-  }
-  return builtInNotificationRegistry()
-    .register(ses as never)
-    .register(whatsapp as never)
+/**
+ * One due run's facts as `processDueRuns` reads them: the merge values (name, store, shop and
+ * checkout links, cart total, order number, the viewed product), the cart (`cartFacts`) and the
+ * order's total. Reads only.
+ */
+async function automationFacts(req: Request & Record<string, unknown>) {
+  const storeId = req.storeId
+  if (!storeId) throw new Error('storeId is required')
+  const { cartFacts } = await import('../../../packages/core/src/marketing/automations.ts')
+  const { recoveryUrl } = await import('../../../packages/core/src/cart/abandoned.ts')
+  const { browseProductFacts } = await import('../../../packages/core/src/marketing/browse.ts')
+  const send = await import('../../../packages/core/src/marketing/send.ts')
+  const { formatMoney } = await import('../../../packages/money/src/index.ts')
+  const { sql } = await import('drizzle-orm')
+  const storefrontUrl = (req.storefrontUrl as string | undefined) ?? ''
+  const secret = process.env.SETTINGS_SECRET ?? ''
+  const cartId = req.cartId as string | null | undefined
+  const orderId = req.orderId as string | null | undefined
+  const productId = req.productId as string | null | undefined
+  const name = (req.name as string | null | undefined) ?? null
+  return withStore(db, storeId as never, async (tx) => {
+    const sender = await send.storeSender(tx as never, storeId)
+    const cartInfo = cartId ? await cartFacts(tx as never, cartId) : null
+    const [o] = orderId
+      ? ((await tx.execute(sql`select total_paise as "totalPaise", number from "order" where id = ${orderId}`)) as unknown as { totalPaise: number; number: number }[])
+      : []
+    const merge = {
+      first_name: send.firstName(name),
+      name: name ?? '',
+      store_name: sender.storeName,
+      shop_url: storefrontUrl,
+      checkout_url: cartId ? recoveryUrl(cartId, secret, storefrontUrl) : storefrontUrl,
+      cart_total: cartInfo ? formatMoney(cartInfo.totalPaise) : o ? formatMoney(o.totalPaise) : '',
+      order_number: o ? `#${o.number}` : '',
+      ...(productId ? await browseProductFacts(tx as never, productId, storefrontUrl) : {}),
+    }
+    return {
+      ok: true,
+      merge,
+      cart: cartInfo ? { ...cartInfo, totalLabel: formatMoney(cartInfo.totalPaise) } : null,
+      orderTotalPaise: o ? o.totalPaise : null,
+    }
+  })
+}
+
+/**
+ * One automation email as `sendMarketingEmail` builds it (`prepareMarketingEmail`), nothing sent:
+ * subject merge tags applied, blocks with the cart, open pixel, tracked links, unsubscribe link and
+ * headers. Rust checked consent; `skipped` if the customer's consent went meanwhile.
+ */
+async function marketingEmail(req: Request & Record<string, unknown>) {
+  const storeId = req.storeId
+  if (!storeId || !req.messageId || !req.to) throw new Error('storeId, messageId and to are required')
+  const send = await import('../../../packages/core/src/marketing/send.ts')
+  const { applyMergeTags } = await import('../../../packages/core/src/marketing/email.ts')
+  const merge = req.merge as never
+  const deps = { settingsSecret: process.env.SETTINGS_SECRET ?? '', storefrontUrl: (req.storefrontUrl as string | undefined) ?? '' } as never
+  return withStore(db, storeId as never, async (tx) => {
+    const sender = await send.storeSender(tx as never, storeId)
+    const p = await send.prepareMarketingEmail(tx as never, storeId, deps, sender, {
+      messageId: req.messageId as string,
+      to: req.to as string,
+      customerId: (req.customerId as string | null | undefined) ?? null,
+      subject: applyMergeTags((req.subject as string | undefined) ?? '', merge),
+      previewText: (req.previewText as string | undefined) ?? '',
+      blocks: req.blocks as never,
+      merge,
+      cart: (req.cart as never) ?? undefined,
+      utmCampaign: (req.utmCampaign as string | undefined) ?? '',
+    })
+    if (p.kind === 'skipped' || p.message.kind !== 'email') return { ok: true, kind: 'skipped' }
+    const m = p.message
+    return { ok: true, kind: 'email', subject: m.subject, html: m.html, text: m.text, headers: m.headers ?? [] }
+  })
+}
+
+/** One automation WhatsApp template (`prepareMarketingWhatsapp` + `buildTemplatePayload`): the body. */
+async function marketingWhatsapp(req: Request & Record<string, unknown>) {
+  const { applyMergeTags } = await import('../../../packages/core/src/marketing/email.ts')
+  const { buildTemplatePayload } = await import('../../../packages/notifications-whatsapp/src/whatsapp.ts')
+  const t = req.template as { name: string; language: string; variables: string[] }
+  const template = { name: t.name, language: t.language, variables: t.variables.map((v) => applyMergeTags(v, req.merge as never)) }
+  const config = { useTextMessages: req.useTextMessages ?? false, templateLanguage: req.templateLanguage ?? 'en' } as never
+  return { ok: true, body: JSON.stringify(buildTemplatePayload(config, template, (req.phoneTo as string | undefined) ?? '')) }
+}
+
+/**
+ * One campaign message as `sendCampaignBatch` builds it, nothing sent: the email
+ * (`prepareMarketingEmail`: merge tags, blocks or the visual design, open pixel, tracked links with
+ * UTM tags, unsubscribe link and List-Unsubscribe headers) or the WhatsApp template body
+ * (`prepareMarketingWhatsapp` + `buildTemplatePayload`, the exact string the channel posts).
+ * Rust checked consent first; a message whose consent went meanwhile answers `skipped` and Rust
+ * records it (this step never writes the row Rust holds).
+ */
+async function marketingMessage(req: Request & Record<string, unknown>) {
+  const storeId = req.storeId
+  const campaignId = req.campaignId as string | undefined
+  const messageId = req.messageId as string | undefined
+  if (!storeId || !campaignId || !messageId || !req.to) throw new Error('storeId, campaignId, messageId and to are required')
+  const { getCampaign } = await import('../../../packages/core/src/marketing/campaigns.ts')
+  const send = await import('../../../packages/core/src/marketing/send.ts')
+  const { applyMergeTags, parseEmailBlocks } = await import('../../../packages/core/src/marketing/email.ts')
+  const { designHtmlOf } = await import('../../../packages/core/src/marketing/email-design.ts')
+  const { utmName } = await import('../../../packages/core/src/marketing/campaign-input.ts')
+  const { buildTemplatePayload } = await import('../../../packages/notifications-whatsapp/src/whatsapp.ts')
+  const { hasMarketingConsent } = await import('../../../packages/core/src/privacy/client.ts')
+  const { sql } = await import('drizzle-orm')
+  const storefrontUrl = (req.storefrontUrl as string | undefined) ?? ''
+  const customerId = (req.customerId as string | null | undefined) ?? null
+  const name = (req.name as string | null | undefined) ?? null
+  const deps = { settingsSecret: process.env.SETTINGS_SECRET ?? '', storefrontUrl } as never
+  return withStore(db, storeId as never, async (tx) => {
+    const c = await getCampaign(tx as never, campaignId)
+    if (!c) throw new Error('campaign not found')
+    const sender = await send.storeSender(tx as never, storeId)
+    const merge = { first_name: send.firstName(name), name: name ?? '', store_name: sender.storeName, shop_url: storefrontUrl }
+    // `mayMarket` read here without its write: Rust holds the message row and records a skip itself.
+    const flags = customerId
+      ? ((await tx.execute(
+          sql`select accepts_marketing as "acceptsMarketing", accepts_whatsapp as "acceptsWhatsapp", accepts_sms as "acceptsSms", unsubscribed_at as "unsubscribedAt", anonymised_at as "anonymisedAt" from customer where id = ${customerId}`,
+        )) as unknown as Record<string, unknown>[])[0]
+      : undefined
+    if (!hasMarketingConsent(flags as never, c.kind === 'email' ? 'email' : 'whatsapp')) return { ok: true, kind: 'skipped', error: 'no_consent' }
+    if (c.kind === 'email') {
+      const p = await send.prepareMarketingEmail(tx as never, storeId, deps, sender, {
+        messageId,
+        to: req.to as string,
+        customerId,
+        subject: applyMergeTags(c.subject, merge),
+        previewText: c.previewText,
+        blocks: parseEmailBlocks(c.blocks),
+        designHtml: designHtmlOf(c as never),
+        merge,
+        utmCampaign: utmName(c.name),
+      })
+      if (p.kind === 'skipped' || p.message.kind !== 'email') return { ok: true, kind: 'skipped', error: p.kind === 'skipped' && !p.result.ok ? p.result.error : '' }
+      const m = p.message
+      return { ok: true, kind: 'email', subject: m.subject, html: m.html, text: m.text, headers: m.headers ?? [] }
+    }
+    const p = await send.prepareMarketingWhatsapp(
+      tx as never,
+      { messageId, to: req.to as string, customerId, template: c.whatsapp as never, merge },
+      applyMergeTags,
+    )
+    if (p.kind === 'skipped' || p.message.kind !== 'whatsapp_template') return { ok: true, kind: 'skipped', error: p.kind === 'skipped' && !p.result.ok ? p.result.error : '' }
+    const config = { useTextMessages: req.useTextMessages ?? false, templateLanguage: req.templateLanguage ?? 'en' } as never
+    const payload = buildTemplatePayload(config, p.message.template, (req.phoneTo as string | undefined) ?? '')
+    return { ok: true, kind: 'whatsapp', body: JSON.stringify(payload) }
+  })
 }
 
 async function composeReportOp(req: Request) {
@@ -255,7 +370,11 @@ async function answer(req: Request): Promise<Record<string, unknown>> {
   if (req.op === 'appJob') return appJob(req)
   if (req.op === 'automationStep') return automationStep(req)
   if (req.op === 'automationAlert') return automationAlert(req)
-  if (req.op === 'marketingRuns') return marketingRuns(req)
+  if (req.op === 'automationSteps') return automationSteps(req as never)
+  if (req.op === 'automationFacts') return automationFacts(req as never)
+  if (req.op === 'marketingEmail') return marketingEmail(req as never)
+  if (req.op === 'marketingWhatsapp') return marketingWhatsapp(req as never)
+  if (req.op === 'marketingMessage') return marketingMessage(req as never)
   if (req.op === 'switchable') {
     return { ok: true, templates: MESSAGE_CATALOGUE.map((m) => m.id).filter((id) => messageSwitchable(id)) }
   }

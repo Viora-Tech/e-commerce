@@ -99,8 +99,12 @@ rollouts-tick, return / claim / refund / shipping-update / COD-confirm order mes
    render step's `emailExtras`. Parity runs bun with `--no-env-file` (`RENDER_ARGS` for the
    render step) so the repo's .env never reaches a test.
 4. loyalty-points (the v2 engine, 3-4k lines of TS).
-   Done 25 Dec: bug-report-sync (fake GitHub in parity), marketing-tick (the old automations'
-   message sending handed to TS through the render step's `marketingRuns`), social-routines.
+   Done 25 Dec: bug-report-sync (fake GitHub in parity), marketing-tick, social-routines.
+   Done 25 Dec (later): the campaign send queue (`marketing-send`, a Rust queue worker, off) and
+   the old automations' due runs (`processDueRuns`) walked natively in the tick; the render step
+   only builds the messages (`marketingMessage`, `marketingEmail`, `marketingWhatsapp`) and reads
+   the steps and merge facts (`automationSteps`, `automationFacts`); Rust checks consent, makes
+   personal codes, writes rows and sends.
    Skipped on the owner's word: review-summaries (AI). Held on the owner's word: refund-sync,
    preorder-balance, payment-fees, courier-charges, unpaid-order-expiry (money jobs).
 5. Class C polls (payment-fees, courier-charges, refund-sync, shipping-tracker) against

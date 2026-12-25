@@ -19,6 +19,7 @@ import {
   Queue,
   Worker,
 } from '@commerce/queue'
+import { rustWorkerJobs } from './sweeps'
 
 /** How often scheduled campaigns and due automation steps are picked up. */
 export const MARKETING_TICK_MS = 30_000
@@ -111,7 +112,13 @@ export function createMarketingWorker(connection: IORedis, db: Db, opts: Opts) {
       // The job's wide event carries these counts as `result`, with storeId and campaignId.
       return { sent, failed }
     }),
-    { connection, concurrency: QUEUE_LIMITS.marketingSend.concurrency, ...KEEP_FINISHED },
+    {
+      connection,
+      concurrency: QUEUE_LIMITS.marketingSend.concurrency,
+      // worker-rs takes the queue over when RUST_WORKER_JOBS names `marketing-send`.
+      autorun: !rustWorkerJobs(process.env.RUST_WORKER_JOBS).has('marketing-send'),
+      ...KEEP_FINISHED,
+    },
   )
 
   return { sendQueue, tick, send }

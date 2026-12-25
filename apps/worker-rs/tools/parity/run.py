@@ -588,6 +588,7 @@ CASE_SQL = {
     "bug-report-sync": lambda: bug_fixtures(),
     "bug-report-sync:notoken": lambda: bug_fixtures(),
     "marketing-tick": lambda: mk_fixtures(),
+    "marketing-send": lambda: ms_fixtures(),
     "social-routines": lambda: sr_fixtures(),
     "shipping-tracker": lambda: shipping_fixtures(),
     "seo-weekly-email": lambda: seo_fixtures(),
@@ -2245,7 +2246,7 @@ class Fake:
 REDIS_STATE = {"import-snapshot-cleanup": (import_setup, import_state), "shopify-token-sweep": (lambda: None, shopify_state), "indexnow": (indexnow_setup, indexnow_state), "outbox-relay": (lambda: redis("del", f"indexnow:removed:{OR1}"), lambda db=None: outbox_redis_state())}
 
 
-MK, MK2 = u("store-mk"), u("store-mk2")
+MK, MK2, MK3 = u("store-mk"), u("store-mk2"), u("store-mk3")
 SR, SR2, SR3 = u("store-sr"), u("store-sr2"), u("store-sr3")
 
 
@@ -2387,6 +2388,180 @@ def mk_fixtures():
         run("later", "wait", "order:" + u("mk-o-vip2"), customer_id=C("vip"), next_at=mins(-30)),
         run("mk2", "mk2", "cart:x", store=MK2),
     ]))
+    sql.append(mk3_fixtures())
+    return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
+
+
+def mask_run_messages(sent, db):
+    """Run messages get app-made uuidv7 ids, so their open / click tokens and personal codes differ
+    by side: each is named by its run and step instead (the token's store and message are checked
+    by the replacement itself)."""
+    rows = [l.split("\t") for l in psql(db, "copy (select id, store_id, run_id, step_index from marketing_message where run_id is not null) to stdout;").splitlines()]
+    out = []
+    for r in sent:
+        body = r["body"]
+        for mid, sid, run, step in rows:
+            name = f"{run}:{step}"
+            body = re.sub(re.escape(f"{sid}.{mid}.") + r"[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)?", f"<msg:{name}>", body)
+            body = body.replace(mid, f"<id:{name}>").replace(mid.replace("-", "")[-8:].upper(), f"<tail:{name}>")
+        out.append({**r, "body": body})
+    return out
+
+
+def mk3_fixtures():
+    """The old automations' due runs walked in Rust (`processDueRuns`), store MK3 (platform email,
+    its WhatsApp set up): a quiet checkout (email with the cart and a personal code, then a wait),
+    the same run at its WhatsApp step (the cart marked nudged), a basket already bought, a
+    subscriber who ordered since (converted), one unsubscribed (stopped), a typed email that is not
+    the customer's, a bounced address, an anonymised customer; a first order passing one condition
+    and failing the next; a viewed product; lapsed customers without WhatsApp consent and with a
+    typed phone that is not theirs; an automation whose steps do not parse."""
+    (wa_token,) = encrypt(["wa-token-mk3"])
+    (phone,) = encrypt(["98220 00042"])
+    sql = [insert("store", [{"id": MK3, "slug": "wrs-mk3", "name": "WRS Runs", "contact_email": "hi@wrs-mk3.test", "notifications": {"enabled": ["whatsapp"], "providers": {"whatsapp": {"phoneNumberId": "5550099", "accessToken": wa_token}}}}])]
+    C = lambda k: u("mk3-cu-" + k)
+    cu = lambda k, **kw: {"id": C(k), "store_id": MK3, "name": k.title(), "created_at": mins(60 * 24 * 30), "accepts_marketing": True, "email": f"{k}@wrs-mk3.test", **kw}
+    sql.append(insert("customer", [
+        cu("ok", accepts_whatsapp=True, phone=phone, name="Meera Shah"),
+        cu("ok2"), cu("buyer"), cu("unsub", unsubscribed_at=mins(100)), cu("anon", anonymised_at=mins(100)),
+        cu("bounced"), cu("nowa", phone="9822000043"),
+    ]))
+    sql.append(insert("email_suppression", [{"id": u("mk3-sup"), "store_id": MK3, "email": "bounced@wrs-mk3.test", "reason": "complaint", "suppressed_at": mins(60)}]))
+    sql.append(insert("product", [{"id": u("mk3-p1"), "store_id": MK3, "handle": "glass pad", "title": "Glass Pad", "status": "active"}]))
+    sql.append(insert("variant", [
+        {"id": u("mk3-v1"), "store_id": MK3, "product_id": u("mk3-p1"), "title": "Black", "price_paise": 249900},
+        {"id": u("mk3-v2"), "store_id": MK3, "product_id": u("mk3-p1"), "title": "Default", "price_paise": 199900},
+    ]))
+    sql.append(insert("order", [
+        {"id": u("mk3-o1"), "store_id": MK3, "number": 8301, "subtotal_paise": 99900, "total_paise": 99900, "placed_at": mins(60 * 24 * 3), "customer_id": C("ok"), "payment_status": "paid"},
+        {"id": u("mk3-o2"), "store_id": MK3, "number": 8302, "subtotal_paise": 99900, "total_paise": 99900, "placed_at": mins(60), "customer_id": C("buyer"), "payment_status": "paid"},
+    ]))
+    carts = [
+        {"id": u("mk3-c-" + k), "store_id": MK3, "status": st, "created_at": mins(60 * 25), "updated_at": mins(60 * 24), "customer_id": C(c)}
+        for k, st, c in (("a", "open", "ok"), ("a2", "open", "ok"), ("conv", "converted", "ok2"))
+    ]
+    sql.append(insert("cart", carts))
+    sql.append(insert("cart_line", [
+        {"id": u("mk3-cl-" + k + str(j)), "store_id": MK3, "cart_id": u("mk3-c-" + k), "variant_id": u(v), "quantity": q, "unit_price_paise": pr}
+        for k in ("a", "a2", "conv") for j, (v, q, pr) in enumerate((("mk3-v1", 2, 249900), ("mk3-v2", 1, 199900)))
+    ]))
+    text = lambda i, t, h=None: {"id": i, "type": "text", "text": t, **({"heading": h} if h else {})}
+    a = lambda k, trigger, name, steps: {"id": u("mk3-a-" + k), "store_id": MK3, "template": k, "trigger": trigger, "name": name, "status": "active", "settings": {}, "steps": steps}
+    email = lambda i, subject, blocks: {"id": i, "type": "email", "subject": subject, "previewText": "Saved for you", "blocks": blocks}
+    wa = lambda i, name, variables: {"id": i, "type": "whatsapp", "template": {"name": name, "language": "en", "variables": variables}}
+    sql.append(insert("marketing_automation", [
+        a("checkout", "checkout_abandoned", "Abandoned checkout recovery", [
+            email("e1", "{first_name}, you left {cart_total}", [{"id": "h", "type": "header"}, text("t", "Hi {first_name}, back to {checkout_url}", "Still thinking?"), {"id": "c", "type": "cart"},
+                                                                {"id": "d", "type": "discount", "code": "", "heading": "Your code", "note": "Use {discount_code} once", "unique": {"percent": 10, "days": 3}},
+                                                                {"id": "b", "type": "button", "label": "Return", "url": "{checkout_url}"}]),
+            {"id": "w", "type": "wait", "minutes": 300},
+            wa("w1", "checkout_recovery", ["{first_name}", "{cart_total}", "{checkout_url}"]),
+        ]),
+        a("welcome", "customer_subscribed", "  welcome", [email("e1", "Welcome to {store_name}", [text("t", "Code {discount_code}"), {"id": "d", "type": "discount", "code": "HELLO5"}, {"id": "b", "type": "button", "label": "Shop", "url": "{shop_url}"}])]),
+        a("first", "first_order", "First purchase", [
+            {"id": "c1", "type": "condition", "field": "order_count", "op": "gte", "value": "1"},
+            email("e1", "Thanks for {order_number}", [text("t", "Order {order_number}, {cart_total}")]),
+            {"id": "c2", "type": "condition", "field": "cart_value", "op": "gte", "value": "5000"},
+            email("e2", "never", []),
+        ]),
+        a("browse", "browse_abandoned", "Browse", [email("e1", "Still thinking about {product_title}?", [text("t", "{product_title} at {product_price}"), {"id": "b", "type": "button", "label": "Look", "url": "{product_url}"}])]),
+        a("lapsed", "customer_lapsed", "Win back", [wa("w1", "win_back", ["{first_name}", "{shop_url}"])]),
+        a("bad", "customer_subscribed", "Bad steps", [{"id": "x", "type": "teleport"}]),
+    ]))
+    run = lambda k, auto, **kw: {"id": u("mk3-r-" + k), "store_id": MK3, "automation_id": u("mk3-a-" + auto), "trigger_key": "k:" + k, "status": "active", "started_at": mins(60 * 24), "next_at": mins(5), **kw}
+    sql.append(insert("marketing_automation_run", [
+        run("checkout", "checkout", customer_id=C("ok"), cart_id=u("mk3-c-a"), email="ok@wrs-mk3.test", name="Meera"),
+        run("checkout-wa", "checkout", customer_id=C("ok"), cart_id=u("mk3-c-a2"), step_index=2),
+        run("conv-cart", "checkout", customer_id=C("ok2"), cart_id=u("mk3-c-conv")),
+        run("buyer", "welcome", customer_id=C("buyer")),
+        run("unsub", "welcome", customer_id=C("unsub")),
+        run("typed", "welcome", customer_id=C("ok"), email="someone@else.test"),
+        run("bounced", "welcome", customer_id=C("bounced")),
+        run("anon", "welcome", customer_id=C("anon")),
+        run("first", "first", customer_id=C("ok"), order_id=u("mk3-o1")),
+        run("browse", "browse", customer_id=C("ok"), product_id=u("mk3-p1")),
+        run("nowa", "lapsed", customer_id=C("nowa")),
+        run("typedphone", "lapsed", customer_id=C("ok"), phone="+91 99999 00000"),
+        run("badsteps", "bad", customer_id=C("ok")),
+    ]))
+    return "\n".join(sql)
+
+
+MS, MS2 = u("store-ms"), u("store-ms2")
+MS_JOBS = [{"storeId": MS, "campaignId": u("ms-k-" + k)} for k in ("mail", "design", "wa", "allskipped", "notsending", "bulk", "missing")] + [{"storeId": MS2, "campaignId": u("ms-k-nowa")}, {"storeId": MS2, "campaignId": u("ms-k-mail2")}]
+
+
+def ms_fixtures():
+    """Campaign sends (`{marketing}-send` batch jobs). MS (platform email, its WhatsApp set up):
+    a blocks email to one customer of each kind (consented, unsubscribed since, consent withdrawn,
+    anonymised, no customer at all, an address on the suppression list, a bad address); a visual
+    design email; a WhatsApp campaign (a good phone, one with no digits); one whose every message
+    is skipped (it ends failed); one already sent; 55 messages (two batches); a campaign that
+    does not exist. MS2 (no channels of its own): a WhatsApp campaign with no WhatsApp, and an
+    email one through the platform account."""
+    (wa_token,) = encrypt(["wa-token-ms"])
+    sql = [insert("store", [
+        {"id": MS, "slug": "wrs-ms", "name": "WRS Sends", "contact_email": "hello@wrs-ms.test", "notifications": {"enabled": ["whatsapp"], "providers": {"whatsapp": {"phoneNumberId": "5550088", "accessToken": wa_token}}}},
+        {"id": MS2, "slug": "wrs-ms2", "name": "WRS Sends Two"},
+    ])]
+    C = lambda k: u("ms-cu-" + k)
+    cus = []
+
+    def cu(k, store=MS, **kw):
+        cus.append({"id": C(k), "store_id": store, "name": k.replace("-", " ").title(), "created_at": mins(60 * 24 * 9), "accepts_marketing": True, **kw})
+    cu("asha rao", email="asha@wrs-ms.test")
+    cu("unsub", email="unsub@wrs-ms.test", unsubscribed_at=mins(30))
+    cu("withdrawn", email="withdrawn@wrs-ms.test", accepts_marketing=False)
+    cu("anon", email="anon@wrs-ms.test", anonymised_at=mins(20))
+    cu("bounced", email="Bounced@WRS-ms.test")
+    cu("bad", email="not-an-address")
+    cu("wa", phone="98765 43210", accepts_whatsapp=True)
+    cu("wanum", phone="none", accepts_whatsapp=True)
+    for i in range(55):
+        cu(f"bulk-{i}", email=f"bulk{i}@wrs-ms.test")
+    cu("two", store=MS2, email="two@wrs-ms2.test", accepts_whatsapp=True, phone="9822000001")
+    sql.append(insert("customer", cus))
+    sql.append(insert("email_suppression", [{"id": u("ms-sup"), "store_id": MS, "email": "bounced@wrs-ms.test", "reason": "hard_bounce", "suppressed_at": mins(60)}]))
+    blocks = [
+        {"id": "t0", "type": "text", "heading": "Hello {first_name}", "text": "News from {store_name}.\nSee {shop_url}"},
+        {"id": "b", "type": "button", "label": "Shop now", "url": "https://shop.wrs.test/collections/all?ref=mail"},
+        {"id": "i", "type": "image", "url": "https://cdn.wrs.test/a.jpg", "alt": "Pads", "href": "https://elsewhere.test/x"},
+        {"id": "p", "type": "products", "heading": "Picks", "items": [{"id": "1", "title": "Pad", "priceLabel": "Rs 999", "imageUrl": None, "handle": "pad"}]},
+        {"id": "d", "type": "discount", "code": "NEWYEAR10", "heading": "A gift", "note": "Till Sunday"},
+        {"id": "x", "type": "divider"},
+    ]
+    design = {"html": '<p>Hi {first_name} at {store_name}</p><a href="https://shop.wrs.test/p/pad">Pad</a> <a href="{unsubscribe_url}">Stop</a>'}
+    wa = {"name": "new_year", "language": "en", "variables": ["{first_name}", "{shop_url}", "{nope}"]}
+    camp = lambda k, kind, store=MS, status="sending", audience=1, **kw: {"id": u("ms-k-" + k), "store_id": store, "kind": kind, "name": f"New Year {k}!", "status": status, "audience_count": audience,
+                                                                          "started_at": mins(15), "created_at": mins(600), "updated_at": mins(600), **kw}
+    sql.append(insert("marketing_campaign", [
+        camp("mail", "email", audience=7, subject="Hi {first_name}, {store_name} has news", preview_text="Two days left", blocks=blocks),
+        camp("design", "email", subject="Design {name}", editor="visual", design=design, blocks=blocks[:1]),
+        camp("wa", "whatsapp", audience=2, whatsapp=wa),
+        camp("allskipped", "email", audience=2, subject="x"),
+        camp("notsending", "email", status="sent", subject="x"),
+        camp("bulk", "email", audience=55, subject="Bulk {first_name}", blocks=blocks[:2]),
+        camp("nowa", "whatsapp", store=MS2, whatsapp=wa),
+        camp("mail2", "email", store=MS2, subject="Two {first_name}", blocks=blocks[:2]),
+    ]))
+    msgs = []
+
+    def msg(k, campaign, customer, to, store=MS, channel="email"):
+        msgs.append({"id": u("ms-m-" + k), "store_id": store, "campaign_id": u("ms-k-" + campaign), "customer_id": customer, "channel": channel, "to": to, "created_at": mins(15)})
+    for k in ("asha rao", "unsub", "withdrawn", "anon", "bounced", "bad"):
+        msg("mail-" + k, "mail", C(k), next(c["email"] for c in cus if c["id"] == C(k)))
+    msg("mail-guest", "mail", None, "guest@wrs-ms.test")
+    msg("design", "design", C("asha rao"), "asha@wrs-ms.test")
+    msg("wa", "wa", C("wa"), "98765 43210", channel="whatsapp")
+    msg("wanum", "wa", C("wanum"), "none", channel="whatsapp")
+    msg("skip1", "allskipped", C("unsub"), "unsub@wrs-ms.test")
+    msg("skip2", "allskipped", C("withdrawn"), "withdrawn@wrs-ms.test")
+    msg("notsending", "notsending", C("asha rao"), "asha@wrs-ms.test")
+    for i in range(55):
+        msg(f"bulk-{i}", "bulk", C(f"bulk-{i}"), f"bulk{i}@wrs-ms.test")
+    msg("nowa", "nowa", C("two"), "9822000001", store=MS2, channel="whatsapp")
+    msg("mail2", "mail2", C("two"), "two@wrs-ms2.test", store=MS2)
+    sql.append(insert("marketing_message", msgs))
     return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
 
 
@@ -2978,7 +3153,7 @@ RESTOCK = {
     "restock:r5": (S8, u("bis-v-8")),
 }
 OUTGOING |= set(RESTOCK)
-OUTGOING |= {"marketing-tick", "bug-report-sync", "shopify-token-sweep", "sender-email-verify", "fx-rates", "fx-rates:again", "fx-rates:noinr", "fx-rates:html", "fx-rates:down"}
+OUTGOING |= {"marketing-tick", "marketing-send", "bug-report-sync", "shopify-token-sweep", "sender-email-verify", "fx-rates", "fx-rates:again", "fx-rates:noinr", "fx-rates:html", "fx-rates:down"}
 RESTOCK_TABLES = [
     ("back_in_stock_signup", "select id, status, notified_at, updated_at from back_in_stock_signup order by id"),
     ("back_in_stock_usage", "select store_id, period, channel, sent, updated_at from back_in_stock_usage order by store_id, period, channel"),
@@ -3050,6 +3225,11 @@ TABLES = {
         ("marketing_message", 'select store_id, campaign_id, automation_id, run_id, step_index, customer_id, channel, "to", status, provider_ref, error, sent_at from marketing_message order by store_id, campaign_id, run_id, "to"'),
         ("marketing_automation_run", "select store_id, automation_id, trigger_key, customer_id, cart_id, order_id, product_id, email, phone, name, status, step_index, next_at, stop_reason, converted_order_id, started_at, finished_at from marketing_automation_run order by automation_id, trigger_key"),
         ("cart", "select id, status, recovery_sent_at from cart order by id"),
+        ("discount", "select m.run_id, m.step_index, regexp_replace(d.title, '[A-Z0-9]{8}$', '<tail>'), d.kind, regexp_replace(d.code, '[A-Z0-9]{8}$', '<tail>'), d.method, d.value, d.usage_limit, d.usage_per_customer, d.customer_eligibility, d.eligible_ids, d.starts_at, d.ends_at, d.status from discount d left join marketing_message m on upper(right(replace(m.id::text, '-', ''), 8)) = right(d.code, 8) order by 1, 2"),
+    ],
+    "marketing-send": [
+        ("marketing_campaign", "select id, status, started_at, finished_at, audience_count, updated_at from marketing_campaign order by id"),
+        ("marketing_message", 'select id, campaign_id, customer_id, channel, "to", status, provider_ref, error, sent_at from marketing_message order by id'),
     ],
     "social-routines": [
         ("social_post", "select store_id, product_id, source, automation_id, media, replace(coalesce(link_url, ''), id::text, '<post>'), scheduled_at, status, created_by, created_at from social_post order by store_id, automation_id, product_id, scheduled_at"),
@@ -3250,15 +3430,21 @@ def main():
                 env["GITHUB_ISSUES_TOKEN"] = "wrs-gh-token"
             ts_name = "bug-report-sync"
             rs_cmd = [exe, "once", "bug-report-sync"]
-        env.pop("WRS_FAKE_CHANNELS", None)
         env.pop("WRS_RAND", None)
         if sweep == "marketing-tick":
-            # One clock on the TS side, in Rust and in the render step Rust hands the old automations'
-            # runs to; that step sends through the fake SES and WhatsApp only.
+            # One clock on the TS side, in Rust and in the render step that builds the old automations'
+            # messages (Rust sends them to the fake SES and WhatsApp).
             env["WRS_NOW"] = LIVE_NOW_ISO
             env["WRS_FREEZE_DATE"] = "1"
-            env["WRS_FAKE_CHANNELS"] = "1"
             env["STOREFRONT_URL"] = "https://shop.wrs.test/"
+        if sweep == "marketing-send":
+            # The batch jobs run in turn; the render step builds each message, Rust sends it to the
+            # fake SES / WhatsApp, as the TS side's channels do.
+            env["WRS_NOW"] = LIVE_NOW_ISO
+            env["WRS_FREEZE_DATE"] = "1"
+            env["STOREFRONT_URL"] = "https://shop.wrs.test/"
+            env["WRS_CASE"] = json.dumps(MS_JOBS)
+            rs_cmd = [exe, "marketing-send-jobs"]
         if sweep == "social-routines":
             # Math.random stands at WRS_RAND on both sides.
             env["WRS_NOW"] = LIVE_NOW_ISO
@@ -3353,6 +3539,8 @@ def main():
             # Headers are not compared (the SDK adds its own), except the bearer token of unsigned calls.
             strip = lambda rs: [{**{k: (mask_tokens(v) if k == "body" else v) for k, v in r.items() if k != "headers"}, **({} if "x-amz-date" in r["headers"] else {"auth": r["headers"].get("authorization")})} for r in rs]
             ts_sent, rs_sent = strip(ts_sent), strip(rs_sent)
+            if sweep == "marketing-tick":
+                ts_sent, rs_sent = mask_run_messages(ts_sent, DBS["ts"]), mask_run_messages(rs_sent, DBS["rs"])
             same_sent = ts_sent == rs_sent
             same_out = same_out and same_sent
             changed.append(f"requests {len(ts_sent)} TS / {len(rs_sent)} Rust {'same' if same_sent else 'DIFFERENT'}")
