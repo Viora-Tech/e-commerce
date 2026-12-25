@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=apps (apps group 1), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=apps (apps group 1), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -1763,15 +1763,15 @@ if (want('catalog9')) {
       (${fid('kCL1')}, ${storeId}, 'parity-k-manual', 'Parity K manual', 'active', 'manual', ${past}, ${past}),
       (${fid('kCL2')}, ${storeId}, 'parity-k-manual2', 'Parity K manual 2', 'active', 'manual', ${past}, ${past})`
     await sql`insert into product (id, store_id, handle, title, status, vendor, tags, created_at, updated_at) values
-      (${fid('kP1')}, ${storeId}, 'parity-k-gone', 'Parity K gone', 'active', null, ${[]}, ${past}, ${past}),
-      (${fid('kP2')}, ${storeId}, 'parity-k-ordered', 'Parity K ordered', 'active', null, ${[]}, ${past}, ${past}),
-      (${fid('kP3')}, ${storeId}, 'parity-k-reviewed', 'Parity K reviewed', 'active', null, ${[]}, ${past}, ${past}),
-      (${fid('kP4')}, ${storeId}, 'parity-k-on-po', 'Parity K on PO', 'active', null, ${[]}, ${past}, ${past}),
-      (${fid('kP5')}, ${storeId}, 'parity-k-draft', 'Parity K draft', 'draft', null, ${[]}, ${past}, ${past}),
-      (${fid('kP6')}, ${storeId}, 'parity-k-sheet', 'Parity K sheet', 'draft', 'Acme', ${['a']}, ${past}, ${past}),
-      (${fid('kP7')}, ${storeId}, 'parity-k-other', 'Parity K other', 'active', null, ${[]}, ${past}, ${past}),
-      (${fid('kP8')}, ${storeId}, 'parity-k-scan', 'Parity K scan', 'active', null, ${[]}, ${past}, ${past}),
-      (${fid('kP9')}, ${storeId}, 'parity-k-carted', 'Parity K carted', 'active', null, ${[]}, ${past}, ${past})`
+      (${fid('kP1')}, ${storeId}, 'parity-k-gone', 'Parity K gone', 'active', null, ${[]}, ${new Date(past.getTime() + 1 * 1000)}, ${past}),
+      (${fid('kP2')}, ${storeId}, 'parity-k-ordered', 'Parity K ordered', 'active', null, ${[]}, ${new Date(past.getTime() + 2 * 1000)}, ${past}),
+      (${fid('kP3')}, ${storeId}, 'parity-k-reviewed', 'Parity K reviewed', 'active', null, ${[]}, ${new Date(past.getTime() + 3 * 1000)}, ${past}),
+      (${fid('kP4')}, ${storeId}, 'parity-k-on-po', 'Parity K on PO', 'active', null, ${[]}, ${new Date(past.getTime() + 4 * 1000)}, ${past}),
+      (${fid('kP5')}, ${storeId}, 'parity-k-draft', 'Parity K draft', 'draft', null, ${[]}, ${new Date(past.getTime() + 5 * 1000)}, ${past}),
+      (${fid('kP6')}, ${storeId}, 'parity-k-sheet', 'Parity K sheet', 'draft', 'Acme', ${['a']}, ${new Date(past.getTime() + 6 * 1000)}, ${past}),
+      (${fid('kP7')}, ${storeId}, 'parity-k-other', 'Parity K other', 'active', null, ${[]}, ${new Date(past.getTime() + 7 * 1000)}, ${past}),
+      (${fid('kP8')}, ${storeId}, 'parity-k-scan', 'Parity K scan', 'active', null, ${[]}, ${new Date(past.getTime() + 8 * 1000)}, ${past}),
+      (${fid('kP9')}, ${storeId}, 'parity-k-carted', 'Parity K carted', 'active', null, ${[]}, ${new Date(past.getTime() + 9 * 1000)}, ${past})`
     await sql`insert into variant (id, store_id, product_id, title, price_paise, mrp_paise, sku, barcode, track_inventory, position, updated_at) values
       (${fid('kV1')}, ${storeId}, ${fid('kP1')}, 'Default Title', 1000, null, null, null, true, 0, ${past}),
       (${fid('kV2')}, ${storeId}, ${fid('kP2')}, 'Default Title', 1000, null, null, null, true, 0, ${past}),
@@ -1887,6 +1887,76 @@ if (want('catalog9')) {
   await write('products.delete: on a PO', 'products.delete', { id: fid('kP4') })
   await write('products.delete: in a cart', 'products.delete', { id: fid('kP9') })
   await write('products.delete: unknown', 'products.delete', { id: NOPE2 })
+}
+
+// ---- round 10 (kit_writes_k): inbound shipments, sold lines, customer delete, privacy settings, bundle stock cells ----
+if (want('catalog10')) {
+  const loc = ((await oTs`select id from location where is_default limit 1`) as { id: string }[])[0]?.id as string
+  const [{ n: on }] = (await oTs`select coalesce(max(number), 0)::int + 700 as n from "order" where store_id = ${storeId}`) as { n: number }[]
+  await both(async (sql) => {
+    await sql`insert into product (id, store_id, handle, title, status, created_at, updated_at) values
+      (${fid('mP1')}, ${storeId}, 'parity-m-one', 'Parity M one', 'active', ${new Date(past.getTime() + 10 * 1000)}, ${past}),
+      (${fid('mPB')}, ${storeId}, 'parity-m-bundle', 'Parity M bundle', 'active', ${new Date(past.getTime() + 11 * 1000)}, ${past})`
+    await sql`insert into variant (id, store_id, product_id, title, price_paise, position, updated_at) values
+      (${fid('mV1')}, ${storeId}, ${fid('mP1')}, 'A', 1000, 0, ${past}), (${fid('mV2')}, ${storeId}, ${fid('mP1')}, 'B', 1000, 1, ${past}),
+      (${fid('mVB')}, ${storeId}, ${fid('mPB')}, 'Default Title', 1800, 0, ${past})`
+    await sql`insert into variant_component (id, store_id, variant_id, component_variant_id, quantity) values (${fid('mVC1')}, ${storeId}, ${fid('mVB')}, ${fid('mV2')}, 2)`
+    await sql`insert into inventory_level (id, store_id, variant_id, location_id, on_hand) values (${fid('mIL1')}, ${storeId}, ${fid('mVB')}, ${loc}, 1)`
+    await sql`insert into inbound_shipment (id, store_id, number, status, created_at, updated_at) values
+      (${fid('mIS1')}, ${storeId}, 9951, 'planned', ${past}, ${past}),
+      (${fid('mIS2')}, ${storeId}, 9952, 'in_transit', ${past}, ${past}),
+      (${fid('mIS3')}, ${storeId}, 9953, 'planned', ${past}, ${past}),
+      (${fid('mIS4')}, ${storeId}, 9954, 'planned', ${past}, ${past})`
+    await sql`insert into purchase_charge (id, store_id, inbound_shipment_id, kind, amount_minor, split_method) values (${fid('mCH1')}, ${storeId}, ${fid('mIS4')}, 'freight_insurance', 5000, 'by_value')`
+    await sql`insert into purchase_order (id, store_id, number, supplier_name, location_id, status, ordered_at, inbound_shipment_id, created_at, updated_at) values
+      (${fid('mPO1')}, ${storeId}, 9951, 'Parity M', ${loc}, 'ordered', ${past}, ${fid('mIS2')}, ${past}, ${past}),
+      (${fid('mPO2')}, ${storeId}, 9952, 'Parity M', ${loc}, 'draft', null, null, ${past}, ${past}),
+      (${fid('mPO3')}, ${storeId}, 9953, 'Parity M', ${loc}, 'cancelled', null, null, ${past}, ${past}),
+      (${fid('mPO4')}, ${storeId}, 9954, 'Parity M', ${loc}, 'cancelled', null, ${fid('mIS1')}, ${past}, ${past})`
+    await sql`insert into purchase_order_line (id, store_id, purchase_order_id, variant_id, quantity, received, unit_price_minor) values
+      (${fid('mPOL1')}, ${storeId}, ${fid('mPO1')}, ${fid('mV1')}, 4, 1, 300),
+      (${fid('mPOL2')}, ${storeId}, ${fid('mPO1')}, ${fid('mV2')}, 2, 2, 500),
+      (${fid('mPOL3')}, ${storeId}, ${fid('mPO2')}, ${fid('mV1')}, 3, 0, 350)`
+    await sql`insert into customer (id, store_id, email, name, tags, created_at, updated_at) values
+      (${fid('mC1')}, ${storeId}, 'm1@parity.test', 'Parity M1', ${[]}, ${past}, ${past}),
+      (${fid('mC2')}, ${storeId}, 'm2@parity.test', 'Parity M2', ${[]}, ${past}, ${past})`
+    await sql`insert into "order" (id, store_id, number, status, payment_status, is_test, subtotal_paise, total_paise, placed_at, customer_id) values
+      (${fid('mO1')}, ${storeId}, ${on + 1}, 'open', 'paid', false, 1000, 1000, ${past}, ${fid('mC2')})`
+    await sql`insert into order_line (id, store_id, order_id, variant_id, quantity, unit_price_paise, title, variant_title, cost_at_sale_paise, cost_estimated, cost_purchase_order_id) values
+      (${fid('mOL1')}, ${storeId}, ${fid('mO1')}, ${fid('mV1')}, 1, 1000, 'Parity M one', 'A', null, false, null),
+      (${fid('mOL2')}, ${storeId}, ${fid('mO1')}, ${fid('mV2')}, 1, 1000, 'Parity M one', 'B', 410, true, ${fid('mPO1')})`
+  })
+  await fresh()
+  await write('inboundShipments.outstanding', 'inboundShipments.outstanding', { id: fid('mIS2') })
+  await write('inboundShipments.attach: draft order', 'inboundShipments.attach', { id: fid('mIS3'), purchaseOrderId: fid('mPO2') })
+  await write('inboundShipments.attach: same again', 'inboundShipments.attach', { id: fid('mIS3'), purchaseOrderId: fid('mPO2') })
+  await write('inboundShipments.attach: move from another', 'inboundShipments.attach', { id: fid('mIS3'), purchaseOrderId: fid('mPO1') })
+  await write('inboundShipments.attach: cancelled order', 'inboundShipments.attach', { id: fid('mIS3'), purchaseOrderId: fid('mPO3') })
+  await write('inboundShipments.attach: unknown order', 'inboundShipments.attach', { id: fid('mIS3'), purchaseOrderId: NOPE2 })
+  await write('inboundShipments.attach: unknown shipment', 'inboundShipments.attach', { id: NOPE2, purchaseOrderId: fid('mPO2') })
+  await write('inboundShipments.outstanding: two orders', 'inboundShipments.outstanding', { id: fid('mIS3') })
+  await write('inboundShipments.outstanding: unknown', 'inboundShipments.outstanding', { id: NOPE2 })
+  await write('purchaseOrders.soldLines', 'purchaseOrders.soldLines', { id: fid('mPO1') })
+  await write('purchaseOrders.soldLines: draft', 'purchaseOrders.soldLines', { id: fid('mPO2') })
+  await write('purchaseOrders.soldLines: unknown', 'purchaseOrders.soldLines', { id: NOPE2 })
+  await write('inboundShipments.detach', 'inboundShipments.detach', { purchaseOrderId: fid('mPO2') })
+  await write('inboundShipments.detach: again', 'inboundShipments.detach', { purchaseOrderId: fid('mPO2') })
+  await write('inboundShipments.detach: unknown', 'inboundShipments.detach', { purchaseOrderId: NOPE2 })
+  await write('inboundShipments.attach: charged shipment', 'inboundShipments.attach', { id: fid('mIS4'), purchaseOrderId: fid('mPO2') }, 'fallback')
+  await write('inboundShipments.delete: not empty', 'inboundShipments.delete', { id: fid('mIS3') })
+  await write('inboundShipments.delete: cancelled order on it', 'inboundShipments.delete', { id: fid('mIS1') })
+  await write('inboundShipments.delete', 'inboundShipments.delete', { id: fid('mIS2') })
+  await write('inboundShipments.delete: unknown', 'inboundShipments.delete', { id: NOPE2 })
+  await write('customers.delete', 'customers.delete', { id: fid('mC1') })
+  await write('customers.delete: has orders', 'customers.delete', { id: fid('mC2') })
+  await write('customers.delete: unknown', 'customers.delete', { id: NOPE2 })
+  await write('customerPrivacy.saveSettings', 'customerPrivacy.saveSettings', { bannerMessage: '  We use cookies  ', requestDueDays: 30 })
+  await write('customerPrivacy.saveSettings: regions', 'customerPrivacy.saveSettings', { bannerMessage: 'We use cookies', requestDueDays: 45, bannerRegions: 'everyone' })
+  await write('customerPrivacy.askConsentAgain', 'customerPrivacy.askConsentAgain', undefined)
+  await write('customerPrivacy.saveSettings: too short (zod)', 'customerPrivacy.saveSettings', { bannerMessage: '', requestDueDays: 3 }, 'fallback')
+  await write('products.bulkEdit: bundle stock cell', 'products.bulkEdit', { rows: [{ variantId: fid('mVB'), stock: { [loc]: 5 } }] })
+  await write('products.bulkEdit: bundle same count', 'products.bulkEdit', { rows: [{ variantId: fid('mVB'), stock: { [loc]: 1 } }] })
+  await write('products.bulkEdit: component stock cell', 'products.bulkEdit', { rows: [{ variantId: fid('mV2'), stock: { [loc]: 5 } }] }, 'fallback')
 }
 
 if (want('content2')) {

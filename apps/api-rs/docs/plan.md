@@ -628,6 +628,20 @@ files). `themes.rename`/`duplicate` answer the library card with `previewToken` 
 `signThemePreviewToken` (needs SETTINGS_SECRET, else hand back); duplicating an imported theme
 hands back. Publish, thumbnail and screenshots stay on TS.
 
+## Writes, round 10: inbound shipments, sold lines, customer delete, privacy settings (25 Dec)
+
+`src/procs/kit_writes_k.rs`. Ported (8 paths): `inboundShipments.attach`, `.detach`, `.delete`,
+`.outstanding` (read); `purchaseOrders.soldLines` (read); `customers.delete`;
+`customerPrivacy.saveSettings`, `.askConsentAgain`. `products.bulkEdit` now also takes a stock
+cell on a bundle (nothing changes, as in TS).
+
+Hand-backs kept on purpose: a charge on the order or the shipment when a group is recosted, a
+stock cell on a bundle's component. Still on TS: `inboundShipments.receive`, `.track`,
+`purchaseOrders.email`, `customers.sendEmail`, `customers.whatsappChat`, `customers.merge`,
+`customers.signInAs`, `customerPrivacy.anonymise`, `products.import`.
+
+Sweep `tools/parity_writes.ts`: the section `catalog10` (fixture keys start with `m`).
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up

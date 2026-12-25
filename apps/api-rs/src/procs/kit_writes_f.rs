@@ -481,7 +481,7 @@ pub(super) async fn set_consent(ctx: &Ctx<'_>, customer: Uuid, channel: &str, gr
 }
 
 /// `recordPrivacyEvent` by the signed-in staff member.
-async fn privacy_event(ctx: &Ctx<'_>, request: Option<Uuid>, customer: Option<Uuid>, action: &str, detail: Value, at: chrono::DateTime<chrono::Utc>) -> R<()> {
+pub(super) async fn privacy_event(ctx: &Ctx<'_>, request: Option<Uuid>, customer: Option<Uuid>, action: &str, detail: Value, at: chrono::DateTime<chrono::Utc>) -> R<()> {
     exec_c(
         ctx,
         // rust-api-ok: NEW_ID_SQL is a fixed fragment

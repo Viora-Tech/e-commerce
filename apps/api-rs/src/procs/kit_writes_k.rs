@@ -2,7 +2,9 @@
 //! `products.bulkEdit` (the bulk sheet: every row checked first, then all of it written).
 //! Nothing is sent to anyone. What hands back: bundles in a stock cell, upper-case ids and
 //! non-ASCII SKUs (TS compares strings / JS case folding), a handle TS's path rules would treat
-//! differently, a stock cell without inventory access or one that needs approval.
+//! differently, a stock cell without inventory access or one that needs approval, a stock cell on
+//! a bundle's component. Round 10 adds inbound shipment attach/detach/delete/outstanding, sold
+//! lines, customer delete and the customer privacy settings.
 use super::kit_writes_a::{back, now, parse_in, s_at};
 use super::kit_writes_c::{inventory_error, outbox};
 use super::kit_writes_d::{fill_missing_sale_cost, no_bundles, uid_at};
@@ -721,9 +723,13 @@ pub async fn products_bulk_edit(ctx: &Ctx<'_>, i: In) -> R<V> {
             if before == *count {
                 continue;
             }
-            no_bundles(ctx, &[variant]).await?;
             let location = Uuid::parse_str(loc).map_err(|_| back("location id"))?;
-            super::kit_writes_c::set_stock(ctx, &variant, &location, *count, &reason, Some("Bulk edit")).await?;
+            // `setStock` on a bundle: its row mirrors its components, so "Set to" changes nothing.
+            let bundle = query_opt_c(ctx, r#"select 1 from "variant_component" where "variant_component"."variant_id" = $1 limit 1"#, &[&variant]).await?.is_some();
+            if !bundle {
+                no_bundles(ctx, &[variant]).await?;
+                super::kit_writes_c::set_stock(ctx, &variant, &location, *count, &reason, Some("Bulk edit")).await?;
+            }
             stock_changes += 1;
             let row = undo_row(&mut undo, &r.id);
             let mut s = row.get("stock").and_then(Value::as_object).cloned().unwrap_or_default();
@@ -789,6 +795,11 @@ fn div_round(num: i128, den: i128) -> i128 {
 
 /// `costingGroup` with its lock: the shipment row, then its orders by id (cancelled left out).
 async fn lock_costing_group(ctx: &Ctx<'_>, po: Option<&Uuid>, shipment: Option<&Uuid>) -> R<Vec<Uuid>> {
+    costing_group(ctx, po, shipment, true).await
+}
+
+/// `costingGroup`: the shipment's live orders, or the one order; `lock` takes the rows in order.
+async fn costing_group(ctx: &Ctx<'_>, po: Option<&Uuid>, shipment: Option<&Uuid>, lock: bool) -> R<Vec<Uuid>> {
     let (shipment, solo) = match po {
         Some(id) => {
             let r = query_opt_c(ctx, r#"select "id", "inbound_shipment_id" from "purchase_order" where "purchase_order"."id" = $1"#, &[id])
@@ -799,13 +810,16 @@ async fn lock_costing_group(ctx: &Ctx<'_>, po: Option<&Uuid>, shipment: Option<&
         None => (shipment.copied(), None),
     };
     if let Some(s) = &shipment {
-        if query_opt_c(ctx, r#"select "id" from "inbound_shipment" where "inbound_shipment"."id" = $1 for update"#, &[s]).await?.is_none() {
+        let sql = if lock { r#"select "id" from "inbound_shipment" where "inbound_shipment"."id" = $1 for update"# } else { r#"select "id" from "inbound_shipment" where "inbound_shipment"."id" = $1"# };
+        if query_opt_c(ctx, sql, &[s]).await?.is_none() {
             return Err(inventory_error("SHIPMENT_NOT_FOUND", "Inbound shipment not found"));
         }
     }
-    let rows = match (&shipment, &solo) {
-        (Some(s), _) => query_c(ctx, r#"select "id", "status" from "purchase_order" where "purchase_order"."inbound_shipment_id" = $1 order by "purchase_order"."id" asc for update"#, &[s]).await?,
-        (None, Some(id)) => query_c(ctx, r#"select "id", "status" from "purchase_order" where "purchase_order"."id" = $1 order by "purchase_order"."id" asc for update"#, &[id]).await?,
+    let rows = match (&shipment, &solo, lock) {
+        (Some(s), _, true) => query_c(ctx, r#"select "id", "status" from "purchase_order" where "purchase_order"."inbound_shipment_id" = $1 order by "purchase_order"."id" asc for update"#, &[s]).await?,
+        (Some(s), _, false) => query_c(ctx, r#"select "id", "status" from "purchase_order" where "purchase_order"."inbound_shipment_id" = $1 order by "purchase_order"."id" asc"#, &[s]).await?,
+        (None, Some(id), true) => query_c(ctx, r#"select "id", "status" from "purchase_order" where "purchase_order"."id" = $1 order by "purchase_order"."id" asc for update"#, &[id]).await?,
+        (None, Some(id), false) => query_c(ctx, r#"select "id", "status" from "purchase_order" where "purchase_order"."id" = $1 order by "purchase_order"."id" asc"#, &[id]).await?,
         _ => vec![],
     };
     Ok(rows.iter().filter(|r| r.get::<_, String>(1) != "cancelled").map(|r| r.get(0)).collect())
@@ -1130,4 +1144,304 @@ async fn store_answer(ctx: &Ctx<'_>, request: &Uuid, hash: &str, answer: &Value)
     )
     .await?;
     Ok(())
+}
+
+// ---- Round 10: inbound shipments ------------------------------------------------------------
+
+/// `findOrder` (inbound-shipments.ts): status and shipment, or `PO_NOT_FOUND`.
+async fn find_order(ctx: &Ctx<'_>, id: &Uuid) -> R<(String, Option<Uuid>)> {
+    let r = query_opt_c(ctx, r#"select "status", "inbound_shipment_id" from "purchase_order" where "purchase_order"."id" = $1"#, &[id])
+        .await?
+        .ok_or_else(|| inventory_error("PO_NOT_FOUND", "Purchase order not found"))?;
+    Ok((r.get(0), r.get(1)))
+}
+
+/// `recost` of a group, handing back when a charge (the order's or the shipment's) must be split.
+async fn recost_group(ctx: &Ctx<'_>, orders: Vec<Uuid>, shipment: Option<&Uuid>) -> R<()> {
+    if let Some(s) = shipment {
+        if query_opt_c(ctx, r#"select 1 from "purchase_charge" where "purchase_charge"."inbound_shipment_id" = $1 limit 1"#, &[s]).await?.is_some() {
+            return Err(back("charges on the shipment (TS splits them)"));
+        }
+    }
+    super::kit_writes_d::recost(ctx, &super::kit_writes_d::Group { order_ids: orders }).await?;
+    Ok(())
+}
+
+/// `inboundShipments.delete` (`deleteInboundShipment`): only an empty shipment goes.
+pub async fn inbound_delete(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_inbound_delete"), &i)?;
+    let id = uid_at(&input, "id")?;
+    let group = lock_costing_group(ctx, None, Some(&id)).await?;
+    let any = query_opt_c(ctx, r#"select "id" from "purchase_order" where "purchase_order"."inbound_shipment_id" = $1 limit 1"#, &[&id]).await?;
+    if any.is_some() || !group.is_empty() {
+        return Err(inventory_error("SHIPMENT_NOT_EMPTY", "Remove its purchase orders before deleting this shipment"));
+    }
+    exec_c(ctx, r#"delete from "inbound_shipment" where "inbound_shipment"."id" = $1"#, &[&id]).await?;
+    let out = crate::rpc::undefined();
+    record_change(ctx, "inboundShipments.delete", &i, &out).await;
+    Ok(out)
+}
+
+/// `inboundShipments.attach` (`attachPurchaseOrder`): both groups are recosted.
+pub async fn inbound_attach(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_inbound_attach"), &i)?;
+    let shipment = uid_at(&input, "id")?;
+    let po = uid_at(&input, "purchaseOrderId")?;
+    let (status, current) = find_order(ctx, &po).await?;
+    if status == "cancelled" {
+        return Err(inventory_error("PO_CANCELLED", "This purchase order is cancelled"));
+    }
+    if current != Some(shipment) {
+        lock_costing_group(ctx, None, Some(&shipment)).await?;
+        if let Some(prev) = &current {
+            lock_costing_group(ctx, None, Some(prev)).await?;
+        }
+        exec_c(ctx, r#"update "purchase_order" set "inbound_shipment_id" = $1, "updated_at" = $2 where "purchase_order"."id" = $3"#, &[&shipment, &now(), &po]).await?;
+        let g = lock_costing_group(ctx, None, Some(&shipment)).await?;
+        recost_group(ctx, g, Some(&shipment)).await?;
+        if let Some(prev) = &current {
+            let g = lock_costing_group(ctx, None, Some(prev)).await?;
+            recost_group(ctx, g, Some(prev)).await?;
+        }
+    }
+    let out = crate::rpc::undefined();
+    record_change(ctx, "inboundShipments.attach", &i, &out).await;
+    Ok(out)
+}
+
+/// `inboundShipments.detach` (`detachPurchaseOrder`): the order keeps only its own charges.
+pub async fn inbound_detach(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_inbound_detach"), &i)?;
+    let po = uid_at(&input, "purchaseOrderId")?;
+    let (_, current) = find_order(ctx, &po).await?;
+    if let Some(s) = &current {
+        lock_costing_group(ctx, None, Some(s)).await?;
+        exec_c(ctx, r#"update "purchase_order" set "inbound_shipment_id" = null, "updated_at" = $1 where "purchase_order"."id" = $2"#, &[&now(), &po]).await?;
+        let g = lock_costing_group(ctx, None, Some(s)).await?;
+        recost_group(ctx, g, Some(s)).await?;
+        let g = lock_costing_group(ctx, Some(&po), None).await?;
+        recost_group(ctx, g, None).await?;
+    }
+    let out = crate::rpc::undefined();
+    record_change(ctx, "inboundShipments.detach", &i, &out).await;
+    Ok(out)
+}
+
+/// `inboundShipments.outstanding` (`shipmentOutstanding`): units still to come per order.
+pub async fn inbound_outstanding(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_inbound_delete"), &i)?;
+    let id = uid_at(&input, "id")?;
+    let store = ctx.scope.member.store_id;
+    let others = query_c(
+        ctx,
+        r#"select "id", "number", "status" from "purchase_order" where ("purchase_order"."store_id" = $1 and "purchase_order"."inbound_shipment_id" = $2 and "purchase_order"."status" <> 'cancelled') order by "purchase_order"."number""#,
+        &[&store, &id],
+    )
+    .await?;
+    let mut orders: Vec<V> = Vec::new();
+    let mut total = 0i64;
+    for p in others.iter().filter(|p| matches!(p.get::<_, String>(2).as_str(), "ordered" | "partially_received")) {
+        let pid: Uuid = p.get(0);
+        // `loadPurchaseOrder` takes the order's row lock.
+        query_c(ctx, r#"select "id" from "purchase_order" where "purchase_order"."id" = $1 for update"#, &[&pid]).await?;
+        let lines = query_c(
+            ctx,
+            r#"select "id", greatest(0, "quantity" - "received" - coalesce("rejected", 0))::int8 from "purchase_order_line" where "purchase_order_line"."purchase_order_id" = $1 order by "purchase_order_line"."id" asc"#,
+            &[&pid],
+        )
+        .await?;
+        let open: Vec<(Uuid, i64)> = lines.iter().map(|l| (l.get::<_, Uuid>(0), l.get::<_, i64>(1))).filter(|l| l.1 > 0).collect();
+        if open.is_empty() {
+            continue;
+        }
+        let units: i64 = open.iter().map(|l| l.1).sum();
+        total += units;
+        orders.push(
+            V::obj()
+                .set("id", pid.to_string())
+                .set("number", p.get::<_, i32>(1))
+                .set("units", units)
+                .set("lines", V::A(open.iter().map(|(l, n)| V::obj().set("lineId", l.to_string()).set("outstanding", *n).build()).collect()))
+                .build(),
+        );
+    }
+    let drafts: Vec<V> = others
+        .iter()
+        .filter(|p| p.get::<_, String>(2) == "draft")
+        .map(|p| V::obj().set("id", p.get::<_, Uuid>(0).to_string()).set("number", p.get::<_, i32>(1)).build())
+        .collect();
+    let out = V::obj().set("orders", V::A(orders)).set("units", total).set("drafts", V::A(drafts)).set("liveOrders", others.len() as i64).build();
+    // TS counts it as a change (not a read path), so it lands in the activity log.
+    record_change(ctx, "inboundShipments.outstanding", &i, &out).await;
+    Ok(out)
+}
+
+/// `purchaseOrders.soldLines` (`soldLinesForPurchaseOrder`): sold lines of this order's variants,
+/// newest first (500 at most), their cost now and the cost this order would give them.
+pub async fn po_sold_lines(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_inbound_delete"), &i)?;
+    let po = uid_at(&input, "id")?;
+    let store = ctx.scope.member.store_id;
+    let row = query_opt_c(ctx, r#"select "number", "status" from "purchase_order" where ("purchase_order"."id" = $1 and "purchase_order"."store_id" = $2)"#, &[&po, &store])
+        .await?
+        .ok_or_else(|| inventory_error("PO_NOT_FOUND", "Purchase order not found"))?;
+    let number: i32 = row.get(0);
+    if !COSTED_STATUSES.contains(&row.get::<_, String>(1).as_str()) {
+        return Err(inventory_error("PO_NOT_COSTED", "Only an ordered or received purchase order can give its cost to sold orders"));
+    }
+    let group = costing_group(ctx, Some(&po), None, false).await?;
+    let lines = landed_lines(ctx, &group).await?;
+    let costs = landed_cost_by_variant(&lines);
+    let mut mine: Vec<Uuid> = Vec::new();
+    for l in lines.iter().filter(|l| l.po == po) {
+        if !mine.contains(&l.variant) {
+            mine.push(l.variant);
+        }
+    }
+    if mine.is_empty() {
+        let out = V::obj().set("purchaseOrderNumber", number).set("lines", V::A(vec![])).set("capped", false).build();
+        record_change(ctx, "purchaseOrders.soldLines", &i, &out).await;
+        return Ok(out);
+    }
+    let rows = query_c(
+        ctx,
+        r#"select ol."id", o."id", o."number", o."placed_at", ol."title", ol."variant_title", ol."quantity", ol."variant_id", o."fulfillment_status", ol."cost_at_sale_paise", ol."cost_estimated", ol."cost_purchase_order_id"
+           from "order_line" ol inner join "order" o on o."id" = ol."order_id"
+           where (o."store_id" = $1 and o."is_test" = false and o."status" not in ('draft', 'cancelled') and o."payment_status" <> 'refunded' and ol."store_id" = $1 and ol."gift_card" = false and ol."variant_id" = any($2))
+           order by o."placed_at" desc, o."number" desc limit 500"#,
+        &[&store, &mine],
+    )
+    .await?;
+    let mut sources: Vec<Uuid> = Vec::new();
+    for r in &rows {
+        if let Some(s) = r.get::<_, Option<Uuid>>(11) {
+            if !sources.contains(&s) {
+                sources.push(s);
+            }
+        }
+    }
+    let numbers: Vec<(Uuid, i32)> = if sources.is_empty() {
+        vec![]
+    } else {
+        query_c(ctx, r#"select "id", "number" from "purchase_order" where ("purchase_order"."store_id" = $1 and "purchase_order"."id" = any($2))"#, &[&store, &sources])
+            .await?
+            .iter()
+            .map(|r| (r.get(0), r.get(1)))
+            .collect()
+    };
+    let capped = rows.len() == 500;
+    let out: Vec<V> = rows
+        .iter()
+        .map(|r| {
+            let variant: Uuid = r.get(7);
+            let source: Option<Uuid> = r.get(11);
+            let estimated: bool = r.get(10);
+            V::obj()
+                .set("lineId", r.get::<_, Uuid>(0).to_string())
+                .set("orderId", r.get::<_, Uuid>(1).to_string())
+                .set("orderNumber", r.get::<_, i32>(2))
+                .set("placedAt", r.get::<_, chrono::DateTime<chrono::Utc>>(3))
+                .set("title", r.get::<_, Option<String>>(4).map_or(V::Null, V::from))
+                .set("variantTitle", r.get::<_, Option<String>>(5).map_or(V::Null, V::from))
+                .set("quantity", r.get::<_, i32>(6))
+                .set("fulfillmentStatus", r.get::<_, String>(8))
+                .set("costAtSalePaise", r.get::<_, Option<i32>>(9).map_or(V::Null, V::from))
+                .set("costEstimated", estimated)
+                .set("costPurchaseOrderId", source.map_or(V::Null, |s| V::from(s.to_string())))
+                .set("costPurchaseOrderNumber", source.and_then(|s| numbers.iter().find(|n| n.0 == s).map(|n| n.1)).map_or(V::Null, V::from))
+                .set("newCostPaise", costs.iter().find(|c| c.0 == variant).map_or(V::Null, |c| V::from(c.1)))
+                .set("linked", estimated && source.is_some_and(|s| group.contains(&s)))
+                .build()
+        })
+        .collect();
+    let out = V::obj().set("purchaseOrderNumber", number).set("lines", V::A(out)).set("capped", capped).build();
+    record_change(ctx, "purchaseOrders.soldLines", &i, &out).await;
+    Ok(out)
+}
+
+// ---- Round 10: customers ----------------------------------------------------------------------
+
+/// `customers.delete` (`deleteCustomer`): refused (answered, not thrown) while orders point at it.
+pub async fn customers_delete(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_inbound_delete"), &i)?;
+    let id = uid_at(&input, "id")?;
+    let orders: i64 = query_opt_c(ctx, r#"select count(*)::int8 from "order" where "order"."customer_id" = $1"#, &[&id]).await?.map_or(0, |r| r.get(0));
+    let out = if orders > 0 {
+        V::obj().set("deleted", false).set("orders", orders).build()
+    } else {
+        exec_c(ctx, r#"delete from "metafield" where ("metafield"."owner_type" = 'customer' and "metafield"."owner_id" = $1)"#, &[&id]).await?;
+        exec_c(ctx, r#"delete from "customer" where "customer"."id" = $1"#, &[&id]).await?;
+        V::obj().set("deleted", true).set("orders", 0i64).build()
+    };
+    record_change(ctx, "customers.delete", &i, &out).await;
+    Ok(out)
+}
+
+/// `parseCustomerPrivacySettings(store.preferences)`.
+async fn privacy_settings(ctx: &Ctx<'_>) -> R<Value> {
+    let prefs: Value = query_opt_c(ctx, r#"select "preferences" from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id])
+        .await?
+        .and_then(|r| r.get::<_, Option<Value>>(0))
+        .unwrap_or(Value::Null);
+    let empty = json!({});
+    let prefs = if prefs.is_object() || prefs.is_array() { &prefs } else { &empty };
+    let raw = match prefs.get("customerPrivacy") {
+        None => {
+            let legacy = prefs.get("privacy").and_then(|p| p.get("message")).and_then(Value::as_str).unwrap_or("");
+            json!({ "bannerMessage": legacy })
+        }
+        Some(Value::Null) => json!({}),
+        Some(v) => v.clone(),
+    };
+    match super::zparse::safe_parse(zprog!("customer_privacy"), &raw) {
+        Ok(Some(v)) => Ok(v),
+        Ok(None) => Ok(crate::konst!("default_customer_privacy").clone()),
+        Err(w) => Err(back(format!("privacy settings: {w}"))),
+    }
+}
+
+async fn write_privacy(ctx: &Ctx<'_>, next: &Value) -> R<()> {
+    let patch = json!({ "customerPrivacy": next });
+    exec_c(
+        ctx,
+        r#"update "store" set "preferences" = coalesce("store"."preferences", '{}'::jsonb) || $1::jsonb where "store"."id" = $2"#,
+        &[&patch, &ctx.scope.member.store_id],
+    )
+    .await
+    .map(|_| ())
+}
+
+fn privacy_value(cur: &Value, message: Value, version: Value, regions: Value, days: Value) -> Value {
+    let _ = cur;
+    json!({ "bannerMessage": message, "bannerVersion": version, "bannerRegions": regions, "requestDueDays": days })
+}
+
+/// `customerPrivacy.saveSettings`: banner text, request window, banner regions.
+pub async fn privacy_save_settings(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_privacy_save_settings"), &i)?;
+    let current = privacy_settings(ctx).await?;
+    let regions = input.get("bannerRegions").filter(|r| !r.is_null()).cloned().unwrap_or_else(|| current["bannerRegions"].clone());
+    let next = privacy_value(&current, input["bannerMessage"].clone(), current["bannerVersion"].clone(), regions, input["requestDueDays"].clone());
+    write_privacy(ctx, &next).await?;
+    let detail = json!({
+        "requestDueDays": next["requestDueDays"],
+        "bannerRegions": next["bannerRegions"],
+        "bannerMessageChanged": next["bannerMessage"] != current["bannerMessage"],
+    });
+    super::kit_writes_f::privacy_event(ctx, None, None, "settings.saved", detail, now()).await?;
+    let out = V::J(next);
+    record_change(ctx, "customerPrivacy.saveSettings", &i, &out).await;
+    Ok(out)
+}
+
+/// `customerPrivacy.askConsentAgain`: the banner version moves on, so everyone is asked again.
+pub async fn privacy_ask_again(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let current = privacy_settings(ctx).await?;
+    let version = current["bannerVersion"].as_i64().ok_or_else(|| back("banner version"))? + 1;
+    let next = privacy_value(&current, current["bannerMessage"].clone(), json!(version), current["bannerRegions"].clone(), current["requestDueDays"].clone());
+    write_privacy(ctx, &next).await?;
+    super::kit_writes_f::privacy_event(ctx, None, None, "settings.saved", json!({ "bannerVersion": version }), now()).await?;
+    let out = V::J(next);
+    record_change(ctx, "customerPrivacy.askConsentAgain", &i, &out).await;
+    Ok(out)
 }

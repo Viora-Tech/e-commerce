@@ -333,8 +333,8 @@ fn to_paise(amount_minor: i64, currency: &str, fx: &str) -> R<i64> {
     Ok(div_round(i128::from(amount_minor) * micro * 100, den) as i64)
 }
 
-struct Group {
-    order_ids: Vec<Uuid>,
+pub(super) struct Group {
+    pub(super) order_ids: Vec<Uuid>,
 }
 
 /// `lockCostingGroup` for one order; an order on an inbound shipment hands back.
@@ -351,7 +351,7 @@ async fn lock_group(ctx: &Ctx<'_>, po: &Uuid) -> R<Group> {
 
 /// `recost` with no charges in the group (a charge hands back): each line's landed unit cost is
 /// its goods cost per unit. Answers line id → landed unit paise.
-async fn recost(ctx: &Ctx<'_>, g: &Group) -> R<Vec<(Uuid, i64)>> {
+pub(super) async fn recost(ctx: &Ctx<'_>, g: &Group) -> R<Vec<(Uuid, i64)>> {
     if g.order_ids.is_empty() {
         return Ok(vec![]);
     }
