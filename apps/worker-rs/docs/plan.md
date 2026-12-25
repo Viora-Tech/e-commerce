@@ -88,8 +88,11 @@ rollouts-tick, return / claim / refund / shipping-update / COD-confirm order mes
    back-in-stock consumers in Rust: a `queue:<name>` entry, TS starting that Worker paused, Rust
    starting it with `fair::queue_limits` (about a day with an e2e test). Only when the owner asks.
 2. Done 25 Dec: automations-tick (the tick, run start with plan metering and owner alerts,
-   Growth's sweeps) and seo-weekly-email. Left in the engine: the step and trigger queues
-   (`runStepJob`, `runTriggerJob`), which run on TS.
+   Growth's sweeps) and seo-weekly-email. Done 25 Dec (later): the trigger and step queues as
+   Rust queue workers (`automations-trigger`, `automations-step`, off). Left in TS on purpose:
+   the actions that send or call out (email, WhatsApp, HTTP), order hold / fulfil / cancel,
+   collections, metafields and app actions, approvals and Growth runs; Rust hands those runs to
+   TS through the render step. Porting a further action = one arm in `step.rs` + a parity run.
 3. Done 25 Dec: apps' email extras (Affiliates invite, GST invoices links and PDFs) through the
    render step's `emailExtras`. Parity runs bun with `--no-env-file` (`RENDER_ARGS` for the
    render step) so the repo's .env never reaches a test.

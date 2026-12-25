@@ -362,6 +362,82 @@ async function whatsappSyncCase() {
   })
 }
 
+
+/**
+ * The automation trigger and step queues' processors as apps/worker/src/automations.ts builds them
+ * (built-in actions with Redis caps, installed apps' actions, Growth's exits), one job per WRS_CASE
+ * entry in turn; Date frozen at WRS_NOW first, as worker-rs and its render step read it.
+ */
+async function automationJobs(kind: 'step' | 'trigger') {
+  const frozen = Date.parse(process.env.WRS_NOW ?? '')
+  if (Number.isNaN(frozen)) throw new Error('WRS_NOW needed')
+  const RealDate = Date
+  class FrozenDate extends RealDate {
+    constructor(...args: unknown[]) {
+      if (args.length === 0) super(frozen)
+      else super(...(args as [string]))
+    }
+    static override now() {
+      return frozen
+    }
+  }
+  globalThis.Date = FrozenDate as DateConstructor
+  const require = createRequire(join(import.meta.dir, '../../../../packages/queue/package.json'))
+  const { Queue } = require('bullmq') as typeof import('bullmq')
+  const IORedis = require('ioredis') as typeof import('ioredis').default
+  const prefix = process.env.BULL_PREFIX ?? ''
+  if (!prefix.startsWith('wrs')) throw new Error('test prefix only')
+  const connection = new IORedis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379', { maxRetriesPerRequest: null })
+  const steps = new Queue('{automations}-step', { connection, prefix })
+  const server = await import('../../../../packages/core/src/automations/server.ts')
+  const { growthExitCheck } = await import('../../../../packages/core/src/marketing/growth-engine.ts')
+  const { storeAppContext } = await import('../../../../packages/core/src/plugins/events.ts')
+  const { createRedisRateLimitStore } = await import('../../../../packages/core/src/rate-limit/redis-store.ts')
+  const { createRedisConcurrencyStore } = await import('../../../../packages/core/src/rate-limit/concurrency.ts')
+  const { getRegistries } = await import('../../../../packages/core/src/plugins/registries.ts')
+  const { appDeps } = await import('../../../worker/src/app-events.ts')
+  const settingsSecret = process.env.SETTINGS_SECRET ?? ''
+  const storefrontUrl = process.env.STOREFRONT_URL ?? ''
+  server.registerBuiltinActions({
+    settingsSecret,
+    storefrontUrl,
+    rateLimit: createRedisRateLimitStore(connection as never),
+    concurrency: createRedisConcurrencyStore(connection as never),
+  })
+  const apps = appDeps(db as never, { settingsSecret, storefrontUrl })
+  const deps = {
+    evaluate: server.evaluateRules,
+    loadSubject: server.loadSubjectData,
+    resolveAction: server.actionResolver({
+      plugins: getRegistries().plugins,
+      pluginContext: (storeId: string, pluginId: string) => storeAppContext(apps, storeId, `automation:${pluginId}`),
+    }),
+    exitCheck: growthExitCheck,
+    log: (m: string) => console.error(m),
+  }
+  const opts = { settingsSecret, storefrontUrl, adminUrl: process.env.ADMIN_URL ?? '' }
+  const out: unknown[] = []
+  for (const job of JSON.parse(process.env.WRS_CASE ?? '[]') as { storeId: string; runId: string; outboxId: string }[]) {
+    try {
+      if (kind === 'step') {
+        const r = await server.runStepJob(db as never, job, deps as never, steps as never)
+        out.push({ nodes: r.nodes, parked: r.parked?.status ?? 'done' })
+      } else {
+        const alert =
+          (await server.deliverOwnerAlertRow(db as never, job, opts as never)) ||
+          (await server.deliverGatewayAlertRow(db as never, job, opts as never)) ||
+          (await server.deliverContractAlertRow(db as never, job, opts as never))
+        out.push(alert ? { alert: true } : await server.runTriggerJob(db as never, job, steps as never))
+      }
+    } catch (err) {
+      out.push({ error: err instanceof Error ? err.message : String(err) })
+    }
+  }
+  await steps.close()
+  connection.disconnect()
+  return out
+}
+
 const sweeps: Record<string, () => Promise<unknown>> = {
   'member-daily-summary': () => memberCase('daily'),
   'member-daily-summary:pm': () => memberCase('daily'),
@@ -404,6 +480,8 @@ const sweeps: Record<string, () => Promise<unknown>> = {
     connection.disconnect()
     return out
   },
+  'automations-step': () => automationJobs('step'),
+  'automations-trigger': () => automationJobs('trigger'),
   'whatsapp-app-sync': whatsappSyncCase,
   'whatsapp-app-sync:nosecret': whatsappSyncCase,
   'outbox-relay': async () => {

@@ -18,6 +18,8 @@ const RULE_OPERATORS: [&str; 20] = [
 /// The parsed definition, as far as the tick needs it.
 #[derive(Clone, Debug)]
 pub struct Definition {
+    /// The nodes by id as stored (zod's defaults are read where used).
+    pub nodes: Map<String, Json>,
     pub trigger_config: Map<String, Json>,
     pub start: Option<String>,
     pub dedupe_minutes: Option<i64>,
@@ -29,11 +31,11 @@ fn js_ws(c: char) -> bool {
         || ('\u{2000}'..='\u{200a}').contains(&c)
 }
 
-fn trim(s: &str) -> &str {
+pub(super) fn trim(s: &str) -> &str {
     s.trim_matches(js_ws)
 }
 
-fn len16(s: &str) -> usize {
+pub(super) fn len16(s: &str) -> usize {
     s.encode_utf16().count()
 }
 
@@ -71,7 +73,7 @@ fn int_in(v: &Json, min: f64, max: f64) -> bool {
 }
 
 /// `RuleSchema`.
-fn rule(v: &Json) -> bool {
+pub(super) fn rule(v: &Json) -> bool {
     let Some(o) = v.as_object() else { return false };
     let field = o.get("field").and_then(Json::as_str).map(trim);
     let field_ok = field.is_some_and(|f| (1..=120).contains(&len16(f)) && regex::Regex::new(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$").expect("field").is_match(f));
@@ -181,9 +183,11 @@ pub fn parse(raw: &Json) -> Option<Definition> {
     };
     let start = nullable_id(o, "start")?;
     let mut nodes: Vec<(String, Node)> = vec![];
+    let mut raw_nodes = Map::new();
     for (k, v) in o.get("nodes")?.as_object()? {
         let key = node_id(&Json::String(k.clone()))?;
         let n = node(v)?;
+        raw_nodes.insert(key.clone(), v.clone());
         match nodes.iter_mut().find(|(kk, _)| *kk == key) {
             Some(slot) => slot.1 = n,
             None => nodes.push((key, n)),
@@ -205,7 +209,7 @@ pub fn parse(raw: &Json) -> Option<Definition> {
     if !tree_ok(&start, &nodes) {
         return None;
     }
-    Some(Definition { trigger_config, start, dedupe_minutes: dedupe })
+    Some(Definition { nodes: raw_nodes, trigger_config, start, dedupe_minutes: dedupe })
 }
 
 /// `definitionIssues(def).length === 0`.

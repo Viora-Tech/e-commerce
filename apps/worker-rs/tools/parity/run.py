@@ -588,6 +588,8 @@ CASE_SQL = {
     "shipping-tracker": lambda: shipping_fixtures(),
     "seo-weekly-email": lambda: seo_fixtures(),
     "automations-tick": lambda: automation_fixtures(),
+    "automations-trigger": lambda: aq_fixtures(),
+    "automations-step": lambda: aq_fixtures(),
     # The day already kept (a second run or a holiday): nothing changes.
     "fx-rates:again": "insert into exchange_rate (id, base, quote, rate, as_of, source) values ('01940000-0000-7000-8000-000000000001', 'INR', 'USD', 0.01170000, '2026-12-24', 'ecb'), ('01940000-0000-7000-8000-000000000002', 'INR', 'JPY', 1.80000000, '2026-12-23', 'ecb');",
 }
@@ -2224,6 +2226,168 @@ def at_def(trigger, config=None, start="a", nodes=None, settings=None):
     return d
 
 
+AQ = {k: u("store-aq-" + k) for k in ("main",)}
+
+
+def pg_arr(items):
+    """A text[] literal."""
+    return "{" + ",".join(json.dumps(i) for i in items) + "}"
+
+
+def aq_fixtures():
+    """The automation trigger and step queues (one store, AQ main, Starter). Trigger side: order
+    placed (COD first order, card repeat, test order with and without includeTest, imported and
+    draft orders skipped), order paid inside a dedupe window, customer tags changed from a run at
+    the loop depth and from its own workflow, customer subscribed, a Growth product workflow
+    (unmetered), an off workflow, an owner alert row (emailed by TS) and a type no trigger takes.
+    Step side: a condition with both branches into tag and note actions, a customer tag through the
+    order, a wait, a due retry and a future wait, a missing subject, Find records + For each, a
+    hold handed to TS mid-run, a Growth run handed over whole, a step not filled in, a gone product
+    with onError continue, Continue only if stopping, an unreadable version, product tags."""
+    M = AQ["main"]
+    sql = [insert("store", [{"id": M, "slug": "wrs-aq-main", "name": "WRS Queues", "apps": {"installed": ["automations"]}}])]
+    sql.append(insert("store_plan", [{"id": u("aq-plan"), "store_id": M, "plan": "starter", "status": "active"}]))
+    C = {k: u("aq-cust-" + k) for k in ("first", "repeat", "loop1", "loop2", "plain")}
+    sql.append(insert("customer", [
+        {"id": C["first"], "store_id": M, "email": "first@wrs-aq.test", "name": "First Buyer", "tags": pg_arr(["new"]), "accepts_marketing": True, "default_address": {"stateCode": "dl"}, "created_at": mins(900), "updated_at": mins(900)},
+        {"id": C["repeat"], "store_id": M, "email": "repeat@wrs-aq.test", "name": "  Re Peat ", "tags": pg_arr([]), "created_at": mins(900), "updated_at": mins(900)},
+        {"id": C["loop1"], "store_id": M, "email": "l1@wrs-aq.test", "tags": pg_arr(["Loop"]), "created_at": mins(900), "updated_at": mins(900)},
+        {"id": C["loop2"], "store_id": M, "email": "l2@wrs-aq.test", "tags": pg_arr(["loop", "x"]), "created_at": mins(900), "updated_at": mins(900)},
+        {"id": C["plain"], "store_id": M, "email": "p@wrs-aq.test", "tags": pg_arr([]), "created_at": mins(900), "updated_at": mins(900)},
+    ]))
+    P = {k: u("aq-prod-" + k) for k in ("a",)}
+    sql.append(insert("product", [{"id": P["a"], "store_id": M, "title": "Pad", "handle": "aq-pad", "status": "active", "vendor": "Wooting", "tags": pg_arr(["sale"]), "created_at": mins(900), "updated_at": mins(900)}]))
+    sql.append(insert("variant", [{"id": u("aq-var-a"), "store_id": M, "product_id": P["a"], "title": "Default", "sku": "PAD-1", "price_paise": 99900}]))
+    O = {k: u("aq-ord-" + k) for k in ("cod", "card", "card-old", "test", "imported", "draft", "big", "small")}
+    n = iter(range(9101, 9200))
+    orders = []
+
+    def order(k, total, **kw):
+        orders.append({"id": O[k], "store_id": M, "number": next(n), "subtotal_paise": total, "total_paise": total, "placed_at": mins(30), "status": "open", "payment_status": "paid", **kw})
+    order("cod", 120000, customer_id=C["first"], payment_method="cod", payment_status="unpaid", email="first@wrs-aq.test")
+    order("card", 5000, customer_id=C["repeat"], payment_method="razorpay", email="repeat@wrs-aq.test")
+    order("card-old", 7000, customer_id=C["repeat"], payment_method="razorpay")
+    order("test", 100, is_test=True)
+    order("imported", 100, imported_from="shopify")
+    order("draft", 100, status="draft")
+    order("big", 100000, customer_id=C["first"], payment_method="cod", tags=pg_arr(["vip"]), email="big@wrs-aq.test")
+    order("small", 2000, customer_id=C["repeat"], payment_method="razorpay", discount_code="SAVE")
+    sql.append(insert("order", orders))
+    sql.append(insert("order_line", [
+        {"id": u("aq-ol-big"), "store_id": M, "order_id": O["big"], "variant_id": u("aq-var-a"), "title": "Pad", "quantity": 2, "unit_price_paise": 50000},
+        {"id": u("aq-ol-small"), "store_id": M, "order_id": O["small"], "variant_id": u("aq-var-a"), "title": "Gone item", "quantity": 1, "unit_price_paise": 2000},
+    ]))
+    wfs, vers, runs = [], [], []
+
+    def wf(k, trigger, definition, status="on", origin="automations"):
+        wid, vid = u("aq-wf-" + k), u("aq-ver-" + k)
+        wfs.append({"id": wid, "store_id": M, "name": k, "trigger_type": trigger, "status": status, "origin": origin, "published_version_id": vid, "updated_at": mins(600)})
+        vers.append({"id": vid, "store_id": M, "workflow_id": wid, "number": 1, "definition": definition})
+        return wid
+    tag_a = {"a": {"kind": "action", "id": "a", "action": "order.add_tags", "config": {"tags": ["x"]}, "next": None}}
+    for k, t in (("placed", "order.placed"), ("cod", "order.cod_placed"), ("first", "customer.first_order"), ("cust", "customer.tags_changed"), ("sub", "customer.subscribed")):
+        wf(k, t, at_def(t, nodes=tag_a))
+    wf("test", "order.placed", at_def("order.placed", {"includeTest": True}, nodes=tag_a))
+    wf("paid", "order.paid", at_def("order.paid", nodes=tag_a, settings={"dedupeMinutes": 60}))
+    wf("prod", "product.updated", at_def("product.updated", nodes=tag_a), origin="growth")
+    wf("off", "order.placed", at_def("order.placed", nodes=tag_a), status="off")
+    runs.append({"id": u("aq-run-paid-old"), "store_id": M, "workflow_id": u("aq-wf-paid"), "version_id": u("aq-ver-paid"), "trigger_type": "order.paid", "trigger_key": "old",
+                 "subject_type": "order", "subject_id": O["card"], "status": "completed", "next_at": mins(20), "started_at": mins(20)})
+    # The step side.
+    flow = {
+        "a": {"kind": "condition", "id": "a", "rules": {"join": "and", "rules": [{"field": "order.total", "op": "gte", "value": "50000"}, {"join": "or", "rules": [{"field": "order.line_items.sku", "op": "starts_with", "value": "pad"}, {"field": "order.discount_codes", "op": "includes", "value": ["save"]}]}]}, "next": "b", "otherwise": "c"},
+        "b": {"kind": "action", "id": "b", "action": "order.add_tags", "config": {"tags": [" VIP ", "{order.payment_method}", "big-{order.total}", "vip"]}, "next": "d"},
+        "c": {"kind": "action", "id": "c", "action": "order.add_note", "config": {"note": "Small order #{order.number} for {order.total} ({order.customer.first_name}, {order.line_items.product_title})"}, "next": None},
+        "d": {"kind": "action", "id": "d", "action": "customer.add_tags", "config": {"tags": ["Buyer", "{order.customer.state}"]}, "next": "e"},
+        "e": {"kind": "wait", "id": "e", "minutes": 60, "next": "f"},
+        "f": {"kind": "action", "id": "f", "action": "order.remove_tags", "config": {"tags": ["VIP", "missing"]}, "next": None},
+    }
+    w_flow = wf("flow", "order.placed", {"trigger": {"type": "order.placed"}, "start": "a", "nodes": flow})
+    loop = {
+        "a": {"kind": "find", "id": "a", "resource": "customer", "rules": {"join": "and", "rules": [{"field": "customer.tags", "op": "includes", "value": ["LOOP"]}]}, "limit": 5, "next": "b"},
+        "b": {"kind": "forEach", "id": "b", "source": "a", "body": "c", "next": "d"},
+        "c": {"kind": "action", "id": "c", "action": "customer.add_tags", "config": {"tags": ["Looped"]}, "next": None},
+        "d": {"kind": "find", "id": "d", "resource": "order", "rules": {"join": "and", "rules": []}, "limit": 2, "next": None},
+    }
+    w_loop = wf("loop", "schedule", {"trigger": {"type": "schedule", "config": {"every": "hour"}}, "start": "a", "nodes": loop})
+    w_hold = wf("hold", "order.placed", {"trigger": {"type": "order.placed"}, "start": "a", "nodes": {
+        "a": {"kind": "action", "id": "a", "action": "order.add_note", "config": {"note": "Before hold"}, "next": "b"},
+        "b": {"kind": "action", "id": "b", "action": "order.hold", "config": {"reason": "check {order.number}"}, "next": "c"},
+        "c": {"kind": "action", "id": "c", "action": "order.add_tags", "config": {"tags": ["after-hold"]}, "next": None}}})
+    w_growth = wf("growth", "order.cod_placed", {"trigger": {"type": "order.cod_placed"}, "start": "a", "nodes": tag_a}, origin="growth")
+    w_bad = wf("bad", "order.placed", {"trigger": {"type": "order.placed"}, "start": "a", "nodes": {"a": {"kind": "action", "id": "a", "action": "order.add_tags", "config": {"tags": []}, "next": None}}})
+    w_cont = wf("cont", "order.placed", {"trigger": {"type": "order.placed"}, "start": "a", "nodes": {
+        "a": {"kind": "action", "id": "a", "action": "product.add_tags", "config": {"tags": ["p"]}, "onError": "continue", "next": "b"},
+        "b": {"kind": "action", "id": "b", "action": "order.add_note", "config": {"note": "{trigger.event} {order.nope}"}, "next": None}}})
+    w_stop = wf("stop", "order.placed", {"trigger": {"type": "order.placed"}, "start": "a", "nodes": {
+        "a": {"kind": "condition", "id": "a", "rules": {"join": "and", "rules": [{"field": "order.is_cod", "op": "is_true"}]}, "next": None, "otherwise": None, "otherwiseStops": True}}})
+    w_prodtag = wf("prodtag", "product.updated", {"trigger": {"type": "product.updated"}, "start": "a", "nodes": {
+        "a": {"kind": "action", "id": "a", "action": "product.add_tags", "config": {"tags": ["{product.vendor}", "Sale", "{product.price}"]}, "next": "b"},
+        "b": {"kind": "action", "id": "b", "action": "product.remove_tags", "config": {"tags": ["SALE"]}, "next": None}}})
+    w_broken = wf("broken", "order.placed", {"trigger": {"type": "order.placed"}, "start": "zz", "nodes": {}})
+
+    def run(k, wid, wk, status="queued", cursor="a", subject_type="order", subject_id=None, next_at=None, metered=True, data=None, loop_=None, depth=0):
+        runs.append({"id": u("aq-run-" + k), "store_id": M, "workflow_id": wid, "version_id": u("aq-ver-" + wk), "trigger_type": [w["trigger_type"] for w in wfs if w["id"] == wid][0],
+                     "trigger_key": k, "subject_type": subject_type, "subject_id": subject_id, "status": status, "cursor": cursor, "next_at": next_at or mins(1),
+                     "metered": metered, "trigger_data": data or {"event": "order.placed"}, "started_at": mins(5), "depth": depth, **({"loop": loop_} if loop_ else {})})
+    run("big", w_flow, "flow", subject_id=O["big"], depth=1)
+    run("small", w_flow, "flow", subject_id=O["small"])
+    run("due-f", w_flow, "flow", status="waiting", cursor="f", subject_id=O["big"], next_at=mins(2))
+    run("future", w_flow, "flow", status="waiting", cursor="f", subject_id=O["big"], next_at=mins(-30))
+    run("gone", w_flow, "flow", subject_id=u("aq-ord-missing"))
+    run("loop", w_loop, "loop", subject_type="none", data={"event": "schedule"})
+    run("hold", w_hold, "hold", subject_id=O["small"])
+    run("growth", w_growth, "growth", subject_id=O["cod"], metered=False)
+    run("bad", w_bad, "bad", subject_id=O["small"])
+    run("cont", w_cont, "cont", subject_id=O["small"])
+    run("stop", w_stop, "stop", subject_id=O["small"])
+    run("prodtag", w_prodtag, "prodtag", subject_type="product", subject_id=P["a"], data={"event": "product.updated", "productId": P["a"]})
+    run("broken", w_broken, "broken", subject_id=O["small"])
+    run("done", w_flow, "flow", status="completed", subject_id=O["small"])
+    sql.append(insert("automation_workflow", wfs))
+    sql.append(insert("automation_version", vers))
+    sql.append(insert("automation_run", runs))
+    ob = []
+
+    def outbox(k, kind, payload):
+        ob.append({"id": u("aq-ob-" + k), "store_id": M, "type": kind, "payload": payload, "created_at": mins(3), "dispatched_at": mins(2)})
+    outbox("cod", "order.placed", {"orderId": O["cod"], "custom": {"x": 1}})
+    outbox("card", "order.placed", {"orderId": O["card"]})
+    outbox("test", "order.placed", {"orderId": O["test"]})
+    outbox("imported", "order.placed", {"orderId": O["imported"]})
+    outbox("draft", "order.placed", {"orderId": O["draft"]})
+    outbox("missing", "order.placed", {"orderId": u("aq-ord-missing")})
+    outbox("paid", "order.paid", {"orderId": O["card"]})
+    outbox("deep", "customer.tags_changed", {"customerId": C["plain"], "tagsAdded": ["a"], "automation": {"runId": u("aq-run-big"), "workflowId": u("aq-wf-flow"), "depth": 3}})
+    outbox("own", "customer.tags_changed", {"customerId": C["plain"], "tagsAdded": ["b"], "automation": {"runId": u("aq-run-big"), "workflowId": u("aq-wf-cust"), "depth": 1}})
+    outbox("cause", "customer.tags_changed", {"customerId": C["repeat"], "tagsAdded": ["c"], "automation": {"runId": u("aq-run-big"), "workflowId": u("aq-wf-flow"), "depth": 1}})
+    outbox("sub", "customer.subscribed", {"customerId": C["first"]})
+    outbox("prod", "product.updated", {"productId": P["a"]})
+    outbox("alert", "automation.owner_alert", {"ownerAlert": {"kind": "switched_off", "workflowId": u("aq-wf-off"), "problem": "test"}})
+    outbox("other", "order.updated", {"orderId": O["card"]})
+    outbox("app", "automation.app_trigger", {"appTrigger": {"trigger": "reviews/review.created", "key": "r1"}})
+    sql.append(insert("outbox_event", ob))
+    return ("set session_replication_role = replica;\n" + "\n".join(sql)
+            + "\nanalyze automation_workflow; analyze automation_run; analyze customer; analyze \"order\"; analyze order_line; analyze outbox_event;\nset session_replication_role = origin;\n")
+
+
+AQ_TRIGGER_JOBS = [{"storeId": AQ["main"], "outboxId": u("aq-ob-" + k)} for k in ("cod", "card", "test", "imported", "draft", "missing", "paid", "deep", "own", "cause", "sub", "prod", "alert", "other", "app")]
+AQ_STEP_JOBS = [{"storeId": AQ["main"], "runId": u("aq-run-" + k)} for k in ("big", "small", "due-f", "future", "gone", "loop", "hold", "growth", "bad", "cont", "stop", "prodtag", "broken", "done")]
+AQ_TABLES = [
+    ("automation_run", "select workflow_id, trigger_key, subject_type, subject_id, status, cursor, loop, next_at, depth, caused_by_run_id, is_test, metered, trigger_data, customer_id, order_id, email, stop_reason, error, started_at, finished_at from automation_run order by workflow_id, trigger_key"),
+    ("automation_run_record", "select r.workflow_id, r.trigger_key, x.record_type, x.record_id, x.role from automation_run_record x join automation_run r on r.id = x.run_id order by 1, 2, 3, 4"),
+    ("automation_step_run", "select r.trigger_key, s.node_id, s.iteration, s.kind, s.action_id, s.attempt, s.status, s.input, s.output, s.summary, s.error, s.retry_at, s.started_at, s.finished_at from automation_step_run s join automation_run r on r.id = s.run_id order by 1, 2, 3"),
+    ("automation_workflow", "select id, status, problem, updated_at from automation_workflow order by id"),
+    ("automation_usage", "select store_id, month, runs, warned_at_80, warned_at_100 from automation_usage order by 1, 2"),
+    ("order", "select id, tags from \"order\" order by id"),
+    ("order_note", "select order_id, body, author from order_note order by order_id, body"),
+    ("customer", "select id, tags, updated_at from customer order by id"),
+    ("product", "select id, tags, updated_at from product order by id"),
+    ("fulfillment_order", "select order_id, status, held_at from fulfillment_order order by 1"),
+    ("outbox_event", "select store_id, type, payload, dispatched_at from outbox_event order by store_id, type, payload::text"),
+]
+
+
 def automation_fixtures():
     """AT main (no plan yet: a Growth trial is made): schedules due (day, hour, week, a fresh one, a
     cycle in its steps, an already started key, one off), runs due (queued,
@@ -2396,7 +2560,7 @@ OUTGOING = {"indexnow", "emails-stopped", *DELIVER, *NOTIFY, *MEMBER_NOW, "inbox
 
 # Sweeps that add jobs: the queue whose jobs are compared (TS and Rust under their own prefix).
 OUTBOX_QUEUES = ["{notifications}-send", "{apps}-events", "{apps}-jobs", "{push}-send", "{push}-mobile", "{inbox}-whatsapp-send", "{domains}-route", "{automations}-trigger", "{pixels}-order", "{back-in-stock}-restock"]
-QUEUES = {"outbox-relay": OUTBOX_QUEUES, "cart-suggestions": "{ai}-bulk-write", "cart-suggestions:off": "{ai}-bulk-write", "media-video-backfill": "{media}-video", "search-console-sweep": "{apps}-jobs", "social-due-posts": "{apps}-jobs", "automations-tick": "{automations}-step"}
+QUEUES = {"outbox-relay": OUTBOX_QUEUES, "cart-suggestions": "{ai}-bulk-write", "cart-suggestions:off": "{ai}-bulk-write", "media-video-backfill": "{media}-video", "search-console-sweep": "{apps}-jobs", "social-due-posts": "{apps}-jobs", "automations-tick": "{automations}-step", "automations-trigger": "{automations}-step", "automations-step": "{automations}-step"}
 
 # Cart suggestions: runs and items get app-made uuidv7 ids, compared without them.
 CART_TABLES = [
@@ -2490,6 +2654,8 @@ TABLES = {
     ],
     "seo-weekly-email": SEO_TABLES,
     "automations-tick": AUTO_TABLES,
+    "automations-trigger": AQ_TABLES,
+    "automations-step": AQ_TABLES,
     "retention-prune": ["cart", "cart_line", "notification", "marketing_automation_run", "outbox_event", "payment_event", "shipment_webhook_event", "discovery_event"],
 }
 
@@ -2647,6 +2813,15 @@ def main():
         if sweep == "automations-tick":
             # TS's Date is frozen at WRS_NOW (ts-run.ts), Rust reads it as its clock.
             env["WRS_NOW"] = LIVE_NOW_ISO
+        env.pop("WRS_FREEZE_DATE", None)
+        if sweep in ("automations-trigger", "automations-step"):
+            # The same frozen clock on the TS side, in Rust, and in the render step Rust hands runs to.
+            env["WRS_NOW"] = LIVE_NOW_ISO
+            env["WRS_FREEZE_DATE"] = "1"
+            env["STOREFRONT_URL"] = "https://shop.wrs.test/"
+            kind = sweep.split("-")[1]
+            env["WRS_CASE"] = json.dumps(AQ_STEP_JOBS if kind == "step" else AQ_TRIGGER_JOBS)
+            rs_cmd = [exe, "automation-jobs", kind]
         if sweep.startswith("whatsapp-app-sync"):
             env["WRS_NOW"] = LIVE_NOW_ISO
             if not sweep.endswith(":nosecret"):
@@ -2703,7 +2878,7 @@ def main():
                     for line in psql(db, "copy (select id, store_id from ai_job where user_id = 'system') to stdout;").splitlines():
                         jid, sid = line.split("\t")
                         text_ = text_.replace(jid, f"run-of-{sid}")
-                if sweep == "automations-tick":
+                if sweep in ("automations-tick", "automations-trigger", "automations-step"):
                     # New runs get app-made uuidv7 ids: named by workflow and trigger key instead.
                     db = DBS["ts"] if prefix == "wrsts" else DBS["rs"]
                     for line in psql(db, "copy (select id, workflow_id, trigger_key from automation_run) to stdout;").splitlines():

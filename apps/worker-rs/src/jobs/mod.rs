@@ -67,7 +67,7 @@ pub fn names() -> Vec<&'static str> {
 /// `{system}-heartbeat` (the scheduler stays where TS puts it).
 /// `theme-convert`: consumes `{themes}-convert` (`jobs/theme_convert.rs`).
 pub fn queue_jobs() -> Vec<&'static str> {
-    vec!["heartbeat", "theme-convert"]
+    vec!["heartbeat", "theme-convert", "automations-trigger", "automations-step"]
 }
 
 pub async fn run(ctx: &Ctx, name: &str) -> anyhow::Result<Json> {

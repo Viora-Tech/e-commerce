@@ -203,7 +203,7 @@ pub async fn storefront_origin(tx: &Transaction<'_>, store: Uuid, fallback: &str
 
 // ---- the parcels view --------------------------------------------------------------------------
 
-fn state_name(code: &str) -> Option<&'static str> {
+pub(crate) fn state_name(code: &str) -> Option<&'static str> {
     Some(match code {
         "AN" => "Andaman and Nicobar Islands",
         "AP" => "Andhra Pradesh",

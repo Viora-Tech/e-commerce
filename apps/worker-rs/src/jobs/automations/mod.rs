@@ -4,10 +4,14 @@
 //! fresh `next_at`, and every due run's step job is queued on `{automations}-step`. Ported from
 //! packages/core/src/automations/engine/{jobs-run,tick,trigger,usage,owner-alerts,jobs}.ts,
 //! marketing/growth-engine.ts and the plan row of billing/service.ts (`ensureStorePlan`). The trigger
-//! and step queues stay on TS. Off by default (`RUST_WORKER_JOBS`).
+//! and step queues are `trigger.rs` and `step.rs` (queue jobs `automations-trigger` and
+//! `automations-step`). Off by default (`RUST_WORKER_JOBS`).
 
 mod definition;
 mod growth;
+pub mod step;
+mod subject;
+pub mod trigger;
 
 use super::member_alerts::{at, day_key, now_ms, IST_MS};
 use super::Ctx;
@@ -375,6 +379,23 @@ pub async fn run(ctx: &Ctx) -> anyhow::Result<Json> {
         }
     }
     Ok(json!({ "stores": stores.len(), "queued": queued, "expired": expired }))
+}
+
+pub const TRIGGER_QUEUE: &str = "{automations}-trigger";
+
+/// The Worker for `{automations}-trigger` or `{automations}-step` (`queue_jobs` names
+/// `automations-trigger`, `automations-step`): the TS worker's processor, per store fair
+/// (`QUEUE_LIMITS.automationsTrigger` / `automationsStep`).
+pub fn queue_processor(ctx: std::sync::Arc<Ctx>, render: std::sync::Arc<crate::render::Renderer>, step: bool) -> crate::bull::Processor {
+    use futures_util::FutureExt;
+    std::sync::Arc::new(move |job: crate::bull::Job| {
+        let (ctx, render) = (ctx.clone(), render.clone());
+        async move {
+            let out = if step { step::run_job(&ctx, &render, &job.data).await } else { trigger::run_job(&ctx, &render, &job.data).await };
+            out.map_err(|e| crate::bull::JobError::Fail(format!("{e:#}")))
+        }
+        .boxed()
+    })
 }
 
 #[cfg(test)]

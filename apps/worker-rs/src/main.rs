@@ -168,7 +168,7 @@ async fn main() -> anyhow::Result<()> {
             let opts = WorkerOpts { concurrency: 6, ..Default::default() };
             let heartbeat = allow.contains("heartbeat");
             let theme_convert = allow.contains("theme-convert");
-            let worker = Worker::new(&client, &prefix, SWEEPS_RS_QUEUE, opts, jobs::sweep_processor(ctx, allow)).await?;
+            let worker = Worker::new(&client, &prefix, SWEEPS_RS_QUEUE, opts, jobs::sweep_processor(ctx.clone(), allow.clone())).await?;
             let mut workers = vec![worker];
             if heartbeat {
                 // Like createHeartbeat: nothing to do, the finished job is the liveness signal.
@@ -180,7 +180,42 @@ async fn main() -> anyhow::Result<()> {
                 let opts = WorkerOpts { lock_duration: 120_000, ..Default::default() };
                 workers.push(Worker::new(&client, &prefix, jobs::theme_convert::THEME_CONVERT_QUEUE, opts, jobs::theme_convert::processor()).await?);
             }
+            // The automation trigger and step queues (apps/worker/src/automations.ts), fair per store.
+            if allow.contains("automations-trigger") || allow.contains("automations-step") {
+                let render = Arc::new(render::Renderer::default());
+                let mut conn = ctx.redis.clone();
+                bull::scripts::set_queue_meta(&mut conn, &bull::Keys::new(&prefix, jobs::automations::STEP_QUEUE)).await?;
+                for (name, queue, limits, step) in [
+                    ("automations-trigger", jobs::automations::TRIGGER_QUEUE, "automationsTrigger", false),
+                    ("automations-step", jobs::automations::STEP_QUEUE, "automationsStep", true),
+                ] {
+                    if !allow.contains(name) {
+                        continue;
+                    }
+                    let (concurrency, per_store) = bull::fair::queue_limits(limits).unwrap_or((10, 4));
+                    let opts = WorkerOpts { concurrency, fair: Some(bull::fair::FairOpts::per_store(per_store)), ..Default::default() };
+                    workers.push(Worker::new(&client, &prefix, queue, opts, jobs::automations::queue_processor(ctx.clone(), render.clone(), step)).await?);
+                }
+            }
             serve_all(workers).await
+        }
+        "automation-jobs" => {
+            // The parity harness: worker-rs automation-jobs <trigger|step>, WRS_CASE = [job data, ...],
+            // each job run in turn as the queue worker would; prints the results.
+            let kind = args.get(2).map(String::as_str).unwrap_or("");
+            let jobs_in: Vec<Json> = serde_json::from_str(&env("WRS_CASE").unwrap_or_else(|| "[]".into()))?;
+            let ctx = jobs::Ctx::from_env().await?;
+            // A Node Queue writes its meta when made; the TS side's step Queue does.
+            let mut conn = ctx.redis.clone();
+            bull::scripts::set_queue_meta(&mut conn, &bull::Keys::new(&ctx.prefix, jobs::automations::STEP_QUEUE)).await?;
+            let render = render::Renderer::default();
+            let mut out = vec![];
+            for data in &jobs_in {
+                let r = if kind == "step" { jobs::automations::step::run_job(&ctx, &render, data).await } else { jobs::automations::trigger::run_job(&ctx, &render, data).await };
+                out.push(r.unwrap_or_else(|e| json!({ "error": format!("{e:#}") })));
+            }
+            println!("{}", serde_json::to_string(&out)?);
+            Ok(())
         }
         other => anyhow::bail!("unknown command {other}"),
     }

@@ -19,6 +19,11 @@
  *                                                    -> { id, ok, links, attachments } (installed apps' links and
  *     files for one order email: `appEmailExtras` of apps/worker, the Affiliates invite and the GST
  *     invoices links / PDFs; file contents base64). The apps load on the first such request.
+ *   { id, op: 'automationStep', storeId, runId }     -> { id, ok, nodes, parked } (`advanceRun` with the
+ *     engine deps apps/worker/src/automations.ts builds: the run walked on from the node it stands on;
+ *     parked = { status, nextAt (ms) | null } or null. worker-rs hands over what it does not run itself)
+ *   { id, op: 'automationAlert', storeId, outboxId } -> { id, ok, alert } (an owner, gateway or
+ *     contract alert row emailed, as the TS trigger worker does first)
  * An error answers { id, ok: false, error }. Reads DATABASE_URL (the store's look and designs).
  */
 import { createInterface } from 'node:readline'
@@ -32,13 +37,32 @@ import { designableTemplate } from '../../../packages/notifications/src/template
 import type { TemplateData, TemplateId } from '../../../packages/notifications/src/types.ts'
 import { buildPayload } from '../../../packages/notifications-whatsapp/src/whatsapp.ts'
 
+// The parity harness only (tools/parity, the automation cases): the clock stands at WRS_NOW, as
+// worker-rs and the TS side read it, so a run TS walks here writes the same times.
+if (process.env.WRS_FREEZE_DATE === '1' && process.env.WRS_NOW) {
+  const frozen = Date.parse(process.env.WRS_NOW)
+  const RealDate = Date
+  class FrozenDate extends RealDate {
+    constructor(...args: unknown[]) {
+      if (args.length === 0) super(frozen)
+      else super(...(args as [string]))
+    }
+    static override now() {
+      return frozen
+    }
+  }
+  globalThis.Date = FrozenDate as DateConstructor
+}
+
 const url = process.env.DATABASE_URL
 if (!url) throw new Error('render step: DATABASE_URL is required')
 const db = createDb(url, { max: 2 })
 
 type Request = {
   id: number
-  op: 'email' | 'whatsapp' | 'switchable' | 'returnsLink' | 'emailExtras' | 'appJob' | 'composeReport'
+  op: 'email' | 'whatsapp' | 'switchable' | 'returnsLink' | 'emailExtras' | 'appJob' | 'composeReport' | 'automationStep' | 'automationAlert'
+  runId?: string
+  outboxId?: string
   period?: unknown
   figures?: unknown
   adminUrl?: string
@@ -101,6 +125,73 @@ async function appJob(req: Request) {
   return { ok: true, ran }
 }
 
+/**
+ * The Automations engine as `createAutomationsWorker` (apps/worker/src/automations.ts) builds it:
+ * built-in actions with the HTTP action's caps in Redis, installed apps' actions, Growth's exits.
+ * Loaded on the first automation request only.
+ */
+let engine: Promise<{ deps: unknown; advanceRun: (...a: never[]) => Promise<unknown>; alerts: ((...a: never[]) => Promise<boolean>)[] }> | null = null
+
+function automationEngine() {
+  engine ??= (async () => {
+    const server = await import('../../../packages/core/src/automations/server.ts')
+    const { growthExitCheck } = await import('../../../packages/core/src/marketing/growth-engine.ts')
+    const { storeAppContext } = await import('../../../packages/core/src/plugins/events.ts')
+    const { createRedisRateLimitStore } = await import('../../../packages/core/src/rate-limit/redis-store.ts')
+    const { createRedisConcurrencyStore } = await import('../../../packages/core/src/rate-limit/concurrency.ts')
+    const { getRegistries } = await import('../../../packages/core/src/plugins/registries.ts')
+    const { appDeps } = await import('../../worker/src/app-events.ts')
+    const { createRequire } = await import('node:module')
+    const require = createRequire(new URL('../../../packages/queue/package.json', import.meta.url))
+    const IORedis = require('ioredis') as typeof import('ioredis').default
+    const connection = new IORedis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379', { maxRetriesPerRequest: null })
+    const settingsSecret = process.env.SETTINGS_SECRET ?? ''
+    const storefrontUrl = process.env.STOREFRONT_URL ?? ''
+    server.registerBuiltinActions({
+      settingsSecret,
+      storefrontUrl,
+      rateLimit: createRedisRateLimitStore(connection as never),
+      concurrency: createRedisConcurrencyStore(connection as never),
+    })
+    const apps = appDeps(db, { settingsSecret, storefrontUrl })
+    const deps = {
+      evaluate: server.evaluateRules,
+      loadSubject: server.loadSubjectData,
+      resolveAction: server.actionResolver({
+        plugins: getRegistries().plugins,
+        pluginContext: (storeId: string, pluginId: string) => storeAppContext(apps, storeId, `automation:${pluginId}`),
+      }),
+      exitCheck: growthExitCheck,
+      log: (m: string) => process.stderr.write(`${m}\n`),
+    }
+    const opts = { settingsSecret, storefrontUrl, adminUrl: process.env.ADMIN_URL ?? '' }
+    const alerts = [server.deliverOwnerAlertRow, server.deliverGatewayAlertRow, server.deliverContractAlertRow].map(
+      (f) => (job: never) => f(db, job, opts as never),
+    )
+    return { deps, advanceRun: server.advanceRun as never, alerts: alerts as never }
+  })()
+  return engine
+}
+
+async function automationStep(req: Request) {
+  if (!req.storeId || !req.runId) throw new Error('storeId and runId are required')
+  const e = await automationEngine()
+  const r = (await e.advanceRun(db as never, req.storeId as never, req.runId as never, e.deps as never)) as {
+    nodes: number
+    parked: { status: string; nextAt: Date | null } | null
+  }
+  const parked = r.parked ? { status: r.parked.status, nextAt: r.parked.nextAt ? r.parked.nextAt.getTime() : null } : null
+  return { ok: true, nodes: r.nodes, parked }
+}
+
+async function automationAlert(req: Request) {
+  if (!req.storeId || !req.outboxId) throw new Error('storeId and outboxId are required')
+  const e = await automationEngine()
+  const job = { storeId: req.storeId, outboxId: req.outboxId } as never
+  for (const deliver of e.alerts) if (await deliver(job)) return { ok: true, alert: true }
+  return { ok: true, alert: false }
+}
+
 async function composeReportOp(req: Request) {
   const { composeReport } = await import('../../../packages/core/src/member-account/report-compose.ts')
   return { ok: true, report: composeReport(req.period as never, req.figures as never, req.adminUrl ?? '') }
@@ -110,6 +201,8 @@ async function answer(req: Request): Promise<Record<string, unknown>> {
   if (req.op === 'composeReport') return composeReportOp(req)
   if (req.op === 'emailExtras') return emailExtras(req)
   if (req.op === 'appJob') return appJob(req)
+  if (req.op === 'automationStep') return automationStep(req)
+  if (req.op === 'automationAlert') return automationAlert(req)
   if (req.op === 'switchable') {
     return { ok: true, templates: MESSAGE_CATALOGUE.map((m) => m.id).filter((id) => messageSwitchable(id)) }
   }

@@ -67,7 +67,11 @@ impl Renderer {
         Ok(Running { stdin, _child: child })
     }
 
-    async fn call(&self, mut req: Json) -> anyhow::Result<Json> {
+    async fn call(&self, req: Json) -> anyhow::Result<Json> {
+        self.call_for(req, 30).await
+    }
+
+    async fn call_for(&self, mut req: Json, secs: u64) -> anyhow::Result<Json> {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         req["id"] = json!(id);
         let (tx, rx) = oneshot::channel();
@@ -87,7 +91,7 @@ impl Renderer {
             }
             r.stdin.flush().await?;
         }
-        let out = tokio::time::timeout(std::time::Duration::from_secs(30), rx).await.map_err(|_| anyhow::anyhow!("render step timed out"))??;
+        let out = tokio::time::timeout(std::time::Duration::from_secs(secs), rx).await.map_err(|_| anyhow::anyhow!("render step timed out"))??;
         if out.get("ok").and_then(Json::as_bool) != Some(true) {
             anyhow::bail!("render step: {}", out.get("error").and_then(Json::as_str).unwrap_or("failed"));
         }
@@ -99,6 +103,25 @@ impl Renderer {
         let out = self.call(json!({ "op": "email", "storeId": store, "template": template, "data": data })).await?;
         let s = |k: &str| out.get(k).and_then(Json::as_str).unwrap_or("").to_string();
         Ok(EmailBody { subject: s("subject"), html: s("html"), text: s("text") })
+    }
+
+    /// TS walks an automation run from the node it stands on (`advanceRun` with the worker's
+    /// engine deps): the nodes walked and where the run was parked (status, due time in ms).
+    /// Up to 60 nodes, each maybe an outside call, so it gets far longer than a render.
+    pub async fn automation_step(&self, store: &str, run: &str) -> anyhow::Result<(i64, Option<(String, Option<i64>)>)> {
+        let out = self.call_for(json!({ "op": "automationStep", "storeId": store, "runId": run }), 900).await?;
+        let nodes = out.get("nodes").and_then(Json::as_i64).unwrap_or(0);
+        let parked = out.get("parked").filter(|p| p.is_object()).map(|p| {
+            (p.get("status").and_then(Json::as_str).unwrap_or("").to_string(), p.get("nextAt").and_then(Json::as_i64))
+        });
+        Ok((nodes, parked))
+    }
+
+    /// An owner, gateway or contract alert row emailed as the TS trigger worker does; false when
+    /// the row is none of those.
+    pub async fn automation_alert(&self, store: &str, outbox: &str) -> anyhow::Result<bool> {
+        let out = self.call_for(json!({ "op": "automationAlert", "storeId": store, "outboxId": outbox }), 120).await?;
+        Ok(out.get("alert").and_then(Json::as_bool).unwrap_or(false))
     }
 
     /// The WhatsApp Graph payload for one template message.
