@@ -93,25 +93,17 @@ routes.
    `session.reauthenticated_at`. Access tokens and app sessions fall back; no Redis → the two
    rate-limited steps fall back.
 
-Rate limits: Better Auth's own limiter runs only in production with a believed client IP
-(`TRUSTED_PROXY=cloudflare`); Rust keeps it in Dragonfly (`ba/limit.rs`, fixed window per
-`ip|path`). The admin route's OTP-send and Google-start limits stay in the Next route (both
-endpoints fall back to TS anyway).
-
-## Env (api-rs)
-
-| Env | What |
-| --- | --- |
-| `ADMIN_URL` | Better Auth `baseURL`; unset → every `/api/auth/*` falls back. |
-| `AUTH_SECRET` | the admin's secret (already needed for `/api/rpc`). |
-| `AUTH_TRUSTED_ORIGINS` | extra exact origins, comma separated (dev: `http://localhost:3300`). |
-| `PASSKEY_RP_NAME` | `siteConfig.brand.name`; unset → register options fall back. |
-| `REVIEWER_LOGIN_EMAIL`, `REVIEWER_LOGIN_PASSWORD` | both, or the reviewer route falls back. |
-| `TRUSTED_PROXY`, `NODE_ENV`, `REDIS_URL` | rate limiter (see above); step-up limits need Redis. |
-| `SENDER_EMAIL_PROVIDER`, `SENDER_EMAIL_FALLBACK`, `PLATFORM_EMAIL_FROM`, `PLATFORM_EMAIL_NAME`, `SES_*`, `RESEND_API_KEY` | the platform sender (as TS); `dev` or unset → code sends fall back. `SES_ENDPOINT` / `RESEND_API_URL` override the hosts. |
-| `AUTH_MAIL_FAKE` | tests only (ignored in production): write each email to this file, send nothing. |
-| `MERCHANT_GOOGLE_CLIENT_ID`, `MERCHANT_GOOGLE_CLIENT_SECRET` | both, or Google falls back. |
-| `GOOGLE_TOKEN_URL` | tests only: the fake token endpoint. |
+Rate limits (`ba/limit.rs`, in Dragonfly, keyed on the path without a trailing slash):
+- the admin route's own limits, which wrap Better Auth in every environment: sending a sign-in
+  code 10 per IP and 5 per email per 10 minutes, "Continue with Google" 20 per IP per 10 minutes
+  (same keys and sliding window as core `checkRateLimit`, so the Next route and Rust share one
+  budget; with no believable IP the shared `unknown` bucket, like core `clientIp`);
+- Better Auth's own limiter in production with `TRUSTED_PROXY=cloudflare` (fixed window per
+  `ip|path`); a request without `cf-connecting-ip` uses one shared `no-trusted-ip` bucket instead
+  of skipping the limit.
+No Redis, or a Redis error, hands the request to TS: a limit is never silently off. A trailing
+slash is better-call's bare 404 (after the limiter), never the route. Fallback reasons never carry
+database or Redis error text (logged only).
 
 ## Parity
 
@@ -126,8 +118,9 @@ with the invitation email compared to TS's render). The DB snapshot masks random
 challenges, state values and new user ids and sorts after masking, so a random value in one
 case does not fail every later case. Compares status, body, empty body, Set-Cookie (decoded
 `session_data` included), headers (Location with random state masked) and the auth rows
-(account and `reauthenticated_at` included). `AUTH_REDIS_URL` gives api-rs Redis for the
-step-up send/verify-code cases; without it they hand back.
+(account and `reauthenticated_at` included). `AUTH_REDIS_URL` (its own database, e.g.
+`redis://127.0.0.1:6379/9`; the tool clears its limit keys there first) gives api-rs Redis for the
+rate limits and step-up; without it the code send, Google start and step-up code steps hand back.
 
 ```sh
 cd packages/api

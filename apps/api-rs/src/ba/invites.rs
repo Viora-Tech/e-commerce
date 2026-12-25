@@ -198,14 +198,14 @@ async fn accept(st: &AppState, headers: &HeaderMap, input: Value) -> R<Out> {
         Some(Value::String(s)) if (1..=200).contains(&s.encode_utf16().count()) && input.is_object() => s.clone(),
         _ => return Err(fb("input: id (TS gives the Zod error)")),
     };
-    let mut client = st.pool.get().await.map_err(|e| fb(format!("pool: {e}")))?;
+    let mut client = st.pool.get().await.map_err(|e| fb(store::internal("pool", e)))?;
     let now = Utc::now();
     let session = crate::auth::session(&client, headers, &st.secret, now).await?;
     if session.session_id.starts_with("mobile:") {
         return Err(fb("app session (TS)"));
     }
-    let tx = client.transaction().await.map_err(|e| fb(format!("db: {e}")))?;
-    let dbe = |e: tokio_postgres::Error| fb(format!("db: {e}"));
+    let tx = client.transaction().await.map_err(|e| fb(store::internal("db", e)))?;
+    let dbe = |e: tokio_postgres::Error| fb(store::internal("db", e));
     let inv_st = tx.prepare_cached("select organization_id, email, role, status, expires_at, inviter_id from invitation where id = $1").await.map_err(dbe)?;
     let Some(row) = tx.query_opt(&inv_st, &[&id]).await.map_err(dbe)? else {
         return Err(invitation_error("NOT_FOUND", 404, "missing", "This invitation does not exist".into()));

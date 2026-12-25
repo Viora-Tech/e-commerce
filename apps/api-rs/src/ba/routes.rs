@@ -11,8 +11,10 @@ use crate::AppState;
 
 // rust-api-ok: auth tables are platform-level (no store_id, no RLS), like the Drizzle adapter
 pub async fn route(st: &AppState, cfg: &Config, req: &Req) -> Out {
-    let path = req.path.trim_end_matches('/');
-    let path = if path.is_empty() { "/" } else { path };
+    // Limits and the route table use the path without a trailing slash; a trailing slash itself
+    // is better-call's 404 (`skipTrailingSlashes` off), answered after the limiter like TS.
+    let path = limit::normalised(&req.path);
+    let slash = path != req.path;
     // Only the routes below; every other path (and method) is TS's.
     let known = matches!(
         (&req.method, path),
@@ -40,7 +42,16 @@ pub async fn route(st: &AppState, cfg: &Config, req: &Req) -> Out {
     if path == "/sign-in/reviewer-password" && cfg.reviewer.is_none() {
         return fallback("reviewer sign-in off");
     }
-    if let Some(r) = limit::check(st, cfg, req).await {
+    match limit::check(st, cfg, req).await {
+        Ok(Some(r)) => return Out::Done(r),
+        Ok(None) => {}
+        Err(o) => return o,
+    }
+    if slash {
+        let mut r = Reply::new();
+        r.status = 404;
+        r.body = None;
+        r.bare = true;
         return Out::Done(r);
     }
     if req.method == Method::POST {
@@ -77,7 +88,7 @@ pub async fn route(st: &AppState, cfg: &Config, req: &Req) -> Out {
     }
     let db = match st.pool.get().await {
         Ok(c) => c,
-        Err(e) => return fallback(format!("pool: {e}")),
+        Err(e) => return fallback(store::internal("pool", e)),
     };
     let r = match path {
         "/get-session" => get_session(&db, cfg, req, secret).await,
@@ -785,7 +796,11 @@ async fn send_otp(db: &store::Db, _cfg: &Config, req: &Req) -> R {
 async fn take_challenge(db: &store::Db, cfg: &Config, req: &Req, secret: &str, ceremony: &str) -> Result<Result<Value, Reply>, Out> {
     let refused = || Reply::new().error(400, "CHALLENGE_NOT_FOUND", "Challenge not found");
     let Some(token) = cookies::get_signed(req, &cookies::name(cfg, cookies::PASSKEY), secret) else { return Ok(Err(refused())) };
-    let Some((value, _)) = store::consume_verification(db, &token).await.map_err(fb)? else { return Ok(Err(refused())) };
+    let Some((value, expires)) = store::consume_verification(db, &token).await.map_err(fb)? else { return Ok(Err(refused())) };
+    // `consumeVerificationValue` deletes an expired row and returns null.
+    if expires < chrono::Utc::now() {
+        return Ok(Err(refused()));
+    }
     let data: Value = serde_json::from_str(&value).unwrap_or(Value::Null);
     if data.get("type").and_then(|v| v.as_str()) != Some(ceremony) {
         return Ok(Err(refused()));
@@ -807,17 +822,18 @@ async fn passkey_verify_registration(db: &store::Db, cfg: &Config, req: &Req, se
         None | Some(Value::Bool(false)) => {}
         Some(_) => return Err(fallback("createSession handled in TS")),
     }
-    let parsed = match b.get("response").map(webauthn::parse_registration) {
-        Some(Ok(p)) => p,
-        Some(Err(why)) => return Err(fallback(format!("registration: {why}"))),
-        None => return Err(fallback("registration without a response")),
-    };
     let mut out = Reply::new();
+    // The session middleware runs before the body is looked at (and no stranger's CBOR is read).
     let Some(s) = need_session(db, cfg, req, &mut out, secret).await? else { return Ok(unauthorized(out)) };
     let fresh = s.created_at().map(|c| now_ms() - c < store::FRESH_AGE).unwrap_or(false);
     if !fresh {
         return Ok(out.error(403, "SESSION_NOT_FRESH", "Session is not fresh"));
     }
+    let parsed = match b.get("response").map(webauthn::parse_registration) {
+        Some(Ok(p)) => p,
+        Some(Err(why)) => return Err(fallback(format!("registration: {why}"))),
+        None => return Err(fallback("registration without a response")),
+    };
     let data = match take_challenge(db, cfg, req, secret, "registration").await? {
         Ok(d) => d,
         Err(refused) => {

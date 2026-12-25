@@ -60,7 +60,6 @@ pub const ALNUM: &[u8] = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0
 /// better-auth `generateRandomString` default alphabet: a-z, 0-9, A-Z, `-_`.
 pub const URLSAFE: &[u8] = b"abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-_";
 pub const LOWER_DIGITS: &[u8] = b"abcdefghijklmnopqrstuvwxyz0123456789";
-#[cfg(test)]
 pub const DIGITS: &[u8] = b"0123456789";
 
 /// `generateId(32)`: ids and session tokens.
@@ -74,8 +73,16 @@ pub fn random_bytes(n: usize) -> Vec<u8> {
     v
 }
 
+/// A database error: the detail goes to the log only; the fallback reason (a response header the
+/// caller may pass on) stays generic.
 pub fn db_err(e: impl std::fmt::Display) -> String {
-    format!("db: {e}")
+    internal("db", e)
+}
+
+/// Logs `e` and gives the generic reason `"<kind> error"`.
+pub fn internal(kind: &str, e: impl std::fmt::Display) -> String {
+    eprintln!("auth {kind} error: {e}");
+    format!("{kind} error")
 }
 
 const SESSION_COLS: &str = "s.id, s.expires_at, s.token, s.created_at, s.updated_at, s.ip_address, s.user_agent, s.user_id, s.active_organization_id";

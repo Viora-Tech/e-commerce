@@ -131,6 +131,19 @@ const inviteMail: { to: string; template: string; data: unknown }[] = []
 const authTs = mkAuth(appUrl(TS_DB))
 const authRsDb = mkAuth(appUrl(RS_DB))
 
+// api-rs keeps its rate limits in Redis. AUTH_REDIS_URL must name its own database (`/<n>`, not
+// 0); the limit keys this tool causes are cleared there first so a rerun starts at zero.
+const REDIS_URL = process.env.AUTH_REDIS_URL ?? ''
+const redisDb = /\/(\d+)$/.exec(REDIS_URL)?.[1]
+const redis = REDIS_URL && redisDb && redisDb !== '0' ? new Bun.RedisClient(REDIS_URL) : null
+if (REDIS_URL && !redis) throw new Error('AUTH_REDIS_URL must end in /<db> with db not 0')
+if (redis) {
+  for (const pattern of ['ratelimit:admin-otp-send:*', 'ratelimit:admin-social-sign-in:*', 'ratelimit:step-up-*', 'ba-ratelimit:*']) {
+    const keys = (await redis.send('KEYS', [pattern])) as string[]
+    if (keys.length) await redis.send('DEL', keys)
+  }
+}
+
 let rsProc: ReturnType<typeof Bun.spawn> | null = null
 if (!PROBE && process.env.API_RS_BIN) {
   rsProc = Bun.spawn([process.env.API_RS_BIN], {
@@ -144,7 +157,7 @@ if (!PROBE && process.env.API_RS_BIN) {
       REVIEWER_LOGIN_PASSWORD: REVIEWER.password,
       TRUSTED_PROXY: 'none',
       PASSKEY_RP_NAME: siteConfig.brand.name,
-      REDIS_URL: process.env.AUTH_REDIS_URL ?? '',
+      REDIS_URL: REDIS_URL,
       AUTH_MAIL_FAKE: MAIL_FILE,
       PLATFORM_EMAIL_NAME: siteConfig.brand.name,
       MERCHANT_GOOGLE_CLIENT_ID: GOOGLE.clientId,
@@ -443,6 +456,9 @@ const cases: Case[] = [
   { name: 'social: untrusted callback', req: { method: 'POST', path: '/sign-in/social', body: { provider: 'google', callbackURL: 'https://evil.example/x' } } },
   { name: 'social: protocol-relative callback', req: { method: 'POST', path: '/sign-in/social', body: { provider: 'google', callbackURL: '//evil.example' } } },
   { name: 'social: disableRedirect', req: { method: 'POST', path: '/sign-in/social', body: { provider: 'google', callbackURL: 'http://localhost:3300/x', disableRedirect: true } } },
+  // better-call answers 404 (no body) for a trailing slash; Rust must not serve the route.
+  { name: 'trailing slash: get-session', req: { method: 'GET', path: '/get-session/', cookie: sessCookie(tok('fresh')) } },
+  { name: 'trailing slash: send code', req: { method: 'POST', path: '/email-otp/send-verification-otp/', body: { email: 'owner@example.test', type: 'sign-in' } } },
   { name: 'callback: no state', req: { method: 'GET', path: '/callback/google?code=code-new' } },
   { name: 'callback: unknown state', req: { method: 'GET', path: '/callback/google?code=code-new&state=nope' } },
 ]
@@ -508,6 +524,13 @@ if (!PROBE) {
   const want = await renderEmail('login_code', { storeName: siteConfig.brand.name, customerName: '', totalLabel: '', lines: [], paymentMethodLabel: '', code })
   check('otp send: Rust email = TS render', !!mail && mail.template === 'login_code' && mail.subject === want.subject && mail.text === want.text && mail.html === want.html, mail ? '' : 'no email captured')
   check('otp send: no email for an unknown address on verification', !mails.some((m) => m.to === 'ghost@example.test'))
+  // No cf-connecting-ip (and TRUSTED_PROXY=none): the admin route's limit still counts, in the
+  // shared 'unknown' bucket, and per email; it is never switched off.
+  if (redis) {
+    const byIp = Number(await redis.send('ZCARD', ['ratelimit:admin-otp-send:ip:unknown']))
+    const byEmail = Number(await redis.send('ZCARD', ['ratelimit:admin-otp-send:email:owner@example.test']))
+    check('send code without cf-connecting-ip: counted per IP bucket and per email', byIp > 0 && byEmail > 0, byIp > 0 && byEmail > 0 ? '' : `ip ${byIp}, email ${byEmail}`)
+  }
 }
 
 // ---- passkeys: a software authenticator (made-up P-256 key) ----
@@ -576,6 +599,11 @@ await flow('passkey: sign in, challenge reused', async (call) => {
   const body = { response: assertion(challengeOf(opt), 4) }
   await call({ method: 'POST', path: '/passkey/verify-authentication', body, cookie: pkCookie(opt) })
   return call({ method: 'POST', path: '/passkey/verify-authentication', body: { response: assertion(challengeOf(opt), 5) }, cookie: pkCookie(opt) })
+})
+await flow('passkey: sign in, challenge expired', async (call) => {
+  const opt = await call({ method: 'GET', path: '/passkey/generate-authenticate-options' })
+  await both((sql) => sql`update verification set expires_at = now() - interval '1 minute' where value like '%"type":"authentication"%'`)
+  return call({ method: 'POST', path: '/passkey/verify-authentication', body: { response: assertion(challengeOf(opt), 6) }, cookie: pkCookie(opt) })
 })
 
 // ---- Google: start on each side, then the callback with the fake token server's code ----
@@ -837,6 +865,7 @@ if (!PROBE) {
 
 rsProc?.kill()
 fakeGoogle.stop(true)
+redis?.close()
 rmSync(MAIL_FILE, { force: true })
 await oTs.end()
 await oRs.end()

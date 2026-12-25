@@ -64,6 +64,11 @@ pub struct Config {
 
 static CONFIG: OnceLock<Option<Config>> = OnceLock::new();
 
+/// The session cookie's name for this admin (`__Secure-better-auth.session_token` on https).
+pub fn session_cookie_name() -> Option<String> {
+    config().map(|c| cookies::name(c, cookies::SESSION_TOKEN))
+}
+
 pub fn config() -> Option<&'static Config> {
     CONFIG
         .get_or_init(|| {
@@ -112,11 +117,13 @@ pub struct Reply {
     pub body: Option<Value>,
     pub cookies: Vec<String>,
     pub headers: Vec<(&'static str, String)>,
+    /// better-call's own router 404 (`new Response(null)`): no content-type.
+    pub bare: bool,
 }
 
 impl Reply {
     pub fn new() -> Self {
-        Reply { status: 200, body: Some(Value::Null), cookies: Vec::new(), headers: Vec::new() }
+        Reply { status: 200, body: Some(Value::Null), cookies: Vec::new(), headers: Vec::new(), bare: false }
     }
     pub fn json(mut self, v: Value) -> Self {
         self.body = Some(v);
@@ -224,7 +231,7 @@ async fn dispatch(
     headers: HeaderMap,
     body: Bytes,
 ) -> Out {
-    // Better Auth normalises nothing beyond a trailing slash; anything odd goes to TS.
+    // better-call 404s a trailing slash (routes.rs answers that); anything odder goes to TS.
     if path.contains("//") || path.contains("..") || path.contains('%') {
         return fallback("unusual path");
     }
@@ -260,6 +267,7 @@ fn parse_query(q: &str) -> Vec<(String, String)> {
 fn into_response(r: Reply) -> Response {
     // better-call labels every answer JSON, an empty body or a redirect too.
     let (bytes, ctype) = match &r.body {
+        None if r.bare => (Vec::new(), None),
         None => (Vec::new(), Some("application/json")),
         Some(v) => (serde_json::to_vec(v).unwrap_or_else(|_| b"null".to_vec()), Some("application/json")),
     };

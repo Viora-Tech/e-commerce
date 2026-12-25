@@ -22,7 +22,7 @@ const OTP_MAX_ATTEMPTS: i64 = 5;
 type R<T> = Result<T, Out>;
 
 fn fb(e: impl std::fmt::Display) -> Out {
-    Out::Fallback(format!("db: {e}"))
+    Out::Fallback(store::internal("db", e))
 }
 
 fn bad(msg: &str) -> Out {
@@ -51,7 +51,7 @@ async fn run(st: &AppState, name: &str, headers: &HeaderMap, input: Value) -> R<
         return Err(Out::Fallback("Bearer caller (TS)".into()));
     }
     let Some(cfg) = super::config() else { return Err(Out::Fallback("auth config missing".into())) };
-    let client = st.pool.get().await.map_err(|e| Out::Fallback(format!("pool: {e}")))?;
+    let client = st.pool.get().await.map_err(|e| Out::Fallback(store::internal("pool", e)))?;
     let now = Utc::now();
     let session = crate::auth::session(&client, headers, &st.secret, now).await?;
     if session.session_id.starts_with("mobile:") {
@@ -75,7 +75,7 @@ async fn run(st: &AppState, name: &str, headers: &HeaderMap, input: Value) -> R<
         "sendOtp" => {
             let Some(platform) = mail::platform() else { return Err(Out::Fallback("no platform email sender".into())) };
             limit(st, "step-up-otp-send", &session.user_id, 5, |m| format!("Too many codes. Try again in about {m} minute(s).")).await?;
-            let code = format!("{:06}", u32::from_be_bytes(store::random_bytes(4).try_into().unwrap_or([0; 4])) % 1_000_000);
+            let code = store::random_string(6, store::DIGITS);
             let identifier = format!("step-up-otp:{}", session.user_id);
             store::delete_verification(db, &identifier).await.map_err(Out::Fallback)?;
             insert_value(db, &identifier, &json!({ "hash": sha256_hex(&code), "attempts": 0 }).to_string(), now + Duration::minutes(10), now).await?;
@@ -232,38 +232,13 @@ async fn verify_otp(db: &store::Db, s: &crate::auth::Session, otp: &str, now: Da
 /// `checkRateLimit(redisStore, 'ratelimit:<scope>:<userId>', { limit, windowMs: 10 min })`: the
 /// same sliding window as `procs::heavy` (core `createRedisRateLimitStore`).
 async fn limit(st: &AppState, scope: &str, user_id: &str, max: i64, message: impl Fn(i64) -> String) -> R<()> {
-    use crate::redis::Reply;
     let rd = st.redis.as_ref().ok_or_else(|| Out::Fallback("no REDIS_URL (step-up limit)".into()))?;
-    let window = 10 * 60 * 1000i64;
-    let now = Utc::now().timestamp_millis();
     let key = format!("ratelimit:{scope}:{user_id}");
-    let member = format!("{now}-{}", store::random_string(6, store::LOWER_DIGITS));
-    let cmds = vec![
-        vec!["ZREMRANGEBYSCORE".into(), key.clone(), "0".into(), (now - window).to_string()],
-        vec!["ZADD".into(), key.clone(), now.to_string(), member],
-        vec!["ZRANGE".into(), key.clone(), "0".into(), "0".into(), "WITHSCORES".into()],
-        vec!["ZCARD".into(), key.clone()],
-        vec!["PEXPIRE".into(), key, window.to_string()],
-    ];
-    let r = rd.pipeline(&cmds).await.map_err(|e| Out::Fallback(format!("redis: {e}")))?;
-    if r.len() != 5 || r.iter().any(|x| matches!(x, Reply::Err(_))) {
-        return Err(Out::Fallback("redis: bad limit reply".into()));
+    match super::limit::sliding(rd, &key, max, 10 * 60 * 1000).await.map_err(|e| Out::Fallback(store::internal("step-up limit", e)))? {
+        None => Ok(()),
+        Some(retry_ms) => {
+            let secs = ((retry_ms + 999) / 1000).max(1);
+            Err(Out::Err(RpcError::new("TOO_MANY_REQUESTS", 429, message((secs + 59) / 60))))
+        }
     }
-    let count = match &r[3] {
-        Reply::Int(n) => *n,
-        _ => 1,
-    };
-    if count <= max {
-        return Ok(());
-    }
-    let oldest = match &r[2] {
-        Reply::Arr(Some(a)) if a.len() >= 2 => match &a[1] {
-            Reply::Str(Some(b)) => std::str::from_utf8(b).ok().and_then(|s| s.parse::<f64>().ok()).filter(|f| f.is_finite()).map(|f| f as i64).unwrap_or(now),
-            _ => now,
-        },
-        _ => now,
-    };
-    let retry_ms = (window - (now - oldest)).max(0);
-    let secs = ((retry_ms + 999) / 1000).max(1);
-    Err(Out::Err(RpcError::new("TOO_MANY_REQUESTS", 429, message((secs + 59) / 60))))
 }

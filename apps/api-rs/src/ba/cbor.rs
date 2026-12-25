@@ -106,7 +106,8 @@ fn item(data: &[u8], pos: &mut usize, depth: usize) -> Result<Cbor, String> {
         }
         4 => {
             let n = arg(data, pos, info)? as usize;
-            if n > data.len() {
+            // Each element takes at least one byte: more than what is left cannot be real.
+            if n > data.len().saturating_sub(*pos) {
                 return Err("cbor: array too long".into());
             }
             let mut v = Vec::with_capacity(n);
@@ -117,7 +118,8 @@ fn item(data: &[u8], pos: &mut usize, depth: usize) -> Result<Cbor, String> {
         }
         5 => {
             let n = arg(data, pos, info)? as usize;
-            if n > data.len() {
+            // Each entry takes at least two bytes.
+            if n > data.len().saturating_sub(*pos) / 2 {
                 return Err("cbor: map too long".into());
             }
             let mut v = Vec::with_capacity(n);

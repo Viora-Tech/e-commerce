@@ -103,8 +103,12 @@ pub async fn session(
     if let Some(token) = bearer(headers) {
         return mobile(db, &token, now).await;
     }
-    let raw = cookie(headers, "__Secure-better-auth.session_token")
-        .or_else(|| cookie(headers, "better-auth.session_token"));
+    // The one name Better Auth reads (`__Secure-` only on an https admin); without the auth
+    // config (no ADMIN_URL) either name.
+    let raw = match crate::ba::session_cookie_name() {
+        Some(name) => cookie(headers, &name),
+        None => cookie(headers, "__Secure-better-auth.session_token").or_else(|| cookie(headers, "better-auth.session_token")),
+    };
     let Some(raw) = raw else {
         return Err(RpcError::unauthorized("Sign in required").into());
     };

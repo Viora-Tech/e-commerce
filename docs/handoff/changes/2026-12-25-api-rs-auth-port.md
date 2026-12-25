@@ -43,6 +43,18 @@ Branch `rust-move`. Off: nothing forwards `/api/auth/*` to api-rs yet.
   RS copy, invite cases and the invite email compared to TS's render. Run on a debug build:
   97 same, 0 different, 6 handed back.
 
+## Security review fixes (26 Dec)
+
+- A trailing slash is better-call's bare 404 (it used to reach the route and skip the per-email
+  limit); limits key on the path without the slash.
+- `ba/limit.rs` now also enforces the admin route's limits (code send 10 per IP + 5 per email,
+  Google start 20 per IP, per 10 min; shared keys with the Next route); no IP → shared bucket;
+  no Redis or a Redis error → TS answers.
+- Expired passkey challenges are refused; CBOR lengths capped by the bytes left; the session is
+  checked before a registration body is parsed; the step-up code is uniform
+  (`random_string(6, digits)`); `auth.rs` reads only the `__Secure-` cookie on an https admin;
+  fallback reasons no longer carry database/Redis error text.
+
 ## Deliberate difference
 
 A valid cookie cache is used only if the session row still exists (one indexed read), so a
