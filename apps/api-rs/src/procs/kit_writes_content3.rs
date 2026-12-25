@@ -19,7 +19,7 @@ use sha2::Sha256;
 use uuid::Uuid;
 
 /// `parseTheme(raw)`: ThemeSchema, else `defaultTheme`.
-fn parse_theme(raw: &Value) -> R<Value> {
+pub(super) fn parse_theme(raw: &Value) -> R<Value> {
     match safe_parse(zprog!("theme_settings"), raw).map_err(back)? {
         Some(v) => Ok(v),
         None => Ok(konst!("default_theme").clone()),
@@ -27,7 +27,7 @@ fn parse_theme(raw: &Value) -> R<Value> {
 }
 
 /// JS `\s`.
-fn js_space(c: char) -> bool {
+pub(super) fn js_space(c: char) -> bool {
     matches!(c, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
 }
 
@@ -149,12 +149,12 @@ pub async fn notifications_reset_branding(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 const THEME_PACK_IDS: [&str; 2] = ["zero-drift", "blocks"];
 const NAME_MAX: usize = 50;
-const MAX_THEMES: i64 = 20;
+pub(super) const MAX_THEMES: i64 = 20;
 const PREVIEW_TTL_SECONDS: i64 = 60 * 60;
 const SECTIONS_LOOKED_AT: usize = 3;
 const MAX_COVERS: usize = 6;
 
-fn lib_err(code: &'static str, status: u16, msg: impl Into<String>) -> Out {
+pub(super) fn lib_err(code: &'static str, status: u16, msg: impl Into<String>) -> Out {
     Out::Err(RpcError::new(code, status, msg))
 }
 
@@ -276,18 +276,18 @@ fn preview_token(secret: &str, store_id: &Uuid, theme_id: &Uuid) -> String {
     format!("{exp}.{theme_id}.{sig}")
 }
 
-const THEME_COLS: &str = r#""id", "name", "role", "preset", "settings", "thumbnail_url", "updated_by", "created_at", "updated_at", "published_at""#;
+pub(super) const THEME_COLS: &str = r#""id", "name", "role", "preset", "settings", "thumbnail_url", "updated_by", "created_at", "updated_at", "published_at""#;
 
 /// What the card shows beside the row (`libraryFacts`).
-struct Facts {
-    imported: bool,
-    has_draft: bool,
-    section_count: Option<i64>,
-    store_packs: Vec<String>,
-    covers: Vec<String>,
+pub(super) struct Facts {
+    pub(super) imported: bool,
+    pub(super) has_draft: bool,
+    pub(super) section_count: Option<i64>,
+    pub(super) store_packs: Vec<String>,
+    pub(super) covers: Vec<String>,
 }
 
-async fn facts_of(ctx: &Ctx<'_>, theme_id: &Uuid) -> R<Facts> {
+pub(super) async fn facts_of(ctx: &Ctx<'_>, theme_id: &Uuid) -> R<Facts> {
     let imported = query_opt_c(ctx, r#"select 1 from "theme_import" where "theme_import"."theme_id" = $1"#, &[theme_id]).await?.is_some();
     let has_draft = query_opt_c(ctx, r#"select 1 from "theme_template" where ("theme_template"."theme_id" = $1 and "theme_template"."draft" is not null) limit 1"#, &[theme_id]).await?.is_some();
     let n: i64 = query_one_c(ctx, r#"select count(*) from "theme_file" where ("theme_file"."theme_id" = $1 and "theme_file"."path" like 'sections/%.liquid')"#, &[theme_id]).await?.get(0);
@@ -295,7 +295,7 @@ async fn facts_of(ctx: &Ctx<'_>, theme_id: &Uuid) -> R<Facts> {
 }
 
 /// `present(storeId, toRecord(row), facts)`.
-fn card(row: &tokio_postgres::Row, f: &Facts, secret: &str, store_id: &Uuid) -> R<V> {
+pub(super) fn card(row: &tokio_postgres::Row, f: &Facts, secret: &str, store_id: &Uuid) -> R<V> {
     let id: Uuid = row.get(0);
     let raw: Value = row.get::<_, Option<Value>>(4).unwrap_or(Value::Null);
     let role: String = row.get(2);
@@ -327,7 +327,7 @@ fn card(row: &tokio_postgres::Row, f: &Facts, secret: &str, store_id: &Uuid) -> 
 }
 
 /// `cleanName`: trimmed, runs of spaces as one, 1 to 50 characters (UTF-16 units).
-fn clean_name(name: &str) -> R<String> {
+pub(super) fn clean_name(name: &str) -> R<String> {
     let mut out = String::new();
     for word in name.split(js_space).filter(|w| !w.is_empty()) {
         if !out.is_empty() {
@@ -343,7 +343,7 @@ fn clean_name(name: &str) -> R<String> {
 }
 
 /// `savedBy(context)`: the member's name, else their email.
-fn saved_by(ctx: &Ctx<'_>) -> String {
+pub(super) fn saved_by(ctx: &Ctx<'_>) -> String {
     let n = ctx.session.name.trim_matches(js_space);
     if n.is_empty() {
         ctx.session.email.clone()
@@ -353,13 +353,13 @@ fn saved_by(ctx: &Ctx<'_>) -> String {
 }
 
 /// `mustGet`: the row, or 404 `No theme <id>` with the id as sent.
-async fn theme_row(ctx: &Ctx<'_>, p: &Value, id: &Uuid) -> R<tokio_postgres::Row> {
+pub(super) async fn theme_row(ctx: &Ctx<'_>, p: &Value, id: &Uuid) -> R<tokio_postgres::Row> {
     // rust-api-ok: THEME_COLS is a fixed column list
     let row = query_opt_c(ctx, &format!(r#"select {THEME_COLS} from "theme" where "theme"."id" = $1"#), &[id]).await?;
     row.ok_or_else(|| lib_err("NOT_FOUND", 404, format!("No theme {}", s_at(p, "id").unwrap_or_default())))
 }
 
-fn secret_of<'a>(ctx: &'a Ctx<'_>) -> R<&'a str> {
+pub(super) fn secret_of<'a>(ctx: &'a Ctx<'_>) -> R<&'a str> {
     ctx.keys.current.as_deref().ok_or_else(|| back("no SETTINGS_SECRET (preview token)"))
 }
 

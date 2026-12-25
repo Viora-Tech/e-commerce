@@ -699,6 +699,14 @@ Sweep `tools/parity_writes.ts` section `apps2` (35 cases, 4 expected hand-backs)
 124/124 match (answers 101/101, DB diff 124/124). Not covered by fixtures: an affiliate with
 commissions, a redeemed loyalty reward, used discounts (need orders), the 20-cart limit.
 
+## Writes, content round 4: theme library writes, Growth automations, setStatus (25 Dec)
+
+`kit_writes_content4.rs`; parity section `content4`. `themes.update`/`create`/`createBlank`/
+`createBlocks` (constants in consts/theme_create.json; no live theme or live Liquid sections hand
+back), `marketing.automations.create`/`update`/`setStatus`/`delete` on the legacy Growth runner
+(engine stores hand back), `marketing.emailTemplates.create` without MJML, `automations.setStatus`
+(turning a non-Growth workflow on from off hands back: plan room).
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up
