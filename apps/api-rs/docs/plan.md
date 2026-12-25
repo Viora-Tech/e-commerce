@@ -778,13 +778,6 @@ Left on TS in this area: `orders.saveDraft` and `orders.duplicateOrder` (draft p
 events applied like a scan), and `orders.fulfilAll`, `orders.addTracking`,
 `shipments.updateTracking` (each calls the courier through `trackNow`).
 
-## Writes, content round 6 (unswept): theme editor drafts, alternates, Growth recommendations (25 Dec)
-
-`kit_writes_content6.rs` (+ `rollouts.end` in content1); parity section `content6`, not swept yet.
-`themes.templates.saveDraft`, `themes.templates.create`, `themes.templates.commit` (nothing to
-save; with drafts hands back for the BullMQ screenshot job), `rollouts.end` (no applying),
-`marketing.recommendations` + `marketing.dismissRecommendation`, `marketing.automations.mode`.
-
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up
@@ -988,3 +981,13 @@ Simple writes about 0.5 day each; money writes weeks, in shadow first.
 ```
 docker exec main-postgres-1 sh -c "dropdb -U postgres --if-exists commerce_apirs && createdb -U postgres commerce_apirs && pg_dump -U postgres commerce | psql -q -U postgres -d commerce_apirs"
 ```
+
+## Merchant sign-in (`src/ba`, 25 Dec)
+
+Better Auth 1.7.14-compatible `/api/auth/*` in Rust, same tables and signed cookies, so TS and
+Rust sessions work on both sides. Answered: get-session, sign-out, sign-in/email-otp,
+organization/list, organization/set-active, passkey list/rename/delete, both passkey options
+steps, reviewer password sign-in. Still TS (501 fallback): sending the code by email, the
+WebAuthn verify steps, Google, invites and step-up. Details, order and env:
+[`auth-port.md`](auth-port.md); parity: `tools/auth_parity.ts`. State: written and
+`cargo check`ed, not yet built or swept.
