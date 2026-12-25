@@ -200,6 +200,17 @@ products; they run on the copy only).
   dates like "20 Dec 2026").
 - Any list read called with no input at all (TS answers 400; Rust hands it back).
 
+## TS reads logged as a change (TS bugs, stay on TS until fixed)
+
+TS's activity log treats these reads as changes, so every view writes a `store_activity` row.
+Rust cannot copy that and stay a read, so each one stays on TS until its issue is fixed.
+
+- `analytics.checkoutDropOff`: #1912.
+- `shipments.productRecharges`: #1914.
+- `metaobjects.variantMetafields` (the product page's variant extra fields, one call per
+  product): issue to file. The Rust port was written and matched every answer, but each call
+  through TS added a `store_activity` row ("Metaobjects: variant metafields").
+
 ## Next, in order
 
 1. Done: dashboard + Redis, `orders.get`, `orders.listPage`, `products.getPage`, inventory
