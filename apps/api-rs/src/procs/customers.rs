@@ -413,7 +413,7 @@ pub(super) fn normalise_mobile(raw: &str) -> Option<String> {
 }
 
 /// `suggestContactPhone` (core customers/contact-phone.ts), for a customer whose phone is empty.
-async fn suggest_phone(ctx: &Ctx<'_>, id: uuid::Uuid, default_address: Option<&serde_json::Value>, secret: &str) -> R<V> {
+pub(super) async fn suggest_phone(ctx: &Ctx<'_>, id: uuid::Uuid, default_address: Option<&serde_json::Value>, secret: &str) -> R<V> {
     let latest = ctx
         .tx
         .query_opt(

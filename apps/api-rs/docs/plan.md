@@ -362,6 +362,46 @@ only the namespaces written so far; `customerPrivacy` came out as its own area, 
 
 Sweep `tools/parity_writes.ts` sections `customers` and `orderedits`: see the handoff note.
 
+## Writes, group H: customer phones and settings (25 Dec)
+
+`src/procs/kit_writes_h.rs` (settings); phones in `kit_writes_f.rs`; guards in
+`kit_routes_writes.rs`. Shared hunks: `crypto::encrypt_secret` (TS `encryptSecret`, v2 format, a
+fresh 12-byte IV), `customers::suggest_phone` is `pub(super)`, and `writes::record_change_noted`
+(TS `context.activity.note` with its `diff`; `record_change` now calls it with no note).
+
+Ported (27 new paths, and phones on `customers.create`), none of them reads a payment key, a
+secret, staff or a domain, or calls anyone:
+- `customers.create` with an Indian mobile (stored encrypted with its blind index, the mobile
+  clash 409) and `customers.adoptContactPhone`.
+- `businessGst.createBusiness`, `updateBusiness`, `addRegistration`, `updateRegistration`,
+  `setDefault`, `cancelRegistration`, `linkLocation`, `setLocationSelling`, `reorderLocations`,
+  `setMaxParcels`, `setLocationPickup`, `setLocationLocalDelivery`, `setLocationStorePickup`
+  (`GstRegistrationError` as `{ code }` 404/400, `store.gstin` kept as the default's).
+- `markets.saveSettings`.
+- `shipping.zones.create` (makes the General profile first when there is none) and `update`
+  (rates synced, the before/after note).
+- `shipping.packages.create`, `update`, `duplicate`, `makeMain` (the notes TS writes).
+- `loyalty.rewards.save`, `loyalty.tiers.save`, `backInStock.settings.save`.
+- `affiliates.saveNote`, `clearReview`, `setRate`.
+
+Hand-backs kept on purpose: a phone abroad (libphonenumber), `customers.update` with a phone,
+refused GSTINs, PANs and rewards (Zod: TS answers), unknown locations where TS answers a 500
+(reorder, local delivery, store pickup), local delivery turned on with no PIN codes, non-ASCII
+package names on duplicate. Still on TS: `taxes.save` (invoice numbering), `checkoutSettings` and
+`customerAccounts` (registries), markets create/update/enable (courier zones from apps), shipping
+profiles, `store.updateNotifications`/`updateShipping` (secrets), delivery options, loyalty
+campaigns and earn rules, the Affiliates writes that make coupons.
+
+Zod programs: `in_bgst_add_registration` keeps the GSTIN as plain text (Rust checks it);
+`in_loyalty_reward_save` and `in_bgst_local_delivery` lost their top-level refines (Rust checks
+them). In `in_bis_settings_save`, `opt` around `def` was unwrapped: Zod 4 fills a `.partial()`
+field's default, but zparse's `opt` skips it (TS bug #1928). No other program has `opt` over
+`def` today; `tools/zod.ts` should emit `def` alone for that shape.
+
+Sweep `tools/parity_writes.ts`: the section `settings6` and phone cases in `customers`. Customer
+phones are compared decrypted, and saved packages' random ids are masked. Full sweep 516/516,
+answers 418/418, DB diff 516/516.
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up

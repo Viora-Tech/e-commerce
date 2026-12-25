@@ -61,6 +61,8 @@ mod kit_batch10;
 mod kit_batch11;
 mod kit_batch12;
 mod kit_batch13;
+mod kit_batch14;
+mod gst_document;
 mod landed_cost;
 mod analytics_query;
 pub mod zparse;
@@ -71,6 +73,7 @@ mod kit_writes_d;
 mod kit_writes_e;
 mod kit_writes_f;
 mod kit_writes_g;
+mod kit_writes_h;
 mod mo_values;
 pub mod kit_routes_writes;
 

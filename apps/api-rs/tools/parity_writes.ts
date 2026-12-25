@@ -12,11 +12,11 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
-import { createHmac, randomBytes, randomUUID } from 'node:crypto'
+import { createDecipheriv, createHash, createHmac, randomBytes, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
 const API_DIR = join(import.meta.dir, '../../../packages/api')
@@ -139,20 +139,42 @@ const runStart = Date.now() - 2000
 const ISO = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}(:?\d{2})?)$/
 const UUID7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const newId = (s: string) => UUID7.test(s) && Number.parseInt(s.replaceAll('-', '').slice(0, 12), 16) >= runStart
+// A customer phone is encrypted with a fresh IV on each copy: compare what it says.
+const phoneKey = createHash('sha256').update(process.env.SETTINGS_SECRET as string).digest()
+const plainOf = (blob: string): string | null => {
+  const p = blob.split('.')
+  if (p[0] !== 'v2' || p.length !== 5) return null
+  try {
+    const d = createDecipheriv('aes-256-gcm', phoneKey, Buffer.from(p[2] as string, 'base64url'))
+    d.setAuthTag(Buffer.from(p[3] as string, 'base64url'))
+    return Buffer.concat([d.update(Buffer.from(p[4] as string, 'base64url')), d.final()]).toString('utf8')
+  } catch {
+    return null
+  }
+}
 const mask = (v: unknown): unknown => {
   if (typeof v === 'string') {
     if (newId(v)) return '<newid>'
+    if (v.startsWith('v2.')) {
+      const plain = plainOf(v)
+      if (plain !== null) return `<enc:${plain}>`
+    }
     if (ISO.test(v) && Date.parse(v.replace(' ', 'T')) >= runStart) return '<new>'
     // A new id inside text (activity resource ids are plain; summaries are not).
     return v.replace(/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/gi, (m) => (newId(m) ? '<newid>' : m))
   }
   if (Array.isArray(v)) return v.map(mask)
-  if (v && typeof v === 'object')
+  if (v && typeof v === 'object') {
+    // A saved package's id is crypto.randomUUID() on each copy.
+    const o = v as Record<string, unknown>
+    if ('lengthCm' in o && typeof o.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4/.test(o.id)) v = { ...o, id: '<random>' }
+    if (typeof o.action === 'string' && o.action.startsWith('shipping.packages.') && typeof o.resource_id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4/.test(o.resource_id)) v = { ...o, resource_id: '<random>' }
     return Object.fromEntries(
       Object.entries(v as object)
         .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
         .map(([k, x]) => [k, mask(x)]),
     )
+  }
   return v
 }
 const SKIP = new Set(['session', 'verification', 'rate_limit'])
@@ -995,6 +1017,139 @@ if (want('orderedits')) {
   await write('customers.noteWhatsappChat: unknown', 'customers.noteWhatsappChat', { id: NOPE2, template: 'blank' })
   if (OH) await write('orders.noteWhatsappChat: order', 'orders.noteWhatsappChat', { kind: 'order', id: OH, template: 'shipping_update' })
   await write('orders.noteWhatsappChat: unknown checkout', 'orders.noteWhatsappChat', { kind: 'checkout', id: NOPE2, template: 'cart_recovery' })
+}
+
+// ---- round 6: customer phones, and group H (settings) ----
+// Phones are compared decrypted (the IV differs per copy, see `mask`); saved packages' random ids
+// are masked. Fixtures: two more locations (L2 in Maharashtra with an address, L3 bare), two
+// businesses and two GST numbers, a zone with two rates, two saved packages, a loyalty reward and
+// tier, an affiliate, and the Loyalty, Back in stock and Affiliates apps installed.
+if (want('customers')) {
+  await write('customers.adoptContactPhone', 'customers.adoptContactPhone', { id: fid('C1') })
+  await write('customers.adoptContactPhone: has one', 'customers.adoptContactPhone', { id: fid('C1') })
+  await write('customers.adoptContactPhone: none to take', 'customers.adoptContactPhone', { id: fid('C3') })
+  await write('customers.adoptContactPhone: unknown', 'customers.adoptContactPhone', { id: NOPE2 })
+  await write('customers.create: mobile', 'customers.create', { name: 'Phone Only', phone: ' 98765 43299 ' })
+  await write('customers.create: mobile + email', 'customers.create', { email: 'mob@parity.test', phone: '+91 91234 56780' })
+  await write('customers.create: mobile taken', 'customers.create', { phone: '9123456780' })
+  await write('customers.create: number abroad', 'customers.create', { phone: '+1 415 555 2671' }, 'fallback')
+}
+if (want('settings6')) {
+  const CH = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+  const gst = (p14: string) => {
+    let s = 0
+    for (let i = 0; i < 14; i++) {
+      const p = CH.indexOf(p14[i] as string) * (i % 2 === 0 ? 1 : 2)
+      s += Math.floor(p / 36) + (p % 36)
+    }
+    return p14 + CH[(36 - (s % 36)) % 36]
+  }
+  const G_MH = gst('27AAPFU0939F1Z')
+  const G_KA = gst('29AAPFU0939F1Z')
+  const G_DL = gst('07AAPFU0939F1Z')
+  const G_OTHER = gst('27BBBBB1234B1Z')
+  const box = (id: string, name: string, isDefault: boolean) => ({ id, name, kind: 'box', lengthCm: 20, widthCm: 15, heightCm: 10, weightGrams: 120, isDefault, costPaise: null })
+  await both(async (sql) => {
+    await sql`insert into location (id, store_id, name, state_code, line1, city, pincode, is_default, priority) values
+      (${fid('hL2')}, ${storeId}, 'Pune warehouse', 'MH', '5 Ware Rd', 'Pune', '411001', false, 1),
+      (${fid('hL3')}, ${storeId}, 'Pop-up', null, null, null, null, false, 2)`
+    await sql`insert into business (id, store_id, legal_name, pan, is_primary, created_at) values
+      (${fid('hBZ1')}, ${storeId}, 'Parity Traders', 'AAPFU0939F', true, ${past}),
+      (${fid('hBZ2')}, ${storeId}, 'Other Co', 'BBBBB1234B', false, ${past})`
+    await sql`insert into gst_registration (id, store_id, business_id, gstin, is_default, created_at) values
+      (${fid('hRA')}, ${storeId}, ${fid('hBZ1')}, ${G_MH}, true, ${past}),
+      (${fid('hRB')}, ${storeId}, ${fid('hBZ1')}, ${G_KA}, false, ${past})`
+    await sql`update store set gstin = ${G_MH}, shipping = coalesce(shipping, '{}'::jsonb) || ${sql.json({ boxPresets: [box('box-a', 'Small box', true), box('box-b', 'Big box', false)] })}::jsonb,
+      apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}', coalesce(apps->'installed', '[]'::jsonb) || '["loyalty","back-in-stock","affiliates"]'::jsonb)
+      where id = ${storeId}`
+    await sql`insert into shipping_zone (id, store_id, name, state_codes, position, created_at, updated_at) values (${fid('hZN1')}, ${storeId}, 'Parity south', ${['KA', 'TN']}, 9, ${past}, ${past})`
+    await sql`insert into shipping_rate (id, store_id, zone_id, name, price_paise, position, created_at, updated_at) values
+      (${fid('hRT1')}, ${storeId}, ${fid('hZN1')}, 'Standard', 4000, 0, ${past}, ${past}),
+      (${fid('hRT2')}, ${storeId}, ${fid('hZN1')}, 'Express', 9000, 1, ${past}, ${past})`
+    await sql`insert into loyalty_reward (id, store_id, type, title, points_cost, value, created_at, updated_at) values (${fid('hRW1')}, ${storeId}, 'amount_off', 'Rs 50 off', 500, 5000, ${past}, ${past})`
+    await sql`insert into loyalty_tier (id, store_id, name, threshold, created_at, updated_at) values (${fid('hTI1')}, ${storeId}, 'Silver', 1000, ${past}, ${past})`
+    await sql`insert into affiliate (id, store_id, code, name, review_reasons, created_at, updated_at) values (${fid('hAF1')}, ${storeId}, 'PARITYAFF', 'Aff One', '["vpn"]'::jsonb, ${past}, ${past})`
+  })
+  await fresh()
+  const DEFAULT_LOC = ((await oTs`select id from location where is_default limit 1`) as { id: string }[])[0]?.id as string
+  // Business and GST.
+  await write('businessGst.createBusiness', 'businessGst.createBusiness', { legalName: ' New Co ', tradeName: ' Newco ', pan: 'ccccc1234c' })
+  await write('businessGst.createBusiness: PAN taken', 'businessGst.createBusiness', { legalName: 'Dup', pan: 'AAPFU0939F' })
+  await write('businessGst.createBusiness: bad PAN', 'businessGst.createBusiness', { legalName: 'Bad', pan: '12' }, 'fallback')
+  await write('businessGst.updateBusiness', 'businessGst.updateBusiness', { id: fid('hBZ2'), legalName: 'Other Co Pvt', tradeName: '', pan: 'BBBBB1234B' })
+  await write('businessGst.updateBusiness: PAN locked', 'businessGst.updateBusiness', { id: fid('hBZ1'), legalName: 'Parity Traders', pan: 'DDDDD1234D' })
+  await write('businessGst.updateBusiness: PAN taken', 'businessGst.updateBusiness', { id: fid('hBZ2'), legalName: 'Other Co', pan: 'AAPFU0939F' })
+  await write('businessGst.updateBusiness: unknown', 'businessGst.updateBusiness', { id: NOPE2, legalName: 'X', pan: 'EEEEE1234E' })
+  await write('businessGst.addRegistration', 'businessGst.addRegistration', { gstin: G_DL.toLowerCase(), legalAddress: { line1: ' 1 CP ', pincode: '110001' }, invoicePrefix: 'dl1', effectiveFrom: '2024-04-01', email: 'gst@parity.test' })
+  await write('businessGst.addRegistration: taken', 'businessGst.addRegistration', { gstin: G_MH })
+  await write('businessGst.addRegistration: other PAN', 'businessGst.addRegistration', { gstin: G_OTHER, businessId: fid('hBZ1') })
+  await write('businessGst.addRegistration: unknown business', 'businessGst.addRegistration', { gstin: G_OTHER, businessId: NOPE2 })
+  await write('businessGst.addRegistration: typo', 'businessGst.addRegistration', { gstin: '27AAPFU0939F1ZA' }, 'fallback')
+  await write('businessGst.updateRegistration', 'businessGst.updateRegistration', { id: fid('hRB'), registrationType: 'composition', tradeName: ' KA branch ', phone: '080 1234' })
+  await write('businessGst.updateRegistration: unknown', 'businessGst.updateRegistration', { id: NOPE2 })
+  await write('businessGst.setDefault', 'businessGst.setDefault', { id: fid('hRB') })
+  await write('businessGst.setDefault: unknown', 'businessGst.setDefault', { id: NOPE2 })
+  await write('businessGst.linkLocation', 'businessGst.linkLocation', { locationId: fid('hL2'), gstRegistrationId: fid('hRA') })
+  await write('businessGst.linkLocation: other state', 'businessGst.linkLocation', { locationId: fid('hL2'), gstRegistrationId: fid('hRB') })
+  await write('businessGst.linkLocation: no state', 'businessGst.linkLocation', { locationId: fid('hL3'), gstRegistrationId: fid('hRB') })
+  await write('businessGst.linkLocation: unknown location', 'businessGst.linkLocation', { locationId: NOPE2, gstRegistrationId: null })
+  await write('businessGst.cancelRegistration: the default', 'businessGst.cancelRegistration', { id: fid('hRB') })
+  await write('businessGst.cancelRegistration: again', 'businessGst.cancelRegistration', { id: fid('hRB') })
+  await write('businessGst.cancelRegistration: unknown', 'businessGst.cancelRegistration', { id: NOPE2 })
+  await write('businessGst.setDefault: cancelled', 'businessGst.setDefault', { id: fid('hRB') })
+  await write('businessGst.linkLocation: cancelled', 'businessGst.linkLocation', { locationId: fid('hL3'), gstRegistrationId: fid('hRB') })
+  await write('businessGst.addRegistration: brought back', 'businessGst.addRegistration', { gstin: G_KA, makeDefault: true })
+  await write('businessGst.linkLocation: unlink', 'businessGst.linkLocation', { locationId: fid('hL2'), gstRegistrationId: null })
+  await write('businessGst.setLocationSelling', 'businessGst.setLocationSelling', { locationId: fid('hL2'), sells: false })
+  await write('businessGst.setLocationSelling: default', 'businessGst.setLocationSelling', { locationId: DEFAULT_LOC, sells: false })
+  await write('businessGst.setLocationSelling: unknown', 'businessGst.setLocationSelling', { locationId: NOPE2, sells: true })
+  await write('businessGst.reorderLocations', 'businessGst.reorderLocations', { locationIds: [fid('hL3'), DEFAULT_LOC, fid('hL2'), fid('hL3')] })
+  await write('businessGst.reorderLocations: unknown', 'businessGst.reorderLocations', { locationIds: [NOPE2] }, 'fallback')
+  await write('businessGst.setMaxParcels', 'businessGst.setMaxParcels', { maxParcels: 3 })
+  await write('businessGst.setLocationPickup', 'businessGst.setLocationPickup', { locationId: fid('hL2'), pickup: { pickupName: ' WH-1 ' } })
+  await write('businessGst.setLocationPickup: no address', 'businessGst.setLocationPickup', { locationId: fid('hL3'), pickup: { pickupName: 'X' } })
+  await write('businessGst.setLocationPickup: clear', 'businessGst.setLocationPickup', { locationId: fid('hL3'), pickup: null })
+  await write('businessGst.setLocationPickup: unknown', 'businessGst.setLocationPickup', { locationId: NOPE2, pickup: null })
+  await write('businessGst.setLocationLocalDelivery', 'businessGst.setLocationLocalDelivery', { locationId: fid('hL2'), localDelivery: { enabled: true, pincodes: ['411001', '411*', '411001'], pricePaise: 3000 } })
+  await write('businessGst.setLocationLocalDelivery: no PIN codes', 'businessGst.setLocationLocalDelivery', { locationId: fid('hL2'), localDelivery: { enabled: true } }, 'fallback')
+  await write('businessGst.setLocationLocalDelivery: off', 'businessGst.setLocationLocalDelivery', { locationId: fid('hL2'), localDelivery: null })
+  await write('businessGst.setLocationLocalDelivery: unknown', 'businessGst.setLocationLocalDelivery', { locationId: NOPE2, localDelivery: null }, 'fallback')
+  await write('businessGst.setLocationStorePickup', 'businessGst.setLocationStorePickup', { locationId: fid('hL2'), storePickup: { enabled: true, readyIn: ' 2 hours ' } })
+  await write('businessGst.setLocationStorePickup: unknown', 'businessGst.setLocationStorePickup', { locationId: NOPE2, storePickup: null }, 'fallback')
+  // Markets, zones, packages.
+  await write('markets.saveSettings', 'markets.saveSettings', { suggestMarket: false })
+  await write('markets.saveSettings: defaults', 'markets.saveSettings', {})
+  const rate = { name: ' Standard ', pricePaise: 5000 }
+  await write('shipping.zones.create', 'shipping.zones.create', { name: ' Parity west ', stateCodes: ['MH', 'GJ', 'MH'], pincodeRules: [{ pattern: '560*', mode: 'include' }], rates: [rate, { name: 'Heavy', condition: 'weight', minValue: 0, maxValue: 5000, pricePaise: 9000, freeAbovePaise: 200000 }] })
+  await write('shipping.zones.create: abroad', 'shipping.zones.create', { name: 'USA', countryCodes: ['US', 'US'], stateCodes: ['MH'], rates: [{ name: 'Courier', pricePaise: 100, courierAppId: 'shipglobal', handlingFeePaise: 500, minTransitDays: 3 }] })
+  await write('shipping.zones.update', 'shipping.zones.update', { id: fid('hZN1'), data: { name: 'Parity south 2', stateCodes: ['KA'], rates: [{ id: fid('hRT1'), name: 'Standard', pricePaise: 4500 }, { name: 'Same day', pricePaise: 15000 }] } })
+  await write('shipping.zones.update: unknown', 'shipping.zones.update', { id: NOPE2, data: { name: 'X', rates: [] } })
+  await write('shipping.packages.create', 'shipping.packages.create', { name: ' Mailer ', lengthCm: 30, widthCm: 20, heightCm: 5, weightGrams: 40 })
+  await write('shipping.packages.create: envelope, main', 'shipping.packages.create', { name: 'Envelope', kind: 'envelope', lengthCm: 30, widthCm: 20, heightCm: 9, weightGrams: 10, main: true, costPaise: 300 })
+  await write('shipping.packages.update', 'shipping.packages.update', { id: 'box-b', data: { name: 'Big box v2', lengthCm: 40, widthCm: 30, heightCm: 30, weightGrams: 400 } })
+  await write('shipping.packages.update: unknown', 'shipping.packages.update', { id: 'nope', data: { name: 'X', lengthCm: 1, widthCm: 1, heightCm: 1, weightGrams: 1 } })
+  await write('shipping.packages.duplicate', 'shipping.packages.duplicate', { id: 'box-a' })
+  await write('shipping.packages.duplicate: twice', 'shipping.packages.duplicate', { id: 'box-a' })
+  await write('shipping.packages.duplicate: unknown', 'shipping.packages.duplicate', { id: 'nope' })
+  await write('shipping.packages.makeMain', 'shipping.packages.makeMain', { id: 'box-b' })
+  await write('shipping.packages.makeMain: unknown', 'shipping.packages.makeMain', { id: 'nope' })
+  // Loyalty, Back in stock, Affiliates.
+  await write('loyalty.rewards.save: new', 'loyalty.rewards.save', { reward: { type: 'amount_off', title: ' Rs 100 off ', pointsCost: 1000, value: 10000 } })
+  await write('loyalty.rewards.save: update', 'loyalty.rewards.save', { id: fid('hRW1'), reward: { type: 'percent_off', title: '10% off', pointsCost: 800, value: 1000, codeDays: null } })
+  await write('loyalty.rewards.save: unknown', 'loyalty.rewards.save', { id: NOPE2, reward: { type: 'amount_off', title: 'X', pointsCost: 1, value: 1 } })
+  await write('loyalty.rewards.save: no amount', 'loyalty.rewards.save', { reward: { type: 'amount_off', title: 'Zero', pointsCost: 1 } }, 'fallback')
+  await write('loyalty.tiers.save: new', 'loyalty.tiers.save', { tier: { name: ' Gold ', threshold: 5000, perks: [' Free shipping '], colors: { background: '#111111', text: '#ffffff' } } })
+  await write('loyalty.tiers.save: update', 'loyalty.tiers.save', { id: fid('hTI1'), tier: { name: 'Silver+', threshold: 1500, multiplierBp: 12500 } })
+  await write('loyalty.tiers.save: unknown', 'loyalty.tiers.save', { id: NOPE2, tier: { name: 'X', threshold: 1 } })
+  await write('backInStock.settings.save', 'backInStock.settings.save', { emailEnabled: false, batchSize: 50 })
+  // TS fills every left-out field with its default (Zod 4 `.partial()` over `.default()`), so
+  // this save puts batchSize back to 200: ported as TS does it (bug filed).
+  await write('backInStock.settings.save: again', 'backInStock.settings.save', { title: 'Restock alerts' })
+  await write('affiliates.saveNote', 'affiliates.saveNote', { id: fid('hAF1'), note: 'Great creator' })
+  await write('affiliates.saveNote: unknown', 'affiliates.saveNote', { id: NOPE2, note: 'x' })
+  await write('affiliates.clearReview', 'affiliates.clearReview', { id: fid('hAF1') })
+  await write('affiliates.setRate: program rate', 'affiliates.setRate', { id: fid('hAF1'), rule: null })
+  await write('affiliates.setRate: unknown', 'affiliates.setRate', { id: NOPE2, rule: null })
 }
 
 // A last fingerprint of every table on both copies (anything the per-case diff could miss).

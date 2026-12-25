@@ -731,22 +731,61 @@ fn clean_tags(tags: &[Value]) -> R<Vec<String>> {
     Ok(out)
 }
 
-/// `customers.create` without a phone number (TS encrypts phones with a fresh IV: hands back).
-pub async fn customers_create(ctx: &Ctx<'_>, i: In) -> R<V> {
-    if i.raw().get("phone").is_some_and(|p| p.as_str().is_some_and(|s| !js_trim(s).is_empty())) {
-        return Err(back("a phone number (TS encrypts it)"));
+/// `normaliseContactPhone` after `lenientPhone` for an Indian mobile: the ten digits. Whatever
+/// libphonenumber makes of a number `normaliseMobile` already reads, its digits stay the same, so
+/// only a number abroad (or nothing readable) is TS's.
+fn admin_mobile(raw: &Value) -> R<Option<String>> {
+    let Some(text) = raw.as_str() else { return Ok(None) };
+    let t = js_trim(text);
+    if t.is_empty() {
+        return Ok(None);
     }
-    let input = parse_in(zprog!("in_customers_create"), &i)?;
+    if len16(t) > 30 {
+        return Err(back("phone: too long (TS answers)"));
+    }
+    super::customers::normalise_mobile(t).map(Some).ok_or_else(|| back("phone: not an Indian mobile (libphonenumber)"))
+}
+
+/// `customerWithPhone(ctx, mobile, secret, exceptId)` for a ten-digit mobile.
+pub(super) async fn customer_with_mobile(ctx: &Ctx<'_>, mobile: &str, secret: &str, except: Option<Uuid>) -> R<Option<Uuid>> {
+    let idx: Vec<String> = [mobile.to_string(), format!("91{mobile}")].iter().map(|f| crate::crypto::phone_blind_index(f, secret)).collect();
+    let plain = vec![mobile.to_string(), format!("91{mobile}"), format!("+91{mobile}"), format!("+91 {mobile}")];
+    let row = query_opt_c(
+        ctx,
+        r#"select "id" from "customer" where (($1::uuid is null or "customer"."id" <> $1) and ("customer"."phone_index" = any($2) or ("customer"."phone_index" is null and "customer"."phone" = any($3)))) limit 1"#,
+        &[&except, &idx, &plain],
+    )
+    .await?;
+    Ok(row.map(|r| r.get(0)))
+}
+
+/// `customers.create`. A phone is an Indian mobile here (one abroad needs libphonenumber: TS),
+/// stored encrypted with its blind index.
+pub async fn customers_create(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let mobile = match i.raw().get("phone") {
+        None | Some(Value::Null) => None,
+        Some(p) => admin_mobile(p)?,
+    };
+    let secret = match &mobile {
+        Some(_) => Some(ctx.keys.current.clone().ok_or_else(|| back("no SETTINGS_SECRET"))?),
+        None => None,
+    };
+    let mut raw = i.raw().clone();
+    if let (Some(m), Some(o)) = (&mobile, raw.as_object_mut()) {
+        // What `lenientPhone` hands on (the same digits), so the input program reads it.
+        o.insert("phone".into(), Value::String(format!("+91{m}")));
+    }
+    let input = parse_in(zprog!("in_customers_create"), &In::new(raw))?;
     let name = s_at(&input, "name").map(js_trim).filter(|s| !s.is_empty()).map(String::from);
     let raw_email = s_at(&input, "email").unwrap_or_default();
     if !raw_email.is_ascii() {
         return Err(back("non-ASCII email (JS lower-casing)"));
     }
     let email = Some(js_trim(raw_email).to_ascii_lowercase()).filter(|s| !s.is_empty());
-    let Some(email) = email else {
+    if email.is_none() && mobile.is_none() {
         return Err(back("no email and no phone (TS answers the field errors)"));
-    };
-    if !super::edits::zod_email(&email) {
+    }
+    if email.as_deref().is_some_and(|e| !super::edits::zod_email(e)) {
         return Err(back("email refused (TS answers the field errors)"));
     }
     let note = s_at(&input, "note").map(js_trim).filter(|s| !s.is_empty()).map(String::from);
@@ -758,19 +797,31 @@ pub async fn customers_create(ctx: &Ctx<'_>, i: In) -> R<V> {
             Some(parse_address(&a)?)
         }
     };
-    if let Some(r) = query_opt_c(ctx, r#"select "id" from "customer" where lower("customer"."email") = $1 limit 1"#, &[&email]).await? {
-        let existing: Uuid = r.get(0);
-        return Err(Out::Err(
-            RpcError::new("CONFLICT", 409, "A customer with this email already exists").with_data(json!({ "field": "email", "existingId": existing.to_string() })),
-        ));
+    if let Some(email) = &email {
+        if let Some(r) = query_opt_c(ctx, r#"select "id" from "customer" where lower("customer"."email") = $1 limit 1"#, &[email]).await? {
+            let existing: Uuid = r.get(0);
+            return Err(Out::Err(
+                RpcError::new("CONFLICT", 409, "A customer with this email already exists").with_data(json!({ "field": "email", "existingId": existing.to_string() })),
+            ));
+        }
+    }
+    if let (Some(m), Some(k)) = (&mobile, &secret) {
+        if let Some(existing) = customer_with_mobile(ctx, m, k, None).await? {
+            return Err(Out::Err(
+                RpcError::new("CONFLICT", 409, "A customer with this mobile number already exists").with_data(json!({ "field": "phone", "existingId": existing.to_string() })),
+            ));
+        }
     }
     let tags = clean_tags(input.get("tags").and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]))?;
-    let none: Option<String> = None;
+    let (cipher, index): (Option<String>, Option<String>) = match (&mobile, &secret) {
+        (Some(m), Some(k)) => (Some(crate::crypto::encrypt_secret(m, k)), Some(crate::crypto::phone_blind_index(m, k))),
+        _ => (None, None),
+    };
     let id: Uuid = query_one_c(
         ctx,
         // rust-api-ok: NEW_ID_SQL is a fixed fragment
-        &format!(r#"insert into "customer" ("id", "store_id", "email", "phone", "phone_index", "name", "note", "tags") values ({NEW_ID_SQL}, $1, $2, $3, $3, $4, $5, $6) returning "id""#),
-        &[&ctx.scope.member.store_id, &email, &none, &name, &note, &tags],
+        &format!(r#"insert into "customer" ("id", "store_id", "email", "phone", "phone_index", "name", "note", "tags") values ({NEW_ID_SQL}, $1, $2, $3, $4, $5, $6, $7) returning "id""#),
+        &[&ctx.scope.member.store_id, &email, &cipher, &index, &name, &note, &tags],
     )
     .await?
     .get(0);
@@ -786,5 +837,47 @@ pub async fn customers_create(ctx: &Ctx<'_>, i: In) -> R<V> {
     note_tags_changed(ctx, id, &[], &tags).await?;
     let out = V::obj().set("id", id.to_string()).build();
     record_change(ctx, "customers.create", &i, &out).await;
+    Ok(out)
+}
+
+/// `customers.adoptContactPhone` (`adoptContactPhone`): the mobile from the latest order or saved
+/// address becomes the contact phone, encrypted and unproven; consent stays as it is.
+pub async fn customers_adopt_phone(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_customers_adopt_phone"), &i)?;
+    let id = uid_at(&input, "id")?;
+    let secret = ctx.keys.current.clone().ok_or_else(|| back("no SETTINGS_SECRET"))?;
+    let Some(row) = query_opt_c(ctx, r#"select "phone", "default_address" from "customer" where "customer"."id" = $1"#, &[&id]).await? else {
+        return Err(not_found("Customer not found"));
+    };
+    let bad = |m: &str| Out::Err(RpcError::new("BAD_REQUEST", 400, m));
+    if crate::crypto::decrypt_phone(row.get(0), ctx.keys).map_err(back)?.is_some_and(|p| !p.is_empty()) {
+        return Err(bad("This customer already has a phone number"));
+    }
+    let default_address: Option<Value> = row.get(1);
+    let suggestion = super::customers::suggest_phone(ctx, id, default_address.as_ref(), &secret).await?;
+    let V::O(sf) = &suggestion else { return Err(bad("No mobile number on their orders or addresses")) };
+    let text = |k: &str| match super::field(sf, k) {
+        V::S(s) => Some(s.clone()),
+        _ => None,
+    };
+    let phone = text("phone").unwrap_or_default();
+    let source = text("source").unwrap_or_default();
+    if let Some(taken) = text("takenBy") {
+        return Err(Out::Err(
+            RpcError::new("CONFLICT", 409, "Another customer already has this mobile number").with_data(json!({ "field": "phone", "existingId": taken })),
+        ));
+    }
+    let cipher = crate::crypto::encrypt_secret(&phone, &secret);
+    let index = crate::crypto::phone_blind_index(&phone, &secret);
+    exec_c(
+        ctx,
+        r#"update "customer" set "phone" = $1, "phone_index" = $2, "phone_verified_at" = null, "updated_at" = $3 where "customer"."id" = $4"#,
+        &[&cipher, &index, &now(), &id],
+    )
+    .await?;
+    outbox(ctx, "customer.updated", json!({ "customerId": id.to_string() })).await?;
+    privacy_event(ctx, None, Some(id), "contact.phone_added", json!({ "field": "phone", "source": source }), now()).await?;
+    let out = V::obj().set("phone", phone).set("source", source).build();
+    record_change(ctx, "customers.adoptContactPhone", &i, &out).await;
     Ok(out)
 }

@@ -161,15 +161,59 @@ fn header(ctx: &Ctx<'_>, k: &str) -> Option<String> {
 /// `recordChange` for a call with no handler note: the scrubbed input as the change. Written in
 /// a savepoint; a failure never fails the change (TS reports it to Sentry; here it is logged).
 pub(super) async fn record_change(ctx: &Ctx<'_>, path: &str, input: &In, output: &V) {
+    record_change_noted(ctx, path, input, output, None).await
+}
+
+/// What a handler adds with `context.activity.note(...)`: the record's fields before and after
+/// (JSON as TS would `JSON.stringify` them), its name for the summary and its id.
+pub(super) struct Note {
+    pub before: Value,
+    pub after: Value,
+    pub label: Option<String>,
+    pub resource_id: Option<String>,
+}
+
+/// `diff(before, after)`: the keys whose values differ, each side scrubbed.
+fn note_diff(before: &Value, after: &Value) -> Value {
+    let empty = serde_json::Map::new();
+    let b = before.as_object().unwrap_or(&empty);
+    let a = after.as_object().unwrap_or(&empty);
+    let mut keys: Vec<&String> = b.keys().collect();
+    for k in a.keys() {
+        if !keys.contains(&k) {
+            keys.push(k);
+        }
+    }
+    let (mut bo, mut ao) = (serde_json::Map::new(), serde_json::Map::new());
+    for k in keys {
+        let (x, y) = (b.get(k), a.get(k));
+        if x == y {
+            continue;
+        }
+        bo.insert(k.clone(), x.cloned().unwrap_or(Value::Null));
+        ao.insert(k.clone(), y.cloned().unwrap_or(Value::Null));
+    }
+    json!({ "before": scrub_audit(&Value::Object(bo)), "after": scrub_audit(&Value::Object(ao)) })
+}
+
+/// `recordChange` with the handler's note.
+pub(super) async fn record_change_noted(ctx: &Ctx<'_>, path: &str, input: &In, output: &V, note: Option<Note>) {
     let raw = input.raw();
     let out_json = encode(output, &mut Vec::new(), &mut Vec::new());
-    let label = label_in(raw)
+    let label = note
+        .as_ref()
+        .and_then(|n| n.label.clone())
+        .or_else(|| label_in(raw))
         .or_else(|| raw.get("data").and_then(label_in))
         .or_else(|| label_in(&out_json));
     let shown = label.map(|l| clip(Some(&scrub_label(&l)), 120).unwrap_or_default());
     let summary = format!("{}{}", human_name(path), shown.map(|l| format!(" · {l}")).unwrap_or_default());
-    let resource_id = id_in(raw).or_else(|| id_in(&out_json));
-    let changes = if raw.is_null() { Value::Null } else { json!({ "input": scrub_audit(raw) }) };
+    let resource_id = note.as_ref().and_then(|n| n.resource_id.clone()).or_else(|| id_in(raw)).or_else(|| id_in(&out_json));
+    let changes = match &note {
+        Some(n) => note_diff(&n.before, &n.after),
+        None if raw.is_null() => Value::Null,
+        None => json!({ "input": scrub_audit(raw) }),
+    };
     let ip = header(ctx, "cf-connecting-ip")
         .or_else(|| header(ctx, "x-forwarded-for").and_then(|f| f.split(',').next().map(|s| s.trim().to_string())))
         .or_else(|| header(ctx, "x-real-ip"));

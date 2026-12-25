@@ -167,6 +167,17 @@ pub fn phone_blind_index(phone: &str, secret: &str) -> String {
     hex(&mac.finalize().into_bytes())
 }
 
+/// `encryptSecret(plain, secret)`: the `v2` blob under the current key, a fresh 12-byte IV.
+pub fn encrypt_secret(plain: &str, secret: &str) -> String {
+    use aes_gcm::aead::AeadCore;
+    let cipher = Aes256Gcm::new_from_slice(&derive_key(secret)).expect("32-byte key");
+    let nonce = Aes256Gcm::generate_nonce(&mut aes_gcm::aead::OsRng);
+    let out = cipher.encrypt(&nonce, plain.as_bytes()).expect("aes-gcm encrypt");
+    let (ct, tag) = out.split_at(out.len() - 16);
+    let e = |b: &[u8]| base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(b);
+    format!("v2.{}.{}.{}.{}", key_id(secret), e(&nonce), e(tag), e(ct))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -196,5 +207,7 @@ mod tests {
         assert_eq!(decrypt_phone(Some("v2.x".into()), &ring), Ok(None));
         assert_eq!(phone_digits("+91 98765-43210"), "919876543210");
         assert_eq!(key_id("x").len(), 8);
+        let ring1 = Keyring { current: Some("k".into()), previous: vec![] };
+        assert_eq!(decrypt_phone(Some(encrypt_secret("9876543210", "k")), &ring1), Ok(Some("9876543210".into())));
     }
 }
