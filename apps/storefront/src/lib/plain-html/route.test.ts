@@ -5,6 +5,7 @@ import {
   PLAIN_OPT_OUT_COOKIE,
   type PlainRouteInput,
   plainBlogHandle,
+  plainCollectionHandle,
   plainKind,
   plainPageHandle,
   plainPath,
@@ -42,12 +43,21 @@ describe('plainKind', () => {
     expect(plainBlogHandle('/pages/x')).toBeNull()
   })
 
+  it("draws a collection's listing", () => {
+    expect(plainKind('/collections/mice')).toBe('collection')
+    expect(plainKind('/collections/mice/')).toBe('collection')
+    expect(plainKind('/collections/mice.json')).toBeNull()
+    expect(plainKind('/collections')).toBeNull()
+    expect(plainCollectionHandle('/collections/glass%20pads')).toBe('glass%20pads')
+    expect(plainCollectionHandle('/blogs/x')).toBeNull()
+  })
+
   it('leaves everything else to the React pages', () => {
     for (const path of [
       '/products/x/y',
       '/products/x.json',
       '/products/x.js',
-      '/collections/mice',
+      '/collections/mice/products/x',
       '/cart',
       '/checkout',
       '/account',

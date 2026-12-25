@@ -8,7 +8,9 @@
  *   cd apps/storefront && bun --no-env-file ../storefront-rs/tools/page_parity/gen_own_sections.ts
  */
 import { readFileSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
+import { COLLECTION_ISLAND } from '../../../storefront/src/lib/plain-html/own/collection'
 
 const stylesDir = join(import.meta.dir, '../../../../packages/blocks/src/styles')
 
@@ -116,15 +118,62 @@ const UTIL = {
     '@layer utilities{.text-muted{color:var(--muted)}.text-muted\\!{color:var(--muted)!important}.flex{display:flex}.flex-wrap{flex-wrap:wrap}.gap-2{gap:.5rem}.rounded-\\[var\\(--radius-button\\)\\]{border-radius:var(--radius-button)}.border{border-style:solid;border-width:1px}.border-line{border-color:var(--line)}.px-3{padding-inline:.75rem}.py-1\\.5{padding-block:.375rem}.text-sm{font-size:.875rem;line-height:calc(1.25/.875)}.transition-colors{transition-property:color,background-color,border-color,outline-color,text-decoration-color,fill,stroke;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}}',
 }
 
+/**
+ * The Tailwind utilities a writer's classes name, compiled with the storefront's Tailwind and its
+ * colour tokens (globals.css `@theme inline`), theme values written in (the plain page has no
+ * Tailwind theme variables). The classes are read from the writer's source: every `class="..."`
+ * string and the constants above it, plus a `// tw:` line for classes only the script adds.
+ */
+async function utilities(writer: string): Promise<string> {
+  const src = readFileSync(writer, 'utf8')
+  const names = new Set<string>()
+  const add = (text: string) => {
+    for (const c of text.replace(/\$\{[^}]*\}/g, ' ').split(/\s+/)) if (c) names.add(c.replace(/&amp;/g, '&'))
+  }
+  for (const m of src.matchAll(/class="([^"]*)"/g)) add(m[1] ?? '')
+  for (const m of src.matchAll(/^const [A-Z_]+ =\s*'([^']*)'/gm)) add(m[1] ?? '')
+  for (const m of src.matchAll(/^\/\/ tw: (.*)$/gm)) add(m[1] ?? '')
+  const req = createRequire(join(process.cwd(), 'package.json'))
+  const twDir = dirname(req.resolve('tailwindcss/package.json'))
+  const tw = await import(req.resolve('tailwindcss'))
+  const input = `@import "tailwindcss/theme.css" theme(reference inline);@import "tailwindcss/utilities.css";
+@theme inline{--color-bg:var(--color-bg);--color-ink:var(--color-ink);--color-muted:var(--color-muted);--color-line:var(--color-line);--color-surface:var(--color-surface)}
+@custom-variant hover{@media (hover:hover) and (pointer:fine){&:hover{@slot;}}}`
+  const compiler = await tw.compile(input, {
+    base: process.cwd(),
+    loadStylesheet: async (id: string) => {
+      const file = join(twDir, id.replace('tailwindcss/', ''))
+      return { path: file, base: dirname(file), content: readFileSync(file, 'utf8') }
+    },
+  })
+  const css = strip(compiler.build([...names].sort()))
+  let rules = ''
+  let tail = ''
+  for (const b of blocks(css)) {
+    if (b.head.startsWith(':root')) continue
+    if (b.head.startsWith('@property') || b.head.startsWith('@layer')) tail += `${b.head}{${b.body}}`
+    else rules += `${b.head}{${b.body}}`
+  }
+  return `@layer utilities{${rules}}${tail}`
+}
+
+const collectionWriter = join(import.meta.dir, '../../../storefront/src/lib/plain-html/own/collection.ts')
+
 const PIECES: Record<string, string> = {
   frame: extract(all, prefixes('section-frame')) + UTIL.frame,
   imageBanner: extract(all, prefixes('image-banner', 'hero-copy', 'btn')),
   blog: extract(all, prefixes('blog-page', 'breadcrumbs', 'section-title', 'article-card', 'pagination')) + UTIL.blog,
+  collection:
+    extract(
+      all,
+      prefixes('section-collection', 'page-width', 'collection', 'browse', 'field', 'btn', 'breadcrumbs', 'pagination', 'header__icon-btn', 'h4', 'text-small', 'text-body'),
+    ) + (await utilities(collectionWriter)),
 }
 
 const ts = `// Written by apps/storefront-rs/tools/page_parity/gen_own_sections.ts from packages/blocks/src/styles; do not edit.\nexport const OWN_STYLES = ${JSON.stringify(PIECES, null, 2)} as const\n`
 writeFileSync(join(import.meta.dir, '../../../storefront/src/lib/plain-html/own/styles.generated.ts'), ts)
 const rsOut = join(import.meta.dir, '../../src/pages/render/generated')
 for (const [k, v] of Object.entries(PIECES)) writeFileSync(join(rsOut, `own-${k}.css`), v)
+writeFileSync(join(rsOut, 'own-collection-island.js'), COLLECTION_ISLAND)
 console.log(Object.fromEntries(Object.entries(PIECES).map(([k, v]) => [k, v.length])))
 void dirname

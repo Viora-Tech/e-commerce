@@ -25,6 +25,7 @@ import { requestExperiments } from '../experiments'
 import { homeIdentity } from '../home-identity'
 import { inboxLauncherOf } from '../inbox-launcher'
 import { liquidShim } from '../liquid-shim'
+import { themeCardsFor } from '../liquid-cards'
 import { liquidSplit } from '../liquid-split'
 import {
   type LiquidSectionHtml,
@@ -46,7 +47,7 @@ import { bundleThemeStylesheets } from '../theme-css'
 import { resolveThemeMode, THEME_COOKIE, themeViewport } from '../theme-mode'
 import { umamiTrackerOf } from '../umami'
 import { chatLauncherHtml, chatModuleSpec } from './chat-launcher'
-import { PLAIN_EMBEDS } from './embeds'
+import { LISTING_SILENT_EMBEDS, PLAIN_EMBEDS } from './embeds'
 import { fallbackHomeHeading } from './home-heading'
 import { islandScript } from './islands'
 import { BREAKS_ISLAND, breaksHtml } from './main-product/breaks'
@@ -64,11 +65,18 @@ import { MAIN_PRODUCT_EMBEDS, productSeo } from './main-product/page'
 import { policyMainHtml } from './policy-page'
 import { type ReviewsTabData, reviewsTabHtml, reviewsTabProps } from './reviews-tab'
 import { blogMainHtml } from './own/blog'
+import {
+  COLLECTION_ISLAND,
+  collectionMainHtml,
+  type PlainCollectionSettings,
+} from './own/collection'
+import { loadPlainCollection } from './own/collection-load'
 import { ownCss } from './own/css'
 import { imageBannerHtml } from './own/image-banner'
 import { loadPlainBlog } from './own/load'
 import {
   plainBlogHandle,
+  plainCollectionHandle,
   plainKind,
   plainPageHandle,
   plainPolicyType,
@@ -167,7 +175,7 @@ function productRow(storeId: string, handle: string) {
 async function liquidOnly(storeId: string, key: TemplateKey, suffix?: string | null) {
   const t = await templateSections(storeId, key, { suffix })
   // A product template's one `MainProduct` (our buy box) is drawn plain too (`main-product/`).
-  const ours = (item: { type: string }, i: number, all: { type: string }[]) =>
+  const ours = (item: { type: string; props?: unknown }, i: number, all: { type: string }[]) =>
     (key === 'product' &&
       item.type === 'MainProduct' &&
       all.findIndex((x) => x.type === 'MainProduct') === i) ||
@@ -175,6 +183,11 @@ async function liquidOnly(storeId: string, key: TemplateKey, suffix?: string | n
     (key === 'blog' &&
       item.type === 'MainBlog' &&
       all.findIndex((x) => x.type === 'MainBlog') === i) ||
+    // A collection template's one `MainCollection`, unless its section frame is set.
+    (key === 'collection' &&
+      item.type === 'MainCollection' &&
+      all.findIndex((x) => x.type === 'MainCollection') === i &&
+      !(item as { props?: { settings?: unknown } }).props?.settings) ||
     OWN_SECTIONS.has(item.type)
   if (!t.bound.content.every((item, i, all) => item.type === 'LiquidSection' || ours(item, i, all)))
     return null
@@ -192,6 +205,8 @@ type Seo = {
   /** A product's own share pictures (else the store's); its price tags and Markdown copy. */
   images?: { url: string; alt: string }[]
   extraHead?: string
+  /** A robots directive when the page is indexable otherwise (`noindex, follow`). */
+  robots?: string
 }
 
 /** The page, or why it goes to the React page instead (sent back as `x-plain-skip-reason`). */
@@ -239,7 +254,9 @@ export async function renderPlainPage(storeId: string, search = ''): Promise<Pla
         (e) =>
           !PLAIN_EMBEDS.has(e.embed.type) &&
           // On a product page these draw inside the buy box, which the page writes itself.
-          !(kind === 'product' && MAIN_PRODUCT_EMBEDS.has(e.embed.type)),
+          !(kind === 'product' && MAIN_PRODUCT_EMBEDS.has(e.embed.type)) &&
+          // On a listing these draw nothing (the tier cards are the product page's).
+          !(kind === 'collection' && LISTING_SILENT_EMBEDS.has(e.embed.type)),
       ),
       // A policy is a content page as far as embeds go.
       kind === 'policy' ? 'page' : kind,
@@ -265,8 +282,27 @@ export async function renderPlainPage(storeId: string, search = ''): Promise<Pla
     ? await loadPlainBlog(storeId, blogHandle, new URLSearchParams(search), await requestOrigin())
     : null
   if (blogPage && 'skip' in blogPage) return skip(blogPage.skip)
+  const collectionHandle = kind === 'collection' ? plainCollectionHandle(path) : null
+  const collectionPage = collectionHandle
+    ? await loadPlainCollection(
+        storeId,
+        collectionHandle,
+        new URLSearchParams(search),
+        await requestOrigin(),
+        current.name,
+      )
+    : null
+  if (collectionPage && 'skip' in collectionPage) return skip(collectionPage.skip)
   const key: TemplateKey =
-    kind === 'home' ? 'home' : kind === 'product' ? 'product' : kind === 'blog' ? 'blog' : 'page'
+    kind === 'home'
+      ? 'home'
+      : kind === 'product'
+        ? 'product'
+        : kind === 'blog'
+          ? 'blog'
+          : kind === 'collection'
+            ? 'collection'
+            : 'page'
 
   const [content, headerContent, footerContent] = await Promise.all([
     policy
@@ -278,7 +314,9 @@ export async function renderPlainPage(storeId: string, search = ''): Promise<Pla
             ? productFound.templateSuffix
             : blogPage
               ? blogPage.suffix
-              : found?.templateSuffix,
+              : collectionPage
+                ? collectionPage.suffix
+                : found?.templateSuffix,
         ),
     liquidOnly(storeId, 'header'),
     liquidOnly(storeId, 'footer'),
@@ -341,7 +379,7 @@ export async function renderPlainPage(storeId: string, search = ''): Promise<Pla
   }
   // Our own sections, written now so one this port cannot draw sends the page to React.
   const ownHtml = new Map<string, string>()
-  const ownPieces = new Set<'frame' | 'imageBanner' | 'blog'>()
+  const ownPieces = new Set<'frame' | 'imageBanner' | 'blog' | 'collection'>()
   for (const [i, item] of content.entries()) {
     let drawn: string | null = null
     if (item.type === 'ImageBanner') {
@@ -350,6 +388,22 @@ export async function renderPlainPage(storeId: string, search = ''): Promise<Pla
     } else if (item.type === 'MainBlog' && blogPage && !('skip' in blogPage)) {
       drawn = blogMainHtml(blogPage.blog)
       ownPieces.add('blog')
+    } else if (item.type === 'MainCollection' && collectionPage && !('skip' in collectionPage)) {
+      const props = item.props as Record<string, unknown>
+      const kept = props._themeSections
+      if (Array.isArray(kept) && kept.length > 0) return skip('own:MainCollection:theme-sections')
+      const settings: PlainCollectionSettings = {
+        showBreadcrumbs: props.showBreadcrumbs !== false,
+        showFilters: props.showFilters !== false,
+        showSort: props.showSort !== false,
+        uppercaseTitle: props.uppercaseTitle === true,
+        columns: typeof props.columns === 'number' ? props.columns : null,
+        columnsMobile: typeof props.columnsMobile === 'number' ? props.columnsMobile : null,
+      }
+      const handles = collectionPage.collection.handles
+      const cards = handles.length ? await themeCardsFor(storeId, { handles, sections: [] }) : null
+      drawn = collectionMainHtml(collectionPage.collection, settings, cards)
+      ownPieces.add('collection')
     } else continue
     if (drawn === null) return skip(`own:${item.type}`)
     ownHtml.set(String(item.props.id), drawn)
@@ -395,7 +449,7 @@ export async function renderPlainPage(storeId: string, search = ''): Promise<Pla
       .join('')
 
   const origin = await requestOrigin()
-  const seo =
+  const seo: Seo =
     buyBox && !('skip' in buyBox)
       ? await productSeo(storeId, origin, current.name, buyBox)
       : policy
@@ -406,7 +460,17 @@ export async function renderPlainPage(storeId: string, search = ''): Promise<Pla
               title: `${blogPage.seo.title} | ${current.name}`,
               ogUrl: blogPage.seo.canonical,
             }
-          : await seoFor(storeId, origin, current.name, prefs, found)
+          : collectionPage && !('skip' in collectionPage)
+            ? {
+                title: `${collectionPage.seo.title} | ${current.name}`,
+                description: collectionPage.seo.description,
+                canonical: collectionPage.seo.canonical,
+                ogUrl: collectionPage.seo.canonical,
+                jsonLd: collectionPage.seo.jsonLd,
+                ...(collectionPage.seo.robots ? { robots: collectionPage.seo.robots } : {}),
+                ...(collectionPage.seo.images ? { images: collectionPage.seo.images } : {}),
+              }
+            : await seoFor(storeId, origin, current.name, prefs, found)
   const images = seo.images ?? (await storeShareImages(storeId)) ?? []
   const jar = await cookies()
   const mode = resolveThemeMode(jar.get(THEME_COOKIE)?.value, theme.darkMode)
@@ -439,7 +503,9 @@ export async function renderPlainPage(storeId: string, search = ''): Promise<Pla
       `<title>${escapeHtml(seo.title)}</title>`,
       meta('description', seo.description),
       `<link rel="canonical" href="${escapeHtml(origin + seo.canonical)}">`,
-      searchIndexable(prefs) ? '' : meta('robots', 'noindex, nofollow'),
+      searchIndexable(prefs)
+        ? meta('robots', seo.robots)
+        : meta('robots', 'noindex, nofollow'),
       meta('google-site-verification', v.google),
       meta('msvalidate.01', v.bing),
       meta('facebook-domain-verification', v.meta),
@@ -549,6 +615,8 @@ export async function renderPlainPage(storeId: string, search = ''): Promise<Pla
       : '',
     // The reviews widget's script (chips, votes, the write form), when the page has the widget.
     reviewsFilled ? `<script${n}>${REVIEWS_ISLAND}</script>` : '',
+    // The listing's filters, sort menu and drawer (`COLLECTION_ISLAND`).
+    ownPieces.has('collection') ? `<script${n}>${COLLECTION_ISLAND}</script>` : '',
     '</main>',
     footerHtml,
     layout.afterFooter,

@@ -136,6 +136,8 @@ fn embed_on_for(installed: &[String], theme_embeds: Option<&Json>, kind: &str) -
             // On a product page these draw inside the buy box, which the page writes itself
             // (`MAIN_PRODUCT_EMBEDS`): it draws them, or hands back.
             && !(kind == "product" && MAIN_PRODUCT_EMBEDS.contains(&e.kind.as_str()))
+            // On a listing these draw nothing (`LISTING_SILENT_EMBEDS`, embeds.ts).
+            && !(kind == "collection" && LISTING_SILENT_EMBEDS.contains(&e.kind.as_str()))
             && embed_enabled(e, installed, theme_embeds)
             && e.draws_on.as_ref().is_none_or(|k| k.iter().any(|k| k == kind))
     })
@@ -143,6 +145,9 @@ fn embed_on_for(installed: &[String], theme_embeds: Option<&Json>, kind: &str) -
 
 /// App embeds that draw inside the buy box on a product page (`MAIN_PRODUCT_EMBEDS`, page.ts).
 const MAIN_PRODUCT_EMBEDS: [&str; 2] = ["quantity-breaks/Offer", "emi-pay-later/Offers"];
+
+/// App embeds that draw nothing on a collection page (`LISTING_SILENT_EMBEDS`, embeds.ts).
+const LISTING_SILENT_EMBEDS: [&str; 1] = ["quantity-breaks/Offer"];
 
 fn is_main_product(item: &Json) -> bool {
     item.get("type").and_then(Json::as_str) == Some("MainProduct")
@@ -242,6 +247,17 @@ fn item_type(item: &Json) -> &str {
 
 /// Our own sections a plain page draws anywhere in a template (`OWN_SECTIONS`, render.ts).
 const OWN_SECTIONS: [&str; 1] = ["ImageBanner"];
+
+/// JavaScript falsiness of a JSON value.
+fn falsy(v: &Json) -> bool {
+    match v {
+        Json::Null => true,
+        Json::Bool(b) => !b,
+        Json::Number(n) => n.as_f64() == Some(0.0),
+        Json::String(s) => s.is_empty(),
+        _ => false,
+    }
+}
 
 fn is_liquid(item: &Json) -> bool {
     item.get("type").and_then(Json::as_str) == Some("LiquidSection")
@@ -657,6 +673,14 @@ async fn render_in(
         },
         _ => None,
     };
+    // The collection page's data (`loadPlainCollection`), or why it is Next's.
+    let collection_page = match &kind {
+        Kind::Collection(handle) => match own::collection::load(tx, handle, req.query, req.origin, &store.name, money_format.as_deref(), pricing.is_some()).await? {
+            Ok(c) => Some(c),
+            Err(why) => return Ok(Err(why)),
+        },
+        _ => None,
+    };
     // Templates: the page's, then the header and footer groups.
     let policy_page = matches!(kind, Kind::Policy(_));
     let mut groups: Vec<Group> = Vec::new();
@@ -665,14 +689,24 @@ async fn render_in(
             groups.push(Group { key, items: vec![] });
             continue;
         }
-        let suffix = if key == template_key { own.suffix.as_str() } else { "" };
+        let suffix = match &collection_page {
+            Some(c) if key == template_key => c.suffix.as_str(),
+            _ if key == template_key => own.suffix.as_str(),
+            _ => "",
+        };
         let Some(row) = template_row(tx, theme_id, key, suffix).await? else { return Ok(Err("own-section")) };
         let items = template_items(&row);
         // A product template's first `MainProduct` (our buy box) is drawn plain too.
         let first_main = if key == "product" { items.iter().position(is_main_product) } else { None };
         // A blog template's first `MainBlog`, and our image banner anywhere (`own/`).
         let first_blog = if key == "blog" { items.iter().position(|i| item_type(i) == "MainBlog") } else { None };
-        if !items.iter().enumerate().all(|(i, item)| is_liquid(item) || Some(i) == first_main || Some(i) == first_blog || OWN_SECTIONS.contains(&item_type(item))) {
+        // A collection template's first `MainCollection`, unless its section frame is set.
+        let first_collection = if key == "collection" {
+            items.iter().position(|i| item_type(i) == "MainCollection").filter(|p| items[*p].pointer("/props/settings").is_none_or(falsy))
+        } else {
+            None
+        };
+        if !items.iter().enumerate().all(|(i, item)| is_liquid(item) || Some(i) == first_main || Some(i) == first_blog || Some(i) == first_collection || OWN_SECTIONS.contains(&item_type(item))) {
             skip!("own-section");
         }
         groups.push(Group { key, items });
@@ -900,6 +934,32 @@ async fn render_in(
         };
         sheets + &main_product::html::main_product_html(&b.input, &slots)
     });
+    // The collection page's `MainCollection`, with the theme's own card for each product.
+    if let Some(c) = &collection_page {
+        if let Some((i, item)) = groups[0].items.iter().enumerate().find(|(_, i)| item_type(i) == "MainCollection") {
+            let empty = serde_json::Map::new();
+            let props = item.get("props").and_then(Json::as_object).unwrap_or(&empty);
+            if props.get("_themeSections").and_then(Json::as_array).is_some_and(|a| !a.is_empty()) {
+                skip!("own:MainCollection:theme-sections");
+            }
+            let handles = &c.collection.handles;
+            let cards = if handles.is_empty() {
+                None
+            } else {
+                page.render_theme_cards(handles, &[], &fill).await.map(|(head, list)| {
+                    let tidy = |h: &str| html::compact_theme_html(&html::defer_theme_scripts(h));
+                    (tidy(&head), list.iter().map(|c| tidy(c)).collect::<Vec<_>>())
+                })
+            };
+            own_pieces.collection = true;
+            match own::collection::html(&c.collection, &own::collection::Settings::of(props), cards.as_ref()) {
+                Some(h) => {
+                    own_html.insert(i, h);
+                }
+                None => skip!("own:MainCollection"),
+            }
+        }
+    }
     let mut main = render_group(&page, &fill, &groups[0], &nonce, cookie_label, box_html.as_deref(), &own_html, 0).await;
     let mut header_html = render_group(&page, &fill, &groups[1], &nonce, cookie_label, None, &own_html, 1_000_000).await;
     let mut footer_html = render_group(&page, &fill, &groups[2], &nonce, cookie_label, None, &own_html, 2_000_000).await;
@@ -998,6 +1058,7 @@ async fn render_in(
         page_no,
         own_css: own::css(own_pieces),
         blog: blog_page.map(|b| b.seo),
+        collection: collection_page.map(|c| c.seo),
     };
     let body = doc.html();
 

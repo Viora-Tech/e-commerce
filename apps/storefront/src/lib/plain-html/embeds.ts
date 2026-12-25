@@ -8,3 +8,9 @@ import { FLOATING_TAB } from '@commerce/plugin-reviews/blocks'
  * - `reviews/FloatingTab`: the tab and its panel (`reviews-tab.ts`).
  */
 export const PLAIN_EMBEDS: ReadonlySet<string> = new Set([FLOATING_TAB])
+
+/**
+ * Embeds that draw nothing on a collection page: the Quantity breaks app's tier cards are drawn
+ * by the product page (its embed lists listings only so pages with product cards count as its).
+ */
+export const LISTING_SILENT_EMBEDS: ReadonlySet<string> = new Set(['quantity-breaks/Offer'])

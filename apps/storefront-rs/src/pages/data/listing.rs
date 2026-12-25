@@ -236,7 +236,7 @@ pub fn parse_page(raw: Option<&str>) -> i64 {
 }
 
 /// JS `String(n)` for paise / 100.
-fn js_num_str(paise: i64) -> String {
+pub(crate) fn js_num_str(paise: i64) -> String {
     if paise % 100 == 0 {
         (paise / 100).to_string()
     } else {
@@ -245,7 +245,7 @@ fn js_num_str(paise: i64) -> String {
 }
 
 /// `filterEntries`.
-fn filter_entries(f: &Filters) -> Vec<(String, String)> {
+pub(crate) fn filter_entries(f: &Filters) -> Vec<(String, String)> {
     let mut out = vec![];
     if let Some(a) = f.available {
         out.push(("filter.v.availability".into(), if a { "1" } else { "0" }.into()));
@@ -319,7 +319,7 @@ pub enum Slot {
     TagGroups(String),
 }
 
-fn picked(f: &Filters, slot: &Slot) -> Vec<String> {
+pub(crate) fn picked(f: &Filters, slot: &Slot) -> Vec<String> {
     let keyed = |m: &Vec<(String, Vec<String>)>, k: &str| m.iter().find(|(x, _)| x == k).map(|(_, v)| v.clone()).unwrap_or_default();
     match slot {
         Slot::Available => f.available.map(|a| vec![if a { "1" } else { "0" }.to_string()]).unwrap_or_default(),
@@ -449,7 +449,7 @@ pub fn read_filter_config(raw: &Value) -> Option<Vec<GroupConfig>> {
 
 const SMALL: [&str; 6] = ["and", "or", "of", "for", "the", "to"];
 
-fn tag_value_label(rest: &str) -> String {
+pub(crate) fn tag_value_label(rest: &str) -> String {
     rest.split(|c: char| c == '-' || c == '_' || c.is_whitespace())
         .filter(|w| !w.is_empty())
         .enumerate()
@@ -492,26 +492,31 @@ fn tag_group_values(tags: &[(String, i64)], prefix: &str) -> Vec<(String, i64)> 
     out
 }
 
-struct Group {
-    id: String,
-    source: String,
-    label: Option<String>,
-    slot: Slot,
-    param: String,
-    kind: &'static str,
-    values: Vec<(String, i64, Option<String>)>,
-    price_max: Option<i64>,
+pub(crate) struct Group {
+    pub id: String,
+    pub source: String,
+    pub label: Option<String>,
+    pub slot: Slot,
+    pub param: String,
+    pub kind: &'static str,
+    pub values: Vec<(String, i64, Option<String>)>,
+    pub price_max: Option<i64>,
 }
 
-/// `resolveFilterGroups(facets, config, 'liquid')`.
-fn resolve_groups(f: &Facets, config: Option<&Vec<GroupConfig>>) -> Vec<Group> {
+/// `resolveFilterGroups(facets, config, surface)`: `theme` (our own listing) also offers the
+/// gift card and tag groups by default; `liquid` (an imported theme's `collection.filters`) not.
+pub(crate) fn resolve_groups(f: &Facets, config: Option<&Vec<GroupConfig>>, theme: bool) -> Vec<Group> {
     let chosen = config.is_some();
     let defaults: Vec<GroupConfig>;
     let groups = match config {
         Some(c) => c,
         None => {
             let g = |s: &str, k: Option<&str>| GroupConfig { source: s.into(), key: k.map(String::from), label: None };
-            let mut d = vec![g("availability", None), g("price", None)];
+            let mut d = vec![g("availability", None)];
+            if theme {
+                d.push(g("giftCard", None));
+            }
+            d.push(g("price", None));
             for o in &f.options {
                 d.push(g("option", Some(&o.0)));
             }
@@ -520,6 +525,9 @@ fn resolve_groups(f: &Facets, config: Option<&Vec<GroupConfig>>) -> Vec<Group> {
             }
             d.push(g("productType", None));
             d.push(g("vendor", None));
+            if theme {
+                d.push(g("tags", None));
+            }
             defaults = d;
             &defaults
         }
@@ -614,7 +622,7 @@ fn value_label(g: &Group, value: &str) -> Option<String> {
 /// `liquidFilters`: Shopify's `filters` for a listing, as JSON.
 pub fn liquid_filters(facets: &Facets, f: &Filters, path: &str, q: Option<&str>, sort: Option<&str>, config: Option<&Vec<GroupConfig>>) -> Value {
     let href = |x: &Filters| browse_href(path, q, x, sort);
-    let groups = resolve_groups(facets, config);
+    let groups = resolve_groups(facets, config, false);
     Value::Array(
         groups
             .iter()
@@ -1369,10 +1377,26 @@ pub async fn browse(
     per_page: i64,
     pricing: Option<&MarketPricing>,
 ) -> Result<BrowseData, AnyErr> {
-    let q = utf16_slice(js_trim(first(query, "q").unwrap_or("")), 100);
+    browse_with(tx, collection, query, per_page, pricing, None).await
+}
+
+/// `browse`, or with `fixed` our own collection page's listing: its sort and page already worked
+/// out (`loadCollectionView`), and no search words.
+pub async fn browse_with(
+    tx: &Tx<'_>,
+    collection: Option<&str>,
+    query: &Query,
+    per_page: i64,
+    pricing: Option<&MarketPricing>,
+    fixed: Option<(&str, i64)>,
+) -> Result<BrowseData, AnyErr> {
+    let q = if fixed.is_some() { String::new() } else { utf16_slice(js_trim(first(query, "q").unwrap_or("")), 100) };
     let filters = parse_filters(query);
     let fallback = if collection.is_some() { "manual" } else if !q.is_empty() { "relevance" } else { "title-ascending" };
-    let sort = first(query, "sort_by").filter(|s| SORTS.contains(s)).unwrap_or(fallback).to_string();
+    let sort = match fixed {
+        Some((s, _)) => s.to_string(),
+        None => first(query, "sort_by").filter(|s| SORTS.contains(s)).unwrap_or(fallback).to_string(),
+    };
     let run_sort = if sort == "manual" && collection.is_none() { "title-ascending".to_string() } else { sort.clone() };
     let unavailable = if q.is_empty() {
         "show"
@@ -1390,7 +1414,11 @@ pub async fn browse(
     let cfg: Option<Value> = tx.query("select preferences -> 'storefrontFilters' from store where id = $1", &[&tx.store]).await?.first().and_then(|r| r.get(0));
     let config = cfg.as_ref().filter(|v| !v.is_null()).and_then(read_filter_config);
     let keys: Option<Vec<String>> = config.as_ref().map(|c| c.iter().filter(|g| g.source == "metafield").filter_map(|g| g.key.clone()).collect());
-    let input = Input { collection, filters: &filters, sort: &run_sort, page: parse_page(first(query, "page")), per_page, unavailable };
+    let page = match fixed {
+        Some((_, p)) => p,
+        None => parse_page(first(query, "page")),
+    };
+    let input = Input { collection, filters: &filters, sort: &run_sort, page, per_page, unavailable };
     let terms = search_terms(&q);
     let (handles, total, facets) = if terms.is_empty() {
         run_browse(tx, &input, keys.as_deref(), None, &("null::int".into(), None, None)).await?

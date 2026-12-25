@@ -14,13 +14,18 @@ import { PLAIN_PREFIX } from '../routing'
  */
 
 /** The page kinds the plain path draws so far. */
-export type PlainKind = 'home' | 'page' | 'policy' | 'product' | 'blog'
+export type PlainKind = 'home' | 'page' | 'policy' | 'product' | 'blog' | 'collection'
 
 /**
  * Kinds drawn plain only while `STOREFRONT_PLAIN_MORE=1` (off by default): new kinds wait behind
  * it until shadow mode has shown Rust and Next agree on them (`shadow.ts`).
  */
-const MORE_KINDS: ReadonlySet<PlainKind> = new Set(['policy', 'product', 'blog'])
+const MORE_KINDS: ReadonlySet<PlainKind> = new Set([
+  'policy',
+  'product',
+  'blog',
+  'collection',
+])
 
 /** Our own route under `/pages/` (`app/-s/[storeId]/pages/wishlist`), never a theme page. */
 const OWN_PAGES = new Set(['wishlist'])
@@ -32,6 +37,9 @@ const PRODUCT = /^\/products\/([^/]+)\/?$/
 
 /** `/blogs/<handle>`: a blog's list of posts (the theme's template around our `MainBlog`). */
 const BLOG = /^\/blogs\/([^/]+)\/?$/
+
+/** `/collections/<handle>`: a collection's listing (the theme's template around our `MainCollection`). */
+const COLLECTION = /^\/collections\/([^/]+)\/?$/
 
 /** `/policies/<type>`: a store policy from Settings › Policies (our own page, not the theme's). */
 const POLICY =
@@ -47,6 +55,8 @@ export function plainKind(pathname: string): PlainKind | null {
   if (PRODUCT.test(pathname) && !/\.(json|js|md|oembed|xml|atom)\/?$/i.test(pathname))
     return 'product'
   if (BLOG.test(pathname) && !/\.(json|js|md|oembed|xml|atom)\/?$/i.test(pathname)) return 'blog'
+  if (COLLECTION.test(pathname) && !/\.(json|js|md|oembed|xml|atom)\/?$/i.test(pathname))
+    return 'collection'
   return null
 }
 
@@ -59,6 +69,11 @@ export function plainBlogHandle(pathname: string): string | null {
   } catch {
     return raw
   }
+}
+
+/** The collection's handle on a `/collections/<handle>` path, as it came (not decoded). */
+export function plainCollectionHandle(pathname: string): string | null {
+  return COLLECTION.exec(pathname)?.[1] ?? null
 }
 
 /** The product's handle on a `/products/<handle>` path, decoded; null for any other path. */

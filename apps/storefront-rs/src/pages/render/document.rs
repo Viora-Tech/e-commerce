@@ -153,6 +153,8 @@ pub struct Document<'a> {
     pub own_css: String,
     /// A blog page drawn with our `MainBlog`: its head (`loadPlainBlog`'s seo).
     pub blog: Option<super::own::blog::Seo>,
+    /// A collection page drawn with our `MainCollection`: its head (`loadPlainCollection`'s seo).
+    pub collection: Option<super::own::collection::Seo>,
 }
 
 struct Seo {
@@ -161,6 +163,8 @@ struct Seo {
     canonical: String,
     json_ld: Option<String>,
     noindex: bool,
+    /// `noindex, follow` when the page is otherwise indexable (a filtered collection view).
+    noindex_follow: bool,
 }
 
 /// `consentRegion` / `requestRegion`.
@@ -338,10 +342,20 @@ fn our_fonts_href(html: &str, theme_head: &str) -> Option<String> {
 impl Document<'_> {
     fn seo(&self) -> Seo {
         if let Some(ps) = &self.product {
-            return Seo { title: ps.title.clone(), description: ps.description.clone(), canonical: ps.canonical.clone(), json_ld: Some(ps.json_ld.clone()), noindex: false };
+            return Seo { title: ps.title.clone(), description: ps.description.clone(), canonical: ps.canonical.clone(), json_ld: Some(ps.json_ld.clone()), noindex: false, noindex_follow: false };
         }
         if let Some(b) = &self.blog {
-            return Seo { title: format!("{} | {}", b.title, self.store_name), description: b.description.clone(), canonical: b.canonical.clone(), json_ld: Some(b.json_ld.clone()), noindex: false };
+            return Seo { title: format!("{} | {}", b.title, self.store_name), description: b.description.clone(), canonical: b.canonical.clone(), json_ld: Some(b.json_ld.clone()), noindex: false, noindex_follow: false };
+        }
+        if let Some(c) = &self.collection {
+            return Seo {
+                title: format!("{} | {}", c.title, self.store_name),
+                description: c.description.clone(),
+                canonical: c.canonical.clone(),
+                json_ld: Some(c.json_ld.clone()),
+                noindex: false,
+                noindex_follow: c.noindex_follow,
+            };
         }
         let p = self.prefs;
         let seo_title = s(p, "/seo/title");
@@ -355,7 +369,7 @@ impl Document<'_> {
             description: meta_description(if o.seo_description.is_empty() { &body_text } else { &o.seo_description }).or(fallback_desc.clone()),
             canonical: path,
             json_ld: None,
-            noindex: false,
+            noindex: false, noindex_follow: false,
         };
         match self.kind {
             Kind::Home => Seo {
@@ -363,7 +377,7 @@ impl Document<'_> {
                 description: fallback_desc.clone(),
                 canonical: "/".into(),
                 json_ld: Some(self.store_graph(fallback_desc.as_deref())),
-                noindex: false,
+                noindex: false, noindex_follow: false,
             },
             Kind::Page(_) => resource(format!("/pages/{}", o.handle)),
             Kind::Product(_) => resource(format!("/products/{}", o.handle)),
@@ -375,18 +389,18 @@ impl Document<'_> {
             }
             Kind::Blog(_) => resource(format!("/blogs/{}", o.handle)),
             Kind::Article(b, _) => resource(format!("/blogs/{b}/{}", o.handle)),
-            Kind::Search => Seo { title: named("Search"), description: fallback_desc, canonical: "/search".into(), json_ld: None, noindex: true },
-            Kind::Cart => Seo { title: named("Cart"), description: None, canonical: "/cart".into(), json_ld: None, noindex: true },
-            Kind::Collections => Seo { title: named("Collections"), description: fallback_desc, canonical: "/collections".into(), json_ld: None, noindex: false },
+            Kind::Search => Seo { title: named("Search"), description: fallback_desc, canonical: "/search".into(), json_ld: None, noindex: true, noindex_follow: false },
+            Kind::Cart => Seo { title: named("Cart"), description: None, canonical: "/cart".into(), json_ld: None, noindex: true, noindex_follow: false },
+            Kind::Collections => Seo { title: named("Collections"), description: fallback_desc, canonical: "/collections".into(), json_ld: None, noindex: false, noindex_follow: false },
             // A 404 points nowhere: no canonical, no `og:url` (as Next's 404).
-            Kind::NotFound => Seo { title: named("Page not found"), description: None, canonical: String::new(), json_ld: None, noindex: true },
+            Kind::NotFound => Seo { title: named("Page not found"), description: None, canonical: String::new(), json_ld: None, noindex: true, noindex_follow: false },
             // `policySeo` (render.ts): no store description to fall back on.
             Kind::Policy(t) => Seo {
                 title: named(if o.seo_title.is_empty() { &o.title } else { &o.seo_title }),
                 description: meta_description(if o.seo_description.is_empty() { &body_text } else { &o.seo_description }),
                 canonical: format!("/policies/{t}"),
                 json_ld: None,
-                noindex: false,
+                noindex: false, noindex_follow: false,
             },
         }
     }
@@ -458,6 +472,9 @@ impl Document<'_> {
     fn share_images(&self) -> Vec<(String, String)> {
         if let Some(ps) = &self.product {
             return ps.images.clone();
+        }
+        if let Some(images) = self.collection.as_ref().and_then(|c| c.images.clone()) {
+            return images;
         }
         let p = self.prefs;
         let image = s(p, "/seo/image/url");
@@ -613,6 +630,8 @@ impl Document<'_> {
             },
             // The reviews widget's script, when the page has the widget (`REVIEWS_ISLAND`).
             if self.product.as_ref().is_some_and(|p| p.reviews) { format!("<script{n}>{}</script>", super::main_product::reviews_widget::ISLAND) } else { String::new() },
+            // The listing's filters, sort menu and drawer (`COLLECTION_ISLAND`).
+            if self.own_css.contains(".browse__filters") { format!("<script{n}>{}</script>", super::own::collection::ISLAND) } else { String::new() },
             "</main>".into(),
             self.footer.clone(),
             l.after_footer.clone(),
@@ -640,7 +659,13 @@ impl Document<'_> {
             format!("<title>{}</title>", escape_html(&seo.title)),
             meta("description", desc, "name"),
             if seo.canonical.is_empty() { String::new() } else { format!("<link rel=\"canonical\" href=\"{}\">", escape_html(&format!("{origin}{}", seo.canonical))) },
-            if indexable { String::new() } else { meta("robots", Some("noindex, nofollow"), "name") },
+            if !indexable {
+                meta("robots", Some("noindex, nofollow"), "name")
+            } else if seo.noindex_follow {
+                meta("robots", Some("noindex, follow"), "name")
+            } else {
+                String::new()
+            },
             meta("google-site-verification", Some(s(p, "/verification/google")), "name"),
             meta("msvalidate.01", Some(s(p, "/verification/bing")), "name"),
             meta("facebook-domain-verification", Some(s(p, "/verification/meta")), "name"),

@@ -234,20 +234,29 @@ template's first MainBlog. CSS comes from packages/blocks via
 checker refuses `offset`, so the rows before the page are read and dropped in Rust, the same
 work as Next's `offset`.
 
-Collection page, what it needs (next):
-- The quantity-breaks embed lists `collection` in `drawsOn` but draws nothing there; the page
-  can only go plain once that is settled (manifest or a plain no-op).
-- `MainCollection` (`components/collections/main-collection.tsx`, `browse-results.tsx`):
-  breadcrumbs, header, the theme's own cards (Rust has `theme_cards.rs`), pagination, the
-  collection graph. Three client parts need a small script instead of React: the sort menu
-  (`sort-select.tsx`), the filter form that submits on change (`filter-form.tsx`) and the
-  drawer close (`drawer-close.tsx`). Without a script both already work as GET forms.
-- Then `/collections`, `/search` and `/cart` reuse the same card writer.
+Collection page (written 25 Dec, both sides; byte-equal check still to run):
+- The quantity-breaks embed draws nothing on a collection page: both sides leave it out there
+  (`LISTING_SILENT_EMBEDS`, Next `plain-html/embeds.ts`, Rust `render/mod.rs`).
+- `MainCollection`: Next `lib/plain-html/own/collection.ts` + `collection-load.ts`, Rust
+  `render/own/collection.rs`. Breadcrumbs, header, the filter form (`theme` surface groups:
+  gift card and tags by default), chips, the sort menu, the phone drawer, the theme's own cards
+  (`themeCardsFor` / `render_theme_cards`), pagination, the collection graph in the graph slot,
+  `noindex, follow` on filtered, re-sorted and empty views. One small script
+  (`COLLECTION_ISLAND`) replaces the three React parts. Behind `STOREFRONT_PLAIN_MORE=1`.
+- Hands back (both sides): a section frame (`props.settings`), a written description
+  (`collection-description`), kept `_themeSections` (`own:MainCollection:theme-sections`), a
+  market price list (`collection-market`), a non-ASCII handle (`collection-handle`), `?view=`,
+  a theme with no card snippet (`own:MainCollection`).
+- CSS: blocks rules plus the Tailwind utilities the writer names, compiled with the storefront's
+  Tailwind by `tools/page_parity/gen_own_sections.ts`.
+- Not started: `/collections`, `/search`, `/cart` (Next's own pages, need our ProductCard
+  writer), articles (need the rich text body, share links, neighbours) and 404 (counts broken
+  links, a write).
 
 ## Left, in order
 
 1. Reviews widget in the theme's review slot; Snapmint/Razorpay EMI (breaks cards, Cashfree/Velocity EMI and the reviews stars + structured data done).
-2. Collection page main section plain.
+2. Collection page main section plain (written 25 Dec; run the combined byte-equal check).
 3. Loyalty launcher as an island (button drawn by the server, panel in a frame like the chat
    card; 3 to 5 days per side, `docs/app-embeds.md`).
 4. Reviews carousel in a theme app block slot (`app-block` skip; about 2 days per side).
