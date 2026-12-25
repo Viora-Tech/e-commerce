@@ -55,7 +55,7 @@ fn parse_fx(text: &str) -> Option<i128> {
 }
 
 /// `divRound`: halves away from zero.
-fn div_round(num: i128, den: i128) -> i128 {
+pub(super) fn div_round(num: i128, den: i128) -> i128 {
     if num >= 0 {
         (2 * num + den) / (2 * den)
     } else {
@@ -64,7 +64,7 @@ fn div_round(num: i128, den: i128) -> i128 {
 }
 
 /// `convertToPaise`: TS throws on a bad rate (a 500), so that hands back.
-fn to_paise(amount_minor: i128, currency: &str, fx: &str) -> R<i64> {
+pub(super) fn to_paise(amount_minor: i128, currency: &str, fx: &str) -> R<i64> {
     if amount_minor.abs() > SAFE {
         return Err(hand_back("amount past 2^53"));
     }
@@ -217,7 +217,7 @@ pub async fn purchase_orders_list(ctx: &Ctx<'_>, i: In) -> R<V> {
 }
 
 /// `lineDetails`: product, variant, SKU, cover picture, weight and serial tracking per variant.
-async fn line_details(ctx: &Ctx<'_>, variants: &[uuid::Uuid]) -> R<HashMap<String, Vec<(String, V)>>> {
+pub(super) async fn line_details(ctx: &Ctx<'_>, variants: &[uuid::Uuid]) -> R<HashMap<String, Vec<(String, V)>>> {
     let mut out = HashMap::new();
     if variants.is_empty() {
         return Ok(out);

@@ -3218,6 +3218,7 @@ extraSections.sweep = async (who, storeId, people) => {
     cleanup.push(() => owner`delete from purchase_order where number in (9901, 9902, 9903) and supplier_name in ('Parity Supply', 'Parity Local')`)
     cleanup.push(() => owner`delete from purchase_order_line where purchase_order_id in ${owner(pos.length ? pos.map((x) => x.id) : [storeId])}`)
     seeded.set('suppliers.get:id', sups.map((x) => x.id)).set('inboundShipments.get:id', [ish?.id])
+    seeded.set('inboundShipments.costs:id', [ish?.id]).set('purchaseOrders.costs:id', pos.map((x) => x.id as string))
     const pdocs = await owner`insert into purchase_document (id, store_id, kind, file_key, file_name, mime_type, size_bytes, status, inbound_shipment_id, purchase_order_id, created_at) values (gen_random_uuid(), ${storeId}, 'supplier_invoice', 'parity/a.pdf', 'a.pdf', 'application/pdf', 1200, 'pending', ${ish?.id}, null, '2026-12-01T00:00:00Z'), (gen_random_uuid(), ${storeId}, 'bill_of_entry', 'parity/b.pdf', 'b.pdf', 'application/pdf', 3400, 'ready', ${ish?.id}, null, '2026-12-02T00:00:00Z'), (gen_random_uuid(), ${storeId}, 'other', 'parity/c.pdf', 'c.pdf', 'application/pdf', 99, 'failed', ${pos.length ? null : ish?.id}, ${pos[0]?.id ?? null}, '2026-12-03T00:00:00Z') returning id`
     cleanup.push(() => owner`delete from purchase_document where id in ${owner(pdocs.map((x) => x.id))}`)
     seeded.set('purchaseDocuments.list:inboundShipmentId', [ish?.id]).set('purchaseDocuments.list:purchaseOrderId', pos.length ? [pos[0]?.id] : [])
@@ -3641,6 +3642,53 @@ extraSections.sweep = async (who, storeId, people) => {
           (gen_random_uuid(), ${storeId}, ${pos7[2]?.id}, 'freight_local', 'by_weight', 50000, 'INR', '1', 9000) returning id`)
       }
       seeded.set('purchaseOrders.get:id', pos7.map((x) => x.id as string))
+      seeded.set('purchaseOrders.costs:id', [...pos7.map((x) => x.id as string), ...(seeded.get('purchaseOrders.costs:id') ?? [])])
+      // Bulk round 26 Dec (kit 12): an A/B rollout with events, search and cart drawer events,
+      // reference picker and analytics cases.
+      {
+        const [abr] = await owner`insert into rollout (id, store_id, name, status, started_at, audience, created_at) values (gen_random_uuid(), ${storeId}, 'Parity AB', 'active', '2026-12-01T00:00:00.123456Z', ${owner.json({ target: 500, split: 50 })}, '2026-11-29T00:00:00Z') returning id`
+        const [abn] = await owner`insert into rollout (id, store_id, name, status, created_at) values (gen_random_uuid(), ${storeId}, 'Parity no AB', 'draft', '2026-11-29T00:00:01Z') returning id`
+        cleanup.push(() => owner`delete from rollout where id in ${owner([abr?.id, abn?.id])}`)
+        const evs: [string, string, string, number | null][] = []
+        for (let k = 0; k < 120; k++) evs.push([`v${k}`, k % 2 ? 'treatment' : 'control', 'exposure', null])
+        for (let k = 0; k < 30; k++) evs.push([`v${k}`, k % 2 ? 'treatment' : 'control', 'add_to_cart', null])
+        for (let k = 0; k < 16; k++) evs.push([`v${k}`, k % 2 ? 'treatment' : 'control', 'purchase', 1000 + k * 333])
+        for (const [v, arm, kind, val] of evs) await owner`insert into rollout_ab_event (id, store_id, rollout_id, visitor_id, arm, kind, value_minor) values (gen_random_uuid(), ${storeId}, ${abr?.id}, ${v}, ${arm}, ${kind}, ${val})`
+        seeded.set('rollouts.results:id', [abr?.id, abn?.id])
+        await owner`insert into discovery_event (id, store_id, session_key, source, kind, query, results, created_at) values
+          (gen_random_uuid(), ${storeId}, 'ps1', 'search', 'search', 'mouse', 12, now() - interval '2 days'),
+          (gen_random_uuid(), ${storeId}, 'ps1', 'search', 'click', null, null, now() - interval '2 days' + interval '1 minute'),
+          (gen_random_uuid(), ${storeId}, 'ps1', 'search', 'add', null, null, now() - interval '2 days' + interval '2 minutes'),
+          (gen_random_uuid(), ${storeId}, 'ps1', 'search', 'checkout', null, null, now() - interval '2 days' + interval '3 minutes'),
+          (gen_random_uuid(), ${storeId}, 'ps2', 'search', 'search', 'zzqx', 0, now() - interval '3 days'),
+          (gen_random_uuid(), ${storeId}, 'ps3', 'search', 'search', 'pad', 4, now() - interval '40 days'),
+          (gen_random_uuid(), ${storeId}, 'ps4', 'search', 'search', 'keyboard', 7, now() - interval '1 day'),
+          (gen_random_uuid(), ${storeId}, 'ps4', 'related', 'impression', null, null, now() - interval '1 day'),
+          (gen_random_uuid(), ${storeId}, 'ps4', 'complementary', 'click', null, null, now() - interval '1 day')`
+        cleanup.push(() => owner`delete from discovery_event where session_key in ('ps1', 'ps2', 'ps3', 'ps4')`)
+        sweepMore.set('search.overview', [['7', { days: 7 }], ['90', { days: 90 }], ['8', { days: 8 }]])
+        const [cst] = await owner`select apps from store where id = ${storeId}`
+        const capps = (cst?.apps ?? {}) as { installed?: string[] }
+        await owner`update store set apps = ${owner.json({ ...capps, installed: [...new Set([...(capps.installed ?? []), 'cart-upsell'])] })} where id = ${storeId}`
+        const [cv] = await owner`select id, product_id from variant order by id limit 1`
+        await owner`insert into cart_upsell_event (id, store_id, arm, kind, source, variant_id, product_id, quantity, created_at) values
+          (gen_random_uuid(), ${storeId}, 'a', 'drawer_open', null, null, null, 0, '2026-12-10T05:00:00Z'),
+          (gen_random_uuid(), ${storeId}, 'b', 'drawer_open', null, null, null, 0, '2026-12-10T20:00:00Z'),
+          (gen_random_uuid(), ${storeId}, 'a', 'upsell_view', 'upsell', null, null, 0, '2026-12-11T05:00:00Z'),
+          (gen_random_uuid(), ${storeId}, 'b', 'add', 'upsell', ${cv?.id ?? null}, ${cv?.product_id ?? null}, 2, '2026-12-11T06:00:00Z'),
+          (gen_random_uuid(), ${storeId}, 'a', 'add', 'gift', ${cv?.id ?? null}, ${cv?.product_id ?? null}, 1, '2026-11-20T06:00:00Z')`
+        cleanup.push(() => owner`delete from cart_upsell_event where store_id = ${storeId} and created_at in ('2026-12-10T05:00:00Z', '2026-12-10T20:00:00Z', '2026-12-11T05:00:00Z', '2026-12-11T06:00:00Z', '2026-11-20T06:00:00Z')`)
+        const range = { from: '2026-12-01T00:00:00Z', to: '2026-12-25T00:00:00Z' }
+        const cartCases: [string, unknown][] = [['december', range], ['with compare', { ...range, compareFrom: '2026-11-01T00:00:00Z', compareTo: '2026-11-30T00:00:00Z' }], ['days', { from: '2026-12-10', to: '2026-12-12' }], ['carts', { ...range, cartIds: [storeId] }], ['too long', { from: '2025-01-01T00:00:00Z', to: '2026-12-25T00:00:00Z' }], ['backwards', { from: range.to, to: range.from }]]
+        sweepMore.set('cartUpsell.analytics', cartCases)
+        sweepMore.set('backInStock.overview', [['december', range], ['year', { from: '2026-01-01T00:00:00Z', to: '2026-12-25T00:00:00Z' }]])
+        const refKinds = ['product', 'collection', 'metaobject', 'file', 'page', 'variant', 'article']
+        const refCases: [string, unknown][] = refKinds.flatMap((kind) => [[`${kind}`, { kind }], [`${kind} q`, { kind, query: ' a ' }], [`${kind} none`, { kind, ids: [] }], [`${kind} unknown`, { kind, ids: [storeId] }]] as [string, unknown][])
+        const [mdf] = await owner`select id from metaobject_definition order by id limit 1`
+        if (mdf) refCases.push(['entries of def', { kind: 'metaobject', definitionId: mdf.id }])
+        sweepMore.set('metaobjects.references', refCases)
+        sweepMore.set('gstInvoices.seriesNext', [['none', { gstRegistrationId: null }], ['empty', {}]]).set('gstInvoices.queue.stats', [['none', { gstRegistrationId: null }], ['empty', {}]])
+      }
       const sup7 = await owner`select id from supplier where name = 'Parity Supply' limit 1`
       sweepMore.set('purchaseOrders.list', [
         ['draft', { status: 'draft' }], ['number', { search: 'PO 9901' }], ['hash number', { search: '#9903' }], ['name', { search: 'supply' }], ['po name', { search: 'restock' }],

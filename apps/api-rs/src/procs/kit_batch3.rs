@@ -759,7 +759,7 @@ fn js_string_of(n: &serde_json::Number) -> Option<String> {
 }
 
 /// core `entryDisplayName`; `None` for a number JS may print differently.
-fn entry_display_name(key: Option<&str>, fields: &Value, handle: &str) -> Option<String> {
+pub(super) fn entry_display_name(key: Option<&str>, fields: &Value, handle: &str) -> Option<String> {
     let v = key.and_then(|k| fields.get(k));
     match v {
         Some(Value::String(s)) if !super::input::js_trim(s).is_empty() => Some(super::input::js_trim(s).to_string()),

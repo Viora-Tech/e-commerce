@@ -80,7 +80,7 @@ async fn carry_emi(ctx: &Ctx<'_>, theme_id: &uuid::Uuid, mut settings: Value) ->
 }
 
 /// `liveThemeSettings`: the live theme's settings (EMI carried), else the legacy `store.theme`.
-async fn live_theme_settings(ctx: &Ctx<'_>, legacy: &Value) -> R<Value> {
+pub(super) async fn live_theme_settings(ctx: &Ctx<'_>, legacy: &Value) -> R<Value> {
     let row = query_opt_c(ctx, r#"select "id", "settings" from "theme" where "theme"."role" = 'main'"#, &[]).await?;
     match row {
         Some(r) => {

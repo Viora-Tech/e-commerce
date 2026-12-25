@@ -1147,3 +1147,36 @@ pub(super) fn payment_received(
         .set("estimated", V::Bool(base_estimated || fee_source != "actual"))
         .build()
 }
+
+/// `parseProfitCosts(store.apps)` as JSON (Settings › Costs for profit).
+pub(super) fn profit_costs_value(apps: Option<&Value>) -> Value {
+    parse_profit_costs(apps).j.to_value()
+}
+
+/// `feeAverageKey(provider, methodRaw)`: the fee card row (gateway, rate id) a payment's fee
+/// belongs to (profit-fee-averages.ts).
+pub(super) fn fee_average_key(provider: &str, method_raw: Option<&Value>) -> (String, String) {
+    if let Some(table) = fee_table_of(provider) {
+        let rows: &[&str] = match table {
+            "phonepe" => &["upi", "credit_card", "debit_card", "wallet"],
+            "snapmint" | "velocity" => &["all"],
+            _ => METHOD_RATE_IDS,
+        };
+        if rows.contains(&"all") {
+            return (table.to_string(), "all".into());
+        }
+        if let Some(m) = method_rate_id(parse_method(method_raw).as_ref()) {
+            if rows.contains(&m) {
+                return (table.to_string(), m.to_string());
+            }
+        }
+    }
+    (provider.to_string(), "other".into())
+}
+
+/// `FEE_TABLE_GATEWAYS` ids in order, and `feeTableOf`.
+pub(super) const FEE_TABLES: &[&str] = FEE_TABLE_GATEWAYS;
+pub(super) fn fee_table(provider: &str) -> Option<String> {
+    fee_table_of(provider).map(String::from)
+}
+pub(super) const FEE_FREE: &[&str] = FEE_FREE_METHODS;

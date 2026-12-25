@@ -112,6 +112,18 @@ function transform(src: string): Node {
   // `(r) => [...new Set(r)]`: first-seen order, no repeats.
   m = s.match(/^\(?(\w+)\)? => \[\.\.\.new Set\(\1\)\]$/)
   if (m) return { t: 'tx', hook: 'dedupe' }
+  // `(list) => [...new Set(list)].sort()`: no repeats, then JS's default (UTF-16) string sort.
+  m = s.match(/^\(?(\w+)\)? => \[\.\.\.new Set\(\1\)\]\.sort\(\)$/)
+  if (m) return { t: 'tx', hook: 'dedupe_sort' }
+  // `(rows) => [...new Map(rows.map((r) => [r.key, r])).values()]`: one row per key, the last
+  // one, at the place of the first.
+  m = s.match(/^\(?(\w+)\)? => \[\.\.\.new Map\(\1\.map\(\(?(\w+)\)? => \[\2\.(\w+), \2\]\)\)\.values\(\)\]$/)
+  if (m) return { t: 'tx', hook: 'last_by_key', key: m[3] }
+  // Checkout wording overrides: known keys only (CHECKOUT_TEXT_KEYS), trimmed, blanks dropped.
+  if (/^\(?raw\)? => \{ const out = \{\}; for \(const \[k, v\] of Object\.entries\(raw\)\) \{ const text = v\.trim\(\); if \(isCheckoutTextKey\(k\) && text\) out\[k\] = text; \} return out; \}$/.test(s)) {
+    const keys = constant('CHECKOUT_TEXT_KEYS')
+    if (Array.isArray(keys)) return { t: 'tx', hook: 'trim_known_keys', keys }
+  }
   // `(qs) => qs.filter(Boolean)`: drop the falsy items (blank strings, 0, false, null).
   m = s.match(/^\(?(\w+)\)? => \1\.filter\(Boolean\)$/)
   if (m) return { t: 'tx', hook: 'filter_truthy' }

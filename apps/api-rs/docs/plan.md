@@ -392,6 +392,8 @@ Rust cannot copy that and stay a read, so each one stays on TS until its issue i
 - `shipments.productRecharges`: #1914.
 - `metaobjects.variantMetafields`: #1918, fixed on dev (3768d1930). Once that fix reaches
   rust-move, re-add the Rust port (it matched every answer; kept out of `kit_routes.rs` until then).
+- `cartUpsell.analyticsCsv`: not in TS's read list, so each export writes an activity row. The Rust
+  port matched (removed from `kit_batch12.rs`); route it once TS treats it as a read.
 - `customerPrivacy.request` and `themes.lastSaved`: #1921. Both Rust ports matched every answer
   (`kit_batch4.rs`); route them in `kit_routes.rs` once the fix reaches rust-move.
 
@@ -430,6 +432,18 @@ Rust cannot copy that and stay a read, so each one stays on TS until its issue i
    `lines_availability`), `customers.export`, `store.getPreorder`, `store.getPreferences`
    (`store_prefs.rs`). TS bug #1916: an order number past int4 answers 500 (Rust hands it back).
    No new crates (owner approves those).
+2e. Done 25 Dec (kit 12, `kit_batch12.rs`, `landed_cost.rs`): `checkoutSettings.get` (checkout zod
+   program with three new transform hooks in `zparse.rs`; theme colours as `withThemeColours`; no
+   PIN code file here hands back), `profitCosts.get` (fee averages via `profit.rs`
+   `fee_average_key`), `rollouts.results` (A/B z-test verdict), `metaobjects.references` (all seven
+   kinds), `gstInvoices.seriesNext` and `gstInvoices.queue.stats` (series formatting, `{GST}` token,
+   financial year), `search.overview`, `cartUpsell.analytics`, `backInStock.overview`, and the landed
+   cost maths (`allocate`, `splitCharge`, `computeLandedCosts`, `costingGroup`, `loadCosting`) for
+   `purchaseOrders.costs` and `inboundShipments.costs`. Sweep 153/153, DB the same.
+   `cartUpsell.analyticsCsv` was ported and matched, but TS logs every call as a change (a
+   `store_activity` row), so it stays on TS (see the section above).
+   Not started (heavy): `gstInvoices.challans.plan`, `search.filters.get` (browseProducts facets),
+   `policies.template` (433-line templates). Off-limits: `emi.settings.get` (payment settings).
 3. Done 25 Dec: simple writes (automatic-collection re-sync, handle change with redirects and
    menus, GSTIN check, consent writer), checked on two DB copies by `tools/write_parity.ts`.
 5. Tier 4 money writes: not started; shadow mode first (TS and Rust on fresh fixtures, rows compared).

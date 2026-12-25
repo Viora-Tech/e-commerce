@@ -278,6 +278,41 @@ pub fn parse(node: &Value, input: Option<&Value>) -> Z {
                     }
                     Ok(Some(Value::Array(out)))
                 }
+                (Some("dedupe_sort"), Some(Value::Array(xs))) => {
+                    let mut out: Vec<String> = Vec::new();
+                    for x in xs {
+                        let Value::String(s) = x else { return Err(ZErr::Unsupported("sort of a non-string".into())) };
+                        if !out.contains(&s) {
+                            out.push(s);
+                        }
+                    }
+                    out.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
+                    Ok(Some(Value::Array(out.into_iter().map(Value::String).collect())))
+                }
+                (Some("last_by_key"), Some(Value::Array(xs))) => {
+                    let key = tx.get("key").and_then(Value::as_str).ok_or_else(|| ZErr::Unsupported("last_by_key".into()))?;
+                    let mut out: Vec<(String, Value)> = Vec::new();
+                    for x in xs {
+                        let Some(Value::String(k)) = x.get(key).cloned() else { return Err(ZErr::Unsupported("Map key not a string".into())) };
+                        match out.iter_mut().find(|(o, _)| *o == k) {
+                            Some(e) => e.1 = x,
+                            None => out.push((k, x)),
+                        }
+                    }
+                    Ok(Some(Value::Array(out.into_iter().map(|(_, v)| v).collect())))
+                }
+                (Some("trim_known_keys"), Some(Value::Object(o))) => {
+                    let keys = tx["keys"].as_array().ok_or_else(|| ZErr::Unsupported("trim_known_keys".into()))?;
+                    let mut out = Map::new();
+                    for (k, v) in o {
+                        let Value::String(v) = v else { return Err(ZErr::Unsupported("override not a string".into())) };
+                        let text = v.trim_matches(js_space);
+                        if !text.is_empty() && keys.iter().any(|x| x.as_str() == Some(k.as_str())) {
+                            out.insert(k, Value::String(text.to_string()));
+                        }
+                    }
+                    Ok(Some(Value::Object(out)))
+                }
                 // `normalisePhone(v) ?? v`: '' and +91 numbers come back unchanged either way.
                 (Some("phone_or_self"), Some(Value::String(v))) => {
                     let b = v.as_bytes();

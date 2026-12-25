@@ -232,3 +232,9 @@ pub async fn home_cards(ctx: &Ctx<'_>, _i: In) -> R<V> {
     kept.sort_by(|a, b| pri(b).partial_cmp(&pri(a)).unwrap_or(std::cmp::Ordering::Equal));
     Ok(V::A(kept.iter().map(|c| V::J(js_json(c))).collect()))
 }
+
+/// `pincodeDirectoryInstalled()` when Rust can tell: Ok(true) with the file read; Err (no file
+/// here, or a broken one) hands back, as TS may find one from its own folder.
+pub(super) fn pincode_directory_installed() -> Result<bool, String> {
+    DIRECTORY.get_or_init(read_directory).as_ref().map(|_| true).map_err(|e| e.clone())
+}
