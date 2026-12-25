@@ -325,7 +325,12 @@ async fn own_row(tx: &Tx<'_>, kind: &Kind) -> Result<Option<Own>, AnyErr> {
         _ => return Ok(Some(Own::default())),
     };
     let params: Vec<&(dyn tokio_postgres::types::ToSql + Sync)> = args.iter().map(|a| a as &(dyn tokio_postgres::types::ToSql + Sync)).collect();
-    Ok(tx.query(sql, &params).await?.first().map(|r| Own {
+    let rows = tx.query(sql, &params).await?;
+    // `/collections/all` without a collection of that handle: every product (`ALL_PRODUCTS`).
+    if rows.is_empty() && matches!(kind, Kind::Collection(h) if h == "all") {
+        return Ok(Some(Own { title: "All products".into(), handle: "all".into(), ..Own::default() }));
+    }
+    Ok(rows.first().map(|r| Own {
         title: s(r, 0),
         seo_title: s(r, 1),
         seo_description: s(r, 2),
@@ -783,7 +788,8 @@ async fn render_in(
     let theme_banner = groups[2].items.iter().any(|i| i.pointer("/props/sectionType").and_then(Json::as_str) == Some("cookie-banner"));
 
     let listing: Option<Query> = kind.listed().then(|| listing_query(req.query));
-    let path = req.path;
+    // `/collections/all/` is the same page as `/collections/all` to the theme (Next's `request.path` has no slash).
+    let path = req.path.strip_suffix('/').filter(|p| !p.is_empty()).unwrap_or(req.path);
     let theme_id_s = theme_id.to_string();
     let payment: Vec<String> = PAYMENT_TYPES.iter().map(|s| s.to_string()).collect();
     let about = PageAbout {

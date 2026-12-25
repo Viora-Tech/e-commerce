@@ -222,7 +222,7 @@ Sweep of every page of the local Waimers copy (Next with `STOREFRONT_PLAIN_MORE=
 | `/blogs/news` | `own-section` (MainBlog) | plain on both sides, equal; 10 URLs checked with 15 test posts (tags, pages, bad page numbers) |
 | Products (72) | drawn | drawn |
 | `/pages/*` | drawn | drawn |
-| `/collections/<handle>` (7) | `app-embed`, then MainCollection | still React |
+| `/collections/<handle>` (7 + all) | `app-embed`, then MainCollection | plain on both sides, equal |
 | `/collections`, `/search`, `/cart` | `app-embed` / Next's own pages | still React |
 | Articles, 404 | Next's own pages | still React |
 | Policies | not published locally | - |
@@ -234,7 +234,7 @@ template's first MainBlog. CSS comes from packages/blocks via
 checker refuses `offset`, so the rows before the page are read and dropped in Rust, the same
 work as Next's `offset`.
 
-Collection page (written 25 Dec, both sides; byte-equal check still to run):
+Collection page (25 Dec, both sides, byte-equal on 21 URLs: every handle, pages, sorts, the old `sort`, filters, price, no-match, trailing slash; past-last-page, unknown and `?view=` hand back on both):
 - The quantity-breaks embed draws nothing on a collection page: both sides leave it out there
   (`LISTING_SILENT_EMBEDS`, Next `plain-html/embeds.ts`, Rust `render/mod.rs`).
 - `MainCollection`: Next `lib/plain-html/own/collection.ts` + `collection-load.ts`, Rust
@@ -256,7 +256,7 @@ Collection page (written 25 Dec, both sides; byte-equal check still to run):
 ## Left, in order
 
 1. Reviews widget in the theme's review slot; Snapmint/Razorpay EMI (breaks cards, Cashfree/Velocity EMI and the reviews stars + structured data done).
-2. Collection page main section plain (written 25 Dec; run the combined byte-equal check).
+2. ~~Collection page main section plain~~ done 25 Dec (byte-equal).
 3. Loyalty launcher as an island (button drawn by the server, panel in a frame like the chat
    card; 3 to 5 days per side, `docs/app-embeds.md`).
 4. Reviews carousel in a theme app block slot (`app-block` skip; about 2 days per side).
