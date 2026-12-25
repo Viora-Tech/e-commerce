@@ -377,9 +377,24 @@ PREORDER_CASES = [
      emi_sql(EMI_LINE) + preorder_sql("dysphoria-aria-glasspad", note="'Pre-orders ship in order.'")),
     ("pre-order + launch ahead", "dysphoria-aria-glasspad", None,
      preorder_sql("dysphoria-aria-glasspad", ship_date="'2027-02-14 10:00:00+00'", note="'Soon.'") + launch_sql("dysphoria-aria-glasspad")),
-    ("pre-order: campaign hands back", "dysphoria-aria-glasspad", None,
+    ("pre-order: bare campaign", "dysphoria-aria-glasspad", None,
      f"insert into preorder_campaign (id, store_id, name) values ('{CAMPAIGN_ID}', '{STORE}', 'rs parity');\n"
      + preorder_sql("dysphoria-aria-glasspad", campaign_id=f"'{CAMPAIGN_ID}'")),
+    # A campaign's badge, price after its discount, colours, button, note and deposit; the
+    # product keeps its own shipping.
+    ("pre-order: campaign with design, discount and deposit", "superglide-glass-mousepad-v2", None,
+     f"""insert into preorder_campaign (id, store_id, name, ships_in_days, "limit", payment_mode, deposit_percent, discount_type, discount_value, content, design)
+values ('{CAMPAIGN_ID}', '{STORE}', 'rs parity', 30, 4, 'percentage', 20, 'percentage', 15,
+ {lit({"buttonText": " Reserve <early> ", "badgeText": "Early bird", "productNote": "Batch ships by {ship_month}."})},
+ {lit({"buttonBackground": "#112233", "buttonText": " #ffffff ", "badgeBackground": "not-a-colour", "badgeText": "#abc"})});
+"""
+     + preorder_sql("superglide-glass-mousepad-v2", campaign_id=f"'{CAMPAIGN_ID}'", ship_date="'2027-03-01 18:45:00+00'", own="array['shipping']")),
+    ("pre-order: campaign fixed off, product keeps button and payment", "es-saturn-pro-gaming-mousepad", None,
+     f"""insert into preorder_campaign (id, store_id, name, ship_date, payment_mode, deposit_paise, discount_type, discount_value, content, design)
+values ('{CAMPAIGN_ID}', '{STORE}', 'rs parity', '2027-02-10 00:00:00+00', 'fixed', 40000, 'fixed', 30000,
+ {lit({"buttonText": "Campaign button", "badgeText": "  "})}, {lit({"badgeBackground": "#000"})});
+"""
+     + preorder_sql("es-saturn-pro-gaming-mousepad", campaign_id=f"'{CAMPAIGN_ID}'", button_label="'Own button'", payment_mode="'full'", own="array['button','payment','note']", note="'Own note.'")),
 ]
 
 
@@ -690,12 +705,21 @@ MARKET_CASES = [
     ("market: rupees +10%", "es-saturn-pro-gaming-mousepad", UPI, market_sql(currency="INR", rate="null", rounding="none", bp=1000), market_headers("INR")),
     ("market: AED pre-order deposit", "es-saturn-pro-gaming-mousepad", None,
      market_sql() + preorder_sql("es-saturn-pro-gaming-mousepad", ships_in_days="20", payment_mode="'fixed'", deposit_paise="50000"), market_headers("AED")),
-    # EMI hides abroad; at home in an adjusted rupee market its tiles are Next's for now, as are
-    # the Quantity breaks cards in any market.
+    # EMI hides abroad; at home in an adjusted rupee market its tiles stay at the rupee price.
+    # Quantity breaks cards convert, except with a catalog's fixed price (Next's for now).
     ("market: AED, EMI on (hidden abroad)", EMI_CASES[1][1], EMI_CASES[1][2], market_sql() + EMI_CASES[1][3], market_headers("AED")),
-    ("market: India +10%, EMI hands back", EMI_CASES[1][1], EMI_CASES[1][2],
+    ("market: India +10%, EMI in rupees", EMI_CASES[1][1], EMI_CASES[1][2],
      market_sql(currency="INR", rate="null", rounding="none", bp=1000, country="IN") + EMI_CASES[1][3], market_headers("INR", "IN")),
-    ("market: AED, breaks hand back", BREAK_CASES[0][1], None, market_sql() + BREAK_CASES[0][2], market_headers("AED")),
+    ("market: India, not in the chosen catalog, EMI", EMI_CASES[1][1], EMI_CASES[1][2],
+     market_sql(currency="INR", rate="null", rounding="none", country="IN", catalog=("chosen", 0, True, ["dysphoria-aria-glasspad"], {})) + EMI_CASES[1][3],
+     market_headers("INR", "IN")),
+    ("market: AED, breaks convert", BREAK_CASES[0][1], None, market_sql() + BREAK_CASES[0][2], market_headers("AED")),
+    ("market: JPY whole, breaks convert (amount savings)", BREAK_CASES[1][1], None,
+     market_sql(currency="JPY", rate="1.79", rounding="whole") + BREAK_CASES[1][2], market_headers("JPY")),
+    ("market: India +10%, breaks convert", BREAK_CASES[0][1], None,
+     market_sql(currency="INR", rate="null", rounding="none", bp=1000, country="IN") + BREAK_CASES[0][2], market_headers("INR", "IN")),
+    ("market: AED, breaks with a fixed price hand back", BREAK_CASES[0][1], None,
+     market_sql(catalog=("all", 0, True, [], {BREAK_CASES[0][1]: (19900, 24900)})) + BREAK_CASES[0][2], market_headers("AED")),
 ]
 EMI_NET_CASES += [
     ("emi: snapmint + pre-order deposit", "es-saturn-pro-gaming-mousepad", EMI_SNAP,

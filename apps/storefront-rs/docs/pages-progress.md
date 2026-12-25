@@ -159,22 +159,25 @@ Left inside the box:
   and the pre-order returns line per variant, the quantity cap (stock plus room left under the
   limit), no Buy it now, dispatch line, breaks cards or dispatch badges; `PreOrder` and
   `availabilityStarts` in the structured data. The island gives the theme's sticky bar the
-  pre-order label on a pre-order variant and its own back on another. 7 whole.py cases (one
-  campaign case hands back on both sides). Still handed back: a product in a pre-order campaign
-  (`main-product:preorder-campaign`: its badge, pre-order price and button / badge colours, which
-  are Tailwind classes the plain page lacks), and a pre-order note on a page whose theme sections
-  hold their own `/cart/add` product form (`main-product:preorder-liquid-note`, React's
-  `LiquidPreorderNote`). About 1 day per side for campaigns.
+  pre-order label on a pre-order variant and its own back on another. Pre-order campaigns are drawn
+  too (25 Dec, late): the campaign's terms (each unless the product keeps its own), its badge,
+  its price after the discount, its note and its button / badge colours as React's Tailwind
+  classes and CSS variables (the rules in `MAIN_PRODUCT_CSS`, in the utilities layer as on the
+  React page). 9 whole.py cases, 2 generated campaign cases. Still handed back: a pre-order note
+  on a page whose theme sections hold their own `/cart/add` product form
+  (`main-product:preorder-liquid-note`, React's `LiquidPreorderNote`).
 - Markets prices: drawn on both sides (25 Dec). The box prices in the market's currency with its
   rate, rounding, adjustment and catalog (fixed prices, compare-at shown or hidden), as React's
   `Price`/`useFormatPaise`: price, MRP, saving, badge, deposit line. No tax note outside rupees;
   abroad no UPI price, payment signals or EMI. Not sold here draws React's "Not available in
   your country" panel. Rust now also draws a domain market with one country and one language
   (Next's `NO_MARKET`); subfolder markets (`/ae/...`) never reach the plain path (Next's proxy).
-  Still Next's: Quantity breaks cards in a market (`main-product:market-breaks`), EMI tiles in an
-  adjusted rupee market at home (`main-product:market-emi`) and, on Rust only, a product outside
-  the market's catalog (`main-product:not-sold-here`: Next draws it without a Liquid `product`).
-  whole.py `--products` has 9 market cases.
+  Since 25 Dec (late) also drawn: Quantity breaks cards in a market (every amount
+  `formatPresentment`'s; the island converts with the same rule from the data's `m`), EMI tiles in
+  a rupee market at home (they stay at the rupee price, as React's `EmiOffers`), and on Rust a
+  product outside the market's catalog (drawn without a Liquid `product`, as Next does). Still
+  Next's: breaks cards when the market's catalog fixes a price of the product's variants
+  (`main-product:market-breaks-fixed`). whole.py `--products` has 13 market cases.
 
 ## Store SEO quick wins (25 Dec)
 

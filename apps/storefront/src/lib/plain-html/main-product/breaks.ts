@@ -1,4 +1,5 @@
 import type { BreakLook, BreakProduct, QuantityBreakDeal } from '@commerce/blocks/quantity-breaks'
+import { CURRENCIES, formatPresentment, isCurrency, type MarketPricing } from '@commerce/money'
 import { BREAKS_DRAW } from './breaks-draw'
 
 /**
@@ -47,19 +48,64 @@ type Draw = (
 // The same source the island runs, so the first state and every later one draw alike.
 const draw = new Function(`${BREAKS_DRAW}\nreturn qbDraw`)() as Draw
 
-/** The tier cards as the page opens (the default tier on the page's variant), or '' for none. */
+/**
+ * A market's pricing as the island converts with it (`presentmentMinor` + `formatMoney`, keys in
+ * one fixed order, Rust writes the same): a currency the page cannot word stays in rupees.
+ */
+export type BreaksMarket = {
+  currency: string
+  rate: number
+  adjustmentBp: number
+  rounding: MarketPricing['rounding']
+  digits: number
+  locale: string
+}
+
+export function breaksMarket(p: MarketPricing): BreaksMarket {
+  if (!isCurrency(p.currency)) {
+    return { currency: 'INR', rate: 1, adjustmentBp: 0, rounding: 'none', digits: 2, locale: 'en-IN' }
+  }
+  const meta = CURRENCIES[p.currency]
+  return {
+    currency: p.currency,
+    rate: p.rate,
+    adjustmentBp: p.adjustmentBp,
+    rounding: p.rounding,
+    digits: meta.minorUnit,
+    locale: meta.defaultLocale,
+  }
+}
+
+/**
+ * Whether a market's catalog fixes the price of any of the product's variants: React's cards
+ * then sum fixed unit prices per line and drop "each" (`useBreakCards`), which the plain cards
+ * do not do yet.
+ */
+export function breaksFixedPrice(data: PlainBreaks, p: MarketPricing | null): boolean {
+  return data.product.variants.some((v) => p?.fixedMinor?.[v.id] !== undefined)
+}
+
+/**
+ * The tier cards as the page opens (the default tier on the page's variant), or '' for none. In
+ * a market every amount is `formatPresentment`'s, as React's `useFormatPaise` / `useFormatCart`.
+ */
 export function breaksHtml(
   data: PlainBreaks,
   money: (paise: number) => string,
   moneyFormat: string | null,
+  pricing: MarketPricing | null = null,
 ): string {
   const out = draw(
     data,
     { variantId: null, quantity: data.deal.defaultQuantity, chosen: {}, gifts: {}, ticked: [] },
-    money,
+    pricing ? (paise) => formatPresentment(paise, pricing) : money,
   )
   if (!out.html) return ''
-  const json = JSON.stringify({ ...data, f: moneyFormat }).replace(/</g, '\\u003c')
+  const json = JSON.stringify({
+    ...data,
+    f: moneyFormat,
+    ...(pricing ? { m: breaksMarket(pricing) } : {}),
+  }).replace(/</g, '\\u003c')
   return `${out.html}<script type="application/json" data-qb-data>${json}</script>`
 }
 
@@ -196,7 +242,25 @@ export const BREAKS_ISLAND = `(function () {
   try { data = JSON.parse(dataEl.textContent || '{}'); } catch (e) { return; }
   ${BREAKS_DRAW}
   var inr = null;
+  // A market (\`breaksMarket\`): \`formatPresentment\`, rate, adjustment and rounding, then the
+  // currency's own words (\`formatMoney\`).
+  function market(paise) {
+    var m = data.m, minor = paise;
+    if (!(m.currency === 'INR' && m.rate === 1 && m.adjustmentBp === 0) && paise !== 0) {
+      var scale = Math.pow(10, m.digits);
+      var major = (Math.abs(paise) / 100) * m.rate * (1 + m.adjustmentBp / 10000);
+      var units;
+      if (m.rounding === 'whole') units = Math.round(major) * scale;
+      else if (m.rounding === 'x99') units = m.digits === 0 ? Math.ceil(major) : (Math.floor(major + 1e-9) + 1) * scale - scale / 100;
+      else units = Math.round(major * scale);
+      minor = (paise < 0 ? -1 : 1) * Math.max(units, 0);
+    }
+    var value = minor / Math.pow(10, m.digits);
+    var digits = Number.isInteger(value) ? 0 : m.digits;
+    return new Intl.NumberFormat(m.locale, { style: 'currency', currency: m.currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+  }
   function money(paise) {
+    if (data.m) return market(paise);
     var f = data.f;
     if (f) {
       var major = paise / 100;

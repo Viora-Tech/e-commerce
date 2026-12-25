@@ -622,8 +622,12 @@ struct View {
 }
 
 /// `breaksHtml`: the cards as the page opens and the island's data; '' with no card to show.
-pub fn html(b: &Breaks, money_format: Option<&str>) -> String {
-    let money = |p: i64| store_money(p, money_format);
+pub fn html(b: &Breaks, money_format: Option<&str>, pricing: Option<&Pricing>) -> String {
+    // In a market every amount is `formatPresentment`'s, as React's `useFormatPaise`.
+    let money = |p: i64| match pricing {
+        Some(m) => super::html::format_presentment(p, m, None),
+        None => store_money(p, money_format),
+    };
     let look = &b.look;
     let x = b.extras.as_ref();
     let Some(page) = b.variants.iter().find(|v| v.id == b.first_variant_id).filter(|v| v.purchasable) else { return String::new() };
@@ -798,7 +802,7 @@ pub fn html(b: &Breaks, money_format: Option<&str>) -> String {
         h += &format!("<p role=\"alert\" class=\"qb-short\">{}</p>", esc(&format!("Only {} left in {}. Pick another one.", v.cap.unwrap_or(0), v.title)));
     }
     h += "</fieldset>";
-    h + "<script type=\"application/json\" data-qb-data>" + &json(b, money_format).replace('<', "\\u003c") + "</script>"
+    h + "<script type=\"application/json\" data-qb-data>" + &json(b, money_format, pricing).replace('<', "\\u003c") + "</script>"
 }
 
 /// `JSON.stringify` of a string.
@@ -806,8 +810,42 @@ fn js(v: &str) -> String {
     serde_json::to_string(v).unwrap_or_else(|_| "\"\"".into())
 }
 
-/// The island's data, in the key order Next writes (`plainBreaksOf`, then `f`).
-fn json(b: &Breaks, money_format: Option<&str>) -> String {
+type Pricing = crate::pages::data::pricing::MarketPricing;
+
+/// `CURRENCIES[code].defaultLocale` (@commerce/money), for the island's `Intl.NumberFormat`.
+const LOCALES: [(&str, &str); 22] = [
+    ("INR", "en-IN"), ("USD", "en-US"), ("EUR", "en-IE"), ("AED", "en-AE"), ("GBP", "en-GB"), ("SAR", "en-SA"),
+    ("QAR", "en-QA"), ("KWD", "en-KW"), ("OMR", "en-OM"), ("BHD", "en-BH"), ("SGD", "en-SG"), ("AUD", "en-AU"),
+    ("CAD", "en-CA"), ("MYR", "en-MY"), ("NPR", "en-NP"), ("LKR", "en-LK"), ("BDT", "en-BD"), ("JPY", "en-JP"),
+    ("CHF", "de-CH"), ("NZD", "en-NZ"), ("HKD", "en-HK"), ("ZAR", "en-ZA"),
+];
+
+/// `breaksMarket`: the market as the island converts with it; a currency it cannot word stays in
+/// rupees. None when the page cannot name the currency's locale (the caller hands back).
+pub fn market_json(p: &Pricing) -> Option<String> {
+    use crate::pages::data::pricing::{is_currency, minor_digits};
+    if !is_currency(&p.currency) {
+        return Some("{\"currency\":\"INR\",\"rate\":1,\"adjustmentBp\":0,\"rounding\":\"none\",\"digits\":2,\"locale\":\"en-IN\"}".into());
+    }
+    let locale = LOCALES.iter().find(|(c, _)| *c == p.currency)?.1;
+    Some(format!(
+        "{{\"currency\":{},\"rate\":{},\"adjustmentBp\":{},\"rounding\":{},\"digits\":{},\"locale\":{}}}",
+        js(&p.currency),
+        js_num(p.rate),
+        js_num(p.adjustment_bp),
+        js(&p.rounding),
+        minor_digits(&p.currency),
+        js(locale)
+    ))
+}
+
+/// Whether the market's catalog fixes a price of the product's variants (`breaksFixedPrice`).
+pub fn fixed_price(b: &Breaks, p: Option<&Pricing>) -> bool {
+    p.is_some_and(|p| b.variants.iter().any(|v| v.id.parse::<uuid::Uuid>().is_ok_and(|id| p.fixed_minor.contains_key(&id))))
+}
+
+/// The island's data, in the key order Next writes (`plainBreaksOf`, then `f`, then `m` in a market).
+fn json(b: &Breaks, money_format: Option<&str>, pricing: Option<&Pricing>) -> String {
     let tiers: Vec<String> = b
         .tiers
         .iter()
@@ -869,7 +907,7 @@ fn json(b: &Breaks, money_format: Option<&str>) -> String {
         .collect();
     let l = &b.look;
     format!(
-        "{{\"deal\":{{\"id\":{},\"title\":{},\"tiers\":[{}],\"defaultQuantity\":{},\"extras\":{}}},\"product\":{{\"id\":{},\"title\":{},\"firstVariantId\":{},\"options\":[{}],\"variants\":[{}]}},\"look\":{{\"heading\":{},\"savings\":{},\"accentColour\":{},\"savingColour\":{},\"cardColour\":{},\"corners\":{},\"showEach\":{},\"showPicker\":{},\"showBadge\":{},\"hideStepper\":{}}},\"style\":{},\"f\":{}}}",
+        "{{\"deal\":{{\"id\":{},\"title\":{},\"tiers\":[{}],\"defaultQuantity\":{},\"extras\":{}}},\"product\":{{\"id\":{},\"title\":{},\"firstVariantId\":{},\"options\":[{}],\"variants\":[{}]}},\"look\":{{\"heading\":{},\"savings\":{},\"accentColour\":{},\"savingColour\":{},\"cardColour\":{},\"corners\":{},\"showEach\":{},\"showPicker\":{},\"showBadge\":{},\"hideStepper\":{}}},\"style\":{},\"f\":{}{}}}",
         js(&b.deal_id),
         js(&b.deal_title),
         tiers.join(","),
@@ -891,7 +929,8 @@ fn json(b: &Breaks, money_format: Option<&str>) -> String {
         l.show_badge,
         l.hide_stepper,
         js(&b.style),
-        money_format.map_or("null".into(), js)
+        money_format.map_or("null".into(), js),
+        pricing.and_then(market_json).map(|m| format!(",\"m\":{m}")).unwrap_or_default()
     )
 }
 
@@ -906,6 +945,26 @@ mod tests {
         assert_eq!(tier_line("Best value: {saved} off", None, Some("₹1")).as_deref(), Some("Best value: ₹1 off"));
         assert_eq!(tier_line("", Some("₹1 each"), None).as_deref(), Some("₹1 each"));
         assert_eq!(tier_line("Hi", None, None).as_deref(), Some("Hi"));
+    }
+
+    #[test]
+    fn market_data() {
+        let mut p = Pricing {
+            currency: "AED".into(),
+            rate: 0.0431,
+            adjustment_bp: 0.0,
+            rounding: "x99".into(),
+            fixed_minor: Default::default(),
+            compare_at_fixed_minor: Default::default(),
+            hide_compare_at: false,
+        };
+        assert_eq!(market_json(&p).unwrap(), r#"{"currency":"AED","rate":0.0431,"adjustmentBp":0,"rounding":"x99","digits":2,"locale":"en-AE"}"#);
+        p.currency = "KWD".into();
+        p.rate = 1.0;
+        p.adjustment_bp = 1000.0;
+        assert_eq!(market_json(&p).unwrap(), r#"{"currency":"KWD","rate":1,"adjustmentBp":1000,"rounding":"x99","digits":3,"locale":"en-KW"}"#);
+        p.currency = "XYZ".into();
+        assert_eq!(market_json(&p).unwrap(), r#"{"currency":"INR","rate":1,"adjustmentBp":0,"rounding":"none","digits":2,"locale":"en-IN"}"#);
     }
 
     #[test]

@@ -3436,7 +3436,10 @@
     "payNowPaise": 50000,
     "payLaterPaise": 199900
    },
-   "nonRefundableDays": 10
+   "nonRefundableDays": 10,
+   "badgeText": null,
+   "pricePaise": null,
+   "colours": null
   },
   "pricing": null,
   "notSoldHere": false,
@@ -3625,7 +3628,10 @@
     "payNowPaise": 25000,
     "payLaterPaise": 224900
    },
-   "nonRefundableDays": null
+   "nonRefundableDays": null,
+   "badgeText": null,
+   "pricePaise": null,
+   "colours": null
   },
   "pricing": null,
   "notSoldHere": false,
@@ -3853,7 +3859,10 @@
    "shipDate": "3 Sept 2027",
    "note": "Arrives soon.",
    "deposit": null,
-   "nonRefundableDays": null
+   "nonRefundableDays": null,
+   "badgeText": null,
+   "pricePaise": null,
+   "colours": null
   },
   "pricing": null,
   "notSoldHere": false,
@@ -3941,6 +3950,440 @@
    "trustBadgesLayout": "chips"
   },
   "html": "<div class=\"shopify-section\"><section class=\"section-product page-width\" data-wc-product-box><nav class=\"breadcrumbs\" aria-label=\"Breadcrumb\"><ol class=\"breadcrumbs__list\"><li class=\"breadcrumbs__item\"><a href=\"/\" class=\"breadcrumbs__link\">Home</a></li><li class=\"breadcrumbs__item\"><span class=\"breadcrumbs__separator\" aria-hidden=\"true\"></span><a href=\"/collections/glasspads\" class=\"breadcrumbs__link\">Glasspads</a></li><li class=\"breadcrumbs__item\"><span class=\"breadcrumbs__separator\" aria-hidden=\"true\"></span><span class=\"breadcrumbs__current\" aria-current=\"page\">Glide Pad &#x27;XL&#x27; &lt;Pro&gt; &amp; co</span></li></ol></nav><div class=\"product-layout\"><div class=\"product-layout__gallery\" data-wc-part=\"gallery\"><div class=\"product-gallery\"><div class=\"product-gallery__stage\"><div class=\"product-gallery__main\" data-direction=\"forward\"><div class=\"product-gallery__slide is-active\" aria-hidden=\"false\"><button type=\"button\" class=\"product-gallery__zoom\" aria-label=\"Zoom in on image\" tabindex=\"0\" data-wc-zoom=\"0\"><img src=\"https://cdn.example.com/p/1.jpg?v=1\" alt=\"Glide Pad &#x27;XL&#x27; &lt;Pro&gt; &amp; co\" width=\"1200\" height=\"1200\" loading=\"eager\" fetchpriority=\"high\" sizes=\"(min-width: 990px) 50vw, 100vw\"/></button></div><div class=\"product-gallery__slide\" aria-hidden=\"true\"><button type=\"button\" class=\"product-gallery__zoom\" aria-label=\"Zoom in on image\" tabindex=\"-1\" data-wc-zoom=\"1\"><img src=\"https://cdn.example.com/p/2.jpg?v=1\" alt=\"Glide Pad &#x27;XL&#x27; &lt;Pro&gt; &amp; co\" width=\"1200\" height=\"1200\" loading=\"lazy\" sizes=\"(min-width: 990px) 50vw, 100vw\"/></button></div><div class=\"product-gallery__slide\" aria-hidden=\"true\"><button type=\"button\" class=\"product-gallery__zoom\" aria-label=\"Zoom in on image\" tabindex=\"-1\" data-wc-zoom=\"2\"><img src=\"https://cdn.example.com/p/3.jpg?v=1\" alt=\"Pic &quot;3&quot; &amp; &lt;more&gt;\" width=\"1200\" height=\"1200\" loading=\"lazy\" sizes=\"(min-width: 990px) 50vw, 100vw\"/></button></div></div><button type=\"button\" class=\"product-gallery__nav product-gallery__nav--prev\" aria-label=\"Previous image\" data-wc-step=\"-1\"><svg class=\"icon icon--arrow\" width=\"18\" height=\"18\" viewBox=\"0 0 12.6649 23.3084\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><g transform=\"translate(12.6649,0) scale(-1,1)\"><path d=\"M11.6658 23.3084C11.4004 23.3096 11.1456 23.2039 10.9591 23.0151L0.292453 12.3484C-0.0974845 11.958 -0.0974845 11.3255 0.292453 10.9351L10.9591 0.26839C11.3531 -0.0987553 11.9671 -0.087922 12.3479 0.292894C12.7288 0.67371 12.7396 1.28771 12.3725 1.68172L2.41245 11.6417L12.3725 21.6017C12.7624 21.9921 12.7624 22.6246 12.3725 23.0151C12.1859 23.2039 11.9312 23.3096 11.6658 23.3084Z\" fill=\"currentColor\"/></g></svg></button><button type=\"button\" class=\"product-gallery__nav product-gallery__nav--next\" aria-label=\"Next image\" data-wc-step=\"1\"><svg class=\"icon icon--arrow\" width=\"18\" height=\"18\" viewBox=\"0 0 12.6649 23.3084\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><g transform=\"translate(12.6649,0) scale(-1,1)\"><path d=\"M11.6658 23.3084C11.4004 23.3096 11.1456 23.2039 10.9591 23.0151L0.292453 12.3484C-0.0974845 11.958 -0.0974845 11.3255 0.292453 10.9351L10.9591 0.26839C11.3531 -0.0987553 11.9671 -0.087922 12.3479 0.292894C12.7288 0.67371 12.7396 1.28771 12.3725 1.68172L2.41245 11.6417L12.3725 21.6017C12.7624 21.9921 12.7624 22.6246 12.3725 23.0151C12.1859 23.2039 11.9312 23.3096 11.6658 23.3084Z\" fill=\"currentColor\"/></g></svg></button></div><div class=\"product-gallery__rail\"><div class=\"product-gallery__thumbs\"><button type=\"button\" class=\"product-gallery__thumb is-active\" aria-label=\"View image 1\" aria-current=\"true\" data-wc-slide=\"0\"><img src=\"https://cdn.example.com/p/1.jpg?v=1\" alt=\"\" width=\"80\" height=\"80\" loading=\"lazy\"/></button><button type=\"button\" class=\"product-gallery__thumb\" aria-label=\"View image 2\" aria-current=\"false\" data-wc-slide=\"1\"><img src=\"https://cdn.example.com/p/2.jpg?v=1\" alt=\"\" width=\"80\" height=\"80\" loading=\"lazy\"/></button><button type=\"button\" class=\"product-gallery__thumb\" aria-label=\"View image 3\" aria-current=\"false\" data-wc-slide=\"2\"><img src=\"https://cdn.example.com/p/3.jpg?v=1\" alt=\"\" width=\"80\" height=\"80\" loading=\"lazy\"/></button></div></div><div class=\"product-gallery__dots\"><button type=\"button\" class=\"product-gallery__dot is-active\" aria-label=\"View image 1\" data-wc-slide=\"0\"></button><button type=\"button\" class=\"product-gallery__dot\" aria-label=\"View image 2\" data-wc-slide=\"1\"></button><button type=\"button\" class=\"product-gallery__dot\" aria-label=\"View image 3\" data-wc-slide=\"2\"></button></div><dialog class=\"product-gallery__lightbox\" aria-label=\"Product image\"><button type=\"button\" class=\"product-gallery__lightbox-close\" aria-label=\"Close\" data-wc-lightbox-close><svg class=\"icon icon--close\" width=\"16\" height=\"16\" viewBox=\"0 0 13 13\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12.5 0.5L0.5 12.5\" stroke=\"currentColor\" stroke-width=\"1.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M0.5 0.5L12.5 12.5\" stroke=\"currentColor\" stroke-width=\"1.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></button><button type=\"button\" class=\"product-gallery__lightbox-nav product-gallery__lightbox-nav--prev\" aria-label=\"Previous image\" data-wc-lightbox-step=\"-1\"><svg class=\"icon icon--arrow\" width=\"20\" height=\"20\" viewBox=\"0 0 12.6649 23.3084\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><g transform=\"translate(12.6649,0) scale(-1,1)\"><path d=\"M11.6658 23.3084C11.4004 23.3096 11.1456 23.2039 10.9591 23.0151L0.292453 12.3484C-0.0974845 11.958 -0.0974845 11.3255 0.292453 10.9351L10.9591 0.26839C11.3531 -0.0987553 11.9671 -0.087922 12.3479 0.292894C12.7288 0.67371 12.7396 1.28771 12.3725 1.68172L2.41245 11.6417L12.3725 21.6017C12.7624 21.9921 12.7624 22.6246 12.3725 23.0151C12.1859 23.2039 11.9312 23.3096 11.6658 23.3084Z\" fill=\"currentColor\"/></g></svg></button><div class=\"product-gallery__lightbox-stage\"><img class=\"product-gallery__lightbox-image\" src=\"https://cdn.example.com/p/1.jpg?v=1\" alt=\"Glide Pad &#x27;XL&#x27; &lt;Pro&gt; &amp; co\" width=\"1600\" height=\"1600\" loading=\"lazy\" sizes=\"(min-width: 990px) 100vw, 200vw\"/><img class=\"product-gallery__lightbox-image\" src=\"https://cdn.example.com/p/2.jpg?v=1\" alt=\"Glide Pad &#x27;XL&#x27; &lt;Pro&gt; &amp; co\" width=\"1600\" height=\"1600\" loading=\"lazy\" sizes=\"(min-width: 990px) 100vw, 200vw\"/><img class=\"product-gallery__lightbox-image\" src=\"https://cdn.example.com/p/3.jpg?v=1\" alt=\"Pic &quot;3&quot; &amp; &lt;more&gt;\" width=\"1600\" height=\"1600\" loading=\"lazy\" sizes=\"(min-width: 990px) 100vw, 200vw\"/></div><button type=\"button\" class=\"product-gallery__lightbox-nav product-gallery__lightbox-nav--next\" aria-label=\"Next image\" data-wc-lightbox-step=\"1\"><svg class=\"icon icon--arrow\" width=\"20\" height=\"20\" viewBox=\"0 0 12.6649 23.3084\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><g transform=\"translate(12.6649,0) scale(-1,1)\"><path d=\"M11.6658 23.3084C11.4004 23.3096 11.1456 23.2039 10.9591 23.0151L0.292453 12.3484C-0.0974845 11.958 -0.0974845 11.3255 0.292453 10.9351L10.9591 0.26839C11.3531 -0.0987553 11.9671 -0.087922 12.3479 0.292894C12.7288 0.67371 12.7396 1.28771 12.3725 1.68172L2.41245 11.6417L12.3725 21.6017C12.7624 21.9921 12.7624 22.6246 12.3725 23.0151C12.1859 23.2039 11.9312 23.3096 11.6658 23.3084Z\" fill=\"currentColor\"/></g></svg></button></dialog></div></div><div class=\"product-layout__info\"><div class=\"wc-part\" data-wc-part=\"title\"><h1 class=\"product-info__title\">Glide Pad &#x27;XL&#x27; &lt;Pro&gt; &amp; co</h1></div><a class=\"product-info__rating product-info__rating--invite\" href=\"#reviews\"><span class=\"product-info__rating-empty\" aria-hidden=\"true\"><svg class=\"icon icon--star\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 2.75L14.976 8.78L21.63 9.75L16.815 14.443L17.952 21.07L12 17.94L6.048 21.07L7.185 14.443L2.37 9.75L9.024 8.78L12 2.75Z\" fill=\"currentColor\"/></svg><svg class=\"icon icon--star\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 2.75L14.976 8.78L21.63 9.75L16.815 14.443L17.952 21.07L12 17.94L6.048 21.07L7.185 14.443L2.37 9.75L9.024 8.78L12 2.75Z\" fill=\"currentColor\"/></svg><svg class=\"icon icon--star\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 2.75L14.976 8.78L21.63 9.75L16.815 14.443L17.952 21.07L12 17.94L6.048 21.07L7.185 14.443L2.37 9.75L9.024 8.78L12 2.75Z\" fill=\"currentColor\"/></svg><svg class=\"icon icon--star\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 2.75L14.976 8.78L21.63 9.75L16.815 14.443L17.952 21.07L12 17.94L6.048 21.07L7.185 14.443L2.37 9.75L9.024 8.78L12 2.75Z\" fill=\"currentColor\"/></svg><svg class=\"icon icon--star\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 2.75L14.976 8.78L21.63 9.75L16.815 14.443L17.952 21.07L12 17.94L6.048 21.07L7.185 14.443L2.37 9.75L9.024 8.78L12 2.75Z\" fill=\"currentColor\"/></svg></span><span class=\"product-info__rating-invite\">Be the first to review</span></a><div class=\"wc-part\" data-wc-part=\"price\"><div class=\"product-info__price product-info__price--large\"><div class=\"price\"><span class=\"price__current\">₹2,499</span></div></div></div><div class=\"wc-part\" data-wc-part=\"signals\"></div><div class=\"wc-part\" data-wc-part=\"picker\"></div><div class=\"wc-part\" data-wc-part=\"stock\"></div><div class=\"wc-part\" data-wc-part=\"above\"></div><div class=\"wc-part\" data-wc-part=\"buy\"><div class=\"product-info__buy\"><p class=\"product-info__launch text-small product-info__launch--animate\" aria-live=\"polite\">Launches<!-- --> <!-- -->5 Jan 2027, 8:35 am</p><p class=\"product-info__preorder-ship text-small\">Expected to ship<!-- --> <!-- -->3 Sept 2027</p><div class=\"buy-buttons\" data-buy-buttons=\"true\"><div class=\"buy-buttons__row\"><button type=\"button\" class=\"btn btn--primary buy-buttons__submit buy-buttons__submit--preorder\" disabled=\"\" data-wc-add><span class=\"btn__label\">Launching in 11d 3h</span></button></div></div><a href=\"/pages/preorder-updates\" class=\"product-info__preorder-link text-small\">Preorder updates<svg class=\"icon icon--arrow\" width=\"14\" height=\"14\" viewBox=\"0 0 12.6649 23.3084\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><g transform=\"translate(12.6649,0) scale(-1,1)\"><path d=\"M11.6658 23.3084C11.4004 23.3096 11.1456 23.2039 10.9591 23.0151L0.292453 12.3484C-0.0974845 11.958 -0.0974845 11.3255 0.292453 10.9351L10.9591 0.26839C11.3531 -0.0987553 11.9671 -0.087922 12.3479 0.292894C12.7288 0.67371 12.7396 1.28771 12.3725 1.68172L2.41245 11.6417L12.3725 21.6017C12.7624 21.9921 12.7624 22.6246 12.3725 23.0151C12.1859 23.2039 11.9312 23.3096 11.6658 23.3084Z\" fill=\"currentColor\"/></g></svg></a></div></div><div class=\"wc-part\" data-wc-part=\"after\"></div><div class=\"wc-part\" data-wc-part=\"trust\"><div class=\"trust-badges\"><div class=\"trust-badges__item\"><span class=\"trust-badges__icon\"><svg class=\"icon icon--guaranteed\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10.79 15.17C10.59 15.17 10.4 15.09 10.26 14.95L7.84 12.53C7.55 12.24 7.55 11.76 7.84 11.47C8.13 11.18 8.61 11.18 8.9 11.47L10.79 13.36L15.09 9.06C15.38 8.77 15.86 8.77 16.15 9.06C16.44 9.35 16.44 9.83 16.15 10.12L11.32 14.95C11.18 15.09 10.99 15.17 10.79 15.17Z\" fill=\"currentColor\"/><path d=\"M12 22.75C11.37 22.75 10.74 22.54 10.25 22.12L8.67 20.76C8.51 20.62 8.11 20.48 7.9 20.48H6.18C4.7 20.48 3.5 19.28 3.5 17.8V16.09C3.5 15.88 3.36 15.49 3.22 15.33L1.87 13.74C1.05 12.77 1.05 11.24 1.87 10.27L3.22 8.68C3.36 8.52 3.5 8.13 3.5 7.92V6.2C3.5 4.72 4.7 3.52 6.18 3.52H7.91C8.12 3.52 8.52 3.37 8.68 3.24L10.26 1.88C11.24 1.04 12.77 1.04 13.75 1.88L15.33 3.24C15.49 3.38 15.89 3.52 16.1 3.52H17.8C19.28 3.52 20.48 4.72 20.48 6.2V7.9C20.48 8.11 20.63 8.51 20.77 8.67L22.13 10.25C22.97 11.23 22.97 12.76 22.13 13.74L20.77 15.32C20.63 15.48 20.48 15.88 20.48 16.09V17.79C20.48 19.27 19.28 20.47 17.8 20.47H16.1C15.89 20.47 15.49 20.62 15.33 20.75L13.75 22.11C13.26 22.54 12.63 22.75 12 22.75ZM6.18 5.02C5.53 5.02 5 5.55 5 6.2V7.91C5 8.48 4.73 9.21 4.36 9.64L3.01 11.23C2.66 11.64 2.66 12.35 3.01 12.76L4.36 14.35C4.73 14.79 5 15.51 5 16.08V17.79C5 18.44 5.53 18.97 6.18 18.97H7.91C8.49 18.97 9.22 19.24 9.66 19.62L11.24 20.98C11.65 21.33 12.37 21.33 12.78 20.98L14.36 19.62C14.8 19.25 15.53 18.97 16.11 18.97H17.81C18.46 18.97 18.99 18.44 18.99 17.79V16.09C18.99 15.51 19.26 14.78 19.64 14.34L21 12.76C21.35 12.35 21.35 11.63 21 11.22L19.64 9.64C19.26 9.2 18.99 8.47 18.99 7.89V6.2C18.99 5.55 18.46 5.02 17.81 5.02H16.11C15.53 5.02 14.8 4.75 14.36 4.37L12.78 3.01C12.37 2.66 11.65 2.66 11.24 3.01L9.66 4.38C9.22 4.75 8.48 5.02 7.91 5.02H6.18Z\" fill=\"currentColor\"/></svg></span><span class=\"trust-badges__label\">1-Year Warranty</span></div><div class=\"trust-badges__item\"><span class=\"trust-badges__icon\"><svg class=\"icon icon--payment\" width=\"20\" height=\"20\" viewBox=\"0 0 11.6967 18\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M11.2229 7.98007C11.0473 7.84184 9.49689 6.13449 8.61893 5.33873C8.61519 5.33499 8.61519 5.33499 8.61519 5.33126V1.65504C8.61519 0.743462 7.87173 0 6.96015 0H1.53923C0.691158 0 0 0.694894 0 1.53923V10.1619C0 11.0735 0.743462 11.8169 1.65504 11.8169H3.23163H3.63138C3.69863 11.8169 3.75467 11.7572 3.7472 11.6899L3.66127 10.9577C3.6538 10.8979 3.60523 10.8568 3.54545 10.8568H3.39975H3.31009C3.24658 10.8568 3.19427 10.8045 3.19427 10.741V0.945205C3.19427 0.881694 3.24658 0.82939 3.31009 0.82939H6.97136C7.34122 0.82939 7.64384 1.132 7.64384 1.50187V9.50436V10.2927C7.64384 10.5467 7.46824 10.7634 7.23288 10.8306C7.22914 10.8306 7.22914 10.8306 7.2254 10.8306C6.82565 10.6139 6.35492 9.68742 6.28394 9.54172C6.27646 9.53051 6.27273 9.51557 6.27273 9.50436C6.24658 9.26899 5.98132 6.99004 4.76712 6.99004C4.7335 6.99004 4.69988 6.99004 4.66625 6.99377C4.66625 6.99377 3.69489 7.07596 4.49813 9.84433C4.49813 9.8518 4.50187 9.85554 4.50187 9.86301L4.85679 12.9303C4.85679 12.934 4.85679 12.9377 4.86052 12.9452C4.89041 13.061 5.2939 14.6264 6.33624 15.736C6.35492 15.7584 6.36613 15.7846 6.36613 15.8144V16.0797C6.36613 16.0872 6.36239 16.0909 6.35492 16.0909H6.26152C6.03362 16.0909 5.84682 16.2777 5.84682 16.5056V17.5853C5.84682 17.8132 6.03362 18 6.26152 18H10.6588C10.8867 18 11.0735 17.8132 11.0735 17.5853V16.5131C11.0735 16.2852 10.8867 16.0984 10.6588 16.0984C10.6513 16.0984 10.6476 16.0946 10.6476 16.0872C10.7933 14.7347 11.3163 10.1096 11.5965 9.7472C11.604 9.73599 11.6115 9.72478 11.6152 9.70984C11.6638 9.54172 11.9066 8.51432 11.2229 7.98007ZM1.72976 10.7484C1.72976 10.8082 1.6812 10.8531 1.62516 10.8531C1.25903 10.8531 0.960149 10.5542 0.960149 10.188V1.4944C0.960149 1.12827 1.25903 0.82939 1.62516 0.82939C1.68493 0.82939 1.72976 0.877958 1.72976 0.933997V10.7484Z\" fill=\"currentColor\"/></svg></span><span class=\"trust-badges__label\">Secure payments</span></div><div class=\"trust-badges__item\"><span class=\"trust-badges__icon\"><svg class=\"icon icon--check\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4.5 12.5L9.5 17.5L19.5 7\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span><span class=\"trust-badges__label\">1.5K+ orders delivered</span></div><a class=\"trust-badges__item trust-badges__item--ask\" href=\"https://wa.me/919355074123?text=Hi%20Waimers%2C%20I%20have%20a%20question%20about%20the%20Glide%20Pad%20&#x27;XL&#x27;%20%3CPro%3E%20%26%20co%3A%20%2Fproducts%2Fglide-pad\" target=\"_blank\" rel=\"noopener\"><span class=\"trust-badges__icon\"><svg class=\"icon icon--whatsapp\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3.5 20.5L4.7 16.4A8.2 8.2 0 1 1 7.9 19.5L3.5 20.5Z\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linejoin=\"round\"/><path d=\"M9.1 8.1C9.3 7.7 9.6 7.8 9.8 7.8C10 7.8 10.2 7.8 10.4 8.2C10.6 8.7 11 9.7 11.1 9.8C11.2 10 11.2 10.1 11.1 10.3C11 10.5 10.9 10.6 10.8 10.8C10.6 10.9 10.5 11.1 10.6 11.3C10.8 11.6 11.2 12.3 11.9 12.9C12.7 13.6 13.4 13.8 13.7 14C13.9 14.1 14 14 14.2 13.9C14.3 13.7 14.7 13.3 14.8 13.1C15 12.9 15.1 12.9 15.3 13C15.5 13.1 16.5 13.6 16.7 13.7C16.9 13.8 17.1 13.9 17.1 14C17.2 14.2 17.2 14.7 17 15.3C16.8 15.9 15.8 16.5 15.3 16.5C14.8 16.6 14.2 16.6 13.6 16.4C13.2 16.3 12.7 16.1 12.1 15.8C9.5 14.7 8.2 12.1 8.1 11.9C8 11.7 7.3 10.8 7.3 9.8C7.3 8.9 7.8 8.4 8 8.2C8.2 8 8.4 8 8.5 8L9.1 8.1Z\" fill=\"currentColor\"/></svg></span><span class=\"trust-badges__label\">Ask us about this product</span><svg class=\"icon icon--arrow\" width=\"14\" height=\"14\" viewBox=\"0 0 12.6649 23.3084\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><g transform=\"translate(12.6649,0) scale(-1,1)\"><path d=\"M11.6658 23.3084C11.4004 23.3096 11.1456 23.2039 10.9591 23.0151L0.292453 12.3484C-0.0974845 11.958 -0.0974845 11.3255 0.292453 10.9351L10.9591 0.26839C11.3531 -0.0987553 11.9671 -0.087922 12.3479 0.292894C12.7288 0.67371 12.7396 1.28771 12.3725 1.68172L2.41245 11.6417L12.3725 21.6017C12.7624 21.9921 12.7624 22.6246 12.3725 23.0151C12.1859 23.2039 11.9312 23.3096 11.6658 23.3084Z\" fill=\"currentColor\"/></g></svg></a></div></div><details class=\"product-accordion\"><summary class=\"product-accordion__summary\"><span class=\"product-accordion__title\">Warranty &amp; claims</span><span class=\"product-accordion__toggle\" aria-hidden=\"true\"></span></summary><div class=\"product-accordion__body rte\"><p><strong>Unboxing video</strong> is mandatory.</p><p>Message us.</p></div></details></div></div><script type=\"application/json\" data-wc-product>{\"product\":\"01a2-prod\",\"v\":[{\"id\":\"v1\",\"o\":[],\"a\":false,\"s\":0,\"i\":false,\"po\":1,\"p\":{}}],\"l\":\"2027-01-05T03:05:00.000Z\",\"pl\":\"Pre-order\"}</script></section></div>"
+ },
+ {
+  "props": {
+   "id": "main",
+   "specRows": "sensor | Sensor\ndpi | Max DPI\nweight | Weight\ndimensions | Dimensions",
+   "offerBody": "<p>Pay by UPI and we take another 3% off.</p><ol><li>Choose <strong>UPI ID</strong> at checkout.</li><li>Pay the discounted amount — done.</li></ol>",
+   "showShare": false,
+   "showSpecs": true,
+   "accordions": [
+    {
+     "body": "",
+     "title": "Specification",
+     "metafieldKey": "specification"
+    },
+    {
+     "body": "",
+     "title": "Package contents",
+     "metafieldKey": "package_contents"
+    },
+    {
+     "body": "<p><strong>Unboxing video</strong> is mandatory.</p><p>Message us.</p>",
+     "title": "Warranty & claims",
+     "metafieldKey": ""
+    }
+   ],
+   "showRating": true,
+   "showVendor": false,
+   "specFields": "## Core\nSensor | spec_sensor | sensor\nMax DPI | spec_dpi | speed\n## Build\nWeight | spec_weight | weight\nMaterial | spec_material | none\nMissing | spec_none | check",
+   "upiPercent": 3,
+   "paymentNote": "Extra 3% off on UPI & bank transfer",
+   "showEmiHint": true,
+   "trustBadges": [
+    {
+     "icon": "guaranteed",
+     "label": "1-Year Warranty"
+    },
+    {
+     "icon": "shipping",
+     "label": "Ships within 24-48 business hours"
+    },
+    {
+     "icon": "payment",
+     "label": "Secure payments"
+    },
+    {
+     "icon": "nope",
+     "label": "1.5K+ orders delivered"
+    }
+   ],
+   "deliveryText": "Ships within 24-48 business hours",
+   "offerHeading": "Extra 3% off on UPI & bank transfer",
+   "showStockBar": true,
+   "showAssurance": false,
+   "showAccordions": true,
+   "stockThreshold": 25,
+   "whatsappNumber": "+91 93550 74123",
+   "offerSupportUrl": "",
+   "showDescription": false,
+   "showReturnsLine": false,
+   "showTrustBadges": true,
+   "showWhatsappAsk": false,
+   "whatsappMessage": "Hi Waimers, I have a question about the [product]:",
+   "showPreorderLink": true,
+   "offerSupportLabel": "Still stuck? Message us",
+   "showPaymentSignals": true,
+   "trustWhatsappLabel": "Ask us about this product",
+   "showPreorderBadge": true
+  },
+  "rating": null,
+  "product": {
+   "id": "01a2-prod",
+   "handle": "glide-pad",
+   "title": "Glide Pad 'XL' <Pro> & co",
+   "vendor": "Glide",
+   "productType": "Mousepads",
+   "collection": {
+    "title": "Glasspads",
+    "url": "/collections/glasspads"
+   },
+   "images": [
+    {
+     "url": "https://cdn.example.com/p/1.jpg?v=1",
+     "alt": null,
+     "contentType": "image/jpeg",
+     "variants": null,
+     "width": null,
+     "compactUrl": null
+    },
+    {
+     "url": "https://cdn.example.com/p/2.jpg?v=1",
+     "alt": null,
+     "contentType": "image/jpeg",
+     "variants": null,
+     "width": null,
+     "compactUrl": null
+    },
+    {
+     "url": "https://cdn.example.com/p/3.jpg?v=1",
+     "alt": "Pic \"3\" & <more>",
+     "contentType": "image/jpeg",
+     "variants": null,
+     "width": null,
+     "compactUrl": null
+    }
+   ],
+   "options": [
+    {
+     "id": "o-size",
+     "name": "Size",
+     "values": [
+      {
+       "id": "s-m",
+       "value": "M"
+      },
+      {
+       "id": "s-l",
+       "value": "L"
+      }
+     ]
+    }
+   ],
+   "variants": [
+    {
+     "id": "v-a",
+     "title": "M",
+     "pricePaise": 249900,
+     "mrpPaise": null,
+     "available": 0,
+     "purchasable": true,
+     "optionValueIds": [
+      "s-m"
+     ],
+     "imageUrl": null,
+     "imageUrls": [],
+     "preorder": true,
+     "preorderRoom": null
+    },
+    {
+     "id": "v-b",
+     "title": "L",
+     "pricePaise": 249900,
+     "mrpPaise": null,
+     "available": 12,
+     "purchasable": true,
+     "optionValueIds": [
+      "s-l"
+     ],
+     "imageUrl": null,
+     "imageUrls": [],
+     "preorder": true,
+     "preorderRoom": null
+    }
+   ],
+   "fields": {}
+  },
+  "upiDiscount": null,
+  "moneyFormat": null,
+  "policyPanels": [],
+  "launch": null,
+  "preorder": {
+   "buttonLabel": "Pre-order <early>",
+   "shipDate": "30 Jan 2027",
+   "note": "Campaign note & more.",
+   "deposit": {
+    "payNowPaise": 40000,
+    "payLaterPaise": 159920
+   },
+   "nonRefundableDays": 7,
+   "badgeText": "Early <bird>",
+   "pricePaise": 199920,
+   "colours": {
+    "buttonBackground": "#112233",
+    "buttonText": "#fff",
+    "badgeBackground": null,
+    "badgeText": "#abcdef"
+   }
+  },
+  "pricing": null,
+  "notSoldHere": false,
+  "name": "pre-order campaign: badge, price, button and badge colours",
+  "settings": {
+   "showEmiHint": true,
+   "showTaxNote": false,
+   "showSaving": false,
+   "showUpiPrice": false,
+   "showDispatchLine": false,
+   "showDeliveryEstimate": false,
+   "galleryLayout": "rail",
+   "lensZoom": true,
+   "showVendor": false,
+   "showRating": true,
+   "showRatingInvite": true,
+   "showPreorderBadge": true,
+   "ratingValue": 0,
+   "ratingCount": 0,
+   "showPaymentSignals": true,
+   "paymentNote": "Extra 3% off on UPI & bank transfer",
+   "upiPercent": 3,
+   "offerHeading": "Extra 3% off on UPI & bank transfer",
+   "offerBody": "<p>Pay by UPI and we take another 3% off.</p><ol><li>Choose <strong>UPI ID</strong> at checkout.</li><li>Pay the discounted amount — done.</li></ol>",
+   "offerSupportLabel": "Still stuck? Message us",
+   "offerSupportUrl": "",
+   "showStockBar": true,
+   "stockThreshold": 25,
+   "showPreorderLink": true,
+   "preorderLinkUrl": "/pages/preorder-updates",
+   "deliveryText": "Ships within 24-48 business hours",
+   "showSpecs": true,
+   "specFields": "## Core\nSensor | spec_sensor | sensor\nMax DPI | spec_dpi | speed\n## Build\nWeight | spec_weight | weight\nMaterial | spec_material | none\nMissing | spec_none | check",
+   "specRows": "sensor | Sensor\ndpi | Max DPI\nweight | Weight\ndimensions | Dimensions",
+   "showDescription": false,
+   "showAccordions": true,
+   "accordions": [
+    {
+     "title": "Specification",
+     "body": "",
+     "metafieldKey": "specification"
+    },
+    {
+     "title": "Package contents",
+     "body": "",
+     "metafieldKey": "package_contents"
+    },
+    {
+     "title": "Warranty & claims",
+     "body": "<p><strong>Unboxing video</strong> is mandatory.</p><p>Message us.</p>",
+     "metafieldKey": ""
+    }
+   ],
+   "showPolicyPanels": true,
+   "showTrustBadges": true,
+   "trustBadges": [
+    {
+     "icon": "guaranteed",
+     "label": "1-Year Warranty"
+    },
+    {
+     "icon": "shipping",
+     "label": "Ships within 24-48 business hours"
+    },
+    {
+     "icon": "payment",
+     "label": "Secure payments"
+    },
+    {
+     "icon": "nope",
+     "label": "1.5K+ orders delivered"
+    }
+   ],
+   "trustWhatsappLabel": "Ask us about this product",
+   "showAssurance": false,
+   "assuranceReturns": "1-year warranty. 7-day return if it arrives damaged or wrong.",
+   "assuranceReturnsPreorder": "1-year warranty.",
+   "showReturnsLine": false,
+   "showWhatsappAsk": false,
+   "whatsappNumber": "+91 93550 74123",
+   "whatsappMessage": "Hi Waimers, I have a question about the [product]:",
+   "showShare": false,
+   "uppercaseTitle": false,
+   "addToCartStyle": "outline",
+   "trustBadgesLayout": "chips"
+  },
+  "html": "<div class=\"shopify-section\"><section class=\"section-product page-width\" data-wc-product-box><nav class=\"breadcrumbs\" aria-label=\"Breadcrumb\"><ol class=\"breadcrumbs__list\"><li class=\"breadcrumbs__item\"><a href=\"/\" class=\"breadcrumbs__link\">Home</a></li><li class=\"breadcrumbs__item\"><span class=\"breadcrumbs__separator\" aria-hidden=\"true\"></span><a href=\"/collections/glasspads\" class=\"breadcrumbs__link\">Glasspads</a></li><li class=\"breadcrumbs__item\"><span class=\"breadcrumbs__separator\" aria-hidden=\"true\"></span><span class=\"breadcrumbs__current\" aria-current=\"page\">Glide Pad &#x27;XL&#x27; &lt;Pro&gt; &amp; co</span></li></ol></nav><div class=\"product-layout\"><div class=\"product-layout__gallery\" data-wc-part=\"gallery\"><div class=\"product-gallery\"><div class=\"product-gallery__stage\"><div class=\"product-gallery__main\" data-direction=\"forward\"><div class=\"product-gallery__slide is-active\" aria-hidden=\"false\"><button type=\"button\" class=\"product-gallery__zoom\" aria-label=\"Zoom in on image\" tabindex=\"0\" data-wc-zoom=\"0\"><img src=\"https://cdn.example.com/p/1.jpg?v=1\" alt=\"Glide Pad &#x27;XL&#x27; &lt;Pro&gt; &amp; co\" width=\"1200\" height=\"1200\" loading=\"eager\" fetchpriority=\"high\" sizes=\"(min-width: 990px) 50vw, 100vw\"/></button></div><div class=\"product-gallery__slide\" aria-hidden=\"true\"><button type=\"button\" class=\"product-gallery__zoom\" aria-label=\"Zoom in on image\" tabindex=\"-1\" data-wc-zoom=\"1\"><img src=\"https://cdn.example.com/p/2.jpg?v=1\" alt=\"Glide Pad &#x27;XL&#x27; &lt;Pro&gt; &amp; co\" width=\"1200\" height=\"1200\" loading=\"lazy\" sizes=\"(min-width: 990px) 50vw, 100vw\"/></button></div><div class=\"product-gallery__slide\" aria-hidden=\"true\"><button type=\"button\" class=\"product-gallery__zoom\" aria-label=\"Zoom in on image\" tabindex=\"-1\" data-wc-zoom=\"2\"><img src=\"https://cdn.example.com/p/3.jpg?v=1\" alt=\"Pic &quot;3&quot; &amp; &lt;more&gt;\" width=\"1200\" height=\"1200\" loading=\"lazy\" sizes=\"(min-width: 990px) 50vw, 100vw\"/></button></div></div><button type=\"button\" class=\"product-gallery__nav product-gallery__nav--prev\" aria-label=\"Previous image\" data-wc-step=\"-1\"><svg class=\"icon icon--arrow\" width=\"18\" height=\"18\" viewBox=\"0 0 12.6649 23.3084\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><g transform=\"translate(12.6649,0) scale(-1,1)\"><path d=\"M11.6658 23.3084C11.4004 23.3096 11.1456 23.2039 10.9591 23.0151L0.292453 12.3484C-0.0974845 11.958 -0.0974845 11.3255 0.292453 10.9351L10.9591 0.26839C11.3531 -0.0987553 11.9671 -0.087922 12.3479 0.292894C12.7288 0.67371 12.7396 1.28771 12.3725 1.68172L2.41245 11.6417L12.3725 21.6017C12.7624 21.9921 12.7624 22.6246 12.3725 23.0151C12.1859 23.2039 11.9312 23.3096 11.6658 23.3084Z\" fill=\"currentColor\"/></g></svg></button><button type=\"button\" class=\"product-gallery__nav product-gallery__nav--next\" aria-label=\"Next image\" data-wc-step=\"1\"><svg class=\"icon icon--arrow\" width=\"18\" height=\"18\" viewBox=\"0 0 12.6649 23.3084\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><g transform=\"translate(12.6649,0) scale(-1,1)\"><path d=\"M11.6658 23.3084C11.4004 23.3096 11.1456 23.2039 10.9591 23.0151L0.292453 12.3484C-0.0974845 11.958 -0.0974845 11.3255 0.292453 10.9351L10.9591 0.26839C11.3531 -0.0987553 11.9671 -0.087922 12.3479 0.292894C12.7288 0.67371 12.7396 1.28771 12.3725 1.68172L2.41245 11.6417L12.3725 21.6017C12.7624 21.9921 12.7624 22.6246 12.3725 23.0151C12.1859 23.2039 11.9312 23.3096 11.6658 23.3084Z\" fill=\"currentColor\"/></g></svg></button></div><div class=\"product-gallery__rail\"><div class=\"product-gallery__thumbs\"><button type=\"button\" class=\"product-gallery__thumb is-active\" aria-label=\"View image 1\" aria-current=\"true\" data-wc-slide=\"0\"><img src=\"https://cdn.example.com/p/1.jpg?v=1\" alt=\"\" width=\"80\" height=\"80\" loading=\"lazy\"/></button><button type=\"button\" class=\"product-gallery__thumb\" aria-label=\"View image 2\" aria-current=\"false\" data-wc-slide=\"1\"><img src=\"https://cdn.example.com/p/2.jpg?v=1\" alt=\"\" width=\"80\" height=\"80\" loading=\"lazy\"/></button><button type=\"button\" class=\"product-gallery__thumb\" aria-label=\"View image 3\" aria-current=\"false\" data-wc-slide=\"2\"><img src=\"https://cdn.example.com/p/3.jpg?v=1\" alt=\"\" width=\"80\" height=\"80\" loading=\"lazy\"/></button></div></div><div class=\"product-gallery__dots\"><button type=\"button\" class=\"product-gallery__dot is-active\" aria-label=\"View image 1\" data-wc-slide=\"0\"></button><button type=\"button\" class=\"product-gallery__dot\" aria-label=\"View image 2\" data-wc-slide=\"1\"></button><button type=\"button\" class=\"product-gallery__dot\" aria-label=\"View image 3\" data-wc-slide=\"2\"></button></div><dialog class=\"product-gallery__lightbox\" aria-label=\"Product image\"><button type=\"button\" class=\"product-gallery__lightbox-close\" aria-label=\"Close\" data-wc-lightbox-close><svg class=\"icon icon--close\" width=\"16\" height=\"16\" viewBox=\"0 0 13 13\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12.5 0.5L0.5 12.5\" stroke=\"currentColor\" stroke-width=\"1.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M0.5 0.5L12.5 12.5\" stroke=\"currentColor\" stroke-width=\"1.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></button><button type=\"button\" class=\"product-gallery__lightbox-nav product-gallery__lightbox-nav--prev\" aria-label=\"Previous image\" data-wc-lightbox-step=\"-1\"><svg class=\"icon icon--arrow\" width=\"20\" height=\"20\" viewBox=\"0 0 12.6649 23.3084\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><g transform=\"translate(12.6649,0) scale(-1,1)\"><path d=\"M11.6658 23.3084C11.4004 23.3096 11.1456 23.2039 10.9591 23.0151L0.292453 12.3484C-0.0974845 11.958 -0.0974845 11.3255 0.292453 10.9351L10.9591 0.26839C11.3531 -0.0987553 11.9671 -0.087922 12.3479 0.292894C12.7288 0.67371 12.7396 1.28771 12.3725 1.68172L2.41245 11.6417L12.3725 21.6017C12.7624 21.9921 12.7624 22.6246 12.3725 23.0151C12.1859 23.2039 11.9312 23.3096 11.6658 23.3084Z\" fill=\"currentColor\"/></g></svg></button><div class=\"product-gallery__lightbox-stage\"><img class=\"product-gallery__lightbox-image\" src=\"https://cdn.example.com/p/1.jpg?v=1\" alt=\"Glide Pad &#x27;XL&#x27; &lt;Pro&gt; &amp; co\" width=\"1600\" height=\"1600\" loading=\"lazy\" sizes=\"(min-width: 990px) 100vw, 200vw\"/><img class=\"product-gallery__lightbox-image\" src=\"https://cdn.example.com/p/2.jpg?v=1\" alt=\"Glide Pad &#x27;XL&#x27; &lt;Pro&gt; &amp; co\" width=\"1600\" height=\"1600\" loading=\"lazy\" sizes=\"(min-width: 990px) 100vw, 200vw\"/><img class=\"product-gallery__lightbox-image\" src=\"https://cdn.example.com/p/3.jpg?v=1\" alt=\"Pic &quot;3&quot; &amp; &lt;more&gt;\" width=\"1600\" height=\"1600\" loading=\"lazy\" sizes=\"(min-width: 990px) 100vw, 200vw\"/></div><button type=\"button\" class=\"product-gallery__lightbox-nav product-gallery__lightbox-nav--next\" aria-label=\"Next image\" data-wc-lightbox-step=\"1\"><svg class=\"icon icon--arrow\" width=\"20\" height=\"20\" viewBox=\"0 0 12.6649 23.3084\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><g transform=\"translate(12.6649,0) scale(-1,1)\"><path d=\"M11.6658 23.3084C11.4004 23.3096 11.1456 23.2039 10.9591 23.0151L0.292453 12.3484C-0.0974845 11.958 -0.0974845 11.3255 0.292453 10.9351L10.9591 0.26839C11.3531 -0.0987553 11.9671 -0.087922 12.3479 0.292894C12.7288 0.67371 12.7396 1.28771 12.3725 1.68172L2.41245 11.6417L12.3725 21.6017C12.7624 21.9921 12.7624 22.6246 12.3725 23.0151C12.1859 23.2039 11.9312 23.3096 11.6658 23.3084Z\" fill=\"currentColor\"/></g></svg></button></dialog></div></div><div class=\"product-layout__info\"><div class=\"wc-part\" data-wc-part=\"title\"><h1 class=\"product-info__title\">Glide Pad &#x27;XL&#x27; &lt;Pro&gt; &amp; co<span class=\"product-info__preorder-badge\">Pre-order</span></h1></div><a class=\"product-info__rating product-info__rating--invite\" href=\"#reviews\"><span class=\"product-info__rating-empty\" aria-hidden=\"true\"><svg class=\"icon icon--star\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 2.75L14.976 8.78L21.63 9.75L16.815 14.443L17.952 21.07L12 17.94L6.048 21.07L7.185 14.443L2.37 9.75L9.024 8.78L12 2.75Z\" fill=\"currentColor\"/></svg><svg class=\"icon icon--star\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 2.75L14.976 8.78L21.63 9.75L16.815 14.443L17.952 21.07L12 17.94L6.048 21.07L7.185 14.443L2.37 9.75L9.024 8.78L12 2.75Z\" fill=\"currentColor\"/></svg><svg class=\"icon icon--star\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 2.75L14.976 8.78L21.63 9.75L16.815 14.443L17.952 21.07L12 17.94L6.048 21.07L7.185 14.443L2.37 9.75L9.024 8.78L12 2.75Z\" fill=\"currentColor\"/></svg><svg class=\"icon icon--star\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 2.75L14.976 8.78L21.63 9.75L16.815 14.443L17.952 21.07L12 17.94L6.048 21.07L7.185 14.443L2.37 9.75L9.024 8.78L12 2.75Z\" fill=\"currentColor\"/></svg><svg class=\"icon icon--star\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 2.75L14.976 8.78L21.63 9.75L16.815 14.443L17.952 21.07L12 17.94L6.048 21.07L7.185 14.443L2.37 9.75L9.024 8.78L12 2.75Z\" fill=\"currentColor\"/></svg></span><span class=\"product-info__rating-invite\">Be the first to review</span></a><div class=\"wc-part\" data-wc-part=\"price\"><div class=\"product-info__price product-info__price--large\"><div class=\"price\"><span class=\"price__current\">₹2,499</span></div></div></div><div class=\"wc-part\" data-wc-part=\"signals\"></div><div class=\"wc-part\" data-wc-part=\"picker\"><div class=\"variant-picker\"><fieldset class=\"variant-picker__option\"><legend class=\"variant-picker__option-header\"><span class=\"variant-picker__option-name\">Size</span><span class=\"variant-picker__option-value\">M</span></legend><div class=\"variant-picker__values\"><input type=\"radio\" id=\"variant-o-size-s-m\" class=\"visually-hidden variant-picker__radio\" name=\"o-size\" value=\"s-m\" checked=\"\"/><label for=\"variant-o-size-s-m\" class=\"variant-picker__pill\"><span>M</span></label><input type=\"radio\" id=\"variant-o-size-s-l\" class=\"visually-hidden variant-picker__radio\" name=\"o-size\" value=\"s-l\"/><label for=\"variant-o-size-s-l\" class=\"variant-picker__pill\"><span>L</span></label></div></fieldset></div></div><div class=\"wc-part\" data-wc-part=\"stock\"></div><div class=\"wc-part\" data-wc-part=\"above\"></div><div class=\"wc-part\" data-wc-part=\"buy\"><div class=\"product-info__buy\"><span class=\"status-chip product-info__preorder-badge text-(--preorder-badge-text)\" style=\"--preorder-badge-text:#abcdef\">Early &lt;bird&gt;</span><p class=\"product-info__preorder-price text-small\">Pre-order price ₹1,999.20</p><p class=\"product-info__preorder-ship text-small\">Expected to ship<!-- --> <!-- -->30 Jan 2027</p><p class=\"product-info__preorder-deposit text-small\">Pay ₹400 now, ₹1,599.20 later</p><p class=\"product-info__preorder-deposit text-small\">The deposit is non-refundable if the balance is not paid within 7 days of our request.</p><div class=\"buy-buttons\" data-buy-buttons=\"true\"><div class=\"buy-buttons__row\"><div class=\"quantity-input buy-buttons__quantity wc-stepper\" data-wc-quantity><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Decrease quantity\" disabled=\"\" data-wc-step-qty=\"-1\"><svg class=\"icon icon--minus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button><input class=\"quantity-input__field\" type=\"number\" inputmode=\"numeric\" aria-label=\"Quantity\" min=\"1\" value=\"1\"/><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Increase quantity\" data-wc-step-qty=\"1\"><svg class=\"icon icon--plus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M8 3v10M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button></div><button type=\"button\" class=\"btn btn--primary buy-buttons__submit buy-buttons__submit--preorder bg-(--preorder-button-bg) border-(--preorder-button-bg) text-(--preorder-button-text)\" style=\"--preorder-button-bg:#112233;--preorder-button-text:#fff\" data-wc-add><span class=\"btn__label\">Pre-order &lt;early&gt;</span></button></div></div><p class=\"product-info__preorder-note text-small\">Campaign note &amp; more.</p><a href=\"/pages/preorder-updates\" class=\"product-info__preorder-link text-small\">Preorder updates<svg class=\"icon icon--arrow\" width=\"14\" height=\"14\" viewBox=\"0 0 12.6649 23.3084\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><g transform=\"translate(12.6649,0) scale(-1,1)\"><path d=\"M11.6658 23.3084C11.4004 23.3096 11.1456 23.2039 10.9591 23.0151L0.292453 12.3484C-0.0974845 11.958 -0.0974845 11.3255 0.292453 10.9351L10.9591 0.26839C11.3531 -0.0987553 11.9671 -0.087922 12.3479 0.292894C12.7288 0.67371 12.7396 1.28771 12.3725 1.68172L2.41245 11.6417L12.3725 21.6017C12.7624 21.9921 12.7624 22.6246 12.3725 23.0151C12.1859 23.2039 11.9312 23.3096 11.6658 23.3084Z\" fill=\"currentColor\"/></g></svg></a></div></div><div class=\"wc-part\" data-wc-part=\"after\"></div><div class=\"wc-part\" data-wc-part=\"trust\"><div class=\"trust-badges\"><div class=\"trust-badges__item\"><span class=\"trust-badges__icon\"><svg class=\"icon icon--guaranteed\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10.79 15.17C10.59 15.17 10.4 15.09 10.26 14.95L7.84 12.53C7.55 12.24 7.55 11.76 7.84 11.47C8.13 11.18 8.61 11.18 8.9 11.47L10.79 13.36L15.09 9.06C15.38 8.77 15.86 8.77 16.15 9.06C16.44 9.35 16.44 9.83 16.15 10.12L11.32 14.95C11.18 15.09 10.99 15.17 10.79 15.17Z\" fill=\"currentColor\"/><path d=\"M12 22.75C11.37 22.75 10.74 22.54 10.25 22.12L8.67 20.76C8.51 20.62 8.11 20.48 7.9 20.48H6.18C4.7 20.48 3.5 19.28 3.5 17.8V16.09C3.5 15.88 3.36 15.49 3.22 15.33L1.87 13.74C1.05 12.77 1.05 11.24 1.87 10.27L3.22 8.68C3.36 8.52 3.5 8.13 3.5 7.92V6.2C3.5 4.72 4.7 3.52 6.18 3.52H7.91C8.12 3.52 8.52 3.37 8.68 3.24L10.26 1.88C11.24 1.04 12.77 1.04 13.75 1.88L15.33 3.24C15.49 3.38 15.89 3.52 16.1 3.52H17.8C19.28 3.52 20.48 4.72 20.48 6.2V7.9C20.48 8.11 20.63 8.51 20.77 8.67L22.13 10.25C22.97 11.23 22.97 12.76 22.13 13.74L20.77 15.32C20.63 15.48 20.48 15.88 20.48 16.09V17.79C20.48 19.27 19.28 20.47 17.8 20.47H16.1C15.89 20.47 15.49 20.62 15.33 20.75L13.75 22.11C13.26 22.54 12.63 22.75 12 22.75ZM6.18 5.02C5.53 5.02 5 5.55 5 6.2V7.91C5 8.48 4.73 9.21 4.36 9.64L3.01 11.23C2.66 11.64 2.66 12.35 3.01 12.76L4.36 14.35C4.73 14.79 5 15.51 5 16.08V17.79C5 18.44 5.53 18.97 6.18 18.97H7.91C8.49 18.97 9.22 19.24 9.66 19.62L11.24 20.98C11.65 21.33 12.37 21.33 12.78 20.98L14.36 19.62C14.8 19.25 15.53 18.97 16.11 18.97H17.81C18.46 18.97 18.99 18.44 18.99 17.79V16.09C18.99 15.51 19.26 14.78 19.64 14.34L21 12.76C21.35 12.35 21.35 11.63 21 11.22L19.64 9.64C19.26 9.2 18.99 8.47 18.99 7.89V6.2C18.99 5.55 18.46 5.02 17.81 5.02H16.11C15.53 5.02 14.8 4.75 14.36 4.37L12.78 3.01C12.37 2.66 11.65 2.66 11.24 3.01L9.66 4.38C9.22 4.75 8.48 5.02 7.91 5.02H6.18Z\" fill=\"currentColor\"/></svg></span><span class=\"trust-badges__label\">1-Year Warranty</span></div><div class=\"trust-badges__item\"><span class=\"trust-badges__icon\"><svg class=\"icon icon--payment\" width=\"20\" height=\"20\" viewBox=\"0 0 11.6967 18\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M11.2229 7.98007C11.0473 7.84184 9.49689 6.13449 8.61893 5.33873C8.61519 5.33499 8.61519 5.33499 8.61519 5.33126V1.65504C8.61519 0.743462 7.87173 0 6.96015 0H1.53923C0.691158 0 0 0.694894 0 1.53923V10.1619C0 11.0735 0.743462 11.8169 1.65504 11.8169H3.23163H3.63138C3.69863 11.8169 3.75467 11.7572 3.7472 11.6899L3.66127 10.9577C3.6538 10.8979 3.60523 10.8568 3.54545 10.8568H3.39975H3.31009C3.24658 10.8568 3.19427 10.8045 3.19427 10.741V0.945205C3.19427 0.881694 3.24658 0.82939 3.31009 0.82939H6.97136C7.34122 0.82939 7.64384 1.132 7.64384 1.50187V9.50436V10.2927C7.64384 10.5467 7.46824 10.7634 7.23288 10.8306C7.22914 10.8306 7.22914 10.8306 7.2254 10.8306C6.82565 10.6139 6.35492 9.68742 6.28394 9.54172C6.27646 9.53051 6.27273 9.51557 6.27273 9.50436C6.24658 9.26899 5.98132 6.99004 4.76712 6.99004C4.7335 6.99004 4.69988 6.99004 4.66625 6.99377C4.66625 6.99377 3.69489 7.07596 4.49813 9.84433C4.49813 9.8518 4.50187 9.85554 4.50187 9.86301L4.85679 12.9303C4.85679 12.934 4.85679 12.9377 4.86052 12.9452C4.89041 13.061 5.2939 14.6264 6.33624 15.736C6.35492 15.7584 6.36613 15.7846 6.36613 15.8144V16.0797C6.36613 16.0872 6.36239 16.0909 6.35492 16.0909H6.26152C6.03362 16.0909 5.84682 16.2777 5.84682 16.5056V17.5853C5.84682 17.8132 6.03362 18 6.26152 18H10.6588C10.8867 18 11.0735 17.8132 11.0735 17.5853V16.5131C11.0735 16.2852 10.8867 16.0984 10.6588 16.0984C10.6513 16.0984 10.6476 16.0946 10.6476 16.0872C10.7933 14.7347 11.3163 10.1096 11.5965 9.7472C11.604 9.73599 11.6115 9.72478 11.6152 9.70984C11.6638 9.54172 11.9066 8.51432 11.2229 7.98007ZM1.72976 10.7484C1.72976 10.8082 1.6812 10.8531 1.62516 10.8531C1.25903 10.8531 0.960149 10.5542 0.960149 10.188V1.4944C0.960149 1.12827 1.25903 0.82939 1.62516 0.82939C1.68493 0.82939 1.72976 0.877958 1.72976 0.933997V10.7484Z\" fill=\"currentColor\"/></svg></span><span class=\"trust-badges__label\">Secure payments</span></div><div class=\"trust-badges__item\"><span class=\"trust-badges__icon\"><svg class=\"icon icon--check\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4.5 12.5L9.5 17.5L19.5 7\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span><span class=\"trust-badges__label\">1.5K+ orders delivered</span></div><a class=\"trust-badges__item trust-badges__item--ask\" href=\"https://wa.me/919355074123?text=Hi%20Waimers%2C%20I%20have%20a%20question%20about%20the%20Glide%20Pad%20&#x27;XL&#x27;%20%3CPro%3E%20%26%20co%3A%20%2Fproducts%2Fglide-pad\" target=\"_blank\" rel=\"noopener\"><span class=\"trust-badges__icon\"><svg class=\"icon icon--whatsapp\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3.5 20.5L4.7 16.4A8.2 8.2 0 1 1 7.9 19.5L3.5 20.5Z\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linejoin=\"round\"/><path d=\"M9.1 8.1C9.3 7.7 9.6 7.8 9.8 7.8C10 7.8 10.2 7.8 10.4 8.2C10.6 8.7 11 9.7 11.1 9.8C11.2 10 11.2 10.1 11.1 10.3C11 10.5 10.9 10.6 10.8 10.8C10.6 10.9 10.5 11.1 10.6 11.3C10.8 11.6 11.2 12.3 11.9 12.9C12.7 13.6 13.4 13.8 13.7 14C13.9 14.1 14 14 14.2 13.9C14.3 13.7 14.7 13.3 14.8 13.1C15 12.9 15.1 12.9 15.3 13C15.5 13.1 16.5 13.6 16.7 13.7C16.9 13.8 17.1 13.9 17.1 14C17.2 14.2 17.2 14.7 17 15.3C16.8 15.9 15.8 16.5 15.3 16.5C14.8 16.6 14.2 16.6 13.6 16.4C13.2 16.3 12.7 16.1 12.1 15.8C9.5 14.7 8.2 12.1 8.1 11.9C8 11.7 7.3 10.8 7.3 9.8C7.3 8.9 7.8 8.4 8 8.2C8.2 8 8.4 8 8.5 8L9.1 8.1Z\" fill=\"currentColor\"/></svg></span><span class=\"trust-badges__label\">Ask us about this product</span><svg class=\"icon icon--arrow\" width=\"14\" height=\"14\" viewBox=\"0 0 12.6649 23.3084\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><g transform=\"translate(12.6649,0) scale(-1,1)\"><path d=\"M11.6658 23.3084C11.4004 23.3096 11.1456 23.2039 10.9591 23.0151L0.292453 12.3484C-0.0974845 11.958 -0.0974845 11.3255 0.292453 10.9351L10.9591 0.26839C11.3531 -0.0987553 11.9671 -0.087922 12.3479 0.292894C12.7288 0.67371 12.7396 1.28771 12.3725 1.68172L2.41245 11.6417L12.3725 21.6017C12.7624 21.9921 12.7624 22.6246 12.3725 23.0151C12.1859 23.2039 11.9312 23.3096 11.6658 23.3084Z\" fill=\"currentColor\"/></g></svg></a></div></div><details class=\"product-accordion\"><summary class=\"product-accordion__summary\"><span class=\"product-accordion__title\">Warranty &amp; claims</span><span class=\"product-accordion__toggle\" aria-hidden=\"true\"></span></summary><div class=\"product-accordion__body rte\"><p><strong>Unboxing video</strong> is mandatory.</p><p>Message us.</p></div></details></div></div><script type=\"application/json\" data-wc-product>{\"product\":\"01a2-prod\",\"v\":[{\"id\":\"v-a\",\"o\":[\"s-m\"],\"a\":true,\"s\":0,\"i\":false,\"po\":1,\"p\":{}},{\"id\":\"v-b\",\"o\":[\"s-l\"],\"a\":true,\"s\":0,\"i\":false,\"p\":{\"stock\":\"\\u003cdiv class=\\\"stock-bar\\\">\\u003cp class=\\\"stock-bar__label text-small\\\" role=\\\"status\\\">\\u003cspan class=\\\"stock-bar__count\\\">12\\u003c/span> in stock\\u003c/p>\\u003cdiv class=\\\"stock-bar__track\\\" aria-hidden=\\\"true\\\">\\u003cspan class=\\\"stock-bar__fill\\\" style=\\\"--stock-pct:48%\\\">\\u003c/span>\\u003c/div>\\u003c/div>\",\"buy\":\"\\u003cdiv class=\\\"product-info__buy\\\">\\u003cdiv class=\\\"buy-buttons\\\" data-buy-buttons=\\\"true\\\">\\u003cdiv class=\\\"buy-buttons__row\\\">\\u003cdiv class=\\\"quantity-input buy-buttons__quantity wc-stepper\\\" data-wc-quantity>\\u003cbutton type=\\\"button\\\" class=\\\"quantity-input__button\\\" aria-label=\\\"Decrease quantity\\\" disabled=\\\"\\\" data-wc-step-qty=\\\"-1\\\">\\u003csvg class=\\\"icon icon--minus\\\" width=\\\"16\\\" height=\\\"16\\\" viewBox=\\\"0 0 16 16\\\" fill=\\\"none\\\" xmlns=\\\"http://www.w3.org/2000/svg\\\" aria-hidden=\\\"true\\\" focusable=\\\"false\\\">\\u003cpath d=\\\"M3 8h10\\\" stroke=\\\"currentColor\\\" stroke-width=\\\"1.25\\\" stroke-linecap=\\\"round\\\"/>\\u003c/svg>\\u003c/button>\\u003cinput class=\\\"quantity-input__field\\\" type=\\\"number\\\" inputmode=\\\"numeric\\\" aria-label=\\\"Quantity\\\" min=\\\"1\\\" max=\\\"12\\\" value=\\\"1\\\"/>\\u003cbutton type=\\\"button\\\" class=\\\"quantity-input__button\\\" aria-label=\\\"Increase quantity\\\" data-wc-step-qty=\\\"1\\\">\\u003csvg class=\\\"icon icon--plus\\\" width=\\\"16\\\" height=\\\"16\\\" viewBox=\\\"0 0 16 16\\\" fill=\\\"none\\\" xmlns=\\\"http://www.w3.org/2000/svg\\\" aria-hidden=\\\"true\\\" focusable=\\\"false\\\">\\u003cpath d=\\\"M8 3v10M3 8h10\\\" stroke=\\\"currentColor\\\" stroke-width=\\\"1.25\\\" stroke-linecap=\\\"round\\\"/>\\u003c/svg>\\u003c/button>\\u003c/div>\\u003cbutton type=\\\"button\\\" class=\\\"btn btn--secondary buy-buttons__submit\\\" data-wc-add>\\u003cspan class=\\\"btn__label\\\">Add to cart\\u003c/span>\\u003c/button>\\u003c/div>\\u003cbutton type=\\\"button\\\" class=\\\"btn btn--primary buy-buttons__buy-now\\\" data-wc-buy-now>\\u003cspan class=\\\"btn__label\\\">Buy it now\\u003c/span>\\u003c/button>\\u003c/div>\\u003c/div>\",\"trust\":\"\\u003cdiv class=\\\"trust-badges\\\">\\u003cdiv class=\\\"trust-badges__item\\\">\\u003cspan class=\\\"trust-badges__icon\\\">\\u003csvg class=\\\"icon icon--guaranteed\\\" width=\\\"20\\\" height=\\\"20\\\" viewBox=\\\"0 0 24 24\\\" fill=\\\"none\\\" xmlns=\\\"http://www.w3.org/2000/svg\\\" aria-hidden=\\\"true\\\" focusable=\\\"false\\\">\\u003cpath d=\\\"M10.79 15.17C10.59 15.17 10.4 15.09 10.26 14.95L7.84 12.53C7.55 12.24 7.55 11.76 7.84 11.47C8.13 11.18 8.61 11.18 8.9 11.47L10.79 13.36L15.09 9.06C15.38 8.77 15.86 8.77 16.15 9.06C16.44 9.35 16.44 9.83 16.15 10.12L11.32 14.95C11.18 15.09 10.99 15.17 10.79 15.17Z\\\" fill=\\\"currentColor\\\"/>\\u003cpath d=\\\"M12 22.75C11.37 22.75 10.74 22.54 10.25 22.12L8.67 20.76C8.51 20.62 8.11 20.48 7.9 20.48H6.18C4.7 20.48 3.5 19.28 3.5 17.8V16.09C3.5 15.88 3.36 15.49 3.22 15.33L1.87 13.74C1.05 12.77 1.05 11.24 1.87 10.27L3.22 8.68C3.36 8.52 3.5 8.13 3.5 7.92V6.2C3.5 4.72 4.7 3.52 6.18 3.52H7.91C8.12 3.52 8.52 3.37 8.68 3.24L10.26 1.88C11.24 1.04 12.77 1.04 13.75 1.88L15.33 3.24C15.49 3.38 15.89 3.52 16.1 3.52H17.8C19.28 3.52 20.48 4.72 20.48 6.2V7.9C20.48 8.11 20.63 8.51 20.77 8.67L22.13 10.25C22.97 11.23 22.97 12.76 22.13 13.74L20.77 15.32C20.63 15.48 20.48 15.88 20.48 16.09V17.79C20.48 19.27 19.28 20.47 17.8 20.47H16.1C15.89 20.47 15.49 20.62 15.33 20.75L13.75 22.11C13.26 22.54 12.63 22.75 12 22.75ZM6.18 5.02C5.53 5.02 5 5.55 5 6.2V7.91C5 8.48 4.73 9.21 4.36 9.64L3.01 11.23C2.66 11.64 2.66 12.35 3.01 12.76L4.36 14.35C4.73 14.79 5 15.51 5 16.08V17.79C5 18.44 5.53 18.97 6.18 18.97H7.91C8.49 18.97 9.22 19.24 9.66 19.62L11.24 20.98C11.65 21.33 12.37 21.33 12.78 20.98L14.36 19.62C14.8 19.25 15.53 18.97 16.11 18.97H17.81C18.46 18.97 18.99 18.44 18.99 17.79V16.09C18.99 15.51 19.26 14.78 19.64 14.34L21 12.76C21.35 12.35 21.35 11.63 21 11.22L19.64 9.64C19.26 9.2 18.99 8.47 18.99 7.89V6.2C18.99 5.55 18.46 5.02 17.81 5.02H16.11C15.53 5.02 14.8 4.75 14.36 4.37L12.78 3.01C12.37 2.66 11.65 2.66 11.24 3.01L9.66 4.38C9.22 4.75 8.48 5.02 7.91 5.02H6.18Z\\\" fill=\\\"currentColor\\\"/>\\u003c/svg>\\u003c/span>\\u003cspan class=\\\"trust-badges__label\\\">1-Year Warranty\\u003c/span>\\u003c/div>\\u003cdiv class=\\\"trust-badges__item\\\">\\u003cspan class=\\\"trust-badges__icon\\\">\\u003csvg class=\\\"icon icon--shipping\\\" width=\\\"20\\\" height=\\\"20\\\" viewBox=\\\"0 0 15.7438 14.6294\\\" fill=\\\"none\\\" xmlns=\\\"http://www.w3.org/2000/svg\\\" aria-hidden=\\\"true\\\" focusable=\\\"false\\\">\\u003cpath d=\\\"M8.27775 10.6127C8.02125 10.3697 7.722 10.1829 7.39519 10.0665L6.71006 7.39856L14.8697 5.11594L15.7438 8.52244L8.27775 10.6127ZM5.68012 3.38794L11.1201 1.86638L11.9947 5.274L6.55537 6.79556L5.68012 3.38794ZM5.92425 10.0153C5.77237 10.0581 5.63119 10.1188 5.49394 10.1857L3.09544 0.839812H2.19319C2.10263 1.03725 1.91306 1.17619 1.68919 1.17619H0.563062C0.252 1.17619 0 0.912375 0 0.587812C0 0.26325 0.252 0 0.563062 0H1.68919C1.87819 0 2.03681 0.1035 2.13919 0.251438H3.87169V0.280125L3.89756 0.27225L6.37819 9.93769C6.22688 9.95175 6.07556 9.97369 5.92425 10.0153ZM6.06994 10.5834C7.12125 10.2893 8.20181 10.9406 8.48362 12.0392C8.76544 13.1366 8.14163 14.265 7.08975 14.5592C6.03844 14.8522 4.95787 14.2009 4.67606 13.1034C4.39425 12.006 5.01863 10.8776 6.06994 10.5834ZM5.7735 12.8351C5.89387 13.3054 6.35738 13.5844 6.80794 13.4578C7.2585 13.3312 7.52569 12.8481 7.40531 12.3778C7.28494 11.9076 6.82144 11.6286 6.37088 11.754C5.91975 11.8806 5.65256 12.3643 5.7735 12.8351ZM15.6735 10.5216L9.10125 12.3598C9.08944 12.2029 9.0675 12.0443 9.027 11.8862C8.98706 11.7281 8.92912 11.5796 8.86444 11.4367L15.4024 9.60862L15.6735 10.5216Z\\\" fill=\\\"currentColor\\\"/>\\u003c/svg>\\u003c/span>\\u003cspan class=\\\"trust-badges__label\\\">Ships within 24-48 business hours\\u003c/span>\\u003c/div>\\u003cdiv class=\\\"trust-badges__item\\\">\\u003cspan class=\\\"trust-badges__icon\\\">\\u003csvg class=\\\"icon icon--payment\\\" width=\\\"20\\\" height=\\\"20\\\" viewBox=\\\"0 0 11.6967 18\\\" fill=\\\"none\\\" xmlns=\\\"http://www.w3.org/2000/svg\\\" aria-hidden=\\\"true\\\" focusable=\\\"false\\\">\\u003cpath d=\\\"M11.2229 7.98007C11.0473 7.84184 9.49689 6.13449 8.61893 5.33873C8.61519 5.33499 8.61519 5.33499 8.61519 5.33126V1.65504C8.61519 0.743462 7.87173 0 6.96015 0H1.53923C0.691158 0 0 0.694894 0 1.53923V10.1619C0 11.0735 0.743462 11.8169 1.65504 11.8169H3.23163H3.63138C3.69863 11.8169 3.75467 11.7572 3.7472 11.6899L3.66127 10.9577C3.6538 10.8979 3.60523 10.8568 3.54545 10.8568H3.39975H3.31009C3.24658 10.8568 3.19427 10.8045 3.19427 10.741V0.945205C3.19427 0.881694 3.24658 0.82939 3.31009 0.82939H6.97136C7.34122 0.82939 7.64384 1.132 7.64384 1.50187V9.50436V10.2927C7.64384 10.5467 7.46824 10.7634 7.23288 10.8306C7.22914 10.8306 7.22914 10.8306 7.2254 10.8306C6.82565 10.6139 6.35492 9.68742 6.28394 9.54172C6.27646 9.53051 6.27273 9.51557 6.27273 9.50436C6.24658 9.26899 5.98132 6.99004 4.76712 6.99004C4.7335 6.99004 4.69988 6.99004 4.66625 6.99377C4.66625 6.99377 3.69489 7.07596 4.49813 9.84433C4.49813 9.8518 4.50187 9.85554 4.50187 9.86301L4.85679 12.9303C4.85679 12.934 4.85679 12.9377 4.86052 12.9452C4.89041 13.061 5.2939 14.6264 6.33624 15.736C6.35492 15.7584 6.36613 15.7846 6.36613 15.8144V16.0797C6.36613 16.0872 6.36239 16.0909 6.35492 16.0909H6.26152C6.03362 16.0909 5.84682 16.2777 5.84682 16.5056V17.5853C5.84682 17.8132 6.03362 18 6.26152 18H10.6588C10.8867 18 11.0735 17.8132 11.0735 17.5853V16.5131C11.0735 16.2852 10.8867 16.0984 10.6588 16.0984C10.6513 16.0984 10.6476 16.0946 10.6476 16.0872C10.7933 14.7347 11.3163 10.1096 11.5965 9.7472C11.604 9.73599 11.6115 9.72478 11.6152 9.70984C11.6638 9.54172 11.9066 8.51432 11.2229 7.98007ZM1.72976 10.7484C1.72976 10.8082 1.6812 10.8531 1.62516 10.8531C1.25903 10.8531 0.960149 10.5542 0.960149 10.188V1.4944C0.960149 1.12827 1.25903 0.82939 1.62516 0.82939C1.68493 0.82939 1.72976 0.877958 1.72976 0.933997V10.7484Z\\\" fill=\\\"currentColor\\\"/>\\u003c/svg>\\u003c/span>\\u003cspan class=\\\"trust-badges__label\\\">Secure payments\\u003c/span>\\u003c/div>\\u003cdiv class=\\\"trust-badges__item\\\">\\u003cspan class=\\\"trust-badges__icon\\\">\\u003csvg class=\\\"icon icon--check\\\" width=\\\"20\\\" height=\\\"20\\\" viewBox=\\\"0 0 24 24\\\" fill=\\\"none\\\" xmlns=\\\"http://www.w3.org/2000/svg\\\" aria-hidden=\\\"true\\\" focusable=\\\"false\\\">\\u003cpath d=\\\"M4.5 12.5L9.5 17.5L19.5 7\\\" stroke=\\\"currentColor\\\" stroke-width=\\\"1.5\\\" stroke-linecap=\\\"round\\\" stroke-linejoin=\\\"round\\\"/>\\u003c/svg>\\u003c/span>\\u003cspan class=\\\"trust-badges__label\\\">1.5K+ orders delivered\\u003c/span>\\u003c/div>\\u003ca class=\\\"trust-badges__item trust-badges__item--ask\\\" href=\\\"https://wa.me/919355074123?text=Hi%20Waimers%2C%20I%20have%20a%20question%20about%20the%20Glide%20Pad%20&#x27;XL&#x27;%20%3CPro%3E%20%26%20co%3A%20%2Fproducts%2Fglide-pad\\\" target=\\\"_blank\\\" rel=\\\"noopener\\\">\\u003cspan class=\\\"trust-badges__icon\\\">\\u003csvg class=\\\"icon icon--whatsapp\\\" width=\\\"20\\\" height=\\\"20\\\" viewBox=\\\"0 0 24 24\\\" fill=\\\"none\\\" xmlns=\\\"http://www.w3.org/2000/svg\\\" aria-hidden=\\\"true\\\" focusable=\\\"false\\\">\\u003cpath d=\\\"M3.5 20.5L4.7 16.4A8.2 8.2 0 1 1 7.9 19.5L3.5 20.5Z\\\" stroke=\\\"currentColor\\\" stroke-width=\\\"1.7\\\" stroke-linejoin=\\\"round\\\"/>\\u003cpath d=\\\"M9.1 8.1C9.3 7.7 9.6 7.8 9.8 7.8C10 7.8 10.2 7.8 10.4 8.2C10.6 8.7 11 9.7 11.1 9.8C11.2 10 11.2 10.1 11.1 10.3C11 10.5 10.9 10.6 10.8 10.8C10.6 10.9 10.5 11.1 10.6 11.3C10.8 11.6 11.2 12.3 11.9 12.9C12.7 13.6 13.4 13.8 13.7 14C13.9 14.1 14 14 14.2 13.9C14.3 13.7 14.7 13.3 14.8 13.1C15 12.9 15.1 12.9 15.3 13C15.5 13.1 16.5 13.6 16.7 13.7C16.9 13.8 17.1 13.9 17.1 14C17.2 14.2 17.2 14.7 17 15.3C16.8 15.9 15.8 16.5 15.3 16.5C14.8 16.6 14.2 16.6 13.6 16.4C13.2 16.3 12.7 16.1 12.1 15.8C9.5 14.7 8.2 12.1 8.1 11.9C8 11.7 7.3 10.8 7.3 9.8C7.3 8.9 7.8 8.4 8 8.2C8.2 8 8.4 8 8.5 8L9.1 8.1Z\\\" fill=\\\"currentColor\\\"/>\\u003c/svg>\\u003c/span>\\u003cspan class=\\\"trust-badges__label\\\">Ask us about this product\\u003c/span>\\u003csvg class=\\\"icon icon--arrow\\\" width=\\\"14\\\" height=\\\"14\\\" viewBox=\\\"0 0 12.6649 23.3084\\\" fill=\\\"none\\\" xmlns=\\\"http://www.w3.org/2000/svg\\\" aria-hidden=\\\"true\\\" focusable=\\\"false\\\">\\u003cg transform=\\\"translate(12.6649,0) scale(-1,1)\\\">\\u003cpath d=\\\"M11.6658 23.3084C11.4004 23.3096 11.1456 23.2039 10.9591 23.0151L0.292453 12.3484C-0.0974845 11.958 -0.0974845 11.3255 0.292453 10.9351L10.9591 0.26839C11.3531 -0.0987553 11.9671 -0.087922 12.3479 0.292894C12.7288 0.67371 12.7396 1.28771 12.3725 1.68172L2.41245 11.6417L12.3725 21.6017C12.7624 21.9921 12.7624 22.6246 12.3725 23.0151C12.1859 23.2039 11.9312 23.3096 11.6658 23.3084Z\\\" fill=\\\"currentColor\\\"/>\\u003c/g>\\u003c/svg>\\u003c/a>\\u003c/div>\",\"title\":\"\\u003ch1 class=\\\"product-info__title\\\">Glide Pad &#x27;XL&#x27; &lt;Pro&gt; &amp; co\\u003c/h1>\"}}],\"pl\":\"Pre-order \\u003cearly>\"}</script></section></div>"
+ },
+ {
+  "props": {
+   "id": "main",
+   "addToCartStyle": "solid"
+  },
+  "rating": null,
+  "product": {
+   "id": "01a2-prod",
+   "handle": "glide-pad",
+   "title": "Glide Pad 'XL' <Pro> & co",
+   "vendor": "Glide",
+   "productType": "Mousepads",
+   "collection": {
+    "title": "Glasspads",
+    "url": "/collections/glasspads"
+   },
+   "images": [
+    {
+     "url": "https://cdn.example.com/p/1.jpg?v=1",
+     "alt": null,
+     "contentType": "image/jpeg",
+     "variants": null,
+     "width": null,
+     "compactUrl": null
+    },
+    {
+     "url": "https://cdn.example.com/p/2.jpg?v=1",
+     "alt": null,
+     "contentType": "image/jpeg",
+     "variants": null,
+     "width": null,
+     "compactUrl": null
+    },
+    {
+     "url": "https://cdn.example.com/p/3.jpg?v=1",
+     "alt": "Pic \"3\" & <more>",
+     "contentType": "image/jpeg",
+     "variants": null,
+     "width": null,
+     "compactUrl": null
+    }
+   ],
+   "options": [],
+   "variants": [
+    {
+     "id": "v1",
+     "title": "Variant v1",
+     "pricePaise": 249900,
+     "mrpPaise": null,
+     "available": 0,
+     "purchasable": true,
+     "optionValueIds": [],
+     "imageUrl": null,
+     "imageUrls": [],
+     "preorder": true,
+     "preorderRoom": null
+    }
+   ],
+   "fields": {}
+  },
+  "upiDiscount": null,
+  "moneyFormat": null,
+  "policyPanels": [],
+  "launch": null,
+  "preorder": {
+   "buttonLabel": "Reserve",
+   "shipDate": null,
+   "note": null,
+   "deposit": null,
+   "nonRefundableDays": null,
+   "badgeText": "Batch 2",
+   "pricePaise": null,
+   "colours": {
+    "buttonBackground": null,
+    "buttonText": null,
+    "badgeBackground": "#000",
+    "badgeText": null
+   }
+  },
+  "pricing": null,
+  "notSoldHere": false,
+  "name": "pre-order campaign: badge only, no colours, solid",
+  "settings": {
+   "showEmiHint": false,
+   "showTaxNote": false,
+   "showSaving": false,
+   "showUpiPrice": false,
+   "showDispatchLine": false,
+   "showDeliveryEstimate": false,
+   "galleryLayout": "rail",
+   "lensZoom": true,
+   "showVendor": true,
+   "showRating": true,
+   "showRatingInvite": true,
+   "showPreorderBadge": false,
+   "ratingValue": 0,
+   "ratingCount": 0,
+   "showPaymentSignals": false,
+   "paymentNote": "Extra 3% off on UPI & bank transfer",
+   "upiPercent": 3,
+   "offerHeading": "Extra 3% off on UPI & bank transfer",
+   "offerBody": "<p>Pay by UPI or direct bank transfer and we take another 3% off the order total.</p><ol><li>Place your order and choose <strong>UPI ID</strong> or <strong>Bank Deposit</strong> at checkout.</li><li>You will see our UPI ID and bank details on the confirmation screen and in your email.</li><li>Pay the discounted amount shown there — the 3% is already deducted.</li><li>Send us the payment screenshot and your order ships within 24-48 business hours.</li></ol>",
+   "offerSupportLabel": "Still stuck? Message us",
+   "offerSupportUrl": "",
+   "showStockBar": true,
+   "stockThreshold": 25,
+   "showPreorderLink": false,
+   "preorderLinkUrl": "/pages/preorder-updates",
+   "deliveryText": "",
+   "showSpecs": false,
+   "specFields": "",
+   "specRows": "",
+   "showDescription": true,
+   "showAccordions": false,
+   "accordions": [
+    {
+     "title": "Specification",
+     "body": "",
+     "metafieldKey": "specification"
+    },
+    {
+     "title": "Package contents",
+     "body": "",
+     "metafieldKey": "package_contents"
+    },
+    {
+     "title": "Warranty & claims",
+     "body": "<p><strong>An unboxing video is mandatory.</strong> When your parcel is delivered, record a clear, uncut video while opening it, starting with the sealed package and the packing label / AWB clearly visible. This video is the proof for any claim - damage in transit, a wrong or missing item, or warranty - and it lets us process replacements quickly. Claims without it cannot be accepted, and photos alone are not enough.</p><p>Mice and keyboards carry a 1-year warranty, handled by us in India. Mousepads, skates, grip tape and other accessories have no warranty - but damage in transit is always covered with the unboxing video.</p><p>To claim, message us on WhatsApp with your order number and the video.</p>",
+     "metafieldKey": ""
+    },
+    {
+     "title": "Dimensions",
+     "body": "",
+     "metafieldKey": "dimensions"
+    }
+   ],
+   "showPolicyPanels": true,
+   "showTrustBadges": false,
+   "trustBadges": [
+    {
+     "icon": "guaranteed",
+     "label": "1-Year Warranty"
+    },
+    {
+     "icon": "shipping",
+     "label": "Ships within 24-48 business hours"
+    },
+    {
+     "icon": "payment",
+     "label": "Secure payments"
+    },
+    {
+     "icon": "stock",
+     "label": "1.5K+ orders delivered"
+    }
+   ],
+   "trustWhatsappLabel": "Ask us about this product",
+   "showAssurance": false,
+   "assuranceReturns": "1-year warranty. 7-day return if it arrives damaged or wrong.",
+   "assuranceReturnsPreorder": "1-year warranty.",
+   "showReturnsLine": false,
+   "showWhatsappAsk": false,
+   "whatsappNumber": "",
+   "whatsappMessage": "Hi, I have a question about the [product]:",
+   "showShare": false,
+   "uppercaseTitle": false,
+   "addToCartStyle": "solid",
+   "trustBadgesLayout": "chips"
+  },
+  "html": "<div class=\"shopify-section\"><section class=\"section-product page-width\" data-wc-product-box><nav class=\"breadcrumbs\" aria-label=\"Breadcrumb\"><ol class=\"breadcrumbs__list\"><li class=\"breadcrumbs__item\"><a href=\"/\" class=\"breadcrumbs__link\">Home</a></li><li class=\"breadcrumbs__item\"><span class=\"breadcrumbs__separator\" aria-hidden=\"true\"></span><a href=\"/collections/glasspads\" class=\"breadcrumbs__link\">Glasspads</a></li><li class=\"breadcrumbs__item\"><span class=\"breadcrumbs__separator\" aria-hidden=\"true\"></span><span class=\"breadcrumbs__current\" aria-current=\"page\">Glide Pad &#x27;XL&#x27; &lt;Pro&gt; &amp; co</span></li></ol></nav><div class=\"product-layout\"><div class=\"product-layout__gallery\" data-wc-part=\"gallery\"><div class=\"product-gallery\"><div class=\"product-gallery__stage\"><div class=\"product-gallery__main\" data-direction=\"forward\"><div class=\"product-gallery__slide is-active\" aria-hidden=\"false\"><button type=\"button\" class=\"product-gallery__zoom\" aria-label=\"Zoom in on image\" tabindex=\"0\" data-wc-zoom=\"0\"><img src=\"https://cdn.example.com/p/1.jpg?v=1\" alt=\"Glide Pad &#x27;XL&#x27; &lt;Pro&gt; &amp; co\" width=\"1200\" height=\"1200\" loading=\"eager\" fetchpriority=\"high\" sizes=\"(min-width: 990px) 50vw, 100vw\"/></button></div><div class=\"product-gallery__slide\" aria-hidden=\"true\"><button type=\"button\" class=\"product-gallery__zoom\" aria-label=\"Zoom in on image\" tabindex=\"-1\" data-wc-zoom=\"1\"><img src=\"https://cdn.example.com/p/2.jpg?v=1\" alt=\"Glide Pad &#x27;XL&#x27; &lt;Pro&gt; &amp; co\" width=\"1200\" height=\"1200\" loading=\"lazy\" sizes=\"(min-width: 990px) 50vw, 100vw\"/></button></div><div class=\"product-gallery__slide\" aria-hidden=\"true\"><button type=\"button\" class=\"product-gallery__zoom\" aria-label=\"Zoom in on image\" tabindex=\"-1\" data-wc-zoom=\"2\"><img src=\"https://cdn.example.com/p/3.jpg?v=1\" alt=\"Pic &quot;3&quot; &amp; &lt;more&gt;\" width=\"1200\" height=\"1200\" loading=\"lazy\" sizes=\"(min-width: 990px) 50vw, 100vw\"/></button></div></div><button type=\"button\" class=\"product-gallery__nav product-gallery__nav--prev\" aria-label=\"Previous image\" data-wc-step=\"-1\"><svg class=\"icon icon--arrow\" width=\"18\" height=\"18\" viewBox=\"0 0 12.6649 23.3084\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><g transform=\"translate(12.6649,0) scale(-1,1)\"><path d=\"M11.6658 23.3084C11.4004 23.3096 11.1456 23.2039 10.9591 23.0151L0.292453 12.3484C-0.0974845 11.958 -0.0974845 11.3255 0.292453 10.9351L10.9591 0.26839C11.3531 -0.0987553 11.9671 -0.087922 12.3479 0.292894C12.7288 0.67371 12.7396 1.28771 12.3725 1.68172L2.41245 11.6417L12.3725 21.6017C12.7624 21.9921 12.7624 22.6246 12.3725 23.0151C12.1859 23.2039 11.9312 23.3096 11.6658 23.3084Z\" fill=\"currentColor\"/></g></svg></button><button type=\"button\" class=\"product-gallery__nav product-gallery__nav--next\" aria-label=\"Next image\" data-wc-step=\"1\"><svg class=\"icon icon--arrow\" width=\"18\" height=\"18\" viewBox=\"0 0 12.6649 23.3084\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><g transform=\"translate(12.6649,0) scale(-1,1)\"><path d=\"M11.6658 23.3084C11.4004 23.3096 11.1456 23.2039 10.9591 23.0151L0.292453 12.3484C-0.0974845 11.958 -0.0974845 11.3255 0.292453 10.9351L10.9591 0.26839C11.3531 -0.0987553 11.9671 -0.087922 12.3479 0.292894C12.7288 0.67371 12.7396 1.28771 12.3725 1.68172L2.41245 11.6417L12.3725 21.6017C12.7624 21.9921 12.7624 22.6246 12.3725 23.0151C12.1859 23.2039 11.9312 23.3096 11.6658 23.3084Z\" fill=\"currentColor\"/></g></svg></button></div><div class=\"product-gallery__rail\"><div class=\"product-gallery__thumbs\"><button type=\"button\" class=\"product-gallery__thumb is-active\" aria-label=\"View image 1\" aria-current=\"true\" data-wc-slide=\"0\"><img src=\"https://cdn.example.com/p/1.jpg?v=1\" alt=\"\" width=\"80\" height=\"80\" loading=\"lazy\"/></button><button type=\"button\" class=\"product-gallery__thumb\" aria-label=\"View image 2\" aria-current=\"false\" data-wc-slide=\"1\"><img src=\"https://cdn.example.com/p/2.jpg?v=1\" alt=\"\" width=\"80\" height=\"80\" loading=\"lazy\"/></button><button type=\"button\" class=\"product-gallery__thumb\" aria-label=\"View image 3\" aria-current=\"false\" data-wc-slide=\"2\"><img src=\"https://cdn.example.com/p/3.jpg?v=1\" alt=\"\" width=\"80\" height=\"80\" loading=\"lazy\"/></button></div></div><div class=\"product-gallery__dots\"><button type=\"button\" class=\"product-gallery__dot is-active\" aria-label=\"View image 1\" data-wc-slide=\"0\"></button><button type=\"button\" class=\"product-gallery__dot\" aria-label=\"View image 2\" data-wc-slide=\"1\"></button><button type=\"button\" class=\"product-gallery__dot\" aria-label=\"View image 3\" data-wc-slide=\"2\"></button></div><dialog class=\"product-gallery__lightbox\" aria-label=\"Product image\"><button type=\"button\" class=\"product-gallery__lightbox-close\" aria-label=\"Close\" data-wc-lightbox-close><svg class=\"icon icon--close\" width=\"16\" height=\"16\" viewBox=\"0 0 13 13\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12.5 0.5L0.5 12.5\" stroke=\"currentColor\" stroke-width=\"1.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M0.5 0.5L12.5 12.5\" stroke=\"currentColor\" stroke-width=\"1.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></button><button type=\"button\" class=\"product-gallery__lightbox-nav product-gallery__lightbox-nav--prev\" aria-label=\"Previous image\" data-wc-lightbox-step=\"-1\"><svg class=\"icon icon--arrow\" width=\"20\" height=\"20\" viewBox=\"0 0 12.6649 23.3084\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><g transform=\"translate(12.6649,0) scale(-1,1)\"><path d=\"M11.6658 23.3084C11.4004 23.3096 11.1456 23.2039 10.9591 23.0151L0.292453 12.3484C-0.0974845 11.958 -0.0974845 11.3255 0.292453 10.9351L10.9591 0.26839C11.3531 -0.0987553 11.9671 -0.087922 12.3479 0.292894C12.7288 0.67371 12.7396 1.28771 12.3725 1.68172L2.41245 11.6417L12.3725 21.6017C12.7624 21.9921 12.7624 22.6246 12.3725 23.0151C12.1859 23.2039 11.9312 23.3096 11.6658 23.3084Z\" fill=\"currentColor\"/></g></svg></button><div class=\"product-gallery__lightbox-stage\"><img class=\"product-gallery__lightbox-image\" src=\"https://cdn.example.com/p/1.jpg?v=1\" alt=\"Glide Pad &#x27;XL&#x27; &lt;Pro&gt; &amp; co\" width=\"1600\" height=\"1600\" loading=\"lazy\" sizes=\"(min-width: 990px) 100vw, 200vw\"/><img class=\"product-gallery__lightbox-image\" src=\"https://cdn.example.com/p/2.jpg?v=1\" alt=\"Glide Pad &#x27;XL&#x27; &lt;Pro&gt; &amp; co\" width=\"1600\" height=\"1600\" loading=\"lazy\" sizes=\"(min-width: 990px) 100vw, 200vw\"/><img class=\"product-gallery__lightbox-image\" src=\"https://cdn.example.com/p/3.jpg?v=1\" alt=\"Pic &quot;3&quot; &amp; &lt;more&gt;\" width=\"1600\" height=\"1600\" loading=\"lazy\" sizes=\"(min-width: 990px) 100vw, 200vw\"/></div><button type=\"button\" class=\"product-gallery__lightbox-nav product-gallery__lightbox-nav--next\" aria-label=\"Next image\" data-wc-lightbox-step=\"1\"><svg class=\"icon icon--arrow\" width=\"20\" height=\"20\" viewBox=\"0 0 12.6649 23.3084\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><g transform=\"translate(12.6649,0) scale(-1,1)\"><path d=\"M11.6658 23.3084C11.4004 23.3096 11.1456 23.2039 10.9591 23.0151L0.292453 12.3484C-0.0974845 11.958 -0.0974845 11.3255 0.292453 10.9351L10.9591 0.26839C11.3531 -0.0987553 11.9671 -0.087922 12.3479 0.292894C12.7288 0.67371 12.7396 1.28771 12.3725 1.68172L2.41245 11.6417L12.3725 21.6017C12.7624 21.9921 12.7624 22.6246 12.3725 23.0151C12.1859 23.2039 11.9312 23.3096 11.6658 23.3084Z\" fill=\"currentColor\"/></g></svg></button></dialog></div></div><div class=\"product-layout__info\"><p class=\"product-info__vendor\">Glide</p><div class=\"wc-part\" data-wc-part=\"title\"><h1 class=\"product-info__title\">Glide Pad &#x27;XL&#x27; &lt;Pro&gt; &amp; co</h1></div><a class=\"product-info__rating product-info__rating--invite\" href=\"#reviews\"><span class=\"product-info__rating-empty\" aria-hidden=\"true\"><svg class=\"icon icon--star\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 2.75L14.976 8.78L21.63 9.75L16.815 14.443L17.952 21.07L12 17.94L6.048 21.07L7.185 14.443L2.37 9.75L9.024 8.78L12 2.75Z\" fill=\"currentColor\"/></svg><svg class=\"icon icon--star\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 2.75L14.976 8.78L21.63 9.75L16.815 14.443L17.952 21.07L12 17.94L6.048 21.07L7.185 14.443L2.37 9.75L9.024 8.78L12 2.75Z\" fill=\"currentColor\"/></svg><svg class=\"icon icon--star\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 2.75L14.976 8.78L21.63 9.75L16.815 14.443L17.952 21.07L12 17.94L6.048 21.07L7.185 14.443L2.37 9.75L9.024 8.78L12 2.75Z\" fill=\"currentColor\"/></svg><svg class=\"icon icon--star\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 2.75L14.976 8.78L21.63 9.75L16.815 14.443L17.952 21.07L12 17.94L6.048 21.07L7.185 14.443L2.37 9.75L9.024 8.78L12 2.75Z\" fill=\"currentColor\"/></svg><svg class=\"icon icon--star\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 2.75L14.976 8.78L21.63 9.75L16.815 14.443L17.952 21.07L12 17.94L6.048 21.07L7.185 14.443L2.37 9.75L9.024 8.78L12 2.75Z\" fill=\"currentColor\"/></svg></span><span class=\"product-info__rating-invite\">Be the first to review</span></a><div class=\"wc-part\" data-wc-part=\"price\"><div class=\"product-info__price product-info__price--large\"><div class=\"price\"><span class=\"price__current\">₹2,499</span></div></div></div><div class=\"wc-part\" data-wc-part=\"signals\"></div><div class=\"wc-part\" data-wc-part=\"picker\"></div><div class=\"wc-part\" data-wc-part=\"stock\"></div><div class=\"wc-part\" data-wc-part=\"above\"></div><div class=\"wc-part\" data-wc-part=\"buy\"><div class=\"product-info__buy\"><span class=\"status-chip product-info__preorder-badge bg-(--preorder-badge-bg)\" style=\"--preorder-badge-bg:#000\">Batch 2</span><div class=\"buy-buttons\" data-buy-buttons=\"true\"><div class=\"buy-buttons__row\"><div class=\"quantity-input buy-buttons__quantity wc-stepper\" data-wc-quantity><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Decrease quantity\" disabled=\"\" data-wc-step-qty=\"-1\"><svg class=\"icon icon--minus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button><input class=\"quantity-input__field\" type=\"number\" inputmode=\"numeric\" aria-label=\"Quantity\" min=\"1\" value=\"1\"/><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Increase quantity\" data-wc-step-qty=\"1\"><svg class=\"icon icon--plus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M8 3v10M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button></div><button type=\"button\" class=\"btn btn--primary buy-buttons__submit buy-buttons__submit--preorder\" data-wc-add><svg class=\"icon icon--cart\" width=\"18\" height=\"18\" viewBox=\"0 0 22 22\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M7.56246 18.5625C7.56246 17.807 8.18193 17.1875 8.93746 17.1875C9.69299 17.1875 10.3125 17.807 10.3125 18.5625C10.3125 19.318 9.69299 19.9375 8.93746 19.9375C8.18193 19.9375 7.56246 19.318 7.56246 18.5625Z\" fill=\"currentColor\"/><path d=\"M15.3541 18.5625C15.3541 17.807 15.9736 17.1875 16.7291 17.1875C17.4847 17.1875 18.1041 17.807 18.1041 18.5625C18.1041 19.318 17.4847 19.9375 16.7291 19.9375C15.9736 19.9375 15.3541 19.318 15.3541 18.5625Z\" fill=\"currentColor\"/><path d=\"M19.4791 8.02083C19.4791 7.32538 19.471 7.13999 19.4299 7.01196C19.4284 7.0072 19.4268 7.00244 19.4254 6.99764C19.3174 6.63387 19.0328 6.34921 18.669 6.24121C18.6642 6.23979 18.6594 6.23827 18.6547 6.23674C18.5266 6.19559 18.3412 6.1875 17.6458 6.1875H5.51876L5.68168 8.47648L5.7712 9.69304C5.85493 10.7319 5.93295 11.296 6.10599 11.7654L6.21431 12.0277C6.79062 13.319 7.89821 14.2961 9.26778 14.7034C9.90103 14.8887 10.7046 14.8958 12.5862 14.8958C14.5709 14.8958 15.4045 14.8879 16.0604 14.6873H16.0631C17.6026 14.2221 18.8054 13.0193 19.2705 11.4798V11.4771C19.4712 10.8211 19.4791 9.98723 19.4791 8.02083ZM20.8541 8.02083C20.8541 9.88421 20.8607 10.9746 20.5856 11.8764C19.9874 13.8567 18.4409 15.4049 16.4606 16.0032L16.4597 16.0023C15.5579 16.2774 14.4673 16.2708 12.5862 16.2708C10.8012 16.2708 9.75203 16.2775 8.88196 16.0229H8.87927C7.00486 15.4667 5.51064 14.0746 4.82051 12.2515L4.81872 12.247C4.50104 11.3892 4.43522 10.3503 4.31026 8.57406L4.08109 5.35946L4.01753 4.57259C3.99678 4.35579 3.97397 4.17981 3.94413 4.03011C3.88881 3.75272 3.82536 3.66696 3.77763 3.62191C3.7192 3.57013 3.62093 3.51312 3.34883 3.47778C3.05044 3.43904 2.64922 3.4375 2.02575 3.4375H1.83329C1.45359 3.4375 1.14579 3.1297 1.14579 2.75C1.14579 2.37031 1.45359 2.0625 1.83329 2.0625H2.02575C2.61225 2.0625 3.11864 2.06151 3.52608 2.11442C3.90004 2.163 4.25915 2.26365 4.57434 2.49846L4.70682 2.60767L4.7122 2.61304C5.05842 2.93511 5.20943 3.3415 5.29317 3.76156C5.35228 4.05813 5.38497 4.41267 5.4167 4.8125H17.6458C18.2256 4.8125 18.6773 4.8049 19.0593 4.9235C19.0642 4.92497 19.0705 4.92648 19.0754 4.92798C19.8732 5.1699 20.4955 5.79354 20.7378 6.59123C20.8616 6.97654 20.8541 7.43296 20.8541 8.02083Z\" fill=\"currentColor\"/><path d=\"M9.39579 11.9167V9.16667C9.39579 8.78697 9.70359 8.47917 10.0833 8.47917C10.463 8.47917 10.7708 8.78697 10.7708 9.16667V11.9167C10.7708 12.2964 10.463 12.6042 10.0833 12.6042C9.70359 12.6042 9.39579 12.2964 9.39579 11.9167ZM13.9791 11.9167V9.16667C13.9791 8.78697 14.2869 8.47917 14.6666 8.47917C15.0463 8.47917 15.3541 8.78697 15.3541 9.16667V11.9167C15.3541 12.2964 15.0463 12.6042 14.6666 12.6042C14.2869 12.6042 13.9791 12.2964 13.9791 11.9167Z\" fill=\"currentColor\"/></svg><span class=\"btn__label\">Reserve</span></button></div></div><p class=\"buy-buttons__availability text-small\">Available for pre-order</p></div></div><div class=\"wc-part\" data-wc-part=\"after\"></div><div class=\"wc-part\" data-wc-part=\"trust\"></div></div></div><script type=\"application/json\" data-wc-product>{\"product\":\"01a2-prod\",\"v\":[{\"id\":\"v1\",\"o\":[],\"a\":true,\"s\":0,\"i\":false,\"po\":1,\"p\":{}}],\"pl\":\"Reserve\"}</script></section></div>"
  },
  {
   "props": {
@@ -4291,7 +4734,10 @@
     "payNowPaise": 50000,
     "payLaterPaise": 199900
    },
-   "nonRefundableDays": null
+   "nonRefundableDays": null,
+   "badgeText": null,
+   "pricePaise": null,
+   "colours": null
   },
   "pricing": {
    "currency": "JPY",

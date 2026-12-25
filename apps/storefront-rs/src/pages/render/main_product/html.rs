@@ -653,7 +653,7 @@ pub fn market_money_known(p: &Pricing) -> bool {
 }
 
 /// `formatPresentment`.
-fn format_presentment(paise: i64, p: &Pricing, variant: Option<uuid::Uuid>) -> String {
+pub(super) fn format_presentment(paise: i64, p: &Pricing, variant: Option<uuid::Uuid>) -> String {
     use crate::pages::data::pricing::{is_currency, presentment_minor};
     if !is_currency(&p.currency) {
         return format_currency(paise, "INR");
@@ -945,6 +945,33 @@ fn buy_buttons(c: &Ctx, p: &PlainProduct, v: Option<&PlainVariant>, stock_bar_sh
     // A pre-order gets the quantity but not Buy it now.
     let buyable = sellable && pre.is_none();
     let updates = if pre.is_some() && s.show_preorder_link { safe_href(&s.preorder_link_url) } else { None };
+    // A pre-order campaign's colours: the React box's Tailwind classes and CSS variables.
+    let colours = pre.and_then(|p| p.colours.clone()).unwrap_or_default();
+    let join = |parts: [Option<String>; 2], sep: &str| parts.into_iter().flatten().collect::<Vec<_>>().join(sep);
+    let class_attr = |parts: [Option<String>; 2]| {
+        let j = join(parts, " ");
+        if j.is_empty() { j } else { format!(" {j}") }
+    };
+    let style_attr = |parts: [Option<String>; 2]| {
+        let j = join(parts, ";");
+        if j.is_empty() { j } else { format!(" style=\"{}\"", esc(&j)) }
+    };
+    let button_class = class_attr([
+        colours.button_background.as_ref().map(|_| "bg-(--preorder-button-bg) border-(--preorder-button-bg)".to_string()),
+        colours.button_text.as_ref().map(|_| "text-(--preorder-button-text)".to_string()),
+    ]);
+    let button_style = style_attr([
+        colours.button_background.as_ref().map(|c| format!("--preorder-button-bg:{c}")),
+        colours.button_text.as_ref().map(|c| format!("--preorder-button-text:{c}")),
+    ]);
+    let badge_class = class_attr([
+        colours.badge_background.as_ref().map(|_| "bg-(--preorder-badge-bg)".to_string()),
+        colours.badge_text.as_ref().map(|_| "text-(--preorder-badge-text)".to_string()),
+    ]);
+    let badge_style = style_attr([
+        colours.badge_background.as_ref().map(|c| format!("--preorder-badge-bg:{c}")),
+        colours.badge_text.as_ref().map(|c| format!("--preorder-badge-text:{c}")),
+    ]);
     let body = if not_sold_here {
         format!(
             "<div class=\"product-notify\" data-buy-buttons=\"true\"><div class=\"product-notify__head\"><p class=\"product-notify__heading h4\">{}</p><p class=\"product-notify__text text-body\">{}</p></div></div>",
@@ -976,7 +1003,7 @@ fn buy_buttons(c: &Ctx, p: &PlainProduct, v: Option<&PlainVariant>, stock_bar_sh
         };
         let disabled = !purchasable || unpriced || launching;
         format!(
-            "<div class=\"buy-buttons\" data-buy-buttons=\"true\"><div class=\"buy-buttons__row\">{quantity}<button type=\"button\" class=\"btn {} buy-buttons__submit{}\"{} data-wc-add>{}<span class=\"btn__label\">{}</span></button></div>{}</div>",
+            "<div class=\"buy-buttons\" data-buy-buttons=\"true\"><div class=\"buy-buttons__row\">{quantity}<button type=\"button\" class=\"btn {} buy-buttons__submit{}{button_class}\"{button_style}{} data-wc-add>{}<span class=\"btn__label\">{}</span></button></div>{}</div>",
             if buyable && !solid { "btn--secondary" } else { "btn--primary" },
             if pre.is_some() { " buy-buttons__submit--preorder" } else { "" },
             if disabled { " disabled=\"\"" } else { "" },
@@ -1001,6 +1028,12 @@ fn buy_buttons(c: &Ctx, p: &PlainProduct, v: Option<&PlainVariant>, stock_bar_sh
     // The pre-order's ship date and deposit above the buttons, its note and updates link below.
     let mut terms = String::new();
     if let Some(pre) = pre {
+        if let Some(t) = pre.badge_text.as_deref() {
+            terms.push_str(&format!("<span class=\"status-chip product-info__preorder-badge{badge_class}\"{badge_style}>{}</span>", esc(t)));
+        }
+        if let Some(p) = pre.price_paise {
+            terms.push_str(&format!("<p class=\"product-info__preorder-price text-small\">{}</p>", esc(&format!("Pre-order price {}", c.money(p)))));
+        }
         if let Some(d) = pre.ship_date.as_deref() {
             terms.push_str(&format!("<p class=\"product-info__preorder-ship text-small\">{}<!-- --> <!-- -->{}</p>", esc(EXPECTED_TO_SHIP), esc(d)));
         }

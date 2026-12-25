@@ -220,7 +220,25 @@ function qbDraw(data, state, money) {
   };
 }
   var inr = null;
+  // A market (`breaksMarket`): `formatPresentment`, rate, adjustment and rounding, then the
+  // currency's own words (`formatMoney`).
+  function market(paise) {
+    var m = data.m, minor = paise;
+    if (!(m.currency === 'INR' && m.rate === 1 && m.adjustmentBp === 0) && paise !== 0) {
+      var scale = Math.pow(10, m.digits);
+      var major = (Math.abs(paise) / 100) * m.rate * (1 + m.adjustmentBp / 10000);
+      var units;
+      if (m.rounding === 'whole') units = Math.round(major) * scale;
+      else if (m.rounding === 'x99') units = m.digits === 0 ? Math.ceil(major) : (Math.floor(major + 1e-9) + 1) * scale - scale / 100;
+      else units = Math.round(major * scale);
+      minor = (paise < 0 ? -1 : 1) * Math.max(units, 0);
+    }
+    var value = minor / Math.pow(10, m.digits);
+    var digits = Number.isInteger(value) ? 0 : m.digits;
+    return new Intl.NumberFormat(m.locale, { style: 'currency', currency: m.currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+  }
   function money(paise) {
+    if (data.m) return market(paise);
     var f = data.f;
     if (f) {
       var major = paise / 100;

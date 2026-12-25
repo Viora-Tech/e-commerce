@@ -730,12 +730,10 @@ async fn render_in(
         Kind::Article(..) => Some("article"),
         _ => None,
     };
-    // Outside the market's catalog Next still draws the page with no Liquid `product` (its
-    // batched product read leaves unsold products out): Next's for now.
-    if buy_box.as_ref().is_some_and(|b| b.input.not_sold_here) && !drop_globals.contains_key("product") {
-        skip!("main-product:not-sold-here");
-    }
-    if own_key.is_some_and(|k| !drop_globals.contains_key(k)) {
+    // Outside the market's catalog Next still draws the page, with no Liquid `product` (its
+    // batched product read leaves unsold products out): the same here, not a 404.
+    let unsold_page = buy_box.as_ref().is_some_and(|b| b.input.not_sold_here) && !drop_globals.contains_key("product");
+    if !unsold_page && own_key.is_some_and(|k| !drop_globals.contains_key(k)) {
         // Hidden or unpublished: a 404 (Next's).
         return Ok(Err("not-found"));
     }
@@ -834,7 +832,7 @@ async fn render_in(
         // The EMI & offers widget under each variant's price, as Next's `emiCardsHtml`.
         let emi_cards = |v: &main_product::PlainVariant| b.emi.as_ref().map_or(String::new(), |e| main_product::emi::cards(e, v.price_paise.unwrap_or(0)));
         let slots = main_product::html::Slots {
-            above_buy: b.breaks.as_ref().map(|q| main_product::breaks::html(q, b.input.money_format.as_deref())),
+            above_buy: b.breaks.as_ref().map(|q| main_product::breaks::html(q, b.input.money_format.as_deref(), b.input.pricing.as_ref())),
             under_price: b.emi.as_ref().map(|_| &emi_cards as &dyn Fn(&main_product::PlainVariant) -> String),
         };
         sheets + &main_product::html::main_product_html(&b.input, &slots)

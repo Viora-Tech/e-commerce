@@ -214,8 +214,13 @@
   }
 
   // The EMI sheet's "Buy with EMI" (`emi.ts`): what Buy it now buys, checked out with that way to pay.
+  // Off as `emiBuyBlock` says: outside the market's catalog (the box's not-sold-here note), not
+  // out yet, sold out.
   box.wcEmi = {
-    blocked: function () { return launching() ? "Not out yet" : picked && !picked.a ? 'Sold out' : null; },
+    blocked: function () {
+      if (box.querySelector('.product-notify[data-buy-buttons]:not(.product-notify--sold-out)')) return "Not available in your country";
+      return launching() ? "Not out yet" : picked && !picked.a ? 'Sold out' : null;
+    },
     buy: function (pay) {
       if (box.wcBreak && box.wcBreak.active()) return box.wcBreak.buyWith(pay);
       return fetch('/theme-actions/buy-now', {

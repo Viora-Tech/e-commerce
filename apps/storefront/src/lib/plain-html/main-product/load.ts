@@ -23,7 +23,7 @@ import { productReviews } from '../../reviews'
 import { type PlainReviewsWidget, plainReviewsWidget } from './reviews-widget'
 import { storeRead } from '../../store-cache'
 import { requestThemeSettings } from '../../store-layout'
-import { breakStyle, type PlainBreaks } from './breaks'
+import { breakStyle, breaksFixedPrice, type PlainBreaks } from './breaks'
 import { type PlainEmi, plainEmiOf } from './emi'
 import { plainSettings, rich } from './settings'
 import type { PlainMainProductInput, PlainPreorder, PlainSettings } from './types'
@@ -55,7 +55,7 @@ function launchOf(at: string | null | undefined): PlainMainProductInput['launch'
   }
 }
 
-/** The pre-order's words under the button (`ProductBuyButtons`), outside a campaign. */
+/** The pre-order's words around the button (`ProductBuyButtons`), with a campaign's badge, price and colours. */
 function preorderOf(
   p: NonNullable<ProductDetail['preorder']>,
   policy: ReturnType<typeof parsePreorderStoreSettings>,
@@ -70,6 +70,9 @@ function preorderOf(
       : null,
     // `withDepositPolicy`: a deposit the store keeps when the balance goes unpaid is said so.
     nonRefundableDays: deposit && depositIsNonRefundable(policy) ? policy.payWithinDays : null,
+    badgeText: p.badgeText ?? null,
+    pricePaise: p.preorderPricePaise ?? null,
+    colours: p.colours ?? null,
   }
 }
 
@@ -236,8 +239,6 @@ export async function loadMainProduct(
   // Only the exact handle: an old link's ASCII slug finds the product on the React page.
   if (product.handle !== handle) return { skip: 'main-product:handle' }
   for (const [app, reason] of APPS_NOT_YET) if (installed.includes(app)) return { skip: reason }
-  // A campaign's badge, pre-order price and colours (Tailwind classes) are React's for now.
-  if (product.preorder?.colours) return { skip: 'main-product:preorder-campaign' }
   // The Reviews app's published figure for the stars, else the rating imported from Shopify's
   // review app, and its first reviews for the structured data, as the React page reads them.
   const reviews = installed.includes('reviews')
@@ -291,8 +292,8 @@ export async function loadMainProduct(
       return { skip: 'main-product:emi-offers' }
     plainEmi = made
   }
-  // EMI tiles in a market's currency, or on a product not sold here, are React's for now.
-  if (plainEmi && (pricing || product.notSoldHere)) return { skip: 'main-product:market-emi' }
+  // EMI tiles stay in rupees at the rupee price in a market (React's \`EmiOffers\` too); abroad
+  // they hide (\`abroad\` above).
   if (breaks === 'ab') return { skip: 'main-product:breaks-ab' }
   let plainBreaks: PlainBreaks | null = null
   if (breaks) {
@@ -302,8 +303,11 @@ export async function loadMainProduct(
       plainBreaks = plainBreaksOf(breaks.deal, breaks.product, look, breakStyle(look, breaks.theme))
     }
   }
-  // The cards' tier prices in a market's currency are React's for now.
-  if (plainBreaks && pricing) return { skip: 'main-product:market-breaks' }
+  // In a market the cards convert every amount (\`breaksHtml\`); a catalog's fixed prices for the
+  // product's variants are React's for now (fixed unit prices per line, no "each").
+  if (plainBreaks && breaksFixedPrice(plainBreaks, pricing)) {
+    return { skip: 'main-product:market-breaks-fixed' }
+  }
   if (offers) return { skip: 'main-product:cart-offers' }
   const fields = Object.fromEntries(
     Object.entries(extras.fields).map(([k, f]) => [k, { text: f.text, html: rich(f.html) }]),

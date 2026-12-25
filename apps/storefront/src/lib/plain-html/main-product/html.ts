@@ -404,6 +404,25 @@ function buyButtons(
   // A pre-order gets the quantity but not Buy it now.
   const buyable = sellable && !pre
   const updates = pre && s.showPreorderLink ? safeHref(s.preorderLinkUrl) : null
+  // A pre-order campaign's colours (#144): the React box's Tailwind classes and CSS variables,
+  // their rules in `MAIN_PRODUCT_CSS`.
+  const colours = pre?.colours ?? null
+  const buttonVars = [
+    colours?.buttonBackground ? `--preorder-button-bg:${colours.buttonBackground}` : '',
+    colours?.buttonText ? `--preorder-button-text:${colours.buttonText}` : '',
+  ].filter(Boolean)
+  const buttonClass = [
+    colours?.buttonBackground ? 'bg-(--preorder-button-bg) border-(--preorder-button-bg)' : '',
+    colours?.buttonText ? 'text-(--preorder-button-text)' : '',
+  ].filter(Boolean)
+  const badgeVars = [
+    colours?.badgeBackground ? `--preorder-badge-bg:${colours.badgeBackground}` : '',
+    colours?.badgeText ? `--preorder-badge-text:${colours.badgeText}` : '',
+  ].filter(Boolean)
+  const badgeClass = [
+    colours?.badgeBackground ? 'bg-(--preorder-badge-bg)' : '',
+    colours?.badgeText ? 'text-(--preorder-badge-text)' : '',
+  ].filter(Boolean)
   let body: string
   if (notSoldHere) {
     body = `<div class="product-notify" data-buy-buttons="true"><div class="product-notify__head"><p class="product-notify__heading h4">${esc(ui.notSoldHereHeading)}</p><p class="product-notify__text text-body">${esc(ui.notSoldHereText)}</p></div></div>`
@@ -415,15 +434,22 @@ function buyButtons(
       ? `<div class="quantity-input buy-buttons__quantity wc-stepper" data-wc-quantity><button type="button" class="quantity-input__button" aria-label="${esc(quantityContent.decrease)}" disabled="" data-wc-step-qty="-1">${icon('minus', 16)}</button><input class="quantity-input__field" type="number" inputmode="numeric" aria-label="${esc(quantityContent.label)}" min="1"${max !== undefined ? ` max="${max}"` : ''} value="1"/><button type="button" class="quantity-input__button" aria-label="${esc(quantityContent.increase)}"${max !== undefined && 1 >= max ? ' disabled=""' : ''} data-wc-step-qty="1">${icon('plus', 16)}</button></div>`
       : ''
     const disabled = !v?.purchasable || unpriced || Boolean(launch)
-    body = `<div class="buy-buttons" data-buy-buttons="true"><div class="buy-buttons__row">${quantity}<button type="button" class="btn ${buyable && !solid ? 'btn--secondary' : 'btn--primary'} buy-buttons__submit${pre ? ' buy-buttons__submit--preorder' : ''}"${disabled ? ' disabled=""' : ''} data-wc-add>${solid ? icon('cart', 18) : ''}<span class="btn__label">${esc(buyLabel)}</span></button></div>${buyable ? `<button type="button" class="btn ${solid ? 'btn--secondary' : 'btn--primary'} buy-buttons__buy-now" data-wc-buy-now><span class="btn__label">${esc(ui.buyNow)}</span></button>` : ''}</div>`
+    body = `<div class="buy-buttons" data-buy-buttons="true"><div class="buy-buttons__row">${quantity}<button type="button" class="btn ${buyable && !solid ? 'btn--secondary' : 'btn--primary'} buy-buttons__submit${pre ? ' buy-buttons__submit--preorder' : ''}${buttonClass.length > 0 ? ` ${buttonClass.join(' ')}` : ''}"${buttonVars.length > 0 ? ` style="${esc(buttonVars.join(';'))}"` : ''}${disabled ? ' disabled=""' : ''} data-wc-add>${solid ? icon('cart', 18) : ''}<span class="btn__label">${esc(buyLabel)}</span></button></div>${buyable ? `<button type="button" class="btn ${solid ? 'btn--secondary' : 'btn--primary'} buy-buttons__buy-now" data-wc-buy-now><span class="btn__label">${esc(ui.buyNow)}</span></button>` : ''}</div>`
   }
   // A drop not out yet: when it launches above the button (the countdown is on the button).
   const launchLine = launch
     ? `<p class="product-info__launch text-small product-info__launch--animate" aria-live="polite">${esc(ui.launches)}<!-- --> <!-- -->${esc(launch.when)}</p>`
     : ''
-  // The pre-order's ship date and deposit above the buttons, its note and updates link below.
+  // A campaign's badge and pre-order price, the pre-order's ship date and deposit above the
+  // buttons, its note and updates link below.
   const terms = pre
     ? [
+        pre.badgeText
+          ? `<span class="status-chip product-info__preorder-badge${badgeClass.length > 0 ? ` ${badgeClass.join(' ')}` : ''}"${badgeVars.length > 0 ? ` style="${esc(badgeVars.join(';'))}"` : ''}>${esc(pre.badgeText)}</span>`
+          : '',
+        pre.pricePaise != null
+          ? `<p class="product-info__preorder-price text-small">${esc(ui.preorderPrice(c.money(pre.pricePaise)))}</p>`
+          : '',
         pre.shipDate
           ? `<p class="product-info__preorder-ship text-small">${esc(ui.expectedToShip)}<!-- --> <!-- -->${esc(pre.shipDate)}</p>`
           : '',

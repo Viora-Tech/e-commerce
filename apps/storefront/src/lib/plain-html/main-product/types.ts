@@ -143,4 +143,15 @@ export type PlainPreorder = {
   note: string | null
   deposit: { payNowPaise: number; payLaterPaise: number } | null
   nonRefundableDays: number | null
+  /** A campaign's badge words (Products › Pre-orders), above the price line. */
+  badgeText: string | null
+  /** A campaign's pre-order price after its discount, when it differs from the price. */
+  pricePaise: number | null
+  /** A campaign's hex colours for the button and the badge (`campaignColours`); null outside one. */
+  colours: {
+    buttonBackground: string | null
+    buttonText: string | null
+    badgeBackground: string | null
+    badgeText: string | null
+  } | null
 }

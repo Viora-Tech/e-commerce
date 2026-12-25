@@ -160,6 +160,93 @@ impl Terms {
     }
 }
 
+/// A product's pre-order campaign (Products › Pre-orders) that sells on the online store now.
+struct Campaign {
+    limit: Option<i64>,
+    ship_date: Option<DateTime<Utc>>,
+    ships_in_days: Option<i64>,
+    payment_mode: String,
+    deposit_paise: Option<i64>,
+    deposit_percent: Option<i64>,
+    discount_type: String,
+    discount_value: Option<i64>,
+    content: Json,
+    design: Json,
+}
+
+impl Campaign {
+    /// `campaignBase`: pre-order on, each setting the campaign's unless the product keeps its own
+    /// (`preorder_own`); a blank campaign button text keeps the product's label.
+    fn base(&self, own: &Terms, keeps: &[String]) -> Terms {
+        let keeps = |f: &str| keeps.iter().any(|k| k == f);
+        let button = self.text("buttonText");
+        Terms {
+            enabled: true,
+            ship_date: if keeps("shipping") { own.ship_date } else { self.ship_date },
+            ships_in_days: if keeps("shipping") { own.ships_in_days } else { self.ships_in_days },
+            limit: if keeps("limit") { own.limit } else { self.limit },
+            button_label: match button {
+                Some(b) if !keeps("button") => b,
+                _ => own.button_label.clone(),
+            },
+            payment_mode: if keeps("payment") { own.payment_mode.clone() } else { self.payment_mode.clone() },
+            deposit_paise: if keeps("payment") { own.deposit_paise } else { self.deposit_paise },
+            deposit_percent: if keeps("payment") { own.deposit_percent } else { self.deposit_percent },
+        }
+    }
+
+    #[cfg(test)]
+    fn clone_terms(&self) -> Campaign {
+        Campaign {
+            limit: self.limit,
+            ship_date: self.ship_date,
+            ships_in_days: self.ships_in_days,
+            payment_mode: self.payment_mode.clone(),
+            deposit_paise: self.deposit_paise,
+            deposit_percent: self.deposit_percent,
+            discount_type: self.discount_type.clone(),
+            discount_value: self.discount_value,
+            content: self.content.clone(),
+            design: self.design.clone(),
+        }
+    }
+
+    /// A content text, trimmed; None when blank or missing.
+    fn text(&self, key: &str) -> Option<String> {
+        self.content.get(key).and_then(Json::as_str).map(super::html::js_trim).filter(|t| !t.is_empty()).map(String::from)
+    }
+
+    /// `preorderUnitPrice`: its percent (at most 90) or fixed amount off, never below zero.
+    fn unit_price(&self, price: i64) -> i64 {
+        let value = match self.discount_value {
+            Some(v) if v > 0 && self.discount_type != "none" => v,
+            _ => return price,
+        };
+        if self.discount_type == "percentage" {
+            let pct = value.min(90);
+            // `Math.round` (halves up) of a non-negative product.
+            let off = ((price * pct) as f64 / 100.0 + 0.5).floor() as i64;
+            return (price - off).max(0);
+        }
+        (price - value).max(0)
+    }
+
+    /// `campaignColours`: only `#rgb` / `#rrggbb`, trimmed.
+    fn colours(&self) -> super::Colours {
+        let pick = |key: &str| {
+            let v = self.design.get(key).and_then(Json::as_str).map(super::html::js_trim)?;
+            let hex = v.strip_prefix('#')?;
+            ((hex.len() == 3 || hex.len() == 6) && hex.chars().all(|c| c.is_ascii_hexdigit())).then(|| v.to_string())
+        };
+        super::Colours {
+            button_background: pick("buttonBackground"),
+            button_text: pick("buttonText"),
+            badge_background: pick("badgeBackground"),
+            badge_text: pick("badgeText"),
+        }
+    }
+}
+
 /// Apps whose parts in the box are not drawn plain yet.
 const APPS_NOT_YET: [(&str, &str); 2] = [
     ("back-in-stock", "main-product:notify"),
@@ -458,15 +545,31 @@ pub async fn load(
     let launched = launch_at.is_none_or(|t| Utc::now() >= t);
 
     // Its pre-order campaign, when it sells on the online store now (`storefrontCampaigns`).
-    let campaign_limit: Option<Option<i64>> = match campaign_id {
+    let campaign: Option<Campaign> = match campaign_id {
         None => None,
         Some(c) => tx
-            .query("select status, channels, \"limit\" from preorder_campaign where id = $1", &[&c])
+            .query(
+                "select status, channels, \"limit\", ship_date, ships_in_days, payment_mode, deposit_paise, deposit_percent, \
+                 discount_type, discount_value, content, design from preorder_campaign where id = $1 limit 1",
+                &[&c],
+            )
             .await?
             .first()
             .filter(|r| r.get::<_, String>(0) == "active" && r.get::<_, Vec<String>>(1).iter().any(|x| x == "online_store"))
-            .map(|r| r.get::<_, Option<i32>>(2).map(i64::from)),
+            .map(|r| Campaign {
+                limit: r.get::<_, Option<i32>>(2).map(i64::from),
+                ship_date: r.get(3),
+                ships_in_days: r.get::<_, Option<i32>>(4).map(i64::from),
+                payment_mode: r.get(5),
+                deposit_paise: r.get::<_, Option<i32>>(6).map(i64::from),
+                deposit_percent: r.get::<_, Option<i32>>(7).map(i64::from),
+                discount_type: r.get(8),
+                discount_value: r.get::<_, Option<i32>>(9).map(i64::from),
+                content: r.get(10),
+                design: r.get(11),
+            }),
     };
+    let campaign_limit: Option<Option<i64>> = campaign.as_ref().map(|c| c.limit);
     let own_limit = pre_own.iter().any(|f| f == "limit");
     // `resolvePreorderSettings` (enabled, limit) with the campaign's base.
     let pre_of = |over: Option<&Json>| -> (bool, Option<i64>) {
@@ -586,22 +689,39 @@ pub async fn load(
         Some(v) => v.pre,
         None => pre_of(None).0,
     };
-    // A campaign's badge, pre-order price and colours (Tailwind classes) are Next's for now.
-    if preorder && campaign_limit.is_some() {
-        return Ok(Err("main-product:preorder-campaign"));
-    }
     // The pre-order's words from the first variant's terms (`getProductByHandle`).
     let now = Utc::now();
     let (plain_preorder, ship_iso) = if preorder {
-        let terms = own_terms.with(first.and_then(|v| v.over.as_ref()));
+        let base = match &campaign {
+            Some(c) => c.base(&own_terms, &pre_own),
+            None => own_terms.with(None),
+        };
+        let terms = base.with(first.and_then(|v| v.over.as_ref()));
         let ship = terms.ship(now);
-        let deposit = first.and_then(|v| v.price).and_then(|base| terms.deposit(base));
+        let first_price = first.and_then(|v| v.price);
+        // The campaign's pre-order price after its discount (#143), at the first variant's price;
+        // deposits are a share of it.
+        let pre_price = match (&campaign, first_price) {
+            (Some(c), Some(p)) => Some(c.unit_price(p)),
+            _ => None,
+        };
+        let deposit = pre_price.or(first_price).and_then(|base| terms.deposit(base));
+        // `campaignNoteSource`: the product's own note when it keeps one, else the campaign's.
+        let note_source = match &campaign {
+            Some(c) if !pre_own.iter().any(|f| f == "note") => {
+                c.text("productNote").or_else(|| product_note.as_deref().map(super::html::js_trim).filter(|n| !n.is_empty()).map(String::from))
+            }
+            _ => product_note.as_deref().map(super::html::js_trim).filter(|n| !n.is_empty()).map(String::from),
+        };
         let pre = super::Preorder {
             button_label: terms.button_label.clone(),
             ship_date: ship.map(super::date_ist),
-            note: super::preorder_note_text(product_note.as_deref(), store_note.as_deref(), ship),
+            note: super::preorder_note_text(note_source.as_deref(), store_note.as_deref(), ship),
             non_refundable_days: if deposit.is_some() { keep_days } else { None },
             deposit,
+            badge_text: campaign.as_ref().and_then(|c| c.text("badgeText")),
+            price_paise: pre_price.filter(|p| Some(*p) != first_price),
+            colours: campaign.as_ref().map(Campaign::colours),
         };
         (Some(pre), ship.map(|d| d.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()))
     } else {
@@ -667,10 +787,8 @@ pub async fn load(
     } else {
         None
     };
-    // EMI tiles in a market's currency, or on a product not sold here, are Next's for now.
-    if emi.is_some() && (pricing.is_some() || !sold_here) {
-        return Ok(Err("main-product:market-emi"));
-    }
+    // EMI tiles stay in rupees at the rupee price in a market (React's `EmiOffers` too); abroad
+    // they hide.
     // `policyPanels`: Returns, then Shipping, for published policies.
     let published: HashSet<String> = tx
         .query("select handle from page where handle = any($1) and published_at is not null", &[&vec!["shipping-policy", "refund-policy"]])
@@ -764,9 +882,15 @@ pub async fn load(
         Ok(b) => b,
         Err(why) => return Ok(Err(why)),
     };
-    // The cards' tier prices in a market's currency are Next's for now.
-    if breaks.is_some() && pricing.is_some() {
-        return Ok(Err("main-product:market-breaks"));
+    // In a market the cards convert every amount; a catalog's fixed prices for the product's
+    // variants are Next's for now, as is a currency whose locale the island cannot name.
+    if let Some(b) = &breaks {
+        if super::breaks::fixed_price(b, pricing) {
+            return Ok(Err("main-product:market-breaks-fixed"));
+        }
+        if pricing.is_some_and(|p| super::breaks::market_json(p).is_none()) {
+            return Ok(Err("main-product:rust-currency"));
+        }
     }
     Ok(Ok(Loaded {
         input: Input {
@@ -827,6 +951,52 @@ mod tests {
         let p = payments(Some(&json!({"enabled": ["manual"], "adjustments": {"manual": {"type": "percent", "value": -3.5}}})));
         assert!(upi_discount(&p).is_none());
         assert!(abroad(Some("ae")) && !abroad(Some("IN")) && !abroad(Some("xyz")));
+    }
+
+    #[test]
+    fn campaign_terms() {
+        let own = Terms {
+            enabled: false,
+            ship_date: None,
+            ships_in_days: Some(5),
+            limit: Some(3),
+            button_label: "Pre-order".into(),
+            payment_mode: "full".into(),
+            deposit_paise: None,
+            deposit_percent: None,
+        };
+        let c = Campaign {
+            limit: Some(50),
+            ship_date: None,
+            ships_in_days: Some(20),
+            payment_mode: "percentage".into(),
+            deposit_paise: None,
+            deposit_percent: Some(25),
+            discount_type: "percentage".into(),
+            discount_value: Some(15),
+            content: serde_json::json!({"buttonText": "  Reserve ", "badgeText": "  ", "productNote": " Soon "}),
+            design: serde_json::json!({"buttonBackground": " #112233 ", "buttonText": "red", "badgeBackground": "#abc", "badgeText": "#abcd"}),
+        };
+        let t = c.base(&own, &[]);
+        assert!(t.enabled);
+        assert_eq!((t.ships_in_days, t.limit, t.button_label.as_str(), t.payment_mode.as_str(), t.deposit_percent), (Some(20), Some(50), "Reserve", "percentage", Some(25)));
+        let kept = c.base(&own, &["shipping".into(), "button".into(), "payment".into(), "limit".into()]);
+        assert_eq!((kept.ships_in_days, kept.limit, kept.button_label.as_str(), kept.payment_mode.as_str()), (Some(5), Some(3), "Pre-order", "full"));
+        // `preorderUnitPrice`: 15% off, halves up; at most 90%; a fixed amount never below zero.
+        assert_eq!(c.unit_price(235_299), 200_004);
+        let most = Campaign { discount_value: Some(95), ..c.clone_terms() };
+        assert_eq!(most.unit_price(10_000), 1_000);
+        let fixed = Campaign { discount_type: "fixed".into(), discount_value: Some(50_000), ..c.clone_terms() };
+        assert_eq!((fixed.unit_price(80_000), fixed.unit_price(30_000)), (30_000, 0));
+        let none = Campaign { discount_type: "none".into(), ..c.clone_terms() };
+        assert_eq!(none.unit_price(80_000), 80_000);
+        assert_eq!(c.text("buttonText").as_deref(), Some("Reserve"));
+        assert_eq!(c.text("badgeText"), None);
+        let k = c.colours();
+        assert_eq!(
+            (k.button_background.as_deref(), k.button_text.as_deref(), k.badge_background.as_deref(), k.badge_text.as_deref()),
+            (Some("#112233"), None, Some("#abc"), None)
+        );
     }
 
     #[test]

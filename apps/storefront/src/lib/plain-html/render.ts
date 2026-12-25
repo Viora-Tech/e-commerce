@@ -327,6 +327,7 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
                     buyBox.breaks,
                     (paise) => formatStoreMoney(paise, buyBox.input.moneyFormat),
                     buyBox.input.moneyFormat,
+                    buyBox.input.pricing,
                   )
                 : undefined,
               // The EMI & offers widget under each variant's price, as React's `EmiOffers`.

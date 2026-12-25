@@ -250,6 +250,23 @@ pub struct Preorder {
     pub note: Option<String>,
     pub deposit: Option<Deposit>,
     pub non_refundable_days: Option<i64>,
+    /// A campaign's badge words, its pre-order price (when it differs) and its colours.
+    #[serde(default)]
+    pub badge_text: Option<String>,
+    #[serde(default)]
+    pub price_paise: Option<i64>,
+    #[serde(default)]
+    pub colours: Option<Colours>,
+}
+
+/// `campaignColours`: a campaign's hex colours (anything else dropped).
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Colours {
+    pub button_background: Option<String>,
+    pub button_text: Option<String>,
+    pub badge_background: Option<String>,
+    pub badge_text: Option<String>,
 }
 
 /// `DepositPreview`.
