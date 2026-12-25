@@ -246,7 +246,7 @@ fn bad(msg: &str) -> Out {
 }
 
 /// `assertNotImported`.
-async fn not_imported(ctx: &Ctx<'_>, order: Uuid) -> R<()> {
+pub(super) async fn not_imported(ctx: &Ctx<'_>, order: Uuid) -> R<()> {
     let from = query_opt_c(ctx, r#"select "imported_from" from "order" where "order"."id" = $1"#, &[&order]).await?.and_then(|r| r.get::<_, Option<String>>(0));
     if from.is_some() {
         return Err(bad("This order was imported and is read-only. Notes and tags can still be changed."));
