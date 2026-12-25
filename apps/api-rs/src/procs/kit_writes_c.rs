@@ -3,8 +3,8 @@
 //! products bulk actions status / add tag / remove tag. Inputs go through each procedure's Zod
 //! program; whatever TS would answer with a database error (a missing product, media or
 //! location id, a duplicate member) hands back before a row is written. Stock edits are ported
-//! for variants with their own stock only: a bundle, or a variant some bundle is made from,
-//! hands back (TS routes those through the components). Every success writes the activity row.
+//! for any variant: a bundle, or a variant some bundle is made from, goes through the routed
+//! `adjustStock` (kit_writes_orders4). Every success writes the activity row.
 use super::kit_writes_a::{back, bad_request, ok_true, parse_in, s_at, slugify, uuid_at, uuids_at};
 use super::writes::{record_change, returning_list, row_v, NEW_ID_SQL};
 use super::{exec_c, query_c, query_one_c, query_opt_c, In, Out, R};
@@ -450,17 +450,9 @@ pub async fn inventory_update_location(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 // ---- Stock edits ----------------------------------------------------------------------------
 
-/// Only variants with their own stock, existing, at an existing location.
+/// Existing variants at an existing location (bundles and their parts route through
+/// `adjust_stock_routed`).
 async fn plain_variants(ctx: &Ctx<'_>, ids: &[uuid::Uuid], location: &uuid::Uuid) -> R<()> {
-    let bundled = query_opt_c(
-        ctx,
-        r#"select 1 from "variant_component" where "variant_component"."variant_id" = any($1) or "variant_component"."component_variant_id" = any($1) limit 1"#,
-        &[&ids],
-    )
-    .await?;
-    if bundled.is_some() {
-        return Err(back("stock of a bundle or a bundle's component (TS routes it)"));
-    }
     let mut distinct = ids.to_vec();
     distinct.sort();
     distinct.dedup();
@@ -548,6 +540,16 @@ pub(super) async fn sellable(ctx: &Ctx<'_>, variant: &uuid::Uuid) -> R<Option<(S
 
 /// `adjustStock` for a variant with its own stock, with the low / out of stock events.
 pub(super) async fn adjust_stock(ctx: &Ctx<'_>, variant: &uuid::Uuid, location: &uuid::Uuid, delta: i64, reason: &str, note: Option<&str>) -> R<i64> {
+    // A bundle or a bundle's part: the routed `adjustStock` (recipe moves, bundle restocks).
+    let bundled = query_opt_c(
+        ctx,
+        r#"select 1 from "variant_component" where "variant_component"."variant_id" = $1 or "variant_component"."component_variant_id" = $1 limit 1"#,
+        &[variant],
+    )
+    .await?;
+    if bundled.is_some() {
+        return super::kit_writes_orders4::adjust_stock_routed(ctx, variant, location, delta, reason, note).await;
+    }
     if delta == 0 {
         return change_stock(ctx, variant, location, delta, reason, note).await;
     }
@@ -577,6 +579,12 @@ pub(super) async fn adjust_stock(ctx: &Ctx<'_>, variant: &uuid::Uuid, location: 
 
 /// `setStock` for a variant with its own stock.
 pub(super) async fn set_stock(ctx: &Ctx<'_>, variant: &uuid::Uuid, location: &uuid::Uuid, on_hand: i64, reason: &str, note: Option<&str>) -> R<i64> {
+    // A bundle has no count of its own to set: "Set to" answers its mirrored count.
+    if super::kit_writes_orders4::bundle_of(ctx, *variant).await?.is_some() {
+        return Ok(query_opt_c(ctx, r#"select "on_hand" from "inventory_level" where ("inventory_level"."variant_id" = $1 and "inventory_level"."location_id" = $2)"#, &[variant, location])
+            .await?
+            .map_or(0, |r| i64::from(r.get::<_, i32>(0))));
+    }
     let level = level_for(ctx, variant, location).await?;
     adjust_stock(ctx, variant, location, on_hand - i64::from(level.on_hand), reason, note).await
 }

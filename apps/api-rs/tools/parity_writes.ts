@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=settings8 (kit 15 round 7), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=settings8 (kit 15 round 7), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -690,7 +690,7 @@ if (want('stock') && V1 && V2 && LOC) {
   await write('bulkEdit: adjust +3', 'inventory.bulkEdit', { variantIds: [V1, V2, V1], locationId: LOC, mode: 'adjust', value: 3, reason: 'received' })
   await write('bulkEdit: below zero', 'inventory.bulkEdit', { variantIds: [V1, V2], locationId: LOC, mode: 'adjust', value: -1000, reason: 'damaged' })
   await write('bulkEdit: set 7', 'inventory.bulkEdit', { variantIds: [V1, V2, V1], locationId: LOC, mode: 'set', value: 7, reason: 'correction' })
-  if (BUNDLE) await write('inventory.edit: bundle', 'inventory.edit', { variantId: BUNDLE, locationId: LOC, mode: 'adjust', value: 1, reason: 'received' }, 'fallback')
+  if (BUNDLE) await write('inventory.edit: bundle', 'inventory.edit', { variantId: BUNDLE, locationId: LOC, mode: 'adjust', value: 1, reason: 'received' })
   await write('inventory.edit: unknown location', 'inventory.edit', { variantId: V1, locationId: NOPE2, mode: 'adjust', value: 1, reason: 'received' }, 'fallback')
   await write('inventory.edit: bad reason (zod)', 'inventory.edit', { variantId: V1, locationId: LOC, mode: 'adjust', value: 1, reason: 'sale' }, 'fallback')
 }
@@ -2104,7 +2104,57 @@ if (want('catalog10')) {
   await write('customerPrivacy.saveSettings: too short (zod)', 'customerPrivacy.saveSettings', { bannerMessage: '', requestDueDays: 3 }, 'fallback')
   await write('products.bulkEdit: bundle stock cell', 'products.bulkEdit', { rows: [{ variantId: fid('mVB'), stock: { [loc]: 5 } }] })
   await write('products.bulkEdit: bundle same count', 'products.bulkEdit', { rows: [{ variantId: fid('mVB'), stock: { [loc]: 1 } }] })
-  await write('products.bulkEdit: component stock cell', 'products.bulkEdit', { rows: [{ variantId: fid('mV2'), stock: { [loc]: 5 } }] }, 'fallback')
+  await write('products.bulkEdit: component stock cell', 'products.bulkEdit', { rows: [{ variantId: fid('mV2'), stock: { [loc]: 5 } }] })
+  // Bundle stock through the routed adjustStock (kit_writes_orders4): mVB is made of 2 × mV2.
+  await write('inventory.edit: bundle adjust', 'inventory.edit', { variantId: fid('mVB'), locationId: loc, mode: 'adjust', value: 1, reason: 'received', note: 'Box' })
+  await write('inventory.edit: bundle set (mirrors)', 'inventory.edit', { variantId: fid('mVB'), locationId: loc, mode: 'set', value: 9, reason: 'correction' })
+  await write('inventory.edit: bundle part down', 'inventory.edit', { variantId: fid('mV2'), locationId: loc, mode: 'adjust', value: -7, reason: 'damaged' })
+  await write('inventory.edit: bundle part back up', 'inventory.edit', { variantId: fid('mV2'), locationId: loc, mode: 'set', value: 4, reason: 'received' })
+  await write('inventory.edit: bundle below zero', 'inventory.edit', { variantId: fid('mVB'), locationId: loc, mode: 'adjust', value: -50, reason: 'damaged' })
+  await write('inventory.bulkEdit: bundle and part', 'inventory.bulkEdit', { variantIds: [fid('mVB'), fid('mV2')], locationId: loc, mode: 'adjust', value: 2, reason: 'received' })
+  await write('inventory.bulkEdit: set bundle and part', 'inventory.bulkEdit', { variantIds: [fid('mVB'), fid('mV2')], locationId: loc, mode: 'set', value: 3, reason: 'correction' })
+}
+
+// ---- round 11 (kit_writes_k): inbound shipment "Mark as delivered", shipment-aware purchase order receive ----
+if (want('catalog11')) {
+  const loc = ((await oTs`select id from location where is_default limit 1`) as { id: string }[])[0]?.id as string
+  await both(async (sql) => {
+    await sql`insert into product (id, store_id, handle, title, status, created_at, updated_at) values
+      (${fid('nP1')}, ${storeId}, 'parity-n-one', 'Parity N one', 'active', ${new Date(past.getTime() + 21 * 1000)}, ${past})`
+    await sql`insert into variant (id, store_id, product_id, title, price_paise, position, updated_at, cost_paise) values
+      (${fid('nV1')}, ${storeId}, ${fid('nP1')}, 'A', 1000, 0, ${past}, null), (${fid('nV2')}, ${storeId}, ${fid('nP1')}, 'B', 1000, 1, ${past}, 400)`
+    await sql`insert into inbound_shipment (id, store_id, number, status, arrived_at, created_at, updated_at) values
+      (${fid('nIS1')}, ${storeId}, 9961, 'in_transit', null, ${past}, ${past}),
+      (${fid('nIS2')}, ${storeId}, 9962, 'planned', null, ${past}, ${past}),
+      (${fid('nIS3')}, ${storeId}, 9963, 'planned', null, ${past}, ${past}),
+      (${fid('nIS4')}, ${storeId}, 9964, 'planned', null, ${past}, ${past}),
+      (${fid('nIS5')}, ${storeId}, 9965, 'in_transit', ${past}, ${past}, ${past})`
+    await sql`insert into purchase_charge (id, store_id, inbound_shipment_id, kind, amount_minor, split_method) values (${fid('nCH1')}, ${storeId}, ${fid('nIS4')}, 'freight_insurance', 5000, 'by_value')`
+    await sql`insert into purchase_order (id, store_id, number, supplier_name, location_id, status, ordered_at, inbound_shipment_id, created_at, updated_at) values
+      (${fid('nPO1')}, ${storeId}, 9961, 'Parity N', ${loc}, 'partially_received', ${past}, ${fid('nIS1')}, ${past}, ${past}),
+      (${fid('nPO2')}, ${storeId}, 9962, 'Parity N', ${loc}, 'ordered', ${past}, ${fid('nIS1')}, ${past}, ${past}),
+      (${fid('nPO3')}, ${storeId}, 9963, 'Parity N', ${loc}, 'cancelled', null, ${fid('nIS1')}, ${past}, ${past}),
+      (${fid('nPO4')}, ${storeId}, 9964, 'Parity N', ${loc}, 'draft', null, ${fid('nIS2')}, ${past}, ${past}),
+      (${fid('nPO5')}, ${storeId}, 9965, 'Parity N', ${loc}, 'ordered', ${past}, ${fid('nIS4')}, ${past}, ${past}),
+      (${fid('nPO6')}, ${storeId}, 9966, 'Parity N', ${loc}, 'ordered', ${past}, ${fid('nIS5')}, ${past}, ${past})`
+    await sql`insert into purchase_order_line (id, store_id, purchase_order_id, variant_id, quantity, received, unit_price_minor) values
+      (${fid('nL1')}, ${storeId}, ${fid('nPO1')}, ${fid('nV1')}, 3, 0, 300),
+      (${fid('nL2')}, ${storeId}, ${fid('nPO1')}, ${fid('nV2')}, 2, 1, 500),
+      (${fid('nL3')}, ${storeId}, ${fid('nPO2')}, ${fid('nV2')}, 2, 0, 450),
+      (${fid('nL4')}, ${storeId}, ${fid('nPO4')}, ${fid('nV1')}, 1, 0, 300),
+      (${fid('nL5')}, ${storeId}, ${fid('nPO5')}, ${fid('nV1')}, 1, 0, 300),
+      (${fid('nL6')}, ${storeId}, ${fid('nPO6')}, ${fid('nV2')}, 4, 0, 420)`
+  })
+  await fresh()
+  await write('inboundShipments.receive: draft on it', 'inboundShipments.receive', { id: fid('nIS2') })
+  await write('inboundShipments.receive: no orders', 'inboundShipments.receive', { id: fid('nIS3') })
+  await write('inboundShipments.receive: unknown', 'inboundShipments.receive', { id: NOPE2 })
+  await write('inboundShipments.receive: charged shipment', 'inboundShipments.receive', { id: fid('nIS4') }, 'fallback')
+  await write('purchaseOrders.receive: on a shipment, part', 'purchaseOrders.receive', { id: fid('nPO6'), receipts: [{ lineId: fid('nL6'), accepted: 1, rejected: 1 }] })
+  await write('purchaseOrders.receive: on a shipment, the rest', 'purchaseOrders.receive', { id: fid('nPO6'), receipts: [{ lineId: fid('nL6'), accepted: 5 }] })
+  await write('inboundShipments.receive: already in', 'inboundShipments.receive', { id: fid('nIS5') })
+  await write('inboundShipments.receive', 'inboundShipments.receive', { id: fid('nIS1') })
+  await write('inboundShipments.receive: again', 'inboundShipments.receive', { id: fid('nIS1') })
 }
 
 if (want('content2')) {

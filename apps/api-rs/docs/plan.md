@@ -785,6 +785,16 @@ events applied like a scan), and `orders.fulfilAll`, `orders.addTracking`,
 save; with drafts hands back for the BullMQ screenshot job), `rollouts.end` (no applying),
 `marketing.recommendations` + `marketing.dismissRecommendation`, `marketing.automations.mode`.
 
+## Writes, round 11: "Mark as delivered" (25 Dec)
+
+`inboundShipments.receive` in `src/procs/kit_writes_k.rs`, and `purchaseOrders.receive` made
+shipment-aware (`receive_core` and `sync_shipment_arrival` in `src/procs/kit_writes_d.rs`). A charge
+on the shipment or an order, and serials on a receipt, still hand back. Sweep section `catalog11`
+(fixture keys start with `n`).
+Stock edits on bundles and their parts (`inventory.edit`, `inventory.bulkEdit`,
+`products.bulkEdit` stock cells) now go through `adjust_stock_routed` (`kit_writes_orders4.rs`)
+from `kit_writes_c::adjust_stock` / `set_stock`. Unswept when committed.
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up

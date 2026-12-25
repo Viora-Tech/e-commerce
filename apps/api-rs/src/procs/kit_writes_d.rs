@@ -349,6 +349,48 @@ async fn lock_group(ctx: &Ctx<'_>, po: &Uuid) -> R<Group> {
     Ok(Group { order_ids: rows.iter().filter(|r| r.get::<_, String>(1) != "cancelled").map(|r| r.get(0)).collect() })
 }
 
+/// `lockCostingGroup` for receiving: an order on an inbound shipment locks the shipment and its
+/// orders (a charge on the shipment hands back, TS splits it). Answers the group and the shipment.
+async fn lock_group_receive(ctx: &Ctx<'_>, po: &Uuid) -> R<(Group, Option<Uuid>)> {
+    let row = query_opt_c(ctx, r#"select "id", "inbound_shipment_id" from "purchase_order" where "purchase_order"."id" = $1"#, &[po])
+        .await?
+        .ok_or_else(|| inventory_error("PO_NOT_FOUND", "Purchase order not found"))?;
+    let Some(shipment) = row.get::<_, Option<Uuid>>(1) else {
+        return Ok((lock_group(ctx, po).await?, None));
+    };
+    if query_opt_c(ctx, r#"select "id" from "inbound_shipment" where "inbound_shipment"."id" = $1 for update"#, &[&shipment]).await?.is_none() {
+        return Err(inventory_error("SHIPMENT_NOT_FOUND", "Inbound shipment not found"));
+    }
+    if query_opt_c(ctx, r#"select 1 from "purchase_charge" where "purchase_charge"."inbound_shipment_id" = $1 limit 1"#, &[&shipment]).await?.is_some() {
+        return Err(back("charges on the shipment (TS splits them)"));
+    }
+    let rows = query_c(ctx, r#"select "id", "status" from "purchase_order" where "purchase_order"."inbound_shipment_id" = $1 order by "purchase_order"."id" asc for update"#, &[&shipment]).await?;
+    let group = Group { order_ids: rows.iter().filter(|r| r.get::<_, String>(1) != "cancelled").map(|r| r.get(0)).collect() };
+    Ok((group, Some(shipment)))
+}
+
+/// `syncShipmentArrival`: delivered (arrived now unless a date is set) once every live order on
+/// the shipment is received or closed; a delivered shipment stays as it is.
+pub(super) async fn sync_shipment_arrival(ctx: &Ctx<'_>, shipment: &Uuid) -> R<()> {
+    let store = ctx.scope.member.store_id;
+    let rows = query_c(
+        ctx,
+        r#"select "status" from "purchase_order" where ("purchase_order"."store_id" = $1 and "purchase_order"."inbound_shipment_id" = $2 and "purchase_order"."status" <> 'cancelled')"#,
+        &[&store, shipment],
+    )
+    .await?;
+    if rows.is_empty() || !rows.iter().all(|r| matches!(r.get::<_, String>(0).as_str(), "received" | "closed")) {
+        return Ok(());
+    }
+    exec_c(
+        ctx,
+        r#"update "inbound_shipment" set "status" = 'delivered', "arrived_at" = coalesce("inbound_shipment"."arrived_at", $1), "updated_at" = $1 where ("inbound_shipment"."id" = $2 and "inbound_shipment"."store_id" = $3 and "inbound_shipment"."status" <> 'delivered')"#,
+        &[&now(), shipment, &store],
+    )
+    .await?;
+    Ok(())
+}
+
 /// `recost` with no charges in the group (a charge hands back): each line's landed unit cost is
 /// its goods cost per unit. Answers line id → landed unit paise.
 pub(super) async fn recost(ctx: &Ctx<'_>, g: &Group) -> R<Vec<(Uuid, i64)>> {
@@ -994,7 +1036,15 @@ pub async fn po_receive(ctx: &Ctx<'_>, i: In) -> R<V> {
     for r in &receipts {
         wanted.push((uid_at(r, "lineId")?, int_at(r, "accepted")?, r.get("rejected").and_then(Value::as_i64).unwrap_or(0)));
     }
-    let group = lock_group(ctx, &id).await?;
+    let (out, _, _) = receive_core(ctx, &id, &wanted, or_null(&input, "note")).await?;
+    record_change(ctx, "purchaseOrders.receive", &i, &out).await;
+    Ok(out)
+}
+
+/// `receivePurchaseOrder` without serials: (line, accepted, rejected) receipts; answers the result.
+pub(super) async fn receive_core(ctx: &Ctx<'_>, id: &Uuid, wanted: &[(Uuid, i64, i64)], note_in: Option<String>) -> R<(V, i64, i64)> {
+    let id = *id;
+    let (group, shipment) = lock_group_receive(ctx, &id).await?;
     let (po, lines) = load_po(ctx, &id).await?;
     if po.status != "ordered" && po.status != "partially_received" {
         return Err(inventory_error("PO_NOT_RECEIVABLE", "Nothing is outstanding on this order"));
@@ -1006,7 +1056,7 @@ pub async fn po_receive(ctx: &Ctx<'_>, i: In) -> R<V> {
     let mut done: Vec<V> = Vec::new();
     let mut rows: Vec<(Uuid, i64, i64, i64, Option<i64>, Option<i64>)> = Vec::new();
     let (mut units, mut rejected_total, mut promised) = (0i64, 0i64, 0i64);
-    for (line_id, acc_in, rej_in) in &wanted {
+    for (line_id, acc_in, rej_in) in wanted {
         let Some(idx) = by_id.iter().position(|l| l.id == *line_id) else { continue };
         let line = by_id[idx].clone();
         let accepted = (*acc_in).min(line.remaining()).max(0);
@@ -1069,15 +1119,14 @@ pub async fn po_receive(ctx: &Ctx<'_>, i: In) -> R<V> {
             .set("lines", V::A(vec![]))
             .set("serials", serials)
             .build();
-        record_change(ctx, "purchaseOrders.receive", &i, &out).await;
-        return Ok(out);
+        return Ok((out, 0, 0));
     }
     let store = ctx.scope.member.store_id;
     let receipt: Uuid = query_one_c(
         ctx,
         // rust-api-ok: NEW_ID_SQL is a fixed fragment
         &format!(r#"insert into "purchase_order_receipt" ("id", "store_id", "purchase_order_id", "location_id", "received_by", "note") values ({NEW_ID_SQL}, $1, $2, $3, $4, $5) returning "id""#),
-        &[&store, &po.id, &po.location, &ctx.scope.member.user_id, &or_null(&input, "note")],
+        &[&store, &po.id, &po.location, &ctx.scope.member.user_id, &note_in],
     )
     .await?
     .get(0);
@@ -1095,6 +1144,10 @@ pub async fn po_receive(ctx: &Ctx<'_>, i: In) -> R<V> {
     }
     let status = po_status(&by_id, &po.status);
     exec_c(ctx, r#"update "purchase_order" set "status" = $1, "updated_at" = $2 where "purchase_order"."id" = $3"#, &[&status, &now(), &po.id]).await?;
+    // The last order on a shipment to come in marks the shipment delivered (#1062).
+    if let Some(s) = &shipment {
+        sync_shipment_arrival(ctx, s).await?;
+    }
     let out = V::obj()
         .set("units", units)
         .set("rejected", rejected_total)
@@ -1103,8 +1156,7 @@ pub async fn po_receive(ctx: &Ctx<'_>, i: In) -> R<V> {
         .set("lines", V::A(done))
         .set("serials", serials)
         .build();
-    record_change(ctx, "purchaseOrders.receive", &i, &out).await;
-    Ok(out)
+    Ok((out, units, promised))
 }
 
 // ---- Suppliers and inbound shipments ----------------------------------------------------------

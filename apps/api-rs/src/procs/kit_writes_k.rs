@@ -7,7 +7,7 @@
 //! lines, customer delete and the customer privacy settings.
 use super::kit_writes_a::{back, now, parse_in, s_at};
 use super::kit_writes_c::{inventory_error, outbox};
-use super::kit_writes_d::{fill_missing_sale_cost, no_bundles, uid_at};
+use super::kit_writes_d::{fill_missing_sale_cost, uid_at};
 use super::kit_writes_f::not_found;
 use super::writes::{record_change, record_change_noted, Note, NEW_ID_SQL};
 use super::{exec_c, query_c, query_opt_c, In, Out, R};
@@ -724,12 +724,8 @@ pub async fn products_bulk_edit(ctx: &Ctx<'_>, i: In) -> R<V> {
                 continue;
             }
             let location = Uuid::parse_str(loc).map_err(|_| back("location id"))?;
-            // `setStock` on a bundle: its row mirrors its components, so "Set to" changes nothing.
-            let bundle = query_opt_c(ctx, r#"select 1 from "variant_component" where "variant_component"."variant_id" = $1 limit 1"#, &[&variant]).await?.is_some();
-            if !bundle {
-                no_bundles(ctx, &[variant]).await?;
-                super::kit_writes_c::set_stock(ctx, &variant, &location, *count, &reason, Some("Bulk edit")).await?;
-            }
+            // `setStock`: a bundle's row mirrors its parts (nothing changes); a part routes.
+            super::kit_writes_c::set_stock(ctx, &variant, &location, *count, &reason, Some("Bulk edit")).await?;
             stock_changes += 1;
             let row = undo_row(&mut undo, &r.id);
             let mut s = row.get("stock").and_then(Value::as_object).cloned().unwrap_or_default();
@@ -1231,15 +1227,44 @@ pub async fn inbound_detach(ctx: &Ctx<'_>, i: In) -> R<V> {
 pub async fn inbound_outstanding(ctx: &Ctx<'_>, i: In) -> R<V> {
     let input = parse_in(zprog!("in_inbound_delete"), &i)?;
     let id = uid_at(&input, "id")?;
+    let o = shipment_outstanding(ctx, &id).await?;
+    let total: i64 = o.orders.iter().map(|(_, _, ls)| ls.iter().map(|l| l.1).sum::<i64>()).sum();
+    let orders: Vec<V> = o
+        .orders
+        .iter()
+        .map(|(pid, number, open)| {
+            V::obj()
+                .set("id", pid.to_string())
+                .set("number", *number)
+                .set("units", open.iter().map(|l| l.1).sum::<i64>())
+                .set("lines", V::A(open.iter().map(|(l, n)| V::obj().set("lineId", l.to_string()).set("outstanding", *n).build()).collect()))
+                .build()
+        })
+        .collect();
+    let drafts: Vec<V> = o.drafts.iter().map(|(id, n)| V::obj().set("id", id.to_string()).set("number", *n).build()).collect();
+    let out = V::obj().set("orders", V::A(orders)).set("units", total).set("drafts", V::A(drafts)).set("liveOrders", o.live).build();
+    // TS counts it as a change (not a read path), so it lands in the activity log.
+    record_change(ctx, "inboundShipments.outstanding", &i, &out).await;
+    Ok(out)
+}
+
+struct Outstanding {
+    /// (order, number, open lines (line, units)) of orders with something left to come.
+    orders: Vec<(Uuid, i32, Vec<(Uuid, i64)>)>,
+    drafts: Vec<(Uuid, i32)>,
+    live: i64,
+}
+
+/// `shipmentOutstanding`: per live order, its lines with units still to come; drafts listed apart.
+async fn shipment_outstanding(ctx: &Ctx<'_>, id: &Uuid) -> R<Outstanding> {
     let store = ctx.scope.member.store_id;
     let others = query_c(
         ctx,
         r#"select "id", "number", "status" from "purchase_order" where ("purchase_order"."store_id" = $1 and "purchase_order"."inbound_shipment_id" = $2 and "purchase_order"."status" <> 'cancelled') order by "purchase_order"."number""#,
-        &[&store, &id],
+        &[&store, id],
     )
     .await?;
-    let mut orders: Vec<V> = Vec::new();
-    let mut total = 0i64;
+    let mut orders = Vec::new();
     for p in others.iter().filter(|p| matches!(p.get::<_, String>(2).as_str(), "ordered" | "partially_received")) {
         let pid: Uuid = p.get(0);
         // `loadPurchaseOrder` takes the order's row lock.
@@ -1251,28 +1276,53 @@ pub async fn inbound_outstanding(ctx: &Ctx<'_>, i: In) -> R<V> {
         )
         .await?;
         let open: Vec<(Uuid, i64)> = lines.iter().map(|l| (l.get::<_, Uuid>(0), l.get::<_, i64>(1))).filter(|l| l.1 > 0).collect();
-        if open.is_empty() {
-            continue;
+        if !open.is_empty() {
+            orders.push((pid, p.get::<_, i32>(1), open));
         }
-        let units: i64 = open.iter().map(|l| l.1).sum();
-        total += units;
-        orders.push(
-            V::obj()
-                .set("id", pid.to_string())
-                .set("number", p.get::<_, i32>(1))
-                .set("units", units)
-                .set("lines", V::A(open.iter().map(|(l, n)| V::obj().set("lineId", l.to_string()).set("outstanding", *n).build()).collect()))
-                .build(),
-        );
     }
-    let drafts: Vec<V> = others
-        .iter()
-        .filter(|p| p.get::<_, String>(2) == "draft")
-        .map(|p| V::obj().set("id", p.get::<_, Uuid>(0).to_string()).set("number", p.get::<_, i32>(1)).build())
-        .collect();
-    let out = V::obj().set("orders", V::A(orders)).set("units", total).set("drafts", V::A(drafts)).set("liveOrders", others.len() as i64).build();
-    // TS counts it as a change (not a read path), so it lands in the activity log.
-    record_change(ctx, "inboundShipments.outstanding", &i, &out).await;
+    let drafts = others.iter().filter(|p| p.get::<_, String>(2) == "draft").map(|p| (p.get::<_, Uuid>(0), p.get::<_, i32>(1))).collect();
+    Ok(Outstanding { orders, drafts, live: others.len() as i64 })
+}
+
+/// `inboundShipments.receive` (`receiveInboundShipment`, "Mark as delivered"): every outstanding
+/// unit of every order on the shipment comes in as accepted, then the shipment is delivered.
+pub async fn inbound_receive(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_inbound_delete"), &i)?;
+    let id = uid_at(&input, "id")?;
+    let store = ctx.scope.member.store_id;
+    let number: i32 = query_opt_c(ctx, r#"select "number" from "inbound_shipment" where ("inbound_shipment"."id" = $1 and "inbound_shipment"."store_id" = $2)"#, &[&id, &store])
+        .await?
+        .ok_or_else(|| inventory_error("SHIPMENT_NOT_FOUND", "Inbound shipment not found"))?
+        .get(0);
+    let found = shipment_outstanding(ctx, &id).await?;
+    if !found.drafts.is_empty() {
+        let names: Vec<String> = found.drafts.iter().map(|d| format!("#PO{}", d.1)).collect();
+        let one = found.drafts.len() == 1;
+        return Err(inventory_error(
+            "SHIPMENT_HAS_DRAFTS",
+            format!(
+                "{} {} still a draft. Mark {} as ordered first, then mark the shipment delivered.",
+                names.join(", "),
+                if one { "is" } else { "are" },
+                if one { "it" } else { "them" }
+            ),
+        ));
+    }
+    if found.live == 0 {
+        return Err(inventory_error("SHIPMENT_NO_ORDERS", "Add the purchase orders this shipment carries before marking it delivered"));
+    }
+    let note = format!("Inbound shipment #IS{number} marked delivered");
+    let (mut units, mut promised) = (0i64, 0i64);
+    for (po, _, lines) in &found.orders {
+        let wanted: Vec<(Uuid, i64, i64)> = lines.iter().map(|(l, n)| (*l, *n, 0)).collect();
+        let (_, u, p) = super::kit_writes_d::receive_core(ctx, po, &wanted, Some(note.clone())).await?;
+        units += u;
+        promised += p;
+    }
+    // Also covers a shipment whose orders were all received already, or that has none left open.
+    super::kit_writes_d::sync_shipment_arrival(ctx, &id).await?;
+    let out = V::obj().set("orders", found.orders.len() as i64).set("units", units).set("promised", promised).build();
+    record_change(ctx, "inboundShipments.receive", &i, &out).await;
     Ok(out)
 }
 
