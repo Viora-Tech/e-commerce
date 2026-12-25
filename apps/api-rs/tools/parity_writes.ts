@@ -3587,10 +3587,10 @@ if (want('orders9')) {
     await sql`update order_line set fulfilled_quantity = quantity where order_id in (${v51.id}, ${v58.id})`
     await sql`update "order" set imported_from = 'shopify' where id = ${c44.id}`
     await sql`insert into shipment (id, store_id, order_id, provider, waybill, status, tracking, ndr_status, ndr_reason, created_at, updated_at) values
-      (${fid('o9H38')}, ${storeId}, ${v38.id}, 'india-post', 'EO900000038IN', 'picked_up', ${sql.json({ waybill: 'EO900000038IN', status: 'picked_up', events: [ev('2026-12-20T04:00:00.000Z', 'created', 'Booked'), ev('2026-12-21T06:30:00.000Z', 'picked_up', 'Item booked at Delhi GPO')] } as never)}, null, null, ${past}, ${past}),
+      (${fid('o9H38')}, ${storeId}, ${v38.id}, 'india-post', 'EO900000038IN', 'picked_up', ${sql.json({ waybill: 'EO900000038IN', status: 'picked_up', events: [ev('2026-12-20T04:00:00.000Z', 'created', 'Booked'), ev('2026-12-21T06:30:00.000Z', 'picked_up', 'Item booked at Delhi GPO')] } as never)}, 'none', null, ${past}, ${past}),
       (${fid('o9H39')}, ${storeId}, ${v39.id}, 'india-post', 'EO900000039IN', 'in_transit', null, 'pending', 'Addressee not available', ${past}, ${past}),
-      (${fid('o9H45')}, ${storeId}, ${v45.id}, 'delhivery', 'O9-AWB-45', 'in_transit', null, null, null, ${past}, ${past}),
-      (${fid('o9H49')}, ${storeId}, ${v49.id}, 'india-post', 'EO900000049IN', 'cancelled', null, null, null, ${past}, ${past})`
+      (${fid('o9H45')}, ${storeId}, ${v45.id}, 'delhivery', 'O9-AWB-45', 'in_transit', null, 'none', null, ${past}, ${past}),
+      (${fid('o9H49')}, ${storeId}, ${v49.id}, 'india-post', 'EO900000049IN', 'cancelled', null, 'none', null, ${past}, ${past})`
   })
   await fresh()
   // shipments.recordStatus
