@@ -90,9 +90,11 @@ rollouts-tick, return / claim / refund / shipping-update / COD-confirm order mes
 2. Done 25 Dec: automations-tick (the tick, run start with plan metering and owner alerts,
    Growth's sweeps) and seo-weekly-email. Done 25 Dec (later): the trigger and step queues as
    Rust queue workers (`automations-trigger`, `automations-step`, off). Left in TS on purpose:
-   the actions that send or call out (email, WhatsApp, HTTP), order hold / fulfil / cancel,
-   collections, metafields and app actions, approvals and Growth runs; Rust hands those runs to
-   TS through the render step. Porting a further action = one arm in `step.rs` + a parity run.
+   the actions that send or call out (email, WhatsApp, HTTP), order fulfil / cancel (stock,
+   store credit, coupon uses, status recompute), rich extra fields and app actions, approvals and
+   Growth runs; Rust hands those runs to TS through the render step. Done 25 Dec (later still):
+   order hold / release, manual collections, plain extra fields (`records.rs`). Porting a further
+   action = one arm in `step.rs` + a parity run.
 3. Done 25 Dec: apps' email extras (Affiliates invite, GST invoices links and PDFs) through the
    render step's `emailExtras`. Parity runs bun with `--no-env-file` (`RENDER_ARGS` for the
    render step) so the repo's .env never reaches a test.

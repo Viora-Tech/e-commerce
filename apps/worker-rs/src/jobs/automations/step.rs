@@ -29,7 +29,7 @@ const MAX_FAILURES_PER_HOUR: i64 = 1000;
 const TRANSIENT_PG: &[&str] = &["40001", "40P01", "55P03", "57014"];
 
 /// The actions this file runs; the rest go to TS.
-const PORTED: &[&str] = &["order.add_tags", "order.remove_tags", "customer.add_tags", "customer.remove_tags", "product.add_tags", "product.remove_tags", "order.add_note"];
+const PORTED: &[&str] = &["order.add_tags", "order.remove_tags", "customer.add_tags", "customer.remove_tags", "product.add_tags", "product.remove_tags", "order.add_note", "order.hold", "order.release", "collection.add_product", "collection.remove_product", "order.set_metafield", "customer.set_metafield", "product.set_metafield"];
 
 #[derive(Clone)]
 struct Run {
@@ -248,13 +248,13 @@ async fn next_pass(tx: &Transaction<'_>, run: &Run, def: &definition::Definition
 
 // ---- actions -----------------------------------------------------------------------------------
 
-struct ActErr {
+pub(super) struct ActErr {
     message: String,
     retryable: bool,
 }
 
 impl ActErr {
-    fn stop(m: impl Into<String>) -> Self {
+    pub(super) fn stop(m: impl Into<String>) -> Self {
         ActErr { message: m.into(), retryable: false }
     }
 }
@@ -275,27 +275,27 @@ impl From<tokio_postgres::Error> for ActErr {
 }
 
 #[derive(Default)]
-struct ActResult {
-    output: Option<Json>,
-    summary: Option<String>,
-    changed: Vec<(String, Uuid)>,
+pub(super) struct ActResult {
+    pub(super) output: Option<Json>,
+    pub(super) summary: Option<String>,
+    pub(super) changed: Vec<(String, Uuid)>,
 }
 
-struct ActCtx<'a> {
-    store: Uuid,
-    name: String,
-    subject_type: String,
-    subject_id: Option<Uuid>,
-    data: &'a Map<String, Json>,
-    cause: Json,
-    now: i64,
+pub(super) struct ActCtx<'a> {
+    pub(super) store: Uuid,
+    pub(super) name: String,
+    pub(super) subject_type: String,
+    pub(super) subject_id: Option<Uuid>,
+    pub(super) data: &'a Map<String, Json>,
+    pub(super) cause: Json,
+    pub(super) now: i64,
 }
 
-fn gone(what: &str) -> ActErr {
+pub(super) fn gone(what: &str) -> ActErr {
     ActErr::stop(format!("The {what} no longer exists"))
 }
 
-fn subject_id(ctx: &ActCtx, what: &str) -> Result<Uuid, ActErr> {
+pub(super) fn subject_id(ctx: &ActCtx, what: &str) -> Result<Uuid, ActErr> {
     ctx.subject_id.ok_or_else(|| ActErr::stop(format!("This step needs {what}")))
 }
 
@@ -333,14 +333,14 @@ fn plan_tags(current: &[String], wanted: &[String], add: bool, max: Option<usize
     (next, changed)
 }
 
-async fn note_on_order(tx: &Transaction<'_>, ctx: &ActCtx<'_>, order: Uuid, what: &str) -> Result<(), ActErr> {
+pub(super) async fn note_on_order(tx: &Transaction<'_>, ctx: &ActCtx<'_>, order: Uuid, what: &str) -> Result<(), ActErr> {
     let name = if ctx.name.is_empty() { String::new() } else { format!(" {}", ctx.name) };
     let body = format!("{what} by automation{name}");
     tx.exec("insert into order_note (id, store_id, order_id, body, author) values ($1, $2, $3, $4, 'automations')", &[&Uuid::now_v7(), &ctx.store, &order, &body]).await?;
     Ok(())
 }
 
-async fn outbox(tx: &Transaction<'_>, store: Uuid, kind: &str, payload: Json) -> Result<(), ActErr> {
+pub(super) async fn outbox(tx: &Transaction<'_>, store: Uuid, kind: &str, payload: Json) -> Result<(), ActErr> {
     tx.exec("insert into outbox_event (id, store_id, type, payload) values ($1, $2, $3, $4)", &[&Uuid::now_v7(), &store, &kind, &payload]).await?;
     Ok(())
 }
@@ -422,6 +422,9 @@ async fn add_note(tx: &Transaction<'_>, ctx: &ActCtx<'_>, config: &Json) -> Resu
 /// The action's `configSchema.safeParse(config).success`.
 fn config_ok(action: &str, c: &Json) -> bool {
     let Some(o) = c.as_object() else { return false };
+    if !action.ends_with("_tags") && action != "order.add_note" {
+        return super::records::config_ok(action, o);
+    }
     if action == "order.add_note" {
         return o.get("note").and_then(Json::as_str).is_some_and(|n| (1..=2000).contains(&len16(trim(n))));
     }
@@ -490,7 +493,15 @@ async fn do_action(tx: &Transaction<'_>, run: &Run, node: &Json, data: &Map<Stri
     };
     // A savepoint: a failing action's partial writes roll back, the step-run row stays.
     tx.exec("savepoint automation_action", &[]).await?;
-    let result = if action == "order.add_note" { add_note(tx, &ctx, &config).await } else { tag_action(tx, &ctx, &action, &config).await };
+    let result = match action.as_str() {
+        "order.add_note" => add_note(tx, &ctx, &config).await,
+        "order.hold" => super::records::hold(tx, &ctx, &config).await,
+        "order.release" => super::records::release(tx, &ctx).await,
+        "collection.add_product" => super::records::collection(tx, &ctx, true, &config).await,
+        "collection.remove_product" => super::records::collection(tx, &ctx, false, &config).await,
+        a if a.ends_with(".set_metafield") => super::records::set_field(tx, &ctx, a.split('.').next().unwrap_or("order"), &config).await,
+        _ => tag_action(tx, &ctx, &action, &config).await,
+    };
     let result = match result {
         Ok(r) => {
             tx.exec("release savepoint automation_action", &[]).await?;
@@ -588,6 +599,14 @@ async fn step_once(tx: &Transaction<'_>, run_id: Uuid) -> anyhow::Result<Outcome
         let apps: Option<Json> = tx.q_opt("select apps from store where id = $1", &[&run.store]).await?.and_then(|r| r.get(0));
         if !crate::jobs::apps::parse_installed(apps.as_ref()).iter().any(|a| a == "automations") {
             return Ok(Outcome::Delegate);
+        }
+        // Extra fields of the richer types (references, rich text, money, groups) stay in TS.
+        if let Some(owner) = action.strip_suffix(".set_metafield") {
+            let config = node.get("config").cloned().unwrap_or_else(|| json!({}));
+            let def = super::records::field_def(tx, owner, &config).await.map_err(|e| anyhow::anyhow!(e.message))?;
+            if def.is_some_and(|d| !super::records::PLAIN_FIELD_TYPES.contains(&d.kind.as_str())) {
+                return Ok(Outcome::Delegate);
+            }
         }
     }
     if run.status != "running" {

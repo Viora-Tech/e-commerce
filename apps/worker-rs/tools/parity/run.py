@@ -2344,6 +2344,87 @@ def aq_fixtures():
     run("prodtag", w_prodtag, "prodtag", subject_type="product", subject_id=P["a"], data={"event": "product.updated", "productId": P["a"]})
     run("broken", w_broken, "broken", subject_id=O["small"])
     run("done", w_flow, "flow", status="completed", subject_id=O["small"])
+    # Hold and release: parcels of the big order (open, on_hold not yet held, fulfilled).
+    sql.append(insert("location", [{"id": u("aq-loc"), "store_id": M, "name": "WH", "is_default": True}]))
+    sql.append(insert("fulfillment_order", [
+        {"id": u("aq-fo-1"), "store_id": M, "order_id": O["big"], "location_id": u("aq-loc"), "position": 1, "status": "open", "updated_at": mins(600)},
+        {"id": u("aq-fo-2"), "store_id": M, "order_id": O["big"], "location_id": u("aq-loc"), "position": 2, "status": "on_hold", "updated_at": mins(600)},
+        {"id": u("aq-fo-3"), "store_id": M, "order_id": O["big"], "location_id": u("aq-loc"), "position": 3, "status": "fulfilled", "updated_at": mins(600)},
+        {"id": u("aq-fo-4"), "store_id": M, "order_id": O["card-old"], "location_id": u("aq-loc"), "position": 1, "status": "open", "held_at": mins(100), "hold_reason": "old", "hold_code": "other", "held_by": "staff", "updated_at": mins(600)},
+    ]))
+    w_parcels = wf("parcels", "order.placed", {"trigger": {"type": "order.placed"}, "start": "a", "nodes": {
+        "a": {"kind": "action", "id": "a", "action": "order.hold", "config": {}, "next": "b"},
+        "b": {"kind": "action", "id": "b", "action": "order.hold", "config": {"reason": "again"}, "next": "c"},
+        "c": {"kind": "action", "id": "c", "action": "order.release", "config": {}, "next": "d"},
+        "d": {"kind": "action", "id": "d", "action": "order.hold", "config": {"reason": "  check #{order.number} "}, "next": "e"},
+        "e": {"kind": "action", "id": "e", "action": "order.release", "config": {"x": 1}, "next": None}}})
+    run("parcels", w_parcels, "parcels", subject_id=O["big"])
+    w_rel = wf("rel", "order.placed", {"trigger": {"type": "order.placed"}, "start": "a", "nodes": {
+        "a": {"kind": "action", "id": "a", "action": "order.release", "config": {}, "next": "b"},
+        "b": {"kind": "action", "id": "b", "action": "order.release", "config": {}, "next": None}}})
+    run("rel-old", w_rel, "rel", subject_id=O["card-old"])
+    w_hd = wf("holddraft", "order.placed", {"trigger": {"type": "order.placed"}, "start": "a", "nodes": {
+        "a": {"kind": "action", "id": "a", "action": "order.hold", "config": {"reason": "x"}, "next": None}}})
+    run("hold-draft", w_hd, "holddraft", subject_id=O["draft"])
+    run("hold-gone", w_hd, "holddraft", subject_id=u("aq-ord-missing"))
+    # Manual collections.
+    sql.append(insert("product", [{"id": u("aq-prod-b"), "store_id": M, "title": "Other", "handle": "aq-other", "status": "active", "tags": pg_arr([]), "created_at": mins(900), "updated_at": mins(900)}]))
+    sql.append(insert("collection", [
+        {"id": u("aq-col-m"), "store_id": M, "handle": "aq-m", "title": "Desk", "kind": "manual"},
+        {"id": u("aq-col-m2"), "store_id": M, "handle": "aq-m2", "title": "Sale", "kind": "manual"},
+        {"id": u("aq-col-e"), "store_id": M, "handle": "aq-e", "title": "Empty", "kind": "manual"},
+        {"id": u("aq-col-s"), "store_id": M, "handle": "aq-s", "title": "Smart one", "kind": "smart"},
+    ]))
+    sql.append(insert("collection_product", [
+        {"id": u("aq-cp-1"), "store_id": M, "collection_id": u("aq-col-m"), "product_id": u("aq-prod-b"), "position": 3},
+        {"id": u("aq-cp-2"), "store_id": M, "collection_id": u("aq-col-m2"), "product_id": P["a"], "position": 0},
+    ]))
+    w_coll = wf("coll", "product.updated", {"trigger": {"type": "product.updated"}, "start": "a", "nodes": {
+        "a": {"kind": "action", "id": "a", "action": "collection.add_product", "config": {"collectionId": u("aq-col-m")}, "next": "b"},
+        "b": {"kind": "action", "id": "b", "action": "collection.add_product", "config": {"collectionId": u("aq-col-m")}, "next": "c"},
+        "c": {"kind": "action", "id": "c", "action": "collection.add_product", "config": {"collectionId": u("aq-col-e")}, "next": "d"},
+        "d": {"kind": "action", "id": "d", "action": "collection.remove_product", "config": {"collectionId": u("aq-col-m2")}, "next": "e"},
+        "e": {"kind": "action", "id": "e", "action": "collection.remove_product", "config": {"collectionId": u("aq-col-m2")}, "next": "f"},
+        "f": {"kind": "action", "id": "f", "action": "collection.add_product", "config": {"collectionId": u("aq-col-missing")}, "onError": "continue", "next": "g"},
+        "g": {"kind": "action", "id": "g", "action": "collection.add_product", "config": {"collectionId": "not-a-uuid"}, "onError": "continue", "next": "h"},
+        "h": {"kind": "action", "id": "h", "action": "collection.remove_product", "config": {"collectionId": u("aq-col-s")}, "next": None}}})
+    run("coll", w_coll, "coll", subject_type="product", subject_id=P["a"], data={"event": "product.updated", "productId": P["a"]})
+    run("coll-none", w_coll, "coll", subject_type="none", data={"event": "product.updated"})
+    # Extra fields: plain types in Rust, a reference field handed to TS.
+    defs = [("o-qty", "order", "qty", "Quantity", "number_integer", False, {"min": 1, "max": 10}),
+            ("o-flag", "order", "flag", "Flag", "boolean", False, {}),
+            ("o-link", "order", "link", "Link", "url", False, {}),
+            ("o-day", "order", "day", "Day", "date", False, {"min": "2026-01-01"}),
+            ("c-note", "customer", "note", "Note", "single_line_text", False, {"choices": []}),
+            ("c-size", "customer", "size", "Size", "single_line_text", False, {"choices": ["S", "M"]}),
+            ("p-sizes", "product", "sizes", "Sizes", "number_integer", True, {"maxItems": 3}),
+            ("p-weight", "product", "weight", "Weight", "number_decimal", False, {}),
+            ("p-ref", "product", "ref", "Related", "product_reference", False, {})]
+    sql.append(insert("metafield_definition", [{"id": u("aq-md-" + k), "store_id": M, "owner_type": o, "namespace": "custom", "key": key, "name": name, "type": ty, "list": li, "validations": va}
+                                               for (k, o, key, name, ty, li, va) in defs]))
+    sql.append(insert("metafield", [{"id": u("aq-mf-1"), "store_id": M, "definition_id": u("aq-md-c-note"), "owner_type": "customer", "owner_id": C["first"], "value": JsonStr("old"), "updated_at": mins(600)}]))
+    w_mf = wf("mf", "order.placed", {"trigger": {"type": "order.placed"}, "start": "a", "nodes": {
+        "a": {"kind": "action", "id": "a", "action": "order.set_metafield", "config": {"namespace": " custom ", "key": "qty", "value": " 4 "}, "next": "b"},
+        "b": {"kind": "action", "id": "b", "action": "order.set_metafield", "config": {"namespace": "custom", "key": "qty", "value": "4"}, "next": "c"},
+        "c": {"kind": "action", "id": "c", "action": "customer.set_metafield", "config": {"namespace": "custom", "key": "note", "value": "Order {order.number}"}, "next": "d"},
+        "d": {"kind": "action", "id": "d", "action": "order.set_metafield", "config": {"namespace": "custom", "key": "flag", "value": "yes"}, "onError": "continue", "next": "e"},
+        "e": {"kind": "action", "id": "e", "action": "order.set_metafield", "config": {"namespace": "custom", "key": "link", "value": "https://x.test/o/{order.number}"}, "next": "f"},
+        "f": {"kind": "action", "id": "f", "action": "order.set_metafield", "config": {"namespace": "custom", "key": "qty", "value": "  "}, "next": "g"},
+        "g": {"kind": "action", "id": "g", "action": "order.set_metafield", "config": {"namespace": "custom", "key": "day", "value": "2025-12-31"}, "onError": "continue", "next": "h"},
+        "h": {"kind": "action", "id": "h", "action": "customer.set_metafield", "config": {"namespace": "custom", "key": "size", "value": "XL"}, "onError": "continue", "next": "i"},
+        "i": {"kind": "action", "id": "i", "action": "order.set_metafield", "config": {"namespace": "custom", "key": "nope", "value": "1"}, "next": None}}})
+    run("mf", w_mf, "mf", subject_id=O["big"])
+    run("mf-nocust", w_mf, "mf", subject_id=O["test"])
+    w_mfp = wf("mfp", "product.updated", {"trigger": {"type": "product.updated"}, "start": "a", "nodes": {
+        "a": {"kind": "action", "id": "a", "action": "product.set_metafield", "config": {"namespace": "custom", "key": "sizes", "value": "1, 2,\n3"}, "next": "b"},
+        "b": {"kind": "action", "id": "b", "action": "product.set_metafield", "config": {"namespace": "custom", "key": "weight", "value": "1.50"}, "next": "c"},
+        "c": {"kind": "action", "id": "c", "action": "product.set_metafield", "config": {"namespace": "custom", "key": "sizes", "value": "[1,2,3,4]"}, "onError": "continue", "next": "d"},
+        "d": {"kind": "action", "id": "d", "action": "product.set_metafield", "config": {"namespace": "custom", "key": "ref", "value": P["a"]}, "next": None}}})
+    run("mfp", w_mfp, "mfp", subject_type="product", subject_id=P["a"], data={"event": "product.updated", "productId": P["a"]})
+    # Cancel stays in TS (stock, store credit, discount uses, status recompute): handed over.
+    w_cancel = wf("cancel", "order.placed", {"trigger": {"type": "order.placed"}, "start": "a", "nodes": {
+        "a": {"kind": "action", "id": "a", "action": "order.cancel", "config": {"reason": "fraud", "notifyCustomer": False, "restock": False}, "needsApproval": False, "next": None}}})
+    run("cancel", w_cancel, "cancel", subject_id=O["imported"])
     sql.append(insert("automation_workflow", wfs))
     sql.append(insert("automation_version", vers))
     sql.append(insert("automation_run", runs))
@@ -2372,18 +2453,20 @@ def aq_fixtures():
 
 
 AQ_TRIGGER_JOBS = [{"storeId": AQ["main"], "outboxId": u("aq-ob-" + k)} for k in ("cod", "card", "test", "imported", "draft", "missing", "paid", "deep", "own", "cause", "sub", "prod", "alert", "other", "app")]
-AQ_STEP_JOBS = [{"storeId": AQ["main"], "runId": u("aq-run-" + k)} for k in ("big", "small", "due-f", "future", "gone", "loop", "hold", "growth", "bad", "cont", "stop", "prodtag", "broken", "done")]
+AQ_STEP_JOBS = [{"storeId": AQ["main"], "runId": u("aq-run-" + k)} for k in ("big", "small", "due-f", "future", "gone", "loop", "hold", "growth", "bad", "cont", "stop", "prodtag", "broken", "done", "parcels", "rel-old", "hold-draft", "hold-gone", "coll", "coll-none", "mf", "mf-nocust", "mfp", "cancel")]
 AQ_TABLES = [
     ("automation_run", "select workflow_id, trigger_key, subject_type, subject_id, status, cursor, loop, next_at, depth, caused_by_run_id, is_test, metered, trigger_data, customer_id, order_id, email, stop_reason, error, started_at, finished_at from automation_run order by workflow_id, trigger_key"),
     ("automation_run_record", "select r.workflow_id, r.trigger_key, x.record_type, x.record_id, x.role from automation_run_record x join automation_run r on r.id = x.run_id order by 1, 2, 3, 4"),
     ("automation_step_run", "select r.trigger_key, s.node_id, s.iteration, s.kind, s.action_id, s.attempt, s.status, s.input, s.output, s.summary, s.error, s.retry_at, s.started_at, s.finished_at from automation_step_run s join automation_run r on r.id = s.run_id order by 1, 2, 3"),
     ("automation_workflow", "select id, status, problem, updated_at from automation_workflow order by id"),
     ("automation_usage", "select store_id, month, runs, warned_at_80, warned_at_100 from automation_usage order by 1, 2"),
-    ("order", "select id, tags from \"order\" order by id"),
+    ("order", "select id, tags, status from \"order\" order by id"),
     ("order_note", "select order_id, body, author from order_note order by order_id, body"),
     ("customer", "select id, tags, updated_at from customer order by id"),
     ("product", "select id, tags, updated_at from product order by id"),
-    ("fulfillment_order", "select order_id, status, held_at from fulfillment_order order by 1"),
+    ("fulfillment_order", "select order_id, position, status, held_at, hold_reason, hold_code, held_by, updated_at from fulfillment_order order by 1, 2"),
+    ("collection_product", "select collection_id, product_id, position from collection_product order by 1, 2"),
+    ("metafield", "select definition_id, owner_type, owner_id, value from metafield order by 1, 3"),
     ("outbox_event", "select store_id, type, payload, dispatched_at from outbox_event order by store_id, type, payload::text"),
 ]
 
