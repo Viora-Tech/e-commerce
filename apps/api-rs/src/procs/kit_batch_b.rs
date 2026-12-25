@@ -1443,14 +1443,6 @@ fn iso_strict(i: &In, k: &str) -> R<Option<DateTime<Utc>>> {
     DateTime::parse_from_rfc3339(&raw).map(|d| Some(ms(d.with_timezone(&Utc)))).map_err(|_| super::bad_input(k))
 }
 
-/// `z.string().min(min).max(max)` (no trim), required or optional.
-fn raw_str(i: &In, k: &str, min: usize, max: usize) -> R<Option<String>> {
-    match i.opt_raw_str(k, max)? {
-        Some(s) if s.encode_utf16().count() < min => Err(super::bad_input(k)),
-        x => Ok(x),
-    }
-}
-
 // ---------------------------------------------------------------- serials.find / getReceivingNumbers
 
 /// `serials.find` (`findSerial`): the units with this serial's key.
@@ -1805,6 +1797,9 @@ pub async fn serials_check_pack_scan(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 // ---------------------------------------------------------------- orders: sessions, same box, replacements
 
+/// Not routed: TS's activity log records a call to it as a change (its name reads like one and it
+/// is not in `NOT_A_CHANGE`), and api-rs writes nothing. Ready once TS stops logging it.
+#[allow(dead_code)]
 /// `orders.sessions` (`orderSessions`).
 pub async fn order_sessions(ctx: &Ctx<'_>, i: In) -> R<V> {
     i.object(false)?;
@@ -1842,6 +1837,9 @@ pub async fn order_sessions(ctx: &Ctx<'_>, i: In) -> R<V> {
         .build())
 }
 
+/// Not routed: TS's activity log records a call to it as a change (its name reads like one and it
+/// is not in `NOT_A_CHANGE`), and api-rs writes nothing. Ready once TS stops logging it.
+#[allow(dead_code)]
 /// `orders.sameBoxChoices` (`sameBoxChoices`): this customer's other parcels still joinable.
 pub async fn same_box_choices(ctx: &Ctx<'_>, i: In) -> R<V> {
     i.object(false)?;
@@ -1869,11 +1867,14 @@ pub async fn same_box_choices(ctx: &Ctx<'_>, i: In) -> R<V> {
     Ok(V::A(rows))
 }
 
+/// Not routed: TS's activity log records a call to it as a change (its name reads like one and it
+/// is not in `NOT_A_CHANGE`), and api-rs writes nothing. Ready once TS stops logging it.
+#[allow(dead_code)]
 /// `orders.replacementCandidates` (`replacementCandidates`): older orders this one may replace.
 pub async fn replacement_candidates(ctx: &Ctx<'_>, i: In) -> R<V> {
     i.object(false)?;
     let id = uid(&i.uuid("orderId")?)?;
-    let query = i.opt_raw_str("query", 20)?;
+    let query = i.opt_str("query", 0, 20)?;
     let sid = ctx.scope.member.store_id;
     let Some(o) = query_opt_c(
         ctx,
@@ -1953,6 +1954,9 @@ async fn address_step_stops(ctx: &Ctx<'_>, since: DateTime<Utc>, until: Option<D
         .build())
 }
 
+/// Not routed: TS's activity log records a call to it as a change (its name reads like one and it
+/// is not in `NOT_A_CHANGE`), and api-rs writes nothing. Ready once TS stops logging it.
+#[allow(dead_code)]
 /// `orders.checkoutDropOff` (`storeCheckoutDropOff`): the funnel over 7 and 30 days.
 pub async fn order_checkout_drop_off(ctx: &Ctx<'_>, _i: In) -> R<V> {
     let now = ms(Utc::now());
@@ -1961,13 +1965,13 @@ pub async fn order_checkout_drop_off(ctx: &Ctx<'_>, _i: In) -> R<V> {
     Ok(V::obj().set("week", week).set("month", month).build())
 }
 
+/// Not routed: TS's activity log records a call to it as a change (its name reads like one and it
+/// is not in `NOT_A_CHANGE`), and api-rs writes nothing. Ready once TS stops logging it.
+#[allow(dead_code)]
 /// `analytics.checkoutDropOff`: the funnel and the address-step stops over the range.
 pub async fn analytics_checkout_drop_off(ctx: &Ctx<'_>, i: In) -> R<V> {
-    let o = match i.raw() {
-        Value::Object(o) => o.clone(),
-        Value::Null => serde_json::Map::new(),
-        _ => return Err(super::bad_input("not an object")),
-    };
+    let Value::Object(o) = i.raw() else { return Err(super::bad_input("not an object")) };
+    let o = o.clone();
     let (key, from, to, compare) = super::analytics_overview::parse_range(&o)?;
     let r = super::analytics_overview::resolve(&key, from, to, compare.as_deref(), Utc::now());
     use chrono::Datelike;
@@ -1990,10 +1994,13 @@ fn ist_month_start(now: DateTime<Utc>) -> DateTime<Utc> {
     ist.from_local_datetime(&first.and_hms_opt(0, 0, 0).expect("m")).single().expect("m").with_timezone(&Utc)
 }
 
+/// Not routed: TS's activity log records a call to it as a change (its name reads like one and it
+/// is not in `NOT_A_CHANGE`), and api-rs writes nothing. Ready once TS stops logging it.
+#[allow(dead_code)]
 /// `shipments.courierOverview` (`courierActivity`).
 pub async fn courier_overview(ctx: &Ctx<'_>, i: In) -> R<V> {
     i.object(false)?;
-    let provider = raw_str(&i, "provider", 1, 60)?.ok_or_else(|| super::bad_input("provider"))?;
+    let provider = i.opt_str("provider", 1, 60)?.ok_or_else(|| super::bad_input("provider"))?;
     let now = ms(Utc::now());
     let today = super::home::start_of_day(now, 0);
     let month = ist_month_start(now);
@@ -2017,10 +2024,13 @@ pub async fn courier_overview(ctx: &Ctx<'_>, i: In) -> R<V> {
         .build())
 }
 
+/// Not routed: TS's activity log records a call to it as a change (its name reads like one and it
+/// is not in `NOT_A_CHANGE`), and api-rs writes nothing. Ready once TS stops logging it.
+#[allow(dead_code)]
 /// `shipments.courierPickupPlaces` (`courierPickupPlaces`).
 pub async fn courier_pickup_places(ctx: &Ctx<'_>, i: In) -> R<V> {
     i.object(false)?;
-    let provider = raw_str(&i, "provider", 1, 60)?.ok_or_else(|| super::bad_input("provider"))?;
+    let provider = i.opt_str("provider", 1, 60)?.ok_or_else(|| super::bad_input("provider"))?;
     let sid = ctx.scope.member.store_id;
     let raw: Value = query_opt_c(ctx, r#"select "shipping" from "store" where "store"."id" = $1"#, &[&sid])
         .await?
@@ -2121,13 +2131,16 @@ fn with_recharge(row: V) -> (V, i64) {
     (V::O(f), extra.max(0))
 }
 
+/// Not routed: TS's activity log records a call to it as a change (its name reads like one and it
+/// is not in `NOT_A_CHANGE`), and api-rs writes nothing. Ready once TS stops logging it.
+#[allow(dead_code)]
 /// `shipments.weightDisputes` (`listWeightDisputes`).
 pub async fn weight_disputes(ctx: &Ctx<'_>, i: In) -> R<V> {
-    i.object(true)?;
+    i.object(false)?;
     let page = i.opt_int("page", 1, MAX_SAFE as i64)?.unwrap_or(1);
     let per = i.opt_int("perPage", 1, 100)?.unwrap_or(25);
-    let search = i.opt_raw_str("search", 200)?;
-    let provider = raw_str(&i, "provider", 1, 60)?;
+    let search = i.opt_str("search", 0, 200)?;
+    let provider = i.opt_str("provider", 1, 60)?;
     let billed_from = iso_strict(&i, "billedFrom")?;
     let mut s = Sql::default();
     let mut w = vec![RECHARGED.to_string()];
@@ -2175,6 +2188,9 @@ pub async fn weight_disputes(ctx: &Ctx<'_>, i: In) -> R<V> {
         .build())
 }
 
+/// Not routed: TS's activity log records a call to it as a change (its name reads like one and it
+/// is not in `NOT_A_CHANGE`), and api-rs writes nothing. Ready once TS stops logging it.
+#[allow(dead_code)]
 /// `shipments.productRecharges` (`productRecharges`): one product's re-charged parcels, 60 days.
 pub async fn product_recharges(ctx: &Ctx<'_>, i: In) -> R<V> {
     i.object(false)?;
@@ -2229,12 +2245,12 @@ const RETURN_RESOLUTIONS: &[&str] = &["refund", "exchange", "store_credit", "res
 /// `returns.list` (`listReturns`).
 pub async fn returns_list(ctx: &Ctx<'_>, i: In) -> R<V> {
     use super::input::enum_item;
-    i.object(true)?;
+    i.object(false)?;
     let page = i.opt_int("page", 1, MAX_SAFE as i64)?.unwrap_or(1);
     let per = i.opt_int("perPage", 1, 100)?.unwrap_or(25);
     let status = i.opt_arr("status", 0, 7, enum_item(RETURN_STATUSES))?;
     let kind = i.opt_enum("kind", &["return", "rto", "exchange", "warranty"])?;
-    let search = i.opt_raw_str("search", 200)?;
+    let search = i.opt_str("search", 0, 200)?;
     let reasons = i.opt_arr("reasons", 0, 7, enum_item(RETURN_REASONS))?;
     let resolutions = i.opt_arr("resolutions", 0, 7, enum_item(RETURN_RESOLUTIONS))?;
     let from = iso_strict(&i, "requestedFrom")?;
@@ -2379,7 +2395,7 @@ pub async fn returns_list(ctx: &Ctx<'_>, i: In) -> R<V> {
 /// `products.generateHandle` (`uniqueHandle`); a title outside ASCII hands back (NFKD).
 pub async fn generate_handle(ctx: &Ctx<'_>, i: In) -> R<V> {
     i.object(false)?;
-    let title = raw_str(&i, "title", 1, 200)?.ok_or_else(|| super::bad_input("title"))?;
+    let title = i.opt_str("title", 1, 200)?.ok_or_else(|| super::bad_input("title"))?;
     let except = match i.opt_uuid("exceptId")? {
         Some(e) => Some(uid(&e)?),
         None => None,

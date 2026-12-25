@@ -136,8 +136,131 @@ async function seedTax(c: Ctx, storeId: string) {
   return v
 }
 
+
+/** Extra rows for wave 2: an order to pack, parcels re-charged and on pickups, sessions. */
+async function seedWave2(c: Ctx, storeId: string, b: Awaited<ReturnType<typeof seedB>>) {
+  const { owner, cleanup } = c
+  const { ids, sfx, base } = b
+  const [{ n }] = await owner`select coalesce(max(number), 0)::int + 1 as n from "order" where store_id = ${storeId}`
+  const [o5] = await owner`insert into "order" (id, store_id, number, total_paise, subtotal_paise, placed_at, email, phone, visitor_id)
+    values (gen_random_uuid(), ${storeId}, ${n}, 200000, 200000, now() - interval '1 day', 'o2@parity.test', '98765-43210', ${`par-v-${sfx}`}) returning id`
+  const [o6] = await owner`insert into "order" (id, store_id, number, total_paise, subtotal_paise, placed_at, email)
+    values (gen_random_uuid(), ${storeId}, ${n + 1}, 100000, 100000, now() - interval '2 days', ' O2@Parity.test ') returning id`
+  ids.O5 = o5.id
+  ids.O6 = o6.id
+  const [l5] = await owner`insert into order_line (id, store_id, order_id, variant_id, quantity, fulfilled_quantity, unit_price_paise, title)
+    values (gen_random_uuid(), ${storeId}, ${o5.id}, ${base.variant_id}, 2, 0, 100000, 'Parity pack line') returning id`
+  ids.L5 = l5.id
+  const [fo] = await owner`insert into fulfillment_order (id, store_id, order_id, location_id) values (gen_random_uuid(), ${storeId}, ${o5.id}, ${base.location_id}) returning id`
+  await owner`insert into fulfillment_order_line (id, store_id, fulfillment_order_id, order_line_id, quantity, fulfilled_quantity) values (gen_random_uuid(), ${storeId}, ${fo.id}, ${l5.id}, 1, 0)`
+  ids.FO = fo.id
+  const day = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10)
+  const [pk] = await owner`insert into shipment_pickup (id, store_id, provider, scheduled_for, time_from, status, pickup_location_name, expected_package_count)
+    values (gen_random_uuid(), ${storeId}, 'delhivery', ${day(1)}, '10:00', 'scheduled', ' Parity WH ', 3),
+           (gen_random_uuid(), ${storeId}, 'delhivery', ${day(-3)}, '11:00', 'scheduled', 'Old place', 1) returning id`
+  const pickups = (await owner`select id from shipment_pickup where store_id = ${storeId} and pickup_location_name in (' Parity WH ', 'Old place')`).map((r: { id: string }) => r.id)
+  const ship = async (order: string, provider: string, status: string, extra: Record<string, unknown>) => {
+    const [r] = await owner`insert into shipment (id, store_id, order_id, provider, waybill, status, tracking, courier_charge_paise, booked_charge_paise, billed_charge_paise, weight_grams, charged_weight_grams, billed_at, pickup_id, carrier)
+      values (gen_random_uuid(), ${storeId}, ${order}, ${provider}, ${`PW${sfx}${Math.floor(Math.random() * 1e6)}`}, ${status}, ${owner.json((extra.tracking as object) ?? {})}, ${(extra.charge as number) ?? null}, ${(extra.booked as number) ?? null}, ${(extra.billed as number) ?? null},
+        ${(extra.weight as number) ?? null}, ${(extra.charged as number) ?? null}, ${(extra.billedAt as string) ?? null}, ${(extra.pickup as string) ?? null}, ${(extra.carrier as string) ?? null}) returning id`
+    return r.id as string
+  }
+  const ships = [
+    await ship(ids.O2, 'delhivery', 'in_transit', { tracking: { expectedDate: '2020-01-01' }, charge: 9000, booked: 20000, billed: 25000, weight: 500, charged: 1000, billedAt: '2026-12-20T10:00:00Z' }),
+    await ship(ids.O2, 'delhivery', 'rto', { booked: 20000, billed: 20050, weight: 500, charged: 600, billedAt: '2026-12-21T10:00:00Z' }),
+    await ship(ids.O2, 'delhivery', 'cancelled', { booked: 100, billed: 99999 }),
+    await ship(o6.id, 'shiprocket', 'created', { carrier: '' }),
+    await ship(o6.id, 'delhivery', 'created', { pickup: pickups.find((x: string) => x !== pk.id) }),
+    await ship(o6.id, 'rapidshyp', 'created', { pickup: pk.id }),
+  ]
+  await owner`insert into marketing_session (id, store_id, visitor_id, channel, source, referrer, started_at) values
+    (gen_random_uuid(), ${storeId}, ${`par-v-${sfx}`}, 'paid_social', 'facebook', 'https://m.facebook.com/', now() - interval '5 days 3 hours'),
+    (gen_random_uuid(), ${storeId}, ${`par-v-${sfx}`}, 'direct', null, null, now() - interval '2 days'),
+    (gen_random_uuid(), ${storeId}, ${`par-v-${sfx}`}, 'direct', null, null, now())`
+  await owner`update return_request set status = 'approved', fee_paise = 4900 where id = ${ids.RQ}`
+  const [loc] = await owner`select courier_pickup::text as cp from location where id = ${base.location_id}`
+  cleanup.push(async () => {
+    await owner`update location set courier_pickup = (${loc.cp}::text)::jsonb where id = ${base.location_id}`
+    await owner`delete from marketing_session where visitor_id = ${`par-v-${sfx}`}`
+    await owner`delete from shipment where id = any(${ships})`
+    await owner`delete from shipment_pickup where id = any(${pickups})`
+    await owner`delete from fulfillment_order_line where fulfillment_order_id = ${fo.id}`
+    await owner`delete from fulfillment_order where id = ${fo.id}`
+    await owner`delete from order_line where id = ${l5.id}`
+    await owner`delete from "order" where id = any(${[o5.id, o6.id]})`
+  })
+}
+
 export function sectionsB(c: Ctx): Record<string, (who: Who, storeId: string, people: Who[]) => Promise<void>> {
   return {
+    wave2B: async (who, storeId, people) => {
+      const { owner, compare } = c
+      const b = await seedB(c, storeId)
+      await seedWave2(c, storeId, b)
+      const { ids, sfx, base } = b
+      // orders.sessions/sameBoxChoices/replacementCandidates/checkoutDropOff, analytics.checkoutDropOff and
+      // shipments.courierOverview/courierPickupPlaces/weightDisputes/productRecharges stay in TS: its
+      // activity log records each call as a change (a write api-rs does not make).
+      const cases: [string, string, unknown][] = [
+        ['serials.find', 'exact', { serial: `PAR${sfx}-A` }],
+        ['serials.find', 'spaced lower', { serial: ` par lower ${sfx.toLowerCase()} ` }],
+        ['serials.find', 'blank', { serial: '  ' }],
+        ['serials.find', 'unknown', { serial: 'NOPE' }],
+        ['serials.find', 'missing (falls back)', {}],
+        ['serials.getReceivingNumbers', 'seeded PO', { purchaseOrderId: ids.PO }],
+        ['serials.getReceivingNumbers', 'unknown', { purchaseOrderId: UNKNOWN }],
+        ['serials.getForOrder', 'packed order', { orderId: ids.O2 }],
+        ['serials.getForOrder', 'to pack', { orderId: ids.O5 }],
+        ['serials.getForOrder', 'to pack, fulfillment order', { orderId: ids.O5, fulfillmentOrderId: ids.FO }],
+        ['serials.getForOrder', 'unknown fulfillment order', { orderId: ids.O5, fulfillmentOrderId: UNKNOWN }],
+        ['serials.getForOrder', 'scanned', { orderId: ids.O5, scanned: [{ lineId: ids.L5, serials: [` par lower ${sfx} `, `PAR${sfx}-I`, `par${sfx}-i`, 'NOPE', ''] }] }],
+        ['serials.getForOrder', 'base order', { orderId: base.order_id }],
+        ['serials.getForOrder', 'no tracked items', { orderId: ids.O4 }],
+        ['serials.getForOrder', 'unknown order', { orderId: UNKNOWN }],
+        ['serials.getForOrder', 'bad scanned (falls back)', { orderId: ids.O5, scanned: [{ lineId: 'x', serials: [] }] }],
+        ['serials.checkPackScan', 'ok', { orderId: ids.O5, serial: `PAR${sfx}-I` }],
+        ['serials.checkPackScan', 'already scanned', { orderId: ids.O5, serial: `PAR${sfx}-I`, scanned: [{ lineId: ids.L5, serials: [`par${sfx}-i`] }] }],
+        ['serials.checkPackScan', 'enough via fulfillment order', { orderId: ids.O5, fulfillmentOrderId: ids.FO, serial: `PAR${sfx}-I`, scanned: [{ lineId: ids.L5, serials: [` par lower ${sfx} `] }] }],
+        ['serials.checkPackScan', 'sold', { orderId: ids.O5, serial: `PAR${sfx}-A` }],
+        ['serials.checkPackScan', 'replaced', { orderId: ids.O5, serial: `PAR${sfx}-B` }],
+        ['serials.checkPackScan', 'returned', { orderId: ids.O5, serial: `PAR${sfx}-C` }],
+        ['serials.checkPackScan', 'written off', { orderId: ids.O5, serial: `PAR${sfx}-F` }],
+        ['serials.checkPackScan', 'unknown serial', { orderId: ids.O5, serial: 'NOPE-9' }],
+        ['serials.checkPackScan', 'wrong product', { orderId: ids.O4, serial: `PAR${sfx}-I` }],
+        ['serials.checkPackScan', 'blank serial', { orderId: ids.O5, serial: ' ' }],
+        ['serials.checkPackScan', 'unknown order', { orderId: UNKNOWN, serial: 'X' }],
+        ['serials.checkPackScan', 'no serial (falls back)', { orderId: ids.O5 }],
+        ['shipments.listUnpicked', 'plain', undefined],
+        ['returns.list', 'default', {}],
+        ['returns.list', 'none', undefined],
+        ['returns.list', 'warranty', { kind: 'warranty' }],
+        ['returns.list', 'statuses', { status: ['approved', 'received'] }],
+        ['returns.list', 'empty statuses', { status: [] }],
+        ['returns.list', 'reasons + resolutions', { reasons: ['damaged'], resolutions: ['refund'] }],
+        ['returns.list', 'search email', { search: 'o2@parity' }],
+        ['returns.list', 'search R- number', { search: ' r-1 ' }],
+        ['returns.list', 'search #70', { search: '#70' }],
+        ['returns.list', 'search 1e3 (hands back)', { search: '1e3' }],
+        ['returns.list', 'dates', { requestedFrom: '2026-01-01T00:00:00Z', requestedTo: '2027-01-01T00:00:00.000Z' }],
+        ['returns.list', 'page 2', { page: 2, perPage: 2 }],
+        ['returns.list', 'bad status (falls back)', { status: ['gone'] }],
+        ['products.generateHandle', 'new', { title: 'Parity Brand New Thing!!' }],
+        ['products.generateHandle', 'taken', { title: 'Parity GST' }],
+        ['products.generateHandle', 'symbols only', { title: '!!!' }],
+        ['products.generateHandle', 'accents (hands back)', { title: 'Café Noir' }],
+        ['products.generateHandle', 'empty (falls back)', { title: '' }],
+      ]
+      await owner`update location set courier_pickup = ${owner.json({ pickupName: ' Parity WH ' })} where id = ${base.location_id}`
+      for (const [path, label, input] of cases) await compare(`${path} ${label}`, path, input, who)
+      const [sold] = await owner`select order_id from serial_unit where store_id = ${storeId} and status = 'sold' and order_id is not null order by order_id desc limit 1`
+      if (sold) await compare('serials.getForOrder real order', 'serials.getForOrder', { orderId: sold.order_id }, who)
+      for (const p of people.slice(1)) {
+        await compare(`serials.getForOrder [${p.label}]`, 'serials.getForOrder', { orderId: ids.O5 }, p)
+        await compare(`serials.find [${p.label}]`, 'serials.find', { serial: `PAR${sfx}-A` }, p)
+        await compare(`returns.list [${p.label}]`, 'returns.list', {}, p)
+        await compare(`products.generateHandle [${p.label}]`, 'products.generateHandle', { title: 'x' }, p)
+      }
+    },
     serialsB: async (who, storeId, people) => {
       const { owner, cleanup, compare } = c
       const { ids, sfx, base, other } = await seedB(c, storeId)
