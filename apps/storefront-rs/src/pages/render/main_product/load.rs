@@ -394,15 +394,16 @@ pub async fn load(
     store: Uuid,
     handle: &str,
     props: &Json,
-    currency: Option<&str>,
+    pricing: Option<&crate::pages::data::pricing::MarketPricing>,
     country: Option<&str>,
     installed: &[String],
     theme_id: Uuid,
     theme_settings: &Json,
 ) -> Result<Result<Loaded, &'static str>, AnyErr> {
-    // EMI and UPI hide abroad, and prices convert: a market's page is Next's for now.
-    if currency.is_some_and(|c| c != "INR") || abroad(Some(country.unwrap_or("IN"))) {
-        return Ok(Err("main-product:market"));
+    // A shopper abroad sees no EMI or UPI (Indian ways to pay); a market's prices convert.
+    let is_abroad = abroad(Some(country.unwrap_or("IN")));
+    if pricing.is_some_and(|p| !super::html::market_money_known(p)) {
+        return Ok(Err("main-product:rust-currency"));
     }
     let srow = tx.query("select money_format, payments, preorder from store where id = $1", &[&store]).await?;
     let money_format: Option<String> = srow.first().and_then(|r| r.get(0));
@@ -636,10 +637,17 @@ pub async fn load(
     } else {
         (rating, vec![])
     };
-    let settings = match plain_settings(props, rating) {
+    let mut settings = match plain_settings(props, rating) {
         Ok(s) => s,
         Err(why) => return Ok(Err(why)),
     };
+    // Indian GST is inside rupee prices: an export price abroad carries no tax note (#210).
+    if pricing.is_some_and(|p| p.currency != "INR") {
+        settings.show_tax_note = false;
+    }
+    if is_abroad {
+        settings.show_payment_signals = false;
+    }
     if let Some(why) = unsupported(&settings) {
         return Ok(Err(why));
     }
@@ -648,10 +656,10 @@ pub async fn load(
     // app's widget.
     let emi_app = installed.iter().any(|a| a == super::emi::APP_ID);
     let emi_under = super::emi::under_price(tx, theme_id, theme_settings).await?;
-    if !emi_app && offers_emi(&pay) && emi_under {
+    if !is_abroad && !emi_app && offers_emi(&pay) && emi_under {
         return Ok(Err("main-product:emi-hint"));
     }
-    let emi = if emi_app && emi_under {
+    let emi = if emi_app && emi_under && !is_abroad {
         match super::emi::load(tx, &title, &pay).await? {
             Ok(e) => e,
             Err(why) => return Ok(Err(why)),
@@ -659,6 +667,10 @@ pub async fn load(
     } else {
         None
     };
+    // EMI tiles in a market's currency, or on a product not sold here, are Next's for now.
+    if emi.is_some() && (pricing.is_some() || !sold_here) {
+        return Ok(Err("main-product:market-emi"));
+    }
     // `policyPanels`: Returns, then Shipping, for published policies.
     let published: HashSet<String> = tx
         .query("select handle from page where handle = any($1) and published_at is not null", &[&vec!["shipping-policy", "refund-policy"]])
@@ -752,15 +764,21 @@ pub async fn load(
         Ok(b) => b,
         Err(why) => return Ok(Err(why)),
     };
+    // The cards' tier prices in a market's currency are Next's for now.
+    if breaks.is_some() && pricing.is_some() {
+        return Ok(Err("main-product:market-breaks"));
+    }
     Ok(Ok(Loaded {
         input: Input {
             product,
             settings,
-            upi_discount: upi_discount(&pay),
+            upi_discount: if is_abroad { None } else { upi_discount(&pay) },
             money_format,
             policy_panels: panels,
             launch: super::Launch::of(launch_at, Utc::now()),
             preorder: plain_preorder,
+            pricing: pricing.cloned(),
+            not_sold_here: !sold_here,
         },
         rating,
         reviews,

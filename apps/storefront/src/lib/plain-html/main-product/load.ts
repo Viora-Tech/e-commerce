@@ -14,6 +14,7 @@ import { getProductByHandle, type ProductDetail } from '../../catalog'
 import { productEmiDeals } from '../../emi-deals'
 import { storeEmiOffers } from '../../emi-offers'
 import { emiConfigWhere } from '../../emi-tiles'
+import { marketPricingFor } from '../../market-pricing'
 import { MARKET_HEADERS } from '../../markets'
 import { storeOffersEmi, storeUpiDiscount } from '../../payments'
 import { type ProductBreaks, productBreaks } from '../../quantity-breaks'
@@ -31,7 +32,8 @@ import type { PlainMainProductInput, PlainPreorder, PlainSettings } from './type
  * WHAT:  The product page's buy box data as the React page loads it
  *        (`products/[handle]/page.tsx`), shaped for the plain writer (`html.ts`), or the reason
  *        the box cannot be drawn plain yet (`main-product:<what>`), which hands the page back to
- *        React. Not drawn plain yet: a pre-order under a campaign (its badge, price and
+ *        React. Not drawn plain yet: a market's prices in the Quantity breaks cards or EMI tiles, a
+ *        pre-order under a campaign (its badge, price and
  *        colours), the stacked gallery, the description, share, WhatsApp, assurance and PIN check blocks, and the
  *        Back in stock and Cart drawer offers, a Quantity breaks deal under an A/B test (a
  *        deal without one draws its cards, `breaks.ts`), and EMI through Snapmint or Razorpay, a
@@ -206,11 +208,9 @@ export async function loadMainProduct(
   props: Record<string, unknown>,
 ): Promise<MainProductLoad> {
   const h = await headers()
-  // EMI and UPI hide abroad, and prices convert: a market's page is React's for now.
-  const currency = h.get(MARKET_HEADERS.currency)
-  if ((currency && currency !== 'INR') || isAbroad(h.get(MARKET_HEADERS.country) ?? 'IN')) {
-    return { skip: 'main-product:market' }
-  }
+  // A shopper abroad sees no EMI or UPI (Indian ways to pay); a market's prices convert.
+  const abroad = isAbroad(h.get(MARKET_HEADERS.country) ?? 'IN')
+  const pricing = await marketPricingFor(storeId, h.get(MARKET_HEADERS.id))
   const base = await storeRead(storeId, `plain-product|${handle}`, async (tx) => {
     const [s] = await tx
       .select({ preorder: store.preorder, apps: store.apps, moneyFormat: store.moneyFormat })
@@ -251,7 +251,13 @@ export async function loadMainProduct(
       title: r.title,
       body: r.body,
     })) ?? []
-  const settings = plainSettings(props, rating)
+  const shown = plainSettings(props, rating)
+  // Indian GST is inside rupee prices: an export price abroad carries no tax note (#210).
+  const settings = {
+    ...shown,
+    ...(pricing && pricing.currency !== 'INR' ? { showTaxNote: false } : {}),
+    ...(abroad ? { showPaymentSignals: false } : {}),
+  }
   const why = unsupported(settings)
   if (why) return { skip: why }
   const [upiDiscount, legacyEmi, emiApp, panels, breaks, offers, shownTheme] = await Promise.all([
@@ -268,8 +274,10 @@ export async function loadMainProduct(
   // box's `showEmiHint` to this): the older built-in hint before the app is installed, else the
   // app's widget.
   const emiUnderPrice = emiPlacement(shownTheme.theme).underPrice
-  if (!emiApp.installed && legacyEmi && emiUnderPrice) return { skip: 'main-product:emi-hint' }
-  const emiConfig = emiUnderPrice ? emiConfigWhere(emiApp.config, 'productPage') : null
+  if (!abroad && !emiApp.installed && legacyEmi && emiUnderPrice) {
+    return { skip: 'main-product:emi-hint' }
+  }
+  const emiConfig = emiUnderPrice && !abroad ? emiConfigWhere(emiApp.config, 'productPage') : null
   let plainEmi: PlainEmi | null = null
   if (emiConfig) {
     const made = plainEmiOf(emiConfig, product.title)
@@ -279,6 +287,8 @@ export async function loadMainProduct(
       return { skip: 'main-product:emi-offers' }
     plainEmi = made
   }
+  // EMI tiles in a market's currency, or on a product not sold here, are React's for now.
+  if (plainEmi && (pricing || product.notSoldHere)) return { skip: 'main-product:market-emi' }
   if (breaks === 'ab') return { skip: 'main-product:breaks-ab' }
   let plainBreaks: PlainBreaks | null = null
   if (breaks) {
@@ -288,6 +298,8 @@ export async function loadMainProduct(
       plainBreaks = plainBreaksOf(breaks.deal, breaks.product, look, breakStyle(look, breaks.theme))
     }
   }
+  // The cards' tier prices in a market's currency are React's for now.
+  if (plainBreaks && pricing) return { skip: 'main-product:market-breaks' }
   if (offers) return { skip: 'main-product:cart-offers' }
   const fields = Object.fromEntries(
     Object.entries(extras.fields).map(([k, f]) => [k, { text: f.text, html: rich(f.html) }]),
@@ -331,11 +343,14 @@ export async function loadMainProduct(
         fields,
       },
       settings,
-      upiDiscount: upiDiscount ? { type: upiDiscount.type, value: upiDiscount.value } : null,
+      upiDiscount:
+        upiDiscount && !abroad ? { type: upiDiscount.type, value: upiDiscount.value } : null,
       moneyFormat: base.moneyFormat,
       policyPanels: panels,
       launch: launchOf(product.launchAt),
       preorder: product.preorder ? preorderOf(product.preorder, base.policy) : null,
+      pricing,
+      notSoldHere: Boolean(product.notSoldHere),
     },
   }
 }

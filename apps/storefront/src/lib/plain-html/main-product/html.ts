@@ -18,7 +18,13 @@ import {
   variantImageUrls,
   whatsappHref,
 } from '@commerce/blocks/plain-product'
-import { formatStoreMoney } from '@commerce/money'
+import {
+  formatMarketMinor,
+  formatPresentment,
+  formatStoreMoney,
+  presentmentCompareAtMinor,
+  presentmentMinor,
+} from '@commerce/money'
 import type { PlainImage, PlainMainProductInput, PlainProduct, PlainVariant } from './types'
 
 /**
@@ -53,7 +59,8 @@ const icon = (name: Parameters<typeof iconSvg>[0], size: number) => iconSvg(name
 
 type Ctx = {
   input: PlainMainProductInput
-  money: (paise: number) => string
+  /** `useFormatPaise`: in the market's currency (one unit of `variantId`), else the store's. */
+  money: (paise: number, variantId?: string) => string
   pageUrl: string
 }
 
@@ -245,14 +252,27 @@ function rating(value: number, count: number, invite: boolean): string {
   return `<div class="product-info__rating"><span class="product-info__rating-stars" role="img" aria-label="${esc(ui.ratingLabel(value.toFixed(1)))}">${stars}</span><span class="product-info__rating-value">${value.toFixed(1)}</span>${count > 0 ? `<span>${esc(ui.reviews(count))}</span>` : ''}</div>`
 }
 
-/** `Price` with a rupee price (no market). */
+/** `Price`: rupees, or in a market its fixed or converted price and compare-at price. */
 function price(c: Ctx, v: PlainVariant): string {
   if (v.pricePaise == null) {
     return `<div class="price"><span class="price__current">${esc(priceContent.comingSoon)}</span></div>`
   }
   const p = v.pricePaise
+  const pricing = c.input.pricing
+  const current = `<span class="price__current">${esc(c.money(p, v.id))}</span>`
+  // In a market the catalog decides the compare-at price; the saving is the gap of the two
+  // prices as shown.
+  if (pricing) {
+    const compare = presentmentCompareAtMinor(v.mrpPaise, p, pricing, v.id)
+    if (compare === null) return `<div class="price">${current}</div>`
+    const shown = presentmentMinor(p, pricing, v.id)
+    const save = c.input.settings.showSaving
+      ? `<span class="price__save">${esc(priceContent.save(formatMarketMinor(compare - shown, pricing)))}</span>`
+      : ''
+    const pct = Math.round((1 - shown / compare) * 100)
+    return `<div class="price price--on-sale">${current}<span class="price__compare"><s>${esc(formatMarketMinor(compare, pricing))}</s></span>${save}<span class="badge badge--sale price__badge">${esc(`−${pct}%`)}</span></div>`
+  }
   const onSale = v.mrpPaise != null && v.mrpPaise > p
-  const current = `<span class="price__current">${esc(c.money(p))}</span>`
   if (!onSale) return `<div class="price">${current}</div>`
   const mrp = v.mrpPaise ?? 0
   const save = c.input.settings.showSaving
@@ -350,16 +370,20 @@ function buyButtons(
   const pre = onPreorder(c, v) ? c.input.preorder : null
   const solid = s.addToCartStyle === 'solid'
   const unpriced = v != null && v.pricePaise == null
-  const buyLabel = launch
-    ? ui.launchingIn(launch.countdown)
-    : unpriced
-      ? ui.priceComingSoon
-      : !v?.purchasable
-        ? ui.soldOut
-        : pre
-          ? pre.buttonLabel
-          : ui.addToCart
-  const soldOut = Boolean(v) && !v?.purchasable && !pre && !launch && !unpriced
+  // The shopper's market sells from a catalog that leaves this product out.
+  const notSoldHere = c.input.notSoldHere
+  const buyLabel = notSoldHere
+    ? ui.notSoldHere
+    : launch
+      ? ui.launchingIn(launch.countdown)
+      : unpriced
+        ? ui.priceComingSoon
+        : !v?.purchasable
+          ? ui.soldOut
+          : pre
+            ? pre.buttonLabel
+            : ui.addToCart
+  const soldOut = !notSoldHere && Boolean(v) && !v?.purchasable && !pre && !launch && !unpriced
   const allSoldOut = soldOut && p.variants.every((x) => !x.purchasable)
   // The store's pre-order note says it all under the button; "Available for pre-order" stands
   // in only when there is none.
@@ -381,7 +405,9 @@ function buyButtons(
   const buyable = sellable && !pre
   const updates = pre && s.showPreorderLink ? safeHref(s.preorderLinkUrl) : null
   let body: string
-  if (soldOut) {
+  if (notSoldHere) {
+    body = `<div class="product-notify" data-buy-buttons="true"><div class="product-notify__head"><p class="product-notify__heading h4">${esc(ui.notSoldHereHeading)}</p><p class="product-notify__text text-body">${esc(ui.notSoldHereText)}</p></div></div>`
+  } else if (soldOut) {
     body = `<div class="product-notify product-notify--sold-out" data-buy-buttons="true"><div class="product-notify__head"><span class="status-chip status-chip--out"><span class="status-chip__dot" aria-hidden="true"></span>${esc(ui.soldOut)}</span><p class="product-notify__heading h4">${esc(ui.soldOutHeading)}</p><p class="product-notify__text text-body">${esc(allSoldOut ? ui.soldOutAll : ui.soldOutOne)}</p></div></div>`
   } else {
     const max = quantityCap(v, Boolean(pre))
@@ -552,7 +578,7 @@ function variantParts(
         : '',
     picker: picker(p, v),
     stock: stockShown && v ? stockBar(v, s.stockThreshold) : '',
-    above: noDispatch ? '' : (slots.aboveBuy ?? ''),
+    above: noDispatch || c.input.notSoldHere ? '' : (slots.aboveBuy ?? ''),
     buy: buyButtons(c, p, v, stockShown),
     after: noDispatch ? '' : s.showDispatchLine ? noteLine('delivery', s.deliveryText) : '',
     trust: s.showTrustBadges ? trustBadges(c, noDispatch, wa) : '',
@@ -638,7 +664,10 @@ function variantData(
 export function mainProductHtml(input: PlainMainProductInput, slots: PlainSlots = {}): string {
   const c: Ctx = {
     input,
-    money: (paise) => formatStoreMoney(paise, input.moneyFormat),
+    money: (paise, variantId) =>
+      input.pricing
+        ? formatPresentment(paise, input.pricing, variantId)
+        : formatStoreMoney(paise, input.moneyFormat),
     pageUrl: `/products/${input.product.handle}`,
   }
   const { product: p, settings: s } = input

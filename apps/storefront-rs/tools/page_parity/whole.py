@@ -329,7 +329,7 @@ def snapshot():
     theme = json.loads(sql(f"select row_to_json(t) from (select role, settings, updated_at, published_at from theme where id='{THEME}') t")[0])
     page = sql("select coalesce(template_suffix, '<null>') from page where handle='home'")[0]
     mains = sql(f"select id from theme where store_id='{STORE}' and role='main'")
-    counts = sql(f"select (select count(*) from pixel_connection), (select count(*) from market), (select count(*) from market_region), (select count(*) from review), (select count(*) from review_media), (select count(*) from page), (select count(*) from discount), (select count(*) from quantity_break_deal)")[0]
+    counts = sql(f"select (select count(*) from pixel_connection), (select count(*) from market), (select count(*) from market_region), (select count(*) from review), (select count(*) from review_media), (select count(*) from page), (select count(*) from discount), (select count(*) from quantity_break_deal), (select count(*) from catalog), (select count(*) from catalog_product), (select count(*) from catalog_price)")[0]
     prices = sql(f"select coalesce(json_agg(json_build_object('id', v.id, 'p', v.price_paise) order by v.id), '[]') from variant v join product p on p.id = v.product_id where p.handle = '{NO_PRICE}'")[0]
     handles = ",".join("'" + h + "'" for h in PREORDER_HANDLES)
     preorder = sql(
@@ -346,6 +346,7 @@ def restore(s):
     sql(
         f"""
 delete from pixel_connection where created_by = '{TAG}';
+{MARKET_RESET}
 delete from market_region where market_id in (select id from market where handle like '{TAG}%');
 delete from market where handle like '{TAG}%';
 delete from review where external_id like '{TAG}%';
@@ -489,6 +490,83 @@ MARKET_HEADERS = {
 }
 
 
+# Market prices in the buy box: the store's primary market made the UAE (AED, a manual rate,
+# x99 rounding) or rupees with an adjustment, with and without a catalog that fixes one variant's
+# price or leaves the product out. One country and one language: Next draws no Liquid market,
+# but prices in the market's currency. Fixed ids under MARKET_CASE_ID / CATALOG_ID.
+MARKET_CASE_ID = "01a2ffff-0000-7000-8000-000000000601"
+CATALOG_ID = "01a2ffff-0000-7000-8000-000000000602"
+MARKET_RESET = f"""
+update market set catalog_id = null where id = '{MARKET_CASE_ID}';
+delete from catalog_price where catalog_id = '{CATALOG_ID}';
+delete from catalog_product where catalog_id = '{CATALOG_ID}';
+delete from catalog where id = '{CATALOG_ID}';
+delete from market_region where market_id = '{MARKET_CASE_ID}';
+delete from market where id = '{MARKET_CASE_ID}';
+"""
+
+
+def market_sql(currency="AED", rate="0.0431", rounding="x99", bp=0, catalog=None, country="AE"):
+    """catalog: (scope, catalog bp, include compare-at, chosen handles, {handle: (amount, compare)})."""
+    out = f"""
+insert into market (id, store_id, name, handle, is_primary, enabled, currency, locale, subfolder, manual_rate, rounding, price_adjustment_bp)
+values ('{MARKET_CASE_ID}', '{STORE}', 'UAE', '{TAG}-case', true, true, '{currency}', 'en', null, {rate}, '{rounding}', {bp});
+insert into market_region (id, store_id, market_id, country_code) values (gen_random_uuid(), '{STORE}', '{MARKET_CASE_ID}', '{country}');
+"""
+    if catalog:
+        scope, cbp, include, chosen, prices = catalog
+        out += f"""
+insert into catalog (id, store_id, name, status, scope, price_adjustment_bp, include_compare_at, created_at, updated_at)
+values ('{CATALOG_ID}', '{STORE}', 'UAE list', 'active', '{scope}', {cbp}, {str(include).lower()}, now(), now());
+update market set catalog_id = '{CATALOG_ID}' where id = '{MARKET_CASE_ID}';
+"""
+        for h in chosen:
+            out += f"insert into catalog_product (id, store_id, catalog_id, product_id, created_at) select gen_random_uuid(), '{STORE}', '{CATALOG_ID}', id, now() from product where handle = '{h}';\n"
+        for h, (amount, compare) in prices.items():
+            out += f"""insert into catalog_price (id, store_id, catalog_id, variant_id, currency, amount_minor, compare_at_minor, created_at)
+select gen_random_uuid(), '{STORE}', '{CATALOG_ID}', v.id, '{currency}', {amount}, {compare}, now()
+from variant v join product p on p.id = v.product_id where p.handle = '{h}' order by v.position, v.id limit 1;
+"""
+    return out
+
+
+def market_headers(currency, country="AE"):
+    """What `marketHeaders` sends for the market of `market_sql` (one country, one language)."""
+    return {
+        "x-market-currency": currency,
+        "x-market-locale": "en",
+        "x-market-prefix": "",
+        "x-market-countries": country,
+        "x-market-own-countries": country,
+        "x-market-country-currencies": f"{country}:{currency}",
+        "x-market-languages": "en=/",
+        "x-market-id": MARKET_CASE_ID,
+        "x-market-country": country,
+    }
+
+
+UPI = {"enabled": ["cod", "manual"], "adjustments": {"manual": {"type": "percent", "value": -3}}}
+# (name, handle, payments, sql, rust headers)
+MARKET_CASES = [
+    ("market: AED x99, 12 variants, UPI hidden", "superglide-glass-mousepad-v2", UPI, market_sql(), market_headers("AED")),
+    ("market: AED, catalog fixed price + compare-at", "superglide-glass-mousepad-v2", None,
+     market_sql(catalog=("all", 500, True, [], {"superglide-glass-mousepad-v2": (19900, 24900)})), market_headers("AED")),
+    ("market: AED, catalog hides compare-at", "dysphoria-aria-glasspad", None,
+     market_sql(catalog=("all", 0, False, [], {})), market_headers("AED")),
+    ("market: AED, not in the chosen catalog", "dysphoria-aria-glasspad", None,
+     market_sql(catalog=("chosen", 0, True, ["superglide-glass-mousepad-v2"], {})), market_headers("AED")),
+    ("market: rupees +10%", "es-saturn-pro-gaming-mousepad", UPI, market_sql(currency="INR", rate="null", rounding="none", bp=1000), market_headers("INR")),
+    ("market: AED pre-order deposit", "es-saturn-pro-gaming-mousepad", None,
+     market_sql() + preorder_sql("es-saturn-pro-gaming-mousepad", ships_in_days="20", payment_mode="'fixed'", deposit_paise="50000"), market_headers("AED")),
+    # EMI hides abroad; at home in an adjusted rupee market its tiles are Next's for now, as are
+    # the Quantity breaks cards in any market.
+    ("market: AED, EMI on (hidden abroad)", EMI_CASES[1][1], EMI_CASES[1][2], market_sql() + EMI_CASES[1][3], market_headers("AED")),
+    ("market: India +10%, EMI hands back", EMI_CASES[1][1], EMI_CASES[1][2],
+     market_sql(currency="INR", rate="null", rounding="none", bp=1000, country="IN") + EMI_CASES[1][3], market_headers("INR", "IN")),
+    ("market: AED, breaks hand back", BREAK_CASES[0][1], None, market_sql() + BREAK_CASES[0][2], market_headers("AED")),
+]
+
+
 def case_list(suffixes):
     """(name, apps installed extra, apps settings, prefs extra, sql, cookie, rust headers, suffix)"""
     out = [("base", [], {}, {}, "", "", {}, None)]
@@ -576,6 +654,7 @@ update theme set role = 'main', settings = jsonb_set(settings, '{{appEmbeds,quan
             sql(
                 f"""
 delete from pixel_connection where created_by = '{TAG}';
+{MARKET_RESET}
 delete from market_region where market_id in (select id from market where handle like '{TAG}%');
 delete from market where handle like '{TAG}%';
 delete from review where external_id like '{TAG}%';
@@ -613,7 +692,8 @@ values ('{POLICY_ID}11', '{STORE}', 'refund-policy', 'Refunds', '{{}}'::jsonb, {
             setups = [(f"product {h}", h, None, "") for h in PRODUCTS] + [
                 ("product UPI price + policy panels", PRODUCTS[0], upi, panels),
                 ("product 12 variants + UPI", PRODUCTS[1], upi, ""),
-            ] + [(name, handle, None, q) for name, handle, q in BREAK_CASES] + EMI_CASES + REVIEW_CASES + VIDEO_CASES + LAUNCH_CASES + PREORDER_CASES
+            ] + [(name, handle, None, q) for name, handle, q in BREAK_CASES] + EMI_CASES + REVIEW_CASES + VIDEO_CASES + LAUNCH_CASES + PREORDER_CASES + [c[:4] for c in MARKET_CASES]
+            rust_headers = {c[0]: c[4] for c in MARKET_CASES}
             for name, handle, payments, extra_sql in setups:
                 if a.only and a.only not in name:
                     continue
@@ -628,6 +708,7 @@ delete from product_media where id::text like '{VIDEO_ID}%';
 delete from media where id::text like '{VIDEO_ID}%';
 update product set launch_at = null where handle in ({",".join("'" + h + "'" for h in LAUNCH_HANDLES)});
 {PREORDER_RESET}
+{MARKET_RESET}
 update store set preorder = {('null' if before['store']['preorder'] is None else lit(before['store']['preorder']))} where id = '{STORE}';
 update theme set settings = {lit(before['theme']['settings'])} where id = '{THEME}';
 update variant set price_paise = null where product_id = (select id from product where handle = '{NO_PRICE}');
@@ -635,7 +716,7 @@ update variant set price_paise = null where product_id = (select id from product
                 )
                 path = f"/products/{handle}"
                 ns, nhd, nb = fetch(NEXT, path, {})
-                rs, rhd, rb = fetch(RUST, path, {"Host": HOST, "x-consent-pending": "1"})
+                rs, rhd, rb = fetch(RUST, path, {"Host": HOST, "x-consent-pending": "1", **rust_headers.get(name, {})})
                 plain = nhd.get("x-storefront-render") == "plain"
                 if a.keep and plain and rs != 200:
                     with open(os.path.join(a.out, re.sub(r"[^\w.-]", "_", name) + ".next.html"), "w", encoding="utf-8") as f:

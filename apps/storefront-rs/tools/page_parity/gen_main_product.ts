@@ -233,6 +233,8 @@ type Case = {
   policyPanels: PlainPolicyPanel[]
   launch: PlainMainProductInput['launch']
   preorder: PlainMainProductInput['preorder']
+  pricing: PlainMainProductInput['pricing']
+  notSoldHere: boolean
 }
 
 const base: Omit<Case, 'name'> = {
@@ -244,7 +246,13 @@ const base: Omit<Case, 'name'> = {
   policyPanels: [],
   launch: null,
   preorder: null,
+  pricing: null,
+  notSoldHere: false,
 }
+
+const U1 = '01a2ffff-0000-7000-8000-00000000c001'
+const U2 = '01a2ffff-0000-7000-8000-00000000c002'
+const U3 = '01a2ffff-0000-7000-8000-00000000c003'
 
 const cases: Case[] = [
   { ...base, name: 'one variant, imported defaults' },
@@ -486,6 +494,59 @@ const cases: Case[] = [
     },
     product: product({ variants: [variant('v1', { available: 0, purchasable: false })] }),
   },
+  {
+    ...base,
+    name: 'market: AED x99, a fixed catalog price with compare-at, sale converts',
+    props: { ...WAIMERS, showTaxNote: false, showPaymentSignals: false, showSaving: true },
+    pricing: {
+      currency: 'AED',
+      rate: 0.0431,
+      adjustmentBp: 250,
+      rounding: 'x99',
+      fixedMinor: { [U2]: 49900 },
+      compareAtFixedMinor: { [U2]: 59900 },
+    },
+    product: product({
+      options: [{ ...options[0] }],
+      variants: [
+        variant(U1, { title: 'M', optionValueIds: ['s-m'], mrpPaise: 299900 }),
+        variant(U2, { title: 'L', optionValueIds: ['s-l'], mrpPaise: 299900 }),
+        variant(U3, { title: 'XL', optionValueIds: ['s-xl'], available: 3 }),
+      ],
+    }),
+  },
+  {
+    ...base,
+    name: 'market: JPY whole, compare-at hidden, not sold here, pre-order deposit',
+    props: { id: 'main', showSaving: true },
+    pricing: {
+      currency: 'JPY',
+      rate: 1.79,
+      adjustmentBp: 0,
+      rounding: 'whole',
+      hideCompareAt: true,
+    },
+    notSoldHere: true,
+    preorder: {
+      buttonLabel: 'Pre-order',
+      shipDate: '30 Jan 2027',
+      note: null,
+      deposit: { payNowPaise: 50000, payLaterPaise: 199900 },
+      nonRefundableDays: null,
+    },
+    product: product({
+      variants: [variant('v1', { mrpPaise: 299900, available: 0, purchasable: false })],
+    }),
+  },
+  {
+    ...base,
+    name: 'market: rupees with an adjustment, in stock, not sold here',
+    pricing: { currency: 'INR', rate: 1, adjustmentBp: 1000, rounding: 'none' },
+    notSoldHere: true,
+    product: product({
+      variants: [variant('v1', { mrpPaise: 299900, available: 12, purchasable: false })],
+    }),
+  },
 ]
 
 const caseOut = cases.map((c) => {
@@ -497,6 +558,8 @@ const caseOut = cases.map((c) => {
     policyPanels: c.policyPanels,
     launch: c.launch,
     preorder: c.preorder,
+    pricing: c.pricing,
+    notSoldHere: c.notSoldHere,
   }
   return { ...c, settings: input.settings, html: mainProductHtml(input) }
 })

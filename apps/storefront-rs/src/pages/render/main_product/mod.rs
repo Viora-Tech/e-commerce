@@ -201,6 +201,41 @@ pub struct Input {
     pub launch: Option<Launch>,
     /// The product's pre-order terms outside a campaign (`preorder`); None when off.
     pub preorder: Option<Preorder>,
+    /// The market's pricing when it shows another currency or adjusts rupees (`pricing`).
+    pub pricing: Option<crate::pages::data::pricing::MarketPricing>,
+    /// Outside the market's catalog (`notSoldHere`): the page shows, never sells.
+    pub not_sold_here: bool,
+}
+
+/// `MarketPricing` as the generated cases write it (JSON, variant ids as keys).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PricingJson {
+    pub currency: String,
+    pub rate: f64,
+    pub adjustment_bp: f64,
+    pub rounding: String,
+    #[serde(default)]
+    pub fixed_minor: BTreeMap<String, i64>,
+    #[serde(default)]
+    pub compare_at_fixed_minor: BTreeMap<String, i64>,
+    #[serde(default)]
+    pub hide_compare_at: bool,
+}
+
+impl PricingJson {
+    pub fn pricing(self) -> crate::pages::data::pricing::MarketPricing {
+        let ids = |m: BTreeMap<String, i64>| m.into_iter().filter_map(|(k, v)| uuid::Uuid::parse_str(&k).ok().map(|u| (u, v))).collect();
+        crate::pages::data::pricing::MarketPricing {
+            currency: self.currency,
+            rate: self.rate,
+            adjustment_bp: self.adjustment_bp,
+            rounding: self.rounding,
+            fixed_minor: ids(self.fixed_minor),
+            compare_at_fixed_minor: ids(self.compare_at_fixed_minor),
+            hide_compare_at: self.hide_compare_at,
+        }
+    }
 }
 
 /// `PlainPreorder`: the pre-order's words under the button.

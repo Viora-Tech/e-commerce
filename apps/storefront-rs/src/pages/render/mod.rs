@@ -514,11 +514,18 @@ async fn render(st: &AppState, req: &PageRequest<'_>, kind: Kind) -> Result<Resu
     // A policy has no template of its own: only the header and footer groups are the theme's.
     let policy_page = matches!(kind, Kind::Policy(_));
     let Some(template_key) = kind.template_key().or(policy_page.then_some("page")) else { return Ok(Err("own-section")) };
-    // A subfolder market is not drawn plain yet; a domain market needs Next's market headers.
+    // A subfolder market is not drawn plain yet; a domain market needs Next's market headers. One
+    // with a single country and language has no Liquid market (`liquidMarketFor`'s NO_MARKET) but
+    // still prices in its currency.
     let market: Option<LiquidMarket> = match req.market {
         None => None,
         Some(_) => match market_from_headers(|k| header_str(req.headers, k).map(str::to_string)) {
             Some(m) if m.prefix.is_empty() => Some(m),
+            None if header_str(req.headers, "x-market-id").is_some_and(|v| !v.is_empty())
+                && header_str(req.headers, "x-market-prefix").unwrap_or("").is_empty() =>
+            {
+                None
+            }
             _ => return Ok(Err("market")),
         },
     };
@@ -625,7 +632,7 @@ async fn render_in(
         collection_list(tx),
         customer::load(tx, token.as_deref(), pricing.as_ref(), None),
     )?;
-    let cache = Arc::new(DataCache::new(collections, pricing));
+    let cache = Arc::new(DataCache::new(collections, pricing.clone()));
     let set = Arc::new(LazySettingData::new(cache.clone() as Arc<dyn LazyData>));
     let values: Arc<dyn SettingValues> = Arc::new(DataSettingValues::new(set.clone()));
     let fill = CacheFill { cache: &cache, tx };
@@ -658,7 +665,7 @@ async fn render_in(
                 req.store,
                 handle,
                 &props,
-                header_str(req.headers, "x-market-currency"),
+                pricing.as_ref(),
                 header_str(req.headers, "x-market-country"),
                 &store.apps,
                 theme_id,
@@ -723,6 +730,11 @@ async fn render_in(
         Kind::Article(..) => Some("article"),
         _ => None,
     };
+    // Outside the market's catalog Next still draws the page with no Liquid `product` (its
+    // batched product read leaves unsold products out): Next's for now.
+    if buy_box.as_ref().is_some_and(|b| b.input.not_sold_here) && !drop_globals.contains_key("product") {
+        skip!("main-product:not-sold-here");
+    }
     if own_key.is_some_and(|k| !drop_globals.contains_key(k)) {
         // Hidden or unpublished: a 404 (Next's).
         return Ok(Err("not-found"));

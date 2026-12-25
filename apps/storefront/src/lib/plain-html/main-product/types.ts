@@ -1,3 +1,5 @@
+import type { MarketPricing } from '@commerce/money'
+
 /**
  * What the plain HTML product buy box (`html.ts`) is drawn from: the same values the React
  * `ProductView` gets on an imported theme's product page (`products/[handle]/page.tsx`), as
@@ -121,6 +123,13 @@ export type PlainMainProductInput = {
   launch: { at: string; when: string; countdown: string } | null
   /** The product's pre-order terms (`ProductDetail['preorder']` outside a campaign); null when off. */
   preorder: PlainPreorder | null
+  /**
+   * The market's pricing when it shows another currency or adjusts rupees (`marketPricingFor`):
+   * every price in the box converts as React's `Price` and `useFormatPaise` do; null for rupees.
+   */
+  pricing: MarketPricing | null
+  /** Outside the market's catalog (Markets › Catalogs): the page shows, never sells. */
+  notSoldHere: boolean
 }
 
 /**

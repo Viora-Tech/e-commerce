@@ -144,9 +144,16 @@ Left inside the box:
   are Tailwind classes the plain page lacks), and a pre-order note on a page whose theme sections
   hold their own `/cart/add` product form (`main-product:preorder-liquid-note`, React's
   `LiquidPreorderNote`). About 1 day per side for campaigns.
-- Markets price abroad: still hands back (`main-product:market`). Needs the market's rate and
-  rounding for every price in the box (variants, MRP, breaks tiers and add-ons), no tax note,
-  UPI or EMI abroad, and the not-sold-here state. About 1.5 days per side.
+- Markets prices: drawn on both sides (25 Dec). The box prices in the market's currency with its
+  rate, rounding, adjustment and catalog (fixed prices, compare-at shown or hidden), as React's
+  `Price`/`useFormatPaise`: price, MRP, saving, badge, deposit line. No tax note outside rupees;
+  abroad no UPI price, payment signals or EMI. Not sold here draws React's "Not available in
+  your country" panel. Rust now also draws a domain market with one country and one language
+  (Next's `NO_MARKET`); subfolder markets (`/ae/...`) never reach the plain path (Next's proxy).
+  Still Next's: Quantity breaks cards in a market (`main-product:market-breaks`), EMI tiles in an
+  adjusted rupee market at home (`main-product:market-emi`) and, on Rust only, a product outside
+  the market's catalog (`main-product:not-sold-here`: Next draws it without a Liquid `product`).
+  whole.py `--products` has 9 market cases.
 
 ## Store SEO quick wins (25 Dec)
 

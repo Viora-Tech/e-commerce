@@ -35,6 +35,9 @@ const URGENT_UNITS: f64 = 10.0;
 const OFFER_HOW: &str = "How?";
 const CLOSE: &str = "Close";
 const PREORDER_BADGE: &str = "Pre-order";
+const NOT_SOLD_HERE: &str = "Not available";
+const NOT_SOLD_HERE_HEADING: &str = "Not available in your country";
+const NOT_SOLD_HERE_TEXT: &str = "This product is not sold where you are shopping from.";
 const EXPECTED_TO_SHIP: &str = "Expected to ship";
 const AVAILABLE_PREORDER: &str = "Available for pre-order";
 const PREORDER_UPDATES: &str = "Preorder updates";
@@ -307,8 +310,16 @@ struct Ctx<'a> {
 }
 
 impl Ctx<'_> {
+    /// `useFormatPaise` without a variant.
     fn money(&self, paise: i64) -> String {
-        store_money(paise, self.input.money_format.as_deref())
+        self.money_of(paise, None)
+    }
+    /// `useFormatPaise`: in the market's currency (one unit of `variant`), else the store's.
+    fn money_of(&self, paise: i64, variant: Option<&str>) -> String {
+        match &self.input.pricing {
+            Some(p) => format_presentment(paise, p, variant.and_then(|v| uuid::Uuid::parse_str(v).ok())),
+            None => store_money(paise, self.input.money_format.as_deref()),
+        }
     }
     fn s(&self) -> &Settings {
         &self.input.settings
@@ -622,11 +633,81 @@ fn rating(value: f64, count: i64, invite: bool) -> String {
     )
 }
 
+// ---- Market prices (@commerce/money presentment.ts) ----
+
+type Pricing = crate::pages::data::pricing::MarketPricing;
+
+fn rupee_pricing(p: &Pricing) -> bool {
+    p.currency == "INR" && p.rate == 1.0 && p.adjustment_bp == 0.0
+}
+
+/// `formatMoney(minor, currency)`, rupees for a currency it does not know.
+fn format_currency(minor: i64, currency: &str) -> String {
+    let style = currency_style(currency).or_else(|| currency_style("INR")).expect("INR style");
+    format_money(minor as f64, style)
+}
+
+/// Whether the writer can word this market's money as Node does.
+pub fn market_money_known(p: &Pricing) -> bool {
+    !crate::pages::data::pricing::is_currency(&p.currency) || crate::liquid::filters::shopify_money::currency_style(&p.currency).is_some()
+}
+
+/// `formatPresentment`.
+fn format_presentment(paise: i64, p: &Pricing, variant: Option<uuid::Uuid>) -> String {
+    use crate::pages::data::pricing::{is_currency, presentment_minor};
+    if !is_currency(&p.currency) {
+        return format_currency(paise, "INR");
+    }
+    let fixed = variant.is_some_and(|v| p.fixed_minor.contains_key(&v));
+    if rupee_pricing(p) && !fixed {
+        return format_currency(paise, "INR");
+    }
+    format_currency(presentment_minor(paise, p, variant), &p.currency)
+}
+
+/// `formatMarketMinor`.
+fn format_market_minor(minor: i64, p: &Pricing) -> String {
+    let known = crate::pages::data::pricing::is_currency(&p.currency);
+    format_currency(minor, if known { &p.currency } else { "INR" })
+}
+
+/// `presentmentCompareAtMinor`.
+fn compare_at_minor(mrp: Option<i64>, price: i64, p: &Pricing, variant: Option<uuid::Uuid>) -> Option<i64> {
+    use crate::pages::data::pricing::presentment_minor;
+    let shown = presentment_minor(price, p, variant);
+    let compare = match variant.filter(|v| p.fixed_minor.contains_key(v)) {
+        Some(v) => p.compare_at_fixed_minor.get(&v).copied(),
+        None if p.hide_compare_at || mrp.is_none_or(|m| m <= price) => None,
+        None => mrp.map(|m| presentment_minor(m, p, None)),
+    };
+    compare.filter(|c| *c > shown)
+}
+
 fn price(c: &Ctx, v: &PlainVariant) -> String {
     let Some(p) = v.price_paise else {
         return format!("<div class=\"price\"><span class=\"price__current\">{}</span></div>", esc(COMING_SOON));
     };
-    let current = format!("<span class=\"price__current\">{}</span>", esc(&c.money(p)));
+    let current = format!("<span class=\"price__current\">{}</span>", esc(&c.money_of(p, Some(&v.id))));
+    // In a market the catalog decides the compare-at price; the saving is the gap of the two
+    // prices as shown.
+    if let Some(pr) = &c.input.pricing {
+        let id = uuid::Uuid::parse_str(&v.id).ok();
+        let Some(compare) = compare_at_minor(v.mrp_paise, p, pr, id) else {
+            return format!("<div class=\"price\">{current}</div>");
+        };
+        let shown = crate::pages::data::pricing::presentment_minor(p, pr, id);
+        let save = if c.s().show_saving {
+            format!("<span class=\"price__save\">{}</span>", esc(&format!("Save {}", format_market_minor(compare - shown, pr))))
+        } else {
+            String::new()
+        };
+        let pct = js_round((1.0 - shown as f64 / compare as f64) * 100.0);
+        return format!(
+            "<div class=\"price price--on-sale\">{current}<span class=\"price__compare\"><s>{}</s></span>{save}<span class=\"badge badge--sale price__badge\">{}</span></div>",
+            esc(&format_market_minor(compare, pr)),
+            esc(&format!("−{}%", num(pct)))
+        );
+    }
     let mrp = match v.mrp_paise {
         Some(m) if m > p => m,
         _ => return format!("<div class=\"price\">{current}</div>"),
@@ -829,8 +910,12 @@ fn buy_buttons(c: &Ctx, p: &PlainProduct, v: Option<&PlainVariant>, stock_bar_sh
     let launch = c.input.launch.as_ref();
     let launching = launch.is_some();
     let pre = if on_preorder(c, v) { c.input.preorder.as_ref() } else { None };
+    // The shopper's market sells from a catalog that leaves this product out.
+    let not_sold_here = c.input.not_sold_here;
     let launch_label = launch.map(|l| format!("Launching in {}", l.countdown));
-    let buy_label = if let Some(l) = launch_label.as_deref() {
+    let buy_label = if not_sold_here {
+        NOT_SOLD_HERE
+    } else if let Some(l) = launch_label.as_deref() {
         l
     } else if unpriced {
         PRICE_COMING_SOON
@@ -841,7 +926,7 @@ fn buy_buttons(c: &Ctx, p: &PlainProduct, v: Option<&PlainVariant>, stock_bar_sh
     } else {
         ADD_TO_CART
     };
-    let sold_out = v.is_some() && !purchasable && pre.is_none() && !launching && !unpriced;
+    let sold_out = !not_sold_here && v.is_some() && !purchasable && pre.is_none() && !launching && !unpriced;
     let all_sold_out = sold_out && p.variants.iter().all(|x| !x.purchasable);
     let avail_n = v.map(|v| v.available).unwrap_or(0);
     // The store's pre-order note says it all under the button; "Available for pre-order" stands
@@ -860,7 +945,13 @@ fn buy_buttons(c: &Ctx, p: &PlainProduct, v: Option<&PlainVariant>, stock_bar_sh
     // A pre-order gets the quantity but not Buy it now.
     let buyable = sellable && pre.is_none();
     let updates = if pre.is_some() && s.show_preorder_link { safe_href(&s.preorder_link_url) } else { None };
-    let body = if sold_out {
+    let body = if not_sold_here {
+        format!(
+            "<div class=\"product-notify\" data-buy-buttons=\"true\"><div class=\"product-notify__head\"><p class=\"product-notify__heading h4\">{}</p><p class=\"product-notify__text text-body\">{}</p></div></div>",
+            esc(NOT_SOLD_HERE_HEADING),
+            esc(NOT_SOLD_HERE_TEXT)
+        )
+    } else if sold_out {
         format!(
             "<div class=\"product-notify product-notify--sold-out\" data-buy-buttons=\"true\"><div class=\"product-notify__head\"><span class=\"status-chip status-chip--out\"><span class=\"status-chip__dot\" aria-hidden=\"true\"></span>{}</span><p class=\"product-notify__heading h4\">{}</p><p class=\"product-notify__text text-body\">{}</p></div></div>",
             esc(SOLD_OUT),
@@ -1145,7 +1236,7 @@ fn variant_parts(c: &Ctx, v: Option<&PlainVariant>, slots: &Slots) -> Vec<(&'sta
         ("signals", signals),
         ("picker", picker(p, v)),
         ("stock", if stock_shown { v.map(|v| stock_bar(v, s.stock_threshold)).unwrap_or_default() } else { String::new() }),
-        ("above", if no_dispatch { String::new() } else { slots.above_buy.clone().unwrap_or_default() }),
+        ("above", if no_dispatch || c.input.not_sold_here { String::new() } else { slots.above_buy.clone().unwrap_or_default() }),
         ("buy", buy_buttons(c, p, v, stock_shown)),
         ("after", if no_dispatch || !s.show_dispatch_line { String::new() } else { note_line("delivery", &s.delivery_text, None) }),
         ("trust", if s.show_trust_badges { trust_badges(c, no_dispatch, wa.as_deref()) } else { String::new() }),
@@ -1286,6 +1377,8 @@ mod tests {
             policy_panels: serde_json::from_value(c["policyPanels"].clone()).expect("panels"),
             launch: serde_json::from_value(c["launch"].clone()).expect("launch"),
             preorder: serde_json::from_value(c["preorder"].clone()).expect("preorder"),
+            pricing: serde_json::from_value::<Option<super::super::PricingJson>>(c["pricing"].clone()).expect("pricing").map(|p| p.pricing()),
+            not_sold_here: c["notSoldHere"].as_bool().unwrap_or(false),
         }
     }
 
