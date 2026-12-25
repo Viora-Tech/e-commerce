@@ -159,6 +159,13 @@ const mask = (v: unknown): unknown => {
       const plain = plainOf(v)
       if (plain !== null) return `<enc:${plain}>`
     }
+    // A theme preview token signs the call's own clock: check it against SETTINGS_SECRET.
+    const pt = /^(\d{10})\.([0-9a-f-]{36})\.([A-Za-z0-9_-]{43})$/.exec(v)
+    if (pt) {
+      const want = createHmac('sha256', process.env.SETTINGS_SECRET as string).update(`theme-preview:${storeId}:${pt[2]}:${pt[1]}`).digest('base64url')
+      const fresh = Math.abs(Number(pt[1]) - Date.now() / 1000 - 3600) < 300
+      return `<preview ${newId(pt[2] as string) ? '<newid>' : pt[2]} ${want === pt[3] && fresh ? 'valid' : 'invalid'}>`
+    }
     if (ISO.test(v) && Date.parse(v.replace(' ', 'T')) >= runStart) return '<new>'
     // A new id inside text (activity resource ids are plain; summaries are not).
     return v.replace(/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/gi, (m) => (newId(m) ? '<newid>' : m))
@@ -2140,6 +2147,69 @@ if (want('orders3')) {
   await write('shipments.joinParcels: one order line in both', 'shipments.joinParcels', { orderId: j5a.order_id, fulfillmentOrderIds: [fid('o3J5a'), fid('o3J5b'), fid('o3J5a')] })
   await write('shipments.joinParcels: unknown order', 'shipments.joinParcels', { orderId: NOPE2, fulfillmentOrderIds: [fid('o3J5a'), fid('o3J5b')] }, 'fallback')
   await write('shipments.joinParcels: one id (zod)', 'shipments.joinParcels', { orderId: j5a.order_id, fulfillmentOrderIds: [fid('o3J5a')] }, 'fallback')
+}
+
+if (want('content3')) {
+  const k = (s: string) => fid(`c3_${s}`)
+  const hero = { content: [
+    { type: 'Announcement', props: { id: 'a1', text: 'Hi', _hidden: true, image: 'https://cdn.example.com/c3/hidden.png' } },
+    { type: 'Hero', props: { id: 'h1', slides: [{ image: { url: 'https://cdn.example.com/c3/one.jpg', width: 10 }, poster: '/files/c3/poster.webp' }, { image: 'https://cdn.example.com/c3/two.png?v=2' }], link: '/collections/all' } },
+    { type: 'Text', props: { id: 't1', background: 'https://cdn.example.com/c3/one.jpg', logo: '//cdn.example.com/c3/x.png' } },
+  ], root: { props: {} } }
+  await both(async (sql) => {
+    await sql`insert into theme (id, store_id, name, role, settings) values
+      (${k('TA')}, ${storeId}, 'Parity c3 packs', 'unpublished', ${sql.json({ themePacks: ['blocks', 'blocks', 'nope'] } as never)}),
+      (${k('TB')}, ${storeId}, 'Parity c3 plain', 'unpublished', ${sql.json({} as never)}),
+      (${k('TC')}, ${storeId}, ${'Parity c3 long name that runs to forty-eight ch'}, 'unpublished', ${sql.json({} as never)}),
+      (${k('TI')}, ${storeId}, 'Parity c3 imported', 'unpublished', ${sql.json({} as never)})`
+    await sql`insert into theme (id, store_id, name, role, settings) select ${k('TL')}, ${storeId}, 'Parity c3 live', 'main', ${sql.json({} as never)} where not exists (select 1 from theme where store_id = ${storeId} and role = 'main')`
+    await sql`insert into theme_template (id, store_id, theme_id, template, suffix, sections, draft) values
+      (${k('H1')}, ${storeId}, ${k('TA')}, 'home', '', ${sql.json(hero as never)}, null),
+      (${k('H2')}, ${storeId}, ${k('TA')}, 'product', '', ${sql.json({ content: [], root: { props: {} } } as never)}, ${sql.json({ content: [], root: { props: {} } } as never)})`
+    await sql`insert into theme_import (id, store_id, theme_id, file_name, report) values (${k('I1')}, ${storeId}, ${k('TI')}, 'c3.zip', ${sql.json({} as never)})`
+  })
+  lastTs = await hashes(oTs)
+  lastRs = await hashes(oRs)
+
+  // Email branding (the live theme is one of ours)
+  await write('notifications.saveBranding: colour', 'notifications.saveBranding', { colour: '#112233' })
+  await write('notifications.saveBranding: everything', 'notifications.saveBranding', { logoUrl: 'https://cdn.example.com/c3/l.png', logoWidth: 120, colour: '#aabbcc', onColour: '#FFFFFF', extra: 1 })
+  await write('notifications.saveBranding: no logo', 'notifications.saveBranding', { logoUrl: null })
+  await write('notifications.saveBranding: bad colour (zod)', 'notifications.saveBranding', { colour: 'red' }, 'fallback')
+  await write('notifications.saveBranding: too wide (zod)', 'notifications.saveBranding', { logoWidth: 400 }, 'fallback')
+  await both(async (sql) => {
+    await sql`update theme set settings = jsonb_set(settings, '{brand}', ${sql.json({ logo: { url: '/files/c3/brand.png' }, logoWidth: 140 } as never)}, true) where store_id = ${storeId} and role = 'main'`
+  })
+  lastTs = await hashes(oTs)
+  lastRs = await hashes(oRs)
+  await write('notifications.resetBranding', 'notifications.resetBranding', {})
+  await write('notifications.resetBranding: nothing saved', 'notifications.resetBranding', {})
+  await both(async (sql) => {
+    await sql`insert into theme_import (id, store_id, theme_id, file_name, report) select ${k('I2')}, ${storeId}, id, 'live.zip', ${sql.json({} as never)} from theme where store_id = ${storeId} and role = 'main'`
+  })
+  lastTs = await hashes(oTs)
+  lastRs = await hashes(oRs)
+  await write('notifications.saveBranding: live theme imported', 'notifications.saveBranding', { colour: '#123456' }, 'fallback')
+  await write('notifications.resetBranding: live theme imported', 'notifications.resetBranding', {}, 'fallback')
+  await both(async (sql) => {
+    await sql`delete from theme_import where id = ${k('I2')}`
+  })
+  lastTs = await hashes(oTs)
+  lastRs = await hashes(oRs)
+
+  // Theme library card
+  await write('themes.rename', 'themes.rename', { id: k('TA'), name: '  Parity   c3  renamed ' })
+  await write('themes.rename: plain', 'themes.rename', { id: k('TB'), name: 'Parity c3 plain 2' })
+  await write('themes.rename: imported', 'themes.rename', { id: k('TI'), name: 'Parity c3 imported 2' })
+  await write('themes.rename: blank', 'themes.rename', { id: k('TB'), name: '   ' })
+  await write('themes.rename: 51 characters', 'themes.rename', { id: k('TB'), name: 'x'.repeat(51) })
+  await write('themes.rename: unknown', 'themes.rename', { id: NOPE2, name: 'Ghost' })
+  await write('themes.rename: too long (zod)', 'themes.rename', { id: k('TB'), name: 'x'.repeat(81) }, 'fallback')
+  await write('themes.duplicate: with packs and a home page', 'themes.duplicate', { id: k('TA') })
+  await write('themes.duplicate: plain', 'themes.duplicate', { id: k('TB') })
+  await write('themes.duplicate: long name', 'themes.duplicate', { id: k('TC') })
+  await write('themes.duplicate: imported', 'themes.duplicate', { id: k('TI') }, 'fallback')
+  await write('themes.duplicate: unknown', 'themes.duplicate', { id: NOPE2 })
 }
 
 // A last fingerprint of every table on both copies (anything the per-case diff could miss).

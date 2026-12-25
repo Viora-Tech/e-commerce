@@ -204,6 +204,11 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("marketing.campaigns.delete", write("marketing.write")),
     ("marketing.emailTemplates.delete", write("marketing.write")),
     ("themes.delete", write("online_store.write")),
+    // content area, round 3 (kit_writes_content3)
+    ("notifications.saveBranding", write("settings.manage")),
+    ("notifications.resetBranding", write("settings.manage")),
+    ("themes.rename", write("online_store.write")),
+    ("themes.duplicate", write("online_store.write")),
     // orders area, round 1 (kit_writes_orders1)
     ("orders.tagMany", write("orders.write")),
     ("orders.archiveMany", write("orders.write")),
@@ -435,6 +440,10 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "marketing.campaigns.delete" => super::kit_writes_content2::campaigns_delete(ctx, i).await,
         "marketing.emailTemplates.delete" => super::kit_writes_content2::email_templates_delete(ctx, i).await,
         "themes.delete" => super::kit_writes_content2::themes_delete(ctx, i).await,
+        "notifications.saveBranding" => super::kit_writes_content3::notifications_save_branding(ctx, i).await,
+        "notifications.resetBranding" => super::kit_writes_content3::notifications_reset_branding(ctx, i).await,
+        "themes.rename" => super::kit_writes_content3::themes_rename(ctx, i).await,
+        "themes.duplicate" => super::kit_writes_content3::themes_duplicate(ctx, i).await,
         "orders.tagMany" => super::kit_writes_orders1::orders_tag_many(ctx, i).await,
         "orders.archiveMany" => super::kit_writes_orders1::orders_archive_many(ctx, i).await,
         "returns.reject" => super::kit_writes_orders1::returns_reject(ctx, i).await,

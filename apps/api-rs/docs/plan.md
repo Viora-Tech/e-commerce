@@ -620,6 +620,14 @@ recompute, non-ASCII serials or SKUs, every Zod refusal.
 
 Sweep `tools/parity_writes.ts`, section `orders3` (fixture keys start with `o3`): 45/45 match; answers 31/31, DB diff 45/45 (14 hand-back cases replayed through TS, nothing written by Rust), every table the same at the end; no fix rounds.
 
+## Writes, content round 3: email branding and the theme library card (25 Dec)
+
+`kit_writes_content3.rs`; parity section `content3`. `notifications.saveBranding`/`resetBranding`
+answer `emailBrandingOverview` in Rust (live imported theme hands back: `liquidLogo` reads its
+files). `themes.rename`/`duplicate` answer the library card with `previewToken` signed like
+`signThemePreviewToken` (needs SETTINGS_SECRET, else hand back); duplicating an imported theme
+hands back. Publish, thumbnail and screenshots stay on TS.
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up
