@@ -184,7 +184,7 @@ export type AgentControls = z.infer<typeof AgentControlsSchema>
 
 export const defaultAgentControls: AgentControls = AgentControlsSchema.parse({})
 
-const SalesChannelsSchema = z.object({
+export const SalesChannelsSchema = z.object({
   agents: AgentControlsSchema.catch(defaultAgentControls),
   channels: z.record(z.string(), ChannelStateSchema).catch({}),
 })

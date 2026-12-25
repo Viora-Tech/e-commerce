@@ -174,6 +174,8 @@ export const PORTED: Record<string, { tables: string; effects: string; parity: s
   'rollouts.list': P('rollout, rollout_change, theme, discount, catalog', R, 'kit: sweep (seeded theme/discount/catalog/branding changes, statuses)'),
   'marketing.autopilot.get': P('store, marketing_campaign, customer_segment', R, 'kit: sweep (seeded Autopilot state: waiting, done, unknown campaign)'),
   'activity.feed': P('order, payment, return_request, refund, media, inbox_conversation, notification, inventory_level, bug_report', R, 'kit: canAny guard; sweep (real week of orders, returns; each role)'),
+  'catalogs.list': P('catalog, catalog_product, catalog_collection, collection_product, catalog_price, market, product', R, 'kit: sweep (parity catalog with a market)'),
+  'salesChannels.controls': P('store, product, collection_product', R, 'kit: sweep (seeded controls: collections mode, hidden tags, broken fields; one requested agent)'),
   'store.getGeneral': P('store', R, 'real + 10 address blobs (valid, partial, each refusal) + blanks + roles'),
   'customers.segments': P('customer_segment, customer, order, cart, return_request', R, 'none + 22 fixture segments (every field/op, any/all, odd values), with and without extras, roles'),
   'orders.neighbours': P('order', R, 'first/second/last + unknown + bad id'),

@@ -2194,3 +2194,75 @@ pub async fn activity_feed(ctx: &Ctx<'_>, _i: In) -> R<V> {
     events.truncate(25);
     Ok(V::obj().set("attention", attention).set("events", V::A(events.into_iter().map(|e| e.1).collect())).build())
 }
+
+/// `catalogs.list` (`listCatalogs`): every catalog A–Z with its product count, fixed prices and
+/// the markets that use it.
+pub async fn catalogs_list(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    // rust-api-ok: a store's catalogs (a handful, one per market group)
+    let rows = query_c(ctx, r#"select c."id", c."name", c."status", c."scope", c."price_adjustment_bp", c."include_compare_at", case when c."scope" = 'chosen' then (select count(*) from "product" p where p."status" = 'active' and p."is_system_test" = false and p."id" in (select cp.product_id from "catalog_product" cp where cp.catalog_id = c."id" union select col.product_id from "catalog_collection" cc join "collection_product" col on col.collection_id = cc.collection_id where cc.catalog_id = c."id")) end, (select count(*) from "catalog_price" k where k."catalog_id" = c."id") from "catalog" c order by c."name" asc, c."id" asc"#, &[]).await?;
+    if rows.is_empty() {
+        return Ok(V::A(vec![]));
+    }
+    let all: i64 = query_c(ctx, r#"select count(*) from "product" where ("product"."status" = 'active' and "product"."is_system_test" = false)"#, &[]).await?.first().map(|r| r.get(0)).unwrap_or(0);
+    let ids: Vec<uuid::Uuid> = rows.iter().map(|r| r.get(0)).collect();
+    // rust-api-ok: the markets on these catalogs (a few)
+    let markets = query_c(ctx, r#"select "market"."id"::text, "market"."name", "market"."currency", "market"."is_primary", "market"."catalog_id" from "market" where "market"."catalog_id" = any($1) order by "market"."name" asc"#, &[&ids]).await?;
+    let mut out = Vec::new();
+    for r in &rows {
+        let id: uuid::Uuid = r.get(0);
+        let scope: String = r.get(3);
+        let mine: Vec<&tokio_postgres::Row> = markets.iter().filter(|m| m.get::<_, Option<uuid::Uuid>>(4) == Some(id)).collect();
+        if mine.windows(2).any(|w| w[0].get::<_, String>(1) == w[1].get::<_, String>(1)) {
+            return Err(Out::Fallback("two markets of a catalog share a name (TS order is not fixed)".into()));
+        }
+        let count = if scope == "all" { all } else { r.get::<_, Option<i64>>(6).unwrap_or(0) };
+        out.push(
+            V::obj()
+                .set("id", id.to_string())
+                .set("name", super::cell(r, 1))
+                .set("status", super::cell(r, 2))
+                .set("scope", scope)
+                .set("priceAdjustmentBp", super::cell(r, 4))
+                .set("includeCompareAt", super::cell(r, 5))
+                .set("productCount", count)
+                .set("fixedPriceCount", r.get::<_, i64>(7))
+                .set("markets", V::A(mine.iter().map(|m| V::obj().set("id", m.get::<_, String>(0)).set("name", super::cell(m, 1)).set("currency", super::cell(m, 2)).set("isPrimary", super::cell(m, 3)).build()).collect()))
+                .build(),
+        );
+    }
+    Ok(V::A(out))
+}
+
+/// `salesChannels.controls` (`loadAgentControls`): what AI agents may show, each agent's
+/// connection, and how many live products they can see.
+pub async fn sales_channel_controls(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let prefs = store_json(ctx, r#""preferences""#).await?.unwrap_or(Value::Null);
+    let raw = match prefs.get("salesChannels") {
+        Some(v) if prefs.is_object() && !v.is_null() => v.clone(),
+        _ => json!({}),
+    };
+    let s = parse_or(zprog!("sales_channels"), &raw, &json!({})).map_err(hand_back)?;
+    let agents = s.get("agents").cloned().unwrap_or(Value::Null);
+    let not_connected = json!({ "status": "not_connected", "requestedAt": null, "shares": [], "account": null, "catalog": "all", "sync": { "sent": null, "total": null, "startedAt": null, "lastTriedAt": null, "endedAt": null, "message": null, "rejected": null, "rejectedItems": [], "reconciledAt": null, "cleanedUp": null } });
+    let list: Vec<V> = ["chatgpt", "google_ai", "perplexity", "copilot"]
+        .iter()
+        .map(|a| {
+            let st = s.get("channels").and_then(|c| c.get(*a)).cloned().unwrap_or_else(|| not_connected.clone());
+            V::obj().set("agent", *a).set("state", V::J(st)).build()
+        })
+        .collect();
+    let hide = agents.get("hideTagged") == Some(&Value::Bool(true));
+    let tags: Vec<String> = agents.get("hiddenTags").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
+    let by_coll = agents.get("visibility").and_then(Value::as_str) == Some("collections");
+    let colls: Vec<uuid::Uuid> = agents.get("collectionIds").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str()).filter_map(|x| uuid::Uuid::parse_str(x).ok()).collect()).unwrap_or_default();
+    let hidden_on = hide && !tags.is_empty();
+    let coll_mode = if !by_coll { 0i32 } else if colls.is_empty() { 1 } else { 2 };
+    let r = query_c(ctx, r#"select count(*)::int, count(*) filter (where (case $3::int when 0 then true when 1 then false else exists (select 1 from "collection_product" where "collection_product"."product_id" = "product"."id" and "collection_product"."collection_id" = any($4)) end) and not ($1 and "product"."tags" && $2::text[]))::int, count(*) filter (where $1 and "product"."tags" && $2::text[])::int from "product" where ("product"."status" = 'active' and "product"."is_system_test" = false)"#, &[&hidden_on, &tags, &coll_mode, &colls]).await?;
+    let r = r.first();
+    let n = |c: usize| r.map(|r| r.get::<_, i32>(c) as i64).unwrap_or(0);
+    Ok(V::obj()
+        .set("controls", V::J(agents))
+        .set("agents", V::A(list))
+        .set("products", V::obj().set("active", n(0)).set("visible", n(1)).set("hiddenByTag", n(2)).build())
+        .build())
+}

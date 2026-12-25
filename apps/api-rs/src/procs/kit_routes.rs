@@ -135,6 +135,8 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("loyalty.overview", read("customers.read")),
     ("rollouts.list", read("rollouts.read")),
     ("marketing.autopilot.get", read("marketing.read")),
+    ("catalogs.list", read("settings.read")),
+    ("salesChannels.controls", read("online_store.read")),
     ("activity.feed", read_any(&["orders.read", "inventory.read", "content.read"])),
 ];
 
@@ -257,6 +259,8 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "loyalty.overview" => b3::loyalty_overview(ctx, i).await,
         "rollouts.list" => b3::rollouts_list(ctx, i).await,
         "marketing.autopilot.get" => b3::autopilot_get(ctx, i).await,
+        "catalogs.list" => b3::catalogs_list(ctx, i).await,
+        "salesChannels.controls" => b3::sales_channel_controls(ctx, i).await,
         "activity.feed" => b3::activity_feed(ctx, i).await,
         _ => return None,
     })
