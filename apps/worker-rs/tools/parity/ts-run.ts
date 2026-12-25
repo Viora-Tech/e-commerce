@@ -588,7 +588,24 @@ const sweeps: Record<string, () => Promise<unknown>> = {
     // throws, so a parity run can never reach a real courier.
     const base = process.env.FAKE_HTTP_BASE
     if (!base) throw new Error('FAKE_HTTP_BASE is required')
-    const hosts = ['track.delhivery.com', 'api.rapidshyp.com', 'apiv2.shiprocket.in', 'app.shipway.com', 'shipment.xpressbees.com']
+    const hosts = [
+      'track.delhivery.com',
+      'api.rapidshyp.com',
+      'apiv2.shiprocket.in',
+      'app.shipway.com',
+      'shipment.xpressbees.com',
+      'apigateway.bluedart.com',
+      'blktracksvc.dtdc.com',
+      'app.elite.ekartlogistics.in',
+      'dale.shadowfax.in',
+      'express.api.dhl.com',
+      'apis-sandbox.fedex.com',
+      'app.shipglobal.in',
+    ]
+    // The demo courier reads Date.now for its event times: frozen at WRS_NOW like the Rust side.
+    const frozen = Date.parse(process.env.WRS_NOW ?? '')
+    if (Number.isNaN(frozen)) throw new Error('WRS_NOW needed')
+    Date.now = () => frozen
     const real = globalThis.fetch
     globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url

@@ -8,6 +8,7 @@ mod apply;
 mod couriers;
 mod dates;
 mod recompute;
+mod settings;
 
 use super::apps::parse_installed;
 use super::Ctx;
@@ -24,6 +25,10 @@ use uuid::Uuid;
 fn parse_settings(raw: Option<&Json>) -> (Vec<String>, Map<String, Json>) {
     let none = (vec![], Map::new());
     let Some(raw) = raw else { return none };
+    // Any part failing `ShippingSettingsSchema` (a bad policy, box or rule too) means defaults.
+    if !settings::valid(raw) {
+        return none;
+    }
     let Some(o) = raw.as_object() else { return none };
     let enabled: Vec<String> = match o.get("enabled") {
         None => vec![],

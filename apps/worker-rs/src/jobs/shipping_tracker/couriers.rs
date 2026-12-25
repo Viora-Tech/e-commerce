@@ -7,6 +7,9 @@
 //! `WRS_COURIER_FAKE` (tests only): every courier address `https://host/path` goes to
 //! `<fake>/courier/host/path` instead, so a parity run never reaches a real courier.
 
+#[path = "couriers_more.rs"]
+mod more;
+
 use super::dates::{calendar_day_of, courier_time_to_iso, iso_ms, js_now};
 use base64::Engine;
 use serde_json::{json, Map, Value as Json};
@@ -21,7 +24,8 @@ pub struct Event {
     pub at: String,
     pub status: &'static str,
     pub description: String,
-    pub location: Option<String>,
+    /// As the courier sent it (a JSON null is kept: TS stores `location: null`).
+    pub location: Option<Json>,
 }
 
 /// `Tracking` (packages/shipping/src/types.ts).
@@ -30,7 +34,8 @@ pub struct Tracking {
     pub waybill: String,
     pub status: &'static str,
     pub events: Vec<Event>,
-    pub tracking_url: Option<String>,
+    /// As the courier sent it (Shiprocket's `track_url` may be null).
+    pub tracking_url: Option<Json>,
     pub expected_date: Option<String>,
 }
 
@@ -56,14 +61,14 @@ impl Tracking {
                 m.insert("status".into(), json!(e.status));
                 m.insert("description".into(), json!(e.description));
                 if let Some(l) = &e.location {
-                    m.insert("location".into(), json!(l));
+                    m.insert("location".into(), l.clone());
                 }
                 Json::Object(m)
             })
             .collect();
         o.insert("events".into(), Json::Array(events));
         if let Some(u) = &self.tracking_url {
-            o.insert("trackingUrl".into(), json!(u));
+            o.insert("trackingUrl".into(), u.clone());
         }
         if let Some(d) = &self.expected_date {
             o.insert("expectedDate".into(), json!(d));
@@ -167,10 +172,14 @@ pub fn courier_url(url: &str) -> String {
     }
 }
 
-/// `courierFetch` + `courierJson`: 401/403 is an auth failure, any other non-2xx or transport
-/// failure an error, a body that is not JSON an error.
-async fn call(http: &reqwest::Client, provider: &str, method: &str, url: &str, headers: &[(&str, String)], body: Option<String>) -> R<Json> {
-    let mut req = if method == "POST" { http.post(courier_url(url)) } else { http.get(courier_url(url)) };
+/// One request: the status and the body text (a transport failure is an error).
+async fn send(http: &reqwest::Client, provider: &str, method: &str, url: &str, headers: &[(&str, String)], body: Option<String>) -> R<(u16, String)> {
+    let target = courier_url(url);
+    let mut req = match method {
+        "POST" => http.post(target),
+        "PUT" => http.put(target),
+        _ => http.get(target),
+    };
     for (k, v) in headers {
         req = req.header(*k, v);
     }
@@ -179,6 +188,14 @@ async fn call(http: &reqwest::Client, provider: &str, method: &str, url: &str, h
     }
     let res = req.timeout(COURIER_TIMEOUT).send().await.map_err(|e| err(format!("Could not reach {provider}: {e}")))?;
     let status = res.status().as_u16();
+    let text = res.text().await.map_err(|e| err(format!("Could not reach {provider}: {e}")))?;
+    Ok((status, text))
+}
+
+/// `courierFetch` + `courierJson`: 401/403 is an auth failure, any other non-2xx or transport
+/// failure an error, a body that is not JSON an error.
+async fn call(http: &reqwest::Client, provider: &str, method: &str, url: &str, headers: &[(&str, String)], body: Option<String>) -> R<Json> {
+    let (status, text) = send(http, provider, method, url, headers, body).await?;
     if status == 401 || status == 403 {
         return Err(CourierErr { no_record: false, auth: true, message: format!("{provider} rejected the credentials.") });
     }
@@ -188,7 +205,6 @@ async fn call(http: &reqwest::Client, provider: &str, method: &str, url: &str, h
     if !(200..300).contains(&status) {
         return Err(err(format!("{provider} returned HTTP {status}.")));
     }
-    let text = res.text().await.map_err(|e| err(format!("Could not reach {provider}: {e}")))?;
     serde_json::from_str(&text).map_err(|_| err(format!("{provider} returned a non-JSON body ({}).", text.chars().take(120).collect::<String>())))
 }
 
@@ -203,13 +219,18 @@ fn valid_pincode(v: Option<&str>) -> bool {
 
 /// `courierBaseUrlProblem`: blank is fine; otherwise https, no port or login, on the domain.
 fn base_url_ok(raw: Option<&str>, domain: &str) -> bool {
+    base_url_in(raw, &[domain])
+}
+
+/// `courierBaseUrlProblem(raw, domains)`: blank, or https on one of the domains.
+fn base_url_in(raw: Option<&str>, domains: &[&str]) -> bool {
     let Some(v) = raw.map(str::trim).filter(|v| !v.is_empty()) else { return true };
     let Ok(u) = reqwest::Url::parse(v) else { return false };
     if u.scheme() != "https" || !u.username().is_empty() || u.password().is_some() || u.port().is_some() {
         return false;
     }
     let host = u.host_str().unwrap_or("").to_lowercase();
-    host == domain || host.ends_with(&format!(".{domain}"))
+    domains.iter().any(|domain| host == *domain || host.ends_with(&format!(".{domain}")))
 }
 
 fn email_ok(v: Option<&str>) -> bool {
@@ -238,6 +259,13 @@ pub enum Kind {
     Shiprocket { email: String, password: String, token: Option<String> },
     Shipway { auth: String },
     Xpressbees { email: String, password: String, token: Option<String> },
+    Bluedart { client_id: String, client_secret: String, login_id: String, licence_key: String, token: Option<String> },
+    Dtdc { username: Option<String>, password: Option<String>, token: Option<String> },
+    Ekart,
+    Shadowfax { token: String },
+    DhlExpress { auth: String },
+    Fedex { client_id: String, client_secret: String, token: Option<String> },
+    Shipglobal { auth: String },
 }
 
 /// One store's connected courier, built from its saved (decrypted) settings.
@@ -258,14 +286,15 @@ pub fn plugin_of(id: &str) -> Option<(&'static str, &'static str, bool)> {
         "rapidshyp" => ("rapidshyp", "RapidShyp", true),
         "shipway" => ("shipway", "Shipway", true),
         "xpressbees" => ("xpressbees", "Xpressbees", true),
-        "bluedart" => ("bluedart", "Blue Dart", false),
-        "dtdc" => ("dtdc", "DTDC", false),
+        "bluedart" => ("bluedart", "Blue Dart", true),
+        "dtdc" => ("dtdc", "DTDC", true),
+        // Tracks by hand (`tracksManually`): the tracker never asks it.
         "india-post" => ("india-post", "India Post", false),
-        "ekart" => ("ekart", "Ekart", false),
-        "shadowfax" => ("shadowfax", "Shadowfax", false),
-        "dhl-express" => ("dhl-express", "DHL Express", false),
-        "fedex" => ("fedex", "FedEx", false),
-        "shipglobal" => ("shipglobal", "ShipGlobal", false),
+        "ekart" => ("ekart", "Ekart", true),
+        "shadowfax" => ("shadowfax", "Shadowfax", true),
+        "dhl-express" => ("dhl-express", "DHL Express", true),
+        "fedex" => ("fedex", "FedEx", true),
+        "shipglobal" => ("shipglobal", "ShipGlobal", true),
         _ => return None,
     })
 }
@@ -337,7 +366,7 @@ pub fn create(id: &str, cfg: &Map<String, Json>) -> Option<Provider> {
             }
             Kind::Xpressbees { email: trimmed(cfg, "email")?, password: raw(cfg, "password")?.to_string(), token: None }
         }
-        _ => return None,
+        other => more::create(other, cfg)?,
     };
     let base = match id {
         "delhivery" => base_of(cfg, "https://track.delhivery.com"),
@@ -345,7 +374,7 @@ pub fn create(id: &str, cfg: &Map<String, Json>) -> Option<Provider> {
         "shiprocket" => base_of(cfg, "https://apiv2.shiprocket.in/v1/external"),
         "shipway" => base_of(cfg, "https://app.shipway.com/api"),
         "xpressbees" => base_of(cfg, "https://shipment.xpressbees.com/api"),
-        _ => String::new(),
+        other => more::base(other, cfg),
     };
     Some(Provider { id: id.to_string(), label, base, kind })
 }
@@ -425,7 +454,7 @@ impl Provider {
         match &mut self.kind {
             Kind::Fake => {
                 // A fresh demo courier knows no parcel: it reads "Label created" as of now.
-                let now = iso_ms(js_now());
+                let now = iso_ms(super::dates::demo_now());
                 Ok(Tracking {
                     waybill: waybill.to_string(),
                     status: "created",
@@ -481,6 +510,9 @@ impl Provider {
                     other => other?,
                 };
                 xpressbees_tracking(waybill, &data)
+            }
+            Kind::Bluedart { .. } | Kind::Dtdc { .. } | Kind::Ekart | Kind::Shadowfax { .. } | Kind::DhlExpress { .. } | Kind::Fedex { .. } | Kind::Shipglobal { .. } => {
+                more::track(http, &base, &mut self.kind, waybill).await
             }
             Kind::Delhivery { .. } | Kind::Shipway { .. } => {
                 let found = self.track_many(http, &[waybill.to_string()]).await?.into_iter().find(|(w, _)| w == waybill).and_then(|(_, t)| t);
@@ -543,7 +575,7 @@ fn delhivery_tracking(waybill: &str, shipment: &Json) -> Tracking {
             at: courier_time_to_iso(s(d, "ScanDateTime")).unwrap_or_else(|| EPOCH.into()),
             status: map_delhivery(s(d, "ScanType"), s(d, "Scan")),
             description: or_str(&[s(d, "Instructions"), s(d, "Scan")]),
-            location: s(d, "ScannedLocation").map(String::from),
+            location: d.get("ScannedLocation").cloned(),
         })
         .collect();
     sort_events(&mut events);
@@ -552,7 +584,7 @@ fn delhivery_tracking(waybill: &str, shipment: &Json) -> Tracking {
         waybill: waybill.to_string(),
         status: map_delhivery(st.and_then(|x| s(x, "StatusType")), st.and_then(|x| s(x, "Status"))),
         events,
-        tracking_url: Some(format!("https://www.delhivery.com/track/package/{}", encode_uri_component(waybill))),
+        tracking_url: Some(json!(format!("https://www.delhivery.com/track/package/{}", encode_uri_component(waybill)))),
         expected_date: s(shipment, "ExpectedDeliveryDate").map(first10),
     }
 }
@@ -636,7 +668,7 @@ fn rapidshyp_tracking(waybill: &str, data: &Json) -> R<Tracking> {
                 at,
                 status: map_rapidshyp(code, shipment_status),
                 description: or_str(&[s(sc, "scan"), s(sc, "status_description"), code]),
-                location: location.map(String::from),
+                location: location.map(Json::from),
             })
         })
         .collect();
@@ -692,7 +724,7 @@ fn shiprocket_tracking(waybill: &str, data: &Json) -> R<Tracking> {
             at: courier_time_to_iso(s(a, "date")).unwrap_or_else(|| EPOCH.into()),
             status: map_shiprocket(s(a, "status")),
             description: or_str(&[s(a, "activity"), s(a, "status")]),
-            location: s(a, "location").map(String::from),
+            location: a.get("location").cloned(),
         })
         .collect();
     sort_events(&mut events);
@@ -700,7 +732,7 @@ fn shiprocket_tracking(waybill: &str, data: &Json) -> R<Tracking> {
         waybill: waybill.to_string(),
         status: map_shiprocket(s(entry, "current_status")),
         events,
-        tracking_url: s(entry, "track_url").map(String::from),
+        tracking_url: entry.get("track_url").cloned(),
         expected_date: s(entry, "etd").map(first10),
     })
 }
@@ -776,13 +808,13 @@ fn shipway_tracking(row: &Json) -> Option<Tracking> {
                 at,
                 status: shipway_scan(s(h, "status"), status),
                 description: if description.is_empty() { "Scan".into() } else { description },
-                location: s(h, "location").map(str::trim).filter(|l| !l.is_empty()).map(String::from),
+                location: s(h, "location").map(str::trim).filter(|l| !l.is_empty()).map(Json::from),
             })
         })
         .collect();
     sort_events(&mut events);
     let latest = if known.is_some() { status } else { events.last().map(|e| e.status).unwrap_or(status) };
-    Some(Tracking { waybill, status: latest, events, tracking_url: s(details, "track_url").filter(|u| !u.is_empty()).map(String::from), expected_date: None })
+    Some(Tracking { waybill, status: latest, events, tracking_url: s(details, "track_url").filter(|u| !u.is_empty()).map(Json::from), expected_date: None })
 }
 
 // ---- Xpressbees (packages/shipping-xpressbees/src/mapping.ts) -----------------------------------
@@ -870,7 +902,7 @@ fn xpressbees_tracking(waybill: &str, data: &Json) -> R<Tracking> {
             at: xpressbees_time(s(h, "event_time")),
             status: map_xpressbees(s(h, "status_code"), None),
             description: xpressbees_description(s(h, "status_code"), s(h, "message")),
-            location: s(h, "location").filter(|l| !l.is_empty()).map(String::from),
+            location: s(h, "location").filter(|l| !l.is_empty()).map(Json::from),
         })
         .collect();
     sort_events(&mut events);

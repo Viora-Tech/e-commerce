@@ -5,6 +5,45 @@ use chrono::{DateTime, Duration, NaiveDate, Utc};
 
 pub use crate::jobs::prune::js_now;
 
+/// The demo courier's clock: `WRS_NOW` (an ISO instant, parity runs only) or now.
+pub fn demo_now() -> DateTime<Utc> {
+    std::env::var("WRS_NOW")
+        .ok()
+        .and_then(|v| DateTime::parse_from_rfc3339(&v).ok())
+        .map(|t| t.with_timezone(&Utc))
+        .unwrap_or_else(js_now)
+}
+
+/// `Date.UTC(y, month0, d, h, mi)` with JS rollover (day 32, hour -5 and the like carry over).
+pub fn js_date_utc(y: i64, month0: i64, d: i64, h: i64, mi: i64, s: i64) -> Option<DateTime<Utc>> {
+    let months = y * 12 + month0;
+    let (yy, mm) = (months.div_euclid(12), months.rem_euclid(12));
+    let first = NaiveDate::from_ymd_opt(i32::try_from(yy).ok()?, u32::try_from(mm + 1).ok()?, 1)?;
+    let t = first.and_hms_opt(0, 0, 0)?.and_utc();
+    Some(t + Duration::days(d - 1) + Duration::hours(h) + Duration::minutes(mi) + Duration::seconds(s))
+}
+
+/// `new Date(raw)` / `Date.parse(raw)` for the shapes couriers send: ISO with or without a
+/// zone (no zone: the worker's zone, UTC) and a bare `YYYY-MM-DD` (UTC midnight). Other shapes
+/// JS may still read come back None.
+pub fn js_date_parse(raw: &str) -> Option<DateTime<Utc>> {
+    let s = raw.trim();
+    if let Some(t) = parse_zoned(s) {
+        return Some(t);
+    }
+    if let Ok(d) = NaiveDate::parse_from_str(s, "%Y-%m-%d") {
+        if s.len() == 10 {
+            return Some(d.and_hms_opt(0, 0, 0)?.and_utc());
+        }
+    }
+    for f in ["%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%dT%H:%M"] {
+        if let Ok(t) = chrono::NaiveDateTime::parse_from_str(s, f) {
+            return Some(t.and_utc());
+        }
+    }
+    None
+}
+
 /// `Date.prototype.toISOString`.
 pub fn iso_ms(t: DateTime<Utc>) -> String {
     t.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()

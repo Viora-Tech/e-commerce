@@ -9,7 +9,7 @@ use super::recompute::{note, outbox, recompute};
 use crate::db::Cached;
 use chrono::{DateTime, Utc};
 use deadpool_postgres::Transaction;
-use serde_json::json;
+use serde_json::{json, Value as Json};
 use tokio_postgres::Row;
 use uuid::Uuid;
 
@@ -119,7 +119,8 @@ pub async fn apply_tracking(tx: &Transaction<'_>, store: Uuid, shipment_id: Uuid
     } else {
         (before.lost_at, before.claim_status.clone(), before.claim_amount_paise)
     };
-    let tracking_url = tracking.tracking_url.clone().or(before.tracking_url.clone());
+    // `tracking.trackingUrl ?? before.trackingUrl`: a null from the courier keeps the old one.
+    let tracking_url = tracking.tracking_url.as_ref().and_then(Json::as_str).map(String::from).or(before.tracking_url.clone());
     let delivered = if tracking.status == "delivered" && before.delivered_at.is_none() { Some(delivered_at(&tracking)) } else { before.delivered_at };
     let row = tx
         .q_opt(

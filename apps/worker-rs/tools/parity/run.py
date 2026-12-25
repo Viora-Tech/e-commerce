@@ -10,6 +10,7 @@ Local Docker Postgres only (container main-postgres-1). The copies `commerce_tes
 so the few seconds between the two runs never change the outcome.
 """
 import datetime as dt
+import base64
 import json
 import re
 import os
@@ -1619,7 +1620,11 @@ def wa_fixtures():
 
 # Shipping tracker: one store per courier (all answered by the fake server, never a real
 # courier), one with Delhivery down, one whose couriers cannot be built (bad PIN, app missing).
-SHIP = {k: u("ship-store-" + k) for k in ("d", "e", "r", "s", "w", "x", "i")}
+SHIP = {k: u("ship-store-" + k) for k in ("d", "e", "r", "s", "w", "x", "i", "b", "t", "k", "h", "l", "q", "g", "z", "m")}
+# The second round of couriers: store key -> (courier id, waybill prefix). Each store has six
+# parcels, numbered 1-6: delivered, in transit, back to the shop (RTO), a failed delivery (NDR),
+# a status nobody maps, and an HTTP failure.
+SH_MORE = {"b": ("bluedart", "BD"), "t": ("dtdc", "DT"), "k": ("ekart", "EK"), "h": ("shadowfax", "SF"), "l": ("dhl-express", "DH"), "q": ("fedex", "FX"), "g": ("shipglobal", "SG")}
 SH_PIN = "110001"
 # Each shipment: (store, key, provider, waybill, status, extra columns).
 SH_ROWS = [
@@ -1659,12 +1664,21 @@ SH_ROWS = [
     ("x", "x5", "xpressbees", "XB005", "in_transit", {}),
     ("i", "i1", "rapidshyp", "RSI01", "in_transit", {}),
     ("i", "i2", "delhivery", "DLI01", "in_transit", {}),
+    *[(k, f"{k}{n}", c, f"{p}00{n}", "picked_up" if n == 5 else "in_transit", {}) for k, (c, p) in SH_MORE.items() for n in range(1, 7)],
+    # Shadowfax reverse pickup (R...: asked as a request first) and one nobody knows.
+    ("h", "h7", "shadowfax", "R1234", "in_transit", {}),
+    ("h", "h8", "shadowfax", "SF404", "in_transit", {}),
+    # The demo courier (its clock frozen at WRS_NOW on both sides) and a store whose saved
+    # policy fails the settings schema (TS reads defaults: no couriers, so nothing is asked).
+    ("z", "z1", "fake", "DEMO1", "in_transit", {}),
+    ("m", "m1", "delhivery", "DLM01", "in_transit", {}),
 ]
 
 
 def shipping_fixtures():
     """Stores, orders and open parcels for `shipping-tracker` (see SH_ROWS and COURIER_ANSWERS)."""
     d_tok, e_tok, r_key, s_pw, w_key, x_pw, i_key = encrypt(["dl-token", "down", "rs-key", "sr-pass", "sw-key", "xb-pass", "rs-key-i"])
+    bd_sec, bd_lic, dt_key, dt_pw, ek_pw, sf_tok, dh_sec, fx_sec, sg_pw = encrypt(["bd-secret", "bd-lic", "dt-key", "dt-pass", "ek-pass", "sf-token", "dhl-secret", "fx-secret", "sg-pass"])
     base = {"originPincode": SH_PIN}
     shipping = {
         "d": {"enabled": ["delhivery"], "providers": {"delhivery": {**base, "apiToken": d_tok, "clientName": "WRS", "pickupLocationName": "WRS Home"}}},
@@ -1673,9 +1687,19 @@ def shipping_fixtures():
         "s": {"enabled": ["shiprocket"], "providers": {"shiprocket": {**base, "email": " ops@wrs.test ", "password": s_pw, "pickupLocationName": "Home"}}},
         "w": {"enabled": ["shipway"], "providers": {"shipway": {**base, "email": "ops@wrs.test", "licenseKey": w_key, "warehouseId": "42"}}},
         "x": {"enabled": ["xpressbees"], "providers": {"xpressbees": {**base, "email": "ops@wrs.test", "password": x_pw, "warehouseName": "Home"}}},
+        "b": {"enabled": ["bluedart"], "providers": {"bluedart": {**base, "clientId": "bd-id", "clientSecret": bd_sec, "loginId": "WRSLOGIN", "licenceKey": bd_lic, "customerCode": "123456", "originArea": "DEL"}}},
+        "t": {"enabled": ["dtdc"], "providers": {"dtdc": {**base, "apiKey": dt_key, "customerCode": "WRS1", "trackingUsername": "dt-user", "trackingPassword": dt_pw}}},
+        "k": {"enabled": ["ekart"], "providers": {"ekart": {**base, "clientId": "ek-id", "username": "ek-user", "password": ek_pw, "sellerName": "WRS", "sellerAddress": "1 Road, Delhi"}}},
+        "h": {"enabled": ["shadowfax"], "providers": {"shadowfax": {**base, "apiToken": sf_tok}}},
+        "l": {"enabled": ["dhl-express"], "providers": {"dhl-express": {**base, "apiKey": "dhl-key", "apiSecret": dh_sec, "accountNumber": "123456789", "originCity": "Delhi", "mode": "test"}}},
+        "q": {"enabled": ["fedex"], "providers": {"fedex": {"clientId": "fx-id", "clientSecret": fx_sec, "mode": "test"}}},
+        "g": {"enabled": ["shipglobal"], "providers": {"shipglobal": {**base, "username": "sg-user", "password": sg_pw, "originCity": "Delhi"}}},
+        "z": {"enabled": ["fake"], "providers": {"fake": {}}},
+        "m": {"enabled": ["delhivery"], "providers": {"delhivery": {**base, "apiToken": d_tok, "clientName": "WRS", "pickupLocationName": "WRS Home"}}, "policy": {"cutoff": "2pm"}},
         "i": {"enabled": ["rapidshyp", "delhivery"], "providers": {"rapidshyp": {"originPincode": "012345", "apiKey": i_key, "storeName": "WRS", "pickupAddressName": "Home"}, "delhivery": {**base, "apiToken": d_tok, "clientName": "WRS", "pickupLocationName": "WRS Home"}}},
     }
-    apps = {"d": ["delhivery"], "e": ["delhivery"], "r": ["rapidshyp"], "s": ["shiprocket"], "w": ["shipway"], "x": ["xpressbees"], "i": ["rapidshyp"]}
+    apps = {"d": ["delhivery"], "e": ["delhivery"], "r": ["rapidshyp"], "s": ["shiprocket"], "w": ["shipway"], "x": ["xpressbees"], "i": ["rapidshyp"],
+            **{k: [c] for k, (c, _) in SH_MORE.items()}, "z": [], "m": ["delhivery"]}
     sql = [insert("store", [{"id": SHIP[k], "slug": f"wrs-ship-{k}", "name": f"WRS SHIP {k}", "shipping": shipping[k], "apps": {"installed": apps[k]}} for k in SHIP])]
     sql.append(insert("product", [{"id": u("sh-prod-" + k), "store_id": SHIP[k], "handle": "mouse", "title": "Mouse"} for k in SHIP]))
     sql.append(insert("variant", [{"id": u("sh-var-" + k), "store_id": SHIP[k], "product_id": u("sh-prod-" + k), "title": "Default"} for k in SHIP]))
@@ -1713,6 +1737,10 @@ def shipping_fixtures():
         unit("c", "sh-line-d3b", "sh-ord-d3b", "snb2"),
         unit("z", "sh-line-d3b", "sh-ord-d3b", "snb3", status="in_stock"),
     ]))
+    # Fresh statistics on both copies: `stores_with_open_shipments()` has no ORDER BY, so the
+    # store order (and with it the order of courier calls) follows the plan. Without this an
+    # autovacuum analyze on one copy only can change it.
+    sql.append("analyze shipment;")
     return "\n".join(sql)
 
 
@@ -1725,7 +1753,7 @@ COURIER_ANSWERS = {
     "delhivery": {
         "DL001": {"AWB": "DL001", "Status": {"Status": "Delivered", "StatusType": "DL"}, "ExpectedDeliveryDate": "2026-12-24T23:59:00",
                   "Scans": [_scan("2026-12-24 14:05:30", "DL", "Delivered", "Delivered to consignee", "Pune"), _scan("2026-12-22T10:00:00.250", "UD", "In Transit", "Shipment picked")]},
-        "DL002": {"AWB": "DL002", "Status": {"Status": "Dispatched", "StatusType": "UD"}, "Scans": [_scan("2026-12-24 08:00", "UD", "Dispatched", "Out for delivery")]},
+        "DL002": {"AWB": "DL002", "Status": {"Status": "Dispatched", "StatusType": "UD"}, "Scans": [_scan("2026-12-24 08:00", "UD", "Dispatched", "Out for delivery", None)]},
         "DL003": {"AWB": "DL003", "Status": {"Status": "RTO", "StatusType": "RT"}, "Scans": [_scan("24/12/2026 09:00:00", "RT", "Returned", "Returned to origin")]},
         "DL004": {"AWB": "DL004", "Status": {"Status": "Pending", "StatusType": "UD"}, "ExpectedDeliveryDate": "2026-12-31",
                   "Scans": [_scan("2026-12-23 10:00", "UD", "In Transit"), _scan("2026-12-24 11:00", "UD", "Pending", "  Consignee not available at address ")]},
@@ -1775,6 +1803,83 @@ COURIER_ANSWERS = {
 }
 
 
+COURIER_ANSWERS.update({
+    "bluedart": {
+        "BD001": {"WaybillNo": "BD001", "Status": "SHIPMENT DELIVERED", "StatusType": "DL", "ExpectedDeliveryDate": "25 December 2026",
+                  "Scans": [{"ScanDetail": {"ScanDate": "24-Dec-2026", "ScanTime": "1430", "ScanType": "DL", "Scan": "SHIPMENT DELIVERED", "ScannedLocation": "PUNE"}},
+                            {"ScanDetail": {"ScanDate": "22-Dec-2026", "ScanTime": "09:15", "ScanType": "PU", "Scan": "Shipment picked up"}}]},
+        "BD002": {"ShipmentData": None, "WaybillNo": "BD002", "Status": "In Transit", "StatusType": "UD", "ExpectedDeliveryDate": "/Date(1798761600000)/",
+                  "Scans": {"ScanDetail": [{"ScanDate": "2026-12-23", "ScanTime": "", "ScanType": "UD", "Scan": "Shipment in transit", "ScannedLocation": None}]}},
+        "BD003": {"Status": "Returned to origin", "StatusType": "RT", "Scans": [{"ScanDetail": {"ScanDate": "24 Dec 2026", "ScanTime": "0800", "ScanType": "RT", "Scan": "RTO delivered to shipper"}}]},
+        "BD004": {"Status": "Undelivered", "StatusType": "UD", "Scans": [{"ScanDetail": {"ScanDate": "24-Dec-2026", "ScanTime": "1100", "ScanType": "UD", "Scan": "Consignee not available"}}]},
+        "BD005": {"Status": "Hmm", "StatusType": "ZZ", "Scans": [{"ScanDetail": {"ScanDate": "someday", "ScanType": "ZZ", "Scan": "Odd"}}]},
+        "BD006": 500,
+    },
+    "dtdc": {
+        "DT001": {"statusCode": 200, "statusFlag": True, "trackHeader": {"strShipmentNo": "DT001", "strStatus": "Delivered", "strExpectedDeliveryDate": "25122026"},
+                  "trackDetails": [{"strCode": "DLV", "strAction": "Delivered", "sTrRemarks": "Received by self", "strActionDate": "24122026", "strActionTime": "1530", "strOrigin": "", "strDestination": "PUNE"},
+                                   {"strCode": "BKD", "strAction": "Booked", "strActionDate": "22122026", "strActionTime": "0905", "strOrigin": "DELHI"}]},
+        "DT002": {"statusFlag": True, "trackHeader": {"strShipmentNo": "", "strStatus": ""}, "trackDetails": [{"strCode": "IT", "strAction": "In Transit", "strActionDate": "23122026", "strActionTime": "2310"}]},
+        "DT003": {"statusFlag": True, "trackHeader": {"strStatus": "RTO Delivered"}, "trackDetails": []},
+        "DT004": {"statusFlag": True, "trackHeader": {"strStatus": "Not Delivered"}, "trackDetails": [{"strCode": "NONDLV", "strAction": "Not Delivered", "sTrRemarks": "Customer refused", "strActionDate": "24122026", "strActionTime": "12:00"}]},
+        "DT005": {"statusFlag": True, "trackHeader": {"strStatus": "Mystery"}, "trackDetails": [{"strAction": "Something", "strActionDate": "bad"}]},
+        "DT006": {"statusFlag": False, "trackHeader": None},
+    },
+    "ekart": {
+        "EK001": {"track": {"status": "Delivered", "details": [{"status": "Delivered", "ctime": 1798106400000, "desc": "Delivered to customer", "location": "Pune"},
+                                                               {"status": "Picked Up", "ctime": 1797928200000, "desc": "", "location": ""}]}, "edd": 1798156800000},
+        "EK002": {"track": {"status": "In Transit", "ctime": 1797990000000, "desc": "Reached hub", "location": "Nagpur"}},
+        "EK003": {"track": {"status": "RTO Delivered", "details": []}},
+        "EK004": {"track": {"status": "Undelivered", "details": [{"status": "Undelivered", "ndrStatus": "Customer refused", "ctime": 1798092000000, "desc": "Attempted"}]}},
+        "EK005": {"track": {"status": "Sideways", "details": [{"status": "Sideways", "ctime": "not a number"}]}},
+        "EK006": 500,
+    },
+    "dhl-express": {
+        "DH001": {"shipments": [{"shipmentTrackingNumber": "DH001", "estimatedDeliveryDate": "2026-12-26T12:00:00",
+                  "events": [{"date": "2026-12-24", "time": "14:00:00", "GMTOffset": "+01:00", "typeCode": "OK", "description": "Delivered", "serviceArea": [{"description": "Berlin - Germany"}]},
+                             {"date": "2026-12-22", "time": "09:00:00", "typeCode": "PU", "description": "Shipment picked up"}]}]},
+        "DH002": {"shipments": [{"events": [{"date": "2026-12-23", "time": "10:00:00", "GMTOffset": "bad", "typeCode": "PL", "description": ""}, {"date": "2026-12-23", "time": "20:00:00", "typeCode": "AF", "description": "Arrived at facility", "serviceArea": [{"description": ""}]}]}]},
+        "DH003": {"shipments": [{"shipmentTrackingNumber": "DH003", "events": [{"date": "2026-12-24", "time": "08:00:00", "typeCode": "RT", "description": "Returned to shipper"}]}]},
+        "DH004": {"shipments": [{"shipmentTrackingNumber": "DH004", "events": [{"date": "2026-12-24", "time": "11:00:00", "typeCode": "NH", "description": "Delivery attempt failed - not home"}]}]},
+        "DH005": {"shipments": [{"shipmentTrackingNumber": "DH005", "events": []}]},
+        "DH006": 500,
+    },
+    "fedex": {
+        "FX001": {"output": {"completeTrackResults": [{"trackResults": [{"latestStatusDetail": {"code": "DL", "derivedCode": "DL"}, "dateAndTimes": [{"type": "ESTIMATED_DELIVERY", "dateTime": "2026-12-25T18:00:00+05:30"}],
+                  "scanEvents": [{"date": "2026-12-24T14:00:00+05:30", "eventType": "DL", "derivedStatusCode": "DL", "eventDescription": "Delivered", "scanLocation": {"city": "PUNE", "countryCode": "IN"}},
+                                 {"date": "2026-12-22T09:00:00", "eventType": "PU", "eventDescription": "Picked up", "scanLocation": {"countryCode": "IN"}}]}]}]}},
+        "FX002": {"output": {"completeTrackResults": [{"trackResults": [{"scanEvents": [{"date": "2026-12-23T22:00:00-05:00", "eventType": "IT", "eventDescription": "In transit", "scanLocation": {}}]}]}]}},
+        "FX003": {"output": {"completeTrackResults": [{"trackResults": [{"latestStatusDetail": {"code": "RS"}, "scanEvents": []}]}]}},
+        "FX004": {"output": {"completeTrackResults": [{"trackResults": [{"latestStatusDetail": {"code": "DE", "derivedCode": "DE"}, "scanEvents": [{"date": "2026-12-24T11:00:00Z", "eventType": "DE", "eventDescription": "Delivery exception - customer not available"}]}]}]}},
+        "FX005": {"output": {"completeTrackResults": [{"trackResults": [{"error": {"code": "TRACKING.TRACKINGNUMBER.NOTFOUND", "message": "Tracking number cannot be found."}}]}]}},
+        "FX006": 500,
+    },
+    "shipglobal": {
+        "SG001": {"success": True, "data": {"awbEvents": [{"awb_history_datetime": "2026-12-24 15:00:00", "awb_event_code": "SGE_304", "awb_history_comment": "Delivered", "awb_history_location": " London "},
+                                                         {"awb_history_datetime": "2026-12-20 10:00", "awb_event_code": "sge_104", "awb_history_comment": " ", "awb_history_location": ""}]}},
+        "SG002": {"success": True, "data": {"awbEvents": [{"awb_history_datetime": "2026-12-23T08:00:00", "awb_event_code": "SGE_201", "awb_history_comment": "In transit"}, {"awb_history_datetime": "garbage", "awb_event_code": "SGE_304"}]}},
+        "SG003": {"success": True, "data": {"awbEvents": [{"awb_history_datetime": "2026-12-24 09:00:00", "awb_event_code": "SGE_502", "awb_history_comment": "RTO initiated"}]}},
+        "SG004": {"success": True, "data": {"awbEvents": [{"awb_history_datetime": "2026-12-24 12:00:00", "awb_event_code": "SGE_401", "awb_history_comment": "Delivery attempt failed: consignee unavailable"}]}},
+        "SG005": {"success": False, "message": "Unknown AWB"},
+        "SG006": 500,
+    },
+})
+
+SF_ANSWERS = {
+    "SF001": {"order_details": {"status": "Delivered", "status_id": "delivered", "customer_track_url": "https://track.shadowfax.in/SF001", "promised_delivery_date": "2026-12-25T00:00:00"},
+              "tracking_details": [{"created": "2026-12-24 16:00:00", "status_id": "delivered", "remarks": "Delivered", "location": "Pune"},
+                                   {"created": "2026-12-22T09:00:00Z", "status": "Picked", "remarks": "", "location": ""}]},
+    "SF002": {"order_details": {"status": "In Transit", "status_id": ""}, "tracking_details": [{"created": "2026-12-23 10:00:00+0530", "status": "recd_at_hub", "remarks": "Reached hub"}]},
+    "SF003": {"order_details": {"status_id": "rts_d"}, "tracking_details": []},
+    "SF004": {"order_details": {"status_id": "nc"}, "tracking_details": [{"created": "2026-12-24 11:00:00", "status_id": "nc", "remarks": "Customer not contactable"}]},
+    "SF005": {"order_details": {"status_id": "something_new"}, "tracking_details": [{"created": "", "status_id": "something_new"}]},
+    "SF006": 500,
+}
+SF_REVERSE = {
+    "R1234": {"status": "picked", "pickup_request_state_histories": [{"state": "picked", "created_at": "2026-12-24 10:00:00", "comment": "", "current_location": "Delhi"}, {"state": "new", "created_at": "2026-12-23T09:00:00+05:30"}]},
+}
+
+
 def courier_answer(fake, method, path, body, headers):
     """The fake couriers (/courier/<host>/<path>): (status, JSON answer)."""
     host, _, rest = path[len("/courier/"):].partition("/")
@@ -1801,6 +1906,58 @@ def courier_answer(fake, method, path, body, headers):
         awbs = q["awb_numbers"][0].split(",")
         rows = [COURIER_ANSWERS["shipway"][a] for a in awbs if a in COURIER_ANSWERS["shipway"]]
         return 200, rows[0] if len(rows) == 1 else rows
+    count = lambda name: fake.counts.update({name: fake.counts.get(name, 0) + 1}) or fake.counts[name]
+    last = lambda: urllib.parse.unquote(rest.split("?", 1)[0].rstrip("/").rsplit("/", 1)[1])
+    if host == "apigateway.bluedart.com":
+        if rest.startswith("/in/transportation/token/v1/login"):
+            if headers.get("clientid") != "bd-id" or headers.get("clientsecret") != "bd-secret":
+                return 401, {}
+            n = count("bluedart")
+            # The first token comes back as bare text and is refused once; the next as JSON.
+            return (200, "bd-jwt-1") if n == 1 else (200, {"JWTToken": f"bd-jwt-{n}"})
+        if headers.get("jwttoken") == "bd-jwt-1":
+            return 401, {}
+        q = urllib.parse.parse_qs(urllib.parse.urlsplit(rest).query)
+        status, out = pick("bluedart", q["numbers"][0])
+        return (status, out) if status != 200 or not out else (200, {"ShipmentData": {"Shipment": [out]}})
+    if host == "blktracksvc.dtdc.com":
+        if "/authenticate" in rest:
+            q = urllib.parse.parse_qs(urllib.parse.urlsplit(rest).query)
+            if q.get("username") != ["dt-user"] or q.get("password") != ["dt-pass"]:
+                return 200, {"error": "refused"}
+            return 200, f"  dt-tok-{count('dtdc')}\n"
+        if headers.get("x-access-token") == "dt-tok-1":
+            return 401, {}
+        return pick("dtdc", json.loads(body)["strcnno"])
+    if host == "app.elite.ekartlogistics.in":
+        return pick("ekart", last())
+    if host == "dale.shadowfax.in":
+        if auth != "Token sf-token":
+            return 401, {}
+        table = SF_REVERSE if "/requests/" in rest else SF_ANSWERS
+        # /v4/clients/orders/<awb>/track/ or /v4/clients/requests/<awb>
+        a = table.get(urllib.parse.unquote(rest.split("?", 1)[0].split("/")[5]))
+        if a is None:
+            return 404, {"message": "not found"}
+        return (a, {"error": "busy"}) if isinstance(a, int) else (200, a)
+    if host == "express.api.dhl.com":
+        if auth != "Basic " + base64.b64encode(b"dhl-key:dhl-secret").decode():
+            return 401, {}
+        a = COURIER_ANSWERS["dhl-express"].get(rest.split("/")[4])
+        return (a, {"detail": "busy"}) if isinstance(a, int) else (200, a or {"shipments": []})
+    if host == "apis-sandbox.fedex.com":
+        if rest == "/oauth/token":
+            q = urllib.parse.parse_qs(body)
+            if q.get("client_secret") != ["fx-secret"]:
+                return 401, {}
+            return 200, {"access_token": f"fx-tok-{count('fedex')}", "token_type": "bearer", "expires_in": 3599}
+        if not auth.startswith("Bearer fx-tok-"):
+            return 401, {}
+        return pick("fedex", json.loads(body)["trackingInfo"][0]["trackingNumberInfo"]["trackingNumber"])
+    if host == "app.shipglobal.in":
+        if auth != "Basic " + base64.b64encode(b"sg-user:sg-pass").decode():
+            return 401, {"error_code": "EA_401", "message": "Invalid login"}
+        return pick("shipglobal", json.loads(body)["tracking"])
     if host == "shipment.xpressbees.com":
         if rest.endswith("/users/login"):
             fake.logins += 1
@@ -1944,6 +2101,7 @@ class Fake:
 
         self.created = set()
         self.logins = 0
+        self.counts = {}
         self.srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
         self.base = f"http://127.0.0.1:{self.srv.server_address[1]}"
         self.url = f"{self.base}/indexnow"
@@ -1951,9 +2109,10 @@ class Fake:
 
     @staticmethod
     def reply(handler, status, out, error_type=None):
-        data = json.dumps(out).encode()
+        # A str answer goes out as plain text (couriers that hand back bare tokens).
+        data = out.encode() if isinstance(out, str) else json.dumps(out).encode()
         handler.send_response(status)
-        handler.send_header("content-type", "application/json")
+        handler.send_header("content-type", "text/plain" if isinstance(out, str) else "application/json")
         if error_type:
             handler.send_header("x-amzn-errortype", error_type)
         handler.send_header("content-length", str(len(data)))
@@ -1964,6 +2123,7 @@ class Fake:
         # Identities made during one side's run are forgotten before the other side runs.
         self.created = set()
         self.logins = 0
+        self.counts = {}
         out, self.seen = self.seen, []
         return out
 
@@ -2071,7 +2231,7 @@ TABLES = {
         ("shipment", "select id, status, tracking, tracking_url, delivered_at, lost_at, claim_status, claim_amount_paise, ndr_status, ndr_reason, ndr_raised_at, rto_delivered_at, updated_at from shipment order by id"),
         ("order", "select id, status, payment_status, fulfillment_status, checkout_paid_at, fulfilled_at, payment_method, carried_over_paise from \"order\" order by id"),
         ("order_note", "select store_id, order_id, body, author from order_note order by store_id, order_id, body"),
-        ("outbox_event", "select store_id, type, payload - 'returnId', payload ? 'returnId', dispatched_at, created_at from outbox_event order by store_id, type, payload::text"),
+        ("outbox_event", "select store_id, type, payload - 'returnId', payload ? 'returnId', dispatched_at, created_at from outbox_event order by store_id, type, payload::text, created_at"),
         ("return_request", "select store_id, order_id, number, kind, status, shipment_id, restock, requested_by, requested_at, received_at from return_request order by store_id, number"),
         ("return_request_line", "select r.number, l.store_id, l.order_line_id, l.quantity from return_request_line l join return_request r on r.id = l.return_request_id order by r.store_id, r.number, l.order_line_id"),
         ("serial_unit", "select s.id, s.status, r.number, s.updated_at from serial_unit s left join return_request r on r.id = s.return_request_id order by s.id"),
@@ -2226,6 +2386,9 @@ def main():
         if sweep == "inbox-chat-emails":
             env["WRS_NOW"] = LIVE_NOW_ISO
             env["STOREFRONT_URL"] = "https://shop.wrs.test/"
+        if sweep == "shipping-tracker":
+            # The demo courier's clock (its event times), the same on both sides.
+            env["WRS_NOW"] = LIVE_NOW_ISO
         if sweep.startswith("whatsapp-app-sync"):
             env["WRS_NOW"] = LIVE_NOW_ISO
             if not sweep.endswith(":nosecret"):
