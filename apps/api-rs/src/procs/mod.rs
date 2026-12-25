@@ -122,6 +122,7 @@ mod courier_dhl;
 mod courier_fedex;
 mod courier_shipglobal;
 mod courier_flows1;
+mod courier_flows2;
 mod order_recompute;
 mod kit_writes_apps1;
 mod kit_writes_apps2;

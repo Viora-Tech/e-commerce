@@ -11,8 +11,9 @@
 //! shipping/tracking-numbers.ts (`resolveTracking`), shipping/add-tracking.ts,
 //! shipping/tracking-edit.ts.
 //!
-//! Handed back to TS: anything that would ask a courier (`trackNow` on a connected courier app,
-//! or a courier name that is a connected app), tracking links (the AWB is read out of the URL),
+//! A courier name that is a connected app moves the parcel under it and the courier is asked at
+//! once (courier_flows1 `track_now`; an unported adapter hands back).
+//! Handed back to TS: tracking links (the AWB is read out of the URL),
 //! serial numbers scanned, an order with no parcels yet (they are created or adopted first), a
 //! deposit balance still due (the refusal formats money), several held parcels, a pick that
 //! finds no parcel row, an upper-case order id (TS writes the string as typed into outbox rows)
@@ -106,27 +107,16 @@ async fn couriers(ctx: &Ctx<'_>) -> R<Couriers> {
 }
 
 impl Couriers {
-    /// `connectedCourierApp`: a name that is a connected courier app hands back (its saved
-    /// settings decide, and they can't be checked here); any other name is no app.
-    fn app(&self, courier: Option<&str>) -> R<()> {
+    /// `connectedCourierApp`: the registry id when the name (id or label, any case) is a courier
+    /// app connected here with valid settings (courier_core decides, as `connectedProviderById`).
+    async fn app(&self, ctx: &Ctx<'_>, courier: Option<&str>) -> R<Option<String>> {
         let name = super::mo_values::js_trim(courier.unwrap_or("")).to_lowercase();
         if name.is_empty() {
-            return Ok(());
+            return Ok(None);
         }
         let hit = SHIPPING.iter().find(|(id, _, label, _)| self.reg.get(id).is_some() && (id.to_lowercase() == name || label.to_lowercase() == name));
-        if let Some((id, ..)) = hit {
-            if self.enabled.iter().any(|e| e == id) {
-                return Err(back(format!("courier {id} is a connected app")));
-            }
-        }
-        Ok(())
-    }
-    /// Whether `trackNow` would ask the courier for this shipment's provider.
-    fn tracks(&self, provider: &str) -> R<()> {
-        if self.reg.get(provider).is_some() && provider != "india-post" && self.enabled.iter().any(|e| e == provider) {
-            return Err(back(format!("trackNow would ask {provider}")));
-        }
-        Ok(())
+        let Some((id, ..)) = hit else { return Ok(None) };
+        Ok(super::courier_core::connected(ctx, id).await?.map(|_| id.to_string()))
     }
 }
 
@@ -312,12 +302,9 @@ pub async fn orders_fulfil_all(ctx: &Ctx<'_>, i: In) -> R<V> {
     let tracking = resolve(number_in, url_in, s_at(&input, "courier"))?;
     let c = couriers(ctx).await?;
     let waybill = tracking.waybill.clone();
-    let provider = tracking.courier.clone().unwrap_or_else(|| "manual".to_string());
-    if !waybill.is_empty() {
-        c.app(tracking.courier.as_deref())?;
-        c.tracks(&provider)?;
-    }
     not_imported(ctx, order).await?;
+    let app = if waybill.is_empty() { None } else { c.app(ctx, tracking.courier.as_deref()).await? };
+    let provider = app.or_else(|| tracking.courier.clone()).unwrap_or_else(|| "manual".to_string());
 
     // `fulfilAllLines`: what is left on each line (read before the lock, as TS does).
     let left: Vec<(Uuid, i32)> = query_c(ctx, r#"select "id", "quantity", "fulfilled_quantity" from "order_line" where "order_line"."order_id" = $1"#, &[&order])
@@ -503,6 +490,11 @@ pub async fn orders_fulfil_all(ctx: &Ctx<'_>, i: In) -> R<V> {
         .set("fulfilledLines", V::I(left.len() as i64))
         .set("shipmentId", shipment_id.map_or(V::Null, |s| V::S(s.to_string())))
         .build();
+    if !waybill.is_empty() {
+        if let Some(sid) = shipment_id {
+            super::courier_flows1::track_now(ctx, sid).await?;
+        }
+    }
     record_change(ctx, "orders.fulfilAll", &i, &out).await;
     Ok(out)
 }
@@ -555,10 +547,9 @@ pub async fn orders_add_tracking(ctx: &Ctx<'_>, i: In) -> R<V> {
     }
     let tracking = resolve(Some(number_in), url_in, s_at(&input, "courier"))?;
     let c = couriers(ctx).await?;
-    let provider = tracking.courier.clone().unwrap_or_else(|| "manual".to_string());
-    c.tracks(&provider)?;
     not_imported(ctx, order).await?;
-    c.app(tracking.courier.as_deref())?;
+    let app = c.app(ctx, tracking.courier.as_deref()).await?;
+    let provider = app.or_else(|| tracking.courier.clone()).unwrap_or_else(|| "manual".to_string());
     let waybill = tracking.waybill.clone();
     if waybill.is_empty() {
         return Err(bad("Enter a tracking number."));
@@ -629,6 +620,7 @@ pub async fn orders_add_tracking(ctx: &Ctx<'_>, i: In) -> R<V> {
         }
     }
     recount(ctx, order, Some(false)).await?;
+    super::courier_flows1::track_now(ctx, shipment).await?;
     let out = V::obj().set("shipmentId", V::S(shipment.to_string())).build();
     record_change(ctx, "orders.addTracking", &i, &out).await;
     Ok(out)
@@ -690,9 +682,9 @@ pub async fn shipments_update_tracking(ctx: &Ctx<'_>, i: In) -> R<V> {
         None if new_url => courier_of_link(sent_url.as_deref().unwrap_or(""))?,
         None => None,
     };
-    if !booked && carrier.is_some() {
-        c.app(carrier.as_deref())?;
-    }
+    let app = if !booked && carrier.is_some() { c.app(ctx, carrier.as_deref()).await? } else { None };
+    let b_provider = provider.clone();
+    let provider = app.unwrap_or(provider);
     let typed_url: Option<String> = match &sent_url {
         None => b_url.clone(),
         Some(u) if u.is_empty() => None,
@@ -708,12 +700,12 @@ pub async fn shipments_update_tracking(ctx: &Ctx<'_>, i: In) -> R<V> {
         _ => typed_url.clone(),
     };
     let same = waybill == b_waybill && carrier == b_carrier && tracking_url == b_url;
-    if same {
+    if same && provider == b_provider {
         let out = shipment_v(ctx, &c.reg, id).await?;
         record_change(ctx, "shipments.updateTracking", &i, &out).await;
         return Ok(out);
     }
-    if waybill != b_waybill {
+    if waybill != b_waybill || provider != b_provider {
         let taken = query_opt_c(
             ctx,
             r#"select "shipment"."id", "shipment"."order_id", "order"."number" from "shipment" inner join "order" on "order"."id" = "shipment"."order_id" where ("shipment"."provider" = $1 and "shipment"."waybill" = $2 and "shipment"."id" <> $3) limit 1"#,
@@ -736,6 +728,13 @@ pub async fn shipments_update_tracking(ctx: &Ctx<'_>, i: In) -> R<V> {
         &[&provider, &waybill, &carrier, &tracking_url, &clear, &super::kit_writes_a::now(), &id],
     )
     .await?;
+    if same {
+        // Only linked to the courier app: no timeline line, no message; the courier is asked.
+        super::courier_flows1::track_now(ctx, id).await?;
+        let out = shipment_v(ctx, &c.reg, id).await?;
+        record_change(ctx, "shipments.updateTracking", &i, &out).await;
+        return Ok(out);
+    }
     let mut parts: Vec<String> = Vec::new();
     if b_waybill != waybill {
         parts.push(format!("AWB {b_waybill} → {waybill}"));

@@ -1049,6 +1049,26 @@ These still hand back to TS:
 
 Harness section: `money14`. Handoff note: docs/handoff/changes/2026-12-26-api-rs-writes-round-14-money.md.
 
+## Couriers round 2 (unswept)
+
+Sweep section `couriers2` (local fakes only; Shiprocket's clock-made `order_date` is masked in
+the request compare). 76/76 on the helper's own build (`couriers1,couriers2`). `couriers1` now expects the RTO cases ported.
+
+- Adapters: Delhivery complete except webhooks (serviceability, rates and quotes, waybill +
+  booking, return pickup, label, pickup, credentials check); Shiprocket, RapidShyp and Shipway
+  ported with a fake each in `tools/courier_fakes/` (wallet, actual and billed charges left out:
+  money work).
+- RTO task (`recordRtoForShipment`) in `courier_flows1.rs`: from a courier scan and from Send back
+  (now ported whole). An order with sold serial units hands back (`noteRtoUnits`).
+- New calls (`courier_flows2.rs`): `shipments.schedulePickup`, `shipments.createManifest`,
+  `inboundShipments.track`, `returns.arrangePickup` (shopper sends it / decide later; a courier
+  pickup hands back), `orders.createShipment` (refusals only; the booking hands back).
+- `orders.fulfilAll`, `orders.addTracking`, `shipments.updateTracking`: a courier named that is a
+  connected app moves the parcel under it and the courier is asked at once.
+- Next: `createShipmentForOrder` (the booking flow: insurance, customs, label store, saved-order
+  memory, invoice number, serials), the courier return pickup (`shipFromFor`, late pickup message),
+  labels routes, then the other couriers' adapters.
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up

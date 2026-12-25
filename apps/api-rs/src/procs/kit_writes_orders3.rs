@@ -578,20 +578,21 @@ pub async fn shipments_split_parcel(ctx: &Ctx<'_>, i: In) -> R<V> {
 // ---- orders.returnShipmentToBooked / orders.markShipmentCancelled ------------------------------
 
 /// `ShipmentActionRefused` through `.catch(courierToRpc)`: a 400 with the message.
+/// `ShipmentActionRefused` / `ShipmentNotOnPickup` through shipping.service's `courierToRpc`: 412.
 fn refused(msg: impl Into<String>) -> Out {
-    Out::Err(RpcError::new("BAD_REQUEST", 400, msg))
+    Out::Err(RpcError::new("PRECONDITION_FAILED", 412, msg))
 }
 
 /// `cancelBlock(row, { courierCancels: true })` as `ShipmentNotCancellable`, through
-/// `.catch(courierToRpc)`: a 400 with the message (no data).
+/// shipping.service's `courierToRpc`: 412 with `{ block }`.
 fn cancel_block(status: &str) -> Option<Out> {
-    let (_block, msg) = match status {
+    let (block, msg) = match status {
         "cancelled" => ("cancelled", "This shipment is already cancelled."),
         "delivered" | "rto" => ("settled", "This parcel was delivered or returned, so there is nothing to cancel."),
         "picked_up" | "in_transit" | "out_for_delivery" => ("picked_up", "The courier has already collected this parcel, so it can no longer be cancelled."),
         _ => return None,
     };
-    Some(refused(msg))
+    Some(Out::Err(RpcError::new("PRECONDITION_FAILED", 412, msg).with_data(serde_json::json!({ "block": block }))))
 }
 
 pub(super) struct Ship {

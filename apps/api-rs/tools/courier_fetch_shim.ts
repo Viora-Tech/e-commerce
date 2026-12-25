@@ -13,6 +13,8 @@ const COURIER_DOMAINS = [
   'delhivery.com',
   'shiprocket.in',
   'rapidshyp.com',
+  // RapidShyp's label files.
+  'rapidshyp-labels.s3.ap-south-1.amazonaws.com',
   'shipway.com',
   'bluedart.com',
   'dtdc.com',

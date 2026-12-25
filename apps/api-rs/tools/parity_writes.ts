@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -4112,7 +4112,7 @@ if (want('couriers1')) {
   const dlv = { apiToken: 'test-token-not-real', clientName: 'PARITY', pickupLocationName: 'Parity WH', originPincode: '131028' }
   const k = (s: string) => fid(`cf1_${s}`)
   const ship = (sql: Sql, key: string, order: O, provider: string, waybill: string, status: string, ndr: string | null = null) =>
-    sql`insert into shipment (id, store_id, order_id, provider, waybill, provider_ref, status, ndr_status, ndr_reason, created_at, updated_at) values (${k(key)}, ${storeId}, ${order.id}, ${provider}, ${waybill}, ${waybill}, ${status}, ${ndr}, ${ndr ? 'Consignee not available' : null}, ${past}, ${past})`
+    sql`insert into shipment (id, store_id, order_id, provider, waybill, provider_ref, status, ndr_status, ndr_reason, created_at, updated_at) values (${k(key)}, ${storeId}, ${order.id}, ${provider}, ${waybill}, ${waybill}, ${status}, ${ndr ?? 'none'}, ${ndr ? 'Consignee not available' : null}, ${past}, ${past})`
   await both(async (sql) => {
     await sql`update store set apps = ${sql.json({ ...((appsBefore as object | null) ?? {}), installed: [...installed, 'delhivery'] } as never)}, shipping = ${sql.json({ enabled: ['delhivery', 'fake'], providers: { delhivery: dlv } } as never)} where id = ${storeId}`
     await ship(sql, 'TR', o31, 'delhivery', 'DLV-TRANSIT-1', 'picked_up')
@@ -4140,7 +4140,7 @@ if (want('couriers1')) {
   await courierWrite('refreshTracking: delivered', 'orders.refreshTracking', { shipmentId: k('DL') })
   await courierWrite('refreshTracking: failed delivery raises the NDR', 'orders.refreshTracking', { shipmentId: k('ND') })
   await courierWrite('refreshTracking: same NDR again', 'orders.refreshTracking', { shipmentId: k('ND') })
-  await courierWrite('refreshTracking: RTO', 'orders.refreshTracking', { shipmentId: k('RT') }, 'fallback')
+  await courierWrite('refreshTracking: RTO (task R-n written)', 'orders.refreshTracking', { shipmentId: k('RT') })
   await courierWrite('refreshTracking: zoned scan times', 'orders.refreshTracking', { shipmentId: k('ZO') })
   await courierWrite('refreshTracking: courier has no record', 'orders.refreshTracking', { shipmentId: k('NO') })
   await courierWrite('refreshTracking: courier down (500)', 'orders.refreshTracking', { shipmentId: k('DN') })
@@ -4160,13 +4160,13 @@ if (want('couriers1')) {
   // orders.sendBackShipment
   await courierWrite('sendBackShipment: not collected yet', 'orders.sendBackShipment', { shipmentId: k('C2') })
   await courierWrite('sendBackShipment: demo courier takes no RTO', 'orders.sendBackShipment', { shipmentId: k('N3') })
-  await courierWrite('sendBackShipment: in transit (RTO)', 'orders.sendBackShipment', { shipmentId: k('ZO') }, 'fallback')
+  await courierWrite('sendBackShipment: in transit (RTO)', 'orders.sendBackShipment', { shipmentId: k('ZO') })
   // shipments.ndrAction
   await courierWrite('ndrAction: re-attempt', 'shipments.ndrAction', { shipmentId: k('N1'), action: 'reattempt', comment: 'Customer home after 6 pm' })
   await courierWrite('ndrAction: change address', 'shipments.ndrAction', { shipmentId: k('N1'), action: 'change_address', name: 'Asha', phone: '9800000000', address: 'House 4, Sector 7' })
   await courierWrite('ndrAction: courier refuses', 'shipments.ndrAction', { shipmentId: k('N2'), action: 'reattempt' })
   await courierWrite('ndrAction: demo courier has no NDR', 'shipments.ndrAction', { shipmentId: k('N3'), action: 'reattempt' })
-  await courierWrite('ndrAction: RTO goes through send back', 'shipments.ndrAction', { shipmentId: k('N2'), action: 'rto' }, 'fallback')
+  await courierWrite('ndrAction: RTO goes through send back', 'shipments.ndrAction', { shipmentId: k('N2'), action: 'rto' })
   await courierWrite('ndrAction: bad action (zod)', 'shipments.ndrAction', { shipmentId: k('N1'), action: 'hold' }, 'fallback')
   // shipments.updateTracking asks the courier at once (trackNow)
   await courierWrite('updateTracking: new AWB, courier asked at once', 'shipments.updateTracking', { shipmentId: k('U1'), waybill: 'DLV-TRANSIT-U1' })
@@ -4506,6 +4506,141 @@ if (want('money14') && rzpSafe) {
   await xwrite('capture Razorpay: not enabled', 'orders.capture', { paymentId: fid('xCapF') })
   await both(async (sql) => {
     await sql`update store set payments = ${saved?.payments == null ? null : sql.json(saved.payments as never)}, apps = ${saved?.apps == null ? null : sql.json(saved.apps as never)} where id = ${storeId}`
+  })
+  await fresh()
+}
+if (want('couriers2')) {
+  // Courier flows round 2 (courier_flows2.rs + the RTO task in courier_flows1.rs), against the
+  // local courier fake. Made-up keys only; no real courier is ever called.
+  const courierWrite = async (name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port') => {
+    courierFake.reset()
+    await write(name, path, input, expect)
+    const last = results[results.length - 1]
+    if (!last || last.kind !== 'port') return
+    const log = courierFake.requests()
+    // Clock-made fields (Shiprocket's order_date, to the second) are masked.
+    const clock = (t: string) => t.replace(/(order_date\\?":\\?")[^"\\]*/g, '$1<now>')
+    const ts = clock(JSON.stringify(sentBy(log, 'ts')))
+    const rs = clock(JSON.stringify(sentBy(log, 'rs')))
+    if (ts !== rs) {
+      last.ok = false
+      last.note = `courier requests differ: ts ${ts.slice(0, 300)} | rs ${rs.slice(0, 300)} ${last.note}`
+    }
+  }
+  type O = { id: string }
+  const byNumber = async (n: number) => ((await oTs`select id from "order" where number = ${n}`) as O[])[0] as O
+  const [o31, o32, o35, o36, o37] = await Promise.all([31, 32, 35, 36, 37].map(byNumber))
+  const [{ apps: appsBefore, shipping: shippingBefore }] = (await oTs`select apps, shipping from store where id = ${storeId}`) as { apps: unknown; shipping: unknown }[]
+  const installed = ((appsBefore as { installed?: string[] } | null)?.installed ?? []).filter((a) => a !== 'delhivery')
+  const dlv = { apiToken: 'test-token-not-real', clientName: 'PARITY', pickupLocationName: 'Parity WH', originPincode: '131028' }
+  const k = (s: string) => fid(`cf2_${s}`)
+  const today = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10)
+  const tomorrow = new Date(Date.now() + 330 * 60_000 + 86_400_000).toISOString().slice(0, 10)
+  const yesterday = new Date(Date.now() + 330 * 60_000 - 86_400_000).toISOString().slice(0, 10)
+  const ship = (sql: Sql, key: string, order: O, provider: string, waybill: string, status: string) =>
+    sql`insert into shipment (id, store_id, order_id, provider, waybill, provider_ref, status, created_at, updated_at) values (${k(key)}, ${storeId}, ${order.id}, ${provider}, ${waybill}, ${waybill}, ${status}, ${past}, ${past})`
+  const setShipping = (shipping: unknown, apps: string[] = ['delhivery']) =>
+    both(async (sql) => {
+      await sql`update store set apps = ${sql.json({ ...((appsBefore as object | null) ?? {}), installed: [...installed.filter((x) => !apps.includes(x)), ...apps] } as never)}, shipping = ${sql.json(shipping as never)} where id = ${storeId}`
+    })
+  await setShipping({ enabled: ['delhivery', 'fake'], providers: { delhivery: dlv } })
+  await both(async (sql) => {
+    await ship(sql, 'RT', o32, 'delhivery', 'DLV-RTO-2', 'in_transit')
+    await ship(sql, 'P1', o36, 'fake', 'DEMO-PICK-1', 'created')
+    await ship(sql, 'P2', o36, 'fake', 'DEMO-PICK-2', 'created')
+    await ship(sql, 'P3', o37, 'fake', 'DEMO-PICK-3', 'created')
+    await ship(sql, 'SR', o37, 'shiprocket', 'SR-OFF-2', 'created')
+    await ship(sql, 'D1', o31, 'delhivery', 'DLV-PICK-1', 'created')
+    await sql`insert into inbound_shipment (id, store_id, number, status, carrier, tracking_number, expected_at, created_at, updated_at) values
+      (${k('I1')}, ${storeId}, 9851, 'in_transit', 'delhivery', 'DLV-TRANSIT-IN1', '2026-12-20', ${past}, ${past}),
+      (${k('I2')}, ${storeId}, 9852, 'in_transit', 'delhivery', 'DLV-DELIVERED-IN2', null, ${past}, ${past}),
+      (${k('I3')}, ${storeId}, 9853, 'in_transit', 'delhivery', 'DLV-DOWN-IN3', null, ${past}, ${past}),
+      (${k('I4')}, ${storeId}, 9854, 'in_transit', 'ups', '1Z999', null, ${past}, ${past}),
+      (${k('I5')}, ${storeId}, 9855, 'in_transit', 'fedex', '7777', null, ${past}, ${past}),
+      (${k('I6')}, ${storeId}, 9856, 'in_transit', 'delhivery', null, null, ${past}, ${past})`
+    await sql`insert into return_request (id, store_id, order_id, number, kind, status, created_at, updated_at, requested_at) values
+      (${k('R1')}, ${storeId}, ${o35.id}, 9801, 'return', 'approved', ${past}, ${past}, ${past}),
+      (${k('R2')}, ${storeId}, ${o35.id}, 9802, 'return', 'requested', ${past}, ${past}, ${past}),
+      (${k('R3')}, ${storeId}, ${o35.id}, 9803, 'return', 'approved', ${past}, ${past}, ${past}),
+      (${k('R4')}, ${storeId}, ${o35.id}, 9804, 'return', 'in_transit', ${past}, ${past}, ${past})`
+  })
+  await fresh()
+  // The RTO task (recordRtoForShipment) from a courier scan.
+  await courierWrite('refreshTracking: turns RTO, task written', 'orders.refreshTracking', { shipmentId: k('RT') })
+  await courierWrite('refreshTracking: RTO again, no second task', 'orders.refreshTracking', { shipmentId: k('RT') })
+  // shipments.schedulePickup / createManifest
+  await courierWrite('schedulePickup: demo courier (no courier call)', 'shipments.schedulePickup', { shipmentIds: [k('P1')], date: tomorrow, timeFrom: '11:00' })
+  await courierWrite('schedulePickup: joins the open pickup', 'shipments.schedulePickup', { shipmentIds: [k('P2'), k('P1')], date: tomorrow, timeFrom: ' 11:00 ', timeTo: '18:00' })
+  await courierWrite('schedulePickup: courier not connected', 'shipments.schedulePickup', { shipmentIds: [k('SR')], date: today, timeFrom: '10:00' })
+  await courierWrite('schedulePickup: past day (zod)', 'shipments.schedulePickup', { shipmentIds: [k('P3')], date: yesterday, timeFrom: '10:00' }, 'fallback')
+  await courierWrite('schedulePickup: bad time (zod)', 'shipments.schedulePickup', { shipmentIds: [k('P3')], date: today, timeFrom: '25:00' }, 'fallback')
+  await courierWrite('schedulePickup: Delhivery (courier asked)', 'shipments.schedulePickup', { shipmentIds: [k('D1'), k('P3')], date: tomorrow, timeFrom: '14:00' })
+  await courierWrite('createManifest: by parcels', 'shipments.createManifest', { shipmentIds: [k('P1'), k('P2')] })
+  await courierWrite('createManifest: none found', 'shipments.createManifest', { shipmentIds: [NOPE2] }, 'fallback')
+  await courierWrite('createManifest: courier not enabled', 'shipments.createManifest', { shipmentIds: [k('SR')] })
+  // inboundShipments.track
+  await courierWrite('inboundShipments.track: in transit', 'inboundShipments.track', { id: k('I1') })
+  await courierWrite('inboundShipments.track: delivered', 'inboundShipments.track', { id: k('I2') })
+  await courierWrite('inboundShipments.track: courier down', 'inboundShipments.track', { id: k('I3') })
+  await courierWrite('inboundShipments.track: unsupported carrier', 'inboundShipments.track', { id: k('I4') })
+  await courierWrite('inboundShipments.track: carrier app not connected', 'inboundShipments.track', { id: k('I5') })
+  await courierWrite('inboundShipments.track: no number', 'inboundShipments.track', { id: k('I6') })
+  await courierWrite('inboundShipments.track: unknown', 'inboundShipments.track', { id: NOPE2 })
+  // returns.arrangePickup
+  await courierWrite('arrangePickup: decide later', 'returns.arrangePickup', { id: k('R1'), pickup: { method: 'later' } })
+  await courierWrite('arrangePickup: shopper sends it', 'returns.arrangePickup', { id: k('R1'), pickup: { method: 'customer' } })
+  await courierWrite('arrangePickup: not approved', 'returns.arrangePickup', { id: k('R2'), pickup: { method: 'customer' } })
+  await courierWrite('arrangePickup: in transit', 'returns.arrangePickup', { id: k('R4'), pickup: { method: 'customer' } })
+  await courierWrite('arrangePickup: courier not connected', 'returns.arrangePickup', { id: k('R3'), pickup: { method: 'courier', providerId: 'shiprocket' } })
+  await courierWrite('arrangePickup: courier collects (TS)', 'returns.arrangePickup', { id: k('R3'), pickup: { method: 'courier', providerId: 'fake' } }, 'fallback')
+  await courierWrite('arrangePickup: unknown', 'returns.arrangePickup', { id: NOPE2, pickup: { method: 'customer' } })
+  // orders.createShipment: the courier choice's refusals; the booking itself is TS.
+  await courierWrite('createShipment: courier not connected', 'orders.createShipment', { orderId: o37.id, providerId: 'shiprocket' })
+  await courierWrite('createShipment: booking (TS)', 'orders.createShipment', { orderId: o37.id, providerId: 'fake' }, 'fallback')
+  // The aggregator adapters (Shiprocket, RapidShyp, Shipway) against their fakes; made-up keys.
+  const sr = { email: 'parity@example.test', password: 'not-a-real-password', pickupLocationName: 'Parity WH', originPincode: '131028' }
+  const rsh = { apiKey: 'rs-fake-key', storeName: 'DEFAULT', pickupAddressName: 'Fake Warehouse', originPincode: '131028' }
+  const sw = { email: 'parity@example.test', licenseKey: 'sw-fake-licence', warehouseId: '1234', originPincode: '131028' }
+  await setShipping({ enabled: ['delhivery', 'fake', 'shiprocket', 'rapidshyp', 'shipway'], providers: { delhivery: dlv, shiprocket: sr, rapidshyp: rsh, shipway: sw } }, ['delhivery', 'shiprocket', 'rapidshyp', 'shipway'])
+  await both(async (sql) => {
+    await ship(sql, 'A1', o31, 'shiprocket', 'SR-DELIVERED-1', 'in_transit')
+    await ship(sql, 'A2', o31, 'shiprocket', 'SR-RTO-1', 'in_transit')
+    await ship(sql, 'A3', o32, 'rapidshyp', 'RS-TRANSIT-1', 'picked_up')
+    await ship(sql, 'A4', o32, 'rapidshyp', 'RS-DELIVERED-1', 'in_transit')
+    await ship(sql, 'A5', o35, 'shipway', 'SW-TRANSIT-1', 'picked_up')
+    await ship(sql, 'A6', o35, 'shipway', 'SW-DELIVERED-1', 'in_transit')
+    await ship(sql, 'A7', o35, 'shipway', 'SW-DOWN-1', 'in_transit')
+    await ship(sql, 'B1', o36, 'shiprocket', 'SR-CANCEL-OK-1', 'created')
+    await ship(sql, 'B2', o36, 'shiprocket', 'SR-NOCANCEL-1', 'created')
+    await ship(sql, 'B3', o37, 'rapidshyp', 'RS-FREE-1', 'created')
+    await ship(sql, 'B4', o37, 'rapidshyp', 'RS-NOCANCEL-1', 'created')
+    await ship(sql, 'B5', o37, 'shipway', 'SW-CANCEL-OK-1', 'created')
+    await ship(sql, 'B6', o37, 'shipway', 'SW-NOCANCEL-1', 'created')
+    await sql`insert into inbound_shipment (id, store_id, number, status, carrier, tracking_number, created_at, updated_at) values (${k('I7')}, ${storeId}, 9857, 'in_transit', 'delhivery', 'DLV-TRANSIT-IN7', ${past}, ${past})`
+  })
+  await fresh()
+  await courierWrite('Shiprocket: delivered', 'orders.refreshTracking', { shipmentId: k('A1') })
+  await courierWrite('Shiprocket: RTO (task written)', 'orders.refreshTracking', { shipmentId: k('A2') })
+  await courierWrite('RapidShyp: in transit', 'orders.refreshTracking', { shipmentId: k('A3') })
+  await courierWrite('RapidShyp: delivered', 'orders.refreshTracking', { shipmentId: k('A4') })
+  await courierWrite('Shipway: in transit', 'orders.refreshTracking', { shipmentId: k('A5') })
+  await courierWrite('Shipway: delivered', 'orders.refreshTracking', { shipmentId: k('A6') })
+  await courierWrite('Shipway: courier down', 'orders.refreshTracking', { shipmentId: k('A7') })
+  await courierWrite('Shiprocket: cancel', 'orders.cancelShipment', { shipmentId: k('B1') })
+  await courierWrite('Shiprocket: cancel refused', 'orders.cancelShipment', { shipmentId: k('B2') })
+  await courierWrite('RapidShyp: cancel (already free)', 'orders.cancelShipment', { shipmentId: k('B3') })
+  await courierWrite('RapidShyp: cancel refused', 'orders.cancelShipment', { shipmentId: k('B4') })
+  await courierWrite('Shipway: cancel', 'orders.cancelShipment', { shipmentId: k('B5') })
+  await courierWrite('Shipway: cancel refused', 'orders.cancelShipment', { shipmentId: k('B6') })
+  await courierWrite('Shiprocket: send back (RTO)', 'orders.sendBackShipment', { shipmentId: k('A1') })
+  await courierWrite('inboundShipments.track: with more couriers connected', 'inboundShipments.track', { id: k('I7') })
+  await setShipping({ enabled: ['delhivery', 'fake'], inactive: ['fake', 'delhivery'], providers: { delhivery: dlv } })
+  await fresh()
+  await courierWrite('createShipment: courier switched off', 'orders.createShipment', { orderId: o37.id, providerId: 'fake' })
+  await courierWrite('createShipment: no courier on', 'orders.createShipment', { orderId: o37.id })
+  await courierWrite('arrangePickup: courier switched off', 'returns.arrangePickup', { id: k('R3'), pickup: { method: 'courier', providerId: 'fake' } })
+  await both(async (sql) => {
+    await sql`update store set apps = ${appsBefore === null ? null : sql.json(appsBefore as never)}, shipping = ${shippingBefore === null ? null : sql.json(shippingBefore as never)} where id = ${storeId}`
   })
   await fresh()
 }

@@ -8,7 +8,9 @@
 //! services/shipments-operations.service.ts (`actOnNdr`), services/shipments-provider.service.ts
 //! (`courierToRpc`, `requireProviderById`).
 //!
-//! Handed back to TS: a parcel that turns RTO (the RTO task writes the return), a courier lost
+//! A parcel that turns RTO gets its "came back" task here (`recordRtoForShipment`); an order with
+//! sold serial units hands back (`noteRtoUnits`).
+//! Handed back to TS: a courier lost
 //! scan (the claim fields), event times or an expected date in a form other than ISO, and every
 //! courier whose adapter is not ported yet (courier_core::factory).
 
@@ -107,14 +109,11 @@ pub(super) async fn apply_tracking(ctx: &Ctx<'_>, id: Uuid, answer: &Value) -> R
     let had_delivered: bool = before.get(1);
     let b_url: Option<String> = before.get(2);
     let (ndr_status, ndr_reason): (Option<String>, Option<String>) = (before.get(3), before.get(4));
-    let (order_id, _fo): (Uuid, Option<Uuid>) = (before.get(5), before.get(6));
+    let (order_id, fo): (Uuid, Option<Uuid>) = (before.get(5), before.get(6));
     let found = t_status == "delivered" || t_status == "rto";
     let status = if b_status == "lost" && !found { "lost".to_string() } else { t_status.clone() };
     if b_status != "lost" && status == "lost" {
         return Err(back("courier lost scan (claim fields)"));
-    }
-    if b_status != "rto" && status == "rto" {
-        return Err(back("parcel turns RTO (RTO task)"));
     }
     let tracking_url: Option<String> = match tracking.get("trackingUrl") {
         Some(Value::String(u)) => Some(u.clone()),
@@ -143,17 +142,18 @@ pub(super) async fn apply_tracking(ctx: &Ctx<'_>, id: Uuid, answer: &Value) -> R
     let became_delivered = b_status != "delivered" && t_status == "delivered";
     let became_ofd = b_status != "out_for_delivery" && status == "out_for_delivery";
     if b_status != status {
-        let mut carried: Vec<Uuid> = vec![order_id];
-        for s in query_c(ctx, r#"select "order_id" from "shipment_shared_order" where "shipment_shared_order"."shipment_id" = $1"#, &[&id]).await? {
-            carried.push(s.get(0));
-        }
-        for o in carried {
+        let waybill: String = query_opt_c(ctx, r#"select "waybill" from "shipment" where "shipment"."id" = $1"#, &[&id]).await?.map(|r| r.get(0)).unwrap_or_default();
+        let carried = carried_orders(ctx, id, order_id, fo).await?;
+        for (o, o_fo) in carried {
             super::order_recompute::recompute(ctx, o).await?;
             if became_ofd {
                 outbox(ctx, "shipment.out_for_delivery", json!({ "orderId": o.to_string() })).await?;
             }
             if became_delivered {
                 outbox(ctx, "order.delivered", json!({ "orderId": o.to_string() })).await?;
+            }
+            if b_status != "rto" && status == "rto" {
+                record_rto(ctx, id, &waybill, o, o_fo).await?;
             }
         }
     }
@@ -279,16 +279,26 @@ pub async fn orders_refresh_tracking(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 // ---- orders.cancelShipment -----------------------------------------------------------------------
 
-/// `cancelBlock` as the `.catch(courierToRpc)` around it shows it: a 400 with the message.
+/// `ShipmentNotCancellable` through shipping.service's `courierToRpc`: 412 with `{ block }`.
+fn not_cancellable(block: &str, msg: &str) -> Out {
+    Out::Err(RpcError::new("PRECONDITION_FAILED", 412, msg).with_data(json!({ "block": block })))
+}
+
+/// `ShipmentActionRefused` through shipping.service's `courierToRpc`: 412 with the message.
+fn action_refused(msg: impl Into<String>) -> Out {
+    Out::Err(RpcError::new("PRECONDITION_FAILED", 412, msg))
+}
+
+/// `cancelBlock` as `ShipmentNotCancellable`.
 fn cancel_block(status: &str, courier_cancels: bool) -> Option<Out> {
-    let msg = match status {
-        "cancelled" => "This shipment is already cancelled.",
-        "delivered" | "rto" => "This parcel was delivered or returned, so there is nothing to cancel.",
-        "picked_up" | "in_transit" | "out_for_delivery" => "The courier has already collected this parcel, so it can no longer be cancelled.",
-        _ if !courier_cancels => "This courier does not take cancellations here. Cancel it on the courier’s own site.",
+    let (block, msg) = match status {
+        "cancelled" => ("cancelled", "This shipment is already cancelled."),
+        "delivered" | "rto" => ("settled", "This parcel was delivered or returned, so there is nothing to cancel."),
+        "picked_up" | "in_transit" | "out_for_delivery" => ("picked_up", "The courier has already collected this parcel, so it can no longer be cancelled."),
+        _ if !courier_cancels => ("not_supported", "This courier does not take cancellations here. Cancel it on the courier’s own site."),
         _ => return None,
     };
-    Some(cc::refusal(msg))
+    Some(not_cancellable(block, msg))
 }
 
 /// `orders.cancelShipment` (`cancelStoreShipment` → core `cancelShipment`): cancelled with the
@@ -327,7 +337,7 @@ pub async fn orders_cancel_shipment(ctx: &Ctx<'_>, i: In) -> R<V> {
 const MOVING: &[&str] = &["picked_up", "in_transit", "out_for_delivery"];
 
 /// `pg_advisory_xact_lock` on `courier_request:<store>:<key>` (`lockCourierRequest`).
-async fn lock_courier(ctx: &Ctx<'_>, key: &str) -> R<()> {
+pub(super) async fn lock_courier(ctx: &Ctx<'_>, key: &str) -> R<()> {
     let k = format!("courier_request:{}:{key}", ctx.scope.member.store_id);
     exec_c(ctx, "select pg_advisory_xact_lock(hashtextextended($1, 0))", &[&k]).await?;
     Ok(())
@@ -340,22 +350,121 @@ async fn send_back(ctx: &Ctx<'_>, id: Uuid) -> R<V> {
     let courier = provider_for(ctx, &seen.provider).await?;
     let (_, caps) = cc::capabilities(ctx, &seen.provider).await?;
     lock_courier(ctx, &format!("parcel:{id}")).await?;
-    let row = ship(ctx, id).await?.ok_or_else(|| cc::refusal("shipment not found"))?;
+    // A plain `Error('shipment not found')` is not mapped by courierToRpc: TS answers it.
+    let row = ship(ctx, id).await?.ok_or_else(|| back("send back: shipment gone (plain Error)"))?;
     if row.status == "rto" && MOVING.contains(&seen.status.as_str()) {
         return Ok(super::kit_writes_orders1::shipment_row(ctx, id).await?);
     }
     if !MOVING.contains(&row.status.as_str()) {
-        return Err(cc::refusal("Only a parcel the courier has collected can be sent back. Cancel it instead."));
+        return Err(action_refused("Only a parcel the courier has collected can be sent back. Cancel it instead."));
     }
     if !caps.iter().any(|c| c == "cancel") {
-        return Err(cc::refusal("This courier does not take cancellations here. Cancel it on the courier’s own site."));
+        return Err(not_cancellable("not_supported", "This courier does not take cancellations here. Cancel it on the courier’s own site."));
     }
     if !caps.iter().any(|c| c == "rto_after_pickup") {
         let l = courier.label();
-        return Err(cc::refusal(format!("{l} takes no return (RTO) request from here. Ask {l} for an RTO in their panel.")));
+        return Err(action_refused(format!("{l} takes no return (RTO) request from here. Ask {l} for an RTO in their panel.")));
     }
-    let _ = row.ndr_status;
-    Err(back("send back: the parcel turns RTO (RTO task)"))
+    let (by, cref) = cancel_ref(&row);
+    courier.cancel(&by, Some(&cref)).await.map_err(cc::to_rpc)?;
+    let ndr_taken = row.ndr_status.as_deref() == Some("pending");
+    exec_c(
+        ctx,
+        r#"update "shipment" set "status" = 'rto', "ndr_status" = case when $1 then 'action_taken' else "shipment"."ndr_status" end, "updated_at" = $2 where "shipment"."id" = $3"#,
+        &[&ndr_taken, &now(), &id],
+    )
+    .await?;
+    // `updated ?? row` is what TS answers: read before the RTO task stamps `rto_delivered_at`.
+    let moved = super::kit_writes_orders1::shipment_row(ctx, id).await?;
+    let fo: Option<Uuid> = query_opt_c(ctx, r#"select "fulfillment_order_id" from "shipment" where "shipment"."id" = $1"#, &[&id]).await?.and_then(|r| r.get(0));
+    for (o, o_fo) in carried_orders(ctx, id, row.order_id, fo).await? {
+        super::order_recompute::recompute(ctx, o).await?;
+        record_rto(ctx, id, &row.waybill, o, o_fo).await?;
+    }
+    let author = ctx.session.email.clone();
+    super::kit_writes_orders3::order_note(ctx, row.order_id, &format!("Asked {} to send AWB {} back. It is in Returned (RTO).", courier.label(), row.waybill), Some(author.as_str())).await?;
+    Ok(moved)
+}
+
+/// The parcel's own order, then the orders riding in it (`sharedOrdersOf`).
+async fn carried_orders(ctx: &Ctx<'_>, id: Uuid, order: Uuid, fo: Option<Uuid>) -> R<Vec<(Uuid, Option<Uuid>)>> {
+    let mut out = vec![(order, fo)];
+    for s in query_c(ctx, r#"select "order_id", "fulfillment_order_id" from "shipment_shared_order" where "shipment_shared_order"."shipment_id" = $1"#, &[&id]).await? {
+        out.push((s.get(0), s.get(1)));
+    }
+    Ok(out)
+}
+
+/// `recordRtoForShipment`: the "came back" task for one carried order (once per parcel and
+/// order), its lines, the timeline line and the `order.rto` outbox row. Hands back when the order
+/// has sold serial units (`noteRtoUnits` marks them returned).
+pub(super) async fn record_rto(ctx: &Ctx<'_>, shipment: Uuid, waybill: &str, order: Uuid, fo: Option<Uuid>) -> R<()> {
+    let store = ctx.scope.member.store_id;
+    let existing = query_opt_c(
+        ctx,
+        r#"select "id" from "return_request" where ("return_request"."shipment_id" = $1 and "return_request"."order_id" = $2 and "return_request"."kind" = 'rto')"#,
+        &[&shipment, &order],
+    )
+    .await?;
+    if existing.is_some() {
+        return Ok(());
+    }
+    let sold = query_opt_c(ctx, r#"select 1 from "serial_unit" where ("serial_unit"."store_id" = $1 and "serial_unit"."order_id" = $2 and "serial_unit"."status" = 'sold') limit 1"#, &[&store, &order]).await?;
+    if sold.is_some() {
+        return Err(back("RTO: the order has sold serial units (noteRtoUnits)"));
+    }
+    let at = now();
+    exec_c(ctx, r#"update "shipment" set "rto_delivered_at" = $1 where ("shipment"."id" = $2 and "shipment"."rto_delivered_at" is null)"#, &[&at, &shipment]).await?;
+    // `parcelUnits`.
+    let mut units: Vec<(Uuid, i32)> = Vec::new();
+    if let Some(p) = fo {
+        let rows = query_c(
+            ctx,
+            r#"select "fulfillment_order_line"."order_line_id", "fulfillment_order_line"."fulfilled_quantity", "fulfillment_order_line"."quantity" from "fulfillment_order_line" inner join "order_line" on "order_line"."id" = "fulfillment_order_line"."order_line_id" where ("fulfillment_order_line"."fulfillment_order_id" = $1 and "order_line"."gift_card" = false)"#,
+            &[&p],
+        )
+        .await?;
+        if !rows.is_empty() {
+            let packed = rows.iter().any(|r| r.get::<_, i32>(1) > 0);
+            units = rows.iter().map(|r| (r.get(0), if packed { r.get(1) } else { r.get(2) })).collect();
+        }
+    }
+    if units.is_empty() {
+        units = query_c(ctx, r#"select "id", "fulfilled_quantity" from "order_line" where ("order_line"."order_id" = $1 and "order_line"."gift_card" = false)"#, &[&order])
+            .await?
+            .iter()
+            .map(|r| (r.get(0), r.get(1)))
+            .collect();
+    }
+    let shipped: Vec<(Uuid, i32)> = units.into_iter().filter(|u| u.1 > 0).collect();
+    // `nextReturnNumber`.
+    let key = format!("return_number:{store}");
+    exec_c(ctx, "select pg_advisory_xact_lock(hashtextextended($1, 0))", &[&key]).await?;
+    let number: i32 = query_opt_c(ctx, r#"select coalesce(max("number"), 0)::int from "return_request" where "return_request"."store_id" = $1"#, &[&store]).await?.map(|r| r.get(0)).unwrap_or(0) + 1;
+    let task = query_opt_c(
+        ctx,
+        &format!(
+            // rust-api-ok: NEW_ID_SQL is a fixed fragment
+            r#"insert into "return_request" ("id", "store_id", "order_id", "number", "kind", "status", "shipment_id", "restock", "requested_by", "requested_at", "received_at") values ({}, $1, $2, $3, 'rto', 'received', $4, false, 'system', $5, $5) on conflict do nothing returning "id""#,
+            super::writes::NEW_ID_SQL
+        ),
+        &[&store, &order, &number, &shipment, &at],
+    )
+    .await?;
+    let Some(task) = task else { return Ok(()) };
+    let task: Uuid = task.get(0);
+    for (line, q) in &shipped {
+        exec_c(
+            ctx,
+            // rust-api-ok: NEW_ID_SQL is a fixed fragment
+            &format!(r#"insert into "return_request_line" ("id", "store_id", "return_request_id", "order_line_id", "quantity") values ({}, $1, $2, $3, $4)"#, super::writes::NEW_ID_SQL),
+            &[&store, &task, line, q],
+        )
+        .await?;
+    }
+    super::kit_writes_orders3::order_note(ctx, order, &format!("Parcel {waybill} came back to you (RTO). Task R-{number}: restock the items, then refund or re-ship."), None).await?;
+    outbox(ctx, "order.rto", json!({ "orderId": order.to_string(), "returnId": task.to_string() })).await?;
+    Ok(())
 }
 
 /// `orders.sendBackShipment`.
