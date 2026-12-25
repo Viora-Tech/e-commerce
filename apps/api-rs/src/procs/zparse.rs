@@ -52,6 +52,17 @@ pub fn safe_parse(prog: &Value, raw: &Value) -> Result<Option<Value>, String> {
     }
 }
 
+/// A zod regex test. The regex crate has no lookaround, so the patterns that need one are
+/// checked by hand here, each tied to its exact source text.
+fn re_match(re: &str, s: &str) -> Result<bool, ZErr> {
+    // A link: absolute http(s), or a site path that is not protocol-relative (`//host`).
+    if re == r"^(https?:\/\/|\/(?!\/))" {
+        return Ok(s.starts_with("http://") || s.starts_with("https://") || (s.starts_with('/') && !s[1..].starts_with('/')));
+    }
+    let r = regex::Regex::new(re).map_err(|_| ZErr::Unsupported(format!("regex {re}")))?;
+    Ok(r.is_match(s))
+}
+
 /// `safeParse(raw)` with a fallback of `safeParse(fallback)` (TS: `r.success ? r.data : DEFAULT`
 /// where `DEFAULT = Schema.parse(fallback)`).
 pub fn parse_or(prog: &Value, raw: &Value, fallback: &Value) -> Result<Value, String> {
@@ -205,8 +216,7 @@ pub fn parse(node: &Value, input: Option<&Value>) -> Z {
                             }
                         }
                         if let Some(re) = o.get("re").and_then(Value::as_str) {
-                            let r = regex::Regex::new(re).map_err(|_| ZErr::Unsupported(format!("regex {re}")))?;
-                            if !r.is_match(&cur) {
+                            if !re_match(re, &cur)? {
                                 return Err(ZErr::Invalid);
                             }
                         }
@@ -798,8 +808,7 @@ fn eval(e: &Value, root: &Value) -> Result<Value, ZErr> {
             Some("test") => match val(&e["a"], root)? {
                 Some(Value::String(s)) => {
                     let re = e["re"].as_str().unwrap_or("");
-                    let r = regex::Regex::new(re).map_err(|_| ZErr::Unsupported(format!("regex {re}")))?;
-                    b(r.is_match(&s))
+                    b(re_match(re, &s)?)
                 }
                 // RegExp.test stringifies anything else; not copied here.
                 _ => Err(ZErr::Unsupported("regex test on a non-string".into())),
@@ -887,6 +896,12 @@ mod tests {
     }
     #[test]
     fn check_hooks() {
+        let link = r"^(https?:\/\/|\/(?!\/))";
+        assert!(super::re_match(link, "https://a.test/x").unwrap());
+        assert!(super::re_match(link, "/collections/all").unwrap());
+        assert!(super::re_match(link, "/").unwrap());
+        assert!(!super::re_match(link, "//evil.test").unwrap());
+        assert!(!super::re_match(link, "javascript:alert(1)").unwrap());
         assert!(super::check_hook("gstin", &json!("27AAPFU0939F1ZV")).unwrap());
         assert!(!super::check_hook("gstin", &json!("27AAPFU0939F1ZX")).unwrap());
         assert!(super::check_hook("gstin", &json!("")).unwrap());

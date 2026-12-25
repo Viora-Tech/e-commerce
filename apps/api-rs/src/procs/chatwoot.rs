@@ -215,22 +215,38 @@ fn str_of(v: Option<&Value>) -> Option<String> {
 /// `int`: an integer number, or a string `Number()` reads as one. Strings other than plain
 /// digits hand back (JS `Number` reads hex, exponents and blanks).
 fn int_of(v: Option<&Value>) -> R<Option<i64>> {
-    Ok(match v {
+    // TS `int`: `Number(v)` for text, then `Number.isInteger(n) ? n : null`.
+    let whole = |f: f64| -> R<Option<i64>> {
+        if !f.is_finite() || f.fract() != 0.0 {
+            Ok(None)
+        } else if f.abs() < 9.0e15 {
+            Ok(Some(f as i64))
+        } else {
+            Err(hand_back("chatwoot id past 2^53"))
+        }
+    };
+    match v {
         Some(Value::Number(n)) => match n.as_i64() {
-            Some(x) => Some(x),
-            None => n.as_f64().filter(|f| f.fract() == 0.0 && f.abs() < 9.0e15).map(|f| f as i64),
+            Some(x) if x.unsigned_abs() < 9_000_000_000_000_000 => Ok(Some(x)),
+            _ => whole(n.as_f64().unwrap_or(f64::NAN)),
         },
         Some(Value::String(t)) => {
+            // JS `Number(text)`: blank is 0, decimal text (sign, fraction, exponent) is read,
+            // anything else is NaN; only the 0x/0o/0b forms are left to TS.
             let t = super::mo_values::js_trim(t);
-            let digits = t.strip_prefix('-').unwrap_or(t);
-            if !digits.is_empty() && digits.len() < 16 && digits.bytes().all(|b| b.is_ascii_digit()) {
-                t.parse().ok()
+            let lower = t.to_ascii_lowercase();
+            if t.is_empty() {
+                Ok(Some(0))
+            } else if regex::Regex::new(r"^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$").expect("num re").is_match(&lower) {
+                whole(lower.parse::<f64>().unwrap_or(f64::NAN))
+            } else if lower.len() > 2 && ["0x", "0o", "0b"].iter().any(|p| lower.starts_with(p)) {
+                Err(hand_back("chatwoot id in hex, octal or binary text"))
             } else {
-                return Err(hand_back("chatwoot id text Number() reads its own way"));
+                Ok(None)
             }
         }
-        _ => None,
-    })
+        _ => Ok(None),
+    }
 }
 
 fn unwrap_payload(v: Value) -> Value {
@@ -569,5 +585,12 @@ mod tests {
         assert_eq!(account_from_url("https://c.example.test/app/accounts/12/x"), Some("12".into()));
         assert!(is_website_token("abcDEF12_-") && !is_website_token("short"));
         assert_eq!(strip_phone("+91 98765-43210"), "+919876543210");
+        let i = |v: Value| int_of(Some(&v)).ok().flatten();
+        assert_eq!(i(json!("11")), Some(11));
+        assert_eq!(i(json!(" 7 ")), Some(7));
+        assert_eq!(i(json!("x1")), None);
+        assert_eq!(i(json!("1.5")), None);
+        assert_eq!(i(json!("2e1")), Some(20));
+        assert_eq!(i(json!("")), Some(0));
     }
 }

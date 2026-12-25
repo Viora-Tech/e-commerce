@@ -2164,7 +2164,7 @@ fn metric_of(ms: &[(String, V)], k: &str) -> R<(V, f64)> {
 /// `analytics.targets.suggestions` (`suggestTargets`): this month's targets from last month and
 /// the last three: gross and orders 10% up, AOV at the three-month average, conversion as last
 /// month's. A metric with nothing to start from is left out.
-pub async fn s9_target_suggestions(ctx: &Ctx<'_>, _i: In) -> R<V> {
+pub async fn s9_target_suggestions(ctx: &Ctx<'_>, i: In) -> R<V> {
     let today = chrono::Utc::now().with_timezone(&super::home::ist()).date_naive();
     let (start, end) = month_period(today);
     let (last_start, last_end) = month_period(start.pred_opt().expect("day before"));
@@ -2192,12 +2192,15 @@ pub async fn s9_target_suggestions(ctx: &Ctx<'_>, _i: In) -> R<V> {
     add("aov", aov, (js_num(a), a), "threeMonthAverage");
     let conversion = metric_of(&last, "conversion")?;
     add("conversion", conversion.clone(), conversion, "lastMonth");
-    Ok(V::A(out))
+    let out = V::A(out);
+    // Not a read path in the action catalogue, so TS's activity middleware notes it.
+    record_change(ctx, "analytics.targets.suggestions", &i, &out).await;
+    Ok(out)
 }
 
 /// `markets.suggestions` (`suggestedMarketCountries`): the two countries with the most carts in
 /// the last 90 days that no market sells to yet, upper case.
-pub async fn s9_market_suggestions(ctx: &Ctx<'_>, _i: In) -> R<V> {
+pub async fn s9_market_suggestions(ctx: &Ctx<'_>, i: In) -> R<V> {
     let since = chrono::Utc::now() - chrono::Duration::milliseconds(90 * 86_400_000);
     let rows = query_c(
         ctx,
@@ -2205,13 +2208,16 @@ pub async fn s9_market_suggestions(ctx: &Ctx<'_>, _i: In) -> R<V> {
         &[&ctx.scope.member.store_id, &since],
     )
     .await?;
-    Ok(V::A(
+    let out = V::A(
         rows.iter()
             .filter_map(|r| r.get::<_, Option<String>>(0))
             .filter(|c| c.len() == 2 && c.chars().all(|x| x.is_ascii_alphabetic()))
             .map(|c| V::S(c.to_ascii_uppercase()))
             .collect(),
-    ))
+    );
+    // Not a read path in the action catalogue, so TS's activity middleware notes it.
+    record_change(ctx, "markets.suggestions", &i, &out).await;
+    Ok(out)
 }
 
 /// `shipping.packages.delete` (`deletePackage`): every variant in it moves to `moveTo` (the main
@@ -2698,8 +2704,18 @@ pub async fn s9_store_shipping(ctx: &Ctx<'_>, i: In) -> R<V> {
     let row = query_one_c_settings(ctx, r#"select "shipping" from "store" where "store"."id" = $1 for update"#, &[&ctx.scope.member.store_id]).await?;
     let raw = if row.is_null() { None } else { Some(row) };
     let current = super::shipping_settings::parse_shipping_settings(raw.as_ref()).to_value();
-    o.insert("inactive".into(), current.get("inactive").cloned().unwrap_or(Value::Null));
-    o.insert("boxPresets".into(), current.get("boxPresets").cloned().unwrap_or(Value::Null));
+    // TS `{ ...settings, inactive: current.inactive, boxPresets: current.boxPresets }`: an
+    // undefined one is dropped, never stored as null (a null breaks the next read).
+    for k in ["inactive", "boxPresets"] {
+        match current.get(k).filter(|v| !v.is_null()) {
+            Some(v) => {
+                o.insert(k.into(), v.clone());
+            }
+            None => {
+                o.shift_remove(k);
+            }
+        }
+    }
     let reg = sr::registry("shipping", &store_apps(ctx).await?);
     let mut next = prepare_providers(ctx, input, &current, &reg, "courier")?;
     let saved_origin = raw.as_ref().and_then(|b| b.get("policy")).and_then(|p| p.get("originPincode")).is_some_and(Value::is_string);

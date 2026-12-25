@@ -151,7 +151,8 @@ fn human_name(path: &str) -> String {
 }
 
 fn clip(s: Option<&str>, n: usize) -> Option<String> {
-    s.map(|x| String::from_utf16_lossy(&x.encode_utf16().take(n).collect::<Vec<u16>>()))
+    // TS `clip`: blank text is stored as null.
+    s.filter(|x| !x.is_empty()).map(|x| String::from_utf16_lossy(&x.encode_utf16().take(n).collect::<Vec<u16>>()))
 }
 
 fn header(ctx: &Ctx<'_>, k: &str) -> Option<String> {

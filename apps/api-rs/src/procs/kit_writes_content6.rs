@@ -730,8 +730,11 @@ pub async fn marketing_dismiss(ctx: &Ctx<'_>, i: In) -> R<V> {
 }
 
 /// `marketing.automations.mode` (`automationsEngineMode`).
-pub async fn automations_mode(ctx: &Ctx<'_>, _i: In) -> R<V> {
+pub async fn automations_mode(ctx: &Ctx<'_>, i: In) -> R<V> {
     let row = query_opt_c(ctx, r#"select "preferences" ->> 'automationsEngine' from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id]).await?;
     let engine = row.and_then(|r| r.get::<_, Option<String>>(0)).as_deref() == Some("engine");
-    Ok(V::S(if engine { "engine" } else { "legacy" }.into()))
+    let out = V::S(if engine { "engine" } else { "legacy" }.into());
+    // Not a read path in the action catalogue, so TS's activity middleware notes it.
+    record_change(ctx, "marketing.automations.mode", &i, &out).await;
+    Ok(out)
 }
