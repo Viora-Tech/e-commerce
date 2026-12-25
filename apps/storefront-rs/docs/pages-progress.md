@@ -136,7 +136,14 @@ Left inside the box:
   stylesheet under `.wc-rv` (the Tailwind classes written out). Other app block slots (the reviews
   carousel, product offers) and a reviews slot with no widget still hand back (`app-block`).
   Checked by 9 generated cases (`main-product-reviews-cases.json`, Rust `matches_next`) and
-  whole.py: Waimers' product template with the app on (its Judge.me tab).
+  whole.py: Waimers' product template with the app on (its Judge.me tab), 10 review cases equal
+  (`--products --emi-net` 50/50, pages 38/38). The island listens on the document with state per
+  widget (the theme's tabs script can copy the panel) and moves the dialog to `<body>` when it
+  first opens (inside a shut tab a modal would block the page unseen). Browser: chips, Show
+  more, helpful (and its failure), stars, photo upload and removal, send, server errors, thanks
+  and `?write=1` all work on the plain page (the `/reviews/*` answers stubbed in the page).
+  Note for the runner: a seeded primary market (India) makes Rust hand back `market` without
+  Next's market headers; take it out for the run and put it back exactly.
 - Videos (25 Dec, both sides): play in place (their smaller copy), thumbnails show them, the
   lightbox, share pictures and structured data take pictures only; the island maps slides to
   lightbox pictures for zoom and variant reordering. 3 whole.py cases (tagged media rows).

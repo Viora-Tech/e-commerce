@@ -261,7 +261,7 @@ pub fn html(w: &Widget) -> String {
     let mut side = String::from("<div class=\"wc-rv-side\">");
     side.push_str(&summary_html(&w.summary));
     match w.write.as_str() {
-        "open" => side.push_str("<button type=\"button\" class=\"btn btn--secondary wc-rv-wide\" data-rv-write>Write a review</button>"),
+        "open" => side.push_str("<button type=\"button\" class=\"btn btn--secondary wc-rv-wide\" data-rv-compose>Write a review</button>"),
         "signin" => side.push_str(&format!(
             "<a class=\"btn btn--secondary wc-rv-wide\" href=\"{}\" rel=\"nofollow\">Sign in to review</a>",
             esc(&w.sign_in_url)
@@ -299,7 +299,7 @@ pub fn html(w: &Widget) -> String {
         list.push_str("</div>");
     }
     format!(
-        "<style>{CSS}</style><div class=\"wc-rv\" id=\"reviews\" data-rv data-rv-product=\"{}\" data-rv-write=\"{}\">{side}{list}{}</div>",
+        "<style>{CSS}</style><div class=\"wc-rv\" data-rv data-rv-product=\"{}\" data-rv-write=\"{}\">{side}{list}{}</div>",
         esc(&w.product_id),
         w.write,
         if w.write == "open" { form_html(w) } else { String::new() }
