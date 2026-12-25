@@ -496,7 +496,8 @@ Rust cannot copy that and stay a read, so each one stays on TS until its issue i
    same instant), DB the same. `tools/zod.ts`: a named-function `.refine` on an object can now map
    to a `check_hook` (`FN_REFINES`). Not started: `gstInvoices.challans.plan` (needs the whole GST
    document builder, `buildDocument`, plus `replacementView` and `orderSnapshot`).
-2g. Written 25 Dec (kit 14, `kit_batch14.rs` + `gst_document.rs`), build and sweep waiting:
+2g. Done 25 Dec (kit 14, `kit_batch14.rs` + `gst_document.rs`; sweep 181/181, the three newest
+   re-run 58/58, parity DB the same):
    `apiAccess.grants`, `apiAccess.activity`, `apiAccess.activityCsv`, `billing.usage` (shell's
    usage card, now shared), `payments.testMode` (the flag only), `domains.list`, `domains.get`
    (records from the same env names TS reads: DOMAIN_PROVIDER, STOREFRONT_A_RECORD,
