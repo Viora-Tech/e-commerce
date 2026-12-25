@@ -2875,6 +2875,75 @@ extraSections.tier1b = async (who, storeId, people) => {
   await owner`update store set preorder = (${st?.preorder}::text)::jsonb, preferences = (${st?.preferences}::text)::jsonb where id = ${storeId}`
 }
 
+extraSections.tier1c = async (who, storeId, people) => {
+  // collections.preview: unsaved rules over the real catalogue.
+  const cond = (field: string, op: string, value: string) => ({ field, op, value })
+  for (const [label, rules] of [
+    ['no conditions', { match: 'all', conditions: [] }],
+    ['title contains', { match: 'all', conditions: [cond('title', 'contains', ' a ')] }],
+    ['price over', { match: 'all', conditions: [cond('price', 'gt', '1000')] }],
+    ['any of two', { match: 'any', conditions: [cond('vendor', 'eq', 'Wooting'), cond('stock', 'lt', '5')] }],
+    ['tag not', { match: 'all', conditions: [cond('tag', 'neq', 'sale')] }],
+    ['blank value', { match: 'all', conditions: [cond('type', 'eq', '   ')] }],
+    ['weight + variant', { match: 'all', conditions: [cond('weight', 'gt', '100g'), cond('variant_title', 'starts_with', 'B')] }],
+  ] as [string, unknown][]) await compare(`collections.preview ${label}`, 'collections.preview', { rules }, who)
+  await compare('collections.preview bad field (falls back)', 'collections.preview', { rules: { match: 'all', conditions: [cond('color', 'eq', 'x')] } }, who)
+  await compare('collections.preview no match key (falls back)', 'collections.preview', { rules: { conditions: [] } }, who)
+  for (const p of people.slice(1)) await compare(`collections.preview [${p.label}]`, 'collections.preview', { rules: { match: 'all', conditions: [cond('price', 'gt', '1')] } }, p)
+
+  // customers.previewSegment
+  const [prod] = await owner`select v.product_id::text as id from order_line l join variant v on v.id = l.variant_id limit 1`
+  for (const [label, rules] of [
+    ['empty', {}],
+    ['spend', { conditions: [{ field: 'spend', op: 'gte', value: '100000' }] }],
+    ['orders between', { match: 'all', conditions: [{ field: 'orders', op: 'between', value: '1,3' }] }],
+    ['any marketing or state', { match: 'any', conditions: [{ field: 'marketing', op: 'eq', value: 'true' }, { field: 'state', op: 'eq', value: 'DL' }] }],
+    ['extras: city + product', { conditions: [{ field: 'city', op: 'contains', value: 'a' }, { field: 'product', op: 'eq', value: prod?.id ?? '' }] }],
+    ['last order days', { conditions: [{ field: 'last_order_days', op: 'lte', value: '30' }] }],
+    ['nobody', { conditions: [{ field: 'orders', op: 'gte', value: '100000' }] }],
+  ] as [string, unknown][]) await compare(`customers.previewSegment ${label}`, 'customers.previewSegment', { rules }, who)
+  await compare('customers.previewSegment bad op (falls back)', 'customers.previewSegment', { rules: { conditions: [{ field: 'spend', op: 'gt', value: '1' }] } }, who)
+  for (const p of people.slice(1)) await compare(`customers.previewSegment [${p.label}]`, 'customers.previewSegment', { rules: {} }, p)
+
+  // customers.previewMerge
+  const cs = await owner`select id::text from customer where merged_into_id is null and anonymised_at is null order by created_at limit 3`
+  const [gone] = await owner`select id::text from customer where merged_into_id is not null or anonymised_at is not null limit 1`
+  const a = cs[0]?.id as string
+  const b = cs[1]?.id as string
+  await compare('customers.previewMerge two customers', 'customers.previewMerge', { keepId: a, mergeId: b }, who)
+  await compare('customers.previewMerge other way', 'customers.previewMerge', { keepId: b, mergeId: cs[2]?.id }, who)
+  await compare('customers.previewMerge same (hands back)', 'customers.previewMerge', { keepId: a, mergeId: a }, who)
+  await compare('customers.previewMerge unknown (hands back)', 'customers.previewMerge', { keepId: a, mergeId: '00000000-0000-4000-8000-000000000000' }, who)
+  await compare('customers.previewMerge upper-case id (hands back)', 'customers.previewMerge', { keepId: a, mergeId: b.toUpperCase() }, who)
+  if (gone) await compare('customers.previewMerge erased (hands back)', 'customers.previewMerge', { keepId: a, mergeId: gone.id }, who)
+  await compare('customers.previewMerge bad id (falls back)', 'customers.previewMerge', { keepId: 'x', mergeId: b }, who)
+  for (const p of people.slice(1)) await compare(`customers.previewMerge [${p.label}]`, 'customers.previewMerge', { keepId: a, mergeId: b }, p)
+
+  // store.setupChecklist over stored settings.
+  const [st] = await owner`select payments::text as p, notifications::text as n, gstin, contact_email from store where id = ${storeId}`
+  cleanup.push(() => owner`update store set payments = (${st?.p}::text)::jsonb, notifications = (${st?.n}::text)::jsonb, gstin = ${st?.gstin}, contact_email = ${st?.contact_email} where id = ${storeId}`)
+  await compare('store.setupChecklist as stored', 'store.setupChecklist', undefined, who)
+  for (const after of ['store', 'payments', 'policies', 'notifications']) await compare(`store.setupChecklist after ${after}`, 'store.setupChecklist', { after }, who)
+  await compare('store.setupChecklist bad after (falls back)', 'store.setupChecklist', { after: 'x' }, who)
+  for (const [label, payments, notifications] of [
+    ['no payments blob', null, { enabled: ['ses'] }],
+    ['cod default', { enabled: ['cod'], providers: {}, adjustments: {}, expireUnpaidAfterMinutes: 30, manualCancelAfterHours: 0, duplicateCheckoutHours: 24, unpaidCheckoutsPerHour: 5 }, null],
+    ['cod skipped', { enabled: ['cod'], setupSkippedAt: '2026-12-01T00:00:00Z' }, {}],
+    ['cod changed', { enabled: ['cod', 'manual'] }, { enabled: ['whatsapp'] }],
+    ['razorpay blank keys', { enabled: ['razorpay'], providers: { razorpay: { keyId: '  ' } } }, null],
+    ['razorpay keys', { enabled: ['razorpay'], providers: { razorpay: { keyId: 'rzp_x' } } }, null],
+    ['bad blob', 'x', 5],
+  ] as [string, unknown, unknown][]) {
+    const j = (v: unknown) => (v === null ? null : JSON.stringify(v))
+    await owner`update store set payments = (${j(payments)}::text)::jsonb, notifications = (${j(notifications)}::text)::jsonb where id = ${storeId}`
+    await compare(`store.setupChecklist ${label}`, 'store.setupChecklist', undefined, who)
+  }
+  await owner`update store set gstin = '  ', contact_email = null where id = ${storeId}`
+  await compare('store.setupChecklist blank GSTIN, no email', 'store.setupChecklist', undefined, who)
+  for (const p of people.slice(1)) await compare(`store.setupChecklist [${p.label}]`, 'store.setupChecklist', undefined, p)
+  await owner`update store set payments = (${st?.p}::text)::jsonb, notifications = (${st?.n}::text)::jsonb, gstin = ${st?.gstin}, contact_email = ${st?.contact_email} where id = ${storeId}`
+}
+
 try {
   await main()
 } finally {

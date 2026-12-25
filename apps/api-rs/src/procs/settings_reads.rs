@@ -99,7 +99,7 @@ fn present(ctx: &Ctx<'_>, mut s: J, reg: &[&Value]) -> R<J> {
 }
 
 /// `parseNotificationSettings` (a failing blob reads as the defaults, which equal `parse({})`).
-fn parse_notifications(raw: Option<&Value>) -> J {
+pub(super) fn parse_notifications(raw: Option<&Value>) -> J {
     let z = Z::obj(vec![
         ("enabled", Z::arr(Z::str(1, usize::MAX), 0, usize::MAX).def(|| J::Arr(vec![]))),
         (

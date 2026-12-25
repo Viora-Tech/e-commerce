@@ -249,6 +249,138 @@ async fn extras(ctx: &Ctx<'_>, now: DateTime<Utc>) -> R<HashMap<uuid::Uuid, Extr
     Ok(out)
 }
 
+/// The rule facts of [`CUSTOMERS`] rows (the first 8 columns).
+fn build(rows: &[tokio_postgres::Row], x: Option<&HashMap<uuid::Uuid, Extra>>) -> R<Vec<Customer>> {
+    let mut customers = Vec::with_capacity(rows.len());
+    for r in rows {
+        let id: uuid::Uuid = r.get(0);
+        let tags: Vec<Option<String>> = r.get(2);
+        let tags = tags.into_iter().collect::<Option<Vec<String>>>().ok_or_else(|| Out::Fallback("null tag".into()))?;
+        customers.push(Customer {
+            state: r.get(1),
+            tags,
+            marketing: r.get(3),
+            gstin: r.get(4),
+            orders: r.get::<_, i32>(5) as i64,
+            spent: r.get::<_, i32>(6) as i64,
+            last: r.get(7),
+            x: x.and_then(|m| m.get(&id).cloned()),
+        });
+    }
+    Ok(customers)
+}
+
+fn passes(c: &Customer, any: bool, conds: &[Cond], now_ms: i64) -> bool {
+    if conds.is_empty() {
+        true
+    } else if any {
+        conds.iter().any(|k| matches(c, k, now_ms))
+    } else {
+        conds.iter().all(|k| matches(c, k, now_ms))
+    }
+}
+
+/// [`CUSTOMERS`] plus the rest of the list row (`listAllCustomers`' SELECTION): name, email,
+/// phone, city, created at and the last order as text (a raw subquery, a string in TS).
+const CUSTOMERS_FULL: &str = r#"select "id", ("default_address" ->> 'stateCode'), "tags", "accepts_marketing", (coalesce(btrim("gstin"), '') <> ''), (
+  select count(*)::int from "order" o
+  where o.customer_id = c.id and o.status <> 'draft' and not o.is_test), (select coalesce(sum(greatest(0,
+  (case
+    when o.payment_status in ('paid', 'partially_refunded', 'refunded', 'refund_needed') then o.total_paise
+    when o.payment_status in ('partially_paid', 'authorized') then (
+      select coalesce(sum(p.amount_paise), 0) from "payment" p
+      where p.order_id = o.id and p.status = 'captured')
+    else 0 end)
+  - coalesce(o.carried_over_paise, 0)
+  - coalesce((o.import_meta ->> 'refundedPaise')::int, 0)
+  - (select coalesce(sum(r.amount_paise), 0) from "refund" r
+     where r.order_id = o.id and r.status in ('processed', 'manual')))), 0)::int from "order" o
+    where o.customer_id = c.id and o.status <> 'draft' and not o.is_test), (
+  select max(o.placed_at) from "order" o
+  where o.customer_id = c.id and o.status <> 'draft' and not o.is_test), "name", "email", "phone", ("default_address" ->> 'city'), "created_at", (
+  select max(o.placed_at) from "order" o
+  where o.customer_id = c.id and o.status <> 'draft' and not o.is_test)::text from "customer" "c" where "c"."merged_into_id" is null order by "c"."created_at" desc limit 50001"#;
+
+const SEG_FIELDS: &[&str] = &["spend", "orders", "state", "tag", "last_order_days", "marketing", "business", "aov", "city", "customer_days", "first_order_days", "product", "cod_orders", "rto_orders", "abandoned_cart"];
+const SEG_OPS: &[&str] = &["gte", "lte", "eq", "neq", "contains", "between"];
+
+/// `RulesSchema` (customers router) read like Zod: match defaults to all, conditions to [],
+/// values trimmed to at most 100 UTF-16 units. None = refused.
+fn rules_input(v: Option<&Value>) -> Option<(bool, Vec<Cond>)> {
+    let o = v?.as_object()?;
+    let any = match o.get("match") {
+        None => false,
+        Some(Value::String(m)) if m == "all" => false,
+        Some(Value::String(m)) if m == "any" => true,
+        _ => return None,
+    };
+    let list = match o.get("conditions") {
+        None => return Some((any, vec![])),
+        Some(Value::Array(a)) if a.len() <= 20 => a,
+        _ => return None,
+    };
+    let mut conds = Vec::with_capacity(list.len());
+    for c in list {
+        let c = c.as_object()?;
+        let field = c.get("field")?.as_str().filter(|f| SEG_FIELDS.contains(f))?;
+        let op = c.get("op")?.as_str().filter(|f| SEG_OPS.contains(f))?;
+        let value = js_trim(c.get("value")?.as_str()?);
+        if value.encode_utf16().count() > 100 {
+            return None;
+        }
+        conds.push(Cond { field: field.into(), op: op.into(), value: value.into() });
+    }
+    Some((any, conds))
+}
+
+/// `customers.previewSegment`: how many customers the unsaved rules match and the first five
+/// (newest first) in the customer list's row shape.
+pub async fn preview(ctx: &Ctx<'_>, i: super::In) -> R<V> {
+    i.object(false)?;
+    let (any, conds) = rules_input(i.raw().get("rules")).ok_or_else(|| super::bad_input("rules"))?;
+    if ctx.keys.current.is_none() {
+        return Err(super::bad_input("no SETTINGS_SECRET"));
+    }
+    let now = Utc::now();
+    // rust-api-ok: every customer, as listAllCustomers reads them (capped, past it TS answers)
+    let rows = query_c(ctx, CUSTOMERS_FULL, &[]).await?;
+    if rows.len() > MAX_CUSTOMERS {
+        return Err(Out::Fallback("more than 50000 customers".into()));
+    }
+    // listAllCustomers opens every phone; one it cannot read makes TS fail, so hand it back.
+    let mut phones = Vec::with_capacity(rows.len());
+    for r in &rows {
+        phones.push(crate::crypto::decrypt_phone(r.get(10), ctx.keys).map_err(super::bad_input)?);
+    }
+    let x = if conds.iter().any(|c| EXTRA_FIELDS.contains(&c.field.as_str())) { Some(extras(ctx, now).await?) } else { None };
+    let customers = build(&rows, x.as_ref())?;
+    let now_ms = now.timestamp_millis();
+    let hits: Vec<usize> = customers.iter().enumerate().filter(|(_, c)| passes(c, any, &conds, now_ms)).map(|(n, _)| n).collect();
+    let sample = hits
+        .iter()
+        .take(5)
+        .map(|&n| {
+            let r = &rows[n];
+            V::obj()
+                .set("id", cell(r, 0))
+                .set("name", cell(r, 8))
+                .set("email", cell(r, 9))
+                .set("phone", phones[n].clone().map(V::S).unwrap_or(V::Null))
+                .set("city", cell(r, 11))
+                .set("stateCode", cell(r, 1))
+                .set("tags", cell(r, 2))
+                .set("acceptsMarketing", cell(r, 3))
+                .set("hasGstin", cell(r, 4))
+                .set("orderCount", cell(r, 5))
+                .set("spentPaise", cell(r, 6))
+                .set("lastOrderAt", cell(r, 13))
+                .set("createdAt", cell(r, 12))
+                .build()
+        })
+        .collect();
+    Ok(V::obj().set("total", hits.len() as i64).set("sample", V::A(sample)).build())
+}
+
 /// `customers.segments`.
 pub async fn segments(ctx: &Ctx<'_>) -> R<V> {
     let now = Utc::now();
@@ -270,37 +402,11 @@ pub async fn segments(ctx: &Ctx<'_>) -> R<V> {
     }
     let need_extras = rules.iter().any(|(_, cs)| cs.iter().any(|c| EXTRA_FIELDS.contains(&c.field.as_str())));
     let x = if need_extras { Some(extras(ctx, now).await?) } else { None };
-    let mut customers = Vec::with_capacity(rows.len());
-    for r in &rows {
-        let id: uuid::Uuid = r.get(0);
-        let tags: Vec<Option<String>> = r.get(2);
-        let tags = tags.into_iter().collect::<Option<Vec<String>>>().ok_or_else(|| Out::Fallback("null tag".into()))?;
-        customers.push(Customer {
-            state: r.get(1),
-            tags,
-            marketing: r.get(3),
-            gstin: r.get(4),
-            orders: r.get::<_, i32>(5) as i64,
-            spent: r.get::<_, i32>(6) as i64,
-            last: r.get(7),
-            x: x.as_ref().and_then(|m| m.get(&id).cloned()),
-        });
-    }
+    let customers = build(&rows, x.as_ref())?;
     let now_ms = now.timestamp_millis();
     let mut out = vec![];
     for (s, (any, conds)) in segs.iter().zip(&rules) {
-        let count = customers
-            .iter()
-            .filter(|c| {
-                if conds.is_empty() {
-                    true
-                } else if *any {
-                    conds.iter().any(|k| matches(c, k, now_ms))
-                } else {
-                    conds.iter().all(|k| matches(c, k, now_ms))
-                }
-            })
-            .count();
+        let count = customers.iter().filter(|c| passes(c, *any, conds, now_ms)).count();
         const K: [&str; 6] = ["id", "storeId", "name", "rules", "createdAt", "updatedAt"];
         let mut f: Vec<(String, V)> = K.iter().enumerate().map(|(n, k)| (k.to_string(), cell(s, n))).collect();
         f.push(("customerCount".into(), V::I(count as i64)));

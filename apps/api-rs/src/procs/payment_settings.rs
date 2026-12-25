@@ -148,6 +148,31 @@ pub fn parse_payment_settings(raw: Option<&Value>) -> J {
     })
 }
 
+/// settings-home `paymentsChosen`: a gateway switched on with something saved for it, or COD /
+/// manual on with settings (the "skip for now" stamp aside) that differ from the defaults.
+pub fn payments_chosen(raw: Option<&Value>) -> bool {
+    let Some(raw) = raw.filter(|v| !v.is_null()) else { return false };
+    let s = parse_payment_settings(Some(raw));
+    let on = strings(s.get("enabled"));
+    let filled = |j: &J| j.as_str().is_some_and(|v| !v.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}').is_empty());
+    let gateway = on.iter().any(|id| {
+        ["razorpay", "cashfree"].contains(&id.as_str())
+            && match s.get("providers").and_then(|p| p.get(id)) {
+                Some(J::Obj(cfg)) => cfg.iter().any(|(_, v)| filled(v)),
+                _ => false,
+            }
+    });
+    if gateway {
+        return true;
+    }
+    let offline = on.iter().any(|id| id == "cod" || id == "manual");
+    let without_skip = |j: J| match j {
+        J::Obj(o) => J::Obj(o.into_iter().filter(|(k, _)| k != "setupSkippedAt").collect()),
+        x => x,
+    };
+    offline && without_skip(s) != without_skip(parse_payment_settings(None))
+}
+
 fn strings(j: Option<&J>) -> Vec<String> {
     match j {
         Some(J::Arr(a)) => a.iter().filter_map(|x| x.as_str().map(String::from)).collect(),

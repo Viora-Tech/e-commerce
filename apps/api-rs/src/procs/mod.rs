@@ -43,6 +43,7 @@ mod settings_reads;
 mod shipment_reads;
 mod store_prefs;
 mod ready_to_ship;
+mod merge_preview;
 
 use crate::rpc::{Out, RpcError, V};
 use crate::Ctx;
@@ -159,6 +160,10 @@ pub const PORTED: &[(&str, Spec)] = &[
     ("shipments.listNdr", read("orders.read")),
     ("shipments.resolveOrderNumbers", read("orders.read")),
     ("customers.export", read("customers.read")),
+    ("collections.preview", read("products.read")),
+    ("customers.previewSegment", read("customers.read")),
+    ("customers.previewMerge", read("customers.read")),
+    ("store.setupChecklist", read("settings.read")),
     ("store.getPreorder", read("settings.read")),
     ("store.getPreferences", read("online_store.read")),
     ("shipments.readyToShip", read("orders.read")),
@@ -260,6 +265,10 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
         "shipments.listNdr" => shipment_reads::ndr(ctx, In::new(input)).await,
         "shipments.resolveOrderNumbers" => shipment_reads::resolve_order_numbers(ctx, In::new(input)).await,
         "customers.export" => customers::export(ctx, In::new(input)).await,
+        "collections.preview" => collection_sync::preview(ctx, In::new(input)).await,
+        "customers.previewSegment" => segments::preview(ctx, In::new(input)).await,
+        "customers.previewMerge" => merge_preview::preview(ctx, In::new(input)).await,
+        "store.setupChecklist" => store_reads::setup_checklist(ctx, In::new(input)).await,
         "store.getPreorder" => store_prefs::get_preorder(ctx, In::new(input)).await,
         "store.getPreferences" => store_prefs::get_preferences(ctx, In::new(input)).await,
         "shipments.readyToShip" => ready_to_ship::list(ctx, In::new(input)).await,

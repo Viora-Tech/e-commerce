@@ -276,3 +276,40 @@ mod tests {
         assert_eq!(count(".5"), Some(1.0));
     }
 }
+
+const FIELDS: [&str; 9] = ["title", "type", "vendor", "tag", "price", "compare_at", "stock", "weight", "variant_title"];
+const OPS: [&str; 6] = ["eq", "neq", "contains", "starts_with", "gt", "lt"];
+
+/// `CollectionRulesSchema` read like Zod (value trimmed, max 200 UTF-16 units); None = refused.
+fn rules_input(v: Option<&Value>) -> Option<Rules> {
+    let o = v?.as_object()?;
+    let any = match o.get("match")?.as_str()? {
+        "all" => false,
+        "any" => true,
+        _ => return None,
+    };
+    let list = o.get("conditions")?.as_array()?;
+    if list.len() > 20 {
+        return None;
+    }
+    let mut conds = Vec::with_capacity(list.len());
+    for c in list {
+        let c = c.as_object()?;
+        let field = c.get("field")?.as_str().filter(|f| FIELDS.contains(f))?;
+        let op = c.get("op")?.as_str().filter(|f| OPS.contains(f))?;
+        let value = js_trim(c.get("value")?.as_str()?);
+        if value.encode_utf16().count() > 200 {
+            return None;
+        }
+        conds.push(Cond { field: field.into(), op: op.into(), value: value.into() });
+    }
+    Some(Rules { id: uuid::Uuid::nil(), any, conds })
+}
+
+/// `collections.preview` (`previewRules`): how many active products the unsaved rules match.
+pub async fn preview(ctx: &Ctx<'_>, i: super::In) -> R<crate::rpc::V> {
+    i.object(false)?;
+    let rules = rules_input(i.raw().get("rules")).ok_or_else(|| super::bad_input("rules"))?;
+    let products = rule_products(ctx).await?;
+    Ok(crate::rpc::V::I(products.iter().filter(|p| belongs(p, &rules)).count() as i64))
+}
