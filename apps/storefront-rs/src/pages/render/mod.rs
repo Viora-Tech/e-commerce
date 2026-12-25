@@ -827,13 +827,22 @@ async fn render_in(
     }
     let theme_banner = groups[2].items.iter().any(|i| i.pointer("/props/sectionType").and_then(Json::as_str) == Some("cookie-banner"));
 
-    let listing: Option<Query> = kind.listed().then(|| listing_query(req.query));
     // `/collections/all/` is the same page as `/collections/all` to the theme (Next's `request.path` has no slash).
     let path = req.path.strip_suffix('/').filter(|p| !p.is_empty()).unwrap_or(req.path);
+    // A 404 keeps the listing of the path it stands in for (Next reads `x-listing` by path), so a
+    // collection page past its end lists nothing rather than its first products.
+    let path_kind = match kind {
+        Kind::NotFound => kind_of(path).filter(|k| *k != Kind::NotFound),
+        _ => Some(kind.clone()),
+    };
+    let listing: Option<Query> = path_kind.as_ref().is_some_and(|k| k.listed()).then(|| listing_query(req.query));
+    // Next names the Liquid template from the path (`liquidTemplateFor`), so a missing article's
+    // 404 still renders as `article` (with its blog, when that exists).
+    let liquid_template = path_kind.as_ref().map_or("404", |k| k.liquid_template());
     let theme_id_s = theme_id.to_string();
     let payment: Vec<String> = PAYMENT_TYPES.iter().map(|s| s.to_string()).collect();
     let about = PageAbout {
-        template: kind.liquid_template(),
+        template: liquid_template,
         path,
         host,
         origin: req.origin,
@@ -859,7 +868,7 @@ async fn render_in(
         cache.fill(tx).await?;
     }
     let drop_globals = resource_globals(
-        &PageResource { template: kind.liquid_template(), path, listing: listing.as_ref() },
+        &PageResource { template: liquid_template, path, listing: listing.as_ref() },
         cache.clone() as Arc<dyn LazyData>,
         cache.collection_list.clone(),
         &fill,

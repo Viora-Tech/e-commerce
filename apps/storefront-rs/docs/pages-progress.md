@@ -223,8 +223,10 @@ Sweep of every page of the local Waimers copy (Next with `STOREFRONT_PLAIN_MORE=
 | Products (72) | drawn | drawn |
 | `/pages/*` | drawn | drawn |
 | `/collections/<handle>` (7 + all) | `app-embed`, then MainCollection | plain on both sides, equal |
-| `/collections`, `/search`, `/cart` | `app-embed` / Next's own pages | still React |
-| Articles, 404 | Next's own pages | still React |
+| `/collections` | own index page | plain on both sides, equal |
+| Articles (`/blogs/<blog>/<post>`) | MainArticle | plain on both sides, equal (rich text, share links, older/newer) |
+| 404 (any missing page) | MainNotFound | plain on both sides, equal, status 404; both write the same broken-link counts |
+| `/search`, `/cart` | Next's own pages | still React (search sends analytics events; cart is per shopper) |
 | Policies | not published locally | - |
 
 Our own sections now drawn plain (`render/own/`, Next `lib/plain-html/own/`): ImageBanner
@@ -249,9 +251,23 @@ Collection page (25 Dec, both sides, byte-equal on 21 URLs: every handle, pages,
   a theme with no card snippet (`own:MainCollection`).
 - CSS: blocks rules plus the Tailwind utilities the writer names, compiled with the storefront's
   Tailwind by `tools/page_parity/gen_own_sections.ts`.
-- Not started: `/collections`, `/search`, `/cart` (Next's own pages, need our ProductCard
-  writer), articles (need the rich text body, share links, neighbours) and 404 (counts broken
-  links, a write).
+- Not started: `/search` and `/cart` (see below).
+
+Articles, `/collections` and 404 (25 Dec, both sides, byte-equal on 23 URLs together with a
+re-check of products, blog and collections):
+- Article: Next `own/article.ts` + `own/richtext.ts`, Rust `own/article.rs` + `own/richtext.rs`
+  (a string copy of the React rich text writer, tested on 15 cases against the TS writer).
+  `?view=` hands back on both.
+- `/collections`: `own/pages.ts` / `own/pages.rs`.
+- 404: drawn with the template named by the path (`liquidTemplateFor`), so a missing article or
+  a collection page past its end keeps its blog/collection global and listing. Broken links:
+  Rust `render/broken_links.rs` buffers and writes every 30 s like `lib/broken-links.ts`;
+  checked with the same requests on both sides (same hits and referrer).
+- The ~7px title offset: measured at 1440 and 390 on product, collection, blog, article and
+  `/collections`: plain and React titles sit at the same place. The gap seen before was the
+  theme's heading-rise animation still moving; no CSS change.
+- Not ported: `/search` (React sends the search beacon and pixel event; plain would drop them)
+  and `/cart` (per-shopper client page). Waimers needs no own ProductCard writer (theme cards).
 
 ## Left, in order
 
@@ -262,6 +278,6 @@ Collection page (25 Dec, both sides, byte-equal on 21 URLs: every handle, pages,
 4. Reviews carousel in a theme app block slot (`app-block` skip; about 2 days per side).
 5. `/collections` index, search results, wishlist, `/cart` without theme templates: each is our
    own React page with product cards; plain versions need the same card writer as step 2.
-6. Article and 404 main sections (blog done 25 Dec).
+6. ~~Article and 404 main sections~~ done 25 Dec (byte-equal).
 7. Turn on shadow mode on one server at a low share and read `shadow_report.py` before any page
    goes to Rust for real.
