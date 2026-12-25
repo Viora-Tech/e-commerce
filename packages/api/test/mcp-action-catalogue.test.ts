@@ -27,6 +27,8 @@ describe('MCP action catalogue', () => {
     expect(classifyAction('shipments.productRecharges')).toBe('read') // #1914
     expect(isReadPath('analytics.checkoutDropOff')).toBe(true)
     expect(isReadPath('shipments.productRecharges')).toBe(true)
+    expect(classifyAction('metaobjects.variantMetafields')).toBe('read') // #1918
+    expect(isReadPath('metaobjects.variantMetafields')).toBe(true)
     expect(classifyAction('dashboard.setTodos')).toBe('write')
     expect(classifyAction('store.getGeneral')).toBe('read')
     expect(classifyAction('shipments.quote')).toBe('read')

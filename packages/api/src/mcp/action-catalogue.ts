@@ -174,6 +174,8 @@ const READ_PATHS = new Set([
   // (#1914): read on every view, so neither may log an activity row or wait in Approvals.
   'analytics.checkoutDropOff',
   'shipments.productRecharges',
+  // A variant's custom fields panel (#1918): read on every open, never a change.
+  'metaobjects.variantMetafields',
   'payments.setup',
   'rollouts.holds',
   'rollouts.results',

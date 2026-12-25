@@ -46,3 +46,7 @@ in `src/payments/market-currency-payment.test.ts`.
 - Install an app with a secret (e.g. Snapmint), save keys, uninstall it, open Settings →
   Payments: no value of that app is readable.
 - Products list quick edit: give a product another product's handle → a clear message.
+
+## #1918 (added 25 Dec morning)
+
+`metaobjects.variantMetafields` (a variant's custom fields panel) was logged as a change on every open. It is now on the reads list in `packages/api/src/mcp/action-catalogue.ts`, with a check in `mcp-action-catalogue.test.ts`.
