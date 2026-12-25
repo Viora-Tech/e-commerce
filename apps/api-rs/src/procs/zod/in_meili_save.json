@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["host",{"t":"opt","inner":{"t":"str","ops":["trim",{"max":300}]}}],["adminKey",{"t":"opt","inner":{"t":"str","ops":["trim",{"max":500}]}}],["synonyms",{"t":"opt","inner":{"t":"arr","el":{"t":"arr","el":{"t":"str","ops":["trim",{"max":60}]},"max":20},"max":300}}]]}

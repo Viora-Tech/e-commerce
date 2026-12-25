@@ -56,7 +56,7 @@ function growthbook(path: string, headers: Headers): Response {
   return json({ message: 'not found' }, 404)
 }
 
-function umami(path: string, headers: Headers): Response {
+function umami(path: string, headers: Headers, method = 'GET', body: unknown = null): Response {
   const json = (v: unknown, status = 200) => Response.json(v, { status })
   if ((headers.get('authorization') ?? '') !== 'Bearer um-good') return json({ error: 'Unauthorized' }, 401)
   const site = /^\/api\/websites\/([^/]+)$/.exec(path)
@@ -64,7 +64,42 @@ function umami(path: string, headers: Headers): Response {
   if (id.startsWith('aaaaaaaa-')) return json({ id, name: '  Parity shop  ', domain: 'shop.example.test', createdAt: '2026-01-01T00:00:00Z' })
   if (id.startsWith('bbbbbbbb-')) return json({ name: 'No id' })
   if (id.startsWith('cccccccc-')) return json({ id, name: 42, domain: null })
+  if (path === '/api/websites' && method === 'POST') {
+    const name = String((body as { name?: unknown } | null)?.name ?? '')
+    if (name.includes('refused')) return json({ error: 'bad' }, 400)
+    if (name.includes('noid')) return json({ ok: true })
+    return json({ id: 'DDDDDDDD-1111-4222-8333-444455556666', name })
+  }
   return json({ error: 'Not found' }, 404)
+}
+
+/**
+ * Meilisearch under /ms. Keys: `ms-good` works, `ms-nokeys` may not create keys (403 on
+ * POST /keys), `ms-bad400` gets a 400 with a message on settings, `ms-taskfail` has every task
+ * fail; anything else is a 401. Tasks succeed at once. Index stats: 7 documents, not indexing.
+ */
+function meili(path: string, method: string, headers: Headers): Response {
+  const json = (v: unknown, status = 200) => Response.json(v, { status })
+  const key = (headers.get('authorization') ?? '').replace(/^Bearer /, '')
+  if (!['ms-good', 'ms-nokeys', 'ms-bad400', 'ms-taskfail'].includes(key)) return json({ message: 'The provided API key is invalid.' }, 401)
+  if (path === '/version') return json({ pkgVersion: '1.12.0', commitSha: 'x', commitDate: 'y' })
+  if (path === '/indexes' && method === 'POST') return json({ taskUid: 1, status: 'enqueued' }, 202)
+  if (/^\/indexes\/[^/]+\/settings$/.test(path) && method === 'PATCH') {
+    if (key === 'ms-bad400') return json({ message: '  Unknown field `typoTolerance`  ' }, 400)
+    return json({ taskUid: 2, status: 'enqueued' }, 202)
+  }
+  const task = /^\/tasks\/(\d+)$/.exec(path)
+  if (task) {
+    if (key === 'ms-taskfail') return json({ uid: Number(task[1]), status: 'failed', error: { message: 'Index already exists.' } })
+    return json({ uid: Number(task[1]), status: 'succeeded' })
+  }
+  if (/^\/indexes\/[^/]+\/stats$/.test(path)) return json({ numberOfDocuments: 7, isIndexing: false })
+  if (path === '/keys' && method === 'POST') {
+    if (key === 'ms-nokeys') return json({ message: 'no' }, 403)
+    return json({ key: 'ms-search-key-1', uid: '6062abda-a5aa-4414-ac91-ecd7944c0f8d', name: 'storefront' }, 201)
+  }
+  if (/^\/keys\//.test(path) && method === 'DELETE') return new Response(null, { status: 204 })
+  return json({ message: 'not here' }, 404)
 }
 
 function chatwoot(path: string, search: URLSearchParams, headers: Headers): Response {
@@ -135,9 +170,11 @@ export function startFakes(port: number) {
         for (const k of Object.keys(headers)) delete headers[k]
         headers.authorization = /Credential=[^,]+/.exec(req.headers.get('authorization') ?? '')?.[0] ?? ''
       }
-      seen.push({ side, method: req.method, path: url.pathname, query: url.search, headers, body: req.method === 'GET' ? '' : await req.text() })
+      const text = req.method === 'GET' ? '' : await req.text()
+      seen.push({ side, method: req.method, path: url.pathname, query: url.search, headers, body: text })
       if (url.pathname.startsWith('/gb/')) return growthbook(url.pathname.slice(3), req.headers)
-      if (url.pathname.startsWith('/um/')) return umami(url.pathname.slice(3), req.headers)
+      if (url.pathname.startsWith('/um/')) return umami(url.pathname.slice(3), req.headers, req.method, text ? JSON.parse(text) : null)
+      if (url.pathname.startsWith('/ms/')) return meili(url.pathname.slice(3), req.method, req.headers)
       if (url.pathname.startsWith('/cw/')) return chatwoot(url.pathname.slice(3), url.searchParams, req.headers)
       if (url.pathname.startsWith('/ses/')) return ses(url.pathname.slice(4), req.headers)
       return new Response('no fake here', { status: 404 })

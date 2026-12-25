@@ -211,6 +211,54 @@ pub async fn settings_test(ctx: &Ctx<'_>, _i: In) -> R<V> {
     Ok(V::J(json!({ "name": name, "domain": domain })))
 }
 
+/// The client's `send` for a POST with a JSON body: statuses mapped as in TS, then the capped
+/// body parsed.
+async fn post_json(base: &str, key: &str, path: &str, body: &Value) -> Result<Value, Code> {
+    let href = format!("{base}{path}");
+    let headers = [
+        ("accept", "application/json".to_string()),
+        ("authorization", format!("Bearer {key}")),
+        ("content-type", "application/json".to_string()),
+    ];
+    let text = body.to_string();
+    let f = outside::merchant_send("POST", &href, Some(&text), &headers, "UMAMI_TRUSTED_ORIGINS", 15_000).await.map_err(|_| Code::Unreachable)?;
+    match f.status {
+        401 | 403 => return Err(Code::Unauthorized),
+        404 => return Err(Code::NotFound),
+        400 => return Err(Code::BadRequest),
+        200..=299 => {}
+        n if n >= 500 => return Err(Code::Unreachable),
+        _ => return Err(Code::BadResponse),
+    }
+    let bytes = outside::read_capped(f, MAX_BYTES).await.ok_or(Code::BadResponse)?;
+    outside::json_of(&bytes).ok_or(Code::BadResponse)
+}
+
+/// `umami.settings.createWebsite` (`createUmamiWebsite`): a website named after the store (else
+/// the storefront's host name) for the storefront's host, its id saved lower-cased.
+pub async fn settings_create_website(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let st = settings(ctx).await?;
+    let row = super::query_opt_c(ctx, r#"select "name" from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id]).await?;
+    let name: String = row.and_then(|r| r.get::<_, Option<String>>(0)).unwrap_or_default();
+    let origin = super::drafts::storefront_origin(ctx).await?;
+    let host = url::Url::parse(&origin).ok().and_then(|u| u.host_str().map(str::to_string)).ok_or_else(|| hand_back("storefront origin has no host"))?;
+    let (base, key) = client_for(ctx, &st)?;
+    let body = json!({ "name": if name.is_empty() { host.clone() } else { name }, "domain": host });
+    let raw = post_json(&base, &key, "/websites", &body).await.map_err(|c| bad_request(failure(c)))?;
+    let Some(id) = raw.get("id").and_then(Value::as_str) else { return Err(bad_request(failure(Code::BadResponse))) };
+    if !id.is_ascii() {
+        return Err(hand_back("umami website id with non-ASCII text (toLowerCase)"));
+    }
+    let id = id.to_ascii_lowercase();
+    let apps = super::kit_writes_apps1::lock_apps(ctx).await?;
+    let mut next = st.clone();
+    next["websiteId"] = json!(id);
+    super::kit_writes_apps1::put_app(ctx, apps, ID, next.clone()).await?;
+    let out = V::J(view(&next)?);
+    super::writes::record_change(ctx, "umami.settings.createWebsite", &i, &out).await;
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

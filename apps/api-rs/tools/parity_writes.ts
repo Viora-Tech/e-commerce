@@ -49,6 +49,7 @@ const wantsOutside = ((process.env.PW_ONLY ?? '').split(',').filter(Boolean).len
 const fakes = wantsOutside ? (await import('./fake_outside')).startFakes(Number(process.env.PW_FAKE_PORT ?? 4659)) : null
 if (fakes) process.env.GROWTHBOOK_TRUSTED_ORIGINS = fakes.origin
 if (fakes) process.env.UMAMI_TRUSTED_ORIGINS = fakes.origin
+if (fakes) process.env.MEILISEARCH_TRUSTED_ORIGINS = fakes.origin
 if (fakes) process.env.CHATWOOT_TRUSTED_ORIGINS = fakes.origin
 // The AWS SDK (TS) and ses_check.rs (Rust) both take the SESv2 endpoint from this env.
 if (fakes) process.env.AWS_ENDPOINT_URL_SESV2 = `${fakes.origin}/ses`
@@ -4878,6 +4879,85 @@ if (want('outside1') && fakes) {
   await setSes(sesCfg('AKIAFAKEOTHER'))
   await outside('notifications.checkSes: keys refused', 'notifications.checkSes', undefined)
   await setSes(null)
+}
+
+// PW_ONLY=outside-ms (kit 15, unswept): Meilisearch against the fake under /ms, and Umami's
+// Create website (POST /websites under /um). Made-up keys only.
+if (want('outside-ms') && fakes) {
+  const { encryptSecret } = await import('../../../packages/core/src/index')
+  const enc = (t: string) => encryptSecret(t, process.env.SETTINGS_SECRET as string)
+  const setApp = async (id: string, settings: Record<string, unknown> | null, installed = true) => {
+    await both(async (sql) => {
+      const [s] = await sql`select apps from store where id = ${storeId}`
+      const apps = (s?.apps ?? {}) as { installed?: string[]; settings?: Record<string, unknown> }
+      const inst = (apps.installed ?? []).filter((x) => x !== id)
+      const next = { ...apps, installed: installed ? [...inst, id] : inst, settings: { ...(apps.settings ?? {}) } }
+      if (settings) next.settings[id] = settings
+      else delete next.settings[id]
+      await sql`update store set apps = ${sql.json(next)} where id = ${storeId}`
+    })
+    await fresh()
+  }
+  const msHost = `${fakes.origin}/ms`
+  await setApp('meilisearch', null, false)
+  await outside('meilisearch.get: not installed', 'meilisearch.get', undefined)
+  await outside('meilisearch.test: not installed', 'meilisearch.test', undefined)
+  await setApp('meilisearch', null)
+  await outside('meilisearch.get: empty', 'meilisearch.get', undefined)
+  await outside('meilisearch.test: no address', 'meilisearch.test', undefined)
+  await outside('meilisearch.reindex: not connected', 'meilisearch.reindex', undefined)
+  await outside('meilisearch.save: bad address', 'meilisearch.save', { host: 'mailto:x@example.test' })
+  await outside('meilisearch.save: address only', 'meilisearch.save', { host: ` ${msHost}/ ` })
+  await outside('meilisearch.test: no key', 'meilisearch.test', undefined)
+  await outside('meilisearch.save: key and synonyms', 'meilisearch.save', { adminKey: 'ms-good', synonyms: [[' tee', 't-shirt'], ['solo'], ['mouse', 'mice', 'mouse']] })
+  await outside('meilisearch.get: saved (stats)', 'meilisearch.get', undefined)
+  await outside('meilisearch.test: connected (index, search key)', 'meilisearch.test', undefined)
+  await outside('meilisearch.test: again (search key kept)', 'meilisearch.test', undefined)
+  await setApp('meilisearch', { host: msHost, adminKey: enc('ms-good'), searchKey: enc('ms-search-key-1'), searchKeyUid: '6062abda-a5aa-4414-ac91-ecd7944c0f8d', lastSyncAt: '2026-12-01T00:00:00.000Z', lastSyncCount: 7, synonyms: [] })
+  await outside('meilisearch.save: synonyms pushed when synced', 'meilisearch.save', { synonyms: [['kb', 'keyboard']] })
+  await outside('meilisearch.save: new key (old search key revoked)', 'meilisearch.save', { adminKey: 'ms-nokeys' })
+  await outside('meilisearch.test: key may not create keys', 'meilisearch.test', undefined)
+  await setApp('meilisearch', { host: msHost, adminKey: enc('ms-bad400'), lastSyncAt: '2026-12-01T00:00:00.000Z' })
+  await outside('meilisearch.save: Meilisearch refuses the settings', 'meilisearch.save', { synonyms: [['a1', 'b1']] })
+  await outside('meilisearch.test: refused settings', 'meilisearch.test', undefined)
+  await setApp('meilisearch', { host: msHost, adminKey: enc('ms-taskfail') })
+  await outside('meilisearch.test: tasks fail', 'meilisearch.test', undefined)
+  await setApp('meilisearch', { host: msHost, adminKey: enc('ms-wrong') })
+  await outside('meilisearch.get: key refused (stats error)', 'meilisearch.get', undefined)
+  await outside('meilisearch.test: key refused', 'meilisearch.test', undefined)
+  await setApp('meilisearch', { host: msHost, adminKey: 'v2.x.y' })
+  await outside('meilisearch.get: unreadable key', 'meilisearch.get', undefined)
+  await outside('meilisearch.test: unreadable key', 'meilisearch.test', undefined)
+  await setApp('meilisearch', { host: msHost, adminKey: enc('ms-good'), reindexRequestedAt: new Date(Date.now() - 60_000).toISOString() })
+  await outside('meilisearch.reindex: one already waiting', 'meilisearch.reindex', undefined)
+  await setApp('meilisearch', { host: 3 })
+  await outside('meilisearch.get: broken settings (defaults)', 'meilisearch.get', undefined)
+  await outside('meilisearch.save: clear key', 'meilisearch.save', { adminKey: '' })
+  await setApp('meilisearch', null, false)
+
+  const umHost = `${fakes.origin}/um`
+  const W1 = 'aaaaaaaa-1111-4111-8111-111111111111'
+  await setApp('umami', null, false)
+  await outside('umami.settings.createWebsite: not installed', 'umami.settings.createWebsite', undefined)
+  await setApp('umami', {})
+  await outside('umami.settings.createWebsite: no address', 'umami.settings.createWebsite', undefined)
+  await setApp('umami', { url: umHost })
+  await outside('umami.settings.createWebsite: no key', 'umami.settings.createWebsite', undefined)
+  await setApp('umami', { url: umHost, apiKey: 'v2.x.y' })
+  await outside('umami.settings.createWebsite: unreadable key', 'umami.settings.createWebsite', undefined)
+  await setApp('umami', { url: umHost, apiKey: enc('um-bad') })
+  await outside('umami.settings.createWebsite: key refused', 'umami.settings.createWebsite', undefined)
+  await setApp('umami', { url: umHost, apiKey: enc('um-good'), websiteId: W1 })
+  await outside('umami.settings.createWebsite: created (id lower-cased)', 'umami.settings.createWebsite', undefined)
+  const [st] = (await oTs`select name from store where id = ${storeId}`) as { name: string }[]
+  await both((sql) => sql`update store set name = 'S refused' where id = ${storeId}`)
+  await fresh()
+  await outside('umami.settings.createWebsite: Umami refuses', 'umami.settings.createWebsite', undefined)
+  await both((sql) => sql`update store set name = 'S noid' where id = ${storeId}`)
+  await fresh()
+  await outside('umami.settings.createWebsite: answer without id', 'umami.settings.createWebsite', undefined)
+  await both((sql) => sql`update store set name = ${st?.name ?? ''} where id = ${storeId}`)
+  await setApp('umami', null, false)
 }
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  [${r.touched.join(',')}]  ${r.ok && r.kind === 'port' ? '' : r.note.slice(0, 260)}`)
 const failed = results.filter((r) => !r.ok).length
