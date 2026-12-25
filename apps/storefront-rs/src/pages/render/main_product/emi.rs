@@ -4,14 +4,16 @@
 //! - `load`: `storeEmiOffers` (`parseEmiWidgetSettings`, `emiOffersConfig`), `emiConfigWhere`
 //!   (product page) and `plainEmiOf` for a store with the app installed. Snapmint's plans and
 //!   Razorpay's banks are read as Next reads them (`emi_plans.rs`); Razorpay without its banks
-//!   shows Razorpay's own widget (`main-product:emi-razorpay-widget`), Velocity on Sandbox keys
-//!   shows to staff only (`main-product:emi-staff`), and the app's Offers card is Next's
-//!   (`main-product:emi-offers`: Rust hands back whenever one of its switches is on).
-//! - `cards`: `emCards` for a variant's price; `json`: the island's data in Next's key order.
+//!   is estimated and the sheet shows Razorpay's own widget (`w`, the island loads it), Velocity
+//!   on Sandbox keys shows to staff only (`main-product:emi-staff`). The app's Offers card and tab read their
+//!   data in `deals.rs` (`productEmiDeals`).
+//! - `cards`: `emCards` for a variant's price (with `emDeals`' Offers line); `data_script`: the
+//!   island's data in Next's key order.
 //!
 //! Settings Rust is unsure Zod would read the same way hand back with
 //! `main-product:rust-emi-settings`.
 
+use super::deals::{DealDiscount, DealSettings, Deals};
 use super::html::{esc, icon, js_trim};
 use super::load::{emi_method_on, Payments};
 use super::emi_plans::{self, RazorpayBank, SnapmintTerms};
@@ -54,6 +56,15 @@ pub struct Emi {
     pub no_cost_months: Vec<i64>,
     pub credit: bool,
     pub debit: bool,
+    /// Razorpay's affordability script when Razorpay's banks could not be read (`w`).
+    pub widget_src: Option<String>,
+    /// The app's Offers card and tab (`productEmiDeals`); None when nothing shows.
+    pub deals: Option<Deals>,
+}
+
+/// `razorpay-affordability.ts`'s script; `RAZORPAY_WIDGET_SRC` points tests at a local fake.
+fn widget_src() -> String {
+    std::env::var("RAZORPAY_WIDGET_SRC").ok().filter(|v| !v.is_empty()).unwrap_or_else(|| "https://cdn.razorpay.com/widgets/affordability/affordability.js".into())
 }
 
 /// The parts of `EmiWidgetSettings` the widget reads, after Zod's defaults.
@@ -69,7 +80,7 @@ struct Settings {
     offers_line: bool,
     secured_by: bool,
     offers_text: String,
-    deals_on: bool,
+    deals: DealSettings,
     rz_min: i64,
     no_cost_months: Vec<i64>,
     credit: bool,
@@ -163,25 +174,44 @@ fn settings(raw: Option<&Json>) -> Result<Settings, Unsure> {
         flag(pl, k, d)?;
     }
     let deals = object(o, "offers")?.unwrap_or(&empty);
+    let mut bank_offers = vec![];
     match deals.get("bankOffers") {
         None => {}
         Some(Json::Array(a)) if a.len() <= 8 => {
             for b in a {
                 let b = b.as_object().ok_or(UNSURE)?;
-                text_max(b.get("title").ok_or(UNSURE)?, 80)?;
-                if let Some(d) = b.get("detail") {
-                    text_max(d, 120)?;
+                let title = text_max(b.get("title").ok_or(UNSURE)?, 80)?;
+                let detail = match b.get("detail") {
+                    Some(d) => text_max(d, 120)?,
+                    None => String::new(),
+                };
+                // Rows with no title are dropped (the schema's transform).
+                if !title.is_empty() {
+                    bank_offers.push((title, detail));
                 }
             }
         }
         _ => return Err(UNSURE),
     }
+    let mut code_ids: Vec<String> = vec![];
     match deals.get("codeIds") {
         None => {}
-        Some(Json::Array(a)) if a.len() <= 20 && a.iter().all(|v| v.as_str().is_some_and(|s| Uuid::parse_str(s).is_ok() && s.len() == 36)) => {}
+        Some(Json::Array(a)) if a.len() <= 20 && a.iter().all(|v| v.as_str().is_some_and(|s| Uuid::parse_str(s).is_ok() && s.len() == 36)) => {
+            for v in a.iter().filter_map(Json::as_str) {
+                if !code_ids.iter().any(|c| c == v) {
+                    code_ids.push(v.to_string());
+                }
+            }
+        }
         _ => return Err(UNSURE),
     }
-    let deals_on = flag(deals, "payment", false)? | flag(deals, "discounts", false)? | flag(deals, "freeShipping", false)?;
+    let deals = DealSettings {
+        payment: flag(deals, "payment", false)?,
+        bank_offers,
+        discounts: flag(deals, "discounts", false)?,
+        code_ids,
+        free_shipping: flag(deals, "freeShipping", false)?,
+    };
     Ok(Settings {
         enabled: flag(o, "enabled", true)?,
         providers,
@@ -196,7 +226,7 @@ fn settings(raw: Option<&Json>) -> Result<Settings, Unsure> {
             None => String::new(),
             Some(v) => text_max(v, 120)?,
         },
-        deals_on,
+        deals,
         rz_min,
         no_cost_months,
         credit,
@@ -253,7 +283,15 @@ pub async fn under_price(tx: &Tx<'_>, theme: Uuid, theme_settings: &Json) -> Res
 
 /// The widget's data for a store with the app installed and the embed showing it under the
 /// price: None where it shows nothing, or why Rust hands back.
-pub(super) async fn load(tx: &Tx<'_>, title: &str, payments: &Payments) -> Result<Result<Option<Emi>, &'static str>, AnyErr> {
+/// The widget's data for one product (`product`, its id; `upi`, the store's UPI discount).
+pub(super) async fn load(
+    tx: &Tx<'_>,
+    title: &str,
+    payments: &Payments,
+    product: Uuid,
+    installed: &[String],
+    upi: Option<(&str, f64)>,
+) -> Result<Result<Option<Emi>, &'static str>, AnyErr> {
     let rows = tx.query("select apps from store limit 1", &[]).await?;
     let apps: Option<Json> = rows.first().and_then(|r| r.get(0));
     let raw = apps.as_ref().and_then(|a| a.get("settings")).and_then(|s| s.get(APP_ID));
@@ -291,8 +329,8 @@ pub(super) async fn load(tx: &Tx<'_>, title: &str, payments: &Payments) -> Resul
     for id in on {
         match id {
             "razorpay" => {
-                let Some(banks) = banks.clone() else { return Ok(Err("main-product:emi-razorpay-widget")) };
-                providers.push(Provider { id: "razorpay", min: Some(s.rz_min), key: key.map(str::to_string), banks: Some(banks), ..Default::default() });
+                // Without its banks the page estimates and the sheet shows Razorpay's own widget.
+                providers.push(Provider { id: "razorpay", min: Some(s.rz_min), key: key.map(str::to_string), banks: banks.clone(), ..Default::default() });
             }
             "snapmint" => providers.push(Provider {
                 id: "snapmint",
@@ -319,14 +357,12 @@ pub(super) async fn load(tx: &Tx<'_>, title: &str, payments: &Payments) -> Resul
             _ => providers.push(Provider { id: "cashfree", ..Default::default() }),
         }
     }
-    if s.deals_on {
-        return Ok(Err("main-product:emi-offers"));
-    }
+    let deals = super::deals::product_deals(tx, &s.deals, product, installed, upi).await?;
     let text = js_trim(&s.offers_text).to_string();
+    let widget = providers.iter().any(|p| p.id == "razorpay" && p.banks.is_none()).then(widget_src);
     Ok(Ok(Some(Emi {
         title: title.to_string(),
         min: s.min_price,
-        providers,
         offers_text: (s.offers_line && !text.is_empty()).then_some(text),
         secured_by: s.secured_by,
         show_down_payment: s.show_down_payment,
@@ -334,6 +370,9 @@ pub(super) async fn load(tx: &Tx<'_>, title: &str, payments: &Payments) -> Resul
         no_cost_months: s.no_cost_months.clone(),
         credit: s.credit,
         debit: s.debit,
+        widget_src: widget,
+        providers,
+        deals,
     })))
 }
 
@@ -668,6 +707,66 @@ fn mark(text: &str, tag: Option<&str>) -> String {
 }
 
 /// `emCards`: a variant's widget, '' below the minimum price or with no plan.
+/// `formatRupees` for an amount that may not be whole paise.
+fn rupees_f(paise: f64) -> String {
+    format_money(js_round(paise / 100.0) * 100.0, currency_style("INR").expect("INR"))
+}
+
+/// `roundHalfUp` (`product-payment-signals.tsx`).
+fn half_up(n: f64) -> f64 {
+    let r = n.signum() * js_round(n.abs());
+    if r == 0.0 { 0.0 } else { r }
+}
+
+/// `upiPricePaise`.
+fn upi_price(price: f64, kind: &str, value: f64) -> f64 {
+    let off = if kind == "fixed" {
+        value
+    } else if value < 0.0 {
+        half_up(price * value / 10_000.0 / 100.0) * 100.0
+    } else {
+        half_up(price * value / 10_000.0)
+    };
+    (price + off).max(0.0)
+}
+
+/// `discountSavingPaise`.
+fn deal_saving(d: &DealDiscount, price: f64) -> Option<f64> {
+    if d.method == "free_shipping" || price <= 0.0 {
+        return None;
+    }
+    if d.min_subtotal.is_some_and(|m| price < m) || d.min_quantity.is_some_and(|q| q > 1.0) {
+        return None;
+    }
+    let off = if d.method == "percent" {
+        let m = price * d.value / 10_000.0;
+        m.signum() * js_round(m.abs() / 100.0) * 100.0
+    } else {
+        d.value
+    };
+    let saving = off.min(price).max(0.0);
+    (saving > 0.0).then_some(saving)
+}
+
+/// `dealItems` reduced to what the Offers line needs: each row's saving (None for none).
+fn deal_savings(deals: Option<&Deals>, price: i64) -> Vec<Option<f64>> {
+    let Some(d) = deals else { return vec![] };
+    let price = price as f64;
+    let mut out = vec![];
+    if let Some((kind, value)) = d.upi.as_ref().filter(|u| u.1 < 0.0) {
+        let saving = price - upi_price(price, kind, *value);
+        out.push((saving > 0.0).then_some(saving));
+    }
+    out.extend(d.bank_offers.iter().map(|_| None));
+    out.extend(d.discounts.iter().map(|x| deal_saving(x, price)));
+    if let Some((charged, above)) = d.shipping {
+        if !charged || above.is_some() {
+            out.push(None);
+        }
+    }
+    out
+}
+
 pub fn cards(e: &Emi, price: i64) -> String {
     if price <= 0 || price < e.min {
         return String::new();
@@ -779,13 +878,32 @@ pub fn cards(e: &Emi, price: i64) -> String {
         }
         h += "</span><span class=\"emi-card-line__key\">View plans</span></button>";
     }
+    let deals = deal_savings(e.deals.as_ref(), price);
+    if !deals.is_empty() {
+        let best = deals.iter().flatten().copied().filter(|v| *v > 0.0).fold(None, |a: Option<f64>, v| Some(a.map_or(v, |a| a.max(v))));
+        let count = if deals.len() == 1 { "1 offer".to_string() } else { format!("{} offers", deals.len()) };
+        let save = best.map(|b| format!("save up to {}", rupees_f(b)));
+        let label = match &save {
+            Some(sv) => format!("{count}, {sv}. View offers"),
+            None => format!("{count}. View offers"),
+        };
+        h += &format!(
+            "<button type=\"button\" class=\"emi-deals-line\" aria-haspopup=\"dialog\" aria-label=\"{}\" data-emi-open=\"offers\"><span class=\"emi-deals-line__mark\" aria-hidden=\"true\">%</span><span class=\"emi-deals-line__text\"><strong>{count}</strong>",
+            esc(&label)
+        );
+        if let Some(sv) = &save {
+            h += &format!("<span aria-hidden=\"true\"> \u{b7} </span><span class=\"emi-deals-line__save\">{}</span>", esc(sv));
+        }
+        h += &format!("</span><span class=\"emi-banner__go\">View offers{}</span></button>", icon("arrow-right", 14));
+    }
     if let Some(t) = &e.offers_text {
         h += &format!("<p class=\"emi-offers-line\"><span class=\"emi-offers-line__icon\" aria-hidden=\"true\">%</span><span>{}</span></p>", esc(t));
     }
     if e.secured_by && razorpay {
         h += "<p class=\"emi-secured\">Secured by<img src=\"/emi-logos/razorpay-mark.svg\" alt=\"\" class=\"emi-secured__mark\"/><strong>Razorpay</strong><span aria-hidden=\"true\">\u{b7}</span><span>Your bank sets the final plan at payment</span></p>";
     }
-    h += "</div><dialog class=\"emi-sheet\" aria-label=\"EMI options\"><div class=\"emi-sheet__panel\"><div class=\"emi-sheet__head\"><div class=\"emi-sheet__titles\"><h2 class=\"emi-sheet__title\">EMI options</h2>";
+    let sheet_title = if deals.is_empty() { "EMI options" } else { "EMI &amp; offers" };
+    h += &format!("</div><dialog class=\"emi-sheet\" aria-label=\"{sheet_title}\"><div class=\"emi-sheet__panel\"><div class=\"emi-sheet__head\"><div class=\"emi-sheet__titles\"><h2 class=\"emi-sheet__title\">{sheet_title}</h2>");
     let subtitle = if e.title.is_empty() { rupees(price) } else { format!("{} \u{b7} {}", e.title, rupees(price)) };
     h += &format!("<p class=\"emi-sheet__subtitle\">{}</p></div>", esc(&subtitle));
     h += &format!("<button type=\"button\" class=\"emi-sheet__close\" aria-label=\"Close\" data-emi-close>{}</button></div></div></dialog></div>", icon("close", 18));
@@ -821,20 +939,22 @@ fn provider_json(p: &Provider) -> String {
             ))
         ),
         "razorpay" => format!(
-            "{{\"id\":\"razorpay\",\"min\":{},\"key\":{},\"banks\":[{}]}}",
+            "{{\"id\":\"razorpay\",\"min\":{},\"key\":{},\"banks\":{}}}",
             p.min.unwrap_or(0),
             p.key.as_deref().map_or("null".into(), js),
-            p.banks
-                .iter()
-                .flatten()
-                .map(|(c, min, plans)| format!(
-                    "[{},{},[{}]]",
-                    js(c),
-                    jsnum(*min),
-                    plans.iter().map(|(m, r)| format!("[{m},{}]", jsnum(*r))).collect::<Vec<_>>().join(",")
-                ))
-                .collect::<Vec<_>>()
-                .join(",")
+            p.banks.as_ref().map_or("null".into(), |banks| format!(
+                "[{}]",
+                banks
+                    .iter()
+                    .map(|(c, min, plans)| format!(
+                        "[{},{},[{}]]",
+                        js(c),
+                        jsnum(*min),
+                        plans.iter().map(|(m, r)| format!("[{m},{}]", jsnum(*r))).collect::<Vec<_>>().join(",")
+                    ))
+                    .collect::<Vec<_>>()
+                    .join(",")
+            ))
         ),
         _ => format!("{{\"id\":{},\"parts\":{},\"min\":{},\"max\":{},\"fee\":{}}}", js(p.id), num(p.parts), num(p.min), num(p.max), p.fee),
     }
@@ -856,7 +976,63 @@ pub fn data_script(e: &Emi) -> String {
         e.credit,
         e.debit
     );
+    // Razorpay without its banks: its affordability script for the sheet's widget.
+    let json = match &e.widget_src {
+        Some(w) => format!("{},\"w\":{}}}", &json[..json.len() - 1], js(w)),
+        None => json,
+    };
+    let json = match &e.deals {
+        Some(d) => format!("{},\"deals\":{}}}", &json[..json.len() - 1], deals_json(d)),
+        None => json,
+    };
     format!("<script type=\"application/json\" data-emi-data>{}</script>", json.replace('<', "\\u003c"))
+}
+
+/// `EmiDeals` as `JSON.stringify` writes it.
+fn deals_json(d: &Deals) -> String {
+    let opt = |v: Option<f64>| v.map_or("null".into(), jsnum);
+    format!(
+        "{{\"upi\":{},\"bankOffers\":[{}],\"discounts\":[{}],\"shipping\":{}}}",
+        d.upi.as_ref().map_or("null".into(), |(k, v)| format!("{{\"type\":{},\"value\":{}}}", js(k), jsnum(*v))),
+        d.bank_offers.iter().map(|(t, x)| format!("{{\"title\":{},\"detail\":{}}}", js(t), js(x))).collect::<Vec<_>>().join(","),
+        d.discounts
+            .iter()
+            .map(|x| format!(
+                "{{\"code\":{},\"method\":{},\"value\":{},\"minSubtotalPaise\":{},\"minQuantity\":{}}}",
+                x.code.as_deref().map_or("null".into(), js),
+                js(&x.method),
+                jsnum(x.value),
+                opt(x.min_subtotal),
+                opt(x.min_quantity)
+            ))
+            .collect::<Vec<_>>()
+            .join(","),
+        d.shipping.map_or("null".into(), |(c, a)| format!("{{\"charged\":{c},\"freeAbovePaise\":{}}}", opt(a)))
+    )
+}
+
+fn deals_from_json(v: &Json) -> Option<Deals> {
+    if !v.is_object() {
+        return None;
+    }
+    let s = |x: &Json| x.as_str().unwrap_or("").to_string();
+    Some(Deals {
+        upi: v["upi"].as_object().map(|u| (u.get("type").map(s).unwrap_or_default(), u.get("value").and_then(Json::as_f64).unwrap_or(0.0))),
+        bank_offers: v["bankOffers"].as_array().into_iter().flatten().map(|b| (s(&b["title"]), s(&b["detail"]))).collect(),
+        discounts: v["discounts"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|d| DealDiscount {
+                code: d["code"].as_str().map(str::to_string),
+                method: s(&d["method"]),
+                value: d["value"].as_f64().unwrap_or(0.0),
+                min_subtotal: d["minSubtotalPaise"].as_f64(),
+                min_quantity: d["minQuantity"].as_f64(),
+            })
+            .collect(),
+        shipping: v["shipping"].as_object().map(|x| (x.get("charged").and_then(Json::as_bool).unwrap_or(false), x.get("freeAbovePaise").and_then(Json::as_f64))),
+    })
 }
 
 /// `PlainEmi` from the JSON Next writes (the generated cases).
@@ -901,6 +1077,8 @@ pub fn from_json(v: &Json) -> Emi {
         no_cost_months: d["noCostMonths"].as_array().into_iter().flatten().filter_map(Json::as_i64).collect(),
         credit: d["credit"].as_bool().unwrap_or(true),
         debit: d["debit"].as_bool().unwrap_or(true),
+        widget_src: v["w"].as_str().map(str::to_string),
+        deals: deals_from_json(&v["deals"]),
     }
 }
 

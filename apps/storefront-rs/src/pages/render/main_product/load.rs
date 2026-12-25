@@ -780,13 +780,19 @@ pub async fn load(
         return Ok(Err("main-product:emi-hint"));
     }
     let emi = if emi_app && emi_under && !is_abroad {
-        match super::emi::load(tx, &title, &pay).await? {
+        let upi = upi_discount(&pay);
+        match super::emi::load(tx, &title, &pay, id, installed, upi.as_ref().map(|u| (u.kind.as_str(), u.value))).await? {
             Ok(e) => e,
             Err(why) => return Ok(Err(why)),
         }
     } else {
         None
     };
+    // The UPI price is one of the app's offers then: no "… with UPI" line under the price.
+    let upi_in_offers = emi.as_ref().is_some_and(|e| e.deals.as_ref().is_some_and(|d| d.upi.is_some()));
+    if upi_in_offers {
+        settings.show_payment_signals = false;
+    }
     // EMI tiles stay in rupees at the rupee price in a market (React's `EmiOffers` too); abroad
     // they hide.
     // `policyPanels`: Returns, then Shipping, for published policies.
@@ -882,13 +888,14 @@ pub async fn load(
         Ok(b) => b,
         Err(why) => return Ok(Err(why)),
     };
-    // In a market the cards convert every amount; a catalog's fixed prices for the product's
-    // variants are Next's for now, as is a currency whose locale the island cannot name.
+    // In a market the cards convert every amount, a catalog's fixed prices summed per line; with
+    // a currency the page cannot word (rupees) fixed prices are React's, and a currency whose
+    // locale the island cannot name is Next's.
     if let Some(b) = &breaks {
-        if super::breaks::fixed_price(b, pricing) {
+        if super::breaks::fixed_price(b, pricing) && pricing.is_some_and(|p| !crate::pages::data::pricing::is_currency(&p.currency)) {
             return Ok(Err("main-product:market-breaks-fixed"));
         }
-        if pricing.is_some_and(|p| super::breaks::market_json(p).is_none()) {
+        if pricing.is_some_and(|p| super::breaks::market_json(p, &[]).is_none()) {
             return Ok(Err("main-product:rust-currency"));
         }
     }
@@ -896,7 +903,7 @@ pub async fn load(
         input: Input {
             product,
             settings,
-            upi_discount: if is_abroad { None } else { upi_discount(&pay) },
+            upi_discount: if is_abroad || upi_in_offers { None } else { upi_discount(&pay) },
             money_format,
             policy_panels: panels,
             launch: super::Launch::of(launch_at, Utc::now()),

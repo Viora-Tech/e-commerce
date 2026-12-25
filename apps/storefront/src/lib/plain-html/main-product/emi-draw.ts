@@ -175,6 +175,69 @@ function emMark(text, tag) {
   if (tag) h += '<g class="emi-mark__text" text-anchor="middle" transform="rotate(-6 68 62)"><rect class="emi-mark__tag" x="48" y="53" width="40" height="18" rx="5"></rect><text class="emi-mark__tag-text" x="68" y="66.5" font-size="12.5">' + emEsc(tag) + '</text></g>';
   return h + '</svg>';
 }
+// The app's Offers card and tab (\`emi-deals-view.ts\`): the rows for one price.
+function emPct(bp) { var pct = bp / 100; return Number.isInteger(pct) ? String(pct) : pct.toFixed(2).replace(/0+$/, ''); }
+function emHalfUp(n) { return Math.sign(n) * Math.round(Math.abs(n)) || 0; }
+function emUpiPrice(price, d) {
+  var off = d.type === 'fixed' ? d.value : d.value < 0 ? emHalfUp((price * d.value) / 10000 / 100) * 100 : emHalfUp((price * d.value) / 10000);
+  return Math.max(0, price + off);
+}
+function emWholeUnit(m) { return Math.sign(m) * Math.round(Math.abs(m) / 100) * 100; }
+function emDealSaving(d, price) {
+  if (d.method === 'free_shipping' || price <= 0) return null;
+  if (d.minSubtotalPaise !== null && price < d.minSubtotalPaise) return null;
+  if (d.minQuantity !== null && d.minQuantity > 1) return null;
+  var off = d.method === 'percent' ? emWholeUnit((price * d.value) / 10000) : d.value;
+  var saving = Math.max(0, Math.min(off, price));
+  return saving > 0 ? saving : null;
+}
+function emDeals(deals, price, R) {
+  if (!deals) return [];
+  var items = [];
+  var u = deals.upi;
+  if (u && u.value < 0) {
+    var saving = price - emUpiPrice(price, u);
+    items.push({ key: 'upi', kind: 'upi', title: u.type === 'percent' ? emPct(-u.value) + '% off with UPI' : R(-u.value) + ' off with UPI', detail: saving > 0 ? 'Pay by UPI at checkout and you pay ' + R(price - saving) + '.' : null, savingPaise: saving > 0 ? saving : null, code: null });
+  }
+  deals.bankOffers.forEach(function (o, i) { items.push({ key: 'bank:' + i, kind: 'bank', title: o.title, detail: o.detail || null, savingPaise: null, code: null }); });
+  deals.discounts.forEach(function (d, i) {
+    var what = d.method === 'free_shipping' ? 'Free shipping' : d.method === 'percent' ? emPct(d.value) + '% off' : R(d.value) + ' off';
+    var cond = d.minQuantity !== null && d.minQuantity > 1 ? 'When you buy ' + d.minQuantity + ' or more' : d.minSubtotalPaise !== null && d.minSubtotalPaise > 0 ? 'On orders above ' + R(d.minSubtotalPaise) : null;
+    items.push({ key: d.code ? 'code:' + d.code : 'auto:' + i, kind: d.code ? 'code' : 'automatic', title: what, detail: [d.code ? 'with code ' + d.code : 'Applied at checkout, no code needed', cond].filter(Boolean).join(' \\u00b7 '), savingPaise: emDealSaving(d, price), code: d.code });
+  });
+  var s = deals.shipping;
+  if (s) {
+    var ship = function (title, detail) { items.push({ key: 'shipping', kind: 'shipping', title: title, detail: detail, savingPaise: null, code: null }); };
+    if (!s.charged) ship('Free shipping on every order', null);
+    else if (s.freeAbovePaise !== null) {
+      if (price >= s.freeAbovePaise) ship('Free shipping on this item', null);
+      else ship('Add ' + R(s.freeAbovePaise - price) + ' more for free shipping', 'Free shipping on orders above ' + R(s.freeAbovePaise));
+    }
+  }
+  return items;
+}
+var EM_DEAL_GROUPS = { payment: 'Payment offers', discounts: 'Discounts', shipping: 'Shipping' };
+function emDealsList(items, I, R) {
+  var groupOf = function (k) { return k === 'upi' || k === 'bank' ? 'payment' : k === 'code' || k === 'automatic' ? 'discounts' : 'shipping'; };
+  var h = '<p class="emi-sheet__lead">Offers for this product. Discounts apply at checkout.</p>';
+  ['payment', 'discounts', 'shipping'].forEach(function (g) {
+    var rows = items.filter(function (i) { return groupOf(i.kind) === g; });
+    if (rows.length === 0) return;
+    h += '<section class="emi-deals" aria-label="' + EM_DEAL_GROUPS[g] + '"><h3 class="emi-deals__title">' + EM_DEAL_GROUPS[g] + '</h3><ul class="emi-deals__list">';
+    rows.forEach(function (it) {
+      var mark = it.kind === 'upi' ? 'UPI' : it.kind === 'code' ? '#' : it.kind === 'automatic' ? '%' : it.kind === 'bank' ? I.payment16 : I.shipping16;
+      h += '<li class="emi-deal emi-deal--' + it.kind + '"><div class="emi-deal__main"><span class="emi-deal__mark" aria-hidden="true">' + mark + '</span><span class="emi-deal__text"><span class="emi-deal__title">' + emEsc(it.title) + '</span>';
+      if (it.detail) h += '<span class="emi-deal__detail">' + emEsc(it.detail) + '</span>';
+      h += '</span>';
+      if (it.savingPaise) h += '<span class="emi-badge emi-badge--good">' + emEsc('Save ' + R(it.savingPaise)) + '</span>';
+      h += '</div>';
+      if (it.code) h += '<div class="emi-deal__code-row"><span class="emi-deal__code">' + emEsc(it.code) + '</span><button type="button" class="emi-deal__copy" aria-label="' + emEsc('Copy code ' + it.code) + '" data-emi-copy="' + emEsc(it.code) + '"><span aria-live="polite">Copy code</span></button></div>';
+      h += '</li>';
+    });
+    h += '</ul></section>';
+  });
+  return h;
+}
 function emCards(config, price, I, R) {
   var offer = emOffer(config, price);
   if (!offer || offer.providers.length === 0) return '';
@@ -218,9 +281,19 @@ function emCards(config, price, I, R) {
     if (razorpay) h += '<span class="emi-card__logos">' + emBankMarks(tiles.codes) + (tiles.more ? '<span class="emi-card__more">+' + tiles.more + '</span>' : '') + '</span>';
     h += '</span><span class="emi-card-line__key">View plans</span></button>';
   }
+  var deals = emDeals(config.deals, price, R);
+  if (deals.length > 0) {
+    var best = deals.map(function (d) { return d.savingPaise; }).filter(function (v) { return v !== null && v > 0; });
+    var count = deals.length === 1 ? '1 offer' : deals.length + ' offers';
+    var save = best.length > 0 ? 'save up to ' + R(Math.max.apply(null, best)) : null;
+    h += '<button type="button" class="emi-deals-line" aria-haspopup="dialog" aria-label="' + emEsc(save ? count + ', ' + save + '. View offers' : count + '. View offers') + '" data-emi-open="offers"><span class="emi-deals-line__mark" aria-hidden="true">%</span><span class="emi-deals-line__text"><strong>' + count + '</strong>';
+    if (save) h += '<span aria-hidden="true"> \u00b7 </span><span class="emi-deals-line__save">' + emEsc(save) + '</span>';
+    h += '</span><span class="emi-banner__go">View offers' + I.arrow14 + '</span></button>';
+  }
   if (display && display.offersText) h += '<p class="emi-offers-line"><span class="emi-offers-line__icon" aria-hidden="true">%</span><span>' + emEsc(display.offersText) + '</span></p>';
   if (display.securedBy !== false && razorpay) h += '<p class="emi-secured">Secured by<img src="' + EM_LOGOS.razorpay + '" alt="" class="emi-secured__mark"/><strong>Razorpay</strong><span aria-hidden="true">\\u00b7</span><span>Your bank sets the final plan at payment</span></p>';
-  h += '</div><dialog class="emi-sheet" aria-label="EMI options"><div class="emi-sheet__panel"><div class="emi-sheet__head"><div class="emi-sheet__titles"><h2 class="emi-sheet__title">EMI options</h2>';
+  var sheetTitle = deals.length > 0 ? 'EMI &amp; offers' : 'EMI options';
+  h += '</div><dialog class="emi-sheet" aria-label="' + sheetTitle + '"><div class="emi-sheet__panel"><div class="emi-sheet__head"><div class="emi-sheet__titles"><h2 class="emi-sheet__title">' + sheetTitle + '</h2>';
   h += '<p class="emi-sheet__subtitle">' + emEsc(config.t ? config.t + ' \\u00b7 ' + R(price) : R(price)) + '</p></div>';
   h += '<button type="button" class="emi-sheet__close" aria-label="Close" data-emi-close>' + I.close18 + '</button></div></div></dialog></div>';
   return h;
@@ -329,7 +402,21 @@ function emRow(row, price, open, group, pick, showDown, I, R) {
 function emJoin(names) { return names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]; }
 function emSheet(offer, st, I, R) {
   var sections = emTabs(offer);
-  if (sections.length === 0) return '';
+  var items = st.deals || [];
+  if (sections.length === 0 && items.length === 0) return '';
+  // The Plans and Offers tabs (\`EmiSheet\`) when both have something.
+  var tabs = (sections.length > 0 ? ['plans'] : []).concat(items.length > 0 ? ['offers'] : []);
+  var tabId = sections.length === 0 ? 'offers' : st.tab || 'plans';
+  var head = '';
+  if (tabs.length > 1) {
+    head = '<div class="emi-tabs" role="tablist">';
+    tabs.forEach(function (id) { head += '<button type="button" role="tab" aria-selected="' + (id === tabId) + '" aria-controls="wc-emi-panel" class="emi-tabs__tab" data-emi-tab="' + id + '">' + (id === 'plans' ? 'EMI plans' : 'Offers') + (id === 'offers' ? '<span class="emi-tabs__count">' + items.length + '</span>' : '') + '</button>'; });
+    head += '</div>';
+  }
+  var panelRole = tabs.length > 1 ? ' role="tabpanel"' : '';
+  if (tabId === 'offers') {
+    return head + '<div id="wc-emi-panel" class="emi-sheet__body"' + panelRole + '>' + emDealsList(items, I, R) + '<p class="emi-sheet__note">Offers can change. The final price shows at checkout.</p></div>';
+  }
   var display = offer.display || {};
   var showDown = display.showDownPayment !== false;
   var chosen = emPicked(sections, st.pick);
@@ -346,7 +433,7 @@ function emSheet(offer, st, I, R) {
       ? 'Plans come from your connected gateways: ' + emJoin(names) + '. The chip on each bank shows which one; the same bank can appear once per gateway. Your bank or lender sets the final plan at payment.'
       : 'Plans come from ' + emJoin(names) + '. Your bank or lender sets the final plan at payment.'
   ].filter(Boolean);
-  var h = '<div id="wc-emi-panel" class="emi-sheet__body">';
+  var h = head + '<div id="wc-emi-panel" class="emi-sheet__body"' + panelRole + '>';
   sections.forEach(function (section, i) {
     var intro = section.id === 'cardless' ? 'Pay the first part now by UPI, the rest each month by UPI AutoPay. Approval in about 30 seconds with your PAN.' : section.id === 'parts' ? 'Split the price into equal parts with Velocity. Velocity checks if you can use it.' : section.id === 'debit' ? 'For pre-approved debit cards.' : null;
     h += '<section id="wc-emi-' + section.id + '" class="emi-section" aria-label="' + EM_SECTIONS[section.id] + '"><div class="emi-section__head"><h3 class="emi-section__title">' + EM_SECTIONS[section.id];
@@ -357,6 +444,10 @@ function emSheet(offer, st, I, R) {
     var all = st.all && st.all[section.id];
     var rows = all ? section.rows : section.rows.slice(0, 4);
     rows.forEach(function (row, n) { h += emRow(row, offer.amountPaise, i < 2 && n === 0, 'wc-emi-' + section.id + '-rows', st.pick, showDown, I, R); });
+    // Razorpay alone without its banks: Razorpay's own widget (\`EmiRazorpayWidget\`) takes the
+    // rows' place once its script draws (the island).
+    var only = section.rows.length === 1 ? section.rows[0].provider : null;
+    if (only && only.id === 'razorpay' && !only.banks && only.razorpayKeyId) h += '<div class="emi-offers__widget" data-emi-widget="' + emEsc(only.razorpayKeyId) + '"></div>';
     var hidden = section.rows.length - rows.length;
     if (hidden > 0) h += '<button type="button" class="emi-sheet__more" data-emi-more="' + section.id + '">Show ' + hidden + ' more banks</button>';
     h += '</section>';

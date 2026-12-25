@@ -642,7 +642,7 @@ fn rupee_pricing(p: &Pricing) -> bool {
 }
 
 /// `formatMoney(minor, currency)`, rupees for a currency it does not know.
-fn format_currency(minor: i64, currency: &str) -> String {
+pub(super) fn format_currency(minor: i64, currency: &str) -> String {
     let style = currency_style(currency).or_else(|| currency_style("INR")).expect("INR style");
     format_money(minor as f64, style)
 }

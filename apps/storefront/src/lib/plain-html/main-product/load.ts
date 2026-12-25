@@ -7,6 +7,7 @@ import { breaksPlacement } from '@commerce/core/quantity-breaks-blocks'
 import { emiPlacement } from '@commerce/core/theme'
 import { formatCountdown, formatInZone } from '@commerce/dates'
 import { store } from '@commerce/db'
+import { hasFixedPrice, isCurrency } from '@commerce/money'
 import { eq } from 'drizzle-orm'
 import { headers } from 'next/headers'
 import { productCartOffers } from '../../cart-offers'
@@ -23,7 +24,7 @@ import { productReviews } from '../../reviews'
 import { type PlainReviewsWidget, plainReviewsWidget } from './reviews-widget'
 import { storeRead } from '../../store-cache'
 import { requestThemeSettings } from '../../store-layout'
-import { breakStyle, breaksFixedPrice, type PlainBreaks } from './breaks'
+import { breakStyle, type PlainBreaks } from './breaks'
 import { type PlainEmi, plainEmiOf } from './emi'
 import { plainSettings, rich } from './settings'
 import type { PlainMainProductInput, PlainPreorder, PlainSettings } from './types'
@@ -257,7 +258,7 @@ export async function loadMainProduct(
     })) ?? []
   const shown = plainSettings(props, rating)
   // Indian GST is inside rupee prices: an export price abroad carries no tax note (#210).
-  const settings = {
+  let settings = {
     ...shown,
     ...(pricing && pricing.currency !== 'INR' ? { showTaxNote: false } : {}),
     ...(abroad ? { showPaymentSignals: false } : {}),
@@ -284,13 +285,19 @@ export async function loadMainProduct(
   }
   const emiConfig = emiUnderPrice && !abroad ? emiConfigWhere(emiApp.config, 'productPage') : null
   let plainEmi: PlainEmi | null = null
+  let upiInOffers = false
   if (emiConfig) {
     const made = plainEmiOf(emiConfig, product.title)
     if (typeof made === 'string') return { skip: made }
-    // The app's Offers card (UPI price, bank offers, codes, free shipping) is React's for now.
-    if (await productEmiDeals(storeId, product.id, emiApp.deals, upiDiscount))
-      return { skip: 'main-product:emi-offers' }
-    plainEmi = made
+    // The app's Offers card and tab (UPI price, bank offers, codes, free shipping), as React's
+    // page reads them.
+    const deals = await productEmiDeals(storeId, product.id, emiApp.deals, upiDiscount)
+    plainEmi = deals ? { ...made, deals } : made
+    // The UPI price is one of those offers then: no "… with UPI" line under the price.
+    if (deals?.upi) {
+      settings = { ...settings, showPaymentSignals: false }
+      upiInOffers = true
+    }
   }
   // EMI tiles stay in rupees at the rupee price in a market (React's \`EmiOffers\` too); abroad
   // they hide (\`abroad\` above).
@@ -303,9 +310,15 @@ export async function loadMainProduct(
       plainBreaks = plainBreaksOf(breaks.deal, breaks.product, look, breakStyle(look, breaks.theme))
     }
   }
-  // In a market the cards convert every amount (\`breaksHtml\`); a catalog's fixed prices for the
-  // product's variants are React's for now (fixed unit prices per line, no "each").
-  if (plainBreaks && breaksFixedPrice(plainBreaks, pricing)) {
+  // In a market the cards convert every amount, a catalog's fixed prices summed per line
+  // (\`breaksHtml\`).
+  // A currency the page cannot word shows rupees: with fixed prices that is React's still.
+  if (
+    plainBreaks &&
+    pricing &&
+    !isCurrency(pricing.currency) &&
+    plainBreaks.product.variants.some((v) => hasFixedPrice(pricing, v.id))
+  ) {
     return { skip: 'main-product:market-breaks-fixed' }
   }
   if (offers) return { skip: 'main-product:cart-offers' }
@@ -353,7 +366,9 @@ export async function loadMainProduct(
       },
       settings,
       upiDiscount:
-        upiDiscount && !abroad ? { type: upiDiscount.type, value: upiDiscount.value } : null,
+        upiDiscount && !abroad && !upiInOffers
+          ? { type: upiDiscount.type, value: upiDiscount.value }
+          : null,
       moneyFormat: base.moneyFormat,
       policyPanels: panels,
       launch: launchOf(product.launchAt),

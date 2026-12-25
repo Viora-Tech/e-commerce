@@ -1,5 +1,6 @@
 import { iconSvg } from '@commerce/blocks/plain-product'
 import { formatMoney } from '@commerce/money'
+import type { EmiDeals } from '@commerce/blocks'
 import type { EmiOffersConfig } from '@commerce/plugin-emi/offer-for'
 import { EMI_DRAW } from './emi-draw'
 import { EMI_STYLES } from './emi-styles.generated'
@@ -40,13 +41,14 @@ export type PlainEmiSnapmint = {
 
 /**
  * Razorpay card EMI: its least order, the public key id and the merchant's banks read from
- * Razorpay's Methods API (code, least amount in paise, [months, yearly rate %] each).
+ * Razorpay's Methods API (code, least amount in paise, [months, yearly rate %] each); null when
+ * they could not be read: the page estimates, and the sheet shows Razorpay's own widget.
  */
 export type PlainEmiRazorpay = {
   id: 'razorpay'
   min: number
   key: string | null
-  banks: [string, number, [number, number][]][]
+  banks: [string, number, [number, number][]][] | null
 }
 
 export type PlainEmiProvider = PlainEmiCardProvider | PlainEmiSnapmint | PlainEmiRazorpay
@@ -67,28 +69,41 @@ export type PlainEmi = {
     credit: boolean
     debit: boolean
   }
+  /**
+   * Razorpay's affordability script, for the sheet's widget when Razorpay's banks could not be
+   * read (`RAZORPAY_WIDGET_SRC` points tests at a local fake); left out otherwise.
+   */
+  w?: string
+  /**
+   * The app's Offers card and tab (`productEmiDeals`): UPI price, bank offers, discounts, free
+   * shipping; left out when none shows.
+   */
+  deals?: EmiDeals
 }
+
+/** `razorpay-affordability.ts`'s script. */
+const AFFORDABILITY_SRC = 'https://cdn.razorpay.com/widgets/affordability/affordability.js'
 
 /**
  * The config as the plain box's data, keys in one fixed order (Rust writes the same JSON), or
- * why the plain box cannot draw it: Razorpay without its banks shows Razorpay's own widget, and
- * Velocity on Sandbox keys shows to the store's staff only. Snapmint's plans and Razorpay's
+ * why the plain box cannot draw it: Velocity on Sandbox keys shows to the store's staff only. Snapmint's plans and Razorpay's
  * banks come in `config` already (`withEmiPlans`, the same cached reads React's page makes).
  */
 export function plainEmiOf(config: EmiOffersConfig, title: string): PlainEmi | string {
   const p: PlainEmiProvider[] = []
   for (const x of config.providers) {
     if (x.id === 'razorpay') {
-      if (!x.banks) return 'main-product:emi-razorpay-widget'
       p.push({
         id: 'razorpay',
         min: x.minPaise ?? 0,
         key: x.razorpayKeyId,
-        banks: x.banks.map((b) => [
-          b.code,
-          b.minAmountPaise,
-          b.plans.map((q): [number, number] => [q.months, q.ratePct]),
-        ]),
+        banks: x.banks
+          ? x.banks.map((b) => [
+              b.code,
+              b.minAmountPaise,
+              b.plans.map((q): [number, number] => [q.months, q.ratePct]),
+            ])
+          : null,
       })
     } else if (x.id === 'snapmint') {
       p.push({
@@ -130,11 +145,17 @@ export function plainEmiOf(config: EmiOffersConfig, title: string): PlainEmi | s
       credit: d?.cardKinds.credit ?? true,
       debit: d?.cardKinds.debit ?? true,
     },
+    ...(p.some((x) => x.id === 'razorpay' && !x.banks)
+      ? { w: process.env.RAZORPAY_WIDGET_SRC || AFFORDABILITY_SRC }
+      : {}),
   }
 }
 
 /** The three icons the widget draws, as the React `<Icon>` writes them. */
 const ICONS = {
+  arrow14: iconSvg('arrow-right', 14),
+  payment16: iconSvg('payment', 16),
+  shipping16: iconSvg('shipping', 16),
   arrow16: iconSvg('arrow-right', 16),
   close18: iconSvg('close', 18),
   chevron16: iconSvg('chevron-down', 16),
@@ -182,9 +203,36 @@ export const EMI_ISLAND = `(function () {
   var open = null;
   function draw() {
     var panel = open.dialog.querySelector('.emi-sheet__panel');
-    var old = panel.querySelectorAll('.emi-sheet__body, .emi-sheet__foot');
+    var old = panel.querySelectorAll('.emi-tabs, .emi-sheet__body, .emi-sheet__foot');
     for (var i = 0; i < old.length; i++) old[i].remove();
     panel.insertAdjacentHTML('beforeend', emSheet(open.offer, open.st, I, R));
+    widget(panel);
+  }
+  // Razorpay's affordability widget (\`EmiRazorpayWidget\`): not on a dark page; one at a time;
+  // its script loads once (\`emi.w\`), then it takes the rows' place.
+  var loading = null;
+  function widget(panel) {
+    var el = panel.querySelector('[data-emi-widget]');
+    var amount = open.offer.amountPaise;
+    if (!el || !emi.w || amount <= 0 || document.getElementById('razorpay-affordability-widget')) return;
+    var theme = document.documentElement.getAttribute('data-theme');
+    if (theme === 'dark' || (theme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)) return;
+    el.id = 'razorpay-affordability-widget';
+    if (!loading) loading = window.RazorpayAffordabilitySuite ? Promise.resolve() : new Promise(function (ok, fail) {
+      var s = document.createElement('script');
+      s.src = emi.w;
+      s.async = true;
+      s.addEventListener('load', function () { ok(); });
+      s.addEventListener('error', function () { loading = null; fail(); });
+      document.head.appendChild(s);
+    });
+    loading.then(function () {
+      if (!el.isConnected || !window.RazorpayAffordabilitySuite) return;
+      try { new window.RazorpayAffordabilitySuite({ key: el.getAttribute('data-emi-widget'), amount: amount }).render(); } catch (e) { return; }
+      var rows = el.parentNode.querySelectorAll('.emi-row');
+      for (var i = 0; i < rows.length; i++) rows[i].remove();
+      el.classList.add('is-shown');
+    }, function () {});
   }
   function close(dialog) {
     if (!dialog.open || dialog.dataset.closing !== undefined) return;
@@ -200,10 +248,25 @@ export const EMI_ISLAND = `(function () {
     setTimeout(finish, 260);
   }
   box.addEventListener('click', function (e) {
-    var t = e.target && e.target.closest ? e.target.closest('[data-emi-open], [data-emi-close], [data-emi-buy], [data-emi-more]') : null;
+    var t = e.target && e.target.closest ? e.target.closest('[data-emi-open], [data-emi-close], [data-emi-buy], [data-emi-more], [data-emi-tab], [data-emi-copy]') : null;
     var dialog;
     if (!t) return;
     if (t.hasAttribute('data-emi-close')) { close(t.closest('dialog')); return; }
+    // The sheet's tabs: a switch starts the list at the top.
+    if (t.hasAttribute('data-emi-tab') && open) {
+      open.st.tab = t.getAttribute('data-emi-tab');
+      draw();
+      return;
+    }
+    // "Copy code": "Copied" for a moment; without a clipboard the code is on screen to type.
+    if (t.hasAttribute('data-emi-copy')) {
+      var label = t.querySelector('span');
+      if (navigator.clipboard) navigator.clipboard.writeText(t.getAttribute('data-emi-copy') || '').then(function () {
+        if (label) label.textContent = 'Copied';
+        setTimeout(function () { if (label) label.textContent = 'Copy code'; }, 1800);
+      }).catch(function () {});
+      return;
+    }
     // "Show N more banks": the section lists every bank (React's \`showAll\`).
     if (t.hasAttribute('data-emi-more') && open) {
       open.st.all[t.getAttribute('data-emi-more')] = true;
@@ -219,7 +282,9 @@ export const EMI_ISLAND = `(function () {
       var offer = root && emOffer(emi, Number(root.getAttribute('data-emi-amount')));
       if (!dialog || !offer) return;
       var blocked = box.wcEmi ? box.wcEmi.blocked() : null;
-      open = { dialog: dialog, offer: offer, st: { pick: emDefaultPick(offer, emTabFor(offer, t.getAttribute('data-emi-open'))), canBuy: Boolean(box.wcEmi) && !blocked, blocked: blocked, busy: false, failed: false, all: {} } };
+      var kind = t.getAttribute('data-emi-open');
+      var offers = kind === 'offers';
+      open = { dialog: dialog, offer: offer, st: { pick: emDefaultPick(offer, offers ? null : emTabFor(offer, kind)), canBuy: Boolean(box.wcEmi) && !blocked, blocked: blocked, busy: false, failed: false, all: {}, tab: offers ? 'offers' : 'plans', deals: emDeals(emi.deals, Number(root.getAttribute('data-emi-amount')), R) } };
       draw();
       dialog.showModal();
       var focus = emTabFor(offer, t.getAttribute('data-emi-open'));

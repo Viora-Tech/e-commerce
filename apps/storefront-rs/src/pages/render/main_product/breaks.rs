@@ -640,6 +640,18 @@ pub fn html(b: &Breaks, money_format: Option<&str>, pricing: Option<&Pricing>) -
             Some(from.iter().map(|v| v.cap.unwrap_or(0)).sum())
         }
     };
+    // A catalog's fixed prices: `formatPresentmentCart` over the picks, and no "each".
+    let fixed_of = |v: &BVariant| pricing.and_then(|m| v.id.parse::<uuid::Uuid>().ok().filter(|id| m.fixed_minor.contains_key(id)));
+    let has_fixed = pricing.is_some() && b.variants.iter().any(|v| fixed_of(v).is_some());
+    let cart = |paise: i64, picks: &[&BVariant], gross: i64| -> String {
+        let Some(m) = pricing.filter(|m| has_fixed && crate::pages::data::pricing::is_currency(&m.currency) && picks.iter().any(|v| fixed_of(v).is_some())) else {
+            return money(paise);
+        };
+        use crate::pages::data::pricing::presentment_minor;
+        let sub: i64 = picks.iter().map(|v| presentment_minor(v.price, m, fixed_of(v))).sum();
+        let shift = sub - presentment_minor(gross, m, None);
+        super::html::format_currency((presentment_minor(paise, m, None) + shift).max(0), &m.currency)
+    };
     let amounts = |t: &Tier| {
         let picks = item_picks(b, t.quantity, page);
         let p = tier_price(b, t, &picks);
@@ -650,17 +662,18 @@ pub fn html(b: &Breaks, money_format: Option<&str>, pricing: Option<&Pricing>) -
         .tiers
         .iter()
         .map(|t| {
-            let (_, p, saved) = amounts(t);
+            let (picks, p, saved) = amounts(t);
             let saves = p.saved > 0;
-            let each = if look.show_each { p.each.map(|e| format!("{} each", money(e))) } else { None };
+            let fixed = has_fixed && picks.iter().any(|v| fixed_of(v).is_some());
+            let each = if look.show_each && !fixed { p.each.map(|e| format!("{} each", money(e))) } else { None };
             let saved_money = saves.then(|| money(p.saved));
             View {
                 quantity: t.quantity,
                 title: if t.name.is_empty() { if t.quantity == 1 { "Single".into() } else { format!("Pack of {}", t.quantity) } } else { t.name.clone() },
                 pill: saves.then(|| format!("Save {saved}")),
                 line: tier_line(&t.label, each.as_deref(), saved_money.as_deref()),
-                price: money(p.total),
-                was: saves.then(|| money(p.gross)),
+                price: cart(p.total, &picks, p.gross),
+                was: saves.then(|| cart(p.gross, &picks, p.gross)),
                 badge: (look.show_badge && !t.badge.is_empty()).then(|| t.badge.clone()),
                 unavailable: left.filter(|l| *l < t.quantity).map(|l| format!("Only {l} left")),
             }
@@ -822,24 +835,30 @@ const LOCALES: [(&str, &str); 22] = [
 
 /// `breaksMarket`: the market as the island converts with it; a currency it cannot word stays in
 /// rupees. None when the page cannot name the currency's locale (the caller hands back).
-pub fn market_json(p: &Pricing) -> Option<String> {
+pub fn market_json(p: &Pricing, variants: &[BVariant]) -> Option<String> {
     use crate::pages::data::pricing::{is_currency, minor_digits};
     if !is_currency(&p.currency) {
         return Some("{\"currency\":\"INR\",\"rate\":1,\"adjustmentBp\":0,\"rounding\":\"none\",\"digits\":2,\"locale\":\"en-IN\"}".into());
     }
     let locale = LOCALES.iter().find(|(c, _)| *c == p.currency)?.1;
+    // The catalog's fixed prices of the product's variants, in the product's order.
+    let fixed: Vec<String> = variants
+        .iter()
+        .filter_map(|v| v.id.parse::<uuid::Uuid>().ok().and_then(|id| p.fixed_minor.get(&id)).map(|m| format!("{}:{m}", js(&v.id))))
+        .collect();
     Some(format!(
-        "{{\"currency\":{},\"rate\":{},\"adjustmentBp\":{},\"rounding\":{},\"digits\":{},\"locale\":{}}}",
+        "{{\"currency\":{},\"rate\":{},\"adjustmentBp\":{},\"rounding\":{},\"digits\":{},\"locale\":{}{}}}",
         js(&p.currency),
         js_num(p.rate),
         js_num(p.adjustment_bp),
         js(&p.rounding),
         minor_digits(&p.currency),
-        js(locale)
+        js(locale),
+        if fixed.is_empty() { String::new() } else { format!(",\"fixed\":{{{}}}", fixed.join(",")) }
     ))
 }
 
-/// Whether the market's catalog fixes a price of the product's variants (`breaksFixedPrice`).
+/// Whether the market's catalog fixes a price of the product's variants.
 pub fn fixed_price(b: &Breaks, p: Option<&Pricing>) -> bool {
     p.is_some_and(|p| b.variants.iter().any(|v| v.id.parse::<uuid::Uuid>().is_ok_and(|id| p.fixed_minor.contains_key(&id))))
 }
@@ -930,7 +949,7 @@ fn json(b: &Breaks, money_format: Option<&str>, pricing: Option<&Pricing>) -> St
         l.hide_stepper,
         js(&b.style),
         money_format.map_or("null".into(), js),
-        pricing.and_then(market_json).map(|m| format!(",\"m\":{m}")).unwrap_or_default()
+        pricing.and_then(|p| market_json(p, &b.variants)).map(|m| format!(",\"m\":{m}")).unwrap_or_default()
     )
 }
 
@@ -958,13 +977,23 @@ mod tests {
             compare_at_fixed_minor: Default::default(),
             hide_compare_at: false,
         };
-        assert_eq!(market_json(&p).unwrap(), r#"{"currency":"AED","rate":0.0431,"adjustmentBp":0,"rounding":"x99","digits":2,"locale":"en-AE"}"#);
+        assert_eq!(market_json(&p, &[]).unwrap(), r#"{"currency":"AED","rate":0.0431,"adjustmentBp":0,"rounding":"x99","digits":2,"locale":"en-AE"}"#);
         p.currency = "KWD".into();
         p.rate = 1.0;
         p.adjustment_bp = 1000.0;
-        assert_eq!(market_json(&p).unwrap(), r#"{"currency":"KWD","rate":1,"adjustmentBp":1000,"rounding":"x99","digits":3,"locale":"en-KW"}"#);
+        assert_eq!(market_json(&p, &[]).unwrap(), r#"{"currency":"KWD","rate":1,"adjustmentBp":1000,"rounding":"x99","digits":3,"locale":"en-KW"}"#);
+        // The product's fixed prices, in its variants' order; others' are left out.
+        let id = |n: u8| format!("01a2ffff-0000-7000-8000-0000000000{n:02}");
+        let v = |n: u8| BVariant { id: id(n), title: String::new(), price: 100, cap: None, purchasable: true, option_value_ids: vec![] };
+        p.fixed_minor.insert(id(2).parse().unwrap(), 4500);
+        p.fixed_minor.insert(id(1).parse().unwrap(), 1250);
+        p.fixed_minor.insert(id(9).parse().unwrap(), 1);
+        assert_eq!(
+            market_json(&p, &[v(1), v(3), v(2)]).unwrap(),
+            format!(r#"{{"currency":"KWD","rate":1,"adjustmentBp":1000,"rounding":"x99","digits":3,"locale":"en-KW","fixed":{{"{}":1250,"{}":4500}}}}"#, id(1), id(2))
+        );
         p.currency = "XYZ".into();
-        assert_eq!(market_json(&p).unwrap(), r#"{"currency":"INR","rate":1,"adjustmentBp":0,"rounding":"none","digits":2,"locale":"en-IN"}"#);
+        assert_eq!(market_json(&p, &[]).unwrap(), r#"{"currency":"INR","rate":1,"adjustmentBp":0,"rounding":"none","digits":2,"locale":"en-IN"}"#);
     }
 
     #[test]

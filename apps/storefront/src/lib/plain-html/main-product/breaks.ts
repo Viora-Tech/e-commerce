@@ -1,5 +1,12 @@
 import type { BreakLook, BreakProduct, QuantityBreakDeal } from '@commerce/blocks/quantity-breaks'
-import { CURRENCIES, formatPresentment, isCurrency, type MarketPricing } from '@commerce/money'
+import {
+  CURRENCIES,
+  formatPresentment,
+  formatPresentmentCart,
+  hasFixedPrice,
+  isCurrency,
+  type MarketPricing,
+} from '@commerce/money'
 import { BREAKS_DRAW } from './breaks-draw'
 
 /**
@@ -43,6 +50,10 @@ type Draw = (
     ticked: string[]
   },
   money: (paise: number) => string,
+  cart: {
+    fmt: (paise: number, picks: { id: string; pricePaise: number }[], gross: number) => string
+    fixed: (id: string) => boolean
+  } | null,
 ) => { html: string; pick: Pick | null }
 
 // The same source the island runs, so the first state and every later one draw alike.
@@ -59,13 +70,19 @@ export type BreaksMarket = {
   rounding: MarketPricing['rounding']
   digits: number
   locale: string
+  /** The catalog's fixed prices of the product's variants (minor units), when it has any. */
+  fixed?: Record<string, number>
 }
 
-export function breaksMarket(p: MarketPricing): BreaksMarket {
+export function breaksMarket(p: MarketPricing, variantIds: readonly string[] = []): BreaksMarket {
   if (!isCurrency(p.currency)) {
     return { currency: 'INR', rate: 1, adjustmentBp: 0, rounding: 'none', digits: 2, locale: 'en-IN' }
   }
   const meta = CURRENCIES[p.currency]
+  const fixed = variantIds.flatMap((id): [string, number][] => {
+    const minor = p.fixedMinor?.[id]
+    return minor === undefined ? [] : [[id, minor]]
+  })
   return {
     currency: p.currency,
     rate: p.rate,
@@ -73,16 +90,8 @@ export function breaksMarket(p: MarketPricing): BreaksMarket {
     rounding: p.rounding,
     digits: meta.minorUnit,
     locale: meta.defaultLocale,
+    ...(fixed.length > 0 ? { fixed: Object.fromEntries(fixed) } : {}),
   }
-}
-
-/**
- * Whether a market's catalog fixes the price of any of the product's variants: React's cards
- * then sum fixed unit prices per line and drop "each" (`useBreakCards`), which the plain cards
- * do not do yet.
- */
-export function breaksFixedPrice(data: PlainBreaks, p: MarketPricing | null): boolean {
-  return data.product.variants.some((v) => p?.fixedMinor?.[v.id] !== undefined)
 }
 
 /**
@@ -95,16 +104,36 @@ export function breaksHtml(
   moneyFormat: string | null,
   pricing: MarketPricing | null = null,
 ): string {
+  // A catalog's fixed prices: React's cards sum them per line and drop "each" (`useBreakCards`).
+  const cart =
+    pricing && data.product.variants.some((v) => hasFixedPrice(pricing, v.id))
+      ? {
+          fmt: (paise: number, picks: { id: string; pricePaise: number }[], gross: number) =>
+            formatPresentmentCart(
+              paise,
+              picks.map((v) => ({
+                variantId: v.id,
+                quantity: 1,
+                unitPricePaise: v.pricePaise,
+                linePaise: v.pricePaise,
+              })),
+              gross,
+              pricing,
+            ),
+          fixed: (id: string) => hasFixedPrice(pricing, id),
+        }
+      : null
   const out = draw(
     data,
     { variantId: null, quantity: data.deal.defaultQuantity, chosen: {}, gifts: {}, ticked: [] },
     pricing ? (paise) => formatPresentment(paise, pricing) : money,
+    cart,
   )
   if (!out.html) return ''
   const json = JSON.stringify({
     ...data,
     f: moneyFormat,
-    ...(pricing ? { m: breaksMarket(pricing) } : {}),
+    ...(pricing ? { m: breaksMarket(pricing, data.product.variants.map((v) => v.id)) } : {}),
   }).replace(/</g, '\\u003c')
   return `${out.html}<script type="application/json" data-qb-data>${json}</script>`
 }
@@ -244,7 +273,7 @@ export const BREAKS_ISLAND = `(function () {
   var inr = null;
   // A market (\`breaksMarket\`): \`formatPresentment\`, rate, adjustment and rounding, then the
   // currency's own words (\`formatMoney\`).
-  function market(paise) {
+  function minorOf(paise) {
     var m = data.m, minor = paise;
     if (!(m.currency === 'INR' && m.rate === 1 && m.adjustmentBp === 0) && paise !== 0) {
       var scale = Math.pow(10, m.digits);
@@ -255,10 +284,25 @@ export const BREAKS_ISLAND = `(function () {
       else units = Math.round(major * scale);
       minor = (paise < 0 ? -1 : 1) * Math.max(units, 0);
     }
+    return minor;
+  }
+  function wordMinor(minor) {
+    var m = data.m;
     var value = minor / Math.pow(10, m.digits);
     var digits = Number.isInteger(value) ? 0 : m.digits;
     return new Intl.NumberFormat(m.locale, { style: 'currency', currency: m.currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
   }
+  function market(paise) { return wordMinor(minorOf(paise)); }
+  // \`formatPresentmentCart\`: fixed unit prices summed per line, the rest shifted by the same.
+  var fx = data.m && data.m.fixed;
+  var cart = fx ? {
+    fixed: function (id) { return fx[id] !== undefined; },
+    fmt: function (paise, picks, gross) {
+      if (!picks.some(function (v) { return fx[v.id] !== undefined; })) return market(paise);
+      var sub = picks.reduce(function (n, v) { return n + (fx[v.id] !== undefined && v.pricePaise > 0 ? fx[v.id] : minorOf(v.pricePaise)); }, 0);
+      return wordMinor(Math.max(0, minorOf(paise) + sub - minorOf(gross)));
+    }
+  } : null;
   function money(paise) {
     if (data.m) return market(paise);
     var f = data.f;
@@ -293,7 +337,7 @@ export const BREAKS_ISLAND = `(function () {
     return { add: add, label: add && add.querySelector('.btn__label'), now: now };
   }
   function redraw() {
-    var out = qbDraw(data, state, money);
+    var out = qbDraw(data, state, money, cart);
     var el = box.querySelector('[data-quantity-breaks]');
     pick = out.pick;
     if (el) {

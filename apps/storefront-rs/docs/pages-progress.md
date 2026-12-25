@@ -100,8 +100,8 @@ would, provider readiness, Velocity plans, the cards, the data script). Also fix
 the old built-in EMI hint now follows the embed's "under the price" (what React shows), not the
 section prop. Hand-backs: `main-product:emi-network` (Snapmint or Razorpay ready: Next reads
 their real URLs), `main-product:emi-staff` (Velocity on Sandbox keys, staff only),
-`main-product:emi-offers` (the app's Offers card; Rust hands back whenever one of its switches
-is on), `main-product:rust-emi-settings` (Rust only, settings Zod might refuse).
+`main-product:rust-emi-settings` (Rust only, settings Zod might refuse). The app's Offers card
+and tab are drawn since 25 Dec (night), see below.
 Parity: `whole.py --products` **14/14** at the time, **17/17** with the reviews cases, **23/23** with video and launch (+4: Cashfree card EMI; Velocity Pay in 4 with a fee +
 Cashfree + offers line on 12 variants; embed not under the price; EMI + quantity breaks),
 content pages **38/38**. Browser: the sheet opens, plan picks redraw, Buy posts
@@ -116,7 +116,9 @@ Left inside the box:
   the [3, 6] estimate, the fee, "Pay X now"), Razorpay's credit-card banner or card line with
   bank logos and "+N", "Secured by Razorpay", and the sheet's bank rows (no-cost months, credit /
   debit switches, "Show N more banks", Pay later); `emi.rs` writes the same bytes. Razorpay
-  without any bank plan hands back (`main-product:emi-razorpay-widget`). Checked by 77 generated
+  whose banks could not be read is drawn since 25 Dec (night): estimated plans, and the sheet
+  shows Razorpay's own widget (the data's `w`, `RAZORPAY_WIDGET_SRC`; tests use the fake at
+  `/razorpay/affordability.js`, never the real script). Checked by 77 generated
   card cases (11 provider mixes x 7 prices, `main-product-emi-cases.json`, Rust test
   `matches_next_cards`) and 8 whole.py cases (`--emi-net`, which starts the fake on port 4697;
   Next and Rust must run with `fake_emi_env()`). Browser: the plain sheet's text, after "Show
@@ -175,9 +177,22 @@ Left inside the box:
   Since 25 Dec (late) also drawn: Quantity breaks cards in a market (every amount
   `formatPresentment`'s; the island converts with the same rule from the data's `m`), EMI tiles in
   a rupee market at home (they stay at the rupee price, as React's `EmiOffers`), and on Rust a
-  product outside the market's catalog (drawn without a Liquid `product`, as Next does). Still
-  Next's: breaks cards when the market's catalog fixes a price of the product's variants
-  (`main-product:market-breaks-fixed`). whole.py `--products` has 13 market cases.
+  product outside the market's catalog (drawn without a Liquid `product`, as Next does). Since 25 Dec
+  (night) also the catalog's fixed prices (`formatPresentmentCart` over the picks, no "each"; the
+  island gets the product's fixed prices in `m.fixed`). Still Next's: fixed prices in a currency
+  the page cannot word (`main-product:market-breaks-fixed`). whole.py `--products` has 14 market
+  cases.
+
+- EMI app Offers card and tab (25 Dec, night, both sides): `productEmiDeals` on Next and
+  `main_product/deals.rs` on Rust (picked codes then automatic discounts with `dealDiscountsFor`'s
+  rules, product collections, the free-shipping hint from the zones, `null` under the Delivery
+  options app when an option is on; Rust reads that without Zod). `emi-draw.ts` `emDeals` /
+  `emDealsList` draw the "N offers · save up to" line, the sheet title "EMI & offers", the
+  Plans / Offers tabs and the Offers list with Copy code; `emi.rs` writes the same line. With a
+  UPI offer the box drops its own UPI line (React's `upiInOffers`). Checked by 105 generated EMI
+  cases, the vitest `emi-deals.test.ts` (rows and list equal React's `dealItems` /
+  `EmiDealsList`), Rust tests `discounts_like_deal_discounts_for` and `free_shipping_thresholds`,
+  6 whole.py `emi offers:` cases, and in the browser (the Offers tab is the same HTML as React's).
 
 ## Store SEO quick wins (25 Dec)
 

@@ -834,6 +834,50 @@ const emiCases = [
   emiCase('snapmint + velocity', [SNAP, VEL]),
   emiCase('velocity + razorpay', [VEL, RZP]),
   emiCase('razorpay no banks left', [{ ...RZP, banks: [] }, CF]),
+  // Razorpay's banks could not be read: estimated plans, and its own widget in the sheet (`w`).
+  {
+    ...emiCase('razorpay banks unread (widget)', [{ ...RZP, banks: null }]),
+    emi: { ...emiCase('', [{ ...RZP, banks: null }], emiD({ noCostMonths: [6] })).emi, w: 'https://cdn.razorpay.com/widgets/affordability/affordability.js' },
+  },
+  emiCase('razorpay banks unread + snapmint', [{ ...RZP, banks: null }, SNAP]),
+  // The app's Offers card (`productEmiDeals`): the line under the cards and the sheet's title.
+  {
+    ...emiCase('deals: upi percent, bank offer, codes, free shipping above', [RZP, SNAP]),
+    emi: {
+      ...emiCase('', [RZP, SNAP]).emi,
+      deals: {
+        upi: { type: 'percent', value: -500 },
+        bankOffers: [{ title: '10% off with HDFC cards', detail: 'Up to ₹1,500' }, { title: 'Axis <b>&', detail: '' }],
+        discounts: [
+          { code: 'SAVE10', method: 'percent', value: 1000, minSubtotalPaise: 500000, minQuantity: null },
+          { code: 'FLAT500', method: 'fixed', value: 50000, minSubtotalPaise: null, minQuantity: 2 },
+          { code: null, method: 'percent', value: 1250, minSubtotalPaise: null, minQuantity: null },
+          { code: 'SHIPFREE', method: 'free_shipping', value: 0, minSubtotalPaise: 0, minQuantity: null },
+        ],
+        shipping: { charged: true, freeAbovePaise: 300000 },
+      },
+    },
+  },
+  {
+    ...emiCase('deals: upi fixed only', [CF]),
+    emi: { ...emiCase('', [CF]).emi, deals: { upi: { type: 'fixed', value: -2500 }, bankOffers: [], discounts: [], shipping: null } },
+  },
+  {
+    ...emiCase('deals: store ships free, one automatic fixed', [SNAP]),
+    emi: {
+      ...emiCase('', [SNAP]).emi,
+      deals: {
+        upi: null,
+        bankOffers: [],
+        discounts: [{ code: null, method: 'fixed', value: 99900, minSubtotalPaise: null, minQuantity: null }],
+        shipping: { charged: false, freeAbovePaise: null },
+      },
+    },
+  },
+  {
+    ...emiCase('deals: charged, no free promise (no row)', [VEL]),
+    emi: { ...emiCase('', [VEL]).emi, deals: { upi: null, bankOffers: [{ title: 'Bank offer', detail: '' }], discounts: [], shipping: { charged: true, freeAbovePaise: null } } },
+  },
 ]
 const emiPrices = [99900, 149900, 199900, 349900, 649900, 1299900, 25000000]
 writeFileSync(

@@ -1,9 +1,13 @@
-import { formatPresentment, type MarketPricing, tierAmount } from '@commerce/money'
+import {
+  formatPresentment,
+  formatPresentmentCart,
+  type MarketPricing,
+  tierAmount,
+} from '@commerce/money'
 import { describe, expect, it } from 'vitest'
 import {
   BREAKS_ISLAND,
   type BreaksMarket,
-  breaksFixedPrice,
   breaksHtml,
   breaksMarket,
   type PlainBreaks,
@@ -40,11 +44,43 @@ describe('plain Quantity breaks math', () => {
 describe('plain Quantity breaks in a market', () => {
   // The island's `market` must word every amount as the server's `formatPresentment` does.
   const src = BREAKS_ISLAND.slice(
-    BREAKS_ISLAND.indexOf('function market(paise)'),
+    BREAKS_ISLAND.indexOf('function minorOf(paise)'),
     BREAKS_ISLAND.indexOf('function money(paise)'),
   )
-  const islandMarket = (m: BreaksMarket) =>
-    new Function('data', `${src}\nreturn market`)({ m }) as (paise: number) => string
+  type Cart = {
+    fmt: (paise: number, picks: { id: string; pricePaise: number }[], gross: number) => string
+    fixed: (id: string) => boolean
+  } | null
+  const island = (m: BreaksMarket) =>
+    new Function('data', `${src}\nreturn { market: market, cart: cart }`)({ m }) as {
+      market: (paise: number) => string
+      cart: Cart
+    }
+  const islandMarket = (m: BreaksMarket) => island(m).market
+
+  it("sums a catalog's fixed prices like formatPresentmentCart", () => {
+    const markets: MarketPricing[] = [
+      { currency: 'AED', rate: 0.0431, adjustmentBp: 250, rounding: 'x99', fixedMinor: { a: 9_900, b: 15_000 } },
+      { currency: 'JPY', rate: 1.79, adjustmentBp: 0, rounding: 'whole', fixedMinor: { a: 7_000 } },
+      { currency: 'INR', rate: 1, adjustmentBp: 0, rounding: 'none', fixedMinor: { b: 300_000 } },
+    ]
+    const v = { a: 359_900, b: 499_900, c: 129_900 }
+    const sets: (keyof typeof v)[][] = [['a'], ['a', 'a', 'c'], ['b', 'c'], ['c', 'c'], ['a', 'b', 'c']]
+    for (const p of markets) {
+      const cart = island(breaksMarket(p, ['a', 'b', 'c'])).cart
+      expect(cart).not.toBeNull()
+      for (const set of sets) {
+        const picks = set.map((id) => ({ id, pricePaise: v[id] }))
+        const gross = picks.reduce((n, x) => n + x.pricePaise, 0)
+        const lines = picks.map((x) => ({ variantId: x.id, quantity: 1, unitPricePaise: x.pricePaise, linePaise: x.pricePaise }))
+        for (const paise of [gross, Math.round(gross * 0.9), gross - 50_000]) {
+          expect(cart?.fmt(paise, picks, gross)).toBe(formatPresentmentCart(paise, lines, gross, p))
+        }
+      }
+      expect(cart?.fixed('c')).toBe(false)
+    }
+    expect(island(breaksMarket(markets[0] as MarketPricing, ['c'])).cart).toBeNull()
+  })
 
   it('converts like formatPresentment in every rounding and currency', () => {
     const markets: MarketPricing[] = [
@@ -106,7 +142,10 @@ describe('plain Quantity breaks in a market', () => {
     expect(html).toContain(formatPresentment(647_820, p))
     expect(html).not.toContain('RUPEES')
     expect(html).toContain('"m":{"currency":"AED","rate":0.0431,"adjustmentBp":0,"rounding":"x99","digits":2,"locale":"en-AE"}')
-    expect(breaksFixedPrice(data, { ...p, fixedMinor: { v: 100 } })).toBe(true)
-    expect(breaksFixedPrice(data, p)).toBe(false)
+    // A fixed price: the sum of fixed unit prices, no "each", and the island gets the prices.
+    const fixed = breaksHtml(data, () => 'RUPEES', null, { ...p, fixedMinor: { v: 15_000 } })
+    expect(fixed).toContain(formatPresentmentCart(647_820, [{ variantId: 'v', quantity: 1, unitPricePaise: 359_900, linePaise: 359_900 }, { variantId: 'v', quantity: 1, unitPricePaise: 359_900, linePaise: 359_900 }], 719_800, { ...p, fixedMinor: { v: 15_000 } }))
+    expect(fixed).not.toContain(' each')
+    expect(fixed).toContain('"locale":"en-AE","fixed":{"v":15000}}')
   })
 })

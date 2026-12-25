@@ -170,7 +170,17 @@ def fake_emi_env():
     return {
         "SNAPMINT_SCRIPT_BASE": f"http://127.0.0.1:{FAKE_EMI_PORT}/snapmint/",
         "RAZORPAY_API_BASE": f"http://127.0.0.1:{FAKE_EMI_PORT}/razorpay/",
+        "RAZORPAY_WIDGET_SRC": f"http://127.0.0.1:{FAKE_EMI_PORT}/razorpay/affordability.js",
     }
+
+
+# A stand-in for Razorpay's affordability script (never the real one): draws a marked box.
+FAKE_AFFORDABILITY = """window.RazorpayAffordabilitySuite = function (c) {
+  this.render = function () {
+    var el = document.getElementById('razorpay-affordability-widget');
+    el.innerHTML = '<p data-fake-affordability>Fake Razorpay widget for ' + c.key + ' at ' + c.amount + '</p>';
+  };
+};"""
 
 
 def start_fake_emi():
@@ -189,6 +199,8 @@ def start_fake_emi():
             if u.path.startswith("/snapmint/") and u.path[10:] in FAKE_SNAPMINT:
                 plans = json.dumps(FAKE_SNAPMINT[u.path[10:]]).replace("\\", "\\\\").replace('"', '\\"')
                 body, kind = f"window.SnapmintMerchant = {{ id: 1, plans: JSON.parse('{plans}') }};", "application/javascript"
+            elif u.path == "/razorpay/affordability.js":
+                body, kind = FAKE_AFFORDABILITY, "application/javascript"
             elif u.path == "/razorpay/methods":
                 key = (parse_qs(u.query).get("key_id") or [""])[0]
                 if key in FAKE_RAZORPAY:
@@ -240,6 +252,44 @@ EMI_NET_CASES = [
     ("emi: all four, fee, offers line", "wlmouse-chunhua-gaming-mouse-pad", EMI_ALL, emi_sql({"providers": ["cashfree", "velocity", "snapmint", "razorpay"], "minPricePaise": 50000, "snapmint": {"minOrderPaise": 50000}, "razorpay": {"minOrderPaise": 50000, "payLater": True}, "offersText": "Bank offers at checkout", "placements": {"offersLine": True}})),
     ("emi: snapmint + breaks", "wlmouse-chunhua-gaming-mouse-pad", EMI_SNAP, emi_sql({"providers": ["snapmint"], "minPricePaise": 50000, "snapmint": {"minOrderPaise": 50000}}) + BREAK_CASES[0][2]),
 ]
+# The app's Offers card and tab (`productEmiDeals`): UPI price and bank offers, picked codes and
+# automatic discounts (tagged rows under DEAL_ID, removed by the restore), free shipping from the
+# local zones.
+EMI_UPI = {**EMI_BOTH, "enabled": EMI_BOTH["enabled"] + ["manual"], "adjustments": {**EMI_BOTH["adjustments"], "manual": {"type": "percent", "value": -3}}}
+OFFER_CODES = [f"{DEAL_ID}a1", f"{DEAL_ID}a2", f"{DEAL_ID}a3"]
+
+
+def offers_sql(handle):
+    """Discounts for the Offers tab on `handle`: three codes (one ended), automatic ones."""
+    prod = f"(select id from product where handle = '{handle}')"
+    coll = f"(select jsonb_build_array(collection_id::text) from collection_product where product_id = {prod} order by collection_id limit 1)"
+    return f"""
+insert into discount (id, store_id, title, kind, code, method, value, min_subtotal_paise, min_quantity, applies_to, applies_to_ids, type, status, ends_at, product_values, managed_by, customer_eligibility, usage_limit, used_count)
+values
+  ('{DEAL_ID}a1', '{STORE}', 'Ten off', 'code', 'SAVE10', 'percent', 1000, 500000, null, 'all', '[]', 'order', 'active', null, null, null, 'all', null, 0),
+  ('{DEAL_ID}a2', '{STORE}', 'Flat', 'code', 'FLAT500', 'fixed', 50000, null, 2, 'all', '[]', 'products', 'active', null, null, null, 'all', null, 0),
+  ('{DEAL_ID}a3', '{STORE}', 'Ended', 'code', 'OLD20', 'percent', 2000, null, null, 'all', '[]', 'order', 'active', '2026-01-01T00:00:00Z', null, null, 'all', null, 0),
+  ('{DEAL_ID}a4', '{STORE}', 'Collection', 'automatic', null, 'percent', 1250, null, null, 'collections', {coll}, 'products', 'active', null, null, null, 'all', null, 0),
+  ('{DEAL_ID}a5', '{STORE}', 'Own price', 'automatic', null, 'fixed', 10000, null, null, 'products', jsonb_build_array({prod}::text), 'products', 'active', null, jsonb_build_object({prod}::text, 25000), null, 'all', null, 0),
+  ('{DEAL_ID}a6', '{STORE}', 'Ship', 'automatic', null, 'free_shipping', 0, 0, null, 'all', '[]', 'shipping', 'active', null, null, null, 'all', null, 0),
+  ('{DEAL_ID}a7', '{STORE}', 'VIP', 'automatic', null, 'percent', 3000, null, null, 'all', '[]', 'order', 'active', null, null, null, 'segments', null, 0),
+  ('{DEAL_ID}a8', '{STORE}', 'Used up', 'automatic', null, 'percent', 3000, null, null, 'all', '[]', 'order', 'active', null, null, null, 'all', 5, 5),
+  ('{DEAL_ID}a9', '{STORE}', 'App tier', 'automatic', null, 'percent', 3000, null, null, 'all', '[]', 'order', 'active', null, null, 'cart-drawer', 'all', null, 0);
+"""
+
+
+OFFERS_ALL = {"payment": True, "bankOffers": [{"title": " 10% off with HDFC cards ", "detail": "Up to ₹1,500"}, {"title": "", "detail": "dropped"}, {"title": "Axis <b>& more"}], "discounts": True, "codeIds": OFFER_CODES + [OFFER_CODES[0]], "freeShipping": True}
+EMI_OFFER_CASES = [
+    ("emi offers: UPI + bank offers", "superglide-glass-mousepad-v2", EMI_UPI, emi_sql({**EMI_LINE, "offers": {"payment": True, "bankOffers": OFFERS_ALL["bankOffers"]}})),
+    ("emi offers: codes + automatic", "superglide-glass-mousepad-v2", EMI_BOTH, emi_sql({**EMI_LINE, "offers": {"discounts": True, "codeIds": OFFER_CODES}}) + offers_sql("superglide-glass-mousepad-v2")),
+    ("emi offers: free shipping (zones)", "wlmouse-chunhua-gaming-mouse-pad", EMI_BOTH, emi_sql({**EMI_LINE, "offers": {"freeShipping": True}})),
+    ("emi offers: everything, UPI in offers", "superglide-glass-mousepad-v2", EMI_UPI, emi_sql({**EMI_LINE, "offers": OFFERS_ALL}) + offers_sql("superglide-glass-mousepad-v2")),
+    ("emi offers: switches on, nothing to show", "wlmouse-chunhua-gaming-mouse-pad", EMI_BOTH, emi_sql({**EMI_LINE, "offers": {"payment": True, "discounts": True}})),
+    ("emi offers: delivery app with no options", "wlmouse-chunhua-gaming-mouse-pad", EMI_BOTH,
+     emi_sql({**EMI_LINE, "offers": {"freeShipping": True}}) + f"update store set apps = jsonb_set(apps, '{{installed}}', (apps->'installed') || '[\"delivery-options\"]'::jsonb) where id = '{STORE}';\n"),
+]
+
+
 EMI_CASES = [
     # (name, handle, payments, sql)
     ("emi: cashfree card EMI", "wlmouse-chunhua-gaming-mouse-pad", EMI_CASHFREE, emi_sql({"providers": ["cashfree"]})),
@@ -718,8 +768,10 @@ MARKET_CASES = [
      market_sql(currency="JPY", rate="1.79", rounding="whole") + BREAK_CASES[1][2], market_headers("JPY")),
     ("market: India +10%, breaks convert", BREAK_CASES[0][1], None,
      market_sql(currency="INR", rate="null", rounding="none", bp=1000, country="IN") + BREAK_CASES[0][2], market_headers("INR", "IN")),
-    ("market: AED, breaks with a fixed price hand back", BREAK_CASES[0][1], None,
+    ("market: AED, breaks with a fixed price", BREAK_CASES[0][1], None,
      market_sql(catalog=("all", 0, True, [], {BREAK_CASES[0][1]: (19900, 24900)})) + BREAK_CASES[0][2], market_headers("AED")),
+    ("market: JPY whole, breaks with a fixed price", BREAK_CASES[0][1], None,
+     market_sql(currency="JPY", rate="1.79", rounding="whole", catalog=("all", 0, True, [], {BREAK_CASES[0][1]: (6500, 8000)})) + BREAK_CASES[0][2], market_headers("JPY")),
 ]
 EMI_NET_CASES += [
     ("emi: snapmint + pre-order deposit", "es-saturn-pro-gaming-mousepad", EMI_SNAP,
@@ -856,7 +908,7 @@ values ('{POLICY_ID}11', '{STORE}', 'refund-policy', 'Refunds', '{{}}'::jsonb, {
             setups = [(f"product {h}", h, None, "") for h in PRODUCTS] + [
                 ("product UPI price + policy panels", PRODUCTS[0], upi, panels),
                 ("product 12 variants + UPI", PRODUCTS[1], upi, ""),
-            ] + [(name, handle, None, q) for name, handle, q in BREAK_CASES] + EMI_CASES + REVIEW_CASES + VIDEO_CASES + LAUNCH_CASES + PREORDER_CASES + [c[:4] for c in MARKET_CASES] + (EMI_NET_CASES if a.emi_net else [])
+            ] + [(name, handle, None, q) for name, handle, q in BREAK_CASES] + EMI_CASES + EMI_OFFER_CASES + REVIEW_CASES + VIDEO_CASES + LAUNCH_CASES + PREORDER_CASES + [c[:4] for c in MARKET_CASES] + (EMI_NET_CASES if a.emi_net else [])
             fake = start_fake_emi() if a.emi_net else None
             if a.emi_net and fake is None:
                 print("fake EMI port busy: is another run going?", flush=True)

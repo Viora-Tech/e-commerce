@@ -72,7 +72,9 @@ function qbTierLine(label, each, saved) {
 }
 var QB_GIFT_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" class="qb-gift-svg" fill="none" stroke="currentColor"><path stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" d="M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7Zm0 0h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7Z"></path></svg>';
 function qbWas(text) { return '<s class="qb-was"><span class="qb-sr">Usual price </span>' + qbEsc(text) + '</s>'; }
-function qbDraw(data, state, money) {
+// `cart` (a market whose catalog fixes some prices, else null): `fmt(paise, picks, gross)` is
+// `formatPresentmentCart` over the picks, `fixed(id)` whether a variant has its own price.
+function qbDraw(data, state, money, cart) {
   var deal = data.deal, product = data.product, look = data.look, x = deal.extras || null;
   var pageId = state.variantId || product.firstVariantId;
   var onPage = pageId ? product.variants.filter(function (v) { return v.id === pageId; })[0] : product.variants.filter(function (v) { return v.purchasable; })[0];
@@ -84,18 +86,21 @@ function qbDraw(data, state, money) {
   var amounts = function (tier) {
     var picks = qbItemPicks(product, tier.quantity, page, chosen);
     var p = qbTierPrice(tier, picks);
-    return { picks: picks, p: p, saved: look.savings === 'amount' ? money(p.saved) : p.percent + '%' };
+    var show = function (paise) { return cart ? cart.fmt(paise, picks, p.gross) : money(paise); };
+    // A market's own fixed price has no rupee price per item to show.
+    var fixed = Boolean(cart) && picks.some(function (v) { return cart.fixed(v.id); });
+    return { picks: picks, p: p, show: show, fixed: fixed, saved: look.savings === 'amount' ? money(p.saved) : p.percent + '%' };
   };
   var views = deal.tiers.map(function (tier) {
     var a = amounts(tier), p = a.p, saves = p.saved > 0;
-    var each = look.showEach && p.each !== null ? money(p.each) + ' each' : null;
+    var each = look.showEach && p.each !== null && !a.fixed ? money(p.each) + ' each' : null;
     return {
       quantity: tier.quantity,
       title: tier.name || (tier.quantity === 1 ? 'Single' : 'Pack of ' + tier.quantity),
       pill: saves ? 'Save ' + a.saved : null,
       line: qbTierLine(tier.label, each, saves ? money(p.saved) : null),
-      price: money(p.total),
-      was: saves ? money(p.gross) : null,
+      price: a.show(p.total),
+      was: saves ? a.show(p.gross) : null,
       badge: look.showBadge && tier.badge ? tier.badge : null,
       unavailable: left !== null && left < tier.quantity ? 'Only ' + left + ' left' : null
     };
@@ -222,7 +227,7 @@ function qbDraw(data, state, money) {
   var inr = null;
   // A market (`breaksMarket`): `formatPresentment`, rate, adjustment and rounding, then the
   // currency's own words (`formatMoney`).
-  function market(paise) {
+  function minorOf(paise) {
     var m = data.m, minor = paise;
     if (!(m.currency === 'INR' && m.rate === 1 && m.adjustmentBp === 0) && paise !== 0) {
       var scale = Math.pow(10, m.digits);
@@ -233,10 +238,25 @@ function qbDraw(data, state, money) {
       else units = Math.round(major * scale);
       minor = (paise < 0 ? -1 : 1) * Math.max(units, 0);
     }
+    return minor;
+  }
+  function wordMinor(minor) {
+    var m = data.m;
     var value = minor / Math.pow(10, m.digits);
     var digits = Number.isInteger(value) ? 0 : m.digits;
     return new Intl.NumberFormat(m.locale, { style: 'currency', currency: m.currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
   }
+  function market(paise) { return wordMinor(minorOf(paise)); }
+  // `formatPresentmentCart`: fixed unit prices summed per line, the rest shifted by the same.
+  var fx = data.m && data.m.fixed;
+  var cart = fx ? {
+    fixed: function (id) { return fx[id] !== undefined; },
+    fmt: function (paise, picks, gross) {
+      if (!picks.some(function (v) { return fx[v.id] !== undefined; })) return market(paise);
+      var sub = picks.reduce(function (n, v) { return n + (fx[v.id] !== undefined && v.pricePaise > 0 ? fx[v.id] : minorOf(v.pricePaise)); }, 0);
+      return wordMinor(Math.max(0, minorOf(paise) + sub - minorOf(gross)));
+    }
+  } : null;
   function money(paise) {
     if (data.m) return market(paise);
     var f = data.f;
@@ -271,7 +291,7 @@ function qbDraw(data, state, money) {
     return { add: add, label: add && add.querySelector('.btn__label'), now: now };
   }
   function redraw() {
-    var out = qbDraw(data, state, money);
+    var out = qbDraw(data, state, money, cart);
     var el = box.querySelector('[data-quantity-breaks]');
     pick = out.pick;
     if (el) {
