@@ -20,6 +20,40 @@ import { appRouter } from '../src/routers/_app'
 describe('MCP action catalogue', () => {
   it('reads by verb, writes by default, and the explicit tables win', () => {
     expect(classifyAction('orders.list')).toBe('read')
+    expect(classifyAction('orders.linePeek')).toBe('read') // #1908
+    expect(classifyAction('dashboard.todos')).toBe('read') // #1909
+    expect(classifyAction('dashboard.cards')).toBe('read') // #1909
+    expect(classifyAction('analytics.checkoutDropOff')).toBe('read') // #1912
+    expect(classifyAction('shipments.productRecharges')).toBe('read') // #1914
+    expect(isReadPath('analytics.checkoutDropOff')).toBe(true)
+    expect(isReadPath('shipments.productRecharges')).toBe(true)
+    expect(classifyAction('metaobjects.variantMetafields')).toBe('read') // #1918
+    expect(isReadPath('metaobjects.variantMetafields')).toBe(true)
+    expect(classifyAction('customerPrivacy.request')).toBe('read') // #1921
+    expect(isReadPath('customerPrivacy.request')).toBe(true)
+    expect(classifyAction('themes.lastSaved')).toBe('read') // #1921
+    expect(isReadPath('themes.lastSaved')).toBe(true)
+    expect(classifyAction('orders.sessions')).toBe('read') // #1922
+    expect(isReadPath('orders.sessions')).toBe(true)
+    expect(classifyAction('orders.sameBoxChoices')).toBe('read') // #1922
+    expect(isReadPath('orders.sameBoxChoices')).toBe(true)
+    expect(classifyAction('orders.replacementCandidates')).toBe('read') // #1922
+    expect(isReadPath('orders.replacementCandidates')).toBe(true)
+    expect(classifyAction('orders.checkoutDropOff')).toBe('read') // #1922
+    expect(isReadPath('orders.checkoutDropOff')).toBe(true)
+    expect(classifyAction('shipments.courierOverview')).toBe('read') // #1922
+    expect(isReadPath('shipments.courierOverview')).toBe(true)
+    expect(classifyAction('shipments.courierPickupPlaces')).toBe('read') // #1922
+    expect(isReadPath('shipments.courierPickupPlaces')).toBe(true)
+    expect(classifyAction('shipments.weightDisputes')).toBe('read') // #1922
+    expect(isReadPath('shipments.weightDisputes')).toBe(true)
+    expect(classifyAction('orders.draftMarket')).toBe('read') // #1922
+    expect(isReadPath('orders.draftMarket')).toBe(true)
+    expect(classifyAction('analytics.checkoutDropOff')).toBe('read') // #1922
+    expect(isReadPath('analytics.checkoutDropOff')).toBe(true)
+    expect(classifyAction('analytics.targets.suggestions')).toBe('read') // #1922
+    expect(isReadPath('analytics.targets.suggestions')).toBe(true)
+    expect(classifyAction('dashboard.setTodos')).toBe('write')
     expect(classifyAction('store.getGeneral')).toBe('read')
     expect(classifyAction('shipments.quote')).toBe('read')
     expect(classifyAction('shipments.label')).toBe('read')

@@ -142,6 +142,15 @@ export async function storesWithMarketingWork(db: Db): Promise<string[]> {
   return rows.map((r) => r.id)
 }
 
+/**
+ * Store ids with Year recap messages due (queued and past their send time), for the worker's
+ * marketing tick. SECURITY DEFINER backed (`stores_with_recap_sends`, migration 0327); ids only.
+ */
+export async function storesWithRecapSends(db: Db): Promise<string[]> {
+  const rows = await db.execute<{ id: string }>(sql`select stores_with_recap_sends() as id`)
+  return rows.map((r) => r.id)
+}
+
 /** Store ids with automation work due (waits, retries, lost runs, approvals, schedules). SECURITY DEFINER backed. */
 export async function storesWithAutomationWork(db: Db): Promise<string[]> {
   const rows = await db.execute<{ id: string }>(sql`select stores_with_automation_work() as id`)

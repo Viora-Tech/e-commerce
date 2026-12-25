@@ -7,6 +7,7 @@ import {
   portalInternalPath,
   portalPathRest,
 } from './portal-routing'
+import { RECAP_PREFIX, recapInternalPath } from './recap-routing'
 import { shopifyJsonPath } from './shopify-json/paths'
 
 /**
@@ -122,7 +123,8 @@ export function routeForStore(storeId: string, pathname: string): Route {
     internal(pathname, CHAT_FRAME_PREFIX) ||
     internal(pathname, HONO_PREFIX) ||
     internal(pathname, PORTAL_PREFIX) ||
-    internal(pathname, CONTRACT_PREFIX)
+    internal(pathname, CONTRACT_PREFIX) ||
+    internal(pathname, RECAP_PREFIX)
   ) {
     return { kind: 'forbidden' }
   }
@@ -137,6 +139,9 @@ export function routeForStore(storeId: string, pathname: string): Route {
   // A company's private contract link (`lib/contract-routing.ts`): outside the theme too.
   const contract = contractInternalPath(storeId, pathname)
   if (contract !== null) return { kind: 'rewrite', path: contract }
+  // A customer's private Year recap link (`lib/recap-routing.ts`): outside the theme too.
+  const recap = recapInternalPath(storeId, pathname)
+  if (recap !== null) return { kind: 'rewrite', path: recap }
   if (pathname === CHAT_FRAME_PATH)
     return { kind: 'rewrite', path: `${CHAT_FRAME_PREFIX}/${storeId}` }
   // IndexNow's key file, `/<key>.txt` at the site root (`app/-s/[storeId]/indexnow/[key]`).

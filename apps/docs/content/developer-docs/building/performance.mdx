@@ -401,7 +401,7 @@ is the same for every visitor without cookies:
 - `GET`/`HEAD` of the home page, products, collections, pages, blogs and articles, policies and
   search;
 - no cookie that changes the HTML (`EDGE_BYPASS_COOKIES`: the cart, sign-in, saved market,
-  consent answer, password pass, previews, the A/B test marker `wc_ab`, `theme` and
+  password pass, previews, the A/B test marker `wc_ab`, `theme` and
   `recently_viewed`). Analytics, attribution, referral and checkout cookies (`NEUTRAL_COOKIES`,
   including the visitor id `wc_vid`) do not count, so a returning visitor still gets the cached
   copy; tests draw a variant only with `wc_ab`, which the visit beacon sets while one runs;
@@ -434,7 +434,6 @@ The origin is ready for it; switching DNS is a separate, owner-run step.
        and not http.cookie contains "wc_customer="
        and not http.cookie contains "wc_staff_as="
        and not http.cookie contains "wc_market="
-       and not http.cookie contains "wc_consent="
        and not http.cookie contains "wc_access="
        and not http.cookie contains "wc_theme_preview="
        and not http.cookie contains "wc_rerender="
@@ -459,7 +458,11 @@ The origin is ready for it; switching DNS is a separate, owner-run step.
    URL only and answers a hit before the origin is asked, so a visitor with a cart must never be
    answered from it. Add a name to that list and to this rule together. Never go back to
    `contains "wc_"`: the visit beacon sets `wc_vid` after the first page, and every later page
-   would skip the cache (18 Dec 2026).
+   would skip the cache (18 Dec 2026). The banner's answer (`wc_consent`) left the list on
+   24 Dec 2026: a shared page is drawn without it and the browser applies it, so a shopper who
+   answered the banner still gets the cached copy. "Recently viewed" (`recently_viewed`) is only
+   saved when the theme draws that row (`lib/recently-viewed-shown.ts`), so imported themes no
+   longer set it.
    **Ad clicks** (`?fbclid=`, `?gclid=`, `utm_*`, `ttclid`, `msclkid`): every click carries a
    unique id, so keyed by the full URL each ad visitor misses the cache and waits on the origin.
    Cache Rules can only drop query params from the key on Enterprise, so a URL rewrite takes them

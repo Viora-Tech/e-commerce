@@ -718,6 +718,14 @@ export const ACTION_DOCS: Record<string, string> = {
   'meilisearch.reindex': "Queues a full rebuild of the store's search index in the worker.",
   'meilisearch.test':
     'Checks the address and admin key, then prepares the index and a search-only key.',
+  'metaAds.connect': '"Allow in Facebook": where to sign in to give ads_read.',
+  'metaAds.pickAccount':
+    "Step 3: the ad account that runs the shop's ads; its first sync starts straight away.",
+  'metaAds.report': "The overview and the campaign list for a range of the shop's days.",
+  'metaAds.state':
+    'Which screen the page shows: waiting for Meta, connect, pick an account, or ready.',
+  'metaAds.syncNow':
+    '"Sync now": the ad account\'s last week (or first 90 days) again within a minute.',
   'metaobjects.fromPreset':
     'A ready-made content type (Size guide, FAQ, ...) from METAOBJECT_PRESETS.',
   'metaobjects.references':
@@ -1060,6 +1068,10 @@ export const ACTION_DOCS: Record<string, string> = {
   'purchaseOrders.updatePastOrderCosts':
     '"Also update the cost on orders already sold": after a save, receipt, charge or document on this order (or shipment), sold lines with no cost or an estimated one take the landed cost.',
   'quantityBreaks.duplicate': 'A paused copy of a deal.',
+  'quantityBreaks.endTest':
+    'End the test keeping A, or B for everyone: only the merchant ever picks.',
+  'quantityBreaks.extraProducts':
+    "The gift and add-on products' names, prices and stock, for the deal's Gift and Add-on tabs.",
   'quantityBreaks.get': 'One deal and what it brought in since it began.',
   'quantityBreaks.overview':
     'Every deal with its last 30 days, and the totals against the 30 days before.',
@@ -1069,6 +1081,10 @@ export const ACTION_DOCS: Record<string, string> = {
     'Create (no id) or save a deal; refused when one of its products is in another live deal.',
   'quantityBreaks.setLive': 'Pause a deal, or put it live again.',
   'quantityBreaks.settings': 'What the cart shows about a deal.',
+  'quantityBreaks.startTest':
+    'Start a 50/50 test of the deal against version B (other tiers, or no deal).',
+  'quantityBreaks.testResults':
+    "Each version's visitors, orders and revenue, and who leads; null before any test.",
   'reauth.passkeyOptions':
     'WebAuthn options for a passkey step-up; the challenge is kept server-side on the session.',
   'reauth.sendOtp': "Mail a fresh step-up code to the member's own address.",
@@ -1448,4 +1464,17 @@ export const ACTION_DOCS: Record<string, string> = {
   'umami.settings.createWebsite': 'Creates a website for this store in Umami and saves its id.',
   'umami.settings.test':
     'Reads the website with the saved key: address, key and website id all work.',
+  'yearRecap.cancel': 'Stops the messages that have not gone out yet.',
+  'yearRecap.preview':
+    "One customer's story (or a sample's) and a two-hour preview link to the real page.",
+  'yearRecap.sampleCustomers':
+    'Up to 30 customers with orders in the year, most orders first, for the preview picker.',
+  'yearRecap.send':
+    'Queues the confirmed send; expected is the count the merchant saw and confirmed.',
+  'yearRecap.sendCount':
+    "How many customers Send would reach right now (the confirm dialog's number).",
+  'yearRecap.sendTest':
+    '"Send me a test": to the signed-in staff member\'s own email only, never anyone else.',
+  'yearRecap.state':
+    'Settings, what stops Send, the counts per group and channel, and the send so far.',
 }

@@ -1,6 +1,5 @@
 import 'server-only'
 import {
-  decodeConsent,
   liveThemeSettings,
   parseCustomerPrivacySettings,
   parseMarketSettings,
@@ -18,7 +17,7 @@ import { parseRichText, richTextToPlainText } from '@commerce/richtext'
 import { eq } from 'drizzle-orm'
 import { cookies, headers } from 'next/headers'
 import { chatwootChatFor } from '../chatwoot'
-import { requestRegion, shimConsentOf } from '../consent-cookie'
+import { requestRegion, shimConsentOf, storedConsentOf } from '../consent-cookie'
 import { NONCE_HEADER } from '../csp'
 import { requestExperiments } from '../experiments'
 import { inboxLauncherOf } from '../inbox-launcher'
@@ -227,9 +226,9 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
   const mode = resolveThemeMode(jar.get(THEME_COOKIE)?.value, theme.darkMode)
   const viewport = themeViewport(theme, mode)
   const privacy = parseCustomerPrivacySettings(current.preferences)
-  const consent = decodeConsent(jar.get(CONSENT_COOKIE)?.value)
   // Shopify's model: the banner only where the visitor's region requires consent.
   const consentRegionNow = await requestRegion(storeId, h)
+  const consent = storedConsentOf(consentRegionNow, jar.get(CONSENT_COOKIE)?.value)
   const nonce = h.get(NONCE_HEADER) ?? ''
   const n = nonce ? ` nonce="${escapeHtml(nonce)}"` : ''
   const lang = h.get(MARKET_HEADERS.locale) ?? 'en'

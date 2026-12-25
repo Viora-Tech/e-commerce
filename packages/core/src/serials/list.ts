@@ -140,8 +140,11 @@ export async function serialTotals(ctx: StoreContext): Promise<SerialTotals> {
         string | null
       >`min(${serialUnit.soldAt}) filter (where ${serialUnit.status} = 'sold')`,
       replaced: sql<number>`count(*) filter (where ${serialUnit.status} = 'replaced')::int`,
+      // The unit's claim is written out in full: in a one-table select Drizzle drops the table
+      // names, so `b.return_request_id = "return_request_id"` compared the brand claim with
+      // itself and any waiting claim counted every replaced unit (#1901 audit).
       waitingForBrand: sql<number>`count(*) filter (where ${serialUnit.status} = 'replaced' and exists (
-        select 1 from brand_claim b where b.return_request_id = ${serialUnit.returnRequestId} and b.status = 'waiting'))::int`,
+        select 1 from brand_claim b where b.return_request_id = "serial_unit"."return_request_id" and b.status = 'waiting'))::int`,
       returned: sql<number>`count(*) filter (where ${serialUnit.status} = 'returned')::int`,
       writtenOff: sql<number>`count(*) filter (where ${serialUnit.status} = 'written_off')::int`,
     })

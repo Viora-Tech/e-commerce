@@ -12,6 +12,7 @@ import {
   resolveTracking,
   trackingUrlFor,
 } from '@commerce/core/tracking-numbers'
+import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
 import {
   Combobox,
@@ -23,6 +24,7 @@ import {
 } from '@commerce/ui/shadcn/combobox'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
+import type { ReactNode } from 'react'
 import { orderDetailContent } from '@/data/order-detail'
 import { useCopy } from '@/hooks/use-copy'
 
@@ -53,6 +55,16 @@ type TrackingFieldsProps = {
   onChange: (next: TrackingDraft) => void
   /** Overrides the tracking number placeholder (Add tracking, where the number is required). */
   placeholder?: string
+  /**
+   * `columns` (Create shipment's Ship it yourself box): two columns from `md` up, `lead` beside
+   * Tracking number, Courier beside Courier name, Tracking link full width. `stack` (default):
+   * one column, as in Add tracking and the unfulfilled card.
+   */
+  layout?: 'stack' | 'columns'
+  /** A field shown before Tracking number (the courier app picker); beside it in `columns`. */
+  lead?: ReactNode
+  /** Extra classes for the Courier search box (Create shipment gives it the inputs' surface). */
+  courierClassName?: string
 }
 
 const WEB_LINK = /^https?:\/\/\S+$/i
@@ -115,7 +127,14 @@ export function trackingPayload(d: TrackingDraft): {
  * Tracking number first, like Shopify: pasting one picks the courier its
  * format belongs to, and the searchable list is always there to change it.
  */
-export default function TrackingFields({ value, onChange, placeholder }: TrackingFieldsProps) {
+export default function TrackingFields({
+  value,
+  onChange,
+  placeholder,
+  layout = 'stack',
+  lead,
+  courierClassName,
+}: TrackingFieldsProps) {
   // Hooks
   const copy = useCopy(orderDetailContent)
 
@@ -171,100 +190,126 @@ export default function TrackingFields({ value, onChange, placeholder }: Trackin
   const { unreadableLink } = resolveTracking({ trackingNumber: value.trackingNumber })
   const link = value.courierId === 'other' ? null : trackingPayload(value).trackingUrl
 
-  return (
-    <div className="flex flex-col gap-4">
-      <Field>
-        <FieldLabel htmlFor="fulfil-tracking">{c.tracking}</FieldLabel>
-        <Input
-          id="fulfil-tracking"
-          value={value.trackingNumber}
-          placeholder={placeholder ?? c.trackingPlaceholder}
-          autoComplete="off"
-          spellCheck={false}
-          aria-invalid={unreadableLink || undefined}
-          onChange={(e) => handleNumber(e.target.value)}
-          onBlur={handleNumberBlur}
+  const number = (
+    <Field>
+      <FieldLabel htmlFor="fulfil-tracking">{c.tracking}</FieldLabel>
+      <Input
+        id="fulfil-tracking"
+        value={value.trackingNumber}
+        placeholder={placeholder ?? c.trackingPlaceholder}
+        autoComplete="off"
+        spellCheck={false}
+        aria-invalid={unreadableLink || undefined}
+        onChange={(e) => handleNumber(e.target.value)}
+        onBlur={handleNumberBlur}
+      />
+      {unreadableLink ? <FieldError>{c.linkNoNumber}</FieldError> : null}
+      {detected ? <FieldDescription>{c.detected(detected.name)}</FieldDescription> : null}
+      {hints.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-caption text-muted-foreground">{c.couldBe}</span>
+          {hints.map((id) => (
+            <Button
+              key={id}
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => handlePick(courierById(id))}
+            >
+              {courierById(id)?.name}
+            </Button>
+          ))}
+        </div>
+      ) : null}
+    </Field>
+  )
+  const courier = (
+    <Field>
+      <FieldLabel htmlFor="fulfil-courier">{c.courier}</FieldLabel>
+      <Combobox
+        items={COURIERS}
+        value={selected}
+        onValueChange={handlePick}
+        itemToStringLabel={(item: Courier) => item.name}
+        isItemEqualToValue={(a: Courier, b: Courier) => a.id === b.id}
+        filter={courierMatches}
+      >
+        <ComboboxInput
+          id="fulfil-courier"
+          placeholder={c.courierSearch}
+          className={cn('w-full', courierClassName)}
         />
-        {unreadableLink ? <FieldError>{c.linkNoNumber}</FieldError> : null}
-        {detected ? <FieldDescription>{c.detected(detected.name)}</FieldDescription> : null}
-        {hints.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-caption text-muted-foreground">{c.couldBe}</span>
-            {hints.map((id) => (
-              <Button
-                key={id}
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => handlePick(courierById(id))}
-              >
-                {courierById(id)?.name}
-              </Button>
-            ))}
-          </div>
-        ) : null}
-      </Field>
-
+        <ComboboxContent>
+          <ComboboxEmpty>{c.courierNone}</ComboboxEmpty>
+          <ComboboxList>
+            {(item: Courier) => (
+              <ComboboxItem key={item.id} value={item}>
+                {item.name}
+              </ComboboxItem>
+            )}
+          </ComboboxList>
+        </ComboboxContent>
+      </Combobox>
+      {link ? (
+        <FieldDescription>
+          <a href={link} target="_blank" rel="noreferrer" className="text-link underline">
+            {c.openTracking}
+          </a>
+        </FieldDescription>
+      ) : null}
+    </Field>
+  )
+  const courierName =
+    value.courierId === 'other' ? (
       <Field>
-        <FieldLabel htmlFor="fulfil-courier">{c.courier}</FieldLabel>
-        <Combobox
-          items={COURIERS}
-          value={selected}
-          onValueChange={handlePick}
-          itemToStringLabel={(item: Courier) => item.name}
-          isItemEqualToValue={(a: Courier, b: Courier) => a.id === b.id}
-          filter={courierMatches}
-        >
-          <ComboboxInput id="fulfil-courier" placeholder={c.courierSearch} className="w-full" />
-          <ComboboxContent>
-            <ComboboxEmpty>{c.courierNone}</ComboboxEmpty>
-            <ComboboxList>
-              {(item: Courier) => (
-                <ComboboxItem key={item.id} value={item}>
-                  {item.name}
-                </ComboboxItem>
-              )}
-            </ComboboxList>
-          </ComboboxContent>
-        </Combobox>
-        {link ? (
-          <FieldDescription>
-            <a href={link} target="_blank" rel="noreferrer" className="text-link underline">
-              {c.openTracking}
-            </a>
-          </FieldDescription>
-        ) : null}
+        <FieldLabel htmlFor="fulfil-courier-name">{c.otherName}</FieldLabel>
+        <Input
+          id="fulfil-courier-name"
+          value={value.otherName}
+          maxLength={60}
+          placeholder={c.otherNamePlaceholder}
+          onChange={(e) => onChange({ ...value, otherName: e.target.value, linkNamed: false })}
+        />
       </Field>
+    ) : null
+  const trackingLink =
+    value.courierId === 'other' ? (
+      <Field>
+        <FieldLabel htmlFor="fulfil-tracking-link">{c.otherUrl}</FieldLabel>
+        <Input
+          id="fulfil-tracking-link"
+          type="url"
+          inputMode="url"
+          value={value.otherUrl ?? ''}
+          maxLength={500}
+          placeholder={c.otherUrlPlaceholder}
+          onChange={(e) => handleLink(e.target.value)}
+        />
+        <FieldDescription>
+          {linkWithoutNumber ? c.linkNeedsNumber : c.otherUrlHelp}
+        </FieldDescription>
+      </Field>
+    ) : null
 
-      {value.courierId === 'other' ? (
-        <Field>
-          <FieldLabel htmlFor="fulfil-courier-name">{c.otherName}</FieldLabel>
-          <Input
-            id="fulfil-courier-name"
-            value={value.otherName}
-            maxLength={60}
-            placeholder={c.otherNamePlaceholder}
-            onChange={(e) => onChange({ ...value, otherName: e.target.value, linkNamed: false })}
-          />
-        </Field>
-      ) : null}
-      {value.courierId === 'other' ? (
-        <Field>
-          <FieldLabel htmlFor="fulfil-tracking-link">{c.otherUrl}</FieldLabel>
-          <Input
-            id="fulfil-tracking-link"
-            type="url"
-            inputMode="url"
-            value={value.otherUrl ?? ''}
-            maxLength={500}
-            placeholder={c.otherUrlPlaceholder}
-            onChange={(e) => handleLink(e.target.value)}
-          />
-          <FieldDescription>
-            {linkWithoutNumber ? c.linkNeedsNumber : c.otherUrlHelp}
-          </FieldDescription>
-        </Field>
-      ) : null}
+  return layout === 'columns' ? (
+    <div className="flex flex-col gap-4">
+      <div className={cn('grid items-start gap-4', lead ? 'md:grid-cols-2' : null)}>
+        {lead}
+        {number}
+      </div>
+      <div className="grid items-start gap-4 md:grid-cols-2">
+        {courier}
+        {courierName}
+      </div>
+      {trackingLink}
+    </div>
+  ) : (
+    <div className="flex flex-col gap-4">
+      {lead}
+      {number}
+      {courier}
+      {courierName}
+      {trackingLink}
     </div>
   )
 }

@@ -132,7 +132,6 @@ export default function ConsentManager({
     initial,
     bannerVersion,
     region: drawnRegion,
-    themeBanner: themeBanner === true,
   })
   const [reopened, setReopened] = useState(false)
 

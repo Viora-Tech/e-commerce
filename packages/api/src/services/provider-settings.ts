@@ -45,7 +45,17 @@ export function availableProviders(registry: FactoryLookup): AvailableProvider[]
   })
 }
 
-/** Decrypt then mask, so the UI sees ••••last4 of the real value, never of the ciphertext. */
+const maskAll = (cfg: Record<string, string>): Record<string, string> =>
+  Object.fromEntries(Object.entries(cfg).map(([k, v]) => [k, v ? `••••${v.slice(-4)}` : v]))
+
+/**
+ * Decrypt then mask, so the UI sees ••••last4 of the real value, never of the ciphertext.
+ *
+ * A provider the registry does not know (an app the store uninstalled keeps its saved keys
+ * so a reinstall picks them up, but its field list is gone) has every value masked: without
+ * its fields we cannot tell which one is a secret, and a secret named e.g. `merchantKey`
+ * would otherwise go out in clear (#1915). Saving a masked value keeps the stored one.
+ */
 export function presentProviderSettings<S extends ProviderSettings>(
   s: S,
   secret: string,
@@ -54,7 +64,13 @@ export function presentProviderSettings<S extends ProviderSettings>(
 ): S {
   // A gateway's waiting key set (`razorpay~live`) has that gateway's fields.
   const fieldsOf = registry ? (id: string) => registry.get(baseProviderId(id))?.fields : undefined
-  return maskProviderSettings(decryptProviderSettings(s, secret, previousSecrets), fieldsOf)
+  const masked = maskProviderSettings(decryptProviderSettings(s, secret, previousSecrets), fieldsOf)
+  if (!registry) return masked
+  const providers: ProviderSettings['providers'] = {}
+  for (const [id, cfg] of Object.entries(masked.providers)) {
+    providers[id] = registry.get(baseProviderId(id)) ? cfg : maskAll(cfg)
+  }
+  return { ...masked, providers }
 }
 
 /**

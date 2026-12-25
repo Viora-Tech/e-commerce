@@ -108,6 +108,40 @@ describe('rename from the app', () => {
       call(appRouter.products.update, { id: p.id, title: '   ' }, { context: m.ctx }),
     ).rejects.toThrow()
   })
+
+  it('answers a clear conflict for a handle another product has, and keeps its own (#1913)', async () => {
+    const m = await merchant('handle@example.com', 'rename-c')
+    const other = await merchant('handle-other@example.com', 'rename-d')
+    await seedProduct(m.storeId, 'Glass pad', 'glass-pad')
+    const p = await seedProduct(m.storeId, 'Cloth pad', 'cloth-pad')
+    // The same handle in another store is not a clash.
+    await seedProduct(other.storeId, 'Speed pad', 'speed-pad')
+
+    const err = await call(
+      appRouter.products.update,
+      { id: p.id, handle: 'glass-pad' },
+      { context: m.ctx },
+    ).catch((e: unknown) => e)
+    expect(err).toMatchObject({
+      code: 'CONFLICT',
+      message: 'Another product already uses this handle.',
+    })
+    expect(String((err as Error).message)).not.toMatch(/failed query|update "product"/i)
+
+    // Saving its own handle again, or a handle free in this store, still works.
+    const same = await call(
+      appRouter.products.update,
+      { id: p.id, handle: 'cloth-pad', title: 'Cloth pad XL' },
+      { context: m.ctx },
+    )
+    expect(same?.title).toBe('Cloth pad XL')
+    const moved = await call(
+      appRouter.products.update,
+      { id: p.id, handle: 'speed-pad' },
+      { context: m.ctx },
+    )
+    expect(moved?.handle).toBe('speed-pad')
+  })
 })
 
 describe('delete from the app', () => {

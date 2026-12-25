@@ -1,5 +1,5 @@
 /** SOURCE OF TRUTH: the signed-in shopper for imported themes — WHAT: the Liquid `customer` global's data (name, email, phone, tags, order count and spend, default address, saved address count) read in one query / WHY: Shopify themes show "Sign in" or the shopper's orders and wishlist by whether `customer` is set; a signed-in shopper must see their own account, never someone else's (the storefront never caches a render that read it) */
-import { customer, customerAddress, order, type StoreTx } from '@commerce/db'
+import { customer, type StoreTx } from '@commerce/db'
 import { type MarketPricing, presentmentCents } from '@commerce/money'
 import { eq, sql } from 'drizzle-orm'
 import type { SignedInCustomer } from '../accounts/auth'
@@ -7,7 +7,9 @@ import { customerSpentSql } from '../customers/spent'
 import type { LiquidCustomerData } from './drops'
 
 /** Orders that count toward `orders_count` and `total_spent`, as on the admin's customer page. */
-const PLACED = sql`${order.customerId} = ${customer.id} and ${order.status} not in ('draft', 'cancelled') and not ${order.isTest}`
+// Written out in full: in a one-table select Drizzle drops the table names, so `"customer_id" =
+// "id"` inside a subquery compared the order's (or address's) own id and every count was 0.
+const PLACED = sql`o.customer_id = "customer"."id" and o.status not in ('draft', 'cancelled') and not o.is_test`
 
 /**
  * `who` as Liquid reads them, with their orders and addresses counted in the same query. Null
@@ -22,9 +24,9 @@ export async function loadLiquidCustomer(
     .select({
       tags: customer.tags,
       defaultAddress: customer.defaultAddress,
-      ordersCount: sql<number>`(select count(*)::int from ${order} where ${PLACED})`,
-      totalSpent: customerSpentSql(sql`${customer.id}`),
-      addressesCount: sql<number>`(select count(*)::int from ${customerAddress} where ${customerAddress.customerId} = ${customer.id})`,
+      ordersCount: sql<number>`(select count(*)::int from "order" o where ${PLACED})`,
+      totalSpent: customerSpentSql(sql`"customer"."id"`),
+      addressesCount: sql<number>`(select count(*)::int from "customer_address" ca where ca.customer_id = "customer"."id")`,
     })
     .from(customer)
     .where(eq(customer.id, who.id))

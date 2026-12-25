@@ -93,7 +93,9 @@ export async function listBlogs(tx: StoreTx, storeId: string) {
       seoTitle: blog.seoTitle,
       seoDescription: blog.seoDescription,
       updatedAt: blog.updatedAt,
-      articles: sql<number>`(select count(*)::int from ${article} a where a.blog_id = ${blog.id})`,
+      // Written out in full: in a one-table select Drizzle drops the table names, so
+      // `a.blog_id = "id"` meant the post's own id and every blog showed 0 posts (#1901 audit).
+      articles: sql<number>`(select count(*)::int from "article" a where a.blog_id = "blog"."id")`,
     })
     .from(blog)
     .orderBy(asc(blog.createdAt))

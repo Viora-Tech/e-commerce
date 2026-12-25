@@ -53,6 +53,7 @@ import {
 import { marketsOf, resolve, routeOwnHost, watchRouting } from './lib/proxy-hosts'
 import { honoPreviewMove, marketMove, orderTokenMove } from './lib/proxy-moves'
 import { finishPageResponse } from './lib/proxy-page-response'
+import { isRecapPath, RECAP_HEADERS } from './lib/recap-routing'
 import { WARM_USER_AGENT } from './lib/recent-pages'
 import { redirectFor } from './lib/redirects'
 import { admission, busyResponse, isSpeculative, noteShed } from './lib/render-admission'
@@ -209,9 +210,11 @@ async function routeRequest(
   const route = routeForStore(storeId, pick.pathname)
   if (route.kind === 'forbidden') return new NextResponse('Not found', { status: 404 })
 
-  // A private contract link (`lib/contract-routing.ts`): outside the theme, the password page, the
-  // theme's redirects and the render queue, whose log would name the link.
-  if (route.kind === 'rewrite' && isContractPath(pick.pathname)) {
+  // A private contract or Year recap link (`lib/contract-routing.ts`, `lib/recap-routing.ts`):
+  // outside the theme, the password page, the theme's redirects and the render queue, whose log
+  // would name the link.
+  const recap = route.kind === 'rewrite' && isRecapPath(pick.pathname)
+  if (route.kind === 'rewrite' && (isContractPath(pick.pathname) || recap)) {
     const headers = new Headers(request.headers)
     for (const h of DERIVED_HEADERS) headers.delete(h)
     withNonce(headers)
@@ -220,7 +223,9 @@ async function routeRequest(
     const url = request.nextUrl.clone()
     url.pathname = route.path
     const answer = NextResponse.rewrite(url, { request: { headers } })
-    for (const [name, value] of CONTRACT_HEADERS) answer.headers.set(name, value)
+    for (const [name, value] of recap ? RECAP_HEADERS : CONTRACT_HEADERS) {
+      answer.headers.set(name, value)
+    }
     return answer
   }
 
@@ -443,9 +448,10 @@ async function routeRequest(
     }
   }
   if ((plain || hono) && shared && !earlier) headers.set('x-edge-cache-control', shared)
-  // A shared copy goes to visitors from every region, so where the banner depends on the region
-  // it is drawn without one and the browser asks `/api/consent-region` (`lib/consent-cookie.ts`).
-  if (shared && lock.bannerRegions === 'consent_required') headers.set(CONSENT_PENDING_HEADER, '1')
+  // A shared copy goes to every visitor: it is drawn without the region and without the saved
+  // answer, and the browser reads its `wc_consent` cookie and asks `/api/consent-region`
+  // (`lib/consent-cookie.ts`). So a returning shopper who answered the banner still gets it.
+  if (shared) headers.set(CONSENT_PENDING_HEADER, '1')
 
   const url = request.nextUrl.clone()
   url.pathname = locked

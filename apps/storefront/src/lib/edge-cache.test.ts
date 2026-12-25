@@ -78,7 +78,9 @@ describe('edgeCacheControl', () => {
     const header = 'public, max-age=0, s-maxage=600, stale-while-revalidate=3600'
     const returning = ['wc_vid', 'wc_ses', 'wc_attr', '_ga', '_fbp']
     expect(shared({ cookieNames: returning, ttlSeconds: 600 })).toBe(header)
-    expect(shared({ cookieNames: [...NEUTRAL_COOKIES], pathname: '/products/mouse' })).not.toBeNull()
+    expect(
+      shared({ cookieNames: [...NEUTRAL_COOKIES], pathname: '/products/mouse' }),
+    ).not.toBeNull()
   })
 
   it('keeps a visitor in a running test private', () => {
@@ -109,8 +111,13 @@ describe('isPersonalCookie', () => {
   })
 })
 
-/** `wc_` names the storefront keeps in sessionStorage, not in cookies. */
-const STORAGE_KEYS = new Set(['wc_banner_shown', 'wc_consent_region', 'wc_ref_pending'])
+/** `wc_` names the storefront keeps in sessionStorage or localStorage, not in cookies. */
+const STORAGE_KEYS = new Set([
+  'wc_banner_shown',
+  'wc_consent_region',
+  'wc_ref_pending',
+  'wc_gad_click',
+])
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -137,7 +144,9 @@ describe('cookie lists', () => {
   })
 
   it('never lists a cookie twice', () => {
-    const both = EDGE_BYPASS_COOKIES.filter((n) => (NEUTRAL_COOKIES as readonly string[]).includes(n))
+    const both = EDGE_BYPASS_COOKIES.filter((n) =>
+      (NEUTRAL_COOKIES as readonly string[]).includes(n),
+    )
     expect(both).toEqual([])
   })
 })

@@ -19,7 +19,7 @@ export type ChannelTemplateStatus = {
 export type ChannelTemplateSpec = {
   id: TemplateId
   name: string
-  category: 'UTILITY' | 'AUTHENTICATION'
+  category: 'UTILITY' | 'AUTHENTICATION' | 'MARKETING'
   body: string
   examples: string[]
 }

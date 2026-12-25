@@ -15,7 +15,6 @@ import { richtextNode } from '@commerce/blocks/richtext-node'
 import { loadEnv } from '@commerce/config'
 import {
   CONSENT_COOKIE,
-  decodeConsent,
   emiRootAttrs,
   footerMenuColumns,
   getTheme,
@@ -57,7 +56,7 @@ import { liveCartDrawersCached, requestCartDrawer } from '@/lib/cart-upsell-requ
 import { chatwootChatFor } from '@/lib/chatwoot'
 import { liquidLayoutForPath } from '@/lib/checkout-path'
 import { listCollections } from '@/lib/collections'
-import { requestRegion, shimConsentOf } from '@/lib/consent-cookie'
+import { requestRegion, shimConsentOf, storedConsentOf } from '@/lib/consent-cookie'
 import { COOKIE_SETTINGS_HASH } from '@/lib/cookie-settings'
 import { NONCE_HEADER } from '@/lib/csp'
 import { requestTileEmi } from '@/lib/emi-offers'
@@ -276,13 +275,14 @@ export default async function StoreLayout({ children, params }: Props) {
         favicon: theme.brand.favicon?.url,
       })
     : null
+  // Shopify's model: the banner only where the visitor's region requires consent.
+  const consentRegionNow = await requestRegion(storeId, await headers())
   const consent = {
     tracking: prefs.tracking,
     bannerMessage: privacy.bannerMessage,
     bannerVersion: privacy.bannerVersion,
-    initial: decodeConsent(jar.get(CONSENT_COOKIE)?.value),
-    // Shopify's model: the banner only where the visitor's region requires consent.
-    region: await requestRegion(storeId, await headers()),
+    initial: storedConsentOf(consentRegionNow, jar.get(CONSENT_COOKIE)?.value),
+    region: consentRegionNow,
     nonce,
     // The Pixels app's pixels (null without the app); never in a theme preview.
     pixels: preview ? null : await storePixels(storeId, current.apps),

@@ -52,6 +52,7 @@ import { storeOffersEmi, storeUpiDiscount } from '@/lib/payments'
 import { productForView } from '@/lib/product-view-props'
 import { addBreakAction, buyBreakNowAction } from '@/lib/quantity-break-actions'
 import { productBreaks } from '@/lib/quantity-breaks'
+import { recentlyViewedShown } from '@/lib/recently-viewed-shown'
 import { policyPanels } from '@/lib/related'
 import { productReviews } from '@/lib/reviews'
 import {
@@ -242,6 +243,8 @@ export default async function ProductPage({ params, searchParams }: Params) {
   // App embeds; installing the app alone shows nothing). A preview always draws it and the
   // canvas hides it while the embed is off (`data-emi-price`), so the switch acts at once.
   const shownTheme = await requestThemeSettings(storeId)
+  // "Recently viewed" is remembered only when the theme draws that row (`recently-viewed-shown.ts`).
+  const keepViews = await recentlyViewedShown(storeId, shownTheme.preview)
   const emiUnderPrice = shownTheme.preview || emiPlacement(shownTheme.theme).underPrice
   // The theme's separate "₹X with UPI" box folds into the Offers tab's Payment offers when the
   // app lists the store's UPI discount there (Figma "EMI look v2", 9 Dec 2026).
@@ -298,7 +301,7 @@ export default async function ProductPage({ params, searchParams }: Params) {
       ) : (
         section
       )}
-      <RecordView handle={product.handle} />
+      <RecordView handle={product.handle} keep={keepViews} />
     </>
   )
   // The tier cards above the buy buttons, unless the merchant placed the app's own block.

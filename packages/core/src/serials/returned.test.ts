@@ -1,5 +1,13 @@
 /** SOURCE OF TRUTH: tests for serials on returns, RTOs, exchanges, claims and replacements, the warranty a unit shows, and the claim check */
-import { createDb, order, orderLine, returnRequest, serialUnit, shipment } from '@commerce/db'
+import {
+  brandClaim,
+  createDb,
+  order,
+  orderLine,
+  returnRequest,
+  serialUnit,
+  shipment,
+} from '@commerce/db'
 import { resetDb } from '@commerce/db/test'
 import { FakeShippingProvider } from '@commerce/shipping'
 import { eq } from 'drizzle-orm'
@@ -190,6 +198,28 @@ describe('warranty claims', () => {
     expect((await shop.unit('HL-2')).replacedById).toBeNull()
     await pack()
     expect((await shop.unit('HL-2')).replacedById).toBe(fresh.id)
+  })
+
+  it('counts only replaced units whose own claim waits for the brand', async () => {
+    await shop.add(shop.black, 'HL-1', 'HL-2')
+    const first = await claimed(await sold(['HL-1']), 'hl-1')
+    const second = await claimed(await sold(['HL-2']), 'hl-2')
+    await shop.run((ctx) => sendNewItem(ctx, first.id, BY))
+    await shop.run((ctx) => sendNewItem(ctx, second.id, BY))
+    await owner.insert(brandClaim).values([
+      { storeId: shop.storeId, returnRequestId: first.id, brand: 'Hitscan', askedPaise: 100 },
+      {
+        storeId: shop.storeId,
+        returnRequestId: second.id,
+        brand: 'Hitscan',
+        askedPaise: 100,
+        status: 'approved',
+      },
+    ])
+    expect(await shop.run((ctx) => serialTotals(ctx))).toMatchObject({
+      replaced: 2,
+      waitingForBrand: 1,
+    })
   })
 
   it('the same item sent back to the customer is with them again', async () => {

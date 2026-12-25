@@ -4,7 +4,7 @@
  *
  * Only a plain page view whose HTML is the same for every visitor qualifies. Cookies decide it:
  * a cookie in `EDGE_BYPASS_COOKIES` changes what the server draws (the cart, the account, the
- * saved market, the consent answer, light or dark, recently viewed, a preview, a test arm), so
+ * saved market, light or dark, recently viewed, a preview, a test arm), so
  * its pages stay private, and Cloudflare's "Store pages" rule must skip its cache for the same
  * list (a CDN keys by URL only and answers a hit before the origin is asked). The analytics,
  * attribution and checkout cookies a visitor picks up on the first page (`NEUTRAL_COOKIES`:
@@ -49,8 +49,6 @@ export const EDGE_BYPASS_COOKIES = [
   'wc_staff_as',
   // The saved market draws prices and language on plain URLs (`markets.ts`).
   'wc_market',
-  // The cookie banner's answer: banner shown or not, which tags load (`consent-cookie.ts`).
-  'wc_consent',
   // The store password's pass (`storefront-gate.ts`): without it the password page.
   'wc_access',
   // Theme preview, the editor's re-render, the plain HTML and Hono opt-outs, the portal's theme.
@@ -72,6 +70,9 @@ export const EDGE_BYPASS_COOKIES = [
  * order is placed), chat (read by its own routes), checkout and sign-in steps (their own pages).
  */
 export const NEUTRAL_COOKIES = [
+  // The cookie banner's answer: a shared page is drawn without it and the browser applies it
+  // (`consent-cookie.ts` `storedConsentOf`, the proxy's `x-consent-pending`).
+  'wc_consent',
   'wc_vid',
   'wc_ses',
   'wc_attr',
@@ -93,6 +94,11 @@ export const NEUTRAL_COOKIES = [
   'wc_pk',
   'wc_tc',
   'wc_1tap',
+  // A refused plain cart post's reason, read by the theme shim in the browser (a minute).
+  'wc_cart_refused',
+  // The "Return or claim" page's order proof and its sent code (`returns-access.ts`).
+  'wc_ra',
+  'wc_rp',
 ] as const
 
 const BYPASS = new Set<string>(EDGE_BYPASS_COOKIES)

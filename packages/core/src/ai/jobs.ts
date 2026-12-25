@@ -202,7 +202,9 @@ export async function listAiJobs(ctx: StoreContext, limit = 5): Promise<AiJobSum
   const rows = await ctx.tx
     .select({
       job: aiJob,
-      ready: sql<number>`(select count(*)::int from ${aiJobItem} where ${aiJobItem.jobId} = ${aiJob.id} and ${aiJobItem.status} = 'ready')`,
+      // Written out in full: in a one-table select Drizzle drops the table names, so
+      // `"job_id" = "id"` compared the item's own id and every run showed 0 left (#1901 audit).
+      ready: sql<number>`(select count(*)::int from "ai_job_item" i where i.job_id = "ai_job"."id" and i.status = 'ready')`,
     })
     .from(aiJob)
     .where(eq(aiJob.kind, 'productCopy'))

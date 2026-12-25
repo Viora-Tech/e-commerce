@@ -14,6 +14,9 @@ import { templateParams } from './whatsapp'
  */
 const AUTHENTICATION = CODE_TEMPLATES
 
+/** Offers sent only to customers who said yes to WhatsApp (Meta bills and reviews them as marketing). */
+const MARKETING: ReadonlySet<TemplateId> = new Set(['year_recap'])
+
 type Plain = Record<string, unknown>
 
 const isPlain = (v: unknown): v is Plain =>
@@ -64,6 +67,8 @@ function withClosing(id: TemplateId, body: string, params: number): string {
  * values would be fixed words in every message, or leave a double space once taken out.
  */
 const OWN_BODY: Partial<Record<TemplateId, string>> = {
+  year_recap:
+    'Hi {{1}}! Your year with {{2}} is ready: your orders, your top gear and a small thank-you gift inside. Open your recap: {{3}} (the link works till {{4}}). Reply STOP to stop offers.',
   welcome_coupon:
     'Hi {{1}}, welcome to {{2}}! Here is a thank-you for joining: use code {{3}} on your first order.',
   order_split:
@@ -140,7 +145,7 @@ export function whatsappTemplateSpec(id: TemplateId, storeName: string): Channel
     return {
       id,
       name: id,
-      category: 'UTILITY',
+      category: MARKETING.has(id) ? 'MARKETING' : 'UTILITY',
       body: withClosing(id, own, examples.length),
       examples,
     }
