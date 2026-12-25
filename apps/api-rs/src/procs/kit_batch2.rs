@@ -1,0 +1,292 @@
+//! Kit batch 2: activity log, theme counts, returns counts, shipping zones, contracts switch.
+use super::kit::{self, id};
+use super::order_where::Sql;
+use super::tables::{SHIPPING_RATE, SHIPPING_ZONE, STORE_ACTIVITY};
+use super::{cell, query_c, In, R};
+use crate::rpc::V;
+use crate::Ctx;
+use chrono::{DateTime, Utc};
+
+const SOURCES: &[&str] = &["admin", "assistant", "mcp", "api", "worker", "storefront"];
+
+/// `z.string().min(min).max(max).optional()` without trim (UTF-16 length).
+fn raw_len(i: &In, k: &str, min: usize, max: usize) -> R<Option<String>> {
+    match i.opt_raw_str(k, max)? {
+        Some(s) if s.encode_utf16().count() < min => Err(super::bad_input(k)),
+        x => Ok(x),
+    }
+}
+
+/// `activityLog.list` (`listStoreActivity`). `from`/`to` with an offset (allowed by the schema)
+/// hand back; the `Z` form is read here.
+pub async fn activity_list(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let actor = raw_len(&i, "actorUserId", 1, 120)?;
+    let area = raw_len(&i, "area", 1, 60)?;
+    let resource = raw_len(&i, "resourceId", 1, 120)?;
+    let source = i.opt_enum("source", SOURCES)?;
+    let search = i.opt_str("search", 0, 200)?;
+    let from = i.opt_iso("from")?;
+    let to = i.opt_iso("to")?;
+    let limit = i.opt_int("limit", 1, 100)?.unwrap_or(50);
+    let offset = i.opt_int("offset", 0, 100_000)?.unwrap_or(0);
+    let mut s = Sql::default();
+    let mut w: Vec<String> = vec![];
+    if let Some(a) = actor {
+        w.push(format!(r#""store_activity"."actor_user_id" = {}"#, s.p(a)));
+    }
+    if let Some(a) = area {
+        w.push(format!(r#""store_activity"."area" = {}"#, s.p(a)));
+    }
+    if let Some(r) = resource {
+        w.push(format!(r#""store_activity"."resource_id" = {}"#, s.p(r)));
+    }
+    if let Some(x) = source {
+        w.push(format!(r#""store_activity"."source" = {}"#, s.p(x)));
+    }
+    let at = |v: String| DateTime::parse_from_rfc3339(&v).map(|d| d.with_timezone(&Utc)).map_err(|_| super::bad_input("date"));
+    if let Some(f) = from {
+        w.push(format!(r#""store_activity"."created_at" >= {}"#, s.p(at(f)?)));
+    }
+    if let Some(t) = to {
+        w.push(format!(r#""store_activity"."created_at" < {}"#, s.p(at(t)?)));
+    }
+    if let Some(q) = search.filter(|q| !q.is_empty()) {
+        let mut esc = String::new();
+        for c in q.chars() {
+            if matches!(c, '\\' | '%' | '_') {
+                esc.push('\\');
+            }
+            esc.push(c);
+        }
+        let like = format!("%{esc}%");
+        w.push(format!(r#"("store_activity"."action" ilike {} or "store_activity"."summary" ilike {})"#, s.p(like.clone()), s.p(like)));
+    }
+    let wh = if w.is_empty() { String::new() } else { format!(" where {}", w.join(" and ")) };
+    let lim = s.p(limit);
+    let off = s.p(offset);
+    // rust-api-ok: generated columns + fixed fragments with placeholders; one page (limit)
+    let sql = format!(r#"{}{wh} order by "store_activity"."created_at" desc, "store_activity"."id" desc limit {lim} offset {off}"#, STORE_ACTIVITY.select());
+    let refs = s.refs();
+    let rows = query_c(ctx, &sql, &refs).await?;
+    let n = refs.len() - 2;
+    // rust-api-ok: the count shares the filter's placeholders (the first n)
+    let total: i64 = query_c(ctx, &format!(r#"select count(*) from "store_activity"{wh}"#), &refs[..n]).await?.first().map(|r| r.get(0)).unwrap_or(0);
+    let items = rows
+        .iter()
+        .map(|r| V::O(STORE_ACTIVITY.fields(r).into_iter().filter(|(k, _)| k != "storeId").collect()))
+        .collect();
+    Ok(V::obj().set("rows", V::A(items)).set("total", total).build())
+}
+
+/// `activityLog.listPeople` (`listStoreActivityPeople`): latest name per member, by name.
+pub async fn activity_people(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let rows = query_c(
+        ctx,
+        r#"select distinct on ("store_activity"."actor_user_id") "actor_user_id", "actor_name", "actor_email" from "store_activity" where "store_activity"."actor_user_id" is not null order by "store_activity"."actor_user_id", "store_activity"."created_at" desc limit 500"#,
+        &[],
+    )
+    .await?;
+    let mut people: Vec<(String, Option<String>, Option<String>)> =
+        rows.iter().filter_map(|r| r.get::<_, Option<String>>(0).map(|u| (u, r.get(1), r.get(2)))).collect();
+    let key = |p: &(String, Option<String>, Option<String>)| p.1.clone().or_else(|| p.2.clone()).unwrap_or_default();
+    people.sort_by(|a, b| crate::collate::locale_cmp(&key(a), &key(b)));
+    Ok(V::A(
+        people
+            .into_iter()
+            .map(|(u, n, e)| V::obj().set("userId", u).set("name", n.map(V::S).unwrap_or(V::Null)).set("email", e.map(V::S).unwrap_or(V::Null)).build())
+            .collect(),
+    ))
+}
+
+/// `themes.templates.list` (`listTemplates`).
+pub async fn theme_templates(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let t = id(&i.uuid("themeId")?)?;
+    kit::list(
+        ctx,
+        r#"select "template" as "template", "suffix" as "suffix", "draft" is not null as "hasDraft", "updated_at" as "updatedAt" from "theme_template" where "theme_template"."theme_id" = $1 order by "theme_template"."template", "theme_template"."suffix""#,
+        &[&t],
+    )
+    .await
+}
+
+/// `themes.code.counts` (`themeDraftCounts`).
+pub async fn theme_draft_counts(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let t = id(&i.uuid("themeId")?)?;
+    kit::one(
+        ctx,
+        r#"select (select count(*)::int from "theme_template" where "theme_template"."theme_id" = $1 and "theme_template"."draft" is not null) as "templates", (select count(*)::int from "theme_file" where "theme_file"."theme_id" = $1 and "theme_file"."draft_body" is not null) as "code""#,
+        &[&t],
+    )
+    .await
+}
+
+/// `themes.logo` (`liveThemeLogoUrl`).
+pub async fn theme_logo(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let row = super::query_opt_c(ctx, r#"select "settings" #>> '{brand,logo,url}' from "theme" where "theme"."role" = 'main'"#, &[]).await?;
+    Ok(row.map(|r| cell(&r, 0)).unwrap_or(V::Null))
+}
+
+/// `returns.counts` (`returnCounts`).
+pub async fn return_counts(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    kit::one(
+        ctx,
+        r#"select count(*)::int as "all", count(*) filter (where "status" = 'requested')::int as "requested", count(*) filter (where "status" in ('approved', 'in_transit'))::int as "inProgress", count(*) filter (where "status" = 'received')::int as "received", count(*) filter (where "kind" = 'rto')::int as "rto", count(*) filter (where "kind" = 'return')::int as "return", count(*) filter (where "kind" = 'exchange')::int as "exchange", count(*) filter (where "kind" = 'warranty')::int as "warranty", count(*) filter (where "kind" = 'rto' and "status" = 'received')::int as "rtoOpen" from "return_request" where "return_request"."store_id" = $1"#,
+        &[&ctx.scope.member.store_id],
+    )
+    .await
+}
+
+async fn zones_with_rates(ctx: &Ctx<'_>, zones: Vec<V>) -> R<Vec<V>> {
+    if zones.is_empty() {
+        return Ok(zones);
+    }
+    let ids: Vec<uuid::Uuid> = zones.iter().filter_map(|z| if let V::O(f) = z { f.iter().find(|(k, _)| k == "id").and_then(|(_, v)| if let V::S(s) = v { s.parse().ok() } else { None }) } else { None }).collect();
+    let rates = kit::table_rows(ctx, &SHIPPING_RATE, r#"where "shipping_rate"."zone_id" = any($1) order by "shipping_rate"."position" asc, "shipping_rate"."id" asc"#, &[&ids]).await?;
+    let text = |v: &V, key: &str| if let V::O(f) = v { f.iter().find(|(k, _)| k == key).and_then(|(_, v)| if let V::S(s) = v { Some(s.clone()) } else { None }) } else { None };
+    let zone_of = |v: &V| text(v, "zoneId");
+    let id_of = |v: &V| text(v, "id");
+    Ok(zones
+        .into_iter()
+        .map(|z| {
+            let mine: Vec<V> = rates.iter().filter(|r| zone_of(r).is_some() && zone_of(r) == id_of(&z)).cloned().collect();
+            match z {
+                V::O(mut f) => {
+                    super::put(&mut f, "rates", V::A(mine));
+                    V::O(f)
+                }
+                x => x,
+            }
+        })
+        .collect())
+}
+
+/// `shipping.zones.list` (`listShippingZones`).
+pub async fn zones(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    // rust-api-ok: one store's shipping zones (settings-sized)
+    let z = kit::table_rows(ctx, &SHIPPING_ZONE, r#"order by "shipping_zone"."position" asc, "shipping_zone"."id" asc"#, &[]).await?;
+    Ok(V::A(zones_with_rates(ctx, z).await?))
+}
+
+/// `shipping.zones.get` (`getShippingZone`): the zone with its rates, or null.
+pub async fn zone(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let z = id(&i.uuid("id")?)?;
+    let found = kit::table_rows(ctx, &SHIPPING_ZONE, r#"where "shipping_zone"."id" = $1"#, &[&z]).await?;
+    Ok(zones_with_rates(ctx, found).await?.into_iter().next().unwrap_or(V::Null))
+}
+
+/// `companyContracts.settings`: `{ enabled }` from `store.preferences.contracts`.
+pub async fn contracts_settings(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let row = super::query_opt_c(ctx, r#"select "preferences" from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id]).await?;
+    let prefs: Option<serde_json::Value> = row.and_then(|r| r.get(0));
+    let raw = prefs.as_ref().filter(|p| p.is_object()).and_then(|p| p.get("contracts")).filter(|c| !c.is_null());
+    let enabled = match raw {
+        None => false,
+        Some(serde_json::Value::Object(o)) => match o.get("enabled") {
+            None => false,
+            Some(serde_json::Value::Bool(b)) => *b,
+            Some(_) => false,
+        },
+        Some(_) => false,
+    };
+    Ok(V::obj().set("enabled", enabled).build())
+}
+
+/// `metaobjects.definitions` (`listDefinitions`).
+pub async fn metaobject_definitions(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    // rust-api-ok: every definition, as listDefinitions reads them (settings-sized)
+    kit::list(
+        ctx,
+        r#"select "id" as "id", "type" as "type", "name" as "name", "description" as "description", "fields" as "fields", "display_name_key" as "displayNameKey", "storefront_access" as "storefrontAccess", "updated_at" as "updatedAt", (select count(*)::int from metaobject m where m.definition_id = "metaobject_definition"."id") as "entries" from "metaobject_definition" order by "metaobject_definition"."name" asc"#,
+        &[],
+    )
+    .await
+}
+
+/// `metaobjects.entry` (`getEntry`).
+pub async fn metaobject_entry(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let e = id(&i.uuid("id")?)?;
+    match kit::table_one(ctx, &super::tables::METAOBJECT, r#"where "metaobject"."id" = $1"#, &[&e]).await? {
+        V::Null => Err(kit::not_found("This entry was deleted. Go back to the list and open another")),
+        v => Ok(v),
+    }
+}
+
+/// `marketing.emailTemplates.list` (`listEmailTemplates`).
+pub async fn email_templates(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    // rust-api-ok: every saved template, as listEmailTemplates reads them
+    kit::list(ctx, r#"select "id" as "id", "name" as "name", "updated_at" as "updatedAt" from "marketing_email_template" order by "marketing_email_template"."updated_at" desc"#, &[]).await
+}
+
+/// `marketing.emailTemplates.get` (`getEmailTemplate`): the row, or nothing.
+pub async fn email_template(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let t = id(&i.uuid("id")?)?;
+    match kit::table_one(ctx, &super::tables::MARKETING_EMAIL_TEMPLATE, r#"where "marketing_email_template"."id" = $1"#, &[&t]).await? {
+        // TS returns `undefined` (no body); hand back rather than guess the wire form.
+        V::Null => Err(crate::rpc::Out::Fallback("unknown template: TS answers undefined".into())),
+        v => Ok(v),
+    }
+}
+
+/// `giftCards.settings` (`getGiftCardSettings`): `{ expiryMonths }`, null when unset or invalid.
+pub async fn gift_card_settings(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let row = super::query_opt_c(ctx, r#"select "gift_cards" from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id]).await?;
+    let raw: Option<serde_json::Value> = row.and_then(|r| r.get(0));
+    let months = match raw.unwrap_or(serde_json::json!({})) {
+        serde_json::Value::Null => None,
+        serde_json::Value::Object(o) => match o.get("expiryMonths") {
+            None | Some(serde_json::Value::Null) => None,
+            Some(serde_json::Value::Number(n)) => n.as_f64().filter(|f| f.fract() == 0.0 && (12.0..=120.0).contains(f)).map(|f| f as i64),
+            Some(_) => None,
+        },
+        _ => None,
+    };
+    Ok(V::obj().set("expiryMonths", months.map(V::I).unwrap_or(V::Null)).build())
+}
+
+/// `companies.list` (`listCompanies`): name or GSTIN search, by name, at most 500.
+pub async fn companies(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(true)?;
+    let search = i.opt_raw_str("search", 200)?;
+    let term = search.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    let mut s = Sql::default();
+    let wh = match term {
+        Some(t) => {
+            let mut esc = String::new();
+            for c in t.chars() {
+                if matches!(c, '\\' | '%' | '_') {
+                    esc.push('\\');
+                }
+                esc.push(c);
+            }
+            let like = format!("%{esc}%");
+            format!(r#" where ("company"."name" ilike {} or "company"."gstin" ilike {})"#, s.p(like.clone()), s.p(like))
+        }
+        None => String::new(),
+    };
+    let sql = format!(
+        // rust-api-ok: fixed fragments with placeholders; capped at 500 like LIST_MAX
+        r#"select "company"."id" as "id", "company"."name" as "name", "company"."gstin" as "gstin", "company"."created_at" as "createdAt", (select count(*)::int from "customer" c where c.company_id = "company"."id") as "contactCount", (select count(*)::int from "order" o join "customer" c on c.id = o.customer_id where c.company_id = "company"."id" and o.status <> 'draft' and not o.is_test) as "orderCount", (select coalesce(sum({NET}), 0)::bigint from "order" o join "customer" c on c.id = o.customer_id where c.company_id = "company"."id" and o.status not in ('draft', 'cancelled') and not o.is_test)::float8 as "spentPaise" from "company"{wh} order by "company"."name" asc limit 500"#,
+        NET = ORDER_NET_PAID
+    );
+    let rows = query_c(ctx, &sql, &s.refs()).await?;
+    Ok(V::A(rows.iter().map(kit::obj).collect()))
+}
+
+/// core `ORDER_NET_PAID` (customers/spent.ts), for an `"order" o` row.
+const ORDER_NET_PAID: &str = r#"greatest(0,
+  (case
+    when o.payment_status in ('paid', 'partially_refunded', 'refunded', 'refund_needed') then o.total_paise
+    when o.payment_status in ('partially_paid', 'authorized') then (
+      select coalesce(sum(p.amount_paise), 0) from "payment" p
+      where p.order_id = o.id and p.status = 'captured')
+    else 0 end)
+  - coalesce(o.carried_over_paise, 0)
+  - coalesce((o.import_meta ->> 'refundedPaise')::int, 0)
+  - (select coalesce(sum(r.amount_paise), 0) from "refund" r
+     where r.order_id = o.id and r.status in ('processed', 'manual')))"#;

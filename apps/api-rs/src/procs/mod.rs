@@ -47,6 +47,7 @@ mod merge_preview;
 mod kit;
 pub mod kit_routes;
 mod content;
+mod kit_batch2;
 
 use crate::rpc::{Out, RpcError, V};
 use crate::Ctx;

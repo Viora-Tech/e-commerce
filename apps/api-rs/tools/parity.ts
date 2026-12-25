@@ -3066,8 +3066,10 @@ extraSections.sweep = async (who, _storeId, people) => {
     for (const p of people.slice(1)) {
       const input = req.length ? base : undefined
       const [t, r] = await Promise.all([tsCall(path, input, p), rsCall(path, input, p)])
-      const ok = 'fallback' in r ? t.status >= 400 : t.status === r.status && !firstDiff(canon((t.body as { json?: unknown }).json), canon((r.body as { json?: unknown }).json))
-      results.push({ name: `sweep ${path} [${p.label}]`, ok, note: `ts ${t.status} rs ${'fallback' in r ? 'fallback' : r.status}` })
+      // A hand-back is always safe; with TS answering 200 it is counted as handed back, like above.
+      if ('fallback' in r && t.status < 400) handed++
+      const ok = 'fallback' in r ? true : t.status === r.status && !firstDiff(canon((t.body as { json?: unknown }).json), canon((r.body as { json?: unknown }).json))
+      results.push({ name: `sweep ${path} [${p.label}]${'fallback' in r && t.status < 400 ? ' (handed back)' : ''}`, ok, note: `ts ${t.status} rs ${'fallback' in r ? 'fallback' : r.status}` })
     }
   }
   console.log(`SWEEP ${procs.length} procedures, ${handed} valid inputs handed back`)

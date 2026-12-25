@@ -1,6 +1,6 @@
 //! The procedures ported with the kit (bulk rounds): their guards and dispatch, kept apart from
 //! the hand-written list in mod.rs. Each area's procedures sit together.
-use super::{content, In, Out, Spec, R};
+use super::{content, kit_batch2 as b2, In, Out, Spec, R};
 use crate::rpc::V;
 use crate::Ctx;
 
@@ -24,6 +24,22 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("navigation.get", read("online_store.read")),
     ("navigation.settings", read("online_store.read")),
     ("redirects.list", read("online_store.read")),
+    // Activity log, themes, returns, shipping zones, contracts
+    ("activityLog.list", read("activity.read")),
+    ("activityLog.listPeople", read("activity.read")),
+    ("themes.templates.list", read("online_store.read")),
+    ("themes.code.counts", read("online_store.read")),
+    ("themes.logo", read("online_store.read")),
+    ("returns.counts", read("orders.read")),
+    ("shipping.zones.list", read("settings.read")),
+    ("shipping.zones.get", read("settings.read")),
+    ("companyContracts.settings", read("customers.read")),
+    ("metaobjects.definitions", read("content.read")),
+    ("metaobjects.entry", read("content.read")),
+    ("marketing.emailTemplates.list", read("marketing.read")),
+    ("marketing.emailTemplates.get", read("marketing.read")),
+    ("giftCards.settings", read("products.read")),
+    ("companies.list", read("customers.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -42,6 +58,21 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "navigation.get" => content::menu(ctx, i).await,
         "navigation.settings" => content::nav_settings(ctx, i).await,
         "redirects.list" => content::redirects(ctx, i).await,
+        "activityLog.list" => b2::activity_list(ctx, i).await,
+        "activityLog.listPeople" => b2::activity_people(ctx, i).await,
+        "themes.templates.list" => b2::theme_templates(ctx, i).await,
+        "themes.code.counts" => b2::theme_draft_counts(ctx, i).await,
+        "themes.logo" => b2::theme_logo(ctx, i).await,
+        "returns.counts" => b2::return_counts(ctx, i).await,
+        "shipping.zones.list" => b2::zones(ctx, i).await,
+        "shipping.zones.get" => b2::zone(ctx, i).await,
+        "companyContracts.settings" => b2::contracts_settings(ctx, i).await,
+        "metaobjects.definitions" => b2::metaobject_definitions(ctx, i).await,
+        "metaobjects.entry" => b2::metaobject_entry(ctx, i).await,
+        "marketing.emailTemplates.list" => b2::email_templates(ctx, i).await,
+        "marketing.emailTemplates.get" => b2::email_template(ctx, i).await,
+        "giftCards.settings" => b2::gift_card_settings(ctx, i).await,
+        "companies.list" => b2::companies(ctx, i).await,
         _ => return None,
     })
 }
