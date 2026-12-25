@@ -1172,3 +1172,132 @@ pub async fn policies_list(ctx: &Ctx<'_>, _i: In) -> R<V> {
     let settings = parse_or(zprog!("policy_settings"), &raw, &json!({})).map_err(hand_back)?;
     Ok(V::obj().set("policies", V::A(policies)).set("settings", V::J(settings)).build())
 }
+
+/// `aftercare.summary` (`aftercareSummary`): exchanges/warranty switches and waiting brand claims.
+pub async fn aftercare_summary(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let raw = store_json(ctx, r#""returns""#).await?.unwrap_or(Value::Null);
+    let policy = parse_or(zprog!("return_policy"), &raw, &json!({})).map_err(hand_back)?;
+    let waiting: i64 = query_c(ctx, r#"select count(*)::int8 from "brand_claim" where ("brand_claim"."store_id" = $1 and "brand_claim"."status" = 'waiting')"#, &[&ctx.scope.member.store_id]).await?.first().map(|r| r.get(0)).unwrap_or(0);
+    Ok(V::obj()
+        .set("exchanges", V::J(policy.get("exchanges").cloned().unwrap_or(Value::Null)))
+        .set("warranty", V::J(policy.pointer("/warranty/enabled").cloned().unwrap_or(Value::Null)))
+        .set("waitingBrands", waiting)
+        .build())
+}
+
+/// `customerPrivacy.sendableChannels`: email, plus WhatsApp when its app is installed and on.
+pub async fn sendable_channels(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let notif = store_json(ctx, r#""notifications""#).await?.unwrap_or(Value::Null);
+    let settings = parse_or(zprog!("notification_settings"), &notif, &json!({})).map_err(hand_back)?;
+    let (installed, _) = app_state(ctx, "whatsapp").await?;
+    let enabled = settings.get("enabled").and_then(Value::as_array).is_some_and(|xs| xs.iter().any(|x| x.as_str() == Some("whatsapp")));
+    let mut out = vec![V::S("email".into())];
+    if installed && enabled {
+        out.push(V::S("whatsapp".into()));
+    }
+    Ok(V::A(out))
+}
+
+/// `storeCredit.listGiftCards` (`storeCreditGiftCards`): manual INR cards that look like store
+/// credit (Shopify import or our own refund notes), oldest first, with what to do with each.
+pub async fn store_credit_gift_cards(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let today: String = query_c(ctx, r#"select to_char(now() at time zone coalesce("timezone", 'Asia/Kolkata'), 'YYYY-MM-DD') from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id])
+        .await?
+        .first()
+        .map(|x| x.get(0))
+        .ok_or_else(|| Out::Fallback("no store row".into()))?;
+    // rust-api-ok: manual store-credit cards (a migration list)
+    let rows = query_c(ctx, r#"select "gift_card"."id", "gift_card"."last_characters", "gift_card"."balance_paise", "gift_card"."initial_value_paise", "gift_card"."expires_on"::text, "gift_card"."note", "gift_card"."created_by", "gift_card"."customer_id", "customer"."name", "customer"."email", "gift_card"."recipient_email", "gift_card"."recipient_name" from "gift_card" left join "customer" on "customer"."id" = "gift_card"."customer_id" where ("gift_card"."source" = 'manual' and "gift_card"."disabled_at" is null and "gift_card"."balance_paise" > 0 and "gift_card"."currency" = 'INR' and ("gift_card"."created_by" = 'Shopify import' or "gift_card"."note" ilike 'Store credit refund for order #%' or "gift_card"."note" ilike 'Store credit for return %')) order by "gift_card"."created_at" asc, "gift_card"."id" asc"#, &[]).await?;
+    let looks = regex::Regex::new("(?i)store credit|refund").map_err(|_| Out::Fallback("regex".into()))?;
+    Ok(V::A(
+        rows.iter()
+            .map(|r| {
+                let created_by: Option<String> = r.get(6);
+                let origin = if created_by.as_deref() == Some("Shopify import") { "shopify" } else { "refund" };
+                let note: Option<String> = r.get(5);
+                let expires: Option<String> = r.get(4);
+                let expired = expires.as_deref().is_some_and(|e| !e.is_empty() && e < today.as_str());
+                let cust: Option<uuid::Uuid> = r.get(7);
+                let email: Option<String> = r.get::<_, Option<String>>(9).or(r.get(10));
+                let name: Option<String> = r.get::<_, Option<String>>(8).or(r.get(11));
+                let suggested = !expired && (origin == "refund" || note.as_deref().is_some_and(|n| !n.is_empty() && looks.is_match(n)));
+                let problem = if expired {
+                    V::S("expired".into())
+                } else if cust.is_none() && email.is_none() {
+                    V::S("no_customer".into())
+                } else {
+                    V::Null
+                };
+                V::obj()
+                    .set("id", super::cell(r, 0))
+                    .set("lastCharacters", super::cell(r, 1))
+                    .set("balancePaise", super::cell(r, 2))
+                    .set("initialValuePaise", super::cell(r, 3))
+                    .set("expiresOn", super::cell(r, 4))
+                    .set("note", super::cell(r, 5))
+                    .set("origin", origin)
+                    .set("suggested", suggested)
+                    .set("customerId", super::cell(r, 7))
+                    .set("customerName", name.map(V::S).unwrap_or(V::Null))
+                    .set("email", email.map(V::S).unwrap_or(V::Null))
+                    .set("problem", problem)
+                    .build()
+            })
+            .collect(),
+    ))
+}
+
+/// `gstInvoices.periods.list`: the periods of one GST number (picked, default, or none).
+pub async fn gst_periods(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(true)?;
+    // z.uuid().nullable().optional(): missing = the default number, null = no number.
+    let picked: Option<Option<uuid::Uuid>> = match i.raw().get("gstRegistrationId") {
+        None => None,
+        Some(Value::Null) => Some(None),
+        Some(Value::String(_)) => Some(Some(id(&i.uuid("gstRegistrationId")?)?)),
+        Some(_) => return Err(super::bad_input("gstRegistrationId")),
+    };
+    if !app_state(ctx, "gst-invoices").await?.0 {
+        return Err(Out::Err(crate::rpc::RpcError::new("PRECONDITION_FAILED", 412, "Install the GST invoices app first")));
+    }
+    let gst: Option<uuid::Uuid> = match picked {
+        Some(None) => None,
+        Some(Some(p)) => match query_opt_c(ctx, r#"select "id" from "gst_registration" where "gst_registration"."id" = $1"#, &[&p]).await? {
+            Some(r) => Some(r.get(0)),
+            None => return Err(kit::not_found("GST number not found")),
+        },
+        // rust-api-ok: the default number (one row)
+        None => query_c(ctx, r#"select "id" from "gst_registration" where "gst_registration"."is_default" = true"#, &[]).await?.first().map(|r| r.get(0)),
+    };
+    let t = &super::tables::INVOICE_PERIOD;
+    let sid = ctx.scope.member.store_id;
+    // rust-api-ok: one GST number's periods (months)
+    let rows = match gst {
+        Some(g) => kit::table_rows(ctx, t, r#"where ("invoice_period"."store_id" = $1 and "invoice_period"."gst_registration_id" = $2) order by "invoice_period"."period""#, &[&sid, &g]).await?,
+        None => kit::table_rows(ctx, t, r#"where ("invoice_period"."store_id" = $1 and "invoice_period"."gst_registration_id" is null) order by "invoice_period"."period""#, &[&sid]).await?,
+    };
+    Ok(V::A(rows))
+}
+
+/// `search.boosts.get`: boost rules and pinned products grouped by term.
+pub async fn search_boosts(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    if !app_state(ctx, "search").await?.0 {
+        return Err(Out::Err(crate::rpc::RpcError::new("PRECONDITION_FAILED", 412, "Install the Search & discovery app first")));
+    }
+    // rust-api-ok: the store's boost rules (settings-sized)
+    let rules = kit::rows(ctx, r#"select "field" as "field", "value" as "value", "action" as "action" from "search_boost" order by "search_boost"."created_at" asc, "search_boost"."id" asc"#, &[]).await?;
+    // rust-api-ok: the store's pins (settings-sized)
+    let pins = query_c(ctx, r#"select "search_pin"."term", "product"."id", "product"."title", "product"."handle", "product"."status", "search_pin"."term" || ' ' || "search_pin"."position"::text from "search_pin" inner join "product" on "product"."id" = "search_pin"."product_id" order by "search_pin"."term" asc, "search_pin"."position" asc"#, &[]).await?;
+    tie_or(&pins, "pins")?;
+    let mut groups: Vec<(String, Vec<V>)> = Vec::new();
+    for r in &pins {
+        let term: String = r.get(0);
+        let p = V::obj().set("id", super::cell(r, 1)).set("title", super::cell(r, 2)).set("handle", super::cell(r, 3)).set("status", super::cell(r, 4)).build();
+        match groups.iter_mut().find(|(t, _)| *t == term) {
+            Some((_, ps)) => ps.push(p),
+            None => groups.push((term, vec![p])),
+        }
+    }
+    let pins = V::A(groups.into_iter().map(|(t, ps)| V::obj().set("term", t).set("products", V::A(ps)).build()).collect());
+    Ok(V::obj().set("rules", V::A(rules)).set("pins", pins).build())
+}

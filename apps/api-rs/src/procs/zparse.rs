@@ -315,6 +315,15 @@ fn eval(e: &Value, root: &Value) -> Result<Value, ZErr> {
                 let a = val(&e["a"], root)?;
                 if a.as_ref().is_some_and(truthy) { Ok(a) } else { val(&e["b"], root) }
             }
+            Some("test") => match val(&e["a"], root)? {
+                Some(Value::String(s)) => {
+                    let re = e["re"].as_str().unwrap_or("");
+                    let r = regex::Regex::new(re).map_err(|_| ZErr::Unsupported(format!("regex {re}")))?;
+                    b(r.is_match(&s))
+                }
+                // RegExp.test stringifies anything else; not copied here.
+                _ => Err(ZErr::Unsupported("regex test on a non-string".into())),
+            },
             Some("cmp") => {
                 let a = val(&e["a"], root)?;
                 let c = val(&e["b"], root)?;
@@ -367,5 +376,13 @@ mod tests {
         assert!(matches!(safe_parse(&p, &json!({"a":"ok","b":10})), Ok(None)));
         assert!(matches!(safe_parse(&p, &json!({"a":"ok","c":[]})), Ok(None)));
         assert!(safe_parse(&json!({"t":"unsupported","why":"x"}), &json!(1)).is_err());
+    }
+
+    #[test]
+    fn string_refine_regex_test() {
+        let phone = json!({"t":"refine","inner":{"t":"str","ops":["trim",{"max":20}]},"expr":{"op":"or","a":{"op":"cmp","cmp":"===","a":{"path":[]},"b":{"lit":""}},"b":{"op":"test","re":"^\\+?[0-9 -]{8,16}$","a":{"path":[]}}}});
+        assert_eq!(safe_parse(&phone, &json!(" +91 98765 43210 ")).ok().flatten(), Some(json!("+91 98765 43210")));
+        assert_eq!(safe_parse(&phone, &json!("  ")).ok().flatten(), Some(json!("")));
+        assert!(matches!(safe_parse(&phone, &json!("call me")), Ok(None)));
     }
 }

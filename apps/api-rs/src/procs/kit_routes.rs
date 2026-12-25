@@ -105,6 +105,11 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("returns.rtoSummary", read("orders.read")),
     ("serials.totals", read("inventory.read")),
     ("policies.list", read("settings.read")),
+    ("aftercare.summary", read("orders.read")),
+    ("customerPrivacy.sendableChannels", read("customers.read")),
+    ("storeCredit.listGiftCards", read("customers.read")),
+    ("gstInvoices.periods.list", read("orders.read")),
+    ("search.boosts.get", read("online_store.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -202,6 +207,11 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "returns.rtoSummary" => b3::rto_summary(ctx, i).await,
         "serials.totals" => b3::serial_totals(ctx, i).await,
         "policies.list" => b3::policies_list(ctx, i).await,
+        "aftercare.summary" => b3::aftercare_summary(ctx, i).await,
+        "customerPrivacy.sendableChannels" => b3::sendable_channels(ctx, i).await,
+        "storeCredit.listGiftCards" => b3::store_credit_gift_cards(ctx, i).await,
+        "gstInvoices.periods.list" => b3::gst_periods(ctx, i).await,
+        "search.boosts.get" => b3::search_boosts(ctx, i).await,
         _ => return None,
     })
 }

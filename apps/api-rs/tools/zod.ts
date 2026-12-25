@@ -9,7 +9,7 @@
  * Anything the program cannot express exactly (an unknown transform, refine, regex Rust can't
  * compile, ...) becomes `{ "t": "unsupported" }`: the Rust side then hands the call back to TS.
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 type Node = Record<string, unknown>
@@ -26,6 +26,38 @@ if (!schema?._zod) throw new Error(`${exportName} is not a Zod schema in ${modNa
 /** Constants a transform may name, looked up in the same module (and @commerce/core). */
 const core = (await import(Bun.resolveSync('@commerce/core', API_DIR))) as Record<string, unknown>
 const constant = (name: string): unknown => mod[name] ?? core[name]
+
+/**
+ * A regex constant a refine tests with (`PHONE.test(v)`): exported from the module or core, else
+ * the `const NAME = /.../` literal in packages/: of several, the one in the file that holds the
+ * refine itself (compared without spaces and quote style). Flag-free only.
+ */
+function regexConstant(name: string, fnSrc: string): string | null {
+  const c = constant(name)
+  if (c instanceof RegExp) return c.flags.replace('u', '') === '' ? c.source : null
+  const norm = (x: string) => x.replace(/\s+/g, '').replace(/'/g, '"')
+  const fn = norm(fnSrc)
+  const found = new Set<string>()
+  const near = new Set<string>()
+  const glob = new Bun.Glob('**/src/**/*.ts')
+  const root = join(import.meta.dir, '../../../packages')
+  for (const f of glob.scanSync(root)) {
+    if (f.includes('node_modules')) continue
+    const src = readFileSync(join(root, f), 'utf8')
+    for (const m of src.matchAll(new RegExp(`^(?:export )?const ${name} = /(.+)/([a-z]*)$`, 'gm'))) {
+      if ((m[2] as string).replace('u', '') !== '') return null
+      found.add(m[1] as string)
+      if (norm(src).includes(fn)) near.add(m[1] as string)
+    }
+  }
+  if (found.size === 1) return [...found][0] as string
+  return near.size === 1 ? ([...near][0] as string) : null
+}
+
+/** Zod's email pattern (`z.string().email()`), flag-free, as Rust's regex reads it. */
+const zodPkg = (await import(Bun.resolveSync('zod', API_DIR))) as { z: { string: () => { email: () => { _zod: { def: { checks: { _zod: { def: { pattern?: RegExp } } }[] } } } } } }
+const emailRe = zodPkg.z.string().email()._zod.def.checks[0]?._zod.def.pattern
+const EMAIL = emailRe && emailRe.flags.replace('u', '') === '' ? emailRe.source : null
 
 const gaps: string[] = []
 const unsupported = (why: string): Node => {
@@ -54,7 +86,12 @@ function transform(src: string): Node {
  * and parentheses. Anything else is unsupported.
  */
 function predicate(src: string): Node | null {
-  const m = src.replace(/\s+/g, ' ').trim().match(/^\(?(\w+)\)? => (.+)$/)
+  const fnSrc = src
+  const m = src
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/z\.string\(\)\.email\(\)\.safeParse\(([\w.]+)\)\.success/g, '__email__($1)')
+    .match(/^\(?(\w+)\)? => (.+)$/)
   if (!m) return null
   const param = m[1] as string
   const toks = (m[2] as string).match(/'[^']*'|"[^"]*"|===|!==|>=|<=|&&|\|\||[()!<>]|[\w.$]+/g) ?? []
@@ -77,6 +114,14 @@ function predicate(src: string): Node | null {
     if (/^-?\d+(\.\d+)?$/.test(t.replace(/_/g, ''))) return { lit: Number(t.replace(/_/g, '')) }
     if (t === 'true' || t === 'false') return { lit: t === 'true' }
     if (t === 'null') return { lit: null }
+    // `PHONE.test(v)` / `z.string().email().safeParse(v).success`: a regex test of a path.
+    const test = t === '__email__' ? EMAIL : /^\w+\.test$/.test(t) ? regexConstant(t.slice(0, -5), fnSrc.replace(/^[^=]*=>\s*/, '')) : undefined
+    if (test !== undefined) {
+      if (test === null || toks[i++] !== '(') return null
+      const a = atom()
+      if (!a || !('path' in a) || toks[i++] !== ')') return null
+      return { op: 'test', re: test, a }
+    }
     if (t === param) return { path: [] }
     if (t.startsWith(`${param}.`)) return { path: t.slice(param.length + 1).split('.') }
     // A named constant from the module (e.g. MAX_PAISE).
@@ -131,8 +176,17 @@ function refined(inner: Node, checks: { _zod: { def: Record<string, unknown> } }
 
 function str(def: Record<string, unknown>): Node {
   const out: Node = { t: 'str', ops: [] as unknown[] }
+  // `.refine` checks run on the finished string, so none may come before a trim/case overwrite.
+  const refines: Node[] = []
   for (const c of (def.checks as { _zod: { def: Record<string, unknown> } }[] | undefined) ?? []) {
     const d = c._zod.def
+    if (d.check === 'custom') {
+      const e = predicate(String(d.fn))
+      if (!e) return unsupported(`string refine ${String(d.fn).replace(/\s+/g, ' ').slice(0, 120)}`)
+      refines.push(e)
+      continue
+    }
+    if (refines.length && d.check === 'overwrite') return unsupported('string overwrite after refine')
     if (d.check === 'overwrite') {
       const tx = String(d.tx).replace(/\s+/g, ' ')
       if (/=> \w+\.trim\(\)$/.test(tx)) (out.ops as unknown[]).push('trim')
@@ -148,7 +202,7 @@ function str(def: Record<string, unknown>): Node {
       ;(out.ops as unknown[]).push({ re: p.source })
     } else return unsupported(`string check ${String(d.check)}`)
   }
-  return out
+  return refines.reduce<Node>((inner, expr) => ({ t: 'refine', inner, expr }), out)
 }
 
 function num(def: Record<string, unknown>): Node {

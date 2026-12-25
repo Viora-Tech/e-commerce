@@ -2988,7 +2988,7 @@ extraSections.sweep = async (who, storeId, people) => {
     const oldApps = st?.apps ?? null
     // owner.json: a plain string parameter would be stored as a JSON string.
     cleanup.push(() => owner`update store set apps = ${oldApps === null ? null : owner.json(oldApps)} where id = ${storeId}`)
-    await owner`update store set apps = ${owner.json({ ...(apps ?? {}), installed: [...new Set([...(apps?.installed ?? []), 'reviews', 'inbox', 'forms', 'search', 'shopify-import', 'loyalty', 'cod-rto', 'back-in-stock', 'affiliates'])], settings: { ...((apps as { settings?: object } | null)?.settings ?? {}), reviews: { publishing: 'all', aiSummary: { enabled: true }, extra: 1 }, loyalty: { pointsPer100: 2, referrals: { enabled: true, friendReward: { kind: 'percent', value: 95 } } }, 'cod-rto': { risk: { highAt: 10, mediumAt: 50 } }, affiliates: { cookieDays: 45, holdDays: 10, commission: { type: 'percent', bp: 1500 }, legacyKey: true } } })} where id = ${storeId}`
+    await owner`update store set apps = ${owner.json({ ...(apps ?? {}), installed: [...new Set([...(apps?.installed ?? []), 'reviews', 'inbox', 'forms', 'search', 'shopify-import', 'loyalty', 'cod-rto', 'back-in-stock', 'affiliates', 'gst-invoices', 'whatsapp'])], settings: { ...((apps as { settings?: object } | null)?.settings ?? {}), reviews: { publishing: 'all', aiSummary: { enabled: true }, extra: 1 }, loyalty: { pointsPer100: 2, referrals: { enabled: true, friendReward: { kind: 'percent', value: 95 } } }, 'cod-rto': { risk: { highAt: 10, mediumAt: 50 } }, affiliates: { cookieDays: 45, holdDays: 10, commission: { type: 'percent', bp: 1500 }, legacyKey: true } } })} where id = ${storeId}`
     const [cat] = await owner`insert into catalog (id, store_id, name) values (gen_random_uuid(), ${storeId}, 'Parity catalog') returning id`
     cleanup.push(() => owner`delete from catalog where id = ${cat?.id}`)
     const [mk] = await owner`insert into market (id, store_id, name, currency, handle, catalog_id, enabled) values (gen_random_uuid(), ${storeId}, 'Parity market', 'INR', 'parity-market', ${cat?.id}, true) returning id`
@@ -3085,7 +3085,7 @@ extraSections.sweep = async (who, storeId, people) => {
     const [pr] = await owner`select preferences from store where id = ${storeId}`
     const oldPrefs = pr?.preferences ?? null
     cleanup.push(() => owner`update store set preferences = ${oldPrefs === null ? null : owner.json(oldPrefs)} where id = ${storeId}`)
-    await owner`update store set preferences = ${owner.json({ ...(oldPrefs ?? {}), searchSynonyms: [['Mouse Pad', 'mousepad', ' mouse  pad '], ['kb'], ['Glass\u00a0Pad', 'glasspad']], policies: { legalName: '  Parity Pvt Ltd ', grievanceOfficer: { name: 'Asha', designation: 'Support' }, extra: 1 } })} where id = ${storeId}`
+    await owner`update store set preferences = ${owner.json({ ...(oldPrefs ?? {}), searchSynonyms: [['Mouse Pad', 'mousepad', ' mouse  pad '], ['kb'], ['Glass\u00a0Pad', 'glasspad']], policies: { legalName: '  Parity Pvt Ltd ', grievanceOfficer: { name: 'Asha', designation: 'Support', email: ' asha@parity.test ', phone: '+91 98765 43210' }, extra: 1 } })} where id = ${storeId}`
     // Primary market with two countries, a review summary, saved boxes and variants that use them.
     await owner`update market set is_primary = true where id = ${mk?.id}`
     cleanup.push(() => owner`delete from market_region where market_id = ${mk?.id}`)
@@ -3180,6 +3180,25 @@ extraSections.sweep = async (who, storeId, people) => {
     // Policy pages (one published), and an RTO with a shipment in the window.
     const pps = await owner`insert into page (id, store_id, handle, title, data, body, published_at) values (gen_random_uuid(), ${storeId}, 'refund-policy', 'Returns', '{}', '"Ten days"', now()), (gen_random_uuid(), ${storeId}, 'shipping-policy', 'Delivery', '{}', null, null) returning id`
     cleanup.push(() => owner`delete from page where id in ${owner(pps.map((x) => x.id))}`)
+    // RTOs: three recent shipments and one old one, two RTOs in the window (one received, one
+    // without a courier cost) and one older RTO, so rtoSummary's rate and sums see real rows.
+    const ros2 = await owner`select id from "order" where status not in ('draft') order by id limit 4`
+    if (ros2.length === 4) {
+      const shs = await owner`insert into shipment (id, store_id, order_id, provider, waybill, created_at) values (gen_random_uuid(), ${storeId}, ${ros2[0]?.id}, 'parity', 'PAR-1', now() - interval '2 days'), (gen_random_uuid(), ${storeId}, ${ros2[1]?.id}, 'parity', 'PAR-2', now() - interval '3 days'), (gen_random_uuid(), ${storeId}, ${ros2[2]?.id}, 'parity', 'PAR-3', now() - interval '5 days'), (gen_random_uuid(), ${storeId}, ${ros2[3]?.id}, 'parity', 'PAR-4', now() - interval '60 days') returning id`
+      await owner`insert into return_request (id, store_id, order_id, number, kind, status, shipment_id, courier_cost_paise, requested_at) values (gen_random_uuid(), ${storeId}, ${ros2[0]?.id}, 99901, 'rto', 'received', ${shs[0]?.id}, 8500, now() - interval '1 day'), (gen_random_uuid(), ${storeId}, ${ros2[1]?.id}, 99902, 'rto', 'in_transit', ${shs[1]?.id}, null, now() - interval '2 days'), (gen_random_uuid(), ${storeId}, ${ros2[3]?.id}, 99903, 'rto', 'received', ${shs[3]?.id}, 6000, now() - interval '50 days')`
+      cleanup.push(() => owner`delete from shipment where provider = 'parity' and waybill like 'PAR-%'`)
+      cleanup.push(() => owner`delete from return_request where number in (99901, 99902, 99903)`)
+    }
+    // GST periods without a number, search boosts and pins, store-credit gift cards.
+    await owner`insert into invoice_period (id, store_id, period) values (gen_random_uuid(), ${storeId}, '2026-11'), (gen_random_uuid(), ${storeId}, '2026-10')`
+    cleanup.push(() => owner`delete from invoice_period where store_id = ${storeId} and period in ('2026-11', '2026-10') and gst_registration_id is null`)
+    await owner`insert into search_boost (id, store_id, field, value, action, created_at) values (gen_random_uuid(), ${storeId}, 'vendor', 'Wooting', 'boost', '2026-12-01T00:00:00Z'), (gen_random_uuid(), ${storeId}, 'tag', 'old', 'bury', '2026-12-02T00:00:00Z')`
+    cleanup.push(() => owner`delete from search_boost where store_id = ${storeId} and value in ('Wooting', 'old')`)
+    const sps = await owner`select id from product order by id limit 2`
+    for (const [k, sp] of sps.entries()) await owner`insert into search_pin (id, store_id, term, product_id, position) values (gen_random_uuid(), ${storeId}, ${k === 0 ? 'mouse' : 'keyboard'}, ${sp.id}, 0), (gen_random_uuid(), ${storeId}, 'pad', ${sp.id}, ${k + 1})`
+    cleanup.push(() => owner`delete from search_pin where store_id = ${storeId} and term in ('mouse', 'keyboard', 'pad')`)
+    await owner`insert into gift_card (id, store_id, code_hash, last_characters, initial_value_paise, balance_paise, source, created_by, note, recipient_email, created_at) values (gen_random_uuid(), ${storeId}, 'parity-hash-sc1', 'SC01', 5000, 5000, 'manual', 'Shopify import', 'Old refund credit', 'old@parity.test', '2026-10-01T00:00:00Z'), (gen_random_uuid(), ${storeId}, 'parity-hash-sc2', 'SC02', 7000, 3000, 'manual', 'Staff', 'Store credit refund for order #1001', null, '2026-10-02T00:00:00Z')`
+    cleanup.push(() => owner`delete from gift_card where code_hash in ('parity-hash-sc1', 'parity-hash-sc2')`)
     const [ar] = await owner`insert into article (id, store_id, blog_id, title, handle, tags, author) values (gen_random_uuid(), ${storeId}, ${bl?.id}, 'Parity post', 'parity-post', ${['parity', 'news']}, 'Parity Writer') returning id`
     cleanup.push(() => owner`delete from article where id = ${ar?.id}`)
   }
