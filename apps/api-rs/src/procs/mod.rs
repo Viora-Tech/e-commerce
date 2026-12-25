@@ -55,6 +55,7 @@ mod kit_batch4;
 mod kit_batch5;
 mod kit_batch6;
 mod kit_batch7;
+mod kit_batch8;
 pub mod zparse;
 mod kit_writes_a;
 mod kit_writes_b;

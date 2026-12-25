@@ -3464,6 +3464,82 @@ extraSections.sweep = async (who, storeId, people) => {
       seeded.set('companyContracts.overview:companyId', cos.map((c) => c.id as string))
     }
     {
+      // Bulk round 26 Dec (5) (kit_batch8): loyalty members with expiring and spent points, a
+      // claim thread, a legacy Growth automation, a pre-order product with a variant override,
+      // and ai.activity with no expired proposals (its normal path).
+      const del: [string, string[]][] = []
+      const keep = (table: string, rows: { id: string }[]) => del.push([table, rows.map((r) => r.id)])
+      cleanup.push(async () => {
+        for (const [t, ids] of [...del].reverse()) if (ids.length) await owner`delete from ${owner(t)} where id in ${owner(ids)}`
+      })
+      const cs = await owner`select c.id from customer c where not exists (select 1 from store_credit_account a where a.customer_id = c.id) order by c.id limit 3`
+      const [credit] = await owner`select customer_id as id from store_credit_account order by customer_id limit 1`
+      const [gold] = await owner`select id from loyalty_tier where name = 'Gold' limit 1`
+      if (cs.length >= 2) {
+        keep('loyalty_member', await owner`insert into loyalty_member (id, store_id, customer_id, referral_code, tier_id, joined_at) values
+          (gen_random_uuid(), ${storeId}, ${cs[0]?.id}, 'PARMEM1', ${gold?.id ?? null}, '2026-11-01T00:00:00Z'),
+          (gen_random_uuid(), ${storeId}, ${cs[1]?.id}, 'PARMEM2', null, '2026-11-02T00:00:00Z') returning id`)
+        // loyalty.customer on a non-member: TS makes the member row (ensureMember); take it out again.
+        if (cs[2]) cleanup.push(() => owner`delete from loyalty_member where customer_id = ${cs[2]?.id} and referral_code not like 'PARMEM%'`)
+        const soon = new Date(Date.now() + 10 * 86_400_000), later = new Date(Date.now() + 200 * 86_400_000), gone = new Date(Date.now() - 86_400_000)
+        const [e1] = await owner`insert into loyalty_entry (id, store_id, customer_id, source, status, points, reason, expires_at, created_at) values (gen_random_uuid(), ${storeId}, ${cs[0]?.id}, 'order', 'credited', 300, 'Order', ${soon}, '2026-11-05T00:00:00Z') returning id`
+        keep('loyalty_entry', [e1 as { id: string }])
+        keep('loyalty_entry', await owner`insert into loyalty_entry (id, store_id, customer_id, source, status, points, reason, expires_at, created_at, earn_key) values
+          (gen_random_uuid(), ${storeId}, ${cs[0]?.id}, 'order', 'credited', 200, 'Order 2', ${later}, '2026-11-06T00:00:00Z', null),
+          (gen_random_uuid(), ${storeId}, ${cs[0]?.id}, 'birthday', 'credited', 50, 'Birthday', ${gone}, '2026-11-07T00:00:00Z', null),
+          (gen_random_uuid(), ${storeId}, ${cs[0]?.id}, 'redemption', 'credited', -120, 'Reward', null, '2026-11-08T00:00:00Z', null),
+          (gen_random_uuid(), ${storeId}, ${cs[0]?.id}, 'expiry', 'credited', -30, 'Expired', null, '2026-11-09T00:00:00Z', ${'expiry:' + e1?.id}),
+          (gen_random_uuid(), ${storeId}, ${cs[0]?.id}, 'order', 'pending', 80, 'Pending', null, '2026-11-10T00:00:00Z', null),
+          (gen_random_uuid(), ${storeId}, ${cs[1]?.id}, 'import', 'credited', 40, 'Import', null, '2026-11-11T00:00:00Z', null) returning id`)
+        seeded.set('loyalty.forCustomer:customerId', [cs[0]?.id, cs[1]?.id, ...(credit ? [credit.id] : []), cs[2]?.id].filter(Boolean) as string[])
+        seeded.set('loyalty.customer:customerId', [cs[0]?.id, cs[1]?.id, cs[2]?.id].filter(Boolean) as string[])
+      }
+      sweepMore.set('loyalty.analytics', [['november', { from: '2026-11-01', to: '2026-12-01' }], ['times', { from: '2026-11-01T00:00:00.000Z', to: '2026-12-31T18:30:00Z' }], ['reversed', { from: '2026-12-01', to: '2026-11-01' }], ['same', { from: '2026-12-01', to: '2026-12-01' }], ['number (falls back)', { from: 0, to: 1 }]])
+      sweepMore.set('loyalty.members.list', [['search', { search: 'a' }], ['code', { search: 'parmem1' }], ['no tier', { tierId: 'none' }], ['excluded', { status: 'excluded' }], ['active', { status: 'active' }], ['lifetime', { sort: 'lifetime_points' }], ['spent asc', { sort: 'total_spent', dir: 'asc' }], ['name', { sort: 'name', dir: 'asc' }], ['page 2', { page: 2, perPage: 1 }]])
+      sweepMore.set('affiliates.list', [['search', { search: 'asha' }], ['statuses', { statuses: ['pending', 'approved'] }], ['earned', { minEarnedPaise: 1, maxEarnedPaise: 100000 }], ['joined', { joinedFrom: '2026-01-01T00:00:00Z', joinedTo: '2030-01-01T00:00:00Z' }]])
+      sweepMore.set('gstInvoicesProducts.list', [['missing hsn', { filter: 'missing_hsn' }], ['missing rate', { filter: 'missing_rate' }], ['gst off', { filter: 'gst_off' }], ['search', { search: ' a ' }], ['page 2', { page: 2, perPage: 2 }]])
+      // Affiliates made in one statement share created_at (no fixed order): spread them out.
+      const afts = await owner`select id, created_at::text as t from affiliate order by id`
+      for (const [n, a] of afts.entries()) await owner`update affiliate set created_at = created_at - ${n + ' milliseconds'}::interval where id = ${a.id}`
+      cleanup.push(async () => {
+        for (const a of afts) await owner`update affiliate set created_at = (${a.t}::text)::timestamptz where id = ${a.id}`
+      })
+      const affIds = await owner`select id from affiliate order by id limit 3`
+      seeded.set('affiliates.get:id', affIds.map((x) => x.id as string))
+      const claims = await owner`select id from return_request where kind = 'warranty' order by id`
+      if (claims[0]) {
+        keep('claim_message', await owner`insert into claim_message (id, store_id, claim_id, author, body, created_at, read_by_shop_at) values
+          (gen_random_uuid(), ${storeId}, ${claims[0].id}, 'customer', 'It broke', '2026-12-10T10:00:00Z', null),
+          (gen_random_uuid(), ${storeId}, ${claims[0].id}, 'shop', 'Send it in', '2026-12-10T11:00:00Z', null),
+          (gen_random_uuid(), ${storeId}, ${claims[0].id}, 'customer', 'Sent', '2026-12-11T09:00:00Z', '2026-12-11T10:00:00Z') returning id`)
+        seeded.set('claimMessages.list:claimId', claims.map((x) => x.id as string))
+      }
+      keep('marketing_automation', await owner`insert into marketing_automation (id, store_id, template, trigger, name, created_at) values (gen_random_uuid(), ${storeId}, 'abandoned_checkout', 'checkout.abandoned', 'Parity cart', '2026-12-01T00:00:00Z') returning id`)
+      const [pp] = await owner`select id, preorder_enabled as e, preorder_limit as l from product where status = 'active' order by id limit 1`
+      if (pp) {
+        await owner`update product set preorder_enabled = true, preorder_limit = 5 where id = ${pp.id}`
+        cleanup.push(() => owner`update product set preorder_enabled = ${pp.e}, preorder_limit = ${pp.l} where id = ${pp.id}`)
+        const [pv] = await owner`select id, preorder_override::text as o from variant where product_id = ${pp.id} order by id limit 1`
+        if (pv) {
+          await owner`update variant set preorder_override = ${owner.json({ limit: 2 })} where id = ${pv.id}`
+          cleanup.push(() => owner`update variant set preorder_override = (${pv.o}::text)::jsonb where id = ${pv.id}`)
+        }
+      }
+      // ai.activity's normal path: every proposal marked expired (what TS's own write does to the
+      // stale ones; open ones hand back for their edit fields) and the times spread out, then put back.
+      const props = await owner`select id, status, updated_at::text as u from ai_action where status = 'proposed'`
+      const acts = await owner`select id, created_at::text as t from ai_action order by id`
+      try {
+        for (const a of props) await owner`update ai_action set status = 'expired' where id = ${a.id}`
+        for (const [n, a] of acts.entries()) await owner`update ai_action set created_at = created_at - ${n + ' milliseconds'}::interval where id = ${a.id}`
+        for (const [label, input] of [['{}', {}], ['perPage 2', { perPage: 2 }], ['page 2', { page: 2, perPage: 2 }]] as [string, unknown][])
+          await compare(`ai.activity ${label} [no proposals]`, 'ai.activity', input, who)
+      } finally {
+        for (const a of props) await owner`update ai_action set status = ${a.status}, updated_at = (${a.u}::text)::timestamptz where id = ${a.id}`
+        for (const a of acts) await owner`update ai_action set created_at = (${a.t}::text)::timestamptz where id = ${a.id}`
+      }
+    }
+    {
       // Bulk round 25 Dec (kit_batch4): apps installed with settings, and rows for each read.
       const [sa] = await owner`select apps::text as a from store where id = ${storeId}`
       cleanup.push(() => owner`update store set apps = (${sa?.a ?? null}::text)::jsonb where id = ${storeId}`)

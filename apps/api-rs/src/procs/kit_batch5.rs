@@ -116,23 +116,28 @@ fn body_links(v: &Value) -> Vec<String> {
     out
 }
 
-struct Item {
+pub(super) struct Item {
     resource: &'static str,
-    id: String,
-    title: String,
+    pub(super) id: String,
+    pub(super) title: String,
     handle: String,
     seo_title: Option<String>,
     seo_description: Option<String>,
-    body_text: String,
-    image_count: i64,
+    pub(super) body_text: String,
+    pub(super) image_count: i64,
     no_alt: i64,
-    vendor: Option<String>,
-    has_barcode: bool,
-    has_category: bool,
+    pub(super) vendor: Option<String>,
+    pub(super) has_barcode: bool,
+    pub(super) has_category: bool,
     keyword_count: Option<i64>,
     product_count: i64,
     has_image: bool,
     links: Vec<String>,
+}
+
+/// `loadSeoProductItems` for catalog readiness: the live products only.
+pub(super) async fn seo_product_facts(ctx: &Ctx<'_>) -> R<Vec<Item>> {
+    Ok(seo_items(ctx).await?.into_iter().filter(|i| i.resource == "product").collect())
 }
 
 async fn seo_items(ctx: &Ctx<'_>) -> R<Vec<Item>> {

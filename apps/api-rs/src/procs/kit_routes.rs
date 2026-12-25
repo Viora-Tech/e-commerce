@@ -1,6 +1,6 @@
 //! The procedures ported with the kit (bulk rounds): their guards and dispatch, kept apart from
 //! the hand-written list in mod.rs. Each area's procedures sit together.
-use super::{content, kit_batch2 as b2, kit_batch3 as b3, kit_batch4 as b4, kit_batch5 as b5, kit_batch6 as b6, kit_batch7 as b7, In, Out, Spec, R};
+use super::{content, kit_batch2 as b2, kit_batch3 as b3, kit_batch4 as b4, kit_batch5 as b5, kit_batch6 as b6, kit_batch7 as b7, kit_batch8 as b8, In, Out, Spec, R};
 use crate::rpc::V;
 use crate::Ctx;
 
@@ -192,6 +192,18 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("themes.versions.list", read("online_store.read")),
     ("businessGst.get", read("settings.read")),
     ("aftercare.listWarrantyRules", read("settings.read")),
+    ("loyalty.forCustomer", read("customers.read")),
+    ("loyalty.members.list", read("customers.read")),
+    ("loyalty.analytics", read("analytics.read")),
+    ("loyalty.customer", read("customers.read")),
+    ("affiliates.list", read("marketing.read")),
+    ("affiliates.get", read("marketing.read")),
+    ("affiliates.overview", read("marketing.read")),
+    ("claimMessages.list", read("orders.read")),
+    ("gstInvoicesProducts.list", read("products.read")),
+    ("salesChannels.readiness", read("online_store.read")),
+    ("preorders.overview", read("products.read")),
+    ("marketing.automations.list", read("marketing.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -370,6 +382,18 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "themes.versions.list" => b7::theme_versions(ctx, i).await,
         "businessGst.get" => b7::business_gst(ctx, i).await,
         "aftercare.listWarrantyRules" => b7::warranty_rules(ctx, i).await,
+        "loyalty.forCustomer" => b8::for_customer(ctx, i).await,
+        "loyalty.members.list" => b8::members_list(ctx, i).await,
+        "loyalty.analytics" => b8::loyalty_analytics(ctx, i).await,
+        "loyalty.customer" => b8::loyalty_customer(ctx, i).await,
+        "affiliates.list" => b8::affiliates_list(ctx, i).await,
+        "affiliates.get" => b8::affiliates_get(ctx, i).await,
+        "affiliates.overview" => b8::affiliates_overview(ctx, i).await,
+        "claimMessages.list" => b8::claim_thread(ctx, i).await,
+        "gstInvoicesProducts.list" => b8::product_tax(ctx, i).await,
+        "salesChannels.readiness" => b8::readiness(ctx, i).await,
+        "preorders.overview" => b8::preorder_overview(ctx, i).await,
+        "marketing.automations.list" => b8::growth_automations(ctx, i).await,
         _ => return super::kit_routes_b::call(ctx, path, i).await,
     })
 }

@@ -16,7 +16,7 @@ fn precondition(msg: &'static str) -> Out {
 }
 
 /// `store.apps` parsed (`parseAppsSettings`), then whether `app` is installed and its raw entry.
-async fn app_entry(ctx: &Ctx<'_>, app: &str) -> R<(bool, Value)> {
+pub(super) async fn app_entry(ctx: &Ctx<'_>, app: &str) -> R<(bool, Value)> {
     let row = query_opt_c(ctx, r#"select "apps" from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id]).await?;
     let raw: Value = row.and_then(|r| r.get::<_, Option<Value>>(0)).unwrap_or(Value::Null);
     let apps = parse_or(zprog!("apps_settings"), &raw, &json!({})).map_err(hand_back)?;
@@ -349,7 +349,7 @@ pub async fn preorder_campaign_get(ctx: &Ctx<'_>, i: In) -> R<V> {
     Ok(V::O(fields))
 }
 
-async fn preorder_summaries(ctx: &Ctx<'_>, one: Option<String>) -> R<Vec<V>> {
+pub(super) async fn preorder_summaries(ctx: &Ctx<'_>, one: Option<String>) -> R<Vec<V>> {
     // rust-api-ok: the store's pre-order campaigns (a few), each with two grouped counts
     let rows = query_c(
         ctx,
