@@ -589,6 +589,37 @@ clashes, and the active rollout's end check follow `core/rollouts/service.ts`. D
 `notifications.saveBranding`/`resetBranding` (the answer reads `themeEmailBrand`), theme writes
 that answer with the library card (signed preview tokens), `media.delete` (storage).
 
+## Writes, orders area round 2: restock and receive returns, add serials, ship together (25 Dec)
+
+`src/procs/kit_writes_orders2.rs`, plus `src/procs/order_recompute.rs` (`recomputeOrderStatuses`
+for api-rs writes, the same derivations as the worker-rs port). Guards in `kit_routes_writes.rs`
+(orders.write for returns, inventory.write for serials, orders.fulfil for ship together). Zod
+programs `zod/in_ret2_restock`, `in_ret2_receive`, `in_ser2_add` (the refine is checked in code),
+`in_ser2_import_rows`, `in_shp2_join_parcels`, and `ret2_policy` (`ReturnPolicySchema`, for
+`restockAutomatically`).
+
+Ported (5):
+- `returns.restock` (`restockReturn`): `returnLocation` (line's parcel, else the selling level,
+  else `ensure_default_location`), `adjust_stock` from kit_writes_c with the `RTO|Return R-<n>`
+  note, `noteRestockedUnits` (scan, the return's own units, the claim serial, or every unit of a
+  line that came back), answers `{ row, moved }`.
+- `returns.receive` (`receiveReturn`): the policy's automatic restock, `noteReturnedUnits`, the
+  restock above, `recomputeOrderStatuses`, the `return.received` outbox row.
+- `serials.add` (`addSerials`/`addUnits`, `parseSerialList`, the 1000 cap) and
+  `serials.importRows` (`importSerials`, behind `heavy('bulk')`), with every refusal reason.
+- `shipments.joinParcels` (`joinFulfillmentOrders`): lines moved or merged, emptied parcels
+  cancelled, the later delivery window, labels follow the goods, `joinParcelRoutes` on the saved
+  routes and late quote, the timeline note.
+
+Hand-backs kept on purpose: stock of a bundle or a bundle's component (TS routes it), an exchange
+whose new item already went out (receive resolves it and marks the old item back), a held exchange
+item released on a closed return, a GST invoice draft on the order (TS rebuilds it after a join),
+joined parcel shares that need GST merged (`mergeOrderGst`), every refused join (TS throws a bare
+`CommerceError`), a missing location in `serials.add`, a replacement paid with store credit during
+recompute, non-ASCII serials or SKUs, every Zod refusal.
+
+Sweep `tools/parity_writes.ts`, section `orders3` (fixture keys start with `o3`): 45/45 match; answers 31/31, DB diff 45/45 (14 hand-back cases replayed through TS, nothing written by Rust), every table the same at the end; no fix rounds.
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up

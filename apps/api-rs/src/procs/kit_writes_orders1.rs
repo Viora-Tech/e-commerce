@@ -16,7 +16,7 @@ use serde_json::{json, Value};
 use tokio_postgres::Row;
 use uuid::Uuid;
 
-fn bad(msg: impl Into<String>) -> Out {
+pub(super) fn bad(msg: impl Into<String>) -> Out {
     Out::Err(RpcError::new("BAD_REQUEST", 400, msg))
 }
 
@@ -130,21 +130,23 @@ pub async fn orders_archive_many(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 // ---- Returns: decisions that move no money ---------------------------------------------------
 
-struct ReturnRow {
-    id: Uuid,
-    order_id: Uuid,
-    number: i32,
-    kind: String,
-    status: String,
-    exchange_order: Option<Uuid>,
-    holds_stock: bool,
+pub(super) struct ReturnRow {
+    pub(super) id: Uuid,
+    pub(super) order_id: Uuid,
+    pub(super) number: i32,
+    pub(super) kind: String,
+    pub(super) status: String,
+    pub(super) exchange_order: Option<Uuid>,
+    pub(super) holds_stock: bool,
+    pub(super) resolution: Option<String>,
+    pub(super) serial_number: Option<String>,
 }
 
 /// `lockReturn`: the return, locked; unknown → "Return not found".
-async fn lock_return(ctx: &Ctx<'_>, id: Uuid) -> R<ReturnRow> {
+pub(super) async fn lock_return(ctx: &Ctx<'_>, id: Uuid) -> R<ReturnRow> {
     let Some(r) = query_opt_c(
         ctx,
-        r#"select "id", "order_id", "number", "kind", "status", "exchange_order_id", "held_stock" from "return_request" where "return_request"."id" = $1 for update"#,
+        r#"select "id", "order_id", "number", "kind", "status", "exchange_order_id", "held_stock", "resolution", "serial_number" from "return_request" where "return_request"."id" = $1 for update"#,
         &[&id],
     )
     .await?
@@ -161,11 +163,13 @@ async fn lock_return(ctx: &Ctx<'_>, id: Uuid) -> R<ReturnRow> {
         exchange_order: r.get(5),
         // JS `row.heldStock &&`: SQL null or JSON null is false, anything else (even []) is true.
         holds_stock: !matches!(held, None | Some(Value::Null)),
+        resolution: r.get(7),
+        serial_number: r.get(8),
     })
 }
 
 /// `expect(ctx, r, allowed, action)`.
-fn expect(r: &ReturnRow, allowed: &[&str], action: &str) -> R<()> {
+pub(super) fn expect(r: &ReturnRow, allowed: &[&str], action: &str) -> R<()> {
     if allowed.contains(&r.status.as_str()) {
         return Ok(());
     }
@@ -175,7 +179,7 @@ fn expect(r: &ReturnRow, allowed: &[&str], action: &str) -> R<()> {
 const CLOSED_STATUSES: &[&str] = &["rejected", "resolved", "cancelled"];
 
 /// `setReturn`'s hold release (`releaseExchangeHold`) moves stock: that one hands back.
-fn guard_hold(r: &ReturnRow, status_after: &str) -> R<()> {
+pub(super) fn guard_hold(r: &ReturnRow, status_after: &str) -> R<()> {
     if r.holds_stock && CLOSED_STATUSES.contains(&status_after) {
         return Err(back("a return holding exchange stock (TS releases the hold)"));
     }
@@ -183,7 +187,7 @@ fn guard_hold(r: &ReturnRow, status_after: &str) -> R<()> {
 }
 
 /// The whole updated row, as Drizzle's `returning()` hands it back.
-async fn return_row(ctx: &Ctx<'_>, id: Uuid) -> R<V> {
+pub(super) async fn return_row(ctx: &Ctx<'_>, id: Uuid) -> R<V> {
     let cols = returning_list(ctx, "return_request").await?;
     // rust-api-ok: the column list is built from the table's own columns
     let q = format!(r#"select {cols} from "return_request" where "return_request"."id" = $1"#);
@@ -262,10 +266,10 @@ pub async fn returns_set_courier_cost(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 // ---- Serial numbers: correct and write off ---------------------------------------------------
 
-const SERIAL_LENGTH_MAX: usize = 100;
+pub(super) const SERIAL_LENGTH_MAX: usize = 100;
 
 /// `serialRefusal`: NOT_FOUND for an unknown unit, BAD_REQUEST otherwise, with `{ code, serial }`.
-fn serial_err(code: &str, message: impl Into<String>, serial: Option<&str>) -> Out {
+pub(super) fn serial_err(code: &str, message: impl Into<String>, serial: Option<&str>) -> Out {
     let data = json!({ "code": code, "serial": serial });
     if code == "SERIAL_NOT_FOUND" {
         Out::Err(RpcError::new("NOT_FOUND", 404, message).with_data(data))
@@ -275,13 +279,13 @@ fn serial_err(code: &str, message: impl Into<String>, serial: Option<&str>) -> O
 }
 
 /// `cleanSerial` for ASCII: control characters out, spaces around trimmed.
-fn clean_serial(raw: &str) -> String {
+pub(super) fn clean_serial(raw: &str) -> String {
     let s: String = raw.chars().filter(|c| !c.is_ascii_control()).collect();
     s.trim_matches(|c: char| c.is_ascii_whitespace()).to_string()
 }
 
 /// `serialKey` for ASCII: upper case, no spaces.
-fn serial_key(raw: &str) -> String {
+pub(super) fn serial_key(raw: &str) -> String {
     clean_serial(raw).chars().filter(|c| !c.is_ascii_whitespace()).collect::<String>().to_ascii_uppercase()
 }
 
@@ -348,7 +352,7 @@ pub async fn serials_correct(ctx: &Ctx<'_>, i: In) -> R<V> {
 }
 
 /// `notInStockMessage` for a unit that cannot be written off.
-async fn not_in_stock_message(ctx: &Ctx<'_>, u: &Row) -> R<String> {
+pub(super) async fn not_in_stock_message(ctx: &Ctx<'_>, u: &Row) -> R<String> {
     let serial: String = u.get(1);
     let status: String = u.get(2);
     let order: Option<Uuid> = u.get(3);
