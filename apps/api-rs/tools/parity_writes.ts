@@ -3358,6 +3358,190 @@ if (want('content6')) {
   await write('marketing.automations.mode', 'marketing.automations.mode', {})
 }
 
+if (want('orders7')) {
+  type O = { id: string; number: number }
+  type Ln = { id: string; variant_id: string | null; quantity: number }
+  const ord = async (n: number) => ((await oTs`select id, number from "order" where number = ${n}`) as O[])[0] as O
+  const linesOf = async (id: string) => (await oTs`select id, variant_id, quantity from order_line where order_id = ${id} order by id`) as Ln[]
+  const [o54, o55, o56, o59, o69, o70, o21, o28, o31] = await Promise.all([54, 55, 56, 59, 69, 70, 21, 28, 31].map(ord))
+  const [l54, l55, l59, l70] = await Promise.all([o54, o55, o59, o70].map((o) => linesOf(o.id)))
+  const [{ id: LOC }] = (await oTs`select id from location order by is_default desc, id limit 1`) as { id: string }[]
+  await both(async (sql) => {
+    // #54, #55, #70: everything back to unpacked, each with a parcel of its own at the main location.
+    for (const [o, ls, k] of [[o54, l54, '54'], [o55, l55, '55'], [o70, l70, '70']] as [O, Ln[], string][]) {
+      await sql`update order_line set fulfilled_quantity = 0 where order_id = ${o.id}`
+      await sql`update "order" set fulfillment_status = 'unfulfilled', fulfilled_at = null where id = ${o.id}`
+      await sql`insert into fulfillment_order (id, store_id, order_id, location_id, position, status) values (${fid(`o7F${k}`)}, ${storeId}, ${o.id}, ${LOC}, 101, 'open')`
+      for (const l of ls) {
+        await sql`insert into fulfillment_order_line (id, store_id, fulfillment_order_id, order_line_id, quantity, fulfilled_quantity) values (${fid(`o7L${l.id}`)}, ${storeId}, ${fid(`o7F${k}`)}, ${l.id}, ${l.quantity}, 0)`
+        if (l.variant_id) {
+          await sql`insert into inventory_level (id, store_id, variant_id, location_id, on_hand, reserved) select ${fid(`o7IL${l.variant_id}`)}, ${storeId}, ${l.variant_id}, ${LOC}, 0, 0 where not exists (select 1 from inventory_level where variant_id = ${l.variant_id} and location_id = ${LOC})`
+          await sql`update inventory_level set on_hand = 6, reserved = 2 where variant_id = ${l.variant_id} and location_id = ${LOC}`
+        }
+      }
+    }
+    // #69: its open parcel is held for an address check.
+    await sql`update fulfillment_order set held_at = ${past}, hold_code = 'address_check', hold_reason = 'Call first' where order_id = ${o69.id} and status in ('open', 'on_hold')`
+    // #56: cancelled.
+    await sql`update "order" set status = 'cancelled' where id = ${o56.id}`
+    // #59: a packed parcel with no shipment.
+    const [f59] = l59
+    if (f59) {
+      await sql`insert into fulfillment_order (id, store_id, order_id, location_id, position, status) values (${fid('o7F59')}, ${storeId}, ${o59.id}, ${LOC}, 101, 'fulfilled')`
+      await sql`insert into fulfillment_order_line (id, store_id, fulfillment_order_id, order_line_id, quantity, fulfilled_quantity) values (${fid('o7L59')}, ${storeId}, ${fid('o7F59')}, ${f59.id}, 1, 1)`
+    }
+    // Hand-entered shipments to edit (#28) and to collide with (#31).
+    await sql`insert into shipment (id, store_id, order_id, provider, waybill, status, carrier, created_at, updated_at) values
+      (${fid('o7H28')}, ${storeId}, ${o28.id}, 'manual', 'O7-AWB-28A', 'in_transit', 'Blue Dart', ${past}, ${past}),
+      (${fid('o7H31')}, ${storeId}, ${o31.id}, 'manual', 'O7-AWB-31A', 'created', null, ${past}, ${past}),
+      (${fid('o7H31C')}, ${storeId}, ${o31.id}, 'manual', 'O7-AWB-31C', 'cancelled', null, ${past}, ${past})`
+  })
+  await fresh()
+  // orders.fulfilAll
+  await write('orders.fulfilAll: packed with a tracking number, no message', 'orders.fulfilAll', { orderId: o54.id, courier: ' Speed Post ', trackingNumber: ' O7-AWB-54 ', notifyCustomer: false })
+  await write('orders.fulfilAll: again, nothing left', 'orders.fulfilAll', { orderId: o54.id, courier: 'Speed Post', trackingNumber: 'O7-AWB-54' })
+  await write('orders.fulfilAll: no tracking number', 'orders.fulfilAll', { orderId: o55.id, courier: 'Hand delivery' })
+  await write('orders.fulfilAll: tracking number on another order', 'orders.fulfilAll', { orderId: o70.id, courier: 'Speed Post', trackingNumber: 'O7-AWB-54' })
+  await write('orders.fulfilAll: held parcel', 'orders.fulfilAll', { orderId: o69.id, courier: 'Speed Post' })
+  await write('orders.fulfilAll: cancelled', 'orders.fulfilAll', { orderId: o56.id, courier: 'Speed Post' })
+  await write('orders.fulfilAll: unknown order', 'orders.fulfilAll', { orderId: NOPE2, courier: 'Speed Post' })
+  await write('orders.fulfilAll: no parcels yet', 'orders.fulfilAll', { orderId: o21.id, courier: 'Speed Post' }, 'fallback')
+  await write('orders.fulfilAll: upper-case id', 'orders.fulfilAll', { orderId: o70.id.toUpperCase(), courier: 'Speed Post' }, 'fallback')
+  await write('orders.fulfilAll: serials scanned', 'orders.fulfilAll', { orderId: o70.id, courier: 'Speed Post', serials: [{ lineId: l70[0]?.id ?? NOPE2, serials: ['O7-SN-1'] }] }, 'fallback')
+  await write('orders.fulfilAll: tracking link', 'orders.fulfilAll', { orderId: o70.id, courier: 'Speed Post', trackingNumber: 'https://example.com/track/O7AWB12345678' }, 'fallback')
+  await write('orders.fulfilAll: no courier (zod)', 'orders.fulfilAll', { orderId: o70.id, courier: '  ' }, 'fallback')
+  // orders.addTracking
+  await write('orders.addTracking: a named parcel, shipped message queued', 'orders.addTracking', { orderId: o59.id, fulfillmentOrderId: fid('o7F59'), courier: 'DTDC Local', trackingNumber: 'O7-AWB-59', notifyCustomer: true })
+  await write('orders.addTracking: that parcel again', 'orders.addTracking', { orderId: o59.id, fulfillmentOrderId: fid('o7F59'), courier: 'DTDC Local', trackingNumber: 'O7-AWB-59X' })
+  await write('orders.addTracking: no number', 'orders.addTracking', { orderId: o59.id, trackingNumber: '  ' })
+  await write('orders.addTracking: delivered order', 'orders.addTracking', { orderId: o21.id, trackingNumber: 'O7-AWB-21' })
+  await write('orders.addTracking: number on another order', 'orders.addTracking', { orderId: o55.id, trackingNumber: 'O7-AWB-31A' })
+  await write('orders.addTracking: the packed parcel, no message', 'orders.addTracking', { orderId: o55.id, courier: 'Speed Post', trackingNumber: 'O7-AWB-55', notifyCustomer: false })
+  await write('orders.addTracking: first untracked parcel, no courier', 'orders.addTracking', { orderId: o59.id, trackingNumber: 'O7-AWB-59B' })
+  await write('orders.addTracking: tracking link', 'orders.addTracking', { orderId: o59.id, trackingNumber: 'https://example.com/track/O7AWB12345678' }, 'fallback')
+  // shipments.updateTracking
+  await write('shipments.updateTracking: new AWB', 'shipments.updateTracking', { shipmentId: fid('o7H28'), waybill: ' O7-AWB-28B ' })
+  await write('shipments.updateTracking: the same again', 'shipments.updateTracking', { shipmentId: fid('o7H28'), waybill: 'O7-AWB-28B', courier: 'Blue Dart' })
+  await write('shipments.updateTracking: courier cleared, link added', 'shipments.updateTracking', { shipmentId: fid('o7H28'), waybill: 'O7-AWB-28B', courier: '', trackingUrl: 'https://example.com/t/O7-AWB-28B' })
+  await write('shipments.updateTracking: link removed', 'shipments.updateTracking', { shipmentId: fid('o7H28'), waybill: 'O7-AWB-28B', trackingUrl: '' })
+  await write('shipments.updateTracking: AWB on another order', 'shipments.updateTracking', { shipmentId: fid('o7H28'), waybill: 'O7-AWB-31A' })
+  await write('shipments.updateTracking: no number', 'shipments.updateTracking', { shipmentId: fid('o7H28'), waybill: '' })
+  await write('shipments.updateTracking: cancelled', 'shipments.updateTracking', { shipmentId: fid('o7H31C'), waybill: 'O7-AWB-31D' })
+  await write('shipments.updateTracking: unknown', 'shipments.updateTracking', { shipmentId: NOPE2, waybill: 'O7-AWB-00' })
+  await write('shipments.updateTracking: link as the number', 'shipments.updateTracking', { shipmentId: fid('o7H28'), waybill: 'https://example.com/track/O7AWB12345678' }, 'fallback')
+  await write('shipments.updateTracking: number too long', 'shipments.updateTracking', { shipmentId: fid('o7H28'), waybill: 'X'.repeat(61) }, 'fallback')
+}
+
+if (want('orders8')) {
+  type O = { id: string; customer: string | null; v1: string | null; v2: string | null }
+  const byNumber = async (n: number) =>
+    ((await oTs`select o.id, o.customer_id as customer,
+      (select ol.variant_id from order_line ol where ol.order_id = o.id order by ol.id limit 1) as v1,
+      (select ol.variant_id from order_line ol where ol.order_id = o.id order by ol.id offset 1 limit 1) as v2
+      from "order" o where o.number = ${n}`) as O[])[0] as O
+  const [d68, o32, o33, o36, o37] = await Promise.all([68, 32, 33, 36, 37].map(byNumber))
+  const [{ id: LOC }] = (await oTs`select id from location order by is_default desc, id limit 1`) as { id: string }[]
+  const [gone] = (await oTs`select v.id from variant v join product p on p.id = v.product_id where p.status = 'archived' order by v.id limit 1`) as { id: string }[]
+  const v1 = o32.v1 as string
+  const v2 = (o32.v2 ?? o33.v1) as string
+  await both(async (sql) => {
+    // #68 held a unit of v1 until a day already past: the next save lets it go.
+    await sql`insert into inventory_level (id, store_id, variant_id, location_id, on_hand, reserved) select ${fid('o8IL1')}, ${storeId}, ${v1}, ${LOC}, 0, 0 where not exists (select 1 from inventory_level where variant_id = ${v1} and location_id = ${LOC})`
+    await sql`update inventory_level set on_hand = 6, reserved = 2 where variant_id = ${v1} and location_id = ${LOC}`
+    await sql`update "order" set draft_reserved = ${sql.json([{ variantId: v1, locationId: LOC, quantity: 1 }] as never)}, reserved_until = ${past} where id = ${d68.id}`
+    // #37 carries a draft note (copied into its duplicate); #36 a line of an archived product.
+    await sql`insert into order_note (id, store_id, order_id, body, author) values (${fid('o8N37')}, ${storeId}, ${o37.id}, 'Gift wrap please', 'draft')`
+    if (gone) {
+      await sql`insert into order_line (id, store_id, order_id, variant_id, quantity, unit_price_paise, title, variant_title) values (${fid('o8OL36')}, ${storeId}, ${o36.id}, ${gone.id}, 1, 100, 'Old mouse', 'Black')`
+    }
+  })
+  await fresh()
+  const ship = { name: 'Asha Verma', line1: '12 MG Road', line2: 'Flat 4', city: 'Delhi', stateCode: 'DL', pincode: '110001', phone: '9876543210' }
+  // orders.saveDraft: new drafts
+  await write('orders.saveDraft: a full domestic draft', 'orders.saveDraft', {
+    draft: {
+      customerId: o32.customer, email: ' asha.o8@example.com ', phone: ' 9876543210 ', shipping: ship, billingSameAsShipping: true,
+      lines: [{ variantId: v1, quantity: 2 }, { variantId: v2, quantity: 1, unitPricePaise: 49900 }],
+      discountPaise: 5000, discountLabel: ' Loyal buyer ', shippingPaise: 9900, paymentMethod: 'cod',
+      paymentTerms: 'fixed', paymentDueDate: '2027-01-15', note: '  Call before delivery ',
+    },
+  })
+  await write('orders.saveDraft: billing with a company, discount past the subtotal', 'orders.saveDraft', {
+    draft: { shipping: ship, billing: { ...ship, name: 'Verma Traders', businessName: 'Verma Traders' }, lines: [{ variantId: v2, quantity: 3, unitPricePaise: 100 }], discountPaise: 99999, paymentTerms: 'net_15' },
+  })
+  await write('orders.saveDraft: an empty draft', 'orders.saveDraft', { draft: {} })
+  await write('orders.saveDraft: unknown variant', 'orders.saveDraft', { draft: { lines: [{ variantId: NOPE2, quantity: 1 }] } })
+  await write('orders.saveDraft: unknown customer', 'orders.saveDraft', { draft: { customerId: NOPE2 } })
+  await write('orders.saveDraft: a discount code', 'orders.saveDraft', { draft: { discountCode: 'WELCOME10', lines: [{ variantId: v1, quantity: 1 }] } }, 'fallback')
+  await write('orders.saveDraft: a picked rate', 'orders.saveDraft', { draft: { shippingRate: { rateId: 'r1', name: 'Standard' } } }, 'fallback')
+  await write('orders.saveDraft: a custom item', 'orders.saveDraft', { draft: { lines: [{ custom: { title: 'Engraving' }, quantity: 1, unitPricePaise: 500 }] } }, 'fallback')
+  await write('orders.saveDraft: abroad', 'orders.saveDraft', { draft: { shipping: { ...ship, countryCode: 'US', stateCode: 'CA', pincode: '94016' } } }, 'fallback')
+  await write('orders.saveDraft: bad PIN code', 'orders.saveDraft', { draft: { shipping: { ...ship, pincode: '1100' } } }, 'fallback')
+  await write('orders.saveDraft: billing GSTIN', 'orders.saveDraft', { draft: { billing: { ...ship, gstin: '07AAACV1234A1Z5' } } }, 'fallback')
+  await write('orders.saveDraft: store credit', 'orders.saveDraft', { draft: { customerId: o32.customer, storeCreditPaise: 100 } }, 'fallback')
+  await write('orders.saveDraft: upper-case variant id', 'orders.saveDraft', { draft: { lines: [{ variantId: v1.toUpperCase(), quantity: 1 }] } }, 'fallback')
+  // orders.saveDraft: edits
+  await write('orders.saveDraft: #68 edited, its old hold let go', 'orders.saveDraft', {
+    id: d68.id, draft: { email: 'o8@example.com', lines: [{ variantId: v2, quantity: 4 }], shippingPaise: 0, shippingRate: null, note: null },
+  })
+  await write('orders.saveDraft: #68 again with a note', 'orders.saveDraft', { id: d68.id, draft: { shipping: ship, lines: [], note: 'Second pass' } })
+  await write('orders.saveDraft: a placed order', 'orders.saveDraft', { id: o32.id, draft: {} })
+  await write('orders.saveDraft: unknown draft', 'orders.saveDraft', { id: NOPE2, draft: {} })
+  // orders.duplicateOrder
+  await write('orders.duplicateOrder: #32', 'orders.duplicateOrder', { id: o32.id })
+  await write('orders.duplicateOrder: #33', 'orders.duplicateOrder', { id: o33.id })
+  await write('orders.duplicateOrder: #36 with an archived line', 'orders.duplicateOrder', { id: o36.id })
+  await write('orders.duplicateOrder: #37 with a draft note', 'orders.duplicateOrder', { id: o37.id })
+  await write('orders.duplicateOrder: the draft #68', 'orders.duplicateOrder', { id: d68.id })
+  await write('orders.duplicateOrder: unknown', 'orders.duplicateOrder', { id: NOPE2 })
+  await write('orders.duplicateOrder: upper-case id', 'orders.duplicateOrder', { id: o32.id.toUpperCase() }, 'fallback')
+}
+
+if (want('orders9')) {
+  type O = { id: string; line: string | null; qty: number | null }
+  const byNumber = async (n: number) =>
+    ((await oTs`select o.id, (select ol.id from order_line ol where ol.order_id = o.id and not ol.gift_card order by ol.id limit 1) as line, (select ol.quantity from order_line ol where ol.order_id = o.id and not ol.gift_card order by ol.id limit 1) as qty from "order" o where o.number = ${n}`) as O[])[0] as O
+  const [v38, v39, v45, v49, v51, v58, c30, c44] = await Promise.all([38, 39, 45, 49, 51, 58, 30, 44].map(byNumber))
+  const [{ apps: appsBefore, shipping: shippingBefore }] = (await oTs`select apps, shipping from store where id = ${storeId}`) as { apps: unknown; shipping: unknown }[]
+  const installed = ((appsBefore as { installed?: string[] } | null)?.installed ?? []).filter((a) => a !== 'india-post')
+  const ev = (at: string, status: string, description: string) => ({ at, status, description })
+  await both(async (sql) => {
+    await sql`update store set apps = ${sql.json({ ...((appsBefore as object | null) ?? {}), installed: [...installed, 'india-post'] } as never)}, shipping = ${sql.json({ enabled: ['india-post'], providers: { 'india-post': { originPincode: '110001' } } } as never)} where id = ${storeId}`
+    // Lines of #51 and #58 count as packed (delivered orders).
+    await sql`update order_line set fulfilled_quantity = quantity where order_id in (${v51.id}, ${v58.id})`
+    await sql`update "order" set imported_from = 'shopify' where id = ${c44.id}`
+    await sql`insert into shipment (id, store_id, order_id, provider, waybill, status, tracking, ndr_status, ndr_reason, created_at, updated_at) values
+      (${fid('o9H38')}, ${storeId}, ${v38.id}, 'india-post', 'EO900000038IN', 'picked_up', ${sql.json({ waybill: 'EO900000038IN', status: 'picked_up', events: [ev('2026-12-20T04:00:00.000Z', 'created', 'Booked'), ev('2026-12-21T06:30:00.000Z', 'picked_up', 'Item booked at Delhi GPO')] } as never)}, null, null, ${past}, ${past}),
+      (${fid('o9H39')}, ${storeId}, ${v39.id}, 'india-post', 'EO900000039IN', 'in_transit', null, 'pending', 'Addressee not available', ${past}, ${past}),
+      (${fid('o9H45')}, ${storeId}, ${v45.id}, 'delhivery', 'O9-AWB-45', 'in_transit', null, null, null, ${past}, ${past}),
+      (${fid('o9H49')}, ${storeId}, ${v49.id}, 'india-post', 'EO900000049IN', 'cancelled', null, null, null, ${past}, ${past})`
+  })
+  await fresh()
+  // shipments.recordStatus
+  await write('shipments.recordStatus: out for delivery', 'shipments.recordStatus', { shipmentId: fid('o9H38'), status: 'out_for_delivery', description: ' Out for delivery ', location: ' Sonipat HO ', at: '2026-12-22T03:15:00.000Z' })
+  await write('shipments.recordStatus: back-dated scan keeps the latest', 'shipments.recordStatus', { shipmentId: fid('o9H38'), status: 'in_transit', description: 'Bag dispatched', at: '2026-12-21T09:00:00.000Z' })
+  await write('shipments.recordStatus: time with an offset', 'shipments.recordStatus', { shipmentId: fid('o9H38'), status: 'in_transit', description: 'Bag received', at: '2026-12-22T09:00:00+05:30' }, 'fallback')
+  await write('shipments.recordStatus: failed delivery (NDR)', 'shipments.recordStatus', { shipmentId: fid('o9H38'), status: 'in_transit', description: 'Consignee not available', at: '2026-12-22T10:00:00.000Z' }, 'fallback')
+  await write('shipments.recordStatus: RTO', 'shipments.recordStatus', { shipmentId: fid('o9H38'), status: 'rto', description: 'Returned to sender', at: '2026-12-23T10:00:00.000Z' }, 'fallback')
+  await write('shipments.recordStatus: delivered clears the NDR', 'shipments.recordStatus', { shipmentId: fid('o9H39'), status: 'delivered', description: 'Item delivered', at: '2026-12-22T11:00:00.000Z' })
+  await write('shipments.recordStatus: a courier with its own tracking', 'shipments.recordStatus', { shipmentId: fid('o9H45'), status: 'delivered', description: 'Delivered' })
+  await write('shipments.recordStatus: cancelled parcel', 'shipments.recordStatus', { shipmentId: fid('o9H49'), status: 'in_transit', description: 'Moving' })
+  await write('shipments.recordStatus: unknown', 'shipments.recordStatus', { shipmentId: NOPE2, status: 'in_transit', description: 'Moving' })
+  // returns.create
+  await write('returns.create: one item', 'returns.create', { orderId: v51.id, lines: [{ orderLineId: v51.line, quantity: 1 }], reason: 'damaged', note: '  Called the shop  ' })
+  await write('returns.create: more than delivered', 'returns.create', { orderId: v51.id, lines: [{ orderLineId: v51.line, quantity: (v51.qty ?? 1) + 5 }], reason: 'damaged' })
+  await write('returns.create: custom reason, same line twice', 'returns.create', { orderId: v58.id, lines: (v58.qty ?? 1) >= 2 ? [{ orderLineId: v58.line, quantity: 1 }, { orderLineId: v58.line, quantity: 1 }] : [{ orderLineId: v58.line, quantity: 1 }], reason: 'custom:Loose key' })
+  await write('returns.create: a line of another order', 'returns.create', { orderId: v58.id, lines: [{ orderLineId: v51.line, quantity: 1 }], reason: 'size' })
+  await write('returns.create: cancelled', 'returns.create', { orderId: c30.id, lines: [{ orderLineId: c30.line, quantity: 1 }], reason: 'damaged' })
+  await write('returns.create: imported', 'returns.create', { orderId: c44.id, lines: [{ orderLineId: c44.line, quantity: 1 }], reason: 'damaged' })
+  await write('returns.create: unknown', 'returns.create', { orderId: NOPE2, lines: [{ orderLineId: NOPE2, quantity: 1 }], reason: 'damaged' })
+  await write('returns.create: bad reason (zod)', 'returns.create', { orderId: v51.id, lines: [{ orderLineId: v51.line, quantity: 1 }], reason: 'bored' }, 'fallback')
+  await both(async (sql) => {
+    await sql`update store set apps = ${appsBefore === null ? null : sql.json(appsBefore as never)}, shipping = ${shippingBefore === null ? null : sql.json(shippingBefore as never)} where id = ${storeId}`
+  })
+  await fresh()
+}
+
 // A last fingerprint of every table on both copies (anything the per-case diff could miss).
 const ft = await hashes(oTs)
 const fr = await hashes(oRs)

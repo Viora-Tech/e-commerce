@@ -39,6 +39,28 @@ async fn lands(ctx: &Ctx<'_>, variant: Uuid, quantity: i32, note: Option<&str>) 
     })
 }
 
+/// `releaseReserved`: a draft's held units (`draft_reserved`) back on sale, a bundle's on its
+/// components.
+pub(super) async fn release_reserved(ctx: &Ctx<'_>, held: &[Value]) -> R<()> {
+    for h in held {
+        let variant = h.get("variantId").and_then(Value::as_str).and_then(|s| Uuid::parse_str(s).ok());
+        let location = h.get("locationId").and_then(Value::as_str).and_then(|s| Uuid::parse_str(s).ok());
+        let quantity = h.get("quantity").and_then(Value::as_i64).and_then(|q| i32::try_from(q).ok());
+        let (Some(variant), Some(location), Some(quantity)) = (variant, location, quantity) else {
+            return Err(back("held stock entry"));
+        };
+        for (v, q, _) in lands(ctx, variant, quantity, None).await? {
+            exec_c(
+                ctx,
+                r#"update "inventory_level" set "reserved" = greatest(0, "inventory_level"."reserved" - $1) where ("inventory_level"."variant_id" = $2 and "inventory_level"."location_id" = $3)"#,
+                &[&q, &v, &location],
+            )
+            .await?;
+        }
+    }
+    Ok(())
+}
+
 // ---- Drafts deleted ----------------------------------------------------------------------------
 
 /// `deleteDrafts`: the ids still in `draft` go (held stock released); the count says how many.
@@ -57,22 +79,8 @@ async fn delete_drafts(ctx: &Ctx<'_>, ids: &[Uuid]) -> R<i64> {
     }
     for r in &rows {
         let held: Option<Value> = r.get(1);
-        let Some(Value::Array(held)) = held else { continue };
-        for h in &held {
-            let variant = h.get("variantId").and_then(Value::as_str).and_then(|s| Uuid::parse_str(s).ok());
-            let location = h.get("locationId").and_then(Value::as_str).and_then(|s| Uuid::parse_str(s).ok());
-            let quantity = h.get("quantity").and_then(Value::as_i64).and_then(|q| i32::try_from(q).ok());
-            let (Some(variant), Some(location), Some(quantity)) = (variant, location, quantity) else {
-                return Err(back("draft delete: held stock entry"));
-            };
-            for (v, q, _) in lands(ctx, variant, quantity, None).await? {
-                exec_c(
-                    ctx,
-                    r#"update "inventory_level" set "reserved" = greatest(0, "inventory_level"."reserved" - $1) where ("inventory_level"."variant_id" = $2 and "inventory_level"."location_id" = $3)"#,
-                    &[&q, &v, &location],
-                )
-                .await?;
-            }
+        if let Some(Value::Array(held)) = held {
+            release_reserved(ctx, &held).await?;
         }
     }
     exec_c(ctx, r#"delete from "notification" where "notification"."order_id" = any($1)"#, &[&draft_ids]).await?;
@@ -205,6 +213,7 @@ async fn exchange_link(ctx: &Ctx<'_>, new_side: bool, order: Uuid) -> R<Option<L
     let side = if new_side { r#""return_request"."exchange_order_id""# } else { r#""return_request"."order_id""# };
     // rust-api-ok: `side` is one of two fixed column names
     let sql = format!(
+        // rust-api-ok: placeholders only; fixed fragments (NEW_ID_SQL, column lists from the table)
         r#"select "order"."id", "return_request"."order_id" from "return_request" inner join "order" on "order"."id" = "return_request"."exchange_order_id" where ({side} = $1 and "return_request"."exchange_order_id" is not null and "order"."status" not in ('draft', 'cancelled') and "return_request"."order_id" <> "return_request"."exchange_order_id") order by "return_request"."created_at" desc limit 1"#
     );
     Ok(query_opt_c(ctx, &sql, &[&order]).await?.map(|r| Link { saved: false, order_id: r.get(0), replaces: r.get(1) }))
@@ -399,6 +408,7 @@ async fn mark(ctx: &Ctx<'_>, made_id: Uuid, old_id: Uuid, d: &Details, by: &str)
         ctx,
         // rust-api-ok: NEW_ID_SQL is a fixed fragment
         &format!(
+            // rust-api-ok: placeholders only; fixed fragments (NEW_ID_SQL, column lists from the table)
             r#"insert into "order_replacement" ("id", "store_id", "order_id", "replaces_order_id", "reason", "supplier_credit_paise", "item_state", "item_received_on", "created_by") values ({NEW_ID_SQL}, $1, $2, $3, $4, $5, $6, $7::text::date, $8)"#
         ),
         &[&ctx.scope.member.store_id, &made_id, &old_id, &d.reason, &credit, &d.state, &d.received_on, &by],

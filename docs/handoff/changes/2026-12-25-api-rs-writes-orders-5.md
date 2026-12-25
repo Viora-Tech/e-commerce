@@ -16,8 +16,25 @@ only: the coordinator's single build and sweep checks it.
   billing, `alsoUpdateCustomer` or `moveToEmailOwner`.
 - `returns.savePolicy`: the sent fields over the saved policy, parsed with `ret2_policy`.
 
-Left on TS in this area: `orders.saveDraft` and `orders.duplicateOrder` (draft pricing),
-`returns.create` (return eligibility and auto-approve), `shipments.recordStatus` (tracking
-events applied like a scan), and `orders.fulfilAll`, `orders.addTracking`,
-`shipments.updateTracking` (each calls the courier through `trackNow`).
+Part 2 (same round, unswept): `kit_writes_orders6.rs` to `kit_writes_orders8.rs`, parity sections
+`orders7`, `orders8`, `orders9`.
+
+- `shipments.recordStatus` (orders6): the event added to the India Post parcel's timeline and applied
+  like a scan (recount, out-for-delivery / delivered outbox rows, an open NDR resolved). A courier
+  that is not a connected India Post answers 412 as TS. Hands back: the parcel turning RTO, a scan
+  that raises an NDR, event times not in `toISOString` form, a tariff card or unusual COD fee.
+- `returns.create` (orders6): the merchant's return, eligibility as `returnEligibility` (only
+  cancelled and nothing left refuse), lines, `return.requested` outbox row. Never auto-approved
+  for the merchant, as TS.
+- `orders.fulfilAll`, `orders.addTracking`, `shipments.updateTracking` (orders7): the manual pack
+  and tracking paths. Hands back where TS would call the courier (`trackNow` on a connected app,
+  a typed courier that is a connected app), tracking links in the number box, scanned serials,
+  orders without parcels yet, deposit balance due, several held parcels.
+- `orders.saveDraft`, `orders.duplicateOrder` (orders8): plain domestic drafts with catalogue or
+  typed prices, GST rate/HSN, addresses, notes, expired holds released. Hands back: discount codes,
+  a picked shipping rate, custom items, addresses abroad, billing GSTIN, store credit, a hold still
+  running.
+
+Shared helpers: `kit_writes_orders4::{not_imported, family, sellable, write_crossings}` and
+`kit_writes_orders5::release_reserved` are `pub(super)`.
 

@@ -74,7 +74,7 @@ async fn bundles_using(ctx: &Ctx<'_>, ids: &[Uuid]) -> R<Vec<Uuid>> {
 }
 
 /// `stockFamilyIds`: these variants, a bundle's components, and every bundle made from those.
-async fn family(ctx: &Ctx<'_>, ids: &[Uuid]) -> R<Vec<Uuid>> {
+pub(super) async fn family(ctx: &Ctx<'_>, ids: &[Uuid]) -> R<Vec<Uuid>> {
     let mut roots: Vec<Uuid> = vec![];
     for id in ids {
         push_new(&mut roots, *id);
@@ -94,7 +94,7 @@ async fn family(ctx: &Ctx<'_>, ids: &[Uuid]) -> R<Vec<Uuid>> {
 }
 
 /// `sellableAvailable`: tracked variants' available stock at selling locations, in row order.
-async fn sellable(ctx: &Ctx<'_>, ids: &[Uuid]) -> R<Vec<(Uuid, String, i64)>> {
+pub(super) async fn sellable(ctx: &Ctx<'_>, ids: &[Uuid]) -> R<Vec<(Uuid, String, i64)>> {
     if ids.is_empty() {
         return Ok(vec![]);
     }
@@ -110,7 +110,7 @@ async fn sellable(ctx: &Ctx<'_>, ids: &[Uuid]) -> R<Vec<(Uuid, String, i64)>> {
 }
 
 /// `stockCrossings` + the outbox rows: one `inventory.out` / `inventory.low` per product and type.
-async fn write_crossings(ctx: &Ctx<'_>, before: &[(Uuid, String, i64)], after: &[(Uuid, String, i64)]) -> R<()> {
+pub(super) async fn write_crossings(ctx: &Ctx<'_>, before: &[(Uuid, String, i64)], after: &[(Uuid, String, i64)]) -> R<()> {
     let threshold = query_opt_c(ctx, r#"select "low_stock_threshold" from "store" where "store"."id" = $1 limit 1"#, &[&ctx.scope.member.store_id])
         .await?
         .and_then(|r| r.get::<_, Option<i32>>(0))
