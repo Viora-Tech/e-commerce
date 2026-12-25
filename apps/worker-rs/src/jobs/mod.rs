@@ -29,6 +29,7 @@ pub mod member_alerts;
 pub mod member_reports;
 pub mod whatsapp_app_sync;
 pub mod inbox_chat_emails;
+pub mod shipping_tracker;
 
 /// `siteConfig.brand.name` (packages/config/src/site.ts).
 pub const BRAND_NAME: &str = "Koomerce";
@@ -56,7 +57,7 @@ impl Ctx {
 
 /// Every sweep this build can run, by its TS sweep name.
 pub fn names() -> Vec<&'static str> {
-    vec!["api-activity-prune", "store-activity-prune", "automations-prune", "pixels-prune", "retention-prune", "store-credit-expiry", "media-video-backfill", "indexnow", "search-console-sweep", "social-due-posts", "affiliate-commissions", "emails-stopped", "review-requests", "home-cards", "cart-suggestions", "rollouts-tick", "sender-email-verify", "shopify-token-sweep", "import-snapshot-cleanup", "member-daily-summary", "member-reports", "inbox-chat-emails", "whatsapp-app-sync"]
+    vec!["api-activity-prune", "store-activity-prune", "automations-prune", "pixels-prune", "retention-prune", "store-credit-expiry", "media-video-backfill", "indexnow", "search-console-sweep", "social-due-posts", "affiliate-commissions", "emails-stopped", "review-requests", "home-cards", "cart-suggestions", "rollouts-tick", "sender-email-verify", "shopify-token-sweep", "import-snapshot-cleanup", "member-daily-summary", "member-reports", "inbox-chat-emails", "whatsapp-app-sync", "shipping-tracker"]
 }
 
 /// Queue workers (not sweeps) this build can take over; listed in `RUST_WORKER_JOBS` like sweeps.
@@ -78,6 +79,7 @@ pub async fn run(ctx: &Ctx, name: &str) -> anyhow::Result<Json> {
         "media-video-backfill" => media_video::backfill(ctx).await,
         "indexnow" => indexnow::run(ctx).await,
         "search-console-sweep" => apps::search_console(ctx).await,
+        "shipping-tracker" => shipping_tracker::run(ctx).await,
         "social-due-posts" => apps::social_due(ctx).await,
         "affiliate-commissions" => affiliates::run(ctx).await,
         "emails-stopped" => emails_stopped::run(ctx).await,

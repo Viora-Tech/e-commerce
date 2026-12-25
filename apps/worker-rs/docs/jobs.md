@@ -38,7 +38,7 @@ Riskiest (money, order state, customer messages):
 
 | # | name | schedule | weight | risk | class | status |
 |---|---|---|---|---|---|---|
-| 1 | shipping-tracker | 1 h | med | high (order status) | C | TS. Handed back 25 Dec: every courier's `track`/`trackMany` (Delhivery, RapidShyp, Shiprocket, Shipway, ShipGlobal, ...) plus `applyTracking`, which recomputes order status, records RTO returns and NDRs and writes outbox events. Port with the order-status code, not alone. |
+| 1 | shipping-tracker | 1 h | med | high (order status) | C | TS. Ported 25 Dec (`src/jobs/shipping_tracker/`): `applyTracking` (status, delivered/lost scans and the claim estimate, RTO tasks with their serial units, NDR raise/resolve, outbox events), `recomputeOrderStatuses` (imported orders too) and the Delhivery, RapidShyp, Shiprocket, Shipway and Xpressbees tracking adapters. Same as TS against fake couriers: delivered, out for delivery, RTO (a shared box, serials), NDR, lost, unknown statuses, courier errors, no-record notes, an Xpressbees re-login, a courier that cannot be built. Not ported (skipped with a log line, so leave such stores on TS): Blue Dart, DTDC, Ekart, Shadowfax, DHL Express, FedEx, ShipGlobal; a replacement order paid with store credit (`refreshCarriedOver` needs the profit facts) fails that one shipment's update. |
 | 2 | order-push | 5 min | med | high (books courier orders) | C | TS |
 | 3 | unpaid-order-expiry | 1 min | med | high (money, cancels) | C | TS |
 | 4 | preorder-balance | 1 min | low | high | C | TS |

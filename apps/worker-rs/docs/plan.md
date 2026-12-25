@@ -94,8 +94,8 @@ rollouts-tick, return / claim / refund / shipping-update / COD-confirm order mes
    render step) so the repo's .env never reaches a test.
 4. loyalty-points (the v2 engine, 3-4k lines of TS).
 5. Class C polls (payment-fees, courier-charges, refund-sync, shipping-tracker) against
-   fake gateways. fx-rates and whatsapp-app-sync are done (25 Dec). shipping-tracker goes with
-   the order-status code (`applyTracking` recomputes order status, RTO, NDR).
+   fake gateways. fx-rates, whatsapp-app-sync and shipping-tracker (5 couriers + applyTracking)
+   are done (25 Dec); the other couriers' tracking is left.
 8. Done 25 Dec: member-daily-summary, member-reports, inbox-chat-emails (render step op
    `composeReport`). seo-weekly-email waits on the SEO audit.
 6. The outbox relay's sales-store billing side effects (mark plan / usage / app bills paid, AI

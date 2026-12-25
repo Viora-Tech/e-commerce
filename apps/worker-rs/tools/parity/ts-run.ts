@@ -583,6 +583,23 @@ const sweeps: Record<string, () => Promise<unknown>> = {
   'import-snapshot-cleanup': async () =>
     (await import('../../../worker/src/import-snapshots.ts')).createImportSnapshotCleanup(db, { settingsSecret: process.env.SETTINGS_SECRET ?? '' }).run(),
   'rollouts-tick': async () => (await import('../../../worker/src/rollouts.ts')).createRolloutsTick(db).run(),
+  'shipping-tracker': async () => {
+    // Every courier call goes to the fake server (/courier/<host>/<path>); any other address
+    // throws, so a parity run can never reach a real courier.
+    const base = process.env.FAKE_HTTP_BASE
+    if (!base) throw new Error('FAKE_HTTP_BASE is required')
+    const hosts = ['track.delhivery.com', 'api.rapidshyp.com', 'apiv2.shiprocket.in', 'app.shipway.com', 'shipment.xpressbees.com']
+    const real = globalThis.fetch
+    globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      const m = /^https:\/\/([^/]+)(\/.*)?$/.exec(url)
+      if (!m || !hosts.includes(m[1] ?? '')) throw new Error(`parity: refused a call to ${url}`)
+      return real(`${base}/courier/${m[1]}${m[2] ?? ''}`, init)
+    }) as typeof fetch
+    return (await import('../../../worker/src/shipping.ts'))
+      .createShippingTracker(db, { settingsSecret: process.env.SETTINGS_SECRET ?? '' })
+      .run()
+  },
   'retention-prune': async () =>
     (await import('../../../worker/src/retention.ts')).createRetentionPrune(db).run(),
 }
