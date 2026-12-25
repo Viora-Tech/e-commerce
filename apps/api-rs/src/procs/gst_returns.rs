@@ -35,7 +35,6 @@ struct Tax {
 #[derive(Clone)]
 struct Line {
     hsn: String,
-    #[allow(dead_code)] // the HSN row description; only the JSON file prints it
     description: String,
     quantity: i64,
     rate: f64,
@@ -58,10 +57,17 @@ struct Inv {
     composition: bool,
     /// Some(true): with IGST (WPAY); Some(false): under LUT (WOPAY).
     export: Option<bool>,
+    /// `issuedAt` as the snapshot keeps it (the JSON file prints it as an IST date).
+    issued_at: String,
+    port_code: Option<String>,
+    sb_number: Option<String>,
+    sb_date: Option<String>,
 }
 
 struct Note {
     number: String,
+    issued_at: String,
+    total: i64,
     invoice: Inv,
     tax: Vec<Tax>,
     lines: Vec<Line>,
@@ -126,6 +132,10 @@ fn gstr1_invoice(doc: &Value) -> R<Inv> {
             Value::Null => None,
             x => Some(x["mode"] == "igst"),
         },
+        issued_at: doc["issuedAt"].as_str().unwrap_or("").to_string(),
+        port_code: doc.pointer("/exportSupply/portCode").and_then(Value::as_str).map(String::from),
+        sb_number: doc.pointer("/exportSupply/shippingBillNumber").and_then(Value::as_str).map(String::from),
+        sb_date: doc.pointer("/exportSupply/shippingBillDate").and_then(Value::as_str).map(String::from),
     })
 }
 
@@ -619,9 +629,20 @@ fn period_range(period: &str) -> R<(DateTime<Utc>, DateTime<Utc>)> {
     Ok((from, to))
 }
 
-/// `gstInvoices.returns.summary`.
-pub async fn gst_returns_summary(ctx: &Ctx<'_>, i: In) -> R<V> {
-    let input = parse_in(zprog!("in_gst_returns_summary"), &i)?;
+/// `gstReturn` with everything the Returns tab's reads take from it.
+struct Loaded {
+    gstin: String,
+    legal_name: String,
+    period: String,
+    filed_at: Option<DateTime<Utc>>,
+    g: Gstr1,
+    invoices: Vec<Inv>,
+    notes: Vec<Note>,
+    warnings: Value,
+}
+
+/// `load` (gst-invoices-returns.ts): the install check, the GSTIN in scope, `gstReturn`.
+async fn load(ctx: &Ctx<'_>, input: &Value) -> R<Loaded> {
     let period = input["period"].as_str().ok_or_else(|| hand_back("period"))?.to_string();
     super::kit_batch4::gst_required(ctx).await?;
     let picked: Option<Option<String>> = match input.get("gstRegistrationId") {
@@ -742,7 +763,14 @@ pub async fn gst_returns_summary(ctx: &Ctx<'_>, i: In) -> R<V> {
         match orig {
             Some(o) => {
                 let inv = gstr1_invoice(&snapshot(&o.get::<_, Value>(2))?)?;
-                notes.push(Note { number: s["number"].as_str().unwrap_or("").to_string(), invoice: inv, tax: taxes(&s["taxSummary"])?, lines: lines(&s["lines"])? });
+                notes.push(Note {
+                    number: s["number"].as_str().unwrap_or("").to_string(),
+                    issued_at: s["issuedAt"].as_str().unwrap_or("").to_string(),
+                    total: s.pointer("/totals/totalPaise").and_then(Value::as_i64).ok_or_else(|| hand_back("snapshot total"))?,
+                    invoice: inv,
+                    tax: taxes(&s["taxSummary"])?,
+                    lines: lines(&s["lines"])?,
+                });
             }
             None => orphans.push(n.get::<_, Option<String>>(4).unwrap_or_default()),
         }
@@ -804,16 +832,381 @@ pub async fn gst_returns_summary(ctx: &Ctx<'_>, i: In) -> R<V> {
         cancelled,
         orphans,
     })?;
-    let r3b = gstr3b(&g, &gstin, &period);
+    Ok(Loaded { gstin, legal_name, period, filed_at, g, invoices: invs, notes, warnings })
+}
+
+/// `gstInvoices.returns.summary`.
+pub async fn gst_returns_summary(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_gst_returns_summary"), &i)?;
+    let r = load(ctx, &input).await?;
+    let r3b = gstr3b(&r.g, &r.gstin, &r.period);
     Ok(V::obj()
-        .set("gstin", gstin)
-        .set("legalName", legal_name)
-        .set("period", period)
+        .set("gstin", r.gstin)
+        .set("legalName", r.legal_name)
+        .set("period", r.period)
         // A Date on the wire.
-        .set("filedAt", filed_at.map(V::Date).unwrap_or(V::Null))
-        .set("totals", V::J(totals(&g)))
-        .set("documents", V::J(g.doc_det.clone()))
+        .set("filedAt", r.filed_at.map(V::Date).unwrap_or(V::Null))
+        .set("totals", V::J(totals(&r.g)))
+        .set("documents", V::J(r.g.doc_det.clone()))
         .set("gstr3b", V::J(r3b))
-        .set("warnings", V::J(warnings))
+        .set("warnings", V::J(r.warnings))
         .build())
+}
+
+/// `fileBase`: `GSTR1_27AAAAA0000A1Z5_092026`.
+fn file_base(kind: &str, gstin: &str, period: &str) -> String {
+    format!("{kind}_{gstin}_{}{}", &period[5..7], &period[..4])
+}
+
+/// `gstInvoices.returns.gstr1Json`: the portal's GSTR-1 upload file.
+pub async fn gst_returns_gstr1_json(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_gst_returns_summary"), &i)?;
+    let r = load(ctx, &input).await?;
+    let text = gstr1_json(&r)?;
+    Ok(V::file(format!("{}.json", file_base("GSTR1", &r.gstin, &r.period)), "application/json", text.into_bytes()))
+}
+
+/// `gstInvoices.returns.gstr1Csv`: the GSTR-1 totals per table.
+pub async fn gst_returns_gstr1_csv(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_gst_returns_summary"), &i)?;
+    let r = load(ctx, &input).await?;
+    let fp = format!("{}{}", &r.period[5..7], &r.period[..4]);
+    let mut rows: Vec<Vec<String>> = vec![
+        vec!["GSTR-1".into(), r.gstin.clone(), fp],
+        ["Table", "Documents or rows", "Taxable value", "Integrated tax", "Central tax", "State/UT tax", "Cess"].iter().map(|x| x.to_string()).collect(),
+    ];
+    for t in totals(&r.g).as_array().into_iter().flatten() {
+        let p = |k: &str| amount(t[k].as_i64().unwrap_or(0));
+        rows.push(vec![
+            t["table"].as_str().unwrap_or("").to_string(),
+            t["documents"].to_string(),
+            p("taxablePaise"),
+            p("igstPaise"),
+            p("cgstPaise"),
+            p("sgstPaise"),
+            p("cessPaise"),
+        ]);
+    }
+    for d in r.g.doc_det.as_array().into_iter().flatten() {
+        for x in d["docs"].as_array().into_iter().flatten() {
+            rows.push(vec![
+                format!("docs {}", d["doc_num"]),
+                x["totnum"].to_string(),
+                format!("{} to {}", x["from"].as_str().unwrap_or(""), x["to"].as_str().unwrap_or("")),
+                format!("cancelled {}", x["cancel"]),
+                format!("net {}", x["net_issue"]),
+            ]);
+        }
+    }
+    Ok(V::file(format!("{}.csv", file_base("GSTR1_summary", &r.gstin, &r.period)), "text/csv", csv(&rows).into_bytes()))
+}
+
+/// `gstInvoices.returns.gstr3b`: 3.1 and 3.2 as a CSV (the PDF stays on TS).
+pub async fn gst_returns_gstr3b(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_gst_returns_gstr3b"), &i)?;
+    if input["format"] != "csv" {
+        return Err(hand_back("the GSTR-3B PDF (rendered in TS)"));
+    }
+    let r = load(ctx, &input).await?;
+    let b = gstr3b(&r.g, &r.gstin, &r.period);
+    let line = |label: &str, row: &Value| -> Vec<String> {
+        let p = |k: &str| amount(row[k].as_i64().unwrap_or(0));
+        vec![label.to_string(), p("taxablePaise"), p("igstPaise"), p("cgstPaise"), p("sgstPaise"), p("cessPaise")]
+    };
+    let mut rows: Vec<Vec<String>> = vec![
+        vec!["GSTR-3B".into(), r.gstin.clone(), r.period.clone()],
+        vec![],
+        ["3.1 Nature of supplies", "Total taxable value", "Integrated tax", "Central tax", "State/UT tax", "Cess"].iter().map(|x| x.to_string()).collect(),
+        line("(a) Outward taxable supplies (other than zero rated, nil rated and exempted)", &b["outwardTaxable"]),
+        line("(b) Outward taxable supplies (zero rated)", &b["zeroRated"]),
+        line("(c) Other outward supplies (nil rated, exempted)", &b["nilExempt"]),
+        vec![],
+        ["3.2 Supplies made to unregistered persons", "Place of supply", "Total taxable value", "Integrated tax"].iter().map(|x| x.to_string()).collect(),
+    ];
+    for p in b["unregisteredInterState"].as_array().into_iter().flatten() {
+        let pos = p["pos"].as_str().unwrap_or("");
+        rows.push(vec![String::new(), format!("{pos}-{}", konst_state_name(pos)), amount(p["taxablePaise"].as_i64().unwrap_or(0)), amount(p["igstPaise"].as_i64().unwrap_or(0))]);
+    }
+    Ok(V::file(format!("{}.csv", file_base("GSTR3B", &r.gstin, &r.period)), "text/csv", csv(&rows).into_bytes()))
+}
+
+/// `(p / 100).toFixed(2)` for whole paise.
+fn amount(p: i64) -> String {
+    let sign = if p < 0 { "-" } else { "" };
+    format!("{sign}{}.{:02}", p.unsigned_abs() / 100, p.unsigned_abs() % 100)
+}
+
+/// `csv` (gstr3b.ts): a cell starting like a formula gets a `'` unless it is a plain number;
+/// cells with `"`, `,` or a newline are quoted. Rows end in `\n`.
+fn csv(rows: &[Vec<String>]) -> String {
+    let formula = regex::Regex::new(r"^[=+\-@\t\r]").expect("formula");
+    let number = regex::Regex::new(r"^-?\d+(\.\d+)?$").expect("number");
+    rows.iter()
+        .map(|r| {
+            r.iter()
+                .map(|v| {
+                    let mut s = v.clone();
+                    if formula.is_match(&s) && !number.is_match(&s) {
+                        s = format!("'{s}");
+                    }
+                    if s.contains(['"', ',', '\n']) {
+                        format!("\"{}\"", s.replace('"', "\"\""))
+                    } else {
+                        s
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join(",")
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// `rupees`: paise to the JSON's rupee number, printed as `JSON.stringify` prints it.
+fn rs(p: i64) -> Value {
+    if p % 100 == 0 {
+        json!(p / 100)
+    } else {
+        serde_json::Number::from_f64(p as f64 / 100.0).map(Value::Number).unwrap_or(Value::Null)
+    }
+}
+
+/// A rate as `JSON.stringify` prints the number.
+fn num(f: f64) -> Value {
+    if f.is_finite() && f.fract() == 0.0 && f.abs() < 9.0e15 {
+        json!(f as i64)
+    } else {
+        serde_json::Number::from_f64(f).map(Value::Number).unwrap_or(Value::Null)
+    }
+}
+
+/// `new Date(text)` for the ISO forms the snapshots hold; anything else hands back.
+fn js_date(text: &str) -> R<DateTime<Utc>> {
+    let iso = regex::Regex::new(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$").expect("iso");
+    let day = regex::Regex::new(r"^\d{4}-\d{2}-\d{2}$").expect("day");
+    if iso.is_match(text) {
+        return DateTime::parse_from_rfc3339(text).map(|d| d.with_timezone(&Utc)).map_err(|_| hand_back("a date JS reads differently"));
+    }
+    if day.is_match(text) {
+        return chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d")
+            .ok()
+            .and_then(|d| d.and_hms_opt(0, 0, 0))
+            .map(|d| d.and_utc())
+            .ok_or_else(|| hand_back("a date JS reads differently"));
+    }
+    Err(hand_back("a date text only JS's Date parser reads"))
+}
+
+/// `jsonDate`: `05-09-2026` in IST.
+fn json_date(text: &str) -> R<String> {
+    let at = js_date(text)? + chrono::Duration::minutes(330);
+    Ok(at.format("%d-%m-%Y").to_string())
+}
+
+/// `Number(shippingBillNumber)` when it is a whole number; None when JS gets NaN.
+fn sb_number(raw: &str) -> R<Option<i64>> {
+    if regex::Regex::new(r"^[0-9]{1,15}$").expect("digits").is_match(raw) {
+        return Ok(raw.parse().ok());
+    }
+    let numeric_char = |c: char| c.is_ascii_hexdigit() || "xXoObBIntiy.+-".contains(c) || c.is_whitespace();
+    if raw.chars().any(|c| !numeric_char(c)) {
+        return Ok(None);
+    }
+    Err(hand_back("a shipping bill number only JS's Number() reads"))
+}
+
+fn split_items(rows: &[Tax], split: bool) -> Vec<Value> {
+    rows.iter()
+        .filter(|r| r.rate > 0.0)
+        .enumerate()
+        .map(|(i, r)| {
+            let det = if split {
+                json!({ "rt": num(r.rate), "txval": rs(r.taxable), "iamt": rs(r.igst), "camt": rs(r.cgst), "samt": rs(r.sgst), "csamt": 0 })
+            } else {
+                json!({ "rt": num(r.rate), "txval": rs(r.taxable), "iamt": rs(r.igst), "csamt": 0 })
+            };
+            json!({ "num": i + 1, "itm_det": det })
+        })
+        .collect()
+}
+
+/// `[...groupBy(rows, key)]` in first-seen order.
+fn grouped(rows: Vec<(String, Value)>, key: &str, list: &str) -> Value {
+    let mut out: Vec<(String, Vec<Value>)> = vec![];
+    for (k, v) in rows {
+        match out.iter_mut().find(|x| x.0 == k) {
+            Some(x) => x.1.push(v),
+            None => out.push((k, vec![v])),
+        }
+    }
+    Value::Array(
+        out.into_iter()
+            .map(|(k, l)| {
+                let mut m = serde_json::Map::new();
+                m.insert(key.to_string(), Value::String(k));
+                m.insert(list.to_string(), Value::Array(l));
+                Value::Object(m)
+            })
+            .collect(),
+    )
+}
+
+/// Table 12 rows as the JSON writes them.
+fn hsn_json(list: &[(&Line, i64)]) -> R<Value> {
+    let rows = hsn_rows(list);
+    let mut out = vec![];
+    for (i, r) in rows.iter().enumerate() {
+        // `desc`: the first goods line's description, its first 30 UTF-16 units.
+        let desc = list.iter().find(|(l, _)| l.hsn == r.hsn && l.rate == r.rate && !l.charge && !l.description.is_empty()).map(|(l, _)| l.description.as_str()).unwrap_or("");
+        let units: Vec<u16> = desc.encode_utf16().take(30).collect();
+        if units.last().is_some_and(|u| (0xD800..0xDC00).contains(u)) {
+            return Err(hand_back("a description cut inside a surrogate pair"));
+        }
+        let desc = String::from_utf16(&units).map_err(|_| hand_back("description"))?;
+        let service = r.hsn.starts_with("99");
+        out.push(json!({
+            "hsn_sc": r.hsn,
+            "num": i + 1,
+            "desc": desc,
+            "uqc": if service { "NA" } else { "NOS" },
+            "qty": if service { 0 } else { r.qty.max(0) },
+            "rt": num(r.rate),
+            "txval": rs(r.taxable),
+            "iamt": rs(r.igst),
+            "camt": rs(r.cgst),
+            "samt": rs(r.sgst),
+            "csamt": 0,
+        }));
+    }
+    Ok(Value::Array(out))
+}
+
+/// `buildGstr1Json` + `JSON.stringify`: the file's exact text.
+fn gstr1_json(r: &Loaded) -> R<String> {
+    let own: String = r.gstin.chars().take(2).collect();
+    let pos_of = |inv: &Inv| inv.pos.clone().unwrap_or_else(|| own.clone());
+    let (mut b2b, mut b2cl, mut exp, mut cdnr, mut cdnur) = (vec![], vec![], vec![], vec![], vec![]);
+    let mut hsn_b2b: Vec<(&Line, i64)> = vec![];
+    let mut hsn_b2c: Vec<(&Line, i64)> = vec![];
+    for inv in &r.invoices {
+        let b = bucket(inv);
+        let target = if b == Bucket::B2b { &mut hsn_b2b } else { &mut hsn_b2c };
+        target.extend(inv.lines.iter().map(|l| (l, 1)));
+        if let Some(wpay) = inv.export {
+            let mut head = serde_json::Map::new();
+            head.insert("inum".into(), json!(inv.number));
+            head.insert("idt".into(), json!(json_date(&inv.issued_at)?));
+            head.insert("val".into(), rs(inv.total));
+            if let Some(pc) = inv.port_code.as_deref().filter(|p| !p.is_empty()) {
+                head.insert("sbpcode".into(), json!(pc));
+            }
+            if let Some(n) = inv.sb_number.as_deref().filter(|p| !p.is_empty()) {
+                if let Some(n) = sb_number(n)? {
+                    head.insert("sbnum".into(), json!(n));
+                }
+            }
+            if let Some(d) = inv.sb_date.as_deref().filter(|p| !p.is_empty()) {
+                head.insert("sbdt".into(), json!(json_date(d)?));
+            }
+            head.insert(
+                "itms".into(),
+                Value::Array(inv.tax.iter().map(|t| json!({ "txval": rs(t.taxable), "rt": num(t.rate), "iamt": if wpay { rs(t.igst) } else { json!(0) }, "csamt": 0 })).collect()),
+            );
+            exp.push((if wpay { "WPAY" } else { "WOPAY" }.to_string(), Value::Object(head)));
+            continue;
+        }
+        if b == Bucket::B2cs {
+            continue;
+        }
+        let itms = split_items(&inv.tax, b == Bucket::B2b);
+        if itms.is_empty() {
+            continue;
+        }
+        let (inum, idt, val) = (json!(inv.number), json!(json_date(&inv.issued_at)?), rs(inv.total));
+        if b == Bucket::B2b {
+            let ctin = inv.buyer_gstin.clone().unwrap_or_default();
+            if !ctin.is_ascii() {
+                return Err(hand_back("a non-ASCII buyer GSTIN"));
+            }
+            b2b.push((ctin.to_uppercase(), json!({ "inum": inum, "idt": idt, "val": val, "pos": pos_of(inv), "rchrg": "N", "inv_typ": "R", "itms": itms })));
+        } else {
+            b2cl.push((pos_of(inv), json!({ "inum": inum, "idt": idt, "val": val, "itms": itms })));
+        }
+    }
+    for cn in &r.notes {
+        let orig = &cn.invoice;
+        let b = bucket(orig);
+        let target = if b == Bucket::B2b { &mut hsn_b2b } else { &mut hsn_b2c };
+        target.extend(cn.lines.iter().map(|l| (l, -1)));
+        if b == Bucket::B2cs {
+            continue;
+        }
+        let (nt_num, nt_dt, val) = (json!(cn.number), json!(json_date(&cn.issued_at)?), rs(cn.total));
+        if b == Bucket::B2b {
+            let itms = split_items(&cn.tax, true);
+            if itms.is_empty() {
+                continue;
+            }
+            let ctin = orig.buyer_gstin.clone().unwrap_or_default();
+            if !ctin.is_ascii() {
+                return Err(hand_back("a non-ASCII buyer GSTIN"));
+            }
+            cdnr.push((ctin.to_uppercase(), json!({ "ntty": "C", "nt_num": nt_num, "nt_dt": nt_dt, "val": val, "pos": pos_of(orig), "rchrg": "N", "inv_typ": "R", "itms": itms })));
+        } else if let Some(wpay) = orig.export {
+            let itms: Vec<Value> = cn
+                .tax
+                .iter()
+                .enumerate()
+                .map(|(i, t)| json!({ "num": i + 1, "itm_det": { "rt": num(t.rate), "txval": rs(t.taxable), "iamt": if wpay { rs(t.igst) } else { json!(0) }, "csamt": 0 } }))
+                .collect();
+            cdnur.push(json!({ "typ": if wpay { "EXPWP" } else { "EXPWOP" }, "ntty": "C", "nt_num": nt_num, "nt_dt": nt_dt, "val": val, "itms": itms }));
+        } else {
+            let itms = split_items(&cn.tax, false);
+            if itms.is_empty() {
+                continue;
+            }
+            cdnur.push(json!({ "typ": "B2CL", "ntty": "C", "nt_num": nt_num, "nt_dt": nt_dt, "val": val, "pos": pos_of(orig), "itms": itms }));
+        }
+    }
+    let mut out = serde_json::Map::new();
+    out.insert("gstin".into(), json!(r.gstin));
+    out.insert("fp".into(), json!(format!("{}{}", &r.period[5..7], &r.period[..4])));
+    out.insert("version".into(), json!("GST3.2.1"));
+    out.insert("hash".into(), json!("hash"));
+    if !b2b.is_empty() {
+        out.insert("b2b".into(), grouped(b2b, "ctin", "inv"));
+    }
+    if !b2cl.is_empty() {
+        out.insert("b2cl".into(), grouped(b2cl, "pos", "inv"));
+    }
+    if !r.g.b2cs.is_empty() {
+        let rows: Vec<Value> = r
+            .g
+            .b2cs
+            .iter()
+            .map(|s| json!({ "sply_ty": if s.inter { "INTER" } else { "INTRA" }, "pos": s.pos, "typ": "OE", "rt": num(s.rate), "txval": rs(s.p[0]), "iamt": rs(s.p[1]), "camt": rs(s.p[2]), "samt": rs(s.p[3]), "csamt": 0 }))
+            .collect();
+        out.insert("b2cs".into(), Value::Array(rows));
+    }
+    if !exp.is_empty() {
+        out.insert("exp".into(), grouped(exp, "exp_typ", "inv"));
+    }
+    if !cdnr.is_empty() {
+        out.insert("cdnr".into(), grouped(cdnr, "ctin", "nt"));
+    }
+    if !cdnur.is_empty() {
+        out.insert("cdnur".into(), Value::Array(cdnur));
+    }
+    let nil: Vec<Value> = ["INTRB2B", "INTRAB2B", "INTRB2C", "INTRAB2C"]
+        .iter()
+        .zip(r.g.nil.iter())
+        .filter(|(_, p)| **p != 0)
+        .map(|(k, p)| json!({ "sply_ty": k, "nil_amt": rs(*p), "expt_amt": 0, "ngsup_amt": 0 }))
+        .collect();
+    if !nil.is_empty() {
+        out.insert("nil".into(), json!({ "inv": nil }));
+    }
+    out.insert("hsn".into(), json!({ "hsn_b2b": hsn_json(&hsn_b2b)?, "hsn_b2c": hsn_json(&hsn_b2c)? }));
+    out.insert("doc_issue".into(), json!({ "doc_det": r.g.doc_det }));
+    Ok(Value::Object(out).to_string())
 }

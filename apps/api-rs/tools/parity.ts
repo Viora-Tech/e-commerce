@@ -119,6 +119,14 @@ async function tsCall(path: string, input: unknown, who: Who) {
       context: { db, auth, headers: who.headers, visitors, notifications: { add: async () => undefined }, rateLimit: noLimit },
       path: path.split('.'),
     } as never)
+    // A File result: sent as oRPC sends it (form data through a real Response) and read back.
+    const [fjson, fmeta, fmaps, blobs] = serializer.serialize(out) as [unknown, unknown[], unknown[], Blob[]]
+    if (blobs.length) {
+      const form = new FormData()
+      form.set('data', JSON.stringify({ json: fjson, meta: fmeta.length ? fmeta : undefined, maps: fmaps }))
+      blobs.forEach((b, i) => form.set(String(i), b))
+      return { status: 200, body: await readForm(await new Response(form).formData()) }
+    }
     return { status: 200, body: ser(out) }
   } catch (e) {
     if (e instanceof ORPCError) {
@@ -134,9 +142,24 @@ async function rsCall(path: string, input: unknown, who: Who) {
     headers: { ...Object.fromEntries(who.headers), 'content-type': 'application/json' },
     body: JSON.stringify(input === undefined ? {} : { json: input, meta: [] }),
   })
+  if ((res.headers.get('content-type') ?? '').startsWith('multipart/form-data') && res.headers.get('x-api-rs') === '1') {
+    return { status: res.status, body: await readForm(await res.formData()) }
+  }
   const text = await res.text()
   if (res.headers.get('x-api-rs') === 'fallback') return { status: res.status, fallback: text }
   return { status: res.status, body: JSON.parse(text) }
+}
+
+/** A form-data answer as `{json, meta, maps, files}`: every file's name, type and bytes (base64). */
+async function readForm(fd: FormData) {
+  const data = JSON.parse(String(fd.get('data'))) as { json: unknown; meta?: unknown; maps: unknown[] }
+  const files = await Promise.all(
+    data.maps.map(async (_m, i) => {
+      const f = fd.get(String(i)) as File | null
+      return f ? { name: f.name, type: f.type, bytes: Buffer.from(await f.arrayBuffer()).toString('base64') } : null
+    }),
+  )
+  return { json: data.json, ...(data.meta ? { meta: data.meta } : {}), maps: data.maps, files }
 }
 
 const canon = (v: unknown): unknown =>
@@ -220,7 +243,8 @@ async function compare(name: string, path: string, input: unknown, who: Who, nor
   const tb = signedLinks(t.body) as { json?: unknown; meta?: unknown }
   const rb = signedLinks(r.body) as { json?: unknown; meta?: unknown }
   const sameStatus = t.status === r.status
-  const d = firstDiff(canon(norm(tb.json)), canon(norm(rb.json)))
+  const fileParts = (b: unknown) => ({ maps: (b as { maps?: unknown }).maps, files: (b as { files?: unknown }).files })
+  const d = firstDiff(canon(norm(tb.json)), canon(norm(rb.json))) ?? firstDiff(canon(fileParts(t.body)), canon(fileParts(r.body)))
   // PARITY_SHOW=<words>[:<key>]: print TS's answer (or one top-level key of it) for matching cases.
   const [showName, showKey] = (process.env.PARITY_SHOW ?? '').split(':')
   if (showName && name.includes(showName)) {
@@ -3981,6 +4005,54 @@ extraSections.sweep = async (who, storeId, people) => {
           ['bad id', { paths: ['product.title'], productId: 'x' }],
         ])
       }
+      // Bulk round 7 (kit 15d): file answers (form data) for the Returns tab and exports.
+      {
+        const gstCases = [
+          ['feb 2027', { period: '2027-02' }],
+          ['dec 2026', { period: '2026-12' }],
+          ['nov 2026 empty', { period: '2026-11' }],
+          ['unknown gst', { period: '2027-02', gstRegistrationId: storeId }],
+          ['bad period', { period: '2027-13' }],
+        ] as [string, unknown][]
+        sweepMore.set('gstInvoices.returns.gstr1Json', gstCases)
+        sweepMore.set('gstInvoices.returns.gstr1Csv', gstCases)
+        sweepMore.set('gstInvoices.returns.gstr3b', [
+          ['csv feb 2027', { period: '2027-02', format: 'csv' }],
+          ['csv dec 2026', { period: '2026-12', format: 'csv' }],
+          ['csv nov 2026 empty', { period: '2026-11', format: 'csv' }],
+          ['pdf (hands back)', { period: '2027-02', format: 'pdf' }],
+          ['bad format', { period: '2027-02', format: 'xlsx' }],
+        ])
+        const madeRedirects: string[] = []
+        for (const [path, target] of [
+          ['/parity-redirect,comma', '/collections/all'],
+          ['/parity-redirect-"quoted"', 'https://example.com/a?b=1,2'],
+          ['/पैरिटी-redirect', '/products/मॉडल'],
+          ['/parity-redirect-a', '/pages/line\nbreak'],
+        ]) {
+          const id = crypto.randomUUID()
+          madeRedirects.push(id)
+          await owner`insert into url_redirect ${owner({ id, store_id: storeId, path, target, source: 'manual' } as never)} on conflict do nothing`
+        }
+        // Back in stock signups for the export.
+        const vs = await owner`select v.id, v.product_id from variant v join product p on p.id = v.product_id where p.store_id = ${storeId} order by v.id limit 2`
+        const madeSignups: string[] = []
+        for (const [k, v] of vs.entries()) {
+          for (const [j, status] of (['confirmed', 'notified'] as const).entries()) {
+            const id = crypto.randomUUID()
+            madeSignups.push(id)
+            await owner`insert into back_in_stock_signup ${owner({ id, store_id: storeId, variant_id: v.id, product_id: v.product_id, email: j ? null : `parity${k}@example.com`, phone: j ? `91987654321${k}` : null, status, unsubscribe_token: `parity-${id}`, created_at: new Date(Date.UTC(2026, 11, 10 + k, 10, 7 + j)), notified_at: status === 'notified' ? new Date(Date.UTC(2026, 11, 5, 9, k)) : null } as never)}`
+          }
+        }
+        cleanup.push(async () => {
+          await owner`delete from back_in_stock_signup where id in ${owner(madeSignups.length ? madeSignups : [crypto.randomUUID()])}`
+        })
+        await redis.del(`ratelimit:heavy:export:${storeId}`)
+        cleanup.push(async () => {
+          await owner`delete from url_redirect where id in ${owner(madeRedirects)}`
+          await redis.del(`ratelimit:heavy:export:${storeId}`)
+        })
+      }
       const sup7 = await owner`select id from supplier where name = 'Parity Supply' limit 1`
       sweepMore.set('purchaseOrders.list', [
         ['draft', { status: 'draft' }], ['number', { search: 'PO 9901' }], ['hash number', { search: '#9903' }], ['name', { search: 'supply' }], ['po name', { search: 'restock' }],
@@ -4194,14 +4266,18 @@ extraSections.sweep = async (who, storeId, people) => {
       if ('fallback' in r) {
         const ok = t.status >= 400
         if (!ok) handed++
+        if (process.env.PARITY_FILES && !ok) console.log(`HANDBACK ${path} ${label}: ${String(r.fallback).slice(0, 200)}`)
         results.push({ name: `sweep ${path} ${label}${ok ? '' : ' (handed back)'}`, ok: true, note: `rs fallback; ts ${t.status}` })
         continue
       }
       const tb = signedLinks(t.body) as { json?: unknown; meta?: unknown }
       const rb = signedLinks(r.body) as { json?: unknown; meta?: unknown }
-      const d = firstDiff(canon(unclock(path, tb.json)), canon(unclock(path, rb.json)))
+      // File answers: the maps and every file's name, type and bytes must match too.
+      const parts = (x: unknown) => ({ maps: (x as { maps?: unknown }).maps, files: (x as { files?: unknown }).files })
+      const d = firstDiff(canon(unclock(path, tb.json)), canon(unclock(path, rb.json))) ?? firstDiff(canon(parts(t.body)), canon(parts(r.body)))
       const sameMeta = JSON.stringify(sortMeta(tb.meta)) === JSON.stringify(sortMeta(rb.meta))
       const ok = t.status === r.status && !d && sameMeta && t.status < 500
+      if (process.env.PARITY_FILES && (t.body as { files?: unknown }).files) console.log(`FILES ${path} ${label}: ${JSON.stringify((t.body as { files: { name: string; type: string; bytes: string }[] }).files.map((f) => ({ name: f.name, type: f.type, size: Buffer.from(f.bytes, 'base64').length, same: f.bytes === ((r.body as { files?: { bytes: string }[] }).files?.[0]?.bytes ?? '') })))}`)
       results.push({ name: `sweep ${path} ${label}`, ok, note: ok ? `${t.status}` : `status ts=${t.status} rs=${r.status}; ${d ?? ''}${sameMeta ? '' : ' meta differs'}` })
     }
     for (const p of people.slice(1)) {
@@ -4209,7 +4285,8 @@ extraSections.sweep = async (who, storeId, people) => {
       const [t, r] = await Promise.all([tsCall(path, input, p), rsCall(path, input, p)])
       // A hand-back is always safe; with TS answering 200 it is counted as handed back, like above.
       if ('fallback' in r && t.status < 400) handed++
-      const ok = 'fallback' in r ? true : t.status === r.status && !firstDiff(canon(unclock(path, (t.body as { json?: unknown }).json)), canon(unclock(path, (r.body as { json?: unknown }).json)))
+      const fp = (x: unknown) => ({ maps: (x as { maps?: unknown }).maps, files: (x as { files?: unknown }).files })
+      const ok = 'fallback' in r ? true : t.status === r.status && !firstDiff(canon(unclock(path, (t.body as { json?: unknown }).json)), canon(unclock(path, (r.body as { json?: unknown }).json))) && !firstDiff(canon(fp(t.body)), canon(fp(r.body)))
       results.push({ name: `sweep ${path} [${p.label}]${'fallback' in r && t.status < 400 ? ' (handed back)' : ''}`, ok, note: `ts ${t.status} rs ${'fallback' in r ? 'fallback' : r.status}` })
     }
   }

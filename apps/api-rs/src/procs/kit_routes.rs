@@ -274,6 +274,11 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("themes.templates.loopValues", read("online_store.read")),
     ("gstInvoices.returns.summary", read("orders.read")),
     ("themes.templates.sourceValues", read("online_store.read")),
+    ("gstInvoices.returns.gstr1Json", read("orders.read")),
+    ("gstInvoices.returns.gstr1Csv", read("orders.read")),
+    ("gstInvoices.returns.gstr3b", read("orders.read")),
+    ("redirects.exportCsv", read("online_store.read")),
+    ("backInStock.signups.export", read("settings.manage")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -534,6 +539,11 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "themes.templates.loopValues" => b15::theme_loop_values(ctx, i).await,
         "gstInvoices.returns.summary" => gr::gst_returns_summary(ctx, i).await,
         "themes.templates.sourceValues" => b15::theme_source_values(ctx, i).await,
+        "gstInvoices.returns.gstr1Json" => gr::gst_returns_gstr1_json(ctx, i).await,
+        "gstInvoices.returns.gstr1Csv" => gr::gst_returns_gstr1_csv(ctx, i).await,
+        "gstInvoices.returns.gstr3b" => gr::gst_returns_gstr3b(ctx, i).await,
+        "redirects.exportCsv" => b15::redirects_export_csv(ctx, i).await,
+        "backInStock.signups.export" => b15::back_in_stock_export(ctx, i).await,
         _ => return super::kit_routes_b::call(ctx, path, i).await,
     })
 }

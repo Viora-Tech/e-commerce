@@ -31,6 +31,25 @@ pub enum V {
     A(Vec<V>),
     O(Vec<(String, V)>),
     J(Value),
+    /// A `File` the procedure returns: TS answers the call as multipart form data (see [`ok`]).
+    File(std::sync::Arc<FileOut>),
+}
+
+/// A file result: its name, its `type` as `new File([...], name, { type })` keeps it, the bytes.
+#[derive(Debug)]
+pub struct FileOut {
+    pub name: String,
+    pub mime: String,
+    pub bytes: Vec<u8>,
+}
+
+impl V {
+    /// `new File([bytes], name, { type })`: the type is lowercased, or dropped when it holds a
+    /// character outside U+0020..U+007E (the Blob constructor's rule).
+    pub fn file(name: impl Into<String>, mime: &str, bytes: Vec<u8>) -> V {
+        let mime = if mime.chars().all(|c| (' '..='~').contains(&c)) { mime.to_ascii_lowercase() } else { String::new() };
+        V::File(std::sync::Arc::new(FileOut { name: name.into(), mime, bytes }))
+    }
 }
 
 impl V {
@@ -135,6 +154,8 @@ pub fn encode(v: &V, path: &mut Vec<Value>, meta: &mut Vec<Value>) -> Value {
         V::F(f) => num_f(*f),
         V::S(s) => Value::String(s.clone()),
         V::J(j) => j.clone(),
+        // `JSON.stringify(file)` is `{}`; the bytes travel as their own form part.
+        V::File(_) => json!({}),
         V::Date(d) => {
             let mut m = vec![json!(1)];
             m.extend(path.iter().cloned());
@@ -194,11 +215,99 @@ fn respond(status: StatusCode, body: Value) -> Response {
     r
 }
 
-/// 200 with the procedure's output.
+/// 200 with the procedure's output. An output holding a `File` goes as oRPC's
+/// `StandardRPCSerializer` sends it: form data with the field `data` =
+/// `{"json", "meta"?, "maps"}` (`maps`: where each file sat) and one field per file, `"0"`, `"1"`...
 pub fn ok(v: &V) -> Response {
     let mut meta = Vec::new();
     let json = encode(v, &mut Vec::new(), &mut meta);
-    respond(StatusCode::OK, wire(json, meta))
+    let mut found = Vec::new();
+    files_in(v, &mut Vec::new(), &mut found);
+    if found.is_empty() {
+        return respond(StatusCode::OK, wire(json, meta));
+    }
+    let mut data = Map::new();
+    data.insert("json".into(), json);
+    if !meta.is_empty() {
+        data.insert("meta".into(), Value::Array(meta));
+    }
+    data.insert("maps".into(), Value::Array(found.iter().map(|(p, _)| Value::Array(p.clone())).collect()));
+    let boundary = boundary(&found);
+    let mut body: Vec<u8> = Vec::new();
+    body.extend_from_slice(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"data\"\r\n\r\n").as_bytes());
+    body.extend_from_slice(Value::Object(data).to_string().as_bytes());
+    body.extend_from_slice(b"\r\n");
+    for (i, (_, f)) in found.iter().enumerate() {
+        let mime = if f.mime.is_empty() { "application/octet-stream" } else { f.mime.as_str() };
+        body.extend_from_slice(
+            format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{i}\"; filename=\"{}\"\r\nContent-Type: {mime}\r\n\r\n", form_escape(&f.name)).as_bytes(),
+        );
+        body.extend_from_slice(&f.bytes);
+        body.extend_from_slice(b"\r\n");
+    }
+    body.extend_from_slice(format!("--{boundary}--\r\n").as_bytes());
+    let mut r = Response::new(Body::from(body));
+    *r.status_mut() = StatusCode::OK;
+    if let Ok(v) = HeaderValue::from_str(&format!("multipart/form-data; boundary={boundary}")) {
+        r.headers_mut().insert(header::CONTENT_TYPE, v);
+    }
+    r.headers_mut().insert("x-api-rs", HeaderValue::from_static("1"));
+    r
+}
+
+/// The files in an output with their paths, in the order the serializer meets them.
+fn files_in<'a>(v: &'a V, path: &mut Vec<Value>, out: &mut Vec<(Vec<Value>, &'a FileOut)>) {
+    match v {
+        V::File(f) => out.push((path.clone(), f)),
+        V::A(items) => {
+            for (i, x) in items.iter().enumerate() {
+                path.push(json!(i));
+                files_in(x, path, out);
+                path.pop();
+            }
+        }
+        V::O(fields) => {
+            for (k, x) in fields {
+                path.push(Value::String(k.clone()));
+                files_in(x, path, out);
+                path.pop();
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Whether an output holds a file (a batch cannot carry one).
+pub fn has_file(v: &V) -> bool {
+    let mut found = Vec::new();
+    files_in(v, &mut Vec::new(), &mut found);
+    !found.is_empty()
+}
+
+/// The form field quoting browsers and Bun use: `"` CR LF percent-encoded.
+fn form_escape(s: &str) -> String {
+    s.replace('"', "%22").replace('\r', "%0D").replace('\n', "%0A")
+}
+
+/// A boundary no file holds: a hash of the time, a counter and the contents.
+fn boundary(found: &[(Vec<Value>, &FileOut)]) -> String {
+    use sha2::{Digest, Sha256};
+    static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    for attempt in 0u8..8 {
+        let mut h = Sha256::new();
+        h.update(Utc::now().timestamp_nanos_opt().unwrap_or(0).to_le_bytes());
+        h.update(N.fetch_add(1, std::sync::atomic::Ordering::Relaxed).to_le_bytes());
+        h.update([attempt]);
+        for (_, f) in found {
+            h.update(&f.bytes[..f.bytes.len().min(4096)]);
+        }
+        let hex: String = h.finalize().iter().take(16).map(|b| format!("{b:02x}")).collect();
+        let b = format!("----apirsFormBoundary{hex}");
+        if !found.iter().any(|(_, f)| f.bytes.windows(b.len()).any(|w| w == b.as_bytes())) {
+            return b;
+        }
+    }
+    "----apirsFormBoundaryfallback0000000000000000".into()
 }
 
 /// A deliberate error, shaped like an `ORPCError` the TS procedure would throw.
@@ -272,6 +381,12 @@ impl From<RpcError> for Out {
 /// the JSON the single call would send, or the fallback text.
 pub fn parts(o: &Out) -> (u16, Vec<(&'static str, String)>, Value) {
     match o {
+        // oRPC's batch answers a file with a 500 ("Batch responses do not support file/blob");
+        // the admin's hook would take that as the answer, so the item goes back to TS instead.
+        Out::Ok(v) if has_file(v) => {
+            let r = "a file result inside a batch: TS answers it";
+            (501, vec![("x-api-rs", "fallback".to_string()), ("x-api-rs-reason", r.to_string())], Value::String(format!("api-rs fallback: {r}")))
+        }
         Out::Ok(v) => {
             let mut meta = Vec::new();
             let json = encode(v, &mut Vec::new(), &mut meta);

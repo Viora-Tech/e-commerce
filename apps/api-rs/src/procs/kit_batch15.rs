@@ -1594,3 +1594,76 @@ pub async fn theme_source_values(ctx: &Ctx<'_>, i: In) -> R<V> {
     }
     Ok(V::J(Value::Object(values)))
 }
+
+// ---- Files and exports (kit 15 round 4) ----------------------------------------------------
+
+/// `redirects.exportCsv`: every redirect as Shopify's two-column CSV, a byte order mark first.
+pub async fn redirects_export_csv(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    super::heavy::heavy(ctx, "export").await?;
+    let sid = ctx.scope.member.store_id;
+    let rows = query_c(
+        ctx,
+        r#"select "path", "target" from "url_redirect" where "url_redirect"."store_id" = $1 order by "url_redirect"."path" asc limit 50000"#,
+        &[&sid],
+    )
+    .await?;
+    // `cell`: RFC 4180 quoting, nothing else escaped.
+    let cell = |v: &str| if v.contains(['"', ',', '\r', '\n']) { format!("\"{}\"", v.replace('"', "\"\"")) } else { v.to_string() };
+    let mut lines = vec!["Redirect from,Redirect to".to_string()];
+    for r in &rows {
+        lines.push(format!("{},{}", cell(&r.get::<_, String>(0)), cell(&r.get::<_, String>(1))));
+    }
+    Ok(V::file("redirects.csv", "text/csv;charset=utf-8", format!("\u{feff}{}", lines.join("\r\n")).into_bytes()))
+}
+
+/// `backInStock.signups.export`: every signup with whole contacts, oldest first.
+pub async fn back_in_stock_export(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let _ = i;
+    super::kit::require_app(ctx, "back-in-stock", "Install the Back in stock app first").await?;
+    let sid = ctx.scope.member.store_id;
+    let rows = query_c(
+        ctx,
+        // rust-api-ok: one store's signups (the plugin lists them all)
+        r#"select "variant_id"::text, "email", "phone", "status", "created_at", "notified_at" from "back_in_stock_signup" where "back_in_stock_signup"."store_id" = $1 order by "back_in_stock_signup"."created_at" asc"#,
+        &[&sid],
+    )
+    .await?;
+    for w in rows.windows(2) {
+        if w[0].get::<_, chrono::DateTime<chrono::Utc>>(4) == w[1].get::<_, chrono::DateTime<chrono::Utc>>(4) {
+            return Err(hand_back("two signups at one moment"));
+        }
+    }
+    let mut ids: Vec<String> = rows.iter().map(|r| r.get::<_, String>(0)).collect();
+    ids.sort();
+    ids.dedup();
+    let mut labels: Vec<(String, String, Option<String>)> = vec![];
+    if !ids.is_empty() {
+        for r in query_c(
+            ctx,
+            r#"select "variant"."id"::text, "product"."title", "variant"."title" from "variant" inner join "product" on "product"."id" = "variant"."product_id" where "variant"."id"::text = any($1)"#,
+            &[&ids],
+        )
+        .await?
+        {
+            let own: Option<String> = r.get::<_, Option<String>>(2).filter(|t| !t.is_empty() && t != "Default");
+            labels.push((r.get(0), r.get(1), own));
+        }
+    }
+    let out = rows
+        .iter()
+        .map(|r| {
+            let vid: String = r.get(0);
+            let info = labels.iter().find(|l| l.0 == vid);
+            V::obj()
+                .set("product", info.map(|l| l.1.clone()).unwrap_or_default())
+                .set("variant", info.and_then(|l| l.2.clone()).unwrap_or_default())
+                .set("email", r.get::<_, Option<String>>(1).unwrap_or_default())
+                .set("phone", r.get::<_, Option<String>>(2).unwrap_or_default())
+                .set("status", r.get::<_, String>(3))
+                .set("createdAt", V::Date(r.get(4)))
+                .set("notifiedAt", r.get::<_, Option<chrono::DateTime<chrono::Utc>>>(5).map(V::Date).unwrap_or(V::Null))
+                .build()
+        })
+        .collect();
+    Ok(V::A(out))
+}

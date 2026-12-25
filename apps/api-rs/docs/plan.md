@@ -660,6 +660,8 @@ Rust cannot copy that and stay a read, so each one stays on TS until its issue i
   rust-move, re-add the Rust port (it matched every answer; kept out of `kit_routes.rs` until then).
 - `cartUpsell.analyticsCsv`: not in TS's read list, so each export writes an activity row. The Rust
   port matched (removed from `kit_batch12.rs`); route it once TS treats it as a read.
+- `notifications.branding`: each view writes an activity row (seen in the kit 15 round 4 sweep);
+  `emailBrandingOverview` is ported in `kit_writes_content3.rs`, so routing it is one line once fixed.
 - `customerPrivacy.request` and `themes.lastSaved`: #1921. Both Rust ports matched every answer
   (`kit_batch4.rs`); route them in `kit_routes.rs` once the fix reaches rust-move.
 
@@ -780,6 +782,20 @@ Rust cannot copy that and stay a read, so each one stays on TS until its issue i
    reads left, so they wait for the write rounds; `gstInvoices.gstr1` and
    `returns.gstr1Json`/`gstr1Csv`/`gstr3b` are files (zip, JSON, CSV) and stay on TS for now,
    though `gst_returns.rs` already computes their numbers.
+2k. Done 25 Dec (kit 15 round 4; sweep 80/80 with every file's bytes compared, parity DB the
+   same): api-rs answers `File` results like oRPC (`V::file`, `rpc.rs`): a single call gets
+   multipart form data, field `data` = `{"json","meta"?,"maps"}` plus one field per file, so the
+   client's `formData()` reads the same name, type and bytes. Inside a batch oRPC answers a file
+   with a 500 ("Batch responses do not support file/blob"); api-rs hands that item back instead,
+   because the admin hook takes any non-fallback item as the answer and only calls api-rs by
+   batch. So the hook still gets these files from TS until it calls file procedures one by one
+   (a small follow-up in `apps/admin/src/lib/api-rs/forward.ts`). Ported: `gstInvoices.returns.
+   gstr1Json` (the portal JSON byte for byte), `gstr1Csv`, `gstr3b` (CSV; the PDF hands back),
+   `redirects.exportCsv`, `backInStock.signups.export`. Left: `gstInvoices.gstr1` (fflate's zip
+   carries the moment it was made, so TS's own bytes change call to call; also needs
+   `gstr1ForPeriod`'s CSVs), `salesRegister` (xlsx), the PDFs and storage downloads;
+   `notifications.branding` (TS logs every view as a change, see below; the parity theme also
+   hands back as imported); `themes.checkNeeds` (not started).
 3. Done 25 Dec: simple writes (automatic-collection re-sync, handle change with redirects and
    menus, GSTIN check, consent writer), checked on two DB copies by `tools/write_parity.ts`.
 5. Tier 4 money writes: not started; shadow mode first (TS and Rust on fresh fixtures, rows compared).
