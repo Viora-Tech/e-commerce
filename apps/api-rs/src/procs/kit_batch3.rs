@@ -1315,6 +1315,7 @@ pub async fn transfer_get(ctx: &Ctx<'_>, i: In) -> R<V> {
     let lines = query_c(
         ctx,
         &format!(
+            // rust-api-ok: generated columns + fixed fragments; bounded rows (one transfer / the store's workflows)
             r#"select {}, "product"."title", "variant"."title", "variant"."sku", (select m.url from "product_media" pm inner join "media" m on m.id = pm.media_id where pm.product_id = "product"."id" and pm.position = 0 limit 1), (select count(*) from "product_media" pm where pm.product_id = "product"."id" and pm.position = 0)::int, "variant"."id" is not null from "transfer_line" left join "variant" on "variant"."id" = "transfer_line"."variant_id" left join "product" on "product"."id" = "variant"."product_id" where "transfer_line"."transfer_id" = $1 order by "transfer_line"."id" asc"#,
             cols.join(", ")
         ),
@@ -1365,6 +1366,7 @@ pub async fn automations_list(ctx: &Ctx<'_>, i: In) -> R<V> {
     let rows = query_c(
         ctx,
         &format!(
+            // rust-api-ok: generated columns + fixed fragments; bounded rows (one transfer / the store's workflows)
             r#"select w."id" as "id", w."name" as "name", w."description" as "description", w."status" as "status", w."origin" as "origin", w."template_id" as "templateId", w."trigger_type" as "triggerType", w."draft_definition" is not null as "hasDraft", (select v."number" from "automation_version" v where v."id" = w."published_version_id") as "publishedVersion", w."problem" as "problem", (select count(*) filter (where r."started_at" >= {sp})::int from "automation_run" r where r."workflow_id" = w."id") as "runsLast30Days", (select count(*) filter (where r."started_at" >= {sp} and r."status" = 'failed')::int from "automation_run" r where r."workflow_id" = w."id") as "errorRuns30d", to_char((select max(r."started_at") from "automation_run" r where r."workflow_id" = w."id") at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "lastRunAt", to_char(w."updated_at" at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "updatedAt", w."updated_at"::text from "automation_workflow" w where {} order by w."updated_at" desc"#,
             w.join(" and ").replace("\"automation_workflow\".", "w.")
         ),
