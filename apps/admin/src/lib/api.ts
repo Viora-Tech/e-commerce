@@ -20,6 +20,7 @@ import {
   queueHealth,
   sharedRedis,
   storeExportQueue,
+  themeConvertQueue,
   themeScreenshotQueue,
 } from '@commerce/queue'
 import { ORPCError, call as orpcCall } from '@orpc/server'
@@ -43,6 +44,7 @@ export function apiHost() {
     mediaVideo: mediaVideoQueue(loadEnv(process.env).REDIS_URL),
     storeExport: storeExportQueue(loadEnv(process.env).REDIS_URL),
     themeScreenshots: themeScreenshotQueue(loadEnv(process.env).REDIS_URL),
+    themeConvert: themeConvertQueue(loadEnv(process.env).REDIS_URL),
     aiBulk: aiBulkQueue(loadEnv(process.env).REDIS_URL),
     purchaseDocuments: purchaseDocumentQueue(loadEnv(process.env).REDIS_URL),
     channelSync: channelSyncQueue(loadEnv(process.env).REDIS_URL),

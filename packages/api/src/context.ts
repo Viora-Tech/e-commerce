@@ -13,6 +13,7 @@ import type {
   PushQueue,
   RateLimitStore,
   StoreExportQueue,
+  ThemeConvertQueue,
   ThemeScreenshotQueue,
 } from '@commerce/core'
 import type { AutomationStepQueue } from '@commerce/core/automations/server'
@@ -40,6 +41,8 @@ export type ApiContext = {
   storeExport?: StoreExportQueue | undefined
   /** Home page pictures of themes, taken by the worker after Publish and Save. Absent in tests: nothing is queued. */
   themeScreenshots?: ThemeScreenshotQueue | undefined
+  /** Shopify theme → one-file sections, by worker-rs after an import or a code publish. Absent in tests: nothing is queued. */
+  themeConvert?: ThemeConvertQueue | undefined
   /** Bulk "Write with AI" runs, worked through by the worker. Absent in tests: the run happens in the request. */
   aiBulk?: AiBulkQueue | undefined
   /** AI reads of uploaded purchase documents, done by the worker. Absent in tests: the read happens in the request. */
