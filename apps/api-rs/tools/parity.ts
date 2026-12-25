@@ -2986,7 +2986,7 @@ extraSections.sweep = async (who, storeId, people) => {
     const oldApps = st?.apps ?? null
     // owner.json: a plain string parameter would be stored as a JSON string.
     cleanup.push(() => owner`update store set apps = ${oldApps === null ? null : owner.json(oldApps)} where id = ${storeId}`)
-    await owner`update store set apps = ${owner.json({ ...(apps ?? {}), installed: [...new Set([...(apps?.installed ?? []), 'reviews'])] })} where id = ${storeId}`
+    await owner`update store set apps = ${owner.json({ ...(apps ?? {}), installed: [...new Set([...(apps?.installed ?? []), 'reviews', 'inbox'])] })} where id = ${storeId}`
     const [cat] = await owner`insert into catalog (id, store_id, name) values (gen_random_uuid(), ${storeId}, 'Parity catalog') returning id`
     cleanup.push(() => owner`delete from catalog where id = ${cat?.id}`)
     const [mk] = await owner`insert into market (id, store_id, name, currency, handle, catalog_id, enabled) values (gen_random_uuid(), ${storeId}, 'Parity market', 'INR', 'parity-market', ${cat?.id}, true) returning id`
@@ -3008,6 +3008,15 @@ extraSections.sweep = async (who, storeId, people) => {
     cleanup.push(() => owner`delete from marketing_email_template where id = ${et?.id}`)
     const [bl] = await owner`insert into blog (id, store_id, title, handle) values (gen_random_uuid(), ${storeId}, 'Parity blog', 'parity-blog') returning id`
     cleanup.push(() => owner`delete from blog where id = ${bl?.id}`)
+    const [qr] = await owner`insert into inbox_quick_reply (id, store_id, title, body, shortcut) values (gen_random_uuid(), ${storeId}, 'Parity reply', 'Thanks!', '/thanks') returning id`
+    cleanup.push(() => owner`delete from inbox_quick_reply where id = ${qr?.id}`)
+    const [blk] = await owner`insert into inbox_block (id, store_id, kind, value_hash, reason) values (gen_random_uuid(), ${storeId}, 'email', 'parity-hash', 'spam') returning id`
+    cleanup.push(() => owner`delete from inbox_block where id = ${blk?.id}`)
+    const [uid] = await owner`select user_id from store_member limit 1`
+    const [job] = await owner`insert into ai_job (id, store_id, user_id, kind, options, total) values (gen_random_uuid(), ${storeId}, ${uid?.user_id}, 'productCopy', ${owner.json({ fields: ['title', 'description'] })}, 3) returning id`
+    cleanup.push(() => owner`delete from ai_job where id = ${job?.id}`)
+    const [gp] = await owner`update product set is_gift_card = true where id = (select id from product order by created_at desc limit 1) and not is_gift_card returning id`
+    if (gp) cleanup.push(() => owner`update product set is_gift_card = false where id = ${gp.id}`)
     const [ar] = await owner`insert into article (id, store_id, blog_id, title, handle, tags, author) values (gen_random_uuid(), ${storeId}, ${bl?.id}, 'Parity post', 'parity-post', ${['parity', 'news']}, 'Parity Writer') returning id`
     cleanup.push(() => owner`delete from article where id = ${ar?.id}`)
   }

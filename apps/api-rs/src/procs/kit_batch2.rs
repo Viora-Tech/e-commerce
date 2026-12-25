@@ -367,3 +367,83 @@ pub async fn reviewed_products(ctx: &Ctx<'_>, _i: In) -> R<V> {
     kit::require_app(ctx, "reviews", "Install the Reviews app first").await?;
     kit::list(ctx, r#"select distinct "product"."id" as "id", "product"."title" as "title" from "review" inner join "product" on "product"."id" = "review"."product_id" order by "product"."title" limit 300"#, &[]).await
 }
+
+/// `giftCards.products` (`listGiftCardProducts`): gift card products with their prices.
+pub async fn gift_card_products(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    // rust-api-ok: gift card products only (a handful)
+    kit::list(
+        ctx,
+        r#"select p."id" as "id", p."title" as "title", p."status" as "status", p."handle" as "handle",
+             coalesce((select json_agg(v."price_paise" order by v."price_paise" asc) from "variant" v where v."product_id" = p."id" and v."archived_at" is null and v."price_paise" is not null), '[]'::json) as "denominationsPaise"
+           from "product" p where p."is_gift_card" = true order by p."title" asc"#,
+        &[],
+    )
+    .await
+}
+
+/// `inbox.assignees` (`inboxAssignees`): active members who may reply, by name.
+pub async fn inbox_assignees(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    kit::require_app(ctx, "inbox", "Install the Inbox app first").await?;
+    // rust-api-ok: the store's members (staff-sized)
+    kit::list(
+        ctx,
+        r#"select distinct "store_member"."user_id" as "userId", "user"."name" as "name", "user"."email" as "email" from "store_member"
+           inner join "user" on "user"."id" = "store_member"."user_id"
+           inner join "role" on "role"."id" = "store_member"."role_id"
+           left join "role_permission" on ("role_permission"."role_id" = "role"."id" and "role_permission"."permission" = 'inbox.reply')
+           where ("store_member"."status" = 'active' and ("role"."slug" = 'owner' or "role_permission"."id" is not null))
+           order by "user"."name" asc"#,
+        &[],
+    )
+    .await
+}
+
+/// `inbox.quickReplies.list` (`listQuickReplies`).
+pub async fn inbox_quick_replies(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    kit::require_app(ctx, "inbox", "Install the Inbox app first").await?;
+    // rust-api-ok: the store's saved replies (settings-sized)
+    kit::list(ctx, r#"select "id" as "id", "title" as "title", "body" as "body", "shortcut" as "shortcut", "position" as "position" from "inbox_quick_reply" order by "inbox_quick_reply"."position" asc, "inbox_quick_reply"."title" asc"#, &[]).await
+}
+
+/// `inbox.blocks.list` (`listBlocks`): blocks that have not run out, newest first.
+pub async fn inbox_blocks(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    kit::require_app(ctx, "inbox", "Install the Inbox app first").await?;
+    let now = chrono::Utc::now();
+    // rust-api-ok: active blocks only (moderation-sized)
+    kit::list(
+        ctx,
+        r#"select "inbox_block"."id" as "id", "inbox_block"."kind" as "kind", "inbox_block"."reason" as "reason", "inbox_block"."conversation_id" as "conversationId", "inbox_conversation"."contact_name" as "contactName", "inbox_conversation"."contact_email" as "contactEmail", "inbox_block"."expires_at" as "expiresAt", "inbox_block"."created_at" as "createdAt"
+           from "inbox_block" left join "inbox_conversation" on "inbox_conversation"."id" = "inbox_block"."conversation_id"
+           where ("inbox_block"."expires_at" is null or "inbox_block"."expires_at" > $1) order by "inbox_block"."created_at" desc"#,
+        &[&now],
+    )
+    .await
+}
+
+/// `ai.bulkJobs` (`listAiJobs`): the last 5 product-copy jobs.
+pub async fn ai_bulk_jobs(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let rows = query_c(
+        ctx,
+        r#"select (select count(*)::int from "ai_job_item" i where i.job_id = "ai_job"."id" and i.status = 'ready') as "ready", "id" as "id", "status" as "status", "total" as "total", "done" as "done", "failed" as "failed", "error" as "error", "created_at" as "createdAt", "finished_at" as "finishedAt", "options"
+           from "ai_job" where "ai_job"."kind" = 'productCopy' order by "ai_job"."created_at" desc limit 5"#,
+        &[],
+    )
+    .await?;
+    let mut out = Vec::new();
+    for r in &rows {
+        let opts: Option<serde_json::Value> = r.get("options");
+        let fields = match opts {
+            Some(serde_json::Value::Object(o)) => match o.get("fields") {
+                None | Some(serde_json::Value::Null) => V::A(vec![]),
+                Some(f) => V::J(f.clone()),
+            },
+            // `(null).fields` throws in TS: hand back.
+            _ => return Err(crate::rpc::Out::Fallback("ai job without options".into())),
+        };
+        let V::O(mut f) = kit::obj(r) else { continue };
+        f.retain(|(k, _)| k != "options");
+        f.push(("fields".into(), fields));
+        out.push(V::O(f));
+    }
+    Ok(V::A(out))
+}
