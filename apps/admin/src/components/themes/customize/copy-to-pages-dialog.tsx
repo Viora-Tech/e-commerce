@@ -109,9 +109,12 @@ export default function CopyToPagesDialog({ section, name, onClose }: CopyToPage
         <DialogHeader>
           <DialogTitle>{copy.title(name)}</DialogTitle>
         </DialogHeader>
-        <fieldset
+        {/* Its own scroll area (a div: a fieldset will not scroll inside a flex column), so the
+            "Place it" row and the buttons always sit below the last page. */}
+        <div
+          role="group"
           aria-label={copy.pages}
-          className="m-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain border-0 px-2 pb-2"
+          className="flex max-h-[min(22rem,50dvh)] min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain px-2 pb-2"
         >
           {pages === null ? <Spinner className="mx-auto my-6 size-5" /> : null}
           {others.map((page) => {
@@ -136,8 +139,8 @@ export default function CopyToPagesDialog({ section, name, onClose }: CopyToPage
               </label>
             )
           })}
-        </fieldset>
-        <div className="flex shrink-0 items-center justify-between gap-3 px-4 py-3">
+        </div>
+        <div className="flex shrink-0 items-center justify-between gap-3 border-t px-4 py-3">
           <span className="text-caption font-medium text-foreground">{copy.place}</span>
           <SettingsSegmented<CopyPlace>
             label={copy.place}

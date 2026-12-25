@@ -96,3 +96,8 @@ by PID.
 
 - The AI panel's page-wide edit puts each changed section back whole (new node ids); the selection
   follows its saved id.
+
+## Follow-up (25 Dec, later)
+- Copy "<section>" to… dialog: the page list now scrolls in its own area (max 22rem or half the screen), and the "Place it" row sits below it with a line above, so it no longer covers the last page.
+- How to switch editors locally: Admin > Online Store > Preferences > "Theme editor (testing)" > "Use the new theme editor" (off = Puck). Local DB only: `update store set preferences = preferences || '{"editor":{"engine":"own"}}' where id='<store id>'`; back to Puck: `preferences - 'editor'`.
+- Speed so far: own editor loads 460 KB of JS (gzip) vs Puck 1,260 KB; typing: own has no freezes and the slowest key reaches the preview in 72 ms, vs Puck 42 freezes and 544 ms. The 5-run open/add timing on a production build is not finished (it needs about 5 GB free memory for `next build`).
