@@ -121,17 +121,22 @@ Left inside the box:
   `matches_next_cards`) and 8 whole.py cases (`--emi-net`, which starts the fake on port 4697;
   Next and Rust must run with `fake_emi_env()`). Browser: the plain sheet's text, after "Show
   more banks", is the same as React's on the same data.
-- Reviews (the one piece left for Waimers): the stars and structured data are done (25 Dec, both sides). With the Reviews app
-  installed the box's stars use its published figure (else the imported one) and the structured
-  data lists its first 5 published reviews in the app's sort (`main_product/reviews.rs`, settings
-  read strictly, else `main-product:rust-reviews-settings`). Checked by whole.py on a product
-  template holding only the buy box (tagged suffix, removed after): 3 cases equal, including all
-  three apps together. Left: an imported theme with a Judge.me / Loox / Yotpo product widget
-  leaves an app-block slot (`data-commerce-app-block="reviews"`) and the page hands back
-  (`app-block`, both sides): Waimers' product tab does. Drawing `ReviewsWidget` there means the
-  summary, chips, cards with photos and photo viewer, "show more", the write form with photo
-  upload and a submit action for plain pages, the per-shopper write state (signed in / bought),
-  and its Tailwind rules as plain CSS: about 2 days per side.
+- Reviews: the stars and structured data are done (25 Dec, both sides; `main_product/reviews.rs`,
+  settings read strictly, else `main-product:rust-reviews-settings`). The widget in a theme's
+  reviews slot (Judge.me's block, Waimers' product tab) is drawn too (25 Dec, both sides):
+  `plain-html/main-product/reviews-widget.ts` and `main_product/reviews_widget.rs` write the
+  summary with per-star bars, Write a review / Sign in to review, the chips, every card (up to
+  100, six shown, "Show more reviews") with photos (their 240-wide copies) and the store's reply,
+  helpful votes, and the write form in a dialog with photo upload (shrunk in the browser) and the
+  verified-buyer note. Its island posts to the same `/reviews/photo`, `/reviews/submit` and
+  `/reviews/helpful` routes the React widget uses; `?write=1` / `?write_review` open the form.
+  The shopper's state is the server's, as on React: signed in and bought it, signed in without an
+  order, signed out. A review request link (`?review=`) stays on React (`proxy.ts` marks it
+  personal for the plain path; Rust hands back `main-product:reviews-link`). The look is a scoped
+  stylesheet under `.wc-rv` (the Tailwind classes written out). Other app block slots (the reviews
+  carousel, product offers) and a reviews slot with no widget still hand back (`app-block`).
+  Checked by 9 generated cases (`main-product-reviews-cases.json`, Rust `matches_next`) and
+  whole.py: Waimers' product template with the app on (its Judge.me tab).
 - Videos (25 Dec, both sides): play in place (their smaller copy), thumbnails show them, the
   lightbox, share pictures and structured data take pictures only; the island maps slides to
   lightbox pictures for zoom and variant reordering. 3 whole.py cases (tagged media rows).

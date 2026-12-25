@@ -54,17 +54,33 @@ fn object<'a>(o: &'a Map<String, Json>, k: &str, empty: &'a Map<String, Json>) -
     }
 }
 
-/// `parseReviewsSettings(…).storefront.sort`: Zod's whole schema checked, since any error reads
-/// every default (`helpful`).
+/// The parts of `parseReviewsSettings` the product page reads.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Read {
+    pub sort: &'static str,
+    /// `whoCanReview === 'verified'`.
+    pub only_verified: bool,
+    /// `storefront.showPhotos`.
+    pub show_photos: bool,
+}
+
+const DEFAULTS: Read = Read { sort: "helpful", only_verified: true, show_photos: true };
+
+/// `parseReviewsSettings(…).storefront.sort`.
 fn sort(raw: Option<&Json>) -> Result<&'static str, ()> {
+    read(raw).map(|r| r.sort)
+}
+
+/// `parseReviewsSettings`: Zod's whole schema checked, since any error reads every default.
+pub fn read(raw: Option<&Json>) -> Result<Read, ()> {
     let empty = Map::new();
     let o = match raw {
-        None | Some(Json::Null) => return Ok("helpful"),
+        None | Some(Json::Null) => return Ok(DEFAULTS),
         Some(Json::Object(o)) => o,
         // `safeParse` fails on a non-object: the defaults.
-        Some(_) => return Ok("helpful"),
+        Some(_) => return Ok(DEFAULTS),
     };
-    let valid = (|| -> Result<&'static str, ()> {
+    let valid = (|| -> Result<Read, ()> {
         one_of(o, "publishing", &["all", "high", "none"])?;
         flag(o, "holdPhotos")?;
         one_of(o, "whoCanReview", &["verified", "anyone"])?;
@@ -87,13 +103,18 @@ fn sort(raw: Option<&Json>) -> Result<&'static str, ()> {
         let s = object(o, "storefront", &empty)?;
         flag(s, "starsOnCards")?;
         flag(s, "showPhotos")?;
-        Ok(match s.get("sort").and_then(Json::as_str) {
+        let sort = match s.get("sort").and_then(Json::as_str) {
             None => "helpful",
             Some("newest") => "newest",
             Some("highest") => "highest",
             Some("lowest") => "lowest",
             Some("helpful") => "helpful",
             Some(_) => return Err(()),
+        };
+        Ok(Read {
+            sort,
+            only_verified: o.get("whoCanReview").and_then(Json::as_str) != Some("anyone"),
+            show_photos: s.get("showPhotos").and_then(Json::as_bool) != Some(false),
         })
     })();
     // A value Zod refuses reads the defaults; one Rust cannot be sure about is not in this list,
@@ -101,7 +122,7 @@ fn sort(raw: Option<&Json>) -> Result<&'static str, ()> {
     match valid {
         Ok(s) => Ok(s),
         Err(()) if o.get("requestEmail").and_then(|r| r.get("subject")).is_some() => Err(()),
-        Err(()) => Ok("helpful"),
+        Err(()) => Ok(DEFAULTS),
     }
 }
 

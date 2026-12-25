@@ -20,6 +20,7 @@ import { storeOffersEmi, storeUpiDiscount } from '../../payments'
 import { type ProductBreaks, productBreaks } from '../../quantity-breaks'
 import { policyPanels } from '../../related'
 import { productReviews } from '../../reviews'
+import { type PlainReviewsWidget, plainReviewsWidget } from './reviews-widget'
 import { storeRead } from '../../store-cache'
 import { requestThemeSettings } from '../../store-layout'
 import { breakStyle, type PlainBreaks } from './breaks'
@@ -83,6 +84,8 @@ export type MainProductLoad =
       breaks: PlainBreaks | null
       /** The EMI & offers widget under the price; null where it does not show. */
       emi: PlainEmi | null
+      /** The Reviews app's widget for a theme's reviews slot; null without the app. */
+      reviewsWidget: PlainReviewsWidget | null
     }
   | { skip: string }
 
@@ -311,6 +314,7 @@ export async function loadMainProduct(
     reviews: ldReviews,
     breaks: plainBreaks,
     emi: plainEmi,
+    reviewsWidget: reviews ? plainReviewsWidget(reviews.widget) : null,
     input: {
       product: {
         id: product.id,

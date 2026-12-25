@@ -39,6 +39,8 @@ pub struct ProductSeo {
     pub breaks: bool,
     /// The box draws the EMI widget: its data script, followed by its island.
     pub emi: Option<String>,
+    /// The page has the Reviews app's widget in a theme slot: its island follows the EMI one.
+    pub reviews: bool,
 }
 
 fn esc(v: &str) -> String {
@@ -131,7 +133,7 @@ pub async fn product_seo(tx: &Tx<'_>, store: Uuid, origin: &str, store_name: &st
     let json_ld = crate::pages::render::product_ld::product_graph(l, ld_description.as_deref().or(description.as_deref()), &policies, origin, store_name);
     // `productTitle`: a thin title gets its collection or brand.
     let seo_title = crate::pages::render::merchant_ld::product_title(l.seo_title.as_deref(), &p.title, p.vendor.as_deref(), p.collection.as_ref().map(|c| c.title.as_str()), store_name);
-    Ok(ProductSeo { title: format!("{seo_title} | {store_name}"), description, canonical, json_ld, images, extra_head: extra, breaks: l.breaks.is_some(), emi: l.emi.as_ref().map(super::emi::data_script) })
+    Ok(ProductSeo { title: format!("{seo_title} | {store_name}"), description, canonical, json_ld, images, extra_head: extra, breaks: l.breaks.is_some(), emi: l.emi.as_ref().map(super::emi::data_script), reviews: false })
 }
 
 #[cfg(test)]

@@ -394,7 +394,9 @@ async function routeRequest(
       method: request.method,
       pathname: pick.pathname,
       rsc: request.headers.has('rsc'),
-      personal: Boolean(preview) || posted !== null || referred,
+      // A review request link (`?review=`) makes the shopper a verified buyer: React's page.
+      personal:
+        Boolean(preview) || posted !== null || referred || request.nextUrl.searchParams.has('review'),
       marketPrefix: headers.get(MARKET_HEADERS.prefix) ?? '',
       cookie: (name) => request.cookies.get(name)?.value,
       handedBack,

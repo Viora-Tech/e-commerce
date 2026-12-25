@@ -51,6 +51,12 @@ import { fallbackHomeHeading } from './home-heading'
 import { islandScript } from './islands'
 import { BREAKS_ISLAND, breaksHtml } from './main-product/breaks'
 import { EMI_ISLAND, emiCardsHtml, emiDataScript, type PlainEmi } from './main-product/emi'
+import {
+  appBlockSlots,
+  fillReviewsSlot,
+  REVIEWS_ISLAND,
+  reviewsWidgetHtml,
+} from './main-product/reviews-widget'
 import { mainProductHtml } from './main-product/html'
 import { MAIN_PRODUCT_ISLAND } from './main-product/island'
 import { loadMainProduct } from './main-product/load'
@@ -262,18 +268,40 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
   if (!layout) return skip('not-imported')
 
   const split = await liquidSplit(key, false)
-  const [main, header, footer] = await Promise.all([
+  const [mainDrawn, headerDrawn, footerDrawn] = await Promise.all([
     renderLiquidSections(storeId, themeId, key, content, { ...split, end: Infinity }),
     renderLiquidSections(storeId, themeId, 'header', headerContent, WHOLE_TEMPLATE),
     renderLiquidSections(storeId, themeId, 'footer', footerContent, WHOLE_TEMPLATE),
   ])
-  if (!main || !header || !footer) return skip('not-imported')
-  // One of our widgets drawn into a theme app block's slot (the reviews carousel) is React's.
-  if (
-    [main, header, footer].some((m) =>
-      [...m.values()].some((s) => s.html.includes(APP_BLOCK_SLOT_ATTR)),
-    )
-  ) {
+  if (!mainDrawn || !headerDrawn || !footerDrawn) return skip('not-imported')
+  // Copies: the sections may come from a cache, and the reviews widget is this request's.
+  const [main, header, footer] = [new Map(mainDrawn), new Map(headerDrawn), new Map(footerDrawn)]
+  // The Reviews app's widget in a theme's reviews slot on a product page (Judge.me's block):
+  // written into the first one, in document order, as React's portal fills it.
+  const reviewsWidget =
+    buyBox && !('skip' in buyBox) && buyBox.reviewsWidget
+      ? reviewsWidgetHtml({ ...buyBox.reviewsWidget, storeName: current.name })
+      : null
+  let reviewsFilled = false
+  if (reviewsWidget) {
+    for (const m of [header, main, footer]) {
+      for (const [id, s] of m) {
+        const filled = reviewsFilled ? null : fillReviewsSlot(s.html, reviewsWidget)
+        if (filled !== null) {
+          m.set(id, { ...s, html: filled })
+          reviewsFilled = true
+        }
+      }
+    }
+  }
+  // Any other widget drawn into a theme app block's slot (the reviews carousel, product offers)
+  // is React's, and so is a reviews slot with no widget written into it.
+  const slots = [main, header, footer].flatMap((m) =>
+    [...m.values()].flatMap((s) =>
+      s.html.includes(APP_BLOCK_SLOT_ATTR) ? appBlockSlots(s.html) : [],
+    ),
+  )
+  if (slots.some((slot) => slot !== 'reviews') || (slots.length > 0 && !reviewsFilled)) {
     return skip('app-block')
   }
   // A pre-order note under a theme's own product form (`LiquidPreorderNote`) is React's for now.
@@ -458,6 +486,8 @@ export async function renderPlainPage(storeId: string): Promise<PlainResult> {
     buyBox && !('skip' in buyBox) && buyBox.emi
       ? `${emiDataScript(buyBox.emi)}<script${n}>${EMI_ISLAND}</script>`
       : '',
+    // The reviews widget's script (chips, votes, the write form), when the page has the widget.
+    reviewsFilled ? `<script${n}>${REVIEWS_ISLAND}</script>` : '',
     '</main>',
     footerHtml,
     layout.afterFooter,

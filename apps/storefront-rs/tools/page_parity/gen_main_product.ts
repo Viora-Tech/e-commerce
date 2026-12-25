@@ -35,6 +35,13 @@ import {
   type PlainEmi,
 } from '../../../storefront/src/lib/plain-html/main-product/emi'
 import { mainProductHtml } from '../../../storefront/src/lib/plain-html/main-product/html'
+import {
+  fillReviewsSlot,
+  type PlainReviewsWidget,
+  REVIEWS_CSS,
+  REVIEWS_ISLAND,
+  reviewsWidgetHtml,
+} from '../../../storefront/src/lib/plain-html/main-product/reviews-widget'
 import { MAIN_PRODUCT_ISLAND } from '../../../storefront/src/lib/plain-html/main-product/island'
 import { plainSettings } from '../../../storefront/src/lib/plain-html/main-product/settings'
 import type {
@@ -654,6 +661,73 @@ writeFileSync(
 )
 writeFileSync(join(out, 'main-product-emi.css'), emiCss)
 writeFileSync(join(out, 'main-product-emi-island.js'), EMI_ISLAND)
+
+// The Reviews app's widget in a theme's reviews slot (`reviews_widget.rs` must write the same bytes).
+writeFileSync(join(out, 'main-product-reviews.css'), REVIEWS_CSS)
+writeFileSync(join(out, 'main-product-reviews-island.js'), REVIEWS_ISLAND)
+const rv = (n: number, o: Partial<PlainReviewsWidget['reviews'][number]> = {}) => ({
+  id: `0190aaaa-0000-7000-8000-${String(n).padStart(12, '0')}`,
+  rating: [5, 4, 5, 3, 1, 2, 5, 4][n % 8] as number,
+  title: n % 3 === 0 ? '' : `Review <${n}> & "quotes"`,
+  body: n % 2 ? 'Smooth glide.\nWorth it.' : 'Fast delivery, packed well.',
+  name: ['Asha K.', 'ravi', ' émile D. ', '😀 Fan', 'Ömer T.'][n % 5] as string,
+  verified: n % 2 === 0,
+  helpful: n * 3,
+  reply: n % 4 === 1 ? 'Thanks a lot!\nTeam' : null,
+  whenLabel: ['Today', 'Yesterday', '3 days ago', '2 weeks ago'][n % 4] as string,
+  photos:
+    n % 3 === 1
+      ? [
+          { url: `https://cdn.example.test/r/${n}.jpg`, thumb: `https://cdn.example.test/r/${n}-320.webp` },
+          { url: `https://cdn.example.test/r/${n}b.jpg` },
+        ]
+      : [],
+  ...o,
+})
+const widget = (o: Partial<PlainReviewsWidget> = {}): PlainReviewsWidget => {
+  const reviews = o.reviews ?? Array.from({ length: 9 }, (_, i) => rv(i))
+  const stars = [0, 0, 0, 0, 0]
+  for (const r of reviews) stars[r.rating - 1] = (stars[r.rating - 1] ?? 0) + 1
+  const total = stars.reduce((a, n, i) => a + n * (i + 1), 0)
+  const n = reviews.length
+  return {
+    productId: '0190bbbb-0000-7000-8000-000000000001',
+    productTitle: 'Glass pad <Type S> & "co"',
+    productImage: 'https://cdn.example.test/p/1-160.webp',
+    storeName: 'Waimers & Co',
+    summary: { rating: n ? Math.round((total / n) * 10) / 10 : 0, count: n, stars },
+    reviews,
+    write: 'open',
+    signInUrl: '/account/login?return_to=%2Fproducts%2Fx%23reviews',
+    verifiedOrder: null,
+    knownName: '',
+    emailKnown: false,
+    onlyVerified: false,
+    showPhotos: true,
+    ...o,
+  }
+}
+const reviewCases: [string, PlainReviewsWidget][] = [
+  ['nine reviews, anyone may write', widget()],
+  ['no reviews yet', widget({ reviews: [] })],
+  ['photos hidden by the store', widget({ showPhotos: false })],
+  ['buyers only, signed out', widget({ onlyVerified: true, write: 'signin' })],
+  ['buyers only, signed in without an order', widget({ onlyVerified: true, write: 'not_buyer', knownName: 'Asha' })],
+  ['buyers only, bought it', widget({ onlyVerified: true, verifiedOrder: 1042, knownName: 'Asha "K"', emailKnown: true })],
+  ['six reviews (no Show more)', widget({ reviews: Array.from({ length: 6 }, (_, i) => rv(i)) })],
+  ['no picture, one five-star', widget({ productImage: null, reviews: [rv(0, { rating: 5 })] })],
+  ['one-star only, no title', widget({ reviews: [rv(3, { rating: 1, title: '' })] })],
+]
+const slot =
+  '<div class="x"><div class="commerce-app-block commerce-app-block--reviews" data-commerce-app-block="reviews"><h2 class="commerce-app-block__heading h4">Customer reviews</h2></div></div>'
+writeFileSync(
+  join(out, 'main-product-reviews-cases.json'),
+  `${JSON.stringify(
+    reviewCases.map(([name, w]) => ({ name, widget: w, html: reviewsWidgetHtml(w), filled: fillReviewsSlot(slot, 'W') })),
+    null,
+    1,
+  )}\n`,
+)
 
 // The EMI widget's cards for each provider mix and price (`emi.rs` must write the same bytes).
 const emiD = (o: Partial<PlainEmi['d']> = {}): PlainEmi['d'] => ({

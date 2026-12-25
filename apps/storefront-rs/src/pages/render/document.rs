@@ -604,6 +604,8 @@ impl Document<'_> {
                 Some(data) => format!("{data}<script{n}>{}</script>", super::main_product::seo::EMI_ISLAND),
                 None => String::new(),
             },
+            // The reviews widget's script, when the page has the widget (`REVIEWS_ISLAND`).
+            if self.product.as_ref().is_some_and(|p| p.reviews) { format!("<script{n}>{}</script>", super::main_product::reviews_widget::ISLAND) } else { String::new() },
             "</main>".into(),
             self.footer.clone(),
             l.after_footer.clone(),

@@ -398,6 +398,41 @@ REVIEW_CASES = [
      emi_sql(EMI_LINE) + BREAK_CASES[0][2] + product_reviews_sql("wlmouse-chunhua-gaming-mouse-pad") + bare_template_sql("wlmouse-chunhua-gaming-mouse-pad")),
 ]
 
+# The widget in Waimers' own product template (its Judge.me tab leaves the reviews slot): more
+# reviews than one page, a store reply and photos (tagged media rows, removed by the restore).
+def review_extras_sql(handle):
+    v = VIDEO_ID
+    return f"""
+insert into review (id, store_id, product_id, rating, title, body, reviewer_name, status, verified_buyer, helpful_count, source, external_id, created_at, reply)
+select gen_random_uuid(), '{STORE}', p.id, v.rating, v.title, v.body, v.name, 'published', v.verified, v.helpful, 'judgeme', '{TAG}-x' || v.n, v.at::timestamptz, v.reply
+from (select id from product where handle = '{handle}') p,
+  (values (1, 4, 'Second pad', E'Bought two.\nBoth great.', ' émile D. ', true, 7, '2026-12-20T08:00:00Z', E'Thank you!\nTeam'),
+          (2, 5, 'Photos', 'See the pics', 'Pooja S.', true, 6, '2026-12-01T08:00:00Z', null),
+          (3, 3, '', 'Average', 'Tom', false, 5, '2025-11-01T08:00:00Z', null))
+  as v(n, rating, title, body, name, verified, helpful, at, reply);
+insert into media (id, store_id, url, alt, content_type, status, name, width, height, variants)
+values ('{v}9a', '{STORE}', 'https://cdn.example.test/r/a.jpg', null, 'image/jpeg', 'ready', 'a.jpg', 1600, 1200,
+        '{{"320": {{"avif": "https://cdn.example.test/r/a-320.avif", "webp": "https://cdn.example.test/r/a-320.webp"}}, "640": {{"avif": "https://cdn.example.test/r/a-640.avif", "webp": "https://cdn.example.test/r/a-640.webp"}}}}'::jsonb),
+       ('{v}9b', '{STORE}', 'https://cdn.example.test/r/b.jpg', null, 'image/jpeg', 'ready', 'b.jpg', null, null, null),
+       ('{v}9c', '{STORE}', 'https://cdn.example.test/r/c.jpg', null, 'image/jpeg', 'processing', 'c.jpg', null, null, null);
+insert into review_media (id, store_id, review_id, media_id, position)
+select gen_random_uuid(), '{STORE}', r.id, m.id, m.pos
+from review r, (values ('{v}9a'::uuid, 1), ('{v}9b'::uuid, 0), ('{v}9c'::uuid, 2)) as m(id, pos)
+where r.external_id = '{TAG}-x2';
+"""
+
+
+REVIEW_CASES += [
+    ("reviews widget: nine reviews, reply, photos", "superglide-glass-mousepad-v2", None,
+     product_reviews_sql("superglide-glass-mousepad-v2", {"whoCanReview": "anyone"}) + review_extras_sql("superglide-glass-mousepad-v2")),
+    ("reviews widget: buyers only, signed out", "superglide-glass-mousepad-v2", None,
+     product_reviews_sql("superglide-glass-mousepad-v2", {"whoCanReview": "verified", "storefront": {"sort": "highest"}}) + review_extras_sql("superglide-glass-mousepad-v2")),
+    ("reviews widget: photos off, lowest first", "superglide-glass-mousepad-v2", None,
+     product_reviews_sql("superglide-glass-mousepad-v2", {"whoCanReview": "anyone", "storefront": {"sort": "lowest", "showPhotos": False}}) + review_extras_sql("superglide-glass-mousepad-v2")),
+    ("reviews widget + breaks", "wlmouse-chunhua-gaming-mouse-pad", None,
+     product_reviews_sql("wlmouse-chunhua-gaming-mouse-pad") + BREAK_CASES[0][2]),
+]
+
 
 def visit_rows():
     return {t: sql(f"select coalesce(json_agg(t order by id), '[]') from {t} t")[0] for t in VISIT_TABLES}

@@ -839,15 +839,57 @@ async fn render_in(
         };
         sheets + &main_product::html::main_product_html(&b.input, &slots)
     });
-    let main = render_group(&page, &fill, &groups[0], &nonce, cookie_label, box_html.as_deref()).await;
-    let header_html = render_group(&page, &fill, &groups[1], &nonce, cookie_label, None).await;
-    let footer_html = render_group(&page, &fill, &groups[2], &nonce, cookie_label, None).await;
-    let product_seo = match &buy_box {
+    let mut main = render_group(&page, &fill, &groups[0], &nonce, cookie_label, box_html.as_deref()).await;
+    let mut header_html = render_group(&page, &fill, &groups[1], &nonce, cookie_label, None).await;
+    let mut footer_html = render_group(&page, &fill, &groups[2], &nonce, cookie_label, None).await;
+    let mut product_seo = match &buy_box {
         Some(b) => Some(main_product::seo::product_seo(tx, req.store, req.origin, &store.name, b).await?),
         None => None,
     };
+    // The Reviews app's widget in a theme's reviews slot on a product page (Judge.me's block),
+    // written into the first one in document order (`reviewsWidgetHtml` / `fillReviewsSlot`).
+    let slot_attr = crate::liquid::theme::app_blocks::APP_BLOCK_SLOT_ATTR;
+    let has_slot = |list: &[Placed]| list.iter().any(|s| s.html.contains(slot_attr));
+    let mut reviews_filled = false;
+    if let Some(b) = buy_box.as_ref().filter(|_| store.apps.iter().any(|a| a == main_product::reviews::APP_ID)) {
+        if has_slot(&main) || has_slot(&header_html) || has_slot(&footer_html) {
+            // A review request link makes the shopper a verified buyer: Next's (React) page.
+            if listing_query(req.query).iter().any(|(k, _)| k == "review") {
+                skip!("main-product:reviews-link");
+            }
+            let facts = main_product::reviews_widget::ProductFacts {
+                id: b.product_id,
+                handle: &b.input.product.handle,
+                title: &b.input.product.title,
+                images: &b.input.product.images,
+            };
+            let me = shopper.as_ref().map(|s| main_product::reviews_widget::Shopper { id: s.id, email: s.email.as_deref(), name: s.name.as_deref() });
+            match main_product::reviews_widget::load(tx, &facts, &store.name, me.as_ref()).await? {
+                Ok(w) => {
+                    let widget = main_product::reviews_widget::html(&w);
+                    'fill: for list in [&mut header_html, &mut main, &mut footer_html] {
+                        for s in list.iter_mut() {
+                            if let Some(filled) = main_product::reviews_widget::fill_slot(&s.html, &widget) {
+                                s.html = filled;
+                                reviews_filled = true;
+                                break 'fill;
+                            }
+                        }
+                    }
+                }
+                Err(why) => skip!(why),
+            }
+        }
+    }
+    if let Some(seo) = product_seo.as_mut() {
+        seo.reviews = reviews_filled;
+    }
     let parts = [&main, &header_html, &footer_html];
-    if parts.iter().any(|p| p.iter().any(|s| s.html.contains(crate::liquid::theme::app_blocks::APP_BLOCK_SLOT_ATTR))) {
+    let slots: Vec<String> = parts
+        .iter()
+        .flat_map(|p| p.iter().filter(|s| s.html.contains(slot_attr)).flat_map(|s| main_product::reviews_widget::app_block_slots(&s.html)))
+        .collect();
+    if slots.iter().any(|s| s != "reviews") || (!slots.is_empty() && !reviews_filled) {
         skip!("app-block");
     }
     // A pre-order note under a theme's own product form (`LiquidPreorderNote`) is Next's for now.
