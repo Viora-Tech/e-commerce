@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=settings8 (kit 15 round 7), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=settings8 (kit 15 round 7), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -1824,6 +1824,50 @@ if (want('apps3')) {
   await write('affiliates.programs.archive: into an archived one', 'affiliates.programs.archive', { id: ar('PD'), moveTo: ar('P2') })
   await write('affiliates.programs.archive: unknown', 'affiliates.programs.archive', { id: NOPE2, moveTo: ar('PD') })
   await write('affiliates.programs.archive: with affiliates (coupons)', 'affiliates.programs.archive', { id: ar('P3'), moveTo: ar('PD') }, 'fallback')
+}
+
+// ---- apps group 4 (unswept): Quantity breaks deals saved, paused, copied, A/B tested ----
+// Fixtures (keys start with `as`): a live deal on P1, a paused deal on P2, a deal on all products
+// (ended dates, so it never overlaps) with a running test.
+if (want('apps4')) {
+  const as = (k: string) => fid(`as${k}`)
+  const tiers = [{ quantity: 1, method: 'percent', value: 0 }, { quantity: 2, method: 'percent', value: 1000 }]
+  const texts = [{ quantity: 1, name: 'One', label: '', badge: '' }, { quantity: 2, name: 'Two', label: 'Save {saved}', badge: 'Popular' }]
+  const test = { id: as('T1'), status: 'running', startedAt: past.toISOString(), endedAt: null, metric: 'revenue', b: { kind: 'deal', tiers: [{ quantity: 1, method: 'percent', value: 0 }, { quantity: 3, method: 'percent', value: 1500 }], gift: false, addon: false }, kept: null }
+  await both(async (sql) => {
+    await sql`update store set apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}',
+      (select coalesce(jsonb_agg(distinct x), '[]'::jsonb) from jsonb_array_elements_text(coalesce(apps->'installed', '[]'::jsonb) || '["quantity-breaks"]'::jsonb) x))
+      where id = ${storeId}`
+    await sql`update discount set status = 'disabled' where managed_by = 'quantity-breaks'`
+    await sql`insert into discount (id, store_id, title, type, kind, method, value, applies_to, applies_to_ids, tiers, tier_count_mode, combines_with, status, managed_by, starts_at, ends_at, created_at, updated_at) values
+      (${as('DA')}, ${storeId}, 'Buy more P1', 'products', 'automatic', 'percent', 0, 'products', ${sql.json([P1] as never)}, ${sql.json(tiers as never)}, 'per_product', ${sql.json({ products: true, order: true, shipping: true } as never)}, 'active', 'quantity-breaks', null, null, ${past}, ${past}),
+      (${as('DB')}, ${storeId}, 'Buy more P2', 'products', 'automatic', 'percent', 0, 'products', ${sql.json([P2] as never)}, ${sql.json(tiers as never)}, 'together', ${sql.json({ products: true, order: true, shipping: true } as never)}, 'disabled', 'quantity-breaks', null, null, ${past}, ${past}),
+      (${as('DT')}, ${storeId}, 'Everything', 'products', 'automatic', 'percent', 0, 'all', ${sql.json([] as never)}, ${sql.json(tiers as never)}, 'per_product', ${sql.json({ products: true, order: true, shipping: true } as never)}, 'active', 'quantity-breaks', ${new Date(runStart - 9 * 86_400_000)}, ${new Date(runStart - 8 * 86_400_000)}, ${past}, ${past})`
+    await sql`insert into quantity_break_deal (id, store_id, discount_id, name, tier_texts, default_quantity, ab_test, created_at, updated_at) values
+      (${as('QA')}, ${storeId}, ${as('DA')}, 'P1 deal', ${sql.json(texts as never)}, 2, null, ${past}, ${past}),
+      (${as('QB')}, ${storeId}, ${as('DB')}, 'P2 deal', ${sql.json(texts as never)}, 1, null, ${past}, ${past}),
+      (${as('QT')}, ${storeId}, ${as('DT')}, 'Shop deal', ${sql.json(texts as never)}, 2, ${sql.json(test as never)}, ${past}, ${past})`
+  })
+  await fresh()
+  const deal = (over: Record<string, unknown>) => ({ name: 'New deal', title: 'Buy 2, save', appliesTo: 'products', appliesToIds: [P2], tiers: [{ quantity: 1, method: 'percent', value: 0, name: ' One ' }, { quantity: 2, method: 'percent', value: 1200, badge: 'Best' }], defaultQuantity: 2, ...over })
+  await write('quantityBreaks.save: new', 'quantityBreaks.save', { deal: deal({}) })
+  await write('quantityBreaks.save: new, overlaps the P1 deal', 'quantityBreaks.save', { deal: deal({ appliesToIds: [P1, P1] }) })
+  await write('quantityBreaks.save: new, paused on P1', 'quantityBreaks.save', { deal: deal({ appliesToIds: [P1], status: 'disabled', together: true }) })
+  await write('quantityBreaks.save: edit', 'quantityBreaks.save', { id: as('QA'), deal: deal({ name: 'P1 deal v2', appliesToIds: [P1], startsAt: past.toISOString() }) })
+  await write('quantityBreaks.save: unknown', 'quantityBreaks.save', { id: NOPE2, deal: deal({ status: 'disabled' }) })
+  await write('quantityBreaks.save: two tiers for 2 (refine)', 'quantityBreaks.save', { deal: deal({ tiers: [{ quantity: 2, method: 'percent', value: 100 }, { quantity: 2, method: 'fixed', value: 100 }] }) }, 'fallback')
+  await write('quantityBreaks.save: 200% (refine)', 'quantityBreaks.save', { deal: deal({ tiers: [{ quantity: 2, method: 'percent', value: 20000 }] }) }, 'fallback')
+  await write('quantityBreaks.setLive: P2 deal overlaps the new one', 'quantityBreaks.setLive', { id: as('QB'), live: true })
+  await write('quantityBreaks.setLive: pause', 'quantityBreaks.setLive', { id: as('QA'), live: false })
+  await write('quantityBreaks.setLive: unknown', 'quantityBreaks.setLive', { id: NOPE2, live: true })
+  await write('quantityBreaks.duplicate', 'quantityBreaks.duplicate', { id: as('QA') })
+  await write('quantityBreaks.duplicate: unknown', 'quantityBreaks.duplicate', { id: NOPE2 })
+  await write('quantityBreaks.startTest: no deal as B', 'quantityBreaks.startTest', { id: as('QA'), test: { b: { kind: 'none' } } })
+  await write('quantityBreaks.startTest: already running', 'quantityBreaks.startTest', { id: as('QA'), test: { b: { kind: 'none' } } })
+  await write('quantityBreaks.startTest: 200% (refine)', 'quantityBreaks.startTest', { id: as('QB'), test: { b: { kind: 'deal', tiers: [{ quantity: 2, method: 'percent', value: 20000 }], gift: false, addon: false } } }, 'fallback')
+  await write('quantityBreaks.endTest: keep B (no deal)', 'quantityBreaks.endTest', { id: as('QA'), keep: 'b' })
+  await write('quantityBreaks.endTest: keep B (other tiers)', 'quantityBreaks.endTest', { id: as('QT'), keep: 'b' })
+  await write('quantityBreaks.endTest: none running', 'quantityBreaks.endTest', { id: as('QB'), keep: 'a' })
 }
 
 if (want('catalog8')) {

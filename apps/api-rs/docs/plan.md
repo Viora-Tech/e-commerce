@@ -795,6 +795,16 @@ Stock edits on bundles and their parts (`inventory.edit`, `inventory.bulkEdit`,
 `products.bulkEdit` stock cells) now go through `adjust_stock_routed` (`kit_writes_orders4.rs`)
 from `kit_writes_c::adjust_stock` / `set_stock`. Unswept when committed.
 
+## Writes, apps group 4 (unswept): Quantity breaks deals (25 Dec)
+
+`src/procs/kit_writes_apps4.rs`, compiled (`cargo check`) but not built or swept yet; not in
+`ported.ts`. Ports `quantityBreaks.save`, `setLive`, `duplicate`, `startTest`, `endTest`: the deal
+row and its automatic product discount (`dealDiscountRow`, `tierTexts`, `dealTiers`), the overlap
+refusal (`findDealConflict`, CONFLICT with `data.conflict`), the A/B test JSON. `in_qb_save` /
+`in_qb_start_test` are the schemas without refines (scratch module); Rust checks the refines and
+hands back. Sweep section `apps4`. The rest of the apps area stays on TS (coupons, money, sends,
+outside calls, reward codes; see `docs/handoff/changes/2026-12-25-api-rs-writes-apps4.md`).
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up

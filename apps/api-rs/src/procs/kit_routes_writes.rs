@@ -325,6 +325,12 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("cartUpsell.createTest", write("discounts.write")),
     ("cartUpsell.activateCart", write("discounts.write")),
     ("affiliates.programs.archive", write("marketing.write")),
+    // apps group 4 (kit_writes_apps4, unswept)
+    ("quantityBreaks.save", write("discounts.write")),
+    ("quantityBreaks.setLive", write("discounts.write")),
+    ("quantityBreaks.duplicate", write("discounts.write")),
+    ("quantityBreaks.startTest", write("discounts.write")),
+    ("quantityBreaks.endTest", write("discounts.write")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
@@ -624,6 +630,11 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "cartUpsell.createTest" => super::kit_writes_apps3::cu_create_test(ctx, i).await,
         "cartUpsell.activateCart" => super::kit_writes_apps3::cu_activate_cart(ctx, i).await,
         "affiliates.programs.archive" => super::kit_writes_apps3::aff_program_archive(ctx, i).await,
+        "quantityBreaks.save" => super::kit_writes_apps4::qb_save(ctx, i).await,
+        "quantityBreaks.setLive" => super::kit_writes_apps4::qb_set_live(ctx, i).await,
+        "quantityBreaks.duplicate" => super::kit_writes_apps4::qb_duplicate(ctx, i).await,
+        "quantityBreaks.startTest" => super::kit_writes_apps4::qb_start_test(ctx, i).await,
+        "quantityBreaks.endTest" => super::kit_writes_apps4::qb_end_test(ctx, i).await,
         _ => return None,
     })
 }
