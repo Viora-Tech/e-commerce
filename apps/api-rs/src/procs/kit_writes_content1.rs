@@ -199,6 +199,8 @@ pub async fn media_set_poster(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 // ---- Rollouts ---------------------------------------------------------------------------------
 
+type At = chrono::DateTime<chrono::Utc>;
+
 /// `rolloutErrors`: RolloutError codes as oRPC errors, keeping the words.
 fn rollout_err(code: &str, msg: &str) -> Out {
     match code {
@@ -219,8 +221,9 @@ fn state(msg: &str) -> Out {
 struct RolloutRow {
     kind: String,
     status: String,
-    ends_at: Option<chrono::DateTime<chrono::Utc>>,
+    ends_at: Option<At>,
     audience: Option<Value>,
+    started_at: Option<At>,
 }
 
 impl RolloutRow {
@@ -232,13 +235,13 @@ impl RolloutRow {
 /// `mustGet`; `lock` holds the row (`for update`).
 async fn must_get(ctx: &Ctx<'_>, id: &Uuid, lock: bool) -> R<RolloutRow> {
     let q = if lock {
-        r#"select "kind", "status", "ends_at", "audience" from "rollout" where "rollout"."id" = $1 for update"#
+        r#"select "kind", "status", "ends_at", "audience", "started_at" from "rollout" where "rollout"."id" = $1 for update"#
     } else {
-        r#"select "kind", "status", "ends_at", "audience" from "rollout" where "rollout"."id" = $1"#
+        r#"select "kind", "status", "ends_at", "audience", "started_at" from "rollout" where "rollout"."id" = $1"#
     };
     let row = query_opt_c(ctx, q, &[id]).await?;
     let Some(r) = row else { return Err(rollout_err("ROLLOUT_NOT_FOUND", "Rollout not found")) };
-    Ok(RolloutRow { kind: r.get(0), status: r.get(1), ends_at: r.get(2), audience: r.get(3) })
+    Ok(RolloutRow { kind: r.get(0), status: r.get(1), ends_at: r.get(2), audience: r.get(3), started_at: r.get(4) })
 }
 
 fn changes_of(p: &Value) -> Vec<Value> {
@@ -249,7 +252,16 @@ fn kind_of(c: &Value) -> &str {
     c.get("kind").and_then(Value::as_str).unwrap_or("")
 }
 
-/// `validate` for a rollout with no start (dates hand back before this).
+/// A date the zod program read (`z.coerce.date()`, kept as ISO text); None when null.
+fn date_at(p: &Value, k: &str) -> R<Option<At>> {
+    match p.get(k) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(s)) => chrono::DateTime::parse_from_rfc3339(s).map(|d| Some(d.with_timezone(&chrono::Utc))).map_err(|_| back(format!("rollout {k}"))),
+        Some(_) => Err(back(format!("rollout {k}"))),
+    }
+}
+
+/// `validate`.
 fn validate(p: &Value) -> R<()> {
     let changes = changes_of(p);
     let count = |k: &str| changes.iter().filter(|c| kind_of(c) == k).count();
@@ -272,6 +284,17 @@ fn validate(p: &Value) -> R<()> {
             "An A/B test can split theme changes only. Remove the checkout, discount and catalog changes, or turn the test off.",
         ));
     }
+    let (starts, ends) = (date_at(p, "startsAt")?, date_at(p, "endsAt")?);
+    if s_at(p, "kind") == Some("event") {
+        if starts.is_some() && ends.is_none() {
+            return Err(invalid("An event needs an end date"));
+        }
+        if let (Some(s), Some(e)) = (starts, ends) {
+            if e <= s {
+                return Err(invalid("The end must be after the start"));
+            }
+        }
+    }
     Ok(())
 }
 
@@ -285,59 +308,88 @@ fn dedup_count(xs: &[&str]) -> usize {
     seen.len()
 }
 
-/// A saved rollout TS would write with a start (z.coerce.date) or a catalog change (its price
-/// rules read the catalog's market) is handed back; the zod program already hands a set date back.
+/// A catalog change (its price rules read the catalog's market) is handed back.
 fn port_limits(p: &Value) -> R<()> {
-    if !p.get("startsAt").is_none_or(Value::is_null) || !p.get("endsAt").is_none_or(Value::is_null) {
-        return Err(back("rollout dates (z.coerce.date)"));
-    }
     if changes_of(p).iter().any(|c| kind_of(c) == "catalog") {
         return Err(back("rollout catalog change (catalog price rules)"));
     }
     Ok(())
 }
 
-/// `refuseBlocking(rolloutConflicts(...))` for a rollout with no start: only a discount another
-/// unended rollout holds can block (no window, so themes, branding and catalogs never overlap);
-/// a discount that does not exist is refused first.
+/// JS `new Date(8.64e15)`, the end of an open window.
+const FOREVER_MS: i64 = 8_640_000_000_000_000;
+
+/// `windowOf`: when a rollout holds its change, in ms; None without a start.
+fn window_of(kind: &str, starts: Option<At>, ends: Option<At>, ab: bool) -> Option<(i64, i64)> {
+    let s = starts?.timestamp_millis();
+    let end = if kind == "event" || ab {
+        (if kind == "event" { ends } else { None }).map(|e| e.timestamp_millis()).unwrap_or(FOREVER_MS)
+    } else {
+        s
+    };
+    Some((s, end))
+}
+
+fn overlaps(a: Option<(i64, i64)>, b: Option<(i64, i64)>) -> bool {
+    matches!((a, b), (Some(a), Some(b)) if a.0 <= b.1 && b.0 <= a.1)
+}
+
+/// `refuseBlocking(rolloutConflicts(...))`: a discount another unended rollout holds, or a theme /
+/// checkout change overlapping another's; a discount that does not exist is refused first.
 async fn refuse_blocking(ctx: &Ctx<'_>, p: &Value, self_id: Option<Uuid>) -> R<()> {
     let changes = changes_of(p);
-    let mine: Vec<String> = changes.iter().filter(|c| kind_of(c) == "discount").filter_map(|c| s_at(c, "discountId").map(str::to_string)).collect();
+    let mine_ids: Vec<String> = changes.iter().filter(|c| kind_of(c) == "discount").filter_map(|c| s_at(c, "discountId").map(str::to_string)).collect();
+    if mine_ids.iter().any(|m| m.chars().any(|c| c.is_ascii_uppercase())) {
+        return Err(back("rollout discount id in upper case (TS compares raw text)"));
+    }
+    let mine = window_of(s_at(p, "kind").unwrap_or("launch"), date_at(p, "startsAt")?, date_at(p, "endsAt")?, truthy_json(p.get("audience")));
     let others = query_c(
         ctx,
-        r#"select r."id", r."name", c."target_id"::text from "rollout" r join "rollout_change" c on c."rollout_id" = r."id" and c."kind" = 'discount'
-           where r."status" in ('draft', 'scheduled', 'active', 'paused') and ($1::uuid is null or r."id" <> $1)"#,
+        r#"select "id", "name", "kind", "starts_at", "ends_at", "audience" from "rollout" where "rollout"."status" in ('draft', 'scheduled', 'active', 'paused') and ($1::uuid is null or "rollout"."id" <> $1)"#,
         &[&self_id],
     )
     .await?;
-    let mut blocks: Vec<String> = Vec::new();
+    let ids: Vec<Uuid> = others.iter().map(|o| o.get(0)).collect();
+    let theirs = query_c(ctx, r#"select "rollout_id", "kind", "target_id"::text from "rollout_change" where "rollout_change"."rollout_id" = any($1)"#, &[&ids]).await?;
+    // (rollout, message) in TS's order within one rollout.
+    let mut blocks: Vec<(Uuid, String)> = Vec::new();
     for o in &others {
-        let target: Option<String> = o.get(2);
-        if target.as_ref().is_some_and(|t| mine.iter().any(|m| m.eq_ignore_ascii_case(t))) {
-            let name: String = o.get(1);
-            let msg = format!("A discount here is already in \u{201c}{name}\u{201d}.");
-            if !blocks.contains(&msg) {
-                blocks.push(msg);
+        let oid: Uuid = o.get(0);
+        let name: String = o.get(1);
+        let okind: String = o.get(2);
+        let audience: Option<Value> = o.get(5);
+        let win = window_of(&okind, o.get(3), o.get(4), truthy_json(audience.as_ref()));
+        let has = |k: &str, t: Option<&str>| {
+            theirs.iter().any(|x| x.get::<_, Uuid>(0) == oid && x.get::<_, String>(1) == k && t.map_or(true, |t| x.get::<_, Option<String>>(2).as_deref() == Some(t)))
+        };
+        for c in &changes {
+            let msg = match kind_of(c) {
+                "discount" if has("discount", s_at(c, "discountId")) => Some(format!("A discount here is already in \u{201c}{name}\u{201d}.")),
+                "theme" if has("theme", None) && overlaps(mine, win) => Some(format!("\u{201c}{name}\u{201d} changes the theme at the same time.")),
+                "checkout_branding" if has("checkout_branding", None) && overlaps(mine, win) => Some(format!("\u{201c}{name}\u{201d} changes the checkout at the same time.")),
+                _ => None,
+            };
+            if let Some(m) = msg {
+                if !blocks.iter().any(|(r, x)| *r == oid && *x == m) {
+                    blocks.push((oid, m));
+                }
             }
         }
     }
-    if mine.iter().any(|m| m.chars().any(|c| c.is_ascii_uppercase())) {
-        return Err(back("rollout discount id in upper case (TS compares raw text)"));
-    }
-    if !mine.is_empty() {
-        let ids: Vec<Uuid> = mine.iter().filter_map(|m| m.parse().ok()).collect();
+    if !mine_ids.is_empty() {
+        let ids: Vec<Uuid> = mine_ids.iter().filter_map(|m| m.parse().ok()).collect();
         let found = query_c(ctx, r#"select "id" from "discount" where "discount"."id" = any($1)"#, &[&ids]).await?;
-        let unique = dedup_count(&mine.iter().map(String::as_str).collect::<Vec<_>>());
+        let unique = dedup_count(&mine_ids.iter().map(String::as_str).collect::<Vec<_>>());
         if found.len() != unique {
             return Err(invalid("A discount in this rollout does not exist"));
         }
     }
-    match blocks.len() {
-        0 => Ok(()),
-        // Which clash TS names first follows the unordered rollout scan.
-        1 => Err(rollout_err("ROLLOUT_CONFLICT", &blocks[0])),
-        _ => Err(back("several rollouts clash (TS names whichever it scans first)")),
+    let Some((first, msg)) = blocks.first() else { return Ok(()) };
+    if blocks.iter().any(|(r, _)| r != first) {
+        // Which rollout TS names first follows its unordered scan.
+        return Err(back("several rollouts clash (TS names whichever it scans first)"));
     }
+    Err(rollout_err("ROLLOUT_CONFLICT", msg))
 }
 
 /// `writeChanges`: the rollout's changes replaced, ids ascending in the listed order.
@@ -367,23 +419,31 @@ async fn rollout_view(ctx: &Ctx<'_>, id: &Uuid) -> R<V> {
     super::kit_batch3::rollout_get(ctx, id_in(id)).await
 }
 
-/// `rollouts.create` (`createRollout`): a draft (no start), its changes, the view back.
+/// `statusFor` and the stored end (events only).
+fn plan_of(p: &Value) -> R<(&'static str, Option<At>, Option<At>)> {
+    let starts = date_at(p, "startsAt")?;
+    let ends = if s_at(p, "kind") == Some("event") { date_at(p, "endsAt")? } else { None };
+    let status = if starts.is_some() && !changes_of(p).is_empty() { "scheduled" } else { "draft" };
+    Ok((status, starts, ends))
+}
+
+/// `rollouts.create` (`createRollout`): draft or scheduled, its changes, the view back.
 pub async fn rollouts_create(ctx: &Ctx<'_>, i: In) -> R<V> {
     let p = parse_in(zprog!("in_rollouts_create"), &i)?;
     port_limits(&p)?;
     validate(&p)?;
     refuse_blocking(ctx, &p, None).await?;
+    let (status, starts, ends) = plan_of(&p)?;
     let audience: Option<Value> = p.get("audience").filter(|v| !v.is_null()).cloned();
     let email = (!ctx.session.email.is_empty()).then(|| ctx.session.email.clone());
-    // rust-api-ok: NEW_ID_SQL is a fixed fragment
     let row = query_one_c(
         ctx,
         &format!(
             // rust-api-ok: NEW_ID_SQL and the column list are fixed fragments; values are parameters
             r#"insert into "rollout" ("id", "store_id", "name", "kind", "status", "starts_at", "ends_at", "end_action", "notes", "audience", "created_by")
-               values ({NEW_ID_SQL}, $1, $2, $3, 'draft', null, null, $4, $5, $6, $7) returning "id""#
+               values ({NEW_ID_SQL}, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning "id""#
         ),
-        &[&ctx.scope.member.store_id, &s_at(&p, "name"), &s_at(&p, "kind"), &s_at(&p, "endAction"), &s_at(&p, "notes"), &audience, &email],
+        &[&ctx.scope.member.store_id, &s_at(&p, "name"), &s_at(&p, "kind"), &status, &starts, &ends, &s_at(&p, "endAction"), &s_at(&p, "notes"), &audience, &email],
     )
     .await?;
     let id: Uuid = row.get(0);
@@ -393,8 +453,8 @@ pub async fn rollouts_create(ctx: &Ctx<'_>, i: In) -> R<V> {
     Ok(out)
 }
 
-/// `rollouts.update` (`updateRollout`): a draft or scheduled rollout saved again as a draft (no
-/// start); a running one keeps everything but its name, end, notes and the test's target.
+/// `rollouts.update` (`updateRollout`): a draft or scheduled rollout saved again; a running one
+/// keeps everything but its name, end, notes and the test's target.
 pub async fn rollouts_update(ctx: &Ctx<'_>, i: In) -> R<V> {
     let p = parse_in(zprog!("in_rollouts_update"), &i)?;
     let id = uuid_at(&p, "id")?;
@@ -402,6 +462,12 @@ pub async fn rollouts_update(ctx: &Ctx<'_>, i: In) -> R<V> {
     let r = must_get(ctx, &id, false).await?;
     validate(&p)?;
     if r.status == "active" || r.status == "paused" {
+        let ends = date_at(&p, "endsAt")?;
+        if let (Some(e), Some(s)) = (ends, r.started_at) {
+            if e <= s {
+                return Err(invalid("The end must be after the start"));
+            }
+        }
         let audience = match (r.audience.clone().filter(|a| truthy_json(Some(a))), p.get("audience").filter(|a| truthy_json(Some(a)))) {
             (Some(Value::Object(mut a)), Some(pa)) => {
                 a.insert("target".into(), pa.get("target").cloned().unwrap_or(Value::Null));
@@ -412,8 +478,8 @@ pub async fn rollouts_update(ctx: &Ctx<'_>, i: In) -> R<V> {
         };
         exec_c(
             ctx,
-            r#"update "rollout" set "name" = $1, "ends_at" = null, "end_action" = $2, "notes" = $3, "audience" = $4 where "rollout"."id" = $5"#,
-            &[&s_at(&p, "name"), &s_at(&p, "endAction"), &s_at(&p, "notes"), &audience, &id],
+            r#"update "rollout" set "name" = $1, "ends_at" = $2, "end_action" = $3, "notes" = $4, "audience" = $5 where "rollout"."id" = $6"#,
+            &[&s_at(&p, "name"), &ends, &s_at(&p, "endAction"), &s_at(&p, "notes"), &audience, &id],
         )
         .await?;
     } else {
@@ -421,11 +487,12 @@ pub async fn rollouts_update(ctx: &Ctx<'_>, i: In) -> R<V> {
             return Err(state("An ended rollout cannot change"));
         }
         refuse_blocking(ctx, &p, Some(id)).await?;
+        let (status, starts, ends) = plan_of(&p)?;
         let audience: Option<Value> = p.get("audience").filter(|v| !v.is_null()).cloned();
         exec_c(
             ctx,
-            r#"update "rollout" set "name" = $1, "kind" = $2, "status" = 'draft', "starts_at" = null, "ends_at" = null, "end_action" = $3, "notes" = $4, "audience" = $5, "error" = null where "rollout"."id" = $6"#,
-            &[&s_at(&p, "name"), &s_at(&p, "kind"), &s_at(&p, "endAction"), &s_at(&p, "notes"), &audience, &id],
+            r#"update "rollout" set "name" = $1, "kind" = $2, "status" = $3, "starts_at" = $4, "ends_at" = $5, "end_action" = $6, "notes" = $7, "audience" = $8, "error" = null where "rollout"."id" = $9"#,
+            &[&s_at(&p, "name"), &s_at(&p, "kind"), &status, &starts, &ends, &s_at(&p, "endAction"), &s_at(&p, "notes"), &audience, &id],
         )
         .await?;
         write_changes(ctx, &id, &p).await?;
@@ -446,6 +513,20 @@ pub async fn rollouts_archive(ctx: &Ctx<'_>, i: In) -> R<V> {
     exec_c(ctx, r#"update "rollout" set "status" = 'archived' where "rollout"."id" = $1"#, &[&id]).await?;
     let out = rollout_view(ctx, &id).await?;
     record_change(ctx, "rollouts.archive", &i, &out).await;
+    Ok(out)
+}
+
+/// `rollouts.delete` (`deleteRollout`): not while running; its changes go with it (cascade).
+pub async fn rollouts_delete(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let p = parse_in(zprog!("in_rollouts_id"), &i)?;
+    let id = uuid_at(&p, "id")?;
+    let r = must_get(ctx, &id, false).await?;
+    if r.status == "active" {
+        return Err(state("End the rollout before deleting it"));
+    }
+    exec_c(ctx, r#"delete from "rollout" where "rollout"."id" = $1"#, &[&id]).await?;
+    let out = V::obj().set("ok", true).build();
+    record_change(ctx, "rollouts.delete", &i, &out).await;
     Ok(out)
 }
 

@@ -577,6 +577,18 @@ coordinator's full sweep with this code had 2 misses, both harness inputs (a 12-
 birthday Zod refuses; a question the TS replay had already published), fixed; the `apps`
 section has not been re-run since (build lock held).
 
+## Writes, content round 2: rollout dates and plain deletes (25 Dec)
+
+`kit_writes_content2.rs` plus dates in `kit_writes_content1.rs`; parity section `content2`.
+Rollouts read `startsAt`/`endsAt` through the zparse `date` node (ISO text or ms; other text hands
+back). `statusFor`, `validate`'s event end rules, `windowOf`/`overlaps` for theme and checkout
+clashes, and the active rollout's end check follow `core/rollouts/service.ts`. Deletes:
+`rollouts.delete`, `blog.delete`/`deleteBlog`, `redirects.delete`, `metaobjects.deleteEntries`/
+`deleteDefinition`/`deleteMetafieldDefinition`, `media.deleteFolder`, `automations.delete`,
+`marketing.campaigns.delete`, `marketing.emailTemplates.delete`, `themes.delete`. Still on TS:
+`notifications.saveBranding`/`resetBranding` (the answer reads `themeEmailBrand`), theme writes
+that answer with the library card (signed preview tokens), `media.delete` (storage).
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up

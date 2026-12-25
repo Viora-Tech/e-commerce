@@ -1394,7 +1394,7 @@ if (want('content')) {
       (${k('MD')}, ${storeId}, 'https://cdn.example.com/parity/terms.pdf', 'application/pdf', 'ready', ${past})`
     await sql`insert into media_folder (id, store_id, name, created_at) values (${k('F1')}, ${storeId}, 'Parity Banners', ${past}), (${k('F2')}, ${storeId}, 'Parity Old', ${past})`
     await sql`insert into theme (id, store_id, name, settings) values (${k('TH')}, ${storeId}, 'Parity Theme B', ${sql.json({} as never)})`
-    await sql`insert into discount (id, store_id, title, method, code) values (${k('D1')}, ${storeId}, 'Parity ten', 'code', 'PARITY10'), (${k('D2')}, ${storeId}, 'Parity twenty', 'code', 'PARITY20'), (${k('D3')}, ${storeId}, 'Parity thirty', 'code', 'PARITY30')`
+    await sql`insert into discount (id, store_id, title, method, code) values (${k('D1')}, ${storeId}, 'Parity ten', 'code', 'CONTENT10'), (${k('D2')}, ${storeId}, 'Parity twenty', 'code', 'CONTENT20'), (${k('D3')}, ${storeId}, 'Parity thirty', 'code', 'CONTENT30')`
     const ab = sql.json({ split: 50, traffic: 100, marketIds: [], target: 500 } as never)
     await sql`insert into rollout (id, store_id, name, kind, status, starts_at, ends_at, started_at, audience, created_at) values
       (${k('RD')}, ${storeId}, 'Parity draft', 'launch', 'draft', null, null, null, null, ${past}),
@@ -1467,7 +1467,7 @@ if (want('content')) {
   await write('rollouts.create: a discount twice', 'rollouts.create', { name: 'Twice', changes: [{ kind: 'discount', discountId: k('D2'), status: 'active' }, { kind: 'discount', discountId: k('D2'), status: 'disabled' }] })
   await write('rollouts.create: discount held elsewhere', 'rollouts.create', { name: 'Clash', changes: [{ kind: 'discount', discountId: k('D1'), status: 'disabled' }] })
   await write('rollouts.create: unknown discount', 'rollouts.create', { name: 'Ghost', changes: [{ kind: 'discount', discountId: NOPE, status: 'active' }] })
-  await write('rollouts.create: with a start', 'rollouts.create', { name: 'Dated', startsAt: future.toISOString(), changes: [] }, 'fallback')
+  await write('rollouts.create: with a start', 'rollouts.create', { name: 'Dated', startsAt: future.toISOString(), changes: [] })
   await write('rollouts.create: catalog change', 'rollouts.create', { name: 'Cat', changes: [{ kind: 'catalog', catalogId: NOPE, status: 'active', priceAdjustmentBp: 0, includeCompareAt: true }] }, 'fallback')
   await write('rollouts.create: blank name (zod)', 'rollouts.create', { name: ' ' }, 'fallback')
   await write('rollouts.update: draft renamed, changes replaced', 'rollouts.update', { id: k('RD'), name: 'Parity draft 2', changes: [{ kind: 'theme', themeId: k('TH') }, { kind: 'discount', discountId: k('D1'), status: 'disabled' }] })
@@ -1880,6 +1880,98 @@ if (want('catalog9')) {
   await write('products.delete: on a PO', 'products.delete', { id: fid('kP4') })
   await write('products.delete: in a cart', 'products.delete', { id: fid('kP9') })
   await write('products.delete: unknown', 'products.delete', { id: NOPE2 })
+}
+
+if (want('content2')) {
+  const k = (s: string) => fid(`c2_${s}`)
+  const at = (days: number) => new Date(runStart + days * 86_400_000).toISOString()
+  const def = (trigger: string) => ({ schemaVersion: 1, trigger: { type: trigger, config: {} }, start: null, nodes: {}, settings: {} })
+  await both(async (sql) => {
+    await sql`insert into theme (id, store_id, name, role, settings) values (${k('TU')}, ${storeId}, 'Parity c2 spare', 'unpublished', ${sql.json({} as never)})`
+    await sql`insert into theme (id, store_id, name, role, settings) select ${k('TL')}, ${storeId}, 'Parity c2 live', 'main', ${sql.json({} as never)} where not exists (select 1 from theme where store_id = ${storeId} and role = 'main')`
+    await sql`insert into discount (id, store_id, title, method, code) values (${k('D1')}, ${storeId}, 'Parity c2 ten', 'code', 'PC2TEN'), (${k('D2')}, ${storeId}, 'Parity c2 twenty', 'code', 'PC2TWENTY')`
+    await sql`insert into rollout (id, store_id, name, kind, status, starts_at, ends_at, started_at, audience, created_at) values
+      (${k('RA')}, ${storeId}, 'Parity c2 event', 'event', 'active', ${past}, ${future}, ${past}, null, ${past}),
+      (${k('RC')}, ${storeId}, 'Parity c2 checkout', 'launch', 'scheduled', ${at(30)}, null, null, null, ${past}),
+      (${k('RD')}, ${storeId}, 'Parity c2 draft', 'launch', 'draft', null, null, null, null, ${past}),
+      (${k('RX')}, ${storeId}, 'Parity c2 ended', 'launch', 'ended', ${past}, null, ${past}, null, ${past})`
+    await sql`insert into rollout_change (id, store_id, rollout_id, kind, target_id, value) values
+      (${k('C1')}, ${storeId}, ${k('RA')}, 'checkout_branding', null, ${sql.json({} as never)}),
+      (${k('C2')}, ${storeId}, ${k('RC')}, 'checkout_branding', null, ${sql.json({} as never)}),
+      (${k('C3')}, ${storeId}, ${k('RX')}, 'discount', ${k('D2')}, ${sql.json({ status: 'active' } as never)})`
+    await sql`insert into blog (id, store_id, title, handle) values (${k('B1')}, ${storeId}, 'Parity c2 news', 'parity-c2-news'), (${k('B2')}, ${storeId}, 'Parity c2 empty', 'parity-c2-empty')`
+    await sql`insert into article (id, store_id, blog_id, title, handle) values (${k('A1')}, ${storeId}, ${k('B1')}, 'Parity c2 post', 'parity-c2-post'), (${k('A2')}, ${storeId}, ${k('B1')}, 'Parity c2 post two', 'parity-c2-post-two')`
+    await sql`insert into url_redirect (id, store_id, path, target) values (${k('R1')}, ${storeId}, '/parity-c2-old', '/parity-c2-new'), (${k('R2')}, ${storeId}, '/parity-c2-old2', '/parity-c2-new2')`
+    await sql`insert into metaobject_definition (id, store_id, type, name, fields) values
+      (${k('M1')}, ${storeId}, 'parity_c2_author', 'Parity c2 author', ${sql.json([{ key: 'name', name: 'Name', type: 'single_line_text_field' }] as never)}),
+      (${k('M2')}, ${storeId}, 'parity_c2_book', 'Parity c2 book', ${sql.json([{ key: 'author', name: 'Author', type: 'metaobject_reference', validations: { metaobjectDefinitionId: k('M1') } }] as never)})`
+    await sql`insert into metaobject (id, store_id, definition_id, handle) values (${k('E1')}, ${storeId}, ${k('M1')}, 'parity-c2-ann'), (${k('E2')}, ${storeId}, ${k('M1')}, 'parity-c2-bob')`
+    await sql`insert into metafield_definition (id, store_id, owner_type, key, name, type) values (${k('F1')}, ${storeId}, 'shop', 'parity_c2_motto', 'Parity c2 motto', 'single_line_text_field')`
+    await sql`insert into metafield (id, store_id, definition_id, owner_type, owner_id, value) values (${k('FV')}, ${storeId}, ${k('F1')}, 'shop', ${storeId}, ${sql.json('Hi' as never)})`
+    await sql`insert into media_folder (id, store_id, name, created_at) values (${k('G1')}, ${storeId}, 'Parity c2 full', ${past}), (${k('G2')}, ${storeId}, 'Parity c2 empty', ${past})`
+    await sql`insert into media (id, store_id, url, content_type, status, folder_id, created_at) values (${k('MI')}, ${storeId}, 'https://cdn.example.com/parity/c2.jpg', 'image/jpeg', 'ready', ${k('G1')}, ${past})`
+    await sql`insert into automation_workflow (id, store_id, name, status, origin, trigger_type, draft_definition, created_at, updated_at) values
+      (${k('W1')}, ${storeId}, 'Parity c2 flow', 'off', 'automations', 'order.paid', ${sql.json(def('order.paid') as never)}, ${past}, ${past}),
+      (${k('W2')}, ${storeId}, 'Parity c2 growth flow', 'off', 'growth', 'checkout.abandoned', null, ${past}, ${past})`
+    await sql`insert into marketing_campaign (id, store_id, kind, name, status, subject, blocks, created_at, updated_at) values
+      (${k('CD')}, ${storeId}, 'email', 'Parity c2 draft', 'draft', 'Hi', ${sql.json([] as never)}, ${past}, ${past}),
+      (${k('CS')}, ${storeId}, 'email', 'Parity c2 sent', 'sent', 'Hi', ${sql.json([] as never)}, ${past}, ${past})`
+    await sql`insert into marketing_email_template (id, store_id, name, design, created_at, updated_at) values (${k('T1')}, ${storeId}, 'Parity c2 template', ${sql.json({ mjml: '', html: '' } as never)}, ${past}, ${past})`
+  })
+  lastTs = await hashes(oTs)
+  lastRs = await hashes(oRs)
+
+  // Rollout dates
+  await write('rollouts.create: scheduled launch', 'rollouts.create', { name: 'Parity c2 dated', startsAt: at(40), changes: [{ kind: 'discount', discountId: k('D1'), status: 'active' }] })
+  await write('rollouts.create: start, no changes (draft)', 'rollouts.create', { name: 'Parity c2 bare', startsAt: at(41) })
+  await write('rollouts.create: start as ms', 'rollouts.create', { name: 'Parity c2 ms', startsAt: Date.parse(at(42)) })
+  await write('rollouts.create: start as a date', 'rollouts.create', { name: 'Parity c2 day', startsAt: '2031-03-04' })
+  await write('rollouts.create: launch drops its end', 'rollouts.create', { name: 'Parity c2 launch end', startsAt: at(43), endsAt: at(44) })
+  await write('rollouts.create: event', 'rollouts.create', { name: 'Parity c2 sale', kind: 'event', startsAt: at(50), endsAt: at(52), endAction: 'rollback', changes: [{ kind: 'discount', discountId: k('D2'), status: 'active' }] })
+  await write('rollouts.create: event without an end', 'rollouts.create', { name: 'No end', kind: 'event', startsAt: at(50) })
+  await write('rollouts.create: event ends first', 'rollouts.create', { name: 'Backwards', kind: 'event', startsAt: at(50), endsAt: at(49) })
+  await write('rollouts.create: checkout while the event runs', 'rollouts.create', { name: 'Clash', startsAt: at(2), changes: [{ kind: 'checkout_branding', branding: {} }] })
+  await write('rollouts.create: checkout after the event', 'rollouts.create', { name: 'Parity c2 later checkout', startsAt: at(60), changes: [{ kind: 'checkout_branding', branding: {} }] })
+  await write('rollouts.create: checkout at the same time', 'rollouts.create', { name: 'Clash 2', startsAt: at(30), changes: [{ kind: 'checkout_branding', branding: {} }] })
+  await write('rollouts.create: undated checkout', 'rollouts.create', { name: 'Parity c2 undated', changes: [{ kind: 'checkout_branding', branding: {} }] })
+  await write('rollouts.create: words for a date', 'rollouts.create', { name: 'Words', startsAt: 'next week' }, 'fallback')
+  await write('rollouts.update: draft gets a start', 'rollouts.update', { id: k('RD'), name: 'Parity c2 draft 2', startsAt: at(70), changes: [{ kind: 'checkout_branding', branding: {} }] })
+  await write('rollouts.update: live event, end before its start', 'rollouts.update', { id: k('RA'), name: 'Parity c2 event', kind: 'event', startsAt: past.toISOString(), endsAt: new Date(past.getTime() - 1000).toISOString() })
+  await write('rollouts.update: live event, later end', 'rollouts.update', { id: k('RA'), name: 'Parity c2 event 2', kind: 'event', startsAt: past.toISOString(), endsAt: at(9) })
+
+  // Deletes
+  await write('rollouts.delete: live', 'rollouts.delete', { id: k('RA') })
+  await write('rollouts.delete: ended', 'rollouts.delete', { id: k('RX') })
+  await write('rollouts.delete: unknown', 'rollouts.delete', { id: NOPE })
+  await write('blog.deleteBlog: has posts', 'blog.deleteBlog', { id: k('B1') })
+  await write('blog.deleteBlog: empty', 'blog.deleteBlog', { id: k('B2') })
+  await write('blog.deleteBlog: unknown', 'blog.deleteBlog', { id: NOPE })
+  await write('blog.delete: posts', 'blog.delete', { ids: [k('A1'), k('A2'), NOPE] })
+  await write('blog.delete: none (zod)', 'blog.delete', { ids: [] }, 'fallback')
+  await write('blog.deleteBlog: now empty', 'blog.deleteBlog', { id: k('B1') })
+  await write('redirects.delete', 'redirects.delete', { ids: [k('R1'), NOPE] })
+  await write('redirects.delete: none gone', 'redirects.delete', { ids: [NOPE] })
+  await write('metaobjects.deleteEntries', 'metaobjects.deleteEntries', { ids: [k('E1'), NOPE] })
+  await write('metaobjects.deleteDefinition: still used', 'metaobjects.deleteDefinition', { id: k('M1') })
+  await write('metaobjects.deleteDefinition: the user', 'metaobjects.deleteDefinition', { id: k('M2') })
+  await write('metaobjects.deleteDefinition: now free', 'metaobjects.deleteDefinition', { id: k('M1') })
+  await write('metaobjects.deleteDefinition: unknown', 'metaobjects.deleteDefinition', { id: NOPE })
+  await write('metaobjects.deleteMetafieldDefinition', 'metaobjects.deleteMetafieldDefinition', { id: k('F1') })
+  await write('media.deleteFolder: holds a file', 'media.deleteFolder', { id: k('G1') })
+  await write('media.deleteFolder: empty', 'media.deleteFolder', { id: k('G2') })
+  await write('media.deleteFolder: unknown', 'media.deleteFolder', { id: NOPE })
+  await write('automations.delete', 'automations.delete', { id: k('W1') })
+  await write('automations.delete: growth (owner)', 'automations.delete', { id: k('W2') })
+  await write('automations.delete: unknown', 'automations.delete', { id: NOPE })
+  await write('campaigns.delete: draft', 'marketing.campaigns.delete', { id: k('CD') })
+  await write('campaigns.delete: sent', 'marketing.campaigns.delete', { id: k('CS') })
+  await write('campaigns.delete: unknown', 'marketing.campaigns.delete', { id: NOPE })
+  await write('emailTemplates.delete', 'marketing.emailTemplates.delete', { id: k('T1') })
+  await write('emailTemplates.delete: unknown', 'marketing.emailTemplates.delete', { id: NOPE })
+  const [liveTheme] = await oTs`select id from theme where store_id = ${storeId} and role = 'main'`
+  await write('themes.delete: live', 'themes.delete', { id: liveTheme?.id ?? k('TL') })
+  await write('themes.delete: spare', 'themes.delete', { id: k('TU') })
+  await write('themes.delete: unknown', 'themes.delete', { id: NOPE })
 }
 
 // A last fingerprint of every table on both copies (anything the per-case diff could miss).
