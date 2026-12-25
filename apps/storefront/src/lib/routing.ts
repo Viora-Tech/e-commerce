@@ -77,6 +77,7 @@ export const STORE_ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   'policies',
   'products',
   'products.json',
+  'recap',
   'recommendations',
   'returns',
   'reviews',

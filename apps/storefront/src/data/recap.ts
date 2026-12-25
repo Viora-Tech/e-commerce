@@ -199,6 +199,15 @@ export const recapContent = {
     body: 'The link stopped working on its end date. You can still visit the shop.',
     shop: 'Visit the shop',
   },
+  /** `/recap`: the link a shop shares anywhere; the shopper signs in and sees their own. */
+  start: {
+    pageTitle: 'Your year recap',
+    noneTitle: 'No recap for you yet',
+    noneBody: (year: number) =>
+      `Your recap shows the orders you placed in ${year}. We could not find any on this account. If you ordered with another email or phone number, sign in with that one.`,
+    shop: 'Visit the shop',
+    otherAccount: 'Use another account',
+  },
 }
 
 export type RecapContent = typeof recapContent
