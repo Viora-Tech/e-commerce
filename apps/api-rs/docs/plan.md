@@ -464,6 +464,40 @@ collect payment, `returns.approve`/`arrangePickup`/`receive`/`restock`/`exchange
 Sweep `tools/parity_writes.ts`, section `orders2` (fixture keys start with `o2`): 53/53, answers
 45/45, DB diff 53/53.
 
+## Writes, content: Files, Rollouts, Growth drafts, Automations (25 Dec)
+
+`src/procs/kit_writes_content1.rs`; guards in `kit_routes_writes.rs` (content.write,
+rollouts.manage, marketing.write, automations.write). Zod programs `in_media_*`, `in_rollouts_*`,
+`in_campaigns_*`, `in_email_templates_update`, `in_autopilot_*`, `in_automations_*`; the built-in
+workflow templates in `consts/automation_templates.json` (`tools/consts.ts`, `BUILTIN_TEMPLATES`
+id → definition). Answers reuse the ported reads (`rollouts.get`, `automations.get`,
+`marketing.autopilot.get`). Multi-row rollout changes get uuid v7 ids sorted ascending (TS's
+`newId()` is monotonic, so `order by created_at, id` keeps the listed order).
+
+Ported (21), none of them sends a message, calls anyone or touches a stored file:
+- `media.createFolder`, `renameFolder`, `moveToFolder`, `update`, `setPoster`.
+- `rollouts.create`, `update` (no dates), `archive`; `startNow`, `pause`, `resume` for A/B tests
+  (nothing applied to the store); `pause` for an event with nothing applied.
+- `marketing.campaigns.create`, `update`, `duplicate` (no visual design),
+  `marketing.emailTemplates.update` (rename), `marketing.autopilot.saveSettings`, `dismiss`.
+- `automations.create` (template or trigger), `update`, `restoreVersion`, `duplicate`.
+
+Hand-backs kept on purpose: rollout dates (`z.coerce.date`), catalog changes, a discount that two
+or more other rollouts hold (TS names whichever its unordered scan meets first), an upper-case
+discount id, starting or resuming a rollout for everyone (applies theme, branding, discounts),
+pausing an event with applied changes; any campaign or template design (MJML compile, and the
+design-size refine is not in zparse); media refusals core throws as `CommerceError` (TS 500);
+a Growth workflow edited by a non-owner (`growthNeeds` extra grant).
+
+Still on TS: every delete, the remaining `themes.*` writes, `notifications.saveDesign`/
+`saveBranding`/`resetBranding`, `marketing.automations.*`, campaign schedule/cancel/testSend,
+autopilot plan/approve, `marketing.emailTemplates.create`, `marketing.dismissRecommendation`,
+`automations.publish`/`setStatus`/`runNow`/runs/approvals.
+
+Sweep `tools/parity_writes.ts` section `content` (`PW_ONLY=content`, own port 4652, own target
+dir): **92/92**, answers 72/72, DB diff 92/92 (20 hand-back cases write nothing and replay the
+same), every table the same at the end. First build, first sweep; no fix rounds needed.
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up

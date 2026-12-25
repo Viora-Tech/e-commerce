@@ -1378,6 +1378,295 @@ if (want('orders2')) {
   await write('shipments.updateClaim: bad status (zod)', 'shipments.updateClaim', { shipmentId: fid('o2H4'), status: 'won' }, 'fallback')
 }
 
+// ---- content area, round 1 (kit_writes_content1): Files, Rollouts, Growth drafts, Automations ----
+if (want('content')) {
+  const k = (s: string) => fid(`ct_${s}`)
+  const def = (trigger: string, extra: Record<string, unknown> = {}) => ({ schemaVersion: 1, trigger: { type: trigger, config: {} }, start: null, nodes: {}, settings: {}, ...extra })
+  const sendAt = new Date(runStart + 3 * 86_400_000).toISOString()
+  const made = new Date(runStart - 86_400_000).toISOString()
+  const proposal = (id: string, kind: string, campaignId: string | null, status = 'proposed') => ({
+    id, goal: kind === 'automation' ? 'recover_carts' : 'new_products', kind, campaignId, festival: null, sendAt, audience: 12, discountPercent: 5, numbers: {}, aiWritten: false, status, createdAt: made,
+  })
+  await both(async (sql) => {
+    await sql`insert into media (id, store_id, url, content_type, status, created_at) values
+      (${k('MV')}, ${storeId}, 'https://cdn.example.com/parity/clip.mp4', 'video/mp4', 'ready', ${past}),
+      (${k('MI')}, ${storeId}, 'https://cdn.example.com/parity/hero.jpg', 'image/jpeg', 'ready', ${past}),
+      (${k('MD')}, ${storeId}, 'https://cdn.example.com/parity/terms.pdf', 'application/pdf', 'ready', ${past})`
+    await sql`insert into media_folder (id, store_id, name, created_at) values (${k('F1')}, ${storeId}, 'Parity Banners', ${past}), (${k('F2')}, ${storeId}, 'Parity Old', ${past})`
+    await sql`insert into theme (id, store_id, name, settings) values (${k('TH')}, ${storeId}, 'Parity Theme B', ${sql.json({} as never)})`
+    await sql`insert into discount (id, store_id, title, method, code) values (${k('D1')}, ${storeId}, 'Parity ten', 'code', 'PARITY10'), (${k('D2')}, ${storeId}, 'Parity twenty', 'code', 'PARITY20'), (${k('D3')}, ${storeId}, 'Parity thirty', 'code', 'PARITY30')`
+    const ab = sql.json({ split: 50, traffic: 100, marketIds: [], target: 500 } as never)
+    await sql`insert into rollout (id, store_id, name, kind, status, starts_at, ends_at, started_at, audience, created_at) values
+      (${k('RD')}, ${storeId}, 'Parity draft', 'launch', 'draft', null, null, null, null, ${past}),
+      (${k('RE')}, ${storeId}, 'Parity empty', 'launch', 'draft', null, null, null, null, ${past}),
+      (${k('RAS')}, ${storeId}, 'Parity test soon', 'launch', 'draft', null, null, null, ${ab}, ${past}),
+      (${k('RAA')}, ${storeId}, 'Parity test live', 'launch', 'active', ${past}, null, ${past}, ${ab}, ${past}),
+      (${k('RAP')}, ${storeId}, 'Parity test paused', 'launch', 'paused', ${past}, null, ${past}, ${ab}, ${past}),
+      (${k('REV')}, ${storeId}, 'Parity event', 'event', 'active', ${past}, ${future}, ${past}, null, ${past}),
+      (${k('RS')}, ${storeId}, 'Parity scheduled', 'launch', 'scheduled', ${future}, null, null, null, ${past}),
+      (${k('RX')}, ${storeId}, 'Parity ended', 'launch', 'ended', ${past}, null, ${past}, null, ${past})`
+    await sql`insert into rollout_change (id, store_id, rollout_id, kind, target_id, value) values
+      (${k('C1')}, ${storeId}, ${k('RD')}, 'discount', ${k('D1')}, ${sql.json({ status: 'active' } as never)}),
+      (${k('C2')}, ${storeId}, ${k('RAS')}, 'theme', ${k('TH')}, ${sql.json({} as never)}),
+      (${k('C3')}, ${storeId}, ${k('RAA')}, 'theme', ${k('TH')}, ${sql.json({} as never)}),
+      (${k('C4')}, ${storeId}, ${k('RAP')}, 'theme', ${k('TH')}, ${sql.json({} as never)}),
+      (${k('C5')}, ${storeId}, ${k('REV')}, 'discount', ${k('D2')}, ${sql.json({ status: 'disabled' } as never)}),
+      (${k('C6')}, ${storeId}, ${k('RS')}, 'discount', ${k('D2')}, ${sql.json({ status: 'disabled' } as never)})`
+    await sql`insert into customer_segment (id, store_id, name, created_at) values (${k('SEG')}, ${storeId}, 'Parity buyers', ${past})`
+    await sql`insert into marketing_campaign (id, store_id, kind, name, status, subject, blocks, created_at, updated_at) values
+      (${k('CD')}, ${storeId}, 'email', 'Parity draft mail', 'draft', 'Hello', ${sql.json([{ id: 'b1', type: 'text', text: 'Hi', align: 'left' }] as never)}, ${past}, ${past}),
+      (${k('CS')}, ${storeId}, 'email', 'Parity sent mail', 'sent', 'Sent', ${sql.json([] as never)}, ${past}, ${past}),
+      (${k('CL')}, ${storeId}, 'email', ${'L'.repeat(118)}, 'draft', '', ${sql.json([] as never)}, ${past}, ${past}),
+      (${k('CAP')}, ${storeId}, 'email', 'Parity autopilot draft', 'draft', 'New in', ${sql.json([] as never)}, ${past}, ${past})`
+    await sql`insert into marketing_email_template (id, store_id, name, design, created_at, updated_at) values (${k('T1')}, ${storeId}, 'Parity template', ${sql.json({ mjml: '', html: '' } as never)}, ${past}, ${past})`
+    const state = { settings: { enabled: false, goals: ['recover_carts'], maxMessagesPerWeek: 2000, maxCampaignsPerWeek: 2, maxDiscountPercent: 10 }, proposals: [proposal('p1', 'campaign', k('CAP')), proposal('p2', 'automation', null), proposal('p3', 'campaign', null, 'dismissed')], plannedAt: null }
+    await sql`update store set preferences = jsonb_set(coalesce(preferences, '{}'::jsonb), '{growthAutopilot}', ${sql.json(state as never)}, true) where id = ${storeId}`
+    await sql`insert into automation_workflow (id, store_id, name, status, origin, trigger_type, draft_definition, created_at, updated_at) values
+      (${k('W1')}, ${storeId}, 'Parity flow', 'off', 'automations', 'order.paid', ${sql.json(def('order.paid') as never)}, ${past}, ${past}),
+      (${k('W2')}, ${storeId}, 'Parity growth flow', 'off', 'growth', 'checkout.abandoned', null, ${past}, ${past})`
+    await sql`insert into automation_version (id, store_id, workflow_id, number, definition, published_at) values
+      (${k('V1')}, ${storeId}, ${k('W1')}, 1, ${sql.json(def('order.paid', { settings: { note: 'v1' } }) as never)}, ${past})`
+  })
+  lastTs = await hashes(oTs)
+  lastRs = await hashes(oRs)
+
+  // Files
+  await write('media.createFolder', 'media.createFolder', { name: ' Parity Summer ' })
+  await write('media.createFolder: taken (case)', 'media.createFolder', { name: 'parity banners' })
+  await write('media.createFolder: blank (zod)', 'media.createFolder', { name: '  ' }, 'fallback')
+  await write('media.createFolder: too long (zod)', 'media.createFolder', { name: 'x'.repeat(61) }, 'fallback')
+  await write('media.renameFolder', 'media.renameFolder', { id: k('F1'), name: 'Parity Banners 2' })
+  await write('media.renameFolder: own name, new case', 'media.renameFolder', { id: k('F2'), name: 'PARITY OLD' })
+  await write('media.renameFolder: taken', 'media.renameFolder', { id: k('F1'), name: 'parity old' })
+  await write('media.renameFolder: unknown', 'media.renameFolder', { id: NOPE, name: 'Nobody' })
+  await write('media.renameFolder: not a uuid', 'media.renameFolder', { id: 'x', name: 'Nobody' }, 'fallback')
+  await write('media.moveToFolder: two in', 'media.moveToFolder', { ids: [k('MI'), k('MD')], folderId: k('F1') })
+  await write('media.moveToFolder: out', 'media.moveToFolder', { ids: [k('MD')], folderId: null })
+  await write('media.moveToFolder: unknown file', 'media.moveToFolder', { ids: [NOPE], folderId: k('F2') })
+  await write('media.moveToFolder: unknown folder', 'media.moveToFolder', { ids: [k('MI')], folderId: NOPE })
+  await write('media.moveToFolder: none (zod)', 'media.moveToFolder', { ids: [], folderId: null }, 'fallback')
+  await write('media.update: alt + name', 'media.update', { id: k('MI'), alt: ' Hero shot ', name: ' Banner ' })
+  await write('media.update: blank name, null alt', 'media.update', { id: k('MI'), alt: null, name: '  ' })
+  await write('media.update: nothing', 'media.update', { id: k('MD') })
+  await write('media.update: unknown (TS 500)', 'media.update', { id: NOPE, alt: 'x' }, 'fallback')
+  await write('media.update: alt too long (zod)', 'media.update', { id: k('MI'), alt: 'a'.repeat(301) }, 'fallback')
+  await write('media.setPoster', 'media.setPoster', { id: k('MV'), posterId: k('MI') })
+  await write('media.setPoster: clear', 'media.setPoster', { id: k('MV'), posterId: null })
+  await write('media.setPoster: not a video (TS 500)', 'media.setPoster', { id: k('MI'), posterId: null }, 'fallback')
+  await write('media.setPoster: poster not a picture (TS 500)', 'media.setPoster', { id: k('MV'), posterId: k('MD') }, 'fallback')
+  await write('media.setPoster: unknown video (TS 500)', 'media.setPoster', { id: NOPE, posterId: null }, 'fallback')
+
+  // Rollouts
+  await write('rollouts.create: bare draft', 'rollouts.create', { name: ' Parity launch ' })
+  await write('rollouts.create: theme + discount', 'rollouts.create', { name: 'Parity sale', kind: 'event', notes: ' watch ', endAction: 'apply', changes: [{ kind: 'theme', themeId: k('TH') }, { kind: 'discount', discountId: k('D3'), status: 'active' }] })
+  await write('rollouts.create: discount two rollouts hold', 'rollouts.create', { name: 'Clash two', changes: [{ kind: 'discount', discountId: k('D2'), status: 'active' }] }, 'fallback')
+  await write('rollouts.create: checkout branding', 'rollouts.create', { name: 'Parity checkout', changes: [{ kind: 'checkout_branding', branding: {} }] })
+  await write('rollouts.create: A/B test', 'rollouts.create', { name: 'Parity AB', audience: { split: 30, marketIds: [] }, changes: [{ kind: 'theme', themeId: k('TH') }] })
+  await write('rollouts.create: A/B with a discount', 'rollouts.create', { name: 'Parity AB bad', audience: {}, changes: [{ kind: 'discount', discountId: k('D2'), status: 'active' }] })
+  await write('rollouts.create: two themes', 'rollouts.create', { name: 'Two', changes: [{ kind: 'theme', themeId: k('TH') }, { kind: 'theme', themeId: k('TH') }] })
+  await write('rollouts.create: a discount twice', 'rollouts.create', { name: 'Twice', changes: [{ kind: 'discount', discountId: k('D2'), status: 'active' }, { kind: 'discount', discountId: k('D2'), status: 'disabled' }] })
+  await write('rollouts.create: discount held elsewhere', 'rollouts.create', { name: 'Clash', changes: [{ kind: 'discount', discountId: k('D1'), status: 'disabled' }] })
+  await write('rollouts.create: unknown discount', 'rollouts.create', { name: 'Ghost', changes: [{ kind: 'discount', discountId: NOPE, status: 'active' }] })
+  await write('rollouts.create: with a start', 'rollouts.create', { name: 'Dated', startsAt: future.toISOString(), changes: [] }, 'fallback')
+  await write('rollouts.create: catalog change', 'rollouts.create', { name: 'Cat', changes: [{ kind: 'catalog', catalogId: NOPE, status: 'active', priceAdjustmentBp: 0, includeCompareAt: true }] }, 'fallback')
+  await write('rollouts.create: blank name (zod)', 'rollouts.create', { name: ' ' }, 'fallback')
+  await write('rollouts.update: draft renamed, changes replaced', 'rollouts.update', { id: k('RD'), name: 'Parity draft 2', changes: [{ kind: 'theme', themeId: k('TH') }, { kind: 'discount', discountId: k('D1'), status: 'disabled' }] })
+  await write('rollouts.update: scheduled back to draft', 'rollouts.update', { id: k('RS'), name: 'Parity scheduled', changes: [{ kind: 'discount', discountId: k('D2'), status: 'disabled' }] })
+  await write('rollouts.update: live test, new target', 'rollouts.update', { id: k('RAA'), name: 'Parity test live 2', notes: 'n', audience: { split: 10, target: 900 }, changes: [] })
+  await write('rollouts.update: ended', 'rollouts.update', { id: k('RX'), name: 'Nope' })
+  await write('rollouts.update: unknown', 'rollouts.update', { id: NOPE, name: 'Nope' })
+  await write('rollouts.startNow: A/B test', 'rollouts.startNow', { id: k('RAS') })
+  await write('rollouts.startNow: no changes', 'rollouts.startNow', { id: k('RE') })
+  await write('rollouts.startNow: ended', 'rollouts.startNow', { id: k('RX') })
+  await write('rollouts.startNow: for everyone (TS applies)', 'rollouts.startNow', { id: k('RD') }, 'fallback')
+  await write('rollouts.pause: live test', 'rollouts.pause', { id: k('RAA') })
+  await write('rollouts.resume: test again', 'rollouts.resume', { id: k('RAA') })
+  await write('rollouts.pause: event, nothing applied', 'rollouts.pause', { id: k('REV') })
+  await write('rollouts.pause: a draft', 'rollouts.pause', { id: k('RE') })
+  await write('rollouts.resume: paused test', 'rollouts.resume', { id: k('RAP') })
+  await write('rollouts.resume: a draft', 'rollouts.resume', { id: k('RE') })
+  await write('rollouts.resume: event (TS applies)', 'rollouts.resume', { id: k('REV') }, 'fallback')
+  await write('rollouts.archive: ended', 'rollouts.archive', { id: k('RX') })
+  await write('rollouts.archive: live', 'rollouts.archive', { id: k('RAA') })
+  await write('rollouts.archive: unknown', 'rollouts.archive', { id: NOPE })
+
+  // Growth campaigns and templates
+  await write('campaigns.create: email', 'marketing.campaigns.create', { kind: 'email', name: ' Parity news ', subject: ' Hi ', blocks: [{ id: 'h', type: 'header' }, { id: 't', type: 'text', text: 'Body' }] })
+  await write('campaigns.create: whatsapp', 'marketing.campaigns.create', { kind: 'whatsapp', name: 'Parity WA', subject: 'ignored', segmentId: k('SEG'), whatsapp: { name: 'promo', language: 'en', variables: ['{first_name}'] } })
+  await write('campaigns.create: unknown segment', 'marketing.campaigns.create', { kind: 'email', name: 'Lost', segmentId: NOPE })
+  await write('campaigns.create: with a design', 'marketing.campaigns.create', { kind: 'email', name: 'Designed', editor: 'visual', design: { mjml: '<mjml></mjml>', html: '' } }, 'fallback')
+  await write('campaigns.create: blank name (zod)', 'marketing.campaigns.create', { kind: 'email', name: '' }, 'fallback')
+  await write('campaigns.update: draft', 'marketing.campaigns.update', { id: k('CD'), data: { kind: 'email', name: 'Parity draft mail 2', subject: 'New', previewText: ' pv ', segmentId: k('SEG') } })
+  await write('campaigns.update: kind stays', 'marketing.campaigns.update', { id: k('CD'), data: { kind: 'whatsapp', name: 'Parity draft mail 3', whatsapp: { name: 'x', language: 'hi' } } })
+  await write('campaigns.update: sent', 'marketing.campaigns.update', { id: k('CS'), data: { kind: 'email', name: 'Again' } })
+  await write('campaigns.update: unknown', 'marketing.campaigns.update', { id: NOPE, data: { kind: 'email', name: 'Ghost' } })
+  await write('campaigns.duplicate', 'marketing.campaigns.duplicate', { id: k('CD') })
+  await write('campaigns.duplicate: prefix, long name cut', 'marketing.campaigns.duplicate', { id: k('CL'), prefix: 'Again' })
+  await write('campaigns.duplicate: unknown', 'marketing.campaigns.duplicate', { id: NOPE })
+  await write('emailTemplates.update: rename', 'marketing.emailTemplates.update', { id: k('T1'), name: ' Parity template 2 ' })
+  await write('emailTemplates.update: unknown', 'marketing.emailTemplates.update', { id: NOPE, name: 'Ghost' })
+  await write('emailTemplates.update: design', 'marketing.emailTemplates.update', { id: k('T1'), design: { mjml: '', html: '' } }, 'fallback')
+
+  // Autopilot
+  await write('autopilot.saveSettings', 'marketing.autopilot.saveSettings', { enabled: true, maxCampaignsPerWeek: 3 })
+  await write('autopilot.saveSettings: defaults', 'marketing.autopilot.saveSettings', {})
+  await write('autopilot.saveSettings: too many (zod)', 'marketing.autopilot.saveSettings', { maxCampaignsPerWeek: 99 }, 'fallback')
+  await write('autopilot.dismiss: campaign', 'marketing.autopilot.dismiss', { id: 'p1' })
+  await write('autopilot.dismiss: again', 'marketing.autopilot.dismiss', { id: 'p1' })
+  await write('autopilot.dismiss: automation', 'marketing.autopilot.dismiss', { id: 'p2' })
+  await write('autopilot.dismiss: unknown', 'marketing.autopilot.dismiss', { id: 'nope' })
+
+  // Automations app
+  await write('automations.create: template', 'automations.create', { templateId: 'tag-high-value-orders' })
+  await write('automations.create: template, own name', 'automations.create', { templateId: 'tag-high-value-orders', name: ' Mine ' })
+  await write('automations.create: trigger', 'automations.create', { triggerType: 'order.paid' })
+  await write('automations.create: unknown template', 'automations.create', { templateId: 'nope' })
+  await write('automations.create: nothing (zod)', 'automations.create', {}, 'fallback')
+  await write('automations.update: name + description', 'automations.update', { id: k('W1'), name: ' Parity flow 2 ', description: ' does things ' })
+  await write('automations.update: draft', 'automations.update', { id: k('W1'), draft: def('order.created') })
+  await write('automations.update: growth workflow (owner)', 'automations.update', { id: k('W2'), name: 'Parity growth 2' })
+  await write('automations.update: unknown', 'automations.update', { id: NOPE, name: 'Ghost' })
+  await write('automations.restoreVersion', 'automations.restoreVersion', { id: k('W1'), versionId: k('V1') })
+  await write('automations.restoreVersion: unknown version', 'automations.restoreVersion', { id: k('W1'), versionId: NOPE })
+  await write('automations.duplicate', 'automations.duplicate', { id: k('W1') })
+  await write('automations.duplicate: unknown', 'automations.duplicate', { id: NOPE })
+}
+
+// ---- apps group 1: Cart drawer, Affiliates, Loyalty, Reviews, Quantity breaks, Aftercare ----
+// Fixtures (keys start with `ap`): the four apps installed, a main cart, a Version B and a draft
+// cart, an app discount, an approved cart suggestion, an affiliate with a coupon discount, an
+// archived program, a creative, an earn rule, three reviews, three questions, a warranty rule.
+if (want('apps')) {
+  const [COL] = ((await oTs`select id from collection order by id limit 1`) as { id: string }[]).map((r) => r.id)
+  const ap = (k: string) => fid(`ap${k}`)
+  await both(async (sql) => {
+    await sql`update store set apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}', coalesce(apps->'installed', '[]'::jsonb) || '["cart-upsell","reviews","affiliates","loyalty","quantity-breaks"]'::jsonb)
+      where id = ${storeId}`
+    await sql`delete from cart_drawer where store_id = ${storeId}`
+    await sql`insert into cart_drawer (id, store_id, name, draft, role, traffic_percent, created_at, updated_at) values
+      (${ap('CA')}, ${storeId}, 'Main cart', '{}'::jsonb, 'a', null, ${past}, ${past}),
+      (${ap('CB')}, ${storeId}, 'Version B', '{}'::jsonb, 'b', 50, ${past}, ${past}),
+      (${ap('CC')}, ${storeId}, 'Draft cart', '{}'::jsonb, null, null, ${past}, ${past})`
+    await sql`insert into discount (id, store_id, title, method, status, managed_by, created_at, updated_at) values
+      (${ap('D1')}, ${storeId}, 'Cart reward', 'automatic', 'active', 'cart-upsell-discount', ${past}, ${past}),
+      (${ap('D2')}, ${storeId}, 'Parity coupon', 'code', 'active', null, ${past}, ${past})`
+    await sql`insert into cart_suggestion (id, store_id, product_id, status, picks, live, check_note, created_at, updated_at) values
+      (${ap('S1')}, ${storeId}, ${P1}, 'to_check', ${sql.json([{ productId: P2 }] as never)}, ${sql.json([{ productId: P2, reason: 'old' }] as never)}, 'look', ${past}, ${past})`
+    await sql`insert into cart_suggestion_never (id, store_id, product_id, created_at) values (${ap('N1')}, ${storeId}, ${P2}, ${past})`
+    await sql`insert into affiliate_program (id, store_id, name, slug, is_default, archived_at, created_at, updated_at) values
+      (${ap('PG')}, ${storeId}, 'Old program', 'old-program', false, ${past}, ${past}, ${past})`
+    await sql`insert into affiliate (id, store_id, code, name, status, discount_id, coupon_code, created_at, updated_at, approved_at) values
+      (${ap('AF')}, ${storeId}, 'APPARITY', 'Aff Two', 'approved', ${ap('D2')}, 'APPARITY', ${past}, ${past}, ${past})`
+    await sql`insert into affiliate_creative (id, store_id, media_id, title, sort, created_at) values (${ap('CR')}, ${storeId}, ${MEDIA}, 'Banner', 3, ${past})`
+    await sql`insert into loyalty_earn_rule (id, store_id, type, key, points, created_at, updated_at) values (${ap('ER')}, ${storeId}, 'product_review', '', 25, ${past}, ${past}) on conflict do nothing`
+    await sql`insert into review (id, store_id, product_id, rating, reviewer_name, reviewer_email, status, reply, reply_at, created_at, updated_at, published_at) values
+      (${ap('R1')}, ${storeId}, ${P1}, 5, 'Asha', null, 'pending', null, null, ${past}, ${past}, null),
+      (${ap('R2')}, ${storeId}, ${P2}, 4, 'Ravi', 'ravi@example.com', 'published', 'Thanks', ${past}, ${past}, ${past}, ${past}),
+      (${ap('R3')}, ${storeId}, ${P1}, 3, 'Mina', 'mina@example.com', 'pending', null, null, ${past}, ${past}, null)`
+    await sql`insert into review_question (id, store_id, product_id, question, asker_email, status, answer, published_at, created_at, updated_at) values
+      (${ap('Q1')}, ${storeId}, ${P1}, 'Does it glide?', null, 'pending', null, null, ${past}, ${past}),
+      (${ap('Q2')}, ${storeId}, ${P1}, 'Size?', 'q@example.com', 'pending', 'Large', null, ${past}, ${past}),
+      (${ap('Q3')}, ${storeId}, ${P2}, 'Colour?', null, 'published', 'Black', ${past}, ${past}, ${past})`
+    await sql`insert into warranty_rule (id, store_id, kind, brand, length, unit, created_at, updated_at) values (${ap('W1')}, ${storeId}, 'brand', 'Logitech', 1, 'years', ${past}, ${past})`
+  })
+  await fresh()
+  // Cart drawer
+  await write('cartUpsell.saveStickyCart', 'cartUpsell.saveStickyCart', { enabled: true, icon: 'cart', css: '.x{}' })
+  await write('cartUpsell.saveStickyCart: defaults', 'cartUpsell.saveStickyCart', {})
+  await write('cartUpsell.saveStickyCart: bad icon (zod)', 'cartUpsell.saveStickyCart', { icon: 'nope' }, 'fallback')
+  await write('cartUpsell.saveDrawerColours', 'cartUpsell.saveDrawerColours', { useTheme: false, button: ' #AABBCC ', savings: '#00ff00' })
+  await write('cartUpsell.saveDrawerColours: bad colour (zod)', 'cartUpsell.saveDrawerColours', { button: 'red' }, 'fallback')
+  await write('cartUpsell.saveSuggestionSettings', 'cartUpsell.saveSuggestionSettings', { pickNew: false })
+  await write('cartUpsell.saveCombinations', 'cartUpsell.saveCombinations', { products: true, order: false, shipping: true })
+  await write('cartUpsell.saveCombinations: missing (zod)', 'cartUpsell.saveCombinations', { products: true }, 'fallback')
+  await write('cartUpsell.renameCart', 'cartUpsell.renameCart', { id: ap('CC'), name: '  Winter cart ' })
+  await write('cartUpsell.renameCart: unknown', 'cartUpsell.renameCart', { id: NOPE2, name: 'Ghost' })
+  await write('cartUpsell.renameCart: blank (zod)', 'cartUpsell.renameCart', { id: ap('CC'), name: '   ' }, 'fallback')
+  await write('cartUpsell.setTraffic', 'cartUpsell.setTraffic', { percent: 30 })
+  await write('cartUpsell.setTraffic: 100 (zod)', 'cartUpsell.setTraffic', { percent: 100 }, 'fallback')
+  await write('cartUpsell.setDiscountLive: off', 'cartUpsell.setDiscountLive', { id: ap('D1'), live: false })
+  await write('cartUpsell.setDiscountLive: not the app’s', 'cartUpsell.setDiscountLive', { id: ap('D2'), live: false })
+  await write('cartUpsell.keepApprovedSuggestion', 'cartUpsell.keepApprovedSuggestion', { productId: P1 })
+  await write('cartUpsell.keepApprovedSuggestion: none', 'cartUpsell.keepApprovedSuggestion', { productId: P2 })
+  await write('cartUpsell.saveNeverSuggest', 'cartUpsell.saveNeverSuggest', { productIds: [P1, P1, NOPE2] })
+  await write('cartUpsell.saveNeverSuggest: empty', 'cartUpsell.saveNeverSuggest', { productIds: [] })
+  await write('cartUpsell.endTest: keep (merges configs)', 'cartUpsell.endTest', { keep: true }, 'fallback')
+  await write('cartUpsell.endTest', 'cartUpsell.endTest', { keep: false })
+  await write('cartUpsell.endTest: no test', 'cartUpsell.endTest', { keep: true })
+  await write('cartUpsell.setTraffic: no test', 'cartUpsell.setTraffic', { percent: 40 })
+  // Affiliates
+  await write('affiliates.settings.save', 'affiliates.settings.save', { active: false, cookieDays: 14, tds: { enabled: false } })
+  await write('affiliates.settings.save: defaults', 'affiliates.settings.save', {})
+  await write('affiliates.settings.save: 31 days (zod)', 'affiliates.settings.save', { cookieDays: 31 }, 'fallback')
+  await write('affiliates.programs.restore', 'affiliates.programs.restore', { id: ap('PG') })
+  await write('affiliates.programs.restore: unknown', 'affiliates.programs.restore', { id: NOPE2 })
+  await write('affiliates.setStatus: suspend', 'affiliates.setStatus', { id: ap('AF'), status: 'suspended', reason: 'x' })
+  await write('affiliates.setStatus: unknown', 'affiliates.setStatus', { id: NOPE2, status: 'suspended' })
+  await write('affiliates.setStatus: reject (emails)', 'affiliates.setStatus', { id: ap('AF'), status: 'rejected', reason: 'No' }, 'fallback')
+  await write('affiliates.creatives.save: new', 'affiliates.creatives.save', { mediaId: MEDIA, title: ' Story ', caption: ' Swipe up ' })
+  await write('affiliates.creatives.save: edit', 'affiliates.creatives.save', { id: ap('CR'), mediaId: MEDIA, programId: ap('PG'), title: 'Banner 2' })
+  await write('affiliates.creatives.save: unknown', 'affiliates.creatives.save', { id: NOPE2, mediaId: MEDIA })
+  await write('affiliates.creatives.save: unknown media', 'affiliates.creatives.save', { mediaId: NOPE2 }, 'fallback')
+  await write('affiliates.creatives.archive', 'affiliates.creatives.archive', { id: ap('CR'), archived: true })
+  await write('affiliates.creatives.archive: restore', 'affiliates.creatives.archive', { id: ap('CR'), archived: false })
+  // Loyalty
+  await write('loyalty.settings.save', 'loyalty.settings.save', { pointsPer100: 2, reviewPoints: 0, excludeTags: [' staff '], testEmails: [' A@B.COM '] })
+  await write('loyalty.settings.save: defaults', 'loyalty.settings.save', {})
+  await write('loyalty.settings.save: 101 points (zod)', 'loyalty.settings.save', { pointsPer100: 101 }, 'fallback')
+  if (CUST) {
+    await write('loyalty.setBirthday: full date', 'loyalty.setBirthday', { customerId: CUST, birthday: ' 1992-02-29 ' })
+    await write('loyalty.setBirthday: clear', 'loyalty.setBirthday', { customerId: CUST, birthday: null })
+    await write('loyalty.setBirthday: 31 April', 'loyalty.setBirthday', { customerId: CUST, birthday: '04-31' })
+    await write('loyalty.setBirthday: MM-DD', 'loyalty.setBirthday', { customerId: CUST, birthday: '12-25' })
+  }
+  await write('loyalty.setBirthday: unknown customer', 'loyalty.setBirthday', { customerId: NOPE2, birthday: '01-01' })
+  // Reviews
+  await write('reviews.setStatus: hide', 'reviews.setStatus', { ids: [ap('R1'), ap('R2'), NOPE2], status: 'hidden' })
+  await write('reviews.setStatus: publish', 'reviews.setStatus', { ids: [ap('R1'), ap('R1')], status: 'published' })
+  await write('reviews.setStatus: back to waiting', 'reviews.setStatus', { ids: [ap('R2')], status: 'pending' })
+  await write('reviews.setStatus: empty (zod)', 'reviews.setStatus', { ids: [], status: 'hidden' }, 'fallback')
+  await write('reviews.setFeatured', 'reviews.setFeatured', { id: ap('R1'), featured: true })
+  await write('reviews.setFeatured: unknown', 'reviews.setFeatured', { id: NOPE2, featured: true })
+  await write('reviews.reply: edit (no email)', 'reviews.reply', { id: ap('R2'), text: ' Thank you! ' })
+  await write('reviews.reply: first, no email', 'reviews.reply', { id: ap('R1'), text: 'Glad you like it' })
+  await write('reviews.reply: remove', 'reviews.reply', { id: ap('R2'), text: '  ' })
+  await write('reviews.reply: first with email', 'reviews.reply', { id: ap('R3'), text: 'Hi' }, 'fallback')
+  await write('reviews.reply: unknown', 'reviews.reply', { id: NOPE2, text: 'x' })
+  await write('reviews.refreshSummary', 'reviews.refreshSummary', { productId: P2 })
+  await write('reviews.refreshSummary: unknown product', 'reviews.refreshSummary', { productId: NOPE2 })
+  await write('reviews.questions.answer: publish', 'reviews.questions.answer', { id: ap('Q1'), answer: ' Yes ', publish: true })
+  await write('reviews.questions.answer: draft', 'reviews.questions.answer', { id: ap('Q3'), answer: 'Black and white', publish: false })
+  await write('reviews.questions.answer: clear', 'reviews.questions.answer', { id: ap('Q1'), answer: '', publish: true })
+  await write('reviews.questions.answer: asker emailed', 'reviews.questions.answer', { id: ap('Q2'), answer: 'L', publish: true }, 'fallback')
+  await write('reviews.questions.answer: unknown', 'reviews.questions.answer', { id: NOPE2, answer: 'x', publish: false })
+  await write('reviews.questions.setStatus: hide', 'reviews.questions.setStatus', { ids: [ap('Q2'), ap('Q3')], status: 'hidden' })
+  await write('reviews.questions.setStatus: publish (no answer skipped)', 'reviews.questions.setStatus', { ids: [ap('Q1'), ap('Q3')], status: 'published' })
+  await write('reviews.questions.setStatus: publish emails', 'reviews.questions.setStatus', { ids: [ap('Q2')], status: 'published' }, 'fallback')
+  await write('reviews.settings.save', 'reviews.settings.save', {})
+  await write('reviews.settings.save: two fields', 'reviews.settings.save', { maxPerDay: 5, holdPhotos: false })
+  await write('reviews.settings.save: 0 a day (zod)', 'reviews.settings.save', { maxPerDay: 0 }, 'fallback')
+  // Quantity breaks
+  await write('quantityBreaks.saveSettings', 'quantityBreaks.saveSettings', { cartChip: false })
+  await write('quantityBreaks.saveSettings: bad (zod)', 'quantityBreaks.saveSettings', { cartChip: 'no' }, 'fallback')
+  // Aftercare
+  if (CUST) {
+    await write('aftercare.blockClaims', 'aftercare.blockClaims', { customerId: CUST, blocked: true })
+    await write('aftercare.blockClaims: allow', 'aftercare.blockClaims', { customerId: CUST, blocked: false })
+  }
+  await write('aftercare.blockClaims: unknown', 'aftercare.blockClaims', { customerId: NOPE2, blocked: true })
+  await write('aftercare.saveWarrantyRule: brand', 'aftercare.saveWarrantyRule', { kind: 'brand', brand: ' Razer ', length: 2, unit: 'years', askSerial: true })
+  await write('aftercare.saveWarrantyRule: brand taken', 'aftercare.saveWarrantyRule', { kind: 'brand', brand: 'logitech', length: 1, unit: 'years', askSerial: false })
+  await write('aftercare.saveWarrantyRule: edit, no warranty', 'aftercare.saveWarrantyRule', { id: ap('W1'), kind: 'brand', brand: 'Logitech', length: 0, unit: 'years', askSerial: true, refundAllowed: false })
+  await write('aftercare.saveWarrantyRule: product', 'aftercare.saveWarrantyRule', { kind: 'product', productId: P1, length: 6, unit: 'months', askSerial: false, exchangeAllowed: false })
+  await write('aftercare.saveWarrantyRule: product taken', 'aftercare.saveWarrantyRule', { kind: 'product', productId: P1, length: null, unit: null, askSerial: false })
+  await write('aftercare.saveWarrantyRule: unknown product', 'aftercare.saveWarrantyRule', { kind: 'product', productId: NOPE2, length: null, unit: null, askSerial: false })
+  if (COL) await write('aftercare.saveWarrantyRule: collection', 'aftercare.saveWarrantyRule', { kind: 'collection', collectionId: COL, length: 30, unit: 'days', askSerial: false })
+  await write('aftercare.saveWarrantyRule: unknown collection', 'aftercare.saveWarrantyRule', { kind: 'collection', collectionId: NOPE2, length: 30, unit: 'days', askSerial: false })
+  await write('aftercare.saveWarrantyRule: gone', 'aftercare.saveWarrantyRule', { id: NOPE2, kind: 'brand', brand: 'Zowie', length: 1, unit: 'years', askSerial: false })
+  await write('aftercare.saveWarrantyRule: nothing picked', 'aftercare.saveWarrantyRule', { kind: 'brand', brand: '', length: 1, unit: 'years', askSerial: false }, 'fallback')
+  await write('aftercare.saveWarrantyRule: no unit', 'aftercare.saveWarrantyRule', { kind: 'brand', brand: 'X', length: 1, unit: null, askSerial: false }, 'fallback')
+}
+
 // A last fingerprint of every table on both copies (anything the per-case diff could miss).
 const ft = await hashes(oTs)
 const fr = await hashes(oRs)
