@@ -444,12 +444,37 @@ async fn get_program(ctx: &Ctx<'_>, id: &Uuid) -> R<Option<Prog>> {
     }
 }
 
-/// `defaultProgram`: the store's default program; TS makes one on first use (hand back).
-async fn default_program(ctx: &Ctx<'_>) -> R<Prog> {
+async fn find_default(ctx: &Ctx<'_>) -> R<Option<Prog>> {
     // rust-api-ok: PROG_COLS is a fixed column list
     match query_opt_c(ctx, &format!(r#"select {PROG_COLS} from "affiliate_program" where ("affiliate_program"."store_id" = $1 and "affiliate_program"."is_default" = true)"#), &[&ctx.scope.member.store_id]).await? {
-        Some(r) => prog(&r),
-        None => Err(back("no default program yet (TS makes it on first use)")),
+        Some(r) => Ok(Some(prog(&r)?)),
+        None => Ok(None),
+    }
+}
+
+/// `defaultProgram`: the store's default program, made on first use ("Default", slug from
+/// `freeSlug('default')`, rules = `parseProgramRules(apps.settings.affiliates)`).
+async fn default_program(ctx: &Ctx<'_>) -> R<Prog> {
+    if let Some(p) = find_default(ctx).await? {
+        return Ok(p);
+    }
+    // parseAppsSettings(store.apps) then appSettingsOf(.., 'affiliates')
+    let raw = query_opt_c(ctx, r#"select "apps" from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id]).await?.and_then(|r| r.get::<_, Option<Value>>(0)).unwrap_or(Value::Null);
+    let apps = parse_or(zprog!("apps_settings"), &raw, &json!({})).map_err(back)?;
+    let entry = apps.get("settings").and_then(|s| s.get("affiliates")).cloned().filter(|v| !v.is_null()).unwrap_or(json!({}));
+    let defaults = parse_or(zprog!("program_rules"), &json!({}), &json!({})).map_err(back)?;
+    let rules = parse_or(zprog!("program_rules"), &entry, &defaults).map_err(back)?;
+    let slug = free_slug(ctx, "default", None).await?;
+    exec_c(
+        ctx,
+        // rust-api-ok: NEW_ID_SQL is a fixed fragment
+        &format!(r#"insert into "affiliate_program" ("id", "store_id", "name", "slug", "is_default", "rules") values ({NEW_ID_SQL}, $1, 'Default', $2, true, $3) on conflict do nothing"#),
+        &[&ctx.scope.member.store_id, &slug, &rules],
+    )
+    .await?;
+    match find_default(ctx).await? {
+        Some(p) => Ok(p),
+        None => Err(back("default program not saved")),
     }
 }
 

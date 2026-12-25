@@ -847,7 +847,8 @@ reverse with a clawback when in a payout, hold started for delivered orders) and
 moves up too: the `loyalty_notification` row (TS writes no queue job here). Hand-backs: a due
 commission on a returned order (TS asks returns whether it was swapped), two due commissions with
 the same hold end (row order not fixed), a first move up onto a tier with a free reward (random
-code), non-ASCII blocklist values. Sweep section `apps6` (fixture keys start with `au`).
+code), non-ASCII blocklist values. Sweep section `apps6` (fixture keys start with `au`). The default
+program is now made on first use as in TS (`defaultProgram`); `apps6` 23/23 on 26 Dec.
 Not started: loyalty points writes (need `changeStoreCredit` and the store credit ledger in Rust),
 AI calls (need a Vercel AI SDK compatible client), Judge.me import, portal domain, aftercare steps.
 
