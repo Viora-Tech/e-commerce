@@ -2347,3 +2347,384 @@ pub async fn s9_store_theme(ctx: &Ctx<'_>, i: In) -> R<V> {
 async fn query_one_c_settings(ctx: &Ctx<'_>, sql: &str, params: &[&(dyn tokio_postgres::types::ToSql + Sync)]) -> R<Value> {
     Ok(super::query_one_c(ctx, sql, params).await?.get::<_, Option<Value>>(0).unwrap_or(Value::Null))
 }
+
+// ---- Notification and courier settings (`prepareProviderSettings`) ---------------------------
+
+const DESTINATION_KEYS: [&str; 5] = ["baseUrl", "endpoint", "host", "accountId", "bucket"];
+
+fn is_masked(v: Option<&Value>) -> bool {
+    v.and_then(Value::as_str).is_some_and(|s| s.starts_with("••••"))
+}
+
+fn is_encrypted(v: &str) -> bool {
+    v.starts_with("v1.") || v.starts_with("v2.")
+}
+
+/// `mergeMaskedSecrets(stored, raw)`: a masked value keeps the stored one; refused (the field
+/// named) when a destination field moves while a stored secret is kept.
+fn merge_masked(stored: &serde_json::Map<String, Value>, raw: &serde_json::Map<String, Value>) -> Result<serde_json::Map<String, Value>, String> {
+    let truthy = |k: &str| stored.get(k).and_then(Value::as_str).is_some_and(|s| !s.is_empty());
+    if raw.iter().any(|(k, v)| is_masked(Some(v)) && truthy(k)) {
+        let mut keys: Vec<&String> = raw.keys().collect();
+        for k in stored.keys() {
+            if !keys.contains(&k) {
+                keys.push(k);
+            }
+        }
+        for key in keys {
+            if !DESTINATION_KEYS.contains(&key.as_str()) || is_masked(raw.get(key)) {
+                continue;
+            }
+            let before = super::input::js_trim(stored.get(key).and_then(Value::as_str).unwrap_or("")).to_string();
+            let after = match raw.get(key) {
+                Some(v) => super::input::js_trim(v.as_str().unwrap_or("")).to_string(),
+                None => before.clone(),
+            };
+            if before != after {
+                return Err(key.clone());
+            }
+        }
+    }
+    Ok(raw.iter().map(|(k, v)| (k.clone(), if is_masked(Some(v)) && truthy(k) { stored[k].clone() } else { v.clone() })).collect())
+}
+
+/// `isValidPincode` on ASCII text.
+fn pincode_valid(v: &str) -> bool {
+    let c: String = v.chars().filter(|ch| !ch.is_ascii_whitespace() && *ch != '-').collect();
+    c.len() == 6 && c.bytes().all(|b| b.is_ascii_digit()) && !c.starts_with('0')
+}
+
+/// `courierBaseUrlProblem(raw, domains)`.
+fn base_url_problem(raw: &str, domains: &[&str]) -> Option<String> {
+    let value = raw.trim();
+    if value.is_empty() {
+        return None;
+    }
+    let Ok(url) = url::Url::parse(value) else { return Some("base URL is not a valid address".into()) };
+    if url.scheme() != "https" {
+        return Some("base URL must start with https://".into());
+    }
+    if !url.username().is_empty() || url.password().is_some() || url.port().is_some() {
+        return Some("base URL must not carry a port or login".into());
+    }
+    let host = url.host_str().unwrap_or("").to_lowercase();
+    if domains.iter().any(|d| host == *d || host.ends_with(&format!(".{d}"))) {
+        None
+    } else {
+        Some(format!("base URL must be on {}", domains.join(" or ")))
+    }
+}
+
+/// Each factory's `validateConfig(raw)` errors, for the providers of these two registries. A
+/// config with non-ASCII text, or a check only TS can make, hands back.
+fn provider_errors(id: &str, r: &serde_json::Map<String, Value>) -> R<Vec<String>> {
+    if r.values().any(|v| !v.as_str().is_some_and(str::is_ascii)) {
+        return Err(hand_back("provider config: non-ASCII or non-text value"));
+    }
+    let raw = |k: &str| r.get(k).and_then(Value::as_str);
+    let t = |k: &str| raw(k).unwrap_or("").trim().to_string();
+    let blank = |k: &str| t(k).is_empty();
+    let re = |p: &str, s: &str| regex::Regex::new(p).expect("validator regex").is_match(s);
+    let email = |s: &str| re(r"^[^\s@]+@[^\s@]+\.[^\s@]+$", s);
+    let mut e: Vec<String> = Vec::new();
+    let need = |e: &mut Vec<String>, cond: bool, msg: &str| {
+        if cond {
+            e.push(msg.to_string());
+        }
+    };
+    let origin = |e: &mut Vec<String>| {
+        if !pincode_valid(&t("originPincode")) {
+            e.push("origin PIN code must be 6 digits".into());
+        }
+    };
+    let iec = |e: &mut Vec<String>| {
+        let v = t("iec");
+        if !v.is_empty() && !re(r"^[A-Za-z0-9]{10}$", &v) {
+            e.push("IEC must be 10 letters or digits".into());
+        }
+    };
+    let gstin = |e: &mut Vec<String>| {
+        let v = t("sellerGstin").to_uppercase();
+        if !v.is_empty() && !re(r"^[0-9A-Z]{15}$", &v) {
+            e.push("GSTIN must be 15 characters".into());
+        }
+    };
+    let base = |e: &mut Vec<String>, d: &[&str]| {
+        if let Some(p) = base_url_problem(raw("baseUrl").unwrap_or(""), d) {
+            e.push(p);
+        }
+    };
+    match id {
+        "log" | "log-sms" | "fake" => {}
+        "ses" => {
+            need(&mut e, raw("region").unwrap_or("").is_empty(), "region is required");
+            need(&mut e, raw("accessKeyId").unwrap_or("").is_empty(), "access key ID is required");
+            need(&mut e, raw("secretAccessKey").unwrap_or("").is_empty(), "secret access key is required");
+            need(&mut e, !email(raw("fromEmail").unwrap_or("")), "from address must be an email");
+            let set = t("configurationSetName");
+            let arn = t("eventsTopicArn");
+            need(&mut e, !set.is_empty() && !re(r"^[A-Za-z0-9_-]{1,64}$", &set), "configuration set: letters, digits, _ and - only");
+            need(&mut e, !arn.is_empty() && !re(r"^arn:aws:sns:[a-z]{2}(-[a-z]+)+-\d:\d{12}:[A-Za-z0-9_-]{1,256}$", &arn), "SNS topic ARN should look like arn:aws:sns:ap-south-1:123456789012:ses-events");
+            need(&mut e, !arn.is_empty() && set.is_empty(), "the SNS topic needs the configuration set that publishes to it");
+        }
+        "whatsapp" => {
+            need(&mut e, !re(r"^\d+$", raw("phoneNumberId").unwrap_or("")), "phone number ID should be numeric");
+            need(&mut e, raw("accessToken").unwrap_or("").is_empty(), "access token is required");
+        }
+        "delhivery" => {
+            need(&mut e, blank("apiToken"), "API token is required");
+            need(&mut e, blank("clientName"), "client name is required");
+            need(&mut e, blank("pickupLocationName"), "pickup location name is required");
+            origin(&mut e);
+            base(&mut e, &["delhivery.com"]);
+        }
+        "shiprocket" => {
+            need(&mut e, !email(&t("email")), "a valid API user email is required");
+            need(&mut e, blank("password"), "password is required");
+            need(&mut e, blank("pickupLocationName"), "pickup location nickname is required");
+            origin(&mut e);
+            base(&mut e, &["shiprocket.in"]);
+        }
+        "rapidshyp" => {
+            need(&mut e, blank("apiKey"), "API key is required");
+            need(&mut e, blank("storeName"), "store name is required");
+            need(&mut e, blank("pickupAddressName"), "pickup location nickname is required");
+            origin(&mut e);
+            base(&mut e, &["rapidshyp.com"]);
+        }
+        "shipway" => {
+            let digits = |k: &str| re(r"^\d+$", &t(k));
+            need(&mut e, !re(r"^\S+@\S+\.\S+$", &t("email")), "a valid Shipway email is required");
+            need(&mut e, blank("licenseKey"), "License Key is required");
+            need(&mut e, !digits("warehouseId"), "pickup warehouse ID must be a number");
+            need(&mut e, !blank("returnWarehouseId") && !digits("returnWarehouseId"), "return warehouse ID must be a number");
+            need(&mut e, !blank("returnReasonId") && !digits("returnReasonId"), "return reason ID must be a number");
+            origin(&mut e);
+            base(&mut e, &["shipway.com"]);
+        }
+        "bluedart" => {
+            need(&mut e, blank("clientId"), "client ID is required");
+            need(&mut e, blank("clientSecret"), "client secret is required");
+            need(&mut e, blank("loginId"), "login ID is required");
+            need(&mut e, blank("licenceKey"), "licence key is required");
+            need(&mut e, blank("customerCode"), "customer code is required");
+            need(&mut e, !re(r"^[A-Za-z]{3}$", &t("originArea")), "origin area code must be 3 letters");
+            origin(&mut e);
+            base(&mut e, &["bluedart.com"]);
+        }
+        "dtdc" => {
+            need(&mut e, blank("apiKey"), "API key is required");
+            need(&mut e, blank("customerCode"), "customer code is required");
+            origin(&mut e);
+            need(&mut e, blank("trackingUsername") != blank("trackingPassword"), "tracking needs both the username and the password");
+            base(&mut e, &["shipsy.io", "shipsy.in"]);
+        }
+        "india-post" => {
+            origin(&mut e);
+            let fee = t("codFeeRupees");
+            if !fee.is_empty() && !re(r"^[0-9]+(\.[0-9]+)?$", &fee) {
+                return Err(hand_back("india-post COD fee: JS Number() decides"));
+            }
+            if !blank("tariffOverride") {
+                return Err(hand_back("india-post tariff override (parseTariffOverride)"));
+            }
+        }
+        "xpressbees" => {
+            need(&mut e, !email(&t("email")), "a valid login email is required");
+            need(&mut e, blank("password"), "password is required");
+            need(&mut e, blank("warehouseName"), "pickup warehouse name is required");
+            origin(&mut e);
+            base(&mut e, &["xpressbees.com"]);
+        }
+        "ekart" => {
+            need(&mut e, blank("clientId"), "client ID is required");
+            need(&mut e, blank("username"), "API username is required");
+            need(&mut e, blank("password"), "API password is required");
+            origin(&mut e);
+            need(&mut e, blank("sellerName"), "seller name is required");
+            need(&mut e, blank("sellerAddress"), "seller billing address is required");
+            gstin(&mut e);
+            let s = t("webhookSecret");
+            need(&mut e, !s.is_empty() && (s.len() < 6 || s.len() > 30), "webhook secret must be 6 to 30 characters");
+            base(&mut e, &["ekartlogistics.in"]);
+        }
+        "shadowfax" => {
+            need(&mut e, blank("apiToken"), "API key is required");
+            origin(&mut e);
+            gstin(&mut e);
+            base(&mut e, &["shadowfax.in"]);
+        }
+        "dhl-express" => {
+            need(&mut e, blank("apiKey"), "API key is required");
+            need(&mut e, blank("apiSecret"), "API secret is required");
+            need(&mut e, !re(r"^\d{6,12}$", &t("accountNumber")), "DHL account number must be digits");
+            origin(&mut e);
+            need(&mut e, blank("originCity"), "origin city is required");
+            iec(&mut e);
+        }
+        "fedex" => {
+            need(&mut e, blank("clientId"), "API key is required");
+            need(&mut e, blank("clientSecret"), "secret key is required");
+            let (acct, pin, city) = (t("accountNumber"), t("originPincode"), t("originCity"));
+            if !acct.is_empty() || !pin.is_empty() || !city.is_empty() {
+                need(&mut e, !re(r"^\d{9,12}$", &acct), "FedEx account number must be 9 digits");
+                need(&mut e, !pincode_valid(&pin), "origin PIN code must be 6 digits");
+                need(&mut e, city.is_empty(), "origin city is required");
+            }
+            iec(&mut e);
+        }
+        "shipglobal" => {
+            let user = raw("username").or(raw("email")).unwrap_or("").trim().to_string();
+            need(&mut e, user.is_empty(), "API username is required");
+            need(&mut e, raw("password").unwrap_or("").is_empty(), "API password is required");
+            origin(&mut e);
+            need(&mut e, blank("originCity"), "origin city is required");
+            iec(&mut e);
+        }
+        other => return Err(hand_back(format!("validateConfig for {other} is not ported"))),
+    }
+    Ok(e)
+}
+
+/// `prepareProviderSettings(input, current, registry, settingsSecret(), kind)`: masked secrets
+/// filled from `current`, every enabled provider checked by its factory, secret fields
+/// encrypted (blobs under an older key moved onto the current one when the current key opens them).
+fn prepare_providers(ctx: &Ctx<'_>, mut input: Value, current: &Value, reg: &[&Value], kind: &str) -> R<Value> {
+    let Some(secret) = ctx.keys.current.clone() else { return Err(hand_back("no SETTINGS_SECRET")) };
+    let empty = serde_json::Map::new();
+    let mut providers = input.get("providers").and_then(Value::as_object).cloned().unwrap_or_default();
+    for (id, cfg) in providers.iter_mut() {
+        let raw = cfg.as_object().ok_or_else(|| hand_back("provider config not an object"))?;
+        let stored = current.get("providers").and_then(|p| p.get(id)).and_then(Value::as_object).unwrap_or(&empty);
+        match merge_masked(stored, raw) {
+            Ok(m) => *cfg = Value::Object(m),
+            Err(field) => {
+                return Err(Out::Err(RpcError::new(
+                    "BAD_REQUEST",
+                    400,
+                    format!("You changed \"{field}\", so type the secret key again. For safety, a saved key is never reused for a new bucket or address."),
+                )))
+            }
+        }
+    }
+    let enabled: Vec<String> = input.get("enabled").and_then(Value::as_array).map(|l| l.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
+    for id in &enabled {
+        let Some(f) = reg.iter().find(|f| f["id"] == id.as_str()) else {
+            return Err(Out::Err(RpcError::new("BAD_REQUEST", 400, format!("Unknown {kind} {id}"))));
+        };
+        let mut view = serde_json::Map::new();
+        if let Some(from) = f.get("credentialsFrom").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+            if let Some(b) = providers.get(from).and_then(Value::as_object) {
+                view.extend(b.clone());
+            }
+        }
+        if let Some(own) = providers.get(id).and_then(Value::as_object) {
+            view.extend(own.clone());
+        }
+        for v in view.values_mut() {
+            if v.as_str().is_some_and(is_encrypted) {
+                *v = Value::String("x".repeat(8));
+            }
+        }
+        let errors = provider_errors(id, &view)?;
+        if !errors.is_empty() {
+            let label = f["label"].as_str().unwrap_or(id);
+            return Err(Out::Err(RpcError::new("BAD_REQUEST", 400, format!("{label}: {}", errors.join(", ")))));
+        }
+    }
+    let only_current = crate::crypto::Keyring { current: Some(secret.clone()), previous: vec![] };
+    let prefix = format!("v2.{}.", crate::crypto::key_id(&secret));
+    for (id, cfg) in providers.iter_mut() {
+        let Some(m) = cfg.as_object_mut() else { continue };
+        for (k, v) in m.iter_mut() {
+            let Some(s) = v.as_str() else { return Err(hand_back("provider value not text")) };
+            let next = if is_encrypted(s) {
+                if s.starts_with(&prefix) {
+                    s.to_string()
+                } else {
+                    match crate::crypto::decrypt_secret(s, &only_current) {
+                        Ok(Some(plain)) => crate::crypto::encrypt_secret(&plain, &secret),
+                        Ok(None) => s.to_string(),
+                        Err(w) => return Err(hand_back(w)),
+                    }
+                }
+            } else if !s.is_empty() && super::settings_reads::is_secret(reg, id, k) {
+                crate::crypto::encrypt_secret(s, &secret)
+            } else {
+                s.to_string()
+            };
+            *v = Value::String(next);
+        }
+    }
+    input["providers"] = Value::Object(providers);
+    Ok(input)
+}
+
+async fn store_apps(ctx: &Ctx<'_>) -> R<Vec<String>> {
+    let row = query_opt_c(ctx, r#"select "apps" from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id]).await?;
+    let apps: Option<Value> = row.and_then(|r| r.get(0));
+    Ok(super::dashboard::apps_installed(apps.as_ref()))
+}
+
+/// `store.updateNotifications`: the channels saved with their secrets encrypted, answered with
+/// them masked.
+pub async fn s9_store_notifications(ctx: &Ctx<'_>, i: In) -> R<V> {
+    use super::settings_reads as sr;
+    let input = parse_in(zprog!("in_s9_store_notifications"), &i)?;
+    let row = query_opt_c(ctx, r#"select "notifications" from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id]).await?;
+    let raw: Option<Value> = row.and_then(|r| r.get(0));
+    let current = sr::parse_notifications(raw.as_ref()).to_value();
+    let reg = sr::registry("notifications", &store_apps(ctx).await?);
+    let next = prepare_providers(ctx, input, &current, &reg, "notification channel")?;
+    let saved = query_opt_c(ctx, r#"update "store" set "notifications" = $1 where "store"."id" = $2 returning "notifications""#, &[&next, &ctx.scope.member.store_id]).await?;
+    let out = match saved {
+        Some(r) => {
+            let blob: Option<Value> = r.get(0);
+            V::J(sr::present(ctx, sr::parse_notifications(blob.as_ref()), &reg)?.to_value())
+        }
+        None => V::Null,
+    };
+    record_change(ctx, "store.updateNotifications", &i, &out).await;
+    Ok(out)
+}
+
+/// `store.updateShipping`: courier settings (packages and the off switches stay as stored),
+/// secrets encrypted; the ship-from PIN from the default location until the merchant sets one.
+pub async fn s9_store_shipping(ctx: &Ctx<'_>, i: In) -> R<V> {
+    use super::settings_reads as sr;
+    let mut input = parse_in(zprog!("in_s9_store_shipping"), &i)?;
+    let Some(o) = input.as_object_mut() else { return Err(hand_back("input not an object")) };
+    let origin_set = o.shift_remove("originPincodeSet").and_then(|v| v.as_bool()) == Some(true);
+    let row = query_one_c_settings(ctx, r#"select "shipping" from "store" where "store"."id" = $1 for update"#, &[&ctx.scope.member.store_id]).await?;
+    let raw = if row.is_null() { None } else { Some(row) };
+    let current = super::shipping_settings::parse_shipping_settings(raw.as_ref()).to_value();
+    o.insert("inactive".into(), current.get("inactive").cloned().unwrap_or(Value::Null));
+    o.insert("boxPresets".into(), current.get("boxPresets").cloned().unwrap_or(Value::Null));
+    let reg = sr::registry("shipping", &store_apps(ctx).await?);
+    let mut next = prepare_providers(ctx, input, &current, &reg, "courier")?;
+    let saved_origin = raw.as_ref().and_then(|b| b.get("policy")).and_then(|p| p.get("originPincode")).is_some_and(Value::is_string);
+    if !(origin_set || saved_origin) {
+        let home = query_opt_c(ctx, r#"select "pincode" from "location" where ("location"."is_default" = true and "location"."active" = true) limit 1"#, &[]).await?;
+        let pin = home.and_then(|r| r.get::<_, Option<String>>(0)).map(|p| super::input::js_trim(&p).to_string());
+        let Some(policy) = next.get_mut("policy").and_then(Value::as_object_mut) else { return Err(hand_back("shipping policy not an object")) };
+        match pin {
+            Some(p) if !p.is_ascii() => return Err(hand_back("location PIN not ASCII")),
+            Some(p) if pincode_valid(&p) => {
+                policy.insert("originPincode".into(), Value::String(p));
+            }
+            _ => {
+                policy.shift_remove("originPincode");
+            }
+        }
+    }
+    let saved = query_opt_c(ctx, r#"update "store" set "shipping" = $1 where "store"."id" = $2 returning "shipping""#, &[&next, &ctx.scope.member.store_id]).await?;
+    let out = match saved {
+        Some(r) => {
+            let blob: Option<Value> = r.get(0);
+            V::J(sr::present(ctx, super::shipping_settings::parse_shipping_settings(blob.as_ref()), &reg)?.to_value())
+        }
+        None => V::Null,
+    };
+    record_change(ctx, "store.updateShipping", &i, &out).await;
+    Ok(out)
+}

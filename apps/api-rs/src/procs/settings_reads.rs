@@ -20,7 +20,7 @@ fn providers() -> &'static Value {
 }
 
 /// `registriesForStore(...)[kind]`: the factories of core and the installed apps, in order.
-fn registry<'a>(kind: &str, installed: &[String]) -> Vec<&'a Value> {
+pub(super) fn registry<'a>(kind: &str, installed: &[String]) -> Vec<&'a Value> {
     providers()[kind]
         .as_array()
         .map(|a| a.iter().filter(|f| f["plugin"] == "core" || installed.iter().any(|p| f["plugin"] == p.as_str())).collect())
@@ -52,7 +52,7 @@ fn secret_name(k: &str) -> bool {
 }
 
 /// `isSecretField(fieldsOf, id, key)` with `fieldsOf = registry.get(baseProviderId(id))?.fields`.
-fn is_secret(reg: &[&Value], provider: &str, key: &str) -> bool {
+pub(super) fn is_secret(reg: &[&Value], provider: &str, key: &str) -> bool {
     let base = provider.split('~').next().unwrap_or(provider);
     let flagged = reg
         .iter()
@@ -77,7 +77,7 @@ fn known(reg: &[&Value], provider: &str) -> bool {
 }
 
 /// `presentProviderSettings(s, settingsSecret(), registry, previousSecrets())`.
-fn present(ctx: &Ctx<'_>, mut s: J, reg: &[&Value]) -> R<J> {
+pub(super) fn present(ctx: &Ctx<'_>, mut s: J, reg: &[&Value]) -> R<J> {
     if ctx.keys.current.is_none() {
         return Err(Out::Fallback("no SETTINGS_SECRET".into()));
     }

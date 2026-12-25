@@ -300,6 +300,8 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("shipping.packages.delete", Spec { required: Some("settings.manage"), any: &[], write: true }),
     ("store.updateGeneral", Spec { required: Some("settings.manage"), any: &[], write: true }),
     ("store.updateTheme", Spec { required: Some("online_store.write"), any: &[], write: true }),
+    ("store.updateNotifications", Spec { required: Some("settings.manage"), any: &[], write: true }),
+    ("store.updateShipping", Spec { required: Some("settings.manage"), any: &[], write: true }),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -586,6 +588,8 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "shipping.packages.delete" => b15::s9_package_delete(ctx, i).await,
         "store.updateGeneral" => b15::s9_store_general(ctx, i).await,
         "store.updateTheme" => b15::s9_store_theme(ctx, i).await,
+        "store.updateNotifications" => b15::s9_store_notifications(ctx, i).await,
+        "store.updateShipping" => b15::s9_store_shipping(ctx, i).await,
         _ => return super::kit_routes_b::call(ctx, path, i).await,
     })
 }

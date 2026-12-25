@@ -586,6 +586,15 @@ fn check_hook(hook: &str, v: &Value) -> Result<bool, ZErr> {
     match (hook, v) {
         // invoices/src/settings.ts seller.gstin: '' or a valid GSTIN (validateGstin).
         ("gstin", Value::String(g)) => Ok(g.is_empty() || gstin_ok(g)),
+        // shipping/src/pincode.ts isValidPincode: spaces and dashes dropped, then 6 digits not
+        // starting with 0. Non-ASCII text (JS `\s` differs) is TS's to judge.
+        ("pincode", Value::String(p)) => {
+            if !p.is_ascii() {
+                return Err(ZErr::Unsupported("pincode with non-ASCII".into()));
+            }
+            let c: String = p.chars().filter(|ch| !matches!(ch, ' ' | '\t' | '\n' | '\r' | '\u{b}' | '\u{c}' | '-')).collect();
+            Ok(c.len() == 6 && c.bytes().all(|b| b.is_ascii_digit()) && !c.starts_with('0'))
+        }
         // invoices/src/series.ts patternOk.
         ("series_pattern", Value::String(p)) => Ok(series_pattern_ok(p)),
         // core catalog/filter-config.ts FilterGroupConfigSchema: a keyed source needs a valid key.

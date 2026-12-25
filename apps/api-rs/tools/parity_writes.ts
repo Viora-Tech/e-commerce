@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -38,6 +38,10 @@ for (const db of [TS_DB, RS_DB]) {
 
 process.env.SETTINGS_SECRET ||= 'dev-only-settings-secret'
 process.env.SETTINGS_SECRET_PREVIOUS ||= 'api-rs-parity-previous-key-0123456789'
+// PW_ONLY=settings9-stepup turns step-up on for both sides (TS through the call context, Rust through
+// its env; an api-rs started by hand needs STEP_UP_ENFORCE=1 as well).
+const stepUp = (process.env.PW_ONLY ?? '').split(',').includes('settings9-stepup')
+if (stepUp) process.env.STEP_UP_ENFORCE = '1'
 process.env.DATABASE_URL = appUrl(TS_DB)
 process.env.DATABASE_URL_OWNER = ownerUrl(TS_DB)
 process.env.REDIS_URL ||= 'redis://127.0.0.1:6379'
@@ -189,6 +193,7 @@ async function tsCall(path: string, input: unknown, onRs = false) {
         headers,
         visitors: { live: async () => 0, daily: async () => ({}) },
         notifications: { add: async () => undefined },
+        stepUpEnforce: stepUp,
         ...(onRs ? queuesRs : queuesTs),
       },
       path: path.split('.'),
@@ -3781,6 +3786,30 @@ if (want('settings9')) {
   await write('store.updateGeneral: blanks', 'store.updateGeneral', { name: ' S9 Store ', contactEmail: '', contactPhone: '', address: { city: ' Pune ' }, timezone: 'Asia/Kolkata', gstRatePercent: 12.5 })
   await write('store.updateGeneral: email (hands back)', 'store.updateGeneral', { name: 'S9', contactEmail: 'a@b.co', contactPhone: '', address: {}, timezone: 'Asia/Kolkata' }, 'fallback')
   await write('store.updateTheme: unchanged settings', 'store.updateTheme', {})
+  // Notification and courier settings: secrets are compared decrypted (mask's <enc:…>).
+  await write('store.updateNotifications: log channel', 'store.updateNotifications', { enabled: ['log'], providers: { log: {} } })
+  await write('store.updateNotifications: WhatsApp keys saved, not on', 'store.updateNotifications', { enabled: ['log'], providers: { log: {}, whatsapp: { phoneNumberId: '1234567890', accessToken: 'EAAG-parity-token-9876' } } })
+  await write('store.updateNotifications: masked token kept', 'store.updateNotifications', { enabled: ['log'], providers: { log: {}, whatsapp: { phoneNumberId: '1234567890', accessToken: '••••9876' } } })
+  await write('store.updateNotifications: WhatsApp on, bad id', 'store.updateNotifications', { enabled: ['whatsapp'], providers: { whatsapp: { phoneNumberId: 'abc', accessToken: '••••9876' } } })
+  await write('store.updateNotifications: SES missing fields', 'store.updateNotifications', { enabled: ['ses'], providers: { ses: { region: '', fromEmail: 'nope' } } })
+  await write('store.updateNotifications: unknown channel', 'store.updateNotifications', { enabled: ['pigeon'], providers: {} })
+  await write('store.updateShipping: courier keys saved, not on', 'store.updateShipping', { enabled: ['fake'], providers: { delhivery: { apiToken: 'dlv-parity-token-1234', clientName: 'Parity', pickupLocationName: 'Home', originPincode: '110001' } } })
+  await write('store.updateShipping: masked token, base URL moved', 'store.updateShipping', { enabled: [], providers: { delhivery: { apiToken: '••••1234', baseUrl: 'https://evil.example.com' } } })
+  await write('store.updateShipping: Delhivery on, bad base URL', 'store.updateShipping', { enabled: ['delhivery'], providers: { delhivery: { apiToken: '••••1234', clientName: 'Parity', pickupLocationName: 'Home', originPincode: '110001', baseUrl: 'http://track.delhivery.com' } } })
+  await write('store.updateShipping: Delhivery on', 'store.updateShipping', { enabled: ['delhivery'], providers: { delhivery: { apiToken: '••••1234', clientName: 'Parity', pickupLocationName: 'Home', originPincode: '110 001' } } })
+  await write('store.updateShipping: origin PIN set by the merchant', 'store.updateShipping', { enabled: ['fake'], providers: {}, policy: { originPincode: '560001' }, originPincodeSet: true })
+  await write('store.updateShipping: bad origin PIN (zod)', 'store.updateShipping', { enabled: [], providers: {}, policy: { originPincode: '012345' } }, 'fallback')
+}
+// PW_ONLY=settings9-stepup (kit 15 round 12, unswept when written): run it ALONE. STEP_UP_ENFORCE=1 on
+// both sides; the parity session never re-verified, so TS refuses sensitive calls (STEP_UP_REQUIRED)
+// and Rust must hand each of them back. A non-sensitive write still runs in Rust.
+if (only.includes('settings9-stepup')) {
+  await write('step-up: discounts.delete', 'discounts.delete', { id: NOPE }, 'fallback')
+  await write('step-up: markets.delete', 'markets.delete', { id: NOPE }, 'fallback')
+  await write('step-up: shipping.zones.delete', 'shipping.zones.delete', { id: NOPE }, 'fallback')
+  await write('step-up: analytics.targets.delete', 'analytics.targets.delete', { id: NOPE }, 'fallback')
+  await write('step-up: products.bulk delete', 'products.bulk', { ids: [NOPE], action: { kind: 'delete' } }, 'fallback')
+  await write('step-up: not sensitive (rename) still ported', 'analytics.renameSavedReport', { id: NOPE, name: 'X' })
 }
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  [${r.touched.join(',')}]  ${r.ok && r.kind === 'port' ? '' : r.note.slice(0, 260)}`)
 const failed = results.filter((r) => !r.ok).length
