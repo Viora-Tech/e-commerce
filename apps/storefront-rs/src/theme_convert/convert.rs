@@ -168,7 +168,8 @@ fn collect_hide(parts: &BTreeMap<String, FileOut>, caller: &str, includes: &[Inc
         let Some(p) = parts.get(&inc.name) else { continue };
         if !inc.shares {
             for f in &p.conv.free {
-                if visible.contains(f) && !inc.params.contains(f) {
+                // A bare `size` with no `size` argument reads the page globals' count in Liquid.
+                if (visible.contains(f) || f == "size") && !inc.params.contains(f) {
                     hide.entry(caller.to_string()).or_default().entry(inc.name.clone()).or_default().insert(f.clone());
                 }
             }
@@ -202,6 +203,10 @@ fn walk(
         // LiquidJS reads a bare `size` / `first` / `last` from the scope object itself (the
         // number of variables...), which no readable template can say.
         for odd in ["size", "first", "last"] {
+            // `render` passes `size` (the globals' count, `shopify_globals_size()`).
+            if odd == "size" && !inc.shares {
+                continue;
+            }
             if p.conv.free.contains(odd) && !inc.params.contains(odd) {
                 why.insert(format!("part-reads-scope-property:{}:{odd}", inc.name));
             }

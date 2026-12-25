@@ -936,6 +936,7 @@ impl<'a> Conv<'a> {
             "render" | "include" => self.render_tag(t),
             "form" => self.form_tag(t),
             "paginate" => self.paginate_tag(t),
+            "content_for" => self.content_for_tag(t),
             other => self.fail(format!("tag:{other}")),
         }
     }
@@ -1025,7 +1026,16 @@ impl<'a> Conv<'a> {
         let tok = &t.tok;
         let mut tk = tok.tokenizer();
         let Ok(Some(name_e)) = tk.read_value() else { return self.fail("render-syntax") };
-        let Expr::Lit { value: LValue::Str(snippet), .. } = &name_e else { return self.fail("render-dynamic-name") };
+        let Expr::Lit { value: LValue::Str(snippet), .. } = &name_e else {
+            // `{% render block %}`: an app block's slot (the Liquid render hook), nothing more.
+            tk.skip_blank();
+            if tok.name != "render" || tk.p < tk.n {
+                return self.fail("render-dynamic-name");
+            }
+            let (v, _) = self.expr(&name_e)?;
+            self.push_tag(Kind::Var, format!("shopify_app_block({v})"), Some(tok));
+            return Ok(());
+        };
         let snippet = snippet.to_string();
         tk.skip_blank();
         let save = tk.p;
@@ -1065,7 +1075,14 @@ impl<'a> Conv<'a> {
             for n in self.cx.hide.get(&snippet).into_iter().flatten() {
                 if !params.contains(n) && with.as_ref().is_none_or(|w| &w.0 != n) {
                     // A page global the caller has a variable for: the snippet reads the page's.
-                    binds.push(if super::convert::GLOBALS.contains(&n.as_str()) { format!("{n}=globals.{n}") } else { format!("{n}=undefined") });
+                    binds.push(if n == "size" {
+                        // Liquid reads the page globals' key count for a bare `size` here.
+                        "size=shopify_globals_size()".to_string()
+                    } else if super::convert::GLOBALS.contains(&n.as_str()) {
+                        format!("{n}=globals.{n}")
+                    } else {
+                        format!("{n}=undefined")
+                    });
                     params.insert(n.clone());
                 }
             }
@@ -1147,6 +1164,43 @@ impl<'a> Conv<'a> {
             c.nodes(&t.branches[0].nodes)
         })?;
         self.push_tag(Kind::Block, "endcall".into(), Some(tok));
+        Ok(())
+    }
+
+    /// `{% content_for 'blocks' %}` / `{% content_for 'block', type: 'x', id: 'y' %}` →
+    /// `{{ shopify_content_for("blocks", [["id", "y"], ...]) }}`: the Liquid tag runs on the page
+    /// (theme blocks stay Liquid files). Sections only; the kind must be written out.
+    fn content_for_tag(&mut self, t: &Tag) -> R<()> {
+        let tok = &t.tok;
+        if !matches!(self.cx.kind, FileKind::Section) {
+            return self.fail("tag:content_for");
+        }
+        static CLOSEST: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+        let re = CLOSEST.get_or_init(|| regex::Regex::new(r"\bclosest\.(\w+)\s*:").expect("closest regex"));
+        let args = re.replace_all(&tok.args(), "closest__$1:").into_owned();
+        let mut tk = crate::liquid::lexer::Tokenizer::from_str(&args);
+        let Ok(Some(Expr::Lit { value: LValue::Str(kind), .. })) = tk.read_value() else { return self.fail("content_for-syntax") };
+        if &*kind != "blocks" && &*kind != "block" {
+            return self.fail("content_for-syntax");
+        }
+        tk.skip_blank();
+        if tk.peek(0) == Some(',') {
+            tk.advance();
+        }
+        let Ok(hash) = tk.read_hashes() else { return self.fail("content_for-syntax") };
+        let mut pairs = Vec::new();
+        for (k, v) in &hash {
+            if !k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') || k.is_empty() {
+                return self.fail("content_for-syntax");
+            }
+            let val = match v {
+                Some(e) => self.expr(e)?.0,
+                None => "none".into(),
+            };
+            pairs.push(format!("[{}, {val}]", quote(k)));
+        }
+        self.read("section");
+        self.push_tag(Kind::Var, format!("shopify_content_for({}, [{}])", quote(&kind), pairs.join(", ")), Some(tok));
         Ok(())
     }
 
@@ -1399,5 +1453,16 @@ mod tests {
         let c = conv("{% render 'card', product: product, show: true %}");
         assert!(c.reasons.is_empty(), "{:?}", c.reasons);
         assert_eq!(c.body, "{% with product=product, show=true %}{% include \"card\" %}{% endwith %}");
+    }
+
+    #[test]
+    fn app_blocks_and_content_for() {
+        let c = conv("{% for block in section.blocks %}{% render block %}{% endfor %}{% content_for 'blocks' %}{% content_for 'block', type: 'x', id: 'y', closest.product: product %}");
+        assert!(c.reasons.is_empty(), "{:?}", c.reasons);
+        assert!(c.body.contains("{{ shopify_app_block(block) }}"), "{}", c.body);
+        assert!(c.body.contains("{{ shopify_content_for(\"blocks\", []) }}"), "{}", c.body);
+        assert!(c.body.contains("shopify_content_for(\"block\", [[\"type\", \"x\"], [\"id\", \"y\"], [\"closest__product\", product]])"), "{}", c.body);
+        // A snippet name from a variable with arguments is still not something we can say.
+        assert!(!conv("{% render name, a: 1 %}").reasons.is_empty());
     }
 }

@@ -75,10 +75,16 @@ pub struct Notes {
     pub stub_hits: BTreeSet<String>,
 }
 
-/// The request's side of a render, reachable from filters as the hidden variable `RT_KEY`.
+/// The request's side of a render, reachable from filters as the hidden variable `RT_KEY` (and,
+/// while `section_pass` runs, as this thread's current render: `current_rt`).
 pub struct RenderRt {
     pub runtime: Option<Arc<dyn Any + Send + Sync>>,
     pub notes: Mutex<Notes>,
+    /// The page (app blocks, `content_for`, the globals' size); None in engine-only tests.
+    pub page: Option<Arc<crate::liquid::theme::render::PageRender>>,
+    /// One Liquid context for every bridged filter call of this render (as one Liquid render has
+    /// one context), made on the first call.
+    liquid_ctx: Mutex<Option<Context<'static>>>,
 }
 
 impl fmt::Debug for RenderRt {
@@ -93,15 +99,43 @@ pub const RT_KEY: &str = "__koomerce_rt";
 
 impl RenderRt {
     pub fn new(runtime: Option<Arc<dyn Any + Send + Sync>>) -> RenderRt {
-        RenderRt { runtime, notes: Mutex::new(Notes::default()) }
+        RenderRt { runtime, notes: Mutex::new(Notes::default()), page: None, liquid_ctx: Mutex::new(None) }
+    }
+    /// The render of one section of `page`.
+    pub fn for_page(page: Arc<crate::liquid::theme::render::PageRender>) -> RenderRt {
+        RenderRt { runtime: page.runtime.clone(), notes: Mutex::new(Notes::default()), page: Some(page), liquid_ctx: Mutex::new(None) }
     }
     fn theme_runtime(&self) -> Option<&ThemeRuntime> {
         self.runtime.as_ref().and_then(|r| r.downcast_ref::<ThemeRuntime>())
     }
 }
 
-fn rt_of(state: &State) -> Option<Value> {
-    state.lookup(RT_KEY)
+thread_local! {
+    /// The render `section_pass` is running on this thread (a filter call reads it without a
+    /// variable lookup).
+    static CURRENT: std::cell::RefCell<Option<Arc<RenderRt>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Makes `rt` this thread's current render until the guard drops (the previous one comes back).
+pub fn enter_rt(rt: Arc<RenderRt>) -> RtGuard {
+    RtGuard(CURRENT.with(|c| c.replace(Some(rt))))
+}
+
+pub struct RtGuard(Option<Arc<RenderRt>>);
+
+impl Drop for RtGuard {
+    fn drop(&mut self) {
+        let prev = self.0.take();
+        CURRENT.with(|c| *c.borrow_mut() = prev);
+    }
+}
+
+/// The render a filter runs in: this thread's current one, else the template's `RT_KEY` value.
+pub fn current_rt(state: &State) -> Option<Arc<RenderRt>> {
+    if let Some(rt) = CURRENT.with(|c| c.borrow().clone()) {
+        return Some(rt);
+    }
+    state.lookup(RT_KEY).and_then(|v| v.downcast_object::<RenderRt>())
 }
 
 /// The Liquid engine whose filters the bridge calls (no snippets: filters never read them).
@@ -144,15 +178,26 @@ pub fn apply_liquid(state: &State, name: &str, input: &Value, args: &[Value]) ->
 /// filter like `money` or `image_url` skips the name lookups on every call).
 fn run_liquid(state: &State, name: &str, f: &crate::liquid::filters::FilterFn, safe: bool, input: &Value, args: &[Value]) -> Result<Value, Error> {
     let engine = liquid();
-    let rt_value = rt_of(state);
-    let rt = rt_value.as_ref().and_then(|v| v.downcast_object_ref::<RenderRt>());
-    let mut ctx = Context::new(engine, Obj::new(), LValue::Undefined);
-    ctx.runtime = rt.and_then(|r| r.runtime.clone());
-    let out = f(&mut ctx, from_mj(input), &liquid_args(args)).map_err(|e| Error::new(ErrorKind::InvalidOperation, format!("{name}: {e}")))?;
+    let rt = current_rt(state);
+    let rt = rt.as_deref();
+    let mut slot = rt.map(|r| r.liquid_ctx.lock().unwrap_or_else(|e| e.into_inner()));
+    let mut own;
+    let ctx: &mut Context<'static> = match slot.as_deref_mut() {
+        Some(s) => s.get_or_insert_with(|| {
+            let mut c = Context::new(engine, Obj::new(), LValue::Undefined);
+            c.runtime = rt.and_then(|r| r.runtime.clone());
+            c
+        }),
+        None => {
+            own = Context::new(engine, Obj::new(), LValue::Undefined);
+            &mut own
+        }
+    };
+    let out = f(ctx, from_mj(input), &liquid_args(args)).map_err(|e| Error::new(ErrorKind::InvalidOperation, format!("{name}: {e}")))?;
     if let Some(r) = rt {
         if ctx.clock_read || !ctx.fonts.is_empty() || !ctx.stub_hits.is_empty() {
             let mut n = r.notes.lock().unwrap_or_else(|e| e.into_inner());
-            n.clock |= ctx.clock_read;
+            n.clock |= std::mem::take(&mut ctx.clock_read);
             for font in ctx.fonts.drain(..) {
                 if !n.fonts.contains(&font) {
                     n.fonts.push(font);
@@ -202,13 +247,7 @@ pub fn image_size(img: &Value, args: &[Value]) -> Value {
 /// `t("key")`: fixed words from the theme's locale; a missing key shows the key itself. Named
 /// arguments fill `{{ name }}` placeholders (`t("cart.items", count=2)`).
 fn translate_fn(state: &State, key: &str, args: &[Value]) -> Value {
-    let rt_value = rt_of(state);
-    let locale = rt_value
-        .as_ref()
-        .and_then(|v| v.downcast_object_ref::<RenderRt>())
-        .and_then(|r| r.theme_runtime())
-        .map(|r| r.locale.clone())
-        .unwrap_or(LValue::Undefined);
+    let locale = current_rt(state).and_then(|r| r.theme_runtime().map(|t| t.locale.clone())).unwrap_or(LValue::Undefined);
     let mut node = locale.clone();
     for part in key.split('.') {
         node = crate::liquid::context::read_property_str(&node, part);
@@ -256,7 +295,7 @@ pub fn write_escaped(out: &mut impl Write, s: &str) -> fmt::Result {
 }
 
 /// A method MiniJinja has no answer for (`unknown_method_callback`).
-fn unknown_method(state: &mut State, value: &Value, method: &str, args: &[Value]) -> Result<Value, Error> {
+pub(crate) fn unknown_method(state: &mut State, value: &Value, method: &str, args: &[Value]) -> Result<Value, Error> {
     match method {
         "size" if !args.is_empty() => return Ok(image_size(value, args)),
         "first" | "last" if args.len() == 1 && matches!(value.kind(), ValueKind::Seq | ValueKind::Iterable) => {

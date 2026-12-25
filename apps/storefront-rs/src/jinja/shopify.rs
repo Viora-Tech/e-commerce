@@ -12,7 +12,6 @@
 //! - `replace` like Liquid: its arguments are plain text; safe text stays safe;
 //! - `safe` prints like Liquid too (`true`, nothing for nil).
 
-use super::env::{RenderRt, RT_KEY};
 use super::values::{from_mj, to_mj};
 use crate::liquid::runtime::ThemeRuntime;
 use crate::liquid::tags::form::{escape_attr_value, str_liquid, CART_ADD, CONTACT, FORM_UNAVAILABLE, LOCALIZATION, NEWSLETTER};
@@ -24,8 +23,67 @@ use regex::Regex;
 use std::sync::{Arc, OnceLock};
 
 fn rt_runtime(state: &State) -> Option<Arc<dyn std::any::Any + Send + Sync>> {
-    let v = state.lookup(RT_KEY)?;
-    v.downcast_object_ref::<RenderRt>().and_then(|r| r.runtime.clone())
+    super::env::current_rt(state).and_then(|r| r.runtime.clone())
+}
+
+/// The hidden local holding the section exactly as the Liquid path builds it (`content_for`
+/// hands it to the theme blocks).
+pub const SECTION_KEY: &str = "__koomerce_section";
+
+/// Shopify's resources a theme block's `closest` reads (`CLOSEST_RESOURCES` in the Liquid tag).
+const CLOSEST_RESOURCES: [&str; 5] = ["product", "collection", "article", "blog", "page"];
+
+/// `{% render block %}` on an app block: our app's slot, as the Liquid render hook prints it;
+/// nothing for anything else.
+fn app_block(state: &State, block: Value) -> Value {
+    let b = from_mj(&block);
+    if !crate::liquid::theme::app_blocks::is_liquid_app_block(&b) {
+        return Value::from_safe_string(String::new());
+    }
+    let (design, reviews) = super::env::current_rt(state).and_then(|r| r.page.as_ref().map(|p| (p.design_mode, p.reviews_ready))).unwrap_or((false, false));
+    Value::from_safe_string(crate::liquid::theme::app_blocks::app_block_html(&b, design, reviews))
+}
+
+/// `{% content_for 'blocks' %}` / `'block', id: …`: the Liquid tag itself, run on the page's
+/// hooks with this section's variables, so theme blocks (still Liquid files) draw exactly as on
+/// the Liquid path. `pairs` keeps the tag's arguments in order: `[["id", "x"], ...]`.
+fn content_for(state: &State, kind: String, pairs: Value) -> Result<Value, Error> {
+    let Some(page) = super::env::current_rt(state).and_then(|r| r.page.clone()) else { return Ok(Value::from_safe_string(String::new())) };
+    if !kind.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        return Err(Error::new(minijinja::ErrorKind::InvalidOperation, "content_for: bad kind"));
+    }
+    let mut env = Obj::new();
+    let mut src = format!("{{% content_for '{kind}'");
+    if let Ok(items) = pairs.try_iter() {
+        for (i, pair) in items.enumerate() {
+            let key = pair.get_item(&Value::from(0)).ok().and_then(|k| k.as_str().map(str::to_string)).unwrap_or_default();
+            if key.is_empty() || !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.') {
+                return Err(Error::new(minijinja::ErrorKind::InvalidOperation, "content_for: bad argument name"));
+            }
+            let var = format!("__koomerce_cf{i}");
+            env.insert(var.as_str(), from_mj(&pair.get_item(&Value::from(1)).unwrap_or(Value::UNDEFINED)));
+            src.push_str(&format!(", {key}: {var}"));
+        }
+    }
+    src.push_str(" %}");
+    if let Some(s) = state.lookup(SECTION_KEY).filter(|s| !s.is_undefined()) {
+        env.insert("section", from_mj(&s));
+    }
+    for name in CLOSEST_RESOURCES.iter().copied().chain(["closest"]) {
+        if let Some(v) = state.lookup(name).filter(|v| !v.is_undefined()) {
+            env.insert(name, from_mj(&v));
+        }
+    }
+    page.render_liquid_fragment(&src, env).map(Value::from_safe_string).map_err(|e| Error::new(minijinja::ErrorKind::InvalidOperation, format!("content_for: {e}")))
+}
+
+/// A bare `size` in a snippet rendered with no `size` argument: Liquid reads the page globals'
+/// key count there (`Context::lookup_root`), so the converted call passes the same number.
+fn globals_size(state: &State) -> Value {
+    match super::env::current_rt(state).and_then(|r| r.page.clone()) {
+        Some(p) => Value::from((p.globals.len() + p.entry.engine.hidden_globals) as i64),
+        None => Value::UNDEFINED,
+    }
 }
 
 fn theme_rt(state: &State) -> Option<ThemeRuntime> {
@@ -176,6 +234,9 @@ impl Object for FormFn {
 /// Adds `shopify_form`, `script_nonce`, `shopify_paginate`, `html_escape`, Liquid's `split` and
 /// `replace`, and a Liquid-printing `safe`.
 pub fn register(env: &mut Environment<'static>) {
+    env.add_function("shopify_app_block", app_block);
+    env.add_function("shopify_content_for", content_for);
+    env.add_function("shopify_globals_size", globals_size);
     // `money`, the most used filter on a product grid, straight to the Liquid money code: the same
     // function the bridge ends in, without building a Liquid context per price.
     env.add_filter("money", |state: &State, v: Value, _rest: minijinja::value::Rest<minijinja::value::ValueOrKwargs>| -> Result<Value, Error> {
@@ -315,7 +376,7 @@ mod tests {
         env.add_template("old", "{% for p in prices %}{{ p | old_money }}{{ t | old_escape }}{% endfor %}").unwrap();
         let prices: Vec<i64> = (0..2000).map(|i| 1999 + i * 7).collect();
         let rt: std::sync::Arc<dyn std::any::Any + Send + Sync> = std::sync::Arc::new(crate::liquid::runtime::ThemeRuntime { currency: "INR".into(), ..Default::default() });
-        let rt = Value::from_dyn_object(std::sync::Arc::new(super::RenderRt::new(Some(rt))));
+        let rt = Value::from_dyn_object(std::sync::Arc::new(crate::jinja::env::RenderRt::new(Some(rt))));
         let ctx = minijinja::context! { prices => prices, t => "A & B <b>\"Glass\" pad</b>", __koomerce_rt => rt };
         let fast = env.get_template("fast").unwrap();
         let old = env.get_template("old").unwrap();
