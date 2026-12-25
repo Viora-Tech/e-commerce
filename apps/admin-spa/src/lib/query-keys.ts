@@ -16,4 +16,18 @@ export const queryKeys = {
   drafts: {
     newPage: ['drafts', 'new'] as const,
   },
+  products: {
+    all: ['products'] as const,
+    list: (input: object) => ['products', 'list', input] as const,
+    page: (id: string | null) => ['products', 'page', id ?? 'new'] as const,
+    detail: (id: string) => ['products', 'detail', id] as const,
+    bulkSheet: (ids: string[]) => ['products', 'bulkSheet', ids] as const,
+  },
+  collections: {
+    list: ['collections', 'list'] as const,
+    detail: (id: string | null) => ['collections', 'detail', id ?? 'new'] as const,
+  },
+  inventory: {
+    page: (input: object) => ['inventory', 'page', input] as const,
+  },
 }

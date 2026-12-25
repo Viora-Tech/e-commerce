@@ -16,6 +16,10 @@ import { Route as AdminSplatRouteImport } from './routes/_admin/$'
 import { Route as AdminOrdersIndexRouteImport } from './routes/_admin/orders/index'
 import { Route as AdminOrdersBulkEditRouteImport } from './routes/_admin/orders/bulk-edit'
 import { Route as AdminOrdersPackingSlipsRouteImport } from './routes/_admin/orders/packing-slips'
+import { Route as AdminProductsIndexRouteImport } from './routes/_admin/products/index'
+import { Route as AdminProductsBulkEditRouteImport } from './routes/_admin/products/bulk-edit'
+import { Route as AdminProductsNewRouteImport } from './routes/_admin/products/new'
+import { Route as AdminStockInventoryRouteImport } from './routes/_admin/stock/inventory'
 import { Route as AdminOrdersIdIndexRouteImport } from './routes/_admin/orders/$id/index'
 import { Route as AdminOrdersIdEditRouteImport } from './routes/_admin/orders/$id/edit'
 import { Route as AdminOrdersIdShipRouteImport } from './routes/_admin/orders/$id/ship'
@@ -33,6 +37,11 @@ import { Route as AdminOrdersShipmentsIdRouteImport } from './routes/_admin/orde
 import { Route as AdminOrdersShipmentsAttentionRouteImport } from './routes/_admin/orders/shipments/attention'
 import { Route as AdminOrdersShipmentsPickupsRouteImport } from './routes/_admin/orders/shipments/pickups'
 import { Route as AdminOrdersShipmentsWeightDisputesRouteImport } from './routes/_admin/orders/shipments/weight-disputes'
+import { Route as AdminProductsIdIndexRouteImport } from './routes/_admin/products/$id/index'
+import { Route as AdminProductsCollectionsIndexRouteImport } from './routes/_admin/products/collections/index'
+import { Route as AdminProductsCollectionsIdRouteImport } from './routes/_admin/products/collections/$id'
+import { Route as AdminProductsCollectionsNewRouteImport } from './routes/_admin/products/collections/new'
+import { Route as AdminProductsIdVariantsVariantIdRouteImport } from './routes/_admin/products/$id/variants/$variantId'
 
 const AdminRoute = AdminRouteImport.update({
   id: '/_admin',
@@ -66,6 +75,26 @@ const AdminOrdersBulkEditRoute = AdminOrdersBulkEditRouteImport.update({
 const AdminOrdersPackingSlipsRoute = AdminOrdersPackingSlipsRouteImport.update({
   id: '/orders/packing-slips',
   path: '/orders/packing-slips',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminProductsIndexRoute = AdminProductsIndexRouteImport.update({
+  id: '/products/',
+  path: '/products/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminProductsBulkEditRoute = AdminProductsBulkEditRouteImport.update({
+  id: '/products/bulk-edit',
+  path: '/products/bulk-edit',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminProductsNewRoute = AdminProductsNewRouteImport.update({
+  id: '/products/new',
+  path: '/products/new',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminStockInventoryRoute = AdminStockInventoryRouteImport.update({
+  id: '/stock/inventory',
+  path: '/stock/inventory',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminOrdersIdIndexRoute = AdminOrdersIdIndexRouteImport.update({
@@ -161,6 +190,35 @@ const AdminOrdersShipmentsWeightDisputesRoute =
     path: '/orders/shipments/weight-disputes',
     getParentRoute: () => AdminRoute,
   } as any)
+const AdminProductsIdIndexRoute = AdminProductsIdIndexRouteImport.update({
+  id: '/products/$id/',
+  path: '/products/$id/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminProductsCollectionsIndexRoute =
+  AdminProductsCollectionsIndexRouteImport.update({
+    id: '/products/collections/',
+    path: '/products/collections/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminProductsCollectionsIdRoute =
+  AdminProductsCollectionsIdRouteImport.update({
+    id: '/products/collections/$id',
+    path: '/products/collections/$id',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminProductsCollectionsNewRoute =
+  AdminProductsCollectionsNewRouteImport.update({
+    id: '/products/collections/new',
+    path: '/products/collections/new',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminProductsIdVariantsVariantIdRoute =
+  AdminProductsIdVariantsVariantIdRouteImport.update({
+    id: '/products/$id/variants/$variantId',
+    path: '/products/$id/variants/$variantId',
+    getParentRoute: () => AdminRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AdminIndexRoute
@@ -168,7 +226,11 @@ export interface FileRoutesByFullPath {
   '/$': typeof AdminSplatRoute
   '/orders/bulk-edit': typeof AdminOrdersBulkEditRoute
   '/orders/packing-slips': typeof AdminOrdersPackingSlipsRoute
+  '/products/bulk-edit': typeof AdminProductsBulkEditRoute
+  '/products/new': typeof AdminProductsNewRoute
+  '/stock/inventory': typeof AdminStockInventoryRoute
   '/orders/': typeof AdminOrdersIndexRoute
+  '/products/': typeof AdminProductsIndexRoute
   '/orders/$id/edit': typeof AdminOrdersIdEditRoute
   '/orders/$id/ship': typeof AdminOrdersIdShipRoute
   '/orders/abandoned-checkouts/$id': typeof AdminOrdersAbandonedCheckoutsIdRoute
@@ -181,11 +243,16 @@ export interface FileRoutesByFullPath {
   '/orders/shipments/attention': typeof AdminOrdersShipmentsAttentionRoute
   '/orders/shipments/pickups': typeof AdminOrdersShipmentsPickupsRoute
   '/orders/shipments/weight-disputes': typeof AdminOrdersShipmentsWeightDisputesRoute
+  '/products/collections/$id': typeof AdminProductsCollectionsIdRoute
+  '/products/collections/new': typeof AdminProductsCollectionsNewRoute
   '/orders/$id/': typeof AdminOrdersIdIndexRoute
   '/orders/abandoned-checkouts/': typeof AdminOrdersAbandonedCheckoutsIndexRoute
   '/orders/drafts/': typeof AdminOrdersDraftsIndexRoute
   '/orders/returns/': typeof AdminOrdersReturnsIndexRoute
   '/orders/shipments/': typeof AdminOrdersShipmentsIndexRoute
+  '/products/$id/': typeof AdminProductsIdIndexRoute
+  '/products/collections/': typeof AdminProductsCollectionsIndexRoute
+  '/products/$id/variants/$variantId': typeof AdminProductsIdVariantsVariantIdRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -193,7 +260,11 @@ export interface FileRoutesByTo {
   '/': typeof AdminIndexRoute
   '/orders/bulk-edit': typeof AdminOrdersBulkEditRoute
   '/orders/packing-slips': typeof AdminOrdersPackingSlipsRoute
+  '/products/bulk-edit': typeof AdminProductsBulkEditRoute
+  '/products/new': typeof AdminProductsNewRoute
+  '/stock/inventory': typeof AdminStockInventoryRoute
   '/orders': typeof AdminOrdersIndexRoute
+  '/products': typeof AdminProductsIndexRoute
   '/orders/$id/edit': typeof AdminOrdersIdEditRoute
   '/orders/$id/ship': typeof AdminOrdersIdShipRoute
   '/orders/abandoned-checkouts/$id': typeof AdminOrdersAbandonedCheckoutsIdRoute
@@ -206,11 +277,16 @@ export interface FileRoutesByTo {
   '/orders/shipments/attention': typeof AdminOrdersShipmentsAttentionRoute
   '/orders/shipments/pickups': typeof AdminOrdersShipmentsPickupsRoute
   '/orders/shipments/weight-disputes': typeof AdminOrdersShipmentsWeightDisputesRoute
+  '/products/collections/$id': typeof AdminProductsCollectionsIdRoute
+  '/products/collections/new': typeof AdminProductsCollectionsNewRoute
   '/orders/$id': typeof AdminOrdersIdIndexRoute
   '/orders/abandoned-checkouts': typeof AdminOrdersAbandonedCheckoutsIndexRoute
   '/orders/drafts': typeof AdminOrdersDraftsIndexRoute
   '/orders/returns': typeof AdminOrdersReturnsIndexRoute
   '/orders/shipments': typeof AdminOrdersShipmentsIndexRoute
+  '/products/$id': typeof AdminProductsIdIndexRoute
+  '/products/collections': typeof AdminProductsCollectionsIndexRoute
+  '/products/$id/variants/$variantId': typeof AdminProductsIdVariantsVariantIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -220,7 +296,11 @@ export interface FileRoutesById {
   '/_admin/': typeof AdminIndexRoute
   '/_admin/orders/bulk-edit': typeof AdminOrdersBulkEditRoute
   '/_admin/orders/packing-slips': typeof AdminOrdersPackingSlipsRoute
+  '/_admin/products/bulk-edit': typeof AdminProductsBulkEditRoute
+  '/_admin/products/new': typeof AdminProductsNewRoute
+  '/_admin/stock/inventory': typeof AdminStockInventoryRoute
   '/_admin/orders/': typeof AdminOrdersIndexRoute
+  '/_admin/products/': typeof AdminProductsIndexRoute
   '/_admin/orders/$id/edit': typeof AdminOrdersIdEditRoute
   '/_admin/orders/$id/ship': typeof AdminOrdersIdShipRoute
   '/_admin/orders/abandoned-checkouts/$id': typeof AdminOrdersAbandonedCheckoutsIdRoute
@@ -233,11 +313,16 @@ export interface FileRoutesById {
   '/_admin/orders/shipments/attention': typeof AdminOrdersShipmentsAttentionRoute
   '/_admin/orders/shipments/pickups': typeof AdminOrdersShipmentsPickupsRoute
   '/_admin/orders/shipments/weight-disputes': typeof AdminOrdersShipmentsWeightDisputesRoute
+  '/_admin/products/collections/$id': typeof AdminProductsCollectionsIdRoute
+  '/_admin/products/collections/new': typeof AdminProductsCollectionsNewRoute
   '/_admin/orders/$id/': typeof AdminOrdersIdIndexRoute
   '/_admin/orders/abandoned-checkouts/': typeof AdminOrdersAbandonedCheckoutsIndexRoute
   '/_admin/orders/drafts/': typeof AdminOrdersDraftsIndexRoute
   '/_admin/orders/returns/': typeof AdminOrdersReturnsIndexRoute
   '/_admin/orders/shipments/': typeof AdminOrdersShipmentsIndexRoute
+  '/_admin/products/$id/': typeof AdminProductsIdIndexRoute
+  '/_admin/products/collections/': typeof AdminProductsCollectionsIndexRoute
+  '/_admin/products/$id/variants/$variantId': typeof AdminProductsIdVariantsVariantIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -247,7 +332,11 @@ export interface FileRouteTypes {
     | '/$'
     | '/orders/bulk-edit'
     | '/orders/packing-slips'
+    | '/products/bulk-edit'
+    | '/products/new'
+    | '/stock/inventory'
     | '/orders/'
+    | '/products/'
     | '/orders/$id/edit'
     | '/orders/$id/ship'
     | '/orders/abandoned-checkouts/$id'
@@ -260,11 +349,16 @@ export interface FileRouteTypes {
     | '/orders/shipments/attention'
     | '/orders/shipments/pickups'
     | '/orders/shipments/weight-disputes'
+    | '/products/collections/$id'
+    | '/products/collections/new'
     | '/orders/$id/'
     | '/orders/abandoned-checkouts/'
     | '/orders/drafts/'
     | '/orders/returns/'
     | '/orders/shipments/'
+    | '/products/$id/'
+    | '/products/collections/'
+    | '/products/$id/variants/$variantId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -272,7 +366,11 @@ export interface FileRouteTypes {
     | '/'
     | '/orders/bulk-edit'
     | '/orders/packing-slips'
+    | '/products/bulk-edit'
+    | '/products/new'
+    | '/stock/inventory'
     | '/orders'
+    | '/products'
     | '/orders/$id/edit'
     | '/orders/$id/ship'
     | '/orders/abandoned-checkouts/$id'
@@ -285,11 +383,16 @@ export interface FileRouteTypes {
     | '/orders/shipments/attention'
     | '/orders/shipments/pickups'
     | '/orders/shipments/weight-disputes'
+    | '/products/collections/$id'
+    | '/products/collections/new'
     | '/orders/$id'
     | '/orders/abandoned-checkouts'
     | '/orders/drafts'
     | '/orders/returns'
     | '/orders/shipments'
+    | '/products/$id'
+    | '/products/collections'
+    | '/products/$id/variants/$variantId'
   id:
     | '__root__'
     | '/_admin'
@@ -298,7 +401,11 @@ export interface FileRouteTypes {
     | '/_admin/'
     | '/_admin/orders/bulk-edit'
     | '/_admin/orders/packing-slips'
+    | '/_admin/products/bulk-edit'
+    | '/_admin/products/new'
+    | '/_admin/stock/inventory'
     | '/_admin/orders/'
+    | '/_admin/products/'
     | '/_admin/orders/$id/edit'
     | '/_admin/orders/$id/ship'
     | '/_admin/orders/abandoned-checkouts/$id'
@@ -311,11 +418,16 @@ export interface FileRouteTypes {
     | '/_admin/orders/shipments/attention'
     | '/_admin/orders/shipments/pickups'
     | '/_admin/orders/shipments/weight-disputes'
+    | '/_admin/products/collections/$id'
+    | '/_admin/products/collections/new'
     | '/_admin/orders/$id/'
     | '/_admin/orders/abandoned-checkouts/'
     | '/_admin/orders/drafts/'
     | '/_admin/orders/returns/'
     | '/_admin/orders/shipments/'
+    | '/_admin/products/$id/'
+    | '/_admin/products/collections/'
+    | '/_admin/products/$id/variants/$variantId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -372,6 +484,34 @@ declare module '@tanstack/react-router' {
       path: '/orders/packing-slips'
       fullPath: '/orders/packing-slips'
       preLoaderRoute: typeof AdminOrdersPackingSlipsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/products/': {
+      id: '/_admin/products/'
+      path: '/products'
+      fullPath: '/products/'
+      preLoaderRoute: typeof AdminProductsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/products/bulk-edit': {
+      id: '/_admin/products/bulk-edit'
+      path: '/products/bulk-edit'
+      fullPath: '/products/bulk-edit'
+      preLoaderRoute: typeof AdminProductsBulkEditRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/products/new': {
+      id: '/_admin/products/new'
+      path: '/products/new'
+      fullPath: '/products/new'
+      preLoaderRoute: typeof AdminProductsNewRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/stock/inventory': {
+      id: '/_admin/stock/inventory'
+      path: '/stock/inventory'
+      fullPath: '/stock/inventory'
+      preLoaderRoute: typeof AdminStockInventoryRouteImport
       parentRoute: typeof AdminRoute
     }
     '/_admin/orders/$id/': {
@@ -493,6 +633,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminOrdersShipmentsWeightDisputesRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/_admin/products/$id/': {
+      id: '/_admin/products/$id/'
+      path: '/products/$id'
+      fullPath: '/products/$id/'
+      preLoaderRoute: typeof AdminProductsIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/products/collections/': {
+      id: '/_admin/products/collections/'
+      path: '/products/collections'
+      fullPath: '/products/collections/'
+      preLoaderRoute: typeof AdminProductsCollectionsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/products/collections/$id': {
+      id: '/_admin/products/collections/$id'
+      path: '/products/collections/$id'
+      fullPath: '/products/collections/$id'
+      preLoaderRoute: typeof AdminProductsCollectionsIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/products/collections/new': {
+      id: '/_admin/products/collections/new'
+      path: '/products/collections/new'
+      fullPath: '/products/collections/new'
+      preLoaderRoute: typeof AdminProductsCollectionsNewRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/products/$id/variants/$variantId': {
+      id: '/_admin/products/$id/variants/$variantId'
+      path: '/products/$id/variants/$variantId'
+      fullPath: '/products/$id/variants/$variantId'
+      preLoaderRoute: typeof AdminProductsIdVariantsVariantIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
   }
 }
 
@@ -501,7 +676,11 @@ interface AdminRouteChildren {
   AdminIndexRoute: typeof AdminIndexRoute
   AdminOrdersBulkEditRoute: typeof AdminOrdersBulkEditRoute
   AdminOrdersPackingSlipsRoute: typeof AdminOrdersPackingSlipsRoute
+  AdminProductsBulkEditRoute: typeof AdminProductsBulkEditRoute
+  AdminProductsNewRoute: typeof AdminProductsNewRoute
+  AdminStockInventoryRoute: typeof AdminStockInventoryRoute
   AdminOrdersIndexRoute: typeof AdminOrdersIndexRoute
+  AdminProductsIndexRoute: typeof AdminProductsIndexRoute
   AdminOrdersIdEditRoute: typeof AdminOrdersIdEditRoute
   AdminOrdersIdShipRoute: typeof AdminOrdersIdShipRoute
   AdminOrdersAbandonedCheckoutsIdRoute: typeof AdminOrdersAbandonedCheckoutsIdRoute
@@ -514,11 +693,16 @@ interface AdminRouteChildren {
   AdminOrdersShipmentsAttentionRoute: typeof AdminOrdersShipmentsAttentionRoute
   AdminOrdersShipmentsPickupsRoute: typeof AdminOrdersShipmentsPickupsRoute
   AdminOrdersShipmentsWeightDisputesRoute: typeof AdminOrdersShipmentsWeightDisputesRoute
+  AdminProductsCollectionsIdRoute: typeof AdminProductsCollectionsIdRoute
+  AdminProductsCollectionsNewRoute: typeof AdminProductsCollectionsNewRoute
   AdminOrdersIdIndexRoute: typeof AdminOrdersIdIndexRoute
   AdminOrdersAbandonedCheckoutsIndexRoute: typeof AdminOrdersAbandonedCheckoutsIndexRoute
   AdminOrdersDraftsIndexRoute: typeof AdminOrdersDraftsIndexRoute
   AdminOrdersReturnsIndexRoute: typeof AdminOrdersReturnsIndexRoute
   AdminOrdersShipmentsIndexRoute: typeof AdminOrdersShipmentsIndexRoute
+  AdminProductsIdIndexRoute: typeof AdminProductsIdIndexRoute
+  AdminProductsCollectionsIndexRoute: typeof AdminProductsCollectionsIndexRoute
+  AdminProductsIdVariantsVariantIdRoute: typeof AdminProductsIdVariantsVariantIdRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
@@ -526,7 +710,11 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminIndexRoute: AdminIndexRoute,
   AdminOrdersBulkEditRoute: AdminOrdersBulkEditRoute,
   AdminOrdersPackingSlipsRoute: AdminOrdersPackingSlipsRoute,
+  AdminProductsBulkEditRoute: AdminProductsBulkEditRoute,
+  AdminProductsNewRoute: AdminProductsNewRoute,
+  AdminStockInventoryRoute: AdminStockInventoryRoute,
   AdminOrdersIndexRoute: AdminOrdersIndexRoute,
+  AdminProductsIndexRoute: AdminProductsIndexRoute,
   AdminOrdersIdEditRoute: AdminOrdersIdEditRoute,
   AdminOrdersIdShipRoute: AdminOrdersIdShipRoute,
   AdminOrdersAbandonedCheckoutsIdRoute: AdminOrdersAbandonedCheckoutsIdRoute,
@@ -540,12 +728,17 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminOrdersShipmentsPickupsRoute: AdminOrdersShipmentsPickupsRoute,
   AdminOrdersShipmentsWeightDisputesRoute:
     AdminOrdersShipmentsWeightDisputesRoute,
+  AdminProductsCollectionsIdRoute: AdminProductsCollectionsIdRoute,
+  AdminProductsCollectionsNewRoute: AdminProductsCollectionsNewRoute,
   AdminOrdersIdIndexRoute: AdminOrdersIdIndexRoute,
   AdminOrdersAbandonedCheckoutsIndexRoute:
     AdminOrdersAbandonedCheckoutsIndexRoute,
   AdminOrdersDraftsIndexRoute: AdminOrdersDraftsIndexRoute,
   AdminOrdersReturnsIndexRoute: AdminOrdersReturnsIndexRoute,
   AdminOrdersShipmentsIndexRoute: AdminOrdersShipmentsIndexRoute,
+  AdminProductsIdIndexRoute: AdminProductsIdIndexRoute,
+  AdminProductsCollectionsIndexRoute: AdminProductsCollectionsIndexRoute,
+  AdminProductsIdVariantsVariantIdRoute: AdminProductsIdVariantsVariantIdRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)

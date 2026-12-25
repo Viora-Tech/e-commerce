@@ -3,7 +3,7 @@
 Every page of the Next admin (`apps/admin/src/app/**/page.tsx`, 219 pages) and where it stands in the SPA.
 "server reads → loader" means the Next page reads data on the server, which becomes a route loader + query in the SPA; "client only" pages mostly need just a route file.
 
-Moved: 21. Generated 25 Dec 2026; update the Status column as pages move.
+Moved: 30. Generated 25 Dec 2026; update the Status column as pages move.
 
 ## [...missing] (1)
 
@@ -181,19 +181,19 @@ Moved: 21. Generated 25 Dec 2026; update the Status column as pages move.
 
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
-| `/products/[id]` | `(admin)/products/[id]/page.tsx` | server reads → loader | To do |
-| `/products/[id]/variants/[variantId]` | `(admin)/products/[id]/variants/[variantId]/page.tsx` | server reads → loader | To do |
-| `/products/bulk-edit` | `(admin)/products/bulk-edit/page.tsx` | server reads → loader | To do |
+| `/products/[id]` | `(admin)/products/[id]/page.tsx` | server reads → loader | Moved |
+| `/products/[id]/variants/[variantId]` | `(admin)/products/[id]/variants/[variantId]/page.tsx` | server reads → loader | Moved |
+| `/products/bulk-edit` | `(admin)/products/bulk-edit/page.tsx` | server reads → loader | Moved |
 | `/products/bulk-write` | `(admin)/products/bulk-write/page.tsx` | server reads → loader | To do |
-| `/products/collections/[id]` | `(admin)/products/collections/[id]/page.tsx` | server reads → loader | To do |
-| `/products/collections/new` | `(admin)/products/collections/new/page.tsx` | client only | To do |
-| `/products/collections` | `(admin)/products/collections/page.tsx` | server reads → loader | To do |
+| `/products/collections/[id]` | `(admin)/products/collections/[id]/page.tsx` | server reads → loader | Moved |
+| `/products/collections/new` | `(admin)/products/collections/new/page.tsx` | client only | Moved |
+| `/products/collections` | `(admin)/products/collections/page.tsx` | server reads → loader | Moved |
 | `/products/gift-cards/[id]` | `(admin)/products/gift-cards/[id]/page.tsx` | server reads → loader | To do |
 | `/products/gift-cards/new` | `(admin)/products/gift-cards/new/page.tsx` | server reads → loader | To do |
 | `/products/gift-cards` | `(admin)/products/gift-cards/page.tsx` | server reads → loader | To do |
 | `/products/gift-cards/products/new` | `(admin)/products/gift-cards/products/new/page.tsx` | client only | To do |
-| `/products/new` | `(admin)/products/new/page.tsx` | server reads → loader | To do |
-| `/products` | `(admin)/products/page.tsx` | server reads → loader | To do |
+| `/products/new` | `(admin)/products/new/page.tsx` | server reads → loader | Moved |
+| `/products` | `(admin)/products/page.tsx` | server reads → loader | Moved |
 | `/products/preorders/campaigns/[id]` | `(admin)/products/preorders/campaigns/[id]/page.tsx` | server reads → loader | To do |
 | `/products/preorders/campaigns/new` | `(admin)/products/preorders/campaigns/new/page.tsx` | server reads → loader | To do |
 | `/products/preorders` | `(admin)/products/preorders/page.tsx` | server reads → loader | To do |
@@ -291,7 +291,7 @@ Moved: 21. Generated 25 Dec 2026; update the Status column as pages move.
 | `/stock/inbound-shipments/[id]` | `(admin)/stock/inbound-shipments/[id]/page.tsx` | server reads → loader | To do |
 | `/stock/inbound-shipments/new` | `(admin)/stock/inbound-shipments/new/page.tsx` | client only | To do |
 | `/stock/inbound-shipments` | `(admin)/stock/inbound-shipments/page.tsx` | server reads → loader | To do |
-| `/stock/inventory` | `(admin)/stock/inventory/page.tsx` | server reads → loader | To do |
+| `/stock/inventory` | `(admin)/stock/inventory/page.tsx` | server reads → loader | Moved |
 | `/stock` | `(admin)/stock/page.tsx` | client only | To do |
 | `/stock/purchase-orders/[id]` | `(admin)/stock/purchase-orders/[id]/page.tsx` | server reads → loader | To do |
 | `/stock/purchase-orders/new` | `(admin)/stock/purchase-orders/new/page.tsx` | server reads → loader | To do |

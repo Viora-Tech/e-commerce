@@ -40,6 +40,9 @@ const pages: Record<string, string[]> = {
   'Order detail': [entryKey, split('_admin'), split('_admin/orders/$id/index')],
   'Create order': [entryKey, split('_admin'), split('_admin/orders/drafts/new')],
   Shipments: [entryKey, split('_admin'), split('_admin/orders/shipments/index')],
+  Products: [entryKey, split('_admin'), split('_admin/products/index')],
+  'Product page': [entryKey, split('_admin'), split('_admin/products/$id/index')],
+  Inventory: [entryKey, split('_admin'), split('_admin/stock/inventory')],
 }
 
 let total = { raw: 0, gzip: 0 }

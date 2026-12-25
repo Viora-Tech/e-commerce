@@ -20,6 +20,18 @@ const done: Record<string, string> = {
   '(admin)/page.tsx': 'Redirects to Orders (Home not moved)',
 }
 for (const f of pages) if (f.startsWith('(admin)/orders/')) done[f] = 'Moved'
+for (const f of [
+  '(admin)/products/page.tsx',
+  '(admin)/products/new/page.tsx',
+  '(admin)/products/[id]/page.tsx',
+  '(admin)/products/[id]/variants/[variantId]/page.tsx',
+  '(admin)/products/bulk-edit/page.tsx',
+  '(admin)/products/collections/page.tsx',
+  '(admin)/products/collections/new/page.tsx',
+  '(admin)/products/collections/[id]/page.tsx',
+  '(admin)/stock/inventory/page.tsx',
+])
+  done[f] = 'Moved'
 const toUrl = (f: string) =>
   '/' +
   f
