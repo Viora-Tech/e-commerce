@@ -219,6 +219,8 @@ struct Draft {
     due: Option<String>,
     /// `note`: None left out; Some("") for null.
     note: Option<String>,
+    /// `storeCreditPaise`: None left out.
+    store_credit: Option<i64>,
 }
 
 fn draft_of(d: &Value) -> R<Draft> {
@@ -228,9 +230,6 @@ fn draft_of(d: &Value) -> R<Draft> {
     match d.get("shippingRate") {
         None | Some(Value::Null) => {}
         Some(_) => return Err(back("draft: a picked shipping rate")),
-    }
-    if d.get("storeCreditPaise").and_then(Value::as_i64).is_some_and(|n| n > 0) {
-        return Err(back("draft: store credit"));
     }
     let customer = match s_at(d, "customerId") {
         Some(c) => Some(uid(c)?),
@@ -273,6 +272,7 @@ fn draft_of(d: &Value) -> R<Draft> {
             Some(Value::Null) => Some(String::new()),
             Some(v) => Some(v.as_str().unwrap_or("").to_string()),
         },
+        store_credit: d.get("storeCreditPaise").and_then(Value::as_i64),
     })
 }
 
@@ -376,11 +376,19 @@ async fn create_draft(ctx: &Ctx<'_>, d: &Draft) -> R<(Uuid, i64)> {
     let lines = write_lines(ctx, id, &d.wants).await?;
     let m = money(&lines, d.discount, d.shipping_paise)?;
     set_money(ctx, id, &m, d).await?;
-    clear_store_credit(ctx, id).await?;
+    draft_credit(ctx, id, d.customer, d.store_credit.unwrap_or(0), m.total).await?;
     if let Some(n) = d.note.as_deref().filter(|n| !n.is_empty()) {
         set_note(ctx, id, n).await?;
     }
     Ok((id, number))
+}
+
+/// `setDraftStoreCredit`; its refusal reads as itself (400).
+async fn draft_credit(ctx: &Ctx<'_>, id: Uuid, customer: Option<Uuid>, amount: i64, total: i32) -> R<()> {
+    match super::kit_writes_money2::set_draft_store_credit(ctx, id, customer, amount, i64::from(total)).await? {
+        Ok(()) => Ok(()),
+        Err(e) => Err(bad(&e.msg)),
+    }
 }
 
 /// The money columns (and the rate columns when the rate was sent as null).
@@ -440,15 +448,9 @@ async fn update_draft(ctx: &Ctx<'_>, id: Uuid, d: &Draft) -> R<bool> {
         .await?;
     }
     set_money(ctx, id, &m, d).await?;
-    let kept = query_opt_c(
-        ctx,
-        r#"select 1 from "payment" where ("payment"."order_id" = $1 and "payment"."provider" = 'store_credit' and "payment"."status" = 'created')"#,
-        &[&id],
-    )
-    .await?;
-    if kept.is_some() {
-        return Err(back("draft: store credit already on the draft"));
-    }
+    // Checked again on every save: the customer, the total or the balance may have moved.
+    let kept = super::kit_writes_money2::draft_store_credit_paise(ctx, id).await?;
+    draft_credit(ctx, id, d.customer, d.store_credit.unwrap_or(kept), m.total).await?;
     if let Some(n) = &d.note {
         set_note(ctx, id, n).await?;
     }
@@ -580,6 +582,7 @@ pub async fn orders_duplicate_order(ctx: &Ctx<'_>, i: In) -> R<V> {
         terms: None,
         due: None,
         note: Some(note_parts.join("\n")),
+        store_credit: None,
     };
     // `createDraft` with the source's billing address (no GSTIN; copied below).
     customer_in_store(ctx, d.customer).await?;

@@ -86,7 +86,8 @@ export async function snapmintRequest<T>(
   keys: SnapmintKeys,
   call: SnapmintCall,
 ): Promise<T> {
-  const base = HOSTS[call.host][keys.mode]
+  // Tests only: SNAPMINT_BASE_URL points every call at a local fake; unset, the real host is used.
+  const base = process.env.SNAPMINT_BASE_URL || HOSTS[call.host][keys.mode]
   const url = new URL(call.path, base)
   for (const [k, v] of Object.entries(call.query ?? {})) url.searchParams.set(k, v)
   const headers: Record<string, string> = {

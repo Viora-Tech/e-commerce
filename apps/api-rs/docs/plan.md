@@ -1031,6 +1031,24 @@ Gateway cases use provider `pwfake` (installed nowhere, TS refuses before any ca
   control, body hash); presigned URLs are masked for their clock and signature, and a separate
   case PUTs to each side's URL.
 
+## Writes, round 14: money 2 (unswept)
+
+`kit_writes_money2.rs` now handles these in Rust:
+
+- `orders.collectPayment`, `orders.markImportedPaid` and `orders.setStatus` (only `paid`).
+- `applyPaymentStatus` and `recordBalancePaid`.
+- Razorpay refunds and captures for `orders.refund` and `orders.capture`. The Razorpay host comes from `RAZORPAY_BASE_URL`, and tests point it at local fakes.
+- Replacement carried-over money paid with store credit.
+- Store credit on staff drafts.
+
+These still hand back to TS:
+
+- `setStatus` with fulfilled, delivered or cancelled.
+- Converting a checkout draft.
+- Refunds through gateways other than Razorpay.
+
+Harness section: `money14`. Handoff note: docs/handoff/changes/2026-12-26-api-rs-writes-round-14-money.md.
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up

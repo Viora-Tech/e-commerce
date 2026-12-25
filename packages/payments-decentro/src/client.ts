@@ -80,7 +80,8 @@ export async function decentroRequest<T>(
   let res: Response
   let text: string
   try {
-    res = await fetchImpl(`${DECENTRO_HOSTS[api][creds.mode]}${path}`, init)
+    // Tests only: DECENTRO_BASE_URL points every call at a local fake; unset, the real host is used.
+    res = await fetchImpl(`${process.env.DECENTRO_BASE_URL || DECENTRO_HOSTS[api][creds.mode]}${path}`, init)
     text = await res.text()
   } catch (err) {
     if (controller.signal.aborted) {

@@ -3,9 +3,7 @@
 //! and fulfilment statuses from its payments, refunds, lines, shipments and returns, with
 //! `order.paid`, `order.placed` and `order.fulfilled` written on a real transition. Copied from the
 //! worker-rs port (apps/worker-rs/src/jobs/shipping_tracker/recompute.rs), which has its own
-//! parity; a replacement paid with store credit hands back (its carried-over money needs the old
-//! order's profit facts).
-use super::kit_writes_a::back;
+//! parity; a replacement's carried-over money is `carriedOver` (kit_writes_money2.rs).
 use super::kit_writes_c::outbox;
 use super::writes::NEW_ID_SQL;
 use super::{exec_c, query_c, query_one_c, query_opt_c, R};
@@ -327,26 +325,14 @@ async fn cod_paid_online(ctx: &Ctx<'_>, order_id: Uuid, ps: &[Facts], cod: Optio
     note(ctx, order_id, COD_PAID_ONLINE_NOTE, Some("system")).await
 }
 
-/// `refreshCarriedOver`: only a replacement no store credit paid for (it carries over 0); one paid
-/// with store credit hands back.
+/// `refreshCarriedOver`: `carriedOver` again for every saved link the order is on.
 async fn refresh_carried_over(ctx: &Ctx<'_>, order_id: Uuid) -> R<()> {
-    let links = query_c(ctx, "select order_id from order_replacement where order_id = $1 or replaces_order_id = $1", &[&order_id]).await?;
+    let links = query_c(ctx, "select order_id, replaces_order_id from order_replacement where order_id = $1 or replaces_order_id = $1", &[&order_id]).await?;
     // rust-api-ok: a saved replacement chain is one or two links
     for link in links {
         let replacement: Uuid = link.get(0);
-        let spent: i64 = query_one_c(
-            ctx,
-            "select coalesce(sum(amount_paise), 0)::bigint from payment where order_id = $1 and status in ('pending', 'captured', 'refunded') \
-             and coalesce(case when checkout_session->'collected'->>'method' in ('upi', 'bank_transfer', 'cash', 'cheque', 'store_credit', 'other') \
-             then checkout_session->'collected'->>'method' end, provider) = 'store_credit'",
-            &[&replacement],
-        )
-        .await?
-        .get(0);
-        if spent > 0 {
-            return Err(back("a replacement paid with store credit (carried-over money stays on TS)"));
-        }
-        exec_c(ctx, "update \"order\" set carried_over_paise = 0 where id = $1 and carried_over_paise is distinct from 0", &[&replacement]).await?;
+        let carried = super::kit_writes_money2::carried_over(ctx, replacement, link.get(1)).await?;
+        exec_c(ctx, "update \"order\" set carried_over_paise = $2 where id = $1 and carried_over_paise is distinct from $2", &[&replacement, &carried]).await?;
     }
     Ok(())
 }

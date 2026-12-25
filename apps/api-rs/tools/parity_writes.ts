@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=money13 (round 13, money, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -96,10 +96,15 @@ if (fakeS3Mod && fakeS3) {
     S3_ENDPOINT_OVERRIDE: fakeS3.url,
   })
 }
+// Razorpay: one local fake per side (tools/razorpay_fake.ts), made-up keys; TS's adapter and
+// api-rs both read RAZORPAY_BASE_URL, so neither side can reach Razorpay.
+const rzpMod = await import('./razorpay_fake')
+const rzpFake = { ...rzpMod, ts: rzpMod.startRazorpayFake(), rs: rzpMod.startRazorpayFake() }
+process.env.RAZORPAY_BASE_URL = rzpFake.ts.url
 let rsProc: ReturnType<typeof Bun.spawn> | null = null
 if (process.env.API_RS_BIN) {
   rsProc = Bun.spawn([process.env.API_RS_BIN], {
-    env: { ...process.env, DATABASE_URL: appUrl(RS_DB), AUTH_SECRET: SECRET, PORT: new URL(RS).port || '4642', POOL: '4', BULL_REDIS_URL: BULL_RS },
+    env: { ...process.env, DATABASE_URL: appUrl(RS_DB), AUTH_SECRET: SECRET, PORT: new URL(RS).port || '4642', POOL: '4', BULL_REDIS_URL: BULL_RS, RAZORPAY_BASE_URL: rzpFake.rs.url },
     stdout: 'ignore',
     stderr: 'inherit',
   })
@@ -268,6 +273,8 @@ const plainOf = (blob: string): string | null => {
 }
 const mask = (v: unknown): unknown => {
   if (typeof v === 'string') {
+    // A payment recorded by hand: `manual_<order>_<Date.now()>` (money14).
+    if (/^manual_[0-9a-f-]{36}_\d{13}$/.test(v) && Number(v.slice(-13)) >= runStart) return v.replace(/\d{13}$/, '<ms>')
     if (newId(v)) return '<newid>'
     if (v.startsWith('v2.')) {
       const plain = plainOf(v)
@@ -4198,17 +4205,19 @@ if (want('money13')) {
       (${fid('wG5')}, ${storeId}, 'pw-w-hash-5', null, 'WG05', 400, 400, '2020-01-01', null, ${fid('wC1')}, null, null, null, 'manual', null, ${past}, ${past}),
       (${fid('wG6')}, ${storeId}, 'pw-w-hash-6', null, 'WG06', 20000000, 20000000, null, null, ${fid('wC1')}, null, null, null, 'manual', 'Shopify import', ${past}, ${past}),
       (${fid('wG7')}, ${storeId}, 'pw-w-hash-7', null, 'WG07', 900, 900, null, null, ${fid('wC5')}, 'w5@parity.test', 'W5', null, 'manual', null, ${past}, ${past})`
-    await sql`insert into payment (id, store_id, order_id, provider, provider_ref, provider_payment_id, status, amount_paise) values
-      (${fid('wPcod')}, ${storeId}, ${fid('wO1')}, 'cod', 'pw-w-cod', null, 'captured', 1000),
-      (${fid('wPgc')}, ${storeId}, ${fid('wO1')}, 'gift_card', 'pw-w-gc', ${fid('wG1')}, 'captured', 500),
-      (${fid('wPsc')}, ${storeId}, ${fid('wO1')}, 'store_credit', 'pw-w-sc', null, 'captured', 800),
-      (${fid('wPman')}, ${storeId}, ${fid('wO1')}, 'manual', 'pw-w-man', null, 'captured', 700),
-      (${fid('wPfake')}, ${storeId}, ${fid('wO1')}, 'pwfake', 'pw-w-fake', 'pay_pw_fake', 'captured', 300),
-      (${fid('wPauth')}, ${storeId}, ${fid('wO1')}, 'pwfake', 'pw-w-auth', 'pay_pw_auth', 'authorized', 200),
-      (${fid('wPpend')}, ${storeId}, ${fid('wO1')}, 'cod', 'pw-w-pend', null, 'pending', 500),
-      (${fid('wPo2')}, ${storeId}, ${fid('wO2')}, 'cod', 'pw-w-o2', null, 'captured', 500),
-      (${fid('wPo3')}, ${storeId}, ${fid('wO3')}, 'cod', 'pw-w-o3', null, 'captured', 500),
-      (${fid('wPo4')}, ${storeId}, ${fid('wO4')}, 'cod', 'pw-w-o4', null, 'captured', 900)`
+    // Several captured rows on one order: all but the first are multi-capture (the
+    // payment_one_capture_per_order index allows one ordinary capture per order).
+    await sql`insert into payment (id, store_id, order_id, provider, provider_ref, provider_payment_id, status, amount_paise, multi_capture) values
+      (${fid('wPcod')}, ${storeId}, ${fid('wO1')}, 'cod', 'pw-w-cod', null, 'captured', 1000, false),
+      (${fid('wPgc')}, ${storeId}, ${fid('wO1')}, 'gift_card', 'pw-w-gc', ${fid('wG1')}, 'captured', 500, false),
+      (${fid('wPsc')}, ${storeId}, ${fid('wO1')}, 'store_credit', 'pw-w-sc', null, 'captured', 800, false),
+      (${fid('wPman')}, ${storeId}, ${fid('wO1')}, 'manual', 'pw-w-man', null, 'captured', 700, true),
+      (${fid('wPfake')}, ${storeId}, ${fid('wO1')}, 'pwfake', 'pw-w-fake', 'pay_pw_fake', 'captured', 300, true),
+      (${fid('wPauth')}, ${storeId}, ${fid('wO1')}, 'pwfake', 'pw-w-auth', 'pay_pw_auth', 'authorized', 200, false),
+      (${fid('wPpend')}, ${storeId}, ${fid('wO1')}, 'cod', 'pw-w-pend', null, 'pending', 500, false),
+      (${fid('wPo2')}, ${storeId}, ${fid('wO2')}, 'cod', 'pw-w-o2', null, 'captured', 500, false),
+      (${fid('wPo3')}, ${storeId}, ${fid('wO3')}, 'cod', 'pw-w-o3', null, 'captured', 500, false),
+      (${fid('wPo4')}, ${storeId}, ${fid('wO4')}, 'cod', 'pw-w-o4', null, 'captured', 900, false)`
     await sql`insert into address (id, store_id, name, line1, city, state_code, pincode, country, phone) values
       (${fid('wAD6')}, ${storeId}, 'W5', '5 Road', 'Pune', 'MH', '411001', 'IN', '9876500005'),
       (${fid('wAD7')}, ${storeId}, 'W5', '5 Old Road', 'Pune', 'MH', '411001', 'IN', '9876500005')`
@@ -4304,6 +4313,172 @@ if (want('money13')) {
   await mwrite('customerPrivacy.anonymise', 'customerPrivacy.anonymise', { customerId: fid('wC5') })
   await mwrite('customerPrivacy.anonymise: again', 'customerPrivacy.anonymise', { customerId: fid('wC5') })
   await mwrite('customerPrivacy.anonymise: unknown', 'customerPrivacy.anonymise', { customerId: NOPE2 })
+}
+// PW_ONLY=money14 (round 14, money, unswept when written): orders.collectPayment, markImportedPaid,
+// setStatus(paid), Razorpay refunds and captures against the local Razorpay fakes (one per side,
+// tools/razorpay_fake.ts, made-up keys), the carried-over money of a replacement paid with store
+// credit, and store credit on staff drafts. After every case the store credit and gift card
+// balances of the fixture customers, and the requests each side sent its Razorpay fake, must match.
+if (want('money14')) {
+  const { encryptSecret } = await import('../../../packages/core/src/index')
+  const enc = (t: string) => encryptSecret(t, process.env.SETTINGS_SECRET as string)
+  const [{ n: xn }] = (await oTs`select coalesce(max(number), 0)::int + 600 as n from "order"`) as { n: number }[]
+  const [saved] = (await oTs`select payments, apps from store where id = ${storeId}`) as { payments: unknown; apps: unknown }[]
+  const [{ v: xv }] = (await oTs`select v.id as v from variant v join product p on p.id = v.product_id where p.status = 'active' and coalesce(p.is_gift_card, false) = false order by v.id limit 1`) as { v: string }[]
+  const rzpKeys = { keyId: rzpFake.FAKE_KEY_ID, keySecret: enc(rzpFake.FAKE_KEY_SECRET), webhookSecret: enc(rzpFake.FAKE_WEBHOOK_SECRET) }
+  const lidRun = randomUUID().slice(24)
+  const lid = (k: number) => `01900000-${String(k).padStart(4, '0')}-7000-8001-${lidRun}`
+  const hex20 = (id: string) => id.replace(/-/g, '').slice(0, 20)
+  await both(async (sql) => {
+    await sql`update store set payments = ${sql.json({ enabled: ['cod', 'razorpay'], providers: { razorpay: rzpKeys } } as never)},
+      apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}', (select coalesce(jsonb_agg(distinct x), '[]'::jsonb) from jsonb_array_elements_text(coalesce(apps->'installed', '[]'::jsonb) || '["razorpay"]'::jsonb) x))
+      where id = ${storeId}`
+    await sql`insert into customer (id, store_id, email, name, created_at, updated_at) values
+      (${fid('xC1')}, ${storeId}, 'x1@parity.test', 'Parity X1', ${past}, ${past}),
+      (${fid('xC2')}, ${storeId}, 'x2@parity.test', 'Parity X2', ${past}, ${past})`
+    await sql`insert into store_credit_account (id, store_id, customer_id, balance_paise, created_at, updated_at) values
+      (${fid('xA1')}, ${storeId}, ${fid('xC1')}, 5000, ${past}, ${past}),
+      (${fid('xA2')}, ${storeId}, ${fid('xC2')}, 100, ${past}, ${past})`
+    await sql`insert into store_credit_entry (id, store_id, customer_id, amount_paise, balance_after_paise, kind, reason, created_at) values
+      (${lid(1)}, ${storeId}, ${fid('xC1')}, 5000, 5000, 'adjustment', 'Opening', ${past}),
+      (${lid(2)}, ${storeId}, ${fid('xC2')}, 100, 100, 'adjustment', 'Opening', ${past})`
+    const o = (k: string, n: number, f: Record<string, unknown>) => ({ id: fid(k), store_id: storeId, number: xn + n, status: 'open', payment_status: 'unpaid', is_test: false, subtotal_paise: f.total, placed_at: past, ...f })
+    const orders = [
+      o('xO1', 1, { total_paise: 1000, payment_method: 'cod' }),
+      o('xO2', 2, { total_paise: 2000, payment_method: 'manual' }),
+      o('xO3', 3, { total_paise: 3000, payment_method: 'razorpay', checkout_paid_at: past, balance_due_paise: 1000 }),
+      o('xO4', 4, { total_paise: 800, payment_method: 'manual', customer_id: fid('xC1') }),
+      o('xO5', 5, { total_paise: 900, payment_method: 'manual', customer_id: fid('xC2') }),
+      o('xO6', 6, { total_paise: 1200, imported_from: 'shopify', import_meta: { name: '#S1', financialStatus: 'pending' } }),
+      o('xO7', 7, { total_paise: 1200, status: 'cancelled', imported_from: 'shopify', import_meta: { name: '#S2', financialStatus: 'pending' } }),
+      o('xO8', 8, { total_paise: 500, status: 'draft' }),
+      o('xO9', 9, { total_paise: 700, payment_method: 'razorpay' }),
+      o('xO10', 10, { total_paise: 15000, payment_method: 'razorpay', payment_status: 'paid' }),
+      o('xO11', 11, { total_paise: 700, payment_method: 'razorpay', payment_status: 'authorized' }),
+      o('xO12', 12, { total_paise: 700, payment_method: 'razorpay', payment_status: 'authorized' }),
+      o('xO13', 13, { total_paise: 700, payment_method: 'razorpay', payment_status: 'authorized' }),
+      o('xO14', 14, { total_paise: 2000, payment_method: 'cod', payment_status: 'paid', customer_id: fid('xC1') }),
+      o('xO15', 15, { total_paise: 1500, payment_method: 'store_credit', payment_status: 'paid', customer_id: fid('xC1') }),
+    ]
+    for (const r of orders) {
+      const { total_paise, ...rest } = r as Record<string, unknown>
+      const row = { ...rest, total_paise, subtotal_paise: total_paise, import_meta: rest.import_meta ? sql.json(rest.import_meta as never) : null }
+      await sql`insert into "order" ${sql(row as never)}`
+    }
+    const p = (k: string, order: string, f: Record<string, unknown>) => ({ id: fid(k), store_id: storeId, order_id: fid(order), provider_ref: `pw-x-${k}`, purpose: 'order', attempt: 1, ...f })
+    const pays = [
+      p('xP1', 'xO1', { provider: 'cod', status: 'pending', amount_paise: 1000 }),
+      p('xP3', 'xO3', { provider: 'razorpay', status: 'captured', amount_paise: 2000, provider_payment_id: 'pay_pwdep_1' }),
+      p('xP6', 'xO6', { provider: 'manual', status: 'captured', amount_paise: 200 }),
+      p('xP9', 'xO9', { provider: 'razorpay', status: 'created', amount_paise: 700, idempotency_key: `${fid('xO9')}:1`, provider_ref: `attempt_${fid('xO9')}:1` }),
+      p('xRok', 'xO10', { provider: 'razorpay', status: 'captured', amount_paise: 3000, provider_payment_id: 'pay_pwok_1', attempt: 1 }),
+      p('xRpend', 'xO10', { provider: 'razorpay', status: 'captured', amount_paise: 1000, provider_payment_id: 'pay_pwpend_1', attempt: 2, multi_capture: true }),
+      p('xRfail', 'xO10', { provider: 'razorpay', status: 'captured', amount_paise: 500, provider_payment_id: 'pay_pwfail_1', attempt: 3, multi_capture: true }),
+      p('xRdup', 'xO10', { provider: 'razorpay', status: 'captured', amount_paise: 400, provider_payment_id: 'pay_pwdup_1', attempt: 4, multi_capture: true }),
+      p('xRbad', 'xO10', { provider: 'razorpay', status: 'captured', amount_paise: 300, provider_payment_id: 'pay_pwbad_1', attempt: 5, multi_capture: true }),
+      p('xRnoid', 'xO10', { provider: 'razorpay', status: 'captured', amount_paise: 200, attempt: 6, multi_capture: true }),
+      p('xRcf', 'xO10', { provider: 'cashfree', status: 'captured', amount_paise: 100, provider_payment_id: 'cf_pw_1', attempt: 7, multi_capture: true }),
+      p('xRusd', 'xO10', { provider: 'razorpay', status: 'captured', amount_paise: 8000, currency: 'USD', amount_minor: 100, provider_payment_id: 'pay_pwusd_1', attempt: 8, multi_capture: true }),
+      p('xCap', 'xO11', { provider: 'razorpay', status: 'authorized', amount_paise: 700, provider_payment_id: 'pay_pwcap_1' }),
+      p('xCapF', 'xO12', { provider: 'razorpay', status: 'authorized', amount_paise: 700, provider_payment_id: 'pay_pwfail_cap' }),
+      p('xCapN', 'xO13', { provider: 'razorpay', status: 'authorized', amount_paise: 700 }),
+      p('xP14', 'xO14', { provider: 'cod', status: 'captured', amount_paise: 2000 }),
+      p('xP15', 'xO15', { provider: 'store_credit', status: 'captured', amount_paise: 1500, provider_payment_id: fid('xC1'), attempt: 0 }),
+    ]
+    for (const r of pays) await sql`insert into payment ${sql(r as never)}`
+    await sql`insert into store_credit_entry (id, store_id, customer_id, amount_paise, balance_after_paise, kind, reason, order_id, created_at) values
+      (${lid(3)}, ${storeId}, ${fid('xC1')}, -1500, 3500, 'payment', 'Paid order', ${fid('xO15')}, ${past})`
+    await sql`update store_credit_account set balance_paise = 3500 where id = ${fid('xA1')}`
+    await sql`insert into order_replacement (id, store_id, order_id, replaces_order_id, reason, created_at, updated_at) values (${fid('xRL')}, ${storeId}, ${fid('xO15')}, ${fid('xO14')}, 'Faulty', ${past}, ${past})`
+  })
+  for (const f of [rzpFake.ts, rzpFake.rs]) {
+    f.seedRefund('pay_pwdup_1', { id: 'rfnd_pw_seed_dup', amount: 400, receipt: `rf_${hex20(fid('xRdup'))}_0`, notes: { refund_key: `rf_${hex20(fid('xRdup'))}_0` }, status: 'processed' })
+    f.seedRefund('pay_pwbad_1', { id: 'rfnd_pw_seed_bad', amount: 999, receipt: `rf_${hex20(fid('xRbad'))}_0`, notes: [], status: 'processed' })
+  }
+  await fresh()
+  const custIds = ['xC1', 'xC2'].map(fid)
+  const balances = async (sql: Sql) => JSON.stringify(await sql`select customer_id, balance_paise from store_credit_account where customer_id = any(${custIds}) order by customer_id`)
+  const sent = (log: { method: string; path: string; query: string; body: unknown; authOk: boolean }[]) => JSON.stringify(log)
+  const xwrite = async (name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port') => {
+    rzpFake.ts.log.length = 0
+    rzpFake.rs.log.length = 0
+    const before = [await balances(oTs), await balances(oRs)]
+    await write(name, path, input, expect)
+    const after = [await balances(oTs), await balances(oRs)]
+    if (before[0] !== before[1] || after[0] !== after[1]) {
+      results.push({ name: `${name}: balances`, path, kind: 'port', answer: false, db: false, touched: [], ok: false, note: `after ts ${after[0]} rs ${after[1]}`.slice(0, 600) })
+    }
+    // On a fallback TS ran twice (its answer and the replay); compare only when Rust ran the call.
+    if (expect === 'port' && sent(rzpFake.ts.log) !== sent(rzpFake.rs.log)) {
+      results.push({ name: `${name}: Razorpay requests`, path, kind: 'port', answer: false, db: false, touched: [], ok: false, note: `ts ${sent(rzpFake.ts.log)} rs ${sent(rzpFake.rs.log)}`.slice(0, 600) })
+    }
+  }
+  // collectPayment.
+  await xwrite('collectPayment: cash on a COD order captures its attempt', 'orders.collectPayment', { orderId: fid('xO1'), amountPaise: 1000, method: 'cod', paidWith: 'cash', reference: ' UTR-1 ', receivedOn: '2026-12-20' })
+  await xwrite('collectPayment: more than is left', 'orders.collectPayment', { orderId: fid('xO2'), amountPaise: 2500 })
+  await xwrite('collectPayment: part by UPI', 'orders.collectPayment', { orderId: fid('xO2'), amountPaise: 1500, paidWith: 'upi', reference: '   ' })
+  await xwrite('collectPayment: a pre-order balance', 'orders.collectPayment', { orderId: fid('xO3'), amountPaise: 1000, paidWith: 'bank_transfer' })
+  await xwrite('collectPayment: the balance again (already paid)', 'orders.collectPayment', { orderId: fid('xO3'), amountPaise: 1000 })
+  await xwrite('collectPayment: store credit pays', 'orders.collectPayment', { orderId: fid('xO4'), amountPaise: 800, paidWith: 'store_credit' })
+  await xwrite('collectPayment: store credit too low (all rolled back)', 'orders.collectPayment', { orderId: fid('xO5'), amountPaise: 900, paidWith: 'store_credit' })
+  await xwrite('collectPayment: imported order', 'orders.collectPayment', { orderId: fid('xO6'), amountPaise: 100 })
+  await xwrite('collectPayment: unknown order', 'orders.collectPayment', { orderId: NOPE2, amountPaise: 100 })
+  await xwrite('collectPayment: not a day (zod refine)', 'orders.collectPayment', { orderId: fid('xO2'), amountPaise: 100, paidWith: 'cash', receivedOn: '2026-02-30' }, 'fallback')
+  // markImportedPaid.
+  await xwrite('markImportedPaid: the rest as one manual payment', 'orders.markImportedPaid', { orderId: fid('xO6') })
+  await xwrite('markImportedPaid: already paid', 'orders.markImportedPaid', { orderId: fid('xO6') })
+  await xwrite('markImportedPaid: cancelled import', 'orders.markImportedPaid', { orderId: fid('xO7') })
+  await xwrite('markImportedPaid: not imported', 'orders.markImportedPaid', { orderId: fid('xO2') })
+  await xwrite('markImportedPaid: unknown', 'orders.markImportedPaid', { orderId: NOPE2 })
+  // setStatus paid.
+  await xwrite('setStatus paid: the rest by hand', 'orders.setStatus', { id: fid('xO2'), status: 'paid' })
+  await xwrite('setStatus paid: an open Razorpay attempt captured by hand', 'orders.setStatus', { id: fid('xO9'), status: 'paid' })
+  await xwrite('setStatus paid: draft', 'orders.setStatus', { id: fid('xO8'), status: 'paid' })
+  await xwrite('setStatus paid: unknown', 'orders.setStatus', { id: NOPE2, status: 'paid' })
+  await xwrite('setStatus paid: imported', 'orders.setStatus', { id: fid('xO7'), status: 'paid' })
+  await xwrite('setStatus fulfilled (hands back)', 'orders.setStatus', { id: fid('xO2'), status: 'fulfilled' }, 'fallback')
+  // Razorpay refunds.
+  await xwrite('refund Razorpay: part', 'orders.refund', { paymentId: fid('xRok'), amountPaise: 1000, reason: ' Damaged in transit ' })
+  await xwrite('refund Razorpay: the rest (key counts what went back)', 'orders.refund', { paymentId: fid('xRok'), amountPaise: 2000 })
+  await xwrite('refund Razorpay: pending at Razorpay', 'orders.refund', { paymentId: fid('xRpend'), amountPaise: 1000 })
+  await xwrite('refund Razorpay: refused by Razorpay (500, nothing kept)', 'orders.refund', { paymentId: fid('xRfail'), amountPaise: 500 })
+  await xwrite('refund Razorpay: made before with this key', 'orders.refund', { paymentId: fid('xRdup'), amountPaise: 400 })
+  await xwrite('refund Razorpay: key reused for another amount (500)', 'orders.refund', { paymentId: fid('xRbad'), amountPaise: 300 })
+  await xwrite('refund Razorpay: no payment id yet', 'orders.refund', { paymentId: fid('xRnoid'), amountPaise: 200 })
+  await xwrite('refund Razorpay: in dollars', 'orders.refund', { paymentId: fid('xRusd'), amountPaise: 4000 })
+  await xwrite('refund Cashfree (hands back; not installed on TS)', 'orders.refund', { paymentId: fid('xRcf'), amountPaise: 100 }, 'fallback')
+  // Razorpay captures.
+  await xwrite('capture Razorpay', 'orders.capture', { paymentId: fid('xCap') })
+  await xwrite('capture Razorpay: again (not authorised)', 'orders.capture', { paymentId: fid('xCap') })
+  await xwrite('capture Razorpay: refused by Razorpay (500)', 'orders.capture', { paymentId: fid('xCapF') })
+  await xwrite('capture Razorpay: no payment id yet', 'orders.capture', { paymentId: fid('xCapN') })
+  // Replacement paid with store credit: money back on it works out the carried-over amount.
+  await xwrite('refund store credit on a replacement (carried over)', 'orders.refund', { paymentId: fid('xP15'), amountPaise: 500 })
+  // Store credit on staff drafts.
+  const line = [{ variantId: xv, quantity: 1, unitPricePaise: 1000 }]
+  await xwrite('saveDraft: store credit applied', 'orders.saveDraft', { draft: { customerId: fid('xC1'), lines: line, storeCreditPaise: 600 } })
+  await xwrite('saveDraft: store credit past the total', 'orders.saveDraft', { draft: { customerId: fid('xC1'), lines: line, storeCreditPaise: 1500 } })
+  await xwrite('saveDraft: store credit with no customer', 'orders.saveDraft', { draft: { lines: line, storeCreditPaise: 100 } })
+  await xwrite('saveDraft: store credit past the balance', 'orders.saveDraft', { draft: { customerId: fid('xC2'), lines: line, storeCreditPaise: 500 } })
+  const [d] = (await oTs`select o.id from "order" o join payment p on p.order_id = o.id where o.status = 'draft' and p.provider = 'store_credit' and p.provider_payment_id = ${fid('xC1')} order by o.draft_number desc limit 1`) as { id: string }[]
+  if (d) {
+    await xwrite('saveDraft: edit keeps the applied credit', 'orders.saveDraft', { id: d.id, draft: { customerId: fid('xC1'), lines: line } })
+    await xwrite('saveDraft: credit removed', 'orders.saveDraft', { id: d.id, draft: { customerId: fid('xC1'), lines: line, storeCreditPaise: 0 } })
+    await xwrite('saveDraft: credit again', 'orders.saveDraft', { id: d.id, draft: { customerId: fid('xC1'), lines: line, storeCreditPaise: 300 } })
+    await xwrite('deleteDraft: its store credit row goes with it', 'orders.deleteDraft', { id: d.id })
+  }
+  // Razorpay switched off: refunds and captures through it are refused before any call.
+  await both(async (sql) => {
+    await sql`update store set payments = ${sql.json({ enabled: ['cod'], providers: { razorpay: rzpKeys } } as never)} where id = ${storeId}`
+    await sql`update payment set status = 'authorized' where id = ${fid('xCapF')}`
+  })
+  await fresh()
+  await xwrite('refund Razorpay: not enabled', 'orders.refund', { paymentId: fid('xRpend'), amountPaise: 100 })
+  await xwrite('capture Razorpay: not enabled', 'orders.capture', { paymentId: fid('xCapF') })
+  await both(async (sql) => {
+    await sql`update store set payments = ${saved?.payments == null ? null : sql.json(saved.payments as never)}, apps = ${saved?.apps == null ? null : sql.json(saved.apps as never)} where id = ${storeId}`
+  })
+  await fresh()
 }
 // PW_ONLY=settings9-stepup (kit 15 round 12, unswept when written): run it ALONE. STEP_UP_ENFORCE=1 on
 // both sides; the parity session never re-verified, so TS refuses sensitive calls (STEP_UP_REQUIRED)

@@ -73,9 +73,13 @@ async fn delete_drafts(ctx: &Ctx<'_>, ids: &[Uuid]) -> R<i64> {
     if draft_ids.is_empty() {
         return Ok(0);
     }
-    let paid = query_opt_c(ctx, r#"select 1 from "payment" where "payment"."order_id" = any($1) limit 1"#, &[&draft_ids]).await?;
-    if paid.is_some() {
-        return Err(back("draft delete: payment rows (deleted or refused on TS)"));
+    // Payments that never took money go with the draft; money that came in refuses the delete.
+    let pays = query_c(ctx, r#"select "status" from "payment" where "payment"."order_id" = any($1)"#, &[&draft_ids]).await?;
+    if pays.iter().any(|p| !["created", "pending", "failed", "cancelled"].contains(&p.get::<_, String>(0).as_str())) {
+        return Err(back("draft delete: a payment came in (refused on TS)"));
+    }
+    if !pays.is_empty() {
+        exec_c(ctx, r#"delete from "payment" where "payment"."order_id" = any($1)"#, &[&draft_ids]).await?;
     }
     for r in &rows {
         let held: Option<Value> = r.get(1);
@@ -269,26 +273,18 @@ async fn family(ctx: &Ctx<'_>, order: Uuid) -> R<Vec<Link>> {
     Ok(before)
 }
 
-/// `refreshCarriedOver`: with no store credit spent on the new order, nothing carried over.
+/// `refreshCarriedOver`: `carriedOver` again for every saved link the order is on.
 async fn refresh_carried_over(ctx: &Ctx<'_>, order: Uuid) -> R<()> {
     let links = query_c(
         ctx,
-        r#"select "order_id" from "order_replacement" where ("order_replacement"."order_id" = $1 or "order_replacement"."replaces_order_id" = $1)"#,
+        r#"select "order_id", "replaces_order_id" from "order_replacement" where ("order_replacement"."order_id" = $1 or "order_replacement"."replaces_order_id" = $1)"#,
         &[&order],
     )
     .await?;
     for l in &links {
         let made: Uuid = l.get(0);
-        let credit = query_opt_c(
-            ctx,
-            r#"select 1 from "payment" where ("payment"."order_id" = $1 and "payment"."status" in ('pending', 'captured', 'refunded') and ("payment"."provider" = 'store_credit' or "payment"."checkout_session"::text like '%store_credit%')) limit 1"#,
-            &[&made],
-        )
-        .await?;
-        if credit.is_some() {
-            return Err(back("replacement: store credit spent (carried-over profit)"));
-        }
-        exec_c(ctx, r#"update "order" set "carried_over_paise" = 0 where ("order"."id" = $1 and "order"."carried_over_paise" is distinct from 0)"#, &[&made]).await?;
+        let carried = super::kit_writes_money2::carried_over(ctx, made, l.get(1)).await?;
+        exec_c(ctx, r#"update "order" set "carried_over_paise" = $2 where ("order"."id" = $1 and "order"."carried_over_paise" is distinct from $2)"#, &[&made, &carried]).await?;
     }
     Ok(())
 }

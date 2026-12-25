@@ -57,7 +57,8 @@ export async function velocityRequest<T>(
   keys: VelocityKeys,
   call: VelocityCall,
 ): Promise<T> {
-  const url = new URL(call.path, API_HOSTS[keys.mode])
+  // Tests only: VELOCITY_BASE_URL points every call at a local fake; unset, the real host is used.
+  const url = new URL(call.path, process.env.VELOCITY_BASE_URL || API_HOSTS[keys.mode])
   const headers: Record<string, string> = {
     accept: 'application/json',
     'content-type': 'application/json',

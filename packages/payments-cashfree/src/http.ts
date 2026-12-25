@@ -32,7 +32,8 @@ export async function cashfreeRequest<T>(
   body?: unknown,
   extraHeaders?: Record<string, string>,
 ): Promise<T> {
-  const host = keys.mode === 'live' ? PROD_HOST : SANDBOX_HOST
+  // Tests only: CASHFREE_BASE_URL points every call at a local fake; unset, the real host is used.
+  const host = process.env.CASHFREE_BASE_URL || (keys.mode === 'live' ? PROD_HOST : SANDBOX_HOST)
   const init: RequestInit = {
     method,
     headers: {

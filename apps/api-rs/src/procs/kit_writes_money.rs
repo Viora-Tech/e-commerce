@@ -6,7 +6,7 @@
 //! `customerPrivacy.anonymise`. Every ledger row, balance and outbox row is the one TS writes.
 //!
 //! What hands back to TS (nothing here ever calls a gateway, storage or a sender):
-//! - a refund or capture that would call the payment gateway (Razorpay, Cashfree, …);
+//! - a refund or capture through a gateway other than Razorpay (Razorpay's: kit_writes_money2.rs);
 //! - a gift card issued with `send` (it emails the code) and `giftCards.resend` (not routed);
 //! - store credit whose holder would be a NEW customer made from an email or phone
 //!   (`createCustomer` stays on TS), for a refund and for a moved gift card;
@@ -201,7 +201,7 @@ pub(super) async fn ledger_of(ctx: &Ctx<'_>, customer: Uuid) -> R<Vec<Line>> {
 
 /// `openStoreCreditLots`: the credits with an expiry date that still hold money, soonest first
 /// (none without a dated credit ever).
-async fn open_store_credit_lots(ctx: &Ctx<'_>, customer: Uuid) -> R<Vec<Lot>> {
+pub(super) async fn open_store_credit_lots(ctx: &Ctx<'_>, customer: Uuid) -> R<Vec<Lot>> {
     let dated = query_opt_c(
         ctx,
         r#"select "id" from "store_credit_entry" where ("store_credit_entry"."customer_id" = $1 and "store_credit_entry"."expires_at" is not null) limit 1"#,
@@ -1239,9 +1239,16 @@ pub async fn orders_refund(ctx: &Ctx<'_>, i: In) -> R<V> {
     let to_gift_card = provider == "gift_card";
     let store_credit = (method.as_deref() == Some("store_credit") || provider == "store_credit") && !to_gift_card;
     let offline = provider == "cod" || provider == "manual" || ((manual || store_credit) && !to_gift_card);
-    if !to_gift_card && !offline {
-        return Err(back("gateway refund: the payment gateway is asked (stays on TS)"));
-    }
+    // A gateway refund other than Razorpay's stays on TS; Razorpay's is resolved before anything
+    // moves, as `providerForPayment` is in TS.
+    let gateway = if !to_gift_card && !offline {
+        if provider != "razorpay" && provider != "razorpay_upi" {
+            return Err(back(format!("gateway refund through {provider} (only Razorpay is ported)")));
+        }
+        Some(super::kit_writes_money2::admin_razorpay(ctx, &provider).await?)
+    } else {
+        None
+    };
     let row_method: Option<String> = if store_credit {
         Some("store_credit".into())
     } else if offline {
@@ -1265,6 +1272,24 @@ pub async fn orders_refund(ctx: &Ctx<'_>, i: In) -> R<V> {
         };
         refund_status = "processed";
         provider_refund_id = Some(card);
+    } else if let Some(gw) = gateway {
+        let Some(gw) = gw else { return Err(bad(format!("Payment provider {provider} is not installed"))) };
+        let Some(ppid) = provider_payment_id.clone() else {
+            return Err(bad("Gateway has not reported a payment id for this payment yet"));
+        };
+        presentment = refund_presentment(&currency, amount_minor, paid, already, amount);
+        if presentment.as_ref().is_some_and(|(_, m)| *m <= 0) {
+            return Err(bad("This refund is less than one unit of the payment currency"));
+        }
+        let key = format!("rf_{}_{already}", payment.simple().to_string().chars().take(20).collect::<String>());
+        let note = match &reason {
+            Some(r) => Some(slice16(r, 256)?),
+            None => None,
+        };
+        let send = presentment.as_ref().map(|(_, m)| *m).unwrap_or(amount);
+        let (rid, st) = super::kit_writes_money2::rzp_refund_once(&gw, &ppid, send, note, &key).await?;
+        refund_status = st;
+        provider_refund_id = Some(rid);
     } else if !store_credit {
         presentment = refund_presentment(&currency, amount_minor, paid, already, amount);
     }
@@ -1304,8 +1329,8 @@ pub async fn orders_refund(ctx: &Ctx<'_>, i: In) -> R<V> {
     Ok(out)
 }
 
-/// `orders.capture`: only the refusals are answered here; capturing an authorised Razorpay
-/// payment asks the gateway (hands back).
+/// `orders.capture` (`capturePayment`): an authorised Razorpay payment is captured through the
+/// store's Razorpay keys, then recorded by `applyPaymentStatus`.
 pub async fn orders_capture(ctx: &Ctx<'_>, i: In) -> R<V> {
     let input = parse_in(zprog!("in_orders_capture"), &i)?;
     let payment = uid_at(&input, "paymentId")?;
@@ -1314,19 +1339,39 @@ pub async fn orders_capture(ctx: &Ctx<'_>, i: In) -> R<V> {
     };
     let order: Uuid = head.get(0);
     query_c(ctx, r#"select "id" from "order" where "order"."id" = $1 for update"#, &[&order]).await?;
-    let Some(p) = query_opt_c(ctx, r#"select "status", "provider" from "payment" where "payment"."id" = $1 for update"#, &[&payment]).await? else {
+    let Some(p) = query_opt_c(ctx, r#"select "status", "provider", "provider_payment_id", "currency", "amount_minor"::int8, "amount_paise" from "payment" where "payment"."id" = $1 for update"#, &[&payment]).await? else {
         return Err(bad("Payment not found"));
     };
     if p.get::<_, String>(0) != "authorized" {
         return Err(bad("Only an authorised payment can be captured"));
     }
     let provider: String = p.get(1);
-    // Only the Razorpay adapter can capture (MANUAL_CAPTURE_GATEWAYS); any other provider has no
-    // `capture`, installed or not.
-    if provider == "razorpay" {
-        return Err(back("capture: Razorpay is asked to capture (stays on TS)"));
+    // Only the Razorpay adapters can capture (MANUAL_CAPTURE_GATEWAYS); any other provider has no
+    // `capture`, installed or not, and Razorpay only when the store's provider resolves.
+    let gw = if provider == "razorpay" || provider == "razorpay_upi" { super::kit_writes_money2::admin_razorpay(ctx, &provider).await? } else { None };
+    let Some(gw) = gw else { return Err(bad(format!("{provider} cannot capture payments from here"))) };
+    let Some(ppid) = p.get::<_, Option<String>>(2) else {
+        return Err(bad("The gateway has not reported a payment id yet"));
+    };
+    // The capture must never hand back after Razorpay took the money: a checkout draft (which the
+    // capture would convert) hands back before the call.
+    let draft = query_opt_c(ctx, r#"select 1 from "order" where ("order"."id" = $1 and "order"."status" = 'draft' and "order"."draft_source" = 'checkout')"#, &[&order]).await?;
+    if draft.is_some() {
+        return Err(back("capture on a checkout draft (convertCheckoutDraft stays on TS)"));
     }
-    Err(bad(format!("{provider} cannot capture payments from here")))
+    let currency: String = p.get(3);
+    let minor: Option<i64> = p.get(4);
+    let (amount, cur) = match minor {
+        Some(m) if !currency.eq_ignore_ascii_case("INR") => (m, currency.to_ascii_uppercase()),
+        _ => (i64::from(p.get::<_, i32>(5)), "INR".to_string()),
+    };
+    let (status, id) = super::kit_writes_money2::rzp_capture(&gw, &ppid, amount, &cur).await?;
+    let Some(applied) = super::kit_writes_money2::apply_payment_status(ctx, payment, status, Some(&id)).await? else {
+        return Err(not_found("Payment not found"));
+    };
+    let out = V::obj().set("status", V::S(applied.status)).build();
+    record_change(ctx, "orders.capture", &i, &out).await;
+    Ok(out)
 }
 
 // ---- customers.merge -------------------------------------------------------------------------
