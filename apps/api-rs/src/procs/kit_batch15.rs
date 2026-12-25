@@ -1849,18 +1849,6 @@ pub async fn theme_get(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 use super::writes::{record_change, record_change_noted, returning_list, row_v, Note};
 
-/// TS's step-up gate (`STEP_UP_ENFORCE`, `procedures/store.ts`) refuses a stale session on a
-/// sensitive action. api-rs has no step-up check, so with enforcement on these hand back.
-pub(super) fn step_up_gate() -> R<()> {
-    let v = std::env::var("STEP_UP_ENFORCE").unwrap_or_default();
-    let v = v.trim();
-    if v.is_empty() || v.eq_ignore_ascii_case("false") || v == "0" {
-        Ok(())
-    } else {
-        Err(hand_back("STEP_UP_ENFORCE is on: TS checks step-up for sensitive actions"))
-    }
-}
-
 fn uuid_in(input: &Value, k: &str) -> R<Uuid> {
     input[k].as_str().and_then(|s| s.parse().ok()).ok_or_else(|| hand_back(k.to_string()))
 }
@@ -1872,7 +1860,6 @@ fn not_found_default() -> Out {
 /// `discounts.delete` (`deleteDiscount`): a discount already used is turned off instead.
 pub async fn s8_discount_delete(ctx: &Ctx<'_>, i: In) -> R<V> {
     let input = parse_in(zprog!("in_s8_discount_delete"), &i)?;
-    step_up_gate()?;
     let id = uuid_in(&input, "id")?;
     super::kit_writes_g::assert_not_managed(ctx, id).await?;
     let used = super::kit::int(ctx, r#"select count(*)::int from "discount_usage" where "discount_usage"."discount_id" = $1"#, &[&id]).await?;
@@ -1890,7 +1877,6 @@ pub async fn s8_discount_delete(ctx: &Ctx<'_>, i: In) -> R<V> {
 /// `markets.delete` (`deleteMarket`): never the primary one; a market with orders is turned off.
 pub async fn s8_market_delete(ctx: &Ctx<'_>, i: In) -> R<V> {
     let input = parse_in(zprog!("in_s8_market_delete"), &i)?;
-    step_up_gate()?;
     let id = uuid_in(&input, "id")?;
     let sid = ctx.scope.member.store_id;
     let row = query_opt_c(ctx, r#"select "name", "is_primary" from "market" where ("market"."id" = $1 and "market"."store_id" = $2)"#, &[&id, &sid])
@@ -1916,7 +1902,6 @@ pub async fn s8_market_delete(ctx: &Ctx<'_>, i: In) -> R<V> {
 /// `shipping.zones.delete`: noted with the zone's fields; nothing logged when nothing went.
 pub async fn s8_zone_delete(ctx: &Ctx<'_>, i: In) -> R<V> {
     let input = parse_in(zprog!("in_s8_zone_delete"), &i)?;
-    step_up_gate()?;
     let id = uuid_in(&input, "id")?;
     let before = super::kit_writes_h::zone_with_rates(ctx, id).await?;
     let deleted = query_opt_c(ctx, r#"delete from "shipping_zone" where "shipping_zone"."id" = $1 returning "id""#, &[&id]).await?.is_some();
@@ -1935,7 +1920,6 @@ pub async fn s8_zone_delete(ctx: &Ctx<'_>, i: In) -> R<V> {
 /// `shipping.profiles.delete` (`deleteShippingProfile`): never the General profile.
 pub async fn s8_profile_delete(ctx: &Ctx<'_>, i: In) -> R<V> {
     let input = parse_in(zprog!("in_s8_profile_delete"), &i)?;
-    step_up_gate()?;
     let id = uuid_in(&input, "id")?;
     let deleted = query_opt_c(ctx, r#"delete from "shipping_profile" where ("shipping_profile"."id" = $1 and "shipping_profile"."is_default" = false) returning "id""#, &[&id]).await?.is_some();
     let out = V::obj().set("deleted", deleted).build();
@@ -1966,7 +1950,6 @@ pub async fn s8_report_rename(ctx: &Ctx<'_>, i: In) -> R<V> {
 /// `analytics.deleteSavedReport`: gone (an unknown id is fine).
 pub async fn s8_report_delete(ctx: &Ctx<'_>, i: In) -> R<V> {
     let input = parse_in(zprog!("in_s8_report_delete"), &i)?;
-    step_up_gate()?;
     let id = uuid_in(&input, "id")?;
     super::exec_c(ctx, r#"delete from "saved_report" where "saved_report"."id" = $1"#, &[&id]).await?;
     let out = crate::rpc::undefined();
@@ -1990,10 +1973,377 @@ pub async fn s8_target_dashboard(ctx: &Ctx<'_>, i: In) -> R<V> {
 /// `analytics.targets.delete`: `{ id }`, or 404.
 pub async fn s8_target_delete(ctx: &Ctx<'_>, i: In) -> R<V> {
     let input = parse_in(zprog!("in_s8_target_delete"), &i)?;
-    step_up_gate()?;
     let id = uuid_in(&input, "id")?;
     let row = query_opt_c(ctx, r#"delete from "analytics_target" where "analytics_target"."id" = $1 returning "id""#, &[&id]).await?.ok_or_else(not_found_default)?;
     let out = V::obj().set("id", row.get::<_, Uuid>(0).to_string()).build();
     record_change(ctx, "analytics.targets.delete", &i, &out).await;
     Ok(out)
+}
+
+// ---- Round 11: the writes that needed more than plain DB writes ------------------------------
+
+/// `checkedQuery`: the text through the same parser `analytics.query` runs, trimmed; a problem
+/// is BAD_REQUEST with its line.
+fn checked_query(source: &str) -> R<String> {
+    match super::analytics_query::query_problem(source).map_err(hand_back)? {
+        None => Ok(super::input::js_trim(source).to_string()),
+        Some((line, message)) => Err(Out::Err(RpcError::new("BAD_REQUEST", 400, format!("The query has a problem on line {line}: {message}")))),
+    }
+}
+
+/// `findReport(slug)?.available`.
+fn report_available(slug: &str) -> bool {
+    super::reports::REPORTS
+        .as_array()
+        .and_then(|l| l.iter().find(|r| r.get("slug").and_then(Value::as_str) == Some(slug)))
+        .and_then(|r| r.get("available"))
+        .and_then(Value::as_bool)
+        == Some(true)
+}
+
+/// `analytics.saveReport`: a catalogue report, or a custom query checked by the parser. An AI
+/// answer's snapshot (`reportSlug` 'answer') hands back: its JSON text is JS's own stringify.
+pub async fn s9_save_report(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_s9_save_report"), &i)?;
+    let slug = input["reportSlug"].as_str().ok_or_else(|| hand_back("reportSlug"))?.to_string();
+    let name = super::input::js_trim(input["name"].as_str().ok_or_else(|| hand_back("name"))?).to_string();
+    let query: Option<String> = match slug.as_str() {
+        "answer" => return Err(hand_back("saveReport: an AI answer snapshot (TS stringifies it)")),
+        "query" => Some(checked_query(input.get("query").and_then(Value::as_str).unwrap_or(""))?),
+        s if report_available(s) => None,
+        _ => return Err(Out::Err(RpcError::new("BAD_REQUEST", 400, "That report is not available."))),
+    };
+    let range = input.get("range").cloned().ok_or_else(|| hand_back("range"))?;
+    let cols = returning_list(ctx, "saved_report").await?;
+    let row = super::query_one_c(
+        ctx,
+        // rust-api-ok: NEW_ID_SQL and the column list are fixed fragments
+        &format!(r#"insert into "saved_report" ("id", "store_id", "name", "report_slug", "range", "query", "created_by") values ({}, $1, $2, $3, $4::jsonb, $5, $6) returning {cols}"#, super::writes::NEW_ID_SQL),
+        &[&ctx.scope.member.store_id, &name, &slug, &range, &query, &ctx.session.user_id],
+    )
+    .await?;
+    let out = row_v(&row);
+    record_change(ctx, "analytics.saveReport", &i, &out).await;
+    Ok(out)
+}
+
+/// `analytics.updateSavedQuery`: a saved custom query's text, name and range; 404 for any other.
+pub async fn s9_update_query(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_s9_update_query"), &i)?;
+    let id = uuid_in(&input, "id")?;
+    let query = checked_query(input["query"].as_str().ok_or_else(|| hand_back("query"))?)?;
+    let name = super::input::js_trim(input["name"].as_str().ok_or_else(|| hand_back("name"))?).to_string();
+    let range = input.get("range").cloned().ok_or_else(|| hand_back("range"))?;
+    let cols = returning_list(ctx, "saved_report").await?;
+    let row = query_opt_c(
+        ctx,
+        // rust-api-ok: the column list is built from the table
+        &format!(r#"update "saved_report" set "name" = $1, "query" = $2, "range" = $3::jsonb, "updated_at" = $4 where ("saved_report"."id" = $5 and "saved_report"."report_slug" = 'query') returning {cols}"#),
+        &[&name, &query, &range, &super::kit_writes_a::now(), &id],
+    )
+    .await?
+    .ok_or_else(not_found_default)?;
+    let out = row_v(&row);
+    record_change(ctx, "analytics.updateSavedQuery", &i, &out).await;
+    Ok(out)
+}
+
+/// `checked(input)` for a target: the period in order; the value as JS's `String(n)`.
+fn target_fields(input: &Value) -> R<(String, String, String, String, String, bool)> {
+    let start = input["period"]["start"].as_str().ok_or_else(|| hand_back("period.start"))?.to_string();
+    let end = input["period"]["end"].as_str().ok_or_else(|| hand_back("period.end"))?.to_string();
+    if start > end {
+        return Err(Out::Err(RpcError::new("BAD_REQUEST", 400, "The time period ends before it starts.")));
+    }
+    let value = match &input["targetValue"] {
+        Value::Number(n) if n.is_i64() || n.is_u64() => n.to_string(),
+        Value::Number(n) => {
+            let f = n.as_f64().unwrap_or(f64::NAN);
+            // JS prints big and tiny numbers with an exponent; Rust would not.
+            if !f.is_finite() || f.abs() >= 1e21 || (f != 0.0 && f.abs() < 1e-6) {
+                return Err(hand_back("targetValue: JS prints it with an exponent"));
+            }
+            n.to_string()
+        }
+        _ => return Err(hand_back("targetValue")),
+    };
+    let name = super::input::js_trim(input["name"].as_str().ok_or_else(|| hand_back("name"))?).to_string();
+    let metric = input["metric"].as_str().ok_or_else(|| hand_back("metric"))?.to_string();
+    let on = input["onDashboard"].as_bool().ok_or_else(|| hand_back("onDashboard"))?;
+    Ok((name, metric, value, start, end, on))
+}
+
+/// `one(tx, id)`: the target from `listTargets`, with its progress; NOT_FOUND when gone.
+async fn target_view(ctx: &Ctx<'_>, id: &Uuid) -> R<V> {
+    let want = id.to_string();
+    match super::targets::list(ctx, In::new(json!({}))).await? {
+        V::A(list) => list
+            .into_iter()
+            .find(|t| matches!(t, V::O(f) if f.iter().any(|(k, v)| k == "id" && matches!(v, V::S(s) if *s == want))))
+            .ok_or_else(not_found_default),
+        _ => Err(hand_back("targets list not a list")),
+    }
+}
+
+/// `analytics.targets.create`: saved, answered with its progress.
+pub async fn s9_target_create(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_s9_target_create"), &i)?;
+    let (name, metric, value, start, end, on) = target_fields(&input)?;
+    let id: Uuid = super::query_one_c(
+        ctx,
+        // rust-api-ok: NEW_ID_SQL is a fixed fragment
+        &format!(r#"insert into "analytics_target" ("id", "store_id", "name", "metric", "target_value", "period_start", "period_end", "on_dashboard", "created_by") values ({}, $1, $2, $3, $4::text::numeric, $5::text::date, $6::text::date, $7, $8) returning "id""#, super::writes::NEW_ID_SQL),
+        &[&ctx.scope.member.store_id, &name, &metric, &value, &start, &end, &on, &ctx.session.user_id],
+    )
+    .await?
+    .get(0);
+    let out = target_view(ctx, &id).await?;
+    record_change(ctx, "analytics.targets.create", &i, &out).await;
+    Ok(out)
+}
+
+/// `analytics.targets.update`: the edited target over the old one; 404 when gone.
+pub async fn s9_target_update(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_s9_target_update"), &i)?;
+    let id = uuid_in(&input, "id")?;
+    let (name, metric, value, start, end, on) = target_fields(&input)?;
+    let row = query_opt_c(
+        ctx,
+        r#"update "analytics_target" set "name" = $1, "metric" = $2, "target_value" = $3::text::numeric, "period_start" = $4::text::date, "period_end" = $5::text::date, "on_dashboard" = $6, "updated_at" = $7 where "analytics_target"."id" = $8 returning "id""#,
+        &[&name, &metric, &value, &start, &end, &on, &super::kit_writes_a::now(), &id],
+    )
+    .await?
+    .ok_or_else(not_found_default)?;
+    let out = target_view(ctx, &row.get(0)).await?;
+    record_change(ctx, "analytics.targets.update", &i, &out).await;
+    Ok(out)
+}
+
+/// `monthPeriod(day)`: the calendar month around an ISO day.
+fn month_period(day: chrono::NaiveDate) -> (chrono::NaiveDate, chrono::NaiveDate) {
+    use chrono::Datelike;
+    let start = day.with_day(1).expect("first of month");
+    let next = if start.month() == 12 { chrono::NaiveDate::from_ymd_opt(start.year() + 1, 1, 1) } else { chrono::NaiveDate::from_ymd_opt(start.year(), start.month() + 1, 1) };
+    (start, next.expect("next month").pred_opt().expect("last day"))
+}
+
+/// A JS number as the wire prints it: whole numbers as integers.
+fn js_num(f: f64) -> V {
+    if f.is_finite() && f.fract() == 0.0 && f.abs() < 9_007_199_254_740_992.0 { V::I(f as i64) } else { V::F(f) }
+}
+
+/// `metricsOver`: each metric's value through the dashboard's own reader.
+async fn metrics_over(ctx: &Ctx<'_>, from: &str, to: &str) -> R<Vec<(String, V)>> {
+    let read = super::home_analytics::analytics(ctx, In::new(json!({ "from": from, "to": to, "compare": "none" }))).await?;
+    let metrics = match &read {
+        V::O(f) => f.iter().find(|(k, _)| k == "metrics").map(|(_, v)| v),
+        _ => None,
+    };
+    let Some(V::O(ms)) = metrics else { return Err(hand_back("home analytics: no metrics")) };
+    Ok(ms
+        .iter()
+        .map(|(m, f)| {
+            let v = match f {
+                V::O(x) => x.iter().find(|(k, _)| k == "value").map(|(_, v)| v.clone()).unwrap_or(V::Null),
+                _ => V::Null,
+            };
+            (m.clone(), v)
+        })
+        .collect())
+}
+
+fn metric_of(ms: &[(String, V)], k: &str) -> R<(V, f64)> {
+    match ms.iter().find(|(m, _)| m == k).map(|(_, v)| v) {
+        None | Some(V::Null) => Ok((V::I(0), 0.0)),
+        Some(v @ V::I(n)) => Ok((v.clone(), *n as f64)),
+        Some(v @ V::F(f)) => Ok((v.clone(), *f)),
+        Some(_) => Err(hand_back(format!("metric {k} not a number"))),
+    }
+}
+
+/// `analytics.targets.suggestions` (`suggestTargets`): this month's targets from last month and
+/// the last three: gross and orders 10% up, AOV at the three-month average, conversion as last
+/// month's. A metric with nothing to start from is left out.
+pub async fn s9_target_suggestions(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let today = chrono::Utc::now().with_timezone(&super::home::ist()).date_naive();
+    let (start, end) = month_period(today);
+    let (last_start, last_end) = month_period(start.pred_opt().expect("day before"));
+    let (prev_start, _) = month_period(last_start.pred_opt().expect("day before"));
+    let (three_start, _) = month_period(prev_start.pred_opt().expect("day before"));
+    let d = |x: chrono::NaiveDate| x.format("%Y-%m-%d").to_string();
+    let last = metrics_over(ctx, &d(last_start), &d(last_end)).await?;
+    let three = metrics_over(ctx, &d(three_start), &d(last_end)).await?;
+    let period = V::obj().set("start", d(start)).set("end", d(end)).build();
+    let money_up = |p: f64| (p / 10_000.0).ceil() * 10_000.0;
+    let mut out = Vec::new();
+    let mut add = |metric: &str, base: (V, f64), target: (V, f64), basis: &str| {
+        if base.1 > 0.0 && target.1 > 0.0 {
+            out.push(V::obj().set("metric", metric).set("base", base.0).set("targetValue", target.0).set("basis", basis).set("period", period.clone()).build());
+        }
+    };
+    let gross = metric_of(&last, "gross")?;
+    let g = money_up(gross.1 * 1.1);
+    add("gross", gross, (js_num(g), g), "lastMonthPlus10");
+    let orders = metric_of(&last, "orders")?;
+    let o = (orders.1 * 1.1).ceil();
+    add("orders", orders, (js_num(o), o), "lastMonthPlus10");
+    let aov = metric_of(&three, "aov")?;
+    let a = money_up(aov.1);
+    add("aov", aov, (js_num(a), a), "threeMonthAverage");
+    let conversion = metric_of(&last, "conversion")?;
+    add("conversion", conversion.clone(), conversion, "lastMonth");
+    Ok(V::A(out))
+}
+
+/// `markets.suggestions` (`suggestedMarketCountries`): the two countries with the most carts in
+/// the last 90 days that no market sells to yet, upper case.
+pub async fn s9_market_suggestions(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let since = chrono::Utc::now() - chrono::Duration::milliseconds(90 * 86_400_000);
+    let rows = query_c(
+        ctx,
+        r#"select "country_code", count(*)::int from "cart" where ("cart"."store_id" = $1 and "cart"."created_at" >= $2 and "cart"."country_code" is not null and "cart"."country_code" not in (select "country_code" from "market_region" where "market_region"."store_id" = $1)) group by "cart"."country_code" order by count(*) desc limit 2"#,
+        &[&ctx.scope.member.store_id, &since],
+    )
+    .await?;
+    Ok(V::A(
+        rows.iter()
+            .filter_map(|r| r.get::<_, Option<String>>(0))
+            .filter(|c| c.len() == 2 && c.chars().all(|x| x.is_ascii_alphabetic()))
+            .map(|c| V::S(c.to_ascii_uppercase()))
+            .collect(),
+    ))
+}
+
+/// `shipping.packages.delete` (`deletePackage`): every variant in it moves to `moveTo` (the main
+/// package when left out); the main package itself is refused.
+pub async fn s9_package_delete(ctx: &Ctx<'_>, i: In) -> R<V> {
+    use super::kit_writes_h as h;
+    let input = parse_in(zprog!("in_s9_package_delete"), &i)?;
+    let id = input["id"].as_str().ok_or_else(|| hand_back("id"))?.to_string();
+    let (_, boxes) = h::boxes_locked(ctx).await?;
+    let main = boxes.iter().find(|b| b.get("isDefault").and_then(Value::as_bool) == Some(true)).or(boxes.first()).cloned();
+    let gone = boxes.iter().find(|b| h::box_id(b) == id).cloned();
+    let (Some(gone), Some(main)) = (gone, main) else { return Err(h::pkg_not_found()) };
+    if h::box_id(&gone) == h::box_id(&main) {
+        return Err(h::pkg_refused("This is your main package. Make another one main, then delete it."));
+    }
+    let next: Vec<Value> = boxes.iter().filter(|b| h::box_id(b) != id).cloned().collect();
+    let to_id = input.get("moveTo").and_then(Value::as_str).unwrap_or(h::box_id(&main)).to_string();
+    let Some(target) = next.iter().find(|b| h::box_id(b) == to_id).cloned() else { return Err(h::pkg_not_found()) };
+    h::save_boxes(ctx, &next).await?;
+    let moved = query_c(
+        ctx,
+        r#"update "variant" set "box_preset_id" = $1, "updated_at" = $2 where ("variant"."store_id" = $3 and "variant"."box_preset_id" = $4) returning "product_id""#,
+        &[&to_id, &super::kit_writes_a::now(), &ctx.scope.member.store_id, &id],
+    )
+    .await?;
+    let mut products: Vec<String> = Vec::new();
+    for r in &moved {
+        let p = r.get::<_, Uuid>(0).to_string();
+        if !products.contains(&p) {
+            products.push(p);
+        }
+    }
+    super::kit_writes_c::note_products(ctx, &products).await?;
+    let out = V::obj().set("products", products.len() as i64).build();
+    let mut before = h::said(&gone);
+    if let Some(o) = before.as_object_mut() {
+        o.insert("productsMovedTo".into(), Value::Null);
+    }
+    let after = if products.is_empty() { json!({}) } else { json!({ "productsMovedTo": target.get("name") }) };
+    let note = Note { before, after, label: gone.get("name").and_then(Value::as_str).map(str::to_string), resource_id: Some(id) };
+    record_change_noted(ctx, "shipping.packages.delete", &i, &out, Some(note)).await;
+    Ok(out)
+}
+
+/// `store.updateGeneral`: the store's details; a GSTIN only when it matches the default
+/// registration (a first GSTIN saved here hands back: `addRegistration` and its error codes).
+pub async fn s9_store_general(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_s9_store_general"), &i)?;
+    let empty = |v: &str| if v.is_empty() { None } else { Some(v.to_string()) };
+    let text = |k: &str| input.get(k).and_then(Value::as_str).map(str::to_string);
+    let name = text("name").ok_or_else(|| hand_back("name"))?;
+    let email = empty(&text("contactEmail").ok_or_else(|| hand_back("contactEmail"))?);
+    let phone = empty(&text("contactPhone").ok_or_else(|| hand_back("contactPhone"))?);
+    let timezone = text("timezone").ok_or_else(|| hand_back("timezone"))?;
+    let address = input.get("address").cloned().ok_or_else(|| hand_back("address"))?;
+    let mut sets = vec![r#""name" = $1"#.to_string(), r#""contact_email" = $2"#.into(), r#""contact_phone" = $3"#.into(), r#""address" = $4::jsonb"#.into(), r#""timezone" = $5"#.into()];
+    let mut extra: Vec<Option<String>> = Vec::new();
+    if let Some(g) = input.get("gstin") {
+        let g = g.as_str().ok_or_else(|| hand_back("gstin"))?;
+        let value = g.trim().to_uppercase();
+        match super::kit_writes_h::default_registration_gstin(ctx).await? {
+            Some(current) if current == value => {}
+            Some(_) => {
+                return Err(Out::Err(
+                    RpcError::new("BAD_REQUEST", 400, "Your GST numbers are managed in Settings › Taxes & GST › GST numbers. Change them there.").with_data(json!({ "code": "MANAGED_ELSEWHERE" })),
+                ))
+            }
+            None if value.is_empty() => {}
+            None => return Err(hand_back("updateGeneral: a first GSTIN (addRegistration)")),
+        }
+        extra.push(empty(g));
+        sets.push(format!(r#""gstin" = ${}"#, 5 + extra.len()));
+    }
+    let rate: Option<i32> = match input.get("gstRatePercent") {
+        None => None,
+        Some(v) => Some((v.as_f64().ok_or_else(|| hand_back("gstRatePercent"))? + 0.5).floor() as i32),
+    };
+    if let Some(m) = input.get("moneyFormat") {
+        extra.push(empty(m.as_str().ok_or_else(|| hand_back("moneyFormat"))?));
+        sets.push(format!(r#""money_format" = ${}"#, 5 + extra.len()));
+    }
+    let store_id = ctx.scope.member.store_id;
+    let mut params: Vec<&(dyn tokio_postgres::types::ToSql + Sync)> = vec![&name, &email, &phone, &address, &timezone];
+    for e in &extra {
+        params.push(e);
+    }
+    if let Some(r) = rate.as_ref() {
+        params.push(r);
+        sets.push(format!(r#""gst_rate_percent" = ${}"#, params.len()));
+    }
+    params.push(&store_id);
+    // rust-api-ok: fixed column names; every value is a bound parameter
+    let sql = format!(r#"update "store" set {} where "store"."id" = ${} returning "id""#, sets.join(", "), params.len());
+    let found = query_opt_c(ctx, &sql, &params).await?.is_some();
+    let out = if found { super::store_reads::general(ctx, In::new(json!({}))).await? } else { V::Null };
+    record_change(ctx, "store.updateGeneral", &i, &out).await;
+    Ok(out)
+}
+
+/// `store.updateTheme`: the live theme's settings (its own packs kept), answered with them.
+/// A store with no live theme yet hands back (`ensureMainTheme` creates one).
+pub async fn s9_store_theme(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let mut settings = parse_in(zprog!("in_s9_store_theme"), &i)?;
+    let Some(live) = query_opt_c(ctx, r#"select "id", "settings" from "theme" where "theme"."role" = 'main'"#, &[]).await? else {
+        return Err(hand_back("updateTheme: no live theme (ensureMainTheme creates one)"));
+    };
+    let id: Uuid = live.get(0);
+    let raw: Value = live.get::<_, Option<Value>>(1).unwrap_or(Value::Null);
+    let own = raw.as_object().and_then(|o| o.get("themePacks")).and_then(Value::as_array).map(|l| {
+        let mut out: Vec<Value> = Vec::new();
+        for x in l.iter().filter(|x| matches!(x.as_str(), Some("zero-drift" | "blocks"))) {
+            if !out.contains(x) {
+                out.push(x.clone());
+            }
+        }
+        out
+    });
+    let preset = settings.get("preset").cloned();
+    if let Some(list) = own {
+        let Some(o) = settings.as_object_mut() else { return Err(hand_back("theme settings not an object")) };
+        o.insert("themePacks".into(), Value::Array(list));
+    }
+    let saved: Value = match preset {
+        None => query_one_c_settings(ctx, r#"update "theme" set "settings" = $1, "updated_at" = $2 where "theme"."id" = $3 returning "settings""#, &[&settings, &super::kit_writes_a::now(), &id]).await?,
+        Some(Value::String(p)) => query_one_c_settings(ctx, r#"update "theme" set "settings" = $1, "preset" = $2, "updated_at" = $3 where "theme"."id" = $4 returning "settings""#, &[&settings, &p, &super::kit_writes_a::now(), &id]).await?,
+        Some(_) => return Err(hand_back("theme preset not text")),
+    };
+    let out = V::J(super::kit_writes_content3::parse_theme(&saved)?);
+    record_change(ctx, "store.updateTheme", &i, &out).await;
+    Ok(out)
+}
+
+async fn query_one_c_settings(ctx: &Ctx<'_>, sql: &str, params: &[&(dyn tokio_postgres::types::ToSql + Sync)]) -> R<Value> {
+    Ok(super::query_one_c(ctx, sql, params).await?.get::<_, Option<Value>>(0).unwrap_or(Value::Null))
 }

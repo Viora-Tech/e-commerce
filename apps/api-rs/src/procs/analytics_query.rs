@@ -1212,6 +1212,16 @@ fn key_of(r: &Row, grouping: usize) -> String {
 }
 
 /// `analytics.query`.
+/// `parseQuery(source)` for a saved custom query (saved-reports `checkedQuery`): None when it
+/// parses, the line and message of a problem, or Err to hand back.
+pub(super) fn query_problem(source: &str) -> Result<Option<(usize, String)>, String> {
+    match parse_query(source, &Utc::now()) {
+        Ok(_) => Ok(None),
+        Err(PErr::Problem(l, m, _)) => Ok(Some((l, m))),
+        Err(PErr::Hand(w)) => Err(w),
+    }
+}
+
 pub async fn analytics_query(ctx: &Ctx<'_>, i: In) -> R<V> {
     i.object(false)?;
     let source = match i.raw().get("source") {

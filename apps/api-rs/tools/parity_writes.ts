@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=settings8 (kit 15 round 7), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -3429,6 +3429,53 @@ if (want('settings8')) {
   await write('analytics.targets.delete: unknown', 'analytics.targets.delete', { id: NOPE })
 }
 
+// PW_ONLY=settings9 (kit 15 round 11, unswept when written): saved reports and targets, packages, store General and Theme.
+if (want('settings9')) {
+  const box9 = (id: string, name: string, isDefault: boolean) => ({ id, name, kind: 'box', lengthCm: 20, widthCm: 15, heightCm: 10, weightGrams: 120, isDefault, costPaise: null })
+  await both(async (sql) => {
+    const [s] = await sql`select shipping from store where id = ${storeId}`
+    const have = (s?.shipping?.boxPresets ?? []) as unknown[]
+    const mainBox = (have.find((b) => (b as { isDefault?: boolean }).isDefault) ?? have[0]) as { id?: string } | undefined
+    ids.s9Main = mainBox?.id ?? 's9-a'
+    const list = [...have, box9('s9-a', 'S9 main', have.length === 0), box9('s9-b', 'S9 gone', false), box9('s9-c', 'S9 other', false)]
+    await sql`update store set shipping = coalesce(shipping, '{}'::jsonb) || ${sql.json({ boxPresets: list })}::jsonb where id = ${storeId}`
+    const vs = await sql`select id from variant order by id limit 2`
+    for (const v of vs) await sql`update variant set box_preset_id = 's9-b' where id = ${v.id}`
+    await sql`insert into saved_report (id, store_id, name, report_slug, range, query, created_at, updated_at) values
+      (${fid('s9Q')}, ${storeId}, 'S9 query', 'query', ${sql.json({ key: '30d' })}, 'FROM sales SHOW net_sales', ${past}, ${past}),
+      (${fid('s9R')}, ${storeId}, 'S9 report', 'sales-over-time', ${sql.json({ key: '7d' })}, null, ${past}, ${past})`
+    await sql`insert into analytics_target (id, store_id, name, metric, target_value, period_start, period_end, on_dashboard, created_at, updated_at) values
+      (${fid('s9T')}, ${storeId}, 'S9 orders goal', 'orders', 50, '2026-12-01', '2026-12-31', true, ${past}, ${past})`
+  })
+  await fresh()
+  // Saved reports.
+  await write('analytics.saveReport: catalogue report', 'analytics.saveReport', { name: ' S9 saved ', reportSlug: 'sales-over-time', range: { key: '90d', compare: 'none' } })
+  await write('analytics.saveReport: custom query', 'analytics.saveReport', { name: 'S9 q', reportSlug: 'query', range: {}, query: '  FROM sales SHOW net_sales GROUP BY month  ' })
+  await write('analytics.saveReport: bad query', 'analytics.saveReport', { name: 'S9 bad', reportSlug: 'query', range: {}, query: 'FROM nowhere SHOW x' })
+  await write('analytics.saveReport: unknown report', 'analytics.saveReport', { name: 'S9 x', reportSlug: 'no-such-report', range: {} })
+  await write('analytics.saveReport: AI answer (hands back)', 'analytics.saveReport', { name: 'S9 a', reportSlug: 'answer', range: {}, snapshot: { question: 'q', columns: [], rows: [] } }, 'fallback')
+  await write('analytics.updateSavedQuery', 'analytics.updateSavedQuery', { id: fid('s9Q'), name: ' S9 query 2 ', query: 'FROM sales SHOW orders', range: { key: '7d' } })
+  await write('analytics.updateSavedQuery: bad query', 'analytics.updateSavedQuery', { id: fid('s9Q'), name: 'S9', query: 'SHOW', range: {} })
+  await write('analytics.updateSavedQuery: not a query report', 'analytics.updateSavedQuery', { id: fid('s9R'), name: 'S9', query: 'FROM sales SHOW orders', range: {} })
+  await write('analytics.updateSavedQuery: unknown', 'analytics.updateSavedQuery', { id: NOPE, name: 'S9', query: 'FROM sales SHOW orders', range: {} })
+  // Targets.
+  await write('analytics.targets.create', 'analytics.targets.create', { name: ' S9 gross ', metric: 'gross', targetValue: 2500000, period: { start: '2026-12-01', end: '2026-12-31' } })
+  await write('analytics.targets.create: decimal, off dashboard', 'analytics.targets.create', { name: 'S9 conv', metric: 'conversion', targetValue: 2.5, period: { start: '2027-01-01', end: '2027-01-31' }, onDashboard: false })
+  await write('analytics.targets.create: period backwards', 'analytics.targets.create', { name: 'S9', metric: 'orders', targetValue: 5, period: { start: '2026-12-31', end: '2026-12-01' } })
+  await write('analytics.targets.update', 'analytics.targets.update', { id: fid('s9T'), name: 'S9 orders goal 2', metric: 'orders', targetValue: 80, period: { start: '2026-12-01', end: '2026-12-31' }, onDashboard: true })
+  await write('analytics.targets.update: unknown', 'analytics.targets.update', { id: NOPE, name: 'S9', metric: 'orders', targetValue: 1, period: { start: '2026-12-01', end: '2026-12-31' } })
+  await write('analytics.targets.suggestions', 'analytics.targets.suggestions', undefined)
+  await write('markets.suggestions', 'markets.suggestions', undefined)
+  // Packages.
+  await write('shipping.packages.delete: main refused', 'shipping.packages.delete', { id: ids.s9Main })
+  await write('shipping.packages.delete: moves variants', 'shipping.packages.delete', { id: 's9-b', moveTo: 's9-c' })
+  await write('shipping.packages.delete: again (gone)', 'shipping.packages.delete', { id: 's9-b' })
+  await write('shipping.packages.delete: move to unknown', 'shipping.packages.delete', { id: 's9-c', moveTo: 'nope' })
+  // Store settings.
+  await write('store.updateGeneral: blanks', 'store.updateGeneral', { name: ' S9 Store ', contactEmail: '', contactPhone: '', address: { city: ' Pune ' }, timezone: 'Asia/Kolkata', gstRatePercent: 12.5 })
+  await write('store.updateGeneral: email (hands back)', 'store.updateGeneral', { name: 'S9', contactEmail: 'a@b.co', contactPhone: '', address: {}, timezone: 'Asia/Kolkata' }, 'fallback')
+  await write('store.updateTheme: unchanged settings', 'store.updateTheme', {})
+}
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  [${r.touched.join(',')}]  ${r.ok && r.kind === 'port' ? '' : r.note.slice(0, 260)}`)
 const failed = results.filter((r) => !r.ok).length
 const ported = results.filter((r) => r.kind === 'port')

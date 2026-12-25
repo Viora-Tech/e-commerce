@@ -701,16 +701,16 @@ pub async fn zones_update(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 // ---- Saved packages ---------------------------------------------------------------------------
 
-fn pkg_not_found() -> Out {
+pub(super) fn pkg_not_found() -> Out {
     not_found("That package is no longer there. Refresh the page.")
 }
 
-fn pkg_refused(msg: &str) -> Out {
+pub(super) fn pkg_refused(msg: &str) -> Out {
     Out::Err(RpcError::new("BAD_REQUEST", 400, msg))
 }
 
 /// `changePackages`, the read half: the saved boxes under the row lock, and the column.
-async fn boxes_locked(ctx: &Ctx<'_>) -> R<(Value, Vec<Value>)> {
+pub(super) async fn boxes_locked(ctx: &Ctx<'_>) -> R<(Value, Vec<Value>)> {
     let row = query_one_c(ctx, r#"select "shipping" from "store" where "store"."id" = $1 for update"#, &[&ctx.scope.member.store_id]).await?;
     let raw: Value = row.get::<_, Option<Value>>(0).filter(|v| !v.is_null()).unwrap_or(json!({}));
     if !raw.is_object() {
@@ -723,7 +723,7 @@ async fn boxes_locked(ctx: &Ctx<'_>) -> R<(Value, Vec<Value>)> {
     }
 }
 
-async fn save_boxes(ctx: &Ctx<'_>, boxes: &[Value]) -> R<()> {
+pub(super) async fn save_boxes(ctx: &Ctx<'_>, boxes: &[Value]) -> R<()> {
     let b = Value::Array(boxes.to_vec());
     exec_c(
         ctx,
@@ -734,7 +734,7 @@ async fn save_boxes(ctx: &Ctx<'_>, boxes: &[Value]) -> R<()> {
     Ok(())
 }
 
-fn box_id(b: &Value) -> &str {
+pub(super) fn box_id(b: &Value) -> &str {
     b.get("id").and_then(Value::as_str).unwrap_or_default()
 }
 
@@ -746,7 +746,7 @@ fn mark_main(boxes: &mut [Value], id: &str) {
 }
 
 /// `said(box)`: the package without its id and main flag.
-fn said(b: &Value) -> Value {
+pub(super) fn said(b: &Value) -> Value {
     let mut b = b.clone();
     if let Some(m) = b.as_object_mut() {
         m.shift_remove("id");

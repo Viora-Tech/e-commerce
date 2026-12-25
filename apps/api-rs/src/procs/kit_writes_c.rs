@@ -683,7 +683,7 @@ pub async fn inventory_bulk_edit(ctx: &Ctx<'_>, i: In) -> R<V> {
 // ---- Products bulk --------------------------------------------------------------------------
 
 /// `noteProductsChanged` + `noteProductEvent('product.updated')`.
-async fn note_products(ctx: &Ctx<'_>, ids: &[String]) -> R<()> {
+pub(super) async fn note_products(ctx: &Ctx<'_>, ids: &[String]) -> R<()> {
     let ids = uniq(ids);
     for chunk in ids.chunks(500) {
         outbox(ctx, "catalog.products_changed", json!({ "productIds": chunk })).await?;

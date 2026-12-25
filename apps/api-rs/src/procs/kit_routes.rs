@@ -291,6 +291,15 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("analytics.deleteSavedReport", Spec { required: Some("analytics.read"), any: &[], write: true }),
     ("analytics.targets.setOnDashboard", Spec { required: Some("analytics.read"), any: &[], write: true }),
     ("analytics.targets.delete", Spec { required: Some("analytics.read"), any: &[], write: true }),
+    ("analytics.targets.suggestions", Spec { required: Some("analytics.read"), any: &[], write: false }),
+    ("markets.suggestions", Spec { required: Some("settings.read"), any: &[], write: false }),
+    ("analytics.saveReport", Spec { required: Some("analytics.read"), any: &[], write: true }),
+    ("analytics.updateSavedQuery", Spec { required: Some("analytics.read"), any: &[], write: true }),
+    ("analytics.targets.create", Spec { required: Some("analytics.read"), any: &[], write: true }),
+    ("analytics.targets.update", Spec { required: Some("analytics.read"), any: &[], write: true }),
+    ("shipping.packages.delete", Spec { required: Some("settings.manage"), any: &[], write: true }),
+    ("store.updateGeneral", Spec { required: Some("settings.manage"), any: &[], write: true }),
+    ("store.updateTheme", Spec { required: Some("online_store.write"), any: &[], write: true }),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -568,6 +577,15 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "analytics.deleteSavedReport" => b15::s8_report_delete(ctx, i).await,
         "analytics.targets.setOnDashboard" => b15::s8_target_dashboard(ctx, i).await,
         "analytics.targets.delete" => b15::s8_target_delete(ctx, i).await,
+        "analytics.targets.suggestions" => b15::s9_target_suggestions(ctx, i).await,
+        "markets.suggestions" => b15::s9_market_suggestions(ctx, i).await,
+        "analytics.saveReport" => b15::s9_save_report(ctx, i).await,
+        "analytics.updateSavedQuery" => b15::s9_update_query(ctx, i).await,
+        "analytics.targets.create" => b15::s9_target_create(ctx, i).await,
+        "analytics.targets.update" => b15::s9_target_update(ctx, i).await,
+        "shipping.packages.delete" => b15::s9_package_delete(ctx, i).await,
+        "store.updateGeneral" => b15::s9_store_general(ctx, i).await,
+        "store.updateTheme" => b15::s9_store_theme(ctx, i).await,
         _ => return super::kit_routes_b::call(ctx, path, i).await,
     })
 }

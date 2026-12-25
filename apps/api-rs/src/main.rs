@@ -9,6 +9,8 @@
 //! Every store procedure runs in one transaction that first does
 //! `set_config('app.store_id', $1, true), set_config('app.actor_name', $2, true)` as the `app`
 //! role, exactly like `withStore` with the actor, so row-level security applies.
+mod step_up;
+mod step_up_list;
 mod auth;
 mod ba;
 mod collate;
@@ -103,6 +105,9 @@ async fn run(st: &AppState, path: &str, headers: &HeaderMap, input: serde_json::
     let Some(spec) = procs::spec(path) else {
         return Out::Fallback("not ported".into());
     };
+    if let Some(why) = step_up::refuse(path, &input) {
+        return Out::Fallback(why);
+    }
     let mut client = match st.pool.get().await {
         Ok(c) => c,
         Err(e) => return Out::Fallback(format!("pool: {e}")),
