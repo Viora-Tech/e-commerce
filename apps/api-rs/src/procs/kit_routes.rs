@@ -133,6 +133,9 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("themes.code.versions", read("online_store.read")),
     ("themes.code.version", read("online_store.read")),
     ("loyalty.overview", read("customers.read")),
+    ("rollouts.list", read("rollouts.read")),
+    ("marketing.autopilot.get", read("marketing.read")),
+    ("activity.feed", read_any(&["orders.read", "inventory.read", "content.read"])),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -252,6 +255,9 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "themes.code.versions" => b3::theme_code_versions(ctx, i).await,
         "themes.code.version" => b3::theme_code_version(ctx, i).await,
         "loyalty.overview" => b3::loyalty_overview(ctx, i).await,
+        "rollouts.list" => b3::rollouts_list(ctx, i).await,
+        "marketing.autopilot.get" => b3::autopilot_get(ctx, i).await,
+        "activity.feed" => b3::activity_feed(ctx, i).await,
         _ => return None,
     })
 }

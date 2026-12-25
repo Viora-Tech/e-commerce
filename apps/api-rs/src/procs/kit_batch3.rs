@@ -1992,3 +1992,205 @@ pub async fn loyalty_overview(ctx: &Ctx<'_>, i: In) -> R<V> {
         .set("recent", V::A(recent.iter().map(kit::obj).collect()))
         .build())
 }
+
+/// `rollouts.list` (`listRollouts`): every rollout with its changes (`changeView`, labelled by
+/// the theme / discount / catalog name), the newest first; `statuses` narrows the list.
+pub async fn rollouts_list(ctx: &Ctx<'_>, i: In) -> R<V> {
+    const ST: &[&str] = &["draft", "scheduled", "active", "paused", "ended", "archived"];
+    i.object(true)?;
+    let statuses = i.opt_arr("statuses", 0, ST.len(), super::input::enum_item(ST))?.unwrap_or_default();
+    let all = statuses.is_empty();
+    // rust-api-ok: a store's rollouts (a handful of events and tests)
+    let rows = query_c(ctx, r#"select "id", "name", "kind", "status", "starts_at", "ends_at", "end_action", "started_at", "ended_at", "error", "notes", "audience", "ab_outcome", "created_at", "created_at"::text from "rollout" where ($1 or "rollout"."status" = any($2)) order by "rollout"."created_at" desc"#, &[&all, &statuses]).await?;
+    tie_or(&rows, "rollouts")?;
+    let ids: Vec<uuid::Uuid> = rows.iter().map(|r| r.get(0)).collect();
+    // rust-api-ok: the listed rollouts' changes (a few each)
+    let changes = query_c(ctx, r#"select c."rollout_id", c."id"::text, c."kind", c."target_id"::text, c."value", c."applied_at" is not null, case c."kind" when 'theme' then (select t."name" from "theme" t where t."id" = c."target_id") when 'discount' then (select d."title" from "discount" d where d."id" = c."target_id") when 'catalog' then (select k."name" from "catalog" k where k."id" = c."target_id") end from "rollout_change" c where c."rollout_id" = any($1) order by c."created_at" asc, c."id" asc"#, &[&ids]).await?;
+    let out = rows
+        .iter()
+        .map(|r| {
+            let rid: uuid::Uuid = r.get(0);
+            let cs: Vec<V> = changes
+                .iter()
+                .filter(|c| c.get::<_, uuid::Uuid>(0) == rid)
+                .map(|c| {
+                    let id: String = c.get(1);
+                    let kind: String = c.get(2);
+                    let target: Option<String> = c.get(3);
+                    let value: Option<Value> = c.get(4);
+                    let applied: bool = c.get(5);
+                    let label = match (&target, c.get::<_, Option<String>>(6)) {
+                        (Some(_), Some(l)) => V::S(l),
+                        _ => V::Null,
+                    };
+                    let t = || target.clone().map(V::S).unwrap_or(V::Null);
+                    match kind.as_str() {
+                        "theme" => V::obj().set("id", id).set("kind", "theme").set("themeId", t()).set("label", label).set("applied", applied).build(),
+                        "checkout_branding" => V::obj().set("id", id).set("kind", "checkout_branding").set("branding", V::J(value.unwrap_or(Value::Null))).set("applied", applied).build(),
+                        "catalog" => {
+                            let v = value.unwrap_or(Value::Null);
+                            let status = if v.get("status").and_then(Value::as_str) == Some("draft") { "draft" } else { "active" };
+                            let bp = v.get("priceAdjustmentBp").filter(|x| x.is_number()).cloned().unwrap_or(json!(0));
+                            let compare = v.get("includeCompareAt") != Some(&Value::Bool(false));
+                            V::obj().set("id", id).set("kind", "catalog").set("catalogId", t()).set("status", status).set("priceAdjustmentBp", V::J(bp)).set("includeCompareAt", compare).set("label", label).set("applied", applied).build()
+                        }
+                        _ => {
+                            let status = if value.as_ref().and_then(|v| v.get("status")).and_then(Value::as_str) == Some("disabled") { "disabled" } else { "active" };
+                            V::obj().set("id", id).set("kind", "discount").set("discountId", t()).set("status", status).set("label", label).set("applied", applied).build()
+                        }
+                    }
+                })
+                .collect();
+            V::obj()
+                .set("id", rid.to_string())
+                .set("name", super::cell(r, 1))
+                .set("kind", super::cell(r, 2))
+                .set("status", super::cell(r, 3))
+                .set("startsAt", super::cell(r, 4))
+                .set("endsAt", super::cell(r, 5))
+                .set("endAction", super::cell(r, 6))
+                .set("startedAt", super::cell(r, 7))
+                .set("endedAt", super::cell(r, 8))
+                .set("error", super::cell(r, 9))
+                .set("notes", super::cell(r, 10))
+                .set("audience", super::cell(r, 11))
+                .set("abOutcome", super::cell(r, 12))
+                .set("changes", V::A(cs))
+                .set("createdAt", super::cell(r, 13))
+                .build()
+        })
+        .collect();
+    Ok(V::A(out))
+}
+
+/// Whether `localeCompare` orders these ISO strings like a byte compare: every string has the
+/// same non-digit characters at the same places (the first difference is then a digit).
+fn same_shape(xs: &[&str]) -> bool {
+    let shape = |s: &str| s.chars().map(|c| if c.is_ascii_digit() { '0' } else { c }).collect::<String>();
+    xs.windows(2).all(|w| shape(w[0]) == shape(w[1]))
+}
+
+/// `marketing.autopilot.get` (`autopilotView`): the saved Autopilot state (`parseAutopilotState`)
+/// with waiting proposals soonest first, the rest newest first, each with its draft campaign.
+pub async fn autopilot_get(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let prefs = store_json(ctx, r#""preferences""#).await?.unwrap_or(Value::Null);
+    let raw = match prefs.get("growthAutopilot") {
+        Some(v) if prefs.is_object() && !v.is_null() => v.clone(),
+        _ => json!({}),
+    };
+    let state = parse_or(zprog!("autopilot_state"), &raw, &json!({})).map_err(hand_back)?;
+    let proposals: Vec<Value> = state.get("proposals").and_then(Value::as_array).cloned().unwrap_or_default();
+    let key = |p: &Value, k: &str| p.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+    let mut waiting: Vec<Value> = proposals.iter().filter(|p| key(p, "status") == "proposed").cloned().collect();
+    let mut done: Vec<Value> = proposals.iter().filter(|p| key(p, "status") != "proposed").cloned().collect();
+    let ws: Vec<String> = waiting.iter().map(|p| key(p, "sendAt")).collect();
+    let ds: Vec<String> = done.iter().map(|p| key(p, "createdAt")).collect();
+    if !same_shape(&ws.iter().map(String::as_str).collect::<Vec<_>>()) || !same_shape(&ds.iter().map(String::as_str).collect::<Vec<_>>()) {
+        return Err(Out::Fallback("proposal times in mixed formats (localeCompare order)".into()));
+    }
+    waiting.sort_by_key(|p| key(p, "sendAt"));
+    done.sort_by(|a, b| key(b, "createdAt").cmp(&key(a, "createdAt")));
+    let visible: Vec<Value> = waiting.into_iter().chain(done).collect();
+    let ids: Vec<uuid::Uuid> = visible.iter().filter_map(|p| p.get("campaignId").and_then(Value::as_str)).filter_map(|s| uuid::Uuid::parse_str(s).ok()).collect();
+    let campaigns = if ids.is_empty() {
+        vec![]
+    } else {
+        // rust-api-ok: the proposals' draft campaigns (at most the stored proposal limit)
+        query_c(ctx, r#"select "marketing_campaign"."id"::text, "marketing_campaign"."name", "marketing_campaign"."subject", "marketing_campaign"."preview_text", "marketing_campaign"."status"::text, "customer_segment"."name" from "marketing_campaign" left join "customer_segment" on "customer_segment"."id" = "marketing_campaign"."segment_id" where "marketing_campaign"."id" = any($1)"#, &[&ids]).await?
+    };
+    let out: Vec<V> = visible
+        .into_iter()
+        .map(|p| {
+            let cid = p.get("campaignId").and_then(Value::as_str).map(str::to_string);
+            let c = cid.and_then(|id| campaigns.iter().find(|r| r.get::<_, String>(0) == id));
+            let campaign = match c {
+                Some(r) => V::obj().set("name", super::cell(r, 1)).set("subject", super::cell(r, 2)).set("previewText", super::cell(r, 3)).set("status", super::cell(r, 4)).set("segmentName", super::cell(r, 5)).build(),
+                None => V::Null,
+            };
+            let mut f: Vec<(String, V)> = p.as_object().map(|o| o.iter().map(|(k, v)| (k.clone(), V::J(v.clone()))).collect()).unwrap_or_default();
+            f.push(("campaign".into(), campaign));
+            V::O(f)
+        })
+        .collect();
+    Ok(V::obj()
+        .set("settings", V::J(state.get("settings").cloned().unwrap_or(Value::Null)))
+        .set("plannedAt", V::J(state.get("plannedAt").cloned().unwrap_or(Value::Null)))
+        .set("proposals", V::A(out))
+        .build())
+}
+
+const ISO_MS: &str = r#"'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'"#;
+
+/// `activity.feed` (`loadActivityFeed`, canAny orders/inventory/content read): what needs the
+/// merchant now, each part only with its own permission, and the newest events of the week.
+pub async fn activity_feed(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let sc = ctx.scope;
+    let (orders, stock, files, inbox) = (sc.can("orders.read"), sc.can("inventory.read"), sc.can("content.read"), sc.can("inbox.read"));
+    let now = chrono::Utc::now();
+    let since = now - chrono::Duration::days(7);
+    let count = |sql: &'static str| async move {
+        R::Ok(query_c(ctx, sql, &[]).await?.first().map(|r| r.get::<_, i32>(0) as i64).unwrap_or(0))
+    };
+    let month_ago = now - chrono::Duration::days(30);
+    let refunds_failed = if orders { query_c(ctx, r#"select count(*)::int from "refund" where ("refund"."status" = 'failed' and "refund"."created_at" >= $1)"#, &[&month_ago]).await?.first().map(|r| r.get::<_, i32>(0) as i64).unwrap_or(0) } else { 0 };
+    let refunds_needed = if orders { count(r#"select count(*)::int from "payment" where ("payment"."refund_needed" = true and "payment"."status" = 'captured')"#).await? } else { 0 };
+    let returns = if orders { count(r#"select count(*)::int from "return_request" where "return_request"."status" = 'requested'"#).await? } else { 0 };
+    let media_failed = if files { count(r#"select count(*)::int from "media" where "media"."status" = 'failed'"#).await? } else { 0 };
+    let unread = if inbox { count(r#"select count(*)::int from "inbox_conversation" where ("inbox_conversation"."status" = 'open' and "inbox_conversation"."unread_staff" > 0)"#).await? } else { 0 };
+    let stopped = if orders {
+        let at = now - chrono::Duration::hours(12);
+        let n: i32 = query_c(ctx, r#"select count(*)::int from "notification" where ("notification"."template" = 'emails_stopped_alert' and "notification"."created_at" >= $1)"#, &[&at]).await?.first().map(|r| r.get(0)).unwrap_or(0);
+        i64::from(n > 0)
+    } else {
+        0
+    };
+    let (out, low) = if stock {
+        let threshold: i32 = query_c(ctx, r#"select "low_stock_threshold" from "store" where "store"."id" = $1 limit 1"#, &[&sc.member.store_id]).await?.first().and_then(|r| r.get::<_, Option<i32>>(0)).unwrap_or(5);
+        let r = query_c(ctx, r#"select count(*) filter (where "available"."left" <= 0)::int, count(*) filter (where "available"."left" > 0 and "available"."left" <= $1)::int from (select "inventory_level"."variant_id", sum("inventory_level"."on_hand" - "inventory_level"."reserved")::int as "left" from "inventory_level" group by "inventory_level"."variant_id") "available" inner join "variant" on "variant"."id" = "available"."variant_id" inner join "product" on "product"."id" = "variant"."product_id" where ("variant"."track_inventory" = true and "product"."status" = 'active' and "product"."is_gift_card" = false and "product"."is_system_test" = false)"#, &[&threshold]).await?;
+        let r = r.first();
+        (r.map(|r| r.get::<_, i32>(0) as i64).unwrap_or(0), r.map(|r| r.get::<_, i32>(1) as i64).unwrap_or(0))
+    } else {
+        (0, 0)
+    };
+    let attention = V::obj()
+        .set("refundsFailed", refunds_failed)
+        .set("refundsNeeded", refunds_needed)
+        .set("returnsRequested", returns)
+        .set("mediaFailed", media_failed)
+        .set("inboxUnread", unread)
+        .set("emailsStopped", stopped)
+        .set("outOfStock", out)
+        .set("lowStock", low)
+        .build();
+    let mut events: Vec<(String, V)> = Vec::new();
+    if orders {
+        // rust-api-ok: the week's newest 25 orders
+        let rows = query_c(ctx, &format!(r#"select "order"."id"::text, "order"."number", "order"."total_paise", to_char("order"."placed_at" at time zone 'UTC', {ISO_MS}), "customer"."name" from "order" left join "customer" on "customer"."id" = "order"."customer_id" where ("order"."status" <> 'draft' and "order"."placed_at" >= $1) order by "order"."placed_at" desc limit 25"#), &[&since]).await?;
+        for r in &rows {
+            let at: String = r.get(3);
+            events.push((at.clone(), V::obj().set("kind", "order").set("id", r.get::<_, String>(0)).set("number", super::cell(r, 1)).set("totalPaise", super::cell(r, 2)).set("at", at).set("customerName", super::cell(r, 4)).build()));
+        }
+        // rust-api-ok: the newest 25 payments to refund
+        let rows = query_c(ctx, &format!(r#"select "payment"."id"::text, "payment"."order_id"::text, "order"."number", "payment"."amount_paise", to_char("payment"."created_at" at time zone 'UTC', {ISO_MS}) from "payment" inner join "order" on "order"."id" = "payment"."order_id" where ("payment"."refund_needed" = true and "payment"."status" = 'captured') order by "payment"."created_at" desc limit 25"#), &[]).await?;
+        for r in &rows {
+            let at: String = r.get(4);
+            events.push((at.clone(), V::obj().set("kind", "refund_needed").set("id", r.get::<_, String>(0)).set("orderId", super::cell(r, 1)).set("number", super::cell(r, 2)).set("amountPaise", super::cell(r, 3)).set("at", at).build()));
+        }
+        // rust-api-ok: the week's newest 25 return requests
+        let rows = query_c(ctx, &format!(r#"select "return_request"."id"::text, "return_request"."number", to_char("return_request"."requested_at" at time zone 'UTC', {ISO_MS}) from "return_request" where "return_request"."requested_at" >= $1 order by "return_request"."requested_at" desc limit 25"#), &[&since]).await?;
+        for r in &rows {
+            let at: String = r.get(2);
+            events.push((at.clone(), V::obj().set("kind", "return").set("id", r.get::<_, String>(0)).set("number", super::cell(r, 1)).set("at", at).build()));
+        }
+    }
+    // rust-api-ok: the member's own reports fixed this week (at most 10)
+    let rows = query_c(ctx, &format!(r#"select "bug_report"."id"::text, "bug_report"."title", "bug_report"."status", to_char("bug_report"."status_changed_at" at time zone 'UTC', {ISO_MS}) from "bug_report" where ("bug_report"."reporter_user_id" = $1 and "bug_report"."status" in ('fixed', 'live') and "bug_report"."status_changed_at" > $2) order by "bug_report"."status_changed_at" desc limit 10"#), &[&sc.member.user_id, &since]).await?;
+    for r in &rows {
+        let at: String = r.get(3);
+        events.push((at.clone(), V::obj().set("kind", "bug_report").set("id", r.get::<_, String>(0)).set("at", at).set("title", super::cell(r, 1)).set("status", super::cell(r, 2)).build()));
+    }
+    // `b.at.localeCompare(a.at)`, stable: the strings share one shape, so a byte compare agrees.
+    events.sort_by(|a, b| b.0.cmp(&a.0));
+    events.truncate(25);
+    Ok(V::obj().set("attention", attention).set("events", V::A(events.into_iter().map(|e| e.1).collect())).build())
+}

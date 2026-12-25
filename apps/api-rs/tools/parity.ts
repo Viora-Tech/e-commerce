@@ -3042,7 +3042,7 @@ extraSections.sweep = async (who, storeId, people) => {
       seeded.set('giftCards.forCustomer:customerId', [gcu.id])
     }
     // Rollouts holding the live theme, a catalog and the checkout branding.
-    const ros = await owner`insert into rollout (id, store_id, name, status, starts_at) values (gen_random_uuid(), ${storeId}, 'Parity draft', 'draft', '2026-12-01T00:00:00Z'), (gen_random_uuid(), ${storeId}, 'Parity live', 'active', '2026-12-05T00:00:00Z'), (gen_random_uuid(), ${storeId}, 'Parity done', 'ended', '2026-11-01T00:00:00Z') returning id`
+    const ros = await owner`insert into rollout (id, store_id, name, status, starts_at, created_at) values (gen_random_uuid(), ${storeId}, 'Parity draft', 'draft', '2026-12-01T00:00:00Z', '2026-11-25T00:00:00Z'), (gen_random_uuid(), ${storeId}, 'Parity live', 'active', '2026-12-05T00:00:00Z', '2026-11-26T00:00:00Z'), (gen_random_uuid(), ${storeId}, 'Parity done', 'ended', '2026-11-01T00:00:00Z', '2026-10-20T00:00:00Z') returning id`
     const holdTarget = lth?.id ?? md?.id
     await owner`insert into rollout_change (id, store_id, rollout_id, kind, target_id) values (gen_random_uuid(), ${storeId}, ${ros[0]?.id}, 'theme', ${holdTarget}), (gen_random_uuid(), ${storeId}, ${ros[1]?.id}, 'theme', ${holdTarget}), (gen_random_uuid(), ${storeId}, ${ros[0]?.id}, 'catalog', ${md?.id}), (gen_random_uuid(), ${storeId}, ${ros[0]?.id}, 'checkout_branding', null), (gen_random_uuid(), ${storeId}, ${ros[2]?.id}, 'discount', ${md?.id})`
     cleanup.push(() => owner`delete from rollout where id in ${owner(ros.map((r) => r.id))}`)
@@ -3087,7 +3087,7 @@ extraSections.sweep = async (who, storeId, people) => {
     const [pr] = await owner`select preferences from store where id = ${storeId}`
     const oldPrefs = pr?.preferences ?? null
     cleanup.push(() => owner`update store set preferences = ${oldPrefs === null ? null : owner.json(oldPrefs)} where id = ${storeId}`)
-    await owner`update store set preferences = ${owner.json({ ...(oldPrefs ?? {}), searchSynonyms: [['Mouse Pad', 'mousepad', ' mouse  pad '], ['kb'], ['Glass\u00a0Pad', 'glasspad']], policies: { legalName: '  Parity Pvt Ltd ', grievanceOfficer: { name: 'Asha', designation: 'Support', email: ' asha@parity.test ', phone: '+91 98765 43210' }, extra: 1 } })} where id = ${storeId}`
+    await owner`update store set preferences = ${owner.json({ ...(oldPrefs ?? {}), searchSynonyms: [['Mouse Pad', 'mousepad', ' mouse  pad '], ['kb'], ['Glass\u00a0Pad', 'glasspad']], policies: { legalName: '  Parity Pvt Ltd ', grievanceOfficer: { name: 'Asha', designation: 'Support', email: ' asha@parity.test ', phone: '+91 98765 43210' }, extra: 1 }, growthAutopilot: { settings: { enabled: true, maxDiscountPercent: 15 }, plannedAt: '2026-12-20T10:00:00.000Z', proposals: [{ id: 'p1', goal: 'festive', kind: 'campaign', campaignId: mc?.id, festival: 'new-year-2027', sendAt: '2026-12-30T09:00:00.000Z', audience: 120, discountPercent: 10, numbers: { carts: 4 }, status: 'proposed', createdAt: '2026-12-20T10:00:00.000Z' }, { id: 'p2', goal: 'recover_carts', kind: 'automation', campaignId: null, sendAt: '2026-12-26T09:00:00.000Z', audience: 3, discountPercent: 0, createdAt: '2026-12-21T10:00:00.000Z' }, { id: 'p3', goal: 'win_back', kind: 'campaign', campaignId: '00000000-0000-4000-8000-000000000000', sendAt: '2026-12-10T09:00:00.000Z', audience: 50, discountPercent: 5, status: 'skipped', createdAt: '2026-12-05T10:00:00.000Z' }] } })} where id = ${storeId}`
     // Primary market with two countries, a review summary, saved boxes and variants that use them.
     await owner`update market set is_primary = true where id = ${mk?.id}`
     cleanup.push(() => owner`delete from market_region where market_id = ${mk?.id}`)
@@ -3243,6 +3243,13 @@ extraSections.sweep = async (who, storeId, people) => {
         cleanup.push(() => owner`delete from loyalty_entry where id in ${owner(les.map((x) => x.id))}`)
         sweepMore.set('loyalty.overview', [['7', { days: 7 }], ['90', { days: 90 }], ['8', { days: 8 }], ['30.5', { days: 30.5 }]])
       }
+      const [rdc] = await owner`select id from discount order by id limit 1`
+      const [rca] = await owner`select id from catalog order by id limit 1`
+      const [rro] = await owner`insert into rollout (id, store_id, name, status, created_at) values (gen_random_uuid(), ${storeId}, 'Parity mixed', 'scheduled', '2026-11-20T00:00:00Z') returning id`
+      await owner`insert into rollout_change (id, store_id, rollout_id, kind, target_id, value, created_at) values (gen_random_uuid(), ${storeId}, ${rro?.id}, 'discount', ${rdc?.id ?? null}, ${owner.json({ status: 'disabled' })}, '2026-11-20T00:00:01Z'), (gen_random_uuid(), ${storeId}, ${rro?.id}, 'catalog', ${rca?.id ?? null}, ${owner.json({ status: 'draft', priceAdjustmentBp: 250, includeCompareAt: false })}, '2026-11-20T00:00:02Z'), (gen_random_uuid(), ${storeId}, ${rro?.id}, 'checkout_branding', null, ${owner.json({ accent: '#123456' })}, '2026-11-20T00:00:03Z')`
+      cleanup.push(() => owner`delete from rollout where id = ${rro?.id}`)
+      cleanup.push(() => owner`delete from rollout_change where rollout_id = ${rro?.id}`)
+      sweepMore.set('rollouts.list', [['scheduled', { statuses: ['scheduled'] }], ['two', { statuses: ['draft', 'active'] }]])
       const scs = await owner`select distinct customer_id from store_credit_entry limit 3`
       seeded.set('storeCredit.get:customerId', scs.map((x) => x.customer_id as string))
       sweepMore.set('storeCredit.get', scs.length ? [['limit 1', { customerId: scs[0]?.customer_id, limit: 1 }]] : [])
