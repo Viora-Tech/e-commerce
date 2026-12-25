@@ -1,8 +1,8 @@
 //! Simple field edits: `customers.update` (name, email, note, tags, business name, GSTIN
-//! checked like `validateGstin`, clearing the phone, email marketing consent through the consent
+//! checked like `validateGstin`, clearing or setting an Indian mobile as the phone, email marketing consent through the consent
 //! writer) and `products.update` (title, handle with its redirects and menus, vendor, type,
 //! status, serials, then the automatic collections re-sync), each with the outbox events and the
-//! activity row TS writes. What falls back, before any write: a new phone, a taken email, a
+//! activity row TS writes. What falls back, before any write: a phone abroad, a taken email, a
 //! taken handle, an old handle or menu TS's path rules would treat differently, rules TS cannot
 //! read.
 use super::customers::CUSTOMER_COLS;
@@ -82,10 +82,18 @@ pub async fn update_customer(ctx: &Ctx<'_>, i: In) -> R<V> {
         Some(Value::String(s)) if s.as_str() == js_trim(s) && s.len() <= 254 && zod_email(s) => Some(Some(s.to_lowercase())),
         Some(_) => return Err(bad_input("email")),
     };
-    let phone = match i.raw().get("phone") {
+    // `lenientPhone(30)`: blank clears; an Indian mobile becomes E.164 (`+91` and the ten digits,
+    // what libphonenumber makes of any number `normaliseMobile` reads). A number abroad, or text
+    // kept as typed, is TS's.
+    let phone: Option<Option<String>> = match i.raw().get("phone") {
         None => None,
-        Some(Value::Null) => Some(()),
-        Some(_) => return Err(bad_input("phone: a new number is TS's (lenientPhone, encryption)")),
+        Some(Value::Null) => Some(None),
+        Some(Value::String(s)) if js_trim(s).is_empty() => Some(None),
+        Some(Value::String(s)) if js_trim(s).encode_utf16().count() <= 30 => match super::customers::normalise_mobile(js_trim(s)) {
+            Some(m) => Some(Some(format!("+91{m}"))),
+            None => return Err(bad_input("phone: not an Indian mobile (libphonenumber)")),
+        },
+        Some(_) => return Err(bad_input("phone: refused or not text (TS answers)")),
     };
     let tags = i.opt_arr("tags", 0, 50, str_item(1, 40))?;
     let note = nullable_str(&i, "note", true, 0, 2000)?;
@@ -144,10 +152,22 @@ pub async fn update_customer(ctx: &Ctx<'_>, i: In) -> R<V> {
     if let Some(v) = gstin {
         sets.push(("gstin", Box::new(v)));
     }
-    if phone.is_some() {
-        sets.push(("phone", Box::new(None::<String>)));
-        sets.push(("phone_index", Box::new(None::<String>)));
-        sets.push(("phone_verified_at", Box::new(None::<chrono::DateTime<chrono::Utc>>)));
+    // A typed number keeps its proof only when it is the same number (`phone_index` unchanged).
+    let mut keep_proof: Option<String> = None;
+    match &phone {
+        None => {}
+        Some(None) => {
+            sets.push(("phone", Box::new(None::<String>)));
+            sets.push(("phone_index", Box::new(None::<String>)));
+            sets.push(("phone_verified_at", Box::new(None::<chrono::DateTime<chrono::Utc>>)));
+        }
+        Some(Some(p)) => {
+            let secret = ctx.keys.current.clone().ok_or_else(|| bad_input("no SETTINGS_SECRET"))?;
+            let index = crate::crypto::phone_blind_index(p, &secret);
+            sets.push(("phone", Box::new(Some(crate::crypto::encrypt_secret(p, &secret)))));
+            sets.push(("phone_index", Box::new(Some(index.clone()))));
+            keep_proof = Some(index);
+        }
     }
     sets.push(("updated_at", Box::new(now_ms())));
     let before: Option<Vec<String>> = if tags.is_some() {
@@ -156,13 +176,17 @@ pub async fn update_customer(ctx: &Ctx<'_>, i: In) -> R<V> {
         None
     };
     let cols: Vec<String> = CUSTOMER_COLS.iter().map(|(_, c)| format!(r#""{c}""#)).collect();
-    let q = format!(
-        r#"update "customer" set {} where "customer"."id" = ${} returning {}"#,
-        set_sql(&sets, 1),
-        sets.len() + 1,
-        cols.join(", ")
-    );
+    let mut set_clause = set_sql(&sets, 1);
+    let mut next = sets.len() + 1;
+    if keep_proof.is_some() {
+        set_clause.push_str(&format!(r#", "phone_verified_at" = case when "customer"."phone_index" = ${next} then "customer"."phone_verified_at" else null end"#));
+        next += 1;
+    }
+    let q = format!(r#"update "customer" set {set_clause} where "customer"."id" = ${next} returning {}"#, cols.join(", "));
     let mut params: Vec<&(dyn ToSql + Sync)> = sets.iter().map(|(_, b)| b.as_ref() as &(dyn ToSql + Sync)).collect();
+    if let Some(k) = &keep_proof {
+        params.push(k);
+    }
     params.push(&id);
     let row = ctx.tx.query_opt(&q, &params).await.map_err(db_err)?;
     let out = match row {

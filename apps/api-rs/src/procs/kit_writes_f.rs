@@ -881,3 +881,55 @@ pub async fn customers_adopt_phone(ctx: &Ctx<'_>, i: In) -> R<V> {
     record_change(ctx, "customers.adoptContactPhone", &i, &out).await;
     Ok(out)
 }
+
+// ---- Deletes (round 8) ---------------------------------------------------------------------
+
+/// `customers.deleteAddress`: the next address (default first, newest, id) becomes the default
+/// when the default goes; with none left the customer's snapshot is cleared.
+pub async fn customers_delete_address(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_customers_set_default_address"), &i)?;
+    let customer = uid_at(&input, "customerId")?;
+    let address = uid_at(&input, "addressId")?;
+    assert_customer(ctx, customer).await?;
+    let Some(gone) = query_opt_c(
+        ctx,
+        r#"delete from "customer_address" where ("customer_address"."id" = $1 and "customer_address"."customer_id" = $2) returning "is_default""#,
+        &[&address, &customer],
+    )
+    .await?
+    else {
+        return Err(not_found("Address not found"));
+    };
+    if gone.get::<_, bool>(0) {
+        let next = query_opt_c(
+            ctx,
+            r#"select "id" from "customer_address" where "customer_address"."customer_id" = $1 order by "customer_address"."is_default" desc, "customer_address"."created_at" desc, "customer_address"."id" asc limit 1"#,
+            &[&customer],
+        )
+        .await?;
+        match next {
+            Some(n) => {
+                let next: Uuid = n.get(0);
+                clear_default(ctx, customer, Some(next)).await?;
+                exec_c(ctx, r#"update "customer_address" set "is_default" = true, "updated_at" = $1 where ("customer_address"."id" = $2 and "customer_address"."customer_id" = $3)"#, &[&now(), &next, &customer]).await?;
+                sync_default_snapshot(ctx, customer).await?;
+            }
+            None => {
+                exec_c(ctx, r#"update "customer" set "default_address" = null, "updated_at" = $1 where "customer"."id" = $2"#, &[&now(), &customer]).await?;
+            }
+        }
+    }
+    let out = V::obj().set("deleted", true).build();
+    record_change(ctx, "customers.deleteAddress", &i, &out).await;
+    Ok(out)
+}
+
+/// `customers.deleteSegment`: answers nothing, an unknown id included.
+pub async fn customers_delete_segment(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_po_id"), &i)?;
+    let id = uid_at(&input, "id")?;
+    exec_c(ctx, r#"delete from "customer_segment" where "customer_segment"."id" = $1"#, &[&id]).await?;
+    let out = crate::rpc::undefined();
+    record_change(ctx, "customers.deleteSegment", &i, &out).await;
+    Ok(out)
+}

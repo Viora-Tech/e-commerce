@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -1665,6 +1665,82 @@ if (want('apps')) {
   await write('aftercare.saveWarrantyRule: gone', 'aftercare.saveWarrantyRule', { id: NOPE2, kind: 'brand', brand: 'Zowie', length: 1, unit: 'years', askSerial: false })
   await write('aftercare.saveWarrantyRule: nothing picked', 'aftercare.saveWarrantyRule', { kind: 'brand', brand: '', length: 1, unit: 'years', askSerial: false }, 'fallback')
   await write('aftercare.saveWarrantyRule: no unit', 'aftercare.saveWarrantyRule', { kind: 'brand', brand: 'X', length: 1, unit: null, askSerial: false }, 'fallback')
+}
+
+if (want('catalog8')) {
+  const loc = ((await oTs`select id from location where is_default limit 1`) as { id: string }[])[0]?.id as string
+  await both(async (sql) => {
+    await sql`insert into location (id, store_id, name, created_at) values (${fid('jL2')}, ${storeId}, 'Parity back room', ${past})`
+    await sql`insert into collection (id, store_id, handle, title, status, created_at, updated_at) values
+      (${fid('jCL1')}, ${storeId}, 'parity-live', 'Parity live', 'active', ${past}, ${past}),
+      (${fid('jCL2')}, ${storeId}, 'parity-draft', 'Parity draft', 'draft', ${past}, ${past})`
+    await sql`insert into product (id, store_id, handle, title, status, created_at, updated_at) values
+      (${fid('jP1')}, ${storeId}, 'parity-pics', 'Parity pics', 'active', ${past}, ${past})`
+    await sql`insert into variant (id, store_id, product_id, title, price_paise, position, updated_at) values
+      (${fid('jV1')}, ${storeId}, ${fid('jP1')}, 'S', 1000, 0, ${past}), (${fid('jV2')}, ${storeId}, ${fid('jP1')}, 'M', 1000, 1, ${past})`
+    await sql`insert into collection_product (id, store_id, collection_id, product_id, position) values (${fid('jCP1')}, ${storeId}, ${fid('jCL1')}, ${fid('jP1')}, 0)`
+    await sql`insert into media (id, store_id, url, status, created_at) values
+      (${fid('jM1')}, ${storeId}, 'https://cdn.parity.test/1.jpg', 'ready', ${past}),
+      (${fid('jM2')}, ${storeId}, 'https://cdn.parity.test/2.jpg', 'ready', ${past}),
+      (${fid('jM3')}, ${storeId}, 'https://cdn.parity.test/3.jpg', 'processing', ${past}),
+      (${fid('jM4')}, ${storeId}, 'https://cdn.parity.test/4.jpg', 'failed', ${past})`
+    await sql`insert into product_media (id, store_id, product_id, media_id, position) values (${fid('jPM1')}, ${storeId}, ${fid('jP1')}, ${fid('jM1')}, 3)`
+    await sql`update variant set media_id = ${fid('jM1')} where id = ${fid('jV2')}`
+    await sql`insert into customer (id, store_id, email, name, tags, created_at, updated_at) values
+      (${fid('jC1')}, ${storeId}, 'j1@parity.test', 'Parity J', ${[]}, ${past}, ${past}),
+      (${fid('jC2')}, ${storeId}, 'j2@parity.test', 'Parity K', ${[]}, ${past}, ${past})`
+    await sql`insert into customer_address (id, store_id, customer_id, name, line1, city, state_code, pincode, phone, is_default, created_at, updated_at) values
+      (${fid('jA1')}, ${storeId}, ${fid('jC1')}, 'Home', '1 Main Rd', 'Pune', 'MH', '411001', '9876543210', true, ${past}, ${past}),
+      (${fid('jA2')}, ${storeId}, ${fid('jC1')}, 'Office', '2 Side Rd', 'Mumbai', 'MH', '400001', '9876543211', false, ${past}, ${past}),
+      (${fid('jA3')}, ${storeId}, ${fid('jC2')}, 'Only', '3 Lane', 'Delhi', 'DL', '110001', '9876543212', true, ${past}, ${past})`
+    await sql`update customer set default_address = ${sql.json({ name: 'Only', line1: '3 Lane', city: 'Delhi' })} where id = ${fid('jC2')}`
+    await sql`insert into customer_segment (id, store_id, name, created_at, updated_at) values (${fid('jSG1')}, ${storeId}, 'Parity segment', ${past}, ${past})`
+    await sql`insert into supplier (id, store_id, name, created_at, updated_at) values (${fid('jSU1')}, ${storeId}, 'Parity J supplier', ${past}, ${past})`
+    await sql`insert into transfer (id, store_id, number, from_location_id, to_location_id, status, created_at) values
+      (${fid('jT1')}, ${storeId}, 9801, ${loc}, ${fid('jL2')}, 'draft', ${past}),
+      (${fid('jT2')}, ${storeId}, 9802, ${loc}, ${fid('jL2')}, 'in_transit', ${past})`
+    await sql`insert into transfer_line (id, store_id, transfer_id, variant_id, quantity) values (${fid('jTL1')}, ${storeId}, ${fid('jT1')}, ${fid('jV1')}, 2)`
+    await sql`insert into purchase_order (id, store_id, number, supplier_name, location_id, status, ordered_at, created_at, updated_at) values
+      (${fid('jPO1')}, ${storeId}, 9801, 'Parity J', ${loc}, 'draft', null, ${past}, ${past}),
+      (${fid('jPO2')}, ${storeId}, 9802, 'Parity J', ${loc}, 'cancelled', null, ${past}, ${past}),
+      (${fid('jPO3')}, ${storeId}, 9803, 'Parity J', ${loc}, 'ordered', ${past}, ${past}, ${past})`
+    await sql`insert into purchase_order_line (id, store_id, purchase_order_id, variant_id, quantity, unit_price_minor) values
+      (${fid('jPOL1')}, ${storeId}, ${fid('jPO1')}, ${fid('jV1')}, 5, 1000)`
+  })
+  await fresh()
+  const M = (k: string) => fid(k)
+  await write('collections.delete: live', 'collections.delete', { id: fid('jCL1') })
+  await write('collections.delete: draft', 'collections.delete', { id: fid('jCL2') })
+  await write('collections.delete: unknown', 'collections.delete', { id: NOPE2 })
+  await write('products.addImages', 'products.addImages', { id: fid('jP1'), mediaIds: [M('jM2'), M('jM1'), M('jM2'), M('jM3')] })
+  await write('products.addImages: again', 'products.addImages', { id: fid('jP1'), mediaIds: [M('jM1')] })
+  await write('products.addImages: failed file', 'products.addImages', { id: fid('jP1'), mediaIds: [M('jM4')] })
+  await write('products.addImages: unknown product', 'products.addImages', { id: NOPE2, mediaIds: [M('jM1')] })
+  await write('products.setVariantImages', 'products.setVariantImages', { variantId: fid('jV1'), mediaIds: [M('jM3'), M('jM1')] })
+  await write('products.setVariantImages: same', 'products.setVariantImages', { variantId: fid('jV1'), mediaIds: [M('jM3'), M('jM1')] })
+  await write('products.setVariantImages: single kept', 'products.setVariantImages', { variantId: fid('jV2'), mediaIds: [M('jM1')] })
+  await write('products.setVariantImages: clear', 'products.setVariantImages', { variantId: fid('jV2'), mediaIds: [] })
+  await write('products.setVariantImages: missing', 'products.setVariantImages', { variantId: fid('jV1'), mediaIds: [M('jM4'), NOPE2] })
+  await write('products.setVariantImages: unknown', 'products.setVariantImages', { variantId: NOPE2, mediaIds: [] })
+  await write('transfers.delete: in transit', 'transfers.delete', { id: fid('jT2') })
+  await write('transfers.delete', 'transfers.delete', { id: fid('jT1') })
+  await write('transfers.delete: unknown', 'transfers.delete', { id: NOPE2 })
+  await write('purchaseOrders.delete: ordered', 'purchaseOrders.delete', { id: fid('jPO3') })
+  await write('purchaseOrders.delete: draft', 'purchaseOrders.delete', { id: fid('jPO1') })
+  await write('purchaseOrders.delete: cancelled', 'purchaseOrders.delete', { id: fid('jPO2') })
+  await write('purchaseOrders.delete: unknown', 'purchaseOrders.delete', { id: NOPE2 })
+  await write('suppliers.delete', 'suppliers.delete', { id: fid('jSU1') })
+  await write('suppliers.delete: unknown', 'suppliers.delete', { id: NOPE2 })
+  await write('customers.deleteSegment', 'customers.deleteSegment', { id: fid('jSG1') })
+  await write('customers.deleteSegment: unknown', 'customers.deleteSegment', { id: NOPE2 })
+  await write('customers.deleteAddress: default', 'customers.deleteAddress', { customerId: fid('jC1'), addressId: fid('jA1') })
+  await write('customers.deleteAddress: last', 'customers.deleteAddress', { customerId: fid('jC2'), addressId: fid('jA3') })
+  await write('customers.deleteAddress: not theirs', 'customers.deleteAddress', { customerId: fid('jC2'), addressId: fid('jA2') })
+  await write('customers.deleteAddress: unknown customer', 'customers.deleteAddress', { customerId: NOPE2, addressId: fid('jA2') })
+  await write('customers.update: Indian mobile', 'customers.update', { id: fid('jC1'), phone: ' 98765 43210 ' })
+  await write('customers.update: same mobile', 'customers.update', { id: fid('jC1'), phone: '+91 98765-43210', name: 'Parity J2' })
+  await write('customers.update: blank phone', 'customers.update', { id: fid('jC1'), phone: '' })
+  await write('customers.update: phone abroad', 'customers.update', { id: fid('jC2'), phone: '+1 415 555 0100' }, 'fallback')
 }
 
 // A last fingerprint of every table on both copies (anything the per-case diff could miss).

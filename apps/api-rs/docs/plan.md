@@ -498,6 +498,33 @@ Sweep `tools/parity_writes.ts` section `content` (`PW_ONLY=content`, own port 46
 dir): **92/92**, answers 72/72, DB diff 92/92 (20 hand-back cases write nothing and replay the
 same), every table the same at the end. First build, first sweep; no fix rounds needed.
 
+## Writes, group J: deletes and product images (25 Dec)
+
+`src/procs/kit_writes_j.rs` (collections, images); deletes beside their families in
+`kit_writes_d.rs` (transfers, purchase orders, suppliers) and `kit_writes_f.rs` (customer
+addresses, segments); `customers.update` phones in `edits.rs`.
+
+Ported (8 new paths, and phones on `customers.update`), each delete a plain database delete
+with no outside call:
+- `collections.delete` (links, row, `seo.paths_removed` for a live one; an unknown id is ok).
+- `products.addImages`, `products.setVariantImages` (files already uploaded; usable statuses
+  `processing`/`ready`; gallery append; the variant list and its main image).
+- `transfers.delete` (drafts), `purchaseOrders.delete` (draft or cancelled),
+  `suppliers.delete`.
+- `customers.deleteAddress` (next address becomes the default, else the snapshot clears),
+  `customers.deleteSegment`.
+- `customers.update` with an Indian mobile: `+91` and the ten digits, encrypted with its blind
+  index, `phone_verified_at` kept only for the same number.
+
+Hand-backs kept on purpose: a phone abroad (libphonenumber), a purchase order on an inbound
+shipment, a collection handle `encodeURIComponent` would change, upper-case ids (TS compares
+id strings). Still on TS: `products.delete` (archive rules, stock documents, reviews),
+`products.bulkEdit`, `inventory.saveScannedCode` (once-per-request), the purchase order cost
+writes.
+
+Sweep `tools/parity_writes.ts`: the section `catalog8` (fixture keys start with `j`).
+
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up

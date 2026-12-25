@@ -2,10 +2,10 @@
 //! types, theme odds and ends, email settings, menus, preferences, redirects CSV; group C: entry and extra field values,
 //! collections, locations, stock edits, products bulk; group D: transfers and purchase orders;
 //! group E: the product writer; group F: customers; group G: discounts and
-//! order edits; groups H and I: settings), chained after
+//! order edits; groups H and I: settings; group J: deletes and product images), chained after
 //! kit_routes_b. Each guard copies the TS procedure's `can(...)`; `write: true` turns on the
 //! approval check (a role that ticks "Needs approval" hands the call back so TS queues it).
-use super::{kit_writes_a as w, kit_writes_b as b, kit_writes_c as c, kit_writes_d as d, kit_writes_e as e, kit_writes_f as f, kit_writes_g as g, kit_writes_h as h, kit_writes_i as iw, mo_values as mv, In, Spec, R};
+use super::{kit_writes_a as w, kit_writes_b as b, kit_writes_c as c, kit_writes_d as d, kit_writes_e as e, kit_writes_f as f, kit_writes_g as g, kit_writes_h as h, kit_writes_i as iw, kit_writes_j as jw, mo_values as mv, In, Spec, R};
 use crate::rpc::V;
 use crate::Ctx;
 
@@ -139,6 +139,14 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("deliveryOptions.saveProtect", write("settings.manage")),
     ("deliveryOptions.saveOptions", write("settings.manage")),
     ("taxes.save", write("settings.manage")),
+    ("collections.delete", write("products.delete")),
+    ("products.addImages", write("products.write")),
+    ("products.setVariantImages", write("products.write")),
+    ("transfers.delete", write("inventory.write")),
+    ("purchaseOrders.delete", write("inventory.write")),
+    ("suppliers.delete", write("inventory.write")),
+    ("customers.deleteAddress", write("customers.write")),
+    ("customers.deleteSegment", write("customers.write")),
     ("metaobjects.createDefinition", write("content.manage_types")),
     ("metaobjects.fromPreset", write("content.manage_types")),
     ("metaobjects.updateDefinition", write("content.manage_types")),
@@ -312,6 +320,14 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "deliveryOptions.saveProtect" => iw::dopt_protect(ctx, i).await,
         "deliveryOptions.saveOptions" => iw::dopt_save_options(ctx, i).await,
         "taxes.save" => iw::taxes_save(ctx, i).await,
+        "collections.delete" => jw::collections_delete(ctx, i).await,
+        "products.addImages" => jw::products_add_images(ctx, i).await,
+        "products.setVariantImages" => jw::products_set_variant_images(ctx, i).await,
+        "transfers.delete" => d::transfers_delete(ctx, i).await,
+        "purchaseOrders.delete" => d::po_delete(ctx, i).await,
+        "suppliers.delete" => d::suppliers_delete(ctx, i).await,
+        "customers.deleteAddress" => f::customers_delete_address(ctx, i).await,
+        "customers.deleteSegment" => f::customers_delete_segment(ctx, i).await,
         "metaobjects.createDefinition" => b::mo_create_definition(ctx, i).await,
         "metaobjects.fromPreset" => b::mo_from_preset(ctx, i).await,
         "metaobjects.updateDefinition" => b::mo_update_definition(ctx, i).await,

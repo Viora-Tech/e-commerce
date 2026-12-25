@@ -1305,3 +1305,44 @@ pub async fn inbound_set_status(ctx: &Ctx<'_>, i: In) -> R<V> {
     record_change(ctx, "inboundShipments.setStatus", &i, &out).await;
     Ok(out)
 }
+
+// ---- Deletes (round 8): plain DB deletes, no outside call ------------------------------------
+
+/// `transfers.delete` (`deleteTransfer`): drafts only; the lines go with it.
+pub async fn transfers_delete(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let id = id_input(&i)?;
+    let (t, _) = load_transfer(ctx, &id).await?;
+    if t.status != "draft" {
+        return Err(inventory_error("TRANSFER_NOT_DRAFT", "Only a draft transfer can be deleted"));
+    }
+    exec_c(ctx, r#"delete from "transfer" where "transfer"."id" = $1"#, &[&t.id]).await?;
+    let out = undefined();
+    record_change(ctx, "transfers.delete", &i, &out).await;
+    Ok(out)
+}
+
+/// `purchaseOrders.delete` (`deletePurchaseOrder`): a draft or a cancelled order. One on an
+/// inbound shipment hands back (`lock_group`: TS recosts the shipment's other orders).
+pub async fn po_delete(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let id = id_input(&i)?;
+    lock_group(ctx, &id).await?;
+    let (po, _) = load_po(ctx, &id).await?;
+    if po.status != "draft" && po.status != "cancelled" {
+        return Err(inventory_error("PO_NOT_DRAFT", "Only a draft can be deleted; close it instead"));
+    }
+    exec_c(ctx, r#"delete from "purchase_order" where "purchase_order"."id" = $1"#, &[&po.id]).await?;
+    let out = undefined();
+    record_change(ctx, "purchaseOrders.delete", &i, &out).await;
+    Ok(out)
+}
+
+/// `suppliers.delete` (`deleteSupplier`).
+pub async fn suppliers_delete(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let id = id_input(&i)?;
+    if query_opt_c(ctx, r#"delete from "supplier" where "supplier"."id" = $1 returning "id""#, &[&id]).await?.is_none() {
+        return Err(inventory_error("SUPPLIER_NOT_FOUND", "Supplier not found"));
+    }
+    let out = undefined();
+    record_change(ctx, "suppliers.delete", &i, &out).await;
+    Ok(out)
+}
