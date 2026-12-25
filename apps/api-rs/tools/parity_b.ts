@@ -142,7 +142,7 @@ export function sectionsB(c: Ctx): Record<string, (who: Who, storeId: string, pe
       const { owner, cleanup, compare } = c
       const { ids, sfx, base, other } = await seedB(c, storeId)
       const lists: [string, unknown][] = [
-        ['none', undefined],
+        ['none (falls back)', undefined],
         ['{}', {}],
         ...['all', 'in_stock', 'sold', 'replaced', 'returned'].map((t) => [`tab ${t}`, { tab: t }] as [string, unknown]),
         ...['newest', 'oldest', 'serial', 'serial_desc'].map((s) => [`sort ${s}`, { sort: s }] as [string, unknown]),
