@@ -4,6 +4,7 @@ import { islandScript } from './islands'
 import {
   PLAIN_OPT_OUT_COOKIE,
   type PlainRouteInput,
+  plainArticleHandles,
   plainBlogHandle,
   plainCollectionHandle,
   plainKind,
@@ -43,11 +44,19 @@ describe('plainKind', () => {
     expect(plainBlogHandle('/pages/x')).toBeNull()
   })
 
+  it('draws a blog post', () => {
+    expect(plainKind('/blogs/notes/a-post')).toBe('article')
+    expect(plainKind('/blogs/notes/a-post/')).toBe('article')
+    expect(plainArticleHandles('/blogs/caf%C3%A9/a%20b')).toEqual(['café', 'a b'])
+    expect(plainArticleHandles('/blogs/notes')).toBeNull()
+  })
+
   it("draws a collection's listing", () => {
     expect(plainKind('/collections/mice')).toBe('collection')
     expect(plainKind('/collections/mice/')).toBe('collection')
     expect(plainKind('/collections/mice.json')).toBeNull()
-    expect(plainKind('/collections')).toBeNull()
+    expect(plainKind('/collections')).toBe('collections')
+    expect(plainKind('/collections/')).toBe('collections')
     expect(plainCollectionHandle('/collections/glass%20pads')).toBe('glass%20pads')
     expect(plainCollectionHandle('/blogs/x')).toBeNull()
   })
@@ -64,7 +73,8 @@ describe('plainKind', () => {
       '/search',
       '/pages/wishlist',
       '/pages/a/b',
-      '/blogs/notes/a-post',
+      '/blogs/notes/a/b',
+      '/blogs/notes/a-post.atom',
       '/blogs/notes.atom',
     ]) {
       expect(plainKind(path)).toBeNull()

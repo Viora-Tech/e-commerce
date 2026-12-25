@@ -155,6 +155,9 @@ pub struct Document<'a> {
     pub blog: Option<super::own::blog::Seo>,
     /// A collection page drawn with our `MainCollection`: its head (`loadPlainCollection`'s seo).
     pub collection: Option<super::own::collection::Seo>,
+    /// A page our own writer draws whole or in its main section (an article, the collections
+    /// list, the 404): its head.
+    pub own_page: Option<super::own::OwnSeo>,
 }
 
 struct Seo {
@@ -347,6 +350,16 @@ impl Document<'_> {
         if let Some(b) = &self.blog {
             return Seo { title: format!("{} | {}", b.title, self.store_name), description: b.description.clone(), canonical: b.canonical.clone(), json_ld: Some(b.json_ld.clone()), noindex: false, noindex_follow: false };
         }
+        if let Some(o) = &self.own_page {
+            return Seo {
+                title: format!("{} | {}", o.title, self.store_name),
+                description: o.description.clone(),
+                canonical: o.canonical.clone(),
+                json_ld: o.json_ld.clone(),
+                noindex: o.noindex,
+                noindex_follow: false,
+            };
+        }
         if let Some(c) = &self.collection {
             return Seo {
                 title: format!("{} | {}", c.title, self.store_name),
@@ -472,6 +485,9 @@ impl Document<'_> {
     fn share_images(&self) -> Vec<(String, String)> {
         if let Some(ps) = &self.product {
             return ps.images.clone();
+        }
+        if let Some(images) = self.own_page.as_ref().and_then(|o| o.images.clone()) {
+            return images;
         }
         if let Some(images) = self.collection.as_ref().and_then(|c| c.images.clone()) {
             return images;
@@ -670,7 +686,7 @@ impl Document<'_> {
             meta("msvalidate.01", Some(s(p, "/verification/bing")), "name"),
             meta("facebook-domain-verification", Some(s(p, "/verification/meta")), "name"),
             meta("p:domain_verify", Some(s(p, "/verification/pinterest")), "name"),
-            meta("og:type", Some(if self.product.is_some() { "product" } else { "website" }), "property"),
+            meta("og:type", Some(if self.product.is_some() { "product" } else { self.own_page.as_ref().map_or("website", |o| o.og_type) }), "property"),
             meta("og:site_name", Some(self.store_name), "property"),
             meta("og:title", Some(&seo.title), "property"),
             meta("og:description", desc, "property"),
@@ -688,6 +704,9 @@ impl Document<'_> {
         }
         if let Some(ps) = &self.product {
             head.push(ps.extra_head.clone());
+        }
+        if let Some(o) = &self.own_page {
+            head.push(o.extra_head.clone());
         }
         head.push(meta("color-scheme", Some(&scheme), "name"));
         for (media, color) in &colors {

@@ -11,6 +11,8 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { COLLECTION_ISLAND } from '../../../storefront/src/lib/plain-html/own/collection'
+import { richTextBlockHtml } from '../../../storefront/src/lib/plain-html/own/richtext'
+import { RICHTEXT_CASES } from '../../../storefront/src/lib/plain-html/own/richtext-cases'
 
 const stylesDir = join(import.meta.dir, '../../../../packages/blocks/src/styles')
 
@@ -157,7 +159,10 @@ async function utilities(writer: string): Promise<string> {
   return `@layer utilities{${rules}}${tail}`
 }
 
-const collectionWriter = join(import.meta.dir, '../../../storefront/src/lib/plain-html/own/collection.ts')
+const ownDir = join(import.meta.dir, '../../../storefront/src/lib/plain-html/own')
+const collectionWriter = join(ownDir, 'collection.ts')
+/** The rich text body's classes (`richtext-figure`, `richtext-table`...) and the `.rte` wrapper. */
+const richtext = (c: string) => c === 'rte' || c.startsWith('richtext-')
 
 const PIECES: Record<string, string> = {
   frame: extract(all, prefixes('section-frame')) + UTIL.frame,
@@ -168,6 +173,11 @@ const PIECES: Record<string, string> = {
       all,
       prefixes('section-collection', 'page-width', 'collection', 'browse', 'field', 'btn', 'breadcrumbs', 'pagination', 'header__icon-btn', 'h4', 'text-small', 'text-body'),
     ) + (await utilities(collectionWriter)),
+  article:
+    extract(all, (c) => prefixes('page-width', 'article-page', 'section-title', 'text-caption')(c) || richtext(c)) +
+    (await utilities(join(ownDir, 'article.ts'))),
+  collections: extract(all, prefixes('section-collection', 'page-width', 'collection', 'collection-list', 'text-body')),
+  notFound: extract(all, prefixes('not-found', 'empty-state', 'page-width', 'btn')),
 }
 
 const ts = `// Written by apps/storefront-rs/tools/page_parity/gen_own_sections.ts from packages/blocks/src/styles; do not edit.\nexport const OWN_STYLES = ${JSON.stringify(PIECES, null, 2)} as const\n`
@@ -175,5 +185,10 @@ writeFileSync(join(import.meta.dir, '../../../storefront/src/lib/plain-html/own/
 const rsOut = join(import.meta.dir, '../../src/pages/render/generated')
 for (const [k, v] of Object.entries(PIECES)) writeFileSync(join(rsOut, `own-${k}.css`), v)
 writeFileSync(join(rsOut, 'own-collection-island.js'), COLLECTION_ISLAND)
+// The rich text cases with the bytes the TypeScript writer gives (`own/richtext.rs`'s test).
+writeFileSync(
+  join(rsOut, 'own-richtext-cases.json'),
+  `${JSON.stringify(RICHTEXT_CASES.map((c) => [c, richTextBlockHtml(c, 'rte text-ink')]))}\n`,
+)
 console.log(Object.fromEntries(Object.entries(PIECES).map(([k, v]) => [k, v.length])))
 void dirname

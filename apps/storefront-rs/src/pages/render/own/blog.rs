@@ -62,7 +62,7 @@ fn has_tag(t: &str) -> bool {
 }
 
 /// `richTextToText`.
-fn rich_text_to_text(body: &Json) -> String {
+pub(super) fn rich_text_to_text(body: &Json) -> String {
     match body {
         Json::Null => String::new(),
         Json::String(s) => {
@@ -118,7 +118,7 @@ fn plain_line(v: &Json) -> String {
 }
 
 /// `articleExcerpt(excerpt, body)`.
-fn article_excerpt(excerpt: Option<&str>, body: &Json) -> String {
+pub(super) fn article_excerpt(excerpt: Option<&str>, body: &Json) -> String {
     if let Some(e) = excerpt.filter(|e| !e.is_empty()) {
         let own = plain_line(&Json::String(e.to_string()));
         if !own.is_empty() {
@@ -154,11 +154,11 @@ pub fn format_article_date(at: DateTime<Utc>, zone: &str) -> String {
     format!("{d} {} {y}", MONTHS[m as usize])
 }
 
-fn iso(at: DateTime<Utc>) -> String {
+pub(super) fn iso(at: DateTime<Utc>) -> String {
     at.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
 }
 
-fn js(s: &str) -> String {
+pub(super) fn js(s: &str) -> String {
     serde_json::to_string(s).unwrap_or_default()
 }
 

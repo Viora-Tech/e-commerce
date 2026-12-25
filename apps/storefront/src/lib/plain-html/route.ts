@@ -14,7 +14,15 @@ import { PLAIN_PREFIX } from '../routing'
  */
 
 /** The page kinds the plain path draws so far. */
-export type PlainKind = 'home' | 'page' | 'policy' | 'product' | 'blog' | 'collection'
+export type PlainKind =
+  | 'home'
+  | 'page'
+  | 'policy'
+  | 'product'
+  | 'blog'
+  | 'collection'
+  | 'article'
+  | 'collections'
 
 /**
  * Kinds drawn plain only while `STOREFRONT_PLAIN_MORE=1` (off by default): new kinds wait behind
@@ -25,6 +33,8 @@ const MORE_KINDS: ReadonlySet<PlainKind> = new Set([
   'product',
   'blog',
   'collection',
+  'article',
+  'collections',
 ])
 
 /** Our own route under `/pages/` (`app/-s/[storeId]/pages/wishlist`), never a theme page. */
@@ -40,6 +50,12 @@ const BLOG = /^\/blogs\/([^/]+)\/?$/
 
 /** `/collections/<handle>`: a collection's listing (the theme's template around our `MainCollection`). */
 const COLLECTION = /^\/collections\/([^/]+)\/?$/
+
+/** `/blogs/<blog>/<handle>`: one post (the theme's template around our `MainArticle`). */
+const ARTICLE = /^\/blogs\/([^/]+)\/([^/]+)\/?$/
+
+/** `/collections`: Next's own list of collections between the theme's header and footer. */
+const COLLECTIONS = /^\/collections\/?$/
 
 /** `/policies/<type>`: a store policy from Settings › Policies (our own page, not the theme's). */
 const POLICY =
@@ -57,6 +73,9 @@ export function plainKind(pathname: string): PlainKind | null {
   if (BLOG.test(pathname) && !/\.(json|js|md|oembed|xml|atom)\/?$/i.test(pathname)) return 'blog'
   if (COLLECTION.test(pathname) && !/\.(json|js|md|oembed|xml|atom)\/?$/i.test(pathname))
     return 'collection'
+  if (ARTICLE.test(pathname) && !/\.(json|js|md|oembed|xml|atom)\/?$/i.test(pathname))
+    return 'article'
+  if (COLLECTIONS.test(pathname)) return 'collections'
   return null
 }
 
@@ -69,6 +88,20 @@ export function plainBlogHandle(pathname: string): string | null {
   } catch {
     return raw
   }
+}
+
+/** The blog and post handles on a `/blogs/<blog>/<handle>` path, decoded; null for any other path. */
+export function plainArticleHandles(pathname: string): [string, string] | null {
+  const m = ARTICLE.exec(pathname)
+  if (!m?.[1] || !m[2]) return null
+  const decode = (raw: string) => {
+    try {
+      return decodeURIComponent(raw)
+    } catch {
+      return raw
+    }
+  }
+  return [decode(m[1]), decode(m[2])]
 }
 
 /** The collection's handle on a `/collections/<handle>` path, as it came (not decoded). */

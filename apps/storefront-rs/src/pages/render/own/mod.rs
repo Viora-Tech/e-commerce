@@ -1,12 +1,15 @@
 //! Our own sections inside an imported theme's templates, drawn on the plain page byte-equal with
 //! Next's `lib/plain-html/own/`: the image banner (anywhere), the blog page's `MainBlog`. Each
 //! writer returns `None` where Next's returns null (the page goes to Next).
+pub mod article;
 pub mod blog;
 pub mod collection;
 pub mod frame;
 pub mod image_banner;
 pub mod media;
+pub mod pages;
 pub mod picture;
+pub mod richtext;
 
 use serde_json::Value as Json;
 
@@ -21,12 +24,33 @@ pub struct Pieces {
     pub image_banner: bool,
     pub blog: bool,
     pub collection: bool,
+    pub article: bool,
+    pub collections: bool,
+    pub not_found: bool,
+}
+
+/// The head of a page drawn by our own writer (an article, the collections list, the 404):
+/// `title` without the store's name, which the document adds.
+pub struct OwnSeo {
+    pub title: String,
+    pub description: Option<String>,
+    /// Empty for none (a 404).
+    pub canonical: String,
+    pub json_ld: Option<String>,
+    pub og_type: &'static str,
+    pub extra_head: String,
+    /// The page's own share pictures, else the store's.
+    pub images: Option<Vec<(String, String)>>,
+    pub noindex: bool,
 }
 
 const FRAME_CSS: &str = include_str!("../generated/own-frame.css");
 const IMAGE_BANNER_CSS: &str = include_str!("../generated/own-imageBanner.css");
 const BLOG_CSS: &str = include_str!("../generated/own-blog.css");
 const COLLECTION_CSS: &str = include_str!("../generated/own-collection.css");
+const ARTICLE_CSS: &str = include_str!("../generated/own-article.css");
+const COLLECTIONS_CSS: &str = include_str!("../generated/own-collections.css");
+const NOT_FOUND_CSS: &str = include_str!("../generated/own-notFound.css");
 
 /// `ownCss`: one `<style>` with the pieces' rules, or nothing.
 pub fn css(p: Pieces) -> String {
@@ -42,6 +66,15 @@ pub fn css(p: Pieces) -> String {
     }
     if p.collection {
         s.push_str(COLLECTION_CSS);
+    }
+    if p.article {
+        s.push_str(ARTICLE_CSS);
+    }
+    if p.collections {
+        s.push_str(COLLECTIONS_CSS);
+    }
+    if p.not_found {
+        s.push_str(NOT_FOUND_CSS);
     }
     if s.is_empty() {
         s

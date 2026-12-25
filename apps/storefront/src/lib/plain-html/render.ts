@@ -71,10 +71,14 @@ import {
   type PlainCollectionSettings,
 } from './own/collection'
 import { loadPlainCollection } from './own/collection-load'
+import { articleMainHtml, loadPlainArticle } from './own/article'
 import { ownCss } from './own/css'
 import { imageBannerHtml } from './own/image-banner'
 import { loadPlainBlog } from './own/load'
+import { collectionsIndexHtml, notFoundMainHtml } from './own/pages'
 import {
+  type PlainKind,
+  plainArticleHandles,
   plainBlogHandle,
   plainCollectionHandle,
   plainKind,
@@ -84,6 +88,10 @@ import {
 } from './route'
 import { THEME_COMPAT_CSS } from './theme-compat'
 import { ourFontsHref } from './theme-fonts'
+import { noteNotFoundRequest } from '../broken-links'
+import { listCollections } from '../collections'
+import { collectionsContent } from '@/data/collections'
+import { notFoundContent } from '@/data/search'
 
 /**
  * An imported Shopify theme's page as one plain HTML document: the theme's `layout/theme.liquid`
@@ -183,6 +191,13 @@ async function liquidOnly(storeId: string, key: TemplateKey, suffix?: string | n
     (key === 'blog' &&
       item.type === 'MainBlog' &&
       all.findIndex((x) => x.type === 'MainBlog') === i) ||
+    // An article template's one `MainArticle`, and the 404 template's one `MainNotFound`.
+    (key === 'article' &&
+      item.type === 'MainArticle' &&
+      all.findIndex((x) => x.type === 'MainArticle') === i) ||
+    (key === 'not_found' &&
+      item.type === 'MainNotFound' &&
+      all.findIndex((x) => x.type === 'MainNotFound') === i) ||
     // A collection template's one `MainCollection`, unless its section frame is set.
     (key === 'collection' &&
       item.type === 'MainCollection' &&
@@ -210,17 +225,34 @@ type Seo = {
 }
 
 /** The page, or why it goes to the React page instead (sent back as `x-plain-skip-reason`). */
-type PlainResult = { html: string } | { skip: string }
+type PlainResult = { html: string; status?: number } | { skip: string }
 
 const skip = (reason: string): PlainResult => ({ skip: reason })
 
 /** Our own sections a plain page draws anywhere in a template (`own/`). */
 const OWN_SECTIONS: ReadonlySet<string> = new Set(['ImageBanner'])
 
+/**
+ * The page; a path whose page does not exist gets the theme's 404 page (`not_found`, our
+ * `MainNotFound`) with status 404, counted for the Broken links tab as `not-found.tsx` counts it
+ * (`noteNotFoundRequest`). When the 404 page itself cannot go out plain, React draws (and counts) it.
+ */
 export async function renderPlainPage(storeId: string, search = ''): Promise<PlainResult> {
+  const page = await drawPage(storeId, search, false)
+  if (!('skip' in page) || page.skip !== 'not-found') return page
+  const missing = await drawPage(storeId, search, true)
+  if ('skip' in missing) return page
+  await noteNotFoundRequest(storeId)
+  return { html: missing.html, status: 404 }
+}
+
+/** What a plain page draws: a path's kind, or the 404 page. */
+type DrawKind = PlainKind | 'notFound'
+
+async function drawPage(storeId: string, search: string, missing: boolean): Promise<PlainResult> {
   const h = await headers()
   const path = h.get('x-pathname') ?? '/'
-  const kind = plainKind(path)
+  const kind: DrawKind | null = missing ? 'notFound' : plainKind(path)
   if (!kind) return skip('path')
   const current = await storeRow(storeId)
   if (!current) return skip('store')
@@ -259,7 +291,7 @@ export async function renderPlainPage(storeId: string, search = ''): Promise<Pla
           !(kind === 'collection' && LISTING_SILENT_EMBEDS.has(e.embed.type)),
       ),
       // A policy is a content page as far as embeds go.
-      kind === 'policy' ? 'page' : kind,
+      kind === 'policy' ? 'page' : kind === 'notFound' ? 'not-found' : kind,
     )
   ) {
     return skip('app-embed')
@@ -293,6 +325,22 @@ export async function renderPlainPage(storeId: string, search = ''): Promise<Pla
       )
     : null
   if (collectionPage && 'skip' in collectionPage) return skip(collectionPage.skip)
+  const articleHandles = kind === 'article' ? plainArticleHandles(path) : null
+  const articlePage = articleHandles
+    ? await loadPlainArticle(
+        storeId,
+        articleHandles[0],
+        articleHandles[1],
+        new URLSearchParams(search),
+        await requestOrigin(),
+      )
+    : null
+  if (articlePage && 'skip' in articlePage) return skip(articlePage.skip)
+  // `/collections`: Next's own list (no theme template) between the theme's header and footer.
+  const tiles =
+    kind === 'collections'
+      ? await storeRead(storeId, 'plain-collections-index', (tx) => listCollections(tx))
+      : null
   const key: TemplateKey =
     kind === 'home'
       ? 'home'
@@ -302,10 +350,14 @@ export async function renderPlainPage(storeId: string, search = ''): Promise<Pla
           ? 'blog'
           : kind === 'collection'
             ? 'collection'
-            : 'page'
+            : kind === 'article'
+              ? 'article'
+              : kind === 'notFound'
+                ? 'not_found'
+                : 'page'
 
   const [content, headerContent, footerContent] = await Promise.all([
-    policy
+    policy || tiles
       ? []
       : liquidOnly(
           storeId,
@@ -316,7 +368,9 @@ export async function renderPlainPage(storeId: string, search = ''): Promise<Pla
               ? blogPage.suffix
               : collectionPage
                 ? collectionPage.suffix
-                : found?.templateSuffix,
+                : articlePage
+                  ? articlePage.suffix
+                  : found?.templateSuffix,
         ),
     liquidOnly(storeId, 'header'),
     liquidOnly(storeId, 'footer'),
@@ -379,7 +433,9 @@ export async function renderPlainPage(storeId: string, search = ''): Promise<Pla
   }
   // Our own sections, written now so one this port cannot draw sends the page to React.
   const ownHtml = new Map<string, string>()
-  const ownPieces = new Set<'frame' | 'imageBanner' | 'blog' | 'collection'>()
+  const ownPieces = new Set<
+    'frame' | 'imageBanner' | 'blog' | 'collection' | 'article' | 'collections' | 'notFound'
+  >()
   for (const [i, item] of content.entries()) {
     let drawn: string | null = null
     if (item.type === 'ImageBanner') {
@@ -388,6 +444,12 @@ export async function renderPlainPage(storeId: string, search = ''): Promise<Pla
     } else if (item.type === 'MainBlog' && blogPage && !('skip' in blogPage)) {
       drawn = blogMainHtml(blogPage.blog)
       ownPieces.add('blog')
+    } else if (item.type === 'MainArticle' && articlePage && !('skip' in articlePage)) {
+      drawn = articleMainHtml(articlePage.article)
+      ownPieces.add('article')
+    } else if (item.type === 'MainNotFound' && kind === 'notFound') {
+      drawn = notFoundMainHtml()
+      ownPieces.add('notFound')
     } else if (item.type === 'MainCollection' && collectionPage && !('skip' in collectionPage)) {
       const props = item.props as Record<string, unknown>
       const kept = props._themeSections
@@ -448,6 +510,7 @@ export async function renderPlainPage(storeId: string, search = ''): Promise<Pla
       })
       .join('')
 
+  if (tiles) ownPieces.add('collections')
   const origin = await requestOrigin()
   const seo: Seo =
     buyBox && !('skip' in buyBox)
@@ -470,7 +533,30 @@ export async function renderPlainPage(storeId: string, search = ''): Promise<Pla
                 ...(collectionPage.seo.robots ? { robots: collectionPage.seo.robots } : {}),
                 ...(collectionPage.seo.images ? { images: collectionPage.seo.images } : {}),
               }
-            : await seoFor(storeId, origin, current.name, prefs, found)
+            : articlePage && !('skip' in articlePage)
+              ? {
+                  title: `${articlePage.seo.title} | ${current.name}`,
+                  description: articlePage.seo.description,
+                  canonical: articlePage.seo.canonical,
+                  ogUrl: articlePage.seo.canonical,
+                  ogType: 'article',
+                  jsonLd: articlePage.seo.jsonLd,
+                  extraHead: articlePage.seo.extraHead,
+                  ...(articlePage.seo.images ? { images: articlePage.seo.images } : {}),
+                }
+              : tiles
+                ? await collectionsSeo(current.name)
+                : kind === 'notFound'
+                  ? {
+                      // A 404 points nowhere: no canonical, no `og:url` (as Next's 404).
+                      title: `${notFoundContent.title} | ${current.name}`,
+                      description: notFoundContent.description(current.name),
+                      canonical: '',
+                      ogUrl: null,
+                      jsonLd: null,
+                      robots: 'noindex, nofollow',
+                    }
+                  : await seoFor(storeId, origin, current.name, prefs, found)
   const images = seo.images ?? (await storeShareImages(storeId)) ?? []
   const jar = await cookies()
   const mode = resolveThemeMode(jar.get(THEME_COOKIE)?.value, theme.darkMode)
@@ -502,7 +588,7 @@ export async function renderPlainPage(storeId: string, search = ''): Promise<Pla
       ownCss(ownPieces),
       `<title>${escapeHtml(seo.title)}</title>`,
       meta('description', seo.description),
-      `<link rel="canonical" href="${escapeHtml(origin + seo.canonical)}">`,
+      seo.canonical ? `<link rel="canonical" href="${escapeHtml(origin + seo.canonical)}">` : '',
       searchIndexable(prefs)
         ? meta('robots', seo.robots)
         : meta('robots', 'noindex, nofollow'),
@@ -583,7 +669,11 @@ export async function renderPlainPage(storeId: string, search = ''): Promise<Pla
       ),
   )
 
-  const mainHtml = policy ? policyMainHtml(policy) : draw(content, main)
+  const mainHtml = policy
+    ? policyMainHtml(policy)
+    : tiles
+      ? collectionsIndexHtml(tiles)
+      : draw(content, main)
   const footerHtml = draw(footerContent, footer)
   // The home page's one h1: the theme's, else the store name, hidden (`home-heading.ts`).
   const heading =
@@ -639,6 +729,18 @@ export async function renderPlainPage(storeId: string, search = ''): Promise<Pla
     `<!DOCTYPE html><html${attrs(htmlAttrs)}><head>${head}</head>${body}`,
   )
   return { html }
+}
+
+/** The collections list's title, description and canonical, as its `generateMetadata` writes them. */
+async function collectionsSeo(storeName: string): Promise<Seo> {
+  const canonical = await marketCanonical('/collections')
+  return {
+    title: `${collectionsContent.indexTitle} | ${storeName}`,
+    description: collectionsContent.indexDescription(storeName),
+    canonical,
+    ogUrl: canonical,
+    jsonLd: null,
+  }
 }
 
 /** A policy page's title, description and canonical, as `policies/[type]/page.tsx` writes them. */

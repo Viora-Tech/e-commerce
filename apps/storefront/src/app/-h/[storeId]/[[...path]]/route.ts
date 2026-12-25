@@ -33,6 +33,8 @@ async function answer(req: Request, { params }: Params): Promise<Response> {
     return page
   }
   return new Response(req.method === 'HEAD' ? null : result.html, {
+    // A missing page's 404 (`renderPlainPage`), else 200.
+    status: result.status ?? 200,
     headers: {
       'content-type': 'text/html; charset=utf-8',
       // The shared-cache answer the proxy chose (`lib/edge-cache.ts`), else private.

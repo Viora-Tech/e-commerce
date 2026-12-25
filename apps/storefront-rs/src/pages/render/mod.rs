@@ -24,6 +24,7 @@ pub mod islands;
 pub mod main_product;
 pub mod own;
 pub mod merchant_ld;
+pub mod broken_links;
 pub mod policy;
 pub mod product_ld;
 
@@ -192,6 +193,17 @@ pub struct PageRequest<'a> {
 pub async fn route(st: &AppState, req: &PageRequest<'_>) -> Option<Result<Response, AnyErr>> {
     let kind = kind_of(req.path)?;
     Some(match render(st, req, kind).await {
+        // A path whose page does not exist gets the theme's 404 page with status 404, counted
+        // for the Broken links tab (`renderPlainPage` / `noteNotFoundRequest`). When that page
+        // cannot be drawn plain, Next draws (and counts) it.
+        Ok(Err("not-found")) => match render(st, req, Kind::NotFound).await {
+            Ok(Ok(res)) => {
+                broken_links::note(&st.pool, req.store, req.path, header_str(req.headers, "referer"));
+                Ok(res)
+            }
+            Ok(Err(_)) => Ok(skipped("not-found")),
+            Err(e) => Err(e),
+        },
         Ok(Ok(res)) => Ok(res),
         Ok(Err(reason)) => Ok(skipped(reason)),
         Err(e) => Err(e),
@@ -545,8 +557,9 @@ async fn render(st: &AppState, req: &PageRequest<'_>, kind: Kind) -> Result<Resu
     let force = forced();
     let mut ignored: Vec<&'static str> = Vec::new();
     // A policy has no template of its own: only the header and footer groups are the theme's.
-    let policy_page = matches!(kind, Kind::Policy(_));
-    let Some(template_key) = kind.template_key().or(policy_page.then_some("page")) else { return Ok(Err("own-section")) };
+    // A policy and the collections list have no template of their own (`template_key` none).
+    let no_template = matches!(kind, Kind::Policy(_) | Kind::Collections);
+    let Some(template_key) = kind.template_key().or(no_template.then_some("page")) else { return Ok(Err("own-section")) };
     // A subfolder market is not drawn plain yet; a domain market needs Next's market headers. One
     // with a single country and language has no Liquid market (`liquidMarketFor`'s NO_MARKET) but
     // still prices in its currency.
@@ -686,16 +699,27 @@ async fn render_in(
         },
         _ => None,
     };
+    // The article page's data (`loadPlainArticle`), or why it is Next's.
+    let article_page = match &kind {
+        Kind::Article(blog, handle) => match own::article::load(tx, blog, handle, req.query, req.origin).await? {
+            Ok(a) => Some(a),
+            Err(why) => return Ok(Err(why)),
+        },
+        _ => None,
+    };
+    // `/collections`: Next's own list (no theme template) between the theme's header and footer.
+    let tiles = if kind == Kind::Collections { Some(own::pages::tiles(tx).await?) } else { None };
     // Templates: the page's, then the header and footer groups.
-    let policy_page = matches!(kind, Kind::Policy(_));
+    let no_template = matches!(kind, Kind::Policy(_) | Kind::Collections);
     let mut groups: Vec<Group> = Vec::new();
     for key in [template_key, "header", "footer"] {
-        if policy_page && key == template_key {
+        if no_template && key == template_key {
             groups.push(Group { key, items: vec![] });
             continue;
         }
-        let suffix = match &collection_page {
-            Some(c) if key == template_key => c.suffix.as_str(),
+        let suffix = match (&collection_page, &article_page) {
+            (Some(c), _) if key == template_key => c.suffix.as_str(),
+            (_, Some(a)) if key == template_key => a.suffix.as_str(),
             _ if key == template_key => own.suffix.as_str(),
             _ => "",
         };
@@ -711,7 +735,11 @@ async fn render_in(
         } else {
             None
         };
-        if !items.iter().enumerate().all(|(i, item)| is_liquid(item) || Some(i) == first_main || Some(i) == first_blog || Some(i) == first_collection || OWN_SECTIONS.contains(&item_type(item))) {
+        // An article template's first `MainArticle`, and the 404 template's first `MainNotFound`.
+        let first_article = if key == "article" { items.iter().position(|i| item_type(i) == "MainArticle") } else { None };
+        let first_not_found = if key == "not_found" { items.iter().position(|i| item_type(i) == "MainNotFound") } else { None };
+        let ours = |i: usize| [first_main, first_blog, first_collection, first_article, first_not_found].contains(&Some(i));
+        if !items.iter().enumerate().all(|(i, item)| is_liquid(item) || ours(i) || OWN_SECTIONS.contains(&item_type(item))) {
             skip!("own-section");
         }
         groups.push(Group { key, items });
@@ -747,13 +775,25 @@ async fn render_in(
                     own_pieces.blog = true;
                     blog_page.as_ref().and_then(|b| own::blog::html(&b.blog))
                 }
+                "MainArticle" if gi == 0 && article_page.is_some() => {
+                    own_pieces.article = true;
+                    article_page.as_ref().and_then(|a| own::article::html(&a.article))
+                }
+                "MainNotFound" if gi == 0 && kind == Kind::NotFound => {
+                    own_pieces.not_found = true;
+                    Some(own::pages::not_found_html())
+                }
                 _ => continue,
             };
             match drawn {
                 Some(h) => {
                     own_html.insert(gi * 1_000_000 + i, h);
                 }
-                None => skip!(if item_type(item) == "ImageBanner" { "own:ImageBanner" } else { "own:MainBlog" }),
+                None => skip!(match item_type(item) {
+                    "ImageBanner" => "own:ImageBanner",
+                    "MainArticle" => "own:MainArticle",
+                    _ => "own:MainBlog",
+                }),
             }
         }
     }
@@ -1029,6 +1069,30 @@ async fn render_in(
     // The home page's store markup: address and the store-wide policies (`homeIdentity`).
     let page_no = merchant_ld::parse_page(listing.as_ref().and_then(|q| q.iter().find(|(k, _)| k == "page")).and_then(|(_, v)| v.first()).map(String::as_str));
     let home_facts = if kind == Kind::Home { Some(merchant_ld::store_facts(tx, req.store).await?) } else { None };
+    // The head of a page our own writer draws (`articlePage.seo`, `collectionsSeo`, the 404's).
+    if tiles.is_some() {
+        own_pieces.collections = true;
+    }
+    let plain_seo = |title: &str, description: String, canonical: &str, noindex: bool| own::OwnSeo {
+        title: title.to_string(),
+        description: Some(description),
+        canonical: canonical.to_string(),
+        json_ld: None,
+        og_type: "website",
+        extra_head: String::new(),
+        images: None,
+        noindex,
+    };
+    let own_page = if let Some(a) = article_page {
+        Some(a.seo)
+    } else if tiles.is_some() {
+        Some(plain_seo("Collections", format!("See every collection at {} and pick the one you want to shop.", store.name), "/collections", false))
+    } else if kind == Kind::NotFound {
+        // A 404 points nowhere: no canonical, no `og:url` (as Next's 404).
+        Some(plain_seo("Page not found", format!("This page does not exist or has moved. Search {} or go back to the shop.", store.name), "", true))
+    } else {
+        None
+    };
     let doc = document::Document {
         kind: &kind,
         store_name: &store.name,
@@ -1046,9 +1110,10 @@ async fn render_in(
         fonts_href: fonts_href.as_deref(),
         theme_banner,
         page_title: g_title(&page),
-        main: match &own.policy {
-            Some((body, updated)) => policy::policy_main_html(&own.title, body, updated),
-            None => draw(&main),
+        main: match (&own.policy, &tiles) {
+            (Some((body, updated)), _) => policy::policy_main_html(&own.title, body, updated),
+            (_, Some(t)) => own::pages::collections_index_html(t),
+            _ => draw(&main),
         },
         header: draw(&header_html),
         footer: draw(&footer_html),
@@ -1065,6 +1130,7 @@ async fn render_in(
         own_css: own::css(own_pieces),
         blog: blog_page.map(|b| b.seo),
         collection: collection_page.map(|c| c.seo),
+        own_page,
     };
     let body = doc.html();
 
