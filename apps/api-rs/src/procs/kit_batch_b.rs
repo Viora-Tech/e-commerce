@@ -798,6 +798,9 @@ struct Item {
     variant_id: Uuid,
     per_unit: i64,
     packed: i64,
+    quantity: i64,
+    name: String,
+    sku: Option<String>,
     /// (id, serial, serialKey, variant)
     recorded: Vec<(Uuid, String, String, Uuid)>,
 }
@@ -814,11 +817,11 @@ async fn serial_lines(ctx: &Ctx<'_>, order_id: Uuid) -> R<Vec<Item>> {
     if lines.is_empty() {
         return Ok(vec![]);
     }
-    let mut ls: Vec<(Uuid, Uuid, i64)> = vec![];
+    let mut ls: Vec<(Uuid, Uuid, i64, i64)> = vec![];
     for l in &lines {
         let v: Option<Uuid> = l.get(1);
         let Some(v) = v else { return Err(back("order line without variant")) };
-        ls.push((l.get(0), v, l.get::<_, i32>(3) as i64));
+        ls.push((l.get(0), v, l.get::<_, i32>(3) as i64, l.get::<_, i32>(2) as i64));
     }
     let vids: Vec<Uuid> = ls.iter().map(|l| l.1).collect();
     // bundlesOf: components per bundle, a missing component makes it broken (left out).
@@ -843,19 +846,27 @@ async fn serial_lines(ctx: &Ctx<'_>, order_id: Uuid) -> R<Vec<Item>> {
         }
     }
     let wanted: Vec<Uuid> = items.iter().map(|i| i.1).collect::<HashSet<_>>().into_iter().collect();
-    let tracks: HashSet<Uuid> = if wanted.is_empty() {
-        HashSet::new()
-    } else {
-        query_c(
+    // variantNames: what each variant is called and whether its product tracks serials.
+    let mut names: HashMap<Uuid, (String, Option<String>)> = HashMap::new();
+    let mut tracks: HashSet<Uuid> = HashSet::new();
+    if !wanted.is_empty() {
+        for r in query_c(
             ctx,
-            r#"select "variant"."id" from "variant" inner join "product" on "product"."id" = "variant"."product_id" where ("variant"."id" = any($1) and "variant"."store_id" = $2) and "product"."track_serials""#,
+            r#"select "variant"."id", "variant"."title", "variant"."sku", "product"."title", "product"."track_serials" from "variant" inner join "product" on "product"."id" = "variant"."product_id" where ("variant"."id" = any($1) and "variant"."store_id" = $2)"#,
             &[&wanted, &sid],
         )
         .await?
-        .iter()
-        .map(|r| r.get(0))
-        .collect()
-    };
+        {
+            let id: Uuid = r.get(0);
+            let vt: String = r.get(1);
+            let pt: String = r.get(3);
+            let name = if default_title(&vt) { pt } else { format!("{pt} / {vt}") };
+            names.insert(id, (name, r.get(2)));
+            if r.get::<_, bool>(4) {
+                tracks.insert(id);
+            }
+        }
+    }
     let tracked: Vec<&(usize, Uuid, i64)> = items.iter().filter(|i| tracks.contains(&i.1)).collect();
     if tracked.is_empty() {
         return Ok(vec![]);
@@ -870,12 +881,16 @@ async fn serial_lines(ctx: &Ctx<'_>, order_id: Uuid) -> R<Vec<Item>> {
     Ok(tracked
         .iter()
         .map(|i| {
-            let (line, _, packed) = ls[i.0];
+            let (line, _, packed, quantity) = ls[i.0];
+            let (name, sku) = names.get(&i.1).cloned().unwrap_or_default();
             Item {
                 line_id: line,
                 variant_id: i.1,
                 per_unit: i.2,
                 packed,
+                quantity,
+                name,
+                sku,
                 recorded: recorded
                     .iter()
                     .filter(|u| u.get::<_, Option<Uuid>>(4) == Some(line) && u.get::<_, Uuid>(3) == i.1)
@@ -1393,5 +1408,1019 @@ mod tests {
         // ₹1,180 at 18% inclusive: ₹180.
         assert_eq!(order_tax(&[(118000.0, 18.0)], 118000.0, 0.0), 18000.0);
         assert_eq!(allocate(10.0, &[1.0, 1.0, 1.0]), vec![4.0, 3.0, 3.0]);
+    }
+}
+
+// ================================================================ wave 2: the rest of the plain reads
+
+const DAY: i64 = 86_400_000;
+
+fn vget<'a>(v: &'a V, k: &str) -> Option<&'a V> {
+    match v {
+        V::O(f) => f.iter().find(|(x, _)| x == k).map(|(_, v)| v),
+        _ => None,
+    }
+}
+
+fn vstr(v: Option<&V>) -> Option<&str> {
+    match v {
+        Some(V::S(s)) => Some(s.as_str()),
+        _ => None,
+    }
+}
+
+/// `z.iso.datetime()` as the routers have it (seconds required, `Z`), as `new Date(s)`.
+fn iso_strict(i: &In, k: &str) -> R<Option<DateTime<Utc>>> {
+    let raw = match i.raw().get(k) {
+        None => return Ok(None),
+        Some(Value::String(s)) => s.clone(),
+        Some(_) => return Err(super::bad_input(k)),
+    };
+    let re = regex::Regex::new(r"^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d+)?Z$").expect("re");
+    if !re.is_match(&raw) {
+        return Err(super::bad_input(k));
+    }
+    DateTime::parse_from_rfc3339(&raw).map(|d| Some(ms(d.with_timezone(&Utc)))).map_err(|_| super::bad_input(k))
+}
+
+/// `z.string().min(min).max(max)` (no trim), required or optional.
+fn raw_str(i: &In, k: &str, min: usize, max: usize) -> R<Option<String>> {
+    match i.opt_raw_str(k, max)? {
+        Some(s) if s.encode_utf16().count() < min => Err(super::bad_input(k)),
+        x => Ok(x),
+    }
+}
+
+// ---------------------------------------------------------------- serials.find / getReceivingNumbers
+
+/// `serials.find` (`findSerial`): the units with this serial's key.
+pub async fn serials_find(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let serial = i.opt_raw_str("serial", 200)?.ok_or_else(|| super::bad_input("serial"))?;
+    let key = serial_key(&serial);
+    if key.is_empty() {
+        return Ok(V::A(vec![]));
+    }
+    let sid = ctx.scope.member.store_id;
+    let ids: Vec<Uuid> = query_c(
+        ctx,
+        r#"select "id" from "serial_unit" where ("serial_unit"."store_id" = $1 and "serial_unit"."serial_key" = any($2)) order by "serial_unit"."id""#,
+        &[&sid, &vec![key]],
+    )
+    .await?
+    .iter()
+    .map(|r| r.get(0))
+    .collect();
+    Ok(V::A(rows_by_ids(ctx, &ids, viewer(ctx)).await?))
+}
+
+/// `serials.getReceivingNumbers` (`numbersForReceiving`).
+pub async fn serials_receiving_numbers(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let po = uid(&i.uuid("purchaseOrderId")?)?;
+    let sid = ctx.scope.member.store_id;
+    let lines = query_c(
+        ctx,
+        r#"select "purchase_order_line"."id", coalesce(
+  (select case when exists (
+      select 1 from serial_number n where n.store_id = u.store_id and n.serial_key = u.serial_key
+    ) then 'made' else 'scanned' end
+    from serial_unit u where u.variant_id = purchase_order_line.variant_id order by u.created_at desc, u.id desc limit 1),
+  (select 'made' from serial_batch b where b.variant_id = purchase_order_line.variant_id limit 1)) from "purchase_order_line" where ("purchase_order_line"."store_id" = $1 and "purchase_order_line"."purchase_order_id" = $2)"#,
+        &[&sid, &po],
+    )
+    .await?;
+    let ids: Vec<Uuid> = lines.iter().map(|r| r.get(0)).collect();
+    let waiting: Vec<(Uuid, String)> = if ids.is_empty() {
+        vec![]
+    } else {
+        query_c(
+            ctx,
+            r#"select "serial_batch"."purchase_order_line_id", "serial_number"."serial" from "serial_number" inner join "serial_batch" on "serial_batch"."id" = "serial_number"."batch_id" where ("serial_batch"."store_id" = $1 and "serial_batch"."purchase_order_line_id" = any($2) and not exists (select 1 from serial_unit u
+          where u.store_id = serial_number.store_id and u.serial_key = serial_number.serial_key)) order by "serial_batch"."created_at" asc, "serial_batch"."id" asc, "serial_number"."position" asc"#,
+            &[&sid, &ids],
+        )
+        .await?
+        .iter()
+        .filter_map(|r| r.get::<_, Option<Uuid>>(0).map(|l| (l, r.get(1))))
+        .collect()
+    };
+    Ok(V::A(
+        lines
+            .iter()
+            .map(|l| {
+                let id: Uuid = l.get(0);
+                V::obj()
+                    .set("lineId", id.to_string())
+                    .set("numbering", cell(l, 1))
+                    .set("made", V::A(waiting.iter().filter(|w| w.0 == id).map(|w| V::S(w.1.clone())).collect()))
+                    .build()
+            })
+            .collect(),
+    ))
+}
+
+// ---------------------------------------------------------------- serials.getForOrder / checkPackScan
+
+struct PackRow {
+    line_id: Uuid,
+    variant_id: Uuid,
+    name: String,
+    to_scan: i64,
+    scanned: i64,
+    v: V,
+}
+
+/// `uniqueSerials(...).keys()`: the keys in first-seen order, blanks left out.
+fn unique_keys(serials: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    for s in serials {
+        let k = serial_key(s);
+        if !k.is_empty() && !out.contains(&k) {
+            out.push(k);
+        }
+    }
+    out
+}
+
+type Scanned = Vec<(Uuid, Vec<String>)>;
+
+/// The packing input: `orderId`, `fulfillmentOrderId?`, `scanned?` (anything odd hands back).
+fn read_pack(i: &In) -> R<(Uuid, Option<Uuid>, Scanned)> {
+    i.object(false)?;
+    let order = uid(&i.uuid("orderId")?)?;
+    let fo = match i.opt_uuid("fulfillmentOrderId")? {
+        Some(f) => Some(uid(&f)?),
+        None => None,
+    };
+    let bad = || super::bad_input("scanned");
+    let scanned = match i.raw().get("scanned") {
+        None => vec![],
+        Some(Value::Array(a)) if a.len() <= 200 => {
+            let mut out = vec![];
+            for l in a {
+                let line = l.get("lineId").and_then(Value::as_str).filter(|s| super::input::uuid_item(&json!(s)).is_some()).ok_or_else(bad)?;
+                let Some(Value::Array(ss)) = l.get("serials") else { return Err(bad()) };
+                if ss.len() > 1000 {
+                    return Err(bad());
+                }
+                let ss: Vec<String> = ss.iter().map(super::input::raw_str_item(200)).collect::<Option<_>>().ok_or_else(bad)?;
+                out.push((uid(line)?, ss));
+            }
+            out
+        }
+        Some(_) => return Err(bad()),
+    };
+    Ok((order, fo, scanned))
+}
+
+/// `orderLinesWithImages`: (line id, variant id, title, image url).
+async fn lines_with_images(ctx: &Ctx<'_>, order_id: Uuid) -> R<Vec<(Uuid, Uuid, String, V)>> {
+    let lines = query_c(
+        ctx,
+        r#"select "order_line"."id", "order_line"."variant_id", "order_line"."title", "media"."url", "variant"."product_id" from "order_line" inner join "variant" on "variant"."id" = "order_line"."variant_id" left join "media" on "media"."id" = "variant"."media_id" where "order_line"."order_id" = $1 order by "order_line"."id" asc"#,
+        &[&order_id],
+    )
+    .await?;
+    let products: Vec<Uuid> = lines.iter().map(|r| r.get::<_, Uuid>(4)).collect::<HashSet<_>>().into_iter().collect();
+    let images: Vec<(Uuid, String)> = if products.is_empty() {
+        vec![]
+    } else {
+        query_c(
+            ctx,
+            r#"select "product_media"."product_id", "media"."url" from "product_media" inner join "media" on "media"."id" = "product_media"."media_id" where ("product_media"."product_id" = any($1) and "product_media"."position" = 0)"#,
+            &[&products],
+        )
+        .await?
+        .iter()
+        .map(|r| (r.get(0), r.get(1)))
+        .collect()
+    };
+    Ok(lines
+        .iter()
+        .map(|r| {
+            let p: Uuid = r.get(4);
+            let own: Option<String> = r.get(3);
+            let img = own.or_else(|| images.iter().find(|x| x.0 == p).map(|x| x.1.clone()));
+            (r.get(0), r.get(1), r.get::<_, Option<String>>(2).unwrap_or_default(), V::from(img))
+        })
+        .collect())
+}
+
+/// `packingSerials`: (order, its number, items); None when the order is not in the store.
+async fn packing(ctx: &Ctx<'_>, order_id: Uuid, fo: Option<Uuid>, scanned: &Scanned, v: Viewer) -> R<Option<(V, V, Vec<PackRow>)>> {
+    let sid = ctx.scope.member.store_id;
+    let Some(o) = query_opt_c(
+        ctx,
+        r#"select "order"."id", "order"."number", coalesce(nullif(trim("customer"."name"), ''), nullif(trim("address"."name"), ''), "order"."email", "order"."phone"), "address"."city" from "order" left join "customer" on "customer"."id" = "order"."customer_id" left join "address" on "address"."id" = "order"."shipping_address_id" where ("order"."id" = $1 and "order"."store_id" = $2)"#,
+        &[&order_id, &sid],
+    )
+    .await?
+    else {
+        return Ok(None);
+    };
+    let number = cell(&o, 1);
+    let who = V::obj()
+        .set("id", cell(&o, 0))
+        .set("number", number.clone())
+        .set("customerName", if v.customers { cell(&o, 2) } else { V::Null })
+        .set("city", if v.customers { cell(&o, 3) } else { V::Null })
+        .build();
+    let items = serial_lines(ctx, order_id).await?;
+    if items.is_empty() {
+        return Ok(Some((who, number, vec![])));
+    }
+    let views = lines_with_images(ctx, order_id).await?;
+    let left: HashMap<Uuid, i64> = match fo {
+        None => items.iter().map(|i| (i.line_id, (i.quantity - i.packed).max(0))).collect(),
+        Some(f) => query_c(
+            ctx,
+            r#"select "fulfillment_order_line"."order_line_id", "fulfillment_order_line"."quantity", "fulfillment_order_line"."fulfilled_quantity" from "fulfillment_order_line" inner join "fulfillment_order" on "fulfillment_order"."id" = "fulfillment_order_line"."fulfillment_order_id" where "fulfillment_order"."id" = $1"#,
+            &[&f],
+        )
+        .await?
+        .iter()
+        .map(|r| (r.get(0), (r.get::<_, i32>(1) as i64 - r.get::<_, i32>(2) as i64).max(0)))
+        .collect(),
+    };
+    let mut keys: Vec<String> = vec![];
+    for (_, ss) in scanned {
+        for k in unique_keys(ss) {
+            if !keys.contains(&k) {
+                keys.push(k);
+            }
+        }
+    }
+    let units: Vec<(String, Uuid)> = if keys.is_empty() {
+        vec![]
+    } else {
+        query_c(
+            ctx,
+            r#"select "serial_key", "variant_id" from "serial_unit" where ("serial_unit"."store_id" = $1 and "serial_unit"."serial_key" = any($2)) order by "serial_unit"."id""#,
+            &[&sid, &keys],
+        )
+        .await?
+        .iter()
+        .map(|r| (r.get(0), r.get(1)))
+        .collect()
+    };
+    let mut on: HashMap<(Uuid, Uuid), i64> = HashMap::new();
+    for (line, ss) in scanned {
+        for key in unique_keys(ss) {
+            if let Some(it) = items.iter().find(|i| i.line_id == *line && units.iter().any(|u| u.0 == key && u.1 == i.variant_id)) {
+                *on.entry((it.line_id, it.variant_id)).or_default() += 1;
+            }
+        }
+    }
+    let rows = items
+        .iter()
+        .map(|i| {
+            let line = views.iter().find(|l| l.0 == i.line_id);
+            let own = line.map(|l| l.1 == i.variant_id).unwrap_or(false);
+            let to_scan = left.get(&i.line_id).copied().unwrap_or(0) * i.per_unit;
+            let scanned = on.get(&(i.line_id, i.variant_id)).copied().unwrap_or(0);
+            let v = V::obj()
+                .set("lineId", i.line_id.to_string())
+                .set("variantId", i.variant_id.to_string())
+                .set("name", i.name.clone())
+                .set("partOf", if own { V::Null } else { V::from(line.map(|l| l.2.clone())) })
+                .set("sku", i.sku.clone())
+                .set("imageUrl", line.map(|l| l.3.clone()).unwrap_or(V::Null))
+                .set("toScan", to_scan)
+                .set("scanned", scanned)
+                .set("packed", V::A(i.recorded.iter().map(|u| V::S(u.1.clone())).collect()))
+                .set("packedWithout", (i.packed * i.per_unit - i.recorded.len() as i64).max(0))
+                .build();
+            PackRow { line_id: i.line_id, variant_id: i.variant_id, name: i.name.clone(), to_scan, scanned, v }
+        })
+        .collect();
+    Ok(Some((who, number, rows)))
+}
+
+/// `serials.getForOrder` (`packingSerials`).
+pub async fn serials_for_order(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let (order, fo, scanned) = read_pack(&i)?;
+    let Some((who, _, rows)) = packing(ctx, order, fo, &scanned, viewer(ctx)).await? else {
+        return Err(super::kit::not_found("Order not found."));
+    };
+    Ok(V::obj().set("order", who).set("items", V::A(rows.into_iter().map(|r| r.v).collect())).build())
+}
+
+/// `serials.checkPackScan` (`checkPackScan`).
+pub async fn serials_check_pack_scan(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let (order, fo, scanned) = read_pack(&i)?;
+    let raw = i.opt_raw_str("serial", 200)?.ok_or_else(|| super::bad_input("serial"))?;
+    let key = serial_key(&raw);
+    let serial = clean_serial(&raw);
+    if key.is_empty() {
+        return Err(serial_refusal("SERIAL_EMPTY", "Scan or type a serial number.".into()));
+    }
+    let v = viewer(ctx);
+    let Some((who, number, items)) = packing(ctx, order, fo, &scanned, v).await? else {
+        return Err(super::kit::not_found("Order not found."));
+    };
+    let sid = ctx.scope.member.store_id;
+    // (id, variant, status, serial, order)
+    let units: Vec<(Uuid, Uuid, String, String, Option<Uuid>)> = query_c(
+        ctx,
+        r#"select "id", "variant_id", "status", "serial", "order_id" from "serial_unit" where ("serial_unit"."store_id" = $1 and "serial_unit"."serial_key" = any($2)) order by "serial_unit"."id""#,
+        &[&sid, &vec![key.clone()]],
+    )
+    .await?
+    .iter()
+    .map(|r| (r.get(0), r.get(1), r.get(2), r.get(3), r.get(4)))
+    .collect();
+    let open: Vec<&PackRow> = items.iter().filter(|i| i.to_scan > i.scanned).collect();
+    let mut needs: Vec<String> = vec![];
+    for i in &open {
+        if !needs.contains(&i.name) {
+            needs.push(i.name.clone());
+        }
+    }
+    let on_order: Vec<&(Uuid, Uuid, String, String, Option<Uuid>)> = units.iter().filter(|u| items.iter().any(|i| i.variant_id == u.1)).collect();
+    let unit = on_order.iter().find(|u| u.2 == "in_stock").copied().or(on_order.first().copied()).or(units.first());
+    let unit_row = match unit {
+        Some(u) => rows_by_ids(ctx, &[u.0], v).await?.into_iter().next().unwrap_or(V::Null),
+        None => V::Null,
+    };
+    let num = match &number {
+        V::I(n) => n.to_string(),
+        _ => return Err(back("order number")),
+    };
+    let answer = |result: &str, message: Option<String>, line: Option<Uuid>| {
+        V::obj()
+            .set("order", who.clone())
+            .set("items", V::A(items.iter().map(|r| r.v.clone()).collect()))
+            .set("result", result)
+            .set("message", message)
+            .set("serial", serial.clone())
+            .set("unit", unit_row.clone())
+            .set("lineId", line.map(|l| l.to_string()))
+            .set("needs", V::A(needs.iter().map(|n| V::S(n.clone())).collect()))
+            .build()
+    };
+    let Some(unit) = unit else {
+        return Ok(answer("unknown", Some(format!("Serial {serial} is not in your serial numbers. Add it first.")), None));
+    };
+    if on_order.is_empty() {
+        let is = match vget(&unit_row, "product") {
+            Some(p) => [vstr(vget(p, "title")), vstr(vget(p, "variantTitle"))].iter().flatten().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(" / "),
+            None => "another product".to_string(),
+        };
+        let msg = if needs.is_empty() { format!("You scanned {is}. #{num} does not need it.") } else { format!("You scanned {is}. #{num} needs {}.", needs.join(" or ")) };
+        return Ok(answer("wrong_product", Some(msg), None));
+    }
+    if scanned.iter().any(|(_, ss)| unique_keys(ss).contains(&key)) {
+        return Ok(answer("scanned", Some(format!("Serial {serial} is already scanned.")), None));
+    }
+    if unit.2 != "in_stock" {
+        let msg = if unit.2 == "sold" {
+            let n = match unit.4 {
+                Some(o) => query_opt_c(ctx, r#"select "number" from "order" where "order"."id" = $1"#, &[&o]).await?.map(|r| r.get::<_, i32>(0)),
+                None => None,
+            };
+            match n {
+                None => format!("Serial {} was already sold.", unit.3),
+                Some(n) => format!("Serial {} was already sold with order #{n}.", unit.3),
+            }
+        } else {
+            let why = match unit.2.as_str() {
+                "returned" => "came back from a customer and is not in stock",
+                "replaced" => "was replaced for a customer and is not in stock",
+                "written_off" => "was removed from your serial numbers",
+                _ => return Err(back("unit status")),
+            };
+            format!("Serial {} {why}.", unit.3)
+        };
+        return Ok(answer(if unit.2 == "sold" { "already_sold" } else { "not_in_stock" }, Some(msg), None));
+    }
+    match open.iter().find(|i| i.variant_id == unit.1) {
+        Some(line) => Ok(answer("ok", None, Some(line.line_id))),
+        None => {
+            let name = items.iter().find(|i| i.variant_id == unit.1).map(|i| i.name.clone()).unwrap_or_default();
+            Ok(answer("enough", Some(format!("#{num} already has every {name} it needs.")), None))
+        }
+    }
+}
+
+// ---------------------------------------------------------------- orders: sessions, same box, replacements
+
+/// `orders.sessions` (`orderSessions`).
+pub async fn order_sessions(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let id = uid(&i.uuid("orderId")?)?;
+    let sid = ctx.scope.member.store_id;
+    let Some(o) = query_opt_c(ctx, r#"select "visitor_id", "placed_at" from "order" where ("order"."store_id" = $1 and "order"."id" = $2)"#, &[&sid, &id]).await? else {
+        return Ok(V::Null);
+    };
+    let Some(visitor) = o.get::<_, Option<String>>(0) else { return Ok(V::Null) };
+    let placed = ms(o.get::<_, DateTime<Utc>>(1));
+    let n = query_opt_c(
+        ctx,
+        r#"select count(*)::int from "marketing_session" where ("marketing_session"."store_id" = $1 and "marketing_session"."visitor_id" = $2 and "marketing_session"."started_at" <= $3)"#,
+        &[&sid, &visitor, &placed],
+    )
+    .await?
+    .map(|r| r.get::<_, i32>(0))
+    .unwrap_or(0);
+    let first = query_opt_c(
+        ctx,
+        r#"select "channel", "source", "referrer", "started_at" from "marketing_session" where ("marketing_session"."store_id" = $1 and "marketing_session"."visitor_id" = $2 and "marketing_session"."started_at" <= $3) order by "marketing_session"."started_at" asc limit 1"#,
+        &[&sid, &visitor, &placed],
+    )
+    .await?;
+    let Some(first) = first else { return Ok(V::Null) };
+    if n == 0 {
+        return Ok(V::Null);
+    }
+    let started = ms(first.get::<_, DateTime<Utc>>(3));
+    let days = (((placed - started).num_milliseconds() as f64) / DAY as f64).ceil().max(1.0) as i64;
+    Ok(V::obj()
+        .set("sessions", n as i64)
+        .set("days", days)
+        .set("first", V::obj().set("channel", cell(&first, 0)).set("source", cell(&first, 1)).set("referrer", cell(&first, 2)).build())
+        .build())
+}
+
+/// `orders.sameBoxChoices` (`sameBoxChoices`): this customer's other parcels still joinable.
+pub async fn same_box_choices(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let id = uid(&i.uuid("orderId")?)?;
+    let Some(who) = query_opt_c(ctx, r#"select "customer_id", "email" from "order" where "order"."id" = $1"#, &[&id]).await? else {
+        return Ok(V::A(vec![]));
+    };
+    let customer: Option<Uuid> = who.get(0);
+    let email = who.get::<_, Option<String>>(1).map(|e| super::input::js_trim(&e).to_lowercase()).filter(|e| !e.is_empty());
+    let rows = match (customer, email) {
+        (Some(c), _) => super::kit::rows(
+            ctx,
+            r#"select "shipment"."id" as "shipmentId", "order"."id" as "orderId", "order"."number" as "orderNumber", "shipment"."waybill" as "waybill", coalesce(nullif("shipment"."carrier", ''), "shipment"."provider") as "courier", "shipment"."status" as "status" from "shipment" inner join "order" on "order"."id" = "shipment"."order_id" where ("order"."id" <> $1 and "order"."status" not in ('cancelled', 'draft') and "shipment"."status" in ('created', 'picked_up', 'in_transit', 'out_for_delivery') and "order"."customer_id" = $2 and not exists (select 1 from "shipment_shared_order" sso where sso.shipment_id = "shipment"."id" and sso.order_id = $1)) order by "shipment"."created_at" desc limit 20"#,
+            &[&id, &c],
+        )
+        .await?,
+        (None, Some(e)) => super::kit::rows(
+            ctx,
+            r#"select "shipment"."id" as "shipmentId", "order"."id" as "orderId", "order"."number" as "orderNumber", "shipment"."waybill" as "waybill", coalesce(nullif("shipment"."carrier", ''), "shipment"."provider") as "courier", "shipment"."status" as "status" from "shipment" inner join "order" on "order"."id" = "shipment"."order_id" where ("order"."id" <> $1 and "order"."status" not in ('cancelled', 'draft') and "shipment"."status" in ('created', 'picked_up', 'in_transit', 'out_for_delivery') and lower("order"."email") = $2 and not exists (select 1 from "shipment_shared_order" sso where sso.shipment_id = "shipment"."id" and sso.order_id = $1)) order by "shipment"."created_at" desc limit 20"#,
+            &[&id, &e],
+        )
+        .await?,
+        (None, None) => vec![],
+    };
+    Ok(V::A(rows))
+}
+
+/// `orders.replacementCandidates` (`replacementCandidates`): older orders this one may replace.
+pub async fn replacement_candidates(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let id = uid(&i.uuid("orderId")?)?;
+    let query = i.opt_raw_str("query", 20)?;
+    let sid = ctx.scope.member.store_id;
+    let Some(o) = query_opt_c(
+        ctx,
+        r#"select "id", "customer_id", "email", "phone" from "order" where ("order"."id" = $1 and "order"."store_id" = $2)"#,
+        &[&id, &sid],
+    )
+    .await?
+    else {
+        return Ok(V::A(vec![]));
+    };
+    let customer: Option<Uuid> = o.get(1);
+    let email = o.get::<_, Option<String>>(2).map(|e| super::input::js_trim(&e).to_lowercase()).filter(|e| !e.is_empty());
+    let phone: Option<String> = o.get::<_, Option<String>>(3).map(|p| {
+        let d: Vec<char> = p.chars().filter(|c| c.is_ascii_digit()).collect();
+        d[d.len().saturating_sub(10)..].iter().collect()
+    });
+    let mut s = Sql::default();
+    let mut parts: Vec<String> = vec![];
+    if let Some(c) = customer {
+        parts.push(format!(r#""order"."customer_id" = {}"#, s.p(c)));
+    }
+    if let Some(e) = email {
+        parts.push(format!(r#"lower("order"."email") = {}"#, s.p(e)));
+    }
+    if let Some(p) = phone.filter(|p| p.len() == 10) {
+        parts.push(format!(r#"right(regexp_replace("order"."phone", '\D', '', 'g'), 10) = {}"#, s.p(p)));
+    }
+    let same = if parts.is_empty() { "coalesce(false, false)".to_string() } else { format!("coalesce(({}), false)", parts.join(" or ")) };
+    let digits: String = query.unwrap_or_default().chars().filter(|c| c.is_ascii_digit()).take(9).collect();
+    let matched = if digits.is_empty() { same.clone() } else { format!(r#"cast("order"."number" as text) like {}"#, s.p(format!("{digits}%"))) };
+    let order = if digits.is_empty() { r#""order"."placed_at" desc"# } else { r#""order"."number" asc"# };
+    let st = s.p(sid);
+    let me = s.p(id);
+    let sql = format!(
+        // rust-api-ok: fixed columns; customer match parts are bound parameters
+        r#"select "order"."id" as "id", "order"."number" as "number", "order"."placed_at" as "placedAt", "order"."total_paise" as "totalPaise", ("order"."imported_from" is not null) as "imported", "customer"."name" as "name", {same} as "sameCustomer", (select l.title from order_line l where l.order_id = "order"."id" order by l.id limit 1) as "item" from "order" left join "customer" on "customer"."id" = "order"."customer_id" where ("order"."store_id" = {st} and "order"."id" <> {me} and "order"."status" <> 'draft' and "order"."is_test" = false and "order"."placed_at" <= (select x.placed_at from "order" x where x.id = {me}) and not exists (select 1 from order_replacement r where r.replaces_order_id = "order"."id") and {matched}) order by {same} desc, {order} limit 20"#
+    );
+    // rust-api-ok: fixed columns; the customer match parts are bound parameters
+    let rows = ctx.tx.query(&sql, &s.refs()).await.map_err(db_err)?;
+    Ok(V::A(rows.iter().map(super::kit::obj).collect()))
+}
+
+// ---------------------------------------------------------------- checkout funnel (cart/checkout-funnel.ts)
+
+const NOT_TEST_CART: &str = r#"coalesce("cart"."email", '') not ilike '%@simulator.amazonses.com'"#;
+const ADDRESS_STEP_FIELDS: [&str; 9] = ["pincode", "name", "lastName", "businessName", "line1", "line2", "city", "stateCode", "phone"];
+
+/// `checkoutFunnel` over `[since, until)`.
+async fn checkout_funnel(ctx: &Ctx<'_>, since: DateTime<Utc>, until: Option<DateTime<Utc>>) -> R<V> {
+    let sql = format!(
+        // rust-api-ok: fixed SQL with the shared paymentFinished fragment
+        r#"select count(*)::int, count(*) filter (where "cart"."email" is not null or "cart"."phone" is not null or "placed"."cart_id" is not null)::int, count(*) filter (where "cart"."shipping_quoted_at" is not null or "placed"."cart_id" is not null)::int, count("placed"."cart_id")::int, count(*) filter (where "placed"."paid")::int from "cart" left join (select "order"."cart_id", bool_or({}) as "paid" from "order" where ("order"."cart_id" is not null and "order"."status" <> 'draft') group by "order"."cart_id") "placed" on "placed"."cart_id" = "cart"."id" where ("cart"."checkout_opened_at" >= $1 and ($2::timestamptz is null or "cart"."checkout_opened_at" < $2) and {NOT_TEST_CART})"#,
+        super::order_where::payment_finished()
+    );
+    let r = query_opt_c(ctx, &sql, &[&since, &until]).await?;
+    let n = |k: usize| r.as_ref().map(|r| r.get::<_, i32>(k) as i64).unwrap_or(0);
+    Ok(V::obj().set("opened", n(0)).set("contact", n(1)).set("shipping", n(2)).set("paymentStarted", n(3)).set("paid", n(4)).build())
+}
+
+/// `addressStepStops` over `[since, until)`.
+async fn address_step_stops(ctx: &Ctx<'_>, since: DateTime<Utc>, until: Option<DateTime<Utc>>) -> R<V> {
+    let sql = format!(
+        // rust-api-ok: fixed SQL with the test-contact constant
+        r#"select "cart"."checkout_address_field", count(*)::int, count(*) filter (where "cart"."checkout_pin_filled")::int from "cart" where ("cart"."checkout_opened_at" >= $1 and ($2::timestamptz is null or "cart"."checkout_opened_at" < $2) and "cart"."checkout_address_field" is not null and not exists (select 1 from "order" o where o.cart_id = "cart"."id" and o.status <> 'draft') and {NOT_TEST_CART}) group by "cart"."checkout_address_field""#
+    );
+    let rows = query_c(ctx, &sql, &[&since, &until]).await?;
+    let mut fields: Vec<(String, i64, i64)> = rows
+        .iter()
+        .filter_map(|r| r.get::<_, Option<String>>(0).filter(|f| ADDRESS_STEP_FIELDS.contains(&f.as_str())).map(|f| (f, r.get::<_, i32>(1) as i64, r.get::<_, i32>(2) as i64)))
+        .collect();
+    let idx = |f: &str| ADDRESS_STEP_FIELDS.iter().position(|x| *x == f).unwrap_or(0);
+    fields.sort_by(|a, b| b.1.cmp(&a.1).then(idx(&a.0).cmp(&idx(&b.0))));
+    Ok(V::obj()
+        .set("total", fields.iter().map(|f| f.1).sum::<i64>())
+        .set("pinFilled", fields.iter().map(|f| f.2).sum::<i64>())
+        .set("fields", V::A(fields.iter().map(|f| V::obj().set("field", f.0.clone()).set("count", f.1).build()).collect()))
+        .build())
+}
+
+/// `orders.checkoutDropOff` (`storeCheckoutDropOff`): the funnel over 7 and 30 days.
+pub async fn order_checkout_drop_off(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let now = ms(Utc::now());
+    let week = checkout_funnel(ctx, now - Duration::milliseconds(7 * DAY), None).await?;
+    let month = checkout_funnel(ctx, now - Duration::milliseconds(30 * DAY), None).await?;
+    Ok(V::obj().set("week", week).set("month", month).build())
+}
+
+/// `analytics.checkoutDropOff`: the funnel and the address-step stops over the range.
+pub async fn analytics_checkout_drop_off(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let o = match i.raw() {
+        Value::Object(o) => o.clone(),
+        Value::Null => serde_json::Map::new(),
+        _ => return Err(super::bad_input("not an object")),
+    };
+    let (key, from, to, compare) = super::analytics_overview::parse_range(&o)?;
+    let r = super::analytics_overview::resolve(&key, from, to, compare.as_deref(), Utc::now());
+    use chrono::Datelike;
+    if r.from.year() < 1000 || r.to.year() > 9000 {
+        return Err(back("range far out"));
+    }
+    Ok(V::obj()
+        .set("funnel", checkout_funnel(ctx, r.from, Some(r.to)).await?)
+        .set("addressStops", address_step_stops(ctx, r.from, Some(r.to)).await?)
+        .build())
+}
+
+// ---------------------------------------------------------------- shipments: courier, recharges, unpicked
+
+fn ist_month_start(now: DateTime<Utc>) -> DateTime<Utc> {
+    use chrono::Datelike;
+    let ist = super::home::ist();
+    let wall = now.with_timezone(&ist).date_naive();
+    let first = NaiveDate::from_ymd_opt(wall.year(), wall.month(), 1).expect("month");
+    ist.from_local_datetime(&first.and_hms_opt(0, 0, 0).expect("m")).single().expect("m").with_timezone(&Utc)
+}
+
+/// `shipments.courierOverview` (`courierActivity`).
+pub async fn courier_overview(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let provider = raw_str(&i, "provider", 1, 60)?.ok_or_else(|| super::bad_input("provider"))?;
+    let now = ms(Utc::now());
+    let today = super::home::start_of_day(now, 0);
+    let month = ist_month_start(now);
+    let day = super::dashboard::iso_day(now);
+    let sid = ctx.scope.member.store_id;
+    let r = query_opt_c(
+        ctx,
+        r#"select (count(*) filter (where "shipment"."status" in ('picked_up', 'in_transit', 'out_for_delivery')))::int, (count(*) filter (where ("shipment"."status" in ('picked_up', 'in_transit', 'out_for_delivery') and "shipment"."tracking"->>'expectedDate' < $3)))::int, (count(*) filter (where ("shipment"."status" <> 'cancelled' and "shipment"."created_at" >= $4)))::int, (coalesce(sum("shipment"."courier_charge_paise") filter (where ("shipment"."status" <> 'cancelled' and "shipment"."created_at" >= $4)), 0))::int, (count(*) filter (where ("shipment"."status" <> 'cancelled' and "shipment"."created_at" >= $5)))::int, (count(*) filter (where (("shipment"."status" <> 'cancelled' and "shipment"."created_at" >= $5) and "shipment"."status" = 'rto')))::int, max("shipment"."updated_at") from "shipment" where ("shipment"."store_id" = $1 and "shipment"."provider" = $2)"#,
+        &[&sid, &provider, &day, &today, &month],
+    )
+    .await?;
+    let n = |k: usize| r.as_ref().map(|r| r.get::<_, i32>(k) as i64).unwrap_or(0);
+    Ok(V::obj()
+        .set("moving", n(0))
+        .set("delayed", n(1))
+        .set("bookedToday", n(2))
+        .set("chargedTodayPaise", n(3))
+        .set("bookedThisMonth", n(4))
+        .set("rtoThisMonth", n(5))
+        .set("lastUpdate", r.as_ref().map(|r| cell(r, 6)).unwrap_or(V::Null))
+        .build())
+}
+
+/// `shipments.courierPickupPlaces` (`courierPickupPlaces`).
+pub async fn courier_pickup_places(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let provider = raw_str(&i, "provider", 1, 60)?.ok_or_else(|| super::bad_input("provider"))?;
+    let sid = ctx.scope.member.store_id;
+    let raw: Value = query_opt_c(ctx, r#"select "shipping" from "store" where "store"."id" = $1"#, &[&sid])
+        .await?
+        .and_then(|r| r.get::<_, Option<Value>>(0))
+        .unwrap_or(Value::Null);
+    let settings = parse_or(zprog!("shipping_settings"), &raw, &json!({})).map_err(|e| back(&e))?;
+    let saved = settings.get("providers").and_then(|p| p.get(&provider));
+    let pick = |k: &str| saved.and_then(|s| s.get(k)).filter(|v| !v.is_null());
+    let own_name = match pick("pickupLocationName").or_else(|| pick("pickupAddressName")) {
+        None => String::new(),
+        Some(Value::String(s)) => super::input::js_trim(s).to_string(),
+        Some(_) => return Err(back("pickup name not text")),
+    };
+    let wh = settings.pointer("/policy/warehouse");
+    let wh_s = |k: &str| wh.and_then(|w| w.get(k)).and_then(Value::as_str).map(str::to_string).unwrap_or_default();
+    let (wh_name, wh_city) = (wh_s("name"), wh_s("city"));
+    let origin = settings.pointer("/policy/originPincode").and_then(Value::as_str).unwrap_or("").to_string();
+    let places = query_c(
+        ctx,
+        r#"select "id", "name", "city", "pincode", "courier_pickup" from "location" where ("location"."store_id" = $1 and "location"."courier_pickup" is not null) order by "location"."name""#,
+        &[&sid],
+    )
+    .await?;
+    let day = super::dashboard::iso_day(Utc::now());
+    let pickups: Vec<(String, V, V, V)> = query_c(
+        ctx,
+        r#"select "pickup_location_name", "scheduled_for"::text, "time_from", "expected_package_count" from "shipment_pickup" where ("shipment_pickup"."store_id" = $1 and "shipment_pickup"."provider" = $2 and "shipment_pickup"."status" in ('scheduled', 'requested') and "shipment_pickup"."scheduled_for" >= ($3::text)::date) order by "shipment_pickup"."scheduled_for" asc, "shipment_pickup"."time_from" asc"#,
+        &[&sid, &provider, &day],
+    )
+    .await?
+    .iter()
+    .map(|r| (r.get::<_, Option<String>>(0).unwrap_or_default(), cell(r, 1), cell(r, 2), cell(r, 3)))
+    .collect();
+    let next_at = |name: &str| match pickups.iter().find(|p| p.0 == name) {
+        Some(p) => V::obj().set("date", p.1.clone()).set("timeFrom", p.2.clone()).set("parcels", p.3.clone()).build(),
+        None => V::Null,
+    };
+    let own_pickup = if own_name.is_empty() { wh_name.clone() } else { own_name };
+    let mut out: Vec<V> = vec![];
+    if !own_pickup.is_empty() {
+        out.push(
+            V::obj()
+                .set("locationId", V::Null)
+                .set("pickupName", own_pickup.clone())
+                .set("label", if wh_name.is_empty() { own_pickup.clone() } else { wh_name.clone() })
+                .set("city", if wh_city.is_empty() { V::Null } else { V::S(wh_city) })
+                .set("pincode", if origin.is_empty() { V::Null } else { V::S(origin) })
+                .set("isDefault", true)
+                .set("nextPickup", next_at(&own_pickup))
+                .build(),
+        );
+    }
+    for l in &places {
+        let name: String = l.get(1);
+        let pickup: Option<Value> = l.get(4);
+        let pn = match pickup.as_ref().map(|p| p.get("pickupName")) {
+            None | Some(None) => return Err(back("courier pickup without a name")),
+            Some(Some(Value::String(s))) => super::input::js_trim(s).to_string(),
+            Some(Some(_)) => return Err(back("courier pickup name not text")),
+        };
+        let pickup_name = if pn.is_empty() { name.clone() } else { pn };
+        out.push(
+            V::obj()
+                .set("locationId", cell(l, 0))
+                .set("pickupName", pickup_name.clone())
+                .set("label", name)
+                .set("city", cell(l, 2))
+                .set("pincode", cell(l, 3))
+                .set("isDefault", false)
+                .set("nextPickup", next_at(&pickup_name))
+                .build(),
+        );
+    }
+    Ok(V::A(out))
+}
+
+const RECHARGED: &str = r#"("shipment"."billed_charge_paise" is not null and "shipment"."status" <> 'cancelled' and ("shipment"."billed_charge_paise" - "shipment"."booked_charge_paise" >= 100 or "shipment"."charged_weight_grams" - "shipment"."weight_grams" > 50))"#;
+const RECHARGE_COLS: &str = r#""shipment"."id" as "id", "shipment"."order_id" as "orderId", "order"."number" as "orderNumber", "shipment"."fulfillment_order_id" as "fulfillmentOrderId", "shipment"."provider" as "provider", "shipment"."waybill" as "waybill", "shipment"."status" as "status", "shipment"."weight_grams" as "weightGrams", "shipment"."charged_weight_grams" as "chargedWeightGrams", "shipment"."booked_charge_paise" as "bookedChargePaise", "shipment"."billed_charge_paise" as "billedChargePaise", "shipment"."billed_at" as "billedAt", "shipment"."billed_zone" as "billedZone", "shipment"."billed_mode" as "billedMode", "shipment"."billed_source" as "billedSource", "shipment"."created_at" as "createdAt""#;
+
+/// `withRecharge`: the row plus `rechargeOf` (extraPaise, weightUpGrams, recharged).
+fn with_recharge(row: V) -> (V, i64) {
+    let V::O(mut f) = row else { return (row, 0) };
+    let g = |f: &Vec<(String, V)>, k: &str| match f.iter().find(|(x, _)| x == k) {
+        Some((_, V::I(n))) => Some(*n),
+        _ => None,
+    };
+    let extra = match (g(&f, "billedChargePaise"), g(&f, "bookedChargePaise")) {
+        (Some(b), Some(k)) => b - k,
+        _ => 0,
+    };
+    let up = match (g(&f, "chargedWeightGrams"), g(&f, "weightGrams")) {
+        (Some(c), Some(w)) if w > 0 => c - w,
+        _ => 0,
+    };
+    super::put(&mut f, "extraPaise", extra.max(0));
+    super::put(&mut f, "weightUpGrams", up.max(0));
+    super::put(&mut f, "recharged", extra >= 100 || up > 50);
+    (V::O(f), extra.max(0))
+}
+
+/// `shipments.weightDisputes` (`listWeightDisputes`).
+pub async fn weight_disputes(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(true)?;
+    let page = i.opt_int("page", 1, MAX_SAFE as i64)?.unwrap_or(1);
+    let per = i.opt_int("perPage", 1, 100)?.unwrap_or(25);
+    let search = i.opt_raw_str("search", 200)?;
+    let provider = raw_str(&i, "provider", 1, 60)?;
+    let billed_from = iso_strict(&i, "billedFrom")?;
+    let mut s = Sql::default();
+    let mut w = vec![RECHARGED.to_string()];
+    if let Some(p) = provider {
+        w.push(format!(r#""shipment"."provider" = {}"#, s.p(p)));
+    }
+    if let Some(b) = billed_from {
+        w.push(format!(r#""shipment"."billed_at" >= {}"#, s.p(b)));
+    }
+    if let Some(q) = search.filter(|q| !q.is_empty()) {
+        let re = regex::Regex::new(r"^#?(\d{1,9})$").expect("re");
+        let number = re.captures(super::input::js_trim(&q)).and_then(|c| c.get(1)).map(|m| m.as_str().parse::<i32>().unwrap_or(0));
+        let like = s.p(format!("%{q}%"));
+        let mut or = vec![format!(r#""shipment"."waybill" ilike {like}"#), format!(r#""address"."name" ilike {like}"#)];
+        if let Some(n) = number {
+            or.push(format!(r#""order"."number" = {}"#, s.p(n)));
+        }
+        w.push(format!("({})", or.join(" or ")));
+    }
+    let wh = w.join(" and ");
+    let joins = r#"from "shipment" inner join "order" on "order"."id" = "shipment"."order_id" left join "address" on "address"."id" = "order"."shipping_address_id""#;
+    // rust-api-ok: fixed joins; filters are bound parameters
+    let total: i64 = ctx.tx.query_one(&format!("select count(*) {joins} where ({wh})"), &s.refs()).await.map_err(db_err)?.get(0);
+    // rust-api-ok: fixed joins; filters are bound parameters
+    let extra: i32 = ctx
+        // rust-api-ok: fixed joins; filters are bound parameters
+        .tx
+        // rust-api-ok: fixed joins; filters are bound parameters
+        .query_one(&format!(r#"select coalesce(sum(greatest("shipment"."billed_charge_paise" - coalesce("shipment"."booked_charge_paise", "shipment"."billed_charge_paise"), 0)), 0)::int {joins} where ({wh})"#), &s.refs())
+        .await
+        .map_err(db_err)?
+        .get(0);
+    let lim = s.p(per);
+    let off = s.p((page - 1) * per);
+    let sql = format!(
+        // rust-api-ok: TS pages this list with limit/offset; fixed columns, bound filters
+        r#"select {RECHARGE_COLS}, coalesce("address"."name", "customer"."name") as "shipToName" {joins} left join "customer" on "customer"."id" = "order"."customer_id" where ({wh}) order by "shipment"."billed_at" desc, "shipment"."created_at" desc limit {lim} offset {off}"#
+    );
+    // rust-api-ok: fixed columns and joins; filters are bound parameters
+    let rows = ctx.tx.query(&sql, &s.refs()).await.map_err(db_err)?;
+    Ok(V::obj()
+        .set("items", V::A(rows.iter().map(|r| with_recharge(super::kit::obj(r)).0).collect()))
+        .set("total", total)
+        .set("extraPaise", extra as i64)
+        .build())
+}
+
+/// `shipments.productRecharges` (`productRecharges`): one product's re-charged parcels, 60 days.
+pub async fn product_recharges(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let product = uid(&i.uuid("productId")?)?;
+    let since = ms(Utc::now()) - Duration::milliseconds(60 * DAY);
+    let sql = format!(
+        // rust-api-ok: fixed columns with the recharged constant
+        r#"select {RECHARGE_COLS} from "shipment" inner join "order" on "order"."id" = "shipment"."order_id" where ({RECHARGED} and "shipment"."created_at" >= $1 and "shipment"."order_id" in (select distinct "order_line"."order_id" from "order_line" inner join "variant" on "variant"."id" = "order_line"."variant_id" where "variant"."product_id" = $2)) order by "shipment"."billed_at" desc limit 20"#
+    );
+    let rows = query_c(ctx, &sql, &[&since, &product]).await?;
+    let mut sum = 0;
+    let items: Vec<V> = rows
+        .iter()
+        .map(|r| {
+            let (v, e) = with_recharge(super::kit::obj(r));
+            sum += e;
+            v
+        })
+        .collect();
+    Ok(V::obj().set("warn", items.len() >= 2).set("items", V::A(items)).set("days", 60).set("extraPaise", sum).build())
+}
+
+/// `shipments.listUnpicked` (`listUnpickedForStore`): booked parcels free for a new pickup,
+/// less those whose courier already holds a pickup it booked itself.
+pub async fn list_unpicked(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let sid = ctx.scope.member.store_id;
+    let day = super::dashboard::iso_day(Utc::now());
+    let rows = super::kit::table_rows(
+        ctx,
+        &super::tables::SHIPMENT,
+        r#"where ("shipment"."store_id" = $1 and "shipment"."status" = 'created' and ("shipment"."pickup_id" is null or ("shipment"."status" = 'created' and "shipment"."pickup_id" in (select "id" from "shipment_pickup" where ("shipment_pickup"."store_id" = $1 and "shipment_pickup"."scheduled_for" < ($2::text)::date)))))"#,
+        &[&sid, &day],
+    )
+    .await?;
+    let reg = super::orders_get::Registry(super::kit::installed(ctx).await?);
+    Ok(V::A(
+        rows.into_iter()
+            .filter(|r| {
+                let held = !matches!(vget(r, "pickupId"), None | Some(V::Null));
+                !(held && vstr(vget(r, "provider")).map(|p| reg.has(p, "pickup_at_booking")).unwrap_or(false))
+            })
+            .collect(),
+    ))
+}
+
+// ---------------------------------------------------------------- returns.list
+
+const RETURN_STATUSES: &[&str] = &["requested", "approved", "rejected", "in_transit", "received", "resolved", "cancelled"];
+const RETURN_REASONS: &[&str] = &["damaged", "wrong_item", "not_as_described", "quality", "size", "changed_mind", "other"];
+const RETURN_RESOLUTIONS: &[&str] = &["refund", "exchange", "store_credit", "reship", "none", "repair", "send_back"];
+
+/// `returns.list` (`listReturns`).
+pub async fn returns_list(ctx: &Ctx<'_>, i: In) -> R<V> {
+    use super::input::enum_item;
+    i.object(true)?;
+    let page = i.opt_int("page", 1, MAX_SAFE as i64)?.unwrap_or(1);
+    let per = i.opt_int("perPage", 1, 100)?.unwrap_or(25);
+    let status = i.opt_arr("status", 0, 7, enum_item(RETURN_STATUSES))?;
+    let kind = i.opt_enum("kind", &["return", "rto", "exchange", "warranty"])?;
+    let search = i.opt_raw_str("search", 200)?;
+    let reasons = i.opt_arr("reasons", 0, 7, enum_item(RETURN_REASONS))?;
+    let resolutions = i.opt_arr("resolutions", 0, 7, enum_item(RETURN_RESOLUTIONS))?;
+    let from = iso_strict(&i, "requestedFrom")?;
+    let to = iso_strict(&i, "requestedTo")?;
+    let sid = ctx.scope.member.store_id;
+    let mut s = Sql::default();
+    let mut w = vec![format!(r#""return_request"."store_id" = {}"#, s.p(sid))];
+    if let Some(st) = status.filter(|x| !x.is_empty()) {
+        w.push(format!(r#""return_request"."status" in (select unnest({}::text[]))"#, s.p(st)));
+    }
+    if let Some(k) = kind {
+        w.push(format!(r#""return_request"."kind" = {}"#, s.p(k)));
+    }
+    if let Some(r) = reasons.filter(|x| !x.is_empty()) {
+        w.push(format!(r#""return_request"."reason" in (select unnest({}::text[]))"#, s.p(r)));
+    }
+    if let Some(r) = resolutions.filter(|x| !x.is_empty()) {
+        w.push(format!(r#""return_request"."resolution" in (select unnest({}::text[]))"#, s.p(r)));
+    }
+    if let Some(f) = from {
+        w.push(format!(r#""return_request"."requested_at" >= {}"#, s.p(f)));
+    }
+    if let Some(t) = to {
+        w.push(format!(r#""return_request"."requested_at" < {}"#, s.p(t)));
+    }
+    let q = search.map(|q| {
+        let t = super::input::js_trim(&q).to_string();
+        if let Some(r) = t.strip_prefix('#') {
+            r.to_string()
+        } else if t.get(..2).map(|x| x.eq_ignore_ascii_case("r-")).unwrap_or(false) {
+            t[2..].to_string()
+        } else {
+            t
+        }
+    });
+    if let Some(q) = q.filter(|q| !q.is_empty()) {
+        let t = super::input::js_trim(&q);
+        let n: Option<i32> = if !t.is_empty() && t.chars().all(|c| c.is_ascii_digit()) {
+            match t.parse::<i64>() {
+                Ok(n) if n <= i32::MAX as i64 => Some(n as i32),
+                _ => return Err(back("search number too big")),
+            }
+        } else {
+            let l = t.to_ascii_lowercase();
+            if t.is_empty() || t.parse::<f64>().is_ok() || l.starts_with("0x") || l.starts_with("0o") || l.starts_with("0b") || l.contains("infinity") {
+                return Err(back("search reads as a JS number"));
+            }
+            None
+        };
+        let like = s.p(format!("%{q}%"));
+        let mut or = vec![format!(r#""order"."email" ilike {like}"#), format!(r#""customer"."name" ilike {like}"#), format!(r#""address"."name" ilike {like}"#)];
+        if let Some(n) = n.filter(|n| *n > 0) {
+            let p = s.p(n);
+            or.push(format!(r#""order"."number" = {p}"#));
+            or.push(format!(r#""return_request"."number" = {p}"#));
+        }
+        w.push(format!("({})", or.join(" or ")));
+    }
+    let wh = w.join(" and ");
+    let joins = r#"from "return_request" inner join "order" on "order"."id" = "return_request"."order_id" left join "customer" on "customer"."id" = "order"."customer_id" left join "address" on "address"."id" = "order"."shipping_address_id""#;
+    // rust-api-ok: fixed joins; filters are bound parameters
+    let total: i64 = ctx.tx.query_one(&format!("select count(*) {joins} where ({wh})"), &s.refs()).await.map_err(db_err)?.get(0);
+    let lim = s.p(per);
+    let off = s.p((page - 1) * per);
+    let sql = format!(
+        // rust-api-ok: TS pages this list with limit/offset; fixed columns, bound filters
+        r#"select "return_request"."id", "return_request"."number", "return_request"."kind", "return_request"."status", "return_request"."resolution", "return_request"."reason", "return_request"."requested_at", "order"."id", "order"."number", "order"."customer_id", "order"."email", coalesce("customer"."name", "address"."name"), "return_request"."fee_paise", "return_request"."fee_paid_at", "brand_claim"."status", (select coalesce(sum("return_request_line"."quantity"), 0)::int from "return_request_line" where "return_request_line"."return_request_id" = "return_request"."id"), (select coalesce(sum("return_request_line"."quantity" * "order_line"."unit_price_paise"), 0)::int from "return_request_line" join "order_line" on "order_line"."id" = "return_request_line"."order_line_id" where "return_request_line"."return_request_id" = "return_request"."id"), (select count(*)::int from "claim_message" where "claim_message"."claim_id" = "return_request"."id" and "claim_message"."author" = 'customer' and "claim_message"."read_by_shop_at" is null) {joins} left join "brand_claim" on "brand_claim"."return_request_id" = "return_request"."id" where ({wh}) order by "return_request"."requested_at" desc limit {lim} offset {off}"#
+    );
+    // rust-api-ok: fixed columns and joins; filters are bound parameters
+    let rows = ctx.tx.query(&sql, &s.refs()).await.map_err(db_err)?;
+    // claimRiskFor: claims and returns in the last 12 months of the warranty rows' customers.
+    let ids: Vec<Uuid> = rows
+        .iter()
+        .filter(|r| r.get::<_, String>(2) == "warranty")
+        .filter_map(|r| r.get::<_, Option<Uuid>>(9))
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect();
+    let mut risk: HashMap<Uuid, V> = HashMap::new();
+    if !ids.is_empty() {
+        let now = ms(Utc::now());
+        for r in query_c(
+            ctx,
+            r#"select "order"."customer_id", count(*) filter (where "return_request"."kind" = 'warranty')::int, count(*) filter (where "return_request"."kind" in ('return', 'exchange'))::int from "return_request" inner join "order" on "order"."id" = "return_request"."order_id" where ("return_request"."store_id" = $1 and "order"."customer_id" = any($2) and "return_request"."status" <> 'cancelled' and "return_request"."requested_at" >= $3::timestamptz - make_interval(months => 12)) group by "order"."customer_id""#,
+            &[&sid, &ids, &now],
+        )
+        .await?
+        {
+            let Some(c) = r.get::<_, Option<Uuid>>(0) else { continue };
+            let (claims, returns) = (r.get::<_, i32>(1) as i64, r.get::<_, i32>(2) as i64);
+            risk.insert(c, V::obj().set("claims", claims).set("returns", returns).set("risky", claims >= 2 || returns >= 2).build());
+        }
+    }
+    let items: Vec<V> = rows
+        .iter()
+        .map(|r| {
+            let kind: String = r.get(2);
+            let status: String = r.get(3);
+            let customer: Option<Uuid> = r.get(9);
+            let fee: Option<i32> = r.get(12);
+            let fee_paid: Option<DateTime<Utc>> = r.get(13);
+            let brand: Option<String> = r.get(14);
+            let number: i32 = r.get(1);
+            let fee_due = fee.unwrap_or(0) > 0 && fee_paid.is_none();
+            let waiting = if status == "cancelled" || status == "rejected" {
+                V::Null
+            } else if status != "requested" && status != "resolved" && fee_due {
+                V::S("payment".into())
+            } else if status == "received" && brand.as_deref() == Some("waiting") {
+                V::S("brand".into())
+            } else {
+                V::Null
+            };
+            let rk = if kind == "warranty" { customer.and_then(|c| risk.get(&c).cloned()).unwrap_or(V::Null) } else { V::Null };
+            V::obj()
+                .set("id", cell(r, 0))
+                .set("number", number as i64)
+                .set("kind", kind)
+                .set("status", status)
+                .set("resolution", cell(r, 4))
+                .set("reason", cell(r, 5))
+                .set("requestedAt", cell(r, 6))
+                .set("orderId", cell(r, 7))
+                .set("orderNumber", cell(r, 8))
+                .set("customerId", cell(r, 9))
+                .set("email", cell(r, 10))
+                .set("customerName", cell(r, 11))
+                .set("items", cell(r, 15))
+                .set("valuePaise", cell(r, 16))
+                .set("unreadMessages", cell(r, 17))
+                .set("risk", rk)
+                .set("waitingFor", waiting)
+                .set("label", format!("R-{number}"))
+                .build()
+        })
+        .collect();
+    Ok(V::obj().set("items", V::A(items)).set("total", total).set("page", page).set("perPage", per).build())
+}
+
+// ---------------------------------------------------------------- products.generateHandle
+
+/// `products.generateHandle` (`uniqueHandle`); a title outside ASCII hands back (NFKD).
+pub async fn generate_handle(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let title = raw_str(&i, "title", 1, 200)?.ok_or_else(|| super::bad_input("title"))?;
+    let except = match i.opt_uuid("exceptId")? {
+        Some(e) => Some(uid(&e)?),
+        None => None,
+    };
+    if !title.is_ascii() {
+        return Err(back("title outside ASCII"));
+    }
+    let mut slug = String::new();
+    let mut dash = false;
+    for c in title.to_ascii_lowercase().chars() {
+        if c.is_ascii_lowercase() || c.is_ascii_digit() {
+            if dash && !slug.is_empty() {
+                slug.push('-');
+            }
+            dash = false;
+            slug.push(c);
+        } else {
+            dash = true;
+        }
+    }
+    slug.truncate(200);
+    let slug = if slug.is_empty() { "product".to_string() } else { slug };
+    let taken: HashSet<String> = query_c(
+        ctx,
+        r#"select "id", "handle" from "product" where "product"."handle" = $1 OR "product"."handle" LIKE $2"#,
+        &[&slug, &format!("{slug}-%")],
+    )
+    .await?
+    .iter()
+    .filter(|r| Some(r.get::<_, Uuid>(0)) != except)
+    .map(|r| r.get(1))
+    .collect();
+    if !taken.contains(&slug) {
+        return Ok(V::obj().set("handle", slug).build());
+    }
+    let mut n = 2;
+    loop {
+        let c = format!("{slug}-{n}");
+        if !taken.contains(&c) {
+            return Ok(V::obj().set("handle", c).build());
+        }
+        n += 1;
     }
 }
