@@ -184,3 +184,266 @@ pub async fn back_in_stock_settings(ctx: &Ctx<'_>, _i: In) -> R<V> {
     let raw = raw.filter(|v| !v.is_null()).unwrap_or(json!({}));
     Ok(V::J(parse_or(zprog!("back_in_stock_settings"), &raw, &json!({})).map_err(hand_back)?))
 }
+
+const MEDIA_USE_COUNT: &str = include_str!("sql/media_use_count.sql");
+const MEDIA_TYPE_OF: &str = include_str!("sql/media_type_of.sql");
+
+/// core `libraryColumns` (+ extra), aliased to their keys.
+fn media_columns() -> String {
+    format!(
+        r#""media"."id" as "id", "media"."url" as "url", "media"."key" as "key", "media"."alt" as "alt", "media"."name" as "name", "media"."folder_id" as "folderId", "media"."content_type" as "contentType", "media"."size" as "size", "media"."width" as "width", "media"."height" as "height", "media"."variants" as "variants", "media"."thumbhash" as "thumbhash", "media"."status" as "status", "media"."created_at" as "createdAt", {} as "usedBy""#,
+        MEDIA_USE_COUNT.trim()
+    )
+}
+
+fn media_kind() -> String {
+    let t = MEDIA_TYPE_OF.trim();
+    format!("case when {t} ilike 'image/%' then 'image' when {t} ilike 'video/%' then 'video' else 'document' end")
+}
+
+/// core `libraryWhere` (status, search, file type, folder).
+fn library_where(s: &mut super::order_where::Sql, search: Option<String>, file_type: Option<String>, folder: Option<uuid::Uuid>) -> Vec<String> {
+    let mut w = vec![r#""media"."status" in ('processing', 'ready')"#.to_string()];
+    if let Some(q) = search.filter(|q| !q.is_empty()) {
+        let like = format!("%{q}%");
+        let (a, b, c) = (s.p(like.clone()), s.p(like.clone()), s.p(like));
+        w.push(format!(r#"("media"."alt" ilike {a} or "media"."key" ilike {b} or "media"."name" ilike {c})"#));
+    }
+    let t = MEDIA_TYPE_OF.trim();
+    match file_type.as_deref() {
+        Some("document") => w.push(format!("coalesce({t}, '') not ilike 'image/%' and coalesce({t}, '') not ilike 'video/%'")),
+        Some(k) => w.push(format!("{t} ilike {}", s.p(format!("{k}/%")))),
+        None => {}
+    }
+    if let Some(f) = folder {
+        w.push(format!(r#""media"."folder_id" = {}"#, s.p(f)));
+    }
+    w
+}
+
+/// `media.list` (`listMedia`).
+pub async fn media_list(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let page = i.opt_int("page", 1, 9_007_199_254_740_991)?.unwrap_or(1);
+    let per = i.opt_int("perPage", 1, 100)?.unwrap_or(40);
+    let search = i.opt_str("search", 0, 200)?;
+    let sort = i.opt_enum("sort", &["newest", "oldest", "name", "nameDesc", "size", "smallest"])?;
+    let file_type = i.opt_enum("fileType", &["image", "video", "document"])?;
+    let size = i.opt_enum("size", &["small", "medium", "large"])?;
+    let used = i.opt_enum("used", &["used", "unused"])?;
+    let alt = i.opt_enum("alt", &["with", "without"])?;
+    let folder = i.opt_uuid("folderId")?.map(|f| id(&f)).transpose()?;
+    let mut s = super::order_where::Sql::default();
+    let mut w = library_where(&mut s, search, file_type, folder);
+    let (lo, hi): (Option<i32>, Option<i32>) = match size.as_deref() {
+        Some("small") => (Some(0), Some(200_000)),
+        Some("medium") => (Some(200_000), Some(2_000_000)),
+        Some("large") => (Some(2_000_000), None),
+        _ => (None, None),
+    };
+    if let Some(x) = lo {
+        w.push(format!(r#""media"."size" >= {}"#, s.p(x)));
+    }
+    if let Some(x) = hi {
+        w.push(format!(r#""media"."size" < {}"#, s.p(x)));
+    }
+    let uses = MEDIA_USE_COUNT.trim();
+    match used.as_deref() {
+        Some("used") => w.push(format!("{uses} > 0")),
+        Some("unused") => w.push(format!("{uses} = 0")),
+        _ => {}
+    }
+    match alt.as_deref() {
+        Some("with") => w.push(r#"coalesce(trim("media"."alt"), '') <> ''"#.into()),
+        Some("without") => w.push(r#"coalesce(trim("media"."alt"), '') = ''"#.into()),
+        _ => {}
+    }
+    let order = match sort.as_deref() {
+        Some("oldest") => r#""media"."created_at" asc, "media"."id" asc"#,
+        Some("name") => r#"coalesce("media"."name", "media"."key") asc, "media"."id" asc"#,
+        Some("nameDesc") => r#"coalesce("media"."name", "media"."key") desc, "media"."id" desc"#,
+        Some("size") => r#""media"."size" desc, "media"."id" desc"#,
+        Some("smallest") => r#""media"."size" asc, "media"."id" asc"#,
+        _ => r#""media"."created_at" desc, "media"."id" desc"#,
+    };
+    let wh = w.join(" and ");
+    let n = s.refs().len();
+    let lim = s.p(per);
+    let off = s.p((page - 1).saturating_mul(per));
+    let refs = s.refs();
+    // rust-api-ok: the count shares the filter's placeholders (the first n)
+    let total = query_c(ctx, &format!(r#"select count(*)::int from "media" where {wh}"#), &refs[..n]).await?.first().map(|r| r.get::<_, i32>(0) as i64).unwrap_or(0);
+    // rust-api-ok: generated columns + fixed fragments; one page (perPage <= 100)
+    let rows = query_c(ctx, &format!(r#"select {} from "media" where {wh} order by {order} limit {lim} offset {off}"#, media_columns()), &refs).await?;
+    Ok(kit::page(rows.iter().map(kit::obj).collect(), total))
+}
+
+/// `media.get` (`getMedia`): the file with `missing` when storage lost it.
+pub async fn media_get(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let m = id(&i.uuid("id")?)?;
+    // rust-api-ok: generated columns; one row by id
+    let row = query_opt_c(ctx, &format!(r#"select {}, "media"."process_error" = 'File missing from storage' and "media"."process_error" is not null as "missing" from "media" where "media"."id" = $1"#, media_columns()), &[&m]).await?;
+    let Some(r) = row else { return Err(kit::not_found("This file was not found")) };
+    let V::O(mut f) = kit::obj(&r) else { return Err(kit::not_found("This file was not found")) };
+    if let Some(x) = f.iter_mut().find(|(k, _)| k == "missing") {
+        if matches!(x.1, V::Null) {
+            x.1 = V::Bool(false);
+        }
+    }
+    Ok(V::O(f))
+}
+
+/// `media.neighbours` (`mediaNeighbours`): the files before and after one, under the same filters.
+pub async fn media_neighbours(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let m = id(&i.uuid("id")?)?;
+    let search = i.opt_str("search", 0, 200)?;
+    let file_type = i.opt_enum("fileType", &["image", "video", "document"])?;
+    let mut s = super::order_where::Sql::default();
+    let w = library_where(&mut s, search, file_type, None);
+    let me = s.p(m);
+    let wh = w.join(" and ");
+    let refs = s.refs();
+    let this = format!("(select m.created_at, m.id from media m where m.id = {me}::uuid)");
+    // rust-api-ok: fixed fragments with placeholders; one row
+    let prev = query_c(ctx, &format!(r#"select "id" from "media" where {wh} and (media.created_at, media.id) > {this} order by "media"."created_at" asc, "media"."id" asc limit 1"#), &refs).await?;
+    // rust-api-ok: fixed fragments with placeholders; one row
+    let next = query_c(ctx, &format!(r#"select "id" from "media" where {wh} and (media.created_at, media.id) < {this} order by "media"."created_at" desc, "media"."id" desc limit 1"#), &refs).await?;
+    let idv = |rows: &Vec<tokio_postgres::Row>| rows.first().map(|r| super::cell(r, 0)).unwrap_or(V::Null);
+    Ok(V::obj().set("previous", idv(&prev)).set("next", idv(&next)).build())
+}
+
+/// `media.usage` (`mediaUsage`): files and bytes per kind, and the four largest files.
+pub async fn media_usage(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let kind = media_kind();
+    // rust-api-ok: grouped by kind (three rows at most)
+    let by = query_c(ctx, &format!(r#"select {kind}, count(*)::int, coalesce(sum("size"), 0)::bigint from "media" where "media"."status" in ('processing', 'ready') group by {kind}"#), &[]).await?;
+    let sum = |k: &str| {
+        let r = by.iter().find(|r| r.get::<_, String>(0) == k);
+        let files = r.map(|r| r.get::<_, i32>(1) as i64).unwrap_or(0);
+        let bytes = r.map(|r| r.get::<_, i64>(2)).unwrap_or(0);
+        (files, bytes)
+    };
+    let (img, vid, doc) = (sum("image"), sum("video"), sum("document"));
+    // rust-api-ok: the four largest files
+    let big = query_c(
+        ctx,
+        // rust-api-ok: fixed fragments (core SQL text); bounded rows
+        &format!(r#"select "id" as "id", "key" as "key", "content_type" as "contentType", "size" as "size", "created_at" as "createdAt", {kind} as "kind", {} as "usedBy" from "media" where ("media"."status" in ('processing', 'ready') and "media"."size" is not null) order by "media"."size" desc, "media"."id" desc limit 4"#, MEDIA_USE_COUNT.trim()),
+        &[],
+    )
+    .await?;
+    let part = |(f, b): (i64, i64)| V::obj().set("files", f).set("bytes", b).build();
+    Ok(V::obj()
+        .set("files", img.0 + vid.0 + doc.0)
+        .set("totalBytes", img.1 + vid.1 + doc.1)
+        .set("image", part(img))
+        .set("video", part(vid))
+        .set("document", part(doc))
+        .set("largest", V::A(big.iter().map(kit::obj).collect()))
+        .build())
+}
+
+/// `media.backgroundWork`: images still optimising, a time estimate, and a running import.
+pub async fn media_background(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let since = chrono::Utc::now() - chrono::Duration::minutes(10);
+    let row = query_c(
+        ctx,
+        r#"select count(*) filter (where "media"."status" = 'processing')::int, count(*) filter (where ("media"."status" in ('ready', 'failed') and "media"."processed_at" > $1))::int from "media""#,
+        &[&since],
+    )
+    .await?;
+    let waiting = row.first().map(|r| r.get::<_, i32>(0) as i64).unwrap_or(0);
+    let recent = row.first().map(|r| r.get::<_, i32>(1) as i64).unwrap_or(0);
+    let importing = query_opt_c(ctx, r#"select "id" from "shopify_import_run" where ("shopify_import_run"."status" = 'running' and "shopify_import_run"."dry_run" = false) limit 1"#, &[]).await?.is_some();
+    let per_minute = recent as f64 / 10.0;
+    let minutes = if waiting == 0 {
+        V::Null
+    } else {
+        let m = if per_minute > 0.0 { waiting as f64 / per_minute } else { (waiting as f64 * 6.0) / 60.0 };
+        V::I((m.ceil() as i64).max(1))
+    };
+    Ok(V::obj().set("busy", importing || waiting > 50).set("images", waiting).set("importing", importing).set("minutesLeft", minutes).build())
+}
+
+const NOT_TEST_ORDER: &str = include_str!("sql/not_test_order.sql");
+const COUNTS_AS_ORDER: &str = include_str!("sql/counts_as_order.sql");
+/// core `newMoney(order.totalPaise)`.
+const NEW_MONEY_TOTAL: &str = r#"(case when "order"."carried_over_paise" is null then "order"."total_paise" else coalesce("order"."total_paise" - round("order"."total_paise"::numeric * "order"."carried_over_paise" / nullif("order"."total_paise", 0))::int, 0) end)"#;
+
+/// `shortLinkStats`: clicks, counted orders and their new money per link id.
+async fn short_link_stats(ctx: &Ctx<'_>, ids: &[uuid::Uuid]) -> R<Vec<(String, i64, i64, i64)>> {
+    let texts: Vec<String> = ids.iter().map(|u| u.to_string()).collect();
+    // rust-api-ok: one row per link of the page
+    let clicks = query_c(ctx, r#"select "link_id"::text, coalesce(sum("clicks"), 0)::int8 from "short_link_click_day" where "short_link_click_day"."link_id" = any($1) group by "short_link_click_day"."link_id""#, &[&ids]).await?;
+    // rust-api-ok: fixed fragments (core SQL); one row per link of the page
+    let orders = query_c(
+        ctx,
+        &format!(
+            // rust-api-ok: fixed fragments (core SQL text); bounded rows
+            r#"select "order"."attribution"->>'linkId', count(*)::int8, coalesce(sum({NEW_MONEY_TOTAL}), 0)::int8 from "order" where ("order"."status" <> 'draft' and "order"."status" <> 'cancelled' and {} and {}) and "order"."attribution"->>'linkId' = any($1) group by "order"."attribution"->>'linkId'"#,
+            NOT_TEST_ORDER.trim(),
+            COUNTS_AS_ORDER.trim()
+        ),
+        &[&texts],
+    )
+    .await?;
+    Ok(texts
+        .iter()
+        .map(|t| {
+            let c = clicks.iter().find(|r| r.get::<_, String>(0) == *t).map(|r| r.get::<_, i64>(1)).unwrap_or(0);
+            let o = orders.iter().find(|r| r.get::<_, Option<String>>(0).as_deref() == Some(t.as_str()));
+            (t.clone(), c, o.map(|r| r.get::<_, i64>(1)).unwrap_or(0), o.map(|r| r.get::<_, i64>(2)).unwrap_or(0))
+        })
+        .collect())
+}
+
+/// `shortLinks.list` (`listShortLinks`).
+pub async fn short_links(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let page = i.opt_int("page", 1, 9_007_199_254_740_991)?.unwrap_or(1);
+    let per = i.opt_int("perPage", 1, 100)?.unwrap_or(25);
+    let search = i.opt_str("search", 0, 200)?.filter(|q| !q.is_empty());
+    let mut s = super::order_where::Sql::default();
+    let wh = match search {
+        Some(q) => {
+            let like = format!("%{q}%");
+            let (a, b, c) = (s.p(like.clone()), s.p(like.clone()), s.p(like));
+            format!(r#" where ("short_link"."name" ilike {a} or "short_link"."slug" ilike {b} or "short_link"."utm_campaign" ilike {c})"#)
+        }
+        None => String::new(),
+    };
+    let n = s.refs().len();
+    let lim = s.p(per);
+    let off = s.p((page - 1).saturating_mul(per));
+    let refs = s.refs();
+    let t = &super::tables::SHORT_LINK;
+    // rust-api-ok: generated columns + fixed fragments; one page (perPage <= 100)
+    let rows = query_c(ctx, &format!(r#"{}{wh} order by "short_link"."created_at" desc limit {lim} offset {off}"#, t.select()), &refs).await?;
+    // rust-api-ok: the count shares the filter's placeholders (the first n)
+    let total = query_c(ctx, &format!(r#"select count(*)::int8 from "short_link"{wh}"#), &refs[..n]).await?.first().map(|r| r.get::<_, i64>(0)).unwrap_or(0);
+    let ids: Vec<uuid::Uuid> = rows.iter().map(|r| r.get::<_, uuid::Uuid>(0)).collect();
+    let stats = short_link_stats(ctx, &ids).await?;
+    let items = rows
+        .iter()
+        .zip(stats)
+        .map(|(r, (_, c, o, m))| {
+            let mut f = t.fields(r);
+            super::put(&mut f, "clicks", c);
+            super::put(&mut f, "orders", o);
+            super::put(&mut f, "revenuePaise", m);
+            V::O(f)
+        })
+        .collect();
+    Ok(kit::page(items, total))
+}
+
+/// `shortLinks.totals` (`shortLinkTotals`): every link's figures added up.
+pub async fn short_link_totals(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    // rust-api-ok: the store's links (marketing-sized), as shortLinkTotals reads them
+    let ids: Vec<uuid::Uuid> = query_c(ctx, r#"select "id" from "short_link""#, &[]).await?.iter().map(|r| r.get(0)).collect();
+    let stats = short_link_stats(ctx, &ids).await?;
+    let (c, o, m) = stats.iter().fold((0, 0, 0), |(a, b, d), (_, c, o, m)| (a + c, b + o, d + m));
+    Ok(V::obj().set("links", ids.len() as i64).set("clicks", c).set("orders", o).set("revenuePaise", m).build())
+}

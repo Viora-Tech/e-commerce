@@ -72,6 +72,13 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("codRto.settings.get", read("settings.read")),
     ("quantityBreaks.settings", read("discounts.read")),
     ("backInStock.settings.get", read("settings.read")),
+    ("media.list", read("content.read")),
+    ("media.get", read("content.read")),
+    ("media.neighbours", read("content.read")),
+    ("media.usage", read("content.read")),
+    ("media.backgroundWork", read("content.read")),
+    ("shortLinks.list", read("marketing.read")),
+    ("shortLinks.totals", read("marketing.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -136,6 +143,13 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "codRto.settings.get" => b3::cod_rto_settings(ctx, i).await,
         "quantityBreaks.settings" => b3::quantity_breaks_settings(ctx, i).await,
         "backInStock.settings.get" => b3::back_in_stock_settings(ctx, i).await,
+        "media.list" => b3::media_list(ctx, i).await,
+        "media.get" => b3::media_get(ctx, i).await,
+        "media.neighbours" => b3::media_neighbours(ctx, i).await,
+        "media.usage" => b3::media_usage(ctx, i).await,
+        "media.backgroundWork" => b3::media_background(ctx, i).await,
+        "shortLinks.list" => b3::short_links(ctx, i).await,
+        "shortLinks.totals" => b3::short_link_totals(ctx, i).await,
         _ => return None,
     })
 }

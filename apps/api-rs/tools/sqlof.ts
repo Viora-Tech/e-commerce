@@ -1,31 +1,39 @@
 /**
- * Prints the SQL statements a TS service sends (as Drizzle renders them), by running it against
- * the local parity copy in a rolled-back store transaction. For writing Rust copies.
- *   cd packages/api && bun ../../apps/api-rs/tools/sqlof.ts homeFacts
+ * Writes a Drizzle `sql` fragment that TS code builds (e.g. core's `mediaUseCount`) as plain SQL to
+ * `src/procs/sql/<name>.sql`, for `include_str!`, so Rust runs the very text TS runs.
+ *
+ *   cd packages/api && bun ../../apps/api-rs/tools/sqlof.ts <module> <export> <name>
+ *   e.g. bun ../../apps/api-rs/tools/sqlof.ts ../core/src/media/references.ts mediaUseCount media_use_count
+ *
+ * Constant bind parameters are written in as literals; anything else refuses.
  */
-import { createDb } from '../../../packages/db/src/client'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 
-const URL = process.env.PARITY_DB ?? 'postgres://app:app@localhost:5432/commerce_apirs'
-const name = process.argv[2]
-const seen: string[] = []
-const db = createDb(URL, { onStatement: (q) => seen.push(q) })
-const { sql } = await import(Bun.resolveSync('drizzle-orm', import.meta.dir + '/../../../packages/api'))
-const owner = createDb(process.env.PARITY_OWNER_DB ?? 'postgres://postgres:postgres@localhost:5432/commerce_apirs')
-const [st] = await owner.execute(sql`select id from store where slug = 'waimers'`)
-await owner.$client.end()
-const storeId = (st as { id: string }).id
-const run: Record<string, (tx: never) => Promise<unknown>> = {
-  homeFacts: async (tx) => (await import('../../../packages/api/src/services/home-facts.service')).homeFacts(tx),
+const [modName, exportName, outName] = process.argv.slice(2)
+if (!modName || !exportName || !outName) throw new Error('usage: sqlof.ts <module> <export> <name>')
+const API_DIR = join(import.meta.dir, '../../../packages/api/')
+await import('../../../packages/api/src/routers/_app')
+const mod = (await import(Bun.resolveSync(modName, API_DIR))) as Record<string, unknown>
+const { PgDialect } = (await import(Bun.resolveSync('drizzle-orm/pg-core', API_DIR))) as { PgDialect: new () => { sqlToQuery: (s: unknown) => { sql: string; params: unknown[] } } }
+// `=<js>`: an expression over `mod` that returns the SQL text, for a fragment the module builds
+// but does not export (keep it a copy of the TS template, with the module's own constants).
+const q = exportName.startsWith('=')
+  ? { sql: String(new Function('mod', `return (${exportName.slice(1)})`)(mod)), params: [] as unknown[] }
+  : (() => {
+      const fragment = mod[exportName]
+      if (!fragment) throw new Error(`${exportName} not exported by ${modName}`)
+      return new PgDialect().sqlToQuery(fragment)
+    })()
+// Constants the code bakes in ('cancelled', false, 3) become SQL literals; anything else refuses.
+const literal = (v: unknown): string => {
+  if (typeof v === 'string') return `'${v.replace(/'/g, "''")}'`
+  if (typeof v === 'boolean') return v ? 'true' : 'false'
+  if (typeof v === 'number' && Number.isFinite(v)) return String(v)
+  throw new Error(`${exportName} has a bind parameter that is not a constant: ${JSON.stringify(v)}`)
 }
-const fn = run[name ?? '']
-if (!fn) throw new Error(`unknown: ${name}; one of ${Object.keys(run).join(', ')}`)
-await db
-  .transaction(async (tx) => {
-    await tx.execute(sql`select set_config('app.store_id', ${storeId}, true)`)
-    seen.length = 0
-    await fn(tx as never)
-    throw new Error('rollback')
-  })
-  .catch(() => undefined)
-for (const q of seen) if (!/^(begin|commit|rollback)/i.test(q)) console.log(`${q}\n`)
-await db.$client.end()
+for (let n = q.params.length; n >= 1; n--) q.sql = q.sql.replaceAll(`$${n}`, literal(q.params[n - 1]))
+const dir = join(import.meta.dir, '../src/procs/sql')
+mkdirSync(dir, { recursive: true })
+writeFileSync(join(dir, `${outName}.sql`), `${q.sql}\n`)
+console.log(`wrote src/procs/sql/${outName}.sql (${q.sql.length} chars)`)

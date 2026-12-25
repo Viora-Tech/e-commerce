@@ -3069,6 +3069,25 @@ extraSections.sweep = async (who, storeId, people) => {
       await setBox(['box-a', 'box-b', 'gone-box'][k] ?? null)
       cleanup.push(() => setBox(v.box_preset_id))
     }
+    // A short link with clicks and one attributed order; sizes and alt text on a few files.
+    const [sl] = await owner`insert into short_link (id, store_id, slug, name, destination, utm_campaign) values (gen_random_uuid(), ${storeId}, 'parity-sale', 'Parity sale', '/collections/all', 'parity') returning id`
+    cleanup.push(() => owner`delete from short_link where id = ${sl?.id}`)
+    cleanup.push(() => owner`delete from short_link_click_day where link_id = ${sl?.id}`)
+    await owner`insert into short_link_click_day (id, store_id, link_id, day, clicks) values (gen_random_uuid(), ${storeId}, ${sl?.id}, '2026-12-20', 7), (gen_random_uuid(), ${storeId}, ${sl?.id}, '2026-12-21', 5)`
+    const [ao] = await owner`select id, attribution from "order" where status <> 'draft' and status <> 'cancelled' and not is_test order by id limit 1`
+    const setAttr = (v: unknown) => owner.begin(async (t) => {
+      await t`set local session_replication_role = replica`
+      await t`update "order" set attribution = ${v === null || v === undefined ? null : t.json(v as never)} where id = ${ao?.id}`
+    })
+    if (ao) {
+      await setAttr({ ...((ao.attribution as object | null) ?? {}), linkId: sl?.id })
+      cleanup.push(() => setAttr(ao.attribution))
+    }
+    const files = await owner`select id, size, alt from media order by id limit 3`
+    for (const [k, f] of files.entries()) {
+      await owner`update media set size = ${[150_000, 900_000, 3_000_000][k] ?? null}, alt = ${k === 0 ? 'Parity alt' : f.alt} where id = ${f.id}`
+      cleanup.push(() => owner`update media set size = ${f.size}, alt = ${f.alt} where id = ${f.id}`)
+    }
     const [ar] = await owner`insert into article (id, store_id, blog_id, title, handle, tags, author) values (gen_random_uuid(), ${storeId}, ${bl?.id}, 'Parity post', 'parity-post', ${['parity', 'news']}, 'Parity Writer') returning id`
     cleanup.push(() => owner`delete from article where id = ${ar?.id}`)
   }
