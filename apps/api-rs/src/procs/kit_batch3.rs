@@ -1780,3 +1780,215 @@ pub async fn purchase_documents_list(ctx: &Ctx<'_>, i: In) -> R<V> {
     tie_or(&rows, "documents")?;
     Ok(V::A(rows.iter().map(|r| strip_last(kit::obj(r))).collect()))
 }
+
+/// `storeCredit.get` (`storeCreditOf`): the spendable balance and the newest ledger lines. A
+/// customer who ever had a credit with an expiry date hands back (TS works out which lots
+/// expired, `openLots`); for everyone else nothing is due and no line has an expiry day.
+pub async fn store_credit_get(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let cid = uuid::Uuid::parse_str(&i.uuid("customerId")?).map_err(|_| super::bad_input("customerId"))?;
+    let limit = i.opt_int("limit", 1, 200)?.unwrap_or(50);
+    let expiring = query_c(ctx, r#"select 1 from "store_credit_entry" where ("store_credit_entry"."customer_id" = $1 and "store_credit_entry"."expires_at" is not null) limit 1"#, &[&cid]).await?;
+    if !expiring.is_empty() {
+        return Err(Out::Fallback("store credit with an expiry date (TS works out the lots)".into()));
+    }
+    let balance: i64 = query_c(ctx, r#"select "balance_paise"::int8 from "store_credit_account" where "store_credit_account"."customer_id" = $1"#, &[&cid]).await?.first().map(|r| r.get::<_, i64>(0).max(0)).unwrap_or(0);
+    // rust-api-ok: one customer's newest lines (limit <= 200)
+    let rows = query_c(ctx, r#"select "id" as "id", "amount_paise" as "amountPaise", "balance_after_paise" as "balanceAfterPaise", "kind"::text as "kind", "reason" as "reason", "staff_email" as "staffEmail", "order_id" as "orderId", "created_at" as "createdAt" from "store_credit_entry" where "store_credit_entry"."customer_id" = $1 order by "store_credit_entry"."created_at" desc, "store_credit_entry"."id" desc limit $2"#, &[&cid, &limit]).await?;
+    let entries = rows
+        .iter()
+        .map(|r| {
+            let mut v = kit::obj(r);
+            if let V::O(f) = &mut v {
+                f.push(("expiresOn".into(), V::Null));
+            }
+            v
+        })
+        .collect();
+    Ok(V::obj().set("balancePaise", balance).set("entries", V::A(entries)).build())
+}
+
+/// `monthlyExpenses.list`: every live expense version, today (India), what this month carries
+/// so far (`expensesForMonth`), and whether amounts are typed before GST (`feeGstClaimable`).
+pub async fn monthly_expenses_list(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    // rust-api-ok: the store's running costs (a few dozen versions at most)
+    let rows = query_c(ctx, r#"select "id"::text, "series_id"::text, "name", "category"::text, "amount_paise"::int8, left("starts_on"::text, 7), left("ends_on"::text, 7) from "monthly_expense" where "monthly_expense"."archived_at" is null order by "monthly_expense"."name" asc, "monthly_expense"."starts_on" asc"#, &[]).await?;
+    let today: String = query_c(ctx, r#"select to_char(now() at time zone 'Asia/Kolkata', 'YYYY-MM-DD')"#, &[]).await?.first().map(|r| r.get(0)).unwrap_or_default();
+    let month = today[..7].to_string();
+    let day: u32 = today[8..10].parse().unwrap_or(1);
+    let (y, m): (i32, u32) = (today[..4].parse().unwrap_or(1970), today[5..7].parse().unwrap_or(1));
+    let first_next = if m == 12 { chrono::NaiveDate::from_ymd_opt(y + 1, 1, 1) } else { chrono::NaiveDate::from_ymd_opt(y, m + 1, 1) };
+    let total = first_next.and_then(|d| d.pred_opt()).map(|d| chrono::Datelike::day(&d)).unwrap_or(30);
+    let mut full: i64 = 0;
+    let mut expenses = Vec::new();
+    for r in &rows {
+        let amount: i64 = r.get(4);
+        let starts: String = r.get(5);
+        let ends: Option<String> = r.get(6);
+        if starts.as_str() <= month.as_str() && ends.as_deref().is_none_or(|e| month.as_str() <= e) {
+            full += amount.max(0);
+        }
+        expenses.push(
+            V::obj()
+                .set("id", r.get::<_, String>(0))
+                .set("seriesId", r.get::<_, String>(1))
+                .set("name", r.get::<_, String>(2))
+                .set("category", super::cell(r, 3))
+                .set("amountPaise", amount)
+                .set("startsOn", starts)
+                .set("endsOn", ends.map(V::S).unwrap_or(V::Null))
+                .build(),
+        );
+    }
+    if full > 9_007_199_254_740_991 / 31 {
+        return Err(Out::Fallback("expense total past exact JS maths".into()));
+    }
+    let counted = day.min(total);
+    let counted_paise = if counted >= total { full } else { ((full * counted as i64) as f64 / total as f64 + 0.5).floor() as i64 };
+    // rust-api-ok: the store's live GST registrations (one or two)
+    let regs = query_c(ctx, r#"select "registration_type"::text from "gst_registration" where ("gst_registration"."store_id" = $1 and "gst_registration"."cancelled_at" is null)"#, &[&ctx.scope.member.store_id]).await?;
+    let claimable = if !regs.is_empty() {
+        regs.iter().any(|r| r.get::<_, Option<String>>(0).as_deref() == Some("regular"))
+    } else {
+        query_c(ctx, r#"select "gstin" from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id]).await?.first().and_then(|r| r.get::<_, Option<String>>(0)).is_some_and(|g| !g.is_empty())
+    };
+    Ok(V::obj()
+        .set("expenses", V::A(expenses))
+        .set("today", today.clone())
+        .set(
+            "thisMonth",
+            V::obj()
+                .set("month", month)
+                .set("fullPaise", full)
+                .set("countedPaise", counted_paise)
+                .set("daysCounted", counted as i64)
+                .set("daysInMonth", total as i64)
+                .set("inProgress", true)
+                .build(),
+        )
+        .set("gstClaimable", claimable)
+        .build())
+}
+
+/// `gstInvoices.snapshot`: the printed document's saved snapshot through `DocumentSnapshotSchema`
+/// (a snapshot that schema refuses makes TS fail; that hands back).
+pub async fn gst_invoice_snapshot(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let id = uuid::Uuid::parse_str(&i.uuid("id")?).map_err(|_| super::bad_input("id"))?;
+    let row = query_opt_c(ctx, r#"select "snapshot" from "invoice" where "invoice"."id" = $1"#, &[&id]).await?;
+    let Some(row) = row else { return Err(kit::not_found("Document not found")) };
+    let raw: Value = row.get::<_, Option<Value>>(0).unwrap_or(Value::Null);
+    match super::zparse::safe_parse(zprog!("document_snapshot"), &raw) {
+        Ok(Some(v)) => Ok(V::J(v)),
+        Ok(None) => Err(Out::Fallback("snapshot the schema refuses (TS fails)".into())),
+        Err(why) => Err(hand_back(why)),
+    }
+}
+
+/// `gstInvoices.get`: one document with its status, its snapshot, and the order's email.
+pub async fn gst_invoice_get(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let id = uuid::Uuid::parse_str(&i.uuid("id")?).map_err(|_| super::bad_input("id"))?;
+    if !app_state(ctx, "gst-invoices").await?.0 {
+        return Err(Out::Err(crate::rpc::RpcError::new("PRECONDITION_FAILED", 412, "Install the GST invoices app first")));
+    }
+    let row = query_opt_c(ctx, r#"select "invoice"."id" as "id", "invoice"."order_id" as "orderId", "invoice"."kind" as "kind", "invoice"."status" as "status", "invoice"."number" as "number", "invoice"."series_id" as "seriesId", "invoice"."invoice_date" as "invoiceDate", "invoice"."reported_period" as "reportedPeriod", "invoice"."cancel_reason" as "cancelReason", "invoice"."pdf_status" as "pdfStatus", "invoice"."source" as "source", "invoice"."snapshot", (select "order"."email" from "order" where "order"."id" = "invoice"."order_id") from "invoice" where "invoice"."id" = $1"#, &[&id]).await?;
+    let Some(row) = row else { return Err(kit::not_found("Document not found")) };
+    let raw: Value = row.get::<_, Option<Value>>(11).unwrap_or(Value::Null);
+    let snapshot = match super::zparse::safe_parse(zprog!("document_snapshot"), &raw) {
+        Ok(Some(v)) => v,
+        Ok(None) => return Err(Out::Fallback("snapshot the schema refuses (TS fails)".into())),
+        Err(why) => return Err(hand_back(why)),
+    };
+    let email = row.get::<_, Option<String>>(12).map(|e| super::input::js_trim(&e).to_string()).filter(|e| !e.is_empty());
+    let mut f: Vec<(String, V)> = (0..11).map(|c| (row.columns()[c].name().to_string(), super::cell(&row, c))).collect();
+    f.push(("snapshot".into(), V::J(snapshot)));
+    f.push(("buyerEmail".into(), email.map(V::S).unwrap_or(V::Null)));
+    Ok(V::O(f))
+}
+
+/// `FileRef`: `themeId` (uuid) and `path` (1–300, no trim); a theme that is gone is NOT_FOUND
+/// (`themeKind`); an imported theme (a `theme_import` row) edits its own files.
+async fn code_file_ref(ctx: &Ctx<'_>, i: &In) -> R<(uuid::Uuid, String, bool)> {
+    i.object(false)?;
+    let tid = i.uuid("themeId")?;
+    let path = i.opt_raw_str("path", 300)?.filter(|p| !p.is_empty()).ok_or_else(|| super::bad_input("path"))?;
+    let id = uuid::Uuid::parse_str(&tid).map_err(|_| super::bad_input("themeId"))?;
+    let row = query_opt_c(ctx, r#"select exists (select 1 from "theme_import" where "theme_import"."theme_id" = "theme"."id") from "theme" where "theme"."id" = $1"#, &[&id]).await?;
+    let Some(row) = row else {
+        return Err(Out::Err(crate::rpc::RpcError::new("NOT_FOUND", 404, format!("No theme {tid}"))));
+    };
+    Ok((id, path, row.get(0)))
+}
+
+/// `themes.code.versions` (`listCodeFileVersions`): an imported theme file's saved versions,
+/// newest first. A native theme's template versions hand back.
+pub async fn theme_code_versions(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let (id, path, imported) = code_file_ref(ctx, &i).await?;
+    if !imported {
+        // No native theme in the parity copy to prove the template branch against.
+        return Err(Out::Fallback("native theme versions (not proven here yet)".into()));
+    }
+    // rust-api-ok: one file's versions
+    let rows = query_c(ctx, r#"select "id" as "id", "reason" as "reason", "created_by" as "createdBy", "created_at" as "createdAt", "created_at"::text from "theme_file_version" where ("theme_file_version"."theme_id" = $1 and "theme_file_version"."path" = $2) order by "theme_file_version"."created_at" desc"#, &[&id, &path]).await?;
+    tie_or(&rows, "versions")?;
+    Ok(V::A(
+        rows.iter()
+            .map(|r| {
+                let mut v = strip_last(kit::obj(r));
+                if let V::O(f) = &mut v {
+                    // `{ ...r, batchId: null, reason }`: batchId after createdAt, reason stays in place.
+                    f.push(("batchId".into(), V::Null));
+                }
+                v
+            })
+            .collect(),
+    ))
+}
+
+/// `themes.code.version` (`readCodeFileVersion`): one saved version's text. A native theme's
+/// version is re-printed JSON in TS (`prettyJson(parseTemplateData(...))`); that hands back.
+pub async fn theme_code_version(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    i.uuid("themeId")?;
+    i.opt_raw_str("path", 300)?.filter(|p| !p.is_empty()).ok_or_else(|| super::bad_input("path"))?;
+    let vid = uuid::Uuid::parse_str(&i.uuid("versionId")?).map_err(|_| super::bad_input("versionId"))?;
+    let (id, path, imported) = code_file_ref(ctx, &i).await?;
+    if !imported {
+        return Err(Out::Fallback("native template version (TS re-prints the JSON)".into()));
+    }
+    let row = query_opt_c(ctx, r#"select "body" from "theme_file_version" where ("theme_file_version"."id" = $1 and "theme_file_version"."theme_id" = $2 and "theme_file_version"."path" = $3)"#, &[&vid, &id, &path]).await?;
+    let Some(row) = row else {
+        return Err(Out::Err(crate::rpc::RpcError::new("NOT_FOUND", 404, "That version no longer exists")));
+    };
+    Ok(V::obj().set("body", super::cell(&row, 0)).build())
+}
+
+/// `loyalty.overview` (`loyaltyOverview`): points given and taken back in the last 7/30/90
+/// days, customers credited, points on the way, and the newest 25 lines.
+pub async fn loyalty_overview(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let days: i64 = match i.raw().get("days") {
+        None => 30,
+        Some(Value::Number(n)) => match n.as_f64() {
+            Some(x) if x == 7.0 || x == 30.0 || x == 90.0 => x as i64,
+            _ => return Err(super::bad_input("days")),
+        },
+        _ => return Err(super::bad_input("days")),
+    };
+    loyalty_installed(ctx).await?;
+    let since = chrono::Utc::now() - chrono::Duration::days(days);
+    let row = query_c(ctx, r#"select coalesce(sum("loyalty_entry"."points") filter (where "loyalty_entry"."status" = 'credited' and "loyalty_entry"."points" > 0), 0)::int, coalesce(-sum("loyalty_entry"."points") filter (where "loyalty_entry"."status" = 'credited' and "loyalty_entry"."points" < 0), 0)::int, count(distinct "loyalty_entry"."customer_id") filter (where "loyalty_entry"."status" = 'credited')::int from "loyalty_entry" where "loyalty_entry"."created_at" > $1"#, &[&since]).await?;
+    let pending: i32 = query_c(ctx, r#"select coalesce(sum("loyalty_entry"."points"), 0)::int from "loyalty_entry" where "loyalty_entry"."status" = 'pending'"#, &[]).await?.first().map(|r| r.get(0)).unwrap_or(0);
+    let recent = query_c(ctx, r#"select "loyalty_entry"."id" as "id", "loyalty_entry"."customer_id" as "customerId", "customer"."name" as "customerName", "customer"."email" as "customerEmail", "loyalty_entry"."source" as "source", "loyalty_entry"."status" as "status", "loyalty_entry"."points" as "points", "loyalty_entry"."reason" as "reason", "loyalty_entry"."created_at" as "createdAt" from "loyalty_entry" inner join "customer" on "customer"."id" = "loyalty_entry"."customer_id" order by "loyalty_entry"."created_at" desc, "loyalty_entry"."id" desc limit 25"#, &[]).await?;
+    let r = row.first();
+    let n = |c: usize| r.map(|r| r.get::<_, i32>(c) as i64).unwrap_or(0);
+    Ok(V::obj()
+        .set("days", days)
+        .set("earnedPoints", n(0))
+        .set("takenBackPoints", n(1))
+        .set("customers", n(2))
+        .set("pendingPoints", pending as i64)
+        .set("recent", V::A(recent.iter().map(kit::obj).collect()))
+        .build())
+}

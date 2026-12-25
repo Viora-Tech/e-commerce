@@ -126,6 +126,13 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("suppliers.list", read("inventory.read")),
     ("inboundShipments.list", read("inventory.read")),
     ("purchaseDocuments.list", read("inventory.read")),
+    ("storeCredit.get", read("customers.read")),
+    ("monthlyExpenses.list", read("settings.read")),
+    ("gstInvoices.snapshot", read("orders.read")),
+    ("gstInvoices.get", read("orders.read")),
+    ("themes.code.versions", read("online_store.read")),
+    ("themes.code.version", read("online_store.read")),
+    ("loyalty.overview", read("customers.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -238,6 +245,13 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "suppliers.list" => b3::suppliers_list(ctx, i).await,
         "inboundShipments.list" => b3::inbound_shipments_list(ctx, i).await,
         "purchaseDocuments.list" => b3::purchase_documents_list(ctx, i).await,
+        "storeCredit.get" => b3::store_credit_get(ctx, i).await,
+        "monthlyExpenses.list" => b3::monthly_expenses_list(ctx, i).await,
+        "gstInvoices.snapshot" => b3::gst_invoice_snapshot(ctx, i).await,
+        "gstInvoices.get" => b3::gst_invoice_get(ctx, i).await,
+        "themes.code.versions" => b3::theme_code_versions(ctx, i).await,
+        "themes.code.version" => b3::theme_code_version(ctx, i).await,
+        "loyalty.overview" => b3::loyalty_overview(ctx, i).await,
         _ => return None,
     })
 }

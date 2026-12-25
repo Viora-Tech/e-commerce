@@ -3233,6 +3233,29 @@ extraSections.sweep = async (who, storeId, people) => {
       sweepMore.set('transfers.list', [['search T', { search: '#T1' }], ['statuses', { statuses: ['draft'], createdFrom: '2026-01-01T00:00:00Z' }]])
       sweepMore.set('suppliers.list', [['filters', { countries: ['IN'], hasGstin: false, hasOrders: false }]])
     }
+    // Monthly expenses (running, ended, future, archived); store credit, invoices, theme file versions.
+    {
+      const mes = await owner`insert into monthly_expense (id, store_id, series_id, name, category, amount_paise, starts_on, ends_on, archived_at) values (gen_random_uuid(), ${storeId}, gen_random_uuid(), 'Parity rent', 'rent', 2500000, '2026-01-01', null, null), (gen_random_uuid(), ${storeId}, gen_random_uuid(), 'Parity tools', 'software', 99901, '2026-06-01', '2026-12-01', null), (gen_random_uuid(), ${storeId}, gen_random_uuid(), 'Parity ads', 'marketing', 70001, '2027-02-01', null, null), (gen_random_uuid(), ${storeId}, gen_random_uuid(), 'Parity old', 'other', 100, '2025-01-01', '2025-02-01', now()) returning id`
+      cleanup.push(() => owner`delete from monthly_expense where id in ${owner(mes.map((x) => x.id))}`)
+      const [lcu] = await owner`select id from customer order by id limit 1`
+      if (lcu) {
+        const les = await owner`insert into loyalty_entry (id, store_id, customer_id, source, status, points, reason, created_at) values (gen_random_uuid(), ${storeId}, ${lcu.id}, 'order', 'credited', 120, 'Order #1', now() - interval '2 days'), (gen_random_uuid(), ${storeId}, ${lcu.id}, 'reversal', 'credited', -20, 'Refund', now() - interval '1 day'), (gen_random_uuid(), ${storeId}, ${lcu.id}, 'order', 'pending', 55, 'Order #2', now() - interval '3 hours'), (gen_random_uuid(), ${storeId}, ${lcu.id}, 'review', 'credited', 25, 'Review', now() - interval '45 days') returning id`
+        cleanup.push(() => owner`delete from loyalty_entry where id in ${owner(les.map((x) => x.id))}`)
+        sweepMore.set('loyalty.overview', [['7', { days: 7 }], ['90', { days: 90 }], ['8', { days: 8 }], ['30.5', { days: 30.5 }]])
+      }
+      const scs = await owner`select distinct customer_id from store_credit_entry limit 3`
+      seeded.set('storeCredit.get:customerId', scs.map((x) => x.customer_id as string))
+      sweepMore.set('storeCredit.get', scs.length ? [['limit 1', { customerId: scs[0]?.customer_id, limit: 1 }]] : [])
+      const invs = await owner`select id from invoice order by id limit 3`
+      seeded.set('gstInvoices.snapshot:id', invs.map((x) => x.id as string)).set('gstInvoices.get:id', invs.map((x) => x.id as string))
+      const tfvs = await owner`select id, theme_id, path from theme_file_version order by id limit 2`
+      if (tfvs[0]) {
+        const t = tfvs[0]
+        seeded.set('themes.code.versions:themeId', [t.theme_id as string]).set('themes.code.version:themeId', [t.theme_id as string])
+        sweepMore.set('themes.code.versions', [['file', { themeId: t.theme_id, path: t.path }], ['no such file', { themeId: t.theme_id, path: 'layout/none.liquid' }]])
+        sweepMore.set('themes.code.version', [['file', { themeId: t.theme_id, path: t.path, versionId: t.id }], ['wrong path', { themeId: t.theme_id, path: 'layout/none.liquid', versionId: t.id }], ['gone version', { themeId: t.theme_id, path: t.path, versionId: '00000000-0000-4000-8000-000000000000' }], ['bad version, gone theme', { themeId: '00000000-0000-4000-8000-000000000000', path: 'x', versionId: 'nope' }]])
+      }
+    }
     const [ar] = await owner`insert into article (id, store_id, blog_id, title, handle, tags, author) values (gen_random_uuid(), ${storeId}, ${bl?.id}, 'Parity post', 'parity-post', ${['parity', 'news']}, 'Parity Writer') returning id`
     cleanup.push(() => owner`delete from article where id = ${ar?.id}`)
   }
