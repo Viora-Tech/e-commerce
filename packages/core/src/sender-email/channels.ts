@@ -17,6 +17,12 @@ export type StoreChannelDeps = {
   previousSecrets?: string[] | undefined
   /** The platform account; defaults to the one built from env. Tests pass their own. */
   platform?: PlatformEmail | undefined
+  /**
+   * Runs a store query in a fresh store transaction. The store's look and saved email designs
+   * load on the first send; a caller that sends after `tx` has closed (restock alerts) passes
+   * this, or those loads run on a finished transaction and hang (#1910). Without it they use `tx`.
+   */
+  inStore?: (<T>(fn: (tx: StoreTx) => Promise<T>) => Promise<T>) | undefined
 }
 
 /** Tests pass their own channels; only a real development run gets the log fallback. */
@@ -78,11 +84,12 @@ export async function storeNotificationChannels(
   const suppressed = await activeSuppressions(tx)
   // Every email this store sends carries its own logo, colour and contact (loaded on first send),
   // and the store's saved design for that email when it has one (Edit design).
+  const atSend = <T>(fn: (t: StoreTx) => Promise<T>) => (deps.inStore ? deps.inStore(fn) : fn(tx))
   const branded = (list: NotificationChannel[]) =>
     withSuppressionGuard(
       withEmailDesigns(
-        withEmailBrand(list, () => storeEmailBrand(tx, storeId)),
-        (template) => savedTemplateDesign(tx, storeId, template),
+        withEmailBrand(list, () => atSend((t) => storeEmailBrand(t, storeId))),
+        (template) => atSend((t) => savedTemplateDesign(t, storeId, template)),
       ),
       suppressed,
     )
