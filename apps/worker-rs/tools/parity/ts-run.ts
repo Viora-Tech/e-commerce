@@ -430,6 +430,25 @@ const sweeps: Record<string, () => Promise<unknown>> = {
       }) as typeof fetch,
     })
   },
+  // The sender domain poll, as `createSenderEmailPoller` runs it, with the platform account's
+  // SES identities pointed at the fake server (the SDK client's endpoint seam).
+  'sender-email-verify': async () => {
+    const endpoint = process.env.SES_ENDPOINT
+    if (!endpoint?.startsWith('http://127.0.0.1:')) throw new Error('fake SES only')
+    const { pollSenderEmails } = await import('../../../../packages/core/src/sender-email/service.ts')
+    const { loadPlatformEmailEnv } = await import('../../../../packages/config/src/env.ts')
+    const { platformEmailFromEnv } = await import('../../../../packages/core/src/sender-email/platform.ts')
+    const { SesIdentityProvider } = await import('../../../../packages/notifications-ses/src/identity.ts')
+    const { makeSesClient } = await import('../../../../packages/notifications-ses/src/client.ts')
+    const env = loadPlatformEmailEnv(process.env)
+    const creds = { region: env.SES_REGION ?? '', accessKeyId: env.SES_ACCESS_KEY_ID ?? '', secretAccessKey: env.SES_SECRET_ACCESS_KEY ?? '' }
+    const identities = new SesIdentityProvider(
+      { ...creds, configurationSetName: env.SES_CONFIGURATION_SET },
+      makeSesClient({ ...creds, endpoint, maxAttempts: 1 }),
+    )
+    const platform = platformEmailFromEnv(env)
+    return pollSenderEmails(db, { identities, reservedDomains: platform.reservedDomains, log: (m) => console.error(m) })
+  },
   'rollouts-tick': async () => (await import('../../../worker/src/rollouts.ts')).createRolloutsTick(db).run(),
   'retention-prune': async () =>
     (await import('../../../worker/src/retention.ts')).createRetentionPrune(db).run(),

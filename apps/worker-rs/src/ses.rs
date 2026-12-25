@@ -146,15 +146,23 @@ fn sha_hex(data: &[u8]) -> String {
 
 /// SigV4 headers for one POST (host, x-amz-date, x-amz-content-sha256, authorization).
 pub fn sign(cfg: &SesConfig, host: &str, path: &str, body: &[u8], amz_date: &str) -> Vec<(String, String)> {
+    sign_request(&cfg.region, &cfg.access_key_id, &cfg.secret_access_key, "POST", host, path, body, true, amz_date)
+}
+
+/// SigV4 headers for any SES v2 call: `content-type: application/json` is signed only when the
+/// call sends one (GET and DELETE send no body).
+#[allow(clippy::too_many_arguments)]
+pub fn sign_request(region: &str, key: &str, secret: &str, method: &str, host: &str, path: &str, body: &[u8], json_body: bool, amz_date: &str) -> Vec<(String, String)> {
     let date = &amz_date[..8];
     let payload_hash = sha_hex(body);
-    let canonical_headers = format!("content-type:application/json\nhost:{host}\nx-amz-content-sha256:{payload_hash}\nx-amz-date:{amz_date}\n");
-    let signed = "content-type;host;x-amz-content-sha256;x-amz-date";
-    let canonical = format!("POST\n{path}\n\n{canonical_headers}\n{signed}\n{payload_hash}");
-    let scope = format!("{date}/{}/ses/aws4_request", cfg.region);
+    let ct = if json_body { "content-type:application/json\n" } else { "" };
+    let canonical_headers = format!("{ct}host:{host}\nx-amz-content-sha256:{payload_hash}\nx-amz-date:{amz_date}\n");
+    let signed = if json_body { "content-type;host;x-amz-content-sha256;x-amz-date" } else { "host;x-amz-content-sha256;x-amz-date" };
+    let canonical = format!("{method}\n{path}\n\n{canonical_headers}\n{signed}\n{payload_hash}");
+    let scope = format!("{date}/{region}/ses/aws4_request");
     let to_sign = format!("AWS4-HMAC-SHA256\n{amz_date}\n{scope}\n{}", sha_hex(canonical.as_bytes()));
-    let k = hmac(format!("AWS4{}", cfg.secret_access_key).as_bytes(), date);
-    let k = hmac(&k, &cfg.region);
+    let k = hmac(format!("AWS4{secret}").as_bytes(), date);
+    let k = hmac(&k, region);
     let k = hmac(&k, "ses");
     let k = hmac(&k, "aws4_request");
     let signature = hex::encode(hmac(&k, &to_sign));
@@ -162,7 +170,7 @@ pub fn sign(cfg: &SesConfig, host: &str, path: &str, body: &[u8], amz_date: &str
         ("host".into(), host.into()),
         ("x-amz-date".into(), amz_date.into()),
         ("x-amz-content-sha256".into(), payload_hash),
-        ("authorization".into(), format!("AWS4-HMAC-SHA256 Credential={}/{scope}, SignedHeaders={signed}, Signature={signature}", cfg.access_key_id)),
+        ("authorization".into(), format!("AWS4-HMAC-SHA256 Credential={key}/{scope}, SignedHeaders={signed}, Signature={signature}")),
     ]
 }
 

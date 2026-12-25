@@ -77,6 +77,7 @@ S8 = u("store-8")
 S9 = u("store-9")
 S10 = u("store-10")
 S11, S12 = u("store-11"), u("store-12")
+SE = {k: u("store-se-" + k) for k in ("pending", "ok", "mfok", "gone", "boom", "mfrefused", "fresh", "theirs")}
 WF, VER = u("wf"), u("ver")
 
 
@@ -236,6 +237,7 @@ def fixtures():
     sql.append(rollout_fixtures())
     sql.append(notify_extra_fixtures())
     sql.append(app_extras_fixtures())
+    sql.append(sender_fixtures())
     # Fixtures skip foreign keys and triggers (replica role) so each table can be seeded alone.
     return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
 
@@ -577,6 +579,24 @@ CASE_SQL = {
     # The day already kept (a second run or a holiday): nothing changes.
     "fx-rates:again": "insert into exchange_rate (id, base, quote, rate, as_of, source) values ('01940000-0000-7000-8000-000000000001', 'INR', 'USD', 0.01170000, '2026-12-24', 'ecb'), ('01940000-0000-7000-8000-000000000002', 'INR', 'JPY', 1.80000000, '2026-12-23', 'ecb');",
 }
+
+
+def sender_fixtures():
+    """Sender domains for `sender-email-verify` (stores of their own, so order emails elsewhere
+    keep the platform sender): pending (records not found), ok (verified, MAIL FROM set now),
+    mfok (verified with MAIL FROM, kept its verified_at), gone (SES lost it: made again),
+    boom (SES fails: that store is skipped), mfrefused (MAIL FROM refused), fresh (verified and
+    checked an hour ago: not due), theirs (lost, and the name is someone else's in SES)."""
+    sql = [insert("store", [{"id": SE[k], "slug": f"wrs-se-{k}", "name": f"WRS SE {k}"} for k in SE])]
+    rows = []
+    for k in SE:
+        status = "verified" if k in ("ok", "mfok", "mfrefused", "fresh") else "pending"
+        rows.append({"id": u("se-row-" + k), "store_id": SE[k], "email": f"orders@{k}.wrs-sender.test", "domain": f"{k}.wrs-sender.test",
+                     "status": status, "provider": "ses", "dkim_tokens": ["old"], "created_at": ago(5),
+                     "last_checked_at": ago(0, 1) if k == "fresh" else ago(2),
+                     "verified_at": ago(3) if status == "verified" and k != "ok" else None})
+    sql.append(insert("sender_email", rows))
+    return "\n".join(sql)
 
 
 def local_storage_dir():
@@ -1305,6 +1325,13 @@ class Fake:
                     self.end_headers()
                     self.wfile.write(data)
                     return
+                if self.path == "/v2/email/identities":
+                    # Fake CreateEmailIdentity: "theirs" already exists (someone else's), others are made.
+                    domain = json.loads(body)["EmailIdentity"]
+                    if domain.startswith("theirs."):
+                        return fake.reply(self, 400, {"message": "already exists"}, "AlreadyExistsException")
+                    fake.created.add(domain)
+                    return fake.reply(self, 200, {"IdentityType": "DOMAIN", "VerifiedForSendingStatus": False})
                 if self.path.startswith("/graph/"):
                     # Fake Graph API: numbers ending 0000 are refused like Meta does, else a message id.
                     to = json.loads(body).get("to", "")
@@ -1323,9 +1350,36 @@ class Fake:
                 self.send_header("content-length", "0")
                 self.end_headers()
 
+            def do_PUT(self):
+                body = self.rfile.read(int(self.headers.get("content-length") or 0)).decode()
+                headers = {k.lower(): v for k, v in self.headers.items()}
+                fake.seen.append({"method": "PUT", "path": self.path, "type": self.headers.get("content-type"), "body": body, "headers": headers})
+                # Fake PutEmailIdentityMailFromAttributes: refused for "mfrefused".
+                if self.path.startswith("/v2/email/identities/mfrefused."):
+                    return fake.reply(self, 400, {"message": "MAIL FROM refused"}, "BadRequestException")
+                return fake.reply(self, 200, {})
+
             def do_GET(self):
                 headers = {k.lower(): v for k, v in self.headers.items()}
                 fake.seen.append({"method": "GET", "path": self.path, "type": None, "body": "", "headers": headers})
+                if self.path.startswith("/v2/email/identities/"):
+                    # Fake GetEmailIdentity, by the domain's first label.
+                    domain = self.path.split("/")[4]
+                    label = domain.split(".")[0]
+                    tokens = ["tok1" + label, "tok2" + label, "tok3" + label]
+                    ours = [{"Key": "managed-by", "Value": "waimers-commerce"}]
+                    if label == "boom":
+                        return fake.reply(self, 500, {"message": "internal failure"}, "InternalFailure")
+                    if label in ("gone", "theirs") and domain not in fake.created:
+                        return fake.reply(self, 404, {"message": "not found"}, "NotFoundException")
+                    states = {
+                        "pending": {"DkimAttributes": {"Status": "PENDING", "Tokens": tokens}, "VerificationInfo": {"ErrorType": "HOST_NOT_FOUND"}, "Tags": ours},
+                        "ok": {"VerifiedForSendingStatus": True, "DkimAttributes": {"Status": "SUCCESS", "Tokens": tokens, "SigningHostedZone": "dkim.eu.test"}, "Tags": ours},
+                        "mfok": {"VerifiedForSendingStatus": True, "DkimAttributes": {"Status": "SUCCESS", "Tokens": tokens}, "MailFromAttributes": {"MailFromDomain": "bounce." + domain, "MailFromDomainStatus": "SUCCESS"}, "Tags": ours},
+                        "mfrefused": {"VerifiedForSendingStatus": True, "DkimAttributes": {"Status": "SUCCESS", "Tokens": tokens}, "Tags": ours},
+                        "gone": {"DkimAttributes": {"Status": "PENDING", "Tokens": tokens}, "Tags": ours},
+                    }
+                    return fake.reply(self, 200, states.get(label, {"VerificationStatus": "FAILED"}))
                 status, ctype, data = 404, "text/plain", b"not found"
                 if self.path.startswith("/ecb/"):
                     # Fake ECB daily file, by variant: ok, noinr, html, down (503).
@@ -1344,12 +1398,26 @@ class Fake:
             def log_message(self, *a):
                 pass
 
+        self.created = set()
         self.srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
         self.base = f"http://127.0.0.1:{self.srv.server_address[1]}"
         self.url = f"{self.base}/indexnow"
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
 
+    @staticmethod
+    def reply(handler, status, out, error_type=None):
+        data = json.dumps(out).encode()
+        handler.send_response(status)
+        handler.send_header("content-type", "application/json")
+        if error_type:
+            handler.send_header("x-amzn-errortype", error_type)
+        handler.send_header("content-length", str(len(data)))
+        handler.end_headers()
+        handler.wfile.write(data)
+
     def take(self):
+        # Identities made during one side's run are forgotten before the other side runs.
+        self.created = set()
         out, self.seen = self.seen, []
         return out
 
@@ -1386,6 +1454,7 @@ RESTOCK = {
     "restock:r5": (S8, u("bis-v-8")),
 }
 OUTGOING |= set(RESTOCK)
+OUTGOING |= {"sender-email-verify", "fx-rates", "fx-rates:again", "fx-rates:noinr", "fx-rates:html", "fx-rates:down"}
 RESTOCK_TABLES = [
     ("back_in_stock_signup", "select id, status, notified_at, updated_at from back_in_stock_signup order by id"),
     ("back_in_stock_usage", "select store_id, period, channel, sent, updated_at from back_in_stock_usage order by store_id, period, channel"),
@@ -1410,6 +1479,7 @@ TABLES = {
     "outbox-routes": [],
     "queue-limits": [],
     **{c: [("exchange_rate", "select base, quote, rate, as_of, source from exchange_rate order by quote, as_of")] for c in ("fx-rates", "fx-rates:again", "fx-rates:noinr", "fx-rates:html", "fx-rates:down")},
+    "sender-email-verify": [("sender_email", "select store_id, email, domain, status, error, provider, dkim_tokens, dkim_hosted_zone, mail_from_domain, mail_from_status, last_checked_at, verified_at, created_at, updated_at from sender_email order by domain")],
     "outbox-relay": [("outbox_event", "select id, store_id, type, dispatched_at, attempts, last_error from outbox_event order by id")],
     "cart-suggestions": CART_TABLES,
     "cart-suggestions:off": CART_TABLES,

@@ -49,7 +49,7 @@ Riskiest (money, order state, customer messages):
 | 9 | refund-sync | 24 h | low | high | C | TS |
 | 10 | domain-verify | 2 min | low | high | E | TS (keep) |
 | 11 | domain-certificate | 1 min | low | high | E | TS (keep) |
-| 12 | sender-email-verify | 5 min | low | med | E | TS |
+| 12 | sender-email-verify | 5 min | low | med | E | TS. Ported (`src/jobs/sender_email.rs`): same as TS against a fake SES (pending, verified + MAIL FROM set, MAIL FROM kept or refused, identity lost and made again, SES failing, name taken by someone else, not due); 16 SES v2 calls identical, SigV4 checked. Refuses `SENDER_EMAIL_PROVIDER=dev`. |
 | 13 | marketing-tick | 30 s | med | high | B | TS |
 | 14 | automations-tick | 30 s | low | med | A (engine) | TS (not started: needs the workflow engine, growth sweep and run start ported together) |
 | 15 | import-snapshot-cleanup | 1 h | low | low | A/D | TS |
