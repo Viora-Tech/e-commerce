@@ -1,0 +1,595 @@
+//! Kit batch 4 (bulk round, 25 Dec): app settings views, Inbox, documents, AI runs, blog and
+//! social counts. Paths whose TS answer needs logic not ported here (rich-text excerpts, URL
+//! normalising, suggestion clamps) hand back to TS instead of guessing.
+use super::zparse::{parse_fieldwise, parse_or};
+use super::{bad_input, query_c, query_opt_c, In, R};
+use crate::rpc::{Out, RpcError, V};
+use crate::{konst, zprog, Ctx};
+use serde_json::{json, Value};
+
+fn hand_back(why: impl Into<String>) -> Out {
+    Out::Fallback(why.into())
+}
+
+fn precondition(msg: &'static str) -> Out {
+    Out::Err(RpcError::new("PRECONDITION_FAILED", 412, msg))
+}
+
+/// `store.apps` parsed (`parseAppsSettings`), then whether `app` is installed and its raw entry.
+async fn app_entry(ctx: &Ctx<'_>, app: &str) -> R<(bool, Value)> {
+    let row = query_opt_c(ctx, r#"select "apps" from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id]).await?;
+    let raw: Value = row.and_then(|r| r.get::<_, Option<Value>>(0)).unwrap_or(Value::Null);
+    let apps = parse_or(zprog!("apps_settings"), &raw, &json!({})).map_err(hand_back)?;
+    let installed = apps.get("installed").and_then(Value::as_array).is_some_and(|xs| xs.iter().any(|x| x.as_str() == Some(app)));
+    let entry = apps.get("settings").and_then(|s| s.get(app)).cloned().unwrap_or(Value::Null);
+    Ok((installed, entry))
+}
+
+/// `parseX(raw)` for the `safeParse(raw ?? {})`-else-default parsers.
+fn lenient(prog: &Value, raw: &Value) -> R<Value> {
+    let raw = if raw.is_null() { json!({}) } else { raw.clone() };
+    parse_or(prog, &raw, &json!({})).map_err(hand_back)
+}
+
+fn s<'a>(v: &'a Value, k: &str) -> &'a str {
+    v.get(k).and_then(Value::as_str).unwrap_or("")
+}
+
+// ---- Inbox -------------------------------------------------------------------------------
+
+/// `inboxState`: installed (else 412), settings (`parseInboxSettings`, field by field) and zone.
+async fn inbox_state(ctx: &Ctx<'_>) -> R<(Value, String)> {
+    let (installed, raw) = app_entry(ctx, "inbox").await?;
+    if !installed {
+        return Err(precondition("Install the Inbox app first"));
+    }
+    let raw = if raw.is_null() { json!({}) } else { raw };
+    let settings = parse_fieldwise(zprog!("inbox_settings"), &raw, konst!("inbox_default_settings")).map_err(hand_back)?;
+    let tz: Option<String> = query_opt_c(ctx, r#"select "timezone" from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id]).await?.and_then(|r| r.get(0));
+    Ok((settings, tz.unwrap_or_else(|| "Asia/Kolkata".into())))
+}
+
+/// `inbox.settings.get`.
+pub async fn inbox_settings(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let (settings, tz) = inbox_state(ctx).await?;
+    Ok(V::J(json!({ "settings": settings, "timeZone": tz })))
+}
+
+/// `inbox.training.progress`: `trainingProgress(examples)` plus the active product count.
+pub async fn inbox_training_progress(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let (settings, _) = inbox_state(ctx).await?;
+    let examples = settings.pointer("/training/examples").and_then(Value::as_array).cloned().unwrap_or_default();
+    let mut counts = serde_json::Map::new();
+    for c in konst!("inbox_training_categories").as_array().into_iter().flatten() {
+        counts.insert(c.as_str().unwrap_or_default().to_string(), json!(0));
+    }
+    for e in &examples {
+        let Some(c) = e.get("category").and_then(Value::as_str) else { return Err(hand_back("training example without a category")) };
+        let Some(n) = counts.get_mut(c) else { return Err(hand_back("training category not in the list")) };
+        *n = json!(n.as_i64().unwrap_or(0) + 1);
+    }
+    let per = konst!("inbox_training_per_level").as_i64().unwrap_or(10);
+    let total = examples.len() as i64;
+    // rust-api-ok: one count over the store's products
+    let active: i64 = query_c(ctx, r#"select count(*)::int8 from "product" where "product"."status" = 'active'"#, &[]).await?.first().map(|r| r.get(0)).unwrap_or(0);
+    Ok(V::J(json!({ "counts": counts, "total": total, "level": total / per + 1, "intoLevel": total % per, "activeProducts": active })))
+}
+
+// ---- Documents ---------------------------------------------------------------------------
+
+const DOCUMENT_KINDS: [&str; 3] = ["packing_slip", "pick_list", "invoice"];
+
+/// `documents.get` (`getDocumentTemplate`): the merchant's HTML for the kind, else the default.
+pub async fn documents_get(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let kind = i.opt_enum("kind", &DOCUMENT_KINDS)?.ok_or_else(|| bad_input("kind"))?;
+    let row = query_opt_c(ctx, r#"select "html", "updated_at" from "document_template" where "document_template"."kind" = $1 limit 1"#, &[&kind]).await?;
+    let default = konst!("document_templates").get(&kind).cloned().unwrap_or(Value::Null);
+    Ok(match row {
+        None => V::obj().set("kind", kind).set("html", V::J(default)).set("custom", false).set("updatedAt", V::Null).build(),
+        Some(r) => {
+            let html: Option<String> = r.get(0);
+            V::obj()
+                .set("kind", kind)
+                .set("html", html.map(V::S).unwrap_or(V::J(default)))
+                .set("custom", true)
+                .set("updatedAt", super::cell(&r, 1))
+                .build()
+        }
+    })
+}
+
+// ---- Connector apps (Chatwoot, GrowthBook, Umami) ----------------------------------------
+// Their views derive flags from a normalised address; with no address saved every derived
+// flag is off, which is all Rust answers. A saved address hands back to TS.
+
+/// `chatwoot.settings.get` (`chatwootSettingsView`).
+pub async fn chatwoot_settings(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let (installed, raw) = app_entry(ctx, "chatwoot").await?;
+    if !installed {
+        return Err(precondition("Install the Chatwoot app first"));
+    }
+    let st = lenient(zprog!("chatwoot_settings"), &raw)?;
+    if !s(&st, "baseUrl").is_empty() {
+        return Err(hand_back("chatwoot address saved: URL normalising stays on TS"));
+    }
+    Ok(V::J(json!({
+        "baseUrl": "", "accountId": s(&st, "accountId"), "websiteToken": s(&st, "websiteToken"),
+        "hasApiToken": !s(&st, "apiToken").is_empty(), "hasHmacToken": !s(&st, "hmacToken").is_empty(),
+        "consent": st["consent"], "identifyShoppers": st["identifyShoppers"], "syncContacts": st["syncContacts"],
+        "cloud": false, "chat": false, "identifying": false, "api": false, "dashboardUrl": null,
+    })))
+}
+
+/// `growthbook.settings.get` (`growthbookSettingsView`).
+pub async fn growthbook_settings(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let (installed, raw) = app_entry(ctx, "growthbook").await?;
+    if !installed {
+        return Err(precondition("Install the GrowthBook app first"));
+    }
+    let st = lenient(zprog!("growthbook_settings"), &raw)?;
+    if !s(&st, "apiHost").is_empty() || !s(&st, "appUrl").is_empty() {
+        return Err(hand_back("growthbook address saved: URL normalising stays on TS"));
+    }
+    Ok(V::J(json!({
+        "apiHost": "", "clientKey": s(&st, "clientKey"), "decryptionKey": s(&st, "decryptionKey"), "appUrl": "",
+        "hasSecretKey": !s(&st, "secretKey").is_empty(), "cloud": false, "assigning": false, "listing": false, "openUrl": null,
+    })))
+}
+
+/// `umami.settings.get` (`umamiSettingsView`).
+pub async fn umami_settings(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let (installed, raw) = app_entry(ctx, "umami").await?;
+    if !installed {
+        return Err(precondition("Install the Umami app first"));
+    }
+    let st = lenient(zprog!("umami_settings"), &raw)?;
+    if !s(&st, "url").is_empty() {
+        return Err(hand_back("umami address saved: URL normalising stays on TS"));
+    }
+    Ok(V::J(json!({
+        "url": "", "websiteId": s(&st, "websiteId"), "hasApiKey": !s(&st, "apiKey").is_empty(),
+        "waitForConsent": st["waitForConsent"], "cloud": false, "tracking": false, "reporting": false,
+    })))
+}
+
+// ---- AI runs -----------------------------------------------------------------------------
+
+/// `ai.bulkJob` (`getAiJob`): the run and its items. An item with a suggestion hands back
+/// (`clampProductCopy` / keyword parsing stay on TS).
+pub async fn ai_bulk_job(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let id = i.uuid("id")?;
+    let job = query_opt_c(
+        ctx,
+        r#"select "id"::text, "status", "options", "total"::int8, "done"::int8, "failed"::int8, "error", "created_at", "finished_at" from "ai_job" where "ai_job"."id" = $1::text::uuid and "ai_job"."kind" = 'productCopy'"#,
+        &[&id],
+    )
+    .await?;
+    let Some(job) = job else { return Err(Out::Err(RpcError::new("NOT_FOUND", 404, "That AI run was not found."))) };
+    // rust-api-ok: one run's items (BULK_MAX products at most)
+    let rows = query_c(
+        ctx,
+        r#"select i."id"::text, i."product_id"::text, p."title", i."status", i."error", i."suggestion" is not null, p."seo_title", p."seo_description", p."seo_keywords", p."tags" from "ai_job_item" i inner join "product" p on p."id" = i."product_id" where i."job_id" = $1::text::uuid order by i."position" asc"#,
+        &[&id],
+    )
+    .await?;
+    let mut items = Vec::new();
+    for r in &rows {
+        if r.get::<_, bool>(5) {
+            return Err(hand_back("AI run item with a suggestion: clamping stays on TS"));
+        }
+        items.push(
+            V::obj()
+                .set("id", super::cell(r, 0))
+                .set("productId", super::cell(r, 1))
+                .set("title", super::cell(r, 2))
+                .set("status", super::cell(r, 3))
+                .set("error", super::cell(r, 4))
+                .set("suggestion", V::Null)
+                .set("keywords", V::Null)
+                .set("current", V::obj().set("seoTitle", super::cell(r, 6)).set("seoDescription", super::cell(r, 7)).set("seoKeywords", super::cell(r, 8)).set("tags", super::cell(r, 9)).build())
+                .build(),
+        );
+    }
+    Ok(V::obj()
+        .set("id", super::cell(&job, 0))
+        .set("status", super::cell(&job, 1))
+        .set("options", super::cell(&job, 2))
+        .set("total", super::cell(&job, 3))
+        .set("done", super::cell(&job, 4))
+        .set("failed", super::cell(&job, 5))
+        .set("error", super::cell(&job, 6))
+        .set("createdAt", super::cell(&job, 7))
+        .set("finishedAt", super::cell(&job, 8))
+        .set("items", V::A(items))
+        .build())
+}
+
+// ---- Blog --------------------------------------------------------------------------------
+
+/// `blog.recent`: Rust answers only when no post matches (the card excerpt and date label
+/// need TS's rich-text and Intl formatting).
+pub async fn blog_recent(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let handle = i.opt_raw_str("blogHandle", 200)?.filter(|h| !h.is_empty());
+    let tag = i.opt_raw_str("tag", 200)?.filter(|t| !t.is_empty());
+    i.opt_int("limit", 1, 12)?.ok_or_else(|| bad_input("limit"))?;
+    let any = query_opt_c(
+        ctx,
+        r#"select 1 from "article" a inner join "blog" b on b."id" = a."blog_id" inner join "store" s on s."id" = a."store_id" where a."status" <> 'draft' and a."published_at" is not null and a."published_at" <= now() and ($1::text is null or b."handle" = $1) and ($2::text is null or $2 = any(a."tags")) limit 1"#,
+        &[&handle, &tag],
+    )
+    .await?;
+    if any.is_some() {
+        return Err(hand_back("blog posts match: card excerpts stay on TS"));
+    }
+    Ok(V::A(vec![]))
+}
+
+// ---- Social posting ----------------------------------------------------------------------
+
+/// `TAB_STATUSES` in plugin-social/src/queue.ts (not exported).
+const SOCIAL_TABS: [(&str, &[&str]); 4] = [
+    ("scheduled", &["draft", "scheduled", "publishing"]),
+    ("needs_approval", &["needs_approval"]),
+    ("published", &["published", "partly_failed"]),
+    ("failed", &["failed", "partly_failed"]),
+];
+
+/// `social.stats` (`socialStats`). The month starts at local midnight of the server's zone, as
+/// `new Date(y, m, 1)` does in TS.
+pub async fn social_stats(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let (installed, _) = app_entry(ctx, "social").await?;
+    if !installed {
+        return Err(precondition("Install the Social posting app first"));
+    }
+    let now = chrono::Local::now();
+    let month_start = chrono::TimeZone::with_ymd_and_hms(&chrono::Local, chrono::Datelike::year(&now), chrono::Datelike::month(&now), 1, 0, 0, 0)
+        .earliest()
+        .ok_or_else(|| hand_back("no local month start"))?
+        .with_timezone(&chrono::Utc)
+        .to_rfc3339();
+    // rust-api-ok: four counts over the store's social posts
+    let r = query_c(
+        ctx,
+        r#"select
+            (select count(*)::int8 from "social_post_target" t where t."status" = 'published' and t."published_at" >= ($1::text)::timestamptz),
+            (select count(*)::int8 from "social_post_target" t where t."status" = 'failed' and t."updated_at" >= now() - interval '30 days'),
+            (select count(*)::int8 from "social_post_target" t where t."status" = 'ready_manual')"#,
+        &[&month_start],
+    )
+    .await?;
+    let r = r.first().ok_or_else(|| hand_back("no counts row"))?;
+    // rust-api-ok: one count per post status
+    let by = query_c(ctx, r#"select "status", count(*)::int8 from "social_post" group by "status""#, &[]).await?;
+    let n = |st: &str| -> i64 { by.iter().find(|x| x.get::<_, String>(0) == st).map(|x| x.get::<_, i64>(1)).unwrap_or(0) };
+    let mut tabs = serde_json::Map::new();
+    for (tab, sts) in SOCIAL_TABS {
+        tabs.insert(tab.into(), json!(sts.iter().map(|x| n(x)).sum::<i64>()));
+    }
+    Ok(V::J(json!({
+        "tabs": tabs,
+        "publishedThisMonth": r.get::<_, i64>(0),
+        "scheduled": n("scheduled") + n("publishing"),
+        "needsApproval": n("needs_approval"),
+        "failed": r.get::<_, i64>(1),
+        "readyOnX": r.get::<_, i64>(2),
+    })))
+}
+
+/// Hand back when two neighbours share the sort key: Postgres may order ties either way, so TS
+/// and Rust could list them differently.
+fn no_ties(keys: impl IntoIterator<Item = String>, what: &str) -> R<()> {
+    let mut last: Option<String> = None;
+    for k in keys {
+        if last.as_deref() == Some(k.as_str()) {
+            return Err(hand_back(format!("{what}: equal sort keys")));
+        }
+        last = Some(k);
+    }
+    Ok(())
+}
+
+// ---- Theme templates ---------------------------------------------------------------------
+
+/// `themes.templates.loopSources` (`loadLoopCatalog`).
+pub async fn loop_sources(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    // rust-api-ok: the store's storefront-visible content types (a handful)
+    let types = query_c(ctx, r#"select "type", "name", "fields" from "metaobject_definition" where "metaobject_definition"."storefront_access" = true order by "metaobject_definition"."name" asc"#, &[]).await?;
+    no_ties(types.iter().map(|r| r.get::<_, String>(1)), "content types")?;
+    // rust-api-ok: every collection's handle and title, as TS reads them
+    let cols = query_c(ctx, r#"select "handle", "title" from "collection" order by "collection"."title" asc"#, &[]).await?;
+    no_ties(cols.iter().map(|r| r.get::<_, String>(1)), "collections")?;
+    let mut out_types = Vec::new();
+    for r in &types {
+        let fields: Value = r.get(2);
+        let Some(fs) = fields.as_array() else { return Err(hand_back("definition fields not a list")) };
+        let fs: Vec<Value> = fs.iter().map(|f| json!({ "key": f.get("key"), "name": f.get("name"), "type": f.get("type") })).collect();
+        out_types.push(json!({ "type": r.get::<_, String>(0), "name": r.get::<_, String>(1), "fields": fs }));
+    }
+    let cols: Vec<Value> = cols.iter().map(|r| json!({ "handle": r.get::<_, String>(0), "title": r.get::<_, String>(1) })).collect();
+    Ok(V::J(json!({ "types": out_types, "collections": cols })))
+}
+
+// ---- Pre-orders --------------------------------------------------------------------------
+
+/// `preorders.campaigns.list` (`campaignSummaries`): every campaign, newest first, with its
+/// product count and counted orders / revenue.
+pub async fn preorder_campaigns(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    // rust-api-ok: the store's pre-order campaigns (a few), each with two grouped counts
+    let rows = query_c(
+        ctx,
+        r#"select c."id"::text, c."name", c."status", c."ship_date", c."ships_in_days"::int8, c."limit"::int8, c."payment_mode", c."deposit_paise"::int8, c."deposit_percent"::int8, c."discount_type", c."discount_value"::int8, c."market_ids"::text[], c."location_ids"::text[], c."channels", c."mixed_cart", c."sold_out_in_cart", c."content", c."design", c."updated_at",
+            (select count(*)::int8 from "product" p where p."preorder_campaign_id" = c."id"),
+            (select count(distinct l."order_id")::int8 from "order_line" l inner join "order" o on o."id" = l."order_id" where l."preorder_campaign_id" = c."id" and o."is_test" = false and o."status" <> 'cancelled' and o."status" <> 'draft'),
+            (select coalesce(sum(l."quantity" * l."unit_price_paise"), 0)::int8 from "order_line" l inner join "order" o on o."id" = l."order_id" where l."preorder_campaign_id" = c."id" and o."is_test" = false and o."status" <> 'cancelled' and o."status" <> 'draft'),
+            c."created_at"::text
+          from "preorder_campaign" c order by c."created_at" desc"#,
+        &[],
+    )
+    .await?;
+    no_ties(rows.iter().map(|r| r.get::<_, String>(22)), "pre-order campaigns")?;
+    const KEYS: [&str; 22] = ["id", "name", "status", "shipDate", "shipsInDays", "limit", "paymentMode", "depositPaise", "depositPercent", "discountType", "discountValue", "marketIds", "locationIds", "channels", "mixedCart", "soldOutInCart", "content", "design", "updatedAt", "productCount", "orderCount", "revenuePaise"];
+    let mut out = Vec::new();
+    for r in &rows {
+        let mut o = V::obj();
+        for (n, k) in KEYS.iter().enumerate() {
+            o = o.set(k, super::cell(r, n));
+        }
+        out.push(o.build());
+    }
+    Ok(V::A(out))
+}
+
+// ---- Inbox numbers and knowledge base ----------------------------------------------------
+
+/// `inbox.metrics` (`inboxMetrics`) for the last `days` days (30 when left out).
+pub async fn inbox_metrics(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(true)?;
+    let days = i.opt_int("days", 1, 366)?.unwrap_or(30);
+    inbox_state(ctx).await?;
+    let ms = days * 86_400_000;
+    let r = query_c(
+        ctx,
+        r#"select count(*)::int8, count(c."first_response_at")::int8, percentile_cont(0.5) within group (order by extract(epoch from (c."first_response_at" - c."created_at")) / 60)::float8,
+            (select count(*)::int8 from "inbox_message" m where m."created_at" >= now() - ($1::int8 * interval '1 millisecond') and m."sender" in ('shopper', 'staff', 'ai'))
+          from "inbox_conversation" c where c."created_at" >= now() - ($1::int8 * interval '1 millisecond')"#,
+        &[&ms],
+    )
+    .await?;
+    let r = r.first().ok_or_else(|| hand_back("no metrics row"))?;
+    let median: Option<f64> = r.get(2);
+    Ok(V::J(json!({
+        "conversations": r.get::<_, i64>(0),
+        "messages": r.get::<_, i64>(3),
+        // Math.round: halves go up.
+        "medianFirstResponseMinutes": median.map(|m| (m + 0.5).floor() as i64),
+        "answered": r.get::<_, i64>(1),
+    })))
+}
+
+/// `inbox.knowledge.list`: entries, counts and the imported Shopify facts source.
+pub async fn inbox_knowledge(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    inbox_state(ctx).await?;
+    // rust-api-ok: the store's knowledge base (KNOWLEDGE_ENTRIES_MAX at most)
+    let rows = query_c(ctx, r#"select "id"::text, "title", "answer", "published", "position"::int8, "source_metaobject_id"::text, "position"::text || chr(1) || "title" from "inbox_knowledge" order by "position" asc, "title" asc"#, &[]).await?;
+    no_ties(rows.iter().map(|r| r.get::<_, String>(6)), "knowledge entries")?;
+    let mut entries = Vec::new();
+    let (mut published, mut copied) = (0i64, std::collections::HashSet::new());
+    for r in &rows {
+        let src: Option<String> = r.get(5);
+        if r.get::<_, bool>(3) {
+            published += 1;
+        }
+        if let Some(s) = &src {
+            copied.insert(s.clone());
+        }
+        entries.push(json!({ "id": r.get::<_, String>(0), "title": r.get::<_, String>(1), "answer": r.get::<_, String>(2), "published": r.get::<_, bool>(3), "position": r.get::<_, i64>(4), "imported": src.is_some() }));
+    }
+    // rust-api-ok: the store's content type definitions (a handful)
+    let defs = query_c(ctx, r#"select "id"::text, "type", "name" from "metaobject_definition""#, &[]).await?;
+    let facts: Vec<String> = defs
+        .iter()
+        .filter(|d| {
+            let name = super::input::js_trim(&d.get::<_, String>(2)).to_lowercase();
+            d.get::<_, String>(1).contains("knowledge_base_fact") || name == "knowledge base fact" || name == "knowledge base facts"
+        })
+        .map(|d| d.get::<_, String>(0))
+        .collect();
+    if facts.len() > 1 {
+        return Err(hand_back("several knowledge facts definitions: TS takes the first in table order"));
+    }
+    let imported = match facts.first() {
+        None => Value::Null,
+        Some(def) => {
+            // rust-api-ok: one definition's entries (ids only)
+            let ids = query_c(ctx, r#"select "id"::text from "metaobject" where "metaobject"."definition_id" = $1::text::uuid"#, &[def]).await?;
+            if ids.is_empty() {
+                Value::Null
+            } else {
+                let remaining = ids.iter().filter(|r| !copied.contains(&r.get::<_, String>(0))).count();
+                json!({ "definitionId": def, "entries": ids.len(), "remaining": remaining })
+            }
+        }
+    };
+    Ok(V::J(json!({ "entries": entries, "counts": { "total": rows.len(), "published": published }, "imported": imported })))
+}
+
+// ---- Loyalty -----------------------------------------------------------------------------
+
+async fn loyalty_required(ctx: &Ctx<'_>) -> R<()> {
+    if !app_entry(ctx, "loyalty").await?.0 {
+        return Err(precondition("Install the Loyalty points app first"));
+    }
+    Ok(())
+}
+
+/// `z.coerce.date().nullable().default(null)`: Rust takes null, absent or an ISO instant;
+/// any other shape (numbers, other date spellings) hands back to TS's `new Date(x)`.
+fn coerce_date(i: &In, k: &str) -> R<Option<String>> {
+    match i.raw().get(k) {
+        None | Some(Value::Null) => Ok(None),
+        Some(_) => i.opt_iso(k).map_err(|_| hand_back(format!("{k}: a date spelling only TS coerces"))),
+    }
+}
+
+/// `loyalty.activity` (`loyaltyActivity`): points moves and tier changes, newest first.
+pub async fn loyalty_activity(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let before = coerce_date(&i, "before")?;
+    let limit = i.opt_int("limit", 1, 100)?.unwrap_or(50).clamp(1, 100);
+    loyalty_required(ctx).await?;
+    // rust-api-ok: one page of points lines (100 at most)
+    let entries = query_c(
+        ctx,
+        r#"select e."id"::text, e."created_at", e."customer_id"::text, c."name", c."email", e."source", e."status", e."points"::int8, e."reason", floor(extract(epoch from e."created_at") * 1000)::int8
+          from "loyalty_entry" e inner join "customer" c on c."id" = e."customer_id"
+          where ($1::text is null or e."created_at" < ($1::text)::timestamptz)
+          order by e."created_at" desc, e."id" desc limit $2"#,
+        &[&before, &limit],
+    )
+    .await?;
+    // rust-api-ok: one page of tier changes (100 at most)
+    let tiers = query_c(
+        ctx,
+        r#"select t."id"::text, t."created_at", t."customer_id"::text, c."name", c."email", f."name", n."name", floor(extract(epoch from t."created_at") * 1000)::int8, t."created_at"::text
+          from "loyalty_tier_change" t inner join "customer" c on c."id" = t."customer_id"
+          left join "loyalty_tier" f on f."id" = t."from_tier_id" left join "loyalty_tier" n on n."id" = t."to_tier_id"
+          where ($1::text is null or t."created_at" < ($1::text)::timestamptz)
+          order by t."created_at" desc limit $2"#,
+        &[&before, &limit],
+    )
+    .await?;
+    no_ties(tiers.iter().map(|r| r.get::<_, String>(8)), "tier changes")?;
+    let mut items: Vec<(i64, V)> = Vec::new();
+    for r in &entries {
+        let v = V::obj()
+            .set("kind", "points")
+            .set("id", super::cell(r, 0))
+            .set("at", super::cell(r, 1))
+            .set("customerId", super::cell(r, 2))
+            .set("customerName", super::cell(r, 3))
+            .set("customerEmail", super::cell(r, 4))
+            .set("source", super::cell(r, 5))
+            .set("status", super::cell(r, 6))
+            .set("points", super::cell(r, 7))
+            .set("reason", super::cell(r, 8))
+            .build();
+        items.push((r.get(9), v));
+    }
+    for r in &tiers {
+        let v = V::obj()
+            .set("kind", "tier")
+            .set("id", super::cell(r, 0))
+            .set("at", super::cell(r, 1))
+            .set("customerId", super::cell(r, 2))
+            .set("customerName", super::cell(r, 3))
+            .set("customerEmail", super::cell(r, 4))
+            .set("fromTier", super::cell(r, 5))
+            .set("toTier", super::cell(r, 6))
+            .build();
+        items.push((r.get(7), v));
+    }
+    // JS's sort is stable: points lines keep their place before tier changes at the same ms.
+    items.sort_by(|a, b| b.0.cmp(&a.0));
+    Ok(V::A(items.into_iter().take(limit as usize).map(|x| x.1).collect()))
+}
+
+// ---- GST invoices ------------------------------------------------------------------------
+
+/// `gstInvoices.gstNumbers` (`listGstNumbers`): default first, cancelled last, then oldest.
+pub async fn gst_numbers(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    if !app_entry(ctx, "gst-invoices").await?.0 {
+        return Err(precondition("Install the GST invoices app first"));
+    }
+    // rust-api-ok: the store's GST registrations (one per state at most)
+    let rows = query_c(
+        ctx,
+        // rust-api-ok: the store's GST registrations (one per state at most)
+        r#"select "id"::text, "gstin", "is_default", "cancelled_at" is null, "is_default"::text || ("cancelled_at" is not null)::text || "created_at"::text from "gst_registration" order by "is_default" desc, "cancelled_at" is not null, "created_at" asc"#,
+        &[],
+    )
+    .await?;
+    no_ties(rows.iter().map(|r| r.get::<_, String>(4)), "GST numbers")?;
+    let by_code = konst!("gst_state_by_code");
+    let names = konst!("indian_state_names");
+    let mut numbers = Vec::new();
+    let mut default_id = Value::Null;
+    for r in &rows {
+        let gstin: String = r.get(1);
+        let prefix: String = gstin.encode_utf16().take(2).collect::<Vec<u16>>().iter().map(|u| char::from_u32(*u as u32).unwrap_or('\u{fffd}')).collect();
+        let code = by_code.get(&prefix).cloned().unwrap_or(Value::Null);
+        let name = code.as_str().and_then(|c| names.get(c)).cloned().unwrap_or(Value::Null);
+        let id: String = r.get(0);
+        let is_default: bool = r.get(2);
+        if is_default && default_id.is_null() {
+            default_id = json!(id);
+        }
+        numbers.push(json!({ "id": id, "gstin": gstin, "stateCode": code, "stateName": name, "isDefault": is_default, "active": r.get::<_, bool>(3) }));
+    }
+    Ok(V::J(json!({ "numbers": numbers, "defaultId": default_id })))
+}
+
+// ---- Search & discovery recommendations -------------------------------------------------
+
+async fn search_required(ctx: &Ctx<'_>) -> R<()> {
+    if !app_entry(ctx, "search").await?.0 {
+        return Err(precondition("Install the Search & discovery app first"));
+    }
+    Ok(())
+}
+
+/// `search.recommendations.list` (`productsWithPicks`).
+pub async fn recommendations_list(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    search_required(ctx).await?;
+    // rust-api-ok: at most 500 products, as TS caps it
+    let rows = query_c(
+        ctx,
+        r#"select p.id::text, p.title, p.handle, p.status::text, count(*) filter (where r.intent = 'related')::int8, count(*) filter (where r.intent = 'complementary')::int8
+          from product_recommendation r join product p on p.id = r.product_id
+          group by p.id, p.title, p.handle, p.status order by p.title limit 501"#,
+        &[],
+    )
+    .await?;
+    no_ties(rows.iter().map(|r| r.get::<_, String>(1)), "recommendation products")?;
+    Ok(V::A(
+        rows.iter()
+            .take(500)
+            .map(|r| V::obj().set("id", super::cell(r, 0)).set("title", super::cell(r, 1)).set("handle", super::cell(r, 2)).set("status", super::cell(r, 3)).set("related", super::cell(r, 4)).set("complementary", super::cell(r, 5)).build())
+            .collect(),
+    ))
+}
+
+/// `search.recommendations.get`: the product and its picked rows, null when not in the store.
+pub async fn recommendations_get(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let id = i.uuid("productId")?;
+    search_required(ctx).await?;
+    let Some(p) = query_opt_c(ctx, r#"select "id"::text, "title", "handle", "status"::text from "product" where "product"."id" = $1::text::uuid"#, &[&id]).await? else {
+        return Ok(V::Null);
+    };
+    // rust-api-ok: one product's picks (MAX_PICKED_RECOMMENDATIONS per row)
+    let rows = query_c(
+        ctx,
+        r#"select r."intent", p."id"::text, p."title", p."handle", p."status"::text, r."intent" || chr(1) || r."position"::text from "product_recommendation" r inner join "product" p on p."id" = r."recommended_id" where r."product_id" = $1::text::uuid order by r."position" asc"#,
+        &[&id],
+    )
+    .await?;
+    let mut keys: Vec<String> = rows.iter().map(|r| r.get::<_, String>(5)).collect();
+    keys.sort();
+    no_ties(keys, "recommendation picks")?;
+    let (mut related, mut complementary) = (Vec::new(), Vec::new());
+    for r in &rows {
+        let v = V::obj().set("id", super::cell(r, 1)).set("title", super::cell(r, 2)).set("handle", super::cell(r, 3)).set("status", super::cell(r, 4)).build();
+        match r.get::<_, String>(0).as_str() {
+            "related" => related.push(v),
+            "complementary" => complementary.push(v),
+            _ => return Err(hand_back("unknown recommendation intent")),
+        }
+    }
+    Ok(V::obj()
+        .set("product", V::obj().set("id", super::cell(&p, 0)).set("title", super::cell(&p, 1)).set("handle", super::cell(&p, 2)).set("status", super::cell(&p, 3)).build())
+        .set("picks", V::obj().set("related", V::A(related)).set("complementary", V::A(complementary)).build())
+        .build())
+}

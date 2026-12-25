@@ -1,6 +1,6 @@
 //! The procedures ported with the kit (bulk rounds): their guards and dispatch, kept apart from
 //! the hand-written list in mod.rs. Each area's procedures sit together.
-use super::{content, kit_batch2 as b2, kit_batch3 as b3, In, Out, Spec, R};
+use super::{content, kit_batch2 as b2, kit_batch3 as b3, kit_batch4 as b4, In, Out, Spec, R};
 use crate::rpc::V;
 use crate::Ctx;
 
@@ -138,6 +138,23 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("catalogs.list", read("settings.read")),
     ("salesChannels.controls", read("online_store.read")),
     ("activity.feed", read_any(&["orders.read", "inventory.read", "content.read"])),
+    ("inbox.settings.get", read("inbox.read")),
+    ("inbox.training.progress", read("inbox.read")),
+    ("documents.get", read("orders.read")),
+    ("chatwoot.settings.get", read("settings.read")),
+    ("growthbook.settings.get", read("settings.read")),
+    ("umami.settings.get", read("settings.read")),
+    ("blog.recent", read("content.read")),
+    ("social.stats", read("marketing.read")),
+    ("ai.bulkJob", read("products.write")),
+    ("themes.templates.loopSources", read("online_store.read")),
+    ("preorders.campaigns.list", read("products.read")),
+    ("inbox.metrics", read("inbox.read")),
+    ("inbox.knowledge.list", read("inbox.read")),
+    ("loyalty.activity", read("customers.read")),
+    ("gstInvoices.gstNumbers", read("orders.read")),
+    ("search.recommendations.list", read("products.read")),
+    ("search.recommendations.get", read("products.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -262,7 +279,24 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "catalogs.list" => b3::catalogs_list(ctx, i).await,
         "salesChannels.controls" => b3::sales_channel_controls(ctx, i).await,
         "activity.feed" => b3::activity_feed(ctx, i).await,
-        _ => return None,
+        "inbox.settings.get" => b4::inbox_settings(ctx, i).await,
+        "inbox.training.progress" => b4::inbox_training_progress(ctx, i).await,
+        "documents.get" => b4::documents_get(ctx, i).await,
+        "chatwoot.settings.get" => b4::chatwoot_settings(ctx, i).await,
+        "growthbook.settings.get" => b4::growthbook_settings(ctx, i).await,
+        "umami.settings.get" => b4::umami_settings(ctx, i).await,
+        "blog.recent" => b4::blog_recent(ctx, i).await,
+        "social.stats" => b4::social_stats(ctx, i).await,
+        "ai.bulkJob" => b4::ai_bulk_job(ctx, i).await,
+        "themes.templates.loopSources" => b4::loop_sources(ctx, i).await,
+        "preorders.campaigns.list" => b4::preorder_campaigns(ctx, i).await,
+        "inbox.metrics" => b4::inbox_metrics(ctx, i).await,
+        "inbox.knowledge.list" => b4::inbox_knowledge(ctx, i).await,
+        "loyalty.activity" => b4::loyalty_activity(ctx, i).await,
+        "gstInvoices.gstNumbers" => b4::gst_numbers(ctx, i).await,
+        "search.recommendations.list" => b4::recommendations_list(ctx, i).await,
+        "search.recommendations.get" => b4::recommendations_get(ctx, i).await,
+        _ => return super::kit_routes_b::call(ctx, path, i).await,
     })
 }
 

@@ -49,6 +49,9 @@ pub mod kit_routes;
 mod content;
 mod kit_batch2;
 mod kit_batch3;
+mod kit_batch_b;
+pub mod kit_routes_b;
+mod kit_batch4;
 pub mod zparse;
 
 use crate::rpc::{Out, RpcError, V};
@@ -189,7 +192,7 @@ pub const PORTED: &[(&str, Spec)] = &[
 ];
 
 pub fn spec(path: &str) -> Option<Spec> {
-    PORTED.iter().chain(kit_routes::ROUTES).find(|(p, _)| *p == path).map(|(_, s)| *s)
+    PORTED.iter().chain(kit_routes::ROUTES).chain(kit_routes_b::ROUTES).find(|(p, _)| *p == path).map(|(_, s)| *s)
 }
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
