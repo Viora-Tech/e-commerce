@@ -193,6 +193,69 @@ async function seedWave2(c: Ctx, storeId: string, b: Awaited<ReturnType<typeof s
 
 export function sectionsB(c: Ctx): Record<string, (who: Who, storeId: string, people: Who[]) => Promise<void>> {
   return {
+    returnsB: async (who, storeId, people) => {
+      const { owner, cleanup, compare } = c
+      const b = await seedB(c, storeId)
+      await seedWave2(c, storeId, b)
+      const { ids, sfx } = b
+      // Money on O2: a captured payment partly refunded, a failed refund, and one needing a refund.
+      const pay = async (amount: number, status: string, needed: boolean, provider = 'razorpay') => {
+        const [p] = await owner`insert into payment (id, store_id, order_id, provider, provider_ref, amount_paise, status, refund_needed)
+          values (gen_random_uuid(), ${storeId}, ${ids.O2}, ${provider}, ${`par_${randomBytes(4).toString('hex')}`}, ${amount}, ${status}, ${needed}) returning id`
+        return p.id as string
+      }
+      const p1 = await pay(200000, 'captured', false)
+      const p2 = await pay(100000, 'captured', false, 'cod')
+      const p3 = await pay(50000, 'captured', true)
+      await owner`insert into refund (id, store_id, order_id, payment_id, amount_paise, status) values
+        (gen_random_uuid(), ${storeId}, ${ids.O2}, ${p1}, 30000, 'processed'), (gen_random_uuid(), ${storeId}, ${ids.O2}, ${p1}, 99999, 'failed')`
+      const [{ rn }] = await owner`select coalesce(max(number), 0)::int + 1 as rn from return_request where store_id = ${storeId}`
+      const [rto] = await owner`insert into return_request (id, store_id, order_id, number, kind, status, received_at)
+        values (gen_random_uuid(), ${storeId}, ${ids.O2}, ${rn}, 'rto', 'received', now()) returning id`
+      await owner`insert into return_request_line (id, store_id, return_request_id, order_line_id, quantity) values (gen_random_uuid(), ${storeId}, ${rto.id}, ${ids.L2}, 3)`
+      const [ex] = await owner`insert into return_request (id, store_id, order_id, number, kind, status, exchange_order_id)
+        values (gen_random_uuid(), ${storeId}, ${ids.O2}, ${rn + 1}, 'exchange', 'approved', ${ids.O6}) returning id`
+      await owner`insert into return_request_line (id, store_id, return_request_id, order_line_id, quantity, exchange_variant_id) values (gen_random_uuid(), ${storeId}, ${ex.id}, ${ids.L2}, 1, ${b.other})`
+      cleanup.push(async () => {
+        await owner`delete from return_request_line where return_request_id = any(${[rto.id, ex.id]})`
+        await owner`delete from return_request where id = any(${[rto.id, ex.id]})`
+        await owner`delete from refund where payment_id = any(${[p1, p2, p3]})`
+        await owner`delete from payment where id = any(${[p1, p2, p3]})`
+      })
+      const [st] = await owner`select returns::text as r, shipping::text as s, timezone from store where id = ${storeId}`
+      cleanup.push(() => owner`update store set returns = (${st.r}::text)::jsonb, shipping = (${st.s}::text)::jsonb where id = ${storeId}`)
+      const orders = [['O2 (returns, delivered parcel)', ids.O2], ['O3 delivered', ids.O3], ['O4 never delivered', ids.O4], ['O5 to pack', ids.O5], ['unknown', UNKNOWN]] as const
+      const rets = [['received return', ids.RR], ['approved with fee', ids.RQ], ['resolved claim + exchange', ids.RX], ['rto whole order', rto.id], ['exchange wish', ex.id], ['unknown', UNKNOWN]] as const
+      const run = async (tag: string) => {
+        for (const [label, id] of orders) await compare(`returns.forOrder ${label}${tag}`, 'returns.forOrder', { orderId: id }, who)
+        for (const [label, id] of rets) await compare(`returns.get ${label}${tag}`, 'returns.get', { id }, who)
+      }
+      await run('')
+      for (const [label, id] of (await owner`select id from "order" where store_id = ${storeId} and id in (select order_id from return_request) and id <> all(${[ids.O2]}) limit 5`).map((r: { id: string }) => ['real', r.id] as const))
+        await compare(`returns.forOrder ${label} ${String(id).slice(0, 8)}`, 'returns.forOrder', { orderId: id }, who)
+      for (const r of await owner`select id from return_request where store_id = ${storeId} and order_id <> ${ids.O2} limit 5`)
+        await compare(`returns.get real ${String(r.id).slice(0, 8)}`, 'returns.get', { id: r.id }, who)
+      await owner`update store set returns = '{"enabled": true, "windowDays": 3650, "refundFee": {"codPaise": 4900, "prepaidPercent": 2.5}}' where id = ${storeId}`
+      await run(' (open window, fees)')
+      await owner`update order_line set fulfilled_quantity = 1 where id = ${ids.L2}`
+      await compare('returns.get rto part of order', 'returns.get', { id: rto.id }, who)
+      await compare('returns.forOrder O2 one shipped', 'returns.forOrder', { orderId: ids.O2 }, who)
+      await owner`update order_line set fulfilled_quantity = 3 where id = ${ids.L2}`
+      await owner`update store set returns = '"broken"' where id = ${storeId}`
+      await compare('returns.forOrder broken policy', 'returns.forOrder', { orderId: ids.O2 }, who)
+      await owner`update store set returns = (${st.r}::text)::jsonb, shipping = jsonb_set(coalesce(shipping, '{}'), '{enabled}', '["fake"]') where id = ${storeId}`
+      await compare('returns.get demo courier collects returns (hands back)', 'returns.get', { id: ids.RR }, who)
+      await owner`update store set shipping = jsonb_set(jsonb_set(coalesce(shipping, '{}'), '{enabled}', '["fake"]'), '{inactive}', '["fake"]') where id = ${storeId}`
+      await compare('returns.get demo courier switched off', 'returns.get', { id: ids.RR }, who)
+      await owner`update store set shipping = (${st.s}::text)::jsonb where id = ${storeId}`
+      await compare('returns.forOrder missing (falls back)', 'returns.forOrder', {}, who)
+      await compare('returns.get bad id (falls back)', 'returns.get', { id: 'x' }, who)
+      void sfx
+      for (const p of people.slice(1)) {
+        await compare(`returns.forOrder [${p.label}]`, 'returns.forOrder', { orderId: ids.O2 }, p)
+        await compare(`returns.get [${p.label}]`, 'returns.get', { id: ids.RR }, p)
+      }
+    },
     wave2B: async (who, storeId, people) => {
       const { owner, compare } = c
       const b = await seedB(c, storeId)

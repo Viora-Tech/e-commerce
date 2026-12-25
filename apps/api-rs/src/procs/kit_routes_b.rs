@@ -29,6 +29,8 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("shipments.listUnpicked", read("orders.read")),
     ("returns.list", read("orders.read")),
     ("products.generateHandle", read("products.read")),
+    ("returns.forOrder", read("orders.read")),
+    ("returns.get", read("orders.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
@@ -47,6 +49,8 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "shipments.listUnpicked" => b::list_unpicked(ctx, i).await,
         "returns.list" => b::returns_list(ctx, i).await,
         "products.generateHandle" => b::generate_handle(ctx, i).await,
+        "returns.forOrder" => b::returns_for_order(ctx, i).await,
+        "returns.get" => b::returns_get(ctx, i).await,
         _ => return None,
     })
 }

@@ -2440,3 +2440,424 @@ pub async fn generate_handle(ctx: &Ctx<'_>, i: In) -> R<V> {
         n += 1;
     }
 }
+
+// ================================================================ wave 3: returns.forOrder / returns.get
+
+fn vuuid(v: Option<&V>) -> Option<Uuid> {
+    vstr(v).and_then(|s| s.parse().ok())
+}
+
+fn vint(v: Option<&V>) -> i64 {
+    match v {
+        Some(V::I(n)) => *n,
+        _ => 0,
+    }
+}
+
+/// `loadReturnPolicy`.
+async fn return_policy(ctx: &Ctx<'_>) -> R<Value> {
+    let raw: Value = query_opt_c(ctx, r#"select "returns" from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id])
+        .await?
+        .and_then(|r| r.get::<_, Option<Value>>(0))
+        .unwrap_or(Value::Null);
+    parse_or(zprog!("return_policy"), &raw, &json!({})).map_err(|e| back(&format!("return policy: {e}")))
+}
+
+struct LineView {
+    id: Uuid,
+    quantity: i64,
+    fulfilled: i64,
+    gift: bool,
+    v: V,
+}
+
+/// `orderLinesWithImages`, every field.
+async fn line_views(ctx: &Ctx<'_>, order_id: Uuid) -> R<Vec<LineView>> {
+    let lines = query_c(
+        ctx,
+        r#"select "order_line"."id", "order_line"."variant_id", "order_line"."title", "order_line"."variant_title", "order_line"."quantity", "order_line"."fulfilled_quantity", "order_line"."unit_price_paise", "order_line"."gift_card", "variant"."product_id", "media"."url" from "order_line" inner join "variant" on "variant"."id" = "order_line"."variant_id" left join "media" on "media"."id" = "variant"."media_id" where "order_line"."order_id" = $1 order by "order_line"."id" asc"#,
+        &[&order_id],
+    )
+    .await?;
+    let products: Vec<Uuid> = lines.iter().map(|r| r.get::<_, Uuid>(8)).collect::<HashSet<_>>().into_iter().collect();
+    let images: Vec<(Uuid, String)> = if products.is_empty() {
+        vec![]
+    } else {
+        query_c(
+            ctx,
+            r#"select "product_media"."product_id", "media"."url" from "product_media" inner join "media" on "media"."id" = "product_media"."media_id" where ("product_media"."product_id" = any($1) and "product_media"."position" = 0)"#,
+            &[&products],
+        )
+        .await?
+        .iter()
+        .map(|r| (r.get(0), r.get(1)))
+        .collect()
+    };
+    Ok(lines
+        .iter()
+        .map(|r| {
+            let p: Uuid = r.get(8);
+            let own: Option<String> = r.get(9);
+            let img = own.or_else(|| images.iter().find(|x| x.0 == p).map(|x| x.1.clone()));
+            let (quantity, fulfilled) = (r.get::<_, i32>(4) as i64, r.get::<_, i32>(5) as i64);
+            let gift: bool = r.get(7);
+            LineView {
+                id: r.get(0),
+                quantity,
+                fulfilled,
+                gift,
+                v: V::obj()
+                    .set("id", cell(r, 0))
+                    .set("variantId", cell(r, 1))
+                    .set("productId", p.to_string())
+                    .set("title", r.get::<_, Option<String>>(2).unwrap_or_default())
+                    .set("variantTitle", cell(r, 3))
+                    .set("quantity", quantity)
+                    .set("fulfilledQuantity", fulfilled)
+                    .set("unitPricePaise", cell(r, 6))
+                    .set("giftCard", gift)
+                    .set("imageUrl", V::from(img))
+                    .build(),
+            }
+        })
+        .collect())
+}
+
+/// `returnsWithLines`: each return with its lines (the order line views) and their value.
+async fn returns_with_lines(ctx: &Ctx<'_>, rows: Vec<V>, lines: &[LineView]) -> R<Vec<V>> {
+    if rows.is_empty() {
+        return Ok(vec![]);
+    }
+    let ids: Vec<Uuid> = rows.iter().filter_map(|r| vuuid(vget(r, "id"))).collect();
+    let line_rows = super::kit::table_rows(ctx, &super::tables::RETURN_REQUEST_LINE, r#"where "return_request_line"."return_request_id" = any($1)"#, &[&ids]).await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| {
+            let rid = vstr(vget(&r, "id")).unwrap_or("").to_string();
+            let mut value = 0i64;
+            let ls: Vec<V> = line_rows
+                .iter()
+                .filter(|l| vstr(vget(l, "returnRequestId")) == Some(rid.as_str()))
+                .filter_map(|l| {
+                    let ol = lines.iter().find(|x| Some(x.id.to_string().as_str()) == vstr(vget(l, "orderLineId")))?;
+                    let V::O(mut f) = ol.v.clone() else { return None };
+                    let q = vint(vget(l, "quantity"));
+                    value += q * vint(vget(&ol.v, "unitPricePaise"));
+                    super::put(&mut f, "returnLineId", vget(l, "id").cloned().unwrap_or(V::Null));
+                    super::put(&mut f, "returnQuantity", q);
+                    super::put(&mut f, "restockedQuantity", vget(l, "restockedQuantity").cloned().unwrap_or(V::Null));
+                    Some(V::O(f))
+                })
+                .collect();
+            let number = vint(vget(&r, "number"));
+            let V::O(mut f) = r else { return V::Null };
+            super::put(&mut f, "label", format!("R-{number}"));
+            super::put(&mut f, "lines", V::A(ls));
+            super::put(&mut f, "valuePaise", value);
+            V::O(f)
+        })
+        .collect())
+}
+
+/// `returns.forOrder` (`orderReturns`): what can still go back and every return so far.
+pub async fn returns_for_order(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let order_id = uid(&i.uuid("orderId")?)?;
+    let Some(o) = query_opt_c(ctx, r#"select "status", "delivered_at" from "order" where "order"."id" = $1"#, &[&order_id]).await? else {
+        return Ok(V::Null);
+    };
+    let status: String = o.get(0);
+    let policy = return_policy(ctx).await?;
+    let delivered = delivered_at_for(ctx, order_id, o.get(1)).await?.map(ms);
+    let lines = line_views(ctx, order_id).await?;
+    let mut returning: HashMap<Uuid, i64> = HashMap::new();
+    for r in query_c(
+        ctx,
+        r#"select "return_request_line"."order_line_id", "return_request_line"."quantity" from "return_request_line" inner join "return_request" on "return_request"."id" = "return_request_line"."return_request_id" where ("return_request"."order_id" = $1 and "return_request"."kind" in ('return', 'exchange', 'warranty') and "return_request"."status" in ('requested', 'approved', 'in_transit', 'received', 'resolved') and ("return_request"."kind" not in ('warranty') or "return_request"."status" not in ('resolved') or "return_request"."resolution" in ('refund', 'store_credit', 'exchange')))"#,
+        &[&order_id],
+    )
+    .await?
+    {
+        *returning.entry(r.get(0)).or_default() += r.get::<_, i32>(1) as i64;
+    }
+    // returnEligibility
+    let elig_lines: Vec<(Uuid, i64, &str)> = lines
+        .iter()
+        .map(|l| {
+            if l.gift {
+                return (l.id, 0, "gift_card");
+            }
+            let shipped = l.fulfilled.min(l.quantity).max(0);
+            if shipped == 0 {
+                return (l.id, 0, "not_shipped");
+            }
+            let left = shipped - returning.get(&l.id).copied().unwrap_or(0);
+            if left > 0 { (l.id, left, "ok") } else { (l.id, 0, "already_returning") }
+        })
+        .collect();
+    let window = match policy.get("windowDays").and_then(Value::as_f64) {
+        Some(w) if w.fract() == 0.0 => w as i64,
+        _ => return Err(back("windowDays")),
+    };
+    let now = ms(Utc::now());
+    let closes = delivered.map(|d| d + Duration::milliseconds(window * DAY));
+    let days_left = closes.map(|c| ((c - now).num_milliseconds().div_euclid(DAY)).max(0));
+    let enabled = policy.get("enabled").and_then(Value::as_bool).unwrap_or(false);
+    let why = if !enabled {
+        "disabled"
+    } else if status == "cancelled" || status == "draft" {
+        "cancelled"
+    } else if closes.is_none() {
+        "not_delivered"
+    } else if closes.map(|c| now > c).unwrap_or(false) {
+        "window_closed"
+    } else if !elig_lines.iter().any(|l| l.1 > 0) {
+        "nothing_left"
+    } else {
+        "ok"
+    };
+    let eligibility = V::obj()
+        .set("open", why == "ok")
+        .set("why", why)
+        .set("closesAt", closes)
+        .set("daysLeft", days_left)
+        .set("lines", V::A(elig_lines.iter().map(|l| V::obj().set("lineId", l.0.to_string()).set("returnable", l.1).set("why", l.2).build()).collect()))
+        .build();
+    let rows = super::kit::table_rows(ctx, &super::tables::RETURN_REQUEST, r#"where "return_request"."order_id" = $1 order by "return_request"."requested_at" desc"#, &[&order_id]).await?;
+    let returns = returns_with_lines(ctx, rows, &lines).await?;
+    // newOrdersOf: the exchanges' new orders with their newest live parcel.
+    let ids: Vec<Uuid> = returns.iter().filter_map(|r| vuuid(vget(r, "exchangeOrderId"))).collect();
+    let mut made: HashMap<Uuid, V> = HashMap::new();
+    if !ids.is_empty() {
+        let reg = super::orders_get::Registry(super::kit::installed(ctx).await?);
+        let parcels: Vec<(Uuid, String, V, Option<Value>)> = query_c(
+            ctx,
+            r#"select "order_id", "provider", "status", "tracking" from "shipment" where ("shipment"."order_id" = any($1) and "shipment"."status" <> 'cancelled') order by "shipment"."created_at" desc"#,
+            &[&ids],
+        )
+        .await?
+        .iter()
+        .map(|r| (r.get(0), r.get(1), cell(r, 2), r.get(3)))
+        .collect();
+        for r in query_c(
+            ctx,
+            r#"select "id", "number", "placed_at", "fulfilled_at" from "order" where ("order"."id" = any($1) and "order"."status" not in ('draft', 'cancelled'))"#,
+            &[&ids],
+        )
+        .await?
+        {
+            let id: Uuid = r.get(0);
+            let parcel = match parcels.iter().find(|p| p.0 == id) {
+                Some(p) => V::obj()
+                    .set("courier", reg.get(&p.1).map(|(l, _)| l.to_string()).unwrap_or_else(|| p.1.clone()))
+                    .set("status", p.2.clone())
+                    .set("expectedDate", p.3.as_ref().and_then(|t| t.get("expectedDate")).filter(|v| !v.is_null()).cloned().map(V::J).unwrap_or(V::Null))
+                    .build(),
+                None => V::Null,
+            };
+            made.insert(id, V::obj().set("id", id.to_string()).set("number", cell(&r, 1)).set("createdAt", cell(&r, 2)).set("sentAt", cell(&r, 3)).set("parcel", parcel).build());
+        }
+    }
+    let returns: Vec<V> = returns
+        .into_iter()
+        .map(|r| {
+            let n = vuuid(vget(&r, "exchangeOrderId")).and_then(|x| made.get(&x).cloned()).unwrap_or(V::Null);
+            let V::O(mut f) = r else { return V::Null };
+            super::put(&mut f, "newOrder", n);
+            V::O(f)
+        })
+        .collect();
+    Ok(V::obj()
+        .set("policy", V::J(policy))
+        .set("deliveredAt", delivered)
+        .set("eligibility", eligibility)
+        .set("lines", V::A(lines.into_iter().map(|l| l.v).collect()))
+        .set("returns", V::A(returns))
+        .build())
+}
+
+/// `refundablePayments`: (id, provider, left) of captured payments, most left first.
+async fn refundable_payments(ctx: &Ctx<'_>, order_id: Uuid) -> R<Vec<(Uuid, String, i64)>> {
+    let mut out = vec![];
+    for p in query_c(
+        ctx,
+        r#"select "id", "provider", "amount_paise" from "payment" where ("payment"."order_id" = $1 and "payment"."status" in ('captured', 'refunded') and "payment"."refund_needed" = false)"#,
+        &[&order_id],
+    )
+    .await?
+    {
+        let id: Uuid = p.get(0);
+        let done: i64 = query_opt_c(ctx, r#"select coalesce(sum("amount_paise"), 0)::int8 from "refund" where ("refund"."payment_id" = $1 and "refund"."status" <> 'failed')"#, &[&id])
+            .await?
+            .map(|r| r.get(0))
+            .unwrap_or(0);
+        let left = p.get::<_, i32>(2) as i64 - done;
+        if left > 0 {
+            out.push((id, p.get(1), left));
+        }
+    }
+    out.sort_by(|a, b| b.2.cmp(&a.2));
+    Ok(out)
+}
+
+/// `returns.get` (`returnDetail`). The pickup couriers need each courier built with its
+/// decrypted login: a store with an active courier that collects returns hands back to TS.
+pub async fn returns_get(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let id = uid(&i.uuid("id")?)?;
+    let sid = ctx.scope.member.store_id;
+    let r = super::kit::table_one(ctx, &super::tables::RETURN_REQUEST, r#"where "return_request"."id" = $1"#, &[&id]).await?;
+    if matches!(r, V::Null) {
+        return Ok(V::Null);
+    }
+    let order_id = vuuid(vget(&r, "orderId")).ok_or_else(|| back("return order"))?;
+    let Some(o) = query_opt_c(
+        ctx,
+        r#"select "id", "number", "status", "payment_status", "fulfillment_status", "payment_method", "total_paise", "subtotal_paise", "discount_paise", "shipping_paise", "email", "phone", "customer_id", "shipping_address_id" from "order" where "order"."id" = $1"#,
+        &[&order_id],
+    )
+    .await?
+    else {
+        return Ok(V::Null);
+    };
+    // pickupCouriers: only safe to answer when no active courier can collect returns.
+    let raw: Value = query_opt_c(ctx, r#"select "shipping" from "store" where "store"."id" = $1"#, &[&sid])
+        .await?
+        .and_then(|r| r.get::<_, Option<Value>>(0))
+        .unwrap_or(Value::Null);
+    let settings = parse_or(zprog!("shipping_settings"), &raw, &json!({})).map_err(|e| back(&e))?;
+    let strs = |k: &str| -> Vec<String> { settings.get(k).and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default() };
+    let inactive = strs("inactive");
+    let reg = super::orders_get::Registry(super::kit::installed(ctx).await?);
+    if strs("enabled").iter().any(|c| !inactive.contains(c) && reg.has(c, "reverse_pickup")) {
+        return Err(back("an active courier collects returns (its login is decrypted in TS)"));
+    }
+    let lines = line_views(ctx, order_id).await?;
+    let mut view = returns_with_lines(ctx, vec![r.clone()], &lines).await?.into_iter().next().unwrap_or(V::Null);
+    let customer: Option<Uuid> = o.get(12);
+    let customer_name = match customer {
+        Some(c) => query_opt_c(ctx, r#"select "name" from "customer" where "customer"."id" = $1"#, &[&c]).await?.map(|r| cell(&r, 0)).unwrap_or(V::Null),
+        None => V::Null,
+    };
+    let address_id = vuuid(vget(&r, "addressId")).or(o.get::<_, Option<Uuid>>(13));
+    let address = match address_id {
+        Some(a) => query_opt_c(ctx, r#"select "name", "line1", "line2", "city", "state_code", "pincode", "phone" from "address" where "address"."id" = $1"#, &[&a])
+            .await?
+            .map(|a| {
+                V::obj()
+                    .set("name", cell(&a, 0))
+                    .set("line1", cell(&a, 1))
+                    .set("line2", cell(&a, 2))
+                    .set("city", cell(&a, 3))
+                    .set("stateCode", cell(&a, 4))
+                    .set("pincode", cell(&a, 5))
+                    .set("phone", cell(&a, 6))
+                    .build()
+            })
+            .unwrap_or(V::Null),
+        None => V::Null,
+    };
+    let exchange = match vuuid(vget(&r, "exchangeOrderId")) {
+        Some(x) => super::kit::one(ctx, r#"select "id" as "id", "number" as "number", "draft_number" as "draftNumber", "status" as "status" from "order" where "order"."id" = $1"#, &[&x]).await?,
+        None => V::Null,
+    };
+    let order = V::obj()
+        .set("id", cell(&o, 0))
+        .set("number", cell(&o, 1))
+        .set("status", cell(&o, 2))
+        .set("paymentStatus", cell(&o, 3))
+        .set("fulfillmentStatus", cell(&o, 4))
+        .set("paymentMethod", cell(&o, 5))
+        .set("totalPaise", cell(&o, 6))
+        .set("subtotalPaise", cell(&o, 7))
+        .set("discountPaise", cell(&o, 8))
+        .set("shippingPaise", cell(&o, 9))
+        .set("email", cell(&o, 10))
+        .set("phone", cell(&o, 11))
+        .set("customerId", cell(&o, 12))
+        .set("customerName", customer_name)
+        .set("address", address)
+        .build();
+    let payments = refundable_payments(ctx, order_id).await?;
+    let available: i64 = payments.iter().map(|p| p.2).sum();
+    let policy = return_policy(ctx).await?;
+    let wishes = super::kit::rows(
+        ctx,
+        r#"select "return_request_line"."order_line_id" as "orderLineId", "return_request_line"."quantity" as "quantity", "variant"."id" as "variantId", "variant"."title" as "variantTitle", "order_line"."variant_title" as "from", "order_line"."title" as "title" from "return_request_line" inner join "variant" on "variant"."id" = "return_request_line"."exchange_variant_id" inner join "order_line" on "order_line"."id" = "return_request_line"."order_line_id" where "return_request_line"."return_request_id" = $1"#,
+        &[&id],
+    )
+    .await?;
+    // suggestedRefund (received returns only)
+    let (suggested, fee) = if vstr(vget(&r, "status")) == Some("received") {
+        let value: i64 = query_c(
+            ctx,
+            r#"select "return_request_line"."quantity", "order_line"."unit_price_paise" from "return_request_line" inner join "order_line" on "order_line"."id" = "return_request_line"."order_line_id" where "return_request_line"."return_request_id" = $1"#,
+            &[&id],
+        )
+        .await?
+        .iter()
+        .map(|l| l.get::<_, i32>(0) as i64 * l.get::<_, i32>(1) as i64)
+        .sum();
+        let sub = o.get::<_, i32>(7) as f64;
+        let disc = o.get::<_, i32>(8) as f64;
+        let share = if sub > 0.0 { (sub - disc) / sub } else { 1.0 };
+        let goods = (value as f64 * share + 0.5).floor() as i64;
+        let mut kind = vstr(vget(&r, "kind")).unwrap_or("").to_string();
+        if kind == "rto" {
+            let shipped: Vec<(Uuid, i64)> = query_c(ctx, r#"select "id", "fulfilled_quantity" from "order_line" where ("order_line"."order_id" = $1 and "order_line"."gift_card" = false)"#, &[&order_id])
+                .await?
+                .iter()
+                .map(|l| (l.get(0), l.get::<_, i32>(1) as i64))
+                .collect();
+            let mut back_by: HashMap<Uuid, i64> = HashMap::new();
+            for b in query_c(ctx, r#"select "order_line_id", "quantity" from "return_request_line" where "return_request_line"."return_request_id" = $1"#, &[&id]).await? {
+                back_by.insert(b.get(0), b.get::<_, i32>(1) as i64);
+            }
+            if !shipped.iter().all(|(l, q)| *q <= 0 || back_by.get(l).copied().unwrap_or(0) >= *q) {
+                kind = "return".into();
+            }
+        }
+        if kind == "rto" {
+            (V::I(available), 0)
+        } else {
+            let cod = o.get::<_, Option<String>>(5).as_deref() == Some("cod");
+            let rf = policy.get("refundFee");
+            let fee = if kind != "return" || goods <= 0 {
+                0
+            } else {
+                let raw = if cod {
+                    rf.and_then(|f| f.get("codPaise")).and_then(Value::as_f64).unwrap_or(0.0)
+                } else {
+                    let pct = rf.and_then(|f| f.get("prepaidPercent")).and_then(Value::as_f64).unwrap_or(0.0);
+                    (goods as f64 * pct / 100.0 + 0.5).floor()
+                };
+                (raw.max(0.0) as i64).min(goods)
+            };
+            (V::I((goods - fee).min(available).max(0)), fee)
+        }
+    } else {
+        (V::Null, 0)
+    };
+    let gift = match vuuid(vget(&r, "giftCardId")) {
+        Some(g) => super::kit::one(ctx, r#"select "id" as "id", "last_characters" as "lastCharacters" from "gift_card" where "gift_card"."id" = $1"#, &[&g]).await?,
+        None => V::Null,
+    };
+    let rto = match vuuid(vget(&r, "shipmentId")) {
+        Some(s) => super::kit::one(ctx, r#"select "waybill" as "waybill", "provider" as "provider" from "shipment" where "shipment"."id" = $1"#, &[&s]).await?,
+        None => V::Null,
+    };
+    if let V::O(f) = &mut view {
+        super::put(f, "order", order);
+        super::put(f, "exchangeOrder", exchange);
+        super::put(f, "refundable", V::A(payments.iter().map(|p| V::obj().set("id", p.0.to_string()).set("provider", p.1.clone()).set("availablePaise", p.2).build()).collect()));
+        super::put(f, "refundablePaise", available);
+        super::put(f, "suggestedRefundPaise", suggested);
+        super::put(f, "refundFeePaise", fee);
+        super::put(f, "pickupCouriers", V::A(vec![]));
+        super::put(f, "policy", V::J(policy));
+        super::put(f, "giftCard", gift);
+        super::put(f, "rtoShipment", rto);
+        super::put(f, "exchangeWishes", V::A(wishes));
+    }
+    Ok(view)
+}
