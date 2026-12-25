@@ -2979,6 +2979,8 @@ extraSections.tier1c = async (who, storeId, people) => {
 extraSections.sweep = async (who, storeId, people) => {
   /** Ids of seeded rows by input key (runId, productId, ...), tried before harvested ones. */
   const seeded = new Map<string, string[]>()
+  /** Extra sweep cases per procedure (inputs the generic cases cannot make). */
+  const sweepMore = new Map<string, [string, unknown][]>()
   // Seed one row in tables the local copy has empty, so reads are compared on data, not only on [].
   // Every row is deleted again (cleanup runs in reverse: children first); store.apps is restored.
   if (process.env.SWEEP_SEED !== '0') {
@@ -3208,6 +3210,24 @@ extraSections.sweep = async (who, storeId, people) => {
       cleanup.push(() => owner`delete from transfer where id = ${tr?.id}`)
       seeded.set('transfers.get:id', [tr?.id])
     }
+    // Extra fields: product (two, ordered by position), variant and shop definitions with values.
+    {
+      const [pv] = await owner`select id from variant where product_id = ${prod?.id} order by id limit 1`
+      const defs = await owner`insert into metafield_definition (id, store_id, owner_type, key, name, type, position, created_at) values (gen_random_uuid(), ${storeId}, 'product', 'parity_a', 'Parity A', 'single_line_text_field', 1, '2026-12-01T00:00:00Z'), (gen_random_uuid(), ${storeId}, 'product', 'parity_b', 'Parity B', 'number_integer', 0, '2026-12-02T00:00:00Z'), (gen_random_uuid(), ${storeId}, 'variant', 'parity_v', 'Parity V', 'single_line_text_field', 0, '2026-12-03T00:00:00Z'), (gen_random_uuid(), ${storeId}, 'shop', 'parity_s', 'Parity S', 'boolean', 0, '2026-12-04T00:00:00Z') returning id`
+      const vals: [number, string, unknown][] = [[0, prod?.id as string, 'hello'], [1, prod?.id as string, 7], [2, pv?.id as string, 'blue'], [3, storeId as string, true]]
+      for (const [d, ownerId, v] of vals) {
+        if (!ownerId) continue
+        const ot = ['product', 'product', 'variant', 'shop'][d]
+        await owner`insert into metafield (id, store_id, definition_id, owner_type, owner_id, value) values (gen_random_uuid(), ${storeId}, ${defs[d]?.id}, ${ot}, ${ownerId}, ${owner.json(v as never)})`
+      }
+      cleanup.push(() => owner`delete from metafield_definition where id in ${owner(defs.map((x) => x.id))}`)
+      cleanup.push(() => owner`delete from metafield where definition_id in ${owner(defs.map((x) => x.id))}`)
+      seeded.set('metaobjects.metafields:ownerId', [prod?.id as string])
+      sweepMore.set('metaobjects.metafields', [['shop', { ownerType: 'shop' }], ['shop with id', { ownerType: 'shop', ownerId: prod?.id }], ['variant', { ownerType: 'variant', ownerId: pv?.id }]])
+      sweepMore.set('giftCards.list', [['q code', { q: 'pa-ri' }], ['state active', { state: 'active' }], ['state empty', { state: 'empty' }], ['filters', { source: ['manual'], minBalancePaise: 1, expiresFrom: '2026-01-01', createdFrom: '2026-01-01T00:00:00Z' }], ['bad date', { expiresTo: '2026-02-30' }]])
+      sweepMore.set('transfers.list', [['search T', { search: '#T1' }], ['statuses', { statuses: ['draft'], createdFrom: '2026-01-01T00:00:00Z' }]])
+      sweepMore.set('suppliers.list', [['filters', { countries: ['IN'], hasGstin: false, hasOrders: false }]])
+    }
     const [ar] = await owner`insert into article (id, store_id, blog_id, title, handle, tags, author) values (gen_random_uuid(), ${storeId}, ${bl?.id}, 'Parity post', 'parity-post', ${['parity', 'news']}, 'Parity Writer') returning id`
     cleanup.push(() => owner`delete from article where id = ${ar?.id}`)
   }
@@ -3252,6 +3272,7 @@ extraSections.sweep = async (who, storeId, people) => {
     const req = js.required ?? []
     const base: Record<string, unknown> = {}
     const cases: [string, unknown][] = [['none', undefined], ['{}', {}]]
+    cases.push(...(sweepMore.get(path) ?? []))
     const idsFor = (k: string) => {
       const area = areaOf(path)
       const found = [...(seeded.get(`${path}:${k}`) ?? []), ...(seeded.get(k) ?? []), ...(ids.get(`${area}:${k}`) ?? []), ...(k !== 'id' ? [] : [...ids.entries()].filter(([x]) => x.startsWith(`${area}:`) && x.endsWith(':id')).flatMap(([, v]) => [...v]))]

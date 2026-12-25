@@ -5,7 +5,13 @@ use crate::rpc::V;
 use crate::Ctx;
 
 const fn read(p: &'static str) -> Spec {
-    Spec { required: Some(p), write: false }
+    Spec { required: Some(p), any: &[], write: false }
+}
+/// `METAFIELD_READ_PERMISSIONS`: every owner's read grant, then Custom data's.
+const METAFIELD_READ: [&str; 7] = ["products.read", "customers.read", "orders.read", "online_store.read", "content.read", "settings.read", "content.manage_types"];
+/// `canAny(ps)`: the member must hold one of `ps`.
+const fn read_any(ps: &'static [&'static str]) -> Spec {
+    Spec { required: Some(ps[0]), any: ps, write: false }
 }
 
 pub const ROUTES: &[(&str, Spec)] = &[
@@ -112,6 +118,12 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("search.boosts.get", read("online_store.read")),
     ("transfers.get", read("inventory.read")),
     ("automations.list", read("automations.read")),
+    ("metaobjects.metafieldDefinitions", read_any(&METAFIELD_READ)),
+    ("metaobjects.metafields", read_any(&METAFIELD_READ)),
+    ("giftCards.list", read("products.read")),
+    ("appearance.get", Spec { required: None, any: &[], write: false }),
+    ("transfers.list", read("inventory.read")),
+    ("suppliers.list", read("inventory.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -216,6 +228,12 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "search.boosts.get" => b3::search_boosts(ctx, i).await,
         "transfers.get" => b3::transfer_get(ctx, i).await,
         "automations.list" => b3::automations_list(ctx, i).await,
+        "metaobjects.metafieldDefinitions" => b3::metafield_definitions(ctx, i).await,
+        "metaobjects.metafields" => b3::metafields(ctx, i).await,
+        "giftCards.list" => b3::gift_cards_list(ctx, i).await,
+        "appearance.get" => b3::appearance(ctx, i).await,
+        "transfers.list" => b3::transfers_list(ctx, i).await,
+        "suppliers.list" => b3::suppliers_list(ctx, i).await,
         _ => return None,
     })
 }

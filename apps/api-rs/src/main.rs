@@ -133,7 +133,7 @@ async fn run(st: &AppState, path: &str, headers: &HeaderMap, input: serde_json::
     {
         return Out::Fallback(format!("db: {e}"));
     }
-    let scope = match scope::scope_for(&tx, member, spec.required).await {
+    let scope = match scope::scope_for(&tx, member, &spec.wanted()).await {
         Ok(s) => s,
         Err(o) => return o,
     };

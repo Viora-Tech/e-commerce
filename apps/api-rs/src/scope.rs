@@ -105,7 +105,7 @@ pub fn describe(p: &str) -> String {
 pub async fn scope_for(
     tx: &Transaction<'_>,
     member: Member,
-    required: Option<&str>,
+    wanted: &[&str],
 ) -> Result<Scope, Out> {
     let db = |e: tokio_postgres::Error| Out::Fallback(format!("db: {e}"));
     let row = tx
@@ -146,10 +146,11 @@ pub async fn scope_for(
         permissions: sanitise(&grants),
         needs_approval: sanitise(&ticks),
     };
-    if let Some(p) = required {
-        if !scope.can(p) {
-            return Err(RpcError::forbidden(format!("Your role does not allow {}", describe(p)))
-                .with_data(json!({ "required": p, "role": scope.role_slug }))
+    // `canAny`: one of them is enough; the refusal names the first, like TS.
+    if let Some(first) = wanted.first() {
+        if !wanted.iter().any(|p| scope.can(p)) {
+            return Err(RpcError::forbidden(format!("Your role does not allow {}", describe(first)))
+                .with_data(json!({ "required": first, "role": scope.role_slug }))
                 .into());
         }
     }

@@ -1376,3 +1376,327 @@ pub async fn automations_list(ctx: &Ctx<'_>, i: In) -> R<V> {
     tie_or(&rows, "workflows")?;
     Ok(V::A(rows.iter().map(|r| strip_last(kit::obj(r))).collect()))
 }
+
+const METAFIELD_OWNERS: &[&str] = &["product", "variant", "collection", "customer", "order", "page", "article", "shop"];
+
+/// `assertOwnerAccess(scope, ownerType, 'read')`: the owner's read grant, or Custom data's.
+fn metafield_read_access(ctx: &Ctx<'_>, owner: &str) -> R<()> {
+    let needed = match owner {
+        "product" | "variant" | "collection" => "products.read",
+        "customer" => "customers.read",
+        "order" => "orders.read",
+        "page" => "online_store.read",
+        "article" => "content.read",
+        _ => "settings.read",
+    };
+    if ctx.scope.can(needed) || ctx.scope.can("content.manage_types") {
+        return Ok(());
+    }
+    Err(Out::Err(crate::rpc::RpcError::forbidden(format!("Your role does not allow {needed}"))))
+}
+
+/// `listMetafieldDefinitions`: one owner type's definitions with their value counts.
+async fn metafield_definition_rows(ctx: &Ctx<'_>, owner: &str) -> R<Vec<V>> {
+    // rust-api-ok: one owner type's definitions (settings-sized)
+    let rows = query_c(ctx, r#"select "id" as "id", "owner_type" as "ownerType", "namespace" as "namespace", "key" as "key", "name" as "name", "description" as "description", "type" as "type", "list" as "list", "validations" as "validations", "storefront_access" as "storefrontAccess", "filterable" as "filterable", "position" as "position", (select count(*)::int from metafield v where v.definition_id = "metafield_definition"."id") as "values", "position"::text || ' ' || "created_at"::text from "metafield_definition" where "metafield_definition"."owner_type"::text = $1 order by "metafield_definition"."position" asc, "metafield_definition"."created_at" asc"#, &[&owner]).await?;
+    tie_or(&rows, "definitions")?;
+    Ok(rows.iter().map(|r| strip_last(kit::obj(r))).collect())
+}
+
+/// `metaobjects.metafieldDefinitions` (`canAny` of the owners' read grants).
+pub async fn metafield_definitions(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let owner = i.opt_enum("ownerType", METAFIELD_OWNERS)?.ok_or_else(|| super::bad_input("ownerType"))?;
+    metafield_read_access(ctx, &owner)?;
+    Ok(V::A(metafield_definition_rows(ctx, &owner).await?))
+}
+
+/// `metaobjects.metafields` (`getMetafields`): the definitions and one record's values by
+/// definition id (the shop's are the store's own).
+pub async fn metafields(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let owner = i.opt_enum("ownerType", METAFIELD_OWNERS)?.ok_or_else(|| super::bad_input("ownerType"))?;
+    let given = i.opt_uuid("ownerId")?;
+    if owner != "shop" && given.is_none() {
+        return Err(super::bad_input("ownerId"));
+    }
+    metafield_read_access(ctx, &owner)?;
+    let owner_id = if owner == "shop" {
+        ctx.scope.member.store_id
+    } else {
+        uuid::Uuid::parse_str(given.as_deref().unwrap_or_default()).map_err(|_| super::bad_input("ownerId"))?
+    };
+    let definitions = metafield_definition_rows(ctx, &owner).await?;
+    // rust-api-ok: one record's values (one per definition)
+    let rows = query_c(ctx, r#"select "metafield"."definition_id"::text, "metafield"."value" from "metafield" where ("metafield"."owner_type"::text = $1 and "metafield"."owner_id" = $2)"#, &[&owner, &owner_id]).await?;
+    let mut values: Vec<(String, V)> = Vec::new();
+    for r in &rows {
+        super::put(&mut values, &r.get::<_, String>(0), super::cell(r, 1));
+    }
+    Ok(V::obj().set("definitions", V::A(definitions)).set("values", V::O(values)).build())
+}
+
+/// `z.iso.date()`: a real calendar day written YYYY-MM-DD.
+fn opt_iso_date(i: &In, k: &str) -> R<Option<String>> {
+    match i.raw().get(k) {
+        None => Ok(None),
+        Some(Value::String(s)) if s.len() == 10 && chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").is_ok() && s.as_bytes()[4] == b'-' && s.as_bytes()[7] == b'-' => Ok(Some(s.clone())),
+        _ => Err(super::bad_input(k)),
+    }
+}
+
+/// `giftCards.list` (`listGiftCards`): a page of cards under the filters, the total, and the
+/// outstanding balance of active cards.
+pub async fn gift_cards_list(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let q = i.opt_str("q", 0, 200)?.filter(|q| !q.is_empty());
+    let state = i.opt_enum("state", &["active", "disabled", "expired", "empty"])?;
+    let source = i.opt_arr("source", 0, 2, super::input::enum_item(&["manual", "purchase"]))?;
+    let min = i.opt_int("minBalancePaise", 0, 9_007_199_254_740_991)?;
+    let max = i.opt_int("maxBalancePaise", 0, 9_007_199_254_740_991)?;
+    let ef = opt_iso_date(&i, "expiresFrom")?;
+    let et = opt_iso_date(&i, "expiresTo")?;
+    let cf = i.opt_iso("createdFrom")?;
+    let ct = i.opt_iso("createdTo")?;
+    let page = i.opt_int("page", 1, 9_007_199_254_740_991)?.unwrap_or(1);
+    let per = i.opt_int("perPage", 1, 100)?.unwrap_or(50);
+    if min.is_some_and(|x| x > i32::MAX as i64) || max.is_some_and(|x| x > i32::MAX as i64) {
+        return Err(Out::Fallback("balance bound past int4".into()));
+    }
+    let today: String = query_c(ctx, r#"select to_char(now() at time zone coalesce("timezone", 'Asia/Kolkata'), 'YYYY-MM-DD') from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id])
+        .await?
+        .first()
+        .map(|x| x.get(0))
+        .ok_or_else(|| Out::Fallback("no store row".into()))?;
+    let parse_dt = |s: &str| chrono::DateTime::parse_from_rfc3339(s).map(|d| d.with_timezone(&chrono::Utc)).map_err(|_| Out::Fallback("date TS reads differently".into()));
+    let mut s = super::order_where::Sql::default();
+    let state_sql = |s: &mut super::order_where::Sql, st: &str| -> String {
+        let mut live = || format!(r#"("gift_card"."expires_on" is null or "gift_card"."expires_on" >= ({}::text)::date)"#, s.p(today.clone()));
+        match st {
+            "disabled" => r#""gift_card"."disabled_at" is not null"#.to_string(),
+            "expired" => {
+                drop(live);
+                format!(r#""gift_card"."disabled_at" is null and "gift_card"."expires_on" < ({}::text)::date"#, s.p(today.clone()))
+            }
+            "empty" => format!(r#""gift_card"."disabled_at" is null and {} and "gift_card"."balance_paise" = 0"#, live()),
+            _ => format!(r#""gift_card"."disabled_at" is null and {} and "gift_card"."balance_paise" > 0"#, live()),
+        }
+    };
+    let mut w: Vec<String> = Vec::new();
+    if let Some(st) = &state {
+        w.push(state_sql(&mut s, st));
+    }
+    if let Some(xs) = source.filter(|x| !x.is_empty()) {
+        w.push(format!(r#""gift_card"."source" = any({})"#, s.p(xs)));
+    }
+    if let Some(x) = min {
+        w.push(format!(r#""gift_card"."balance_paise" >= {}"#, s.p(x as i32)));
+    }
+    if let Some(x) = max {
+        w.push(format!(r#""gift_card"."balance_paise" <= {}"#, s.p(x as i32)));
+    }
+    if let Some(d) = ef {
+        w.push(format!(r#""gift_card"."expires_on" >= ({}::text)::date"#, s.p(d)));
+    }
+    if let Some(d) = et {
+        w.push(format!(r#""gift_card"."expires_on" <= ({}::text)::date"#, s.p(d)));
+    }
+    if let Some(d) = cf {
+        w.push(format!(r#""gift_card"."created_at" >= {}"#, s.p(parse_dt(&d)?)));
+    }
+    if let Some(d) = ct {
+        w.push(format!(r#""gift_card"."created_at" < {}"#, s.p(parse_dt(&d)?)));
+    }
+    if let Some(q) = q {
+        let code: String = q.to_uppercase().chars().filter(|c| c.is_ascii_uppercase() || c.is_ascii_digit()).collect();
+        let tail: String = code.chars().skip(code.chars().count().saturating_sub(4)).collect();
+        let last = if tail.is_empty() { q.clone() } else { tail };
+        let a = s.p(format!("%{last}%"));
+        let like = format!("%{q}%");
+        let (b, c, d, e) = (s.p(like.clone()), s.p(like.clone()), s.p(like.clone()), s.p(like));
+        w.push(format!(r#"("gift_card"."last_characters" ilike {a} or "gift_card"."recipient_email" ilike {b} or "gift_card"."recipient_name" ilike {c} or "customer"."email" ilike {d} or "customer"."name" ilike {e})"#));
+    }
+    let wh = if w.is_empty() { String::new() } else { format!(" where {}", w.join(" and ")) };
+    let n = s.refs().len();
+    let lim = s.p(per);
+    let off = s.p((page - 1).saturating_mul(per));
+    let refs = s.refs();
+    // rust-api-ok: fixed fragments with placeholders; one page (perPage <= 100)
+    let rows = query_c(ctx, &format!(r#"select "gift_card"."id" as "id", "gift_card"."last_characters" as "lastCharacters", "gift_card"."initial_value_paise" as "initialValuePaise", "gift_card"."balance_paise" as "balancePaise", "gift_card"."expires_on"::text as "expiresOn", "gift_card"."disabled_at" as "disabledAt", "gift_card"."source" as "source", "gift_card"."recipient_email" as "recipientEmail", "gift_card"."recipient_name" as "recipientName", "gift_card"."created_at" as "createdAt", "gift_card"."customer_id" as "customerId", "customer"."name" as "customerName", "customer"."email" as "customerEmail", "gift_card"."order_id" as "orderId", "order"."number" as "orderNumber", "gift_card"."created_at"::text from "gift_card" left join "customer" on "customer"."id" = "gift_card"."customer_id" left join "order" on "order"."id" = "gift_card"."order_id"{wh} order by "gift_card"."created_at" desc limit {lim} offset {off}"#), &refs).await?;
+    tie_or(&rows, "gift cards")?;
+    // rust-api-ok: the count shares the filter's placeholders (the first n)
+    let total: i32 = query_c(ctx, &format!(r#"select count(*)::int from "gift_card" left join "customer" on "customer"."id" = "gift_card"."customer_id"{wh}"#), &refs[..n]).await?.first().map(|r| r.get(0)).unwrap_or(0);
+    let mut s2 = super::order_where::Sql::default();
+    let act = state_sql(&mut s2, "active");
+    let r2 = s2.refs();
+    // rust-api-ok: one aggregate row
+    let totals = query_c(ctx, &format!(r#"select coalesce(sum("gift_card"."balance_paise"), 0)::int, count(*)::int from "gift_card" where {act}"#), &r2).await?;
+    let items = rows
+        .iter()
+        .map(|r| {
+            let disabled = r.get::<_, Option<chrono::DateTime<chrono::Utc>>>(5).is_some();
+            let expires: Option<String> = r.get(4);
+            let balance: i32 = r.get(3);
+            let st = if disabled {
+                "disabled"
+            } else if expires.as_deref().is_some_and(|e| e < today.as_str()) {
+                "expired"
+            } else if balance <= 0 {
+                "empty"
+            } else {
+                "active"
+            };
+            let mut v = strip_last(kit::obj(r));
+            if let V::O(f) = &mut v {
+                super::put(f, "state", st);
+            }
+            v
+        })
+        .collect();
+    let t = totals.first();
+    Ok(V::obj()
+        .set("today", today.clone())
+        .set("total", total as i64)
+        .set("outstandingPaise", t.map(|r| r.get::<_, i32>(0) as i64).unwrap_or(0))
+        .set("activeCount", t.map(|r| r.get::<_, i32>(1) as i64).unwrap_or(0))
+        .set("rows", V::A(items))
+        .build())
+}
+
+/// `normaliseAccent`: `#rgb` / `#rrggbb` (the `#` optional), lowercased to `#rrggbb`.
+fn normalise_accent(v: Option<String>) -> V {
+    let Some(raw) = v else { return V::Null };
+    let t = super::input::js_trim(&raw);
+    let d = t.strip_prefix('#').unwrap_or(t);
+    if !(d.len() == 3 || d.len() == 6) || !d.chars().all(|c| c.is_ascii_hexdigit()) {
+        return V::Null;
+    }
+    let d = d.to_ascii_lowercase();
+    let six: String = if d.len() == 3 { d.chars().flat_map(|c| [c, c]).collect() } else { d };
+    V::S(format!("#{six}"))
+}
+
+/// `appearance.get` (`present`): this member's admin accent, the store default, the one shown.
+pub async fn appearance(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let m = &ctx.scope.member;
+    let s: Option<String> = query_c(ctx, r#"select "admin_accent" from "store" where "store"."id" = $1"#, &[&m.store_id]).await?.first().and_then(|r| r.get(0));
+    let mine: Option<String> = query_c(ctx, r#"select "admin_accent" from "store_member" where ("store_member"."store_id" = $1 and "store_member"."user_id" = $2)"#, &[&m.store_id, &m.user_id]).await?.first().and_then(|r| r.get(0));
+    let mine = normalise_accent(mine);
+    let store_default = normalise_accent(s);
+    let effective = if matches!(mine, V::Null) { store_default.clone() } else { mine.clone() };
+    Ok(V::obj()
+        .set("mine", mine)
+        .set("storeDefault", store_default)
+        .set("effective", effective)
+        .set("storeId", m.store_id.to_string())
+        .set("organizationId", m.organization_id.clone())
+        .set("canSetStoreDefault", ctx.scope.is_owner)
+        .build())
+}
+
+fn iso_param(s: &mut super::order_where::Sql, d: &str) -> R<String> {
+    let t = chrono::DateTime::parse_from_rfc3339(d).map_err(|_| Out::Fallback("date TS reads differently".into()))?;
+    Ok(s.p(t.with_timezone(&chrono::Utc)))
+}
+
+/// `transfers.list` (`listTransfers`): a page of transfers, newest number first, with units.
+pub async fn transfers_list(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let status = i.opt_enum("status", &["all", "draft", "in_transit", "received"])?;
+    let search = i.opt_str("search", 0, 200)?.filter(|x| !x.is_empty());
+    let page = i.opt_int("page", 1, 9_007_199_254_740_991)?.unwrap_or(1);
+    let per = i.opt_int("perPage", 1, 100)?.unwrap_or(25);
+    let statuses = i.opt_arr("statuses", 0, 3, super::input::enum_item(&["draft", "in_transit", "received"]))?;
+    let from_ids = i.opt_arr("fromLocationIds", 0, 50, super::input::uuid_item)?;
+    let to_ids = i.opt_arr("toLocationIds", 0, 50, super::input::uuid_item)?;
+    let cf = i.opt_iso("createdFrom")?;
+    let ct = i.opt_iso("createdTo")?;
+    let rf = i.opt_iso("receivedFrom")?;
+    let rt = i.opt_iso("receivedTo")?;
+    let mut s = super::order_where::Sql::default();
+    let mut w: Vec<String> = Vec::new();
+    if let Some(st) = status.filter(|x| x != "all") {
+        w.push(format!(r#""transfer"."status"::text = {}"#, s.p(st)));
+    }
+    if let Some(t) = search {
+        let num = t.strip_prefix('#').unwrap_or(&t);
+        let num = num.strip_prefix('T').or_else(|| num.strip_prefix('t')).unwrap_or(num).to_string();
+        let like = format!("%{t}%");
+        let (a, b, c) = (s.p(like.clone()), s.p(like), s.p(num));
+        w.push(format!(r#"("from_location"."name" ilike {a} or "to_location"."name" ilike {b} or "transfer"."number"::text = {c})"#));
+    }
+    if let Some(xs) = statuses.filter(|x| !x.is_empty()) {
+        w.push(format!(r#""transfer"."status"::text = any({})"#, s.p(xs)));
+    }
+    let uuids = |xs: Vec<String>| xs.iter().filter_map(|x| uuid::Uuid::parse_str(x).ok()).collect::<Vec<_>>();
+    if let Some(xs) = from_ids.filter(|x| !x.is_empty()) {
+        w.push(format!(r#""transfer"."from_location_id" = any({})"#, s.p(uuids(xs))));
+    }
+    if let Some(xs) = to_ids.filter(|x| !x.is_empty()) {
+        w.push(format!(r#""transfer"."to_location_id" = any({})"#, s.p(uuids(xs))));
+    }
+    for (v, col, op) in [(cf, "created_at", ">="), (ct, "created_at", "<"), (rf, "received_at", ">="), (rt, "received_at", "<")] {
+        if let Some(d) = v {
+            let p = iso_param(&mut s, &d)?;
+            w.push(format!(r#""transfer"."{col}" {op} {p}"#));
+        }
+    }
+    let wh = if w.is_empty() { String::new() } else { format!(" where {}", w.join(" and ")) };
+    let n = s.params.len();
+    let lim = s.p(per);
+    let off = s.p((page - 1).saturating_mul(per));
+    let refs = s.refs();
+    let joins = r#" from "transfer" inner join "location" "from_location" on "from_location"."id" = "transfer"."from_location_id" inner join "location" "to_location" on "to_location"."id" = "transfer"."to_location_id""#;
+    // rust-api-ok: fixed fragments with placeholders; one page (perPage <= 100)
+    let rows = query_c(ctx, &format!(r#"select "transfer"."id" as "id", "transfer"."number" as "number", "transfer"."status"::text as "status", "from_location"."name" as "fromName", "to_location"."name" as "toName", "transfer"."created_at" as "createdAt", "transfer"."shipped_at" as "shippedAt", "transfer"."received_at" as "receivedAt", (select coalesce(sum("transfer_line"."quantity"), 0)::int8 from "transfer_line" where "transfer_line"."transfer_id" = "transfer"."id") as "units"{joins}{wh} order by "transfer"."number" desc limit {lim} offset {off}"#), &refs).await?;
+    // rust-api-ok: the count shares the filter's placeholders (the first n)
+    let total: i64 = query_c(ctx, &format!(r#"select count(*){joins}{wh}"#), &refs[..n]).await?.first().map(|r| r.get(0)).unwrap_or(0);
+    Ok(V::obj().set("rows", V::A(rows.iter().map(kit::obj).collect())).set("total", total).build())
+}
+
+/// `suppliers.list` (`listSuppliers`): a page of suppliers A–Z with their purchase order counts.
+pub async fn suppliers_list(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let search = i.opt_str("search", 0, 200)?.filter(|x| !x.is_empty());
+    let page = i.opt_int("page", 1, 9_007_199_254_740_991)?.unwrap_or(1);
+    let per = i.opt_int("perPage", 1, 100)?.unwrap_or(25);
+    let countries = i.opt_arr("countries", 0, 50, super::input::str_item(0, 2))?;
+    let currencies = i.opt_arr("currencies", 0, 50, super::input::str_item(0, 3))?;
+    let has_gstin = i.opt_bool("hasGstin")?;
+    let has_orders = i.opt_bool("hasOrders")?;
+    let mut s = super::order_where::Sql::default();
+    let mut w: Vec<String> = Vec::new();
+    if let Some(t) = search {
+        let like = format!("%{t}%");
+        let (a, b, c) = (s.p(like.clone()), s.p(like.clone()), s.p(like));
+        w.push(format!(r#"("supplier"."name" ilike {a} or "supplier"."gstin" ilike {b} or "supplier"."email" ilike {c})"#));
+    }
+    if let Some(xs) = countries.filter(|x| !x.is_empty()) {
+        w.push(format!(r#""supplier"."country" = any({})"#, s.p(xs)));
+    }
+    if let Some(xs) = currencies.filter(|x| !x.is_empty()) {
+        w.push(format!(r#""supplier"."currency" = any({})"#, s.p(xs)));
+    }
+    let gst = r#"coalesce("supplier"."gstin", '') <> ''"#;
+    match has_gstin {
+        Some(true) => w.push(gst.to_string()),
+        Some(false) => w.push(format!("not {gst}")),
+        None => {}
+    }
+    let ords = r#"exists (select 1 from "purchase_order" po where po.supplier_id = "supplier"."id")"#;
+    match has_orders {
+        Some(true) => w.push(ords.to_string()),
+        Some(false) => w.push(format!("not {ords}")),
+        None => {}
+    }
+    let wh = if w.is_empty() { String::new() } else { format!(" where {}", w.join(" and ")) };
+    let n = s.params.len();
+    let lim = s.p(per);
+    let off = s.p((page - 1).saturating_mul(per));
+    let refs = s.refs();
+    // rust-api-ok: fixed fragments with placeholders; one page (perPage <= 100)
+    let rows = query_c(ctx, &format!(r#"select "supplier"."id" as "id", "supplier"."name" as "name", "supplier"."country" as "country", "supplier"."currency" as "currency", "supplier"."gstin" as "gstin", "supplier"."email" as "email", "supplier"."phone" as "phone", "supplier"."payment_terms" as "paymentTerms", "supplier"."address" as "address", (select count(*)::int8 from "purchase_order" where "purchase_order"."supplier_id" = "supplier"."id") as "orders" from "supplier"{wh} order by "supplier"."name" asc, "supplier"."id" asc limit {lim} offset {off}"#), &refs).await?;
+    // rust-api-ok: the count shares the filter's placeholders (the first n)
+    let total: i64 = query_c(ctx, &format!(r#"select count(*) from "supplier"{wh}"#), &refs[..n]).await?.first().map(|r| r.get(0)).unwrap_or(0);
+    Ok(V::obj().set("rows", V::A(rows.iter().map(kit::obj).collect())).set("total", total).build())
+}

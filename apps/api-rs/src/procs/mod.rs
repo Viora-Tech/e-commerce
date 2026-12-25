@@ -59,19 +59,32 @@ use tokio_postgres::Row;
 
 pub use input::In;
 
-/// A ported procedure's guard: `can(required)` (None: `storeProcedure`) and whether it is a
-/// change (approval ticks apply, an activity row is written).
+/// A ported procedure's guard: `can(required)` (None: `storeProcedure`), or `canAny(any)` when
+/// `any` is not empty (`required` is then its first entry), and whether it is a change
+/// (approval ticks apply, an activity row is written).
 #[derive(Clone, Copy)]
 pub struct Spec {
     pub required: Option<&'static str>,
+    pub any: &'static [&'static str],
     pub write: bool,
 }
 
+impl Spec {
+    /// The permissions of which the member must hold one (none: any member).
+    pub fn wanted(&self) -> Vec<&'static str> {
+        if !self.any.is_empty() {
+            self.any.to_vec()
+        } else {
+            self.required.into_iter().collect()
+        }
+    }
+}
+
 const fn read(p: &'static str) -> Spec {
-    Spec { required: Some(p), write: false }
+    Spec { required: Some(p), any: &[], write: false }
 }
 const fn write(p: &'static str) -> Spec {
-    Spec { required: Some(p), write: true }
+    Spec { required: Some(p), any: &[], write: true }
 }
 
 /// Every procedure api-rs answers. Anything else falls back to TS.
@@ -98,7 +111,7 @@ pub const PORTED: &[(&str, Spec)] = &[
     ("inventory.stats", read("inventory.read")),
     ("inventory.facets", read("inventory.read")),
     ("inventory.list", read("inventory.read")),
-    ("dashboard.tiles", Spec { required: None, write: false }),
+    ("dashboard.tiles", Spec { required: None, any: &[], write: false }),
     ("dashboard.todos", read("analytics.read")),
     ("dashboard.summaryExtras", read("analytics.read")),
     ("dashboard.summary", read("analytics.read")),
@@ -108,7 +121,7 @@ pub const PORTED: &[(&str, Spec)] = &[
     ("customers.tags", read("customers.read")),
     ("customers.list", read("customers.read")),
     ("customers.get", read("customers.read")),
-    ("store.shell", Spec { required: None, write: false }),
+    ("store.shell", Spec { required: None, any: &[], write: false }),
     ("orders.neighbours", read("orders.read")),
     ("orders.draftTiles", read("drafts.read")),
     ("orders.listDrafts", read("drafts.read")),
@@ -149,13 +162,13 @@ pub const PORTED: &[(&str, Spec)] = &[
     ("inventory.history", read("inventory.read")),
     ("inventory.searchVariants", read("products.read")),
     ("inventory.findByCode", read("inventory.read")),
-    ("store.origin", Spec { required: None, write: false }),
+    ("store.origin", Spec { required: None, any: &[], write: false }),
     ("store.getGeneral", read("settings.read")),
     ("products.exportRows", read("products.read")),
     ("inventory.exportRows", read("inventory.read")),
     ("orders.sheet", read("orders.read")),
     ("orders.findEmailOwner", read("orders.read")),
-    ("customers.lookupPincode", Spec { required: None, write: false }),
+    ("customers.lookupPincode", Spec { required: None, any: &[], write: false }),
     ("dashboard.cards", read("analytics.read")),
     ("analytics.targets.list", read("analytics.read")),
     ("store.getPayments", read("settings.read")),
