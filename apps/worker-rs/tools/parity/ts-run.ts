@@ -267,7 +267,94 @@ async function restockCase() {
   )
 }
 
+/**
+ * The member messages and Inbox emails (apps/worker/src/member-daily-summary.ts, member-reports.ts,
+ * inbox-chat-emails.ts): the same store lists, store transactions and core calls, with the store's
+ * channels on the fake servers and the clock at WRS_NOW (the TS sweeps take `now` for tests).
+ */
+async function memberCase(kind: 'daily' | 'reports' | 'inbox') {
+  const now = new Date(process.env.WRS_NOW ?? '')
+  if (Number.isNaN(now.getTime())) throw new Error('WRS_NOW needed')
+  const platform = await fakePlatform()
+  const { storeNotificationChannels } = await import('../../../../packages/core/src/sender-email/channels.ts')
+  const { builtInNotificationRegistry } = await import('../../../../packages/core/src/notifications/settings.ts')
+  const { sendDueDailySummaries } = await import('../../../../packages/core/src/member-account/alerts.ts')
+  const { sendDueReports } = await import('../../../../packages/core/src/member-account/reports.ts')
+  const { MEMBER_REPORTS } = await import('../../../../packages/core/src/member-account/alert-prefs.ts')
+  const { sendInboxChatEmails } = await import('../../../../packages/core/src/inbox/chat-emails.ts')
+  const dbm = await import('../../../../packages/db/src/index.ts')
+  const registry = await fakeChannelRegistry(builtInNotificationRegistry())
+  const settingsSecret = process.env.SETTINGS_SECRET ?? ''
+  const adminUrl = process.env.ADMIN_URL ?? ''
+  const opts = async (tx: never, storeId: string) => ({
+    registry,
+    settingsSecret,
+    adminUrl,
+    now,
+    storefrontUrl: process.env.STOREFRONT_URL ?? '',
+    channels: await storeNotificationChannels(tx, storeId, { registry, settingsSecret, platform }),
+  })
+  if (kind === 'inbox') {
+    const storeIds = await dbm.storesWithInboxChatEmails(db)
+    const sent = { replies: 0, transcripts: 0, staff: 0 }
+    for (const storeId of storeIds) {
+      try {
+        const n = await dbm.withStore(db, storeId, async (tx) => sendInboxChatEmails({ storeId, tx } as never, (await opts(tx as never, storeId)) as never))
+        sent.replies += n.replies
+        sent.transcripts += n.transcripts
+        sent.staff += n.staff
+      } catch (err) {
+        console.error('inbox chat emails failed', storeId, err)
+      }
+    }
+    return { stores: storeIds.length, ...sent }
+  }
+  const storeIds = kind === 'daily' ? await dbm.storesWithMemberDailySummaries(db) : await dbm.storesWithMemberReports(db)
+  let sent = 0
+  for (const storeId of storeIds) {
+    for (const report of kind === 'daily' ? [null] : MEMBER_REPORTS) {
+      try {
+        sent += await dbm.withStore(db, storeId, async (tx) => {
+          const o = (await opts(tx as never, storeId)) as never
+          return report ? sendDueReports({ storeId, tx } as never, report, o) : sendDueDailySummaries({ storeId, tx } as never, o)
+        })
+      } catch (err) {
+        console.error('member message failed', storeId, report, err)
+      }
+    }
+  }
+  return { stores: storeIds.length, sent }
+}
+
+/** `createWhatsappAppSync(...).run` with Graph on the fake server and the clock at WRS_NOW. */
+async function whatsappSyncCase() {
+  const appSecret = process.env.META_APP_SECRET
+  if (!appSecret) return { skipped: 1 }
+  const fake = process.env.FAKE_HTTP_BASE
+  if (!fake?.startsWith('http://127.0.0.1:')) throw new Error('fake servers only')
+  const { sweepWhatsappAppSync } = await import('../../../../packages/core/src/platform-apps/whatsapp-app-sync.ts')
+  const graph = 'https://graph.facebook.com/'
+  const fetchImpl = ((url: string, init: RequestInit) => {
+    if (!url.startsWith(graph)) throw new Error(`unexpected address ${url}`)
+    return fetch(`${fake}/graph/${url.slice(graph.length)}`, init)
+  }) as typeof fetch
+  return sweepWhatsappAppSync(db, {
+    fetchImpl,
+    appSecret,
+    settingsSecret: process.env.SETTINGS_SECRET ?? '',
+    previousSecrets: [],
+    now: new Date(process.env.WRS_NOW ?? ''),
+  })
+}
+
 const sweeps: Record<string, () => Promise<unknown>> = {
+  'member-daily-summary': () => memberCase('daily'),
+  'member-daily-summary:pm': () => memberCase('daily'),
+  'member-reports': () => memberCase('reports'),
+  'member-reports:monthly': () => memberCase('reports'),
+  'inbox-chat-emails': () => memberCase('inbox'),
+  'whatsapp-app-sync': whatsappSyncCase,
+  'whatsapp-app-sync:nosecret': whatsappSyncCase,
   'outbox-relay': async () => {
     // The relay worker's processor (apps/worker/src/outbox-relay.ts) with every queue under the
     // test prefix; staff push only with VAPID keys, as pushWorkerFromEnv; no sales store.

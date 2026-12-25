@@ -152,6 +152,12 @@ impl Renderer {
         Ok(out.get("ran").and_then(Json::as_bool).unwrap_or(false))
     }
 
+    /// The member report's words (`composeReport`) from the period's labels and the figures.
+    pub async fn compose_report(&self, period: &Json, figures: &Json, admin_url: &str) -> anyhow::Result<Json> {
+        let out = self.call(json!({ "op": "composeReport", "period": period, "figures": figures, "adminUrl": admin_url })).await?;
+        Ok(out.get("report").cloned().unwrap_or(Json::Null))
+    }
+
     /// Messages a merchant can switch off (`messageSwitchable`).
     pub async fn switchable(&self) -> anyhow::Result<Vec<String>> {
         let out = self.call(json!({ "op": "switchable" })).await?;

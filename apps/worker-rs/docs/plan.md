@@ -87,13 +87,17 @@ rollouts-tick, return / claim / refund / shipping-update / COD-confirm order mes
 1. The queue-level move (per-store fairness is built, 25 Dec), then the notifications and
    back-in-stock consumers in Rust: a `queue:<name>` entry, TS starting that Worker paused, Rust
    starting it with `fair::queue_limits` (about a day with an e2e test). Only when the owner asks.
-2. automations-tick with the workflow engine (several days).
+2. automations-tick with the workflow engine (several days). Its run start meters runs against
+   the store's plan (`meterRun`), so it waits on the plan/usage code; handed back 25 Dec.
 3. Done 25 Dec: apps' email extras (Affiliates invite, GST invoices links and PDFs) through the
    render step's `emailExtras`. Parity runs bun with `--no-env-file` (`RENDER_ARGS` for the
    render step) so the repo's .env never reaches a test.
 4. loyalty-points (the v2 engine, 3-4k lines of TS).
 5. Class C polls (payment-fees, courier-charges, refund-sync, shipping-tracker) against
-   fake gateways. fx-rates is done (25 Dec).
+   fake gateways. fx-rates and whatsapp-app-sync are done (25 Dec). shipping-tracker goes with
+   the order-status code (`applyTracking` recomputes order status, RTO, NDR).
+8. Done 25 Dec: member-daily-summary, member-reports, inbox-chat-emails (render step op
+   `composeReport`). seo-weekly-email waits on the SEO audit.
 6. The outbox relay's sales-store billing side effects (mark plan / usage / app bills paid, AI
    top-ups, signup invites; half a day to a day). Until then that store stays on the TS relay.
 7. Deploy: a Rust image (it also needs bun + the repo for the render step) and a compose service,

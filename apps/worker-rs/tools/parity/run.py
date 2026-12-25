@@ -242,6 +242,9 @@ def fixtures():
     sql.append(sender_fixtures())
     sql.append(shopify_fixtures())
     sql.append(import_fixtures())
+    sql.append(member_fixtures())
+    sql.append(inbox_fixtures())
+    sql.append(wa_fixtures())
     # Fixtures skip foreign keys and triggers (replica role) so each table can be seeded alone.
     return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
 
@@ -1376,6 +1379,242 @@ def indexnow_state(db=None):
     return out
 
 
+
+# ---- member messages, inbox emails, WhatsApp app sync -------------------------------------------
+
+MR, MW = u("store-mr"), u("store-mw")
+IB, IB2 = u("store-ib"), u("store-ib2")
+WA = {k: u("store-wa-" + k) for k in ("both", "refused", "down", "notoken", "old", "histfail")}
+# Member reports run at fixed instants (IST wall clock): Monday 7 Dec 10:30, 14:30, Tuesday 1 Dec 10:00.
+MEMBER_NOW = {"member-daily-summary": "2026-12-07T05:00:00.000Z", "member-daily-summary:pm": "2026-12-07T09:00:00.000Z",
+              "member-reports": "2026-12-07T05:00:00.000Z", "member-reports:monthly": "2026-12-01T04:30:00.000Z"}
+# Inbox and WhatsApp lists use the database clock: their instant is the harness start.
+LIVE_NOW = NOW.replace(microsecond=NOW.microsecond // 1000 * 1000)
+LIVE_NOW_ISO = LIVE_NOW.strftime("%Y-%m-%dT%H:%M:%S.") + f"{LIVE_NOW.microsecond // 1000:03d}Z"
+
+
+def ist(y, m, d, h=0, mi=0):
+    return (dt.datetime(y, m, d, h, mi, tzinfo=dt.timezone.utc) - dt.timedelta(minutes=330)).isoformat()
+
+
+def mins(n):
+    return (LIVE_NOW - dt.timedelta(minutes=n)).isoformat()
+
+
+def full_prefs(**over):
+    base = {"newOrder": {"email": False, "whatsapp": False}, "lowStock": {"email": False, "whatsapp": False},
+            "paymentProblem": {"email": False, "whatsapp": False}, "appErrors": {"email": False, "whatsapp": False},
+            "dailySummary": {"email": False, "whatsapp": False, "hour": 20}}
+    base.update(over)
+    return base
+
+
+def member_rows(store, members):
+    """(key, role slug, permissions, prefs, status, email, phone) per member: user, role, member rows."""
+    users, roles, perms, rows = [], {}, [], []
+    for key, slug, granted, prefs, status, email, phone in members:
+        rid = u(f"role-{store}-{slug}")
+        if slug not in roles:
+            roles[slug] = {"id": rid, "store_id": store, "name": slug.title(), "slug": slug, "is_system": slug == "owner"}
+            perms += [{"id": u(f"rp-{store}-{slug}-{p}"), "store_id": store, "role_id": rid, "permission": p} for p in granted]
+        users.append({"id": f"user-{key}", "name": key.title(), "email": email, "phone": phone})
+        rows.append({"id": u(f"sm-{store}-{key}"), "store_id": store, "user_id": f"user-{key}", "role_id": rid, "status": status, "notification_prefs": prefs})
+    return [insert("user", users), insert("role", list(roles.values())), insert("role_permission", perms), insert("store_member", rows)]
+
+
+def member_fixtures():
+    """MR: a store with a week, a month and their previous periods of orders (repeat buyers,
+    replacements, a cancelled, a test and a draft order, tracked channels, imported traffic,
+    refunds, a return), carts (abandoned, recovered, bought elsewhere, a test address) and members
+    (owner, staff with and without orders.read, already sent, another hour, invited, unreadable
+    prefs). MW: an owner who wants the daily summary on WhatsApp only (WhatsApp test mode)."""
+    (token,) = encrypt(["wa-token-mw"])
+    sql = [insert("store", [
+        {"id": MR, "slug": "wrs-mr", "name": "WRS Reports"},
+        {"id": MW, "slug": "wrs-mw", "name": "WRS Mobile", "notifications": {"enabled": ["whatsapp"], "providers": {"whatsapp": {"phoneNumberId": "5550077", "accessToken": token, "useTextMessages": "true"}}}},
+    ])]
+    daily10 = {"email": True, "whatsapp": True, "hour": 10}
+    sql += member_rows(MR, [
+        ("mr-owner", "owner", [], full_prefs(dailySummary=daily10, weeklyReport={"email": True, "whatsapp": True}, monthlyReport={"email": True, "whatsapp": False, "lastSentOn": "2026-10"}), "active", "owner@wrs-mr.test", "+919800000001"),
+        ("mr-staff", "staff", ["orders.read", "products.read"], full_prefs(dailySummary={"email": True, "whatsapp": False, "hour": 10, "lastSentOn": "2026-12-06"}, weeklyReport={"email": True, "whatsapp": False, "lastSentOn": "2026-11-23"}), "active", "staff@wrs-mr.test", None),
+        ("mr-noperm", "packer", ["products.read"], full_prefs(dailySummary=daily10, weeklyReport={"email": True, "whatsapp": False}), "active", "packer@wrs-mr.test", None),
+        ("mr-sent", "staff", [], full_prefs(dailySummary={"email": True, "whatsapp": False, "hour": 10, "lastSentOn": "2026-12-07"}, weeklyReport={"email": True, "whatsapp": False, "lastSentOn": "2026-11-30"}), "active", "sent@wrs-mr.test", None),
+        ("mr-nine", "staff", [], full_prefs(dailySummary={"email": True, "whatsapp": False, "hour": 9}), "active", "nine@wrs-mr.test", None),
+        ("mr-pm", "staff", [], full_prefs(dailySummary={"email": True, "whatsapp": False, "hour": 14}, monthlyReport={"email": True, "whatsapp": False}), "active", "pm@wrs-mr.test", "+919800000005"),
+        ("mr-invited", "staff", [], full_prefs(dailySummary=daily10), "invited", "invited@wrs-mr.test", None),
+        ("mr-junk", "staff", [], {"dailySummary": {"email": "yes", "hour": 10}, "weeklyReport": {"email": True, "whatsapp": False}}, "active", "junk@wrs-mr.test", None),
+    ])
+    sql += member_rows(MW, [("mw-owner", "owner", [], full_prefs(dailySummary={"email": False, "whatsapp": True, "hour": 10}), "active", "owner@wrs-mw.test", "+919811100000")])
+    C = {k: u("mr-cust-" + k) for k in "1234"}
+    sql.append(insert("customer", [{"id": C[k], "store_id": MR, "name": f"Buyer {k}", "email": f"buyer{k}@wrs-mr.test"} for k in C]))
+    sql.append(insert("media", [
+        {"id": u("mr-m-img"), "store_id": MR, "url": "https://cdn.wrs.test/mr-img.png", "content_type": "image/png"},
+        {"id": u("mr-m-vid"), "store_id": MR, "url": "https://cdn.wrs.test/mr-vid.mp4", "content_type": "video/mp4"},
+        {"id": u("mr-m-cover"), "store_id": MR, "url": "https://cdn.wrs.test/mr-cover.jpg", "content_type": "image/jpeg"},
+    ]))
+    sql.append(insert("product_media", [{"id": u("mr-pm"), "store_id": MR, "product_id": u("mr-prod-2"), "media_id": u("mr-m-cover"), "position": 0}]))
+    sql.append(insert("variant", [
+        {"id": u("mr-var-1"), "store_id": MR, "product_id": u("mr-prod-1"), "title": "Black", "media_id": u("mr-m-img")},
+        {"id": u("mr-var-2"), "store_id": MR, "product_id": u("mr-prod-2"), "title": "Default", "media_id": u("mr-m-vid")},
+        {"id": u("mr-var-3"), "store_id": MR, "product_id": u("mr-prod-3"), "title": "Default"},
+    ]))
+    n = iter(range(7001, 7100))
+
+    def order(k, placed, total, **kw):
+        row = {"id": u("mr-" + k), "store_id": MR, "number": next(n), "subtotal_paise": total, "total_paise": total, "placed_at": placed, "status": "open", "payment_status": "paid", "fulfillment_status": "fulfilled", "email": f"{k}@wrs-mr.test"}
+        row.update(kw)
+        return row
+    sql.append(insert("order", [
+        order("old", ist(2026, 10, 15, 12), 80000, customer_id=C["1"]),
+        order("s1", ist(2026, 9, 20, 18), 60000),
+        order("j1", ist(2026, 7, 2, 10), 45000),
+        order("n1", ist(2026, 11, 10, 16), 150000, attribution={"channel": "facebook"}),
+        order("n2", ist(2026, 11, 3, 8, 30), 90000, discount_paise=9000, subtotal_paise=99000),
+        order("p1", ist(2026, 11, 24, 12), 200000, customer_id=C["4"]),
+        order("p2", ist(2026, 11, 28, 19), 50000, attribution={"channel": "email"}),
+        order("p3", ist(2026, 11, 29, 10), 40000, customer_id=C["1"]),
+        order("w1", ist(2026, 11, 30, 11), 250000, subtotal_paise=240000, discount_paise=10000, shipping_paise=20000, tax_paise=30000, customer_id=C["1"], attribution={"channel": "instagram"}, fulfillment_status="unfulfilled"),
+        order("w2", ist(2026, 12, 2, 15, 30), 120000, customer_id=C["2"], attribution={"channel": "google"}),
+        order("w3", ist(2026, 12, 2, 21), 99900, payment_method="cod", payment_status="unpaid", fulfillment_status="unfulfilled"),
+        order("w4", ist(2026, 12, 5, 9), 100000, carried_over_paise=50000, customer_id=C["2"]),
+        order("w5", ist(2026, 12, 5, 10), 100000, carried_over_paise=100000),
+        order("w6", ist(2026, 12, 6, 23, 30), 70000, status="cancelled"),
+        order("w7", ist(2026, 12, 6, 8), 70000, is_test=True),
+        order("w8", ist(2026, 12, 6, 13), 70000, status="draft", number=-7),
+        order("w9", ist(2026, 12, 6, 18, 45), 300000, customer_id=C["3"], attribution={"channel": "instagram"}, payment_status="partially_refunded", fulfillment_status="partially_fulfilled"),
+        order("t1", ist(2026, 12, 7, 11), 70000, fulfillment_status="unfulfilled"),
+        order("t2", ist(2026, 12, 7, 13, 30), 35000, attribution={"channel": "whatsapp"}),
+        order("t3", ist(2026, 12, 7, 15), 35000),
+        order("e1", ist(2026, 12, 2, 9), 64000, email="e@wrs-mr.test"),
+        order("b1", ist(2026, 12, 4, 14), 48000, cart_id=u("mr-cart-b"), payment_method="cod", email="b@wrs-mr.test"),
+    ]))
+    line = lambda k, o, v, title, vt, qty, unit: {"id": u("mr-l-" + k), "store_id": MR, "order_id": u("mr-" + o), "variant_id": u(v), "title": title, "variant_title": vt, "quantity": qty, "unit_price_paise": unit}
+    sql.append(insert("order_line", [
+        line("w1", "w1", "mr-var-1", "Pro Mouse", "Black", 2, 120000),
+        line("w2", "w2", "mr-var-2", "Glass Pad", "Default", 1, 120000),
+        line("w9", "w9", "mr-var-3", "Wrist Rest", "Default", 3, 100000),
+        line("w4", "w4", "mr-var-1", "Pro Mouse", "Black", 1, 100000),
+        line("n1", "n1", "mr-var-2", "Glass Pad", "Default", 1, 150000),
+        line("t1", "t1", "mr-var-1", "Pro Mouse", "Black", 1, 70000),
+    ]))
+    sql.append(insert("return_request", [
+        {"id": u("mr-rr-1"), "store_id": MR, "order_id": u("mr-w1"), "number": 1, "status": "approved", "kind": "return"},
+        {"id": u("mr-rr-2"), "store_id": MR, "order_id": u("mr-w9"), "number": 2, "status": "approved", "kind": "warranty", "resolution": "repair"},
+    ]))
+    sql.append(insert("return_request_line", [
+        {"id": u("mr-rrl-1"), "store_id": MR, "return_request_id": u("mr-rr-1"), "order_line_id": u("mr-l-w1"), "quantity": 1},
+        {"id": u("mr-rrl-2"), "store_id": MR, "return_request_id": u("mr-rr-2"), "order_line_id": u("mr-l-w9"), "quantity": 1},
+    ]))
+    sql.append(insert("refund", [
+        {"id": u("mr-rf-1"), "store_id": MR, "order_id": u("mr-w2"), "payment_id": u("mr-pay"), "amount_paise": 20000, "status": "processed", "created_at": ist(2026, 12, 3, 12)},
+        {"id": u("mr-rf-2"), "store_id": MR, "order_id": u("mr-p1"), "payment_id": u("mr-pay"), "amount_paise": 15000, "status": "manual", "created_at": ist(2026, 11, 25, 12)},
+        {"id": u("mr-rf-3"), "store_id": MR, "order_id": u("mr-w9"), "payment_id": u("mr-pay"), "amount_paise": 99000, "status": "pending", "created_at": ist(2026, 12, 6, 20)},
+        {"id": u("mr-rf-4"), "store_id": MR, "order_id": u("mr-n1"), "payment_id": u("mr-pay"), "amount_paise": 30000, "status": "processed", "created_at": ist(2026, 11, 12, 9)},
+    ]))
+    sess = lambda k, at: {"id": u("mr-ms-" + k), "store_id": MR, "visitor_id": "v-" + k, "channel": "direct", "started_at": at}
+    sql.append(insert("marketing_session", [sess(f"w{i}", ist(2026, 12, 1 + i % 6, 10 + i % 9)) for i in range(14)] + [sess(f"p{i}", ist(2026, 11, 23 + i % 6, 12)) for i in range(5)] + [sess("t", ist(2026, 12, 7, 9))]))
+    sql.append(insert("imported_traffic_day", [
+        {"store_id": MR, "day": "2026-12-02", "sessions": 40, "visitors": 30},
+        {"store_id": MR, "day": "2026-11-24", "sessions": 10, "visitors": 8},
+        {"store_id": MR, "day": "2026-12-07", "sessions": 5, "visitors": 5},
+    ]))
+    cart = lambda k, updated, **kw: {"id": u("mr-cart-" + k), "store_id": MR, "status": "open", "updated_at": updated, "created_at": updated, **kw}
+    sql.append(insert("cart", [
+        cart("a", ist(2026, 12, 3, 12), email="a@wrs-mr.test"),
+        cart("b", ist(2026, 12, 4, 11), email="b@wrs-mr.test", status="converted", recovery_sent_at=ist(2026, 12, 4, 12)),
+        cart("c", ist(2026, 12, 3, 9), email="shopper@simulator.amazonses.com"),
+        cart("d", ist(2026, 12, 2, 9), phone="9800000011", status="converted"),
+        cart("e", ist(2026, 12, 1, 18), email="E@wrs-mr.test"),
+        cart("f", ist(2026, 12, 3, 10), email="f@wrs-mr.test"),
+        cart("g", ist(2026, 11, 12, 10), phone="9800000012"),
+        cart("h", ist(2026, 12, 5, 20), email="h@wrs-mr.test", recovery_sent_at=ist(2026, 12, 5, 21)),
+    ]))
+    cl = lambda k, c, qty, unit: {"id": u("mr-cl-" + k), "store_id": MR, "cart_id": u("mr-cart-" + c), "variant_id": u("mr-var-1"), "quantity": qty, "unit_price_paise": unit}
+    sql.append(insert("cart_line", [cl("a", "a", 2, 25000), cl("b", "b", 1, 48000), cl("c", "c", 1, 9000), cl("d", "d", 1, 9000), cl("e", "e", 1, 64000), cl("g", "g", 3, 10000), cl("h", "h", 1, 70000)]))
+    return "\n".join(sql)
+
+
+def inbox_fixtures():
+    """IB: the inbox app installed, a Dubai clock, conversations for each rule (reply due with
+    more lines than one email shows, too recent, emailed lately, a transcript, chats waiting for
+    staff: unassigned, assigned, alerted long ago, an anonymised one, one with no address) and
+    members (owner on defaults, staff with inbox.read, staff without). IB2: a due chat but no app."""
+    sql = [insert("store", [
+        {"id": IB, "slug": "wrs-ib", "name": "WRS Inbox", "timezone": "Asia/Dubai", "apps": {"installed": ["inbox"]}},
+        {"id": IB2, "slug": "wrs-ib2", "name": "WRS Inbox Two", "apps": {"installed": []}},
+    ])]
+    sql += member_rows(IB, [
+        ("ib-owner", "owner", [], None, "active", "owner@wrs-ib.test", None),
+        ("ib-staff", "agent", ["inbox.read"], full_prefs(inboxMessage={"email": True, "whatsapp": False}), "active", "agent@wrs-ib.test", None),
+        ("ib-other", "viewer", ["orders.read"], full_prefs(inboxMessage={"email": True, "whatsapp": False}), "active", "viewer@wrs-ib.test", None),
+    ])
+    sql.append(insert("customer", [{"id": u("ib-cust"), "store_id": IB, "name": "Asha", "email": "asha@wrs-ib.test"}]))
+
+    def conv(k, store=IB, **kw):
+        row = {"id": u("ib-c-" + k), "store_id": store, "status": "open", "last_message_at": mins(10), "created_at": mins(60)}
+        row.update(kw)
+        return row
+    sql.append(insert("inbox_conversation", [
+        conv("reply", customer_id=u("ib-cust"), contact_name=" Asha ", last_sender="staff", unread_shopper=1, last_message_at=mins(10)),
+        conv("recent", contact_email="recent@wrs-ib.test", last_sender="ai", unread_shopper=1, last_message_at=mins(2)),
+        conv("emailed", contact_email="emailed@wrs-ib.test", last_sender="staff", unread_shopper=1, last_message_at=mins(6), shopper_emailed_at=mins(15)),
+        conv("closed", contact_email=" closed@wrs-ib.test ", status="closed", closed_at=mins(5), first_response_at=mins(30), last_sender="staff", last_message_at=mins(6)),
+        conv("wait", contact_name="Ravi", last_sender="shopper", unread_staff=2, last_message_at=mins(8)),
+        conv("mine", contact_email="mine@wrs-ib.test", last_sender="shopper", unread_staff=1, last_message_at=mins(7), assignee_user_id="user-ib-staff"),
+        conv("again", last_sender="shopper", unread_staff=1, last_message_at=mins(6), unanswered_alerted_at=mins(40)),
+        conv("anon", contact_email="anon@wrs-ib.test", last_sender="staff", unread_shopper=1, anonymised_at=mins(1)),
+        conv("noaddr", last_sender="staff", unread_shopper=1, last_message_at=mins(9)),
+        conv("other", store=IB2, contact_email="x@wrs-ib.test", last_sender="staff", unread_shopper=1),
+    ]))
+    msgs, seq = [], iter(range(1, 999))
+
+    def msg(c, sender, body, at, kind="text", payload=None, store=IB):
+        i = next(seq)
+        msgs.append({"id": f"00000000-0000-7000-9000-{i:012d}", "store_id": store, "conversation_id": u("ib-c-" + c), "sender": sender, "kind": kind, "body": body, "payload": payload, "created_at": at})
+    for i in range(9):
+        msg("reply", "shopper" if i % 2 == 0 else "staff", f"Line {i} about the order", mins(50 - i))
+    msg("reply", "staff", "", mins(40), kind="note")
+    msg("reply", "staff", "", mins(39), kind="discount", payload={"code": "SAVE10"})
+    msg("reply", "staff", "  ", mins(38), kind="product")
+    msg("reply", "system", "Assigned", mins(37), kind="system")
+    msg("reply", "staff", "It ships today.\nTracking soon.", mins(10))
+    msg("recent", "ai", "Hello", mins(2))
+    msg("emailed", "staff", "Hi again", mins(6))
+    msg("closed", "shopper", "Do you ship to Pune?", mins(31))
+    msg("closed", "staff", "Yes, in 3 days", mins(30))
+    msg("closed", "shopper", "", mins(7), kind="image")
+    msg("closed", "staff", "Thanks!", mins(6))
+    msg("wait", "staff", "Can I help?", mins(20))
+    msg("wait", "shopper", "Yes", mins(9))
+    msg("wait", "shopper", "Size?", mins(8))
+    msg("mine", "shopper", "Where is my order?", mins(7))
+    for i in range(5):
+        msg("again", "shopper", f"Hello {i}", mins(12 - i))
+    msg("noaddr", "staff", "Reply", mins(9))
+    msg("other", "staff", "Reply", mins(10), store=IB2)
+    sql.append(insert("inbox_message", msgs))
+    return "\n".join(sql)
+
+
+def wa_fixtures():
+    """WhatsApp app numbers after coexistence: both syncs pending, refused by Meta, Meta down on
+    the last try, no saved token, the window over, history refused after contacts went through."""
+    tokens = encrypt([f"wa-sync-{k}" for k in WA])
+    stores, accounts = [], []
+    for (k, sid), token in zip(WA.items(), tokens):
+        notifications = None if k == "notoken" else {"enabled": ["whatsapp"], "providers": {"whatsapp": {"phoneNumberId": "ignored", "accessToken": token}}}
+        stores.append({"id": sid, "slug": f"wrs-wa-{k}", "name": f"WRS WA {k}", "notifications": notifications})
+        detail = {"coexistence": "yes", "appSyncSince": (LIVE_NOW - dt.timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%S.000Z"), "contactsSync": "pending", "historySync": "pending", "appSyncAttempts": "0", "phoneNumberId": f"77{k}"}
+        if k == "refused":
+            detail.update(contactsSync="failed", historySync="requested", appSyncAttempts="2")
+        if k == "down":
+            detail.update(appSyncAttempts="5")
+        if k == "old":
+            detail.update(appSyncSince=(LIVE_NOW - dt.timedelta(hours=25)).strftime("%Y-%m-%dT%H:%M:%S.000Z"))
+        accounts.append({"id": u("wa-acc-" + k), "store_id": sid, "platform": "whatsapp", "external_id": f"waba-{k}", "detail": detail, "updated_at": ago(1)})
+    return "\n".join([insert("store", stores), insert("platform_account", accounts)])
+
+
 class Fake:
     """A fake HTTP server that records each request (method, path with query, content type, body)."""
 
@@ -1423,6 +1662,20 @@ class Fake:
                     if label != "norefresh":
                         out["refresh_token"] = "refresh_" + label
                     return fake.reply(self, 200, out)
+                if self.path.startswith("/graph/") and "/smb_app_data" in self.path:
+                    # Fake smb_app_data, by the number: refused (400 with a code), down (500, not
+                    # JSON), histfail (history refused), else a request id per sync type.
+                    number = self.path.split("/")[3]
+                    kind = json.loads(body).get("sync_type", "")
+                    if number == "77refused" or (number == "77histfail" and kind == "history"):
+                        return fake.reply(self, 400, {"error": {"message": "(#100) Sync not allowed for this number " + "x" * 220, "code": 100}})
+                    if number == "77down":
+                        self.send_response(500)
+                        self.send_header("content-length", "4")
+                        self.end_headers()
+                        self.wfile.write(b"busy")
+                        return
+                    return fake.reply(self, 200, {"request_id": f"req-{kind}-{number}"})
                 if self.path.startswith("/graph/"):
                     # Fake Graph API: numbers ending 0000 are refused like Meta does, else a message id.
                     to = json.loads(body).get("to", "")
@@ -1526,7 +1779,7 @@ def outbox_redis_state():
     redis("del", f"indexnow:removed:{OR1}")
     return out
 # Sweeps that make outgoing requests: both sides send to the fake server.
-OUTGOING = {"indexnow", "emails-stopped", *DELIVER, *NOTIFY}
+OUTGOING = {"indexnow", "emails-stopped", *DELIVER, *NOTIFY, *MEMBER_NOW, "inbox-chat-emails", "whatsapp-app-sync"}
 
 # Sweeps that add jobs: the queue whose jobs are compared (TS and Rust under their own prefix).
 OUTBOX_QUEUES = ["{notifications}-send", "{apps}-events", "{apps}-jobs", "{push}-send", "{push}-mobile", "{inbox}-whatsapp-send", "{domains}-route", "{automations}-trigger", "{pixels}-order", "{back-in-stock}-restock"]
@@ -1608,6 +1861,10 @@ TABLES = {
         "store_credit_account",
         ("store_credit_entry", "select store_id, customer_id, amount_paise, balance_after_paise, kind, reason, expires_at, expired_entry_id, created_at from store_credit_entry order by customer_id, id"),
     ],
+    **{k: [NOTIFICATION_ROWS, ("store_member", "select store_id, user_id, notification_prefs from store_member order by store_id, user_id")] for k in MEMBER_NOW},
+    "inbox-chat-emails": [NOTIFICATION_ROWS, ("inbox_conversation", "select id, shopper_emailed_at, unanswered_alerted_at from inbox_conversation order by id")],
+    "whatsapp-app-sync": [("platform_account", "select store_id, detail, updated_at from platform_account order by store_id")],
+    "whatsapp-app-sync:nosecret": [("platform_account", "select store_id, detail, updated_at from platform_account order by store_id")],
     "retention-prune": ["cart", "cart_line", "notification", "marketing_automation_run", "outbox_event", "payment_event", "shipment_webhook_event", "discovery_event"],
 }
 
@@ -1744,6 +2001,19 @@ def main():
             env["WRS_CASE"] = json.dumps({"storeId": store, **case})
             env["STOREFRONT_URL"] = "https://shop.wrs.test/"
             rs_cmd = [exe, "notify", store, json.dumps(case)]
+        env.pop("WRS_NOW", None)
+        env.pop("META_APP_SECRET", None)
+        if sweep in MEMBER_NOW:
+            env["WRS_NOW"] = MEMBER_NOW[sweep]
+            rs_cmd = [exe, "once", sweep.split(":")[0]]
+        if sweep == "inbox-chat-emails":
+            env["WRS_NOW"] = LIVE_NOW_ISO
+            env["STOREFRONT_URL"] = "https://shop.wrs.test/"
+        if sweep.startswith("whatsapp-app-sync"):
+            env["WRS_NOW"] = LIVE_NOW_ISO
+            if not sweep.endswith(":nosecret"):
+                env["META_APP_SECRET"] = "wrs-meta-app-secret"
+            rs_cmd = [exe, "once", "whatsapp-app-sync"]
         hooks = REDIS_STATE.get(sweep)
         if hooks:
             hooks[0]()

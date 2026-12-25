@@ -11,6 +11,8 @@
  *   { id, op: 'whatsapp', template, data, to, phone?, useTextMessages?, templateLanguage? } -> { id, ok, payload, body }
  *   { id, op: 'returnsLink', raw }                   -> { id, ok, show } (store.returns: show the returns link)
  *   { id, op: 'switchable' }                         -> { id, ok, templates } (messages a store can switch off)
+ *   { id, op: 'composeReport', period, figures, adminUrl } -> { id, ok, report } (`composeReport`:
+ *     the member report's words from the figures Rust read; period carries only labels)
  *   { id, op: 'appJob', storeId, pluginId, name, data? } -> { id, ok, ran } (`dispatchAppJob`: an
  *     app's job run here, in the plugin host, as the TS worker runs it)
  *   { id, op: 'emailExtras', storeId, orderId, template, storefrontUrl? }
@@ -36,7 +38,10 @@ const db = createDb(url, { max: 2 })
 
 type Request = {
   id: number
-  op: 'email' | 'whatsapp' | 'switchable' | 'returnsLink' | 'emailExtras' | 'appJob'
+  op: 'email' | 'whatsapp' | 'switchable' | 'returnsLink' | 'emailExtras' | 'appJob' | 'composeReport'
+  period?: unknown
+  figures?: unknown
+  adminUrl?: string
   pluginId?: string
   name?: string
   raw?: unknown
@@ -96,7 +101,13 @@ async function appJob(req: Request) {
   return { ok: true, ran }
 }
 
+async function composeReportOp(req: Request) {
+  const { composeReport } = await import('../../../packages/core/src/member-account/report-compose.ts')
+  return { ok: true, report: composeReport(req.period as never, req.figures as never, req.adminUrl ?? '') }
+}
+
 async function answer(req: Request): Promise<Record<string, unknown>> {
+  if (req.op === 'composeReport') return composeReportOp(req)
   if (req.op === 'emailExtras') return emailExtras(req)
   if (req.op === 'appJob') return appJob(req)
   if (req.op === 'switchable') {

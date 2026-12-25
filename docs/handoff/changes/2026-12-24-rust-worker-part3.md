@@ -25,6 +25,13 @@ its name is in `RUST_WORKER_JOBS` on both workers, and deploy does not set it.
   sender-email-verify (SES identities), shopify-token-sweep (token exchange, re-sealed
   credential), import-snapshot-cleanup (the importer's job runs in the TS plugin host through
   the new render-step op `appJob`).
+- **Member and inbox messages (25 Dec night)**: member-daily-summary, member-reports
+  (`jobs/member_reports.rs`, shared member choices / permissions / sends in `member_alerts.rs`),
+  inbox-chat-emails, whatsapp-app-sync (fake Graph). The report's words come from the new
+  render-step op `composeReport`; the figures' SQL is drizzle's own, printed by
+  `apps/worker-rs/tools/sql-log.ts`. The sweeps take `WRS_NOW` (parity only) as TS takes `now`.
+  Handed back: shipping-tracker (courier adapters + order status recompute), automations-tick
+  (plan metering), seo-weekly-email (SEO audit).
 - **Harness safety**: bun now runs with `--no-env-file` everywhere in parity (`RENDER_ARGS` for
   the render step). Before this, bun loaded the repo's .env and one TS run tried to read a GST
   PDF from the real R2 bucket (refused, 401; nothing written).
@@ -35,6 +42,10 @@ its name is in `RUST_WORKER_JOBS` on both workers, and deploy does not set it.
   cap). No queue consumer is switched over.
 
 ## Parity
+Full run on 25 Dec night: 109 cases, all same (the 102 below plus member-daily-summary before
+and after noon, member-reports weekly and monthly, inbox-chat-emails, whatsapp-app-sync with and
+without the app secret).
+
 Full run on 25 Dec evening: 102 cases, all same, none different (everything below plus 4 app-extras
 order messages, 5 fx-rates cases, sender-email-verify, shopify-token-sweep,
 import-snapshot-cleanup).
@@ -45,7 +56,8 @@ cart-suggestions cases, outbox relay + routes, rollouts-tick). The `indexnow` ca
 difference from a cursor left in Redis by an earlier case; its setup now clears every fixture
 store's IndexNow keys, and it is same again.
 
-## TS bug found
+## TS bugs found
+#1919: the afternoon daily summary's subject says "yesterday" while it covers today so far.
 #1910: the back-in-stock brand loader uses the transaction after it has committed, so restock
 emails hang. Not fixed in TS; the harness compares against the intended behaviour.
 

@@ -40,7 +40,7 @@ pub fn notification_settings(raw: Option<&Json>) -> (Vec<String>, Vec<String>) {
 }
 
 /// The schema check of `parseNotificationSettings`: `None` when it fails (TS then uses the defaults).
-fn parse_settings(raw: Option<&Json>) -> Option<(Vec<String>, Vec<String>)> {
+pub fn parse_settings(raw: Option<&Json>) -> Option<(Vec<String>, Vec<String>)> {
     let default = None;
     let Some(Json::Object(o)) = raw else { return default };
     let strings = |v: Option<&Json>, max_len: usize, max_items: usize| -> Option<Vec<String>> {

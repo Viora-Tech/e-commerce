@@ -38,7 +38,7 @@ Riskiest (money, order state, customer messages):
 
 | # | name | schedule | weight | risk | class | status |
 |---|---|---|---|---|---|---|
-| 1 | shipping-tracker | 1 h | med | high (order status) | C | TS |
+| 1 | shipping-tracker | 1 h | med | high (order status) | C | TS. Handed back 25 Dec: every courier's `track`/`trackMany` (Delhivery, RapidShyp, Shiprocket, Shipway, ShipGlobal, ...) plus `applyTracking`, which recomputes order status, records RTO returns and NDRs and writes outbox events. Port with the order-status code, not alone. |
 | 2 | order-push | 5 min | med | high (books courier orders) | C | TS |
 | 3 | unpaid-order-expiry | 1 min | med | high (money, cancels) | C | TS |
 | 4 | preorder-balance | 1 min | low | high | C | TS |
@@ -51,21 +51,21 @@ Riskiest (money, order state, customer messages):
 | 11 | domain-certificate | 1 min | low | high | E | TS (keep) |
 | 12 | sender-email-verify | 5 min | low | med | E | TS. Ported (`src/jobs/sender_email.rs`): same as TS against a fake SES (pending, verified + MAIL FROM set, MAIL FROM kept or refused, identity lost and made again, SES failing, name taken by someone else, not due); 16 SES v2 calls identical, SigV4 checked. Refuses `SENDER_EMAIL_PROVIDER=dev`. |
 | 13 | marketing-tick | 30 s | med | high | B | TS |
-| 14 | automations-tick | 30 s | low | med | A (engine) | TS (not started: needs the workflow engine, growth sweep and run start ported together) |
+| 14 | automations-tick | 30 s | low | med | A (engine) | TS. Handed back 25 Dec: the tick's run start meters each run against the store's plan (`meterRun`, billing usage) and the growth sweep (375 lines) starts runs too; the step runner is a separate queue. Needs the plan/usage code first. |
 | 15 | import-snapshot-cleanup | 1 h | low | low | A/D | TS. Ported (`src/jobs/import_snapshots.rs`): Rust finds the stores, the importer's `cleanup-snapshots` job runs in the TS plugin host via the render step (`appJob`). Same as TS: counts, run rows, app activity and the files left in storage. |
 | 16 | review-requests | 10 min | low | med | B (enqueue only) | **Rust ✅** (due + reminder marks, one outbox row per order; the email itself goes out from the TS outbox path) |
 | 17 | review-summaries | 15 min | med | low | D (AI) | TS |
 | 18 | cart-suggestions | 15 min | low | low | A (enqueue) | **Rust ✅** (settings, AI env switch, bulk-writer switch, running run, credit estimate with shop facts, buy rule from `crates/commerce-rules`, allowance; run + items + `{ai}-bulk-write` job. 12 stores, mock/off passes, exact credit boundary; facts of all 12 stores same) |
 | 19 | affiliate-commissions | 1 h | low | high (payouts, TDS) | A | **Rust ✅** (16-commission fixture: approve, TDS, reversals, clawback, outbox) |
 | 20 | loyalty-points | 1 h | low | high | B | TS (not started: needs the whole loyalty v2 engine, about 3-4k lines of TS) |
-| 21 | member-daily-summary | 10 min | low | med | B | TS |
-| 22 | inbox-chat-emails | 2 min | low | med | B | TS |
-| 23 | member-reports | 10 min | med | low | B | TS |
+| 21 | member-daily-summary | 10 min | low | med | B | TS. Ported (`src/jobs/member_reports.rs`, `member_alerts.rs`): members' choices and permissions as TS, the daily figures and the full report (SQL copied from drizzle with `tools/sql-log.ts`), words from the render step (`composeReport`). Same as TS before and after noon: emails, WhatsApp, claims. |
+| 22 | inbox-chat-emails | 2 min | low | med | B | TS. Ported (`src/jobs/inbox_chat_emails.rs`): reply, transcript and chats-waiting rules, claims, lines (store time zone, en-IN), assigned chats. Same as TS: emails, claims, notification rows. |
+| 23 | member-reports | 10 min | med | low | B | TS. Ported (with 21): weekly (Monday) and monthly (1st) from 9:00 IST, abandoned carts, refunds to-do. Same as TS for a week and a month. |
 | 24 | home-cards | 1 h | med | low | A | **Rust ✅** (all 7 card kinds, top 6, dismissals; facts SQL copied from what drizzle sends) |
 | 25 | search-console-sweep | 1 h | low | low | A (enqueue) | **Rust ✅** (only enqueues; Google is called by the TS app job) |
 | 26 | social-due-posts | 1 min | low | med | A (enqueue) | **Rust ✅** (claims targets, rolls up posts, enqueues publish; Meta is called by the TS app job) |
 | 27 | social-routines | 15 min | low | low | A/D | TS |
-| 28 | seo-weekly-email | 10 min | low | low | B | TS |
+| 28 | seo-weekly-email | 10 min | low | low | B | TS. Handed back 25 Dec: needs the SEO audit (`seoReport`) and Search Console rows ported first. |
 | 29 | indexnow | 5 min, production only | low | low | C | **Rust ✅** |
 | 30 | billing-sweep | 1 h | med | high (charges merchants) | C | TS |
 | 31 | automations-prune | 24 h | low | low | A | **Rust ✅** |
@@ -73,7 +73,7 @@ Riskiest (money, order state, customer messages):
 | 33 | api-activity-prune | 24 h | low | low | A | **Rust ✅** |
 | 34 | store-activity-prune | 24 h | low | low | A | **Rust ✅** |
 | 35 | shopify-token-sweep | 24 h | low | med | C | TS. Ported (`src/jobs/shopify_tokens.rs`): same as TS against a fake Shopify (swapped, already expiring, legacy token, 401, no refresh token, sealed with another key, 500): counts, opened credentials and the 4 token-exchange requests identical. |
-| 36 | whatsapp-app-sync | 10 min | low | med | C | TS |
+| 36 | whatsapp-app-sync | 10 min | low | med | C | TS. Ported (`src/jobs/whatsapp_app_sync.rs`): same as TS against a fake Graph (both syncs, refused with a code, Meta down on the last try, no token, window over, history refused); no `META_APP_SECRET` is `{ skipped: 1 }`. |
 | 37 | retention-prune | cron `30 3 * * *` Asia/Kolkata | low | med (deletes carts) | A | **Rust ✅** |
 | 38 | rollouts-tick | 1 min | low | high (live prices/themes) | A (complex) | **Rust ✅** (start/end/fail with theme publish + Version history snapshot, checkout branding parsed like the zod schema, discount status, catalog settings with the rupee rule; each in its own transaction. 12 rollouts over 2 stores: 3 started, 3 ended, 5 refused/failed, all tables same) |
 | 39 | fx-rates | cron `30 21 * * *` Asia/Kolkata + once at boot | low | low | C | TS. Ported (`src/jobs/fx_rates.rs`, `once fx-rates`, its own queue `{fx}-rates` so not in `names()`): 5 cases same as TS against a fake ECB file (rates, day already kept, no INR, not the file, 503). Only the "unreachable" problem text differs (logged only). |
