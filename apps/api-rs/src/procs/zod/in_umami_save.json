@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["url",{"t":"opt","inner":{"t":"str","ops":["trim",{"max":300}]}}],["websiteId",{"t":"opt","inner":{"t":"str","ops":["trim",{"max":64}]}}],["apiKey",{"t":"opt","inner":{"t":"str","ops":["trim",{"max":2000}]}}],["waitForConsent",{"t":"opt","inner":{"t":"bool"}}]]}

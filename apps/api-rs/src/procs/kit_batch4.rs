@@ -121,38 +121,6 @@ pub async fn chatwoot_settings(ctx: &Ctx<'_>, _i: In) -> R<V> {
     })))
 }
 
-/// `growthbook.settings.get` (`growthbookSettingsView`).
-pub async fn growthbook_settings(ctx: &Ctx<'_>, _i: In) -> R<V> {
-    let (installed, raw) = app_entry(ctx, "growthbook").await?;
-    if !installed {
-        return Err(precondition("Install the GrowthBook app first"));
-    }
-    let st = lenient(zprog!("growthbook_settings"), &raw)?;
-    if !s(&st, "apiHost").is_empty() || !s(&st, "appUrl").is_empty() {
-        return Err(hand_back("growthbook address saved: URL normalising stays on TS"));
-    }
-    Ok(V::J(json!({
-        "apiHost": "", "clientKey": s(&st, "clientKey"), "decryptionKey": s(&st, "decryptionKey"), "appUrl": "",
-        "hasSecretKey": !s(&st, "secretKey").is_empty(), "cloud": false, "assigning": false, "listing": false, "openUrl": null,
-    })))
-}
-
-/// `umami.settings.get` (`umamiSettingsView`).
-pub async fn umami_settings(ctx: &Ctx<'_>, _i: In) -> R<V> {
-    let (installed, raw) = app_entry(ctx, "umami").await?;
-    if !installed {
-        return Err(precondition("Install the Umami app first"));
-    }
-    let st = lenient(zprog!("umami_settings"), &raw)?;
-    if !s(&st, "url").is_empty() {
-        return Err(hand_back("umami address saved: URL normalising stays on TS"));
-    }
-    Ok(V::J(json!({
-        "url": "", "websiteId": s(&st, "websiteId"), "hasApiKey": !s(&st, "apiKey").is_empty(),
-        "waitForConsent": st["waitForConsent"], "cloud": false, "tracking": false, "reporting": false,
-    })))
-}
-
 // ---- AI runs -----------------------------------------------------------------------------
 
 /// `ai.bulkJob` (`getAiJob`): the run and its items. An item with a suggestion hands back

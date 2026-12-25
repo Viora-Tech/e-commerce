@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=outside1 (kit 15 outside calls against local fakes, unswept), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -42,6 +42,12 @@ process.env.SETTINGS_SECRET_PREVIOUS ||= 'api-rs-parity-previous-key-0123456789'
 // its env; an api-rs started by hand needs STEP_UP_ENFORCE=1 as well).
 const stepUp = (process.env.PW_ONLY ?? '').split(',').includes('settings9-stepup')
 if (stepUp) process.env.STEP_UP_ENFORCE = '1'
+// PW_ONLY=outside1: local fakes of outside services (fake_outside.ts, port PW_FAKE_PORT, default 4659);
+// both sides trust the fake's origin, so neither ever reaches a real service.
+const wantsOutside = ((process.env.PW_ONLY ?? '').split(',').filter(Boolean).length === 0) || (process.env.PW_ONLY ?? '').split(',').includes('outside1')
+const fakes = wantsOutside ? (await import('./fake_outside')).startFakes(Number(process.env.PW_FAKE_PORT ?? 4659)) : null
+if (fakes) process.env.GROWTHBOOK_TRUSTED_ORIGINS = fakes.origin
+if (fakes) process.env.UMAMI_TRUSTED_ORIGINS = fakes.origin
 process.env.DATABASE_URL = appUrl(TS_DB)
 process.env.DATABASE_URL_OWNER = ownerUrl(TS_DB)
 process.env.REDIS_URL ||= 'redis://127.0.0.1:6379'
@@ -3881,6 +3887,123 @@ if (only.includes('settings9-stepup')) {
   await write('step-up: products.bulk delete', 'products.bulk', { ids: [NOPE], action: { kind: 'delete' } }, 'fallback')
   await write('step-up: not sensitive (rename) still ported', 'analytics.renameSavedReport', { id: NOPE, name: 'X' })
 }
+// PW_ONLY=outside1 (kit 15 outside calls, unswept when written): GrowthBook against the local fake.
+// `outside` also compares the requests each side sent to the fake (method, path, query, headers, body).
+async function outside(name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port') {
+  fakes?.take()
+  await write(name, path, input, expect)
+  const sent = fakes?.take()
+  const r = results.at(-1)
+  if (!r || !sent || r.kind !== 'port') return
+  const a = JSON.stringify(sent.ts)
+  const b = JSON.stringify(sent.rs)
+  if (a !== b) {
+    r.ok = false
+    r.note = `requests differ: ts ${a.slice(0, 300)} | rs ${b.slice(0, 300)} ${r.note}`
+  } else if (sent.ts.length) r.name += ` (${sent.ts.length} request${sent.ts.length > 1 ? 's' : ''} same)`
+}
+if (want('outside1') && fakes) {
+  const { encryptSecret } = await import('../../../packages/core/src/index')
+  const enc = (t: string) => encryptSecret(t, process.env.SETTINGS_SECRET as string)
+  const gbHost = `${fakes.origin}/gb`
+  const setGb = async (settings: Record<string, unknown> | null, installed = true) => {
+    await both(async (sql) => {
+      const [s] = await sql`select apps from store where id = ${storeId}`
+      const apps = (s?.apps ?? {}) as { installed?: string[]; settings?: Record<string, unknown> }
+      const inst = (apps.installed ?? []).filter((x) => x !== 'growthbook')
+      const next = { ...apps, installed: installed ? [...inst, 'growthbook'] : inst, settings: { ...(apps.settings ?? {}) } }
+      if (settings) next.settings.growthbook = settings
+      else delete next.settings.growthbook
+      await sql`update store set apps = ${sql.json(next)} where id = ${storeId}`
+    })
+    await fresh()
+  }
+  await setGb(null, false)
+  await outside('growthbook.settings.test: not installed', 'growthbook.settings.test', undefined)
+  await outside('growthbook.experiments: not installed', 'growthbook.experiments', undefined)
+  await setGb(null)
+  await outside('growthbook.settings.get: empty', 'growthbook.settings.get', undefined)
+  await outside('growthbook.settings.test: nothing saved', 'growthbook.settings.test', undefined)
+  await outside('growthbook.experiments: not connected', 'growthbook.experiments', undefined)
+  await outside('growthbook.settings.save: bad client key', 'growthbook.settings.save', { apiHost: gbHost, clientKey: 'key-123' })
+  await outside('growthbook.settings.save: bad address', 'growthbook.settings.save', { apiHost: 'ftp://x.example.test' })
+  await outside('growthbook.settings.save: address, key, secret', 'growthbook.settings.save', { apiHost: ` ${gbHost}/api/features/ `, clientKey: 'sdk-Good1234', secretKey: 'gb-good', appUrl: 'gb-app.example.test' })
+  await outside('growthbook.settings.get: saved', 'growthbook.settings.get', undefined)
+  await outside('growthbook.settings.save: clear app URL, keep rest', 'growthbook.settings.save', { appUrl: '', decryptionKey: 'dk-1' })
+  await setGb({ apiHost: gbHost, clientKey: 'sdk-Good1234' })
+  await outside('growthbook.settings.test: features only', 'growthbook.settings.test', undefined)
+  await outside('growthbook.experiments: no key', 'growthbook.experiments', undefined)
+  await setGb({ apiHost: gbHost, clientKey: 'sdk-Good1234', secretKey: enc('gb-good') })
+  await outside('growthbook.settings.test: features + experiments', 'growthbook.settings.test', undefined)
+  await outside('growthbook.experiments: ready (archived left out, sorted)', 'growthbook.experiments', undefined)
+  await setGb({ apiHost: gbHost, clientKey: 'sdk-Good1234', secretKey: enc('gb-bad') })
+  await outside('growthbook.settings.test: key refused', 'growthbook.settings.test', undefined)
+  await outside('growthbook.experiments: key refused (error state)', 'growthbook.experiments', undefined)
+  await setGb({ apiHost: gbHost, clientKey: 'sdk-Good1234', secretKey: enc('gb-odd') })
+  await outside('growthbook.settings.test: odd list answer', 'growthbook.settings.test', undefined)
+  await setGb({ apiHost: gbHost, clientKey: 'sdk-Good1234', secretKey: 'v9.not-a-blob' })
+  await outside('growthbook.settings.test: unreadable secret', 'growthbook.settings.test', undefined)
+  await outside('growthbook.experiments: unreadable secret', 'growthbook.experiments', undefined)
+  await setGb({ apiHost: gbHost, clientKey: 'sdk-Enc12345' })
+  await outside('growthbook.settings.test: encrypted payload', 'growthbook.settings.test', undefined)
+  await setGb({ apiHost: gbHost, clientKey: 'sdk-Junk1234' })
+  await outside('growthbook.settings.test: not JSON', 'growthbook.settings.test', undefined)
+  await setGb({ apiHost: gbHost, clientKey: 'sdk-Boom1234' })
+  await outside('growthbook.settings.test: server error', 'growthbook.settings.test', undefined)
+  await setGb({ apiHost: gbHost, clientKey: 'sdk-Gone1234' })
+  await outside('growthbook.settings.test: unknown client key', 'growthbook.settings.test', undefined)
+  // Not trusted: a private address is refused before any request (safeFetch), on both sides.
+  await setGb({ apiHost: 'http://127.0.0.2:4659/gb', clientKey: 'sdk-Good1234' })
+  await outside('growthbook.settings.test: private address refused', 'growthbook.settings.test', undefined)
+  await setGb({ apiHost: 'https://gb.example.test', clientKey: 'sdk-Good1234' })
+  await outside('growthbook.settings.test: name that does not resolve', 'growthbook.settings.test', undefined)
+  await setGb(null)
+  // Umami: the form, and the test reading the website (it notes the app's last activity).
+  const umHost = `${fakes.origin}/um`
+  const W1 = 'aaaaaaaa-1111-4111-8111-111111111111'
+  const setUm = async (settings: Record<string, unknown> | null, installed = true) => {
+    await both(async (sql) => {
+      const [s] = await sql`select apps from store where id = ${storeId}`
+      const apps = (s?.apps ?? {}) as { installed?: string[]; settings?: Record<string, unknown> }
+      const inst = (apps.installed ?? []).filter((x) => x !== 'umami')
+      const next = { ...apps, installed: installed ? [...inst, 'umami'] : inst, settings: { ...(apps.settings ?? {}) } }
+      if (settings) next.settings.umami = settings
+      else delete next.settings.umami
+      await sql`update store set apps = ${sql.json(next)} where id = ${storeId}`
+    })
+    await fresh()
+  }
+  await setUm(null, false)
+  await outside('umami.settings.test: not installed', 'umami.settings.test', undefined)
+  await setUm(null)
+  await outside('umami.settings.get: empty', 'umami.settings.get', undefined)
+  await outside('umami.settings.test: no website id', 'umami.settings.test', undefined)
+  await outside('umami.settings.save: bad website id', 'umami.settings.save', { websiteId: 'abc' })
+  await outside('umami.settings.save: bad address', 'umami.settings.save', { url: 'mailto:x@example.test' })
+  await outside('umami.settings.save: all fields', 'umami.settings.save', { url: ` ${umHost}/websites/x `, websiteId: W1.toUpperCase(), apiKey: 'um-good', waitForConsent: false })
+  await outside('umami.settings.get: saved', 'umami.settings.get', undefined)
+  await outside('umami.settings.save: clear key', 'umami.settings.save', { apiKey: '' })
+  await setUm({ websiteId: W1, apiKey: enc('um-good') })
+  await outside('umami.settings.test: no address', 'umami.settings.test', undefined)
+  await setUm({ url: umHost, websiteId: W1 })
+  await outside('umami.settings.test: no key', 'umami.settings.test', undefined)
+  await setUm({ url: umHost, websiteId: W1, apiKey: 'v2.x.y' })
+  await outside('umami.settings.test: unreadable key', 'umami.settings.test', undefined)
+  await setUm({ url: umHost, websiteId: W1, apiKey: enc('um-good') })
+  await outside('umami.settings.test: connected (activity noted)', 'umami.settings.test', undefined)
+  await outside('umami.settings.test: again (row updated)', 'umami.settings.test', undefined)
+  await setUm({ url: umHost, websiteId: W1, apiKey: enc('um-bad') })
+  await outside('umami.settings.test: key refused', 'umami.settings.test', undefined)
+  await setUm({ url: umHost, websiteId: 'bbbbbbbb-1111-4111-8111-111111111111', apiKey: enc('um-good') })
+  await outside('umami.settings.test: answer without id', 'umami.settings.test', undefined)
+  await setUm({ url: umHost, websiteId: 'cccccccc-1111-4111-8111-111111111111', apiKey: enc('um-good') })
+  await outside('umami.settings.test: number name', 'umami.settings.test', undefined)
+  await setUm({ url: umHost, websiteId: 'dddddddd-1111-4111-8111-111111111111', apiKey: enc('um-good') })
+  await outside('umami.settings.test: unknown website', 'umami.settings.test', undefined)
+  await setUm({ url: 'http://10.0.0.1/um', websiteId: W1, apiKey: enc('um-good') })
+  await outside('umami.settings.test: private address refused', 'umami.settings.test', undefined)
+  await setUm(null)
+}
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  [${r.touched.join(',')}]  ${r.ok && r.kind === 'port' ? '' : r.note.slice(0, 260)}`)
 const failed = results.filter((r) => !r.ok).length
 const ported = results.filter((r) => r.kind === 'port')
@@ -3888,6 +4011,7 @@ console.log(`\n${results.length - failed}/${results.length} match; answers ${por
 
 await Promise.all([oTs.end(), oRs.end(), tsDb.$client?.end?.(), rsDb.$client?.end?.()].filter(Boolean))
 rsProc?.kill()
+fakes?.stop()
 for (const q of [...Object.values(queuesTs), ...Object.values(queuesRs)]) await q.close()
 bullTs.disconnect()
 bullRs.disconnect()

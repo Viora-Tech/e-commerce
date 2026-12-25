@@ -45,14 +45,14 @@ pub(super) async fn require(ctx: &Ctx<'_>, app: &str, msg: &str) -> R<Value> {
 }
 
 /// `lockStoreApps` + `parseAppsSettings`: `store.apps` under the row lock.
-async fn lock_apps(ctx: &Ctx<'_>) -> R<Value> {
+pub(super) async fn lock_apps(ctx: &Ctx<'_>) -> R<Value> {
     let row = query_one_c(ctx, r#"select "apps" from "store" where "store"."id" = $1 for update"#, &[&ctx.scope.member.store_id]).await?;
     let raw: Value = row.get::<_, Option<Value>>(0).unwrap_or(Value::Null);
     parse_or(zprog!("apps_settings"), &raw, &json!({ "installed": [] })).map_err(back)
 }
 
 /// `withAppSettings(apps, app, value)` written back to `store.apps`.
-async fn put_app(ctx: &Ctx<'_>, mut apps: Value, app: &str, value: Value) -> R<()> {
+pub(super) async fn put_app(ctx: &Ctx<'_>, mut apps: Value, app: &str, value: Value) -> R<()> {
     let Some(o) = apps.as_object_mut() else { return Err(back("store.apps")) };
     let mut settings = o.get("settings").and_then(Value::as_object).cloned().unwrap_or_default();
     settings.insert(app.to_string(), value);
