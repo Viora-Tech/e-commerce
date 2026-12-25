@@ -15,7 +15,7 @@ use tokio_postgres::types::ToSql;
 
 type Param = Box<dyn ToSql + Sync + Send>;
 
-fn params(v: &[Param]) -> Vec<&(dyn ToSql + Sync)> {
+pub(super) fn params(v: &[Param]) -> Vec<&(dyn ToSql + Sync)> {
     v.iter().map(|b| b.as_ref() as &(dyn ToSql + Sync)).collect()
 }
 
@@ -25,7 +25,7 @@ fn or_null(v: &Value, k: &str) -> Option<String> {
 }
 
 /// A catalogue event in `outbox_event`, as `insertOutboxEvent` writes it.
-async fn outbox(ctx: &Ctx<'_>, kind: &str, payload: Value) -> R<()> {
+pub(super) async fn outbox(ctx: &Ctx<'_>, kind: &str, payload: Value) -> R<()> {
     exec_c(
         ctx,
         // rust-api-ok: NEW_ID_SQL is a fixed fragment
@@ -36,7 +36,7 @@ async fn outbox(ctx: &Ctx<'_>, kind: &str, payload: Value) -> R<()> {
     .map(|_| ())
 }
 
-fn uniq(ids: &[String]) -> Vec<String> {
+pub(super) fn uniq(ids: &[String]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for id in ids {
         if !out.contains(id) {
@@ -346,7 +346,7 @@ pub async fn collections_set_for_product(ctx: &Ctx<'_>, i: In) -> R<V> {
 // ---- Locations ------------------------------------------------------------------------------
 
 /// `InventoryError` through `friendly`: 400 with the message and its code.
-fn inventory_error(code: &str, msg: impl Into<String>) -> Out {
+pub(super) fn inventory_error(code: &str, msg: impl Into<String>) -> Out {
     Out::Err(RpcError::new("BAD_REQUEST", 400, msg).with_data(json!({ "code": code })))
 }
 
@@ -474,14 +474,14 @@ async fn plain_variants(ctx: &Ctx<'_>, ids: &[uuid::Uuid], location: &uuid::Uuid
     Ok(())
 }
 
-struct Level {
-    id: uuid::Uuid,
-    on_hand: i32,
-    reserved: i32,
+pub(super) struct Level {
+    pub(super) id: uuid::Uuid,
+    pub(super) on_hand: i32,
+    pub(super) reserved: i32,
 }
 
 /// `levelFor`: the row locked, made at 0 when missing.
-async fn level_for(ctx: &Ctx<'_>, variant: &uuid::Uuid, location: &uuid::Uuid) -> R<Level> {
+pub(super) async fn level_for(ctx: &Ctx<'_>, variant: &uuid::Uuid, location: &uuid::Uuid) -> R<Level> {
     let sel = r#"select "id", "on_hand", "reserved" from "inventory_level" where ("inventory_level"."variant_id" = $1 and "inventory_level"."location_id" = $2) for update"#;
     let of = |r: &tokio_postgres::Row| Level { id: r.get(0), on_hand: r.get(1), reserved: r.get(2) };
     if let Some(r) = query_opt_c(ctx, sel, &[variant, location]).await? {
@@ -504,7 +504,7 @@ async fn level_for(ctx: &Ctx<'_>, variant: &uuid::Uuid, location: &uuid::Uuid) -
 }
 
 /// `changeStock` for a variant with its own stock.
-async fn change_stock(ctx: &Ctx<'_>, variant: &uuid::Uuid, location: &uuid::Uuid, delta: i64, reason: &str, note: Option<&str>) -> R<i64> {
+pub(super) async fn change_stock(ctx: &Ctx<'_>, variant: &uuid::Uuid, location: &uuid::Uuid, delta: i64, reason: &str, note: Option<&str>) -> R<i64> {
     let level = level_for(ctx, variant, location).await?;
     if delta == 0 {
         return Ok(i64::from(level.on_hand));
@@ -536,7 +536,7 @@ async fn change_stock(ctx: &Ctx<'_>, variant: &uuid::Uuid, location: &uuid::Uuid
 }
 
 /// `sellableAvailable` for one tracked variant: (product id, available).
-async fn sellable(ctx: &Ctx<'_>, variant: &uuid::Uuid) -> R<Option<(String, i64)>> {
+pub(super) async fn sellable(ctx: &Ctx<'_>, variant: &uuid::Uuid) -> R<Option<(String, i64)>> {
     let row = query_opt_c(
         ctx,
         r#"select "variant"."product_id"::text, coalesce(sum("inventory_level"."on_hand" - "inventory_level"."reserved") filter (where "inventory_level"."fulfils_online" = true), 0)::int from "variant" left join "inventory_level" on "inventory_level"."variant_id" = "variant"."id" where ("variant"."id" = $1 and "variant"."track_inventory" = true) group by "variant"."id", "variant"."product_id""#,
@@ -547,7 +547,7 @@ async fn sellable(ctx: &Ctx<'_>, variant: &uuid::Uuid) -> R<Option<(String, i64)
 }
 
 /// `adjustStock` for a variant with its own stock, with the low / out of stock events.
-async fn adjust_stock(ctx: &Ctx<'_>, variant: &uuid::Uuid, location: &uuid::Uuid, delta: i64, reason: &str, note: Option<&str>) -> R<i64> {
+pub(super) async fn adjust_stock(ctx: &Ctx<'_>, variant: &uuid::Uuid, location: &uuid::Uuid, delta: i64, reason: &str, note: Option<&str>) -> R<i64> {
     if delta == 0 {
         return change_stock(ctx, variant, location, delta, reason, note).await;
     }
@@ -576,13 +576,13 @@ async fn adjust_stock(ctx: &Ctx<'_>, variant: &uuid::Uuid, location: &uuid::Uuid
 }
 
 /// `setStock` for a variant with its own stock.
-async fn set_stock(ctx: &Ctx<'_>, variant: &uuid::Uuid, location: &uuid::Uuid, on_hand: i64, reason: &str, note: Option<&str>) -> R<i64> {
+pub(super) async fn set_stock(ctx: &Ctx<'_>, variant: &uuid::Uuid, location: &uuid::Uuid, on_hand: i64, reason: &str, note: Option<&str>) -> R<i64> {
     let level = level_for(ctx, variant, location).await?;
     adjust_stock(ctx, variant, location, on_hand - i64::from(level.on_hand), reason, note).await
 }
 
 /// Automatic collections with a stock condition, read before anything is written.
-async fn stock_rules(ctx: &Ctx<'_>) -> R<Vec<super::collection_sync::Rules>> {
+pub(super) async fn stock_rules(ctx: &Ctx<'_>) -> R<Vec<super::collection_sync::Rules>> {
     Ok(super::collection_sync::load_rules(ctx).await?.into_iter().filter(|r| r.reads_stock()).collect())
 }
 

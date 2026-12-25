@@ -284,11 +284,49 @@ non-owner ("Parity editor" role, approval ticked on inventory.write) for `store.
 extra fields with and without the record's grant, an approval-queued stock edit and a reorder.
 `cargo test --release -- kit_writes_a kit_writes_b mo_values`: 7/7.
 
-Not ported in this group (stay on TS): `products.save`/`duplicate`/`import`/`bulkEdit`/
-`removeVariants` (the full product writer, prices, media), `products.updateVariant` (prices and
-the whole variant row), `products.setComponents`, `addImages`/`setVariantImages` (media),
-`inventory.saveScannedCode`, purchase orders and transfers (money, emails, PDFs, serials), every
-delete.
+Not ported in this group: see groups D and E below for the product writer, purchase orders
+and transfers. Still on TS: `products.import`/`bulkEdit`, `addImages`/`setVariantImages` (media),
+`inventory.saveScannedCode`, every delete.
+
+## Writes, groups D and E: stock documents and the product writer (25 Dec)
+
+`src/procs/kit_writes_d.rs` (transfers, purchase orders, suppliers, inbound shipments) and
+`src/procs/kit_writes_e.rs` (the product writer); guards in `kit_routes_writes.rs`. Shared hunks:
+`rpc::undefined()` (a procedure that returns nothing answers the body `{}`, as oRPC does),
+kit_writes_c's stock helpers (`level_for`, `change_stock`, `adjust_stock`, `set_stock`,
+`sellable`, `outbox`, `inventory_error`) are `pub(super)`, `mo_values::js_trim` too.
+
+Ported (20):
+- `transfers.save`, `ship`, `receive` (adjustStock + adjustIncoming, document numbers under the
+  advisory lock).
+- `purchaseOrders.save` (draft rewrite keeping line ids, sent-order edits moving incoming stock,
+  received/closed price fixes, `markOrdered` inside), `markOrdered`, `receive` (weighted average
+  cost, `fillMissingSaleCost`, the receipt rows, promised units), `close`, `cancel`, `reopen`,
+  `duplicate`, `setLineWeight`. Costing (`recost`) is ported for a group with no charges: each
+  line's landed cost is its goods cost per unit (`convertToPaise`, `divRound`, `revaluedCost`).
+- `suppliers.save`, `suppliers.bulkUpdate`, `inboundShipments.save` (no tracking),
+  `inboundShipments.setStatus`.
+- `products.save` (createProduct / updateProduct: productRow, syncOptions, the variant matrix
+  diff, variantRow with the pre-order override, stock delta or count, fillMissingSaleCost,
+  removeVariants, pruneOptionValues, the handle change, events, then the automatic collections
+  re-sync and `products.get`), `products.duplicate`, `updateVariant`, `removeVariants`,
+  `setComponents` (bundle rules, the own-stock write-off, the legacy columns).
+
+No email or PDF is sent by any of these (`purchaseOrders.email`/`.pdf` stay on TS). Hand-backs
+kept on purpose: any image (named in a save, already on the product, or on a duplicate with
+photos); an order on an inbound shipment or with a charge in its costing group; serial numbers on
+a receipt; a variant that is a bundle or that a bundle is made from (stock through components);
+an uppercase uuid (TS compares raw strings); Zod refines (same locations, a repeated product, an
+exchange rate, the deposit superRefine); dates through `z.coerce.date` (expectedAt on an order,
+the sale window, launch, arrivedAt) and impossible days; tracking on an inbound shipment (TS may
+call the carrier); a missing product (TS throws); non-ASCII handles, option text or supplier
+names.
+
+Sweep `tools/parity_writes.ts` with the `stockdocs` and `pwriter` sections (image-free fixture
+products PX/PY, a draft transfer, three purchase orders, a supplier, three shipments):
+full run **337/338** (97 new cases; the one miss was the harness expecting a port where the
+phone hook rightly hands back, fixed to expect the fallback), then `PW_ONLY=stockdocs,pwriter`
+**98/98**; answers and DB diff match on every case, every table the same at the end. `cargo test --release -- kit_writes_a kit_writes_b mo_values`: 7/7.
 
 ## Fallbacks kept on purpose (TS answers)
 

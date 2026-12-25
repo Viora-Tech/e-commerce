@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -701,6 +701,153 @@ if (want('members')) {
   await write('non-owner: stock edit (needs approval)', 'inventory.edit', { variantId: V1, locationId: LOC, mode: 'adjust', value: 1, reason: 'received' }, 'fallback')
   await write('non-owner: collections.reorder', 'collections.reorder', { id: fid('CM'), productIds: [P2, P1] })
   headers.set('cookie', ownerCookie)
+}
+
+// ---- groups D and E (stock documents, the product writer) ----
+// Image-free fixtures: product PX (options Size S/M, variants VX1/VX2) and PY (one variant VY1);
+// location L3; draft transfer T1; purchase orders PO1 (draft), PO2 (ordered), PO3 (draft).
+if ((want('stockdocs') || want('pwriter')) && LOC) {
+  await both(async (sql) => {
+    await sql`insert into location (id, store_id, name, created_at) values (${fid('L3')}, ${storeId}, 'Parity shop 3', ${past})`
+    await sql`insert into product (id, store_id, title, handle, status, created_at, updated_at) values
+      (${fid('PX')}, ${storeId}, 'Parity tee', 'parity-tee', 'draft', ${past}, ${past}),
+      (${fid('PY')}, ${storeId}, 'Parity pack', 'parity-pack', 'active', ${past}, ${past})`
+    await sql`insert into product_option (id, store_id, product_id, name, position) values (${fid('OX')}, ${storeId}, ${fid('PX')}, 'Size', 0)`
+    await sql`insert into product_option_value (id, store_id, option_id, value, position) values
+      (${fid('OXS')}, ${storeId}, ${fid('OX')}, 'S', 0), (${fid('OXM')}, ${storeId}, ${fid('OX')}, 'M', 1)`
+    await sql`insert into variant (id, store_id, product_id, title, price_paise, cost_paise, position, updated_at) values
+      (${fid('VX1')}, ${storeId}, ${fid('PX')}, 'S', 50000, null, 0, ${past}),
+      (${fid('VX2')}, ${storeId}, ${fid('PX')}, 'M', 52000, 400, 1, ${past}),
+      (${fid('VY1')}, ${storeId}, ${fid('PY')}, 'Default', 90000, null, 0, ${past})`
+    await sql`insert into variant_option_value (id, store_id, variant_id, option_value_id) values
+      (${fid('VOS')}, ${storeId}, ${fid('VX1')}, ${fid('OXS')}), (${fid('VOM')}, ${storeId}, ${fid('VX2')}, ${fid('OXM')})`
+    await sql`insert into inventory_level (id, store_id, variant_id, location_id, on_hand) values
+      (${fid('IX1')}, ${storeId}, ${fid('VX1')}, ${LOC}, 6), (${fid('IX2')}, ${storeId}, ${fid('VX2')}, ${LOC}, 1),
+      (${fid('IY1')}, ${storeId}, ${fid('VY1')}, ${LOC}, 3)`
+    await sql`insert into transfer (id, store_id, number, from_location_id, to_location_id, status, created_at) values
+      (${fid('T1')}, ${storeId}, 9001, ${LOC}, ${fid('L3')}, 'draft', ${past})`
+    await sql`insert into transfer_line (id, store_id, transfer_id, variant_id, quantity) values (${fid('TL1')}, ${storeId}, ${fid('T1')}, ${fid('VX1')}, 2)`
+    await sql`insert into purchase_order (id, store_id, number, supplier_name, location_id, status, ordered_at, created_at, updated_at) values
+      (${fid('PO1')}, ${storeId}, 9001, 'Parity supplier', ${LOC}, 'draft', null, ${past}, ${past}),
+      (${fid('PO2')}, ${storeId}, 9002, 'Parity supplier', ${LOC}, 'ordered', ${past}, ${past}, ${past}),
+      (${fid('PO3')}, ${storeId}, 9003, 'Parity supplier', ${LOC}, 'draft', null, ${past}, ${past})`
+    await sql`insert into purchase_order_line (id, store_id, purchase_order_id, variant_id, quantity, unit_price_minor) values
+      (${fid('POL1')}, ${storeId}, ${fid('PO1')}, ${fid('VX1')}, 5, 1000), (${fid('POL2')}, ${storeId}, ${fid('PO1')}, ${fid('VX2')}, 3, 500),
+      (${fid('POL3')}, ${storeId}, ${fid('PO2')}, ${fid('VY1')}, 4, 2000), (${fid('POL4')}, ${storeId}, ${fid('PO3')}, ${fid('VY1')}, 1, 0)`
+    await sql`update inventory_level set incoming = 4 where id = ${fid('IY1')}`
+  })
+  await fresh()
+}
+
+if (want('stockdocs') && LOC) {
+  const L3 = fid('L3')
+  const [VX1, VX2, VY1] = [fid('VX1'), fid('VX2'), fid('VY1')]
+  await write('transfers.save: new', 'transfers.save', { fromLocationId: LOC, toLocationId: L3, note: ' move ', lines: [{ variantId: VX2, quantity: 1 }] })
+  await write('transfers.save: rewrite draft', 'transfers.save', { id: fid('T1'), fromLocationId: LOC, toLocationId: L3, note: '', lines: [{ variantId: VX1, quantity: 3 }, { variantId: VY1, quantity: 1 }] })
+  await write('transfers.save: same locations (zod)', 'transfers.save', { fromLocationId: LOC, toLocationId: LOC, lines: [{ variantId: VX1, quantity: 1 }] }, 'fallback')
+  await write('transfers.save: repeated product (zod)', 'transfers.save', { fromLocationId: LOC, toLocationId: L3, lines: [{ variantId: VX1, quantity: 1 }, { variantId: VX1, quantity: 2 }] }, 'fallback')
+  await write('transfers.save: unknown location', 'transfers.save', { fromLocationId: LOC, toLocationId: NOPE2, lines: [{ variantId: VX1, quantity: 1 }] })
+  await write('transfers.save: unknown product', 'transfers.save', { fromLocationId: LOC, toLocationId: L3, lines: [{ variantId: NOPE2, quantity: 1 }] })
+  await write('transfers.save: unknown transfer', 'transfers.save', { id: NOPE2, fromLocationId: LOC, toLocationId: L3, lines: [{ variantId: VX1, quantity: 1 }] })
+  await write('transfers.ship', 'transfers.ship', { id: fid('T1') })
+  await write('transfers.ship: again', 'transfers.ship', { id: fid('T1') })
+  await write('transfers.save: shipped is locked', 'transfers.save', { id: fid('T1'), fromLocationId: LOC, toLocationId: L3, lines: [{ variantId: VX1, quantity: 1 }] })
+  await write('transfers.receive', 'transfers.receive', { id: fid('T1') })
+  await write('transfers.receive: again', 'transfers.receive', { id: fid('T1') })
+  await write('transfers.ship: unknown', 'transfers.ship', { id: NOPE2 })
+  await write('transfers.ship: uppercase id', 'transfers.ship', { id: fid('T1').toUpperCase() }, 'fallback')
+
+  await write('po.save: draft rewrite', 'purchaseOrders.save', { id: fid('PO1'), supplierName: ' Parity supplier ', name: 'Restock', supplierEmail: 'a@b.co', locationId: LOC, lines: [{ variantId: VX1, quantity: 6, unitPriceMinor: 1000 }, { variantId: VX2, quantity: 3, unitPriceMinor: 500, kind: 'sample', hsnCode: '8471' }] })
+  await write('po.markOrdered', 'purchaseOrders.markOrdered', { id: fid('PO1') })
+  await write('po.markOrdered: again', 'purchaseOrders.markOrdered', { id: fid('PO1') })
+  await write('po.save: sent order, more units', 'purchaseOrders.save', { id: fid('PO1'), supplierName: 'Parity supplier', locationId: LOC, lines: [{ variantId: VX1, quantity: 8, unitPriceMinor: 1200 }, { variantId: VX2, quantity: 3, unitPriceMinor: 0 }] })
+  await write('po.save: sent order, new currency', 'purchaseOrders.save', { id: fid('PO1'), supplierName: 'Parity supplier', locationId: LOC, currency: 'USD', fxRate: '83.25', lines: [] })
+  await write('po.receive: part', 'purchaseOrders.receive', { id: fid('PO1'), receipts: [{ lineId: fid('POL1'), accepted: 2, rejected: 1 }], note: ' first box ' })
+  await write('po.receive: rest (clamped)', 'purchaseOrders.receive', { id: fid('PO1'), receipts: [{ lineId: fid('POL1'), accepted: 50 }, { lineId: fid('POL2'), accepted: 3 }, { lineId: NOPE2, accepted: 1 }] })
+  await write('po.receive: nothing left', 'purchaseOrders.receive', { id: fid('PO1'), receipts: [{ lineId: fid('POL1'), accepted: 1 }] })
+  await write('po.receive: serials', 'purchaseOrders.receive', { id: fid('PO2'), receipts: [{ lineId: fid('POL3'), accepted: 1, serials: ['SN1'] }] }, 'fallback')
+  await write('po.receive: zero units', 'purchaseOrders.receive', { id: fid('PO2'), receipts: [{ lineId: fid('POL3'), accepted: 0 }] })
+  await write('po.save: received, price fix', 'purchaseOrders.save', { id: fid('PO1'), supplierName: 'Parity supplier', locationId: LOC, lines: [{ variantId: VX1, quantity: 8, unitPriceMinor: 1100 }, { variantId: VX2, quantity: 3, unitPriceMinor: 0 }] })
+  await write('po.save: received, quantity locked', 'purchaseOrders.save', { id: fid('PO1'), supplierName: 'Parity supplier', locationId: LOC, lines: [{ variantId: VX1, quantity: 9, unitPriceMinor: 1100 }] })
+  await write('po.setLineWeight', 'purchaseOrders.setLineWeight', { id: fid('PO1'), variantId: VX1, weightGrams: 250 })
+  await write('po.setLineWeight: not on order', 'purchaseOrders.setLineWeight', { id: fid('PO1'), variantId: VY1, weightGrams: null })
+  await write('po.close', 'purchaseOrders.close', { id: fid('PO2') })
+  await write('po.close: again', 'purchaseOrders.close', { id: fid('PO2') })
+  await write('po.reopen: closed', 'purchaseOrders.reopen', { id: fid('PO2') })
+  await write('po.cancel: draft', 'purchaseOrders.cancel', { id: fid('PO3') })
+  await write('po.reopen: cancelled draft', 'purchaseOrders.reopen', { id: fid('PO3') })
+  await write('po.cancel: ordered', 'purchaseOrders.cancel', { id: fid('PO2') })
+  await write('po.reopen: received', 'purchaseOrders.reopen', { id: fid('PO1') })
+  await write('po.duplicate', 'purchaseOrders.duplicate', { id: fid('PO1') })
+  await write('po.duplicate: unknown', 'purchaseOrders.duplicate', { id: NOPE2 })
+  await write('po.save: new, ordered at once', 'purchaseOrders.save', { supplierName: 'New supplier', supplierPhone: ' 98765 ', locationId: LOC, note: 'n', markOrdered: true, lines: [{ variantId: VX2, quantity: 2, unitPriceMinor: 700 }] })
+  await write('po.save: new in USD', 'purchaseOrders.save', { supplierName: 'US supplier', locationId: LOC, currency: 'USD', fxRate: ' 83.25 ', expectedAt: null, lines: [{ variantId: VX1, quantity: 3, unitPriceMinor: 199 }] })
+  await write('po.save: new, empty, ordered', 'purchaseOrders.save', { supplierName: 'Empty', locationId: LOC, markOrdered: true, lines: [] })
+  await write('po.save: unknown supplier', 'purchaseOrders.save', { supplierId: NOPE2, supplierName: 'X', locationId: LOC, lines: [] })
+  await write('po.save: unknown location', 'purchaseOrders.save', { supplierName: 'X', locationId: NOPE2, lines: [] })
+  await write('po.save: repeated product (zod)', 'purchaseOrders.save', { supplierName: 'X', locationId: LOC, lines: [{ variantId: VX1, quantity: 1, unitPriceMinor: 1 }, { variantId: VX1, quantity: 2, unitPriceMinor: 1 }] }, 'fallback')
+  await write('po.save: bad rate (zod)', 'purchaseOrders.save', { supplierName: 'X', locationId: LOC, currency: 'USD', fxRate: '0', lines: [] }, 'fallback')
+  await write('po.save: expected date', 'purchaseOrders.save', { supplierName: 'X', locationId: LOC, expectedAt: '2027-01-05', lines: [] }, 'fallback')
+  await both((sql) => sql`insert into supplier (id, store_id, name, created_at, updated_at) values (${fid('SU1')}, ${storeId}, 'Parity Traders', ${past}, ${past})`)
+  await both((sql) => sql`insert into inbound_shipment (id, store_id, number, status, carrier, tracking_number, created_at, updated_at) values (${fid('IS1')}, ${storeId}, 9001, 'in_transit', null, null, ${past}, ${past}), (${fid('IS2')}, ${storeId}, 9002, 'delivered', null, null, ${past}, ${past}), (${fid('IS3')}, ${storeId}, 9003, 'planned', 'dhl', '123', ${past}, ${past})`)
+  await fresh()
+  await write('suppliers.save: new', 'suppliers.save', { name: ' Parity Imports ', gstin: '27aapfu0939f1zv', country: 'cn', currency: 'CNY', email: '', address: ' Shenzhen ', contacts: [{ kind: 'wechat', value: ' pi01 ', label: '' }, { kind: 'email', value: 'x@y.co', label: 'Sales' }], paymentTerms: '30 days' })
+  await write('suppliers.save: same name', 'suppliers.save', { name: 'parity traders' })
+  await write('suppliers.save: edit', 'suppliers.save', { id: fid('SU1'), name: 'Parity Traders', notes: ' good ', paymentTerms: '' })
+  await write('suppliers.save: edit with contacts', 'suppliers.save', { id: fid('SU1'), name: 'Parity Traders Co', contacts: [] })
+  await write('suppliers.save: unknown', 'suppliers.save', { id: NOPE2, name: 'Nobody here' })
+  await write('suppliers.save: phone (libphonenumber hook)', 'suppliers.save', { name: 'Phone Co', phone: ' 98765 43210 ' }, 'fallback')
+  await write('suppliers.save: non-ASCII name', 'suppliers.save', { name: 'Café supplies' }, 'fallback')
+  await write('suppliers.bulkUpdate: currency + terms', 'suppliers.bulkUpdate', { ids: [fid('SU1'), NOPE2], currency: 'USD', paymentTerms: ' net 15 ' })
+  await write('suppliers.bulkUpdate: clear terms', 'suppliers.bulkUpdate', { ids: [fid('SU1')], country: 'us', paymentTerms: '' })
+  await write('suppliers.bulkUpdate: nothing', 'suppliers.bulkUpdate', { ids: [fid('SU1')] })
+  await write('inbound.save: new', 'inboundShipments.save', { reference: ' BOX-1 ', port: 'Nhava Sheva', expectedAt: '2027-01-10', billOfEntryDate: null, status: 'planned', note: '' })
+  await write('inbound.save: edit', 'inboundShipments.save', { id: fid('IS1'), reference: 'Ref', billOfEntryNo: '123', billOfEntryDate: '2026-12-20', status: 'at_port' })
+  await write('inbound.save: drop tracking', 'inboundShipments.save', { id: fid('IS3'), status: 'cleared' })
+  await write('inbound.save: delivered by hand', 'inboundShipments.save', { id: fid('IS1'), status: 'delivered' })
+  await write('inbound.save: still delivered', 'inboundShipments.save', { id: fid('IS2'), status: 'delivered', note: 'n' })
+  await write('inbound.save: unknown', 'inboundShipments.save', { id: NOPE2, status: 'planned' })
+  await write('inbound.save: impossible day', 'inboundShipments.save', { expectedAt: '2027-02-31' }, 'fallback')
+  await write('inbound.save: tracking', 'inboundShipments.save', { carrier: 'dhl', trackingNumber: '42', status: 'planned' }, 'fallback')
+  await write('inbound.setStatus', 'inboundShipments.setStatus', { id: fid('IS1'), status: 'cleared' })
+  await write('inbound.setStatus: delivered one', 'inboundShipments.setStatus', { id: fid('IS2'), status: 'planned' })
+  await write('inbound.setStatus: unknown', 'inboundShipments.setStatus', { id: NOPE2, status: 'planned' })
+}
+
+if (want('pwriter') && LOC) {
+  const [PX, PY, VX1, VX2, VY1] = [fid('PX'), fid('PY'), fid('VX1'), fid('VX2'), fid('VY1')]
+  const sizes = [{ id: fid('OX'), name: 'Size', values: [{ id: fid('OXS'), value: 'S' }, { id: fid('OXM'), value: 'M' }] }]
+  await write('products.save: new, one variant', 'products.save', { title: ' Parity mug ', variants: [{ optionValues: [], pricePaise: 29900 }] })
+  await write('products.save: new, same title', 'products.save', { title: 'Parity mug', status: 'active', tags: [' Mugs ', 'mugs', 'Gift'], vendor: '', seoKeywords: ['a', 'A'], templateSuffix: '', variants: [{ optionValues: [], pricePaise: null, sku: ' MUG-2 ', onHand: 4, trackInventory: true }] })
+  await write('products.save: new, options and stock', 'products.save', { title: 'Parity cap', handle: 'parity-cap', description: { root: { children: [] } }, options: [{ name: 'Colour', values: [{ value: 'Red' }, { value: 'Blue' }] }], variants: [{ optionValues: ['Red'], pricePaise: 1000, onHand: 2, preorderAllowed: false }, { optionValues: ['Blue'], pricePaise: 1100, costPaise: 500, weightUnit: 'g', hsCode: '', boxOwn: true }], inventoryReason: 'received', mediaIds: [] })
+  await write('products.save: update tee', 'products.save', { id: PX, title: 'Parity tee 2', handle: 'parity-tee-new', status: 'active', options: sizes, variants: [{ id: VX1, optionValues: ['S'], pricePaise: 51000, stockDelta: 2, preorderLimit: 5 }, { id: VX2, optionValues: ['M'], pricePaise: 52000, onHand: 4, costPaise: 450 }] })
+  await write('products.save: add a size, drop M', 'products.save', { id: PX, title: 'Parity tee 2', options: [{ id: fid('OX'), name: 'Size', values: [{ id: fid('OXS'), value: 'S' }, { value: 'L' }] }], variants: [{ id: VX1, optionValues: ['S'], pricePaise: 51000, preorderAllowed: true, preorderLimit: null }, { optionValues: ['L'], pricePaise: 53000, onHand: 1 }] })
+  await write('products.save: unknown value', 'products.save', { id: PX, title: 'Parity tee 2', options: sizes, variants: [{ id: VX1, optionValues: ['XL'], pricePaise: 1 }] })
+  await write('products.save: duplicate variant', 'products.save', { id: PX, title: 'Parity tee 2', options: sizes, variants: [{ optionValues: ['S'], pricePaise: 1 }, { optionValues: ['S'], pricePaise: 2 }] })
+  await write('products.save: deposit above price', 'products.save', { title: 'Parity pre', preorderEnabled: true, preorderPaymentMode: 'fixed', preorderDepositPaise: 5000, variants: [{ optionValues: [], pricePaise: 4000 }] })
+  await write('products.save: deposit missing (zod)', 'products.save', { title: 'Parity pre', preorderEnabled: true, preorderPaymentMode: 'fixed', variants: [{ optionValues: [], pricePaise: 4000 }] }, 'fallback')
+  await write('products.save: with images', 'products.save', { title: 'Parity pic', mediaIds: [MEDIA], variants: [{ optionValues: [], pricePaise: 1 }] }, 'fallback')
+  await write('products.save: product with images', 'products.save', { id: P1, title: 'Anything', variants: [{ optionValues: [], pricePaise: 1 }] }, 'fallback')
+  await write('products.save: sale date', 'products.save', { title: 'Parity sale', saleStartsAt: '2027-01-01T00:00:00Z', variants: [{ optionValues: [], pricePaise: 1 }] }, 'fallback')
+  await write('products.save: unknown product', 'products.save', { id: NOPE2, title: 'Ghost', variants: [{ optionValues: [], pricePaise: 1 }] }, 'fallback')
+  await write('products.save: unknown campaign', 'products.save', { id: PY, title: 'Parity pack', preorderCampaignId: NOPE2, variants: [{ id: VY1, optionValues: [], pricePaise: 90000 }] })
+  await write('updateVariant: price and sku', 'products.updateVariant', { id: VY1, pricePaise: 95000, mrpPaise: null, sku: ' PK-1 ', hiddenOnStore: false })
+  await write('updateVariant: stock 10', 'products.updateVariant', { id: VY1, onHand: 10 })
+  await write('updateVariant: stock 0 (out)', 'products.updateVariant', { id: VY1, onHand: 0 })
+  await write('updateVariant: nothing', 'products.updateVariant', { id: VY1 })
+  await write('updateVariant: unknown', 'products.updateVariant', { id: NOPE2, pricePaise: 1 })
+  await write('removeVariants: last one', 'products.removeVariants', { ids: [VY1] })
+  await write('removeVariants: one of two', 'products.removeVariants', { ids: [VX2, NOPE2] })
+  await write('duplicate: tee', 'products.duplicate', { id: PX })
+  await write('duplicate: tee with stock', 'products.duplicate', { id: PX, photos: false, stock: true })
+  await write('duplicate: with photos', 'products.duplicate', { id: P1 }, 'fallback')
+  await write('duplicate: unknown', 'products.duplicate', { id: NOPE2 }, 'fallback')
+  await write('setComponents: pack of 2 tees', 'products.setComponents', { variantId: VY1, components: [{ variantId: VX1, quantity: 2 }] })
+  await write('setComponents: self', 'products.setComponents', { variantId: VX1, components: [{ variantId: VX1, quantity: 1 }] })
+  await write('setComponents: from a bundle', 'products.setComponents', { variantId: VX1, components: [{ variantId: VY1, quantity: 1 }] })
+  await write('setComponents: missing item', 'products.setComponents', { variantId: VY1, components: [{ variantId: NOPE2, quantity: 1 }] })
+  await write('setComponents: own stock again', 'products.setComponents', { variantId: VY1, components: [] })
+  await write('setComponents: unknown variant', 'products.setComponents', { variantId: NOPE2, components: [] })
 }
 
 // A last fingerprint of every table on both copies (anything the per-case diff could miss).

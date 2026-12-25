@@ -1,9 +1,10 @@
 //! Guards and dispatch for the ported writes (group A: settings, content, SEO; group B: content
 //! types, theme odds and ends, email settings, menus, preferences, redirects CSV; group C: entry and extra field values,
-//! collections, locations, stock edits, products bulk), chained after
+//! collections, locations, stock edits, products bulk; group D: transfers and purchase orders;
+//! group E: the product writer), chained after
 //! kit_routes_b. Each guard copies the TS procedure's `can(...)`; `write: true` turns on the
 //! approval check (a role that ticks "Needs approval" hands the call back so TS queues it).
-use super::{kit_writes_a as w, kit_writes_b as b, kit_writes_c as c, mo_values as mv, In, Spec, R};
+use super::{kit_writes_a as w, kit_writes_b as b, kit_writes_c as c, kit_writes_d as d, kit_writes_e as e, mo_values as mv, In, Spec, R};
 use crate::rpc::V;
 use crate::Ctx;
 
@@ -47,6 +48,26 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("inventory.edit", write("inventory.write")),
     ("inventory.bulkEdit", write("inventory.write")),
     ("products.bulk", write("products.write")),
+    ("products.save", write("products.write")),
+    ("products.duplicate", write("products.write")),
+    ("products.removeVariants", write("products.write")),
+    ("products.updateVariant", write("inventory.write")),
+    ("products.setComponents", write("inventory.write")),
+    ("purchaseOrders.save", write("inventory.write")),
+    ("purchaseOrders.markOrdered", write("inventory.write")),
+    ("purchaseOrders.receive", write("inventory.write")),
+    ("purchaseOrders.close", write("inventory.write")),
+    ("purchaseOrders.cancel", write("inventory.write")),
+    ("purchaseOrders.reopen", write("inventory.write")),
+    ("purchaseOrders.duplicate", write("inventory.write")),
+    ("purchaseOrders.setLineWeight", write("inventory.write")),
+    ("transfers.save", write("inventory.write")),
+    ("transfers.ship", write("inventory.write")),
+    ("transfers.receive", write("inventory.write")),
+    ("suppliers.save", write("inventory.write")),
+    ("suppliers.bulkUpdate", write("inventory.write")),
+    ("inboundShipments.save", write("inventory.write")),
+    ("inboundShipments.setStatus", write("inventory.write")),
     ("metaobjects.createDefinition", write("content.manage_types")),
     ("metaobjects.fromPreset", write("content.manage_types")),
     ("metaobjects.updateDefinition", write("content.manage_types")),
@@ -98,6 +119,26 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "inventory.edit" => c::inventory_edit(ctx, i).await,
         "inventory.bulkEdit" => c::inventory_bulk_edit(ctx, i).await,
         "products.bulk" => c::products_bulk(ctx, i).await,
+        "products.save" => e::products_save(ctx, i).await,
+        "products.duplicate" => e::products_duplicate(ctx, i).await,
+        "products.removeVariants" => e::products_remove_variants(ctx, i).await,
+        "products.updateVariant" => e::products_update_variant(ctx, i).await,
+        "products.setComponents" => e::products_set_components(ctx, i).await,
+        "purchaseOrders.save" => d::po_save(ctx, i).await,
+        "purchaseOrders.markOrdered" => d::po_mark_ordered(ctx, i).await,
+        "purchaseOrders.receive" => d::po_receive(ctx, i).await,
+        "purchaseOrders.close" => d::po_close(ctx, i).await,
+        "purchaseOrders.cancel" => d::po_cancel(ctx, i).await,
+        "purchaseOrders.reopen" => d::po_reopen(ctx, i).await,
+        "purchaseOrders.duplicate" => d::po_duplicate(ctx, i).await,
+        "purchaseOrders.setLineWeight" => d::po_set_line_weight(ctx, i).await,
+        "transfers.save" => d::transfers_save(ctx, i).await,
+        "transfers.ship" => d::transfers_ship(ctx, i).await,
+        "transfers.receive" => d::transfers_receive(ctx, i).await,
+        "suppliers.save" => d::suppliers_save(ctx, i).await,
+        "suppliers.bulkUpdate" => d::suppliers_bulk_update(ctx, i).await,
+        "inboundShipments.save" => d::inbound_save(ctx, i).await,
+        "inboundShipments.setStatus" => d::inbound_set_status(ctx, i).await,
         "metaobjects.createDefinition" => b::mo_create_definition(ctx, i).await,
         "metaobjects.fromPreset" => b::mo_from_preset(ctx, i).await,
         "metaobjects.updateDefinition" => b::mo_update_definition(ctx, i).await,

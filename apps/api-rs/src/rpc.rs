@@ -166,9 +166,19 @@ pub fn encode(v: &V, path: &mut Vec<Value>, meta: &mut Vec<Value>) -> Value {
     }
 }
 
+/// The answer of a procedure that returns nothing (`undefined`): oRPC sends the body `{}`.
+pub const UNDEFINED: &str = "\u{0}api-rs:undefined";
+
+pub fn undefined() -> V {
+    V::S(UNDEFINED.to_string())
+}
+
 /// `{json, meta}`, with `meta` left out when empty, like `StandardRPCSerializer` (it sets an
 /// empty meta to `undefined`, which JSON drops).
 pub fn wire(json: Value, meta: Vec<Value>) -> Value {
+    if meta.is_empty() && json.as_str() == Some(UNDEFINED) {
+        return json!({});
+    }
     if meta.is_empty() {
         json!({ "json": json })
     } else {
