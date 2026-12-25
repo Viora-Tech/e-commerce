@@ -3025,6 +3025,8 @@ extraSections.sweep = async (who, storeId, people) => {
     cleanup.push(() => owner.begin(async (t) => { await t`set local session_replication_role = replica`; await t`delete from privacy_audit_event where id = ${pe?.id}` }))
     const [ts] = await owner`update page set template_suffix = 'parity-alt' where id = (select id from page order by created_at limit 1) and template_suffix is null returning id`
     if (ts) cleanup.push(() => owner`update page set template_suffix = null where id = ${ts.id}`)
+    const [rq] = await owner`insert into review_question (id, store_id, question, product_id, asker_name) values (gen_random_uuid(), ${storeId}, 'Does it fit?', ${prod?.id}, 'Parity Asker') returning id`
+    cleanup.push(() => owner`delete from review_question where id = ${rq?.id}`)
     const [ar] = await owner`insert into article (id, store_id, blog_id, title, handle, tags, author) values (gen_random_uuid(), ${storeId}, ${bl?.id}, 'Parity post', 'parity-post', ${['parity', 'news']}, 'Parity Writer') returning id`
     cleanup.push(() => owner`delete from article where id = ${ar?.id}`)
   }

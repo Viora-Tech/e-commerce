@@ -493,3 +493,190 @@ pub async fn privacy_audit(ctx: &Ctx<'_>, i: In) -> R<V> {
         None => kit::list(ctx, &format!(r#"{base} order by "privacy_audit_event"."created_at" desc, "privacy_audit_event"."id" desc limit 200"#), &[&ctx.scope.member.store_id]).await,
     }
 }
+
+fn int_item(min: i64, max: i64) -> impl Fn(&serde_json::Value) -> Option<i64> {
+    // `z.number().int()`: 3 and 3.0 are the same number in JSON.
+    move |v| v.as_f64().filter(|f| f.fract() == 0.0 && (min as f64..=max as f64).contains(f)).map(|f| f as i64)
+}
+
+const HAS_PHOTOS: &str = r#"exists (select 1 from "review_media" rm where rm.review_id = "review"."id")"#;
+
+/// `reviews.list` (`listReviews` + `reviewStats`).
+pub async fn reviews_list(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let page = i.opt_int("page", 1, 10_000)?.unwrap_or(1);
+    let per = i.opt_int("perPage", 1, 100)?.unwrap_or(20);
+    let q = i.opt_str("q", 0, 200)?;
+    let status = i.opt_enum("status", &["pending", "published", "hidden"])?;
+    let rating = i.opt_int("rating", 1, 5)?;
+    let product = i.opt_uuid("productId")?.map(|s| id(&s)).transpose()?;
+    let photos = i.opt_bool("hasPhotos")?;
+    let ratings = i.opt_arr("ratings", 0, 5, int_item(1, 5))?;
+    let products = i.opt_arr("productIds", 0, 200, super::input::uuid_item)?;
+    let sources = i.opt_arr("sources", 0, 2, super::input::enum_item(&["storefront", "judgeme"]))?;
+    let verified = i.opt_bool("verifiedBuyer")?;
+    let featured = i.opt_bool("featured")?;
+    let replied = i.opt_bool("replied")?;
+    let from = i.opt_iso("createdFrom")?;
+    let to = i.opt_iso("createdTo")?;
+    kit::require_app(ctx, "reviews", "Install the Reviews app first").await?;
+    let at = |v: String| DateTime::parse_from_rfc3339(&v).map(|d| d.with_timezone(&Utc)).map_err(|_| super::bad_input("date"));
+    let mut s = Sql::default();
+    let mut w: Vec<String> = vec![];
+    if let Some(x) = status {
+        w.push(format!(r#""review"."status" = {}"#, s.p(x)));
+    }
+    if let Some(x) = rating {
+        w.push(format!(r#""review"."rating" = {}"#, s.p(x as i32)));
+    }
+    if let Some(x) = product {
+        w.push(format!(r#""review"."product_id" = {}"#, s.p(x)));
+    }
+    match photos {
+        Some(true) => w.push(HAS_PHOTOS.into()),
+        Some(false) => w.push(format!("not {HAS_PHOTOS}")),
+        None => {}
+    }
+    if let Some(x) = ratings.filter(|x| !x.is_empty()) {
+        w.push(format!(r#""review"."rating" = any({})"#, s.p(x.into_iter().map(|n| n as i32).collect::<Vec<i32>>())));
+    }
+    if let Some(x) = products.filter(|x| !x.is_empty()) {
+        let ids: Vec<uuid::Uuid> = x.iter().filter_map(|u| u.parse().ok()).collect();
+        w.push(format!(r#""review"."product_id" = any({})"#, s.p(ids)));
+    }
+    if let Some(x) = sources.filter(|x| !x.is_empty()) {
+        w.push(format!(r#""review"."source" = any({})"#, s.p(x)));
+    }
+    if let Some(x) = verified {
+        w.push(format!(r#""review"."verified_buyer" = {}"#, s.p(x)));
+    }
+    if let Some(x) = featured {
+        w.push(format!(r#""review"."featured" = {}"#, s.p(x)));
+    }
+    match replied {
+        Some(true) => w.push(r#"coalesce("review"."reply", '') <> ''"#.into()),
+        Some(false) => w.push(r#"not coalesce("review"."reply", '') <> ''"#.into()),
+        None => {}
+    }
+    if let Some(f) = from {
+        w.push(format!(r#""review"."created_at" >= {}"#, s.p(at(f)?)));
+    }
+    if let Some(t) = to {
+        w.push(format!(r#""review"."created_at" < {}"#, s.p(at(t)?)));
+    }
+    if let Some(q) = q.filter(|q| !q.is_empty()) {
+        let like = format!("%{q}%");
+        let a = s.p(like.clone());
+        let b = s.p(like.clone());
+        let c = s.p(like.clone());
+        let d = s.p(like);
+        w.push(format!(r#"("review"."title" ilike {a} or "review"."body" ilike {b} or "review"."reviewer_name" ilike {c} or "product"."title" ilike {d})"#));
+    }
+    let wh = if w.is_empty() { String::new() } else { format!(" where {}", w.join(" and ")) };
+    let n = s.refs().len();
+    let lim = s.p(per);
+    let off = s.p((page - 1) * per);
+    let refs = s.refs();
+    // rust-api-ok: fixed fragments with placeholders; one page (perPage <= 100)
+    let rows = query_c(
+        ctx,
+        &format!(
+            // rust-api-ok: fixed fragments with placeholders; one page as TS pages it
+            r#"select "review"."id" as "id", "review"."product_id" as "productId", "product"."title" as "productTitle",
+                 (select m.url from "product_media" pm join "media" m on m.id = pm.media_id where pm.product_id = "product"."id" order by pm.position asc limit 1) as "productImage",
+                 "review"."rating" as "rating", "review"."title" as "title", "review"."body" as "body", "review"."reviewer_name" as "reviewerName", "review"."verified_buyer" as "verifiedBuyer", "review"."featured" as "featured", "review"."status" as "status", "review"."source" as "source", {HAS_PHOTOS} as "hasPhotos", "review"."created_at" as "createdAt"
+               from "review" left join "product" on "product"."id" = "review"."product_id"{wh}
+               order by "review"."created_at" desc, "review"."id" desc limit {lim} offset {off}"#
+        ),
+        &refs,
+    )
+    .await?;
+    // rust-api-ok: the count shares the filter's placeholders (the first n)
+    let total: i32 = query_c(ctx, &format!(r#"select count(*)::int from "review" left join "product" on "product"."id" = "review"."product_id"{wh}"#), &refs[..n]).await?.first().map(|r| r.get(0)).unwrap_or(0);
+    let st = query_c(
+        ctx,
+        &format!(
+            // rust-api-ok: fixed fragments with placeholders; one page as TS pages it
+            r#"select count(*)::int, count(*) filter (where "review"."status" = 'pending')::int, count(*) filter (where "review"."status" = 'published')::int, count(*) filter (where "review"."status" = 'hidden')::int, avg("review"."rating") filter (where "review"."status" = 'published')::float, count(*) filter (where {HAS_PHOTOS})::int from "review""#
+        ),
+        &[],
+    )
+    .await?;
+    let r0 = st.first();
+    let g = |k: usize| r0.map(|r| r.get::<_, i32>(k) as i64).unwrap_or(0);
+    let avg: Option<f64> = r0.and_then(|r| r.get(4));
+    let stats = V::obj()
+        .set("all", g(0))
+        .set("pending", g(1))
+        .set("published", g(2))
+        .set("hidden", g(3))
+        .set("average", avg.map(|a| V::F((a * 10.0).round() / 10.0)).unwrap_or(V::Null))
+        .set("withPhotos", g(5))
+        .build();
+    Ok(V::obj().set("rows", V::A(rows.iter().map(kit::obj).collect())).set("total", total as i64).set("stats", stats).build())
+}
+
+/// `reviews.questions.list` (`listQuestions`).
+pub async fn review_questions(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let page = i.opt_int("page", 1, 10_000)?.unwrap_or(1);
+    let per = i.opt_int("perPage", 1, 100)?.unwrap_or(20);
+    let status = i.opt_enum("status", &["pending", "published", "hidden"])?;
+    let unanswered = i.opt_bool("unanswered")?;
+    let product = i.opt_uuid("productId")?.map(|s| id(&s)).transpose()?;
+    let q = i.opt_str("q", 0, 200)?;
+    kit::require_app(ctx, "reviews", "Install the Reviews app first").await?;
+    let mut s = Sql::default();
+    let mut w: Vec<String> = vec![];
+    if let Some(x) = status {
+        w.push(format!(r#""review_question"."status" = {}"#, s.p(x)));
+    }
+    if unanswered == Some(true) {
+        w.push(r#""review_question"."answer" is null"#.into());
+    }
+    if let Some(x) = product {
+        w.push(format!(r#""review_question"."product_id" = {}"#, s.p(x)));
+    }
+    if let Some(q) = q.filter(|q| !q.is_empty()) {
+        let like = format!("%{q}%");
+        let a = s.p(like.clone());
+        let b = s.p(like);
+        w.push(format!(r#"("review_question"."question" ilike {a} or "product"."title" ilike {b})"#));
+    }
+    let wh = if w.is_empty() { String::new() } else { format!(" where {}", w.join(" and ")) };
+    let n = s.refs().len();
+    let lim = s.p(per);
+    let off = s.p((page - 1) * per);
+    let refs = s.refs();
+    // rust-api-ok: fixed fragments with placeholders; one page (perPage <= 100)
+    let rows = query_c(
+        ctx,
+        &format!(
+            // rust-api-ok: fixed fragments with placeholders; one page as TS pages it
+            r#"select "review_question"."id" as "id", "review_question"."question" as "question", "review_question"."asker_name" as "askerName", "review_question"."status" as "status", "review_question"."answer" as "answer", "review_question"."answered_at" as "answeredAt", "review_question"."created_at" as "createdAt", "review_question"."product_id" as "productId", "product"."title" as "productTitle", "product"."handle" as "productHandle"
+               from "review_question" inner join "product" on "product"."id" = "review_question"."product_id"{wh}
+               order by "review_question"."created_at" desc limit {lim} offset {off}"#
+        ),
+        &refs,
+    )
+    .await?;
+    // rust-api-ok: the count shares the filter's placeholders (the first n)
+    let total: i64 = query_c(ctx, &format!(r#"select count(*) from "review_question" inner join "product" on "product"."id" = "review_question"."product_id"{wh}"#), &refs[..n]).await?.first().map(|r| r.get(0)).unwrap_or(0);
+    // rust-api-ok: one row per status (three at most)
+    let by = query_c(ctx, r#"select "status", count(*) from "review_question" group by "review_question"."status""#, &[]).await?;
+    let mut counts = vec![("pending", 0i64), ("published", 0), ("hidden", 0)];
+    for r in &by {
+        let st: String = r.get(0);
+        let n: i64 = r.get(1);
+        match counts.iter_mut().find(|(k, _)| *k == st) {
+            Some(c) => c.1 = n,
+            None => return Err(crate::rpc::Out::Fallback("question status outside the three".into())),
+        }
+    }
+    let open: i64 = query_c(ctx, r#"select count(*) from "review_question" where "review_question"."answer" is null and "review_question"."status" <> 'hidden'"#, &[]).await?.first().map(|r| r.get(0)).unwrap_or(0);
+    let mut c = V::obj();
+    for (k, n) in counts {
+        c = c.set(k, n);
+    }
+    Ok(V::obj().set("rows", V::A(rows.iter().map(kit::obj).collect())).set("total", total).set("counts", c.build()).set("unanswered", open).build())
+}

@@ -99,6 +99,8 @@ export const PORTED: Record<string, { tables: string; effects: string; parity: s
   'themes.templates.assignments': P('product, collection, page, blog, article', R, 'kit: sweep (seeded suffix)'),
   'customerPrivacy.requests': P('data_request, customer', R, 'kit: sweep (seeded; status filter)'),
   'customerPrivacy.audit': P('privacy_audit_event', R, 'kit: sweep (seeded; customer filter)'),
+  'reviews.list': P('review, product, product_media, media, review_media', R, 'kit: sweep (seeded; every filter, paging)'),
+  'reviews.questions.list': P('review_question, product', R, 'kit: sweep (seeded)'),
   'store.getGeneral': P('store', R, 'real + 10 address blobs (valid, partial, each refusal) + blanks + roles'),
   'customers.segments': P('customer_segment, customer, order, cart, return_request', R, 'none + 22 fixture segments (every field/op, any/all, odd values), with and without extras, roles'),
   'orders.neighbours': P('order', R, 'first/second/last + unknown + bad id'),

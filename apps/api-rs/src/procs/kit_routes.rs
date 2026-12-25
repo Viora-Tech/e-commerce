@@ -54,6 +54,8 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("themes.templates.assignments", read("online_store.read")),
     ("customerPrivacy.requests", read("customers.read")),
     ("customerPrivacy.audit", read("customers.read")),
+    ("reviews.list", read("products.read")),
+    ("reviews.questions.list", read("products.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -101,6 +103,8 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "themes.templates.assignments" => b2::template_assignments(ctx, i).await,
         "customerPrivacy.requests" => b2::privacy_requests(ctx, i).await,
         "customerPrivacy.audit" => b2::privacy_audit(ctx, i).await,
+        "reviews.list" => b2::reviews_list(ctx, i).await,
+        "reviews.questions.list" => b2::review_questions(ctx, i).await,
         _ => return None,
     })
 }
