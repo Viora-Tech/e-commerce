@@ -108,25 +108,31 @@ pub(super) struct Opts<'a> {
     pub allow_http: bool,
 }
 
-/// `safeFetch(url, { headers, timeoutMs })` for a GET.
-pub(super) async fn safe_get(raw: &str, o: &Opts<'_>) -> Result<Fetched, FetchFailed> {
+/// `safeFetch(url, { method, headers, body, timeoutMs })`: only GET and HEAD follow redirects;
+/// the body goes on the first hop only.
+pub(super) async fn safe_send(method: &str, raw: &str, body: Option<&str>, o: &Opts<'_>) -> Result<Fetched, FetchFailed> {
     let deadline = tokio::time::Instant::now() + o.timeout;
     let mut url = url::Url::parse(raw).map_err(|e| FetchFailed(e.to_string()))?;
     let origin = url.origin();
+    let m = reqwest::Method::from_bytes(method.to_ascii_uppercase().as_bytes()).map_err(|e| FetchFailed(e.to_string()))?;
+    let follows = m == reqwest::Method::GET || m == reqwest::Method::HEAD;
     let mut hop = 0;
     loop {
         assert_public(&url, o.allow_http).await?;
-        let mut req = client().get(url.as_str());
+        let mut req = client().request(m.clone(), url.as_str());
         if url.origin() == origin {
             for (k, v) in o.headers {
                 req = req.header(*k, v);
             }
         }
+        if let (Some(b), 0) = (body, hop) {
+            req = req.body(b.to_string());
+        }
         let left = deadline.saturating_duration_since(tokio::time::Instant::now());
         let res = tokio::time::timeout(left, req.send()).await.map_err(|_| FetchFailed("timeout".into()))?.map_err(|e| FetchFailed(e.to_string()))?;
         let status = res.status().as_u16();
         let location = res.headers().get("location").and_then(|l| l.to_str().ok()).map(str::to_string);
-        match (matches!(status, 301 | 302 | 303 | 307 | 308), location) {
+        match (follows && matches!(status, 301 | 302 | 303 | 307 | 308), location) {
             (true, Some(loc)) => {
                 if hop >= o.max_redirects {
                     return Err(FetchFailed("too many redirects".into()));
@@ -139,14 +145,27 @@ pub(super) async fn safe_get(raw: &str, o: &Opts<'_>) -> Result<Fetched, FetchFa
     }
 }
 
-/// A plain GET that never follows a redirect (a trusted origin), with the same timeout.
-pub(super) async fn plain_get(raw: &str, o: &Opts<'_>) -> Result<Fetched, FetchFailed> {
-    let mut req = client().get(raw);
+/// A plain request that never follows a redirect (a trusted origin or a fixed partner API).
+pub(super) async fn plain_send(method: &str, raw: &str, body: Option<&str>, o: &Opts<'_>) -> Result<Fetched, FetchFailed> {
+    let m = reqwest::Method::from_bytes(method.to_ascii_uppercase().as_bytes()).map_err(|e| FetchFailed(e.to_string()))?;
+    let mut req = client().request(m, raw);
     for (k, v) in o.headers {
         req = req.header(*k, v);
     }
+    if let Some(b) = body {
+        req = req.body(b.to_string());
+    }
     let res = tokio::time::timeout(o.timeout, req.send()).await.map_err(|_| FetchFailed("timeout".into()))?.map_err(|e| FetchFailed(e.to_string()))?;
     Ok(Fetched { status: res.status().as_u16(), content_length: res.content_length(), res })
+}
+
+/// A merchant-address request: plain when `href`'s origin is in the `trusted_env` list, else
+/// `safe_send`.
+pub(super) async fn merchant_send(method: &str, href: &str, body: Option<&str>, headers: &[(&str, String)], trusted_env: &str, timeout_ms: u64) -> Result<Fetched, FetchFailed> {
+    let trusted = trusted_origins(std::env::var(trusted_env).ok().as_deref());
+    let origin = url::Url::parse(href).map(|u| u.origin().ascii_serialization()).unwrap_or_default();
+    let opts = Opts { headers, timeout: Duration::from_millis(timeout_ms), max_redirects: 3, allow_http: false };
+    if trusted.contains(&origin) { plain_send(method, href, body, &opts).await } else { safe_send(method, href, body, &opts).await }
 }
 
 /// `readCapped(res, max)`: the body, or None past `max` bytes.
@@ -182,10 +201,7 @@ pub(super) enum Code {
 /// The shared `getJson`/`send` of those clients: a GET to `href` (plain when its origin is in the
 /// `trusted_env` list, else `safe_get`), statuses mapped to a `Code`, the body capped and parsed.
 pub(super) async fn fetch_json(href: &str, headers: &[(&str, String)], trusted_env: &str, timeout_ms: u64, max: u64) -> Result<serde_json::Value, Code> {
-    let trusted = trusted_origins(std::env::var(trusted_env).ok().as_deref());
-    let origin = url::Url::parse(href).map(|u| u.origin().ascii_serialization()).unwrap_or_default();
-    let opts = Opts { headers, timeout: Duration::from_millis(timeout_ms), max_redirects: 3, allow_http: false };
-    let fetched = if trusted.contains(&origin) { plain_get(href, &opts).await } else { safe_get(href, &opts).await }.map_err(|_| Code::Unreachable)?;
+    let fetched = merchant_send("GET", href, None, headers, trusted_env, timeout_ms).await.map_err(|_| Code::Unreachable)?;
     match fetched.status {
         401 | 403 => return Err(Code::Unauthorized),
         404 => return Err(Code::NotFound),

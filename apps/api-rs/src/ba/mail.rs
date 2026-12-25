@@ -190,7 +190,7 @@ pub fn format_mailbox(name: Option<&str>, email: &str) -> String {
 
 // ---- SES ----
 
-struct Ses {
+pub(crate) struct Ses {
     region: String,
     key: String,
     secret: String,
@@ -209,7 +209,7 @@ fn hmac(key: &[u8], data: &str) -> Vec<u8> {
 }
 
 /// SigV4 for `POST /v2/email/outbound-emails` (worker-rs `ses::sign_request`).
-fn sigv4(region: &str, key: &str, secret: &str, host: &str, path: &str, body: &[u8], amz_date: &str) -> Vec<(String, String)> {
+pub(crate) fn sigv4(region: &str, key: &str, secret: &str, host: &str, path: &str, body: &[u8], amz_date: &str) -> Vec<(String, String)> {
     let date = &amz_date[..8];
     let payload_hash = hex(&Sha256::digest(body));
     let canonical_headers = format!("content-type:application/json\nhost:{host}\nx-amz-content-sha256:{payload_hash}\nx-amz-date:{amz_date}\n");
@@ -270,7 +270,7 @@ impl MailSender for Ses {
 
 // ---- Resend ----
 
-struct Resend {
+pub(crate) struct Resend {
     key: String,
     from: String,
 }

@@ -48,6 +48,9 @@ const wantsOutside = ((process.env.PW_ONLY ?? '').split(',').filter(Boolean).len
 const fakes = wantsOutside ? (await import('./fake_outside')).startFakes(Number(process.env.PW_FAKE_PORT ?? 4659)) : null
 if (fakes) process.env.GROWTHBOOK_TRUSTED_ORIGINS = fakes.origin
 if (fakes) process.env.UMAMI_TRUSTED_ORIGINS = fakes.origin
+if (fakes) process.env.CHATWOOT_TRUSTED_ORIGINS = fakes.origin
+// The AWS SDK (TS) and ses_check.rs (Rust) both take the SESv2 endpoint from this env.
+if (fakes) process.env.AWS_ENDPOINT_URL_SESV2 = `${fakes.origin}/ses`
 process.env.DATABASE_URL = appUrl(TS_DB)
 process.env.DATABASE_URL_OWNER = ownerUrl(TS_DB)
 process.env.REDIS_URL ||= 'redis://127.0.0.1:6379'
@@ -4258,6 +4261,105 @@ if (want('outside1') && fakes) {
   await setUm({ url: 'http://10.0.0.1/um', websiteId: W1, apiKey: enc('um-good') })
   await outside('umami.settings.test: private address refused', 'umami.settings.test', undefined)
   await setUm(null)
+  // Chatwoot: the form, the test (profile + inboxes) and the conversations panel.
+  const cwHost = `${fakes.origin}/cw`
+  const setCw = async (settings: Record<string, unknown> | null, installed = true) => {
+    await both(async (sql) => {
+      const [s] = await sql`select apps from store where id = ${storeId}`
+      const apps = (s?.apps ?? {}) as { installed?: string[]; settings?: Record<string, unknown> }
+      const inst = (apps.installed ?? []).filter((x) => x !== 'chatwoot')
+      const next = { ...apps, installed: installed ? [...inst, 'chatwoot'] : inst, settings: { ...(apps.settings ?? {}) } }
+      if (settings) next.settings.chatwoot = settings
+      else delete next.settings.chatwoot
+      await sql`update store set apps = ${sql.json(next)} where id = ${storeId}`
+    })
+    await fresh()
+  }
+  await both(async (sql) => {
+    await sql`insert into customer (id, store_id, email, phone, name, tags, created_at, updated_at) values
+      (${fid('cwC1')}, ${storeId}, 'asha@example.test', null, 'Asha', ${[]}, ${past}, ${past}),
+      (${fid('cwC2')}, ${storeId}, null, '+91 98000-00001', 'Phone only', ${[]}, ${past}, ${past}),
+      (${fid('cwC3')}, ${storeId}, 'nobody@example.test', null, 'Nobody', ${[]}, ${past}, ${past})`
+    await sql`insert into "order" (id, store_id, number, status, payment_status, is_test, subtotal_paise, total_paise, placed_at, customer_id, email) values
+      (${fid('cwO1')}, ${storeId}, 9900001, 'open', 'paid', false, 1000, 1000, ${past}, ${fid('cwC1')}, 'asha@example.test'),
+      (${fid('cwO2')}, ${storeId}, 9900002, 'open', 'paid', false, 1000, 1000, ${past}, null, 'asha@example.test'),
+      (${fid('cwO3')}, ${storeId}, 9900003, 'open', 'paid', false, 1000, 1000, ${past}, null, null)`
+  })
+  const conv = (name: string, input: unknown, path = 'chatwoot.conversations.customer') => outside(name, path, input)
+  await setCw(null, false)
+  await outside('chatwoot.settings.test: not installed', 'chatwoot.settings.test', undefined)
+  await conv('chatwoot.conversations.customer: not installed', { customerId: fid('cwC1') })
+  await setCw(null)
+  await outside('chatwoot.settings.get: empty', 'chatwoot.settings.get', undefined)
+  await outside('chatwoot.settings.test: nothing saved', 'chatwoot.settings.test', undefined)
+  await conv('chatwoot.conversations.customer: not connected', { customerId: fid('cwC1') })
+  await outside('chatwoot.settings.save: bad account id', 'chatwoot.settings.save', { accountId: 'three' })
+  await outside('chatwoot.settings.save: bad website token', 'chatwoot.settings.save', { websiteToken: 'x' })
+  await outside('chatwoot.settings.save: dashboard link fills the account', 'chatwoot.settings.save', { baseUrl: `${cwHost}/app/accounts/3/dashboard`, apiToken: 'cw-good', hmacToken: 'hm-1', websiteToken: 'webTOKEN123', consent: 'necessary', identifyShoppers: false })
+  await outside('chatwoot.settings.get: saved', 'chatwoot.settings.get', undefined)
+  await outside('chatwoot.settings.save: blank account id wins', 'chatwoot.settings.save', { baseUrl: `${cwHost}/app/accounts/5`, accountId: '' })
+  await outside('chatwoot.settings.save: clear tokens', 'chatwoot.settings.save', { apiToken: '', hmacToken: '', syncContacts: false })
+  const cw = (token: string | null, extra: Record<string, unknown> = {}) => setCw({ baseUrl: cwHost, accountId: '3', ...(token ? { apiToken: enc(token) } : {}), ...extra })
+  await cw('cw-good', { websiteToken: 'webTOKEN123' })
+  await outside('chatwoot.settings.test: agent and inbox', 'chatwoot.settings.test', undefined)
+  await cw('cw-good')
+  await outside('chatwoot.settings.test: no website token', 'chatwoot.settings.test', undefined)
+  await cw('cw-good', { websiteToken: 'otherTOKEN99' })
+  await outside('chatwoot.settings.test: no inbox has the token', 'chatwoot.settings.test', undefined)
+  await cw('cw-other')
+  await outside('chatwoot.settings.test: token cannot open the account', 'chatwoot.settings.test', undefined)
+  await cw('cw-bad')
+  await outside('chatwoot.settings.test: token refused', 'chatwoot.settings.test', undefined)
+  await conv('chatwoot.conversations.customer: token refused (error state)', { customerId: fid('cwC1') })
+  await cw('cw-invalid')
+  await outside('chatwoot.settings.test: 422 with a message', 'chatwoot.settings.test', undefined)
+  await cw('cw-empty')
+  await outside('chatwoot.settings.test: empty answer', 'chatwoot.settings.test', undefined)
+  await cw(null, { apiToken: 'v2.x.y.z' })
+  await outside('chatwoot.settings.test: unreadable token', 'chatwoot.settings.test', undefined)
+  await cw('cw-good')
+  await conv('chatwoot.conversations.customer: by email (sorted, previews)', { customerId: fid('cwC1') })
+  await conv('chatwoot.conversations.customer: by phone (conversations fail)', { customerId: fid('cwC2') })
+  await conv('chatwoot.conversations.customer: no contact', { customerId: fid('cwC3') })
+  await conv('chatwoot.conversations.customer: unknown customer', { customerId: NOPE })
+  await conv('chatwoot.conversations.order: through its customer', { orderId: fid('cwO1') }, 'chatwoot.conversations.order')
+  await conv('chatwoot.conversations.order: email only', { orderId: fid('cwO2') }, 'chatwoot.conversations.order')
+  await conv('chatwoot.conversations.order: no contact details', { orderId: fid('cwO3') }, 'chatwoot.conversations.order')
+  await setCw(null)
+  // SES check with the store's own keys (SESv2 fake; the Redis budget is reset first).
+  {
+    const { RedisClient } = await import('bun')
+    const rd = new RedisClient(process.env.REDIS_URL)
+    await rd.del(`ratelimit:notifications-ses-check:${storeId}`)
+    rd.close()
+  }
+  const setSes = async (ses: Record<string, string> | null) => {
+    await both(async (sql) => {
+      const [s] = await sql`select notifications from store where id = ${storeId}`
+      const n = (s?.notifications ?? {}) as { providers?: Record<string, unknown> }
+      const providers = { ...(n.providers ?? {}) }
+      if (ses) providers.ses = ses
+      else delete providers.ses
+      await sql`update store set notifications = ${sql.json({ ...n, providers })} where id = ${storeId}`
+    })
+    await fresh()
+  }
+  const sesCfg = (key: string, extra: Record<string, string> = {}) => ({ region: 'ap-south-1', accessKeyId: key, secretAccessKey: enc('fake-secret-key'), fromEmail: 'verified@example.test', ...extra })
+  await setSes(null)
+  await outside('notifications.checkSes: no SES', 'notifications.checkSes', undefined)
+  await setSes({ region: 'ap-south-1', accessKeyId: '', secretAccessKey: '', fromEmail: 'nope' })
+  await outside('notifications.checkSes: bad keys (config)', 'notifications.checkSes', undefined)
+  await setSes(sesCfg('AKIAFAKEGOOD'))
+  await outside('notifications.checkSes: verified address, sandbox', 'notifications.checkSes', undefined)
+  await setSes(sesCfg('AKIAFAKEGOOD', { fromEmail: 'shop@ok.example.test', configurationSetName: ' parity-set ' }))
+  await outside('notifications.checkSes: verified domain, config set', 'notifications.checkSes', undefined)
+  await setSes(sesCfg('AKIAFAKEPAUSE', { fromEmail: 'unverified@example.test', configurationSetName: 'gone-set' }))
+  await outside('notifications.checkSes: paused, unverified, set missing', 'notifications.checkSes', undefined)
+  await setSes(sesCfg('AKIAFAKEDENY'))
+  await outside('notifications.checkSes: no permission', 'notifications.checkSes', undefined)
+  await setSes(sesCfg('AKIAFAKEOTHER'))
+  await outside('notifications.checkSes: keys refused', 'notifications.checkSes', undefined)
+  await setSes(null)
 }
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  [${r.touched.join(',')}]  ${r.ok && r.kind === 'port' ? '' : r.note.slice(0, 260)}`)
 const failed = results.filter((r) => !r.ok).length

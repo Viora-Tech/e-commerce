@@ -12,11 +12,22 @@
  * Umami (`/um`): `GET /um/api/websites/<id>` with `authorization: Bearer um-good`, else 401.
  *   - id `aaaaaaaa-…`: a website; `bbbbbbbb-…`: no id in the answer; `cccccccc-…`: name is a number;
  *     any other: 404.
+ *
+ * Chatwoot (`/cw`): `api_access_token` `cw-good` (accounts 3 and "7"), `cw-other` (account 9 only),
+ *   `cw-invalid` (422 with a message), `cw-empty` (an empty 200), else 401. Account 3's inboxes, contact
+ *   search (`asha@example.test` → contact 11, `+919800000001` → contact 13) and contact 11's
+ *   conversations; contact 13's conversations answer 500.
+ *
+ * SES (`/ses`, SESv2 REST as the AWS SDK calls it): GetAccount by access key (`AKIAFAKEGOOD` sandbox,
+ *   `AKIAFAKEPAUSE` sending paused, `AKIAFAKEDENY` AccessDenied, else UnrecognizedClient);
+ *   identities `verified@example.test` and `ok.example.test` verified, `unverified@example.test`
+ *   not, others NotFound; configuration set `parity-set` only. SigV4 signs a date, so only the
+ *   credential scope of `authorization` is compared.
  */
 
 export type Seen = { side: 'ts' | 'rs'; method: string; path: string; query: string; headers: Record<string, string>; body: string }
 
-const KEPT_HEADERS = ['accept', 'authorization', 'content-type', 'x-api-key']
+const KEPT_HEADERS = ['accept', 'authorization', 'content-type', 'x-api-key', 'api_access_token']
 
 const EXPERIMENTS = [
   { id: 'exp_1', trackingKey: 'hero-test', name: 'Hero test', status: 'running', archived: false, variations: [{ key: '0', name: 'Control' }, { key: '1', name: 'Big hero' }], phases: [{ dateStarted: '2026-12-01T00:00:00Z' }] },
@@ -56,6 +67,55 @@ function umami(path: string, headers: Headers): Response {
   return json({ error: 'Not found' }, 404)
 }
 
+function chatwoot(path: string, search: URLSearchParams, headers: Headers): Response {
+  const json = (v: unknown, status = 200) => Response.json(v, { status })
+  const token = headers.get('api_access_token') ?? ''
+  if (token === 'cw-invalid') return json({ message: ' Token format is old ' }, 422)
+  if (token === 'cw-empty') return new Response(null, { status: 200 })
+  if (token !== 'cw-good' && token !== 'cw-other') return json({ error: 'Unauthorized' }, 401)
+  if (path === '/api/v1/profile') {
+    return json({ name: '  ', email: ' agent@example.test ', accounts: token === 'cw-good' ? [{ id: 3 }, { id: '7' }, { name: 'no id' }] : [{ id: 9 }] })
+  }
+  if (path === '/api/v1/accounts/3/inboxes') {
+    return json({ payload: [{ id: 1, name: ' Website ', channel_type: 'Channel::WebWidget', website_token: 'webTOKEN123' }, { id: 'x1', name: 'Bad id' }, { id: 2, name: 'Mail', channel_type: 'Channel::Email' }] })
+  }
+  if (path === '/api/v1/accounts/3/contacts/search') {
+    const q = search.get('q') ?? ''
+    if (q === 'asha@example.test') return json({ payload: [{ id: 12, identifier: 'someone-else', email: 'asha@example.test' }, { id: '11', identifier: '', email: ' Asha@Example.TEST ' }] })
+    if (q === '+919800000001') return json({ payload: [{ contact: { id: 13, phone_number: '+919800000001' } }] })
+    return json({ payload: [] })
+  }
+  if (path === '/api/v1/accounts/3/contacts/11/conversations') {
+    const long = 'x'.repeat(150)
+    return json({ payload: [
+      { id: 501, display_id: 41, status: 'resolved', inbox_id: 1, unread_count: 0, timestamp: 1_766_000_000, messages: [{ content: 'first' }, { content: '  ' }] },
+      { id: 502, status: 'weird', inbox_id: '2', unread_count: '3', last_activity_at: '2026-12-20T10:00:00.000Z', messages: [{ content: long }] },
+      { id: 503, display_id: 43, status: 'pending', created_at: 1_766_500_000_123, messages: [] },
+      { display_id: 'nope' },
+      'junk',
+    ] })
+  }
+  return json({ error: 'boom' }, 500)
+}
+
+function ses(path: string, headers: Headers): Response {
+  const err = (status: number, type: string) => Response.json({ message: type }, { status, headers: { 'x-amzn-errortype': `${type}:http://internal.amazon.com/` } })
+  const key = /Credential=([^/]+)\//.exec(headers.get('authorization') ?? '')?.[1] ?? ''
+  if (key === 'AKIAFAKEDENY') return err(403, 'AccessDeniedException')
+  if (key !== 'AKIAFAKEGOOD' && key !== 'AKIAFAKEPAUSE') return err(403, 'UnrecognizedClientException')
+  if (path === '/v2/email/account') return Response.json({ SendingEnabled: key !== 'AKIAFAKEPAUSE', ProductionAccessEnabled: false, EnforcementStatus: 'HEALTHY' })
+  const id = /^\/v2\/email\/identities\/(.+)$/.exec(path)
+  if (id) {
+    const who = decodeURIComponent(id[1] ?? '')
+    if (who === 'verified@example.test' || who === 'ok.example.test') return Response.json({ IdentityType: 'EMAIL_ADDRESS', VerifiedForSendingStatus: true })
+    if (who === 'unverified@example.test') return Response.json({ IdentityType: 'EMAIL_ADDRESS', VerifiedForSendingStatus: false })
+    return err(404, 'NotFoundException')
+  }
+  const set = /^\/v2\/email\/configuration-sets\/(.+)$/.exec(path)
+  if (set) return decodeURIComponent(set[1] ?? '') === 'parity-set' ? Response.json({ ConfigurationSetName: 'parity-set' }) : err(404, 'NotFoundException')
+  return err(404, 'UnknownOperationException')
+}
+
 export function startFakes(port: number) {
   const seen: Seen[] = []
   const server = Bun.serve({
@@ -68,10 +128,18 @@ export function startFakes(port: number) {
         const v = req.headers.get(k)
         if (v !== null) headers[k] = v
       }
-      const side = (req.headers.get('user-agent') ?? '').startsWith('Bun') ? 'ts' : 'rs'
+      const ua = req.headers.get('user-agent') ?? ''
+      const side = ua.startsWith('Bun') || ua.includes('aws-sdk-js') ? 'ts' : 'rs'
+      if (url.pathname.startsWith('/ses/')) {
+        // SigV4 signs the time and each side's own header set: keep the credential scope only.
+        for (const k of Object.keys(headers)) delete headers[k]
+        headers.authorization = /Credential=[^,]+/.exec(req.headers.get('authorization') ?? '')?.[0] ?? ''
+      }
       seen.push({ side, method: req.method, path: url.pathname, query: url.search, headers, body: req.method === 'GET' ? '' : await req.text() })
       if (url.pathname.startsWith('/gb/')) return growthbook(url.pathname.slice(3), req.headers)
       if (url.pathname.startsWith('/um/')) return umami(url.pathname.slice(3), req.headers)
+      if (url.pathname.startsWith('/cw/')) return chatwoot(url.pathname.slice(3), url.searchParams, req.headers)
+      if (url.pathname.startsWith('/ses/')) return ses(url.pathname.slice(4), req.headers)
       return new Response('no fake here', { status: 404 })
     },
   })

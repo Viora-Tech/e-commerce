@@ -25,16 +25,6 @@ pub(super) async fn app_entry(ctx: &Ctx<'_>, app: &str) -> R<(bool, Value)> {
     Ok((installed, entry))
 }
 
-/// `parseX(raw)` for the `safeParse(raw ?? {})`-else-default parsers.
-fn lenient(prog: &Value, raw: &Value) -> R<Value> {
-    let raw = if raw.is_null() { json!({}) } else { raw.clone() };
-    parse_or(prog, &raw, &json!({})).map_err(hand_back)
-}
-
-fn s<'a>(v: &'a Value, k: &str) -> &'a str {
-    v.get(k).and_then(Value::as_str).unwrap_or("")
-}
-
 // ---- Inbox -------------------------------------------------------------------------------
 
 /// `inboxState`: installed (else 412), settings (`parseInboxSettings`, field by field) and zone.
@@ -102,24 +92,6 @@ pub async fn documents_get(ctx: &Ctx<'_>, i: In) -> R<V> {
 // ---- Connector apps (Chatwoot, GrowthBook, Umami) ----------------------------------------
 // Their views derive flags from a normalised address; with no address saved every derived
 // flag is off, which is all Rust answers. A saved address hands back to TS.
-
-/// `chatwoot.settings.get` (`chatwootSettingsView`).
-pub async fn chatwoot_settings(ctx: &Ctx<'_>, _i: In) -> R<V> {
-    let (installed, raw) = app_entry(ctx, "chatwoot").await?;
-    if !installed {
-        return Err(precondition("Install the Chatwoot app first"));
-    }
-    let st = lenient(zprog!("chatwoot_settings"), &raw)?;
-    if !s(&st, "baseUrl").is_empty() {
-        return Err(hand_back("chatwoot address saved: URL normalising stays on TS"));
-    }
-    Ok(V::J(json!({
-        "baseUrl": "", "accountId": s(&st, "accountId"), "websiteToken": s(&st, "websiteToken"),
-        "hasApiToken": !s(&st, "apiToken").is_empty(), "hasHmacToken": !s(&st, "hmacToken").is_empty(),
-        "consent": st["consent"], "identifyShoppers": st["identifyShoppers"], "syncContacts": st["syncContacts"],
-        "cloud": false, "chat": false, "identifying": false, "api": false, "dashboardUrl": null,
-    })))
-}
 
 // ---- AI runs -----------------------------------------------------------------------------
 
