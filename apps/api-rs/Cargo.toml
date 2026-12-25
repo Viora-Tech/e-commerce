@@ -24,6 +24,10 @@ icu_collator = "2"
 aes-gcm = "0.10"
 flate2 = "1"
 url = "2"
+redis = { version = "0.32", default-features = false, features = ["tokio-comp", "script"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+ring = "0.17"
+chacha20poly1305 = "0.10"
 
 [profile.release]
 opt-level = 3
