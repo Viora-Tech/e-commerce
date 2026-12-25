@@ -778,6 +778,13 @@ Left on TS in this area: `orders.saveDraft` and `orders.duplicateOrder` (draft p
 events applied like a scan), and `orders.fulfilAll`, `orders.addTracking`,
 `shipments.updateTracking` (each calls the courier through `trackNow`).
 
+## Writes, content round 6 (unswept): theme editor drafts, alternates, Growth recommendations (25 Dec)
+
+`kit_writes_content6.rs` (+ `rollouts.end` in content1); parity section `content6`, not swept yet.
+`themes.templates.saveDraft`, `themes.templates.create`, `themes.templates.commit` (nothing to
+save; with drafts hands back for the BullMQ screenshot job), `rollouts.end` (no applying),
+`marketing.recommendations` + `marketing.dismissRecommendation`, `marketing.automations.mode`.
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up
