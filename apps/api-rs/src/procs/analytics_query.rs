@@ -1222,6 +1222,20 @@ pub(super) fn query_problem(source: &str) -> Result<Option<(usize, String)>, Str
     }
 }
 
+/// `parseQuery` then `formatQuery`, for "Refine with AI" (`kit_writes_ai1`): the formatted query,
+/// or the problem (line, message, suggestion); Err to hand back.
+pub(super) fn parse_and_format(source: &str) -> Result<Result<String, (usize, String, Option<String>)>, String> {
+    match parse_query(source, &Utc::now()) {
+        Ok(q) => match format_query(&q) {
+            Ok(text) => Ok(Ok(text)),
+            Err(PErr::Hand(w)) => Err(w),
+            Err(PErr::Problem(l, m, _)) => Err(format!("format problem at {l}: {m}")),
+        },
+        Err(PErr::Problem(l, m, s)) => Ok(Err((l, m, s))),
+        Err(PErr::Hand(w)) => Err(w),
+    }
+}
+
 pub async fn analytics_query(ctx: &Ctx<'_>, i: In) -> R<V> {
     i.object(false)?;
     let source = match i.raw().get("source") {

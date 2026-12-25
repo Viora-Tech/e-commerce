@@ -381,6 +381,11 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("affiliates.commissions.decide", write("marketing.write")),
     ("affiliates.commissions.approveDue", write("marketing.write")),
     ("affiliates.blocklist.add", write("marketing.write")),
+    // AI calls group 1 (kit_writes_ai1 on ai_client, unswept)
+    ("reviews.writeReply", write("products.write")),
+    ("analytics.refineQuery", write("analytics.read")),
+    // apps group 7 (kit_writes_apps7, unswept)
+    ("reviews.judgeme.import", write("products.write")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
@@ -730,6 +735,9 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "affiliates.commissions.decide" => super::kit_writes_apps6::aff_commission_decide(ctx, i).await,
         "affiliates.commissions.approveDue" => super::kit_writes_apps6::aff_commissions_approve_due(ctx, i).await,
         "affiliates.blocklist.add" => super::kit_writes_apps6::aff_blocklist_add(ctx, i).await,
+        "reviews.writeReply" => super::kit_writes_ai1::reviews_write_reply(ctx, i).await,
+        "analytics.refineQuery" => super::kit_writes_ai1::analytics_refine_query(ctx, i).await,
+        "reviews.judgeme.import" => super::kit_writes_apps7::reviews_judgeme_import(ctx, i).await,
         _ => return None,
     })
 }

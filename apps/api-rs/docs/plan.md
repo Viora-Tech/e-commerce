@@ -851,6 +851,36 @@ code), non-ASCII blocklist values. Sweep section `apps6` (fixture keys start wit
 Not started: loyalty points writes (need `changeStoreCredit` and the store credit ledger in Rust),
 AI calls (need a Vercel AI SDK compatible client), Judge.me import, portal domain, aftercare steps.
 
+## AI calls group 1 + Judge.me import (unswept, 25 Dec)
+
+Compiled (`cargo check`) but not built, unit-tested or swept; not in `ported.ts`.
+
+- `src/procs/ai_client.rs`: a small client sending what the Vercel AI SDK sends through
+  `@ai-sdk/gateway` (`/v4/ai/language-model`) and `@openrouter/ai-sdk-provider`
+  (`/chat/completions`): `generateText` + `Output.object` (JSON schema, one retry after 2 s on
+  408/409/429/5xx or a network error) and `streamText` bodies with tools, tool calls and results
+  (body builder and SSE parser for both; not routed yet). Bodies, headers and user-agents copy the
+  real SDK requests captured by `tools/ai_capture.ts` (run from `packages/api`; it points the SDK
+  at canned fetch replies, never a real service) into `tools/ai_capture.json`; the unit tests
+  rebuild each captured body. The gate copies `guard.ts`: platform switch, Redis burst limit
+  (`ratelimit:ai:<store>`, 20 per 5 min; no Redis = hand back), store AI settings + plan quota,
+  usage and credits (`ai_usage`, `spendExtraCredits`) and `guardData`. Rust-only env
+  `AI_GATEWAY_BASE_URL` / `OPENROUTER_BASE_URL` point it at a fake server.
+- `src/procs/kit_writes_ai1.rs`: `reviews.writeReply` and `analytics.refineQuery` (both no
+  activity row, as in TS). `analytics_query.rs` gains `parse_and_format` (one added function).
+- Any model failure, bad JSON or schema miss hands back: the write rolls back (the burst-limit hit
+  is removed first) and TS replays, so a fake server sees the call twice.
+- `src/procs/kit_writes_apps7.rs`: `reviews.judgeme.import` (no outside call: the export is an
+  upload; photos are copied later by the worker job `reviews:copy-photos` on `{apps}-jobs`, queued
+  here). Hand-backs: dates and ratings JS reads differently, non-ASCII headers/handles/emails, an
+  SKU/handle/Shopify id pointing at two products, photos with no BullMQ connection.
+
+Not done: Ask AI (`ai.assistant`, an event iterator: api-rs has no streaming responses yet, ~20
+tools), the SEO assistant (`draftSeoFixes` needs Search Console facts), cart suggestions and review
+summaries (worker jobs, not admin calls), the affiliate portal domain (needs the domains service +
+Cloudflare for SaaS port; no domain writes in api-rs yet), loyalty points (store credit writer is
+now on origin in `kit_writes_money.rs`; next round), a sweep section with a fake AI server.
+
 ## Writes, round 12: products.import, bundle stock in POs, transfers and saves (25 Dec, unswept)
 
 `products.import` in `src/procs/kit_writes_k.rs` (CSV parser and `importProducts`, through
