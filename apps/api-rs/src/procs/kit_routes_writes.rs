@@ -5,7 +5,7 @@
 //! order edits; groups H and I: settings; group J: deletes and product images), chained after
 //! kit_routes_b. Each guard copies the TS procedure's `can(...)`; `write: true` turns on the
 //! approval check (a role that ticks "Needs approval" hands the call back so TS queues it).
-use super::{kit_writes_a as w, kit_writes_b as b, kit_writes_c as c, kit_writes_d as d, kit_writes_e as e, kit_writes_f as f, kit_writes_g as g, kit_writes_h as h, kit_writes_i as iw, kit_writes_j as jw, mo_values as mv, In, Spec, R};
+use super::{kit_writes_a as w, kit_writes_b as b, kit_writes_c as c, kit_writes_d as d, kit_writes_e as e, kit_writes_f as f, kit_writes_g as g, kit_writes_h as h, kit_writes_i as iw, kit_writes_j as jw, kit_writes_k as kw, mo_values as mv, In, Spec, R};
 use crate::rpc::V;
 use crate::Ctx;
 
@@ -147,6 +147,11 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("suppliers.delete", write("inventory.write")),
     ("customers.deleteAddress", write("customers.write")),
     ("customers.deleteSegment", write("customers.write")),
+    ("products.delete", write("products.delete")),
+    ("products.bulkEdit", write("products.write")),
+    ("purchaseOrders.updatePastOrderCosts", write("inventory.write")),
+    ("purchaseOrders.applyCostToSoldLines", write("inventory.write")),
+    ("inventory.saveScannedCode", write("products.write")),
     ("metaobjects.createDefinition", write("content.manage_types")),
     ("metaobjects.fromPreset", write("content.manage_types")),
     ("metaobjects.updateDefinition", write("content.manage_types")),
@@ -328,6 +333,11 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "suppliers.delete" => d::suppliers_delete(ctx, i).await,
         "customers.deleteAddress" => f::customers_delete_address(ctx, i).await,
         "customers.deleteSegment" => f::customers_delete_segment(ctx, i).await,
+        "products.delete" => kw::products_delete(ctx, i).await,
+        "products.bulkEdit" => kw::products_bulk_edit(ctx, i).await,
+        "purchaseOrders.updatePastOrderCosts" => kw::po_update_past_costs(ctx, i).await,
+        "purchaseOrders.applyCostToSoldLines" => kw::po_apply_cost_sold(ctx, i).await,
+        "inventory.saveScannedCode" => kw::inventory_save_scanned_code(ctx, i).await,
         "metaobjects.createDefinition" => b::mo_create_definition(ctx, i).await,
         "metaobjects.fromPreset" => b::mo_from_preset(ctx, i).await,
         "metaobjects.updateDefinition" => b::mo_update_definition(ctx, i).await,

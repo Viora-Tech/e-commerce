@@ -78,6 +78,7 @@ mod kit_writes_g;
 mod kit_writes_h;
 mod kit_writes_i;
 mod kit_writes_j;
+mod kit_writes_k;
 mod kit_writes_content1;
 mod kit_writes_orders1;
 mod mo_values;

@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -1741,6 +1741,141 @@ if (want('catalog8')) {
   await write('customers.update: same mobile', 'customers.update', { id: fid('jC1'), phone: '+91 98765-43210', name: 'Parity J2' })
   await write('customers.update: blank phone', 'customers.update', { id: fid('jC1'), phone: '' })
   await write('customers.update: phone abroad', 'customers.update', { id: fid('jC2'), phone: '+1 415 555 0100' }, 'fallback')
+}
+
+// ---- group K (kit_writes_k): products.delete, products.bulkEdit, PO costs on sold orders, saveScannedCode ----
+if (want('catalog9')) {
+  const loc = ((await oTs`select id from location where is_default limit 1`) as { id: string }[])[0]?.id as string
+  const [{ n: on }] = (await oTs`select coalesce(max(number), 0)::int + 500 as n from "order" where store_id = ${storeId}`) as { n: number }[]
+  await both(async (sql) => {
+    await sql`insert into collection (id, store_id, handle, title, status, kind, created_at, updated_at) values
+      (${fid('kCL1')}, ${storeId}, 'parity-k-manual', 'Parity K manual', 'active', 'manual', ${past}, ${past}),
+      (${fid('kCL2')}, ${storeId}, 'parity-k-manual2', 'Parity K manual 2', 'active', 'manual', ${past}, ${past})`
+    await sql`insert into product (id, store_id, handle, title, status, vendor, tags, created_at, updated_at) values
+      (${fid('kP1')}, ${storeId}, 'parity-k-gone', 'Parity K gone', 'active', null, ${[]}, ${past}, ${past}),
+      (${fid('kP2')}, ${storeId}, 'parity-k-ordered', 'Parity K ordered', 'active', null, ${[]}, ${past}, ${past}),
+      (${fid('kP3')}, ${storeId}, 'parity-k-reviewed', 'Parity K reviewed', 'active', null, ${[]}, ${past}, ${past}),
+      (${fid('kP4')}, ${storeId}, 'parity-k-on-po', 'Parity K on PO', 'active', null, ${[]}, ${past}, ${past}),
+      (${fid('kP5')}, ${storeId}, 'parity-k-draft', 'Parity K draft', 'draft', null, ${[]}, ${past}, ${past}),
+      (${fid('kP6')}, ${storeId}, 'parity-k-sheet', 'Parity K sheet', 'draft', 'Acme', ${['a']}, ${past}, ${past}),
+      (${fid('kP7')}, ${storeId}, 'parity-k-other', 'Parity K other', 'active', null, ${[]}, ${past}, ${past}),
+      (${fid('kP8')}, ${storeId}, 'parity-k-scan', 'Parity K scan', 'active', null, ${[]}, ${past}, ${past}),
+      (${fid('kP9')}, ${storeId}, 'parity-k-carted', 'Parity K carted', 'active', null, ${[]}, ${past}, ${past})`
+    await sql`insert into variant (id, store_id, product_id, title, price_paise, mrp_paise, sku, barcode, track_inventory, position, updated_at) values
+      (${fid('kV1')}, ${storeId}, ${fid('kP1')}, 'Default Title', 1000, null, null, null, true, 0, ${past}),
+      (${fid('kV2')}, ${storeId}, ${fid('kP2')}, 'Default Title', 1000, null, null, null, true, 0, ${past}),
+      (${fid('kV3')}, ${storeId}, ${fid('kP3')}, 'Default Title', 1000, null, null, null, true, 0, ${past}),
+      (${fid('kV4')}, ${storeId}, ${fid('kP4')}, 'Default Title', 1000, null, null, null, true, 0, ${past}),
+      (${fid('kV5')}, ${storeId}, ${fid('kP5')}, 'Default Title', 1000, null, null, null, true, 0, ${past}),
+      (${fid('kV6a')}, ${storeId}, ${fid('kP6')}, 'S', 1000, 1500, 'PK-S', null, true, 0, ${past}),
+      (${fid('kV6b')}, ${storeId}, ${fid('kP6')}, 'M', 1200, null, 'PK-M', null, true, 1, ${past}),
+      (${fid('kV7')}, ${storeId}, ${fid('kP7')}, 'Default Title', 900, null, 'PK-TAKEN', null, true, 0, ${past}),
+      (${fid('kV8')}, ${storeId}, ${fid('kP8')}, 'Blue', 900, null, 'PK-SCAN', null, true, 0, ${past}),
+      (${fid('kV8b')}, ${storeId}, ${fid('kP8')}, 'Red', 900, null, null, 'KB-OLD', false, 1, ${past}),
+      (${fid('kV9')}, ${storeId}, ${fid('kP9')}, 'Default Title', 900, null, null, null, true, 0, ${past})`
+    await sql`insert into inventory_level (id, store_id, variant_id, location_id, on_hand) values
+      (${fid('kIL1')}, ${storeId}, ${fid('kV1')}, ${loc}, 4), (${fid('kIL6')}, ${storeId}, ${fid('kV6b')}, ${loc}, 3), (${fid('kIL8')}, ${storeId}, ${fid('kV8')}, ${loc}, 2)`
+    await sql`insert into collection_product (id, store_id, collection_id, product_id, position) values
+      (${fid('kCP1')}, ${storeId}, ${fid('kCL1')}, ${fid('kP1')}, 0), (${fid('kCP2')}, ${storeId}, ${fid('kCL2')}, ${fid('kP6')}, 0)`
+    await sql`insert into back_in_stock_signup (id, store_id, variant_id, product_id, email, unsubscribe_token) values
+      (${fid('kBS1')}, ${storeId}, ${fid('kV1')}, ${fid('kP1')}, 'k@parity.test', ${'tok-' + fid('kBS1')})`
+    await sql`insert into review (id, store_id, product_id, rating, reviewer_name, reviewer_email, status, created_at, updated_at) values
+      (${fid('kRV1')}, ${storeId}, ${fid('kP3')}, 5, 'Asha', null, 'pending', ${past}, ${past})`
+    await sql`insert into cart (id, store_id) values (${fid('kCA1')}, ${storeId})`
+    await sql`insert into cart_line (id, store_id, cart_id, variant_id, quantity, unit_price_paise) values (${fid('kCAL1')}, ${storeId}, ${fid('kCA1')}, ${fid('kV9')}, 1, 900)`
+    await sql`insert into inbound_shipment (id, store_id, number, status, created_at, updated_at) values (${fid('kIS1')}, ${storeId}, 9901, 'delivered', ${past}, ${past})`
+    await sql`insert into purchase_order (id, store_id, number, supplier_name, location_id, status, ordered_at, inbound_shipment_id, created_at, updated_at) values
+      (${fid('kPO1')}, ${storeId}, 9901, 'Parity K', ${loc}, 'ordered', ${past}, null, ${past}, ${past}),
+      (${fid('kPO2')}, ${storeId}, 9902, 'Parity K', ${loc}, 'received', ${past}, ${fid('kIS1')}, ${past}, ${past}),
+      (${fid('kPO3')}, ${storeId}, 9903, 'Parity K', ${loc}, 'draft', null, null, ${past}, ${past}),
+      (${fid('kPO4')}, ${storeId}, 9904, 'Parity K', ${loc}, 'cancelled', null, ${fid('kIS1')}, ${past}, ${past})`
+    await sql`insert into purchase_order_line (id, store_id, purchase_order_id, variant_id, quantity, received, unit_price_minor, landed_unit_cost_paise) values
+      (${fid('kPOL1')}, ${storeId}, ${fid('kPO1')}, ${fid('kV2')}, 3, 0, 500, 550),
+      (${fid('kPOL2')}, ${storeId}, ${fid('kPO1')}, ${fid('kV2')}, 1, 0, 500, 700),
+      (${fid('kPOL3')}, ${storeId}, ${fid('kPO1')}, ${fid('kV4')}, 2, 0, 500, null),
+      (${fid('kPOL4')}, ${storeId}, ${fid('kPO2')}, ${fid('kV4')}, 5, 4, 400, 433),
+      (${fid('kPOL5')}, ${storeId}, ${fid('kPO2')}, ${fid('kV2')}, 2, 2, 400, 401),
+      (${fid('kPOL6')}, ${storeId}, ${fid('kPO4')}, ${fid('kV2')}, 2, 0, 400, 999)`
+    await sql`insert into "order" (id, store_id, number, status, payment_status, is_test, subtotal_paise, total_paise, placed_at) values
+      (${fid('kO1')}, ${storeId}, ${on + 1}, 'open', 'paid', false, 2000, 2000, ${past}),
+      (${fid('kO2')}, ${storeId}, ${on + 2}, 'cancelled', 'paid', false, 1000, 1000, ${past}),
+      (${fid('kO3')}, ${storeId}, ${on + 3}, 'open', 'refunded', false, 1000, 1000, ${past})`
+    await sql`insert into order_line (id, store_id, order_id, variant_id, quantity, unit_price_paise, cost_at_sale_paise, cost_estimated, cost_purchase_order_id) values
+      (${fid('kOL1')}, ${storeId}, ${fid('kO1')}, ${fid('kV2')}, 1, 1000, null, false, null),
+      (${fid('kOL2')}, ${storeId}, ${fid('kO1')}, ${fid('kV2')}, 1, 1000, 300, true, ${fid('kPO2')}),
+      (${fid('kOL3')}, ${storeId}, ${fid('kO1')}, ${fid('kV4')}, 1, 1000, 250, false, null),
+      (${fid('kOL4')}, ${storeId}, ${fid('kO2')}, ${fid('kV2')}, 1, 1000, null, false, null),
+      (${fid('kOL5')}, ${storeId}, ${fid('kO3')}, ${fid('kV4')}, 1, 1000, null, false, null),
+      (${fid('kOL6')}, ${storeId}, ${fid('kO1')}, ${fid('kV4')}, 1, 1000, null, false, null)`
+  })
+  await fresh()
+  // PO costs on sold orders (before the deletes archive these products).
+  await write('purchaseOrders.updatePastOrderCosts: order', 'purchaseOrders.updatePastOrderCosts', { purchaseOrderId: fid('kPO1') })
+  await write('purchaseOrders.updatePastOrderCosts: again', 'purchaseOrders.updatePastOrderCosts', { purchaseOrderId: fid('kPO1') })
+  await write('purchaseOrders.updatePastOrderCosts: shipment', 'purchaseOrders.updatePastOrderCosts', { inboundShipmentId: fid('kIS1') })
+  await write('purchaseOrders.updatePastOrderCosts: shipment order', 'purchaseOrders.updatePastOrderCosts', { purchaseOrderId: fid('kPO2') })
+  await write('purchaseOrders.updatePastOrderCosts: draft (no costs)', 'purchaseOrders.updatePastOrderCosts', { purchaseOrderId: fid('kPO3') })
+  await write('purchaseOrders.updatePastOrderCosts: unknown order', 'purchaseOrders.updatePastOrderCosts', { purchaseOrderId: NOPE2 })
+  await write('purchaseOrders.updatePastOrderCosts: unknown shipment', 'purchaseOrders.updatePastOrderCosts', { inboundShipmentId: NOPE2 })
+  await write('purchaseOrders.applyCostToSoldLines', 'purchaseOrders.applyCostToSoldLines', { id: fid('kPO1'), lineIds: [fid('kOL2'), fid('kOL2')] })
+  await write('purchaseOrders.applyCostToSoldLines: shipment order', 'purchaseOrders.applyCostToSoldLines', { id: fid('kPO2'), lineIds: [fid('kOL3'), fid('kOL2')] })
+  await write('purchaseOrders.applyCostToSoldLines: no landed cost', 'purchaseOrders.applyCostToSoldLines', { id: fid('kPO1'), lineIds: [fid('kOL3')] })
+  await write('purchaseOrders.applyCostToSoldLines: cancelled order', 'purchaseOrders.applyCostToSoldLines', { id: fid('kPO1'), lineIds: [fid('kOL4')] })
+  await write('purchaseOrders.applyCostToSoldLines: refunded order', 'purchaseOrders.applyCostToSoldLines', { id: fid('kPO2'), lineIds: [fid('kOL5')] })
+  await write('purchaseOrders.applyCostToSoldLines: draft PO', 'purchaseOrders.applyCostToSoldLines', { id: fid('kPO3'), lineIds: [fid('kOL1')] })
+  await write('purchaseOrders.applyCostToSoldLines: unknown PO', 'purchaseOrders.applyCostToSoldLines', { id: NOPE2, lineIds: [fid('kOL1')] })
+  await write('purchaseOrders.applyCostToSoldLines: unknown line', 'purchaseOrders.applyCostToSoldLines', { id: fid('kPO1'), lineIds: [NOPE2] })
+  // Scan a new code (run-once ledger).
+  await write('inventory.saveScannedCode', 'inventory.saveScannedCode', { requestId: fid('kR1'), variantId: fid('kV8'), code: ' KSCAN-1 ', expectedBarcode: null })
+  await write('inventory.saveScannedCode: replay', 'inventory.saveScannedCode', { requestId: fid('kR1'), variantId: fid('kV8'), code: 'KSCAN-1', expectedBarcode: null })
+  await write('inventory.saveScannedCode: id used', 'inventory.saveScannedCode', { requestId: fid('kR1'), variantId: fid('kV8'), code: 'KSCAN-2', expectedBarcode: null })
+  await write('inventory.saveScannedCode: add units', 'inventory.saveScannedCode', { requestId: fid('kR2'), variantId: fid('kV8'), code: 'KSCAN-1', expectedBarcode: 'KSCAN-1', add: { locationId: loc, units: 5 } })
+  await write('inventory.saveScannedCode: add replay', 'inventory.saveScannedCode', { requestId: fid('kR2'), variantId: fid('kV8'), code: 'KSCAN-1', expectedBarcode: 'KSCAN-1', add: { locationId: loc, units: 5 } })
+  await write('inventory.saveScannedCode: changed', 'inventory.saveScannedCode', { requestId: fid('kR3'), variantId: fid('kV8b'), code: 'KSCAN-3', expectedBarcode: null })
+  await write('inventory.saveScannedCode: replace seen', 'inventory.saveScannedCode', { requestId: fid('kR4'), variantId: fid('kV8b'), code: 'KSCAN-4', expectedBarcode: 'KB-OLD' })
+  await write('inventory.saveScannedCode: taken by SKU', 'inventory.saveScannedCode', { requestId: fid('kR5'), variantId: fid('kV8'), code: 'pk-taken', expectedBarcode: 'KSCAN-1' })
+  await write('inventory.saveScannedCode: taken by barcode', 'inventory.saveScannedCode', { requestId: fid('kR6'), variantId: fid('kV7'), code: 'kscan-1', expectedBarcode: null })
+  await write('inventory.saveScannedCode: empty', 'inventory.saveScannedCode', { requestId: fid('kR7'), variantId: fid('kV8'), code: '\u0007', expectedBarcode: null })
+  await write('inventory.saveScannedCode: not tracked', 'inventory.saveScannedCode', { requestId: fid('kR8'), variantId: fid('kV8b'), code: 'KSCAN-4', expectedBarcode: 'KSCAN-4', add: { locationId: loc, units: 1 } })
+  await write('inventory.saveScannedCode: unknown location', 'inventory.saveScannedCode', { requestId: fid('kR9'), variantId: fid('kV8'), code: 'KSCAN-1', expectedBarcode: 'KSCAN-1', add: { locationId: NOPE2, units: 1 } })
+  await write('inventory.saveScannedCode: unknown variant', 'inventory.saveScannedCode', { requestId: fid('kR10'), variantId: NOPE2, code: 'KSCAN-9', expectedBarcode: null })
+  // Bulk sheet: refusals first (nothing written), then saves.
+  await write('products.bulkEdit: errors', 'products.bulkEdit', {
+    rows: [
+      { variantId: fid('kV6a'), variant: { mrpPaise: 500, hsCode: '12', packageLengthCm: 10 } },
+      { variantId: fid('kV6b'), variant: { sku: 'pk-taken' }, product: { title: 'One' } },
+      { variantId: fid('kV7'), variant: { sku: 'PK-DUP' }, product: { handle: 'parity-k-sheet' } },
+      { variantId: fid('kV8'), variant: { sku: 'pk-dup' }, stock: { [NOPE2]: 3 } },
+      { variantId: NOPE2 },
+      { variantId: fid('kV9'), product: { collectionIds: [NOPE2] } },
+    ],
+  })
+  await write('products.bulkEdit: rows disagree', 'products.bulkEdit', {
+    rows: [
+      { variantId: fid('kV6a'), product: { title: 'One', vendor: 'X' } },
+      { variantId: fid('kV6b'), product: { title: 'Two', tags: ['z'] } },
+      { variantId: fid('kV6b') },
+    ],
+  })
+  await write('products.bulkEdit: handle taken', 'products.bulkEdit', { rows: [{ variantId: fid('kV6a'), product: { handle: 'parity-k-other' } }] })
+  await write('products.bulkEdit: save', 'products.bulkEdit', {
+    rows: [
+      { variantId: fid('kV6a'), product: { title: 'Parity K sheet 2', vendor: '  ', tags: [' b ', 'b', 'a'], status: 'active', collectionIds: [fid('kCL1'), fid('kCL1')], handle: 'parity-k-sheet-2', featured: true }, variant: { pricePaise: 1100, sku: ' ', hsCode: '8471', countryOfOrigin: 'in', costPaise: 600, packageLengthCm: 10, packageWidthCm: 5, packageHeightCm: 2 }, stock: { [loc]: 7 } },
+      { variantId: fid('kV6b'), product: { seoTitle: 'SEO' }, variant: { mrpPaise: null, weightGrams: 250 }, stock: { [loc]: 3 } },
+    ],
+  })
+  await write('products.bulkEdit: nothing changes', 'products.bulkEdit', { rows: [{ variantId: fid('kV6b'), variant: { weightGrams: 250 }, stock: { [loc]: 3 } }] })
+  await write('products.bulkEdit: restock reason', 'products.bulkEdit', { rows: [{ variantId: fid('kV6b'), stock: { [loc]: 9 } }], stockReason: 'received' })
+  await write('products.bulkEdit: collections out', 'products.bulkEdit', { rows: [{ variantId: fid('kV6a'), product: { collectionIds: [] } }] })
+  await write('products.bulkEdit: bad zod', 'products.bulkEdit', { rows: [] }, 'fallback')
+  // Delete, or archive what history points at.
+  await write('products.delete: deleted', 'products.delete', { id: fid('kP1') })
+  await write('products.delete: draft deleted', 'products.delete', { id: fid('kP5') })
+  await write('products.delete: ordered', 'products.delete', { id: fid('kP2') })
+  await write('products.delete: reviewed', 'products.delete', { id: fid('kP3') })
+  await write('products.delete: on a PO', 'products.delete', { id: fid('kP4') })
+  await write('products.delete: in a cart', 'products.delete', { id: fid('kP9') })
+  await write('products.delete: unknown', 'products.delete', { id: NOPE2 })
 }
 
 // A last fingerprint of every table on both copies (anything the per-case diff could miss).

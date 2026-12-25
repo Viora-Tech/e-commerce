@@ -525,6 +525,24 @@ writes.
 Sweep `tools/parity_writes.ts`: the section `catalog8` (fixture keys start with `j`).
 
 
+## Writes, group K: product delete, bulk sheet, PO costs, scan a new code (25 Dec)
+
+`src/procs/kit_writes_k.rs`. Ported (5 paths):
+- `products.delete` (delete, or archive with its variants when an order, cart, purchase order
+  or transfer line, or review points at it; `seo.paths_removed` for a live deleted product).
+- `products.bulkEdit` (all checks first, answered as `{ ok: false, errors }`; then the writes,
+  undo rows, handle redirects, box settling, sale-cost fill, events, automatic collections).
+- `purchaseOrders.updatePastOrderCosts`, `purchaseOrders.applyCostToSoldLines` (costing group
+  locked shipment-first; shipments are supported here because nothing is split, only read).
+- `inventory.saveScannedCode` with the `stock_request` run-once ledger (advisory locks on the
+  request id and on the code, the same SHA-256 of the input as TS).
+
+Hand-backs kept on purpose: stock cells on bundles, stock cells without inventory access or
+needing approval, upper-case ids, non-ASCII SKUs or codes, a handle `encodeURIComponent` would
+change. `purchaseOrders.soldLines` is a read and stays with the reads.
+
+Sweep `tools/parity_writes.ts`: the section `catalog9` (fixture keys start with `k`).
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up

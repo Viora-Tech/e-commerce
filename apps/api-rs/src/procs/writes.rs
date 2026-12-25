@@ -210,9 +210,10 @@ pub(super) async fn record_change_noted(ctx: &Ctx<'_>, path: &str, input: &In, o
     let summary = format!("{}{}", human_name(path), shown.map(|l| format!(" · {l}")).unwrap_or_default());
     let resource_id = note.as_ref().and_then(|n| n.resource_id.clone()).or_else(|| id_in(raw)).or_else(|| id_in(&out_json));
     let changes = match &note {
-        Some(n) => note_diff(&n.before, &n.after),
-        None if raw.is_null() => Value::Null,
-        None => json!({ "input": scrub_audit(raw) }),
+        // TS `note.before || note.after`: a note with neither keeps the input.
+        Some(n) if !(n.before.is_null() && n.after.is_null()) => note_diff(&n.before, &n.after),
+        _ if raw.is_null() => Value::Null,
+        _ => json!({ "input": scrub_audit(raw) }),
     };
     let ip = header(ctx, "cf-connecting-ip")
         .or_else(|| header(ctx, "x-forwarded-for").and_then(|f| f.split(',').next().map(|s| s.trim().to_string())))
