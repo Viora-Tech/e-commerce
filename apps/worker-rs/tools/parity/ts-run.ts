@@ -126,8 +126,11 @@ async function notifyCase() {
   const { builtInNotificationRegistry } = await import('../../../../packages/core/src/notifications/settings.ts')
   const { deliverNotification } = await import('../../../../packages/core/src/notifications/deliver.ts')
   const { withStore } = await import('../../../../packages/db/src/index.ts')
+  // The TS worker's own extras (installed apps' links and files), as notifications.ts passes them.
+  const { appEmailExtras } = await import('../../../worker/src/app-events.ts')
   const registry = await fakeChannelRegistry(builtInNotificationRegistry())
   const settingsSecret = process.env.SETTINGS_SECRET ?? ''
+  const extras = appEmailExtras(db as never, { settingsSecret, storefrontUrl: process.env.STOREFRONT_URL }, c.storeId)
   return withStore(db, c.storeId, async (tx) => {
     const channels = await storeNotificationChannels(tx, c.storeId, { registry, settingsSecret, platform })
     return deliverNotification(
@@ -138,6 +141,7 @@ async function notifyCase() {
         settingsSecret,
         channels,
         storefrontUrl: process.env.STOREFRONT_URL,
+        extras,
         data: c.custom ? ({ custom: c.custom } as never) : undefined,
         requires: c.requires,
         resend: c.resend,

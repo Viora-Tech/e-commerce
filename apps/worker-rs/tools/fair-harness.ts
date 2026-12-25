@@ -5,7 +5,7 @@
  * job per store at a time. Then one TS and one Rust worker share a queue, to show the cap holds
  * across both (the same `fair:<queue>:<storeId>` leases).
  *
- *   bun apps/worker-rs/tools/fair-harness.ts <path to worker-rs.exe>
+ *   bun --no-env-file apps/worker-rs/tools/fair-harness.ts <path to worker-rs.exe>
  *
  * Local Dragonfly only (REDIS_URL, default redis://127.0.0.1:6379); its own `{rstest}-fair-*`
  * queues, deleted at the end.

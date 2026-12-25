@@ -57,6 +57,16 @@ pub struct Routes {
     plugins: Vec<(String, HashSet<String>, HashSet<String>)>,
 }
 
+/// Plugin ids whose `orderLinks` / `emailAttachments` add to order emails (from routes.json, so the
+/// `outbox-routes` parity case catches a new one).
+pub fn email_extra_apps() -> &'static Vec<String> {
+    static A: OnceLock<Vec<String>> = OnceLock::new();
+    A.get_or_init(|| {
+        let j: Json = serde_json::from_str(include_str!("routes.json")).expect("routes.json");
+        j["emailExtraApps"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default()
+    })
+}
+
 pub fn routes() -> &'static Routes {
     static R: OnceLock<Routes> = OnceLock::new();
     R.get_or_init(|| {

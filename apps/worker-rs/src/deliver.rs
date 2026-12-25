@@ -183,18 +183,20 @@ impl SendResult {
 pub struct SendCache {
     suppressions: Option<Vec<(String, String)>>,
     rendered: Option<crate::render::EmailBody>,
+    /// Files every email of this message carries (apps' `emailAttachments`).
+    pub attachments: Vec<ses::Attachment>,
 }
 
 impl SendCache {
     /// The suppression list loaded now (`storeNotificationChannels` loads it with the channels),
     /// for sends made later outside the transaction ([`send_prepared`]).
     pub async fn with_suppressions(tx: &Transaction<'_>) -> anyhow::Result<SendCache> {
-        Ok(SendCache { suppressions: Some(active_suppressions(tx).await?), rendered: None })
+        Ok(SendCache { suppressions: Some(active_suppressions(tx).await?), ..Default::default() })
     }
 
     /// The same suppression list, nothing rendered yet (a message with other data).
     pub fn fresh(&self) -> SendCache {
-        SendCache { suppressions: self.suppressions.clone(), rendered: None }
+        SendCache { suppressions: self.suppressions.clone(), ..Default::default() }
     }
 }
 
@@ -221,7 +223,7 @@ pub async fn send_prepared(deps: &Deps<'_>, cache: &mut SendCache, sid: &str, ch
                         cache.rendered = Some(deps.render.email(sid, template, data).await?);
                     }
                     let body = cache.rendered.as_ref().unwrap();
-                    ses::send(deps.http, cfg, address, &body.subject, &body.text, &body.html, &[]).await
+                    ses::send_with(deps.http, cfg, address, &body.subject, &body.text, &body.html, &[], &cache.attachments).await
                 }
             }
         }

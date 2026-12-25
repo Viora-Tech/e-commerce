@@ -3,7 +3,8 @@
 //! store's email look and saved designs stay in TS (docs/jobs.md, "Message rendering").
 //!
 //! Env: `RENDER_CMD` (default `bun`), `RENDER_SCRIPT` (default `apps/worker-rs/render/render.ts`
-//! from the working directory). The child gets this process's env (DATABASE_URL).
+//! from the working directory), `RENDER_ARGS` (extra arguments before the script, space separated,
+//! e.g. `--no-env-file`). The child gets this process's env (DATABASE_URL).
 
 use serde_json::{json, Value as Json};
 use std::collections::HashMap;
@@ -37,7 +38,9 @@ impl Renderer {
     async fn start(&self) -> anyhow::Result<Running> {
         let cmd = std::env::var("RENDER_CMD").unwrap_or_else(|_| "bun".into());
         let script = std::env::var("RENDER_SCRIPT").unwrap_or_else(|_| "apps/worker-rs/render/render.ts".into());
+        let extra = std::env::var("RENDER_ARGS").unwrap_or_default();
         let mut child = Command::new(cmd)
+            .args(extra.split_whitespace())
             .arg(script)
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
@@ -120,6 +123,26 @@ impl Renderer {
     pub async fn returns_link(&self, raw: Option<&Json>) -> anyhow::Result<bool> {
         let out = self.call(json!({ "op": "returnsLink", "raw": raw.cloned().unwrap_or(Json::Null) })).await?;
         Ok(out.get("show").and_then(Json::as_bool).unwrap_or(false))
+    }
+
+    /// Installed apps' links and files for one order email (`appEmailExtras` in TS: the
+    /// Affiliates invite, the GST invoices links and PDFs). Files come back base64.
+    pub async fn email_extras(&self, store: &str, order: &str, template: &str, storefront: Option<&str>) -> anyhow::Result<(Vec<Json>, Vec<crate::ses::Attachment>)> {
+        let out = self.call(json!({ "op": "emailExtras", "storeId": store, "orderId": order, "template": template, "storefrontUrl": storefront })).await?;
+        let links = out.get("links").and_then(Json::as_array).cloned().unwrap_or_default();
+        let files = out
+            .get("attachments")
+            .and_then(Json::as_array)
+            .map(|a| {
+                a.iter()
+                    .map(|f| {
+                        let s = |k: &str| f.get(k).and_then(Json::as_str).unwrap_or("").to_string();
+                        crate::ses::Attachment { filename: s("filename"), content_type: s("contentType"), content_base64: s("content") }
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        Ok((links, files))
     }
 
     /// Messages a merchant can switch off (`messageSwitchable`).

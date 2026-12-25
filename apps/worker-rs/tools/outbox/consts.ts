@@ -28,6 +28,12 @@ const plugins = getRegistries().plugins.map((p) => ({
   hooks: Object.keys(p.hooks ?? {}).filter((k) => p.hooks?.[k as never]).sort(),
   jobs: Object.keys(p.jobs ?? {}).sort(),
 }))
+// Apps that add links or files to order emails (`orderLinks` / `emailAttachments`): worker-rs asks
+// the TS render step for those extras only when one of them is installed (or is core).
+const emailExtraApps = getRegistries()
+  .plugins.filter((p) => p.orderLinks || p.emailAttachments)
+  .map((p) => p.id)
+  .sort()
 console.log(
   JSON.stringify(
     {
@@ -45,6 +51,7 @@ console.log(
       routeBackoffMs: ROUTE_JOB_BACKOFF_MS,
       corePluginId: CORE_PLUGIN_ID,
       plugins,
+      emailExtraApps,
     },
     null,
     1,

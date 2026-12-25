@@ -15,9 +15,11 @@
 //! unpaid-cancel notice (`merchantNotice`: the store's contact email, the cancel deadline).
 //!
 //! Ported subset. Everything below is refused with an error, so such a job stays on TS:
-//! - a UPI / bank transfer abroad with an amount (Markets presentment money);
-//! - stores with an app that adds links or files to order emails (Affiliates, GST invoices),
-//!   since those hooks run in the TS plugin host.
+//! - a UPI / bank transfer abroad with an amount (Markets presentment money).
+//!
+//! Apps that add links or files to order emails (Affiliates' invite, GST invoices' links and PDFs)
+//! run in the TS render step (`emailExtras`, the same `appEmailExtras` the TS worker calls); the
+//! files go out as SES attachments.
 
 use crate::deliver::{message_on, send_one, store_channels, DeliveryResult, Deps, SendCache};
 use crate::jobs::affiliates::js_trim;
@@ -37,8 +39,6 @@ const COD_LINK_TTL_MS: i64 = 7 * 86_400_000;
 const BALANCE_LINK_TTL_MS: i64 = 60 * 86_400_000;
 const INVOICE_LINK_TTL_MS: i64 = 30 * 86_400_000;
 const HOUR_MS: i64 = 3_600_000;
-/// Apps whose `orderLinks` / `emailAttachments` hooks add to order emails (packages/plugin-*).
-const EMAIL_EXTRA_APPS: [&str; 2] = ["affiliates", "gst-invoices"];
 
 // ---- formatting, the en-IN / Asia/Kolkata output of Intl ---------------------------------------
 
@@ -915,9 +915,6 @@ pub async fn deliver_notification(tx: &Transaction<'_>, deps: &Deps<'_>, store: 
     let store_name: String = srow.as_ref().map(|r| r.get(2)).unwrap_or_default();
     let contact: Option<String> = srow.as_ref().and_then(|r| r.get(3));
     let installed = parse_installed(apps.as_ref());
-    if let Some(app) = installed.iter().find(|a| EMAIL_EXTRA_APPS.contains(&a.as_str())) {
-        anyhow::bail!("store has the {app} app, whose order email links / files are not ported to worker-rs");
-    }
     let now_ms = crate::bull::now_ms();
     let now = chrono::TimeZone::timestamp_millis_opt(&Utc, now_ms).unwrap();
     let secret = std::env::var("SETTINGS_SECRET").ok();
@@ -1045,6 +1042,15 @@ pub async fn deliver_notification(tx: &Transaction<'_>, deps: &Deps<'_>, store: 
         let phone: Vec<_> = if truthy(&built.phone).is_some() { channels.iter().filter(|c| !c.is_email()).cloned().collect() } else { vec![] };
         channels = if phone.is_empty() { channels.into_iter().filter(|c| c.is_email()).collect() } else { phone };
     }
+    // `opts.extras` (`appEmailExtras`): installed apps' links and files, made by the apps in the TS
+    // render step. Only asked when an app that has them is installed (or is core).
+    let extra_apps = crate::jobs::outbox_relay::email_extra_apps();
+    let wants_extras = !installed.is_empty() && extra_apps.iter().any(|a| a == "core" || installed.contains(a));
+    let (links, attachments) = if wants_extras {
+        deps.render.email_extras(&store.to_string(), &input.order.to_string(), template, fallback.as_deref()).await?
+    } else {
+        (vec![], vec![])
+    };
     let already = tx.query("select channel, status from notification where order_id = $1 and template = $2", &[&input.order, &template]).await?;
     let mut data = built.data;
     if let Some(u) = action_url {
@@ -1075,6 +1081,9 @@ pub async fn deliver_notification(tx: &Transaction<'_>, deps: &Deps<'_>, store: 
     if let Some(c) = &input.custom {
         data.insert("custom".into(), c.clone());
     }
+    if !links.is_empty() {
+        data.insert("links".into(), Json::Array(links));
+    }
     let data = Json::Object(data);
     let sent: Vec<String> = if input.resend {
         vec![]
@@ -1083,6 +1092,7 @@ pub async fn deliver_notification(tx: &Transaction<'_>, deps: &Deps<'_>, store: 
     };
     let sid = store.to_string();
     let mut cache = SendCache::default();
+    cache.attachments = attachments;
     let mut results = Vec::new();
     for channel in &channels {
         let requires = if channel.is_email() { "email" } else { "phone" };

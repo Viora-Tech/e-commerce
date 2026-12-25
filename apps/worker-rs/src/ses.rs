@@ -77,13 +77,43 @@ fn tag_safe(s: &str) -> bool {
 /// EmailTags, ConfigurationSetName; Subject before Body, Text before Html, Data before Charset).
 /// Not yet seen on the wire: where ReplyToAddresses and Headers go (guessed after Destination /
 /// after Body); AWS reads JSON by name, so only byte-for-byte parity would notice.
+/// A file on an email (`Attachment` of packages/notifications), its bytes already base64.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Attachment {
+    pub filename: String,
+    pub content_type: String,
+    pub content_base64: String,
+}
+
 pub fn send_email_body(cfg: &SesConfig, to: &str, subject: &str, text: &str, html: &str, headers: &[(String, String)]) -> Json {
+    send_email_body_with(cfg, to, subject, text, html, headers, &[])
+}
+
+/// `SendEmailCommand` as the AWS SDK serialises it; files ride on the simple message
+/// (`SesChannel.send`): members in the SDK schema's order (RawContent, FileName,
+/// ContentDisposition, ContentTransferEncoding, ContentType).
+pub fn send_email_body_with(cfg: &SesConfig, to: &str, subject: &str, text: &str, html: &str, headers: &[(String, String)], attachments: &[Attachment]) -> Json {
     let part = |data: &str| json!({ "Data": data, "Charset": "UTF-8" });
     let mut simple = Map::new();
     simple.insert("Subject".into(), part(subject));
     simple.insert("Body".into(), json!({ "Text": part(text), "Html": part(html) }));
     if !headers.is_empty() {
         simple.insert("Headers".into(), Json::Array(headers.iter().map(|(n, v)| json!({ "Name": n, "Value": v })).collect()));
+    }
+    if !attachments.is_empty() {
+        let files = attachments
+            .iter()
+            .map(|f| {
+                json!({
+                    "RawContent": f.content_base64,
+                    "FileName": f.filename,
+                    "ContentDisposition": "ATTACHMENT",
+                    "ContentTransferEncoding": "BASE64",
+                    "ContentType": f.content_type,
+                })
+            })
+            .collect();
+        simple.insert("Attachments".into(), Json::Array(files));
     }
     let mut body = Map::new();
     body.insert("Content".into(), json!({ "Simple": Json::Object(simple) }));
@@ -138,6 +168,11 @@ pub fn sign(cfg: &SesConfig, host: &str, path: &str, body: &[u8], amz_date: &str
 
 /// One `SendEmail` call. Errors read like the SDK's: the service's `message`, else the HTTP status.
 pub async fn send(http: &reqwest::Client, cfg: &SesConfig, to: &str, subject: &str, text: &str, html: &str, headers: &[(String, String)]) -> SendResult {
+    send_with(http, cfg, to, subject, text, html, headers, &[]).await
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn send_with(http: &reqwest::Client, cfg: &SesConfig, to: &str, subject: &str, text: &str, html: &str, headers: &[(String, String)], attachments: &[Attachment]) -> SendResult {
     if to.is_empty() {
         return SendResult::Failed("recipient has no email".into());
     }
@@ -145,7 +180,7 @@ pub async fn send(http: &reqwest::Client, cfg: &SesConfig, to: &str, subject: &s
     let base = base.trim_end_matches('/');
     let path = "/v2/email/outbound-emails";
     let host = base.split("://").nth(1).unwrap_or(base).split('/').next().unwrap_or("").to_string();
-    let body = serde_json::to_vec(&send_email_body(cfg, to, subject, text, html, headers)).unwrap_or_default();
+    let body = serde_json::to_vec(&send_email_body_with(cfg, to, subject, text, html, headers, attachments)).unwrap_or_default();
     let amz_date = Utc::now().format("%Y%m%dT%H%M%SZ").to_string();
     let mut req = http.post(format!("{base}{path}")).header("content-type", "application/json").timeout(std::time::Duration::from_secs(15));
     for (k, v) in sign(cfg, &host, path, &body, &amz_date) {

@@ -516,5 +516,9 @@
    "hooks": [],
    "jobs": []
   }
+ ],
+ "emailExtraApps": [
+  "affiliates",
+  "gst-invoices"
  ]
 }

@@ -11,6 +11,10 @@
  *   { id, op: 'whatsapp', template, data, to, phone?, useTextMessages?, templateLanguage? } -> { id, ok, payload, body }
  *   { id, op: 'returnsLink', raw }                   -> { id, ok, show } (store.returns: show the returns link)
  *   { id, op: 'switchable' }                         -> { id, ok, templates } (messages a store can switch off)
+ *   { id, op: 'emailExtras', storeId, orderId, template, storefrontUrl? }
+ *                                                    -> { id, ok, links, attachments } (installed apps' links and
+ *     files for one order email: `appEmailExtras` of apps/worker, the Affiliates invite and the GST
+ *     invoices links / PDFs; file contents base64). The apps load on the first such request.
  * An error answers { id, ok: false, error }. Reads DATABASE_URL (the store's look and designs).
  */
 import { createInterface } from 'node:readline'
@@ -30,8 +34,10 @@ const db = createDb(url, { max: 2 })
 
 type Request = {
   id: number
-  op: 'email' | 'whatsapp' | 'switchable' | 'returnsLink'
+  op: 'email' | 'whatsapp' | 'switchable' | 'returnsLink' | 'emailExtras'
   raw?: unknown
+  orderId?: string
+  storefrontUrl?: string
   storeId?: string
   template?: TemplateId
   data?: TemplateData
@@ -57,7 +63,28 @@ async function email(storeId: string, template: TemplateId, data: TemplateData) 
   })
 }
 
+/**
+ * `appEmailExtras(db, opts, storeId)(input)` exactly as the TS notification worker runs it. The
+ * worker's module (and with it every app) is imported on first use only, so plain renders stay light.
+ */
+async function emailExtras(req: Request) {
+  if (!req.storeId || !req.orderId || !req.template) throw new Error('storeId, orderId and template are required')
+  const { appEmailExtras } = await import('../../worker/src/app-events.ts')
+  const extras = appEmailExtras(db, { settingsSecret: process.env.SETTINGS_SECRET ?? '', storefrontUrl: req.storefrontUrl }, req.storeId)
+  const out = await extras({ orderId: req.orderId, template: req.template })
+  return {
+    ok: true,
+    links: out.links,
+    attachments: out.attachments.map((f) => ({
+      filename: f.filename,
+      contentType: f.contentType,
+      content: Buffer.from(f.content as Uint8Array).toString('base64'),
+    })),
+  }
+}
+
 async function answer(req: Request): Promise<Record<string, unknown>> {
+  if (req.op === 'emailExtras') return emailExtras(req)
   if (req.op === 'switchable') {
     return { ok: true, templates: MESSAGE_CATALOGUE.map((m) => m.id).filter((id) => messageSwitchable(id)) }
   }

@@ -88,8 +88,9 @@ rollouts-tick, return / claim / refund / shipping-update / COD-confirm order mes
    back-in-stock consumers in Rust: a `queue:<name>` entry, TS starting that Worker paused, Rust
    starting it with `fair::queue_limits` (about a day with an e2e test). Only when the owner asks.
 2. automations-tick with the workflow engine (several days).
-3. The Affiliates / GST invoices email extras for order messages (they run in the TS plugin
-   host; a day or more). Every order template itself is ported (25 Dec).
+3. Done 25 Dec: apps' email extras (Affiliates invite, GST invoices links and PDFs) through the
+   render step's `emailExtras`. Parity runs bun with `--no-env-file` (`RENDER_ARGS` for the
+   render step) so the repo's .env never reaches a test.
 4. loyalty-points (the v2 engine, 3-4k lines of TS).
 5. Class C polls (payment-fees, courier-charges, refund-sync, fx-rates, shipping-tracker) against
    fake gateways.

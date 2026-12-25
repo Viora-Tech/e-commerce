@@ -76,6 +76,7 @@ S5, S6, S7 = u("store-5"), u("store-6"), u("store-7")
 S8 = u("store-8")
 S9 = u("store-9")
 S10 = u("store-10")
+S11, S12 = u("store-11"), u("store-12")
 WF, VER = u("wf"), u("ver")
 
 
@@ -234,6 +235,7 @@ def fixtures():
     sql.append(outbox_fixtures())
     sql.append(rollout_fixtures())
     sql.append(notify_extra_fixtures())
+    sql.append(app_extras_fixtures())
     # Fixtures skip foreign keys and triggers (replica role) so each table can be seeded alone.
     return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
 
@@ -557,6 +559,52 @@ def rollout_fixtures():
     return "\n".join(sql)
 
 
+def local_storage_dir():
+    """A scratch folder as local storage, with the two stored invoice PDFs (small fixed bytes)."""
+    import tempfile
+    d = os.path.join(tempfile.gettempdir(), "wrs-parity-storage")
+    os.makedirs(os.path.join(d, "wrs-gst"), exist_ok=True)
+    for name in ("inv-x3", "cn-x3"):
+        with open(os.path.join(d, "wrs-gst", f"{name}.pdf"), "wb") as f:
+            f.write(b"%PDF-1.4\n% wrs parity " + name.encode() + b"\n%%EOF\n")
+    return d
+
+
+def app_extras_fixtures():
+    """Apps that add to order emails, run by the TS render step. S11 (Affiliates, Share and earn
+    invites from Rs 500, a 12.5% default program): x1 earns an invite; x2's buyer is an affiliate
+    already. S12 (GST invoices, PDFs attached to the shipping email): x3 has an issued invoice
+    (its PDF in local storage) and a credit note; x4 has no invoice yet, so its payment email links
+    the order-wide "Download invoice" page."""
+    sql = [insert("store", [
+        {"id": S11, "slug": "wrs-eleven", "name": "WRS Eleven", "apps": {"installed": ["affiliates"], "settings": {"affiliates": {"active": True, "autoEnrol": {"mode": "invite", "minOrderPaise": 50000}}}}},
+        {"id": S12, "slug": "wrs-twelve", "name": "WRS Twelve", "apps": {"installed": ["gst-invoices"]}},
+    ])]
+    sql.append(insert("affiliate_program", [{"id": u("ap-11"), "store_id": S11, "name": "Default", "slug": "default", "is_default": True, "rules": {"commission": {"type": "percent", "bp": 1250}}}]))
+    sql.append(insert("customer", [
+        {"id": u("cx-1"), "store_id": S11, "email": "x1@wrs.test", "name": "Xena"},
+        {"id": u("cx-2"), "store_id": S11, "email": "x2@wrs.test", "name": "Xavi"},
+    ]))
+    sql.append(insert("affiliate", [{"id": u("aff-x2"), "store_id": S11, "customer_id": u("cx-2"), "code": "XAVI", "name": "Xavi", "status": "approved", "email": "x2@wrs.test"}]))
+    sql.append(insert("invoice_settings", [{"id": u("is-12"), "store_id": S12, "settings": {"documents": {"tax_invoice": {"attachToEmail": True}}}}]))
+    n = iter(range(9801, 9900))
+    o = lambda k, st, **kw: {"id": u(k), "store_id": st, "number": next(n), "subtotal_paise": 100000, "total_paise": 100000, "placed_at": ago(1), "status": "open", "payment_method": "razorpay", "checkout_paid_at": ago(1), **kw}
+    sql.append(insert("order", [
+        o("x1", S11, customer_id=u("cx-1"), email="x1@wrs.test"),
+        o("x2", S11, customer_id=u("cx-2"), email="x2@wrs.test"),
+        o("x3", S12, email="x3@wrs.test"),
+        o("x4", S12, email="x4@wrs.test"),
+    ]))
+    line = lambda k, ordk, st: {"id": u(k), "store_id": st, "order_id": u(ordk), "variant_id": u("var-x"), "title": "Mat", "variant_title": "Default", "quantity": 1, "unit_price_paise": 100000}
+    sql.append(insert("order_line", [line("lx1", "x1", S11), line("lx2", "x2", S11), line("lx3", "x3", S12), line("lx4", "x4", S12)]))
+    inv = lambda k, kind, number, **kw: {"id": u(k), "store_id": S12, "order_id": u("x3"), "kind": kind, "number": number, "snapshot": {}, "buyer_name": "X3", "taxable_paise": 84746, "cgst_paise": 7627, "sgst_paise": 7627, "igst_paise": 0, "total_paise": 100000, "issued_at": ago(1), **kw}
+    sql.append(insert("invoice", [
+        inv("inv-x3", "tax_invoice", "INV/26-27/0001", pdf_status="ready", pdf_key="wrs-gst/inv-x3.pdf"),
+        inv("cn-x3", "credit_note", "CN/26-27/0001", pdf_status="ready", pdf_key="wrs-gst/cn-x3.pdf", issued_at=ago(0, 2)),
+    ]))
+    return "\n".join(sql)
+
+
 def notify_extra_fixtures():
     """The order messages with their own data, on the notify fixtures' orders. n1 (S8): a return
     (damaged, two lines, refund to store credit, courier pickup), an exchange, a warranty claim
@@ -743,7 +791,7 @@ OWN_SES = {"region": "eu-west-1", "key": "AKIAWRSOWNSTORE00000", "secret": "wrs-
 def encrypt(values):
     """Secrets as the admin stores them (encryptSecret under SETTINGS_SECRET, v2 blobs)."""
     code = "const { encryptSecret: e } = await import('./packages/core/src/secrets.ts'); console.log(JSON.stringify(%s.map((v) => e(v, %s))))" % (json.dumps(values), json.dumps(SETTINGS_SECRET))
-    r = subprocess.run([shutil.which("bun") or "bun", "-e", code], cwd=ROOT, capture_output=True)
+    r = subprocess.run([shutil.which("bun") or "bun", "--no-env-file", "-e", code], cwd=ROOT, capture_output=True)
     if r.returncode:
         raise SystemExit(f"encrypt failed: {r.stderr.decode()[-800:]}")
     return json.loads(r.stdout.decode().strip().splitlines()[-1])
@@ -1052,8 +1100,14 @@ NOTIFY = {
     "notify:o37:unpaid_cancel_notice": (S6, {"orderId": u("n15"), "template": "unpaid_cancel_notice"}),
     "notify:o38:balance_reminder": (S5, {"orderId": u("n16"), "template": "balance_reminder"}),
     "notify:o39:balance_request": (S8, {"orderId": u("n17"), "template": "balance_request"}),
+    "notify:o40:order_placed": (S11, {"orderId": u("x1"), "template": "order_placed"}),
+    "notify:o41:order_placed": (S11, {"orderId": u("x2"), "template": "order_placed"}),
+    "notify:o42:order_shipped": (S12, {"orderId": u("x3"), "template": "order_shipped"}),
+    "notify:o43:payment_received": (S12, {"orderId": u("x4"), "template": "payment_received"}),
 }
 ORDER_TOKEN = re.compile(r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(\d{13})\.([A-Za-z0-9_-]{43})")
+ENROL_TOKEN = re.compile(r"affiliate/join\?t=([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]{43})")
+DOC_LINK = re.compile(r"/documents/(order/)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\?e=(\d+)(&amp;|&|\\u0026)t=([A-Za-z0-9_-]{32})")
 # Signed links by purpose and lifetime in years (the COD confirm link lives 7 days).
 TOKEN_PURPOSES = [("order-view", 9.9, 10.1), ("cod-confirm", 6.9 / 365, 7.1 / 365), ("balance", 59.9 / 365, 60.1 / 365), ("draft-invoice", 29.9 / 365, 30.1 / 365)]
 
@@ -1073,7 +1127,39 @@ def mask_tokens(text):
                 return f"<{purpose}:{m.group(1)}>"
         return f"<BAD TOKEN {m.group(0)}>"
 
-    return ORDER_TOKEN.sub(one, text)
+    text = ORDER_TOKEN.sub(one, text)
+
+    # Affiliates' "Share and earn" invite: base64url({s, o, e}).mac, keyed per purpose like
+    # shopper-login tokens, good for 90 days.
+    enrol_key = hm.new(SETTINGS_SECRET.encode(), b"shopper-login:affiliate-enrol", hashlib.sha256).digest()
+
+    def enrol(m):
+        body, sig = m.group(1), m.group(2)
+        mac = base64.urlsafe_b64encode(hm.new(enrol_key, body.encode(), hashlib.sha256).digest()).decode().rstrip("=")
+        try:
+            payload = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
+        except Exception:
+            return f"<BAD TOKEN {m.group(0)}>"
+        days = (payload.get("e", 0) / 1000 - NOW.timestamp()) / 86400
+        ok = mac == sig and 89.9 < days < 90.1
+        return f"affiliate/join?t=<affiliate-enrol:{payload.get('s')}:{payload.get('o')}>" if ok else f"<BAD TOKEN {m.group(0)}>"
+
+    text = ENROL_TOKEN.sub(enrol, text)
+
+    # GST invoices download links: /documents/[order/]<id>?e=<expiry s>&t=<mac 32>, 30 days.
+    doc_key = hm.new(SETTINGS_SECRET.encode(), b"gst-invoices-download-link", hashlib.sha256).digest()
+
+    def doc(m):
+        order, ident, expires, amp, sig = m.group(1) or "", m.group(2), m.group(3), m.group(4), m.group(5)
+        subject = f"order:{ident}" if order else ident
+        days = (int(expires) - NOW.timestamp()) / 86400
+        for store in (S12,):
+            mac = base64.urlsafe_b64encode(hm.new(doc_key, f"{store}:{subject}:{expires}".encode(), hashlib.sha256).digest()).decode().rstrip("=")[:32]
+            if mac == sig and 29.9 < days < 30.1:
+                return f"/documents/{order}{ident}?<doc-link:{store}:{subject}>"
+        return f"<BAD TOKEN {m.group(0)}>"
+
+    return DOC_LINK.sub(doc, text)
 
 
 # Message deliveries: (store, template, recipient, sample data from TS's sampleTemplateDataByTemplate).
@@ -1099,7 +1185,7 @@ NOTIFICATION_ROWS = ("notification", "select store_id, order_id, channel, templa
 
 def samples(templates):
     code = "const { sampleTemplateDataByTemplate: s } = await import('./packages/notifications/src/samples.ts'); console.log(JSON.stringify(Object.fromEntries(%s.map((t) => [t, s[t]]))))" % json.dumps(sorted(templates))
-    r = subprocess.run([shutil.which("bun") or "bun", "-e", code], cwd=ROOT, capture_output=True)
+    r = subprocess.run([shutil.which("bun") or "bun", "--no-env-file", "-e", code], cwd=ROOT, capture_output=True)
     if r.returncode:
         raise SystemExit(f"samples failed: {r.stderr.decode()[-800:]}")
     return json.loads(r.stdout.decode().strip().splitlines()[-1])
@@ -1363,7 +1449,7 @@ def main():
     for sweep in sweeps:
         if sweep == "outbox-routes":
             # The relay's routing tables in worker-rs are still what TS prints today.
-            now_ = subprocess.run([shutil.which("bun") or "bun", os.path.join(HERE, "..", "outbox", "consts.ts")], cwd=os.path.join(ROOT, "packages", "core"), capture_output=True)
+            now_ = subprocess.run([shutil.which("bun") or "bun", "--no-env-file", os.path.join(HERE, "..", "outbox", "consts.ts")], cwd=os.path.join(ROOT, "packages", "core"), capture_output=True)
             kept = open(os.path.join(HERE, "..", "..", "src", "jobs", "outbox_relay", "routes.json"), encoding="utf-8").read()
             ok = now_.returncode == 0 and json.loads(now_.stdout.decode()) == json.loads(kept)
             print(f"{'SAME' if ok else 'DIFF'} outbox-routes: routes.json {'matches' if ok else 'differs from'} tools/outbox/consts.ts")
@@ -1371,7 +1457,7 @@ def main():
             continue
         if sweep == "queue-limits":
             # The per-store fairness limits in worker-rs are still packages/queue's QUEUE_LIMITS.
-            now_ = subprocess.run([shutil.which("bun") or "bun", os.path.join(HERE, "..", "queue-limits.ts")], cwd=ROOT, capture_output=True)
+            now_ = subprocess.run([shutil.which("bun") or "bun", "--no-env-file", os.path.join(HERE, "..", "queue-limits.ts")], cwd=ROOT, capture_output=True)
             kept = open(os.path.join(HERE, "..", "..", "src", "bull", "queue_limits.json"), encoding="utf-8").read()
             ok = now_.returncode == 0 and json.loads(now_.stdout.decode()) == json.loads(kept)
             print(f"{'SAME' if ok else 'DIFF'} queue-limits: queue_limits.json {'matches' if ok else 'differs from'} tools/queue-limits.ts")
@@ -1399,7 +1485,12 @@ def main():
                     "SES_ACCESS_KEY_ID": SES["key"], "SES_SECRET_ACCESS_KEY": SES["secret"], "SES_ENDPOINT": fake.base,
                     "PLATFORM_EMAIL_FROM": "alerts@wrs-platform.test", "SES_CONFIGURATION_SET": "wrs-events",
                     "ADMIN_URL": "https://admin.wrs.test/"})
+        # Local file storage for app files (the GST invoices PDFs of app_extras_fixtures).
+        env["LOCAL_STORAGE_DIR"] = local_storage_dir()
         env["RENDER_CMD"] = shutil.which("bun") or "bun"
+        # Bun reads the repo's .env by itself; the harness passes every setting it means to, so a
+        # real key there (R2 storage, say) can never reach an outside service from a test.
+        env["RENDER_ARGS"] = "--no-env-file"
         env["RENDER_SCRIPT"] = os.path.join(ROOT, "apps", "worker-rs", "render", "render.ts")
         rs_cmd = [exe, "once", sweep]
         ts_name = sweep
@@ -1440,7 +1531,7 @@ def main():
         hooks = REDIS_STATE.get(sweep)
         if hooks:
             hooks[0]()
-        ts = subprocess.run([shutil.which("bun") or "bun", os.path.join(HERE, "ts-run.ts"), ts_name], cwd=ROOT, env=env, capture_output=True)
+        ts = subprocess.run([shutil.which("bun") or "bun", "--no-env-file", os.path.join(HERE, "ts-run.ts"), ts_name], cwd=ROOT, env=env, capture_output=True)
         if ts.returncode:
             raise SystemExit(f"TS {sweep} failed: {ts.stderr.decode()[-2000:]}")
         env["DATABASE_URL"] = f"postgres://app:app@localhost:5432/{DBS['rs']}"
@@ -1478,7 +1569,7 @@ def main():
             for prefix in ("wrsts", "wrsrs"):
                 merged = {}
                 for name in names:
-                    d = subprocess.run([shutil.which("bun") or "bun", os.path.join(HERE, "redis-dump.ts"), prefix, name], cwd=ROOT, capture_output=True)
+                    d = subprocess.run([shutil.which("bun") or "bun", "--no-env-file", os.path.join(HERE, "redis-dump.ts"), prefix, name], cwd=ROOT, capture_output=True)
                     part = json.loads(d.stdout.decode().strip() or "{}")
                     merged.update({(k if len(names) == 1 else f"{name}:{k}"): v for k, v in part.items()})
                 text_ = json.dumps(merged)
@@ -1522,7 +1613,10 @@ def main():
                 if os.environ.get("WRS_SHOW"):
                     for r in ts_sent:
                         b = json.loads(r["body"])
-                        print("  text:", b.get("Content", {}).get("Simple", {}).get("Body", {}).get("Text", {}).get("Data") or r["body"])
+                        simple = b.get("Content", {}).get("Simple", {})
+                        print("  text:", simple.get("Body", {}).get("Text", {}).get("Data") or r["body"])
+                        for f in simple.get("Attachments", []):
+                            print("  attachment:", f.get("FileName"), f.get("ContentType"), len(f.get("RawContent", "")), "base64 chars")
         ok = same_rows and same_jobs and same_out and ts_out == rs_out
         failed += 0 if ok else 1
         short = lambda o: (lambda t: t if len(t) < 400 else t[:300] + f" ... ({len(t)} chars) ... " + t[-80:])(json.dumps(o))
