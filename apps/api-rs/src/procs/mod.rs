@@ -84,6 +84,7 @@ mod kit_writes_content2;
 mod kit_writes_content3;
 mod kit_writes_orders1;
 mod kit_writes_orders2;
+mod kit_writes_orders3;
 mod order_recompute;
 mod kit_writes_apps1;
 mod mo_values;

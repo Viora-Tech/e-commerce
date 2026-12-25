@@ -642,6 +642,44 @@ stock cell on a bundle's component. Still on TS: `inboundShipments.receive`, `.t
 
 Sweep `tools/parity_writes.ts`: the section `catalog10` (fixture keys start with `m`).
 
+## Writes, orders area round 3: serials with stock, make numbers, split parcels, shipment records (25 Dec)
+
+`src/procs/kit_writes_orders3.rs`. Guards in `kit_routes_writes.rs` (inventory.write for serials,
+orders.fulfil for the rest). Zod programs `zod/in_ser3_add_with_stock`, `in_ser3_make_numbers`,
+`in_shp3_split_parcel`, `in_ord3_return_to_booked`, `in_ord3_mark_cancelled`.
+
+Ported (5):
+- `serials.addWithStock` (`addSerialsWithStock` inside `oncePerRequest`): the advisory lock, the
+  sha256 of `JSON.stringify(input)`, replay with `replayed: true` and no activity row,
+  `REQUEST_ID_USED`; `stockTarget` / `assertAddsStock` / `assertLocations` refusals through
+  `friendly`; the count read and locked before the units, then raised by the units accepted; the
+  stock collections synced when `newStock`.
+- `serials.makeNumbers` (`makeStoreNumbers`, behind `heavy('bulk')`): the sticker fit check
+  (`stickerBars` / `code128Values` with `short`), `prefixProblem`, the request-id replay from
+  `serial_batch`, `assertLineRoom` (waiting numbers on a purchase order line) or `missingUnits`,
+  `freeNumbers`, the batch and numbers, and `stockNumbers` (units at the places that miss serials,
+  the rest at home, through `add_units` from round 2).
+- `shipments.splitParcel` (`splitFulfillmentOrder`): new parcel after the last position, moved
+  lines, old lines cut or deleted, the money shares cleared, `tellCustomer` (`order.split` outbox
+  row, `customer_told_at`), the timeline note.
+- `orders.returnShipmentToBooked` and `orders.markShipmentCancelled` (shipping-service records,
+  nothing sent to a courier): the store's shipping registry (core + installed apps, `orders_get::
+  Registry`) for `pickup_at_booking` and the courier label, `cancelBlock`, `leavePickup` (manifests
+  and the pickup count), the notes; the cancel unpacks the label's units (`unpackFulfillmentOrder`:
+  lines, `unshipCommittedStock`, `freeUnpackedSerials`, parcels back to open), recomputes the order,
+  and frees orders sharing the box (`releaseSharedOrders`).
+
+Hand-backs kept on purpose: upper-case ids (TS hashes and locks the strings), non-ASCII or control
+characters in serials or a prefix, every refused split (TS throws a bare `CommerceError`, a 500),
+unpacking a bundle's stock or a parcel without a location, a replacement paid with store credit in
+the recompute. Bundle stock in `returns.restock` still hands back (not done this round).
+
+Sweep `PW_ONLY=orders3,orders4` (fixture keys `o4`; the `orders3` parcels now sit at positions
+101+ so they no longer collide with parcels already on those orders): 103/103 match, answers
+78/78, DB diff 103/103, 25 hand-back cases replayed through TS, every table the same at the end.
+One fix round: refused shipment moves answer 412 (`ShipmentNotCancellable` with `{ block }`,
+`ShipmentActionRefused` without data), not 400.
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up

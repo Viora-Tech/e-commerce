@@ -29,7 +29,7 @@ fn strings_at(input: &Value, k: &str) -> Option<Vec<String>> {
     input.get(k).and_then(Value::as_array).map(|a| a.iter().map(|v| v.as_str().unwrap_or_default().to_string()).collect())
 }
 
-fn ascii_only(xs: &[String]) -> R<()> {
+pub(super) fn ascii_only(xs: &[String]) -> R<()> {
     if xs.iter().any(|s| !s.is_ascii()) {
         return Err(back("a serial with non-ASCII characters (TS cleans it)"));
     }
@@ -60,7 +60,7 @@ async fn selling_location(ctx: &Ctx<'_>, variant: Uuid) -> R<Option<Uuid>> {
     .and_then(|r| r.get::<_, Option<Uuid>>(0)))
 }
 
-async fn default_location(ctx: &Ctx<'_>) -> R<Uuid> {
+pub(super) async fn default_location(ctx: &Ctx<'_>) -> R<Uuid> {
     query_one_c(ctx, "select ensure_default_location($1) as id", &[&ctx.scope.member.store_id])
         .await?
         .get::<_, Option<Uuid>>(0)
@@ -210,7 +210,7 @@ async fn identify(ctx: &Ctx<'_>, r: &ReturnRow, statuses: &[&str], serials: &[St
 }
 
 #[allow(clippy::too_many_arguments)]
-async fn unit_event(ctx: &Ctx<'_>, unit: Uuid, kind: &str, order: Option<Uuid>, ret: Option<Uuid>, author: Option<&str>, at: DateTime<Utc>) -> R<()> {
+pub(super) async fn unit_event(ctx: &Ctx<'_>, unit: Uuid, kind: &str, order: Option<Uuid>, ret: Option<Uuid>, author: Option<&str>, at: DateTime<Utc>) -> R<()> {
     exec_c(
         ctx,
         // rust-api-ok: NEW_ID_SQL is a fixed fragment
@@ -390,16 +390,22 @@ pub async fn returns_receive(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 // ---- serials.add / serials.importRows (serials/add.ts) ----------------------------------------
 
-struct Refused {
+pub(super) struct Refused {
     serial: String,
     reason: &'static str,
     message: String,
 }
 
 #[derive(Default)]
-struct Added {
-    added: Vec<(Uuid, String)>,
-    refused: Vec<Refused>,
+pub(super) struct Added {
+    pub(super) added: Vec<(Uuid, String)>,
+    pub(super) refused: Vec<Refused>,
+}
+
+/// A `SerialError` thrown before anything is written, or `assertLocations` refusing the place.
+pub(super) enum SerialFail {
+    Serial(&'static str, String),
+    NoLocation,
 }
 
 impl Added {
@@ -407,7 +413,7 @@ impl Added {
         self.refused.push(Refused { serial: serial.into(), reason, message: message.into() });
     }
 
-    fn to_v(&self) -> V {
+    pub(super) fn to_v(&self) -> V {
         V::obj()
             .set("added", V::A(self.added.iter().map(|(id, s)| V::obj().set("id", V::S(id.to_string())).set("serial", V::S(s.clone())).build()).collect()))
             .set(
@@ -424,7 +430,7 @@ impl Added {
 }
 
 /// `addUnits` without a purchase-order receipt: each good serial added or put back in stock.
-async fn add_units(ctx: &Ctx<'_>, variant: Uuid, serials: &[String], location: Uuid, author: &str) -> R<Added> {
+pub(super) async fn add_units(ctx: &Ctx<'_>, variant: Uuid, serials: &[String], location: Uuid, author: &str) -> R<Added> {
     let mut out = Added::default();
     let mut wanted: Vec<(String, String)> = vec![];
     for raw in serials {
@@ -524,29 +530,29 @@ fn item_label(product: &str, variant: &str) -> String {
     }
 }
 
-/// `addSerials`: Err((code, message)) is a `SerialError` thrown before anything is written.
-async fn add_serials(ctx: &Ctx<'_>, variant: Uuid, serials: &[String], location: Option<Uuid>, author: &str) -> R<Result<Added, (&'static str, String)>> {
+/// `addSerials`.
+pub(super) async fn add_serials(ctx: &Ctx<'_>, variant: Uuid, serials: &[String], location: Option<Uuid>, author: &str) -> R<Result<Added, SerialFail>> {
     let found = query_opt_c(
         ctx,
         r#"select "variant"."title", "product"."title", "product"."track_serials" from "variant" inner join "product" on "product"."id" = "variant"."product_id" where ("variant"."id" = $1 and "variant"."store_id" = $2)"#,
         &[&variant, &ctx.scope.member.store_id],
     )
     .await?;
-    let Some(found) = found else { return Ok(Err(("SERIAL_NOT_FOUND", "Product not found.".into()))) };
+    let Some(found) = found else { return Ok(Err(SerialFail::Serial("SERIAL_NOT_FOUND", "Product not found.".into()))) };
     let name = item_label(&found.get::<_, String>(1), &found.get::<_, String>(0));
     if !found.get::<_, bool>(2) {
-        return Ok(Err(("SERIALS_OFF", format!("Turn on serial numbers for {name} first."))));
+        return Ok(Err(SerialFail::Serial("SERIALS_OFF", format!("Turn on serial numbers for {name} first."))));
     }
     if query_opt_c(ctx, r#"select 1 from "variant_component" where "variant_component"."variant_id" = $1 limit 1"#, &[&variant]).await?.is_some() {
-        return Ok(Err(("SERIALS_OFF", format!("{name} is made from other items. Add the serials on those items."))));
+        return Ok(Err(SerialFail::Serial("SERIALS_OFF", format!("{name} is made from other items. Add the serials on those items."))));
     }
     if !serials.iter().any(|s| !serial_key(s).is_empty()) {
-        return Ok(Err(("SERIAL_EMPTY", "Scan or type at least one serial number.".into())));
+        return Ok(Err(SerialFail::Serial("SERIAL_EMPTY", "Scan or type at least one serial number.".into())));
     }
     let location = match location {
         Some(l) => {
             if query_opt_c(ctx, r#"select 1 from "location" where "location"."id" = $1"#, &[&l]).await?.is_none() {
-                return Err(back("location not found (TS throws it unmapped)"));
+                return Ok(Err(SerialFail::NoLocation));
             }
             l
         }
@@ -585,7 +591,8 @@ pub async fn serials_add(ctx: &Ctx<'_>, i: In) -> R<V> {
     let by = ctx.session.email.clone();
     let out = match add_serials(ctx, variant, &serials, location, &by).await? {
         Ok(a) => a.to_v(),
-        Err((code, msg)) => return Err(serial_err(code, msg, None)),
+        Err(SerialFail::Serial(code, msg)) => return Err(serial_err(code, msg, None)),
+        Err(SerialFail::NoLocation) => return Err(back("location not found (TS throws it unmapped)")),
     };
     record_change(ctx, "serials.add", &i, &out).await;
     Ok(out)
@@ -655,7 +662,8 @@ pub async fn serials_import_rows(ctx: &Ctx<'_>, i: In) -> R<V> {
                 out.added.extend(a.added);
                 out.refused.extend(a.refused);
             }
-            Err((_, msg)) => {
+            Err(SerialFail::NoLocation) => return Err(back("location not found (TS throws it unmapped)")),
+            Err(SerialFail::Serial(_, msg)) => {
                 for s in serials {
                     out.refuse(clean_serial(s), "serials_off", msg.clone());
                 }

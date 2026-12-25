@@ -469,7 +469,7 @@ fn claim_estimate(provider: &str, value: Option<i32>, insured: bool) -> Option<i
     limit.map(|l| v.min(l))
 }
 
-async fn shipment_row(ctx: &Ctx<'_>, id: Uuid) -> R<V> {
+pub(super) async fn shipment_row(ctx: &Ctx<'_>, id: Uuid) -> R<V> {
     let cols = returning_list(ctx, "shipment").await?;
     // rust-api-ok: the column list is built from the table's own columns
     let q = format!(r#"select {cols} from "shipment" where "shipment"."id" = $1"#);

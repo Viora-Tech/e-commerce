@@ -2073,8 +2073,8 @@ if (want('orders3')) {
   await both(async (sql) => {
     // Returns: a parcel per order so lineLocation answers; units sold on the lines.
     await sql`insert into fulfillment_order (id, store_id, order_id, location_id, position, status) values
-      (${fid('o3F1')}, ${storeId}, ${a1.order_id}, ${LOC}, 1, 'open'),
-      (${fid('o3F2')}, ${storeId}, ${b1.order_id}, ${LOC}, 1, 'open')`
+      (${fid('o3F1')}, ${storeId}, ${a1.order_id}, ${LOC}, 101, 'open'),
+      (${fid('o3F2')}, ${storeId}, ${b1.order_id}, ${LOC}, 101, 'open')`
     await sql`insert into fulfillment_order_line (id, store_id, fulfillment_order_id, order_line_id, quantity, fulfilled_quantity) values
       (${fid('o3FL1')}, ${storeId}, ${fid('o3F1')}, ${a1.id}, 1, 0),
       (${fid('o3FL2')}, ${storeId}, ${fid('o3F1')}, ${a2.id}, 2, 0),
@@ -2120,17 +2120,17 @@ if (want('orders3')) {
       (${fid('o3S13')}, ${storeId}, ${VK}, 'P3A-OTHER', 'P3A-OTHER', 'in_stock', null, null, ${past}, ${past})`
     // Ship together: two open parcels per order, same place.
     await sql`insert into fulfillment_order (id, store_id, order_id, location_id, position, status, held_at, subtotal_paise, discount_paise, adjustment_paise, shipping_paise, total_paise, tax_paise, tax_breakdown, delivery_estimate) values
-      (${fid('o3J1a')}, ${storeId}, ${j1a.order_id}, ${LOC}, 1, 'open', null, null, null, null, null, null, null, null, ${sql.json({ earliest: '2027-01-03', latest: '2027-01-05' } as never)}),
-      (${fid('o3J1b')}, ${storeId}, ${j1a.order_id}, ${LOC}, 2, 'on_hold', null, null, null, null, null, null, null, null, ${sql.json({ earliest: '2027-01-04', latest: '2027-01-09' } as never)}),
-      (${fid('o3J2a')}, ${storeId}, ${j2a.order_id}, ${LOC}, 1, 'open', null, null, null, null, null, null, null, null, null),
-      (${fid('o3J2b')}, ${storeId}, ${j2a.order_id}, ${LOC}, 2, 'open', ${past}, null, null, null, null, null, null, null, null),
-      (${fid('o3J3a')}, ${storeId}, ${j3a.order_id}, ${LOC}, 1, 'open', null, 1000, 0, 0, 100, 1280, 180, ${sql.json(gst as never)}, null),
-      (${fid('o3J3b')}, ${storeId}, ${j3a.order_id}, ${LOC}, 2, 'open', null, 2000, 50, 0, 0, 2130, 180, ${sql.json(gst as never)}, null),
-      (${fid('o3J4a')}, ${storeId}, ${j4a.order_id}, ${LOC}, 1, 'open', null, 1000, 0, 0, 0, 1180, 180, ${sql.json(gst as never)}, null),
-      (${fid('o3J4b')}, ${storeId}, ${j4a.order_id}, ${LOC}, 2, 'open', null, null, null, null, null, null, null, null, null),
-      (${fid('o3J4c')}, ${storeId}, ${j4a.order_id}, ${LOC}, 3, 'cancelled', null, null, null, null, null, null, null, null, null),
-      (${fid('o3J5a')}, ${storeId}, ${j5a.order_id}, ${LOC}, 1, 'open', null, null, null, null, null, null, null, null, null),
-      (${fid('o3J5b')}, ${storeId}, ${j5a.order_id}, ${LOC}, 2, 'open', null, null, null, null, null, null, null, null, null)`
+      (${fid('o3J1a')}, ${storeId}, ${j1a.order_id}, ${LOC}, 101, 'open', null, null, null, null, null, null, null, null, ${sql.json({ earliest: '2027-01-03', latest: '2027-01-05' } as never)}),
+      (${fid('o3J1b')}, ${storeId}, ${j1a.order_id}, ${LOC}, 102, 'on_hold', null, null, null, null, null, null, null, null, ${sql.json({ earliest: '2027-01-04', latest: '2027-01-09' } as never)}),
+      (${fid('o3J2a')}, ${storeId}, ${j2a.order_id}, ${LOC}, 101, 'open', null, null, null, null, null, null, null, null, null),
+      (${fid('o3J2b')}, ${storeId}, ${j2a.order_id}, ${LOC}, 102, 'open', ${past}, null, null, null, null, null, null, null, null),
+      (${fid('o3J3a')}, ${storeId}, ${j3a.order_id}, ${LOC}, 101, 'open', null, 1000, 0, 0, 100, 1280, 180, ${sql.json(gst as never)}, null),
+      (${fid('o3J3b')}, ${storeId}, ${j3a.order_id}, ${LOC}, 102, 'open', null, 2000, 50, 0, 0, 2130, 180, ${sql.json(gst as never)}, null),
+      (${fid('o3J4a')}, ${storeId}, ${j4a.order_id}, ${LOC}, 101, 'open', null, 1000, 0, 0, 0, 1180, 180, ${sql.json(gst as never)}, null),
+      (${fid('o3J4b')}, ${storeId}, ${j4a.order_id}, ${LOC}, 102, 'open', null, null, null, null, null, null, null, null, null),
+      (${fid('o3J4c')}, ${storeId}, ${j4a.order_id}, ${LOC}, 103, 'cancelled', null, null, null, null, null, null, null, null, null),
+      (${fid('o3J5a')}, ${storeId}, ${j5a.order_id}, ${LOC}, 101, 'open', null, null, null, null, null, null, null, null, null),
+      (${fid('o3J5b')}, ${storeId}, ${j5a.order_id}, ${LOC}, 102, 'open', null, null, null, null, null, null, null, null, null)`
     await sql`insert into fulfillment_order_line (id, store_id, fulfillment_order_id, order_line_id, quantity, fulfilled_quantity) values
       (${fid('o3JL1a')}, ${storeId}, ${fid('o3J1a')}, ${j1a.id}, 1, 0),
       (${fid('o3JL1b')}, ${storeId}, ${fid('o3J1b')}, ${j1b.id}, 1, 0),
@@ -2280,6 +2280,146 @@ if (want('content3')) {
   await write('themes.duplicate: long name', 'themes.duplicate', { id: k('TC') })
   await write('themes.duplicate: imported', 'themes.duplicate', { id: k('TI') }, 'fallback')
   await write('themes.duplicate: unknown', 'themes.duplicate', { id: NOPE2 })
+}
+
+if (want('orders4')) {
+  type L = { id: string; variant_id: string; order_id: string }
+  const linesOf = async (n: number) =>
+    (await oTs`select ol.id, ol.variant_id, ol.order_id from order_line ol join "order" o on o.id = ol.order_id where o.number = ${n} order by ol.id`) as L[]
+  const [[s2a, s2b], [s3a, s3b], [h4], [k7], [x10], [x15], [x16], [x19], [x24]] = await Promise.all([2, 3, 4, 7, 10, 15, 16, 19, 24].map(linesOf)) as L[][]
+  const [{ id: LOC }] = (await oTs`select id from location order by is_default desc, id limit 1`) as { id: string }[]
+  const [{ id: VW }, { id: VK }] = (await oTs`select v.id from variant v join product p on p.id = v.product_id where p.track_serials and v.archived_at is null and v.sku is not null order by v.id limit 2`) as { id: string }[]
+  const [{ id: VN }] = (await oTs`select v.id from variant v join product p on p.id = v.product_id where not p.track_serials and v.archived_at is null and v.sku is not null order by v.id limit 1`) as { id: string }[]
+  const [{ n: po4 }] = (await oTs`select coalesce(max(number), 0)::int + 400 as n from purchase_order where store_id = ${storeId}`) as { n: number }[]
+  await both(async (sql) => {
+    // Serials: room for new numbers on VW; VK made from VW (a bundle); a purchase order line for VW.
+    await sql`update inventory_level set on_hand = coalesce(on_hand, 0) + 30 where variant_id = ${VW} and location_id = ${LOC}`
+    await sql`insert into inventory_level (id, store_id, variant_id, location_id, on_hand, reserved) select ${fid('o4IL')}, ${storeId}, ${VW}, ${LOC}, 30, 0 where not exists (select 1 from inventory_level where variant_id = ${VW} and location_id = ${LOC})`
+    await sql`insert into variant_component (id, store_id, variant_id, component_variant_id, quantity) values (${fid('o4VC')}, ${storeId}, ${VK}, ${VW}, 2)`
+    await sql`insert into purchase_order (id, store_id, number, supplier_name, location_id, status) values
+      (${fid('o4PO')}, ${storeId}, ${po4}, 'Parity o4', ${LOC}, 'ordered'),
+      (${fid('o4PD')}, ${storeId}, ${po4 + 1}, 'Parity o4 done', ${LOC}, 'received')`
+    await sql`insert into purchase_order_line (id, store_id, purchase_order_id, variant_id, quantity, received, rejected) values
+      (${fid('o4POL')}, ${storeId}, ${fid('o4PO')}, ${VW}, 6, 1, 1),
+      (${fid('o4POD')}, ${storeId}, ${fid('o4PD')}, ${VW}, 2, 2, 0),
+      (${fid('o4POK')}, ${storeId}, ${fid('o4PO')}, ${VN}, 2, 0, 0)`
+    await sql`insert into serial_unit (id, store_id, variant_id, serial, serial_key, status, location_id, created_at, updated_at) values
+      (${fid('o4S1')}, ${storeId}, ${VW}, 'P4N00002', 'P4N00002', 'in_stock', ${LOC}, ${past}, ${past}),
+      (${fid('o4S2')}, ${storeId}, ${VW}, 'P4W-HAVE', 'P4W-HAVE', 'in_stock', ${LOC}, ${past}, ${past})`
+    // Split: open parcels on #2 and #3, one held (#4), one plain (#7).
+    await sql`insert into fulfillment_order (id, store_id, order_id, location_id, position, status, held_at, subtotal_paise, total_paise, tax_paise, tax_breakdown, tax_origin, delivery_estimate, needs_transfer) values
+      (${fid('o4P2')}, ${storeId}, ${s2a.order_id}, ${LOC}, 101, 'open', null, 1000, 1180, 180, ${sql.json({ byRate: [] } as never)}, ${sql.json({ state: 'HR' } as never)}, ${sql.json({ earliest: '2027-01-03', latest: '2027-01-05' } as never)}, true),
+      (${fid('o4P3')}, ${storeId}, ${s3a.order_id}, ${LOC}, 101, 'open', null, null, null, null, null, null, null, false),
+      (${fid('o4P4')}, ${storeId}, ${h4.order_id}, ${LOC}, 101, 'open', ${past}, null, null, null, null, null, null, false),
+      (${fid('o4P7')}, ${storeId}, ${k7.order_id}, ${LOC}, 101, 'open', null, null, null, null, null, null, null, false)`
+    await sql`insert into fulfillment_order_line (id, store_id, fulfillment_order_id, order_line_id, quantity, fulfilled_quantity) values
+      (${fid('o4L2a')}, ${storeId}, ${fid('o4P2')}, ${s2a.id}, 3, 0),
+      (${fid('o4L2b')}, ${storeId}, ${fid('o4P2')}, ${s2b.id}, 1, 0),
+      (${fid('o4L3a')}, ${storeId}, ${fid('o4P3')}, ${s3a.id}, 2, 1),
+      (${fid('o4L3b')}, ${storeId}, ${fid('o4P3')}, ${s3b.id}, 2, 0),
+      (${fid('o4L4')}, ${storeId}, ${fid('o4P4')}, ${h4.id}, 2, 0),
+      (${fid('o4L7')}, ${storeId}, ${fid('o4P7')}, ${k7.id}, 2, 0)`
+    // Shipments: #10 packed on a pickup and a manifest, sharing its box with #16; #15 in other states;
+    // #19 on a pickup; #24 a label from before parcels beside a live one.
+    await sql`insert into fulfillment_order (id, store_id, order_id, location_id, position, status) values
+      (${fid('o4F10')}, ${storeId}, ${x10.order_id}, ${LOC}, 101, 'fulfilled'),
+      (${fid('o4F16')}, ${storeId}, ${x16.order_id}, ${LOC}, 101, 'fulfilled'),
+      (${fid('o4F24')}, ${storeId}, ${x24.order_id}, ${LOC}, 101, 'fulfilled')`
+    await sql`insert into fulfillment_order_line (id, store_id, fulfillment_order_id, order_line_id, quantity, fulfilled_quantity) values
+      (${fid('o4FL10')}, ${storeId}, ${fid('o4F10')}, ${x10.id}, 1, 1),
+      (${fid('o4FL16')}, ${storeId}, ${fid('o4F16')}, ${x16.id}, 1, 1),
+      (${fid('o4FL24')}, ${storeId}, ${fid('o4F24')}, ${x24.id}, 1, 1)`
+    await sql`insert into shipment_pickup (id, store_id, provider, scheduled_for, time_from, expected_package_count) values
+      (${fid('o4PK1')}, ${storeId}, 'fake', '2027-01-02', '10:00', 2),
+      (${fid('o4PK2')}, ${storeId}, 'rapidshyp', '2027-01-02', '10:00', 1)`
+    await sql`insert into shipment (id, store_id, order_id, provider, waybill, status, pickup_id, fulfillment_order_id, created_at, updated_at) values
+      (${fid('o4H1')}, ${storeId}, ${x10.order_id}, 'fake', 'P4-AWB-1', 'created', ${fid('o4PK1')}, ${fid('o4F10')}, ${past}, ${past}),
+      (${fid('o4H2')}, ${storeId}, ${x19.order_id}, 'rapidshyp', 'P4-AWB-2', 'created', ${fid('o4PK2')}, null, ${past}, ${past}),
+      (${fid('o4H3')}, ${storeId}, ${x15.order_id}, 'fake', 'P4-AWB-3', 'in_transit', null, null, ${past}, ${past}),
+      (${fid('o4H4')}, ${storeId}, ${x15.order_id}, 'fake', 'P4-AWB-4', 'cancelled', null, null, ${past}, ${past}),
+      (${fid('o4H5')}, ${storeId}, ${x15.order_id}, 'fake', 'P4-AWB-5', 'lost', null, null, ${past}, ${past}),
+      (${fid('o4H6')}, ${storeId}, ${x24.order_id}, 'fake', 'P4-AWB-6', 'created', null, null, ${past}, ${past}),
+      (${fid('o4H7')}, ${storeId}, ${x24.order_id}, 'fake', 'P4-AWB-7', 'in_transit', null, null, ${past}, ${past}),
+      (${fid('o4H8')}, ${storeId}, ${x15.order_id}, 'fake', 'P4-AWB-8', 'delivered', null, null, ${past}, ${past})`
+    await sql`insert into shipment_manifest (id, store_id, provider, pickup_id, shipment_ids) values
+      (${fid('o4M1')}, ${storeId}, 'fake', ${fid('o4PK1')}, ${`{${fid('o4H1')},${fid('o4H6')}}`}::uuid[])`
+    await sql`insert into shipment_shared_order (id, store_id, shipment_id, order_id, fulfillment_order_id) values
+      (${fid('o4SS')}, ${storeId}, ${fid('o4H1')}, ${x16.order_id}, ${fid('o4F16')})`
+    await sql`insert into serial_unit (id, store_id, variant_id, serial, serial_key, status, order_id, order_line_id, fulfillment_order_id, sold_at, created_at, updated_at) values
+      (${fid('o4U1')}, ${storeId}, ${x10.variant_id}, 'P4U-1', 'P4U-1', 'sold', ${x10.order_id}, ${x10.id}, ${fid('o4F10')}, ${past}, ${past}, ${past}),
+      (${fid('o4U3')}, ${storeId}, ${x16.variant_id}, 'P4U-3', 'P4U-3', 'sold', ${x16.order_id}, ${x16.id}, null, ${past}, ${past}, ${past})`
+    await sql`insert into serial_unit (id, store_id, variant_id, serial, serial_key, status, replaced_by_id, created_at, updated_at) values
+      (${fid('o4U2')}, ${storeId}, ${x10.variant_id}, 'P4U-2', 'P4U-2', 'replaced', ${fid('o4U1')}, ${past}, ${past})`
+  })
+  await fresh()
+  // serials.addWithStock
+  const RQ = (k: string) => fid(`o4RQ${k}`)
+  await write('serials.addWithStock: new stock, some refused', 'serials.addWithStock', { requestId: RQ('1'), variantId: VW, locationId: LOC, serials: [' p4w-1 ', 'P4W-1', 'p4w-have', 'P4W-2'], newStock: true })
+  await write('serials.addWithStock: same request again', 'serials.addWithStock', { requestId: RQ('1'), variantId: VW, locationId: LOC, serials: [' p4w-1 ', 'P4W-1', 'p4w-have', 'P4W-2'], newStock: true })
+  await write('serials.addWithStock: same request, other details', 'serials.addWithStock', { requestId: RQ('1'), variantId: VW, locationId: LOC, serials: ['P4W-3'], newStock: true })
+  await write('serials.addWithStock: units only', 'serials.addWithStock', { requestId: RQ('2'), variantId: VW, locationId: LOC, serials: ['P4W-4'], newStock: false })
+  await write('serials.addWithStock: every one refused', 'serials.addWithStock', { requestId: RQ('3'), variantId: VW, locationId: LOC, serials: ['P4W-1'], newStock: true })
+  await write('serials.addWithStock: bundle', 'serials.addWithStock', { requestId: RQ('4'), variantId: VK, locationId: LOC, serials: ['P4K-1'], newStock: true })
+  await write('serials.addWithStock: product does not track serials', 'serials.addWithStock', { requestId: RQ('5'), variantId: VN, locationId: LOC, serials: ['P4N-1'], newStock: true })
+  await write('serials.addWithStock: unknown location', 'serials.addWithStock', { requestId: RQ('6'), variantId: VW, locationId: NOPE2, serials: ['P4W-5'], newStock: true })
+  await write('serials.addWithStock: unknown location, units only', 'serials.addWithStock', { requestId: RQ('7'), variantId: VW, locationId: NOPE2, serials: ['P4W-5'], newStock: false })
+  await write('serials.addWithStock: unknown product', 'serials.addWithStock', { requestId: RQ('8'), variantId: NOPE2, locationId: LOC, serials: ['P4W-5'], newStock: true })
+  await write('serials.addWithStock: only blanks', 'serials.addWithStock', { requestId: RQ('9'), variantId: VW, locationId: LOC, serials: ['  '], newStock: true })
+  await write('serials.addWithStock: upper-case request id', 'serials.addWithStock', { requestId: RQ('10').toUpperCase(), variantId: VW, locationId: LOC, serials: ['P4W-6'], newStock: true }, 'fallback')
+  await write('serials.addWithStock: no serials (zod)', 'serials.addWithStock', { requestId: RQ('11'), variantId: VW, locationId: LOC, serials: [], newStock: true }, 'fallback')
+  // serials.makeNumbers (heavy 'bulk')
+  const MN = (k: string) => fid(`o4MN${k}`)
+  const mk = (k: string, extra: Record<string, unknown>) => ({ requestId: MN(k), variantId: VW, prefix: 'p4n', count: 2, size: '40x20', paper: 'label', ...extra })
+  await write('serials.makeNumbers: in stock, skips a used number', 'serials.makeNumbers', mk('1', { prefix: ' p 4n ', count: 3 }))
+  await write('serials.makeNumbers: same request again', 'serials.makeNumbers', mk('1', { count: 9 }))
+  await write('serials.makeNumbers: same request, other product', 'serials.makeNumbers', mk('1', { variantId: VK }))
+  await write('serials.makeNumbers: more than in stock', 'serials.makeNumbers', mk('2', { count: 1000 }))
+  await write('serials.makeNumbers: for a purchase order line', 'serials.makeNumbers', mk('3', { count: 2, purchaseOrderLineId: fid('o4POL'), size: '50x25', paper: 'roll' }))
+  await write('serials.makeNumbers: line has room for 2', 'serials.makeNumbers', mk('4', { count: 3, purchaseOrderLineId: fid('o4POL') }))
+  await write('serials.makeNumbers: line received', 'serials.makeNumbers', mk('5', { purchaseOrderLineId: fid('o4POD') }))
+  await write('serials.makeNumbers: line of another product', 'serials.makeNumbers', mk('6', { purchaseOrderLineId: fid('o4POK') }))
+  await write('serials.makeNumbers: unknown line', 'serials.makeNumbers', mk('7', { purchaseOrderLineId: NOPE2 }))
+  await write('serials.makeNumbers: too long for the sticker', 'serials.makeNumbers', mk('8', { prefix: 'ABCDEFGHIJKL' }))
+  await write('serials.makeNumbers: long prefix', 'serials.makeNumbers', mk('9', { prefix: 'ABCDEFGHIJKLM', size: '75x50' }))
+  await write('serials.makeNumbers: bad letters', 'serials.makeNumbers', mk('10', { prefix: 'P4_N' }))
+  await write('serials.makeNumbers: blank prefix', 'serials.makeNumbers', mk('11', { prefix: '   ' }))
+  await write('serials.makeNumbers: product does not track', 'serials.makeNumbers', mk('12', { variantId: VN }))
+  await write('serials.makeNumbers: bundle', 'serials.makeNumbers', mk('13', { variantId: VK }))
+  await write('serials.makeNumbers: unknown product', 'serials.makeNumbers', mk('14', { variantId: NOPE2 }))
+  await write('serials.makeNumbers: digits prefix', 'serials.makeNumbers', mk('15', { prefix: '4040', count: 1 }))
+  await write('serials.makeNumbers: upper-case id', 'serials.makeNumbers', mk('16', { requestId: MN('16').toUpperCase() }), 'fallback')
+  await write('serials.makeNumbers: bad size (zod)', 'serials.makeNumbers', mk('17', { size: '10x10' }), 'fallback')
+  // shipments.splitParcel
+  await write('shipments.splitParcel: part of a line, told', 'shipments.splitParcel', { orderId: s2a.order_id, fulfillmentOrderId: fid('o4P2'), keep: [{ orderLineId: s2a.id, quantity: 3 }, { orderLineId: s2a.id, quantity: 1 }], reason: 'preorder', notifyCustomer: true })
+  await write('shipments.splitParcel: whole line moves', 'shipments.splitParcel', { orderId: s3a.order_id, fulfillmentOrderId: fid('o4P3'), keep: [{ orderLineId: s3a.id, quantity: 1 }, { orderLineId: NOPE2, quantity: 4 }] })
+  await write('shipments.splitParcel: on hold', 'shipments.splitParcel', { orderId: h4.order_id, fulfillmentOrderId: fid('o4P4'), keep: [{ orderLineId: h4.id, quantity: 1 }] }, 'fallback')
+  await write('shipments.splitParcel: keeps everything', 'shipments.splitParcel', { orderId: k7.order_id, fulfillmentOrderId: fid('o4P7'), keep: [{ orderLineId: k7.id, quantity: 2 }] }, 'fallback')
+  await write('shipments.splitParcel: keeps nothing', 'shipments.splitParcel', { orderId: k7.order_id, fulfillmentOrderId: fid('o4P7'), keep: [{ orderLineId: k7.id, quantity: 0 }] }, 'fallback')
+  await write('shipments.splitParcel: more than held', 'shipments.splitParcel', { orderId: k7.order_id, fulfillmentOrderId: fid('o4P7'), keep: [{ orderLineId: k7.id, quantity: 3 }] }, 'fallback')
+  await write('shipments.splitParcel: other order', 'shipments.splitParcel', { orderId: h4.order_id, fulfillmentOrderId: fid('o4P7'), keep: [{ orderLineId: k7.id, quantity: 1 }] }, 'fallback')
+  await write('shipments.splitParcel: told, other reason', 'shipments.splitParcel', { orderId: k7.order_id, fulfillmentOrderId: fid('o4P7'), keep: [{ orderLineId: k7.id, quantity: 1 }], reason: 'other', notifyCustomer: true })
+  await write('shipments.splitParcel: no lines (zod)', 'shipments.splitParcel', { orderId: k7.order_id, fulfillmentOrderId: fid('o4P7'), keep: [] }, 'fallback')
+  // orders.returnShipmentToBooked / orders.markShipmentCancelled
+  await write('orders.returnShipmentToBooked: off pickup and manifest', 'orders.returnShipmentToBooked', { shipmentId: fid('o4H1') })
+  await write('orders.returnShipmentToBooked: again, already in Booked', 'orders.returnShipmentToBooked', { shipmentId: fid('o4H1') })
+  await write('orders.returnShipmentToBooked: courier not installed', 'orders.returnShipmentToBooked', { shipmentId: fid('o4H2') })
+  await write('orders.returnShipmentToBooked: in transit', 'orders.returnShipmentToBooked', { shipmentId: fid('o4H3') })
+  await write('orders.returnShipmentToBooked: cancelled', 'orders.returnShipmentToBooked', { shipmentId: fid('o4H4') })
+  await write('orders.returnShipmentToBooked: lost, not on a pickup', 'orders.returnShipmentToBooked', { shipmentId: fid('o4H5') })
+  await write('orders.returnShipmentToBooked: on a manifest only', 'orders.returnShipmentToBooked', { shipmentId: fid('o4H6') })
+  await write('orders.returnShipmentToBooked: unknown', 'orders.returnShipmentToBooked', { shipmentId: NOPE2 })
+  await write('orders.markShipmentCancelled: packed, shared box, serial', 'orders.markShipmentCancelled', { shipmentId: fid('o4H1') })
+  await write('orders.markShipmentCancelled: again', 'orders.markShipmentCancelled', { shipmentId: fid('o4H1') })
+  await write('orders.markShipmentCancelled: before parcels, another label live', 'orders.markShipmentCancelled', { shipmentId: fid('o4H6') })
+  await write('orders.markShipmentCancelled: on a pickup, nothing packed', 'orders.markShipmentCancelled', { shipmentId: fid('o4H2') })
+  await write('orders.markShipmentCancelled: in transit', 'orders.markShipmentCancelled', { shipmentId: fid('o4H3') })
+  await write('orders.markShipmentCancelled: lost', 'orders.markShipmentCancelled', { shipmentId: fid('o4H5') })
+  await write('orders.markShipmentCancelled: delivered', 'orders.markShipmentCancelled', { shipmentId: fid('o4H8') })
+  await write('orders.markShipmentCancelled: unknown', 'orders.markShipmentCancelled', { shipmentId: NOPE2 })
+  await write('orders.markShipmentCancelled: bad id (zod)', 'orders.markShipmentCancelled', { shipmentId: 'x' }, 'fallback')
+  await both(async (sql) => {
+    await sql`delete from variant_component where id = ${fid('o4VC')}`
+  })
 }
 
 // A last fingerprint of every table on both copies (anything the per-case diff could miss).
