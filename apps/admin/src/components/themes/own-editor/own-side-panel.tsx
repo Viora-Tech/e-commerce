@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic'
 
+import type { AskAiTarget } from '../customize/ai-panel'
 import type { ThemeItem } from '../theme-types'
 import OwnInspector from './own-inspector'
 import type { OwnSide } from './own-top-bar'
@@ -19,6 +20,8 @@ type OwnSidePanelProps = {
   me: string
   dirty: boolean
   onRestored: () => void
+  /** The block the canvas toolbar's "Ask for changes" aimed at. */
+  aiTarget: AskAiTarget | null
 }
 
 /**
@@ -33,6 +36,7 @@ export default function OwnSidePanel({
   me,
   dirty,
   onRestored,
+  aiTarget,
 }: OwnSidePanelProps) {
   // Render logic
   const theme = { id: record.id, name: record.name, live: record.role === 'main' }
@@ -42,7 +46,13 @@ export default function OwnSidePanel({
       {side === 'history' ? (
         <VersionHistoryPanel theme={theme} me={me} dirty={dirty} onRestored={onRestored} />
       ) : (
-        <AiPanel storeId={ai.storeId} enabled={ai.enabled} page={pageLabel} theme={theme} />
+        <AiPanel
+          storeId={ai.storeId}
+          enabled={ai.enabled}
+          page={pageLabel}
+          theme={theme}
+          target={aiTarget}
+        />
       )}
     </div>
   )

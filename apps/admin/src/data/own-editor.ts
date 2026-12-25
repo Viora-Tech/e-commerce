@@ -29,8 +29,8 @@ export const ownEditorContent = {
   },
   tabs: {
     sections: 'Sections',
-    theme: 'Theme settings',
-    apps: 'App embeds',
+    theme: 'Theme',
+    apps: 'Apps',
   },
   layers: {
     header: 'Header',

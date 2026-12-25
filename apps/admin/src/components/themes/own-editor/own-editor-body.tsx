@@ -1,7 +1,7 @@
 'use client'
 
 import type { Theme } from '@commerce/core/theme'
-import type { Editor } from '@commerce/editor-core'
+import type { Editor, NodeId } from '@commerce/editor-core'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@commerce/ui/shadcn/tabs'
 import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
@@ -18,6 +18,7 @@ import {
 } from '@/lib/customize-theme-context'
 import { type AddTarget, addTarget } from '@/lib/own-editor/add-target'
 import type { OwnConfig } from '@/lib/own-editor/config'
+import { rowName } from '@/lib/own-editor/layers'
 import type { PageRef } from '@/lib/own-editor/load'
 import { EditorContext, OwnConfigContext } from '@/lib/own-editor/use-editor'
 import { useEditorKeys } from '@/lib/own-editor/use-editor-keys'
@@ -27,6 +28,7 @@ import { pathForRoute } from '@/lib/storefront-route'
 import { useCustomizePreview } from '@/lib/use-customize-preview'
 import { useImportedThemeSettings } from '@/lib/use-imported-theme-settings'
 import { refAfterChange, type TemplateChange } from '@/lib/use-template-manager'
+import type { AskAiTarget } from '../customize/ai-panel'
 import EditorSettingsPanel from '../customize/editor-settings-panel'
 import TemplatePicker, { templateLabel } from '../customize/template-picker'
 import { useCreateTemplate } from '../customize/use-create-template'
@@ -108,6 +110,7 @@ export default function OwnEditorBody({
   const [side, setSide] = useState<OwnSide>('inspector')
   const [tab, setTab] = useState<'sections' | 'theme' | 'apps'>('sections')
   const [commandOpen, setCommandOpen] = useState(false)
+  const [aiTarget, setAiTarget] = useState<AskAiTarget | null>(null)
   const [alternates, setAlternates] = useState<{ template: string; suffix: string }[]>([])
   const preview = useCustomizePreview(page.key, resource)
   const deviceDark = useDeviceDark()
@@ -141,6 +144,13 @@ export default function OwnEditorBody({
     void loadAlternates()
     const next = refAfterChange(page, change)
     if (next) onPage(next, true)
+  }
+
+  const handleAsk = (id: NodeId) => {
+    const node = editor.node(id)
+    editor.select(id)
+    if (node) setAiTarget({ blockId: node.sid, label: rowName(node, config.labelOf) })
+    setSide('ai')
   }
 
   // Helpers
@@ -228,6 +238,7 @@ export default function OwnEditorBody({
                       device={device}
                       theme={{ settings, mode }}
                       onAdd={(section, before) => setAdding(addTarget(editor.doc, section, before))}
+                      onAsk={handleAsk}
                     />
                     <OwnSidePanel
                       side={side}
@@ -237,6 +248,7 @@ export default function OwnEditorBody({
                       me={me}
                       dirty={changes > 0}
                       onRestored={onReload}
+                      aiTarget={aiTarget}
                     />
                   </div>
                   <OwnAddDialog target={adding} onClose={() => setAdding(null)} />

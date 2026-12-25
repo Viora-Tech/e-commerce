@@ -29,8 +29,8 @@ export default [
     },
     tabs: {
       sections: 'सेक्शन',
-      theme: 'थीम सेटिंग्स',
-      apps: 'ऐप एम्बेड',
+      theme: 'थीम',
+      apps: 'ऐप्स',
     },
     layers: {
       header: 'हेडर',

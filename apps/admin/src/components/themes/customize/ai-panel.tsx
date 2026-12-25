@@ -23,7 +23,7 @@ import ThemeEditCard from './theme-edit-card'
 const SUGGESTION =
   'flex min-h-9 w-full items-center gap-2.5 rounded-md px-2 py-2 text-left text-caption text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:outline-none'
 
-type AskAiTarget = { blockId: string; label: string; ask?: string | undefined }
+export type AskAiTarget = { blockId: string; label: string; ask?: string | undefined }
 
 type AiPanelProps = {
   /** The active store, so this conversation is the one the admin's AI bar keeps for it. */

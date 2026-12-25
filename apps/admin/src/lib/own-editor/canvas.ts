@@ -49,6 +49,8 @@ export type OwnCanvasOptions = {
   theme: () => { settings: Theme; mode: 'light' | 'dark' } | null
   /** The + on a section's edge (`sectionNode`, before or after it); null section: empty page. */
   onAdd?: ((sectionNode: NodeId | null, before: boolean) => void) | undefined
+  /** The canvas toolbar's "Ask for changes" on a section or block. */
+  onAsk?: ((node: NodeId) => void) | undefined
   /** How long the page took to show an edit (measuring). */
   onTiming?: ((kind: string, ms: number) => void) | undefined
 }
@@ -156,6 +158,7 @@ export function wireOwnCanvas(editor: Editor, options: OwnCanvasOptions) {
   const offs = [
     connectCanvas(editor, held, {
       templateOf: (part) => (part === 'main' ? options.template() : part),
+      onAsk: (id) => options.onAsk?.(id),
     }),
     bridge.on('theme-design:ready', () => sendState()),
     bridge.on('theme-design:key', replayKey),

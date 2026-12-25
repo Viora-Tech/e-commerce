@@ -23,6 +23,8 @@ type OwnCanvasProps = {
   theme: { settings: Theme; mode: 'light' | 'dark' }
   /** The page's "+" between sections: add after (or before) that section, or at the page's end. */
   onAdd?: ((section: NodeId | null, before: boolean) => void) | undefined
+  /** The canvas toolbar's "Ask for changes". */
+  onAsk?: ((node: NodeId) => void) | undefined
 }
 
 /**
@@ -37,16 +39,17 @@ export default function OwnCanvas({
   device,
   theme,
   onAdd,
+  onAsk,
 }: OwnCanvasProps) {
   // Hooks
   const copy = useCopy(themeEditorAppsContent)
   const editor = useEditor()
   const config = useOwnConfig()
   const frame = useRef<HTMLIFrameElement>(null)
-  const latest = useRef({ template, theme, onAdd })
+  const latest = useRef({ template, theme, onAdd, onAsk })
   const wired = useRef<ReturnType<typeof wireOwnCanvas> | null>(null)
   useEffect(() => {
-    latest.current = { template, theme, onAdd }
+    latest.current = { template, theme, onAdd, onAsk }
   })
   useEffect(() => {
     const wiring = wireOwnCanvas(editor, {
@@ -57,6 +60,7 @@ export default function OwnCanvas({
       fieldsOf: config.puckFieldsOf,
       theme: () => latest.current.theme,
       onAdd: (section, before) => latest.current.onAdd?.(section, before),
+      onAsk: (node) => latest.current.onAsk?.(node),
       onTiming: (kind, ms) => console.info(`[own-editor] canvas ${kind} ${Math.round(ms)} ms`),
     })
     wired.current = wiring

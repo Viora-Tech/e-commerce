@@ -51,14 +51,45 @@ editor's first load stays small.
   editor 1,260 KB. Without splitting (the phase 1 method) the own editor grew from 437 KB to about
   1,109 KB before the lazy loading, because App embeds pulled Puck and every app's blocks.
 
+## Browser pass (25 Dec, Waimers native v2, local)
+
+Own editor, scripted with Playwright, 17 actions. All pass:
+
+- Heading block: the Level box shows "H2"; "More settings" is there. Brand story (a Group) shows
+  its full groups and no "More settings", the same as in Puck.
+- Lexical rich text on a Text block: typing shows on the canvas; undo goes back to "Saved".
+- Layers: the hidden Announcement bar lists its 5 blocks; picking one opens it.
+- Canvas "+" opens the add dialog and adds a section; undo removes it.
+- Section menu: Move up, Move down and Copy to pages are there. The Copy dialog lists the theme's
+  pages. Move down then undo puts the section back.
+- The App embeds tab, Version history, Build with AI, and Ctrl+K going to a section all work.
+- Create template ("Products: zqpass") and rename it: both work.
+- The canvas toolbar's "Ask for changes" opens Build with AI. The script sent the canvas message
+  directly, because the toolbar only shows while the real mouse is over it.
+
+Puck mode (switch back to `puck`) still works. Heading: Level "H2" and More settings. The AI panel
+and Version history (from the ⋯ menu) open. No page errors in either editor.
+
+Fixed during the pass: the three left tabs overlapped ("Theme settings" ran into "App embeds").
+They are now "Sections / Theme / Apps". "Ask for changes" on the canvas did nothing in the own
+editor; it now opens Build with AI for that block.
+
+Seen, not changed (they were already like this, in both editors):
+
+- A click on the big "The Glasspad Lab" heading on the canvas selects the Text block under it.
+- The Lexical toolbar's "Paragraph" style box is a plain browser `<select>`
+  (`packages/editor`).
+- Puck's section rich text is the Tiptap field (with Rewrite). The own editor uses Lexical, as
+  asked. Both save HTML.
+- Puck's Layers name blocks with their text ("Heading — The Glasspad…"); the own editor shows
+  only "Heading".
+
+The local DB was put back exactly as it was: Waimers prefs, the two drafts the edits wrote, the
+`updated_at` dates, the two test templates (deleted) and the test session. Servers were stopped
+by PID.
+
 ## Not done yet
 
-- **Browser pass on Waimers native v2**: waits for the Next slot (another helper's storefront was on
-  3100 with 3.5 GB free). Steps: sign in on local admin, set Waimers `editor.engine = own` (record
-  and restore prefs, drafts, `theme_template.updated_at`, test sessions), then click through:
-  Level box, More settings, list item rows, canvas +, rich text typing, create / rename template,
-  App embeds switch, Version history, AI panel opens, Copy to pages, Move up / down, Ctrl+K.
-- Puck mode should be checked in the same pass: `PuckSelectedBlock` now reads the whole Puck data,
-  so its panels re-render on each change (behaviour should be the same).
+- Give the own editor's Layers block names with their text, as Puck shows them.
 - The AI panel's page-wide edit puts each changed section back whole (new node ids); the selection
   follows its saved id.
