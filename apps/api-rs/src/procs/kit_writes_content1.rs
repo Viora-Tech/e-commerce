@@ -18,7 +18,7 @@ use uuid::Uuid;
 
 // ---- shared -----------------------------------------------------------------------------------
 
-fn err(code: &'static str, status: u16, msg: impl Into<String>) -> Out {
+pub(super) fn err(code: &'static str, status: u16, msg: impl Into<String>) -> Out {
     Out::Err(RpcError::new(code, status, msg))
 }
 
@@ -667,7 +667,7 @@ pub async fn rollouts_end(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 // ---- Growth campaigns and email templates -----------------------------------------------------
 
-fn conflict(msg: impl Into<String>) -> Out {
+pub(super) fn conflict(msg: impl Into<String>) -> Out {
     err("CONFLICT", 409, msg)
 }
 
@@ -852,7 +852,7 @@ pub async fn email_templates_update(ctx: &Ctx<'_>, i: In) -> R<V> {
 // ---- Autopilot --------------------------------------------------------------------------------
 
 /// `autopilotState`: `store.preferences.growthAutopilot` parsed, the defaults when it does not.
-async fn autopilot_state(ctx: &Ctx<'_>) -> R<Value> {
+pub(super) async fn autopilot_state(ctx: &Ctx<'_>) -> R<Value> {
     let row = query_opt_c(ctx, r#"select "preferences" from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id]).await?;
     let prefs: Value = row.and_then(|r| r.get::<_, Option<Value>>(0)).unwrap_or(Value::Null);
     let raw = match prefs.get("growthAutopilot") {
@@ -863,7 +863,7 @@ async fn autopilot_state(ctx: &Ctx<'_>) -> R<Value> {
 }
 
 /// `saveAutopilotState`: validated, then `jsonb_set` into the preferences.
-async fn save_autopilot_state(ctx: &Ctx<'_>, next: &Value) -> R<()> {
+pub(super) async fn save_autopilot_state(ctx: &Ctx<'_>, next: &Value) -> R<()> {
     let state = safe_parse(zprog!("autopilot_state"), next).map_err(back)?.ok_or_else(|| back("autopilot state does not parse (TS throws)"))?;
     exec_c(
         ctx,

@@ -86,6 +86,7 @@ mod kit_writes_content4;
 mod kit_writes_content5;
 mod kit_writes_content6;
 mod kit_writes_content7;
+mod kit_writes_content8;
 mod bull_writer;
 mod kit_writes_orders1;
 mod kit_writes_orders2;

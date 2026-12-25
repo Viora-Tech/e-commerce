@@ -863,6 +863,36 @@ section `catalog12` (fixture keys start with `q`).
   (`PW_BULL_DB_TS`/`PW_BULL_DB_RS`), and after every case compares both dbs' `bull:*` keys
   (timestamps, scores and stream ids masked, meta left out), then empties them.
 
+## Content writes, round 8: held-back calls (unswept)
+
+- Ported (`kit_writes_content8.rs`): `marketing.campaigns.schedule` and `.cancel` (TS only marks
+  the campaign; the worker sends), `marketing.autopilot.approve` for a campaign proposal that
+  needs no new discount code, `themes.publish` (a `publish` version via the shared
+  `kit_writes_content6::snapshot_theme`), `themes.thumbnail` with `image: null`. No screenshot job
+  on either side (BullMQ refuses `theme-shot:<id>`). Stored blocks are counted with
+  `zod/c8_email_block.json` (EmailBlockSchema), as `parseEmailBlocks` does.
+- Hand back: autopilot cart reminders (creates or switches on an automation), an approve that
+  creates a discount code, a picture upload (`image` set).
+- Not ported this round, and why:
+  - `notifications.saveDesign`: its input program has refines zod.ts cannot express
+    (`designableTemplate`, `isSafeImage`, `isSafeLink`, the design superRefine); every call would
+    hand back until zparse learns them.
+  - MJML (campaign/template designs, `compileEmailDesign`): mjml 5.4.1 runs in-process in TS; a
+    byte-for-byte Rust port means porting mjml's components and its html-minifier output; no crate
+    allowed. Stays TS.
+  - Liquid code editor save/publish: `codeProblems` reports liquidjs 10.30 parse errors (line,
+    column, message); matching its tokenizer's messages is a port of liquidjs's parser. Shopify
+    theme import (zip, Liquid conversion) likewise.
+  - Custom section save: `sanitizeEmbedHtml` is sanitize-html (htmlparser2 tokenizer, entity
+    encoding, attribute rules). Possible but a large, separate port; not started.
+  - Media upload, replace, delete and picture uploads: need the storage provider in Rust (store
+    settings decryption, env defaults, the R2/S3 factories, SigV4 signing, presigned PUT, HEAD) and
+    a fake S3 both sides talk to in the sweep (TS needs an endpoint override for that). Next round.
+  - `automations.runNow`: needs `startRuns` (candidates, order trigger matching, dedupe and circuit
+    breaker, plan metering with owner alerts, `ensureStorePlan`) and `pieceIssues` with every
+    action's config schema. worker-rs has a `start_runs`; sharing it needs a crate split or a copy.
+- Parity: `PW_ONLY=content8` (the live theme and store preferences are put back at the end).
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up

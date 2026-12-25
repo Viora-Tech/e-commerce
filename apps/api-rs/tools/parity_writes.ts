@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -3787,6 +3787,102 @@ if (want('content7')) {
   await write('approvals.decide: a step that never waited', 'automations.approvals.decide', { stepRunId: k('SD'), approve: true })
   await write('approvals.decide: unknown', 'automations.approvals.decide', { stepRunId: NOPE2, approve: false })
   await write('approvals.decide: approve not a boolean (zod)', 'automations.approvals.decide', { stepRunId: k('SA'), approve: 'yes' }, 'fallback')
+}
+
+if (want('content8')) {
+  // Held-back calls with no outside service: campaign schedule/cancel, autopilot approve, theme
+  // publish, forgetting a theme picture. The queue keys are compared too (no job on either side).
+  const k = (s: string) => fid(`c8_${s}`)
+  const sendAt = new Date(runStart + 3 * 86_400_000).toISOString()
+  const made = new Date(runStart - 86_400_000).toISOString()
+  const proposal = (id: string, kind: string, campaignId: string | null, discountPercent: number, status = 'proposed') => ({
+    id, goal: kind === 'automation' ? 'recover_carts' : 'new_products', kind, campaignId, festival: null, sendAt, audience: 12, discountPercent, numbers: {}, aiWritten: false, status, createdAt: made,
+  })
+  const text = (id: string) => ({ id, type: 'text', text: 'Hi', align: 'left' })
+  const tpl = (id: string) => ({ root: { props: {} }, content: [{ type: 'RichText', props: { id } }] })
+  const [live] = await oTs`select id from theme where store_id = ${storeId} and role = 'main'`
+  const prefsBefore = ((await oTs`select preferences from store where id = ${storeId}`)[0]?.preferences ?? null) as unknown
+  await both(async (sql) => {
+    await sql`insert into marketing_campaign (id, store_id, kind, name, status, subject, blocks, editor, design, whatsapp, created_at, updated_at) values
+      (${k('C1')}, ${storeId}, 'email', 'Parity c8 ready', 'draft', 'Hello', ${sql.json([text('b1')] as never)}, 'blocks', null, null, ${past}, ${past}),
+      (${k('C2')}, ${storeId}, 'email', 'Parity c8 empty', 'draft', '  ', ${sql.json([{ id: 'x', type: 'nope' }] as never)}, 'blocks', null, null, ${past}, ${past}),
+      (${k('C3')}, ${storeId}, 'email', 'Parity c8 visual', 'draft', 'Visual', ${sql.json([] as never)}, 'visual', ${sql.json({ html: ' ', mjml: '' } as never)}, null, ${past}, ${past}),
+      (${k('C4')}, ${storeId}, 'whatsapp', 'Parity c8 wa', 'draft', '', ${sql.json([] as never)}, 'blocks', null, ${sql.json({ name: 'promo', language: 'en', variables: ['Asha', ''] } as never)}, ${past}, ${past}),
+      (${k('C5')}, ${storeId}, 'email', 'Parity c8 sent', 'sent', 'Sent', ${sql.json([text('b1')] as never)}, 'blocks', null, null, ${past}, ${past}),
+      (${k('C6')}, ${storeId}, 'email', 'Parity c8 sending', 'sending', 'Going', ${sql.json([text('b1')] as never)}, 'blocks', null, null, ${past}, ${past}),
+      (${k('C7')}, ${storeId}, 'whatsapp', 'Parity c8 wa none', 'draft', '', ${sql.json([] as never)}, 'blocks', null, null, ${past}, ${past}),
+      (${k('A1')}, ${storeId}, 'email', 'Parity c8 ap code', 'draft', 'Sale', ${sql.json([text('b1'), { id: 'd', type: 'discount', code: 'AP10' }] as never)}, 'blocks', null, null, ${past}, ${past}),
+      (${k('A2')}, ${storeId}, 'email', 'Parity c8 ap none', 'draft', 'New', ${sql.json([text('b1')] as never)}, 'blocks', null, null, ${past}, ${past}),
+      (${k('A3')}, ${storeId}, 'email', 'Parity c8 ap needs code', 'draft', 'Deal', ${sql.json([text('b1')] as never)}, 'blocks', null, null, ${past}, ${past}),
+      (${k('A4')}, ${storeId}, 'email', 'Parity c8 ap empty', 'draft', '', ${sql.json([] as never)}, 'blocks', null, null, ${past}, ${past})`
+    await sql`insert into marketing_message (id, store_id, campaign_id, channel, "to", status) values
+      (${k('M1')}, ${storeId}, ${k('C6')}, 'email', 'a@example.com', 'queued'),
+      (${k('M2')}, ${storeId}, ${k('C6')}, 'email', 'b@example.com', 'sent')`
+    const state = {
+      settings: { enabled: false, goals: ['new_products'], maxMessagesPerWeek: 2000, maxCampaignsPerWeek: 2, maxDiscountPercent: 10 },
+      proposals: [
+        proposal('q1', 'campaign', k('A1'), 10), proposal('q2', 'campaign', k('A2'), 0), proposal('q3', 'campaign', k('A3'), 5),
+        proposal('q4', 'automation', null, 0), proposal('q5', 'campaign', k('A4'), 0), proposal('q6', 'campaign', NOPE2, 0),
+        proposal('q7', 'campaign', null, 0), proposal('q8', 'campaign', k('A2'), 0, 'dismissed'),
+      ],
+      plannedAt: null,
+    }
+    await sql`update store set preferences = jsonb_set(coalesce(preferences, '{}'::jsonb), '{growthAutopilot}', ${sql.json(state as never)}, true) where id = ${storeId}`
+    await sql`insert into theme (id, store_id, name, role, settings) values (${k('TP')}, ${storeId}, 'Parity c8 publish', 'unpublished', ${sql.json({} as never)}), (${k('TE')}, ${storeId}, 'Parity c8 empty', 'unpublished', ${sql.json({} as never)})`
+    await sql`update theme set thumbnail_url = 'https://cdn.example.com/parity/shot.webp' where id = ${k('TP')}`
+    await sql`insert into theme_template (id, store_id, theme_id, template, suffix, sections, draft) values
+      (${k('TT1')}, ${storeId}, ${k('TP')}, 'home', '', ${sql.json(tpl('h1') as never)}, null),
+      (${k('TT2')}, ${storeId}, ${k('TP')}, 'product', 'alt8', ${sql.json(tpl('p1') as never)}, null)`
+  })
+  lastTs = await hashes(oTs)
+  lastRs = await hashes(oRs)
+  await bullDiff()
+
+  await write('campaigns.schedule: now', 'marketing.campaigns.schedule', { id: k('C1') })
+  await write('campaigns.schedule: already scheduled', 'marketing.campaigns.schedule', { id: k('C1') })
+  await write('campaigns.schedule: no subject, no valid block', 'marketing.campaigns.schedule', { id: k('C2') })
+  await write('campaigns.schedule: visual, blank design', 'marketing.campaigns.schedule', { id: k('C3') })
+  await write('campaigns.schedule: whatsapp, a blank variable', 'marketing.campaigns.schedule', { id: k('C4') })
+  await write('campaigns.schedule: whatsapp, one variable wanted, later (offset)', 'marketing.campaigns.schedule', { id: k('C4'), at: '2027-01-15T10:30:00+05:30', variableCount: 1 })
+  await write('campaigns.schedule: whatsapp without a template', 'marketing.campaigns.schedule', { id: k('C7') })
+  await write('campaigns.schedule: a time in the past (now)', 'marketing.campaigns.schedule', { id: k('A4'), at: '2020-01-01T00:00:00Z' })
+  await write('campaigns.schedule: sent', 'marketing.campaigns.schedule', { id: k('C5') })
+  await write('campaigns.schedule: unknown', 'marketing.campaigns.schedule', { id: NOPE2 })
+  await write('campaigns.schedule: bad time (zod)', 'marketing.campaigns.schedule', { id: k('C1'), at: 'soon' }, 'fallback')
+  await write('campaigns.cancel: scheduled back to draft', 'marketing.campaigns.cancel', { id: k('C1') })
+  await write('campaigns.cancel: sending stopped', 'marketing.campaigns.cancel', { id: k('C6') })
+  await write('campaigns.cancel: draft', 'marketing.campaigns.cancel', { id: k('C1') })
+  await write('campaigns.cancel: sent', 'marketing.campaigns.cancel', { id: k('C5') })
+  await write('campaigns.cancel: unknown', 'marketing.campaigns.cancel', { id: NOPE2 })
+
+  await write('autopilot.approve: draft already has its code', 'marketing.autopilot.approve', { id: 'q1' })
+  await write('autopilot.approve: no discount', 'marketing.autopilot.approve', { id: 'q2' })
+  await write('autopilot.approve: again', 'marketing.autopilot.approve', { id: 'q2' })
+  await write('autopilot.approve: creates a code', 'marketing.autopilot.approve', { id: 'q3' }, 'fallback')
+  await write('autopilot.approve: cart reminders', 'marketing.autopilot.approve', { id: 'q4' }, 'fallback')
+  await write('autopilot.approve: draft already scheduled', 'marketing.autopilot.approve', { id: 'q5' })
+  await write('autopilot.approve: draft deleted', 'marketing.autopilot.approve', { id: 'q6' })
+  await write('autopilot.approve: no campaign', 'marketing.autopilot.approve', { id: 'q7' })
+  await write('autopilot.approve: dismissed', 'marketing.autopilot.approve', { id: 'q8' })
+  await write('autopilot.approve: unknown', 'marketing.autopilot.approve', { id: 'nope' })
+
+  await write('themes.thumbnail: forget the picture', 'themes.thumbnail', { id: k('TP'), image: null })
+  await write('themes.thumbnail: unknown', 'themes.thumbnail', { id: NOPE2, image: null })
+  await write('themes.thumbnail: a picture (storage)', 'themes.thumbnail', { id: k('TP'), image: 'data:image/webp;base64,AAAA' }, 'fallback')
+  await write('themes.publish: version taken', 'themes.publish', { id: k('TP') })
+  await write('themes.publish: already live', 'themes.publish', { id: k('TP') })
+  await write('themes.publish: no templates', 'themes.publish', { id: k('TE') })
+  await write('themes.publish: unknown', 'themes.publish', { id: NOPE2 })
+  await write('themes.publish: not a uuid (zod)', 'themes.publish', { id: 'x' }, 'fallback')
+
+  // Put the store's live theme and preferences back for the sections after this one.
+  await both(async (sql) => {
+    await sql`update theme set role = 'unpublished' where store_id = ${storeId} and role = 'main'`
+    if (live) await sql`update theme set role = 'main' where id = ${live.id}`
+    await sql`update store set preferences = ${prefsBefore === null ? null : sql.json(prefsBefore as never)} where id = ${storeId}`
+  })
+  lastTs = await hashes(oTs)
+  lastRs = await hashes(oRs)
 }
 
 // A last fingerprint of every table on both copies (anything the per-case diff could miss).

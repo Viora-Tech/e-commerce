@@ -527,25 +527,31 @@ pub async fn templates_commit(ctx: &Ctx<'_>, i: In) -> R<V> {
         } else {
             exec_c(ctx, r#"update "theme" set "updated_at" = $1, "updated_by" = $2 where "theme"."id" = $3"#, &[&at, &by, &theme]).await?;
         }
-        // snapshotTheme: one batch of every saved template, then the newest 20 per template kept.
         let by_opt: Option<String> = if by.is_empty() { None } else { Some(by) };
-        exec_c(
-            ctx,
-            // rust-api-ok: NEW_ID_SQL is a fixed fragment; values are parameters
-            &format!(r#"with b as (select {NEW_ID_SQL} as batch) insert into "theme_version" ("id", "store_id", "theme_id", "batch_id", "reason", "template", "suffix", "sections", "created_by") select {NEW_ID_SQL}, $1, $2, b.batch, 'save', t."template", t."suffix", t."sections", $3 from "theme_template" t, b where t."theme_id" = $2"#),
-            &[&ctx.scope.member.store_id, &theme, &by_opt],
-        )
-        .await?;
-        exec_c(
-            ctx,
-            r#"delete from "theme_version" where "theme_version"."id" in (select id from (select id, row_number() over (partition by template, suffix order by created_at desc, id desc) as n from "theme_version" where "theme_version"."theme_id" = $1) ranked where n > 20)"#,
-            &[&theme],
-        )
-        .await?;
+        snapshot_theme(ctx, &theme, "save", &by_opt).await?;
     }
     let out = V::obj().set("saved", saved).build();
     record_change(ctx, "themes.templates.commit", &i, &out).await;
     Ok(out)
+}
+
+/// `snapshotTheme`: one batch of every saved template of the theme (`reason` save or publish),
+/// then the newest 20 versions per template kept. No saved templates: nothing is inserted.
+pub(super) async fn snapshot_theme(ctx: &Ctx<'_>, theme: &Uuid, reason: &str, by: &Option<String>) -> R<()> {
+    exec_c(
+        ctx,
+        // rust-api-ok: NEW_ID_SQL is a fixed fragment; values are parameters
+        &format!(r#"with b as (select {NEW_ID_SQL} as batch) insert into "theme_version" ("id", "store_id", "theme_id", "batch_id", "reason", "template", "suffix", "sections", "created_by") select {NEW_ID_SQL}, $1, $2, b.batch, $3, t."template", t."suffix", t."sections", $4 from "theme_template" t, b where t."theme_id" = $2"#),
+        &[&ctx.scope.member.store_id, theme, &reason, by],
+    )
+    .await?;
+    exec_c(
+        ctx,
+        r#"delete from "theme_version" where "theme_version"."id" in (select id from (select id, row_number() over (partition by template, suffix order by created_at desc, id desc) as n from "theme_version" where "theme_version"."theme_id" = $1) ranked where n > 20)"#,
+        &[theme],
+    )
+    .await?;
+    Ok(())
 }
 
 // ---- Growth recommendations (api growth-recommendations.service.ts, core marketing/recommendations.ts) --

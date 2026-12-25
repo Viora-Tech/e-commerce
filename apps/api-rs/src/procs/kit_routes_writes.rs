@@ -248,6 +248,12 @@ pub const ROUTES: &[(&str, Spec)] = &[
     // content area, round 7 (kit_writes_content7: step jobs on BullMQ via bull_writer)
     ("automations.runs.retry", write("automations.publish")),
     ("automations.approvals.decide", write("automations.read")),
+    // content area, round 8 (kit_writes_content8: held-back calls with no outside service)
+    ("marketing.campaigns.schedule", write("marketing.send")),
+    ("marketing.campaigns.cancel", write("marketing.send")),
+    ("marketing.autopilot.approve", write("marketing.send")),
+    ("themes.publish", write("online_store.publish")),
+    ("themes.thumbnail", write("online_store.write")),
     // orders area, round 1 (kit_writes_orders1)
     ("orders.tagMany", write("orders.write")),
     ("orders.archiveMany", write("orders.write")),
@@ -577,6 +583,11 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "marketing.automations.mode" => super::kit_writes_content6::automations_mode(ctx, i).await,
         "automations.runs.retry" => super::kit_writes_content7::runs_retry(ctx, i).await,
         "automations.approvals.decide" => super::kit_writes_content7::approvals_decide(ctx, i).await,
+        "marketing.campaigns.schedule" => super::kit_writes_content8::campaigns_schedule(ctx, i).await,
+        "marketing.campaigns.cancel" => super::kit_writes_content8::campaigns_cancel(ctx, i).await,
+        "marketing.autopilot.approve" => super::kit_writes_content8::autopilot_approve(ctx, i).await,
+        "themes.publish" => super::kit_writes_content8::themes_publish(ctx, i).await,
+        "themes.thumbnail" => super::kit_writes_content8::themes_thumbnail(ctx, i).await,
         "orders.tagMany" => super::kit_writes_orders1::orders_tag_many(ctx, i).await,
         "orders.archiveMany" => super::kit_writes_orders1::orders_archive_many(ctx, i).await,
         "returns.reject" => super::kit_writes_orders1::returns_reject(ctx, i).await,
