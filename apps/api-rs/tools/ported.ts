@@ -202,6 +202,8 @@ export const PORTED: Record<string, { tables: string; effects: string; parity: s
   'gstInvoices.listIds': P('invoice, order, store.apps', R, 'kit: sweep 26 (equal invoice dates hand back)'),
   'companyContracts.get': P('store.preferences', R, 'kit: sweep 8 (contracts off: null; on hands back)'),
   'notifications.design': P('email_template_design, consts/email_designs.json', R, 'kit: sweep 71 (a saved design or a non-designable id hands back)'),
+  'reviews.get': P('review, product, product_media, media, review_media, order, review_request, customer, store.apps', R, 'kit: sweep 16 (hidden imported review with order, photos, request, reply; store review; first-picture or photo position ties hand back)'),
+  'gstInvoices.settings.get': P('invoice_settings, store, media', R, 'kit: sweep 5 (saved settings through zparse check hooks; never saved hands back)'),
   'quantityBreaks.overview': P('quantity_break_deal, discount, discount_usage, order, order_line, variant, collection_product', R, 'kit: sweep (seeded deal and use, 30-day stats)'),
   'themes.code.files': P('theme, theme_import, theme_file', R, 'kit: sweep (imported theme); native theme hands back'),
   'themes.code.read': P('theme, theme_import, theme_file', R, 'kit: sweep (text, binary, import-only, missing); native theme hands back'),

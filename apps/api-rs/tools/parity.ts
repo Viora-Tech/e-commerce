@@ -3006,6 +3006,24 @@ extraSections.sweep = async (who, storeId, people) => {
     await owner`insert into automation_run_record (store_id, role, record_id, record_type, run_id) values (${storeId}, 'subject', ${prod?.id}, 'product', ${run?.id})`
     const [rv] = await owner`insert into review (id, store_id, rating, product_id, title, body, reviewer_name, reviewer_email, status) values (gen_random_uuid(), ${storeId}, 4, ${prod?.id}, 'Parity review', 'Good', 'Parity Buyer', 'buyer@parity.test', 'published') returning id`
     cleanup.push(() => owner`delete from review where id = ${rv?.id}`)
+    // Bulk round 26 Dec: reviews.get over a hidden imported review with an order, photos, a
+    // waiting photo, a request and a reply, and a store review (no product).
+    {
+      const [rord] = await owner`select id, customer_id, email from "order" where customer_id is not null and status <> 'draft' order by id limit 1`
+      const [rmed] = await owner`select id from media where status = 'ready' order by id limit 1`
+      const rvs = await owner`insert into review (id, store_id, rating, product_id, order_id, customer_id, reviewer_name, reviewer_email, status, verified_buyer, source, held_reason, reply, reply_at, hidden_at, published_at, created_at) values
+        (gen_random_uuid(), ${storeId}, 2, ${prod?.id}, ${rord?.id ?? null}, ${rord?.customer_id ?? null}, 'Parity Two', ${rord?.email ?? 'Two@Parity.test'}, 'hidden', true, 'judgeme', 'photos', 'Thanks', now() - interval '1 hour', now() - interval '30 minutes', now() - interval '2 hours', now() - interval '3 hours'),
+        (gen_random_uuid(), ${storeId}, 3, null, null, ${rord?.customer_id ?? null}, 'Parity Three', null, 'pending', false, 'storefront', null, null, null, null, null, now() - interval '4 hours') returning id`
+      const rv2 = rvs[0]?.id as string
+      cleanup.push(() => owner`delete from review where id in ${owner(rvs.map((x) => x.id))}`)
+      await owner`insert into review_media (id, store_id, review_id, media_id, position) values (gen_random_uuid(), ${storeId}, ${rv2}, ${rmed?.id ?? null}, 0), (gen_random_uuid(), ${storeId}, ${rv2}, null, 1)`
+      cleanup.push(() => owner`delete from review_media where review_id = ${rv2}`)
+      if (rord && prod) {
+        const [rrq] = await owner`insert into review_request (id, store_id, order_id, product_id, due_at, sent_at) values (gen_random_uuid(), ${storeId}, ${rord.id}, ${prod.id}, now() - interval '5 hours', now() - interval '5 hours') returning id`
+        cleanup.push(() => owner`delete from review_request where id = ${rrq?.id}`)
+      }
+      seeded.set('reviews.get:id', [rv?.id as string, ...rvs.map((x) => x.id as string)])
+    }
     const [md] = await owner`insert into metaobject_definition (id, store_id, type, name, fields) values (gen_random_uuid(), ${storeId}, 'parity_type', 'Parity type', '[]') returning id`
     cleanup.push(() => owner`delete from metaobject_definition where id = ${md?.id}`)
     await owner`update metaobject_definition set display_name_key = 'title' where id = ${md?.id}`

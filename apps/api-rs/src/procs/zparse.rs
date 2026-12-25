@@ -268,9 +268,29 @@ pub fn parse(node: &Value, input: Option<&Value>) -> Z {
                     }
                     Ok(Some(Value::Array(out)))
                 }
+                // `normalisePhone(v) ?? v`: '' and +91 numbers come back unchanged either way.
+                (Some("phone_or_self"), Some(Value::String(v))) => {
+                    let b = v.as_bytes();
+                    if v.is_empty() || (b.len() == 13 && v.starts_with("+91") && b[3..].iter().all(u8::is_ascii_digit)) {
+                        Ok(Some(Value::String(v)))
+                    } else {
+                        Err(ZErr::Unsupported("phone other than +91 (libphonenumber)".into()))
+                    }
+                }
                 _ => Err(ZErr::Unsupported(tx.get("why").and_then(Value::as_str).unwrap_or("transform").to_string())),
             }
         }
+        // A hand-copied `.superRefine` / named-function `.refine` (tools/zod.ts SUPER_REFINES).
+        "check" => match parse(&node["inner"], input)? {
+            Some(out) => {
+                if check_hook(node["hook"].as_str().unwrap_or(""), &out)? {
+                    Ok(Some(out))
+                } else {
+                    Err(ZErr::Invalid)
+                }
+            }
+            None => Ok(None),
+        },
         // A lenient parser run first (`z.preprocess(parseX, S)`): `S.safeParse(raw ?? {})`, else
         // its fixed default (`or_default`) or the default with each field that parses alone kept.
         "or_default" | "fieldwise" => {
@@ -336,6 +356,89 @@ pub fn parse(node: &Value, input: Option<&Value>) -> Z {
 }
 
 /// JS truthiness of a JSON value.
+/// The checks tools/zod.ts ties to their TS source by hash; true when TS's check passes.
+fn check_hook(hook: &str, v: &Value) -> Result<bool, ZErr> {
+    match (hook, v) {
+        // invoices/src/settings.ts seller.gstin: '' or a valid GSTIN (validateGstin).
+        ("gstin", Value::String(g)) => Ok(g.is_empty() || gstin_ok(g)),
+        // invoices/src/series.ts patternOk.
+        ("series_pattern", Value::String(p)) => Ok(series_pattern_ok(p)),
+        // invoices/src/settings.ts InvoiceSettingsSchema: unique series ids, every series' widest
+        // number fits (seriesProblem), a domestic and an export series for every kind (pickSeries).
+        ("invoice_settings", Value::Object(o)) => {
+            let series = o.get("series").and_then(Value::as_array).ok_or_else(|| ZErr::Unsupported("series".into()))?;
+            let mut ids: Vec<&Value> = vec![];
+            for x in series {
+                let id = &x["id"];
+                if ids.contains(&id) {
+                    return Ok(false);
+                }
+                ids.push(id);
+                let pattern = x["pattern"].as_str().ok_or_else(|| ZErr::Unsupported("series pattern".into()))?;
+                let pad = x["pad"].as_u64().filter(|p| *p <= 15).ok_or_else(|| ZErr::Unsupported("series pad".into()))?;
+                // formatSeriesNumber with the widest {GST} ('XXXXX'); every FY label is 5 wide ("26-27").
+                let widest = format!("{}{}", pattern.replacen("{FY}", "26-27", 1).replacen("{GST}", "XXXXX", 1), "9".repeat(pad as usize));
+                let allowed = !widest.is_empty() && widest.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'/' || c == b'-');
+                if !allowed || widest.len() > 16 {
+                    return Ok(false);
+                }
+            }
+            let kinds = konst!("invoice_series_kinds").as_array().cloned().unwrap_or_default();
+            for kind in kinds {
+                for export in [false, true] {
+                    // pickSeries(series, kind, { export, b2b: false })
+                    let found = series.iter().any(|x| {
+                        if x["kind"] != kind {
+                            return false;
+                        }
+                        match x["rule"].as_str() {
+                            Some("export") => export,
+                            _ if export => false,
+                            Some("b2b") => false,
+                            _ => true,
+                        }
+                    });
+                    if !found {
+                        return Ok(false);
+                    }
+                }
+            }
+            Ok(true)
+        }
+        _ => Err(ZErr::Unsupported(format!("check hook {hook}"))),
+    }
+}
+
+fn gstin_ok(g: &str) -> bool {
+    let shape = regex::Regex::new(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$").expect("gstin regex");
+    if !shape.is_match(g) || konst!("gst_state_by_code").get(&g[..2]).is_none_or(|s| s.is_null()) {
+        return false;
+    }
+    const CHARSET: &[u8] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    let b = g.as_bytes();
+    let mut sum = 0usize;
+    for (i, c) in b[..14].iter().enumerate() {
+        let v = CHARSET.iter().position(|x| x == c).unwrap_or(0);
+        let p = v * if i % 2 == 0 { 1 } else { 2 };
+        sum += p / 36 + p % 36;
+    }
+    CHARSET[(36 - sum % 36) % 36] == b[14]
+}
+
+fn series_pattern_ok(v: &str) -> bool {
+    let tokens: Vec<&str> = regex::Regex::new(r"\{[^}]*\}").expect("token regex").find_iter(v).map(|m| m.as_str()).collect();
+    if tokens.iter().any(|t| *t != "{FY}" && *t != "{GST}") {
+        return false;
+    }
+    let mut seen = tokens.clone();
+    seen.sort_unstable();
+    seen.dedup();
+    if seen.len() != tokens.len() {
+        return false;
+    }
+    v.replace("{FY}", "").replace("{GST}", "").bytes().all(|c| c.is_ascii_alphanumeric() || c == b'/' || c == b'-')
+}
+
 fn truthy(v: &Value) -> bool {
     match v {
         Value::Null => false,
@@ -441,6 +544,19 @@ mod tests {
         assert_eq!(safe_parse(&phone, &json!("  ")).ok().flatten(), Some(json!("")));
         assert!(matches!(safe_parse(&phone, &json!("call me")), Ok(None)));
     }
+    #[test]
+    fn check_hooks() {
+        assert!(super::check_hook("gstin", &json!("27AAPFU0939F1ZV")).unwrap());
+        assert!(!super::check_hook("gstin", &json!("27AAPFU0939F1ZX")).unwrap());
+        assert!(super::check_hook("gstin", &json!("")).unwrap());
+        assert!(super::check_hook("series_pattern", &json!("INV/{FY}/")).unwrap());
+        assert!(!super::check_hook("series_pattern", &json!("INV/{FY}{FY}")).unwrap());
+        assert!(!super::check_hook("series_pattern", &json!("INV {X}")).unwrap());
+        let phone = json!({"t":"pipe","in":{"t":"str","ops":[]},"tx":{"t":"tx","hook":"phone_or_self"}});
+        assert_eq!(super::safe_parse(&phone, &json!("+919876543210")).unwrap(), Some(json!("+919876543210")));
+        assert!(super::safe_parse(&phone, &json!("+14155552671")).is_err());
+    }
+
     #[test]
     fn filter_truthy_and_lenient_parsers() {
         let qs = json!({"t":"pipe","in":{"t":"arr","el":{"t":"str","ops":["trim"]}},"tx":{"t":"tx","hook":"filter_truthy"}});

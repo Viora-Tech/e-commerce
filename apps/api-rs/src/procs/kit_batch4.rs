@@ -1087,3 +1087,140 @@ pub async fn theme_last_saved(ctx: &Ctx<'_>, i: In) -> R<V> {
         Some(r) => V::obj().set("at", super::cell(&r, 0)).set("by", super::cell(&r, 1)).build(),
     })
 }
+
+// ---- Reviews: one review with its product, photos, customer and activity ---------------
+
+/// `reviews.get` (`getReview`).
+pub async fn reviews_get(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let id = i.uuid("id")?;
+    super::kit::require_app(ctx, "reviews", "Install the Reviews app first").await?;
+    let sql = r#"select "id", "rating", "title", "body", "reviewer_name", "status", "verified_buyer", "source", "reply", "reply_at", "featured", "helpful_count", "created_at", "order_id", "published_at", "hidden_at",
+                  "product_id"::text, "customer_id"::text, lower("reviewer_email"), "held_reason", floor(extract(epoch from "created_at") * 1000)::int8, floor(extract(epoch from "published_at") * 1000)::int8,
+                  floor(extract(epoch from "hidden_at") * 1000)::int8, floor(extract(epoch from "reply_at") * 1000)::int8
+             from "review" where "review"."id" = $1::text::uuid"#;
+    let Some(r) = query_opt_c(ctx, sql, &[&id]).await? else {
+        return Err(RpcError::new("NOT_FOUND", 404, "Review not found").into());
+    };
+    let product_id: Option<String> = r.get(16);
+    let customer_id: Option<String> = r.get(17);
+    let email: Option<String> = r.get(18);
+    let held: Option<String> = r.get(19);
+    let order_id = super::cell(&r, 13);
+    let (product, summary) = match &product_id {
+        None => (None, (0.0, 0i64)),
+        Some(pid) => {
+            let p = query_opt_c(ctx, r#"select "product"."id", "product"."title", "product"."handle", (select m.url from "product_media" pm join "media" m on m.id = pm.media_id where pm.product_id = "product"."id" order by pm.position asc limit 1), (select count(*) from "product_media" pm where pm.product_id = "product"."id" and pm.position = (select min(position) from "product_media" x where x.product_id = "product"."id"))::int8 from "product" where "product"."id" = $1::text::uuid"#, &[pid]).await?;
+            if let Some(p) = &p {
+                if p.get::<_, i64>(4) > 1 {
+                    return Err(hand_back("two product pictures share the first place"));
+                }
+            }
+            let stars = query_c(ctx, r#"select "rating", count(*)::int8 from "review" where "product_id" = $1::text::uuid and "status" = 'published' group by 1"#, &[pid]).await?;
+            let (mut count, mut total) = (0i64, 0i64);
+            for s in &stars {
+                let (rating, n): (i32, i64) = (s.get(0), s.get(1));
+                count += n;
+                total += n * rating as i64;
+            }
+            let rating = if count > 0 { ((total as f64 / count as f64) * 10.0 + 0.5).floor() / 10.0 } else { 0.0 };
+            (p, (rating, count))
+        }
+    };
+    let photos = query_c(ctx, r#"select "media"."id", "media"."url", "media"."width", "media"."height", "media"."variants", "review_media"."position" from "review_media" inner join "media" on "media"."id" = "review_media"."media_id" where "review_media"."review_id" = $1::text::uuid and "media"."status" = 'ready' order by "review_media"."position""#, &[&id]).await?;
+    no_ties(photos.iter().map(|p| p.get::<_, i32>(5).to_string()), "review photos by position")?;
+    let photos: Vec<V> = photos.iter().map(|p| V::obj().set("id", super::cell(p, 0)).set("url", super::cell(p, 1)).set("width", super::cell(p, 2)).set("height", super::cell(p, 3)).set("variants", super::cell(p, 4)).build()).collect();
+    let waiting: i64 = query_c(ctx, r#"select count(*)::int8 from "review_media" where "review_id" = $1::text::uuid and "media_id" is null"#, &[&id]).await?.first().map(|x| x.get(0)).unwrap_or(0);
+    let order_number = match &order_id {
+        V::Null => V::Null,
+        _ => query_opt_c(ctx, r#"select "number" from "order" where "id" = (select "order_id" from "review" where "id" = $1::text::uuid)"#, &[&id]).await?.map(|o| super::cell(&o, 0)).unwrap_or(V::Null),
+    };
+    let orders: i64 = if customer_id.is_some() || email.is_some() {
+        let cid = customer_id.clone().unwrap_or_default();
+        let em = email.clone().unwrap_or_default();
+        let sql = r#"select count(*)::int8 from "order" where (($1::text <> '' and "order"."customer_id"::text = $1) or ($2::text <> '' and lower("order"."email") = $2)) and "order"."status" <> 'draft'"#;
+        query_c(ctx, sql, &[&cid, &em]).await?.first().map(|x| x.get(0)).unwrap_or(0)
+    } else {
+        0
+    };
+    let written: i64 = match &email {
+        Some(e) => query_c(ctx, r#"select count(*)::int8 from "review" where lower("reviewer_email") = $1"#, &[e]).await?.first().map(|x| x.get(0)).unwrap_or(0),
+        None => 1,
+    };
+    let requested = match (&order_id, &product_id) {
+        (V::Null, _) | (_, None) => None,
+        (_, Some(pid)) => query_opt_c(ctx, r#"select "sent_at", floor(extract(epoch from "sent_at") * 1000)::int8 from "review_request" where "order_id" = (select "order_id" from "review" where "id" = $1::text::uuid) and "product_id" = $2::text::uuid"#, &[&id, pid]).await?,
+    };
+    let cu = match &customer_id {
+        Some(c) => query_opt_c(ctx, r#"select "id" from "customer" where "id" = $1::text::uuid"#, &[c]).await?.map(|x| super::cell(&x, 0)),
+        None => None,
+    };
+    // (at in ms, entry), sorted newest first; JS's sort is stable, so is sort_by.
+    let mut activity: Vec<(i64, V)> = vec![];
+    if let Some(q) = &requested {
+        if let Some(at) = q.get::<_, Option<i64>>(1) {
+            activity.push((at, V::obj().set("kind", "requested").set("at", super::cell(q, 0)).build()));
+        }
+    }
+    let source: String = r.get(7);
+    let created: i64 = r.get(20);
+    activity.push((created, V::obj().set("kind", if source == "judgeme" { "imported" } else { "submitted" }).set("at", super::cell(&r, 12)).build()));
+    if held.as_deref().is_some_and(|h| !h.is_empty()) {
+        activity.push((created, V::obj().set("kind", "held").set("at", super::cell(&r, 12)).set("reason", super::cell(&r, 19)).build()));
+    }
+    for (kind, col, msi) in [("published", 14usize, 21usize), ("hidden", 15, 22), ("replied", 9, 23)] {
+        if let Some(at) = r.get::<_, Option<i64>>(msi) {
+            activity.push((at, V::obj().set("kind", kind).set("at", super::cell(&r, col)).build()));
+        }
+    }
+    activity.sort_by(|a, b| b.0.cmp(&a.0));
+    let mut review = V::obj();
+    for (k, n) in [("id", 0usize), ("rating", 1), ("title", 2), ("body", 3), ("reviewerName", 4), ("status", 5), ("verifiedBuyer", 6), ("source", 7), ("reply", 8), ("replyAt", 9), ("featured", 10), ("helpfulCount", 11), ("createdAt", 12), ("orderId", 13)] {
+        review = review.set(k, super::cell(&r, n));
+    }
+    let product = match product {
+        None => V::Null,
+        Some(p) => V::obj().set("id", super::cell(&p, 0)).set("title", super::cell(&p, 1)).set("handle", super::cell(&p, 2)).set("image", super::cell(&p, 3)).set("rating", js_num(summary.0)).set("count", summary.1).build(),
+    };
+    let customer = V::obj().set("id", cu.unwrap_or(V::Null)).set("name", super::cell(&r, 4)).set("orders", orders).set("reviews", written).set("boughtProduct", super::cell(&r, 6)).build();
+    Ok(V::obj()
+        .set("review", review.set("orderNumber", order_number).build())
+        .set("photos", V::A(photos))
+        .set("photosWaiting", waiting)
+        .set("product", product)
+        .set("customer", customer)
+        .set("activity", V::A(activity.into_iter().map(|a| a.1).collect()))
+        .build())
+}
+
+/// `gstInvoices.settings.get`: the saved settings (`parseInvoiceSettings`, superRefines copied in
+/// zparse `check_hook`), the store's name and GSTIN, and the logo/signature URLs. A store that never
+/// saved settings (defaults drawn from the store row) hands back.
+pub async fn gst_settings(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    gst_required(ctx).await?;
+    let store = &ctx.scope.member.store_id;
+    let Some(row) = query_opt_c(ctx, r#"select "settings" from "invoice_settings" where "store_id" = $1"#, &[store]).await? else {
+        return Err(hand_back("no saved invoice settings: defaults come from the store row"));
+    };
+    let raw: Value = row.get::<_, Option<Value>>(0).unwrap_or(Value::Null);
+    let raw = if raw.is_null() { json!({}) } else { raw };
+    let prog = zprog!("invoice_settings");
+    let settings = match super::zparse::safe_parse(prog, &raw) {
+        Ok(Some(v)) => v,
+        Ok(None) => super::zparse::safe_parse(prog, &json!({})).map_err(hand_back)?.ok_or_else(|| hand_back("default settings"))?,
+        Err(why) => return Err(hand_back(why)),
+    };
+    let s = query_opt_c(ctx, r#"select "name", nullif("gstin", '') from "store" where "id" = $1"#, &[store]).await?;
+    let name = s.as_ref().map(|r| super::cell(r, 0)).unwrap_or(V::S(String::new()));
+    let gstin = s.as_ref().map(|r| super::cell(r, 1)).unwrap_or(V::Null);
+    let mut urls: Vec<(String, V)> = vec![];
+    let ids: Vec<String> = ["logoMediaId", "signatureMediaId"].iter().filter_map(|k| settings[*k].as_str().filter(|x| !x.is_empty()).map(String::from)).collect();
+    if !ids.is_empty() {
+        for r in query_c(ctx, r#"select "id"::text, "url" from "media" where "id"::text = any($1)"#, &[&ids]).await? {
+            urls.push((r.get(0), super::cell(&r, 1)));
+        }
+    }
+    let url_of = |k: &str| settings[k].as_str().and_then(|id| urls.iter().find(|(u, _)| u == id).map(|x| x.1.clone())).unwrap_or(V::Null);
+    let media = V::obj().set("logo", url_of("logoMediaId")).set("signature", url_of("signatureMediaId")).build();
+    Ok(V::obj().set("settings", V::J(settings.clone())).set("storeName", name).set("storeGstin", gstin).set("media", media).build())
+}

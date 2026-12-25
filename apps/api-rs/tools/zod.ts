@@ -34,24 +34,26 @@ const constant = (name: string): unknown => mod[name] ?? core[name]
  */
 function regexConstant(name: string, fnSrc: string): string | null {
   const c = constant(name)
-  if (c instanceof RegExp) return c.flags.replace('u', '') === '' ? c.source : null
+  if (c instanceof RegExp) return withFlags(c.source, c.flags)
   const norm = (x: string) => x.replace(/\s+/g, '').replace(/'/g, '"')
   const fn = norm(fnSrc)
-  const found = new Set<string>()
-  const near = new Set<string>()
+  const found = new Set<string | null>()
+  const near = new Set<string | null>()
   const glob = new Bun.Glob('**/src/**/*.ts')
   const root = join(import.meta.dir, '../../../packages')
   for (const f of glob.scanSync(root)) {
     if (f.includes('node_modules')) continue
     const src = readFileSync(join(root, f), 'utf8')
     for (const m of src.matchAll(new RegExp(`^(?:export )?const ${name} = /(.+)/([a-z]*)$`, 'gm'))) {
-      if ((m[2] as string).replace('u', '') !== '') return null
-      found.add(m[1] as string)
-      if (norm(src).includes(fn)) near.add(m[1] as string)
+      const re = withFlags(m[1] as string, m[2] as string)
+      // The file that defines the schema being read wins over a same-named constant elsewhere.
+      if (new RegExp(`^export const ${exportName} =`, 'm').test(src)) return re
+      found.add(re)
+      if (norm(src).includes(fn)) near.add(re)
     }
   }
-  if (found.size === 1) return [...found][0] as string
-  return near.size === 1 ? ([...near][0] as string) : null
+  if (found.size === 1) return [...found][0] ?? null
+  return near.size === 1 ? ([...near][0] ?? null) : null
 }
 
 /** Zod's email pattern (`z.string().email()`), flag-free, as Rust's regex reads it. */
@@ -113,6 +115,9 @@ function transform(src: string): Node {
   // `(qs) => qs.filter(Boolean)`: drop the falsy items (blank strings, 0, false, null).
   m = s.match(/^\(?(\w+)\)? => \1\.filter\(Boolean\)$/)
   if (m) return { t: 'tx', hook: 'filter_truthy' }
+  // `(v) => normalisePhone(v) ?? v`: Rust keeps '' and +91 numbers (normalisePhone gives them
+  // back unchanged or null) and hands back anything else (libphonenumber is not copied).
+  if (/^\(?(\w+)\)? => normalisePhone\(\1\) \?\? \1$/.test(s.replace(/\s+/g, ' ').trim())) return { t: 'tx', hook: 'phone_or_self' }
   return unsupported(`transform ${s.slice(0, 160)}`)
 }
 
@@ -121,12 +126,19 @@ function transform(src: string): Node {
  * Paths on the parameter, number / string / boolean / null literals, === !== > >= < <=, && || !
  * and parentheses. Anything else is unsupported.
  */
+/** A JS regex for Rust: no flags, or `i` as `(?i)`; null for any other flag. */
+const withFlags = (source: string, flags: string): string | null =>
+  flags.replace('u', '') === '' ? source : flags.replace('u', '') === 'i' ? `(?i)${source}` : null
+
 function predicate(src: string): Node | null {
   const fnSrc = src
+  const inline: (string | null)[] = []
   const m = src
     .replace(/\s+/g, ' ')
     .trim()
     .replace(/z\.string\(\)\.email\(\)\.safeParse\(([\w.]+)\)\.success/g, '__email__($1)')
+    // An inline regex (`/^[1-9][0-9]{5}$/.test(v)`) becomes a named one for the tokens below.
+    .replace(/\/((?:\\.|[^/\\])+)\/([a-z]*)\.test\(/g, (_, re: string, flags: string) => `__re${inline.push(withFlags(re, flags)) - 1}__.test(`)
     .match(/^\(?(\w+)\)? => (.+)$/)
   if (!m) return null
   const param = m[1] as string
@@ -151,7 +163,8 @@ function predicate(src: string): Node | null {
     if (t === 'true' || t === 'false') return { lit: t === 'true' }
     if (t === 'null') return { lit: null }
     // `PHONE.test(v)` / `z.string().email().safeParse(v).success`: a regex test of a path.
-    const test = t === '__email__' ? EMAIL : /^\w+\.test$/.test(t) ? regexConstant(t.slice(0, -5), fnSrc.replace(/^[^=]*=>\s*/, '')) : undefined
+    const lit = /^__re(\d+)__\.test$/.exec(t)
+    const test = t === '__email__' ? EMAIL : lit ? inline[Number(lit[1])] : /^\w+\.test$/.test(t) ? regexConstant(t.slice(0, -5), fnSrc.replace(/^[^=]*=>\s*/, '')) : undefined
     if (test !== undefined) {
       if (test === null || toks[i++] !== '(') return null
       const a = atom()
@@ -197,11 +210,67 @@ function predicate(src: string): Node | null {
   return e && i === toks.length ? e : null
 }
 
+/**
+ * `.superRefine` checks Rust copies by hand (`hook` in src/procs/zparse.rs `check_hook`). Zod keeps
+ * only a wrapper of the function, so each is found by where it sits in the schema (`find`), and
+ * the hand copy is tied to the source text: `hash` is the SHA-1 (12 hex) of the superRefine call
+ * as written in `file` (whitespace removed). If that text changes, the check becomes unsupported
+ * and Rust hands back until the hand copy is checked and the hash updated (run with ZOD_HASHES=1
+ * to print the hashes the file has now).
+ */
+type Check = { _zod: { def: Record<string, unknown> } }
+type Def = Record<string, unknown> & { shape?: Record<string, { _zod: { def: Def } }>; innerType?: { _zod: { def: Def } }; checks?: Check[] }
+const dig = (d: Def | undefined, ...path: string[]): Def | undefined =>
+  path.reduce<Def | undefined>((at, k) => (k === '>' ? at?.innerType?._zod.def : at?.shape?.[k]?._zod.def), d)
+const SUPER_REFINES: { hook: string; file: string; hash: string; exports: string[]; find: (root: Def) => Check | undefined }[] = [
+  { hook: 'invoice_settings', file: 'invoices/src/settings.ts', hash: 'deb90adb34e8', exports: ['InvoiceSettingsSchema'], find: (r) => r.checks?.at(-1) },
+  { hook: 'gstin', file: 'invoices/src/settings.ts', hash: '2d9e1dfb1281', exports: ['InvoiceSettingsSchema'], find: (r) => dig(r, 'seller', '>', 'gstin')?.checks?.[0] },
+]
+function superRefineHashes(file: string): string[] {
+  const src = readFileSync(join(import.meta.dir, '../../../packages', file), 'utf8')
+  const out: string[] = []
+  for (let at = src.indexOf('.superRefine('); at >= 0; at = src.indexOf('.superRefine(', at + 1)) {
+    let depth = 0
+    let end = at + '.superRefine'.length
+    for (; end < src.length; end++) {
+      if (src[end] === '(') depth++
+      else if (src[end] === ')' && --depth === 0) break
+    }
+    const text = src.slice(at, end + 1).replace(/\s+/g, '')
+    out.push(new Bun.CryptoHasher('sha1').update(text).digest('hex').slice(0, 12))
+  }
+  return out
+}
+/**
+ * Named-function `.refine`s Rust copies by hand (`check_hook`), tied to the function's source:
+ * `hash` is the SHA-1 (12 hex) of String(fn) without whitespace. A changed function is unsupported.
+ */
+const FN_REFINES: Record<string, string> = { 'series_pattern': 'c88bb9d13450' }
+const fnHash = (fn: unknown) => new Bun.CryptoHasher('sha1').update(String(fn).replace(/\s+/g, '')).digest('hex').slice(0, 12)
+const fnHook = (fn: unknown): string | undefined => {
+  if (process.env.ZOD_HASHES && /^function /.test(String(fn))) console.log(`refine ${String(fn).slice(0, 40)}: ${fnHash(fn)}`)
+  return Object.entries(FN_REFINES).find(([, h]) => h === fnHash(fn))?.[0]
+}
+const hooks = new Map<unknown, string>()
+for (const h of SUPER_REFINES) {
+  if (!h.exports.includes(exportName as string)) continue
+  const have = superRefineHashes(h.file)
+  if (process.env.ZOD_HASHES) console.log(`${h.file}: ${have.join(' ')}`)
+  const check = h.find(schema._zod.def as Def)
+  if (check && have.includes(h.hash)) hooks.set(check, h.hook)
+  else gaps.push(`superRefine hook ${h.hook}: ${check ? 'source changed (hash)' : 'not found'}`)
+}
+
 /** An object's `.refine` checks around its program; superRefine and unknown shapes are unsupported. */
 function refined(inner: Node, checks: { _zod: { def: Record<string, unknown> } }[]): Node {
   let out = inner
   for (const c of checks) {
     const d = c._zod.def
+    const hook = hooks.get(c)
+    if (hook) {
+      out = { t: 'check', inner: out, hook }
+      continue
+    }
     if (d.check !== 'custom') return unsupported(`check ${String(d.check)}`)
     const e = predicate(String(d.fn))
     if (!e) return unsupported(`refine ${String(d.fn).replace(/\s+/g, ' ').slice(0, 120)}`)
@@ -214,9 +283,16 @@ function str(def: Record<string, unknown>): Node {
   const out: Node = { t: 'str', ops: [] as unknown[] }
   // `.refine` checks run on the finished string, so none may come before a trim/case overwrite.
   const refines: Node[] = []
+  const strHooks: string[] = []
   for (const c of (def.checks as { _zod: { def: Record<string, unknown> } }[] | undefined) ?? []) {
     const d = c._zod.def
     if (d.check === 'custom') {
+      const hook = hooks.get(c) ?? fnHook(d.fn)
+      if (hook) {
+        strHooks.push(hook)
+        refines.push({ lit: true })
+        continue
+      }
       const e = predicate(String(d.fn))
       if (!e) return unsupported(`string refine ${String(d.fn).replace(/\s+/g, ' ').slice(0, 120)}`)
       refines.push(e)
@@ -238,7 +314,8 @@ function str(def: Record<string, unknown>): Node {
       ;(out.ops as unknown[]).push({ re: p.source })
     } else return unsupported(`string check ${String(d.check)}`)
   }
-  return refines.reduce<Node>((inner, expr) => ({ t: 'refine', inner, expr }), out)
+  const checked = refines.reduce<Node>((inner, expr) => ({ t: 'refine', inner, expr }), out)
+  return strHooks.reduce<Node>((inner, hook) => ({ t: 'check', inner, hook }), checked)
 }
 
 function num(def: Record<string, unknown>): Node {
@@ -257,6 +334,12 @@ function num(def: Record<string, unknown>): Node {
 function walk(x: { _zod: { def: Record<string, unknown> } }): Node {
   const def = x._zod.def
   const checks = def.checks as unknown[] | undefined
+  // Types that read their own checks below; on any other (a default, optional, union, ...) the
+  // checks run on its result like an object's refines.
+  const own = ['string', 'number', 'boolean', 'array', 'object']
+  if (checks?.length && !own.includes(String(def.type))) {
+    return refined(walk({ _zod: { def: { ...def, checks: [] } } }), checks as never)
+  }
   switch (def.type) {
     case 'string':
       return str(def)
