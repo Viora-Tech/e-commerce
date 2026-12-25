@@ -627,6 +627,44 @@ pub async fn rollouts_resume(ctx: &Ctx<'_>, i: In) -> R<V> {
     Ok(out)
 }
 
+/// `rollouts.end` (`endRollout`) when nothing is applied or rolled back: an A/B test kept as
+/// Control (or shipped with no changes), an active event kept, a paused event ended as it is.
+/// Applying or rolling back changes stays on TS.
+pub async fn rollouts_end(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let p = parse_in(zprog!("in_c6_rollout_end"), &i)?;
+    let id = uuid_at(&p, "id")?;
+    let action = s_at(&p, "action").unwrap_or_default().to_string();
+    let at = now();
+    let r = must_get(ctx, &id, true).await?;
+    if r.status != "active" && r.status != "paused" {
+        return Err(state("Only an active rollout can end"));
+    }
+    let changes = stored_changes(ctx, &id).await?;
+    if r.ab() {
+        if action == "apply" && !changes.is_empty() {
+            return Err(back("rollouts.end: ships the Treatment's changes (stays on TS)"));
+        }
+        let outcome = if action == "apply" { "treatment" } else { "control" };
+        exec_c(
+            ctx,
+            r#"update "rollout" set "status" = 'ended', "ended_at" = $1, "end_action" = $2, "ab_outcome" = $3 where "rollout"."id" = $4"#,
+            &[&at, &action, &outcome, &id],
+        )
+        .await?;
+    } else {
+        if r.status == "active" && action == "rollback" && changes.iter().any(|c| c.2) {
+            return Err(back("rollouts.end: rolls applied changes back (stays on TS)"));
+        }
+        if r.status == "paused" && action == "apply" && !changes.is_empty() {
+            return Err(back("rollouts.end: applies changes to the store (stays on TS)"));
+        }
+        exec_c(ctx, r#"update "rollout" set "status" = 'ended', "ended_at" = $1, "end_action" = $2 where "rollout"."id" = $3"#, &[&at, &action, &id]).await?;
+    }
+    let out = rollout_view(ctx, &id).await?;
+    record_change(ctx, "rollouts.end", &i, &out).await;
+    Ok(out)
+}
+
 // ---- Growth campaigns and email templates -----------------------------------------------------
 
 fn conflict(msg: impl Into<String>) -> Out {

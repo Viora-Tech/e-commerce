@@ -3114,6 +3114,84 @@ if (want('orders6')) {
   await write('returns.savePolicy: bad window (zod)', 'returns.savePolicy', { enabled: true, windowDays: 0, reasons: ['damaged'], restockAutomatically: true, refundMethod: 'original' }, 'fallback')
 }
 
+if (want('content6')) {
+  const k = (s: string) => fid(`c6_${s}`)
+  const sec = (type: string, id: string, props: Record<string, unknown> = {}) => ({ type, props: { id, ...props } })
+  const tpl = (...content: unknown[]) => ({ root: { props: {} }, content })
+  const defaults = (await Bun.file(join(import.meta.dir, '../src/procs/consts/default_templates.json')).json()) as Record<string, unknown>
+  const ab = { split: 50, traffic: 100, marketIds: [], target: 500 }
+  await both(async (sql) => {
+    await sql`insert into theme (id, store_id, name, role, settings) values
+      (${k('T')}, ${storeId}, 'Parity c6', 'unpublished', ${sql.json({} as never)}),
+      (${k('TB')}, ${storeId}, 'Parity c6 blocks', 'unpublished', ${sql.json({ themePacks: ['blocks'] } as never)}),
+      (${k('TC')}, ${storeId}, 'Parity c6 clean', 'unpublished', ${sql.json({} as never)})`
+    await sql`insert into theme_template (id, store_id, theme_id, template, suffix, sections, draft) values
+      (${k('HM')}, ${storeId}, ${k('T')}, 'home', '', ${sql.json(tpl(sec('RichText', 'r1', { heading: 'Hi', items: [{ a: 1 }] })) as never)}, null),
+      (${k('PG')}, ${storeId}, ${k('T')}, 'page', '', ${sql.json(defaults.page as never)}, null),
+      (${k('PA')}, ${storeId}, ${k('T')}, 'product', 'alt6', ${sql.json(tpl(sec('MainProduct', 'main'), sec('RichText', 'p1')) as never)}, ${sql.json(tpl(sec('MainProduct', 'main'), sec('RichText', 'p2', { heading: 'Draft' })) as never)}),
+      (${k('BL')}, ${storeId}, ${k('T')}, 'blog', '', ${sql.json(tpl(sec('MainBlog', 'main', { x: 1 })) as never)}, ${sql.json(tpl(sec('MainBlog', 'main', { x: 1.0, resolved: { a: 1 } })) as never)})`
+    await sql`insert into rollout (id, store_id, name, kind, status, starts_at, ends_at, started_at, audience, created_at) values
+      (${k('RA')}, ${storeId}, 'Parity c6 test', 'launch', 'active', ${past}, null, ${past}, ${sql.json(ab as never)}, ${past}),
+      (${k('RT')}, ${storeId}, 'Parity c6 test ship', 'launch', 'paused', ${past}, null, ${past}, ${sql.json(ab as never)}, ${past}),
+      (${k('RE')}, ${storeId}, 'Parity c6 event', 'event', 'active', ${past}, ${future}, ${past}, null, ${past}),
+      (${k('RP')}, ${storeId}, 'Parity c6 paused', 'event', 'paused', ${past}, ${future}, ${past}, null, ${past}),
+      (${k('RV')}, ${storeId}, 'Parity c6 applied', 'event', 'active', ${past}, ${future}, ${past}, null, ${past}),
+      (${k('RD')}, ${storeId}, 'Parity c6 draft', 'launch', 'draft', null, null, null, null, ${past})`
+    await sql`insert into rollout_change (id, store_id, rollout_id, kind, target_id, value, applied_at) values
+      (${k('CE')}, ${storeId}, ${k('RE')}, 'theme', ${k('TC')}, ${sql.json({} as never)}, ${past}),
+      (${k('CP')}, ${storeId}, ${k('RP')}, 'theme', ${k('TC')}, ${sql.json({} as never)}, null),
+      (${k('CV')}, ${storeId}, ${k('RV')}, 'theme', ${k('TC')}, ${sql.json({} as never)}, ${past})`
+  })
+  lastTs = await hashes(oTs)
+  lastRs = await hashes(oRs)
+
+  // Theme editor: drafts
+  await write('saveDraft: an edit', 'themes.templates.saveDraft', { themeId: k('T'), template: 'home', data: tpl(sec('RichText', 'r1', { heading: 'Changed' })) })
+  await write('saveDraft: same as saved (normalised)', 'themes.templates.saveDraft', { themeId: k('T'), template: 'home', data: { root: { props: {} }, content: [sec('RichText', 'r1', { heading: 'Hi', items: [{ a: 1.0 }], resolved: { x: 1 }, empty: [] })], zones: {} } })
+  await write('saveDraft: no row yet', 'themes.templates.saveDraft', { themeId: k('T'), template: 'cart', data: tpl(sec('MainCart', 'main'), sec('RichText', 'c1')) })
+  await write('saveDraft: blocks theme, no row', 'themes.templates.saveDraft', { themeId: k('TB'), template: 'product', data: tpl(sec('BlocksMainProduct', 'main')) })
+  await write('saveDraft: alternate not created', 'themes.templates.saveDraft', { themeId: k('T'), template: 'page', suffix: 'nope', data: tpl() })
+  await write('saveDraft: product source on home', 'themes.templates.saveDraft', { themeId: k('T'), template: 'home', data: tpl(sec('ImageBanner', 'b1', { settings: { heading: { $source: 'product.title', kind: 'text' } } })) })
+  await write('saveDraft: unknown source and wrong type', 'themes.templates.saveDraft', { themeId: k('T'), template: 'product', suffix: 'alt6', data: { root: { props: { title: { $source: 'nope.thing', kind: 'text' } } }, content: [sec('MainProduct', 'main', { slides: [{ image: { $source: 'product.price', kind: 'image', fallback: 'x' } }] })] } })
+  await write('saveDraft: metafield and shop sources', 'themes.templates.saveDraft', { themeId: k('T'), template: 'product', suffix: 'alt6', data: tpl(sec('MainProduct', 'main', { a: { $source: 'product.metafields.custom.material', kind: 'text' }, b: { $source: 'shop.logo', kind: 'image' } })) })
+  await write('saveDraft: Custom HTML', 'themes.templates.saveDraft', { themeId: k('T'), template: 'home', data: tpl(sec('CustomHtml', 'h1', { html: '<b>x</b>' })) }, 'fallback')
+  await write('saveDraft: index key', 'themes.templates.saveDraft', { themeId: k('T'), template: 'home', data: tpl(sec('RichText', 'r1', { 1: 'x' })) }, 'fallback')
+  await write('saveDraft: unknown theme', 'themes.templates.saveDraft', { themeId: NOPE2, template: 'home', data: tpl() })
+  await write('saveDraft: bad data (zod)', 'themes.templates.saveDraft', { themeId: k('T'), template: 'home', data: { content: 'x' } }, 'fallback')
+
+  // Theme editor: new alternates
+  await write('templates.create: from an alternate with a draft', 'themes.templates.create', { themeId: k('T'), template: 'product', suffix: 'c6-new', basedOn: 'alt6' })
+  await write('templates.create: from the saved home', 'themes.templates.create', { themeId: k('T'), template: 'home', suffix: 'c6-home' })
+  await write('templates.create: no row (code default)', 'themes.templates.create', { themeId: k('T'), template: 'collection', suffix: 'c6-col' })
+  await write('templates.create: plain default row', 'themes.templates.create', { themeId: k('T'), template: 'page', suffix: 'c6-page' })
+  await write('templates.create: draft equal to saved', 'themes.templates.create', { themeId: k('T'), template: 'blog', suffix: 'c6-blog' })
+  await write('templates.create: blocks theme', 'themes.templates.create', { themeId: k('TB'), template: 'collection', suffix: 'c6-bcol' })
+  await write('templates.create: no name', 'themes.templates.create', { themeId: k('T'), template: 'page', suffix: '' })
+  await write('templates.create: name taken', 'themes.templates.create', { themeId: k('T'), template: 'product', suffix: 'alt6' })
+  await write('templates.create: unknown theme', 'themes.templates.create', { themeId: NOPE2, template: 'page', suffix: 'x' })
+
+  // Theme editor: Save
+  await write('templates.commit: nothing to save', 'themes.templates.commit', { themeId: k('TC') })
+  await write('templates.commit: drafts (screenshot queue)', 'themes.templates.commit', { themeId: k('T') }, 'fallback')
+
+  // Rollouts
+  await write('rollouts.end: test kept as Control', 'rollouts.end', { id: k('RA'), action: 'rollback' })
+  await write('rollouts.end: test shipped, no changes', 'rollouts.end', { id: k('RT'), action: 'apply' })
+  await write('rollouts.end: event kept', 'rollouts.end', { id: k('RE'), action: 'apply' })
+  await write('rollouts.end: paused event ended as is', 'rollouts.end', { id: k('RP'), action: 'rollback' })
+  await write('rollouts.end: rolls applied changes back', 'rollouts.end', { id: k('RV'), action: 'rollback' }, 'fallback')
+  await write('rollouts.end: draft', 'rollouts.end', { id: k('RD'), action: 'apply' })
+  await write('rollouts.end: unknown', 'rollouts.end', { id: NOPE2, action: 'apply' })
+
+  // Growth recommendations and the automations mode
+  await write('marketing.recommendations', 'marketing.recommendations', {})
+  await write('dismissRecommendation: campaign', 'marketing.dismissRecommendation', { id: 'campaign' })
+  await write('dismissRecommendation: campaign again', 'marketing.dismissRecommendation', { id: 'campaign' })
+  await write('dismissRecommendation: welcome', 'marketing.dismissRecommendation', { id: 'welcome' })
+  await write('dismissRecommendation: unknown id (zod)', 'marketing.dismissRecommendation', { id: 'nope' }, 'fallback')
+  await write('marketing.automations.mode', 'marketing.automations.mode', {})
+}
+
 // A last fingerprint of every table on both copies (anything the per-case diff could miss).
 const ft = await hashes(oTs)
 const fr = await hashes(oRs)
