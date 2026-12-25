@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -1284,6 +1284,98 @@ if (want('settings7')) {
   await write('taxes.save: bad prefix', 'taxes.save', taxes({}, { prefix: 'INV{X}' }), 'fallback')
   await write('taxes.save: GSTIN typo', 'taxes.save', taxes({ gstin: '33AAPFU0939F1ZZ' }), 'fallback')
   await write('taxes.save: rate as text', 'taxes.save', taxes({ gstRatePercent: '18' }), 'fallback')
+}
+
+// ---- orders area, round 1 (kit_writes_orders1): bulk tags/archive, returns, serials, lost parcels ----
+if (want('orders2')) {
+  const placed = ((await oTs`select id from "order" where status <> 'draft' and archived_at is null order by number desc limit 3`) as { id: string }[]).map((r) => r.id)
+  const [O1, O2, O3] = placed as [string, string, string]
+  const [ODRAFT] = ((await oTs`select id from "order" where status = 'draft' order by id limit 1`) as { id: string }[]).map((r) => r.id)
+  const [VA, VB] = ((await oTs`select id from variant order by id limit 2`) as { id: string }[]).map((r) => r.id)
+  const [{ n: rn }] = (await oTs`select coalesce(max(number), 0)::int + 100 as n from return_request where store_id = ${storeId}`) as { n: number }[]
+  const R = (k: number) => rn + k
+  await both(async (sql) => {
+    await sql`insert into return_request (id, store_id, order_id, number, kind, status, reason, exchange_order_id, held_stock, created_at, updated_at, requested_at) values
+      (${fid('o2R1')}, ${storeId}, ${O1}, ${R(1)}, 'return', 'requested', 'damaged', null, null, ${past}, ${past}, ${past}),
+      (${fid('o2R2')}, ${storeId}, ${O1}, ${R(2)}, 'rto', 'received', null, null, null, ${past}, ${past}, ${past}),
+      (${fid('o2R3')}, ${storeId}, ${O2}, ${R(3)}, 'warranty', 'received', 'defective', null, null, ${past}, ${past}, ${past}),
+      (${fid('o2R4')}, ${storeId}, ${O2}, ${R(4)}, 'return', 'resolved', 'damaged', null, null, ${past}, ${past}, ${past}),
+      (${fid('o2R5')}, ${storeId}, ${O2}, ${R(5)}, 'exchange', 'approved', 'size', ${O3}, null, ${past}, ${past}, ${past}),
+      (${fid('o2R6')}, ${storeId}, ${O3}, ${R(6)}, 'exchange', 'received', 'size', null, ${sql.json([{ variantId: VA, quantity: 1 }] as never)}, ${past}, ${past}, ${past}),
+      (${fid('o2R7')}, ${storeId}, ${O3}, ${R(7)}, 'exchange', 'requested', 'size', null, ${sql.json([] as never)}, ${past}, ${past}, ${past}),
+      (${fid('o2R8')}, ${storeId}, ${O3}, ${R(8)}, 'return', 'in_transit', 'damaged', null, null, ${past}, ${past}, ${past})`
+    await sql`insert into serial_unit (id, store_id, variant_id, serial, serial_key, status, order_id, created_at, updated_at) values
+      (${fid('o2S1')}, ${storeId}, ${VA}, 'PAR-001', 'PAR-001', 'in_stock', null, ${past}, ${past}),
+      (${fid('o2S2')}, ${storeId}, ${VA}, 'PAR-002', 'PAR-002', 'sold', ${O1}, ${past}, ${past}),
+      (${fid('o2S3')}, ${storeId}, ${VA}, 'PAR-003', 'PAR-003', 'returned', null, ${past}, ${past}),
+      (${fid('o2S4')}, ${storeId}, ${VA}, 'PAR-004', 'PAR-004', 'replaced', null, ${past}, ${past}),
+      (${fid('o2S5')}, ${storeId}, ${VA}, 'PAR-005', 'PAR-005', 'in_stock', null, ${past}, ${past}),
+      (${fid('o2S6')}, ${storeId}, ${VB}, 'PAR-006', 'PAR-006', 'written_off', null, ${past}, ${past}),
+      (${fid('o2S7')}, ${storeId}, ${VB}, 'PAR-007', 'PAR-007', 'sold', null, ${past}, ${past})`
+    await sql`insert into shipment (id, store_id, order_id, provider, waybill, status, insured, declared_value_paise, claim_status, created_at, updated_at) values
+      (${fid('o2H1')}, ${storeId}, ${O1}, 'shiprocket', 'O2-WB-1', 'in_transit', true, 100101, null, ${past}, ${past}),
+      (${fid('o2H2')}, ${storeId}, ${O1}, 'delhivery', 'O2-WB-2', 'delivered', false, 5000, null, ${past}, ${past}),
+      (${fid('o2H3')}, ${storeId}, ${O2}, 'delhivery', 'O2-WB-3', 'picked_up', false, 4000000, null, ${past}, ${past}),
+      (${fid('o2H4')}, ${storeId}, ${O2}, 'rapidshyp', 'O2-WB-4', 'lost', false, 900000, 'filed', ${past}, ${past}),
+      (${fid('o2H5')}, ${storeId}, ${O3}, 'shiprocket', 'O2-WB-5', 'out_for_delivery', false, 300000, null, ${past}, ${past})`
+  })
+  await fresh()
+  // Bulk tags and archive (heavy 'bulk': two hits per case on the local budget).
+  await write('orders.tagMany: add', 'orders.tagMany', { ids: [O1, O2, NOPE2], tags: [' VIP ', 'vip', 'Gift'], action: 'add' })
+  await write('orders.tagMany: add again', 'orders.tagMany', { ids: [O1], tags: ['gift', 'New'], action: 'add' })
+  await write('orders.tagMany: remove', 'orders.tagMany', { ids: [O1, O2, O3], tags: ['GIFT', 'nothing'], action: 'remove' })
+  await write('orders.tagMany: non-ASCII', 'orders.tagMany', { ids: [O1], tags: ['Café'], action: 'add' }, 'fallback')
+  await write('orders.tagMany: no ids (zod)', 'orders.tagMany', { ids: [], tags: ['a'], action: 'add' }, 'fallback')
+  await write('orders.archiveMany: archive', 'orders.archiveMany', { ids: [O1, O2, ODRAFT, NOPE2, O1].filter(Boolean), archived: true })
+  await write('orders.archiveMany: again', 'orders.archiveMany', { ids: [O1], archived: true })
+  await write('orders.archiveMany: unarchive', 'orders.archiveMany', { ids: [O1, O2, O3], archived: false })
+  // Returns.
+  await write('returns.reject', 'returns.reject', { id: fid('o2R1'), note: '  Outside the window  ' })
+  await write('returns.reject: again', 'returns.reject', { id: fid('o2R1'), note: 'x' })
+  await write('returns.reject: RTO', 'returns.reject', { id: fid('o2R2'), note: 'x' })
+  await write('returns.reject: warranty received', 'returns.reject', { id: fid('o2R3'), note: 'Physical damage' })
+  await write('returns.reject: resolved', 'returns.reject', { id: fid('o2R4'), note: 'x' })
+  await write('returns.reject: exchange sent', 'returns.reject', { id: fid('o2R5'), note: 'x' })
+  await write('returns.reject: holds stock', 'returns.reject', { id: fid('o2R7'), note: 'x' }, 'fallback')
+  await write('returns.reject: unknown', 'returns.reject', { id: NOPE2, note: 'x' })
+  await write('returns.reject: blank (zod)', 'returns.reject', { id: fid('o2R8'), note: '   ' }, 'fallback')
+  await write('returns.setCourierCost', 'returns.setCourierCost', { id: fid('o2R2'), paise: 8500 })
+  await write('returns.setCourierCost: clear', 'returns.setCourierCost', { id: fid('o2R2'), paise: null })
+  await write('returns.setCourierCost: holding, not closed', 'returns.setCourierCost', { id: fid('o2R6'), paise: 0 })
+  await write('returns.setCourierCost: unknown', 'returns.setCourierCost', { id: NOPE2, paise: 1 })
+  await write('returns.setCourierCost: negative (zod)', 'returns.setCourierCost', { id: fid('o2R2'), paise: -1 }, 'fallback')
+  await write('returns.close: RTO', 'returns.close', { id: fid('o2R2') })
+  await write('returns.close: again', 'returns.close', { id: fid('o2R2') })
+  await write('returns.close: in transit', 'returns.close', { id: fid('o2R8') })
+  await write('returns.close: holds stock', 'returns.close', { id: fid('o2R6') }, 'fallback')
+  await write('returns.close: unknown', 'returns.close', { id: NOPE2 })
+  // Serial numbers.
+  await write('serials.correct', 'serials.correct', { id: fid('o2S1'), serial: ' par-001x\t' })
+  await write('serials.correct: same', 'serials.correct', { id: fid('o2S1'), serial: 'par-001x' })
+  await write('serials.correct: taken', 'serials.correct', { id: fid('o2S1'), serial: 'par-005' })
+  await write('serials.correct: taken, other variant ok', 'serials.correct', { id: fid('o2S6'), serial: 'PAR 001X' })
+  await write('serials.correct: blank', 'serials.correct', { id: fid('o2S1'), serial: ' \t ' })
+  await write('serials.correct: too long', 'serials.correct', { id: fid('o2S1'), serial: 'A'.repeat(101) })
+  await write('serials.correct: unknown', 'serials.correct', { id: NOPE2, serial: 'X1' })
+  await write('serials.correct: non-ASCII', 'serials.correct', { id: fid('o2S1'), serial: 'Ü-1' }, 'fallback')
+  await write('serials.writeOff', 'serials.writeOff', { ids: [fid('o2S1'), fid('o2S2'), fid('o2S3'), fid('o2S4'), fid('o2S7'), NOPE2], reason: '  dropped  ' })
+  await write('serials.writeOff: removed already', 'serials.writeOff', { ids: [fid('o2S6')] })
+  await write('serials.writeOff: no reason', 'serials.writeOff', { ids: [fid('o2S5')], reason: '  ' })
+  await write('serials.writeOff: unknown', 'serials.writeOff', { ids: [NOPE2] })
+  // Lost parcels.
+  await write('shipments.markLost: insured', 'shipments.markLost', { shipmentId: fid('o2H1') })
+  await write('shipments.markLost: again', 'shipments.markLost', { shipmentId: fid('o2H1') })
+  await write('shipments.markLost: delivered', 'shipments.markLost', { shipmentId: fid('o2H2') })
+  await write('shipments.markLost: not insured, no limit', 'shipments.markLost', { shipmentId: fid('o2H3') })
+  await write('shipments.markLost: not insured, limit', 'shipments.markLost', { shipmentId: fid('o2H5') })
+  await write('shipments.markLost: unknown', 'shipments.markLost', { shipmentId: NOPE2 })
+  await write('shipments.updateClaim: filed', 'shipments.updateClaim', { shipmentId: fid('o2H1'), status: 'filed', amountPaise: 50000, note: ' CLM-1 ' })
+  await write('shipments.updateClaim: same status', 'shipments.updateClaim', { shipmentId: fid('o2H1'), status: 'filed' })
+  await write('shipments.updateClaim: paid, clear', 'shipments.updateClaim', { shipmentId: fid('o2H1'), status: 'paid', amountPaise: null, note: null })
+  await write('shipments.updateClaim: blank note', 'shipments.updateClaim', { shipmentId: fid('o2H4'), status: 'rejected', note: '   ' })
+  await write('shipments.updateClaim: not lost', 'shipments.updateClaim', { shipmentId: fid('o2H2'), status: 'filed' })
+  await write('shipments.updateClaim: unknown', 'shipments.updateClaim', { shipmentId: NOPE2, status: 'filed' })
+  await write('shipments.updateClaim: bad status (zod)', 'shipments.updateClaim', { shipmentId: fid('o2H4'), status: 'won' }, 'fallback')
 }
 
 // A last fingerprint of every table on both copies (anything the per-case diff could miss).

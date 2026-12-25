@@ -156,6 +156,16 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("navigation.save", write("online_store.write")),
     ("store.updatePreferences", write("online_store.write")),
     ("redirects.importCsv", write("online_store.write")),
+    // orders area, round 1 (kit_writes_orders1)
+    ("orders.tagMany", write("orders.write")),
+    ("orders.archiveMany", write("orders.write")),
+    ("returns.reject", write("orders.write")),
+    ("returns.close", write("orders.write")),
+    ("returns.setCourierCost", write("orders.write")),
+    ("serials.correct", write("inventory.write")),
+    ("serials.writeOff", write("inventory.write")),
+    ("shipments.markLost", write("orders.fulfil")),
+    ("shipments.updateClaim", write("orders.fulfil")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
@@ -297,6 +307,15 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "navigation.save" => b::navigation_save(ctx, i).await,
         "store.updatePreferences" => b::store_update_preferences(ctx, i).await,
         "redirects.importCsv" => b::redirects_import_csv(ctx, i).await,
+        "orders.tagMany" => super::kit_writes_orders1::orders_tag_many(ctx, i).await,
+        "orders.archiveMany" => super::kit_writes_orders1::orders_archive_many(ctx, i).await,
+        "returns.reject" => super::kit_writes_orders1::returns_reject(ctx, i).await,
+        "returns.close" => super::kit_writes_orders1::returns_close(ctx, i).await,
+        "returns.setCourierCost" => super::kit_writes_orders1::returns_set_courier_cost(ctx, i).await,
+        "serials.correct" => super::kit_writes_orders1::serials_correct(ctx, i).await,
+        "serials.writeOff" => super::kit_writes_orders1::serials_write_off(ctx, i).await,
+        "shipments.markLost" => super::kit_writes_orders1::shipments_mark_lost(ctx, i).await,
+        "shipments.updateClaim" => super::kit_writes_orders1::shipments_update_claim(ctx, i).await,
         _ => return None,
     })
 }

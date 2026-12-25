@@ -437,6 +437,33 @@ Sweep `tools/parity_writes.ts`: the section `settings7` (fixture keys start with
 earlier shipping profiles and default GST numbers first). Full sweep 585/585, answers 468/468,
 DB diff 585/585.
 
+## Writes, orders area round 1: bulk tags, returns, serials, lost parcels (25 Dec)
+
+`src/procs/kit_writes_orders1.rs`; guards in `kit_routes_writes.rs` (orders.write, inventory.write
+for serials, orders.fulfil for lost parcels). Zod programs `zod/in_ord2_*`, `in_ret2_*`,
+`in_ser2_*`, `in_shp2_*`.
+
+Ported (9), all pure database work: `orders.tagMany` (`tagOrders`, the Map dedupe by lower case,
+the 20-tag cap) and `orders.archiveMany` (`setOrdersArchived`), both behind `heavy('bulk')`;
+`returns.reject` (with the `return.rejected` outbox row), `returns.close`,
+`returns.setCourierCost` (`lockReturn`/`expect` words, `R-<n>`); `serials.correct` and
+`serials.writeOff` (`cleanSerial`/`serialKey` for ASCII, `serialRefusal`'s `{ code, serial }`,
+`notInStockMessage`, the unit's life rows); `shipments.markLost` (claim estimate from
+`DEFAULT_COURIER_COVER`, the timeline note) and `shipments.updateClaim`.
+
+Hand-backs kept on purpose: a return that holds exchange stock when `setReturn` would release it
+(TS moves stock), non-ASCII tags or serials, uppercase uuids, every Zod refusal.
+
+Not ported (money, couriers, messages, PDFs or stock): refunds, store credit, cancel, capture,
+collect payment, `returns.approve`/`arrangePickup`/`receive`/`restock`/`exchange`/`reship`/
+`create`/`savePolicy`, booking and cancelling shipments, labels, manifests, pickups, NDR,
+`splitParcel`/`joinParcels`, `shipments.reship`, `updateTracking`/`recordStatus`, `serials.add*`/
+`importRows`/`makeNumbers`/`printStickers`, `orders.setStatus`, `markShipmentCancelled`,
+`returnShipmentToBooked`, replacements, drafts.
+
+Sweep `tools/parity_writes.ts`, section `orders2` (fixture keys start with `o2`): 53/53, answers
+45/45, DB diff 53/53.
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up
