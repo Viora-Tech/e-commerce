@@ -352,6 +352,13 @@ fn spread_with_name(config: &Value, name: &str) -> J {
     o
 }
 
+/// Whether a `delivery_option` row counts as an enabled option in `loadDeliveryConfig`: it
+/// parses (`DeliveryOptionSchema`; a row Zod refuses is dropped) and `enabled` is true. For the
+/// product page's free-shipping hint (`activeDeliveryConfig`), read without a write transaction.
+pub fn option_row_enabled(config: &Value, name: &str) -> bool {
+    matches!(option_schema().parse(Some(&spread_with_name(config, name))), Ok(Some(p)) if p.get("enabled") == Some(&J::Bool(true)))
+}
+
 fn with_id_position(mut parsed: J, id: Uuid, position: i32) -> J {
     parsed.set("id", s(&id.to_string()));
     parsed.set("position", n(position as f64));

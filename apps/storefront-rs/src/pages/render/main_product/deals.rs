@@ -4,9 +4,8 @@
 //! `shipping/profiles-service.ts`). The rows to draw are worked out from these in `emi.rs`
 //! (`emDeals` in `emi-draw.ts`), per variant price.
 //!
-//! One shortcut: `activeDeliveryConfig` is read as "the Delivery options app is installed and an
-//! option row is not switched off", without Zod parsing each option (a row Zod would drop still
-//! counts here).
+//! `activeDeliveryConfig`: the Delivery options app installed and an option row that parses as
+//! `loadDeliveryConfig` parses it (`delivery_db::option_row_enabled`) with `enabled` on.
 
 use super::html::js_trim;
 use crate::pages::data::db::Tx;
@@ -218,8 +217,9 @@ pub fn profiles_threshold(profiles: &[(String, Vec<&HintZone>)], general: &str, 
 /// `shippingHint`: null under the Delivery options app, else `productShippingHintFor`.
 async fn shipping_hint(tx: &Tx<'_>, installed: &[String], product: Uuid) -> Result<Option<(bool, Option<f64>)>, AnyErr> {
     if installed.iter().any(|a| a == DELIVERY_OPTIONS_APP_ID) {
-        let rows = tx.query(r#"select "config" from "delivery_option" limit 500"#, &[]).await?;
-        if rows.iter().any(|r| r.get::<_, Option<Json>>(0).and_then(|c| c.get("enabled").cloned()) != Some(Json::Bool(false))) {
+        let rows = tx.query(r#"select "config", "name" from "delivery_option" limit 500"#, &[]).await?;
+        let on = |r: &tokio_postgres::Row| crate::actions::checkout::delivery_db::option_row_enabled(&r.get::<_, Option<Json>>(0).unwrap_or(Json::Null), &r.get::<_, String>(1));
+        if rows.iter().any(on) {
             return Ok(None);
         }
     }
@@ -401,5 +401,21 @@ mod tests {
         assert_eq!(profiles_threshold(&p, "g", &[]), Some(30_000.0));
         assert_eq!(profiles_threshold(&p, "g", &["g".into(), "x".into()]), Some(40_000.0));
         assert_eq!(profiles_threshold(&p, "g", &["gone".into()]), Some(30_000.0));
+    }
+}
+
+#[cfg(test)]
+mod delivery_tests {
+    use crate::actions::checkout::delivery_db::option_row_enabled;
+    use serde_json::json;
+
+    #[test]
+    fn delivery_option_rows_as_zod_reads_them() {
+        // Defaults fill in and `enabled` defaults to true.
+        assert!(option_row_enabled(&json!({}), "Standard"));
+        assert!(!option_row_enabled(&json!({ "enabled": false }), "Standard"));
+        // Rows Zod refuses are dropped: a bad enum, a blank name.
+        assert!(!option_row_enabled(&json!({ "speed": "warp" }), "Standard"));
+        assert!(!option_row_enabled(&json!({}), "  "));
     }
 }
