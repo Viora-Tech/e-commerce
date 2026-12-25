@@ -376,7 +376,13 @@ describe('storeNotificationChannels', () => {
     const sent = channel.send({
       to: { email: 'shopper@example.com' },
       template: 'order_placed',
-      data: { customerName: 'Asha', totalLabel: '₹1', lines: [], paymentMethodLabel: 'COD' },
+      data: {
+        storeName: 'Shop a',
+        customerName: 'Asha',
+        totalLabel: '₹1',
+        lines: [],
+        paymentMethodLabel: 'COD',
+      },
     })
     // Before the fix this never settled: the brand loader ran on the finished transaction.
     const timeout = new Promise<'hung'>((r) => setTimeout(() => r('hung'), 10_000))
