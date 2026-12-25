@@ -5,20 +5,22 @@
  *
  *   cd packages/api && bun ../../apps/api-rs/tools/api_map.ts
  *
- * The router is loaded for real (paths, input schemas). The guard is read from the source text
- * (`name: can(permissions.X)` and friends), because a middleware closure does not say which
- * permission it checks. "Tables" are listed by hand for the procedures api-rs has ported
+ * The router is loaded for real (paths, input schemas). The guard is the real one each procedure
+ * was built with (tools/guard-tags.ts tags the builders while they load); the source-text guess
+ * (`name: can(permissions.X)`) only finds the router file. "Tables" are listed by hand for the procedures api-rs has ported
  * (PORTED below); the rest say what the kind implies.
  */
+// First: tags the procedure builders as packages/api loads (see guard-tags.ts).
+import { guardOf } from './guard-tags'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import {
-  approvalKind,
-  isReadPath,
-  routerProcedures,
-} from '../../../packages/api/src/mcp/action-catalogue'
-import { appRouter } from '../../../packages/api/src/routers/_app'
 import { PORTED } from './ported'
+
+// Loaded after guard-tags.ts is in place (a static import would load them before it runs).
+const { approvalKind, isReadPath, routerProcedures } = await import(
+  '../../../packages/api/src/mcp/action-catalogue'
+)
+const { appRouter } = await import('../../../packages/api/src/routers/_app')
 
 const ROUTERS = join(import.meta.dir, '../../../packages/api/src/routers')
 const OUT = join(import.meta.dir, '../docs/api-map.md')
@@ -138,7 +140,7 @@ const rows: Row[] = routerProcedures(appRouter).map(({ path, procedure }) => {
   return {
     path,
     kind,
-    guard: g?.guard ?? '?',
+    guard: guardOf(procedure) ?? g?.guard ?? '?',
     file: g?.file ?? '?',
     input: inputKeys(procedure),
     tier,
@@ -163,7 +165,7 @@ ${new Date().toISOString().slice(0, 10)}. Do not edit by hand; re-run the script
 
 - **kind**: the MCP action catalogue's class (\`isReadPath\` / \`approvalKind\`): \`read\`, \`write\`,
   \`sensitive\` (deletes, cancels or moves money), \`excluded\` (people-only: sign-in, tokens, approvals).
-- **guard**: the procedure builder and its permission, read from the source. \`can(p)\`: the member
+- **guard**: the procedure builder and its permission each procedure was built with. \`can(p)\`: the member
   must hold \`p\` (owners hold all); \`storeProcedure\`: any member; \`protectedProcedure\`: signed in,
   no store; \`platformProcedure\`: platform staff; \`base\`: public. \`?\`: not found by the parser.
 - **input**: top-level input keys.
