@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["enabled",{"t":"bool"}],["readyIn",{"t":"def","inner":{"t":"str","ops":["trim",{"max":120}]},"val":""}],["instructions",{"t":"def","inner":{"t":"str","ops":["trim",{"max":500}]},"val":""}]]}

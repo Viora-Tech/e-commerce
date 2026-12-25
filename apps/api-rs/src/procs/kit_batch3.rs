@@ -449,7 +449,7 @@ pub async fn short_link_totals(ctx: &Ctx<'_>, _i: In) -> R<V> {
 }
 
 /// Loyalty's `requireInstalled`: 412 unless the store installed the app.
-async fn loyalty_installed(ctx: &Ctx<'_>) -> R<()> {
+pub(super) async fn loyalty_installed(ctx: &Ctx<'_>) -> R<()> {
     if app_state(ctx, "loyalty").await?.0 {
         Ok(())
     } else {

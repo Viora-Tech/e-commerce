@@ -147,7 +147,7 @@ pub async fn return_counts(ctx: &Ctx<'_>, _i: In) -> R<V> {
     .await
 }
 
-async fn zones_with_rates(ctx: &Ctx<'_>, zones: Vec<V>) -> R<Vec<V>> {
+pub(super) async fn zones_with_rates(ctx: &Ctx<'_>, zones: Vec<V>) -> R<Vec<V>> {
     if zones.is_empty() {
         return Ok(zones);
     }

@@ -1,6 +1,6 @@
 //! The procedures ported with the kit (bulk rounds): their guards and dispatch, kept apart from
 //! the hand-written list in mod.rs. Each area's procedures sit together.
-use super::{content, kit_batch2 as b2, kit_batch3 as b3, kit_batch4 as b4, kit_batch5 as b5, kit_batch6 as b6, In, Out, Spec, R};
+use super::{content, kit_batch2 as b2, kit_batch3 as b3, kit_batch4 as b4, kit_batch5 as b5, kit_batch6 as b6, kit_batch7 as b7, In, Out, Spec, R};
 use crate::rpc::V;
 use crate::Ctx;
 
@@ -180,6 +180,18 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("ai.action", read_any(&["discounts.write", "products.write", "orders.write"])),
     ("affiliates.programs.list", read("marketing.read")),
     ("apps.orderActions", read("orders.read")),
+    ("ai.activity", read("settings.read")),
+    ("loyalty.rules.list", read("settings.read")),
+    ("shipping.profiles.list", read("settings.read")),
+    ("shipping.profiles.get", read("settings.read")),
+    ("customerPrivacy.overview", read("settings.read")),
+    ("customerPrivacy.consent", read("customers.read")),
+    ("inbox.shareableDiscounts", read("inbox.reply")),
+    ("taxes.get", read("settings.read")),
+    ("companyContracts.overview", read("customers.read")),
+    ("themes.versions.list", read("online_store.read")),
+    ("businessGst.get", read("settings.read")),
+    ("aftercare.listWarrantyRules", read("settings.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -346,6 +358,18 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "ai.action" => b6::ai_action(ctx, i).await,
         "affiliates.programs.list" => b6::affiliate_programs(ctx, i).await,
         "apps.orderActions" => b6::order_actions(ctx, i).await,
+        "ai.activity" => b7::ai_activity(ctx, i).await,
+        "loyalty.rules.list" => b7::loyalty_rules(ctx, i).await,
+        "shipping.profiles.list" => b7::shipping_profiles_list(ctx, i).await,
+        "shipping.profiles.get" => b7::shipping_profile_get(ctx, i).await,
+        "customerPrivacy.overview" => b7::privacy_overview(ctx, i).await,
+        "customerPrivacy.consent" => b7::privacy_consent(ctx, i).await,
+        "inbox.shareableDiscounts" => b7::inbox_shareable_discounts(ctx, i).await,
+        "taxes.get" => b7::taxes_get(ctx, i).await,
+        "companyContracts.overview" => b7::contracts_overview(ctx, i).await,
+        "themes.versions.list" => b7::theme_versions(ctx, i).await,
+        "businessGst.get" => b7::business_gst(ctx, i).await,
+        "aftercare.listWarrantyRules" => b7::warranty_rules(ctx, i).await,
         _ => return super::kit_routes_b::call(ctx, path, i).await,
     })
 }

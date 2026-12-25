@@ -285,7 +285,9 @@ function str(def: Record<string, unknown>): Node {
   // `.refine` checks run on the finished string, so none may come before a trim/case overwrite.
   const refines: Node[] = []
   const strHooks: string[] = []
-  for (const c of (def.checks as { _zod: { def: Record<string, unknown> } }[] | undefined) ?? []) {
+  // A format schema (`z.uuid()`, `z.email()`, `z.url()`) is its own first check, not in `checks`.
+  const own = def.check === 'string_format' ? [{ _zod: { def } }] : []
+  for (const c of [...own, ...((def.checks as { _zod: { def: Record<string, unknown> } }[] | undefined) ?? [])]) {
     const d = c._zod.def
     if (d.check === 'custom') {
       const hook = hooks.get(c) ?? fnHook(d.fn)

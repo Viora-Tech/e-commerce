@@ -306,7 +306,12 @@ pub async fn ai_action(ctx: &Ctx<'_>, i: In) -> R<V> {
     // rust-api-ok: one row by id
     let row = query_opt_c(ctx, &format!(r#"{} where "ai_action"."id" = $1"#, AI_ACTION.select()), &[&aid]).await?;
     let Some(r) = row else { return Err(kit::not_found("That AI action was not found.")) };
-    let f = AI_ACTION.fields(&r);
+    action_view(ctx, &r).await
+}
+
+/// `viewOf` for one `ai_action` row (its asker's name read by id).
+pub(super) async fn action_view(ctx: &Ctx<'_>, r: &tokio_postgres::Row) -> R<V> {
+    let f = AI_ACTION.fields(r);
     let get = |k: &str| super::field(&f, k).clone();
     let raw_status: String = r.get("status");
     let expires: chrono::DateTime<chrono::Utc> = r.get("expires_at");

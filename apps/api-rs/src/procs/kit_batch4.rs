@@ -38,7 +38,7 @@ fn s<'a>(v: &'a Value, k: &str) -> &'a str {
 // ---- Inbox -------------------------------------------------------------------------------
 
 /// `inboxState`: installed (else 412), settings (`parseInboxSettings`, field by field) and zone.
-async fn inbox_state(ctx: &Ctx<'_>) -> R<(Value, String)> {
+pub(super) async fn inbox_state(ctx: &Ctx<'_>) -> R<(Value, String)> {
     let (installed, raw) = app_entry(ctx, "inbox").await?;
     if !installed {
         return Err(precondition("Install the Inbox app first"));

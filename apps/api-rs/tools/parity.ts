@@ -3360,7 +3360,7 @@ extraSections.sweep = async (who, storeId, people) => {
         for (const t of ths) await owner`update theme set role = ${t.role}, settings = (${t.s}::text)::jsonb where id = ${t.id}`
       })
       if (ths.length >= 2) {
-        await owner`update theme set role = 'main', settings = jsonb_set(jsonb_set(settings - 'appEmbeds' || '{"appEmbeds":{}}'::jsonb, '{cards,showEmi}', 'true'::jsonb, true), '{brand,logo}', ${owner.json({ url: '  https://cdn.example.com/logo.png  ', alt: 'Logo' })}, true) where id = ${ths[0]?.id}`
+        await owner`update theme set role = 'main', settings = jsonb_set(jsonb_set(settings - 'appEmbeds' || '{"appEmbeds":{}}'::jsonb, '{cards,showEmi}', 'true'::jsonb, true), '{brand,logo}', ${owner.json({ url: 'not a url', alt: 'Logo' })}, true) where id = ${ths[0]?.id}`
         await owner`update theme set settings = settings - 'themePacks' where id = ${ths[1]?.id}`
         seeded.set('themes.packs:id', ths.map((t) => t.id as string)).set('themes.customSections.list:themeId', ths.map((t) => t.id as string))
       }
@@ -3407,6 +3407,61 @@ extraSections.sweep = async (who, storeId, people) => {
       seeded.set('ai.action:id', acts.map((x) => x.id as string))
       const [dp] = await owner`insert into affiliate_program (id, store_id, name, slug, is_default, rules) values (gen_random_uuid(), ${storeId}, 'Default', 'parity-default', true, ${owner.json({ commission: { type: 'percent', bp: 500 } })}) returning id`
       cleanup.push(() => owner`delete from affiliate_program where id = ${dp?.id}`)
+    }
+    {
+      // Bulk round 26 Dec (4) (kit_batch7): rows for the shared-service reads, a non-uuid inside
+      // program rules (z.uuid()), contracts on, and one of each GST / warranty / shipping piece.
+      const del: [string, string[]][] = []
+      const keep = (table: string, rows: { id: string }[]) => del.push([table, rows.map((r) => r.id)])
+      cleanup.push(async () => {
+        for (const [t, ids] of [...del].reverse()) if (ids.length) await owner`delete from ${owner(t)} where id in ${owner(ids)}`
+      })
+      keep('affiliate_program', await owner`insert into affiliate_program (id, store_id, name, slug, rules) values
+        (gen_random_uuid(), ${storeId}, 'Bad uuid', 'bad-uuid', ${owner.json({ excludes: [{ target: 'product', id: 'not-a-uuid' }] })}),
+        (gen_random_uuid(), ${storeId}, 'Good uuid', 'good-uuid', ${owner.json({ excludes: [{ target: 'product', id: '0f8fad5b-d9cb-469f-a165-70867728950e', label: 'X' }] })}) returning id`)
+      keep('loyalty_earn_rule', await owner`insert into loyalty_earn_rule (id, store_id, type, key, points, enabled, position) values
+        (gen_random_uuid(), ${storeId}, 'order_spend', '', 1, true, 0), (gen_random_uuid(), ${storeId}, 'birthday', '', 100, false, 1) returning id`)
+      const prods = await owner`select id from product order by id limit 2`
+      const gp = await owner`insert into shipping_profile (id, store_id, name, is_default, position) values (gen_random_uuid(), ${storeId}, 'General', true, 0), (gen_random_uuid(), ${storeId}, 'Heavy', false, 1) returning id`
+      keep('shipping_profile', gp)
+      if (prods[0]) keep('shipping_profile_product', await owner`insert into shipping_profile_product (id, profile_id, product_id, store_id) values (gen_random_uuid(), ${gp[1]?.id}, ${prods[0].id}, ${storeId}) returning id`)
+      seeded.set('shipping.profiles.get:id', gp.map((x) => x.id as string))
+      const now = Date.now()
+      keep('discount', await owner`insert into discount (id, store_id, title, method, kind, status, code, starts_at, ends_at, created_at) values
+        (gen_random_uuid(), ${storeId}, 'Live', 'basic', 'code', 'active', 'LIVE10', null, null, ${new Date(now - 3000)}),
+        (gen_random_uuid(), ${storeId}, 'Later', 'basic', 'code', 'active', 'LATER', ${new Date(now + 86400000)}, null, ${new Date(now - 2000)}),
+        (gen_random_uuid(), ${storeId}, 'Over', 'basic', 'code', 'active', 'OVER', null, ${new Date(now - 86400000)}, ${new Date(now - 1000)}) returning id`)
+      const [biz] = await owner`insert into business (id, store_id, pan, legal_name, is_primary) values (gen_random_uuid(), ${storeId}, 'AAPFU0939F', 'Parity Pvt Ltd', true) returning id`
+      keep('business', [biz as { id: string }])
+      keep('gst_registration', await owner`insert into gst_registration (id, store_id, business_id, gstin, is_default, legal_address) values
+        (gen_random_uuid(), ${storeId}, ${biz?.id}, '27AAPFU0939F1ZV', false, ${owner.json({ line1: 'A', city: 'Pune' })}),
+        (gen_random_uuid(), ${storeId}, ${biz?.id}, '29AAPFU0939F1ZW', false, null) returning id`)
+      const cols = await owner`select id from collection order by id limit 1`
+      keep('warranty_rule', await owner`insert into warranty_rule (id, store_id, kind, brand, product_id, collection_id, length, unit) values
+        (gen_random_uuid(), ${storeId}, 'brand', ' Wooting ', null, null, 2, 'years'),
+        (gen_random_uuid(), ${storeId}, 'product', null, ${prods[0]?.id ?? null}, null, 1, 'years') returning id`)
+      if (cols[0]) keep('warranty_rule', await owner`insert into warranty_rule (id, store_id, kind, collection_id, length, unit) values (gen_random_uuid(), ${storeId}, 'collection', ${cols[0].id}, 6, 'months') returning id`)
+      const ths = await owner`select id from theme order by id limit 1`
+      if (ths[0]) {
+        const b1 = crypto.randomUUID(), b2 = crypto.randomUUID()
+        const sec = (id: string, type: string, extra = {}) => ({ type, props: { id, ...extra } })
+        keep('theme_version', await owner`insert into theme_version (id, store_id, theme_id, batch_id, reason, template, suffix, sections, created_at) values
+          (gen_random_uuid(), ${storeId}, ${ths[0].id}, ${b1}, 'save', 'home', '', ${owner.json({ root: { props: { title: 'A' } }, content: [sec('a', 'Hero'), sec('b', 'Text')] })}, '2026-12-01T00:00:00Z'),
+          (gen_random_uuid(), ${storeId}, ${ths[0].id}, ${b2}, 'publish', 'home', '', ${owner.json({ root: { props: { title: 'B' } }, content: [sec('a', 'Hero', { x: 1 }), sec('c', 'Image'), { type: 'Bad' }] })}, '2026-12-02T00:00:00Z'),
+          (gen_random_uuid(), ${storeId}, ${ths[0].id}, ${b2}, 'publish', 'product', '', ${owner.json({ content: [sec('p', 'MainProduct')] })}, '2026-12-02T00:00:00Z'),
+          (gen_random_uuid(), ${storeId}, ${ths[0].id}, ${b1}, 'save', 'product', '', ${owner.json('broken')}, '2026-12-01T00:00:00Z') returning id`)
+        seeded.set('themes.versions.list:themeId', [ths[0].id as string])
+      }
+      const custs = await owner`select id from customer order by id limit 2`
+      if (custs[0]) {
+        keep('marketing_consent_event', await owner`insert into marketing_consent_event (id, store_id, customer_id, channel, granted, source, actor_type, created_at) values
+          (gen_random_uuid(), ${storeId}, ${custs[0].id}, 'email', true, 'checkout', 'customer', '2026-12-01T00:00:00Z'),
+          (gen_random_uuid(), ${storeId}, ${custs[0].id}, 'whatsapp', false, 'admin', 'staff', '2026-12-02T00:00:00Z') returning id`)
+        seeded.set('customerPrivacy.consent:customerId', custs.map((c) => c.id as string))
+      }
+      await owner`update store set preferences = jsonb_set(coalesce(preferences, '{}'::jsonb), '{contracts}', '{"enabled": true}'::jsonb, true) where id = ${storeId}`
+      const cos = await owner`select id from company order by id limit 1`
+      seeded.set('companyContracts.overview:companyId', cos.map((c) => c.id as string))
     }
     {
       // Bulk round 25 Dec (kit_batch4): apps installed with settings, and rows for each read.

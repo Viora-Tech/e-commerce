@@ -686,6 +686,26 @@ mod tests {
         assert!(matches!(safe_parse(&phone, &json!("call me")), Ok(None)));
     }
     #[test]
+    fn url_op() {
+        let u = json!({"t":"str","ops":["trim","url",{"max":300}]});
+        assert_eq!(safe_parse(&u, &json!("  https://cdn.example.com/a.png ")).ok().flatten(), Some(json!("https://cdn.example.com/a.png")));
+        assert_eq!(safe_parse(&u, &json!("https://exa\nmple.com/x")).ok().flatten(), Some(json!("https://example.com/x")));
+        assert_eq!(safe_parse(&u, &json!("mailto:a@b.c")).ok().flatten(), Some(json!("mailto:a@b.c")));
+        assert!(matches!(safe_parse(&u, &json!("not a url")), Ok(None)));
+        assert!(matches!(safe_parse(&u, &json!("/relative/path")), Ok(None)));
+        assert!(safe_parse(&u, &json!("https://bücher.de")).is_err());
+    }
+    #[test]
+    fn uuid_format() {
+        // What tools/zod.ts now writes for z.uuid() (zod 4's own pattern).
+        let u = json!({"t":"str","ops":[{"re":"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"}]});
+        assert!(safe_parse(&u, &json!("0f8fad5b-d9cb-469f-a165-70867728950e")).ok().flatten().is_some());
+        assert!(safe_parse(&u, &json!("00000000-0000-0000-0000-000000000000")).ok().flatten().is_some());
+        assert!(matches!(safe_parse(&u, &json!("not-a-uuid")), Ok(None)));
+        assert!(matches!(safe_parse(&u, &json!("0f8fad5b-d9cb-069f-a165-70867728950e")), Ok(None)));
+        assert!(matches!(safe_parse(&u, &json!("0f8fad5bd9cb469fa16570867728950e")), Ok(None)));
+    }
+    #[test]
     fn check_hooks() {
         assert!(super::check_hook("gstin", &json!("27AAPFU0939F1ZV")).unwrap());
         assert!(!super::check_hook("gstin", &json!("27AAPFU0939F1ZX")).unwrap());
