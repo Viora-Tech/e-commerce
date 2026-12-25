@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["firstHalfKgPaise",{"t":"num","int":"safeint","gt":0,"gtIncl":true,"lt":10000000,"ltIncl":true}],["extraHalfKgPaise",{"t":"def","inner":{"t":"num","int":"safeint","gt":0,"gtIncl":true,"lt":10000000,"ltIncl":true},"val":0}],["codFeePaise",{"t":"def","inner":{"t":"num","int":"safeint","gt":0,"gtIncl":true,"lt":10000000,"ltIncl":true},"val":0}]]}

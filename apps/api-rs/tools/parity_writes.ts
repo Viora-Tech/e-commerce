@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -1150,6 +1150,140 @@ if (want('settings6')) {
   await write('affiliates.clearReview', 'affiliates.clearReview', { id: fid('hAF1') })
   await write('affiliates.setRate: program rate', 'affiliates.setRate', { id: fid('hAF1'), rule: null })
   await write('affiliates.setRate: unknown', 'affiliates.setRate', { id: NOPE2, rule: null })
+}
+
+// ---- round 7: group I (more settings) ----
+// Fixtures: a primary market (India) and a Gulf market (/ae), the General and a custom shipping
+// profile, an earn rule and a campaign, two delivery options and a product rule, and the
+// Loyalty and Delivery options apps installed. No courier ships abroad here, so markets port.
+if (want('settings7')) {
+  const { PRESET_OPTIONS } = await from('@commerce/core')
+  const preset = (n: number) => {
+    const { name: _name, ...config } = (PRESET_OPTIONS as Record<string, unknown>[])[n] as Record<string, unknown>
+    return config
+  }
+  await both(async (sql) => {
+    // Earlier sections (settings6) may have made a General profile; start from none.
+    await sql`delete from shipping_profile_product where store_id = ${storeId}`
+    await sql`delete from shipping_profile where store_id = ${storeId}`
+    await sql`insert into market (id, store_id, name, handle, is_primary, currency, locale, locales, subfolder) values
+      (${fid('iMP')}, ${storeId}, 'India', 'india', true, 'INR', 'en', ${[]}, null),
+      (${fid('iMG')}, ${storeId}, 'Gulf', 'gulf', false, 'AED', 'en', ${['ar']}, 'ae')`
+    await sql`insert into market_region (id, store_id, market_id, country_code) values
+      (${fid('iRg1')}, ${storeId}, ${fid('iMP')}, 'IN'), (${fid('iRg2')}, ${storeId}, ${fid('iMG')}, 'AE'), (${fid('iRg3')}, ${storeId}, ${fid('iMG')}, 'SA')`
+    await sql`insert into shipping_profile (id, store_id, name, is_default, position, created_at, updated_at) values
+      (${fid('iPG')}, ${storeId}, 'General', true, 0, ${past}, ${past}),
+      (${fid('iPC')}, ${storeId}, 'Heavy', false, 1, ${past}, ${past})`
+    await sql`insert into shipping_profile_product (id, store_id, profile_id, product_id) values (${fid('iSP1')}, ${storeId}, ${fid('iPC')}, ${P1})`
+    await sql`insert into loyalty_earn_rule (id, store_id, type, key, points, created_at, updated_at) values (${fid('iR1')}, ${storeId}, 'birthday', '', 50, ${past}, ${past})`
+    await sql`insert into loyalty_campaign (id, store_id, name, starts_at, ends_at, bonus_type, created_at, updated_at) values
+      (${fid('iC1')}, ${storeId}, 'Spring', ${past}, ${future}, 'fixed', ${past}, ${past})`
+    await sql`insert into delivery_option (id, store_id, name, config, position, created_at, updated_at) values
+      (${fid('iO1')}, ${storeId}, 'Standard', ${sql.json(preset(0))}, 0, ${past}, ${past}),
+      (${fid('iO2')}, ${storeId}, 'Express', ${sql.json(preset(1))}, 1, ${past}, ${past})`
+    await sql`insert into delivery_route_rule (id, store_id, name, config, position, created_at, updated_at) values
+      (${fid('iRR1')}, ${storeId}, 'Everything', ${sql.json({ target: { kind: 'all', values: [] }, routes: [{ carrier: 'delhivery' }] })}, 0, ${past}, ${past})`
+    await sql`update store set apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}',
+      (select coalesce(jsonb_agg(distinct x), '[]'::jsonb) from jsonb_array_elements_text(coalesce(apps->'installed', '[]'::jsonb) || '["loyalty","delivery-options"]'::jsonb) x))
+      where id = ${storeId}`
+  })
+  await fresh()
+  // Checkout settings.
+  await write('checkoutSettings.save: defaults', 'checkoutSettings.save', { settings: {} })
+  await write('checkoutSettings.save: no COD fee', 'checkoutSettings.save', { settings: { orderNotes: true }, codFee: null })
+  await write('checkoutSettings.save: refused', 'checkoutSettings.save', { settings: { minimumOrderPaise: -5 } }, 'fallback')
+  // Markets.
+  await write('markets.create', 'markets.create', { name: ' Europe ', countries: ['fr', 'de', 'FR'], currency: 'eur', locales: ['fr', 'en'], subfolder: 'EU', priceAdjustmentBp: 500, manualRate: '0.011' })
+  await write('markets.create: same handle', 'markets.create', { name: 'Gulf', countries: ['KW'], currency: 'KWD' })
+  await write('markets.create: country taken', 'markets.create', { name: 'Saudi', countries: ['SA'], currency: 'SAR' })
+  await write('markets.create: path taken', 'markets.create', { name: 'Qatar', countries: ['QA'], currency: 'QAR', subfolder: 'ae' })
+  await write('markets.create: unknown country', 'markets.create', { name: 'Nowhere', countries: ['ZZ'], currency: 'USD' })
+  await write('markets.create: no country', 'markets.create', { name: 'Empty', countries: [], currency: 'USD' })
+  await write('markets.create: bad subfolder', 'markets.create', { name: 'Bad', countries: ['US'], currency: 'USD', subfolder: 'usa' })
+  await write('markets.create: subfolder and domain', 'markets.create', { name: 'Both', countries: ['US'], currency: 'USD', subfolder: 'us', storeDomainId: NOPE2 })
+  await write('markets.create: own domain', 'markets.create', { name: 'Dom', countries: ['US'], currency: 'USD', storeDomainId: NOPE2 }, 'fallback')
+  await write('markets.create: language', 'markets.create', { name: 'Lang', countries: ['US'], currency: 'USD', locale: 'xx' }, 'fallback')
+  await write('markets.create: zero rate', 'markets.create', { name: 'Zero', countries: ['US'], currency: 'USD', manualRate: '0.00' }, 'fallback')
+  await write('markets.create: non-ASCII name', 'markets.create', { name: 'Ümlaut', countries: ['AT'], currency: 'EUR' }, 'fallback')
+  await write('markets.update', 'markets.update', { id: fid('iMG'), name: 'Gulf 2', countries: ['AE', 'OM'], manualRate: '0.05', locales: ['ar', 'en'] })
+  await write('markets.update: primary prices', 'markets.update', { id: fid('iMP'), currency: 'USD' })
+  await write('markets.update: primary name', 'markets.update', { id: fid('iMP'), name: 'Bharat', locales: ['hi'] })
+  await write('markets.update: unknown', 'markets.update', { id: NOPE2, name: 'X' })
+  await write('markets.setEnabled', 'markets.setEnabled', { id: fid('iMG'), enabled: false })
+  await write('markets.setEnabled: primary off', 'markets.setEnabled', { id: fid('iMP'), enabled: false })
+  await write('markets.setEnabled: unknown', 'markets.setEnabled', { id: NOPE2, enabled: true })
+  // Shipping profiles.
+  await write('shipping.profiles.create', 'shipping.profiles.create', { name: ' Fragile ', productIds: [P2, P2, NOPE2], variantIds: [] })
+  await write('shipping.profiles.create: no name', 'shipping.profiles.create', { name: ' ' }, 'fallback')
+  await write('shipping.profiles.update', 'shipping.profiles.update', { id: fid('iPC'), data: { name: 'Heavy 2', productIds: [P1, P2] } })
+  await write('shipping.profiles.update: General', 'shipping.profiles.update', { id: fid('iPG'), data: { name: 'Main', productIds: [P1] } })
+  await write('shipping.profiles.update: unknown', 'shipping.profiles.update', { id: NOPE2, data: { name: 'X' } })
+  await write('shipping.profiles.moveToGeneral', 'shipping.profiles.moveToGeneral', { productIds: [P1, NOPE2] })
+  // Loyalty earn rules and campaigns.
+  await write('loyalty.rules.save: new', 'loyalty.rules.save', { rule: { type: 'order_spend', points: 5, settings: { excludeProductTags: [' sale '] } } })
+  await write('loyalty.rules.save: taken', 'loyalty.rules.save', { rule: { type: 'order_spend', points: 1 } })
+  await write('loyalty.rules.save: social', 'loyalty.rules.save', { rule: { type: 'social', key: 'instagram', title: ' Follow us ', points: 50, settings: { url: 'https://instagram.com/parity' } } })
+  await write('loyalty.rules.save: update', 'loyalty.rules.save', { id: fid('iR1'), rule: { type: 'birthday', points: 100, enabled: false } })
+  await write('loyalty.rules.save: unknown', 'loyalty.rules.save', { id: NOPE2, rule: { type: 'signup', points: 1 } })
+  await write('loyalty.rules.save: clash', 'loyalty.rules.save', { id: fid('iR1'), rule: { type: 'order_spend', points: 1 } }, 'fallback')
+  await write('loyalty.rules.save: bad link', 'loyalty.rules.save', { rule: { type: 'social', key: 'x', points: 5, settings: { url: 'nope' } } }, 'fallback')
+  await write('loyalty.rules.save: too many points', 'loyalty.rules.save', { rule: { type: 'order_spend', points: 200 } }, 'fallback')
+  await write('loyalty.campaigns.save: new', 'loyalty.campaigns.save', { campaign: { name: ' Diwali ', startsAt: '2026-11-01T00:00:00.000Z', endsAt: '2026-11-05T00:00:00+05:30', bonusType: 'multiplier', multiplierBp: 20000, tierIds: [] } })
+  await write('loyalty.campaigns.save: update', 'loyalty.campaigns.save', { id: fid('iC1'), campaign: { name: 'Spring 2', startsAt: '2026-03-01T10:00:00Z', endsAt: '2026-03-31T10:00:00Z', bonusType: 'fixed', bonusPoints: 25, active: false } })
+  await write('loyalty.campaigns.save: unknown', 'loyalty.campaigns.save', { id: NOPE2, campaign: { name: 'X', startsAt: '2026-03-01T10:00:00Z', endsAt: '2026-03-31T10:00:00Z', bonusType: 'fixed' } })
+  await write('loyalty.campaigns.save: ends first', 'loyalty.campaigns.save', { campaign: { name: 'X', startsAt: '2026-03-31T10:00:00Z', endsAt: '2026-03-01T10:00:00Z', bonusType: 'fixed' } }, 'fallback')
+  await write('loyalty.campaigns.save: date only', 'loyalty.campaigns.save', { campaign: { name: 'X', startsAt: '2026-03-01', endsAt: '2026-03-31', bonusType: 'fixed' } }, 'fallback')
+  // Delivery options.
+  await write('deliveryOptions.saveOption: new', 'deliveryOptions.saveOption', { id: null, option: { name: ' Same day ', speed: 'express', strategy: 'fastest' } })
+  await write('deliveryOptions.saveOption: update', 'deliveryOptions.saveOption', { id: fid('iO1'), option: { name: 'Standard+', speed: 'standard', strategy: 'cheapest' } })
+  await write('deliveryOptions.saveOption: unknown', 'deliveryOptions.saveOption', { id: NOPE2, option: { name: 'X', speed: 'standard', strategy: 'cheapest' } })
+  await write('deliveryOptions.saveRule: new', 'deliveryOptions.saveRule', { id: null, rule: { name: 'Mice', target: { kind: 'tags', values: [' mouse '] }, routes: [{ carrier: 'delhivery', channel: 'air' }] } })
+  await write('deliveryOptions.saveRule: update', 'deliveryOptions.saveRule', { id: fid('iRR1'), rule: { name: 'All 2', target: { kind: 'all', values: [] }, routes: [{ carrier: 'bluedart' }], price: { mode: 'fixed', fixedPaise: 9900 } } })
+  await write('deliveryOptions.saveRule: unknown', 'deliveryOptions.saveRule', { id: NOPE2, rule: { name: 'X', target: { kind: 'all', values: [] }, routes: [{ carrier: 'x' }] } })
+  await write('deliveryOptions.saveRule: nothing picked', 'deliveryOptions.saveRule', { id: null, rule: { name: 'X', target: { kind: 'tags', values: [] }, routes: [{ carrier: 'x' }] } }, 'fallback')
+  await write('deliveryOptions.saveRule: fixed without price', 'deliveryOptions.saveRule', { id: null, rule: { name: 'X', target: { kind: 'all', values: [] }, routes: [{ carrier: 'x' }], price: { mode: 'fixed' } } }, 'fallback')
+  await write('deliveryOptions.reorderOptions', 'deliveryOptions.reorderOptions', { ids: [fid('iO2'), fid('iO1'), NOPE2, fid('iO2')] })
+  await write('deliveryOptions.reorderRules', 'deliveryOptions.reorderRules', { ids: [fid('iRR1')] })
+  await write('deliveryOptions.saveRouteSetting', 'deliveryOptions.saveRouteSetting', { key: 'delhivery:surface', insures: true, insurancePercent: 2.5, insuranceMinPaise: 5000, enabled: true })
+  await write('deliveryOptions.saveRouteSetting: again', 'deliveryOptions.saveRouteSetting', { key: 'delhivery:surface', insurancePercent: 3, enabled: false, showName: true })
+  await write('deliveryOptions.saveProtect', 'deliveryOptions.saveProtect', { ratesBps: { apparel: 150 }, typeOverrides: [{ productType: ' Shoes ', category: 'footwear' }] })
+  await write('deliveryOptions.saveProtect: bad category', 'deliveryOptions.saveProtect', { typeOverrides: [{ productType: 'X', category: 'nope' }] }, 'fallback')
+  await write('deliveryOptions.saveOptions', 'deliveryOptions.saveOptions', { layout: 'list', options: [{ id: fid('iO1'), option: { name: 'Standard 3', speed: 'standard', strategy: 'cheapest' } }, { id: null, option: { name: 'Night', speed: 'standard', strategy: 'cheapest' } }] })
+  await write('deliveryOptions.saveOptions: unknown', 'deliveryOptions.saveOptions', { options: [{ id: NOPE2, option: { name: 'X', speed: 'standard', strategy: 'cheapest' } }] })
+  // Taxes & GST: start with saved invoice settings and no default GST number.
+  const CHI = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+  const gstI = (p14: string) => {
+    let s = 0
+    for (let i = 0; i < 14; i++) {
+      const p = CHI.indexOf(p14[i] as string) * (i % 2 === 0 ? 1 : 2)
+      s += Math.floor(p / 36) + (p % 36)
+    }
+    return p14 + CHI[(36 - (s % 36)) % 36]
+  }
+  const G_TN = gstI('33AAPFU0939F1Z')
+  const G_UP = gstI('09AAPFU0939F1Z')
+  await both(async (sql) => {
+    await sql`insert into invoice_settings (id, store_id, settings) values (${fid('iIS')}, ${storeId}, '{}'::jsonb) on conflict (store_id) do nothing`
+    await sql`update gst_registration set is_default = false where store_id = ${storeId}`
+    await sql`update store set gstin = null where id = ${storeId}`
+  })
+  await fresh()
+  const taxes = (over: Record<string, unknown>, numbering: Record<string, unknown> = {}) => ({
+    gstin: '', legalName: ' Parity Traders ', address: { line1: ' 1 Main Rd ', city: 'Chennai', pincode: '600001' }, gstRatePercent: 12, defaultHsn: '8471',
+    pricesIncludeGst: false, composition: false, ...over, numbering: { prefix: 'inv/{FY}/', resetEachYear: true, nextNumber: 5, ...numbering },
+  })
+  await write('taxes.save: no GSTIN', 'taxes.save', taxes({}))
+  await write('taxes.save: number going back', 'taxes.save', taxes({}, { nextNumber: 2 }))
+  await write('taxes.save: number too long', 'taxes.save', taxes({}, { prefix: 'ABCDEFGHIJKL/{FY}/' }), 'fallback')
+  await write('taxes.save: number too big', 'taxes.save', taxes({}, { prefix: '', nextNumber: 100000000 }))
+  await write('taxes.save: blank {GST}', 'taxes.save', taxes({ composition: true }, { prefix: '{GST}-INV/', resetEachYear: false, nextNumber: 7 }))
+  await write('taxes.save: adopt GSTIN', 'taxes.save', taxes({ gstin: ` ${G_TN.toLowerCase()} ` }, { prefix: '{GST}/{FY}/', nextNumber: 9 }))
+  await write('taxes.save: same GSTIN', 'taxes.save', taxes({ gstin: G_TN, gstRatePercent: 18 }, { nextNumber: 9 }))
+  await write('taxes.save: managed elsewhere', 'taxes.save', taxes({ gstin: G_UP }))
+  await write('taxes.save: bad PIN', 'taxes.save', taxes({ address: { pincode: '12345' } }), 'fallback')
+  await write('taxes.save: bad prefix', 'taxes.save', taxes({}, { prefix: 'INV{X}' }), 'fallback')
+  await write('taxes.save: GSTIN typo', 'taxes.save', taxes({ gstin: '33AAPFU0939F1ZZ' }), 'fallback')
+  await write('taxes.save: rate as text', 'taxes.save', taxes({ gstRatePercent: '18' }), 'fallback')
 }
 
 // A last fingerprint of every table on both copies (anything the per-case diff could miss).

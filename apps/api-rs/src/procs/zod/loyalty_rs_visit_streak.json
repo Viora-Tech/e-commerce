@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["days",{"t":"def","inner":{"t":"num","int":"safeint","gt":2,"gtIncl":true,"lt":365,"ltIncl":true},"val":7}]]}

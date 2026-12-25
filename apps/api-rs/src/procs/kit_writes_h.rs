@@ -26,7 +26,7 @@ fn gst_error(code: &str, msg: &str) -> Out {
 }
 
 /// A value as JSON the way TS would hand it on (dates as ISO text).
-fn as_json(v: &V) -> Value {
+pub(super) fn as_json(v: &V) -> Value {
     encode(v, &mut Vec::new(), &mut Vec::new())
 }
 
@@ -196,6 +196,46 @@ fn reg_fields(input: &Value) -> RegFields {
 /// `businessGst.addRegistration`.
 pub async fn bgst_add_registration(ctx: &Ctx<'_>, i: In) -> R<V> {
     let input = parse_in(zprog!("in_bgst_add_registration"), &i)?;
+    let out = add_registration(ctx, &input).await?;
+    record_change(ctx, "businessGst.addRegistration", &i, &out).await;
+    Ok(out)
+}
+
+/// `defaultRegistrationGstin`.
+pub(super) async fn default_registration_gstin(ctx: &Ctx<'_>) -> R<Option<String>> {
+    Ok(query_opt_c(ctx, r#"select "gstin" from "gst_registration" where "gst_registration"."is_default" = true limit 1"#, &[]).await?.map(|r| r.get(0)))
+}
+
+/// `adoptStoreGstin`: pages that wrote `store.gstin` before registrations existed (Taxes &
+/// GST). Without a default registration a GSTIN saved there becomes the first one; with one,
+/// the same GSTIN passes and a different one is refused (`MANAGED_ELSEWHERE`, BAD_REQUEST).
+pub(super) async fn adopt_store_gstin(ctx: &Ctx<'_>, gstin: &str, legal_name: &str) -> R<()> {
+    let value = gstin.trim().to_uppercase();
+    if let Some(current) = default_registration_gstin(ctx).await? {
+        if current == value {
+            return Ok(());
+        }
+        return Err(Out::Err(RpcError::new("BAD_REQUEST", 400, "Your GST numbers are managed in Settings › Taxes & GST › GST numbers. Change them there.")));
+    }
+    if value.is_empty() {
+        return Ok(());
+    }
+    let raw = json!({ "gstin": value, "legalName": legal_name, "makeDefault": true });
+    // RegistrationInputSchema.safeParse: a refusal is INVALID_GSTIN with Zod's message; hand back.
+    let Some(input) = safe_parse(zprog!("in_bgst_add_registration"), &raw).map_err(back)? else {
+        return Err(back("adoptStoreGstin: registration input refused (TS answers)"));
+    };
+    // The taxes router answers every GstRegistrationError as BAD_REQUEST with its message only.
+    match add_registration(ctx, &input).await {
+        Ok(_) => Ok(()),
+        Err(Out::Err(e)) => Err(Out::Err(RpcError::new("BAD_REQUEST", 400, e.message))),
+        Err(other) => Err(other),
+    }
+}
+
+/// `addRegistration` on parsed input; shared by `businessGst.addRegistration` and `taxes.save`.
+pub(super) async fn add_registration(ctx: &Ctx<'_>, input: &Value) -> R<V> {
+    let input = input.clone();
     // RequiredGstinSchema (stripped from the program): filled in and a valid GSTIN, else Zod's.
     let raw_gstin = s_at(&input, "gstin").unwrap_or_default();
     if raw_gstin.is_empty() || !raw_gstin.is_ascii() {
@@ -252,9 +292,7 @@ pub async fn bgst_add_registration(ctx: &Ctx<'_>, i: In) -> R<V> {
     };
     let has_default = query_opt_c(ctx, r#"select "id" from "gst_registration" where "gst_registration"."is_default" = true limit 1"#, &[]).await?.is_some();
     let make_default = input.get("makeDefault").and_then(Value::as_bool) == Some(true);
-    let out = if make_default || !has_default { set_default_registration(ctx, id).await? } else { present_registration(ctx, id).await? };
-    record_change(ctx, "businessGst.addRegistration", &i, &out).await;
-    Ok(out)
+    if make_default || !has_default { set_default_registration(ctx, id).await } else { present_registration(ctx, id).await }
 }
 
 /// `businessGst.updateRegistration`: everything but the GSTIN.
@@ -595,7 +633,7 @@ async fn sync_rates(ctx: &Ctx<'_>, zone: Uuid, rates: &[Value]) -> R<()> {
 }
 
 /// `ensureGeneralProfile`: the General profile, made (and given every zone without one) first.
-async fn general_profile(ctx: &Ctx<'_>) -> R<Uuid> {
+pub(super) async fn general_profile(ctx: &Ctx<'_>) -> R<Uuid> {
     if let Some(r) = query_opt_c(ctx, r#"select "id" from "shipping_profile" where "shipping_profile"."is_default" = true limit 1"#, &[]).await? {
         return Ok(r.get(0));
     }

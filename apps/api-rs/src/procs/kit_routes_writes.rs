@@ -2,10 +2,10 @@
 //! types, theme odds and ends, email settings, menus, preferences, redirects CSV; group C: entry and extra field values,
 //! collections, locations, stock edits, products bulk; group D: transfers and purchase orders;
 //! group E: the product writer; group F: customers; group G: discounts and
-//! order edits; group H: settings), chained after
+//! order edits; groups H and I: settings), chained after
 //! kit_routes_b. Each guard copies the TS procedure's `can(...)`; `write: true` turns on the
 //! approval check (a role that ticks "Needs approval" hands the call back so TS queues it).
-use super::{kit_writes_a as w, kit_writes_b as b, kit_writes_c as c, kit_writes_d as d, kit_writes_e as e, kit_writes_f as f, kit_writes_g as g, kit_writes_h as h, mo_values as mv, In, Spec, R};
+use super::{kit_writes_a as w, kit_writes_b as b, kit_writes_c as c, kit_writes_d as d, kit_writes_e as e, kit_writes_f as f, kit_writes_g as g, kit_writes_h as h, kit_writes_i as iw, mo_values as mv, In, Spec, R};
 use crate::rpc::V;
 use crate::Ctx;
 
@@ -122,6 +122,23 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("affiliates.saveNote", write("marketing.write")),
     ("affiliates.clearReview", write("marketing.write")),
     ("affiliates.setRate", write("marketing.write")),
+    ("checkoutSettings.save", write("settings.manage")),
+    ("markets.create", write("settings.manage")),
+    ("markets.update", write("settings.manage")),
+    ("markets.setEnabled", write("settings.manage")),
+    ("shipping.profiles.create", write("settings.manage")),
+    ("shipping.profiles.update", write("settings.manage")),
+    ("shipping.profiles.moveToGeneral", write("settings.manage")),
+    ("loyalty.rules.save", write("settings.manage")),
+    ("loyalty.campaigns.save", write("settings.manage")),
+    ("deliveryOptions.saveOption", write("settings.manage")),
+    ("deliveryOptions.saveRule", write("settings.manage")),
+    ("deliveryOptions.reorderOptions", write("settings.manage")),
+    ("deliveryOptions.reorderRules", write("settings.manage")),
+    ("deliveryOptions.saveRouteSetting", write("settings.manage")),
+    ("deliveryOptions.saveProtect", write("settings.manage")),
+    ("deliveryOptions.saveOptions", write("settings.manage")),
+    ("taxes.save", write("settings.manage")),
     ("metaobjects.createDefinition", write("content.manage_types")),
     ("metaobjects.fromPreset", write("content.manage_types")),
     ("metaobjects.updateDefinition", write("content.manage_types")),
@@ -246,6 +263,23 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "affiliates.saveNote" => h::aff_save_note(ctx, i).await,
         "affiliates.clearReview" => h::aff_clear_review(ctx, i).await,
         "affiliates.setRate" => h::aff_set_rate(ctx, i).await,
+        "checkoutSettings.save" => iw::checkout_settings_save(ctx, i).await,
+        "markets.create" => iw::markets_create(ctx, i).await,
+        "markets.update" => iw::markets_update(ctx, i).await,
+        "markets.setEnabled" => iw::markets_set_enabled(ctx, i).await,
+        "shipping.profiles.create" => iw::profiles_create(ctx, i).await,
+        "shipping.profiles.update" => iw::profiles_update(ctx, i).await,
+        "shipping.profiles.moveToGeneral" => iw::profiles_move_general(ctx, i).await,
+        "loyalty.rules.save" => iw::loyalty_rule_save(ctx, i).await,
+        "loyalty.campaigns.save" => iw::loyalty_campaign_save(ctx, i).await,
+        "deliveryOptions.saveOption" => iw::dopt_save_option(ctx, i).await,
+        "deliveryOptions.saveRule" => iw::dopt_save_rule(ctx, i).await,
+        "deliveryOptions.reorderOptions" => iw::dopt_reorder(ctx, i).await,
+        "deliveryOptions.reorderRules" => iw::dopt_reorder_rules(ctx, i).await,
+        "deliveryOptions.saveRouteSetting" => iw::dopt_route_setting(ctx, i).await,
+        "deliveryOptions.saveProtect" => iw::dopt_protect(ctx, i).await,
+        "deliveryOptions.saveOptions" => iw::dopt_save_options(ctx, i).await,
+        "taxes.save" => iw::taxes_save(ctx, i).await,
         "metaobjects.createDefinition" => b::mo_create_definition(ctx, i).await,
         "metaobjects.fromPreset" => b::mo_from_preset(ctx, i).await,
         "metaobjects.updateDefinition" => b::mo_update_definition(ctx, i).await,

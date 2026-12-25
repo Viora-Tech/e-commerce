@@ -402,6 +402,41 @@ Sweep `tools/parity_writes.ts`: the section `settings6` and phone cases in `cust
 phones are compared decrypted, and saved packages' random ids are masked. Full sweep 516/516,
 answers 418/418, DB diff 516/516.
 
+## Writes, group I: settings (25 Dec)
+
+`src/procs/kit_writes_i.rs`; guards in `kit_routes_writes.rs` (all `settings.manage`). Shared
+hunks in `kit_writes_h.rs`: `add_registration` (the body of `businessGst.addRegistration`),
+`default_registration_gstin`, `adopt_store_gstin` (TS `adoptStoreGstin`); `as_json` and
+`general_profile` are `pub(super)`. New constants `consts/markets_consts.json`.
+
+Ported (17 new paths), none of them reads a payment key, a secret, staff or a domain, or calls
+anyone:
+- `checkoutSettings.save` (`preferences.checkout`; COD fee absent, null or set).
+- `markets.create`, `markets.update`, `markets.setEnabled`.
+- `shipping.profiles.create`, `update`, `moveToGeneral`.
+- `loyalty.rules.save`, `loyalty.campaigns.save`.
+- `deliveryOptions.saveOption`, `saveRule`, `reorderOptions`, `reorderRules`,
+  `saveRouteSetting`, `saveProtect`, `saveOptions`.
+- `taxes.save`: GSTIN adoption, store columns and `core.tax`, the GST invoices app's seller
+  block, default HSN and domestic series, then the series' next number (financial year,
+  `formatSeriesNumber` with `{FY}`/`{GST}`, the 16-character check, the floor of the yearly and
+  never-resetting counters, the `invoice_sequence` upsert with `greatest`).
+
+Hand-backs kept on purpose: `customerAccounts.save` (sign-in availability needs decrypted app
+credentials), markets with an own domain, a changed domain, an abroad courier installed, an
+unknown currency or language, a zero manual rate, non-ASCII names; a loyalty rule update that
+clashes, a campaign ending before it starts, dates without a time; `taxes.save` without a saved
+`invoice_settings` row, a refused GSTIN, numbers sent as text (`z.coerce` is not in zparse),
+`InvoiceSettingsSchema` refusals (series too long); and every Zod refusal TS words itself.
+
+Zod programs: `in_taxes_save` keeps the GSTIN as plain trimmed upper-case text (Rust checks it);
+`in_dopt_save_rule` and `in_loyalty_rule_save` lost their top-level refines (Rust checks them);
+`in_loyalty_campaign_save` takes the dates as any (Rust checks the ISO shape).
+
+Sweep `tools/parity_writes.ts`: the section `settings7` (fixture keys start with `i`; it clears
+earlier shipping profiles and default GST numbers first). Full sweep 585/585, answers 468/468,
+DB diff 585/585.
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up
