@@ -207,9 +207,8 @@ Rust cannot copy that and stay a read, so each one stays on TS until its issue i
 
 - `analytics.checkoutDropOff`: #1912.
 - `shipments.productRecharges`: #1914.
-- `metaobjects.variantMetafields` (the product page's variant extra fields, one call per
-  product): issue to file. The Rust port was written and matched every answer, but each call
-  through TS added a `store_activity` row ("Metaobjects: variant metafields").
+- `metaobjects.variantMetafields`: #1918, fixed on dev (3768d1930). Once that fix reaches
+  rust-move, re-add the Rust port (it matched every answer; kept out of `kit_routes.rs` until then).
 
 ## Next, in order
 
