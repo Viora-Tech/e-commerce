@@ -189,6 +189,23 @@ function signedLinks(body: unknown): unknown {
 type Result = { name: string; ok: boolean; note: string }
 const results: Result[] = []
 
+/**
+ * Values a read takes from its own clock (`new Date()`): the same on both sides only to the
+ * millisecond, so the sweep masks them when both are within a minute of now.
+ */
+const nowish = (v: unknown) => typeof v === 'string' && Math.abs(Date.parse(v) - Date.now()) < 60_000
+const sweepClock = new Map<string, (j: unknown) => unknown>([
+  ['seo.health', (j) => (j && typeof j === 'object' && nowish((j as { checkedAt?: unknown }).checkedAt) ? { ...j, checkedAt: '<now>' } : j)],
+  [
+    'gstInvoices.queue.list',
+    (j) => {
+      const rows = (j as { rows?: { defaultDate?: unknown }[] } | null)?.rows
+      return Array.isArray(rows) ? { ...(j as object), rows: rows.map((r) => (nowish(r.defaultDate) ? { ...r, defaultDate: '<now>' } : r)) } : j
+    },
+  ],
+])
+const unclock = (path: string, j: unknown) => sweepClock.get(path)?.(j) ?? j
+
 async function compare(name: string, path: string, input: unknown, who: Who, norm: (json: unknown) => unknown = (j) => j) {
   const [t, r] = await Promise.all([tsCall(path, input, who), rsCall(path, input, who)])
   if ('fallback' in r) {
@@ -3286,6 +3303,46 @@ extraSections.sweep = async (who, storeId, people) => {
       const thl = await owner`select id from theme order by id limit 2`
       seeded.set('themes.lastSaved:id', thl.map((x) => x.id as string))
       sweepMore.set('notifications.design', [['order placed', { id: 'order_placed' }], ['shipped', { id: 'shipment_shipped' }], ['team', { id: 'staff_invite' }], ['unknown', { id: 'nope' }]])
+      // Bulk round 26 Dec (2): Queue drafts (copies of one issued invoice on orders with none),
+      // workflows with a live definition, a draft and a broken live one, and the SEO lists.
+      const [tmpl] = await owner`select * from invoice where kind = 'tax_invoice' and snapshot is not null order by id limit 1`
+      const qords = await owner`select id from "order" o where status not in ('cancelled', 'draft') and not exists (select 1 from invoice i where i.order_id = o.id) order by id limit 3`
+      if (tmpl && qords.length) {
+        const drafts = qords.map((o, n) => ({
+          ...tmpl,
+          id: crypto.randomUUID(),
+          order_id: o.id,
+          status: 'draft',
+          number: null,
+          seq: null,
+          fy_start_year: null,
+          invoice_date: null,
+          printed_at: null,
+          reported_period: null,
+          buyer_gstin: n === 1 ? '27AAPFU0939F1ZV' : null,
+          eligible_at: new Date(Date.UTC(2026, 11, 20 + n, 6)),
+          dispatched_at: n === 2 ? null : new Date(Date.UTC(2026, 11, 21, 6)),
+          created_at: new Date(Date.UTC(2026, 11, 20, 6, n)),
+        }))
+        const qd = await owner`insert into invoice ${owner(drafts)} returning id`
+        cleanup.push(() => owner`delete from invoice where id in ${owner(qd.map((x) => x.id))}`)
+        sweepMore.set('gstInvoices.queue.list', [
+          ['number desc', { sort: { by: 'number', desc: true } }], ['taxable', { sort: { by: 'taxable', desc: false } }], ['gst desc', { sort: { by: 'gst', desc: true } }],
+          ['ready', { view: 'ready' }], ['fix', { view: 'fix' }], ['cod', { payment: 'cod' }], ['prepaid', { payment: 'prepaid' }], ['q', { q: 'a' }], ['q number', { q: '#1' }],
+          ['no gst', { gstRegistrationId: null }], ['dates', { from: '2026-12-20', to: '2026-12-22' }], ['page 2', { page: 2, perPage: 1 }],
+        ])
+      }
+      const emptyDef = { schemaVersion: 1, trigger: { type: 'order.created', config: {} }, start: null, nodes: {}, settings: {} }
+      const waitDef = { ...emptyDef, start: 'w1', nodes: { w1: { kind: 'wait', id: 'w1', minutes: 60, next: null } } }
+      const loopDef = { ...emptyDef, start: 'w1', nodes: { w1: { kind: 'wait', id: 'w1', minutes: 60, next: 'w1' } } }
+      const wfs = await owner`insert into automation_workflow (id, store_id, name, trigger_type, draft_definition) values (gen_random_uuid(), ${storeId}, 'Parity live', 'order.created', ${owner.json(waitDef)}), (gen_random_uuid(), ${storeId}, 'Parity broken', 'order.paid', null) returning id`
+      cleanup.push(() => owner`delete from automation_workflow where id in ${owner(wfs.map((x) => x.id))}`)
+      const vers = await owner`insert into automation_version (id, store_id, workflow_id, number, definition) values (gen_random_uuid(), ${storeId}, ${wfs[0]?.id}, 1, ${owner.json(emptyDef)}), (gen_random_uuid(), ${storeId}, ${wfs[0]?.id}, 2, ${owner.json(waitDef)}), (gen_random_uuid(), ${storeId}, ${wfs[1]?.id}, 1, ${owner.json(loopDef)}) returning id`
+      cleanup.push(() => owner`delete from automation_version where id in ${owner(vers.map((x) => x.id))}`)
+      await owner`update automation_workflow set published_version_id = ${vers[1]?.id} where id = ${wfs[0]?.id}`
+      await owner`update automation_workflow set published_version_id = ${vers[2]?.id} where id = ${wfs[1]?.id}`
+      cleanup.push(() => owner`update automation_workflow set published_version_id = null where id in ${owner(wfs.map((x) => x.id))}`)
+      seeded.set('automations.get:id', wfs.map((x) => x.id as string))
       const tfvs = await owner`select id, theme_id, path from theme_file_version order by id limit 2`
       if (tfvs[0]) {
         const t = tfvs[0]
@@ -3438,7 +3495,7 @@ extraSections.sweep = async (who, storeId, people) => {
       }
       const tb = signedLinks(t.body) as { json?: unknown; meta?: unknown }
       const rb = signedLinks(r.body) as { json?: unknown; meta?: unknown }
-      const d = firstDiff(canon(tb.json), canon(rb.json))
+      const d = firstDiff(canon(unclock(path, tb.json)), canon(unclock(path, rb.json)))
       const sameMeta = JSON.stringify(sortMeta(tb.meta)) === JSON.stringify(sortMeta(rb.meta))
       const ok = t.status === r.status && !d && sameMeta && t.status < 500
       results.push({ name: `sweep ${path} ${label}`, ok, note: ok ? `${t.status}` : `status ts=${t.status} rs=${r.status}; ${d ?? ''}${sameMeta ? '' : ' meta differs'}` })
@@ -3448,7 +3505,7 @@ extraSections.sweep = async (who, storeId, people) => {
       const [t, r] = await Promise.all([tsCall(path, input, p), rsCall(path, input, p)])
       // A hand-back is always safe; with TS answering 200 it is counted as handed back, like above.
       if ('fallback' in r && t.status < 400) handed++
-      const ok = 'fallback' in r ? true : t.status === r.status && !firstDiff(canon((t.body as { json?: unknown }).json), canon((r.body as { json?: unknown }).json))
+      const ok = 'fallback' in r ? true : t.status === r.status && !firstDiff(canon(unclock(path, (t.body as { json?: unknown }).json)), canon(unclock(path, (r.body as { json?: unknown }).json)))
       results.push({ name: `sweep ${path} [${p.label}]${'fallback' in r && t.status < 400 ? ' (handed back)' : ''}`, ok, note: `ts ${t.status} rs ${'fallback' in r ? 'fallback' : r.status}` })
     }
   }

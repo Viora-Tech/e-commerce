@@ -52,6 +52,7 @@ mod kit_batch3;
 mod kit_batch_b;
 pub mod kit_routes_b;
 mod kit_batch4;
+mod kit_batch5;
 pub mod zparse;
 
 use crate::rpc::{Out, RpcError, V};

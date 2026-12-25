@@ -1,6 +1,6 @@
 //! The procedures ported with the kit (bulk rounds): their guards and dispatch, kept apart from
 //! the hand-written list in mod.rs. Each area's procedures sit together.
-use super::{content, kit_batch2 as b2, kit_batch3 as b3, kit_batch4 as b4, In, Out, Spec, R};
+use super::{content, kit_batch2 as b2, kit_batch3 as b3, kit_batch4 as b4, kit_batch5 as b5, In, Out, Spec, R};
 use crate::rpc::V;
 use crate::Ctx;
 
@@ -169,6 +169,10 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("notifications.design", read("settings.read")),
     ("reviews.get", read("products.read")),
     ("gstInvoices.settings.get", read("settings.read")),
+    ("seo.health", read("settings.read")),
+    ("seo.report", read("online_store.read")),
+    ("gstInvoices.queue.list", read("orders.read")),
+    ("automations.get", read("automations.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -324,6 +328,10 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "notifications.design" => b4::notifications_design(ctx, i).await,
         "reviews.get" => b4::reviews_get(ctx, i).await,
         "gstInvoices.settings.get" => b4::gst_settings(ctx, i).await,
+        "seo.health" => b5::seo_health(ctx, i).await,
+        "seo.report" => b5::seo_report(ctx, i).await,
+        "gstInvoices.queue.list" => b4::gst_queue(ctx, i).await,
+        "automations.get" => b5::automation_get(ctx, i).await,
         _ => return super::kit_routes_b::call(ctx, path, i).await,
     })
 }

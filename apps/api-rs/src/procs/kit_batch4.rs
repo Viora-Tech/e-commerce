@@ -1224,3 +1224,226 @@ pub async fn gst_settings(ctx: &Ctx<'_>, _i: In) -> R<V> {
     let media = V::obj().set("logo", url_of("logoMediaId")).set("signature", url_of("signatureMediaId")).build();
     Ok(V::obj().set("settings", V::J(settings.clone())).set("storeName", name).set("storeGstin", gstin).set("media", media).build())
 }
+
+/// `gstInvoices.queue.list` (`queuePage`: listQueue → queueStatus per draft → arrangeQueue).
+/// A store that never saved invoice settings hands back (defaults from the store row), as does
+/// a draft whose snapshot the schema refuses (TS fails) or two drafts in the same list place.
+pub async fn gst_queue(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    if matches!(i.raw().get("from"), Some(Value::Null)) || matches!(i.raw().get("to"), Some(Value::Null)) {
+        return Err(hand_back("null date: z.coerce.date() reads it as 1970"));
+    }
+    let from = coerce_date(&i, "from")?;
+    let to = coerce_date(&i, "to")?;
+    let q = i.opt_raw_str("q", 100)?;
+    let gst: Option<Option<String>> = match i.raw().get("gstRegistrationId") {
+        None => None,
+        Some(Value::Null) => Some(None),
+        Some(_) => Some(i.opt_uuid("gstRegistrationId")?),
+    };
+    let payment = i.opt_enum("payment", &["cod", "prepaid"])?;
+    let view = i.opt_enum("view", &["ready", "fix"])?;
+    let (by, desc) = match i.raw().get("sort") {
+        None => ("date".to_string(), false),
+        Some(Value::Object(o)) => {
+            let by = o.get("by").and_then(Value::as_str).filter(|b| ["date", "number", "taxable", "gst"].contains(b)).ok_or_else(|| bad_input("sort"))?;
+            let d = o.get("desc").and_then(Value::as_bool).ok_or_else(|| bad_input("sort"))?;
+            (by.to_string(), d)
+        }
+        Some(_) => return Err(bad_input("sort")),
+    };
+    let page = i.opt_int("page", 1, 1000)?.unwrap_or(1);
+    let per = i.opt_int("perPage", 1, 200)?.unwrap_or(25);
+    gst_required(ctx).await?;
+    let store = &ctx.scope.member.store_id;
+    let Some(srow) = query_opt_c(ctx, r#"select "settings" from "invoice_settings" where "store_id" = $1"#, &[store]).await? else {
+        return Err(hand_back("no saved invoice settings: defaults come from the store row"));
+    };
+    let raw: Value = srow.get::<_, Option<Value>>(0).filter(|v| !v.is_null()).unwrap_or(json!({}));
+    let prog = zprog!("invoice_settings");
+    let settings = match super::zparse::safe_parse(prog, &raw) {
+        Ok(Some(v)) => v,
+        Ok(None) => super::zparse::safe_parse(prog, &json!({})).map_err(hand_back)?.ok_or_else(|| hand_back("default settings"))?,
+        Err(why) => return Err(hand_back(why)),
+    };
+    let default_hsn = settings["defaultHsn"].as_str().unwrap_or("").to_string();
+    let digits = settings["hsnDigits"].as_u64().ok_or_else(|| hand_back("hsnDigits"))? as usize;
+    // queueConditions
+    let mut s = super::order_where::Sql::default();
+    let mut w = vec![
+        r#""invoice"."kind" = 'tax_invoice' and "invoice"."status" = 'draft' and not exists (select 1 from "order" where "order"."id" = "invoice"."order_id" and "order"."status" = 'cancelled') and not exists (select 1 from "invoice" as done where done.order_id = "invoice"."order_id" and done.kind = 'tax_invoice' and done.status = 'issued' and (done.fulfillment_order_id is null or "invoice"."fulfillment_order_id" is null or done.fulfillment_order_id = "invoice"."fulfillment_order_id"))"#.to_string(),
+    ];
+    match gst {
+        None => {}
+        Some(None) => w.push(r#""invoice"."gst_registration_id" is null"#.into()),
+        Some(Some(g)) => w.push(format!(r#""invoice"."gst_registration_id" = {}::text::uuid"#, s.p(g))),
+    }
+    if let Some(f) = from {
+        w.push(format!(r#""invoice"."eligible_at" >= ({}::text)::timestamptz"#, s.p(f)));
+    }
+    if let Some(t) = to {
+        w.push(format!(r#""invoice"."eligible_at" < ({}::text)::timestamptz"#, s.p(t)));
+    }
+    let text = q.as_deref().map(super::input::js_trim).unwrap_or("").to_string();
+    if !text.is_empty() {
+        let pattern = format!("%{}%", text.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"));
+        let num = regex::Regex::new(r"^#?[\t\n\x0B\x0C\r \u{a0}\u{feff}\u{2028}\u{2029}\u{1680}\u{2000}-\u{200a}\u{202f}\u{205f}\u{3000}]*([0-9]{1,9})$").expect("number").captures(&text).and_then(|c| c[1].parse::<i32>().ok());
+        let p = s.p(pattern);
+        let mut ors = vec![format!(r#""invoice"."buyer_name" ilike {p}"#), format!(r#""invoice"."snapshot"->'order'->>'name' ilike {p}"#)];
+        if let Some(n) = num {
+            ors.push(format!(r#"exists (select 1 from "order" where "order"."id" = "invoice"."order_id" and "order"."number" = {})"#, s.p(n)));
+        }
+        w.push(format!("({})", ors.join(" or ")));
+    }
+    match payment.as_deref() {
+        Some("cod") => w.push(r#"exists (select 1 from "order" where "order"."id" = "invoice"."order_id" and "order"."payment_method" = 'cod')"#.into()),
+        Some(_) => w.push(r#"exists (select 1 from "order" where "order"."id" = "invoice"."order_id" and coalesce("order"."payment_method", '') <> 'cod')"#.into()),
+        None => {}
+    }
+    let w = w.join(" and ");
+    let rows = query_c(
+        ctx,
+        &format!(
+            // rust-api-ok: every queued draft, as listQueue reads them (the page is cut after the status of each is known)
+            r#"select "invoice"."id"::text, "invoice"."order_id"::text, "invoice"."buyer_name", "invoice"."buyer_gstin", "invoice"."taxable_paise"::int8, ("invoice"."cgst_paise" + "invoice"."sgst_paise" + "invoice"."igst_paise")::int8, "invoice"."total_paise"::int8,
+                      "invoice"."eligible_at", "invoice"."dispatched_at", "invoice"."snapshot", floor(extract(epoch from "invoice"."eligible_at") * 1000)::int8,
+                      coalesce(date_trunc('day', "invoice"."eligible_at" at time zone 'Asia/Kolkata')::text, '') || '|' || coalesce((select "order"."number" from "order" where "order"."id" = "invoice"."order_id")::text, '') || '|' || coalesce("invoice"."eligible_at"::text, '') || '|' || coalesce("invoice"."created_at"::text, ''),
+                      coalesce("invoice"."dispatched_at", now())
+                 from "invoice" where {w}
+                 order by date_trunc('day', "invoice"."eligible_at" at time zone 'Asia/Kolkata'), (select "order"."number" from "order" where "order"."id" = "invoice"."order_id"), "invoice"."eligible_at" asc, "invoice"."created_at" asc"#
+        ),
+        &s.refs(),
+    )
+    .await?;
+    no_ties(rows.iter().map(|r| r.get::<_, String>(11)), "queued drafts in list order")?;
+    let order_ids: Vec<String> = rows.iter().map(|r| r.get::<_, String>(1)).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
+    // (orderId, orderLineId, hsn, productId) and order numbers
+    let lines = if order_ids.is_empty() {
+        vec![]
+    } else {
+        query_c(ctx, r#"select "order_line"."order_id"::text, "order_line"."id"::text, coalesce(nullif("order_line"."hs_code", ''), nullif("variant"."hs_code", ''), nullif("product"."hs_code", '')), "product"."id"::text from "order_line" left join "variant" on "variant"."id" = "order_line"."variant_id" left join "product" on "product"."id" = "variant"."product_id" where "order_line"."order_id"::text = any($1) and "order_line"."gift_card" = false"#, &[&order_ids]).await?
+    };
+    let numbers: std::collections::HashMap<String, i64> = if order_ids.is_empty() {
+        Default::default()
+    } else {
+        query_c(ctx, r#"select "id"::text, "number"::int8 from "order" where "id"::text = any($1)"#, &[&order_ids]).await?.iter().map(|r| (r.get(0), r.get(1))).collect()
+    };
+    let hsn_for = |raw: Option<&str>| -> String {
+        let digits_of = |x: &str| x.chars().filter(char::is_ascii_digit).collect::<String>();
+        let code = Some(digits_of(raw.unwrap_or(""))).filter(|c| !c.is_empty()).unwrap_or_else(|| digits_of(&default_hsn));
+        code.chars().take(digits).collect()
+    };
+    struct Q {
+        out: V,
+        status: &'static str,
+        key: i64,
+    }
+    let mut items: Vec<Q> = vec![];
+    for r in &rows {
+        let raw: Value = r.get::<_, Option<Value>>(9).unwrap_or(Value::Null);
+        let doc = match super::zparse::safe_parse(zprog!("document_snapshot"), &raw) {
+            Ok(Some(d)) => d,
+            Ok(None) => return Err(hand_back("draft snapshot the schema refuses (TS fails)")),
+            Err(why) => return Err(hand_back(why)),
+        };
+        let order_id: String = r.get(1);
+        let billed: Vec<&str> = doc["lines"].as_array().map(|ls| ls.iter().filter_map(|l| l["orderLineId"].as_str().filter(|x| !x.is_empty())).collect()).unwrap_or_default();
+        let own: Vec<&tokio_postgres::Row> = lines.iter().filter(|l| l.get::<_, String>(0) == order_id && (billed.is_empty() || billed.contains(&l.get::<_, String>(1).as_str()))).collect();
+        let buyer_gstin: Option<String> = r.get(3);
+        let exported = !doc["exportSupply"].is_null();
+        let total = doc.pointer("/totals/totalPaise").and_then(Value::as_f64).unwrap_or(0.0);
+        let buyer = &doc["buyer"];
+        let missing = if buyer["gstin"].as_str().is_some_and(|g| !g.is_empty()) || total < 5_000_000.0 {
+            false
+        } else {
+            let name = buyer["name"].as_str().unwrap_or("");
+            super::input::js_trim(name).is_empty() || name == "Customer" || buyer["address"].as_array().is_none_or(Vec::is_empty) || buyer["state"].is_null()
+        };
+        let no_hsn = own.iter().find(|l| hsn_for(l.get::<_, Option<String>>(2).as_deref()).is_empty());
+        let (status, fix) = if let Some(l) = no_hsn {
+            let fix = match l.get::<_, Option<String>>(3) {
+                Some(pid) => V::obj().set("kind", "product").set("productId", pid).build(),
+                None => V::obj().set("kind", "order").build(),
+            };
+            ("hsn_missing", fix)
+        } else if missing {
+            ("buyer_details", V::obj().set("kind", "order").build())
+        } else if exported {
+            ("ready_export", V::Null)
+        } else if buyer_gstin.as_deref().is_some_and(|g| !g.is_empty()) {
+            ("ready_b2b", V::Null)
+        } else {
+            ("ready", V::Null)
+        };
+        let number = numbers.get(&order_id).copied().unwrap_or(0);
+        let eligible_ms: Option<i64> = r.get(10);
+        let date_key = match eligible_ms {
+            None => number,
+            Some(ms) => ((ms + 330 * 60_000) as f64 / 86_400_000.0).floor() as i64 * 10_000_000 + number,
+        };
+        let taxable: i64 = r.get(4);
+        let gst_paise: i64 = r.get(5);
+        let key = match by.as_str() {
+            "number" => number,
+            "taxable" => taxable,
+            "gst" => gst_paise,
+            _ => date_key,
+        };
+        // buyerPlace
+        let party = if doc["shipTo"].is_null() { buyer } else { &doc["shipTo"] };
+        let last = party["address"].as_array().and_then(|a| a.last()).and_then(Value::as_str).unwrap_or("");
+        let six = regex::Regex::new(r"^[0-9]{6}$").expect("pin");
+        let parts: Vec<&str> = last.split(',').map(super::input::js_trim).filter(|p| !p.is_empty() && !six.is_match(p)).collect();
+        let place = if parts.is_empty() { party.pointer("/state/name").cloned().unwrap_or(json!("")) } else { json!(parts.join(", ")) };
+        let items_v: Vec<V> = doc["lines"].as_array().map(|ls| ls.iter().map(|l| V::obj().set("title", V::J(l["description"].clone())).set("quantity", V::J(l["quantity"].clone())).build()).collect()).unwrap_or_default();
+        let out = V::obj()
+            .set("id", super::cell(r, 0))
+            .set("orderId", super::cell(r, 1))
+            .set("orderName", V::J(doc.pointer("/order/name").cloned().unwrap_or(Value::Null)))
+            .set("orderNumber", number)
+            .set("placedAt", V::J(doc.pointer("/order/placedAt").cloned().unwrap_or(Value::Null)))
+            .set("buyerName", super::cell(r, 2))
+            .set("buyerPlace", V::J(place))
+            .set("items", V::A(items_v))
+            .set("buyerGstin", super::cell(r, 3))
+            .set("export", V::J(doc.pointer("/exportSupply/countryName").cloned().unwrap_or(Value::Null)))
+            .set("taxablePaise", taxable)
+            .set("gstPaise", gst_paise)
+            .set("totalPaise", super::cell(r, 6))
+            .set("eligibleAt", super::cell(r, 7))
+            .set("dispatchedAt", super::cell(r, 8))
+            .set("dateKey", date_key)
+            .set("defaultDate", super::cell(r, 12))
+            .set("status", status)
+            .set("fix", fix)
+            .build();
+        items.push(Q { out, status, key });
+    }
+    // arrangeQueue: stable sort by the key (sign), ties in list order.
+    let mut idx: Vec<usize> = (0..items.len()).collect();
+    idx.sort_by(|a, b| {
+        let c = items[*a].key.cmp(&items[*b].key);
+        let c = if desc { c.reverse() } else { c };
+        c.then(a.cmp(b))
+    });
+    let ready = |s: &str| s.starts_with("ready");
+    let all = idx.len() as i64;
+    let n_ready = idx.iter().filter(|k| ready(items[**k].status)).count() as i64;
+    let hsn_missing = idx.iter().filter(|k| items[**k].status == "hsn_missing").count() as i64;
+    let shown: Vec<usize> = idx
+        .into_iter()
+        .filter(|k| match view.as_deref() {
+            Some("ready") => ready(items[*k].status),
+            Some(_) => !ready(items[*k].status),
+            None => true,
+        })
+        .collect();
+    let start = ((page.max(1) - 1) * per) as usize;
+    let total = shown.len() as i64;
+    let page_rows: Vec<V> = shown.into_iter().skip(start).take(per as usize).map(|k| items[k].out.clone()).collect();
+    Ok(V::obj()
+        .set("total", total)
+        .set("counts", V::obj().set("all", all).set("ready", n_ready).set("fix", all - n_ready).set("hsnMissing", hsn_missing).build())
+        .set("rows", V::A(page_rows))
+        .build())
+}

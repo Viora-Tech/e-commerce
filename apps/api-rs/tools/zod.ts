@@ -224,6 +224,7 @@ const dig = (d: Def | undefined, ...path: string[]): Def | undefined =>
   path.reduce<Def | undefined>((at, k) => (k === '>' ? at?.innerType?._zod.def : at?.shape?.[k]?._zod.def), d)
 const SUPER_REFINES: { hook: string; file: string; hash: string; exports: string[]; find: (root: Def) => Check | undefined }[] = [
   { hook: 'invoice_settings', file: 'invoices/src/settings.ts', hash: 'deb90adb34e8', exports: ['InvoiceSettingsSchema'], find: (r) => r.checks?.at(-1) },
+  { hook: 'workflow_definition', file: 'core/src/automations/definition.ts', hash: 'e53c2a2f9865', exports: ['WorkflowDefinitionSchema'], find: (r) => r.checks?.at(-1) },
   { hook: 'gstin', file: 'invoices/src/settings.ts', hash: '2d9e1dfb1281', exports: ['InvoiceSettingsSchema'], find: (r) => dig(r, 'seller', '>', 'gstin')?.checks?.[0] },
 ]
 function superRefineHashes(file: string): string[] {
@@ -331,6 +332,8 @@ function num(def: Record<string, unknown>): Node {
   return out
 }
 
+const lazyNames = new Map<unknown, string>()
+const lazyDefs: Record<string, Node> = {}
 function walk(x: { _zod: { def: Record<string, unknown> } }): Node {
   const def = x._zod.def
   const checks = def.checks as unknown[] | undefined
@@ -406,6 +409,16 @@ function walk(x: { _zod: { def: Record<string, unknown> } }): Node {
       if (inDef.type === 'transform') return { t: 'seq', in: preprocess(String(inDef.transform)), out: walk(def.out as never) }
       return { t: 'seq', in: walk(def.in as never), out: walk(def.out as never) }
     }
+    case 'lazy': {
+      // A recursive schema: walked once into `defs`, every use a `ref` to it.
+      let name = lazyNames.get(x)
+      if (!name) {
+        name = `lazy${lazyNames.size}`
+        lazyNames.set(x, name)
+        lazyDefs[name] = walk((def.getter as () => never)())
+      }
+      return { t: 'ref', name }
+    }
     case 'union': {
       const opts = (def.options as never[]).map(walk)
       return { t: 'union', opts }
@@ -433,7 +446,8 @@ async function preload(x: unknown): Promise<void> {
   for (const v of Object.values(def ?? (x as Record<string, unknown>))) await preload(v)
 }
 await preload(schema)
-const program = walk(schema)
+const walked = walk(schema)
+const program: Node = Object.keys(lazyDefs).length ? { t: 'defs', defs: lazyDefs, root: walked } : walked
 const dir = join(import.meta.dir, '../src/procs/zod')
 mkdirSync(dir, { recursive: true })
 writeFileSync(join(dir, `${outName}.json`), `${JSON.stringify(program)}\n`)

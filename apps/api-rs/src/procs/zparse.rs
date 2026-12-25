@@ -280,6 +280,21 @@ pub fn parse(node: &Value, input: Option<&Value>) -> Z {
                 _ => Err(ZErr::Unsupported(tx.get("why").and_then(Value::as_str).unwrap_or("transform").to_string())),
             }
         }
+        // A schema with recursive parts (`z.lazy`): its `defs` are what each `ref` names.
+        "defs" => {
+            DEFS.with(|d| d.borrow_mut().push(node["defs"].clone()));
+            let out = parse(&node["root"], input);
+            DEFS.with(|d| d.borrow_mut().pop());
+            out
+        }
+        "ref" => {
+            let name = node["name"].as_str().unwrap_or("");
+            let target = DEFS.with(|d| d.borrow().last().and_then(|defs| defs.get(name).cloned()));
+            match target {
+                Some(t) => parse(&t, input),
+                None => Err(ZErr::Unsupported(format!("ref {name} outside its defs"))),
+            }
+        }
         // A hand-copied `.superRefine` / named-function `.refine` (tools/zod.ts SUPER_REFINES).
         "check" => match parse(&node["inner"], input)? {
             Some(out) => {
@@ -356,6 +371,121 @@ pub fn parse(node: &Value, input: Option<&Value>) -> Z {
 }
 
 /// JS truthiness of a JSON value.
+thread_local! {
+    /// The `defs` of the program being parsed (parse is synchronous, so per thread is per call).
+    static DEFS: std::cell::RefCell<Vec<Value>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// `definitionIssues(def).length === 0` (core/src/automations/definition.ts).
+fn workflow_ok(def: &serde_json::Map<String, Value>) -> Result<bool, ZErr> {
+    let nodes = def.get("nodes").and_then(Value::as_object).ok_or_else(|| ZErr::Unsupported("nodes".into()))?;
+    if nodes.len() > 50 {
+        return Ok(false);
+    }
+    fn depth(g: &Value) -> usize {
+        let mut max = 1;
+        for r in g["rules"].as_array().into_iter().flatten() {
+            if r.get("join").is_some() {
+                max = max.max(1 + depth(r));
+            }
+        }
+        max
+    }
+    let children = |n: &Value| -> Vec<Option<String>> {
+        let id = |k: &str| n.get(k).and_then(Value::as_str).map(String::from);
+        match n["kind"].as_str() {
+            Some("condition") => vec![id("next"), id("otherwise")],
+            Some("forEach") => vec![id("body"), id("next")],
+            _ => vec![id("next")],
+        }
+    };
+    for (key, node) in nodes {
+        if node["id"].as_str() != Some(key) {
+            return Ok(false);
+        }
+        let kind = node["kind"].as_str();
+        if matches!(kind, Some("condition" | "find")) {
+            if depth(&node["rules"]) > 2 {
+                return Ok(false);
+            }
+            if kind == Some("condition") && node.pointer("/rules/rules").and_then(Value::as_array).is_some_and(Vec::is_empty) {
+                return Ok(false);
+            }
+        }
+    }
+    let mut parents: std::collections::HashMap<String, String> = Default::default();
+    let mut claim = |child: Option<String>, parent: &str| -> bool {
+        let Some(c) = child else { return true };
+        if !nodes.contains_key(&c) || parents.contains_key(&c) {
+            return false;
+        }
+        parents.insert(c, parent.to_string());
+        true
+    };
+    if !claim(def.get("start").and_then(Value::as_str).map(String::from), "start") {
+        return Ok(false);
+    }
+    for node in nodes.values() {
+        let id = node["id"].as_str().unwrap_or("").to_string();
+        for c in children(node) {
+            if !claim(c, &id) {
+                return Ok(false);
+            }
+        }
+    }
+    let mut seen: std::collections::HashSet<String> = Default::default();
+    let mut stack: Vec<String> = def.get("start").and_then(Value::as_str).filter(|s| nodes.contains_key(*s)).map(|s| vec![s.to_string()]).unwrap_or_default();
+    while let Some(id) = stack.pop() {
+        if !seen.insert(id.clone()) {
+            return Ok(false);
+        }
+        let Some(node) = nodes.get(&id) else { continue };
+        let mut uniq: Vec<String> = vec![];
+        for c in children(node).into_iter().flatten() {
+            if !uniq.contains(&c) {
+                uniq.push(c);
+            }
+        }
+        for c in uniq {
+            if parents.get(&c).map(String::as_str) == node["id"].as_str() {
+                stack.push(c);
+            }
+        }
+    }
+    if nodes.keys().any(|k| !seen.contains(k)) {
+        return Ok(false);
+    }
+    // loopIssues
+    for node in nodes.values() {
+        if node["kind"].as_str() != Some("forEach") {
+            continue;
+        }
+        let source = node["source"].as_str().unwrap_or("");
+        let mut above = vec![];
+        let mut at = parents.get(node["id"].as_str().unwrap_or("")).cloned();
+        while let Some(a) = at.filter(|a| a != "start" && !above.contains(a)) {
+            above.push(a.clone());
+            at = parents.get(&a).cloned();
+        }
+        if nodes.get(source).and_then(|n| n["kind"].as_str()) != Some("find") || !above.iter().any(|a| a == source) {
+            return Ok(false);
+        }
+        let mut stack: Vec<String> = node["body"].as_str().map(|b| vec![b.to_string()]).unwrap_or_default();
+        let mut seen: std::collections::HashSet<String> = Default::default();
+        while let Some(id) = stack.pop() {
+            let Some(inner) = nodes.get(&id) else { continue };
+            if !seen.insert(id) {
+                continue;
+            }
+            if matches!(inner["kind"].as_str(), Some("wait" | "forEach")) {
+                return Ok(false);
+            }
+            stack.extend(children(inner).into_iter().flatten());
+        }
+    }
+    Ok(true)
+}
+
 /// The checks tools/zod.ts ties to their TS source by hash; true when TS's check passes.
 fn check_hook(hook: &str, v: &Value) -> Result<bool, ZErr> {
     match (hook, v) {
@@ -405,6 +535,7 @@ fn check_hook(hook: &str, v: &Value) -> Result<bool, ZErr> {
             }
             Ok(true)
         }
+        ("workflow_definition", Value::Object(o)) => workflow_ok(o),
         _ => Err(ZErr::Unsupported(format!("check hook {hook}"))),
     }
 }
