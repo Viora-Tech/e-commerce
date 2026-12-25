@@ -51,7 +51,7 @@ Riskiest (money, order state, customer messages):
 | 11 | domain-certificate | 1 min | low | high | E | TS (keep) |
 | 12 | sender-email-verify | 5 min | low | med | E | TS. Ported (`src/jobs/sender_email.rs`): same as TS against a fake SES (pending, verified + MAIL FROM set, MAIL FROM kept or refused, identity lost and made again, SES failing, name taken by someone else, not due); 16 SES v2 calls identical, SigV4 checked. Refuses `SENDER_EMAIL_PROVIDER=dev`. |
 | 13 | marketing-tick | 30 s | med | high | B | TS |
-| 14 | automations-tick | 30 s | low | med | A (engine) | TS. Handed back 25 Dec: the tick's run start meters each run against the store's plan (`meterRun`, billing usage) and the growth sweep (375 lines) starts runs too; the step runner is a separate queue. Needs the plan/usage code first. |
+| 14 | automations-tick | 30 s | low | med | A (engine) | TS. Ported 25 Dec (`src/jobs/automations/`): `runTickJob` with `automationTick` (approvals past their time, schedules and `nextFireAt` in IST, lost runs, the due list, the paused-Growth rule), `startRuns` for the tick's events (the workflow definition check, dedupe, the 50-an-hour breaker that switches a workflow off, the run and its record, `ensureStorePlan` and `meterRun` with the 80% / 100% owner alerts), Growth's four sweeps (abandoned checkout, abandoned cart, browse abandonment, lapsed customers) and the step jobs on `{automations}-step`. Same as TS (5 stores): every rule above, a plan at its limit, a schedule whose time is not text (its store's tick fails on both sides). The step and trigger queues stay on TS. |
 | 15 | import-snapshot-cleanup | 1 h | low | low | A/D | TS. Ported (`src/jobs/import_snapshots.rs`): Rust finds the stores, the importer's `cleanup-snapshots` job runs in the TS plugin host via the render step (`appJob`). Same as TS: counts, run rows, app activity and the files left in storage. |
 | 16 | review-requests | 10 min | low | med | B (enqueue only) | **Rust ✅** (due + reminder marks, one outbox row per order; the email itself goes out from the TS outbox path) |
 | 17 | review-summaries | 15 min | med | low | D (AI) | TS |
@@ -65,7 +65,7 @@ Riskiest (money, order state, customer messages):
 | 25 | search-console-sweep | 1 h | low | low | A (enqueue) | **Rust ✅** (only enqueues; Google is called by the TS app job) |
 | 26 | social-due-posts | 1 min | low | med | A (enqueue) | **Rust ✅** (claims targets, rolls up posts, enqueues publish; Meta is called by the TS app job) |
 | 27 | social-routines | 15 min | low | low | A/D | TS |
-| 28 | seo-weekly-email | 10 min | low | low | B | TS. Handed back 25 Dec: needs the SEO audit (`seoReport`) and Search Console rows ported first. |
+| 28 | seo-weekly-email | 10 min | low | low | B | TS. Ported 25 Dec (`src/jobs/seo_weekly.rs`): `sendSeoWeeklyEmail` with `seoAssistantRows` (Search Console rows, the SEO item checks incl. the Google ones and duplicates, opportunity scores), the week's snapshot claim, movers against last week's snapshot or the previous period, the top three suggestions, en-IN totals, the owners' email. Same as TS (7 stores): movers up and down, split page rows, queries cut at five, duplicate titles, already sent, no rows, nothing to say, no owner. |
 | 29 | indexnow | 5 min, production only | low | low | C | **Rust ✅** |
 | 30 | billing-sweep | 1 h | med | high (charges merchants) | C | TS |
 | 31 | automations-prune | 24 h | low | low | A | **Rust ✅** |

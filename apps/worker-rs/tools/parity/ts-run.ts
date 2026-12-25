@@ -272,7 +272,7 @@ async function restockCase() {
  * inbox-chat-emails.ts): the same store lists, store transactions and core calls, with the store's
  * channels on the fake servers and the clock at WRS_NOW (the TS sweeps take `now` for tests).
  */
-async function memberCase(kind: 'daily' | 'reports' | 'inbox') {
+async function memberCase(kind: 'daily' | 'reports' | 'inbox' | 'seo') {
   const now = new Date(process.env.WRS_NOW ?? '')
   if (Number.isNaN(now.getTime())) throw new Error('WRS_NOW needed')
   const platform = await fakePlatform()
@@ -294,6 +294,21 @@ async function memberCase(kind: 'daily' | 'reports' | 'inbox') {
     storefrontUrl: process.env.STOREFRONT_URL ?? '',
     channels: await storeNotificationChannels(tx, storeId, { registry, settingsSecret, platform }),
   })
+  if (kind === 'seo') {
+    // createSeoWeeklyEmail(...).run(now) (apps/worker/src/seo-weekly.ts), channels on the fakes.
+    const { sendSeoWeeklyEmail } = await import('../../../../packages/core/src/seo/assistant/weekly-service.ts')
+    const storeIds = await dbm.storesWithSearchConsoleConnected(db)
+    let sent = 0
+    for (const storeId of storeIds) {
+      try {
+        const result = await dbm.withStore(db, storeId, async (tx) => sendSeoWeeklyEmail({ storeId, tx } as never, (await opts(tx as never, storeId)) as never))
+        if (result === 'sent') sent += 1
+      } catch (err) {
+        console.error('seo weekly email failed', storeId, err)
+      }
+    }
+    return { stores: storeIds.length, sent }
+  }
   if (kind === 'inbox') {
     const storeIds = await dbm.storesWithInboxChatEmails(db)
     const sent = { replies: 0, transcripts: 0, staff: 0 }
@@ -353,6 +368,42 @@ const sweeps: Record<string, () => Promise<unknown>> = {
   'member-reports': () => memberCase('reports'),
   'member-reports:monthly': () => memberCase('reports'),
   'inbox-chat-emails': () => memberCase('inbox'),
+  'seo-weekly-email': () => memberCase('seo'),
+  'automations-tick': async () => {
+    // runTickJob as apps/worker/src/automations.ts builds it (Growth's sweeps included), its step
+    // queue under the test prefix. The tick calls `new Date()` itself: Date is frozen at WRS_NOW
+    // (as Rust reads it) before any of its code loads.
+    const frozen = Date.parse(process.env.WRS_NOW ?? '')
+    if (Number.isNaN(frozen)) throw new Error('WRS_NOW needed')
+    const RealDate = Date
+    class FrozenDate extends RealDate {
+      constructor(...args: unknown[]) {
+        if (args.length === 0) super(frozen)
+        else super(...(args as [string]))
+      }
+      static override now() {
+        return frozen
+      }
+    }
+    globalThis.Date = FrozenDate as DateConstructor
+    const require = createRequire(join(import.meta.dir, '../../../../packages/queue/package.json'))
+    const { Queue } = require('bullmq') as typeof import('bullmq')
+    const IORedis = require('ioredis') as typeof import('ioredis').default
+    const prefix = process.env.BULL_PREFIX ?? ''
+    if (!prefix.startsWith('wrs')) throw new Error('test prefix only')
+    const connection = new IORedis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379', { maxRetriesPerRequest: null })
+    const queue = new Queue('{automations}-step', { connection, prefix })
+    const { runTickJob } = await import('../../../../packages/core/src/automations/engine/jobs-run.ts')
+    const { growthSweep } = await import('../../../../packages/core/src/marketing/growth-engine.ts')
+    const secret = process.env.SETTINGS_SECRET ?? ''
+    const sweeps = [
+      (tx: never, storeId: string, now: Date, start: never) => growthSweep(tx, storeId, secret, now, start),
+    ]
+    const out = await runTickJob(db, queue as never, (m: string) => console.error(m), sweeps as never)
+    await queue.close()
+    connection.disconnect()
+    return out
+  },
   'whatsapp-app-sync': whatsappSyncCase,
   'whatsapp-app-sync:nosecret': whatsappSyncCase,
   'outbox-relay': async () => {

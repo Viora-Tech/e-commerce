@@ -586,6 +586,8 @@ ECB_FILES = {"ok": ECB_OK, "noinr": ECB_OK.replace("<Cube currency='INR' rate='8
 # Per-case setup run on both copies after they are made.
 CASE_SQL = {
     "shipping-tracker": lambda: shipping_fixtures(),
+    "seo-weekly-email": lambda: seo_fixtures(),
+    "automations-tick": lambda: automation_fixtures(),
     # The day already kept (a second run or a holiday): nothing changes.
     "fx-rates:again": "insert into exchange_rate (id, base, quote, rate, as_of, source) values ('01940000-0000-7000-8000-000000000001', 'INR', 'USD', 0.01170000, '2026-12-24', 'ecb'), ('01940000-0000-7000-8000-000000000002', 'INR', 'JPY', 1.80000000, '2026-12-23', 'ecb');",
 }
@@ -2140,12 +2142,261 @@ def outbox_redis_state():
     out = {"or1_removed": redis("lrange", f"indexnow:removed:{OR1}", "0", "-1"), "or1_expires": int(redis("ttl", f"indexnow:removed:{OR1}") or 0) > 86000}
     redis("del", f"indexnow:removed:{OR1}")
     return out
+# seo-weekly-email: Monday 7 Dec 2026, 10:30 IST (the week of 30 Nov is reported).
+SEO_NOW = "2026-12-07T05:00:00.000Z"
+SW = {k: u("store-sw-" + k) for k in ("last", "prev", "sent", "empty", "quiet", "noowner", "noprop")}
+
+
+def seo_fixtures():
+    """SW last: a snapshot two weeks running (the newer one read), movers up and down, a handle in
+    capitals, a page row split in two, queries summed, tied and cut at five, a collection without a
+    description, a page and a product under 30 impressions; a staff member and an invited owner
+    (not sent). SW prev: no snapshot (the previous period decides), en-IN totals, two products with
+    the same SEO title. SW sent: the week already claimed. SW empty: no Google rows. SW quiet: rows
+    but nothing to say. SW noowner: news but only staff. SW noprop: no property (not listed)."""
+    conn = lambda prop="sc-domain:wrs.test": {"installed": ["google-search-console"], "settings": {"google-search-console": {"refreshToken": "rt-wrs", "property": prop}}}
+    sql = [insert("store", [{"id": SW[k], "slug": f"wrs-sw-{k}", "name": f"WRS SEO {k}", "apps": conn("" if k == "noprop" else "sc-domain:wrs.test")} for k in SW])]
+    for k in SW:
+        members = [("sw-staff-" + k, "staff", ["products.read"], None, "active", f"staff@wrs-sw-{k}.test", None)]
+        if k != "noowner":
+            members += [("sw-owner-" + k, "owner", [], None, "active", f"owner@wrs-sw-{k}.test", "+919800000100")]
+        if k == "last":
+            members += [("sw-inv-" + k, "owner", [], None, "invited", f"invited@wrs-sw-{k}.test", None)]
+        sql += member_rows(SW[k], members)
+    words = lambda n: " ".join(["word"] * n)
+    good_desc = "A clear description of this product that is long enough for Google to show in full."
+    P = lambda s, k, title, handle, **kw: {"id": u(f"sw-p-{s}-{k}"), "store_id": SW[s], "title": title, "handle": handle, "status": "active", **kw}
+    sql.append(insert("product", [
+        P("last", "up", "Mechanical Keyboard Pro X", "keyboard-pro", seo_title="Mechanical Keyboard Pro X for gaming", seo_description=good_desc, vendor="Wrs", description=JsonStr(words(60))),
+        P("last", "down", "Mouse Pad", "Mouse-Pad", seo_description=good_desc, description=JsonStr(words(10))),
+        P("last", "small", "Tiny Cable Organiser", "tiny-cable", description=JsonStr(words(5))),
+        P("last", "pad", "Pad", "pad", description=JsonStr(words(70))),
+        P("last", "hidden", "Draft Thing", "draft-thing", status="draft"),
+        P("last", "nosearch", "No Search Product", "no-search"),
+        P("prev", "a", "Glass Pad Alpha", "glass-alpha", seo_title="Glass mouse pad for esports players"),
+        P("prev", "b", "Glass Pad Beta", "glass-beta", seo_title="Glass mouse pad for esports players"),
+        P("quiet", "a", "Quiet Product Long Title", "quiet-a"),
+        P("noowner", "a", "Owner Less Product Title", "owner-less"),
+        P("empty", "a", "Empty Store Product Title", "empty-a"),
+    ]))
+    sql.append(insert("collection", [{"id": u("sw-c-last"), "store_id": SW["last"], "title": "Keyboards", "handle": "keyboards", "status": "active"}]))
+    sql.append(insert("page", [{"id": u("sw-pg-last"), "store_id": SW["last"], "title": "About Us", "handle": "about", "data": {}, "published_at": ago(days=30)}]))
+    rows, n = [], iter(range(1, 999))
+
+    def row(s, period, dim, path, clicks, imp, pos, query=None):
+        rows.append({"id": f"00000000-0000-7000-a000-{next(n):012d}", "store_id": SW[s], "period": period, "dimension": dim, "path": path, "page": f"https://wrs.test{path}", "query": query, "clicks": clicks, "impressions": imp, "position": pos})
+    row("last", "current", "page", "/products/keyboard-pro", 12, 300, 6.0)
+    row("last", "current", "page", "/products/keyboard-pro", 8, 200, 6.5)
+    row("last", "current", "page", "/products/mouse-pad", 4, 200, 12.04)
+    row("last", "current", "page", "/products/tiny-cable", 1, 20, 9.0)
+    row("last", "current", "page", "/products/pad", 3, 150, 5.0)
+    row("last", "current", "page", "/products/draft-thing", 3, 150, 5.0)
+    row("last", "current", "page", "/collections/keyboards", 0, 100, 25.0)
+    row("last", "current", "page", "/pages/about", 2, 40, 3.0)
+    row("last", "previous", "page", "/products/keyboard-pro", 5, 100, 15.0)
+    for q, c, i in [("best keyboard", 3, 300), ("keyboard pro", 5, 300), ("gaming keyboard", 1, 50), ("gaming keyboard", 1, 70), ("rgb keyboard", 0, 40), ("tkl", 0, 30), ("wrs kb", 0, 10)]:
+        row("last", "current", "page_query", "/products/keyboard-pro", c, i, 5.0, q)
+    row("last", "current", "page_query", "/products/keyboard-pro", 0, 999, 5.0, "")
+    row("prev", "current", "page", "/products/glass-alpha", 4000, 123456, 4.0)
+    row("prev", "previous", "page", "/products/glass-alpha", 3000, 100000, 7.5)
+    row("prev", "current", "page", "/products/glass-beta", 120, 4500, 18.0)
+    row("prev", "previous", "page", "/products/glass-beta", 0, 0, 0)
+    row("quiet", "current", "page", "/products/quiet-a", 0, 5, 40.0)
+    row("noowner", "current", "page", "/products/owner-less", 2, 80, 9.0)
+    sql.append(insert("search_console_row", rows))
+    sql.append(insert("seo_weekly_snapshot", [
+        {"id": u("sw-snap-old"), "store_id": SW["last"], "week_key": "2026-11-16", "pages": {"/products/keyboard-pro": {"position": 30, "impressions": 1, "clicks": 0}}, "sent_at": ago(days=20), "created_at": ago(days=20)},
+        {"id": u("sw-snap-last"), "store_id": SW["last"], "week_key": "2026-11-23", "pages": {"/products/keyboard-pro": {"position": 9.44, "impressions": 100, "clicks": 4}, "/products/mouse-pad": {"position": 8, "impressions": 90, "clicks": 1}, "/products/pad": {"position": 0, "impressions": 1, "clicks": 0}}, "sent_at": ago(days=13), "created_at": ago(days=13)},
+        {"id": u("sw-snap-sent"), "store_id": SW["sent"], "week_key": "2026-11-30", "pages": {}, "sent_at": None, "created_at": ago(days=1)},
+    ]))
+    return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nanalyze search_console_row;\nset session_replication_role = origin;\n"
+
+
+# automations-tick: the clock is the harness start on both sides (TS's Date frozen).
+AT = {k: u("store-at-" + k) for k in ("main", "eighty", "full", "growth", "broken")}
+
+
+def at_def(trigger, config=None, start="a", nodes=None, settings=None):
+    d = {"trigger": {"type": trigger, "config": config or {}}, "start": start,
+         "nodes": nodes if nodes is not None else {"a": {"kind": "action", "id": "a", "action": "email.send", "next": None}}}
+    if settings is not None:
+        d["settings"] = settings
+    return d
+
+
+def automation_fixtures():
+    """AT main (no plan yet: a Growth trial is made): schedules due (day, hour, week, a fresh one, a
+    cycle in its steps, an already started key, one off), runs due (queued,
+    waiting, running lost for 10 minutes, a future one), approvals past and before their time, a
+    paused Growth workflow's run, a breaker on a cart run 50 times this hour, dedupe within an
+    hour. AT eighty: Starter at 1,599 runs (80% warning). AT full: Starter at its 2,000 (skipped,
+    100% warning). AT broken: a schedule whose `at` is a number (its tick fails, nothing kept). AT growth: Growth's four sweeps with each rule's kept and left-out records."""
+    (ph_ok,) = encrypt(["+919811122233"])
+    (ph_bad,) = encrypt_with(["+919800000000"], "y" * 32)
+    month = (LIVE_NOW + dt.timedelta(minutes=330)).strftime("%Y-%m")
+    sql = [insert("store", [{"id": AT[k], "slug": f"wrs-at-{k}", "name": f"WRS Auto {k}"} for k in AT])]
+    wfs, vers, runs, steps = [], [], [], []
+
+    def wf(k, store, trigger, definition, status="on", origin="automations", **kw):
+        wid, vid = u("at-wf-" + k), u("at-ver-" + k)
+        wfs.append({"id": wid, "store_id": AT[store], "name": k, "trigger_type": trigger, "status": status, "origin": origin, "published_version_id": vid, "updated_at": mins(600), **kw})
+        vers.append({"id": vid, "store_id": AT[store], "workflow_id": wid, "number": 1, "definition": definition})
+        return wid
+
+    def run(k, store, wid, status, next_at, subject_type="none", subject_id=None, started=None, key=None):
+        runs.append({"id": u("at-run-" + k), "store_id": AT[store], "workflow_id": wid, "version_id": u("at-ver-" + [w["name"] for w in wfs if w["id"] == wid][0]),
+                     "trigger_type": [w["trigger_type"] for w in wfs if w["id"] == wid][0], "trigger_key": key or k, "subject_type": subject_type, "subject_id": subject_id,
+                     "status": status, "next_at": next_at, "started_at": started or mins(120)})
+    fired = (LIVE_NOW - dt.timedelta(minutes=10)).strftime("%Y-%m-%dT%H:%M:%S.") + f"{(LIVE_NOW - dt.timedelta(minutes=10)).microsecond // 1000:03d}Z"
+    wf("sched-day", "main", "schedule", at_def("schedule", {"every": "day", "at": "09:00"}), next_fire_at=fired)
+    wf("sched-new", "main", "schedule", at_def("schedule", {"every": "week", "weekday": 3}))
+    wf("sched-hour", "main", "schedule", at_def("schedule", {"every": "hour"}), next_fire_at=mins(3))
+    wf("sched-week", "main", "schedule", at_def("schedule", {"every": "week", "weekday": 0, "at": "23:59"}), next_fire_at=mins(4))
+    wf("sched-cycle", "main", "schedule", at_def("schedule", {"every": "hour"}, nodes={"a": {"kind": "wait", "id": "a", "minutes": 5, "next": "b"}, "b": {"kind": "wait", "id": "b", "minutes": 5, "next": "a"}}), next_fire_at=mins(3))
+    w_again = wf("sched-again", "main", "schedule", at_def("schedule", {"every": "day", "at": "18:30"}), next_fire_at=fired)
+    wf("sched-off", "main", "schedule", at_def("schedule"), status="off", next_fire_at=mins(3))
+    w_main = wf("manual", "main", "manual", at_def("manual"))
+    w_paused = wf("paused", "main", "checkout.abandoned", at_def("checkout.abandoned"), status="off", origin="growth")
+    w_brk = wf("breaker", "main", "checkout.abandoned", at_def("checkout.abandoned", {"afterMinutes": 30}))
+    w_dup = wf("dedupe", "main", "checkout.abandoned", at_def("checkout.abandoned", {"afterMinutes": 30.5}, settings={"dedupeMinutes": 60}))
+    run("again", "main", w_again, "completed", mins(10), key=f"schedule:{fired}")
+    run("queued", "main", w_main, "queued", mins(1))
+    run("waiting", "main", w_main, "waiting", mins(2))
+    run("lost", "main", w_main, "running", mins(10))
+    run("fresh-running", "main", w_main, "running", mins(2))
+    run("future", "main", w_main, "queued", mins(-10))
+    run("approval", "main", w_main, "awaiting_approval", mins(30))
+    run("approval-later", "main", w_main, "awaiting_approval", mins(30))
+    run("paused", "main", w_paused, "queued", mins(5))
+    steps.append({"id": u("at-step-due"), "store_id": AT["main"], "run_id": u("at-run-approval"), "node_id": "a", "kind": "action", "status": "awaiting_approval", "approval_expires_at": mins(1)})
+    steps.append({"id": u("at-step-later"), "store_id": AT["main"], "run_id": u("at-run-approval-later"), "node_id": "a", "kind": "action", "status": "awaiting_approval", "approval_expires_at": mins(-30)})
+    cart_brk, cart_dup = u("at-cart-brk"), u("at-cart-dup")
+    for i in range(50):
+        run(f"brk-{i}", "main", w_brk, "completed", mins(30), "cart", cart_brk, started=mins(50 - i), key=f"old-{i}")
+    run("dup-old", "main", w_dup, "completed", mins(40), "cart", cart_dup, started=mins(40), key="dup-old")
+    run("dup-skipped", "main", w_brk, "skipped", mins(40), "cart", cart_dup, started=mins(40), key="dup-skipped")
+    wf("eighty", "eighty", "schedule", at_def("schedule", {"every": "hour"}), next_fire_at=mins(1))
+    wf("full", "full", "schedule", at_def("schedule", {"every": "day", "at": "7:5"}), next_fire_at=mins(1))
+    wf("broken", "broken", "schedule", at_def("schedule", {"every": "day", "at": 9}), next_fire_at=mins(1))
+    # Growth's sweeps.
+    G = "growth"
+    w_co = wf("g-checkout", G, "checkout.abandoned", at_def("checkout.abandoned", {"afterMinutes": 30}), origin="growth")
+    wf("g-cart", G, "cart.abandoned", at_def("cart.abandoned"), origin="growth")
+    w_br = wf("g-browse", G, "browse.abandoned", at_def("browse.abandoned", {"afterMinutes": 60}), origin="growth")
+    wf("g-lapsed", G, "customer.lapsed", at_def("customer.lapsed", {"lapsedDays": 30}), origin="growth")
+    wf("g-lapsed-default", G, "customer.lapsed", at_def("customer.lapsed", {"lapsedDays": "30"}), origin="growth")
+    wf("g-bad", G, "cart.abandoned", {"trigger": {"type": "cart.abandoned"}, "start": "zz", "nodes": {}}, origin="growth")
+    sql.append(insert("automation_workflow", wfs))
+    sql.append(insert("automation_version", vers))
+    C = {k: u("at-cust-" + k) for k in ("buyer", "phone", "cartc", "badph", "view", "unsub", "incart", "lap1", "lap2", "lap3", "lap4", "nomkt", "ran")}
+    sql.append(insert("customer", [
+        {"id": C["buyer"], "store_id": AT[G], "email": "buyer@wrs-at.test", "name": "Buyer"},
+        {"id": C["phone"], "store_id": AT[G], "phone": "+919811100001", "name": "Phone"},
+        {"id": C["cartc"], "store_id": AT[G], "email": " Cart@WRS-at.test ", "phone": ph_ok, "name": "Cart Owner"},
+        {"id": C["badph"], "store_id": AT[G], "phone": ph_bad, "name": "Bad Phone"},
+        {"id": C["view"], "store_id": AT[G], "email": "View@wrs-at.test", "phone": ph_ok, "name": "Viewer", "accepts_marketing": True},
+        {"id": C["unsub"], "store_id": AT[G], "email": "unsub@wrs-at.test", "accepts_marketing": True, "unsubscribed_at": mins(500)},
+        {"id": C["incart"], "store_id": AT[G], "email": "incart@wrs-at.test", "accepts_whatsapp": True},
+        {"id": C["nomkt"], "store_id": AT[G], "email": "nomkt@wrs-at.test"},
+        {"id": C["ran"], "store_id": AT[G], "email": "ran@wrs-at.test", "accepts_marketing": True},
+        *[{"id": C[k], "store_id": AT[G], "email": f"{k}@wrs-at.test", "phone": ph_ok if k == "lap1" else None, "name": k} for k in ("lap1", "lap2", "lap3", "lap4")],
+    ]))
+    PR = {k: u("at-prod-" + k) for k in ("a", "b", "draft")}
+    sql.append(insert("product", [{"id": PR[k], "store_id": AT[G], "title": k, "handle": f"at-{k}", "status": "draft" if k == "draft" else "active"} for k in PR]))
+    V = {k: u("at-var-" + k) for k in PR}
+    sql.append(insert("variant", [{"id": V[k], "store_id": AT[G], "product_id": PR[k], "title": "Default"} for k in PR]))
+    carts, lines = [], []
+
+    def cart(k, updated, lines_n=1, store=G, **kw):
+        cid = u("at-cart-" + k)
+        carts.append({"id": cid, "store_id": AT[store], "status": "open", "updated_at": updated, **kw})
+        for i in range(lines_n):
+            lines.append({"id": u(f"at-line-{k}-{i}"), "store_id": AT[store], "cart_id": cid, "variant_id": V["a" if k != "incart" else "b"], "quantity": 1, "unit_price_paise": 100})
+    cart("email", mins(45), email=" Buyer@WRS-at.test ", customer_name="Buyer B")
+    cart("phone", mins(60), phone="+919811100001", customer_id=C["phone"])
+    cart("guest", mins(61), email="nobody@wrs-at.test")
+    cart("recent", mins(10), email="recent@wrs-at.test")
+    cart("reminded", mins(90), email="rem@wrs-at.test", recovery_sent_at=mins(20))
+    cart("ses", mins(90), email="x@simulator.amazonses.com")
+    cart("empty", mins(90), 0, email="empty@wrs-at.test")
+    cart("elsewhere", mins(90), email="else@wrs-at.test")
+    cart("old", mins(60 * 24 * 8), email="old@wrs-at.test")
+    cart("converted", mins(90), email="conv@wrs-at.test", status="converted")
+    cart("cust", mins(200), customer_id=C["cartc"])
+    cart("cust-bad", mins(200), customer_id=C["badph"])
+    cart("cust-recent", mins(100), customer_id=C["buyer"])
+    cart("incart", mins(30), customer_id=C["incart"], email="incart@wrs-at.test")
+    cart("brk", mins(90), store="main", email="brk@wrs-at.test")
+    cart("dup", mins(90), store="main", email="dup@wrs-at.test")
+    sql.append(insert("cart", carts))
+    sql.append(insert("cart_line", lines))
+    orders, olines, n = [], [], iter(range(8001, 8100))
+
+    def order(k, placed, store=G, **kw):
+        orders.append({"id": u("at-ord-" + k), "store_id": AT[store], "number": next(n), "subtotal_paise": 100, "total_paise": 100, "placed_at": placed, "status": "open", "payment_status": "paid", **kw})
+    order("else", mins(60), email="ELSE@wrs-at.test")
+    order("lap1", mins(60 * 24 * 33), customer_id=C["lap1"])
+    order("lap1-old", mins(60 * 24 * 50), customer_id=C["lap1"])
+    order("lap2", mins(60 * 24 * 20), customer_id=C["lap2"])
+    order("lap3", mins(60 * 24 * 33), customer_id=C["lap3"], imported_from="shopify")
+    order("lap4", mins(60 * 24 * 45), customer_id=C["lap4"])
+    order("lap4-cancelled", mins(60 * 24 * 10), customer_id=C["lap4"], status="cancelled")
+    order("viewbuy", mins(50), customer_id=C["view"])
+    olines.append({"id": u("at-ol-viewbuy"), "store_id": AT[G], "order_id": u("at-ord-viewbuy"), "variant_id": V["b"], "quantity": 1, "unit_price_paise": 100})
+    sql.append(insert("order", orders))
+    sql.append(insert("order_line", olines))
+    views, vi = [], iter(range(1, 99))
+
+    def view(cust, prod, at):
+        views.append({"id": f"00000000-0000-7000-b000-{next(vi):012d}", "store_id": AT[G], "customer_id": C[cust], "product_id": PR[prod], "viewed_at": at})
+    view("view", "a", (LIVE_NOW - dt.timedelta(minutes=90, microseconds=-456)).isoformat())
+    view("view", "b", mins(100))
+    view("unsub", "a", mins(90))
+    view("incart", "b", mins(90))
+    view("nomkt", "a", mins(90))
+    view("ran", "a", mins(95))
+    view("view", "draft", mins(90))
+    view("ran", "b", mins(60 * 24 * 8))
+    sql.append(insert("product_view", views))
+    runs.append({"id": u("at-run-ran"), "store_id": AT[G], "workflow_id": w_br, "version_id": u("at-ver-g-browse"), "trigger_type": "browse.abandoned",
+                 "trigger_key": f"browse:{C['ran']}:{PR['a']}:1", "subject_type": "customer", "subject_id": C["ran"], "status": "completed", "next_at": mins(3000), "started_at": mins(60 * 24 * 3), "metered": False})
+    runs.append({"id": u("at-run-co-done"), "store_id": AT[G], "workflow_id": w_co, "version_id": u("at-ver-g-checkout"), "trigger_type": "checkout.abandoned",
+                 "trigger_key": f"cart:{u('at-cart-guest')}", "subject_type": "cart", "subject_id": u("at-cart-guest"), "status": "completed", "next_at": mins(30), "started_at": mins(30), "metered": False})
+    sql.append(insert("automation_run", runs))
+    sql.append(insert("automation_step_run", steps))
+    sql.append(insert("store_plan", [
+        {"id": u("at-plan-eighty"), "store_id": AT["eighty"], "plan": "starter", "status": "active"},
+        {"id": u("at-plan-full"), "store_id": AT["full"], "plan": "starter", "status": "active"},
+    ]))
+    sql.append(insert("automation_usage", [
+        {"store_id": AT["eighty"], "month": month, "runs": 1599},
+        {"store_id": AT["full"], "month": month, "runs": 2000, "warned_at_80": mins(600)},
+    ]))
+    return ("set session_replication_role = replica;\n" + "\n".join(sql)
+            + "\nanalyze automation_workflow; analyze automation_run; analyze cart; analyze customer; analyze product_view;\nset session_replication_role = origin;\n")
+
+
+AUTO_TABLES = [
+    ("automation_run", "select store_id, workflow_id, version_id, trigger_type, trigger_key, subject_type, subject_id, status, cursor, next_at, depth, is_test, metered, trigger_data, customer_id, cart_id, order_id, email, phone, name, stop_reason, started_at, finished_at from automation_run order by workflow_id, trigger_key"),
+    ("automation_run_record", "select r.workflow_id, r.trigger_key, x.store_id, x.record_type, x.record_id, x.role from automation_run_record x join automation_run r on r.id = x.run_id order by 1, 2, 4, 5"),
+    ("automation_step_run", "select id, status, error, decided_at, finished_at from automation_step_run order by id"),
+    ("automation_workflow", "select id, status, problem, next_fire_at, updated_at from automation_workflow order by id"),
+    ("automation_usage", "select store_id, month, runs, warned_at_80, warned_at_100 from automation_usage order by 1, 2"),
+    ("store_plan", "select store_id, plan, interval, status, trial_ends_at from store_plan order by store_id"),
+    ("outbox_event", "select store_id, type, payload, dispatched_at from outbox_event order by store_id, type, payload::text"),
+]
+SEO_TABLES = [
+    ("seo_weekly_snapshot", "select store_id, week_key, pages, sent_at, created_at from seo_weekly_snapshot order by store_id, week_key"),
+    NOTIFICATION_ROWS,
+]
+
+
 # Sweeps that make outgoing requests: both sides send to the fake server.
-OUTGOING = {"indexnow", "emails-stopped", *DELIVER, *NOTIFY, *MEMBER_NOW, "inbox-chat-emails", "whatsapp-app-sync", "shipping-tracker"}
+OUTGOING = {"indexnow", "emails-stopped", *DELIVER, *NOTIFY, *MEMBER_NOW, "inbox-chat-emails", "whatsapp-app-sync", "shipping-tracker", "seo-weekly-email"}
 
 # Sweeps that add jobs: the queue whose jobs are compared (TS and Rust under their own prefix).
 OUTBOX_QUEUES = ["{notifications}-send", "{apps}-events", "{apps}-jobs", "{push}-send", "{push}-mobile", "{inbox}-whatsapp-send", "{domains}-route", "{automations}-trigger", "{pixels}-order", "{back-in-stock}-restock"]
-QUEUES = {"outbox-relay": OUTBOX_QUEUES, "cart-suggestions": "{ai}-bulk-write", "cart-suggestions:off": "{ai}-bulk-write", "media-video-backfill": "{media}-video", "search-console-sweep": "{apps}-jobs", "social-due-posts": "{apps}-jobs"}
+QUEUES = {"outbox-relay": OUTBOX_QUEUES, "cart-suggestions": "{ai}-bulk-write", "cart-suggestions:off": "{ai}-bulk-write", "media-video-backfill": "{media}-video", "search-console-sweep": "{apps}-jobs", "social-due-posts": "{apps}-jobs", "automations-tick": "{automations}-step"}
 
 # Cart suggestions: runs and items get app-made uuidv7 ids, compared without them.
 CART_TABLES = [
@@ -2237,6 +2488,8 @@ TABLES = {
         ("serial_unit", "select s.id, s.status, r.number, s.updated_at from serial_unit s left join return_request r on r.id = s.return_request_id order by s.id"),
         ("serial_event", "select e.store_id, e.serial_unit_id, e.kind, e.order_id, r.number, e.author, e.created_at from serial_event e left join return_request r on r.id = e.return_request_id order by e.serial_unit_id, e.kind"),
     ],
+    "seo-weekly-email": SEO_TABLES,
+    "automations-tick": AUTO_TABLES,
     "retention-prune": ["cart", "cart_line", "notification", "marketing_automation_run", "outbox_event", "payment_event", "shipment_webhook_event", "discovery_event"],
 }
 
@@ -2389,6 +2642,11 @@ def main():
         if sweep == "shipping-tracker":
             # The demo courier's clock (its event times), the same on both sides.
             env["WRS_NOW"] = LIVE_NOW_ISO
+        if sweep == "seo-weekly-email":
+            env["WRS_NOW"] = SEO_NOW
+        if sweep == "automations-tick":
+            # TS's Date is frozen at WRS_NOW (ts-run.ts), Rust reads it as its clock.
+            env["WRS_NOW"] = LIVE_NOW_ISO
         if sweep.startswith("whatsapp-app-sync"):
             env["WRS_NOW"] = LIVE_NOW_ISO
             if not sweep.endswith(":nosecret"):
@@ -2445,6 +2703,12 @@ def main():
                     for line in psql(db, "copy (select id, store_id from ai_job where user_id = 'system') to stdout;").splitlines():
                         jid, sid = line.split("\t")
                         text_ = text_.replace(jid, f"run-of-{sid}")
+                if sweep == "automations-tick":
+                    # New runs get app-made uuidv7 ids: named by workflow and trigger key instead.
+                    db = DBS["ts"] if prefix == "wrsts" else DBS["rs"]
+                    for line in psql(db, "copy (select id, workflow_id, trigger_key from automation_run) to stdout;").splitlines():
+                        rid, wid, key = line.split("\t")
+                        text_ = text_.replace(rid, f"run-of-{wid}-{key}")
                 dumps.append(json.loads(text_))
             same_jobs = dumps[0] == dumps[1]
             plain = lambda d: [k for k in d if k.split(":")[-1] not in ('prioritized', 'wait', 'meta', 'marker', 'delayed')]

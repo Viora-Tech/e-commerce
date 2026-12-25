@@ -87,8 +87,9 @@ rollouts-tick, return / claim / refund / shipping-update / COD-confirm order mes
 1. The queue-level move (per-store fairness is built, 25 Dec), then the notifications and
    back-in-stock consumers in Rust: a `queue:<name>` entry, TS starting that Worker paused, Rust
    starting it with `fair::queue_limits` (about a day with an e2e test). Only when the owner asks.
-2. automations-tick with the workflow engine (several days). Its run start meters runs against
-   the store's plan (`meterRun`), so it waits on the plan/usage code; handed back 25 Dec.
+2. Done 25 Dec: automations-tick (the tick, run start with plan metering and owner alerts,
+   Growth's sweeps) and seo-weekly-email. Left in the engine: the step and trigger queues
+   (`runStepJob`, `runTriggerJob`), which run on TS.
 3. Done 25 Dec: apps' email extras (Affiliates invite, GST invoices links and PDFs) through the
    render step's `emailExtras`. Parity runs bun with `--no-env-file` (`RENDER_ARGS` for the
    render step) so the repo's .env never reaches a test.
