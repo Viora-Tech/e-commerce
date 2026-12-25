@@ -245,6 +245,9 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("marketing.dismissRecommendation", write("marketing.write")),
     ("marketing.recommendations", Spec { required: Some("marketing.read"), any: &[], write: false }),
     ("marketing.automations.mode", Spec { required: Some("marketing.read"), any: &[], write: false }),
+    // content area, round 7 (kit_writes_content7: step jobs on BullMQ via bull_writer)
+    ("automations.runs.retry", write("automations.publish")),
+    ("automations.approvals.decide", write("automations.read")),
     // orders area, round 1 (kit_writes_orders1)
     ("orders.tagMany", write("orders.write")),
     ("orders.archiveMany", write("orders.write")),
@@ -563,6 +566,8 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "marketing.dismissRecommendation" => super::kit_writes_content6::marketing_dismiss(ctx, i).await,
         "marketing.recommendations" => super::kit_writes_content6::marketing_recommendations(ctx, i).await,
         "marketing.automations.mode" => super::kit_writes_content6::automations_mode(ctx, i).await,
+        "automations.runs.retry" => super::kit_writes_content7::runs_retry(ctx, i).await,
+        "automations.approvals.decide" => super::kit_writes_content7::approvals_decide(ctx, i).await,
         "orders.tagMany" => super::kit_writes_orders1::orders_tag_many(ctx, i).await,
         "orders.archiveMany" => super::kit_writes_orders1::orders_archive_many(ctx, i).await,
         "returns.reject" => super::kit_writes_orders1::returns_reject(ctx, i).await,

@@ -5,7 +5,7 @@
 //!
 //! What hands back, before anything is written: Custom HTML in a template (TS runs its embed
 //! sanitiser), keys JS would reorder or treat specially (array-index keys, `__proto__`, control or
-//! non-ASCII characters), a Save with drafts (TS queues a theme screenshot on BullMQ), quiet links
+//! non-ASCII characters), drafts with connected sources at Save (checked against the store's catalog), quiet links
 //! tied on clicks where the order decides which one is shown.
 use super::kit_writes_a::{back, now, ok_true, parse_in, s_at, uuid_at};
 use super::kit_writes_content3::lib_err;
@@ -490,16 +490,60 @@ pub async fn templates_create(ctx: &Ctx<'_>, i: In) -> R<V> {
     Ok(out)
 }
 
-/// `themes.templates.commit` with no drafts (`{ saved: 0 }`). A Save with drafts queues a theme
-/// screenshot (BullMQ) and stays on TS.
+/// `themes.templates.commit` (`commitTemplateDrafts` + `touchTheme` + `snapshotTheme`): every draft
+/// becomes the saved template; with any saved, the theme is marked saved and a version taken.
+/// TS also calls `queueThemeScreenshot`, but its job id `theme-shot:<id>` has one ':' and BullMQ
+/// refuses it ("Custom Id cannot contain :"), which the helper swallows: no job is ever queued, so
+/// none is queued here either. Drafts with connected sources or lists (`$source`, `$loop`) hand
+/// back: Save checks them against the store's catalog.
 pub async fn templates_commit(ctx: &Ctx<'_>, i: In) -> R<V> {
     let p = parse_in(zprog!("in_c6_tpl_commit"), &i)?;
     let theme = uuid_at(&p, "themeId")?;
-    let drafts = query_opt_c(ctx, r#"select 1 from "theme_template" where ("theme_template"."theme_id" = $1 and "theme_template"."draft" is not null) limit 1"#, &[&theme]).await?;
-    if drafts.is_some() {
-        return Err(back("Save with drafts queues a theme screenshot (BullMQ, stays on TS)"));
+    let drafts = query_c(
+        ctx,
+        // rust-api-ok: the theme's drafts (one per edited template)
+        r#"select "draft"::text from "theme_template" where ("theme_template"."theme_id" = $1 and "theme_template"."draft" is not null)"#,
+        &[&theme],
+    )
+    .await?;
+    if drafts.iter().any(|r| {
+        let t: String = r.get(0);
+        t.contains("\"$source\"") || t.contains("\"$loop\"")
+    }) {
+        return Err(back("drafts with connected sources (Save checks the store's catalog)"));
     }
-    let out = V::obj().set("saved", 0i64).build();
+    let at = now();
+    let saved = query_c(
+        ctx,
+        r#"update "theme_template" set "sections" = "theme_template"."draft", "draft" = null, "updated_at" = $1 where ("theme_template"."theme_id" = $2 and "theme_template"."draft" is not null) returning "id""#,
+        &[&at, &theme],
+    )
+    .await?
+    .len() as i64;
+    if saved > 0 {
+        let by = super::kit_writes_content3::saved_by(ctx);
+        if by.is_empty() {
+            exec_c(ctx, r#"update "theme" set "updated_at" = $1 where "theme"."id" = $2"#, &[&at, &theme]).await?;
+        } else {
+            exec_c(ctx, r#"update "theme" set "updated_at" = $1, "updated_by" = $2 where "theme"."id" = $3"#, &[&at, &by, &theme]).await?;
+        }
+        // snapshotTheme: one batch of every saved template, then the newest 20 per template kept.
+        let by_opt: Option<String> = if by.is_empty() { None } else { Some(by) };
+        exec_c(
+            ctx,
+            // rust-api-ok: NEW_ID_SQL is a fixed fragment; values are parameters
+            &format!(r#"with b as (select {NEW_ID_SQL} as batch) insert into "theme_version" ("id", "store_id", "theme_id", "batch_id", "reason", "template", "suffix", "sections", "created_by") select {NEW_ID_SQL}, $1, $2, b.batch, 'save', t."template", t."suffix", t."sections", $3 from "theme_template" t, b where t."theme_id" = $2"#),
+            &[&ctx.scope.member.store_id, &theme, &by_opt],
+        )
+        .await?;
+        exec_c(
+            ctx,
+            r#"delete from "theme_version" where "theme_version"."id" in (select id from (select id, row_number() over (partition by template, suffix order by created_at desc, id desc) as n from "theme_version" where "theme_version"."theme_id" = $1) ranked where n > 20)"#,
+            &[&theme],
+        )
+        .await?;
+    }
+    let out = V::obj().set("saved", saved).build();
     record_change(ctx, "themes.templates.commit", &i, &out).await;
     Ok(out)
 }

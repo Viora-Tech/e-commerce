@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -43,6 +43,16 @@ process.env.DATABASE_URL_OWNER = ownerUrl(TS_DB)
 process.env.REDIS_URL ||= 'redis://127.0.0.1:6379'
 const SECRET = process.env.AUTH_SECRET ?? 'api-rs-parity-secret-0123456789abcdef'
 const RS = process.env.API_RS_WRITES ?? 'http://127.0.0.1:4642'
+// BullMQ jobs: TS queues on one Redis db, api-rs on another (its BULL_REDIS_URL), both only the
+// sweep's (never db 0); after each case the queue keys of the two are compared, then emptied.
+const bullUrl = (db: number) => {
+  if (!(db > 0)) throw new Error('PW_BULL_DB_* must be a db number above 0')
+  const u = new URL(process.env.REDIS_URL as string)
+  u.pathname = `/${db}`
+  return u.toString()
+}
+const BULL_TS = bullUrl(Number(process.env.PW_BULL_DB_TS ?? 14))
+const BULL_RS = bullUrl(Number(process.env.PW_BULL_DB_RS ?? 15))
 
 const { StandardRPCJsonSerializer } = await from('@orpc/client/standard')
 const { call, ORPCError } = await from('@orpc/server')
@@ -55,7 +65,7 @@ const { appRouter } = await import('../../../packages/api/src/routers/_app')
 let rsProc: ReturnType<typeof Bun.spawn> | null = null
 if (process.env.API_RS_BIN) {
   rsProc = Bun.spawn([process.env.API_RS_BIN], {
-    env: { ...process.env, DATABASE_URL: appUrl(RS_DB), AUTH_SECRET: SECRET, PORT: new URL(RS).port || '4642', POOL: '4' },
+    env: { ...process.env, DATABASE_URL: appUrl(RS_DB), AUTH_SECRET: SECRET, PORT: new URL(RS).port || '4642', POOL: '4', BULL_REDIS_URL: BULL_RS },
     stdout: 'ignore',
     stderr: 'inherit',
   })
@@ -102,6 +112,72 @@ const headers = new Headers({
   'x-forwarded-for': '203.0.113.7, 10.0.0.1',
 })
 
+const { Queue } = await import(Bun.resolveSync('bullmq', join(API_DIR, '../queue')))
+const { createConnection } = await import('../../../packages/queue/src/redis')
+const { THEME_SCREENSHOT_QUEUE } = await import('../../../packages/core/src/theme/screenshot')
+const { AUTOMATION_STEP_QUEUE } = await import('../../../packages/core/src/automations/engine/jobs')
+const bullTs = createConnection(BULL_TS)
+const bullRs = createConnection(BULL_RS)
+await bullTs.flushdb()
+await bullRs.flushdb()
+// TS's queues as admin's lib/api.ts makes them; a replay on the Rust copy queues on the Rust db.
+const queuesOn = (url: string) => ({
+  themeScreenshots: new Queue(THEME_SCREENSHOT_QUEUE, { connection: createConnection(url) }),
+  automationSteps: new Queue(AUTOMATION_STEP_QUEUE, { connection: createConnection(url) }),
+})
+const queuesTs = queuesOn(BULL_TS)
+const queuesRs = queuesOn(BULL_RS)
+/** Every queue key of one db with its contents, masked (meta is left out: TS writes it when a queue is made, Rust before its first add). */
+async function bullKeys(r: ReturnType<typeof createConnection>): Promise<string[]> {
+  const keys = ((await r.keys('bull:*')) as string[]).filter((k) => !k.endsWith(':meta')).sort()
+  const out: string[] = []
+  for (const k of keys) {
+    const t = await r.type(k)
+    const v =
+      t === 'hash' ? await r.hgetall(k)
+      : t === 'list' ? await r.lrange(k, 0, -1)
+      : t === 'zset' ? await r.zrange(k, 0, -1, 'WITHSCORES')
+      : t === 'set' ? (await r.smembers(k)).sort()
+      : t === 'stream' ? (await r.xrange(k, '-', '+')).map(([, f]) => f)
+      : await r.get(k)
+    out.push(JSON.stringify(bullMask({ k, t, v })))
+  }
+  return out
+}
+/** Job timestamps (ms since the run started), delayed scores and stream ids masked; JSON fields (data, opts) compared as values. */
+const bullMask = (v: unknown): unknown => {
+  if (typeof v === 'string') {
+    if (/^[{[]/.test(v)) {
+      try {
+        return bullMask(JSON.parse(v))
+      } catch {}
+    }
+    if (/^-?\d+(\.\d+)?$/.test(v)) return bullMask(Number(v))
+    return String(mask(v)).replace(/\d{13,}/g, (m) => (Number(m) >= runStart ? '<ms>' : m))
+  }
+  if (typeof v === 'number') return v >= runStart * 4096 ? '<score>' : v >= runStart ? '<ms>' : v
+  if (Array.isArray(v)) return v.map(bullMask)
+  if (v && typeof v === 'object') {
+    return Object.fromEntries(
+      Object.entries(v as object)
+        .map(([k, x]) => [String(bullMask(k)), bullMask(x)] as const)
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+    )
+  }
+  return v
+}
+/** The queue keys both sides left in this case, compared; null when the same. Both dbs are emptied after. */
+async function bullDiff(): Promise<string | null> {
+  const x = await bullKeys(bullTs)
+  const y = await bullKeys(bullRs)
+  await bullTs.flushdb()
+  await bullRs.flushdb()
+  if (JSON.stringify(x) === JSON.stringify(y)) return null
+  const onlyTs = x.filter((r) => !y.includes(r))
+  const onlyRs = y.filter((r) => !x.includes(r))
+  return `queue: only ts ${onlyTs.join(' ').slice(0, 400)} | only rs ${onlyRs.join(' ').slice(0, 400)}`
+}
+
 async function tsCall(path: string, input: unknown, onRs = false) {
   const proc = procedureAt(appRouter, path)
   if (!proc) throw new Error(`no procedure ${path}`)
@@ -113,6 +189,7 @@ async function tsCall(path: string, input: unknown, onRs = false) {
         headers,
         visitors: { live: async () => 0, daily: async () => ({}) },
         notifications: { add: async () => undefined },
+        ...(onRs ? queuesRs : queuesTs),
       },
       path: path.split('.'),
     } as never)
@@ -245,20 +322,22 @@ async function write(name: string, path: string, input: unknown, expect: 'port' 
   if ('fallback' in r) {
     const replay = await tsCall(path, input, true)
     const { diff, touched } = await dbDiff()
+    const bq = await bullDiff()
     const answer = t.status === 500 ? replay.status === 500 : JSON.stringify(mask(t.body)) === JSON.stringify(mask(replay.body))
     results.push({
       name: `${name} (falls back)`, path, kind: 'fallback', answer, db: !diff, touched,
-      ok: expect === 'fallback' && answer && !diff,
-      note: `rust: ${r.fallback}; ${diff ?? 'rows same after TS replay'}; ts ${JSON.stringify(t.body).slice(0, 200)}`,
+      ok: expect === 'fallback' && answer && !diff && !bq,
+      note: `rust: ${r.fallback}; ${diff ?? 'rows same after TS replay'}; ${bq ?? ''} ts ${JSON.stringify(t.body).slice(0, 200)}`,
     })
     return
   }
   const { diff, touched } = await dbDiff()
+  const bq = await bullDiff()
   const ad = t.status === r.status ? firstDiff(sortMeta(mask(t.body)), sortMeta(mask(r.body))) : `status ts ${t.status} rs ${r.status}: ${JSON.stringify(t.body).slice(0, 300)} | ${JSON.stringify(r.body).slice(0, 300)}`
   results.push({
     name, path, kind: 'port', answer: !ad, db: !diff, touched,
-    ok: expect === 'port' && !diff && !ad && t.status < 500,
-    note: expect === 'fallback' ? `expected a fallback; ${ad ?? ''} ${diff ?? ''}` : `${ad ?? ''} ${diff ?? ''}`.trim(),
+    ok: expect === 'port' && !diff && !ad && !bq && t.status < 500,
+    note: expect === 'fallback' ? `expected a fallback; ${ad ?? ''} ${diff ?? ''} ${bq ?? ''}` : `${ad ?? ''} ${diff ?? ''} ${bq ?? ''}`.trim(),
   })
 }
 
@@ -3290,11 +3369,16 @@ if (want('content6')) {
     await sql`insert into theme (id, store_id, name, role, settings) values
       (${k('T')}, ${storeId}, 'Parity c6', 'unpublished', ${sql.json({} as never)}),
       (${k('TB')}, ${storeId}, 'Parity c6 blocks', 'unpublished', ${sql.json({ themePacks: ['blocks'] } as never)}),
-      (${k('TC')}, ${storeId}, 'Parity c6 clean', 'unpublished', ${sql.json({} as never)})`
+      (${k('TC')}, ${storeId}, 'Parity c6 clean', 'unpublished', ${sql.json({} as never)}),
+      (${k('TD')}, ${storeId}, 'Parity c6 drafts', 'unpublished', ${sql.json({} as never)}),
+      (${k('TS')}, ${storeId}, 'Parity c6 sources', 'unpublished', ${sql.json({} as never)})`
     await sql`insert into theme_template (id, store_id, theme_id, template, suffix, sections, draft) values
       (${k('HM')}, ${storeId}, ${k('T')}, 'home', '', ${sql.json(tpl(sec('RichText', 'r1', { heading: 'Hi', items: [{ a: 1 }] })) as never)}, null),
       (${k('PG')}, ${storeId}, ${k('T')}, 'page', '', ${sql.json(defaults.page as never)}, null),
       (${k('PA')}, ${storeId}, ${k('T')}, 'product', 'alt6', ${sql.json(tpl(sec('MainProduct', 'main'), sec('RichText', 'p1')) as never)}, ${sql.json(tpl(sec('MainProduct', 'main'), sec('RichText', 'p2', { heading: 'Draft' })) as never)}),
+      (${k('D1')}, ${storeId}, ${k('TD')}, 'home', '', ${sql.json(tpl(sec('RichText', 'd1')) as never)}, ${sql.json(tpl(sec('RichText', 'd1', { heading: 'New' })) as never)}),
+      (${k('D2')}, ${storeId}, ${k('TD')}, 'footer', '', ${sql.json(tpl(sec('Footer', 'footer')) as never)}, null),
+      (${k('D3')}, ${storeId}, ${k('TS')}, 'home', '', ${sql.json(tpl(sec('RichText', 's1')) as never)}, ${sql.json(tpl(sec('RichText', 's1', { heading: { $source: 'shop.name', kind: 'text' } })) as never)}),
       (${k('BL')}, ${storeId}, ${k('T')}, 'blog', '', ${sql.json(tpl(sec('MainBlog', 'main', { x: 1 })) as never)}, ${sql.json(tpl(sec('MainBlog', 'main', { x: 1.0, resolved: { a: 1 } })) as never)})`
     await sql`insert into rollout (id, store_id, name, kind, status, starts_at, ends_at, started_at, audience, created_at) values
       (${k('RA')}, ${storeId}, 'Parity c6 test', 'launch', 'active', ${past}, null, ${past}, ${sql.json(ab as never)}, ${past}),
@@ -3338,7 +3422,8 @@ if (want('content6')) {
 
   // Theme editor: Save
   await write('templates.commit: nothing to save', 'themes.templates.commit', { themeId: k('TC') })
-  await write('templates.commit: drafts (screenshot queue)', 'themes.templates.commit', { themeId: k('T') }, 'fallback')
+  await write('templates.commit: drafts saved, version taken (no screenshot job)', 'themes.templates.commit', { themeId: k('TD') })
+  await write('templates.commit: a draft with a connected source', 'themes.templates.commit', { themeId: k('TS') }, 'fallback')
 
   // Rollouts
   await write('rollouts.end: test kept as Control', 'rollouts.end', { id: k('RA'), action: 'rollback' })
@@ -3542,6 +3627,43 @@ if (want('orders9')) {
   await fresh()
 }
 
+if (want('content7')) {
+  // Automations writes that queue a step job: the Redis keys of both sides are compared per case.
+  const k = (s: string) => fid(`c7_${s}`)
+  const def = (trigger: string) => ({ schemaVersion: 1, trigger: { type: trigger, config: {} }, start: null, nodes: {}, settings: {} })
+  await both(async (sql) => {
+    await sql`insert into automation_workflow (id, store_id, name, status, origin, trigger_type, draft_definition, created_at, updated_at) values
+      (${k('W')}, ${storeId}, 'Parity c7 runs', 'on', 'automations', 'order.paid', ${sql.json(def('order.paid') as never)}, ${past}, ${past})`
+    await sql`insert into automation_version (id, store_id, workflow_id, number, definition, published_at) values (${k('V')}, ${storeId}, ${k('W')}, 1, ${sql.json(def('order.paid') as never)}, ${past})`
+    await sql`update automation_workflow set published_version_id = ${k('V')} where id = ${k('W')}`
+    await sql`insert into automation_run (id, store_id, workflow_id, version_id, trigger_type, trigger_key, subject_type, status, error, started_at, finished_at) values
+      (${k('RF')}, ${storeId}, ${k('W')}, ${k('V')}, 'order.paid', 'c7-1', 'order', 'failed', 'boom', '2026-12-21T08:00:00Z', '2026-12-21T08:05:00Z'),
+      (${k('RC')}, ${storeId}, ${k('W')}, ${k('V')}, 'order.paid', 'c7-2', 'order', 'completed', null, '2026-12-21T08:10:00Z', '2026-12-21T08:15:00Z'),
+      (${k('RA')}, ${storeId}, ${k('W')}, ${k('V')}, 'order.paid', 'c7-3', 'order', 'awaiting_approval', null, '2026-12-21T09:00:00Z', null),
+      (${k('RB')}, ${storeId}, ${k('W')}, ${k('V')}, 'order.paid', 'c7-4', 'order', 'awaiting_approval', null, '2026-12-21T09:30:00Z', null)`
+    await sql`insert into automation_step_run (id, store_id, run_id, node_id, kind, status, error, started_at) values
+      (${k('SF')}, ${storeId}, ${k('RF')}, 'n1', 'action', 'failed', 'boom', '2026-12-21T08:01:00Z'),
+      (${k('SA')}, ${storeId}, ${k('RA')}, 'n1', 'action', 'awaiting_approval', null, '2026-12-21T10:00:00Z'),
+      (${k('SB')}, ${storeId}, ${k('RB')}, 'n1', 'action', 'awaiting_approval', null, '2026-12-21T11:00:00Z'),
+      (${k('SD')}, ${storeId}, ${k('RB')}, 'n0', 'action', 'succeeded', null, '2026-12-21T09:31:00Z')`
+  })
+  lastTs = await hashes(oTs)
+  lastRs = await hashes(oRs)
+  await bullDiff()
+
+  await write('runs.retry: failed run queued again (step job)', 'automations.runs.retry', { id: k('RF') })
+  await write('runs.retry: already queued', 'automations.runs.retry', { id: k('RF') })
+  await write('runs.retry: completed run', 'automations.runs.retry', { id: k('RC') })
+  await write('runs.retry: unknown', 'automations.runs.retry', { id: NOPE2 })
+  await write('runs.retry: not a uuid (zod)', 'automations.runs.retry', { id: 'nope' }, 'fallback')
+  await write('approvals.decide: approve (step job)', 'automations.approvals.decide', { stepRunId: k('SA'), approve: true })
+  await write('approvals.decide: decline (step job)', 'automations.approvals.decide', { stepRunId: k('SB'), approve: false })
+  await write('approvals.decide: already decided', 'automations.approvals.decide', { stepRunId: k('SA'), approve: true })
+  await write('approvals.decide: a step that never waited', 'automations.approvals.decide', { stepRunId: k('SD'), approve: true })
+  await write('approvals.decide: unknown', 'automations.approvals.decide', { stepRunId: NOPE2, approve: false })
+  await write('approvals.decide: approve not a boolean (zod)', 'automations.approvals.decide', { stepRunId: k('SA'), approve: 'yes' }, 'fallback')
+}
+
 // A last fingerprint of every table on both copies (anything the per-case diff could miss).
 const ft = await hashes(oTs)
 const fr = await hashes(oRs)
@@ -3667,6 +3789,9 @@ console.log(`\n${results.length - failed}/${results.length} match; answers ${por
 
 await Promise.all([oTs.end(), oRs.end(), tsDb.$client?.end?.(), rsDb.$client?.end?.()].filter(Boolean))
 rsProc?.kill()
+for (const q of [...Object.values(queuesTs), ...Object.values(queuesRs)]) await q.close()
+bullTs.disconnect()
+bullRs.disconnect()
 await rsProc?.exited
 if (!process.env.WRITE_KEEP) {
   for (const db of [TS_DB, RS_DB]) {

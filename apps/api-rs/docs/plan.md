@@ -830,6 +830,27 @@ to their parts; the `no_bundles` hand-backs in `kit_writes_d.rs` and `products.s
 `products.updateVariant` onHand: a bundle moves nothing, a bundle's part still hands back. Sweep
 section `catalog12` (fixture keys start with `q`).
 
+## Content writes, round 7: BullMQ producer (unswept)
+
+- `procs/bull_writer.rs`: a small BullMQ producer (`Queue.add`) with BullMQ 5.81.5's own Lua
+  (`apps/api-rs/lua/addStandardJob.lua`, `addDelayedJob.lua`, copied from worker-rs) and
+  worker-rs's MessagePack rules, so jobs, keys and opts are what TS writes. Redis is
+  `BULL_REDIS_URL`, else `REDIS_URL`; prefix `bull`; the queue meta hash is written once per
+  process before the first add, like a Node `Queue`. `enqueue_run_step` is `enqueueRunStep`.
+- Ported: `automations.runs.retry`, `automations.approvals.decide` (`kit_writes_content7.rs`);
+  `themes.templates.commit` with drafts (`kit_writes_content6.rs`: drafts saved, theme touched,
+  a `save` version taken). Hand back with no queue configured, or (commit) when a draft holds
+  `$source`/`$loop` (Save checks the store's source catalog).
+- No screenshot job on Save: TS's `queueThemeScreenshot` uses job id `theme-shot:<id>`, which
+  BullMQ refuses ("Custom Id cannot contain :", one colon makes two parts) and the helper
+  swallows, so TS never queues one; Rust queues none either. Worth fixing in TS (a dash).
+- Still TS: `automations.runNow` (`startRuns`: live definition, dedupe keys, plan and permission
+  checks of every step).
+- Parity: `PW_ONLY=content7` (and the commit cases in content6). The harness now gives TS its
+  `themeScreenshots`/`automationSteps` queues on Redis db 14 and api-rs `BULL_REDIS_URL` db 15
+  (`PW_BULL_DB_TS`/`PW_BULL_DB_RS`), and after every case compares both dbs' `bull:*` keys
+  (timestamps, scores and stream ids masked, meta left out), then empties them.
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up
