@@ -266,6 +266,21 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("quantityBreaks.saveSettings", write("discounts.write")),
     ("aftercare.blockClaims", write("customers.write")),
     ("aftercare.saveWarrantyRule", write("settings.manage")),
+    // apps group 2 (kit_writes_apps2)
+    ("cartUpsell.createCart", write("discounts.write")),
+    ("cartUpsell.deactivateCart", write("discounts.write")),
+    ("cartUpsell.deleteCart", write("discounts.write")),
+    ("cartUpsell.deleteDiscount", write("discounts.write")),
+    ("affiliates.remove", write("marketing.write")),
+    ("affiliates.blocklist.remove", write("marketing.write")),
+    ("loyalty.rules.remove", write("settings.manage")),
+    ("loyalty.rewards.remove", write("settings.manage")),
+    ("loyalty.tiers.remove", write("settings.manage")),
+    ("loyalty.campaigns.remove", write("settings.manage")),
+    ("reviews.delete", write("products.write")),
+    ("reviews.questions.delete", write("products.write")),
+    ("quantityBreaks.delete", write("discounts.write")),
+    ("aftercare.deleteWarrantyRule", write("settings.manage")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
@@ -511,6 +526,20 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "quantityBreaks.saveSettings" => super::kit_writes_apps1::qb_save_settings(ctx, i).await,
         "aftercare.blockClaims" => super::kit_writes_apps1::ac_block_claims(ctx, i).await,
         "aftercare.saveWarrantyRule" => super::kit_writes_apps1::ac_save_warranty_rule(ctx, i).await,
+        "cartUpsell.createCart" => super::kit_writes_apps2::cu_create_cart(ctx, i).await,
+        "cartUpsell.deactivateCart" => super::kit_writes_apps2::cu_deactivate_cart(ctx, i).await,
+        "cartUpsell.deleteCart" => super::kit_writes_apps2::cu_delete_cart(ctx, i).await,
+        "cartUpsell.deleteDiscount" => super::kit_writes_apps2::cu_delete_discount(ctx, i).await,
+        "affiliates.remove" => super::kit_writes_apps2::aff_remove(ctx, i).await,
+        "affiliates.blocklist.remove" => super::kit_writes_apps2::aff_blocklist_remove(ctx, i).await,
+        "loyalty.rules.remove" => super::kit_writes_apps2::loyalty_rule_remove(ctx, i).await,
+        "loyalty.rewards.remove" => super::kit_writes_apps2::loyalty_reward_remove(ctx, i).await,
+        "loyalty.tiers.remove" => super::kit_writes_apps2::loyalty_tier_remove(ctx, i).await,
+        "loyalty.campaigns.remove" => super::kit_writes_apps2::loyalty_campaign_remove(ctx, i).await,
+        "reviews.delete" => super::kit_writes_apps2::rev_delete(ctx, i).await,
+        "reviews.questions.delete" => super::kit_writes_apps2::rev_q_delete(ctx, i).await,
+        "quantityBreaks.delete" => super::kit_writes_apps2::qb_delete(ctx, i).await,
+        "aftercare.deleteWarrantyRule" => super::kit_writes_apps2::ac_delete_warranty_rule(ctx, i).await,
         _ => return None,
     })
 }

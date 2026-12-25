@@ -574,8 +574,8 @@ them).
 
 Sweep `tools/parity_writes.ts` section `apps` (89 cases, 20 expected hand-backs): the
 coordinator's full sweep with this code had 2 misses, both harness inputs (a 12-character
-birthday Zod refuses; a question the TS replay had already published), fixed; the `apps`
-section has not been re-run since (build lock held).
+birthday Zod refuses; a question the TS replay had already published), fixed; re-run on
+this code: 88/88 match.
 
 ## Writes, content round 2: rollout dates and plain deletes (25 Dec)
 
@@ -679,6 +679,25 @@ Sweep `PW_ONLY=orders3,orders4` (fixture keys `o4`; the `orders3` parcels now si
 78/78, DB diff 103/103, 25 hand-back cases replayed through TS, every table the same at the end.
 One fix round: refused shipment moves answer 412 (`ShipmentNotCancellable` with `{ block }`,
 `ShipmentActionRefused` without data), not 400.
+
+## Writes, apps group 2: carts made, taken off and deleted; the apps' plain deletes (25 Dec)
+
+`src/procs/kit_writes_apps2.rs`. Ported (14): `cartUpsell.createCart` (default config or a
+layout of it, from `consts/cart_drawer_defaults.json`, made by core's `defaultCartDrawerConfig`
+and `applyLayout`: constants), `deactivateCart` (ends the test; the main cart also comes off the
+store, its `cart-upsell` discounts switched off), `deleteCart` (draft carts; live/test refused as
+in TS), `deleteDiscount`; `affiliates.remove`, `affiliates.blocklist.remove`;
+`loyalty.rules.remove`, `rewards.remove`, `tiers.remove`, `campaigns.remove`; `reviews.delete`,
+`reviews.questions.delete`; `quantityBreaks.delete`; `aftercare.deleteWarrantyRule`.
+
+Kept on TS: `activateCart`/`publish`/`createTest` (write the drawer's discounts),
+`duplicateCart`/`saveDraft` (whole `CartDrawerConfigSchema` parse with refines,
+`normaliseSections`, and saveDraft's `sanitizeEmbedHtml`), deleting the main cart while another
+cart must take it over (config merge), Zod refusals.
+
+Sweep `tools/parity_writes.ts` section `apps2` (35 cases, 4 expected hand-backs) with `apps`:
+124/124 match (answers 101/101, DB diff 124/124). Not covered by fixtures: an affiliate with
+commissions, a redeemed loyalty reward, used discounts (need orders), the 20-cart limit.
 
 ## Fallbacks kept on purpose (TS answers)
 

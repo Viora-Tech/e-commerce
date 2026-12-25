@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=apps (apps group 1), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=apps2 (apps group 2), apps (apps group 1), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -1676,6 +1676,90 @@ if (want('apps')) {
   await write('aftercare.saveWarrantyRule: gone', 'aftercare.saveWarrantyRule', { id: NOPE2, kind: 'brand', brand: 'Zowie', length: 1, unit: 'years', askSerial: false })
   await write('aftercare.saveWarrantyRule: nothing picked', 'aftercare.saveWarrantyRule', { kind: 'brand', brand: '', length: 1, unit: 'years', askSerial: false }, 'fallback')
   await write('aftercare.saveWarrantyRule: no unit', 'aftercare.saveWarrantyRule', { kind: 'brand', brand: 'X', length: 1, unit: null, askSerial: false }, 'fallback')
+}
+
+// ---- apps group 2: carts made, taken off and deleted; the apps' plain deletes ----
+// Fixtures (keys start with `aq`): a live main cart, a Version B, two draft carts, drawer and app
+// discounts, an affiliate with a coupon discount, a blocklist entry, loyalty rule/reward/tier/
+// campaign, two reviews and a question, a quantity-break deal, a warranty rule.
+if (want('apps2')) {
+  const aq = (k: string) => fid(`aq${k}`)
+  await both(async (sql) => {
+    await sql`update store set apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}',
+      (select coalesce(jsonb_agg(distinct x), '[]'::jsonb) from jsonb_array_elements_text(coalesce(apps->'installed', '[]'::jsonb) || '["cart-upsell","reviews","affiliates","loyalty","quantity-breaks"]'::jsonb) x))
+      where id = ${storeId}`
+    await sql`delete from cart_drawer where store_id = ${storeId}`
+    await sql`insert into cart_drawer (id, store_id, name, draft, live, role, traffic_percent, created_at, updated_at) values
+      (${aq('CA')}, ${storeId}, 'Main cart', '{}'::jsonb, '{}'::jsonb, 'a', null, ${past}, ${past}),
+      (${aq('CB')}, ${storeId}, 'Version B', '{}'::jsonb, '{}'::jsonb, 'b', 40, ${past}, ${past}),
+      (${aq('CC')}, ${storeId}, 'Draft one', '{}'::jsonb, null, null, null, ${past}, ${past}),
+      (${aq('CD')}, ${storeId}, 'Draft two', '{}'::jsonb, null, null, null, ${past}, ${past})`
+    await sql`insert into discount (id, store_id, title, method, status, managed_by, created_at, updated_at) values
+      (${aq('D3')}, ${storeId}, 'Drawer reward', 'automatic', 'active', 'cart-upsell', ${past}, ${past}),
+      (${aq('D4')}, ${storeId}, 'Cart app discount', 'automatic', 'active', 'cart-upsell-discount', ${past}, ${past}),
+      (${aq('D5')}, ${storeId}, 'Plain discount', 'automatic', 'active', null, ${past}, ${past}),
+      (${aq('D6')}, ${storeId}, 'Aff coupon', 'code', 'active', null, ${past}, ${past}),
+      (${aq('D7')}, ${storeId}, 'Buy more', 'automatic', 'active', 'quantity-breaks', ${past}, ${past})`
+    await sql`insert into affiliate (id, store_id, code, name, status, discount_id, coupon_code, created_at, updated_at, approved_at) values
+      (${aq('AF')}, ${storeId}, 'AQPARITY', 'Aff Three', 'approved', ${aq('D6')}, 'AQPARITY', ${past}, ${past}, ${past})`
+    await sql`insert into affiliate_blocklist (id, store_id, kind, value, value_index, hint, created_at) values
+      (${aq('BL')}, ${storeId}, 'email', 'x', ${'aq-' + aq('BL')}, 'a***@x.com', ${past})`
+    await sql`insert into loyalty_earn_rule (id, store_id, type, key, points, created_at, updated_at) values (${aq('ER')}, ${storeId}, 'product_review', 'aq', 10, ${past}, ${past})`
+    await sql`insert into loyalty_reward (id, store_id, type, title, points_cost, value, created_at, updated_at) values (${aq('RW')}, ${storeId}, 'amount_off', 'Rs 20 off', 200, 2000, ${past}, ${past})`
+    await sql`insert into loyalty_tier (id, store_id, name, threshold, created_at, updated_at) values (${aq('TI')}, ${storeId}, 'Gold aq', 5000, ${past}, ${past})`
+    await sql`insert into loyalty_campaign (id, store_id, name, starts_at, ends_at, bonus_type, created_at, updated_at) values
+      (${aq('CP')}, ${storeId}, 'Diwali', ${past}, ${future}, 'fixed', ${past}, ${past})`
+    await sql`insert into review (id, store_id, product_id, rating, reviewer_name, status, created_at, updated_at) values
+      (${aq('R4')}, ${storeId}, ${P1}, 5, 'Neel', 'published', ${past}, ${past}),
+      (${aq('R5')}, ${storeId}, ${P2}, 2, 'Tara', 'pending', ${past}, ${past})`
+    await sql`insert into review_question (id, store_id, product_id, question, status, created_at, updated_at) values
+      (${aq('Q5')}, ${storeId}, ${P1}, 'Wired?', 'pending', ${past}, ${past})`
+    await sql`insert into quantity_break_deal (id, store_id, discount_id, name, created_at, updated_at) values (${aq('QB')}, ${storeId}, ${aq('D7')}, 'Two or more', ${past}, ${past})`
+    await sql`insert into warranty_rule (id, store_id, kind, brand, length, unit, created_at, updated_at) values (${aq('W2')}, ${storeId}, 'brand', 'Pulsar', 1, 'years', ${past}, ${past})`
+  })
+  await fresh()
+  // Cart drawer carts
+  await write('cartUpsell.createCart: layout', 'cartUpsell.createCart', { name: ' Side cart ', layout: 'side' })
+  await write('cartUpsell.createCart: from scratch', 'cartUpsell.createCart', { name: 'Plain' })
+  await write('cartUpsell.createCart: blank (zod)', 'cartUpsell.createCart', { name: '  ' }, 'fallback')
+  await write('cartUpsell.deleteCart: live main', 'cartUpsell.deleteCart', { id: aq('CA') })
+  await write('cartUpsell.deleteCart: test cart', 'cartUpsell.deleteCart', { id: aq('CB') })
+  await write('cartUpsell.deleteCart: draft', 'cartUpsell.deleteCart', { id: aq('CC') })
+  await write('cartUpsell.deleteCart: unknown', 'cartUpsell.deleteCart', { id: NOPE2 })
+  await write('cartUpsell.deactivateCart: draft', 'cartUpsell.deactivateCart', { id: aq('CD') })
+  await write('cartUpsell.deactivateCart: unknown', 'cartUpsell.deactivateCart', { id: NOPE2 })
+  await write('cartUpsell.deactivateCart: test cart', 'cartUpsell.deactivateCart', { id: aq('CB') })
+  await write('cartUpsell.deactivateCart: main', 'cartUpsell.deactivateCart', { id: aq('CA') })
+  await write('cartUpsell.deleteCart: main, another takes over', 'cartUpsell.deleteCart', { id: aq('CA') }, 'fallback')
+  await write('cartUpsell.deleteDiscount', 'cartUpsell.deleteDiscount', { id: aq('D4') })
+  await write('cartUpsell.deleteDiscount: not the app’s', 'cartUpsell.deleteDiscount', { id: aq('D5') })
+  await write('cartUpsell.deleteDiscount: unknown', 'cartUpsell.deleteDiscount', { id: NOPE2 })
+  // Affiliates
+  await write('affiliates.remove', 'affiliates.remove', { id: aq('AF') })
+  await write('affiliates.remove: unknown', 'affiliates.remove', { id: NOPE2 })
+  await write('affiliates.blocklist.remove', 'affiliates.blocklist.remove', { id: aq('BL') })
+  await write('affiliates.blocklist.remove: unknown', 'affiliates.blocklist.remove', { id: NOPE2 })
+  // Loyalty
+  await write('loyalty.rules.remove', 'loyalty.rules.remove', { id: aq('ER') })
+  await write('loyalty.rules.remove: unknown', 'loyalty.rules.remove', { id: NOPE2 })
+  await write('loyalty.rewards.remove', 'loyalty.rewards.remove', { id: aq('RW') })
+  await write('loyalty.rewards.remove: unknown', 'loyalty.rewards.remove', { id: NOPE2 })
+  await write('loyalty.tiers.remove', 'loyalty.tiers.remove', { id: aq('TI') })
+  await write('loyalty.tiers.remove: unknown', 'loyalty.tiers.remove', { id: NOPE2 })
+  await write('loyalty.campaigns.remove', 'loyalty.campaigns.remove', { id: aq('CP') })
+  await write('loyalty.campaigns.remove: unknown', 'loyalty.campaigns.remove', { id: NOPE2 })
+  await write('loyalty.campaigns.remove: bad id (zod)', 'loyalty.campaigns.remove', { id: 'x' }, 'fallback')
+  // Reviews
+  await write('reviews.delete', 'reviews.delete', { ids: [aq('R4'), aq('R5'), NOPE2] })
+  await write('reviews.delete: none left', 'reviews.delete', { ids: [aq('R4')] })
+  await write('reviews.delete: empty (zod)', 'reviews.delete', { ids: [] }, 'fallback')
+  await write('reviews.questions.delete', 'reviews.questions.delete', { ids: [aq('Q5')] })
+  // Quantity breaks
+  await write('quantityBreaks.delete', 'quantityBreaks.delete', { id: aq('QB') })
+  await write('quantityBreaks.delete: unknown', 'quantityBreaks.delete', { id: NOPE2 })
+  // Aftercare
+  await write('aftercare.deleteWarrantyRule', 'aftercare.deleteWarrantyRule', { id: aq('W2') })
+  await write('aftercare.deleteWarrantyRule: unknown', 'aftercare.deleteWarrantyRule', { id: NOPE2 })
 }
 
 if (want('catalog8')) {

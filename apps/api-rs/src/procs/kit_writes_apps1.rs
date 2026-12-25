@@ -23,11 +23,11 @@ use uuid::Uuid;
 
 // ---- shared -----------------------------------------------------------------------------------
 
-fn ok_true() -> V {
+pub(super) fn ok_true() -> V {
     V::obj().set("ok", true).build()
 }
 
-fn precondition(msg: &str) -> Out {
+pub(super) fn precondition(msg: &str) -> Out {
     Out::Err(RpcError::new("PRECONDITION_FAILED", 412, msg))
 }
 
@@ -36,7 +36,7 @@ fn bad(msg: &str) -> Out {
 }
 
 /// The router's install check (`parseAppsSettings(store.apps).installed`).
-async fn require(ctx: &Ctx<'_>, app: &str, msg: &str) -> R<Value> {
+pub(super) async fn require(ctx: &Ctx<'_>, app: &str, msg: &str) -> R<Value> {
     let (installed, entry) = super::kit_batch4::app_entry(ctx, app).await?;
     if !installed {
         return Err(precondition(msg));
@@ -70,7 +70,7 @@ fn reparse(prog: &Value, v: &Value) -> R<Value> {
     safe_parse(prog, v).map_err(back)?.ok_or_else(|| back("parse again refused"))
 }
 
-fn uuids(v: &Value, k: &str) -> R<Vec<Uuid>> {
+pub(super) fn uuids(v: &Value, k: &str) -> R<Vec<Uuid>> {
     v.get(k).and_then(Value::as_array).ok_or_else(|| back(format!("input: {k}")))?.iter().map(|x| uid(x.as_str().unwrap_or(""))).collect()
 }
 
@@ -93,9 +93,9 @@ fn truthy_str(v: &Value, k: &str) -> bool {
 // ---- Cart drawer ------------------------------------------------------------------------------
 
 const CART_APP: &str = "cart-upsell";
-const CART_MANAGER: &str = "cart-upsell-discount";
+pub(super) const CART_MANAGER: &str = "cart-upsell-discount";
 
-async fn cart_required(ctx: &Ctx<'_>) -> R<()> {
+pub(super) async fn cart_required(ctx: &Ctx<'_>) -> R<()> {
     require(ctx, CART_APP, "Install the Cart drawer app first").await.map(|_| ())
 }
 
@@ -197,7 +197,7 @@ pub async fn cu_rename_cart(ctx: &Ctx<'_>, i: In) -> R<V> {
 }
 
 /// `drawerRows`: the main cart's and Version B's ids.
-async fn drawer_roles(ctx: &Ctx<'_>) -> R<(Option<Uuid>, Option<Uuid>)> {
+pub(super) async fn drawer_roles(ctx: &Ctx<'_>) -> R<(Option<Uuid>, Option<Uuid>)> {
     let rows = query_c(ctx, r#"select "id", "role" from "cart_drawer" where "cart_drawer"."role" is not null"#, &[]).await?;
     let find = |r: &str| rows.iter().find(|x| x.get::<_, Option<String>>(1).as_deref() == Some(r)).map(|x| x.get::<_, Uuid>(0));
     Ok((find("a"), find("b")))
@@ -511,12 +511,12 @@ pub async fn loyalty_set_birthday(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 // ---- Reviews ----------------------------------------------------------------------------------
 
-async fn reviews_required(ctx: &Ctx<'_>) -> R<Value> {
+pub(super) async fn reviews_required(ctx: &Ctx<'_>) -> R<Value> {
     require(ctx, "reviews", "Install the Reviews app first").await
 }
 
 /// `markSummariesStale`: the store's own products among these get a summary row marked stale.
-async fn mark_summaries_stale(ctx: &Ctx<'_>, store: Uuid, products: &[Option<Uuid>], at: chrono::DateTime<chrono::Utc>) -> R<()> {
+pub(super) async fn mark_summaries_stale(ctx: &Ctx<'_>, store: Uuid, products: &[Option<Uuid>], at: chrono::DateTime<chrono::Utc>) -> R<()> {
     let wanted: Vec<Uuid> = dedup(&products.iter().flatten().cloned().collect::<Vec<_>>());
     if wanted.is_empty() {
         return Ok(());
