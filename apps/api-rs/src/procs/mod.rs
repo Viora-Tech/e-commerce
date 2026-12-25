@@ -58,6 +58,7 @@ mod kit_batch7;
 mod kit_batch8;
 mod kit_batch9;
 mod kit_batch10;
+mod kit_batch11;
 mod analytics_query;
 pub mod zparse;
 mod kit_writes_a;

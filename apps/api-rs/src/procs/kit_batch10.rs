@@ -333,7 +333,7 @@ const RUN_COLS: &str = r#"r."id"::text, r."workflow_id"::text, w."name", v."numb
 const RUN_FROM: &str = r#" from "automation_run" r inner join "automation_workflow" w on w."id" = r."workflow_id" inner join "automation_version" v on v."id" = r."version_id""#;
 
 /// `subjectLabels`: "#1042", "Asha Rao", "Cotton kurta" per subject id.
-async fn subject_labels(ctx: &Ctx<'_>, runs: &[tokio_postgres::Row]) -> R<HashMap<String, String>> {
+pub(super) async fn subject_labels(ctx: &Ctx<'_>, runs: &[tokio_postgres::Row]) -> R<HashMap<String, String>> {
     let ids = |t: &str| -> Vec<uuid::Uuid> {
         let mut out: Vec<uuid::Uuid> = Vec::new();
         for r in runs {

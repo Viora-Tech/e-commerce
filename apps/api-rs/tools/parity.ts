@@ -3668,12 +3668,22 @@ extraSections.sweep = async (who, storeId, people) => {
           (gen_random_uuid(), ${storeId}, ${runs7[1]?.id}, 'w1', 'wait', 'running', null, null, null, null, '2026-12-11T10:00:01Z', null, null, null, null),
           (gen_random_uuid(), ${storeId}, ${runs7[1]?.id}, 'w2', 'wait', 'running', null, null, null, null, '2026-12-11T10:00:01Z', null, null, null, null) returning id`)
         seeded.set('automations.runs.get:id', runs7.map((x) => x.id as string))
+        // Approvals (round y): a waiting step on a known action and one on an unknown action.
+        const [ar8] = await owner`insert into automation_run (id, store_id, workflow_id, version_id, trigger_type, trigger_key, subject_type, subject_id, status, started_at) values (gen_random_uuid(), ${storeId}, ${live.id}, ${live.v}, 'order.created', 'p8-1', 'order', ${or7.id}, 'awaiting_approval', '2026-12-14T10:00:00Z') returning id`
+        keep('automation_run', [ar8 as { id: string }])
+        keep('automation_step_run', await owner`insert into automation_step_run (id, store_id, run_id, node_id, kind, action_id, status, summary, started_at, approval_expires_at) values
+          (gen_random_uuid(), ${storeId}, ${ar8?.id}, 'a1', 'action', 'order.add_tags', 'awaiting_approval', 'Add tags', '2026-12-14T10:00:01Z', '2026-12-15T10:00:00Z'),
+          (gen_random_uuid(), ${storeId}, ${runs7[1]?.id}, 'a9', 'action', 'app.unknown', 'awaiting_approval', null, '2026-12-14T10:00:02Z', null) returning id`)
         sweepMore.set('automations.runs.list', [
           ['limit 2', { limit: 2 }], ['failed', { status: 'failed' }], ['waiting', { status: 'waiting' }], ['workflow', { workflowId: live.id }], ['record', { record: { type: ' product ', id: pr7.id } }],
           ['cursor', { limit: 2, cursor: `2026-12-12T10:00:00.000Z|${runs7[2]?.id}` }], ['cursor no id', { cursor: '2026-12-12T10:00:00.000Z' }], ['cursor bad id', { cursor: '2026-12-12T10:00:00.000Z|nope' }],
           ['bad record', { record: { type: '', id: pr7.id } }],
         ])
       }
+      const ym = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 7)
+      const au8 = await owner`insert into automation_usage (store_id, month, runs) values (${storeId}, ${ym}, 17) on conflict do nothing returning store_id`
+      if (au8.length) cleanup.push(() => owner`delete from automation_usage where store_id = ${storeId} and month = ${ym}`)
+      sweepMore.set('loyalty.insights.getRevenue', [['year', { from: '2026-01-01', to: '2027-01-01' }], ['iso', { from: '2025-06-01T00:00:00.000Z', to: '2026-12-31T00:00:00Z' }], ['backwards', { from: '2026-12-01T00:00:00Z', to: '2026-11-01T00:00:00Z' }], ['garbage', { from: 'x', to: 'y' }]])
       const aq = (label: string, source: string): [string, unknown] => [label, { source }]
       sweepMore.set('analytics.query', [
         aq('starter', 'FROM sales\n  SHOW net_sales, orders, average_order_value\n  GROUP BY state\n  SINCE -30d UNTIL today\n  COMPARE TO previous_period\n  ORDER BY net_sales DESC\n  LIMIT 10'),
