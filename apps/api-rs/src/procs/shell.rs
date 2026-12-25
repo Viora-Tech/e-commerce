@@ -250,6 +250,25 @@ async fn store_plan(ctx: &Ctx<'_>) -> R<PlanRow> {
     Ok(PlanRow { plan, status: r.get(1), unlimited: r.get(2) })
 }
 
+/// `planUsageCard`: the sidebar's "Orders this month · 142 of 200" (also `billing.usage`).
+pub(super) async fn usage_card(ctx: &Ctx<'_>, now: DateTime<Utc>) -> R<V> {
+    let plan = store_plan(ctx).await?;
+    let (limit, fee) = plan_limits(&plan.plan).expect("known plan");
+    let used: i32 = super::query_one_c(ctx, 
+            r#"select count(*)::int from "order" where ("order"."status" <> 'draft' and "order"."status" <> 'cancelled' and "order"."is_test" = false and "order"."placed_at" >= $1)"#,
+            &[&ist_month_start(now)],
+        ).await?
+        .get(0);
+    Ok(V::obj()
+        .set("plan", plan.plan)
+        .set("status", plan.status)
+        .set("unlimited", plan.unlimited)
+        .set("used", used as i64)
+        .set("limit", limit)
+        .set("feeBasisPoints", fee)
+        .build())
+}
+
 /// `storeAppAccess`: each priced app's access, by id.
 async fn app_access(ctx: &Ctx<'_>, plan: &str, now: DateTime<Utc>) -> R<HashMap<&'static str, V>> {
     let rows = super::query_c(ctx, 
@@ -779,25 +798,7 @@ pub async fn shell(ctx: &Ctx<'_>, i: In) -> R<V> {
     } else {
         V::Null
     };
-    let usage = if settings {
-        let plan = store_plan(ctx).await?;
-        let (limit, fee) = plan_limits(&plan.plan).expect("known plan");
-        let used: i32 = super::query_one_c(ctx, 
-                r#"select count(*)::int from "order" where ("order"."status" <> 'draft' and "order"."status" <> 'cancelled' and "order"."is_test" = false and "order"."placed_at" >= $1)"#,
-                &[&ist_month_start(now)],
-            ).await?
-            .get(0);
-        V::obj()
-            .set("plan", plan.plan)
-            .set("status", plan.status)
-            .set("unlimited", plan.unlimited)
-            .set("used", used as i64)
-            .set("limit", limit)
-            .set("feeBasisPoints", fee)
-            .build()
-    } else {
-        V::Null
-    };
+    let usage = if settings { usage_card(ctx, now).await? } else { V::Null };
     let test_mode = if settings {
         let r = super::query_opt_c(ctx, r#"select "payments" from "store" where "store"."id" = $1"#, &[&sid]).await?;
         let raw: Option<Value> = r.and_then(|r| r.get(0));

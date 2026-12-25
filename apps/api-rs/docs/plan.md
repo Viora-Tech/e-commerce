@@ -496,6 +496,21 @@ Rust cannot copy that and stay a read, so each one stays on TS until its issue i
    same instant), DB the same. `tools/zod.ts`: a named-function `.refine` on an object can now map
    to a `check_hook` (`FN_REFINES`). Not started: `gstInvoices.challans.plan` (needs the whole GST
    document builder, `buildDocument`, plus `replacementView` and `orderSnapshot`).
+2g. Written 25 Dec (kit 14, `kit_batch14.rs` + `gst_document.rs`), build and sweep waiting:
+   `apiAccess.grants`, `apiAccess.activity`, `apiAccess.activityCsv`, `billing.usage` (shell's
+   usage card, now shared), `payments.testMode` (the flag only), `domains.list`, `domains.get`
+   (records from the same env names TS reads: DOMAIN_PROVIDER, STOREFRONT_A_RECORD,
+   STOREFRONT_CNAME_TARGET; combinations TS's env check refuses hand back),
+   `gstInvoices.checkBulkPdfs`, `platformApps.whatsappStats`, `serials.listProducts`,
+   `gstInvoices.challans.plan` (the goods side of `buildDocument`: splitByRate, groupsFor amounts,
+   goodsAfterReductions, hsnFor, line descriptions; plus challanBlocks, the replacement link and
+   suggestedChallanValue), `cartUpsell.listSuggestions`, `cartUpsell.getSuggestion`. 353 in all.
+   Correction to 2f: `returns.list` was already batch B's (`kit_routes_b.rs`); kit 13's copy
+   shadowed it and is removed, so kit 13 added 5, not 6. `tools/ported.ts` now also lists batch
+   B's 15 routes it was missing. Skipped from the simple reads: `emi.settings.get` (payment
+   settings), `purchaseDocuments.download` and `redirects.exportCsv` (they answer a File, which
+   the Rust wire has no form for). Not ported from the GST builder: the tax columns, parties and
+   totals (only PDFs and the LLM-backed preview print them).
 3. Done 25 Dec: simple writes (automatic-collection re-sync, handle change with redirects and
    menus, GSTIN check, consent writer), checked on two DB copies by `tools/write_parity.ts`.
 5. Tier 4 money writes: not started; shadow mode first (TS and Rust on fresh fixtures, rows compared).

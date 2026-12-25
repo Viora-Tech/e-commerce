@@ -890,7 +890,7 @@ pub(super) async fn gst_required(ctx: &Ctx<'_>) -> R<()> {
 }
 
 /// `Filter` (gst-invoices-selection.ts) as the WHERE of `where(filter)` in reports.ts.
-fn gst_doc_filter(i: &In, s: &mut super::order_where::Sql) -> R<String> {
+pub(super) fn gst_doc_filter(i: &In, s: &mut super::order_where::Sql) -> R<String> {
     let q = i.opt_raw_str("q", 100)?;
     let kinds: Option<Vec<String>> = match i.raw().get("kind") {
         None => None,

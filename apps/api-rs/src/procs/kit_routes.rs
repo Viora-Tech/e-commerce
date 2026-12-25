@@ -1,6 +1,6 @@
 //! The procedures ported with the kit (bulk rounds): their guards and dispatch, kept apart from
 //! the hand-written list in mod.rs. Each area's procedures sit together.
-use super::{content, kit_batch2 as b2, kit_batch3 as b3, kit_batch4 as b4, kit_batch5 as b5, kit_batch6 as b6, kit_batch7 as b7, kit_batch8 as b8, kit_batch9 as b9, kit_batch10 as b10, kit_batch11 as b11, kit_batch12 as b12, kit_batch13 as b13, landed_cost as lc, analytics_query as aq, In, Out, Spec, R};
+use super::{content, kit_batch2 as b2, kit_batch3 as b3, kit_batch4 as b4, kit_batch5 as b5, kit_batch6 as b6, kit_batch7 as b7, kit_batch8 as b8, kit_batch9 as b9, kit_batch10 as b10, kit_batch11 as b11, kit_batch12 as b12, kit_batch13 as b13, kit_batch14 as b14, landed_cost as lc, analytics_query as aq, In, Out, Spec, R};
 use crate::rpc::V;
 use crate::Ctx;
 
@@ -246,7 +246,19 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("staff.me", Spec { required: None, any: &[], write: false }),
     ("staff.roles", read("staff.read")),
     ("staff.members", read("staff.read")),
-    ("returns.list", read("orders.read")),
+    ("apiAccess.grants", read("settings.read")),
+    ("apiAccess.activity", read("settings.read")),
+    ("apiAccess.activityCsv", read("settings.read")),
+    ("billing.usage", read("settings.read")),
+    ("payments.testMode", read("settings.read")),
+    ("domains.list", read("settings.read")),
+    ("domains.get", read("settings.read")),
+    ("gstInvoices.checkBulkPdfs", read("orders.read")),
+    ("platformApps.whatsappStats", read("settings.read")),
+    ("serials.listProducts", read("inventory.read")),
+    ("gstInvoices.challans.plan", read("orders.read")),
+    ("cartUpsell.listSuggestions", read("discounts.read")),
+    ("cartUpsell.getSuggestion", read("discounts.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -479,7 +491,19 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "staff.me" => b13::staff_me(ctx, i).await,
         "staff.roles" => b13::staff_roles(ctx, i).await,
         "staff.members" => b13::staff_members(ctx, i).await,
-        "returns.list" => b13::returns_list(ctx, i).await,
+        "apiAccess.grants" => b14::api_grants(ctx, i).await,
+        "apiAccess.activity" => b14::api_activity(ctx, i).await,
+        "apiAccess.activityCsv" => b14::api_activity_csv(ctx, i).await,
+        "billing.usage" => b14::billing_usage(ctx, i).await,
+        "payments.testMode" => b14::payments_test_mode(ctx, i).await,
+        "domains.list" => b14::domains_list(ctx, i).await,
+        "domains.get" => b14::domains_get(ctx, i).await,
+        "gstInvoices.checkBulkPdfs" => b14::gst_check_bulk_pdfs(ctx, i).await,
+        "platformApps.whatsappStats" => b14::whatsapp_stats(ctx, i).await,
+        "serials.listProducts" => b14::serials_list_products(ctx, i).await,
+        "gstInvoices.challans.plan" => b14::challans_plan(ctx, i).await,
+        "cartUpsell.listSuggestions" => b14::cart_list_suggestions(ctx, i).await,
+        "cartUpsell.getSuggestion" => b14::cart_get_suggestion(ctx, i).await,
         _ => return super::kit_routes_b::call(ctx, path, i).await,
     })
 }

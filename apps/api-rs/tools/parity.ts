@@ -3708,6 +3708,89 @@ extraSections.sweep = async (who, storeId, people) => {
           ['page 2', { page: 2, perPage: 1 }], ['page 3', { page: 3, perPage: 2 }], ['big', { search: '99999999999' }], ['exp', { search: '1e3' }], ['zero', { search: '0' }], ['bad per', { perPage: 500 }],
         ])
       }
+      // Bulk round 25 Dec (kit 14): API grants and activity, domains with records, the GST bulk
+      // PDF check, WhatsApp figures, tracked serial products.
+      {
+        const [mem] = await owner`select user_id from store_member where store_id = ${storeId} order by created_at limit 1`
+        const g = await owner`insert into api_grant (id, store_id, kind, name, user_id, scopes, hint, access_hash, access_expires_at, refresh_expires_at, last_used_at, last_ip, created_at) values
+          (gen_random_uuid(), ${storeId}, 'token', 'Parity script', ${mem?.user_id}, ${owner.json({ orders: 'read' })}, 'kmc_…abcd', 'parity-hash-1', '2020-01-01T00:00:00Z', null, '2026-12-20T10:00:00.123Z', '13.233.x.x', '2026-12-01T00:00:00Z'),
+          (gen_random_uuid(), ${storeId}, 'token', 'Parity forever', ${mem?.user_id}, ${owner.json({ products: 'write' })}, 'kmc_…efgh', 'parity-hash-2', null, null, null, null, '2026-12-02T00:00:00Z'),
+          (gen_random_uuid(), ${storeId}, 'oauth', 'Claude Desktop', ${mem?.user_id}, ${owner.json({ orders: 'read' })}, 'kmc_…ijkl', 'parity-hash-3', null, '2030-01-01T00:00:00Z', null, null, '2026-12-03T00:00:00Z'),
+          (gen_random_uuid(), ${storeId}, 'oauth', 'Some Tool', 'nobody-user', ${owner.json({})}, 'kmc_…mnop', 'parity-hash-4', null, '2021-01-01T00:00:00Z', null, null, '2026-12-04T00:00:00Z') returning id`
+        cleanup.push(() => owner`delete from api_grant where id in ${owner(g.map((x) => x.id))}`)
+        const kinds = ['read', 'change', 'approval', 'blocked', 'connected']
+        for (let k = 0; k < 12; k++) await owner`insert into api_activity (id, store_id, grant_id, kind, tool, summary, detail, created_at) values (gen_random_uuid(), ${storeId}, ${g[0]?.id}, ${kinds[k % 5]}, ${k % 3 ? 'findProducts' : null}, ${k === 4 ? '=SUM(A1)' : `Parity call ${k}, "quoted"`}, ${k % 2 ? 'line\nbreak' : null}, now() - make_interval(hours => ${k * 7}))`
+        cleanup.push(() => owner`delete from api_activity where grant_id = ${g[0]?.id}`)
+        sweepMore.set('apiAccess.activity', [['reads', { filter: 'read' }], ['blocked', { filter: 'blocked' }], ['limit 3', { limit: 3 }], ['before', { before: new Date(Date.now() - 20 * 3600_000).toISOString() }], ['bad before', { before: '2026-12-01' }], ['limit 0', { limit: 0 }]])
+        const d = await owner`insert into store_domain (id, store_id, hostname, is_primary, kind, status, ssl_status, verification_token, error, edge_records, created_at) values
+          (gen_random_uuid(), ${storeId}, 'parity-brand.co.in', false, 'custom', 'pending', 'pending', 'waimers-verify=abc', null, null, '2026-12-10T00:00:00Z'),
+          (gen_random_uuid(), ${storeId}, 'shop.parity-brand.co.in', false, 'custom', 'active', 'failed', null, 'DNS not pointing here yet', ${owner.json([{ type: 'TXT', name: '_cf', value: 'x', purpose: 'verification' }])}, '2026-12-11T00:00:00Z'),
+          (gen_random_uuid(), ${storeId}, 'www.parity-brand.com', false, 'custom', 'failed', 'failed', '', 'This domain is still connected to another host. Remove it from your old store or website host, wait a few minutes, then press Verify connection.', null, '2026-12-12T00:00:00Z') returning id`
+        cleanup.push(() => owner`delete from store_domain where id in ${owner(d.map((x) => x.id))}`)
+        seeded.set('domains.get:id', [...d.map((x) => x.id as string), storeId])
+        sweepMore.set('platformApps.whatsappStats', [['7', { days: 7 }], ['90', { days: 90 }], ['15', { days: 15 }]])
+        sweepMore.set('serials.listProducts', [['missing', { missingOnly: true }], ['search', { search: ' a ' }], ['sku', { search: '%' }], ['none', { search: 'zzqx-none' }]])
+        const inv = await owner`select id from invoice order by issued_at desc nulls last limit 3`
+        sweepMore.set('gstInvoices.checkBulkPdfs', [['ids', { ids: inv.map((x) => x.id) }], ['unknown id', { ids: [storeId] }], ['all', { filter: {} }], ['tax', { filter: { kind: 'tax_invoice' } }], ['external', { filter: { source: 'external' } }], ['dates', { filter: { from: '2026-01-01' } }], ['empty ids', { ids: [] }]])
+        // Delivery challan plan: free orders (paid by the old order's money, or total 0), one a
+        // marked replacement, one with a free line, one with a recorded GST split.
+        const fo = await owner`select o.id, o.number, o.total_paise, o.carried_over_paise, o.tax_breakdown::text as tb, o.updated_at::text as ua from "order" o left join address a on a.id = o.shipping_address_id
+          where o.status not in ('draft', 'cancelled') and not o.is_test and upper(a.country) = 'IN'
+            and not exists (select 1 from invoice i where i.order_id = o.id and i.kind = 'tax_invoice' and i.status = 'issued')
+            and not exists (select 1 from order_replacement r where r.order_id = o.id or r.replaces_order_id = o.id)
+            and exists (select 1 from order_line l where l.order_id = o.id and l.quantity > 0 and not l.gift_card)
+          order by o.number limit 7`
+        cleanup.push(async () => {
+          // The touch_updated_at trigger would move updated_at: put the rows back exactly.
+          await owner.begin(async (t) => {
+            await t`set local session_replication_role = replica`
+            for (const o of fo) await t`update "order" set total_paise = ${o.total_paise}, carried_over_paise = ${o.carried_over_paise}, tax_breakdown = (${o.tb}::text)::jsonb, updated_at = (${o.ua}::text)::timestamptz where id = ${o.id}`
+          })
+        })
+        if (fo.length >= 6) {
+          for (const o of fo.slice(0, 4)) await owner`update "order" set carried_over_paise = total_paise where id = ${o.id}`
+          await owner`update "order" set total_paise = 0 where id = ${fo[4]?.id}`
+          await owner`update "order" set carried_over_paise = total_paise, tax_breakdown = ${owner.json({ ratePercent: 18, interState: false, byRate: [{ ratePercent: 18, amountPaise: fo[5]?.total_paise }] })} where id = ${fo[5]?.id}`
+          const [ln] = await owner`select id, unit_price_paise from order_line where order_id = ${fo[1]?.id} and quantity > 0 order by id limit 1`
+          if (ln) {
+            await owner.begin(async (t) => {
+              await t`set local session_replication_role = replica`
+              await t`update order_line set unit_price_paise = 0 where id = ${ln.id}`
+            })
+            cleanup.push(() =>
+              owner.begin(async (t) => {
+                await t`set local session_replication_role = replica`
+                await t`update order_line set unit_price_paise = ${ln.unit_price_paise} where id = ${ln.id}`
+              }),
+            )
+          }
+          sweepMore.set('gstInvoices.challans.plan', fo.map((o, k) => [`order ${k}`, { orderId: o.id }]))
+          const [rep] = await owner`insert into order_replacement (id, store_id, order_id, replaces_order_id, item_state) values (gen_random_uuid(), ${storeId}, ${fo[2]?.id}, ${fo[6]?.id}, 'waiting') returning id`
+          cleanup.push(() => owner`delete from order_replacement where id = ${rep?.id}`)
+        }
+        const paidOrder = await owner`select id from "order" where status not in ('draft', 'cancelled') and total_paise > 0 order by number desc limit 1`
+        const draftOrder = await owner`select id from "order" where status = 'draft' limit 1`
+        // Cart drawer suggestions (the app is installed by the kit 12 block above): every tab, a
+        // pick off sale, a Never suggest product, picks bought together, a JSON-null live.
+        const cp = await owner`select id, status from product where not is_gift_card and not is_system_test order by status = 'active' desc, id limit 8`
+        if (cp.length >= 6) {
+          const [a, b, c, d2, e, f] = cp.map((x) => x.id as string)
+          const off = cp.find((x) => x.status !== 'active')?.id ?? f
+          const pick = (productId: string | undefined, extra = {}) => ({ productId, reason: 'fits', ...extra })
+          const cs = await owner`insert into cart_suggestion (id, store_id, product_id, status, picks, left_out, check_note, live, edited) values
+            (gen_random_uuid(), ${storeId}, ${a}, 'to_check', ${owner.json([pick(b, { together: true }), pick(c), pick(off)])}, ${owner.json([{ productId: d2, reason: 'in the box', why: 'in_box' }, { productId: e, reason: 'size', why: 'fit' }])}, 'Check the size', null, false),
+            (gen_random_uuid(), ${storeId}, ${b}, 'live', ${owner.json([pick(a)])}, ${owner.json([])}, null, ${owner.json([pick(a, { together: 1 }), pick(c)])}, true),
+            (gen_random_uuid(), ${storeId}, ${c}, 'needs_look', ${owner.json([pick(d2), pick(e, { title: 'Old title' })])}, ${owner.json([])}, 'Look again', ${owner.json([pick(a)])}, false),
+            (gen_random_uuid(), ${storeId}, ${d2}, 'nothing_fits', ${owner.json([])}, ${owner.json([])}, null, 'null'::jsonb, false)
+            on conflict do nothing returning id`
+          cleanup.push(() => owner`delete from cart_suggestion where id in ${owner(cs.map((x) => x.id))}`)
+          const nv = await owner`insert into cart_suggestion_never (id, store_id, product_id, created_at) values (gen_random_uuid(), ${storeId}, ${c}, '2026-12-01T00:00:00Z'), (gen_random_uuid(), ${storeId}, ${e}, '2026-12-02T00:00:00Z') on conflict do nothing returning id`
+          cleanup.push(() => owner`delete from cart_suggestion_never where id in ${owner(nv.map((x) => x.id))}`)
+          seeded.set('cartUpsell.getSuggestion:productId', [a, b, c, d2, e, off, storeId].filter(Boolean) as string[])
+          sweepMore.set('cartUpsell.listSuggestions', [['to_check', { tab: 'to_check' }], ['live', { tab: 'live' }], ['needs_look', { tab: 'needs_look' }], ['nothing_fits', { tab: 'nothing_fits' }], ['page 2', { tab: 'to_check', page: 2, perPage: 1 }], ['bad tab', { tab: 'x' }], ['per 101', { tab: 'live', perPage: 101 }]])
+        }
+        seeded.set('gstInvoices.challans.plan:orderId', [...fo.map((x) => x.id as string), ...paidOrder.map((x) => x.id as string), ...draftOrder.map((x) => x.id as string), storeId])
+      }
       const sup7 = await owner`select id from supplier where name = 'Parity Supply' limit 1`
       sweepMore.set('purchaseOrders.list', [
         ['draft', { status: 'draft' }], ['number', { search: 'PO 9901' }], ['hash number', { search: '#9903' }], ['name', { search: 'supply' }], ['po name', { search: 'restock' }],
