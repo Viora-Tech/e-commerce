@@ -92,8 +92,8 @@ rollouts-tick, return / claim / refund / shipping-update / COD-confirm order mes
    render step's `emailExtras`. Parity runs bun with `--no-env-file` (`RENDER_ARGS` for the
    render step) so the repo's .env never reaches a test.
 4. loyalty-points (the v2 engine, 3-4k lines of TS).
-5. Class C polls (payment-fees, courier-charges, refund-sync, fx-rates, shipping-tracker) against
-   fake gateways.
+5. Class C polls (payment-fees, courier-charges, refund-sync, shipping-tracker) against
+   fake gateways. fx-rates is done (25 Dec).
 6. The outbox relay's sales-store billing side effects (mark plan / usage / app bills paid, AI
    top-ups, signup invites; half a day to a day). Until then that store stays on the TS relay.
 7. Deploy: a Rust image (it also needs bun + the repo for the render step) and a compose service,

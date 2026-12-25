@@ -417,6 +417,19 @@ const sweeps: Record<string, () => Promise<unknown>> = {
     redis.disconnect()
     return out
   },
+  // The daily rates, as `createFxRates` runs them, with fetch sent to the fake ECB file. Only the
+  // real ECB address is swapped: anything else is refused.
+  'fx-rates': async () => {
+    const { refreshExchangeRates } = await import('../../../../packages/core/src/markets/rates.ts')
+    const fake = process.env.FX_ECB_URL
+    if (!fake?.startsWith('http://127.0.0.1:')) throw new Error('fake ECB only')
+    return refreshExchangeRates(db, {
+      fetch: ((u: string, init?: RequestInit) => {
+        if (u !== 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml') throw new Error(`unexpected fetch ${u}`)
+        return fetch(fake, init)
+      }) as typeof fetch,
+    })
+  },
   'rollouts-tick': async () => (await import('../../../worker/src/rollouts.ts')).createRolloutsTick(db).run(),
   'retention-prune': async () =>
     (await import('../../../worker/src/retention.ts')).createRetentionPrune(db).run(),

@@ -559,6 +559,26 @@ def rollout_fixtures():
     return "\n".join(sql)
 
 
+ECB_REAL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
+# The ECB's daily file: double and single quotes, a rate that is not a number (skipped), the
+# euro listed too (overwritten), a rate dividing to an exact toFixed tie is not needed: the
+# unit tests cover that.
+ECB_OK = """<?xml version="1.0" encoding="UTF-8"?>
+<gesmes:Envelope xmlns:gesmes="http://www.gesmes.org/xml/2002-08-01" xmlns="http://www.ecb.int/vocabulary/2002-08-01/eurofxref">
+<Cube><Cube time='2026-12-24'>
+<Cube currency='USD' rate='1.0412'/><Cube currency="JPY" rate="163.27"/><Cube currency='GBP' rate='0.83015'/>
+<Cube currency='CHF' rate='0.9366'/><Cube currency='AUD' rate='1.6732'/><Cube currency='SGD' rate='1.4153'/>
+<Cube currency='NZD' rate='1.8402'/><Cube currency='KRW' rate='1517.94'/><Cube currency='IDR' rate='16910.12'/>
+<Cube currency='ZZZ' rate='1.2.3'/><Cube currency='INR' rate='88.7765'/>
+</Cube></Cube></gesmes:Envelope>"""
+ECB_FILES = {"ok": ECB_OK, "noinr": ECB_OK.replace("<Cube currency='INR' rate='88.7765'/>", "")}
+# Per-case setup run on both copies after they are made.
+CASE_SQL = {
+    # The day already kept (a second run or a holiday): nothing changes.
+    "fx-rates:again": "insert into exchange_rate (id, base, quote, rate, as_of, source) values ('01940000-0000-7000-8000-000000000001', 'INR', 'USD', 0.01170000, '2026-12-24', 'ecb'), ('01940000-0000-7000-8000-000000000002', 'INR', 'JPY', 1.80000000, '2026-12-23', 'ecb');",
+}
+
+
 def local_storage_dir():
     """A scratch folder as local storage, with the two stored invoice PDFs (small fixed bytes)."""
     import tempfile
@@ -1303,6 +1323,24 @@ class Fake:
                 self.send_header("content-length", "0")
                 self.end_headers()
 
+            def do_GET(self):
+                headers = {k.lower(): v for k, v in self.headers.items()}
+                fake.seen.append({"method": "GET", "path": self.path, "type": None, "body": "", "headers": headers})
+                status, ctype, data = 404, "text/plain", b"not found"
+                if self.path.startswith("/ecb/"):
+                    # Fake ECB daily file, by variant: ok, noinr, html, down (503).
+                    variant = self.path.split("/")[2].split("?")[0]
+                    status, ctype, data = 200, "text/xml", ECB_FILES.get(variant, "").encode()
+                    if variant == "html":
+                        ctype, data = "text/html", b"<html><body>maintenance</body></html>"
+                    if variant == "down":
+                        status, data = 503, b"busy"
+                self.send_response(status)
+                self.send_header("content-type", ctype)
+                self.send_header("content-length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
             def log_message(self, *a):
                 pass
 
@@ -1371,6 +1409,7 @@ TABLES = {
     ],
     "outbox-routes": [],
     "queue-limits": [],
+    **{c: [("exchange_rate", "select base, quote, rate, as_of, source from exchange_rate order by quote, as_of")] for c in ("fx-rates", "fx-rates:again", "fx-rates:noinr", "fx-rates:html", "fx-rates:down")},
     "outbox-relay": [("outbox_event", "select id, store_id, type, dispatched_at, attempts, last_error from outbox_event order by id")],
     "cart-suggestions": CART_TABLES,
     "cart-suggestions:off": CART_TABLES,
@@ -1465,6 +1504,8 @@ def main():
             continue
         for db in DBS.values():
             fresh(db, BASE)
+            if sweep in CASE_SQL:
+                psql(db, CASE_SQL[sweep])
         before = {t: len(dump(DBS["ts"], t).splitlines()) for t in TABLES[sweep]}
         since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=1)
         env = dict(os.environ)
@@ -1503,6 +1544,14 @@ def main():
             env["AI_UNLIMITED_STORES"] = "Wrs-CS-8, other"
             ts_name = "cart-suggestions"
             rs_cmd = [exe, "once", "cart-suggestions"]
+        if sweep.startswith("fx-rates"):
+            variant = sweep.split(":")[1] if ":" in sweep else "ok"
+            if variant == "again":
+                variant = "ok"
+            # Both sides fetch the fake file; the real address rides in the query.
+            env["FX_ECB_URL"] = f"{fake.base}/ecb/{variant}?u={ECB_REAL}"
+            ts_name = "fx-rates"
+            rs_cmd = [exe, "once", "fx-rates"]
         if sweep == "outbox-relay":
             env["VAPID_PUBLIC_KEY"] = "wrs-public"
             env["VAPID_PRIVATE_KEY"] = "wrs-private"
