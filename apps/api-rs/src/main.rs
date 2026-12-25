@@ -102,6 +102,10 @@ async fn handle(
 }
 
 async fn run(st: &AppState, path: &str, headers: &HeaderMap, input: serde_json::Value) -> Out {
+    // Step-up (`reauth.*`, protectedProcedure): sign-in code, not store-scoped (ba::stepup).
+    if path.starts_with("reauth.") {
+        return ba::stepup::call(st, path, headers, input).await.unwrap_or_else(|| Out::Fallback("not ported".into()));
+    }
     let Some(spec) = procs::spec(path) else {
         return Out::Fallback("not ported".into());
     };

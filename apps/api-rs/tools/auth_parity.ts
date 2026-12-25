@@ -11,12 +11,19 @@
  * A Rust hand-back (501 `x-api-rs: fallback`) is replayed through TS on the RS copy (what the
  * admin does) and counted, not failed. Cross cases check a TS cookie works on Rust and back.
  *
- * Never sends email or calls Google: `sendOtp` captures the code in memory, Google is off.
+ * Never sends email or calls Google. TS: `sendOtp` captures the code in memory; Rust: the mail
+ * sender is the file fake (`AUTH_MAIL_FAKE`). Google's token endpoint is a local fake server
+ * (Rust: `GOOGLE_TOKEN_URL`; TS: `fetch` to oauth2.googleapis.com is routed to it). Passkeys are
+ * a software authenticator (a made-up P-256 key). Step-up (`reauth.*`) goes through the TS router
+ * in process against api-rs `/api/rpc`; its code sends and code checks need Redis on the Rust side
+ * (`AUTH_REDIS_URL`), else they hand back.
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/auth_parity.ts
  *   AUTH_PROBE=1 prints the TS answers only (no api-rs).
  */
-import { createHmac } from 'node:crypto'
+import { createHash, createHmac, generateKeyPairSync, sign as signData } from 'node:crypto'
+import { readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const API_DIR = join(import.meta.dir, '../../../packages/api')
@@ -51,6 +58,39 @@ const { recordMemberSignIn } = await import('../../../packages/core/src/member-a
 const { siteConfig } = await import('../../../packages/config/src/site')
 
 const codes: { email: string; otp: string; type: string }[] = []
+const GOOGLE = { clientId: 'parity-client.apps.example', clientSecret: 'parity-google-secret' }
+const MAIL_FILE = join(tmpdir(), `auth-parity-mail-${process.pid}.jsonl`)
+rmSync(MAIL_FILE, { force: true })
+
+// ---- fake Google token endpoint: the code names the made-up profile ----
+const b64u = (b: Buffer | string) => Buffer.from(b).toString('base64url')
+const jwt = (claims: Record<string, unknown>) => `${b64u(JSON.stringify({ alg: 'none', typ: 'JWT' }))}.${b64u(JSON.stringify(claims))}.sig`
+const profiles: Record<string, Record<string, unknown>> = {
+  'code-new': { sub: '1001', email: 'Google.New@example.test', email_verified: true, name: 'Google New', picture: 'https://example.test/p.png' },
+  'code-owner': { sub: '1002', email: 'owner@example.test', email_verified: true, name: 'Owner G' },
+  'code-unver': { sub: '1003', email: 'gunver@example.test', email_verified: false, name: 'G Unverified' },
+  'code-localunver': { sub: '1004', email: 'unverified@example.test', email_verified: true, name: 'X' },
+  'code-noemail': { sub: '1005', name: 'No Email' },
+}
+const fakeGoogle = Bun.serve({
+  port: 0,
+  hostname: '127.0.0.1',
+  async fetch(req) {
+    const form = new URLSearchParams(await req.text())
+    const p = profiles[form.get('code') ?? '']
+    if (!p || form.get('client_secret') !== GOOGLE.clientSecret || !form.get('code_verifier')) return Response.json({ error: 'invalid_grant' }, { status: 400 })
+    return Response.json({ access_token: `ya29.${form.get('code')}`, expires_in: 3599, scope: 'openid https://www.googleapis.com/auth/userinfo.email', token_type: 'Bearer', id_token: jwt({ iss: 'https://accounts.google.com', aud: GOOGLE.clientId, ...p }) })
+  },
+})
+const TOKEN_URL = `http://127.0.0.1:${fakeGoogle.port}/token`
+const realFetch = globalThis.fetch
+globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+  if (url.startsWith('https://oauth2.googleapis.com/token')) return realFetch(TOKEN_URL, init)
+  if (/^https:\/\/([a-z0-9]+\.)?(googleapis\.com|google\.com)/.test(url)) throw new Error(`parity: real Google call refused: ${url}`)
+  return realFetch(input as RequestInfo, init)
+}) as typeof fetch
+
 const mkAuth = (url: string) => {
   const db = createDb(url)
   return createMerchantAuth({
@@ -61,6 +101,7 @@ const mkAuth = (url: string) => {
     trustedProxy: 'none',
     onSignIn: (e) => recordMemberSignIn(db, e),
     reviewer: REVIEWER,
+    google: GOOGLE,
     sendOtp: async (c) => {
       codes.push(c)
     },
@@ -82,7 +123,12 @@ if (!PROBE && process.env.API_RS_BIN) {
       REVIEWER_LOGIN_PASSWORD: REVIEWER.password,
       TRUSTED_PROXY: 'none',
       PASSKEY_RP_NAME: siteConfig.brand.name,
-      REDIS_URL: '',
+      REDIS_URL: process.env.AUTH_REDIS_URL ?? '',
+      AUTH_MAIL_FAKE: MAIL_FILE,
+      PLATFORM_EMAIL_NAME: siteConfig.brand.name,
+      MERCHANT_GOOGLE_CLIENT_ID: GOOGLE.clientId,
+      MERCHANT_GOOGLE_CLIENT_SECRET: GOOGLE.clientSecret,
+      GOOGLE_TOKEN_URL: TOKEN_URL,
       NODE_ENV: 'development',
       PORT: new URL(RS).port,
       POOL: '4',
@@ -184,6 +230,7 @@ async function rsCall(r: Req): Promise<Res> {
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
 const RAND32 = /^[A-Za-z0-9]{32}$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const maskUrl = (v: string) => v.replace(/([?&](?:state|code_challenge)=)[^&]+/g, '$1<rand>')
 function mask(v: unknown, key = ''): unknown {
   if (Array.isArray(v)) return v.map((x) => mask(x, key))
   if (v && typeof v === 'object') {
@@ -191,6 +238,7 @@ function mask(v: unknown, key = ''): unknown {
   }
   if (typeof v === 'string') {
     if (ISO.test(v)) return '<date>'
+    if (key === 'url' || key === 'location') return maskUrl(v)
     if (['challenge', 'token'].includes(key)) return `<${key}>`
     if (key === 'id' && RAND32.test(v)) return '<rand-id>'
     if (key === 'id' && /^[A-Za-z0-9_-]{20,}$/.test(v) && v.length < 50 && !v.startsWith('authp')) return '<b64-id>'
@@ -223,12 +271,16 @@ async function snap(sql: Sql) {
   const s = await sql`select s.user_id, s.active_organization_id, s.ip_address, s.user_agent,
       s.id like 'authp%' as fixture, s.token like 'authp%' as fixed_token,
       round(extract(epoch from (s.expires_at - now())) / 60) as expires_min,
-      s.updated_at > now() - interval '1 minute' as touched
+      s.updated_at > now() - interval '1 minute' as touched, s.reauthenticated_at > now() - interval '1 minute' as reauthed
     from session s join "user" x on x.id = s.user_id where x.email like '%@example.test'
     order by s.user_id, s.id like 'authp%' desc, s.id`
   const v = await sql`select identifier, value, round(extract(epoch from (expires_at - now())) / 60) as expires_min
     from verification where identifier like '%example.test%' or created_at > now() - interval '10 minutes' order by identifier`
-  const p = await sql`select id, name, counter from passkey where id like 'authp%' order by id`
+  const p = await sql`select case when p.id like 'authp%' then p.id else '<new>' end as id, p.name, p.counter, p.credential_id, p.public_key, p.device_type, p.backed_up, p.transports, p.aaguid, u.email
+    from passkey p join "user" u on u.id = p.user_id where u.email like '%@example.test' order by p.credential_id`
+  const a = await sql`select a.provider_id, a.account_id, u.email, a.access_token is not null as has_access, a.refresh_token, a.id_token is not null as has_id_token,
+      a.access_token_expires_at is not null as has_expiry, a.scope
+    from account a join "user" u on u.id = a.user_id where u.email like '%@example.test' order by u.email, a.provider_id`
   const m = await sql`select user_id, session_id is not null as has_session, method, ip_masked, user_agent, city, country
     from member_sign_in where user_id in (select id from "user" where email like '%@example.test') order by created_at, user_id`
   const maskVerif = v.map((r: Record<string, unknown>) => {
@@ -240,7 +292,7 @@ async function snap(sql: Sql) {
       expires_min: r.expires_min,
     }
   })
-  return { users: u, sessions: s, verification: maskVerif, passkeys: p, signIns: m }
+  return { users: u, sessions: s, verification: maskVerif, passkeys: p, accounts: a, signIns: m }
 }
 
 // ---- cases ----
@@ -260,8 +312,8 @@ async function run(c: Case) {
     return
   }
   const rs = await rsCall(r)
-  const a = { status: ts.status, empty: ts.empty, body: mask(ts.body), cookies: ts.cookies.map(maskCookie), headers: ts.headers }
-  const b = { status: rs.status, empty: rs.empty, body: mask(rs.body), cookies: rs.cookies.map(maskCookie), headers: rs.headers }
+  const a = { status: ts.status, empty: ts.empty, body: mask(ts.body), cookies: ts.cookies.map(maskCookie), headers: mask(ts.headers) }
+  const b = { status: rs.status, empty: rs.empty, body: mask(rs.body), cookies: rs.cookies.map(maskCookie), headers: mask(rs.headers) }
   const [dbA, dbB] = [await snap(oTs), await snap(oRs)]
   const okAnswer = eq(a, b)
   const okDb = eq(dbA, dbB)
@@ -326,7 +378,13 @@ const cases: Case[] = [
   { name: 'passkey register options: not fresh', req: { method: 'GET', path: '/passkey/generate-register-options', cookie: sessCookie(tok('old')) } },
   { name: 'passkey delete: own', req: { method: 'POST', path: '/passkey/delete-passkey', body: { id: 'authp_pk1' }, cookie: sessCookie(tok('fresh')) } },
   // email OTP
-  { name: 'otp send: sign-in (TS sends)', req: { method: 'POST', path: '/email-otp/send-verification-otp', body: { email: 'Owner@Example.test', type: 'sign-in' } } },
+  { name: 'otp send: sign-in', req: { method: 'POST', path: '/email-otp/send-verification-otp', body: { email: 'Owner@Example.test', type: 'sign-in' } } },
+  { name: 'otp send: sign-in, new address', req: { method: 'POST', path: '/email-otp/send-verification-otp', body: { email: 'brand.new@example.test', type: 'sign-in' } } },
+  { name: 'otp send: verification, no user', req: { method: 'POST', path: '/email-otp/send-verification-otp', body: { email: 'ghost@example.test', type: 'email-verification' } } },
+  { name: 'otp send: bad email', req: { method: 'POST', path: '/email-otp/send-verification-otp', body: { email: 'not-an-email', type: 'sign-in' } } },
+  { name: 'otp send: change-email (TS)', req: { method: 'POST', path: '/email-otp/send-verification-otp', body: { email: 'owner@example.test', type: 'change-email' } } },
+  { name: 'otp send: cross-site navigation', req: { method: 'POST', path: '/email-otp/send-verification-otp', body: { email: 'owner@example.test', type: 'sign-in' }, headers: { 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'navigate', origin: 'https://evil.example' } } },
+  { name: 'otp send: foreign origin', req: { method: 'POST', path: '/email-otp/send-verification-otp', body: { email: 'owner@example.test', type: 'sign-in' }, headers: { origin: 'https://evil.example' } } },
   { name: 'otp sign-in: wrong code', req: { method: 'POST', path: '/sign-in/email-otp', body: { email: 'staff@example.test', otp: '000000' } } },
   { name: 'otp sign-in: no code', req: { method: 'POST', path: '/sign-in/email-otp', body: { email: 'nobody@example.test', otp: '123456' } } },
   { name: 'otp sign-in: bad body', req: { method: 'POST', path: '/sign-in/email-otp', body: { email: 'staff@example.test' } } },
@@ -341,8 +399,16 @@ const cases: Case[] = [
   // sign-out
   { name: 'sign-out', req: { method: 'POST', path: '/sign-out', body: {}, cookie: sessCookie(tok('out')) } },
   { name: 'sign-out: no cookie', req: { method: 'POST', path: '/sign-out', body: {} } },
-  // not ported: must hand back
-  { name: 'verify-authentication (TS)', req: { method: 'POST', path: '/passkey/verify-authentication', body: { response: {} } } },
+  // odd shapes hand back
+  { name: 'verify-authentication: empty response (TS)', req: { method: 'POST', path: '/passkey/verify-authentication', body: { response: {} } } },
+  { name: 'verify-authentication: no challenge cookie', req: { method: 'POST', path: '/passkey/verify-authentication', body: { response: { id: 'Y3JlZDE', rawId: 'Y3JlZDE', type: 'public-key', response: { clientDataJSON: b64u('{}'), authenticatorData: b64u('x'.repeat(37)), signature: 'AA' } } } } },
+  // Google start
+  { name: 'social: start', req: { method: 'POST', path: '/sign-in/social', body: { provider: 'google', callbackURL: '/orders' } } },
+  { name: 'social: untrusted callback', req: { method: 'POST', path: '/sign-in/social', body: { provider: 'google', callbackURL: 'https://evil.example/x' } } },
+  { name: 'social: protocol-relative callback', req: { method: 'POST', path: '/sign-in/social', body: { provider: 'google', callbackURL: '//evil.example' } } },
+  { name: 'social: disableRedirect', req: { method: 'POST', path: '/sign-in/social', body: { provider: 'google', callbackURL: 'http://localhost:3300/x', disableRedirect: true } } },
+  { name: 'callback: no state', req: { method: 'GET', path: '/callback/google?code=code-new' } },
+  { name: 'callback: unknown state', req: { method: 'GET', path: '/callback/google?code=code-new&state=nope' } },
 ]
 
 await otpRow('staff@example.test', '246810')
@@ -352,6 +418,242 @@ await otpRow('late@example.test', '999999', 0, -1)
 await otpRow('tries@example.test', '444444', 3)
 
 for (const c of cases) await run(c)
+
+// ---- flows: several requests per side (fresh challenges and states), then one comparison ----
+async function flow(name: string, steps: (call: (r: Req) => Promise<Res>) => Promise<Res>) {
+  if (PROBE) return
+  const before = JSON.stringify(await snap(oRs))
+  const ts = await steps((r) => tsCall(r))
+  const backs: string[] = []
+  const rs = await steps(async (r) => {
+    const x = await rsCall(r)
+    if (x.fallback) backs.push(x.fallback)
+    return x
+  })
+  const a = { status: ts.status, empty: ts.empty, body: mask(ts.body), cookies: ts.cookies.map(maskCookie), headers: mask(ts.headers) }
+  const b = { status: rs.status, empty: rs.empty, body: mask(rs.body), cookies: rs.cookies.map(maskCookie), headers: mask(rs.headers) }
+  const [dbA, dbB] = [await snap(oTs), await snap(oRs)]
+  if (backs.length) {
+    back++
+    console.log(`FALLBACK ${name}: ${backs.join('; ')}${before !== JSON.stringify(dbB) && !eq(dbA, dbB) ? ' (replay differs!)' : ''}`)
+  } else if (eq(a, b) && eq(dbA, dbB)) {
+    pass++
+    console.log(`ok   ${name}`)
+  } else {
+    fail++
+    fails.push(name)
+    console.log(`FAIL ${name}`)
+    if (!eq(a, b)) console.log('  TS:', JSON.stringify(a), '\n  RS:', JSON.stringify(b))
+    if (!eq(dbA, dbB)) console.log('  DB TS:', JSON.stringify(dbA), '\n  DB RS:', JSON.stringify(dbB))
+  }
+}
+const check = (name: string, ok: boolean, note = '') => {
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${note ? ` (${note})` : ''}`)
+  if (ok) pass++
+  else {
+    fail++
+    fails.push(name)
+  }
+}
+
+// The sign-in code email Rust wrote to the fake sender equals TS's own render for the code it stored.
+if (!PROBE) {
+  const { renderEmail } = await import('../../../packages/notifications/src/templates/index.ts')
+  const mails = (() => {
+    try {
+      return readFileSync(MAIL_FILE, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l) as { to: string; template: string; subject: string; text: string; html: string })
+    } catch {
+      return []
+    }
+  })()
+  const [row] = await oRs`select value from verification where identifier = 'sign-in-otp-owner@example.test' order by created_at desc limit 1`
+  const code = String(row?.value ?? '').split(':')[0] ?? ''
+  const mail = mails.find((m) => m.to === 'owner@example.test')
+  const want = await renderEmail('login_code', { storeName: siteConfig.brand.name, customerName: '', totalLabel: '', lines: [], paymentMethodLabel: '', code })
+  check('otp send: Rust email = TS render', !!mail && mail.template === 'login_code' && mail.subject === want.subject && mail.text === want.text && mail.html === want.html, mail ? '' : 'no email captured')
+  check('otp send: no email for an unknown address on verification', !mails.some((m) => m.to === 'ghost@example.test'))
+}
+
+// ---- passkeys: a software authenticator (made-up P-256 key) ----
+const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+const jwk = publicKey.export({ format: 'jwk' }) as { x: string; y: string }
+const COSE = Buffer.concat([
+  Buffer.from([0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21, 0x58, 0x20]),
+  Buffer.from(jwk.x, 'base64url'),
+  Buffer.from([0x22, 0x58, 0x20]),
+  Buffer.from(jwk.y, 'base64url'),
+])
+const CRED = Buffer.from('parity-credential-0001')
+const RP_HASH = createHash('sha256').update(new URL(BASE_URL).hostname).digest()
+const u32 = (n: number) => Buffer.from([(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255])
+const authData = (flags: number, counter: number, attested: boolean) =>
+  Buffer.concat([RP_HASH, Buffer.from([flags]), u32(counter), attested ? Buffer.concat([Buffer.alloc(16), Buffer.from([0, CRED.length]), CRED, COSE]) : Buffer.alloc(0)])
+const cborText = (t: string) => Buffer.concat([Buffer.from([0x60 + t.length]), Buffer.from(t)])
+const cborBytes = (b: Buffer) => Buffer.concat([b.length < 256 ? Buffer.from([0x58, b.length]) : Buffer.from([0x59, b.length >> 8, b.length & 255]), b])
+const clientData = (type: string, challenge: string, origin = ORIGIN) => Buffer.from(JSON.stringify({ type, challenge, origin, crossOrigin: false }))
+const registration = (challenge: string) => {
+  const att = Buffer.concat([Buffer.from([0xa3]), cborText('fmt'), cborText('none'), cborText('attStmt'), Buffer.from([0xa0]), cborText('authData'), cborBytes(authData(0x45, 0, true))])
+  return {
+    id: b64u(CRED),
+    rawId: b64u(CRED),
+    type: 'public-key',
+    response: { clientDataJSON: b64u(clientData('webauthn.create', challenge)), attestationObject: b64u(att), transports: ['internal', 'hybrid'] },
+    clientExtensionResults: {},
+    authenticatorAttachment: 'platform',
+  }
+}
+const assertion = (challenge: string, counter: number, opts: { flags?: number; origin?: string; tamper?: boolean } = {}) => {
+  const ad = authData(opts.flags ?? 0x05, counter, false)
+  const cd = clientData('webauthn.get', challenge, opts.origin)
+  const sig = signData('sha256', Buffer.concat([ad, createHash('sha256').update(cd).digest()]), { key: privateKey, dsaEncoding: 'der' })
+  if (opts.tamper) sig[sig.length - 1] ^= 1
+  return {
+    id: b64u(CRED),
+    rawId: b64u(CRED),
+    type: 'public-key',
+    response: { clientDataJSON: b64u(cd), authenticatorData: b64u(ad), signature: b64u(sig), userHandle: b64u('authp_staff') },
+    clientExtensionResults: {},
+  }
+}
+const challengeOf = (res: Res) => String((res.body as { challenge?: string } | null)?.challenge ?? '')
+const pkCookie = (res: Res) => cookieFrom(res, 'better-auth-passkey')
+const staff = sessCookie(tok('staff'))
+
+await flow('passkey: register', async (call) => {
+  const opt = await call({ method: 'GET', path: '/passkey/generate-register-options', cookie: staff })
+  return call({ method: 'POST', path: '/passkey/verify-registration', body: { response: registration(challengeOf(opt)), name: ' Parity key ' }, cookie: `${staff}; ${pkCookie(opt)}` })
+})
+await flow('passkey: register, wrong challenge', async (call) => {
+  const opt = await call({ method: 'GET', path: '/passkey/generate-register-options', cookie: staff })
+  return call({ method: 'POST', path: '/passkey/verify-registration', body: { response: registration('not-the-challenge') }, cookie: `${staff}; ${pkCookie(opt)}` })
+})
+const signIn = (counter: number, opts: Parameters<typeof assertion>[2] = {}) => async (call: (r: Req) => Promise<Res>) => {
+  const opt = await call({ method: 'GET', path: '/passkey/generate-authenticate-options' })
+  return call({ method: 'POST', path: '/passkey/verify-authentication', body: { response: assertion(challengeOf(opt), counter, opts) }, cookie: pkCookie(opt) })
+}
+await flow('passkey: sign in', signIn(1))
+await flow('passkey: sign in, counter replayed', signIn(1))
+await flow('passkey: sign in, bad signature', signIn(2, { tamper: true }))
+await flow('passkey: sign in, other origin', signIn(3, { origin: 'https://evil.example' }))
+await flow('passkey: sign in, challenge reused', async (call) => {
+  const opt = await call({ method: 'GET', path: '/passkey/generate-authenticate-options' })
+  const body = { response: assertion(challengeOf(opt), 4) }
+  await call({ method: 'POST', path: '/passkey/verify-authentication', body, cookie: pkCookie(opt) })
+  return call({ method: 'POST', path: '/passkey/verify-authentication', body: { response: assertion(challengeOf(opt), 5) }, cookie: pkCookie(opt) })
+})
+
+// ---- Google: start on each side, then the callback with the fake token server's code ----
+const google = (code: string | null, opts: { noCookie?: boolean; error?: string } = {}) => async (call: (r: Req) => Promise<Res>) => {
+  const start = await call({ method: 'POST', path: '/sign-in/social', body: { provider: 'google', callbackURL: '/orders', newUserCallbackURL: '/welcome', errorCallbackURL: '/login' } })
+  const state = new URL(String((start.body as { url?: string } | null)?.url ?? 'https://x.invalid/')).searchParams.get('state') ?? ''
+  const q = new URLSearchParams({ state })
+  if (code) q.set('code', code)
+  if (opts.error) q.set('error', opts.error)
+  return call({ method: 'GET', path: `/callback/google?${q}`, cookie: opts.noCookie ? undefined : cookieFrom(start, 'better-auth.state') })
+}
+await flow('google: new member', google('code-new'))
+await flow('google: link to verified member', google('code-owner'))
+await flow('google: linked member again', google('code-owner'))
+await flow('google: Google says unverified', google('code-unver'))
+await flow('google: member email unverified', google('code-localunver'))
+await flow('google: no email', google('code-noemail'))
+await flow('google: bad code', google('code-bad'))
+await flow('google: no code', google(null))
+await flow('google: Google error', google(null, { error: 'access_denied' }))
+await flow('google: state cookie missing', google('code-new', { noCookie: true }))
+if (!PROBE) {
+  const { symmetricDecrypt } = await import(Bun.resolveSync('better-auth/crypto', join(API_DIR, '../auth')))
+  const [acc] = await oRs`select a.access_token from account a join "user" u on u.id = a.user_id where u.email = 'owner@example.test' and a.provider_id = 'google'`
+  const plain = acc ? await symmetricDecrypt({ key: SECRET, data: String(acc.access_token) }).catch(() => null) : null
+  check('google: Rust-encrypted token opens with TS symmetricDecrypt', plain === 'ya29.code-owner')
+}
+
+// ---- step-up (`reauth.*`): TS router in process vs api-rs /api/rpc ----
+if (!PROBE) {
+  const from = (spec: string) => import(Bun.resolveSync(spec, API_DIR))
+  const { call: orpcCall, ORPCError } = await from('@orpc/server')
+  const { appRouter } = await import('../../../packages/api/src/routers/_app')
+  const { procedureAt } = await import('../../../packages/api/src/mcp/action-catalogue')
+  const dbTs = createDb(appUrl(TS_DB))
+  const tsMail: unknown[] = []
+  const platformEmail = {
+    transport: {
+      fromEmail: 'noreply@example.test',
+      fromName: siteConfig.brand.name,
+      channel: () => ({
+        send: async (m: unknown) => {
+          tsMail.push(m)
+          return { ok: true }
+        },
+      }),
+    },
+  }
+  const noLimit = { hit: async (_k: string, _w: number, now: number) => ({ count: 1, oldestMs: now }) }
+  const headers = new Headers({ cookie: staff, 'user-agent': 'auth-parity/1.0' })
+  const tsRpc = async (path: string, input: unknown) => {
+    try {
+      const out = await orpcCall(procedureAt(appRouter, path), input, {
+        context: { db: dbTs, auth: authTs, headers, rateLimit: noLimit, platformEmail, appUrl: BASE_URL, notifications: { add: async () => undefined } },
+        path: path.split('.'),
+      } as never)
+      return { status: 200, body: { json: out } }
+    } catch (e) {
+      if (e instanceof ORPCError) return { status: (e as { status: number }).status, body: { json: JSON.parse(JSON.stringify((e as { toJSON(): unknown }).toJSON())) } }
+      return { status: 500, body: { error: String(e) } }
+    }
+  }
+  const rsRpc = async (path: string, input: unknown) => {
+    const res = await fetch(`${RS}/api/rpc/${path.replaceAll('.', '/')}`, {
+      method: 'POST',
+      headers: { cookie: staff, 'user-agent': 'auth-parity/1.0', 'content-type': 'application/json' },
+      body: JSON.stringify(input === undefined ? {} : { json: input, meta: [] }),
+    })
+    const text = await res.text()
+    if (res.headers.get('x-api-rs') === 'fallback') return { status: res.status, fallback: res.headers.get('x-api-rs-reason') ?? text }
+    return { status: res.status, body: JSON.parse(text) as unknown }
+  }
+  const stepFlow = async (name: string, steps: (rpc: (p: string, i: unknown) => Promise<{ status: number; body?: unknown; fallback?: string }>) => Promise<{ status: number; body?: unknown; fallback?: string }>) => {
+    const ts = await steps(tsRpc)
+    const backs: string[] = []
+    const rs = await steps(async (p, i) => {
+      const r = await rsRpc(p, i)
+      if (r.fallback) backs.push(r.fallback)
+      return r
+    })
+    const [dbA, dbB] = [await snap(oTs), await snap(oRs)]
+    if (backs.length) {
+      back++
+      console.log(`FALLBACK ${name}: ${backs.join('; ')}`)
+      return
+    }
+    const a = { status: ts.status, body: mask(ts.body) }
+    const b = { status: rs.status, body: mask(rs.body) }
+    if (eq(a, b) && eq(dbA, dbB)) {
+      pass++
+      console.log(`ok   ${name}`)
+    } else {
+      fail++
+      fails.push(name)
+      console.log(`FAIL ${name}\n  TS: ${JSON.stringify(a)}\n  RS: ${JSON.stringify(b)}`)
+      if (!eq(dbA, dbB)) console.log('  DB TS:', JSON.stringify(dbA), '\n  DB RS:', JSON.stringify(dbB))
+    }
+  }
+  await stepFlow('step-up: status', (rpc) => rpc('reauth.status', undefined))
+  await stepFlow('step-up: verify with nothing', (rpc) => rpc('reauth.verify', {}))
+  await stepFlow('step-up: passkey options', (rpc) => rpc('reauth.passkeyOptions', undefined))
+  const stepPasskey = (counter: number, flags = 0x05) => async (rpc: (p: string, i: unknown) => Promise<{ status: number; body?: unknown }>) => {
+    const opt = await rpc('reauth.passkeyOptions', undefined)
+    const challenge = String((opt.body as { json?: { challenge?: string } })?.json?.challenge ?? '')
+    return rpc('reauth.verify', { passkeyResponse: assertion(challenge, counter, { flags }) })
+  }
+  await stepFlow('step-up: passkey without user verification', stepPasskey(20, 0x01))
+  await stepFlow('step-up: passkey', stepPasskey(21))
+  await stepFlow('step-up: status after', (rpc) => rpc('reauth.status', undefined))
+  await stepFlow('step-up: passkey response null', (rpc) => rpc('reauth.verify', { passkeyResponse: null }))
+  // These two need Redis on the Rust side (AUTH_REDIS_URL); without it they hand back.
+  await stepFlow('step-up: send code', (rpc) => rpc('reauth.sendOtp', undefined))
+  await stepFlow('step-up: wrong code', (rpc) => rpc('reauth.verify', { otp: '000000' }))
+}
 
 // ---- cross: a TS session works on Rust and a Rust session works on TS (both on the RS copy) ----
 if (!PROBE) {
@@ -393,6 +695,8 @@ if (!PROBE) {
 }
 
 rsProc?.kill()
+fakeGoogle.stop(true)
+rmSync(MAIL_FILE, { force: true })
 await oTs.end()
 await oRs.end()
 for (const db of [TS_DB, RS_DB]) {

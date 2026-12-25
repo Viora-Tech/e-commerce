@@ -4,8 +4,8 @@ use axum::http::Method;
 use base64::Engine;
 use serde_json::{json, Map, Value};
 
-use super::cookies;
 use super::store::{self, now_ms, Read, ReadOpts, Sess};
+use super::{cookies, google, mail, webauthn};
 use super::{fallback, limit, Config, Out, Reply, Req};
 use crate::AppState;
 
@@ -28,6 +28,11 @@ pub async fn route(st: &AppState, cfg: &Config, req: &Req) -> Out {
             | (&Method::GET, "/passkey/generate-authenticate-options")
             | (&Method::GET, "/passkey/generate-register-options")
             | (&Method::POST, "/sign-in/reviewer-password")
+            | (&Method::POST, "/email-otp/send-verification-otp")
+            | (&Method::POST, "/passkey/verify-registration")
+            | (&Method::POST, "/passkey/verify-authentication")
+            | (&Method::POST, "/sign-in/social")
+            | (&Method::GET, "/callback/google")
     );
     if !known {
         return fallback("not ported");
@@ -39,17 +44,31 @@ pub async fn route(st: &AppState, cfg: &Config, req: &Req) -> Out {
         return Out::Done(r);
     }
     if req.method == Method::POST {
-        // Redirect targets in the body are checked against trusted origins by TS.
-        if let Some(b) = req.body.as_ref().and_then(|b| b.as_object()) {
-            if ["callbackURL", "redirectTo", "errorCallbackURL", "newUserCallbackURL"].iter().any(|k| b.contains_key(*k)) {
-                return fallback("redirect URL in body");
+        // `formCsrfMiddleware` on the two sign-in-code routes: without a cookie the Fetch
+        // Metadata headers decide; with one, the plain origin check (below).
+        let form = matches!(path, "/sign-in/email-otp" | "/email-otp/send-verification-otp");
+        if form && !req.headers.contains_key(axum::http::header::COOKIE) {
+            if let Err(o) = form_csrf(cfg, req) {
+                return o;
             }
-        }
-        if req.query("callbackURL").is_some() {
-            return fallback("callbackURL in query");
-        }
-        if let Err(o) = origin_check(cfg, req) {
+        } else if let Err(o) = origin_check(cfg, req, false) {
             return o;
+        }
+        // `originCheckMiddleware`: redirect targets must be trusted. Only Google sign-in takes
+        // them; elsewhere TS decides what an unexpected one means.
+        if path == "/sign-in/social" {
+            if let Err(o) = callback_urls(cfg, req) {
+                return o;
+            }
+        } else {
+            if let Some(b) = req.body.as_ref().and_then(|b| b.as_object()) {
+                if ["callbackURL", "redirectTo", "errorCallbackURL", "newUserCallbackURL"].iter().any(|k| b.contains_key(*k)) {
+                    return fallback("redirect URL in body");
+                }
+            }
+            if req.query("callbackURL").is_some() {
+                return fallback("callbackURL in query");
+            }
         }
     }
     let secret = st.secret.as_str();
@@ -72,6 +91,11 @@ pub async fn route(st: &AppState, cfg: &Config, req: &Req) -> Out {
         "/passkey/generate-authenticate-options" => passkey_auth_options(&db, cfg, req, secret).await,
         "/passkey/generate-register-options" => passkey_register_options(&db, cfg, req, secret).await,
         "/sign-in/reviewer-password" => reviewer(&db, cfg, req, secret).await,
+        "/email-otp/send-verification-otp" => send_otp(&db, cfg, req).await,
+        "/passkey/verify-registration" => passkey_verify_registration(&db, cfg, req, secret).await,
+        "/passkey/verify-authentication" => passkey_verify_authentication(&db, cfg, req, secret).await,
+        "/sign-in/social" => google::sign_in(&db, cfg, req, secret).await,
+        "/callback/google" => google::callback(&db, cfg, req, secret).await,
         _ => Err(fallback("not ported")),
     };
     match r {
@@ -90,9 +114,10 @@ fn dbe(e: tokio_postgres::Error) -> Out {
     Out::Fallback(store::db_err(e))
 }
 
-/// `validateOrigin` (origin-check.ts): only when the request carries cookies.
-fn origin_check(cfg: &Config, req: &Req) -> Result<(), Out> {
-    if !req.headers.contains_key(axum::http::header::COOKIE) {
+/// `validateOrigin(ctx, force)` (origin-check.ts): only when the request carries cookies, unless
+/// forced (a sign-in form with Fetch Metadata or an Origin/Referer).
+fn origin_check(cfg: &Config, req: &Req, force: bool) -> Result<(), Out> {
+    if !force && !req.headers.contains_key(axum::http::header::COOKIE) {
         return Ok(());
     }
     let origin = req.header("origin").unwrap_or("");
@@ -119,6 +144,88 @@ fn origin_check(cfg: &Config, req: &Req) -> Result<(), Out> {
         eprintln!("auth: invalid origin");
         invalid()
     }
+}
+
+/// `validateFormCsrf` without a cookie: a cross-site navigation is refused, any Fetch Metadata
+/// or Origin/Referer is checked like an origin.
+fn form_csrf(cfg: &Config, req: &Req) -> Result<(), Out> {
+    let h = |n: &str| req.header(n).map(str::trim).filter(|v| !v.is_empty());
+    let (site, mode, dest) = (h("sec-fetch-site"), h("sec-fetch-mode"), h("sec-fetch-dest"));
+    if site.is_some() || mode.is_some() || dest.is_some() {
+        if req.header("sec-fetch-site") == Some("cross-site") && req.header("sec-fetch-mode") == Some("navigate") {
+            return Err(Out::Done(Reply::new().error(
+                403,
+                "CROSS_SITE_NAVIGATION_LOGIN_BLOCKED",
+                "Cross-site navigation login blocked. This request appears to be a CSRF attack.",
+            )));
+        }
+        return origin_check(cfg, req, true);
+    }
+    if req.header("origin").map(|v| !v.is_empty()).unwrap_or(false) || req.header("referer").map(|v| !v.is_empty()).unwrap_or(false) {
+        return origin_check(cfg, req, true);
+    }
+    Ok(())
+}
+
+/// `isSafeRelativeURL` (trusted-origins.ts).
+fn safe_relative(v: &str) -> bool {
+    if !v.starts_with('/') || v.starts_with("//") || v.contains('\\') || v.chars().any(|c| (c as u32) < 0x20 || (0x7f..=0x9f).contains(&(c as u32))) {
+        return false;
+    }
+    let path = v.split(['?', '#']).next().unwrap_or("");
+    let lower = path.to_ascii_lowercase();
+    if lower.contains("%2f") || lower.contains("%5c") {
+        return false;
+    }
+    const REF: &str = "https://better-auth.invalid";
+    url::Url::parse(REF).ok().and_then(|b| b.join(v).ok()).map(|u| u.origin().ascii_serialization() == REF).unwrap_or(false)
+}
+
+/// `ctx.context.isTrustedOrigin(url, { allowRelativePaths: true })` for http(s) and relative URLs;
+/// None: a custom scheme (TS decides).
+fn trusted_url(cfg: &Config, v: &str) -> Option<bool> {
+    if v.starts_with('/') {
+        return Some(safe_relative(v));
+    }
+    match url::Url::parse(v) {
+        Ok(u) if matches!(u.scheme(), "http" | "https") => {
+            let o = u.origin().ascii_serialization();
+            Some(cfg.trusted.iter().any(|t| *t == o))
+        }
+        Ok(_) => None,
+        Err(_) => Some(false),
+    }
+}
+
+/// `originCheckMiddleware`'s callback URL checks, in its order.
+fn callback_urls(cfg: &Config, req: &Req) -> Result<(), Out> {
+    let b = req.body.as_ref().and_then(|b| b.as_object());
+    let body_s = |k: &str| b.and_then(|b| b.get(k));
+    let checks: [(Option<&Value>, &str, &str); 4] = [
+        (body_s("callbackURL"), "INVALID_CALLBACK_URL", "Invalid callbackURL"),
+        (body_s("redirectTo"), "INVALID_REDIRECT_URL", "Invalid redirectURL"),
+        (body_s("errorCallbackURL"), "INVALID_ERROR_CALLBACK_URL", "Invalid errorCallbackURL"),
+        (body_s("newUserCallbackURL"), "INVALID_NEW_USER_CALLBACK_URL", "Invalid newUserCallbackURL"),
+    ];
+    if req.query("callbackURL").is_some() {
+        return Err(fallback("callbackURL in query"));
+    }
+    for (v, code, msg) in checks {
+        match v {
+            None | Some(Value::Null) | Some(Value::Bool(false)) => {}
+            Some(Value::String(s)) if s.is_empty() => {}
+            Some(Value::String(s)) => match trusted_url(cfg, s) {
+                Some(true) => {}
+                Some(false) => {
+                    eprintln!("auth: untrusted redirect URL");
+                    return Err(Out::Done(Reply::new().error(403, code, msg)));
+                }
+                None => return Err(fallback("custom scheme redirect URL")),
+            },
+            Some(_) => return Err(fallback("redirect URL is not a string")),
+        }
+    }
+    Ok(())
 }
 
 /// The session for an endpoint behind `sessionMiddleware`: None → 401.
@@ -250,28 +357,16 @@ async fn sign_in_otp(db: &store::Db, cfg: &Config, req: &Req, secret: &str) -> R
     let identifier = format!("sign-in-otp-{email}");
     let now = now_ms();
 
-    // findVerificationValue: the newest row, then Better Auth deletes every expired row.
-    let find = db.prepare_cached("select expires_at from verification where identifier = $1 order by created_at desc limit 1").await.map_err(dbe)?;
-    let existing = db.query_opt(&find, &[&identifier]).await.map_err(dbe)?;
-    let cleanup = db.prepare_cached("delete from verification where expires_at < $1").await.map_err(dbe)?;
-    db.execute(&cleanup, &[&now]).await.map_err(dbe)?;
-    if let Some(row) = existing {
-        let exp: chrono::DateTime<chrono::Utc> = row.get(0);
+    // findVerificationValue (also drops every expired row), then the atomic consume.
+    if let Some((_, exp)) = store::find_verification(db, &identifier, now).await.map_err(fb)? {
         if exp < now {
-            let del = db.prepare_cached("delete from verification where identifier = $1").await.map_err(dbe)?;
-            db.execute(&del, &[&identifier]).await.map_err(dbe)?;
+            store::delete_verification(db, &identifier).await.map_err(fb)?;
             return Ok(otp_err("OTP_EXPIRED"));
         }
     }
-    // consumeVerificationValue: one statement deletes the identifier's rows and only one racer
-    // gets them back, so a right code works once.
-    let consume = db.prepare_cached("delete from verification where identifier = $1 returning value, expires_at, created_at").await.map_err(dbe)?;
-    let rows = db.query(&consume, &[&identifier]).await.map_err(dbe)?;
-    let Some(latest) = rows.iter().max_by_key(|r| r.get::<_, chrono::DateTime<chrono::Utc>>("created_at")) else {
+    let Some((value, expires)) = store::consume_verification(db, &identifier).await.map_err(fb)? else {
         return Ok(otp_err("INVALID_OTP"));
     };
-    let value: String = latest.get("value");
-    let expires: chrono::DateTime<chrono::Utc> = latest.get("expires_at");
     if expires < now {
         return Ok(otp_err("INVALID_OTP"));
     }
@@ -584,7 +679,7 @@ async fn passkey_auth_options(db: &store::Db, cfg: &Config, req: &Req, secret: &
     }
     o.insert("timeout".into(), 60000.into());
     o.insert("userVerification".into(), "preferred".into());
-    let data = json!({ "expectedChallenge": ch, "userData": { "id": sess.as_ref().map(|s| s.user_id()).unwrap_or("") } });
+    let data = json!({ "type": "authentication", "expectedChallenge": ch, "userData": { "id": sess.as_ref().map(|s| s.user_id()).unwrap_or("") } });
     store_challenge(db, cfg, &mut out, secret, &data).await?;
     Ok(out.json(Value::Object(o)))
 }
@@ -626,12 +721,179 @@ async fn passkey_register_options(db: &store::Db, cfg: &Config, req: &Req, secre
         "hints": [],
     });
     let data = json!({
+        "type": "registration",
         "expectedChallenge": ch,
         "userData": { "id": s.user_id(), "name": name, "displayName": name },
         "context": null,
     });
     store_challenge(db, cfg, &mut out, secret, &data).await?;
     Ok(out.json(options))
+}
+
+// ---- /email-otp/send-verification-otp (plugins/email-otp/routes.ts) ----
+
+/// zod 4 `z.email()` on the lowercased address; false: TS decides (it may refuse it).
+fn plain_email(e: &str) -> bool {
+    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let re = RE.get_or_init(|| regex::Regex::new(r"^[A-Za-z0-9_'+\-\.]*[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$").expect("email regex"));
+    !e.starts_with('.') && !e.contains("..") && re.is_match(e)
+}
+
+async fn send_otp(db: &store::Db, _cfg: &Config, req: &Req) -> R {
+    let Some(b) = body_obj(req) else { return Err(fallback("send body")) };
+    let (Some(email), Some(kind)) = (b.get("email").and_then(|v| v.as_str()), b.get("type").and_then(|v| v.as_str())) else {
+        return Err(fallback("send body (TS gives the Zod message)"));
+    };
+    if !only_keys(b, &["email", "type"]) {
+        return Err(fallback("send body has extra fields"));
+    }
+    if !matches!(kind, "sign-in" | "email-verification" | "forget-password") {
+        return Err(fallback("OTP type handled in TS"));
+    }
+    if !email.is_ascii() {
+        return Err(fallback("non-ASCII email (JS lowercasing)"));
+    }
+    let email = email.to_ascii_lowercase();
+    if !plain_email(&email) {
+        return Err(fallback("email TS may refuse"));
+    }
+    // `dev`: TS prints the code for the dev login page; no platform account: TS refuses.
+    let Some(platform) = mail::platform() else { return Err(fallback("no platform email sender")) };
+    let identifier = format!("{kind}-otp-{email}");
+    let now = now_ms();
+    let otp = store::random_string(6, b"0123456789");
+    store::create_verification(db, &identifier, &format!("{otp}:0"), now + chrono::Duration::minutes(10), now).await.map_err(fb)?;
+    if kind != "sign-in" && store::find_user_by_email(db, &email).await.map_err(fb)?.is_none() {
+        store::delete_verification(db, &identifier).await.map_err(fb)?;
+        return Ok(Reply::new().json(json!({ "success": true })));
+    }
+    if !mail::send_login_code(platform, &email, &otp).await {
+        // `sendOtp` throws a plain Error: Better Auth answers 500 with no body.
+        let mut r = Reply::new();
+        r.status = 500;
+        r.body = None;
+        return Ok(r);
+    }
+    Ok(Reply::new().json(json!({ "success": true })))
+}
+
+// ---- passkey ceremonies ----
+
+/// The challenge cookie's verification row, consumed: Ok(Some(data)) or the plugin's refusal.
+async fn take_challenge(db: &store::Db, cfg: &Config, req: &Req, secret: &str, ceremony: &str) -> Result<Result<Value, Reply>, Out> {
+    let refused = || Reply::new().error(400, "CHALLENGE_NOT_FOUND", "Challenge not found");
+    let Some(token) = cookies::get_signed(req, &cookies::name(cfg, cookies::PASSKEY), secret) else { return Ok(Err(refused())) };
+    let Some((value, _)) = store::consume_verification(db, &token).await.map_err(fb)? else { return Ok(Err(refused())) };
+    let data: Value = serde_json::from_str(&value).unwrap_or(Value::Null);
+    if data.get("type").and_then(|v| v.as_str()) != Some(ceremony) {
+        return Ok(Err(refused()));
+    }
+    Ok(Ok(data))
+}
+
+async fn passkey_verify_registration(db: &store::Db, cfg: &Config, req: &Req, secret: &str) -> R {
+    let Some(b) = body_obj(req) else { return Err(fallback("verify body")) };
+    if !only_keys(b, &["response", "name", "createSession"]) {
+        return Err(fallback("verify body has extra fields"));
+    }
+    let name = match b.get("name") {
+        None => None,
+        Some(Value::String(n)) => Some(n.trim().to_string()).filter(|n| !n.is_empty()),
+        Some(_) => return Err(fallback("verify name type")),
+    };
+    match b.get("createSession") {
+        None | Some(Value::Bool(false)) => {}
+        Some(_) => return Err(fallback("createSession handled in TS")),
+    }
+    let parsed = match b.get("response").map(webauthn::parse_registration) {
+        Some(Ok(p)) => p,
+        Some(Err(why)) => return Err(fallback(format!("registration: {why}"))),
+        None => return Err(fallback("registration without a response")),
+    };
+    let mut out = Reply::new();
+    let Some(s) = need_session(db, cfg, req, &mut out, secret).await? else { return Ok(unauthorized()) };
+    let fresh = s.created_at().map(|c| now_ms() - c < store::FRESH_AGE).unwrap_or(false);
+    if !fresh {
+        return Ok(out.error(403, "SESSION_NOT_FRESH", "Session is not fresh"));
+    }
+    let data = match take_challenge(db, cfg, req, secret, "registration").await? {
+        Ok(d) => d,
+        Err(refused) => return Ok(refused),
+    };
+    let want_user = data.pointer("/userData/id").and_then(|v| v.as_str()).unwrap_or("");
+    if want_user != s.user_id() {
+        return Ok(out.error(401, "YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY", "You are not allowed to register this passkey"));
+    }
+    let challenge = data.get("expectedChallenge").and_then(|v| v.as_str()).unwrap_or("");
+    let cred = match webauthn::verify_registration(&parsed, challenge, &cfg.origin, &cfg.rp_id) {
+        Ok(c) => c,
+        Err(why) => {
+            eprintln!("auth: passkey registration failed: {why}");
+            return Ok(out.error(500, "FAILED_TO_VERIFY_REGISTRATION", "Failed to verify registration"));
+        }
+    };
+    let now = now_ms();
+    let public_key = base64::engine::general_purpose::STANDARD.encode(&cred.public_key);
+    let sql = format!(
+        // rust-api-ok: fixed column list
+        "insert into passkey (id, name, public_key, user_id, credential_id, counter, device_type, backed_up, transports, created_at, aaguid)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning {}",
+        store::PASSKEY_COLS
+    );
+    let st = db.prepare_cached(&sql).await.map_err(dbe)?;
+    let row = db
+        .query_one(&st, &[&store::gen_id(), &name, &public_key, &s.user_id(), &cred.credential_id, &(cred.counter as i32), &cred.device_type, &cred.backed_up, &parsed.transports, &now, &cred.aaguid])
+        .await
+        .map_err(dbe)?;
+    Ok(out.json(store::passkey_json(&row)))
+}
+
+async fn passkey_verify_authentication(db: &store::Db, cfg: &Config, req: &Req, secret: &str) -> R {
+    let Some(b) = body_obj(req) else { return Err(fallback("verify body")) };
+    if !only_keys(b, &["response"]) {
+        return Err(fallback("verify body has extra fields"));
+    }
+    let parsed = match b.get("response") {
+        Some(r @ Value::Object(_)) => match webauthn::parse_assertion(r) {
+            Ok(p) => p,
+            Err(why) => return Err(fallback(format!("assertion: {why}"))),
+        },
+        _ => return Err(fallback("verify response is not an object")),
+    };
+    let data = match take_challenge(db, cfg, req, secret, "authentication").await? {
+        Ok(d) => d,
+        Err(refused) => return Ok(refused),
+    };
+    // rust-api-ok: fixed column list
+    let sql = format!("select {} from passkey where credential_id = $1 limit 1", store::PASSKEY_COLS);
+    let st = db.prepare_cached(&sql).await.map_err(dbe)?;
+    let Some(pk) = db.query_opt(&st, &[&parsed.id]).await.map_err(dbe)? else {
+        return Ok(Reply::new().error(401, "PASSKEY_NOT_FOUND", "Passkey not found"));
+    };
+    let failed = || Reply::new().error(400, "AUTHENTICATION_FAILED", "Authentication failed");
+    let Ok(key) = base64::engine::general_purpose::STANDARD.decode(pk.get::<_, String>("public_key")) else { return Ok(failed()) };
+    let challenge = data.get("expectedChallenge").and_then(|v| v.as_str()).unwrap_or("");
+    let stored: i32 = pk.get("counter");
+    let counter = match webauthn::verify_assertion(&parsed, challenge, &cfg.origin, &cfg.rp_id, &key, stored as i64, false) {
+        Ok(c) => c,
+        Err(why) => {
+            eprintln!("auth: passkey sign-in failed: {why}");
+            return Ok(failed());
+        }
+    };
+    let pk_id: String = pk.get("id");
+    let user_id: String = pk.get("user_id");
+    let upd = db.prepare_cached("update passkey set counter = $2 where id = $1").await.map_err(dbe)?;
+    db.execute(&upd, &[&pk_id, &(counter as i32)]).await.map_err(dbe)?;
+    let now = now_ms();
+    let session = open_session(db, cfg, req, &user_id, "/passkey/verify-authentication", now).await?;
+    let Some(user) = store::find_user_by_id(db, &user_id).await.map_err(fb)? else {
+        return Ok(Reply::new().error(500, "INTERNAL_SERVER_ERROR", "User not found"));
+    };
+    let sess = Sess { session, user };
+    let mut out = Reply::new();
+    store::set_session_cookie(cfg, req, &mut out, secret, &sess, None, now);
+    Ok(out.json(json!({ "session": sess.session, "user": sess.user })))
 }
 
 #[cfg(test)]
@@ -654,5 +916,16 @@ mod tests {
         assert!(!ct_eq_any("", "a"));
         assert!(coerce_bool(Some("false")));
         assert!(!coerce_bool(Some("")));
+    }
+
+    #[test]
+    fn emails_and_relative_urls() {
+        assert!(plain_email("owner@example.test"));
+        assert!(!plain_email(".a@example.test"));
+        assert!(!plain_email("a@b"));
+        assert!(safe_relative("/orders?x=1"));
+        assert!(!safe_relative("//evil.test"));
+        assert!(!safe_relative("/a/%2F/b"));
+        assert!(!safe_relative("/\\evil"));
     }
 }

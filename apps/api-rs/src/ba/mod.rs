@@ -4,18 +4,24 @@
 //! `better-auth.session_token` cookie and the same `session_data` cookie cache, so a session
 //! made by TS works here and one made here works in TS, and both can run during the move.
 //!
-//! Answered here (see `docs/auth-port.md`): get-session, sign-out, sign-in/email-otp,
-//! organization/list, organization/set-active, the passkey list / rename / delete and the two
-//! "options" steps, and the app-store reviewer's password sign-in. Everything else (sending a
-//! code by email, the WebAuthn verify steps, Google) answers `501 x-api-rs: fallback` before it
-//! writes anything, and the caller sends the same request to TS.
+//! Answered here (see `docs/auth-port.md`): get-session, sign-out, sending and checking the
+//! sign-in code, organization/list, organization/set-active, passkeys (list, rename, delete, both
+//! ceremonies), Google sign-in, and the app-store reviewer's password sign-in; plus the step-up
+//! procedures (`reauth.*`, oRPC) in `stepup.rs`. Anything else answers `501 x-api-rs: fallback`
+//! before it writes anything, and the caller sends the same request to TS.
 //!
-//! Order of checks, like Better Auth: rate limit → origin check (POST with a cookie) → body
-//! shape (anything Zod would refuse is a fallback) → session middleware → handler.
+//! Order of checks, like Better Auth: rate limit → origin check (POST with a cookie, or a
+//! sign-in form) → callback URLs → body shape (anything Zod would refuse is a fallback) →
+//! session middleware → handler.
+mod cbor;
 mod cookies;
+mod google;
 mod limit;
+pub mod mail;
 mod routes;
+pub mod stepup;
 mod store;
+mod webauthn;
 
 use axum::{
     body::Bytes,
@@ -31,6 +37,12 @@ use crate::AppState;
 
 /// `createMerchantAuth` settings, from the same env the admin reads.
 pub struct Config {
+    /// `ADMIN_URL` without a trailing slash (Better Auth `baseURL`).
+    pub base_url: String,
+    /// `${ADMIN_URL}/api/auth` (`ctx.context.baseURL`: the Google redirect, the error page).
+    pub auth_base: String,
+    /// `ADMIN_URL`'s origin: the pinned passkey origin.
+    pub origin: String,
     /// `https://` base URL: cookies carry the `__Secure-` prefix and `Secure`.
     pub secure: bool,
     /// The base URL's origin plus `AUTH_TRUSTED_ORIGINS` (comma separated, exact origins).
@@ -45,6 +57,8 @@ pub struct Config {
     pub cloudflare: bool,
     /// Better Auth's own rate limiter is on in production only.
     pub rate_limit: bool,
+    /// `MERCHANT_GOOGLE_CLIENT_ID` / `_SECRET`, both or neither (`merchantGoogleSignIn`).
+    pub google: Option<(String, String)>,
 }
 
 static CONFIG: OnceLock<Option<Config>> = OnceLock::new();
@@ -56,7 +70,7 @@ pub fn config() -> Option<&'static Config> {
             let base = base.trim().trim_end_matches('/').to_string();
             let url = url::Url::parse(&base).ok()?;
             let origin = url.origin().ascii_serialization();
-            let mut trusted = vec![origin];
+            let mut trusted = vec![origin.clone()];
             for o in std::env::var("AUTH_TRUSTED_ORIGINS").unwrap_or_default().split(',') {
                 let o = o.trim();
                 if !o.is_empty() && !trusted.iter().any(|t| t == o) {
@@ -67,14 +81,24 @@ pub fn config() -> Option<&'static Config> {
                 (Ok(e), Ok(p)) if !e.trim().is_empty() && p.chars().count() >= 20 => Some((e.trim().to_lowercase(), p)),
                 _ => None,
             };
+            let env = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
+            let google = match (env("MERCHANT_GOOGLE_CLIENT_ID"), env("MERCHANT_GOOGLE_CLIENT_SECRET")) {
+                (Some(id), Some(secret)) => Some((id, secret)),
+                _ => None,
+            };
+            let production = std::env::var("NODE_ENV").map(|v| v == "production").unwrap_or(false);
             Some(Config {
+                auth_base: format!("{base}/api/auth"),
+                base_url: base.clone(),
+                origin,
+                google,
                 secure: base.starts_with("https://"),
                 rp_id: url.host_str().unwrap_or("localhost").to_string(),
                 rp_name: std::env::var("PASSKEY_RP_NAME").ok().filter(|s| !s.is_empty()),
                 trusted,
                 reviewer,
                 cloudflare: std::env::var("TRUSTED_PROXY").map(|v| v.trim().eq_ignore_ascii_case("cloudflare")).unwrap_or(false),
-                rate_limit: std::env::var("NODE_ENV").map(|v| v == "production").unwrap_or(false),
+                rate_limit: production,
             })
         })
         .as_ref()
@@ -101,6 +125,13 @@ impl Reply {
     pub fn error(mut self, status: u16, code: &str, message: &str) -> Self {
         self.status = status;
         self.body = Some(json!({ "message": message, "code": code }));
+        self
+    }
+    /// `ctx.redirect(url)`: 302 with `Location` and no body.
+    pub fn redirect(mut self, url: &str) -> Self {
+        self.status = 302;
+        self.body = None;
+        self.headers.push(("location", url.to_string()));
         self
     }
     /// A Set-Cookie line, after dropping earlier ones for the same cookie (`removeSetCookieEntries`).
@@ -142,6 +173,19 @@ pub enum Out {
 
 pub fn fallback(reason: impl Into<String>) -> Out {
     Out::Fallback(reason.into())
+}
+
+/// One HTTP client for the process (Google's token endpoint, SES, Resend).
+pub fn http() -> &'static reqwest::Client {
+    static HTTP: OnceLock<reqwest::Client> = OnceLock::new();
+    HTTP.get_or_init(|| {
+        reqwest::Client::builder()
+            // `fetchRefusingRedirects`: a token endpoint that redirects is an error.
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(std::time::Duration::from_secs(15))
+            .build()
+            .unwrap_or_default()
+    })
 }
 
 /// `GET|POST /api/auth/<rest>`.

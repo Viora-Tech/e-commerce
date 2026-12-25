@@ -349,6 +349,56 @@ pub async fn find_user_by_email(db: &impl GenericClient, email: &str) -> Result<
     Ok(db.query_opt(&st, &[&email]).await.map_err(db_err)?.map(|r| user_json_prefixed(&r, "u_")))
 }
 
+/// `findUserById`.
+pub async fn find_user_by_id(db: &impl GenericClient, id: &str) -> Result<Option<Value>, String> {
+    let st = db
+        .prepare_cached("select id as u_id, name as u_name, email as u_email, email_verified as u_email_verified, image as u_image, created_at as u_created_at, updated_at as u_updated_at from \"user\" where id = $1 limit 1")
+        .await
+        .map_err(db_err)?;
+    Ok(db.query_opt(&st, &[&id]).await.map_err(db_err)?.map(|r| user_json_prefixed(&r, "u_")))
+}
+
+/// `findVerificationValue(identifier)`: the newest row, then Better Auth deletes every expired
+/// verification row (all identifiers), as 1.7.14 does on each read.
+pub async fn find_verification(db: &impl GenericClient, identifier: &str, now: DateTime<Utc>) -> Result<Option<(String, DateTime<Utc>)>, String> {
+    let find = db
+        .prepare_cached("select value, expires_at from verification where identifier = $1 order by created_at desc limit 1")
+        .await
+        .map_err(db_err)?;
+    let row = db.query_opt(&find, &[&identifier]).await.map_err(db_err)?;
+    let cleanup = db.prepare_cached("delete from verification where expires_at < $1").await.map_err(db_err)?;
+    db.execute(&cleanup, &[&now]).await.map_err(db_err)?;
+    Ok(row.map(|r| (r.get(0), r.get(1))))
+}
+
+/// `consumeVerificationValue(identifier)`: every row for it deleted in one statement; the newest
+/// comes back (only one caller gets it).
+pub async fn consume_verification(db: &impl GenericClient, identifier: &str) -> Result<Option<(String, DateTime<Utc>)>, String> {
+    let st = db
+        .prepare_cached("delete from verification where identifier = $1 returning value, expires_at, created_at")
+        .await
+        .map_err(db_err)?;
+    let rows = db.query(&st, &[&identifier]).await.map_err(db_err)?;
+    Ok(rows.iter().max_by_key(|r| r.get::<_, DateTime<Utc>>(2)).map(|r| (r.get(0), r.get(1))))
+}
+
+/// `createVerificationValue`: a `generateId(32)` row.
+pub async fn create_verification(db: &impl GenericClient, identifier: &str, value: &str, expires_at: DateTime<Utc>, now: DateTime<Utc>) -> Result<(), String> {
+    let st = db
+        .prepare_cached("insert into verification (id, identifier, value, expires_at, created_at, updated_at) values ($1, $2, $3, $4, $5, $5)")
+        .await
+        .map_err(db_err)?;
+    db.execute(&st, &[&gen_id(), &identifier, &value, &expires_at, &now]).await.map_err(db_err)?;
+    Ok(())
+}
+
+/// `deleteVerificationByIdentifier`.
+pub async fn delete_verification(db: &impl GenericClient, identifier: &str) -> Result<(), String> {
+    let st = db.prepare_cached("delete from verification where identifier = $1").await.map_err(db_err)?;
+    db.execute(&st, &[&identifier]).await.map_err(db_err)?;
+    Ok(())
+}
+
 /// The organization object (`filterOutputFields(organization)`).
 pub fn org_json(r: &Row) -> Value {
     json!({

@@ -3,7 +3,7 @@
 //! client IP can be believed: with `TRUSTED_PROXY=none` Better Auth turns IP tracking off and
 //! skips the limiter entirely, so does this.
 //!
-//! Rules (first match): `/sign-in/email-otp` 3 per 60 s and `/sign-in/reviewer-password` 5 per
+//! Rules (first match): `/sign-in/email-otp` and `/email-otp/send-verification-otp` 3 per 60 s and `/sign-in/reviewer-password` 5 per
 //! 60 s (plugin rules), any other `/sign-in*` 3 per 10 s (Better Auth's special rule), else
 //! 100 per 10 s. A fixed window per `ip|path`: count from the first hit, refused while
 //! `count >= max` with `X-Retry-After` (the same answer as TS).
@@ -12,7 +12,7 @@ use crate::AppState;
 
 fn rule(path: &str) -> (i64, i64) {
     match path {
-        "/sign-in/email-otp" => (60, 3),
+        "/sign-in/email-otp" | "/email-otp/send-verification-otp" => (60, 3),
         "/sign-in/reviewer-password" => (60, 5),
         p if p.starts_with("/sign-in") || p.starts_with("/sign-up") || p.starts_with("/change-password") || p.starts_with("/change-email") => (10, 3),
         _ => (10, 100),

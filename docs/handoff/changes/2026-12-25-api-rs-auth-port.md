@@ -11,13 +11,21 @@ Branch `rust-move`. Off: nothing forwards `/api/auth/*` to api-rs yet.
     `GET /organization/list`, `POST /organization/set-active`, `GET /passkey/list-user-passkeys`,
     `POST /passkey/update-passkey`, `POST /passkey/delete-passkey`,
     `GET /passkey/generate-authenticate-options`, `GET /passkey/generate-register-options`,
-    `POST /sign-in/reviewer-password`.
-  - Everything else answers `501 x-api-rs: fallback` before writing: OTP send (email), WebAuthn
-    verify (needs a crypto crate), Google (HTTP + XChaCha20), and any body Zod would refuse.
+    `POST /sign-in/reviewer-password`, and (second round) `POST /email-otp/send-verification-otp`,
+    `POST /passkey/verify-registration`, `POST /passkey/verify-authentication`,
+    `POST /sign-in/social`, `GET /callback/google`.
+  - Step-up oRPC `reauth.status`, `reauth.sendOtp`, `reauth.passkeyOptions`, `reauth.verify`
+    (`ba/stepup.rs`, one hook in `main.rs` `run()`).
+  - New crates (owner approved): `reqwest` (SES/Resend/Google), `ring` (WebAuthn signatures),
+    `chacha20poly1305` (Google token encryption), `redis` (added in the same Cargo commit).
+  - Still TS (`501 x-api-rs: fallback` before writing): invites, `change-email` codes, dev-mode
+    email, attestation formats other than `none`, and any body Zod would refuse.
 - `apps/api-rs/src/main.rs`: `mod ba` and the `/api/auth/{*rest}` route.
 - Shared helpers: `procs::writes` module and `NEW_ID_SQL` made `pub(crate)` (used for
   `member_sign_in` ids); `auth::sign` / `auth::verify_signed` reused for cookie signing.
-- `apps/api-rs/tools/auth_parity.ts` (new): TS vs Rust on two copies of `commerce_apirs`.
+- `apps/api-rs/tools/auth_parity.ts` (new): TS vs Rust on two copies of `commerce_apirs`, with
+  a file fake for email, a local fake Google token server and a software passkey.
+- `apps/api-rs/tools/render_auth_emails.ts` (new) writes `src/ba/emails/login_code.json`.
 - Docs: `apps/api-rs/docs/auth-port.md`, section in `apps/api-rs/docs/plan.md`.
 
 ## Deliberate difference

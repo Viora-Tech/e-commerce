@@ -1070,9 +1070,13 @@ docker exec main-postgres-1 sh -c "dropdb -U postgres --if-exists commerce_apirs
 ## Merchant sign-in (`src/ba`, 25 Dec)
 
 Better Auth 1.7.14-compatible `/api/auth/*` in Rust, same tables and signed cookies, so TS and
-Rust sessions work on both sides. Answered: get-session, sign-out, sign-in/email-otp,
+Rust sessions work on both sides. Answered: get-session, sign-out, sending the sign-in code
+(SES / Resend behind a `MailSender` trait, file fake in tests), sign-in/email-otp,
 organization/list, organization/set-active, passkey list/rename/delete, both passkey options
-steps, reviewer password sign-in. Still TS (501 fallback): sending the code by email, the
-WebAuthn verify steps, Google, invites and step-up. Details, order and env:
-[`auth-port.md`](auth-port.md); parity: `tools/auth_parity.ts`. State: written and
+steps and both verify steps (WebAuthn: hand-written CBOR, `ring` for ES256/RS256/EdDSA),
+"Continue with Google" (start + callback, tokens XChaCha20-Poly1305 encrypted), reviewer
+password sign-in, and the step-up procedures `reauth.status/sendOtp/passkeyOptions/verify`.
+Still TS: invites (`staff.invite`, `invitations.accept`), the `change-email` code, dev-mode email
+(the code printed for the login page), attestation formats other than `none`. Details, order and
+env: [`auth-port.md`](auth-port.md); parity: `tools/auth_parity.ts`. State: written and
 `cargo check`ed, not yet built or swept.

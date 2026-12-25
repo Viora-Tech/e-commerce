@@ -35,7 +35,7 @@ and `@better-auth/passkey@1.7.14`, and against TS answers captured with
 | POST `/passkey/verify-registration`, `/passkey/verify-authentication` | same | verification, passkey | passkey / session |
 | POST `/sign-in/social`, GET `/callback/google` | "Continue with Google" | account, user | account (encrypted tokens), user, session |
 | POST `/sign-in/reviewer-password` | login form (app-store reviewer) | user | session, `member_sign_in` |
-| step-up (`account.*` oRPC, `packages/auth/src/step-up.ts`) | sensitive actions | verification, passkey | verification, `session.reauthenticated_at` |
+| step-up (`reauth.*` oRPC, `packages/auth/src/step-up.ts`) | sensitive actions | verification, passkey | verification, `session.reauthenticated_at` |
 | invites (`staff.invite`, `invitations.accept` oRPC → `auth.api.createInvitation/acceptInvitation`) | Staff page, accept page | invitation, member | invitation, member, **sends email** |
 
 Blocked in the admin route (`lib/auth-paths.ts`) and therefore never answered by Rust either:
@@ -47,19 +47,37 @@ routes.
 1. **Session read** (get-session): done. Cookie cache verified like TS; one extra indexed read so
    a signed-out session stops at once (TS trusts the cache up to 5 minutes; deliberate).
 2. **Sign-out**: done.
-3. **Email OTP verify** (`/sign-in/email-otp`): done, incl. attempts (3), expiry, the global
+3. **Email OTP** (`/sign-in/email-otp`): done, incl. attempts (3), expiry, the global
    expired-row cleanup Better Auth does, new user, unverified user, sign-in log.
-   **Send stays in TS** (falls back): the code goes out through the platform SES/Resend account,
-   and api-rs has no HTTP client or AWS signing. Rust can verify a code TS sent (same row format).
+   **Send** (`/email-otp/send-verification-otp`): done (`ba/mail.rs`). The platform sender from
+   the same env as `platformEmailFromEnv`: SES v2 (SigV4, body as worker-rs) or Resend, with
+   `SENDER_EMAIL_FALLBACK` on retryable errors; the words are `src/ba/emails/login_code.json`,
+   rendered from the TS template by `tools/render_auth_emails.ts` (it proves the fill-in is
+   byte-equal). `formCsrfMiddleware` (Fetch Metadata / Origin) is checked like TS. Falls back:
+   `change-email`, dev mode (no sender: TS prints the code), odd emails. The admin route's own
+   send limits (10/IP, 5/email per 10 min) stay in the Next route.
 4. **Organizations**: list and set-active done (incl. "not a member" clearing the active org).
-5. **Passkeys**: list, rename, delete, both options steps done. The **verify steps stay in TS**:
-   they need CBOR + ES256/RS256/EdDSA signature checks (a WebAuthn crate, or `p256`/`rsa`/`ed25519`).
-   Options made in Rust are verified by TS unchanged (same cookie, same verification row).
-6. **Invites**: not ported (oRPC procedures; `staff.invite` sends email; `invitations.accept` is
-   portable next, no email).
-7. **Google**: not ported (token exchange over HTTPS, `encryptOAuthTokens` needs XChaCha20-Poly1305).
+5. **Passkeys**: list, rename, delete, both options steps and both verify steps done
+   (`ba/webauthn.rs` + `ba/cbor.rs`, following `@simplewebauthn/server` 13.3.3: id/rawId,
+   clientData type/challenge/origin/tokenBinding, RP ID hash, user present, backup flags,
+   counter, signature over authData ‖ SHA-256(clientDataJSON) with `ring`). Falls back before any
+   write: attestation formats other than `none`, keys other than ES256/RS256/EdDSA,
+   `createSession` on registration, odd shapes. Options and verify mix freely with TS (same
+   cookie, same verification row, now with `"type"` first like the plugin).
+6. **Invites**: not ported yet (oRPC procedures in the store table: `staff.invite` sends the
+   `staff_invite` email and runs Better Auth's invitation rules; `invitations.accept` is next).
+7. **Google**: done (`ba/google.rs`): database state + signed `state` cookie, PKCE, the token
+   exchange (`GOOGLE_TOKEN_URL` for tests), the id token's claims, `validateMerchantUserInfo`
+   (Google must say verified), linking only to a verified member, `encryptOAuthTokens`
+   (XChaCha20-Poly1305, key SHA-256(secret), hex(nonce ‖ ciphertext)), errors redirected like
+   `redirectOnError`. Callback URLs are checked like `originCheckMiddleware` (trusted origins,
+   safe relative paths).
 8. **Reviewer**: done.
-9. **Step-up**: not ported (OTP send = email; passkey = WebAuthn crypto as in 5).
+9. **Step-up**: done (`ba/stepup.rs`, hooked in `main.rs` `run()` for `reauth.*`): status,
+   sendOtp (5 per 10 min, hashed code, 5 tries), passkeyOptions (challenge kept per session),
+   verify (OTP: 10 tries per 10 min; passkey with user verification required), stamping
+   `session.reauthenticated_at`. Access tokens and app sessions fall back; no Redis → the two
+   rate-limited steps fall back.
 
 Rate limits: Better Auth's own limiter runs only in production with a believed client IP
 (`TRUSTED_PROXY=cloudflare`); Rust keeps it in Dragonfly (`ba/limit.rs`, fixed window per
@@ -75,15 +93,24 @@ endpoints fall back to TS anyway).
 | `AUTH_TRUSTED_ORIGINS` | extra exact origins, comma separated (dev: `http://localhost:3300`). |
 | `PASSKEY_RP_NAME` | `siteConfig.brand.name`; unset → register options fall back. |
 | `REVIEWER_LOGIN_EMAIL`, `REVIEWER_LOGIN_PASSWORD` | both, or the reviewer route falls back. |
-| `TRUSTED_PROXY`, `NODE_ENV`, `REDIS_URL` | rate limiter (see above). |
+| `TRUSTED_PROXY`, `NODE_ENV`, `REDIS_URL` | rate limiter (see above); step-up limits need Redis. |
+| `SENDER_EMAIL_PROVIDER`, `SENDER_EMAIL_FALLBACK`, `PLATFORM_EMAIL_FROM`, `PLATFORM_EMAIL_NAME`, `SES_*`, `RESEND_API_KEY` | the platform sender (as TS); `dev` or unset → code sends fall back. `SES_ENDPOINT` / `RESEND_API_URL` override the hosts. |
+| `AUTH_MAIL_FAKE` | tests only (ignored in production): write each email to this file, send nothing. |
+| `MERCHANT_GOOGLE_CLIENT_ID`, `MERCHANT_GOOGLE_CLIENT_SECRET` | both, or Google falls back. |
+| `GOOGLE_TOKEN_URL` | tests only: the fake token endpoint. |
 
 ## Parity
 
 `tools/auth_parity.ts` (two DB copies of `commerce_apirs`, made-up `@example.test` users, a
-made-up secret, no email, no Google): 44 cases plus 6 cross checks (TS cookie on Rust, Rust
-cookie on TS, both cookie caches, a TS-sent code verified by Rust, Rust sign-out ending a TS
-session). Compares status, body, empty body, Set-Cookie (decoded `session_data` payload
-included), and the auth rows.
+made-up secret, no real email or Google): single-request cases, multi-step flows (passkey
+register and sign-in with a software P-256 authenticator, Google start + callback against a
+local fake token server, step-up through the TS router in process vs `/api/rpc`), and cross
+checks (TS cookie on Rust and back, cookie caches, a TS-sent code verified by Rust, Rust sign-out
+ending a TS session, the Rust email byte-equal to TS's render, a Rust-encrypted Google token
+opened by TS's `symmetricDecrypt`). Compares status, body, empty body, Set-Cookie (decoded
+`session_data` included), headers (Location with random state masked) and the auth rows
+(account and `reauthenticated_at` included). `AUTH_REDIS_URL` gives api-rs Redis for the
+step-up send/verify-code cases; without it they hand back.
 
 ```sh
 cd packages/api
