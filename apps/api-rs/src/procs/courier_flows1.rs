@@ -314,7 +314,9 @@ pub async fn orders_cancel_shipment(ctx: &Ctx<'_>, i: In) -> R<V> {
         return Err(e);
     }
     let (by, cref) = cancel_ref(&s);
-    courier.cancel(&by, Some(&cref)).await.map_err(cc::to_rpc)?;
+    // TS asks the courier first, then writes. Here the writes go first (any branch api-rs does not
+    // have hands back while nothing was sent) and the courier is asked last; a refusal still rolls
+    // every write back, so rows and answers are the same.
     let s3 = super::kit_writes_orders3::load_ship(ctx, id).await?;
     super::kit_writes_orders3::leave_pickup(ctx, &s3).await?;
     exec_c(ctx, r#"update "shipment" set "status" = 'cancelled', "pickup_id" = null, "updated_at" = $1 where "shipment"."id" = $2"#, &[&now(), &id]).await?;
@@ -328,6 +330,7 @@ pub async fn orders_cancel_shipment(ctx: &Ctx<'_>, i: In) -> R<V> {
     .await?;
     super::kit_writes_orders3::unpack_cancelled(ctx, &s3, &author).await?;
     let out = super::kit_writes_orders1::shipment_row(ctx, id).await?;
+    cc::changing(courier.cancel(&by, Some(&cref))).await.map_err(cc::to_rpc)?;
     record_change(ctx, "orders.cancelShipment", &i, &out).await;
     Ok(out)
 }
@@ -366,7 +369,7 @@ async fn send_back(ctx: &Ctx<'_>, id: Uuid) -> R<V> {
         return Err(action_refused(format!("{l} takes no return (RTO) request from here. Ask {l} for an RTO in their panel.")));
     }
     let (by, cref) = cancel_ref(&row);
-    courier.cancel(&by, Some(&cref)).await.map_err(cc::to_rpc)?;
+    // Writes first, the courier asked last (see `orders_cancel_shipment`).
     let ndr_taken = row.ndr_status.as_deref() == Some("pending");
     exec_c(
         ctx,
@@ -383,6 +386,7 @@ async fn send_back(ctx: &Ctx<'_>, id: Uuid) -> R<V> {
     }
     let author = ctx.session.email.clone();
     super::kit_writes_orders3::order_note(ctx, row.order_id, &format!("Asked {} to send AWB {} back. It is in Returned (RTO).", courier.label(), row.waybill), Some(author.as_str())).await?;
+    cc::changing(courier.cancel(&by, Some(&cref))).await.map_err(cc::to_rpc)?;
     Ok(moved)
 }
 
@@ -522,12 +526,13 @@ pub async fn shipments_ndr_action(ctx: &Ctx<'_>, i: In) -> R<V> {
             ask.insert(k.clone(), v.clone());
         }
     }
-    let result = courier.ndr_action(&Value::Object(ask)).await.map_err(cc::to_rpc)?;
+    let result = cc::changing(courier.ndr_action(&Value::Object(ask))).await.map_err(cc::to_rpc)?;
     let accepted = result.get("accepted").and_then(Value::as_bool).unwrap_or(false);
     let pref: Option<String> = match result.get("providerRef") {
         Some(Value::String(r)) => Some(r.clone()),
         None | Some(Value::Null) => None,
-        Some(_) => return Err(back("ndr answer: providerRef not a string")),
+        // The courier already took the answer: never hand back (TS would send it again).
+        Some(_) => return Err(cc::refusal("The courier took the answer, but its reference could not be read here. Check the courier's panel.")),
     };
     let at = now();
     exec_c(

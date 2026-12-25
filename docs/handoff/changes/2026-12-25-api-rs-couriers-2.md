@@ -32,3 +32,15 @@ Not yet in a combined sweep. Local fakes only, made-up keys only, no real courie
   maps them (`ShipmentNotCancellable` with `{ block }`, `ShipmentActionRefused` without data).
   Round 1 had made them 400, which was wrong. Fixture fix: couriers1 rows get `ndr_status`
   'none', not null.
+- Never a hand-back after a courier was asked (a second request could book twice):
+  - `courier_core::changing` wraps every call that changes something at a courier (cancel, NDR
+    answer, pickup). Once a request went out (`mark_sent`, set by `courier_fetch` and Delhivery's
+    pickup), an unread branch (`Port`) becomes a plain error. Any future flow that books, pushes
+    or asks for a return pickup must call the adapter through `changing` too.
+  - Cancel and Send back now do their writes first and ask the courier last (a refusal still
+    rolls the writes back), so the RTO task's serial-unit hand-back and the unpack hand-backs
+    happen before anything is sent.
+  - Create pickup decides its hand-backs for every courier group before the first courier is
+    asked; a later group that can't be asked is saved as a failed pickup. The courier moving a
+    parcel to a new AWB at pickup (`moveShipmentToCourierAwb`) is ported.
+  - The NDR answer's unreadable reference is a plain error.

@@ -1324,6 +1324,7 @@ impl Delhivery {
                 CourierErr::courier(Kind::Unavailable, ID, "Could not reach Delhivery.")
             }
         };
+        super::courier_core::mark_sent();
         let res = req.send().await.map_err(unreachable)?;
         let status = res.status().as_u16();
         let ok = res.status().is_success();

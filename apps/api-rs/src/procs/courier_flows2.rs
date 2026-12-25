@@ -11,7 +11,8 @@
 //! (`arrangeReturnPickup`, `lockReturn`, `expect`, `setReturn`), services/shipping.service.ts
 //! (`bookShipment`).
 //!
-//! Handed back to TS: a pickup where the courier moved a parcel to a new AWB (`awbChanges`), a
+//! Nothing hands back once a courier was asked (`courier_core::changing`).
+//! Handed back to TS: a
 //! manifest with no parcels or no parcel found (the primary courier), a return collected by a
 //! courier (ship-from address, box weight, the late-pickup message), and the booking itself
 //! (`createShipmentForOrder`: insurance, customs, labels, invoice number, serials).
@@ -59,6 +60,15 @@ async fn attach(ctx: &Ctx<'_>, pickup: Uuid, ids: &[Uuid]) -> R<i64> {
     // rust-api-ok: FREE_FOR_PICKUP is a fixed fragment
     let q = format!(r#"update "shipment" set "pickup_id" = $3, "updated_at" = $4 where ("shipment"."id" = any($5) and "shipment"."store_id" = $1 and {FREE_FOR_PICKUP}) returning "id""#);
     Ok(query_c(ctx, &q, &[&store, &day, &pickup, &now(), &ids]).await?.len() as i64)
+}
+
+/// The parcels `freeForPickup` lets on a new pickup.
+async fn free_parcels(ctx: &Ctx<'_>, ids: &[Uuid]) -> R<Vec<Uuid>> {
+    let store = ctx.scope.member.store_id;
+    let day = today();
+    // rust-api-ok: FREE_FOR_PICKUP is a fixed fragment
+    let q = format!(r#"select "id" from "shipment" where ("shipment"."id" = any($3) and "shipment"."store_id" = $1 and {FREE_FOR_PICKUP})"#);
+    Ok(query_c(ctx, &q, &[&store, &day, &ids]).await?.iter().map(|r| r.get(0)).collect())
 }
 
 // ---- shipments.schedulePickup --------------------------------------------------------------------
@@ -122,10 +132,19 @@ pub async fn shipments_schedule_pickup(ctx: &Ctx<'_>, i: In) -> R<V> {
         return Err(back("schedulePickup: courier ids with punctuation (localeCompare order)"));
     }
     groups.sort_by(|a, b| a.provider.cmp(&b.provider));
-    let mut out = Vec::new();
+    // Every branch that hands back is decided before the first courier is asked: once one courier
+    // took a pickup, handing back would make TS ask it again.
     for g in &groups {
         let Some(p) = providers.iter().find(|p| p.id() == g.provider) else { continue };
-        out.push(schedule_one(ctx, p.as_ref(), &input, &date, g).await?);
+        if p.field("pickupPerParcel").and_then(|v| v.as_bool()).unwrap_or(false) && free_parcels(ctx, &g.ids).await?.is_empty() {
+            return Err(back("schedulePickup: every parcel already on a pickup (pickupOfShipments)"));
+        }
+    }
+    let mut out = Vec::new();
+    let mut asked = false;
+    for g in &groups {
+        let Some(p) = providers.iter().find(|p| p.id() == g.provider) else { continue };
+        out.push(schedule_one(ctx, p.as_ref(), &input, &date, g, &mut asked).await?);
     }
     let out = V::A(out);
     record_change(ctx, "shipments.schedulePickup", &i, &out).await;
@@ -133,7 +152,7 @@ pub async fn shipments_schedule_pickup(ctx: &Ctx<'_>, i: In) -> R<V> {
 }
 
 /// `schedulePickup` for one courier and place.
-async fn schedule_one(ctx: &Ctx<'_>, provider: &dyn Courier, input: &Value, date: &str, g: &Group) -> R<V> {
+async fn schedule_one(ctx: &Ctx<'_>, provider: &dyn Courier, input: &Value, date: &str, g: &Group, asked: &mut bool) -> R<V> {
     let store = ctx.scope.member.store_id;
     let place = g.place.clone();
     let time_from = s_at(input, "timeFrom").unwrap_or_default().to_string();
@@ -144,10 +163,7 @@ async fn schedule_one(ctx: &Ctx<'_>, provider: &dyn Courier, input: &Value, date
     let per_parcel = provider.field("pickupPerParcel").and_then(|v| v.as_bool()).unwrap_or(false);
     let mut ids = g.ids.clone();
     if per_parcel {
-        let day = today();
-        // rust-api-ok: FREE_FOR_PICKUP is a fixed fragment
-        let q = format!(r#"select "id" from "shipment" where ("shipment"."id" = any($3) and "shipment"."store_id" = $1 and {FREE_FOR_PICKUP})"#);
-        let free: Vec<Uuid> = query_c(ctx, &q, &[&store, &day, &ids]).await?.iter().map(|r| r.get(0)).collect();
+        let free = free_parcels(ctx, &ids).await?;
         if free.is_empty() {
             // `pickupOfShipments`: the pickup they are already on (a joined select TS answers).
             return Err(back("schedulePickup: every parcel already on a pickup (pickupOfShipments)"));
@@ -181,6 +197,7 @@ async fn schedule_one(ctx: &Ctx<'_>, provider: &dyn Courier, input: &Value, date
     let mut provider_ref: Option<String> = None;
     let mut status = "requested";
     let mut error: Option<String> = None;
+    let mut sent_now = false;
     if provider.has("schedulePickup") {
         let mut req = Map::new();
         req.insert("pickupLocationName".into(), json!(place));
@@ -198,10 +215,21 @@ async fn schedule_one(ctx: &Ctx<'_>, provider: &dyn Courier, input: &Value, date
                 .collect();
             req.insert("parcels".into(), Value::Array(parcels));
         }
-        match provider.schedule_pickup(&Value::Object(req)).await {
+        let answer = cc::changing(provider.schedule_pickup(&Value::Object(req))).await;
+        sent_now = !matches!(answer, Err(CourierErr::Port(_)));
+        match answer {
             Ok(r) => {
-                if r.get("awbChanges").and_then(Value::as_array).is_some_and(|a| !a.is_empty()) {
-                    return Err(back("schedulePickup: the courier moved a parcel to a new AWB (moveShipmentToCourierAwb)"));
+                // The courier already took the pickup: from here nothing hands back.
+                let changes: Vec<(String, String)> = match r.get("awbChanges") {
+                    None | Some(Value::Null) => vec![],
+                    Some(Value::Array(a)) => a
+                        .iter()
+                        .map(|c| (c.get("from").and_then(Value::as_str).unwrap_or_default().to_string(), c.get("to").and_then(Value::as_str).unwrap_or_default().to_string()))
+                        .collect(),
+                    Some(_) => vec![],
+                };
+                for (from, to) in changes {
+                    move_to_courier_awb(ctx, provider, &ids, &from, &to).await?;
                 }
                 provider_ref = r.get("providerPickupId").and_then(|v| match v {
                     Value::String(s) => Some(s.clone()),
@@ -209,6 +237,12 @@ async fn schedule_one(ctx: &Ctx<'_>, provider: &dyn Courier, input: &Value, date
                     other => Some(other.to_string()),
                 });
                 status = "scheduled";
+            }
+            // Nothing was sent to this courier, but an earlier one already took its pickup: no
+            // hand-back now (TS would ask that one again), the pickup is saved as failed.
+            Err(CourierErr::Port(why)) if *asked => {
+                status = "failed";
+                error = Some(format!("This pickup could not be asked here ({why}). Try it again on its own."));
             }
             Err(CourierErr::Port(why)) => return Err(back(why)),
             Err(CourierErr::Courier { message, .. }) => {
@@ -221,6 +255,9 @@ async fn schedule_one(ctx: &Ctx<'_>, provider: &dyn Courier, input: &Value, date
             }
         }
     }
+    if sent_now {
+        *asked = true;
+    }
     let count = ids.len() as i32;
     let place_v: Option<&str> = if place.is_empty() { None } else { Some(place.as_str()) };
     let q = format!(
@@ -229,11 +266,48 @@ async fn schedule_one(ctx: &Ctx<'_>, provider: &dyn Courier, input: &Value, date
     );
     let row = query_opt_c(ctx, &q, &[&store, &provider.id(), &date, &time_from, &time_to, &count, &place_v, &status, &provider_ref, &error])
         .await?
-        .ok_or_else(|| back("could not record the pickup"))?;
+        .ok_or_else(|| cc::refusal("could not record the pickup"))?;
     if status != "failed" {
         attach(ctx, row.get("id"), &ids).await?;
     }
     Ok(row_v(&row))
+}
+
+/// `moveShipmentToCourierAwb`: the courier put a parcel on a new AWB while taking the pickup.
+async fn move_to_courier_awb(ctx: &Ctx<'_>, provider: &dyn Courier, ids: &[Uuid], from: &str, to: &str) -> R<bool> {
+    let js = |s: &str| super::mo_values::js_trim(s).to_string();
+    let (from, to) = (js(from), js(to));
+    if from.is_empty() || to.is_empty() || from == to {
+        return Ok(false);
+    }
+    let store = ctx.scope.member.store_id;
+    let row = query_opt_c(
+        ctx,
+        r#"select "id", "order_id" from "shipment" where ("shipment"."store_id" = $1 and "shipment"."provider" = $2 and "shipment"."waybill" = $3) limit 1"#,
+        &[&store, &provider.id(), &from],
+    )
+    .await?;
+    let Some(row) = row else { return Ok(false) };
+    let (sid, order): (Uuid, Uuid) = (row.get(0), row.get(1));
+    if !ids.contains(&sid) {
+        return Ok(false);
+    }
+    let taken = query_opt_c(
+        ctx,
+        r#"select "id" from "shipment" where ("shipment"."provider" = $1 and "shipment"."waybill" = $2 and "shipment"."id" <> $3) limit 1"#,
+        &[&provider.id(), &to, &sid],
+    )
+    .await?;
+    let courier = provider.label();
+    if taken.is_some() {
+        let body = format!("{courier} says AWB {from} is now {to}, but {to} is already on another shipment here. Check both in {courier}'s panel.");
+        super::kit_writes_orders3::order_note(ctx, order, &body, Some("system")).await?;
+        return Ok(false);
+    }
+    exec_c(ctx, r#"update "shipment" set "waybill" = $1, "tracking" = null, "tracking_url" = null, "updated_at" = $2 where "shipment"."id" = $3"#, &[&to, &now(), &sid]).await?;
+    let body = format!("{courier} changed AWB from {from} to {to}. Tracking now follows {to}.");
+    super::kit_writes_orders3::order_note(ctx, order, &body, Some("system")).await?;
+    Ok(true)
 }
 
 // ---- shipments.createManifest --------------------------------------------------------------------

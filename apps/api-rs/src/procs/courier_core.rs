@@ -326,6 +326,32 @@ pub fn describe_for_staff(err: &CourierErr) -> String {
     describe(err)
 }
 
+tokio::task_local! {
+    /// Inside [`changing`]: whether a request has left for the courier yet.
+    static SENT: std::cell::Cell<bool>;
+}
+
+/// A request is about to leave for the courier (call it right before `.send()`).
+pub fn mark_sent() {
+    let _ = SENT.try_with(|c| c.set(true));
+}
+
+/// Runs a courier call that changes something at the courier (cancel, NDR answer, pickup,
+/// booking, return pickup). A branch api-rs does not read (`Port`) hands back only while nothing
+/// has been sent: once a request went out, handing back would make TS ask the courier a second
+/// time (a second booking), so it becomes a plain error instead, as Delhivery's own adapter does.
+pub async fn changing<T>(fut: impl std::future::Future<Output = CResult<T>>) -> CResult<T> {
+    SENT.scope(std::cell::Cell::new(false), async move {
+        match fut.await {
+            Err(CourierErr::Port(why)) if SENT.with(|c| c.get()) => Err(CourierErr::Plain(format!(
+                "The courier was asked, but its answer could not be read here ({why}). Check the courier's panel before trying again."
+            ))),
+            other => other,
+        }
+    })
+    .await
+}
+
 /// `courierToRpc`: a courier failure as the 400 the admin shows (with the refusal's facts when
 /// it has them); a branch api-rs does not have hands back.
 pub fn to_rpc(err: CourierErr) -> crate::rpc::Out {
@@ -490,6 +516,7 @@ pub struct Reply {
 /// `courierFetch(provider, url, init)`: 401/403 auth, 429 rate limited, any other non-2xx
 /// unavailable (a 4xx keeps the courier's reason), a timeout or transport failure likewise.
 pub async fn courier_fetch(provider: &str, req: reqwest::RequestBuilder, timeout_ms: u64) -> CResult<Reply> {
+    mark_sent();
     let sent = req.timeout(std::time::Duration::from_millis(timeout_ms)).send().await;
     let res = match sent {
         Ok(r) => r,
