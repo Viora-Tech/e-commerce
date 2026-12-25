@@ -232,7 +232,7 @@ export function sectionsB(c: Ctx): Record<string, (who: Who, storeId: string, pe
         ['serials.checkPackScan', 'no serial (falls back)', { orderId: ids.O5 }],
         ['shipments.listUnpicked', 'plain', undefined],
         ['returns.list', 'default', {}],
-        ['returns.list', 'none', undefined],
+        ['returns.list', 'none (falls back)', undefined],
         ['returns.list', 'warranty', { kind: 'warranty' }],
         ['returns.list', 'statuses', { status: ['approved', 'received'] }],
         ['returns.list', 'empty statuses', { status: [] }],
