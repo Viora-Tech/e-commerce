@@ -729,6 +729,13 @@ back), `marketing.automations.create`/`update`/`setStatus`/`delete` on the legac
 Sweep `PW_ONLY=orders3,orders4,orders5`: 128/128 match, answers 100/100, DB diff 128/128,
 every table the same at the end; no fix rounds.
 
+## Writes, content round 5: editor deletes, version restore, menus, pages, run cancel (25 Dec)
+
+`kit_writes_content5.rs`; parity section `content5`. `themes.templates.delete`,
+`themes.customSections.delete`, `themes.versions.restore` (unknown template key or a template
+twice hands back), `navigation.delete`, `pages.delete` (IndexNow outbox event),
+`automations.runs.cancel`.
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up
