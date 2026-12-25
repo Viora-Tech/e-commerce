@@ -44,7 +44,8 @@ const stepUp = (process.env.PW_ONLY ?? '').split(',').includes('settings9-stepup
 if (stepUp) process.env.STEP_UP_ENFORCE = '1'
 // PW_ONLY=outside1: local fakes of outside services (fake_outside.ts, port PW_FAKE_PORT, default 4659);
 // both sides trust the fake's origin, so neither ever reaches a real service.
-const wantsOutside = ((process.env.PW_ONLY ?? '').split(',').filter(Boolean).length === 0) || (process.env.PW_ONLY ?? '').split(',').includes('outside1')
+// Every `outside*` section (outside1, outside-meta, outside-pay, ...) shares the one fake server.
+const wantsOutside = ((process.env.PW_ONLY ?? '').split(',').filter(Boolean).length === 0) || (process.env.PW_ONLY ?? '').split(',').some((k) => k.startsWith('outside'))
 const fakes = wantsOutside ? (await import('./fake_outside')).startFakes(Number(process.env.PW_FAKE_PORT ?? 4659)) : null
 if (fakes) process.env.GROWTHBOOK_TRUSTED_ORIGINS = fakes.origin
 if (fakes) process.env.UMAMI_TRUSTED_ORIGINS = fakes.origin

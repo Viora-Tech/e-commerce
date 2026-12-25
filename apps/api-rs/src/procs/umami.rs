@@ -198,7 +198,7 @@ pub async fn settings_test(ctx: &Ctx<'_>, _i: In) -> R<V> {
     let text = clip(&format!("Connected to {name}"));
     exec_c(
         ctx,
-        &format!(
+        &format!( // rust-api-ok: fixed SQL fragment (NEW_ID_SQL); values are $n
             r#"insert into "app_installation" ("id", "store_id", "plugin_id", "last_activity", "last_activity_at")
                values ({}, $1, $2, $3, date_trunc('milliseconds', clock_timestamp()))
                on conflict ("store_id", "plugin_id") do update set "last_activity" = excluded."last_activity",
