@@ -4227,8 +4227,8 @@ if (want('money13')) {
     await sql`insert into order_note (id, store_id, order_id, body, author, created_at) values
       (${fid('wON1')}, ${storeId}, ${fid('wO6')}, 'Email changed from a@b.c to w5@parity.test', 'staff@parity.test', ${past}),
       (${fid('wON2')}, ${storeId}, ${fid('wO6')}, 'Packed', 'staff@parity.test', ${past})`
-    await sql`insert into marketing_consent_event (id, store_id, customer_id, channel, granted, source, created_at) values
-      (${fid('wME1')}, ${storeId}, ${fid('wC4')}, 'email', true, 'checkout', ${past})`
+    await sql`insert into marketing_consent_event (id, store_id, customer_id, channel, granted, source, actor_type, created_at) values
+      (${fid('wME1')}, ${storeId}, ${fid('wC4')}, 'email', true, 'checkout', 'customer', ${past})`
   })
   await fresh()
   const custIds = ['wC1', 'wC2', 'wC3', 'wC4', 'wC5'].map(fid)
@@ -4319,7 +4319,12 @@ if (want('money13')) {
 // tools/razorpay_fake.ts, made-up keys), the carried-over money of a replacement paid with store
 // credit, and store credit on staff drafts. After every case the store credit and gift card
 // balances of the fixture customers, and the requests each side sent its Razorpay fake, must match.
-if (want('money14')) {
+// Never run against a TS Razorpay adapter that ignores RAZORPAY_BASE_URL: it would call Razorpay.
+const rzpSafe = (await Bun.file(join(import.meta.dir, '../../../packages/payments-razorpay/src/razorpay.ts')).text()).includes('RAZORPAY_BASE_URL')
+if (want('money14') && !rzpSafe) {
+  results.push({ name: 'money14: TS Razorpay adapter has no RAZORPAY_BASE_URL override (section skipped)', path: 'orders.refund', kind: 'port', answer: false, db: false, touched: [], ok: false, note: 'run from a checkout of rust-move' })
+}
+if (want('money14') && rzpSafe) {
   const { encryptSecret } = await import('../../../packages/core/src/index')
   const enc = (t: string) => encryptSecret(t, process.env.SETTINGS_SECRET as string)
   const [{ n: xn }] = (await oTs`select coalesce(max(number), 0)::int + 600 as n from "order"`) as { n: number }[]
