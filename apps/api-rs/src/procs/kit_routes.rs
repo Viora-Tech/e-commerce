@@ -79,6 +79,17 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("media.backgroundWork", read("content.read")),
     ("shortLinks.list", read("marketing.read")),
     ("shortLinks.totals", read("marketing.read")),
+    ("loyalty.rewards.list", read("settings.read")),
+    ("loyalty.tiers.list", read("settings.read")),
+    ("loyalty.campaigns.list", read("settings.read")),
+    ("loyalty.redemptions.list", read("customers.read")),
+    ("loyalty.referrals.list", read("customers.read")),
+    ("affiliates.settings.get", read("marketing.read")),
+    ("affiliates.programs.get", read("marketing.read")),
+    ("affiliates.blocklist.list", read("marketing.read")),
+    ("affiliates.creatives.list", read("marketing.read")),
+    ("affiliates.payouts.list", read("marketing.read")),
+    ("affiliates.commissions.list", read("marketing.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -150,6 +161,17 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "media.backgroundWork" => b3::media_background(ctx, i).await,
         "shortLinks.list" => b3::short_links(ctx, i).await,
         "shortLinks.totals" => b3::short_link_totals(ctx, i).await,
+        "loyalty.rewards.list" => b3::loyalty_rewards(ctx, i).await,
+        "loyalty.tiers.list" => b3::loyalty_tiers(ctx, i).await,
+        "loyalty.campaigns.list" => b3::loyalty_campaigns(ctx, i).await,
+        "loyalty.redemptions.list" => b3::loyalty_redemptions(ctx, i).await,
+        "loyalty.referrals.list" => b3::loyalty_referrals(ctx, i).await,
+        "affiliates.settings.get" => b3::affiliates_settings(ctx, i).await,
+        "affiliates.programs.get" => b3::affiliates_program_get(ctx, i).await,
+        "affiliates.blocklist.list" => b3::affiliates_blocklist(ctx, i).await,
+        "affiliates.creatives.list" => b3::affiliates_creatives(ctx, i).await,
+        "affiliates.payouts.list" => b3::affiliates_payouts(ctx, i).await,
+        "affiliates.commissions.list" => b3::affiliates_commissions(ctx, i).await,
         _ => return None,
     })
 }

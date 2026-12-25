@@ -2988,7 +2988,7 @@ extraSections.sweep = async (who, storeId, people) => {
     const oldApps = st?.apps ?? null
     // owner.json: a plain string parameter would be stored as a JSON string.
     cleanup.push(() => owner`update store set apps = ${oldApps === null ? null : owner.json(oldApps)} where id = ${storeId}`)
-    await owner`update store set apps = ${owner.json({ ...(apps ?? {}), installed: [...new Set([...(apps?.installed ?? []), 'reviews', 'inbox', 'forms', 'search', 'shopify-import', 'loyalty', 'cod-rto', 'back-in-stock'])], settings: { ...((apps as { settings?: object } | null)?.settings ?? {}), reviews: { publishing: 'all', aiSummary: { enabled: true }, extra: 1 }, loyalty: { pointsPer100: 2, referrals: { enabled: true, friendReward: { kind: 'percent', value: 95 } } }, 'cod-rto': { risk: { highAt: 10, mediumAt: 50 } } } })} where id = ${storeId}`
+    await owner`update store set apps = ${owner.json({ ...(apps ?? {}), installed: [...new Set([...(apps?.installed ?? []), 'reviews', 'inbox', 'forms', 'search', 'shopify-import', 'loyalty', 'cod-rto', 'back-in-stock', 'affiliates'])], settings: { ...((apps as { settings?: object } | null)?.settings ?? {}), reviews: { publishing: 'all', aiSummary: { enabled: true }, extra: 1 }, loyalty: { pointsPer100: 2, referrals: { enabled: true, friendReward: { kind: 'percent', value: 95 } } }, 'cod-rto': { risk: { highAt: 10, mediumAt: 50 } }, affiliates: { cookieDays: 45, holdDays: 10, commission: { type: 'percent', bp: 1500 }, legacyKey: true } } })} where id = ${storeId}`
     const [cat] = await owner`insert into catalog (id, store_id, name) values (gen_random_uuid(), ${storeId}, 'Parity catalog') returning id`
     cleanup.push(() => owner`delete from catalog where id = ${cat?.id}`)
     const [mk] = await owner`insert into market (id, store_id, name, currency, handle, catalog_id, enabled) values (gen_random_uuid(), ${storeId}, 'Parity market', 'INR', 'parity-market', ${cat?.id}, true) returning id`
@@ -3088,6 +3088,41 @@ extraSections.sweep = async (who, storeId, people) => {
       await owner`update media set size = ${[150_000, 900_000, 3_000_000][k] ?? null}, alt = ${k === 0 ? 'Parity alt' : f.alt} where id = ${f.id}`
       cleanup.push(() => owner`update media set size = ${f.size}, alt = ${f.alt} where id = ${f.id}`)
     }
+    // Loyalty: rewards, tiers, campaigns, a redemption and a referral between two customers.
+    const lc = await owner`select id from customer order by id limit 2`
+    const [lt] = await owner`insert into loyalty_tier (id, store_id, name, threshold, position) values (gen_random_uuid(), ${storeId}, 'Gold', 500, 1) returning id`
+    await owner`insert into loyalty_tier (id, store_id, name, threshold, position) values (gen_random_uuid(), ${storeId}, 'Silver', 100, 0)`
+    const [lr] = await owner`insert into loyalty_reward (id, store_id, type, title, points_cost, value, position, min_tier_id) values (gen_random_uuid(), ${storeId}, 'amount_off', 'Rs 50 off', 500, 5000, 1, ${lt?.id}) returning id`
+    await owner`insert into loyalty_reward (id, store_id, type, title, points_cost, position, active) values (gen_random_uuid(), ${storeId}, 'free_shipping', 'Free shipping', 200, 0, false)`
+    await owner`insert into loyalty_campaign (id, store_id, name, starts_at, ends_at, bonus_type) values (gen_random_uuid(), ${storeId}, 'Diwali x2', '2026-10-20T00:00:00Z', '2026-11-05T00:00:00Z', 'multiplier'), (gen_random_uuid(), ${storeId}, 'Launch', '2026-12-01T00:00:00Z', '2026-12-10T00:00:00Z', 'fixed')`
+    if (lc.length === 2) {
+      await owner`insert into loyalty_redemption (id, store_id, customer_id, reward_id, reward_type, title, points, value, code, status) values (gen_random_uuid(), ${storeId}, ${lc[0]?.id}, ${lr?.id}, 'amount_off', 'Rs 50 off', 500, 5000, 'LOY-PARITY', 'issued'), (gen_random_uuid(), ${storeId}, ${lc[1]?.id}, ${lr?.id}, 'amount_off', 'Rs 50 off', 500, 5000, 'LOY-PARITY2', 'used')`
+      await owner`insert into loyalty_referral (id, store_id, referrer_id, friend_id, code, status) values (gen_random_uuid(), ${storeId}, ${lc[0]?.id}, ${lc[1]?.id}, 'REF-PARITY', 'friend_ordered')`
+    }
+    cleanup.push(() => owner`delete from loyalty_tier where store_id = ${storeId} and name in ('Gold', 'Silver') and threshold in (500, 100)`)
+    cleanup.push(() => owner`delete from loyalty_reward where store_id = ${storeId} and title in ('Rs 50 off', 'Free shipping')`)
+    cleanup.push(() => owner`delete from loyalty_campaign where store_id = ${storeId} and name in ('Diwali x2', 'Launch')`)
+    cleanup.push(() => owner`delete from loyalty_redemption where code in ('LOY-PARITY', 'LOY-PARITY2')`)
+    cleanup.push(() => owner`delete from loyalty_referral where code = 'REF-PARITY'`)
+    // Affiliates: a program, two affiliates, blocklist entries, a creative, a payout, commissions.
+    const [ap] = await owner`insert into affiliate_program (id, store_id, name, slug, rules) values (gen_random_uuid(), ${storeId}, 'Creators', 'creators', ${owner.json({ commission: { type: 'percent', bp: 2000 }, pitch: 'Join us', bogus: 1 })}) returning id`
+    const [ap2] = await owner`insert into affiliate_program (id, store_id, name, slug, rules) values (gen_random_uuid(), ${storeId}, 'Broken', 'broken', ${owner.json({ commission: { type: 'nope' } })}) returning id`
+    const affs = await owner`insert into affiliate (id, store_id, code, name, payout_hint, program_id) values (gen_random_uuid(), ${storeId}, 'PARITYA', 'Asha Creator', 'UPI ••12', ${ap?.id}), (gen_random_uuid(), ${storeId}, 'PARITYB', 'Bala Reviews', null, null) returning id`
+    await owner`insert into affiliate_blocklist (id, store_id, kind, value, value_index, hint, note, created_at) values (gen_random_uuid(), ${storeId}, 'email', 'x@spam.test', 'idx1', 'x@s••', 'fraud', '2026-12-01T10:00:00Z'), (gen_random_uuid(), ${storeId}, 'domain', 'spam.test', 'idx2', 'spam.test', '', '2026-12-02T10:00:00Z')`
+    const [crm] = await owner`select id from media order by id limit 1`
+    if (crm) await owner`insert into affiliate_creative (id, store_id, media_id, program_id, title, caption, sort) values (gen_random_uuid(), ${storeId}, ${crm.id}, ${ap?.id}, 'Banner', 'Use code', 1)`
+    const [py] = await owner`insert into affiliate_payout (id, store_id, affiliate_id, gross_paise, net_paise) values (gen_random_uuid(), ${storeId}, ${affs[0]?.id}, 10000, 9000) returning id`
+    const cos = await owner`select id from "order" where status <> 'draft' order by id limit 3`
+    for (const [k, o] of cos.entries()) {
+      await owner`insert into affiliate_commission (id, store_id, affiliate_id, order_id, source, status, base_paise, earned_paise, commission_paise, placed_at, flag, payout_id) values (gen_random_uuid(), ${storeId}, ${affs[k % 2]?.id}, ${o.id}, ${['link', 'coupon', 'lifetime'][k]}, ${['pending', 'approved', 'paid'][k]}, ${10000 * (k + 1)}, ${1000 * (k + 1)}, ${1000 * (k + 1)}, ${`2026-12-1${k}T08:00:00Z`}, ${k === 1 ? 'spike' : null}, ${k === 2 ? py?.id : null})`
+    }
+    cleanup.push(() => owner`delete from affiliate_program where id in ${owner([ap?.id, ap2?.id])}`)
+    cleanup.push(() => owner`delete from affiliate where code in ('PARITYA', 'PARITYB')`)
+    cleanup.push(() => owner`delete from affiliate_payout where id = ${py?.id}`)
+    cleanup.push(() => owner`delete from affiliate_creative where title = 'Banner' and caption = 'Use code'`)
+    cleanup.push(() => owner`delete from affiliate_blocklist where value_index in ('idx1', 'idx2')`)
+    cleanup.push(() => owner`delete from affiliate_commission where affiliate_id in ${owner(affs.map((x) => x.id))}`)
+    seeded.set('affiliates.programs.get:id', [ap?.id, ap2?.id])
     const [ar] = await owner`insert into article (id, store_id, blog_id, title, handle, tags, author) values (gen_random_uuid(), ${storeId}, ${bl?.id}, 'Parity post', 'parity-post', ${['parity', 'news']}, 'Parity Writer') returning id`
     cleanup.push(() => owner`delete from article where id = ${ar?.id}`)
   }
@@ -3134,7 +3169,7 @@ extraSections.sweep = async (who, storeId, people) => {
     const cases: [string, unknown][] = [['none', undefined], ['{}', {}]]
     const idsFor = (k: string) => {
       const area = areaOf(path)
-      const found = [...(seeded.get(k) ?? []), ...(ids.get(`${area}:${k}`) ?? []), ...(k !== 'id' ? [] : [...ids.entries()].filter(([x]) => x.startsWith(`${area}:`) && x.endsWith(':id')).flatMap(([, v]) => [...v]))]
+      const found = [...(seeded.get(`${path}:${k}`) ?? []), ...(seeded.get(k) ?? []), ...(ids.get(`${area}:${k}`) ?? []), ...(k !== 'id' ? [] : [...ids.entries()].filter(([x]) => x.startsWith(`${area}:`) && x.endsWith(':id')).flatMap(([, v]) => [...v]))]
       return [...new Set(found)].slice(0, 3)
     }
     for (const k of req) {

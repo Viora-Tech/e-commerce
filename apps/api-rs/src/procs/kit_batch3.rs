@@ -447,3 +447,288 @@ pub async fn short_link_totals(ctx: &Ctx<'_>, _i: In) -> R<V> {
     let (c, o, m) = stats.iter().fold((0, 0, 0), |(a, b, d), (_, c, o, m)| (a + c, b + o, d + m));
     Ok(V::obj().set("links", ids.len() as i64).set("clicks", c).set("orders", o).set("revenuePaise", m).build())
 }
+
+/// Loyalty's `requireInstalled`: 412 unless the store installed the app.
+async fn loyalty_installed(ctx: &Ctx<'_>) -> R<()> {
+    if app_state(ctx, "loyalty").await?.0 {
+        Ok(())
+    } else {
+        Err(Out::Err(crate::rpc::RpcError::new("PRECONDITION_FAILED", 412, "Install the Loyalty points app first")))
+    }
+}
+
+/// `loyalty.rewards.list` (`listRewards`).
+pub async fn loyalty_rewards(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    loyalty_installed(ctx).await?;
+    // rust-api-ok: the store's rewards (settings-sized)
+    let rows = kit::table_rows(ctx, &super::tables::LOYALTY_REWARD, r#"order by "loyalty_reward"."position" asc, "loyalty_reward"."created_at" asc, "loyalty_reward"."id" asc"#, &[]).await?;
+    Ok(V::A(rows))
+}
+
+/// `loyalty.tiers.list` (`listTiers`).
+pub async fn loyalty_tiers(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    loyalty_installed(ctx).await?;
+    // rust-api-ok: the store's tiers (settings-sized)
+    let rows = kit::table_rows(ctx, &super::tables::LOYALTY_TIER, r#"order by "loyalty_tier"."threshold" asc, "loyalty_tier"."position" asc, "loyalty_tier"."created_at" asc"#, &[]).await?;
+    Ok(V::A(rows))
+}
+
+/// `loyalty.campaigns.list` (`listLoyaltyCampaigns`): latest start first. Two campaigns with the
+/// same start have no set order in TS either, so that case hands back.
+pub async fn loyalty_campaigns(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    loyalty_installed(ctx).await?;
+    // rust-api-ok: the store's campaigns (settings-sized)
+    let tie = query_opt_c(ctx, r#"select 1 from "loyalty_campaign" group by "starts_at" having count(*) > 1 limit 1"#, &[]).await?;
+    if tie.is_some() {
+        return Err(Out::Fallback("two loyalty campaigns start at the same time (TS order is not fixed)".into()));
+    }
+    // rust-api-ok: the store's campaigns (settings-sized)
+    let rows = kit::table_rows(ctx, &super::tables::LOYALTY_CAMPAIGN, r#"order by "loyalty_campaign"."starts_at" desc"#, &[]).await?;
+    Ok(V::A(rows))
+}
+
+fn loyalty_page(i: &In) -> R<(i64, i64)> {
+    let page = i.opt_int("page", 1, 10_000)?.unwrap_or(1);
+    let per = i.opt_int("perPage", 1, 100)?.unwrap_or(25);
+    Ok((page, per))
+}
+
+/// `loyalty.redemptions.list` (`listRedemptions`): rows with the customer's name and email.
+pub async fn loyalty_redemptions(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let customer = i.opt_uuid("customerId")?.map(|c| id(&c)).transpose()?;
+    let status = i.opt_enum("status", &["issued", "used", "cancelled", "expired"])?;
+    let (page, per) = loyalty_page(&i)?;
+    loyalty_installed(ctx).await?;
+    let mut s = super::order_where::Sql::default();
+    let mut w = Vec::new();
+    if let Some(c) = customer {
+        w.push(format!(r#""loyalty_redemption"."customer_id" = {}"#, s.p(c)));
+    }
+    if let Some(st) = status {
+        w.push(format!(r#""loyalty_redemption"."status" = {}"#, s.p(st)));
+    }
+    let wh = if w.is_empty() { String::new() } else { format!(" where {}", w.join(" and ")) };
+    let n = s.refs().len();
+    let lim = s.p(per);
+    let off = s.p((page - 1) * per);
+    let refs = s.refs();
+    let t = &super::tables::LOYALTY_REDEMPTION;
+    let cols: Vec<&str> = t.cols.iter().map(|(_, c)| *c).collect();
+    // rust-api-ok: generated columns + fixed fragments; one page (perPage <= 100)
+    let rows = query_c(ctx, &format!(r#"select {}, "customer"."name", "customer"."email" from "loyalty_redemption" inner join "customer" on "customer"."id" = "loyalty_redemption"."customer_id"{wh} order by "loyalty_redemption"."created_at" desc, "loyalty_redemption"."id" desc limit {lim} offset {off}"#, cols.join(", ")), &refs).await?;
+    // rust-api-ok: the count shares the filter's placeholders (the first n)
+    let total = query_c(ctx, &format!(r#"select count(*)::int8 from "loyalty_redemption"{wh}"#), &refs[..n]).await?.first().map(|r| r.get::<_, i64>(0)).unwrap_or(0);
+    let k = cols.len();
+    let items = rows
+        .iter()
+        .map(|r| {
+            let mut f = t.fields(r);
+            super::put(&mut f, "customerName", super::cell(r, k));
+            super::put(&mut f, "customerEmail", super::cell(r, k + 1));
+            V::O(f)
+        })
+        .collect();
+    Ok(V::obj().set("rows", V::A(items)).set("total", total).build())
+}
+
+/// `loyalty.referrals.list` (`listReferrals`): rows with both people's names and emails.
+pub async fn loyalty_referrals(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let status = i.opt_enum("status", &["pending", "friend_ordered", "completed", "rejected"])?;
+    let (page, per) = loyalty_page(&i)?;
+    loyalty_installed(ctx).await?;
+    let mut s = super::order_where::Sql::default();
+    let wh = match status {
+        Some(st) => format!(r#" where "loyalty_referral"."status" = {}"#, s.p(st)),
+        None => String::new(),
+    };
+    let n = s.refs().len();
+    let lim = s.p(per);
+    let off = s.p((page - 1) * per);
+    let refs = s.refs();
+    let t = &super::tables::LOYALTY_REFERRAL;
+    let cols: Vec<&str> = t.cols.iter().map(|(_, c)| *c).collect();
+    // rust-api-ok: generated columns + fixed fragments; one page (perPage <= 100)
+    let rows = query_c(ctx, &format!(r#"select {}, "customer"."name", "customer"."email", "friend"."name", "friend"."email" from "loyalty_referral" inner join "customer" on "customer"."id" = "loyalty_referral"."referrer_id" inner join "customer" "friend" on "friend"."id" = "loyalty_referral"."friend_id"{wh} order by "loyalty_referral"."created_at" desc, "loyalty_referral"."id" desc limit {lim} offset {off}"#, cols.join(", ")), &refs).await?;
+    // rust-api-ok: the count shares the filter's placeholders (the first n)
+    let total = query_c(ctx, &format!(r#"select count(*)::int8 from "loyalty_referral"{wh}"#), &refs[..n]).await?.first().map(|r| r.get::<_, i64>(0)).unwrap_or(0);
+    let k = cols.len();
+    let items = rows
+        .iter()
+        .map(|r| {
+            let mut f = t.fields(r);
+            for (j, key) in ["referrerName", "referrerEmail", "friendName", "friendEmail"].iter().enumerate() {
+                super::put(&mut f, key, super::cell(r, k + j));
+            }
+            V::O(f)
+        })
+        .collect();
+    Ok(V::obj().set("rows", V::A(items)).set("total", total).build())
+}
+
+/// The Affiliates app's `program(context)`: its settings (parsed like `parseAffiliateSettings`)
+/// after the install check.
+async fn affiliates_program(ctx: &Ctx<'_>) -> R<Value> {
+    app_settings(ctx, "affiliates", "Install the Affiliates app first", zprog!("affiliate_settings")).await
+}
+
+/// Rows whose sort key (last column, as text) repeats next to each other: TS gives no fixed
+/// order for them, so the call hands back.
+fn tie_or(rows: &[tokio_postgres::Row], what: &str) -> R<()> {
+    let keys: Vec<Option<String>> = rows.iter().map(|r| r.get::<_, Option<String>>(r.len() - 1)).collect();
+    if keys.windows(2).any(|w| w[0] == w[1]) {
+        return Err(Out::Fallback(format!("two {what} share the sort time (TS order is not fixed)")));
+    }
+    Ok(())
+}
+
+/// `affiliates.settings.get` (`storePart(program)`).
+pub async fn affiliates_settings(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let s = affiliates_program(ctx).await?;
+    let mut out = serde_json::Map::new();
+    for k in ["active", "cookieDays", "holdDays", "minPayoutPaise", "tds", "gst", "requirePanAboveThreshold", "autoEnrol", "fraud"] {
+        if let Some(v) = s.get(k) {
+            out.insert(k.to_string(), v.clone());
+        }
+    }
+    Ok(V::J(Value::Object(out)))
+}
+
+/// `affiliates.programs.get` (`getProgram`): the row with its rules parsed.
+pub async fn affiliates_program_get(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let pid = id(&i.uuid("id")?)?;
+    affiliates_program(ctx).await?;
+    let t = &super::tables::AFFILIATE_PROGRAM;
+    // rust-api-ok: one row by id
+    let row = query_opt_c(ctx, &format!(r#"{} where "affiliate_program"."id" = $1"#, t.select()), &[&pid]).await?;
+    let Some(r) = row else { return Err(kit::not_found("Program not found")) };
+    let mut f = t.fields(&r);
+    let raw = r.get::<_, Option<Value>>("rules").filter(|v| !v.is_null()).unwrap_or(json!({}));
+    let rules = parse_or(zprog!("program_rules"), &raw, &json!({})).map_err(hand_back)?;
+    super::put(&mut f, "rules", V::J(rules));
+    Ok(V::O(f))
+}
+
+/// `affiliates.blocklist.list` (`listBlocklist`), newest first.
+pub async fn affiliates_blocklist(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    affiliates_program(ctx).await?;
+    // rust-api-ok: the store's blocklist (settings-sized), as listBlocklist reads it
+    let rows = query_c(ctx, r#"select "id" as "id", "kind" as "kind", "hint" as "hint", "note" as "note", "created_at" as "createdAt", "created_at"::text from "affiliate_blocklist" order by "affiliate_blocklist"."created_at" desc"#, &[]).await?;
+    tie_or(&rows, "blocklist entries")?;
+    Ok(V::A(rows.iter().map(|r| strip_last(kit::obj(r))).collect()))
+}
+
+/// `kit::obj` of a row whose last column is only the tie check.
+fn strip_last(v: V) -> V {
+    match v {
+        V::O(mut f) => {
+            f.pop();
+            V::O(f)
+        }
+        v => v,
+    }
+}
+
+/// `affiliates.creatives.list` (`listCreatives(..., { archived: true })`).
+pub async fn affiliates_creatives(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    affiliates_program(ctx).await?;
+    // rust-api-ok: the store's creatives (marketing-sized), as listCreatives reads them
+    let rows = query_c(ctx, r#"select "affiliate_creative"."id" as "id", "affiliate_creative"."program_id" as "programId", "affiliate_creative"."media_id" as "mediaId", "media"."url" as "url", "media"."content_type" as "contentType", "affiliate_creative"."title" as "title", "affiliate_creative"."caption" as "caption", "affiliate_creative"."sort" as "sort", "affiliate_creative"."archived_at" as "archivedAt", "affiliate_creative"."sort"::text || ' ' || "affiliate_creative"."created_at"::text from "affiliate_creative" inner join "media" on "media"."id" = "affiliate_creative"."media_id" order by "affiliate_creative"."sort" asc, "affiliate_creative"."created_at" asc"#, &[]).await?;
+    tie_or(&rows, "creatives")?;
+    Ok(V::A(rows.iter().map(|r| strip_last(kit::obj(r))).collect()))
+}
+
+/// `affiliates.payouts.list` (`listPayouts`, 500 newest) with the affiliate's name, code and hint.
+pub async fn affiliates_payouts(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    affiliates_program(ctx).await?;
+    let t = &super::tables::AFFILIATE_PAYOUT;
+    let cols: Vec<&str> = t.cols.iter().map(|(_, c)| *c).collect();
+    // rust-api-ok: generated columns; 500 rows at most, as listPayouts reads them
+    let rows = query_c(ctx, &format!(r#"select {}, "affiliate"."name", "affiliate"."code", "affiliate"."payout_hint", "affiliate_payout"."created_at"::text from "affiliate_payout" inner join "affiliate" on "affiliate"."id" = "affiliate_payout"."affiliate_id" order by "affiliate_payout"."created_at" desc limit 501"#, cols.join(", ")), &[]).await?;
+    if rows.len() > 500 {
+        return Err(Out::Fallback("more than 500 payouts".into()));
+    }
+    tie_or(&rows, "payouts")?;
+    let k = cols.len();
+    Ok(V::A(
+        rows.iter()
+            .map(|r| {
+                let mut f = t.fields(r);
+                super::put(&mut f, "name", super::cell(r, k));
+                super::put(&mut f, "code", super::cell(r, k + 1));
+                super::put(&mut f, "payoutHint", super::cell(r, k + 2));
+                V::O(f)
+            })
+            .collect(),
+    ))
+}
+
+/// `affiliates.commissions.list` (`commissionLedger`, 1000 newest) under the ledger filters.
+pub async fn affiliates_commissions(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(true)?;
+    let search = i.opt_str("search", 0, 200)?;
+    let statuses = i.opt_arr("statuses", 0, 4, super::input::enum_item(&["pending", "approved", "paid", "reversed"]))?;
+    let sources = i.opt_arr("sources", 0, 3, super::input::enum_item(&["link", "coupon", "lifetime"]))?;
+    let aff_ids = i.opt_arr("affiliateIds", 0, 50, super::input::uuid_item)?;
+    let from = i.opt_iso("placedFrom")?;
+    let to = i.opt_iso("placedTo")?;
+    let min = i.opt_int("minCommissionPaise", 0, 9_007_199_254_740_991)?;
+    let max = i.opt_int("maxCommissionPaise", 0, 9_007_199_254_740_991)?;
+    let flagged = i.opt_bool("flagged")?;
+    affiliates_program(ctx).await?;
+    let parse_date = |s: &str| chrono::DateTime::parse_from_rfc3339(s).map(|d| d.with_timezone(&chrono::Utc)).map_err(|_| Out::Fallback("date TS reads differently".into()));
+    let mut s = super::order_where::Sql::default();
+    let mut w: Vec<String> = Vec::new();
+    if let Some(term) = search.filter(|t| !t.is_empty()) {
+        let number = term.strip_prefix('#').unwrap_or(&term).to_string();
+        let like = format!("%{term}%");
+        let (a, b) = (s.p(like.clone()), s.p(like));
+        let num = if !number.is_empty() && number.len() <= 9 && number.bytes().all(|c| c.is_ascii_digit()) {
+            format!(r#" or "order"."number" = {}"#, s.p(number.parse::<i32>().unwrap_or(0)))
+        } else {
+            String::new()
+        };
+        w.push(format!(r#"("affiliate"."name" ilike {a} or "affiliate"."code" ilike {b}{num})"#));
+    }
+    if let Some(xs) = statuses.filter(|x| !x.is_empty()) {
+        w.push(format!(r#""affiliate_commission"."status" = any({})"#, s.p(xs)));
+    }
+    if let Some(xs) = sources.filter(|x| !x.is_empty()) {
+        w.push(format!(r#""affiliate_commission"."source" = any({})"#, s.p(xs)));
+    }
+    if let Some(xs) = aff_ids.filter(|x| !x.is_empty()) {
+        let ids: Vec<uuid::Uuid> = xs.iter().filter_map(|x| uuid::Uuid::parse_str(x).ok()).collect();
+        w.push(format!(r#""affiliate_commission"."affiliate_id" = any({})"#, s.p(ids)));
+    }
+    if let Some(d) = from {
+        w.push(format!(r#""affiliate_commission"."placed_at" >= {}"#, s.p(parse_date(&d)?)));
+    }
+    if let Some(d) = to {
+        w.push(format!(r#""affiliate_commission"."placed_at" < {}"#, s.p(parse_date(&d)?)));
+    }
+    if let Some(x) = min {
+        w.push(format!(r#""affiliate_commission"."commission_paise" >= {}"#, s.p(x as i32)));
+    }
+    if let Some(x) = max {
+        w.push(format!(r#""affiliate_commission"."commission_paise" <= {}"#, s.p(x as i32)));
+    }
+    match flagged {
+        Some(true) => w.push(r#""affiliate_commission"."flag" is not null"#.into()),
+        Some(false) => w.push(r#""affiliate_commission"."flag" is null"#.into()),
+        None => {}
+    }
+    if min.is_some_and(|x| x > i32::MAX as i64) || max.is_some_and(|x| x > i32::MAX as i64) {
+        return Err(Out::Fallback("commission bound past int4".into()));
+    }
+    let wh = if w.is_empty() { String::new() } else { format!(" where {}", w.join(" and ")) };
+    let refs = s.refs();
+    // rust-api-ok: fixed fragments with placeholders; 1000 rows at most, as commissionLedger reads them
+    let rows = query_c(ctx, &format!(r#"select "affiliate_commission"."id" as "id", "affiliate_commission"."affiliate_id" as "affiliateId", "affiliate"."name" as "affiliateName", "affiliate"."code" as "affiliateCode", "affiliate_commission"."order_id" as "orderId", "order"."number" as "orderNumber", "affiliate_commission"."source" as "source", "affiliate_commission"."status" as "status", "affiliate_commission"."base_paise" as "basePaise", "affiliate_commission"."commission_paise" as "commissionPaise", "affiliate_commission"."tds_paise" as "tdsPaise", "affiliate_commission"."flag" as "flag", "affiliate_commission"."reversed_reason" as "reversedReason", "affiliate_commission"."placed_at" as "placedAt", "affiliate_commission"."eligible_at" as "eligibleAt", "affiliate_commission"."payout_id" as "payoutId", "affiliate_commission"."placed_at"::text from "affiliate_commission" inner join "affiliate" on "affiliate"."id" = "affiliate_commission"."affiliate_id" inner join "order" on "order"."id" = "affiliate_commission"."order_id"{wh} order by "affiliate_commission"."placed_at" desc limit 1001"#), &refs).await?;
+    if rows.len() > 1000 {
+        return Err(Out::Fallback("more than 1000 commissions".into()));
+    }
+    tie_or(&rows, "commissions")?;
+    Ok(V::A(rows.iter().map(|r| strip_last(kit::obj(r))).collect()))
+}

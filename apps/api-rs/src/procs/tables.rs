@@ -20,6 +20,176 @@ pub const ADDRESS: Table = Table {
     ],
 };
 
+pub const AFFILIATE: Table = Table {
+    from: "\"affiliate\"",
+    cols: &[
+        ("id", "\"affiliate\".\"id\""),
+        ("storeId", "\"affiliate\".\"store_id\""),
+        ("customerId", "\"affiliate\".\"customer_id\""),
+        ("programId", "\"affiliate\".\"program_id\""),
+        ("rateOverride", "\"affiliate\".\"rate_override\""),
+        ("code", "\"affiliate\".\"code\""),
+        ("name", "\"affiliate\".\"name\""),
+        ("email", "\"affiliate\".\"email\""),
+        ("phoneIndex", "\"affiliate\".\"phone_index\""),
+        ("status", "\"affiliate\".\"status\""),
+        ("social", "\"affiliate\".\"social\""),
+        ("message", "\"affiliate\".\"message\""),
+        ("note", "\"affiliate\".\"note\""),
+        ("discountId", "\"affiliate\".\"discount_id\""),
+        ("couponCode", "\"affiliate\".\"coupon_code\""),
+        ("payoutMethod", "\"affiliate\".\"payout_method\""),
+        ("payoutDetails", "\"affiliate\".\"payout_details\""),
+        ("payoutHint", "\"affiliate\".\"payout_hint\""),
+        ("hasPan", "\"affiliate\".\"has_pan\""),
+        ("gstRegistered", "\"affiliate\".\"gst_registered\""),
+        ("clicks", "\"affiliate\".\"clicks\""),
+        ("panIndex", "\"affiliate\".\"pan_index\""),
+        ("payeeIndex", "\"affiliate\".\"payee_index\""),
+        ("signupIpIndex", "\"affiliate\".\"signup_ip_index\""),
+        ("reviewReasons", "\"affiliate\".\"review_reasons\""),
+        ("answers", "\"affiliate\".\"answers\""),
+        ("rejectedAt", "\"affiliate\".\"rejected_at\""),
+        ("rejectReason", "\"affiliate\".\"reject_reason\""),
+        ("codeRequest", "\"affiliate\".\"code_request\""),
+        ("source", "\"affiliate\".\"source\""),
+        ("approvedAt", "\"affiliate\".\"approved_at\""),
+        ("createdAt", "\"affiliate\".\"created_at\""),
+        ("updatedAt", "\"affiliate\".\"updated_at\""),
+    ],
+};
+
+pub const AFFILIATE_BLOCKLIST: Table = Table {
+    from: "\"affiliate_blocklist\"",
+    cols: &[
+        ("id", "\"affiliate_blocklist\".\"id\""),
+        ("storeId", "\"affiliate_blocklist\".\"store_id\""),
+        ("kind", "\"affiliate_blocklist\".\"kind\""),
+        ("value", "\"affiliate_blocklist\".\"value\""),
+        ("valueIndex", "\"affiliate_blocklist\".\"value_index\""),
+        ("hint", "\"affiliate_blocklist\".\"hint\""),
+        ("note", "\"affiliate_blocklist\".\"note\""),
+        ("createdBy", "\"affiliate_blocklist\".\"created_by\""),
+        ("createdAt", "\"affiliate_blocklist\".\"created_at\""),
+    ],
+};
+
+pub const AFFILIATE_CLICK_DAY: Table = Table {
+    from: "\"affiliate_click_day\"",
+    cols: &[
+        ("storeId", "\"affiliate_click_day\".\"store_id\""),
+        ("affiliateId", "\"affiliate_click_day\".\"affiliate_id\""),
+        ("day", "\"affiliate_click_day\".\"day\"::text"),
+        ("clicks", "\"affiliate_click_day\".\"clicks\""),
+    ],
+};
+
+pub const AFFILIATE_CODE: Table = Table {
+    from: "\"affiliate_code\"",
+    cols: &[
+        ("id", "\"affiliate_code\".\"id\""),
+        ("storeId", "\"affiliate_code\".\"store_id\""),
+        ("affiliateId", "\"affiliate_code\".\"affiliate_id\""),
+        ("kind", "\"affiliate_code\".\"kind\""),
+        ("code", "\"affiliate_code\".\"code\""),
+        ("discountId", "\"affiliate_code\".\"discount_id\""),
+        ("status", "\"affiliate_code\".\"status\""),
+        ("createdAt", "\"affiliate_code\".\"created_at\""),
+        ("retiredAt", "\"affiliate_code\".\"retired_at\""),
+    ],
+};
+
+pub const AFFILIATE_COMMISSION: Table = Table {
+    from: "\"affiliate_commission\"",
+    cols: &[
+        ("id", "\"affiliate_commission\".\"id\""),
+        ("storeId", "\"affiliate_commission\".\"store_id\""),
+        ("affiliateId", "\"affiliate_commission\".\"affiliate_id\""),
+        ("orderId", "\"affiliate_commission\".\"order_id\""),
+        ("customerId", "\"affiliate_commission\".\"customer_id\""),
+        ("programId", "\"affiliate_commission\".\"program_id\""),
+        ("source", "\"affiliate_commission\".\"source\""),
+        ("status", "\"affiliate_commission\".\"status\""),
+        ("basePaise", "\"affiliate_commission\".\"base_paise\""),
+        ("earnedPaise", "\"affiliate_commission\".\"earned_paise\""),
+        ("commissionPaise", "\"affiliate_commission\".\"commission_paise\""),
+        ("tdsPaise", "\"affiliate_commission\".\"tds_paise\""),
+        ("flag", "\"affiliate_commission\".\"flag\""),
+        ("placedAt", "\"affiliate_commission\".\"placed_at\""),
+        ("deliveredAt", "\"affiliate_commission\".\"delivered_at\""),
+        ("eligibleAt", "\"affiliate_commission\".\"eligible_at\""),
+        ("approvedAt", "\"affiliate_commission\".\"approved_at\""),
+        ("reversedAt", "\"affiliate_commission\".\"reversed_at\""),
+        ("reversedReason", "\"affiliate_commission\".\"reversed_reason\""),
+        ("payoutId", "\"affiliate_commission\".\"payout_id\""),
+        ("clawbackPaise", "\"affiliate_commission\".\"clawback_paise\""),
+        ("clawbackPayoutId", "\"affiliate_commission\".\"clawback_payout_id\""),
+        ("createdAt", "\"affiliate_commission\".\"created_at\""),
+        ("updatedAt", "\"affiliate_commission\".\"updated_at\""),
+    ],
+};
+
+pub const AFFILIATE_CREATIVE: Table = Table {
+    from: "\"affiliate_creative\"",
+    cols: &[
+        ("id", "\"affiliate_creative\".\"id\""),
+        ("storeId", "\"affiliate_creative\".\"store_id\""),
+        ("programId", "\"affiliate_creative\".\"program_id\""),
+        ("mediaId", "\"affiliate_creative\".\"media_id\""),
+        ("title", "\"affiliate_creative\".\"title\""),
+        ("caption", "\"affiliate_creative\".\"caption\""),
+        ("sort", "\"affiliate_creative\".\"sort\""),
+        ("archivedAt", "\"affiliate_creative\".\"archived_at\""),
+        ("createdAt", "\"affiliate_creative\".\"created_at\""),
+    ],
+};
+
+pub const AFFILIATE_ORDER_TERMS: Table = Table {
+    from: "\"affiliate_order_terms\"",
+    cols: &[
+        ("storeId", "\"affiliate_order_terms\".\"store_id\""),
+        ("orderId", "\"affiliate_order_terms\".\"order_id\""),
+        ("affiliateId", "\"affiliate_order_terms\".\"affiliate_id\""),
+        ("programId", "\"affiliate_order_terms\".\"program_id\""),
+        ("source", "\"affiliate_order_terms\".\"source\""),
+        ("terms", "\"affiliate_order_terms\".\"terms\""),
+        ("createdAt", "\"affiliate_order_terms\".\"created_at\""),
+    ],
+};
+
+pub const AFFILIATE_PAYOUT: Table = Table {
+    from: "\"affiliate_payout\"",
+    cols: &[
+        ("id", "\"affiliate_payout\".\"id\""),
+        ("storeId", "\"affiliate_payout\".\"store_id\""),
+        ("affiliateId", "\"affiliate_payout\".\"affiliate_id\""),
+        ("grossPaise", "\"affiliate_payout\".\"gross_paise\""),
+        ("tdsPaise", "\"affiliate_payout\".\"tds_paise\""),
+        ("gstPaise", "\"affiliate_payout\".\"gst_paise\""),
+        ("clawbackPaise", "\"affiliate_payout\".\"clawback_paise\""),
+        ("netPaise", "\"affiliate_payout\".\"net_paise\""),
+        ("status", "\"affiliate_payout\".\"status\""),
+        ("reference", "\"affiliate_payout\".\"reference\""),
+        ("paidAt", "\"affiliate_payout\".\"paid_at\""),
+        ("createdAt", "\"affiliate_payout\".\"created_at\""),
+    ],
+};
+
+pub const AFFILIATE_PROGRAM: Table = Table {
+    from: "\"affiliate_program\"",
+    cols: &[
+        ("id", "\"affiliate_program\".\"id\""),
+        ("storeId", "\"affiliate_program\".\"store_id\""),
+        ("name", "\"affiliate_program\".\"name\""),
+        ("slug", "\"affiliate_program\".\"slug\""),
+        ("isDefault", "\"affiliate_program\".\"is_default\""),
+        ("rules", "\"affiliate_program\".\"rules\""),
+        ("archivedAt", "\"affiliate_program\".\"archived_at\""),
+        ("createdAt", "\"affiliate_program\".\"created_at\""),
+        ("updatedAt", "\"affiliate_program\".\"updated_at\""),
+    ],
+};
+
 pub const AI_ACTION: Table = Table {
     from: "\"ai_action\"",
     cols: &[
@@ -399,6 +569,50 @@ pub const AUTOPAY_MANDATE: Table = Table {
         ("lastPaymentId", "\"autopay_mandate\".\"last_payment_id\""),
         ("createdAt", "\"autopay_mandate\".\"created_at\""),
         ("updatedAt", "\"autopay_mandate\".\"updated_at\""),
+    ],
+};
+
+pub const BACK_IN_STOCK_SETTINGS: Table = Table {
+    from: "\"back_in_stock_settings\"",
+    cols: &[
+        ("id", "\"back_in_stock_settings\".\"id\""),
+        ("storeId", "\"back_in_stock_settings\".\"store_id\""),
+        ("settings", "\"back_in_stock_settings\".\"settings\""),
+        ("updatedAt", "\"back_in_stock_settings\".\"updated_at\""),
+    ],
+};
+
+pub const BACK_IN_STOCK_SIGNUP: Table = Table {
+    from: "\"back_in_stock_signup\"",
+    cols: &[
+        ("id", "\"back_in_stock_signup\".\"id\""),
+        ("storeId", "\"back_in_stock_signup\".\"store_id\""),
+        ("variantId", "\"back_in_stock_signup\".\"variant_id\""),
+        ("productId", "\"back_in_stock_signup\".\"product_id\""),
+        ("email", "\"back_in_stock_signup\".\"email\""),
+        ("phone", "\"back_in_stock_signup\".\"phone\""),
+        ("status", "\"back_in_stock_signup\".\"status\""),
+        ("consentAt", "\"back_in_stock_signup\".\"consent_at\""),
+        ("ip", "\"back_in_stock_signup\".\"ip\""),
+        ("confirmToken", "\"back_in_stock_signup\".\"confirm_token\""),
+        ("unsubscribeToken", "\"back_in_stock_signup\".\"unsubscribe_token\""),
+        ("confirmedAt", "\"back_in_stock_signup\".\"confirmed_at\""),
+        ("notifiedAt", "\"back_in_stock_signup\".\"notified_at\""),
+        ("unsubscribedAt", "\"back_in_stock_signup\".\"unsubscribed_at\""),
+        ("createdAt", "\"back_in_stock_signup\".\"created_at\""),
+        ("updatedAt", "\"back_in_stock_signup\".\"updated_at\""),
+    ],
+};
+
+pub const BACK_IN_STOCK_USAGE: Table = Table {
+    from: "\"back_in_stock_usage\"",
+    cols: &[
+        ("id", "\"back_in_stock_usage\".\"id\""),
+        ("storeId", "\"back_in_stock_usage\".\"store_id\""),
+        ("period", "\"back_in_stock_usage\".\"period\""),
+        ("channel", "\"back_in_stock_usage\".\"channel\""),
+        ("sent", "\"back_in_stock_usage\".\"sent\""),
+        ("updatedAt", "\"back_in_stock_usage\".\"updated_at\""),
     ],
 };
 
@@ -812,6 +1026,21 @@ pub const COMPANY_CONTRACT_SIGNER: Table = Table {
     ],
 };
 
+pub const CONTACT_MESSAGE: Table = Table {
+    from: "\"contact_message\"",
+    cols: &[
+        ("id", "\"contact_message\".\"id\""),
+        ("storeId", "\"contact_message\".\"store_id\""),
+        ("name", "\"contact_message\".\"name\""),
+        ("email", "\"contact_message\".\"email\""),
+        ("phone", "\"contact_message\".\"phone\""),
+        ("body", "\"contact_message\".\"body\""),
+        ("fields", "\"contact_message\".\"fields\""),
+        ("path", "\"contact_message\".\"path\""),
+        ("createdAt", "\"contact_message\".\"created_at\""),
+    ],
+};
+
 pub const COOKIE_BANNER_DAY: Table = Table {
     from: "\"cookie_banner_day\"",
     cols: &[
@@ -1095,6 +1324,26 @@ pub const DATA_REQUEST: Table = Table {
     ],
 };
 
+pub const DELIVERY_CHALLAN: Table = Table {
+    from: "\"delivery_challan\"",
+    cols: &[
+        ("id", "\"delivery_challan\".\"id\""),
+        ("storeId", "\"delivery_challan\".\"store_id\""),
+        ("orderId", "\"delivery_challan\".\"order_id\""),
+        ("gstRegistrationId", "\"delivery_challan\".\"gst_registration_id\""),
+        ("number", "\"delivery_challan\".\"number\""),
+        ("fyStartYear", "\"delivery_challan\".\"fy_start_year\""),
+        ("seq", "\"delivery_challan\".\"seq\""),
+        ("status", "\"delivery_challan\".\"status\""),
+        ("snapshot", "\"delivery_challan\".\"snapshot\""),
+        ("valuePaise", "\"delivery_challan\".\"value_paise\""),
+        ("createdBy", "\"delivery_challan\".\"created_by\""),
+        ("issuedAt", "\"delivery_challan\".\"issued_at\""),
+        ("cancelledBy", "\"delivery_challan\".\"cancelled_by\""),
+        ("cancelledAt", "\"delivery_challan\".\"cancelled_at\""),
+    ],
+};
+
 pub const DELIVERY_OPTION: Table = Table {
     from: "\"delivery_option\"",
     cols: &[
@@ -1286,6 +1535,21 @@ pub const EXCHANGE_RATE: Table = Table {
     ],
 };
 
+pub const EXPERIMENT_EVENT: Table = Table {
+    from: "\"experiment_event\"",
+    cols: &[
+        ("id", "\"experiment_event\".\"id\""),
+        ("storeId", "\"experiment_event\".\"store_id\""),
+        ("visitorId", "\"experiment_event\".\"visitor_id\""),
+        ("kind", "\"experiment_event\".\"kind\""),
+        ("experimentKey", "\"experiment_event\".\"experiment_key\""),
+        ("variationId", "\"experiment_event\".\"variation_id\""),
+        ("orderId", "\"experiment_event\".\"order_id\""),
+        ("valuePaise", "\"experiment_event\".\"value_paise\""),
+        ("createdAt", "\"experiment_event\".\"created_at\""),
+    ],
+};
+
 pub const FULFILLMENT_ORDER: Table = Table {
     from: "\"fulfillment_order\"",
     cols: &[
@@ -1415,6 +1679,64 @@ pub const HOME_CARD_RUN: Table = Table {
     cols: &[
         ("storeId", "\"home_card_run\".\"store_id\""),
         ("refreshedAt", "\"home_card_run\".\"refreshed_at\""),
+    ],
+};
+
+pub const IMPORT_ISSUE: Table = Table {
+    from: "\"shopify_import_issue\"",
+    cols: &[
+        ("id", "\"shopify_import_issue\".\"id\""),
+        ("storeId", "\"shopify_import_issue\".\"store_id\""),
+        ("runId", "\"shopify_import_issue\".\"run_id\""),
+        ("resource", "\"shopify_import_issue\".\"resource\""),
+        ("row", "\"shopify_import_issue\".\"row\""),
+        ("ref", "\"shopify_import_issue\".\"ref\""),
+        ("message", "\"shopify_import_issue\".\"message\""),
+        ("sourceId", "\"shopify_import_issue\".\"source_id\""),
+        ("kind", "\"shopify_import_issue\".\"kind\""),
+        ("createdAt", "\"shopify_import_issue\".\"created_at\""),
+    ],
+};
+
+pub const IMPORT_MAPPING: Table = Table {
+    from: "\"shopify_import_mapping\"",
+    cols: &[
+        ("id", "\"shopify_import_mapping\".\"id\""),
+        ("storeId", "\"shopify_import_mapping\".\"store_id\""),
+        ("resource", "\"shopify_import_mapping\".\"resource\""),
+        ("sourceId", "\"shopify_import_mapping\".\"source_id\""),
+        ("localId", "\"shopify_import_mapping\".\"local_id\""),
+        ("updatedAt", "\"shopify_import_mapping\".\"updated_at\""),
+    ],
+};
+
+pub const IMPORT_RUN: Table = Table {
+    from: "\"shopify_import_run\"",
+    cols: &[
+        ("id", "\"shopify_import_run\".\"id\""),
+        ("storeId", "\"shopify_import_run\".\"store_id\""),
+        ("mode", "\"shopify_import_run\".\"mode\""),
+        ("resources", "\"shopify_import_run\".\"resources\""),
+        ("dryRun", "\"shopify_import_run\".\"dry_run\""),
+        ("status", "\"shopify_import_run\".\"status\""),
+        ("fileKey", "\"shopify_import_run\".\"file_key\""),
+        ("fileName", "\"shopify_import_run\".\"file_name\""),
+        ("progress", "\"shopify_import_run\".\"progress\""),
+        ("preview", "\"shopify_import_run\".\"preview\""),
+        ("snapshot", "\"shopify_import_run\".\"snapshot\""),
+        ("snapshotTakenAt", "\"shopify_import_run\".\"snapshot_taken_at\""),
+        ("snapshotUse", "\"shopify_import_run\".\"snapshot_use\""),
+        ("error", "\"shopify_import_run\".\"error\""),
+        ("createdBy", "\"shopify_import_run\".\"created_by\""),
+        ("onlyMissing", "\"shopify_import_run\".\"only_missing\""),
+        ("includeUnusedFiles", "\"shopify_import_run\".\"include_unused_files\""),
+        ("retryOf", "\"shopify_import_run\".\"retry_of\""),
+        ("stopRequestedAt", "\"shopify_import_run\".\"stop_requested_at\""),
+        ("stoppedBy", "\"shopify_import_run\".\"stopped_by\""),
+        ("startedAt", "\"shopify_import_run\".\"started_at\""),
+        ("finishedAt", "\"shopify_import_run\".\"finished_at\""),
+        ("createdAt", "\"shopify_import_run\".\"created_at\""),
+        ("updatedAt", "\"shopify_import_run\".\"updated_at\""),
     ],
 };
 
@@ -1601,6 +1923,140 @@ pub const INVENTORY_LEVEL: Table = Table {
         ("reserved", "\"inventory_level\".\"reserved\""),
         ("incoming", "\"inventory_level\".\"incoming\""),
         ("fulfilsOnline", "\"inventory_level\".\"fulfils_online\""),
+    ],
+};
+
+pub const INVOICE: Table = Table {
+    from: "\"invoice\"",
+    cols: &[
+        ("id", "\"invoice\".\"id\""),
+        ("storeId", "\"invoice\".\"store_id\""),
+        ("orderId", "\"invoice\".\"order_id\""),
+        ("refundId", "\"invoice\".\"refund_id\""),
+        ("gstRegistrationId", "\"invoice\".\"gst_registration_id\""),
+        ("fulfillmentOrderId", "\"invoice\".\"fulfillment_order_id\""),
+        ("kind", "\"invoice\".\"kind\""),
+        ("status", "\"invoice\".\"status\""),
+        ("number", "\"invoice\".\"number\""),
+        ("seriesId", "\"invoice\".\"series_id\""),
+        ("fyStartYear", "\"invoice\".\"fy_start_year\""),
+        ("seq", "\"invoice\".\"seq\""),
+        ("snapshot", "\"invoice\".\"snapshot\""),
+        ("buyerName", "\"invoice\".\"buyer_name\""),
+        ("buyerGstin", "\"invoice\".\"buyer_gstin\""),
+        ("placeOfSupply", "\"invoice\".\"place_of_supply\""),
+        ("supplyType", "\"invoice\".\"supply_type\""),
+        ("currency", "\"invoice\".\"currency\""),
+        ("exchangeRate", "\"invoice\".\"exchange_rate\"::text"),
+        ("portCode", "\"invoice\".\"port_code\""),
+        ("shippingBillNo", "\"invoice\".\"shipping_bill_no\""),
+        ("shippingBillDate", "\"invoice\".\"shipping_bill_date\"::text"),
+        ("taxablePaise", "\"invoice\".\"taxable_paise\""),
+        ("cgstPaise", "\"invoice\".\"cgst_paise\""),
+        ("sgstPaise", "\"invoice\".\"sgst_paise\""),
+        ("igstPaise", "\"invoice\".\"igst_paise\""),
+        ("totalPaise", "\"invoice\".\"total_paise\""),
+        ("pdfKey", "\"invoice\".\"pdf_key\""),
+        ("pdfStatus", "\"invoice\".\"pdf_status\""),
+        ("pdfError", "\"invoice\".\"pdf_error\""),
+        ("source", "\"invoice\".\"source\""),
+        ("printedAt", "\"invoice\".\"printed_at\""),
+        ("issuedAt", "\"invoice\".\"issued_at\""),
+        ("invoiceDate", "\"invoice\".\"invoice_date\""),
+        ("eligibleAt", "\"invoice\".\"eligible_at\""),
+        ("dispatchedAt", "\"invoice\".\"dispatched_at\""),
+        ("cancelledAt", "\"invoice\".\"cancelled_at\""),
+        ("cancelReason", "\"invoice\".\"cancel_reason\""),
+        ("reportedPeriod", "\"invoice\".\"reported_period\""),
+        ("createdAt", "\"invoice\".\"created_at\""),
+        ("updatedAt", "\"invoice\".\"updated_at\""),
+    ],
+};
+
+pub const INVOICE_BATCH: Table = Table {
+    from: "\"invoice_batch\"",
+    cols: &[
+        ("id", "\"invoice_batch\".\"id\""),
+        ("storeId", "\"invoice_batch\".\"store_id\""),
+        ("total", "\"invoice_batch\".\"total\""),
+        ("sent", "\"invoice_batch\".\"sent\""),
+        ("failed", "\"invoice_batch\".\"failed\""),
+        ("errors", "\"invoice_batch\".\"errors\""),
+        ("createdAt", "\"invoice_batch\".\"created_at\""),
+        ("updatedAt", "\"invoice_batch\".\"updated_at\""),
+    ],
+};
+
+pub const INVOICE_LINE: Table = Table {
+    from: "\"invoice_line\"",
+    cols: &[
+        ("id", "\"invoice_line\".\"id\""),
+        ("storeId", "\"invoice_line\".\"store_id\""),
+        ("invoiceId", "\"invoice_line\".\"invoice_id\""),
+        ("position", "\"invoice_line\".\"position\""),
+        ("description", "\"invoice_line\".\"description\""),
+        ("sku", "\"invoice_line\".\"sku\""),
+        ("hsn", "\"invoice_line\".\"hsn\""),
+        ("quantity", "\"invoice_line\".\"quantity\""),
+        ("unit", "\"invoice_line\".\"unit\""),
+        ("unitPricePaise", "\"invoice_line\".\"unit_price_paise\""),
+        ("discountPaise", "\"invoice_line\".\"discount_paise\""),
+        ("taxablePaise", "\"invoice_line\".\"taxable_paise\""),
+        ("ratePercent", "\"invoice_line\".\"rate_percent\""),
+        ("cgstPaise", "\"invoice_line\".\"cgst_paise\""),
+        ("sgstPaise", "\"invoice_line\".\"sgst_paise\""),
+        ("igstPaise", "\"invoice_line\".\"igst_paise\""),
+        ("totalPaise", "\"invoice_line\".\"total_paise\""),
+    ],
+};
+
+pub const INVOICE_PERIOD: Table = Table {
+    from: "\"invoice_period\"",
+    cols: &[
+        ("id", "\"invoice_period\".\"id\""),
+        ("storeId", "\"invoice_period\".\"store_id\""),
+        ("gstRegistrationId", "\"invoice_period\".\"gst_registration_id\""),
+        ("period", "\"invoice_period\".\"period\""),
+        ("gstr1FiledAt", "\"invoice_period\".\"gstr1_filed_at\""),
+        ("closedAt", "\"invoice_period\".\"closed_at\""),
+    ],
+};
+
+pub const INVOICE_SEQUENCE: Table = Table {
+    from: "\"invoice_sequence\"",
+    cols: &[
+        ("id", "\"invoice_sequence\".\"id\""),
+        ("storeId", "\"invoice_sequence\".\"store_id\""),
+        ("gstRegistrationId", "\"invoice_sequence\".\"gst_registration_id\""),
+        ("kind", "\"invoice_sequence\".\"kind\""),
+        ("seriesId", "\"invoice_sequence\".\"series_id\""),
+        ("fyStartYear", "\"invoice_sequence\".\"fy_start_year\""),
+        ("next", "\"invoice_sequence\".\"next\""),
+    ],
+};
+
+pub const INVOICE_SETTINGS: Table = Table {
+    from: "\"invoice_settings\"",
+    cols: &[
+        ("id", "\"invoice_settings\".\"id\""),
+        ("storeId", "\"invoice_settings\".\"store_id\""),
+        ("settings", "\"invoice_settings\".\"settings\""),
+        ("updatedAt", "\"invoice_settings\".\"updated_at\""),
+    ],
+};
+
+pub const INVOICE_VERSION: Table = Table {
+    from: "\"invoice_version\"",
+    cols: &[
+        ("id", "\"invoice_version\".\"id\""),
+        ("storeId", "\"invoice_version\".\"store_id\""),
+        ("invoiceId", "\"invoice_version\".\"invoice_id\""),
+        ("version", "\"invoice_version\".\"version\""),
+        ("snapshot", "\"invoice_version\".\"snapshot\""),
+        ("changes", "\"invoice_version\".\"changes\""),
+        ("reason", "\"invoice_version\".\"reason\""),
+        ("createdBy", "\"invoice_version\".\"created_by\""),
+        ("createdAt", "\"invoice_version\".\"created_at\""),
     ],
 };
 
@@ -3006,6 +3462,103 @@ pub const RETURN_REQUEST_LINE: Table = Table {
     ],
 };
 
+pub const REVIEW: Table = Table {
+    from: "\"review\"",
+    cols: &[
+        ("id", "\"review\".\"id\""),
+        ("storeId", "\"review\".\"store_id\""),
+        ("productId", "\"review\".\"product_id\""),
+        ("orderId", "\"review\".\"order_id\""),
+        ("customerId", "\"review\".\"customer_id\""),
+        ("rating", "\"review\".\"rating\""),
+        ("title", "\"review\".\"title\""),
+        ("body", "\"review\".\"body\""),
+        ("reviewerName", "\"review\".\"reviewer_name\""),
+        ("reviewerEmail", "\"review\".\"reviewer_email\""),
+        ("status", "\"review\".\"status\""),
+        ("heldReason", "\"review\".\"held_reason\""),
+        ("verifiedBuyer", "\"review\".\"verified_buyer\""),
+        ("source", "\"review\".\"source\""),
+        ("externalId", "\"review\".\"external_id\""),
+        ("helpfulCount", "\"review\".\"helpful_count\""),
+        ("reply", "\"review\".\"reply\""),
+        ("replyAt", "\"review\".\"reply_at\""),
+        ("featured", "\"review\".\"featured\""),
+        ("rewardCode", "\"review\".\"reward_code\""),
+        ("rewardSentAt", "\"review\".\"reward_sent_at\""),
+        ("publishedAt", "\"review\".\"published_at\""),
+        ("hiddenAt", "\"review\".\"hidden_at\""),
+        ("createdAt", "\"review\".\"created_at\""),
+        ("updatedAt", "\"review\".\"updated_at\""),
+    ],
+};
+
+pub const REVIEW_MEDIA: Table = Table {
+    from: "\"review_media\"",
+    cols: &[
+        ("id", "\"review_media\".\"id\""),
+        ("storeId", "\"review_media\".\"store_id\""),
+        ("reviewId", "\"review_media\".\"review_id\""),
+        ("mediaId", "\"review_media\".\"media_id\""),
+        ("sourceUrl", "\"review_media\".\"source_url\""),
+        ("copyError", "\"review_media\".\"copy_error\""),
+        ("position", "\"review_media\".\"position\""),
+        ("createdAt", "\"review_media\".\"created_at\""),
+    ],
+};
+
+pub const REVIEW_QUESTION: Table = Table {
+    from: "\"review_question\"",
+    cols: &[
+        ("id", "\"review_question\".\"id\""),
+        ("storeId", "\"review_question\".\"store_id\""),
+        ("productId", "\"review_question\".\"product_id\""),
+        ("customerId", "\"review_question\".\"customer_id\""),
+        ("question", "\"review_question\".\"question\""),
+        ("askerName", "\"review_question\".\"asker_name\""),
+        ("askerEmail", "\"review_question\".\"asker_email\""),
+        ("status", "\"review_question\".\"status\""),
+        ("answer", "\"review_question\".\"answer\""),
+        ("answeredAt", "\"review_question\".\"answered_at\""),
+        ("publishedAt", "\"review_question\".\"published_at\""),
+        ("createdAt", "\"review_question\".\"created_at\""),
+        ("updatedAt", "\"review_question\".\"updated_at\""),
+    ],
+};
+
+pub const REVIEW_REQUEST: Table = Table {
+    from: "\"review_request\"",
+    cols: &[
+        ("id", "\"review_request\".\"id\""),
+        ("storeId", "\"review_request\".\"store_id\""),
+        ("orderId", "\"review_request\".\"order_id\""),
+        ("productId", "\"review_request\".\"product_id\""),
+        ("email", "\"review_request\".\"email\""),
+        ("phone", "\"review_request\".\"phone\""),
+        ("dueAt", "\"review_request\".\"due_at\""),
+        ("sentAt", "\"review_request\".\"sent_at\""),
+        ("reminderSentAt", "\"review_request\".\"reminder_sent_at\""),
+        ("reviewedAt", "\"review_request\".\"reviewed_at\""),
+        ("optedOutAt", "\"review_request\".\"opted_out_at\""),
+        ("createdAt", "\"review_request\".\"created_at\""),
+    ],
+};
+
+pub const REVIEW_SUMMARY: Table = Table {
+    from: "\"review_summary\"",
+    cols: &[
+        ("id", "\"review_summary\".\"id\""),
+        ("storeId", "\"review_summary\".\"store_id\""),
+        ("productId", "\"review_summary\".\"product_id\""),
+        ("summary", "\"review_summary\".\"summary\""),
+        ("reviewCount", "\"review_summary\".\"review_count\""),
+        ("stale", "\"review_summary\".\"stale\""),
+        ("error", "\"review_summary\".\"error\""),
+        ("generatedAt", "\"review_summary\".\"generated_at\""),
+        ("updatedAt", "\"review_summary\".\"updated_at\""),
+    ],
+};
+
 pub const ROLE: Table = Table {
     from: "\"role\"",
     cols: &[
@@ -3443,6 +3996,20 @@ pub const SHIPPING_ZONE: Table = Table {
     ],
 };
 
+pub const SHOPIFY_CONNECTION: Table = Table {
+    from: "\"shopify_import_connection\"",
+    cols: &[
+        ("id", "\"shopify_import_connection\".\"id\""),
+        ("storeId", "\"shopify_import_connection\".\"store_id\""),
+        ("shopDomain", "\"shopify_import_connection\".\"shop_domain\""),
+        ("accessToken", "\"shopify_import_connection\".\"access_token\""),
+        ("shopName", "\"shopify_import_connection\".\"shop_name\""),
+        ("verifiedAt", "\"shopify_import_connection\".\"verified_at\""),
+        ("createdAt", "\"shopify_import_connection\".\"created_at\""),
+        ("updatedAt", "\"shopify_import_connection\".\"updated_at\""),
+    ],
+};
+
 pub const SHORT_LINK: Table = Table {
     from: "\"short_link\"",
     cols: &[
@@ -3497,6 +4064,98 @@ pub const SIGNUP_WAITLIST: Table = Table {
         ("invitedAt", "\"signup_waitlist\".\"invited_at\""),
         ("createdAt", "\"signup_waitlist\".\"created_at\""),
         ("updatedAt", "\"signup_waitlist\".\"updated_at\""),
+    ],
+};
+
+pub const SOCIAL_ACCOUNT: Table = Table {
+    from: "\"social_account\"",
+    cols: &[
+        ("id", "\"social_account\".\"id\""),
+        ("storeId", "\"social_account\".\"store_id\""),
+        ("network", "\"social_account\".\"network\""),
+        ("login", "\"social_account\".\"login\""),
+        ("externalId", "\"social_account\".\"external_id\""),
+        ("pageId", "\"social_account\".\"page_id\""),
+        ("name", "\"social_account\".\"name\""),
+        ("username", "\"social_account\".\"username\""),
+        ("avatarUrl", "\"social_account\".\"avatar_url\""),
+        ("tokenEnc", "\"social_account\".\"token_enc\""),
+        ("tokenExpiresAt", "\"social_account\".\"token_expires_at\""),
+        ("status", "\"social_account\".\"status\""),
+        ("statusMessage", "\"social_account\".\"status_message\""),
+        ("metaUserId", "\"social_account\".\"meta_user_id\""),
+        ("connectedBy", "\"social_account\".\"connected_by\""),
+        ("createdAt", "\"social_account\".\"created_at\""),
+        ("updatedAt", "\"social_account\".\"updated_at\""),
+    ],
+};
+
+pub const SOCIAL_AUTOMATION: Table = Table {
+    from: "\"social_automation\"",
+    cols: &[
+        ("id", "\"social_automation\".\"id\""),
+        ("storeId", "\"social_automation\".\"store_id\""),
+        ("kind", "\"social_automation\".\"kind\""),
+        ("enabled", "\"social_automation\".\"enabled\""),
+        ("accountIds", "\"social_automation\".\"account_ids\""),
+        ("networks", "\"social_automation\".\"networks\""),
+        ("approveFirst", "\"social_automation\".\"approve_first\""),
+        ("delayMinutes", "\"social_automation\".\"delay_minutes\""),
+        ("days", "\"social_automation\".\"days\""),
+        ("windowFrom", "\"social_automation\".\"window_from\""),
+        ("windowTo", "\"social_automation\".\"window_to\""),
+        ("productSource", "\"social_automation\".\"product_source\""),
+        ("collectionId", "\"social_automation\".\"collection_id\""),
+        ("skipSoldOut", "\"social_automation\".\"skip_sold_out\""),
+        ("noRepeatDays", "\"social_automation\".\"no_repeat_days\""),
+        ("postsPerDay", "\"social_automation\".\"posts_per_day\""),
+        ("captionStyle", "\"social_automation\".\"caption_style\""),
+        ("nextRunAt", "\"social_automation\".\"next_run_at\""),
+        ("createdAt", "\"social_automation\".\"created_at\""),
+        ("updatedAt", "\"social_automation\".\"updated_at\""),
+    ],
+};
+
+pub const SOCIAL_POST: Table = Table {
+    from: "\"social_post\"",
+    cols: &[
+        ("id", "\"social_post\".\"id\""),
+        ("storeId", "\"social_post\".\"store_id\""),
+        ("productId", "\"social_post\".\"product_id\""),
+        ("source", "\"social_post\".\"source\""),
+        ("automationId", "\"social_post\".\"automation_id\""),
+        ("caption", "\"social_post\".\"caption\""),
+        ("hashtags", "\"social_post\".\"hashtags\""),
+        ("media", "\"social_post\".\"media\""),
+        ("linkUrl", "\"social_post\".\"link_url\""),
+        ("scheduledAt", "\"social_post\".\"scheduled_at\""),
+        ("status", "\"social_post\".\"status\""),
+        ("aiWritten", "\"social_post\".\"ai_written\""),
+        ("createdBy", "\"social_post\".\"created_by\""),
+        ("createdAt", "\"social_post\".\"created_at\""),
+        ("updatedAt", "\"social_post\".\"updated_at\""),
+    ],
+};
+
+pub const SOCIAL_POST_TARGET: Table = Table {
+    from: "\"social_post_target\"",
+    cols: &[
+        ("id", "\"social_post_target\".\"id\""),
+        ("storeId", "\"social_post_target\".\"store_id\""),
+        ("postId", "\"social_post_target\".\"post_id\""),
+        ("accountId", "\"social_post_target\".\"account_id\""),
+        ("captionOverride", "\"social_post_target\".\"caption_override\""),
+        ("status", "\"social_post_target\".\"status\""),
+        ("dueAt", "\"social_post_target\".\"due_at\""),
+        ("containerId", "\"social_post_target\".\"container_id\""),
+        ("remoteId", "\"social_post_target\".\"remote_id\""),
+        ("permalink", "\"social_post_target\".\"permalink\""),
+        ("attempts", "\"social_post_target\".\"attempts\""),
+        ("errorCode", "\"social_post_target\".\"error_code\""),
+        ("errorMessage", "\"social_post_target\".\"error_message\""),
+        ("publishedAt", "\"social_post_target\".\"published_at\""),
+        ("createdAt", "\"social_post_target\".\"created_at\""),
+        ("updatedAt", "\"social_post_target\".\"updated_at\""),
     ],
 };
 
