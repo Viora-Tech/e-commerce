@@ -176,6 +176,16 @@ const READ_PATHS = new Set([
   'shipments.productRecharges',
   // A variant's custom fields panel (#1918): read on every open, never a change.
   'metaobjects.variantMetafields',
+  // Pages that read on every view and were logged as changes (#1921, #1922).
+  'customerPrivacy.request',
+  'themes.lastSaved',
+  'orders.sessions',
+  'orders.sameBoxChoices',
+  'orders.replacementCandidates',
+  'orders.checkoutDropOff',
+  'shipments.courierOverview',
+  'shipments.courierPickupPlaces',
+  'shipments.weightDisputes',
   'payments.setup',
   'rollouts.holds',
   'rollouts.results',

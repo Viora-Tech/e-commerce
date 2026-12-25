@@ -50,3 +50,7 @@ in `src/payments/market-currency-payment.test.ts`.
 ## #1918 (added 25 Dec morning)
 
 `metaobjects.variantMetafields` (a variant's custom fields panel) was logged as a change on every open. It is now on the reads list in `packages/api/src/mcp/action-catalogue.ts`, with a check in `mcp-action-catalogue.test.ts`.
+
+## #1921 and #1922 (added 25 Dec afternoon)
+
+Nine more pages that only read were logged as changes on every view: `customerPrivacy.request`, `themes.lastSaved` (polled by the editor), `orders.sessions`, `orders.sameBoxChoices`, `orders.replacementCandidates`, `orders.checkoutDropOff`, `shipments.courierOverview`, `shipments.courierPickupPlaces`, `shipments.weightDisputes`. All are now on the reads list in `action-catalogue.ts`, with checks in its test.

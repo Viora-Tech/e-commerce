@@ -29,6 +29,24 @@ describe('MCP action catalogue', () => {
     expect(isReadPath('shipments.productRecharges')).toBe(true)
     expect(classifyAction('metaobjects.variantMetafields')).toBe('read') // #1918
     expect(isReadPath('metaobjects.variantMetafields')).toBe(true)
+    expect(classifyAction('customerPrivacy.request')).toBe('read') // #1921
+    expect(isReadPath('customerPrivacy.request')).toBe(true)
+    expect(classifyAction('themes.lastSaved')).toBe('read') // #1921
+    expect(isReadPath('themes.lastSaved')).toBe(true)
+    expect(classifyAction('orders.sessions')).toBe('read') // #1922
+    expect(isReadPath('orders.sessions')).toBe(true)
+    expect(classifyAction('orders.sameBoxChoices')).toBe('read') // #1922
+    expect(isReadPath('orders.sameBoxChoices')).toBe(true)
+    expect(classifyAction('orders.replacementCandidates')).toBe('read') // #1922
+    expect(isReadPath('orders.replacementCandidates')).toBe(true)
+    expect(classifyAction('orders.checkoutDropOff')).toBe('read') // #1922
+    expect(isReadPath('orders.checkoutDropOff')).toBe(true)
+    expect(classifyAction('shipments.courierOverview')).toBe('read') // #1922
+    expect(isReadPath('shipments.courierOverview')).toBe(true)
+    expect(classifyAction('shipments.courierPickupPlaces')).toBe('read') // #1922
+    expect(isReadPath('shipments.courierPickupPlaces')).toBe(true)
+    expect(classifyAction('shipments.weightDisputes')).toBe('read') // #1922
+    expect(isReadPath('shipments.weightDisputes')).toBe(true)
     expect(classifyAction('dashboard.setTodos')).toBe('write')
     expect(classifyAction('store.getGeneral')).toBe('read')
     expect(classifyAction('shipments.quote')).toBe('read')
