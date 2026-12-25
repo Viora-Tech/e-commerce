@@ -14,7 +14,8 @@
  * other status, a network error or `API_RS_TIMEOUT_MS` (default 1500) runs the TS procedure. oRPC
  * itself then writes the answer, in the client's batch mode and with each call's own index, so a
  * batch that mixes Rust and TS answers looks exactly like an all-TS one. Rust checks the session
- * cookie and the member's permissions itself, so nothing extra is trusted here.
+ * cookie and the member's permissions itself, so nothing extra is trusted here. Procedures that
+ * answer a file (`FILE_PATHS`) go to api-rs as single calls instead, since a batch cannot carry one.
  */
 
 type Env = { url: string | null; paths: ReadonlySet<string>; timeoutMs: number }
@@ -109,6 +110,45 @@ export async function sendBatch(items: Item[], env: Env, fetcher: typeof fetch):
   }
 }
 
+/**
+ * Procedures that answer a `File` (CSV/JSON downloads). oRPC cannot put a file in a batch, and
+ * api-rs hands a file inside a batch back to TS, so these go to api-rs one call at a time and
+ * its multipart answer is passed on as the same `FormData` TS would send.
+ */
+export const FILE_PATHS: ReadonlySet<string> = new Set([
+  'gstInvoices.returns.gstr1Json',
+  'gstInvoices.returns.gstr1Csv',
+  'gstInvoices.returns.gstr3b',
+  'redirects.exportCsv',
+  'backInStock.signups.export',
+])
+
+/** A file is built before it is sent, so it gets longer than a page read before TS takes over. */
+const FILE_TIMEOUT_FACTOR = 4
+
+/**
+ * Sends one call to api-rs on its own (`POST /api/rpc/<path>`); null where TS must answer
+ * (`x-api-rs: fallback`, any non-api-rs answer, a network error or the timeout).
+ */
+export async function sendSingle(path: string, item: Item, env: Env, fetcher: typeof fetch): Promise<Answer> {
+  if (!env.url) return null
+  try {
+    const res = await fetcher(`${env.url}/api/rpc/${path.split('.').join('/')}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...item.headers },
+      body: item.body === undefined ? undefined : JSON.stringify(item.body),
+      signal: AbortSignal.timeout(env.timeoutMs * FILE_TIMEOUT_FACTOR),
+    })
+    if (res.headers.get('x-api-rs') !== '1') return null
+    const type = res.headers.get('content-type') ?? ''
+    if (type.startsWith('multipart/form-data')) return { status: res.status, body: await res.formData() }
+    if (type.includes('json')) return { status: res.status, body: await res.json() }
+    return null
+  } catch {
+    return null
+  }
+}
+
 type Waiting = { item: Item; resolve: (a: Answer) => void }
 
 /** Listed calls made in the same tick with the same caller, sent to api-rs as one batch. */
@@ -151,12 +191,9 @@ export function apiRsInterceptor(env: Env = apiRsEnv(), fetcher: typeof fetch = 
     const body = request.method === 'GET' ? undefined : await request.body()
     // The TS procedure may still need the body: hand it a request that reads the same value.
     const again = () => options.next({ ...options, request: { ...request, body: () => Promise.resolve(body) } })
-    const answer = await enqueue({
-      url: request.url.href,
-      method: request.method,
-      headers: passHeaders(request.headers),
-      body,
-    })
+    const item = { url: request.url.href, method: request.method, headers: passHeaders(request.headers), body }
+    const answer =
+      request.method === 'POST' && FILE_PATHS.has(path) ? await sendSingle(path, item, env, fetcher) : await enqueue(item)
     if (!answer) return again()
     return { matched: true, response: { status: answer.status, headers: { 'x-api-rs': '1' }, body: answer.body } }
   }

@@ -111,6 +111,7 @@ export const PORTED: Record<string, { tables: string; effects: string; parity: s
   'themes.templates.sourceValues': P('product, variant, product_media, media, collection, store, metaobject_definition', R, 'kit 15: sweep (metafields, the shop logo, taxonomy names, storefront metaobjects and position ties hand back)'),
   'shopifyImport.runs': P('shopify_import_run', R, 'kit 15 round 8: sweep (pages; a stale run hands back: failStaleRuns writes)'),
   'shopifyImport.run': P('shopify_import_run, shopify_import_issue', R, 'kit 15 round 8: sweep (seeded runs, unknown; a stale run hands back)'),
+  'themes.get': P('theme, theme_import, theme_template, theme_file, store, media', R, 'kit 15 round 6: sweep (every parity theme; carryEmi cases hand back)'),
   'themes.templates.previewContext': P('store, navigation_menu', R, 'kit 15 round 8: sweep (seeded header + footer menus; odd stored items hand back)'),
   'orders.estimateDraftGst': P('order, order_line, variant, product, store', R, 'batch B (kit_routes_b.rs): sweep'),
   'products.generateHandle': P('product', R, 'batch B: sweep'),

@@ -4054,6 +4054,9 @@ extraSections.sweep = async (who, storeId, people) => {
         })
       }
       // Round 8 (kit 15).
+      // themes.get (kit 15 round 6): every theme in the parity store, plus an unknown id.
+      const th9 = await owner`select id, name from theme order by id`
+      sweepMore.set('themes.get', [...th9.map((t) => [`theme ${t.name}`, { id: t.id }] as [string, unknown]), ['unknown', { id: '00000000-0000-4000-8000-000000000000' }]])
       // shopifyImport.runs / run: pages and the seeded runs.
       const runs8 = await owner`select id from shopify_import_run order by created_at desc, id desc limit 2`
       sweepMore.set('shopifyImport.runs', [['page 2', { page: 2, perPage: 1 }], ['big page', { perPage: 100 }], ['past the end', { page: 50, perPage: 50 }]])

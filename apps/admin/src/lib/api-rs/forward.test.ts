@@ -3,7 +3,7 @@ import { RPCHandler } from '@orpc/server/fetch'
 import { BatchHandlerPlugin } from '@orpc/server/plugins'
 import { describe, expect, it } from 'vitest'
 import { callViaApiRs } from './call'
-import { apiRsEnv, apiRsInterceptor, procedurePath, sendBatch } from './forward'
+import { apiRsEnv, apiRsInterceptor, procedurePath, sendBatch, sendSingle } from './forward'
 
 const on = apiRsEnv({ API_RS_URL: 'http://127.0.0.1:4640/', API_RS_PATHS: 'orders.list, orders.tiles' })
 const off = apiRsEnv({ API_RS_URL: 'http://127.0.0.1:4640' })
@@ -145,5 +145,83 @@ describe('api-rs hook', () => {
     expect(await callViaApiRs(router, router.orders.refund, {}, headers, on, ok.fetcher)).toBeUndefined()
     expect(await callViaApiRs(router, router.orders.list, { d: new Date() }, headers, on, ok.fetcher)).toBeUndefined()
     expect(ok.sent).toHaveLength(1)
+  })
+})
+
+describe('api-rs hook: file procedures', () => {
+  const fileEnv = apiRsEnv({
+    API_RS_URL: 'http://127.0.0.1:4640',
+    API_RS_PATHS: 'redirects.exportCsv, orders.list',
+  })
+  const fileRouter = {
+    redirects: {
+      exportCsv: os.handler(() => new File(['from,ts'], 'ts.csv', { type: 'text/csv' })),
+    },
+    orders: { list: os.handler(() => ({ from: 'ts-list' })) },
+  }
+  const handler = (fetcher: typeof fetch) =>
+    new RPCHandler(fileRouter, {
+      plugins: [new BatchHandlerPlugin()],
+      rootInterceptors: [apiRsInterceptor(fileEnv, fetcher) as never],
+    })
+  /** A fake api-rs single-call endpoint; `null` = fallback. */
+  const rustFile = (file: File | null) => {
+    const sent: { url: string; headers: Headers; body: unknown }[] = []
+    const fetcher = (async (url: string, init: RequestInit) => {
+      sent.push({
+        url,
+        headers: new Headers(init.headers),
+        body: init.body ? JSON.parse(String(init.body)) : undefined,
+      })
+      if (!file)
+        return new Response('api-rs fallback: x', {
+          status: 501,
+          headers: { 'x-api-rs': 'fallback' },
+        })
+      const form = new FormData()
+      form.set('data', JSON.stringify({ json: {}, maps: [[]] }))
+      form.set('0', file)
+      return new Response(form, { status: 200, headers: { 'x-api-rs': '1' } })
+    }) as unknown as typeof fetch
+    return { sent, fetcher }
+  }
+
+  it("sends a listed file procedure to api-rs on its own and passes Rust's file on", async () => {
+    const { sent, fetcher } = rustFile(
+      new File(['from,rust'], 'rust.csv', { type: 'text/csv;charset=utf-8' }),
+    )
+    const { response } = await handler(fetcher).handle(single('redirects/exportCsv'), {
+      prefix: '/api/rpc',
+    })
+    expect(sent).toHaveLength(1)
+    expect(sent[0]?.url).toBe('http://127.0.0.1:4640/api/rpc/redirects/exportCsv')
+    expect(sent[0]?.headers.get('cookie')).toBe(cookie)
+    expect(sent[0]?.headers.get('x-orpc-batch')).toBeNull()
+    expect(sent[0]?.body).toEqual({ json: {} })
+    expect(response?.headers.get('content-type')).toContain('multipart/form-data')
+    const file = (await response?.formData())?.get('0') as File
+    expect(file.name).toBe('rust.csv')
+    expect(await file.text()).toBe('from,rust')
+  })
+
+  it('answers from TS when api-rs falls back, and keeps other listed calls batched', async () => {
+    const fb = rustFile(null)
+    const { response } = await handler(fb.fetcher).handle(single('redirects/exportCsv'), {
+      prefix: '/api/rpc',
+    })
+    const file = (await response?.formData())?.get('0') as File
+    expect(await file.text()).toBe('from,ts')
+    const batched = fakeRust(() => ({ body: { json: 'rust-list', meta: [] } }))
+    await handler(batched.fetcher).handle(single('orders/list'), { prefix: '/api/rpc' })
+    expect(batched.sent[0]?.url).toBe('http://127.0.0.1:4640/api/rpc/__batch__')
+    const html = (async () => new Response('<html>', { status: 502 })) as unknown as typeof fetch
+    expect(
+      await sendSingle(
+        'redirects.exportCsv',
+        { url: '', method: 'POST', headers: {}, body: {} },
+        fileEnv,
+        html,
+      ),
+    ).toBeNull()
   })
 })

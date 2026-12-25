@@ -282,6 +282,7 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("shopifyImport.runs", read("apps.manage")),
     ("shopifyImport.run", read("apps.manage")),
     ("themes.templates.previewContext", read("online_store.read")),
+    ("themes.get", read("online_store.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -550,6 +551,7 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "shopifyImport.runs" => b15::shopify_import_runs(ctx, i).await,
         "shopifyImport.run" => b15::shopify_import_run(ctx, i).await,
         "themes.templates.previewContext" => b15::theme_preview_context(ctx, i).await,
+        "themes.get" => b15::theme_get(ctx, i).await,
         _ => return super::kit_routes_b::call(ctx, path, i).await,
     })
 }

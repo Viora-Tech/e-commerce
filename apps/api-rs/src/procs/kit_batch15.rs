@@ -1669,105 +1669,6 @@ pub async fn back_in_stock_export(ctx: &Ctx<'_>, i: In) -> R<V> {
     Ok(V::A(out))
 }
 
-/// `landedCostByVariant`: the unit-weighted average landed cost per variant (`divRound`).
-fn landed_by_variant(lines: &[(Uuid, i64, i64, Option<i64>)]) -> HashMap<Uuid, i64> {
-    let mut sums: HashMap<Uuid, (i128, i128)> = HashMap::new();
-    for (variant, quantity, received, landed) in lines {
-        let Some(cost) = landed else { continue };
-        let units = i128::from(if *received > 0 { *received } else { *quantity });
-        if units <= 0 {
-            continue;
-        }
-        let s = sums.entry(*variant).or_insert((0, 0));
-        s.0 += units * i128::from(*cost);
-        s.1 += units;
-    }
-    sums.into_iter()
-        .map(|(v, (value, units))| {
-            let r = if value >= 0 { (2 * value + units) / (2 * units) } else { -((-2 * value + units) / (2 * units)) };
-            (v, r as i64)
-        })
-        .collect()
-}
-
-const SOLD_LINES_MAX: i64 = 500;
-
-/// `purchaseOrders.soldLines` (`soldLinesForPurchaseOrder`): the sold order lines of this
-/// order's variants, newest first, with their cost now and the cost this order would give.
-// Not routed: TS logs every soldLines view in store_activity (plan.md "TS reads logged as a change").
-#[allow(dead_code)]
-pub async fn po_sold_lines(ctx: &Ctx<'_>, i: In) -> R<V> {
-    let input = parse_in(zprog!("in_po_sold_lines"), &i)?;
-    let po_id: Uuid = input["id"].as_str().and_then(|s| s.parse().ok()).ok_or_else(|| hand_back("id"))?;
-    let sid = ctx.scope.member.store_id;
-    let err = super::kit_writes_c::inventory_error;
-    let po = query_opt_c(ctx, r#"select "number", "status" from "purchase_order" where ("purchase_order"."id" = $1 and "purchase_order"."store_id" = $2)"#, &[&po_id, &sid])
-        .await?
-        .ok_or_else(|| err("PO_NOT_FOUND", "Purchase order not found"))?;
-    let number = super::cell(&po, 0);
-    let costed = ["ordered", "partially_received", "received", "closed"];
-    if !costed.contains(&po.get::<_, String>(1).as_str()) {
-        return Err(err("PO_NOT_COSTED", "Only an ordered or received purchase order can give its cost to sold orders"));
-    }
-    let group = super::landed_cost::costing_group(ctx, Some(po_id), None).await?.orders;
-    let statuses: Vec<String> = costed.iter().map(|s| s.to_string()).collect();
-    let rows = query_c(
-        ctx,
-        r#"select l."purchase_order_id", l."variant_id", l."quantity", l."received", l."landed_unit_cost_paise" from "purchase_order_line" l inner join "purchase_order" p on p."id" = l."purchase_order_id" where (p."store_id" = $1 and l."purchase_order_id" = any($2) and p."status" = any($3))"#,
-        &[&sid, &group, &statuses],
-    )
-    .await?;
-    let lines: Vec<(Uuid, i64, i64, Option<i64>)> = rows
-        .iter()
-        .map(|r| (r.get(1), i64::from(r.get::<_, i32>(2)), i64::from(r.get::<_, i32>(3)), r.get::<_, Option<i32>>(4).map(i64::from)))
-        .collect();
-    let mut variant_ids: Vec<Uuid> = vec![];
-    for r in &rows {
-        let v: Uuid = r.get(1);
-        if r.get::<_, Uuid>(0) == po_id && !variant_ids.contains(&v) {
-            variant_ids.push(v);
-        }
-    }
-    let empty = |n: V| V::obj().set("purchaseOrderNumber", n).set("lines", V::A(vec![])).set("capped", false).build();
-    if variant_ids.is_empty() {
-        return Ok(empty(number));
-    }
-    let costs = landed_by_variant(&lines);
-    let sold = query_c(
-        ctx,
-        r#"select ol."id" as "lineId", o."id" as "orderId", o."number" as "orderNumber", o."placed_at" as "placedAt", ol."title" as "title", ol."variant_title" as "variantTitle", ol."quantity" as "quantity", o."fulfillment_status" as "fulfillmentStatus", ol."cost_at_sale_paise" as "costAtSalePaise", ol."cost_estimated" as "costEstimated", ol."cost_purchase_order_id" as "costPurchaseOrderId", ol."variant_id" from "order_line" ol inner join "order" o on o."id" = ol."order_id" where (o."store_id" = $1 and o."is_test" = false and o."status" not in ('draft', 'cancelled') and o."payment_status" <> 'refunded' and ol."store_id" = $1 and ol."gift_card" = false and ol."variant_id" = any($2)) order by o."placed_at" desc, o."number" desc limit $3"#,
-        &[&sid, &variant_ids, &SOLD_LINES_MAX],
-    )
-    .await?;
-    let mut sources: Vec<Uuid> = vec![];
-    for r in &sold {
-        if let Some(s) = r.get::<_, Option<Uuid>>(10) {
-            if !sources.contains(&s) {
-                sources.push(s);
-            }
-        }
-    }
-    let mut numbers: HashMap<Uuid, V> = HashMap::new();
-    if !sources.is_empty() {
-        for r in query_c(ctx, r#"select "id", "number" from "purchase_order" where ("purchase_order"."store_id" = $1 and "purchase_order"."id" = any($2))"#, &[&sid, &sources]).await? {
-            numbers.insert(r.get(0), super::cell(&r, 1));
-        }
-    }
-    let capped = sold.len() as i64 == SOLD_LINES_MAX;
-    let mut out = vec![];
-    for r in &sold {
-        let mut o: Vec<(String, V)> = r.columns().iter().take(11).enumerate().map(|(k, c)| (c.name().to_string(), super::cell(r, k))).collect();
-        let source: Option<Uuid> = r.get(10);
-        let variant: Uuid = r.get(11);
-        let estimated: bool = r.get(9);
-        o.push(("costPurchaseOrderNumber".into(), source.and_then(|s| numbers.get(&s).cloned()).unwrap_or(V::Null)));
-        o.push(("newCostPaise".into(), costs.get(&variant).map(|c| V::I(*c)).unwrap_or(V::Null)));
-        o.push(("linked".into(), V::Bool(estimated && source.is_some_and(|s| group.contains(&s)))));
-        out.push(V::O(o));
-    }
-    Ok(V::obj().set("purchaseOrderNumber", number).set("lines", V::A(out)).set("capped", capped).build())
-}
-
 /// `failStaleRuns` writes when a run is stuck: hand those reads back so TS marks them.
 async fn import_runs_stale(ctx: &Ctx<'_>) -> R<()> {
     let n = super::kit::int(
@@ -1910,4 +1811,36 @@ pub async fn theme_preview_context(ctx: &Ctx<'_>, i: In) -> R<V> {
         }
     }
     Ok(V::obj().set("storeName", name).set("navLinks", V::A(nav_links)).set("footerColumns", V::A(columns)).build())
+}
+
+/// `themes.get` (`getTheme` + `presentOne`): the library card, or 404. A theme from before the
+/// EMI embed whose old switches `carryEmi` would carry hands back (TS adds the embed).
+pub async fn theme_get(ctx: &Ctx<'_>, i: In) -> R<V> {
+    use super::kit_writes_content3 as c3;
+    let input = parse_in(zprog!("in_theme_get"), &i)?;
+    let id: Uuid = input["id"].as_str().and_then(|s| s.parse().ok()).ok_or_else(|| hand_back("id"))?;
+    let sid = ctx.scope.member.store_id;
+    let cols = c3::THEME_COLS;
+    // rust-api-ok: THEME_COLS is a fixed column list
+    let row = query_opt_c(ctx, &format!(r#"select {cols} from "theme" where ("theme"."id" = $1 and "theme"."store_id" = $2)"#), &[&id, &sid])
+        .await?
+        .ok_or_else(|| super::kit::not_found("Theme not found"))?;
+    let settings = c3::parse_theme(&row.get::<_, Option<Value>>(4).unwrap_or(Value::Null))?;
+    let embed = settings.get("appEmbeds").and_then(|e| e.get("emi-pay-later/Offers"));
+    if !matches!(embed, Some(Value::Object(_))) {
+        if settings.get("cards").and_then(|c| c.get("showEmi")) == Some(&Value::Bool(true)) {
+            return Err(hand_back("EMI switch on cards: carryEmi adds the embed (TS answers)"));
+        }
+        let product = query_opt_c(ctx, r#"select "sections" from "theme_template" where ("theme_template"."theme_id" = $1 and "theme_template"."template" = 'product' and "theme_template"."suffix" = '')"#, &[&id]).await?;
+        let sections: Option<Value> = product.and_then(|r| r.get(0));
+        let hint = sections.as_ref().and_then(|s| s.get("content")).and_then(Value::as_array).is_some_and(|c| {
+            c.iter().any(|s| s.get("type") == Some(&Value::String("MainProduct".into())) && s.get("props").and_then(|p| p.get("showEmiHint")) == Some(&Value::Bool(true)))
+        });
+        if hint {
+            return Err(hand_back("old EMI line on the product template: carryEmi adds the embed (TS answers)"));
+        }
+    }
+    let facts = c3::facts_of(ctx, &id).await?;
+    let secret = c3::secret_of(ctx)?;
+    c3::card(&row, &facts, secret, &sid)
 }

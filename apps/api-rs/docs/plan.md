@@ -765,9 +765,8 @@ Rust cannot copy that and stay a read, so each one stays on TS until its issue i
   `emailBrandingOverview` is ported in `kit_writes_content3.rs`, so routing it is one line once fixed.
 - `customerPrivacy.request` and `themes.lastSaved`: #1921. Both Rust ports matched every answer
   (`kit_batch4.rs`); route them in `kit_routes.rs` once the fix reaches rust-move.
-- `purchaseOrders.soldLines`: each view writes an activity row (seen in the kit 15 round 8 sweep:
-  6 rows). The Rust port (`po_sold_lines` in `kit_batch15.rs`) matched every answer; route it
-  in `kit_routes.rs` once TS treats it as a read.
+- `purchaseOrders.soldLines`: each view writes an activity row (#1932). Answered by Rust as a write
+  for now (`kw::po_sold_lines` in `kit_routes_writes.rs`, with the activity row).
 
 ## Next, in order
 
@@ -909,6 +908,13 @@ Rust cannot copy that and stay a read, so each one stays on TS until its issue i
    registries (`shipping.zones.couriers`, delivery, payments) or theme library code
    (`themes.get`, `themes.checkNeeds`); `themes.get` could reuse `card` in
    `kit_writes_content3.rs` once the content helper commits it as `pub(super)`.
+2m. Done 25 Dec (kit 15 round 6; sweep 67/67, parity DB the same): `themes.get` (the library
+   card from `kit_writes_content3.rs`; a theme whose old EMI switches `carryEmi` would carry into
+   the embed hands back). `themes.checkNeeds` stays on TS (Liquid schema reads, template
+   bindings, app catalogue: not plain DB reads). The admin hook now sends the file procedures
+   (`FILE_PATHS` in `apps/admin/src/lib/api-rs/forward.ts`: gstr1Json, gstr1Csv, gstr3b,
+   redirects.exportCsv, backInStock.signups.export) to api-rs as single calls, so Rust's
+   multipart answer reaches the admin; a fallback (501) still runs TS. Batches are unchanged.
 3. Done 25 Dec: simple writes (automatic-collection re-sync, handle change with redirects and
    menus, GSTIN check, consent writer), checked on two DB copies by `tools/write_parity.ts`.
 5. Tier 4 money writes: not started; shadow mode first (TS and Rust on fresh fixtures, rows compared).
