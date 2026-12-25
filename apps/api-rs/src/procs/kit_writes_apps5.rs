@@ -8,13 +8,12 @@
 //!   `decideCode`, `rotateCoupon`, and the coupon re-sync `programs.archive` does for each
 //!   affiliate it moves (`setAffiliateProgram`). An affiliate's personal code is a discount row
 //!   and `affiliate_code` rows; approving queues the "approved" email as an outbox row, as TS.
-//!   Hand-backs: a missing default program (TS makes one on first use), `add` while the
-//!   blocklist has email or domain rows (matching needs the settings secret), slugs and codes
+//!   Hand-backs: a missing default program (TS makes one on first use), `add` with blocklist
+//!   rows but no `SETTINGS_SECRET`, slugs and codes
 //!   that are not ASCII or run out of free names.
-//! - Loyalty: `tiers.recalc` for points tiers when the member stays, moves down or leaves every
-//!   tier (history row and customer tags). A move up queues the "tier unlocked" email and may
-//!   grant a reward code, spend tiers read the money-spent query, and a customer without a member
-//!   row gets a random referral code: those hand back.
+//! - Loyalty: `tiers.recalc` for points tiers (history row, customer tags; a move up writes the
+//!   "tier unlocked" email row). A first move up onto a tier with a free reward (random code),
+//!   spend tiers and a customer without a member row (random referral code) hand back.
 use super::kit_writes_a::{back, now, parse_in, s_at, slugify};
 use super::kit_writes_apps1::{ok_true, precondition, PUBLIC_AFFILIATE};
 use super::kit_writes_apps4::js_slice;
@@ -959,10 +958,23 @@ pub async fn aff_add(ctx: &Ctx<'_>, i: In) -> R<V> {
     if chosen.archived {
         return Err(not_found("Program not found"));
     }
-    // blockedKinds: matching needs the settings secret, so any email or domain row hands back.
-    let blocked = query_opt_c(ctx, r#"select 1 from "affiliate_blocklist" where "affiliate_blocklist"."kind" in ('email', 'email_domain', 'ip', 'phone') limit 1"#, &[]).await?;
-    if blocked.is_some() {
-        return Err(back("the blocklist has rows (matching needs the settings secret)"));
+    // blockedKinds({ email, email_domain }): the HMAC indexes under the settings secret.
+    let raw_email = str_of(&input, "email");
+    let mut wanted_idx: Vec<(String, String)> = Vec::new();
+    let any_rows = query_opt_c(ctx, r#"select 1 from "affiliate_blocklist" limit 1"#, &[]).await?.is_some();
+    if any_rows {
+        let Some(secret) = ctx.keys.current.as_deref() else { return Err(back("no SETTINGS_SECRET")) };
+        let domain = raw_email.split_once('@').map(|(_, d)| d);
+        for (kind, raw) in [("email", Some(raw_email)), ("email_domain", domain)] {
+            if let Some(key) = raw.filter(|r| !r.is_empty()).map(|r| super::kit_writes_apps6::blocklist_key(kind, r)).transpose()?.flatten() {
+                wanted_idx.push((kind.to_string(), super::kit_writes_apps6::fraud_index(kind, &key, secret)));
+            }
+        }
+    }
+    for (kind, idx) in &wanted_idx {
+        if query_opt_c(ctx, r#"select 1 from "affiliate_blocklist" where ("affiliate_blocklist"."kind" = $1 and "affiliate_blocklist"."value_index" = $2)"#, &[kind, idx]).await?.is_some() {
+            return Err(precondition("This application cannot be accepted"));
+        }
     }
     let name = js_trim(str_of(&input, "name")).to_string();
     let email = str_of(&input, "email");
@@ -1030,11 +1042,7 @@ pub async fn loyalty_tiers_recalc(ctx: &Ctx<'_>, i: In) -> R<V> {
         return Ok(out);
     }
     let old = tiers.iter().find(|t| Some(t.0) == from);
-    if let Some(n) = next {
-        if old.map_or(true, |o| n.1 > o.1) {
-            return Err(back("a move up queues the tier email and may grant a reward code (TS)"));
-        }
-    }
+    let up = next.filter(|n| old.map_or(true, |o| n.1 > o.1)).map(|n| n.0);
     let member_id: Uuid = member.get(0);
     exec_c(ctx, r#"update "loyalty_member" set "tier_id" = $1, "tier_changed_at" = $2 where "loyalty_member"."id" = $3"#, &[&to, &at, &member_id]).await?;
     exec_c(
@@ -1058,9 +1066,37 @@ pub async fn loyalty_tiers_recalc(ctx: &Ctx<'_>, i: In) -> R<V> {
             }
         }
     }
+    if let Some(tier) = up {
+        unlock(ctx, &customer, &tier, at).await?;
+    }
     let out = V::J(json!({ "changed": true, "fromTierId": id_v(from), "toTierId": id_v(to) }));
     record_change(ctx, "loyalty.tiers.recalc", &i, &out).await;
     Ok(out)
+}
+
+/// `unlock`: the "tier unlocked" email row (once per tier) and, the first time, the tier's free
+/// reward. The reward code is random, so a fresh email with a reward to grant hands back.
+async fn unlock(ctx: &Ctx<'_>, customer: &Uuid, tier: &Uuid, at: chrono::DateTime<chrono::Utc>) -> R<()> {
+    let t = query_one_c(ctx, r#"select "name", "perks", "reward_id" from "loyalty_tier" where "loyalty_tier"."id" = $1"#, &[tier]).await?;
+    let (name, perks, reward): (String, Value, Option<Uuid>) = (t.get(0), t.get(1), t.get(2));
+    let reward_title: Option<String> = match reward {
+        Some(r) => query_opt_c(ctx, r#"select "title" from "loyalty_reward" where "loyalty_reward"."id" = $1"#, &[&r]).await?.map(|row| row.get(0)),
+        None => None,
+    };
+    let data = json!({ "tierName": name, "perks": perks, "rewardTitle": reward_title });
+    let key = format!("tier:{tier}");
+    let fresh = query_opt_c(
+        ctx,
+        // rust-api-ok: NEW_ID_SQL is a fixed fragment
+        &format!(r#"insert into "loyalty_notification" ("id", "store_id", "customer_id", "template", "dedupe_key", "data", "created_at") values ({NEW_ID_SQL}, $1, $2, 'loyalty_tier_unlocked', $3, $4, $5) on conflict do nothing returning "id""#),
+        &[&ctx.scope.member.store_id, customer, &key, &data, &at],
+    )
+    .await?
+    .is_some();
+    if fresh && reward_title.is_some() {
+        return Err(back("the tier's free reward makes a random code (TS)"));
+    }
+    Ok(())
 }
 
 #[cfg(test)]

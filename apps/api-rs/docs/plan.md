@@ -834,6 +834,23 @@ member stays or moves down. Hand-backs: no default program yet, `add` with block
 secret), a tier move up (email, reward code), spend tiers, no member row. Sweep section `apps5`;
 the `apps3` cases for Activate with discounts and archive with affiliates now expect a port.
 
+## Writes, apps group 6 (unswept): affiliate money, blocklist, loyalty tier up (25 Dec)
+
+`src/procs/kit_writes_apps6.rs`, compiled (`cargo check`) but not built or swept; not in
+`ported.ts`. Affiliates: `payouts.create` (`payoutCandidates` + `createPayouts`: open clawbacks,
+PAN rule, GST for registered affiliates, claim then recompute), `payouts.markPaid`,
+`payouts.cancel` (TDS scaled back with the same SQL `case`), `commissions.decide` (clear, or
+reverse with a clawback when in a payout, hold started for delivered orders) and
+`commissions.approveDue` (TDS from the financial year so far, `financialYearStart` in IST).
+`blocklist.add` with `fraudIndex` (HMAC) and `encrypt_secret` under `SETTINGS_SECRET`; group 5's
+`affiliates.add` now matches email and domain rows instead of handing back. `loyalty.tiers.recalc`
+moves up too: the `loyalty_notification` row (TS writes no queue job here). Hand-backs: a due
+commission on a returned order (TS asks returns whether it was swapped), two due commissions with
+the same hold end (row order not fixed), a first move up onto a tier with a free reward (random
+code), non-ASCII blocklist values. Sweep section `apps6` (fixture keys start with `au`).
+Not started: loyalty points writes (need `changeStoreCredit` and the store credit ledger in Rust),
+AI calls (need a Vercel AI SDK compatible client), Judge.me import, portal domain, aftercare steps.
+
 ## Writes, round 12: products.import, bundle stock in POs, transfers and saves (25 Dec, unswept)
 
 `products.import` in `src/procs/kit_writes_k.rs` (CSV parser and `importProducts`, through

@@ -357,6 +357,13 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("affiliates.rotateCoupon", write("marketing.write")),
     ("affiliates.decideCode", write("marketing.write")),
     ("loyalty.tiers.recalc", write("customers.write")),
+    // apps group 6 (kit_writes_apps6, unswept)
+    ("affiliates.payouts.create", write("marketing.write")),
+    ("affiliates.payouts.markPaid", write("marketing.write")),
+    ("affiliates.payouts.cancel", write("marketing.write")),
+    ("affiliates.commissions.decide", write("marketing.write")),
+    ("affiliates.commissions.approveDue", write("marketing.write")),
+    ("affiliates.blocklist.add", write("marketing.write")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
@@ -684,6 +691,12 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "affiliates.rotateCoupon" => super::kit_writes_apps5::aff_rotate_coupon(ctx, i).await,
         "affiliates.decideCode" => super::kit_writes_apps5::aff_decide_code(ctx, i).await,
         "loyalty.tiers.recalc" => super::kit_writes_apps5::loyalty_tiers_recalc(ctx, i).await,
+        "affiliates.payouts.create" => super::kit_writes_apps6::aff_payouts_create(ctx, i).await,
+        "affiliates.payouts.markPaid" => super::kit_writes_apps6::aff_payout_mark_paid(ctx, i).await,
+        "affiliates.payouts.cancel" => super::kit_writes_apps6::aff_payout_cancel(ctx, i).await,
+        "affiliates.commissions.decide" => super::kit_writes_apps6::aff_commission_decide(ctx, i).await,
+        "affiliates.commissions.approveDue" => super::kit_writes_apps6::aff_commissions_approve_due(ctx, i).await,
+        "affiliates.blocklist.add" => super::kit_writes_apps6::aff_blocklist_add(ctx, i).await,
         _ => return None,
     })
 }

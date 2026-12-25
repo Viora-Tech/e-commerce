@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -2065,13 +2065,79 @@ if (want('apps5')) {
   // Loyalty
   await write('loyalty.tiers.recalc: moves down (tags swapped)', 'loyalty.tiers.recalc', { customerId: C1 })
   await write('loyalty.tiers.recalc: stays', 'loyalty.tiers.recalc', { customerId: C1 })
-  await write('loyalty.tiers.recalc: moves up (email, reward)', 'loyalty.tiers.recalc', { customerId: C2 }, 'fallback')
+  await write('loyalty.tiers.recalc: moves up (email row)', 'loyalty.tiers.recalc', { customerId: C2 })
   await write('loyalty.tiers.recalc: no member row', 'loyalty.tiers.recalc', { customerId: NOPE2 }, 'fallback')
   await both(async (sql) => {
     await sql`update store set apps = jsonb_set(apps, '{settings,loyalty}', '{"tierBasis":"spend"}'::jsonb) where id = ${storeId}`
   })
   await fresh()
   await write('loyalty.tiers.recalc: spend tiers', 'loyalty.tiers.recalc', { customerId: C1 }, 'fallback')
+}
+
+// ---- apps group 6 (unswept): affiliate payouts, commissions, blocklist ----
+// Fixtures (keys start with `au`): three affiliates (ready with a PAN, no payout details, GST
+// registered), commissions on eight cash-on-delivery orders (approved, due, flagged, in a
+// pending payout) and one on a cancelled order, two pending payouts. Store settings: minimum
+// payout 100 rupees, TDS 10% past 1,000 rupees, GST 18%.
+if (want('apps6')) {
+  const au = (k: string) => fid(`au${k}`)
+  const O = ((await oTs`select id from "order" where payment_method = 'cod' and status not in ('cancelled', 'draft') and coalesce(fulfillment_status, '') <> 'returned' and payment_status <> 'refunded' order by id limit 8`) as { id: string }[]).map((r) => r.id)
+  const [OC] = ((await oTs`select id from "order" where status = 'cancelled' order by id limit 1`) as { id: string }[]).map((r) => r.id)
+  const day = 86_400_000
+  await both(async (sql) => {
+    await sql`update store set apps = jsonb_set(jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}',
+      (select coalesce(jsonb_agg(distinct x), '[]'::jsonb) from jsonb_array_elements_text(coalesce(apps->'installed', '[]'::jsonb) || '["affiliates"]'::jsonb) x)),
+      '{settings}', coalesce(apps->'settings', '{}'::jsonb) || '{"affiliates":{"minPayoutPaise":10000,"tds":{"thresholdPaise":100000,"bp":1000}}}'::jsonb)
+      where id = ${storeId}`
+    await sql`update affiliate_commission set payout_id = null, clawback_payout_id = null where store_id = ${storeId}`
+    await sql`delete from affiliate_payout where store_id = ${storeId}`
+    await sql`delete from affiliate_commission where store_id = ${storeId}`
+    await sql`delete from affiliate_blocklist where store_id = ${storeId}`
+    await sql`insert into affiliate (id, store_id, code, name, status, payout_hint, has_pan, gst_registered, created_at, updated_at) values
+      (${au('B1')}, ${storeId}, 'auone', 'Payee One', 'approved', 'UPI ab•••@okaxis', true, false, ${past}, ${past}),
+      (${au('B2')}, ${storeId}, 'autwo', 'No Details', 'approved', null, false, false, ${past}, ${past}),
+      (${au('B3')}, ${storeId}, 'authree', 'GST Payee', 'approved', 'Bank account ending 1234', true, true, ${past}, ${past})`
+    await sql`insert into affiliate_payout (id, store_id, affiliate_id, gross_paise, tds_paise, clawback_paise, gst_paise, net_paise, status, created_at) values
+      (${au('Y1')}, ${storeId}, ${au('B1')}, 20000, 0, 0, 0, 20000, 'pending', ${past}),
+      (${au('Y2')}, ${storeId}, ${au('B3')}, 30000, 3000, 0, 5400, 32400, 'pending', ${past})`
+    const k = (key: string, aff: string, order: string | undefined, status: string, paise: number, extra: { tds?: number; flag?: string | null; eligible?: Date | null; approved?: Date | null; payout?: string | null; clawback?: number }) =>
+      sql`insert into affiliate_commission (id, store_id, affiliate_id, order_id, source, status, base_paise, earned_paise, commission_paise, tds_paise, flag, placed_at, eligible_at, approved_at, payout_id, clawback_paise, created_at, updated_at) values
+        (${au(key)}, ${storeId}, ${au(aff)}, ${order as string}, 'link', ${status}, ${paise * 10}, ${paise}, ${paise}, ${extra.tds ?? 0}, ${extra.flag ?? null}, ${past}, ${extra.eligible ?? null}, ${extra.approved ?? null}, ${extra.payout ?? null}, ${extra.clawback ?? 0}, ${past}, ${past})`
+    await k('K1', 'B1', O[0], 'approved', 60_000, { approved: past })
+    await k('K2', 'B3', O[1], 'approved', 40_000, { approved: past, tds: 4000 })
+    await k('K3', 'B2', O[2], 'approved', 30_000, { approved: past })
+    await k('K4', 'B1', O[3], 'pending', 50_000, { eligible: new Date(runStart - day) })
+    await k('K5', 'B1', O[4], 'pending', 10_000, { flag: 'coupon_site' })
+    await k('K8', 'B1', O[5], 'approved', 20_000, { approved: past, payout: au('Y1') })
+    await k('K9', 'B3', O[6], 'approved', 30_000, { approved: past, tds: 3000, payout: au('Y2') })
+    if (OC) await k('K6', 'B2', OC, 'pending', 5_000, { eligible: new Date(runStart - 2 * day) })
+  })
+  await fresh()
+  // Payouts
+  await write('affiliates.payouts.create: one affiliate', 'affiliates.payouts.create', { affiliateIds: [au('B1')] })
+  await write('affiliates.payouts.create: the rest (GST)', 'affiliates.payouts.create', {})
+  await write('affiliates.payouts.create: nothing left', 'affiliates.payouts.create', {})
+  await write('affiliates.payouts.markPaid', 'affiliates.payouts.markPaid', { id: au('Y1'), reference: ' UTR123 ' })
+  await write('affiliates.payouts.markPaid: already paid', 'affiliates.payouts.markPaid', { id: au('Y1') })
+  await write('affiliates.payouts.cancel', 'affiliates.payouts.cancel', { id: au('Y2') })
+  await write('affiliates.payouts.cancel: paid', 'affiliates.payouts.cancel', { id: au('Y1') })
+  // Commissions
+  await write('affiliates.commissions.decide: clear a flag', 'affiliates.commissions.decide', { id: au('K5'), decision: 'clear' })
+  await write('affiliates.commissions.decide: reverse', 'affiliates.commissions.decide', { id: au('K3'), decision: 'reverse' })
+  await write('affiliates.commissions.decide: reverse again', 'affiliates.commissions.decide', { id: au('K3'), decision: 'reverse' })
+  await write('affiliates.commissions.decide: clear a manual reversal (kept)', 'affiliates.commissions.decide', { id: au('K3'), decision: 'clear' })
+  await write('affiliates.commissions.decide: reverse a paid one (clawback)', 'affiliates.commissions.decide', { id: au('K8'), decision: 'reverse' })
+  await write('affiliates.commissions.decide: unknown', 'affiliates.commissions.decide', { id: NOPE2, decision: 'clear' })
+  await write('affiliates.commissions.approveDue', 'affiliates.commissions.approveDue', {})
+  await write('affiliates.commissions.approveDue: nothing due', 'affiliates.commissions.approveDue', {})
+  // Blocklist
+  await write('affiliates.blocklist.add: email', 'affiliates.blocklist.add', { kind: 'email', value: 'Blocked.One@Example.com', note: ' spam ' })
+  await write('affiliates.blocklist.add: same email', 'affiliates.blocklist.add', { kind: 'email', value: 'blocked.one@example.com' })
+  await write('affiliates.blocklist.add: domain', 'affiliates.blocklist.add', { kind: 'email_domain', value: '@Spam.example' })
+  await write('affiliates.blocklist.add: phone', 'affiliates.blocklist.add', { kind: 'phone', value: '+91 98765 43210' })
+  await write('affiliates.blocklist.add: bad PAN', 'affiliates.blocklist.add', { kind: 'pan', value: 'ABC' })
+  await write('affiliates.add: blocked email', 'affiliates.add', { name: 'Blocked One', email: 'blocked.one@example.com' })
+  await write('affiliates.add: blocked domain', 'affiliates.add', { name: 'Spammer', email: 'x@spam.example' })
 }
 
 if (want('catalog8')) {
