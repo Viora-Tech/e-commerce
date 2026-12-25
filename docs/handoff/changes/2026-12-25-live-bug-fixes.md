@@ -54,3 +54,5 @@ in `src/payments/market-currency-payment.test.ts`.
 ## #1921 and #1922 (added 25 Dec afternoon)
 
 Nine more pages that only read were logged as changes on every view: `customerPrivacy.request`, `themes.lastSaved` (polled by the editor), `orders.sessions`, `orders.sameBoxChoices`, `orders.replacementCandidates`, `orders.checkoutDropOff`, `shipments.courierOverview`, `shipments.courierPickupPlaces`, `shipments.weightDisputes`. All are now on the reads list in `action-catalogue.ts`, with checks in its test.
+
+Also (#1922, second part): `orders.draftMarket`, `analytics.checkoutDropOff` and `analytics.targets.suggestions` are reads too and were added to the list. `shipments.productRecharges` was already on it.

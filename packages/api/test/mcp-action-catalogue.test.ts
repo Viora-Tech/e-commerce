@@ -47,6 +47,12 @@ describe('MCP action catalogue', () => {
     expect(isReadPath('shipments.courierPickupPlaces')).toBe(true)
     expect(classifyAction('shipments.weightDisputes')).toBe('read') // #1922
     expect(isReadPath('shipments.weightDisputes')).toBe(true)
+    expect(classifyAction('orders.draftMarket')).toBe('read') // #1922
+    expect(isReadPath('orders.draftMarket')).toBe(true)
+    expect(classifyAction('analytics.checkoutDropOff')).toBe('read') // #1922
+    expect(isReadPath('analytics.checkoutDropOff')).toBe(true)
+    expect(classifyAction('analytics.targets.suggestions')).toBe('read') // #1922
+    expect(isReadPath('analytics.targets.suggestions')).toBe(true)
     expect(classifyAction('dashboard.setTodos')).toBe('write')
     expect(classifyAction('store.getGeneral')).toBe('read')
     expect(classifyAction('shipments.quote')).toBe('read')
