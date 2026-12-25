@@ -7,6 +7,7 @@
  * `generateMetadata`, as in Next. No React import: the tree is built by the page itself.
  */
 import type { ReactNode } from 'react'
+import { clearServerComponents } from './server-component'
 
 type NextProps = {
   params: Promise<Record<string, string | string[] | undefined>>
@@ -76,6 +77,8 @@ export function serverPage(options: ServerPageOptions) {
       params: Record<string, string>
       location: { search: unknown }
     }): Promise<ServerPageData> => {
+      // The page's nested async server components read afresh for this load.
+      clearServerComponents()
       const props: NextProps = {
         params: Promise.resolve(nextParams(params, options.splat)),
         searchParams: Promise.resolve(location.search as Record<string, string | string[]>),

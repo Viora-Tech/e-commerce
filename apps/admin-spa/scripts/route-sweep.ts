@@ -129,13 +129,15 @@ async function fill(route: string): Promise<string | null> {
       const found = await page
         .evaluate((p) => {
           const statics = new Set(['new', 'edit', 'settings', 'storage', 'blogs', 'redirects'])
+          const segs: string[] = []
           for (const a of document.querySelectorAll('a[href]')) {
             const href = a.getAttribute('href') ?? ''
             if (!href.startsWith(p)) continue
             const seg = href.slice(p.length).split(/[/?#]/)[0] ?? ''
-            if (seg && !statics.has(seg)) return seg
+            if (seg && !statics.has(seg)) segs.push(seg)
           }
-          return null
+          // A record id (has a digit, 8+ characters) beats a sibling page's name in the nav.
+          return segs.find((s) => /\d/.test(s) && s.length >= 8) ?? segs[0] ?? null
         }, prefix)
         .catch(() => null)
       if (!found) return null

@@ -32,6 +32,28 @@ const serverSwaps: Record<string, string> = {
   'lib/platform-access.ts': 'server/platform-access.ts',
 }
 
+/**
+ * Wraps every async server component in apps/admin (not pages or layouts, which the route loader
+ * calls itself) with `serverComponent` (src/lib/server-component.ts), so it renders once in the
+ * browser instead of starting its reads again on every render.
+ */
+const asyncServerComponents: Plugin = {
+  name: 'admin-spa:async-server-components',
+  enforce: 'pre',
+  transform(code, id) {
+    if (!id.startsWith(admin.replaceAll('\\', '/')) && !id.startsWith(admin)) return null
+    if (!id.endsWith('.tsx') || /[\\/](page|layout)\.tsx$/.test(id)) return null
+    const match = code.match(/^export default async function ([A-Z]\w*)\(/m)
+    if (!match) return null
+    const name = match[1]
+    const body = code.replace(match[0], `async function ${name}__server(`)
+    return `${body}
+import { serverComponent as __serverComponent } from '@spa/lib/server-component'
+export default __serverComponent(${name}__server, ${JSON.stringify(path.relative(admin, id))})
+`
+  },
+}
+
 const swapServerModules: Plugin = {
   name: 'admin-spa:swap-server-modules',
   enforce: 'pre',
@@ -49,6 +71,7 @@ export default defineConfig(({ mode }) => ({
     // File routes in src/routes; each route's page code becomes its own chunk.
     tanstackRouter({ target: 'react', autoCodeSplitting: true }),
     swapServerModules,
+    asyncServerComponents,
     react(),
   ],
   resolve: {
@@ -58,6 +81,7 @@ export default defineConfig(({ mode }) => ({
       // The admin's own copy (this app does not list @orpc/client itself).
       { find: /^@orpc\/client$/, replacement: path.resolve(admin, '../node_modules/@orpc/client') },
       { find: /^@orpc\/server$/, replacement: adapter('server/orpc-server.ts') },
+      { find: /^next\/cache$/, replacement: adapter('server/next-cache.ts') },
       { find: /^next\/headers$/, replacement: adapter('server/next-headers.ts') },
       { find: /^next\/navigation$/, replacement: adapter('next-navigation.ts') },
       { find: /^next\/link$/, replacement: adapter('next-link.tsx') },

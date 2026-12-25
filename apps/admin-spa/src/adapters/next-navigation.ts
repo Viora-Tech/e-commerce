@@ -7,6 +7,7 @@
  */
 
 import { queryClient } from '@spa/lib/query-client'
+import { clearServerComponents } from '@spa/lib/server-component'
 import {
   notFound as tanstackNotFound,
   redirect as tanstackRedirect,
@@ -28,6 +29,7 @@ export type AppRouterInstance = {
 
 /** Re-reads the data the page shows: Next's refresh, without a server render. */
 export function refreshPage(router: ReturnType<typeof useTanstackRouter>): void {
+  clearServerComponents()
   void queryClient.invalidateQueries()
   void router.invalidate()
 }

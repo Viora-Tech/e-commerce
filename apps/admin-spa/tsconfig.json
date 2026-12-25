@@ -18,6 +18,7 @@
       "@/lib/platform-access": ["./src/adapters/server/platform-access.ts"],
       "@/*": ["../admin/src/*"],
       "next/headers": ["./src/adapters/server/next-headers.ts"],
+      "next/cache": ["./src/adapters/server/next-cache.ts"],
       "@orpc/client": ["../admin/node_modules/@orpc/client/dist/index.d.mts"],
       "@orpc/server": ["../admin/node_modules/@orpc/server/dist/index.d.mts"],
       "next/navigation": ["./src/adapters/next-navigation.ts"],

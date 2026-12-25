@@ -9,11 +9,18 @@ function isNoStoreError(error: unknown): boolean {
   return data?.reason === 'no_store'
 }
 
-/** The API refused the call's input (e.g. an id that is not a UUID). */
+/**
+ * The API refused the call's input (e.g. an id that is not a UUID). In the browser the client
+ * reports the field's own message ("Id: not a valid ID") with the issues, not the server's
+ * "Input validation failed", so both are accepted.
+ */
 function isInvalidInput(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false
-  const e = error as { code?: unknown; message?: unknown }
-  return e.code === 'BAD_REQUEST' && /input validation/i.test(String(e.message ?? ''))
+  const e = error as { code?: unknown; message?: unknown; data?: { issues?: unknown } }
+  if (e.code !== 'BAD_REQUEST') return false
+  return (
+    /input validation|not a valid/i.test(String(e.message ?? '')) || Array.isArray(e.data?.issues)
+  )
 }
 
 export function orNoStore<T>(fallback: T) {
