@@ -219,6 +219,9 @@ pub(super) async fn record_change(ctx: &Ctx<'_>, path: &str, input: &In, output:
 fn area_of(ns: &str) -> String {
     match ns {
         "orders" | "returns" | "aftercare" | "codRto" => "orders".into(),
+        "themes" | "pages" | "blog" | "navigation" | "redirects" | "policies" | "search" => "online_store".into(),
+        "store" | "storeData" | "appearance" | "notifications" | "shipping" | "checkoutSettings" => "settings".into(),
+        "metaobjects" | "media" => "content".into(),
         other => other.into(),
     }
 }

@@ -179,6 +179,37 @@ row.
 Not re-run on the local `commerce` DB this evening (the new checks insert fixture customers and
 products; they run on the copy only).
 
+## Writes, group A: settings, content, SEO (25 Dec)
+
+`src/procs/kit_writes_a.rs` + guards in `kit_routes_writes.rs`. Each input goes through the
+procedure's own Zod program (`zod/in_*.json`, written by `tools/zod_input.ts` from the
+procedure's `.input()` schema); Zod refusing → hand back (TS answers its own 400). z.uuid() is
+not in the programs (zod.ts misses the format on ZodUUID), so uuid fields are checked by hand.
+
+Ported (18): `blog.createBlog`, `blog.updateBlog`, `blog.create`, `blog.update`, `blog.publish`,
+`blog.unpublish`, `pages.create`, `pages.update` (handle change via `handle_change::plan_kind`,
+kind page), `redirects.save`, `redirects.dismissBrokenLinks`, `navigation.updateSettings`,
+`policies.save`, `policies.saveSettings`, `notifications.setMessage`, `store.updatePreorder`,
+`store.updatePreorderNote`, `appearance.setMine`, `appearance.setStoreDefault`.
+
+Hand-backs kept on purpose: a post with `publishedAt` (z.coerce.date), a slug from non-ASCII
+text (slugify NFKD), a taken page handle (TS 500, #1924), an unknown post picture (TS 500, #1925),
+a redirect with an absolute URL, `%` escapes or non-ASCII text (TS's URL rules), a redirect id
+that is gone (TS 500, #1926), a notifications blob that is not an object.
+
+Sweep `tools/parity_writes.ts` (two copies, full-DB diff per case: every table hashed on both
+copies, every table that moved compared row by row with new ids and fresh timestamps masked):
+**87/87**, answers 64/64, DB diff 87/87 (23 hand-back cases checked to write nothing and replay
+through TS the same), every table the same at the end.
+
+Not ported in this group (stay on TS): `navigation.save` (MenuItemsSchema superRefine),
+`store.updatePreferences` (preprocess/refine in the schema, owner-only keys), `store.updateGeneral`,
+`store.updateNotifications`/`updateTheme` (secrets, theme schema), `notifications.saveDesign`/
+`saveBranding`/`resetDesign`/`resetBranding` (answers render the email overview),
+`notifications.allowSuppressedEmail`, `redirects.importCsv`;
+all `themes.*` writes, all `metaobjects.*` writes, `seo.assistantApply`
+(`also` grants), every delete (sensitive, step-up).
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up

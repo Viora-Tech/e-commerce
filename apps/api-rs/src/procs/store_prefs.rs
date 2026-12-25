@@ -60,7 +60,7 @@ async fn store_column(ctx: &Ctx<'_>, sql: &str) -> R<Option<Value>> {
 
 // ---------------------------------------------------------------- pre-order
 
-fn preorder(raw: Option<&Value>) -> Result<V, ()> {
+pub(super) fn preorder(raw: Option<&Value>) -> Result<V, ()> {
     let empty = Map::new();
     let o = match raw {
         None | Some(Value::Null) => &empty,

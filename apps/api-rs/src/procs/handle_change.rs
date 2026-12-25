@@ -16,9 +16,15 @@ pub(super) struct Plan {
 
 /// `normaliseRedirectPath('/products/' + handle)` for handles it leaves alone apart from the
 /// case: ASCII letters, digits and `-_.~`. Others (escapes, slashes, `?`/`#`, non-ASCII) are TS's.
+#[cfg(test)]
 fn product_path(handle: &str) -> Option<String> {
+    kind_path("/products/", handle)
+}
+
+/// [`product_path`] for any kind's prefix (`/pages/` for `updatePage`).
+fn kind_path(prefix: &str, handle: &str) -> Option<String> {
     let ok = !handle.is_empty() && handle.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.~".contains(&b));
-    ok.then(|| format!("/products/{}", handle.to_ascii_lowercase()))
+    ok.then(|| format!("{prefix}{}", handle.to_ascii_lowercase()))
 }
 
 fn safe_numbers(v: &Value) -> bool {
@@ -32,12 +38,17 @@ fn safe_numbers(v: &Value) -> bool {
 
 /// `renameMenuTargets`; None when TS would throw (an item that is not an object, children that
 /// are truthy but not a list).
+#[cfg(test)]
 fn rename(items: &Value, from: &str, to: &str, changed: &mut usize) -> Option<Value> {
+    rename_kind(items, "product", from, to, changed)
+}
+
+fn rename_kind(items: &Value, kind: &str, from: &str, to: &str, changed: &mut usize) -> Option<Value> {
     let list = items.as_array()?;
     let mut out = Vec::with_capacity(list.len());
     for item in list {
         let o = item.as_object()?;
-        let hit = o.get("type").and_then(Value::as_str) == Some("product") && o.get("value").and_then(Value::as_str) == Some(from);
+        let hit = o.get("type").and_then(Value::as_str) == Some(kind) && o.get("value").and_then(Value::as_str) == Some(from);
         let mut next = o.clone();
         if hit {
             *changed += 1;
@@ -50,7 +61,7 @@ fn rename(items: &Value, from: &str, to: &str, changed: &mut usize) -> Option<Va
             Some(_) => true,
         };
         if truthy {
-            let kids = rename(o.get("children")?, from, to, changed)?;
+            let kids = rename_kind(o.get("children")?, kind, from, to, changed)?;
             next.insert("children".into(), kids);
         }
         out.push(Value::Object(next));
@@ -61,19 +72,24 @@ fn rename(items: &Value, from: &str, to: &str, changed: &mut usize) -> Option<Va
 /// What a change from `old` to `new` writes; Ok(None) when nothing (same or blank handle);
 /// Err(fallback) when TS would answer differently from what this port knows.
 pub(super) async fn plan(ctx: &Ctx<'_>, old: &str, new: &str) -> R<Option<Plan>> {
+    plan_kind(ctx, "product", "/products/", old, new).await
+}
+
+/// [`plan`] for `kind` (`product`, `collection`, `page`) under its path `prefix`.
+pub(super) async fn plan_kind(ctx: &Ctx<'_>, kind: &str, prefix: &str, old: &str, new: &str) -> R<Option<Plan>> {
     if old.is_empty() || new.is_empty() || old == new {
         return Ok(None);
     }
     let fallback = |why: &str| super::Out::Fallback(format!("handle change: {why}"));
-    let from_path = product_path(old).ok_or_else(|| fallback("old handle needs TS's path rules"))?;
-    let live_path = product_path(new).ok_or_else(|| fallback("new handle"))?;
+    let from_path = kind_path(prefix, old).ok_or_else(|| fallback("old handle needs TS's path rules"))?;
+    let live_path = kind_path(prefix, new).ok_or_else(|| fallback("new handle"))?;
     // rust-api-ok: menus of one store (RLS), a settings-sized table
     let rows = query_c(ctx, r#"select "id", "items" from "navigation_menu""#, &[]).await?;
     let mut menus = Vec::new();
     for r in rows {
         let items: Value = r.get(1);
         let mut changed = 0;
-        let renamed = rename(&items, old, new, &mut changed).ok_or_else(|| fallback("a menu TS cannot walk"))?;
+        let renamed = rename_kind(&items, kind, old, new, &mut changed).ok_or_else(|| fallback("a menu TS cannot walk"))?;
         if changed > 0 {
             // JS reads numbers as doubles; keep to the ones that survive that unchanged.
             if !safe_numbers(&items) {
@@ -82,7 +98,7 @@ pub(super) async fn plan(ctx: &Ctx<'_>, old: &str, new: &str) -> R<Option<Plan>>
             menus.push((r.get(0), renamed));
         }
     }
-    Ok(Some(Plan { target: format!("/products/{new}"), from_path, live_path, menus }))
+    Ok(Some(Plan { target: format!("{prefix}{new}"), from_path, live_path, menus }))
 }
 
 pub(super) async fn apply(ctx: &Ctx<'_>, p: &Plan) -> R<()> {

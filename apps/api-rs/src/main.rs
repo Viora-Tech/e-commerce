@@ -317,7 +317,7 @@ async fn healthz(State(st): State<Arc<AppState>>) -> impl IntoResponse {
 
 /// The procedures api-rs answers, for the admin's proxy (`GET /api/rpc-ported`).
 async fn ported() -> impl IntoResponse {
-    let list: Vec<&str> = procs::PORTED.iter().chain(procs::kit_routes::ROUTES).chain(procs::kit_routes_b::ROUTES).map(|(p, _)| *p).collect();
+    let list: Vec<&str> = procs::PORTED.iter().chain(procs::kit_routes::ROUTES).chain(procs::kit_routes_b::ROUTES).chain(procs::kit_routes_writes::ROUTES).map(|(p, _)| *p).collect();
     axum::Json(list)
 }
 

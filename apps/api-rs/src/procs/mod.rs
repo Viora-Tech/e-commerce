@@ -54,6 +54,8 @@ pub mod kit_routes_b;
 mod kit_batch4;
 mod kit_batch5;
 pub mod zparse;
+mod kit_writes_a;
+pub mod kit_routes_writes;
 
 use crate::rpc::{Out, RpcError, V};
 use crate::Ctx;
@@ -193,7 +195,7 @@ pub const PORTED: &[(&str, Spec)] = &[
 ];
 
 pub fn spec(path: &str) -> Option<Spec> {
-    PORTED.iter().chain(kit_routes::ROUTES).chain(kit_routes_b::ROUTES).find(|(p, _)| *p == path).map(|(_, s)| *s)
+    PORTED.iter().chain(kit_routes::ROUTES).chain(kit_routes_b::ROUTES).chain(kit_routes_writes::ROUTES).find(|(p, _)| *p == path).map(|(_, s)| *s)
 }
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
@@ -295,6 +297,10 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
         "store.getPreorder" => store_prefs::get_preorder(ctx, In::new(input)).await,
         "store.getPreferences" => store_prefs::get_preferences(ctx, In::new(input)).await,
         "shipments.readyToShip" => ready_to_ship::list(ctx, In::new(input)).await,
+        _ if kit_routes_writes::ROUTES.iter().any(|(p, _)| *p == path) => match kit_routes_writes::call(ctx, path, In::new(input)).await {
+            Some(r) => r,
+            None => return Out::Fallback("not ported".into()),
+        },
         _ => match kit_routes::call(ctx, path, input).await {
             Some(r) => r,
             None => return Out::Fallback("not ported".into()),
