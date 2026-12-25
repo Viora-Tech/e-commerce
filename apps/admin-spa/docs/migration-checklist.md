@@ -3,7 +3,7 @@
 Every page of the Next admin (`apps/admin/src/app/**/page.tsx`, 219 pages) and where it stands in the SPA.
 "server reads → loader" means the Next page reads data on the server, which becomes a route loader + query in the SPA; "client only" pages mostly need just a route file.
 
-Moved: 199. Generated 25 Dec 2026; update the Status column as pages move.
+Moved: 211. Generated 25 Dec 2026; update the Status column as pages move.
 
 ## [...missing] (1)
 
@@ -30,8 +30,8 @@ Moved: 199. Generated 25 Dec 2026; update the Status column as pages move.
 | --- | --- | --- | --- |
 | `/analytics/live` | `(admin)/analytics/live/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
 | `/analytics` | `(admin)/analytics/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/analytics/reports/[slug]` | `(admin)/analytics/reports/[slug]/page.tsx` | server reads → loader | Linked to Next: imports the API router (@commerce/api) |
-| `/analytics/reports/answer` | `(admin)/analytics/reports/answer/page.tsx` | server reads → loader | Linked to Next: imports the API router (@commerce/api) |
+| `/analytics/reports/[slug]` | `(admin)/analytics/reports/[slug]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
+| `/analytics/reports/answer` | `(admin)/analytics/reports/answer/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
 | `/analytics/reports` | `(admin)/analytics/reports/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
 | `/analytics/reports/query` | `(admin)/analytics/reports/query/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
 
@@ -142,9 +142,9 @@ Moved: 199. Generated 25 Dec 2026; update the Status column as pages move.
 | `/online-store/themes/[id]/import` | `(admin)/online-store/themes/[id]/import/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
 | `/online-store/themes/[id]/uploaded` | `(admin)/online-store/themes/[id]/uploaded/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
 | `/online-store/themes/import` | `(admin)/online-store/themes/import/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/online-store/themes` | `(admin)/online-store/themes/page.tsx` | server reads → loader | Linked to Next: imports the core barrel (@commerce/core) |
-| `/online-store/themes/[id]/code` | `(editor)/online-store/themes/[id]/code/page.tsx` | server reads → loader | Linked to Next: outside the admin shell (editor, platform console, onboarding, OAuth) |
-| `/online-store/themes/[id]/editor` | `(editor)/online-store/themes/[id]/editor/page.tsx` | server reads → loader | Linked to Next: outside the admin shell (editor, platform console, onboarding, OAuth) |
+| `/online-store/themes` | `(admin)/online-store/themes/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
+| `/online-store/themes/[id]/code` | `(editor)/online-store/themes/[id]/code/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
+| `/online-store/themes/[id]/editor` | `(editor)/online-store/themes/[id]/editor/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
 
 ## orders (20)
 
@@ -282,7 +282,7 @@ Moved: 199. Generated 25 Dec 2026; update the Status column as pages move.
 | `/settings/taxes` | `(admin)/settings/taxes/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
 | `/settings/templates/[kind]` | `(admin)/settings/templates/[kind]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
 | `/settings/templates` | `(admin)/settings/templates/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/settings/checkout/editor` | `(editor)/settings/checkout/editor/page.tsx` | server reads → loader | Linked to Next: outside the admin shell (editor, platform console, onboarding, OAuth) |
+| `/settings/checkout/editor` | `(editor)/settings/checkout/editor/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
 
 ## stock (16)
 
@@ -315,27 +315,27 @@ Moved: 199. Generated 25 Dec 2026; update the Status column as pages move.
 
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
-| `/platform/audit` | `(platform)/platform/audit/page.tsx` | server reads → loader | Linked to Next: outside the admin shell (editor, platform console, onboarding, OAuth) |
-| `/platform` | `(platform)/platform/page.tsx` | server reads → loader | Linked to Next: outside the admin shell (editor, platform console, onboarding, OAuth) |
-| `/platform/stores/[id]` | `(platform)/platform/stores/[id]/page.tsx` | server reads → loader | Linked to Next: outside the admin shell (editor, platform console, onboarding, OAuth) |
-| `/platform/stores` | `(platform)/platform/stores/page.tsx` | server reads → loader | Linked to Next: outside the admin shell (editor, platform console, onboarding, OAuth) |
-| `/platform/users` | `(platform)/platform/users/page.tsx` | server reads → loader | Linked to Next: outside the admin shell (editor, platform console, onboarding, OAuth) |
+| `/platform/audit` | `(platform)/platform/audit/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
+| `/platform` | `(platform)/platform/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
+| `/platform/stores/[id]` | `(platform)/platform/stores/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
+| `/platform/stores` | `(platform)/platform/stores/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
+| `/platform/users` | `(platform)/platform/users/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
 
 ## accept-invitation (1)
 
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
-| `/accept-invitation/[id]` | `accept-invitation/[id]/page.tsx` | server reads → loader | Linked to Next: outside the admin shell (editor, platform console, onboarding, OAuth) |
+| `/accept-invitation/[id]` | `accept-invitation/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
 
 ## oauth (1)
 
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
-| `/oauth/authorize` | `oauth/authorize/page.tsx` | server reads → loader | Linked to Next: outside the admin shell (editor, platform console, onboarding, OAuth) |
+| `/oauth/authorize` | `oauth/authorize/page.tsx` | server reads → loader | Linked to Next: OAuth consent reads the database on the server |
 
 ## onboarding (1)
 
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
-| `/onboarding` | `onboarding/page.tsx` | server reads → loader | Linked to Next: outside the admin shell (editor, platform console, onboarding, OAuth) |
+| `/onboarding` | `onboarding/page.tsx` | server reads → loader | Linked to Next: reads the database directly (sign-up gate, unfinished store) |
 

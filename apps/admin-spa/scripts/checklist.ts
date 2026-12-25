@@ -28,11 +28,10 @@ const generated = JSON.parse(
 }
 for (const f of generated.moved) done[f] = 'Moved (Next server page run in the loader)'
 for (const l of generated.linked) done[l.page] = `Linked to Next: ${l.reason}`
-/* Outside the admin shell (own full-screen frame, staff console, sign-up flows). */
-for (const f of pages)
-  if (!done[f] && !f.startsWith('(admin)/'))
-    done[f] =
-      'Linked to Next: outside the admin shell (editor, platform console, onboarding, OAuth)'
+/* Sign-up and the MCP sign-in consent read the database on the server. */
+done['onboarding/page.tsx'] =
+  'Linked to Next: reads the database directly (sign-up gate, unfinished store)'
+done['oauth/authorize/page.tsx'] = 'Linked to Next: OAuth consent reads the database on the server'
 for (const f of pages) if (f.startsWith('(admin)/orders/')) done[f] = 'Moved'
 for (const f of [
   '(admin)/products/page.tsx',

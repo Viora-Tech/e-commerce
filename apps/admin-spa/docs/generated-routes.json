@@ -9,6 +9,8 @@
     "(admin)/account/stores/page.tsx",
     "(admin)/analytics/live/page.tsx",
     "(admin)/analytics/page.tsx",
+    "(admin)/analytics/reports/[slug]/page.tsx",
+    "(admin)/analytics/reports/answer/page.tsx",
     "(admin)/analytics/reports/page.tsx",
     "(admin)/analytics/reports/query/page.tsx",
     "(admin)/apps/[pluginId]/[[...path]]/page.tsx",
@@ -77,6 +79,7 @@
     "(admin)/online-store/themes/[id]/import/page.tsx",
     "(admin)/online-store/themes/[id]/uploaded/page.tsx",
     "(admin)/online-store/themes/import/page.tsx",
+    "(admin)/online-store/themes/page.tsx",
     "(admin)/page.tsx",
     "(admin)/products/bulk-write/page.tsx",
     "(admin)/products/gift-cards/[id]/page.tsx",
@@ -168,20 +171,21 @@
     "(admin)/stock/suppliers/page.tsx",
     "(admin)/stock/transfers/[id]/page.tsx",
     "(admin)/stock/transfers/new/page.tsx",
-    "(admin)/stock/transfers/page.tsx"
+    "(admin)/stock/transfers/page.tsx",
+    "(editor)/online-store/themes/[id]/code/page.tsx",
+    "(editor)/online-store/themes/[id]/editor/page.tsx",
+    "(editor)/settings/checkout/editor/page.tsx",
+    "(platform)/platform/audit/page.tsx",
+    "(platform)/platform/page.tsx",
+    "(platform)/platform/stores/[id]/page.tsx",
+    "(platform)/platform/stores/page.tsx",
+    "(platform)/platform/users/page.tsx",
+    "accept-invitation/[id]/page.tsx"
   ],
   "linked": [
     {
       "page": "(admin)/account/bug-reports/page.tsx",
       "reason": "reads server env (loadEnv)"
-    },
-    {
-      "page": "(admin)/analytics/reports/answer/page.tsx",
-      "reason": "imports the API router (@commerce/api)"
-    },
-    {
-      "page": "(admin)/analytics/reports/[slug]/page.tsx",
-      "reason": "imports the API router (@commerce/api)"
     },
     {
       "page": "(admin)/dev/emails/page.tsx",
@@ -190,10 +194,6 @@
     {
       "page": "(admin)/dev/emails/[template]/page.tsx",
       "reason": "reads server env (loadEnv)"
-    },
-    {
-      "page": "(admin)/online-store/themes/page.tsx",
-      "reason": "imports the core barrel (@commerce/core)"
     },
     {
       "page": "(admin)/settings/domains/page.tsx",

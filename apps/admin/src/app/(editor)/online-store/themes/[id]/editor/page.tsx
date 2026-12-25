@@ -1,4 +1,4 @@
-import { permissions } from '@commerce/core'
+import { permissions } from '@commerce/core/permissions'
 import { TEMPLATE_KINDS, TEMPLATE_SUFFIX, type TemplateKind } from '@commerce/core/theme'
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'

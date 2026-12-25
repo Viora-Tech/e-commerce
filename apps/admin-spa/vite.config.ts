@@ -69,7 +69,20 @@ const swapServerModules: Plugin = {
 export default defineConfig(({ mode }) => ({
   plugins: [
     // File routes in src/routes; each route's page code becomes its own chunk.
-    tanstackRouter({ target: 'react', autoCodeSplitting: true }),
+    // Pending screens too (the default leaves them in the route tree, so every page's skeleton,
+    // and what it imports, would load with the first page).
+    tanstackRouter({
+      target: 'react',
+      autoCodeSplitting: true,
+      codeSplittingOptions: {
+        defaultBehavior: [
+          ['component'],
+          ['errorComponent'],
+          ['notFoundComponent'],
+          ['pendingComponent'],
+        ],
+      },
+    }),
     swapServerModules,
     asyncServerComponents,
     react(),

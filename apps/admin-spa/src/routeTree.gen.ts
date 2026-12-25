@@ -10,9 +10,11 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AdminRouteImport } from './routes/_admin'
+import { Route as EditorRouteImport } from './routes/_editor'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AdminIndexRouteImport } from './routes/_admin/index'
 import { Route as AdminSplatRouteImport } from './routes/_admin/$'
+import { Route as PlatformIndexRouteImport } from './routes/platform/index'
 import { Route as AdminAccountIndexRouteImport } from './routes/_admin/account/index'
 import { Route as AdminAnalyticsIndexRouteImport } from './routes/_admin/analytics/index'
 import { Route as AdminAppsIndexRouteImport } from './routes/_admin/apps/index'
@@ -32,6 +34,10 @@ import { Route as AdminSelectStoreIndexRouteImport } from './routes/_admin/selec
 import { Route as AdminSettingsIndexRouteImport } from './routes/_admin/settings/index'
 import { Route as AdminStockIndexRouteImport } from './routes/_admin/stock/index'
 import { Route as AdminStockInventoryRouteImport } from './routes/_admin/stock/inventory'
+import { Route as AcceptInvitationIdIndexRouteImport } from './routes/accept-invitation/$id/index'
+import { Route as PlatformAuditIndexRouteImport } from './routes/platform/audit/index'
+import { Route as PlatformStoresIndexRouteImport } from './routes/platform/stores/index'
+import { Route as PlatformUsersIndexRouteImport } from './routes/platform/users/index'
 import { Route as AdminAccountAppearanceIndexRouteImport } from './routes/_admin/account/appearance/index'
 import { Route as AdminAccountLanguageIndexRouteImport } from './routes/_admin/account/language/index'
 import { Route as AdminAccountNotificationsIndexRouteImport } from './routes/_admin/account/notifications/index'
@@ -68,6 +74,7 @@ import { Route as AdminOnlineStoreBlogIndexRouteImport } from './routes/_admin/o
 import { Route as AdminOnlineStorePagesIndexRouteImport } from './routes/_admin/online-store/pages/index'
 import { Route as AdminOnlineStorePreferencesIndexRouteImport } from './routes/_admin/online-store/preferences/index'
 import { Route as AdminOnlineStoreSeoIndexRouteImport } from './routes/_admin/online-store/seo/index'
+import { Route as AdminOnlineStoreThemesIndexRouteImport } from './routes/_admin/online-store/themes/index'
 import { Route as AdminOrdersIdIndexRouteImport } from './routes/_admin/orders/$id/index'
 import { Route as AdminOrdersIdEditRouteImport } from './routes/_admin/orders/$id/edit'
 import { Route as AdminOrdersIdShipRouteImport } from './routes/_admin/orders/$id/ship'
@@ -123,6 +130,9 @@ import { Route as AdminStockPurchaseOrdersIndexRouteImport } from './routes/_adm
 import { Route as AdminStockSerialNumbersIndexRouteImport } from './routes/_admin/stock/serial-numbers/index'
 import { Route as AdminStockSuppliersIndexRouteImport } from './routes/_admin/stock/suppliers/index'
 import { Route as AdminStockTransfersIndexRouteImport } from './routes/_admin/stock/transfers/index'
+import { Route as PlatformStoresIdIndexRouteImport } from './routes/platform/stores/$id/index'
+import { Route as AdminAnalyticsReportsSlugIndexRouteImport } from './routes/_admin/analytics/reports/$slug/index'
+import { Route as AdminAnalyticsReportsAnswerIndexRouteImport } from './routes/_admin/analytics/reports/answer/index'
 import { Route as AdminAnalyticsReportsQueryIndexRouteImport } from './routes/_admin/analytics/reports/query/index'
 import { Route as AdminContentBlogPostsIdIndexRouteImport } from './routes/_admin/content/blog-posts/$id/index'
 import { Route as AdminContentBlogPostsBlogsIndexRouteImport } from './routes/_admin/content/blog-posts/blogs/index'
@@ -186,6 +196,7 @@ import { Route as AdminStockSuppliersIdIndexRouteImport } from './routes/_admin/
 import { Route as AdminStockSuppliersNewIndexRouteImport } from './routes/_admin/stock/suppliers/new/index'
 import { Route as AdminStockTransfersIdIndexRouteImport } from './routes/_admin/stock/transfers/$id/index'
 import { Route as AdminStockTransfersNewIndexRouteImport } from './routes/_admin/stock/transfers/new/index'
+import { Route as EditorSettingsCheckoutEditorIndexRouteImport } from './routes/_editor/settings/checkout/editor/index'
 import { Route as AdminContentMetaobjectsTypeIdIndexRouteImport } from './routes/_admin/content/metaobjects/$type/$id/index'
 import { Route as AdminContentMetaobjectsTypeDefinitionIndexRouteImport } from './routes/_admin/content/metaobjects/$type/definition/index'
 import { Route as AdminContentMetaobjectsTypeNewIndexRouteImport } from './routes/_admin/content/metaobjects/$type/new/index'
@@ -207,6 +218,8 @@ import { Route as AdminSettingsShippingZonesIdIndexRouteImport } from './routes/
 import { Route as AdminSettingsShippingZonesNewIndexRouteImport } from './routes/_admin/settings/shipping/zones/new/index'
 import { Route as AdminSettingsStaffRolesIdIndexRouteImport } from './routes/_admin/settings/staff/roles/$id/index'
 import { Route as AdminSettingsStaffRolesNewIndexRouteImport } from './routes/_admin/settings/staff/roles/new/index'
+import { Route as EditorOnlineStoreThemesIdCodeIndexRouteImport } from './routes/_editor/online-store/themes/$id/code/index'
+import { Route as EditorOnlineStoreThemesIdEditorIndexRouteImport } from './routes/_editor/online-store/themes/$id/editor/index'
 import { Route as AdminCustomersCompaniesIdContractsContractIdIndexRouteImport } from './routes/_admin/customers/companies/$id/contracts/$contractId/index'
 import { Route as AdminCustomersCompaniesIdContractsNewIndexRouteImport } from './routes/_admin/customers/companies/$id/contracts/new/index'
 import { Route as AdminSalesChannelsSocialChannelAdsCampaignsIndexRouteImport } from './routes/_admin/sales-channels/social/$channel/ads/campaigns/index'
@@ -214,6 +227,10 @@ import { Route as AdminSalesChannelsSocialChannelAdsCampaignsCampaignIdIndexRout
 
 const AdminRoute = AdminRouteImport.update({
   id: '/_admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EditorRoute = EditorRouteImport.update({
+  id: '/_editor',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -230,6 +247,11 @@ const AdminSplatRoute = AdminSplatRouteImport.update({
   id: '/$',
   path: '/$',
   getParentRoute: () => AdminRoute,
+} as any)
+const PlatformIndexRoute = PlatformIndexRouteImport.update({
+  id: '/platform/',
+  path: '/platform/',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AdminAccountIndexRoute = AdminAccountIndexRouteImport.update({
   id: '/account/',
@@ -325,6 +347,26 @@ const AdminStockInventoryRoute = AdminStockInventoryRouteImport.update({
   id: '/stock/inventory',
   path: '/stock/inventory',
   getParentRoute: () => AdminRoute,
+} as any)
+const AcceptInvitationIdIndexRoute = AcceptInvitationIdIndexRouteImport.update({
+  id: '/accept-invitation/$id/',
+  path: '/accept-invitation/$id/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlatformAuditIndexRoute = PlatformAuditIndexRouteImport.update({
+  id: '/platform/audit/',
+  path: '/platform/audit/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlatformStoresIndexRoute = PlatformStoresIndexRouteImport.update({
+  id: '/platform/stores/',
+  path: '/platform/stores/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlatformUsersIndexRoute = PlatformUsersIndexRouteImport.update({
+  id: '/platform/users/',
+  path: '/platform/users/',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AdminAccountAppearanceIndexRoute =
   AdminAccountAppearanceIndexRouteImport.update({
@@ -525,6 +567,12 @@ const AdminOnlineStoreSeoIndexRoute =
   AdminOnlineStoreSeoIndexRouteImport.update({
     id: '/online-store/seo/',
     path: '/online-store/seo/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminOnlineStoreThemesIndexRoute =
+  AdminOnlineStoreThemesIndexRouteImport.update({
+    id: '/online-store/themes/',
+    path: '/online-store/themes/',
     getParentRoute: () => AdminRoute,
   } as any)
 const AdminOrdersIdIndexRoute = AdminOrdersIdIndexRouteImport.update({
@@ -839,6 +887,23 @@ const AdminStockTransfersIndexRoute =
   AdminStockTransfersIndexRouteImport.update({
     id: '/stock/transfers/',
     path: '/stock/transfers/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const PlatformStoresIdIndexRoute = PlatformStoresIdIndexRouteImport.update({
+  id: '/platform/stores/$id/',
+  path: '/platform/stores/$id/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminAnalyticsReportsSlugIndexRoute =
+  AdminAnalyticsReportsSlugIndexRouteImport.update({
+    id: '/analytics/reports/$slug/',
+    path: '/analytics/reports/$slug/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminAnalyticsReportsAnswerIndexRoute =
+  AdminAnalyticsReportsAnswerIndexRouteImport.update({
+    id: '/analytics/reports/answer/',
+    path: '/analytics/reports/answer/',
     getParentRoute: () => AdminRoute,
   } as any)
 const AdminAnalyticsReportsQueryIndexRoute =
@@ -1219,6 +1284,12 @@ const AdminStockTransfersNewIndexRoute =
     path: '/stock/transfers/new/',
     getParentRoute: () => AdminRoute,
   } as any)
+const EditorSettingsCheckoutEditorIndexRoute =
+  EditorSettingsCheckoutEditorIndexRouteImport.update({
+    id: '/settings/checkout/editor/',
+    path: '/settings/checkout/editor/',
+    getParentRoute: () => EditorRoute,
+  } as any)
 const AdminContentMetaobjectsTypeIdIndexRoute =
   AdminContentMetaobjectsTypeIdIndexRouteImport.update({
     id: '/content/metaobjects/$type/$id/',
@@ -1345,6 +1416,18 @@ const AdminSettingsStaffRolesNewIndexRoute =
     path: '/settings/staff/roles/new/',
     getParentRoute: () => AdminRoute,
   } as any)
+const EditorOnlineStoreThemesIdCodeIndexRoute =
+  EditorOnlineStoreThemesIdCodeIndexRouteImport.update({
+    id: '/online-store/themes/$id/code/',
+    path: '/online-store/themes/$id/code/',
+    getParentRoute: () => EditorRoute,
+  } as any)
+const EditorOnlineStoreThemesIdEditorIndexRoute =
+  EditorOnlineStoreThemesIdEditorIndexRouteImport.update({
+    id: '/online-store/themes/$id/editor/',
+    path: '/online-store/themes/$id/editor/',
+    getParentRoute: () => EditorRoute,
+  } as any)
 const AdminCustomersCompaniesIdContractsContractIdIndexRoute =
   AdminCustomersCompaniesIdContractsContractIdIndexRouteImport.update({
     id: '/customers/companies/$id/contracts/$contractId/',
@@ -1374,6 +1457,7 @@ export interface FileRoutesByFullPath {
   '/': typeof AdminIndexRoute
   '/login': typeof LoginRoute
   '/$': typeof AdminSplatRoute
+  '/platform/': typeof PlatformIndexRoute
   '/orders/bulk-edit': typeof AdminOrdersBulkEditRoute
   '/orders/packing-slips': typeof AdminOrdersPackingSlipsRoute
   '/products/bulk-edit': typeof AdminProductsBulkEditRoute
@@ -1393,6 +1477,10 @@ export interface FileRoutesByFullPath {
   '/select-store/': typeof AdminSelectStoreIndexRoute
   '/settings/': typeof AdminSettingsIndexRoute
   '/stock/': typeof AdminStockIndexRoute
+  '/accept-invitation/$id/': typeof AcceptInvitationIdIndexRoute
+  '/platform/audit/': typeof PlatformAuditIndexRoute
+  '/platform/stores/': typeof PlatformStoresIndexRoute
+  '/platform/users/': typeof PlatformUsersIndexRoute
   '/apps/$pluginId/$': typeof AdminAppsPluginIdSplatRoute
   '/orders/$id/edit': typeof AdminOrdersIdEditRoute
   '/orders/$id/ship': typeof AdminOrdersIdShipRoute
@@ -1443,6 +1531,7 @@ export interface FileRoutesByFullPath {
   '/online-store/pages/': typeof AdminOnlineStorePagesIndexRoute
   '/online-store/preferences/': typeof AdminOnlineStorePreferencesIndexRoute
   '/online-store/seo/': typeof AdminOnlineStoreSeoIndexRoute
+  '/online-store/themes/': typeof AdminOnlineStoreThemesIndexRoute
   '/orders/$id/': typeof AdminOrdersIdIndexRoute
   '/orders/abandoned-checkouts/': typeof AdminOrdersAbandonedCheckoutsIndexRoute
   '/orders/drafts/': typeof AdminOrdersDraftsIndexRoute
@@ -1484,7 +1573,10 @@ export interface FileRoutesByFullPath {
   '/stock/serial-numbers/': typeof AdminStockSerialNumbersIndexRoute
   '/stock/suppliers/': typeof AdminStockSuppliersIndexRoute
   '/stock/transfers/': typeof AdminStockTransfersIndexRoute
+  '/platform/stores/$id/': typeof PlatformStoresIdIndexRoute
   '/products/$id/variants/$variantId': typeof AdminProductsIdVariantsVariantIdRoute
+  '/analytics/reports/$slug/': typeof AdminAnalyticsReportsSlugIndexRoute
+  '/analytics/reports/answer/': typeof AdminAnalyticsReportsAnswerIndexRoute
   '/analytics/reports/query/': typeof AdminAnalyticsReportsQueryIndexRoute
   '/content/blog-posts/$id/': typeof AdminContentBlogPostsIdIndexRoute
   '/content/blog-posts/blogs/': typeof AdminContentBlogPostsBlogsIndexRoute
@@ -1547,6 +1639,7 @@ export interface FileRoutesByFullPath {
   '/stock/suppliers/new/': typeof AdminStockSuppliersNewIndexRoute
   '/stock/transfers/$id/': typeof AdminStockTransfersIdIndexRoute
   '/stock/transfers/new/': typeof AdminStockTransfersNewIndexRoute
+  '/settings/checkout/editor/': typeof EditorSettingsCheckoutEditorIndexRoute
   '/content/metaobjects/$type/$id/': typeof AdminContentMetaobjectsTypeIdIndexRoute
   '/content/metaobjects/$type/definition/': typeof AdminContentMetaobjectsTypeDefinitionIndexRoute
   '/content/metaobjects/$type/new/': typeof AdminContentMetaobjectsTypeNewIndexRoute
@@ -1568,15 +1661,18 @@ export interface FileRoutesByFullPath {
   '/settings/shipping/zones/new/': typeof AdminSettingsShippingZonesNewIndexRoute
   '/settings/staff/roles/$id/': typeof AdminSettingsStaffRolesIdIndexRoute
   '/settings/staff/roles/new/': typeof AdminSettingsStaffRolesNewIndexRoute
+  '/online-store/themes/$id/code/': typeof EditorOnlineStoreThemesIdCodeIndexRoute
+  '/online-store/themes/$id/editor/': typeof EditorOnlineStoreThemesIdEditorIndexRoute
   '/customers/companies/$id/contracts/$contractId/': typeof AdminCustomersCompaniesIdContractsContractIdIndexRoute
   '/customers/companies/$id/contracts/new/': typeof AdminCustomersCompaniesIdContractsNewIndexRoute
   '/sales-channels/social/$channel/ads/campaigns/': typeof AdminSalesChannelsSocialChannelAdsCampaignsIndexRoute
   '/sales-channels/social/$channel/ads/campaigns/$campaignId/': typeof AdminSalesChannelsSocialChannelAdsCampaignsCampaignIdIndexRoute
 }
 export interface FileRoutesByTo {
+  '/': typeof AdminIndexRoute
   '/login': typeof LoginRoute
   '/$': typeof AdminSplatRoute
-  '/': typeof AdminIndexRoute
+  '/platform': typeof PlatformIndexRoute
   '/orders/bulk-edit': typeof AdminOrdersBulkEditRoute
   '/orders/packing-slips': typeof AdminOrdersPackingSlipsRoute
   '/products/bulk-edit': typeof AdminProductsBulkEditRoute
@@ -1596,6 +1692,10 @@ export interface FileRoutesByTo {
   '/select-store': typeof AdminSelectStoreIndexRoute
   '/settings': typeof AdminSettingsIndexRoute
   '/stock': typeof AdminStockIndexRoute
+  '/accept-invitation/$id': typeof AcceptInvitationIdIndexRoute
+  '/platform/audit': typeof PlatformAuditIndexRoute
+  '/platform/stores': typeof PlatformStoresIndexRoute
+  '/platform/users': typeof PlatformUsersIndexRoute
   '/apps/$pluginId/$': typeof AdminAppsPluginIdSplatRoute
   '/orders/$id/edit': typeof AdminOrdersIdEditRoute
   '/orders/$id/ship': typeof AdminOrdersIdShipRoute
@@ -1646,6 +1746,7 @@ export interface FileRoutesByTo {
   '/online-store/pages': typeof AdminOnlineStorePagesIndexRoute
   '/online-store/preferences': typeof AdminOnlineStorePreferencesIndexRoute
   '/online-store/seo': typeof AdminOnlineStoreSeoIndexRoute
+  '/online-store/themes': typeof AdminOnlineStoreThemesIndexRoute
   '/orders/$id': typeof AdminOrdersIdIndexRoute
   '/orders/abandoned-checkouts': typeof AdminOrdersAbandonedCheckoutsIndexRoute
   '/orders/drafts': typeof AdminOrdersDraftsIndexRoute
@@ -1687,7 +1788,10 @@ export interface FileRoutesByTo {
   '/stock/serial-numbers': typeof AdminStockSerialNumbersIndexRoute
   '/stock/suppliers': typeof AdminStockSuppliersIndexRoute
   '/stock/transfers': typeof AdminStockTransfersIndexRoute
+  '/platform/stores/$id': typeof PlatformStoresIdIndexRoute
   '/products/$id/variants/$variantId': typeof AdminProductsIdVariantsVariantIdRoute
+  '/analytics/reports/$slug': typeof AdminAnalyticsReportsSlugIndexRoute
+  '/analytics/reports/answer': typeof AdminAnalyticsReportsAnswerIndexRoute
   '/analytics/reports/query': typeof AdminAnalyticsReportsQueryIndexRoute
   '/content/blog-posts/$id': typeof AdminContentBlogPostsIdIndexRoute
   '/content/blog-posts/blogs': typeof AdminContentBlogPostsBlogsIndexRoute
@@ -1750,6 +1854,7 @@ export interface FileRoutesByTo {
   '/stock/suppliers/new': typeof AdminStockSuppliersNewIndexRoute
   '/stock/transfers/$id': typeof AdminStockTransfersIdIndexRoute
   '/stock/transfers/new': typeof AdminStockTransfersNewIndexRoute
+  '/settings/checkout/editor': typeof EditorSettingsCheckoutEditorIndexRoute
   '/content/metaobjects/$type/$id': typeof AdminContentMetaobjectsTypeIdIndexRoute
   '/content/metaobjects/$type/definition': typeof AdminContentMetaobjectsTypeDefinitionIndexRoute
   '/content/metaobjects/$type/new': typeof AdminContentMetaobjectsTypeNewIndexRoute
@@ -1771,6 +1876,8 @@ export interface FileRoutesByTo {
   '/settings/shipping/zones/new': typeof AdminSettingsShippingZonesNewIndexRoute
   '/settings/staff/roles/$id': typeof AdminSettingsStaffRolesIdIndexRoute
   '/settings/staff/roles/new': typeof AdminSettingsStaffRolesNewIndexRoute
+  '/online-store/themes/$id/code': typeof EditorOnlineStoreThemesIdCodeIndexRoute
+  '/online-store/themes/$id/editor': typeof EditorOnlineStoreThemesIdEditorIndexRoute
   '/customers/companies/$id/contracts/$contractId': typeof AdminCustomersCompaniesIdContractsContractIdIndexRoute
   '/customers/companies/$id/contracts/new': typeof AdminCustomersCompaniesIdContractsNewIndexRoute
   '/sales-channels/social/$channel/ads/campaigns': typeof AdminSalesChannelsSocialChannelAdsCampaignsIndexRoute
@@ -1779,9 +1886,11 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_admin': typeof AdminRouteWithChildren
+  '/_editor': typeof EditorRouteWithChildren
   '/login': typeof LoginRoute
   '/_admin/$': typeof AdminSplatRoute
   '/_admin/': typeof AdminIndexRoute
+  '/platform/': typeof PlatformIndexRoute
   '/_admin/orders/bulk-edit': typeof AdminOrdersBulkEditRoute
   '/_admin/orders/packing-slips': typeof AdminOrdersPackingSlipsRoute
   '/_admin/products/bulk-edit': typeof AdminProductsBulkEditRoute
@@ -1801,6 +1910,10 @@ export interface FileRoutesById {
   '/_admin/select-store/': typeof AdminSelectStoreIndexRoute
   '/_admin/settings/': typeof AdminSettingsIndexRoute
   '/_admin/stock/': typeof AdminStockIndexRoute
+  '/accept-invitation/$id/': typeof AcceptInvitationIdIndexRoute
+  '/platform/audit/': typeof PlatformAuditIndexRoute
+  '/platform/stores/': typeof PlatformStoresIndexRoute
+  '/platform/users/': typeof PlatformUsersIndexRoute
   '/_admin/apps/$pluginId/$': typeof AdminAppsPluginIdSplatRoute
   '/_admin/orders/$id/edit': typeof AdminOrdersIdEditRoute
   '/_admin/orders/$id/ship': typeof AdminOrdersIdShipRoute
@@ -1851,6 +1964,7 @@ export interface FileRoutesById {
   '/_admin/online-store/pages/': typeof AdminOnlineStorePagesIndexRoute
   '/_admin/online-store/preferences/': typeof AdminOnlineStorePreferencesIndexRoute
   '/_admin/online-store/seo/': typeof AdminOnlineStoreSeoIndexRoute
+  '/_admin/online-store/themes/': typeof AdminOnlineStoreThemesIndexRoute
   '/_admin/orders/$id/': typeof AdminOrdersIdIndexRoute
   '/_admin/orders/abandoned-checkouts/': typeof AdminOrdersAbandonedCheckoutsIndexRoute
   '/_admin/orders/drafts/': typeof AdminOrdersDraftsIndexRoute
@@ -1892,7 +2006,10 @@ export interface FileRoutesById {
   '/_admin/stock/serial-numbers/': typeof AdminStockSerialNumbersIndexRoute
   '/_admin/stock/suppliers/': typeof AdminStockSuppliersIndexRoute
   '/_admin/stock/transfers/': typeof AdminStockTransfersIndexRoute
+  '/platform/stores/$id/': typeof PlatformStoresIdIndexRoute
   '/_admin/products/$id/variants/$variantId': typeof AdminProductsIdVariantsVariantIdRoute
+  '/_admin/analytics/reports/$slug/': typeof AdminAnalyticsReportsSlugIndexRoute
+  '/_admin/analytics/reports/answer/': typeof AdminAnalyticsReportsAnswerIndexRoute
   '/_admin/analytics/reports/query/': typeof AdminAnalyticsReportsQueryIndexRoute
   '/_admin/content/blog-posts/$id/': typeof AdminContentBlogPostsIdIndexRoute
   '/_admin/content/blog-posts/blogs/': typeof AdminContentBlogPostsBlogsIndexRoute
@@ -1955,6 +2072,7 @@ export interface FileRoutesById {
   '/_admin/stock/suppliers/new/': typeof AdminStockSuppliersNewIndexRoute
   '/_admin/stock/transfers/$id/': typeof AdminStockTransfersIdIndexRoute
   '/_admin/stock/transfers/new/': typeof AdminStockTransfersNewIndexRoute
+  '/_editor/settings/checkout/editor/': typeof EditorSettingsCheckoutEditorIndexRoute
   '/_admin/content/metaobjects/$type/$id/': typeof AdminContentMetaobjectsTypeIdIndexRoute
   '/_admin/content/metaobjects/$type/definition/': typeof AdminContentMetaobjectsTypeDefinitionIndexRoute
   '/_admin/content/metaobjects/$type/new/': typeof AdminContentMetaobjectsTypeNewIndexRoute
@@ -1976,6 +2094,8 @@ export interface FileRoutesById {
   '/_admin/settings/shipping/zones/new/': typeof AdminSettingsShippingZonesNewIndexRoute
   '/_admin/settings/staff/roles/$id/': typeof AdminSettingsStaffRolesIdIndexRoute
   '/_admin/settings/staff/roles/new/': typeof AdminSettingsStaffRolesNewIndexRoute
+  '/_editor/online-store/themes/$id/code/': typeof EditorOnlineStoreThemesIdCodeIndexRoute
+  '/_editor/online-store/themes/$id/editor/': typeof EditorOnlineStoreThemesIdEditorIndexRoute
   '/_admin/customers/companies/$id/contracts/$contractId/': typeof AdminCustomersCompaniesIdContractsContractIdIndexRoute
   '/_admin/customers/companies/$id/contracts/new/': typeof AdminCustomersCompaniesIdContractsNewIndexRoute
   '/_admin/sales-channels/social/$channel/ads/campaigns/': typeof AdminSalesChannelsSocialChannelAdsCampaignsIndexRoute
@@ -1987,6 +2107,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/$'
+    | '/platform/'
     | '/orders/bulk-edit'
     | '/orders/packing-slips'
     | '/products/bulk-edit'
@@ -2006,6 +2127,10 @@ export interface FileRouteTypes {
     | '/select-store/'
     | '/settings/'
     | '/stock/'
+    | '/accept-invitation/$id/'
+    | '/platform/audit/'
+    | '/platform/stores/'
+    | '/platform/users/'
     | '/apps/$pluginId/$'
     | '/orders/$id/edit'
     | '/orders/$id/ship'
@@ -2056,6 +2181,7 @@ export interface FileRouteTypes {
     | '/online-store/pages/'
     | '/online-store/preferences/'
     | '/online-store/seo/'
+    | '/online-store/themes/'
     | '/orders/$id/'
     | '/orders/abandoned-checkouts/'
     | '/orders/drafts/'
@@ -2097,7 +2223,10 @@ export interface FileRouteTypes {
     | '/stock/serial-numbers/'
     | '/stock/suppliers/'
     | '/stock/transfers/'
+    | '/platform/stores/$id/'
     | '/products/$id/variants/$variantId'
+    | '/analytics/reports/$slug/'
+    | '/analytics/reports/answer/'
     | '/analytics/reports/query/'
     | '/content/blog-posts/$id/'
     | '/content/blog-posts/blogs/'
@@ -2160,6 +2289,7 @@ export interface FileRouteTypes {
     | '/stock/suppliers/new/'
     | '/stock/transfers/$id/'
     | '/stock/transfers/new/'
+    | '/settings/checkout/editor/'
     | '/content/metaobjects/$type/$id/'
     | '/content/metaobjects/$type/definition/'
     | '/content/metaobjects/$type/new/'
@@ -2181,15 +2311,18 @@ export interface FileRouteTypes {
     | '/settings/shipping/zones/new/'
     | '/settings/staff/roles/$id/'
     | '/settings/staff/roles/new/'
+    | '/online-store/themes/$id/code/'
+    | '/online-store/themes/$id/editor/'
     | '/customers/companies/$id/contracts/$contractId/'
     | '/customers/companies/$id/contracts/new/'
     | '/sales-channels/social/$channel/ads/campaigns/'
     | '/sales-channels/social/$channel/ads/campaigns/$campaignId/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/'
     | '/login'
     | '/$'
-    | '/'
+    | '/platform'
     | '/orders/bulk-edit'
     | '/orders/packing-slips'
     | '/products/bulk-edit'
@@ -2209,6 +2342,10 @@ export interface FileRouteTypes {
     | '/select-store'
     | '/settings'
     | '/stock'
+    | '/accept-invitation/$id'
+    | '/platform/audit'
+    | '/platform/stores'
+    | '/platform/users'
     | '/apps/$pluginId/$'
     | '/orders/$id/edit'
     | '/orders/$id/ship'
@@ -2259,6 +2396,7 @@ export interface FileRouteTypes {
     | '/online-store/pages'
     | '/online-store/preferences'
     | '/online-store/seo'
+    | '/online-store/themes'
     | '/orders/$id'
     | '/orders/abandoned-checkouts'
     | '/orders/drafts'
@@ -2300,7 +2438,10 @@ export interface FileRouteTypes {
     | '/stock/serial-numbers'
     | '/stock/suppliers'
     | '/stock/transfers'
+    | '/platform/stores/$id'
     | '/products/$id/variants/$variantId'
+    | '/analytics/reports/$slug'
+    | '/analytics/reports/answer'
     | '/analytics/reports/query'
     | '/content/blog-posts/$id'
     | '/content/blog-posts/blogs'
@@ -2363,6 +2504,7 @@ export interface FileRouteTypes {
     | '/stock/suppliers/new'
     | '/stock/transfers/$id'
     | '/stock/transfers/new'
+    | '/settings/checkout/editor'
     | '/content/metaobjects/$type/$id'
     | '/content/metaobjects/$type/definition'
     | '/content/metaobjects/$type/new'
@@ -2384,6 +2526,8 @@ export interface FileRouteTypes {
     | '/settings/shipping/zones/new'
     | '/settings/staff/roles/$id'
     | '/settings/staff/roles/new'
+    | '/online-store/themes/$id/code'
+    | '/online-store/themes/$id/editor'
     | '/customers/companies/$id/contracts/$contractId'
     | '/customers/companies/$id/contracts/new'
     | '/sales-channels/social/$channel/ads/campaigns'
@@ -2391,9 +2535,11 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_admin'
+    | '/_editor'
     | '/login'
     | '/_admin/$'
     | '/_admin/'
+    | '/platform/'
     | '/_admin/orders/bulk-edit'
     | '/_admin/orders/packing-slips'
     | '/_admin/products/bulk-edit'
@@ -2413,6 +2559,10 @@ export interface FileRouteTypes {
     | '/_admin/select-store/'
     | '/_admin/settings/'
     | '/_admin/stock/'
+    | '/accept-invitation/$id/'
+    | '/platform/audit/'
+    | '/platform/stores/'
+    | '/platform/users/'
     | '/_admin/apps/$pluginId/$'
     | '/_admin/orders/$id/edit'
     | '/_admin/orders/$id/ship'
@@ -2463,6 +2613,7 @@ export interface FileRouteTypes {
     | '/_admin/online-store/pages/'
     | '/_admin/online-store/preferences/'
     | '/_admin/online-store/seo/'
+    | '/_admin/online-store/themes/'
     | '/_admin/orders/$id/'
     | '/_admin/orders/abandoned-checkouts/'
     | '/_admin/orders/drafts/'
@@ -2504,7 +2655,10 @@ export interface FileRouteTypes {
     | '/_admin/stock/serial-numbers/'
     | '/_admin/stock/suppliers/'
     | '/_admin/stock/transfers/'
+    | '/platform/stores/$id/'
     | '/_admin/products/$id/variants/$variantId'
+    | '/_admin/analytics/reports/$slug/'
+    | '/_admin/analytics/reports/answer/'
     | '/_admin/analytics/reports/query/'
     | '/_admin/content/blog-posts/$id/'
     | '/_admin/content/blog-posts/blogs/'
@@ -2567,6 +2721,7 @@ export interface FileRouteTypes {
     | '/_admin/stock/suppliers/new/'
     | '/_admin/stock/transfers/$id/'
     | '/_admin/stock/transfers/new/'
+    | '/_editor/settings/checkout/editor/'
     | '/_admin/content/metaobjects/$type/$id/'
     | '/_admin/content/metaobjects/$type/definition/'
     | '/_admin/content/metaobjects/$type/new/'
@@ -2588,6 +2743,8 @@ export interface FileRouteTypes {
     | '/_admin/settings/shipping/zones/new/'
     | '/_admin/settings/staff/roles/$id/'
     | '/_admin/settings/staff/roles/new/'
+    | '/_editor/online-store/themes/$id/code/'
+    | '/_editor/online-store/themes/$id/editor/'
     | '/_admin/customers/companies/$id/contracts/$contractId/'
     | '/_admin/customers/companies/$id/contracts/new/'
     | '/_admin/sales-channels/social/$channel/ads/campaigns/'
@@ -2596,7 +2753,14 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren
+  EditorRoute: typeof EditorRouteWithChildren
   LoginRoute: typeof LoginRoute
+  PlatformIndexRoute: typeof PlatformIndexRoute
+  AcceptInvitationIdIndexRoute: typeof AcceptInvitationIdIndexRoute
+  PlatformAuditIndexRoute: typeof PlatformAuditIndexRoute
+  PlatformStoresIndexRoute: typeof PlatformStoresIndexRoute
+  PlatformUsersIndexRoute: typeof PlatformUsersIndexRoute
+  PlatformStoresIdIndexRoute: typeof PlatformStoresIdIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -2606,6 +2770,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_editor': {
+      id: '/_editor'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof EditorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -2628,6 +2799,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/$'
       preLoaderRoute: typeof AdminSplatRouteImport
       parentRoute: typeof AdminRoute
+    }
+    '/platform/': {
+      id: '/platform/'
+      path: '/platform'
+      fullPath: '/platform/'
+      preLoaderRoute: typeof PlatformIndexRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_admin/account/': {
       id: '/_admin/account/'
@@ -2761,6 +2939,34 @@ declare module '@tanstack/react-router' {
       fullPath: '/stock/inventory'
       preLoaderRoute: typeof AdminStockInventoryRouteImport
       parentRoute: typeof AdminRoute
+    }
+    '/accept-invitation/$id/': {
+      id: '/accept-invitation/$id/'
+      path: '/accept-invitation/$id'
+      fullPath: '/accept-invitation/$id/'
+      preLoaderRoute: typeof AcceptInvitationIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/platform/audit/': {
+      id: '/platform/audit/'
+      path: '/platform/audit'
+      fullPath: '/platform/audit/'
+      preLoaderRoute: typeof PlatformAuditIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/platform/stores/': {
+      id: '/platform/stores/'
+      path: '/platform/stores'
+      fullPath: '/platform/stores/'
+      preLoaderRoute: typeof PlatformStoresIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/platform/users/': {
+      id: '/platform/users/'
+      path: '/platform/users'
+      fullPath: '/platform/users/'
+      preLoaderRoute: typeof PlatformUsersIndexRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_admin/account/appearance/': {
       id: '/_admin/account/appearance/'
@@ -3012,6 +3218,13 @@ declare module '@tanstack/react-router' {
       path: '/online-store/seo'
       fullPath: '/online-store/seo/'
       preLoaderRoute: typeof AdminOnlineStoreSeoIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/online-store/themes/': {
+      id: '/_admin/online-store/themes/'
+      path: '/online-store/themes'
+      fullPath: '/online-store/themes/'
+      preLoaderRoute: typeof AdminOnlineStoreThemesIndexRouteImport
       parentRoute: typeof AdminRoute
     }
     '/_admin/orders/$id/': {
@@ -3397,6 +3610,27 @@ declare module '@tanstack/react-router' {
       path: '/stock/transfers'
       fullPath: '/stock/transfers/'
       preLoaderRoute: typeof AdminStockTransfersIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/platform/stores/$id/': {
+      id: '/platform/stores/$id/'
+      path: '/platform/stores/$id'
+      fullPath: '/platform/stores/$id/'
+      preLoaderRoute: typeof PlatformStoresIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_admin/analytics/reports/$slug/': {
+      id: '/_admin/analytics/reports/$slug/'
+      path: '/analytics/reports/$slug'
+      fullPath: '/analytics/reports/$slug/'
+      preLoaderRoute: typeof AdminAnalyticsReportsSlugIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/analytics/reports/answer/': {
+      id: '/_admin/analytics/reports/answer/'
+      path: '/analytics/reports/answer'
+      fullPath: '/analytics/reports/answer/'
+      preLoaderRoute: typeof AdminAnalyticsReportsAnswerIndexRouteImport
       parentRoute: typeof AdminRoute
     }
     '/_admin/analytics/reports/query/': {
@@ -3840,6 +4074,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStockTransfersNewIndexRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/_editor/settings/checkout/editor/': {
+      id: '/_editor/settings/checkout/editor/'
+      path: '/settings/checkout/editor'
+      fullPath: '/settings/checkout/editor/'
+      preLoaderRoute: typeof EditorSettingsCheckoutEditorIndexRouteImport
+      parentRoute: typeof EditorRoute
+    }
     '/_admin/content/metaobjects/$type/$id/': {
       id: '/_admin/content/metaobjects/$type/$id/'
       path: '/content/metaobjects/$type/$id'
@@ -3987,6 +4228,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSettingsStaffRolesNewIndexRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/_editor/online-store/themes/$id/code/': {
+      id: '/_editor/online-store/themes/$id/code/'
+      path: '/online-store/themes/$id/code'
+      fullPath: '/online-store/themes/$id/code/'
+      preLoaderRoute: typeof EditorOnlineStoreThemesIdCodeIndexRouteImport
+      parentRoute: typeof EditorRoute
+    }
+    '/_editor/online-store/themes/$id/editor/': {
+      id: '/_editor/online-store/themes/$id/editor/'
+      path: '/online-store/themes/$id/editor'
+      fullPath: '/online-store/themes/$id/editor/'
+      preLoaderRoute: typeof EditorOnlineStoreThemesIdEditorIndexRouteImport
+      parentRoute: typeof EditorRoute
+    }
     '/_admin/customers/companies/$id/contracts/$contractId/': {
       id: '/_admin/customers/companies/$id/contracts/$contractId/'
       path: '/customers/companies/$id/contracts/$contractId'
@@ -4090,6 +4345,7 @@ interface AdminRouteChildren {
   AdminOnlineStorePagesIndexRoute: typeof AdminOnlineStorePagesIndexRoute
   AdminOnlineStorePreferencesIndexRoute: typeof AdminOnlineStorePreferencesIndexRoute
   AdminOnlineStoreSeoIndexRoute: typeof AdminOnlineStoreSeoIndexRoute
+  AdminOnlineStoreThemesIndexRoute: typeof AdminOnlineStoreThemesIndexRoute
   AdminOrdersIdIndexRoute: typeof AdminOrdersIdIndexRoute
   AdminOrdersAbandonedCheckoutsIndexRoute: typeof AdminOrdersAbandonedCheckoutsIndexRoute
   AdminOrdersDraftsIndexRoute: typeof AdminOrdersDraftsIndexRoute
@@ -4132,6 +4388,8 @@ interface AdminRouteChildren {
   AdminStockSuppliersIndexRoute: typeof AdminStockSuppliersIndexRoute
   AdminStockTransfersIndexRoute: typeof AdminStockTransfersIndexRoute
   AdminProductsIdVariantsVariantIdRoute: typeof AdminProductsIdVariantsVariantIdRoute
+  AdminAnalyticsReportsSlugIndexRoute: typeof AdminAnalyticsReportsSlugIndexRoute
+  AdminAnalyticsReportsAnswerIndexRoute: typeof AdminAnalyticsReportsAnswerIndexRoute
   AdminAnalyticsReportsQueryIndexRoute: typeof AdminAnalyticsReportsQueryIndexRoute
   AdminContentBlogPostsIdIndexRoute: typeof AdminContentBlogPostsIdIndexRoute
   AdminContentBlogPostsBlogsIndexRoute: typeof AdminContentBlogPostsBlogsIndexRoute
@@ -4294,6 +4552,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminOnlineStorePagesIndexRoute: AdminOnlineStorePagesIndexRoute,
   AdminOnlineStorePreferencesIndexRoute: AdminOnlineStorePreferencesIndexRoute,
   AdminOnlineStoreSeoIndexRoute: AdminOnlineStoreSeoIndexRoute,
+  AdminOnlineStoreThemesIndexRoute: AdminOnlineStoreThemesIndexRoute,
   AdminOrdersIdIndexRoute: AdminOrdersIdIndexRoute,
   AdminOrdersAbandonedCheckoutsIndexRoute:
     AdminOrdersAbandonedCheckoutsIndexRoute,
@@ -4338,6 +4597,8 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminStockSuppliersIndexRoute: AdminStockSuppliersIndexRoute,
   AdminStockTransfersIndexRoute: AdminStockTransfersIndexRoute,
   AdminProductsIdVariantsVariantIdRoute: AdminProductsIdVariantsVariantIdRoute,
+  AdminAnalyticsReportsSlugIndexRoute: AdminAnalyticsReportsSlugIndexRoute,
+  AdminAnalyticsReportsAnswerIndexRoute: AdminAnalyticsReportsAnswerIndexRoute,
   AdminAnalyticsReportsQueryIndexRoute: AdminAnalyticsReportsQueryIndexRoute,
   AdminContentBlogPostsIdIndexRoute: AdminContentBlogPostsIdIndexRoute,
   AdminContentBlogPostsBlogsIndexRoute: AdminContentBlogPostsBlogsIndexRoute,
@@ -4474,9 +4735,34 @@ const AdminRouteChildren: AdminRouteChildren = {
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
+interface EditorRouteChildren {
+  EditorSettingsCheckoutEditorIndexRoute: typeof EditorSettingsCheckoutEditorIndexRoute
+  EditorOnlineStoreThemesIdCodeIndexRoute: typeof EditorOnlineStoreThemesIdCodeIndexRoute
+  EditorOnlineStoreThemesIdEditorIndexRoute: typeof EditorOnlineStoreThemesIdEditorIndexRoute
+}
+
+const EditorRouteChildren: EditorRouteChildren = {
+  EditorSettingsCheckoutEditorIndexRoute:
+    EditorSettingsCheckoutEditorIndexRoute,
+  EditorOnlineStoreThemesIdCodeIndexRoute:
+    EditorOnlineStoreThemesIdCodeIndexRoute,
+  EditorOnlineStoreThemesIdEditorIndexRoute:
+    EditorOnlineStoreThemesIdEditorIndexRoute,
+}
+
+const EditorRouteWithChildren =
+  EditorRoute._addFileChildren(EditorRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
+  EditorRoute: EditorRouteWithChildren,
   LoginRoute: LoginRoute,
+  PlatformIndexRoute: PlatformIndexRoute,
+  AcceptInvitationIdIndexRoute: AcceptInvitationIdIndexRoute,
+  PlatformAuditIndexRoute: PlatformAuditIndexRoute,
+  PlatformStoresIndexRoute: PlatformStoresIndexRoute,
+  PlatformUsersIndexRoute: PlatformUsersIndexRoute,
+  PlatformStoresIdIndexRoute: PlatformStoresIdIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

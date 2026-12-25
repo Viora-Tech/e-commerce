@@ -1,6 +1,7 @@
 /** `@/lib/platform-access` for the SPA: the same guard, asked through the browser client. */
 import { notFound } from '@spa/adapters/next-navigation'
 import { api } from '@/lib/api-client'
+import { serverContext } from './api'
 
 export async function requirePlatformStaff() {
   try {
@@ -12,5 +13,5 @@ export async function requirePlatformStaff() {
 
 export async function platformCallOptions() {
   await requirePlatformStaff()
-  return { context: {} }
+  return { context: await serverContext() }
 }
