@@ -21,3 +21,22 @@ labels, fixed). Database the same before and after (`tools/dbcheck.ts`).
 Left in these areas: `returns.list/get/forOrder`, `serials.getForOrder/checkPackScan`,
 `shipments.listUnpicked` and the other "outside" bucket reads; they look like plain reads but are
 bucketed outside (registries / labels / AI imports) and were not in this round.
+
+## Wave 2 (same day): every other plain read in the areas
+
+Routed in api-rs (kit_batch_b.rs, kit_routes_b.rs), swept with `PARITY_ONLY=wave2B,sweep`: 60/60 and the sweep clean, DB-SAME.
+
+- serials.find, serials.getReceivingNumbers, serials.getForOrder, serials.checkPackScan
+- returns.list, shipments.listUnpicked, products.generateHandle (a title outside ASCII hands back: TS uses NFKD)
+
+Written but not routed: TS's activity log (`procedures/activity.ts`) records each call as a change, because the name reads like one and the path is not in `NOT_A_CHANGE`, and api-rs makes no writes. These are orders.sessions, orders.sameBoxChoices, orders.replacementCandidates, orders.checkoutDropOff, analytics.checkoutDropOff, shipments.courierOverview, shipments.courierPickupPlaces, shipments.weightDisputes and shipments.productRecharges. To route them, add the paths to `NOT_A_CHANGE` (or make them reads in the action catalogue), then add the routes back.
+
+Left in TS:
+
+- returns.get: the pickup couriers decrypt courier settings.
+- returns.forOrder: return eligibility plus the returns view, a larger port.
+- orders.editPreview: payment providers with secrets.
+- orders.checkDraftDiscount: the discount engine.
+- orders.draftMarket: market pricing.
+- analytics.targets.suggestions: home analytics with visitors.
+- Labels, quotes, wallets, the NDR queue and pickup options: these call couriers or use secrets.
