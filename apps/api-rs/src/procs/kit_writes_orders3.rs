@@ -577,23 +577,24 @@ pub async fn shipments_split_parcel(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 // ---- orders.returnShipmentToBooked / orders.markShipmentCancelled ------------------------------
 
-/// `ShipmentActionRefused`: 412 with the message (the API's CommerceError mapping).
+/// `ShipmentActionRefused` through `.catch(courierToRpc)`: a 400 with the message.
 fn refused(msg: impl Into<String>) -> Out {
-    Out::Err(RpcError::new("PRECONDITION_FAILED", 412, msg))
+    Out::Err(RpcError::new("BAD_REQUEST", 400, msg))
 }
 
-/// `cancelBlock(row, { courierCancels: true })` as `ShipmentNotCancellable`: 412 with `{ block }`.
+/// `cancelBlock(row, { courierCancels: true })` as `ShipmentNotCancellable`, through
+/// `.catch(courierToRpc)`: a 400 with the message (no data).
 fn cancel_block(status: &str) -> Option<Out> {
-    let (block, msg) = match status {
+    let (_block, msg) = match status {
         "cancelled" => ("cancelled", "This shipment is already cancelled."),
         "delivered" | "rto" => ("settled", "This parcel was delivered or returned, so there is nothing to cancel."),
         "picked_up" | "in_transit" | "out_for_delivery" => ("picked_up", "The courier has already collected this parcel, so it can no longer be cancelled."),
         _ => return None,
     };
-    Some(Out::Err(RpcError::new("PRECONDITION_FAILED", 412, msg).with_data(json!({ "block": block }))))
+    Some(refused(msg))
 }
 
-struct Ship {
+pub(super) struct Ship {
     id: Uuid,
     order_id: Uuid,
     provider: String,
@@ -603,7 +604,7 @@ struct Ship {
     parcel: Option<Uuid>,
 }
 
-async fn load_ship(ctx: &Ctx<'_>, id: Uuid) -> R<Ship> {
+pub(super) async fn load_ship(ctx: &Ctx<'_>, id: Uuid) -> R<Ship> {
     let r = query_opt_c(
         ctx,
         r#"select "id", "order_id", "provider", "status", "waybill", "pickup_id", "fulfillment_order_id" from "shipment" where ("shipment"."id" = $1 and "shipment"."store_id" = $2)"#,
@@ -615,7 +616,7 @@ async fn load_ship(ctx: &Ctx<'_>, id: Uuid) -> R<Ship> {
 }
 
 /// `leavePickup`: off every manifest that lists it, and one parcel fewer on its pickup.
-async fn leave_pickup(ctx: &Ctx<'_>, s: &Ship) -> R<bool> {
+pub(super) async fn leave_pickup(ctx: &Ctx<'_>, s: &Ship) -> R<bool> {
     let store = ctx.scope.member.store_id;
     let manifests = query_c(
         ctx,
@@ -771,6 +772,26 @@ pub(super) async fn release_shared(ctx: &Ctx<'_>, boxes: &[Uuid], author: &str) 
     Ok(())
 }
 
+/// `unpackCancelled`: the parcel's items back on the shelf (all of the order's when it had no
+/// parcel rows and nothing else is live), statuses recounted, riders in a shared box released.
+pub(super) async fn unpack_cancelled(ctx: &Ctx<'_>, s: &Ship, author: &str) -> R<()> {
+    // `unpackCancelled`.
+    let others_live = s.parcel.is_none()
+        && query_c(ctx, r#"select "status" from "shipment" where "shipment"."order_id" = $1"#, &[&s.order_id])
+            .await?
+            .iter()
+            .any(|r| {
+                let st: String = r.get(0);
+                st != "cancelled" && st != "rto"
+            });
+    if !others_live {
+        unpack(ctx, s.order_id, s.parcel, None).await?;
+    }
+    super::order_recompute::recompute(ctx, s.order_id).await?;
+    release_shared(ctx, &[s.id], author).await?;
+    Ok(())
+}
+
 /// `orders.markShipmentCancelled`: cancelled on the courier's own app before pickup; recorded here
 /// only, and the items go back to Unfulfilled and in stock.
 pub async fn orders_mark_shipment_cancelled(ctx: &Ctx<'_>, i: In) -> R<V> {
@@ -796,20 +817,7 @@ pub async fn orders_mark_shipment_cancelled(ctx: &Ctx<'_>, i: In) -> R<V> {
         Some(author.as_str()),
     )
     .await?;
-    // `unpackCancelled`.
-    let others_live = s.parcel.is_none()
-        && query_c(ctx, r#"select "status" from "shipment" where "shipment"."order_id" = $1"#, &[&s.order_id])
-            .await?
-            .iter()
-            .any(|r| {
-                let st: String = r.get(0);
-                st != "cancelled" && st != "rto"
-            });
-    if !others_live {
-        unpack(ctx, s.order_id, s.parcel, None).await?;
-    }
-    super::order_recompute::recompute(ctx, s.order_id).await?;
-    release_shared(ctx, &[id], &author).await?;
+    unpack_cancelled(ctx, &s, &author).await?;
     let out = shipment_row(ctx, id).await?;
     record_change(ctx, "orders.markShipmentCancelled", &i, &out).await;
     Ok(out)

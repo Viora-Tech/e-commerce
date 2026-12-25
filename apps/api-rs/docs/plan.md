@@ -910,6 +910,20 @@ section `catalog12` (fixture keys start with `q`).
     action's config schema. worker-rs has a `start_runs`; sharing it needs a crate split or a copy.
 - Parity: `PW_ONLY=content8` (the live theme and store preferences are put back at the end).
 
+## Couriers round 1 (unswept)
+
+Courier calls answered in Rust against a local fake only (`tools/courier_fake.ts`; api-rs reads
+`API_RS_COURIER_FAKE`, TS goes through `tools/courier_fetch_shim.ts`). Sweep section `couriers1`
+compares answers, rows and the requests each side sent the courier.
+
+- Core: `courier_core.rs` (provider trait, registry from shipping settings, `courierFetch`,
+  `courierToRpc`). Adapters: demo courier (whole), Delhivery (track, cancel, NDR answer); the
+  rest are stubs that hand back.
+- Calls: `orders.refreshTracking`, `orders.cancelShipment`, `orders.sendBackShipment` (refusals),
+  `shipments.ndrAction`; `shipments.updateTracking` now runs `trackNow`.
+- Next: Delhivery booking (`createShipment`, waybill reserve, payload), labels, pickups, rates;
+  then Shiprocket, RapidShyp, Shipway adapters; RTO task (`recordRtoForShipment`).
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up

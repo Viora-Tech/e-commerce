@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=outside1 (kit 15 outside calls against local fakes, unswept), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -72,6 +72,12 @@ const { createDb } = await import('../../../packages/db/src/client')
 const { procedureAt } = await import('../../../packages/api/src/mcp/action-catalogue')
 const { appRouter } = await import('../../../packages/api/src/routers/_app')
 
+// Couriers: one local fake (tools/courier_fake.ts) answers every courier call of both sides, so
+// nothing reaches a real courier; api-rs through API_RS_COURIER_FAKE, TS through the fetch shim.
+const { startCourierFake, sentBy } = await import('./courier_fake')
+const courierFake = await startCourierFake()
+process.env.API_RS_COURIER_FAKE = courierFake.url
+;(await import('./courier_fetch_shim')).installCourierFetchShim(courierFake.url, courierFake.hosts)
 let rsProc: ReturnType<typeof Bun.spawn> | null = null
 if (process.env.API_RS_BIN) {
   rsProc = Bun.spawn([process.env.API_RS_BIN], {
@@ -3876,6 +3882,94 @@ if (want('settings9')) {
   await write('store.updateShipping: origin PIN set by the merchant', 'store.updateShipping', { enabled: ['fake'], providers: {}, policy: { originPincode: '560001' }, originPincodeSet: true })
   await write('store.updateShipping: bad origin PIN (zod)', 'store.updateShipping', { enabled: [], providers: {}, policy: { originPincode: '012345' } }, 'fallback')
 }
+if (want('couriers1')) {
+  // Courier flows on a booked parcel (courier_flows1.rs), against the local fake Delhivery and the
+  // demo courier. Besides answers and rows, the requests each side sent the courier must match.
+  const courierWrite = async (name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port') => {
+    courierFake.reset()
+    await write(name, path, input, expect)
+    const last = results[results.length - 1]
+    if (!last || last.kind !== 'port') return
+    const log = courierFake.requests()
+    const ts = JSON.stringify(sentBy(log, 'ts'))
+    const rs = JSON.stringify(sentBy(log, 'rs'))
+    if (ts !== rs) {
+      last.ok = false
+      last.note = `courier requests differ: ts ${ts.slice(0, 300)} | rs ${rs.slice(0, 300)} ${last.note}`
+    }
+  }
+  type O = { id: string }
+  const byNumber = async (n: number) => ((await oTs`select id from "order" where number = ${n}`) as O[])[0] as O
+  const [o31, o32, o33, o34, o35, o36, o37] = await Promise.all([31, 32, 33, 34, 35, 36, 37].map(byNumber))
+  const [{ apps: appsBefore, shipping: shippingBefore }] = (await oTs`select apps, shipping from store where id = ${storeId}`) as { apps: unknown; shipping: unknown }[]
+  const installed = ((appsBefore as { installed?: string[] } | null)?.installed ?? []).filter((a) => a !== 'delhivery')
+  // Made-up keys only: the fake never checks them, and no real courier is ever called.
+  const dlv = { apiToken: 'test-token-not-real', clientName: 'PARITY', pickupLocationName: 'Parity WH', originPincode: '131028' }
+  const k = (s: string) => fid(`cf1_${s}`)
+  const ship = (sql: Sql, key: string, order: O, provider: string, waybill: string, status: string, ndr: string | null = null) =>
+    sql`insert into shipment (id, store_id, order_id, provider, waybill, provider_ref, status, ndr_status, ndr_reason, created_at, updated_at) values (${k(key)}, ${storeId}, ${order.id}, ${provider}, ${waybill}, ${waybill}, ${status}, ${ndr}, ${ndr ? 'Consignee not available' : null}, ${past}, ${past})`
+  await both(async (sql) => {
+    await sql`update store set apps = ${sql.json({ ...((appsBefore as object | null) ?? {}), installed: [...installed, 'delhivery'] } as never)}, shipping = ${sql.json({ enabled: ['delhivery', 'fake'], providers: { delhivery: dlv } } as never)} where id = ${storeId}`
+    await ship(sql, 'TR', o31, 'delhivery', 'DLV-TRANSIT-1', 'picked_up')
+    await ship(sql, 'DL', o32, 'delhivery', 'DLV-DELIVERED-1', 'in_transit')
+    await ship(sql, 'ND', o33, 'delhivery', 'DLV-NDR-1', 'in_transit')
+    await ship(sql, 'RT', o33, 'delhivery', 'DLV-RTO-1', 'in_transit')
+    await ship(sql, 'ZO', o34, 'delhivery', 'DLV-ZONED-1', 'in_transit')
+    await ship(sql, 'NO', o34, 'delhivery', 'DLV-NONE-1', 'in_transit')
+    await ship(sql, 'DN', o34, 'delhivery', 'DLV-DOWN-1', 'in_transit')
+    await ship(sql, 'AU', o34, 'delhivery', 'DLV-AUTH-1', 'in_transit')
+    await ship(sql, 'RF', o34, 'delhivery', 'DLV-REFUSE-1', 'in_transit')
+    await ship(sql, 'SR', o34, 'shiprocket', 'SR-OFF-1', 'in_transit')
+    await ship(sql, 'FK', o35, 'fake', 'DEMO00000035TEST', 'created')
+    await ship(sql, 'C1', o36, 'delhivery', 'DLV-TRANSIT-C1', 'created')
+    await ship(sql, 'C2', o36, 'delhivery', 'DLV-NOCANCEL-1', 'created')
+    await ship(sql, 'C3', o37, 'fake', 'DEMO00000037TEST', 'created')
+    await ship(sql, 'N1', o35, 'delhivery', 'DLV-NDR-2', 'in_transit', 'pending')
+    await ship(sql, 'N2', o35, 'delhivery', 'DLV-NDRFAIL-1', 'in_transit', 'pending')
+    await ship(sql, 'N3', o35, 'fake', 'DEMO-NDR-1', 'in_transit', 'pending')
+    await ship(sql, 'U1', o37, 'delhivery', 'DLV-OLD-1', 'in_transit')
+  })
+  await fresh()
+  // orders.refreshTracking
+  await courierWrite('refreshTracking: in transit (India time scans)', 'orders.refreshTracking', { shipmentId: k('TR') })
+  await courierWrite('refreshTracking: delivered', 'orders.refreshTracking', { shipmentId: k('DL') })
+  await courierWrite('refreshTracking: failed delivery raises the NDR', 'orders.refreshTracking', { shipmentId: k('ND') })
+  await courierWrite('refreshTracking: same NDR again', 'orders.refreshTracking', { shipmentId: k('ND') })
+  await courierWrite('refreshTracking: RTO', 'orders.refreshTracking', { shipmentId: k('RT') }, 'fallback')
+  await courierWrite('refreshTracking: zoned scan times', 'orders.refreshTracking', { shipmentId: k('ZO') })
+  await courierWrite('refreshTracking: courier has no record', 'orders.refreshTracking', { shipmentId: k('NO') })
+  await courierWrite('refreshTracking: courier down (500)', 'orders.refreshTracking', { shipmentId: k('DN') })
+  await courierWrite('refreshTracking: courier refuses the token (401)', 'orders.refreshTracking', { shipmentId: k('AU') })
+  await courierWrite('refreshTracking: courier refuses (400 with reason)', 'orders.refreshTracking', { shipmentId: k('RF') })
+  await courierWrite('refreshTracking: courier not enabled', 'orders.refreshTracking', { shipmentId: k('SR') })
+  await courierWrite('refreshTracking: demo courier', 'orders.refreshTracking', { shipmentId: k('FK') })
+  await courierWrite('refreshTracking: unknown', 'orders.refreshTracking', { shipmentId: NOPE2 })
+  // orders.cancelShipment
+  await courierWrite('cancelShipment: before pickup', 'orders.cancelShipment', { shipmentId: k('C1') })
+  await courierWrite('cancelShipment: courier refuses', 'orders.cancelShipment', { shipmentId: k('C2') })
+  await courierWrite('cancelShipment: already collected', 'orders.cancelShipment', { shipmentId: k('ZO') })
+  await courierWrite('cancelShipment: already cancelled', 'orders.cancelShipment', { shipmentId: k('C1') })
+  await courierWrite('cancelShipment: demo courier', 'orders.cancelShipment', { shipmentId: k('C3') })
+  await courierWrite('cancelShipment: courier not enabled', 'orders.cancelShipment', { shipmentId: k('SR') })
+  await courierWrite('cancelShipment: unknown', 'orders.cancelShipment', { shipmentId: NOPE2 })
+  // orders.sendBackShipment
+  await courierWrite('sendBackShipment: not collected yet', 'orders.sendBackShipment', { shipmentId: k('C2') })
+  await courierWrite('sendBackShipment: demo courier takes no RTO', 'orders.sendBackShipment', { shipmentId: k('N3') })
+  await courierWrite('sendBackShipment: in transit (RTO)', 'orders.sendBackShipment', { shipmentId: k('ZO') }, 'fallback')
+  // shipments.ndrAction
+  await courierWrite('ndrAction: re-attempt', 'shipments.ndrAction', { shipmentId: k('N1'), action: 'reattempt', comment: 'Customer home after 6 pm' })
+  await courierWrite('ndrAction: change address', 'shipments.ndrAction', { shipmentId: k('N1'), action: 'change_address', name: 'Asha', phone: '9800000000', address: 'House 4, Sector 7' })
+  await courierWrite('ndrAction: courier refuses', 'shipments.ndrAction', { shipmentId: k('N2'), action: 'reattempt' })
+  await courierWrite('ndrAction: demo courier has no NDR', 'shipments.ndrAction', { shipmentId: k('N3'), action: 'reattempt' })
+  await courierWrite('ndrAction: RTO goes through send back', 'shipments.ndrAction', { shipmentId: k('N2'), action: 'rto' }, 'fallback')
+  await courierWrite('ndrAction: bad action (zod)', 'shipments.ndrAction', { shipmentId: k('N1'), action: 'hold' }, 'fallback')
+  // shipments.updateTracking asks the courier at once (trackNow)
+  await courierWrite('updateTracking: new AWB, courier asked at once', 'shipments.updateTracking', { shipmentId: k('U1'), waybill: 'DLV-TRANSIT-U1' })
+  await both(async (sql) => {
+    await sql`update store set apps = ${appsBefore === null ? null : sql.json(appsBefore as never)}, shipping = ${shippingBefore === null ? null : sql.json(shippingBefore as never)} where id = ${storeId}`
+  })
+  await fresh()
+}
 // PW_ONLY=settings9-stepup (kit 15 round 12, unswept when written): run it ALONE. STEP_UP_ENFORCE=1 on
 // both sides; the parity session never re-verified, so TS refuses sensitive calls (STEP_UP_REQUIRED)
 // and Rust must hand each of them back. A non-sensitive write still runs in Rust.
@@ -4012,6 +4106,7 @@ console.log(`\n${results.length - failed}/${results.length} match; answers ${por
 await Promise.all([oTs.end(), oRs.end(), tsDb.$client?.end?.(), rsDb.$client?.end?.()].filter(Boolean))
 rsProc?.kill()
 fakes?.stop()
+courierFake.stop()
 for (const q of [...Object.values(queuesTs), ...Object.values(queuesRs)]) await q.close()
 bullTs.disconnect()
 bullRs.disconnect()

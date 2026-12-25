@@ -713,7 +713,6 @@ pub async fn shipments_update_tracking(ctx: &Ctx<'_>, i: In) -> R<V> {
         record_change(ctx, "shipments.updateTracking", &i, &out).await;
         return Ok(out);
     }
-    c.tracks(&provider)?;
     if waybill != b_waybill {
         let taken = query_opt_c(
             ctx,
@@ -751,6 +750,8 @@ pub async fn shipments_update_tracking(ctx: &Ctx<'_>, i: In) -> R<V> {
     let author = ctx.session.email.clone();
     super::kit_writes_orders3::order_note(ctx, order, &format!("Tracking changed: {}.", parts.join(", ")), Some(author.as_str())).await?;
     outbox(ctx, "shipment.tracking_updated", json!({ "orderId": order.to_string(), "shipmentId": id.to_string() })).await?;
+    // `trackNow`: the courier asked at once (quietly; the hourly poll follows).
+    super::courier_flows1::track_now(ctx, id).await?;
     let out = shipment_v(ctx, &c.reg, id).await?;
     record_change(ctx, "shipments.updateTracking", &i, &out).await;
     Ok(out)
