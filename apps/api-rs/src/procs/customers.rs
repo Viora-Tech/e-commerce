@@ -260,6 +260,50 @@ fn js_upper(s: &str) -> String {
     s.to_uppercase()
 }
 
+/// `customers.export` (`listAllCustomers`): every customer the filters match, newest first, in
+/// the list's row shape. FiltersSchema has no `ids`/paging/sort (Zod strips them).
+pub async fn export(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let mut q = read_query(&i)?;
+    q.ids = None;
+    let Some(secret) = ctx.keys.current.as_deref() else {
+        return Err(bad_input("no SETTINGS_SECRET"));
+    };
+    let mut s = Sql::default();
+    let w = filter_where(&mut s, &q, secret)?;
+    super::heavy::heavy(ctx, "export").await?;
+    // rust-api-ok: the filter is built from fixed fragments with placeholders, like customers.list.
+    let rows = ctx.tx.query(&format!(
+        // rust-api-ok: the filter is built from fixed fragments with placeholders, like customers.list; every match, like TS.
+        r#"select "c"."id", "c"."name", "c"."email", "c"."phone", ("c"."default_address" ->> 'city'),
+             {STATE}, "c"."tags", "c"."accepts_marketing", {HAS_GSTIN}, {ORDER_COUNT}, {SPENT},
+             {LAST_ORDER}::text, "c"."created_at"
+           from "customer" "c" where {w} order by "c"."created_at" desc"#
+    ), &s.refs()).await.map_err(db_err)?;
+    let mut items = Vec::with_capacity(rows.len());
+    for r in &rows {
+        let phone = crate::crypto::decrypt_phone(r.get(3), ctx.keys).map_err(bad_input)?;
+        items.push(
+            V::obj()
+                .set("id", cell(r, 0))
+                .set("name", cell(r, 1))
+                .set("email", cell(r, 2))
+                .set("phone", phone)
+                .set("city", cell(r, 4))
+                .set("stateCode", cell(r, 5))
+                .set("tags", cell(r, 6))
+                .set("acceptsMarketing", cell(r, 7))
+                .set("hasGstin", cell(r, 8))
+                .set("orderCount", cell(r, 9))
+                .set("spentPaise", cell(r, 10))
+                .set("lastOrderAt", cell(r, 11))
+                .set("createdAt", cell(r, 12))
+                .build(),
+        );
+    }
+    Ok(V::A(items))
+}
+
 pub async fn list(ctx: &Ctx<'_>, i: In) -> R<V> {
     i.object(false)?;
     let q = read_query(&i)?;

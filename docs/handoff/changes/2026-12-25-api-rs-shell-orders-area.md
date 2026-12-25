@@ -33,9 +33,12 @@ Branch `rust-move` only (not dev or main). Nothing calls api-rs unless `API_RS_U
   30-per-10-minutes export budget in Redis), `orders.sheet`, `orders.findEmailOwner`,
   `customers.lookupPincode`, `dashboard.cards`, `analytics.targets.list`, and Settings ›
   Payments / Shipping / Notifications reads with secrets masked exactly as TS does (parity
-  checks no seeded secret appears in any answer). 85 procedures in all.
+  checks no seeded secret appears in any answer).
+- Then: Shipments lists (pickups, manifests, failed deliveries, To book with parts and waits,
+  book by order number), the customer export, and Settings › Pre-orders and Online Store ›
+  Preferences reads. 93 procedures in all. TS bug filed: #1916 (order number past int4 gives a 500).
 - TS bug filed: #1915, a saved secret of an uninstalled app shows in clear in the settings reads.
-- Parity `apps/api-rs/tools/parity.ts`: full run 1765/1765 on the `commerce_apirs` copy; every
+- Parity `apps/api-rs/tools/parity.ts`: full run 1848/1848 on the `commerce_apirs` copy; every
   fixture removed after (checked with `tools/dbcheck.ts`).
 - TS bug filed: #1914, `shipments.productRecharges` (product page warning) is classed as a
   change, so every product page view writes an activity row. Left on TS.

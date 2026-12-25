@@ -206,7 +206,7 @@ async function compare(name: string, path: string, input: unknown, who: Who, nor
   const [showName, showKey] = (process.env.PARITY_SHOW ?? '').split(':')
   if (showName && name.includes(showName)) {
     const j = tb.json as Record<string, unknown> | undefined
-    console.log(`SHOW ${name}: ${JSON.stringify(showKey ? j?.[showKey] : j).slice(0, 1500)}`)
+    console.log(`SHOW ${name}: ${JSON.stringify(showKey ? j?.[showKey] : j).slice(0, Number(process.env.PARITY_SHOW_MAX ?? 1500))}`)
   }
   const sameMeta = JSON.stringify(sortMeta(tb.meta)) === JSON.stringify(sortMeta(rb.meta))
   const ok = sameStatus && !d && sameMeta && t.status < 500
@@ -1331,12 +1331,17 @@ extraSections.orderGet = async (who, storeId, people) => {
     values (gen_random_uuid(), ${storeId}, ${shippedPart.id}, ${shippedPart.parcels[0]}, 'delhivery', 'PARITY-PART-1', 'in_transit', 'Delhivery Surface', 'https://example.test/t/1', ${owner.json({ expectedDate: '2026-12-29', events: [] })}),
     (gen_random_uuid(), ${storeId}, ${shippedPart.id}, ${shippedPart.parcels[1]}, 'rapidshyp', 'PARITY-PART-2', 'cancelled', null, null, null)`
   await compare('orders.get split parcels, one shipped', 'orders.get', { id: shippedPart.id }, who)
+  // Shipments › To book over the same fixtures: parts, a shipped part, held and pre-order parcels.
+  await compare('shipments.readyToShip with parcel fixtures', 'shipments.readyToShip', { perPage: 100 }, who)
   await owner`update fulfillment_order_line set quantity = 999 where fulfillment_order_id = any(${together.parcels})`
   await compare('orders.get split parcels, pre-order short of stock', 'orders.get', { id: together.id }, who)
+  await compare('shipments.readyToShip pre-order short of stock', 'shipments.readyToShip', { perPage: 100 }, who)
   await owner`update order_line set preorder = false where order_id = ${together.id}`
   await compare('orders.get split parcels, short of stock', 'orders.get', { id: together.id }, who)
   const packedPart = await parcelOrder({}, [{ status: 'open', packed: true }, { status: 'open', packed: false }])
   await compare('orders.get split parcels, one packed by hand', 'orders.get', { id: packedPart.id }, who)
+  await compare('shipments.readyToShip short of stock, packed by hand', 'shipments.readyToShip', { perPage: 100 }, who)
+  await compare('shipments.readyToShip page 2 of 5', 'shipments.readyToShip', { page: 2, perPage: 5 }, who)
   const foreign = await clone({})
   await owner`insert into payment (id, store_id, order_id, provider, provider_ref, amount_paise, status, currency) values (gen_random_uuid(), ${storeId}, ${foreign}, 'stripe', 'pi_PARITY', 5000, 'captured', 'USD')`
   await compare('orders.get foreign payment, gateway has not said', 'orders.get', { id: foreign }, who)
@@ -2717,6 +2722,157 @@ extraSections.tier2 = async (who, storeId, people) => {
   }
   results.push({ name: 'no secret value appears in any settings answer', ok: leaks.length === 0, note: leaks.slice(0, 5).join('; ') || `${Object.keys(plain).length} secrets, ${blobs.length} blobs checked` })
   await owner`update store set apps = (${st?.apps}::text)::jsonb, payments = (${st?.payments}::text)::jsonb, shipping = (${st?.shipping}::text)::jsonb, notifications = (${st?.notifications}::text)::jsonb where id = ${storeId}`
+}
+
+extraSections.tier1b = async (who, storeId, people) => {
+  // shipments.listPickups / listManifests / listNdr: none on this copy, then fixtures.
+  for (const path of ['shipments.listPickups', 'shipments.listManifests', 'shipments.listNdr']) await compare(`${path} none`, path, undefined, who)
+  const made: string[] = []
+  const pickups: string[] = []
+  cleanup.push(async () => {
+    await owner`delete from shipment_manifest where store_id = ${storeId} and provider_ref like 'PARITY%'`
+    if (made.length) await owner`delete from shipment where id = any(${made}::uuid[])`
+    if (pickups.length) await owner`delete from shipment_pickup where id = any(${pickups}::uuid[])`
+  })
+  for (const [prov, day, from, to, status, loc, err] of [
+    ['delhivery', '2026-12-20', '10:00', '13:00', 'scheduled', 'Sonipat WH', null],
+    ['shiprocket', '2026-12-22', '14:00', null, 'failed', null, 'No pickup slot'],
+    ['delhivery', '2026-12-24', '09:30', '12:00', 'completed', 'Sonipat WH', null],
+  ] as const) {
+    const [pk] = await owner`insert into shipment_pickup (id, store_id, provider, scheduled_for, time_from, time_to, status, pickup_location_name, provider_ref, error, expected_package_count, created_at)
+      values (gen_random_uuid(), ${storeId}, ${prov}, ${day}, ${from}, ${to}, ${status}, ${loc}, ${`PARITY-${day}`}, ${err}, ${pickups.length + 1}, ${new Date(`${day}T06:00:00Z`)}) returning id`
+    pickups.push(pk?.id as string)
+  }
+  const orders = await owner`select id::text from "order" where status <> 'draft' order by number limit 4`
+  for (const [n, o] of orders.entries()) {
+    const [r] = await owner`insert into shipment (id, store_id, order_id, provider, waybill, status, ndr_status, ndr_reason, ndr_raised_at)
+      values (gen_random_uuid(), ${storeId}, ${o.id}::uuid, 'delhivery', ${`PARITY-NDR-${n}`}, 'in_transit', ${n === 3 ? 'resolved' : 'pending'}, ${n === 1 ? null : `Customer not reachable ${n}`}, ${n === 2 ? null : new Date(Date.UTC(2026, 11, 20 + n))}) returning id`
+    made.push(r?.id as string)
+  }
+  await owner`insert into shipment_manifest (id, store_id, provider, pickup_id, shipment_ids, provider_ref, created_at) values
+    (gen_random_uuid(), ${storeId}, 'delhivery', ${pickups[0]}::uuid, ${made.slice(0, 2)}::uuid[], 'PARITY-M1', ${new Date('2026-12-20T07:00:00Z')}),
+    (gen_random_uuid(), ${storeId}, 'shiprocket', null, '{}'::uuid[], 'PARITY-M2', ${new Date('2026-12-23T07:00:00Z')})`
+  for (const path of ['shipments.listPickups', 'shipments.listManifests', 'shipments.listNdr']) {
+    await compare(`${path} fixtures`, path, undefined, who)
+    for (const p of people.slice(1)) await compare(`${path} [${p.label}]`, path, undefined, p)
+  }
+  await owner`delete from shipment_manifest where store_id = ${storeId} and provider_ref like 'PARITY%'`
+  await owner`delete from shipment where id = any(${made}::uuid[])`
+  await owner`delete from shipment_pickup where id = any(${pickups}::uuid[])`
+  made.length = 0
+  pickups.length = 0
+
+  // shipments.resolveOrderNumbers
+  for (const [label, numbers] of [
+    ['some', [1, 2, 3]],
+    ['unknown + repeats', [5, 5, 9999, 70]],
+    ['all', Array.from({ length: 80 }, (_, i) => i + 1)],
+    ['negative and zero', [-1, 0, 4]],
+  ] as [string, number[]][]) {
+    await compare(`shipments.resolveOrderNumbers ${label}`, 'shipments.resolveOrderNumbers', { numbers }, who)
+  }
+  await compare('shipments.resolveOrderNumbers empty (falls back)', 'shipments.resolveOrderNumbers', { numbers: [] }, who)
+  await compare('shipments.resolveOrderNumbers fraction (falls back)', 'shipments.resolveOrderNumbers', { numbers: [1.5] }, who)
+  {
+    // TS fails in Postgres (500, the number is past int4); Rust hands it back rather than copy that.
+    const t = await tsCall('shipments.resolveOrderNumbers', { numbers: [3000000000] }, who)
+    const r = await rsCall('shipments.resolveOrderNumbers', { numbers: [3000000000] }, who)
+    results.push({ name: 'shipments.resolveOrderNumbers beyond int4 (hands back)', ok: 'fallback' in r && t.status === 500, note: `ts ${t.status}; rs ${'fallback' in r ? 'fallback' : r.status}` })
+  }
+  for (const p of people.slice(1)) await compare(`shipments.resolveOrderNumbers [${p.label}]`, 'shipments.resolveOrderNumbers', { numbers: [1, 2] }, p)
+
+  // shipments.readyToShip on the real orders (parcel fixtures: the orderGet section).
+  for (const [label, input] of [
+    ['default', {}],
+    ['all', { perPage: 100 }],
+    ['page 2', { page: 2, perPage: 3 }],
+    ['search number', { search: '#12' }],
+    ['search bare number', { search: '7' }],
+    ['search text', { search: 'a' }],
+    ['search pincode', { search: '1100' }],
+    ['search nothing', { search: 'zzzz-none' }],
+    ['blank search', { search: '   ' }],
+  ] as [string, unknown][]) await compare(`shipments.readyToShip ${label}`, 'shipments.readyToShip', input, who)
+  await compare('shipments.readyToShip big page (falls back)', 'shipments.readyToShip', { perPage: 101 }, who)
+  for (const p of people.slice(1)) await compare(`shipments.readyToShip [${p.label}]`, 'shipments.readyToShip', {}, p)
+
+  // customers.export
+  const exportKey = `ratelimit:heavy:export:${storeId}`
+  cleanup.push(() => redis.del(exportKey))
+  const exp = async (name: string, input: unknown, w: Who = who) => {
+    await redis.del(exportKey)
+    await compare(name, 'customers.export', input, w)
+  }
+  for (const [label, input] of [
+    ['all', {}],
+    ['search', { search: 'a' }],
+    ['returning', { segment: 'returning' }],
+    ['subscribed', { segment: 'subscribed' }],
+    ['spent', { minSpentPaise: 100000 }],
+    ['ids and paging stripped', { ids: [], page: 9, perPage: 1, sort: 'name' }],
+  ] as [string, unknown][]) await exp(`customers.export ${label}`, input)
+  await exp('customers.export bad segment (falls back)', { segment: 'vip' })
+  for (const p of people.slice(1)) await exp(`customers.export [${p.label}]`, {}, p)
+  await redis.del(exportKey)
+
+  // store.getPreorder / store.getPreferences over stored blobs.
+  const [st] = await owner`select preorder::text as preorder, preferences::text as preferences from store where id = ${storeId}`
+  cleanup.push(() => owner`update store set preorder = (${st?.preorder}::text)::jsonb, preferences = (${st?.preferences}::text)::jsonb where id = ${storeId}`)
+  await compare('store.getPreorder as stored', 'store.getPreorder', undefined, who)
+  await compare('store.getPreferences as stored', 'store.getPreferences', undefined, who)
+  const setCol = (col: 'preorder' | 'preferences', v: unknown) =>
+    v === null ? owner`update store set ${owner(col)} = null where id = ${storeId}` : owner`update store set ${owner(col)} = ${owner.json(v as never)} where id = ${storeId}`
+  for (const [label, blob] of [
+    ['full', { autoRequestDaysBeforeShip: 7, reminderDays: [6, 3], unpaidAction: 'cancel_keep', payWithinDays: 14, note: '  Ships {ship_month}  ', extra: 1 }],
+    ['repeat days', { reminderDays: [4, 4] }],
+    ['no reminders', { reminderDays: [], autoRequestDaysBeforeShip: null, note: null }],
+    ['three days fails', { reminderDays: [1, 2, 3], payWithinDays: 20 }],
+    ['bad action fails', { unpaidAction: 'refund' }],
+    ['fraction fails', { payWithinDays: 2.5 }],
+    ['null days fails', { reminderDays: null }],
+    ['long note fails', { note: 'x'.repeat(501) }],
+    ['array', [1]],
+    ['string', 'x'],
+  ] as [string, unknown][]) {
+    await setCol('preorder', blob)
+    await compare(`store.getPreorder ${label}`, 'store.getPreorder', undefined, who)
+  }
+  await setCol('preorder', null)
+  await compare('store.getPreorder null', 'store.getPreorder', undefined, who)
+  const goodSeo = { title: '  Waimers  ', description: 'Gaming gear', image: { mediaId: 'm1', url: 'https://cdn.example/x.png', extra: 1 }, imageAlt: 'Logo' }
+  for (const [label, blob] of [
+    ['full', {
+      seo: goodSeo,
+      password: { enabled: true, password: ' open sesame ', message: ' Soon ' },
+      tracking: { ga4: ' g-abcd1234 ', gtm: 'gtm-abc1234', metaPixel: '1234567890', googleAds: 'aw-1234567' },
+      indexing: { searchEngines: false, aiCrawlers: true },
+      verification: { google: '<meta name="google-site-verification" content="abc_DEF-123" />', bing: 'TOKEN1234', meta: '', pinterest: " content = 'pin-9999' " },
+      delivery: { plainHtml: true, honoProduct: false },
+      feeds: { products: true },
+      editor: { engine: 'own' },
+      contracts: { enabled: true },
+    }],
+    ['bad tracking keeps the rest', { seo: goodSeo, tracking: { ga4: 'UA-123' } }],
+    ['short password fails its part', { password: { enabled: true, password: ' ab ' }, feeds: { products: true } }],
+    ['root image url', { seo: { image: { mediaId: 'm', url: '/' } } }],
+    ['protocol-relative image fails', { seo: { image: { mediaId: 'm', url: '//cdn/x.png' } } }],
+    ['null part fails', { seo: null, indexing: { searchEngines: false } }],
+    ['bad token', { verification: { google: 'bad token!' } }],
+    ['long title', { seo: { title: 't'.repeat(71) } }],
+    ['bad engine', { editor: { engine: 'grapes' }, delivery: { plainHtml: 'yes' } }],
+    ['array', [1]],
+    ['number', 5],
+  ] as [string, unknown][]) {
+    await setCol('preferences', blob)
+    await compare(`store.getPreferences ${label}`, 'store.getPreferences', undefined, who)
+  }
+  await setCol('preferences', null)
+  await compare('store.getPreferences null', 'store.getPreferences', undefined, who)
+  for (const p of people.slice(1)) {
+    await compare(`store.getPreorder [${p.label}]`, 'store.getPreorder', undefined, p)
+    await compare(`store.getPreferences [${p.label}]`, 'store.getPreferences', undefined, p)
+  }
+  await owner`update store set preorder = (${st?.preorder}::text)::jsonb, preferences = (${st?.preferences}::text)::jsonb where id = ${storeId}`
 }
 
 try {

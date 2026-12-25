@@ -40,6 +40,9 @@ mod heavy;
 mod misc_reads;
 mod targets;
 mod settings_reads;
+mod shipment_reads;
+mod store_prefs;
+mod ready_to_ship;
 
 use crate::rpc::{Out, RpcError, V};
 use crate::Ctx;
@@ -151,6 +154,14 @@ pub const PORTED: &[(&str, Spec)] = &[
     ("store.getPayments", read("settings.read")),
     ("store.getShipping", read("settings.read")),
     ("store.getNotifications", read("settings.read")),
+    ("shipments.listPickups", read("orders.read")),
+    ("shipments.listManifests", read("orders.read")),
+    ("shipments.listNdr", read("orders.read")),
+    ("shipments.resolveOrderNumbers", read("orders.read")),
+    ("customers.export", read("customers.read")),
+    ("store.getPreorder", read("settings.read")),
+    ("store.getPreferences", read("online_store.read")),
+    ("shipments.readyToShip", read("orders.read")),
 ];
 
 pub fn spec(path: &str) -> Option<Spec> {
@@ -244,6 +255,14 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
         "store.getPayments" => settings_reads::payments(ctx, In::new(input)).await,
         "store.getShipping" => settings_reads::shipping(ctx, In::new(input)).await,
         "store.getNotifications" => settings_reads::notifications(ctx, In::new(input)).await,
+        "shipments.listPickups" => shipment_reads::pickups(ctx, In::new(input)).await,
+        "shipments.listManifests" => shipment_reads::manifests(ctx, In::new(input)).await,
+        "shipments.listNdr" => shipment_reads::ndr(ctx, In::new(input)).await,
+        "shipments.resolveOrderNumbers" => shipment_reads::resolve_order_numbers(ctx, In::new(input)).await,
+        "customers.export" => customers::export(ctx, In::new(input)).await,
+        "store.getPreorder" => store_prefs::get_preorder(ctx, In::new(input)).await,
+        "store.getPreferences" => store_prefs::get_preferences(ctx, In::new(input)).await,
+        "shipments.readyToShip" => ready_to_ship::list(ctx, In::new(input)).await,
         _ => return Out::Fallback("not ported".into()),
     };
     match r {

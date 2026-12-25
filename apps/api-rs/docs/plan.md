@@ -132,7 +132,8 @@ Night of 24 Dec, new sections (run alone with `PARITY_ONLY=<name>`):
 | `storeReads` | 18/18 | `store.origin`, `store.getGeneral` with 10 address blobs |
 | `tier1` | 71/71 | `products.exportRows`, `inventory.exportRows` (Redis budget reset per case; a 31st export answers 429), `orders.sheet`, `orders.findEmailOwner` (a role without customers.read hands back), `customers.lookupPincode`, `dashboard.cards` (seeded cards), `analytics.targets.list` (seeded targets) |
 | `tier2` | 33/33 | `store.getPayments/getShipping/getNotifications`: seeded secrets (encrypted under the current and an old key, plain, emoji tail, waiting key set) under 4 app sets, failing blobs, roles; an undecryptable secret hands back; a final check that no seeded secret or ciphertext appears in any TS or Rust answer |
-| full run, `commerce_apirs` | **1765/1765** | everything, DB the same after (with the new report, part-shipping, foreign-payment and segment cases, two refused-GSTIN cases, product and store reads, Tier 1 and settings reads) |
+| `tier1b` | 81/81 | `shipments.listPickups/listManifests/listNdr` (fixtures), `resolveOrderNumbers`, `readyToShip` (real orders; 4 more cases inside `orderGet` over its split-parcel fixtures), `customers.export`, `store.getPreorder`, `store.getPreferences` (stored blobs, each part falling back on its own) |
+| full run, `commerce_apirs` | **1848/1848** | everything, DB the same after (with the new report, part-shipping, foreign-payment and segment cases, two refused-GSTIN cases, product and store reads, Tier 1 and settings reads, Shipments lists) |
 | `write_parity.ts` (two copies) | **34/34** | the simple writes below, TS on one copy and Rust on another, rows of every touched table + answers compared, other tables fingerprinted, both copies dropped |
 
 Simple writes, 25 Dec (`tools/write_parity.ts`): `CREATE DATABASE … TEMPLATE commerce_apirs`
@@ -229,12 +230,17 @@ products; they run on the copy only).
    `providers.json`, written by `tools/providers.ts`). TS bug #1915: a secret field of an app the
    store uninstalled is shown in clear (Rust copies TS for now). Left on TS: `store.getStorage`
    (its defaults come from the server's R2/S3 env, including the platform secret).
+2d. Done 26 Dec: `shipments.listPickups`, `listManifests`, `listNdr`, `resolveOrderNumbers`
+   (`shipment_reads.rs`), `shipments.readyToShip` (`ready_to_ship.rs`, on part_shipping's
+   `lines_availability`), `customers.export`, `store.getPreorder`, `store.getPreferences`
+   (`store_prefs.rs`). TS bug #1916: an order number past int4 answers 500 (Rust hands it back).
+   No new crates (owner approves those).
 3. Done 25 Dec: simple writes (automatic-collection re-sync, handle change with redirects and
    menus, GSTIN check, consent writer), checked on two DB copies by `tools/write_parity.ts`.
 5. Tier 4 money writes: not started; shadow mode first (TS and Rust on fresh fixtures, rows compared).
 6. Production: Dockerfile + health, deploy wiring (owner decision), `API_RS_PATHS` rollout.
 
-Honest estimate (24 Dec): 36 of 1,350 procedures (85 on 25 Dec, with all 36 Analytics reports inside `analytics.report`) are in Rust, but they are the ones the busiest pages
+Honest estimate (24 Dec): 36 of 1,350 procedures (93 on 26 Dec, with all 36 Analytics reports inside `analytics.report`) are in Rust, but they are the ones the busiest pages
 (Home, Orders list and page, Products list and page, Customers, Inventory) call first. The
 remaining Tier 1 reads (85 of 117) at today's pace of 5–10 a working day with parity: about 2 weeks;
 Tier 2 reads (374, mostly small settings/app reads) a further 3–5 weeks, faster where they are

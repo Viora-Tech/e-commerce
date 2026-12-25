@@ -19,16 +19,16 @@ pub(super) struct ParcelIn {
     pub(super) lines: Vec<(String, i64, i64)>,
 }
 
-struct Ask {
-    order_line_id: String,
-    quantity: i64,
-    location_id: Option<String>,
+pub(super) struct Ask {
+    pub(super) order_line_id: String,
+    pub(super) quantity: i64,
+    pub(super) location_id: Option<String>,
 }
 
-struct Avail {
-    in_stock: i64,
-    preorder: Option<Option<String>>,
-    restock_on: Option<String>,
+pub(super) struct Avail {
+    pub(super) in_stock: i64,
+    pub(super) preorder: Option<Option<String>>,
+    pub(super) restock_on: Option<String>,
 }
 
 fn day_key(at: DateTime<Utc>) -> String {
@@ -43,7 +43,7 @@ fn int(v: V) -> i64 {
 }
 
 /// `linesAvailability`.
-async fn lines_availability(ctx: &Ctx<'_>, asks: &[Ask]) -> R<Vec<Avail>> {
+pub(super) async fn lines_availability(ctx: &Ctx<'_>, asks: &[Ask]) -> R<Vec<Avail>> {
     if asks.is_empty() {
         return Ok(vec![]);
     }
