@@ -3,6 +3,7 @@
 //! suggestion-estimate.ts `cartSuggestionsEstimate(..).added`) and packages/core/src/ai
 //! (settings.ts `loadAiSettings`, quota.ts `aiAllowanceLeft`, usage.ts `aiUsageForMonth`).
 //! Read only: nothing here writes.
+use crate::db::Cached;
 use super::text::{self, Candidate, CART_ANSWER_TOKENS};
 use crate::jobs::prune::day_key_india;
 use chrono::{DateTime, Utc};
@@ -35,7 +36,7 @@ async fn product_kinds(tx: &Transaction<'_>, rows: &[(Uuid, Option<String>)]) ->
     let held: Vec<(Uuid, String)> = if ids.is_empty() {
         vec![]
     } else {
-        tx.query(
+        tx.q(
             "select cp.product_id, c.title from collection_product cp inner join collection c on c.id = cp.collection_id where cp.product_id = any($1)",
             &[&ids],
         )
@@ -107,8 +108,9 @@ fn spread(all: Vec<Candidate>, max: usize) -> Vec<Candidate> {
 /// `buyableProducts`: how each product on sale sells now by the cart's rule, primary market.
 async fn buyable_products(tx: &Transaction<'_>, now: DateTime<Utc>) -> anyhow::Result<HashMap<Uuid, BuyKind>> {
     let rows = tx
-        .query(
+        .q(
             &format!(
+                // rust-api-ok: only fixed SQL fragments (consts / a fixed column name) go into the text, never values
                 "select v.id, v.price_paise, v.track_inventory, v.preorder_override, p.is_gift_card, p.launch_at, p.preorder_campaign_id, \
                    p.preorder_enabled, p.preorder_limit, p.preorder_own, v.product_id, ss.on_hand, ss.reserved \
                  from variant v inner join product p on p.id = v.product_id \
@@ -166,7 +168,7 @@ async fn buyable_products(tx: &Transaction<'_>, now: DateTime<Utc>) -> anyhow::R
         }
     }
     let primary: Option<Uuid> = if all.values().any(|c| !c.market_ids.is_empty()) {
-        tx.query("select id from market where is_primary = true", &[]).await?.first().map(|r| r.get(0))
+        tx.q("select id from market where is_primary = true", &[]).await?.first().map(|r| r.get(0))
     } else {
         None
     };
@@ -183,7 +185,7 @@ async fn buyable_products(tx: &Transaction<'_>, now: DateTime<Utc>) -> anyhow::R
     let mut home: HashMap<Uuid, (Option<i64>, Option<i64>)> = HashMap::new();
     if !limited.is_empty() {
         for r in tx
-            .query(
+            .q(
                 "select il.variant_id, il.on_hand, il.reserved from inventory_level il where il.variant_id = any($1) and il.id = ( \
                    select i2.id from inventory_level i2 join location l on l.id = i2.location_id \
                    where i2.variant_id = il.variant_id and i2.fulfils_online order by l.is_default desc, l.priority, l.id limit 1)",
@@ -204,7 +206,8 @@ async fn buyable_products(tx: &Transaction<'_>, now: DateTime<Utc>) -> anyhow::R
         let mut at: HashMap<Uuid, i64> = HashMap::new();
         if !ids.is_empty() {
             for r in tx
-                .query(
+                // rust-api-ok: one query per pre-order campaign with its own locations; a shop has a few campaigns
+                .q(
                     "select variant_id, coalesce(sum(on_hand - reserved), 0)::int from inventory_level \
                      where variant_id = any($1) and location_id = any($2) and fulfils_online = true group by variant_id",
                     &[&ids, &c.location_ids],
@@ -238,18 +241,20 @@ async fn buyable_products(tx: &Transaction<'_>, now: DateTime<Utc>) -> anyhow::R
 /// `suggestionShop(tx, now)`.
 pub async fn shop(tx: &Transaction<'_>, now: DateTime<Utc>) -> anyhow::Result<Shop> {
     let rows = tx
-        .query(
+        .q(
             &format!(
+                // rust-api-ok: only fixed SQL fragments (consts / a fixed column name) go into the text, never values
                 "select p.id, p.title, p.product_type, min(v.price_paise) from product p inner join variant v on v.product_id = p.id \
                  where {SUGGESTIBLE} and v.hidden_on_store = false group by p.id order by p.created_at desc, p.id desc"
             ),
             &[],
         )
         .await?;
-    let never: HashSet<Uuid> = tx.query("select product_id from cart_suggestion_never", &[]).await?.iter().map(|r| r.get(0)).collect();
+    // rust-api-ok: per-store table under row-level security; the store's never-list is small
+    let never: HashSet<Uuid> = tx.q("select product_id from cart_suggestion_never", &[]).await?.iter().map(|r| r.get(0)).collect();
     let since = now - chrono::Duration::milliseconds(PAIR_DAYS * 86_400_000);
     let sold: HashMap<Uuid, i64> = tx
-        .query(
+        .q(
             "select v.product_id, count(distinct o.id) from order_line l inner join variant v on v.id = l.variant_id \
              inner join \"order\" o on o.id = l.order_id \
              where o.status not in ('draft', 'cancelled') and o.is_test = false and o.placed_at >= $1 group by v.product_id",
@@ -288,7 +293,8 @@ pub async fn shop(tx: &Transaction<'_>, now: DateTime<Utc>) -> anyhow::Result<Sh
 /// `averagePageTokens`: over an even sample of the products on sale.
 async fn average_page_tokens(tx: &Transaction<'_>, shop: &Shop) -> anyhow::Result<f64> {
     let rows = tx
-        .query(&format!("select p.id, p.title, p.description from product p where {SUGGESTIBLE} order by md5(p.id::text) limit $1"), &[&SAMPLE])
+        // rust-api-ok: only fixed SQL fragments (consts / a fixed column name) go into the text, never values
+        .q(&format!("select p.id, p.title, p.description from product p where {SUGGESTIBLE} order by md5(p.id::text) limit $1"), &[&SAMPLE])
         .await?;
     if rows.is_empty() {
         return Ok(0.0);
@@ -310,8 +316,9 @@ async fn average_page_tokens(tx: &Transaction<'_>, shop: &Shop) -> anyhow::Resul
 pub async fn new_targets(tx: &Transaction<'_>, now: DateTime<Utc>) -> anyhow::Result<Vec<Uuid>> {
     let settled = now - chrono::Duration::minutes(15);
     Ok(tx
-        .query(
+        .q(
             &format!(
+                // rust-api-ok: only fixed SQL fragments (consts / a fixed column name) go into the text, never values
                 "select p.id from product p left join cart_suggestion cs on cs.product_id = p.id \
                  where {SUGGESTIBLE} and cs.id is null and p.created_at < $1 \
                    and not exists (select 1 from ai_job_item i join ai_job j on j.id = i.job_id \
@@ -351,7 +358,7 @@ pub struct AiSettings {
 
 /// `loadAiSettings(ctx)`.
 pub async fn ai_settings(tx: &Transaction<'_>, store: Uuid) -> anyhow::Result<AiSettings> {
-    let row = tx.query_opt("select plan, features, extra_credit_millis from ai_settings where store_id = $1", &[&store]).await?;
+    let row = tx.q_opt("select plan, features, extra_credit_millis from ai_settings where store_id = $1", &[&store]).await?;
     let (stored, features, extra) = match &row {
         None => ("starter".to_string(), Json::Null, 0.0),
         Some(r) => {
@@ -366,7 +373,7 @@ pub async fn ai_settings(tx: &Transaction<'_>, store: Uuid) -> anyhow::Result<Ai
     let plan = if stored == "internal" {
         stored
     } else {
-        match tx.query_opt("select plan, status, unlimited from store_plan where store_id = $1", &[&store]).await? {
+        match tx.q_opt("select plan, status, unlimited from store_plan where store_id = $1", &[&store]).await? {
             None => stored,
             Some(r) => {
                 let (p, status, unlimited): (String, String, bool) = (r.get(0), r.get(1), r.get(2));
@@ -385,11 +392,11 @@ pub async fn ai_settings(tx: &Transaction<'_>, store: Uuid) -> anyhow::Result<Ai
 
 /// `aiAllowanceLeft`: (credits, calls, tokens) left this month, None for an unlimited store.
 async fn allowance_left(tx: &Transaction<'_>, store: Uuid, settings: &AiSettings, env: &super::AiEnv, now: DateTime<Utc>) -> anyhow::Result<Option<(f64, Option<f64>, Option<f64>)>> {
-    let slug: String = tx.query_opt("select slug from store where id = $1", &[&store]).await?.map(|r| r.get(0)).unwrap_or_default();
+    let slug: String = tx.q_opt("select slug from store where id = $1", &[&store]).await?.map(|r| r.get(0)).unwrap_or_default();
     let month = day_key_india(now).format("%Y-%m").to_string();
     let (mut calls, mut tokens, mut credits) = (0.0f64, 0.0f64, 0.0f64);
     for r in tx
-        .query("select calls, input_tokens, output_tokens, credit_millis from ai_usage where store_id = $1 and month = $2", &[&store, &month])
+        .q("select calls, input_tokens, output_tokens, credit_millis from ai_usage where store_id = $1 and month = $2", &[&store, &month])
         .await?
     {
         calls += r.get::<_, i32>(0) as f64;
@@ -415,7 +422,7 @@ pub async fn added_fits(tx: &Transaction<'_>, store: Uuid, products: usize, leav
     let shop = shop(tx, now).await?;
     // `measuredSuggestionTokens(ctx)`: the latest 100 finished products of this kind.
     let used: Vec<(f64, f64, f64)> = tx
-        .query(
+        .q(
             "select i.suggestion from ai_job_item i inner join ai_job j on j.id = i.job_id \
              where j.kind = 'cartSuggestions' and i.status = 'ready' order by i.updated_at desc limit 100",
             &[],

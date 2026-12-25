@@ -3,6 +3,7 @@
 //! options `enqueueCompactVideo` uses (`<mediaId>-video`, 2 attempts, fixed 60 s backoff,
 //! backfill priority 10), so the TS video worker runs them unchanged.
 
+use crate::db::Cached;
 use super::prune::js_now;
 use super::Ctx;
 use crate::bull::{pack::P, scripts, Keys};
@@ -32,7 +33,8 @@ pub async fn backfill(ctx: &Ctx) -> anyhow::Result<Json> {
         let ids = with_store(&ctx.pool, store, |tx| {
             async move {
                 let rows = tx
-                    .query(
+                    // rust-api-ok: one transaction per store (row-level security needs app.store_id per store)
+                    .q(
                         "select id, content_type from media where content_type = any($1) and compact_size is null and key is not null \
                          and created_at < $2 order by created_at asc limit $3",
                         &[&vec!["video/mp4", "video/quicktime", "video/webm", "video/x-m4v"], &grace, &BACKFILL_PER_STORE],

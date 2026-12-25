@@ -4,6 +4,7 @@
 //! every default applies). No message is sent here: each order gets one `review.request_due`
 //! outbox row and the relay + notifications worker (TS) send it.
 
+use crate::db::Cached;
 use super::affiliates::{bool_, insert_outbox, int_in, obj, one_of, opt, string};
 use super::apps::{app_entry, installed_apps};
 use super::prune::js_now;
@@ -61,7 +62,8 @@ async fn mark_and_queue(tx: &Transaction<'_>, store: Uuid, rows: &[(Uuid, Uuid)]
     }
     let ids: Vec<Uuid> = rows.iter().map(|r| r.0).collect();
     let col = if kind == "request" { "sent_at" } else { "reminder_sent_at" };
-    tx.execute(&format!("update review_request set {col} = $1 where id = any($2)"), &[&now, &ids]).await?;
+    // rust-api-ok: only fixed SQL fragments (consts / a fixed column name) go into the text, never values
+    tx.exec(&format!("update review_request set {col} = $1 where id = any($2)"), &[&now, &ids]).await?;
     let mut orders: Vec<Uuid> = Vec::new();
     for (_, o) in rows {
         if !orders.contains(o) {
@@ -82,7 +84,7 @@ pub async fn queue_due(tx: &Transaction<'_>, store: Uuid, enabled: bool, reminde
     let stale = Duration::milliseconds(REQUEST_STALE_AFTER_MS);
     let pairs = |rows: Vec<tokio_postgres::Row>| rows.iter().map(|r| (r.get::<_, Uuid>(0), r.get::<_, Uuid>(1))).collect::<Vec<_>>();
     let due = pairs(
-        tx.query(
+        tx.q(
             "select id, order_id from review_request where reviewed_at is null and opted_out_at is null and sent_at is null and due_at <= $1 and due_at > $2 limit 500",
             &[&now, &(now - stale)],
         )
@@ -93,7 +95,7 @@ pub async fn queue_due(tx: &Transaction<'_>, store: Uuid, enabled: bool, reminde
     if reminder_days > 0 {
         let cutoff = now - Duration::milliseconds(reminder_days * DAY_MS);
         let late = pairs(
-            tx.query(
+            tx.q(
                 "select id, order_id from review_request where reviewed_at is null and opted_out_at is null and reminder_sent_at is null and sent_at <= $1 and sent_at > $2 limit 500",
                 &[&cutoff, &(cutoff - stale)],
             )
@@ -115,7 +117,8 @@ pub async fn run(ctx: &Ctx) -> anyhow::Result<Json> {
             let sid: Uuid = store.parse()?;
             with_store(&ctx.pool, store, move |tx| {
                 async move {
-                    let apps: Option<Json> = tx.query_opt("select apps from store where id = $1", &[&sid]).await?.and_then(|r| r.get(0));
+                    // rust-api-ok: one transaction per store (row-level security needs app.store_id per store)
+                    let apps: Option<Json> = tx.q_opt("select apps from store where id = $1", &[&sid]).await?.and_then(|r| r.get(0));
                     let (enabled, reminder_days) = request_settings(apps.as_ref());
                     queue_due(tx, sid, enabled, reminder_days, js_now()).await
                 }

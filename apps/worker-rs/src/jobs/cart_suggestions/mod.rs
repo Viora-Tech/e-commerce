@@ -11,6 +11,7 @@
 pub mod estimate;
 pub mod text;
 
+use crate::db::Cached;
 use super::apps::parse_installed;
 use super::prune::js_now;
 use super::Ctx;
@@ -145,7 +146,7 @@ pub fn suggestion_settings(apps: Option<&Json>) -> (bool, bool) {
 
 /// `startNewProductRun` inside the store's transaction: the new run's (id, total), or None.
 async fn start_new_product_run(tx: &deadpool_postgres::Transaction<'_>, store: Uuid, env: &Result<AiEnv, String>) -> anyhow::Result<Option<(Uuid, usize)>> {
-    let apps: Option<Json> = tx.query_opt("select apps from store where id = $1", &[&store]).await?.and_then(|r| r.get(0));
+    let apps: Option<Json> = tx.q_opt("select apps from store where id = $1", &[&store]).await?.and_then(|r| r.get(0));
     // `cartUpsellInstalled`.
     if !parse_installed(apps.as_ref()).iter().any(|a| a == CART_UPSELL_APP_ID) {
         return Ok(None);
@@ -169,7 +170,7 @@ async fn start_new_product_run(tx: &deadpool_postgres::Transaction<'_>, store: U
         return Ok(None);
     }
     let last: Option<String> = tx
-        .query_opt("select status from ai_job where kind = 'cartSuggestions' order by created_at desc limit 1", &[])
+        .q_opt("select status from ai_job where kind = 'cartSuggestions' order by created_at desc limit 1", &[])
         .await?
         .map(|r| r.get(0));
     if matches!(last.as_deref(), Some("queued" | "running")) {
@@ -186,7 +187,7 @@ async fn start_new_product_run(tx: &deadpool_postgres::Transaction<'_>, store: U
     let id = Uuid::now_v7();
     let options = json!({ "scope": "new", "includeApproved": false });
     let row = tx
-        .query_opt(
+        .q_opt(
             "insert into ai_job (id, store_id, user_id, kind, options, total) values ($1, $2, 'system', 'cartSuggestions', $3, $4) \
              on conflict do nothing returning id",
             &[&id, &store, &options, &(ids.len() as i32)],
@@ -195,13 +196,15 @@ async fn start_new_product_run(tx: &deadpool_postgres::Transaction<'_>, store: U
     if row.is_none() {
         anyhow::bail!("AI is already picking. Wait for it or stop it.");
     }
-    for (n, product) in ids.iter().enumerate() {
-        tx.execute(
-            "insert into ai_job_item (id, store_id, job_id, product_id, position) values ($1, $2, $3, $4, $5)",
-            &[&Uuid::now_v7(), &store, &id, product, &(n as i32)],
-        )
-        .await?;
-    }
+    // One insert for every item (ids made in item order, positions 0..n).
+    let item_ids: Vec<Uuid> = ids.iter().map(|_| Uuid::now_v7()).collect();
+    let positions: Vec<i32> = (0..ids.len() as i32).collect();
+    tx.exec(
+        "insert into ai_job_item (id, store_id, job_id, product_id, position) \
+         select u.id, $1, $2, u.product_id, u.position from unnest($3::uuid[], $4::uuid[], $5::int[]) as u(id, product_id, position)",
+        &[&store, &id, &item_ids, &ids, &positions],
+    )
+    .await?;
     Ok(Some((id, ids.len())))
 }
 
@@ -211,14 +214,14 @@ async fn cancel_run(ctx: &Ctx, store: &str, id: Uuid) -> anyhow::Result<()> {
         async move {
             let now = js_now();
             let done = tx
-                .query_opt(
+                .q_opt(
                     "update ai_job set status = 'cancelled', finished_at = $2, updated_at = $2 \
                      where id = $1 and kind = 'cartSuggestions' and status in ('queued', 'running') returning id",
                     &[&id, &now],
                 )
                 .await?;
             if done.is_some() {
-                tx.execute("update ai_job_item set status = 'skipped', updated_at = $2 where job_id = $1 and status = 'pending'", &[&id, &now])
+                tx.exec("update ai_job_item set status = 'skipped', updated_at = $2 where job_id = $1 and status = 'pending'", &[&id, &now])
                     .await?;
             }
             Ok(())
@@ -306,7 +309,7 @@ pub async fn facts(ctx: &Ctx, store: &str) -> anyhow::Result<Json> {
     let sid: Uuid = store.parse()?;
     with_store(&ctx.pool, store, move |tx| {
         async move {
-            let apps: Option<Json> = tx.query_opt("select apps from store where id = $1", &[&sid]).await?.and_then(|r| r.get(0));
+            let apps: Option<Json> = tx.q_opt("select apps from store where id = $1", &[&sid]).await?.and_then(|r| r.get(0));
             let leave = if parse_installed(apps.as_ref()).is_empty() { true } else { suggestion_settings(apps.as_ref()).0 };
             estimate::facts(tx, leave).await
         }

@@ -4,7 +4,8 @@
 //! (permissions/service.ts, the part these sends read), `alertMembers` and `deliverToMember`
 //! (member-account/alerts.ts). Also the IST calendar helpers of `@commerce/dates` they use.
 
-use crate::deliver::{message_on, send_one, store_channels, DeliveryResult, Deps, SendCache};
+use crate::db::Cached;
+use crate::deliver::{message_on, send_one, store_channels, DeliveryResult, Deps, Notes, SendCache};
 use chrono::{Datelike, TimeZone, Timelike, Utc};
 use serde_json::{json, Map, Value as Json};
 use deadpool_postgres::Transaction;
@@ -160,14 +161,14 @@ fn parse_stored(raw: Option<&Json>, d: &Prefs) -> Result<Prefs, ()> {
 /// `memberAccess`: (isOwner, granted permissions); None when not a member.
 pub async fn member_access(tx: &Transaction<'_>, store: Uuid, user: &str) -> anyhow::Result<Option<(bool, Vec<String>)>> {
     let Some(row) = tx
-        .query_opt("select r.id, r.slug from store_member m join role r on r.id = m.role_id where m.store_id = $1 and m.user_id = $2 limit 1", &[&store, &user])
+        .q_opt("select r.id, r.slug from store_member m join role r on r.id = m.role_id where m.store_id = $1 and m.user_id = $2 limit 1", &[&store, &user])
         .await?
     else {
         return Ok(None);
     };
     let role: Uuid = row.get(0);
     let slug: String = row.get(1);
-    let grants: Vec<String> = tx.query("select permission from role_permission where role_id = $1", &[&role]).await?.iter().map(|r| r.get(0)).collect();
+    let grants: Vec<String> = tx.q("select permission from role_permission where role_id = $1", &[&role]).await?.iter().map(|r| r.get(0)).collect();
     Ok(Some((slug == "owner", grants)))
 }
 
@@ -182,7 +183,7 @@ pub struct Member {
 /// role holds `permission` (owners always do).
 pub async fn alert_members(tx: &Transaction<'_>, store: Uuid, alert: &str, permission: &str) -> anyhow::Result<Vec<Member>> {
     let rows = tx
-        .query(
+        .q(
             "select m.user_id, m.notification_prefs, u.email, u.phone from store_member m join \"user\" u on u.id = m.user_id where m.store_id = $1 and m.status = 'active'",
             &[&store],
         )
@@ -207,7 +208,7 @@ pub async fn alert_members(tx: &Transaction<'_>, store: Uuid, alert: &str, permi
 /// nothing when the store switched the message off. One notification row per send.
 #[allow(clippy::too_many_arguments)]
 pub async fn deliver_to_member(tx: &Transaction<'_>, deps: &Deps<'_>, store: Uuid, template: &str, email: &str, phone: Option<&str>, switches: Switches, data: &Json) -> anyhow::Result<Vec<DeliveryResult>> {
-    let row = tx.query_opt("select name, notifications, contact_email from store where id = $1", &[&store]).await?;
+    let row = tx.q_opt("select name, notifications, contact_email from store where id = $1", &[&store]).await?;
     let store_name: String = row.as_ref().map(|r| r.get(0)).unwrap_or_default();
     let notifications: Option<Json> = row.as_ref().and_then(|r| r.get(1));
     let contact: Option<String> = row.as_ref().and_then(|r| r.get(2));
@@ -218,6 +219,7 @@ pub async fn deliver_to_member(tx: &Transaction<'_>, deps: &Deps<'_>, store: Uui
     let sid = store.to_string();
     let mut cache = SendCache::default();
     let mut results = Vec::new();
+    let mut notes = Notes::default();
     for channel in &channels {
         let to = if channel.is_email() {
             if switches.email { Some(email.to_string()) } else { None }
@@ -229,15 +231,12 @@ pub async fn deliver_to_member(tx: &Transaction<'_>, deps: &Deps<'_>, store: Uui
         };
         let Some(to) = to.filter(|t| !t.is_empty()) else { continue };
         let r = send_one(tx, deps, &mut cache, &sid, channel, template, data, &to).await?;
-        let (status, provider_ref, error) = r.row();
+        let (status, _, error) = r.row();
         let id = channel.id();
-        tx.execute(
-            "insert into notification (id, store_id, channel, template, \"to\", status, provider_ref, error) values ($1, $2, $3, $4, $5, $6, $7, $8)",
-            &[&Uuid::now_v7(), &store, &id, &template, &to, &status, &provider_ref, &error],
-        )
-        .await?;
+        notes.push(None, id, template, &to, r.row());
         results.push(DeliveryResult { channel: id.to_string(), to: to.clone(), ok: status == "sent", error: error.map(String::from), skipped: status == "skipped" });
     }
+    notes.write(tx, store, false).await?;
     Ok(results)
 }
 

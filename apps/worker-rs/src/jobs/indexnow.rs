@@ -3,6 +3,7 @@
 //! to IndexNow. Production only in TS (`enabled: NODE_ENV === 'production'`); the endpoint can be
 //! pointed at a fake server with `INDEXNOW_ENDPOINT` (tests only).
 
+use crate::db::Cached;
 use super::Ctx;
 use crate::db::with_store;
 use futures_util::FutureExt;
@@ -89,9 +90,9 @@ async fn target(ctx: &Ctx, store: &str) -> anyhow::Result<(Option<String>, Optio
     let sid: Uuid = store.parse()?;
     with_store(&ctx.pool, store, |tx| {
         async move {
-            let prefs: Option<Json> = tx.query_opt("select preferences from store where id = $1", &[&sid]).await?.and_then(|r| r.get(0));
+            let prefs: Option<Json> = tx.q_opt("select preferences from store where id = $1", &[&sid]).await?.and_then(|r| r.get(0));
             let domain = tx
-                .query_opt("select hostname, kind, status, ssl_status from store_domain where is_primary = true", &[])
+                .q_opt("select hostname, kind, status, ssl_status from store_domain where is_primary = true", &[])
                 .await?;
             let host = match domain {
                 Some(d) if indexable(prefs.as_ref()) => {
@@ -119,7 +120,8 @@ async fn changed_paths(ctx: &Ctx, store: &str, since: chrono::DateTime<chrono::U
                 ("select handle from collection where updated_at > $1 and status = 'active' limit $2", "collections"),
                 ("select handle from page where updated_at > $1 and published_at is not null limit $2", "pages"),
             ] {
-                for r in tx.query(sql, &[&since, &INDEXNOW_MAX_URLS]).await? {
+                // rust-api-ok: three fixed queries (products, collections, pages), not one per row
+                for r in tx.q(sql, &[&since, &INDEXNOW_MAX_URLS]).await? {
                     out.push(format!("/{prefix}/{}", encode_uri_component(r.get::<_, &str>(0))));
                 }
             }
@@ -135,13 +137,13 @@ async fn ensure_key(ctx: &Ctx, store: &str) -> anyhow::Result<String> {
     let sid: Uuid = store.parse()?;
     with_store(&ctx.pool, store, |tx| {
         async move {
-            let prefs: Option<Json> = tx.query_opt("select preferences from store where id = $1", &[&sid]).await?.and_then(|r| r.get(0));
+            let prefs: Option<Json> = tx.q_opt("select preferences from store where id = $1", &[&sid]).await?.and_then(|r| r.get(0));
             if let Some(k) = read_key(prefs.as_ref()) {
                 return Ok(k);
             }
             let key = format!("{:032x}", Uuid::new_v4().as_u128());
             let patch = json!({ "indexNow": { "key": key } }).to_string();
-            tx.execute("update store set preferences = coalesce(preferences, '{}'::jsonb) || $1::text::jsonb where id = $2", &[&patch, &sid]).await?;
+            tx.exec("update store set preferences = coalesce(preferences, '{}'::jsonb) || $1::text::jsonb where id = $2", &[&patch, &sid]).await?;
             Ok(key)
         }
         .boxed()
@@ -210,13 +212,14 @@ pub async fn run(ctx: &Ctx) -> anyhow::Result<Json> {
     // `now.toISOString()`.
     let now = super::prune::js_now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
     let client = ctx.pool.get().await?;
-    let hosts: Vec<String> = client.query("select live_storefront_hosts() as host", &[]).await?.iter().map(|r| r.get(0)).collect();
+    let hosts: Vec<String> = client.q("select live_storefront_hosts() as host", &[]).await?.iter().map(|r| r.get(0)).collect();
     drop(client);
     let (mut stores, mut sent) = (0, 0);
     for hostname in hosts {
         let route = {
             let c = ctx.pool.get().await?;
-            c.query_opt("select store_id, redirect from resolve_host($1)", &[&hostname.to_lowercase()]).await?
+            // rust-api-ok: resolve_host() takes one host and returns one row; one call per live host, as TS
+            c.q_opt("select store_id, redirect from resolve_host($1)", &[&hostname.to_lowercase()]).await?
         };
         let Some(route) = route else { continue };
         let (store, redirect): (Option<Uuid>, Option<bool>) = (route.get(0), route.get(1));

@@ -4,6 +4,7 @@
 //! (home-cards/rules.ts) and `abandonedStats` (cart/abandoned.ts). The SQL is the SQL drizzle
 //! sends for those queries (captured with `onStatement`), so counts and sums are Postgres's own.
 
+use crate::db::Cached;
 use super::affiliates::js_round;
 use super::prune::js_now;
 use super::Ctx;
@@ -96,7 +97,7 @@ async fn first_images(tx: &Transaction<'_>, ids: &[Uuid]) -> anyhow::Result<Vec<
         return Ok(out);
     }
     for r in tx
-        .query(
+        .q(
             "select \"product_media\".\"product_id\", \"media\".\"url\" from \"product_media\" inner join \"media\" on \"media\".\"id\" = \"product_media\".\"media_id\" where \"product_media\".\"product_id\" in (select unnest($1::uuid[])) order by \"product_media\".\"position\" asc",
             &[&ids],
         )
@@ -122,7 +123,7 @@ fn num(r: &tokio_postgres::Row, i: usize) -> i64 {
 
 async fn product_pages(tx: &Transaction<'_>, since: DateTime<Utc>) -> anyhow::Result<Vec<Page>> {
     let visits = tx
-        .query(
+        .q(
             "select substring(\"landing_path\" from '/products/([^/?#]+)'), count(*) from \"marketing_session\" where (\"marketing_session\".\"started_at\" >= $1 and \"marketing_session\".\"landing_path\" like '%/products/%') group by substring(\"marketing_session\".\"landing_path\" from '/products/([^/?#]+)') order by count(*) desc limit $2",
             &[&since, &PAGE_ROWS],
         )
@@ -133,7 +134,7 @@ async fn product_pages(tx: &Transaction<'_>, since: DateTime<Utc>) -> anyhow::Re
         return Ok(vec![]);
     }
     let products = tx
-        .query(
+        .q(
             "select \"id\", \"handle\", \"title\" from \"product\" where (\"product\".\"handle\" in (select unnest($1::text[])) and \"product\".\"status\" = 'active' and \"product\".\"is_system_test\" = false)",
             &[&handles],
         )
@@ -143,7 +144,7 @@ async fn product_pages(tx: &Transaction<'_>, since: DateTime<Utc>) -> anyhow::Re
         return Ok(vec![]);
     }
     let carts = tx
-        .query(
+        .q(
             "select \"variant\".\"product_id\", count(distinct \"cart\".\"id\") from \"cart_line\" inner join \"cart\" on \"cart\".\"id\" = \"cart_line\".\"cart_id\" inner join \"variant\" on \"variant\".\"id\" = \"cart_line\".\"variant_id\" where (\"variant\".\"product_id\" in (select unnest($1::uuid[])) and \"cart\".\"created_at\" >= $2) group by \"variant\".\"product_id\"",
             &[&ids, &since],
         )
@@ -168,6 +169,7 @@ async fn product_pages(tx: &Transaction<'_>, since: DateTime<Utc>) -> anyhow::Re
 async fn sales_between(tx: &Transaction<'_>, from: DateTime<Utc>, to: DateTime<Utc>, limit: i64, only: Option<&[Uuid]>) -> anyhow::Result<Vec<(Uuid, String, i64, i64)>> {
     let only_sql = if only.is_some() { " and \"variant\".\"product_id\" in (select unnest($4::uuid[]))" } else { "" };
     let sql = format!(
+        // rust-api-ok: only fixed SQL fragments (consts / a fixed column name) go into the text, never values
         "select \"variant\".\"product_id\", \"product\".\"title\", sum({NET_UNITS})::text, sum((case when \"order\".\"carried_over_paise\" is null then (\"order_line\".\"quantity\" * \"order_line\".\"unit_price_paise\") else coalesce((\"order_line\".\"quantity\" * \"order_line\".\"unit_price_paise\") - round((\"order_line\".\"quantity\" * \"order_line\".\"unit_price_paise\")::numeric * \"order\".\"carried_over_paise\" / nullif(\"order\".\"total_paise\", 0))::int, 0) end))::text \
          from \"order_line\" inner join \"order\" on \"order\".\"id\" = \"order_line\".\"order_id\" inner join \"variant\" on \"variant\".\"id\" = \"order_line\".\"variant_id\" inner join \"product\" on \"product\".\"id\" = \"variant\".\"product_id\" \
          where ({} and \"order_line\".\"gift_card\" = false and \"order\".\"placed_at\" >= $1 and \"order\".\"placed_at\" < $2{only_sql}) \
@@ -175,8 +177,8 @@ async fn sales_between(tx: &Transaction<'_>, from: DateTime<Utc>, to: DateTime<U
         real_order()
     );
     let rows = match only {
-        Some(ids) => tx.query(&sql, &[&from, &to, &limit, &ids]).await?,
-        None => tx.query(&sql, &[&from, &to, &limit]).await?,
+        Some(ids) => tx.q(&sql, &[&from, &to, &limit, &ids]).await?,
+        None => tx.q(&sql, &[&from, &to, &limit]).await?,
     };
     Ok(rows.iter().map(|r| (r.get(0), r.get(1), num(r, 2), num(r, 3))).collect())
 }
@@ -205,20 +207,22 @@ async fn home_card_facts(tx: &Transaction<'_>, store: Uuid, now: DateTime<Utc>) 
     let month_before = now - Duration::milliseconds(60 * DAY_MS);
     let pages = product_pages(tx, month).await?;
     let collections = tx
-        .query("select \"collection\".\"id\", \"collection\".\"title\", \"media\".\"url\" from \"collection\" left join \"media\" on \"media\".\"id\" = \"collection\".\"image_media_id\" where \"collection\".\"status\" = 'active'", &[])
+        .q("select \"collection\".\"id\", \"collection\".\"title\", \"media\".\"url\" from \"collection\" left join \"media\" on \"media\".\"id\" = \"collection\".\"image_media_id\" where \"collection\".\"status\" = 'active'", &[])
         .await?
         .iter()
         .map(|r| (r.get(0), r.get(1), r.get(2)))
         .collect();
     let repeat: i64 = tx
-        .query_one(
+        .q_one(
+            // rust-api-ok: only fixed SQL fragments (consts / a fixed column name) go into the text, never values
             &format!("select count(*) from (select \"customer_id\" from \"order\" where ({} and \"order\".\"customer_id\" is not null) group by \"order\".\"customer_id\" having count(*) >= 2) \"repeat_buyers\"", real_order()),
             &[],
         )
         .await?
         .get(0);
     let mut has_repeat_segment = false;
-    for r in tx.query("select \"rules\" from \"customer_segment\"", &[]).await? {
+    // rust-api-ok: per-store table under row-level security; a store has few segments
+    for r in tx.q("select \"rules\" from \"customer_segment\"", &[]).await? {
         let rules: Json = r.get(0);
         let Some(conds) = rules.get("conditions").and_then(Json::as_array) else { anyhow::bail!("customer segment without conditions") };
         if conds.iter().any(|c| {
@@ -235,7 +239,7 @@ async fn home_card_facts(tx: &Transaction<'_>, store: Uuid, now: DateTime<Utc>) 
     let stock: Vec<(Uuid, i64)> = if best_ids.is_empty() {
         vec![]
     } else {
-        tx.query(
+        tx.q(
             "select \"variant\".\"product_id\", sum(\"sellable_stock\".\"on_hand\" - \"sellable_stock\".\"reserved\")::text from \
              (select \"variant_id\", sum(\"on_hand\")::int as \"on_hand\", sum(\"reserved\")::int as \"reserved\" from \"inventory_level\" where \"inventory_level\".\"fulfils_online\" = true group by \"inventory_level\".\"variant_id\") \"sellable_stock\" \
              inner join \"variant\" on \"variant\".\"id\" = \"sellable_stock\".\"variant_id\" \
@@ -249,8 +253,9 @@ async fn home_card_facts(tx: &Transaction<'_>, store: Uuid, now: DateTime<Utc>) 
     };
     let images = first_images(tx, &ids).await?;
     let w = tx
-        .query_one(
+        .q_one(
             &format!(
+                // rust-api-ok: only fixed SQL fragments (consts / a fixed column name) go into the text, never values
                 "select count(*), min(\"placed_at\") from \"order\" where (\"order\".\"status\" = 'open' and (\"order\".\"is_test\" = false and not {PAYMENT_NOT_FINISHED}) and \"order\".\"fulfillment_status\" in ('unfulfilled', 'partially_fulfilled') and \"order\".\"placed_at\" < $1)"
             ),
             &[&(now - Duration::milliseconds(DAY_MS))],
@@ -261,7 +266,7 @@ async fn home_card_facts(tx: &Transaction<'_>, store: Uuid, now: DateTime<Utc>) 
     let oldest_days = oldest.map(|o| (now - o).num_milliseconds().div_euclid(DAY_MS)).unwrap_or(0);
     let abandoned = abandoned_stats(tx, now, now - Duration::milliseconds(7 * DAY_MS)).await?;
     let threshold = tx
-        .query_opt("select \"low_stock_threshold\" from \"store\" where \"store\".\"id\" = $1 limit 1", &[&store])
+        .q_opt("select \"low_stock_threshold\" from \"store\" where \"store\".\"id\" = $1 limit 1", &[&store])
         .await?
         .and_then(|r| r.get::<_, Option<i32>>(0))
         .map(i64::from)
@@ -306,12 +311,13 @@ async fn abandoned_stats(tx: &Transaction<'_>, now: DateTime<Utc>, since: DateTi
     let recovered = format!("({converted} or {})", elsewhere("and \"cart\".\"recovery_sent_at\" is not null and \"order\".\"placed_at\" >= \"cart\".\"recovery_sent_at\""));
     let bought = elsewhere("and (\"cart\".\"recovery_sent_at\" is null or \"order\".\"placed_at\" < \"cart\".\"recovery_sent_at\")");
     let sql = format!(
+        // rust-api-ok: only fixed SQL fragments (consts / a fixed column name) go into the text, never values
         "select {recovered}, (select coalesce(sum(cl.quantity * cl.unit_price_paise), 0)::int from cart_line cl where cl.cart_id = cart.id) from \"cart\" \
          where ((\"cart\".\"email\" is not null or \"cart\".\"phone\" is not null) and coalesce(\"cart\".\"email\", '') not ilike $1 and \"cart\".\"updated_at\" >= $2 and \"cart\".\"updated_at\" < $3 \
          and (select coalesce(sum(cl.quantity), 0)::int from cart_line cl where cl.cart_id = cart.id) > 0 and (not {converted} or \"cart\".\"recovery_sent_at\" is not null) and not {bought})"
     );
     let until = now - Duration::milliseconds(ABANDONED_AFTER_MS);
-    let rows = tx.query(&sql, &[&"%@simulator.amazonses.com", &since, &until]).await?;
+    let rows = tx.q(&sql, &[&"%@simulator.amazonses.com", &since, &until]).await?;
     let mut not_recovered = 0;
     let mut value = 0i64;
     for r in rows {
@@ -435,19 +441,21 @@ pub async fn refresh(tx: &Transaction<'_>, store: Uuid, now: DateTime<Utc>) -> a
     let cards = build_home_cards(&home_card_facts(tx, store, now).await?, local.month(), local.year());
     let keys: Vec<String> = cards.iter().map(|c| c["key"].as_str().unwrap_or_default().to_string()).collect();
     if keys.is_empty() {
-        tx.execute("delete from \"home_card\" where \"home_card\".\"dismissed_at\" is null", &[]).await?;
+        tx.exec("delete from \"home_card\" where \"home_card\".\"dismissed_at\" is null", &[]).await?;
     } else {
-        tx.execute("delete from \"home_card\" where (\"home_card\".\"dismissed_at\" is null and \"home_card\".\"key\" not in (select unnest($1::text[])))", &[&keys]).await?;
+        tx.exec("delete from \"home_card\" where (\"home_card\".\"dismissed_at\" is null and \"home_card\".\"key\" not in (select unnest($1::text[])))", &[&keys]).await?;
     }
-    tx.execute("delete from \"home_card\" where \"home_card\".\"dismissed_at\" < $1", &[&(now - Duration::milliseconds(DISMISS_MS))]).await?;
-    for (card, key) in cards.iter().zip(&keys) {
-        tx.execute(
-            "insert into \"home_card\" (\"id\", \"store_id\", \"key\", \"data\", \"refreshed_at\") values ($1, $2, $3, $4, $5) on conflict (\"store_id\", \"key\") do update set \"data\" = excluded.\"data\", \"refreshed_at\" = excluded.\"refreshed_at\"",
-            &[&Uuid::now_v7(), &store, key, card, &now],
+    tx.exec("delete from \"home_card\" where \"home_card\".\"dismissed_at\" < $1", &[&(now - Duration::milliseconds(DISMISS_MS))]).await?;
+    if !cards.is_empty() {
+        // One upsert for every card (keys are unique: one card per key).
+        let ids: Vec<Uuid> = cards.iter().map(|_| Uuid::now_v7()).collect();
+        tx.exec(
+            "insert into \"home_card\" (\"id\", \"store_id\", \"key\", \"data\", \"refreshed_at\") select u.id, $1, u.key, u.data, $2 from unnest($3::uuid[], $4::text[], $5::jsonb[]) as u(id, key, data) on conflict (\"store_id\", \"key\") do update set \"data\" = excluded.\"data\", \"refreshed_at\" = excluded.\"refreshed_at\"",
+            &[&store, &now, &ids, &keys, &cards],
         )
         .await?;
     }
-    tx.execute(
+    tx.exec(
         "insert into \"home_card_run\" (\"store_id\", \"refreshed_at\") values ($1, $2) on conflict (\"store_id\") do update set \"refreshed_at\" = excluded.\"refreshed_at\"",
         &[&store, &now],
     )

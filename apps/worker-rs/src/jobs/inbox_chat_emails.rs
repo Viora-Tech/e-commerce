@@ -5,9 +5,10 @@
 //! a send (the timestamp it was last emailed must still be what was read), so ticks never
 //! double-send.
 
+use crate::db::Cached;
 use super::member_alerts::{alert_members, at, deliver_to_member, now_ms, plain_data, Switches};
 use super::Ctx;
-use crate::deliver::{message_on, send_one, store_channels, Deps, SendCache};
+use crate::deliver::{message_on, send_one, store_channels, Deps, Notes, SendCache};
 use chrono::{TimeZone, Timelike};
 use serde_json::{json, Value as Json};
 use deadpool_postgres::Transaction;
@@ -161,7 +162,8 @@ struct Line {
 async fn chat_lines(tx: &Transaction<'_>, c: &Conv, limit: i64, shopper: &str, store: &str, zone: chrono_tz::Tz) -> anyhow::Result<(Vec<Line>, i64)> {
     const VISIBLE: &str = r#""inbox_message"."conversation_id" = $1 and "inbox_message"."sender" <> 'system' and "inbox_message"."kind" not in ('note', 'system', 'cart_event')"#;
     let mut rows = tx
-        .query(&format!(r#"select sender, kind, body, payload, created_at from "inbox_message" where {VISIBLE} order by "inbox_message"."id" desc limit $2"#), &[&c.id, &limit])
+        // rust-api-ok: only fixed SQL fragments (consts / a fixed column name) go into the text, never values
+        .q(&format!(r#"select sender, kind, body, payload, created_at from "inbox_message" where {VISIBLE} order by "inbox_message"."id" desc limit $2"#), &[&c.id, &limit])
         .await?;
     let n_rows = rows.len() as i64;
     rows.reverse();
@@ -201,7 +203,8 @@ async fn chat_lines(tx: &Transaction<'_>, c: &Conv, limit: i64, shopper: &str, s
     }
     let mut earlier = 0;
     if n_rows == limit {
-        let n: i64 = tx.query_one(&format!(r#"select count(*) from "inbox_message" where {VISIBLE}"#), &[&c.id]).await?.get(0);
+        // rust-api-ok: only fixed SQL fragments (consts / a fixed column name) go into the text, never values
+        let n: i64 = tx.q_one(&format!(r#"select count(*) from "inbox_message" where {VISIBLE}"#), &[&c.id]).await?.get(0);
         earlier = (n - n_rows).max(0);
     }
     Ok((out, earlier))
@@ -210,14 +213,16 @@ async fn chat_lines(tx: &Transaction<'_>, c: &Conv, limit: i64, shopper: &str, s
 /// `claim`: set the column to now where it still holds what was read (to the millisecond).
 async fn claim(tx: &Transaction<'_>, c: &Conv, column: &str, before: Option<i64>, now: i64) -> anyhow::Result<bool> {
     let rows = match before {
-        Some(b) => tx.query(&format!("update inbox_conversation set {column} = $1 where id = $2 and {column} = $3 returning id"), &[&at(now), &c.id, &at(b)]).await?,
-        None => tx.query(&format!("update inbox_conversation set {column} = $1 where id = $2 and {column} is null returning id"), &[&at(now), &c.id]).await?,
+        // rust-api-ok: only fixed SQL fragments (consts / a fixed column name) go into the text, never values
+        Some(b) => tx.q(&format!("update inbox_conversation set {column} = $1 where id = $2 and {column} = $3 returning id"), &[&at(now), &c.id, &at(b)]).await?,
+        // rust-api-ok: only fixed SQL fragments (consts / a fixed column name) go into the text, never values
+        None => tx.q(&format!("update inbox_conversation set {column} = $1 where id = $2 and {column} is null returning id"), &[&at(now), &c.id]).await?,
     };
     Ok(!rows.is_empty())
 }
 
 async fn send_counts(tx: &Transaction<'_>, deps: &Deps<'_>, store: Uuid, now: i64) -> anyhow::Result<(u64, u64, u64)> {
-    let srow = tx.query_opt("select apps, timezone, name, notifications, contact_email from store where id = $1", &[&store]).await?;
+    let srow = tx.q_opt("select apps, timezone, name, notifications, contact_email from store where id = $1", &[&store]).await?;
     let apps: Option<Json> = srow.as_ref().and_then(|r| r.get(0));
     if !super::apps::parse_installed(apps.as_ref()).iter().any(|a| a == "inbox") {
         return Ok((0, 0, 0));
@@ -230,8 +235,8 @@ async fn send_counts(tx: &Transaction<'_>, deps: &Deps<'_>, store: Uuid, now: i6
 
     let since = at(now - MAX_AGE);
     let candidates: Vec<Conv> = tx
-        .query(
-            r#"select * from "inbox_conversation" where ("inbox_conversation"."anonymised_at" is null and ("inbox_conversation"."last_message_at" > $1 or "inbox_conversation"."closed_at" > $1))
+        .q(
+            r#"select id, status, last_sender, last_message_at, unread_shopper, unread_staff, first_response_at, closed_at, shopper_emailed_at, unanswered_alerted_at, anonymised_at, customer_id, contact_name, contact_email, assignee_user_id from "inbox_conversation" where ("inbox_conversation"."anonymised_at" is null and ("inbox_conversation"."last_message_at" > $1 or "inbox_conversation"."closed_at" > $1))
                order by greatest("inbox_conversation"."last_message_at", coalesce("inbox_conversation"."closed_at", "inbox_conversation"."last_message_at")) desc limit 200"#,
             &[&since],
         )
@@ -247,6 +252,13 @@ async fn send_counts(tx: &Transaction<'_>, deps: &Deps<'_>, store: Uuid, now: i6
     let transcript_on = message_on(deps, notifications.as_ref(), "chat_transcript").await?;
     let (mut replies, mut transcripts) = (0, 0);
     let sid = store.to_string();
+    // `shopperAddress` reads: every candidate's customer email in one query.
+    let customer_ids: Vec<Uuid> = candidates.iter().filter_map(|c| c.customer_id).collect();
+    let emails: std::collections::HashMap<Uuid, Option<String>> = if customer_ids.is_empty() {
+        Default::default()
+    } else {
+        tx.q("select id, email from customer where id = any($1)", &[&customer_ids]).await?.iter().map(|r| (r.get(0), r.get(1))).collect()
+    };
     for c in &candidates {
         let template = if shopper_reply_due(c, now) {
             "chat_reply"
@@ -261,7 +273,7 @@ async fn send_counts(tx: &Transaction<'_>, deps: &Deps<'_>, store: Uuid, now: i6
         // `shopperAddress`: the customer's email, else the chat's contact email.
         let mut to: Option<String> = None;
         if let Some(cu) = c.customer_id {
-            to = tx.query_opt("select email from customer where id = $1", &[&cu]).await?.and_then(|r| r.get::<_, Option<String>>(0)).filter(|e| !e.is_empty());
+            to = emails.get(&cu).cloned().flatten().filter(|e| !e.is_empty());
         }
         let to = to.or_else(|| c.contact_email.as_deref().map(str::trim).filter(|e| !e.is_empty()).map(String::from));
         let Some(to) = to else { continue };
@@ -283,15 +295,12 @@ async fn send_counts(tx: &Transaction<'_>, deps: &Deps<'_>, store: Uuid, now: i6
         // `sendToShopper`: email channels only.
         let channels = store_channels(tx, store, &store_name, notifications.as_ref(), contact.clone()).await?;
         let mut cache = SendCache::default();
+        let mut notes = Notes::default();
         for channel in channels.iter().filter(|ch| ch.is_email()) {
             let r = send_one(tx, deps, &mut cache, &sid, channel, template, &data, &to).await?;
-            let (status, provider_ref, error) = r.row();
-            tx.execute(
-                "insert into notification (id, store_id, channel, template, \"to\", status, provider_ref, error) values ($1, $2, $3, $4, $5, $6, $7, $8)",
-                &[&Uuid::now_v7(), &store, &channel.id(), &template, &to, &status, &provider_ref, &error],
-            )
-            .await?;
+            notes.push(None, channel.id(), template, &to, r.row());
         }
+        notes.write(tx, store, false).await?;
         if template == "chat_reply" {
             replies += 1;
         } else {
@@ -358,7 +367,8 @@ pub async fn run(ctx: &Ctx) -> anyhow::Result<Json> {
             let sid: Uuid = store.parse()?;
             let mut client = ctx.pool.get().await?;
             let tx = client.transaction().await?;
-            tx.execute("select set_config('app.store_id', $1, true)", &[&store]).await?;
+            // rust-api-ok: one transaction per store (row-level security needs app.store_id per store)
+            tx.exec("select set_config('app.store_id', $1, true)", &[&store]).await?;
             let n = send_counts(&tx, &deps, sid, now).await?;
             tx.commit().await?;
             Ok(n)

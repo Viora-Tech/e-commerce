@@ -10,6 +10,7 @@
 //! Also the shared helpers: `installed_apps` (`installedApps` / `parseAppsSettings`) and
 //! `add_app_job` (`enqueueAppJob`).
 
+use crate::db::Cached;
 use super::prune::js_now;
 use super::Ctx;
 use crate::bull::{pack::P, scripts, Keys};
@@ -58,7 +59,7 @@ pub async fn installed_apps(ctx: &Ctx, store: &str) -> anyhow::Result<Vec<String
     let sid: Uuid = store.parse()?;
     with_store(&ctx.pool, store, move |tx| {
         async move {
-            let row = tx.query_opt("select apps from store where id = $1", &[&sid]).await?;
+            let row = tx.q_opt("select apps from store where id = $1", &[&sid]).await?;
             let apps: Option<Json> = row.and_then(|r| r.get(0));
             Ok(parse_installed(apps.as_ref()))
         }
@@ -140,17 +141,18 @@ async fn roll_up_posts(tx: &Transaction<'_>, post_ids: &[Uuid]) -> anyhow::Resul
         }
     }
     for post_id in seen {
-        let Some(post) = tx.query_opt("select status from social_post where id = $1", &[&post_id]).await? else { continue };
+        // rust-api-ok: a post's status is rolled up and written per post; few posts per tick
+        let Some(post) = tx.q_opt("select status from social_post where id = $1", &[&post_id]).await? else { continue };
         let current: String = post.get(0);
         let targets: Vec<String> = tx
-            .query("select status from social_post_target where post_id = $1", &[&post_id])
+            .q("select status from social_post_target where post_id = $1", &[&post_id])
             .await?
             .iter()
             .map(|r| r.get(0))
             .collect();
         let next = post_status_from(&targets, &current);
         if next != current {
-            tx.execute("update social_post set status = $1, updated_at = $2 where id = $3", &[&next, &js_now(), &post_id]).await?;
+            tx.exec("update social_post set status = $1, updated_at = $2 where id = $3", &[&next, &js_now(), &post_id]).await?;
         }
     }
     Ok(())
@@ -160,7 +162,7 @@ async fn roll_up_posts(tx: &Transaction<'_>, post_ids: &[Uuid]) -> anyhow::Resul
 async fn fail_long_held(tx: &Transaction<'_>, now: DateTime<Utc>) -> anyhow::Result<u64> {
     let cutoff = now - Duration::milliseconds(7 * 24 * 60 * 60_000);
     let rows = tx
-        .query(
+        .q(
             "update social_post_target set status = 'failed', error_code = 'token_invalid', error_message = $1, updated_at = $2 \
              where status = 'scheduled' and due_at is null and error_code = 'token_invalid' and updated_at < $3 returning post_id",
             &[&TOKEN_INVALID_MESSAGE, &now, &cutoff],
@@ -176,7 +178,7 @@ async fn claim_due_targets(tx: &Transaction<'_>, now: DateTime<Utc>) -> anyhow::
     fail_long_held(tx, now).await?;
     let stuck = now - Duration::milliseconds(STUCK_AFTER_MS);
     let rows = tx
-        .query(
+        .q(
             "update social_post_target t set status = 'publishing', updated_at = $1 \
              where t.id in ( \
                select id from social_post_target \
@@ -191,7 +193,7 @@ async fn claim_due_targets(tx: &Transaction<'_>, now: DateTime<Utc>) -> anyhow::
         .await?;
     let ids: Vec<Uuid> = rows.iter().map(|r| r.get(0)).collect();
     if !ids.is_empty() {
-        tx.execute(
+        tx.exec(
             "update social_post set status = 'publishing', updated_at = $1 \
              where status = 'scheduled' and id in (select post_id from social_post_target where id = any($2))",
             &[&now, &ids],

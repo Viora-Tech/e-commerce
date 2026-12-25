@@ -2,6 +2,7 @@
 //! `expireDueStoreCredit` / `openLots` (packages/core/src/customers/store-credit-expiry.ts).
 //! Money: the ledger replay must match TS line for line (tools/parity, store-credit fixtures).
 
+use crate::db::Cached;
 use super::prune::js_now;
 use super::Ctx;
 use crate::db::{store_ids, with_store};
@@ -71,13 +72,13 @@ pub fn due_lots(lots: &[Lot], now: DateTime<Utc>) -> Vec<Lot> {
 
 pub async fn open_store_credit_lots(tx: &Transaction<'_>, customer: Uuid) -> anyhow::Result<Vec<Lot>> {
     let has = tx
-        .query_opt("select id from store_credit_entry where customer_id = $1 and expires_at is not null limit 1", &[&customer])
+        .q_opt("select id from store_credit_entry where customer_id = $1 and expires_at is not null limit 1", &[&customer])
         .await?;
     if has.is_none() {
         return Ok(vec![]);
     }
     let rows = tx
-        .query(
+        .q(
             "select id, amount_paise, kind, expires_at, expired_entry_id from store_credit_entry where customer_id = $1 order by id asc",
             &[&customer],
         )
@@ -111,7 +112,8 @@ async fn expire_due(tx: &Transaction<'_>, store: Uuid, account: Uuid, customer: 
         balance -= amount;
         expired += amount;
         // Ids are uuidv7 made by the app (`newId`), time-ordered like the ledger expects.
-        tx.execute(
+        // rust-api-ok: ledger lines carry the running balance after each line, written in order, as TS
+        tx.exec(
             "insert into store_credit_entry (id, store_id, customer_id, amount_paise, balance_after_paise, kind, reason, expired_entry_id) \
              values ($1, $2, $3, $4, $5, 'expiry', 'Store credit expired', $6)",
             &[&Uuid::now_v7(), &store, &customer, &(-(amount as i32)), &(balance as i32), &lot.entry_id],
@@ -119,7 +121,7 @@ async fn expire_due(tx: &Transaction<'_>, store: Uuid, account: Uuid, customer: 
         .await?;
     }
     if expired > 0 {
-        tx.execute(
+        tx.exec(
             "update store_credit_account set balance_paise = balance_paise - $1, updated_at = $2 where id = $3",
             &[&(expired as i32), &now, &account],
         )
@@ -132,7 +134,7 @@ async fn expire_due(tx: &Transaction<'_>, store: Uuid, account: Uuid, customer: 
 async fn sweep_store(tx: &Transaction<'_>, store: Uuid, now: DateTime<Utc>) -> anyhow::Result<(i64, i64)> {
     let since = now - Duration::days(30);
     let rows = tx
-        .query(
+        .q(
             "select distinct e.customer_id from store_credit_entry e where e.store_id = $1 and e.expires_at is not null \
              and e.expires_at <= $2 and e.expires_at > $3 \
              and not exists (select 1 from store_credit_entry x where x.expired_entry_id = e.id)",
@@ -143,7 +145,8 @@ async fn sweep_store(tx: &Transaction<'_>, store: Uuid, now: DateTime<Utc>) -> a
     for r in rows {
         let customer: Uuid = r.get(0);
         let Some(acc) = tx
-            .query_opt("select id, customer_id, balance_paise from store_credit_account where customer_id = $1 for update", &[&customer])
+            // rust-api-ok: each account is locked (for update) and expired on its own, as TS
+            .q_opt("select id, customer_id, balance_paise from store_credit_account where customer_id = $1 for update", &[&customer])
             .await?
         else {
             continue;

@@ -6,6 +6,7 @@
 //!
 //! The TS watch also reports each alert to Sentry; here it is a log line (worker-rs has no Sentry).
 
+use crate::db::Cached;
 use super::prune::js_now;
 use super::Ctx;
 use crate::db::{store_ids, with_store};
@@ -40,7 +41,7 @@ fn alert_message(orders: i32, admin_url: &str) -> (String, String) {
 /// `ownerEmails`: active owners' sign-in emails (first seen order), else the store's contact email.
 pub async fn owner_emails(tx: &Transaction<'_>, store: Uuid) -> anyhow::Result<Vec<String>> {
     let rows = tx
-        .query(
+        .q(
             "select u.email from store_member m join role r on r.id = m.role_id join \"user\" u on u.id = m.user_id \
              where m.store_id = $1 and m.status = 'active' and r.slug = 'owner'",
             &[&store],
@@ -58,7 +59,7 @@ pub async fn owner_emails(tx: &Transaction<'_>, store: Uuid) -> anyhow::Result<V
     if !emails.is_empty() {
         return Ok(emails);
     }
-    let contact: Option<String> = tx.query_opt("select contact_email from store where id = $1", &[&store]).await?.and_then(|r| r.get(0));
+    let contact: Option<String> = tx.q_opt("select contact_email from store where id = $1", &[&store]).await?.and_then(|r| r.get(0));
     Ok(contact.filter(|e| !e.is_empty()).into_iter().collect())
 }
 
@@ -72,16 +73,16 @@ async fn facts(tx: &Transaction<'_>, now: DateTime<Utc>) -> anyhow::Result<Facts
     let since = now - Duration::milliseconds(WINDOW_MS);
     let repeat = now - Duration::milliseconds(REPEAT_MS);
     let orders: i32 = tx
-        .query_one("select count(*)::int from \"order\" where placed_at >= $1 and status <> 'draft' and is_test = false and imported_from is null", &[&since])
+        .q_one("select count(*)::int from \"order\" where placed_at >= $1 and status <> 'draft' and is_test = false and imported_from is null", &[&since])
         .await?
         .get(0);
-    let attempts: i32 = tx.query_one("select count(*)::int from notification where order_id is not null and created_at >= $1", &[&since]).await?.get(0);
-    let alerted: i32 = tx.query_one("select count(*)::int from notification where template = $1 and created_at >= $2", &[&TEMPLATE, &repeat]).await?.get(0);
+    let attempts: i32 = tx.q_one("select count(*)::int from notification where order_id is not null and created_at >= $1", &[&since]).await?.get(0);
+    let alerted: i32 = tx.q_one("select count(*)::int from notification where template = $1 and created_at >= $2", &[&TEMPLATE, &repeat]).await?.get(0);
     Ok(Facts { orders, attempts, alerted_recently: alerted > 0 })
 }
 
 async fn insert_row(tx: &Transaction<'_>, store: Uuid, to: &str, status: &str, provider_ref: Option<&str>, error: Option<&str>, now: DateTime<Utc>) -> anyhow::Result<()> {
-    tx.execute(
+    tx.exec(
         "insert into notification (id, store_id, channel, template, \"to\", status, provider_ref, error, created_at) values ($1, $2, 'platform_email', $3, $4, $5, $6, $7, $8)",
         &[&Uuid::now_v7(), &store, &TEMPLATE, &to, &status, &provider_ref, &error, &now],
     )

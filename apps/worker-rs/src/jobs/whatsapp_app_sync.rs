@@ -4,6 +4,7 @@
 //! `META_APP_SECRET` (the `appsecret_proof`); without it the sweep is `{ skipped: 1 }`, as in TS.
 //! `WHATSAPP_GRAPH_URL` points Graph elsewhere (tests: a fake server).
 
+use crate::db::Cached;
 use super::Ctx;
 use crate::jobs::back_in_stock::encode_uri_component;
 use crate::jobs::member_alerts::{at, now_ms};
@@ -137,7 +138,7 @@ async fn run_sync(http: &reqwest::Client, app_secret: &str, token: &str, phone_n
 
 /// `savedToken`: the store's WhatsApp access token, every provider secret opened first.
 async fn saved_token(tx: &Transaction<'_>, store: Uuid) -> anyhow::Result<Option<String>> {
-    let raw: Option<Json> = tx.query_opt("select notifications from store where id = $1", &[&store]).await?.and_then(|r| r.get(0));
+    let raw: Option<Json> = tx.q_opt("select notifications from store where id = $1", &[&store]).await?.and_then(|r| r.get(0));
     let parsed = crate::deliver::parse_settings(raw.as_ref());
     let providers = match parsed {
         Some(_) => raw.as_ref().and_then(|n| n.get("providers")).and_then(Json::as_object).cloned().unwrap_or_default(),
@@ -159,7 +160,7 @@ async fn saved_token(tx: &Transaction<'_>, store: Uuid) -> anyhow::Result<Option
 
 /// `syncWhatsappAppData`: "synced", "failed" or "skipped".
 async fn sync_store(tx: &Transaction<'_>, http: &reqwest::Client, store: Uuid, app_secret: &str, now: i64) -> anyhow::Result<&'static str> {
-    let Some(row) = tx.query_opt("select id, detail from platform_account where store_id = $1 and platform = 'whatsapp'", &[&store]).await? else { return Ok("skipped") };
+    let Some(row) = tx.q_opt("select id, detail from platform_account where store_id = $1 and platform = 'whatsapp'", &[&store]).await? else { return Ok("skipped") };
     let id: Uuid = row.get(0);
     let detail: Json = row.get(1);
     let d = detail.as_object().cloned().unwrap_or_default();
@@ -182,7 +183,7 @@ async fn sync_store(tx: &Transaction<'_>, http: &reqwest::Client, store: Uuid, a
     for (k, v) in patch {
         next.insert(k, v);
     }
-    tx.execute("update platform_account set detail = $1, updated_at = $2 where id = $3", &[&Json::Object(next), &at(now), &id]).await?;
+    tx.exec("update platform_account set detail = $1, updated_at = $2 where id = $3", &[&Json::Object(next), &at(now), &id]).await?;
     Ok(if failed { "failed" } else { "synced" })
 }
 
@@ -196,7 +197,8 @@ pub async fn run(ctx: &Ctx) -> anyhow::Result<Json> {
             let sid: Uuid = store.parse()?;
             let mut client = ctx.pool.get().await?;
             let tx = client.transaction().await?;
-            tx.execute("select set_config('app.store_id', $1, true)", &[&store]).await?;
+            // rust-api-ok: one transaction per store (row-level security needs app.store_id per store)
+            tx.exec("select set_config('app.store_id', $1, true)", &[&store]).await?;
             let r = sync_store(&tx, &ctx.http, sid, &app_secret, now).await?;
             tx.commit().await?;
             Ok(r)

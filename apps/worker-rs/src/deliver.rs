@@ -15,6 +15,7 @@
 //! `WHATSAPP_GRAPH_URL` points WhatsApp elsewhere (tests: a fake server); unset it is
 //! `https://graph.facebook.com/v26.0` (GRAPH_API).
 
+use crate::db::Cached;
 use crate::render::Renderer;
 use crate::ses::{self, SendResult, SesConfig};
 use deadpool_postgres::Transaction;
@@ -121,7 +122,7 @@ pub struct Deps<'a> {
 
 /// `deliverMessageTo(ctx, template, to, data, opts)` inside the store's transaction.
 pub async fn deliver_message_to(tx: &Transaction<'_>, deps: &Deps<'_>, store: Uuid, template: &str, to_email: Option<&str>, to_phone: Option<&str>, data: &Json) -> anyhow::Result<Vec<DeliveryResult>> {
-    let row = tx.query_opt("select name, notifications, contact_email from store where id = $1", &[&store]).await?;
+    let row = tx.q_opt("select name, notifications, contact_email from store where id = $1", &[&store]).await?;
     let store_name: String = row.as_ref().map(|r| r.get(0)).unwrap_or_default();
     let notifications: Option<Json> = row.as_ref().and_then(|r| r.get(1));
     let contact: Option<String> = row.as_ref().and_then(|r| r.get(2));
@@ -151,20 +152,73 @@ pub async fn deliver_message_to(tx: &Transaction<'_>, deps: &Deps<'_>, store: Uu
 
     let mut results = Vec::new();
     let mut cache = SendCache::default();
+    let mut notes = Notes::default();
     for channel in &channels {
         let address = if channel.is_email() { to_email } else { to_phone };
         let Some(address) = address else { continue };
         let r = send_one(tx, deps, &mut cache, &sid, channel, template, &full, address).await?;
-        let (status, provider_ref, error) = r.row();
+        let (status, _, error) = r.row();
         let id = channel.id();
-        tx.execute(
-            "insert into notification (id, store_id, channel, template, \"to\", status, provider_ref, error) values ($1, $2, $3, $4, $5, $6, $7, $8)",
-            &[&Uuid::now_v7(), &store, &id, &template, &address, &status, &provider_ref, &error],
-        )
-        .await?;
+        notes.push(None, id, template, address, r.row());
         results.push(DeliveryResult { channel: id.to_string(), to: address.to_string(), ok: matches!(r, SendResult::Sent(_)), error: error.map(String::from), skipped: status == "skipped" });
     }
+    notes.write(tx, store, false).await?;
     Ok(results)
+}
+
+/// Notification rows gathered while sending, written in one insert after the sends (same rows,
+/// ids and order as one insert per send; all in the caller's transaction).
+#[derive(Default)]
+pub struct Notes {
+    ids: Vec<Uuid>,
+    orders: Vec<Option<Uuid>>,
+    channels: Vec<String>,
+    templates: Vec<String>,
+    to: Vec<String>,
+    status: Vec<String>,
+    refs: Vec<Option<String>>,
+    errors: Vec<Option<String>>,
+}
+
+const NOTES_INSERT: &str = "insert into notification (id, store_id, order_id, channel, template, \"to\", status, provider_ref, error) \
+     select u.id, $1, u.order_id, u.channel, u.template, u.t, u.status, u.provider_ref, u.error \
+     from unnest($2::uuid[], $3::uuid[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[], $9::text[]) as u(id, order_id, channel, template, t, status, provider_ref, error)";
+const NOTES_UPSERT: &str = "insert into notification (id, store_id, order_id, channel, template, \"to\", status, provider_ref, error) \
+     select u.id, $1, u.order_id, u.channel, u.template, u.t, u.status, u.provider_ref, u.error \
+     from unnest($2::uuid[], $3::uuid[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[], $9::text[]) as u(id, order_id, channel, template, t, status, provider_ref, error) \
+     on conflict (order_id, channel, template) do update set status = excluded.status, provider_ref = excluded.provider_ref, error = excluded.error";
+
+impl Notes {
+    /// One row: (status, provider_ref, error) as `SendResult::row` gives them.
+    pub fn push(&mut self, order: Option<Uuid>, channel: &str, template: &str, to: &str, row: (&str, Option<&str>, Option<&str>)) {
+        self.ids.push(Uuid::now_v7());
+        self.orders.push(order);
+        self.channels.push(channel.into());
+        self.templates.push(template.into());
+        self.to.push(to.into());
+        self.status.push(row.0.into());
+        self.refs.push(row.1.map(String::from));
+        self.errors.push(row.2.map(String::from));
+    }
+
+    /// Writes the rows; `upsert` updates the order's row for that channel and template.
+    pub async fn write(&self, tx: &Transaction<'_>, store: Uuid, upsert: bool) -> anyhow::Result<()> {
+        if self.ids.is_empty() {
+            return Ok(());
+        }
+        let sql = if upsert { NOTES_UPSERT } else { NOTES_INSERT };
+        let mut seen = std::collections::HashSet::new();
+        if upsert && !self.channels.iter().all(|c| seen.insert(c)) {
+            // A channel twice (one upsert cannot touch a row twice): one row at a time, as before.
+            for i in 0..self.ids.len() {
+                // rust-api-ok: rare fallback when one channel id repeats; same writes in the same order
+                tx.exec(sql, &[&store, &self.ids[i..=i].to_vec(), &self.orders[i..=i].to_vec(), &self.channels[i..=i].to_vec(), &self.templates[i..=i].to_vec(), &self.to[i..=i].to_vec(), &self.status[i..=i].to_vec(), &self.refs[i..=i].to_vec(), &self.errors[i..=i].to_vec()]).await?;
+            }
+            return Ok(());
+        }
+        tx.exec(sql, &[&store, &self.ids, &self.orders, &self.channels, &self.templates, &self.to, &self.status, &self.refs, &self.errors]).await?;
+        Ok(())
+    }
 }
 
 impl SendResult {
@@ -239,7 +293,7 @@ pub async fn send_prepared(deps: &Deps<'_>, cache: &mut SendCache, sid: &str, ch
 
 /// `activeSuppressions(tx)`: address (lower case) and reason, for the store in the transaction.
 async fn active_suppressions(tx: &Transaction<'_>) -> anyhow::Result<Vec<(String, String)>> {
-    Ok(tx.query("select email, reason::text from email_suppression where cleared_at is null", &[]).await?.iter().map(|r| (r.get(0), r.get(1))).collect())
+    Ok(tx.q("select email, reason::text from email_suppression where cleared_at is null", &[]).await?.iter().map(|r| (r.get(0), r.get(1))).collect())
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -359,7 +413,7 @@ pub async fn store_channels(tx: &Transaction<'_>, store: Uuid, store_name: &str,
         Some(platform) => {
             if !owns_email {
                 let sender = tx
-                    .query_opt("select display_name, email, domain, status from sender_email limit 1", &[])
+                    .q_opt("select display_name, email, domain, status from sender_email limit 1", &[])
                     .await?
                     .map(|r| (r.get::<_, Option<String>>(0), r.get::<_, String>(1), r.get::<_, String>(2), r.get::<_, String>(3)));
                 channels.push(Channel::Email(choose_sender(platform, store_name, sender, contact)));

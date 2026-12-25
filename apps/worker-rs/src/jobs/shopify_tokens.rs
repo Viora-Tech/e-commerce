@@ -7,11 +7,12 @@
 //! `SHOPIFY_OAUTH_BASE` sends the exchange to `<base>/<shop>/admin/oauth/access_token` (tests: a
 //! fake server); unset, it is `https://<shop>/admin/oauth/access_token`.
 
+use crate::db::Cached;
 use super::Ctx;
 use chrono::{SecondsFormat, TimeZone, Utc};
 use serde_json::{json, Map, Value as Json};
 use std::time::Duration;
-use tokio_postgres::Transaction;
+use deadpool_postgres::Transaction;
 
 /// `URLSearchParams.toString()`: application/x-www-form-urlencoded.
 pub fn form_encode(pairs: &[(&str, &str)]) -> String {
@@ -100,7 +101,7 @@ async fn exchange(http: &reqwest::Client, client_id: &str, client_secret: &str, 
 
 /// `migrateSavedAppToken`: "migrated", "not_needed" or "failed".
 async fn migrate(tx: &Transaction<'_>, http: &reqwest::Client, secret: &str, app: Option<&(String, String)>) -> anyhow::Result<&'static str> {
-    let Some(row) = tx.query_opt("select id, shop_domain, access_token from shopify_import_connection limit 1", &[]).await? else { return Ok("not_needed") };
+    let Some(row) = tx.q_opt("select id, shop_domain, access_token from shopify_import_connection limit 1", &[]).await? else { return Ok("not_needed") };
     let Some((client_id, client_secret)) = app else { return Ok("not_needed") };
     let id: uuid::Uuid = row.get(0);
     let shop: String = row.get(1);
@@ -133,7 +134,7 @@ async fn migrate(tx: &Transaction<'_>, http: &reqwest::Client, secret: &str, app
     }
     let sealed = crate::secrets::encrypt(&serde_json::to_string(&Json::Object(next))?, secret)?;
     let now = Utc::now();
-    tx.execute("update shopify_import_connection set access_token = $2, updated_at = $3 where id = $1", &[&id, &sealed, &now]).await?;
+    tx.exec("update shopify_import_connection set access_token = $2, updated_at = $3 where id = $1", &[&id, &sealed, &now]).await?;
     Ok("migrated")
 }
 
@@ -149,7 +150,8 @@ pub async fn run(ctx: &Ctx) -> anyhow::Result<Json> {
         let r: anyhow::Result<&'static str> = async {
             let mut client = ctx.pool.get().await?;
             let tx = client.transaction().await?;
-            tx.execute("select set_config('app.store_id', $1, true)", &[&store]).await?;
+            // rust-api-ok: one transaction per store (row-level security needs app.store_id per store)
+            tx.exec("select set_config('app.store_id', $1, true)", &[&store]).await?;
             let out = migrate(&tx, &ctx.http, &secret, app.as_ref()).await?;
             tx.commit().await?;
             Ok(out)

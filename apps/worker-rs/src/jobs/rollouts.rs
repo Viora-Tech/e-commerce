@@ -6,6 +6,7 @@
 //! status and a catalog's settings. Every start or end is its own store transaction: a change
 //! that cannot apply rolls the whole start back; a start refused with a rollout error turns the
 //! rollout back into a draft with the reason (in a second transaction), as TS does.
+use crate::db::Cached;
 use super::prune::js_now;
 use super::Ctx;
 use crate::db::{store_ids, with_store};
@@ -52,7 +53,7 @@ struct Change {
 
 /// `mustGet(ctx, id, true)`.
 async fn must_get(tx: &Transaction<'_>, id: Uuid) -> anyhow::Result<RolloutRow> {
-    let Some(r) = tx.query_opt("select status, kind, starts_at, ends_at, audience from rollout where id = $1 for update", &[&id]).await? else {
+    let Some(r) = tx.q_opt("select status, kind, starts_at, ends_at, audience from rollout where id = $1 for update", &[&id]).await? else {
         return refuse("Rollout not found");
     };
     Ok(RolloutRow { status: r.get(0), kind: r.get(1), starts_at: r.get(2), ends_at: r.get(3), audience: r.get(4) })
@@ -61,7 +62,7 @@ async fn must_get(tx: &Transaction<'_>, id: Uuid) -> anyhow::Result<RolloutRow> 
 /// `changesOf(ctx, [id])`.
 async fn changes_of(tx: &Transaction<'_>, id: Uuid) -> anyhow::Result<Vec<Change>> {
     Ok(tx
-        .query("select id, kind, target_id, value, previous, applied_at from rollout_change where rollout_id = $1 order by created_at asc, id asc", &[&id])
+        .q("select id, kind, target_id, value, previous, applied_at from rollout_change where rollout_id = $1 order by created_at asc, id asc", &[&id])
         .await?
         .iter()
         .map(|r| Change { id: r.get(0), kind: r.get(1), target: r.get(2), value: r.get(3), previous: r.get(4), applied_at: r.get(5) })
@@ -134,20 +135,20 @@ fn parse_branding(v: &Json) -> anyhow::Result<Json> {
 
 /// The stored branding (`preferences -> 'checkout' -> 'branding'`), null when none.
 async fn stored_branding(tx: &Transaction<'_>, store: Uuid) -> anyhow::Result<Json> {
-    let v: Option<Json> = tx.query_opt("select preferences -> 'checkout' -> 'branding' from store where id = $1", &[&store]).await?.and_then(|r| r.get(0));
+    let v: Option<Json> = tx.q_opt("select preferences -> 'checkout' -> 'branding' from store where id = $1", &[&store]).await?.and_then(|r| r.get(0));
     Ok(v.unwrap_or(Json::Null))
 }
 
 /// `setBranding`: sets (or, with null, removes) the branding, keeping every other preference.
 async fn set_branding(tx: &Transaction<'_>, store: Uuid, branding: &Json) -> anyhow::Result<()> {
     if branding.is_null() {
-        tx.execute(
+        tx.exec(
             "update store set preferences = coalesce(preferences, '{}'::jsonb) || jsonb_build_object('checkout', coalesce(preferences -> 'checkout', '{}'::jsonb) - 'branding') where id = $1",
             &[&store],
         )
         .await?;
     } else {
-        tx.execute(
+        tx.exec(
             "update store set preferences = coalesce(preferences, '{}'::jsonb) || jsonb_build_object('checkout', coalesce(preferences -> 'checkout', '{}'::jsonb) || jsonb_build_object('branding', $2::jsonb)) where id = $1",
             &[&store, branding],
         )
@@ -157,7 +158,7 @@ async fn set_branding(tx: &Transaction<'_>, store: Uuid, branding: &Json) -> any
 }
 
 async fn main_theme(tx: &Transaction<'_>) -> anyhow::Result<Option<Uuid>> {
-    Ok(tx.query_opt("select id from theme where role = 'main'", &[]).await?.map(|r| r.get(0)))
+    Ok(tx.q_opt("select id from theme where role = 'main'", &[]).await?.map(|r| r.get(0)))
 }
 
 /// `publishLogged`: puts a theme live and, when it was not live already, snapshots it in
@@ -166,26 +167,29 @@ async fn publish_logged(tx: &Transaction<'_>, store: Uuid, theme: Uuid) -> anyho
     if main_theme(tx).await? == Some(theme) {
         return Ok(());
     }
-    let role: Option<String> = tx.query_opt("select role from theme where id = $1", &[&theme]).await?.map(|r| r.get(0));
+    let role: Option<String> = tx.q_opt("select role from theme where id = $1", &[&theme]).await?.map(|r| r.get(0));
     let Some(role) = role else { anyhow::bail!("No theme {theme}") };
     if role != "main" {
-        tx.execute("update theme set role = 'unpublished' where role = 'main' and id <> $1", &[&theme]).await?;
-        tx.execute("update theme set role = 'main', published_at = $2 where id = $1", &[&theme, &js_now()]).await?;
+        tx.exec("update theme set role = 'unpublished' where role = 'main' and id <> $1", &[&theme]).await?;
+        tx.exec("update theme set role = 'main', published_at = $2 where id = $1", &[&theme, &js_now()]).await?;
     }
-    let rows = tx.query("select template, suffix, sections from theme_template where theme_id = $1", &[&theme]).await?;
+    let rows = tx.q("select template, suffix, sections from theme_template where theme_id = $1", &[&theme]).await?;
     if rows.is_empty() {
         return Ok(());
     }
     let batch = Uuid::now_v7();
-    for r in &rows {
-        let (template, suffix, sections): (String, String, Json) = (r.get(0), r.get(1), r.get(2));
-        tx.execute(
-            "insert into theme_version (id, store_id, theme_id, batch_id, reason, template, suffix, sections, created_by) values ($1, $2, $3, $4, 'publish', $5, $6, $7, null)",
-            &[&Uuid::now_v7(), &store, &theme, &batch, &template, &suffix, &sections],
-        )
-        .await?;
-    }
-    tx.execute(
+    // One insert for every template (ids made in row order).
+    let ids: Vec<Uuid> = rows.iter().map(|_| Uuid::now_v7()).collect();
+    let templates: Vec<String> = rows.iter().map(|r| r.get(0)).collect();
+    let suffixes: Vec<String> = rows.iter().map(|r| r.get(1)).collect();
+    let sections: Vec<Json> = rows.iter().map(|r| r.get(2)).collect();
+    tx.exec(
+        "insert into theme_version (id, store_id, theme_id, batch_id, reason, template, suffix, sections, created_by) \
+         select u.id, $1, $2, $3, 'publish', u.template, u.suffix, u.sections, null from unnest($4::uuid[], $5::text[], $6::text[], $7::jsonb[]) as u(id, template, suffix, sections)",
+        &[&store, &theme, &batch, &ids, &templates, &suffixes, &sections],
+    )
+    .await?;
+    tx.exec(
         "delete from theme_version where id in (select id from (select id, row_number() over (partition by template, suffix order by created_at desc, id desc) as n \
          from theme_version where theme_id = $1) ranked where n > $2)",
         &[&theme, &VERSIONS_KEPT],
@@ -210,7 +214,7 @@ async fn catalog_problem(tx: &Transaction<'_>, catalog: Uuid, bp: &Json, compare
     if bp.as_f64() == Some(0.0) && compare_at {
         return Ok(None);
     }
-    let name: Option<String> = tx.query_opt("select name from market where catalog_id = $1 and currency = 'INR' limit 1", &[&catalog]).await?.map(|r| r.get(0));
+    let name: Option<String> = tx.q_opt("select name from market where catalog_id = $1 and currency = 'INR' limit 1", &[&catalog]).await?.map(|r| r.get(0));
     Ok(name.map(|n| format!("{n} sells in rupees, where a catalog cannot change prices. Remove the catalog's price change from this rollout.")))
 }
 
@@ -231,7 +235,7 @@ async fn apply_change(tx: &Transaction<'_>, store: Uuid, c: &Change, at: DateTim
     let previous = match c.kind.as_str() {
         "theme" => {
             let found = match c.target {
-                Some(t) => tx.query_opt("select id from theme where id = $1", &[&t]).await?.map(|r| r.get::<_, Uuid>(0)),
+                Some(t) => tx.q_opt("select id from theme where id = $1", &[&t]).await?.map(|r| r.get::<_, Uuid>(0)),
                 None => None,
             };
             let Some(target) = found else { return refuse("The theme this rollout publishes was deleted.") };
@@ -241,13 +245,13 @@ async fn apply_change(tx: &Transaction<'_>, store: Uuid, c: &Change, at: DateTim
         }
         "catalog" => {
             let Some(id) = c.target else { return refuse("A catalog in this rollout was deleted.") };
-            let row = tx.query_opt("select status, price_adjustment_bp, include_compare_at from catalog where id = $1", &[&id]).await?;
+            let row = tx.q_opt("select status, price_adjustment_bp, include_compare_at from catalog where id = $1", &[&id]).await?;
             let Some(row) = row else { return refuse("A catalog in this rollout was deleted.") };
             let (status, bp, compare_at) = catalog_settings(Some(&c.value));
             if let Some(problem) = catalog_problem(tx, id, &bp, compare_at).await? {
                 return refuse(&problem);
             }
-            tx.execute(
+            tx.exec(
                 "update catalog set status = $2, price_adjustment_bp = $3, include_compare_at = $4, updated_at = $5 where id = $1",
                 &[&id, &status, &as_i32(&bp)?, &compare_at, &js_now()],
             )
@@ -261,15 +265,15 @@ async fn apply_change(tx: &Transaction<'_>, store: Uuid, c: &Change, at: DateTim
         }
         _ => {
             let found = match c.target {
-                Some(t) => tx.query_opt("select status from discount where id = $1", &[&t]).await?.map(|r| r.get::<_, String>(0)),
+                Some(t) => tx.q_opt("select status from discount where id = $1", &[&t]).await?.map(|r| r.get::<_, String>(0)),
                 None => None,
             };
             let Some(status) = found else { return refuse("A discount in this rollout was deleted.") };
-            tx.execute("update discount set status = $2 where id = $1", &[&c.target, &discount_status(&c.value)]).await?;
+            tx.exec("update discount set status = $2 where id = $1", &[&c.target, &discount_status(&c.value)]).await?;
             json!({ "status": status })
         }
     };
-    tx.execute("update rollout_change set previous = $2, applied_at = $3 where id = $1", &[&c.id, &previous, &at]).await?;
+    tx.exec("update rollout_change set previous = $2, applied_at = $3 where id = $1", &[&c.id, &previous, &at]).await?;
     Ok(())
 }
 
@@ -295,7 +299,7 @@ async fn revert_change(tx: &Transaction<'_>, store: Uuid, c: &Change) -> anyhow:
             let back = prev.get("themeId").and_then(Json::as_str).filter(|s| !s.is_empty()).and_then(|s| s.parse::<Uuid>().ok());
             if main_theme(tx).await? == c.target && c.target.is_some() {
                 if let Some(back) = back {
-                    if tx.query_opt("select id from theme where id = $1", &[&back]).await?.is_some() {
+                    if tx.q_opt("select id from theme where id = $1", &[&back]).await?.is_some() {
                         publish_logged(tx, store, back).await?;
                     }
                 }
@@ -304,7 +308,7 @@ async fn revert_change(tx: &Transaction<'_>, store: Uuid, c: &Change) -> anyhow:
         "catalog" => {
             let (s_status, s_bp, s_cmp) = catalog_settings(Some(&c.value));
             let (b_status, b_bp, b_cmp) = catalog_settings(c.previous.as_ref());
-            tx.execute(
+            tx.exec(
                 "update catalog set status = $2, price_adjustment_bp = $3, include_compare_at = $4, updated_at = $5 \
                  where id = $1 and status = $6 and price_adjustment_bp = $7 and include_compare_at = $8",
                 &[&c.target, &b_status, &as_i32(&b_bp)?, &b_cmp, &js_now(), &s_status, &as_i32(&s_bp)?, &s_cmp],
@@ -320,10 +324,10 @@ async fn revert_change(tx: &Transaction<'_>, store: Uuid, c: &Change) -> anyhow:
         _ => {
             let set = discount_status(&c.value);
             let back = if prev.get("status").and_then(Json::as_str) == Some("disabled") { "disabled" } else { "active" };
-            tx.execute("update discount set status = $2 where id = $1 and status = $3", &[&c.target, &back, &set]).await?;
+            tx.exec("update discount set status = $2 where id = $1 and status = $3", &[&c.target, &back, &set]).await?;
         }
     }
-    tx.execute("update rollout_change set applied_at = null where id = $1", &[&c.id]).await?;
+    tx.exec("update rollout_change set applied_at = null where id = $1", &[&c.id]).await?;
     Ok(())
 }
 
@@ -345,19 +349,19 @@ async fn start(tx: &Transaction<'_>, store: Uuid, id: Uuid, at: DateTime<Utc>) -
     if r.audience.as_ref().is_some_and(|a| !a.is_null()) {
         let Some(change) = changes.iter().find(|c| c.kind == "theme") else { return refuse("Add a theme for the Treatment to see") };
         let Some(target) = change.target else { return refuse("Add a theme for the Treatment to see") };
-        if tx.query_opt("select id from theme where id = $1", &[&target]).await?.is_none() {
+        if tx.q_opt("select id from theme where id = $1", &[&target]).await?.is_none() {
             return refuse("The theme this rollout publishes was deleted.");
         }
-        tx.execute("update rollout set status = 'active', starts_at = $2, started_at = $3, error = null where id = $1", &[&id, &starts, &at]).await?;
+        tx.exec("update rollout set status = 'active', starts_at = $2, started_at = $3, error = null where id = $1", &[&id, &starts, &at]).await?;
         return Ok(());
     }
     for c in &changes {
         apply_change(tx, store, c, at).await?;
     }
     if r.kind == "launch" {
-        tx.execute("update rollout set status = 'ended', starts_at = $2, started_at = $3, ended_at = $3, error = null where id = $1", &[&id, &starts, &at]).await?;
+        tx.exec("update rollout set status = 'ended', starts_at = $2, started_at = $3, ended_at = $3, error = null where id = $1", &[&id, &starts, &at]).await?;
     } else {
-        tx.execute("update rollout set status = 'active', starts_at = $2, started_at = $3, error = null where id = $1", &[&id, &starts, &at]).await?;
+        tx.exec("update rollout set status = 'active', starts_at = $2, started_at = $3, error = null where id = $1", &[&id, &starts, &at]).await?;
     }
     Ok(())
 }
@@ -375,7 +379,7 @@ async fn end(tx: &Transaction<'_>, store: Uuid, id: Uuid, action: &str, at: Date
             }
         }
         let outcome = if action == "apply" { "treatment" } else { "control" };
-        tx.execute("update rollout set status = 'ended', ended_at = $2, end_action = $3, ab_outcome = $4 where id = $1", &[&id, &at, &action, &outcome]).await?;
+        tx.exec("update rollout set status = 'ended', ended_at = $2, end_action = $3, ab_outcome = $4 where id = $1", &[&id, &at, &action, &outcome]).await?;
         return Ok(());
     }
     if r.status == "active" && action == "rollback" {
@@ -390,7 +394,7 @@ async fn end(tx: &Transaction<'_>, store: Uuid, id: Uuid, action: &str, at: Date
             apply_change(tx, store, &c, at).await?;
         }
     }
-    tx.execute("update rollout set status = 'ended', ended_at = $2, end_action = $3 where id = $1", &[&id, &at, &action]).await?;
+    tx.exec("update rollout set status = 'ended', ended_at = $2, end_action = $3 where id = $1", &[&id, &at, &action]).await?;
     Ok(())
 }
 
@@ -404,7 +408,8 @@ pub async fn run(ctx: &Ctx) -> anyhow::Result<Json> {
         let due: Vec<(Uuid, String, String)> = with_store(&ctx.pool, &store, move |tx| {
             async move {
                 Ok(tx
-                    .query(
+                    // rust-api-ok: one transaction per store (row-level security needs app.store_id per store)
+                    .q(
                         "select id, status, end_action from rollout where ((status = 'scheduled' and starts_at <= $1) or (status = 'active' and kind = 'event' and ends_at <= $1))",
                         &[&at],
                     )
@@ -432,7 +437,8 @@ pub async fn run(ctx: &Ctx) -> anyhow::Result<Json> {
                         let reason = reason.0.clone();
                         with_store(&ctx.pool, &store, move |tx| {
                             async move {
-                                tx.execute("update rollout set status = 'draft', error = $2 where id = $1", &[&id, &reason]).await?;
+                                // rust-api-ok: each rollout runs in its own store transaction so one failing does not undo the others, as TS
+                                tx.exec("update rollout set status = 'draft', error = $2 where id = $1", &[&id, &reason]).await?;
                                 Ok(())
                             }
                             .boxed()

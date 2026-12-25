@@ -8,6 +8,8 @@
 //! stored entry must pass the zod schema (store part + program rules), else every default applies
 //! (`valid_settings` below copies each rule of that schema).
 
+use std::collections::HashMap;
+use crate::db::Cached;
 use super::apps::installed_apps;
 use super::prune::js_now;
 use super::Ctx;
@@ -262,13 +264,13 @@ fn earns_now(o: &OrderFacts) -> bool {
 
 /// `insertOutboxEvent` (no automation cause): app-made uuidv7 id.
 pub async fn insert_outbox(tx: &Transaction<'_>, store: Uuid, kind: &str, payload: Json) -> anyhow::Result<()> {
-    tx.execute("insert into outbox_event (id, store_id, type, payload) values ($1, $2, $3, $4)", &[&Uuid::now_v7(), &store, &kind, &payload]).await?;
+    tx.exec("insert into outbox_event (id, store_id, type, payload) values ($1, $2, $3, $4)", &[&Uuid::now_v7(), &store, &kind, &payload]).await?;
     Ok(())
 }
 
 /// `swappedNotReturned`: every received/resolved return of the order was a size swap kept as one.
 async fn swapped_not_returned(tx: &Transaction<'_>, order: Uuid) -> anyhow::Result<bool> {
-    let rows = tx.query("select kind, resolution from return_request where order_id = $1 and status = any($2)", &[&order, &vec!["received", "resolved"]]).await?;
+    let rows = tx.q("select kind, resolution from return_request where order_id = $1 and status = any($2)", &[&order, &vec!["received", "resolved"]]).await?;
     Ok(!rows.is_empty()
         && rows.iter().all(|r| {
             let kind: String = r.get(0);
@@ -279,7 +281,7 @@ async fn swapped_not_returned(tx: &Transaction<'_>, order: Uuid) -> anyhow::Resu
 
 /// `reverseCommission`: true when a row was reversed.
 async fn reverse_commission(tx: &Transaction<'_>, store: Uuid, order: Uuid, reason: &str) -> anyhow::Result<bool> {
-    let Some(cur) = tx.query_opt("select id, status, payout_id, clawback_paise, commission_paise from affiliate_commission where order_id = $1 for update", &[&order]).await? else {
+    let Some(cur) = tx.q_opt("select id, status, payout_id, clawback_paise, commission_paise from affiliate_commission where order_id = $1 for update", &[&order]).await? else {
         return Ok(false);
     };
     let status: String = cur.get(1);
@@ -295,7 +297,7 @@ async fn reverse_commission(tx: &Transaction<'_>, store: Uuid, order: Uuid, reas
     let commission: i32 = cur.get(4);
     let now = js_now();
     let row = tx
-        .query_opt(
+        .q_opt(
             "update affiliate_commission set status = 'reversed', reversed_at = $1, reversed_reason = $2, updated_at = $1, \
              clawback_paise = case when $3 then $4 else clawback_paise end where id = $5 returning affiliate_id, id",
             &[&now, &reason, &in_payout, &(clawback + commission), &id],
@@ -310,7 +312,7 @@ async fn reverse_commission(tx: &Transaction<'_>, store: Uuid, order: Uuid, reas
 /// `approveDueCommissions`: (approved, reversed).
 pub async fn approve_due(tx: &Transaction<'_>, store: Uuid, tds: &Tds, now: DateTime<Utc>) -> anyhow::Result<(u64, u64)> {
     let due = tx
-        .query(
+        .q(
             "select id, affiliate_id, order_id, commission_paise, status, eligible_at, flag from affiliate_commission \
              where status = 'pending' and flag is null and eligible_at <= $1 order by eligible_at asc limit 500",
             &[&now],
@@ -318,14 +320,22 @@ pub async fn approve_due(tx: &Transaction<'_>, store: Uuid, tds: &Tds, now: Date
         .await?;
     let (mut approved, mut reversed) = (0, 0);
     let fy_start = financial_year_start(now);
+    // Every due commission's order in one read (commission writes never touch the order).
+    let order_ids: Vec<Uuid> = due.iter().map(|c| c.get(2)).collect();
+    let mut orders: HashMap<Uuid, OrderFacts> = HashMap::new();
+    if !order_ids.is_empty() {
+        for r in tx
+            .q("select id, status, fulfillment_status, payment_status, payment_method, checkout_paid_at is not null from \"order\" where id = any($1)", &[&order_ids])
+            .await?
+        {
+            orders.insert(r.get(0), OrderFacts { status: r.get(1), fulfillment: r.get(2), payment_status: r.get(3), payment_method: r.get(4), checkout_paid: r.get(5) });
+        }
+    }
     for c in due {
         let (id, aff, order): (Uuid, Uuid, Uuid) = (c.get(0), c.get(1), c.get(2));
         let commission: i32 = c.get(3);
         // isDue: the query already holds it (pending, eligible, no flag).
-        let o = tx
-            .query_opt("select status, fulfillment_status, payment_status, payment_method, checkout_paid_at is not null from \"order\" where id = $1", &[&order])
-            .await?
-            .map(|r| OrderFacts { status: r.get(0), fulfillment: r.get(1), payment_status: r.get(2), payment_method: r.get(3), checkout_paid: r.get(4) });
+        let o = orders.get(&order);
         let reason = match &o {
             Some(o) => late_reversal(o),
             None => Some("cancelled"),
@@ -342,9 +352,10 @@ pub async fn approve_due(tx: &Transaction<'_>, store: Uuid, tds: &Tds, now: Date
                 continue;
             }
         }
-        let has_pan = tx.query_opt("select has_pan from affiliate where id = $1", &[&aff]).await?.map(|r| r.get::<_, bool>(0)).unwrap_or(false);
+        // rust-api-ok: the year's TDS total grows with each approval, so commissions are read and approved one by one, as TS
+        let has_pan = tx.q_opt("select has_pan from affiliate where id = $1", &[&aff]).await?.map(|r| r.get::<_, bool>(0)).unwrap_or(false);
         let year = tx
-            .query_one(
+            .q_one(
                 "select coalesce(sum(commission_paise), 0)::int, coalesce(sum(tds_paise), 0)::int from affiliate_commission \
                  where affiliate_id = $1 and status = any($2) and approved_at >= $3",
                 &[&aff, &vec!["approved", "paid"], &fy_start],
@@ -353,7 +364,7 @@ pub async fn approve_due(tx: &Transaction<'_>, store: Uuid, tds: &Tds, now: Date
         let (credited, year_tds): (i32, i32) = (year.get(0), year.get(1));
         let tds_paise = tds_for_credit(tds, credited as i64, year_tds as i64, commission as i64, has_pan) as i32;
         let row = tx
-            .query_opt(
+            .q_opt(
                 "update affiliate_commission set status = 'approved', approved_at = $1, tds_paise = $2, updated_at = $1 \
                  where id = $3 and status = 'pending' returning id",
                 &[&now, &tds_paise, &id],
@@ -379,7 +390,8 @@ pub async fn run(ctx: &Ctx) -> anyhow::Result<Json> {
             let sid: Uuid = store.parse()?;
             with_store(&ctx.pool, store, move |tx| {
                 async move {
-                    let apps: Option<Json> = tx.query_opt("select apps from store where id = $1", &[&sid]).await?.and_then(|r| r.get(0));
+                    // rust-api-ok: one transaction per store (row-level security needs app.store_id per store)
+                    let apps: Option<Json> = tx.q_opt("select apps from store where id = $1", &[&sid]).await?.and_then(|r| r.get(0));
                     let tds = tds_settings(apps.as_ref());
                     approve_due(tx, sid, &tds, js_now()).await
                 }

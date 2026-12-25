@@ -21,6 +21,7 @@
 //! run in the TS render step (`emailExtras`, the same `appEmailExtras` the TS worker calls); the
 //! files go out as SES attachments.
 
+use crate::db::Cached;
 use crate::deliver::{message_on, send_one, store_channels, DeliveryResult, Deps, SendCache};
 use crate::jobs::affiliates::js_trim;
 use crate::jobs::apps::parse_installed;
@@ -190,7 +191,7 @@ fn cod_confirm_url(order: Uuid, secret: &str, base: &str, now_ms: i64) -> String
 pub async fn storefront_origin(tx: &Transaction<'_>, store: Uuid, fallback: &str) -> anyhow::Result<String> {
     let base = reqwest::Url::parse(fallback)?;
     let host: Option<String> = tx
-        .query_opt("select hostname from store_domain where store_id = $1 and is_primary = true and status = 'active' limit 1", &[&store])
+        .q_opt("select hostname from store_domain where store_id = $1 and is_primary = true and status = 'active' limit 1", &[&store])
         .await?
         .map(|r| r.get(0));
     let local = base.host_str().is_some_and(|h| h == "localhost" || h.ends_with(".localhost"));
@@ -262,7 +263,7 @@ struct Parcel {
 /// `orderParcelsView(tx, orderId)`: parcels in order, an emptied cancelled one left out.
 async fn parcels_view(tx: &Transaction<'_>, order: Uuid) -> anyhow::Result<Vec<Parcel>> {
     let parcels = tx
-        .query(
+        .q(
             "select fo.id, fo.status, fo.delivery_estimate, l.name, l.city, l.state_code from fulfillment_order fo \
              join location l on l.id = fo.location_id left join gst_registration g on g.id = fo.gst_registration_id \
              where fo.order_id = $1 order by fo.position asc",
@@ -273,7 +274,7 @@ async fn parcels_view(tx: &Transaction<'_>, order: Uuid) -> anyhow::Result<Vec<P
         return Ok(vec![]);
     }
     let lines = tx
-        .query(
+        .q(
             "select fol.fulfillment_order_id, ol.title, ol.variant_title, fol.quantity from fulfillment_order_line fol \
              join order_line ol on ol.id = fol.order_line_id where ol.order_id = $1 order by ol.id asc",
             &[&order],
@@ -392,7 +393,7 @@ fn payment_instructions(session: Option<&Json>) -> anyhow::Result<Option<Vec<Str
 /// `buildTemplateData(ctx, orderId, storefrontUrl, settingsSecret)`. None when the order is not visible.
 pub async fn build_template_data(tx: &Transaction<'_>, deps: &Deps<'_>, store: Uuid, order: Uuid, storefront: Option<&str>, secret: Option<&str>, now_ms: i64) -> anyhow::Result<Option<Built>> {
     let Some(o) = tx
-        .query_opt(
+        .q_opt(
             "select number, status, draft_number, customer_id, total_paise, subtotal_paise, discount_paise, discount_code, discount_label, \
              shipping_paise, shipping_rate_name, tax_breakdown, payment_method, checkout_paid_at, placed_at, shipping_address_id, \
              email, phone, deposit_paise, balance_due_paise, balance_paid_at, balance_requested_at from \"order\" where id = $1",
@@ -411,7 +412,7 @@ pub async fn build_template_data(tx: &Transaction<'_>, deps: &Deps<'_>, store: U
     let paid_at: Option<DateTime<Utc>> = o.get(13);
     let (deposit, balance_due, balance_paid): (Option<i32>, Option<i32>, Option<DateTime<Utc>>) = (o.get(18), o.get(19), o.get(20));
     let balance_requested: Option<DateTime<Utc>> = o.get(21);
-    let srow = tx.query_opt("select name, returns, preorder from store where id = $1", &[&store]).await?;
+    let srow = tx.q_opt("select name, returns, preorder from store where id = $1", &[&store]).await?;
     let balance = balance_data(
         &status,
         total,
@@ -428,7 +429,7 @@ pub async fn build_template_data(tx: &Transaction<'_>, deps: &Deps<'_>, store: U
         _ => None,
     };
     let lines = tx
-        .query(
+        .q(
             "select ol.title, ol.variant_title, ol.quantity, ol.unit_price_paise, ol.preorder_note, v.product_id, m.url from order_line ol \
              left join variant v on v.id = ol.variant_id \
              left join media m on m.id = v.media_id and (m.content_type is null or m.content_type like 'image/%') \
@@ -447,7 +448,7 @@ pub async fn build_template_data(tx: &Transaction<'_>, deps: &Deps<'_>, store: U
     let mut covers: Vec<(Uuid, String)> = Vec::new();
     if !product_ids.is_empty() {
         for r in tx
-            .query(
+            .q(
                 "select pm.product_id, m.url from product_media pm join media m on m.id = pm.media_id \
                  where pm.product_id = any($1) and (m.content_type is null or m.content_type like 'image/%') order by pm.position asc",
                 &[&product_ids],
@@ -461,12 +462,13 @@ pub async fn build_template_data(tx: &Transaction<'_>, deps: &Deps<'_>, store: U
         }
     }
     let customer_name: Option<String> = match customer {
-        Some(c) => tx.query_opt("select name from customer where id = $1", &[&c]).await?.and_then(|r| r.get(0)),
+        Some(c) => tx.q_opt("select name from customer where id = $1", &[&c]).await?.and_then(|r| r.get(0)),
         None => None,
     };
     let carries = "(s.order_id = $1 or exists (select 1 from shipment_shared_order sso where sso.shipment_id = s.id and sso.order_id = $1))";
     let ship = tx
-        .query_opt(&format!("select s.waybill, s.tracking_url, s.ndr_reason from shipment s where {carries} and s.status <> 'cancelled' order by s.created_at desc limit 1"), &[&order])
+        // rust-api-ok: only fixed SQL fragments (consts / a fixed column name) go into the text, never values
+        .q_opt(&format!("select s.waybill, s.tracking_url, s.ndr_reason from shipment s where {carries} and s.status <> 'cancelled' order by s.created_at desc limit 1"), &[&order])
         .await?;
     let views = parcels_view(tx, order).await?;
     let parcels = email_parcels(&views);
@@ -538,7 +540,7 @@ pub async fn build_template_data(tx: &Transaction<'_>, deps: &Deps<'_>, store: U
     // orderRouteData
     let addr_id: Option<Uuid> = o.get(15);
     let addr = match addr_id {
-        Some(a) => tx.query_opt("select name, line1, line2, city, pincode from address where id = $1", &[&a]).await?,
+        Some(a) => tx.q_opt("select name, line1, line2, city, pincode from address where id = $1", &[&a]).await?,
         None => None,
     };
     let payment_state = if method == "cod" && paid_at.is_none() {
@@ -586,13 +588,14 @@ pub async fn build_template_data(tx: &Transaction<'_>, deps: &Deps<'_>, store: U
     }
     // orderEventData
     let delivered = tx
-        .query_opt(&format!("select s.delivered_at from shipment s where {carries} and s.delivered_at is not null order by s.delivered_at desc limit 1"), &[&order])
+        // rust-api-ok: only fixed SQL fragments (consts / a fixed column name) go into the text, never values
+        .q_opt(&format!("select s.delivered_at from shipment s where {carries} and s.delivered_at is not null order by s.delivered_at desc limit 1"), &[&order])
         .await?;
     if let Some(at) = delivered.and_then(|r| r.get::<_, Option<DateTime<Utc>>>(0)) {
         d.insert("deliveredLabel".into(), json!(delivered_label(at)));
     }
     if let Some(p) = tx
-        .query_opt("select provider_ref, provider_payment_id from payment where order_id = $1 and status = 'captured' order by created_at desc limit 1", &[&order])
+        .q_opt("select provider_ref, provider_payment_id from payment where order_id = $1 and status = 'captured' order by created_at desc limit 1", &[&order])
         .await?
     {
         let (r, pid): (Option<String>, Option<String>) = (p.get(0), p.get(1));
@@ -601,7 +604,7 @@ pub async fn build_template_data(tx: &Transaction<'_>, deps: &Deps<'_>, store: U
     d.insert("paymentMethodLabel".into(), json!(PAYMENT_LABELS.iter().find(|(k, _)| *k == method).map(|(_, v)| v.to_string()).unwrap_or_else(|| method.clone())));
     if method == "manual" && paid_at.is_none() {
         let session: Option<Json> = tx
-            .query_opt("select checkout_session from payment where order_id = $1 and provider = 'manual' order by attempt desc limit 1", &[&order])
+            .q_opt("select checkout_session from payment where order_id = $1 and provider = 'manual' order by attempt desc limit 1", &[&order])
             .await?
             .and_then(|r| r.get(0));
         if let Some(lines) = payment_instructions(session.as_ref())? {
@@ -690,7 +693,7 @@ fn balance_data(
 
 /// `spendableStoreCredit(ctx, customerId, now)`.
 async fn spendable_store_credit(tx: &Transaction<'_>, customer: Uuid, now: DateTime<Utc>) -> anyhow::Result<i64> {
-    let Some(acc) = tx.query_opt("select balance_paise from store_credit_account where customer_id = $1", &[&customer]).await? else { return Ok(0) };
+    let Some(acc) = tx.q_opt("select balance_paise from store_credit_account where customer_id = $1", &[&customer]).await? else { return Ok(0) };
     let balance = acc.get::<_, i32>(0) as i64;
     let lots = open_store_credit_lots(tx, customer).await?;
     let due: i64 = due_lots(&lots, now).iter().map(|l| l.remaining).sum();
@@ -702,7 +705,7 @@ async fn store_credit_data(tx: &Transaction<'_>, template: &str, order: Uuid, no
     if template != "order_placed" {
         return Ok(None);
     }
-    let rows = tx.query("select customer_id, amount_paise from store_credit_entry where order_id = $1 and kind = 'payment'", &[&order]).await?;
+    let rows = tx.q("select customer_id, amount_paise from store_credit_entry where order_id = $1 and kind = 'payment'", &[&order]).await?;
     let used: i64 = -rows.iter().map(|r| r.get::<_, i32>(1) as i64).sum::<i64>();
     let Some(customer) = rows.first().map(|r| r.get::<_, Uuid>(0)) else { return Ok(None) };
     if used <= 0 {
@@ -744,7 +747,7 @@ fn return_reason_label(reason: &str) -> String {
 /// Fields TS leaves `undefined` are absent (`taxBreakdown` is removed from the order's data).
 async fn return_template_data(tx: &Transaction<'_>, id: Uuid) -> anyhow::Result<Option<Map<String, Json>>> {
     let Some(r) = tx
-        .query_opt(
+        .q_opt(
             "select order_id, number, kind, reason, decision_note, pickup_method, pickup_waybill, refund_amount_paise, resolution from return_request where id = $1",
             &[&id],
         )
@@ -754,7 +757,7 @@ async fn return_template_data(tx: &Transaction<'_>, id: Uuid) -> anyhow::Result<
     };
     let order: Uuid = r.get(0);
     let lines = tx
-        .query(
+        .q(
             "select l.title, l.variant_title, l.unit_price_paise, rl.quantity from return_request_line rl inner join order_line l on l.id = rl.order_line_id where rl.return_request_id = $1",
             &[&id],
         )
@@ -768,7 +771,7 @@ async fn return_template_data(tx: &Transaction<'_>, id: Uuid) -> anyhow::Result<
         let parts: Vec<String> = [title, variant.filter(|v| v != "Default")].into_iter().flatten().filter(|s| !s.is_empty()).collect();
         out_lines.push(json!({ "title": parts.join(" / "), "quantity": qty, "priceLabel": format_inr(line_total) }));
     }
-    let from: Option<i32> = tx.query_opt("select number from \"order\" where id = $1", &[&order]).await?.map(|r| r.get(0));
+    let from: Option<i32> = tx.q_opt("select number from \"order\" where id = $1", &[&order]).await?.map(|r| r.get(0));
     let mut info = Map::new();
     info.insert("kind".into(), json!(r.get::<_, String>(2)));
     info.insert("label".into(), json!(format!("R-{}", r.get::<_, i32>(1))));
@@ -811,7 +814,7 @@ async fn return_template_data(tx: &Transaction<'_>, id: Uuid) -> anyhow::Result<
 /// `claimPageUrl(ctx, claimId, origin)`.
 async fn claim_page_url(tx: &Transaction<'_>, store: Uuid, claim: Uuid, origin: &str) -> anyhow::Result<Option<String>> {
     let row = tx
-        .query_opt(
+        .q_opt(
             "select r.number, o.number from return_request r inner join \"order\" o on o.id = r.order_id where r.store_id = $1 and r.id = $2",
             &[&store, &claim],
         )
@@ -821,9 +824,9 @@ async fn claim_page_url(tx: &Transaction<'_>, store: Uuid, claim: Uuid, origin: 
 
 /// `refundTemplateData(ctx, refundId)`: `{ refund: { amountLabel, methodLabel, etaLabel? } }`.
 async fn refund_template_data(tx: &Transaction<'_>, id: Uuid) -> anyhow::Result<Option<Json>> {
-    let Some(r) = tx.query_opt("select payment_id, amount_paise, method, gift_card_id from refund where id = $1", &[&id]).await? else { return Ok(None) };
+    let Some(r) = tx.q_opt("select payment_id, amount_paise, method, gift_card_id from refund where id = $1", &[&id]).await? else { return Ok(None) };
     let payment: Uuid = r.get(0);
-    let provider: String = tx.query_opt("select provider from payment where id = $1", &[&payment]).await?.map(|p| p.get(0)).unwrap_or_default();
+    let provider: String = tx.q_opt("select provider from payment where id = $1", &[&payment]).await?.map(|p| p.get(0)).unwrap_or_default();
     let to_balance = r.get::<_, Option<String>>(2).as_deref() == Some("store_credit") && r.get::<_, Option<Uuid>>(3).is_none();
     let method = if to_balance {
         "your store credit balance".to_string()
@@ -847,18 +850,18 @@ async fn refund_template_data(tx: &Transaction<'_>, id: Uuid) -> anyhow::Result<
 /// is gone or cancelled, or the shopper never got the shipped message.
 async fn tracking_update_data(tx: &Transaction<'_>, order: Uuid, shipment: Option<Uuid>) -> anyhow::Result<Option<Map<String, Json>>> {
     let Some(sid) = shipment else { return Ok(None) };
-    let Some(row) = tx.query_opt("select waybill, tracking_url, carrier, provider, status from shipment where id = $1 and order_id = $2", &[&sid, &order]).await? else {
+    let Some(row) = tx.q_opt("select waybill, tracking_url, carrier, provider, status from shipment where id = $1 and order_id = $2", &[&sid, &order]).await? else {
         return Ok(None);
     };
     if row.get::<_, String>(4) == "cancelled" {
         return Ok(None);
     }
-    let told = tx.query_opt("select id from notification where order_id = $1 and template = 'order_shipped' and status = 'sent' limit 1", &[&order]).await?;
+    let told = tx.q_opt("select id from notification where order_id = $1 and template = 'order_shipped' and status = 'sent' limit 1", &[&order]).await?;
     if told.is_none() {
         return Ok(None);
     }
     let previous: Option<String> = tx
-        .query_opt("select waybill from shipment where order_id = $1 and id <> $2 order by created_at desc limit 1", &[&order, &sid])
+        .q_opt("select waybill from shipment where order_id = $1 and id <> $2 order by created_at desc limit 1", &[&order, &sid])
         .await?
         .map(|r| r.get::<_, String>(0))
         .filter(|w| !w.is_empty());
@@ -909,7 +912,7 @@ pub struct NotifyInput {
 /// `deliverNotification(ctx, { orderId, template }, opts)` for the ported templates.
 pub async fn deliver_notification(tx: &Transaction<'_>, deps: &Deps<'_>, store: Uuid, input: &NotifyInput) -> anyhow::Result<Vec<DeliveryResult>> {
     let template = input.template.as_str();
-    let srow = tx.query_opt("select notifications, apps, name, contact_email from store where id = $1", &[&store]).await?;
+    let srow = tx.q_opt("select notifications, apps, name, contact_email from store where id = $1", &[&store]).await?;
     let notifications: Option<Json> = srow.as_ref().and_then(|r| r.get(0));
     let apps: Option<Json> = srow.as_ref().and_then(|r| r.get(1));
     let store_name: String = srow.as_ref().map(|r| r.get(2)).unwrap_or_default();
@@ -928,7 +931,7 @@ pub async fn deliver_notification(tx: &Transaction<'_>, deps: &Deps<'_>, store: 
         return Ok(vec![]);
     }
     let o = tx
-        .query_one("select status, checkout_paid_at, payment_method, cart_id, imported_from, draft_source, draft_expired_at from \"order\" where id = $1", &[&input.order])
+        .q_one("select status, checkout_paid_at, payment_method, cart_id, imported_from, draft_source, draft_expired_at from \"order\" where id = $1", &[&input.order])
         .await?;
     let (status, paid_at, method): (String, Option<DateTime<Utc>>, Option<String>) = (o.get(0), o.get(1), o.get(2));
     let (cart, imported, draft_source, draft_expired): (Option<Uuid>, Option<String>, Option<String>, Option<DateTime<Utc>>) = (o.get(3), o.get(4), o.get(5), o.get(6));
@@ -949,7 +952,7 @@ pub async fn deliver_notification(tx: &Transaction<'_>, deps: &Deps<'_>, store: 
     let mut action_url: Option<String> = None;
     let secret_str = secret.as_deref().unwrap_or("");
     let (balance_due, balance_paid_at): (Option<i32>, Option<DateTime<Utc>>) = {
-        let r = tx.query_one("select balance_due_paise, balance_paid_at from \"order\" where id = $1", &[&input.order]).await?;
+        let r = tx.q_one("select balance_due_paise, balance_paid_at from \"order\" where id = $1", &[&input.order]).await?;
         (r.get(0), r.get(1))
     };
     let open_checkout_draft = status == "draft" && draft_source.as_deref() == Some("checkout") && draft_expired.is_none();
@@ -972,7 +975,7 @@ pub async fn deliver_notification(tx: &Transaction<'_>, deps: &Deps<'_>, store: 
             if !open_checkout_draft {
                 return Ok(vec![]);
             }
-            let number: i32 = tx.query_one("select number from \"order\" where id = $1", &[&input.order]).await?.get(0);
+            let number: i32 = tx.q_one("select number from \"order\" where id = $1", &[&input.order]).await?.get(0);
             if let Some(base) = &storefront {
                 action_url = Some(thank_you_url(input.order, number, secret_str, base, now_ms));
             }
@@ -1013,9 +1016,9 @@ pub async fn deliver_notification(tx: &Transaction<'_>, deps: &Deps<'_>, store: 
     // `merchantNotice`: the merchant's own email, while the order still waits unpaid.
     let mut merchant: Option<(String, String)> = None;
     if template == "unpaid_cancel_notice" {
-        let s = tx.query_one("select contact_email, payments from store where id = $1", &[&store]).await?;
+        let s = tx.q_one("select contact_email, payments from store where id = $1", &[&store]).await?;
         let (email, payments): (Option<String>, Option<Json>) = (s.get(0), s.get(1));
-        let o = tx.query_one("select placed_at, unpaid_cancel_notice_at from \"order\" where id = $1", &[&input.order]).await?;
+        let o = tx.q_one("select placed_at, unpaid_cancel_notice_at from \"order\" where id = $1", &[&input.order]).await?;
         let (placed, notice): (DateTime<Utc>, Option<DateTime<Utc>>) = (o.get(0), o.get(1));
         let Some(email) = email.filter(|e| !e.is_empty()) else { return Ok(vec![]) };
         if status != "open" || paid_at.is_some() {
@@ -1033,7 +1036,7 @@ pub async fn deliver_notification(tx: &Transaction<'_>, deps: &Deps<'_>, store: 
     // `codConfirmDelivery`: the confirm link by WhatsApp when the store has it and the order a
     // phone, email otherwise; nothing once the order no longer waits for an answer.
     if template == "cod_confirm" {
-        let o = tx.query_opt("select status, cod_verification from \"order\" where id = $1", &[&input.order]).await?;
+        let o = tx.q_opt("select status, cod_verification from \"order\" where id = $1", &[&input.order]).await?;
         let waiting = o.as_ref().is_some_and(|o| o.get::<_, String>(0) == "open" && o.get::<_, Option<String>>(1).as_deref() == Some("pending"));
         if !waiting {
             return Ok(vec![]);
@@ -1051,7 +1054,7 @@ pub async fn deliver_notification(tx: &Transaction<'_>, deps: &Deps<'_>, store: 
     } else {
         (vec![], vec![])
     };
-    let already = tx.query("select channel, status from notification where order_id = $1 and template = $2", &[&input.order, &template]).await?;
+    let already = tx.q("select channel, status from notification where order_id = $1 and template = $2", &[&input.order, &template]).await?;
     let mut data = built.data;
     if let Some(u) = action_url {
         data.insert("actionUrl".into(), json!(u));
@@ -1094,6 +1097,7 @@ pub async fn deliver_notification(tx: &Transaction<'_>, deps: &Deps<'_>, store: 
     let mut cache = SendCache::default();
     cache.attachments = attachments;
     let mut results = Vec::new();
+    let mut notes = crate::deliver::Notes::default();
     for channel in &channels {
         let requires = if channel.is_email() { "email" } else { "phone" };
         if input.requires.as_deref().is_some_and(|r| r != requires) {
@@ -1113,16 +1117,12 @@ pub async fn deliver_notification(tx: &Transaction<'_>, deps: &Deps<'_>, store: 
             continue;
         }
         let r = send_one(tx, deps, &mut cache, &sid, channel, template, &data, to).await?;
-        let (st, provider_ref, error) = r.row();
+        let (st, _, error) = r.row();
         let id = channel.id();
-        tx.execute(
-            "insert into notification (id, store_id, order_id, channel, template, \"to\", status, provider_ref, error) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) \
-             on conflict (order_id, channel, template) do update set status = excluded.status, provider_ref = excluded.provider_ref, error = excluded.error",
-            &[&Uuid::now_v7(), &store, &input.order, &id, &template, &to, &st, &provider_ref, &error],
-        )
-        .await?;
+        notes.push(Some(input.order), id, template, to, r.row());
         results.push(DeliveryResult { channel: id.to_string(), to: to.to_string(), ok: matches!(r, crate::ses::SendResult::Sent(_)), error: error.map(String::from), skipped: st == "skipped" });
     }
+    notes.write(tx, store, true).await?;
     Ok(results)
 }
 

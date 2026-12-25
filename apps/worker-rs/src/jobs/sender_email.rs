@@ -10,11 +10,12 @@
 //! provider (`SENDER_EMAIL_PROVIDER=dev`), which makes the sweep fail so it stays on TS. Error
 //! texts in the log are worded by Rust, not by the SDK; the counts and rows are the same.
 
+use crate::db::Cached;
 use super::Ctx;
 use chrono::{DateTime, DurationRound, Utc};
 use serde_json::{json, Value as Json};
 use std::time::Duration;
-use tokio_postgres::Transaction;
+use deadpool_postgres::Transaction;
 
 /// `MAIL_FROM_SUBDOMAIN` (packages/core/src/sender-email/client.ts).
 const MAIL_FROM_SUBDOMAIN: &str = "bounce";
@@ -215,7 +216,7 @@ impl Identities {
 /// `checkSenderEmail` without `restartFailed` (the poll never restarts a failed domain). Returns
 /// the row's new status, or None when the store has no sender row.
 async fn check(tx: &Transaction<'_>, http: &reqwest::Client, ids: &Identities, store: &str) -> anyhow::Result<Option<String>> {
-    let Some(row) = tx.query_opt("select id, domain, verified_at from sender_email limit 1", &[]).await? else { return Ok(None) };
+    let Some(row) = tx.q_opt("select id, domain, verified_at from sender_email limit 1", &[]).await? else { return Ok(None) };
     let id: uuid::Uuid = row.get(0);
     let domain: String = row.get(1);
     // Times go through a JS Date in TS: milliseconds, the rest cut off.
@@ -243,7 +244,7 @@ async fn check(tx: &Transaction<'_>, http: &reqwest::Client, ids: &Identities, s
     };
     let tokens = json!(state.dkim_tokens);
     let out = tx
-        .query_opt(
+        .q_opt(
             "update sender_email set status = $2, error = $3, dkim_tokens = $4, dkim_hosted_zone = $5, mail_from_domain = $6, mail_from_status = $7, last_checked_at = $8, verified_at = $9, updated_at = $8 where id = $1 returning status",
             &[&id, &state.status, &error, &tokens, &state.dkim_hosted_zone, &mf_domain, &mf_status, &now, &verified_at],
         )
@@ -260,7 +261,8 @@ pub async fn run(ctx: &Ctx) -> anyhow::Result<Json> {
         let r: anyhow::Result<Option<String>> = async {
             let mut client = ctx.pool.get().await?;
             let tx = client.transaction().await?;
-            tx.execute("select set_config('app.store_id', $1, true)", &[&store]).await?;
+            // rust-api-ok: one transaction per store (row-level security needs app.store_id per store)
+            tx.exec("select set_config('app.store_id', $1, true)", &[&store]).await?;
             let out = check(&tx, &ctx.http, &ids, &store).await?;
             tx.commit().await?;
             Ok(out)

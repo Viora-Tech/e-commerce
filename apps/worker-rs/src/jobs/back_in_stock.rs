@@ -9,6 +9,7 @@
 //! `worker-rs restock <store> <variant>` runs one job (parity harness). The queue consumer itself
 //! is not moved: like the notifications queue it needs per-store fairness (see docs/plan.md).
 //! Channels and sending are src/deliver.rs (stores with the development log channels are refused).
+use crate::db::Cached;
 use super::cart_suggestions::text::{is_js_ws, js_trim, u16len};
 use super::prune::js_now;
 use super::Ctx;
@@ -163,11 +164,11 @@ pub async fn restock(ctx: &Ctx, store: &str, variant: Uuid) -> anyhow::Result<Js
     let storefront = std::env::var("STOREFRONT_URL").ok().filter(|s| !s.is_empty());
     let (settings, channels, origin, suppressions) = with_store(&ctx.pool, store, move |tx| {
         async move {
-            let row = tx.query_opt("select name, notifications, contact_email from store where id = $1", &[&sid]).await?;
+            let row = tx.q_opt("select name, notifications, contact_email from store where id = $1", &[&sid]).await?;
             let name: String = row.as_ref().map(|r| r.get(0)).unwrap_or_default();
             let notifications: Option<Json> = row.as_ref().and_then(|r| r.get(1));
             let contact: Option<String> = row.as_ref().and_then(|r| r.get(2));
-            let raw: Option<Json> = tx.query_opt("select settings from back_in_stock_settings where store_id = $1", &[&sid]).await?.map(|r| r.get(0));
+            let raw: Option<Json> = tx.q_opt("select settings from back_in_stock_settings where store_id = $1", &[&sid]).await?.map(|r| r.get(0));
             let settings = parse_settings(raw.as_ref());
             let channels = deliver::store_channels(tx, sid, &name, notifications.as_ref(), contact).await?;
             let suppressions = SendCache::with_suppressions(tx).await?;
@@ -191,9 +192,9 @@ pub async fn restock(ctx: &Ctx, store: &str, variant: Uuid) -> anyhow::Result<Js
     let (product_title, handle, variant_title, store_name) = with_store(&ctx.pool, store, move |tx| {
         async move {
             let row = tx
-                .query_opt("select p.title, p.handle, v.title from variant v inner join product p on p.id = v.product_id where v.id = $1", &[&variant])
+                .q_opt("select p.title, p.handle, v.title from variant v inner join product p on p.id = v.product_id where v.id = $1", &[&variant])
                 .await?;
-            let name: Option<String> = tx.query_opt("select name from store where id = $1", &[&sid]).await?.map(|r| r.get(0));
+            let name: Option<String> = tx.q_opt("select name from store where id = $1", &[&sid]).await?.map(|r| r.get(0));
             Ok((
                 row.as_ref().map(|r| r.get::<_, String>(0)).unwrap_or_default(),
                 row.as_ref().map(|r| r.get::<_, String>(1)).unwrap_or_default(),
@@ -210,7 +211,7 @@ pub async fn restock(ctx: &Ctx, store: &str, variant: Uuid) -> anyhow::Result<Js
     let signups: Vec<Signup> = with_store(&ctx.pool, store, move |tx| {
         async move {
             Ok(tx
-                .query(
+                .q(
                     "select id, email, phone, unsubscribe_token from back_in_stock_signup \
                      where store_id = $1 and variant_id = $2 and status = 'confirmed' order by created_at",
                     &[&sid, &variant],
@@ -233,7 +234,8 @@ pub async fn restock(ctx: &Ctx, store: &str, variant: Uuid) -> anyhow::Result<Js
         let available: i64 = with_store(&ctx.pool, store, move |tx| {
             async move {
                 Ok(tx
-                    .query("select on_hand, reserved from inventory_level where variant_id = $1", &[&variant])
+                    // rust-api-ok: stock is re-checked live before each batch so sending stops when it runs out, as TS
+                    .q("select on_hand, reserved from inventory_level where variant_id = $1", &[&variant])
                     .await?
                     .iter()
                     .map(|r| r.get::<_, i32>(0) as i64 - r.get::<_, i32>(1) as i64)
@@ -265,7 +267,8 @@ pub async fn restock(ctx: &Ctx, store: &str, variant: Uuid) -> anyhow::Result<Js
                     move |tx| {
                         async move {
                             let used: i64 = tx
-                                .query_opt("select sent from back_in_stock_usage where store_id = $1 and period = $2 and channel = $3", &[&sid, &p, &channel])
+                                // rust-api-ok: the free quota grows with each send, so it is re-read before each message, as TS
+                                .q_opt("select sent from back_in_stock_usage where store_id = $1 and period = $2 and channel = $3", &[&sid, &p, &channel])
                                 .await?
                                 .map(|r| r.get::<_, i32>(0) as i64)
                                 .unwrap_or(0);
@@ -303,13 +306,13 @@ pub async fn restock(ctx: &Ctx, store: &str, variant: Uuid) -> anyhow::Result<Js
                 async move {
                     let now = js_now();
                     let p = period(now);
-                    tx.execute(
+                    tx.exec(
                         "insert into back_in_stock_usage (id, store_id, period, channel, sent, updated_at) values ($1, $2, $3, $4, 1, $5) \
                          on conflict (store_id, period, channel) do update set sent = back_in_stock_usage.sent + 1, updated_at = $5",
                         &[&Uuid::now_v7(), &sid, &p, &channel, &now],
                     )
                     .await?;
-                    tx.execute("update back_in_stock_signup set status = 'notified', notified_at = $2, updated_at = $2 where id = $1", &[&id, &now])
+                    tx.exec("update back_in_stock_signup set status = 'notified', notified_at = $2, updated_at = $2 where id = $1", &[&id, &now])
                         .await?;
                     Ok(())
                 }

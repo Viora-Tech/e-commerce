@@ -5,6 +5,7 @@
 //! tools/sql-log.ts); the periods are report-periods.ts. The report's words (`composeReport`) and
 //! the email itself come from the TS render step, as for every message.
 
+use crate::db::Cached;
 use super::member_alerts::{alert_members, at, day_key, day_start, deliver_to_member, ist_hour, now_ms, plain_data, start_of_day, start_of_month, wall, Member, Switches, DAY_MS, HOUR_MS};
 use super::Ctx;
 use crate::deliver::Deps;
@@ -267,6 +268,7 @@ struct Group {
 async fn order_groups(tx: &Transaction<'_>, s: Span) -> anyhow::Result<Vec<Group>> {
     let w = in_span(1, 2);
     let sql = format!(
+        // rust-api-ok: only fixed SQL fragments (consts / a fixed column name) go into the text, never values
         r#"with "firsts" as (select "customer_id", date_trunc('milliseconds', min("placed_at")) as "first_at" from "order" where ({c} and "order"."customer_id" in (select "order"."customer_id" from "order" where {w})) group by "order"."customer_id")
         select to_char("order"."placed_at" at time zone 'Asia/Kolkata', 'YYYY-MM-DD') as day, extract(hour from "order"."placed_at" at time zone 'Asia/Kolkata')::int as hour,
           ("order"."attribution"->>'channel') is not null as tracked, coalesce(date_trunc('milliseconds', "order"."placed_at") > "first_at", false) as returning,
@@ -278,7 +280,7 @@ async fn order_groups(tx: &Transaction<'_>, s: Span) -> anyhow::Result<Vec<Group
     );
     let (f, t) = (at(s.from), at(s.to));
     Ok(tx
-        .query(&sql, &[&f, &t])
+        .q(&sql, &[&f, &t])
         .await?
         .iter()
         .map(|r| Group {
@@ -316,18 +318,20 @@ impl Breakdown {
 async fn breakdown(tx: &Transaction<'_>, s: Span) -> anyhow::Result<Breakdown> {
     let (f, t) = (at(s.from), at(s.to));
     let placed = format!(
+        // rust-api-ok: only fixed SQL fragments (consts / a fixed column name) go into the text, never values
         r#"select coalesce(sum({}), 0)::bigint, coalesce(sum({}), 0)::bigint, coalesce(sum({}), 0)::bigint, coalesce(sum("tax_paise"), 0)::bigint from "order" where ({} and "order"."placed_at" >= $1 and "order"."placed_at" < $2)"#,
         new_money(r#""order"."subtotal_paise""#),
         new_money(r#""order"."discount_paise""#),
         new_money(r#""order"."shipping_paise""#),
         counted()
     );
-    let r = tx.query_one(&placed, &[&f, &t]).await?;
+    let r = tx.q_one(&placed, &[&f, &t]).await?;
     let refunds = format!(
+        // rust-api-ok: only fixed SQL fragments (consts / a fixed column name) go into the text, never values
         r#"select coalesce(sum("refund"."amount_paise"), 0)::bigint from "refund" inner join "order" on "order"."id" = "refund"."order_id" where ({} and "refund"."status" in ('processed', 'manual') and "refund"."created_at" >= $1 and "refund"."created_at" < $2)"#,
         counted()
     );
-    let returns: i64 = tx.query_one(&refunds, &[&f, &t]).await?.get(0);
+    let returns: i64 = tx.q_one(&refunds, &[&f, &t]).await?.get(0);
     Ok(Breakdown { gross: r.get(0), discounts: r.get(1), shipping: r.get(2), tax: r.get(3), returns })
 }
 
@@ -351,13 +355,13 @@ impl Totals {
 async fn period_totals(tx: &Transaction<'_>, s: Span, groups: &[Group]) -> anyhow::Result<Totals> {
     let (f, t) = (at(s.from), at(s.to));
     let (df, dt) = (day_key(s.from), day_key(s.to));
-    let live: i64 = tx.query_one(r#"select count(*) from "marketing_session" where ("marketing_session"."started_at" >= $1 and "marketing_session"."started_at" < $2)"#, &[&f, &t]).await?.get(0);
+    let live: i64 = tx.q_one(r#"select count(*) from "marketing_session" where ("marketing_session"."started_at" >= $1 and "marketing_session"."started_at" < $2)"#, &[&f, &t]).await?.get(0);
     let imported: Option<i64> = tx
-        .query_one(r#"select sum("sessions")::bigint from "imported_traffic_day" where ("imported_traffic_day"."day" >= $1::text::date and "imported_traffic_day"."day" < $2::text::date)"#, &[&df, &dt])
+        .q_one(r#"select sum("sessions")::bigint from "imported_traffic_day" where ("imported_traffic_day"."day" >= $1::text::date and "imported_traffic_day"."day" < $2::text::date)"#, &[&df, &dt])
         .await?
         .get(0);
     let days: Vec<String> = tx
-        .query(r#"select "day"::text from "imported_traffic_day" where ("imported_traffic_day"."day" >= $1::text::date and "imported_traffic_day"."day" < $2::text::date)"#, &[&df, &dt])
+        .q(r#"select "day"::text from "imported_traffic_day" where ("imported_traffic_day"."day" >= $1::text::date and "imported_traffic_day"."day" < $2::text::date)"#, &[&df, &dt])
         .await?
         .iter()
         .map(|r| r.get(0))
@@ -390,6 +394,7 @@ fn bucket_groups(p: &Period, groups: &[Group]) -> Vec<(i64, i64)> {
 async fn top_sellers(tx: &Transaction<'_>, s: Span) -> anyhow::Result<Vec<Json>> {
     let revenue = new_money(r#"("order_line"."quantity" * "order_line"."unit_price_paise")"#);
     let sql = format!(
+        // rust-api-ok: only fixed SQL fragments (consts / a fixed column name) go into the text, never values
         r#"select "order_line"."title", "order_line"."variant_title", "variant"."product_id", "media"."url", sum({NET_UNITS})::bigint, sum({revenue})::bigint
         from "order_line" inner join "order" on "order"."id" = "order_line"."order_id" left join "variant" on "variant"."id" = "order_line"."variant_id"
         left join "media" on ("media"."id" = "variant"."media_id" and ("media"."content_type" is null or "media"."content_type" like 'image/%'))
@@ -398,13 +403,13 @@ async fn top_sellers(tx: &Transaction<'_>, s: Span) -> anyhow::Result<Vec<Json>>
         w = in_span(1, 2)
     );
     let (f, t) = (at(s.from), at(s.to));
-    let rows = tx.query(&sql, &[&f, &t]).await?;
+    let rows = tx.q(&sql, &[&f, &t]).await?;
     let ids: Vec<Uuid> = rows.iter().filter_map(|r| r.get::<_, Option<Uuid>>(2)).collect();
     // `productCoverImages`: each product's first picture.
     let mut covers: Vec<(Uuid, String)> = Vec::new();
     if !ids.is_empty() {
         for r in tx
-            .query(
+            .q(
                 r#"select "product_media"."product_id", "media"."url" from "product_media" inner join "media" on "media"."id" = "product_media"."media_id" where ("product_media"."product_id" = any($1) and ("media"."content_type" is null or "media"."content_type" like 'image/%')) order by "product_media"."position" asc"#,
                 &[&ids],
             )
@@ -436,11 +441,12 @@ async fn top_sellers(tx: &Transaction<'_>, s: Span) -> anyhow::Result<Vec<Json>>
 
 async fn sources(tx: &Transaction<'_>, s: Span) -> anyhow::Result<Vec<Json>> {
     let sql = format!(
+        // rust-api-ok: only fixed SQL fragments (consts / a fixed column name) go into the text, never values
         r#"select "attribution"->>'channel', count(*)::int from "order" where ({} and "order"."attribution"->>'channel' is not null) group by "order"."attribution"->>'channel'"#,
         in_span(1, 2)
     );
     let (f, t) = (at(s.from), at(s.to));
-    Ok(tx.query(&sql, &[&f, &t]).await?.iter().map(|r| json!({ "channel": r.get::<_, String>(0), "orders": r.get::<_, i32>(1) })).collect())
+    Ok(tx.q(&sql, &[&f, &t]).await?.iter().map(|r| json!({ "channel": r.get::<_, String>(0), "orders": r.get::<_, i32>(1) })).collect())
 }
 
 const ABANDONED_AFTER_MS: i64 = 3_600_000;
@@ -465,6 +471,7 @@ async fn abandoned(tx: &Transaction<'_>, days: i64, now: i64) -> anyhow::Result<
         )
     };
     let sql = format!(
+        // rust-api-ok: only fixed SQL fragments (consts / a fixed column name) go into the text, never values
         r#"select ({converted} or {rec}), (select coalesce(sum(cl.quantity * cl.unit_price_paise), 0)::int from cart_line cl where cl.cart_id = cart.id) from "cart"
         where (("cart"."email" is not null or "cart"."phone" is not null) and coalesce("cart"."email", '') not ilike $1 and "cart"."updated_at" >= $2 and "cart"."updated_at" < $3
           and (select coalesce(sum(cl.quantity), 0)::int from cart_line cl where cl.cart_id = cart.id) > 0
@@ -476,7 +483,7 @@ async fn abandoned(tx: &Transaction<'_>, days: i64, now: i64) -> anyhow::Result<
     let until = at(now - ABANDONED_AFTER_MS);
     let pattern = "%@simulator.amazonses.com";
     let params: [&(dyn ToSql + Sync); 3] = [&pattern, &since, &until];
-    let rows = tx.query(&sql, &params).await?;
+    let rows = tx.q(&sql, &params).await?;
     let (mut carts, mut value) = (0i64, 0i64);
     for r in rows {
         if !r.get::<_, bool>(0) {
@@ -493,7 +500,7 @@ async fn performance_report(tx: &Transaction<'_>, deps: &Deps<'_>, store: Uuid, 
     let prev_groups = order_groups(tx, p.previous).await?;
     let sellers = top_sellers(tx, p.span).await?;
     let by_source = sources(tx, p.span).await?;
-    let store_name: String = tx.query_opt(r#"select "name" from "store" where "store"."id" = $1"#, &[&store]).await?.map(|r| r.get(0)).unwrap_or_default();
+    let store_name: String = tx.q_opt(r#"select "name" from "store" where "store"."id" = $1"#, &[&store]).await?.map(|r| r.get(0)).unwrap_or_default();
     let now = period_totals(tx, p.span, &now_groups).await?;
     let previous = period_totals(tx, p.previous, &prev_groups).await?;
     let mut history = Vec::new();
@@ -520,7 +527,7 @@ fn trim_slash(s: &str) -> &str {
 }
 
 async fn store_name(tx: &Transaction<'_>, store: Uuid) -> anyhow::Result<String> {
-    Ok(tx.query_opt("select name from store where id = $1", &[&store]).await?.map(|r| r.get(0)).unwrap_or_default())
+    Ok(tx.q_opt("select name from store where id = $1", &[&store]).await?.map(|r| r.get(0)).unwrap_or_default())
 }
 
 // ---- daily summary (alerts.ts sendDueDailySummaries) -----------------------------------------
@@ -540,7 +547,8 @@ async fn send_daily(tx: &Transaction<'_>, deps: &Deps<'_>, store: Uuid, admin_ur
     let is_today = ist_hour(now) >= 12;
     let (from, to) = if is_today { (start_of_day(now, 0), now) } else { (start_of_day(now, -1), start_of_day(now, 0)) };
     let placed = tx
-        .query_one(
+        .q_one(
+            // rust-api-ok: only fixed SQL fragments (consts / a fixed column name) go into the text, never values
             &format!(r#"select count(*), sum({})::bigint from "order" where ({COUNTS_AS_ORDER} and "order"."placed_at" >= $1 and "order"."placed_at" < $2 and "order"."status" not in ('draft', 'cancelled'))"#, new_money(r#""order"."total_paise""#)),
             &[&at(from), &at(to)],
         )
@@ -548,7 +556,7 @@ async fn send_daily(tx: &Transaction<'_>, deps: &Deps<'_>, store: Uuid, admin_ur
     let orders: i64 = placed.get(0);
     let sales: Option<i64> = placed.get(1);
     let to_ship: i64 = tx
-        .query_one(
+        .q_one(
             r#"select count(*) from "order" where ("order"."status" = 'open' and "order"."payment_status" not in ('unpaid', 'authorized', 'partially_paid') and "order"."fulfillment_status" in ('unfulfilled', 'partially_fulfilled'))"#,
             &[],
         )
@@ -562,7 +570,8 @@ async fn send_daily(tx: &Transaction<'_>, deps: &Deps<'_>, store: Uuid, admin_ur
     let mut sent = 0;
     for m in &due {
         let claimed = tx
-            .query(
+            // rust-api-ok: each member is claimed right before their message, so a failed send never blocks the others' claim, as TS
+            .q(
                 r#"update "store_member" set "notification_prefs" = jsonb_set("store_member"."notification_prefs", '{dailySummary,lastSentOn}', to_jsonb($1::text)) where ("store_member"."store_id" = $2 and "store_member"."user_id" = $3 and coalesce("store_member"."notification_prefs" -> 'dailySummary' ->> 'lastSentOn', '') <> $1) returning "id""#,
                 &[&today, &store, &m.user_id],
             )
@@ -604,7 +613,8 @@ async fn send_report(tx: &Transaction<'_>, deps: &Deps<'_>, store: Uuid, report:
     let mut sent = 0;
     for m in &due {
         let claimed = tx
-            .query(
+            // rust-api-ok: each member is claimed right before their message, as TS
+            .q(
                 r#"update "store_member" set "notification_prefs" = jsonb_set("store_member"."notification_prefs", $1::text::text[], coalesce("store_member"."notification_prefs" -> $2, '{}'::jsonb) || jsonb_build_object('lastSentOn', $3::text)) where ("store_member"."store_id" = $4 and "store_member"."user_id" = $5 and coalesce("store_member"."notification_prefs" -> $2 ->> 'lastSentOn', '') <> $3) returning "id""#,
                 &[&path, &report, &period.key, &store, &m.user_id],
             )
@@ -626,7 +636,7 @@ macro_rules! in_store {
             let $sid: Uuid = $store.parse()?;
             let mut client = $ctx.pool.get().await?;
             let $tx = client.transaction().await?;
-            $tx.execute("select set_config('app.store_id', $1, true)", &[&$store]).await?;
+            $tx.exec("select set_config('app.store_id', $1, true)", &[&$store]).await?;
             let n = $body.await?;
             $tx.commit().await?;
             Ok(n)

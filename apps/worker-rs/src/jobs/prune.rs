@@ -1,6 +1,7 @@
 //! Pure-database prunes, each a copy of its TS sweep (same lister, same SQL, same result object):
 //! api-activity-prune, store-activity-prune, automations-prune, pixels-prune, retention-prune.
 
+use crate::db::Cached;
 use super::Ctx;
 use crate::db::{store_ids, with_store};
 use chrono::{DateTime, Datelike, Duration, NaiveDate, TimeZone, Utc};
@@ -40,7 +41,8 @@ pub async fn api_activity(ctx: &Ctx) -> anyhow::Result<Json> {
     let mut deleted = 0u64;
     for store in store_ids(&ctx.pool, "select stores_with_old_api_activity($1::timestamptz) as id", &[&now]).await? {
         deleted += with_store(&ctx.pool, &store, |tx| {
-            async move { Ok(tx.execute("delete from api_activity where created_at < $1", &[&cutoff]).await?) }.boxed()
+            // rust-api-ok: one transaction per store (row-level security needs app.store_id per store)
+            async move { Ok(tx.exec("delete from api_activity where created_at < $1", &[&cutoff]).await?) }.boxed()
         })
         .await?;
     }
@@ -54,7 +56,8 @@ pub async fn store_activity(ctx: &Ctx) -> anyhow::Result<Json> {
     let mut deleted = 0u64;
     for store in store_ids(&ctx.pool, "select stores_with_old_store_activity($1::timestamptz) as id", &[&now]).await? {
         deleted += with_store(&ctx.pool, &store, |tx| {
-            async move { Ok(tx.execute("delete from store_activity where created_at < $1", &[&cutoff]).await?) }.boxed()
+            // rust-api-ok: one transaction per store (row-level security needs app.store_id per store)
+            async move { Ok(tx.exec("delete from store_activity where created_at < $1", &[&cutoff]).await?) }.boxed()
         })
         .await?;
     }
@@ -74,13 +77,16 @@ pub async fn automations(ctx: &Ctx) -> anyhow::Result<Json> {
         let r = with_store(&ctx.pool, &store, |tx| {
             async move {
                 let s = tx
-                    .execute(
+                    // rust-api-ok: one transaction per store (row-level security needs app.store_id per store)
+                    .exec(
+                        // rust-api-ok: only fixed SQL fragments (consts / a fixed column name) go into the text, never values
                         &format!("delete from automation_step_run where started_at < $1 and run_id not in (select id from automation_run where status in {OPEN_RUN_STATUSES})"),
                         &[&step_cutoff],
                     )
                     .await?;
                 let r = tx
-                    .execute(
+                    .exec(
+                        // rust-api-ok: only fixed SQL fragments (consts / a fixed column name) go into the text, never values
                         &format!("delete from automation_run where status not in {OPEN_RUN_STATUSES} and (finished_at < $1 or (finished_at is null and started_at < $1))"),
                         &[&run_cutoff],
                     )
@@ -113,10 +119,11 @@ pub async fn pixels(ctx: &Ctx) -> anyhow::Result<Json> {
         let sid: uuid::Uuid = store.parse()?;
         let r = with_store(&ctx.pool, &store, |tx| {
             async move {
-                let l = tx.execute("delete from pixel_event_log where store_id = $1 and created_at < $2", &[&sid, &cutoff]).await?;
-                let d = tx.execute("delete from pixel_event_day where store_id = $1 and day < $2", &[&sid, &day]).await?;
+                // rust-api-ok: one transaction per store (row-level security needs app.store_id per store)
+                let l = tx.exec("delete from pixel_event_log where store_id = $1 and created_at < $2", &[&sid, &cutoff]).await?;
+                let d = tx.exec("delete from pixel_event_day where store_id = $1 and day < $2", &[&sid, &day]).await?;
                 let o = tx
-                    .execute(
+                    .exec(
                         "update \"order\" set tracking = tracking - 'ip' - 'ua' where store_id = $1 and placed_at < $2 and (tracking ? 'ip' or tracking ? 'ua')",
                         &[&sid, &cutoff],
                     )
@@ -190,7 +197,8 @@ pub async fn retention_with(ctx: &Ctx, limit: i64) -> anyhow::Result<Json> {
                             "discoveryEvents" => cutoff90,
                             _ => cutoff180,
                         };
-                        Ok(tx.execute(sql.as_str(), &[&cutoff, &limit]).await? as i64)
+                        // rust-api-ok: per store, per table, capped batches of deletes so no transaction runs long
+                        Ok(tx.exec(sql.as_str(), &[&cutoff, &limit]).await? as i64)
                     }
                     .boxed()
                 })
@@ -221,7 +229,7 @@ pub async fn retention_with(ctx: &Ctx, limit: i64) -> anyhow::Result<Json> {
 /// `pruneCartBatch` (packages/core/src/retention/carts.ts).
 async fn prune_cart_batch(tx: &deadpool_postgres::Transaction<'_>, cutoff: DateTime<Utc>, recoverable: DateTime<Utc>, limit: i64) -> anyhow::Result<i64> {
     let rows = tx
-        .query(
+        .q(
             "select id from cart where (status = 'open' and email is null and phone is null and updated_at < $1) \
              or (status <> 'converted' and (email is not null or phone is not null) and updated_at < $2) \
              or (status = 'converted' and updated_at < $1) limit $3 for update skip locked",
@@ -232,10 +240,10 @@ async fn prune_cart_batch(tx: &deadpool_postgres::Transaction<'_>, cutoff: DateT
     if ids.is_empty() {
         return Ok(0);
     }
-    tx.execute("update notification set cart_id = null where cart_id = any($1)", &[&ids]).await?;
-    tx.execute("update marketing_automation_run set cart_id = null where cart_id = any($1)", &[&ids]).await?;
-    tx.execute("delete from cart_line where cart_id = any($1)", &[&ids]).await?;
-    tx.execute("delete from cart where id = any($1)", &[&ids]).await?;
+    tx.exec("update notification set cart_id = null where cart_id = any($1)", &[&ids]).await?;
+    tx.exec("update marketing_automation_run set cart_id = null where cart_id = any($1)", &[&ids]).await?;
+    tx.exec("delete from cart_line where cart_id = any($1)", &[&ids]).await?;
+    tx.exec("delete from cart where id = any($1)", &[&ids]).await?;
     Ok(ids.len() as i64)
 }
 

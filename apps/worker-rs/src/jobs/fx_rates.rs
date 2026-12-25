@@ -7,6 +7,7 @@
 //! ECB cannot be reached, the `problem` text carries reqwest's error words, not fetch's (the
 //! outcome is only logged; nothing is stored either way).
 
+use crate::db::Cached;
 use super::Ctx;
 use regex::Regex;
 use serde_json::{json, Value as Json};
@@ -122,24 +123,21 @@ pub async fn run(ctx: &Ctx) -> anyhow::Result<Json> {
         return Ok(json!({ "problem": "ECB file had no INR rate" }));
     }
     let day = chrono::NaiveDate::parse_from_str(&as_of, "%Y-%m-%d")?;
+    // exchange_rate is platform-wide (no store column, no row-level security): no store transaction.
+    // rust-api-ok: platform-wide table, one statement
     let client = ctx.pool.get().await?;
-    // One insert, like drizzle's multi-row `values(...)`: all or nothing.
-    let mut sql = String::from("insert into exchange_rate (id, base, quote, rate, as_of, source) values ");
-    let mut params: Vec<Box<dyn tokio_postgres::types::ToSql + Sync + Send>> = Vec::new();
-    for (i, (quote, rate)) in rates.iter().enumerate() {
-        if i > 0 {
-            sql.push_str(", ");
-        }
-        let n = params.len();
-        sql.push_str(&format!("(${}, 'INR', ${}, ${}::text::numeric, ${}, 'ecb')", n + 1, n + 2, n + 3, n + 4));
-        params.push(Box::new(Uuid::now_v7()));
-        params.push(Box::new(quote.clone()));
-        params.push(Box::new(to_fixed_8(*rate)));
-        params.push(Box::new(day));
-    }
-    sql.push_str(" on conflict do nothing");
-    let refs: Vec<&(dyn tokio_postgres::types::ToSql + Sync)> = params.iter().map(|p| p.as_ref() as &(dyn tokio_postgres::types::ToSql + Sync)).collect();
-    client.execute(sql.as_str(), &refs).await?;
+    // One insert, like drizzle's multi-row `values(...)`: all or nothing, rows in rate order.
+    let ids: Vec<Uuid> = rates.iter().map(|_| Uuid::now_v7()).collect();
+    let quotes: Vec<String> = rates.iter().map(|(q, _)| q.clone()).collect();
+    let values: Vec<String> = rates.iter().map(|(_, r)| to_fixed_8(*r)).collect();
+    client
+        .exec(
+            "insert into exchange_rate (id, base, quote, rate, as_of, source) \
+             select u.id, 'INR', u.quote, u.rate::numeric, $4, 'ecb' from unnest($1::uuid[], $2::text[], $3::text[]) as u(id, quote, rate) \
+             on conflict do nothing",
+            &[&ids, &quotes, &values, &day],
+        )
+        .await?;
     Ok(json!({ "asOf": as_of, "currencies": rates.len() }))
 }
 

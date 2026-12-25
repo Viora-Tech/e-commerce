@@ -13,6 +13,7 @@
 //! Not ported: the platform's own sales store (`PLATFORM_SALES_STORE_ID`). Its paid and refunded
 //! plan orders also mark bills paid, grant or revoke signup invites and add AI credits; that store
 //! is left to the TS relay (skipped here, with a log line).
+use crate::db::Cached;
 use super::apps::installed_apps;
 use super::prune::js_now;
 use super::Ctx;
@@ -469,9 +470,9 @@ pub async fn relay_store(ctx: &Ctx, store: &str) -> anyhow::Result<(i64, i64)> {
     // `withStore` written out: the fan-out borrows `ctx` while the claim transaction is open.
     let mut client = ctx.pool.get().await?;
     let tx = client.transaction().await?;
-    tx.execute("select set_config('app.store_id', $1, true)", &[&store]).await?;
+    tx.exec("select set_config('app.store_id', $1, true)", &[&store]).await?;
     let rows: Vec<Row> = tx
-        .query(
+        .q(
             "select id, type, payload, attempts from outbox_event where store_id = $1 and dispatched_at is null \
              order by created_at asc limit $2 for update skip locked",
             &[&sid, &BATCH],
@@ -487,7 +488,8 @@ pub async fn relay_store(ctx: &Ctx, store: &str) -> anyhow::Result<(i64, i64)> {
     for row in &rows {
         match dispatch_row(ctx, &wired, row).await {
             Ok(()) => {
-                tx.execute("update outbox_event set dispatched_at = $2, attempts = $3 where id = $1", &[&row.id, &js_now(), &(row.attempts + 1)]).await?;
+                // rust-api-ok: each event is marked right after its own dispatch (ok or failed), as TS
+                tx.exec("update outbox_event set dispatched_at = $2, attempts = $3 where id = $1", &[&row.id, &js_now(), &(row.attempts + 1)]).await?;
                 dispatched += 1;
             }
             Err(e) => {
@@ -495,7 +497,7 @@ pub async fn relay_store(ctx: &Ctx, store: &str) -> anyhow::Result<(i64, i64)> {
                 let message = format!("{e:#}");
                 eprintln!("[outbox] {}/{} ({}) failed: {message}", row.store, row.id, row.kind);
                 let cut = super::cart_suggestions::text::u16slice(&message, 2000);
-                tx.execute("update outbox_event set attempts = $2, last_error = $3 where id = $1", &[&row.id, &(row.attempts + 1), &cut]).await?;
+                tx.exec("update outbox_event set attempts = $2, last_error = $3 where id = $1", &[&row.id, &(row.attempts + 1), &cut]).await?;
             }
         }
     }
