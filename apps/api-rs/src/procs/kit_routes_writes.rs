@@ -302,6 +302,12 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("reviews.questions.delete", write("products.write")),
     ("quantityBreaks.delete", write("discounts.write")),
     ("aftercare.deleteWarrantyRule", write("settings.manage")),
+    // apps group 3 (kit_writes_apps3)
+    ("cartUpsell.saveDraft", write("discounts.write")),
+    ("cartUpsell.duplicateCart", write("discounts.write")),
+    ("cartUpsell.createTest", write("discounts.write")),
+    ("cartUpsell.activateCart", write("discounts.write")),
+    ("affiliates.programs.archive", write("marketing.write")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
@@ -580,6 +586,11 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "reviews.questions.delete" => super::kit_writes_apps2::rev_q_delete(ctx, i).await,
         "quantityBreaks.delete" => super::kit_writes_apps2::qb_delete(ctx, i).await,
         "aftercare.deleteWarrantyRule" => super::kit_writes_apps2::ac_delete_warranty_rule(ctx, i).await,
+        "cartUpsell.saveDraft" => super::kit_writes_apps3::cu_save_draft(ctx, i).await,
+        "cartUpsell.duplicateCart" => super::kit_writes_apps3::cu_duplicate_cart(ctx, i).await,
+        "cartUpsell.createTest" => super::kit_writes_apps3::cu_create_test(ctx, i).await,
+        "cartUpsell.activateCart" => super::kit_writes_apps3::cu_activate_cart(ctx, i).await,
+        "affiliates.programs.archive" => super::kit_writes_apps3::aff_program_archive(ctx, i).await,
         _ => return None,
     })
 }

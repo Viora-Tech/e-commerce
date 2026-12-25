@@ -91,6 +91,7 @@ mod kit_writes_orders4;
 mod order_recompute;
 mod kit_writes_apps1;
 mod kit_writes_apps2;
+mod kit_writes_apps3;
 mod mo_values;
 pub mod kit_routes_writes;
 

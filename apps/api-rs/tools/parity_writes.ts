@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=apps2 (apps group 2), apps (apps group 1), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -1760,6 +1760,70 @@ if (want('apps2')) {
   // Aftercare
   await write('aftercare.deleteWarrantyRule', 'aftercare.deleteWarrantyRule', { id: aq('W2') })
   await write('aftercare.deleteWarrantyRule: unknown', 'aftercare.deleteWarrantyRule', { id: NOPE2 })
+}
+
+// ---- apps group 3: the Cart drawer's whole-config writes, archiving an empty program ----
+// Fixtures (keys start with `ar`): a live main cart, two draft carts, one with an unfinished
+// add-on and one with an upsell discount (Activate writes it: TS), a live drawer
+// discount, three affiliate programs (one with an affiliate).
+if (want('apps3')) {
+  const ar = (k: string) => fid(`ar${k}`)
+  const addon = { addons: [{ id: 'wrap1', kind: 'gift_wrap', productId: '', variantId: '', title: 'Gift wrap' }] }
+  const upsell = { upsells: { mode: 'manual', productIds: [P1], discount: { method: 'percent', value: 1000 } } }
+  await both(async (sql) => {
+    await sql`update store set apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}',
+      (select coalesce(jsonb_agg(distinct x), '[]'::jsonb) from jsonb_array_elements_text(coalesce(apps->'installed', '[]'::jsonb) || '["cart-upsell","affiliates"]'::jsonb) x))
+      where id = ${storeId}`
+    await sql`delete from cart_drawer where store_id = ${storeId}`
+    await sql`insert into cart_drawer (id, store_id, name, draft, live, role, created_at, updated_at) values
+      (${ar('CA')}, ${storeId}, 'Main cart', ${sql.json({ settings: { title: 'Bag' } } as never)}, '{}'::jsonb, 'a', ${past}, ${past}),
+      (${ar('CC')}, ${storeId}, 'Draft one', '{}'::jsonb, null, null, ${past}, ${past}),
+      (${ar('CD')}, ${storeId}, 'Draft two', ${sql.json({ upsells: { title: 'More' } } as never)}, null, null, ${past}, ${past}),
+      (${ar('CE')}, ${storeId}, 'Unfinished', ${sql.json(addon as never)}, null, null, ${past}, ${past}),
+      (${ar('CF')}, ${storeId}, 'With upsell discount', ${sql.json(upsell as never)}, null, null, ${past}, ${past})`
+    await sql`insert into discount (id, store_id, title, method, status, managed_by, created_at, updated_at) values
+      (${ar('D8')}, ${storeId}, 'Old drawer reward', 'automatic', 'active', 'cart-upsell', ${past}, ${past})`
+    await sql`insert into affiliate_program (id, store_id, name, slug, is_default, archived_at, created_at, updated_at) values
+      (${ar('PD')}, ${storeId}, 'Default ar', 'default-ar', false, null, ${past}, ${past}),
+      (${ar('P2')}, ${storeId}, 'Spare', 'spare-ar', false, null, ${past}, ${past}),
+      (${ar('P3')}, ${storeId}, 'Busy', 'busy-ar', false, null, ${past}, ${past})`
+    await sql`insert into affiliate (id, store_id, code, name, status, program_id, created_at, updated_at) values
+      (${ar('AF')}, ${storeId}, 'ARPARITY', 'Aff Four', 'approved', ${ar('P3')}, ${past}, ${past})`
+  })
+  await fresh()
+  // saveDraft
+  await write('cartUpsell.saveDraft: main', 'cartUpsell.saveDraft', { config: { settings: { title: ' My cart ' }, sections: [{ key: 'notes', enabled: true }, { key: 'checkout', enabled: false }] } })
+  await write('cartUpsell.saveDraft: cart, ids are the server’s', 'cartUpsell.saveDraft', { cartId: ar('CC'), config: { upsells: { discountId: NOPE2 } } })
+  await write('cartUpsell.saveDraft: custom HTML (sanitize-html)', 'cartUpsell.saveDraft', { config: { custom: { html: '<b>Hi</b>' } } }, 'fallback')
+  await write('cartUpsell.saveDraft: bad config', 'cartUpsell.saveDraft', { config: { settings: { widthRem: 'x' } } }, 'fallback')
+  await write('cartUpsell.saveDraft: duplicate break quantities (refine)', 'cartUpsell.saveDraft', { config: { productOffers: { breaks: [{ id: 'brk2', tiers: [{ quantity: 2, percent: 0, label: 'A' }, { quantity: 2, percent: 10, label: 'B' }] }] } } }, 'fallback')
+  await write('cartUpsell.saveDraft: deleted cart', 'cartUpsell.saveDraft', { cartId: NOPE2, config: {} })
+  await write('cartUpsell.saveDraft: no Version B', 'cartUpsell.saveDraft', { version: 'b', config: {} })
+  // duplicateCart
+  await write('cartUpsell.duplicateCart', 'cartUpsell.duplicateCart', { id: ar('CD') })
+  await write('cartUpsell.duplicateCart: unknown', 'cartUpsell.duplicateCart', { id: NOPE2 })
+  // createTest
+  await write('cartUpsell.createTest: unfinished draft', 'cartUpsell.createTest', { cartId: ar('CE'), percent: 30 })
+  await write('cartUpsell.createTest: main cart is not a draft', 'cartUpsell.createTest', { cartId: ar('CA'), percent: 30 })
+  await write('cartUpsell.createTest: from a draft', 'cartUpsell.createTest', { cartId: ar('CD'), percent: 30 })
+  await write('cartUpsell.createTest: already running', 'cartUpsell.createTest', { percent: 70 })
+  await write('cartUpsell.createTest: 0 (zod)', 'cartUpsell.createTest', { percent: 0 }, 'fallback')
+  // activateCart
+  await write('cartUpsell.activateCart: test cart', 'cartUpsell.activateCart', { id: ar('CD') })
+  await write('cartUpsell.activateCart: switch during a test', 'cartUpsell.activateCart', { id: ar('CC') })
+  await write('cartUpsell.activateCart: main again', 'cartUpsell.activateCart', { id: ar('CA') })
+  await write('cartUpsell.endTest (for the next cases)', 'cartUpsell.endTest', { keep: false })
+  await write('cartUpsell.activateCart: unknown', 'cartUpsell.activateCart', { id: NOPE2 })
+  await write('cartUpsell.activateCart: unfinished', 'cartUpsell.activateCart', { id: ar('CE') })
+  await write('cartUpsell.activateCart: writes discounts', 'cartUpsell.activateCart', { id: ar('CF') }, 'fallback')
+  await write('cartUpsell.activateCart: switch the main cart', 'cartUpsell.activateCart', { id: ar('CC') })
+  await write('cartUpsell.createTest: copy of the main cart', 'cartUpsell.createTest', { percent: 50 })
+  // Affiliates
+  await write('affiliates.programs.archive', 'affiliates.programs.archive', { id: ar('P2'), moveTo: ar('PD') })
+  await write('affiliates.programs.archive: same program', 'affiliates.programs.archive', { id: ar('PD'), moveTo: ar('PD') })
+  await write('affiliates.programs.archive: into an archived one', 'affiliates.programs.archive', { id: ar('PD'), moveTo: ar('P2') })
+  await write('affiliates.programs.archive: unknown', 'affiliates.programs.archive', { id: NOPE2, moveTo: ar('PD') })
+  await write('affiliates.programs.archive: with affiliates (coupons)', 'affiliates.programs.archive', { id: ar('P3'), moveTo: ar('PD') }, 'fallback')
 }
 
 if (want('catalog8')) {

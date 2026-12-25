@@ -736,6 +736,25 @@ every table the same at the end; no fix rounds.
 twice hands back), `navigation.delete`, `pages.delete` (IndexNow outbox event),
 `automations.runs.cancel`.
 
+## Writes, apps group 3: the Cart drawer's whole-config writes (25 Dec)
+
+`src/procs/kit_writes_apps3.rs`. Ported (5): `cartUpsell.saveDraft`, `duplicateCart`,
+`createTest` (Version B from a draft cart or a copy of the main cart, traffic, published over
+A's money offers), `activateCart` (moves the main role with the old cart's offers, then publishes)
+and `affiliates.programs.archive` (a program nobody is in). Every drawer config is parsed with
+`zod/cart_drawer_config`: core's `CartDrawerConfigSchema` without its two `superRefine`s (made from
+a scratch module; Rust checks quantity goals <= 10,000 and each break offer's quantities once / one
+"Most popular" after the parse), then `normaliseSections`. A unit test checks the parse of `{}`
+equals core's default config.
+
+Hand-backs: a saved draft with Custom HTML (TS cleans it with `sanitize-html`); an Activate whose
+publish writes any discount (reward tiers, an upsell discount, bundles, quantity breaks: TS
+`writeOwnedDiscounts`); archiving a program that still has affiliates (their coupons re-sync);
+Zod refusals and a config `CartDrawerConfigSchema` refuses (TS throws).
+
+Sweep section `apps3` (28 cases, 6 expected hand-backs) with `apps2` and `apps`: 152/152 match
+(answers 123/123, DB diff 152/152).
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up
