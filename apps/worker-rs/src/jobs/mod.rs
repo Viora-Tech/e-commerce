@@ -24,6 +24,7 @@ pub mod theme_convert;
 pub mod fx_rates;
 pub mod sender_email;
 pub mod shopify_tokens;
+pub mod import_snapshots;
 
 /// `siteConfig.brand.name` (packages/config/src/site.ts).
 pub const BRAND_NAME: &str = "Koomerce";
@@ -51,7 +52,7 @@ impl Ctx {
 
 /// Every sweep this build can run, by its TS sweep name.
 pub fn names() -> Vec<&'static str> {
-    vec!["api-activity-prune", "store-activity-prune", "automations-prune", "pixels-prune", "retention-prune", "store-credit-expiry", "media-video-backfill", "indexnow", "search-console-sweep", "social-due-posts", "affiliate-commissions", "emails-stopped", "review-requests", "home-cards", "cart-suggestions", "rollouts-tick", "sender-email-verify", "shopify-token-sweep"]
+    vec!["api-activity-prune", "store-activity-prune", "automations-prune", "pixels-prune", "retention-prune", "store-credit-expiry", "media-video-backfill", "indexnow", "search-console-sweep", "social-due-posts", "affiliate-commissions", "emails-stopped", "review-requests", "home-cards", "cart-suggestions", "rollouts-tick", "sender-email-verify", "shopify-token-sweep", "import-snapshot-cleanup"]
 }
 
 /// Queue workers (not sweeps) this build can take over; listed in `RUST_WORKER_JOBS` like sweeps.
@@ -82,6 +83,7 @@ pub async fn run(ctx: &Ctx, name: &str) -> anyhow::Result<Json> {
         "rollouts-tick" => rollouts::run(ctx).await,
         "sender-email-verify" => sender_email::run(ctx).await,
         "shopify-token-sweep" => shopify_tokens::run(ctx).await,
+        "import-snapshot-cleanup" => import_snapshots::run(ctx).await,
         // Its own queue in TS (`{outbox}-relay`, every 5 s and nudged by the apps), not a sweep:
         // runnable here with `once outbox-relay`, not listed in `names()`.
         "outbox-relay" => outbox_relay::run(ctx).await,

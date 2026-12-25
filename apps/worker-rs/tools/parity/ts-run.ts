@@ -493,6 +493,8 @@ const sweeps: Record<string, () => Promise<unknown>> = {
       return [shop, JSON.stringify(cred), Number(age) < 120 ? 'updated now' : 'unchanged']
     })
   },
+  'import-snapshot-cleanup': async () =>
+    (await import('../../../worker/src/import-snapshots.ts')).createImportSnapshotCleanup(db, { settingsSecret: process.env.SETTINGS_SECRET ?? '' }).run(),
   'rollouts-tick': async () => (await import('../../../worker/src/rollouts.ts')).createRolloutsTick(db).run(),
   'retention-prune': async () =>
     (await import('../../../worker/src/retention.ts')).createRetentionPrune(db).run(),

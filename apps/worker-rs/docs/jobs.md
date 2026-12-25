@@ -52,7 +52,7 @@ Riskiest (money, order state, customer messages):
 | 12 | sender-email-verify | 5 min | low | med | E | TS. Ported (`src/jobs/sender_email.rs`): same as TS against a fake SES (pending, verified + MAIL FROM set, MAIL FROM kept or refused, identity lost and made again, SES failing, name taken by someone else, not due); 16 SES v2 calls identical, SigV4 checked. Refuses `SENDER_EMAIL_PROVIDER=dev`. |
 | 13 | marketing-tick | 30 s | med | high | B | TS |
 | 14 | automations-tick | 30 s | low | med | A (engine) | TS (not started: needs the workflow engine, growth sweep and run start ported together) |
-| 15 | import-snapshot-cleanup | 1 h | low | low | A/D | TS |
+| 15 | import-snapshot-cleanup | 1 h | low | low | A/D | TS. Ported (`src/jobs/import_snapshots.rs`): Rust finds the stores, the importer's `cleanup-snapshots` job runs in the TS plugin host via the render step (`appJob`). Same as TS: counts, run rows, app activity and the files left in storage. |
 | 16 | review-requests | 10 min | low | med | B (enqueue only) | **Rust ✅** (due + reminder marks, one outbox row per order; the email itself goes out from the TS outbox path) |
 | 17 | review-summaries | 15 min | med | low | D (AI) | TS |
 | 18 | cart-suggestions | 15 min | low | low | A (enqueue) | **Rust ✅** (settings, AI env switch, bulk-writer switch, running run, credit estimate with shop facts, buy rule from `crates/commerce-rules`, allowance; run + items + `{ai}-bulk-write` job. 12 stores, mock/off passes, exact credit boundary; facts of all 12 stores same) |

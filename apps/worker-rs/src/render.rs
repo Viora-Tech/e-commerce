@@ -145,6 +145,13 @@ impl Renderer {
         Ok((links, files))
     }
 
+    /// Runs one app's job in the TS plugin host (`dispatchAppJob`), as the TS worker does;
+    /// `ran` is false when the store does not have the app (or the app has no such job).
+    pub async fn app_job(&self, store: &str, plugin: &str, name: &str, data: Json) -> anyhow::Result<bool> {
+        let out = self.call(json!({ "op": "appJob", "storeId": store, "pluginId": plugin, "name": name, "data": data })).await?;
+        Ok(out.get("ran").and_then(Json::as_bool).unwrap_or(false))
+    }
+
     /// Messages a merchant can switch off (`messageSwitchable`).
     pub async fn switchable(&self) -> anyhow::Result<Vec<String>> {
         let out = self.call(json!({ "op": "switchable" })).await?;

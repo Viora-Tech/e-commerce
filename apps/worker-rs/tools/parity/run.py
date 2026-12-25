@@ -77,6 +77,7 @@ S8 = u("store-8")
 S9 = u("store-9")
 S10 = u("store-10")
 S11, S12 = u("store-11"), u("store-12")
+IS = {k: u("store-is-" + k) for k in ("stale", "noapp", "fresh", "empty")}
 SH = {k: u("store-sh-" + k) for k in ("old", "expiring", "legacy", "refused", "norefresh", "otherkey", "down")}
 SE = {k: u("store-se-" + k) for k in ("pending", "ok", "mfok", "gone", "boom", "mfrefused", "fresh", "theirs")}
 WF, VER = u("wf"), u("ver")
@@ -240,6 +241,7 @@ def fixtures():
     sql.append(app_extras_fixtures())
     sql.append(sender_fixtures())
     sql.append(shopify_fixtures())
+    sql.append(import_fixtures())
     # Fixtures skip foreign keys and triggers (replica role) so each table can be seeded alone.
     return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
 
@@ -639,6 +641,38 @@ def shopify_state(db):
         return json.loads(lines[-1])
     except ValueError:
         raise SystemExit(f"shopify state: {lines[-3:]} {r.stderr.decode()[-400:]}")
+
+
+SNAP_FILES = ["wrs-snap/stale-products.jsonl", "wrs-snap/stale-customers.jsonl", "wrs-snap/noapp-products.jsonl", "wrs-snap/fresh-products.jsonl"]
+
+
+def import_fixtures():
+    """Shopify import preview copies for `import-snapshot-cleanup`: stale (8 days, the app
+    installed: files and copy go), noapp (stale, app not installed: left), fresh (2 days: left),
+    empty (stale, no files: the copy is cleared)."""
+    sql = [insert("store", [{"id": IS[k], "slug": f"wrs-is-{k}", "name": f"WRS IS {k}", "apps": {"installed": [] if k == "noapp" else ["shopify-import"]}} for k in IS])]
+    streams = lambda k, names: {"streams": {n: {"key": f"wrs-snap/{k}-{n}.jsonl", "count": 3} for n in names}}
+    run = lambda k, snap, days: {"id": u("isr-" + k), "store_id": IS[k], "mode": "api", "resources": "{products}", "dry_run": True, "status": "completed", "snapshot": snap, "snapshot_taken_at": ago(days), "created_at": ago(days)}
+    sql.append(insert("shopify_import_run", [
+        run("stale", streams("stale", ["products", "customers"]), 8),
+        run("noapp", streams("noapp", ["products"]), 9),
+        run("fresh", streams("fresh", ["products"]), 2),
+        run("empty", {"streams": {}}, 10),
+    ]))
+    return "\n".join(sql)
+
+
+def import_setup():
+    d = local_storage_dir()
+    for f in SNAP_FILES:
+        os.makedirs(os.path.dirname(os.path.join(d, f)), exist_ok=True)
+        with open(os.path.join(d, f), "w", encoding="utf-8") as h:
+            h.write("{}\n")
+
+
+def import_state(db=None):
+    d = local_storage_dir()
+    return [f for f in SNAP_FILES if os.path.exists(os.path.join(d, f))]
 
 
 def local_storage_dir():
@@ -1483,7 +1517,7 @@ class Fake:
 
 
 # Sweeps with Redis state set before each side and read after (setup, state).
-REDIS_STATE = {"shopify-token-sweep": (lambda: None, shopify_state), "indexnow": (indexnow_setup, indexnow_state), "outbox-relay": (lambda: redis("del", f"indexnow:removed:{OR1}"), lambda db=None: outbox_redis_state())}
+REDIS_STATE = {"import-snapshot-cleanup": (import_setup, import_state), "shopify-token-sweep": (lambda: None, shopify_state), "indexnow": (indexnow_setup, indexnow_state), "outbox-relay": (lambda: redis("del", f"indexnow:removed:{OR1}"), lambda db=None: outbox_redis_state())}
 
 
 def outbox_redis_state():
@@ -1536,6 +1570,7 @@ TABLES = {
     "outbox-routes": [],
     "queue-limits": [],
     **{c: [("exchange_rate", "select base, quote, rate, as_of, source from exchange_rate order by quote, as_of")] for c in ("fx-rates", "fx-rates:again", "fx-rates:noinr", "fx-rates:html", "fx-rates:down")},
+    "import-snapshot-cleanup": [("shopify_import_run", "select store_id, status, snapshot, snapshot_taken_at from shopify_import_run order by store_id"), ("app_installation", "select store_id, plugin_id, last_activity, last_activity_at, last_error from app_installation order by store_id, plugin_id")],
     "shopify-token-sweep": [("shopify_import_connection", "select store_id, shop_domain, created_at from shopify_import_connection order by shop_domain")],
     "sender-email-verify": [("sender_email", "select store_id, email, domain, status, error, provider, dkim_tokens, dkim_hosted_zone, mail_from_domain, mail_from_status, last_checked_at, verified_at, created_at, updated_at from sender_email order by domain")],
     "outbox-relay": [("outbox_event", "select id, store_id, type, dispatched_at, attempts, last_error from outbox_event order by id")],

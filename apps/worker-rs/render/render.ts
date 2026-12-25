@@ -11,6 +11,8 @@
  *   { id, op: 'whatsapp', template, data, to, phone?, useTextMessages?, templateLanguage? } -> { id, ok, payload, body }
  *   { id, op: 'returnsLink', raw }                   -> { id, ok, show } (store.returns: show the returns link)
  *   { id, op: 'switchable' }                         -> { id, ok, templates } (messages a store can switch off)
+ *   { id, op: 'appJob', storeId, pluginId, name, data? } -> { id, ok, ran } (`dispatchAppJob`: an
+ *     app's job run here, in the plugin host, as the TS worker runs it)
  *   { id, op: 'emailExtras', storeId, orderId, template, storefrontUrl? }
  *                                                    -> { id, ok, links, attachments } (installed apps' links and
  *     files for one order email: `appEmailExtras` of apps/worker, the Affiliates invite and the GST
@@ -34,7 +36,9 @@ const db = createDb(url, { max: 2 })
 
 type Request = {
   id: number
-  op: 'email' | 'whatsapp' | 'switchable' | 'returnsLink' | 'emailExtras'
+  op: 'email' | 'whatsapp' | 'switchable' | 'returnsLink' | 'emailExtras' | 'appJob'
+  pluginId?: string
+  name?: string
   raw?: unknown
   orderId?: string
   storefrontUrl?: string
@@ -83,8 +87,18 @@ async function emailExtras(req: Request) {
   }
 }
 
+async function appJob(req: Request) {
+  if (!req.storeId || !req.pluginId || !req.name) throw new Error('storeId, pluginId and name are required')
+  const { dispatchAppJob } = await import('../../../packages/core/src/plugins/events.ts')
+  const { appDeps } = await import('../../worker/src/app-events.ts')
+  const deps = appDeps(db, { settingsSecret: process.env.SETTINGS_SECRET ?? '' })
+  const { ran } = await dispatchAppJob(deps, { storeId: req.storeId, pluginId: req.pluginId, name: req.name, data: (req.data ?? {}) as never })
+  return { ok: true, ran }
+}
+
 async function answer(req: Request): Promise<Record<string, unknown>> {
   if (req.op === 'emailExtras') return emailExtras(req)
+  if (req.op === 'appJob') return appJob(req)
   if (req.op === 'switchable') {
     return { ok: true, templates: MESSAGE_CATALOGUE.map((m) => m.id).filter((id) => messageSwitchable(id)) }
   }
