@@ -92,7 +92,7 @@ fn numbering_year(now: DateTime<Utc>) -> String {
 }
 
 /// `n.toLocaleString('en-IN')` for a whole number: 1,23,456.
-fn en_in(n: i64) -> String {
+pub(super) fn en_in(n: i64) -> String {
     let neg = n < 0;
     let d = n.unsigned_abs().to_string();
     let out = if d.len() <= 3 {

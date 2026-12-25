@@ -258,10 +258,10 @@ function superRefineHashes(file: string): string[] {
  * Named-function `.refine`s Rust copies by hand (`check_hook`), tied to the function's source:
  * `hash` is the SHA-1 (12 hex) of String(fn) without whitespace. A changed function is unsupported.
  */
-const FN_REFINES: Record<string, string> = { 'series_pattern': 'c88bb9d13450' }
+const FN_REFINES: Record<string, string> = { 'series_pattern': 'c88bb9d13450', 'filter_group': '2c947d424587' }
 const fnHash = (fn: unknown) => new Bun.CryptoHasher('sha1').update(String(fn).replace(/\s+/g, '')).digest('hex').slice(0, 12)
 const fnHook = (fn: unknown): string | undefined => {
-  if (process.env.ZOD_HASHES && /^function /.test(String(fn))) console.log(`refine ${String(fn).slice(0, 40)}: ${fnHash(fn)}`)
+  if (process.env.ZOD_HASHES) console.log(`refine ${String(fn).slice(0, 40)}: ${fnHash(fn)}`)
   return Object.entries(FN_REFINES).find(([, h]) => h === fnHash(fn))?.[0]
 }
 const hooks = new Map<unknown, string>()
@@ -279,7 +279,7 @@ function refined(inner: Node, checks: { _zod: { def: Record<string, unknown> } }
   let out = inner
   for (const c of checks) {
     const d = c._zod.def
-    const hook = hooks.get(c)
+    const hook = hooks.get(c) ?? fnHook(d.fn)
     if (hook) {
       out = { t: 'check', inner: out, hook }
       continue

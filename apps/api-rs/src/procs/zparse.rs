@@ -538,6 +538,24 @@ fn check_hook(hook: &str, v: &Value) -> Result<bool, ZErr> {
         ("gstin", Value::String(g)) => Ok(g.is_empty() || gstin_ok(g)),
         // invoices/src/series.ts patternOk.
         ("series_pattern", Value::String(p)) => Ok(series_pattern_ok(p)),
+        // core catalog/filter-config.ts FilterGroupConfigSchema: a keyed source needs a valid key.
+        ("filter_group", Value::Object(g)) => {
+            let source = g.get("source").and_then(Value::as_str).unwrap_or("");
+            if !["option", "metafield", "tagGroup"].contains(&source) {
+                return Ok(true);
+            }
+            let key = match g.get("key") {
+                None => return Ok(false),
+                Some(Value::String(k)) if k.is_empty() => return Ok(false),
+                Some(Value::String(k)) => k,
+                Some(_) => return Err(ZErr::Unsupported("filter key".into())),
+            };
+            Ok(match source {
+                "metafield" => regex::Regex::new(r"^[a-z][a-z0-9_]{0,63}\.[a-z][a-z0-9_]{0,63}$").expect("re").is_match(key),
+                "tagGroup" => regex::Regex::new(r"^[a-z0-9][a-z0-9_]{0,39}(?:-[a-z0-9_]{1,40}){0,2}$").expect("re").is_match(key),
+                _ => key.encode_utf16().count() <= 100,
+            })
+        }
         // invoices/src/settings.ts InvoiceSettingsSchema: unique series ids, every series' widest
         // number fits (seriesProblem), a domestic and an export series for every kind (pickSeries).
         ("invoice_settings", Value::Object(o)) => {

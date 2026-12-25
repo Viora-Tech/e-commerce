@@ -60,6 +60,7 @@ mod kit_batch9;
 mod kit_batch10;
 mod kit_batch11;
 mod kit_batch12;
+mod kit_batch13;
 mod landed_cost;
 mod analytics_query;
 pub mod zparse;

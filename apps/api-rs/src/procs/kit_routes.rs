@@ -1,6 +1,6 @@
 //! The procedures ported with the kit (bulk rounds): their guards and dispatch, kept apart from
 //! the hand-written list in mod.rs. Each area's procedures sit together.
-use super::{content, kit_batch2 as b2, kit_batch3 as b3, kit_batch4 as b4, kit_batch5 as b5, kit_batch6 as b6, kit_batch7 as b7, kit_batch8 as b8, kit_batch9 as b9, kit_batch10 as b10, kit_batch11 as b11, kit_batch12 as b12, landed_cost as lc, analytics_query as aq, In, Out, Spec, R};
+use super::{content, kit_batch2 as b2, kit_batch3 as b3, kit_batch4 as b4, kit_batch5 as b5, kit_batch6 as b6, kit_batch7 as b7, kit_batch8 as b8, kit_batch9 as b9, kit_batch10 as b10, kit_batch11 as b11, kit_batch12 as b12, kit_batch13 as b13, landed_cost as lc, analytics_query as aq, In, Out, Spec, R};
 use crate::rpc::V;
 use crate::Ctx;
 
@@ -241,6 +241,12 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("backInStock.overview", read("settings.read")),
     ("purchaseOrders.costs", read("inventory.read")),
     ("inboundShipments.costs", read("inventory.read")),
+    ("search.filters.get", read("online_store.read")),
+    ("policies.template", read("settings.read")),
+    ("staff.me", Spec { required: None, any: &[], write: false }),
+    ("staff.roles", read("staff.read")),
+    ("staff.members", read("staff.read")),
+    ("returns.list", read("orders.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -468,6 +474,12 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "backInStock.overview" => b12::back_in_stock_overview(ctx, i).await,
         "purchaseOrders.costs" => lc::purchase_order_costs(ctx, i).await,
         "inboundShipments.costs" => lc::inbound_shipment_costs(ctx, i).await,
+        "search.filters.get" => b13::search_filters(ctx, i).await,
+        "policies.template" => b13::policy_template(ctx, i).await,
+        "staff.me" => b13::staff_me(ctx, i).await,
+        "staff.roles" => b13::staff_roles(ctx, i).await,
+        "staff.members" => b13::staff_members(ctx, i).await,
+        "returns.list" => b13::returns_list(ctx, i).await,
         _ => return super::kit_routes_b::call(ctx, path, i).await,
     })
 }

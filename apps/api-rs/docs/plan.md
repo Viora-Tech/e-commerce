@@ -444,6 +444,18 @@ Rust cannot copy that and stay a read, so each one stays on TS until its issue i
    `store_activity` row), so it stays on TS (see the section above).
    Not started (heavy): `gstInvoices.challans.plan`, `search.filters.get` (browseProducts facets),
    `policies.template` (433-line templates). Off-limits: `emi.settings.get` (payment settings).
+2f. Done 25 Dec (kit 13, `kit_batch13.rs`): `search.filters.get` (the saved filter groups through
+   a `StorefrontFilterConfigSchema` program with a new `filter_group` refine hook, plus
+   `filterSources`: the facets `browseProducts` builds with no filters, option and metafield
+   counts, tag groups with their labels; a non-ASCII tag hands back), `policies.template` (all five
+   templates, prose copied from core `policies/templates.ts`, Lexical JSON, `formatMoney` in en-IN),
+   `staff.me`, `staff.roles`, `staff.members` (the better-auth directory read from `member` and
+   `user`; over 100 org members hands back), `returns.list` (filters, search with JS `Number()`
+   rules, claim risk; equal `requested_at` times hand back because TS's order is not fixed).
+   325 in all. Sweep 79/79 (13 hand-backs, all the two warranty claims the parity copy holds at the
+   same instant), DB the same. `tools/zod.ts`: a named-function `.refine` on an object can now map
+   to a `check_hook` (`FN_REFINES`). Not started: `gstInvoices.challans.plan` (needs the whole GST
+   document builder, `buildDocument`, plus `replacementView` and `orderSnapshot`).
 3. Done 25 Dec: simple writes (automatic-collection re-sync, handle change with redirects and
    menus, GSTIN check, consent writer), checked on two DB copies by `tools/write_parity.ts`.
 5. Tier 4 money writes: not started; shadow mode first (TS and Rust on fresh fixtures, rows compared).

@@ -3689,6 +3689,25 @@ extraSections.sweep = async (who, storeId, people) => {
         sweepMore.set('metaobjects.references', refCases)
         sweepMore.set('gstInvoices.seriesNext', [['none', { gstRegistrationId: null }], ['empty', {}]]).set('gstInvoices.queue.stats', [['none', { gstRegistrationId: null }], ['empty', {}]])
       }
+      // Bulk round 25 Dec (kit 13): Search & discovery filters (saved groups with repeats, tags
+      // shaped prefix-value), policy templates, the team and the Returns list.
+      {
+        const [sst] = await owner`select apps, preferences from store where id = ${storeId}`
+        const sapps = (sst?.apps ?? {}) as { installed?: string[] }
+        const sprefs = (sst?.preferences ?? {}) as Record<string, unknown>
+        await owner`update store set apps = ${owner.json({ ...sapps, installed: [...new Set([...(sapps.installed ?? []), 'search'])] })}, preferences = ${owner.json({ ...sprefs, storefrontFilters: { groups: [{ source: 'availability', label: ' In stock ' }, { source: 'option', key: ' Colour ', label: '' }, { source: 'option', key: 'colour' }, { source: 'tagGroup', key: 'size' }, { source: 'price', key: 'ignored' }, { source: 'availability' }, { source: 'metafield', key: 'custom.material' }] } })} where id = ${storeId}`
+        cleanup.push(() => owner`update store set apps = ${owner.json(sapps)}, preferences = ${owner.json(sprefs)} where id = ${storeId}`)
+        const tp = await owner`select id, tags from product where status = 'active' and not is_system_test order by id limit 3`
+        const extra = [['size-xl', 'size-m', 'Color-Dark_Red', 'fit-for-the-pro'], ['size-xl', 'size-10', 'size-9', 'color-dark_red'], ['solo-one', 'size-2xl-and-more']]
+        for (const [k, r] of tp.entries()) await owner`update product set tags = ${[...((r.tags as string[]) ?? []), ...(extra[k] ?? [])]} where id = ${r.id}`
+        cleanup.push(async () => { for (const r of tp) await owner`update product set tags = ${r.tags as string[]} where id = ${r.id}` })
+        sweepMore.set('policies.template', ['refund-policy', 'privacy-policy', 'terms-of-service', 'shipping-policy', 'contact-information', 'bogus'].map((type) => [type, { type }] as [string, unknown]))
+        sweepMore.set('returns.list', [
+          ['default', {}], ['requested', { status: ['requested'] }], ['warranty', { kind: 'warranty' }], ['rto', { kind: 'rto' }], ['hash', { search: '#1' }], ['r-', { search: 'R-2' }], ['text', { search: 'a' }], ['email', { search: '@' }],
+          ['reasons', { reasons: ['damaged', 'wrong_item'] }], ['resolutions', { resolutions: ['refund'] }], ['from', { requestedFrom: '2026-01-01T00:00:00Z' }], ['to', { requestedTo: '2026-12-01T00:00:00.000Z' }],
+          ['page 2', { page: 2, perPage: 1 }], ['page 3', { page: 3, perPage: 2 }], ['big', { search: '99999999999' }], ['exp', { search: '1e3' }], ['zero', { search: '0' }], ['bad per', { perPage: 500 }],
+        ])
+      }
       const sup7 = await owner`select id from supplier where name = 'Parity Supply' limit 1`
       sweepMore.set('purchaseOrders.list', [
         ['draft', { status: 'draft' }], ['number', { search: 'PO 9901' }], ['hash number', { search: '#9903' }], ['name', { search: 'supply' }], ['po name', { search: 'restock' }],
