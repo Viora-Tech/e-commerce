@@ -9,6 +9,7 @@
  * header passed in SWEEP_COOKIE (made by the caller); the script never signs in itself.
  *
  * Usage: SWEEP_COOKIE='name=value; …' bun scripts/route-sweep.ts <out dir> [--spa-only] [--only <regex>]
+ *   [--urls <file.json>]  (route → address for `$param` routes whose list page links nothing)
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -25,6 +26,9 @@ const out = path.resolve(process.argv[2] ?? 'sweep')
 const spaOnly = process.argv.includes('--spa-only')
 const onlyAt = process.argv.indexOf('--only')
 const only = onlyAt > 0 ? new RegExp(process.argv[onlyAt + 1] ?? '') : null
+const urlsAt = process.argv.indexOf('--urls')
+const fixedUrls: Record<string, string> =
+  urlsAt > 0 ? JSON.parse(readFileSync(process.argv[urlsAt + 1] ?? '', 'utf8')) : {}
 const cookie = process.env.SWEEP_COOKIE ?? ''
 if (!cookie) throw new Error('SWEEP_COOKIE is not set')
 
@@ -113,6 +117,8 @@ async function visit(base: string, url: string, shot: string): Promise<Visit> {
 /** Real ids for `$param` segments: the first matching link on the parent list page. */
 const sample = new Map<string, string>()
 async function fill(route: string): Promise<string | null> {
+  const fixed = fixedUrls[route]
+  if (fixed) return fixed
   const parts = route.split('/')
   let url = ''
   for (const part of parts.slice(1)) {
