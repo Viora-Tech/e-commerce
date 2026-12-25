@@ -215,15 +215,20 @@ pub(super) async fn record_change(ctx: &Ctx<'_>, path: &str, input: &In, output:
     }
 }
 
-/// `areaOf` for the namespaces api-rs writes to (mcp/action-areas.ts `NAMESPACE_AREA`).
+/// `areaOf(path) ?? namespace` (mcp/action-areas.ts `NAMESPACE_AREA`; no `PATH_AREA` path is
+/// written here).
 fn area_of(ns: &str) -> String {
     match ns {
-        "orders" | "returns" | "aftercare" | "codRto" => "orders".into(),
-        "themes" | "pages" | "blog" | "navigation" | "redirects" | "policies" | "search" => "online_store".into(),
-        "store" | "storeData" | "appearance" | "notifications" | "shipping" | "checkoutSettings" => "settings".into(),
+        "products" | "collections" | "preorders" | "reviews" | "gstInvoicesProducts" => "products".into(),
+        "orders" | "returns" | "aftercare" | "codRto" | "shipments" | "gstInvoices" => "orders".into(),
+        "customers" | "companies" | "companyContracts" | "customerPrivacy" | "storeCredit" | "loyalty" | "inbox" | "forms" => "customers".into(),
+        "inventory" | "purchaseOrders" | "transfers" | "suppliers" | "inboundShipments" | "purchaseCharges" | "purchaseDocuments" | "serials" => "inventory".into(),
+        "discounts" | "giftCards" => "discounts".into(),
         "metaobjects" | "media" => "content".into(),
-        "collections" | "preorders" | "reviews" | "gstInvoicesProducts" => "products".into(),
-        "purchaseOrders" | "transfers" | "suppliers" | "inboundShipments" | "purchaseCharges" | "purchaseDocuments" | "serials" => "inventory".into(),
+        "analytics" | "dashboard" | "activity" | "seo" => "analytics".into(),
+        "activityLog" | "automations" | "store" | "storeData" | "appearance" | "apiAccess" | "billing" | "shipping" | "deliveryOptions" | "payments" | "checkoutSettings" | "customerAccounts" | "notifications" | "documents" | "apps" | "taxes" | "businessGst" | "profitCosts" | "monthlyExpenses" | "shopifyImport" | "emi" | "umami" | "chatwoot" | "growthbook" | "platformApps" | "searchConsole" | "meilisearch" | "ai" | "staff" | "domains" | "markets" | "catalogs" | "rollouts" => "settings".into(),
+        "marketing" | "affiliates" | "pixels" | "backInStock" | "shortLinks" | "social" | "cartUpsell" | "quantityBreaks" | "salesChannels" => "marketing".into(),
+        "themes" | "pages" | "blog" | "navigation" | "redirects" | "policies" | "search" => "online_store".into(),
         other => other.into(),
     }
 }

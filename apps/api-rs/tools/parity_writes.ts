@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -848,6 +848,153 @@ if (want('pwriter') && LOC) {
   await write('setComponents: missing item', 'products.setComponents', { variantId: VY1, components: [{ variantId: NOPE2, quantity: 1 }] })
   await write('setComponents: own stock again', 'products.setComponents', { variantId: VY1, components: [] })
   await write('setComponents: unknown variant', 'products.setComponents', { variantId: NOPE2, components: [] })
+}
+
+// ---- groups F and G (customers, discounts, order edits) ----
+// Fixtures: customers C1 (email, tags), C2 (no email, a phone), C3 (erased); address A1 on C1;
+// discounts D1 (code) and DM (an app's); data requests DR1 (open) and DR2 (closed); a
+// suppressed email for C1. Orders are the local copy's own: OH (open, parcels), ONP (open, no
+// parcels), OSC (store credit on it), OIMP (imported), a draft, a shipment.
+if (want('customers') || want('orderedits')) {
+  await both(async (sql) => {
+    await sql`insert into customer (id, store_id, email, phone, name, tags, created_at, updated_at) values
+      (${fid('C1')}, ${storeId}, 'c1@parity.test', null, ' Parity One ', ${['VIP', 'sale']}, ${past}, ${past}),
+      (${fid('C2')}, ${storeId}, null, 'cipher-not-real', null, ${[]}, ${past}, ${past}),
+      (${fid('C3')}, ${storeId}, 'c3@parity.test', null, 'Gone', ${[]}, ${past}, ${past})`
+    await sql`update customer set anonymised_at = ${past} where id = ${fid('C3')}`
+    await sql`insert into customer_address (id, store_id, customer_id, name, line1, city, state_code, pincode, phone, is_default, created_at, updated_at) values
+      (${fid('A1')}, ${storeId}, ${fid('C1')}, 'Parity One', '1 Main Rd', 'Pune', 'MH', '411001', '9876543210', true, ${past}, ${past})`
+    await sql`insert into discount (id, store_id, title, kind, code, method, value, created_at, updated_at) values
+      (${fid('D1')}, ${storeId}, 'Parity ten', 'code', 'PARITY10', 'percent', 1000, ${past}, ${past})`
+    await sql`insert into discount (id, store_id, title, kind, code, method, value, managed_by, created_at, updated_at) values
+      (${fid('DM')}, ${storeId}, 'Parity deal', 'automatic', null, 'percent', 500, 'quantity-breaks', ${past}, ${past})`
+    await sql`insert into data_request (id, store_id, number, kind, status, source, customer_id, due_at, created_at, updated_at) values
+      (${fid('DR1')}, ${storeId}, 9001, 'export', 'open', 'email', ${fid('C1')}, ${future}, ${past}, ${past}),
+      (${fid('DR2')}, ${storeId}, 9002, 'delete', 'completed', 'email', null, ${future}, ${past}, ${past})`
+    await sql`insert into email_suppression (id, store_id, email, reason, suppressed_at) values (${fid('ES1')}, ${storeId}, 'c1@parity.test', 'hard_bounce', ${past})`
+    // A shipment (the local copy has none) and an imported order, for the order edits.
+    await sql`insert into shipment (id, store_id, order_id, provider, waybill) values (${fid('SH1')}, ${storeId}, '01a291d0-8cee-7220-94fe-c14d8b002e6c', 'delhivery', 'PARITY-WB-1')`
+    await sql`update "order" set imported_from = 'shopify' where id = '01a291d0-8cff-73eb-9a30-470abd1dd483'`
+  })
+  await fresh()
+}
+if (want('customers')) {
+  const addr = { name: ' Home ', line1: '2 Park St', city: 'Delhi', stateCode: 'dl', pincode: '110001', phone: '+91 98765 43211' }
+  await write('customers.addNote', 'customers.addNote', { customerId: fid('C1'), body: ' Called about the order ' })
+  await write('customers.addNote: unknown', 'customers.addNote', { customerId: NOPE2, body: 'x' })
+  await write('customers.addNote: blank (zod)', 'customers.addNote', { customerId: fid('C1'), body: '  ' }, 'fallback')
+  await write('customers.tagMany: add', 'customers.tagMany', { ids: [fid('C1'), fid('C2'), NOPE2], tag: ' Wholesale ', action: 'add' })
+  await write('customers.tagMany: add again', 'customers.tagMany', { ids: [fid('C1')], tag: 'wholesale', action: 'add' })
+  await write('customers.tagMany: remove', 'customers.tagMany', { ids: [fid('C1'), fid('C2')], tag: 'wholesale', action: 'remove' })
+  await write('customers.tagMany: remove case', 'customers.tagMany', { ids: [fid('C1')], tag: 'VIP', action: 'remove' })
+  await write('customers.addAddress', 'customers.addAddress', { customerId: fid('C1'), address: { ...addr, line2: '  ', businessName: ' Parity Pvt ', gstin: '27AAPFU0939F1ZV' } })
+  await write('customers.addAddress: default', 'customers.addAddress', { customerId: fid('C1'), address: { ...addr, name: 'Office', isDefault: true, isDefaultBilling: true } })
+  await write('customers.addAddress: first one', 'customers.addAddress', { customerId: fid('C2'), address: addr })
+  await write('customers.addAddress: bad PIN', 'customers.addAddress', { customerId: fid('C1'), address: { ...addr, pincode: '011001' } }, 'fallback')
+  await write('customers.addAddress: bad GSTIN', 'customers.addAddress', { customerId: fid('C1'), address: { ...addr, gstin: '27AAPFU0939F1ZX' } }, 'fallback')
+  await write('customers.addAddress: unknown customer', 'customers.addAddress', { customerId: NOPE2, address: addr })
+  await write('customers.updateAddress', 'customers.updateAddress', { customerId: fid('C1'), addressId: fid('A1'), address: { ...addr, name: 'Renamed', isDefaultBilling: true } })
+  await write('customers.updateAddress: clear GSTIN', 'customers.updateAddress', { customerId: fid('C1'), addressId: fid('A1'), address: { ...addr, gstin: '', businessName: null } })
+  await write('customers.updateAddress: not theirs', 'customers.updateAddress', { customerId: fid('C2'), addressId: fid('A1'), address: addr })
+  await write('customers.setDefaultAddress', 'customers.setDefaultAddress', { customerId: fid('C1'), addressId: fid('A1') })
+  await write('customers.setDefaultAddress: not theirs', 'customers.setDefaultAddress', { customerId: fid('C2'), addressId: fid('A1') })
+  await write('customers.setDefaultBillingAddress', 'customers.setDefaultBillingAddress', { customerId: fid('C1'), addressId: fid('A1') })
+  await write('customers.saveSegment: new', 'customers.saveSegment', { name: ' Big spenders ', rules: { conditions: [{ field: 'spend', op: 'gte', value: ' 100000 ' }] } })
+  await write('customers.saveSegment: unknown id', 'customers.saveSegment', { id: NOPE2, name: 'X', rules: {} })
+  await write('customers.create: email', 'customers.create', { name: ' New Person ', email: ' New@Parity.Test ', note: ' hi ', tags: ['A', 'a', ' b '], consent: { email: true, sms: true } })
+  await write('customers.create: with address', 'customers.create', { email: 'addr@parity.test', address: addr, consent: { whatsapp: true } })
+  await write('customers.create: taken email', 'customers.create', { email: 'C1@parity.test' })
+  // A phone is encrypted with a fresh IV on each copy, so that hand-back is not replayed here.
+  await write('customers.create: nothing', 'customers.create', { name: 'Nobody' }, 'fallback')
+  await write('customers.create: bad email', 'customers.create', { email: 'not-an-email' }, 'fallback')
+  await write('privacy.setConsent: email yes', 'customerPrivacy.setConsent', { customerId: fid('C1'), channel: 'email', granted: true })
+  await write('privacy.setConsent: same again', 'customerPrivacy.setConsent', { customerId: fid('C1'), channel: 'email', granted: true })
+  await write('privacy.setConsent: whatsapp no contact', 'customerPrivacy.setConsent', { customerId: fid('C1'), channel: 'whatsapp', granted: true })
+  await write('privacy.setConsent: erased', 'customerPrivacy.setConsent', { customerId: fid('C3'), channel: 'email', granted: true })
+  await write('privacy.setConsent: email no', 'customerPrivacy.setConsent', { customerId: fid('C1'), channel: 'email', granted: false })
+  await write('privacy.setConsentMany: sms', 'customerPrivacy.setConsentMany', { ids: [fid('C1'), fid('C2'), fid('C2'), fid('C3')], channel: 'sms', granted: true })
+  await write('privacy.setConsentMany: email', 'customerPrivacy.setConsentMany', { ids: [fid('C1'), fid('C2')], channel: 'email', granted: true })
+  await write('privacy.allowEmailAgain', 'customerPrivacy.allowEmailAgain', { customerId: fid('C1') })
+  await write('privacy.allowEmailAgain: again', 'customerPrivacy.allowEmailAgain', { customerId: fid('C1') })
+  await write('privacy.allowEmailAgain: no email', 'customerPrivacy.allowEmailAgain', { customerId: fid('C2') })
+  await write('privacy.createRequest: open one', 'customerPrivacy.createRequest', { kind: 'export', source: 'phone', customerId: fid('C1') })
+  await write('privacy.createRequest: new', 'customerPrivacy.createRequest', { kind: 'delete', source: 'email', customerId: fid('C1'), contactEmail: ' c1@parity.test ', note: ' asked twice ' })
+  await write('privacy.createRequest: no customer', 'customerPrivacy.createRequest', { kind: 'export', source: 'other', customerId: null, contactPhone: null })
+  await write('privacy.createRequest: erased', 'customerPrivacy.createRequest', { kind: 'export', source: 'other', customerId: fid('C3') })
+  await write('privacy.createRequest: phone', 'customerPrivacy.createRequest', { kind: 'export', source: 'phone', customerId: null, contactPhone: '9876543210' }, 'fallback')
+  await write('privacy.updateRequest: in progress', 'customerPrivacy.updateRequest', { id: fid('DR1'), status: 'in_progress', resolution: ' working ' })
+  await write('privacy.updateRequest: reject without why', 'customerPrivacy.updateRequest', { id: fid('DR1'), status: 'rejected', resolution: '' })
+  await write('privacy.updateRequest: unlink', 'customerPrivacy.updateRequest', { id: fid('DR1'), customerId: null })
+  await write('privacy.updateRequest: complete', 'customerPrivacy.updateRequest', { id: fid('DR1'), status: 'completed', customerId: fid('C1') })
+  await write('privacy.updateRequest: closed', 'customerPrivacy.updateRequest', { id: fid('DR2'), status: 'open' })
+  await write('privacy.updateRequest: unknown', 'customerPrivacy.updateRequest', { id: NOPE2 })
+}
+if (want('orderedits')) {
+  const [OH] = ((await oTs`select o.id from "order" o where o.status = 'open' and o.imported_from is null and o.fulfillment_status in ('unfulfilled', 'partially_fulfilled') and exists (select 1 from fulfillment_order f where f.order_id = o.id) and not exists (select 1 from store_credit_entry s where s.order_id = o.id) and not exists (select 1 from loyalty_entry l where l.order_id = o.id and l.status = 'pending') order by o.number desc limit 1`) as { id: string }[]).map((r) => r.id)
+  const [ONP] = ((await oTs`select o.id from "order" o where o.status = 'open' and o.imported_from is null and o.fulfillment_status = 'unfulfilled' and not exists (select 1 from fulfillment_order f where f.order_id = o.id) order by o.number desc limit 1`) as { id: string }[]).map((r) => r.id)
+  const [OSC] = ((await oTs`select o.id from "order" o where o.customer_id is not null and exists (select 1 from store_credit_entry s where s.order_id = o.id and s.customer_id = o.customer_id) limit 1`) as { id: string }[]).map((r) => r.id)
+  const [OIMP] = ((await oTs`select id from "order" where imported_from is not null order by id limit 1`) as { id: string }[]).map((r) => r.id)
+  const [ODONE] = ((await oTs`select id from "order" where status <> 'draft' and imported_from is null and fulfillment_status = 'fulfilled' order by id limit 1`) as { id: string }[]).map((r) => r.id)
+  const [DRAFT] = ((await oTs`select id from "order" where status = 'draft' and jsonb_array_length(coalesce(draft_reserved, '[]'::jsonb)) = 0 order by id limit 1`) as { id: string }[]).map((r) => r.id)
+  const [SHIP] = ((await oTs`select id from shipment order by id limit 1`) as { id: string }[]).map((r) => r.id)
+  const dsc = { title: ' Parity sale ', kind: 'code', code: ' summer-25 ', method: 'percent', value: 1500 }
+  await write('discounts.create: code', 'discounts.create', dsc)
+  await write('discounts.create: taken code', 'discounts.create', { ...dsc, code: 'parity10' })
+  await write('discounts.create: automatic fixed', 'discounts.create', { title: 'Flat 100', kind: 'automatic', method: 'fixed', value: 10000, minSubtotalPaise: 50000, customerEligibility: 'first_time' })
+  await write('discounts.create: per product', 'discounts.create', { title: 'Per product', kind: 'automatic', method: 'fixed', value: 0, appliesTo: 'products', appliesToIds: [P1], productValues: { [P1]: 2500 } })
+  await write('discounts.create: free shipping', 'discounts.create', { title: 'Ship free', kind: 'automatic', method: 'free_shipping', value: 0, shippingStates: ['MH', 'KA'], maxShippingPaise: 20000 })
+  await write('discounts.create: bxgy', 'discounts.create', { title: 'B2G1', kind: 'automatic', type: 'bxgy', method: 'percent', value: 10000, appliesTo: 'products', appliesToIds: [P1], bxgy: { buys: { appliesTo: 'products', ids: [P1], kind: 'quantity', quantity: 2, amountPaise: 0 }, gets: { appliesTo: 'products', ids: [P1], quantity: 1 }, maxUsesPerOrder: null } })
+  await write('discounts.create: percent too high (refine)', 'discounts.create', { ...dsc, code: 'HIGH', value: 20000 }, 'fallback')
+  await write('discounts.create: no code (refine)', 'discounts.create', { ...dsc, code: null }, 'fallback')
+  await write('discounts.create: dates', 'discounts.create', { ...dsc, code: 'DATED', startsAt: '2027-01-01T00:00:00Z' }, 'fallback')
+  await write('discounts.update', 'discounts.update', { id: fid('D1'), data: { ...dsc, code: 'PARITY10', title: 'Parity ten (edited)', usageLimit: 100, status: 'disabled' } })
+  await write('discounts.update: app owned', 'discounts.update', { id: fid('DM'), data: dsc })
+  await write('discounts.update: unknown', 'discounts.update', { id: NOPE2, data: { ...dsc, code: 'NOPE' } })
+  await write('discounts.toggle', 'discounts.toggle', { id: fid('D1'), status: 'active' })
+  await write('discounts.toggle: app owned', 'discounts.toggle', { id: fid('DM'), status: 'disabled' })
+  await write('discounts.toggle: unknown', 'discounts.toggle', { id: NOPE2, status: 'active' })
+  await write('discounts.duplicate', 'discounts.duplicate', { id: fid('D1') })
+  await write('discounts.duplicate: twice', 'discounts.duplicate', { id: fid('D1') })
+  await write('discounts.duplicate: app owned', 'discounts.duplicate', { id: fid('DM') })
+  await write('discounts.duplicate: unknown', 'discounts.duplicate', { id: NOPE2 })
+  if (OH) {
+    await write('orders.updateNote', 'orders.updateNote', { orderId: OH, note: '  Leave at the gate  ' })
+    await write('orders.updateNote: same', 'orders.updateNote', { orderId: OH, note: 'Leave at the gate' })
+    await write('orders.updateNote: clear', 'orders.updateNote', { orderId: OH, note: '   ' })
+    await write('orders.holdFulfillment', 'orders.holdFulfillment', { orderId: OH, reason: 'address_check', note: ' Check the flat number ' })
+    await write('orders.holdFulfillment: again', 'orders.holdFulfillment', { orderId: OH, reason: 'other' })
+    await write('orders.releaseFulfillment', 'orders.releaseFulfillment', { orderId: OH })
+    await write('orders.releaseFulfillment: nothing held', 'orders.releaseFulfillment', { orderId: OH })
+    await write('orders.holdFulfillment: no note', 'orders.holdFulfillment', { orderId: OH, reason: 'awaiting_stock' })
+    await write('orders.changeCustomer', 'orders.changeCustomer', { orderId: OH, customerId: fid('C1') })
+    await write('orders.changeCustomer: same', 'orders.changeCustomer', { orderId: OH, customerId: fid('C1') })
+    await write('orders.changeCustomer: erased', 'orders.changeCustomer', { orderId: OH, customerId: fid('C3') })
+    await write('orders.changeCustomer: copy contact', 'orders.changeCustomer', { orderId: OH, customerId: fid('C2'), copyContact: true }, 'fallback')
+  }
+  await write('orders.updateNote: unknown', 'orders.updateNote', { orderId: NOPE2, note: 'x' })
+  await write('orders.holdFulfillment: unknown', 'orders.holdFulfillment', { orderId: NOPE2, reason: 'other' })
+  await write('orders.releaseFulfillment: unknown', 'orders.releaseFulfillment', { orderId: NOPE2 })
+  if (ONP) await write('orders.holdFulfillment: no parcels yet', 'orders.holdFulfillment', { orderId: ONP, reason: 'other' }, 'fallback')
+  if (OIMP) await write('orders.holdFulfillment: imported', 'orders.holdFulfillment', { orderId: OIMP, reason: 'other' })
+  if (ODONE) await write('orders.holdFulfillment: shipped', 'orders.holdFulfillment', { orderId: ODONE, reason: 'other' })
+  if (OSC) await write('orders.changeCustomer: store credit', 'orders.changeCustomer', { orderId: OSC, customerId: fid('C1') })
+  await write('orders.changeCustomer: unknown order', 'orders.changeCustomer', { orderId: NOPE2, customerId: fid('C1') })
+  if (SHIP) {
+    await write('orders.setCourierCharge', 'orders.setCourierCharge', { shipmentId: SHIP, chargePaise: 8500 })
+    await write('orders.setCourierCharge: clear', 'orders.setCourierCharge', { shipmentId: SHIP, chargePaise: null })
+  }
+  await write('orders.setCourierCharge: unknown', 'orders.setCourierCharge', { shipmentId: NOPE2, chargePaise: 1 }, 'fallback')
+  if (DRAFT) {
+    await write('orders.markDraftSeen', 'orders.markDraftSeen', { id: DRAFT })
+    await write('orders.markDraftSeen: again', 'orders.markDraftSeen', { id: DRAFT })
+    await write('orders.releaseDraft', 'orders.releaseDraft', { id: DRAFT })
+  }
+  await write('orders.markDraftSeen: unknown', 'orders.markDraftSeen', { id: NOPE2 })
+  if (OH) await write('orders.releaseDraft: not a draft', 'orders.releaseDraft', { id: OH })
+  await write('customers.noteWhatsappChat', 'customers.noteWhatsappChat', { id: fid('C1'), template: 'payment' })
+  await write('customers.noteWhatsappChat: unknown', 'customers.noteWhatsappChat', { id: NOPE2, template: 'blank' })
+  if (OH) await write('orders.noteWhatsappChat: order', 'orders.noteWhatsappChat', { kind: 'order', id: OH, template: 'shipping_update' })
+  await write('orders.noteWhatsappChat: unknown checkout', 'orders.noteWhatsappChat', { kind: 'checkout', id: NOPE2, template: 'cart_recovery' })
 }
 
 // A last fingerprint of every table on both copies (anything the per-case diff could miss).

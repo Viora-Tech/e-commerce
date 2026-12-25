@@ -328,6 +328,40 @@ full run **337/338** (97 new cases; the one miss was the harness expecting a por
 phone hook rightly hands back, fixed to expect the fallback), then `PW_ONLY=stockdocs,pwriter`
 **98/98**; answers and DB diff match on every case, every table the same at the end. `cargo test --release -- kit_writes_a kit_writes_b mo_values`: 7/7.
 
+## Writes, groups F and G: customers, discounts, order edits (25 Dec)
+
+`src/procs/kit_writes_f.rs` (customers, consent, data requests) and `src/procs/kit_writes_g.rs`
+(discounts, order edits); guards in `kit_routes_writes.rs`. Shared hunks: `edits::zod_email`,
+`edits::validate_gstin` and `customers::normalise_mobile` are `pub(super)`.
+
+Ported (26), none of them sends a message or calls a courier, gateway, email or WhatsApp:
+- `customers.addNote`, `tagMany`, `addAddress`, `updateAddress`, `setDefaultAddress`,
+  `setDefaultBillingAddress`, `saveSegment`, `create` (no phone).
+- `customerPrivacy.setConsent`, `setConsentMany`, `allowEmailAgain`, `createRequest`,
+  `updateRequest` (the consent writer for every channel, with its history row, the privacy audit
+  line and `customer.subscribed`).
+- `discounts.create`, `update`, `toggle`, `duplicate` (Zod's superRefine as a check that hands
+  back, `toRow`, the code clash 409, an app's discount 412).
+- `orders.updateNote`, `holdFulfillment`, `releaseFulfillment`, `setCourierCharge`,
+  `markDraftSeen`, `changeCustomer` (without copying the contact), `releaseDraft` (a draft
+  holding no stock), and `customers.noteWhatsappChat` / `orders.noteWhatsappChat` (the timeline
+  line after a click-to-chat).
+
+Hand-backs kept on purpose: a phone to store on a customer or a data request (TS encrypts with a
+fresh IV, or runs the phone hook); an address, customer or discount TS's checks refuse (TS
+answers the field errors or issues); discount dates and combo deals; an order with no parcels yet
+(TS makes them before holding); loyalty points waiting on a moved order; copying the contact on a
+customer change; a draft holding stock; a shipment TS cannot find; non-ASCII tags, notes and
+emails where JS case or UTF-16 rules apply; uppercase uuids. Still on TS: `orders.updateContact`,
+`collectPayment`, `setStatus`, `markImportedPaid` (a `Date.now()` reference), `saveDraft`,
+`reserveDraft`, every delete.
+
+Fix in `writes.rs`: the activity row's area now follows the whole `NAMESPACE_AREA` map (it had
+only the namespaces written so far; `customerPrivacy` came out as its own area, TS says
+`customers`).
+
+Sweep `tools/parity_writes.ts` sections `customers` and `orderedits`: see the handoff note.
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up

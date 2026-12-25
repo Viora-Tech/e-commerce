@@ -38,7 +38,7 @@ fn nullable_str(i: &In, k: &str, trim: bool, min: usize, max: usize) -> R<Option
 }
 
 /// Zod 4's `z.email()` pattern.
-fn zod_email(s: &str) -> bool {
+pub(super) fn zod_email(s: &str) -> bool {
     let re = regex::Regex::new(
         r"^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$",
     )
@@ -288,7 +288,7 @@ const GST_CODES: [&str; 36] = [
 ];
 
 /// `validateGstin`: shape, state code, check character; Err(the message TS shows).
-fn validate_gstin(raw: &str) -> Result<String, &'static str> {
+pub(super) fn validate_gstin(raw: &str) -> Result<String, &'static str> {
     let g = js_trim(raw).to_uppercase();
     let shape = regex::Regex::new(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$").expect("gstin regex");
     if !shape.is_match(&g) {

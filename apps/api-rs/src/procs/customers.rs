@@ -404,7 +404,7 @@ pub(super) const CUSTOMER_COLS: &[(&str, &str)] = &[
 ];
 
 /// `normaliseMobile`: a 10-digit Indian mobile, or None.
-fn normalise_mobile(raw: &str) -> Option<String> {
+pub(super) fn normalise_mobile(raw: &str) -> Option<String> {
     let digits = crate::crypto::phone_digits(raw);
     let local = if digits.len() == 12 && digits.starts_with("91") { &digits[2..] } else { &digits[..] };
     let t = if local.len() == 11 && local.starts_with('0') { &local[1..] } else { local };
