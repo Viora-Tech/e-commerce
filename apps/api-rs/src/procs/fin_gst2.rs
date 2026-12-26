@@ -1078,10 +1078,25 @@ pub async fn gst_challans_download(ctx: &Ctx<'_>, i: In) -> R<V> {
     let input = parse_in(zprog!("in_fin_gst_id_only"), &i)?;
     let id = super::kit_writes_a::uuid_at(&input, "id")?;
     require_installed(ctx).await?;
-    if query_opt_c(ctx, r#"select 1 from "delivery_challan" where "delivery_challan"."id" = $1"#, &[&id]).await?.is_none() {
+    let Some(row) = query_opt_c(ctx, r#"select "number", "status", "snapshot" from "delivery_challan" where "delivery_challan"."id" = $1"#, &[&id]).await? else {
         return Err(missing("Delivery challan not found"));
+    };
+    let (number, status): (String, String) = (row.get(0), row.get(1));
+    // ChallanSnapshotSchema is the document schema with kind 'delivery_challan': parse it under
+    // a document kind, then put the challan kind back.
+    let mut raw: Value = row.get::<_, Option<Value>>(2).unwrap_or(Value::Null);
+    if raw.get("kind").and_then(Value::as_str) != Some("delivery_challan") {
+        return Err(back("a challan snapshot TS refuses"));
     }
-    Err(back("the challan PDF is drawn in TS"))
+    raw["kind"] = Value::String("tax_invoice".into());
+    let mut doc = match super::zparse::safe_parse(zprog!("document_snapshot"), &raw) {
+        Ok(Some(d)) => d,
+        _ => return Err(back("a challan snapshot TS refuses")),
+    };
+    doc["kind"] = Value::String("delivery_challan".into());
+    let settings = super::gst_document::invoice_settings_or_default(ctx).await?;
+    let bytes = super::pdf_invoice::draw_challan(&doc, &settings, status == "cancelled").map_err(|e| back(format!("challan PDF: {e}")))?;
+    Ok(V::file(format!("{}.pdf", number.replace('/', "-")), "application/pdf", bytes))
 }
 
 // ---- PDFs (gst-invoices-files.ts) --------------------------------------------------------------
@@ -1339,7 +1354,7 @@ pub async fn gst_save_edit(ctx: &Ctx<'_>, i: In) -> R<V> {
     Err(back("the edit is rebuilt by the issue engine and its PDF drawn in TS"))
 }
 
-/// `gstInvoices.getVersionPdf`: a missing invoice or version here; the PDF hands back.
+/// `gstInvoices.getVersionPdf`: an earlier version drawn now with the store's look (pdf_invoice.rs).
 pub async fn gst_get_version_pdf(ctx: &Ctx<'_>, i: In) -> R<V> {
     let input = parse_in(zprog!("in_fin_gst_version_pdf"), &i)?;
     let id = super::kit_writes_a::uuid_at(&input, "id")?;
@@ -1356,8 +1371,15 @@ pub async fn gst_get_version_pdf(ctx: &Ctx<'_>, i: In) -> R<V> {
     )
     .await?;
     let Some(snap) = snap else { return Err(missing(format!("version {version} not found"))) };
-    snapshot_of(&snap.get::<_, Option<Value>>(0).unwrap_or(Value::Null))?;
-    Err(back("the version PDF is drawn in TS"))
+    let doc = snapshot_of(&snap.get::<_, Option<Value>>(0).unwrap_or(Value::Null))?;
+    let settings = super::gst_document::invoice_settings_or_default(ctx).await?;
+    let bytes = super::pdf_invoice::draw(&doc, &settings).map_err(|e| back(format!("version PDF: {e}")))?;
+    let name = super::files_gst::pdf_name_of(ctx, id).await?;
+    let name = match name.strip_suffix(".pdf") {
+        Some(stem) => format!("{stem}-v{version}.pdf"),
+        None => format!("{name}-v{version}.pdf"),
+    };
+    Ok(V::file(name, "application/pdf", bytes))
 }
 
 #[cfg(test)]

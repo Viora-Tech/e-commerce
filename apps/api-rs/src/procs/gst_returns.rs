@@ -901,14 +901,16 @@ pub async fn gst_returns_gstr1_csv(ctx: &Ctx<'_>, i: In) -> R<V> {
     Ok(V::file(format!("{}.csv", file_base("GSTR1_summary", &r.gstin, &r.period)), "text/csv", csv(&rows).into_bytes()))
 }
 
-/// `gstInvoices.returns.gstr3b`: 3.1 and 3.2 as a CSV (the PDF stays on TS).
+/// `gstInvoices.returns.gstr3b`: 3.1 and 3.2 as a CSV or the one-page PDF.
 pub async fn gst_returns_gstr3b(ctx: &Ctx<'_>, i: In) -> R<V> {
     let input = parse_in(zprog!("in_gst_returns_gstr3b"), &i)?;
-    if input["format"] != "csv" {
-        return Err(hand_back("the GSTR-3B PDF (rendered in TS)"));
-    }
     let r = load(ctx, &input).await?;
     let b = gstr3b(&r.g, &r.gstin, &r.period);
+    if input["format"] != "csv" {
+        // The one-page PDF (gstr3b-pdf.tsx), drawn by pdf_draw.rs; what it cannot draw goes to TS.
+        let bytes = super::pdf_docs::gstr3b(&b, &r.gstin, &r.legal_name, &r.period, konst_state_name).map_err(|e| hand_back(format!("GSTR-3B PDF: {e}")))?;
+        return Ok(V::file(format!("{}.pdf", file_base("GSTR3B", &r.gstin, &r.period)), "application/pdf", bytes));
+    }
     let line = |label: &str, row: &Value| -> Vec<String> {
         let p = |k: &str| amount(row[k].as_i64().unwrap_or(0));
         vec![label.to_string(), p("taxablePaise"), p("igstPaise"), p("cgstPaise"), p("sgstPaise"), p("cessPaise")]

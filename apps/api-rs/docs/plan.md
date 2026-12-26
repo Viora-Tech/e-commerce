@@ -1912,3 +1912,10 @@ Still on TS after round 3, and what each needs:
 - `onboarding.create`: `createStore` plus Better Auth's `createOrganization` and
   `setActiveOrganization`.
 - `account.setAvatar`: needs image resizing; no approved crate.
+## PDFs drawn in Rust (unswept, 26 Dec)
+
+`pdf_font.rs` (TrueType reader + glyph subsetter), `pdf_draw.rs` (flexbox subset + text layout +
+lopdf writer), `pdf_docs.rs` (GSTR-3B), `pdf_po.rs` (purchase order), `pdf_invoice.rs` (Classic,
+Minimal, GST compact; challans). One-page documents only; anything that might break a page, Polish
+templates, pictures, QR, foreign currency, Devanagari/CJK hand back. Next: contracts, stickers,
+India Post label, courier label sheet/manifest. See docs/handoff/changes/2026-12-26-api-rs-files.md.

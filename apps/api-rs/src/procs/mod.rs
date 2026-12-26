@@ -218,6 +218,11 @@ mod email_invites;
 mod files_out;
 mod files_gst;
 mod files_misc;
+mod pdf_font;
+mod pdf_draw;
+mod pdf_docs;
+mod pdf_po;
+mod pdf_invoice;
 pub mod kit_routes_files;
 
 use crate::rpc::{Out, RpcError, V};

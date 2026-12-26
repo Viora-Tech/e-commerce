@@ -1270,21 +1270,83 @@ fn pdf_filename(r: &PdfRow) -> R<String> {
     Ok(format!("{label}-{order}.pdf"))
 }
 
-/// `pdfBytes` when the PDF is stored: its bytes from the store's bucket. A PDF still to draw,
-/// a missing object (TS draws it again) or the local folder hands back.
-async fn stored_pdf(provider: &super::storage::Provider, r: &PdfRow) -> R<Vec<u8>> {
+/// A document's PDF as `pdfBytes` finds it: the stored file, or one to draw now (`renderAndStore`).
+/// Planning writes nothing, so every hand-back comes before the first write.
+enum Pdf {
+    Stored(Vec<u8>),
+    Drawn { bytes: Vec<u8>, key: String, updated_at: DateTime<Utc> },
+}
+
+impl Pdf {
+    fn bytes(&self) -> &[u8] {
+        match self {
+            Pdf::Stored(b) | Pdf::Drawn { bytes: b, .. } => b,
+        }
+    }
+}
+
+/// `pdfBytes` up to its writes: the stored bytes when the file is ready and in the bucket, else
+/// the document drawn with the store's look (pdf_invoice.rs; what it cannot draw hands back).
+async fn plan_pdf(ctx: &Ctx<'_>, provider: &super::storage::Provider, r: &PdfRow) -> R<Pdf> {
     if !has_pdf(r) {
         let n = r.number.as_deref().unwrap_or("This invoice");
         return Err(bad(format!("{n} was issued outside {BRAND}, so there is no PDF here")));
     }
-    let key = match (&r.pdf_status[..], r.pdf_key.as_deref()) {
-        ("ready", Some(k)) if !k.is_empty() => k,
-        _ => return Err(back("the PDF is not stored yet: renderAndStore draws it (react-pdf, TS)")),
-    };
-    match provider.get(key).await? {
-        Some(b) => Ok(b),
-        None => Err(back("the stored PDF is missing: renderAndStore draws it again (TS)")),
+    if let ("ready", Some(k)) = (&r.pdf_status[..], r.pdf_key.as_deref().filter(|k| !k.is_empty())) {
+        if let Some(b) = provider.get(k).await? {
+            return Ok(Pdf::Stored(b));
+        }
     }
+    // renderAndStore: printableSnapshot (the row's number on an issued document), the store's
+    // settings, a new private key unless the row has one.
+    let mut doc = match super::zparse::safe_parse(zprog!("document_snapshot"), &r.snapshot) {
+        Ok(Some(d)) => d,
+        _ => return Err(back("a snapshot the schema refuses (TS marks the PDF failed)")),
+    };
+    if let Some(n) = r.number.as_deref().filter(|n| !n.is_empty()) {
+        if doc.get("number").and_then(Value::as_str).is_none_or(str::is_empty) {
+            doc["number"] = Value::String(n.to_string());
+        }
+    }
+    let settings = super::gst_document::invoice_settings_or_default(ctx).await?;
+    let bytes = super::pdf_invoice::draw(&doc, &settings).map_err(|e| back(format!("invoice PDF: {e}")))?;
+    let row = query_opt_c(
+        ctx,
+        &format!(
+            // rust-api-ok: NEW_ID_SQL is a fixed fragment (newId() for the key)
+            r#"select "updated_at", ({}) ::text from "invoice" where "invoice"."id" = $1"#,
+            super::writes::NEW_ID_SQL
+        ),
+        &[&r.id],
+    )
+    .await?;
+    let Some(row) = row else { return Err(back("the document went away")) };
+    let key = match r.pdf_key.as_deref().filter(|k| !k.is_empty()) {
+        Some(k) => k.to_string(),
+        None => format!("stores/{}/private/invoices/{}.pdf", ctx.scope.member.store_id, row.get::<_, String>(1)),
+    };
+    Ok(Pdf::Drawn { bytes, key, updated_at: row.get(0) })
+}
+
+/// The writes of `renderAndStore`: the file kept, the row marked ready (if unchanged).
+async fn commit_pdf(ctx: &Ctx<'_>, provider: &super::storage::Provider, id: uuid::Uuid, p: &Pdf) -> R<()> {
+    let Pdf::Drawn { bytes, key, updated_at } = p else { return Ok(()) };
+    provider.put(key, bytes, "application/pdf").await?;
+    let now = super::kit_writes_a::now();
+    exec_c(
+        ctx,
+        r#"update "invoice" set "pdf_key" = $2, "pdf_status" = 'ready', "pdf_error" = null, "updated_at" = $3 where ("invoice"."id" = $1 and "invoice"."updated_at" = $4)"#,
+        &[&id, key, &now, updated_at],
+    )
+    .await?;
+    Ok(())
+}
+
+/// `pdfFilename` of one document (`documentsByIds` row); a missing one is "Document not found".
+pub(super) async fn pdf_name_of(ctx: &Ctx<'_>, id: uuid::Uuid) -> R<String> {
+    let rows = documents_by_ids(ctx, &[id]).await?;
+    let Some(row) = rows.first() else { return Err(missing("Document not found")) };
+    pdf_filename(row)
 }
 
 /// `markPrinted`: the first print time of each document.
@@ -1305,10 +1367,11 @@ pub(super) async fn download(ctx: &Ctx<'_>, i: In) -> R<V> {
     let rows = documents_by_ids(ctx, &[id]).await?;
     let Some(row) = rows.first() else { return Err(missing("Document not found")) };
     let provider = super::storage::provider_for(ctx).await?;
-    let bytes = stored_pdf(&provider, row).await?;
+    let pdf = plan_pdf(ctx, &provider, row).await?;
     let name = pdf_filename(row)?;
+    commit_pdf(ctx, &provider, row.id, &pdf).await?;
     mark_printed(ctx, &[row.id]).await?;
-    Ok(V::file(name, "application/pdf", bytes))
+    Ok(V::file(name, "application/pdf", pdf.bytes().to_vec()))
 }
 
 /// `selectedIds`: the ticked ids, or the filter's first 200 by invoice date.
@@ -1361,9 +1424,12 @@ async fn bulk(ctx: &Ctx<'_>, i: &In, print: bool) -> R<V> {
         }
     }
     let provider = super::storage::provider_for(ctx).await?;
+    let mut plans: Vec<Pdf> = vec![];
     let mut files: Vec<(String, Vec<u8>)> = vec![];
     for r in &rows {
-        files.push((pdf_filename(r)?, stored_pdf(&provider, r).await?));
+        let p = plan_pdf(ctx, &provider, r).await?;
+        files.push((pdf_filename(r)?, p.bytes().to_vec()));
+        plans.push(p);
     }
     let out = if print {
         V::file("invoices-print.pdf", "application/pdf", super::files_out::merge_pdfs(&files.into_iter().map(|f| f.1).collect::<Vec<_>>())?)
@@ -1371,6 +1437,9 @@ async fn bulk(ctx: &Ctx<'_>, i: &In, print: bool) -> R<V> {
         V::file("invoices.zip", "application/zip", zip_files(files)?)
     };
     super::heavy::heavy(ctx, "bulk").await?;
+    for (r, p) in rows.iter().zip(&plans) {
+        commit_pdf(ctx, &provider, r.id, p).await?;
+    }
     mark_printed(ctx, &rows.iter().map(|r| r.id).collect::<Vec<_>>()).await?;
     Ok(out)
 }

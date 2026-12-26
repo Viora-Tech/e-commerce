@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=couriers4 (courier booking: Create shipment books on the Shiprocket/Delhivery fakes, refusal note after the rollback, DB failure after booking, plain bulk booking; run alone; unswept), leftovers3 (Apps list/connect form/test connection/install and shipping.freeAbove; unswept), leftovers2 (small calls left on TS: onboarding.start/slugAvailability/joinWaitlist, ai.status/settings/saveSettings, apps.orderStates; unswept), leftovers1 (MCP consent page: oauthConsent.request / decide, return-address encoding, auth code row; unswept), files1,files2 (file downloads: GSTR-1 zip, sales register xlsx, stored invoice PDFs, bulk zip and merged PDF, theme zip, store export zip; compared by content (see fileContent), fake S3 started for them; unswept), money18 (money round 18: draft discount check on the copied storefront evaluator, reserveDraft with stock routing, convertDraft refusals; no fakes; unswept), money17 (money round 17: draft market, take over a checkout draft, hold a draft's items, pack by hand, return exchange, re-ship refusals; no fakes needed; unswept), money16 (money round 16: refund options, Cancel order, return refund / store credit; Razorpay fakes; unswept), inbox2,people3 (staff Inbox list/get/panel/send/status/assign/typing/settings/practice/facts/AI switch, Account notifications/push test/remove photo, mobile email-code sign-in; unswept), themes2 (Liquid + ammonia round: Edit code save/create/publish/publishAll, My sections save with Custom HTML, imported Theme settings; queues the theme convert job; swept 41/41), email1 (Settings → Notifications previews + staff.resendInvitation, swept 40/40; resend answers only with AUTH_MAIL_FAKE + PLATFORM_EMAIL_NAME + ADMIN_URL + AUTH_TRUSTED_ORIGINS), askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; swept 48/48), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=couriers4 (courier booking: Create shipment books on the Shiprocket/Delhivery fakes, refusal note after the rollback, DB failure after booking, plain bulk booking; run alone; unswept), leftovers3 (Apps list/connect form/test connection/install and shipping.freeAbove; unswept), leftovers2 (small calls left on TS: onboarding.start/slugAvailability/joinWaitlist, ai.status/settings/saveSettings, apps.orderStates; unswept), leftovers1 (MCP consent page: oauthConsent.request / decide, return-address encoding, auth code row; unswept), files3 (PDFs drawn in Rust: GSTR-3B page, purchase order, delivery challan; reads existing rows, unswept), files1,files2 (file downloads: GSTR-1 zip, sales register xlsx, stored invoice PDFs, bulk zip and merged PDF, theme zip, store export zip; compared by content (see fileContent), fake S3 started for them; unswept), money18 (money round 18: draft discount check on the copied storefront evaluator, reserveDraft with stock routing, convertDraft refusals; no fakes; unswept), money17 (money round 17: draft market, take over a checkout draft, hold a draft's items, pack by hand, return exchange, re-ship refusals; no fakes needed; unswept), money16 (money round 16: refund options, Cancel order, return refund / store credit; Razorpay fakes; unswept), inbox2,people3 (staff Inbox list/get/panel/send/status/assign/typing/settings/practice/facts/AI switch, Account notifications/push test/remove photo, mobile email-code sign-in; unswept), themes2 (Liquid + ammonia round: Edit code save/create/publish/publishAll, My sections save with Custom HTML, imported Theme settings; queues the theme convert job; swept 41/41), email1 (Settings → Notifications previews + staff.resendInvitation, swept 40/40; resend answers only with AUTH_MAIL_FAKE + PLATFORM_EMAIL_NAME + ADMIN_URL + AUTH_TRUSTED_ORIGINS), askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; swept 48/48), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -113,7 +113,7 @@ process.env.API_RS_COURIER_FAKE = courierFake.url
 // content9: the deployment's bucket is a local fake S3 (never a real one) for both sides, TS through
 // S3_ENDPOINT_OVERRIDE in makeS3CompatClient, api-rs through the same env. Only when PW_ONLY names
 // content9, so no other section's storage changes.
-const fakeS3Mod = (process.env.PW_ONLY ?? '').split(',').some((x) => x === 'content9' || x === 'content10' || x === 'files1' || x === 'files2') ? await import('./fake_s3') : null
+const fakeS3Mod = (process.env.PW_ONLY ?? '').split(',').some((x) => x === 'content9' || x === 'content10' || x === 'files1' || x === 'files2' || x === 'files3') ? await import('./fake_s3') : null
 const fakeS3 = fakeS3Mod ? fakeS3Mod.startFakeS3(Number(process.env.PW_FAKE_S3_PORT ?? 4673)) : null
 if (fakeS3Mod && fakeS3) {
   // The S3 provider (not R2, which always names its own endpoint): TS reaches the fake through
@@ -5153,9 +5153,9 @@ if (want('finance1')) {
   await write('gst bulkEmail (hands back)', 'gstInvoices.bulkEmail', { ids: [I('f1I5')] }, 'fallback')
   // gstr1, salesRegister (reads)
   await write('gst gstr1: unknown GST number', 'gstInvoices.gstr1', { from: '2026-11-01T00:00:00.000Z', to: '2026-12-01T00:00:00.000Z', gstRegistrationId: NOPE2 })
-  await write('gst gstr1: the zip (hands back)', 'gstInvoices.gstr1', { from: '2026-11-01T00:00:00.000Z', to: '2026-12-01T00:00:00.000Z', gstRegistrationId: null }, 'fallback')
+  await write('gst gstr1: the zip', 'gstInvoices.gstr1', { from: '2026-11-01T00:00:00.000Z', to: '2026-12-01T00:00:00.000Z', gstRegistrationId: null })
   await write('gst salesRegister: unknown GST number', 'gstInvoices.returns.salesRegister', { period: '2026-11', gstRegistrationId: NOPE2 })
-  await write('gst salesRegister: the xlsx (hands back)', 'gstInvoices.returns.salesRegister', { period: '2026-11', gstRegistrationId: null }, 'fallback')
+  await write('gst salesRegister: the xlsx', 'gstInvoices.returns.salesRegister', { period: '2026-11', gstRegistrationId: null })
 
   // The app removed: the install refusals.
   await both(async (sql) => {
@@ -5442,7 +5442,7 @@ if (want('finance3')) {
   // purchaseOrders.email: refusals only (the send itself is never swept: it would mail out).
   await write('purchaseOrders.email: unknown', 'purchaseOrders.email', { id: NOPE2, to: 'supplier@parity.test' })
   await write('purchaseOrders.email: cancelled', 'purchaseOrders.email', { id: g('PO2'), to: ' Supplier@Parity.test ', message: 'Hi' })
-  await write('purchaseOrders.pdf', 'purchaseOrders.pdf', { id: g('PO1') }, 'fallback')
+  await write('purchaseOrders.pdf', 'purchaseOrders.pdf', { id: g('PO1') })
 
   // monthlyExpenses
   await write('monthlyExpenses.create', 'monthlyExpenses.create', { name: ' Parity ads ', category: 'marketing', amountPaise: 150000, startsOn: '2026-06' })
@@ -8951,6 +8951,13 @@ if (want('files1') && fakeS3) {
   const series = [
     { id: 'pwinv', name: 'PW invoices', kind: 'tax_invoice', rule: 'domestic', pattern: 'PW/{FY}/', pad: 4 },
     { id: 'pwcn', name: 'PW credit notes', kind: 'credit_note', rule: 'domestic', pattern: 'PWC/{FY}/', pad: 4 },
+    // Every kind needs a domestic and an export series, or the settings schema refuses them.
+    { id: 'pwexp', name: 'PW export invoices', kind: 'tax_invoice', rule: 'export', pattern: 'PWE/{FY}/', pad: 4 },
+    { id: 'pwecn', name: 'PW export credit notes', kind: 'credit_note', rule: 'export', pattern: 'PWEC/{FY}/', pad: 4 },
+    { id: 'pwrv', name: 'PW receipt vouchers', kind: 'receipt_voucher', rule: 'domestic', pattern: 'PWRV/{FY}/', pad: 4 },
+    { id: 'pwerv', name: 'PW export receipt vouchers', kind: 'receipt_voucher', rule: 'export', pattern: 'PWERV/{FY}/', pad: 4 },
+    { id: 'pwrfv', name: 'PW refund vouchers', kind: 'refund_voucher', rule: 'domestic', pattern: 'PWRF/{FY}/', pad: 4 },
+    { id: 'pwerf', name: 'PW export refund vouchers', kind: 'refund_voucher', rule: 'export', pattern: 'PWERF/{FY}/', pad: 4 },
   ]
   const g1Settings = { seller: { legalName: 'Parity Files Pvt Ltd', gstin: '06AAAAA0000A1Z5', stateCode: 'HR', line1: '1 Test Road', city: 'Gurugram', pincode: '122001' }, series, lutNumber: 'AD0601230000001' }
   const parsed = inv.InvoiceSettingsSchema.parse(g1Settings)
@@ -9002,12 +9009,12 @@ if (want('files1') && fakeS3) {
   await write('salesRegister: an empty month', 'gstInvoices.returns.salesRegister', { period: '2018-09', gstRegistrationId: null })
   await write('download: stored PDF (marks printed)', 'gstInvoices.download', { id: k('I1') })
   await write('download: again (already printed)', 'gstInvoices.download', { id: k('I1') })
-  await write('download: stored key missing in the bucket (TS draws it)', 'gstInvoices.download', { id: k('I4') }, 'fallback')
-  await write('download: not drawn yet (react-pdf, TS)', 'gstInvoices.download', { id: k('I3') }, 'fallback')
+  await write('download: stored key missing in the bucket (drawn again and stored)', 'gstInvoices.download', { id: k('I4') })
+  await write('download: not drawn yet (drawn, stored, marked ready)', 'gstInvoices.download', { id: k('I3') })
   await write('download: unknown id', 'gstInvoices.download', { id: NOPE })
   await write('bulkDownload: two stored PDFs + a credit note', 'gstInvoices.bulkDownload', { ids: [k('I2'), k('I1'), k('C1')] })
   await write('bulkDownload: the same id twice (one file)', 'gstInvoices.bulkDownload', { ids: [k('I1'), k('I1')] })
-  await write('bulkDownload: one not drawn yet (TS)', 'gstInvoices.bulkDownload', { ids: [k('I1'), k('I3')] }, 'fallback')
+  await write('bulkDownload: one drawn earlier in this run', 'gstInvoices.bulkDownload', { ids: [k('I1'), k('I3')] })
   await write('bulkDownload: none found', 'gstInvoices.bulkDownload', { ids: [NOPE] })
   await write('bulkPrint: merged (3 pages)', 'gstInvoices.bulkPrint', { ids: [k('I1'), k('I2')] })
   await write('bulkPrint: by filter (July, issued)', 'gstInvoices.bulkPrint', { filter: { from: july.from, to: july.to, status: 'issued', kind: 'tax_invoice', gstRegistrationId: null } }, 'fallback')
@@ -9034,7 +9041,7 @@ if (want('files2') && fakeS3) {
     if (theme) {
       await sql`insert into theme_file (id, store_id, theme_id, path, body, draft_body, encoding) values
         (${k('TF1')}, ${storeId}, ${theme.id}, 'assets/pw-files2.png', 'iVBORw0KGgo=', null, 'base64'),
-        (${k('TF2')}, ${storeId}, ${theme.id}, 'snippets/pw-files2.liquid', '<p>{{ "a" }}</p> /theme-assets/${theme.id}/x.css', '<p>draft</p>', 'utf8')`
+        (${k('TF2')}, ${storeId}, ${theme.id}, 'snippets/pw-files2.liquid', ${`<p>{{ "a" }}</p> /theme-assets/${theme.id}/x.css`}, '<p>draft</p>', 'utf8')`
       await sql`insert into theme_template (id, store_id, theme_id, template, suffix, sections) values
         (${k('TT1')}, ${storeId}, ${theme.id}, 'page', 'pwfiles', ${sql.json({ content: [{ type: 'Hero', props: { id: 'h1', image: `/theme-assets/${theme.id}/pw-files2.png`, n: 1.5, '2': 'two', '10': 'ten' } }] } as never)})`
       await sql`update page set template_suffix = 'pwfiles' where id = ${fid('P1')}`
@@ -9059,6 +9066,24 @@ if (want('files2') && fakeS3) {
     await sql`update store set storage = ${f2Storage === null ? null : sql.json(f2Storage as never)} where id = ${storeId}`
     await sql`update page set template_suffix = null where id = ${fid('P1')}`
   })
+  await fresh()
+}
+// ---- files3: PDFs drawn in Rust (pdf_draw.rs + pdf_docs/pdf_po/pdf_invoice.rs, unswept), compared
+// as page count + each page's text (fileContent). Reads rows other sections leave behind (any
+// purchase order, any delivery challan, the store's GST months); nothing is written except the
+// heavy budget. Needs the invoice fonts (INVOICE_FONTS_DIR or packages/invoices/fonts above cwd).
+if (want('files3')) {
+  const [po] = (await oTs`select id from purchase_order order by number limit 1`) as { id: string }[]
+  if (po) await write('purchaseOrders.pdf: the first purchase order', 'purchaseOrders.pdf', { id: po.id })
+  await write('purchaseOrders.pdf: unknown', 'purchaseOrders.pdf', { id: NOPE })
+  const [ch] = (await oTs`select id from delivery_challan order by issued_at limit 1`) as { id: string }[]
+  if (ch) await write('challans.download: three copies', 'gstInvoices.challans.download', { id: ch.id })
+  const [mo] = (await oTs`select to_char(issued_at at time zone 'Asia/Kolkata', 'YYYY-MM') as p from invoice where kind = 'tax_invoice' and status = 'issued' order by issued_at desc limit 1`) as { p: string }[]
+  if (mo) {
+    await write('returns.gstr3b: the PDF', 'gstInvoices.returns.gstr3b', { period: mo.p, gstRegistrationId: null, format: 'pdf' })
+    await write('returns.gstr3b: the CSV', 'gstInvoices.returns.gstr3b', { period: mo.p, gstRegistrationId: null, format: 'csv' })
+  }
+  await write('returns.gstr3b: a month with nothing', 'gstInvoices.returns.gstr3b', { period: '2019-02', gstRegistrationId: null, format: 'pdf' })
   await fresh()
 }
 // ---- leftovers1 (unswept when written): the MCP consent page, oauthConsent.request / decide
