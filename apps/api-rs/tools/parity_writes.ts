@@ -7631,7 +7631,7 @@ if (want('ai2') && aiFake) {
       (${mid(10)}, ${storeId}, ${ib('C4')}, 'shopper', 'text', 'boom: the model is down for this one', null)`
   })
   await fresh()
-  await ai2Case('inbox.suggestReplies: guest on a product page', 'inbox.suggestReplies', { id: ib('C1') })
+  await ai2Case('inbox.suggestReplies: guest on a product page', 'inbox.suggestReplies', { id: ib('C1') }, 'fallback')
   await ai2Case('inbox.suggestReplies: reply not due (no model call)', 'inbox.suggestReplies', { id: ib('C2') })
   await ai2Case('inbox.suggestReplies: unknown chat', 'inbox.suggestReplies', { id: NOPE })
   await ai2Case('inbox.suggestReplies: bad id (zod)', 'inbox.suggestReplies', { id: 'nope' }, 'fallback')
@@ -7641,13 +7641,13 @@ if (want('ai2') && aiFake) {
   await ai2Case('inbox.summarise: unknown chat', 'inbox.summarise', { id: NOPE, language: 'en' })
   await ai2Case('inbox.summarise: bad language (zod)', 'inbox.summarise', { id: ib('C1'), language: 'fr' }, 'fallback')
   await ai2Case('inbox.training.scenario: sales 2', 'inbox.training.scenario', { category: 'sales', index: 2 })
-  await ai2Case('inbox.training.scenario: store policies 2 (past answer)', 'inbox.training.scenario', { category: 'store_policies', index: 2 })
+  await ai2Case('inbox.training.scenario: store policies 2 (past answer)', 'inbox.training.scenario', { category: 'store_policies', index: 2 }, 'fallback')
   await ai2Case('inbox.training.scenario: support 7 wraps', 'inbox.training.scenario', { category: 'support', index: 7 })
   await ai2Case('inbox.training.scenario: index 1001 (zod)', 'inbox.training.scenario', { category: 'sales', index: 1001 }, 'fallback')
   // Learning off: no past team answers in the prompt.
   await both((sql) => sql`update store set apps = jsonb_set(apps, '{settings,inbox,ai,learn}', 'false'::jsonb) where id = ${storeId}`)
   await fresh()
-  await ai2Case('inbox.training.scenario: learning off', 'inbox.training.scenario', { category: 'store_policies', index: 2 })
+  await ai2Case('inbox.training.scenario: learning off', 'inbox.training.scenario', { category: 'store_policies', index: 2 }, 'fallback')
   // A signed-in shopper with an open cart: getCart is not ported (falls back before any model call).
   if (buyer) {
     await both(async (sql) => {
