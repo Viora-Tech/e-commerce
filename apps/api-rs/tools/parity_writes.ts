@@ -6438,7 +6438,7 @@ if (want('money17')) {
   const mwrite = async (name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port') => {
     await write(name, path, input, expect)
     const [a, b] = [await state(oTs), await state(oRs)]
-    if (a !== b) results.push({ name: `${name}: state`, path, kind: 'port', answer: false, db: false, touched: [], ok: false, note: `ts ${a} rs ${b}`.slice(0, 600) })
+    if (a !== b) results.push({ name: `${name}: state`, path, kind: 'port', answer: false, db: false, touched: [], ok: false, note: ((at) => `differ at ${at}: ts …${a.slice(Math.max(0, at - 160), at + 200)} | rs …${b.slice(Math.max(0, at - 160), at + 200)}`)([...a].findIndex((c, i) => c !== b[i])) })
   }
   // draftMarket (writes an activity row on both sides).
   await mwrite('draftMarket: India', 'orders.draftMarket', { countryCode: 'IN' })
@@ -6549,7 +6549,7 @@ if (want('money18')) {
   const mwrite = async (name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port') => {
     await write(name, path, input, expect)
     const [a, b] = [await state(oTs), await state(oRs)]
-    if (a !== b) results.push({ name: `${name}: state`, path, kind: 'port', answer: false, db: false, touched: [], ok: false, note: `ts ${a} rs ${b}`.slice(0, 600) })
+    if (a !== b) results.push({ name: `${name}: state`, path, kind: 'port', answer: false, db: false, touched: [], ok: false, note: ((at) => `differ at ${at}: ts …${a.slice(Math.max(0, at - 160), at + 200)} | rs …${b.slice(Math.max(0, at - 160), at + 200)}`)([...a].findIndex((c, i) => c !== b[i])) })
   }
   // checkDraftDiscount (a read).
   await mwrite('checkDraftDiscount: unknown code', 'orders.checkDraftDiscount', { code: ' pw-nope-m8 ', lines: [{ variantId: V1, quantity: 2 }] })
@@ -6629,7 +6629,7 @@ if (want('money19')) {
   const mwrite = async (name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port') => {
     await write(name, path, input, expect)
     const [a, b] = [await state(oTs), await state(oRs)]
-    if (a !== b) results.push({ name: `${name}: state`, path, kind: 'port', answer: false, db: false, touched: [], ok: false, note: `ts ${a} rs ${b}`.slice(0, 600) })
+    if (a !== b) results.push({ name: `${name}: state`, path, kind: 'port', answer: false, db: false, touched: [], ok: false, note: ((at) => `differ at ${at}: ts …${a.slice(Math.max(0, at - 160), at + 200)} | rs …${b.slice(Math.max(0, at - 160), at + 200)}`)([...a].findIndex((c, i) => c !== b[i])) })
   }
   // orders.replacement.
   await mwrite('replacement: not linked', 'orders.replacement', { orderId: m('R3') })
@@ -6751,7 +6751,7 @@ if (want('money20')) {
   const mwrite = async (name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port') => {
     await write(name, path, input, expect)
     const [a, b] = [await state(oTs), await state(oRs)]
-    if (a !== b) results.push({ name: `${name}: state`, path, kind: 'port', answer: false, db: false, touched: [], ok: false, note: `ts ${a} rs ${b}`.slice(0, 600) })
+    if (a !== b) results.push({ name: `${name}: state`, path, kind: 'port', answer: false, db: false, touched: [], ok: false, note: ((at) => `differ at ${at}: ts …${a.slice(Math.max(0, at - 160), at + 200)} | rs …${b.slice(Math.max(0, at - 160), at + 200)}`)([...a].findIndex((c, i) => c !== b[i])) })
   }
   await mwrite('convertDraft: two rates, shipping, net 7, COD kept', 'orders.convertDraft', { id: m('D1') }, routed)
   await mwrite('convertDraft: to Karnataka (IGST), discount code counted', 'orders.convertDraft', { id: m('D2'), paymentMethod: ' manual ' }, routed)
@@ -6884,7 +6884,7 @@ if (want('money21')) {
   const mwrite = async (name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port') => {
     await write(name, path, input, expect)
     const [a, b] = [await state(oTs), await state(oRs)]
-    if (a !== b) results.push({ name: `${name}: state`, path, kind: 'port', answer: false, db: false, touched: [], ok: false, note: `ts ${a} rs ${b}`.slice(0, 600) })
+    if (a !== b) results.push({ name: `${name}: state`, path, kind: 'port', answer: false, db: false, touched: [], ok: false, note: ((at) => `differ at ${at}: ts …${a.slice(Math.max(0, at - 160), at + 200)} | rs …${b.slice(Math.max(0, at - 160), at + 200)}`)([...a].findIndex((c, i) => c !== b[i])) })
   }
   const ed = (f: Record<string, unknown>) => ({ refund: 'none', requestPayment: false, ...f })
   // Unpaid orders: the offline payment moves to the new total.
