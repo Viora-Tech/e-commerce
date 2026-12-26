@@ -688,3 +688,74 @@ describe('shiprocketFactory base URL', () => {
     })
   })
 })
+
+describe('ShiprocketProvider pickup already asked and refusal words (26 Dec 2026)', () => {
+  const parcels = [{ waybill: 'SR1', providerRef: '777' }]
+  const pickupInput = { parcels } as unknown as Parameters<ShiprocketProvider['schedulePickup']>[0]
+
+  it('counts a parcel already on a pickup as done (200 with a message)', async () => {
+    const f = fakeFetch(
+      withLogin({
+        '/v1/external/courier/generate/pickup': () =>
+          json({ pickup_status: 0, message: 'Already in Pickup Queue.' }),
+      }),
+    )
+    const p = new ShiprocketProvider({ ...config, fetchImpl: f.impl })
+    await expect(p.schedulePickup(pickupInput)).resolves.toEqual({ providerPickupId: 'SR1' })
+  })
+
+  it('counts a parcel already on a pickup as done (4xx with a message)', async () => {
+    const f = fakeFetch(
+      withLogin({
+        '/v1/external/courier/generate/pickup': () =>
+          json({ message: 'Pickup is already generated for this shipment' }, 400),
+      }),
+    )
+    const p = new ShiprocketProvider({ ...config, fetchImpl: f.impl })
+    await expect(p.schedulePickup(pickupInput)).resolves.toEqual({ providerPickupId: 'SR1' })
+  })
+
+  it('still fails a real refusal', async () => {
+    const f = fakeFetch(
+      withLogin({
+        '/v1/external/courier/generate/pickup': () =>
+          json({ pickup_status: 0, message: 'Pincode not serviceable' }),
+      }),
+    )
+    const p = new ShiprocketProvider({ ...config, fetchImpl: f.impl })
+    await expect(p.schedulePickup(pickupInput)).rejects.toThrow('Pincode not serviceable')
+  })
+
+  it("shows the courier's words on a 403 after login, not 'rejected the credentials'", async () => {
+    const f = fakeFetch(
+      withLogin({
+        '/v1/external/courier/generate/pickup': () =>
+          json({ message: 'This shipment does not belong to you' }, 403),
+      }),
+    )
+    const p = new ShiprocketProvider({ ...config, fetchImpl: f.impl })
+    const err = await p.schedulePickup(pickupInput).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(CourierError)
+    expect((err as CourierError).message).toContain('This shipment does not belong to you')
+    expect((err as CourierError).message).not.toContain('rejected the credentials')
+  })
+
+  it('marks a wrong pickup location so the admin can explain it', async () => {
+    const f = fakeFetch(
+      withLogin({
+        '/v1/external/orders/create/adhoc': () =>
+          json({
+            message: 'Wrong Pickup location entered. Please choose one location from data given',
+          }),
+      }),
+    )
+    const p = new ShiprocketProvider({ ...config, fetchImpl: f.impl })
+    const err = await p
+      .createShipment({ ...sampleShipment, paymentMode: 'prepaid', codAmountPaise: 0 })
+      .catch((e: unknown) => e)
+    expect((err as CourierError).detail).toEqual({
+      code: 'no_pickup_location',
+      pickupLocationName: 'Waimers Sonipat',
+    })
+  })
+})
