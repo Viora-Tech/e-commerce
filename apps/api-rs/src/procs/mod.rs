@@ -611,6 +611,13 @@ pub fn cell(row: &Row, i: usize) -> V {
         Type::UUID_ARRAY => opt!(Vec<uuid::Uuid>, |x: Vec<uuid::Uuid>| V::A(
             x.into_iter().map(|u| V::S(u.to_string())).collect()
         )),
+        // smallint[] (social_automation.days): numbers, as postgres-js parses them.
+        Type::INT2_ARRAY => opt!(Vec<Option<i16>>, |x: Vec<Option<i16>>| V::A(
+            x.into_iter().map(|n| n.map_or(V::Null, |n| V::I(n as i64))).collect()
+        )),
+        Type::INT4_ARRAY => opt!(Vec<Option<i32>>, |x: Vec<Option<i32>>| V::A(
+            x.into_iter().map(|n| n.map_or(V::Null, |n| V::I(n as i64))).collect()
+        )),
         _ => V::S(format!("<unsupported type {t}>")),
     }
 }

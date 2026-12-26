@@ -476,8 +476,8 @@ const mask = (v: unknown): unknown => {
     // orders10: a signed shop link (`<id>.<expiry ms>.<hmac>`) made now: the expiry is a few ms
     // apart on the two sides, so its signature differs too.
     if (/[0-9a-f-]{36}\.\d{13}\.[A-Za-z0-9_-]{43}/.test(v)) {
-      // billing3: a thank-you link names the order just placed (a new id on each side).
-      const thanks = v.includes('/checkout/thank-you/')
+      // billing3 / outside-pay: a thank-you or recover link names the order or cart just made (a new id on each side).
+      const thanks = v.includes('/checkout/thank-you/') || v.includes('/checkout/recover/')
       return v.replace(/([0-9a-f-]{36})\.(\d{13})\.[A-Za-z0-9_-]{43}/g, (m, id, ms) => (Number(ms) >= runStart ? `${thanks ? '<order>' : id}.<signed>` : m))
     }
     // orders12: customers.signInAs mints a random one-use staff sign-in token (32 bytes, base64url),
@@ -4661,6 +4661,8 @@ if (want('content13')) {
   const k = (s: string) => fid(`c13_${s}`)
   const flow = (trigger: string, start: string | null) => ({ schemaVersion: 1, trigger: { type: trigger, config: {} }, start, nodes: start ? { n1: { kind: 'action', id: 'n1', action: 'order.add_tags', config: { tags: ['c13-vip'] }, next: null } } : {}, settings: {} })
   await both(async (sql) => {
+    // Campaigns an earlier section made carry each side's own clock (ms apart): line them up.
+    await sql`update marketing_campaign set created_at = ${past}, updated_at = ${past} where store_id = ${storeId}`
     await sql`insert into customer_segment (id, store_id, name, rules) values (${k('S1')}, ${storeId}, 'Parity c13 spenders', ${sql.json({ match: 'all', conditions: [{ field: 'orders', op: 'gte', value: '1' }] } as never)})`
     await sql`insert into marketing_campaign (id, store_id, kind, name, status, segment_id, created_at, updated_at) values
       (${k('C1')}, ${storeId}, 'email', 'Parity C13 Sale!', 'draft', ${k('S1')}, ${past}, ${past})`
@@ -8578,8 +8580,8 @@ if (want('outside-meta') && fakes) {
   await outside('salesChannels.pause: chatgpt', 'salesChannels.pause', { channel: 'chatgpt', paused: true })
   await outside('salesChannels.syncNow: chatgpt', 'salesChannels.syncNow', { channel: 'chatgpt' })
   await outside('salesChannels.cancel: chatgpt', 'salesChannels.cancel', { channel: 'chatgpt' })
-  await outside('salesChannels.saveOpenAiFeed: not https', 'salesChannels.saveOpenAiFeed', { endpoint: 'http://feeds.example.test/in' })
-  await outside('salesChannels.saveOpenAiFeed: ok', 'salesChannels.saveOpenAiFeed', { endpoint: 'https://feeds.example.test/in' })
+  await outside('salesChannels.saveOpenAiFeed: not https', 'salesChannels.saveOpenAiFeed', { endpoint: 'http://feeds.example.test/in', apiKey: 'pw-feed-key-0001' }, 'fallback')
+  await outside('salesChannels.saveOpenAiFeed: ok', 'salesChannels.saveOpenAiFeed', { endpoint: 'https://feeds.example.test/in', apiKey: 'pw-feed-key-0001' })
   await outside('salesChannels.disconnect: chatgpt', 'salesChannels.disconnect', { channel: 'chatgpt' })
   await outside('salesChannels.disconnect: instagram (nothing live)', 'salesChannels.disconnect', { channel: 'instagram' })
   await outside('salesChannels.social: instagram', 'salesChannels.social', { channel: 'instagram' })
@@ -8603,7 +8605,7 @@ if (want('outside-meta') && fakes) {
   await setApp('social', true, null)
   await outside('social.connectInfo', 'social.connectInfo', undefined)
   await outside('social.accounts: none', 'social.accounts', undefined)
-  await outside('social.saveSettings', 'social.saveSettings', { brandVoice: '  Calm  ', defaultHashtags: ['keyboards'], approveFirst: true })
+  await outside('social.saveSettings', 'social.saveSettings', { brandVoice: '  Calm  ', language: 'hinglish', defaultHashtags: ['keyboards'], utm: true, approveFirst: true, tone: 'playful', bestTime: false })
   await outside('social.saveXKeys', 'social.saveXKeys', { clientId: 'x-client-0001', clientSecret: 'x-secret-000001' })
   await outside('social.removeXKeys', 'social.removeXKeys', undefined)
   await outside('social.addXAssisted: @handle', 'social.addXAssisted', { handle: '@parity_shop' })
@@ -8657,12 +8659,12 @@ if (want('outside-meta') && fakes) {
   const [mp] = await oTs`select p.id from product p where p.status = 'active' and exists (select 1 from product_media pm where pm.product_id = p.id) and p.handle ~ '^[A-Za-z0-9._~-]+$' order by p.id limit 1`
   const [noPic] = await oTs`select p.id from product p where p.status = 'active' and not exists (select 1 from product_media pm where pm.product_id = p.id) order by p.id limit 1`
   await outside('social.createPost: no product, no files', 'social.createPost', { accountIds: [acct] }, 'fallback')
-  await outside('social.createPost: removed account', 'social.createPost', { productId: (mp?.id ?? NOPE) as string, accountIds: [NOPE] })
+  await outside('social.createPost: removed account', 'social.createPost', { productId: (mp?.id ?? NOPE) as string, accountIds: [NOPE], caption: '' })
   if (noPic) await outside('social.createPost: no picture', 'social.createPost', { productId: noPic.id as string, accountIds: [acct] })
-  await outside('social.createPost: missing product', 'social.createPost', { productId: NOPE, accountIds: [acct] })
+  await outside('social.createPost: missing product', 'social.createPost', { productId: NOPE, accountIds: [acct], caption: '' })
   if (mp) {
     await outside('social.createPost: later, approve first', 'social.createPost', { productId: mp.id as string, accountIds: [acct], approveFirst: true, caption: ' New in ', captions: { instagram: ' IG ' }, scheduledAt: future })
-    await outside('social.postNow', 'social.postNow', { productId: mp.id as string, accountIds: [acct, acct], hashtags: ['now'] })
+    await outside('social.postNow', 'social.postNow', { productId: mp.id as string, accountIds: [acct, acct], caption: ' Now ', hashtags: ['now'] })
   }
   // Caption preview: the template on both sides; an AI style hands back before anything is counted.
   if (mp) {
@@ -8861,7 +8863,7 @@ if (want('content12') && shopifyFake) {
   await both(async (sql) => {
     await sql`update shopify_import_run set status = 'completed', stop_requested_at = null where store_id = ${storeId} and status in ('queued', 'running')`
     await sql`insert into shopify_import_run (id, store_id, mode, resources, dry_run, status, created_by, snapshot, snapshot_taken_at, created_at, updated_at) values
-      (${si('R7')}, ${storeId}, 'api', ${['orders']}, true, 'completed', 'pw', ${sql.json(snapFresh)}, ${new Date(Date.now() - 3_600_000)}, ${past}, ${past})`
+      (${si('R7')}, ${storeId}, 'api', ${['orders']}, true, 'completed', 'pw', ${sql.json(snapFresh)}, ${new Date(snapFresh.takenAt)}, ${past}, ${past})`
   })
   await sync()
   // TS ran every handed-back import twice (its copy, then the replay), so its counter is ahead.
@@ -9869,6 +9871,8 @@ if (want('askai') && aiFake) {
     await both((sql) => sql`update store_member set role_id = ${role === 'staff' ? staffRole.id : member.role_id} where id = ${member.id}`)
     await fresh()
   }
+  // Products an earlier section made carry each side's own clock (ms apart): line them up first.
+  await both((sql) => sql`update product set created_at = date_trunc('minute', created_at) where store_id = ${storeId} and created_at <> date_trunc('minute', created_at)`)
   await fresh()
   // The stream itself: plain text, history and page, Hindi, a refusal before the stream.
   await askCase('text only', 'hello', [[{ text: 'Hi! ' }, { text: 'How can I help?' }]])
