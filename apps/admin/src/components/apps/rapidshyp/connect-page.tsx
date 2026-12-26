@@ -9,6 +9,7 @@ import {
   SelectValue,
 } from '@commerce/ui/shadcn/select'
 import ConnectFields, { type ConnectFieldSpec } from '@/components/apps/shared/connect-fields'
+import CourierAdvancedFields from '@/components/apps/shared/courier-advanced-fields'
 import CourierConnectAside from '@/components/apps/shared/courier-connect-aside'
 import CourierConnectGuide from '@/components/apps/shared/courier-connect-guide'
 import ProviderConnectPage, {
@@ -19,7 +20,6 @@ import { courierConnectContent } from '@/data/courier-apps'
 import { rapidshypAppContent } from '@/data/rapidshyp'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
-import ConnectAdvancedFields from './connect-advanced-fields'
 
 type TestResult = Awaited<ReturnType<typeof api.store.testRapidshypConnection>>
 type Ctx = ConnectContext<TestResult>
@@ -41,15 +41,6 @@ const pickupLocationsOf = (passed: TestResult | null) =>
   passed?.ok ? (passed.pickupLocations ?? []) : []
 
 const filled = (v: string | undefined) => (v ?? '').trim().length > 0
-
-const renderExtras = ({ values, setField, advancedOpen, onAdvancedOpenChange }: Ctx) => (
-  <ConnectAdvancedFields
-    baseUrl={values.baseUrl ?? ''}
-    onField={setField}
-    open={advancedOpen}
-    onOpenChange={onAdvancedOpenChange}
-  />
-)
 
 const renderAside = (ctx: Ctx) => (
   <CourierConnectAside providerId={PROVIDER_ID} ctx={ctx} pickupKey="pickupAddressName" />
@@ -83,6 +74,16 @@ export default function ConnectPage() {
       />
     )
   }
+  const renderExtras = ({ values, setField, advancedOpen, onAdvancedOpenChange }: Ctx) => (
+    <CourierAdvancedFields
+      providerId={PROVIDER_ID}
+      copy={copy.advanced}
+      baseUrl={values.baseUrl ?? ''}
+      onField={setField}
+      open={advancedOpen}
+      onOpenChange={onAdvancedOpenChange}
+    />
+  )
   const renderFields = ({ values, setField, lastPassed }: Ctx) => {
     const pickupLocations = pickupLocationsOf(lastPassed)
     const specs: ConnectFieldSpec[] = [

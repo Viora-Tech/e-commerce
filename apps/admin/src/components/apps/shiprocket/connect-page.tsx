@@ -2,6 +2,7 @@
 
 import { Truck } from '@commerce/ui/icons'
 import ConnectFields, { type ConnectFieldSpec } from '@/components/apps/shared/connect-fields'
+import CourierAdvancedFields from '@/components/apps/shared/courier-advanced-fields'
 import CourierConnectAside from '@/components/apps/shared/courier-connect-aside'
 import CourierConnectGuide from '@/components/apps/shared/courier-connect-guide'
 import ProviderConnectPage, {
@@ -13,7 +14,6 @@ import { courierConnectContent } from '@/data/courier-apps'
 import { shiprocketAppContent } from '@/data/shiprocket'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
-import ConnectAdvancedFields from './connect-advanced-fields'
 
 type Ctx = ConnectContext<TestOutcome>
 const PROVIDER_ID = 'shiprocket'
@@ -31,16 +31,6 @@ const testConnection = (values: FieldValues) =>
   api.store.testShiprocketConnection({ fields: values })
 
 const filled = (v: string | undefined) => (v ?? '').trim().length > 0
-
-const renderExtras = ({ values, setField, advancedOpen, onAdvancedOpenChange }: Ctx) => (
-  <ConnectAdvancedFields
-    baseUrl={values.baseUrl ?? ''}
-    webhookSecret={values.webhookSecret ?? ''}
-    onField={setField}
-    open={advancedOpen}
-    onOpenChange={onAdvancedOpenChange}
-  />
-)
 
 const renderAside = (ctx: Ctx) => (
   <CourierConnectAside providerId={PROVIDER_ID} ctx={ctx} pickupKey="pickupLocationName" />
@@ -77,6 +67,17 @@ export default function ConnectPage() {
       />
     )
   }
+  const renderExtras = ({ values, setField, advancedOpen, onAdvancedOpenChange }: Ctx) => (
+    <CourierAdvancedFields
+      providerId={PROVIDER_ID}
+      copy={copy.advanced}
+      baseUrl={values.baseUrl ?? ''}
+      onField={setField}
+      open={advancedOpen}
+      onOpenChange={onAdvancedOpenChange}
+      webhookSecret={values.webhookSecret ?? ''}
+    />
+  )
   const renderFields = ({ values, setField }: Ctx) => (
     <ConnectFields providerId={PROVIDER_ID} specs={fieldSpecs} values={values} onField={setField} />
   )
