@@ -4088,7 +4088,7 @@ if (want('orders12')) {
   const [cu] = (await oTs`select c.id, c.email from customer c where c.email is not null and c.anonymised_at is null and c.merged_into_id is null order by c.id limit 1`) as { id: string; email: string }[]
   const [gone] = (await oTs`select id from customer where id <> ${cu?.id ?? NOPE} order by id limit 1`) as { id: string }[]
   await both(async (sql) => {
-    if (cu) await sql`insert into email_suppression (id, store_id, email, reason, detail, suppressed_at) values (${fid('o12ES')}, ${storeId}, ${cu.email.trim().toLowerCase()}, 'bounce', 'mailbox full', ${past}) on conflict do nothing`
+    if (cu) await sql`insert into email_suppression (id, store_id, email, reason, detail, suppressed_at) values (${fid('o12ES')}, ${storeId}, ${cu.email.trim().toLowerCase()}, 'hard_bounce', 'mailbox full', ${past}) on conflict do nothing`
     if (gone) await sql`update customer set anonymised_at = ${past} where id = ${gone.id}`
     await sql`update store set login_providers = ${sql.json({ enabled: ['google', 'apple'], providers: { google: { clientId: 'g-fake', clientSecret: 'x' }, apple: { teamId: 't' } } } as never)} where id = ${storeId}`
     if (T) await sql`update "order" set is_test = true where id = ${T.id}`
@@ -8246,6 +8246,12 @@ if (want('outside-meta') && fakes) {
     await fresh()
   }
   const run = (sqlText: string) => both((sql) => sql.unsafe(sqlText))
+  // The throwaway copies come from a local DB that may predate 0325 (Meta ads results): add its
+  // tables to the copies only (the SQL is CREATE ... IF NOT EXISTS).
+  {
+    const m0325 = await Bun.file(new URL('../../../packages/db/drizzle/0325_meta_ads_results.sql', import.meta.url)).text()
+    for (const stmt of m0325.split('--> statement-breakpoint')) if (stmt.trim()) await run(stmt)
+  }
 
   // ---- pixels ----
   await setApp('pixels', false)
