@@ -265,7 +265,7 @@ export function startFakes(port: number) {
       const text = req.method === 'GET' ? '' : await req.text()
       const isMeta = url.pathname.startsWith('/meta/')
       seen.push({ side, method: req.method, path: url.pathname, query: url.search, headers, body: isMeta ? metaSeenBody(text) : text })
-      if (isMeta) return meta(url.pathname.slice(5), req.method, req.headers, text)
+      if (isMeta) return meta(url.pathname.slice(5), req.method, req.headers, text, url.searchParams)
       if (url.pathname.startsWith('/gb/')) return growthbook(url.pathname.slice(3), req.headers)
       if (url.pathname.startsWith('/um/')) return umami(url.pathname.slice(3), req.headers, req.method, text ? JSON.parse(text) : null, url.searchParams)
       if (url.pathname.startsWith('/ms/')) return meili(url.pathname.slice(3), req.method, req.headers)

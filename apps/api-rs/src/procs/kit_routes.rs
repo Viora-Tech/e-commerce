@@ -406,6 +406,18 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("social.deleteAutomation", Spec { required: Some("marketing.write"), any: &[], write: true }),
     ("social.approvePost", Spec { required: Some("marketing.send"), any: &[], write: true }),
     ("social.post", Spec { required: Some("marketing.read"), any: &[], write: true }),
+    ("metaAds.report", Spec { required: Some("analytics.read"), any: &[], write: false }),
+    ("metaAds.campaign", Spec { required: Some("analytics.read"), any: &[], write: true }),
+    ("salesChannels.social", Spec { required: Some("online_store.read"), any: &[], write: false }),
+    ("salesChannels.agentic", Spec { required: Some("online_store.read"), any: &[], write: true }),
+    ("salesChannels.knowledge", Spec { required: Some("online_store.read"), any: &[], write: true }),
+    ("salesChannels.knowledgeSave", Spec { required: Some("online_store.write"), any: &[], write: true }),
+    ("salesChannels.knowledgePublish", Spec { required: Some("online_store.write"), any: &[], write: true }),
+    ("social.settings", Spec { required: Some("marketing.read"), any: &[], write: false }),
+    ("social.saveAutomation", Spec { required: Some("marketing.write"), any: &[], write: true }),
+    ("social.createPost", Spec { required: Some("marketing.write"), any: &[], write: true }),
+    ("social.postNow", Spec { required: Some("marketing.write"), any: &[], write: true }),
+    ("social.connect", Spec { required: Some("marketing.write"), any: &[], write: true }),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -794,6 +806,18 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "social.deleteAutomation" => super::meta_social::delete_automation(ctx, i).await,
         "social.approvePost" => super::meta_social::approve_post(ctx, i).await,
         "social.post" => super::meta_social::post(ctx, i).await,
+        "metaAds.report" => super::meta_ads_report::report(ctx, i).await,
+        "metaAds.campaign" => super::meta_ads_report::campaign(ctx, i).await,
+        "salesChannels.social" => super::meta_agentic::social(ctx, i).await,
+        "salesChannels.agentic" => super::meta_agentic::agentic(ctx, i).await,
+        "salesChannels.knowledge" => super::meta_agentic::knowledge(ctx, i).await,
+        "salesChannels.knowledgeSave" => super::meta_agentic::knowledge_save(ctx, i).await,
+        "salesChannels.knowledgePublish" => super::meta_agentic::knowledge_publish(ctx, i).await,
+        "social.settings" => super::meta_social::settings(ctx, i).await,
+        "social.saveAutomation" => super::meta_social::save_automation(ctx, i).await,
+        "social.createPost" => super::meta_social::create_post_later(ctx, i).await,
+        "social.postNow" => super::meta_social::create_post_now(ctx, i).await,
+        "social.connect" => super::meta_social::connect(ctx, i).await,
         _ => return super::kit_routes_b::call(ctx, path, i).await,
     })
 }

@@ -160,6 +160,8 @@ mod meta_social;
 pub mod kit_routes_wave_orders;
 mod kit_writes_wave_o1;
 mod kit_writes_wave_o2;
+mod meta_ads_report;
+mod meta_agentic;
 
 use crate::rpc::{Out, RpcError, V};
 use crate::Ctx;

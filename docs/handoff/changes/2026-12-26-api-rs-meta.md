@@ -33,9 +33,36 @@ but the parity sweep has **not** been run. Every branch that is unsure hands bac
 `META_SOCIAL_CONFIG_ID`), a `channelSync` queue in `queuesOn`, a mask for sign-in links (checks the
 state's mac, hides `code_challenge`) and the `outside-meta` section. Things to watch on the first run:
 
-- `pixel_event_log.event_id` of a test send is a random UUID on each side: mask it in `dbDiff` if it
-  shows up.
+- `pixel_event_log.event_id` of a test send (origin `test`) is masked in `mask()`, unless a case seeded that id.
 - The fixture inserts in the social part are written blind (column names from the schema): fix them
   if they fail.
 - Setting `META_APP_ID` for the whole run changes `salesChannels.controls` / `readiness` answers on
   both sides (same on both, so it should still match).
+
+## Wave 2 (unswept)
+
+Ported:
+
+- `metaAds.report`, `metaAds.campaign` (`meta_ads_report.rs`). The range refines (`from <= to`,
+  at most 400 days) are checked by hand and hand back, as TS answers them with a zod 400.
+- `salesChannels.social`, `agentic`, `knowledge`, `knowledgeSave`, `knowledgePublish` (`meta_agentic.rs`).
+- `social.settings` (live theme logo via `kit_batch6::live_theme_settings`, same rules as `storeLogo`),
+  `saveAutomation` (refines checked by hand: window order, collection needed, caption style an object),
+  `createPost` / `postNow` (queues `social:prepareImage` on `{apps}-jobs` after commit; hands back
+  with no BullMQ or a handle `encodeURIComponent` would change), and `connect` (`meta_social.rs`).
+- `social.connect`: every hand-back runs before the code swap. After it, Rust answers everything:
+  TS's words (`Could not reach Meta`, Meta's message cut to 300, `Meta did not return access...`,
+  `Meta answered <status>`, `no_pages`), and a 500 where TS would throw on an odd shape. TS's
+  social `GRAPH_BASE` now also reads `META_GRAPH_BASE_URL` (`packages/plugin-social/src/graph.ts`).
+
+Left on TS:
+
+- `salesChannels.testQuery`: needs the channel catalog and product suggestions (`catalog.ts`,
+  `suggestProducts`), not in Rust yet.
+- `salesChannels.knowledgeScan`, `social.captionPreview`: `ai_client::generate_structured` hands
+  back after the model call, which breaks the owner's rule. They need answers for failures in Rust first.
+
+Sweep: the `outside-meta` section now also covers the new procedures. The `{apps}-jobs` queue is
+made when `outside-meta` is named. `fake_meta.ts` answers the social connect code swap, `me` and
+`me/accounts` (codes `code-social-good` / `none` / `down`). `fake_outside.ts` passes the query.
+Token checks in the fake now use the prefix, so the sweep's long made-up tokens match.

@@ -3,7 +3,7 @@ import { createHmac } from 'node:crypto'
 import { META_GRAPH_VERSION } from '@commerce/core/meta-graph-version'
 import { MetaGraphError } from './meta-error'
 
-export const GRAPH_BASE = `https://graph.facebook.com/${META_GRAPH_VERSION}`
+export const GRAPH_BASE = `${process.env.META_GRAPH_BASE_URL || 'https://graph.facebook.com'}/${META_GRAPH_VERSION}`
 
 /**
  * The platform's Meta app (2698025377367158). `configId` is the Facebook Login for Business

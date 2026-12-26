@@ -37,9 +37,19 @@ fn not_found(msg: &str) -> Out {
 /// `socialMessage(code)` (English) for the codes these procedures write or answer with.
 fn message(code: &str) -> &'static str {
     match code {
+        "sold_out" => "Sold out, not posted",
+        "product_gone" => "The product was archived or deleted, not posted",
+        "no_image" => "The product has no picture, not posted",
         "account_removed" => "The account was disconnected, not posted",
         "token_invalid" => "Facebook access ended. Connect the account again.",
+        "meta_refused" => "Meta refused the post",
         "not_configured" => "Social posting is not set up on this platform yet.",
+        "network_not_ready" => "Posting to this network is not connected yet, not posted",
+        "needs_video" => "YouTube needs a video, not posted",
+        "video_later" => "Posting videos here is coming soon, not posted",
+        "awaiting_approval" => "Waiting for your approval",
+        "automation_exists" => "There is already an automation of this kind. Edit that one instead.",
+        "automation_missing" => "This automation was removed.",
         _ => "",
     }
 }
@@ -693,6 +703,692 @@ pub async fn post(ctx: &Ctx<'_>, i: In) -> R<V> {
     let targets = query_c(ctx, &format!(r#"{} where "social_post_target"."post_id" = $1"#, SOCIAL_POST_TARGET.select()), &[&id]).await?;
     let out = V::obj().set("post", SOCIAL_POST.obj(&p)).set("targets", V::A(targets.iter().map(|t| SOCIAL_POST_TARGET.obj(t)).collect())).build();
     logged(ctx, "social.post", &i, out).await
+}
+
+// ---- settings, automations, the composer ------------------------------------------------------
+
+/// `SOCIAL_CONNECTORS[n]`.
+fn connector(n: &str) -> Value {
+    let (label, publishes, images, required, chars, tags, links) = match n {
+        "instagram" => ("Instagram", true, true, false, 2200, 30, false),
+        "facebook" => ("Facebook", true, true, false, 63_206, 30, true),
+        "x" => ("X", true, true, false, 280, 2, true),
+        _ => ("YouTube", false, false, true, 5000, 15, true),
+    };
+    json!({
+        "network": n,
+        "label": label,
+        "publishes": publishes,
+        "media": { "images": images, "video": true, "videoPublishes": false, "videoRequired": required },
+        "caption": { "chars": chars, "hashtags": tags },
+        "clickableLinks": links,
+    })
+}
+
+/// `bestSlots([n], weekday)`.
+fn best_slots(n: &str, weekday: u32) -> Value {
+    let slot = |a: (i64, i64), b: (i64, i64)| json!({ "from": a.0 * 60 + a.1, "to": b.0 * 60 + b.1 });
+    if n == "youtube" {
+        return json!([slot((17, 0), (20, 0))]);
+    }
+    if weekday == 0 || weekday == 6 {
+        return json!([slot((11, 0), (12, 30)), slot((20, 0), (22, 0))]);
+    }
+    match n {
+        "instagram" => json!([slot((11, 0), (13, 0)), slot((19, 0), (21, 0))]),
+        "facebook" => json!([slot((12, 0), (14, 0)), slot((20, 0), (21, 30))]),
+        _ => json!([slot((9, 0), (11, 0)), slot((18, 0), (20, 0))]),
+    }
+}
+
+/// `storeLogo`: the live theme's logo as an absolute URL, or null.
+async fn store_logo(ctx: &Ctx<'_>) -> R<V> {
+    let legacy: Value = query_opt_c(ctx, r#"select "theme" from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id])
+        .await?
+        .and_then(|r| r.get::<_, Option<Value>>(0))
+        .unwrap_or(Value::Null);
+    let theme = super::kit_batch6::live_theme_settings(ctx, &legacy).await?;
+    let url = match theme.get("brand").and_then(|b| b.get("logo")).and_then(|l| l.get("url")) {
+        None | Some(Value::Null) => return Ok(V::Null),
+        Some(Value::String(s)) if s.is_empty() => return Ok(V::Null),
+        Some(Value::String(s)) => s.clone(),
+        Some(_) => return Err(hand_back("logo url is not text")),
+    };
+    let lower = url.to_ascii_lowercase();
+    if lower.starts_with("http://") || lower.starts_with("https://") {
+        return Ok(V::S(url));
+    }
+    if !url.starts_with('/') {
+        return Ok(V::Null);
+    }
+    let origin = super::drafts::storefront_origin(ctx).await?;
+    Ok(V::S(format!("{}{url}", origin.strip_suffix('/').unwrap_or(&origin))))
+}
+
+/// `social.settings`: caption defaults, the store's zone, name and logo, X, each network's limits.
+pub async fn settings(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let s = installed(ctx).await?;
+    let row = query_opt_c(ctx, r#"select "name", "timezone" from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id]).await?;
+    let name: String = row.as_ref().and_then(|r| r.get::<_, Option<String>>(0)).unwrap_or_default();
+    let zone: String = row.as_ref().and_then(|r| r.get::<_, Option<String>>(1)).filter(|z| !z.is_empty()).unwrap_or_else(|| "Asia/Kolkata".into());
+    let logo = store_logo(ctx).await?;
+    let admin = super::meta_ads::admin_url()?;
+    let callback = format!("{}/api/apps/social/x/callback", admin.strip_suffix('/').unwrap_or(&admin));
+    let networks: Vec<Value> = ["instagram", "facebook", "x", "youtube"]
+        .iter()
+        .map(|n| {
+            let mut c = connector(n);
+            c["bestTimes"] = json!({ "weekday": best_slots(n, 2), "weekend": best_slots(n, 6) });
+            c
+        })
+        .collect();
+    Ok(V::obj()
+        .set("settings", public_settings(&s))
+        .set("timeZone", zone)
+        .set("store", V::obj().set("name", name).set("logoUrl", logo).build())
+        .set(
+            "x",
+            V::obj().set("callbackUrl", callback).set("scopes", V::J(json!(["tweet.write", "tweet.read", "media.write", "users.read", "offline.access"]))).set("connectReady", false).build(),
+        )
+        .set("networks", V::J(Value::Array(networks)))
+        .build())
+}
+
+/// `parseClock`.
+fn parse_clock(v: &str) -> Option<i64> {
+    let re = regex::Regex::new(r"^([0-9]{1,2}):([0-9]{2})$").expect("clock");
+    let c = re.captures(trim(v))?;
+    let h: i64 = c[1].parse().ok()?;
+    let m: i64 = c[2].parse().ok()?;
+    (h < 24 && m < 60).then_some(h * 60 + m)
+}
+
+fn uniq_str(v: &Value) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    for x in v.as_array().into_iter().flatten().filter_map(Value::as_str) {
+        if !out.iter().any(|y| y == x) {
+            out.push(x.to_string());
+        }
+    }
+    out
+}
+
+/// `publicAutomation(row)`.
+fn public_automation(r: &Row) -> R<V> {
+    let mut f = SOCIAL_AUTOMATION.fields(r);
+    let routine = matches!(super::field(&f, "kind"), V::S(s) if s == "routine");
+    let saved = match super::field(&f, "postsPerDay") {
+        V::I(n) => *n,
+        _ => return Err(hand_back("postsPerDay")),
+    };
+    let per_day = if routine { saved.min(ROUTINE_MAX_PER_DAY) } else { saved };
+    let style: Value = r.get::<_, Value>(SOCIAL_AUTOMATION.cols.iter().position(|(k, _)| *k == "captionStyle").unwrap_or(0));
+    super::put(&mut f, "postsPerDay", per_day);
+    super::put(&mut f, "captionStyle", V::J(caption_style(&style)));
+    Ok(V::O(f))
+}
+
+/// `social.saveAutomation` (`saveSocialAutomation`): create (no id) or update one automation.
+pub async fn save_automation(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_social_save_automation"), &i)?;
+    let a = &input["automation"];
+    let s = |k: &str| a.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
+    // The schema's two refines (zod's 400 on TS).
+    if parse_clock(&s("windowFrom")).unwrap_or(0) >= parse_clock(&s("windowTo")).unwrap_or(0) {
+        return Err(hand_back("The window must end after it starts (zod refine)"));
+    }
+    if s("productSource") == "collection" && a.get("collectionId").is_none_or(Value::is_null) {
+        return Err(hand_back("Pick a collection (zod refine)"));
+    }
+    let style_raw = a.get("captionStyle").cloned().unwrap_or(json!({}));
+    if !style_raw.is_object() {
+        return Err(hand_back("captionStyle is not an object (zod 400)"));
+    }
+    let id: Option<Uuid> = match input.get("id").and_then(Value::as_str) {
+        Some(x) => Some(x.parse().map_err(|_| hand_back("id"))?),
+        None => None,
+    };
+    installed(ctx).await?;
+    let kind = s("kind");
+    let same = query_opt_c(
+        ctx,
+        r#"select "id" from "social_automation" where ("social_automation"."kind" = $1 and ($2::uuid is null or "social_automation"."id" <> $2)) limit 1"#,
+        &[&kind, &id],
+    )
+    .await?;
+    if same.is_some() {
+        return Err(refuse("automation_exists"));
+    }
+    let accounts: Vec<Uuid> = uniq_str(&a["accountIds"]).iter().map(|x| x.parse().map_err(|_| hand_back("account id"))).collect::<R<_>>()?;
+    if !accounts.is_empty() {
+        let found = query_c(ctx, r#"select "id" from "social_account" where "social_account"."id" = any($1)"#, &[&accounts]).await?;
+        if found.len() != accounts.len() {
+            return Err(refuse("account_removed"));
+        }
+    }
+    let networks = uniq_str(&a["networks"]);
+    let mut days: Vec<i16> = vec![];
+    for d in a["days"].as_array().into_iter().flatten().filter_map(Value::as_i64) {
+        if !days.contains(&(d as i16)) {
+            days.push(d as i16);
+        }
+    }
+    // `.sort()` compares as text; one digit each, so the same as numbers.
+    days.sort();
+    let num = |k: &str| a.get(k).and_then(Value::as_i64);
+    let source = s("productSource");
+    let collection: Option<Uuid> = if source == "collection" { a.get("collectionId").and_then(Value::as_str).and_then(|x| x.parse().ok()) } else { None };
+    let per_day = match (kind.as_str(), num("postsPerDay")) {
+        ("routine", saved) => saved.unwrap_or(1).min(ROUTINE_MAX_PER_DAY),
+        (_, saved) => saved.unwrap_or(5),
+    } as i32;
+    let style = caption_style(&style_raw);
+    let enabled = a["enabled"].as_bool().unwrap_or(false);
+    let approve = a["approveFirst"].as_bool().unwrap_or(false);
+    let delay = num("delayMinutes").unwrap_or(30) as i32;
+    let skip = a["skipSoldOut"].as_bool().unwrap_or(true);
+    let no_repeat = num("noRepeatDays").unwrap_or(30) as i32;
+    let (wf, wt) = (s("windowFrom"), s("windowTo"));
+    let now = Utc::now();
+    let cols: Vec<&str> = SOCIAL_AUTOMATION.cols.iter().map(|(_, e)| *e).collect();
+    let sql = match id {
+        // rust-api-ok: the generated social_automation column list
+        Some(_) => format!(
+            r#"update "social_automation" set "kind" = $1, "enabled" = $2, "account_ids" = $3, "networks" = $4, "approve_first" = $5, "delay_minutes" = $6, "days" = $7, "window_from" = $8, "window_to" = $9, "product_source" = $10, "collection_id" = $11, "skip_sold_out" = $12, "no_repeat_days" = $13, "posts_per_day" = $14, "caption_style" = $15, "next_run_at" = null, "updated_at" = $16 where "social_automation"."id" = $17 returning {}"#,
+            cols.join(", ")
+        ),
+        // rust-api-ok: the generated social_automation column list; NEW_ID_SQL is fixed
+        None => format!(
+            r#"insert into "social_automation" ("id", "store_id", "kind", "enabled", "account_ids", "networks", "approve_first", "delay_minutes", "days", "window_from", "window_to", "product_source", "collection_id", "skip_sold_out", "no_repeat_days", "posts_per_day", "caption_style", "next_run_at", "updated_at") values ({}, $17, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, null, $16) returning {}"#,
+            super::writes::NEW_ID_SQL,
+            cols.join(", ")
+        ),
+    };
+    let last: &(dyn tokio_postgres::types::ToSql + Sync) = match &id {
+        Some(x) => x,
+        None => &ctx.scope.member.store_id,
+    };
+    let rows = query_c(ctx, &sql, &[&kind, &enabled, &accounts, &networks, &approve, &delay, &days, &wf, &wt, &source, &collection, &skip, &no_repeat, &per_day, &style, &now, last]).await?;
+    let Some(row) = rows.first() else {
+        return Err(refuse("automation_missing"));
+    };
+    let out = public_automation(row)?;
+    logged(ctx, "social.saveAutomation", &i, out).await
+}
+
+/// `networkBlocker(network, media)`.
+fn network_blocker(network: &str, media: &[Value]) -> Option<&'static str> {
+    if network == "youtube" {
+        return Some("network_not_ready");
+    }
+    let video = |m: &Value| m["kind"] == json!("video");
+    let has_video = media.iter().any(video);
+    // Images go out on Instagram, Facebook and X; videos are not sent yet.
+    if !media.iter().any(|m| !video(m)) {
+        return Some(if has_video { "video_later" } else { "no_image" });
+    }
+    None
+}
+
+struct Postable {
+    handle: String,
+    reason: Option<&'static str>,
+    media: Vec<(String, &'static str)>,
+}
+
+/// `loadPostableProduct` + `unpostableReason` (sold out skipped, as by default).
+async fn load_postable(ctx: &Ctx<'_>, id: &Uuid) -> R<Option<Postable>> {
+    let Some(p) = query_opt_c(ctx, r#"select "handle", "status", "preorder_enabled", "preorder_campaign_id" is not null from "product" where "product"."id" = $1"#, &[id]).await? else {
+        return Ok(None);
+    };
+    let variants = query_c(
+        ctx,
+        r#"select "variant"."track_inventory", "variant"."hidden_on_store", coalesce(("variant"."preorder_override"->'enabled') = 'false'::jsonb, false), coalesce((select sum("inventory_level"."on_hand" - "inventory_level"."reserved")::int8 from "inventory_level" where "inventory_level"."variant_id" = "variant"."id"), 0) from "variant" where ("variant"."product_id" = $1 and "variant"."archived_at" is null)"#,
+        &[id],
+    )
+    .await?;
+    let images = query_c(
+        ctx,
+        r#"select "product_media"."media_id"::text, "media"."content_type" from "product_media" left join "media" on "media"."id" = "product_media"."media_id" where "product_media"."product_id" = $1 order by "product_media"."position""#,
+        &[id],
+    )
+    .await?;
+    let status: String = p.get(1);
+    let preorder = p.get::<_, bool>(2) || p.get::<_, bool>(3);
+    let media: Vec<(String, &'static str)> = images
+        .iter()
+        .map(|r| (r.get::<_, String>(0), if r.get::<_, Option<String>>(1).is_some_and(|c| c.starts_with("video/")) { "video" } else { "image" }))
+        .collect();
+    let sold_out = !variants.iter().filter(|v| !v.get::<_, bool>(1)).any(|v| !v.get::<_, bool>(0) || v.get::<_, i64>(3) > 0 || (preorder && !v.get::<_, bool>(2)));
+    let reason = if status != "active" {
+        Some("product_gone")
+    } else if media.is_empty() {
+        Some("no_image")
+    } else if sold_out {
+        Some("sold_out")
+    } else {
+        None
+    };
+    Ok(Some(Postable { handle: p.get(0), reason, media }))
+}
+
+/// `social.createPost` / `social.postNow` (`createSocialPost` + the picture job).
+async fn create_post(ctx: &Ctx<'_>, i: In, path: &str) -> R<V> {
+    let input = parse_in(zprog!("in_social_create_post"), &i)?;
+    let uuids = |k: &str| -> R<Vec<Uuid>> { input[k].as_array().into_iter().flatten().filter_map(Value::as_str).map(|x| x.parse().map_err(|_| hand_back(k.to_string()))).collect() };
+    let product_id: Option<Uuid> = match input["productId"].as_str() {
+        Some(x) => Some(x.parse().map_err(|_| hand_back("productId"))?),
+        None => None,
+    };
+    let media_ids = uuids("mediaIds")?;
+    if product_id.is_none() && media_ids.is_empty() {
+        return Err(hand_back("Pick a product or add a picture or video (zod refine)"));
+    }
+    let settings = installed(ctx).await?;
+    if !super::bull_writer::configured() {
+        return Err(hand_back("no BullMQ connection (TS queues the picture job)"));
+    }
+    let origin = super::drafts::storefront_origin(ctx).await?;
+    let now = Utc::now();
+    let product = match &product_id {
+        Some(pid) => {
+            let p = load_postable(ctx, pid).await?;
+            match &p {
+                None => return Err(refuse("product_gone")),
+                Some(x) if x.reason.is_some() => return Err(refuse(x.reason.unwrap_or("product_gone"))),
+                _ => {}
+            }
+            p
+        }
+        None => None,
+    };
+    let wanted = uuids("accountIds")?;
+    let mut distinct = wanted.clone();
+    distinct.sort();
+    distinct.dedup();
+    let accounts = query_c(ctx, r#"select "id", "network" from "social_account" where ("social_account"."id" = any($1) and "social_account"."status" = 'connected')"#, &[&wanted]).await?;
+    if accounts.len() != distinct.len() {
+        return Err(refuse("account_removed"));
+    }
+    let media: Vec<Value> = if !media_ids.is_empty() {
+        let rows = query_c(ctx, r#"select "id", "content_type" from "media" where "media"."id" = any($1)"#, &[&media_ids]).await?;
+        let types: HashMap<Uuid, Option<String>> = rows.iter().map(|r| (r.get(0), r.get(1))).collect();
+        media_ids
+            .iter()
+            .filter_map(|m| types.get(m).map(|t| (m, t)))
+            .map(|(m, t)| json!({ "mediaId": m.to_string(), "kind": if t.as_deref().is_some_and(|c| c.starts_with("video/")) { "video" } else { "image" }, "crop": "portrait" }))
+            .collect()
+    } else {
+        let n = input["pictures"].as_i64().unwrap_or(1) as usize;
+        product.as_ref().map(|p| p.media.iter().take(n).map(|(m, k)| json!({ "mediaId": m, "kind": k, "crop": "portrait" })).collect()).unwrap_or_default()
+    };
+    if media.is_empty() {
+        return Err(refuse("no_image"));
+    }
+    for a in &accounts {
+        if let Some(code) = network_blocker(&a.get::<_, String>(1), &media) {
+            return Err(refuse(code));
+        }
+    }
+    // The link is checked before anything is written.
+    let link = match &product {
+        Some(p) => {
+            if !regex::Regex::new(r"^[A-Za-z0-9._~-]+$").expect("handle").is_match(&p.handle) {
+                return Err(hand_back("a handle encodeURIComponent would escape"));
+            }
+            Some(p.handle.clone())
+        }
+        None => None,
+    };
+    let due = match input["scheduledAt"].as_str() {
+        Some(x) => {
+            let at = DateTime::parse_from_rfc3339(x).map_err(|_| hand_back("scheduledAt"))?.with_timezone(&Utc);
+            if at > now { at } else { now }
+        }
+        None => now,
+    };
+    let approve = input["approveFirst"].as_bool().unwrap_or(false);
+    let tags: Vec<String> = input["hashtags"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(str::to_string)).collect();
+    let tags = if tags.is_empty() { settings["defaultHashtags"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(str::to_string)).collect() } else { tags };
+    let caption = input["caption"].as_str().unwrap_or_default().to_string();
+    let status = if approve { "needs_approval" } else { "scheduled" };
+    let media_json = Value::Array(media);
+    let user = ctx.session.user_id.clone();
+    let post = query_c(
+        ctx,
+        &format!(
+            // rust-api-ok: one insert; NEW_ID_SQL is a fixed expression
+            r#"insert into "social_post" ("id", "store_id", "product_id", "source", "caption", "hashtags", "media", "scheduled_at", "status", "created_by") values ({}, $1, $2, 'manual', $3, $4, $5, $6, $7, $8) returning "social_post"."id""#,
+            super::writes::NEW_ID_SQL
+        ),
+        &[&ctx.scope.member.store_id, &product_id, &caption, &tags, &media_json, &due, &status, &user],
+    )
+    .await?;
+    let Some(post_id) = post.first().map(|r| r.get::<_, Uuid>(0)) else {
+        return Err(refuse("meta_refused"));
+    };
+    if let Some(handle) = link {
+        let mut u = url::Url::parse(&origin).and_then(|b| b.join(&format!("/products/{handle}"))).map_err(|_| hand_back("storefront URL"))?;
+        if settings["utm"] == json!(true) {
+            u.query_pairs_mut()
+                .append_pair("utm_source", "facebook")
+                .append_pair("utm_medium", "social")
+                .append_pair("utm_campaign", "koomerce_social")
+                .append_pair("utm_content", &post_id.to_string());
+        }
+        exec_c(ctx, r#"update "social_post" set "link_url" = $2 where "social_post"."id" = $1"#, &[&post_id, &u.to_string()]).await?;
+    }
+    let mut targets = vec![];
+    for a in &accounts {
+        let account: Uuid = a.get(0);
+        let network: String = a.get(1);
+        let over: Option<String> = input["captions"].get(&network).and_then(Value::as_str).map(str::to_string);
+        let due_at: Option<DateTime<Utc>> = if approve { None } else { Some(due) };
+        let (code, msg): (Option<&str>, Option<&str>) = if approve { (Some("awaiting_approval"), Some(message("awaiting_approval"))) } else { (None, None) };
+        let t = query_c(
+            ctx,
+            &format!(
+                // rust-api-ok: one insert per account; NEW_ID_SQL is a fixed expression
+                r#"insert into "social_post_target" ("id", "store_id", "post_id", "account_id", "due_at", "error_code", "error_message", "caption_override") values ({}, $1, $2, $3, $4, $5, $6, $7) returning "social_post_target"."id""#,
+                super::writes::NEW_ID_SQL
+            ),
+            &[&ctx.scope.member.store_id, &post_id, &account, &due_at, &code, &msg, &over],
+        )
+        .await?;
+        targets.push(t.first().map(|r| super::cell(r, 0)).unwrap_or(V::Null));
+    }
+    let store = ctx.scope.member.store_id.to_string();
+    let job_id = format!("{store}:social:image-{post_id}");
+    super::bull_writer::after_commit(super::bull_writer::OwnedJob {
+        queue: "{apps}-jobs",
+        name: "social:prepareImage",
+        data_json: json!({ "storeId": store, "pluginId": "social", "name": "prepareImage", "data": { "postId": post_id.to_string() } }).to_string(),
+        job_id: job_id.clone(),
+        delay: 0,
+        opts: vec![
+            ("jobId", super::bull_writer::P::s(job_id)),
+            ("attempts", super::bull_writer::P::n(3)),
+            ("backoff", super::bull_writer::P::Map(vec![("type".into(), super::bull_writer::P::s("exponential")), ("delay".into(), super::bull_writer::P::n(5000))])),
+            ("removeOnComplete", super::bull_writer::P::Bool(true)),
+        ],
+    });
+    let out = V::obj().set("postId", post_id.to_string()).set("targetIds", V::A(targets)).build();
+    logged(ctx, path, &i, out).await
+}
+
+pub async fn create_post_now(ctx: &Ctx<'_>, i: In) -> R<V> {
+    create_post(ctx, i, "social.postNow").await
+}
+
+pub async fn create_post_later(ctx: &Ctx<'_>, i: In) -> R<V> {
+    create_post(ctx, i, "social.createPost").await
+}
+
+// ---- connect (Meta) ---------------------------------------------------------------------------
+// Every check that can hand back runs before the first Meta request; after it, each answer is
+// Rust's own: TS's words, and a 500 wherever TS would throw on an odd answer shape.
+
+fn internal() -> Out {
+    Out::Err(RpcError::new("INTERNAL_SERVER_ERROR", 500, "Internal server error"))
+}
+
+fn bad_request(msg: String) -> Out {
+    Out::Err(RpcError::new("BAD_REQUEST", 400, msg))
+}
+
+/// JS `String(x)` of a JSON value inside an array's `toString`.
+fn js_join(v: &Value) -> String {
+    match v {
+        Value::Null => String::new(),
+        Value::Bool(b) => b.to_string(),
+        Value::Number(n) => match n.as_f64() {
+            Some(f) if f.fract() == 0.0 && f.abs() < 1e21 => format!("{}", f as i64),
+            _ => n.to_string(),
+        },
+        Value::String(s) => s.clone(),
+        Value::Array(a) => a.iter().map(js_join).collect::<Vec<_>>().join(","),
+        Value::Object(_) => "[object Object]".into(),
+    }
+}
+
+/// `x.slice(0, 300)` as TS calls it on a message: a string is cut (UTF-16 units), an array
+/// becomes its text, anything else has no `slice` (TypeError: a 500).
+fn js_slice300(v: &Value) -> R<String> {
+    let s = match v {
+        Value::String(s) => s.clone(),
+        Value::Array(a) => return Ok(js_join(&Value::Array(a.iter().take(300).cloned().collect()))),
+        _ => return Err(internal()),
+    };
+    let units: Vec<u16> = s.encode_utf16().take(300).collect();
+    Ok(String::from_utf16_lossy(&units))
+}
+
+fn truthy(v: Option<&Value>) -> bool {
+    match v {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(b)) => *b,
+        Some(Value::Number(n)) => n.as_f64().is_some_and(|f| f != 0.0),
+        Some(Value::String(s)) => !s.is_empty(),
+        Some(_) => true,
+    }
+}
+
+/// One GET to Meta as graph.ts sends it: `Err` = no answer; the body is `{}` when it is not JSON
+/// (JSON `null` stays null, as `res.json()` gives it).
+async fn graph_get(url: &str) -> Result<(u16, Value), ()> {
+    let hs: Vec<(&str, String)> = vec![("accept", "*/*".to_string())];
+    let opts = super::outside::Opts { headers: &hs, timeout: std::time::Duration::from_millis(30_000), max_redirects: 0, allow_http: true };
+    let started = tokio::time::Instant::now();
+    let f = super::outside::plain_send("GET", url, None, &opts).await.map_err(|_| ())?;
+    let left = std::time::Duration::from_millis(30_000).saturating_sub(started.elapsed());
+    let bytes = match tokio::time::timeout(left, f.res.bytes()).await {
+        Ok(Ok(b)) => b,
+        // The timeout also ends the body read; `res.json().catch(() => ({}))` makes that `{}`.
+        Ok(Err(_)) | Err(_) => return Ok((f.status, json!({}))),
+    };
+    Ok((f.status, super::outside::json_of(&bytes).unwrap_or_else(|| json!({}))))
+}
+
+/// `graphClient.get`: the body, or TS's `MetaGraphError` (400 with its message) / a 500.
+async fn graph_call(path: &str, token: &str, secret: &str, params: &[(&str, &str)]) -> R<Value> {
+    use hmac::Mac;
+    let mut mac = <hmac::Hmac<sha2::Sha256> as Mac>::new_from_slice(secret.as_bytes()).expect("hmac key");
+    mac.update(token.as_bytes());
+    let proof: String = mac.finalize().into_bytes().iter().map(|b| format!("{b:02x}")).collect();
+    let mut pairs: Vec<(&str, &str)> = params.to_vec();
+    pairs.push(("access_token", token));
+    pairs.push(("appsecret_proof", &proof));
+    let url = format!("{}/{path}?{}", super::meta_graph::graph(), super::meta_graph::form(&pairs));
+    let Ok((status, body)) = graph_get(&url).await else {
+        return Err(bad_request("Could not reach Meta".into()));
+    };
+    if body.is_null() {
+        return Err(internal());
+    }
+    let err = body.get("error");
+    if !(200..300).contains(&status) || truthy(err) {
+        let e = match err {
+            None | Some(Value::Null) => json!({}),
+            Some(v) => v.clone(),
+        };
+        let pick = |k: &str| e.as_object().and_then(|o| o.get(k)).filter(|v| truthy(Some(v))).cloned();
+        let msg = match pick("error_user_msg").or_else(|| pick("message")) {
+            Some(v) => js_slice300(&v)?,
+            None => format!("Meta answered {status}"),
+        };
+        return Err(bad_request(msg));
+    }
+    Ok(body)
+}
+
+/// An optional text field read as TS uses it (`x ?? fallback`): a string, or None for
+/// null / missing. Any other type would reach the database or a string call: a 500.
+fn opt_text(o: &Value, k: &str) -> R<Option<String>> {
+    match o.get(k) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(s)) => Ok(Some(s.clone())),
+        Some(_) => Err(internal()),
+    }
+}
+
+struct Found {
+    network: &'static str,
+    external: String,
+    page: String,
+    name: String,
+    username: Option<String>,
+    avatar: Option<String>,
+    token: String,
+}
+
+/// `social.connect`: swap the popup's code, find the Pages and Instagram accounts, save them.
+pub async fn connect(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let raw = i.raw();
+    let code = match raw.get("code").and_then(Value::as_str).map(trim) {
+        Some(c) if (10..=1000).contains(&len16(c)) => c.to_string(),
+        _ => return Err(hand_back("code (zod 400 on TS)")),
+    };
+    installed(ctx).await?;
+    let env = |k: &str| std::env::var(k).ok().map(|v| trim(&v).to_string()).filter(|s| !s.is_empty());
+    let (Some(app_id), Some(app_secret), Some(_)) = (env("META_APP_ID"), env("META_APP_SECRET"), env("META_SOCIAL_CONFIG_ID")) else {
+        return Err(refuse("not_configured"));
+    };
+    let secret = ctx.keys.current.clone().ok_or_else(|| hand_back("no SETTINGS_SECRET"))?;
+    // ---- from here on, nothing hands back ----
+    let url = format!("{}/oauth/access_token?{}", super::meta_graph::graph(), super::meta_graph::form(&[("client_id", &app_id), ("client_secret", &app_secret), ("code", &code)]));
+    let Ok((status, body)) = graph_get(&url).await else {
+        return Err(bad_request("Could not reach Meta".into()));
+    };
+    if body.is_null() {
+        return Err(internal());
+    }
+    let token_v = body.get("access_token");
+    if !(200..300).contains(&status) || !truthy(token_v) {
+        let msg = match body.get("error") {
+            None | Some(Value::Null) => None,
+            Some(e) => match e.as_object().and_then(|o| o.get("message")) {
+                None | Some(Value::Null) => None,
+                Some(m) => Some(js_slice300(m)?),
+            },
+        };
+        return Err(bad_request(msg.unwrap_or_else(|| "Meta did not return access. Try connecting again.".into())));
+    }
+    let Some(Value::String(token)) = token_v.cloned() else {
+        return Err(internal());
+    };
+    let me = graph_call("me", &token, &app_secret, &[("fields", "id")]).await?;
+    let meta_user = match me.get("id") {
+        None | Some(Value::Null) => String::new(),
+        Some(Value::String(s)) => s.clone(),
+        Some(_) => return Err(internal()),
+    };
+    let pages = graph_call(
+        "me/accounts",
+        &token,
+        &app_secret,
+        &[("fields", "id,name,access_token,picture{url},instagram_business_account{id,username,name,profile_picture_url}"), ("limit", "100")],
+    )
+    .await?;
+    let list: Vec<Value> = match pages.get("data") {
+        None | Some(Value::Null) => vec![],
+        Some(Value::Array(a)) => a.clone(),
+        Some(Value::String(s)) if s.is_empty() => vec![],
+        Some(_) => return Err(internal()),
+    };
+    let mut found: Vec<Found> = vec![];
+    let mut notes: Vec<V> = vec![];
+    for page in &list {
+        if !page.is_object() {
+            return Err(internal());
+        }
+        let Some(Value::String(id)) = page.get("id").cloned() else { return Err(internal()) };
+        let page_token = match page.get("access_token") {
+            Some(Value::String(t)) if !t.is_empty() => t.clone(),
+            v if !truthy(v) => token.clone(),
+            _ => return Err(internal()),
+        };
+        let name = opt_text(page, "name")?.unwrap_or_else(|| id.clone());
+        let avatar = match page.get("picture") {
+            Some(p) if p.is_object() => match p.get("data") {
+                Some(d) if d.is_object() => opt_text(d, "url")?,
+                Some(Value::Null) | None => None,
+                Some(_) => None,
+            },
+            _ => None,
+        };
+        found.push(Found { network: "facebook", external: id.clone(), page: id.clone(), name: name.clone(), username: None, avatar, token: page_token.clone() });
+        let ig = page.get("instagram_business_account").filter(|v| !v.is_null());
+        match ig.and_then(|g| g.get("id")).filter(|v| truthy(Some(v))) {
+            Some(Value::String(ig_id)) => {
+                let g = ig.expect("ig");
+                let username = opt_text(g, "username")?;
+                let ig_name = opt_text(g, "name")?.or_else(|| username.clone()).unwrap_or_else(|| name.clone());
+                found.push(Found { network: "instagram", external: ig_id.clone(), page: id.clone(), name: ig_name, username, avatar: opt_text(g, "profile_picture_url")?, token: page_token });
+            }
+            Some(_) => return Err(internal()),
+            None => notes.push(V::obj().set("pageName", name.clone()).set("code", "ig_not_linked").set("message", "This Facebook Page has no Instagram account linked to it.").build()),
+        }
+    }
+    if found.is_empty() {
+        return Err(refuse("no_pages"));
+    }
+    // `saveSocialAccounts`.
+    let now = Utc::now();
+    let user = ctx.session.user_id.clone();
+    let meta_user_opt: Option<String> = if meta_user.is_empty() { None } else { Some(meta_user.clone()) };
+    let mut ids: Vec<Uuid> = vec![];
+    for a in &found {
+        let enc = crate::crypto::encrypt_secret(&a.token, &secret);
+        let rows = query_c(
+            ctx,
+            &format!(
+                // rust-api-ok: one upsert per account; NEW_ID_SQL is a fixed expression
+                r#"insert into "social_account" ("id", "store_id", "network", "external_id", "page_id", "name", "username", "avatar_url", "token_enc", "token_expires_at", "status", "status_message", "meta_user_id", "connected_by", "updated_at") values ({}, $1, $2, $3, $4, $5, $6, $7, $8, null, 'connected', null, $9, $10, $11) on conflict ("store_id", "network", "external_id") do update set "page_id" = $4, "name" = $5, "username" = $6, "avatar_url" = $7, "token_enc" = $8, "token_expires_at" = null, "status" = 'connected', "status_message" = null, "meta_user_id" = $9, "connected_by" = $10, "updated_at" = $11 returning "social_account"."id""#,
+                super::writes::NEW_ID_SQL
+            ),
+            &[&ctx.scope.member.store_id, &a.network, &a.external, &a.page, &a.name, &a.username, &a.avatar, &enc, &meta_user_opt, &user, &now],
+        )
+        .await?;
+        if let Some(r) = rows.first() {
+            ids.push(r.get(0));
+        }
+    }
+    if !ids.is_empty() {
+        exec_c(
+            ctx,
+            r#"update "social_post_target" set "due_at" = $1, "error_code" = null, "error_message" = null, "updated_at" = $1 where "status" = 'scheduled' and "due_at" is null and "error_code" = 'token_invalid' and "account_id" = any($2)"#,
+            &[&now, &ids],
+        )
+        .await?;
+    }
+    if !meta_user.is_empty() {
+        exec_c(
+            ctx,
+            r#"insert into "platform_account" ("store_id", "platform", "external_id", "status", "detail", "updated_at", "created_at") values ($1, 'meta_social', $2, 'active', '{}'::jsonb, $3, $3) on conflict ("store_id", "platform") do update set "external_id" = $2, "status" = 'active', "detail" = '{}'::jsonb, "updated_at" = $3"#,
+            &[&ctx.scope.member.store_id, &meta_user, &now],
+        )
+        .await?;
+    }
+    refresh_setup_first(ctx).await?;
+    let cols: Vec<&str> = SOCIAL_ACCOUNT.cols.iter().map(|(_, e)| *e).collect();
+    // rust-api-ok: the generated social_account column list
+    let sql = format!(r#"select {} from "social_account" order by "social_account"."created_at""#, cols.join(", "));
+    let accounts = query_c(ctx, &sql, &[]).await?;
+    let out = V::obj().set("accounts", V::A(accounts.iter().map(public_account).collect())).set("notes", V::A(notes)).build();
+    logged(ctx, "social.connect", &i, out).await
+}
+
+/// `refreshSocialSetup` after a Meta call: the first account that lost access names the
+/// problem, in the database's row order as TS reads it (no hand-back here).
+async fn refresh_setup_first(ctx: &Ctx<'_>) -> R<()> {
+    let rows = query_c(ctx, r#"select "status", "status_message" from "social_account""#, &[]).await?;
+    let connected = rows.iter().filter(|r| r.get::<_, String>(0) == "connected").count() as i64;
+    let problem = match rows.iter().find(|r| r.get::<_, String>(0) != "connected") {
+        Some(r) => json!(r.get::<_, Option<String>>(1).unwrap_or_else(|| "An account needs connecting again".into())),
+        None => Value::Null,
+    };
+    patch_settings(ctx, &[("connectedAccounts", json!(connected)), ("problem", problem)]).await?;
+    Ok(())
 }
 
 #[cfg(test)]

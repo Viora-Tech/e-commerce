@@ -216,8 +216,8 @@ const queuesOn = (url: string) => ({
   // outside-meta: the sales channel sync queue (@commerce/core CHANNEL_SYNC_QUEUE).
   channelSync: new Queue('{channels}-sync', { connection: createConnection(url) }),
   // content9: the upload pipeline and video copy queues (@commerce/queue MEDIA_PROCESS_QUEUE / MEDIA_VIDEO_QUEUE).
-  // apps7, content12: the app jobs queue (`{apps}-jobs`, lib/api.ts's appJobs), only when one is named.
-  ...((process.env.PW_ONLY ?? '').split(',').some((x) => x === 'apps7' || x === 'content12') ? { appJobs: new Queue('{apps}-jobs', { connection: createConnection(url) }) } : {}),
+  // apps7, content12, outside-meta: the app jobs queue (`{apps}-jobs`, lib/api.ts's appJobs), only when one is named.
+  ...((process.env.PW_ONLY ?? '').split(',').some((x) => x === 'apps7' || x === 'content12' || x === 'outside-meta') ? { appJobs: new Queue('{apps}-jobs', { connection: createConnection(url) }) } : {}),
   ...(fakeS3 ? { mediaProcess: new Queue('{media}-process', { connection: createConnection(url) }), mediaVideo: new Queue('{media}-video', { connection: createConnection(url) }) } : {}),
 })
 const queuesTs = queuesOn(BULL_TS)
@@ -406,6 +406,8 @@ const mask = (v: unknown): unknown => {
     if ('lengthCm' in o && typeof o.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4/.test(o.id)) v = { ...o, id: '<random>' }
     // A stock row the app adds itself gets a random (v4) id on each copy; fixture rows keep theirs.
     if ('on_hand' in o && 'location_id' in o && typeof o.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4/.test(o.id) && !Object.values(ids).includes(o.id)) v = { ...o, id: '<random>' }
+    // A pixel test event the app sends itself gets a random (v4) event id on each copy; ids a case seeds keep theirs.
+    if ('event_name' in o && 'connection_id' in o && o.origin === 'test' && typeof o.event_id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4/.test(o.event_id) && !Object.values(ids).includes(o.event_id)) v = { ...(v as object), event_id: '<random>' }
     if (typeof o.action === 'string' && o.action.startsWith('shipping.packages.') && typeof o.resource_id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4/.test(o.resource_id)) v = { ...o, resource_id: '<random>' }
     return Object.fromEntries(
       Object.entries(v as object)
@@ -6190,6 +6192,18 @@ if (want('outside-meta') && fakes) {
   await outside('metaAds.pickAccount: nothing to pick', 'metaAds.pickAccount', { adAccountId: 'act_1' }, 'fallback')
   await outside('metaAds.syncNow', 'metaAds.syncNow', undefined)
   await outside('metaAds.disconnect: nothing there', 'metaAds.disconnect', undefined)
+  // Results: a seeded day of spend for one campaign, read back.
+  const adDay = new Date(runStart - 2 * 86_400_000).toISOString().slice(0, 10)
+  const range = { from: new Date(runStart - 9 * 86_400_000).toISOString().slice(0, 10), to: new Date(runStart).toISOString().slice(0, 10) }
+  await run(`insert into meta_ads_campaign (id, store_id, campaign_id, name, status, daily_budget_minor, objective) values ('${fid('meta-camp')}', '${storeId}', '120000000000001', 'Parity TOFU', 'ACTIVE', 40000, 'OUTCOME_SALES')`)
+  await run(`insert into meta_ads_insight (id, store_id, day, campaign_id, campaign_name, adset_id, adset_name, ad_id, ad_name, spend_minor, clicks, link_clicks, meta_purchases) values ('${fid('meta-ins')}', '${storeId}', '${adDay}', '120000000000001', 'Parity TOFU', '230000000000001', 'Broad', '340000000000001', 'Claw video', 125050, 40, 31, 1)`)
+  await fresh()
+  await outside('metaAds.report: one campaign', 'metaAds.report', range)
+  await outside('metaAds.report: ends before it starts', 'metaAds.report', { from: range.to, to: range.from }, 'fallback')
+  await outside('metaAds.report: not a day', 'metaAds.report', { from: '2026-02-30', to: range.to }, 'fallback')
+  await outside('metaAds.campaign', 'metaAds.campaign', { campaignId: '120000000000001', range })
+  await outside('metaAds.campaign: missing', 'metaAds.campaign', { campaignId: '999', range })
+  await outside('metaAds.campaign: over a year', 'metaAds.campaign', { campaignId: '120000000000001', range: { from: '2025-01-01', to: range.to } }, 'fallback')
 
   // ---- sales channels ----
   await outside('salesChannels.saveControls', 'salesChannels.saveControls', { visibility: 'collections', collectionIds: [], hiddenTags: [' no-ai ', 'hidden'], checkout: 'agent' })
@@ -6203,6 +6217,18 @@ if (want('outside-meta') && fakes) {
   await outside('salesChannels.saveOpenAiFeed: ok', 'salesChannels.saveOpenAiFeed', { endpoint: 'https://feeds.example.test/in' })
   await outside('salesChannels.disconnect: chatgpt', 'salesChannels.disconnect', { channel: 'chatgpt' })
   await outside('salesChannels.disconnect: instagram (nothing live)', 'salesChannels.disconnect', { channel: 'instagram' })
+  await outside('salesChannels.social: instagram', 'salesChannels.social', { channel: 'instagram' })
+  await outside('salesChannels.social: facebook', 'salesChannels.social', { channel: 'facebook' })
+  await outside('salesChannels.social: not a social channel', 'salesChannels.social', { channel: 'chatgpt' }, 'fallback')
+  await outside('salesChannels.agentic', 'salesChannels.agentic', undefined)
+  await outside('salesChannels.knowledge: nothing yet', 'salesChannels.knowledge', undefined)
+  await outside('salesChannels.knowledgeSave: text', 'salesChannels.knowledgeSave', { key: 'description', value: { text: '  Keyboards and mice for gamers.  ' } })
+  await outside('salesChannels.knowledgeSave: tags', 'salesChannels.knowledgeSave', { key: 'brands', value: { tags: [' Wooting ', 'ATK', 'wooting'] } })
+  await outside('salesChannels.knowledgeSave: faq', 'salesChannels.knowledgeSave', { key: 'faq', value: { faq: [{ q: ' Do you ship abroad? ', a: ' Yes, to 30 countries. ' }] } })
+  await outside('salesChannels.knowledgeSave: bad key', 'salesChannels.knowledgeSave', { key: 'secret', value: { text: 'x' } }, 'fallback')
+  await outside('salesChannels.knowledgePublish', 'salesChannels.knowledgePublish', { keys: ['description', 'brands'], published: true })
+  await outside('salesChannels.knowledgeSave: empty removes it', 'salesChannels.knowledgeSave', { key: 'brands', value: { tags: [] } })
+  await outside('salesChannels.knowledge: after saves', 'salesChannels.knowledge', undefined)
 
   // ---- Social posting ----
   await setApp('social', false)
@@ -6246,6 +6272,34 @@ if (want('outside-meta') && fakes) {
   await outside('social.cancelPost: nothing left', 'social.cancelPost', { id: post })
   await outside('social.automations: none', 'social.automations', undefined)
   await outside('social.deleteAutomation: missing', 'social.deleteAutomation', { id: NOPE })
+  // Settings, automations, the composer.
+  await outside('social.settings', 'social.settings', undefined)
+  const auto = { kind: 'routine', enabled: true, accountIds: [acct], networks: ['instagram', 'instagram'], days: [6, 2, 2], windowFrom: '10:00', windowTo: '20:30', postsPerDay: 9, captionStyle: { tone: 'friendly' } }
+  await outside('social.saveAutomation: new routine', 'social.saveAutomation', { automation: auto })
+  await outside('social.saveAutomation: second routine', 'social.saveAutomation', { automation: auto })
+  await outside('social.saveAutomation: removed account', 'social.saveAutomation', { automation: { ...auto, kind: 'new_product', accountIds: [NOPE] } })
+  await outside('social.saveAutomation: window ends first', 'social.saveAutomation', { automation: { ...auto, kind: 'new_product', windowFrom: '21:00', windowTo: '09:00' } }, 'fallback')
+  await outside('social.saveAutomation: collection missing', 'social.saveAutomation', { automation: { ...auto, kind: 'new_product', productSource: 'collection' } }, 'fallback')
+  const [au] = await oTs`select id from social_automation where kind = 'routine'`
+  await outside('social.saveAutomation: update', 'social.saveAutomation', { id: (au?.id ?? NOPE) as string, automation: { ...auto, enabled: false, postsPerDay: 2 } })
+  await outside('social.saveAutomation: update missing', 'social.saveAutomation', { id: NOPE, automation: { ...auto, kind: 'new_product' } })
+  await outside('social.automations: one', 'social.automations', undefined)
+  const [mp] = await oTs`select p.id from product p where p.status = 'active' and exists (select 1 from product_media pm where pm.product_id = p.id) and p.handle ~ '^[A-Za-z0-9._~-]+$' order by p.id limit 1`
+  const [noPic] = await oTs`select p.id from product p where p.status = 'active' and not exists (select 1 from product_media pm where pm.product_id = p.id) order by p.id limit 1`
+  await outside('social.createPost: no product, no files', 'social.createPost', { accountIds: [acct] }, 'fallback')
+  await outside('social.createPost: removed account', 'social.createPost', { productId: (mp?.id ?? NOPE) as string, accountIds: [NOPE] })
+  if (noPic) await outside('social.createPost: no picture', 'social.createPost', { productId: noPic.id as string, accountIds: [acct] })
+  await outside('social.createPost: missing product', 'social.createPost', { productId: NOPE, accountIds: [acct] })
+  if (mp) {
+    await outside('social.createPost: later, approve first', 'social.createPost', { productId: mp.id as string, accountIds: [acct], approveFirst: true, caption: ' New in ', captions: { instagram: ' IG ' }, scheduledAt: future })
+    await outside('social.postNow', 'social.postNow', { productId: mp.id as string, accountIds: [acct, acct], hashtags: ['now'] })
+  }
+  // Connect: the popup code is swapped on the Meta fake (made-up codes and tokens).
+  await outside('social.connect: bad code', 'social.connect', { code: 'code-wrong-0001' })
+  await outside('social.connect: no pages', 'social.connect', { code: 'code-social-none-01' })
+  await outside('social.connect: Meta down', 'social.connect', { code: 'code-social-down-01' })
+  await outside('social.connect: Page + Instagram', 'social.connect', { code: 'code-social-good-01' })
+  await outside('social.connect: short code', 'social.connect', { code: 'short' }, 'fallback')
   await outside('social.disconnect', 'social.disconnect', { id: acct })
   await outside('social.disconnect: missing', 'social.disconnect', { id: NOPE })
 }
