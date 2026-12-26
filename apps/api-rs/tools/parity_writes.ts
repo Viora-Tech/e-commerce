@@ -8478,10 +8478,13 @@ if (want('inbox1')) {
 // a practice pick, the Shopify facts copy and the AI switch. Typing/send count Redis rate limits;
 // live updates are PUBLISHed after commit (not compared here).
 if (want('inbox2')) {
+  // One clock for both copies (now() per copy lands ~10 ms apart).
+  const ib1h = new Date(Date.now() - 3_600_000).toISOString()
+  const ib2h = new Date(Date.now() - 7_200_000).toISOString()
   await both(async (sql) => {
     await sql`update store set apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}', coalesce(apps->'installed', '[]'::jsonb) || '["inbox"]'::jsonb) where id = ${storeId} and not coalesce(apps->'installed', '[]'::jsonb) ? 'inbox'`
-    await sql`insert into inbox_conversation (id, store_id, channel, status, visitor_key_hash, contact_name, contact_email, last_message_at, last_message_preview, last_sender, unread_staff, started_url) values (${fid('ibC1')}, ${storeId}, 'web', 'open', ${'v'.repeat(64)}, 'Asha', 'asha@example.com', now() - interval '1 hour', 'Hi there', 'shopper', 2, '/products/parity-mouse?x=1')`
-    await sql`insert into inbox_conversation (id, store_id, channel, status, contact_name, last_message_at, last_sender) values (${fid('ibC2')}, ${storeId}, 'web', 'closed', 'Ravi', now() - interval '2 hours', 'staff')`
+    await sql`insert into inbox_conversation (id, store_id, channel, status, visitor_key_hash, contact_name, contact_email, last_message_at, last_message_preview, last_sender, unread_staff, started_url) values (${fid('ibC1')}, ${storeId}, 'web', 'open', ${'v'.repeat(64)}, 'Asha', 'asha@example.com', ${ib1h}, 'Hi there', 'shopper', 2, '/products/parity-mouse?x=1')`
+    await sql`insert into inbox_conversation (id, store_id, channel, status, contact_name, last_message_at, last_sender) values (${fid('ibC2')}, ${storeId}, 'web', 'closed', 'Ravi', ${ib2h}, 'staff')`
     await sql`insert into inbox_message (id, store_id, conversation_id, sender, kind, body, payload) values (${fid('ibM1')}, ${storeId}, ${fid('ibC1')}, 'shopper', 'text', 'Hi there', ${sql.json({ page: '/collections/all' })})`
   })
   await fresh()
