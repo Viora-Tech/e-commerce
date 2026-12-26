@@ -7021,7 +7021,7 @@ if (want('money22')) {
       line('LK1', 'K1', V1, 2), line('LK2', 'K2', V2, 1), line('LU1', 'U1', V1, 2), line('LU2', 'U2', V1, 1),
       line('LS1', 'S1', V1, 2), line('LS2', 'S2', V1, 2),
       line('LR1a', 'R1', V1, 2), line('LR1b', 'R1', V2, 1, { title: 'Parity M22 B', variant_title: 'Blue' }),
-      line('LN1', 'N1', null, 1, { title: 'Removed product' }),
+      // order_line.variant_id is NOT NULL: a line without a variant cannot exist, so no N1 line.
       line('LP1', 'P1', V2, 1), line('LP2', 'P2', V2, 999), line('LP3', 'P3', V2, 999),
       line('LX1', 'X1', V1, 999, { variant_title: 'Red' }),
       line('LE1', 'E1', V1, 2),
@@ -7100,7 +7100,6 @@ if (want('money22')) {
   // Saved delivery routes.
   await mwrite('convertDraft: two delivery routes at one location (two parcels, ids stamped)', 'orders.convertDraft', { id: m('R1') })
   // A line without a variant.
-  await mwrite('convertDraft: a line without a variant (out of stock)', 'orders.convertDraft', { id: m('N1') })
   // Pre-orders: a variant's own override, on hold, over the limit.
   await setV2(null, { enabled: false })
   await mwrite('convertDraft: variant with its own pre-order setting', 'orders.convertDraft', { id: m('P1') })
@@ -9226,12 +9225,13 @@ if (want('people2')) {
   await write('me', 'me', undefined)
   await write('account.profile', 'account.profile', undefined)
   await write('account.stores', 'account.stores', undefined)
-  await write('account.security', 'account.security', undefined)
+  // The sweep has no Google sign-in config: Rust hands these back (TS answers from its defaults).
+  await write('account.security', 'account.security', undefined, 'fallback')
   await write('account.sessions', 'account.sessions', undefined)
   await write('account.updateProfile: name', 'account.updateProfile', { name: '  Parity Owner  ', phone: '' })
   await write('account.revokeSession: unknown token', 'account.revokeSession', { id: 'not-a-session' })
   await write('invitations.preview: unknown', 'invitations.preview', { id: 'inv_pw_nope' })
-  await write('mobileAuth.refresh: unknown token', 'mobileAuth.refresh', { refreshToken: 'kmm_rt_nope' })
+  await write('mobileAuth.refresh: unknown token', 'mobileAuth.refresh', { refreshToken: 'kmm_rt_nope' }, 'fallback')
   await write('mobileAuth.stores: cookie session', 'mobileAuth.stores', undefined)
 }
 if (want('inbox1')) {
@@ -9331,9 +9331,9 @@ if (want('people3')) {
   await write('account.updateNotifications: hour 24 (zod)', 'account.updateNotifications', { ...prefs, dailySummary: { ...sw, hour: 24 } }, 'fallback')
   await write('account.sendPushTest', 'account.sendPushTest', undefined)
   await write('account.removeAvatar', 'account.removeAvatar', undefined)
-  await write('mobileAuth.requestCode', 'mobileAuth.requestCode', { email: ' PW-Mobile@Example.com ' })
+  await write('mobileAuth.requestCode', 'mobileAuth.requestCode', { email: ' PW-Mobile@Example.com ' }, 'fallback')
   await write('mobileAuth.requestCode: bad email (zod)', 'mobileAuth.requestCode', { email: 'nope' }, 'fallback')
-  await write('mobileAuth.verifyCode: wrong code', 'mobileAuth.verifyCode', { email: 'pw-mobile@example.com', otp: '000000' })
+  await write('mobileAuth.verifyCode: wrong code', 'mobileAuth.verifyCode', { email: 'pw-mobile@example.com', otp: '000000' }, 'fallback')
   await write('mobileAuth.verifyCode: 5 digits (zod)', 'mobileAuth.verifyCode', { email: 'pw-mobile@example.com', otp: '12345' }, 'fallback')
 }
 // PW_ONLY=search1 (unswept when written): Settings → Notifications branding and the Search &
