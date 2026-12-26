@@ -754,7 +754,8 @@ async function write(name: string, path: string, input: unknown, expect: 'port' 
   const ad = bothFailed ? undefined : t.status === r.status ? firstDiff(sortMeta(mask(t.body)), sortMeta(mask(r.body))) : `status ts ${t.status} rs ${r.status}: ${JSON.stringify(t.body).slice(0, 300)} | ${JSON.stringify(r.body).slice(0, 300)}`
   results.push({
     name, path, kind: 'port', answer: !ad, db: !diff, touched,
-    ok: expect === 'port' && !diff && !ad && !bq && (t.status < 500 || bothFailed),
+    // A planned 502/503 (a gateway refused) passes when both sides answer it the same way.
+    ok: expect === 'port' && !diff && !ad && !bq && (t.status < 500 || bothFailed || (t.status !== 500 && t.status === r.status)),
     note: expect === 'fallback' ? `expected a fallback; ${ad ?? ''} ${diff ?? ''} ${bq ?? ''}` : `${ad ?? ''} ${diff ?? ''} ${bq ?? ''}`.trim(),
   })
 }
