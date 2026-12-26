@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -400,6 +400,14 @@ const mask = (v: unknown): unknown => {
       const want = createHmac('sha256', process.env.SETTINGS_SECRET as string).update(`recovery:${rc[2]}.${rc[3]}`).digest('base64url')
       const fresh = Math.abs(Number(rc[3]) - Date.now() - 7 * 86_400_000) < 300_000
       return `${rc[1]}<recover ${newId(rc[2] as string) ? '<newid>' : rc[2]} ${want === rc[4] && fresh ? 'valid' : 'invalid'}>`
+    }
+    // store1: the live theme's preview token and the hono preview token (`<exp>.<sig>`, one hour).
+    const lt = /^(\d{10})\.([A-Za-z0-9_-]{43})$/.exec(v)
+    if (lt) {
+      const sign = (p: string) => createHmac('sha256', process.env.SETTINGS_SECRET as string).update(`${p}:${storeId}:${lt[1]}`).digest('base64url')
+      const fresh = Math.abs(Number(lt[1]) - Date.now() / 1000 - 3600) < 300
+      const kind = sign('theme-preview') === lt[2] ? 'theme' : sign('hono-preview') === lt[2] ? 'hono' : 'unknown'
+      return `<token ${kind} ${fresh ? 'fresh' : 'stale'}>`
     }
     // Search Console's authorize URL: its state and PKCE challenge carry a random nonce and the clock.
     if (v.startsWith('https://accounts.google.com/o/oauth2/v2/auth?')) return gscAuthorize(v)
@@ -7298,6 +7306,89 @@ if (want('content12') && shopifyFake) {
     if (acctBefore === 0) await sql`delete from platform_account where store_id = ${storeId} and platform = 'shopify'`
   })
   await sync()
+// ---- store1..store3: wave "store settings and platform" (kit_writes_store.rs, unswept) ----
+// PW_ONLY=store1: Home tiles and to-dos, the bug-report dot, Delivery options single-row calls,
+// the courier on/off switch, preview tokens, server switches, shipping profile helpers, two
+// plan & billing writes. store2: file storage settings (secrets compared decrypted). store3:
+// "Move existing files" (queues a BullMQ job; compare with content7's Redis dbs).
+if (want('store1')) {
+  const k1 = (k: string) => fid(`st1${k}`)
+  const [P1, P2] = ((await oTs`select id from product where store_id = ${storeId} order by id limit 2`) as { id: string }[]).map((r) => r.id)
+  const [C1, C2] = ((await oTs`select id from collection where store_id = ${storeId} order by id limit 2`) as { id: string }[]).map((r) => r.id)
+  await both(async (sql) => {
+    await sql`update store set apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}',
+      (select coalesce(jsonb_agg(distinct x), '[]'::jsonb) from jsonb_array_elements_text(coalesce(apps->'installed', '[]'::jsonb) || '["delivery-options"]'::jsonb) x))
+      where id = ${storeId}`
+    await sql`insert into delivery_option (id, store_id, name, config, position, created_at, updated_at) values
+      (${k1('O1')}, ${storeId}, 'St1 option', ${sql.json({ speed: 'standard', strategy: 'cheapest' })}, 90, ${past}, ${past})`
+    await sql`insert into delivery_route_rule (id, store_id, name, config, position, created_at, updated_at) values
+      (${k1('R1')}, ${storeId}, 'St1 pads', ${sql.json({ target: { kind: 'collections', values: [C1] }, routes: [{ carrier: 'delhivery' }] })}, 90, ${past}, ${past})`
+    // A twin of C1 ("…s" dropped) with a product C1 leaves out.
+    await sql`update collection set title = 'St1 Glass pads' where id = ${C1 as string}`
+    await sql`update collection set title = 'st1 glasspad' where id = ${C2 as string}`
+    await sql`delete from collection_product where collection_id in (${C1 as string}, ${C2 as string})`
+    await sql`insert into collection_product (id, store_id, collection_id, product_id, position) values (${k1('CP1')}, ${storeId}, ${C1 as string}, ${P1 as string}, 0), (${k1('CP2')}, ${storeId}, ${C2 as string}, ${P2 as string}, 0)`
+    await sql`insert into bug_report (id, store_id, reporter_user_id, reporter_email, title, status, status_changed_at, created_at, updated_at) values
+      (${k1('B1')}, ${storeId}, ${own?.user_id}, 'owner@parity.test', 'St1 bug', 'fixed', now(), ${past}, ${past})`
+    await sql`update store set shipping = coalesce(shipping, '{}'::jsonb) || '{"enabled":["fake"],"inactive":[]}'::jsonb where id = ${storeId}`
+  })
+  await fresh()
+  // Home.
+  await write('dashboard.setTiles', 'dashboard.setTiles', { tiles: ['sales', 'orders', 'sessions', 'conversion'] })
+  await write('dashboard.setTiles: three (zod)', 'dashboard.setTiles', { tiles: ['sales', 'orders', 'sessions'] }, 'fallback')
+  await write('dashboard.setTiles: unknown metric (zod)', 'dashboard.setTiles', { tiles: ['sales', 'orders', 'sessions', 'nope'] }, 'fallback')
+  await write('dashboard.setTodos', 'dashboard.setTodos', { hidden: [] })
+  await write('dashboard.setTodos: unknown (zod)', 'dashboard.setTodos', { hidden: ['nope'] }, 'fallback')
+  // Bug reports.
+  await write('bugReports.unreadCount', 'bugReports.unreadCount', undefined)
+  await write('bugReports.markSeen', 'bugReports.markSeen', undefined)
+  await write('bugReports.unreadCount: after seen', 'bugReports.unreadCount', undefined)
+  // Delivery options.
+  await write('deliveryOptions.option', 'deliveryOptions.option', { id: k1('O1') })
+  await write('deliveryOptions.option: unknown', 'deliveryOptions.option', { id: NOPE })
+  await write('deliveryOptions.collectionTwins', 'deliveryOptions.collectionTwins', undefined)
+  await write('deliveryOptions.addPreset', 'deliveryOptions.addPreset', undefined)
+  await write('deliveryOptions.deleteOption', 'deliveryOptions.deleteOption', { id: k1('O1') })
+  await write('deliveryOptions.deleteOption: unknown', 'deliveryOptions.deleteOption', { id: NOPE })
+  await write('deliveryOptions.deleteRule', 'deliveryOptions.deleteRule', { id: k1('R1') })
+  await write('deliveryOptions.collectionTwins: no collection rule', 'deliveryOptions.collectionTwins', undefined)
+  await write('deliveryOptions.deleteRouteSetting: unknown key', 'deliveryOptions.deleteRouteSetting', { key: 'st1:none' })
+  await write('deliveryOptions.deleteRouteSetting: blank (zod)', 'deliveryOptions.deleteRouteSetting', { key: '' }, 'fallback')
+  // Couriers.
+  await write('store.setCourierActive: off', 'store.setCourierActive', { providerId: 'fake', active: false })
+  await write('store.setCourierActive: off again (no change)', 'store.setCourierActive', { providerId: 'fake', active: false })
+  await write('store.setCourierActive: on', 'store.setCourierActive', { providerId: 'fake', active: true })
+  await write('store.setCourierActive: not connected', 'store.setCourierActive', { providerId: 'bluedart', active: false })
+  await write('shipping.zones.couriers', 'shipping.zones.couriers', undefined)
+  // Previews and server switches.
+  await write('store.getTheme', 'store.getTheme', undefined)
+  await write('honoPreview.token', 'honoPreview.token', undefined)
+  await write('store.serverConfig', 'store.serverConfig', undefined)
+  // Shipping profiles.
+  await write('shipping.profiles.productEntries: no profile', 'shipping.profiles.productEntries', { profileId: null, productIds: [P1, P2] })
+  await write('shipping.profiles.productEntries: bad id (zod)', 'shipping.profiles.productEntries', { profileId: null, productIds: ['x'] }, 'fallback')
+  await write('shipping.profiles.collectionProducts', 'shipping.profiles.collectionProducts', { collectionIds: [C1, C2] })
+  await write('shipping.profiles.collectionProducts: none', 'shipping.profiles.collectionProducts', { collectionIds: [] })
+  // Plan & billing (own rows only).
+  await write('billing.stopApp: nothing open', 'billing.stopApp', { pluginId: 'st1-none' })
+  await write('billing.keepPlan', 'billing.keepPlan', undefined)
+  await write('signInPage.options (public)', 'signInPage.options', undefined)
+}
+if (want('store2')) {
+  await write('store.getStorage', 'store.getStorage', undefined)
+  await write('store.storageMigrationStatus', 'store.storageMigrationStatus', undefined)
+  await write('store.updateStorage: local only', 'store.updateStorage', { enabled: ['local'], providers: { local: {} } })
+  await write('store.updateStorage: R2 keys saved, not on', 'store.updateStorage', { enabled: ['local'], providers: { local: {}, r2: { accountId: '0123456789abcdef0123456789abcdef', accessKeyId: 'st2-key', secretAccessKey: 'st2-secret-9876', bucket: 'b', publicBaseUrl: 'https://cdn.example.test' } } })
+  await write('store.updateStorage: masked secret kept', 'store.updateStorage', { enabled: ['local'], providers: { local: {}, r2: { accountId: '0123456789abcdef0123456789abcdef', accessKeyId: 'st2-key', secretAccessKey: '••••9876', bucket: 'b', publicBaseUrl: 'https://cdn.example.test' } } })
+  await write('store.updateStorage: R2 on, bad account', 'store.updateStorage', { enabled: ['r2'], providers: { r2: { accountId: 'nope', accessKeyId: 'k', secretAccessKey: '••••9876', bucket: 'b', publicBaseUrl: 'ftp://x' } } })
+  await write('store.updateStorage: unknown provider', 'store.updateStorage', { enabled: ['pigeon'], providers: {} })
+  await write('store.updateStorage: bad shape (zod)', 'store.updateStorage', { enabled: [''] }, 'fallback')
+  await write('store.getStorage: after save', 'store.getStorage', undefined)
+  await both((sql) => sql`update store set storage = null where id = ${storeId}`)
+}
+if (want('store3')) {
+  await write('store.migrateStorage: unknown provider', 'store.migrateStorage', { targetProviderId: 'pigeon' })
+  await write('store.migrateStorage: local', 'store.migrateStorage', { targetProviderId: 'local' })
 }
 // ---- people and inbox (sign-in helper's bulk wave, unswept) ----
 // people1: account pins + push devices, Approvals, MCP & API, Staff (store calls, procs/people_writes.rs).

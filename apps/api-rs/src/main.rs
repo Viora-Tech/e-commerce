@@ -114,6 +114,10 @@ async fn run(st: &AppState, path: &str, headers: &HeaderMap, input: serde_json::
     if ba::people::handles(path) {
         return ba::people::call(st, path, headers, input).await;
     }
+    // `signInPage.options` (a `base` procedure): public, no session or store.
+    if path == "signInPage.options" {
+        return procs::kit_writes_store::sign_in_page_options();
+    }
     let Some(spec) = procs::spec(path) else {
         return Out::Fallback("not ported".into());
     };

@@ -1233,6 +1233,20 @@ Rust answers the refusals and the row-only changes. It hands back to TS for anyt
 
 Three calls always hand back, so they are not routed: purchaseDocuments.read, purchaseDocuments.upload (multipart File input) and purchaseOrders.pdf.
 
+## Store settings and platform wave (unswept, 26 Dec)
+
+`kit_writes_store.rs` + `kit_routes_store.rs`, harness `PW_ONLY=store1,store2,store3`, handoff
+`docs/handoff/changes/2026-12-26-api-rs-wave-store.md`. Ported: `dashboard.setTiles`/`setTodos`,
+`bugReports.unreadCount`/`markSeen`, Delivery options `option`, the three deletes, `addPreset`,
+`collectionTwins`, `store.setCourierActive`, `shipping.zones.couriers`, `store.getTheme`,
+`honoPreview.token`, `store.serverConfig`, `store.getStorage`/`storageMigrationStatus`/
+`updateStorage`/`migrateStorage`, `shipping.profiles.productEntries`/`collectionProducts`,
+`billing.stopApp`/`keepPlan`, and `signInPage.options` (public, answered in `main.rs`).
+Still on TS: anything that calls a courier, gateway, Meta, GitHub or Umami; the rate and profile
+engines (`shipping.freeAbove`, `deliveryOptions.ruleSuggestions`); `checkoutSettings.phoneCode`;
+`platform.*`, `onboarding.*`, `devEmails.*` (no store scope); `apps.*` install/uninstall; billing
+calls on the platform sales store; `dashboard.dismissCard` (answers `undefined`).
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up
@@ -1276,6 +1290,9 @@ Rust cannot copy that and stay a read, so each one stays on TS until its issue i
   row. Not ported yet (content round 11 left them on TS).
 - `purchaseOrders.soldLines`: each view writes an activity row (#1932). Answered by Rust as a write
   for now (`kw::po_sold_lines` in `kit_routes_writes.rs`, with the activity row).
+- `store.serverConfig`, `deliveryOptions.collectionTwins`, `shipping.profiles.productEntries`,
+  `shipping.profiles.collectionProducts`, `honoPreview.token`: each call writes an activity row
+  (#1940). Answered by Rust as writes with the activity row (`kit_routes_store.rs`).
 
 ## Orders and customers wave (26 Dec, unswept)
 

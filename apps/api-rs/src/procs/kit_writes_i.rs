@@ -458,7 +458,7 @@ pub async fn markets_set_enabled(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 /// `profileProductEntries`: each product with its live variants, which of them ship under
 /// `profile` and where the others ship now. Title or position ties (no fixed TS order) hand back.
-async fn profile_entries(ctx: &Ctx<'_>, profile: Option<Uuid>, product_ids: &[Uuid]) -> R<Value> {
+pub(super) async fn profile_entries(ctx: &Ctx<'_>, profile: Option<Uuid>, product_ids: &[Uuid]) -> R<Value> {
     let ids = dedup(product_ids);
     if ids.is_empty() {
         return Ok(json!([]));
@@ -807,13 +807,13 @@ pub async fn loyalty_campaign_save(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 const DELIVERY_APP: &str = "delivery-options";
 
-async fn delivery_installed(ctx: &Ctx<'_>) -> R<()> {
+pub(super) async fn delivery_installed(ctx: &Ctx<'_>) -> R<()> {
     kit::require_app(ctx, DELIVERY_APP, "Install the Delivery options app first").await
 }
 
 /// `toOption` / `toRule`: the saved config with its name, parsed again, plus id and position;
 /// null when it no longer parses.
-fn to_entry(prog: &Value, name: &str, config: &Value, id: Uuid, position: i32) -> R<Value> {
+pub(super) fn to_entry(prog: &Value, name: &str, config: &Value, id: Uuid, position: i32) -> R<Value> {
     let mut raw = config.as_object().cloned().unwrap_or_default();
     raw.insert("name".into(), Value::String(name.to_string()));
     Ok(match safe_parse(prog, &Value::Object(raw)).map_err(back)? {
@@ -827,7 +827,7 @@ fn to_entry(prog: &Value, name: &str, config: &Value, id: Uuid, position: i32) -
 }
 
 /// `saveDeliveryOption` / `saveRouteRule`: update by id (gone: TS's Error, a 400) or add last.
-async fn save_entry(ctx: &Ctx<'_>, table: &str, prog: &Value, id: Option<Uuid>, input: &Value, gone: &str) -> R<(Uuid, Value)> {
+pub(super) async fn save_entry(ctx: &Ctx<'_>, table: &str, prog: &Value, id: Option<Uuid>, input: &Value, gone: &str) -> R<(Uuid, Value)> {
     let mut config = input.as_object().cloned().unwrap_or_default();
     let name = match config.shift_remove("name") {
         Some(Value::String(s)) => s,

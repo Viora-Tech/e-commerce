@@ -8,13 +8,13 @@ use crate::Ctx;
 use chrono::{DateTime, Duration, FixedOffset, TimeZone, Utc};
 use serde_json::Value;
 
-const HOME_METRICS: &[&str] = &[
+pub(super) const HOME_METRICS: &[&str] = &[
     "sales", "orders", "aov", "sessions", "visitors", "conversion", "returning", "gross", "refunds",
     "discounts", "gst", "codShare", "abandoned", "shipping", "topProducts",
 ];
 const DEFAULT_HOME_TILES: [&str; 4] = ["sessions", "sales", "orders", "conversion"];
 const PREVIOUS_DEFAULT_TILES: [&str; 4] = ["sales", "orders", "visitors", "conversion"];
-const HOME_TODOS: &[&str] = &["ship", "unpaid", "upi", "balance", "preorderShip", "returns", "gst", "stock"];
+pub(super) const HOME_TODOS: &[&str] = &["ship", "unpaid", "upi", "balance", "preorderShip", "returns", "gst", "stock"];
 
 /// `parseHomeTiles`.
 pub fn parse_home_tiles(v: Option<&Value>) -> Vec<&'static str> {

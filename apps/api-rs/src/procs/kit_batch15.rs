@@ -2592,6 +2592,23 @@ pub(super) fn provider_errors(id: &str, r: &serde_json::Map<String, Value>) -> R
             iec(&mut e);
         }
         "cod" | "manual" | "razorpay" | "razorpay_upi" | "cashfree" | "decentro" | "snapmint" | "velocity" => return super::pay_core::payment_errors(id, r),
+        // Storage (store.updateStorage): the local folder takes anything; R2 and S3 as their factories.
+        "local" => {}
+        "r2" => {
+            for k in ["accountId", "accessKeyId", "secretAccessKey", "bucket"] {
+                need(&mut e, blank(k), &format!("{k} is required"));
+            }
+            let acct = t("accountId");
+            need(&mut e, !acct.is_empty() && !re(r"^[a-fA-F0-9]{32}$", &acct), "accountId must be the 32-character Cloudflare account ID");
+            need(&mut e, !re(r"^https?://", &t("publicBaseUrl")), "publicBaseUrl must start with https://");
+        }
+        "s3" => {
+            for k in ["accessKeyId", "secretAccessKey", "region", "bucket"] {
+                need(&mut e, blank(k), &format!("{k} is required"));
+            }
+            let public = t("publicBaseUrl");
+            need(&mut e, !public.is_empty() && !re(r"^https?://", &public), "publicBaseUrl must start with https://");
+        }
         other => return Err(hand_back(format!("validateConfig for {other} is not ported"))),
     }
     Ok(e)
