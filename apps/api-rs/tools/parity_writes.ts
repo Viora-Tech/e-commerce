@@ -8854,6 +8854,12 @@ if (want('content12') && shopifyFake) {
       (${si('R7')}, ${storeId}, 'api', ${['orders']}, true, 'completed', 'pw', ${sql.json(snapFresh)}, ${new Date(Date.now() - 3_600_000)}, ${past}, ${past})`
   })
   await sync()
+  // TS ran every handed-back import twice (its copy, then the replay), so its counter is ahead.
+  {
+    const rd = new BothRedis()
+    await rd.del(`ratelimit:heavy:import:${storeId}`)
+    rd.close()
+  }
   await siwrite('importRemaining: fresh copy moves', 'shopifyImport.importRemaining', { resources: ['store_credit', 'orders', 'products'] })
   await both(async (sql) => {
     await sql`update shopify_import_run set status = 'completed' where store_id = ${storeId} and status in ('queued', 'running')`
