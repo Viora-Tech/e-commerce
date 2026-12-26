@@ -3522,7 +3522,7 @@ if (want('orders6')) {
   await fresh()
   // orders.deleteDraft / deleteDrafts
   await write('orders.deleteDraft: a draft holding stock', 'orders.deleteDraft', { id: d62.id })
-  await write('orders.deleteDraft: payment attempt', 'orders.deleteDraft', { id: d63.id }, 'fallback')
+  await write('orders.deleteDraft: payment attempt', 'orders.deleteDraft', { id: d63.id })
   await write('orders.deleteDraft: a placed order', 'orders.deleteDraft', { id: f53.id })
   await write('orders.deleteDraft: unknown', 'orders.deleteDraft', { id: NOPE2 })
   await write('orders.deleteDrafts: two drafts, a placed order, unknown', 'orders.deleteDrafts', { ids: [d64.id, d65.id.toUpperCase(), f53.id, NOPE2] })
@@ -3766,7 +3766,7 @@ if (want('orders8')) {
   await write('orders.saveDraft: abroad', 'orders.saveDraft', { draft: { shipping: { ...ship, countryCode: 'US', stateCode: 'CA', pincode: '94016' } } }, 'fallback')
   await write('orders.saveDraft: bad PIN code', 'orders.saveDraft', { draft: { shipping: { ...ship, pincode: '1100' } } }, 'fallback')
   await write('orders.saveDraft: billing GSTIN', 'orders.saveDraft', { draft: { billing: { ...ship, gstin: '07AAACV1234A1Z5' } } }, 'fallback')
-  await write('orders.saveDraft: store credit', 'orders.saveDraft', { draft: { customerId: o32.customer, storeCreditPaise: 100 } }, 'fallback')
+  await write('orders.saveDraft: store credit', 'orders.saveDraft', { draft: { customerId: o32.customer, storeCreditPaise: 100 } })
   await write('orders.saveDraft: upper-case variant id', 'orders.saveDraft', { draft: { lines: [{ variantId: v1.toUpperCase(), quantity: 1 }] } }, 'fallback')
   // orders.saveDraft: edits
   await write('orders.saveDraft: #68 edited, its old hold let go', 'orders.saveDraft', {
