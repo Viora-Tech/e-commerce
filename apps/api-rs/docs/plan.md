@@ -1183,6 +1183,24 @@ Left on TS in these areas (also listed under "TS reads logged as a change" where
   (`failStaleRuns`), a snapshot time at the edge of fresh, and `completeAppInstall`,
   `claimAppInstall`, `createCsvRun`, `preflight`, `status`, `importTraffic`, `settingsPreview`,
   `importSettings` (OAuth callback, CSV upload, storage provider and the import engine).
+## Marketing reads, notifications overview, automations (unswept)
+
+`kit_writes_marketing2.rs` (plus `search_console::summary`), sweep section `PW_ONLY=content13`, not
+run yet:
+
+- Answered in Rust: `marketing.overview` (sessions, attributed sales, channels, sources, campaigns,
+  outcomes, funnel), `marketing.campaignPerformance`, `marketing.searchSummary` (stored Search
+  Console rows only, never Google), `marketing.campaigns.audience` (segment rules through
+  `segments::passing`), `marketing.emailBrand`, `notifications.overview` (`MESSAGE_CATALOGUE` with
+  `designableTemplate` in `consts/message_catalogue.json`), `automations.listManual`,
+  `automations.testRun` (only no-such-workflow and nothing-to-walk), `automations.publish`.
+- Hand-backs: attribution ids that are not canonical uuids, an automation id in both tables with two
+  names, piece issues and Zod definition issues on publish (TS's messages), schedule triggers
+  (`nextFireAt`), any test run that walks steps or loads a record, a missing `store_plan` row,
+  Growth workflows for non-owners.
+- Left on TS (not routed): `marketing.setup` and `marketing.campaigns.whatsappTemplates` both go
+  through `marketingChannels` → `storeNotificationChannels` (provider channel classes, wrappers,
+  platform sender); no Rust copy of that yet.
 
 ## Fallbacks kept on purpose (TS answers)
 

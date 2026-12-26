@@ -454,6 +454,16 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("shopifyImport.preflight", Spec { required: Some("apps.manage"), any: &[], write: false }),
     ("shopifyImport.status", Spec { required: Some("apps.manage"), any: &[], write: false }),
     ("shopifyImport.settingsPreview", Spec { required: Some("apps.manage"), any: &[], write: false }),
+    // marketing reads, notifications overview, automations (kit_writes_marketing2, unswept)
+    ("marketing.overview", Spec { required: Some("marketing.read"), any: &[], write: false }),
+    ("marketing.campaignPerformance", Spec { required: Some("marketing.read"), any: &[], write: false }),
+    ("marketing.searchSummary", Spec { required: Some("marketing.read"), any: &[], write: false }),
+    ("marketing.campaigns.audience", Spec { required: Some("marketing.read"), any: &[], write: false }),
+    ("marketing.emailBrand", Spec { required: Some("marketing.read"), any: &[], write: false }),
+    ("notifications.overview", Spec { required: Some("settings.read"), any: &[], write: false }),
+    ("automations.listManual", Spec { required: Some("automations.run"), any: &[], write: false }),
+    ("automations.testRun", Spec { required: Some("automations.write"), any: &[], write: false }),
+    ("automations.publish", write("automations.publish")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
@@ -862,6 +872,15 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "shopifyImport.completeAppInstall" | "shopifyImport.claimAppInstall" | "shopifyImport.createCsvRun" | "shopifyImport.importTraffic" | "shopifyImport.importSettings" | "shopifyImport.preflight" | "shopifyImport.status" | "shopifyImport.settingsPreview" => {
             super::kit_writes_shopify_import::kept_on_ts(path).await
         }
+        "marketing.overview" => super::kit_writes_marketing2::overview(ctx, i).await,
+        "marketing.campaignPerformance" => super::kit_writes_marketing2::campaign_performance(ctx, i).await,
+        "marketing.searchSummary" => super::search_console::summary(ctx, i).await,
+        "marketing.campaigns.audience" => super::kit_writes_marketing2::audience(ctx, i).await,
+        "marketing.emailBrand" => super::kit_writes_marketing2::email_brand(ctx, i).await,
+        "notifications.overview" => super::kit_writes_marketing2::notifications_overview(ctx, i).await,
+        "automations.listManual" => super::kit_writes_marketing2::list_manual(ctx, i).await,
+        "automations.testRun" => super::kit_writes_marketing2::test_run(ctx, i).await,
+        "automations.publish" => super::kit_writes_marketing2::publish(ctx, i).await,
         "staff.invite" => {
             let r = crate::ba::invites::staff_invite(ctx, &i).await;
             if let Ok(v) = &r {

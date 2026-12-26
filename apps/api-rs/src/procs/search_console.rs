@@ -1347,6 +1347,42 @@ pub async fn report(ctx: &Ctx<'_>, _i: In) -> R<V> {
     })))
 }
 
+/// `marketing.searchSummary` (`searchConsoleSummary`): the Growth page's Google Search card, the
+/// stored 28 days against the 28 before and the top five searches; never a call to Google.
+pub async fn summary(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let (installed, raw) = super::kit_batch4::app_entry(ctx, ID).await?;
+    if !installed {
+        return Ok(V::J(json!({ "state": "not-installed" })));
+    }
+    let s = parse_settings(&raw);
+    let available = oauth_app().is_some();
+    if s.refresh_token.is_empty() {
+        return Ok(V::J(json!({ "state": "not-connected", "available": available })));
+    }
+    if s.property.is_empty() {
+        return Ok(V::J(json!({ "state": "no-property", "reconnect": s.reconnect })));
+    }
+    let rows = load_rows(ctx, &["total", "query"]).await?;
+    if rows.is_empty() {
+        return Ok(V::J(json!({ "state": "pending", "lastError": s.last_error, "reconnect": s.reconnect })));
+    }
+    let of = |d: &'static str, p: &'static str| rows.iter().filter(move |r| r.dimension == d && r.period == p);
+    let current = sum_stats(of("total", "current"));
+    let previous = sum_stats(of("total", "previous"));
+    let q_now = stats_by(of("query", "current"), |r| r.query.clone());
+    let q_before = stats_by(of("query", "previous"), |r| r.query.clone());
+    let synced = view(&s, available)?["syncedAt"].clone();
+    Ok(V::J(json!({
+        "state": "ready",
+        "days": PERIOD_DAYS,
+        "syncedAt": synced,
+        "totals": { "current": current.json(), "previous": previous.json() },
+        "clickChange": percent_change(current.clicks, previous.clicks),
+        "impressionChange": percent_change(current.impressions, previous.impressions),
+        "queries": compare_stats(&q_now, &q_before).iter().take(5).map(entry_json).collect::<Vec<_>>(),
+    })))
+}
+
 /// `searchConsole.product` (`productSearchCard` + `searchStatsForProduct`).
 pub async fn product(ctx: &Ctx<'_>, i: In) -> R<V> {
     let input = super::kit_writes_a::parse_in(zprog!("in_gsc_product"), &i)?;

@@ -541,18 +541,18 @@ pub async fn themes_web_performance(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 const MAX_RUNS_PER_SUBJECT_HOUR: i64 = 50;
 
-fn catalogue() -> &'static Value {
+pub(super) fn catalogue() -> &'static Value {
     konst!("automations_catalogue")
 }
 
 /// `storePieces` → `pieceCatalogue` (no app adds pieces today; the catalogue's builtin lists).
-struct Pieces {
+pub(super) struct Pieces {
     triggers: Vec<&'static Value>,
     actions: Vec<&'static Value>,
 }
 
 impl Pieces {
-    async fn of(ctx: &Ctx<'_>) -> R<Pieces> {
+    pub(super) async fn of(ctx: &Ctx<'_>) -> R<Pieces> {
         let installed = super::kit::installed(ctx).await?;
         let on = installed.iter().any(|a| a == "automations");
         let base = &catalogue()["builtin"][if on { "on" } else { "off" }];
@@ -573,7 +573,7 @@ impl Pieces {
     fn trigger(&self, id: &str) -> Option<&'static Value> {
         self.triggers.iter().rev().find(|a| a["id"] == id).copied()
     }
-    fn action(&self, id: &str) -> Option<&'static Value> {
+    pub(super) fn action(&self, id: &str) -> Option<&'static Value> {
         self.actions.iter().rev().find(|a| a["id"] == id).copied()
     }
 }
@@ -626,7 +626,7 @@ fn node_subjects(def: &Value, trigger_subject: &str) -> HashMap<String, String> 
 
 /// `pieceIssues(def, …).length === 0`: every piece known, configured, fitting its subject, on the
 /// plan, and within the member's permissions.
-fn pieces_allowed(ctx: &Ctx<'_>, def: &Value, pieces: &Pieces, plan: &str) -> R<bool> {
+pub(super) fn pieces_allowed(ctx: &Ctx<'_>, def: &Value, pieces: &Pieces, plan: &str) -> R<bool> {
     let trig_type = def["trigger"]["type"].as_str().unwrap_or_default();
     let Some(trigger) = pieces.trigger(trig_type) else { return Ok(false) };
     if !config_ok('t', trig_type, def["trigger"].get("config"))? {

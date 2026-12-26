@@ -159,6 +159,11 @@ fn platform() -> R<Platform> {
     Ok(Platform { from_email, from_name, ident: ses.map(Ident::Ses).unwrap_or(Ident::NoSes), reserved, sending: true })
 }
 
+/// `getPlatformEmail().transport !== null` (a platform TS would throw on hands back).
+pub(super) fn platform_sending() -> R<bool> {
+    platform().map(|p| p.sending)
+}
+
 // ---- identity state (`SenderIdentityState`) ---------------------------------------------------
 
 #[derive(Clone, Debug)]

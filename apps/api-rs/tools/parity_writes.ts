@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -4379,6 +4379,72 @@ for (const t of tables) {
   if (JSON.stringify(await rowsOf(oTs, t)) !== JSON.stringify(await rowsOf(oRs, t))) lasting.push(t)
 }
 results.push({ name: 'every table the same at the end (masked)', path: '-', kind: 'port', answer: true, db: lasting.length === 0, touched: lasting, ok: lasting.length === 0, note: lasting.join(', ') })
+
+// PW_ONLY=content13 (marketing reads, notifications overview, automations listManual / testRun /
+// publish; kit_writes_marketing2.rs, unswept). No outside service: searchSummary reads stored rows.
+if (want('content13')) {
+  const k = (s: string) => fid(`c13_${s}`)
+  const flow = (trigger: string, start: string | null) => ({ schemaVersion: 1, trigger: { type: trigger, config: {} }, start, nodes: start ? { n1: { kind: 'action', id: 'n1', action: 'order.add_tags', config: { tags: ['c13-vip'] }, next: null } } : {}, settings: {} })
+  await both(async (sql) => {
+    await sql`insert into customer_segment (id, store_id, name, rules) values (${k('S1')}, ${storeId}, 'Parity c13 spenders', ${sql.json({ match: 'all', conditions: [{ field: 'orders', op: 'gte', value: '1' }] } as never)})`
+    await sql`insert into marketing_campaign (id, store_id, kind, name, status, segment_id, created_at, updated_at) values
+      (${k('C1')}, ${storeId}, 'email', 'Parity C13 Sale!', 'draft', ${k('S1')}, ${past}, ${past})`
+    await sql`insert into marketing_session (id, store_id, visitor_id, channel, source, medium, campaign, campaign_id, started_at) values
+      (${k('MS1')}, ${storeId}, 'c13-v1', 'email', 'newsletter', 'email', 'parity-c13-sale', ${k('C1')}, now() - interval '1 hour'),
+      (${k('MS2')}, ${storeId}, 'c13-v2', 'paid_social', 'instagram', 'cpc', 'C13 Reels', null, now() - interval '2 hours'),
+      (${k('MS3')}, ${storeId}, 'c13-v3', 'direct', null, null, null, null, now() - interval '3 hours')`
+    await sql`insert into short_link (id, store_id, slug, name, destination, utm_campaign, created_at, updated_at) values (${k('L1')}, ${storeId}, 'c13-reels', 'Reels', '/collections/all', 'c13 reels', ${past}, ${past})`
+    await sql`insert into automation_workflow (id, store_id, name, status, origin, trigger_type, draft_definition, created_at, updated_at) values
+      (${k('W1')}, ${storeId}, 'Parity c13 manual', 'on', 'automations', 'manual.order', null, ${past}, ${past}),
+      (${k('W2')}, ${storeId}, 'Parity c13 draft', 'off', 'automations', 'manual.order', ${sql.json(flow('manual.order', 'n1') as never)}, ${past}, ${past}),
+      (${k('W3')}, ${storeId}, 'Parity c13 empty', 'off', 'automations', 'manual.order', ${sql.json(flow('manual.order', null) as never)}, ${past}, ${past})`
+    await sql`insert into automation_version (id, store_id, workflow_id, number, definition, published_at) values (${k('V1')}, ${storeId}, ${k('W1')}, 1, ${sql.json(flow('manual.order', 'n1') as never)}, ${past})`
+    await sql`update automation_workflow set published_version_id = ${k('V1')} where id = ${k('W1')}`
+  })
+  lastTs = await hashes(oTs)
+  lastRs = await hashes(oRs)
+
+  // ---- marketing reads ----
+  await write('marketing.overview: 30 days', 'marketing.overview', {})
+  await write('marketing.overview: 7 days, marketing traffic', 'marketing.overview', { range: { key: '7d' }, traffic: 'marketing' })
+  await write('marketing.overview: custom, year compare, paid', 'marketing.overview', { range: { key: 'custom', from: '2026-12-01', to: '2026-12-20', compare: 'year' }, traffic: 'paid' })
+  await write('marketing.overview: bad traffic (zod)', 'marketing.overview', { traffic: 'nope' }, 'fallback')
+  await write('marketing.campaignPerformance', 'marketing.campaignPerformance', undefined)
+  await write('marketing.searchSummary', 'marketing.searchSummary', undefined)
+  await write('marketing.emailBrand', 'marketing.emailBrand', undefined)
+  await write('audience: email, everyone', 'marketing.campaigns.audience', { kind: 'email', segmentId: null })
+  await write('audience: whatsapp, everyone', 'marketing.campaigns.audience', { kind: 'whatsapp', segmentId: null })
+  await write('audience: email, a segment', 'marketing.campaigns.audience', { kind: 'email', segmentId: k('S1') })
+  await write('audience: unknown segment', 'marketing.campaigns.audience', { kind: 'email', segmentId: NOPE })
+  await write('marketing.setup (stays in TS)', 'marketing.setup', undefined, 'fallback')
+
+  // ---- notifications ----
+  await write('notifications.overview', 'notifications.overview', undefined)
+
+  // ---- automations ----
+  await write('listManual: orders', 'automations.listManual', { subjectType: 'order' })
+  await write('listManual: customers (none)', 'automations.listManual', { subjectType: 'customer' })
+  await write('testRun: unknown workflow', 'automations.testRun', { id: NOPE, subject: null })
+  await write('testRun: no first step', 'automations.testRun', { id: k('W3'), subject: null })
+  await write('testRun: walks steps (TS)', 'automations.testRun', { id: k('W2'), subject: null }, 'fallback')
+  await write('publish: unknown workflow', 'automations.publish', { id: NOPE })
+  await write('publish: nothing to publish', 'automations.publish', { id: k('W3') })
+  await write('publish: the draft, switched on', 'automations.publish', { id: k('W2') })
+  await write('publish: again, kept off', 'automations.publish', { id: k('W1'), turnOn: false })
+
+  await both(async (sql) => {
+    await sql`delete from automation_run where workflow_id in (${k('W1')}, ${k('W2')}, ${k('W3')})`
+    await sql`update automation_workflow set published_version_id = null where id in (${k('W1')}, ${k('W2')}, ${k('W3')})`
+    await sql`delete from automation_version where workflow_id in (${k('W1')}, ${k('W2')}, ${k('W3')})`
+    await sql`delete from automation_workflow where id in (${k('W1')}, ${k('W2')}, ${k('W3')})`
+    await sql`delete from short_link where id = ${k('L1')}`
+    await sql`delete from marketing_session where id in (${k('MS1')}, ${k('MS2')}, ${k('MS3')})`
+    await sql`delete from marketing_campaign where id = ${k('C1')}`
+    await sql`delete from customer_segment where id = ${k('S1')}`
+  })
+  lastTs = await hashes(oTs)
+  lastRs = await hashes(oRs)
+}
 
 // PW_ONLY=settings8 (kit 15 round 7, unswept when written): settings deletes and small saves.
 if (want('settings8')) {

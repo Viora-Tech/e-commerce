@@ -108,6 +108,7 @@ mod bull_writer;
 mod kit_writes_content9;
 mod kit_writes_content10;
 mod kit_writes_content11;
+mod kit_writes_marketing2;
 mod storage;
 pub use bull_writer::{flush_after_commit, run_with_after_commit};
 mod kit_writes_orders1;

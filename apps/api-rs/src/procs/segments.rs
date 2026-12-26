@@ -381,6 +381,33 @@ pub async fn preview(ctx: &Ctx<'_>, i: super::In) -> R<V> {
     Ok(V::obj().set("total", hits.len() as i64).set("sample", V::A(sample)).build())
 }
 
+/// One customer's rule facts read by a caller (the campaign audience's own query).
+pub(super) struct Fact {
+    pub id: uuid::Uuid,
+    pub state: Option<String>,
+    pub tags: Vec<Option<String>>,
+    pub marketing: bool,
+    pub gstin: bool,
+    pub orders: i64,
+    pub spent: i64,
+    pub last: Option<DateTime<Utc>>,
+}
+
+/// `evaluateSegment(facts, rules, now)` for each fact (with `segmentExtras` when a rule needs
+/// them): which pass the stored `rules`. Rules Rust does not read the same way hand back.
+pub(super) async fn passing(ctx: &Ctx<'_>, rules: &Value, facts: Vec<Fact>, now: DateTime<Utc>) -> R<Vec<bool>> {
+    let (any, conds) = rules_of(rules).ok_or_else(|| Out::Fallback("segment rules JSON Rust does not read".into()))?;
+    let x = if conds.iter().any(|c| EXTRA_FIELDS.contains(&c.field.as_str())) { Some(extras(ctx, now).await?) } else { None };
+    let now_ms = now.timestamp_millis();
+    let mut out = Vec::with_capacity(facts.len());
+    for f in facts {
+        let tags = f.tags.into_iter().collect::<Option<Vec<String>>>().ok_or_else(|| Out::Fallback("null tag".into()))?;
+        let c = Customer { state: f.state, tags, marketing: f.marketing, gstin: f.gstin, orders: f.orders, spent: f.spent, last: f.last, x: x.as_ref().and_then(|m| m.get(&f.id).cloned()) };
+        out.push(passes(&c, any, &conds, now_ms));
+    }
+    Ok(out)
+}
+
 /// `customers.segments`.
 pub async fn segments(ctx: &Ctx<'_>) -> R<V> {
     let now = Utc::now();
