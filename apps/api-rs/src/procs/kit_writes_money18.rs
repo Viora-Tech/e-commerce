@@ -4,7 +4,7 @@
 //!   storefront's evaluator copied in as sf_discounts.rs (`checkCodeOn`, `applyDiscount`).
 //! - Stock routing (`routeOrder` + `routeAndReserve`), used by `orders.reserveDraft`
 //!   (kit_writes_money17).
-//! - `orders.convertDraft`: its refusals; placing the order hands back.
+//! - `orders.convertDraft`: its refusals; placing the order is kit_writes_money20 `place_draft`.
 //!
 //! Hands back: a custom item (the hand-made line program refuses it), a line without a variant
 //! (the schema's refine), a code limited to customer segments (`NOT_PORTED_SEGMENTS`), and any
@@ -176,7 +176,7 @@ enum Routed {
 }
 
 /// `stateCode`: a code, a full name, or None.
-fn state_code(value: Option<&str>) -> Option<String> {
+pub(super) fn state_code(value: Option<&str>) -> Option<String> {
     let v = value.map(str::trim).filter(|v| !v.is_empty())?;
     let names = konst!("indian_state_names");
     let upper = v.to_uppercase();
@@ -188,7 +188,7 @@ fn state_code(value: Option<&str>) -> Option<String> {
 }
 
 /// `gstinState`: `BY_GST_CODE[gstin.slice(0, 2)]`.
-fn gstin_state(gstin: &str) -> Option<String> {
+pub(super) fn gstin_state(gstin: &str) -> Option<String> {
     let two: String = gstin.chars().take(2).collect();
     konst!("gst_state_by_code").get(two.as_str()).and_then(Value::as_str).map(str::to_string)
 }
@@ -435,6 +435,12 @@ async fn assert_no_preorders(ctx: &Ctx<'_>, ids: &[Uuid]) -> R<()> {
 /// `routeAndReserve` inside `watchStockCrossings`: Ok(held units [(variant, location, qty)]) or
 /// the routing refusal TS throws (`CannotShipToState` / `OutOfStock`) as Err(code).
 pub(super) async fn route_and_reserve(ctx: &Ctx<'_>, lines: &[RouteLine], buyer_state: Option<&str>) -> R<Result<Vec<(Uuid, Uuid, i64)>, &'static str>> {
+    Ok(route_and_reserve_parcels(ctx, lines, buyer_state).await?.map(|(held, _)| held))
+}
+
+/// `routeAndReserve` with its parcels (`{ parcels, reserved }`): every parcel is `open` here,
+/// because a line that may sell on pre-order hands back.
+pub(super) async fn route_and_reserve_parcels(ctx: &Ctx<'_>, lines: &[RouteLine], buyer_state: Option<&str>) -> R<Result<(Vec<(Uuid, Uuid, i64)>, Vec<Parcel>), &'static str>> {
     let ids: Vec<Uuid> = lines.iter().filter(|l| !l.gift_card).map(|l| l.variant).collect();
     assert_no_preorders(ctx, &ids).await?;
     let watched = super::kit_writes_orders4::family(ctx, &ids).await?;
@@ -448,10 +454,10 @@ pub(super) async fn route_and_reserve(ctx: &Ctx<'_>, lines: &[RouteLine], buyer_
     Ok(held)
 }
 
-async fn reserve_route(ctx: &Ctx<'_>, lines: &[RouteLine], buyer_state: Option<&str>) -> R<Result<Vec<(Uuid, Uuid, i64)>, &'static str>> {
+async fn reserve_route(ctx: &Ctx<'_>, lines: &[RouteLine], buyer_state: Option<&str>) -> R<Result<(Vec<(Uuid, Uuid, i64)>, Vec<Parcel>), &'static str>> {
     let goods: Vec<&RouteLine> = lines.iter().filter(|l| !l.gift_card && l.quantity > 0).collect();
     if goods.is_empty() {
-        return Ok(Ok(vec![]));
+        return Ok(Ok((vec![], vec![])));
     }
     let mut variant_ids: Vec<Uuid> = Vec::new();
     for l in &goods {
@@ -527,7 +533,7 @@ async fn reserve_route(ctx: &Ctx<'_>, lines: &[RouteLine], buyer_state: Option<&
             held.push((line.variant, parcel.location, *q));
         }
     }
-    Ok(Ok(held))
+    Ok(Ok((held, parcels)))
 }
 
 // ---- orders.convertDraft: its refusals ------------------------------------------------------------
@@ -571,5 +577,5 @@ pub async fn orders_convert_draft(ctx: &Ctx<'_>, i: In) -> R<V> {
             return Err(Out::Err(RpcError::new("BAD_REQUEST", 400, "Add a shipping address before converting")));
         }
     }
-    Err(back("convertDraft: placing the order (taxParcels, parcels, order number, store credit, payment row)"))
+    super::kit_writes_money20::place_draft(ctx, &i, &input, id).await
 }

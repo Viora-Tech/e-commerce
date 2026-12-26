@@ -1459,6 +1459,17 @@ Still on TS: placing a draft (`convertDraft`: `assertDraftOrderSellable`, `recor
 
 Harness section: `money19`.
 
+## Writes, round 20: placing a staff draft (unswept, 26 Dec)
+
+`kit_writes_money20.rs` (called from kit_writes_money18 `orders_convert_draft` after its refusals); `cargo check` clean, not built or swept:
+- The GST engine: `allocatePaise`, `splitByRate`, `computeGst`, `computeOrderGst`, `computeParcelGst`, `mergeOrderGst`, `taxOriginForParcels`/`pickTaxOrigin`, `compositionRegistrations`, `taxParcels`. Arithmetic in f64 like JS; rates are integer columns. Reusable for `retaxOrder` when the edit save is ported.
+- `orders.convertDraft` places a staff draft: `recordDiscountUse` (409 "no uses left" as TS), `releaseDraftHold`, routing through money18's `route_and_reserve_parcels` (CannotShipToState answers TS's 400), per-parcel GST, `createFulfillmentOrders`, `unitCostSql`, `takeOrderNumber`, `paymentDueAt`, the order row (whole row back with the recomputed statuses), the pending payment, `recompute`, `return.exchanged`, the router's `order.placed`, the activity row.
+- Hands back before any write: abroad (draft market + export tax regime), a line without a variant, a variant with its own pre-order override, store credit applied (`spendDraftStoreCredit`), saved delivery routes (`splitByDeliveryRoutes`/`saveParcelIds`), a non-ASCII email with a code. Inside the transaction (rolled back, nothing outside asked): routing's hand-backs (bundles, pre-orders, no online location) and `OutOfStock` (TS words it per variant).
+
+Still on TS: saving an order edit (`editOrder`: releaseLineUnits, holdAddedUnits, settleEditedParcels, retaxOrder, settleEditMoney with gateway refunds and pay-link emails, editNote), a checkout draft's convert, courier-priced draft rates, `billing.*`.
+
+Harness section: `money20` (money18's "placing it" case now expects a port).
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up

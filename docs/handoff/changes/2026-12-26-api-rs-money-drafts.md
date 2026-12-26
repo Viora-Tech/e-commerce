@@ -132,3 +132,11 @@ New `kit_writes_money19.rs` and `sf_zone.rs`:
 - Not done: placing a draft, saving an edit, `billing.*`.
 - The section writes its own orders, lines, a replacement link and payments. Every case also compares those orders' totals and labels, their lines and their payments.
 
+## Round 20 (`PW_ONLY=money20`)
+
+New `kit_writes_money20.rs`:
+- The GST engine copied from tax/gst.ts, tax/parcel-gst.ts and tax/origin.ts (`taxParcels`).
+- `orders.convertDraft` now places a staff draft: discount use counted (409 when out of uses), old hold given back, stock routed and held, each parcel's GST and money, parcels written, cost at sale, order number, payment due date, the pending payment for the method (none when the total is 0: method `store_credit`), recompute, `return.exchanged` for an exchange draft, `order.placed`.
+- Hands back: abroad, store credit applied, saved delivery routes, a variant's own pre-order setting, a line without a variant, `OutOfStock`, routing's own hand-backs.
+- `orders.edit` saving still hands back whole (line/stock/parcel/GST changes, `settleEditMoney` with gateway refunds and pay-link emails).
+- The section writes its own drafts (DL, KA, abroad, gift card only, store credit, out of stock, nothing to pay, a reserved number). Every case compares orders (number, statuses, method, tax, origin, due date), lines (cost at sale), payments, parcels with their lines, stock, the discount's use count and uses, and outbox rows.

@@ -215,6 +215,7 @@ mod kit_writes_money18;
 mod sf_discounts;
 mod sf_shim;
 mod kit_writes_money19;
+mod kit_writes_money20;
 mod sf_zone;
 mod email_preview;
 mod email_invites;
