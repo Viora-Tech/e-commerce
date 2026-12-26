@@ -852,6 +852,27 @@ program is now made on first use as in TS (`defaultProgram`); `apps6` 23/23 on 2
 Not started: loyalty points writes (need `changeStoreCredit` and the store credit ledger in Rust),
 AI calls (need a Vercel AI SDK compatible client), Judge.me import, portal domain, aftercare steps.
 
+## Loyalty points, Judge.me preview, AI sweep (unswept, 26 Dec)
+
+- `src/procs/kit_writes_loyalty.rs`: `loyalty.adjust`, `loyalty.members.import`,
+  `loyalty.members.resetAll`, `loyalty.redemptions.cancel` (`addPoints` / `takePoints` on
+  `kit_writes_money`'s `change_store_credit` + `lock_balance`; balance from
+  `kit_batch8::points_summary`, now `pub(super)`). Hand-backs: no `loyalty_member` row yet (TS
+  makes one with a random referral code), 0 points (zod refine text), odd CSV numbers, non-ASCII
+  text, two customers whose emails fold alike. `redemptions.redeemFor` stays on TS (random code).
+- `reviews.judgeme.preview` (read) in `kit_writes_apps7.rs`; the parser now keeps line, product
+  title and the skipped count.
+- Sweep sections: `apps7` (Judge.me import/preview + loyalty points; adds the `{apps}-jobs` queue to
+  TS's context when named) 20/20, and `ai1` (only when named: `tools/fake_ai.ts`, a local fake of
+  the AI Gateway; TS through a fetch patch, Rust through `AI_GATEWAY_BASE_URL`; every request of a
+  case must match byte for byte) 7/7, both on 26 Dec against a debug build.
+
+Still on TS in the apps/AI area: `ai.assistant` (streamed; api-rs has no event-iterator
+responses, plus ~2,000 lines of tools and proposals), `ai.writeProduct`, `ai.suggestKeywords`,
+`ai.approveAction`/`reviseAction`/`cancelAction`/`undoAction`, the bulk writer, the SEO
+assistant (waits for the Search Console port), `affiliates.portalDomain.*` (waits for the domain
+writes), `aftercare.*`, `cartUpsell.*`, `reviews.ask*`/`qrLinks`/`widgets`, `apps.*`.
+
 ## AI calls group 1 + Judge.me import (unswept, 25 Dec)
 
 Compiled (`cargo check`) but not built, unit-tested or swept; not in `ported.ts`.

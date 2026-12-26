@@ -72,7 +72,7 @@ async fn loyalty_cfg(ctx: &Ctx<'_>) -> R<Value> {
 
 /// `pointsSummary(ctx, customerId, soonDays)`: the store-credit part (`backedPointsSummary`,
 /// kit_batch9) plus points held only in the ledger.
-async fn points_summary(ctx: &Ctx<'_>, customer: &uuid::Uuid, soon_days: i64) -> R<(i64, V, i64)> {
+pub(super) async fn points_summary(ctx: &Ctx<'_>, customer: &uuid::Uuid, soon_days: i64) -> R<(i64, V, i64)> {
     let now = Utc::now().timestamp_millis();
     let backed = super::kit_batch9::backed_points(ctx, customer, soon_days, now).await?;
     let pending = query_c(ctx, r#"select coalesce(sum("points"), 0)::int8 from "loyalty_entry" where ("loyalty_entry"."customer_id" = $1 and "loyalty_entry"."status" = 'pending')"#, &[customer]).await?;

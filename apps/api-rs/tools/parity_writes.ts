@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -53,6 +53,15 @@ if (fakes) process.env.MEILISEARCH_TRUSTED_ORIGINS = fakes.origin
 if (fakes) process.env.CHATWOOT_TRUSTED_ORIGINS = fakes.origin
 // The AWS SDK (TS) and ses_check.rs (Rust) both take the SESv2 endpoint from this env.
 if (fakes) process.env.AWS_ENDPOINT_URL_SESV2 = `${fakes.origin}/ses`
+// PW_ONLY=ai1 (only when named): both sides talk to a local fake model (fake_ai.ts, port
+// PW_AI_PORT, default 4679) with a made-up key; TS through a fetch patch, Rust through its env.
+const aiFake = (process.env.PW_ONLY ?? '').split(',').includes('ai1') ? (await import('./fake_ai')).startAiFake(Number(process.env.PW_AI_PORT ?? 4679)) : null
+if (aiFake) {
+  process.env.AI_PROVIDER = 'gateway'
+  process.env.AI_GATEWAY_API_KEY = 'parity-fake-key-not-real'
+  process.env.AI_GATEWAY_BASE_URL = `${aiFake.origin}/v4/ai`
+  ;(await import('./fake_ai')).installAiFetchShim(aiFake.origin)
+}
 process.env.DATABASE_URL = appUrl(TS_DB)
 process.env.DATABASE_URL_OWNER = ownerUrl(TS_DB)
 process.env.REDIS_URL ||= 'redis://127.0.0.1:6379'
@@ -176,6 +185,8 @@ const queuesOn = (url: string) => ({
   themeScreenshots: new Queue(THEME_SCREENSHOT_QUEUE, { connection: createConnection(url) }),
   automationSteps: new Queue(AUTOMATION_STEP_QUEUE, { connection: createConnection(url) }),
   // content9: the upload pipeline and video copy queues (@commerce/queue MEDIA_PROCESS_QUEUE / MEDIA_VIDEO_QUEUE).
+  // apps7: the app jobs queue (`{apps}-jobs`, lib/api.ts's appJobs), only when apps7 is named.
+  ...((process.env.PW_ONLY ?? '').split(',').includes('apps7') ? { appJobs: new Queue('{apps}-jobs', { connection: createConnection(url) }) } : {}),
   ...(fakeS3 ? { mediaProcess: new Queue('{media}-process', { connection: createConnection(url) }), mediaVideo: new Queue('{media}-video', { connection: createConnection(url) }) } : {}),
 })
 const queuesTs = queuesOn(BULL_TS)
@@ -5063,6 +5074,94 @@ if (want('outside-ms') && fakes) {
   await both((sql) => sql`update store set name = ${st?.name ?? ''} where id = ${storeId}`)
   await setApp('umami', null, false)
 }
+
+// ---- ai1: AI calls against the local fake model (unswept) ----
+async function aiCase(name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port') {
+  const { RedisClient } = await import('bun')
+  const rd = new RedisClient(process.env.REDIS_URL)
+  await rd.del(`ratelimit:ai:${storeId}`)
+  aiFake?.take()
+  await write(name, path, input, expect)
+  const sent = aiFake?.take()
+  const r = results.at(-1)
+  if (!r || !sent) return
+  // Every request of the case (TS, Rust, and TS's replay after a hand-back) must be the same.
+  const a = JSON.stringify(sent.ts)
+  const b = JSON.stringify(sent.rs)
+  if (r.kind === 'port' && a !== b) {
+    let at = 0
+    while (at < a.length && a[at] === b[at]) at++
+    r.ok = false
+    r.note = `requests differ (${sent.ts.length} ts / ${sent.rs.length} rs) at ${at}: ts …${a.slice(Math.max(0, at - 60), at + 140)} | rs …${b.slice(Math.max(0, at - 60), at + 140)} ${r.note}`
+  } else r.name += ` (${sent.ts.length} ts / ${sent.rs.length} rs requests, all same)`
+}
+if (want('ai1') && aiFake) {
+  const a1 = (k: string) => fid(`ai${k}`)
+  const [P1] = ((await oTs`select id from product where store_id = ${storeId} and status = 'active' order by id limit 1`) as { id: string }[]).map((r) => r.id)
+  await both(async (sql) => {
+    await sql`update store set apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}',
+      (select coalesce(jsonb_agg(distinct x), '[]'::jsonb) from jsonb_array_elements_text(coalesce(apps->'installed', '[]'::jsonb) || '["reviews"]'::jsonb) x))
+      where id = ${storeId}`
+    await sql`insert into review (id, store_id, product_id, rating, title, body, reviewer_name, status, created_at, updated_at) values
+      (${a1('R1')}, ${storeId}, ${P1 as string}, 5, 'Great pad', 'Smooth glide, no wobble.', 'Asha', 'published', ${past}, ${past}),
+      (${a1('R2')}, ${storeId}, ${P1 as string}, 2, 'boom', 'It broke', 'Ravi', 'published', ${past}, ${past})`
+  })
+  await fresh()
+  await aiCase('reviews.writeReply', 'reviews.writeReply', { id: a1('R1') })
+  await aiCase('reviews.writeReply: unknown review', 'reviews.writeReply', { id: NOPE })
+  await aiCase('reviews.writeReply: model down (falls back)', 'reviews.writeReply', { id: a1('R2') }, 'fallback')
+  await aiCase('analytics.refineQuery: new', 'analytics.refineQuery', { request: 'orders this month' })
+  await aiCase('analytics.refineQuery: change current', 'analytics.refineQuery', { request: 'by day', current: 'FROM sales\nSHOW orders' })
+  await aiCase('analytics.refineQuery: never parses', 'analytics.refineQuery', { request: 'nonsense please' })
+}
+
+// ---- apps7: Judge.me import and loyalty points (unswept) ----
+if (want('apps7')) {
+  const a7 = (k: string) => fid(`a7${k}`)
+  const [P] = (await oTs`select id, handle from product where store_id = ${storeId} and status = 'active' order by id limit 1`) as { id: string; handle: string }[]
+  const C = ((await oTs`select id from customer where store_id = ${storeId} and email is not null and anonymised_at is null and merged_into_id is null order by id limit 3`) as { id: string }[]).map((r) => r.id)
+  const [E1] = ((await oTs`select email from customer where id = ${C[0] as string}`) as { email: string }[]).map((r) => r.email)
+  await both(async (sql) => {
+    await sql`update store set apps = jsonb_set(jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}',
+      (select coalesce(jsonb_agg(distinct x), '[]'::jsonb) from jsonb_array_elements_text(coalesce(apps->'installed', '[]'::jsonb) || '["reviews","loyalty"]'::jsonb) x)),
+      '{settings}', coalesce(apps->'settings', '{}'::jsonb) || '{"loyalty":{"expiryMonths":12,"pointsAsStoreCredit":true}}'::jsonb)
+      where id = ${storeId}`
+    await sql`delete from loyalty_entry where customer_id in ${sql(C)}`
+    await sql`delete from loyalty_redemption where customer_id in ${sql(C)}`
+    await sql`delete from loyalty_member where customer_id in ${sql(C)}`
+    await sql`insert into loyalty_member (id, store_id, customer_id, referral_code, created_at) values
+      (${a7('M1')}, ${storeId}, ${C[0] as string}, 'A7REF001', ${past}),
+      (${a7('M2')}, ${storeId}, ${C[1] as string}, 'A7REF002', ${past})`
+    await sql`insert into loyalty_redemption (id, store_id, customer_id, reward_type, title, points, status, created_at) values
+      (${a7('X1')}, ${storeId}, ${C[1] as string}, 'amount_off', 'Rs 50 off', 50, 'issued', ${past}),
+      (${a7('X2')}, ${storeId}, ${C[1] as string}, 'amount_off', 'Rs 20 off', 20, 'used', ${past})`
+  })
+  await fresh()
+  const handle = P?.handle ?? 'none'
+  const csv = `title,body,rating,review_date,reviewer_name,reviewer_email,product_handle,picture_urls,curated\nLovely,Works well,5,2026-11-02,Asha,ASHA@EXAMPLE.TEST,${handle.toUpperCase()},https://img.example.test/a.jpg,ok\nMeh,,3,2026-11-03T10:00:00Z,,,no-such-handle,,spam\nShop,Fast delivery,4,,Neel,,,,\nBad,,9,,,,${handle},,\n`
+  await write('reviews.judgeme.preview', 'reviews.judgeme.preview', { csv })
+  await write('reviews.judgeme.preview: not Judge.me', 'reviews.judgeme.preview', { csv: 'a,b\n1,2' })
+  await write('reviews.judgeme.import: publish, no photos', 'reviews.judgeme.import', { csv, copyPhotos: false, publish: true })
+  await write('reviews.judgeme.import: again (already here)', 'reviews.judgeme.import', { csv, copyPhotos: false, publish: true, unmatchedAsStore: true })
+  await write('reviews.judgeme.import: not Judge.me', 'reviews.judgeme.import', { csv: 'a,b\n1,2', copyPhotos: false, publish: false })
+  await write('reviews.judgeme.import: photos, pending', 'reviews.judgeme.import', { csv: csv.replace('Lovely', 'Lovely too').replace('Asha', 'Asha B'), copyPhotos: true, publish: false })
+  await write('reviews.judgeme.preview: after import', 'reviews.judgeme.preview', { csv })
+  await write('reviews.judgeme.import: odd date (falls back)', 'reviews.judgeme.import', { csv: `rating,product_handle,review_date\n5,${handle},01/02/2026\n`, copyPhotos: false, publish: false }, 'fallback')
+  // Loyalty points
+  await write('loyalty.adjust: add', 'loyalty.adjust', { customerId: C[0], points: 150, reason: ' Goodwill ' })
+  await write('loyalty.adjust: take some', 'loyalty.adjust', { customerId: C[0], points: -40, reason: 'Mistake' })
+  await write('loyalty.adjust: more than they have', 'loyalty.adjust', { customerId: C[0], points: -100000, reason: 'Too many' })
+  // A customer with no member row hands back: TS's replay then makes a random referral code, so
+  // the two copies can never match; that case is left out on purpose.
+  await write('loyalty.adjust: zero (falls back)', 'loyalty.adjust', { customerId: C[0], points: 0, reason: 'x' }, 'fallback')
+  await write('loyalty.members.import: set', 'loyalty.members.import', { csv: `email,points\n${E1},300\nnobody@example.test,5\nbad-row,4\n${E1},1.5\n`, mode: 'set' })
+  await write('loyalty.members.import: add', 'loyalty.members.import', { csv: `"Email","Points"\r\n${(E1 ?? '').toUpperCase()},25\r\n`, mode: 'add' })
+  await write('loyalty.members.import: no columns', 'loyalty.members.import', { csv: 'name\nx', mode: 'add' })
+  await write('loyalty.redemptions.cancel', 'loyalty.redemptions.cancel', { id: a7('X1') })
+  await write('loyalty.redemptions.cancel: used', 'loyalty.redemptions.cancel', { id: a7('X2') })
+  await write('loyalty.redemptions.cancel: unknown', 'loyalty.redemptions.cancel', { id: NOPE })
+  await write('loyalty.members.resetAll', 'loyalty.members.resetAll', { confirm: 'RESET' })
+}
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  [${r.touched.join(',')}]  ${r.ok && r.kind === 'port' ? '' : r.note.slice(0, 260)}`)
 const failed = results.filter((r) => !r.ok).length
 const ported = results.filter((r) => r.kind === 'port')
@@ -5071,6 +5170,7 @@ console.log(`\n${results.length - failed}/${results.length} match; answers ${por
 await Promise.all([oTs.end(), oRs.end(), tsDb.$client?.end?.(), rsDb.$client?.end?.()].filter(Boolean))
 rsProc?.kill()
 fakes?.stop()
+aiFake?.stop()
 courierFake.stop()
 fakeS3?.stop()
 for (const q of [...Object.values(queuesTs), ...Object.values(queuesRs)]) await q.close()

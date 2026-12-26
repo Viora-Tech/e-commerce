@@ -225,6 +225,8 @@ fn fingerprint(parts: &[&str]) -> String {
 }
 
 struct Row {
+    line: usize,
+    product_title: String,
     external_id: String,
     title: String,
     body: String,
@@ -244,7 +246,7 @@ struct Row {
 }
 
 /// `parseJudgemeCsv`: Ok(Err(code)) for `{ ok: false, error }`.
-fn parse_judgeme(text: &str) -> R<Result<Vec<Row>, &'static str>> {
+fn parse_judgeme(text: &str) -> R<Result<(Vec<Row>, i64), &'static str>> {
     if js_trim(text).is_empty() {
         return Ok(Err("empty"));
     }
@@ -279,7 +281,8 @@ fn parse_judgeme(text: &str) -> R<Result<Vec<Row>, &'static str>> {
         return Ok(Err("too_large"));
     }
     let mut rows = Vec::new();
-    for r in lines {
+    let mut skipped = 0i64;
+    for (li, r) in lines.iter().enumerate() {
         let cell = |f: &str| at[f].map(|i| js_trim(r.get(i).map(String::as_str).unwrap_or("")).to_string()).unwrap_or_default();
         let rating = js_rating(&cell("rating"))?;
         let handle = ascii_lower(&cell("handle"))?;
@@ -288,7 +291,10 @@ fn parse_judgeme(text: &str) -> R<Result<Vec<Row>, &'static str>> {
         if r.iter().all(|c| js_trim(c).is_empty()) {
             continue;
         }
-        let Some(rating) = rating.filter(|n| (1.0..=5.0).contains(n)) else { continue };
+        let Some(rating) = rating.filter(|n| (1.0..=5.0).contains(n)) else {
+            skipped += 1;
+            continue;
+        };
         let title = cut(&cell("title"), 150)?;
         let body = cut(&cell("body"), 5000)?;
         let name = cut(&cell("name"), 80)?;
@@ -301,8 +307,10 @@ fn parse_judgeme(text: &str) -> R<Result<Vec<Row>, &'static str>> {
         } else {
             fingerprint(&[&handle, &sku, &email, &name, &raw_date, &rating_s, &title, &body])
         };
-        cut(&cell("productTitle"), 255)?;
+        let product_title = cut(&cell("productTitle"), 255)?;
         rows.push(Row {
+            line: li + 1,
+            product_title,
             external_id,
             title,
             body,
@@ -321,7 +329,7 @@ fn parse_judgeme(text: &str) -> R<Result<Vec<Row>, &'static str>> {
             curation: curation_of(&cell("curated")),
         });
     }
-    Ok(Ok(rows))
+    Ok(Ok((rows, skipped)))
 }
 
 fn uniq<'a>(rows: &'a [Row], f: impl Fn(&'a Row) -> &'a str) -> Vec<String> {
@@ -413,7 +421,7 @@ pub async fn reviews_judgeme_import(ctx: &Ctx<'_>, i: In) -> R<V> {
     let unmatched_as_store = input.get("unmatchedAsStore") == Some(&json!(true));
     let out = match parse_judgeme(csv)? {
         Err(code) => V::obj().set("ok", false).set("error", code).build(),
-        Ok(rows) => {
+        Ok((rows, _)) => {
             let matches = match_rows(ctx, &rows).await?;
             let now = Utc::now();
             // rowsToImport
@@ -535,6 +543,62 @@ pub async fn reviews_judgeme_import(ctx: &Ctx<'_>, i: In) -> R<V> {
     Ok(out)
 }
 
+/// `reviews.judgeme.preview` (`previewJudgemeImport`): counts and the first 50 rows with their match.
+pub async fn reviews_judgeme_preview(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_reviews_judgeme_preview"), &i)?;
+    super::kit::require_app(ctx, "reviews", "Install the Reviews app first").await?;
+    let csv = input.get("csv").and_then(Value::as_str).unwrap_or("");
+    let (rows, skipped) = match parse_judgeme(csv)? {
+        Err(code) => return Ok(V::obj().set("ok", false).set("error", code).build()),
+        Ok(x) => x,
+    };
+    let matches = match_rows(ctx, &rows).await?;
+    // countJudgemeRows
+    let (mut ready, mut store, mut no_match, mut already, mut photos) = (0i64, 0i64, 0i64, 0i64, 0i64);
+    let mut missing: Vec<(String, i64)> = Vec::new();
+    for (row, (_, m)) in rows.iter().zip(&matches) {
+        match *m {
+            "imported" => already += 1,
+            "none" => {
+                no_match += 1;
+                let name = if !row.handle.is_empty() { row.handle.clone() } else if !row.sku.is_empty() { row.sku.clone() } else { format!("#{}", row.shopify) };
+                match missing.iter_mut().find(|(n, _)| *n == name) {
+                    Some(x) => x.1 += 1,
+                    None => missing.push((name, 1)),
+                }
+            }
+            r => {
+                if r == "store" {
+                    store += 1;
+                } else {
+                    ready += 1;
+                }
+                photos += row.pictures.len() as i64;
+            }
+        }
+    }
+    missing.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| crate::collate::locale_cmp(&a.0, &b.0)));
+    let unmatched: Vec<V> = missing.iter().take(25).map(|(p, n)| V::obj().set("product", p.clone()).set("reviews", *n).build()).collect();
+    let mut shown = Vec::new();
+    for (row, (_, m)) in rows.iter().zip(&matches).take(50) {
+        let product = [&row.product_title, &row.handle, &row.sku, &row.shopify].into_iter().find(|s| !s.is_empty()).cloned().unwrap_or_default();
+        let title = if row.title.is_empty() { cut(&row.body, 60)? } else { row.title.clone() };
+        shown.push(V::obj().set("line", row.line as i64).set("product", product).set("rating", row.rating as i64).set("title", title).set("reviewer", row.name.clone()).set("result", *m).build());
+    }
+    Ok(V::obj()
+        .set("ok", true)
+        .set("total", rows.len() as i64)
+        .set("ready", ready)
+        .set("store", store)
+        .set("noMatch", no_match)
+        .set("already", already)
+        .set("photos", photos)
+        .set("unmatched", V::A(unmatched))
+        .set("skipped", skipped)
+        .set("rows", V::A(shown))
+        .build())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -560,7 +624,7 @@ mod tests {
     fn parses_an_export() {
         let csv = "title,body,rating,review_date,reviewer_name,reviewer_email,product_handle,curated\nGreat,Nice pad,5,2024-01-02,Asha,A@X.COM,Glass-Pad,ok\n,,9,,,,,\n";
         let rows = match parse_judgeme(csv) {
-            Ok(Ok(r)) => r,
+            Ok(Ok((r, _))) => r,
             _ => panic!("parse"),
         };
         assert_eq!(rows.len(), 1);

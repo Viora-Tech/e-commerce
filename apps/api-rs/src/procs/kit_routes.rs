@@ -61,6 +61,7 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("customerPrivacy.requests", read("customers.read")),
     ("customerPrivacy.audit", read("customers.read")),
     ("reviews.list", read("products.read")),
+    ("reviews.judgeme.preview", read("products.write")), // apps helper, unswept
     ("reviews.questions.list", read("products.read")),
     ("inbox.counts", read("inbox.read")),
     ("shopifyImport.issues", read("apps.manage")),
@@ -365,6 +366,7 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "customerPrivacy.requests" => b2::privacy_requests(ctx, i).await,
         "customerPrivacy.audit" => b2::privacy_audit(ctx, i).await,
         "reviews.list" => b2::reviews_list(ctx, i).await,
+        "reviews.judgeme.preview" => super::kit_writes_apps7::reviews_judgeme_preview(ctx, i).await,
         "reviews.questions.list" => b2::review_questions(ctx, i).await,
         "inbox.counts" => b2::inbox_counts(ctx, i).await,
         "shopifyImport.issues" => b2::import_issues(ctx, i).await,

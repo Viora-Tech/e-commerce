@@ -406,6 +406,11 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("analytics.refineQuery", write("analytics.read")),
     // apps group 7 (kit_writes_apps7, unswept)
     ("reviews.judgeme.import", write("products.write")),
+    // loyalty points (kit_writes_loyalty, unswept)
+    ("loyalty.adjust", write("customers.write")),
+    ("loyalty.members.import", write("customers.write")),
+    ("loyalty.members.resetAll", write("customers.write")),
+    ("loyalty.redemptions.cancel", write("customers.write")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
@@ -775,6 +780,10 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "reviews.writeReply" => super::kit_writes_ai1::reviews_write_reply(ctx, i).await,
         "analytics.refineQuery" => super::kit_writes_ai1::analytics_refine_query(ctx, i).await,
         "reviews.judgeme.import" => super::kit_writes_apps7::reviews_judgeme_import(ctx, i).await,
+        "loyalty.adjust" => super::kit_writes_loyalty::loyalty_adjust(ctx, i).await,
+        "loyalty.members.import" => super::kit_writes_loyalty::loyalty_members_import(ctx, i).await,
+        "loyalty.members.resetAll" => super::kit_writes_loyalty::loyalty_members_reset_all(ctx, i).await,
+        "loyalty.redemptions.cancel" => super::kit_writes_loyalty::loyalty_redemptions_cancel(ctx, i).await,
         "staff.invite" => {
             let r = crate::ba::invites::staff_invite(ctx, &i).await;
             if let Ok(v) = &r {
