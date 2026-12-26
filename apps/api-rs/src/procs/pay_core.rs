@@ -346,14 +346,19 @@ pub(super) fn in_registry(reg: &[&Value], id: &str) -> bool {
 
 // ---- validateConfig -----------------------------------------------------------------------------
 
-/// Each payment factory's `validateConfig(raw)` errors (empty: valid). Non-ASCII or non-text
-/// values hand back (JS trim and regex semantics stay with TS).
+/// Each payment factory's `validateConfig(raw)` errors (empty: valid). A non-text value hands
+/// back; so does non-ASCII text for Velocity and manual, whose regex and case rules stay with TS.
+/// Razorpay, Cashfree, Decentro and Snapmint read any text (JS `trim` via `input::js_trim`), so
+/// a config built from a gateway's answer (Connect Razorpay) is judged without a hand-back.
 pub(super) fn payment_errors(id: &str, r: &Map<String, Value>) -> R<Vec<String>> {
-    if r.values().any(|v| !v.as_str().is_some_and(str::is_ascii)) {
-        return Err(hand_back("payment config: non-ASCII or non-text value"));
+    if r.values().any(|v| !v.is_string()) {
+        return Err(hand_back("payment config: non-text value"));
+    }
+    if matches!(id, "velocity" | "manual") && r.values().any(|v| !v.as_str().is_some_and(str::is_ascii)) {
+        return Err(hand_back("payment config: non-ASCII value"));
     }
     let raw = |k: &str| r.get(k).and_then(Value::as_str).unwrap_or("");
-    let t = |k: &str| raw(k).trim().to_string();
+    let t = |k: &str| super::input::js_trim(raw(k)).to_string();
     let mut e: Vec<String> = Vec::new();
     let mut need = |cond: bool, msg: &str| {
         if cond {
@@ -478,13 +483,33 @@ pub(super) async fn write_settings<F>(ctx: &Ctx<'_>, reg: &[&Value], change: F) 
 where
     F: FnOnce(Value) -> R<Value>,
 {
+    let next = plan_settings(ctx, reg, change).await?;
+    update_payments(ctx, &next).await?;
+    Ok(next)
+}
+
+/// `writeSettings` without the write: the blob it would save. Callers that make an outside call
+/// first build the blob before it, so nothing after the call can hand back.
+pub(super) async fn plan_settings<F>(ctx: &Ctx<'_>, reg: &[&Value], change: F) -> R<Value>
+where
+    F: FnOnce(Value) -> R<Value>,
+{
+    let (masked, current) = settings_for_change(ctx, reg).await?;
+    finish_settings(ctx, reg, &current, change(masked)?)
+}
+
+/// The two halves of `writeSettings` around `change`: the masked form `change` sees and the
+/// stored form `prepareProviderSettings` merges into.
+pub(super) async fn settings_for_change(ctx: &Ctx<'_>, reg: &[&Value]) -> R<(Value, Value)> {
     let raw = raw_payments(ctx).await?;
     let current = super::payment_settings::parse_payment_settings(raw.as_ref());
     let masked = super::settings_reads::present(ctx, current.clone(), reg)?.to_value();
-    let changed = change(masked)?;
-    let next = super::kit_batch15::prepare_providers(ctx, changed, &current.to_value(), reg, "payment provider")?;
-    update_payments(ctx, &next).await?;
-    Ok(next)
+    Ok((masked, current.to_value()))
+}
+
+/// `prepareProviderSettings(changed, current, registry, secret, 'payment provider')`.
+pub(super) fn finish_settings(ctx: &Ctx<'_>, reg: &[&Value], current: &Value, changed: Value) -> R<Value> {
+    super::kit_batch15::prepare_providers(ctx, changed, current, reg, "payment provider")
 }
 
 // ---- rate limit ---------------------------------------------------------------------------------

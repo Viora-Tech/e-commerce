@@ -107,14 +107,20 @@ export function startGatewayFakes() {
  *   SNM0001, sm-odd 200 with status "error", sm-down 502 empty.
  * Velocity `GET /merchant/api/orders/connection-test-*\/sessions` by API key: vl-good 404,
  *   vl-bad 401 with `error`, vl-down 500 `{}`.
+ * Wave 2: cf-num / cf-list 500 with a message that is not text (TS shows `String(message)`), and
+ *   cf-hang answers after 12 s (past Bun.serve's 10 s idle limit: the connection drops, so both
+ *   sides show Bun's ECONNRESET words; if it does not drop, both see the 404).
  */
-function testConnection(path: string, headers: Headers): Response | null {
+function testConnection(path: string, headers: Headers): Response | Promise<Response> | null {
   const json = (v: unknown, status: number) => Response.json(v, { status })
   if (/^\/orders\/connection-test-[0-9a-z]+$/.test(path)) {
     const id = headers.get('x-client-id')
     if (id === 'cf-good') return json({ message: 'order not found', code: 'order_not_found', type: 'invalid_request_error' }, 404)
     if (id === 'cf-bad') return json({ message: 'authentication Failed', code: 'request_failed', type: 'authentication_error' }, 401)
     if (id === 'cf-down') return new Response('upstream down', { status: 503 })
+    if (id === 'cf-num') return json({ message: 42 }, 500)
+    if (id === 'cf-list') return json({ message: ['a', null, 3] }, 500)
+    if (id === 'cf-hang') return Bun.sleep(12_000).then(() => json({ message: 'order not found' }, 404))
     return json({ message: 'Something broke at the parity fake' }, 500)
   }
   if (path === '/v1/merchants/orders/order_status') {

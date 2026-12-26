@@ -1,13 +1,13 @@
 //! "Connect Razorpay" (payments-oauth.service.ts): `payments.razorpayOAuthStart` (the signed,
 //! dated `state` and Razorpay's authorize URL), the `state` check of
-//! `payments.razorpayOAuthComplete` (a valid state hands back: the code exchange and webhook
-//! registration stay on TS), and `payments.fixWebhook`'s pasted-keys answer (a Connect account
-//! hands back). Plus the not-installed / not-found answers of `emi.offerCodes` and
-//! `emi.tryVariant`, whose real answers stay on TS.
+//! `payments.razorpayOAuthComplete` (a valid state goes on to `pay_rzp::complete`: the code
+//! exchange and webhook registration), and `payments.fixWebhook` (pasted keys answered here, a
+//! Connect account fixed in `pay_rzp::fix`). Plus the EMI router's `requireInstalled`;
+//! `emi.offerCodes` and `emi.tryVariant` live in `emi_try`.
 use super::kit_writes_a::parse_in;
 use super::pay_core::{self as pc, bad, hand_back};
 use super::writes::record_change;
-use super::{query_opt_c, In, R};
+use super::{In, R};
 use crate::rpc::{Out, RpcError, V};
 use crate::{zprog, Ctx};
 use base64::Engine;
@@ -105,7 +105,7 @@ pub async fn oauth_start(ctx: &Ctx<'_>, i: In) -> R<V> {
     Ok(out)
 }
 
-/// `payments.razorpayOAuthComplete`: refusals answered here; a good state hands back.
+/// `payments.razorpayOAuthComplete`: refusals answered here; a good state finishes in `pay_rzp`.
 pub async fn oauth_complete(ctx: &Ctx<'_>, i: In) -> R<V> {
     let input = parse_in(zprog!("in_pay_oauth_complete"), &i)?;
     if oauth_client_id().is_none() {
@@ -113,20 +113,24 @@ pub async fn oauth_complete(ctx: &Ctx<'_>, i: In) -> R<V> {
     }
     let state = verify_state(input["state"].as_str().unwrap_or(""), &secret(ctx)?)?;
     match state {
-        Some((store, _)) if store == ctx.scope.member.store_id.to_string() => Err(hand_back("razorpay OAuth code exchange + webhook (TS)")),
+        Some((store, mode)) if store == ctx.scope.member.store_id.to_string() => {
+            let redirect = redirect_uri(&admin_url()?);
+            super::pay_rzp::complete(ctx, &i, input["code"].as_str().unwrap_or(""), mode, &redirect).await
+        }
         _ => Err(bad("This link has expired. Try Connect again.")),
     }
 }
 
-/// `payments.fixWebhook`: only a Connect Razorpay account can be fixed; that fix stays on TS.
+/// `payments.fixWebhook`: only a Connect Razorpay account can be fixed (`pay_rzp::fix`).
 pub async fn fix_webhook(ctx: &Ctx<'_>, i: In) -> R<V> {
     let s = pc::load_settings(ctx).await?;
     let saved = pc::decrypted_providers(ctx, &s)?.get("razorpay").cloned().unwrap_or_else(|| json!({}));
     let has = |k: &str| saved.get(k).and_then(Value::as_str).is_some_and(|v| !v.is_empty());
-    if has("accessToken") && has("accountId") {
-        return Err(hand_back("razorpay webhook fix (outside call, TS)"));
-    }
-    let out = V::J(json!({ "ok": false, "message": "Only a \"Connect Razorpay\" account can be fixed from here." }));
+    let out = if has("accessToken") && has("accountId") {
+        V::J(super::pay_rzp::fix(ctx, &saved).await?)
+    } else {
+        V::J(json!({ "ok": false, "message": "Only a \"Connect Razorpay\" account can be fixed from here." }))
+    };
     record_change(ctx, "payments.fixWebhook", &i, &out).await;
     Ok(out)
 }
@@ -139,22 +143,14 @@ pub(super) async fn emi_installed(ctx: &Ctx<'_>) -> R<()> {
     Err(Out::Err(RpcError::new("PRECONDITION_FAILED", 412, "Install the EMI & offers app first")))
 }
 
-/// `emi.offerCodes`: the not-installed answer; the list (describeDiscountValue) stays on TS.
-pub async fn emi_offer_codes(ctx: &Ctx<'_>, _i: In) -> R<V> {
-    emi_installed(ctx).await?;
-    Err(hand_back("emi.offerCodes list (describeDiscountValue not ported)"))
+/// `emi.offerCodes` (`emi_try`).
+pub async fn emi_offer_codes(ctx: &Ctx<'_>, i: In) -> R<V> {
+    super::emi_try::offer_codes(ctx, i).await
 }
 
-/// `emi.tryVariant`: not installed / gone answered here; the explanation stays on TS.
+/// `emi.tryVariant` (`emi_try`).
 pub async fn emi_try_variant(ctx: &Ctx<'_>, i: In) -> R<V> {
-    let input = parse_in(zprog!("in_emi_try_variant"), &i)?;
-    emi_installed(ctx).await?;
-    let id = uuid::Uuid::parse_str(input["variantId"].as_str().unwrap_or("")).map_err(|_| hand_back("variant id"))?;
-    let found = query_opt_c(ctx, r#"select "variant"."id" from "variant" inner join "product" on "product"."id" = "variant"."product_id" where "variant"."id" = $1"#, &[&id]).await?;
-    if found.is_none() {
-        return Err(Out::Err(RpcError::new("NOT_FOUND", 404, "Product not found")));
-    }
-    Err(hand_back("emi.tryVariant explanation (explainEmiFor not ported)"))
+    super::emi_try::try_variant(ctx, i).await
 }
 
 #[cfg(test)]

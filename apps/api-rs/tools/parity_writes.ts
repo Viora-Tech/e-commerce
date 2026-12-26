@@ -136,6 +136,7 @@ if (fakeS3Mod && fakeS3) {
 const rzpMod = await import('./razorpay_fake')
 const rzpFake = { ...rzpMod, ts: rzpMod.startRazorpayFake(), rs: rzpMod.startRazorpayFake() }
 process.env.RAZORPAY_BASE_URL = rzpFake.ts.url
+process.env.RAZORPAY_AUTH_BASE_URL = rzpFake.ts.url // outside-pay: Connect Razorpay's token endpoint
 // Cashfree, Snapmint, Velocity, Decentro: one local fake per side (tools/gateway_fakes.ts).
 const gwFakesMod = await import('./gateway_fakes')
 const gwFakes = { ...gwFakesMod, ts: gwFakesMod.startGatewayFakes(), rs: gwFakesMod.startGatewayFakes() }
@@ -154,7 +155,7 @@ if (shopifyMod && shopifyFake) {
 let rsProc: ReturnType<typeof Bun.spawn> | null = null
 if (process.env.API_RS_BIN) {
   rsProc = Bun.spawn([process.env.API_RS_BIN], {
-    env: { ...process.env, DATABASE_URL: appUrl(RS_DB), AUTH_SECRET: SECRET, PORT: new URL(RS).port || '4642', POOL: '4', BULL_REDIS_URL: BULL_RS, RAZORPAY_BASE_URL: rzpFake.rs.url, CASHFREE_BASE_URL: gwFakes.rs.url, SNAPMINT_BASE_URL: gwFakes.rs.url, VELOCITY_BASE_URL: gwFakes.rs.url, DECENTRO_BASE_URL: gwFakes.rs.url },
+    env: { ...process.env, DATABASE_URL: appUrl(RS_DB), AUTH_SECRET: SECRET, PORT: new URL(RS).port || '4642', POOL: '4', BULL_REDIS_URL: BULL_RS, RAZORPAY_BASE_URL: rzpFake.rs.url, RAZORPAY_AUTH_BASE_URL: rzpFake.rs.url, CASHFREE_BASE_URL: gwFakes.rs.url, SNAPMINT_BASE_URL: gwFakes.rs.url, VELOCITY_BASE_URL: gwFakes.rs.url, DECENTRO_BASE_URL: gwFakes.rs.url },
     stdout: 'ignore',
     stderr: 'inherit',
   })
@@ -276,6 +277,8 @@ async function bullDiff(): Promise<string | null> {
 
 // outside-pay: a rate-limit store for TS calls (null: the procedures' own fallback).
 let tsRateLimit: unknown = null
+// outside-pay: a webhook secret Connect Razorpay makes is random on each side (24 base64url characters).
+let maskHookSecret = false
 async function tsCall(path: string, input: unknown, onRs = false) {
   const proc = procedureAt(appRouter, path)
   if (!proc) throw new Error(`no procedure ${path}`)
@@ -338,7 +341,7 @@ const mask = (v: unknown): unknown => {
     if (newId(v)) return '<newid>'
     if (v.startsWith('v2.')) {
       const plain = plainOf(v)
-      if (plain !== null) return `<enc:${plain}>`
+      if (plain !== null) return maskHookSecret && /^[A-Za-z0-9_-]{24}$/.test(plain) ? '<enc:hook-secret>' : `<enc:${plain}>`
     }
     // content12: the Shopify app's authorize URL; its signed state is checked against SETTINGS_SECRET.
     if (/^https:\/\/[a-z0-9-]+\.myshopify\.com\/admin\/oauth\/authorize\?/.test(v)) {
@@ -374,6 +377,13 @@ const mask = (v: unknown): unknown => {
       const want = createHmac('sha256', process.env.SETTINGS_SECRET as string).update(`theme-preview:${storeId}:${sh[2]}:${sh[1]}:share`).digest('base64url')
       const fresh = Math.abs(Number(sh[1]) - Date.now() / 1000 - 14 * 86_400) < 300
       return `<share ${sh[2]} ${want === sh[3] && fresh ? 'valid' : 'invalid'}>`
+    }
+    // outside-pay: "Place a test order" signs `<cart>.<expiry>` (7 days) with SETTINGS_SECRET.
+    const rc = /^(.*\/checkout\/recover\/)([0-9a-f-]{36})\.(\d{13})\.([A-Za-z0-9_-]{43})$/.exec(v)
+    if (rc) {
+      const want = createHmac('sha256', process.env.SETTINGS_SECRET as string).update(`recovery:${rc[2]}.${rc[3]}`).digest('base64url')
+      const fresh = Math.abs(Number(rc[3]) - Date.now() - 7 * 86_400_000) < 300_000
+      return `${rc[1]}<recover ${newId(rc[2] as string) ? '<newid>' : rc[2]} ${want === rc[4] && fresh ? 'valid' : 'invalid'}>`
     }
     // Search Console's authorize URL: its state and PKCE challenge carry a random nonce and the clock.
     if (v.startsWith('https://accounts.google.com/o/oauth2/v2/auth?')) return gscAuthorize(v)
@@ -6375,13 +6385,21 @@ if (want('outside-gsc') && fakes) {
 // each side's requests are compared), Connect Razorpay's state, emi.*.
 // The test-connection budget (5 per 5 minutes) is reset before each such call: Rust's in Redis,
 // TS's by a per-call store that never refuses (tsRateLimit).
+// Wave 2: payments.setup (with the Connect token renewal), payments.testOrderLink, the OAuth code
+// exchange and webhook registration, fixWebhook for a Connect account, emi.offerCodes and
+// emi.tryVariant, gateway answers that are not text, and a dropped connection (Bun's words).
+// The Connect cases run only when TS's oauth.ts reads RAZORPAY_AUTH_BASE_URL (else TS would call
+// Razorpay); a webhook secret is random on each side, so it is compared as <secret>.
 if (want('outside-pay')) {
   const { encryptSecret } = await import('../../../packages/core/src/index')
   const { signOAuthState } = await import('../../../packages/api/src/services/payments-oauth.service')
   const { RedisClient } = await import('bun')
   const enc = (t: string) => encryptSecret(t, process.env.SETTINGS_SECRET as string)
   tsRateLimit = { hit: async (_k: string, _w: number, now: number) => ({ count: 1, oldestMs: now }) }
-  const sentBy = () => ({ ts: [...gwFakes.ts.log.splice(0), ...rzpFake.ts.log.splice(0)], rs: [...gwFakes.rs.log.splice(0), ...rzpFake.rs.log.splice(0)] })
+  const hideSecret = (l: { body: unknown }) => (l.body && typeof l.body === 'object' && 'secret' in l.body ? { ...l, body: { ...(l.body as object), secret: '<secret>' } } : l)
+  const sentBy = () => ({ ts: [...gwFakes.ts.log.splice(0), ...rzpFake.ts.log.splice(0)].map(hideSecret), rs: [...gwFakes.rs.log.splice(0), ...rzpFake.rs.log.splice(0)].map(hideSecret) })
+  const oauthSafe = (await Bun.file(join(import.meta.dir, '../../../packages/payments-razorpay/src/oauth.ts')).text()).includes('RAZORPAY_AUTH_BASE_URL')
+  maskHookSecret = true
   const pay = async (name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port') => {
     sentBy()
     await write(name, path, input, expect)
@@ -6433,6 +6451,10 @@ if (want('outside-pay')) {
     await limited(`payments.testConnection: cashfree ${what}`, 'payments.testConnection', { providerId: 'cashfree', fields: { appId: k, secretKey: 'cf-secret' }, mode: 'test' })
   }
   await limited('payments.testConnection: cashfree missing secret', 'payments.testConnection', { providerId: 'cashfree', fields: { appId: 'cf-good' } })
+  for (const [k, what] of [['cf-num', 'message a number'], ['cf-list', 'message a list'], ['cf-hang', 'connection dropped (Bun words)']]) {
+    await limited(`payments.testConnection: cashfree ${what}`, 'payments.testConnection', { providerId: 'cashfree', fields: { appId: k, secretKey: 'cf-secret' }, mode: 'test' })
+  }
+  await limited('payments.testConnection: razorpay description a number', 'payments.testConnection', { providerId: 'razorpay', fields: { keyId: KEY, keySecret: 'pw-num-secret' } })
   for (const [k, what] of [['sm-good', 'good'], ['sm-bad', 'refused'], ['sm-down', 'down'], ['sm-odd', 'error in a 200']]) {
     await limited(`payments.testConnection: snapmint ${what}`, 'payments.testConnection', { providerId: 'snapmint', fields: { merchantId: ' M1 ', merchantKey: 'sm-key', merchantToken: k }, mode: 'test' })
   }
@@ -6501,8 +6523,70 @@ if (want('outside-pay')) {
   await pay('payments.razorpayOAuthComplete: forged state', 'payments.razorpayOAuthComplete', { code: 'c1', state: 'abc.def' })
   await pay('payments.razorpayOAuthComplete: another store', 'payments.razorpayOAuthComplete', { code: 'c1', state: signOAuthState({ storeId: NOPE, mode: 'live' }, process.env.SETTINGS_SECRET as string) })
   await pay('payments.razorpayOAuthComplete: expired', 'payments.razorpayOAuthComplete', { code: 'c1', state: signOAuthState({ storeId, mode: 'live' }, process.env.SETTINGS_SECRET as string, new Date(Date.now() - 3_600_000)) })
-  await pay('payments.razorpayOAuthComplete: good state (exchange on TS)', 'payments.razorpayOAuthComplete', { code: 'c1', state: signOAuthState({ storeId, mode: 'live' }, process.env.SETTINGS_SECRET as string) }, 'fallback')
   await pay('payments.fixWebhook: pasted keys', 'payments.fixWebhook', undefined)
+  const goodState = (mode: 'test' | 'live') => signOAuthState({ storeId, mode }, process.env.SETTINGS_SECRET as string)
+  const dayAgo = new Date(runStart - 86_400_000).toISOString()
+  const connected = (more: Record<string, string> = {}) => ({
+    enabled: ['razorpay', 'cod'],
+    providers: { razorpay: { keyId: 'rzp_test_oauth_pw', keySecret: '', accessToken: enc('pw-access'), refreshToken: enc('pw-refresh'), accessExpiresAt: dayAgo, accountId: 'acc_pw', webhookSecret: enc('pw-hook'), webhookId: 'hook_pw_1', oauthMode: 'test', ...more } },
+  })
+  if (oauthSafe) {
+    await setPay(null)
+    await pay('payments.razorpayOAuthComplete: code exchanged, webhook registered', 'payments.razorpayOAuthComplete', { code: 'pw-code', state: goodState('test') })
+    await pay('payments.setup: after Connect', 'payments.setup', undefined)
+    await setPay(base)
+    await pay('payments.razorpayOAuthComplete: live, replaces pasted keys', 'payments.razorpayOAuthComplete', { code: 'pw-code', state: goodState('live') })
+    await setPay(null)
+    await pay('payments.razorpayOAuthComplete: webhook refused', 'payments.razorpayOAuthComplete', { code: 'pw-code-hookfail', state: goodState('test') })
+    await setPay(null)
+    await pay('payments.razorpayOAuthComplete: expiry as text', 'payments.razorpayOAuthComplete', { code: 'pw-code-odd', state: goodState('test') })
+    await setPay(null)
+    await pay('payments.razorpayOAuthComplete: code refused (500)', 'payments.razorpayOAuthComplete', { code: 'pw-old', state: goodState('test') })
+    await setPay(base, ['cashfree'])
+    await pay('payments.razorpayOAuthComplete: razorpay not installed', 'payments.razorpayOAuthComplete', { code: 'pw-code', state: goodState('test') })
+
+    // fixWebhook for a Connect account: re-point the saved webhook, or make a new one.
+    await setPay(connected())
+    await pay('payments.fixWebhook: webhook re-pointed', 'payments.fixWebhook', undefined)
+    await setPay(connected({ webhookId: 'hook_pwgone' }))
+    await pay('payments.fixWebhook: gone, a new one saved', 'payments.fixWebhook', undefined)
+    await setPay(connected({ webhookId: 'hook_pwbad' }))
+    await pay('payments.fixWebhook: update refused', 'payments.fixWebhook', undefined)
+    await setPay(connected({ webhookId: '', accountId: 'acc_pwfail' }))
+    await pay('payments.fixWebhook: create refused', 'payments.fixWebhook', undefined)
+
+    // payments.setup renews a Connect token with under a week left.
+    await setPay(connected())
+    await pay('payments.setup: token renewed', 'payments.setup', undefined)
+    await pay('payments.setup: renewed token not due again', 'payments.setup', undefined)
+    await setPay(connected({ refreshToken: enc('pw-dead') }))
+    await pay('payments.setup: renewal refused (reconnect shown)', 'payments.setup', undefined)
+  } else {
+    results.push({ name: 'outside-pay: TS oauth.ts has no RAZORPAY_AUTH_BASE_URL override (Connect cases skipped)', path: 'payments.razorpayOAuthComplete', kind: 'port', answer: false, db: false, touched: [], ok: false, note: 'run from a checkout of rust-move' })
+  }
+
+  // payments.setup without a Connect account.
+  await setPay(null, [])
+  await pay('payments.setup: new store, no apps', 'payments.setup', undefined)
+  await setPay(base)
+  await pay('payments.setup: pasted keys', 'payments.setup', undefined)
+  await setPay({ ...two, methods: [{ id: 'upi', on: false }, { id: 'cod', on: true }], routing: { order: ['cashfree', 'razorpay'], methods: { upi: 'cashfree' } }, capture: { razorpay: 'manual' }, manualRows: { upi: { on: false, note: 'Later' } }, setupSkippedAt: past.toISOString() }, ['razorpay', 'cashfree', 'snapmint'])
+  await both(async (sql) => {
+    await sql`insert into store_domain (id, store_id, hostname, kind, status, is_primary, created_at) values (${fid('pwDom1')}, ${storeId}, 'Shop.Parity.example.test', 'custom', 'active', false, ${past}), (${fid('pwDom2')}, ${storeId}, 'dev.localhost', 'custom', 'active', false, ${past})`
+  })
+  await fresh()
+  await pay('payments.setup: routing, capture, manual rows, websites', 'payments.setup', undefined)
+  await both((sql) => sql`delete from store_domain where id in (${fid('pwDom1')}, ${fid('pwDom2')})`)
+  await fresh()
+
+  // payments.testOrderLink: the ₹1 draft product (made once), a fresh cart, the signed link.
+  await pay('payments.testOrderLink: first time', 'payments.testOrderLink', undefined)
+  await pay('payments.testOrderLink: product reused', 'payments.testOrderLink', undefined)
+  await both((sql) => sql`update product set preorder_enabled = true where handle = 'payment-test' and store_id = ${storeId}`)
+  await fresh()
+  await pay('payments.testOrderLink: test product on pre-order (addToCart on TS)', 'payments.testOrderLink', undefined, 'fallback')
+  await both((sql) => sql`update product set preorder_enabled = false where handle = 'payment-test' and store_id = ${storeId}`)
+  await fresh()
 
   // EMI & offers.
   await setPay(base, ['razorpay'])
@@ -6513,9 +6597,28 @@ if (want('outside-pay')) {
   await pay('emi.settings.save: providers, offers', 'emi.settings.save', { providers: ['velocity', 'snapmint', 'razorpay', 'snapmint'], razorpay: { noCostMonths: [12, 3, 3], minOrderPaise: 500000 }, offers: { bankOffers: [{ title: ' HDFC 10% ' }, { title: '  ' }], codeIds: [NOPE, NOPE], payment: true } })
   await pay('emi.settings.get: saved', 'emi.settings.get', undefined)
   await pay('emi.settings.save: off', 'emi.settings.save', { enabled: false })
-  await pay('emi.offerCodes: list stays on TS', 'emi.offerCodes', undefined, 'fallback')
+  await both(async (sql) => {
+    await sql`insert into discount (id, store_id, title, type, kind, code, method, value, applies_to, product_values, combos, tiers, status, starts_at, ends_at, managed_by, created_at, updated_at) values
+      (${fid('pwE1')}, ${storeId}, 'Pay 12.5', 'order', 'code', 'PWE125', 'percent', 1250, 'all', null, null, null, 'active', null, null, null, ${new Date(runStart - 9000)}, ${past}),
+      (${fid('pwE2')}, ${storeId}, 'Ship', 'shipping', 'code', 'PWESHIP', 'free_shipping', 0, 'all', null, null, null, 'active', ${new Date(runStart + 86_400_000)}, null, null, ${new Date(runStart - 8000)}, ${past}),
+      (${fid('pwE3')}, ${storeId}, 'Each item', 'product', 'code', 'PWEEACH', 'fixed', 0, 'products', ${sql.json({ a: 20000, b: 30050 })}, null, null, 'active', null, null, null, ${new Date(runStart - 7000)}, ${past}),
+      (${fid('pwE4')}, ${storeId}, 'Ended gift', 'gift', 'code', 'PWEGIFT', 'percent', 10000, 'all', null, null, null, 'active', null, ${past}, null, ${new Date(runStart - 6000)}, ${past}),
+      (${fid('pwE5')}, ${storeId}, 'Combo', 'combo', 'code', 'PWECOMBO', 'fixed', 5000, 'all', null, ${sql.json([{}, {}])}, null, 'paused', null, null, null, ${new Date(runStart - 5000)}, ${past}),
+      (${fid('pwE6')}, ${storeId}, 'Managed', 'order', 'code', 'PWEMANAGED', 'percent', 500, 'all', null, null, null, 'active', null, null, 'quantity-breaks', ${new Date(runStart - 4000)}, ${past})`
+  })
+  await fresh()
+  await pay('emi.offerCodes: the list', 'emi.offerCodes', undefined)
   await pay('emi.tryVariant: gone', 'emi.tryVariant', { variantId: NOPE })
+  await pay('emi.tryVariant: app off', 'emi.tryVariant', { variantId: fid('VX1') })
+  await pay('emi.settings.save: on, every provider', 'emi.settings.save', { enabled: true, providers: ['razorpay', 'snapmint', 'velocity', 'cashfree'], minPricePaise: 100000, razorpay: { noCostMonths: [3, 6], minOrderPaise: 300000 } })
+  await pay('emi.tryVariant: ₹500 (below the lowest)', 'emi.tryVariant', { variantId: fid('VX1') })
+  await pay('emi.tryVariant: ₹900', 'emi.tryVariant', { variantId: fid('VY1') })
+  await setPay({ enabled: ['razorpay', 'snapmint', 'velocity'], providers: { razorpay: rzpSaved, snapmint: { merchantId: 'SM_1', merchantKey: enc('k'), merchantToken: enc('t'), mode: 'test' }, velocity: { merchantId: 'VM1', apiKey: 'k', apiSecret: enc('s'), webhookSecret: enc('w'), emiType: 'pay_in_4', minOrderRupees: '500', maxOrderRupees: ' 1,00,000 ', mode: 'live' } }, methods: [{ id: 'emi', on: true }], adjustments: { snapmint: { type: 'fixed', value: 4900 } } }, ['razorpay', 'snapmint', 'velocity', 'emi-pay-later'], { enabled: true, providers: ['snapmint', 'velocity', 'razorpay'], minPricePaise: 50000, offersText: ' No cost EMI ', placements: { productPage: true, cart: true, checkout: true, tiles: true, offersLine: true, securedBy: false }, razorpay: { minOrderPaise: 0, noCostMonths: [12] } })
+  await pay('emi.tryVariant: three providers, fee, velocity limits', 'emi.tryVariant', { variantId: fid('VY1') })
+  await pay('emi.tryVariant: ₹500', 'emi.tryVariant', { variantId: fid('VX1') })
+  await both((sql) => sql`delete from discount where id in (${fid('pwE1')}, ${fid('pwE2')}, ${fid('pwE3')}, ${fid('pwE4')}, ${fid('pwE5')}, ${fid('pwE6')})`)
   await setPay(base)
+  maskHookSecret = false
   tsRateLimit = null
 }
 // PW_ONLY=outside-send / outside-send-ses (unswept when written): Settings → Notifications → Sender

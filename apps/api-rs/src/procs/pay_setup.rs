@@ -356,10 +356,17 @@ fn fields_of(input: &Value) -> Map<String, Value> {
     input.get("fields").and_then(Value::as_object).cloned().unwrap_or_default()
 }
 
-/// `testPaymentConnection(tx, storeId, registry, env, providerId, fields, mode)`.
-pub(super) async fn test_payment_connection(ctx: &Ctx<'_>, reg: &[&Value], id: &str, fields: &Map<String, Value>, mode: Option<&str>) -> R<Value> {
+/// What `testPaymentConnection` gives before any request: its answer, or the check to send.
+pub(super) enum TestPlan {
+    Answer(Value),
+    Send(super::pay_test::Probe),
+}
+
+/// `testPaymentConnection(tx, storeId, registry, env, providerId, fields, mode)` up to the
+/// request: every hand-back happens here, before the rate limit counts the try.
+pub(super) async fn plan_test(ctx: &Ctx<'_>, reg: &[&Value], id: &str, fields: &Map<String, Value>, mode: Option<&str>) -> R<TestPlan> {
     if !pc::in_registry(reg, id) {
-        return Ok(json!({ "ok": false, "message": "Install this app from Apps first." }));
+        return Ok(TestPlan::Answer(json!({ "ok": false, "message": "Install this app from Apps first." })));
     }
     let s = pc::load_settings(ctx).await?;
     let sets = pc::key_sets(&pc::decrypted_providers(ctx, &s)?, id);
@@ -384,72 +391,92 @@ pub(super) async fn test_payment_connection(ctx: &Ctx<'_>, reg: &[&Value], id: &
     }
     let errors = pc::payment_errors(id, &merged)?;
     if !errors.is_empty() {
-        return Ok(json!({ "ok": false, "message": format!("Fill in: {}", errors.join(", ")) }));
+        return Ok(TestPlan::Answer(json!({ "ok": false, "message": format!("Fill in: {}", errors.join(", ")) })));
     }
-    super::pay_test::run(id, &merged).await
+    Ok(TestPlan::Send(super::pay_test::prepare(id, &merged)?))
+}
+
+/// The plan's answer: the gateway's, when it has to be asked. Never hands back.
+pub(super) async fn finish_test(p: TestPlan) -> Value {
+    match p {
+        TestPlan::Answer(v) => v,
+        TestPlan::Send(probe) => super::pay_test::probe(&probe).await,
+    }
 }
 
 /// `payments.testConnection` (a read: no activity row).
 pub async fn test_connection(ctx: &Ctx<'_>, i: In) -> R<V> {
     let input = parse_in(zprog!("in_pay_test_connection"), &i)?;
-    pc::test_connection_limit(ctx).await?;
     let reg = pc::registry(ctx).await?;
     let id = input["providerId"].as_str().unwrap_or("").to_string();
-    let r = test_payment_connection(ctx, &reg, &id, &fields_of(&input), input.get("mode").and_then(Value::as_str)).await?;
-    Ok(V::J(r))
+    let plan = plan_test(ctx, &reg, &id, &fields_of(&input), input.get("mode").and_then(Value::as_str)).await?;
+    pc::test_connection_limit(ctx).await?;
+    Ok(V::J(finish_test(plan).await))
 }
 
-/// `connectPaymentGateway`: save one key set; in use, the gateway becomes the main way to pay.
-pub(super) async fn connect_gateway(ctx: &Ctx<'_>, reg: &[&Value], id: &str, fields: &Map<String, Value>, mode: Option<&str>) -> R<Value> {
+/// The change `connectPaymentGateway` makes to the masked settings: one key set saved; in use,
+/// the gateway becomes the main way to pay. `worker`: the public worker URL (Cashfree only).
+pub(super) fn connect_change(s: Value, id: &str, fields: &Map<String, Value>, mode: Option<&str>, ever_saved: bool, store: &str, worker: Option<&str>) -> R<Value> {
+    let enabled = pc::enabled_of(&s);
+    let methods = if s.get("methods").and_then(Value::as_array).is_some_and(|a| !a.is_empty()) {
+        pc::checkout_methods(&s)
+    } else {
+        let cod = ever_saved && enabled.iter().any(|e| e == "cod");
+        let mut d = s.clone();
+        d["methods"] = json!([
+            { "id": "upi", "on": true }, { "id": "card", "on": true }, { "id": "netbanking", "on": true },
+            { "id": "wallet", "on": false }, { "id": "emi", "on": false }, { "id": "cod", "on": cod }
+        ]);
+        pc::checkout_methods(&d)
+    };
+    let providers = pc::providers_of(&s);
+    let fields_v = Value::Object(fields.clone());
+    let slot = mode.or_else(|| pc::key_set_mode(Some(&fields_v))).unwrap_or("live");
+    let mut saved = pc::key_sets(&providers, id).get(slot).and_then(Value::as_object).cloned().unwrap_or_default();
+    for (k, v) in fields {
+        saved.insert(k.clone(), v.clone());
+    }
+    if pc::MODE_FIELD.contains(&id) {
+        saved.insert("mode".into(), json!(slot));
+    }
+    let saved_v = Value::Object(saved.clone());
+    if let Some(detected) = pc::key_set_mode(Some(&saved_v)) {
+        if detected != slot {
+            return Err(bad(if slot == "live" { "These are test keys. Paste your live keys here." } else { "These are live keys. Paste your test keys here." }));
+        }
+    }
+    if id == "cashfree" {
+        let worker = worker.ok_or_else(|| hand_back("cashfree notifyUrl without a worker URL"))?;
+        saved.insert("notifyUrl".into(), json!(pc::webhook_url(worker, id, store)));
+    }
+    let (next, in_use) = pc::with_key_set(&providers, id, slot, Value::Object(saved));
+    let mut s = s;
+    s["providers"] = Value::Object(next);
+    if !in_use {
+        return Ok(s);
+    }
+    s["methods"] = pc::methods_value(&methods);
+    pc::activate(&mut s, id, &methods);
+    Ok(s)
+}
+
+/// `paymentsEverSaved`: the stored blob has its own `enabled` list.
+pub(super) async fn ever_saved(ctx: &Ctx<'_>) -> R<bool> {
     let raw = pc::raw_payments(ctx).await?;
-    let ever_saved = raw.as_ref().and_then(|r| r.get("enabled")).is_some_and(Value::is_array);
-    let store = ctx.scope.member.store_id.to_string();
-    pc::write_settings(ctx, reg, |s| {
-        let enabled = pc::enabled_of(&s);
-        let methods = if s.get("methods").and_then(Value::as_array).is_some_and(|a| !a.is_empty()) {
-            pc::checkout_methods(&s)
-        } else {
-            let cod = ever_saved && enabled.iter().any(|e| e == "cod");
-            let mut d = s.clone();
-            d["methods"] = json!([
-                { "id": "upi", "on": true }, { "id": "card", "on": true }, { "id": "netbanking", "on": true },
-                { "id": "wallet", "on": false }, { "id": "emi", "on": false }, { "id": "cod", "on": cod }
-            ]);
-            pc::checkout_methods(&d)
-        };
-        let providers = pc::providers_of(&s);
-        let fields_v = Value::Object(fields.clone());
-        let slot = mode.or_else(|| pc::key_set_mode(Some(&fields_v))).unwrap_or("live");
-        let mut saved = pc::key_sets(&providers, id).get(slot).and_then(Value::as_object).cloned().unwrap_or_default();
-        for (k, v) in fields {
-            saved.insert(k.clone(), v.clone());
-        }
-        if pc::MODE_FIELD.contains(&id) {
-            saved.insert("mode".into(), json!(slot));
-        }
-        let saved_v = Value::Object(saved.clone());
-        if let Some(detected) = pc::key_set_mode(Some(&saved_v)) {
-            if detected != slot {
-                return Err(bad(if slot == "live" { "These are test keys. Paste your live keys here." } else { "These are live keys. Paste your test keys here." }));
-            }
-        }
-        if id == "cashfree" {
-            saved.insert("notifyUrl".into(), json!(pc::webhook_url(&pc::worker_url()?, id, &store)));
-        }
-        let (next, in_use) = pc::with_key_set(&providers, id, slot, Value::Object(saved));
-        let mut s = s;
-        s["providers"] = Value::Object(next);
-        if !in_use {
-            return Ok(s);
-        }
-        s["methods"] = pc::methods_value(&methods);
-        pc::activate(&mut s, id, &methods);
-        Ok(s)
-    })
-    .await
+    Ok(raw.as_ref().and_then(|r| r.get("enabled")).is_some_and(Value::is_array))
 }
 
-/// `payments.connect`: the read-only key check (rate limited), then the save.
+/// `connectPaymentGateway` without the write: the blob it would save.
+pub(super) async fn plan_connect(ctx: &Ctx<'_>, reg: &[&Value], id: &str, fields: &Map<String, Value>, mode: Option<&str>) -> R<Value> {
+    let saved_before = ever_saved(ctx).await?;
+    let store = ctx.scope.member.store_id.to_string();
+    let worker = if id == "cashfree" { Some(pc::worker_url()?) } else { None };
+    pc::plan_settings(ctx, reg, |s| connect_change(s, id, fields, mode, saved_before, &store, worker.as_deref())).await
+}
+
+/// `payments.connect`: the read-only key check (rate limited), then the save. The save is built
+/// before the check, so nothing after the gateway's answer can hand back; its refusal (test keys
+/// under Live) still comes after a failed check, as in TS.
 pub async fn connect(ctx: &Ctx<'_>, i: In) -> R<V> {
     let input = parse_in(zprog!("in_pay_connect"), &i)?;
     let id = input["providerId"].as_str().unwrap_or("").to_string();
@@ -459,12 +486,17 @@ pub async fn connect(ctx: &Ctx<'_>, i: In) -> R<V> {
     if !pc::in_registry(&reg, &id) {
         return Err(install_first());
     }
+    let plan = plan_test(ctx, &reg, &id, &fields, mode.as_deref()).await?;
+    let blob = match plan_connect(ctx, &reg, &id, &fields, mode.as_deref()).await {
+        Err(crate::rpc::Out::Fallback(why)) => return Err(crate::rpc::Out::Fallback(why)),
+        other => other,
+    };
     pc::test_connection_limit(ctx).await?;
-    let check = test_payment_connection(ctx, &reg, &id, &fields, mode.as_deref()).await?;
+    let check = finish_test(plan).await;
     if check["ok"] != Value::Bool(true) {
         return Err(bad(check["message"].as_str().unwrap_or("").to_string()));
     }
-    connect_gateway(ctx, &reg, &id, &fields, mode.as_deref()).await?;
+    pc::update_payments(ctx, &blob?).await?;
     pc::mark_healthy(ctx, &id).await?;
     let out = ok_true();
     record_change(ctx, "payments.connect", &i, &out).await;
@@ -472,44 +504,55 @@ pub async fn connect(ctx: &Ctx<'_>, i: In) -> R<V> {
 }
 
 /// `payments.switchMode` (`switchPaymentMode`): going live runs the gateway's own check first.
+/// Everything that could hand back is worked out before the rate limit and the check.
 pub async fn switch_mode(ctx: &Ctx<'_>, i: In) -> R<V> {
     let input = parse_in(zprog!("in_pay_switch_mode"), &i)?;
     let id = input["providerId"].as_str().unwrap_or("").to_string();
     let to = if input["mode"].as_str() == Some("live") { "live" } else { "test" };
-    pc::test_connection_limit(ctx).await?;
     let reg = pc::registry(ctx).await?;
-    if !pc::in_registry(&reg, &id) {
-        return Err(install_first());
-    }
     let no_keys = || json!({ "ok": false, "code": "no_keys", "message": format!("Add your {to} keys first.") });
     let current = pc::load_settings(ctx).await?;
     let decrypted = pc::decrypted_providers(ctx, &current)?;
-    let result = match pc::key_sets(&decrypted, &id).get(to).and_then(Value::as_object).cloned() {
-        None => no_keys(),
-        Some(incoming) => 'r: {
-            if to == "live" {
-                if id == "decentro" {
-                    return Err(hand_back("decentro testConnection is not ported"));
-                }
-                let mut cfg = decrypted.get(&id).and_then(Value::as_object).cloned().unwrap_or_default();
-                cfg.extend(incoming);
-                let errors = pc::payment_errors(&id, &cfg)?;
-                if !errors.is_empty() {
-                    break 'r json!({ "ok": false, "code": "check_failed", "message": format!("Fill in: {}", errors.join(", ")) });
-                }
-                let check = super::pay_test::run(&id, &cfg).await?;
-                if check["ok"] != Value::Bool(true) {
-                    break 'r json!({ "ok": check["ok"], "message": check["message"], "code": "check_failed" });
-                }
+    let swapped = pc::switch_key_set(&pc::providers_of(&current), &id, to);
+    // Before the request: the answer without one, or the check to send.
+    let plan: Result<Option<super::pay_test::Probe>, Value> = match pc::key_sets(&decrypted, &id).get(to).and_then(Value::as_object).cloned() {
+        None => Err(no_keys()),
+        Some(_) if to != "live" => Ok(None),
+        Some(incoming) => {
+            let mut cfg = decrypted.get(&id).and_then(Value::as_object).cloned().unwrap_or_default();
+            cfg.extend(incoming);
+            let errors = pc::payment_errors(&id, &cfg)?;
+            if !errors.is_empty() {
+                Err(json!({ "ok": false, "code": "check_failed", "message": format!("Fill in: {}", errors.join(", ")) }))
+            } else if id == "decentro" {
+                return Err(hand_back("decentro testConnection is not ported"));
+            } else {
+                Ok(Some(super::pay_test::prepare(&id, &cfg)?))
             }
-            match pc::switch_key_set(&pc::providers_of(&current), &id, to) {
-                None => no_keys(),
-                Some(p) => {
-                    let mut next = current.clone();
-                    next["providers"] = Value::Object(p);
-                    pc::update_payments(ctx, &next).await?;
-                    json!({ "ok": true, "message": if to == "live" { "Live: payments are real." } else { "Test mode is on." } })
-                }
+        }
+    };
+    pc::test_connection_limit(ctx).await?;
+    if !pc::in_registry(&reg, &id) {
+        return Err(install_first());
+    }
+    let result = 'r: {
+        let probe = match plan {
+            Err(answer) => break 'r answer,
+            Ok(p) => p,
+        };
+        if let Some(p) = probe {
+            let check = super::pay_test::probe(&p).await;
+            if check["ok"] != Value::Bool(true) {
+                break 'r json!({ "ok": check["ok"], "message": check["message"], "code": "check_failed" });
+            }
+        }
+        match swapped {
+            None => no_keys(),
+            Some(p) => {
+                let mut next = current.clone();
+                next["providers"] = Value::Object(p);
+                pc::update_payments(ctx, &next).await?;
+                json!({ "ok": true, "message": if to == "live" { "Live: payments are real." } else { "Test mode is on." } })
             }
         }
     };

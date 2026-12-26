@@ -2,11 +2,14 @@
 //! `payments.connect`'s key check and going Live): Razorpay (`orders.all({ count: 1 })`),
 //! Cashfree (an order id that cannot exist), Snapmint (order status of one that cannot exist)
 //! and Velocity (sessions of one that cannot exist). Hosts are each package's own, or the
-//! `<GATEWAY>_BASE_URL` override the TS packages read too (tests: local fakes). Answers are
-//! TS's words; a network failure whose words come from Bun's fetch hands back. Decentro hands
-//! back.
-use super::outside::{plain_send, Opts};
+//! `<GATEWAY>_BASE_URL` override the TS packages read too (tests: local fakes).
+//!
+//! Two steps, so nothing hands back after a gateway saw the request: `prepare` builds the
+//! request and does every check that could hand back (Decentro, a base URL `new URL` refuses, a
+//! key `fetch` would not send as a header); `probe` sends it and answers every outcome in TS's
+//! words, network failures with Bun's (`pay_net`).
 use super::pay_core::hand_back;
+use super::pay_net::{header_ok, js_string, send, Got, NetErr};
 use super::R;
 use serde_json::{json, Map, Value};
 use std::time::Duration;
@@ -19,8 +22,9 @@ fn result(ok: bool, message: impl Into<String>) -> Value {
     json!({ "ok": ok, "message": message.into() })
 }
 
+/// `testBaseUrl(env) || fallback` (in production only a loopback override counts).
 fn base(env: &str, fallback: &str) -> String {
-    std::env::var(env).ok().filter(|v| !v.is_empty()).unwrap_or_else(|| fallback.to_string())
+    super::kit_writes_money2::test_base(env).unwrap_or_else(|| fallback.to_string())
 }
 
 /// `Date.now().toString(36)`.
@@ -53,119 +57,158 @@ fn join(base: &str, path: &str) -> R<url::Url> {
 
 /// JSON body as the packages read it: `{}` when empty or not JSON.
 fn body_json(text: &str) -> Value {
-    if text.is_empty() {
-        return json!({});
-    }
-    serde_json::from_str(text).unwrap_or_else(|_| json!({}))
+    super::pay_net::json_or_empty(text)
 }
 
-/// The validated config's `testConnection()` result (`{ ok, message }`).
-pub(super) async fn run(id: &str, cfg: &Map<String, Value>) -> R<Value> {
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Gw {
+    Razorpay,
+    Cashfree,
+    Snapmint,
+    Velocity,
+}
+
+/// A key check ready to send: everything that could hand back is already behind it.
+pub(super) struct Probe {
+    gw: Gw,
+    url: String,
+    headers: Vec<(&'static str, String)>,
+    timeout: Duration,
+}
+
+fn checked(gw: Gw, url: String, headers: Vec<(&'static str, String)>, timeout: Duration) -> R<Probe> {
+    if headers.iter().any(|(_, v)| !header_ok(v)) {
+        return Err(hand_back("a key fetch would refuse as a header value"));
+    }
+    if url::Url::parse(&url).is_err() {
+        return Err(hand_back("gateway URL does not parse"));
+    }
+    Ok(Probe { gw, url, headers, timeout })
+}
+
+/// The validated config's `testConnection()` request, built before anything is sent.
+pub(super) fn prepare(id: &str, cfg: &Map<String, Value>) -> R<Probe> {
     match id {
-        "razorpay" => razorpay(cfg).await,
-        "cashfree" => cashfree(cfg).await,
-        "snapmint" => snapmint(cfg).await,
-        "velocity" => velocity(cfg).await,
+        "razorpay" => {
+            let root = base("RAZORPAY_BASE_URL", "https://api.razorpay.com");
+            let url = format!("{}/v1/orders?count=1&skip=0", root.trim_end_matches('/'));
+            let token = s(cfg, "accessToken");
+            let auth = if !token.is_empty() {
+                format!("Bearer {token}")
+            } else {
+                use base64::Engine;
+                format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(format!("{}:{}", s(cfg, "keyId"), s(cfg, "keySecret"))))
+            };
+            checked(Gw::Razorpay, url, vec![("authorization", auth), ("accept", "application/json, text/plain, */*".to_string())], Duration::from_secs(60))
+        }
+        "cashfree" => {
+            let host_default = if s(cfg, "mode") == "live" { "https://api.cashfree.com/pg" } else { "https://sandbox.cashfree.com/pg" };
+            let url = format!("{}/orders/connection-test-{}", base("CASHFREE_BASE_URL", host_default), rand_hex(4)?);
+            let headers = vec![
+                ("x-client-id", s(cfg, "appId").to_string()),
+                ("x-client-secret", s(cfg, "secretKey").to_string()),
+                ("x-api-version", "2026-01-01".to_string()),
+                ("content-type", "application/json".to_string()),
+            ];
+            checked(Gw::Cashfree, url, headers, Duration::from_secs(15))
+        }
+        "snapmint" => {
+            let host_default = if s(cfg, "mode") == "live" { "https://api.snapmint.com" } else { "https://sandboxapi.snapmint.com" };
+            let mut url = join(&base("SNAPMINT_BASE_URL", host_default), "/v1/merchants/orders/order_status")?;
+            url.query_pairs_mut().append_pair("order_id", &format!("connection-test-{}", now36()));
+            let headers = vec![
+                ("accept", "application/json".to_string()),
+                ("content-type", "application/json".to_string()),
+                ("authorization", format!("Bearer {}", s(cfg, "merchantToken"))),
+            ];
+            checked(Gw::Snapmint, url.to_string(), headers, Duration::from_secs(15))
+        }
+        "velocity" => {
+            use base64::Engine;
+            let host_default = if s(cfg, "mode") == "live" { "https://loki.velocity.in" } else { "https://loki.stagingvelocity.in" };
+            let url = join(&base("VELOCITY_BASE_URL", host_default), &format!("/merchant/api/orders/connection-test-{}/sessions", now36()))?;
+            let (key, secret) = (super::input::js_trim(s(cfg, "apiKey")).to_string(), s(cfg, "apiSecret").to_string());
+            let headers = vec![
+                ("accept", "application/json".to_string()),
+                ("content-type", "application/json".to_string()),
+                ("authorization", format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(format!("{key}:{secret}")))),
+                ("x-merchant-id", super::input::js_trim(s(cfg, "merchantId")).to_string()),
+            ];
+            checked(Gw::Velocity, url.to_string(), headers, Duration::from_secs(15))
+        }
         other => Err(hand_back(format!("testConnection for {other} is not ported"))),
     }
 }
 
+/// Sends the check and answers every outcome (`{ ok, message }`); never hands back.
+pub(super) async fn probe(p: &Probe) -> Value {
+    let headers: Vec<(&str, String)> = p.headers.iter().map(|(k, v)| (*k, v.clone())).collect();
+    let got = send("GET", &p.url, &headers, None, p.timeout).await;
+    match p.gw {
+        Gw::Razorpay => razorpay(got),
+        Gw::Cashfree => cashfree(got),
+        Gw::Snapmint => snapmint(got),
+        Gw::Velocity => velocity(got),
+    }
+}
+
 /// `RazorpayProvider.testConnection` through the razorpay SDK: `GET /v1/orders?count=1&skip=0`,
-/// basic auth or the OAuth bearer token. SDK errors: a network failure has no `statusCode`.
-async fn razorpay(cfg: &Map<String, Value>) -> R<Value> {
-    let root = base("RAZORPAY_BASE_URL", "https://api.razorpay.com");
-    let url = format!("{}/v1/orders?count=1&skip=0", root.trim_end_matches('/'));
-    let token = s(cfg, "accessToken");
-    let auth = if !token.is_empty() {
-        format!("Bearer {token}")
-    } else {
-        use base64::Engine;
-        format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(format!("{}:{}", s(cfg, "keyId"), s(cfg, "keySecret"))))
-    };
-    let headers = [("authorization", auth), ("accept", "application/json, text/plain, */*".to_string())];
-    let opts = Opts { headers: &headers, timeout: Duration::from_secs(60), max_redirects: 0, allow_http: true };
+/// basic auth or the OAuth bearer token. SDK errors: a network failure has no `statusCode`, and
+/// the detail is `error.description` when truthy (`${detail}`).
+fn razorpay(got: Result<Got, NetErr>) -> Value {
     let unreachable = || result(false, "Couldn't reach Razorpay. Try again in a minute.");
-    let Ok(f) = plain_send("GET", &url, None, &opts).await else { return Ok(unreachable()) };
-    let status = f.status;
-    if (200..300).contains(&status) {
-        return Ok(result(true, "Connected. Razorpay accepted these keys."));
+    let Ok(f) = got else { return unreachable() };
+    if (200..300).contains(&f.status) {
+        return result(true, "Connected. Razorpay accepted these keys.");
     }
-    if status == 401 {
-        return Ok(result(false, "Razorpay didn't accept these keys. Copy the Key ID and Key secret again, both from the same mode (Test or Live)."));
+    if f.status == 401 {
+        return result(false, "Razorpay didn't accept these keys. Copy the Key ID and Key secret again, both from the same mode (Test or Live).");
     }
-    let text = f.res.text().await.unwrap_or_default();
-    let body: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
-    match body.pointer("/error/description") {
-        None | Some(Value::Null) => Ok(result(false, "Couldn't reach Razorpay. Try again in a minute.")),
-        Some(Value::String(d)) if d.is_empty() => Ok(result(false, "Couldn't reach Razorpay. Try again in a minute.")),
-        Some(Value::String(d)) => Ok(result(false, format!("Couldn't reach Razorpay: {d}"))),
-        Some(_) => Err(hand_back("razorpay error description not text")),
+    let body: Value = serde_json::from_str(&f.text).unwrap_or(Value::Null);
+    match body.get("error").filter(|e| e.is_object()).and_then(|e| e.get("description")) {
+        Some(d) if super::pay_net::js_truthy(d) => result(false, format!("Couldn't reach Razorpay: {}", js_string(d))),
+        _ => unreachable(),
     }
 }
 
 /// `CashfreeProvider.testConnection` (`cashfreeRequest` GET `/orders/connection-test-<hex>`).
-async fn cashfree(cfg: &Map<String, Value>) -> R<Value> {
-    let host_default = if s(cfg, "mode") == "live" { "https://api.cashfree.com/pg" } else { "https://sandbox.cashfree.com/pg" };
-    let host = base("CASHFREE_BASE_URL", host_default);
-    let url = format!("{host}/orders/connection-test-{}", rand_hex(4)?);
-    let headers = [
-        ("x-client-id", s(cfg, "appId").to_string()),
-        ("x-client-secret", s(cfg, "secretKey").to_string()),
-        ("x-api-version", "2026-01-01".to_string()),
-        ("content-type", "application/json".to_string()),
-    ];
-    let opts = Opts { headers: &headers, timeout: Duration::from_secs(15), max_redirects: 0, allow_http: true };
+fn cashfree(got: Result<Got, NetErr>) -> Value {
     let ok = || result(true, "Connected. Cashfree accepted these keys.");
-    let f = match plain_send("GET", &url, None, &opts).await {
+    let f = match got {
         Ok(f) => f,
-        Err(e) if e.0 == "timeout" => return Ok(result(false, "Could not reach Cashfree: Cashfree did not answer in 15s")),
-        Err(_) => return Err(hand_back("cashfree: network failure (Bun's own words)")),
+        Err(NetErr::Timeout) => return result(false, "Could not reach Cashfree: Cashfree did not answer in 15s"),
+        Err(NetErr::Failed(words)) => return result(false, format!("Could not reach Cashfree: {words}")),
     };
     let status = f.status;
-    let text = f.res.text().await.map_err(|_| hand_back("cashfree: body read failed"))?;
-    if (200..300).contains(&status) {
-        return Ok(ok());
-    }
-    if status == 404 {
-        return Ok(ok());
+    if (200..300).contains(&status) || status == 404 {
+        return ok();
     }
     if status == 401 || status == 403 {
-        return Ok(result(false, "Cashfree didn't accept these keys. Check the App ID and Secret key, and that Test or Live matches the keys."));
+        return result(false, "Cashfree didn't accept these keys. Check the App ID and Secret key, and that Test or Live matches the keys.");
     }
-    let json = body_json(&text);
+    let json = body_json(&f.text);
     let message = match json.get("message") {
         None | Some(Value::Null) => format!("Cashfree request failed ({status})"),
-        Some(Value::String(m)) => m.clone(),
-        Some(_) => return Err(hand_back("cashfree message not text")),
+        Some(m) => js_string(m),
     };
-    Ok(result(false, format!("Could not reach Cashfree: {message}")))
+    result(false, format!("Could not reach Cashfree: {message}"))
 }
 
 /// `SnapmintProvider.testConnection` (`snapmintRequest` on the api host, bearer merchant token).
-async fn snapmint(cfg: &Map<String, Value>) -> R<Value> {
-    let host_default = if s(cfg, "mode") == "live" { "https://api.snapmint.com" } else { "https://sandboxapi.snapmint.com" };
-    let mut url = join(&base("SNAPMINT_BASE_URL", host_default), "/v1/merchants/orders/order_status")?;
-    url.query_pairs_mut().append_pair("order_id", &format!("connection-test-{}", now36()));
-    let headers = [
-        ("accept", "application/json".to_string()),
-        ("content-type", "application/json".to_string()),
-        ("authorization", format!("Bearer {}", s(cfg, "merchantToken"))),
-    ];
-    let opts = Opts { headers: &headers, timeout: Duration::from_secs(15), max_redirects: 0, allow_http: true };
-    let f = match plain_send("GET", url.as_str(), None, &opts).await {
+fn snapmint(got: Result<Got, NetErr>) -> Value {
+    let f = match got {
         Ok(f) => f,
-        Err(e) if e.0 == "timeout" => return Ok(result(false, "Could not reach Snapmint: Snapmint did not answer in 15s")),
-        Err(_) => return Err(hand_back("snapmint: network failure (Bun's own words)")),
+        Err(NetErr::Timeout) => return result(false, "Could not reach Snapmint: Snapmint did not answer in 15s"),
+        Err(NetErr::Failed(words)) => return result(false, format!("Could not reach Snapmint: {words}")),
     };
     let http = f.status;
-    let text = f.res.text().await.map_err(|_| hand_back("snapmint: body read failed"))?;
-    let json = body_json(&text);
+    let json = body_json(&f.text);
     let field = |k: &str| json.get(k).filter(|_| json.is_object());
     let says_error = matches!(field("status"), Some(Value::String(st)) if st.to_lowercase() == "error");
     let ok_http = (200..300).contains(&http);
     let good = result(true, "Connected. Snapmint accepted this merchant token.");
     if ok_http && !says_error {
-        return Ok(good);
+        return good;
     }
     let code = match field("code") {
         Some(Value::String(c)) if !c.is_empty() => Some(c.clone()),
@@ -177,44 +220,32 @@ async fn snapmint(cfg: &Map<String, Value>) -> R<Value> {
     };
     let status = if ok_http { 400 } else { http };
     if status == 404 || code.as_deref() == Some("SNM0002") {
-        return Ok(good);
+        return good;
     }
     if status == 401 || code.as_deref() == Some("SNM0001") {
-        return Ok(result(false, "Snapmint didn't accept this merchant token. Check it, and that Sandbox or Live matches it."));
+        return result(false, "Snapmint didn't accept this merchant token. Check it, and that Sandbox or Live matches it.");
     }
     let message = match code {
         Some(c) => format!("{words} ({c})"),
         None => words,
     };
-    Ok(result(false, format!("Could not reach Snapmint: {message}")))
+    result(false, format!("Could not reach Snapmint: {message}"))
 }
 
 /// `VelocityProvider.testConnection` (`velocityRequest`, basic auth of the API key and secret).
-async fn velocity(cfg: &Map<String, Value>) -> R<Value> {
-    use base64::Engine;
-    let host_default = if s(cfg, "mode") == "live" { "https://loki.velocity.in" } else { "https://loki.stagingvelocity.in" };
-    let url = join(&base("VELOCITY_BASE_URL", host_default), &format!("/merchant/api/orders/connection-test-{}/sessions", now36()))?;
-    let (key, secret) = (s(cfg, "apiKey").trim().to_string(), s(cfg, "apiSecret").to_string());
-    let headers = [
-        ("accept", "application/json".to_string()),
-        ("content-type", "application/json".to_string()),
-        ("authorization", format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(format!("{key}:{secret}")))),
-        ("x-merchant-id", s(cfg, "merchantId").trim().to_string()),
-    ];
-    let opts = Opts { headers: &headers, timeout: Duration::from_secs(15), max_redirects: 0, allow_http: true };
-    let f = match plain_send("GET", url.as_str(), None, &opts).await {
+fn velocity(got: Result<Got, NetErr>) -> Value {
+    let f = match got {
         Ok(f) => f,
-        Err(e) if e.0 == "timeout" => return Ok(result(false, "Could not reach Velocity: Velocity did not answer in 15s")),
-        Err(_) => return Err(hand_back("velocity: network failure (Bun's own words)")),
+        Err(NetErr::Timeout) => return result(false, "Could not reach Velocity: Velocity did not answer in 15s"),
+        Err(NetErr::Failed(words)) => return result(false, format!("Could not reach Velocity: {words}")),
     };
     let http = f.status;
-    let text = f.res.text().await.map_err(|_| hand_back("velocity: body read failed"))?;
-    let json = body_json(&text);
+    let json = body_json(&f.text);
     let field = |k: &str| json.get(k).filter(|_| json.is_object());
     let ok_http = (200..300).contains(&http);
     let good = result(true, "Connected. Velocity accepted these keys.");
     if ok_http && field("success") != Some(&Value::Bool(false)) {
-        return Ok(good);
+        return good;
     }
     let words = match (field("message"), field("error")) {
         (Some(Value::String(m)), _) if !m.is_empty() => m.clone(),
@@ -223,12 +254,12 @@ async fn velocity(cfg: &Map<String, Value>) -> R<Value> {
     };
     let status = if ok_http { 400 } else { http };
     if status == 404 || status == 422 || status == 400 {
-        return Ok(good);
+        return good;
     }
     if status == 401 || status == 403 {
-        return Ok(result(false, "Velocity didn't accept these keys. Check the Merchant ID, API key and API secret, and that Sandbox or Live matches them."));
+        return result(false, "Velocity didn't accept these keys. Check the Merchant ID, API key and API secret, and that Sandbox or Live matches them.");
     }
-    Ok(result(false, format!("Could not reach Velocity: {words}")))
+    result(false, format!("Could not reach Velocity: {words}"))
 }
 
 #[cfg(test)]

@@ -2424,6 +2424,10 @@ fn base_url_problem(raw: &str, domains: &[&str]) -> Option<String> {
 /// Each factory's `validateConfig(raw)` errors, for the providers of these two registries. A
 /// config with non-ASCII text, or a check only TS can make, hands back.
 pub(super) fn provider_errors(id: &str, r: &serde_json::Map<String, Value>) -> R<Vec<String>> {
+    // Payment factories keep their own text rules (pay_core.rs): a Connect Razorpay config is judged after the token call.
+    if matches!(id, "cod" | "manual" | "razorpay" | "razorpay_upi" | "cashfree" | "decentro" | "snapmint" | "velocity") {
+        return super::pay_core::payment_errors(id, r);
+    }
     if r.values().any(|v| !v.as_str().is_some_and(str::is_ascii)) {
         return Err(hand_back("provider config: non-ASCII or non-text value"));
     }

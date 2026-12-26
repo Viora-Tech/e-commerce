@@ -15,7 +15,7 @@ use crate::{zprog, Ctx};
 use serde_json::{json, Map, Value};
 
 const ID: &str = "emi-pay-later";
-const PROVIDERS: [&str; 4] = ["razorpay", "snapmint", "velocity", "cashfree"];
+pub(super) const PROVIDERS: [&str; 4] = ["razorpay", "snapmint", "velocity", "cashfree"];
 
 fn back(why: impl Into<String>) -> Out {
     Out::Fallback(why.into())
@@ -52,7 +52,7 @@ fn migrated(raw: Value) -> Value {
 }
 
 /// `parseEmiWidgetSettings(appSettingsOf(apps, EMI_PAY_LATER_ID))`.
-fn parse_settings(raw: &Value) -> R<Value> {
+pub(super) fn parse_settings(raw: &Value) -> R<Value> {
     let raw = if raw.is_null() { json!({}) } else { raw.clone() };
     match widget_parse(&migrated(raw))? {
         Some(v) => Ok(v),
@@ -61,7 +61,7 @@ fn parse_settings(raw: &Value) -> R<Value> {
 }
 
 /// `emiProviderStatus(id, payments)`.
-fn status(id: &str, payments: &Value) -> R<&'static str> {
+pub(super) fn status(id: &str, payments: &Value) -> R<&'static str> {
     if !super::pay_core::enabled_of(payments).iter().any(|e| e == id) {
         return Ok("not-connected");
     }

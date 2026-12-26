@@ -9,6 +9,14 @@
  * - `pay_pwfail…`: every create (refund, capture) is refused with a 400;
  * - `pay_pwpend…`: a refund is created `pending`, else `processed`;
  * - anything else: the call works. Refund ids count up per instance (`rfnd_pw_1`, …).
+ *
+ * outside-pay (wave 2), Connect Razorpay: `POST /token` (RAZORPAY_AUTH_BASE_URL) for client
+ * `pw-oauth-client:pw-oauth-secret` only: code `pw-code` gives tokens for account `acc_pw`,
+ * `pw-code-hookfail` for `acc_pwfail`, `pw-code-odd` tokens whose expiry is text ("3600"),
+ * anything else a 400 `invalid_grant`; refresh token `pw-refresh` gives new tokens, anything else
+ * a 400. Webhooks (`/v2/accounts/{acc}/webhooks[/{id}]`, bearer `pw-access*`): `acc_pwfail` is
+ * refused (400), a PATCH of `hook_pwgone` is a 404 and of `hook_pwbad` a 400; else they work.
+ * `pw-num-secret` (basic auth): a 500 whose error description is a number.
  */
 
 export type RzpRequest = { method: string; path: string; query: string; body: unknown; authOk: boolean }
@@ -42,6 +50,9 @@ export function startRazorpayFake() {
       }
       const authOk = req.headers.get('authorization') === auth || req.headers.get('authorization') === basic('rzp_live_pwfake', FAKE_KEY_SECRET)
       log.push({ method: req.method, path: url.pathname, query: url.search, body, authOk })
+      const oauth = oauthRoute(req.method, url.pathname, body, req.headers.get('authorization'))
+      if (oauth) return oauth
+      if (req.headers.get('authorization') === basic(FAKE_KEY_ID, 'pw-num-secret')) return json(500, { error: { code: 'SERVER_ERROR', description: 7 } })
       if (req.headers.get('authorization') === basic(FAKE_KEY_ID, 'pw-down-secret')) return json(503, { error: { code: 'SERVER_ERROR', description: 'Razorpay is down (parity fake)' } })
       if (req.headers.get('authorization') === basic(FAKE_KEY_ID, 'pw-blank-secret')) return new Response('', { status: 500 })
       if (!authOk) return json(401, { error: { code: 'BAD_REQUEST_ERROR', description: 'The api key provided is invalid' } })
@@ -82,4 +93,41 @@ export function startRazorpayFake() {
     },
     stop: () => server.stop(true),
   }
+}
+
+/** outside-pay: the OAuth token endpoint and the account webhooks (see the header). */
+function oauthRoute(method: string, path: string, body: unknown, auth: string | null): Response | null {
+  const json = (status: number, v: unknown) => Response.json(v, { status })
+  const b = (body ?? {}) as Record<string, unknown>
+  if (path === '/token' && method === 'POST') {
+    if (b.client_id !== 'pw-oauth-client' || b.client_secret !== 'pw-oauth-secret') return json(401, { error: 'invalid_client', error_description: 'Unknown client (parity fake)' })
+    const tokens = (access: string, account: unknown, expires: unknown = 7_776_000) => ({
+      access_token: access,
+      token_type: 'Bearer',
+      expires_in: expires,
+      public_token: `rzp_${b.mode === 'live' ? 'live' : 'test'}_oauth_pw`,
+      refresh_token: 'pw-refresh',
+      razorpay_account_id: account,
+    })
+    if (b.grant_type === 'authorization_code') {
+      if (b.code === 'pw-code') return json(200, tokens('pw-access', 'acc_pw'))
+      if (b.code === 'pw-code-hookfail') return json(200, tokens('pw-access', 'acc_pwfail'))
+      if (b.code === 'pw-code-odd') return json(200, tokens('pw-access', 'acc_pw', '3600'))
+      return json(400, { error: 'invalid_grant', error_description: 'Code expired (parity fake)' })
+    }
+    if (b.grant_type === 'refresh_token' && b.refresh_token === 'pw-refresh') return json(200, tokens('pw-access-2', 'acc_pw'))
+    return json(400, { error: { description: 'Refresh token expired (parity fake)' } })
+  }
+  const m = /^\/v2\/accounts\/([^/]+)\/webhooks(?:\/([^/]+))?$/.exec(path)
+  if (!m) return null
+  if (!auth?.startsWith('Bearer pw-access')) return json(401, { error: { description: 'Bad token (parity fake)' } })
+  const [, account, hook] = m
+  if (account === 'acc_pwfail') return json(400, { error: { description: 'Webhook refused (parity fake)' } })
+  if (method === 'PATCH') {
+    if (hook === 'hook_pwgone') return json(404, { error: { description: 'not found' } })
+    if (hook === 'hook_pwbad') return json(400, { error: { description: 'Bad webhook update (parity fake)' } })
+    return json(200, { id: hook, url: b.url, events: b.events })
+  }
+  if (method === 'POST' && !hook) return json(200, { id: 'hook_pw_new', url: b.url, active: true })
+  return json(405, { error: { description: 'method' } })
 }
