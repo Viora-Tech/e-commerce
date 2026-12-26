@@ -43,3 +43,17 @@
 - TS bug filed: #1953 (`shipping.freeAbove`, `apps.connectForm` logged as changes).
 - Sweep (not run): `PW_ONLY=leftovers3`. Courier cases stop at the PIN code check (no outside call).
 - Still on TS, with what each needs: the plan's "Leftovers round 3" section.
+
+## Round 4 (unswept)
+
+- Ported (`apps/api-rs/src/procs/leftovers4.rs`): `storeNotificationChannels` as `store_channels`;
+  `customerAccounts.get`, `customerAccounts.save`, `checkoutSettings.phoneCode`, `marketing.setup`,
+  `marketing.campaigns.whatsappTemplates` (no-channel answer), `platformApps.whatsapp`,
+  `platformApps.whatsappMessages`, `platformApps.disconnectWhatsapp` (step-up through the shared list).
+- Hands back before any write or outside call wherever Meta would be asked (WhatsApp template status
+  and template list): TS's WhatsApp package hard-codes graph.facebook.com.
+- Shared files: `procs/mod.rs` (module + routing), `tools/parity_writes.ts` (new `leftovers4`
+  section; `leftovers2`'s order query no longer uses a missing `created_at`).
+- Not done this round: `apps.uninstall` / `uninstallMany` / `disconnect`, the Meta-calling
+  `platformApps.*` and `inbox.whatsappTemplates`, store search and later items (see the plan).
+- Sweep (not run): `PW_ONLY=leftovers4`. No fakes needed.

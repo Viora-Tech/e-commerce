@@ -1935,3 +1935,33 @@ lopdf writer), `pdf_docs.rs` (GSTR-3B), `pdf_po.rs` (purchase order), `pdf_invoi
 Minimal, GST compact; challans). One-page documents only; anything that might break a page, Polish
 templates, pictures, QR, foreign currency, Devanagari/CJK hand back. Next: contracts, stickers,
 India Post label, courier label sheet/manifest. See docs/handoff/changes/2026-12-26-api-rs-files.md.
+
+## Leftovers round 4: the store's sending channels (unswept, 26 Dec)
+
+Answered from Rust (`procs/leftovers4.rs`): `store_channels` = `storeNotificationChannels` (the
+installed registry from `providers.json`, each enabled config checked by
+`kit_batch15::provider_errors`, then the dev `log` channel or the platform sender from
+`sender_email::platform_sending`; decrypted with `SETTINGS_SECRET` only, as every caller here passes
+no previous keys). On it: `customerAccounts.get` / `save`, `checkoutSettings.phoneCode`,
+`marketing.setup`, `marketing.campaigns.whatsappTemplates` (no WhatsApp channel only). Also
+`platformApps.whatsapp`, `platformApps.whatsappMessages`, `platformApps.disconnectWhatsapp`.
+`phoneCode`, `platformApps.whatsapp` and `whatsappMessages` write the activity row TS writes (#1953).
+Hands back: a WhatsApp channel in template mode for `phoneCode` and any WhatsApp channel for
+`campaigns.whatsappTemplates` (both ask graph.facebook.com, which `@commerce/notifications-whatsapp`
+hard-codes, so no fake can stand in), a stored secret that does not open, a notification factory
+Rust does not know, an empty `SHOPPER_*` / blank `PLATFORM_STORE_DOMAIN` (TS's `loadEnv` throws), an
+`ACCOUNTS_URL` that is not plain http(s) ASCII, a `before` date outside the plain UTC shape.
+Sweep cases written, not run: `PW_ONLY=leftovers4`. Also fixed: `PW_ONLY=leftovers2` ordered orders by a
+`created_at` column the order table does not have (now `updated_at, id`).
+
+Still on TS after round 4:
+- `apps.uninstall`, `uninstallMany`, `disconnect`: besides `withoutProviders` (payments, shipping,
+  notifications, storage parsed and written back), Rust lacks `appUninstallBlocker`,
+  `uninstallApp`, `removeAppInstall`, `unpublishCartDrawer`, `pauseAllDeals` and
+  `pauseWorkflowsForRemovedApp` (`pluginIdOfPiece`). A round of its own.
+- `platformApps.whatsappSetup`, `whatsappTemplates`, `submitWhatsappTemplates`, `completeWhatsapp`
+  and `inbox.whatsappTemplates`: every useful branch calls Meta through the WhatsApp package's fixed
+  `GRAPH_API`; porting them needs TS to read `META_GRAPH_BASE_URL` there first (and the fake to learn
+  `message_templates`, `phone_numbers`, `register`, `subscribed_apps`).
+- The rest of round 3's list (store search, `salesChannels.testQuery`, SEO assistant, inbox AI,
+  `onboarding.create`, `account.setAvatar`).
