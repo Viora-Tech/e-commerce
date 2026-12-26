@@ -10,6 +10,8 @@
  *   - `subject` (Autopilot campaign copy): fixed copy with extra spaces;
  *   - `query`: `FROM sales\nSHOW orders`, or `FROM nowhere` (a query that does not parse) when the
  *     request text contains "nonsense", so the writer's retry and its error answer are exercised;
+ *   - `faq` (store knowledge scan, outside-meta): draft facts with extra spaces, a repeated brand
+ *     and more than 12 tags, so the knowledge base's own trims are exercised;
  *   - a request text containing "boom" answers 500 (both retries), so the call fails.
  */
 
@@ -39,10 +41,12 @@ export function startAiFake(port: number) {
       if (!url.pathname.endsWith('/language-model')) return Response.json({ error: { message: 'not here' } }, { status: 404 })
       if (text.includes('boom')) return Response.json({ error: { message: 'fake outage', type: 'internal_server_error' } }, { status: 500 })
       const props = ((body as { responseFormat?: { schema?: { properties?: Record<string, unknown> } } }).responseFormat?.schema?.properties ?? {}) as Record<string, unknown>
-      let out: Record<string, string> = {}
+      let out: Record<string, unknown> = {}
       if ('reply' in props) out = { reply: '  Thank you for the kind words! We are glad it works well for you.  ' }
       else if ('query' in props) out = { query: text.includes('nonsense') ? 'FROM nowhere' : 'FROM sales\nSHOW orders' }
       // content10: Autopilot's campaign copy (spaces and a long body to exercise the clamps).
+      // outside-meta: "Scan my store" (StoreKnowledgeSchema).
+      else if ('faq' in props) out = { description: '  Parity sells keyboards and mice.  ', audience: 'Gamers in India.', founded: '', location: 'Delhi', brands: ['Wooting', ' wooting ', 'ATK', 'Wooting'], categories: Array.from({ length: 14 }, (_, i) => `Kind ${i + 1}`), values: [], style: '', shipping: 'Ships across India in 3 to 5 days.', payments: '', returns: '', support: 'Email support@example.test.', faq: [{ q: ' Do you ship abroad? ', a: ' Not yet. ' }, { q: '', a: 'dropped' }] }
       else if ('subject' in props) out = { subject: 'Fresh picks  for you', previewText: 'New things just landed.', heading: 'Just in', body: '  We added a few new things. Have a look before they go.  ', button: 'Take a look' }
       return Response.json({ content: [{ type: 'text', text: JSON.stringify(out) }], finishReason: { unified: 'stop', raw: 'end_turn' }, usage: U, warnings: [] })
     },

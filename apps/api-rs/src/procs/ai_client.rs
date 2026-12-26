@@ -461,7 +461,14 @@ async fn post(p: &Provider, model: &str, streaming: bool, body: &Value) -> R<Str
 
 /// `generateStructured`: the parsed JSON object and the usage. Hands back on any failure.
 pub async fn generate_structured(call: &Started, instructions: &str, user: &str, schema: &Value) -> R<(Value, Usage)> {
-    let (_, _, max_tokens, temperature, _) = feature_model(&call.feature);
+    generate_structured_max(call, instructions, user, schema, None).await
+}
+
+/// `generateStructured({ ..., maxOutputTokens })`: as above, with the call's own output budget
+/// (None: the feature's).
+pub async fn generate_structured_max(call: &Started, instructions: &str, user: &str, schema: &Value, max_output: Option<i64>) -> R<(Value, Usage)> {
+    let (_, _, feature_max, temperature, _) = feature_model(&call.feature);
+    let max_tokens = max_output.unwrap_or(feature_max);
     let body = generate_body(&call.provider, &call.model, instructions, user, schema, max_tokens, temperature)?;
     let text = post(&call.provider, &call.model, false, &body).await?;
     let v: Value = serde_json::from_str(&text).map_err(|_| back("model answer is not JSON"))?;
@@ -722,6 +729,30 @@ pub async fn start_call(ctx: &Ctx<'_>, feature: &str) -> R<Started> {
     let tier = if writes && quality == "best" { "strong" } else { ftier };
     record_usage(ctx, &month, feature, if tier == "strong" { 3 } else { 1 }, 0, 0, tier).await?;
     Ok(Started { provider, model: model_id(tier), feature: feature.to_string(), tier, month, hit })
+}
+
+/// `admitAiCall`'s refusals without counting anything: `feature_off`, `quota`, or None when it
+/// would admit the call (the caller then hands back so TS admits, counts and calls the model).
+pub async fn admission_refusal(ctx: &Ctx<'_>, feature: &str) -> R<Option<&'static str>> {
+    let (stored_plan, features, _, extra) = ai_settings(ctx).await?;
+    if !feature_on(&features, feature) {
+        return Ok(Some("feature_off"));
+    }
+    let slug: String = query_opt_c(ctx, r#"select "slug" from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id]).await?.map(|r| r.get(0)).unwrap_or_default();
+    if unlimited(&slug) {
+        return Ok(None);
+    }
+    let month = ai_month(chrono::Utc::now());
+    let rows = query_c(ctx, r#"select "calls", "input_tokens", "output_tokens", "credit_millis" from "ai_usage" where ("ai_usage"."store_id" = $1 and "ai_usage"."month" = $2)"#, &[&ctx.scope.member.store_id, &month]).await?;
+    let (mut calls, mut tokens, mut credits) = (0f64, 0f64, 0f64);
+    for r in &rows {
+        calls += r.get::<_, i32>(0) as f64;
+        tokens += r.get::<_, i32>(1) as f64 + r.get::<_, i32>(2) as f64;
+        credits += r.get::<_, i32>(3) as f64 / 1000.0;
+    }
+    let (qc, qcalls, qtokens) = plan_quota(&stored_plan);
+    let over = (credits >= qc && extra <= 0.0) || qcalls.is_some_and(|q| calls >= q) || qtokens.is_some_and(|q| tokens >= q);
+    Ok(over.then_some("quota"))
 }
 
 /// `finishAiCall`: the tokens and credits, when the model reported any.

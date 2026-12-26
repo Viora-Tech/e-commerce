@@ -1391,6 +1391,207 @@ async fn refresh_setup_first(ctx: &Ctx<'_>) -> R<()> {
     Ok(())
 }
 
+// ---- captionPreview (detached) ----------------------------------------------------------------
+// packages/api/src/services/social-caption.service.ts. The template path is answered here: a
+// `template` style, or `ai` when the allowance check refuses (`feature_off`, `quota`). When the
+// check would admit the call, it hands back before anything is counted: TS admits, counts and
+// runs the caption writer (its photo and caption guard are not ported).
+
+/// `s.slice(0, n)` in UTF-16 units; a cut through an emoji hands back (JS keeps half of it).
+fn slice16(s: &str, n: usize) -> R<String> {
+    let units: Vec<u16> = s.encode_utf16().collect();
+    if units.len() <= n {
+        return Ok(s.to_string());
+    }
+    String::from_utf16(&units[..n]).map_err(|_| hand_back("a cut through an emoji (JS keeps half of it)"))
+}
+
+/// `text.length > max ? text.slice(0, max - 1).trimEnd() + '…' : text`.
+fn clip16(text: &str, max: usize) -> R<String> {
+    if len16(text) > max {
+        Ok(format!("{}…", trim_end(&slice16(text, max.saturating_sub(1))?)))
+    } else {
+        Ok(text.to_string())
+    }
+}
+
+/// `(paise / 100).toLocaleString('en-IN')` with the rupee sign.
+fn rupees(paise: i64) -> R<String> {
+    if paise < 0 {
+        return Err(hand_back("a negative price"));
+    }
+    let whole = (paise / 100).to_string();
+    let frac = paise % 100;
+    let grouped = if whole.len() <= 3 {
+        whole
+    } else {
+        let (head, last3) = whole.split_at(whole.len() - 3);
+        let mut parts: Vec<String> = vec![];
+        let mut h = head.to_string();
+        while h.len() > 2 {
+            parts.insert(0, h[h.len() - 2..].to_string());
+            h.truncate(h.len() - 2);
+        }
+        if !h.is_empty() {
+            parts.insert(0, h);
+        }
+        format!("{},{last3}", parts.join(","))
+    };
+    let frac = match frac {
+        0 => String::new(),
+        f if f % 10 == 0 => format!(".{}", f / 10),
+        f => format!(".{f:02}"),
+    };
+    Ok(format!("₹{grouped}{frac}"))
+}
+
+struct TemplateFacts {
+    title: String,
+    price: Option<i64>,
+    include_price: bool,
+    cta: String,
+    language: String,
+}
+
+/// `templateCaption(network, facts)`.
+fn template_caption(network: &str, f: &TemplateFacts) -> R<String> {
+    let (now, cta_default) = match f.language.as_str() {
+        "hi" => ("अब स्टोर में", "अभी खरीदें"),
+        "hinglish" => ("ab store mein", "Abhi shop karein"),
+        _ => ("now in store", "Shop now"),
+    };
+    let price = match f.price {
+        Some(p) if f.include_price && p != 0 => format!("{}.", rupees(p)?),
+        _ => String::new(),
+    };
+    let cta = if f.cta.is_empty() { cta_default } else { f.cta.as_str() };
+    let parts = [format!("{}, {now}.", trim(&f.title)), price, format!("{cta}.")];
+    let text = parts.iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" ");
+    let max = if network == "x" { 200 } else { connector(network)["caption"]["chars"].as_u64().unwrap_or(0) as usize };
+    clip16(&text, max)
+}
+
+/// `templateHashtags(facts, defaults, max)`.
+fn template_hashtags(store_name: &str, collection: Option<&str>, defaults: &[String], max: usize) -> Vec<String> {
+    let re = regex::Regex::new(r"[^\p{L}\p{N}_]").expect("tag");
+    let tag = |s: &str| re.replace_all(s, "").to_string();
+    let mut all: Vec<String> = defaults.to_vec();
+    all.push(tag(store_name));
+    all.push(collection.map(tag).unwrap_or_default());
+    let mut seen: Vec<String> = vec![];
+    let mut out = vec![];
+    for t in all {
+        let t = trim(t.trim_start_matches('#')).to_string();
+        if t.is_empty() || seen.contains(&t.to_lowercase()) {
+            continue;
+        }
+        seen.push(t.to_lowercase());
+        out.push(t);
+    }
+    out.truncate(max);
+    out
+}
+
+/// `composeCaption({ network, caption, hashtags })` with no link (the preview has none).
+fn compose_caption(network: &str, caption: &str, hashtags: &[String]) -> R<String> {
+    let c = connector(network);
+    let chars = c["caption"]["chars"].as_u64().unwrap_or(0) as i64;
+    let limit_tags = c["caption"]["hashtags"].as_u64().unwrap_or(0) as usize;
+    let mut tags: Vec<String> = vec![];
+    for h in hashtags {
+        let t = format!("#{}", h.trim_start_matches('#').chars().filter(|ch| !super::ai_client::is_js_ws(*ch)).collect::<String>());
+        if len16(&t) > 1 && !tags.contains(&t) {
+            tags.push(t);
+        }
+    }
+    tags.truncate(limit_tags);
+    let ending = if c["clickableLinks"] == json!(true) { "" } else { "Shop now: link in bio" };
+    let tail = [ending.to_string(), tags.join(" ")].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n\n");
+    let room = chars - if tail.is_empty() { 0 } else { len16(&tail) as i64 + 2 };
+    let text = trim(caption);
+    let body = if len16(text) as i64 > room { format!("{}…", trim_end(&slice16(text, (room - 1).max(0) as usize)?)) } else { text.to_string() };
+    let whole = [body, tail].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n\n");
+    slice16(&whole, chars.max(0) as usize)
+}
+
+/// `social.captionPreview` (`previewSocialCaption`): nothing is saved.
+pub async fn caption_preview(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let raw = i.raw();
+    let uuid_re = regex::Regex::new(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$").expect("uuid");
+    let product: Uuid = match raw.get("productId").and_then(Value::as_str) {
+        Some(s) if uuid_re.is_match(s) => s.parse().map_err(|_| hand_back("productId"))?,
+        _ => return Err(hand_back("productId (zod 400 on TS)")),
+    };
+    let nets: Vec<String> = match raw.get("networks").and_then(Value::as_array) {
+        Some(a) if (1..=4).contains(&a.len()) => a
+            .iter()
+            .map(|n| n.as_str().filter(|n| ["instagram", "facebook", "x", "youtube"].contains(n)).map(str::to_string))
+            .collect::<Option<Vec<_>>>()
+            .ok_or_else(|| hand_back("networks (zod 400 on TS)"))?,
+        _ => return Err(hand_back("networks (zod 400 on TS)")),
+    };
+    let style_raw = match raw.get("style") {
+        None => json!({}),
+        Some(v) if v.is_object() => v.clone(),
+        Some(_) => return Err(hand_back("style (zod 400 on TS)")),
+    };
+    let settings = installed(ctx).await?;
+    let Some(p) = query_opt_c(ctx, r#"select "title" from "product" where "product"."id" = $1"#, &[&product]).await? else {
+        return Err(not_found("Product not found"));
+    };
+    let title: String = p.get(0);
+    let price: Option<i64> = query_opt_c(ctx, r#"select min("price_paise")::int8 from "variant" where ("variant"."product_id" = $1 and "variant"."archived_at" is null and "variant"."price_paise" is not null)"#, &[&product])
+        .await?
+        .and_then(|r| r.get::<_, Option<i64>>(0));
+    let cols = query_c(ctx, r#"select distinct "collection"."title" from "collection_product" inner join "collection" on "collection"."id" = "collection_product"."collection_id" where "collection_product"."product_id" = $1"#, &[&product]).await?;
+    if cols.len() > 1 {
+        return Err(hand_back("the product is in several collections (TS takes whichever row comes first)"));
+    }
+    let collection: Option<String> = cols.first().map(|r| r.get(0));
+    let shop: String = query_opt_c(ctx, r#"select "name" from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id]).await?.and_then(|r| r.get::<_, Option<String>>(0)).unwrap_or_default();
+    let style = caption_style(&style_raw);
+    let mut networks: Vec<String> = vec![];
+    for n in nets {
+        if !networks.contains(&n) {
+            networks.push(n);
+        }
+    }
+    let reason = if style["mode"] == json!("template") {
+        "template"
+    } else {
+        match super::ai_client::admission_refusal(ctx, "productWriter").await? {
+            Some(r) => r,
+            None => return Err(hand_back("the AI caption writer would run (not ported: photo and caption guard)")),
+        }
+    };
+    let facts = TemplateFacts {
+        title,
+        price,
+        include_price: style["includePrice"] == json!(true),
+        cta: style["cta"].as_str().unwrap_or_default().to_string(),
+        language: settings["language"].as_str().unwrap_or("en").to_string(),
+    };
+    let defaults: Vec<String> = settings["defaultHashtags"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(str::to_string)).collect();
+    let max = style["hashtagCount"].as_u64().unwrap_or(8) as usize;
+    let hashtags = template_hashtags(&shop, collection.as_deref(), &defaults, max);
+    let mut captions = V::obj();
+    let mut composed = V::obj();
+    for n in &networks {
+        let c = template_caption(n, &facts)?;
+        composed = composed.set(n, compose_caption(n, &c, &hashtags)?);
+        captions = captions.set(n, c);
+    }
+    let out = V::obj()
+        .set("captions", captions.build())
+        .set("hashtags", V::J(json!(hashtags)))
+        .set("composed", composed.build())
+        .set("aiWritten", false)
+        .set("templateReason", reason)
+        .set("guarded", V::J(json!({})))
+        .build();
+    logged(ctx, "social.captionPreview", &i, out).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

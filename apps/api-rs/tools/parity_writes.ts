@@ -66,7 +66,7 @@ if (fakes) process.env.GOOGLE_SEARCH_CONSOLE_CLIENT_ID = 'gsc-fake-client'
 if (fakes) process.env.GOOGLE_SEARCH_CONSOLE_CLIENT_SECRET = 'gsc-fake-secret'
 // PW_ONLY=ai1 (only when named): both sides talk to a local fake model (fake_ai.ts, port
 // PW_AI_PORT, default 4679) with a made-up key; TS through a fetch patch, Rust through its env.
-const aiFake = (process.env.PW_ONLY ?? '').split(',').some((x) => x === 'ai1' || x === 'content10') ? (await import('./fake_ai')).startAiFake(Number(process.env.PW_AI_PORT ?? 4679)) : null
+const aiFake = (process.env.PW_ONLY ?? '').split(',').some((x) => x === 'ai1' || x === 'content10' || x === 'outside-meta') ? (await import('./fake_ai')).startAiFake(Number(process.env.PW_AI_PORT ?? 4679)) : null
 if (aiFake) {
   process.env.AI_PROVIDER = 'gateway'
   process.env.AI_GATEWAY_API_KEY = 'parity-fake-key-not-real'
@@ -6986,6 +6986,8 @@ if (want('outside-meta') && fakes) {
   await outside('salesChannels.knowledgePublish', 'salesChannels.knowledgePublish', { keys: ['description', 'brands'], published: true })
   await outside('salesChannels.knowledgeSave: empty removes it', 'salesChannels.knowledgeSave', { key: 'brands', value: { tags: [] } })
   await outside('salesChannels.knowledge: after saves', 'salesChannels.knowledge', undefined)
+  // "Scan my store" on the local fake model: drafts merged under the merchant's own facts.
+  if (aiFake) await aiCase('salesChannels.knowledgeScan', 'salesChannels.knowledgeScan', undefined)
 
   // ---- Social posting ----
   await setApp('social', false)
@@ -7051,6 +7053,14 @@ if (want('outside-meta') && fakes) {
     await outside('social.createPost: later, approve first', 'social.createPost', { productId: mp.id as string, accountIds: [acct], approveFirst: true, caption: ' New in ', captions: { instagram: ' IG ' }, scheduledAt: future })
     await outside('social.postNow', 'social.postNow', { productId: mp.id as string, accountIds: [acct, acct], hashtags: ['now'] })
   }
+  // Caption preview: the template on both sides; an AI style hands back before anything is counted.
+  if (mp) {
+    await outside('social.captionPreview: template', 'social.captionPreview', { productId: mp.id as string, networks: ['instagram', 'x', 'instagram', 'facebook'], style: { mode: 'template', includePrice: true, hashtagCount: 3, cta: '  Grab yours  ' } })
+    await outside('social.captionPreview: template, Hindi defaults', 'social.captionPreview', { productId: mp.id as string, networks: ['youtube'], style: { mode: 'template', hashtagCount: 99 } })
+    if (aiFake) await aiCase('social.captionPreview: AI style (falls back)', 'social.captionPreview', { productId: mp.id as string, networks: ['instagram'] }, 'fallback')
+  }
+  await outside('social.captionPreview: missing product', 'social.captionPreview', { productId: NOPE, networks: ['instagram'], style: { mode: 'template' } })
+  await outside('social.captionPreview: no networks', 'social.captionPreview', { productId: NOPE, networks: [] }, 'fallback')
   // Connect: the popup code is swapped on the Meta fake (made-up codes and tokens).
   await outside('social.connect: bad code', 'social.connect', { code: 'code-wrong-0001' })
   await outside('social.connect: no pages', 'social.connect', { code: 'code-social-none-01' })

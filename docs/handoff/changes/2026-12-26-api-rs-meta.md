@@ -59,10 +59,35 @@ Left on TS:
 
 - `salesChannels.testQuery`: needs the channel catalog and product suggestions (`catalog.ts`,
   `suggestProducts`), not in Rust yet.
-- `salesChannels.knowledgeScan`, `social.captionPreview`: `ai_client::generate_structured` hands
-  back after the model call, which breaks the owner's rule. They need answers for failures in Rust first.
 
 Sweep: the `outside-meta` section now also covers the new procedures. The `{apps}-jobs` queue is
 made when `outside-meta` is named. `fake_meta.ts` answers the social connect code swap, `me` and
 `me/accounts` (codes `code-social-good` / `none` / `down`). `fake_outside.ts` passes the query.
 Token checks in the fake now use the prefix, so the sweep's long made-up tokens match.
+
+## Wave 3 (unswept): the two AI calls
+
+The no-hand-back rule covers Meta and payment gateways only. AI calls hand back on model failure
+the way `kit_writes_ai1.rs` does: `undo_hit` first, so the burst-limit hit is counted once.
+
+- `salesChannels.knowledgeScan` (`meta_agentic.rs`):
+  - Ported pieces: `loadKnowledgeSources`, `richTextToText` (Lexical and plain text), the instructions and
+    content, and `StoreKnowledgeSchema` (written by hand as zod 4's JSON schema).
+    `tools/ai_capture.ts` now captures `storeKnowledge`, and a captured copy wins once
+    `ai_capture.json` is regenerated.
+  - The call uses `maxOutputTokens` 4000 through the new `ai_client::generate_structured_max`.
+  - The answer goes through the schema, then `mergeDraft`, then the overview.
+  - Hands back for an HTML About or policy body, two About pages, a text cut inside an emoji, a model
+    failure, or an answer the schema refuses.
+- `social.captionPreview` (`meta_social.rs`):
+  - Routed like a detached call: `write: false`, because canDetached is never queued for approval.
+    The activity row is still written.
+  - The template path is answered in Rust: either a `template` style, or an `ai` style that the
+    allowance check refuses (`feature_off`, `quota`, through the new
+    `ai_client::admission_refusal`, which counts nothing).
+  - When TS would admit the AI call, Rust hands back before anything is counted. The caption
+    writer (first photo from storage, caption guard) is not ported.
+  - Also hands back for a product in several collections (TS takes whichever row comes first).
+- Sweep: `outside-meta` now starts the fake model too. `fake_ai.ts` answers the knowledge scan
+  (`faq` in the schema). New cases: knowledgeScan, two template previews, an AI-style fallback,
+  a missing product, and no networks.

@@ -85,6 +85,7 @@ async function schemaOf(s: unknown) {
 }
 const features = {
   reviewReply: { schema: await schemaOf(feat.ReviewReplySchema) },
+  storeKnowledge: { schema: await schemaOf(feat.StoreKnowledgeSchema) },
   queryWriter: { schema: await schemaOf(feat.QueryWriterSchema), instructions: feat.queryWriterInstructions(queryLanguageReference()) },
 }
 console.log(JSON.stringify({ sdk: out, features }, null, 1))

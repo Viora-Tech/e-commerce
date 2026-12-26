@@ -420,6 +420,9 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("salesChannels.knowledge", Spec { required: Some("online_store.read"), any: &[], write: true }),
     ("salesChannels.knowledgeSave", Spec { required: Some("online_store.write"), any: &[], write: true }),
     ("salesChannels.knowledgePublish", Spec { required: Some("online_store.write"), any: &[], write: true }),
+    ("salesChannels.knowledgeScan", Spec { required: Some("online_store.write"), any: &[], write: true }),
+    // canDetached on TS: never queued for approval, so no `write`; the activity row is still kept.
+    ("social.captionPreview", Spec { required: Some("marketing.write"), any: &[], write: false }),
     ("social.settings", Spec { required: Some("marketing.read"), any: &[], write: false }),
     ("social.saveAutomation", Spec { required: Some("marketing.write"), any: &[], write: true }),
     ("social.createPost", Spec { required: Some("marketing.write"), any: &[], write: true }),
@@ -827,6 +830,8 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "salesChannels.knowledge" => super::meta_agentic::knowledge(ctx, i).await,
         "salesChannels.knowledgeSave" => super::meta_agentic::knowledge_save(ctx, i).await,
         "salesChannels.knowledgePublish" => super::meta_agentic::knowledge_publish(ctx, i).await,
+        "salesChannels.knowledgeScan" => super::meta_agentic::knowledge_scan(ctx, i).await,
+        "social.captionPreview" => super::meta_social::caption_preview(ctx, i).await,
         "social.settings" => super::meta_social::settings(ctx, i).await,
         "social.saveAutomation" => super::meta_social::save_automation(ctx, i).await,
         "social.createPost" => super::meta_social::create_post_later(ctx, i).await,
