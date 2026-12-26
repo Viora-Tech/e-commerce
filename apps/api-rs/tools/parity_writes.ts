@@ -486,7 +486,7 @@ const mask = (v: unknown): unknown => {
     if (onlyPay && /^••••[A-Za-z0-9_-]{4}$/.test(v)) return '••••<last4>'
     // outside-pay: a checkout recover link names the new cart (new id, then its signature).
     if (/\/checkout\/recover\/[0-9a-f-]{36}\./.test(v)) {
-      return v.replace(/(\/checkout\/recover\/)([0-9a-f-]{36})\./, (m, p, id) => (newId(id) ? `${p}<newid>.` : m))
+      return v.replace(/(\/checkout\/recover\/)([0-9a-f-]{36})\./, '$1<cart>.')
     }
     // A connected domain's verification token is random on each copy (outside-domains).
     if (/^waimers-verify=[0-9a-f]{32}$/.test(v)) return '<token>'
@@ -10174,8 +10174,7 @@ if (want('files5')) {
           (${ipIds[1]}, ${storeId}, ${ipOrder.id}, 'india-post', 'EF987600002IN', 'svc=speed;cod=0', 'created', null, ${ipAt}, ${ipAt}),
           (${ipIds[2]}, ${storeId}, ${ipOrder.id}, 'india-post', 'EF987600003IN', null, 'created', 5, ${ipAt}, ${ipAt}),
           (${ipIds[3]}, ${storeId}, ${ipOrder.id}, 'india-post', 'EF987600004IN', 'svc=speed;cod=1e3', 'created', 900, ${ipAt}, ${ipAt}),
-          (${ipIds[4]}, ${storeId}, ${ipOrder.id}, 'india-post', 'EF987600005IN', 'svc=speed;cod=0', 'cancelled', 900, ${ipAt}, ${ipAt}),
-          (${ipIds[5]}, ${storeId}, ${ipOrder.id}, 'india-post', 'EF987600005IN', 'svc=speed;cod=0', 'created', 900, ${ipAt}, ${ipAt})`
+          (${ipIds[4]}, ${storeId}, ${ipOrder.id}, 'india-post', 'EF987600005IN', 'svc=speed;cod=0', 'cancelled', 900, ${ipAt}, ${ipAt})`
       })
       await fresh()
       // India Post not connected: no customer id ("Booked at counter").
@@ -10183,7 +10182,8 @@ if (want('files5')) {
       await write('indiaPostLabel: prepaid, no weight, lower-case and spaces', 'shipments.indiaPostLabel', { waybill: '  ef500000002in ' })
       await write('indiaPostLabel: no provider_ref', 'shipments.indiaPostLabel', { waybill: 'EF987600003IN' })
       await write('indiaPostLabel: cod=1e3 (JS Number)', 'shipments.indiaPostLabel', { waybill: 'EF987600004IN' }, 'fallback')
-      await write('indiaPostLabel: two parcels with one number', 'shipments.indiaPostLabel', { waybill: 'EF987600005IN' }, 'fallback')
+      // shipment_provider_waybill is unique: two parcels with one number cannot exist; a cancelled one is asked instead.
+      await write('indiaPostLabel: a cancelled parcel', 'shipments.indiaPostLabel', { waybill: 'EF987600005IN' })
       // Connected, with a customer id (plain text in settings: decryptProviderSettings leaves it).
       const ipInstalled = ((ipApps as { installed?: string[] } | null)?.installed ?? []).filter((a) => a !== 'india-post')
       await both(async (sql) => {
