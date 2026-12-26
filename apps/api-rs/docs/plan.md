@@ -1293,22 +1293,33 @@ been swept.
 - **deleteTestOrders:** a test order still live (TS cancels it first).
 - **returns.approve:** an exchange (stock hold), or a courier pickup (an outside call).
 
-**Still on TS, not started:**
-- **Rendered previews (the email renderer is held):** previewMessage and previewRecovery.
-- **Sent inside the request:** sendRecovery, giftCards.resend and customers.sendEmail.
-- **Draft engine** (live quotes, discounts, markets, stock routing): quoteDraftShipping,
-  checkDraftDiscount, draftMarket, reserveDraft and convertDraft.
-- **Order edits and money:** edit, editPreview, refundOptions, cancel and fulfil.
-- **Take-overs:** takeOver (needs `ensureFulfillmentOrders` and `holdTakenOverStock` in Rust) and
-  takeOverCheckoutDraft (asks the gateways).
+**Round 2 (26 Dec, unswept, sweep section `orders13`), in `kit_writes_wave_o3.rs`:**
+- **orders.takeOver.** It keeps parcels that already exist or that `adopt_order_parcels` brings
+  home, and holds the unsent units as committed. It hands back when the order has no parcels yet
+  (TS plans them with `groupIntoParcels`) or when a parcel has no location.
+- **customerAccounts.saveApp.** A masked secret keeps the stored one, and secret fields are
+  encrypted under the current key. It hands back when a stored secret is under a retired key.
+- **preorders.campaigns.create and update,** with members, terms and variant limits. They hand
+  back when given a ship date, content or design (Zod transforms Rust can't run), or input that
+  `checkMoney` refuses.
+
+**Still on TS, and why:**
+- **previewMessage and previewRecovery:** the email renderer is held.
+- **serials.printStickers:** it makes a PDF.
+- **sendRecovery, giftCards.resend and customers.sendEmail.** They render a template and send
+  through the store's decrypted channels inside the request, and they answer with each channel's
+  result. No outbox event does the same, so they wait for the renderer and the channel senders.
+- **The draft engine:** quoteDraftShipping (live courier quotes), checkDraftDiscount (the discount
+  engine), draftMarket (markets), reserveDraft (`routeAndReserve`) and convertDraft (all of these).
+- **Order edits and money:** edit, editPreview, refundOptions, cancel and fulfil. These call
+  gateways and couriers and move stock and money, so each is its own job.
 - **replacement:** profit and GST.
-- **Returns resolution:** returns.refund, exchange, reship and storeCredit.
-- **Customer accounts:** customerAccounts.get, save and saveApp (secrets encrypted with the
-  settings key).
-- **customerPrivacy.export.**
-- **serials.printStickers:** a PDF.
-- **preorders.campaigns.create and update:** members, terms and variant limits, plus the
-  ship-date path.
+- **takeOverCheckoutDraft:** it asks the gateways.
+- **Returns resolution:** returns.refund, exchange, reship and storeCredit. They need
+  `payBack` / `refundPayment` and draft creation.
+- **customerAccounts.get and save.** They need the notification registry
+  (`availableLoginMethods`) and the env's platform apps and `ACCOUNTS_URL`.
+- **customerPrivacy.export:** it is the whole customer export document builder.
 - **retryCourierPush:** owned by the couriers helper.
 
 ## Next, in order

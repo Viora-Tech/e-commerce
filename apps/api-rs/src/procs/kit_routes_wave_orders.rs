@@ -1,8 +1,8 @@
-//! Guards and dispatch for the orders/customers wave (26 Dec): kit_writes_wave_o1 and _o2.
+//! Guards and dispatch for the orders/customers wave (26 Dec): kit_writes_wave_o1, _o2 and _o3.
 //! Each guard copies the TS procedure's `can(...)`. Reads TS's activity log records as changes
 //! (`orders.sessions`, `customerPrivacy.request` and the like) are answered as writes, as
 //! `purchaseOrders.soldLines` is.
-use super::{kit_writes_wave_o1 as o1, kit_writes_wave_o2 as o2, In, Spec, R};
+use super::{kit_writes_wave_o1 as o1, kit_writes_wave_o2 as o2, kit_writes_wave_o3 as o3, In, Spec, R};
 use crate::rpc::V;
 use crate::Ctx;
 
@@ -38,6 +38,10 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("returns.approve", write("orders.write")),
     ("customerPrivacy.emailSuppression", write("customers.read")),
     ("customerAccounts.removeApp", write("settings.manage")),
+    ("orders.takeOver", write("orders.write")),
+    ("customerAccounts.saveApp", write("settings.manage")),
+    ("preorders.campaigns.create", write("products.write")),
+    ("preorders.campaigns.update", write("products.write")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
@@ -69,6 +73,10 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "returns.approve" => o2::returns_approve(ctx, i).await,
         "customerPrivacy.emailSuppression" => o2::customer_privacy_email_suppression(ctx, i).await,
         "customerAccounts.removeApp" => o2::customer_accounts_remove_app(ctx, i).await,
+        "orders.takeOver" => o3::orders_take_over(ctx, i).await,
+        "customerAccounts.saveApp" => o3::customer_accounts_save_app(ctx, i).await,
+        "preorders.campaigns.create" => o3::preorder_campaign_create(ctx, i).await,
+        "preorders.campaigns.update" => o3::preorder_campaign_update(ctx, i).await,
         _ => return None,
     })
 }

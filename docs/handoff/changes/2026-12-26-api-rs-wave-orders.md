@@ -27,3 +27,11 @@ What still goes to TS, and why, is in apps/api-rs/docs/plan.md under "Orders and
 
 If TS stops logging customerPrivacy.request (#1921) or the other reads above (#1937), move them back to
 read routes. Otherwise Rust would still write the activity row.
+
+Round 2 (also unswept), in kit_writes_wave_o3.rs with sweep section `orders13`:
+
+- orders.takeOver
+- customerAccounts.saveApp
+- preorders.campaigns.create and update
+
+Everything left on TS in this area, and why, is listed in plan.md under the same heading.

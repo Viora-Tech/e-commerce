@@ -3947,6 +3947,42 @@ if (want('orders12')) {
   await fresh()
 }
 
+if (want('orders13')) {
+  // Orders wave round 2: take over an imported order, own login app, campaign create / update.
+  const [{ login_providers: loginBefore }] = (await oTs`select login_providers from store where id = ${storeId}`) as { login_providers: unknown }[]
+  const [I1, I2] = await woPick(`o.status = 'open' and o.fulfillment_status = 'unfulfilled' and o.imported_from is null and exists (select 1 from fulfillment_order f where f.order_id = o.id)`)
+  const [I3] = await woPick(`o.status = 'cancelled'`)
+  const products = ((await oTs`select id from product order by id limit 3`) as { id: string }[]).map((p) => p.id)
+  const [pv] = products.length ? ((await oTs`select id from variant where product_id = ${products[0]} and archived_at is null order by id limit 1`) as { id: string }[]) : []
+  await both(async (sql) => {
+    if (I1) await sql`update "order" set imported_from = 'shopify', import_meta = ${sql.json({ name: '#S1001', paymentMethod: 'Cash on Delivery (COD)' } as never)}, payment_method = null, checkout_paid_at = null where id = ${I1.id}`
+    if (I2) await sql`update "order" set imported_from = 'woocommerce', import_meta = null where id = ${I2.id}`
+    if (I3) await sql`update "order" set imported_from = 'shopify' where id = ${I3.id}`
+    await sql`update store set login_providers = ${sql.json({ enabled: ['google'], providers: { google: { clientId: 'g-old', clientSecret: 'plain-old' } } } as never)} where id = ${storeId}`
+  })
+  await fresh()
+  await write('orders.takeOver: imported COD order', 'orders.takeOver', { orderId: I1?.id })
+  await write('orders.takeOver: again (already taken over)', 'orders.takeOver', { orderId: I1?.id })
+  await write('orders.takeOver: no import details', 'orders.takeOver', { orderId: I2?.id })
+  await write('orders.takeOver: cancelled import', 'orders.takeOver', { orderId: I3?.id })
+  await write('orders.takeOver: unknown', 'orders.takeOver', { orderId: NOPE2 })
+  await write('customerAccounts.saveApp: facebook', 'customerAccounts.saveApp', { provider: 'facebook', fields: { appId: ' 123 ', appSecret: 'fb-secret' } })
+  await write('customerAccounts.saveApp: google with the secret masked', 'customerAccounts.saveApp', { provider: 'google', fields: { clientId: 'g-new', clientSecret: '••••-old' } })
+  await write('customerAccounts.saveApp: missing fields', 'customerAccounts.saveApp', { provider: 'apple', fields: { teamId: 'T1' } })
+  await write('preorders.campaigns.create: plain', 'preorders.campaigns.create', { name: ' Spring drop ', productIds: products.slice(0, 2), members: products[0] ? [{ productId: products[0], variantIds: pv ? [pv.id] : [], limit: 5 }] : [], variantLimits: pv ? [{ variantId: pv.id, limit: 3 }] : [] })
+  await write('preorders.campaigns.create: deposit and discount', 'preorders.campaigns.create', { name: 'Deposit', paymentMode: 'fixed', depositPaise: 50000, discountType: 'percentage', discountValue: 10, shipsInDays: 30, channels: ['online_store'] })
+  await write('preorders.campaigns.create: fixed deposit without an amount', 'preorders.campaigns.create', { name: 'Bad', paymentMode: 'fixed' }, 'fallback')
+  await write('preorders.campaigns.create: a ship date', 'preorders.campaigns.create', { name: 'Dated', shipDate: '2027-02-01' }, 'fallback')
+  const [camp] = (await oTs`select id from preorder_campaign order by created_at desc limit 1`) as { id: string }[]
+  if (camp) {
+    await write('preorders.campaigns.update: rename and products', 'preorders.campaigns.update', { id: camp.id, name: 'Renamed', status: 'paused', limit: null, productIds: products.slice(1, 3), members: [] })
+    await write('preorders.campaigns.update: variant limits', 'preorders.campaigns.update', { id: camp.id, variantLimits: pv ? [{ variantId: pv.id, limit: null }] : [] })
+  }
+  await write('preorders.campaigns.update: unknown', 'preorders.campaigns.update', { id: NOPE2, name: 'X' })
+  await both((sql) => sql`update store set login_providers = ${loginBefore === null ? null : sql.json(loginBefore as never)} where id = ${storeId}`)
+  await fresh()
+}
+
 if (want('content7')) {
   // Automations writes that queue a step job: the Redis keys of both sides are compared per case.
   const k = (s: string) => fid(`c7_${s}`)

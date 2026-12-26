@@ -500,7 +500,7 @@ pub async fn customer_privacy_email_suppression(ctx: &Ctx<'_>, i: In) -> R<V> {
 }
 
 /// `StoredSchema.safeParse(raw ?? {})`, or the empty settings when it does not parse.
-fn stored_login(raw: Option<Value>) -> (Vec<String>, Map<String, Value>) {
+pub(super) fn stored_login(raw: Option<Value>) -> (Vec<String>, Map<String, Value>) {
     let empty = (vec![], Map::new());
     let raw = raw.unwrap_or(Value::Object(Map::new()));
     let Some(o) = raw.as_object() else { return empty };
