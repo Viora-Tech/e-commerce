@@ -57,7 +57,7 @@ fn opt(v: Option<&Value>) -> Value {
 }
 
 /// The `theme` half of `emailBrandingOverview` (`themeEmailBrand`'s logo, width and colours).
-async fn theme_email_look(ctx: &Ctx<'_>) -> R<V> {
+pub(super) async fn theme_email_look(ctx: &Ctx<'_>) -> R<V> {
     let sid = ctx.scope.member.store_id;
     let live = query_opt_c(ctx, r#"select "id", "settings" from "theme" where "theme"."role" = 'main'"#, &[]).await?;
     let store = query_opt_c(ctx, r#"select "theme", "preferences" from "store" where "store"."id" = $1"#, &[&sid]).await?;
@@ -103,7 +103,7 @@ async fn theme_email_look(ctx: &Ctx<'_>) -> R<V> {
 }
 
 /// `savedEmailBranding`: the `_branding` row through EmailBrandingSchema, else null.
-async fn saved_branding(ctx: &Ctx<'_>) -> R<Value> {
+pub(super) async fn saved_branding(ctx: &Ctx<'_>) -> R<Value> {
     let row = query_opt_c(
         ctx,
         r#"select "design" from "email_template_design" where ("email_template_design"."store_id" = $1 and "email_template_design"."template" = '_branding')"#,

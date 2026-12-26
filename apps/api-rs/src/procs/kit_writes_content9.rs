@@ -252,7 +252,7 @@ fn core_500(why: &str) -> Out {
 
 /// `safeFilename`: the file name without its extension, as a slug of at most 60 characters.
 /// Non-ASCII names (NFKD folding) are TS's.
-fn safe_filename(name: &str) -> R<String> {
+pub(super) fn safe_filename(name: &str) -> R<String> {
     if !name.is_ascii() {
         return Err(back("non-ASCII file name (NFKD)"));
     }

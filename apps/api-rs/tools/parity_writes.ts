@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -55,7 +55,7 @@ if (fakes) process.env.CHATWOOT_TRUSTED_ORIGINS = fakes.origin
 if (fakes) process.env.AWS_ENDPOINT_URL_SESV2 = `${fakes.origin}/ses`
 // PW_ONLY=ai1 (only when named): both sides talk to a local fake model (fake_ai.ts, port
 // PW_AI_PORT, default 4679) with a made-up key; TS through a fetch patch, Rust through its env.
-const aiFake = (process.env.PW_ONLY ?? '').split(',').includes('ai1') ? (await import('./fake_ai')).startAiFake(Number(process.env.PW_AI_PORT ?? 4679)) : null
+const aiFake = (process.env.PW_ONLY ?? '').split(',').some((x) => x === 'ai1' || x === 'content10') ? (await import('./fake_ai')).startAiFake(Number(process.env.PW_AI_PORT ?? 4679)) : null
 if (aiFake) {
   process.env.AI_PROVIDER = 'gateway'
   process.env.AI_GATEWAY_API_KEY = 'parity-fake-key-not-real'
@@ -95,7 +95,7 @@ process.env.API_RS_COURIER_FAKE = courierFake.url
 // content9: the deployment's bucket is a local fake S3 (never a real one) for both sides, TS through
 // S3_ENDPOINT_OVERRIDE in makeS3CompatClient, api-rs through the same env. Only when PW_ONLY names
 // content9, so no other section's storage changes.
-const fakeS3Mod = (process.env.PW_ONLY ?? '').split(',').includes('content9') ? await import('./fake_s3') : null
+const fakeS3Mod = (process.env.PW_ONLY ?? '').split(',').some((x) => x === 'content9' || x === 'content10') ? await import('./fake_s3') : null
 const fakeS3 = fakeS3Mod ? fakeS3Mod.startFakeS3(Number(process.env.PW_FAKE_S3_PORT ?? 4673)) : null
 if (fakeS3Mod && fakeS3) {
   // The S3 provider (not R2, which always names its own endpoint): TS reaches the fake through
@@ -310,6 +310,13 @@ const mask = (v: unknown): unknown => {
       const fresh = Math.abs(Number(pt[1]) - Date.now() / 1000 - 3600) < 300
       return `<preview ${newId(pt[2] as string) ? '<newid>' : pt[2]} ${want === pt[3] && fresh ? 'valid' : 'invalid'}>`
     }
+    // content10: a Share preview token (14 days), checked against SETTINGS_SECRET.
+    const sh = /^(\d{10})\.([0-9a-f-]{36})\.share\.([A-Za-z0-9_-]{43})$/.exec(v)
+    if (sh) {
+      const want = createHmac('sha256', process.env.SETTINGS_SECRET as string).update(`theme-preview:${storeId}:${sh[2]}:${sh[1]}:share`).digest('base64url')
+      const fresh = Math.abs(Number(sh[1]) - Date.now() / 1000 - 14 * 86_400) < 300
+      return `<share ${sh[2]} ${want === sh[3] && fresh ? 'valid' : 'invalid'}>`
+    }
     if (ISO.test(v) && Date.parse(v.replace(' ', 'T')) >= runStart) return '<new>'
     // content9: a presigned URL signs the call's own clock; a picture URL is versioned by it.
     if (/X-Amz-Signature=|[?&]v=\d{13}/.test(v)) {
@@ -326,6 +333,8 @@ const mask = (v: unknown): unknown => {
   if (v && typeof v === 'object') {
     // A saved package's id is crypto.randomUUID() on each copy.
     const o = v as Record<string, unknown>
+    // An Autopilot proposal's id is crypto.randomUUID().slice(0, 12) on each copy.
+    if ('goal' in o && 'aiWritten' in o && typeof o.id === 'string' && /^[0-9a-f-]{12}$/.test(o.id)) v = { ...o, id: '<proposal>' }
     if ('lengthCm' in o && typeof o.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4/.test(o.id)) v = { ...o, id: '<random>' }
     // A stock row the app adds itself gets a random (v4) id on each copy; fixture rows keep theirs.
     if ('on_hand' in o && 'location_id' in o && typeof o.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4/.test(o.id) && !Object.values(ids).includes(o.id)) v = { ...o, id: '<random>' }
@@ -3975,6 +3984,100 @@ if (want('content9') && fakeS3) {
   await write('runNow: a workflow that is off', 'automations.runNow', { workflowId: k('W2'), subjectType: 'order', ids: [k('O1')], requestId: req() })
   await write('runNow: wrong record type', 'automations.runNow', { workflowId: k('W1'), subjectType: 'customer', ids: [k('O1')], requestId: req() })
   await write('runNow: upper-case workflow id', 'automations.runNow', { workflowId: k('W1').toUpperCase(), subjectType: 'order', ids: [k('O1')], requestId: req() })
+}
+
+if (want('content10') && aiFake) {
+  // Round 10: Autopilot planning (the AI writer on the local fake model; requests compared side by
+  // side), replace a photo from a link (refusals only: a public https host is needed to fetch),
+  // theme cards, share token and last save, media folders / used in / poster, short links, and
+  // the email branding and suppression lists.
+  const k = (s: string) => fid(`c10_${s}`)
+  const prefsBefore = ((await oTs`select preferences from store where id = ${storeId}`)[0]?.preferences ?? null) as unknown
+  const [{ id: themeId }] = (await oTs`select id::text from theme where store_id = ${storeId} order by created_at limit 1`) as { id: string }[]
+  await both(async (sql) => {
+    await sql`insert into media (id, store_id, url, key, provider, content_type, size, status, created_at) values
+      (${k('M1')}, ${storeId}, 'https://media.pw.test/c10-poster.png', ${`stores/${storeId}/media/${k('M1')}-c10.png`}, 's3', 'image/png', 8, 'ready', ${past}),
+      (${k('M2')}, ${storeId}, 'https://media.pw.test/c10-clip.mp4', ${`stores/${storeId}/media/${k('M2')}-c10.mp4`}, 's3', 'video/mp4', 8, 'ready', ${past}),
+      (${k('M3')}, ${storeId}, 'https://media.pw.test/c10-pending.png', ${`stores/${storeId}/media/${k('M3')}-c10.png`}, 's3', 'image/png', 8, 'pending', ${past})`
+    await sql`update media set poster_media_id = ${k('M1')} where id = ${k('M2')}`
+    await sql`insert into short_link (id, store_id, slug, name, destination, created_at, updated_at) values (${k('L1')}, ${storeId}, 'c10-seeded', 'Seeded', '/collections/all', ${past}, ${past})`
+  })
+  lastTs = await hashes(oTs)
+  lastRs = await hashes(oRs)
+
+  /** `write`, with the fake model's requests of each side taken and compared. */
+  async function aiwrite(name: string, path: string, input: unknown) {
+    aiFake?.take()
+    const t = await tsCall(path, input)
+    const tai = aiFake?.take().ts ?? []
+    const r = await rsCall(path, input)
+    const rai = aiFake?.take().rs ?? []
+    if ('fallback' in r) {
+      const replay = await tsCall(path, input, true)
+      aiFake?.take()
+      const { diff, touched } = await dbDiff()
+      const answer = JSON.stringify(mask(t.body)) === JSON.stringify(mask(replay.body))
+      results.push({ name: `${name} (falls back)`, path, kind: 'fallback', answer, db: !diff, touched, ok: false, note: `rust: ${r.fallback}; ${diff ?? 'rows same after TS replay'}` })
+      return
+    }
+    const { diff, touched } = await dbDiff()
+    const bq = await bullDiff()
+    const ad = t.status === r.status ? firstDiff(sortMeta(mask(t.body)), sortMeta(mask(r.body))) : `status ts ${t.status} rs ${r.status}: ${JSON.stringify(t.body).slice(0, 300)} | ${JSON.stringify(r.body).slice(0, 300)}`
+    const sorted = (l: unknown[]) => l.map((x) => JSON.stringify(x)).sort()
+    const md = JSON.stringify(sorted(tai)) === JSON.stringify(sorted(rai)) ? null : `model: ts ${JSON.stringify(tai).slice(0, 400)} | rs ${JSON.stringify(rai).slice(0, 400)}`
+    results.push({ name, path, kind: 'port', answer: !ad, db: !diff, touched, ok: !diff && !ad && !bq && !md && t.status < 500, note: `${ad ?? ''} ${diff ?? ''} ${bq ?? ''} ${md ?? ''}`.trim() })
+  }
+
+  // ---- marketing.autopilot.plan ----
+  const settings = { enabled: false, goals: ['recover_carts', 'new_products', 'win_back', 'festive'], maxMessagesPerWeek: 1_000_000, maxCampaignsPerWeek: 7, maxDiscountPercent: 20 }
+  await write('autopilot: settings off', 'marketing.autopilot.saveSettings', settings)
+  await aiwrite('autopilot: plan while off (412)', 'marketing.autopilot.plan', undefined)
+  await write('autopilot: settings on', 'marketing.autopilot.saveSettings', { ...settings, enabled: true })
+  await aiwrite('autopilot: plan (drafts, proposals, AI copy)', 'marketing.autopilot.plan', undefined)
+  await aiwrite('autopilot: plan again (goals already waiting)', 'marketing.autopilot.plan', undefined)
+
+  // ---- media.replaceFromUrl (refusals) ----
+  await write('replaceFromUrl: a private address', 'media.replaceFromUrl', { id: k('M1'), url: 'https://127.0.0.1/big.png' })
+  await write('replaceFromUrl: localhost', 'media.replaceFromUrl', { id: k('M1'), url: 'https://localhost/big.png' })
+  await write('replaceFromUrl: a video', 'media.replaceFromUrl', { id: k('M2'), url: 'https://127.0.0.1/big.png' })
+  await write('replaceFromUrl: still uploading', 'media.replaceFromUrl', { id: k('M3'), url: 'https://127.0.0.1/big.png' })
+  await write('replaceFromUrl: http link (zod refine)', 'media.replaceFromUrl', { id: k('M1'), url: 'http://example.com/a.png' }, 'fallback')
+  await write('replaceFromUrl: no such file (TS 500)', 'media.replaceFromUrl', { id: NOPE, url: 'https://127.0.0.1/a.png' }, 'fallback')
+
+  // ---- themes ----
+  await write('themes.list: the cards', 'themes.list', undefined)
+  await write('themes.lastSaved', 'themes.lastSaved', { id: themeId }, 'fallback')
+  await write('themes.lastSaved: unknown', 'themes.lastSaved', { id: NOPE }, 'fallback')
+  await write('themes.shareToken', 'themes.shareToken', { id: themeId })
+  await write('themes.shareToken: unknown', 'themes.shareToken', { id: NOPE })
+
+  // ---- media reads ----
+  await write('media.folders', 'media.folders', undefined, 'fallback')
+  await write('media.usedIn: the poster', 'media.usedIn', { id: k('M1') })
+  await write('media.usedIn: unknown', 'media.usedIn', { id: NOPE })
+  await write('media.posterFor: a video with a poster', 'media.posterFor', { url: ' https://media.pw.test/c10-clip.mp4 ' }, 'fallback')
+  await write('media.posterFor: not ours', 'media.posterFor', { url: 'https://elsewhere.test/v.mp4' }, 'fallback')
+
+  // ---- shortLinks ----
+  const link = { name: '  Insta bio ', slug: ' C10-Bio ', destination: '/collections/all', utmSource: ' instagram ', utmMedium: '  ', utmCampaign: 'bio' }
+  await write('shortLinks.create', 'shortLinks.create', link)
+  await write('shortLinks.create: the slug is taken', 'shortLinks.create', { ...link, slug: 'c10-seeded' })
+  await write('shortLinks.create: a bad slug', 'shortLinks.create', { ...link, slug: 'bad slug!' })
+  await write('shortLinks.create: off-store destination', 'shortLinks.create', { ...link, slug: 'c10-off', destination: '//evil.test/x' })
+  await write('shortLinks.update', 'shortLinks.update', { ...link, id: k('L1'), slug: 'c10-seeded', name: 'Seeded again' })
+  await write('shortLinks.update: taken by another', 'shortLinks.update', { ...link, id: k('L1'), slug: 'c10-bio' })
+  await write('shortLinks.update: unknown', 'shortLinks.update', { ...link, id: NOPE, slug: 'c10-none' })
+  await write('shortLinks.delete', 'shortLinks.delete', { id: k('L1') })
+
+  // ---- notifications ----
+  await write('notifications.branding', 'notifications.branding', undefined, 'fallback')
+  await write('notifications.emailSuppressions', 'notifications.emailSuppressions', undefined, 'fallback')
+
+  await both(async (sql) => {
+    await sql`update store set preferences = ${prefsBefore === null ? null : sql.json(prefsBefore as never)} where id = ${storeId}`
+  })
+  lastTs = await hashes(oTs)
+  lastRs = await hashes(oRs)
 }
 
 // A last fingerprint of every table on both copies (anything the per-case diff could miss).

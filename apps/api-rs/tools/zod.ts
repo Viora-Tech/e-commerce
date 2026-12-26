@@ -259,7 +259,7 @@ function superRefineHashes(file: string): string[] {
  * Named-function `.refine`s Rust copies by hand (`check_hook`), tied to the function's source:
  * `hash` is the SHA-1 (12 hex) of String(fn) without whitespace. A changed function is unsupported.
  */
-const FN_REFINES: Record<string, string> = { 'series_pattern': 'c88bb9d13450', 'filter_group': '2c947d424587', 'pincode': '37c2abf0785b', 'designable_email': '15cb39264123', 'safe_image': '9d8e120ad049', 'safe_link': 'e7e6f23ca1c2' }
+const FN_REFINES: Record<string, string> = { 'series_pattern': 'c88bb9d13450', 'filter_group': '2c947d424587', 'pincode': '37c2abf0785b', 'designable_email': '15cb39264123', 'safe_image': '9d8e120ad049', 'safe_link': 'e7e6f23ca1c2', 'https_prefix': '9d2a30218a4e' }
 const fnHash = (fn: unknown) => new Bun.CryptoHasher('sha1').update(String(fn).replace(/\s+/g, '')).digest('hex').slice(0, 12)
 const fnHook = (fn: unknown): string | undefined => {
   if (process.env.ZOD_HASHES) console.log(`refine ${String(fn).slice(0, 40)}: ${fnHash(fn)}`)

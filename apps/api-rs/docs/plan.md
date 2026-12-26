@@ -1113,6 +1113,27 @@ Still on TS: `shipments.importCourierBill` (needs an xlsx reader).
 
 Harness section: `money15`. Handoff note: docs/handoff/changes/2026-12-26-api-rs-writes-round-15-money.md.
 
+## Content writes, round 10: Autopilot plan, replace from link, content leftovers (unswept)
+
+`kit_writes_content10.rs`, written in bulk and only `cargo check`ed so far (harness section
+`content10`, not swept yet):
+
+- `marketing.autopilot.plan`: the planner, festivals, templates and AI writer prompt copied from
+  core marketing/autopilot.ts and ai campaign-writer.ts, on ai_client.rs (`productWriter` gate).
+  One request transaction instead of TS's two. The gate's refusals give the template as in TS;
+  any other writer failure hands back (hits undone). Proposal ids are random on each copy, so the
+  harness masks them. The sweep points both sides at `tools/fake_ai.ts` (the AI Gateway fake) and
+  compares the model requests side by side.
+- `media.replaceFromUrl`: outside.rs `safe_send` (private hosts refused with TS's BlockedUrlError
+  text), storage.rs `put`, the `{media}-process` job after commit. DNS failures, network errors,
+  IPv6 literals and a missing row hand back. Only the refusals can be swept (fetching needs a
+  public https host).
+- Also: `themes.list` (hands back when TS would make the main theme), `themes.shareToken`,
+  `media.usedIn`, `shortLinks.create/update/delete`. Ported but not routed (TS logs these reads
+  as changes): `media.folders`, `media.posterFor`, `notifications.emailSuppressions`.
+- New zparse hook `https_prefix` (ReplaceFromUrlSchema refine).
+- docs/remaining.md lists every admin procedure still answered only by TS.
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up
@@ -1149,6 +1170,8 @@ Rust cannot copy that and stay a read, so each one stays on TS until its issue i
   `emailBrandingOverview` is ported in `kit_writes_content3.rs`, so routing it is one line once fixed.
 - `customerPrivacy.request` and `themes.lastSaved`: #1921. Both Rust ports matched every answer
   (`kit_batch4.rs`); route them in `kit_routes.rs` once the fix reaches rust-move.
+- `media.folders`, `media.posterFor`, `notifications.emailSuppressions`: reads not in TS's read
+  list, so each view writes an activity row. Ported in `kit_writes_content10.rs` (not routed).
 - `purchaseOrders.soldLines`: each view writes an activity row (#1932). Answered by Rust as a write
   for now (`kw::po_sold_lines` in `kit_routes_writes.rs`, with the activity row).
 

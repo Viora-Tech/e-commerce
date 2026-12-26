@@ -7,6 +7,7 @@
  *
  * Answers (`generateText` + `Output.object`), picked from the JSON schema's properties:
  *   - `reply`: a fixed review reply;
+ *   - `subject` (Autopilot campaign copy): fixed copy with extra spaces;
  *   - `query`: `FROM sales\nSHOW orders`, or `FROM nowhere` (a query that does not parse) when the
  *     request text contains "nonsense", so the writer's retry and its error answer are exercised;
  *   - a request text containing "boom" answers 500 (both retries), so the call fails.
@@ -41,6 +42,8 @@ export function startAiFake(port: number) {
       let out: Record<string, string> = {}
       if ('reply' in props) out = { reply: '  Thank you for the kind words! We are glad it works well for you.  ' }
       else if ('query' in props) out = { query: text.includes('nonsense') ? 'FROM nowhere' : 'FROM sales\nSHOW orders' }
+      // content10: Autopilot's campaign copy (spaces and a long body to exercise the clamps).
+      else if ('subject' in props) out = { subject: 'Fresh picks  for you', previewText: 'New things just landed.', heading: 'Just in', body: '  We added a few new things. Have a look before they go.  ', button: 'Take a look' }
       return Response.json({ content: [{ type: 'text', text: JSON.stringify(out) }], finishReason: { unified: 'stop', raw: 'end_turn' }, usage: U, warnings: [] })
     },
   })

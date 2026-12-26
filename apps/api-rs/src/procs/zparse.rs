@@ -734,6 +734,8 @@ fn check_hook(hook: &str, v: &Value) -> Result<bool, ZErr> {
         ("safe_image", Value::String(src)) => Ok(regex::Regex::new(r#"(?i)^https://[^\s"'<>]+$"#).expect("re").is_match(src) || regex::Regex::new(r#"(?i)^/[a-z0-9][^\s"'<>]*$"#).expect("re").is_match(src)),
         // notifications design/parse.ts isSafeLink: variables filled in (fillForCheck), trimmed.
         ("safe_link", Value::String(url)) => safe_link_ok(url),
+        // core media/replace.ts ReplaceFromUrlSchema: `u.startsWith('https://')` (after trim).
+        ("https_prefix", Value::String(u)) => Ok(u.starts_with("https://")),
         // core notifications/email-template-design.ts EmailTemplateDesignSchema superRefine.
         ("email_design", Value::Object(d)) => email_design_ok(d),
         _ => Err(ZErr::Unsupported(format!("check hook {hook}"))),

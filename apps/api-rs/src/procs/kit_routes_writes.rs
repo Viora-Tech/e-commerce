@@ -281,6 +281,16 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("media.delete", write("content.write")),
     ("automations.runNow", write("automations.run")),
     ("themes.webPerformance", Spec { required: Some("online_store.read"), any: &[], write: false }),
+    // content round 10 (kit_writes_content10.rs)
+    ("marketing.autopilot.plan", write("marketing.write")),
+    ("media.replaceFromUrl", write("content.write")),
+    ("themes.list", Spec { required: Some("online_store.read"), any: &[], write: false }),
+    ("themes.shareToken", Spec { required: Some("online_store.read"), any: &[], write: false }),
+    ("media.usedIn", Spec { required: Some("content.read"), any: &[], write: false }),
+    ("shortLinks.create", write("marketing.write")),
+    ("shortLinks.update", write("marketing.write")),
+    ("shortLinks.delete", write("marketing.write")),
+    // c10-routes
     // orders area, round 1 (kit_writes_orders1)
     ("orders.tagMany", write("orders.write")),
     ("orders.archiveMany", write("orders.write")),
@@ -666,6 +676,15 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "media.delete" => super::kit_writes_content9::media_delete(ctx, i).await,
         "automations.runNow" => super::kit_writes_content9::automations_run_now(ctx, i).await,
         "themes.webPerformance" => super::kit_writes_content9::themes_web_performance(ctx, i).await,
+        "marketing.autopilot.plan" => super::kit_writes_content10::autopilot_plan(ctx, i).await,
+        "media.replaceFromUrl" => super::kit_writes_content10::media_replace_from_url(ctx, i).await,
+        "themes.list" => super::kit_writes_content10::themes_list(ctx, i).await,
+        "themes.shareToken" => super::kit_writes_content10::themes_share_token(ctx, i).await,
+        "media.usedIn" => super::kit_writes_content10::media_used_in(ctx, i).await,
+        "shortLinks.create" => super::kit_writes_content10::short_links_create(ctx, i).await,
+        "shortLinks.update" => super::kit_writes_content10::short_links_update(ctx, i).await,
+        "shortLinks.delete" => super::kit_writes_content10::short_links_delete(ctx, i).await,
+        // c10-arms
         "orders.tagMany" => super::kit_writes_orders1::orders_tag_many(ctx, i).await,
         "orders.archiveMany" => super::kit_writes_orders1::orders_archive_many(ctx, i).await,
         "returns.reject" => super::kit_writes_orders1::returns_reject(ctx, i).await,

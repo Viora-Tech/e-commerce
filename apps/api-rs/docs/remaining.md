@@ -1,8 +1,10 @@
 # Admin procedures still answered only by TS
 
-Made 26 Dec 2026 from `appRouter` (1357 procedures) against the paths api-rs routes (`procs::PORTED`, `kit_routes*.rs` ROUTES and the `call` match arms): **588 not routed in Rust**. A routed procedure can still hand back for some inputs; those cases are in plan.md.
+Made 26 Dec 2026 from `appRouter` (1357 procedures) against the paths api-rs routes on origin rust-move (`procs::PORTED`, `kit_routes*.rs` ROUTES and the `call` match arms): **572 not routed in Rust**. A routed procedure can still hand back for some inputs; those cases are in plan.md. Some here are ported but not routed on purpose (plan.md "TS reads logged as a change").
 
 Kind: read / write / sensitive as the MCP action catalogue classifies them.
+
+Held on purpose (owner's decision): MJML email rendering (`notifications.preview*`, `sendTest`, `marketing.campaigns.testSend`), the Liquid theme editor and import (`themes.code.*`, `themes.import.*`, `themes.customSections.save`), the HTML sanitiser.
 
 | Area | Count |
 |---|---|
@@ -15,9 +17,9 @@ Kind: read / write / sensitive as the MCP action catalogue classifies them.
 | social | 22 |
 | shopifyImport | 19 |
 | payments | 18 |
-| shipments | 18 |
-| themes | 18 |
+| themes | 16 |
 | aftercare | 15 |
+| shipments | 15 |
 | salesChannels | 14 |
 | ai | 13 |
 | billing | 12 |
@@ -25,8 +27,8 @@ Kind: read / write / sensitive as the MCP action catalogue classifies them.
 | notifications | 11 |
 | searchConsole | 11 |
 | affiliates | 10 |
-| marketing | 10 |
 | mobileAuth | 10 |
+| marketing | 9 |
 | apps | 8 |
 | staff | 8 |
 | companyContracts | 7 |
@@ -41,19 +43,16 @@ Kind: read / write / sensitive as the MCP action catalogue classifies them.
 | platform | 6 |
 | reviews | 6 |
 | companies | 5 |
-| media | 5 |
 | returns | 5 |
 | search | 5 |
 | apiAccess | 4 |
 | customerAccounts | 4 |
 | emi | 4 |
-| meilisearch | 4 |
 | onboarding | 4 |
 | preorders | 4 |
 | reauth | 4 |
 | seo | 4 |
 | shipping | 4 |
-| shortLinks | 4 |
 | storeData | 4 |
 | automations | 3 |
 | bugReports | 3 |
@@ -61,6 +60,7 @@ Kind: read / write / sensitive as the MCP action catalogue classifies them.
 | customers | 3 |
 | dashboard | 3 |
 | documents | 3 |
+| media | 3 |
 | monthlyExpenses | 3 |
 | purchaseCharges | 3 |
 | approvals | 2 |
@@ -71,7 +71,6 @@ Kind: read / write / sensitive as the MCP action catalogue classifies them.
 | products | 2 |
 | purchaseOrders | 2 |
 | quantityBreaks | 2 |
-| umami | 2 |
 | analytics | 1 |
 | backInStock | 1 |
 | checkoutSettings | 1 |
@@ -84,7 +83,9 @@ Kind: read / write / sensitive as the MCP action catalogue classifies them.
 | profitCosts | 1 |
 | redirects | 1 |
 | serials | 1 |
+| shortLinks | 1 |
 | signInPage | 1 |
+| umami | 1 |
 
 ## account (25)
 
@@ -452,9 +453,8 @@ Kind: read / write / sensitive as the MCP action catalogue classifies them.
 - `loyalty.redemptions.cancel` — sensitive
 - `loyalty.redemptions.redeemFor` — sensitive
 
-## marketing (10)
+## marketing (9)
 
-- `marketing.autopilot.plan` — write
 - `marketing.campaignPerformance` — write
 - `marketing.campaigns.audience` — read
 - `marketing.campaigns.testSend` — write
@@ -469,20 +469,11 @@ Kind: read / write / sensitive as the MCP action catalogue classifies them.
 
 - `me` — read
 
-## media (5)
+## media (3)
 
 - `media.folders` — write
 - `media.posterFor` — write
-- `media.replaceFromUrl` — write
-- `media.usedIn` — write
 - `media.videoLink` — write
-
-## meilisearch (4)
-
-- `meilisearch.get` — read
-- `meilisearch.reindex` — write
-- `meilisearch.save` — write
-- `meilisearch.test` — read
 
 ## metaAds (7)
 
@@ -754,7 +745,7 @@ Kind: read / write / sensitive as the MCP action catalogue classifies them.
 
 - `serials.printStickers` — write
 
-## shipments (18)
+## shipments (15)
 
 - `shipments.bulkBook` — write
 - `shipments.courierOverview` — write
@@ -769,10 +760,7 @@ Kind: read / write / sensitive as the MCP action catalogue classifies them.
 - `shipments.prepare` — write
 - `shipments.productRecharges` — write
 - `shipments.quote` — read
-- `shipments.recordWalletBalance` — write
-- `shipments.refreshWallet` — write
 - `shipments.reship` — write
-- `shipments.wallets` — read
 - `shipments.weightDisputes` — write
 
 ## shipping (4)
@@ -804,12 +792,9 @@ Kind: read / write / sensitive as the MCP action catalogue classifies them.
 - `shopifyImport.stop` — write
 - `shopifyImport.testConnection` — read
 
-## shortLinks (4)
+## shortLinks (1)
 
-- `shortLinks.create` — write
-- `shortLinks.delete` — sensitive
 - `shortLinks.trend` — write
-- `shortLinks.update` — write
 
 ## signInPage (1)
 
@@ -885,7 +870,7 @@ Kind: read / write / sensitive as the MCP action catalogue classifies them.
 - `storeData.overview` — read
 - `storeData.requestExport` — sensitive
 
-## themes (18)
+## themes (16)
 
 - `themes.checkNeeds` — read
 - `themes.code.create` — write
@@ -900,13 +885,10 @@ Kind: read / write / sensitive as the MCP action catalogue classifies them.
 - `themes.import.saveSettings` — write
 - `themes.import.shopify` — write
 - `themes.lastSaved` — write
-- `themes.list` — read
 - `themes.proposeSection` — write
-- `themes.shareToken` — read
 - `themes.templates.get` — read
 - `themes.templates.sources` — read
 
-## umami (2)
+## umami (1)
 
 - `umami.report` — read
-- `umami.settings.createWebsite` — write
