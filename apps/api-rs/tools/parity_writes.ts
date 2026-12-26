@@ -6471,7 +6471,7 @@ if (want('money17')) {
   await mwrite('takeOver: again (not a checkout any more)', 'orders.takeOverCheckoutDraft', { id: m('D1') })
   await mwrite('takeOver: UPI discount kept, tries stopped, coupon use back', 'orders.takeOverCheckoutDraft', { id: m('D8') })
   await mwrite('takeOver: COD fee taken off with a note', 'orders.takeOverCheckoutDraft', { id: m('D9') })
-  await mwrite('takeOver: discount beside a code taken off', 'orders.takeOverCheckoutDraft', { id: m('D10').toUpperCase() })
+  await mwrite('takeOver: discount beside a code taken off', 'orders.takeOverCheckoutDraft', { id: m('D10').toUpperCase() }, 'fallback')
   // reserveDraft.
   await mwrite('reserveDraft: not a draft', 'orders.reserveDraft', { id: m('F1'), until: ahead })
   await mwrite('reserveDraft: unknown', 'orders.reserveDraft', { id: NOPE2, until: ahead })
@@ -6584,7 +6584,7 @@ if (want('money18')) {
   await mwrite('convertDraft: no lines', 'orders.convertDraft', { id: m('C1') })
   await mwrite('convertDraft: no shipping address', 'orders.convertDraft', { id: m('C2') })
   await mwrite('convertDraft: placing it (money20 ports it)', 'orders.convertDraft', { id: m('C3'), paymentMethod: 'manual' }, routed)
-  await mwrite('convertDraft: a checkout draft (hands back)', 'orders.convertDraft', { id: m('C4') }, 'fallback')
+  await mwrite('convertDraft: a checkout draft (money22 ports it)', 'orders.convertDraft', { id: m('C4') })
   await both(async (sql) => {
     await sql`update location set fulfils_online_orders = ${savedLoc?.fulfils_online_orders ?? false}, active = ${savedLoc?.active ?? true} where id = ${LOC}`
   })
