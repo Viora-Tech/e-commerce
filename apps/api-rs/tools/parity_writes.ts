@@ -9267,13 +9267,14 @@ if (want('people2')) {
   await write('me', 'me', undefined)
   await write('account.profile', 'account.profile', undefined)
   await write('account.stores', 'account.stores', undefined)
-  // The sweep has no Google sign-in config: Rust hands these back (TS answers from its defaults).
-  await write('account.security', 'account.security', undefined, 'fallback')
+  // Rust needs the auth config (ADMIN_URL) for these; without it they hand back.
+  const authCfg = process.env.ADMIN_URL && process.env.PLATFORM_EMAIL_NAME ? 'port' : 'fallback'
+  await write('account.security', 'account.security', undefined, authCfg)
   await write('account.sessions', 'account.sessions', undefined)
   await write('account.updateProfile: name', 'account.updateProfile', { name: '  Parity Owner  ', phone: '' })
   await write('account.revokeSession: unknown token', 'account.revokeSession', { id: 'not-a-session' })
   await write('invitations.preview: unknown', 'invitations.preview', { id: 'inv_pw_nope' })
-  await write('mobileAuth.refresh: unknown token', 'mobileAuth.refresh', { refreshToken: 'kmm_rt_nope' }, 'fallback')
+  await write('mobileAuth.refresh: unknown token', 'mobileAuth.refresh', { refreshToken: 'kmm_rt_nope' }, process.env.ADMIN_URL && process.env.PLATFORM_EMAIL_NAME ? 'port' : 'fallback')
   await write('mobileAuth.stores: cookie session', 'mobileAuth.stores', undefined)
 }
 if (want('inbox1')) {
@@ -9373,9 +9374,9 @@ if (want('people3')) {
   await write('account.updateNotifications: hour 24 (zod)', 'account.updateNotifications', { ...prefs, dailySummary: { ...sw, hour: 24 } }, 'fallback')
   await write('account.sendPushTest', 'account.sendPushTest', undefined)
   await write('account.removeAvatar', 'account.removeAvatar', undefined)
-  await write('mobileAuth.requestCode', 'mobileAuth.requestCode', { email: ' PW-Mobile@Example.com ' }, 'fallback')
+  await write('mobileAuth.requestCode', 'mobileAuth.requestCode', { email: ' PW-Mobile@Example.com ' }, process.env.ADMIN_URL && process.env.PLATFORM_EMAIL_NAME ? 'port' : 'fallback')
   await write('mobileAuth.requestCode: bad email (zod)', 'mobileAuth.requestCode', { email: 'nope' }, 'fallback')
-  await write('mobileAuth.verifyCode: wrong code', 'mobileAuth.verifyCode', { email: 'pw-mobile@example.com', otp: '000000' }, 'fallback')
+  await write('mobileAuth.verifyCode: wrong code', 'mobileAuth.verifyCode', { email: 'pw-mobile@example.com', otp: '000000' }, process.env.ADMIN_URL && process.env.PLATFORM_EMAIL_NAME ? 'port' : 'fallback')
   await write('mobileAuth.verifyCode: 5 digits (zod)', 'mobileAuth.verifyCode', { email: 'pw-mobile@example.com', otp: '12345' }, 'fallback')
 }
 // PW_ONLY=avatar1 (last round, unswept): account.setAvatar on the fake S3 (the platform bucket,
