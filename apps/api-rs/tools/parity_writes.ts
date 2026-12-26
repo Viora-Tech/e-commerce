@@ -11088,7 +11088,7 @@ if (only.includes('billing3') && process.env.PLATFORM_SALES_STORE_ID === B3_SALE
   // The sales store: a copy of the test store (new id and slug), one location that ships online
   // orders, the plan / app / credit / fee products, and Razorpay switched off for now.
   await both(async (sql) => {
-    await sql`insert into store select (jsonb_populate_record(null::store, to_jsonb(s) || jsonb_build_object('id', ${B3_SALES}::text, 'slug', 'pw-b3-sales', 'name', 'PW Sales'))).* from store s where s.id = ${storeId} on conflict do nothing`
+    await sql`insert into store select (jsonb_populate_record(null::store, to_jsonb(s) || jsonb_build_object('id', ${B3_SALES}::text, 'slug', 'pw-b3-sales', 'name', 'PW Sales', 'organization_id', null))).* from store s where s.id = ${storeId} on conflict do nothing`
     await sql`update store set payments = ${sql.json({ enabled: ['cod'], providers: {} } as never)} where id = ${B3_SALES}`
     await sql`insert into location (id, store_id, name, fulfils_online_orders, created_at) values (${fid('b3Loc')}, ${B3_SALES}, 'PW sales desk', true, ${past})`
     const skus: [string, string, number][] = [
