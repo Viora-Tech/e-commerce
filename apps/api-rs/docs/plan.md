@@ -1134,6 +1134,26 @@ Harness section: `money15`. Handoff note: docs/handoff/changes/2026-12-26-api-rs
 - New zparse hook `https_prefix` (ReplaceFromUrlSchema refine).
 - docs/remaining.md lists every admin procedure still answered only by TS.
 
+## Content writes, round 11: documents, store data page, short-link trend, template reads (unswept)
+
+`kit_writes_content11.rs` and two template reads in `kit_writes_content6.rs`; sweep section
+`content11` in `tools/parity_writes.ts`.
+
+- `documents.save` / `documents.reset`: blank or the default's exact text resets; activity row each.
+- `storeData.overview`: the 10 newest exports; `canDelete` checks `PLATFORM_SALES_STORE_ID`.
+- `storeData.requestExport`: `heavy('storeData')`, one pending export at a time, the platform audit
+  row, the `export` job on `{store}-export` after commit. No BullMQ connection hands back (TS then
+  builds the zip inside the request).
+- `shortLinks.trend`: 30 IST days of clicks, orders and sales; in NOT_A_CHANGE (no activity row).
+- `themes.templates.get` (`loadTemplate` with the draft) and `themes.templates.sources`
+  (`loadSourceCatalog`); a metaobject display field that is a non-integer number hands back.
+
+Left on TS in these areas (also listed under "TS reads logged as a change" where that is why):
+`redirects.brokenLinks`, `seo.agentReadiness`, `marketing.emailTemplates.starters`,
+`documents.templates`, `media.videoLink` (all logged as changes by TS); `themes.checkNeeds` and
+`themes.download` (Liquid schemas / theme import, held with the Liquid work); `storeData.deleteStore`
+(owner-only close-the-store across storage providers) and `storeData.downloadExport` (a File answer).
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up
@@ -1172,6 +1192,9 @@ Rust cannot copy that and stay a read, so each one stays on TS until its issue i
   (`kit_batch4.rs`); route them in `kit_routes.rs` once the fix reaches rust-move.
 - `media.folders`, `media.posterFor`, `notifications.emailSuppressions`: reads not in TS's read
   list, so each view writes an activity row. Ported in `kit_writes_content10.rs` (not routed).
+- `redirects.brokenLinks`, `seo.agentReadiness`, `marketing.emailTemplates.starters`,
+  `documents.templates`, `media.videoLink`: not in TS's read list, so each call writes an activity
+  row. Not ported yet (content round 11 left them on TS).
 - `purchaseOrders.soldLines`: each view writes an activity row (#1932). Answered by Rust as a write
   for now (`kw::po_sold_lines` in `kit_routes_writes.rs`, with the activity row).
 

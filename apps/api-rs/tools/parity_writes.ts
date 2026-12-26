@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -4142,6 +4142,58 @@ if (want('content10') && aiFake) {
 
   await both(async (sql) => {
     await sql`update store set preferences = ${prefsBefore === null ? null : sql.json(prefsBefore as never)} where id = ${storeId}`
+  })
+  lastTs = await hashes(oTs)
+  lastRs = await hashes(oRs)
+}
+
+if (want('content11')) {
+  // Round 11: printed-document templates, the store's data page (overview, export request), the
+  // short-link trend and the theme editor's template reads (get, sources).
+  const k = (s: string) => fid(`c11_${s}`)
+  const [{ id: themeId }] = (await oTs`select id::text from theme where store_id = ${storeId} order by created_at limit 1`) as { id: string }[]
+  const today = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10)
+  await both(async (sql) => {
+    await sql`insert into short_link (id, store_id, slug, name, destination, created_at, updated_at) values (${k('L1')}, ${storeId}, 'c11-trend', 'Trend', '/collections/all', ${past}, ${past})`
+    await sql`insert into short_link_click_day (id, store_id, link_id, day, clicks) values (${k('C1')}, ${storeId}, ${k('L1')}, ${today}, 7)`
+    await sql`insert into store_export (id, store_id, status, key, size_bytes, table_count, row_count, requested_by_email, created_at, finished_at, expires_at) values
+      (${k('E1')}, ${storeId}, 'ready', 'stores/x/private/exports/c11.zip', 1234, 40, 900, 'owner@example.test', ${past}, ${past}, now() + interval '3 days'),
+      (${k('E2')}, ${storeId}, 'failed', null, null, null, null, null, ${past}, ${past}, null)`
+  })
+  lastTs = await hashes(oTs)
+  lastRs = await hashes(oRs)
+
+  // ---- documents ----
+  await write('documents.save: packing slip', 'documents.save', { kind: 'packing_slip', html: '<h1>{{store.name}}</h1>' })
+  await write('documents.save: again (update)', 'documents.save', { kind: 'packing_slip', html: '<h1>Slip</h1>' })
+  await write('documents.save: blank goes back to default', 'documents.save', { kind: 'packing_slip', html: '   ' })
+  await write('documents.save: bad kind', 'documents.save', { kind: 'label', html: 'x' })
+  await write('documents.save: invoice', 'documents.save', { kind: 'invoice', html: '<p>Invoice</p>' })
+  await write('documents.reset: invoice', 'documents.reset', { kind: 'invoice' })
+  await write('documents.reset: nothing saved', 'documents.reset', { kind: 'pick_list' })
+
+  // ---- storeData ----
+  await write('storeData.overview', 'storeData.overview', undefined)
+  await write('storeData.requestExport', 'storeData.requestExport', undefined)
+  await write('storeData.requestExport: one already waiting', 'storeData.requestExport', undefined)
+  await write('storeData.overview: with the new export', 'storeData.overview', undefined)
+
+  // ---- shortLinks.trend ----
+  await write('shortLinks.trend', 'shortLinks.trend', undefined)
+
+  // ---- theme template reads ----
+  await write('themes.templates.get: product', 'themes.templates.get', { themeId, template: 'product' })
+  await write('themes.templates.get: home', 'themes.templates.get', { themeId, template: 'home', suffix: '' })
+  await write('themes.templates.get: missing alternate', 'themes.templates.get', { themeId, template: 'product', suffix: 'c11-none' })
+  await write('themes.templates.get: unknown theme', 'themes.templates.get', { themeId: NOPE, template: 'page' })
+  await write('themes.templates.get: bad suffix', 'themes.templates.get', { themeId, template: 'page', suffix: 'Bad Suffix' })
+  await write('themes.templates.sources: product', 'themes.templates.sources', { template: 'product' })
+  await write('themes.templates.sources: collection', 'themes.templates.sources', { template: 'collection' })
+  await write('themes.templates.sources: home', 'themes.templates.sources', { template: 'home' })
+
+  await both(async (sql) => {
+    await sql`delete from store_export where store_id = ${storeId}`
+    await sql`delete from short_link where id = ${k('L1')}`
   })
   lastTs = await hashes(oTs)
   lastRs = await hashes(oRs)

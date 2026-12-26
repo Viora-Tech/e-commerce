@@ -291,6 +291,15 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("shortLinks.update", write("marketing.write")),
     ("shortLinks.delete", write("marketing.write")),
     // c10-routes
+    // content round 11 (kit_writes_content11.rs, template reads in kit_writes_content6.rs)
+    ("documents.save", write("settings.manage")),
+    ("documents.reset", write("settings.manage")),
+    ("storeData.overview", Spec { required: Some("settings.read"), any: &[], write: false }),
+    ("storeData.requestExport", write("settings.manage")),
+    ("shortLinks.trend", Spec { required: Some("marketing.read"), any: &[], write: false }),
+    ("themes.templates.get", Spec { required: Some("online_store.read"), any: &[], write: false }),
+    ("themes.templates.sources", Spec { required: Some("online_store.read"), any: &[], write: false }),
+    // c11-routes
     // orders area, round 1 (kit_writes_orders1)
     ("orders.tagMany", write("orders.write")),
     ("orders.archiveMany", write("orders.write")),
@@ -685,6 +694,14 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "shortLinks.update" => super::kit_writes_content10::short_links_update(ctx, i).await,
         "shortLinks.delete" => super::kit_writes_content10::short_links_delete(ctx, i).await,
         // c10-arms
+        "documents.save" => super::kit_writes_content11::documents_save(ctx, i).await,
+        "documents.reset" => super::kit_writes_content11::documents_reset(ctx, i).await,
+        "storeData.overview" => super::kit_writes_content11::store_data_overview(ctx, i).await,
+        "storeData.requestExport" => super::kit_writes_content11::store_data_request_export(ctx, i).await,
+        "shortLinks.trend" => super::kit_writes_content11::short_links_trend(ctx, i).await,
+        "themes.templates.get" => super::kit_writes_content6::templates_get(ctx, i).await,
+        "themes.templates.sources" => super::kit_writes_content6::templates_sources(ctx, i).await,
+        // c11-arms
         "orders.tagMany" => super::kit_writes_orders1::orders_tag_many(ctx, i).await,
         "orders.archiveMany" => super::kit_writes_orders1::orders_archive_many(ctx, i).await,
         "returns.reject" => super::kit_writes_orders1::returns_reject(ctx, i).await,

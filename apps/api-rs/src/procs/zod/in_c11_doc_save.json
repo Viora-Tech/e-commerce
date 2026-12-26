@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["kind",{"t":"enum","vals":["packing_slip","pick_list","invoice"]}],["html",{"t":"str","ops":[{"max":100000}]}]]}

@@ -422,6 +422,10 @@ pub async fn templates_save_draft(ctx: &Ctx<'_>, i: In) -> R<V> {
 struct Loaded {
     data: Value,
     saved: Option<Value>,
+    /// The row's suffix ('' with no row).
+    suffix: String,
+    /// A row was found.
+    stored: bool,
 }
 
 /// `loadTemplate(..., { withDraft: true })`, the parts `createTemplateAlternate` answers with.
@@ -432,7 +436,7 @@ async fn load_template(ctx: &Ctx<'_>, theme: &Uuid, key: &str, suffix: &str) -> 
         None => find_row(ctx, theme, key, "").await?,
     };
     let Some(row) = row else {
-        return Ok(Loaded { data: code_default(ctx, theme, key).await?, saved: None });
+        return Ok(Loaded { data: code_default(ctx, theme, key).await?, saved: None, suffix: String::new(), stored: false });
     };
     let default = default_of(key)?;
     let saved = match parse_template(&row.sections) {
@@ -451,10 +455,10 @@ async fn load_template(ctx: &Ctx<'_>, theme: &Uuid, key: &str, suffix: &str) -> 
         Some(r) if only_main(&r) && !plain_saved && !only_main(&saved) => None,
         other => other,
     };
-    let _ = row.suffix;
+    let suffix = row.suffix.clone();
     Ok(match stored.filter(|s| !same_template(s, &saved)) {
-        Some(d) => Loaded { data: d, saved: Some(saved) },
-        None => Loaded { data: saved, saved: None },
+        Some(d) => Loaded { data: d, saved: Some(saved), suffix, stored: true },
+        None => Loaded { data: saved, saved: None, suffix, stored: true },
     })
 }
 
@@ -737,4 +741,133 @@ pub async fn automations_mode(ctx: &Ctx<'_>, i: In) -> R<V> {
     // Not a read path in the action catalogue, so TS's activity middleware notes it.
     record_change(ctx, "marketing.automations.mode", &i, &out).await;
     Ok(out)
+}
+
+// ---- Content round 11: template reads ------------------------------------------------------------
+
+/// `themes.templates.get` (`loadTemplate(..., { withDraft: true })`): the template the editor opens.
+/// A read: no activity row.
+pub async fn templates_get(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let p = parse_in(zprog!("in_c11_tpl_ref"), &i)?;
+    let theme = uuid_at(&p, "themeId")?;
+    let key = s_at(&p, "template").unwrap_or_default().to_string();
+    let suffix = s_at(&p, "suffix").unwrap_or_default().to_string();
+    let t = load_template(ctx, &theme, &key, &suffix).await?;
+    let mut out = V::obj().set("template", key.as_str()).set("suffix", t.suffix.as_str()).set("data", V::from(t.data)).set("draft", t.saved.is_some());
+    if let Some(s) = t.saved {
+        out = out.set("saved", V::from(s));
+    }
+    Ok(out.set("stored", t.stored).build())
+}
+
+/// Connectable at all: a single value some setting kind can show (catalog.ts `usable`).
+fn usable(ty: &str, list: bool) -> bool {
+    !list && SETTING_KINDS.iter().any(|k| compatible(k, ty))
+}
+
+/// `entryDisplayName`: the display field when it is text or a whole number, else the handle.
+fn entry_display_name(key: Option<&str>, fields: &Value, handle: &str) -> Result<String, super::Out> {
+    let v = key.and_then(|k| fields.get(k));
+    match v {
+        Some(Value::String(s)) if !super::ai_client::js_trim(s).is_empty() => Ok(super::ai_client::js_trim(s).to_string()),
+        Some(Value::Number(n)) => match n.as_i64() {
+            Some(x) if x.unsigned_abs() < 1 << 53 => Ok(x.to_string()),
+            _ => Err(back("display field is a number JS would format")),
+        },
+        _ => Ok(handle.to_string()),
+    }
+}
+
+/// `themes.templates.sources` (`loadSourceCatalog` + `buildSourceCatalog`): every source the template
+/// can connect to, in picker order. A read: no activity row.
+pub async fn templates_sources(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let p = parse_in(zprog!("in_c11_tpl_sources"), &i)?;
+    let template = s_at(&p, "template").unwrap_or_default().to_string();
+    let field_defs = query_c(
+        ctx,
+        // rust-api-ok: storefront metafield definitions (a handful per store)
+        r#"select "owner_type", "namespace", "key", "name", "type", "list" from "metafield_definition" where "metafield_definition"."storefront_access" = true order by "metafield_definition"."position" asc, "metafield_definition"."name" asc"#,
+        &[],
+    )
+    .await?;
+    let object_defs = query_c(
+        ctx,
+        // rust-api-ok: storefront metaobject definitions (a handful per store)
+        r#"select "id", "type", "name", "fields", "display_name_key" from "metaobject_definition" where "metaobject_definition"."storefront_access" = true order by "metaobject_definition"."name" asc"#,
+        &[],
+    )
+    .await?;
+    let ids: Vec<Uuid> = object_defs.iter().map(|r| r.get(0)).collect();
+    let entries = if ids.is_empty() {
+        Vec::new()
+    } else {
+        query_c(
+            ctx,
+            // rust-api-ok: active entries of the storefront definitions (picker list)
+            r#"select "definition_id", "handle", "fields" from "metaobject" where ("metaobject"."definition_id" = any($1) and "metaobject"."status" = 'active') order by "metaobject"."created_at" asc"#,
+            &[&ids],
+        )
+        .await?
+    };
+    let mut out: Vec<V> = Vec::new();
+    let opt = |path: String, ty: &str, group: &str| V::obj().set("path", V::S(path)).set("type", ty).set("group", group);
+    let metafields = |prefix: &str, out: &mut Vec<V>| {
+        for r in field_defs.iter().filter(|r| r.get::<_, String>(0) == prefix) {
+            let (ns, key, name, ty, list): (String, String, String, String, bool) = (r.get(1), r.get(2), r.get(3), r.get(4), r.get(5));
+            if usable(&ty, list) {
+                out.push(opt(format!("{prefix}.metafields.{ns}.{key}"), &ty, &format!("{prefix}_metafields")).set("label", V::S(name)).build());
+            }
+        }
+    };
+    if template == "product" {
+        for (f, t) in PRODUCT_FIELDS {
+            out.push(opt(format!("product.{f}"), t, "product").build());
+        }
+        metafields("product", &mut out);
+    }
+    if template == "collection" {
+        for (f, t) in COLLECTION_FIELDS {
+            out.push(opt(format!("collection.{f}"), t, "collection").build());
+        }
+        metafields("collection", &mut out);
+    }
+    for (f, t) in SHOP_FIELDS {
+        out.push(opt(format!("shop.{f}"), t, "shop").build());
+    }
+    for d in &object_defs {
+        let (id, ty, name): (Uuid, String, String) = (d.get(0), d.get(1), d.get(2));
+        let defs: Value = d.get::<_, Option<Value>>(3).unwrap_or(Value::Null);
+        let display_key: Option<String> = d.get(4);
+        let Value::Array(defs) = defs else { return Err(back("metaobject fields not a list")) };
+        let mut fields: Vec<(String, String, String)> = Vec::new();
+        for f in &defs {
+            let (Some(k), Some(n), Some(t)) = (f.get("key").and_then(Value::as_str), f.get("name").and_then(Value::as_str), f.get("type").and_then(Value::as_str)) else {
+                return Err(back("metaobject field without key, name or type"));
+            };
+            let list = match f.get("list") {
+                None | Some(Value::Null) | Some(Value::Bool(false)) => false,
+                Some(Value::Bool(true)) => true,
+                Some(_) => return Err(back("metaobject field list not a boolean")),
+            };
+            if usable(t, list) {
+                fields.push((k.to_string(), n.to_string(), t.to_string()));
+            }
+        }
+        let mine = entries.iter().filter(|e| e.get::<_, Uuid>(0) == id).take(100);
+        for e in mine {
+            let handle: String = e.get(1);
+            let values: Value = e.get::<_, Option<Value>>(2).unwrap_or(Value::Null);
+            let shown = entry_display_name(display_key.as_deref(), &values, &handle)?;
+            for (k, n, t) in &fields {
+                out.push(
+                    opt(format!("metaobjects.{ty}.{handle}.{k}"), t, "metaobject")
+                        .set("label", V::S(n.clone()))
+                        .set("entry", V::S(shown.clone()))
+                        .set("definition", V::S(name.clone()))
+                        .build(),
+                );
+            }
+        }
+    }
+    Ok(V::A(out))
 }
