@@ -6943,7 +6943,8 @@ async function outside(name: string, path: string, input: unknown, expect: 'port
   const b = JSON.stringify(sent.rs)
   if (a !== b) {
     r.ok = false
-    r.note = `requests differ: ts ${a.slice(0, 300)} | rs ${b.slice(0, 300)} ${r.note}`
+    { let at = 0; while (at < a.length && a[at] === b[at]) at++
+      r.note = `requests differ at ${at}: ts …${a.slice(Math.max(0, at - 80), at + 160)} | rs …${b.slice(Math.max(0, at - 80), at + 160)} ${r.note}` }
   } else if (sent.ts.length) r.name += ` (${sent.ts.length} request${sent.ts.length > 1 ? 's' : ''} same)`
 }
 if (want('outside1') && fakes) {
@@ -7748,7 +7749,8 @@ if (want('outside-pay')) {
     const [a, b] = [JSON.stringify(sent.ts), JSON.stringify(sent.rs)]
     if (a !== b) {
       r.ok = false
-      r.note = `requests differ: ts ${a.slice(0, 300)} | rs ${b.slice(0, 300)} ${r.note}`
+      { let at = 0; while (at < a.length && a[at] === b[at]) at++
+      r.note = `requests differ at ${at}: ts …${a.slice(Math.max(0, at - 80), at + 160)} | rs …${b.slice(Math.max(0, at - 80), at + 160)} ${r.note}` }
     } else if (sent.ts.length) r.name += ` (${sent.ts.length} request${sent.ts.length > 1 ? 's' : ''} same)`
   }
   const resetBudget = async () => {
@@ -8052,7 +8054,8 @@ if ((want('outside-send') || want('outside-send-ses')) && fakes) {
     const b = JSON.stringify(sent.rs.map((x) => JSON.stringify(x)).sort())
     if (a !== b) {
       r.ok = false
-      r.note = `requests differ: ts ${a.slice(0, 300)} | rs ${b.slice(0, 300)} ${r.note}`
+      { let at = 0; while (at < a.length && a[at] === b[at]) at++
+      r.note = `requests differ at ${at}: ts …${a.slice(Math.max(0, at - 80), at + 160)} | rs …${b.slice(Math.max(0, at - 80), at + 160)} ${r.note}` }
     } else if (sent.ts.length) r.name += ` (${sent.ts.length} requests same)`
   }
   const { encryptSecret } = await import('../../../packages/core/src/index')
