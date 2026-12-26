@@ -1643,3 +1643,48 @@ The admin route forwards `/api/auth/*` to api-rs when `API_RS_AUTH=1`.
 Still TS: dev-mode email (the code printed for the login page), attestation formats other than `none`. Details, order and
 env: [`auth-port.md`](auth-port.md); parity: `tools/auth_parity.ts`. State: written and
 built and swept with `tools/auth_parity.ts` (97 same, 0 different, 6 handed back).
+
+## Email wave: Notifications previews, resend invitation (swept 40/40, 26 Dec)
+
+Finding first: the store emails are **React Email** (TSX in `packages/notifications`, rendered by
+`@react-email/render`), not MJML. MJML (mjml 5.4.1 + sanitize-html) is only the visual campaign
+builder's designs (`compileEmailDesign`). The owner-approved `mrml` crate was **not added**: mrml
+ports MJML 4, so its output cannot match mjml 5.4.1 + sanitize-html byte for byte, and no ported
+call needs it yet.
+
+- `src/procs/email_preview.rs`: `notifications.preview` and `notifications.previewBranding`.
+  The sample-order emails come from `src/procs/emails/preview_shell.json` and
+  `preview_templates.json`, written by `tools/render_preview_emails.ts` from the TS `renderEmail`
+  with placeholders (store name, accent colour, shop address, WhatsApp number, the sample's
+  dates); header, help box, footer and social icons are filled per store look. The script proves
+  the fill-in gives the same bytes as a real render for five store looks × five store names
+  before it writes (57 of 60 messages; the three team reports have their own layout and hand
+  back). Re-run it whenever a template, sample or the email shell changes in TS.
+  Hands back: team reports, a saved design (Edit design), a live imported (Liquid) theme, a logo
+  only in the checkout branding, odd theme or branding values. previewBranding counts the
+  design-preview budget (`ratelimit:notifications-design-preview:<store>`, 120/min) after every
+  hand-back check.
+- `src/procs/email_invites.rs`: `staff.resendInvitation` (Better Auth `createInvitation` with
+  `resend`: open invitation → new expiry; expired → new invitation, role moved, old one
+  cancelled). The `staff_invite` email (`ba::mail`) goes as the last step after every write.
+  Hands back without a platform sender, without a recorded role, for app sessions.
+- Routes: `kit_routes_email.rs`. Zod programs `zod/in_email_preview.json`,
+  `zod/in_email_preview_branding.json` (hand-made from `in_notifications_set_message` and
+  `in_notif_branding`).
+
+Still TS, and why:
+- `notifications.previewDesign`: always a design (DesignedEmail from blocks: `design/*`).
+- `notifications.sendTest`, `marketing.campaigns.testSend`, `orders.sendRecovery`,
+  `giftCards.resend`, `customers.sendEmail`: TS sends during the request through the store's
+  channels (its own SES app or the platform) and answers with the send result; there is no
+  outbox event a worker could send instead, and the store-channel senders are not in Rust.
+- `orders.previewMessage`, `orders.previewRecovery`: real order/cart data (`buildTemplateData`,
+  700+ lines with lines, money labels, parcels, payment instructions, store credit) in
+  data-driven templates; a placeholder fill cannot cover them, a full port of the React
+  templates and composers is a separate job.
+- GST invoice / purchase order / contract emails: React templates (`document_copy`,
+  `purchase_order`) sent by TS, not MJML.
+
+Sweep `PW_ONLY=email1`: 40/40 match, answers 32/32, DB diff 40/40 (the resend cases are answered
+by Rust when api-rs gets `AUTH_MAIL_FAKE`, `PLATFORM_EMAIL_NAME`, `ADMIN_URL` and
+`AUTH_TRUSTED_ORIGINS`, as `auth_parity.ts` does; otherwise they hand back).

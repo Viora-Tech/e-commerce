@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; unswept), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=email1 (Settings → Notifications previews + staff.resendInvitation, swept 40/40; resend answers only with AUTH_MAIL_FAKE + PLATFORM_EMAIL_NAME + ADMIN_URL + AUTH_TRUSTED_ORIGINS), askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; swept 48/48), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -7521,6 +7521,68 @@ if (want('store5')) {
   await write('platform.overview (GitHub + queues: TS)', 'platform.overview', undefined, 'fallback')
   platformCtx = false
   tsRateLimit = null
+}
+// ---- email1: Settings ΓåÆ Notifications previews and staff.resendInvitation (email_preview.rs,
+// email_invites.rs, swept 40/40). The previews are React Email filled from the templates
+// tools/render_preview_emails.ts wrote; html/subject/text are compared byte for byte. The resend
+// cases hand back unless the harness gives api-rs a platform sender (AUTH_MAIL_FAKE +
+// PLATFORM_EMAIL_NAME) and auth config (ADMIN_URL + AUTH_TRUSTED_ORIGINS), as auth_parity.ts
+// does: without them Rust never sends. Swept: 40/40 with them (32/32 answers), 40/40 fallback.
+if (want('email1')) {
+  const k1 = (k: string) => fid(`em1${k}`)
+  const hr = (h: number) => new Date(runStart + h * 3_600_000)
+  const mail = process.env.AUTH_MAIL_FAKE ? 'port' : 'fallback'
+  // Sample-order previews in the store's own look.
+  for (const id of ['order_placed', 'payment_received', 'order_shipped', 'delivered', 'draft_invoice', 'balance_request', 'checkout_recovery', 'customer_message',
+    'login_code', 'gift_card_issued', 'welcome_coupon', 'review_request', 'review_reward', 'points_expiring', 'cod_confirm', 'chat_transcript', 'return_approved',
+    'purchase_order', 'staff_new_order', 'contact_message', 'unpaid_cancel_notice']) {
+    await write(`notifications.preview: ${id}`, 'notifications.preview', { id })
+  }
+  await write('notifications.preview: team report (own layout)', 'notifications.preview', { id: 'staff_daily_summary' }, 'fallback')
+  await write('notifications.preview: unknown id (zod)', 'notifications.preview', { id: 'nope' }, 'fallback')
+  // Saved Email branding: logo off, own colour.
+  await both((sql) => sql`insert into email_template_design (id, store_id, template, design) values (${k1('B')}, ${storeId}, '_branding', ${sql.json({ logoUrl: null, colour: '#0f766e' } as never)})`)
+  await fresh()
+  await write('notifications.preview: saved branding', 'notifications.preview', { id: 'order_placed' })
+  await both((sql) => sql`update email_template_design set design = ${sql.json({ colour: 'teal' } as never)} where id = ${k1('B')}`)
+  await fresh()
+  await write('notifications.preview: broken saved branding (ignored)', 'notifications.preview', { id: 'order_shipped' })
+  await both((sql) => sql`delete from email_template_design where id = ${k1('B')}`)
+  await fresh()
+  // A saved design (Edit design) is drawn in TS.
+  await both((sql) => sql`insert into email_template_design (id, store_id, template, design) values (${k1('D')}, ${storeId}, 'order_placed', ${sql.json({ version: 1, blocks: [] } as never)})`)
+  await fresh()
+  await write('notifications.preview: saved design', 'notifications.preview', { id: 'order_placed' }, 'fallback')
+  await write('notifications.previewBranding: saved design', 'notifications.previewBranding', { id: 'order_placed', branding: {} }, 'fallback')
+  await both((sql) => sql`delete from email_template_design where id = ${k1('D')}`)
+  await fresh()
+  // Branding not saved yet.
+  await write('previewBranding: nothing set', 'notifications.previewBranding', { id: 'order_placed', branding: {} })
+  await write('previewBranding: logo, width, colours', 'notifications.previewBranding', { id: 'delivered', branding: { logoUrl: 'https://cdn.example.test/logo.png?v=1&x=2', logoWidth: 200, colour: '#0f766e', onColour: '#ffffff' } })
+  await write('previewBranding: no logo, light colour', 'notifications.previewBranding', { id: 'checkout_recovery', branding: { logoUrl: null, colour: '#f5f5f5' } })
+  await write('previewBranding: internal message', 'notifications.previewBranding', { id: 'staff_new_order', branding: { colour: '#123456' } })
+  await write('previewBranding: bad colour (zod)', 'notifications.previewBranding', { id: 'order_placed', branding: { colour: 'teal' } }, 'fallback')
+  await write('previewBranding: width out of range (zod)', 'notifications.previewBranding', { id: 'order_placed', branding: { logoWidth: 20 } }, 'fallback')
+  // staff.resendInvitation.
+  await both(async (sql) => {
+    await sql`insert into role (id, store_id, name, slug) values (${k1('R')}, ${storeId}, 'Em1 packer', 'em1-packer')`
+    await sql`insert into role_permission (id, store_id, role_id, permission) values (${k1('RP')}, ${storeId}, ${k1('R')}, 'orders.read')`
+    await sql`insert into invitation (id, organization_id, email, role, status, expires_at, inviter_id, created_at) values
+      (${'inv_em1_open'}, ${st?.organization_id}, 'em1-open@parity.test', 'member', 'pending', ${hr(20)}, ${own?.user_id}, ${hr(-28)}),
+      (${'inv_em1_old'}, ${st?.organization_id}, 'em1-old@parity.test', 'member', 'pending', ${hr(-2)}, ${own?.user_id}, ${hr(-50)}),
+      (${'inv_em1_norole'}, ${st?.organization_id}, 'em1-norole@parity.test', 'member', 'pending', ${hr(20)}, ${own?.user_id}, ${hr(-28)}),
+      (${'inv_em1_done'}, ${st?.organization_id}, 'em1-done@parity.test', 'member', 'accepted', ${hr(20)}, ${own?.user_id}, ${hr(-28)})`
+    await sql`insert into store_invitation (id, store_id, invitation_id, email, role_id, invited_by) values
+      (${k1('SI1')}, ${storeId}, 'inv_em1_open', 'em1-open@parity.test', ${k1('R')}, ${own?.user_id}),
+      (${k1('SI2')}, ${storeId}, 'inv_em1_old', 'em1-old@parity.test', ${k1('R')}, ${own?.user_id})`
+  })
+  await fresh()
+  await write('staff.resendInvitation: unknown', 'staff.resendInvitation', { id: 'inv_em1_none' })
+  await write('staff.resendInvitation: accepted already', 'staff.resendInvitation', { id: 'inv_em1_done' })
+  await write('staff.resendInvitation: blank id (zod)', 'staff.resendInvitation', { id: '' }, 'fallback')
+  await write('staff.resendInvitation: no recorded role', 'staff.resendInvitation', { id: 'inv_em1_norole' }, 'fallback')
+  await write('staff.resendInvitation: open', 'staff.resendInvitation', { id: 'inv_em1_open' }, mail)
+  await write('staff.resendInvitation: expired (new invitation)', 'staff.resendInvitation', { id: 'inv_em1_old' }, mail)
 }
 // ---- people and inbox (sign-in helper's bulk wave, unswept) ----
 // people1: account pins + push devices, Approvals, MCP & API, Staff (store calls, procs/people_writes.rs).
