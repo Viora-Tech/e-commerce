@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; unswept), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -279,6 +279,8 @@ async function bullDiff(): Promise<string | null> {
 let tsRateLimit: unknown = null
 // outside-pay: a webhook secret Connect Razorpay makes is random on each side (24 base64url characters).
 let maskHookSecret = false
+// store5: the platform console's owner connection (`platformDb`), passed only while store5 calls `platform.*`.
+let platformCtx = false
 async function tsCall(path: string, input: unknown, onRs = false) {
   const proc = procedureAt(appRouter, path)
   if (!proc) throw new Error(`no procedure ${path}`)
@@ -292,6 +294,7 @@ async function tsCall(path: string, input: unknown, onRs = false) {
         notifications: { add: async () => undefined },
         stepUpEnforce: stepUp,
         ...(tsRateLimit ? { rateLimit: tsRateLimit } : {}),
+        ...(platformCtx ? { platformDb: onRs ? rsDb : tsDb } : {}),
         ...(onRs ? queuesRs : queuesTs),
       },
       path: path.split('.'),
@@ -7390,6 +7393,134 @@ if (want('store2')) {
 if (want('store3')) {
   await write('store.migrateStorage: unknown provider', 'store.migrateStorage', { targetProviderId: 'pigeon' })
   await write('store.migrateStorage: local', 'store.migrateStorage', { targetProviderId: 'local' })
+}
+// ---- store4..store5: wave "store settings and platform", round 2 (kit_writes_store2.rs, platform_rs.rs, unswept) ----
+// PW_ONLY=store4: Home card dismiss, a courier app's Overview / Pickup locations, weight
+// disputes, product re-charges, the NDR queue, pickup options, the courier on/off states, Verify
+// shipping and the courier "Test connection" buttons, all against the local courier fake (the
+// requests each side sent must match). store5: bug report (no GitHub token; a screenshot only
+// with content9's fake S3) and the platform console (`platform.*`: the TS side gets the owner
+// connection as `platformDb`, api-rs needs DATABASE_URL_OWNER set to its own database; the
+// caller is not on PLATFORM_ADMIN_EMAILS unless the runner sets it).
+if (want('store4')) {
+  const courierWrite = async (name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port') => {
+    courierFake.reset()
+    await write(name, path, input, expect)
+    const last = results[results.length - 1]
+    if (!last || last.kind !== 'port') return
+    const log = courierFake.requests()
+    const ts = JSON.stringify(sentBy(log, 'ts'))
+    const rs = JSON.stringify(sentBy(log, 'rs'))
+    if (ts !== rs) {
+      last.ok = false
+      last.note = `courier requests differ: ts ${ts.slice(0, 300)} | rs ${rs.slice(0, 300)} ${last.note}`
+    }
+  }
+  // TS's own budget lives in its in-process memory store when no `rateLimit` is passed; a fresh
+  // store per reset keeps TS and Rust as two independent servers (each counting its own tries).
+  const freshTsLimit = async () => {
+    const { createMemoryRateLimitStore } = await import('../../../packages/core/src/rate-limit/memory-store')
+    tsRateLimit = createMemoryRateLimitStore()
+  }
+  const resetTestBudget = async () => {
+    const { RedisClient } = await import('bun')
+    const rd = new RedisClient(process.env.REDIS_URL)
+    await rd.del(`ratelimit:shipping-test-connection:${storeId}`)
+    rd.close()
+    await freshTsLimit()
+  }
+  const tested = async (name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port') => {
+    await resetTestBudget()
+    await courierWrite(name, path, input, expect)
+  }
+  const [{ apps: appsBefore4, shipping: shippingBefore4 }] = (await oTs`select apps, shipping from store where id = ${storeId}`) as { apps: unknown; shipping: unknown }[]
+  const installed4 = ((appsBefore4 as { installed?: string[] } | null)?.installed ?? []).filter((a) => !['delhivery', 'shiprocket', 'dhl-express'].includes(a))
+  // Made-up keys only: the fake never checks them, and no real courier is ever called.
+  const dlv4 = { apiToken: 'test-token-not-real', clientName: 'PARITY', pickupLocationName: 'Parity WH', originPincode: '131028' }
+  const sr4 = { email: 'parity@example.test', password: 'not-a-real-password', pickupLocationName: 'Parity WH', originPincode: '131028' }
+  const [P4] = ((await oTs`select id from product where store_id = ${storeId} order by id limit 1`) as { id: string }[]).map((r) => r.id)
+  const [S4] = ((await oTs`select id from shipment where store_id = ${storeId} order by id limit 1`) as { id: string }[]).map((r) => r.id)
+  await both(async (sql) => {
+    await sql`update store set apps = ${sql.json({ ...((appsBefore4 as object | null) ?? {}), installed: [...installed4, 'delhivery', 'shiprocket'] } as never)},
+      shipping = ${sql.json({ enabled: ['delhivery', 'shiprocket', 'fake'], inactive: ['shiprocket'], providers: { delhivery: dlv4, shiprocket: sr4 } } as never)} where id = ${storeId}`
+  })
+  await fresh()
+  // Home.
+  const [card] = (await oTs`select key from home_card where store_id = ${storeId} order by key limit 1`) as { key: string }[]
+  await write('dashboard.dismissCard: unknown card', 'dashboard.dismissCard', { key: 'st4-none' })
+  if (card) {
+    await write('dashboard.dismissCard', 'dashboard.dismissCard', { key: card.key })
+    await write('dashboard.dismissCard: undo', 'dashboard.dismissCard', { key: card.key, dismissed: false })
+  }
+  await write('dashboard.dismissCard: blank (zod)', 'dashboard.dismissCard', { key: '' }, 'fallback')
+  // A courier app's pages and the charge pages (reads that TS logs as a change).
+  await write('shipments.courierOverview', 'shipments.courierOverview', { provider: 'delhivery' })
+  await write('shipments.courierOverview: no parcels', 'shipments.courierOverview', { provider: 'st4-none' })
+  await write('shipments.courierPickupPlaces', 'shipments.courierPickupPlaces', { provider: 'delhivery' })
+  await write('shipments.weightDisputes', 'shipments.weightDisputes', {})
+  await write('shipments.weightDisputes: search + provider', 'shipments.weightDisputes', { search: 'st4', provider: 'delhivery', page: 2, perPage: 5 })
+  await write('shipments.weightDisputes: bad date (zod)', 'shipments.weightDisputes', { billedFrom: 'yesterday' }, 'fallback')
+  await write('shipments.productRecharges', 'shipments.productRecharges', { productId: P4 })
+  await write('shipments.productRecharges: bad id (zod)', 'shipments.productRecharges', { productId: 'x' }, 'fallback')
+  await courierWrite('shipments.listNdrQueue', 'shipments.listNdrQueue', {})
+  await courierWrite('shipments.listNdrQueue: page 2', 'shipments.listNdrQueue', { page: 2, perPage: 5 })
+  if (S4) await courierWrite('shipments.listPickupOptions', 'shipments.listPickupOptions', { shipmentIds: [S4] })
+  await courierWrite('shipments.listPickupOptions: unknown', 'shipments.listPickupOptions', { shipmentIds: [NOPE] })
+  await write('shipments.listPickupOptions: none (zod)', 'shipments.listPickupOptions', { shipmentIds: [] }, 'fallback')
+  // Couriers in Settings.
+  await courierWrite('store.courierStates', 'store.courierStates', undefined)
+  await courierWrite('store.verifyShipping', 'store.verifyShipping', undefined)
+  await tested('store.testDelhiveryConnection: saved keys', 'store.testDelhiveryConnection', { fields: {} })
+  await tested('store.testDelhiveryConnection: masked token kept', 'store.testDelhiveryConnection', { fields: { apiToken: '••••real', clientName: 'PARITY' } })
+  await tested('store.testDelhiveryConnection: token refused', 'store.testDelhiveryConnection', { fields: { apiToken: 'FAKE-BAD-TOKEN' } })
+  await tested('store.testDelhiveryConnection: bad PIN', 'store.testDelhiveryConnection', { fields: { originPincode: '12' } })
+  await tested('store.testShiprocketConnection: saved keys', 'store.testShiprocketConnection', { fields: {} })
+  await tested('store.testShiprocketConnection: login refused', 'store.testShiprocketConnection', { fields: { email: 'sr-badlogin@example.test' } })
+  await tested('store.testShiprocketConnection: login down', 'store.testShiprocketConnection', { fields: { email: 'sr-logindown@example.test' } })
+  await tested('store.testDhlExpressConnection: not saved, nothing typed', 'store.testDhlExpressConnection', { fields: {} })
+  await tested('store.testDhlExpressConnection: key refused', 'store.testDhlExpressConnection', { fields: { apiKey: 'auth-key', apiSecret: 'not-real', accountNumber: '123456789', originPostalCode: '110001', originCity: 'Delhi', originCountryCode: 'IN' } })
+  await tested('store.testFedexConnection: nothing typed', 'store.testFedexConnection', { fields: {} })
+  await write('store.testShiprocketConnection: bad shape (zod)', 'store.testShiprocketConnection', { fields: { email: 5 } }, 'fallback')
+  // The budget: five tries in five minutes, then 429 on both sides.
+  await resetTestBudget()
+  for (let n = 1; n <= 6; n++) await courierWrite(`store.testDelhiveryConnection: try ${n}`, 'store.testDelhiveryConnection', { fields: {} })
+  await resetTestBudget()
+  await both(async (sql) => {
+    await sql`update store set apps = ${sql.json(appsBefore4 as never)}, shipping = ${sql.json(shippingBefore4 as never)} where id = ${storeId}`
+  })
+}
+if (want('store5')) {
+  const resetBugBudget = async () => {
+    const { RedisClient } = await import('bun')
+    const rd = new RedisClient(process.env.REDIS_URL)
+    await rd.del(`ratelimit:bug-report:${own?.user_id}`)
+    rd.close()
+    const { createMemoryRateLimitStore } = await import('../../../packages/core/src/rate-limit/memory-store')
+    tsRateLimit = createMemoryRateLimitStore()
+  }
+  const bug = { summary: '  St5 page is blank  ', details: 'Opened Orders, token=abc123secret was in the URL', path: '/orders?x=1', viewport: '1440x900', userAgent: 'parity', recentErrors: ['TypeError: x is undefined'] }
+  await resetBugBudget()
+  await write('bugReports.create', 'bugReports.create', bug)
+  await write('bugReports.create: no details', 'bugReports.create', { ...bug, details: undefined, recentErrors: [] })
+  await write('bugReports.create: blank summary', 'bugReports.create', { ...bug, summary: '   ' }, 'fallback')
+  await write('bugReports.create: bad screenshot', 'bugReports.create', { ...bug, screenshot: 'data:text/plain;base64,aGk=' })
+  await write('bugReports.create: twenty-one errors (zod)', 'bugReports.create', { ...bug, recentErrors: Array(21).fill('e') }, 'fallback')
+  await resetBugBudget()
+  await both((sql) => sql`delete from bug_report where store_id = ${storeId} and title like 'St5%'`)
+  // The platform console: this caller is staff only when the runner lists the owner's email in
+  // PLATFORM_ADMIN_EMAILS and signs in with a passkey; otherwise both sides answer NOT_FOUND.
+  platformCtx = true
+  await write('platform.whoami', 'platform.whoami', undefined)
+  await write('platform.stores.list', 'platform.stores.list', {})
+  await write('platform.stores.list: search + state', 'platform.stores.list', { search: 'wai_m%', state: 'active', page: 1 })
+  await write('platform.stores.get', 'platform.stores.get', { id: storeId })
+  await write('platform.stores.get: unknown', 'platform.stores.get', { id: NOPE })
+  await write('platform.users.list', 'platform.users.list', { search: 'parity' })
+  await write('platform.audit.list', 'platform.audit.list', { source: 'console', from: '2026-01-01' })
+  await write('platform.audit.list: store events', 'platform.audit.list', { source: 'store', storeId })
+  await write('platform.overview (GitHub + queues: TS)', 'platform.overview', undefined, 'fallback')
+  platformCtx = false
+  tsRateLimit = null
 }
 // ---- people and inbox (sign-in helper's bulk wave, unswept) ----
 // people1: account pins + push devices, Approvals, MCP & API, Staff (store calls, procs/people_writes.rs).

@@ -1246,6 +1246,33 @@ Still on TS: anything that calls a courier, gateway, Meta, GitHub or Umami; the 
 engines (`shipping.freeAbove`, `deliveryOptions.ruleSuggestions`); `checkoutSettings.phoneCode`;
 `platform.*`, `onboarding.*`, `devEmails.*` (no store scope); `apps.*` install/uninstall; billing
 calls on the platform sales store; `dashboard.dismissCard` (answers `undefined`).
+## Store settings and platform, round 2 (swept 48/48, 26 Dec)
+
+`kit_writes_store2.rs` + `kit_routes_store2.rs` and `platform_rs.rs` (hook in `main.rs`), harness
+`PW_ONLY=store4,store5`: 48/48 match, answers 40/40, DB diff 48/48. Handoff
+`docs/handoff/changes/2026-12-26-api-rs-wave-store2.md`.
+Ported: `dashboard.dismissCard` (answers `undefined`), `shipments.courierOverview`/
+`courierPickupPlaces`/`weightDisputes`/`productRecharges` (bodies were already in `kit_batch_b.rs`;
+now routed with the activity row TS writes), `shipments.listNdrQueue`, `shipments.listPickupOptions`,
+`store.courierStates`, `store.verifyShipping`, the courier "Test connection" calls for Delhivery,
+Shiprocket, Xpressbees, Ekart, Shadowfax, DHL Express, FedEx and ShipGlobal (5 tries per 5 minutes,
+same Redis key as TS), `bugReports.create` when no `GITHUB_ISSUES_TOKEN` is set (screenshot to the
+store's S3 storage; local disk hands back), and `platform.whoami`/`stores.list`/`stores.get`/
+`users.list`/`audit.list` (staff guard as TS: cookie session, `PLATFORM_ADMIN_EMAILS`, passkey
+sign-in, owner connection from `DATABASE_URL_OWNER`, else hand back; one `platform_access_log` row
+per read).
+Still on TS: `store.estimateDelivery`, `verifyStorage`, `testStorageConnection`,
+`testRapidshypConnection`/`testShipwayConnection` (they list pickup locations, not on the Rust
+courier trait), `deliveryOptions.overview`/`status`/`routeCatalogue`/`tryPin`/`ruleSuggestions`,
+`shipping.freeAbove`, `shipments.quote` (rate and delivery engines), `apps.*` install/uninstall/
+connect, `checkoutSettings.phoneCode`, `platformApps.*` (Meta WhatsApp, no local fake),
+`platform.overview` (GitHub + queue counts), `bugReports.create` with a GitHub token, billing
+buy/quote/autopay, `onboarding.*`. `shipments.wallets` was already ported (money round 15).
+Reads TS logs as a change, answered here as writes with the same row: `store.courierStates`,
+`shipments.courierOverview`, `courierPickupPlaces`, `weightDisputes`, `productRecharges` (#1914).
+TS bug: only `store.testDelhiveryConnection` of the courier tests is in `READ_PATHS`, so a role with
+the approval tick gets the other tests queued for approval; Rust copies that (`write: true`).
+
 ## Wave upsell (unswept, 26 Dec): Cart drawer and aftercare
 
 `src/procs/kit_writes_upsell1.rs` + `kit_writes_aftercare1.rs`; handoff

@@ -43,6 +43,9 @@ pub struct AppState {
     pub keys: crypto::Keyring,
     /// `REDIS_URL` (Dragonfly): visitor counts for the dashboard. None: those procedures fall back.
     pub redis: Option<redis::Redis>,
+    /// `DATABASE_URL_OWNER`: the platform console's connection (`platform.*`, procs/platform_rs).
+    /// None: those calls fall back to TS.
+    pub owner: Option<Pool>,
 }
 
 /// What a ported procedure sees: the store transaction, the guard's scope, the session and the
@@ -121,6 +124,10 @@ async fn run(st: &AppState, path: &str, headers: &HeaderMap, input: serde_json::
     // `signInPage.options` (a `base` procedure): public, no session or store.
     if path == "signInPage.options" {
         return procs::kit_writes_store::sign_in_page_options();
+    }
+    // `platform.*` (platformProcedure): Koomerce staff only, on the owner connection.
+    if procs::platform_rs::handles(path) {
+        return procs::platform_rs::call(st, path, headers, input).await;
     }
     let Some(spec) = procs::spec(path) else {
         return Out::Fallback("not ported".into());
@@ -365,6 +372,11 @@ async fn main() {
     let pool = Pool::builder(mgr).max_size(size).build().expect("pool");
     let state = Arc::new(AppState { pool, secret, keys: crypto::Keyring::from_env(),
         redis: std::env::var("REDIS_URL").ok().and_then(|u| redis::Redis::from_url(&u)),
+        owner: std::env::var("DATABASE_URL_OWNER").ok().filter(|u| !u.trim().is_empty()).and_then(|u| {
+            let cfg: tokio_postgres::Config = u.parse().ok()?;
+            let mgr = Manager::from_config(cfg, NoTls, ManagerConfig { recycling_method: RecyclingMethod::Fast });
+            Pool::builder(mgr).max_size(2).build().ok()
+        }),
     });
     let app = Router::new()
         .route("/healthz", get(healthz))

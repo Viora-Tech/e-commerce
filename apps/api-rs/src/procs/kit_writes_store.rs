@@ -169,7 +169,7 @@ pub async fn bug_reports_mark_seen(ctx: &Ctx<'_>, _i: In) -> R<V> {
 // ---- Delivery options --------------------------------------------------------------------------
 
 /// `loadDeliveryConfig(...).options`: the rows that still parse, in order.
-async fn delivery_options(ctx: &Ctx<'_>) -> R<Vec<Value>> {
+pub(super) async fn delivery_options(ctx: &Ctx<'_>) -> R<Vec<Value>> {
     // rust-api-ok: the store's delivery options (a few dozen at most), as loadDeliveryConfig reads them
     let rows = query_c(ctx, r#"select "id", "name", "config", "position" from "delivery_option" order by "delivery_option"."position" asc, "delivery_option"."id" asc"#, &[]).await?;
     let mut out = Vec::new();
@@ -183,7 +183,7 @@ async fn delivery_options(ctx: &Ctx<'_>) -> R<Vec<Value>> {
 }
 
 /// `loadDeliveryConfig(...).rules`: the product route rules that still parse, in order.
-async fn delivery_rules(ctx: &Ctx<'_>) -> R<Vec<Value>> {
+pub(super) async fn delivery_rules(ctx: &Ctx<'_>) -> R<Vec<Value>> {
     // rust-api-ok: the store's route rules (a few dozen at most), as loadDeliveryConfig reads them
     let rows = query_c(ctx, r#"select "id", "name", "config", "position" from "delivery_route_rule" order by "delivery_route_rule"."position" asc, "delivery_route_rule"."id" asc"#, &[]).await?;
     let mut out = Vec::new();

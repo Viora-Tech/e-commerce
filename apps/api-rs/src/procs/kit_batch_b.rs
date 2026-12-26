@@ -1994,9 +1994,8 @@ fn ist_month_start(now: DateTime<Utc>) -> DateTime<Utc> {
     ist.from_local_datetime(&first.and_hms_opt(0, 0, 0).expect("m")).single().expect("m").with_timezone(&Utc)
 }
 
-/// Not routed: TS's activity log records a call to it as a change (its name reads like one and it
-/// is not in `NOT_A_CHANGE`), and api-rs writes nothing. Ready once TS stops logging it.
-#[allow(dead_code)]
+/// Routed through kit_routes_store2, which writes the activity row TS writes for it (TS logs a
+/// call to it as a change: its name reads like one and it is not in `NOT_A_CHANGE`).
 /// `shipments.courierOverview` (`courierActivity`).
 pub async fn courier_overview(ctx: &Ctx<'_>, i: In) -> R<V> {
     i.object(false)?;
@@ -2024,9 +2023,8 @@ pub async fn courier_overview(ctx: &Ctx<'_>, i: In) -> R<V> {
         .build())
 }
 
-/// Not routed: TS's activity log records a call to it as a change (its name reads like one and it
-/// is not in `NOT_A_CHANGE`), and api-rs writes nothing. Ready once TS stops logging it.
-#[allow(dead_code)]
+/// Routed through kit_routes_store2, which writes the activity row TS writes for it (TS logs a
+/// call to it as a change: its name reads like one and it is not in `NOT_A_CHANGE`).
 /// `shipments.courierPickupPlaces` (`courierPickupPlaces`).
 pub async fn courier_pickup_places(ctx: &Ctx<'_>, i: In) -> R<V> {
     i.object(false)?;
@@ -2131,9 +2129,8 @@ fn with_recharge(row: V) -> (V, i64) {
     (V::O(f), extra.max(0))
 }
 
-/// Not routed: TS's activity log records a call to it as a change (its name reads like one and it
-/// is not in `NOT_A_CHANGE`), and api-rs writes nothing. Ready once TS stops logging it.
-#[allow(dead_code)]
+/// Routed through kit_routes_store2, which writes the activity row TS writes for it (TS logs a
+/// call to it as a change: its name reads like one and it is not in `NOT_A_CHANGE`).
 /// `shipments.weightDisputes` (`listWeightDisputes`).
 pub async fn weight_disputes(ctx: &Ctx<'_>, i: In) -> R<V> {
     i.object(false)?;
@@ -2188,9 +2185,8 @@ pub async fn weight_disputes(ctx: &Ctx<'_>, i: In) -> R<V> {
         .build())
 }
 
-/// Not routed: TS's activity log records a call to it as a change (its name reads like one and it
-/// is not in `NOT_A_CHANGE`), and api-rs writes nothing. Ready once TS stops logging it.
-#[allow(dead_code)]
+/// Routed through kit_routes_store2, which writes the activity row TS writes for it (TS logs a
+/// call to it as a change: its name reads like one and it is not in `NOT_A_CHANGE`).
 /// `shipments.productRecharges` (`productRecharges`): one product's re-charged parcels, 60 days.
 pub async fn product_recharges(ctx: &Ctx<'_>, i: In) -> R<V> {
     i.object(false)?;
