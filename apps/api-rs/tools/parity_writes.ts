@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -142,6 +142,15 @@ const gwFakes = { ...gwFakesMod, ts: gwFakesMod.startGatewayFakes(), rs: gwFakes
 for (const v of ['CASHFREE_BASE_URL', 'SNAPMINT_BASE_URL', 'VELOCITY_BASE_URL', 'DECENTRO_BASE_URL']) process.env[v] = gwFakes.ts.url
 // outside-pay: a made-up Connect Razorpay app (only the authorize URL is built from it).
 Object.assign(process.env, { RAZORPAY_OAUTH_CLIENT_ID: 'pw-oauth-client', RAZORPAY_OAUTH_CLIENT_SECRET: 'pw-oauth-secret' })
+// content12 (only when named): the Shopify importer's calls go to a local Shopify fake per side
+// (tools/shopify_fake.ts): api-rs through API_RS_SHOPIFY_FAKE (in the env it is spawned with), TS
+// through a fetch shim; a made-up platform Shopify app for appInstall / startAppInstall.
+const shopifyMod = (process.env.PW_ONLY ?? '').split(',').includes('content12') ? await import('./shopify_fake') : null
+const shopifyFake = shopifyMod ? { ts: shopifyMod.startShopifyFake(), rs: shopifyMod.startShopifyFake() } : null
+if (shopifyMod && shopifyFake) {
+  shopifyMod.installShopifyFetchShim(shopifyFake.ts.url)
+  Object.assign(process.env, { API_RS_SHOPIFY_FAKE: shopifyFake.rs.url, SHOPIFY_APP_CLIENT_ID: 'pw-shopify-app', SHOPIFY_APP_CLIENT_SECRET: 'pw-shopify-app-secret' })
+}
 let rsProc: ReturnType<typeof Bun.spawn> | null = null
 if (process.env.API_RS_BIN) {
   rsProc = Bun.spawn([process.env.API_RS_BIN], {
@@ -207,8 +216,8 @@ const queuesOn = (url: string) => ({
   // outside-meta: the sales channel sync queue (@commerce/core CHANNEL_SYNC_QUEUE).
   channelSync: new Queue('{channels}-sync', { connection: createConnection(url) }),
   // content9: the upload pipeline and video copy queues (@commerce/queue MEDIA_PROCESS_QUEUE / MEDIA_VIDEO_QUEUE).
-  // apps7: the app jobs queue (`{apps}-jobs`, lib/api.ts's appJobs), only when apps7 is named.
-  ...((process.env.PW_ONLY ?? '').split(',').includes('apps7') ? { appJobs: new Queue('{apps}-jobs', { connection: createConnection(url) }) } : {}),
+  // apps7, content12: the app jobs queue (`{apps}-jobs`, lib/api.ts's appJobs), only when one is named.
+  ...((process.env.PW_ONLY ?? '').split(',').some((x) => x === 'apps7' || x === 'content12') ? { appJobs: new Queue('{apps}-jobs', { connection: createConnection(url) }) } : {}),
   ...(fakeS3 ? { mediaProcess: new Queue('{media}-process', { connection: createConnection(url) }), mediaVideo: new Queue('{media}-video', { connection: createConnection(url) }) } : {}),
 })
 const queuesTs = queuesOn(BULL_TS)
@@ -329,6 +338,17 @@ const mask = (v: unknown): unknown => {
     if (v.startsWith('v2.')) {
       const plain = plainOf(v)
       if (plain !== null) return `<enc:${plain}>`
+    }
+    // content12: the Shopify app's authorize URL; its signed state is checked against SETTINGS_SECRET.
+    if (/^https:\/\/[a-z0-9-]+\.myshopify\.com\/admin\/oauth\/authorize\?/.test(v)) {
+      const u = new URL(v)
+      const [p, m] = (u.searchParams.get('state') ?? '').split('.')
+      const good = !!p && m === createHmac('sha256', `shopify-app-install:${process.env.SETTINGS_SECRET}`).update(p).digest('base64url')
+      const st = good ? (JSON.parse(Buffer.from(p as string, 'base64url').toString('utf8')) as { storeId?: string; shop?: string; n?: string; exp?: number }) : {}
+      const fresh = Math.abs((st.exp ?? 0) - Date.now() - 30 * 60_000) < 300_000
+      const shape = Object.keys(st).join() === 'storeId,shop,n,exp' && typeof st.n === 'string' && st.n.length === 16
+      u.searchParams.set('state', `<state ${good && fresh && shape && st.storeId === storeId ? 'valid' : 'invalid'} ${st.shop}>`)
+      return u.toString()
     }
     // Connect Razorpay's authorize URL: its signed state is checked against SETTINGS_SECRET.
     if (v.startsWith('https://auth.razorpay.com/authorize?')) {
@@ -6032,6 +6052,197 @@ if (want('apps8')) {
   await write('loyalty.emails', 'loyalty.emails', undefined)
   await write('search.synonyms.set', 'search.synonyms.set', { groups: [[' Mouse ', 'MICE', 'mouse'], ['pad'], ['Glass   Pad', 'glasspad', 'glass pad']] })
   await write('search.synonyms.set: clear', 'search.synonyms.set', { groups: [] })
+if (want('content12') && shopifyFake) {
+  // Shopify importer (unswept): the saved connection, Connect with a token and Test connection
+  // against the local Shopify fake (tools/shopify_fake.ts, requests compared side by side), the
+  // app's install link (state checked by `mask`), Disconnect, and the run bookkeeping with its
+  // `{apps}-jobs` job. The OAuth callback, CSV upload and import engine calls stay on TS.
+  const si = (s: string) => fid(`si_${s}`)
+  const t0 = new Date()
+  const { encryptSecret } = await import('../../../packages/core/src/index')
+  const enc = (t: string) => encryptSecret(t, process.env.SETTINGS_SECRET as string)
+  const appsBefore = ((await oTs`select apps from store where id = ${storeId}`)[0]?.apps ?? null) as unknown
+  const [{ n: connBefore }] = (await oTs`select count(*)::int as n from shopify_import_connection where store_id = ${storeId}`) as { n: number }[]
+  const [{ n: acctBefore }] = (await oTs`select count(*)::int as n from platform_account where store_id = ${storeId} and platform = 'shopify'`) as { n: number }[]
+  const fake = shopifyFake
+  /** `write`, with the Shopify fake's requests of both sides compared when Rust answered. */
+  async function siwrite(name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port') {
+    fake.ts.take()
+    fake.rs.take()
+    await write(name, path, input, expect)
+    const t = JSON.stringify(fake.ts.take())
+    const r = JSON.stringify(fake.rs.take())
+    const last = results[results.length - 1]
+    if (last && last.kind === 'port' && t !== r) {
+      last.ok = false
+      last.note = `shopify calls: ts ${t.slice(0, 300)} | rs ${r.slice(0, 300)} ${last.note}`
+    }
+  }
+  const sync = async () => {
+    lastTs = await hashes(oTs)
+    lastRs = await hashes(oRs)
+  }
+  const tok = 'shpat_0123456789abcdef0123'
+  await both(async (sql) => {
+    await sql`delete from shopify_import_connection where store_id = ${storeId}`
+    await sql`update store set apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}',
+      (select coalesce(jsonb_agg(x), '[]'::jsonb) from jsonb_array_elements_text(coalesce(apps->'installed', '[]'::jsonb)) x where x <> 'shopify-import'))
+      where id = ${storeId}`
+  })
+  await sync()
+  await siwrite('connection: not installed (412)', 'shopifyImport.connection', undefined)
+  await siwrite('createApiRun: not installed (412)', 'shopifyImport.createApiRun', { resources: ['products'] })
+  await both(async (sql) => {
+    await sql`update store set apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}',
+      (select coalesce(jsonb_agg(distinct x), '[]'::jsonb) from jsonb_array_elements_text(coalesce(apps->'installed', '[]'::jsonb) || '["shopify-import"]'::jsonb) x))
+      where id = ${storeId}`
+  })
+  await sync()
+
+  // ---- connection, app install ----
+  await siwrite('connection: none', 'shopifyImport.connection', undefined)
+  await siwrite('testConnection: none (400)', 'shopifyImport.testConnection', undefined)
+  await siwrite('createApiRun: not connected (400)', 'shopifyImport.createApiRun', { resources: ['products'] })
+  await siwrite('appInstall: set up', 'shopifyImport.appInstall', undefined)
+  await siwrite('startAppInstall: shop name', 'shopifyImport.startAppInstall', { shopDomain: 'pw-ok' })
+  await siwrite('startAppInstall: admin URL', 'shopifyImport.startAppInstall', { shopDomain: ' https://admin.shopify.com/store/PW-OK/products ' })
+  await siwrite('startAppInstall: not a shop (400)', 'shopifyImport.startAppInstall', { shopDomain: 'not a shop!' })
+  await siwrite('startAppInstall: empty (zod)', 'shopifyImport.startAppInstall', { shopDomain: '  ' }, 'fallback')
+  await siwrite('completeAppInstall stays on TS', 'shopifyImport.completeAppInstall', { callback: 'shop=pw-ok.myshopify.com&code=x&state=y&hmac=z' }, 'fallback')
+  await siwrite('claimAppInstall stays on TS', 'shopifyImport.claimAppInstall', { grant: 'nope' }, 'fallback')
+
+  // ---- connect with a token ----
+  await siwrite('connect: not a token (400)', 'shopifyImport.connect', { shopDomain: 'pw-ok', accessToken: 'abc' })
+  await siwrite('connect: bad domain (400)', 'shopifyImport.connect', { shopDomain: 'pw ok', accessToken: tok })
+  await siwrite('connect: neither (zod refine)', 'shopifyImport.connect', { shopDomain: 'pw-ok' }, 'fallback')
+  await siwrite('connect: client ID and secret stay on TS', 'shopifyImport.connect', { shopDomain: 'pw-ok', clientId: 'cid', clientSecret: 'csecret' }, 'fallback')
+  await siwrite('connect: 401', 'shopifyImport.connect', { shopDomain: 'pw-401', accessToken: tok })
+  await siwrite('connect: 403', 'shopifyImport.connect', { shopDomain: 'pw-403.myshopify.com', accessToken: tok })
+  await siwrite('connect: 404', 'shopifyImport.connect', { shopDomain: 'https://pw-404.myshopify.com/admin', accessToken: tok })
+  await siwrite('connect: 500 twice', 'shopifyImport.connect', { shopDomain: 'pw-500', accessToken: tok })
+  await siwrite('connect: throttled twice', 'shopifyImport.connect', { shopDomain: 'pw-throttle', accessToken: tok })
+  await siwrite('connect: access denied', 'shopifyImport.connect', { shopDomain: 'pw-denied', accessToken: tok })
+  await siwrite('connect: no data', 'shopifyImport.connect', { shopDomain: 'pw-nodata', accessToken: tok })
+  await siwrite('connect: saved', 'shopifyImport.connect', { shopDomain: 'PW-OK', accessToken: ` ${tok} ` })
+  await siwrite('connection: legacy', 'shopifyImport.connection', undefined)
+  await siwrite('testConnection: scopes', 'shopifyImport.testConnection', undefined)
+  await siwrite('connect: again, no shop name', 'shopifyImport.connect', { shopDomain: 'pw-noname', accessToken: 'SHPCA_ABCDEF0123456789ab' })
+  await siwrite('connection: no name', 'shopifyImport.connection', undefined)
+  await siwrite('testConnection: no scopes', 'shopifyImport.testConnection', undefined)
+  await both(async (sql) => {
+    await sql`update shopify_import_connection set access_token = ${enc(tok)}, shop_domain = 'pw-throttle.myshopify.com' where store_id = ${storeId}`
+  })
+  await sync()
+  await siwrite('testConnection: raw token, throttled', 'shopifyImport.testConnection', undefined)
+  const cc = enc(JSON.stringify({ mode: 'client_credentials', clientId: 'pw-client-1234', clientSecret: 's', accessToken: 'shpat_x', expiresAt: new Date(Date.now() + 3_600_000).toISOString() }))
+  const app = enc(JSON.stringify({ mode: 'app', accessToken: 'shpua_abcdefgh9876', expiresAt: null, refreshToken: null, refreshExpiresAt: null }))
+  await both(async (sql) => {
+    await sql`update shopify_import_connection set access_token = ${cc}, shop_domain = 'pw-ok.myshopify.com' where store_id = ${storeId}`
+  })
+  await sync()
+  await siwrite('connection: client credentials', 'shopifyImport.connection', undefined)
+  await siwrite('testConnection: client credentials stay on TS', 'shopifyImport.testConnection', undefined, 'fallback')
+  await both(async (sql) => {
+    await sql`update shopify_import_connection set access_token = ${app} where store_id = ${storeId}`
+  })
+  await sync()
+  await siwrite('connection: app', 'shopifyImport.connection', undefined)
+  await siwrite('testConnection: app stays on TS', 'shopifyImport.testConnection', undefined, 'fallback')
+  await both(async (sql) => {
+    await sql`update shopify_import_connection set access_token = 'v2.deadbeef.AAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAA.AAAA' where store_id = ${storeId}`
+  })
+  await sync()
+  await siwrite('connection: another key', 'shopifyImport.connection', undefined)
+  await siwrite('status stays on TS', 'shopifyImport.status', undefined, 'fallback')
+  await siwrite('settingsPreview stays on TS', 'shopifyImport.settingsPreview', undefined, 'fallback')
+  await siwrite('preflight stays on TS', 'shopifyImport.preflight', { resources: ['products'] }, 'fallback')
+
+  // ---- runs ----
+  const snapOld = { format: 2, takenAt: new Date(Date.now() - 2 * 86_400_000).toISOString(), data: { products: [{ id: 1, price: '12.50' }] } }
+  const snapFresh = { format: 3, takenAt: new Date(Date.now() - 3_600_000).toISOString(), data: { orders: [] } }
+  await both(async (sql) => {
+    await sql`delete from shopify_import_run where store_id = ${storeId}`
+    await sql`insert into shopify_import_run (id, store_id, mode, resources, dry_run, status, created_by, created_at, updated_at) values
+      (${si('R1')}, ${storeId}, 'api', ${['products']}, true, 'completed', 'pw', ${past}, ${past}),
+      (${si('R2')}, ${storeId}, 'api', ${['orders']}, false, 'running', 'pw', ${past}, now()),
+      (${si('R3')}, ${storeId}, 'api', ${['customers']}, false, 'queued', 'pw', ${past}, ${past}),
+      (${si('R5')}, ${storeId}, 'api', ${['products']}, true, 'completed', 'pw', ${past}, ${past}),
+      (${si('R6')}, ${storeId}, 'csv', ${['products']}, false, 'failed', 'pw', ${past}, ${past})`
+    await sql`insert into shopify_import_run (id, store_id, mode, resources, dry_run, status, file_key, file_name, created_by, snapshot, snapshot_taken_at, created_at, updated_at) values
+      (${si('R4')}, ${storeId}, 'csv', ${['products', 'customers']}, false, 'completed', 'stores/x/private/imports/r4.csv', 'r4.csv', 'pw', ${sql.json(snapOld)}, '2026-12-20T10:00:00.123456Z', ${past}, ${past})`
+    await sql`insert into shopify_import_issue (id, store_id, run_id, resource, message, source_id, kind) values
+      (${si('I1')}, ${storeId}, ${si('R4')}, 'customers', 'bad email', 'gid://shopify/Customer/1', 'record'),
+      (${si('I2')}, ${storeId}, ${si('R4')}, 'products', 'no price', 'gid://shopify/Product/9', 'record'),
+      (${si('I3')}, ${storeId}, ${si('R4')}, 'products', 'no price again', 'gid://shopify/Product/9', 'record'),
+      (${si('I4')}, ${storeId}, ${si('R4')}, 'products', 'no id', null, 'record'),
+      (${si('I5')}, ${storeId}, ${si('R4')}, 'nonsense', 'other', 'x', 'record'),
+      (${si('I6')}, ${storeId}, ${si('R6')}, 'products', 'no id', null, 'record')`
+  })
+  await sync()
+  await siwrite('importRemaining: one is running (400)', 'shopifyImport.importRemaining', { resources: ['orders'] })
+  await siwrite('start: a preview (queued, job)', 'shopifyImport.start', { id: si('R1') })
+  await siwrite('start: already running (400)', 'shopifyImport.start', { id: si('R2') })
+  await siwrite('start: no such run (400)', 'shopifyImport.start', { id: NOPE })
+  await siwrite('start: not a uuid (zod)', 'shopifyImport.start', { id: 'x' }, 'fallback')
+  await siwrite('stop: running', 'shopifyImport.stop', { id: si('R2') })
+  await siwrite('stop: running again (first time kept)', 'shopifyImport.stop', { id: si('R2') })
+  await siwrite('stop: waiting run stays on TS', 'shopifyImport.stop', { id: si('R3') }, 'fallback')
+  await siwrite('stop: finished (400)', 'shopifyImport.stop', { id: si('R5') })
+  await siwrite('stop: no such run (400)', 'shopifyImport.stop', { id: NOPE })
+  await siwrite('retryRun: the missed ones (snapshot moves)', 'shopifyImport.retryRun', { id: si('R4') })
+  await siwrite('retryRun: again (no snapshot left)', 'shopifyImport.retryRun', { id: si('R4') })
+  await siwrite('retryRun: a preview (400)', 'shopifyImport.retryRun', { id: si('R5') })
+  await siwrite('retryRun: nothing missed (400)', 'shopifyImport.retryRun', { id: si('R6') })
+  await siwrite('retryRun: still running (400)', 'shopifyImport.retryRun', { id: si('R2') })
+  await siwrite('retryRun: no such run (400)', 'shopifyImport.retryRun', { id: NOPE })
+  await both(async (sql) => {
+    await sql`insert into shopify_import_connection (id, store_id, shop_domain, access_token, shop_name, verified_at) values (${si('C1')}, ${storeId}, 'pw-ok.myshopify.com', ${enc(tok)}, 'PW Shopify', ${past})
+      on conflict (store_id) do update set access_token = excluded.access_token, shop_domain = excluded.shop_domain`
+  })
+  await sync()
+  await siwrite('createApiRun: preview (dupes dropped, job)', 'shopifyImport.createApiRun', { resources: ['orders', 'products', 'orders'], includeUnusedFiles: true })
+  await siwrite('createApiRun: empty (zod)', 'shopifyImport.createApiRun', { resources: [] }, 'fallback')
+  await siwrite('createCsvRun stays on TS', 'shopifyImport.createCsvRun', { resource: 'products', fileName: 'a.csv', csv: 'Handle\nx\n' }, 'fallback')
+  await both(async (sql) => {
+    await sql`update shopify_import_run set status = 'completed', stop_requested_at = null where store_id = ${storeId} and status in ('queued', 'running')`
+    await sql`insert into shopify_import_run (id, store_id, mode, resources, dry_run, status, created_by, snapshot, snapshot_taken_at, created_at, updated_at) values
+      (${si('R7')}, ${storeId}, 'api', ${['orders']}, true, 'completed', 'pw', ${sql.json(snapFresh)}, ${new Date(Date.now() - 3_600_000)}, ${past}, ${past})`
+  })
+  await sync()
+  await siwrite('importRemaining: fresh copy moves', 'shopifyImport.importRemaining', { resources: ['store_credit', 'orders', 'products'] })
+  await both(async (sql) => {
+    await sql`update shopify_import_run set status = 'completed' where store_id = ${storeId} and status in ('queued', 'running')`
+  })
+  await sync()
+  await siwrite('importRemaining: no fresh copy', 'shopifyImport.importRemaining', { resources: ['orders'] })
+  await siwrite('importTraffic stays on TS', 'shopifyImport.importTraffic', undefined, 'fallback')
+  await siwrite('importSettings stays on TS', 'shopifyImport.importSettings', { parts: ['details'] }, 'fallback')
+
+  // ---- disconnect ----
+  await both(async (sql) => {
+    await sql`insert into platform_account (id, store_id, platform, external_id, status, detail) values (${si('A1')}, ${storeId}, 'shopify', 'pw-ok.myshopify.com', 'active', ${sql.json({ shopName: 'PW Shopify' })})
+      on conflict (store_id, platform) do nothing`
+  })
+  await sync()
+  await siwrite('disconnect: connected (account unlinked)', 'shopifyImport.disconnect', undefined)
+  await siwrite('disconnect: nothing to remove', 'shopifyImport.disconnect', undefined)
+
+  // A stale run: every run write hands back so TS marks it (last: TS's replay changes it).
+  await both(async (sql) => {
+    await sql`insert into shopify_import_run (id, store_id, mode, resources, dry_run, status, created_by, created_at, updated_at) values
+      (${si('R8')}, ${storeId}, 'api', ${['orders']}, false, 'running', 'pw', ${past}, ${new Date(Date.now() - 20 * 60_000)})`
+  })
+  await sync()
+  await siwrite('start: a stale run (TS marks it)', 'shopifyImport.start', { id: si('R1') }, 'fallback')
+
+  // Leave the store as it was.
+  await both(async (sql) => {
+    await sql`delete from shopify_import_run where store_id = ${storeId} and (id in ${sql(Object.entries(ids).filter(([k]) => k.startsWith('si_R')).map(([, v]) => v))} or created_at >= ${t0})`
+    await sql`update store set apps = ${appsBefore === null ? null : sql.json(appsBefore as never)} where id = ${storeId}`
+    if (connBefore === 0) await sql`delete from shopify_import_connection where store_id = ${storeId}`
+    if (acctBefore === 0) await sql`delete from platform_account where store_id = ${storeId} and platform = 'shopify'`
+  })
+  await sync()
 }
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  [${r.touched.join(',')}]  ${r.ok && r.kind === 'port' ? '' : r.note.slice(0, 260)}`)
 const failed = results.filter((r) => !r.ok).length
@@ -6045,6 +6256,8 @@ aiFake?.stop()
 fakeDns?.stop()
 courierFake.stop()
 fakeS3?.stop()
+shopifyFake?.ts.stop()
+shopifyFake?.rs.stop()
 for (const q of [...Object.values(queuesTs), ...Object.values(queuesRs)]) await q.close()
 bullTs.disconnect()
 bullRs.disconnect()

@@ -434,6 +434,26 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("affiliates.commissions.dueCount", write("marketing.read")), // TS logs these reads as changes
     ("quantityBreaks.extraProducts", write("discounts.read")), // TS logs these reads as changes
     ("loyalty.emails", write("settings.read")), // TS logs these reads as changes
+    // Shopify importer (kit_writes_shopify_import, unswept)
+    ("shopifyImport.connection", Spec { required: Some("apps.manage"), any: &[], write: false }),
+    ("shopifyImport.testConnection", Spec { required: Some("apps.manage"), any: &[], write: false }),
+    ("shopifyImport.appInstall", write("apps.manage")),
+    ("shopifyImport.startAppInstall", write("apps.manage")),
+    ("shopifyImport.connect", write("apps.manage")),
+    ("shopifyImport.disconnect", write("apps.manage")),
+    ("shopifyImport.createApiRun", write("apps.manage")),
+    ("shopifyImport.start", write("apps.manage")),
+    ("shopifyImport.stop", write("apps.manage")),
+    ("shopifyImport.retryRun", write("apps.manage")),
+    ("shopifyImport.importRemaining", write("apps.manage")),
+    ("shopifyImport.completeAppInstall", write("apps.manage")),
+    ("shopifyImport.claimAppInstall", write("apps.manage")),
+    ("shopifyImport.createCsvRun", write("apps.manage")),
+    ("shopifyImport.importTraffic", write("apps.manage")),
+    ("shopifyImport.importSettings", write("settings.manage")),
+    ("shopifyImport.preflight", Spec { required: Some("apps.manage"), any: &[], write: false }),
+    ("shopifyImport.status", Spec { required: Some("apps.manage"), any: &[], write: false }),
+    ("shopifyImport.settingsPreview", Spec { required: Some("apps.manage"), any: &[], write: false }),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
@@ -828,6 +848,20 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "affiliates.commissions.dueCount" => super::kit_writes_apps6::aff_commissions_due_count(ctx, i).await,
         "quantityBreaks.extraProducts" => super::kit_writes_apps8::qb_extra_products(ctx, i).await,
         "loyalty.emails" => super::kit_writes_apps8::loyalty_emails(ctx, i).await,
+        "shopifyImport.connection" => super::kit_writes_shopify_import::connection(ctx, i).await,
+        "shopifyImport.testConnection" => super::kit_writes_shopify_import::test_connection(ctx, i).await,
+        "shopifyImport.appInstall" => super::kit_writes_shopify_import::app_install(ctx, i).await,
+        "shopifyImport.startAppInstall" => super::kit_writes_shopify_import::start_app_install(ctx, i).await,
+        "shopifyImport.connect" => super::kit_writes_shopify_import::connect(ctx, i).await,
+        "shopifyImport.disconnect" => super::kit_writes_shopify_import::disconnect(ctx, i).await,
+        "shopifyImport.createApiRun" => super::kit_writes_shopify_import::create_api_run(ctx, i).await,
+        "shopifyImport.start" => super::kit_writes_shopify_import::start(ctx, i).await,
+        "shopifyImport.stop" => super::kit_writes_shopify_import::stop(ctx, i).await,
+        "shopifyImport.retryRun" => super::kit_writes_shopify_import::retry_run(ctx, i).await,
+        "shopifyImport.importRemaining" => super::kit_writes_shopify_import::import_remaining(ctx, i).await,
+        "shopifyImport.completeAppInstall" | "shopifyImport.claimAppInstall" | "shopifyImport.createCsvRun" | "shopifyImport.importTraffic" | "shopifyImport.importSettings" | "shopifyImport.preflight" | "shopifyImport.status" | "shopifyImport.settingsPreview" => {
+            super::kit_writes_shopify_import::kept_on_ts(path).await
+        }
         "staff.invite" => {
             let r = crate::ba::invites::staff_invite(ctx, &i).await;
             if let Ok(v) = &r {

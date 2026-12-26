@@ -148,6 +148,7 @@ mod kit_writes_apps7;
 mod kit_writes_apps8;
 mod kit_writes_loyalty;
 mod domains_rs;
+mod kit_writes_shopify_import;
 mod mo_values;
 pub mod kit_routes_writes;
 mod meta_graph;

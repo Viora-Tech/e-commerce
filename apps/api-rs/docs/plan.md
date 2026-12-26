@@ -1162,6 +1162,28 @@ Left on TS in these areas (also listed under "TS reads logged as a change" where
 `themes.download` (Liquid schemas / theme import, held with the Liquid work); `storeData.deleteStore`
 (owner-only close-the-store across storage providers) and `storeData.downloadExport` (a File answer).
 
+## Shopify import (unswept)
+
+`kit_writes_shopify_import.rs`, written in bulk and only `cargo check`ed so far (harness section
+`content12`, not swept yet). Shopify is reached at `https://{shop}`, or at
+`API_RS_SHOPIFY_FAKE/{shop}` (the sweep's `tools/shopify_fake.ts`; TS goes there through
+`installShopifyFetchShim`).
+
+- Answered: `connection`, `testConnection` (a legacy token only), `appInstall`,
+  `startAppInstall` (random state nonce: the harness checks the state's signature instead),
+  `connect` with an Admin API token (`ShopifyClient.query` copied: 401/403/404 messages, 429/5xx
+  retries with Retry-After, THROTTLED waits, GraphQL errors joined), `disconnect`, and the run
+  bookkeeping `createApiRun`, `start`, `stop` (a running run), `retryRun`, `importRemaining`, each
+  queuing `shopify-import:run` on `{apps}-jobs` after the commit (job id
+  `<store>:shopify-import:run-<id>-<updatedAt ms>`). `heavy('import')` is spent only after every
+  hand-back check.
+- Handed back: `connect` with a client ID and secret (the saved token's expiry is the exchange's
+  own clock), `testConnection` for client-credentials and app connections (a refresh saves the new
+  token), `stop` on a waiting run (BullMQ remove), any call while a run is stale
+  (`failStaleRuns`), a snapshot time at the edge of fresh, and `completeAppInstall`,
+  `claimAppInstall`, `createCsvRun`, `preflight`, `status`, `importTraffic`, `settingsPreview`,
+  `importSettings` (OAuth callback, CSV upload, storage provider and the import engine).
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up
