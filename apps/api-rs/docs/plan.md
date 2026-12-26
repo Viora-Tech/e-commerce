@@ -1201,6 +1201,24 @@ run yet:
 - Left on TS (not routed): `marketing.setup` and `marketing.campaigns.whatsappTemplates` both go
   through `marketingChannels` → `storeNotificationChannels` (provider channel classes, wrappers,
   platform sender); no Rust copy of that yet.
+## Finance wave (26 Dec, unswept): GST invoices, purchasing, expenses, companies, COD/RTO
+
+69 of the 72 finance calls in `docs/remaining.md` are now routed to Rust. They are written but not swept yet; the parity sections are `finance1`..`finance5` in `tools/parity_writes.ts`.
+
+- `fin_gst1.rs`: gstInvoices batch, forOrders, settings.save, series.setNext, periods.setClosed/setFiled, cancel, issue, regenerate, refreshGst, bulkRefreshGst, creditNote, restore, generate, emailInvoice, emailTestCopy, bulkEmail, gstr1, returns.salesRegister (finance1).
+- `fin_gst2.rs` / `fin_gst2b.rs`: queue.add/issue/preview/remove/recordExternal/recordExternalMany/undoExternal, recordedPdfCheck, makeRecordedPdf, challans.make/cancel/download, download, bulkDownload, bulkPrint, getEdit, saveEdit, getVersionPdf; gstInvoicesProducts.update (finance2).
+- `fin_purchase.rs`: purchaseCharges.add/update/remove, purchaseDocuments.apply/reset/delete/review/download, purchaseOrders.email, monthlyExpenses.create/update/delete, profitCosts.save (finance3).
+- `fin_companies.rs`: companies.* and companyContracts.* (finance4). `fin_codrto.rs`: codRto.* (finance5).
+
+Rust answers the refusals and the row-only changes. It hands back to TS for anything that needs a library api-rs doesn't have:
+- PDF rendering: invoice, credit note, challan, contract and PO PDFs, getVersionPdf, makeRecordedPdf.
+- Building zips (gstr1 files, bulkDownload) and merging PDFs (bulkPrint).
+- xlsx (salesRegister).
+- Email sends (emailInvoice, emailTestCopy, bulkEmail, purchaseOrders.email, companyContracts.send).
+- The AI document read.
+- Storage upload and download.
+
+Three calls always hand back, so they are not routed: purchaseDocuments.read, purchaseDocuments.upload (multipart File input) and purchaseOrders.pdf.
 
 ## Fallbacks kept on purpose (TS answers)
 

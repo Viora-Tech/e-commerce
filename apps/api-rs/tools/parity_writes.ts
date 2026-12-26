@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -4824,6 +4824,619 @@ if (want('money13')) {
   await mwrite('customerPrivacy.anonymise: again', 'customerPrivacy.anonymise', { customerId: fid('wC5') })
   await mwrite('customerPrivacy.anonymise: unknown', 'customerPrivacy.anonymise', { customerId: NOPE2 })
 }
+// ---- finance1 (fin_gst1.rs): gstInvoices settings, numbering, periods, cancel and the refusals of
+// the procedures that render a PDF, build a snapshot or send an email (those hand back) ----
+// Fixtures (keys start with `f1`): the GST invoices app installed, saved settings with an extra
+// `fin1` series, orders f1O1..f1O7 with invoices f1I1..f1I10, a refund and an email batch. The
+// store's apps, its invoice settings row, the `fin1` counters and the 2019 periods are restored.
+if (want('finance1')) {
+  const [{ apps: f1Apps }] = (await oTs`select apps from store where id = ${storeId}`) as { apps: unknown }[]
+  const f1Saved = (await oTs`select settings from invoice_settings where store_id = ${storeId}`) as { settings: unknown }[]
+  const [{ n: f1n }] = (await oTs`select coalesce(max(number), 0)::int + 700 as n from "order"`) as { n: number }[]
+  const tag = randomUUID().slice(0, 4).toUpperCase()
+  const num = (k: number) => `F${tag}/${String(k).padStart(4, '0')}`
+  const recent = new Date(runStart - 3_600_000)
+  const series = [
+    { id: 'inv', name: 'Tax invoices', kind: 'tax_invoice', rule: 'domestic', pattern: 'INV/{FY}/', pad: 4 },
+    { id: 'exp', name: 'Export invoices', kind: 'tax_invoice', rule: 'export', pattern: 'EXP/{FY}/', pad: 4 },
+    { id: 'cn', name: 'Credit notes', kind: 'credit_note', rule: 'domestic', pattern: 'CN/{FY}/', pad: 4 },
+    { id: 'ecn', name: 'Export credit notes', kind: 'credit_note', rule: 'export', pattern: 'ECN/{FY}/', pad: 4 },
+    { id: 'rv', name: 'Receipt vouchers', kind: 'receipt_voucher', rule: 'domestic', pattern: 'RV/{FY}/', pad: 4 },
+    { id: 'erv', name: 'Export receipt vouchers', kind: 'receipt_voucher', rule: 'export', pattern: 'ERV/{FY}/', pad: 4 },
+    { id: 'rfv', name: 'Refund vouchers', kind: 'refund_voucher', rule: 'domestic', pattern: 'RFV/{FY}/', pad: 4 },
+    { id: 'erfv', name: 'Export refund vouchers', kind: 'refund_voucher', rule: 'export', pattern: 'ERF/{FY}/', pad: 4 },
+    { id: 'fin1', name: 'Finance one', kind: 'tax_invoice', rule: 'b2b', pattern: 'FIN/{FY}/', pad: 4 },
+  ]
+  const f1Settings = { series }
+  await both(async (sql) => {
+    await sql`update store set apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}',
+      (select coalesce(jsonb_agg(distinct x), '[]'::jsonb) from jsonb_array_elements_text(coalesce(apps->'installed', '[]'::jsonb) || '["gst-invoices"]'::jsonb) x)) where id = ${storeId}`
+    await sql`insert into invoice_settings (id, store_id, settings) values (${fid('f1IS')}, ${storeId}, ${sql.json(f1Settings as never)})
+      on conflict (store_id) do update set settings = excluded.settings`
+    await sql`insert into "order" (id, store_id, number, status, payment_status, is_test, subtotal_paise, total_paise, placed_at, email) values
+      (${fid('f1O1')}, ${storeId}, ${f1n + 1}, 'open', 'paid', false, 1000, 1000, ${past}, 'f1@parity.test'),
+      (${fid('f1O2')}, ${storeId}, ${f1n + 2}, 'open', 'paid', false, 1000, 1000, ${past}, null),
+      (${fid('f1O3')}, ${storeId}, ${f1n + 3}, 'open', 'paid', false, 1000, 1000, ${past}, 'f3@parity.test'),
+      (${fid('f1O4')}, ${storeId}, ${f1n + 4}, 'open', 'paid', false, 1000, 1000, ${past}, 'f4@parity.test'),
+      (${fid('f1O5')}, ${storeId}, ${f1n + 5}, 'open', 'paid', false, 1000, 1000, ${past}, null),
+      (${fid('f1O6')}, ${storeId}, ${f1n + 6}, 'open', 'paid', false, 1000, 1000, ${past}, null),
+      (${fid('f1O7')}, ${storeId}, ${f1n + 7}, 'open', 'paid', false, 1000, 1000, ${past}, null)`
+    const inv = (k: string, order: string, kind: string, status: string, number: string | null, x: { source?: string; pdf?: string; at?: Date; reported?: string | null; snapshot?: unknown; cancelled?: boolean } = {}) =>
+      sql`insert into invoice (id, store_id, order_id, kind, status, number, snapshot, buyer_name, taxable_paise, cgst_paise, sgst_paise, igst_paise, total_paise, source, pdf_status, invoice_date, issued_at, reported_period, gst_registration_id, cancelled_at)
+        values (${fid(k)}, ${storeId}, ${fid(order)}, ${kind}, ${status}, ${number}, ${sql.json((x.snapshot ?? {}) as never)}, 'Parity F1', 1000, 0, 0, 0, 1000, ${x.source ?? 'koomerce'}, ${x.pdf ?? 'ready'}, ${x.at ?? past}, ${x.at ?? past}, ${x.reported ?? null}, null, ${x.cancelled ? past : null})`
+    await inv('f1I1', 'f1O1', 'tax_invoice', 'issued', num(1))
+    await inv('f1I2', 'f1O2', 'tax_invoice', 'issued', num(2), { reported: '2026-01' })
+    await inv('f1I3', 'f1O2', 'packing_slip', 'issued', null)
+    await inv('f1I4', 'f1O3', 'tax_invoice', 'issued', null, { source: 'external', pdf: 'none' })
+    await inv('f1I5', 'f1O4', 'tax_invoice', 'issued', num(5), { at: new Date(past.getTime() + 60_000) })
+    await inv('f1I6', 'f1O4', 'credit_note', 'issued', num(6), { snapshot: { original: { number: num(5) } } })
+    await inv('f1I7', 'f1O5', 'tax_invoice', 'cancelled', num(7), { at: new Date('2020-01-15T06:00:00Z'), cancelled: true })
+    await inv('f1I8', 'f1O6', 'order_confirmation', 'issued', null, { source: 'external', pdf: 'none' })
+    await inv('f1I9', 'f1O5', 'credit_note', 'issued', num(9), { at: new Date('2019-04-10T06:00:00Z') })
+    await inv('f1I10', 'f1O7', 'tax_invoice', 'cancelled', num(10), { at: recent, cancelled: true })
+    await sql`insert into payment (id, store_id, order_id, provider, provider_ref, provider_payment_id, status, amount_paise, multi_capture) values
+      (${fid('f1P6')}, ${storeId}, ${fid('f1O6')}, 'cod', ${`pw-f1-${tag}`}, null, 'captured', 1000, false)`
+    await sql`insert into refund (id, store_id, order_id, payment_id, amount_paise, status) values (${fid('f1R6')}, ${storeId}, ${fid('f1O6')}, ${fid('f1P6')}, 100, 'processed')`
+    await sql`insert into invoice_batch (id, store_id, total, sent, failed, errors) values
+      (${fid('f1B1')}, ${storeId}, 9, 2, 7, ${sql.json(['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7'] as never)})`
+  })
+  await fresh()
+  const I = (k: string) => fid(k)
+
+  // settings.save
+  await write('gst settings.save: the saved blob again', 'gstInvoices.settings.save', f1Settings)
+  await write('gst settings.save: no series (zod issues, hands back)', 'gstInvoices.settings.save', { series: [] }, 'fallback')
+  // series.setNext (the extra `fin1` series, no GST number)
+  await write('gst series.setNext: move fin1 to 50', 'gstInvoices.series.setNext', { seriesId: 'fin1', nextNumber: 50, gstRegistrationId: null })
+  await write('gst series.setNext: going back', 'gstInvoices.series.setNext', { seriesId: 'fin1', nextNumber: 10, gstRegistrationId: null })
+  await write('gst series.setNext: too long', 'gstInvoices.series.setNext', { seriesId: 'fin1', nextNumber: 100000000, gstRegistrationId: null })
+  await write('gst series.setNext: unsaved series', 'gstInvoices.series.setNext', { seriesId: 'zzz', nextNumber: 5, gstRegistrationId: null })
+  await write('gst series.setNext: unknown GST number', 'gstInvoices.series.setNext', { seriesId: 'fin1', nextNumber: 60, gstRegistrationId: NOPE2 })
+  // periods
+  await write('gst periods.setClosed: close 2019-03', 'gstInvoices.periods.setClosed', { period: '2019-03', closed: true, gstRegistrationId: null })
+  await write('gst periods.setClosed: reopen 2019-03', 'gstInvoices.periods.setClosed', { period: '2019-03', closed: false, gstRegistrationId: null })
+  await write('gst periods.setFiled: file 2019-04 (marks f1I9)', 'gstInvoices.periods.setFiled', { period: '2019-04', filed: true, gstRegistrationId: null })
+  await write('gst periods.setFiled: unfile 2019-04', 'gstInvoices.periods.setFiled', { period: '2019-04', filed: false, gstRegistrationId: null })
+  await write('gst periods.setFiled: unknown GST number', 'gstInvoices.periods.setFiled', { period: '2019-04', filed: true, gstRegistrationId: NOPE2 })
+  // batch, forOrders
+  await write('gst batch: last five errors', 'gstInvoices.batch', { id: I('f1B1') })
+  await write('gst batch: unknown', 'gstInvoices.batch', { id: NOPE2 })
+  await write('gst forOrders', 'gstInvoices.forOrders', { orderIds: [fid('f1O1'), fid('f1O4'), fid('f1O2')] })
+  // cancel
+  await write('gst cancel: reported', 'gstInvoices.cancel', { id: I('f1I2'), reason: 'Wrong date' })
+  await write('gst cancel: a packing slip', 'gstInvoices.cancel', { id: I('f1I3'), reason: 'Wrong date' })
+  await write('gst cancel: recorded without details', 'gstInvoices.cancel', { id: I('f1I4'), reason: 'Wrong date' })
+  await write('gst cancel: has a credit note', 'gstInvoices.cancel', { id: I('f1I5'), reason: 'Wrong date' })
+  await write('gst cancel: unknown', 'gstInvoices.cancel', { id: NOPE2, reason: 'Wrong date' })
+  await write('gst cancel: cancels f1I1', 'gstInvoices.cancel', { id: I('f1I1'), reason: '  Wrong date  ' })
+  // issue
+  await write('gst issue: recorded confirmation without a PDF', 'gstInvoices.issue', { orderId: fid('f1O6'), kind: 'order_confirmation' })
+  await write('gst issue: packing slips are off', 'gstInvoices.issue', { orderId: fid('f1O1'), kind: 'packing_slip' })
+  await write('gst issue: existing slip draws its PDF (hands back)', 'gstInvoices.issue', { orderId: fid('f1O2'), kind: 'packing_slip' }, 'fallback')
+  // regenerate
+  await write('gst regenerate: reported', 'gstInvoices.regenerate', { id: I('f1I2') })
+  await write('gst regenerate: cancelled', 'gstInvoices.regenerate', { id: I('f1I1'), buyerGstin: null })
+  await write('gst regenerate: unknown', 'gstInvoices.regenerate', { id: NOPE2 })
+  await write('gst regenerate: rebuild (hands back)', 'gstInvoices.regenerate', { id: I('f1I5') }, 'fallback')
+  // refreshGst, bulkRefreshGst
+  await write('gst refreshGst: a packing slip', 'gstInvoices.refreshGst', { id: I('f1I3') })
+  await write('gst refreshGst: reported', 'gstInvoices.refreshGst', { id: I('f1I2') })
+  await write('gst refreshGst: unknown', 'gstInvoices.refreshGst', { id: NOPE2 })
+  await write('gst refreshGst: rebuild (hands back)', 'gstInvoices.refreshGst', { id: I('f1I5') }, 'fallback')
+  await write('gst bulkRefreshGst: all skipped', 'gstInvoices.bulkRefreshGst', { ids: [I('f1I2'), I('f1I3'), NOPE2, I('f1I1')] })
+  await write('gst bulkRefreshGst: one to rebuild (hands back)', 'gstInvoices.bulkRefreshGst', { ids: [I('f1I2'), I('f1I5')] }, 'fallback')
+  await write('gst bulkRefreshGst: a filter (hands back)', 'gstInvoices.bulkRefreshGst', { filter: { status: 'issued' } }, 'fallback')
+  // creditNote
+  await write('gst creditNote: unknown refund', 'gstInvoices.creditNote', { refundId: NOPE2 })
+  await write('gst creditNote: order not invoiced', 'gstInvoices.creditNote', { refundId: fid('f1R6') })
+  // restore
+  await write('gst restore: due date passed', 'gstInvoices.restore', { id: I('f1I7'), reason: 'Mistake' })
+  await write('gst restore: not cancelled', 'gstInvoices.restore', { id: I('f1I5'), reason: 'Mistake' })
+  await write('gst restore: a packing slip', 'gstInvoices.restore', { id: I('f1I3'), reason: 'Mistake' })
+  await write('gst restore: unknown', 'gstInvoices.restore', { id: NOPE2, reason: 'Mistake' })
+  await write('gst restore: restorable (hands back)', 'gstInvoices.restore', { id: I('f1I10'), reason: 'Mistake' }, 'fallback')
+  // generate, emails
+  await write('gst generate (hands back)', 'gstInvoices.generate', { orderId: fid('f1O1') }, 'fallback')
+  await write('gst emailInvoice: unknown order', 'gstInvoices.emailInvoice', { orderId: NOPE2 })
+  await write('gst emailInvoice: no email', 'gstInvoices.emailInvoice', { orderId: fid('f1O2') })
+  await write('gst emailInvoice: no PDF', 'gstInvoices.emailInvoice', { orderId: fid('f1O3') })
+  await write('gst emailInvoice: sends (hands back)', 'gstInvoices.emailInvoice', { orderId: fid('f1O4') }, 'fallback')
+  await write('gst emailTestCopy: unknown', 'gstInvoices.emailTestCopy', { id: NOPE2 })
+  await write('gst emailTestCopy: no PDF', 'gstInvoices.emailTestCopy', { id: I('f1I4') })
+  await write('gst emailTestCopy: sends (hands back)', 'gstInvoices.emailTestCopy', { id: I('f1I5') }, 'fallback')
+  await write('gst bulkEmail (hands back)', 'gstInvoices.bulkEmail', { ids: [I('f1I5')] }, 'fallback')
+  // gstr1, salesRegister (reads)
+  await write('gst gstr1: unknown GST number', 'gstInvoices.gstr1', { from: '2026-11-01T00:00:00.000Z', to: '2026-12-01T00:00:00.000Z', gstRegistrationId: NOPE2 })
+  await write('gst gstr1: the zip (hands back)', 'gstInvoices.gstr1', { from: '2026-11-01T00:00:00.000Z', to: '2026-12-01T00:00:00.000Z', gstRegistrationId: null }, 'fallback')
+  await write('gst salesRegister: unknown GST number', 'gstInvoices.returns.salesRegister', { period: '2026-11', gstRegistrationId: NOPE2 })
+  await write('gst salesRegister: the xlsx (hands back)', 'gstInvoices.returns.salesRegister', { period: '2026-11', gstRegistrationId: null }, 'fallback')
+
+  // The app removed: the install refusals.
+  await both(async (sql) => {
+    await sql`update store set apps = jsonb_set(apps, '{installed}', (select coalesce(jsonb_agg(x), '[]'::jsonb) from jsonb_array_elements_text(apps->'installed') x where x <> 'gst-invoices')) where id = ${storeId}`
+  })
+  await fresh()
+  await write('gst periods.setClosed: app not installed', 'gstInvoices.periods.setClosed', { period: '2019-03', closed: true, gstRegistrationId: null })
+  await write('gst emailTestCopy: app not installed', 'gstInvoices.emailTestCopy', { id: I('f1I5') })
+  await write('gst bulkEmail: app not installed', 'gstInvoices.bulkEmail', { ids: [I('f1I5')] })
+  await write('gst batch: no install check', 'gstInvoices.batch', { id: I('f1B1') })
+
+  // Restore the store.
+  await both(async (sql) => {
+    if (f1Apps == null) await sql`update store set apps = null where id = ${storeId}`
+    else await sql`update store set apps = ${sql.json(f1Apps as never)} where id = ${storeId}`
+    if (f1Saved[0]) await sql`update invoice_settings set settings = ${sql.json(f1Saved[0].settings as never)} where store_id = ${storeId}`
+    else await sql`delete from invoice_settings where store_id = ${storeId}`
+    await sql`delete from invoice_sequence where store_id = ${storeId} and series_id = 'fin1'`
+    await sql`delete from invoice_period where store_id = ${storeId} and period in ('2019-03', '2019-04')`
+  })
+  await fresh()
+}
+
+// PW_ONLY=finance2 (finance wave A2: GST invoices queue, recording, edit, files, challans and the
+// Products tab's update; apps/api-rs/src/procs/fin_gst2.rs). Drafts and documents are fixtures
+// with an empty snapshot, so anything that reads a snapshot hands back; the refusals before it
+// and the row-only writes are compared. The app is installed for the section and the store's
+// apps put back after it.
+if (want('finance2')) {
+  const [{ n: gn }] = (await oTs`select coalesce(max(number), 0)::int + 700 as n from "order"`) as { n: number }[]
+  const [savedApps] = (await oTs`select apps from store where id = ${storeId}`) as { apps: unknown }[]
+  const old = new Date('2025-01-15T06:00:00.000Z')
+  // Numbering reads saved invoice settings (none saved hands back); added for the section only.
+  const [hadSettings] = (await oTs`select 1 as x from invoice_settings where store_id = ${storeId}`) as { x: number }[]
+  // The fixture invoice numbers belong to the GSTIN a new draft of this store is issued under.
+  const [defReg] = (await oTs`select id from gst_registration where store_id = ${storeId} and is_default = true limit 1`) as { id: string }[]
+  const regId = defReg?.id ?? null
+  await both(async (sql) => {
+    if (!hadSettings) await sql`insert into invoice_settings (id, store_id, settings) values (${fid('gIS')}, ${storeId}, '{}'::jsonb) on conflict (store_id) do nothing`
+    await sql`update store set apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}', (select coalesce(jsonb_agg(distinct x), '[]'::jsonb) from jsonb_array_elements_text(coalesce(apps->'installed', '[]'::jsonb) || '["gst-invoices"]'::jsonb) x)) where id = ${storeId}`
+    const o = (k: string, n: number, f: Record<string, unknown>) => ({ id: fid(k), store_id: storeId, number: gn + n, status: 'open', payment_status: 'unpaid', is_test: false, total_paise: 0, subtotal_paise: 0, placed_at: past, ...f })
+    const orders = [
+      o('gO1', 1, {}),
+      o('gO2', 2, { is_test: true }),
+      o('gO3', 3, { status: 'cancelled' }),
+      o('gO4', 4, { status: 'draft' }),
+      o('gO5', 5, {}),
+    ]
+    for (const r of orders) await sql`insert into "order" ${sql(r as never)}`
+    const inv = (k: string, order: string, f: Record<string, unknown>) => ({
+      id: fid(k), store_id: storeId, order_id: fid(order), kind: 'tax_invoice', status: 'draft', snapshot: sql.json({} as never), buyer_name: 'Parity Buyer',
+      taxable_paise: 0, cgst_paise: 0, sgst_paise: 0, igst_paise: 0, total_paise: 0, issued_at: past, ...f,
+    })
+    const docs = [
+      inv('gD1', 'gO1', {}),
+      inv('gD2', 'gO5', {}),
+      inv('gD3', 'gO4', {}),
+      inv('gDtest', 'gO2', {}),
+      inv('gI1', 'gO1', { status: 'issued', number: 'PWG/24-25/0001', series_id: 'pw-series', seq: 1, fy_start_year: 2024, invoice_date: old, issued_at: old, pdf_status: 'ready', kind: 'credit_note' }),
+      inv('gIext', 'gO5', { status: 'issued', source: 'external', number: 'PWX/9', fy_start_year: 2024, invoice_date: old, issued_at: old, pdf_status: 'none', kind: 'packing_slip' }),
+      inv('gIk', 'gO3', { gst_registration_id: regId, status: 'issued', number: 'PWG/24-25/0002', series_id: 'pw-series', seq: 2, fy_start_year: 2024, invoice_date: old, issued_at: old, pdf_status: 'ready' }),
+    ]
+    for (const r of docs) await sql`insert into invoice ${sql(r as never)}`
+    await sql`insert into delivery_challan (id, store_id, order_id, number, fy_start_year, seq, status, snapshot, value_paise, issued_at) values
+      (${fid('gC1')}, ${storeId}, ${fid('gO1')}, 'PWDC/0001', 2026, 1, 'issued', '{}'::jsonb, 1000, ${past}),
+      (${fid('gC2')}, ${storeId}, ${fid('gO5')}, 'PWDC/0002', 2026, 2, 'issued', '{}'::jsonb, 1000, ${past})`
+  })
+  await fresh()
+
+  // queue.remove: only drafts go.
+  await write('gst queue.remove: a draft', 'gstInvoices.queue.remove', { ids: [fid('gD1')] })
+  await write('gst queue.remove: an issued one stays', 'gstInvoices.queue.remove', { ids: [fid('gIk'), NOPE2] })
+  await write('gst queue.remove: bad input', 'gstInvoices.queue.remove', { ids: [] }, 'fallback')
+
+  // queue.add: counted, refused, or a new draft (hand back).
+  await write('gst queue.add: unknown number', 'gstInvoices.queue.add', { orderNumbers: [gn + 90] })
+  await write('gst queue.add: draft already queued', 'gstInvoices.queue.add', { orderIds: [fid('gO4')] })
+  await write('gst queue.add: test order', 'gstInvoices.queue.add', { orderIds: [fid('gO2')] })
+  await write('gst queue.add: cancelled order', 'gstInvoices.queue.add', { orderIds: [fid('gO3')] })
+  await write('gst queue.add: skip ineligible', 'gstInvoices.queue.add', { orderIds: [fid('gO2'), fid('gO3')], skipIneligible: true })
+  await write('gst queue.add: not this store', 'gstInvoices.queue.add', { orderIds: [NOPE2] })
+  await write('gst queue.add: open order without parcels', 'gstInvoices.queue.add', { orderIds: [fid('gO1')] }, 'fallback')
+
+  // queue.preview / queue.issue.
+  const soon = new Date(Date.now() + 3 * 86_400_000).toISOString()
+  await write('gst queue.preview: not a draft', 'gstInvoices.queue.preview', { items: [{ id: fid('gIk'), invoiceDate: past.toISOString() }] })
+  await write('gst queue.preview: test order', 'gstInvoices.queue.preview', { items: [{ id: fid('gDtest'), invoiceDate: past.toISOString() }] })
+  await write('gst queue.preview: future date', 'gstInvoices.queue.preview', { items: [{ id: fid('gD2'), invoiceDate: soon }] })
+  await write('gst queue.preview: empty snapshot', 'gstInvoices.queue.preview', { items: [{ id: fid('gD2'), invoiceDate: past.toISOString() }] }, 'fallback')
+  await write('gst queue.issue: unknown id', 'gstInvoices.queue.issue', { items: [{ id: NOPE2, invoiceDate: past.toISOString() }] })
+  await write('gst queue.issue: future date', 'gstInvoices.queue.issue', { items: [{ id: fid('gD2'), invoiceDate: soon }] })
+  await write('gst queue.issue: a draft', 'gstInvoices.queue.issue', { items: [{ id: fid('gD2'), invoiceDate: past.toISOString() }] }, 'fallback')
+
+  // Already invoiced.
+  await write('gst recordExternal: number only', 'gstInvoices.queue.recordExternal', { id: fid('gD2'), number: 'INV-9' })
+  await write('gst recordExternal: date only', 'gstInvoices.queue.recordExternal', { id: fid('gD2'), invoiceDate: past.toISOString() })
+  await write('gst recordExternal: bad characters', 'gstInvoices.queue.recordExternal', { id: fid('gD2'), number: 'INV 9', invoiceDate: past.toISOString() })
+  await write('gst recordExternal: future', 'gstInvoices.queue.recordExternal', { id: fid('gD2'), number: 'INV-9', invoiceDate: soon })
+  await write('gst recordExternal: not queued', 'gstInvoices.queue.recordExternal', { id: fid('gIk'), number: 'INV-9', invoiceDate: past.toISOString() })
+  await write('gst recordExternal: test order', 'gstInvoices.queue.recordExternal', { id: fid('gDtest') })
+  await write('gst recordExternal: number taken', 'gstInvoices.queue.recordExternal', { id: fid('gD2'), number: 'pwg/24-25/0002', invoiceDate: '2025-01-20T06:00:00.000Z' })
+  await write('gst recordExternal: with details', 'gstInvoices.queue.recordExternal', { id: fid('gD2'), number: 'INV-9', invoiceDate: past.toISOString() }, 'fallback')
+  await write('gst recordExternal: without details', 'gstInvoices.queue.recordExternal', { id: fid('gD2') })
+  await write('gst recordExternalMany', 'gstInvoices.queue.recordExternalMany', { ids: [fid('gD3'), fid('gD3'), fid('gDtest'), fid('gIk'), NOPE2] })
+  await write('gst undoExternal: missing', 'gstInvoices.queue.undoExternal', { id: NOPE2 })
+  await write('gst undoExternal: not recorded', 'gstInvoices.queue.undoExternal', { id: fid('gIk') })
+  await write('gst undoExternal: recorded', 'gstInvoices.queue.undoExternal', { id: fid('gD2') }, 'fallback')
+
+  // Make PDF on a recorded invoice.
+  await write('gst recordedPdfCheck: issued here', 'gstInvoices.recordedPdfCheck', { id: fid('gIk') })
+  await write('gst recordedPdfCheck: without details', 'gstInvoices.recordedPdfCheck', { id: fid('gD2') })
+  await write('gst makeRecordedPdf: missing', 'gstInvoices.makeRecordedPdf', { id: NOPE2 })
+  await write('gst makeRecordedPdf: not a tax invoice', 'gstInvoices.makeRecordedPdf', { id: fid('gIext'), acceptDifference: true })
+
+  // Challans.
+  await write('gst challans.make: live one', 'gstInvoices.challans.make', { orderId: fid('gO1'), reason: 'Free replacement', valuePaise: 500 })
+  await write('gst challans.make: test order', 'gstInvoices.challans.make', { orderId: fid('gO2'), reason: 'Free replacement', valuePaise: 500 })
+  await write('gst challans.make: unknown order', 'gstInvoices.challans.make', { orderId: NOPE2, reason: 'Free replacement', valuePaise: 500 })
+  await write('gst challans.cancel', 'gstInvoices.challans.cancel', { id: fid('gC2') })
+  await write('gst challans.cancel: twice', 'gstInvoices.challans.cancel', { id: fid('gC2') })
+  await write('gst challans.cancel: missing', 'gstInvoices.challans.cancel', { id: NOPE2 })
+  await write('gst challans.download: missing', 'gstInvoices.challans.download', { id: NOPE2 })
+  await write('gst challans.download: drawn in TS', 'gstInvoices.challans.download', { id: fid('gC1') }, 'fallback')
+
+  // PDFs.
+  await write('gst download: missing', 'gstInvoices.download', { id: NOPE2 })
+  await write('gst download: recorded, no PDF', 'gstInvoices.download', { id: fid('gIext') })
+  await write('gst download: stored PDF', 'gstInvoices.download', { id: fid('gIk') }, 'fallback')
+  await write('gst bulkDownload: none has a PDF', 'gstInvoices.bulkDownload', { ids: [fid('gIext'), NOPE2] })
+  await write('gst bulkDownload: zip', 'gstInvoices.bulkDownload', { ids: [fid('gIk')] }, 'fallback')
+  await write('gst bulkPrint: none has a PDF', 'gstInvoices.bulkPrint', { ids: [fid('gIext')] })
+  await write('gst bulkPrint: merged', 'gstInvoices.bulkPrint', { ids: [fid('gIk')] }, 'fallback')
+
+  // Edit.
+  await write('gst getEdit: missing', 'gstInvoices.getEdit', { id: NOPE2 })
+  await write('gst getEdit: empty snapshot', 'gstInvoices.getEdit', { id: fid('gIk') }, 'fallback')
+  const [real] = (await oTs`select id from invoice where store_id = ${storeId} and kind = 'tax_invoice' and status in ('issued', 'cancelled') and source = 'koomerce' and snapshot ? 'lines' order by issued_at desc limit 1`) as { id: string }[]
+  if (real) await write('gst getEdit: a real invoice', 'gstInvoices.getEdit', { id: real.id })
+  const edit = { lines: [], charges: [], buyer: { name: 'Parity Buyer', address: [], gstin: null, placeOfSupply: '27' } }
+  await write('gst saveEdit: missing', 'gstInvoices.saveEdit', { id: NOPE2, edit })
+  await write('gst saveEdit: due date passed', 'gstInvoices.saveEdit', { id: fid('gIk'), edit })
+  await write('gst saveEdit: credit note', 'gstInvoices.saveEdit', { id: fid('gI1'), edit })
+  await write('gst getVersionPdf: missing', 'gstInvoices.getVersionPdf', { id: NOPE2, version: 1 })
+  await write('gst getVersionPdf: no such version', 'gstInvoices.getVersionPdf', { id: fid('gIk'), version: 3 })
+
+  // Products tab.
+  const [prod] = (await oTs`select id, hs_code, gst_rate_percent from product where store_id = ${storeId} and status <> 'archived' order by id limit 1`) as { id: string; hs_code: string | null; gst_rate_percent: number | null }[]
+  await write('gstInvoicesProducts.update: unknown id', 'gstInvoicesProducts.update', { target: { ids: [NOPE2, NOPE2] }, change: { taxable: true } })
+  await write('gstInvoicesProducts.update: nothing matches', 'gstInvoicesProducts.update', { target: { match: { filter: 'gst_off', search: ' zz-no-such-product ' } }, change: { hsCode: '8471' } })
+  await write('gstInvoicesProducts.update: nothing to change', 'gstInvoicesProducts.update', { target: { ids: [NOPE2] }, change: {} }, 'fallback')
+  await write('gstInvoicesProducts.update: rate off the list', 'gstInvoicesProducts.update', { target: { ids: [NOPE2] }, change: { gstRatePercent: 7 } }, 'fallback')
+  if (prod) {
+    const [vs] = (await oTs`select coalesce(jsonb_agg(jsonb_build_array(id, hs_code, gst_rate_percent, taxable)), '[]'::jsonb) as v from variant where product_id = ${prod.id}`) as { v: [string, string | null, number | null, boolean][] }[]
+    await write('gstInvoicesProducts.update: HSN and rate', 'gstInvoicesProducts.update', { target: { ids: [prod.id] }, change: { hsCode: ' 847160 ', gstRatePercent: 18 } })
+    await both(async (sql) => {
+      await sql`update product set hs_code = ${prod.hs_code}, gst_rate_percent = ${prod.gst_rate_percent} where id = ${prod.id}`
+      for (const [id, hs, rate, taxable] of vs?.v ?? []) await sql`update variant set hs_code = ${hs}, gst_rate_percent = ${rate}, taxable = ${taxable} where id = ${id}`
+    })
+  }
+
+  await both(async (sql) => {
+    await sql`update store set apps = ${sql.json(savedApps?.apps as never)} where id = ${storeId}`
+    if (!hadSettings) await sql`delete from invoice_settings where store_id = ${storeId}`
+  })
+}
+
+// ---- finance3 (fin_purchase.rs): purchase charges, purchase documents, PO email refusals, monthly expenses, profit cost rates ----
+if (want('finance3')) {
+  const loc = ((await oTs`select id from location where is_default limit 1`) as { id: string }[])[0]?.id as string
+  const [{ n: pn }] = (await oTs`select coalesce(max(number), 0)::int + 800 as n from purchase_order where store_id = ${storeId}`) as { n: number }[]
+  const [{ n: sn }] = (await oTs`select coalesce(max(number), 0)::int + 800 as n from inbound_shipment where store_id = ${storeId}`) as { n: number }[]
+  const g = (k: string) => fid(`fin3${k}`)
+  const extractedObj = { shape: 'supplier_invoice', data: { lines: [] } }
+  await both(async (sql) => {
+    await sql`insert into product (id, store_id, handle, title, status, created_at, updated_at) values
+      (${g('P1')}, ${storeId}, 'parity-fin3-one', 'Parity Fin3 one', 'active', ${past}, ${past})`
+    await sql`insert into variant (id, store_id, product_id, title, price_paise, position, cost_paise, weight_grams, updated_at) values
+      (${g('V1')}, ${storeId}, ${g('P1')}, 'A', 2000, 0, 1000, 200, ${past}),
+      (${g('V2')}, ${storeId}, ${g('P1')}, 'B', 1000, 1, 500, null, ${past})`
+    await sql`insert into inventory_level (id, store_id, variant_id, location_id, on_hand) values (${g('IL1')}, ${storeId}, ${g('V1')}, ${loc}, 5)`
+    await sql`insert into inbound_shipment (id, store_id, number, status, created_at, updated_at) values
+      (${g('IS1')}, ${storeId}, ${sn + 1}, 'planned', ${past}, ${past}),
+      (${g('IS2')}, ${storeId}, ${sn + 2}, 'planned', ${past}, ${past})`
+    await sql`insert into purchase_order (id, store_id, number, supplier_name, location_id, status, ordered_at, inbound_shipment_id, currency, fx_rate, created_at, updated_at) values
+      (${g('PO1')}, ${storeId}, ${pn + 1}, 'Parity Fin3', ${loc}, 'ordered', ${past}, null, 'INR', '1', ${past}, ${past}),
+      (${g('PO2')}, ${storeId}, ${pn + 2}, 'Parity Fin3', ${loc}, 'cancelled', null, null, 'INR', '1', ${past}, ${past}),
+      (${g('PO3')}, ${storeId}, ${pn + 3}, 'Parity Fin3', ${loc}, 'ordered', ${past}, ${g('IS1')}, 'INR', '1', ${past}, ${past}),
+      (${g('PO4')}, ${storeId}, ${pn + 4}, 'Parity Fin3', ${loc}, 'draft', null, null, 'USD', '83', ${past}, ${past}),
+      (${g('PO5')}, ${storeId}, ${pn + 5}, 'Parity Fin3', ${loc}, 'ordered', ${past}, ${g('IS2')}, 'USD', '80', ${past}, ${past})`
+    // L1: 2 of 4 received and costed at 1000 each (booked 2000), so a new charge revalues V1.
+    await sql`insert into purchase_order_line (id, store_id, purchase_order_id, variant_id, quantity, received, unit_price_minor, unit_cost_paise, landed_unit_cost_paise, costed_units, booked_cost_paise) values
+      (${g('L1')}, ${storeId}, ${g('PO1')}, ${g('V1')}, 4, 2, 1000, 1000, 1000, 2, 2000),
+      (${g('L2')}, ${storeId}, ${g('PO1')}, ${g('V2')}, 2, 0, 500, 500, 500, 0, 0),
+      (${g('L3')}, ${storeId}, ${g('PO3')}, ${g('V1')}, 3, 0, 800, 800, 800, 0, 0),
+      (${g('L4')}, ${storeId}, ${g('PO4')}, ${g('V2')}, 1, 0, 1000, 83000, 83000, 0, 0),
+      (${g('L5')}, ${storeId}, ${g('PO5')}, ${g('V2')}, 2, 0, 1000, 80000, 80000, 0, 0),
+      (${g('L6')}, ${storeId}, ${g('PO2')}, ${g('V2')}, 1, 0, 100, 100, 100, 0, 0)`
+    await sql`insert into purchase_charge (id, store_id, purchase_order_id, kind, amount_minor, split_method, created_at) values
+      (${g('CH1')}, ${storeId}, ${g('PO1')}, 'freight_local', 1000, 'by_value', ${past}),
+      (${g('CH2')}, ${storeId}, ${g('PO2')}, 'other', 300, 'by_value', ${past})`
+    const doc = (k: string, po: string | null, sh: string | null, status: string, extracted: unknown = null, applied: Date | null = null) =>
+      sql`insert into purchase_document (id, store_id, purchase_order_id, inbound_shipment_id, kind, file_key, file_name, mime_type, size_bytes, status, extracted, applied_at, created_at, updated_at) values
+        (${g(k)}, ${storeId}, ${po}, ${sh}, 'supplier_invoice', ${`stores/${storeId}/private/purchase-documents/${g(k)}.pdf`}, ${`${k}.pdf`}, 'application/pdf', 1234, ${status}, ${extracted === null ? null : sql.json(extracted as never)}, ${applied}, ${past}, ${past})`
+    await doc('D1', g('PO1'), null, 'ready')
+    await doc('D2', g('PO1'), null, 'applied', null, past)
+    await doc('D3', g('PO1'), null, 'pending')
+    await doc('D4', null, g('IS2'), 'ready')
+    await doc('D5', g('PO4'), null, 'ready')
+    await doc('D6', g('PO1'), null, 'ready', extractedObj)
+    await doc('D7', g('PO1'), null, 'ready')
+    await doc('D8', null, g('IS1'), 'ready')
+    await doc('D9', null, g('IS1'), 'pending')
+    await sql`insert into monthly_expense (id, store_id, series_id, name, category, amount_paise, starts_on, ends_on, created_at, updated_at) values
+      (${g('ME1')}, ${storeId}, ${g('ME1')}, 'Parity rent', 'rent', 2500000, '2026-01-01', null, ${past}, ${past}),
+      (${g('ME2')}, ${storeId}, ${g('ME2')}, 'Parity tool', 'software', 90000, '2026-01-01', '2026-03-01', ${past}, ${past}),
+      (${g('ME3')}, ${storeId}, ${g('ME3')}, 'Parity staff', 'staff', 1000000, '2026-02-01', null, ${past}, ${past})`
+  })
+  // profitCosts.save rewrites store.apps: keep each copy's own to put back.
+  const appsTs = ((await oTs`select apps from store where id = ${storeId}`) as { apps: unknown }[])[0]?.apps ?? null
+  const appsRs = ((await oRs`select apps from store where id = ${storeId}`) as { apps: unknown }[])[0]?.apps ?? null
+  await fresh()
+
+  // purchaseCharges
+  await write('purchaseCharges.add: order, by value', 'purchaseCharges.add', { purchaseOrderId: g('PO1'), kind: 'freight_local', amountMinor: 5000 })
+  await write('purchaseCharges.add: manual split', 'purchaseCharges.add', {
+    purchaseOrderId: g('PO1'), kind: 'cha_fee', amountMinor: 900, splitMethod: 'manual', payee: ' Agent ', note: '', incurredAt: '2026-11-02',
+    manualSplits: [{ lineId: g('L1'), amountPaise: 600 }, { lineId: g('L2'), amountPaise: 300 }],
+  })
+  await write('purchaseCharges.add: manual mismatch', 'purchaseCharges.add', {
+    purchaseOrderId: g('PO1'), kind: 'cha_fee', amountMinor: 900, splitMethod: 'manual', manualSplits: [{ lineId: g('L1'), amountPaise: 100 }],
+  })
+  await write('purchaseCharges.add: line of another order', 'purchaseCharges.add', {
+    purchaseOrderId: g('PO1'), kind: 'other', amountMinor: 100, splitMethod: 'specific_lines', splitLineIds: [g('L3')],
+  })
+  await write('purchaseCharges.add: specific lines', 'purchaseCharges.add', {
+    purchaseOrderId: g('PO1'), kind: 'other', amountMinor: 700, splitMethod: 'specific_lines', splitLineIds: [g('L2')], gstPaise: 126,
+  })
+  await write('purchaseCharges.add: foreign currency igst', 'purchaseCharges.add', { purchaseOrderId: g('PO1'), kind: 'customs_igst', amountMinor: 1050, currency: 'USD', fxRate: ' 83.5 ' })
+  await write('purchaseCharges.add: shipment by weight', 'purchaseCharges.add', { inboundShipmentId: g('IS1'), kind: 'freight_insurance', amountMinor: 2400 })
+  await write('purchaseCharges.add: cancelled order', 'purchaseCharges.add', { purchaseOrderId: g('PO2'), kind: 'other', amountMinor: 100 })
+  await write('purchaseCharges.add: unknown order', 'purchaseCharges.add', { purchaseOrderId: NOPE2, kind: 'other', amountMinor: 100 })
+  await write('purchaseCharges.add: unknown shipment', 'purchaseCharges.add', { inboundShipmentId: NOPE2, kind: 'other', amountMinor: 100 })
+  await write('purchaseCharges.add: credit on freight', 'purchaseCharges.add', { purchaseOrderId: g('PO1'), kind: 'freight_local', amountMinor: -100 }, 'fallback')
+  await write('purchaseCharges.add: two owners', 'purchaseCharges.add', { purchaseOrderId: g('PO1'), inboundShipmentId: g('IS1'), kind: 'other', amountMinor: 100 }, 'fallback')
+  await write('purchaseCharges.add: bad rate', 'purchaseCharges.add', { purchaseOrderId: g('PO1'), kind: 'other', amountMinor: 100, currency: 'USD', fxRate: '0' }, 'fallback')
+  await write('purchaseCharges.update', 'purchaseCharges.update', { id: g('CH1'), kind: 'goods_adjustment', amountMinor: -400, payee: 'Supplier' })
+  await write('purchaseCharges.update: unknown', 'purchaseCharges.update', { id: NOPE2, kind: 'other', amountMinor: 1 })
+  await write('purchaseCharges.update: cancelled order', 'purchaseCharges.update', { id: g('CH2'), kind: 'other', amountMinor: 1 })
+  await write('purchaseCharges.remove', 'purchaseCharges.remove', { id: g('CH1') })
+  await write('purchaseCharges.remove: on a cancelled order', 'purchaseCharges.remove', { id: g('CH2') })
+  await write('purchaseCharges.remove: unknown', 'purchaseCharges.remove', { id: NOPE2 })
+
+  // purchaseDocuments
+  await write('purchaseDocuments.review: not read yet', 'purchaseDocuments.review', { id: g('D3') })
+  await write('purchaseDocuments.review: on a shipment', 'purchaseDocuments.review', { id: g('D9') })
+  await write('purchaseDocuments.review: read by AI', 'purchaseDocuments.review', { id: g('D6') }, 'fallback')
+  await write('purchaseDocuments.review: unknown', 'purchaseDocuments.review', { id: NOPE2 })
+  await write('purchaseDocuments.download: unknown', 'purchaseDocuments.download', { id: NOPE2 })
+  await write('purchaseDocuments.download', 'purchaseDocuments.download', { id: g('D1') }, 'fallback')
+  await write('purchaseDocuments.apply: not read', 'purchaseDocuments.apply', { id: g('D3') })
+  await write('purchaseDocuments.apply: applied', 'purchaseDocuments.apply', { id: g('D2') })
+  await write('purchaseDocuments.apply: unknown', 'purchaseDocuments.apply', { id: NOPE2 })
+  await write('purchaseDocuments.apply: line of another order', 'purchaseDocuments.apply', { id: g('D7'), lines: [{ lineId: g('L3'), variantId: g('V1'), quantity: 1, unitPriceMinor: 1 }] })
+  await write('purchaseDocuments.apply: new line on a shipment', 'purchaseDocuments.apply', { id: g('D8'), lines: [{ variantId: g('V2'), quantity: 1, unitPriceMinor: 1 }] })
+  await write('purchaseDocuments.apply: draft lines', 'purchaseDocuments.apply', { id: g('D7'), lines: [{ lineId: g('L1'), variantId: g('V1'), quantity: 5, unitPriceMinor: 900 }] }, 'fallback')
+  await write('purchaseDocuments.apply: product twice', 'purchaseDocuments.apply', { id: g('D7'), lines: [{ variantId: g('V1'), quantity: 1, unitPriceMinor: 1 }, { variantId: g('V1'), quantity: 2, unitPriceMinor: 1 }] }, 'fallback')
+  await write('purchaseDocuments.apply: rate without currency', 'purchaseDocuments.apply', { id: g('D7'), fxRate: '80' }, 'fallback')
+  await write('purchaseDocuments.apply: charges', 'purchaseDocuments.apply', {
+    id: g('D1'), charges: [{ kind: 'freight_local', amountMinor: 1500 }, { kind: 'bank_fx', amountMinor: 200, splitMethod: 'equally' }],
+  })
+  await write('purchaseDocuments.apply: shipment rate and Bill of Entry', 'purchaseDocuments.apply', {
+    id: g('D4'), currency: 'USD', fxRate: '82.5', billOfEntry: { number: 'BE-77', date: '2026-11-20', port: '' },
+    charges: [{ kind: 'customs_bcd', amountMinor: 3000 }],
+  })
+  await write('purchaseDocuments.apply: draft currency switch', 'purchaseDocuments.apply', { id: g('D5'), currency: 'EUR', fxRate: '90.25' })
+  await write('purchaseDocuments.reset', 'purchaseDocuments.reset', { id: g('D2') })
+  await write('purchaseDocuments.reset: not applied', 'purchaseDocuments.reset', { id: g('D3') })
+  await write('purchaseDocuments.reset: unknown', 'purchaseDocuments.reset', { id: NOPE2 })
+  await write('purchaseDocuments.delete: unknown', 'purchaseDocuments.delete', { id: NOPE2 })
+  // The file delete goes to the store's bucket: only against the local fake S3 (content9 named too).
+  if (fakeS3Mod) await write('purchaseDocuments.delete', 'purchaseDocuments.delete', { id: g('D9') })
+  await write('purchaseDocuments.read', 'purchaseDocuments.read', { id: g('D3') }, 'fallback')
+
+  // purchaseOrders.email: refusals only (the send itself is never swept: it would mail out).
+  await write('purchaseOrders.email: unknown', 'purchaseOrders.email', { id: NOPE2, to: 'supplier@parity.test' })
+  await write('purchaseOrders.email: cancelled', 'purchaseOrders.email', { id: g('PO2'), to: ' Supplier@Parity.test ', message: 'Hi' })
+  await write('purchaseOrders.pdf', 'purchaseOrders.pdf', { id: g('PO1') }, 'fallback')
+
+  // monthlyExpenses
+  await write('monthlyExpenses.create', 'monthlyExpenses.create', { name: ' Parity ads ', category: 'marketing', amountPaise: 150000, startsOn: '2026-06' })
+  await write('monthlyExpenses.create: one-off', 'monthlyExpenses.create', { name: 'Parity audit', amountPaise: 0, startsOn: '2026-07', endsOn: '2026-07' })
+  await write('monthlyExpenses.create: ends before it starts', 'monthlyExpenses.create', { name: 'Parity x', amountPaise: 1, startsOn: '2026-07', endsOn: '2026-06' })
+  await write('monthlyExpenses.create: not a month', 'monthlyExpenses.create', { name: 'Parity x', amountPaise: 1, startsOn: '2026-13' }, 'fallback')
+  await write('monthlyExpenses.update: in place', 'monthlyExpenses.update', { id: g('ME3'), name: 'Parity staff', category: 'staff', amountPaise: 1200000, fromMonth: '2025-12' })
+  await write('monthlyExpenses.update: from a later month', 'monthlyExpenses.update', { id: g('ME1'), name: 'Parity rent', category: 'rent', amountPaise: 2750000, fromMonth: '2026-09', endsOn: '2027-01' })
+  await write('monthlyExpenses.update: from January', 'monthlyExpenses.update', { id: g('ME3'), name: 'Parity staff', amountPaise: 1300000, fromMonth: '2027-01' })
+  await write('monthlyExpenses.update: after it ended', 'monthlyExpenses.update', { id: g('ME2'), name: 'Parity tool', amountPaise: 1, fromMonth: '2026-05' })
+  await write('monthlyExpenses.update: ends before start', 'monthlyExpenses.update', { id: g('ME2'), name: 'Parity tool', amountPaise: 1, fromMonth: '2026-01', endsOn: '2025-12' })
+  await write('monthlyExpenses.update: unknown', 'monthlyExpenses.update', { id: NOPE2, name: 'x', amountPaise: 1, fromMonth: '2026-01' })
+  await write('monthlyExpenses.delete', 'monthlyExpenses.delete', { id: g('ME2') })
+  await write('monthlyExpenses.delete: again', 'monthlyExpenses.delete', { id: g('ME2') })
+  await write('monthlyExpenses.delete: whole series', 'monthlyExpenses.delete', { id: g('ME1') })
+
+  // profitCosts.save (store.apps put back after)
+  await write('profitCosts.save', 'profitCosts.save', {
+    codFee: { percentBps: 200, fixedPaise: 3000 }, defaultDeliveryPaise: 8000,
+    gatewayFees: { razorpay: { percentBps: 199 } }, gatewayMethodFees: { cashfree: { upi: { percentBps: 0, fixedPaise: 0 } } },
+  })
+  await write('profitCosts.save: defaults', 'profitCosts.save', {})
+  await oTs`update store set apps = ${appsTs === null ? null : oTs.json(appsTs as never)} where id = ${storeId}`
+  await oRs`update store set apps = ${appsRs === null ? null : oRs.json(appsRs as never)} where id = ${storeId}`
+  await fresh()
+}
+
+// PW_ONLY=finance4 (finance wave C): companies.* and companyContracts.* writes (fin_companies.rs).
+// No email is ever sent: the one send case that hands back is a draft whose draft order was
+// already placed, so TS refuses it in buildContractSnapshot before any email.
+if (want('finance4')) {
+  const [savedPrefs] = (await oTs`select preferences from store where id = ${storeId}`) as { preferences: unknown }[]
+  const [{ n: f4n }] = (await oTs`select coalesce(max(number), 0)::int + 900 as n from "order"`) as { n: number }[]
+  const day = (d: string) => d
+  await both(async (sql) => {
+    await sql`insert into customer (id, store_id, email, name, tags, created_at, updated_at) values
+      (${fid('f4C1')}, ${storeId}, 'f4a@parity.test', 'Parity F4 A', ${[]}, ${past}, ${past}),
+      (${fid('f4C2')}, ${storeId}, 'f4b@parity.test', 'Parity F4 B', ${[]}, ${past}, ${past}),
+      (${fid('f4C3')}, ${storeId}, null, 'Parity F4 no email', ${[]}, ${past}, ${past}),
+      (${fid('f4C4')}, ${storeId}, 'f4d@parity.test', 'Parity F4 D', ${[]}, ${past}, ${past})`
+    await sql`insert into company (id, store_id, name, created_at, updated_at) values
+      (${fid('f4K1')}, ${storeId}, 'Parity Traders', ${past}, ${past}),
+      (${fid('f4K2')}, ${storeId}, 'Parity Signed Co', ${past}, ${past})`
+    await sql`update customer set company_id = ${fid('f4K1')} where id in (${fid('f4C1')}, ${fid('f4C3')})`
+    await sql`update customer set company_id = ${fid('f4K2')} where id = ${fid('f4C2')}`
+    // A placed (not draft) order of a K1 contact, for the send that TS refuses after the hand-back.
+    await sql`insert into "order" (id, store_id, number, status, payment_status, is_test, subtotal_paise, total_paise, placed_at, customer_id)
+      values (${fid('f4O1')}, ${storeId}, ${f4n + 1}, 'open', 'unpaid', false, 1000, 1000, ${past}, ${fid('f4C1')})`
+    const c = (k: string, company: string, status: string, signer: string | null, body: string, ends: string | null, extra: Record<string, unknown> = {}) => ({
+      id: fid(k), store_id: storeId, company_id: fid(company), name: `Parity ${k}`, body, status, payment_terms: 'net_30',
+      starts_on: day('2026-01-01'), ends_on: ends, signer_customer_id: signer ? fid(signer) : null, link_days: 14,
+      snapshot: null, snapshot_sha256: null, sent_at: null, signed_at: null, signed_name: null, signature: null, draft_order_id: null,
+      created_at: past, updated_at: past, ...extra,
+    })
+    const frozen = { snapshot: sql.json({ v: 1, name: 'x' } as never), snapshot_sha256: 'f'.repeat(64), sent_at: past }
+    const rows = [
+      c('f4T1', 'f4K1', 'draft', 'f4C1', '1. Supply\nParity text', null),
+      c('f4T2', 'f4K1', 'sent', 'f4C1', 'Sent text', null, frozen),
+      c('f4T3', 'f4K2', 'signed', 'f4C2', 'Signed text', null, { ...frozen, signed_at: past, signed_name: 'Parity B', signature: sql.json([[[0, 0], [100, 0]]] as never) }),
+      c('f4T4', 'f4K1', 'draft', 'f4C3', 'No email signer', null),
+      c('f4T5', 'f4K1', 'draft', null, 'No signer', null),
+      c('f4T6', 'f4K1', 'draft', 'f4C1', '   ', null),
+      c('f4T7', 'f4K1', 'draft', 'f4C1', 'Ended', '2020-01-01'),
+      c('f4T8', 'f4K1', 'draft', 'f4C1', 'Placed draft order', null, { draft_order_id: fid('f4O1') }),
+    ]
+    for (const r of rows) await sql`insert into company_contract ${sql(r as never)}`
+  })
+  await fresh()
+  const K1 = fid('f4K1')
+  const K2 = fid('f4K2')
+  const addr = { name: ' Parity HQ ', line1: '12 MG Road', line2: '', city: 'Pune', stateCode: 'MH', pincode: '411001', phone: '' }
+  // Companies.
+  await write('companies.create: full, GSTIN upper-cased, blank note', 'companies.create', { name: ' New Parity Co ', gstin: '27aapfu0939f1zv', note: '', billingAddress: addr, shippingAddress: { ...addr, country: 'IN', line2: 'Floor 2', phone: '9000000000' } })
+  await write('companies.create: blank GSTIN is none', 'companies.create', { name: 'Blank GSTIN Co', gstin: '   ' })
+  await write('companies.create: GSTIN typo', 'companies.create', { name: 'Typo Co', gstin: '27AAPFU0939F1ZW' })
+  await write('companies.create: GSTIN state', 'companies.create', { name: 'State Co', gstin: '99AAPFU0939F1ZV' })
+  await write('companies.create: GSTIN shape', 'companies.create', { name: 'Shape Co', gstin: 'ABC' })
+  await write('companies.create: empty name (zod)', 'companies.create', { name: '  ' }, 'fallback')
+  await write('companies.update: some fields', 'companies.update', { id: K1, gstin: null, note: 'Pays late', billingAddress: addr })
+  await write('companies.update: name only', 'companies.update', { id: K1, name: 'Parity Traders Ltd' })
+  await write('companies.update: missing', 'companies.update', { id: NOPE2, name: 'x' })
+  await write('companies.addContact: moves a customer', 'companies.addContact', { companyId: K1, customerId: fid('f4C4') })
+  await write('companies.addContact: no company', 'companies.addContact', { companyId: NOPE2, customerId: fid('f4C4') })
+  await write('companies.addContact: no customer', 'companies.addContact', { companyId: K1, customerId: NOPE2 })
+  await write('companies.removeContact: removed', 'companies.removeContact', { companyId: K1, customerId: fid('f4C4') })
+  await write('companies.removeContact: not a contact', 'companies.removeContact', { companyId: K1, customerId: fid('f4C4') })
+  // Contracts while off.
+  const draft = (extra: Record<string, unknown> = {}) => ({ companyId: K1, name: ' Parity contract ', body: ' Hello {company} ', paymentTerms: 'net_30', startsOn: '2026-02-01', signerCustomerId: fid('f4C1'), ...extra })
+  await write('contracts.save: contracts off', 'companyContracts.save', { contract: draft() })
+  await write('contracts.pdf: contracts off', 'companyContracts.pdf', { id: fid('f4T3') })
+  await write('contracts.cancelLink: contracts off', 'companyContracts.cancelLink', { id: fid('f4T2') })
+  await write('contracts.setSigner: contracts off', 'companyContracts.setSigner', { companyId: K1, customerId: fid('f4C1'), signs: true })
+  await write('contracts.updateSettings: on', 'companyContracts.updateSettings', { enabled: true })
+  // Save.
+  await write('contracts.save: new draft', 'companyContracts.save', { contract: draft({ templateKey: 'supply', linkDays: 30, endsOn: '2027-01-31' }) })
+  await write('contracts.save: signer not a contact', 'companyContracts.save', { contract: draft({ signerCustomerId: fid('f4C2') }) })
+  await write('contracts.save: no company', 'companyContracts.save', { contract: draft({ companyId: NOPE2, signerCustomerId: null }) })
+  await write('contracts.save: price list gone', 'companyContracts.save', { contract: draft({ catalogId: NOPE2 }) })
+  await write('contracts.save: draft order not this company', 'companyContracts.save', { contract: draft({ draftOrderId: NOPE2 }) })
+  await write('contracts.save: change a draft', 'companyContracts.save', { id: fid('f4T1'), contract: draft({ name: 'Renamed', endsOn: null, signerCustomerId: null }) })
+  await write('contracts.save: sent one', 'companyContracts.save', { id: fid('f4T2'), contract: draft() })
+  await write('contracts.save: signed one', 'companyContracts.save', { id: fid('f4T3'), contract: draft({ companyId: K2, signerCustomerId: null }) })
+  await write('contracts.save: other company', 'companyContracts.save', { id: fid('f4T1'), contract: draft({ companyId: K2, signerCustomerId: null }) })
+  await write('contracts.save: missing id', 'companyContracts.save', { id: NOPE2, contract: draft() })
+  await write('contracts.save: end before start (zod refine)', 'companyContracts.save', { contract: draft({ endsOn: '2025-01-01' }) }, 'fallback')
+  // Send: the refusals, then the hand-back (TS refuses the placed draft order, no email).
+  await write('contracts.send: signed', 'companyContracts.send', { id: fid('f4T3') })
+  await write('contracts.send: no signer', 'companyContracts.send', { id: fid('f4T5') })
+  await write('contracts.send: signer has no email', 'companyContracts.send', { id: fid('f4T4') })
+  await write('contracts.send: blank text', 'companyContracts.send', { id: fid('f4T6') })
+  await write('contracts.send: end date passed', 'companyContracts.send', { id: fid('f4T7') })
+  await write('contracts.send: missing', 'companyContracts.send', { id: NOPE2 })
+  await write('contracts.send: sendable (TS refuses the placed draft order)', 'companyContracts.send', { id: fid('f4T8') }, 'fallback')
+  // Cancel, delete, signers, PDF.
+  await write('contracts.cancelLink: sent one', 'companyContracts.cancelLink', { id: fid('f4T2') })
+  await write('contracts.cancelLink: draft', 'companyContracts.cancelLink', { id: fid('f4T1') })
+  await write('contracts.cancelLink: signed', 'companyContracts.cancelLink', { id: fid('f4T3') })
+  await write('contracts.delete: signed', 'companyContracts.delete', { id: fid('f4T3') })
+  await write('contracts.delete: unsigned', 'companyContracts.delete', { id: fid('f4T5') })
+  await write('contracts.delete: missing', 'companyContracts.delete', { id: NOPE2 })
+  await write('contracts.setSigner: signs', 'companyContracts.setSigner', { companyId: K1, customerId: fid('f4C1'), signs: true })
+  await write('contracts.setSigner: signs again', 'companyContracts.setSigner', { companyId: K1, customerId: fid('f4C1'), signs: true })
+  await write('contracts.setSigner: not a contact', 'companyContracts.setSigner', { companyId: K1, customerId: fid('f4C2'), signs: true })
+  await write('contracts.setSigner: taken away', 'companyContracts.setSigner', { companyId: K1, customerId: fid('f4C1'), signs: false })
+  await write('contracts.pdf: not signed', 'companyContracts.pdf', { id: fid('f4T1') })
+  await write('contracts.pdf: missing', 'companyContracts.pdf', { id: NOPE2 })
+  await write('contracts.pdf: signed (PDF in TS)', 'companyContracts.pdf', { id: fid('f4T3') }, 'fallback')
+  // Deleting companies.
+  await write('companies.delete: signed contract', 'companies.delete', { id: K2 })
+  await write('companies.delete: with unsigned contracts', 'companies.delete', { id: K1 })
+  await write('companies.delete: missing', 'companies.delete', { id: NOPE2 })
+  await write('contracts.updateSettings: off', 'companyContracts.updateSettings', { enabled: false })
+  await both(async (sql) => {
+    await sql`update store set preferences = ${savedPrefs?.preferences == null ? null : sql.json(savedPrefs.preferences as never)} where id = ${storeId}`
+  })
+  await fresh()
+}
+
+// PW_ONLY=finance5 (finance wave C): the COD & RTO app (fin_codrto.rs): risky orders, return
+// reasons, scoring again, scoring open orders, confirmed by phone, settings.
+if (want('finance5')) {
+  const [savedApps] = (await oTs`select apps from store where id = ${storeId}`) as { apps: unknown }[]
+  const [{ n: f5n }] = (await oTs`select coalesce(max(number), 0)::int + 950 as n from "order"`) as { n: number }[]
+  const at = (h: number) => new Date(past.getTime() + h * 3_600_000)
+  await both(async (sql) => {
+    // Not installed first.
+    await sql`update store set apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}', (select coalesce(jsonb_agg(x), '[]'::jsonb) from jsonb_array_elements_text(coalesce(apps->'installed', '[]'::jsonb)) x where x <> 'cod-rto')) where id = ${storeId}`
+    await sql`insert into address (id, store_id, name, line1, city, state_code, pincode, country, phone) values
+      (${fid('f5A1')}, ${storeId}, 'Parity', 'Flat 12, Tower B, Sector 45', 'Bengaluru', 'KA', '560099', 'IN', '9000000001'),
+      (${fid('f5A2')}, ${storeId}, 'Parity', 'Near temple', 'Bengaluru', 'KA', '560099', 'IN', '9000000001')`
+    const o = (k: string, n: number, h: number, status: string, ful: string, method: string | null, total: number, addr: string | null, extra: Record<string, unknown> = {}) => ({
+      id: fid(k), store_id: storeId, number: f5n + n, status, fulfillment_status: ful, payment_status: 'unpaid', is_test: false,
+      subtotal_paise: total, total_paise: total, placed_at: at(h), payment_method: method, shipping_address_id: addr ? fid(addr) : null,
+      phone: '9000000001', email: 'F5@Parity.test', tags: [], ...extra,
+    })
+    const orders = [
+      o('f5O1', 1, 1, 'open', 'unfulfilled', 'cod', 600000, 'f5A2', { tags: ['cod-unconfirmed', 'vip'], cod_verification: 'pending' }),
+      o('f5O2', 2, 2, 'open', 'unfulfilled', 'razorpay', 5000, 'f5A1'),
+      o('f5O3', 3, 3, 'cancelled', 'unfulfilled', 'cod', 5000, 'f5A1'),
+      o('f5O4', 4, 4, 'completed', 'delivered', 'cod', 5000, 'f5A1'),
+      o('f5O5', 5, 5, 'completed', 'delivered', 'cod', 5000, 'f5A1', { phone: '9000000002', email: 'other@parity.test' }),
+      o('f5O6', 6, 6, 'open', 'unfulfilled', 'cod', 5000, null),
+      o('f5O7', 7, 7, 'open', 'unfulfilled', null, 5000, 'f5A1', { import_meta: sql.json({ paymentMethod: 'Cash on Delivery (COD)' } as never), phone: '9000000003', email: null }),
+    ]
+    for (const r of orders) await sql`insert into "order" ${sql(r as never)}`
+    // Five finished parcels to the PIN code, two came back.
+    const sh = [['f5S1', 'f5O3', 'rto'], ['f5S2', 'f5O4', 'delivered'], ['f5S3', 'f5O5', 'rto'], ['f5S4', 'f5O5', 'delivered'], ['f5S5', 'f5O4', 'delivered']]
+    for (const [k, ord, status] of sh) {
+      await sql`insert into shipment (id, store_id, order_id, provider, waybill, status, created_at, updated_at) values (${fid(k as string)}, ${storeId}, ${fid(ord as string)}, 'delhivery', ${`PW-F5-${k}`}, ${status as string}, ${past}, ${past})`
+    }
+  })
+  await fresh()
+  await write('codRto.orders: not installed', 'codRto.orders', {})
+  await write('codRto.rescore: not installed', 'codRto.rescore', { orderId: fid('f5O1') })
+  await both(async (sql) => {
+    await sql`update store set apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}', coalesce(apps->'installed', '[]'::jsonb) || '["cod-rto"]'::jsonb) where id = ${storeId}`
+  })
+  await fresh()
+  await write('codRto.settings.save: thresholds', 'codRto.settings.save', { risk: { mediumAt: 20, highAt: 50 }, verification: { sendTo: 'risky' } })
+  await write('codRto.settings.save: high under medium (refine)', 'codRto.settings.save', { risk: { mediumAt: 50, highAt: 40 } }, 'fallback')
+  await write('codRto.rescore: COD, short address, big order', 'codRto.rescore', { orderId: fid('f5O1') })
+  await write('codRto.rescore: prepaid, halved', 'codRto.rescore', { orderId: fid('f5O2') })
+  await write('codRto.rescore: imported COD from import_meta', 'codRto.rescore', { orderId: fid('f5O7') })
+  await write('codRto.rescore: no address', 'codRto.rescore', { orderId: fid('f5O6') })
+  await write('codRto.rescore: missing', 'codRto.rescore', { orderId: NOPE2 })
+  await write('codRto.markConfirmed: COD', 'codRto.markConfirmed', { orderId: fid('f5O1') })
+  await write('codRto.markConfirmed: not COD', 'codRto.markConfirmed', { orderId: fid('f5O2') })
+  await write('codRto.orders: high (default open only)', 'codRto.orders', { filter: 'high' })
+  await write('codRto.orders: all, page 2 of 1', 'codRto.orders', { filter: 'all', openOnly: false, page: 2, perPage: 1 })
+  await write('codRto.orders: pending', 'codRto.orders', { filter: 'pending', openOnly: false })
+  await write('codRto.returnReasons: 30 days', 'codRto.returnReasons', { days: 30 })
+  await write('codRto.returnReasons: default window', 'codRto.returnReasons', {})
+  await write('codRto.returnReasons: 15 days (refine)', 'codRto.returnReasons', { days: 15 }, 'fallback')
+  await write('codRto.scoreOpen: open unscored orders', 'codRto.scoreOpen', {})
+  await both(async (sql) => {
+    await sql`update store set apps = ${savedApps?.apps == null ? null : sql.json(savedApps.apps as never)} where id = ${storeId}`
+  })
+  await fresh()
+}
+
 // PW_ONLY=money15 (round 15, money, unswept when written): refunds through Cashfree, Snapmint,
 // Velocity and Decentro against the local gateway fakes (tools/gateway_fakes.ts, one per side,
 // made-up keys), and the courier wallet cards (Shiprocket's live balance from the courier fake).
