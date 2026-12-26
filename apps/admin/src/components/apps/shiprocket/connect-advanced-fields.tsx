@@ -11,6 +11,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from '@commerce/ui/sh
 import { Input } from '@commerce/ui/shadcn/input'
 import { shiprocketAppContent } from '@/data/shiprocket'
 import { useCopy } from '@/hooks/use-copy'
+import { useStoreId, webhookStoreId } from '@/hooks/use-store-id'
 import { useWorkerUrl } from '@/hooks/use-worker-url'
 
 type ConnectAdvancedFieldsProps = {
@@ -33,6 +34,7 @@ export default function ConnectAdvancedFields({
 }: ConnectAdvancedFieldsProps) {
   // Hooks
   const workerUrl = useWorkerUrl()
+  const storeId = useStoreId()
   const copy = useCopy(shiprocketAppContent.connect.advanced)
 
   // Derived
@@ -42,7 +44,7 @@ export default function ConnectAdvancedFields({
         {copy.webhookNeedsDomain}
         <br />
         <code className="rounded bg-muted px-1 py-0.5 font-mono text-foreground">
-          {`${workerUrl}${courierWebhookPath('shiprocket', '<store id>')}`}
+          {`${workerUrl}${courierWebhookPath('shiprocket', webhookStoreId(storeId))}`}
         </code>
       </p>
     )

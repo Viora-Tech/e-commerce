@@ -17,6 +17,7 @@ import {
 } from '@commerce/ui/shadcn/collapsible'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
+import { useStoreId, webhookStoreId } from '@/hooks/use-store-id'
 import { useWorkerUrl } from '@/hooks/use-worker-url'
 
 type CourierAdvancedCopy = {
@@ -53,6 +54,7 @@ export default function CourierAdvancedFields({
 }: CourierAdvancedFieldsProps) {
   // Hooks
   const workerUrl = useWorkerUrl()
+  const storeId = useStoreId()
 
   return (
     <Collapsible open={open} onOpenChange={onOpenChange}>
@@ -96,7 +98,7 @@ export default function CourierAdvancedFields({
               {copy.webhookNeedsDomain}
               <br />
               <code className="rounded bg-muted px-1 py-0.5 font-mono text-foreground">
-                {`${workerUrl}/webhooks/shipments/${providerId}/<store id>${urlSuffix}`}
+                {`${workerUrl}/webhooks/shipments/${providerId}/${webhookStoreId(storeId)}${urlSuffix}`}
               </code>
             </p>
           </div>

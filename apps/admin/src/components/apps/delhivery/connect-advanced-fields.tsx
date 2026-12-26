@@ -12,6 +12,7 @@ import { Input } from '@commerce/ui/shadcn/input'
 import { Switch } from '@commerce/ui/shadcn/switch'
 import { delhiveryAppContent } from '@/data/delhivery'
 import { useCopy } from '@/hooks/use-copy'
+import { useStoreId, webhookStoreId } from '@/hooks/use-store-id'
 import { useWorkerUrl } from '@/hooks/use-worker-url'
 
 type ConnectAdvancedFieldsProps = {
@@ -36,6 +37,7 @@ export default function ConnectAdvancedFields({
 }: ConnectAdvancedFieldsProps) {
   // Hooks
   const workerUrl = useWorkerUrl()
+  const storeId = useStoreId()
   const copy = useCopy(delhiveryAppContent).connect.advanced
 
   // Derived
@@ -44,7 +46,7 @@ export default function ConnectAdvancedFields({
     return (
       <div className="flex flex-col gap-2">
         <code className="w-fit rounded bg-muted px-1 py-0.5 font-mono text-caption text-foreground">
-          {`${workerUrl}/webhooks/shipments/delhivery/<store id>`}
+          {`${workerUrl}/webhooks/shipments/delhivery/${webhookStoreId(storeId)}`}
         </code>
         <Alert tone="info">
           <InfoIcon aria-hidden="true" />

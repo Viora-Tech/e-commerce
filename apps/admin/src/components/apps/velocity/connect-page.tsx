@@ -21,6 +21,7 @@ import { markDetailsSent, readDetailsSent } from '@/components/apps/snapmint/set
 import GatewayFeeCard from '@/components/payments/gateway-fee-card'
 import { velocityAppContent } from '@/data/velocity'
 import { useCopy } from '@/hooks/use-copy'
+import { useStoreId, webhookStoreId } from '@/hooks/use-store-id'
 import { useWorkerUrl } from '@/hooks/use-worker-url'
 import { api } from '@/lib/api-client'
 import { useStorageScope } from '@/lib/storage-scope'
@@ -61,13 +62,9 @@ export default function ConnectPage() {
   const workerUrl = useWorkerUrl()
   const { connect: copy } = useCopy(velocityAppContent)
   const storageScope = useStorageScope()
-  const [storeId, setStoreId] = useState<string | null>(null)
+  const storeId = useStoreId()
   /** Both things were emailed to Velocity: only the merchant knows, so they say so. */
   const [sent, setSent] = useState(false)
-
-  useEffect(() => {
-    api.store.current().then((s) => setStoreId(s?.id ?? null))
-  }, [])
 
   useEffect(() => setSent(readDetailsSent(storageScope, PROVIDER_ID)), [storageScope])
 
@@ -155,7 +152,7 @@ export default function ConnectPage() {
       below={
         <>
           <ConnectSetupCard
-            webhookUrl={`${workerUrl}/webhooks/payments/${PROVIDER_ID}/${storeId ?? '<store id>'}`}
+            webhookUrl={`${workerUrl}/webhooks/payments/${PROVIDER_ID}/${webhookStoreId(storeId)}`}
           />
           <GatewayFeeCard
             providerId={PROVIDER_ID}

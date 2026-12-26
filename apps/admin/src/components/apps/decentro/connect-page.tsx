@@ -1,7 +1,6 @@
 'use client'
 
 import { CreditCard } from '@commerce/ui/icons'
-import { useEffect, useState } from 'react'
 import ConnectFields, { type ConnectFieldSpec } from '@/components/apps/shared/connect-fields'
 import type { ModeSwitch } from '@/components/apps/shared/connect-mode-switch'
 import ProviderConnectPage, {
@@ -12,6 +11,7 @@ import ProviderConnectPage, {
 import type { FieldValues } from '@/components/apps/shared/provider-settings'
 import { decentroAppContent } from '@/data/decentro'
 import { useCopy } from '@/hooks/use-copy'
+import { useStoreId, webhookStoreId } from '@/hooks/use-store-id'
 import { useWorkerUrl } from '@/hooks/use-worker-url'
 import { api } from '@/lib/api-client'
 import ConnectAdvancedFields from './connect-advanced-fields'
@@ -68,11 +68,7 @@ export default function ConnectPage() {
   // Hooks
   const workerUrl = useWorkerUrl()
   const copy = useCopy(decentroAppContent.connect)
-  const [storeId, setStoreId] = useState<string | null>(null)
-
-  useEffect(() => {
-    api.store.current().then((s) => setStoreId(s?.id ?? null))
-  }, [])
+  const storeId = useStoreId()
 
   // Derived
   const pageCopy: ConnectPageCopy = { ...copy, saveFailedTitle: copy.saveFailed }
@@ -96,7 +92,7 @@ export default function ConnectPage() {
     <>
       <ConnectCallbackFields
         webhookSecret={values.webhookSecret ?? ''}
-        webhookUrl={`${workerUrl}/webhooks/payments/${PROVIDER_ID}/${storeId ?? '<store id>'}`}
+        webhookUrl={`${workerUrl}/webhooks/payments/${PROVIDER_ID}/${webhookStoreId(storeId)}`}
         onNewSecret={() => setField('webhookSecret', newSecret())}
       />
       <ConnectAdvancedFields
