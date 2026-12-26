@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=â€¦/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=inbox2,people3 (staff Inbox list/get/panel/send/status/assign/typing/settings/practice/facts/AI switch, Account notifications/push test/remove photo, mobile email-code sign-in; unswept), themes2 (Liquid + ammonia round: Edit code save/create/publish/publishAll, My sections save with Custom HTML, imported Theme settings; queues the theme convert job; swept 41/41), email1 (Settings â†’ Notifications previews + staff.resendInvitation, swept 40/40; resend answers only with AUTH_MAIL_FAKE + PLATFORM_EMAIL_NAME + ADMIN_URL + AUTH_TRUSTED_ORIGINS), askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; swept 48/48), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=money16 (money round 16: refund options, Cancel order, return refund / store credit; Razorpay fakes; unswept), inbox2,people3 (staff Inbox list/get/panel/send/status/assign/typing/settings/practice/facts/AI switch, Account notifications/push test/remove photo, mobile email-code sign-in; unswept), themes2 (Liquid + ammonia round: Edit code save/create/publish/publishAll, My sections save with Custom HTML, imported Theme settings; queues the theme convert job; swept 41/41), email1 (Settings â†’ Notifications previews + staff.resendInvitation, swept 40/40; resend answers only with AUTH_MAIL_FAKE + PLATFORM_EMAIL_NAME + ADMIN_URL + AUTH_TRUSTED_ORIGINS), askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; swept 48/48), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -5930,6 +5930,184 @@ if (want('couriers2')) {
   })
   await fresh()
 }
+// PW_ONLY=money16 (round 16, money, unswept when written): orders.refundOptions, orders.cancel
+// (refund original/manual/store credit/none, cancellation charge, restock on/off, held store
+// credit, coupon uses, gift card money back, refusals and hand-backs) and returns.refund /
+// returns.storeCredit. Razorpay refunds go to the local Razorpay fakes (one per side, made-up keys);
+// the requests each side sent and the store credit / gift card balances must match after every
+// case. A gateway case never runs as a fallback (TS's replay would refund twice on its fake only).
+// Needs the TS Razorpay adapter with RAZORPAY_BASE_URL (rust-move), like money14.
+if (want('money16') && !rzpSafe) {
+  results.push({ name: 'money16: TS Razorpay adapter has no RAZORPAY_BASE_URL override (section skipped)', path: 'orders.cancel', kind: 'port', answer: false, db: false, touched: [], ok: false, note: 'run from a checkout of rust-move' })
+}
+if (want('money16') && rzpSafe) {
+  const { encryptSecret } = await import('../../../packages/core/src/index')
+  const enc = (t: string) => encryptSecret(t, process.env.SETTINGS_SECRET as string)
+  const [{ n: mn }] = (await oTs`select coalesce(max(number), 0)::int + 700 as n from "order"`) as { n: number }[]
+  const [{ n: rn }] = (await oTs`select coalesce(max(number), 0)::int + 700 as n from return_request where store_id = ${storeId}`) as { n: number }[]
+  const [saved] = (await oTs`select payments, apps, preferences from store where id = ${storeId}`) as { payments: unknown; apps: unknown; preferences: unknown }[]
+  const [disc] = (await oTs`select id from discount where store_id = ${storeId} order by id limit 1`) as { id: string }[]
+  const rzpKeys = { keyId: rzpFake.FAKE_KEY_ID, keySecret: enc(rzpFake.FAKE_KEY_SECRET), webhookSecret: enc(rzpFake.FAKE_WEBHOOK_SECRET) }
+  const lidRun = randomUUID().slice(24)
+  const lid = (k: number) => `01900000-${String(k).padStart(4, '0')}-7000-8016-${lidRun}`
+  const soon = new Date(runStart + 40 * 86_400_000).toISOString().slice(0, 10)
+  const m = (k: string) => fid(`m6${k}`)
+  await both(async (sql) => {
+    await sql`update store set payments = ${sql.json({ enabled: ['cod', 'razorpay'], providers: { razorpay: rzpKeys } } as never)},
+      apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}', (select coalesce(jsonb_agg(distinct x), '[]'::jsonb) from jsonb_array_elements_text(coalesce(apps->'installed', '[]'::jsonb) || '["razorpay"]'::jsonb) x))
+      where id = ${storeId}`
+    for (const v of [V1, V2]) {
+      await sql`insert into inventory_level (id, store_id, variant_id, location_id, on_hand, reserved)
+        select ${randomUUID()}, ${storeId}, ${v}, ${LOC}, 20, 10 where not exists (select 1 from inventory_level where variant_id = ${v} and location_id = ${LOC})`
+    }
+    await sql`insert into customer (id, store_id, email, name, created_at, updated_at) values
+      (${m('C1')}, ${storeId}, 'm6-1@parity.test', 'Parity M1', ${past}, ${past}),
+      (${m('C2')}, ${storeId}, 'm6-2@parity.test', 'Parity M2', ${past}, ${past})`
+    await sql`insert into store_credit_account (id, store_id, customer_id, balance_paise, created_at, updated_at) values
+      (${m('A1')}, ${storeId}, ${m('C1')}, 2000, ${past}, ${past})`
+    await sql`insert into gift_card (id, store_id, code_hash, code_cipher, last_characters, initial_value_paise, balance_paise, expires_on, disabled_at, customer_id, source, created_at, updated_at) values
+      (${m('G1')}, ${storeId}, ${'pw-m6-hash-' + lidRun}, null, 'M6G1', 1000, 500, null, null, ${m('C1')}, 'manual', ${past}, ${past})`
+    const o = (k: string, n: number, f: Record<string, unknown>) => ({ id: m(k), store_id: storeId, number: mn + n, status: 'open', payment_status: 'paid', fulfillment_status: 'unfulfilled', is_test: false, placed_at: past, imported_from: null, ...f })
+    const orders = [
+      o('O1', 1, { total_paise: 1000, payment_method: 'cod', customer_id: m('C1'), email: 'm6-1@parity.test' }),
+      o('O2', 2, { total_paise: 1500, payment_method: 'cod', payment_status: 'partially_paid', customer_id: m('C1') }),
+      o('O3', 3, { total_paise: 2000, payment_method: 'razorpay', customer_id: m('C1') }),
+      o('O4', 4, { total_paise: 900, payment_method: 'cod', imported_from: 'shopify', import_meta: { name: '#M6' } }),
+      o('O5', 5, { total_paise: 900, payment_method: 'cod', fulfillment_status: 'fulfilled' }),
+      o('O6', 6, { total_paise: 900, payment_method: 'cod' }),
+      o('O7', 7, { total_paise: 900, payment_method: 'cod', payment_status: 'unpaid', customer_id: m('C1') }),
+      o('O8', 8, { total_paise: 900, payment_method: 'cod' }),
+      o('O9', 9, { total_paise: 900, payment_method: 'cod' }),
+      o('O10', 10, { total_paise: 2000, subtotal_paise: 2000, discount_paise: 200, payment_method: 'cod', customer_id: m('C2'), fulfillment_status: 'fulfilled', status: 'completed' }),
+      o('O11', 11, { total_paise: 700, payment_method: 'razorpay', customer_id: m('C2'), fulfillment_status: 'fulfilled' }),
+      o('O12', 12, { total_paise: 600, payment_method: 'pwfake' }),
+      o('O13', 13, { total_paise: 600, payment_method: 'cod', email: 'm6-guest@parity.test' }),
+    ]
+    for (const r of orders) {
+      const { total_paise, ...rest } = r as Record<string, unknown>
+      const row = { subtotal_paise: total_paise, ...rest, total_paise, import_meta: rest.import_meta ? sql.json(rest.import_meta as never) : null }
+      await sql`insert into "order" ${sql(row as never)}`
+    }
+    const line = (k: string, order: string, v: string, q: number, done = 0, price = 500) => ({ id: m(k), store_id: storeId, order_id: m(order), variant_id: v, quantity: q, fulfilled_quantity: done, unit_price_paise: price, title: 'Parity M6', variant_title: 'Default Title' })
+    const lines = [
+      line('L1', 'O1', V1, 2), line('L2', 'O2', V2, 1), line('L3', 'O3', V1, 1), line('L3b', 'O3', V2, 2, 1),
+      line('L4', 'O4', V1, 1), line('L5', 'O5', V1, 1, 1), line('L6', 'O6', V1, 1), line('L7', 'O7', V2, 1),
+      line('L8', 'O8', V1, 1), line('L9', 'O9', V1, 1), line('L10', 'O10', V1, 2, 2, 1000), line('L11', 'O11', V2, 1, 1, 700),
+      line('L12', 'O12', V1, 1), line('L13', 'O13', V1, 1),
+    ]
+    for (const r of lines) await sql`insert into order_line ${sql(r as never)}`
+    // Parcels for every order but O9 (no parcels yet: TS plans them, Rust hands back).
+    const parcelOf: [string, string[]][] = [['O1', ['L1']], ['O2', ['L2']], ['O3', ['L3', 'L3b']], ['O5', ['L5']], ['O6', ['L6']], ['O7', ['L7']], ['O8', ['L8']], ['O10', ['L10']], ['O11', ['L11']], ['O12', ['L12']], ['O13', ['L13']]]
+    for (const [ord, ls] of parcelOf) {
+      await sql`insert into fulfillment_order (id, store_id, order_id, location_id, position, status) values (${m(`F${ord}`)}, ${storeId}, ${m(ord)}, ${LOC}, 1, 'open')`
+      for (const l of ls) {
+        const src = lines.find((x) => x.id === m(l))!
+        await sql`insert into fulfillment_order_line (id, store_id, fulfillment_order_id, order_line_id, quantity, fulfilled_quantity) values (${m(`FL${l}`)}, ${storeId}, ${m(`F${ord}`)}, ${m(l)}, ${src.quantity}, ${src.fulfilled_quantity})`
+      }
+    }
+    const p = (k: string, order: string, f: Record<string, unknown>) => ({ id: m(k), store_id: storeId, order_id: m(order), provider_ref: `pw-m6-${k}`, purpose: 'order', attempt: 1, ...f })
+    const pays = [
+      p('P1', 'O1', { provider: 'cod', status: 'captured', amount_paise: 1000 }),
+      p('P2g', 'O2', { provider: 'gift_card', status: 'captured', amount_paise: 500, provider_payment_id: m('G1'), attempt: 0 }),
+      p('P2c', 'O2', { provider: 'cod', status: 'pending', amount_paise: 1000 }),
+      p('P3s', 'O3', { provider: 'store_credit', status: 'captured', amount_paise: 800, provider_payment_id: m('C1'), attempt: 0 }),
+      p('P3r', 'O3', { provider: 'razorpay', status: 'captured', amount_paise: 1200, provider_payment_id: 'pay_pwm6_1', multi_capture: true }),
+      p('P4', 'O4', { provider: 'manual', status: 'captured', amount_paise: 900 }),
+      p('P6', 'O6', { provider: 'cod', status: 'captured', amount_paise: 900 }),
+      p('P7s', 'O7', { provider: 'store_credit', status: 'pending', amount_paise: 300, provider_payment_id: m('C1'), attempt: 0 }),
+      p('P7c', 'O7', { provider: 'cod', status: 'pending', amount_paise: 600 }),
+      p('P8', 'O8', { provider: 'cod', status: 'captured', amount_paise: 900 }),
+      p('P9', 'O9', { provider: 'cod', status: 'captured', amount_paise: 900 }),
+      p('P10', 'O10', { provider: 'cod', status: 'captured', amount_paise: 2000 }),
+      p('P11', 'O11', { provider: 'razorpay', status: 'captured', amount_paise: 700, provider_payment_id: 'pay_pwm6_2' }),
+      p('P12', 'O12', { provider: 'pwfake', status: 'captured', amount_paise: 600, provider_payment_id: 'pay_pw_m6fake' }),
+      p('P13', 'O13', { provider: 'cod', status: 'captured', amount_paise: 600 }),
+    ]
+    for (const r of pays) await sql`insert into payment ${sql(r as never)}`
+    await sql`insert into store_credit_entry (id, store_id, customer_id, amount_paise, balance_after_paise, kind, reason, expires_at, order_id, created_at) values
+      (${lid(1)}, ${storeId}, ${m('C1')}, 3100, 3100, 'adjustment', 'Opening', null, null, ${past}),
+      (${lid(2)}, ${storeId}, ${m('C1')}, -800, 2300, 'payment', 'Paid order', null, ${m('O3')}, ${past}),
+      (${lid(3)}, ${storeId}, ${m('C1')}, -300, 2000, 'payment', 'Held for order', null, ${m('O7')}, ${past})`
+    if (disc) await sql`insert into discount_usage (id, store_id, discount_id, order_id, amount_paise, counted) values (${m('DU7')}, ${storeId}, ${disc.id}, ${m('O7')}, 100, true)`
+    await sql`insert into return_request (id, store_id, order_id, number, kind, status, reason, held_stock, created_at, updated_at, requested_at) values
+      (${m('R1')}, ${storeId}, ${m('O10')}, ${rn + 1}, 'return', 'received', 'damaged', null, ${past}, ${past}, ${past}),
+      (${m('R2')}, ${storeId}, ${m('O10')}, ${rn + 2}, 'return', 'received', 'damaged', null, ${past}, ${past}, ${past}),
+      (${m('R3')}, ${storeId}, ${m('O11')}, ${rn + 3}, 'rto', 'received', null, null, ${past}, ${past}, ${past}),
+      (${m('R4')}, ${storeId}, ${m('O10')}, ${rn + 4}, 'return', 'approved', 'damaged', null, ${past}, ${past}, ${past}),
+      (${m('R5')}, ${storeId}, ${m('O10')}, ${rn + 5}, 'return', 'received', 'size', ${sql.json([{ variantId: V2, locationId: LOC, quantity: 1 }] as never)}, ${past}, ${past}, ${past})`
+    await sql`insert into return_request_line (id, store_id, return_request_id, order_line_id, quantity, restocked_quantity) values
+      (${m('RL1')}, ${storeId}, ${m('R1')}, ${m('L10')}, 1, 0),
+      (${m('RL2')}, ${storeId}, ${m('R2')}, ${m('L10')}, 1, 0),
+      (${m('RL3')}, ${storeId}, ${m('R3')}, ${m('L11')}, 1, 0),
+      (${m('RL4')}, ${storeId}, ${m('R4')}, ${m('L10')}, 1, 0),
+      (${m('RL5')}, ${storeId}, ${m('R5')}, ${m('L10')}, 1, 0)`
+  })
+  await fresh()
+  const custIds = ['C1', 'C2'].map(m)
+  const balances = async (sql: Sql) => JSON.stringify({
+    c: await sql`select customer_id, balance_paise from store_credit_account where customer_id = any(${custIds}) order by customer_id`,
+    g: await sql`select id, balance_paise from gift_card where id = ${m('G1')}`,
+    s: await sql`select variant_id, on_hand, reserved from inventory_level where location_id = ${LOC} and variant_id = any(${[V1, V2]}) order by variant_id`,
+  })
+  const sent = (log: unknown[]) => JSON.stringify(log)
+  const mwrite = async (name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port') => {
+    rzpFake.ts.log.length = 0
+    rzpFake.rs.log.length = 0
+    const before = [await balances(oTs), await balances(oRs)]
+    await write(name, path, input, expect)
+    const after = [await balances(oTs), await balances(oRs)]
+    if (before[0] !== before[1] || after[0] !== after[1]) {
+      results.push({ name: `${name}: balances`, path, kind: 'port', answer: false, db: false, touched: [], ok: false, note: `after ts ${after[0]} rs ${after[1]}`.slice(0, 600) })
+    }
+    if (expect === 'port' && sent(rzpFake.ts.log) !== sent(rzpFake.rs.log)) {
+      results.push({ name: `${name}: Razorpay requests`, path, kind: 'port', answer: false, db: false, touched: [], ok: false, note: `ts ${sent(rzpFake.ts.log)} rs ${sent(rzpFake.rs.log)}`.slice(0, 600) })
+    }
+  }
+  const cancel = (orderId: string, f: Record<string, unknown> = {}) => ({ orderId, restock: true, notifyCustomer: true, refund: 'none', ...f })
+  // refundOptions (a read: no activity row on either side).
+  await mwrite('refundOptions: cash on delivery', 'orders.refundOptions', { orderId: m('O1') })
+  await mwrite('refundOptions: store credit + Razorpay', 'orders.refundOptions', { orderId: m('O3') })
+  await mwrite('refundOptions: imported manual', 'orders.refundOptions', { orderId: m('O4') })
+  await mwrite('refundOptions: unknown order', 'orders.refundOptions', { orderId: NOPE2 })
+  await mwrite('refundOptions: gateway without an adapter (hands back)', 'orders.refundOptions', { orderId: m('O12') }, 'fallback')
+  await mwrite('refundOptions: not a uuid (zod)', 'orders.refundOptions', { orderId: 'x' }, 'fallback')
+  // cancel: refusals first.
+  await mwrite('cancel: unknown order', 'orders.cancel', cancel(NOPE2))
+  await mwrite('cancel: already packed', 'orders.cancel', cancel(m('O5')))
+  await mwrite('cancel: bulk cancel of a paid order', 'orders.cancel', cancel(m('O6'), { onlyWithoutRefund: true }))
+  await mwrite('cancel: charge with Refund later', 'orders.cancel', cancel(m('O8'), { cancellationCharge: { percent: 10 } }))
+  await mwrite('cancel: charge of the whole amount', 'orders.cancel', cancel(m('O8'), { refund: 'manual', cancellationCharge: { amountPaise: 900 } }))
+  await mwrite('cancel: original on a gateway without an adapter (hands back)', 'orders.cancel', cancel(m('O12'), { refund: 'original' }), 'fallback')
+  await mwrite('cancel: imported order (hands back)', 'orders.cancel', cancel(m('O4')), 'fallback')
+  await mwrite('cancel: no parcels yet (hands back)', 'orders.cancel', cancel(m('O9')), 'fallback')
+  await mwrite('cancel: also cancel the label (hands back)', 'orders.cancel', cancel(m('O8'), { cancelShipmentId: NOPE2 }), 'fallback')
+  await mwrite('cancel: store credit for a guest (hands back)', 'orders.cancel', cancel(m('O13'), { refund: 'store_credit' }), 'fallback')
+  await mwrite('cancel: bad charge percent (zod)', 'orders.cancel', cancel(m('O8'), { refund: 'manual', cancellationCharge: { percent: 100 } }), 'fallback')
+  // cancel: the real ones.
+  await mwrite('cancel: by hand with a 10% charge, restock, reason + note', 'orders.cancel', cancel(m('O1'), { refund: 'manual', reasonCode: 'customer', reason: '  Asked twice  ', cancellationCharge: { percent: 10 } }))
+  await mwrite('cancel: again (not open any more)', 'orders.cancel', cancel(m('O1')))
+  await mwrite('cancel: gift card money back, written off, not notified', 'orders.cancel', cancel(m('O2'), { restock: false, notifyCustomer: false, reasonCode: 'inventory' }))
+  await mwrite('cancel: Razorpay + spent store credit to the original payment', 'orders.cancel', cancel(m('O3'), { refund: 'original', reason: 'Wrong size', returnedCreditExpiresOn: soon }))
+  await mwrite('cancel: bulk, unpaid, held store credit and coupon go back', 'orders.cancel', cancel(m('O7'), { onlyWithoutRefund: true, reasonCode: 'fraud' }))
+  await mwrite('cancel: Refund later keeps the money', 'orders.cancel', cancel(m('O6'), { reasonCode: 'other' }))
+  await mwrite('cancel: store credit, nobody to hold it (refused, all rolled back)', 'orders.cancel', cancel(m('O8'), { refund: 'store_credit', storeCreditExpiresOn: soon, cancellationCharge: { amountPaise: 100 } }))
+  // returns.refund / returns.storeCredit.
+  await mwrite('returns.refund: not received', 'returns.refund', { id: m('R4'), amountPaise: 100 })
+  await mwrite('returns.refund: unknown', 'returns.refund', { id: NOPE2, amountPaise: 100 })
+  await mwrite('returns.refund: more than is left', 'returns.refund', { id: m('R1'), amountPaise: 99_999 })
+  await mwrite('returns.refund: holds exchange stock (hands back)', 'returns.refund', { id: m('R5'), amountPaise: 100, method: 'cash' }, 'fallback')
+  await mwrite('returns.refund: by hand, UPI', 'returns.refund', { id: m('R1'), amountPaise: 500, method: 'upi' })
+  await mwrite('returns.refund: again (resolved)', 'returns.refund', { id: m('R1'), amountPaise: 100, method: 'upi' })
+  await mwrite('returns.storeCredit: over what the items were paid', 'returns.storeCredit', { id: m('R2'), amountPaise: 901 })
+  await mwrite('returns.storeCredit: with an expiry day', 'returns.storeCredit', { id: m('R2'), amountPaise: 900, expiresOn: soon })
+  await mwrite('returns.refund: RTO back to Razorpay', 'returns.refund', { id: m('R3'), amountPaise: 700 })
+  await mwrite('returns.refund: method store_credit (zod)', 'returns.refund', { id: m('R4'), amountPaise: 100, method: 'store_credit' }, 'fallback')
+  await both(async (sql) => {
+    await sql`update store set payments = ${saved?.payments == null ? null : sql.json(saved.payments as never)}, apps = ${saved?.apps == null ? null : sql.json(saved.apps as never)} where id = ${storeId}`
+  })
+  await fresh()
+}
+
 // PW_ONLY=settings9-stepup (kit 15 round 12, unswept when written): run it ALONE. STEP_UP_ENFORCE=1 on
 // both sides; the parity session never re-verified, so TS refuses sensitive calls (STEP_UP_REQUIRED)
 // and Rust must hand each of them back. A non-sensitive write still runs in Rust.

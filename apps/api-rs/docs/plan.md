@@ -1359,6 +1359,17 @@ yet: the next sweep adds a `couriers3` parity section (every adapter's fake alre
   sheets (PDF + `heavy('export')` rate limit), `shipments.indiaPostLabel`, webhooks
   (`parseWebhook` not on the trait), and a `couriers3` sweep over all fakes.
 
+## Writes, round 16: money (unswept, 26 Dec)
+
+`kit_writes_money16.rs` + `kit_routes_money16.rs`: `orders.refundOptions` (read), `orders.cancel`
+(whole `cancelOrderByStaff` with `cancelOrder` and `refundOrderAmount`), `returns.refund`,
+`returns.storeCredit`. Every hand-back is checked before the first gateway call; after it, `seal`
+makes any hand-back a 500 so TS never refunds twice. Hands back: imported order, order without
+parcels, `cancelShipmentId`, gateways without an adapter, a new store credit holder, a return
+holding exchange stock. Still TS: edit/editPreview, fulfil, replacement, returns.exchange/reship,
+courier booking (and its after-rollback hook), the draft engine. Harness section `money16`.
+Handoff note: docs/handoff/changes/2026-12-26-api-rs-money-drafts.md.
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up
