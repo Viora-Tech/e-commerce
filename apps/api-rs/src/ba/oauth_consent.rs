@@ -326,6 +326,10 @@ async fn decide(st: &AppState, headers: &HeaderMap, input: &Value) -> R<V> {
     };
     let Some(Value::Bool(allow)) = o.get("allow") else { return Err(bad_input("allow")) };
     let allow = *allow;
+    // zod's `scopes: z.unknown()` still refuses a missing key ("expected nonoptional"): TS answers.
+    if !o.contains_key("scopes") {
+        return Err(bad_input("scopes missing"));
+    }
     let scopes = api_scopes(o.get("scopes"));
     if allow && scopes.is_none() {
         return Ok(not_ok());

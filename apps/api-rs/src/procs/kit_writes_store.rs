@@ -343,6 +343,8 @@ pub async fn set_courier_active(ctx: &Ctx<'_>, i: In) -> R<V> {
     let inactive = list("inactive");
     let out = V::obj().set("active", active).build();
     if inactive.contains(&id) == !active {
+        // TS's activity middleware logs the call even when nothing changes.
+        record_change(ctx, "store.setCourierActive", &i, &out).await;
         return Ok(out);
     }
     let mut next: Vec<String> = inactive.into_iter().filter(|x| *x != id).collect();

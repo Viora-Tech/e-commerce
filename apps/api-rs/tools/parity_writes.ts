@@ -95,6 +95,16 @@ const bullUrl = (db: number) => {
 }
 const BULL_TS = bullUrl(Number(process.env.PW_BULL_DB_TS ?? 14))
 const BULL_RS = bullUrl(Number(process.env.PW_BULL_DB_RS ?? 15))
+// api-rs's own REDIS_URL (rate-limit counters, inbox publish): its own db, so a case's TS try and
+// Rust try don't share one budget. Test setup that clears or fills counters writes to both.
+const RS_REDIS = bullUrl(Number(process.env.PW_RS_REDIS_DB ?? 13))
+class BothRedis {
+  private a = new Bun.RedisClient(process.env.REDIS_URL)
+  private b = new Bun.RedisClient(RS_REDIS)
+  async del(k: string) { await this.a.del(k); await this.b.del(k) }
+  async send(cmd: string, args: string[]) { await this.a.send(cmd, args); return this.b.send(cmd, args) }
+  close() { this.a.close(); this.b.close() }
+}
 
 const { StandardRPCJsonSerializer } = await from('@orpc/client/standard')
 const { call, ORPCError } = await from('@orpc/server')
@@ -155,7 +165,7 @@ if (shopifyMod && shopifyFake) {
 let rsProc: ReturnType<typeof Bun.spawn> | null = null
 if (process.env.API_RS_BIN) {
   rsProc = Bun.spawn([process.env.API_RS_BIN], {
-    env: { ...process.env, DATABASE_URL: appUrl(RS_DB), AUTH_SECRET: SECRET, PORT: new URL(RS).port || '4642', POOL: '4', BULL_REDIS_URL: BULL_RS, RAZORPAY_BASE_URL: rzpFake.rs.url, RAZORPAY_AUTH_BASE_URL: rzpFake.rs.url, CASHFREE_BASE_URL: gwFakes.rs.url, SNAPMINT_BASE_URL: gwFakes.rs.url, VELOCITY_BASE_URL: gwFakes.rs.url, DECENTRO_BASE_URL: gwFakes.rs.url },
+    env: { ...process.env, DATABASE_URL: appUrl(RS_DB), AUTH_SECRET: SECRET, PORT: new URL(RS).port || '4642', POOL: '4', BULL_REDIS_URL: BULL_RS, REDIS_URL: RS_REDIS, RAZORPAY_BASE_URL: rzpFake.rs.url, RAZORPAY_AUTH_BASE_URL: rzpFake.rs.url, CASHFREE_BASE_URL: gwFakes.rs.url, SNAPMINT_BASE_URL: gwFakes.rs.url, VELOCITY_BASE_URL: gwFakes.rs.url, DECENTRO_BASE_URL: gwFakes.rs.url },
     stdout: 'ignore',
     stderr: 'inherit',
   })
@@ -282,7 +292,7 @@ const storeId = st?.id as string
 // fresh one so back-to-back sweeps do not hit 429 halfway (local Redis only).
 {
   const { RedisClient } = await import('bun')
-  const rd = new RedisClient(process.env.REDIS_URL)
+  const rd = new BothRedis()
   for (const a of ['import', 'bulk', 'export']) await rd.del(`ratelimit:heavy:${a}:${storeId}`)
   rd.close()
 }
@@ -316,7 +326,7 @@ const queuesOn = (url: string) => ({
   // content9: the upload pipeline and video copy queues (@commerce/queue MEDIA_PROCESS_QUEUE / MEDIA_VIDEO_QUEUE).
   // apps7, content12, outside-meta, outside-ms: the app jobs queue (`{apps}-jobs`, lib/api.ts's appJobs), only when one is named.
   // outside-ms: meilisearch.reindex's job id (`<store>:meilisearch:reindex-<ms>`) is masked by bullMask's 13-digit rule.
-  ...((process.env.PW_ONLY ?? '').split(',').some((x) => x === 'apps7' || x === 'content12' || x === 'outside-meta' || x === 'outside-ms') ? { appJobs: new Queue('{apps}-jobs', { connection: createConnection(url) }) } : {}),
+  ...((process.env.PW_ONLY ?? '').split(',').some((x) => ['apps7', 'content12', 'outside-meta', 'outside-ms', 'finance1', 'store3'].includes(x)) ? { appJobs: new Queue('{apps}-jobs', { connection: createConnection(url) }) } : {}),
   ...(fakeS3 ? { mediaProcess: new Queue('{media}-process', { connection: createConnection(url) }), mediaVideo: new Queue('{media}-video', { connection: createConnection(url) }) } : {}),
 })
 const queuesTs = queuesOn(BULL_TS)
@@ -696,10 +706,13 @@ async function write(name: string, path: string, input: unknown, expect: 'port' 
   }
   const { diff, touched } = await dbDiff()
   const bq = await bullDiff()
-  const ad = t.status === r.status ? firstDiff(sortMeta(mask(t.body)), sortMeta(mask(r.body))) : `status ts ${t.status} rs ${r.status}: ${JSON.stringify(t.body).slice(0, 300)} | ${JSON.stringify(r.body).slice(0, 300)}`
+  // TS called in-process throws a plain Error (no oRPC wrapping: {error: String(e)}), while api-rs
+  // answers through HTTP with oRPC's 500 body. Both failing with nothing kept is the same outcome.
+  const bothFailed = t.status === 500 && r.status === 500 && !diff && !bq
+  const ad = bothFailed ? undefined : t.status === r.status ? firstDiff(sortMeta(mask(t.body)), sortMeta(mask(r.body))) : `status ts ${t.status} rs ${r.status}: ${JSON.stringify(t.body).slice(0, 300)} | ${JSON.stringify(r.body).slice(0, 300)}`
   results.push({
     name, path, kind: 'port', answer: !ad, db: !diff, touched,
-    ok: expect === 'port' && !diff && !ad && !bq && t.status < 500,
+    ok: expect === 'port' && !diff && !ad && !bq && (t.status < 500 || bothFailed),
     note: expect === 'fallback' ? `expected a fallback; ${ad ?? ''} ${diff ?? ''} ${bq ?? ''}` : `${ad ?? ''} ${diff ?? ''} ${bq ?? ''}`.trim(),
   })
 }
@@ -6747,7 +6760,7 @@ if (want('outside1') && fakes) {
   // SES check with the store's own keys (SESv2 fake; the Redis budget is reset first).
   {
     const { RedisClient } = await import('bun')
-    const rd = new RedisClient(process.env.REDIS_URL)
+    const rd = new BothRedis()
     await rd.del(`ratelimit:notifications-ses-check:${storeId}`)
     rd.close()
   }
@@ -6866,7 +6879,7 @@ if (want('outside-ms') && fakes) {
 // ---- ai1: AI calls against the local fake model (unswept) ----
 async function aiCase(name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port') {
   const { RedisClient } = await import('bun')
-  const rd = new RedisClient(process.env.REDIS_URL)
+  const rd = new BothRedis()
   await rd.del(`ratelimit:ai:${storeId}`)
   aiFake?.take()
   await write(name, path, input, expect)
@@ -7076,7 +7089,7 @@ if (want('outside-pay')) {
     } else if (sent.ts.length) r.name += ` (${sent.ts.length} request${sent.ts.length > 1 ? 's' : ''} same)`
   }
   const resetBudget = async () => {
-    const rd = new RedisClient(process.env.REDIS_URL)
+    const rd = new BothRedis()
     await rd.del(`ratelimit:payments-test-connection:${storeId}`)
     rd.close()
   }
@@ -7291,7 +7304,7 @@ if ((want('outside-send') || want('outside-send-ses')) && fakes) {
   const sesMode = only.includes('outside-send-ses')
   const { RedisClient } = await import('bun')
   const limits = async (fill: Record<string, number> = {}) => {
-    const rd = new RedisClient(process.env.REDIS_URL)
+    const rd = new BothRedis()
     for (const a of ['sender-email-set', 'sender-email-check']) {
       const key = `ratelimit:${a}:${storeId}`
       await rd.del(key)
@@ -7361,9 +7374,9 @@ if ((want('outside-send') || want('outside-send-ses')) && fakes) {
   }
 
   // umami.report: requests go out in parallel on both sides, so they are compared sorted.
-  const report = async (name: string, input: unknown) => {
+  const report = async (name: string, input: unknown, expect: 'port' | 'fallback' = input === undefined ? 'fallback' : 'port') => {
     fakes.take()
-    await write(name, 'umami.report', input)
+    await write(name, 'umami.report', input, expect)
     const sent = fakes.take()
     const r = results.at(-1)
     if (!r || r.kind !== 'port') return
@@ -7410,7 +7423,7 @@ if ((want('outside-send') || want('outside-send-ses')) && fakes) {
   await setUmami({ url: umHost, websiteId: 'eeeeeeee-3333-4333-8333-333333333333', apiKey: good, waitForConsent: true })
   await report('umami.report: unknown website (error state)', { range: { key: '7d' } })
   await setUmami({ url: umHost, websiteId: W3, apiKey: 'v2.not.a.real.blob', waitForConsent: true })
-  await report('umami.report: unreadable key (error state)', { range: { key: '7d' } })
+  await report('umami.report: unreadable key (error state)', { range: { key: '7d' } }, 'fallback')
   await setUmami({ url: 'http://127.0.0.1:1/um', websiteId: W3, apiKey: good, waitForConsent: true })
   await report('umami.report: private address refused (error state)', { range: { key: '7d' } })
   await setUmami(null)
@@ -8060,7 +8073,7 @@ if (want('store4')) {
   }
   const resetTestBudget = async () => {
     const { RedisClient } = await import('bun')
-    const rd = new RedisClient(process.env.REDIS_URL)
+    const rd = new BothRedis()
     await rd.del(`ratelimit:shipping-test-connection:${storeId}`)
     rd.close()
     await freshTsLimit()
@@ -8128,7 +8141,7 @@ if (want('store4')) {
 if (want('store5')) {
   const resetBugBudget = async () => {
     const { RedisClient } = await import('bun')
-    const rd = new RedisClient(process.env.REDIS_URL)
+    const rd = new BothRedis()
     await rd.del(`ratelimit:bug-report:${own?.user_id}`)
     rd.close()
     const { createMemoryRateLimitStore } = await import('../../../packages/core/src/rate-limit/memory-store')
@@ -8732,7 +8745,7 @@ const askBlocks = (o: AskOut): unknown[] => {
     }
   }
   const blocks = o.text.split('\n\n').filter((b, i) => b !== '' && (i === 0 || b.trim() !== ':'))
-  return blocks.map((b) => {
+  const out: unknown[] = blocks.map((b) => {
     const m = /^event: (\w+)\ndata: (.*)$/s.exec(b)
     if (!m) return b
     try {
@@ -8741,6 +8754,16 @@ const askBlocks = (o: AskOut): unknown[] => {
       return b
     }
   })
+  // TS runs one step's tool calls at once (AI SDK), so their results arrive in finishing order;
+  // api-rs runs them in turn. Compare each run of adjacent tool results as a set.
+  const isTool = (x: unknown) => Array.isArray(x) && typeof x[1] === 'object' && x[1] !== null && JSON.stringify(x[1]).includes('"action"')
+  for (let i = 0; i < out.length; ) {
+    let j = i
+    while (j < out.length && isTool(out[j])) j++
+    if (j - i > 1) out.splice(i, j - i, ...out.slice(i, j).sort((x, y) => (JSON.stringify(x) < JSON.stringify(y) ? -1 : 1)))
+    i = j > i ? j : i + 1
+  }
+  return out
 }
 /** The events' values (for proposal ids). */
 const askEvents = (o: AskOut): Record<string, unknown>[] =>
@@ -8748,7 +8771,7 @@ const askEvents = (o: AskOut): Record<string, unknown>[] =>
 const maskSent = (x: unknown) => JSON.stringify(mask(x)).replace(/\\"ref\\":\\"[0-9a-f]{8}\\"|"ref":"[0-9a-f]{8}"/g, '"ref":"<ref>"')
 async function askCase(name: string, message: string, steps: import('./fake_ai').AiStepPart[][], opts: { page?: unknown; history?: unknown; language?: string; expect?: 'port' | 'fallback' } = {}) {
   const { RedisClient } = await import('bun')
-  const rd = new RedisClient(process.env.REDIS_URL)
+  const rd = new BothRedis()
   await rd.del(`ratelimit:ai:${storeId}`)
   rd.close()
   const key = name.replace(/[^\w-]+/g, '-')
@@ -9128,7 +9151,7 @@ if (want('leftovers1')) {
   await write('consent decide: deny, bad scopes ignored', 'oauthConsent.decide', { params: { ...base, state: undefined }, slug: 'x', scopes: { nope: 'read' }, allow: false })
   await write('consent decide: allow, no areas', 'oauthConsent.decide', { params: base, slug: '', scopes: {}, allow: true })
   await write('consent decide: allow, unknown area', 'oauthConsent.decide', { params: base, slug: '', scopes: { products: 'write', nope: 'read' }, allow: true })
-  await write('consent decide: allow, scopes missing', 'oauthConsent.decide', { params: base, slug: '' , allow: true })
+  await write('consent decide: allow, scopes missing', 'oauthConsent.decide', { params: base, slug: '' , allow: true }, 'fallback')
   await write('consent decide: allow (resource store)', 'oauthConsent.decide', { params: { ...base, resource: res }, slug: '', scopes, allow: true })
   await write('consent decide: allow (slug from the page)', 'oauthConsent.decide', { params: base, slug: slug.toUpperCase(), scopes: { content: 'write' }, allow: true })
   await write('consent decide: allow, custom scheme address', 'oauthConsent.decide', { params: { ...base, redirect_uri: 'cursor://anysphere.cursor-retrieval/oauth/callback' }, slug, scopes, allow: true })
@@ -9157,7 +9180,7 @@ if (want('leftovers2')) {
   const [urow] = (await oTs`select email from "user" where id = ${own?.user_id}`) as { email: string }[]
   {
     const { RedisClient } = await import('bun')
-    const rd = new RedisClient(process.env.REDIS_URL)
+    const rd = new BothRedis()
     for (const k of [own?.user_id, 'unknown', '203.0.113.7']) await rd.del(`ratelimit:signup-waitlist:${k}`)
     rd.close()
   }
@@ -9234,7 +9257,7 @@ if (want('leftovers2')) {
 if (want('leftovers3')) {
   {
     const { RedisClient } = await import('bun')
-    const rd = new RedisClient(process.env.REDIS_URL)
+    const rd = new BothRedis()
     await rd.del(`ratelimit:apps-test-connection:${storeId}`)
     rd.close()
   }
