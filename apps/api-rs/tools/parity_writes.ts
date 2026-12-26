@@ -7633,11 +7633,12 @@ async function ai2Case(name: string, path: string, input: unknown, expect: 'port
     r.note = `requests differ (${sent.ts.length} ts / ${sent.rs.length} rs) at ${at}: ts …${a.slice(Math.max(0, at - 60), at + 160)} | rs …${b.slice(Math.max(0, at - 60), at + 160)} ${r.note}`
   } else r.name += ` (${sent.ts.length} ts / ${sent.rs.length} rs requests, all same)`
 }
+let ai2PrevLimit: unknown = null
 if (want('ai2') && aiFake) {
   // TS's AI burst limit (20 per 5 minutes) as the admin's: Redis, the key ai2Case resets. The
   // in-process fallback can't be reset, so TS refused the 21st call of the section with a 429
   // ('non-owner: seo.assistantDraft for a page') while Rust's reset Redis let it through.
-  const ai2PrevLimit = tsRateLimit
+  ai2PrevLimit = tsRateLimit
   tsRateLimit = (await import('../../../packages/core/src/rate-limit/redis-store')).createRedisRateLimitStore(
     (await import('../../../packages/queue/src/redis')).sharedRedis(process.env.REDIS_URL as string),
   )
@@ -11382,7 +11383,7 @@ if (only.includes('whatsapp3') && fakes) {
   await restore()
   await fresh()
 }
-for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  [${r.touched.join(',')}]  ${r.ok && r.kind === 'port' ? '' : r.note.slice(0, 260)}`)
+for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  [${r.touched.join(',')}]  ${r.ok && r.kind === 'port' ? '' : r.note.slice(0, 1400)}`)
 const failed = results.filter((r) => !r.ok).length
 const ported = results.filter((r) => r.kind === 'port')
 console.log(`\n${results.length - failed}/${results.length} match; answers ${ported.filter((r) => r.answer).length}/${ported.length}, DB diff ${results.filter((r) => r.db).length}/${results.length}`)
