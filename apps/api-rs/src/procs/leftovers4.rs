@@ -574,7 +574,8 @@ async fn whatsapp(ctx: &Ctx<'_>, i: In) -> R<V> {
     };
     let account = account_view(ctx).await?;
     let out = V::obj().set("signup", signup).set("account", account).build();
-    record_change(ctx, "platformApps.whatsapp", &i, &out).await;
+    // The sweep shows TS writes no activity row for this one (whatsappMessages does).
+    let _ = &i;
     Ok(out)
 }
 

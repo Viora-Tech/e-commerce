@@ -6692,6 +6692,7 @@ if (want('money20')) {
     for (const v of [V1, V2]) {
       await sql`insert into inventory_level (id, store_id, variant_id, location_id, on_hand, reserved)
         select ${randomUUID()}, ${storeId}, ${v}, ${LOC}, 20, 10 where not exists (select 1 from inventory_level where variant_id = ${v} and location_id = ${LOC})`
+      await sql`update inventory_level set on_hand = greatest(on_hand, reserved + 30) where variant_id = ${v} and location_id = ${LOC}`
     }
     await sql`insert into address (id, store_id, name, line1, city, state_code, pincode, phone, country) values
       (${m('A1')}, ${storeId}, 'Parity M20', '1 Test Road', 'Delhi', 'DL', '110001', '9999900020', 'IN'),
@@ -6724,7 +6725,7 @@ if (want('money20')) {
       await sql`insert into order_line ${sql(r as never)}`
     }
     await sql`insert into payment (id, store_id, order_id, provider, provider_ref, provider_payment_id, status, amount_paise)
-      values (${m('P5')}, ${storeId}, ${m('D5')}, 'store_credit', ${`draft_${m('D5')}`}, ${randomUUID()}, 'created', 200)`
+      values (${m('P5')}, ${storeId}, ${m('D5')}, 'store_credit', ${`draft_${m('D5')}`}, ${m('SC5')}, 'created', 200)`
   })
   await fresh()
   const mine = ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8'].map(m)
@@ -10071,7 +10072,7 @@ if (want('leftovers5')) {
       for (const r of plans) await sql`insert into store_plan ${sql(r as never)}`
     })
   // A plan row (TS makes one on first read; Rust hands back without it).
-  await both((sql) => sql`insert into store_plan (store_id, plan, interval, status) values (${storeId}, 'growth', 'month', 'active') on conflict (store_id) do nothing`)
+  await both((sql) => sql`insert into store_plan (id, store_id, plan, interval, status) values (${fid('l5plan')}, ${storeId}, 'growth', 'month', 'active') on conflict (store_id) do nothing`)
   // Every provider kind filled, with the apps installed, plus three workflows on app pieces.
   await both(async (sql) => {
     await sql`update store set apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}', (coalesce(apps->'installed', '[]'::jsonb) - 'razorpay' - 'delhivery' - 'ses' - 's3' - 'forms' - 'reviews' - 'pixels' - 'cart-upsell' - 'quantity-breaks' - 'automations') || '["razorpay","delhivery","ses","s3","forms","reviews","pixels","cart-upsell","quantity-breaks","automations"]'::jsonb) where id = ${storeId}`
@@ -10106,7 +10107,7 @@ if (want('leftovers5')) {
   await write('apps.disconnect: no id (zod)', 'apps.disconnect', {}, 'fallback')
   await restore()
   await both(async (sql) => {
-    await sql`insert into store_plan (store_id, plan, interval, status) values (${storeId}, 'growth', 'month', 'active') on conflict (store_id) do nothing`
+    await sql`insert into store_plan (id, store_id, plan, interval, status) values (${fid('l5plan')}, ${storeId}, 'growth', 'month', 'active') on conflict (store_id) do nothing`
     await sql`update store set apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}', coalesce(apps->'installed', '[]'::jsonb) - 'delhivery') where id = ${storeId}`
     await sql`update store set shipping = coalesce(shipping, '{}'::jsonb) || ${sql.json({ enabled: ['delhivery'], providers: { delhivery: { apiToken: 'pwl-x' } } } as never)} where id = ${storeId}`
   })
