@@ -8510,6 +8510,12 @@ if (want('outside-meta') && fakes) {
   await outside('pixels.create: Meta down', 'pixels.create', { pixelId: '5234567890123', token: 'meta-boom-0123456789abcd' })
   const [px] = await oTs`select id from pixel_connection where pixel_id = '1234567890123'`
   const [px2] = await oTs`select id from pixel_connection where pixel_id = '3234567890123'`
+  // Each side made its own new ids: give the Rust copy the TS ids so later calls name one row.
+  for (const pixel of ['1234567890123', '2234567890123', '3234567890123']) {
+    const [t] = await oTs`select id from pixel_connection where pixel_id = ${pixel}`
+    const [r] = await oRs`select id from pixel_connection where pixel_id = ${pixel}`
+    if (t && r) await alignId('pixel_connection', r.id as string, t.id as string, [['pixel_event_day', 'connection_id'], ['pixel_event_log', 'connection_id']])
+  }
   const pid = (px?.id ?? NOPE) as string
   await outside('pixels.update: name, events', 'pixels.update', { id: pid, name: 'Renamed', events: ['PageView', 'Purchase'], purchaseTrigger: 'paid' })
   await outside('pixels.update: missing', 'pixels.update', { id: NOPE, name: 'X' })
