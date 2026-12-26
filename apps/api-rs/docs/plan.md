@@ -860,6 +860,19 @@ units), `affiliates.ledgerCsv` (hands back when two commissions share a placed t
 `quantityBreaks.extraProducts`, `loyalty.emails`, `search.synonyms.set` (non-ASCII words hand
 back). Sweep section `apps8`.
 
+## Apps rest (unswept, 26 Dec): affiliate files, redeemFor, reviews, catalogs
+
+`src/procs/kit_writes_apps9.rs`: `affiliates.payouts.exportCsv` / `tdsReport` (payout details
+decrypted with `SETTINGS_SECRET`, never logged), `reviews.ask` / `askPastOrders` /
+`pastOrdersPreview` / `qrLinks` / `widgets`, `quantityBreaks.testResults`,
+`backInStock.signups.importRestockTags`, `navigation.themePlacements`,
+`metaobjects.variantMetafields`, `products.bulkEditSheet`. `kit_writes_apps10.rs`: `catalogs.create`
+/ `update` / `delete` / `setProducts` / `productPrices` / `matchPriceCsv`. `kit_writes_loyalty.rs`:
+`loyalty.redemptions.redeemFor`. Hands back on TS order ties, non-ASCII text under JS case rules,
+excluding from an All products catalog, a customer with no member row. Still TS:
+`products.previewImport`. Sweep section `apps9`. Handoff:
+`docs/handoff/changes/2026-12-26-api-rs-wave-appsrest.md`.
+
 ## Loyalty points, Judge.me preview, AI sweep (unswept, 26 Dec)
 
 - `src/procs/kit_writes_loyalty.rs`: `loyalty.adjust`, `loyalty.members.import`,

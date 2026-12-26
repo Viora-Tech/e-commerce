@@ -436,9 +436,237 @@ pub async fn loyalty_redemptions_cancel(ctx: &Ctx<'_>, i: In) -> R<V> {
     Ok(out)
 }
 
+const CODE_ALPHABET: &[u8] = b"ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+/// `newReferralCode`: 8 random letters and digits (no look-alikes).
+fn new_reward_code() -> String {
+    use aes_gcm::aead::rand_core::RngCore;
+    let mut b = [0u8; 8];
+    aes_gcm::aead::OsRng.fill_bytes(&mut b);
+    b.iter().map(|x| CODE_ALPHABET[(*x as usize) % CODE_ALPHABET.len()] as char).collect()
+}
+
+/// `programOpenTo`: excluded tags shut a customer out; a paused program lets only test emails in.
+fn program_open_to(s: &Value, email: Option<&str>, tags: &[String]) -> R<bool> {
+    let mut excluded = Vec::new();
+    for t in s.get("excludeTags").and_then(Value::as_array).cloned().unwrap_or_default() {
+        excluded.push(js_lower(t.as_str().unwrap_or_default())?);
+    }
+    for t in tags {
+        if excluded.contains(&js_lower(t)?) {
+            return Ok(false);
+        }
+    }
+    if s.get("programStatus").and_then(Value::as_str) == Some("paused") {
+        let e = js_lower(js_trim(email.unwrap_or("")))?;
+        let tests: Vec<&str> = s.get("testEmails").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+        return Ok(!e.is_empty() && tests.contains(&e.as_str()));
+    }
+    Ok(true)
+}
+
+/// `loyalty.redemptions.redeemFor` (`redeemReward`): staff spend a customer's points on a
+/// reward; the points go (oldest expiry first), then the one-use code or the store credit.
+pub async fn loyalty_redemptions_redeem_for(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let input = parse_in(zprog!("in_loyalty_redeem_for"), &i)?;
+    let settings = match super::kit_batch3::loyalty_settings(ctx, In::new(json!({}))).await? {
+        V::J(v) => v,
+        _ => return Err(back("loyalty settings")),
+    };
+    let customer = uid_at(&input, "customerId")?;
+    let reward_id = uid_at(&input, "rewardId")?;
+    let chosen = input.get("points").and_then(Value::as_i64);
+    let at = now();
+    // canUseProgram
+    let open = match query_opt_c(ctx, r#"select "email", "tags", "anonymised_at" is not null or "merged_into_id" is not null from "customer" where "customer"."id" = $1"#, &[&customer]).await? {
+        None => false,
+        Some(c) if c.get::<_, bool>(2) => false,
+        Some(c) => {
+            let tags: Vec<String> = c.get::<_, Option<Vec<Option<String>>>>(1).unwrap_or_default().into_iter().flatten().collect();
+            program_open_to(&settings, c.get::<_, Option<String>>(0).as_deref(), &tags)?
+        }
+    };
+    if !open {
+        return Err(loy_err("not_eligible", "This customer is not in the program"));
+    }
+    let Some(rw) = query_opt_c(
+        ctx,
+        r#"select "type", "title", "points_cost"::int8, "value"::int8, "min_points"::int8, "max_points"::int8, "product_id", "min_order_paise"::int8, "min_tier_id", "usage_limit"::int8, "used_count"::int8, "once_per_customer", "code_days"::int8, "active" from "loyalty_reward" where "loyalty_reward"."id" = $1 for update"#,
+        &[&reward_id],
+    )
+    .await?
+    else {
+        return Err(loy_err("not_found", "Reward not found"));
+    };
+    let kind: String = rw.get(0);
+    let title: String = rw.get(1);
+    let (step, value): (i64, i64) = (rw.get(2), rw.get(3));
+    let (min_p, max_p): (Option<i64>, Option<i64>) = (rw.get(4), rw.get(5));
+    // rewardPrice
+    let price = if kind != "custom_amount_off" {
+        Some((step, value))
+    } else {
+        match chosen {
+            Some(p) if p != 0 && step > 0 && p % step == 0 && min_p.is_none_or(|m| p >= m) && max_p.is_none_or(|m| p <= m) => Some((p, (p / step) * value)),
+            _ => None,
+        }
+    };
+    let Some((cost, worth)) = price else {
+        return Err(loy_err("invalid", "Pick a number of points this reward takes"));
+    };
+    // lockMember
+    let Some(member) = query_opt_c(ctx, r#"select "tier_id" from "loyalty_member" where "loyalty_member"."customer_id" = $1 for update"#, &[&customer]).await? else {
+        return Err(back("no loyalty member row yet (TS makes one with a random referral code)"));
+    };
+    let tier: Option<Uuid> = member.get(0);
+    let held = super::kit_batch8::points_summary(ctx, &customer, 0).await?.0;
+    // rewardBlock
+    let block: Option<&str> = 'b: {
+        if !rw.get::<_, bool>(13) {
+            break 'b Some("inactive");
+        }
+        if let Some(min_tier) = rw.get::<_, Option<Uuid>>(8) {
+            let ids: Vec<Uuid> = [Some(min_tier), tier].into_iter().flatten().collect();
+            let t = query_c(ctx, r#"select "id", "threshold"::int8 from "loyalty_tier" where "loyalty_tier"."id" = any($1)"#, &[&ids]).await?;
+            let of = |x: Uuid| t.iter().find(|r| r.get::<_, Uuid>(0) == x).map(|r| r.get::<_, i64>(1));
+            if let Some(need) = of(min_tier) {
+                if tier.and_then(of).is_none_or(|have| have < need) {
+                    break 'b Some("tier");
+                }
+            }
+        }
+        if let Some(limit) = rw.get::<_, Option<i64>>(9) {
+            if rw.get::<_, i64>(10) >= limit {
+                break 'b Some("sold_out");
+            }
+        }
+        if rw.get::<_, bool>(11) {
+            let n: i64 = query_c(
+                ctx,
+                r#"select count(*)::int8 from "loyalty_redemption" where ("loyalty_redemption"."reward_id" = $1 and "loyalty_redemption"."customer_id" = $2 and "loyalty_redemption"."status" <> 'cancelled')"#,
+                &[&reward_id, &customer],
+            )
+            .await?
+            .first()
+            .map(|r| r.get(0))
+            .unwrap_or(0);
+            if n > 0 {
+                break 'b Some("already_redeemed");
+            }
+        }
+        if held < cost {
+            break 'b Some("points");
+        }
+        None
+    };
+    match block {
+        Some("points") => return Err(loy_err("insufficient", "Not enough points")),
+        Some("sold_out" | "already_redeemed") => return Err(loy_err("limit_reached", "This reward cannot be taken again")),
+        Some(_) => return Err(loy_err("not_eligible", "This reward is not open to them")),
+        None => {}
+    }
+    // rust-api-ok: NEW_ID_SQL is a fixed fragment
+    let id: Uuid = query_c(ctx, &format!("select {NEW_ID_SQL}"), &[]).await?.first().map(|r| r.get(0)).ok_or_else(|| back("new id"))?;
+    if cost > 0 {
+        let m = Move { customer, points: cost, source: "redemption", reason: format!("Redeemed: {title}"), staff_email: None, redemption: Some(id) };
+        take_points(ctx, &m, false, at).await?;
+    }
+    exec_c(ctx, r#"update "loyalty_reward" set "used_count" = "loyalty_reward"."used_count" + 1 where "loyalty_reward"."id" = $1"#, &[&reward_id]).await?;
+    // issueRedemption
+    let (mut discount, mut code, mut ends, mut sc_entry): (Option<Uuid>, Option<String>, Option<Dt>, Option<Uuid>) = (None, None, None, None);
+    if kind == "store_credit" {
+        let ch = Change { customer, amount: worth, kind: "adjustment".into(), reason: cut200(&format!("Loyalty reward: {title}"))?, ..Default::default() };
+        let (_, entry) = change_store_credit(ctx, &ch, at).await?.map_err(sc_out)?;
+        sc_entry = Some(entry);
+    } else {
+        let days: Option<i64> = rw.get(12);
+        ends = days.filter(|d| *d != 0).map(|d| at + chrono::Duration::milliseconds(d * 86_400_000));
+        let product: Option<Uuid> = rw.get(6);
+        let ids: Vec<String> = product.map(|p| vec![p.to_string()]).unwrap_or_default();
+        let (dtype, method, dvalue, bxgy): (&str, &str, i64, Option<Value>) = match kind.as_str() {
+            "percent_off" => ("order", "percent", worth, None),
+            "free_shipping" => ("shipping", "free_shipping", 0, None),
+            "free_product" => (
+                "bxgy",
+                "percent",
+                10_000,
+                Some(json!({ "buys": { "kind": "amount", "quantity": 0, "amountPaise": 1, "appliesTo": "products", "ids": ids }, "gets": { "quantity": 1, "appliesTo": "products", "ids": ids }, "maxUsesPerOrder": 1 })),
+            ),
+            _ => ("order", "fixed", worth, None),
+        };
+        let dvalue = i32::try_from(dvalue).map_err(|_| back("reward value out of range"))?;
+        let min_order: Option<i32> = rw.get::<_, Option<i64>>(7).map(|n| i32::try_from(n).map_err(|_| back("min order out of range"))).transpose()?;
+        let dtitle = js_slice(&format!("Loyalty reward · {title}"), 120).ok_or_else(|| back("title cut inside an emoji"))?;
+        for _ in 0..5 {
+            let c = format!("REWARD-{}", new_reward_code());
+            let made = query_opt_c(
+                ctx,
+                &format!(
+                    // rust-api-ok: NEW_ID_SQL is a fixed fragment
+                    r#"insert into "discount" ("id", "store_id", "title", "kind", "code", "type", "method", "value", "bxgy", "min_subtotal_paise", "usage_limit", "usage_per_customer", "customer_eligibility", "eligible_ids", "starts_at", "ends_at", "status") values ({NEW_ID_SQL}, $1, $2, 'code', $3, $4, $5, $6, $7, $8, 1, 1, 'customers', $9, $10, $11, 'active') on conflict do nothing returning "id""#
+                ),
+                &[&ctx.scope.member.store_id, &dtitle, &c, &dtype, &method, &dvalue, &bxgy, &min_order, &json!([customer.to_string()]), &at, &ends],
+            )
+            .await?;
+            if let Some(r) = made {
+                discount = Some(r.get(0));
+                code = Some(c);
+                break;
+            }
+        }
+        if discount.is_none() {
+            return Err(back("could not make a reward code"));
+        }
+    }
+    let t = &super::tables::LOYALTY_REDEMPTION;
+    let cols: Vec<&str> = t.cols.iter().map(|(_, c)| *c).collect();
+    let rtitle = js_slice(&title, 120).ok_or_else(|| back("title cut inside an emoji"))?;
+    let (cost32, worth32) = (i32::try_from(cost).map_err(|_| back("points out of range"))?, i32::try_from(worth).map_err(|_| back("value out of range"))?);
+    let status = if kind == "store_credit" { "used" } else { "issued" };
+    let row = query_opt_c(
+        ctx,
+        // rust-api-ok: generated column list
+        &format!(
+            r#"insert into "loyalty_redemption" ("id", "store_id", "customer_id", "reward_id", "reward_type", "title", "points", "value", "discount_id", "code", "store_credit_entry_id", "status", "via", "expires_at", "created_at") values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'redeem', $13, $14) returning {}"#,
+            cols.join(", ")
+        ),
+        &[&id, &ctx.scope.member.store_id, &customer, &reward_id, &kind, &rtitle, &cost32, &worth32, &discount, &code, &sc_entry, &status, &ends, &at],
+    )
+    .await?
+    .ok_or_else(|| back("could not record the redemption"))?;
+    // queueLoyaltyEmail with storeCreditLastDay in the store's zone
+    let last_day: Option<String> = match ends {
+        None => None,
+        Some(e) => {
+            let zone: Option<String> = query_opt_c(ctx, r#"select "timezone" from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id]).await?.and_then(|r| r.get(0));
+            let zone = zone.filter(|z| !z.is_empty()).unwrap_or_else(|| "Asia/Kolkata".into());
+            let r = query_opt_c(ctx, "select to_char(($1::timestamptz - interval '1 millisecond') at time zone name, 'YYYY-MM-DD') from pg_timezone_names where name = $2", &[&e, &zone]).await?;
+            Some(r.map(|r| r.get::<_, String>(0)).ok_or_else(|| back("store time zone Postgres does not know"))?)
+        }
+    };
+    let data = json!({ "title": rtitle, "points": cost, "code": code, "lastDay": last_day });
+    exec_c(
+        ctx,
+        // rust-api-ok: NEW_ID_SQL is a fixed fragment
+        &format!(r#"insert into "loyalty_notification" ("id", "store_id", "customer_id", "template", "dedupe_key", "data", "created_at") values ({NEW_ID_SQL}, $1, $2, 'loyalty_reward_redeemed', $3, $4, $5) on conflict do nothing"#),
+        &[&ctx.scope.member.store_id, &customer, &format!("redeemed:{id}"), &data, &at],
+    )
+    .await?;
+    let out = V::O(t.fields(&row));
+    record_change(ctx, "loyalty.redemptions.redeemFor", &i, &out).await;
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reward_codes() {
+        let c = new_reward_code();
+        assert_eq!(c.len(), 8);
+        assert!(c.bytes().all(|b| CODE_ALPHABET.contains(&b)));
+    }
 
     #[test]
     fn expiry_months() {

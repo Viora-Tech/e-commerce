@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["fy",{"t":"num","int":"safeint","gt":2020,"gtIncl":true,"lt":2100,"ltIncl":true}],["quarter",{"t":"union","opts":[{"t":"enum","vals":[1]},{"t":"enum","vals":[2]},{"t":"enum","vals":[3]},{"t":"enum","vals":[4]}]}]]}

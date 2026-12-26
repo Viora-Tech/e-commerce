@@ -101,6 +101,9 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("affiliates.trend", read("marketing.read")),
     ("affiliates.ledgerCsv", read("marketing.read")),
     ("affiliates.commissions.list", read("marketing.read")),
+    // apps group 9 "apps rest" (reads in TS's list, unswept)
+    ("affiliates.payouts.exportCsv", read("settings.manage")),
+    ("catalogs.matchPriceCsv", read("settings.read")),
     ("themes.templates.live", read("online_store.read")),
     ("metaobjects.entries", read("content.read")),
     ("marketing.campaigns.list", read("marketing.read")),
@@ -514,6 +517,8 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "affiliates.trend" => super::kit_writes_apps8::aff_trend(ctx, i).await,
         "affiliates.ledgerCsv" => super::kit_writes_apps8::aff_ledger_csv(ctx, i).await,
         "affiliates.commissions.list" => b3::affiliates_commissions(ctx, i).await,
+        "affiliates.payouts.exportCsv" => super::kit_writes_apps9::aff_export_csv(ctx, i).await,
+        "catalogs.matchPriceCsv" => super::kit_writes_apps10::catalog_match_price_csv(ctx, i).await,
         "themes.templates.live" => b3::theme_templates_live(ctx, i).await,
         "metaobjects.entries" => b3::metaobject_entries(ctx, i).await,
         "marketing.campaigns.list" => b3::marketing_campaigns(ctx, i).await,

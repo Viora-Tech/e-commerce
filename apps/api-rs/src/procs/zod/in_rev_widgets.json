@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["limit",{"t":"num","int":"safeint","gt":1,"gtIncl":true,"lt":200,"ltIncl":true}],["minRating",{"t":"opt","inner":{"t":"num","int":"safeint","gt":1,"gtIncl":true,"lt":5,"ltIncl":true}}],["withPhotos",{"t":"opt","inner":{"t":"bool"}}],["productHandles",{"t":"opt","inner":{"t":"arr","el":{"t":"str","ops":["trim",{"max":255}]},"max":50}}]]}

@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -339,6 +339,22 @@ const mask = (v: unknown): unknown => {
     // A payment recorded by hand: `manual_<order>_<Date.now()>` (money14).
     if (/^manual_[0-9a-f-]{36}_\d{13}$/.test(v) && Number(v.slice(-13)) >= runStart) return v.replace(/\d{13}$/, '<ms>')
     if (newId(v)) return '<newid>'
+    // apps9: a loyalty reward's one-use code is random on each copy.
+    if (/^REWARD-[A-Z2-9]{8}$/.test(v)) return '<reward-code>'
+    // apps9: the reward email's dedupe key names the new redemption.
+    if (/^redeemed:[0-9a-f-]{36}$/.test(v) && newId(v.slice(9))) return 'redeemed:<newid>'
+    // apps9: a Back in stock unsubscribe token (24 random bytes, base64url).
+    if (/^[A-Za-z0-9_-]{32}$/.test(v) && /[A-Z]/.test(v) && /[a-z]/.test(v) && /\d/.test(v)) return '<token24>'
+    // apps9: a review QR link signs the request and the clock: check it against SETTINGS_SECRET.
+    if (/[?&]review=[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}#reviews$/.test(v)) {
+      return v.replace(/review=([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]{43})/, (_m, body: string, mac: string) => {
+        const key = createHmac('sha256', process.env.SETTINGS_SECRET as string).update('shopper-login:review').digest()
+        const good = createHmac('sha256', key).update(body).digest('base64url') === mac
+        const t = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as { k?: string; s?: string; o?: string; p?: string; e?: number }
+        const fresh = Math.abs((t.e ?? 0) - Date.now() - 60 * 86_400_000) < 300_000
+        return `review=<${t.k} ${t.s === storeId ? 'store' : t.s} ${t.o} ${t.p} ${good && fresh ? 'valid' : 'invalid'}>`
+      })
+    }
     if (v.startsWith('v2.')) {
       const plain = plainOf(v)
       if (plain !== null) return maskHookSecret && /^[A-Za-z0-9_-]{24}$/.test(plain) ? '<enc:hook-secret>' : `<enc:${plain}>`
@@ -7447,6 +7463,84 @@ if (want('search1')) {
   await fresh()
 }
 
+// ---- apps9..10: "apps rest" (affiliate files, redeemFor, reviews asks, QR links, widgets, A/B results,
+// restock tags, catalogs, bulk sheet, variant fields, menu placements; unswept) ----
+if (want('apps9')) {
+  const a9 = (k: string) => fid(`a9${k}`)
+  const PH = (await oTs`select id, handle from product where store_id = ${storeId} and status = 'active' and is_system_test = false order by id limit 2`) as { id: string; handle: string }[]
+  const P = PH.map((r) => r.id)
+  const V = ((await oTs`select id from variant where product_id = ${P[0] as string} and archived_at is null order by id limit 1`) as { id: string }[]).map((r) => r.id)
+  const C = ((await oTs`select id from customer where store_id = ${storeId} and email is not null and anonymised_at is null and merged_into_id is null order by id limit 2`) as { id: string }[]).map((r) => r.id)
+  const [O] = (await oTs`select id from "order" where store_id = ${storeId} and status <> 'draft' order by id limit 1`) as { id: string }[]
+  const [D] = (await oTs`select id from quantity_break_deal where store_id = ${storeId} order by id limit 1`) as { id: string }[]
+  await both(async (sql) => {
+    await sql`update store set apps = jsonb_set(jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}',
+      (select coalesce(jsonb_agg(distinct x), '[]'::jsonb) from jsonb_array_elements_text(coalesce(apps->'installed', '[]'::jsonb) || '["affiliates","quantity-breaks","search","loyalty","reviews","back-in-stock"]'::jsonb) x)),
+      '{settings}', coalesce(apps->'settings', '{}'::jsonb) || '{"loyalty":{"expiryMonths":12,"pointsAsStoreCredit":false}}'::jsonb)
+      where id = ${storeId}`
+    await sql`delete from loyalty_entry where customer_id in ${sql(C)}`
+    await sql`delete from loyalty_redemption where customer_id in ${sql(C)}`
+    await sql`delete from loyalty_member where customer_id in ${sql(C)}`
+    await sql`insert into loyalty_member (id, store_id, customer_id, referral_code, created_at) values (${a9('M1')}, ${storeId}, ${C[0] as string}, 'A9REF001', ${past})`
+    await sql`insert into loyalty_entry (id, store_id, customer_id, source, status, points, reason, available_at, credited_at, created_at) values (${a9('E1')}, ${storeId}, ${C[0] as string}, 'import', 'credited', 100, 'Sweep', ${past}, ${past}, ${past})`
+    await sql`insert into loyalty_reward (id, store_id, type, title, points_cost, value, code_days, active, position) values
+      (${a9('R1')}, ${storeId}, 'percent_off', 'Ten percent off', 10, 1000, 30, true, 90),
+      (${a9('R2')}, ${storeId}, 'free_shipping', 'Free shipping', 5, 0, null, true, 91),
+      (${a9('R3')}, ${storeId}, 'custom_amount_off', 'Points to rupees', 10, 1000, 30, true, 92)`
+    await sql`update customer set tags = array_append(coalesce(tags, '{}'), ${`restock-${PH[0]?.handle ?? 'none'}`}) where id = ${C[1] as string}`
+    await sql`insert into catalog (id, store_id, name, status, scope) values (${a9('K1')}, ${storeId}, 'Sweep chosen', 'active', 'chosen'), (${a9('K2')}, ${storeId}, 'Sweep all', 'active', 'all')`
+  })
+  await fresh()
+  // Affiliates: the bank file (a read) and the TDS report.
+  await write('affiliates.payouts.exportCsv: pending', 'affiliates.payouts.exportCsv', {})
+  await write('affiliates.payouts.exportCsv: named', 'affiliates.payouts.exportCsv', { ids: [NOPE] })
+  await write('affiliates.payouts.tdsReport', 'affiliates.payouts.tdsReport', { fy: 2026, quarter: 3 })
+  // Loyalty: staff redeem for a customer.
+  await write('loyalty.redemptions.redeemFor: code', 'loyalty.redemptions.redeemFor', { customerId: C[0], rewardId: a9('R1') })
+  await write('loyalty.redemptions.redeemFor: free shipping', 'loyalty.redemptions.redeemFor', { customerId: C[0], rewardId: a9('R2') })
+  await write('loyalty.redemptions.redeemFor: custom points', 'loyalty.redemptions.redeemFor', { customerId: C[0], rewardId: a9('R3'), points: 20 })
+  await write('loyalty.redemptions.redeemFor: not a step', 'loyalty.redemptions.redeemFor', { customerId: C[0], rewardId: a9('R3'), points: 15 })
+  await write('loyalty.redemptions.redeemFor: not enough', 'loyalty.redemptions.redeemFor', { customerId: C[0], rewardId: a9('R3'), points: 5000 })
+  await write('loyalty.redemptions.redeemFor: no reward', 'loyalty.redemptions.redeemFor', { customerId: C[0], rewardId: NOPE })
+  await write('loyalty.redemptions.redeemFor: no member (falls back)', 'loyalty.redemptions.redeemFor', { customerId: C[1], rewardId: a9('R1') }, 'fallback')
+  // Reviews
+  await write('reviews.ask', 'reviews.ask', undefined)
+  const range = { from: '2026-07-01T00:00:00+05:30', to: '2026-12-01T00:00:00+05:30' }
+  await write('reviews.pastOrdersPreview', 'reviews.pastOrdersPreview', range)
+  await write('reviews.pastOrdersPreview: backwards', 'reviews.pastOrdersPreview', { from: range.to, to: range.from })
+  await write('reviews.pastOrdersPreview: too long', 'reviews.pastOrdersPreview', { from: '2025-01-01T00:00:00Z', to: '2026-06-01T00:00:00Z' })
+  await write('reviews.askPastOrders', 'reviews.askPastOrders', range)
+  await write('reviews.qrLinks: product', 'reviews.qrLinks', { target: `product-${P[0]}` })
+  await write('reviews.qrLinks: order', 'reviews.qrLinks', { target: `order-${O?.id ?? NOPE}` })
+  await write('reviews.qrLinks: nothing', 'reviews.qrLinks', { target: 'shelf-1' })
+  await write('reviews.widgets', 'reviews.widgets', { limit: 5 })
+  await write('reviews.widgets: photos', 'reviews.widgets', { limit: 3, withPhotos: true, minRating: 4 })
+  await write('reviews.widgets: products', 'reviews.widgets', { limit: 5, productHandles: [` ${PH[0]?.handle ?? 'x'} `, PH[0]?.handle ?? 'x', 'no-such'] })
+  // Quantity breaks, Back in stock
+  await write('quantityBreaks.testResults', 'quantityBreaks.testResults', { id: D?.id ?? NOPE })
+  await write('quantityBreaks.testResults: missing', 'quantityBreaks.testResults', { id: NOPE })
+  await write('backInStock.signups.importRestockTags', 'backInStock.signups.importRestockTags', undefined)
+  await write('backInStock.signups.importRestockTags: again', 'backInStock.signups.importRestockTags', undefined)
+  // Catalogs
+  await write('catalogs.create', 'catalogs.create', { name: ' Sweep new ', productIds: [P[1], P[0], P[1]] })
+  await write('catalogs.create: bad compare-at', 'catalogs.create', { name: 'Bad', prices: [{ variantId: V[0], currency: 'usd', amountMinor: 500, compareAtMinor: 400 }] })
+  await write('catalogs.update', 'catalogs.update', { id: a9('K1'), name: 'Sweep chosen 2', productIds: [P[0]], prices: [{ variantId: V[0], currency: 'USD', amountMinor: 500 }, { variantId: V[0], currency: 'USD', amountMinor: 600, compareAtMinor: 900 }] })
+  await write('catalogs.update: missing', 'catalogs.update', { id: NOPE, name: 'x' })
+  await write('catalogs.setProducts: include', 'catalogs.setProducts', { id: a9('K1'), productIds: [P[1]], included: true })
+  await write('catalogs.setProducts: exclude', 'catalogs.setProducts', { id: a9('K1'), productIds: [P[1]], included: false })
+  await write('catalogs.setProducts: exclude from all (falls back)', 'catalogs.setProducts', { id: a9('K2'), productIds: [P[1]], included: false }, 'fallback')
+  await write('catalogs.productPrices: included', 'catalogs.productPrices', { id: a9('K1') })
+  await write('catalogs.productPrices: excluded page 2', 'catalogs.productPrices', { id: a9('K1'), tab: 'excluded', page: 2, perPage: 5, sort: 'title-desc' })
+  await write('catalogs.productPrices: all store', 'catalogs.productPrices', { id: a9('K2'), tab: 'all', search: 'a' })
+  await write('catalogs.matchPriceCsv', 'catalogs.matchPriceCsv', { id: a9('K1'), csv: `Handle,Variant title,Price,Compare-at price,Currency\n${PH[0]?.handle ?? 'x'},,12.50,20,usd\n${PH[0]?.handle ?? 'x'},,9,,USD\nno-such,,1,,USD\n${PH[1]?.handle ?? 'y'},,,,USD\n${PH[1]?.handle ?? 'y'},,abc,,EUR\n`, currencies: ['usd', 'EUR'] })
+  await write('catalogs.matchPriceCsv: empty', 'catalogs.matchPriceCsv', { id: a9('K1'), csv: ' \n', currencies: ['USD'] })
+  await write('catalogs.delete', 'catalogs.delete', { id: a9('K2') })
+  await write('catalogs.delete: missing', 'catalogs.delete', { id: a9('K2') })
+  // Products, extra fields, menus
+  await write('products.bulkEditSheet', 'products.bulkEditSheet', { ids: [P[0], P[1], NOPE] })
+  await write('metaobjects.variantMetafields', 'metaobjects.variantMetafields', { variantIds: [V[0], V[0], NOPE] })
+  await write('navigation.themePlacements', 'navigation.themePlacements', undefined)
+}
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  [${r.touched.join(',')}]  ${r.ok && r.kind === 'port' ? '' : r.note.slice(0, 260)}`)
 const failed = results.filter((r) => !r.ok).length
 const ported = results.filter((r) => r.kind === 'port')

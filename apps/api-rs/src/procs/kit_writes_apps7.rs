@@ -45,7 +45,7 @@ fn ascii_lower(s: &str) -> R<String> {
 }
 
 /// `parseCsv` (core catalog/import-csv.ts).
-fn parse_csv(text: &str) -> Vec<Vec<String>> {
+pub(super) fn parse_csv(text: &str) -> Vec<Vec<String>> {
     let source = text.strip_prefix('\u{feff}').unwrap_or(text);
     let chars: Vec<char> = source.chars().collect();
     let (mut rows, mut row, mut field, mut quoted) = (Vec::new(), Vec::new(), String::new(), false);

@@ -1436,7 +1436,7 @@ pub async fn automations_list(ctx: &Ctx<'_>, i: In) -> R<V> {
 const METAFIELD_OWNERS: &[&str] = &["product", "variant", "collection", "customer", "order", "page", "article", "shop"];
 
 /// `assertOwnerAccess(scope, ownerType, 'read')`: the owner's read grant, or Custom data's.
-fn metafield_read_access(ctx: &Ctx<'_>, owner: &str) -> R<()> {
+pub(super) fn metafield_read_access(ctx: &Ctx<'_>, owner: &str) -> R<()> {
     let needed = match owner {
         "product" | "variant" | "collection" => "products.read",
         "customer" => "customers.read",
@@ -1452,7 +1452,7 @@ fn metafield_read_access(ctx: &Ctx<'_>, owner: &str) -> R<()> {
 }
 
 /// `listMetafieldDefinitions`: one owner type's definitions with their value counts.
-async fn metafield_definition_rows(ctx: &Ctx<'_>, owner: &str) -> R<Vec<V>> {
+pub(super) async fn metafield_definition_rows(ctx: &Ctx<'_>, owner: &str) -> R<Vec<V>> {
     // rust-api-ok: one owner type's definitions (settings-sized)
     let rows = query_c(ctx, r#"select "id" as "id", "owner_type" as "ownerType", "namespace" as "namespace", "key" as "key", "name" as "name", "description" as "description", "type" as "type", "list" as "list", "validations" as "validations", "storefront_access" as "storefrontAccess", "filterable" as "filterable", "position" as "position", (select count(*)::int from metafield v where v.definition_id = "metafield_definition"."id") as "values", "position"::text || ' ' || "created_at"::text from "metafield_definition" where "metafield_definition"."owner_type"::text = $1 order by "metafield_definition"."position" asc, "metafield_definition"."created_at" asc"#, &[&owner]).await?;
     tie_or(&rows, "definitions")?;

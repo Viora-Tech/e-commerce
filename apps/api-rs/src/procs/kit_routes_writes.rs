@@ -16,6 +16,8 @@ const fn write(p: &'static str) -> Spec {
 const METAFIELD_WRITE: [&str; 6] = mv::METAFIELD_WRITE;
 /// `storeProcedure` (any member), a change.
 const ANY_MEMBER_WRITE: Spec = Spec { required: None, any: &[], write: true };
+/// `METAFIELD_READ_PERMISSIONS` (canAny), as a change: TS logs `metaobjects.variantMetafields` (#1918).
+const METAFIELD_READ_ANY: [&str; 7] = ["products.read", "customers.read", "orders.read", "online_store.read", "content.read", "settings.read", "content.manage_types"];
 
 pub const ROUTES: &[(&str, Spec)] = &[
     // Staff invitations (sign-in port, crate::ba::invites)
@@ -504,6 +506,24 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("affiliates.commissions.dueCount", write("marketing.read")), // TS logs these reads as changes
     ("quantityBreaks.extraProducts", write("discounts.read")), // TS logs these reads as changes
     ("loyalty.emails", write("settings.read")), // TS logs these reads as changes
+    // apps group 9 "apps rest" (kit_writes_apps9 / apps10 / loyalty, unswept)
+    ("affiliates.payouts.tdsReport", write("settings.manage")),
+    ("loyalty.redemptions.redeemFor", write("customers.write")),
+    ("reviews.ask", write("products.write")),
+    ("reviews.askPastOrders", write("products.write")),
+    ("reviews.pastOrdersPreview", write("products.write")),
+    ("reviews.qrLinks", write("products.read")), // TS logs these reads as changes
+    ("reviews.widgets", write("online_store.read")),
+    ("quantityBreaks.testResults", write("discounts.read")),
+    ("backInStock.signups.importRestockTags", write("settings.manage")),
+    ("catalogs.create", write("settings.manage")),
+    ("catalogs.update", write("settings.manage")),
+    ("catalogs.delete", write("settings.manage")),
+    ("catalogs.setProducts", write("settings.manage")),
+    ("catalogs.productPrices", write("settings.read")),
+    ("products.bulkEditSheet", write("products.read")),
+    ("metaobjects.variantMetafields", Spec { required: None, any: &METAFIELD_READ_ANY, write: true }),
+    ("navigation.themePlacements", write("online_store.read")),
     // Shopify importer (kit_writes_shopify_import, unswept)
     ("shopifyImport.connection", Spec { required: Some("apps.manage"), any: &[], write: false }),
     ("shopifyImport.testConnection", Spec { required: Some("apps.manage"), any: &[], write: false }),
@@ -997,6 +1017,23 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "affiliates.commissions.dueCount" => super::kit_writes_apps6::aff_commissions_due_count(ctx, i).await,
         "quantityBreaks.extraProducts" => super::kit_writes_apps8::qb_extra_products(ctx, i).await,
         "loyalty.emails" => super::kit_writes_apps8::loyalty_emails(ctx, i).await,
+        "affiliates.payouts.tdsReport" => super::kit_writes_apps9::aff_tds_report(ctx, i).await,
+        "loyalty.redemptions.redeemFor" => super::kit_writes_loyalty::loyalty_redemptions_redeem_for(ctx, i).await,
+        "reviews.ask" => super::kit_writes_apps9::rev_ask(ctx, i).await,
+        "reviews.askPastOrders" => super::kit_writes_apps9::rev_ask_past_orders(ctx, i).await,
+        "reviews.pastOrdersPreview" => super::kit_writes_apps9::rev_past_orders_preview(ctx, i).await,
+        "reviews.qrLinks" => super::kit_writes_apps9::rev_qr_links(ctx, i).await,
+        "reviews.widgets" => super::kit_writes_apps9::rev_widgets(ctx, i).await,
+        "quantityBreaks.testResults" => super::kit_writes_apps9::qb_test_results(ctx, i).await,
+        "backInStock.signups.importRestockTags" => super::kit_writes_apps9::bis_import_restock_tags(ctx, i).await,
+        "catalogs.create" => super::kit_writes_apps10::catalog_create(ctx, i).await,
+        "catalogs.update" => super::kit_writes_apps10::catalog_update(ctx, i).await,
+        "catalogs.delete" => super::kit_writes_apps10::catalog_delete(ctx, i).await,
+        "catalogs.setProducts" => super::kit_writes_apps10::catalog_set_products(ctx, i).await,
+        "catalogs.productPrices" => super::kit_writes_apps10::catalog_product_prices(ctx, i).await,
+        "products.bulkEditSheet" => super::kit_writes_apps9::products_bulk_edit_sheet(ctx, i).await,
+        "metaobjects.variantMetafields" => super::kit_writes_apps9::mo_variant_metafields(ctx, i).await,
+        "navigation.themePlacements" => super::kit_writes_apps9::nav_theme_placements(ctx, i).await,
         "shopifyImport.connection" => super::kit_writes_shopify_import::connection(ctx, i).await,
         "shopifyImport.testConnection" => super::kit_writes_shopify_import::test_connection(ctx, i).await,
         "shopifyImport.appInstall" => super::kit_writes_shopify_import::app_install(ctx, i).await,
