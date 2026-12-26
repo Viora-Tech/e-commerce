@@ -34,6 +34,10 @@ liquid = "0.26"
 liquid-core = "0.26"
 liquid-lib = { version = "0.26", features = ["stdlib"] }
 ammonia = "4"
+# File downloads (owner OK 26 Dec 2026): zip archives, xlsx workbooks, merging stored PDFs.
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2"] }
+rust_xlsxwriter = { version = "0.107", default-features = false }
+lopdf = { version = "0.48", default-features = false }
 
 [profile.release]
 opt-level = 3

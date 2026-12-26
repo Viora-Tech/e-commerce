@@ -36,10 +36,6 @@ fn missing(msg: impl Into<String>) -> Out {
     Out::Err(RpcError::new("NOT_FOUND", 404, msg))
 }
 
-fn installed_first() -> Out {
-    Out::Err(RpcError::new("PRECONDITION_FAILED", 412, "Install the GST invoices app first"))
-}
-
 /// `requireInstalled`.
 async fn require_installed(ctx: &Ctx<'_>) -> R<()> {
     super::kit_batch4::gst_required(ctx).await
@@ -192,11 +188,6 @@ async fn invoice_row(ctx: &Ctx<'_>, id: Uuid, for_update: bool) -> R<Option<Inv>
     )
     .await?;
     row.as_ref().map(inv_of).transpose()
-}
-
-/// `hasPdf`.
-fn has_pdf(source: &str, pdf_status: &str) -> bool {
-    source != "external" || pdf_status != "none"
 }
 
 // ---- Orders ------------------------------------------------------------------------------------
@@ -1095,80 +1086,19 @@ pub async fn gst_challans_download(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 // ---- PDFs (gst-invoices-files.ts) --------------------------------------------------------------
 
-/// `gstInvoices.download`: the refusals here; the stored or drawn PDF hands back.
+/// `gstInvoices.download`: the stored PDF (files_gst.rs); a PDF still to draw hands back.
 pub async fn gst_download(ctx: &Ctx<'_>, i: In) -> R<V> {
-    let input = parse_in(zprog!("in_fin_gst_id_only"), &i)?;
-    let id = super::kit_writes_a::uuid_at(&input, "id")?;
-    require_installed(ctx).await?;
-    let Some(row) = invoice_row(ctx, id, false).await? else { return Err(missing("Document not found")) };
-    if !has_pdf(&row.source, &row.pdf_status) {
-        let n = row.number.as_deref().unwrap_or("This invoice");
-        return Err(bad(format!("{n} was issued outside {BRAND}, so there is no PDF here")));
-    }
-    Err(back("the invoice PDF is read from storage or drawn in TS"))
+    super::files_gst::download(ctx, i).await
 }
 
-/// `selectedIds` + how many of them have a PDF (as `checkBulkPdfs` reads them).
-async fn selection_with_pdf(ctx: &Ctx<'_>, sel: &Value) -> R<i64> {
-    let ids: Vec<String> = if let Some(a) = sel.get("ids").and_then(Value::as_array) {
-        a.iter().filter_map(|x| x.as_str().map(String::from)).collect()
-    } else {
-        let f = In::new(sel.get("filter").cloned().unwrap_or(json!({})));
-        let mut s = super::order_where::Sql::default();
-        let w = super::kit_batch4::gst_doc_filter(&f, &mut s).map_err(|e| match e {
-            Out::Err(_) => back("filter: refused (TS answers)"),
-            other => other,
-        })?;
-        let rows = query_c(
-            ctx,
-            &format!(
-                // rust-api-ok: at most 201 ids (the 200 cap + 1 to see a tie at the edge)
-                r#"select "id"::text, coalesce("invoice_date"::text, '') from "invoice" where {w} order by "invoice"."invoice_date" limit 201"#
-            ),
-            &s.refs(),
-        )
-        .await?;
-        if rows.len() > 200 && rows[199].get::<_, String>(1) == rows[200].get::<_, String>(1) {
-            return Err(back("the 200 cap falls between equal invoice dates"));
-        }
-        rows.iter().take(200).map(|r| r.get(0)).collect()
-    };
-    if ids.is_empty() {
-        return Ok(0);
-    }
-    let r = query_opt_c(
-        ctx,
-        r#"select (count(*) filter (where "source" <> 'external' or "pdf_status" <> 'none'))::int8 from "invoice" where "invoice"."id"::text = any($1)"#,
-        &[&ids],
-    )
-    .await?;
-    Ok(r.map(|r| r.get(0)).unwrap_or(0))
-}
-
-/// `bulkDownload` / `bulkPrint`: behind `heavy('bulk')`. Only an answer Rust gives (not installed,
-/// or no selected document has a PDF) takes the budget hit here; everything else hands back
-/// before it, so TS records the hit once.
-async fn bulk_pdfs(ctx: &Ctx<'_>, i: &In, what: &str) -> R<V> {
-    let sel = parse_in(zprog!("in_gst_check_bulk_pdfs"), i)?;
-    if !super::kit_batch4::app_entry(ctx, "gst-invoices").await?.0 {
-        super::heavy::heavy(ctx, "bulk").await?;
-        return Err(installed_first());
-    }
-    if selection_with_pdf(ctx, &sel).await? == 0 {
-        super::heavy::heavy(ctx, "bulk").await?;
-        return Err(bad("None of the selected invoices has a PDF. Recorded invoices need Make PDF first."));
-    }
-    Err(back(format!("{what} (PDFs read or drawn in TS)")))
-}
-
-/// `gstInvoices.bulkDownload`: refusals here; the zip hands back.
+/// `gstInvoices.bulkDownload`: a zip of the stored PDFs (files_gst.rs).
 pub async fn gst_bulk_download(ctx: &Ctx<'_>, i: In) -> R<V> {
-    bulk_pdfs(ctx, &i, "a zip of PDFs").await
+    super::files_gst::bulk_download(ctx, i).await
 }
 
-/// `gstInvoices.bulkPrint`: refusals here; the merged PDF hands back.
+/// `gstInvoices.bulkPrint`: one merged PDF of the stored PDFs (files_gst.rs).
 pub async fn gst_bulk_print(ctx: &Ctx<'_>, i: In) -> R<V> {
-    bulk_pdfs(ctx, &i, "one merged PDF").await
+    super::files_gst::bulk_print(ctx, i).await
 }
 
 // ---- Edit invoice (edit-invoice.ts, invoice-date.ts, restore-invoice.ts) -----------------------

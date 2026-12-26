@@ -207,6 +207,10 @@ pub mod kit_routes_money16;
 mod kit_writes_money16;
 mod email_preview;
 mod email_invites;
+mod files_out;
+mod files_gst;
+mod files_misc;
+pub mod kit_routes_files;
 
 use crate::rpc::{Out, RpcError, V};
 use crate::Ctx;
@@ -346,7 +350,7 @@ pub const PORTED: &[(&str, Spec)] = &[
 ];
 
 pub fn spec(path: &str) -> Option<Spec> {
-    PORTED.iter().chain(kit_routes::ROUTES).chain(kit_routes_b::ROUTES).chain(kit_routes_writes::ROUTES).chain(kit_routes_wave_orders::ROUTES).chain(people_writes::ROUTES).chain(inbox_writes::ROUTES).chain(account_writes::ROUTES).chain(kit_routes_store::ROUTES).chain(kit_routes_store2::ROUTES).chain(kit_routes_email::ROUTES).chain(kit_routes_money16::ROUTES).find(|(p, _)| *p == path).map(|(_, s)| *s)
+    PORTED.iter().chain(kit_routes::ROUTES).chain(kit_routes_b::ROUTES).chain(kit_routes_writes::ROUTES).chain(kit_routes_wave_orders::ROUTES).chain(people_writes::ROUTES).chain(inbox_writes::ROUTES).chain(account_writes::ROUTES).chain(kit_routes_store::ROUTES).chain(kit_routes_store2::ROUTES).chain(kit_routes_email::ROUTES).chain(kit_routes_money16::ROUTES).chain(kit_routes_files::ROUTES).find(|(p, _)| *p == path).map(|(_, s)| *s)
 }
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
@@ -473,6 +477,10 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
             None => return Out::Fallback("not ported".into()),
         },
         _ if kit_routes_store::ROUTES.iter().any(|(p, _)| *p == path) => match kit_routes_store::call(ctx, path, In::new(input)).await {
+            Some(r) => r,
+            None => return Out::Fallback("not ported".into()),
+        },
+        _ if kit_routes_files::ROUTES.iter().any(|(p, _)| *p == path) => match kit_routes_files::call(ctx, path, In::new(input)).await {
             Some(r) => r,
             None => return Out::Fallback("not ported".into()),
         },

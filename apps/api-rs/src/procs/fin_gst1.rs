@@ -832,19 +832,19 @@ pub async fn gst_bulk_email(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 // ---------------------------------------------------------------- gstr1, salesRegister
 
-/// `gstInvoices.gstr1` (a read): the install and GSTIN refusals; the zip hands back.
+/// `gstInvoices.gstr1` (a read): the install and GSTIN refusals, then the zip (files_gst.rs).
 pub async fn gst_gstr1(ctx: &Ctx<'_>, i: In) -> R<V> {
     let v = parse_in(zprog!("in_fin_gst_gstr1"), &i)?;
     installed(ctx).await?;
-    gst_scope(ctx, &v).await?;
-    Err(back("the GSTR-1 CSVs go out as a zip (no zip writer here)"))
+    let gst = gst_scope(ctx, &v).await?;
+    super::files_gst::gstr1(ctx, &v, gst).await
 }
 
-/// `gstInvoices.returns.salesRegister` (a read): the install and GSTIN refusals; the xlsx
-/// hands back.
+/// `gstInvoices.returns.salesRegister` (a read): the install and GSTIN refusals, then the xlsx
+/// (files_gst.rs).
 pub async fn gst_sales_register(ctx: &Ctx<'_>, i: In) -> R<V> {
     let v = parse_in(zprog!("in_fin_gst_sales_register"), &i)?;
     installed(ctx).await?;
-    gst_scope(ctx, &v).await?;
-    Err(back("the sales register is an xlsx (no xlsx writer here)"))
+    let gst = gst_scope(ctx, &v).await?;
+    super::files_gst::sales_register(ctx, &v, gst).await
 }

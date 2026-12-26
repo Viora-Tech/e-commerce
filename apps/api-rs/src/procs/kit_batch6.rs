@@ -19,7 +19,7 @@ fn precondition(msg: &'static str) -> Out {
 }
 
 /// `store.apps` through `parseAppsSettings`.
-async fn apps_settings(ctx: &Ctx<'_>) -> R<Value> {
+pub(super) async fn apps_settings(ctx: &Ctx<'_>) -> R<Value> {
     let row = query_opt_c(ctx, r#"select "apps" from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id]).await?;
     let raw: Value = row.and_then(|r| r.get::<_, Option<Value>>(0)).unwrap_or(Value::Null);
     parse_or(zprog!("apps_settings"), &raw, &json!({})).map_err(hand_back)
@@ -30,7 +30,7 @@ async fn apps_settings(ctx: &Ctx<'_>) -> R<Value> {
 const EMI_EMBED: &str = "emi-pay-later/Offers";
 
 /// `parseTheme(raw)`: ThemeSchema, else `defaultTheme`.
-fn parse_theme(raw: &Value) -> R<Value> {
+pub(super) fn parse_theme(raw: &Value) -> R<Value> {
     match safe_parse(zprog!("theme_settings"), raw).map_err(hand_back)? {
         Some(v) => Ok(v),
         None => Ok(konst!("default_theme").clone()),
@@ -56,7 +56,7 @@ fn truthy(v: Option<&Value>) -> bool {
 }
 
 /// `carryEmi` + `withCarriedEmi`: old EMI switches carried into the unsaved EMI embed.
-async fn carry_emi(ctx: &Ctx<'_>, theme_id: &uuid::Uuid, mut settings: Value) -> R<Value> {
+pub(super) async fn carry_emi(ctx: &Ctx<'_>, theme_id: &uuid::Uuid, mut settings: Value) -> R<Value> {
     if truthy(settings.get("appEmbeds").and_then(|a| a.get(EMI_EMBED))) {
         return Ok(settings);
     }
@@ -110,7 +110,7 @@ pub async fn store_current(ctx: &Ctx<'_>, _i: In) -> R<V> {
 const THEME_PACK_IDS: [&str; 2] = ["zero-drift", "blocks"];
 
 /// `[...new Set(packs.filter(isPack))]`.
-fn packs_of(list: &[Value]) -> Vec<V> {
+pub(super) fn packs_of(list: &[Value]) -> Vec<V> {
     let mut out: Vec<&str> = Vec::new();
     for p in list.iter().filter_map(Value::as_str) {
         if THEME_PACK_IDS.contains(&p) && !out.contains(&p) {

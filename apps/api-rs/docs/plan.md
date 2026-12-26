@@ -1745,3 +1745,20 @@ cart and the AI pack first; would hand back before the model call), `inbox.whats
 Better Auth's change-email / delete flows), `oauthConsent.request` / `oauthConsent.decide` (WHATWG
 `URL` + `searchParams.set` serialisation, `memberAccess`, and an auth code issue: worth its own
 port with tests). Sweep sections `PW_ONLY=inbox2,people3` written, not run.
+
+## File downloads: zip, xlsx, stored PDFs (unswept, 26 Dec)
+
+Crates (owner OK 26 Dec): `zip` 9.10 (`deflate-flate2`), `rust_xlsxwriter` 0.107, `lopdf` 0.48,
+default features off. Answered from Rust: `gstInvoices.gstr1` (the eight GSTR-1 CSVs zipped as
+`gstr1-<GSTIN>.zip`), `gstInvoices.returns.salesRegister` (Goods, Service, International, Credit
+Notes, Summary), `gstInvoices.download` / `bulkDownload` / `bulkPrint` when the PDF is stored
+(read from the bucket; zip stored, merge with lopdf), `themes.download` (theme zip, JSON as
+`JSON.stringify(v, null, 2)` with asset links rewritten), `storeData.downloadExport` (zip from the
+bucket + `store.export_downloaded` audit row). Code: `procs/files_out.rs`, `files_gst.rs`,
+`files_misc.rs`, `kit_routes_files.rs`; `storage.rs` gained `get`. Hands back: a PDF still to draw
+(react-pdf fonts, Devanagari, layout), the local storage folder, a sales register month that could
+print the numbering note, row-order ties. PDF drawing stays in TS: purchase orders, stickers, India
+Post labels, label and manifest sheets, challans, contracts, GSTR-3B PDF, invoice versions.
+Parity compares files by content (zip names + contents, xlsx sheets + cell values, PDF pages + text,
+name and type exact): sections `PW_ONLY=files1,files2`, written, not run. See
+`docs/handoff/changes/2026-12-26-api-rs-files.md`.

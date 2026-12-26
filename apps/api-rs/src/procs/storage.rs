@@ -250,6 +250,21 @@ impl Provider {
         Ok(Some((size, ct)))
     }
 
+    /// `get(key)`: the object's bytes, None when it is missing (404, as `NoSuchKey`/`NotFound`).
+    /// Any other answer hands back (TS throws it as a 500 or retries).
+    pub(super) async fn get(&self, key: &str) -> R<Option<Vec<u8>>> {
+        let Provider::S3(b) = self else { return Err(back("local storage read (TS reads its own folder)")) };
+        let res = b.send(reqwest::Method::GET, key, None).await?;
+        if res.status() == reqwest::StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        if !res.status().is_success() {
+            return Err(back(format!("storage GET answered {}", res.status())));
+        }
+        let bytes = res.bytes().await.map_err(|e| back(format!("storage GET body: {e}")))?;
+        Ok(Some(bytes.to_vec()))
+    }
+
     pub(super) async fn delete(&self, key: &str) -> R<()> {
         let Provider::S3(b) = self else { return Err(back("local storage delete (TS removes from its own folder)")) };
         let res = b.send(reqwest::Method::DELETE, key, None).await?;
