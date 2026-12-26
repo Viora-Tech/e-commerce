@@ -20,3 +20,13 @@
 - TS bug filed: #1950 (deletion code shares Better Auth's public `email-verification` namespace).
 - Sweep (not run): `PW_ONLY=leftovers1` in `tools/parity_writes.ts`; the change email / delete
   account flows in `tools/auth_parity.ts` (need `AUTH_REDIS_URL` and `SETTINGS_SECRET`).
+
+## Round 2 (unswept)
+
+- Ported: `onboarding.start`, `onboarding.slugAvailability`, `onboarding.joinWaitlist`
+  (`apps/api-rs/src/ba/onboarding.rs`); `ai.status`, `ai.settings`, `ai.saveSettings`,
+  `apps.orderStates` (`apps/api-rs/src/procs/leftovers2.rs`). `ai_client.rs`: `ai_settings`,
+  `plan_quota`, `unlimited` made `pub(super)` (no change in behaviour).
+- Sweep (not run): `PW_ONLY=leftovers2`. No extra env: AI answers follow the run's env (no AI key
+  means configured false); the waitlist uses `REDIS_URL` (cleared at the start of the section).
+- Left on TS and why: see the plan's "Leftovers round 2" section.

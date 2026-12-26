@@ -499,7 +499,7 @@ pub struct Started {
 }
 
 /// `PLAN_QUOTAS[plan]`: (credits, calls, tokens).
-fn plan_quota(plan: &str) -> (f64, Option<f64>, Option<f64>) {
+pub(super) fn plan_quota(plan: &str) -> (f64, Option<f64>, Option<f64>) {
     match plan {
         "free" => (100.0, Some(30.0), Some(150_000.0)),
         "growth" => (3_000.0, Some(5_000.0), Some(30_000_000.0)),
@@ -515,13 +515,13 @@ pub fn ai_month(now: chrono::DateTime<chrono::Utc>) -> String {
     (now + chrono::Duration::minutes(330)).format("%Y-%m").to_string()
 }
 
-fn unlimited(slug: &str) -> bool {
+pub(super) fn unlimited(slug: &str) -> bool {
     !slug.is_empty()
         && env("AI_UNLIMITED_STORES").unwrap_or_default().split(',').map(|d| js_trim(d).to_lowercase()).any(|d| !d.is_empty() && d == slug.to_lowercase())
 }
 
 /// `loadAiSettings`: (plan in force, features json, writing quality, extra credits).
-async fn ai_settings(ctx: &Ctx<'_>) -> R<(String, Value, String, f64)> {
+pub(super) async fn ai_settings(ctx: &Ctx<'_>) -> R<(String, Value, String, f64)> {
     let row = query_opt_c(ctx, r#"select "plan", "features", "writing_quality", "extra_credit_millis" from "ai_settings" where "ai_settings"."store_id" = $1"#, &[&ctx.scope.member.store_id]).await?;
     const PLANS: [&str; 6] = ["free", "starter", "growth", "pro", "scale", "internal"];
     let (stored, features, quality, extra) = match &row {

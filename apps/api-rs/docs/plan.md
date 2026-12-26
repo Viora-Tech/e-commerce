@@ -1800,3 +1800,24 @@ itself exists in `procs/ai_client.rs`). Sweep cases written, not run: `PW_ONLY=l
 flows in `tools/auth_parity.ts` (needs `AUTH_REDIS_URL` and `SETTINGS_SECRET`; compares the three
 emails byte for byte with TS's render). Security notes: `scratchpad/leftovers-security-review.md`
 (session temp folder) and the handoff note.
+
+## Leftovers round 2: onboarding, AI settings, app order states (unswept, 26 Dec)
+
+Answered from Rust: `onboarding.start`, `onboarding.slugAvailability`, `onboarding.joinWaitlist`
+(`ba/onboarding.rs`, session only: `checkSignupGate` with `MERCHANT_SIGNUP_MODE`, `userOwnsAStore`,
+`unfinishedStore` with `deterministicStoreId`, the slug rules and `store_slug_taken`, the waitlist
+upsert after the per-person and per-IP limits `ratelimit:signup-waitlist:<id>`, 5 an hour);
+`ai.status`, `ai.settings`, `ai.saveSettings` (`procs/leftovers2.rs` on `ai_client.rs`'s plan,
+quota and provider rules: switches, writing quality, this month's usage per feature, models; the
+save writes the activity row); `apps.orderStates` (GST invoices' `gstOrderStates`: invoiced /
+invoice-pdf / invoiced-outside from live tax invoices and parcels, challan-ok from the challan
+rules). Hands back: input Zod refuses, non-ASCII slug or email, an env value `loadEnv` refuses
+(`MERCHANT_SIGNUP_MODE`, AI env), the offline mock model outside production, no Redis for the
+waitlist limit, a session email the waitlist schema refuses, an app with order states other than
+GST invoices. Difference: TS answers `{}` when a plugin's `orderStates` throws (savepoint); Rust
+answers a database failure as 500. Still on TS from `left.txt` (others' areas or held): money,
+couriers, drafts, files/PDF, themes, emails, inbox AI, `analytics.checkoutDropOff` (#1912),
+`shipping.freeAbove`, `checkoutSettings.phoneCode`, `customerAccounts.*`, `marketing.setup`,
+`apps.list` / `install` / `connectForm` / `testConnection` (plugin registry), `billing.*`,
+`salesChannels.testQuery` (store search), `platformApps.*`, `seo.assistant*`, `onboarding.create`.
+Sweep cases written, not run: `PW_ONLY=leftovers2` in `tools/parity_writes.ts`.

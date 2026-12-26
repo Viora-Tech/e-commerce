@@ -128,6 +128,10 @@ async fn run(st: &AppState, path: &str, headers: &HeaderMap, input: serde_json::
     if ba::oauth_consent::handles(path) {
         return ba::oauth_consent::call(st, path, headers, input).await;
     }
+    // `onboarding.start`, `slugAvailability`, `joinWaitlist` (session only, no store scope).
+    if ba::onboarding::handles(path) {
+        return ba::onboarding::call(st, path, headers, input).await;
+    }
     // The mobile app's email-code sign-in (`base` procedures, no session).
     if ba::people_auth::handles(path) {
         return ba::people_auth::call(st, path, headers, input).await;

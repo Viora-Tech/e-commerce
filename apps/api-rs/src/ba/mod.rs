@@ -21,6 +21,7 @@ pub mod invites;
 pub(crate) mod limit;
 pub mod mail;
 pub mod oauth_consent;
+pub mod onboarding;
 pub mod people;
 pub mod people_auth;
 mod routes;

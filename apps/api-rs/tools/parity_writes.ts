@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=â€¦/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=leftovers1 (MCP consent page: oauthConsent.request / decide, return-address encoding, auth code row; unswept), files1,files2 (file downloads: GSTR-1 zip, sales register xlsx, stored invoice PDFs, bulk zip and merged PDF, theme zip, store export zip; compared by content (see fileContent), fake S3 started for them; unswept), money17 (money round 17: draft market, take over a checkout draft, hold a draft's items, pack by hand, return exchange, re-ship refusals; no fakes needed; unswept), money16 (money round 16: refund options, Cancel order, return refund / store credit; Razorpay fakes; unswept), inbox2,people3 (staff Inbox list/get/panel/send/status/assign/typing/settings/practice/facts/AI switch, Account notifications/push test/remove photo, mobile email-code sign-in; unswept), themes2 (Liquid + ammonia round: Edit code save/create/publish/publishAll, My sections save with Custom HTML, imported Theme settings; queues the theme convert job; swept 41/41), email1 (Settings â†’ Notifications previews + staff.resendInvitation, swept 40/40; resend answers only with AUTH_MAIL_FAKE + PLATFORM_EMAIL_NAME + ADMIN_URL + AUTH_TRUSTED_ORIGINS), askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; swept 48/48), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=leftovers2 (small calls left on TS: onboarding.start/slugAvailability/joinWaitlist, ai.status/settings/saveSettings, apps.orderStates; unswept), leftovers1 (MCP consent page: oauthConsent.request / decide, return-address encoding, auth code row; unswept), files1,files2 (file downloads: GSTR-1 zip, sales register xlsx, stored invoice PDFs, bulk zip and merged PDF, theme zip, store export zip; compared by content (see fileContent), fake S3 started for them; unswept), money17 (money round 17: draft market, take over a checkout draft, hold a draft's items, pack by hand, return exchange, re-ship refusals; no fakes needed; unswept), money16 (money round 16: refund options, Cancel order, return refund / store credit; Razorpay fakes; unswept), inbox2,people3 (staff Inbox list/get/panel/send/status/assign/typing/settings/practice/facts/AI switch, Account notifications/push test/remove photo, mobile email-code sign-in; unswept), themes2 (Liquid + ammonia round: Edit code save/create/publish/publishAll, My sections save with Custom HTML, imported Theme settings; queues the theme convert job; swept 41/41), email1 (Settings â†’ Notifications previews + staff.resendInvitation, swept 40/40; resend answers only with AUTH_MAIL_FAKE + PLATFORM_EMAIL_NAME + ADMIN_URL + AUTH_TRUSTED_ORIGINS), askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; swept 48/48), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -8942,6 +8942,85 @@ if (want('leftovers1')) {
     await sql`delete from oauth_client where client_id like 'pwl-%'`
   })
   await fresh()
+}
+// ---- leftovers2 (unswept when written): small calls left on TS. onboarding.start /
+// slugAvailability / joinWaitlist (ba/onboarding.rs, session only), ai.status / settings /
+// saveSettings and apps.orderStates (procs/leftovers2.rs). The AI answers follow the run's env
+// (no AI key: configured false); the waitlist limit keys are cleared first (both sides count on
+// one Redis, 2 hits per call, 5 an hour). Rows are put back afterwards.
+if (want('leftovers2')) {
+  const [srow] = (await oTs`select slug from store where id = ${storeId}`) as { slug: string }[]
+  const [urow] = (await oTs`select email from "user" where id = ${own?.user_id}`) as { email: string }[]
+  {
+    const { RedisClient } = await import('bun')
+    const rd = new RedisClient(process.env.REDIS_URL)
+    for (const k of [own?.user_id, 'unknown', '203.0.113.7']) await rd.del(`ratelimit:signup-waitlist:${k}`)
+    rd.close()
+  }
+  // onboarding
+  await write('onboarding.start: owner of this store', 'onboarding.start', undefined)
+  await write('onboarding.slugAvailability: free', 'onboarding.slugAvailability', { slug: 'pwl-free-slug-1' })
+  await write('onboarding.slugAvailability: this store (taken)', 'onboarding.slugAvailability', { slug: srow?.slug ?? 'waimers' })
+  await write('onboarding.slugAvailability: trimmed and lower-cased', 'onboarding.slugAvailability', { slug: `  ${(srow?.slug ?? 'waimers').toUpperCase()} ` })
+  await write('onboarding.slugAvailability: reserved', 'onboarding.slugAvailability', { slug: 'admin' })
+  await write('onboarding.slugAvailability: too short', 'onboarding.slugAvailability', { slug: 'ab' })
+  await write('onboarding.slugAvailability: too long', 'onboarding.slugAvailability', { slug: 'a'.repeat(41) })
+  await write('onboarding.slugAvailability: bad characters', 'onboarding.slugAvailability', { slug: 'my_shop' })
+  await write('onboarding.slugAvailability: double hyphen', 'onboarding.slugAvailability', { slug: 'my--shop' })
+  await write('onboarding.slugAvailability: blank (zod)', 'onboarding.slugAvailability', { slug: '   ' }, 'fallback')
+  await write('onboarding.slugAvailability: over 60 (zod)', 'onboarding.slugAvailability', { slug: 'a'.repeat(61) }, 'fallback')
+  await write('onboarding.slugAvailability: non-ASCII', 'onboarding.slugAvailability', { slug: 'café' }, 'fallback')
+  await write('onboarding.slugAvailability: no input (zod)', 'onboarding.slugAvailability', undefined, 'fallback')
+  await write('onboarding.joinWaitlist: join', 'onboarding.joinWaitlist', { email: 'Someone@Parity.Test ', phone: ' +91 98765-43210 ', sells: '  Keyboards and mice ' })
+  await write('onboarding.joinWaitlist: again (refresh)', 'onboarding.joinWaitlist', { email: 'other@parity.test', phone: '9876543210', sells: 'Mousepads' })
+  await write('onboarding.joinWaitlist: bad phone (zod)', 'onboarding.joinWaitlist', { email: 'a@parity.test', phone: '12ab5678', sells: 'Mice' }, 'fallback')
+  await write('onboarding.joinWaitlist: sells too short (zod)', 'onboarding.joinWaitlist', { email: 'a@parity.test', phone: '98765432', sells: ' x ' }, 'fallback')
+  await write('onboarding.joinWaitlist: bad email (zod)', 'onboarding.joinWaitlist', { email: 'not-an-email', phone: '98765432', sells: 'Mice' }, 'fallback')
+  await both((sql) => sql`delete from signup_waitlist where email = ${(urow?.email ?? '').trim().toLowerCase()}`)
+  await fresh()
+
+  // AI settings
+  const [aiRow] = (await oTs`select * from ai_settings where store_id = ${storeId}`) as Record<string, unknown>[]
+  await both(async (sql) => {
+    await sql`delete from ai_settings where store_id = ${storeId}`
+    await sql`insert into ai_usage (id, store_id, month, feature, calls, input_tokens, output_tokens, credit_millis)
+      values (${fid('L2U1')}, ${storeId}, to_char(now() at time zone 'Asia/Kolkata', 'YYYY-MM'), 'pwlOldFeature', 3, 1000, 200, 1234)
+      on conflict do nothing`
+  })
+  await fresh()
+  await write('ai.status: no settings row', 'ai.status', undefined)
+  await write('ai.settings: no settings row', 'ai.settings', undefined)
+  await both((sql) => sql`insert into ai_settings (id, store_id, features, writing_quality, extra_credit_millis) values (${fid('L2S1')}, ${storeId}, ${{ askStore: false, bulkWriter: false }}, 'best', 2500)`)
+  await fresh()
+  await write('ai.status: legacy askStore off', 'ai.status', undefined)
+  await write('ai.settings: stored switches and quality', 'ai.settings', undefined)
+  await write('ai.saveSettings: one switch', 'ai.saveSettings', { features: { assistant: true } })
+  await write('ai.saveSettings: quality only', 'ai.saveSettings', { features: {}, writingQuality: 'standard' })
+  await write('ai.saveSettings: unknown feature (zod)', 'ai.saveSettings', { features: { askStore: true } }, 'fallback')
+  await write('ai.saveSettings: not a boolean (zod)', 'ai.saveSettings', { features: { assistant: 'yes' } }, 'fallback')
+  await write('ai.saveSettings: null quality (zod)', 'ai.saveSettings', { features: {}, writingQuality: null }, 'fallback')
+  await write('ai.saveSettings: no features (zod)', 'ai.saveSettings', {}, 'fallback')
+  await both(async (sql) => {
+    await sql`delete from ai_settings where store_id = ${storeId}`
+    await sql`delete from ai_usage where id = ${fid('L2U1')}`
+  })
+  await write('ai.saveSettings: first save makes the row', 'ai.saveSettings', { features: { documentReader: false } })
+  await both(async (sql) => {
+    await sql`delete from ai_settings where store_id = ${storeId}`
+    if (aiRow) await sql`insert into ai_settings ${sql(aiRow as never)}`
+  })
+  await fresh()
+
+  // Apps: order states (GST invoices)
+  const invoiced = ((await oTs`select distinct order_id::text as id from invoice where store_id = ${storeId} and kind = 'tax_invoice' and order_id is not null limit 4`) as { id: string }[]).map((r) => r.id)
+  const others = ((await oTs`select id::text as id from "order" where store_id = ${storeId} order by created_at desc limit 6`) as { id: string }[]).map((r) => r.id)
+  const page = [...new Set([...invoiced, ...others])]
+  await write('apps.orderStates: none asked', 'apps.orderStates', { orderIds: [] })
+  await write('apps.orderStates: a page of orders', 'apps.orderStates', { orderIds: page })
+  await write('apps.orderStates: unknown and upper-case ids', 'apps.orderStates', { orderIds: [NOPE, ...(page[0] ? [page[0].toUpperCase()] : [])] })
+  await write('apps.orderStates: over 100 (zod)', 'apps.orderStates', { orderIds: Array.from({ length: 101 }, () => NOPE) }, 'fallback')
+  await write('apps.orderStates: not a uuid (zod)', 'apps.orderStates', { orderIds: ['x'] }, 'fallback')
+  await write('apps.orderStates: no input (zod)', 'apps.orderStates', undefined, 'fallback')
 }
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  [${r.touched.join(',')}]  ${r.ok && r.kind === 'port' ? '' : r.note.slice(0, 260)}`)
 const failed = results.filter((r) => !r.ok).length
