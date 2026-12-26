@@ -1,0 +1,533 @@
+[
+ {
+  "id": "core",
+  "form": null
+ },
+ {
+  "id": "razorpay",
+  "form": {
+   "providerId": "razorpay",
+   "kind": "payments",
+   "label": "Razorpay",
+   "fields": [
+    {
+     "key": "keyId",
+     "label": "Key ID"
+    },
+    {
+     "key": "keySecret",
+     "label": "Key secret",
+     "secret": true
+    },
+    {
+     "key": "webhookSecret",
+     "label": "Webhook secret",
+     "secret": true,
+     "help": "Generate one, then paste the same value as the secret of your Razorpay dashboard webhook.",
+     "generate": true
+    }
+   ]
+  }
+ },
+ {
+  "id": "cashfree",
+  "form": {
+   "providerId": "cashfree",
+   "kind": "payments",
+   "label": "Cashfree",
+   "fields": [
+    {
+     "key": "appId",
+     "label": "App ID"
+    },
+    {
+     "key": "secretKey",
+     "label": "Secret key",
+     "secret": true
+    }
+   ]
+  }
+ },
+ {
+  "id": "decentro",
+  "form": null
+ },
+ {
+  "id": "snapmint",
+  "form": null
+ },
+ {
+  "id": "velocity",
+  "form": null
+ },
+ {
+  "id": "delhivery",
+  "form": {
+   "providerId": "delhivery",
+   "kind": "shipping",
+   "label": "Delhivery",
+   "fields": [
+    {
+     "key": "apiToken",
+     "label": "API token",
+     "secret": true
+    },
+    {
+     "key": "clientName",
+     "label": "Client name",
+     "help": "As shown on the Delhivery dashboard."
+    },
+    {
+     "key": "pickupLocationName",
+     "label": "Pickup location name",
+     "help": "The registered warehouse name, spelled exactly as on the dashboard."
+    },
+    {
+     "key": "originPincode",
+     "label": "Origin PIN code"
+    }
+   ]
+  }
+ },
+ {
+  "id": "shiprocket",
+  "form": {
+   "providerId": "shiprocket",
+   "kind": "shipping",
+   "label": "Shiprocket",
+   "fields": [
+    {
+     "key": "email",
+     "label": "API user email",
+     "help": "The API user's email from Shiprocket Settings > API - not the dashboard login."
+    },
+    {
+     "key": "password",
+     "label": "API user password",
+     "secret": true
+    },
+    {
+     "key": "pickupLocationName",
+     "label": "Pickup location nickname",
+     "help": "The registered pickup location nickname, spelled exactly as on the Shiprocket dashboard."
+    },
+    {
+     "key": "originPincode",
+     "label": "Origin PIN code"
+    }
+   ]
+  }
+ },
+ {
+  "id": "rapidshyp",
+  "form": {
+   "providerId": "rapidshyp",
+   "kind": "shipping",
+   "label": "RapidShyp",
+   "fields": [
+    {
+     "key": "apiKey",
+     "label": "API key",
+     "secret": true,
+     "help": "From the RapidShyp dashboard: Settings > API."
+    },
+    {
+     "key": "storeName",
+     "label": "Store name",
+     "help": "RapidShyp's channel identifier. Use \"DEFAULT\" unless RapidShyp set up a named channel for you."
+    },
+    {
+     "key": "pickupAddressName",
+     "label": "Pickup location nickname",
+     "help": "The registered pickup location nickname, spelled exactly as on the RapidShyp dashboard."
+    },
+    {
+     "key": "originPincode",
+     "label": "Origin PIN code"
+    }
+   ]
+  }
+ },
+ {
+  "id": "shipway",
+  "form": {
+   "providerId": "shipway",
+   "kind": "shipping",
+   "label": "Shipway",
+   "fields": [
+    {
+     "key": "email",
+     "label": "Shipway email",
+     "help": "The email you sign in to Shipway with."
+    },
+    {
+     "key": "licenseKey",
+     "label": "License Key",
+     "secret": true,
+     "help": "Shipway > Profile > Manage profile."
+    },
+    {
+     "key": "warehouseId",
+     "label": "Pickup warehouse ID",
+     "help": "Test connection lists your Shipway warehouses."
+    },
+    {
+     "key": "originPincode",
+     "label": "Origin PIN code"
+    }
+   ]
+  }
+ },
+ {
+  "id": "bluedart",
+  "form": {
+   "providerId": "bluedart",
+   "kind": "shipping",
+   "label": "Blue Dart",
+   "fields": [
+    {
+     "key": "clientId",
+     "label": "Client ID",
+     "help": "DHL developer portal → My Apps → your Blue Dart app → Consumer Key."
+    },
+    {
+     "key": "clientSecret",
+     "label": "Client secret",
+     "secret": true
+    },
+    {
+     "key": "loginId",
+     "label": "Login ID",
+     "help": "Given by Blue Dart with your API access."
+    },
+    {
+     "key": "licenceKey",
+     "label": "Licence key",
+     "secret": true
+    },
+    {
+     "key": "customerCode",
+     "label": "Customer code"
+    },
+    {
+     "key": "originArea",
+     "label": "Origin area code",
+     "help": "Blue Dart’s 3-letter area code for the PIN code you ship from, e.g. DEL."
+    },
+    {
+     "key": "originPincode",
+     "label": "Origin PIN code"
+    }
+   ]
+  }
+ },
+ {
+  "id": "dtdc",
+  "form": {
+   "providerId": "dtdc",
+   "kind": "shipping",
+   "label": "DTDC",
+   "fields": [
+    {
+     "key": "apiKey",
+     "label": "API key",
+     "secret": true
+    },
+    {
+     "key": "customerCode",
+     "label": "Customer code"
+    },
+    {
+     "key": "originPincode",
+     "label": "Origin PIN code"
+    }
+   ]
+  }
+ },
+ {
+  "id": "india-post",
+  "form": {
+   "providerId": "india-post",
+   "kind": "shipping",
+   "label": "India Post",
+   "fields": [
+    {
+     "key": "originPincode",
+     "label": "Origin PIN code",
+     "help": "The PIN code of the post office you book parcels at."
+    }
+   ]
+  }
+ },
+ {
+  "id": "xpressbees",
+  "form": {
+   "providerId": "xpressbees",
+   "kind": "shipping",
+   "label": "Xpressbees",
+   "fields": [
+    {
+     "key": "email",
+     "label": "Login email",
+     "help": "The email you sign in to shipment.xpressbees.com with."
+    },
+    {
+     "key": "password",
+     "label": "Password",
+     "secret": true
+    },
+    {
+     "key": "warehouseName",
+     "label": "Pickup warehouse name",
+     "help": "The pickup warehouse name, spelled exactly as on the Xpressbees dashboard."
+    },
+    {
+     "key": "originPincode",
+     "label": "Origin PIN code"
+    }
+   ]
+  }
+ },
+ {
+  "id": "ekart",
+  "form": {
+   "providerId": "ekart",
+   "kind": "shipping",
+   "label": "Ekart",
+   "fields": [
+    {
+     "key": "clientId",
+     "label": "Client ID",
+     "help": "From your Ekart onboarding email."
+    },
+    {
+     "key": "username",
+     "label": "API username"
+    },
+    {
+     "key": "password",
+     "label": "API password",
+     "secret": true
+    },
+    {
+     "key": "originPincode",
+     "label": "Origin PIN code"
+    },
+    {
+     "key": "sellerName",
+     "label": "Seller name",
+     "help": "Printed on the label."
+    },
+    {
+     "key": "sellerAddress",
+     "label": "Seller billing address"
+    }
+   ]
+  }
+ },
+ {
+  "id": "shadowfax",
+  "form": {
+   "providerId": "shadowfax",
+   "kind": "shipping",
+   "label": "Shadowfax",
+   "fields": [
+    {
+     "key": "apiToken",
+     "label": "API key",
+     "secret": true,
+     "help": "From the email Shadowfax sends when your account is activated."
+    },
+    {
+     "key": "originPincode",
+     "label": "Origin PIN code"
+    }
+   ]
+  }
+ },
+ {
+  "id": "dhl-express",
+  "form": {
+   "providerId": "dhl-express",
+   "kind": "shipping",
+   "label": "DHL Express",
+   "fields": [
+    {
+     "key": "apiKey",
+     "label": "API key",
+     "help": "From your app on developer.dhl.com (MyDHL API)."
+    },
+    {
+     "key": "apiSecret",
+     "label": "API secret",
+     "secret": true
+    },
+    {
+     "key": "accountNumber",
+     "label": "DHL account number",
+     "help": "Your 9-digit DHL Express shipper account."
+    },
+    {
+     "key": "originPincode",
+     "label": "Origin PIN code"
+    },
+    {
+     "key": "originCity",
+     "label": "Origin city"
+    }
+   ]
+  }
+ },
+ {
+  "id": "fedex",
+  "form": {
+   "providerId": "fedex",
+   "kind": "shipping",
+   "label": "FedEx",
+   "fields": [
+    {
+     "key": "clientId",
+     "label": "API key",
+     "help": "From your project on developer.fedex.com."
+    },
+    {
+     "key": "clientSecret",
+     "label": "Secret key",
+     "secret": true
+    }
+   ]
+  }
+ },
+ {
+  "id": "shipglobal",
+  "form": {
+   "providerId": "shipglobal",
+   "kind": "shipping",
+   "label": "ShipGlobal",
+   "fields": [
+    {
+     "key": "username",
+     "label": "API username",
+     "help": "From ShipGlobal › Settings › API."
+    },
+    {
+     "key": "password",
+     "label": "API password",
+     "secret": true
+    },
+    {
+     "key": "originPincode",
+     "label": "Origin PIN code"
+    },
+    {
+     "key": "originCity",
+     "label": "Origin city"
+    }
+   ]
+  }
+ },
+ {
+  "id": "ses",
+  "form": null
+ },
+ {
+  "id": "whatsapp",
+  "form": null
+ },
+ {
+  "id": "r2",
+  "form": null
+ },
+ {
+  "id": "s3",
+  "form": null
+ },
+ {
+  "id": "gst-invoices",
+  "form": null
+ },
+ {
+  "id": "shopify-import",
+  "form": null
+ },
+ {
+  "id": "back-in-stock",
+  "form": null
+ },
+ {
+  "id": "emi-pay-later",
+  "form": null
+ },
+ {
+  "id": "forms",
+  "form": null
+ },
+ {
+  "id": "reviews",
+  "form": null
+ },
+ {
+  "id": "umami",
+  "form": null
+ },
+ {
+  "id": "google-search-console",
+  "form": null
+ },
+ {
+  "id": "meilisearch",
+  "form": null
+ },
+ {
+  "id": "chatwoot",
+  "form": null
+ },
+ {
+  "id": "growthbook",
+  "form": null
+ },
+ {
+  "id": "search",
+  "form": null
+ },
+ {
+  "id": "affiliates",
+  "form": null
+ },
+ {
+  "id": "automations",
+  "form": null
+ },
+ {
+  "id": "pixels",
+  "form": null
+ },
+ {
+  "id": "inbox",
+  "form": null
+ },
+ {
+  "id": "cod-rto",
+  "form": null
+ },
+ {
+  "id": "delivery-options",
+  "form": null
+ },
+ {
+  "id": "loyalty",
+  "form": null
+ },
+ {
+  "id": "social",
+  "form": null
+ },
+ {
+  "id": "cart-upsell",
+  "form": null
+ },
+ {
+  "id": "quantity-breaks",
+  "form": null
+ }
+]

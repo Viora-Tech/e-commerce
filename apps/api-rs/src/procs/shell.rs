@@ -130,7 +130,7 @@ fn plain_problem(raw: Option<String>) -> Option<String> {
 // ---------------------------------------------------------------- settings blobs
 
 /// `parseAppsSettings`: (installed, settings) or the defaults when the blob fails.
-fn apps_settings(raw: Option<&Value>) -> (Vec<String>, Option<serde_json::Map<String, Value>>) {
+pub(super) fn apps_settings(raw: Option<&Value>) -> (Vec<String>, Option<serde_json::Map<String, Value>>) {
     let installed = super::dashboard::apps_installed(raw);
     let settings = match raw {
         Some(Value::Object(a)) => match (a.get("installed"), a.get("settings")) {
@@ -300,6 +300,17 @@ async fn app_access(ctx: &Ctx<'_>, plan: &str, now: DateTime<Utc>) -> R<HashMap<
     Ok(out)
 }
 
+/// `accessForApp(tx, storeId, id)` (apps.install's guard): free when the app is not priced, else
+/// its access as `storeAppAccess` gives it (no `store_plan` row hands back: TS creates it).
+pub(super) async fn access_for_app(ctx: &Ctx<'_>, id: &str, now: DateTime<Utc>) -> R<V> {
+    if !APP_PRICING.iter().any(|(p, _, _)| *p == id) {
+        return Ok(V::obj().set("state", "free").build());
+    }
+    let plan = store_plan(ctx).await?;
+    let mut all = app_access(ctx, &plan.plan, now).await?;
+    all.remove(id).ok_or_else(|| Out::Fallback("priced app without access".into()))
+}
+
 // ---------------------------------------------------------------- the app list
 
 struct Activity {
@@ -346,13 +357,13 @@ async fn last_used(ctx: &Ctx<'_>, id: &str) -> R<Option<Activity>> {
     Ok(rows.and_then(|r| r.first().map(|row| Activity { at: row.get(0), summary: Some(summary.into()) })))
 }
 
-struct AppsOut {
-    list: V,
+pub(super) struct AppsOut {
+    pub(super) list: V,
     installed: Vec<String>,
 }
 
 /// `listStoreApps`: `storeAppSummaries` + `storeAppAccess`.
-async fn list_store_apps(ctx: &Ctx<'_>, now: DateTime<Utc>) -> R<AppsOut> {
+pub(super) async fn list_store_apps(ctx: &Ctx<'_>, now: DateTime<Utc>) -> R<AppsOut> {
     let store_id = ctx.scope.member.store_id;
     let row = super::query_opt_c(ctx, r#"select "apps", "payments", "shipping", "notifications", "storage" from "store" where "store"."id" = $1"#, &[&store_id]).await?;
     let get = |i: usize| -> Option<Value> { row.as_ref().and_then(|r| r.get(i)) };

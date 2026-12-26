@@ -1838,3 +1838,35 @@ couriers, drafts, files/PDF, themes, emails, inbox AI, `analytics.checkoutDropOf
 `apps.list` / `install` / `connectForm` / `testConnection` (plugin registry), `billing.*`,
 `salesChannels.testQuery` (store search), `platformApps.*`, `seo.assistant*`, `onboarding.create`.
 Sweep cases written, not run: `PW_ONLY=leftovers2` in `tools/parity_writes.ts`.
+
+## Leftovers round 3: Apps and the free-shipping line (unswept, 26 Dec)
+
+Answered from Rust (`procs/leftovers3.rs`): `apps.list` (the list `store.shell` already builds),
+`apps.connectForm` (`src/procs/app_connect_forms.json`, written from the deployment's plugins by
+`tools/app_connect_forms.ts`), `apps.testConnection` (couriers through
+`kit_writes_store2::courier_test` on the deployment's registry, limit `apps-test-connection`),
+`apps.install` (`accessForApp` from `shell.rs`, the locked `apps` record, `recordAppInstall`),
+`shipping.freeAbove` (`activeDeliveryConfig`, then General's free-above threshold from the rate
+profiles, zones and markets). `apps.connectForm` and `shipping.freeAbove` write the activity row
+TS writes for them (#1953). Hands back: gateway tests (Razorpay, Cashfree), an install that
+connects an account in the same call (validated, encrypted provider settings), Loyalty points
+(its install seeding), a priced app with no `store_plan` row, couriers whose adapter is not in
+Rust. Sweep cases written, not run: `PW_ONLY=leftovers3`.
+
+Still on TS after round 3, and what each needs:
+- `apps.uninstall`, `uninstallMany`, `disconnect`: `withoutProviders` rewrites the four parsed
+  settings records (payments, shipping, notifications, storage) and `pauseWorkflowsForRemovedApp`
+  needs `pluginIdOfPiece`; Cart drawer and Quantity breaks also stop their deals.
+- `checkoutSettings.phoneCode`, `customerAccounts.get` / `save`, `marketing.setup`,
+  `marketing.campaigns.whatsappTemplates`: all go through `storeNotificationChannels` (each
+  notification provider's config check, the platform sender, dev log channels); `phoneCode` also
+  asks the WhatsApp provider for template status.
+- `salesChannels.testQuery`: `searchAgentProducts` (store search) is not in Rust.
+- `inbox.suggestReplies`, `summarise`, `training.scenario`: `inboxAssistContext` / `inboxAiPack`
+  (store search, shipping zones, the cart pieces) are not in Rust.
+- `seo.assistant`, `assistantDraft`, `assistantApply`: the SEO assistant's model prompts and tools.
+- `platformApps.*` (6) and `inbox.whatsappTemplates`: Meta Graph calls; a local Meta fake exists in
+  the harness (`outside-meta`), the Rust client does not.
+- `onboarding.create`: `createStore` plus Better Auth's `createOrganization` and
+  `setActiveOrganization`.
+- `account.setAvatar`: needs image resizing; no approved crate.

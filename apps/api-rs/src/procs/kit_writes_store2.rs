@@ -70,7 +70,7 @@ fn int_reply(r: &Reply) -> Option<i64> {
 /// `checkRateLimit(redisStore, rateLimitKey(name, id), { limit, windowMs })`, recorded like
 /// `pay_core::test_connection_limit`. `Ok(None)` when allowed, `Ok(Some(minutes))` when refused
 /// (`Math.ceil(retryAfterSeconds / 60)`). No Redis hands back (TS keeps its own count then).
-async fn rate_limit(ctx: &Ctx<'_>, name: &str, id: &str, limit: i64, window: i64) -> R<Option<i64>> {
+pub(super) async fn rate_limit(ctx: &Ctx<'_>, name: &str, id: &str, limit: i64, window: i64) -> R<Option<i64>> {
     let rd = ctx.redis.ok_or_else(|| back(format!("no REDIS_URL ({name} rate limit)")))?;
     let now = chrono::Utc::now().timestamp_millis();
     let key = format!("ratelimit:{name}:{id}");
@@ -701,8 +701,17 @@ pub async fn test_courier_connection(ctx: &Ctx<'_>, i: In, provider_id: &str) ->
     if !raw.values().all(Value::is_string) {
         return Err(bad_input("fields"));
     }
+    courier_test(ctx, raw, provider_id, "shipping-test-connection", None).await
+}
+
+/// `testShippingConnection` after the limit's name is chosen: the store's registry, or (for
+/// `apps.testConnection`, an app not installed yet) the deployment's (`deployment`).
+pub(super) async fn courier_test(ctx: &Ctx<'_>, raw: &Map<String, Value>, provider_id: &str, limit_name: &str, deployment: Option<super::orders_get::Registry>) -> R<V> {
     // Everything that could hand back is read before the rate limit counts the try.
-    let reg = cc::registry(ctx).await?;
+    let reg = match deployment {
+        Some(r) => r,
+        None => cc::registry(ctx).await?,
+    };
     let settings = cc::shipping_settings(ctx).await?;
     cc::decrypt_all(ctx, &settings)?;
     let factory = cc::factory(provider_id).ok_or_else(|| back(format!("courier {provider_id}: adapter not ported")))?;
@@ -720,7 +729,7 @@ pub async fn test_courier_connection(ctx: &Ctx<'_>, i: In, provider_id: &str) ->
     }
     let merged = merge_masked(&stored, raw);
 
-    if let Some(m) = rate_limit(ctx, "shipping-test-connection", &store_id(ctx).to_string(), 5, 5 * 60_000).await? {
+    if let Some(m) = rate_limit(ctx, limit_name, &store_id(ctx).to_string(), 5, 5 * 60_000).await? {
         return Err(too_many(format!("Too many attempts. Try again in about {m} minute(s).")));
     }
     let Some((label, _)) = registered else { return Ok(no("This courier is not available.")) };

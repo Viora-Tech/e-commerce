@@ -30,3 +30,16 @@
 - Sweep (not run): `PW_ONLY=leftovers2`. No extra env: AI answers follow the run's env (no AI key
   means configured false); the waitlist uses `REDIS_URL` (cleared at the start of the section).
 - Left on TS and why: see the plan's "Leftovers round 2" section.
+
+## Round 3 (unswept)
+
+- Ported: `apps.list`, `apps.connectForm`, `apps.testConnection` (couriers), `apps.install`,
+  `shipping.freeAbove` (`apps/api-rs/src/procs/leftovers3.rs`). New data file
+  `src/procs/app_connect_forms.json` from `tools/app_connect_forms.ts`.
+- Shared-file changes (no behaviour change): `kit_writes_store2.rs` courier test split into
+  `courier_test` (limit name and registry as parameters), `rate_limit` made `pub(super)`;
+  `shell.rs` `list_store_apps`, `AppsOut.list`, `apps_settings` made `pub(super)`, new
+  `access_for_app`.
+- TS bug filed: #1953 (`shipping.freeAbove`, `apps.connectForm` logged as changes).
+- Sweep (not run): `PW_ONLY=leftovers3`. Courier cases stop at the PIN code check (no outside call).
+- Still on TS, with what each needs: the plan's "Leftovers round 3" section.
