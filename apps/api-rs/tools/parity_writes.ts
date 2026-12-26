@@ -319,6 +319,9 @@ const bullTs = createConnection(BULL_TS)
 const bullRs = createConnection(BULL_RS)
 await bullTs.flushdb()
 await bullRs.flushdb()
+// api-rs's own Redis db (rate limits, caches) is ours alone: start each run empty, so limits
+// counted by an earlier run within the hour don't refuse this one.
+await (async () => { const c = new Bun.RedisClient(RS_REDIS); await c.send('FLUSHDB', []); c.close() })()
 // TS's queues as admin's lib/api.ts makes them; a replay on the Rust copy queues on the Rust db.
 const queuesOn = (url: string) => ({
   themeScreenshots: new Queue(THEME_SCREENSHOT_QUEUE, { connection: createConnection(url) }),
