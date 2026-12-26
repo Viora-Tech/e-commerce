@@ -29,6 +29,8 @@ const err = (status: number, code: number, message: string, more: Record<string,
 
 /** Answer one request under `/meta`; `path` has the `/meta` prefix removed. */
 export function meta(path: string, method: string, headers: Headers, body: string, query: URLSearchParams = new URLSearchParams()): Response {
+  const signup = whatsappSignup(path, method, body, query)
+  if (signup) return signup
   const wa = whatsappTemplates(path, method, headers, body, query)
   if (wa) return wa
   const social = socialConnect(path, method, query)
@@ -156,6 +158,48 @@ function whatsappTemplates(path: string, method: string, headers: Headers, body:
     if (sent.name === 'payment_pending') return err(400, 100, 'Invalid parameter', { error_subcode: 2388024, error_user_title: 'Message template already exists', error_user_msg: 'There is already English (US) content for this template.' })
     if (sent.name === 'order_link') return Response.json({ id: '9100' })
     return Response.json({ id: '9101', status: 'PENDING', category: 'UTILITY' })
+  }
+  return null
+}
+
+/**
+ * WhatsApp Embedded Signup's finish (`platformApps.completeWhatsapp`, PW_ONLY=whatsapp3). The code
+ * decides the token; the token (form body on a POST, query on a GET) decides the rest:
+ *   - `code-wa-good…` → `wa-signup-good`; `code-wa-nosub…` → `wa-signup-nosub` (subscribing is
+ *     refused, #200); `code-wa-empty…` → `{}` (no token: "Meta did not return access").
+ *   - `/{waba}/phone_numbers`: waba `55555…` lists no number; others list `106540352242922`.
+ *   - `/{phone}/register`: a phone id starting `999` is refused (#133005, the PIN mismatch).
+ *   - `/{phone}?fields=…`: a phone id starting `888` answers 500 (the caller keeps nothing).
+ */
+export function whatsappSignup(path: string, method: string, body: string, q: URLSearchParams): Response | null {
+  if (method === 'GET' && /^\/v[0-9.]+\/oauth\/access_token$/.test(path)) {
+    const code = q.get('code') ?? ''
+    if (code.startsWith('code-wa-good')) return Response.json({ access_token: 'wa-signup-good', token_type: 'bearer' })
+    if (code.startsWith('code-wa-nosub')) return Response.json({ access_token: 'wa-signup-nosub', token_type: 'bearer' })
+    if (code.startsWith('code-wa-empty')) return Response.json({})
+    return null
+  }
+  const token = (method === 'POST' ? new URLSearchParams(body).get('access_token') : q.get('access_token')) ?? ''
+  if (!token.startsWith('wa-signup-')) return null
+  const sub = /^\/v[0-9.]+\/([^/]+)\/subscribed_apps$/.exec(path)
+  if (sub && method === 'POST') {
+    if (token === 'wa-signup-nosub') return err(403, 200, '(#200) Permissions error')
+    return Response.json({ success: true })
+  }
+  const nums = /^\/v[0-9.]+\/([^/]+)\/phone_numbers$/.exec(path)
+  if (nums && method === 'GET') {
+    if ((nums[1] ?? '').startsWith('55555')) return Response.json({ data: [] })
+    return Response.json({ data: [{ id: '106540352242922' }] })
+  }
+  const reg = /^\/v[0-9.]+\/([^/]+)\/register$/.exec(path)
+  if (reg && method === 'POST') {
+    if ((reg[1] ?? '').startsWith('999')) return err(400, 133005, 'Two step verification PIN mismatch.')
+    return Response.json({ success: true })
+  }
+  const phone = /^\/v[0-9.]+\/([^/]+)$/.exec(path)
+  if (phone && method === 'GET') {
+    if ((phone[1] ?? '').startsWith('888')) return new Response('upstream down', { status: 500 })
+    return Response.json({ display_phone_number: '+91 98765 43210', verified_name: 'Parity Store', quality_rating: 'GREEN', id: phone[1] })
   }
   return null
 }

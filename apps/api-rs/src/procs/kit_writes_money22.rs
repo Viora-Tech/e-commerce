@@ -663,6 +663,15 @@ async fn spend_draft_store_credit(ctx: &Ctx<'_>, order: Uuid, number: i32, custo
 /// store's, a draft, not a checkout draft, has lines, has a shipping address when it ships). The
 /// order row is already locked.
 pub(super) async fn place_draft(ctx: &Ctx<'_>, i: &In, input: &Value, id: Uuid) -> R<V> {
+    let out = place_draft_core(ctx, input, id, true).await?;
+    record_change(ctx, "orders.convertDraft", i, &out).await;
+    Ok(out)
+}
+
+/// `convertDraft` itself (core order/drafts.ts) for callers that are not the router: billing's
+/// `placeSalesOrder` (procs/billing2/billing3.rs) converts a sales-store draft with no router
+/// `order.placed` (`announce` false) and no activity row.
+pub(super) async fn place_draft_core(ctx: &Ctx<'_>, input: &Value, id: Uuid, announce: bool) -> R<V> {
     let o = query_opt_c(
         ctx,
         r#"select "customer_id", "email", "phone", "discount_id", "discount_paise", "payment_adjustment_paise", "shipping_paise", "shipping_address_id", "payment_method", "total_paise", "number", "payment_terms", "payment_due_at", "draft_reserved" from "order" where "order"."id" = $1"#,
@@ -768,7 +777,9 @@ pub(super) async fn place_draft(ctx: &Ctx<'_>, i: &In, input: &Value, id: Uuid) 
         super::kit_writes_c::outbox(ctx, "return.exchanged", json!({ "orderId": id.to_string(), "returnId": rid.to_string() })).await?;
     }
     // The router: a staff draft announces itself.
-    super::kit_writes_c::outbox(ctx, "order.placed", json!({ "orderId": id.to_string() })).await?;
+    if announce {
+        super::kit_writes_c::outbox(ctx, "order.placed", json!({ "orderId": id.to_string() })).await?;
+    }
     let out = match row {
         None => V::Null,
         Some(r) => {
@@ -786,7 +797,6 @@ pub(super) async fn place_draft(ctx: &Ctx<'_>, i: &In, input: &Value, id: Uuid) 
             v
         }
     };
-    record_change(ctx, "orders.convertDraft", i, &out).await;
     Ok(out)
 }
 

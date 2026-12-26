@@ -554,7 +554,7 @@ pub(super) async fn marketing_templates(ctx: &Ctx<'_>) -> R<V> {
 // ---- platformApps (WhatsApp Embedded Signup) ----------------------------------------------------
 
 /// `accountView(loadPlatformAccount(ctx, 'whatsapp'))`.
-async fn account_view(ctx: &Ctx<'_>) -> R<V> {
+pub(super) async fn account_view(ctx: &Ctx<'_>) -> R<V> {
     let row = query_opt_c(
         ctx,
         r#"select "external_id", "status", "detail", "created_at", "last_event_at" from "platform_account" where ("platform_account"."store_id" = $1 and "platform_account"."platform" = 'whatsapp')"#,

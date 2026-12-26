@@ -755,7 +755,7 @@ async fn archives_on_cancel(ctx: &Ctx<'_>) -> R<bool> {
 
 /// `cancelOrder(ctx, orderId, { restock, notifyCustomer, storeCreditExpiresOn })` for an open
 /// order the caller holds locked.
-async fn cancel_order(ctx: &Ctx<'_>, order: Uuid, restock: bool, notify: bool, returned_credit: &Option<Option<String>>) -> R<()> {
+pub(super) async fn cancel_order(ctx: &Ctx<'_>, order: Uuid, restock: bool, notify: bool, returned_credit: &Option<Option<String>>) -> R<()> {
     ensure_parcels(ctx, order).await?;
     let archive = archives_on_cancel(ctx).await?;
     let sql = if archive {

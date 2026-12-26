@@ -17,13 +17,14 @@
 //! A store name the algorithm could treat differently (one holding all the words of a field drop
 //! TS refused, `undefined`/`NaN`/`[object`, U+0130 or U+212A) hands back.
 //!
-//! Hands back (before any write or outside call unless said): `platformApps.completeWhatsapp`
-//! (core's whatsapp-signup.ts hard-codes graph.facebook.com, so no fake can stand in on the TS side;
-//! it also draws a random PIN and, for a WhatsApp Business app number, runs `syncWhatsappAppData`);
+//! Hands back (before any write or outside call unless said): `platformApps.completeWhatsapp` for a
+//! WhatsApp Business app number (round 3, whatsapp3.rs, answers the rest);
 //! no `SETTINGS_SECRET`; a stored secret that does not open; an access token that is not a plain
 //! header value; a WhatsApp Business Account ID that is not plain `[A-Za-z0-9_.-]`; a template list
 //! answer TS would trip over with a TypeError (`whatsappTemplates` and the marketing / inbox list
 //! only: those are reads, the GET is repeated by TS); a `paging.next` that is not plain ASCII.
+mod whatsapp3;
+
 use super::writes::record_change;
 use super::{query_opt_c, In, Spec, R};
 use crate::rpc::{Out, RpcError, V};
@@ -50,9 +51,7 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "platformApps.whatsappSetup" => setup(ctx, i).await,
         "platformApps.whatsappTemplates" => templates(ctx).await,
         "platformApps.submitWhatsappTemplates" => submit(ctx, i).await,
-        "platformApps.completeWhatsapp" => Err(back(
-            "completeWhatsapp: core's Embedded Signup client calls graph.facebook.com directly (no fake on the TS side), with a random PIN",
-        )),
+        "platformApps.completeWhatsapp" => whatsapp3::complete(ctx, i).await,
         "inbox.whatsappTemplates" => inbox_templates(ctx, i).await,
         _ => return None,
     })

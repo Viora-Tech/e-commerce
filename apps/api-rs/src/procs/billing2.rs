@@ -9,23 +9,20 @@
 //! - `billing.view` (`loadPlanView`: plan row, `planUsage`, plan bills with their signed links,
 //!   `feeEstimate`, usage bills, `monthPace`, `upgradeNudge`, `foundingView`).
 //! - `billing.quote` (`loadPlanChangeQuote` → `quotePlanChange`).
-//! - `billing.choose`: refusals, a scheduled downgrade, and "no sales store" (412) when TS's fee
-//!   claim/unclaim nets to nothing. Billing now (`createPlanBill` → `placeSalesOrder`) hands back.
-//! - `billing.buyApp`, `billing.buyCredits`: refusals and "no sales store" (412); placing the
-//!   sales order hands back.
+//! - `billing.choose`: refusals and a scheduled downgrade; billing now is billing3.rs.
+//! - `billing.buyApp`, `billing.buyCredits`: the input; the rest is billing3.rs.
 //! - `billing.startAutopay` / `billing.cancelAutopay` with the platform Razorpay keys: Razorpay
 //!   through `RAZORPAY_BASE_URL` (tests only, as kit_writes_money2; TS autopay.ts reads the same).
 //! - `billing.apps` with app bills and a sales store (signed order links).
 //! - `billing.usageBillCsv` itself (`loadMonthFeeInputs`, `feeOrderRows`, en-IN times).
 //!
-//! Hands back: placing any sales order (plan, app, credits: `createDraft` + `convertDraft` +
-//! `createPaymentAttempt` on another store, in several transactions of their own in TS), a
-//! `choose` with no sales store whose fee claim would change rows (merged fees on a due plan
-//! bill, a due fee bill already pointing at an order) or that would make the plan row (TS commits
-//! it in its own transaction before refusing), `buyApp` on a priced app with no plan row (same),
-//! unknown plan ids in stored rows, a usage bill month not shaped `YYYY-MM`, an order placed at
+//! Placing a sales order (`choose` billing now, `buyApp`, `buyCredits`) is billing3.rs (round 3).
+//!
+//! Hands back: unknown plan ids in stored rows, a usage bill month not shaped `YYYY-MM`, an order placed at
 //! midnight IST in the CSV (`hour12: false` writes 00 or 24 depending on the engine), a fee line
 //! that is not a whole number, a sales store id that is not a uuid.
+mod billing3;
+
 use super::writes::record_change;
 use super::{exec_c, query_c, query_one_c, query_opt_c, In, R};
 use crate::rpc::{Out, RpcError, V};
@@ -815,27 +812,9 @@ async fn choose(ctx: &Ctx<'_>, i: In) -> R<V> {
             record_change(ctx, "billing.choose", &i, &out).await;
             Ok(out)
         }
-        Quote::Charge(_) => {
-            if env.sales_store_id.is_some() {
-                return Err(back("createPlanBill places a sales order on the sales store (draft + convert + payment attempt)"));
-            }
-            // No sales store: TS claims the due fee bills, fails in `placeSalesOrder`, and puts
-            // them back, each in its own committed transaction. Answered only when that nets to
-            // nothing and the plan row was not just made (TS commits it before refusing).
-            if !row.existed {
-                return Err(back("choose would make the plan row before refusing (TS commits it)"));
-            }
-            let busy = query_opt_c(
-                ctx,
-                r#"select 1 from "usage_bill" where "usage_bill"."store_id" = $1 and (("usage_bill"."status" = 'due' and "usage_bill"."merged_into_sales_order_id" is not null) or ("usage_bill"."status" = 'merged' and "usage_bill"."merged_into_sales_order_id" in (select "sales_order_id" from "plan_payment" where "plan_payment"."store_id" = $1 and "plan_payment"."status" = 'due'))) limit 1"#,
-                &[&sid(ctx)],
-            )
-            .await?;
-            if busy.is_some() {
-                return Err(back("choose's fee claim would change usage bills before refusing"));
-            }
-            Err(err("PRECONDITION_FAILED", 412, NO_SALES_STORE))
-        }
+        // `createPlanBill`, with or without a sales store (billing3.rs; TS's committed steps are
+        // replayed after a refusal).
+        Quote::Charge(c) => billing3::choose_charge(ctx, &i, &plan, &interval, &env, now, &row, &c).await,
     }
 }
 
@@ -852,30 +831,12 @@ async fn buy_app(ctx: &Ctx<'_>, i: In) -> R<V> {
         _ => return Err(bad("pluginId")),
     };
     let env = billing_env(ctx).await?;
-    let priced = super::shell::APP_PRICING.iter().any(|(p, _, _)| *p == plugin);
-    if priced && read_plan(ctx).await?.is_none() {
-        return Err(back("buyApp would make the plan row first (TS commits it in its own transaction)"));
-    }
-    let access = super::shell::access_for_app(ctx, &plugin, now_ms()).await?;
-    let state = match &access {
-        V::O(kv) => kv.iter().find(|(k, _)| k == "state").and_then(|(_, v)| if let V::S(s) = v { Some(s.clone()) } else { None }),
-        _ => None,
-    };
-    if state.as_deref() != Some("buy") {
-        return Err(err("CONFLICT", 409, "Your plan already includes this app."));
-    }
-    if env.sales_store_id.is_none() {
-        return Err(err("PRECONDITION_FAILED", 412, NO_SALES_STORE));
-    }
-    Err(back("buyApp places a sales order on the sales store (draft + convert + payment attempt)"))
+    billing3::buy_app(ctx, &i, &plugin, &env).await
 }
 
-async fn buy_credits(ctx: &Ctx<'_>) -> R<V> {
+async fn buy_credits(ctx: &Ctx<'_>, i: In) -> R<V> {
     let env = billing_env(ctx).await?;
-    if env.sales_store_id.is_none() {
-        return Err(err("PRECONDITION_FAILED", 412, NO_SALES_STORE));
-    }
-    Err(back("buyCredits places a sales order on the sales store (draft + convert + payment attempt)"))
+    billing3::buy_credits(ctx, &i, &env).await
 }
 
 // ---- billing.apps with links -----------------------------------------------------------------------
@@ -1142,7 +1103,7 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "billing.quote" => quote(ctx, i).await,
         "billing.choose" => choose(ctx, i).await,
         "billing.buyApp" => buy_app(ctx, i).await,
-        "billing.buyCredits" => buy_credits(ctx).await,
+        "billing.buyCredits" => buy_credits(ctx, i).await,
         "billing.apps" => apps(ctx).await,
         "billing.startAutopay" => start_autopay(ctx, i).await,
         "billing.cancelAutopay" => cancel_autopay(ctx, i).await,

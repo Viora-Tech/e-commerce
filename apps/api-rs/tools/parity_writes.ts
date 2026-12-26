@@ -45,7 +45,7 @@ if (stepUp) process.env.STEP_UP_ENFORCE = '1'
 // PW_ONLY=outside1: local fakes of outside services (fake_outside.ts, port PW_FAKE_PORT, default 4659);
 // both sides trust the fake's origin, so neither ever reaches a real service.
 // Every `outside*` section (outside1, outside-meta, outside-pay, ...) shares the one fake server.
-const wantsOutside = ((process.env.PW_ONLY ?? '').split(',').filter(Boolean).length === 0) || (process.env.PW_ONLY ?? '').split(',').some((k) => k.startsWith('outside') || k === 'whatsapp2')
+const wantsOutside = ((process.env.PW_ONLY ?? '').split(',').filter(Boolean).length === 0) || (process.env.PW_ONLY ?? '').split(',').some((k) => k.startsWith('outside') || k === 'whatsapp2' || k === 'whatsapp3')
 const fakes = wantsOutside ? (await import('./fake_outside')).startFakes(Number(process.env.PW_FAKE_PORT ?? 4659)) : null
 if (fakes) process.env.GROWTHBOOK_TRUSTED_ORIGINS = fakes.origin
 if (fakes) process.env.UMAMI_TRUSTED_ORIGINS = fakes.origin
@@ -157,6 +157,13 @@ Object.assign(process.env, { RAZORPAY_OAUTH_CLIENT_ID: 'pw-oauth-client', RAZORP
 // Razorpay fake through RAZORPAY_BASE_URL); billing2-sales also sets a made-up sales store id.
 if ((process.env.PW_ONLY ?? '').split(',').includes('billing2')) Object.assign(process.env, { PLATFORM_RAZORPAY_KEY_ID: rzpMod.FAKE_KEY_ID, PLATFORM_RAZORPAY_KEY_SECRET: rzpMod.FAKE_KEY_SECRET, PLATFORM_RAZORPAY_WEBHOOK_SECRET: rzpMod.FAKE_WEBHOOK_SECRET })
 if ((process.env.PW_ONLY ?? '').split(',').includes('billing2-sales')) process.env.PLATFORM_SALES_STORE_ID = '0f0e0d0c-0b0a-4909-8807-0605040302c0'
+// billing3 (only when named): a second store, made in the section as a copy of the test store, is
+// the platform sales store (its id is fixed here because api-rs reads it from the env it is spawned
+// with). billing3-nosales runs without one. whatsapp3: made-up Embedded Signup app keys and a fixed
+// test PIN (`WHATSAPP_TEST_PIN`, read by TS's whatsapp-signup.ts and by api-rs outside production).
+const B3_SALES = '0f0e0d0c-0b0a-4909-8807-0605040302c3'
+if ((process.env.PW_ONLY ?? '').split(',').includes('billing3')) process.env.PLATFORM_SALES_STORE_ID = B3_SALES
+if ((process.env.PW_ONLY ?? '').split(',').includes('whatsapp3')) Object.assign(process.env, { META_APP_ID: 'pw-meta-app', META_APP_SECRET: 'pw-meta-app-secret', META_WHATSAPP_CONFIG_ID: 'pw-wa-config', WHATSAPP_TEST_PIN: '246810' })
 // content12 (only when named): the Shopify importer's calls go to a local Shopify fake per side
 // (tools/shopify_fake.ts): api-rs through API_RS_SHOPIFY_FAKE (in the env it is spawned with), TS
 // through a fetch shim; a made-up platform Shopify app for appInstall / startAppInstall.
@@ -10995,6 +11002,214 @@ if (want('billing2')) {
   await bwrite('billing.usageBillCsv: this month under Starter', 'billing.usageBillCsv', { id: fid('b2c1') })
   await bwrite('billing.usageBillCsv: a month with no orders', 'billing.usageBillCsv', { id: fid('b2c2') })
   await bwrite('billing.view: Starter period, fees this month', 'billing.view', undefined)
+  await restore()
+  await fresh()
+}
+// ---- billing3 / billing3-nosales (unswept when written): procs/billing2/billing3.rs, placing sales
+// orders (billing.choose billing now, billing.buyApp, billing.buyCredits) and TS's committed steps
+// replayed after a refusal (the plan row, the fee claim with #1962's release, paid fees, fees put
+// back). Nothing calls outside (a payment attempt is only a `created` row). billing3 needs its name
+// in PW_ONLY (the sales store id is set at the top); billing3-nosales runs with no sales store.
+const b3Tables = ['store_plan', 'plan_payment', 'usage_bill', 'app_purchase', 'ai_credit_topup'] as const
+const b3Save = async () => {
+  const saved: Record<string, Record<string, unknown>[]> = {}
+  for (const t of b3Tables) saved[t] = (await oTs.unsafe(`select * from ${t} where store_id = $1`, [storeId])) as Record<string, unknown>[]
+  return () =>
+    both(async (sql) => {
+      for (const t of b3Tables) {
+        await sql.unsafe(`delete from ${t} where store_id = $1`, [storeId])
+        for (const r of saved[t] ?? []) await sql`insert into ${sql(t)} ${sql(r as never)}`
+      }
+    })
+}
+const b3Clear = () => both(async (sql) => { for (const t of b3Tables) await sql.unsafe(`delete from ${t} where store_id = $1`, [storeId]) })
+const b3Day = 86_400_000
+const b3At = (d: number) => new Date(Date.now() + d * b3Day)
+/** An active Growth month half used; `founding` gives it a founding place (none paid yet). */
+const b3Active = (founding = false) =>
+  both((sql) => sql`insert into store_plan (id, store_id, plan, interval, status, period_start, period_end, founding_offer_at) values (${randomUUID()}, ${storeId}, 'growth', 'month', 'active', ${b3At(-15)}, ${b3At(15)}, ${founding ? b3At(-100) : null})`)
+const b3Trial = (founding = false) =>
+  both((sql) => sql`insert into store_plan (id, store_id, plan, interval, status, trial_ends_at, founding_offer_at) values (${randomUUID()}, ${storeId}, 'growth', 'month', 'trialing', ${b3At(5)}, ${founding ? b3At(-10) : null})`)
+const b3Fee = (k: string, month: string, status: string, total: number, extra: Record<string, unknown> = {}) =>
+  both((sql) => sql`insert into usage_bill ${sql({ id: fid(k), store_id: storeId, month, orders_counted: 230, fee_orders: 30, fee_paise: total, carried_in_paise: 0, total_paise: total, lines: sql.json([{ plan: 'growth', basisPoints: 75, orders: 30, feePaise: total }] as never), status, ...extra } as never)}`)
+
+if (want('billing3-nosales') && !process.env.PLATFORM_SALES_STORE_ID) {
+  const restore = await b3Save()
+  // No plan row: TS commits the 14-day trial row, then refuses (412); Rust replays the row.
+  await b3Clear()
+  await fresh()
+  await write('billing.choose: no sales store, no plan row (row kept, 412)', 'billing.choose', { plan: 'pro', interval: 'month' })
+  await b3Clear()
+  await fresh()
+  await write('billing.buyApp: no sales store, priced app, no plan row (row kept, 412)', 'billing.buyApp', { pluginId: 'emi-pay-later' })
+  await b3Clear()
+  await fresh()
+  await write('billing.buyApp: included app, no plan row (row kept, 409)', 'billing.buyApp', { pluginId: 'reviews' })
+  // Fees merged into the due plan bill, a due fee bill with its own order: the claim, #1962's
+  // release and the put-back all stay after the 412.
+  await b3Clear()
+  await b3Active()
+  await both((sql) => sql`insert into plan_payment ${sql({ id: fid('b3pDue'), store_id: storeId, plan: 'growth', interval: 'month', sales_order_id: fid('b3pDueO'), sales_order_number: 903, amount_paise: 235_882, period_start: b3At(13), period_end: b3At(43), status: 'due' } as never)}`)
+  await b3Fee('b3u1', '2026-09', 'due', 12_345, { sales_order_id: fid('b3u1o'), sales_order_number: 801 })
+  await b3Fee('b3u2', '2026-08', 'merged', 10_001, { sales_order_id: fid('b3u2o'), sales_order_number: 802, merged_into_sales_order_id: fid('b3pDueO') })
+  await fresh()
+  await write('billing.choose: no sales store, merged + due fees (#1962 release kept, 412)', 'billing.choose', { plan: 'pro', interval: 'month' })
+  await write('billing.buyCredits: no sales store (412)', 'billing.buyCredits', undefined)
+  await restore()
+  await fresh()
+}
+
+if (only.includes('billing3') && process.env.PLATFORM_SALES_STORE_ID === B3_SALES) {
+  const { encryptSecret } = await import('../../../packages/core/src/index')
+  const enc = (t: string) => encryptSecret(t, process.env.SETTINGS_SECRET as string)
+  const restore = await b3Save()
+  const [origStore] = (await oTs`select gstin from store where id = ${storeId}`) as { gstin: string | null }[]
+  const past = new Date('2026-01-01T00:00:00Z')
+  // The sales store: a copy of the test store (new id and slug), one location that ships online
+  // orders, the plan / app / credit / fee products, and Razorpay switched off for now.
+  await both(async (sql) => {
+    await sql`insert into store select (jsonb_populate_record(null::store, to_jsonb(s) || jsonb_build_object('id', ${B3_SALES}::text, 'slug', 'pw-b3-sales', 'name', 'PW Sales'))).* from store s where s.id = ${storeId} on conflict do nothing`
+    await sql`update store set payments = ${sql.json({ enabled: ['cod'], providers: {} } as never)} where id = ${B3_SALES}`
+    await sql`insert into location (id, store_id, name, fulfils_online_orders, created_at) values (${fid('b3Loc')}, ${B3_SALES}, 'PW sales desk', true, ${past})`
+    const skus: [string, string, number][] = [
+      ['b3vProM', 'plan-pro-month', 589_882],
+      ['b3vGrowM', 'plan-growth-month', 235_882],
+      ['b3vGrowY', 'plan-growth-year', 2_358_820],
+      ['b3vEmi', 'app-emi-pay-later-month', 58_882],
+      ['b3vAi', 'ai-credits-1000', 19_900],
+      ['b3vFee', 'usage-fee-carried', 0],
+    ]
+    for (const [k, sku, price] of skus) {
+      await sql`insert into product (id, store_id, handle, title, status, created_at, updated_at) values (${fid(`${k}P`)}, ${B3_SALES}, ${`pw-${sku}`}, ${sku}, 'active', ${past}, ${past})`
+      await sql`insert into variant (id, store_id, product_id, title, sku, price_paise, track_inventory, requires_shipping, gst_rate_percent, position, updated_at) values (${fid(k)}, ${B3_SALES}, ${fid(`${k}P`)}, 'Default', ${sku}, ${price}, false, false, 18, 0, ${past})`
+    }
+  })
+  await fresh()
+
+  // 1. Sales store with no gateway, then a missing product.
+  await b3Clear()
+  await b3Active()
+  await fresh()
+  await write('billing.buyCredits: sales store has no gateway (412)', 'billing.buyCredits', undefined)
+  await both((sql) => sql`update store set payments = ${sql.json({ enabled: ['cod', 'razorpay'], providers: { razorpay: { keyId: 'rzp_test_pw', keySecret: enc('pw-secret'), webhookSecret: enc('pw-hook') } } } as never)} where id = ${B3_SALES}`)
+  await both((sql) => sql`update product set status = 'draft' where id = ${fid('b3vAiP')}`)
+  await fresh()
+  await write('billing.buyCredits: credit pack not on sale (412)', 'billing.buyCredits', undefined)
+  await both((sql) => sql`update product set status = 'active' where id = ${fid('b3vAiP')}`)
+  await fresh()
+
+  // 2. Credits and apps placed (an earlier unpaid one is cancelled).
+  await write('billing.buyCredits: placed', 'billing.buyCredits', undefined)
+  await write('billing.buyCredits: again (the first top-up cancelled)', 'billing.buyCredits', undefined)
+  await write('billing.buyApp: priced app placed', 'billing.buyApp', { pluginId: 'emi-pay-later' })
+  await write('billing.buyApp: again (the first bill cancelled)', 'billing.buyApp', { pluginId: 'emi-pay-later' })
+  await write('billing.buyApp: included app (409)', 'billing.buyApp', { pluginId: 'reviews' })
+  await b3Clear()
+  await fresh()
+  await write('billing.buyApp: no plan row, sales store set (row made, bill placed)', 'billing.buyApp', { pluginId: 'emi-pay-later' })
+
+  // 3. A GST-registered buyer: the B2B invoice fields.
+  await both((sql) => sql`update store set gstin = '27AAPFU0939F1ZV' where id = ${storeId}`)
+  await fresh()
+  await write('billing.buyCredits: GST-registered buyer (B2B fields)', 'billing.buyCredits', undefined)
+  await both((sql) => sql`update store set gstin = ${origStore?.gstin ?? null} where id = ${storeId}`)
+  await fresh()
+
+  // 4. Trial → Pro (variant price), with a due fee bill (fee line) and a fee already paid on its link.
+  await b3Clear()
+  await b3Trial()
+  await b3Fee('b3f1', '2026-09', 'due', 12_345)
+  await fresh()
+  await write('billing.choose: trial → Pro with a due fee (fee line)', 'billing.choose', { plan: 'pro', interval: 'month' })
+  // A fee whose own sales order is paid: settled, not billed again; one whose order is open is cancelled.
+  const [paidOrder] = (await oTs`select id, number from "order" where store_id = ${B3_SALES} and status = 'open' order by created_at asc limit 1`) as { id: string; number: number }[]
+  const [openOrder] = (await oTs`select id, number from "order" where store_id = ${B3_SALES} and status = 'open' order by created_at desc limit 1`) as { id: string; number: number }[]
+  await b3Clear()
+  await b3Trial()
+  if (paidOrder) {
+    await both((sql) => sql`update "order" set payment_status = 'paid' where id = ${paidOrder.id}`)
+    await b3Fee('b3f2', '2026-08', 'due', 5_000, { sales_order_id: paidOrder.id, sales_order_number: paidOrder.number })
+  }
+  if (openOrder && openOrder.id !== paidOrder?.id) await b3Fee('b3f3', '2026-09', 'due', 7_000, { sales_order_id: openOrder.id, sales_order_number: openOrder.number })
+  await fresh()
+  await write('billing.choose: fee paid on its link (settled) + fee with an open order (cancelled)', 'billing.choose', { plan: 'pro', interval: 'month' })
+
+  // 5. Founding month from a trial: the Growth line less the "Founding offer" discount.
+  await b3Clear()
+  await b3Trial(true)
+  await fresh()
+  await write('billing.choose: founding Growth month (discount line)', 'billing.choose', { plan: 'growth', interval: 'month' })
+
+  // 6. Prorated upgrade on an active month, replacing a due plan bill with merged fees.
+  await b3Clear()
+  await b3Active(true)
+  await both((sql) => sql`insert into plan_payment ${sql({ id: fid('b3pDue2'), store_id: storeId, plan: 'growth', interval: 'month', sales_order_id: fid('b3pDue2O'), sales_order_number: 904, amount_paise: 117_882, period_start: b3At(13), period_end: b3At(43), status: 'due' } as never)}`)
+  await b3Fee('b3f4', '2026-07', 'merged', 10_001, { sales_order_id: fid('b3f4o'), sales_order_number: 805, merged_into_sales_order_id: fid('b3pDue2O') })
+  await fresh()
+  await write('billing.choose: prorated Pro (computed price, merged fees move to the new bill)', 'billing.choose', { plan: 'pro', interval: 'month' })
+  await write('billing.choose: Growth yearly (credit)', 'billing.choose', { plan: 'growth', interval: 'year' })
+
+  // 7. The fee product missing: placed again without the fee line, fees stay owed.
+  await b3Clear()
+  await b3Trial()
+  await b3Fee('b3f5', '2026-09', 'due', 2_222)
+  await both((sql) => sql`update product set status = 'archived' where id = ${fid('b3vFeeP')}`)
+  await fresh()
+  await write('billing.choose: no fee product (retried without fees)', 'billing.choose', { plan: 'pro', interval: 'month' })
+
+  // 8. The plan product missing: 412 after the claim; #1962's release and the put-back are kept.
+  await b3Clear()
+  await b3Active()
+  await both((sql) => sql`insert into plan_payment ${sql({ id: fid('b3pDue3'), store_id: storeId, plan: 'growth', interval: 'month', sales_order_id: fid('b3pDue3O'), sales_order_number: 906, amount_paise: 235_882, period_start: b3At(13), period_end: b3At(43), status: 'due' } as never)}`)
+  await b3Fee('b3f6', '2026-06', 'merged', 3_000, { sales_order_id: fid('b3f6o'), sales_order_number: 806, merged_into_sales_order_id: fid('b3pDue3O') })
+  await both((sql) => sql`update product set status = 'draft' where id = ${fid('b3vProMP')}`)
+  await fresh()
+  await write('billing.choose: plan product missing (412, #1962 release kept)', 'billing.choose', { plan: 'pro', interval: 'month' })
+  await both((sql) => sql`update product set status = 'active' where id in (${fid('b3vProMP')}, ${fid('b3vFeeP')})`)
+
+  await restore()
+  await fresh()
+}
+
+// ---- whatsapp3 (unswept when written): platformApps.completeWhatsapp against the Meta fake
+// (fake_meta.ts `whatsappSignup`), both sides with the same made-up app keys and test PIN, so the
+// register call (PIN and appsecret_proof) is compared as sent. The stored PIN is encrypted with a
+// fresh IV on each side: the DB diff compares v2 blobs decrypted, and `pins()` checks it once more.
+if (only.includes('whatsapp3') && fakes) {
+  const { decryptSecret } = await import('../../../packages/core/src/index')
+  const [orig] = (await oTs`select apps, notifications from store where id = ${storeId}`) as { apps: unknown; notifications: unknown }[]
+  const restore = () =>
+    both(async (sql) => {
+      await sql`update store set apps = ${sql.json((orig?.apps ?? null) as never)}, notifications = ${sql.json((orig?.notifications ?? null) as never)} where id = ${storeId}`
+      await sql`delete from platform_account where store_id = ${storeId} and platform = 'whatsapp'`
+    })
+  const pins = async () => {
+    const read = async (sql: typeof oTs) => {
+      const [r] = (await sql`select detail from platform_account where store_id = ${storeId} and platform = 'whatsapp'`) as { detail: Record<string, string> }[]
+      return r?.detail?.pin ? decryptSecret(r.detail.pin, process.env.SETTINGS_SECRET as string) : null
+    }
+    const [a, b] = [await read(oTs), await read(oRs)]
+    if (a !== b) results.push({ name: 'whatsapp3: stored PIN differs', path: 'platformApps.completeWhatsapp', kind: 'port', answer: false, db: false, touched: [], ok: false, note: `ts ${a} rs ${b}` })
+  }
+  await both(async (sql) => {
+    await sql`delete from platform_account where store_id = ${storeId} and platform = 'whatsapp'`
+    await sql`update store set notifications = ${sql.json({ enabled: ['email'], providers: { whatsapp: { templateLanguage: 'hi' } } } as never)} where id = ${storeId}`
+  })
+  await fresh()
+  await outside('platformApps.completeWhatsapp: code refused (#100)', 'platformApps.completeWhatsapp', { code: 'code-bad-0000000001', wabaId: '123456789', phoneNumberId: '106540352242922' })
+  await outside('platformApps.completeWhatsapp: no token in the answer', 'platformApps.completeWhatsapp', { code: 'code-wa-empty-000001', wabaId: '123456789', phoneNumberId: '106540352242922' })
+  await outside('platformApps.completeWhatsapp: subscribing refused', 'platformApps.completeWhatsapp', { code: 'code-wa-nosub-000001', wabaId: '123456789', phoneNumberId: '106540352242922' })
+  await outside('platformApps.completeWhatsapp: account lists no number', 'platformApps.completeWhatsapp', { code: 'code-wa-good-0000001', wabaId: '555556789', phoneNumberId: '' })
+  await outside('platformApps.completeWhatsapp: connected (registered, test PIN)', 'platformApps.completeWhatsapp', { code: ' code-wa-good-0000002 ', wabaId: ' 123456789 ', phoneNumberId: '106540352242922' })
+  await pins()
+  await outside('platformApps.completeWhatsapp: same number again (PIN kept)', 'platformApps.completeWhatsapp', { code: 'code-wa-good-0000003', wabaId: '123456789', phoneNumberId: '106540352242922' })
+  await pins()
+  await outside('platformApps.completeWhatsapp: number read from the account (registered)', 'platformApps.completeWhatsapp', { code: 'code-wa-good-0000004', wabaId: '123456780' })
+  await outside('platformApps.completeWhatsapp: register refused (PIN mismatch)', 'platformApps.completeWhatsapp', { code: 'code-wa-good-0000005', wabaId: '123456789', phoneNumberId: '99912345' })
+  await outside('platformApps.completeWhatsapp: number details fail (kept empty)', 'platformApps.completeWhatsapp', { code: 'code-wa-good-0000006', wabaId: '123456789', phoneNumberId: '88812345' })
+  await outside('platformApps.completeWhatsapp: WhatsApp Business app number (hands back)', 'platformApps.completeWhatsapp', { code: 'code-wa-good-0000007', wabaId: '123456789', businessApp: true }, 'fallback')
+  await outside('platformApps.completeWhatsapp: short code (zod)', 'platformApps.completeWhatsapp', { code: 'short', wabaId: '123456789' }, 'fallback')
+  await outside('platformApps.completeWhatsapp: bad account id (zod)', 'platformApps.completeWhatsapp', { code: 'code-wa-good-0000008', wabaId: 'abc' }, 'fallback')
   await restore()
   await fresh()
 }

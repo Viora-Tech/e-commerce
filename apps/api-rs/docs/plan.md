@@ -2138,3 +2138,30 @@ labels lopdf cannot read, LZW/DecodeParms streams, Devanagari/CJK and multi-page
 exports/parcel invoices/foreign currency/logos, onboarding with a bearer token or a Better Auth
 refusal. Still on TS: `account.setAvatar` (sharp). TS bug filed: #1963. Sweep cases:
 `PW_ONLY=files5`. See docs/handoff/changes/2026-12-26-api-rs-files5.md.
+
+## Billing round 3 and WhatsApp signup (unswept, 26 Dec)
+
+Answered from Rust (`procs/billing2/billing3.rs`): placing a sales order on the platform sales
+store (`placeSalesOrder`: `createDraft` from kit_writes_orders8, the buyer's GSTIN, `convertDraft`
+through kit_writes_money22 `place_draft_core` with no router `order.placed` and no activity row,
+`createPaymentAttempt`), run with `app.store_id` switched to the sales store and no actor name,
+inside a savepoint; so `billing.choose` billing now (with or without a sales store: the fee claim,
+`releaseMergedFees` (#1962 copied on purpose), fees paid on their own link, the retry without the
+fee line, the plan bill, old fee orders cancelled with money16's `cancel_order`), `billing.buyApp`
+(a priced app with no plan row included) and `billing.buyCredits`. TS commits each step on its
+own: the steps it would already have committed when a later step refuses (the trial row, the
+claim, paid fees, the put-back) are queued as after-rollback work and replayed only when the call
+answers an error. Nothing here calls outside (a payment attempt is only a `created` row), so no
+step is sealed. Known difference: a database error after the sales order is placed rolls the whole
+call back here, where TS keeps the placed order and bill. TS bug filed: #1967 (a replaced bill's
+sales order stays open and payable). Sweep cases written, not run: `PW_ONLY=billing3` (a copy of
+the test store as the sales store, id fixed at the top) and `PW_ONLY=billing3-nosales`.
+
+`platformApps.completeWhatsapp` (`procs/whatsapp2/whatsapp3.rs`): core's whatsapp-signup.ts now
+reads `graph()` (`testBaseUrl('META_GRAPH_BASE_URL')` + `/v26.0`, per call) and draws the PIN
+through `newWhatsappPin`, which takes `WHATSAPP_TEST_PIN` (six digits, never in production); Rust
+reads the same. Every hand-back is decided before the first Meta call (input, app env,
+SETTINGS_SECRET, a kept PIN that opens, a dry run of `prepareProviderSettings`); after it, `seal`
+makes any hand-back a 500, so the one-time code is never exchanged twice. Hands back: a WhatsApp
+Business app number (`businessApp: true`: coexistence detail and `syncWhatsappAppData`). Sweep
+cases written, not run: `PW_ONLY=whatsapp3` (fake_meta.ts `whatsappSignup`).

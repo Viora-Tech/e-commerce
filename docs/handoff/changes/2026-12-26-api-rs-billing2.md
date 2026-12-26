@@ -62,3 +62,51 @@ New file `apps/api-rs/src/procs/whatsapp2.rs`, with small changes in leftovers4.
 `GRAPH_API` is still exported. The harness fake is `tools/fake_meta.ts`, section `PW_ONLY=whatsapp2`.
 
 TS issues spotted on the WhatsApp side are listed in the security review. They are not filed yet.
+
+## Round 3: sales orders and WhatsApp signup (unswept)
+
+One `cargo check -j 1` run, passed. Not built into an exe and not swept. Harness sections: `PW_ONLY=billing3`, `PW_ONLY=billing3-nosales`, `PW_ONLY=whatsapp3`.
+
+### Billing: now in Rust
+
+New file `apps/api-rs/src/procs/billing2/billing3.rs`:
+
+- **Placing a sales order** on the platform sales store: a draft, the buyer's GSTIN, the draft converted, a payment attempt. It runs as the sales store, inside a savepoint.
+- **`billing.choose`** when it bills now, with or without a sales store.
+- **`billing.buyApp`**, including a priced app when the store has no plan row.
+- **`billing.buyCredits`**.
+
+TS commits each step in its own transaction. Rust runs one transaction. When the call answers an error, Rust replays the steps TS would already have committed, in the same order:
+
+- the new trial plan row;
+- the fee claim, with #1962 copied on purpose (the code has a comment saying so);
+- fees already paid on their own link;
+- fees put back after a failed sales order.
+
+Nothing in these calls reaches outside. A payment attempt is only a database row, and the gateway is asked later at checkout. So a hand-back to TS is safe at any point.
+
+One known difference: a database error after the sales order is placed rolls everything back in Rust. TS would keep the placed order and the bill.
+
+Small edits in shared files:
+
+- `kit_writes_money22.rs`: `place_draft` is split, and `place_draft_core` can skip the router's `order.placed`.
+- `kit_writes_money16.rs`: `cancel_order` is now `pub(super)`.
+- `leftovers4.rs`: `account_view` is now `pub(super)`.
+
+### WhatsApp: now in Rust
+
+`platformApps.completeWhatsapp` is in the new file `apps/api-rs/src/procs/whatsapp2/whatsapp3.rs`.
+
+- Every hand-back is decided before the first Meta call. After that call, a hand-back becomes a 500, so the one-time code is never exchanged twice.
+- Still on TS: a WhatsApp Business app number (`businessApp: true`).
+
+### TS change (minimal)
+
+`packages/core/src/platform-apps/whatsapp-signup.ts`:
+
+- **Graph base:** `graph()` gives graph.facebook.com, or `META_GRAPH_BASE_URL` in tests. It uses `testBaseUrl`, so production takes loopback only.
+- **PIN:** `newWhatsappPin()` takes `WHATSAPP_TEST_PIN` when it is six digits and the app is not in production.
+
+### Bugs
+
+- #1967: a replaced bill's sales order stays open and payable. A credits top-up paid on the old link adds nothing; an app or plan bill can be paid twice.
