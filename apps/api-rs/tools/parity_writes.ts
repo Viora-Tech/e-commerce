@@ -328,6 +328,8 @@ const queuesOn = (url: string) => ({
   // outside-ms: meilisearch.reindex's job id (`<store>:meilisearch:reindex-<ms>`) is masked by bullMask's 13-digit rule.
   ...((process.env.PW_ONLY ?? '').split(',').some((x) => ['apps7', 'content12', 'outside-meta', 'outside-ms', 'finance1', 'store3'].includes(x)) ? { appJobs: new Queue('{apps}-jobs', { connection: createConnection(url) }) } : {}),
   // content11: storeData.requestExport queues the full export (lib/api.ts's storeExport) instead of building it inline.
+  // people3: account.sendPushTest queues on the push queue (lib/api.ts always has one).
+  ...((process.env.PW_ONLY ?? '').split(',').includes('people3') ? { push: new Queue('{push}-send', { connection: createConnection(url) }) } : {}),
   ...((process.env.PW_ONLY ?? '').split(',').includes('content11') ? { storeExport: new Queue('{store}-export', { connection: createConnection(url) }) } : {}),
   ...(fakeS3 ? { mediaProcess: new Queue('{media}-process', { connection: createConnection(url) }), mediaVideo: new Queue('{media}-video', { connection: createConnection(url) }) } : {}),
 })
