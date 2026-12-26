@@ -2050,3 +2050,15 @@ names). Rust copies #1958 and #1959.
 Sweep cases written, not run: `PW_ONLY=ai2` in `tools/parity_writes.ts` (starts `tools/fake_ai.ts`;
 inbox requests compared sorted; `fake_ai.ts` learned the `action`, `replies`, `about` and `seoTitle`
 answers). Security notes: `scratchpad/ai2-security-review.md` (session temp folder).
+
+## Files round 4: stickers, signed contract, stored labels, label sheet (unswept, 26 Dec)
+
+Answered from Rust (`procs/files4.rs`): `serials.printStickers` (numbersToPrint + the sticker sheet,
+activity row), `companyContracts.pdf` (one A4 page), `shipments.label` from the stored copy,
+`shipments.labelSheet` for stored PDF labels in `original` / `a4x4`, `onboarding.create` refusals
+(signup gate 403, SLUG_INVALID / SLUG_RESERVED). Hands back: Devanagari/CJK, multi-page PDFs,
+text react-pdf would cut, time zones other than IST/UTC, courier `getLabel` / public links,
+thermal papers (label trim), image/encrypted/rotated labels, invites, profiles, store creation.
+Still on TS: `shipments.manifestSheet`, `shipments.indiaPostLabel`, `gstInvoices.makeRecordedPdf`,
+`account.setAvatar` (sharp). Sweep cases: `PW_ONLY=files4`. See
+docs/handoff/changes/2026-12-26-api-rs-files4.md.

@@ -233,6 +233,7 @@ mod pdf_docs;
 mod pdf_po;
 mod pdf_invoice;
 pub mod kit_routes_files;
+mod files4;
 
 use crate::rpc::{Out, RpcError, V};
 use crate::Ctx;

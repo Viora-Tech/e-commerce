@@ -1,0 +1,819 @@
+//! Files round 4 (unswept): the last PDFs drawn or joined in Rust.
+//! - `serials.printStickers` (serial-stickers.service.ts `printStickerSheet`, core
+//!   `numbersToPrint`, invoices stickers/layout.ts + sticker-pdf.tsx);
+//! - `companyContracts.pdf` (`signedContractPdf` + contract-pdf.tsx), one page only;
+//! - `shipments.label` from the copy in the store's storage (`shipmentLabelFile`);
+//! - `shipments.labelSheet` (`printLabelSheet` + core `mergeLabelSheet`) for stored PDF labels
+//!   in the `original` and `a4x4` papers.
+//! Everything that would ask a courier (`getLabel`), fetch a public label link, trim a label to its
+//! drawing (the thermal papers run pdf-lib's content-stream interpreter), embed a PNG/JPEG label,
+//! break a page, or print Devanagari/CJK hands back before any write and before the heavy budget.
+use super::pdf_draw::{bx, render, st, stack, tx, Abs, PageSpec, N, Rgb, TA};
+use super::pdf_font::{fonts, Family};
+use super::{query_c, query_opt_c, In, R};
+use crate::rpc::{Out, RpcError, V};
+use crate::Ctx;
+use chrono::{DateTime, Duration, Utc};
+use serde_json::Value;
+use uuid::Uuid;
+
+fn back(why: impl Into<String>) -> Out {
+    Out::Fallback(why.into())
+}
+
+/// `dayKey(new Date())`: India's calendar day.
+fn day_key_now() -> String {
+    (Utc::now() + Duration::minutes(330)).format("%Y-%m-%d").to_string()
+}
+
+/// Text width in points with one face, None when a character has no glyph in it.
+fn text_width(fam: Family, weight: u16, size: f32, text: &str) -> Option<f32> {
+    let f = fonts()?;
+    let font = &f.fonts[f.face(fam, weight)?];
+    let mut w = 0.0;
+    for c in text.chars() {
+        let g = font.glyph(c);
+        if g == 0 {
+            return None;
+        }
+        w += font.advance(g) * size / font.upm;
+    }
+    Some(w)
+}
+
+/// Sets `/ViewerPreferences << /PrintScaling /None >>`, as sticker-pdf.tsx does with pdf-lib.
+fn no_print_scaling(bytes: Vec<u8>) -> Result<Vec<u8>, String> {
+    use lopdf::{Dictionary, Document, Object};
+    let mut doc = Document::load_mem(&bytes).map_err(|e| format!("reload: {e}"))?;
+    let root = doc.trailer.get(b"Root").and_then(Object::as_reference).map_err(|e| format!("root: {e}"))?;
+    let mut prefs = Dictionary::new();
+    prefs.set("PrintScaling", Object::Name(b"None".to_vec()));
+    let cat = doc.get_object_mut(root).and_then(Object::as_dict_mut).map_err(|e| format!("catalog: {e}"))?;
+    cat.set("ViewerPreferences", Object::Dictionary(prefs));
+    let mut out = Vec::new();
+    doc.save_to(&mut out).map_err(|e| format!("save: {e}"))?;
+    Ok(out)
+}
+
+// ---- serials.printStickers ---------------------------------------------------------------------
+
+const DOTS_PER_MM: f64 = 8.0;
+const STICKER_PAD: i64 = 12;
+const SERIAL_NUMBERS_MAX: usize = 1000;
+
+#[derive(Clone, Copy)]
+struct Face {
+    w: i64,
+    h: i64,
+    name: (i64, i64),
+    bars: i64,
+    number: (i64, i64),
+    gap: i64,
+}
+
+fn sticker_face(size: &str) -> Option<Face> {
+    Some(match size {
+        "40x20" => Face { w: 320, h: 160, name: (18, 25), bars: 70, number: (21, 26), gap: 5 },
+        "50x25" => Face { w: 400, h: 200, name: (21, 29), bars: 88, number: (24, 30), gap: 6 },
+        "75x50" => Face { w: 600, h: 400, name: (34, 48), bars: 190, number: (38, 48), gap: 12 },
+        _ => return None,
+    })
+}
+
+/// `stickerRows`: top of the name, the bars and the number.
+fn sticker_rows(f: &Face) -> (i64, i64, i64) {
+    let block = f.name.1 + f.gap + f.bars + f.gap + f.number.1;
+    let name = (f.h - block).div_euclid(2);
+    let bars = name + f.name.1 + f.gap;
+    (name, bars, bars + f.bars + f.gap)
+}
+
+fn js_trim_end(s: &str) -> &str {
+    s.trim_end_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
+}
+
+/// `stickerName`: "Veil · Black" cut to the sticker (code points, as `[...text]`).
+fn sticker_name(title: &str, variant: Option<&str>, f: &Face) -> String {
+    let room = ((f.w - 2 * STICKER_PAD) as f64 / (f.name.0 as f64 * 0.58)).floor() as i64;
+    let variant = variant
+        .filter(|v| {
+            let t = super::input::js_trim(v).to_ascii_lowercase();
+            !v.is_empty() && t != "default" && t != "default title"
+        })
+        .unwrap_or("");
+    let cut = |text: &str, max: i64| -> String {
+        let n = text.chars().count() as i64;
+        if n <= max {
+            return text.to_string();
+        }
+        let head: String = text.chars().take((max - 1).max(0) as usize).collect();
+        format!("{}…", js_trim_end(&head))
+    };
+    if variant.is_empty() {
+        return cut(title, room);
+    }
+    let left = 6i64.max(room - variant.chars().count() as i64 - 3);
+    cut(&format!("{} · {variant}", cut(title, left)), room)
+}
+
+/// `stickerBars`: each bar's x and width in dots, None when it does not fit at 2 dots a bar.
+fn sticker_bars(serial: &str, f: &Face) -> Option<Vec<(i64, i64)>> {
+    let widths: Vec<i64> = super::pdf_invoice::code128_widths(serial, true).iter().map(|w| *w as i64).collect();
+    let modules: i64 = widths.iter().sum();
+    let module = 4i64.min(f.w.div_euclid(modules + 20));
+    if module < 2 {
+        return None;
+    }
+    let mut x = (f.w - modules * module).div_euclid(2);
+    let mut bars = Vec::new();
+    for (i, w) in widths.iter().enumerate() {
+        if i % 2 == 0 {
+            bars.push((x, w * module));
+        }
+        x += w * module;
+    }
+    Some(bars)
+}
+
+struct Grid {
+    page_w_mm: f64,
+    page_h_mm: f64,
+    columns: i64,
+    per_page: i64,
+    left: i64,
+    top: i64,
+}
+
+/// `stickerGrid`.
+fn sticker_grid(f: &Face, paper: &str) -> Grid {
+    if paper == "roll" {
+        return Grid { page_w_mm: f.w as f64 / DOTS_PER_MM, page_h_mm: f.h as f64 / DOTS_PER_MM, columns: 1, per_page: 1, left: 0, top: 0 };
+    }
+    let (w, h, edge) = if paper == "a4" { (210.0, 297.0, 5.0) } else { (101.6, 152.4, 0.0) };
+    let how_many = |mm: f64, dots: i64| (((mm - 2.0 * edge) * DOTS_PER_MM) / dots as f64).floor() as i64;
+    let columns = how_many(w, f.w);
+    let rows = how_many(h, f.h);
+    let start = |mm: f64, dots: i64| ((mm * DOTS_PER_MM - dots as f64) / 2.0).floor() as i64;
+    Grid { page_w_mm: w, page_h_mm: h, columns, per_page: columns * rows, left: start(w, columns * f.w), top: start(h, rows * f.h) }
+}
+
+fn pt(dots: f64) -> f32 {
+    (dots * 72.0 / 25.4 / DOTS_PER_MM) as f32
+}
+
+/// The sticker sheet PDF; Err(hand-back reason), or Ok(Err(serial)) for a number too long.
+fn sticker_pdf(name: &str, serials: &[String], size: &str, paper: &str) -> Result<Result<Vec<u8>, String>, String> {
+    let f = sticker_face(size).ok_or("unknown sticker size")?;
+    let mut stickers = Vec::new();
+    for s in serials {
+        if !s.bytes().all(|b| (32..=126).contains(&b)) {
+            return Err("a serial Code 128 B cannot encode (TS answers 500)".into());
+        }
+        match sticker_bars(s, &f) {
+            Some(b) => stickers.push((s.clone(), b)),
+            None => return Ok(Err(s.clone())),
+        }
+    }
+    let grid = sticker_grid(&f, paper);
+    let (rname, rbars, rnum) = sticker_rows(&f);
+    let page_w = grid.page_w_mm * DOTS_PER_MM;
+    let page_h = grid.page_h_mm * DOTS_PER_MM;
+    let text_w = pt((f.w - 2 * STICKER_PAD) as f64);
+    // maxLines 1 with an ellipsis: a line react-pdf would cut hands back (3% spare for kerning).
+    let name_size = pt(f.name.0 as f64);
+    match text_width(Family::Inter, 600, name_size, name) {
+        Some(w) if w <= text_w * 0.97 => {}
+        Some(_) => return Err("sticker name wider than its line (react-pdf cuts it)".into()),
+        None => return Err("sticker name needs a fallback font (Devanagari/CJK/other script)".into()),
+    }
+    let mut pages = Vec::new();
+    for chunk in stickers.chunks(grid.per_page.max(1) as usize) {
+        let at = |i: usize| (grid.left + (i as i64 % grid.columns) * f.w, grid.top + (i as i64 / grid.columns) * f.h);
+        let used_rows = (chunk.len() as i64 + grid.columns - 1) / grid.columns;
+        let right = grid.left + grid.columns * f.w;
+        let bottom = grid.top + used_rows * f.h;
+        let mut abs = Vec::new();
+        // The bars, then the cut lines: drawings only, no text (the TS <Svg>).
+        for (i, (_, bars)) in chunk.iter().enumerate() {
+            let (l, t) = at(i);
+            abs.push(Abs {
+                left: pt(l as f64),
+                width: pt(f.w as f64),
+                top: Some(pt((t + rbars) as f64)),
+                bottom: None,
+                node: N::Bars { s: st(), w: pt(f.w as f64), h: pt(f.bars as f64), bars: bars.iter().map(|(x, w)| (pt(*x as f64), pt(*w as f64))).collect(), color: Rgb(0.0, 0.0, 0.0) },
+            });
+        }
+        if paper != "roll" {
+            let lw = pt(1.0);
+            for c in 0..=grid.columns {
+                let x = grid.left + c * f.w;
+                abs.push(Abs { left: pt(x as f64), width: lw, top: Some(pt(grid.top as f64)), bottom: None, node: bx(st().h(pt((bottom - grid.top) as f64)).bl(lw, "#000000").dashed(), vec![]) });
+            }
+            for r in 0..=used_rows {
+                let y = grid.top + r * f.h;
+                abs.push(Abs { left: pt(grid.left as f64), width: pt((right - grid.left) as f64), top: Some(pt(y as f64)), bottom: None, node: bx(st().h(lw).bt(lw, "#000000").dashed(), vec![]) });
+            }
+        }
+        for (i, (serial, _)) in chunk.iter().enumerate() {
+            let (l, t) = at(i);
+            let num_dots = ((f.number.0 as f64) * (14.0 / serial.len() as f64).min(1.0)).floor();
+            let num_size = pt(num_dots);
+            match text_width(Family::GeistMono, 500, num_size, serial) {
+                Some(w) if w <= text_w * 0.97 => {}
+                _ => return Err("sticker number wider than its line (react-pdf cuts it)".into()),
+            }
+            abs.push(Abs {
+                left: pt((l + STICKER_PAD) as f64),
+                width: text_w,
+                top: Some(pt((t + rname) as f64)),
+                bottom: None,
+                node: tx(st().size(name_size).lh(f.name.1 as f32 / f.name.0 as f32).talign(TA::Center).weight(600), name.to_string()),
+            });
+            abs.push(Abs {
+                left: pt((l + STICKER_PAD) as f64),
+                width: text_w,
+                top: Some(pt((t + rnum) as f64)),
+                bottom: None,
+                node: tx(st().size(num_size).lh(f.number.1 as f32 / f.number.0 as f32).talign(TA::Center).mono(), serial.clone()),
+            });
+        }
+        pages.push(PageSpec { size: (pt(page_w), pt(page_h)), style: st().color("#000000").weight(600), kids: vec![], abs });
+    }
+    let bytes = render(stack(Family::Inter), &pages)?;
+    Ok(Ok(no_print_scaling(bytes)?))
+}
+
+/// `serials.printStickers`: heavy('export'), `numbersToPrint` (marks the batches printed), the
+/// sticker sheet. A write in the action catalogue: TS's activity row is written.
+pub async fn print_stickers(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let raw_variant = i.uuid("variantId")?;
+    if raw_variant.bytes().any(|b| b.is_ascii_uppercase()) {
+        return Err(back("upper-case ids"));
+    }
+    let variant: Uuid = super::kit::id(&raw_variant)?;
+    let serials_in = i
+        .opt_arr("serials", 1, SERIAL_NUMBERS_MAX, |v| v.as_str().filter(|s| s.encode_utf16().count() <= 200).map(String::from))?
+        .ok_or_else(|| back("input: serials (TS gives the Zod error)"))?;
+    let size = i.opt_enum("size", &["40x20", "50x25", "75x50"])?.ok_or_else(|| back("input: size (TS gives the Zod error)"))?;
+    let paper = i.opt_enum("paper", &["label", "roll", "a4"])?.ok_or_else(|| back("input: paper (TS gives the Zod error)"))?;
+    if serials_in.iter().any(|s| !s.is_ascii()) {
+        return Err(back("a non-ASCII serial (cleanSerial strips \\p{C}, JS upper-casing)"));
+    }
+    let store = ctx.scope.member.store_id;
+    // `productOf`.
+    let product = query_opt_c(
+        ctx,
+        r#"select "product"."title", "variant"."title" from "variant" inner join "product" on "product"."id" = "variant"."product_id" where ("variant"."id" = $1 and "variant"."store_id" = $2)"#,
+        &[&variant, &store],
+    )
+    .await?;
+    let mut keys: Vec<String> = Vec::new();
+    for s in &serials_in {
+        let k = super::kit_writes_orders1::serial_key(s);
+        if !keys.contains(&k) {
+            keys.push(k);
+        }
+    }
+    let rows = query_c(
+        ctx,
+        r#"select "serial_number"."serial_key", "serial_number"."serial", "serial_number"."batch_id" from "serial_number" inner join "serial_batch" on "serial_batch"."id" = "serial_number"."batch_id" where ("serial_number"."store_id" = $1 and "serial_batch"."variant_id" = $2 and "serial_number"."serial_key" = any($3))"#,
+        &[&store, &variant, &keys],
+    )
+    .await?;
+    let mut by_key: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    let mut batches: Vec<Uuid> = Vec::new();
+    for r in &rows {
+        by_key.insert(r.get(0), r.get(1));
+        let b: Uuid = r.get(2);
+        if !batches.contains(&b) {
+            batches.push(b);
+        }
+    }
+    let serials: Vec<String> = keys.iter().filter_map(|k| by_key.get(k).cloned()).collect();
+    // Decide everything before the heavy budget, so a hand-back never spends it.
+    enum Plan {
+        NoProduct,
+        Missing,
+        TooSmall(String),
+        Print(Vec<u8>, String),
+    }
+    let plan = match &product {
+        None => Plan::NoProduct,
+        Some(_) if serials.is_empty() || serials.len() < keys.len() => Plan::Missing,
+        Some(p) => {
+            let title: String = p.get(0);
+            let vt: Option<String> = p.get(1);
+            let f = sticker_face(&size).ok_or_else(|| back("unknown sticker size"))?;
+            let name = sticker_name(&title, vt.as_deref(), &f);
+            match sticker_pdf(&name, &serials, &size, &paper).map_err(|e| back(format!("sticker PDF: {e}")))? {
+                Ok(bytes) => Plan::Print(bytes, format!("stickers-{}-{}.pdf", serials[0], day_key_now())),
+                Err(serial) => Plan::TooSmall(serial),
+            }
+        }
+    };
+    super::heavy::heavy(ctx, "export").await?;
+    let (bytes, file_name) = match plan {
+        Plan::NoProduct => return Err(super::kit_writes_orders1::serial_err("SERIAL_NOT_FOUND", "Product not found.", None)),
+        Plan::Missing => return Err(super::kit_writes_orders1::serial_err("SERIAL_NOT_FOUND", "Some of these numbers were not made here.", None)),
+        // TS updates the batches first, then the render throws and the call rolls back.
+        Plan::TooSmall(s) => return Err(Out::Err(RpcError::new("BAD_REQUEST", 400, format!("{s} is too long for this sticker. Choose a larger sticker.")))),
+        Plan::Print(b, n) => (b, n),
+    };
+    super::exec_c(
+        ctx,
+        r#"update "serial_batch" set "sticker_size" = $1, "paper" = $2, "printed_at" = date_trunc('milliseconds', clock_timestamp()) where "serial_batch"."id" = any($3)"#,
+        &[&size, &paper, &batches],
+    )
+    .await?;
+    let out = V::obj().set("file", V::file(file_name, "application/pdf", bytes)).build();
+    super::writes::record_change(ctx, "serials.printStickers", &i, &out).await;
+    Ok(out)
+}
+
+// ---- companyContracts.pdf ----------------------------------------------------------------------
+
+const C_INK: &str = "#18181b";
+const C_MUTED: &str = "#71717a";
+const C_RULE: &str = "#d4d4d8";
+const SHORT_MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec"];
+
+/// `contractDay`: "31 Dec 2027" for a `YYYY-MM-DD` day.
+fn contract_day(day: &str) -> Option<String> {
+    let d = chrono::NaiveDate::parse_from_str(day, "%Y-%m-%d").ok()?;
+    use chrono::Datelike;
+    Some(format!("{} {} {}", d.day(), SHORT_MONTHS[d.month0() as usize], d.year()))
+}
+
+/// `contractTimeLabel` for IST and UTC stores: "19 Dec 2026, 10:42 am" (en-IN medium + short).
+fn contract_time_label(at: DateTime<Utc>, tz: &str) -> Option<String> {
+    use chrono::{Datelike, Timelike};
+    let off = match tz {
+        "Asia/Kolkata" | "Asia/Calcutta" => 330,
+        "UTC" | "Etc/UTC" => 0,
+        _ => return None,
+    };
+    let t = at.naive_utc() + Duration::minutes(off);
+    let h = t.hour() % 12;
+    let h = if h == 0 { 12 } else { h };
+    Some(format!("{} {} {}, {}:{:02} {}", t.day(), SHORT_MONTHS[t.month0() as usize], t.year(), h, t.minute(), if t.hour() < 12 { "am" } else { "pm" }))
+}
+
+fn payment_label(terms: &str) -> String {
+    match terms {
+        "receipt" => "When the invoice is received".into(),
+        "fulfillment" => "When the goods are sent".into(),
+        t => match t.strip_prefix("net_").filter(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit())) {
+            Some(d) => format!("Within {d} days of the invoice"),
+            None => "As agreed".into(),
+        },
+    }
+}
+
+/// `contractBlocks`: (heading?, text).
+fn contract_blocks(text: &str) -> Vec<(bool, String)> {
+    let heading = regex::Regex::new(r"^\d{1,2}\.\s+\S.{0,78}$").expect("regex");
+    let mut blocks: Vec<(bool, String)> = Vec::new();
+    let mut open = false;
+    let norm = text.replace("\r\n", "\n").replace('\r', "\n");
+    for raw in norm.split('\n') {
+        let line = js_trim_end(raw);
+        let t = super::input::js_trim(line);
+        if t.is_empty() {
+            open = false;
+        } else if heading.is_match(t) && !t.ends_with(['.', ';', ':', ',']) {
+            blocks.push((true, t.to_string()));
+            open = false;
+        } else if open {
+            if let Some(last) = blocks.last_mut() {
+                last.1.push('\n');
+                last.1.push_str(line);
+            }
+        } else {
+            blocks.push((false, line.to_string()));
+            open = true;
+        }
+    }
+    blocks
+}
+
+/// `contractFilename(name, true)`.
+fn contract_filename(name: &str) -> String {
+    let mut base = String::new();
+    let mut dash = false;
+    for c in name.chars() {
+        if c.is_ascii_alphanumeric() {
+            base.push(c);
+            dash = false;
+        } else if !dash {
+            base.push('-');
+            dash = true;
+        }
+    }
+    let base: String = base.trim_matches('-').chars().take(80).collect();
+    format!("{}-signed.pdf", if base.is_empty() { "contract" } else { &base })
+}
+
+fn s_of<'a>(v: &'a Value, k: &str) -> Result<&'a str, Out> {
+    v.get(k).and_then(Value::as_str).ok_or_else(|| back(format!("contract snapshot: {k}")))
+}
+fn i_of(v: &Value, k: &str) -> Result<i64, Out> {
+    v.get(k).and_then(Value::as_i64).ok_or_else(|| back(format!("contract snapshot: {k}")))
+}
+fn item_name(v: &Value) -> Result<String, Out> {
+    let t = s_of(v, "title")?;
+    Ok(match v.get("variantTitle").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+        Some(vt) if !t.is_empty() => format!("{t} / {vt}"),
+        Some(vt) => vt.to_string(),
+        None => t.to_string(),
+    })
+}
+
+fn c_row(cells: Vec<(String, f32, bool)>, head: bool) -> N {
+    let kids = cells
+        .into_iter()
+        .map(|(t, w, right)| {
+            let mut s = st().wp(w).color(if head { C_MUTED } else { C_INK });
+            s = if right { s.talign(TA::Right) } else { s.pr(8.0) };
+            tx(s, t)
+        })
+        .collect();
+    bx(st().row().pad2(5.0, 0.0).bb(0.5, C_RULE), kids)
+}
+fn c_heading(t: String) -> N {
+    tx(st().size(11.0).weight(600).mt(18.0).mb(6.0), t)
+}
+fn c_pair(label: &str, value: String) -> N {
+    bx(st().row().mb(2.0), vec![tx(st().w(80.0).color(C_MUTED), label), tx(st().flex(1.0), value)])
+}
+
+/// The signed contract as one A4 page (contract-pdf.tsx). Err = hand back.
+fn contract_pdf(s: &Value, sha: Option<&str>, signed_name: &str, at_label: &str, ip: Option<&str>, device: Option<&str>) -> Result<Vec<u8>, Out> {
+    let name = s_of(s, "name")?;
+    let store_name = s_of(s, "storeName")?;
+    let company = s_of(s, "companyName")?;
+    let text = s_of(s, "text")?;
+    let starts = contract_day(s_of(s, "startsOn")?).ok_or_else(|| back("contract snapshot: startsOn"))?;
+    let ends = match s.get("endsOn") {
+        Some(Value::String(e)) if !e.is_empty() => contract_day(e).ok_or_else(|| back("contract snapshot: endsOn"))?,
+        _ => "No end date".into(),
+    };
+    let price_list = s.get("priceList").filter(|v| !v.is_null());
+    let draft = s.get("draftOrder").filter(|v| !v.is_null());
+    let mut summary = vec![("Between", format!("{store_name} and {company}")), ("Payment", payment_label(s_of(s, "paymentTerms")?))];
+    if let Some(p) = price_list {
+        summary.push(("Prices", s_of(p, "name")?.to_string()));
+    }
+    if let Some(d) = draft {
+        summary.push(("Order", format!("Draft order #{}", s_of(d, "ref")?)));
+    }
+    summary.push(("Starts", starts));
+    summary.push(("Ends", ends));
+    let mut kids = vec![tx(st().size(20.0).lh(1.2).weight(600).mb(14.0), name)];
+    for (l, v) in summary {
+        kids.push(c_pair(l, v));
+    }
+    kids.push(bx(st().bb(0.5, C_RULE).mt(12.0), vec![]));
+    for (h, t) in contract_blocks(text) {
+        kids.push(if h { c_heading(t) } else { tx(st().mt(6.0), t) });
+    }
+    let mut proof = vec![
+        c_pair("Signed by", signed_name.to_string()),
+        c_pair("For", company.to_string()),
+        c_pair("Signed on", at_label.to_string()),
+        c_pair("Agreed", "Ticked \"I have read this contract and agree to it\"".into()),
+    ];
+    if let Some(ip) = ip.filter(|x| !x.is_empty()) {
+        proof.push(c_pair("Internet address", ip.to_string()));
+    }
+    if let Some(d) = device.filter(|x| !x.is_empty()) {
+        proof.push(c_pair("Device", d.to_string()));
+    }
+    let mut sig = vec![tx(st().size(11.0).weight(600).mb(6.0), "Signature"), bx(st().w(240.0).bb(0.5, C_INK).mb(8.0), vec![bx(st().h(80.0), vec![])])];
+    sig.extend(proof);
+    kids.push(bx(st().mt(26.0), sig));
+    if let Some(p) = price_list {
+        let prices = p.get("prices").and_then(Value::as_array).ok_or_else(|| back("contract snapshot: prices"))?;
+        if prices.len() > 12 {
+            return Err(back("contract price list over 12 rows starts a new page (multi-page PDF)"));
+        }
+        let mut b = vec![c_heading(format!("Price list: {}", s_of(p, "name")?)), c_row(vec![("Product".into(), 60.0, false), ("SKU".into(), 22.0, false), ("Price".into(), 18.0, true)], true)];
+        for x in prices {
+            let sku = x.get("sku").and_then(Value::as_str).unwrap_or("").to_string();
+            b.push(c_row(vec![(item_name(x)?, 60.0, false), (sku, 22.0, false), (super::pdf_docs::rupees(i_of(x, "pricePaise")?), 18.0, true)], false));
+        }
+        kids.push(bx(st(), b));
+    }
+    if let Some(d) = draft {
+        let lines = d.get("lines").and_then(Value::as_array).ok_or_else(|| back("contract snapshot: lines"))?;
+        let mut b = vec![c_heading(format!("Draft order #{}", s_of(d, "ref")?)), c_row(vec![("Product".into(), 60.0, false), ("Qty".into(), 12.0, false), ("Amount".into(), 28.0, true)], true)];
+        for l in lines {
+            let q = i_of(l, "quantity")?;
+            b.push(c_row(vec![(item_name(l)?, 60.0, false), (q.to_string(), 12.0, false), (super::pdf_docs::rupees(q * i_of(l, "unitPricePaise")?), 28.0, true)], false));
+        }
+        b.push(c_row(vec![("Total".into(), 72.0, false), (super::pdf_docs::rupees(i_of(d, "totalPaise")?), 28.0, true)], false));
+        kids.push(bx(st(), b));
+    }
+    let footer = [sha.filter(|x| !x.is_empty()).map(|x| format!("Copy {x}")), Some("Page 1 of 1".to_string())].into_iter().flatten().collect::<Vec<_>>().join("   ·   ");
+    let w = 595.28;
+    let page = PageSpec {
+        size: (w, 841.89),
+        style: st().pad2(48.0, 52.0).pb(56.0).size(9.0).lh(1.45).color(C_INK),
+        kids,
+        abs: vec![Abs { left: 52.0, width: w - 104.0, top: Some(806.0), bottom: None, node: tx(st().lh(1.0).size(6.5).color(C_MUTED), footer) }],
+    };
+    render(stack(Family::Inter), &[page]).map_err(|e| back(format!("contract PDF: {e}")))
+}
+
+/// `companyContracts.pdf` after fin_companies.rs's refusals (contracts on, the contract signed):
+/// heavy('bulk') ran first in TS, so it is spent once the PDF is drawn.
+pub(super) async fn signed_contract_pdf(ctx: &Ctx<'_>, id: Uuid) -> R<V> {
+    let row = query_opt_c(
+        ctx,
+        r#"select "company_contract"."name", "company_contract"."snapshot", "company_contract"."snapshot_sha256", "company_contract"."signed_name", "company_contract"."signature", "company_contract"."signed_at", "company_contract"."signed_ip", "company_contract"."signed_user_agent", (select "timezone" from "store" where "store"."id" = $2) from "company_contract" inner join "company" on "company"."id" = "company_contract"."company_id" where "company_contract"."id" = $1 and "company_contract"."status" = 'signed'"#,
+        &[&id, &ctx.scope.member.store_id],
+    )
+    .await?;
+    let row = row.ok_or_else(|| back("contract row changed"))?;
+    let name: String = row.get(0);
+    let snapshot: Option<Value> = row.get(1);
+    let signature: Option<Value> = row.get(4);
+    let signed_at: Option<DateTime<Utc>> = row.get(5);
+    let (Some(snapshot), Some(_), Some(at)) = (snapshot.filter(|v| !v.is_null()), signature.filter(|v| !v.is_null()), signed_at) else {
+        super::heavy::heavy(ctx, "bulk").await?;
+        return Err(Out::Err(RpcError::new("NOT_FOUND", 404, "This contract is not signed yet")));
+    };
+    let tz: Option<String> = row.get(8);
+    let label = contract_time_label(at, tz.as_deref().unwrap_or("Asia/Kolkata")).ok_or_else(|| back("a store time zone other than IST/UTC"))?;
+    let sha: Option<String> = row.get(2);
+    let signed_name: Option<String> = row.get(3);
+    let ip: Option<String> = row.get(6);
+    let ua: Option<String> = row.get(7);
+    let bytes = contract_pdf(&snapshot, sha.as_deref(), signed_name.as_deref().unwrap_or(""), &label, ip.as_deref(), ua.as_deref())?;
+    super::heavy::heavy(ctx, "bulk").await?;
+    Ok(V::file(contract_filename(&name), "application/pdf", bytes))
+}
+
+// ---- shipments.label / labelSheet ------------------------------------------------------------------
+
+fn label_key(store: Uuid, shipment: &str) -> String {
+    format!("stores/{store}/private/shipping-labels/{shipment}.pdf")
+}
+fn stored_label_url(id: &str) -> String {
+    format!("/api/shipments/{id}/label")
+}
+/// `isKeyedLabelUrl`: /^https:\/\/[^/]*delhivery\.com\/api\/p\/packing_slip/i.
+fn keyed_label_url(u: &str) -> bool {
+    let l = u.to_ascii_lowercase();
+    let Some(rest) = l.strip_prefix("https://") else { return false };
+    let host_end = rest.find('/').unwrap_or(rest.len());
+    let host = &rest[..host_end];
+    // `[^/]*delhivery\.com` then the path, right after the host part the regex matched.
+    host.ends_with("delhivery.com") && rest[host_end..].starts_with("/api/p/packing_slip")
+}
+
+/// `shipments.label` once the shipment is known: the stored copy, else hand back (the courier's
+/// `getLabel`, the public link, or TS's 404 when no courier can give it).
+pub(super) async fn shipment_label_file(ctx: &Ctx<'_>, raw_id: &str) -> R<V> {
+    let provider = super::storage::provider_for(ctx).await?;
+    match provider.get(&label_key(ctx.scope.member.store_id, raw_id)).await? {
+        Some(bytes) => Ok(V::file(format!("label-{raw_id}.pdf"), "application/pdf", bytes)),
+        None => Err(back("shipments.label: no stored copy (courier getLabel / public link)")),
+    }
+}
+
+const PT_PER_MM: f64 = 72.0 / 25.4;
+
+/// Embeds every drawn page of each PDF as a Form XObject and places them four to an A4 sheet as
+/// `mergeLabelSheet(.., 'a4x4')` does with pdf-lib (`embedPages` + `drawPage`).
+fn a4_label_sheet(files: &[Vec<u8>]) -> Result<Vec<u8>, String> {
+    use lopdf::{Dictionary, Document, Object, Stream};
+    let mut out = Document::with_version("1.7");
+    let pages_id = out.new_object_id();
+    // (xobject id, width, height)
+    let mut sources: Vec<(lopdf::ObjectId, f64, f64)> = Vec::new();
+    for bytes in files {
+        let mut src = Document::load_mem(bytes).map_err(|e| format!("label load: {e}"))?;
+        if src.trailer.get(b"Encrypt").is_ok() {
+            return Err("encrypted label PDF".into());
+        }
+        src.renumber_objects_with(out.max_id + 1);
+        let page_ids: Vec<lopdf::ObjectId> = src.get_pages().values().copied().collect();
+        let mut forms = Vec::new();
+        for pid in page_ids {
+            let dict = src.get_dictionary(pid).map_err(|e| format!("page: {e}"))?.clone();
+            if dict.get(b"Contents").is_err() {
+                continue;
+            }
+            // Inherited Resources and MediaBox (pdf-lib embeds the page's MediaBox by default).
+            let mut res: Option<Object> = None;
+            let mut media: Option<Vec<f64>> = None;
+            let mut cur = Some(dict.clone());
+            let mut guard = 0;
+            while let Some(d) = cur {
+                if res.is_none() {
+                    res = d.get(b"Resources").ok().cloned();
+                }
+                if media.is_none() {
+                    if let Ok(m) = d.get(b"MediaBox") {
+                        let arr = match m {
+                            Object::Reference(r) => src.get_object(*r).and_then(Object::as_array).ok().cloned(),
+                            o => o.as_array().ok().cloned(),
+                        };
+                        media = arr.map(|a| a.iter().filter_map(|x| x.as_float().ok().map(f64::from).or_else(|| x.as_i64().ok().map(|n| n as f64))).collect());
+                    }
+                }
+                guard += 1;
+                cur = if guard > 32 { None } else { d.get(b"Parent").and_then(Object::as_reference).ok().and_then(|p| src.get_dictionary(p).ok().cloned()) };
+            }
+            let m = media.filter(|m| m.len() == 4).ok_or("label page without a MediaBox")?;
+            let (l, b, r, t) = (m[0].min(m[2]), m[1].min(m[3]), m[0].max(m[2]), m[1].max(m[3]));
+            if dict.get(b"Rotate").and_then(Object::as_i64).unwrap_or(0) % 360 != 0 {
+                return Err("rotated label page".into());
+            }
+            let content = src.get_page_content(pid);
+            let mut fd = Dictionary::new();
+            fd.set("Type", Object::Name(b"XObject".to_vec()));
+            fd.set("Subtype", Object::Name(b"Form".to_vec()));
+            fd.set("BBox", Object::Array(vec![Object::Real(l), Object::Real(b), Object::Real(r), Object::Real(t)]));
+            fd.set("Matrix", Object::Array(vec![Object::Integer(1), Object::Integer(0), Object::Integer(0), Object::Integer(1), Object::Real(-l), Object::Real(-b)]));
+            if let Some(res) = res {
+                fd.set("Resources", res);
+            }
+            forms.push((Stream::new(fd, content), r - l, t - b));
+        }
+        if forms.is_empty() {
+            return Err("a label PDF with no drawn page (TS marks it unreadable)".into());
+        }
+        out.max_id = out.max_id.max(src.max_id);
+        for (k, v) in src.objects {
+            out.objects.insert(k, v);
+        }
+        for (s, w, h) in forms {
+            let id = out.add_object(s);
+            sources.push((id, w, h));
+        }
+    }
+    let (a4w, a4h) = (210.0 * PT_PER_MM, 297.0 * PT_PER_MM);
+    let (margin, gap) = (5.0 * PT_PER_MM, 5.0 * PT_PER_MM);
+    let cw = (a4w - 2.0 * margin - gap) / 2.0;
+    let ch = (a4h - 2.0 * margin - gap) / 2.0;
+    let mut cells = Vec::new();
+    for row in 0..2 {
+        for col in 0..2 {
+            cells.push((margin + col as f64 * (cw + gap), a4h - margin - (row + 1) as f64 * ch - row as f64 * gap));
+        }
+    }
+    let sheets = sources.len().div_ceil(4);
+    let mut kids = Vec::new();
+    for s in 0..sheets {
+        let mut ops = String::new();
+        let mut xo = Dictionary::new();
+        for (j, (id, w, h)) in sources.iter().enumerate().skip(s * 4).take(4) {
+            let (bx_, by_) = cells[j % 4];
+            let upright = (cw / w).min(ch / h);
+            let turned = (cw / h).min(ch / w);
+            let rotate = turned > upright + 1e-9;
+            let scale = if rotate { turned } else { upright };
+            let fw = if rotate { h } else { w } * scale;
+            let fh = if rotate { w } else { h } * scale;
+            let x = bx_ + (cw - fw) / 2.0;
+            let y = by_ + (ch - fh) / 2.0;
+            let x = if rotate { x + fw } else { x };
+            let name = format!("EmbeddedPdfPage-{j}");
+            let rot = if rotate { "0 1 -1 0 0 0 cm " } else { "" };
+            ops.push_str(&format!("q 1 0 0 1 {x:.4} {y:.4} cm {rot}{scale:.6} 0 0 {scale:.6} 0 0 cm /{name} Do Q\n"));
+            xo.set(name, Object::Reference(*id));
+        }
+        let mut res = Dictionary::new();
+        res.set("XObject", Object::Dictionary(xo));
+        let content_id = out.add_object(Stream::new(Dictionary::new(), ops.into_bytes()));
+        let mut d = Dictionary::new();
+        d.set("Type", Object::Name(b"Page".to_vec()));
+        d.set("Parent", Object::Reference(pages_id));
+        d.set("MediaBox", Object::Array(vec![Object::Integer(0), Object::Integer(0), Object::Real(a4w), Object::Real(a4h)]));
+        d.set("Contents", Object::Reference(content_id));
+        d.set("Resources", Object::Dictionary(res));
+        kids.push(Object::Reference(out.add_object(d)));
+    }
+    // Only the new page tree is reachable; drop the sources' own catalogs and page trees.
+    out.objects.retain(|_, o| {
+        let ty = o.as_dict().ok().and_then(|d| d.get(b"Type").ok()).and_then(|t| t.as_name().ok()).map(|n| n.to_vec());
+        !matches!(ty.as_deref(), Some(b"Catalog") | Some(b"Pages"))
+    });
+    let mut tree = Dictionary::new();
+    tree.set("Type", Object::Name(b"Pages".to_vec()));
+    tree.set("Count", Object::Integer(kids.len() as i64));
+    tree.set("Kids", Object::Array(kids));
+    out.objects.insert(pages_id, Object::Dictionary(tree));
+    let mut cat = Dictionary::new();
+    cat.set("Type", Object::Name(b"Catalog".to_vec()));
+    cat.set("Pages", Object::Reference(pages_id));
+    let cat_id = out.add_object(cat);
+    out.trailer.set("Root", Object::Reference(cat_id));
+    let mut buf = Vec::new();
+    out.save_to(&mut buf).map_err(|e| format!("save: {e}"))?;
+    Ok(buf)
+}
+
+/// `shipments.labelSheet`: heavy('export'), the store's shipments, each label from the stored
+/// copy, joined as `original` (pages copied) or `a4x4`. A read (READ_PATHS): no activity row.
+pub async fn label_sheet(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let ids = i.opt_arr("ids", 1, 100, super::input::uuid_item)?.ok_or_else(|| back("input: ids (TS gives the Zod error)"))?;
+    let format = i.opt_enum("format", &["thermal4x6", "thermal100x150", "a4x4", "original"])?.ok_or_else(|| back("input: format (TS gives the Zod error)"))?;
+    if ids.iter().any(|s| s.bytes().any(|b| b.is_ascii_uppercase())) {
+        return Err(back("upper-case ids"));
+    }
+    let store = ctx.scope.member.store_id;
+    let mut unique: Vec<String> = Vec::new();
+    for id in ids {
+        if !unique.contains(&id) {
+            unique.push(id);
+        }
+    }
+    let uuids: Vec<Uuid> = unique.iter().map(|s| super::kit::id(s)).collect::<R<_>>()?;
+    let rows = query_c(
+        ctx,
+        r#"select "shipment"."id"::text, "order"."number", "shipment"."status", "shipment"."provider", "shipment"."label_url" from "shipment" left join "order" on "order"."id" = "shipment"."order_id" where ("shipment"."store_id" = $1 and "shipment"."id" = any($2))"#,
+        &[&store, &uuids],
+    )
+    .await?;
+    let registry = super::orders_get::Registry(super::kit::installed(ctx).await?);
+    let mut storage: Option<super::storage::Provider> = None;
+    let mut files: Vec<(String, Vec<u8>)> = Vec::new();
+    let mut skipped: Vec<V> = Vec::new();
+    for id in &unique {
+        let Some(r) = rows.iter().find(|r| r.get::<_, String>(0) == *id) else {
+            skipped.push(V::obj().set("shipmentId", id.as_str()).set("orderNumber", V::Null).set("reason", "not_found").build());
+            continue;
+        };
+        let number: Option<i32> = r.get(1);
+        let status: String = r.get(2);
+        let provider: String = r.get(3);
+        let saved: Option<String> = r.get(4);
+        let skip = |reason: &str| -> R<V> {
+            let courier = registry.get(&provider).map(|(l, _)| l.to_string()).ok_or_else(|| back("courier name of an app not connected (catalogue name)"))?;
+            Ok(V::obj().set("shipmentId", id.as_str()).set("orderNumber", number.map(|n| V::I(n as i64)).unwrap_or(V::Null)).set("reason", reason).set("courier", courier).build())
+        };
+        if status == "cancelled" {
+            skipped.push(skip("cancelled")?);
+            continue;
+        }
+        // `shipmentLabelUrl`.
+        let url = if provider == "rapidshyp" {
+            Some(stored_label_url(id))
+        } else {
+            saved.as_ref().map(|u| if keyed_label_url(u) { stored_label_url(id) } else { u.clone() })
+        };
+        let Some(url) = url else {
+            skipped.push(skip("no_label")?);
+            continue;
+        };
+        if url != stored_label_url(id) {
+            return Err(back("labelSheet: a courier's public label link (outside fetch)"));
+        }
+        if storage.is_none() {
+            storage = Some(super::storage::provider_for(ctx).await?);
+        }
+        let key = label_key(store, id);
+        let got = match storage.as_ref() {
+            Some(p) => p.get(&key).await?,
+            None => None,
+        };
+        match got {
+            None => return Err(back("labelSheet: no stored copy (courier getLabel)")),
+            Some(b) if b.is_empty() => skipped.push(skip("no_label")?),
+            Some(b) => files.push((id.clone(), b)),
+        }
+    }
+    if format.starts_with("thermal") && !files.is_empty() {
+        return Err(back("labelSheet: thermal paper trims each label to its drawing (pdf-lib content interpreter)"));
+    }
+    for (_, b) in &files {
+        let png = b.starts_with(&[0x89, 0x50, 0x4e, 0x47]);
+        let jpg = b.starts_with(&[0xff, 0xd8, 0xff]);
+        if png || jpg {
+            return Err(back("labelSheet: an image label (pdf-lib embeds it)"));
+        }
+        let d = lopdf::Document::load_mem(b).map_err(|_| back("labelSheet: a label lopdf cannot read (pdf-lib may)"))?;
+        if d.trailer.get(b"Encrypt").is_ok() {
+            return Err(back("labelSheet: an encrypted label"));
+        }
+    }
+    let pdf = if files.is_empty() {
+        None
+    } else if format == "original" {
+        Some(super::files_out::merge_pdfs(&files.iter().map(|f| f.1.clone()).collect::<Vec<_>>())?)
+    } else {
+        Some(a4_label_sheet(&files.iter().map(|f| f.1.clone()).collect::<Vec<_>>()).map_err(|e| back(format!("labelSheet a4x4: {e}")))?)
+    };
+    super::heavy::heavy(ctx, "export").await?;
+    let printed = files.len() as i64;
+    let file = match pdf {
+        Some(b) => V::file(format!("labels-{}.pdf", day_key_now()), "application/pdf", b),
+        None => V::Null,
+    };
+    Ok(V::obj().set("file", file).set("printed", printed).set("skipped", V::A(skipped)).build())
+}

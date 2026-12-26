@@ -19,7 +19,7 @@ use crate::procs::R;
 use crate::rpc::{Out, RpcError, V};
 use crate::AppState;
 
-const PATHS: &[&str] = &["onboarding.start", "onboarding.slugAvailability", "onboarding.joinWaitlist"];
+const PATHS: &[&str] = &["onboarding.start", "onboarding.slugAvailability", "onboarding.joinWaitlist", "onboarding.create"];
 
 /// `WAITLIST_RULE`: 5 an hour, per person and per IP.
 const WAITLIST_MAX: i64 = 5;
@@ -68,8 +68,50 @@ async fn run(st: &AppState, path: &str, headers: &HeaderMap, input: &Value) -> R
             let (client, s) = session_of(st, headers).await?;
             join_waitlist(st, &client, &s, headers, input).await
         }
+        "onboarding.create" => {
+            let (client, s) = session_of(st, headers).await?;
+            create_refusals(&client, &s, input).await
+        }
         _ => Err(fb("not ported")),
     }
+}
+
+// ---- onboarding.create (refusals only) --------------------------------------------------------
+
+/// `onboarding.create` up to its first write: the signup gate's 403 and `createStore`'s address
+/// refusals (no invite to consume). Everything that would make the store (Better Auth's
+/// organization, the store row, roles, theme, market, shipping, plan, apps, the platform route,
+/// the active organization) hands back to TS, as does an invite (consumed, then released on a
+/// refusal) and a `profile` (BusinessProfileSchema stays in TS).
+async fn create_refusals(client: &tokio_postgres::Client, s: &crate::auth::Session, input: &Value) -> R<V> {
+    if !input.is_object() {
+        return Err(bad_input("not an object"));
+    }
+    if input.get("profile").is_some() {
+        return Err(fb("onboarding.create with a profile (BusinessProfileSchema in TS)"));
+    }
+    let Some(Value::String(raw_name)) = input.get("name") else { return Err(bad_input("name")) };
+    let name = js_trim(raw_name);
+    let n = name.encode_utf16().count();
+    if n == 0 || n > 120 {
+        return Err(bad_input("name"));
+    }
+    let slug = slug_input(input)?;
+    let owns = owns_a_store(client, &s.user_id).await?;
+    let mode = signup_mode()?;
+    if !(owns || mode == "open") {
+        if signup_allowed(client, &s.email, owns).await? {
+            return Err(fb("onboarding.create: consumes the signup invite"));
+        }
+        return Err(Out::Err(RpcError::new("FORBIDDEN", 403, "Signups are invite-only for now")));
+    }
+    let refuse = |code: &'static str, msg: String| Out::Err(RpcError::new("BAD_REQUEST", 400, msg).with_data(serde_json::json!({ "code": code })));
+    match slug_format_problem(&slug) {
+        Some("reserved") => return Err(refuse("SLUG_RESERVED", "That store address is reserved".into())),
+        Some(_) => return Err(refuse("SLUG_INVALID", "Store address should be 3-40 lower-case letters, numbers or hyphens".into())),
+        None => {}
+    }
+    Err(fb("onboarding.create: makes the store (Better Auth organization, seeding, platform route)"))
 }
 
 // ---- env --------------------------------------------------------------------------------------

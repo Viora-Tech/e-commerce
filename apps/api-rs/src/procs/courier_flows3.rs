@@ -412,5 +412,6 @@ pub async fn shipments_label(ctx: &Ctx<'_>, i: In) -> R<V> {
     if row.is_none() {
         return Err(Out::Err(RpcError::new("NOT_FOUND", 404, "No label on file for this shipment.")));
     }
-    Err(back("shipments.label: the label file (stored copy, getLabel, public link)"))
+    let raw = i.raw().get("id").and_then(Value::as_str).unwrap_or_default().to_string();
+    super::files4::shipment_label_file(ctx, &raw).await
 }

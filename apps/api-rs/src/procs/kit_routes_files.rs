@@ -10,13 +10,15 @@ const fn read(p: &'static str) -> Spec {
     Spec { required: Some(p), any: &[], write: false }
 }
 
-pub const ROUTES: &[(&str, Spec)] = &[("themes.download", read("online_store.read")), ("storeData.downloadExport", read("settings.manage")), ("purchaseOrders.pdf", read("inventory.read"))];
+pub const ROUTES: &[(&str, Spec)] = &[("themes.download", read("online_store.read")), ("storeData.downloadExport", read("settings.manage")), ("purchaseOrders.pdf", read("inventory.read")), ("serials.printStickers", Spec { required: Some("inventory.write"), any: &[], write: true }), ("shipments.labelSheet", read("orders.read"))];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
     Some(match path {
         "themes.download" => files_misc::theme_download(ctx, i).await,
         "storeData.downloadExport" => files_misc::download_export(ctx, i).await,
         "purchaseOrders.pdf" => super::pdf_po::purchase_order_pdf(ctx, i).await,
+        "serials.printStickers" => super::files4::print_stickers(ctx, i).await,
+        "shipments.labelSheet" => super::files4::label_sheet(ctx, i).await,
         _ => return None,
     })
 }
