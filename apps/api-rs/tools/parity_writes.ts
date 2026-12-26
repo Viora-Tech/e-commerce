@@ -476,7 +476,9 @@ const mask = (v: unknown): unknown => {
     // orders10: a signed shop link (`<id>.<expiry ms>.<hmac>`) made now: the expiry is a few ms
     // apart on the two sides, so its signature differs too.
     if (/[0-9a-f-]{36}\.\d{13}\.[A-Za-z0-9_-]{43}/.test(v)) {
-      return v.replace(/([0-9a-f-]{36})\.(\d{13})\.[A-Za-z0-9_-]{43}/g, (m, id, ms) => (Number(ms) >= runStart ? `${id}.<signed>` : m))
+      // billing3: a thank-you link names the order just placed (a new id on each side).
+      const thanks = v.includes('/checkout/thank-you/')
+      return v.replace(/([0-9a-f-]{36})\.(\d{13})\.[A-Za-z0-9_-]{43}/g, (m, id, ms) => (Number(ms) >= runStart ? `${thanks ? '<order>' : id}.<signed>` : m))
     }
     // orders12: customers.signInAs mints a random one-use staff sign-in token (32 bytes, base64url),
     // stored only as its sha256.
