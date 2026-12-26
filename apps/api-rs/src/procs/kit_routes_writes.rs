@@ -9,6 +9,9 @@ use super::{kit_writes_a as w, kit_writes_b as b, kit_writes_c as c, kit_writes_
 use crate::rpc::V;
 use crate::Ctx;
 
+const fn read(p: &'static str) -> Spec {
+    Spec { required: Some(p), any: &[], write: false }
+}
 const fn write(p: &'static str) -> Spec {
     Spec { required: Some(p), any: &[], write: true }
 }
@@ -169,10 +172,10 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("inboundShipments.delete", write("inventory.write")),
     ("inboundShipments.attach", write("inventory.write")),
     ("inboundShipments.detach", write("inventory.write")),
-    ("inboundShipments.outstanding", write("inventory.read")),
+    ("inboundShipments.outstanding", read("inventory.read")),
     ("inboundShipments.receive", write("inventory.write")),
     ("products.import", write("products.import")),
-    ("purchaseOrders.soldLines", write("inventory.read")),
+    ("purchaseOrders.soldLines", read("inventory.read")),
     ("customers.delete", write("customers.delete")),
     ("customerPrivacy.saveSettings", write("settings.manage")),
     ("customerPrivacy.askConsentAgain", write("settings.manage")),
@@ -526,23 +529,23 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("quantityBreaks.extraProducts", write("discounts.read")), // TS logs these reads as changes
     ("loyalty.emails", write("settings.read")), // TS logs these reads as changes
     // apps group 9 "apps rest" (kit_writes_apps9 / apps10 / loyalty, unswept)
-    ("affiliates.payouts.tdsReport", write("settings.manage")),
+    ("affiliates.payouts.tdsReport", read("settings.manage")),
     ("loyalty.redemptions.redeemFor", write("customers.write")),
     ("reviews.ask", write("products.write")),
     ("reviews.askPastOrders", write("products.write")),
-    ("reviews.pastOrdersPreview", write("products.write")),
-    ("reviews.qrLinks", write("products.read")), // TS logs these reads as changes
-    ("reviews.widgets", write("online_store.read")),
-    ("quantityBreaks.testResults", write("discounts.read")),
+    ("reviews.pastOrdersPreview", read("products.write")),
+    ("reviews.qrLinks", read("products.read")), // TS logs these reads as changes
+    ("reviews.widgets", read("online_store.read")),
+    ("quantityBreaks.testResults", read("discounts.read")),
     ("backInStock.signups.importRestockTags", write("settings.manage")),
     ("catalogs.create", write("settings.manage")),
     ("catalogs.update", write("settings.manage")),
     ("catalogs.delete", write("settings.manage")),
     ("catalogs.setProducts", write("settings.manage")),
-    ("catalogs.productPrices", write("settings.read")),
-    ("products.bulkEditSheet", write("products.read")),
+    ("catalogs.productPrices", read("settings.read")),
+    ("products.bulkEditSheet", read("products.read")),
     ("metaobjects.variantMetafields", Spec { required: None, any: &METAFIELD_READ_ANY, write: true }),
-    ("navigation.themePlacements", write("online_store.read")),
+    ("navigation.themePlacements", read("online_store.read")),
     // Shopify importer (kit_writes_shopify_import, unswept)
     ("shopifyImport.connection", Spec { required: Some("apps.manage"), any: &[], write: false }),
     ("shopifyImport.testConnection", Spec { required: Some("apps.manage"), any: &[], write: false }),
@@ -573,15 +576,15 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("automations.listManual", Spec { required: Some("automations.run"), any: &[], write: false }),
     ("automations.testRun", Spec { required: Some("automations.write"), any: &[], write: false }),
     ("automations.publish", write("automations.publish")),
-    ("cartUpsell.state", write("discounts.read")), // wave-upsell, unswept
-    ("cartUpsell.stickyCart", write("discounts.read")), // wave-upsell, unswept
-    ("cartUpsell.themeLook", write("discounts.read")), // wave-upsell, unswept
-    ("cartUpsell.drawerColours", write("discounts.read")), // wave-upsell, unswept
-    ("cartUpsell.carts", write("discounts.read")), // wave-upsell, unswept
-    ("cartUpsell.discounts", write("discounts.read")), // wave-upsell, unswept
-    ("cartUpsell.discount", write("discounts.read")), // wave-upsell, unswept
-    ("cartUpsell.analyticsCsv", write("analytics.read")), // wave-upsell, unswept
-    ("cartUpsell.analyticsTopProducts", write("analytics.read")), // wave-upsell, unswept
+    ("cartUpsell.state", read("discounts.read")), // wave-upsell, unswept
+    ("cartUpsell.stickyCart", read("discounts.read")), // wave-upsell, unswept
+    ("cartUpsell.themeLook", read("discounts.read")), // wave-upsell, unswept
+    ("cartUpsell.drawerColours", read("discounts.read")), // wave-upsell, unswept
+    ("cartUpsell.carts", read("discounts.read")), // wave-upsell, unswept
+    ("cartUpsell.discounts", read("discounts.read")), // wave-upsell, unswept
+    ("cartUpsell.discount", read("discounts.read")), // wave-upsell, unswept
+    ("cartUpsell.analyticsCsv", read("analytics.read")), // wave-upsell, unswept
+    ("cartUpsell.analyticsTopProducts", read("analytics.read")), // wave-upsell, unswept
     ("cartUpsell.publish", write("discounts.write")), // wave-upsell, unswept
     ("cartUpsell.unpublish", write("discounts.write")), // wave-upsell, unswept
     ("cartUpsell.startTest", write("discounts.write")), // wave-upsell, unswept

@@ -198,7 +198,52 @@ fn note_diff(before: &Value, after: &Value) -> Value {
 }
 
 /// `recordChange` with the handler's note.
+/// Reads TS now lists in READ_PATHS (#1927, #1930, #1932, #1937, #1940, #1941, #1946): they
+/// write no activity row. Their handlers still call `record_change`; it does nothing for these.
+const NOW_READS: &[&str] = &[
+    "orders.whatsappChat",
+    "customers.whatsappChat",
+    "customerPrivacy.emailSuppression",
+    "preorders.campaigns.variants",
+    "store.serverConfig",
+    "deliveryOptions.collectionTwins",
+    "shipping.profiles.productEntries",
+    "shipping.profiles.collectionProducts",
+    "honoPreview.token",
+    "cartUpsell.state",
+    "cartUpsell.stickyCart",
+    "cartUpsell.themeLook",
+    "cartUpsell.drawerColours",
+    "cartUpsell.carts",
+    "cartUpsell.discounts",
+    "cartUpsell.discount",
+    "cartUpsell.analyticsTopProducts",
+    "cartUpsell.analyticsCsv",
+    "reviews.qrLinks",
+    "reviews.widgets",
+    "reviews.pastOrdersPreview",
+    "quantityBreaks.testResults",
+    "catalogs.productPrices",
+    "products.bulkEditSheet",
+    "navigation.themePlacements",
+    "affiliates.payouts.tdsReport",
+    "notifications.branding",
+    "notifications.emailSuppressions",
+    "purchaseOrders.soldLines",
+    "inboundShipments.outstanding",
+    "redirects.brokenLinks",
+    "seo.agentReadiness",
+    "marketing.emailTemplates.starters",
+    "documents.templates",
+    "media.videoLink",
+    "media.folders",
+    "media.posterFor",
+];
+
 pub(super) async fn record_change_noted(ctx: &Ctx<'_>, path: &str, input: &In, output: &V, note: Option<Note>) {
+    if NOW_READS.contains(&path) {
+        return;
+    }
     let raw = input.raw();
     let out_json = encode(output, &mut Vec::new(), &mut Vec::new());
     let label = note

@@ -6,6 +6,9 @@ use super::{kit_writes_wave_o1 as o1, kit_writes_wave_o2 as o2, kit_writes_wave_
 use crate::rpc::V;
 use crate::Ctx;
 
+const fn read(p: &'static str) -> Spec {
+    Spec { required: Some(p), any: &[], write: false }
+}
 const fn write(p: &'static str) -> Spec {
     Spec { required: Some(p), any: &[], write: true }
 }
@@ -18,8 +21,8 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("orders.sendPaymentReminder", write("orders.write")),
     ("orders.requestOnlinePayment", write("orders.write")),
     ("orders.notePaymentReminderChat", write("orders.write")),
-    ("orders.whatsappChat", write("orders.read")),
-    ("customers.whatsappChat", write("customers.read")),
+    ("orders.whatsappChat", read("orders.read")),
+    ("customers.whatsappChat", read("customers.read")),
     ("orders.sendInvoice", write("drafts.write")),
     ("orders.sendInvoices", write("drafts.write")),
     ("orders.sendPaymentLink", write("drafts.write")),
@@ -34,9 +37,9 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("claimMessages.send", write("orders.write")),
     ("claimMessages.markRead", write("orders.read")),
     ("preorders.campaigns.delete", write("products.write")),
-    ("preorders.campaigns.variants", write("products.read")),
+    ("preorders.campaigns.variants", read("products.read")),
     ("returns.approve", write("orders.write")),
-    ("customerPrivacy.emailSuppression", write("customers.read")),
+    ("customerPrivacy.emailSuppression", read("customers.read")),
     ("customerAccounts.removeApp", write("settings.manage")),
     ("orders.takeOver", write("orders.write")),
     ("customerAccounts.saveApp", write("settings.manage")),

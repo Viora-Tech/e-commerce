@@ -161,6 +161,44 @@ const READ_NAMES = new Set([
 
 /** Reads whose name says otherwise. */
 const READ_PATHS = new Set([
+  // Reads that wrote an activity row on every view, found while porting them to Rust
+  // (#1927, #1930, #1932, #1937, #1940, #1941, #1946). store.serverConfig runs on every
+  // admin page load; reviews.widgets on every theme editor render.
+  'orders.whatsappChat',
+  'customers.whatsappChat',
+  'customerPrivacy.emailSuppression',
+  'preorders.campaigns.variants',
+  'store.serverConfig',
+  'deliveryOptions.collectionTwins',
+  'shipping.profiles.productEntries',
+  'shipping.profiles.collectionProducts',
+  'cartUpsell.state',
+  'cartUpsell.stickyCart',
+  'cartUpsell.themeLook',
+  'cartUpsell.drawerColours',
+  'cartUpsell.carts',
+  'cartUpsell.discounts',
+  'cartUpsell.discount',
+  'cartUpsell.analyticsTopProducts',
+  'cartUpsell.analyticsCsv',
+  'reviews.qrLinks',
+  'reviews.widgets',
+  'reviews.pastOrdersPreview',
+  'quantityBreaks.testResults',
+  'catalogs.productPrices',
+  'products.bulkEditSheet',
+  'navigation.themePlacements',
+  'notifications.branding',
+  'notifications.emailSuppressions',
+  'purchaseOrders.soldLines',
+  'inboundShipments.outstanding',
+  'redirects.brokenLinks',
+  'seo.agentReadiness',
+  'marketing.emailTemplates.starters',
+  'documents.templates',
+  'media.videoLink',
+  'media.folders',
+  'media.posterFor',
   // The admin layout's reads on every page, and the product page's sales card: neither changes
   // anything, so neither may write an activity log row on each page view.
   'store.shell',

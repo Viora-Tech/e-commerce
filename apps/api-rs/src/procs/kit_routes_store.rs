@@ -14,6 +14,7 @@ const fn read(p: &'static str) -> Spec {
 }
 /// `storeProcedure` (any member), a change by name.
 const ANY_MEMBER_WRITE: Spec = Spec { required: None, any: &[], write: true };
+const ANY_MEMBER_READ: Spec = Spec { required: None, any: &[], write: false };
 
 pub const ROUTES: &[(&str, Spec)] = &[
     ("dashboard.setTiles", ANY_MEMBER_WRITE),
@@ -25,17 +26,17 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("deliveryOptions.deleteRule", write("settings.manage")),
     ("deliveryOptions.deleteRouteSetting", write("settings.manage")),
     ("deliveryOptions.addPreset", write("settings.manage")),
-    ("deliveryOptions.collectionTwins", write("settings.read")),
+    ("deliveryOptions.collectionTwins", read("settings.read")),
     ("store.setCourierActive", write("settings.manage")),
     ("store.getTheme", read("online_store.read")),
-    ("honoPreview.token", write("online_store.write")),
-    ("store.serverConfig", ANY_MEMBER_WRITE),
+    ("honoPreview.token", read("online_store.write")),
+    ("store.serverConfig", ANY_MEMBER_READ),
     ("store.storageMigrationStatus", read("settings.read")),
     ("store.getStorage", read("settings.read")),
     ("store.updateStorage", write("settings.manage")),
     ("store.migrateStorage", write("settings.manage")),
-    ("shipping.profiles.productEntries", write("settings.read")),
-    ("shipping.profiles.collectionProducts", write("settings.read")),
+    ("shipping.profiles.productEntries", read("settings.read")),
+    ("shipping.profiles.collectionProducts", read("settings.read")),
     ("shipping.zones.couriers", read("settings.read")),
     ("billing.stopApp", write("billing.manage")),
     ("billing.keepPlan", write("billing.manage")),
